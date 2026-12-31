@@ -300,10 +300,10 @@ export function midiProcessor(chain: MidiChain, seconds: number) {
 }
 
 /** The bars that each playing device of a chain wants before it repeats. */
-export const chainCycles = (chain: MidiChain) =>
+export const chainCycles = (chain: MidiChain, steps = 16) =>
   chain.order.flatMap(id => {
     const d = chain.bypassed.includes(id) ? undefined : deviceBank.get(id)
-    return d?.cycle ? [cycleOf(d, chain.patches?.[id] ?? defaultsFor(d))] : []
+    return d?.cycle ? [cycleOf(d, chain.patches?.[id] ?? defaultsFor(d), steps)] : []
   })
 /** Whether a playing device moves sound over the loop point, so that the first pass differs. */
 export const chainWraps = (chain: MidiChain) =>

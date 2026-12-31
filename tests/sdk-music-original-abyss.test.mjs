@@ -61,7 +61,7 @@ function render(patch, seconds = 2, more = {}) {
  * that repeats. A bar has `length` sixteenths. */
 function passes(patch, { length = 16, ...more } = {}) {
   const p = { ...defaults, ...patch }
-  const bars = device.cycle(p)
+  const bars = device.cycle(p, length)
   const f = {
     rate,
     root: 440,
@@ -273,6 +273,52 @@ test('Ring modulation and drive leave no DC, and the bass stays', () => {
   const level = key => db(rms(render(plain({ v0: 60, oscA: 1, key }), 2).left, rate / 2, 1.5 * rate))
   // 41.2 Hz and 32.7 Hz against 440 Hz.
   for (const key of [28, 24]) near(level(key) - level(69), 0, 0.3, 'key ' + key)
+})
+
+test('Abyssal Engine centers the bass that repeats after the host join', () => {
+  const bass = plain({
+    v0: 100,
+    oscA: 1,
+    w0: 2,
+    s0: 0,
+    v14: 0,
+    v30: 100,
+    v31: 100,
+    key: 24,
+    repeats: 1,
+    stage: 1,
+    fmix: 0,
+  })
+  for (const rate of [44100, 48000, 96000]) {
+    for (const tempo of [300, 277]) {
+      const { first, repeat } = passes(bass, { length: 1, tempo, rate })
+      for (const side of ['left', 'right']) {
+        const x = repeat[side]
+        const mean = x.reduce((sum, v) => sum + v, 0) / x.length
+        assert.ok(Math.abs(mean) < 1e-5, rate + ' Hz mean ' + mean)
+        assert.ok(largest(x) < 1 && rms(x) > 0.1)
+        for (const before of [first[side], x])
+          assert.ok(Math.abs(x[0] - before.at(-1)) <= 1.05 * step(x, 1, x.length), 'click at ' + tempo)
+      }
+    }
+  }
+})
+
+test('Abyssal Engine waits for the first key when centering a loop', () => {
+  const bass = plain({ mode: 1, v0: 100, oscA: 1, w0: 2, stage: 1, fmix: 0 })
+  // At 300 BPM one step is 50 ms. The last step falls inside the host join.
+  for (const repeats of [0, 1]) {
+    for (const at of [8, 15]) {
+      const notes = [{ at, note: 24, length: 1, velocity: 127 }]
+      const { first, repeat } = passes({ ...bass, repeats }, { tempo: 300, notes })
+      for (const side of ['left', 'right']) {
+        const x = repeat[side]
+        assert.equal(largest(first[side].subarray(0, (rate * at) / 20)), 0)
+        assert.ok(rms(x) > 0.001)
+        assert.ok(Math.abs(x.reduce((sum, v) => sum + v, 0) / x.length) < 1e-5)
+      }
+    }
+  }
 })
 
 test('Six combs ring as long as the reference says', () => {
@@ -553,6 +599,27 @@ test('A recorded motion is heard in full, at every motion rate and up to 16 bars
   ui.drag(ui.find(rec), gesture(400))
   ui.paint({}, { length: 256, bars: 16, tick: 200 })
   assert.ok(ui.reading(31) > 95)
+})
+
+test('Abyssal Engine plays the end of an output gesture in four-step bars', t => {
+  const patch = plain({ lane: 31, repeats: 1, oscA: 1, v0: 100, s0: 0, key: 45, ...motion(31, 32, [0]) })
+  const raised = { ...patch, g31_14: 70 }
+  const song = { length: 4, tempo: 300 }
+  const quiet = passes(patch, song)
+  const { first, repeat, bars } = passes(raised, song)
+  for (const [name, sound] of Object.entries({ first, repeat })) {
+    const change = largest(sound.left.map((v, i) => v - quiet[name].left[i]))
+    assert.ok(change > 0.01, name + ' changes by ' + change)
+  }
+  assert.equal(bars, 8)
+  const ui = panel(t, raised, { bars, length: 32, tick: 28, tempo: 300 })
+  assert.equal(ui.reading(31), 70)
+  assert.equal(ui.find('.ab-motion-cut'), null)
+  assert.equal(ui.find('select[data-setting="repeats"]').value, '4')
+  assert.equal(device.cycle({ ...ui.state.patch, repeats: 0 }, 4), 1)
+  assert.equal(device.cycle(ui.state.patch, 1), 16)
+  assert.equal(device.cycle(ui.state.patch, 8), 4)
+  assert.equal(device.cycle(ui.state.patch, 24), 2)
 })
 
 test('A loop that is still cut shows the length that plays', t => {

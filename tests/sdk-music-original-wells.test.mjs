@@ -344,7 +344,10 @@ test('the output rejects DC on both passes without filtering the voice returns o
 })
 
 /** The pass that opens and the one that repeats, for a bar of `length` sixteenths. */
-function playPasses(patch, { tempo = 120, length = 16, rate = 48000, channel = 12 } = {}) {
+function playPasses(
+  patch,
+  { tempo = 120, length = 16, rate = 48000, channel = 12, root = 440, player } = {},
+) {
   const size = (length * 15 * rate) / tempo
   const stereo = n => ({
     left: new Float32Array(n),
@@ -358,6 +361,8 @@ function playPasses(patch, { tempo = 120, length = 16, rate = 48000, channel = 1
     length,
     rate,
     channel,
+    root,
+    player,
     loop: true,
     ...stereo(Math.ceil(size - 1e-6)),
   }
@@ -403,6 +408,50 @@ test('a pass of any length repeats without DC and without a step at its ends', (
             assert.ok(Math.abs(x[0] - before.at(-1)) <= 1.2 * usual, where + ' clicks')
         }
       }
+})
+
+test('Phase Well Restart stays silent until the first delay tap', () => {
+  const p = patchFor(well, {
+    ...defaultsFor(well),
+    engine: 5,
+    volume: 100,
+    flow: 100,
+    repeats: 0,
+    ...row('time', 100),
+    ...row('amp', 100),
+    ...row('back', 100),
+    ...row('pitch', 12),
+    ...row('am', 0),
+    ...row('fm', 0),
+  })
+  for (const rate of [48000, 44100, 96000]) {
+    const play = loop => {
+      const f = {
+        ...frame(),
+        rate,
+        tempo: 100,
+        loop,
+        left: new Float32Array(rate * 2.4),
+        right: new Float32Array(rate * 2.4),
+      }
+      well.render(p, f)
+      return f
+    }
+    const once = play(false)
+    const repeat = play(true)
+    for (const side of ['left', 'right']) {
+      const x = repeat[side]
+      const start = once[side].findIndex(v => v !== 0)
+      assert.ok(start > rate * 2)
+      assert.equal(
+        x.findIndex(v => v !== 0),
+        start,
+        rate + ' Hz',
+      )
+      assert.ok(rms(x) > 0.001 && x.every(v => Math.abs(v) < 1))
+      assert.ok(Math.abs(x.reduce((sum, v) => sum + v, 0) / x.length) < 1e-5)
+    }
+  }
 })
 
 test('Restart repeats a pass without DC in every circuit', () => {
@@ -565,10 +614,12 @@ test('the scope never passes off an old patch, another song or an export as the 
   assert.equal(trace(), output)
 
   // An export renders the same patch once more, all bars at once and to an end.
-  const bounce = { ...frame([], 440, 2), channel: 11 }
-  well.render(patchFor(well, patch), bounce)
-  ui.paint()
-  assert.equal(beam(), path)
+  for (const root of [440, 432]) {
+    const bounce = { ...frame([], root, 2), channel: 11 }
+    well.render(patchFor(well, patch), bounce)
+    ui.paint()
+    assert.equal(beam(), path)
+  }
   assert.ok(path.startsWith(begins(repeat, 4)))
 
   // The host needs a moment for an edit. The figure stays, but not as the output.
@@ -607,6 +658,34 @@ test('the scope never passes off an old patch, another song or an export as the 
   playPasses(other, { channel: 11 })
   ui.paint()
   assert.equal(trace(), output)
+})
+
+test('Phase Well keeps each player’s trace on its own channel across exports and retuning', t => {
+  const patch = defaultsFor(well)
+  const channel = 11
+  const ui = panel(t, patch, channel)
+  const { beam, trace, begins } = reader(ui)
+  const player = new EventTarget()
+  const other = new EventTarget()
+  const show = (events, root) => {
+    ui.paint({}, { audition: { events, root }, tick: 4 })
+    assert.equal(trace(), output)
+    return beam()
+  }
+  const { repeat } = playPasses(patch, { channel, player })
+  const path = show(player, 440)
+  assert.ok(path.startsWith(begins(repeat, 4)))
+  well.render(patch, { ...frame([], 432), channel })
+  assert.equal(show(player, 440), path)
+  ui.paint({}, { audition: { events: other, root: 440 } })
+  assert.equal(trace(), preview)
+  const second = playPasses(patch, { channel, player: other, root: 432 })
+  assert.ok(show(other, 432).startsWith(begins(second.repeat, 4)))
+  assert.equal(show(player, 440), path)
+  ui.paint({}, { audition: { events: player, root: 432 } })
+  assert.notEqual(trace(), output)
+  const retuned = playPasses(patch, { channel, player, root: 432 })
+  assert.ok(show(player, 432).startsWith(begins(retuned.repeat, 4)))
 })
 
 test('Phase Well names each circuit accessibly and shows only the controls it uses', t => {

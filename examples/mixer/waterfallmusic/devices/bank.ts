@@ -230,8 +230,8 @@ export function deviceView(
   }
 }
 /** The bars that a device plays before it repeats, from 1 to 16. */
-export const cycleOf = (d: Device, patch: Patch) =>
-  Math.max(1, Math.min(16, Math.round(d.cycle?.(patch) ?? 1) || 1))
+export const cycleOf = (d: Device, patch: Patch, steps = 16) =>
+  Math.max(1, Math.min(16, Math.round(d.cycle?.(patch, steps) ?? 1) || 1))
 /** A pattern reads as many bars at once as it plays before repeating. What comes
  * before a generator's run is that same run. A transform that wraps has the
  * notes of other bars before it, so it reads them all. */

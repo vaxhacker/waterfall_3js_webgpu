@@ -44,7 +44,7 @@ test('Jungle Gym addresses each of its four bars on the PX clock', t => {
 
 for (const { device, modulate } of [sounding, headwater]) {
   test(device.id + ' follows level independently of the final sample sign', t => {
-    const p = { ...defaults(device), source: 0, mode0: 0, low0: 0, high0: 1, invert0: 0, sum: 1, tape: 1 }
+    const p = { ...defaults(device), source: device.id === 'sounding' ? 2 : 0, mode0: 0, low0: 0, high0: 1, invert0: 0, sum: 1, tape: 1 }
     const read = x => modulate(p, 0, 0, new Float32Array(2048).fill(x))
     t.diagnostic(`${device.id} reads ${[-0.5, 0, 0.5].map(read)}`)
     assert.equal(read(0.5), read(-0.5))

@@ -215,7 +215,8 @@ function sing(
   let changed = start
   let speed = p.bend!
   let backwards = speed < 0
-  let retired = 0
+  let retired = Infinity
+  const fade = 0.005
 
   // Track remaining source seconds, including a pause at zero. Only the
   // extended consonants can outlive their gate when a bend slows them down.
@@ -233,6 +234,9 @@ function sing(
     return start + end
   }
   let end = schedule(start)
+  // A parked consonant has no natural end. Once its 5 ms fade is over,
+  // both voice lists can forget it. Until then a queued steal can be undone.
+  const stopAt = () => Math.min(end, retired > start ? retired + fade : start)
 
   function read(time: number) {
     const source = ctx.createBufferSource()
@@ -250,9 +254,12 @@ function sing(
     source.onended = () => {
       source.disconnect()
       splice.disconnect()
+      // A turn ends the previous head while the singer is still in use.
+      if (source === head.source) trim.disconnect()
     }
     source.start(time, backwards ? Math.max(0, last - cursor) : cursor)
-    if (Number.isFinite(end)) source.stop(end)
+    const until = stopAt()
+    if (Number.isFinite(until)) source.stop(until)
     return { source, splice }
   }
 
@@ -260,11 +267,11 @@ function sing(
   return {
     at,
     get end() {
-      return end
+      return stopAt()
     },
     bend(next: number, now: number) {
       const time = Math.max(now, start)
-      if (next === speed || time >= end) return
+      if (next === speed || time >= end || time >= retired) return
       const elapsed = time - changed
       cursor = advance(cursor, speed, elapsed, length, bank.loop, bank.intro)
       if (!bank.loop && elapsed > 0 && ((speed > 0 && cursor >= length) || (speed < 0 && cursor <= 0))) return
@@ -292,18 +299,19 @@ function sing(
         head = read(time)
       } else {
         head.source.playbackRate.setValueAtTime(Math.abs(speed), time)
-        if (extended) head.source.stop(end)
+        if (extended) head.source.stop(stopAt())
       }
     },
     yield(time: number) {
       retired = time
       trim.gain.setValueAtTime(1, time)
-      trim.gain.linearRampToValueAtTime(0, time + 0.005)
+      trim.gain.linearRampToValueAtTime(0, time + fade)
       // A note that has not begun stays silent.
-      head.source.stop(time > start ? time + 0.005 : start)
+      head.source.stop(stopAt())
     },
     resume() {
       trim.gain.cancelScheduledValues(retired)
+      retired = Infinity
       // A paused consonant has no end. A later stop takes the place of the first.
       head.source.stop(Number.isFinite(end) ? end : start + 3600)
     },
@@ -326,10 +334,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   dc.Q.value = -3
   dc.connect(low).connect(pad).connect(output)
   type Singer = ReturnType<typeof sing>
-  // The pattern sings with eight voices and counts them by the clock.
-  let voices: Singer[] = []
-  // Those that gave way, for Stop to reach.
-  let retired: Singer[] = []
+  // In both pools a future replacement leaves the singer under Bend
+  // until the strike. The pattern sings with eight voices, keys with 16.
+  const pattern = voicePool<Singer>(ctx, 8)
   const notes = voicePool<Singer>(ctx, 16)
   let previous: Patch | undefined
   let closed = false
@@ -359,15 +366,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     if (!shape(note)) return
     const buffers = sound(p, note, root)
     const start = Math.max(time, ctx.currentTime)
-    voices = voices.filter(v => v.end > ctx.currentTime)
-    if (voices.length >= 8) {
-      const oldest = voices.shift()!
-      if (oldest.end > start) {
-        oldest.yield(start)
-        retired = [...retired.filter(v => v.end > ctx.currentTime), oldest]
-      }
-    }
-    voices.push(sing(ctx, dc, p, start, gate, buffers))
+    pattern.room(start)
+    pattern.add(sing(ctx, dc, p, start, gate, buffers))
   }
 
   function update(p: Patch, root: number) {
@@ -386,7 +386,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       }
     }
     if (previous && p.bend !== previous.bend)
-      for (const v of [...voices, ...notes.voices]) v.bend(p.bend!, now)
+      for (const v of [...pattern.voices, ...notes.voices]) v.bend(p.bend!, now)
     // Only a press raises the counter and leaves the panel alone. A program,
     // an undo or another scene restores its saved counter silently.
     const before = previous
@@ -427,7 +427,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       // The vowel opens while the consonant fades. It carries the tune, so on a
       // short note it does not wait past the middle.
       const wait = Math.min(gate / 2, (spoken(p, word) * 0.0007) / Math.max(0.1, Math.abs(p.bend!)))
-      if (gate > wait + 0.02) say(tone, wait)
+      say(tone, wait)
     },
     recall: notes.recall,
     pulse(p, { step, root, seconds, time }) {
@@ -439,10 +439,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     close() {
       if (closed) return
       closed = true
-      for (const voice of [...voices, ...retired]) voice.close()
+      pattern.close()
       notes.close()
-      voices.length = 0
-      retired.length = 0
       bank.clear()
       dc.disconnect()
       low.disconnect()

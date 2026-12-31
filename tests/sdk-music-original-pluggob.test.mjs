@@ -162,7 +162,7 @@ function graph(id, patch) {
         this.startAt = at
         this.offset = offset
       },
-      stop(at) {
+      stop(at = ctx.currentTime) {
         this.stopAt = at
       },
     }
@@ -375,6 +375,78 @@ test('Gurgle Choir length follows individual slices, and a short step leaves the
   unit.close()
 })
 
+test('Gurgle Choir sings the pitch even on a two millisecond key', () => {
+  const p = { ...fresh('mouthriver').patch, cell0: 55 }
+  for (const gate of [0.002, 0.03, 0.04, 0.0401]) {
+    const { unit, nodes } = graph('mouthriver', p)
+    unit.trigger(p, { step: 0, time: 1, seconds: 0.05, root: 110 }, 65, 127, gate)
+    const [word, vowel] = nodes.filter(n => n.kind === 'sample')
+    assert.equal(word.loop, false)
+    assert.equal(vowel?.loop, true, gate + ' s')
+    near(vowel.startAt, 1 + gate / 2)
+    near(vowel.stopAt, 1 + gate + p.release / 1000)
+    const amp = vowel.outputs[0].outputs[0].gain.events
+    assert.ok(amp[1].v > 0 && amp[1].at <= 1 + gate + 1e-9)
+    assert.equal(amp.at(-1).v, 0)
+    unit.close()
+  }
+})
+
+test('Gurgle Choir reverses only the parked consonants that still sound', () => {
+  const p = { ...fresh('mouthriver').patch, cell0: 55, bend: 0 }
+  const { ctx, unit, nodes } = graph('mouthriver', p)
+  for (let i = 0; i < 100; i++) {
+    ctx.currentTime = i / 10
+    unit.trigger(p, { step: 0, time: ctx.currentTime, seconds: 0.125, root: 110 }, 60, 110, 0.05)
+  }
+  ctx.currentTime = 11
+  const parked = nodes.filter(n => n.kind === 'sample' && !n.loop && n.stopAt === undefined)
+  assert.ok(parked.length > 0 && parked.length <= 16)
+  const before = nodes.length
+  unit.update({ ...p, bend: -1 }, 110, 120)
+  const reversed = nodes.slice(before).filter(n => n.kind === 'sample')
+  assert.equal(reversed.length, parked.length)
+  unit.close()
+})
+
+test('Gurgle Choir can withdraw a future steal even after turning Bend', () => {
+  const p = { ...fresh('mouthriver').patch, cell0: 55, bend: 0 }
+  const { ctx, unit, nodes } = graph('mouthriver', p)
+  const hit = time => unit.trigger(p, { step: 0, time, seconds: 0.125, root: 110 }, 60, 110, 1)
+  for (let i = 0; i < 8; i++) hit(0)
+  hit(0.15)
+  ctx.currentTime = 0.08
+  const before = nodes.length
+  unit.update({ ...p, bend: -1 }, 110, 120)
+  const first = nodes.slice(before).find(n => n.kind === 'sample')
+  near(first.stopAt, 0.155)
+  unit.recall(0.09)
+  assert.ok(first.stopAt > 1)
+  unit.close()
+})
+
+test('Gurgle Choir lets Bend reach a pattern voice up to its scheduled cut', () => {
+  const p = { ...fresh('mouthriver').patch, cell0: 55, bend: 0, span: 0 }
+  const { ctx, unit, nodes } = graph('mouthriver', p)
+  const pulse = time => unit.pulse(p, { step: 0, time, seconds: 0.1, root: 220 })
+  for (let i = 0; i < 100; i++) {
+    ctx.currentTime = i / 10
+    pulse(ctx.currentTime)
+  }
+  pulse(10)
+  ctx.currentTime = 9.95
+  unit.update({ ...p, bend: 1 }, 220, 120)
+  const next = nodes.filter(n => n.playbackRate?.events.length)
+  // Eight sounding now and the scheduled replacement.
+  assert.equal(next.length, 9)
+  near(next[0].stopAt, 10.005)
+  ctx.currentTime = 10.01
+  const after = nodes.length
+  unit.update({ ...p, bend: -1 }, 220, 120)
+  assert.equal(nodes.slice(after).filter(n => n.kind === 'sample').length, 8)
+  unit.close()
+})
+
 test('Gurgle Choir sweeps into a stationary vowel loop in both directions', () => {
   const m = modules.mouthriver
   const p = fresh('mouthriver').patch
@@ -468,6 +540,44 @@ test('Eight Springs keeps sixteen independent tails and fades the oldest when a 
     }
     unit.close()
   }
+})
+
+test('Eight Springs uses Shared or 16 voices for the keys of a channel', () => {
+  for (const poly of [0, 1]) {
+    const p = { ...fresh('eightings').patch, poly }
+    const { ctx, unit, nodes } = graph('eightings', p)
+    const play = (i, time) => unit.trigger(p, { step: 0, time, seconds: 0.125, root: 110 }, 45 + i, 100, 1)
+    const sounding = at =>
+      nodes.filter(n => n.kind === 'oscillator' && n.startAt <= at && (n.stopAt ?? Infinity) > at)
+    for (let i = 0; i < 16; i++) play(i, 0.01 * (i + 1))
+    ctx.currentTime = 0.2
+    const chord = sounding(0.2)
+    assert.equal(chord.length, (poly ? 16 : 1) * 8, poly ? '16 voices' : 'Shared')
+    near(chord[0].frequency.value, 110 * 2 ** ((poly ? 0 : 15) / 12))
+    play(16, 0.25)
+    near(chord[0].stopAt, 0.253)
+    assert.equal(sounding(0.26).length, chord.length)
+    unit.recall(0.21)
+    assert.equal(sounding(0.26).length, chord.length)
+    assert.equal(sounding(0.26)[0], chord[0])
+    assert.equal(sounding(1.4).length, 0)
+    unit.close()
+  }
+})
+
+test('Eight Springs keeps the last held key when switching to Shared', () => {
+  const p = fresh('eightings').patch
+  const { ctx, unit, nodes } = graph('eightings', p)
+  for (const note of [45, 52, 57])
+    unit.trigger(p, { step: 0, time: 0, seconds: 0.125, root: 110 }, note, 100, 1)
+  ctx.currentTime = 0.15
+  unit.update({ ...p, poly: 0 }, 110, 120)
+  const bank = nodes.filter(n => n.kind === 'oscillator')
+  near(bank[0].stopAt, 0.153)
+  const left = bank.filter(n => n.stopAt > 0.16)
+  assert.equal(left.length, 8)
+  near(left[0].frequency.value, 220)
+  unit.close()
 })
 
 test('Breezy Boardwalk snaps all 121 pitches before glide and preserves both hand axes', () => {
@@ -708,6 +818,53 @@ async function panels(t) {
     [...root.querySelectorAll('button')].find(b => b.textContent.trim().startsWith(name)).click()
   return { api, root, key, slider, dom, press }
 }
+
+test('Sounding Line holds the signed Strip sample or the RMS Level', () => {
+  const d = constellation.sounding
+  const p = { ...fresh('sounding').patch, low0: 0, high0: 1, trim: 0, interval: 25 }
+  const samples = new Float32Array(2048).fill(0.5)
+  const read = (source, tick) => d.modulate({ ...p, source }, tick, 0, samples)
+  samples[2047] = -0.5
+  near(read(0, 0), 0.25)
+  samples[2047] = 0.5
+  near(read(0, 0.5), 0.25)
+  near(read(0, 1), 0.75)
+  samples.fill(-0.5)
+  near(read(2, 1), 0.75)
+  near(read(0, 1), 0.25)
+  samples.fill(0, 512)
+  near(read(2, 2), 0.625)
+  samples.fill(1)
+  near(read(2, 2.5), 0.625)
+  near(read(2, 3), 1)
+})
+
+test('Sounding Line switches between Strip, Noise and Level on the panel', async t => {
+  const { api, root, slider, press } = await panels(t)
+  let rack = { sounding: api.fresh('sounding') }
+  const draw = () =>
+    api.render(
+      api.devicePanel(rack, 'sounding', next => {
+        rack = next
+      }),
+      root,
+    )
+  draw()
+  for (const [name, source] of [
+    ['Level', 2],
+    ['Strip', 0],
+    ['Noise', 1],
+  ]) {
+    press(name)
+    draw()
+    assert.equal(rack.sounding.patch.source, source)
+    assert.ok(slider(source === 1 ? 'Noise seed' : 'Strip gain'))
+    assert.equal(
+      root.querySelector('[aria-label="Output 1 scaled sample"]').textContent.trim() === '—',
+      source !== 1,
+    )
+  }
+})
 
 test('the Lit panels expose each new setting in the applicable mode', async t => {
   const { api, root, key, slider, dom, press } = await panels(t)

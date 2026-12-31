@@ -1245,7 +1245,7 @@ export class StepSequence extends EventTarget {
     // A device that asks for more than fits starts over at the end of the
     // cycle. It must never refuse a pattern edit on another track. Short
     // cycles go first, so the order of tracks and devices does not matter.
-    for (const want of this.chains.flatMap(chainCycles).sort((a, b) => a - b)) {
+    for (const want of this.chains.flatMap(chain => chainCycles(chain, length)).sort((a, b) => a - b)) {
       const both = (bars / gcd(bars, want)) * want
       bars = both <= 16 ? both : bars * Math.floor(16 / bars)
     }

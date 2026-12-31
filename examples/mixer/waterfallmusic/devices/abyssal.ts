@@ -1,4 +1,5 @@
 import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
+import { finishRepeat } from '@waterfallmusic/sdk/devices/phasewell'
 import type {
   AudioFrame,
   Device,
@@ -245,7 +246,7 @@ function storeMotion(i: number, curve: readonly number[]): Patch {
   return patch
 }
 
-/** Sixteenths in 16 bars, the most that a song repeats after. */
+/** The recorder can hold 256 sixteenths at 1×, or 16 bars of 4/4. */
 const longestPass = 256
 /** The longest loop that can be stored: 16 bars at the 4× motion rate. */
 const longestLoop = 4 * longestPass
@@ -280,14 +281,14 @@ const motionTurn = (p: Patch, i: number) => (2 * motionLength(p, i)) / 2 ** p.sp
 const isLongLoop = (p: Patch, i: number) =>
   motionLength(p, i) > 64 || (motionLength(p, i) > 0 && motionPoints(p, i) === 64)
 
-/** Bars until the sound repeats. A loop is heard to its end, so one that takes
- * longer than Repeats says asks for more, in bars of 16 sixteenths. Restart
- * starts over in every bar and cuts every loop but a long one. */
-function motionBars(p: Patch) {
-  let turn = 16 * soundBars(p)
+/** Repeats counts bars, but a gesture counts sixteenths. Take the shortest
+ * offered run that holds the whole gesture, up to the song's 16 bars.
+ * Restart starts over in every bar and cuts every loop but a long one. */
+function motionBars(p: Patch, steps = 16) {
+  let turn = steps * soundBars(p)
   for (let i = 0; i < laneCount; i++)
     if ((p[soundRun.key] || isLongLoop(p, i)) && !laneIdle(p, i)) turn = Math.max(turn, motionTurn(p, i))
-  return 2 ** Math.ceil(Math.log2(Math.min(longestPass, turn) / 16))
+  return Math.min(16, 2 ** Math.ceil(Math.log2(turn / steps)))
 }
 
 // The harmonic mean preserves a ramp. At a turn or a plateau the tangent is flat.
@@ -1664,11 +1665,19 @@ const played = new Map<number, { bars: number; bar: number; cycle: number; open:
  * the pass that the speakers repeat. */
 function rememberPass(p: Patch, f: AudioFrame, passes: number) {
   const bars = (f.bars ?? passes) / passes
-  const next = { bars, bar: Math.round(f.length / (bars * passes)), cycle: motionBars(p), open: !!f.open }
+  const bar = Math.round(f.length / (bars * passes))
+  const next = { bars, bar, cycle: motionBars(p, bar), open: !!f.open }
   const last = played.get(f.channel)
   if (last?.open && !next.open && last.bar === next.bar && last.cycle === next.cycle && p[soundRun.key])
     return
   played.set(f.channel, next)
+}
+
+// The stereo limiter has already set the level. Only round the last 1%
+// of headroom in case the join or the DC correction lifts a peak.
+function protectRepeat(x: number) {
+  const excess = Math.abs(x) - 0.99
+  return excess <= 0 ? x : Math.sign(x) * (1 - 0.01 / (1 + 100 * excess))
 }
 
 function renderAbyssal(p: Patch, f: AudioFrame) {
@@ -1716,6 +1725,8 @@ function renderAbyssal(p: Patch, f: AudioFrame) {
   const attack = 1 - Math.exp(-420 / rate)
   const release = 1 - Math.exp(-54 / rate)
   const fade = Math.max(1, Math.min(Math.round(0.006 * rate), size / 3))
+  const again = f.open ? !!f.starts : !!f.loop
+  const fadeAt = (i: number) => (f.open ? 1 : Math.min(1, i / fade, (size - 1 - i) / fade))
   // Output moves within 2 ms like the other faders.
   const smooth = 1 - Math.exp(-1 / (0.002 * rate))
   let index = 0,
@@ -1794,13 +1805,14 @@ function renderAbyssal(p: Patch, f: AudioFrame) {
       }
       const limit = Math.max(Math.abs(l), Math.abs(r)) * gain
       const at = i + j
-      const ends = f.open ? 1 : Math.min(1, at / fade, (size - 1 - at) / fade)
+      const ends = again ? 1 : fadeAt(at)
       const trim = (gain * ends) / Math.sqrt(1 + limit * limit)
       left[at] = l * trim
       right[at] = r * trim
     }
     i += n
   }
+  if (again) for (const samples of [left, right]) finishRepeat(f, samples, seam, protectRepeat, fadeAt)
 }
 
 /** Settings that never change the sound: the fader on show and how far Random
@@ -2780,7 +2792,7 @@ function waterfall(s: Face): ReturnType<Face['html']> {
 function ownClock(s: Face, at = s.now?.() ?? s.tick) {
   const { bars = 1, length, patch: p } = s
   const bar = length / bars
-  const cycle = motionBars(p)
+  const cycle = motionBars(p, bar)
   const last = played.get(s.channel)
   let own = cycle
   if (last?.cycle === cycle && last.bar === Math.round(bar) && !(bars % last.bars)) own = last.bars
@@ -3860,7 +3872,8 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
   // holds it, so the menu starts there.
   function repeats() {
     const { key, choices = [] } = soundRun
-    const least = 1 + Math.log2(motionBars({ ...p, [key]: 1 }))
+    const bar = s.length / (s.bars ?? 1)
+    const least = 1 + Math.log2(motionBars({ ...p, [key]: 1 }, bar))
     const run = p[key] ?? 0
     const value = run && Math.max(run, least)
     return html`<div>

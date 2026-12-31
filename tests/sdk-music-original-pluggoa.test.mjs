@@ -220,7 +220,7 @@ test('Falls Forever holds ten Gaussian-weighted tones and sweeps in semitones pe
 
 // Record the native Web Audio ramps and oscillator lifetimes. No browser
 // required, and the probe exercises the actual scheduling and retune code.
-function strike(patch) {
+function strike(patch, pattern = true) {
   const ramps = [],
     oscillators = []
   const param = () => {
@@ -231,6 +231,9 @@ function strike(patch) {
       linearRampToValueAtTime: (v, t) => events.push(['linear', v, t]),
       exponentialRampToValueAtTime: (v, t) => events.push(['exp', v, t]),
       setTargetAtTime: (v, t) => events.push(['target', v, t]),
+      cancelScheduledValues(t) {
+        while (events.length && events.at(-1)[2] >= t) events.pop()
+      },
     }
   }
   const node = (kind = 'gain') => ({
@@ -248,6 +251,7 @@ function strike(patch) {
     sampleRate: rate,
     currentTime: 0,
     createChannelMerger: () => node('merger'),
+    createWaveShaper: () => node('shape'),
     createGain() {
       const gain = param()
       ramps.push(gain.events)
@@ -271,9 +275,38 @@ function strike(patch) {
   const destination = node('out')
   const unit = floodbell.device.create(ctx, destination)
   unit.update(patch, 110, 120)
-  unit.pulse(patch, { step: 0, time: 0, seconds: 0.125, root: 110 })
-  return { oscillators, ramps: ramps.filter(events => events.length), unit, destination }
+  if (pattern) unit.pulse(patch, { step: 0, time: 0, seconds: 0.125, root: 110 })
+  return { ctx, oscillators, ramps: ramps.filter(events => events.length), unit, destination }
 }
+
+test('Ding Dong Dam retunes a ringing bell after withdrawing the next strike', () => {
+  const p = { ...fresh('floodbell').patch, harmonic: 5, transpose: 12, spread: 0, decay: 4000 }
+  const { ctx, unit, oscillators } = strike(p, false)
+  const play = (i, time) => unit.trigger(p, { time, root: 110, step: 0, seconds: 0.125 }, 45 + i, 127)
+  for (let i = 0; i < 8; i++) play(i, 0.025 + i * 0.005)
+  ctx.currentTime = 0.08
+  play(8, 0.15)
+  unit.recall(0.081)
+  ctx.currentTime = 0.1
+  unit.update({ ...p, spread: 50 }, 110, 120)
+  // At half spread the left carrier climbs from 220 to 220 × (1 + 5/4) Hz.
+  assert.ok(oscillators[0].stopAt > 4)
+  assert.deepEqual(oscillators[0].frequency.events.at(-1), ['target', 495, 0.1])
+  assert.deepEqual(oscillators[32].frequency.events, [])
+  unit.close()
+})
+
+test('Ding Dong Dam keeps Spread live until a queued strike takes over', () => {
+  const p = { ...fresh('floodbell').patch, harmonic: 5, transpose: 12, spread: 0, decay: 4000 }
+  const { ctx, unit, oscillators } = strike(p, false)
+  for (let i = 0; i <= 8; i++)
+    unit.trigger(p, { time: i < 8 ? 0 : 0.15, step: 0, seconds: 0.125, root: 110 }, 45 + i, 127)
+  ctx.currentTime = 0.08
+  unit.update({ ...p, spread: 50 }, 110, 120)
+  unit.recall(0.09)
+  assert.deepEqual(oscillators[0].frequency.events.at(-1), ['target', 495, 0.08])
+  unit.close()
+})
 
 test('Ding Dong Dam rings two FM pairs a side in five bells, and one full-decay pair in the others', t => {
   const { device, bellVoices } = floodbell

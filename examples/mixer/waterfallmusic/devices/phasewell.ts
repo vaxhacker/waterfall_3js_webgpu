@@ -569,14 +569,13 @@ function outputLevel({ left, rate, open }: AudioFrame, gain: number) {
  * second gives the slower loops room to overlap. */
 const seam = 0.2
 
-/** Finish a side that is going to repeat: join its ends, take off any steady
- * push on the speaker, and limit it. A wave below 20 Hz has no mean over a
- * second, but the short piece of it that a short pass repeats does. No filter
- * can know that piece while it runs, so this works on the whole side, which
- * still has the level from before its limiter. */
-function finish(
+/** Join and center one side of a repeating drone. Even after a high-pass,
+ * repeating part of a bass cycle can leave a steady push on the speaker.
+ * Measure the actual repeat with its limiter and edge fades in place. */
+export function finishRepeat(
   { starts = [0], rate }: AudioFrame,
   side: Float32Array,
+  seam: number,
   limit: (x: number) => number,
   levelAt: (i: number) => number,
 ) {
@@ -611,21 +610,45 @@ function finish(
   }
   side.copyWithin(lead, lead - last, size - last)
 
+  // Restart can be silent until the first delay tap. Start the fade one
+  // sample before that tap, leaving the wait silent in both the measurement
+  // and the result. The fade at the other end stays where it was.
+  const first = side.findIndex(x => x !== 0)
+  if (first < 0) return
+  const onset = Math.max(0, first - 1)
+  const gain =
+    !pass && onset ? (i: number) => (i <= onset ? 0 : Math.min(levelAt(i - onset), levelAt(i))) : levelAt
+  // Ease the preceding pass to the same offset before the host join. If
+  // even the first key falls near that join, leave both ends untouched and
+  // ease the offset in and out inside the repeat, over one join each way.
+  const start = Math.max(from - pass, onset)
+  const drift = from - joined - start
+  const late = joined > 0 && drift < joined
+  const weight = (i: number) => {
+    if (!late && i >= from) return 1
+    const u = late ? clip(Math.min(i - Math.max(from, onset), lead - i) / joined) : clip((i - start) / drift)
+    return u * u * (3 - 2 * u)
+  }
+  const sample = (i: number, offset: number) => limit(side[i]! - offset * weight(i)) * gain(i)
   const mean = (offset: number) => {
     let sum = 0
-    for (let i = from; i < size; i++) sum += limit(side[i]! - offset) * levelAt(i)
+    for (let i = Math.max(from, onset); i < size; i++) sum += sample(i, offset)
     return sum / last
   }
+  // Measure the uncorrected pass while finding the range for the search.
   let low = Infinity,
-    high = -Infinity
+    high = -Infinity,
+    total = 0
   for (let i = from; i < size; i++) {
-    low = Math.min(low, side[i]!)
-    high = Math.max(high, side[i]!)
+    const x = side[i]!
+    low = Math.min(low, x)
+    high = Math.max(high, x)
+    total += limit(x) * gain(i)
   }
   // The mean falls by one at most when the offset grows by one. Follow the line
   // through the last two tries, or halve the range where the line leaves it.
   let offset = 0,
-    rest = mean(0),
+    rest = total / last,
     slope = 1
   for (let n = 0; n < 40 && Math.abs(rest) > 1e-6; n++) {
     if (rest > 0) low = Math.max(low, offset)
@@ -637,13 +660,7 @@ function finish(
     offset = next
     rest = then
   }
-  // The pass before the repeat drifts to the same offset ahead of the join.
-  const start = from - pass
-  const drift = pass - joined
-  for (let i = 0; i < size; i++) {
-    const u = pass ? clip((i - start) / drift) : 1
-    side[i] = limit(side[i]! - offset * u * u * (3 - 2 * u)) * levelAt(i)
-  }
+  for (let i = 0; i < size; i++) side[i] = sample(i, offset)
 }
 
 function renderTwins(p: Patch, frame: AudioFrame) {
@@ -721,7 +738,7 @@ function renderTwins(p: Patch, frame: AudioFrame) {
     left[i] = again ? outL : fade * guard(outL)
     right[i] = again ? outR : fade * guard(outR)
   }
-  if (again) for (const samples of [left, right]) finish(frame, samples, guard, fadeAt)
+  if (again) for (const samples of [left, right]) finishRepeat(frame, samples, seam, guard, fadeAt)
 }
 
 function renderClassic(p: Patch, frame: AudioFrame) {
@@ -796,7 +813,7 @@ function renderClassic(p: Patch, frame: AudioFrame) {
     left[i] = again ? l : (level * l) / (1 + Math.abs(l))
     right[i] = again ? r : (level * r) / (1 + Math.abs(r))
   }
-  if (again) for (const samples of [left, right]) finish(frame, samples, squash, levelAt)
+  if (again) for (const samples of [left, right]) finishRepeat(frame, samples, seam, squash, levelAt)
 }
 
 function render(p: Patch, frame: AudioFrame) {
@@ -809,6 +826,8 @@ function render(p: Patch, frame: AudioFrame) {
 // each paint. Keep only short stereo strips, never a reference to audio
 // buffers. This display cache is write-only to the synthesizer.
 interface Trace {
+  player: EventTarget | undefined
+  channel: number
   /** All that shapes the sound and that a panel knows too. */
   sound: string
   /** 2 for a pass that runs on, 1 for one that starts over, 0 for one that ends. */
@@ -817,7 +836,20 @@ interface Trace {
   bars: number
   strips: Float32Array[]
 }
-const scopes = new Map<number, Trace>()
+// The panel already has its project's event target for audition. A bounce
+// has a deck of its own, even for an identical patch on the same channel.
+// Stand-alone renders without a player stay separate from every project.
+const scopes = new WeakMap<EventTarget, Map<number, Trace>>()
+const standalone = new Map<number, Trace>()
+function traces(player?: EventTarget) {
+  if (!player) return standalone
+  let channels = scopes.get(player)
+  if (!channels) {
+    channels = new Map()
+    scopes.set(player, channels)
+  }
+  return channels
+}
 /** What each editor last showed as the output of its playing song. An edit takes
  * the host a moment to render. The figure stays meanwhile, without a level. */
 const heard = new WeakMap<Face['change'], Trace>()
@@ -825,21 +857,20 @@ const displayOnly = new Set(['scale', 'row', 'tool', 'seed', 'scatter'])
 const signalKeys = dials.filter(d => !displayOnly.has(d.key)).map(d => d.key)
 const points = 224
 
-/** No note reaches this device, so two passes that agree here sound the same,
- * whichever song or export they are from. Only the tuning is not in a panel's
- * score, and it is the one thing left out. */
+/** The oscillator and delay settings a panel can compare with its last render. */
 const soundOf = (p: Patch, { tempo, length, bars = 1 }: Score) =>
   [tempo, Math.round(length / bars), ...signalKeys.map(k => p[k])].join('/')
 
-function rememberTrace(p: Patch, frame: AudioFrame) {
-  const { left, right, rate, channel, open } = frame
+function rememberTrace(p: Patch, frame: AudioFrame & { player?: EventTarget }) {
+  const { left, right, rate, channel, open, player } = frame
   if (channel < 1 || channel > 16 || !left.length) return
   const sound = soundOf(p, frame)
   const rank = open ? 2 : frame.loop ? 1 : 0
-  // An export of the playing song renders the same patch to an end. The panel
-  // keeps the pass that the speakers repeat.
-  const shown = scopes.get(channel)
-  if (shown && shown.sound === sound && shown.root === frame.root && shown.rank > rank) return
+  // A stand-alone preview has no player to identify it. A closed render
+  // cannot replace the repeating pass, even at another tuning.
+  const channels = traces(player)
+  const shown = channels.get(channel)
+  if (!player && shown?.sound === sound && shown.rank > rank) return
   // An open frame holds the first pass, any that nobody hears and the one that
   // repeats, which the panel shows.
   const starts = (open && frame.starts) || [0]
@@ -858,7 +889,7 @@ function rememberTrace(p: Patch, frame: AudioFrame) {
     }
     return strip
   })
-  scopes.set(channel, { sound, rank, root: frame.root, bars, strips })
+  channels.set(channel, { player, channel, sound, rank, root: frame.root, bars, strips })
 }
 
 // Before the first pass, plot the unprocessed carriers against a common
@@ -883,11 +914,16 @@ function scope(f: Face) {
   const { patch: p, html, svg, tick, length } = f
   // Only a playing song has an output, and only the sound of this very patch is it.
   const playing = (f.now?.() ?? tick) >= 0
-  const last = scopes.get(f.channel)
-  const live = playing && last?.sound === soundOf(p, f) ? last : undefined
+  const player = f.audition?.events
+  const last = traces(player).get(f.channel)
+  const live =
+    playing && last?.sound === soundOf(p, f) && (!f.audition || f.audition.root === last.root)
+      ? last
+      : undefined
+  const before = heard.get(f.change)
   if (live) heard.set(f.change, live)
-  else if (!playing) heard.delete(f.change)
-  const trace = p.mute ? undefined : (live ?? heard.get(f.change))
+  else if (!playing || before?.player !== player || before?.channel !== f.channel) heard.delete(f.change)
+  const trace = p.mute ? undefined : heard.get(f.change)
   const recorded = trace?.strips
   // A longer sibling can extend the panel clock beyond this channel's own cycle.
   const period = (length / (f.bars ?? 1)) * (trace?.bars ?? 1)
@@ -1083,7 +1119,7 @@ function editor(f: Face) {
     stirs.delete(change)
   const picksVoice = p.engine === 3 || p.engine === 4
   const off = p.engine === 2 || p.engine === 5
-  const root = scopes.get(f.channel)?.root
+  const root = f.audition?.root ?? standalone.get(f.channel)?.root
   const title = (i: number) => {
     if (picksVoice && i === 2) return 'FM voice'
     if (picksVoice && i === 3) return 'AM voice'
