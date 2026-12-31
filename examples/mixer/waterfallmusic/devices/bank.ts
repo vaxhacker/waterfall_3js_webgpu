@@ -69,7 +69,7 @@ import { device as rockecho } from '@waterfallmusic/sdk/devices/rockecho'
 import { device as tideglass } from '@waterfallmusic/sdk/devices/tideglass'
 import { device as lightlog } from '@waterfallmusic/sdk/devices/lightlog'
 import type { Device, Patch, Score, Hit, Control } from '@waterfallmusic/sdk/devices/types'
-import { controlLimit, noteLimit } from '@waterfallmusic/sdk/devices/types'
+import { controlLimit, inputNotes, noteLimit } from '@waterfallmusic/sdk/devices/types'
 
 // Each device owns an independent numeric patch per MIDI channel.
 const patterns: Device[] = [
@@ -241,13 +241,36 @@ function barsAtOnce(d: Device, patch: Patch, bars: number) {
   return sliced && !whole ? Math.min(bars, cycleOf(d, patch)) : bars
 }
 
+/** Each set of input notes played for one or more laps. A tap due N laps
+ * later belongs here only if these were the notes playing N laps ago. */
+interface Strikes {
+  notes: readonly Hit[]
+  includes(age: number): boolean
+}
+export interface TimedScore extends Score {
+  strikes?: readonly Strikes[]
+}
+/** Pass the reader through the chain's score copies, but never into a
+ * panel, a rendered note or the saved song. */
+export const readStrikes = Symbol('input laps')
+export interface LapScore extends Score {
+  [readStrikes]?: (id: string, notes: readonly Hit[]) => Strikes[]
+}
+// Other wrapping patterns need only the distinction between first and
+// later passes. Only a transform with delayed strikes needs an input history.
+const delayed = new Set([rockecho, tideglass])
+export function needsStrikes(id: string, patch?: Patch) {
+  const d = deviceBank.get(id)
+  return d && delayed.has(d) && d.wraps?.(patch ?? defaultsFor(d))
+}
+
 export function processDevice(d: Device, patch: Patch, score: Score): Score {
   return processSpan(d, patch, score, score.length)
 }
 
 // A MIDI transform reads a bar at a time, but its input notes may sustain
 // into the next bar. Keep the pattern clock separate from the release limit.
-function processSpan(d: Device, patch: Patch, score: Score, end: number): Score {
+function processSpan(d: Device, patch: Patch, score: LapScore, end: number): Score {
   if (!d.process) return score
   const bars = score.bars ?? 1
   const span = barsAtOnce(d, patch, bars)
@@ -266,7 +289,10 @@ function processSpan(d: Device, patch: Patch, score: Score, end: number): Score 
     }
     return { ...score, notes, controls }
   }
-  const events = d.process(patch, score)
+  const read = score[readStrikes]
+  const timed: TimedScore =
+    read && needsStrikes(d.id, patch) ? { ...score, strikes: read(d.id, inputNotes(score)) } : score
+  const events = d.process(patch, timed)
   const notes: Hit[] = []
   const controls: Control[] = []
   const mostNotes = noteLimit(score)

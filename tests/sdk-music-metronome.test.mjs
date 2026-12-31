@@ -129,7 +129,7 @@ test('a count-in delays the song by whole bars, and only for an armed track', as
   near(transport.start - now, 0.055 + 2 * bar, 1e-9)
   assert.equal(transport.countingIn, true)
   // Just before the count, and on its first and last sixteenth.
-  assert.equal(transport.place, -29)
+  assert.equal(transport.place, -28)
   run(now + 0.055 + 0.01)
   assert.equal(transport.place, -28)
   run(transport.start - 0.01)
@@ -148,6 +148,19 @@ test('a count-in delays the song by whole bars, and only for an armed track', as
     near(list[0][0], 0, 2 / rate)
     near(list[1][0], 0.5, 2 / rate)
   }
+})
+
+test('the clock shows only the requested count-in, even at 300 BPM', async t => {
+  const { s, transport, run } = desk(t)
+  s.clock(300, 16)
+  arm(s)
+  transport.metronome.set({ countIn: 1 })
+  await transport.play()
+  assert.equal(transport.place, -16)
+  run(transport.start - 0.8)
+  assert.equal(transport.place, -16)
+  run(transport.start - 0.749)
+  assert.equal(transport.place, -15)
 })
 
 test('a seek goes on counting only in a song that has not begun', async t => {

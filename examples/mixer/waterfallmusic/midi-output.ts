@@ -56,7 +56,7 @@ export class MidiQueue {
   constructor(
     readonly port: MidiDestination,
     readonly score: StepSequence,
-    readonly clock: MidiClock,
+    public clock: MidiClock,
     private readonly channels: ReadonlySet<number>,
     private readonly failed?: (error: unknown) => void,
   ) {
@@ -101,16 +101,21 @@ export class MidiQueue {
     if (!this.port.clear && next && this.timer === undefined)
       this.timer = setTimeout(this.wake, Math.max(0, next.at - performance.now()))
   }
-  private cancel(now: number) {
+  private cancel(now: number, before = now) {
     clearTimeout(this.timer)
     delete this.timer
-    if (this.port.clear) {
-      this.settle(now)
-      if (this.future.length) this.port.clear()
+    if (this.port.clear) this.settle(now)
+    // Web MIDI clears the whole queue. Restore the messages the old
+    // player still owns, at their original times in milliseconds.
+    const keep = before > now ? this.future.filter(event => event.at < before - epsilon) : []
+    if (this.port.clear && keep.length < this.future.length) {
+      this.port.clear()
+      for (const { message, at } of keep) this.port.send(message.bytes, at)
     }
-    this.future = []
+    this.future = keep
     this.planned = new Map(this.heard)
-    this.lastTime = now
+    for (const { message } of keep) apply(this.planned, message)
+    this.lastTime = keep.at(-1)?.at ?? now
   }
   /** The message that undoes one we sent. Channel setup returns to its fader. */
   private neutral(bytes: Bytes): Bytes | undefined {
@@ -186,7 +191,7 @@ export class MidiQueue {
   private wire() {
     return this.score.laps(() => this.score.messages().filter(e => this.channels.has((e.bytes[0] & 15) + 1)))
   }
-  schedule(seconds: number, now = performance.now()) {
+  schedule(seconds: number, now = performance.now(), change = seconds) {
     const { start, end, loop } = this.clock
     if (!Number.isFinite(seconds) || !Number.isFinite(now)) throw RangeError('Invalid MIDI time')
     if (seconds >= end) return this.stop(now)
@@ -231,16 +236,16 @@ export class MidiQueue {
       for (const [key, at] of attacks) this.struck.set(key, at)
       for (const key of this.struck.keys()) if (!this.planned.has(key)) this.struck.delete(key)
     }
-    const heard = soundingLap(this.clock, this.score, Math.max(start, seconds))
+    const heard = soundingLap(this.clock, this.score, Math.max(start, change))
     if (
       this.through + epsilon < seconds ||
       this.revision !== this.score.scheduleVersion ||
       this.loopVersion !== (loop?.version ?? 0)
     ) {
-      this.cancel(now)
+      this.cancel(now, now + (change - seconds) * 1000)
       this.revision = this.score.scheduleVersion
       this.loopVersion = loop?.version ?? 0
-      this.through = Math.max(start, seconds)
+      this.through = Math.max(start, change)
       const place = songTime(this.clock, this.score, this.through)
       this.events = this.score.currentLap(place, () => this.wire())
       const { id, lap, base } = heard
@@ -410,21 +415,23 @@ export class MidiOutput extends EventTarget {
     }
     this.changed()
   }
-  schedule(clock: MidiClock, seconds: number, now = performance.now()) {
+  schedule(clock: MidiClock, seconds: number, now = performance.now(), change = seconds) {
     if (!this.port || !this.channels.size) return
     try {
-      const old = this.queue?.clock
+      if (!this.queue) this.queue = new MidiQueue(this.port, this.score, clock, this.channels, this.failure)
+      const old = this.queue.clock
       if (
-        !old ||
         old.start !== clock.start ||
         old.end !== clock.end ||
         old.origin !== clock.origin ||
         old.loop !== clock.loop
       ) {
-        this.stop()
-        this.queue = new MidiQueue(this.port, this.score, clock, this.channels, this.failure)
+        // Stop and seek discard the queue. A change to the running clock
+        // keeps its held notes and books their releases at the new tempo.
+        this.queue.clock = clock
+        this.queue.invalidate()
       }
-      this.queue!.schedule(seconds, now)
+      this.queue.schedule(seconds, now, change)
     } catch {
       this.failure()
     }

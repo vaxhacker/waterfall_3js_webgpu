@@ -12,8 +12,9 @@ export interface RenderedPart {
   channel: number
   source: Bus
   buffer: AudioBuffer
-  /** The buffer starts with this many seconds of first pass, clear of any
-   * earlier tail. The pass that repeats comes after it. */
+  /** Laps with different notes before this part's score starts repeating. */
+  prefix?: number
+  /** Seconds of the last score played once before its sound repeats too. */
   opening?: number
 }
 const rate = 48000
@@ -298,7 +299,7 @@ function fadeOut(sound: Stereo) {
 }
 
 /** What a channel gets in one lap: its notes and the sound that feeds its effects. */
-type Take = { score: Score; inputs: RenderedPart[] }
+type Take = { score: Score; inputs: RenderedPart[]; fed: boolean }
 /** The laps of a song before it repeats. A note can be delayed into a later lap,
  * and a pattern can move one there, so the first laps have scores of their own.
  * A device that carries its sound on must play them all in one go, so its
@@ -349,7 +350,7 @@ export function renderDevices(
     if (processors.some(id => deviceBank.get(id)!.kind === 'effect'))
       for (let index = parts.length - 1; index >= 0; index--)
         if (parts[index]!.channel === channel) inputs.push(...parts.splice(index, 1))
-    const take = { score, inputs }
+    const take = { score, inputs, fed }
     if (lap && processors.some(id => deviceBank.get(id)!.carries?.(patchOf(chain, id))))
       lap.takes.set(channel, take)
     else parts.push(...renderChannel(song, channel, processors, [take], loop, fed, lap))
@@ -357,11 +358,46 @@ export function renderDevices(
   return parts
 }
 
-/** Play the channels that left their takes, each through all laps in one go. */
+/** An edit can invalidate the score for all receivers while leaving one
+ * receiver's sound exactly as it was, including its release. */
+export function sameAudio(a: AudioBuffer, b: AudioBuffer) {
+  if (a === b) return true
+  if (a.length !== b.length || a.numberOfChannels !== b.numberOfChannels || a.sampleRate !== b.sampleRate)
+    return false
+  for (let side = 0; side < a.numberOfChannels; side++) {
+    const x = a.getChannelData(side)
+    const y = b.getChannelData(side)
+    for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false
+  }
+  return true
+}
+
+function sameTake(a: Take, b: Take) {
+  return (
+    a === b ||
+    (a.fed === b.fed &&
+      a.inputs.length === b.inputs.length &&
+      near(a.score, b.score) &&
+      a.inputs.every(
+        ({ source, buffer }, i) => source === b.inputs[i]!.source && sameAudio(buffer, b.inputs[i]!.buffer),
+      ))
+  )
+}
+
+/** Play each channel up to its own repeating take. Extra laps belonging
+ * to another channel must neither stretch this one's cycle nor delay its seam. */
 export function renderLaps(song: MusicProject, laps: readonly Lap['takes'][]): RenderedPart[] {
   return [...laps[0]!.keys()].flatMap(channel => {
     const takes = laps.map(lap => lap.get(channel)!)
-    return renderChannel(song, channel, processorsOf(song.sequence.chain(channel)), takes, true, true)
+    while (takes.length > 1 && sameTake(takes.at(-2)!, takes.at(-1)!)) takes.pop()
+    return renderChannel(
+      song,
+      channel,
+      processorsOf(song.sequence.chain(channel)),
+      takes,
+      true,
+      takes[0]!.fed,
+    )
   })
 }
 
@@ -523,9 +559,15 @@ function renderChannel(
     const { buffer, lead } = rounds > 1 ? tile(signal.buffer, signal.lead, seconds, rounds, loop) : signal
     if (!buffer.getChannelData(0).every(Number.isFinite) || !buffer.getChannelData(1).every(Number.isFinite))
       throw RangeError('Invalid samples on MIDI channel ' + channel)
-    // The laps before the last one are not part of the opening. Playback knows them.
+    // The opening follows the laps with different notes.
     const opening = several ? lead - starts.at(-2)! : lead
-    return { channel, source, buffer, ...(opening ? { opening: opening / rate } : {}) }
+    return {
+      channel,
+      source,
+      buffer,
+      ...(several && { prefix: takes.length - 1 }),
+      ...(opening ? { opening: opening / rate } : {}),
+    }
   })
 }
 /** A lap of an instrument that rings: its own notes, and what still rings from

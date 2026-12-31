@@ -4,7 +4,7 @@
 // it. Every later round has it, also after a pause.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bundle, desk as open, rate } from './transport/sound-desk.mjs'
+import { bundle, desk as open, rate, Sound } from './transport/sound-desk.mjs'
 
 const api = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
@@ -83,6 +83,35 @@ function canon(t) {
   return { ...all, song, pings }
 }
 
+for (const recording of [false, true])
+  test('a pause keeps the running sound ' + (recording ? 'inside a recording' : 'after two laps'), async t => {
+    const { s, song, ctx, transport, run } = desk(t)
+    s.clock(120, 16)
+    if (recording) {
+      song.clips.loadBuffer(0, new Sound({ length: rate * 7 }))
+      song.routeClip(0, 'Bells')
+    }
+    s.editChain(2, { add: 'phasewell' })
+    s.editChain(2, { configure: 'phasewell', patch: { repeats: 1 } })
+    s.setStep(2, 1, { note: 60, velocity: 108 })
+    s.setStep(2, 16, { note: 68, velocity: 96, delayMs: 200 })
+    const hear = at => ctx.listen(song.destination(2, 'Synth'), at, at + 0.125)[0]
+    await transport.play()
+    run(transport.start + (recording ? 2.25 : 4.25))
+    const before = hear(ctx.currentTime)
+    assert.ok(before.some(x => Math.abs(x) > 0.01))
+    transport.pause()
+    await transport.play()
+    const after = hear(transport.start)
+    assert.equal(before.findIndex((x, i) => x !== after[i]), -1)
+    // An unrelated note edit has to rebuild from the same place too.
+    const later = hear(transport.start + 0.2)
+    s.setStep(1, 4, { velocity: 80 })
+    run(transport.start + 0.2)
+    const edited = hear(ctx.currentTime)
+    assert.equal(later.findIndex((x, i) => x !== edited[i]), -1)
+  })
+
 test('an echo over the loop point is still there after a pause', async t => {
   const { transport, run, pings } = canon(t)
   await transport.play()
@@ -147,6 +176,72 @@ test('Loop off lets the running round play to its end, echo and all', async t =>
   assert.equal(transport.playing, false)
 })
 
+for (const change of ['Loop off', 'Loop on', 'bar length', 'tempo']) {
+  test(change + ' keeps the device open and the song sounding without another lead-in', async t => {
+    const { s, song, ctx, transport, run } = desk(t)
+    s.clock(120, 16)
+    s.setStep(1, 1, { velocity: 100 })
+    if (change === 'Loop on') transport.loop = false
+    if (change === 'Loop off') transport.setLoopRange({ start: 0, length: 8 })
+    const close = t.mock.method(ctx, 'close')
+    await transport.play()
+    run(transport.start + (change === 'Loop off' ? 1.08 : change === 'bar length' ? 5.85 : 0.7))
+    const at = ctx.currentTime
+    const position = transport.position
+    if (change === 'bar length') s.setSignature(3, 4)
+    else if (change === 'tempo') s.clock(180)
+    else transport.loop = change === 'Loop on'
+    await settle()
+    assert.ok(transport.playing, transport.error)
+    assert.equal(close.mock.callCount(), 0)
+    assert.ok(ctx.window.start <= at)
+    const next = (position * 120 / s.tempo) % transport.duration
+    assert.ok(Math.abs(transport.position - next) < 1e-8)
+    run(at + 0.08)
+    // The desk's right channel plays the position in seconds.
+    const sound = ctx.listen(song.destination(1), at, at + 0.08)[1]
+    assert.ok(sound.every(x => x > 0.01), 'no silent samples at the change')
+    assert.ok(Math.abs(sound.at(-1) - (next + 0.08)) <= 2 / rate)
+  })
+}
+
+test('a tempo edit counts beats spent rendering on the running clock', async t => {
+  const { s, song, ctx, transport, run } = desk(t)
+  s.clock(120, 16)
+  s.setStep(1, 1, { velocity: 100 })
+  await transport.play()
+  const { start } = transport
+  run(start + 0.45)
+  const render = song.receiver.render
+  t.mock.method(song.receiver, 'render', () => {
+    ctx.currentTime += 0.06
+    return render()
+  })
+  s.clock(240)
+  assert.ok(Math.abs(transport.position - 0.255) < 1e-6)
+  run(start + 0.61)
+  const sound = ctx.listen(song.destination(1), start + 0.45, start + 0.61)[1]
+  assert.ok(sound.every(x => x > 0.2), 'old audio plays during the edit')
+  assert.ok(Math.abs(sound.at(-1) - 0.355) <= 2 / rate)
+})
+
+test('switching Loop and changing tempo leave a held MIDI note sounding', async t => {
+  const { s, transport, run, midi } = desk(t)
+  s.clock(120, 16)
+  s.setStep(1, 1, { note: 60, velocity: 100, time: 8, gate: 100 })
+  await transport.play()
+  const { start } = transport
+  run(start + 0.25)
+  transport.loop = false
+  run(start + 0.5)
+  s.clock(240)
+  run(start + 1.1)
+  const events = midi()
+  assert.deepEqual(events.map(e => e.bytes[0]), [0x90, 0x80])
+  // Four steps at the old speed and four at the new one.
+  assert.ok(Math.abs(events[1].at - start - 0.75) < 1e-6)
+})
+
 test('a tempo change keeps the round', async t => {
   const { s, transport, run, pings } = canon(t)
   await transport.play()
@@ -201,6 +296,32 @@ test('sound and MIDI keep a note that was delayed over the loop point', async t 
     [25, 2025],
   )
 })
+
+for (const [delayMs, steps, dry, echo] of [[400, 4, 15, 19], [0, 16, 7, 23]])
+  test('Rock Echo waits for the source and all ' + steps + ' steps, even over two laps', async t => {
+    const { s, transport, run, clicks, midi } = desk(t)
+    s.clock(300, 8)
+    s.setStep(1, 8, { velocity: 100, note: 60, delayMs, gate: 50 })
+    s.editChain(1, { add: 'rockecho' })
+    s.editChain(1, { configure: 'rockecho', patch: { steps, repeats: 1, pitch: 12, wrap: 1 } })
+    const tick = 15 / s.tempo
+    await transport.play()
+    run(transport.start + 4 * s.seconds)
+    const due = []
+    for (let i = 0; i < 32; i += 8) {
+      if (i + dry < 32) due.push([i + dry, 60, 100])
+      if (i + echo < 32) due.push([i + echo, 72, 70])
+    }
+    // The original precedes an echo due at the same instant.
+    due.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+    const played = midi().filter(e => e.bytes[0] === 0x90)
+      .map(e => [Math.round((e.at - transport.start) / tick), ...e.bytes.slice(1)])
+      .filter(([at]) => at < 32)
+    assert.deepEqual(played, due)
+    // Simultaneous attacks share one click on the desk.
+    const levels = new Map(due.map(([at, , velocity]) => [at, velocity]))
+    assert.deepEqual(clicks(s.seconds * 4).map(([at, v]) => [Math.round(at / tick), v]), [...levels])
+  })
 
 test('a loop range starts over after a pause, as at every jump', async t => {
   const { transport, run, pings } = canon(t)

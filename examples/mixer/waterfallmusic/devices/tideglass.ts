@@ -1,4 +1,5 @@
-import type { Control, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import type { TimedScore } from '@waterfallmusic/sdk/devices/bank'
+import type { Control, Device, Dial, Face, Patch } from '@waterfallmusic/sdk/devices/types'
 import { controlLimit, inputNotes, stripControllers } from '@waterfallmusic/sdk/devices/types'
 
 const slots = Array.from({ length: 8 }, (_, i) => i + 1)
@@ -82,36 +83,39 @@ function routes(p: Patch) {
 function aligned(p: Patch, at: number) {
   return p.align ? Math.ceil(at / p.interval!) * p.interval! : at
 }
-function data(p: Patch, score: Score) {
+function data(p: Patch, score: TimedScore) {
   const env = contour(p),
     interval = p.interval!
-  // A chord with one length is a single envelope at its strongest velocity.
-  const chords = new Map<string, { start: number; length: number; hold: number; velocity: number }>()
-  for (const h of inputNotes(score)) {
-    const start = aligned(p, h.at)
-    // Keep the absolute grid date until we know which turns can contribute.
-    if (start < 0 || (start >= score.length && (!p.wrap || score.first))) continue
-    const velocity = p.velocity ? h.velocity / 127 : 1
-    const id = start + '/' + h.length
-    const chord = chords.get(id)
-    if (chord) chord.velocity = Math.max(chord.velocity, velocity)
-    else chords.set(id, { start, length: h.length, hold: p.gate ? h.length : env.a + env.d, velocity })
-  }
-  // How long after its strike a note can still be heard, with all its echoes.
-  const ring = (h: { length: number; hold: number }) =>
-    (p.repeat === 2 ? 8 * interval : p.repeat === 1 && !p.gate ? h.length : 0) + h.hold + env.r
-  // A long grid can postpone the onset by several passes. In steady
-  // playback count back from that pass, then include any older releases.
   const carry = p.wrap && !score.first
-  const notes = [...chords.values()]
-    .flatMap(h => {
-      if (!carry) return [h]
-      const due = Math.floor(h.start / score.length)
-      const end = Math.ceil((h.start + ring(h)) / score.length)
-      return Array.from({ length: Math.max(1, end - due) }, (_, age) => ({
-        ...h,
-        start: h.start - (due + age) * score.length,
-      }))
+  const strikes = score.strikes ?? [{ notes: inputNotes(score), includes: (age: number) => !age || !!carry }]
+  const notes = strikes
+    .flatMap(({ notes, includes }) => {
+      // A chord with one length is a single envelope at its strongest velocity.
+      const chords = new Map<string, { start: number; length: number; hold: number; velocity: number }>()
+      for (const h of notes) {
+        const start = aligned(p, h.at)
+        // Keep the absolute grid date until we know which turns can contribute.
+        if (start < 0 || (start >= score.length && !p.wrap)) continue
+        const velocity = p.velocity ? h.velocity / 127 : 1
+        const id = start + '/' + h.length
+        const chord = chords.get(id)
+        if (chord) chord.velocity = Math.max(chord.velocity, velocity)
+        else chords.set(id, { start, length: h.length, hold: p.gate ? h.length : env.a + env.d, velocity })
+      }
+      // How long after its strike a note can still be heard, with all its echoes.
+      const ring = (h: { length: number; hold: number }) =>
+        (p.repeat === 2 ? 8 * interval : p.repeat === 1 && !p.gate ? h.length : 0) + h.hold + env.r
+      // A long grid can postpone the onset by several passes. Check the
+      // actual source of the onset and each older release separately.
+      return [...chords.values()].flatMap(h => {
+        if (!p.wrap) return [h]
+        const due = Math.floor(h.start / score.length)
+        const end = Math.ceil((h.start + ring(h)) / score.length)
+        const sounding = []
+        for (let age = due; age < Math.max(due + 1, end); age++)
+          if (includes(age)) sounding.push({ ...h, start: h.start - age * score.length })
+        return sounding
+      })
     })
     .sort((a, b) => a.start - b.start)
   // Ordered note and stage landmarks survive fractional start times, even between regular samples.
@@ -161,7 +165,7 @@ function data(p: Patch, score: Score) {
   }
   return { notes, marks, sample }
 }
-function process(p: Patch, score: Score) {
+function process(p: Patch, score: TimedScore) {
   const most = controlLimit(score)
   const notes = inputNotes(score).map(n => ({ ...n }))
   const map = routes(p)
@@ -179,7 +183,7 @@ function process(p: Patch, score: Score) {
         c.at < score.length,
     )
     .map(c => ({ ...c }))
-  if (!map.size || !notes.length) return { notes, controls: original }
+  if (!map.size || (!notes.length && !score.strikes)) return { notes, controls: original }
   const env = data(p, score)
   if (!env.notes.length) return { notes, controls: original }
   // Carried tails own their controllers from the start of the pass.
