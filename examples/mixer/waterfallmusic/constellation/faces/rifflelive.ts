@@ -1,5 +1,4 @@
 import { html } from 'lit'
-import falls from '../../cascade-storm.webp'
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { registerSliceScope } from '@waterfallmusic/sdk/slice-scope'
 import { registerStepLane } from '@waterfallmusic/sdk/step-lane'
@@ -210,7 +209,7 @@ export const face: Draw = ({ patch: p, readPatch = () => p, change, context, run
  <div class="rf" data-passes=${t?.count ?? 0}>
   <div class="rf-head">
     <div class="rf-name">
-      <img src=${falls} width="112" height="52" alt="" />
+      <span class="rf-falls" aria-hidden="true"></span>
       <div>Riffle<small>Waterfall Co.</small></div>
     </div>
     <div class="rf-status" data-state=${!t || silent ? 'idle' : t.count && !frozen && !locked ? 'live' : 'busy'}>${status}</div>
@@ -323,7 +322,7 @@ article[data-instrument=rifflelive]{background:#0b171f;color:#dde9ef}
 .rf{font:600 12px/1.2 system-ui,sans-serif;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
 .rf-head{gap:8px 12px;justify-content:space-between}
 .rf-name{display:flex;align-items:center;gap:7px;letter-spacing:-.045em;font:italic 900 29px/1 system-ui;color:#f2fffe}
-.rf-name img{display:block;object-fit:cover;border-radius:4px;border:1px solid #7bd8cc75}
+.rf-falls{display:block;width:112px;height:52px;background:var(--cascade-3) center/cover;border-radius:4px;border:1px solid #7bd8cc75}
 .rf-name small{display:block;font:750 10px/1.4 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.12em;color:var(--signal)}
 .rf-status,.rf-label{letter-spacing:.09em;text-transform:uppercase;font:700 11px/1.25 ui-monospace,monospace}
 .rf-label{color:var(--signal);margin-right:auto}
@@ -387,11 +386,11 @@ article[data-instrument=rifflelive]{background:#0b171f;color:#dde9ef}
  .rf-keys{grid-template-columns:repeat(5,minmax(0,1fr))}
  .rf-head,.rf,.rf-editor{gap:4px}
  .rf-editor{--lane-height:144px}
- .rf-editor:has(.rf-dir){--lane-height:clamp(92px,100dvh - 722px,144px)}
+ .rf-editor:has(.rf-dir){--lane-height:clamp(88px,100dvh - 754px,144px)}
  .rf-editor:has(.rf-dir) :is(music-step-lane,music-step-rules,.rf-dir){order:-1}
  .rf music-slice-scope{--trace-height:24px}
  .rf-name{font-size:23px}
- .rf-name img{width:75px;height:40px}
+ .rf-falls{width:75px;height:40px}
  .rf-name small{font-size:9px}
  .rf .rf-row{gap:4px}
  .rf .rf-row :is(button,music-dropdown,select){padding:4px 6px}
@@ -411,7 +410,7 @@ article[data-instrument=rifflelive]{background:#0b171f;color:#dde9ef}
  .rf-head .rf-row:nth-child(4){justify-self:end}
 }
 @container (width < 320px){
- .rf-name img{width:54px}
+ .rf-falls{width:54px}
  .rf-name small{letter-spacing:.06em}
  .rf .rf-row :is(button,music-dropdown,select){padding-inline:3px}
  .rf .rf-row{gap:2px}
@@ -425,16 +424,21 @@ article[data-instrument=rifflelive]{background:#0b171f;color:#dde9ef}
  .rf-dir{display:flex;flex-wrap:wrap;column-gap:clamp(.5px,(100cqi - 256px)/7,2px)}
  .rf-dir button{flex:1 1 32px;min-width:32px}
 }
-@media (max-height:799px){
+@media (max-height:839px){
  @container (width < 520px){
   .rf{grid-template-columns:minmax(0,1fr) auto}
   .rf-head,.rf-work{display:contents}
   .rf .rf-head>*{grid-area:auto}
   .rf music-slice-scope,.rf-lanes,.rf-editor,.rf-head .rf-view{grid-column:1/-1}
   .rf music-slice-scope{--trace-height:20px}
-  .rf-editor:has(.rf-dir){--lane-height:clamp(88px,100dvh - 632px,144px)}
-  .rf-head .rf-row{order:1}
-  .rf-memory{order:2}
+  .rf-editor:has(.rf-dir){--lane-height:clamp(88px,100dvh - 680px,144px)}
+  .rf-head .rf-row{order:2}
+  .rf-memory{order:3}
+  /* Keep the last direction clear of the window's touch resize handle. */
+  @media (max-height:767px){
+   .rf-lanes{order:1}
+   .rf-editor:has(.rf-dir){--lane-height:clamp(88px,100dvh - 632px,144px)}
+  }
  }
 }
 </style>`

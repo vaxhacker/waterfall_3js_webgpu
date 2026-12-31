@@ -714,7 +714,7 @@ test('the Riffle insert edits the host rack through reusable Lit controls, witho
   }
   assert.equal(panel.querySelector('input[type=file],audio,video'),null)
   assert.equal(panel.querySelector('.rf-status').textContent,'Stopped')
-  assert.ok(panel.querySelector('.rf-name img').getAttribute('src'))
+  assert.ok(panel.querySelector('.rf-name .rf-falls'))
   assert.equal(panel.querySelector('.rf-name small').textContent, 'Waterfall Co.')
   const scope = panel.querySelector('music-slice-scope')
   await scope.updateComplete
