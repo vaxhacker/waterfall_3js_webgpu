@@ -406,10 +406,14 @@ function setting(p: Patch, i: number, field: Field, motion: number) {
   return clamp(value + motion * range, min, max)
 }
 
+/** The steps that the song has played when this sound begins. The LFOs count on from there. */
+const played = (p: Patch, f: AudioFrame) =>
+  ((f.part?.first ?? 0) * f.length) / (f.bars ?? 1) / pulses[p.step!]!
+
 // The bend and modulator fall away faster than the carrier. A short, high
 // passed noise burst at the head of the strike gives the ring a harder edge.
 function excite(p: Patch, f: AudioFrame, i: number, hit: Hit, dry: Float32Array) {
-  const motion = wave(p, 'tone', hit.at / pulses[p.step!]!, i)
+  const motion = wave(p, 'tone', played(p, f) + hit.at / pulses[p.step!]!, i)
   const value = (n: number) => setting(p, i, banks.tone[n]!, motion)
   const rate = f.rate
   const duration = (0.001 * value(4) * p.decayScale!) / 100
@@ -465,8 +469,9 @@ function send(p: Patch, f: AudioFrame, i: number, dry: Float32Array, wet: Float3
   const tick = (f.rate * 15) / f.tempo
   const step = tick * pulses[p.step!]!
   const line = new Float32Array(Math.ceil(tick * 8 + f.rate * 0.12) + 5)
+  const since = played(p, f)
   const params = (sample: number) => {
-    const motion = wave(p, 'echo', sample / step, i)
+    const motion = wave(p, 'echo', since + sample / step, i)
     const value = (n: number) => setting(p, i, banks.echo[n]!, motion)
     const size = (value(1) * f.rate) / 1000
     const speed = (1 - 2 ** (value(0) / 12)) / size
@@ -526,14 +531,14 @@ const constant = (db: number, rate: number) => 0.001 * rate * 10 ** (db / 20)
 /** Follows a gate in a third of a millisecond, so that a strike does not click. */
 const attack = (rate: number) => 1 - Math.exp(-1 / (0.00033 * rate))
 /** The drawn values of a bank with its LFO, read from the patch once. */
-function drawn(p: Patch, key: Bank) {
+function drawn(p: Patch, key: Bank, since: number) {
   const fields = banks[key]
   const still = fields.map(([name]) => lanes.map(i => p[name + i]!))
   const moving = fields.map(([name]) => !!p[name + 'Mod'])
   return {
     moves: !!p[key + 'Depth'] && moving.some(Boolean),
     at(step: number, i: number) {
-      const motion = moving.some(Boolean) ? wave(p, key, step, i) : 0
+      const motion = moving.some(Boolean) ? wave(p, key, since + step, i) : 0
       return (n: number) => (moving[n] ? setting(p, i, fields[n]!, motion) : still[n]![i]!)
     },
   }
@@ -575,7 +580,7 @@ function drums(p: Patch, f: AudioFrame, notes: readonly Hit[], [left, right]: Si
   const drive = 10 ** ((p.drive! * 0.36) / 20)
   const held = Math.min(4, drive)
   const makeup = Math.min(1, 1 / (held - (held * held) / 8))
-  const tones = drawn(p, 'tone')
+  const tones = drawn(p, 'tone', played(p, f))
   // Unlike phases at the start, or both sides would play the same.
   const phase = list(16).map((_, c) => (c * 0.618034) % 1)
   const [band, first, second] = [list(16), list(16), list(16)]
@@ -680,7 +685,7 @@ function echoes(p: Patch, f: AudioFrame, notes: readonly Hit[], dry: Sides, [lef
   const tick = (rate * 15) / f.tempo
   const step = tick * pulses[p.step!]!
   const edge = attack(rate)
-  const sends = drawn(p, 'echo')
+  const sends = drawn(p, 'echo', played(p, f))
   // The longest echo and the longest grain fit on the tape.
   const size = Math.ceil(tick * 9) + 5
   const tape = Array.from({ length: 16 }, () => new Float32Array(size))

@@ -1084,3 +1084,105 @@ test('an export is the same whatever loops, ticks and plays on the desk', async 
   assert.deepEqual(busy.map(([length]) => length / rate), [4 * 0.8 + 60, 1.6], 'All four bars')
   for (const [, players] of busy) assert.ok(players.some(player => player.at(-1).length), 'It has notes')
 })
+
+/** The notes of a channel as [sixteenth, length, note, velocity], from sixteenth `from` up to `to`,
+ * counted from `from` and cut at `to`. */
+function notesIn(s, channel, from = 0, to = Infinity) {
+  // To a thousandth of a sixteenth, an eighth of a millisecond at 120 BPM.
+  const tidy = x => Math.round(x * 1e3) / 1e3
+  const step = 15 / s.tempo
+  return s.tap(channel, 'channel')
+    .map(({ start, end, note, velocity }) => [tidy(start / step), tidy(end / step), note, velocity])
+    .filter(([start]) => start >= from && start < to)
+    .map(([start, end, ...rest]) => [tidy(start - from), tidy(Math.min(end, to) - start), ...rest])
+    .sort((a, b) => a[0] - b[0] || a[2] - b[2] || a[3] - b[3])
+}
+
+test('a chosen bar has the notes that a device of several bars plays there', () => {
+  // Orbit Rain and Orbit Loom count 'Every bar', 2, 4. Cellarium has '1 bar' and Restart before them.
+  for (const [id, patch, length] of [
+    ['orbitrain', { repeats: 2 }, 4], ['orbitloom', { repeats: 2 }, 4], ['cellarium', { repeats: 3 }, 4],
+    // The song has six bars here, so the second run of four bars ends after two.
+    ['orbitrain', { repeats: 2 }, 6], ['orbitloom', { repeats: 2 }, 6],
+  ]) {
+    const song = () => {
+      const s = new api.StepSequence()
+      s.clock(120, 16)
+      // A roll on another track sets the length of the song.
+      if (length === 6) s.setNotes(2, { length: 96, notes: [{ at: 0, length: 1, note: 60, velocity: 90 }] })
+      s.editChain(1, { add: id })
+      s.editChain(1, { configure: id, patch })
+      return s
+    }
+    const whole = song()
+    const bars = whole.bars
+    const alone = Array.from({ length: bars }, (_, bar) => notesIn(whole, 1, 16 * bar, 16 * bar + 16))
+    assert.notDeepEqual(alone[1], alone[0], id + ' plays its second bar unlike its first')
+    for (const [first, count] of [[0, 1], [1, 1], [2, 1], [bars - 1, 1], [1, 2], [bars - 1, 2]]) {
+      const cut = song()
+      // A bar lasts two seconds.
+      assert.equal(cut.loopBars(first * 2, count * 2), 0)
+      for (let bar = 0; bar < count; bar++)
+        assert.deepEqual(notesIn(cut, 1, 16 * bar, 16 * bar + 16), alone[(first + bar) % bars],
+          `${id}: bar ${first + bar + 1} of ${bars}, in a file of ${count}`)
+    }
+  }
+})
+
+/** How strong each semitone from C1 to B6 is, in slices of a sixteenth of the sound. */
+function spectrum(samples) {
+  const size = samples.length >> 4
+  return Array.from({ length: 16 * 72 }, (_, n) => {
+    const turn = (2 * Math.PI * 440 * 2 ** (((n % 72) - 45) / 12)) / rate
+    const from = Math.floor(n / 72) * size
+    let re = 0, im = 0
+    for (let i = 0; i < size; i++) {
+      re += samples[from + i] * Math.cos(turn * i)
+      im += samples[from + i] * Math.sin(turn * i)
+    }
+    return Math.hypot(re, im)
+  })
+}
+test('a chosen bar of Cellarium has the drum sounds of that bar', async t => {
+  const { s, song, ctx, transport } = desk(t)
+  const files = offlineDesk(t)
+  s.clock(240, 16)
+  s.editChain(2, { add: 'cellarium' })
+  // A roll on another track makes a song of four bars, however long the pattern of the device is.
+  s.setNotes(3, { length: 64, notes: [{ at: 0, length: 1, note: 60, velocity: 90 }] })
+  const bus = song.destination(2, 'Synth')
+  const alike = (a, b) => {
+    const sum = (x, y) => x.reduce((total, v, i) => total + v * y[i], 0)
+    return sum(a, b) / Math.sqrt(sum(a, a) * sum(b, b))
+  }
+  // One LFO turns once in four bars, so every bar has a bend of its own.
+  const tone = { toneSpeed: 3, toneDepth: 100, pitchMod: 1 }
+  const echo = { mix: 100, echoSpeed: 3, echoDepth: 100, shiftMod: 1, toneDepth: 0 }
+  for (const patch of [
+    { repeats: 3, drums: 0, ...tone },
+    { repeats: 3, drums: 1, ...tone },
+    { repeats: 3, drums: 0, ...echo },
+    { repeats: 3, drums: 1, ...echo },
+    // This pattern lasts one bar, and its LFO starts over with it.
+    { repeats: 0, drums: 0, ...tone, mix: 0 },
+  ]) {
+    s.editChain(2, { configure: 'cellarium', patch })
+    assert.equal(s.bars, 4)
+    const bar = s.seconds / 4
+    await transport.play()
+    const settled = transport.start + s.seconds
+    const live = [0, 1, 2, 3].map(i =>
+      spectrum(ctx.listen(bus, settled + i * bar, settled + (i + 1) * bar)[0]))
+    transport.stop()
+    for (const i of [0, 3]) {
+      await api.renderSong(song, bar, undefined, { start: i * bar, wrap: true })
+      const heard = spectrum(files.at(-1).listen(bus, 0, bar)[0])
+      const scores = live.map(due => alike(due, heard))
+      const label = JSON.stringify(patch) + ' bar ' + (i + 1) + ' against each bar of Play: ' + scores
+      if (!patch.repeats) assert.ok(Math.min(...scores) > 0.99, label)
+      // The tail of the bar before is another one in a file, so they are never quite the same.
+      // Its own bar is still by far the closest.
+      else assert.ok(scores.every((score, n) => n === i || scores[i] > score + 0.1), label)
+    }
+  }
+})

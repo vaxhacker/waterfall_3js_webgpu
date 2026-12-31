@@ -1791,6 +1791,9 @@ export class StepSequence extends EventTarget {
       ...(this.lap !== Infinity && this.delayed?.inputs
         ? { [readStrikes]: this.delayed.inputs.read(n, this.lap, this.planning) }
         : {}),
+      ...(this.selection && {
+        part: { first: this.selection.first % this.selection.cycle, cycle: this.selection.cycle },
+      }),
       // Only a song with a device that wraps, or a delayed note, has a lap 0 of its own.
       ...(this.lap === 0 && chainWraps(this.chains[n - 1]!) ? { first: true as const } : {}),
     }

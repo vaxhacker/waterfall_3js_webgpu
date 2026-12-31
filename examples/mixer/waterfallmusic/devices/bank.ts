@@ -265,7 +265,62 @@ export function needsStrikes(id: string, patch?: Patch) {
 }
 
 export function processDevice(d: Device, patch: Patch, score: Score): Score {
-  return processSpan(d, patch, score, score.length)
+  const { part } = score
+  return part && d.kind === 'generator' && cycleOf(d, patch) > 1
+    ? processPart(d, patch, score, part)
+    : processSpan(d, patch, score, score.length)
+}
+
+/** Chosen bars repeat on their own, but a generator that plays several bars
+ * before it repeats is still where it is in the song. Play each run in full,
+ * with only the chosen bars before it, and keep what lies in those. */
+function processPart(d: Device, patch: Patch, score: LapScore, part: NonNullable<Score['part']>): Score {
+  const { first, held = [], ...rest } = score
+  const bars = score.bars ?? 1
+  const bar = score.length / bars
+  const run = cycleOf(d, patch)
+  const notes: Hit[] = []
+  const controls: Control[] = []
+  for (let i = 0; i < bars; ) {
+    const place = (part.first + i) % part.cycle
+    const before = place % run
+    // The song can end before the last run of the device does.
+    const count = Math.min(run, part.cycle - place + before)
+    const next = Math.min(bars, i + count - before)
+    // Where the run begins and the song ends, in sixteenths of the file.
+    const start = (i - before) * bar
+    const until = Math.min(score.length, (i + part.cycle - place) * bar) - start
+    // Steps of a triplet do not add up to the bar line exactly.
+    const inside = ({ at }: { at: number }) => at >= i * bar - 1e-9 && at < next * bar - 1e-9
+    const moved = <T extends { at: number }>(events: readonly T[]) =>
+      events.map(e => ({ ...e, at: e.at - start }))
+    const played = processSpan(
+      d,
+      patch,
+      {
+        ...rest,
+        ...(first && !i ? { first } : {}),
+        length: count * bar,
+        bars: count,
+        until,
+        notes: moved(score.notes.filter(inside)),
+        held: moved(
+          [...held, ...score.notes].filter(e => e.at < i * bar && e.at + e.length > i * bar + 1e-9),
+        ),
+        controls: moved(score.controls.filter(inside)),
+      },
+      until,
+    )
+    const back = <T extends { at: number }>(events: readonly T[]) =>
+      events
+        .map(e => ({ ...e, at: start + e.at }))
+        .filter(inside)
+        .map(e => ({ ...e, at: Math.max(0, e.at) }))
+    notes.push(...back(played.notes))
+    controls.push(...back(played.controls))
+    i = next
+  }
+  return { ...score, notes, controls }
 }
 
 // A MIDI transform reads a bar at a time, but its input notes may sustain

@@ -89,6 +89,10 @@ export interface Score {
   until?: number
   /** Notes from before these bars that still sound. `at` is negative. */
   held?: readonly Hit[]
+  /** A file repeats just these bars of a song. `first` is the place of the first
+   * one in the song, from 0, and `cycle` the number of bars that the song has. A
+   * run of several passes can begin before the song does. */
+  part?: { first: number; cycle: number }
 }
 /** A device handles 512 notes and 1024 controls a bar. A longer cycle gets the
  * same room in every bar, so its last bars never go silent. */

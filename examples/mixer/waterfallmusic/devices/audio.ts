@@ -206,9 +206,12 @@ export function renderOn(
   plan.forEach(({ sound }, n) => {
     for (const side of ['left', 'right'] as const) run[side].set(sound[side], starts[n]!)
   })
+  // The pass that repeats stands where Play has it, after one whole cycle.
+  const { part } = frame
   d.render!(patch, {
     ...frame,
     ...run,
+    ...(part && { part: { ...part, first: part.cycle + part.first - bars * (plan.length - 1) } }),
     open: true,
     starts: starts.slice(0, -1),
     length: start * perFrame + frame.length,
@@ -237,15 +240,21 @@ export function renderOn(
 const mostPasses = 8
 const longestWait = 8
 
+/** The bars after which the steps and the devices of a channel repeat, in a song
+ * of `bars` bars that last `bar` sixteenths each. */
+function ownBars(bars: number, bar: number, steps: number, chain: MidiChain) {
+  let own = steps
+  for (const want of chainCycles(chain, bar).sort((a, b) => a - b))
+    while (own % want && own < bars) own += steps
+  return own >= bars || bars % own ? bars : own
+}
 /** The bars after which a channel itself repeats. A device on another track can
  * make the song's cycle longer. This channel then keeps its own, so it neither
  * sounds different nor costs more. */
 function ownScore(score: Score, steps: number, chain: MidiChain): Score {
   const { bars = 1, notes, controls } = score
-  let own = steps
-  for (const want of chainCycles(chain, score.length / bars).sort((a, b) => a - b))
-    while (own % want && own < bars) own += steps
-  if (own >= bars || bars % own) return score
+  const own = ownBars(bars, score.length / bars, steps, chain)
+  if (own === bars) return score
   const length = (score.length / bars) * own
   const repeats = <T extends { at: number }>(events: readonly T[]) => {
     const first = events.filter(e => e.at < length - 1e-9)
@@ -440,6 +449,10 @@ function renderChannel(
   const whole = takes.at(-1)!.score
   const score = fed || several ? whole : ownScore(whole, sequence.stepBars, chain)
   const scores = takes.map((take, i) => (i < takes.length - 1 ? take.score : score))
+  // Play repeats a channel at its own length, so the chosen bars have their place in that.
+  const { part: cut } = whole
+  const cycle = cut && !fed ? ownBars(cut.cycle, sequence.length, sequence.stepBars, chain) : cut?.cycle
+  const place = cut && cycle && { part: { first: cut.first % cycle, cycle } }
   const rounds = (whole.bars ?? 1) / (score.bars ?? 1)
   const seconds = sequence.seconds / rounds
   const gain = (part.expression * part.volume) / (127 * 127)
@@ -498,6 +511,7 @@ function renderChannel(
       for (const { left, right } of passes) for (const side of [left, right]) settleReceiver(side)
   const frames = scores.map(notes => ({
     ...notes,
+    ...place,
     scheduled: true,
     loop: cyclic,
     rate,
