@@ -7,6 +7,8 @@ import { bundle, desk as open, rate, Sound } from './transport/sound-desk.mjs'
 const api = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
+  export { MusicDocuments } from '@waterfallmusic/sdk/documents'
+  export { MusicHistory } from '@waterfallmusic/sdk/history'
   export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
 `)
 const desk = t => open(t, api)
@@ -342,4 +344,67 @@ test('a recall inside a loop range turns on the jump, and old bars do not come b
   run(start + 11)
   assert.notEqual(s.generator(1).patches.onedrop.cue, 3)
   assert.equal(song.sequence.hasPlayedBars(), false)
+})
+
+/** A desk with its history. attacks() lists what MIDI and the instrument play from now on. */
+function revisable(t) {
+  const tools = desk(t)
+  const { song, ctx, transport, run, midi } = tools
+  const documents = new api.MusicDocuments(song, transport)
+  const history = new api.MusicHistory(documents)
+  t.after(() => history.close())
+  const attacks = seconds => {
+    const from = ctx.currentTime
+    run(from + seconds)
+    const [sound] = ctx.listen(song.destination(1, 'Wf33'), from, from + seconds, 1)
+    const clicks = []
+    sound.forEach((level, i) => {
+      if (level > 0.5 && !(sound[i - 1] > 0.5)) clicks.push(+(i / rate).toFixed(3))
+    })
+    const sent = midi().filter(({ bytes, at }) => bytes[0] === 0x90 && at >= from).map(({ at }) => +(at - from).toFixed(3))
+    return { clicks, sent }
+  }
+  return { ...tools, documents, history, attacks }
+}
+
+for (const change of ['tempo', 'bar length', 'number of bars', 'tempo, twice'])
+  test('Undo of the ' + change + ' keeps counting the rounds, and the note that is still due sounds', async t => {
+    const { s, transport, run, history, attacks } = revisable(t)
+    s.clock(120, 16)
+    // The last sixteenth sounds 250 ms late, 125 ms into the next round.
+    s.setStep(1, 16, { note: 64, velocity: 90, gate: 20, delayMs: 250 })
+    history.look()
+    await transport.play()
+    run(transport.start + 4.02)
+    near(transport.elapsed, 4.02, 1e-3)
+    if (change === 'bar length') s.setSignature(6, 4)
+    else if (change === 'number of bars') s.setNotes(2, { length: 64, notes: [] })
+    else s.clock(240)
+    history.look()
+    const other = transport.elapsed
+    if (change === 'tempo, twice') {
+      history.undo()
+      history.redo()
+      near(transport.elapsed, other, 1e-6, 'Redo')
+    }
+    assert.ok(history.undo())
+    near(transport.elapsed, 4.02, 1e-3, 'Undo')
+    near(transport.position, 0.02, 1e-3, 'The place in the bar')
+    assert.deepEqual(attacks(0.3), { clicks: [0.105], sent: [0.105] })
+  })
+
+test('Undo past Open starts the other song with its first round', async t => {
+  const { s, transport, run, documents, history, attacks } = revisable(t)
+  s.clock(120, 16)
+  s.setStep(1, 16, { note: 64, velocity: 90, gate: 20, delayMs: 250 })
+  history.look()
+  const file = JSON.parse(documents.save())
+  documents.load(JSON.stringify({ ...file, tempo: 240 }))
+  history.look()
+  await transport.play()
+  run(transport.start + 2.01)
+  assert.ok(history.undo())
+  assert.equal(s.tempo, 120)
+  near(transport.elapsed, 0.02, 1e-3)
+  assert.deepEqual(attacks(0.3), { clicks: [], sent: [] })
 })

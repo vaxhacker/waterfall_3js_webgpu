@@ -582,7 +582,7 @@ export class MusicDocuments extends EventTarget {
     const settings = !same(current.settings, song.settings)
     const swing = current.settings.audioSwing !== song.settings.audioSwing
     return () =>
-      transport.revise(song.loop, song.loopRange, () =>
+      transport.revise(song.loop, song.loopRange, crossedOpen, () =>
         project.revisit(
           tracks,
           song.mixer?.names,
