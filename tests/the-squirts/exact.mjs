@@ -350,7 +350,10 @@ export function hear(x, y) {
     changed: tidy(xx && yy ? 10 * log10(max(1e-12, 1 - (xy * xy) / (xx * yy))) : 0),
     sideIn: tidy(xx ? sideIn / xx : 0),
     sideOut: tidy(yy ? sideOut / yy : 0),
-    dc: tidy(max(0, abs(dcOut) - abs(dcIn)) / (2 * n)), // only what the device added
+    // Only the offset that the device added. Turning a sound up also turns up an
+    // offset it already had, so allow for that. A device that makes the sound
+    // quieter may still pass the offset whole, so never scale it down.
+    dc: tidy(max(0, abs(dcOut) - abs(dcIn) * max(1, sqrt(xx ? yy / xx : 1))) / (2 * n)),
     tail: tidy(level(tail / max(1, 2 * (n - x.stop)))),
   }
 }

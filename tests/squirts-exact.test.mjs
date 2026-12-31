@@ -146,6 +146,15 @@ test('the fault finder names a dip, a mono fold and a dead device, and leaves a 
   assert.ok(look(each(() => 0)).includes('silent'))
 })
 
+// Turning a sound up is not a fault, pushing it off centre is.
+test('an offset counts only when the device adds it', () => {
+  const x = render('dcwobble', { rate })
+  assert.equal(hear(x, each(v => 2 * v)(x)).dc, 0)
+  assert.equal(hear(x, each(() => 0)(x)).dc, 0)
+  const clean = render('sub808', { rate })
+  close(hear(clean, each(v => v + 0.1)(clean)).dc, 0.1, 0.01, 'added offset')
+})
+
 test('playing through a device takes its lookahead out', () => {
   const x = { l: new Float32Array(1024).fill(0.5), r: new Float32Array(1024), stop: 1024 }
   x.l[100] = 1
