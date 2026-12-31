@@ -6,6 +6,7 @@ import { Script } from 'node:vm'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
 import { litStyles } from '../build/styles.mjs'
+import { studioExports } from './the-squirts/page/studio.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -21,7 +22,7 @@ const { outputFiles } = await build({
   format: 'iife',
   globalName: 'plots',
   platform: 'browser',
-  plugins: [litStyles],
+  plugins: [litStyles, studioExports],
 })
 
 // A page of its own for each test. JSDOM draws no canvas and lays nothing out, so

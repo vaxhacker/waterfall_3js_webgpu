@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import { litStyles } from '../../../build/styles.mjs'
+import { studioExports } from './studio.mjs'
 
 const here = name => fileURLToPath(new URL(name, import.meta.url))
 // Text that is safe between two script tags, whatever it contains.
@@ -19,7 +20,7 @@ export async function page(name, element, title, data) {
     format: 'iife',
     platform: 'browser',
     target: 'es2022',
-    plugins: [litStyles],
+    plugins: [litStyles, studioExports],
     tsconfig: here('../../../tsconfig.json'),
   })
   const theme = await readFile(here('./theme.css'), 'utf8')
