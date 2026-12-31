@@ -651,6 +651,8 @@ export class MusicAddDevice extends LitElement {
   declare private open: boolean
   declare private at: string | undefined
   private watching: AbortController | undefined
+  /** The window is on the page, from `showModal` until it is closed. */
+  private up = false
 
   constructor() {
     super()
@@ -688,6 +690,7 @@ export class MusicAddDevice extends LitElement {
     await this.updateComplete
     if (signal.aborted) return
     this.panel.showModal()
+    this.up = true
     this.uncover()
     // An on-screen keyboard only changes the visual viewport.
     window.visualViewport?.addEventListener('resize', this.uncover, { signal })
@@ -704,7 +707,12 @@ export class MusicAddDevice extends LitElement {
   private closed() {
     this.watching?.abort()
     this.watching = undefined
-    this.open = false
+    this.open = this.up = false
+  }
+  /** The browser reports a closed window with its next picture. By then the
+   * picker can be open again, and that report is about the time before. */
+  private readonly reported = () => {
+    if (this.up && !this.panel.open) this.closed()
   }
   private readonly uncover = () => {
     const view = window.visualViewport
@@ -715,7 +723,7 @@ export class MusicAddDevice extends LitElement {
   protected override render() {
     return html`<button type="button" class="opener" part="key" aria-haspopup="dialog" aria-expanded=${this.open}
         @click=${() => void this.show()}>${icon('plus', 14)}${this.label}</button>
-      <dialog id="picker" aria-label=${'Add a device to ' + (this.target || 'this track')} @close=${() => this.closed()}
+      <dialog id="picker" aria-label=${'Add a device to ' + (this.target || 'this track')} @close=${this.reported}
         @click=${(event: Event) => {
           // Only the shade around the window is the dialog itself.
           if (event.target === event.currentTarget) this.close()

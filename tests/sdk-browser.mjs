@@ -708,6 +708,8 @@ export async function channelTwoChecks(page,mobile) {
   await desk.getByRole('button',{name:'Play mix',exact:true}).click()
   await page.waitForFunction(()=>window.waterfallMusic.transport.playing)
   await close('midi')
+  // Loading the song closed the windows of its devices.
+  await open('steps')
   await px.getByRole('button',{name:'Enable automation lanes'}).click()
   assert.equal(await desk.count(),1)
   assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.playing),true)
@@ -815,6 +817,8 @@ export async function checkXXL(page, mobile) {
     })
     assert.deepEqual(wav,[96000,false,true,true,true,3])
   }
+  // Loading the song closed the windows of its devices.
+  await openDevice(page,'steps')
   assert.ok(await face.evaluate(e=>e.scrollWidth<=e.clientWidth+1))
   console.log('Passed PX-24XXL launch, edit, rotate, reload and conditional audio',mobile?'touch':'desktop')
 }
