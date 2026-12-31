@@ -717,6 +717,26 @@ test('a cued song that gets shorter starts without a round before it', async t =
   assert.equal(heard(w, 0.15), 0)
 })
 
+test('a jump during a start adds no round to a song that gets shorter', async t => {
+  const w = world(t), { transport } = w, { sequence } = w.project
+  w.pad()
+  sequence.clock(120, 16)
+  sequence.setStep(1, 16, { note: 36, delayMs: 250, velocity: 100, gate: 100 })
+  sequence.setStep(2, 1, { velocity: 1, bar: 2 })
+  await transport.play()
+  tick(w, 0.1)
+  let open
+  w.page.starting = new Promise(done => { open = done })
+  // The last step of two bars. Then the second bar goes, before the output is open.
+  transport.cue(31)
+  sequence.setStep(2, 1, { velocity: 1, bar: 1 })
+  open()
+  await settle()
+  assert.deepEqual([transport.playing, transport.error, +transport.position.toFixed(6)], [true, '', 1.875])
+  // It is the first round of the two seconds. In a second one an echo of the first would sound.
+  assert.equal(+transport.elapsed.toFixed(6), 1.875)
+})
+
 test('a new output in a loop range has no rounds of the whole song', async t => {
   const w = world(t), { transport } = w, { sequence } = w.project
   w.pad()
@@ -963,15 +983,42 @@ test('the pads of a device play through the chosen speaker', async t => {
   await settle()
   const blocks = w.made.at(-1).sources
   assert.ok(!blocks.some(loud))
+  // Too soft for its pad, so the one that waits stays.
+  input.down(gated, note, 25, 'soft', () => order.push('soft'))
+  input.up('soft')
+  /** Let this many blocks of 16 ms run out. */
+  let done = 0
+  const run = count => {
+    for (const end = done + count; done < end && blocks[done]; done++) {
+      now += 16
+      w.made.at(-1).currentTime = blocks[done].when + blocks[done].buffer.duration
+      blocks[done].onended()
+    }
+  }
+  run(30)
+  assert.deepEqual(order, ['first', 'late'])
+  input.stop()
+  order.length = 0
+
+  // The same again with one that counts.
+  w.page.gate = new Promise(done => { open = done })
+  now = 0
+  input.down(looped, note, 100, 'x', () => order.push('first'))
+  now = 400
+  input.down(looped, second, 100, 'y', () => order.push('late'))
+  now = 500
+  open()
+  await settle()
+  const taps = w.made.at(-1).sources
   input.down(gated, note, 100, 'z', () => order.push('new'))
   input.up('z')
-  for (let i = 0; i < 20 && blocks[i]; i++) {
+  for (let i = 0; i < 30 && taps[i]; i++) {
     now += 16
-    w.made.at(-1).currentTime = blocks[i].when + blocks[i].buffer.duration
-    blocks[i].onended()
+    w.made.at(-1).currentTime = taps[i].when + taps[i].buffer.duration
+    taps[i].onended()
   }
   assert.deepEqual(order, ['first', 'new'])
-  assert.ok(blocks.some(loud), 'the quick tap sounds')
+  assert.ok(taps.some(loud), 'the quick tap sounds')
   input.stop()
   t.mock.restoreAll()
   // On the system default a strike sounds at once.
