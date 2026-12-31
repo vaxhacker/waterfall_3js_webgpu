@@ -14,7 +14,7 @@ section { margin-top: 28px; scroll-margin-top: 12px; }
 choice-keys { --desk-pick: var(--book-ink); --desk-pick-text: #10171c; max-width: 100%; }
 .charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 12px; }
 .charts > * { border-radius: 10px; overflow: hidden; background: var(--plot-paper); }
-.kin { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 10px; }
+.kin { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 132px), 1fr)); gap: 10px; }
 .kin button { padding: 8px 10px; border: 2px solid transparent; border-radius: 8px; background: var(--book-page); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .kin button[aria-pressed=true] { border-color: currentColor; }
 response-plot { width: 100%; max-width: none; margin-top: 4px; }

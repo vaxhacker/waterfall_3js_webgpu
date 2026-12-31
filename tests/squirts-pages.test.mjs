@@ -5,7 +5,7 @@ import { JSDOM, VirtualConsole } from 'jsdom'
 import { page } from './the-squirts/page/page.mjs'
 
 // JSDOM has no layout, canvas or audio. The pages draw without them.
-async function open(t, html, hash = '') {
+async function open(t, html, { hash = '', narrow = false } = {}) {
   const errors = [],
     virtualConsole = new VirtualConsole()
   virtualConsole.on('jsdomError', error => errors.push(error.message))
@@ -21,6 +21,7 @@ async function open(t, html, hash = '') {
         disconnect() {}
       }
       window.Element.prototype.scrollIntoView = () => {}
+      window.matchMedia = () => Object.assign(new window.EventTarget(), { matches: narrow })
       window.HTMLCanvasElement.prototype.getContext = () => null
       window.HTMLMediaElement.prototype.play = async function () {
         this.playing = true
@@ -92,7 +93,7 @@ const results = {
 
 test('the results page opens the device in its address and follows a choice', async t => {
   const html = await page('results-page', 'squirts-results', 'Results', results),
-    { window, view, settle, find } = await open(t, html, '#warm/2')
+    { window, view, settle, find } = await open(t, html, { hash: '#warm/2' })
   assert.equal(find('h2').at(-1).textContent, '</script><b>Second')
   assert.match(find('header p')[0].textContent, /2 devices · 2 sounds.*1 findings? on 1 device/)
   assert.equal(find('graph-plot').length, 6)
@@ -109,6 +110,15 @@ test('the results page opens the device in its address and follows a choice', as
   assert.equal(window.location.hash, '#warm/1')
   assert.equal(find('h2').at(-1).textContent, 'First')
   assert.equal(find('row-table')[0].selected, '')
+  assert.deepEqual(
+    [...find('row-table')[0].columns].map(({ id }) => id),
+    ['device', 'family', 'finding'],
+  )
+  const phone = await open(t, html, { narrow: true })
+  assert.deepEqual(
+    [...phone.find('row-table')[0].columns].map(({ id }) => id),
+    ['device', 'finding'],
+  )
   // Back is the way to the device before.
   window.history.back()
   await settle()

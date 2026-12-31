@@ -80,6 +80,7 @@ const columns: readonly TableColumn<Finding>[] = [
   { id: 'family', name: 'Family', value: ({ device }) => families[device.family] ?? device.family },
   { id: 'finding', name: 'Finding', value: ({ text }) => text, wide: true },
 ]
+const phoneColumns = columns.filter(({ id }) => id !== 'family')
 /** The ends of a scale in dB that holds every value and 0. Never so close that a
  * tenth of a dB looks like a cliff, and never past what is still worth telling
  * apart. */
@@ -97,26 +98,41 @@ function scale(values: readonly (number | null)[], least = 6) {
  * for the one that is open. The page's address holds that device. */
 export class SquirtsResults extends LitElement {
   static override styles = styles
-  static override properties = { data: { attribute: false }, open: { state: true }, columns: { state: true } }
+  static override properties = {
+    data: { attribute: false },
+    open: { state: true },
+    columns: { state: true },
+    narrow: { state: true },
+  }
   declare data: Results
   /** The id of the device on show. */
   declare private open: string
   /** The chosen column of each column chart, by its label. */
   declare private columns: Readonly<Record<string, number>>
+  /** A phone: the findings need the room that the family column takes. */
+  declare private narrow: boolean
+  private readonly phone = matchMedia('(max-width: 600px)')
 
   constructor() {
     super()
     this.open = ''
     this.columns = {}
+    this.narrow = this.phone.matches
   }
   override connectedCallback() {
     super.connectedCallback()
     addEventListener('hashchange', this.follow)
+    this.phone.addEventListener('change', this.resize)
+    this.resize()
     this.follow()
   }
   override disconnectedCallback() {
     super.disconnectedCallback()
     removeEventListener('hashchange', this.follow)
+    this.phone.removeEventListener('change', this.resize)
+  }
+  private readonly resize = () => {
+    this.narrow = this.phone.matches
   }
   private readonly follow = () => {
     this.open = decodeURIComponent(location.hash.slice(1))
@@ -286,7 +302,7 @@ export class SquirtsResults extends LitElement {
           : ''
       })}</div>
       <section><header><h2>Findings</h2></header><div class="card">
-        <row-table label="Findings" .rows=${findings} .columns=${columns} .selected=${findings.find(finding => finding.device === device)?.id ?? ''}
+        <row-table label="Findings" .rows=${findings} .columns=${this.narrow ? phoneColumns : columns} .selected=${findings.find(finding => finding.device === device)?.id ?? ''}
           @select-row=${({ detail }: CustomEvent<string>) => this.go(detail.split('#')[0]!)}></row-table></div></section>
       <section><header><h2>Every device, every sound</h2></header><div class="card">
         <heat-map label="Gain of each sound, from 12 dB quieter in red to 12 dB louder in blue" .rows=${devices.map(({ name }) => name)} .columns=${names} .groups=${groups} .tall=${12}
