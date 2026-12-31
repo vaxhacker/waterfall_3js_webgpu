@@ -77,6 +77,7 @@ export function nearly(typed: string, word: string) {
  * tags, after everything that carries the words themselves. */
 export const synonyms: Readonly<Record<string, readonly string[]>> = {
   '808': ['drums', 'bass'],
+  '909': ['drums'],
   accent: ['velocity'],
   ambient: ['pad', 'drone', 'texture'],
   arp: ['arpeggio'],
@@ -150,6 +151,7 @@ export const synonyms: Readonly<Record<string, readonly string[]>> = {
 }
 /** The same for the words that only presets are tagged with. */
 export const presetSynonyms: Readonly<Record<string, readonly string[]>> = {
+  dx7: ['fm'],
   gritty: ['dirty'],
   hihat: ['hats'],
   lofi: ['crush'],
