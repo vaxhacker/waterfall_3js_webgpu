@@ -4354,8 +4354,8 @@ export const device: Device = {
   help: 'Start playback for a continuous texture, or choose Keys to follow the channel. Select a fader to draw or record its motion.',
   dials: parameters(),
   // A recorded bank against a tuned one. Of the four ways to fill the two banks
-  // of this program it has the most partials, 286 against 191 for recordings
-  // only and 151 for oscillators only, and it reaches as wide as any.
+  // of this program it has the most partials, 286 against 219 for recordings
+  // only and 191 for oscillators only, and it reaches as wide as any.
   start: abyssalPrograms[12]!.patch,
   presets: abyssalPrograms,
   panelOnly: true,
