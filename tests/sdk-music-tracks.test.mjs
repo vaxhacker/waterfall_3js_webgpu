@@ -159,8 +159,9 @@ test('a chain lists the order the signal takes, and a move never changes the sou
   const { sequence } = project
   const n = project.addMidiTrack()
   notes(sequence, n)
+  // In the order of a song from before the picker.
   for (const id of ['spectraveil', 'pitch', 'amp', 'pulseforge', 'timing', 'cabinet', 'length'])
-    addDevice(project, n, 'chain:' + id)
+    sequence.editChain(n, { add: id })
   addDevice(project, n, 'wf33')
   addDevice(project, n, 'sampler')
   addDevice(project, n, 'constellation:cascade8')

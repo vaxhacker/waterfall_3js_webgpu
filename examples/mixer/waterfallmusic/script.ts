@@ -187,7 +187,11 @@ export class MusicScript {
             if (key === 'audioTempo') score(true).clock(n)
             else {
               edits[key] = n
-              if (key === 'audioWf33Sound' && wfChannel) score(true).setChannel(wfChannel, { program: n })
+              // A program of another device on the channel stays.
+              if (key === 'audioWf33Sound' && wfChannel) {
+                const { program } = score(false).channel(wfChannel, false)
+                if (program < wf33Sounds.length) score(true).setChannel(wfChannel, { program: n })
+              }
             }
             return n
           }

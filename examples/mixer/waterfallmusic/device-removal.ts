@@ -1,4 +1,4 @@
-import { devicesOn, type ChainPlace } from '@waterfallmusic/sdk/chain-place'
+import { devicesOn, placeExists, type ChainPlace } from '@waterfallmusic/sdk/chain-place'
 import { forgetPrograms } from '@waterfallmusic/sdk/programs'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { TrackDevice } from '@waterfallmusic/sdk/track-devices'
@@ -7,7 +7,8 @@ import type { TrackDevice } from '@waterfallmusic/sdk/track-devices'
  * come back. A project keeps one, whichever chain it was removed from. */
 export interface Removal {
   readonly title: string
-  /** Put the device back with its settings, and its window if it had one. */
+  /** Put the device back with its settings, and its window if it had one. A
+   * device that does not fit the song now stays on offer. */
   undo(): void
 }
 /** The windows that a device can be open in. */
@@ -29,12 +30,19 @@ export function forgetRemoval(project: MusicProject) {
   removals.delete(project)
 }
 
-/** Take a device off. The song forgets how to bring back the one before it. */
-export function takeOff(project: MusicProject, device: TrackDevice, windows?: Windows) {
+/** Take a device off. The song forgets how to bring back the one before it.
+ * `refused` gets the reason when Undo cannot bring it back, and '' when it did. */
+export function takeOff(
+  project: MusicProject,
+  device: TrackDevice,
+  windows?: Windows,
+  refused?: (reason: string) => void,
+) {
   const { uid, entry, bus, channel } = device
   // An effect belongs to its strip, wherever the track goes meanwhile.
   const place = bus ?? channel
   const out = !!windows?.isOut(place, uid)
+  const track = project.trackId(place)
   const restore = device.remove()
   forgetPrograms(uid)
   forgetRemoval(project)
@@ -45,11 +53,21 @@ export function takeOff(project: MusicProject, device: TrackDevice, windows?: Wi
     stop,
     back,
     undo() {
+      try {
+        restore()
+      } catch (error) {
+        if (!(error instanceof RangeError)) throw error
+        refused?.(error.message)
+        return
+      }
+      refused?.('')
       forgetRemoval(project)
-      restore()
       if (out && back()) void windows?.open(place, uid)
     },
   })
-  // A song or a track that comes or goes changes what it would return to.
-  project.addEventListener('tracks', () => forgetRemoval(project), { signal: stop.signal })
+  // It returns to this track only. The others can come and go.
+  const check = () => {
+    if (!placeExists(project, place) || project.trackId(place) !== track) forgetRemoval(project)
+  }
+  project.addEventListener('tracks', check, { signal: stop.signal })
 }

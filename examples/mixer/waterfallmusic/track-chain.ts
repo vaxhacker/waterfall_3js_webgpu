@@ -32,7 +32,6 @@ import {
   ChainLevels,
   noteSources,
   silence,
-  sourceDevice,
   type NoteSource,
   type Tap,
 } from '@waterfallmusic/sdk/chain-signal'
@@ -279,6 +278,9 @@ export class MusicTrackChain extends SequencePanel {
       row => row.dataset.uid === uid,
     )
   }
+  private readonly refused = (reason: string) => {
+    this.refusal = reason
+  }
   /** Unfold a device and bring it into view, in the window that has it. */
   private async find(uid: string) {
     if (this.out.has(uid)) return this.breakOut(uid)
@@ -288,8 +290,9 @@ export class MusicTrackChain extends SequencePanel {
   }
   /** Bring the device that plays the notes into view. */
   openSource(source: NoteSource) {
-    const device = this.bus ? undefined : sourceDevice(this.project, source)
-    if (device?.channel !== this.channel) return emit(this, 'open-note-source', source)
+    const { uid, channel } = source
+    const device = channel === this.channel && this.devices.find(device => device.uid === uid)
+    if (!device) return emit(this, 'open-note-source', source)
     void this.find(device.uid)
   }
   /** Do this in the window of the whole chain, when it is in one. */
@@ -390,7 +393,7 @@ export class MusicTrackChain extends SequencePanel {
         else if (alone) this.shut = e.detail
         else this.fold(uid, e.detail)
       }}
-      @remove-device=${() => removable && takeOff(this.project, device, this.windows)}
+      @remove-device=${() => removable && takeOff(this.project, device, this.windows, this.refused)}
       @move-device=${(e: CustomEvent<number>) => canMoveTo(device, e.detail) && device.moveTo?.(e.detail)}
       @power-device=${(e: CustomEvent<boolean>) => device.setBypassed(!e.detail)}
       @step-program=${(e: CustomEvent<1 | -1>) => presets?.step(e.detail)}

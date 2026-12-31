@@ -195,7 +195,7 @@ test('a sampler switched off after its track was removed stays off', t => {
   assert.equal(p.sampler.routing.channel, 0)
 })
 
-test('a device switched off after the removal stays off', t => {
+test('a device goes off with its track and comes back as it was, unless somebody switched it since', t => {
   const { p } = desk(t, 1)
   const [{ id }] = p.constellationTriggers()
   p.routeTrigger(id, 1)
@@ -203,11 +203,17 @@ test('a device switched off after the removal stays off', t => {
   const { channel: _, ...legacy } = p.constellation[id]
   p.setConstellation({ ...p.constellation, [id]: legacy })
   p.removeMidiTrack(1)
-  p.setConstellation({ ...p.constellation, [id]: { ...p.constellation[id], on: false } })
+  assert.equal(p.constellation[id].on, false, 'Without its notes it would follow the clock')
   p.undoRemoveTrack()
-  assert.equal(p.constellation[id].on, false)
+  assert.equal(p.constellation[id].on, true)
   assert.equal(p.constellationTriggers().find(slot => slot.id === id).channel, 1)
   assert.equal('channel' in p.constellation[id], false, 'An older song keeps its shape')
+  const power = on => p.setConstellation({ ...p.constellation, [id]: { ...p.constellation[id], on } })
+  power(false)
+  p.removeMidiTrack(1)
+  power(true)
+  p.undoRemoveTrack()
+  assert.equal(p.constellation[id].on, true)
 })
 
 test('a strip leaves nothing behind, and brings back its own effects only', t => {
