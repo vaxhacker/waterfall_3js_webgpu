@@ -62,6 +62,11 @@ async function bundle(root, file, platform) {
   })
 }
 
+/** What each dial that came after 1.28 reads in an older song. A device marks
+ * such a dial as added, and a song from before leaves it out when it is saved. */
+const addedDials = (devices = {}) => Object.fromEntries(Object.entries(devices).flatMap(([id, { dials }]) =>
+  dials.filter(dial => dial.added).map(dial => [`constellation.${id}.patch.${dial.key}`, dial.legacyValue ?? dial.value])))
+
 /** Everything except the finished mix. Runs in child processes. */
 async function measureSongs(file) {
   globalThis.AudioBuffer ??= class {
@@ -75,7 +80,8 @@ async function measureSongs(file) {
   const digest = text => createHash('sha256').update(text).digest('base64url').slice(0, 10)
   process.send({
     bank: { settings: m.set.defaults, strips: m.mix.mixerBuses.map(b => b.id), chain: m.bank && [...m.bank.deviceBank.keys()],
-      notes: m.fx?.midiDevices && Object.keys(m.fx.midiDevices), generators: m.gens?.generatorIds, constellation: m.cons?.ids },
+      notes: m.fx?.midiDevices && Object.keys(m.fx.midiDevices), generators: m.gens?.generatorIds, constellation: m.cons?.ids,
+      added: addedDials(m.cons?.devices) },
   })
   process.on('message', job => {
     if (!job) return process.exit()
@@ -96,7 +102,7 @@ function readFacts(file, songs, processes) {
   const run = () => new Promise((done, failed) => {
     const child = fork(here('sdk-music-compatibility.mjs'), ['--child', file], { serialization: 'advanced' })
     child.on('message', message => {
-      if (message.bank) bank = message.bank
+      if (message.bank) added = (bank = message.bank).added
       else results.set(songs[message.id], message.facts)
       child.send(waiting.shift() ?? null)
     })
@@ -180,7 +186,10 @@ const show = value => {
 /** Fields added after 1.28 whose value here means "as it was in 1.28". An old
  * song gets them when it is opened. Any other value is still a difference. */
 const oldSound = { soundVersion: 0, voiceKit: 0 }
-const marksOldSound = (key, was, now) => was === undefined && Object.hasOwn(oldSound, key) && now === oldSound[key]
+/** The same for the dials that this build says it added, by their path. */
+let added = {}
+const marksOldSound = (key, was, now, path) => was === undefined &&
+  (Object.hasOwn(oldSound, key) ? now === oldSound[key] : Object.hasOwn(added, path) && now === added[path])
 
 function differences(expected, actual, path = '', found = []) {
   if (found.length > 4 || same(expected, actual)) return found
@@ -188,8 +197,10 @@ function differences(expected, actual, path = '', found = []) {
   if (!open(expected) || !open(actual) || Array.isArray(expected) !== Array.isArray(actual))
     found.push(`${path || 'value'} was ${show(expected)}, now ${show(actual)}`)
   else
-    for (const key of new Set([...Object.keys(expected), ...Object.keys(actual)]))
-      if (!marksOldSound(key, expected[key], actual[key])) differences(expected[key], actual[key], Array.isArray(expected) ? `${path}[${key}]` : path ? path + '.' + key : key, found)
+    for (const key of new Set([...Object.keys(expected), ...Object.keys(actual)])) {
+      const place = Array.isArray(expected) ? `${path}[${key}]` : path ? path + '.' + key : key
+      if (!marksOldSound(key, expected[key], actual[key], place)) differences(expected[key], actual[key], place, found)
+    }
   return found
 }
 
