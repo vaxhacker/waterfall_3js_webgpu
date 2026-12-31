@@ -34,6 +34,21 @@ test('each launcher has one model, title and public control key per parameter', 
   }
 })
 
+test('The oscillator keeps its preview and playback controls without a separate download', async () => {
+  const { model, face } = await api(
+    'src',
+    `export * as model from '@waterfallsim/studio/scene/constellation/foldwater'
+     export { face } from '@waterfallsim/studio/ui/constellation/foldwater'`,
+  )
+  const { patch } = fresh('foldwater')
+  const controls = face({ patch, tick: 0, targets: [], change() {} }).strings.join(' ')
+  assert.ok(model.cycle(patch).some(x => x > 0))
+  assert.match(controls, /Pulses/)
+  assert.match(controls, /Hold root/)
+  assert.doesNotMatch(controls + model.device.help, /export|download/i)
+  assert.equal('waveFile' in model, false)
+})
+
 for (const [id, spec] of Object.entries(generators)) {
   test(id + ' runs without MIDI, repeats and gives back the unmodified steps', () => {
     const s = new StepSequence()

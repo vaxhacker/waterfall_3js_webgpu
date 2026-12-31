@@ -84,36 +84,13 @@ export function shape(p: Patch, phase: number) {
   return (Math.floor(u) % 2 ? -1 : 1) * window * (y + (noise - y) * p.noise! / 100)
 }
 
-/** The scope, sampler file and Fourier table share the same DC-free source. */
+/** The scope and Fourier table share the same DC-free source. */
 export function cycle(p: Patch) {
   const values = Float32Array.from({ length: samples }, (_, i) => shape(p, i / samples))
   const mean = values.reduce((sum, v) => sum + v, 0) / samples
   const scale = values.reduce((peak, v) => Math.max(peak, Math.abs(v - mean)), 1)
   for (let i = 0; i < samples; i++) values[i] = (values[i]! - mean) / scale
   return values
-}
-
-export function waveFile(p: Patch) {
-  const data = cycle(p)
-  const bytes = new Uint8Array(44 + data.length * 2)
-  const view = new DataView(bytes.buffer)
-  const tag = (at: number, text: string) => bytes.set(new TextEncoder().encode(text), at)
-  tag(0, 'RIFF')
-  view.setUint32(4, bytes.length - 8, true)
-  tag(8, 'WAVEfmt ')
-  view.setUint32(16, 16, true)
-  view.setUint16(20, 1, true)
-  view.setUint16(22, 1, true)
-  view.setUint32(24, 48000, true)
-  view.setUint32(28, 96000, true)
-  view.setUint16(32, 2, true)
-  view.setUint16(34, 16, true)
-  tag(36, 'data')
-  view.setUint32(40, data.length * 2, true)
-  data.forEach((v, i) => {
-    view.setInt16(44 + i * 2, Math.round(v * 32767), true)
-  })
-  return bytes
 }
 
 export function slope(p: Patch, tick: number, age: number) {
@@ -390,7 +367,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 export const device: Module = {
   tone: ['fold', 'noise', 'tone', 'space'],
   id: 'foldwater', title: 'Foldwater Taffy', kind: 'instrument', accent: '#ff9db5',
-  help: 'Pull the ribbon sideways for Bend or up for Fold. Hold the root for a drone or punch out pulses for four strands. Export one oscillator cycle before effects.',
+  help: 'Pull the ribbon sideways for Bend or up for Fold. Hold the root for a drone or punch out pulses for four strands.',
   dials, create,
   presets: [
     { name: 'Berry twist', patch: initial },

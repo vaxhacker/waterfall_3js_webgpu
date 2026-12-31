@@ -6,7 +6,6 @@ import {
   slope,
   sources,
   strands,
-  waveFile,
 } from '@waterfallsim/studio/scene/constellation/foldwater'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
 
@@ -122,13 +121,6 @@ function pullerScope({ patch: p, tick, change }: Face) {
   </svg>`
 }
 
-function download(p: Face['patch']) {
-  const anchor = document.createElement('a')
-  anchor.download = 'Foldwater-2048.wav'
-  anchor.href = 'data:audio/wav;base64,' + btoa(String.fromCharCode(...waveFile(p)))
-  anchor.click()
-}
-
 function controls({ patch: p, change }: Face) {
   const i = p.drone ? 0 : p.edit!
   const slider = (key: string, min: number, max: number, label: string) => html`
@@ -184,8 +176,6 @@ export const face: Draw = state => {
       <div style=${row}>
         <button type="button" style=${btn} aria-pressed=${!p.drone} @click=${() => change({ drone: 0 })}>Pulses</button>
         <button type="button" style=${btn} aria-pressed=${!!p.drone} @click=${() => change({ drone: 1 })}>Hold root</button>
-        <button type="button" style="${btn}background:#fee7ba;color:${ink}" aria-label="Export WAV" title="2,048 mono samples · 16-bit PCM · 48 kHz"
-          @click=${() => download(p)}>Export WAV</button>
       </div>
       ${!p.drone ? html`<div style=${grid}>
         <span aria-hidden="true"></span>
