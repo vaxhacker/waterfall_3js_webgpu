@@ -8,6 +8,7 @@ import {
   MusicDocuments,
   renderDevices,
   deviceBank,
+  fresh,
 } from './midi/workstation.mjs'
 
 const rate = 48000
@@ -223,4 +224,32 @@ test('a song from before a new dial opens, and is saved as it was', () => {
   const changed = JSON.parse(documents.save())
   assert.deepEqual(changed.chains[0].patches['test-drone'], { repeats: 2 })
   assert.doesNotThrow(() => documents.inspect(JSON.stringify(changed)))
+})
+
+test('a song leaves out the newer controls of a Constellation device while they keep the older sound', () => {
+  const start = () => {
+    const project = new MusicProject()
+    return { project, documents: new MusicDocuments(project, new MusicTransport(project)) }
+  }
+  const { project, documents } = start()
+  const slot = fresh('glasslake')
+  const sound = normalize => project.setConstellation({ glasslake: { ...slot, patch: { ...slot.patch, normalize } } })
+  sound(0)
+  const saved = documents.save()
+  assert.equal('normalize' in JSON.parse(saved).constellation.glasslake.patch, false)
+
+  // It opens with the older sound filled in, and saves the same file again.
+  const next = start()
+  next.documents.load(saved)
+  assert.equal(next.project.constellation.glasslake.patch.normalize, 0)
+  assert.equal(next.documents.save(), saved)
+
+  // The song that is already open is recognised and left alone.
+  let changes = 0
+  next.documents.addEventListener('change', () => changes++)
+  next.documents.load(saved)
+  assert.equal(changes, 0)
+
+  sound(1)
+  assert.equal(JSON.parse(documents.save()).constellation.glasslake.patch.normalize, 1)
 })

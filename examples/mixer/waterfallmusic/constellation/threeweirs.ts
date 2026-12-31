@@ -26,6 +26,7 @@ export const freeRate: Dial = {
   step: 1,
   value: 1,
   legacyValue: 0,
+  added: true,
   choices: ['Song', 'Free'],
   hidden: true,
 }
@@ -38,6 +39,7 @@ export const freeTempo = {
   unit: ' BPM',
   value: 120,
   legacyValue: 120,
+  added: true,
   hidden: true,
 }
 const dials: Dial[] = [

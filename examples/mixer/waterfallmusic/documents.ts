@@ -9,7 +9,7 @@ import {
   type Submix,
 } from '@waterfallsim/studio/scene/mixer'
 import { classicWaveKeys, initialWave } from '@waterfallmusic/sdk/devices/one-model'
-import { readRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
+import { readRack, storedRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { generate, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
 import {
   checkDestination,
@@ -539,7 +539,7 @@ export class MusicDocuments extends EventTarget {
       ...routes,
       version: 3,
       legacySources: this.project.instruments.legacy,
-      ...(Object.keys(constellation).length ? { constellation } : {}),
+      ...(Object.keys(constellation).length ? { constellation: storedRack(constellation) } : {}),
       ...(Object.keys(this.project.stripFeeds).length ? { stripFeeds: this.project.stripFeeds } : {}),
       clipOutputs: [this.project.clipTo(0), this.project.clipTo(1)],
       routing: routes.routing ?? channelNumbers.map(n => sequence.routing(n)),
@@ -583,7 +583,9 @@ export class MusicDocuments extends EventTarget {
     const tracks = withPlayers(song)
     song.trackLayout = tracks
     const current = this.snapshot()
-    if (same(current, song)) return
+    // Compare both as they would be saved. The checked song has its newer controls filled in.
+    const saved = song.constellation ? { ...song, constellation: storedRack(song.constellation) } : song
+    if (same(current, saved)) return
     const previous = JSON.stringify(current)
     checkSize(previous)
     transport.stop()

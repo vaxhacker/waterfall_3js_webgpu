@@ -396,6 +396,7 @@ export const device: Module = {
       step: 1,
       value: initial.length!,
       legacyValue: 0,
+      added: true,
       unit: '%',
     },
     {
@@ -406,6 +407,7 @@ export const device: Module = {
       step: 1,
       value: initial.slide!,
       legacyValue: 0,
+      added: true,
       unit: ' ms',
     },
     hidden('cursor', 'Selected step', 0, 7),

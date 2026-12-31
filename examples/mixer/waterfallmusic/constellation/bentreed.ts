@@ -99,6 +99,7 @@ export const stereoDial: Dial = {
   choices: ['Mono', 'Stereo'],
   value: 1,
   legacyValue: 0,
+  added: true,
 }
 
 /** Start on the selected path. Subsequent changes fade with complementary gains. */
@@ -139,7 +140,17 @@ export function effectInput(context: BaseAudioContext, destination: AudioNode) {
 
 const dials: Dial[] = [
   { ...stereoDial },
-  { key: 'output', label: 'Output', min: 0, max: 1, step: 0.01, value: 1, legacyValue: 0.48, unit: '×' },
+  {
+    key: 'output',
+    label: 'Output',
+    min: 0,
+    max: 1,
+    step: 0.01,
+    value: 1,
+    legacyValue: 0.48,
+    added: true,
+    unit: '×',
+  },
   { key: 'drive', label: 'Drive', min: 0, max: 24, step: 0.5, value: brass.drive!, unit: ' dB' },
   { key: 'cursor', label: 'Input point', min: 0, max: last, step: 1, value: brass.cursor!, hidden: true },
   { key: 'seed', label: 'Random seed', min: 0, max: 65535, step: 1, value: 0, hidden: true },

@@ -335,7 +335,12 @@ export const device: Module = {
       ...dial('scale', 'Scale', 0, 4, 1),
       choices: octaves.map(n => (n === 1 ? '1 octave' : n + ' octaves')),
     },
-    { ...dial('quantize', 'Pitch snap', 0, 1, 1), legacyValue: 0, choices: ['Continuous', 'Semitones'] },
+    {
+      ...dial('quantize', 'Pitch snap', 0, 1, 1),
+      legacyValue: 0,
+      added: true,
+      choices: ['Continuous', 'Semitones'],
+    },
     dial('volume', 'Volume', 0, 127, 1),
     dial('cc6', 'Pitch · CC6', 0, 127, 0.01),
     dial('cc1', 'Swell · CC1', 0, 127, 0.01),
