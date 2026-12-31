@@ -1293,6 +1293,39 @@ test('An Orbit Loom period in bars follows the bar, also in its menu', () => {
   assert.deepEqual(blocked(1, 100), ['6 beats', '8 beats'])
   assert.deepEqual(blocked(24, 50), ['16 bars'])
 })
+test('An overfull Orbit Loom stays even from the start of each bar to its end', () => {
+  // 128 objects that all cross the top twice in a sixteenth, with four tones each.
+  const crowd = {
+    objects: 128, ladder: 1, cycle: 0, speed: 200, grid: 0, depth: 0, phase0: 0, fan: 0, allSpiral: 100,
+    allTilt: 0, allWrap: -79.4, launch: 0, curve: 0, target0: 4, source0: 2, target1: 0, chord: 3,
+  }
+  /** How many notes start in each quarter of each bar. */
+  const quarters = (notes, bars, length) =>
+    Array.from({ length: bars * 4 }, (_, i) =>
+      notes.filter(h => Math.floor((h.at * 4) / length + 1e-9) === i).length)
+  for (const [repeats, bars, length] of [[4, 16, 24], [0, 1, 16], [0, 2, 24]]) {
+    const { notes, controls } = live('orbitloom', { ...crowd, repeats }, [], { bars, length: bars * length })
+    assert.equal(notes.length, 512 * bars)
+    for (const count of quarters(notes, bars, length)) assert.ok(Math.abs(count - 128) <= 32, String(count))
+    // The controllers that follow the crossings go on as long.
+    assert.ok(controls.at(-1).at > bars * length - 1, String(controls.at(-1).at))
+  }
+  // With room for all the first tones, only the others get fewer.
+  const some = { ...crowd, objects: 32, speed: 100, allSpiral: 50, allWrap: 0, fan: 11, strum: 40, fade: 0, span: 63 }
+  const alone = live('orbitloom', { ...some, chord: 0 }).notes
+  const full = live('orbitloom', some).notes
+  assert.ok(alone.length > 128 && alone.length < 512, String(alone.length))
+  assert.equal(full.length, 512)
+  const places = new Set(full.map(h => h.at + '/' + h.lane))
+  for (const h of alone) assert.ok(places.has(h.at + '/' + h.lane), String(h.at))
+  const share = quarters(full, 1, 16)
+  assert.ok(Math.max(...share) - Math.min(...share) <= 32, share.join())
+  // Objects that share a key leave nothing to drop.
+  const [shared, own] = [128, 1].map(objects =>
+    live('orbitloom', { ...crowd, objects, unison: 1, chord: 0, span: 0 }, [], { bars: 2 }).notes.map(h => h.at))
+  assert.ok(own.length > 60)
+  assert.deepEqual(shared, own)
+})
 test('Orbit Loom plays a note that waits for a grid line when that line has come', () => {
   // One object goes round in a beat and waits for the next whole note, step 16.
   const patch = {
