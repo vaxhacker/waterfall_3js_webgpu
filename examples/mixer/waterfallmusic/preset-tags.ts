@@ -239,7 +239,7 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Default, Amber Circuit: straight warm; Init 1 · Backbone: clean kick sparse straight;
     Init 2 · Split: clean snare straight; Brass Foundry: busy fast hard; Coal Train: busy fast hard short;
     Split Rail: hats short straight; Porcelain: bells clean straight; Paired Pendulums: bells busy fast soft;
-    Tin Roof: dark straight; Copper Drizzle: random straight; Valve Choir: bells long warm;
+    Tin Roof: straight warm; Copper Drizzle: random straight; Valve Choir: bells long warm;
     Coke Oven: bright busy hard wild; Slag Hammer: deep hard punch; West Sluice: random straight;
     Punched Tape: busy fast short; Reverse Cascade: straight strange; Tungsten: busy fast hard triplet;
     Last Light: calm long`,
