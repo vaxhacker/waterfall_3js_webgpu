@@ -199,42 +199,48 @@ root.append(editor);
 Changing the patch replaces the displayed values. Removing the element ends
 its current gesture. Program selection and reset belong to the host.
 
-## Keys, knobs and a ruler
+## Orb, slider, numbers and keys
 
-Three elements for any panel. Each takes properties, sends events and keeps
-no state of its own. The transport bar is made of them.
+The transport bar is made of nine elements. None of them knows a song, so any
+panel can use them. Each takes properties and sends events. The owner keeps
+the value.
 
 ```ts
 import { html } from "lit";
-import "@waterfallmusic/sdk/panel-key";
-import "@waterfallmusic/sdk/value-knob";
-import "@waterfallmusic/sdk/time-ruler";
+import { mark } from "@waterfallmusic/sdk/pen-marks";
+import "@waterfallmusic/sdk/drag-number";
+import "@waterfallmusic/sdk/soft-key";
 
 const panel = (cutoff: number, set: (value: number) => void) => html`
-	<music-key label="Reset" shape="repeat" @click=${() => set(1000)}></music-key>
-	<music-knob
-		label="Cutoff"
-		unit="Hz"
+	<soft-key .label=${"Reset"} @click=${() => set(1000)}>${mark("rewind")}</soft-key>
+	<drag-number
+		.label=${"Cutoff"}
+		.unit=${"Hz"}
 		.min=${20}
 		.max=${8000}
 		.reset=${1000}
 		.value=${cutoff}
-		@knob-input=${(e: CustomEvent<number>) => set(e.detail)}
-	></music-knob>
+		@number-input=${(e: CustomEvent<number>) => set(e.detail)}
+	></drag-number>
 `;
 ```
 
-- `music-key` shows a `shape`, the text inside it, or both. `play`, `pause`,
-  `stop` and `start` are solid. Any other name comes from the shared icons.
-  `pressed` is for a key that stays on, `expanded` for one that opens something.
-- `music-knob` sends `knob-input` for each new number and `knob-change` once,
-  when the hand lets go. Use the second one for an edit that is costly.
-- `music-ruler` needs a `duration` and the length of a `bar`, in seconds. Call
-  `show(seconds, text, running)` from your clock. It sends `ruler-seek`.
+| Element        | What it is                                                                                                                       |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `water-orb`    | A button in a ball of water for anything that is on or off. Sends `orb-toggle`                                                   |
+| `song-slider`  | The A/B fader with `bars` and `beats` on its slot. Sends `scrub` while the hand moves it and `seek` when it lets go             |
+| `slide-digits` | A running number, such as a clock or a counter                                                                                   |
+| `drag-number`  | A number to drag, type, step or reset. Sends `number-input` for each new number and `number-change` once for each edit           |
+| `stream-fader` | A fader with a `twin-meter` in its groove. Sends `fader-input` and `fader-change`                                                |
+| `soft-key`     | An icon key. Sends a plain `click`. `pressed` is for a key that stays on, `opens` for one that opens a popover                   |
+| `still-glass`  | Frosted glass over the picture behind the page                                                                                   |
+| `orb-bar`      | The layout of the bar, with a slot for each part. What does not fit moves into a panel                                           |
 
-Size and color them with CSS variables that start with `--key-`, `--knob-` and
-`--ruler-`. The comment above each class lists them.
-The transport bar keeps its whole look in the first block of `transport.css`.
+`level`, `pulse`, `levels`, `position` and the `value` of `slide-digits` may be
+set on every frame. They move or fade what is there and lay nothing out.
+Use `number-change` for an edit that is costly, as a new tempo is.
+
+Size and color them with CSS variables. The comment above each class lists them.
 
 ## Routing and undo
 
