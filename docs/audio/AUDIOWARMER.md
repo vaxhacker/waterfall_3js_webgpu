@@ -75,7 +75,7 @@ The [kernel](../../src/sim/audiowarmer-kernel.ts) oversamples the color stage an
 | Setting | 2 to 6 ms, Original | Original HD | 10 to 20 ms, Original | Original HD |
 | --- | --- | --- | --- | --- |
 | Heat 12 | −5.3 dB | −0.9 dB | −2.4 dB | −0.2 dB |
-| Heat 24 | −10.2 dB | −1.4 dB | −4.9 dB | −0.2 dB |
+| Heat 24 | −10.2 dB | −1.3 dB | −4.9 dB | −0.2 dB |
 | Heat 36 | −17.1 dB | −2.0 dB | −9.9 dB | −0.3 dB |
 
 It costs about a third to a half more CPU, and about twice as much with the CR-1604 console. The other models, consoles and valves keep their own folding. So does the sample ceiling: once a loud sound runs into **Ceiling**, its last clamp at the host rate folds −20 to −50 dB in every model. Lower **Output** or raise **Ceiling** to stay clear of it.
