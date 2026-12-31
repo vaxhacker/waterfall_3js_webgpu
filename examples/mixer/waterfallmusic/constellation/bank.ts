@@ -201,6 +201,13 @@ export function outputChannel(id: Id, slot: Slot, owner = 0): number {
   return slot.channel || owner
 }
 
+/** The MIDI channel a device hears, or zero. A trigger without a channel hears the first one. */
+export function inputChannel(id: Id, slot: Slot): number {
+  const { kind, midi } = devices[id]!
+  if (!midi) return 0
+  return kind === 'instrument' ? (slot.channel ?? 0) : slot.patch.noteSource ? (slot.channel ?? 1) : 0
+}
+
 export const defaultsFor = deviceDefaults
 export function rhythmLevel(slot: Slot, tick: number) {
   const beat = ((Math.floor(tick) % 16) + 16) % 16

@@ -415,7 +415,7 @@ export class StepSequence extends EventTarget {
     const i = address(track),
       before = this.sources[i]!,
       next = checkedGenerator(state)
-    if (next.active) this.useTrack(track)
+    this.useTrack(track)
     this.sources[i] = next
     // A preview or face selection cannot invalidate a different playing voice.
     if (
@@ -1303,6 +1303,7 @@ export class StepSequence extends EventTarget {
     if (this.playingSlot(track) === slot) return
     this.passes = this.cycle(this.span, track, candidate)
     this.banks[track - 1]!.playing = slot
+    this.useTrack(track)
     this.changed()
   }
   private writePattern(track: number, slot: number, next: NotePattern) {

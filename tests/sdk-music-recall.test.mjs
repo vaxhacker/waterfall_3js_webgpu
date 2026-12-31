@@ -16,6 +16,7 @@ test('reopening the same file preserves position, holds and the only Swap back c
   const docs = desk(t)
   const { project, transport } = docs
   const { sequence } = project
+  while (project.tracks.midi.length < 7) project.addMidiTrack()
   // The same song, laid out by another program.
   const other = JSON.parse(docs.save())
   other.routing[2] = { to: 5 }

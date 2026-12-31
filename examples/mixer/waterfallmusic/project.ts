@@ -2,6 +2,7 @@ import { InstrumentInputs, musicInputs, type InputId } from '@waterfallmusic/sdk
 import {
   devices as constellationDevices,
   fresh,
+  inputChannel,
   outputChannel,
   readRack,
   type Rack,
@@ -37,8 +38,6 @@ import {
   checkedSubmix,
   checkedStripFeeds,
   checkedReturns,
-  directOutputs,
-  reachesChannel,
   type ReturnOutput,
   type StripFeeds,
   type StripTapStage,
@@ -58,6 +57,7 @@ import { Wf33Receiver, decodePart, songStart, withoutSceneEffects } from '@water
 import type { MidiChain } from '@waterfallmusic/sdk/midi-effects'
 import { StepSequence, channelName, channelNumbers } from '@waterfallmusic/sdk/sequence'
 import {
+  canReach,
   checkedSend,
   isReturnId,
   isStudioReturn,
@@ -70,6 +70,7 @@ import {
   returnGraph,
   returnIds,
   returnOn,
+  sendLevel,
   spareStrips,
   studioReturns,
   withSends,
@@ -310,6 +311,24 @@ function readAddresses(value: unknown): MusicTracks {
 
 type Slot = number | TrackId | ReturnId
 const alike = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
+/** Settings of an empty channel, without the modulation and macros that play
+ * it. `more` empties further settings along with it. */
+function emptied(settings: Settings, channel: ChannelId, more: Partial<Settings> = {}): Partial<Settings> {
+  const strip = {
+    ...resetChannels(settings, channel),
+    avenue: withoutAvenue(settings.avenue, channel),
+    ...(isReturn(channel) ? {} : { [mixKey(channel, 'TapeB')]: -60 }),
+    ...more,
+  }
+  return { ...strip, ...unlinkStrip(settings, strip) }
+}
+/** What removing Return A or B leaves of its dials, its effects, the sends to it and the links to them. */
+export const withoutStudioReturn = (settings: Settings, id: StudioReturnId) =>
+  emptied(settings, studioReturns[id], id === 'A' ? dialsA : dialsB)
+/** Are all of these settings as they are here already? */
+export const holds = (settings: Settings, patch: Partial<Settings>) =>
+  (Object.keys(patch) as (keyof Settings)[]).every(key => alike(settings[key], patch[key]))
 
 export class MusicProject extends EventTarget {
   private layout = readTrackLayout({ midi: [], audio: [] })
@@ -564,6 +583,10 @@ export class MusicProject extends EventTarget {
       Object.freeze(slot)
     }
     this.batch(() => {
+      for (const [id, slot] of Object.entries(next)) {
+        const channel = slot && inputChannel(id, slot)
+        if (channel) this.registerMidi(channel)
+      }
       this.rack = Object.freeze(next)
       this.placements.retain(next)
       this.changed()
@@ -582,7 +605,7 @@ export class MusicProject extends EventTarget {
     return Object.entries(constellationDevices).flatMap(([id, device]) => {
       if (device.kind !== 'modulator' || !device.midi) return []
       const slot = this.rack[id]
-      return [{ id, title: device.title, channel: slot?.patch.noteSource ? (slot.channel ?? 1) : 0 }]
+      return [{ id, title: device.title, channel: slot ? inputChannel(id, slot) : 0 }]
     })
   }
 
@@ -673,16 +696,8 @@ export class MusicProject extends EventTarget {
     this.tracksChanged()
     this.routingChanged()
   }
-  /** Settings of an empty channel, without the modulation and macros that play
-   * it. `more` empties further settings along with it. */
-  private clean(channel: ChannelId, more: Partial<Settings> = {}): Partial<Settings> {
-    const strip = {
-      ...resetChannels(this.settings, channel),
-      avenue: withoutAvenue(this.settings.avenue, channel),
-      ...(isReturn(channel) ? {} : { [mixKey(channel, 'TapeB')]: -60 }),
-      ...more,
-    }
-    return { ...strip, ...unlinkStrip(this.settings, strip) }
+  private clean(channel: ChannelId) {
+    return emptied(this.settings, channel)
   }
   /** Let go of held controls and mute the PX lanes that move them. A reused
    * strip must not inherit them from the removed one. */
@@ -699,12 +714,9 @@ export class MusicProject extends EventTarget {
       if (changed) this.sequence.setPattern(n, pattern)
     }
   }
-  private holds(patch: Partial<Settings>) {
-    return (Object.keys(patch) as (keyof Settings)[]).every(key => alike(this.settings[key], patch[key]))
-  }
   /** Leave the song's LFO clock alone when there is nothing to change. */
   private settle(patch: Partial<Settings>) {
-    if (!this.holds(patch)) this.tune(patch, { keepClock: true })
+    if (!holds(this.settings, patch)) this.tune(patch, { keepClock: true })
   }
   private get spareStrip() {
     const sources = this.audioInputSources()
@@ -755,7 +767,7 @@ export class MusicProject extends EventTarget {
   }
   private removeStudioReturn(id: StudioReturnId) {
     const channel = studioReturns[id]
-    const blank = this.clean(channel, id === 'A' ? dialsA : dialsB)
+    const blank = withoutStudioReturn(this.settings, id)
     this.batch(() => {
       this.takeInserts(channel)
       const without = this.withoutReturn(id)
@@ -780,9 +792,7 @@ export class MusicProject extends EventTarget {
   /** What a strip or a return sends to a return, in dB. */
   sendLevel(from: Bus | ReturnId, to: ReturnId) {
     this.hasReturn(to)
-    return isStudioReturn(to) && !isReturnId(from)
-      ? this.settings[mixKey(from, studioReturns[to])]
-      : (this.lanes[to]?.sends?.[from] ?? -60)
+    return sendLevel(this.lanes, this.settings, from, to)
   }
   setSend(from: Bus | ReturnId, to: ReturnId, db: number) {
     this.hasReturn(to)
@@ -840,11 +850,23 @@ export class MusicProject extends EventTarget {
   }
   /** Can sound get from one channel to another, through strips, sends and the
    * outputs of returns? What a return sends on does not count. */
-  reaches(from: ChannelId, to: ChannelId, feeds = this.feeds) {
-    const graph = returnGraph(this.lanes)
-    const open = (bus: Bus) =>
-      this.returns.filter(id => this.sendLevel(bus, id) > -60).map(id => this.returnChannel(id))
-    return reachesChannel(from, to, id => directOutputs(id, this.paths, feeds, graph, open))
+  reaches(from: ChannelId, to: ChannelId, feeds = this.feeds, settings = this.settings) {
+    return canReach(from, to, { lanes: this.lanes, paths: this.paths, feeds, settings })
+  }
+  /** A script, a controller or a macro can turn a send that the mixer refuses.
+   * It stays shut while its return plays into the strip it comes from. */
+  private shutLoops(before: Settings, edited: Settings) {
+    const opened = (['A', 'B'] as const).flatMap(id => {
+      const channel = studioReturns[id]
+      return audioSlots.flatMap(bus => {
+        const key = mixKey(bus, channel)
+        return edited[key] > -60 && before[key] <= -60 ? [{ bus, channel, key, level: edited[key] }] : []
+      })
+    })
+    // Open them one after the other, as two sends can close a loop together.
+    for (const { key } of opened) edited[key] = -60
+    for (const { bus, channel, key, level } of opened)
+      if (!this.reaches(channel, bus, this.feeds, edited)) edited[key] = level
   }
   returnMode(id: ReturnId) {
     this.hasReturn(id)
@@ -859,14 +881,7 @@ export class MusicProject extends EventTarget {
   }
   /** Install the returns of a checked song. Without any it has plain A and B. */
   restoreReturns(lanes: ReturnLanes = plainReturns) {
-    const next = readReturns(lanes)
-    for (const id of ['A', 'B'] as const) {
-      if (next[id] !== null) continue
-      const blank = this.clean(studioReturns[id], id === 'A' ? dialsA : dialsB)
-      this.settle(blank)
-      this.muteLanes(blank)
-    }
-    this.lanes = next
+    this.lanes = readReturns(lanes)
     this.returnsChanged()
   }
 
@@ -1254,6 +1269,7 @@ export class MusicProject extends EventTarget {
         patch.octopus)
     )
       Object.assign(edited, unlinkStrip(edited, missing))
+    this.shutLoops(s, edited)
     const next = keepClock || volume ? edited : retuneEdit(playing, edited, this.at, this.chain)
     const timing = next.audioSwing !== s.audioSwing
     this.batch(() => {

@@ -4,21 +4,26 @@ import {
   checkedStripFeeds,
   type StripFeeds,
   checkedSubmix,
+  mixKey,
   type Submix,
 } from '@waterfallsim/studio/scene/mixer'
+import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { rackOrder } from '@waterfallsim/studio/scene/rack-edit'
+import { unlinkStrip } from '@waterfallsim/studio/scene/strip-reset'
 import { rackKey, readDevices, type DeviceList } from '@waterfallmusic/sdk/owners'
 import { studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
-import { devices, readRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
+import { devices, inputChannel, readRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { generate, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
 import {
-  audioTrackLimit,
   checkDestination,
+  holds,
   instrumentChannels,
   Px24XXL,
   type AudioDestination,
   type MusicProject,
   type MusicTracks,
   readTrackLayout,
+  withoutStudioReturn,
 } from '@waterfallmusic/sdk/project'
 import { patchKeys, sameFields as same, savedPatch, withoutEffects } from '@waterfallmusic/sdk/receiver'
 import type { MidiChain, MidiEffects } from '@waterfallmusic/sdk/midi-effects'
@@ -36,12 +41,14 @@ import {
 } from '@waterfallmusic/sdk/sequence'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import {
+  canReach,
   openReturns,
   readReturns,
   readStudioModes,
   returnChannelOf,
   returnGraph,
   returnIds,
+  studioReturns,
   type ReturnLanes,
   type StudioModes,
 } from '@waterfallmusic/sdk/returns'
@@ -247,17 +254,81 @@ function checkedSongReturns(song: MusicSong) {
   return returns
 }
 
-/** Enabled track devices need an owner. Removed devices can keep their silent patches. */
+/** What a song holds for a MIDI channel that is no track. */
+const blankRows = channelNumbers.map(n => scoreRow(new Px24XXL(), n))
+
+/** Tracks can only play to and listen to each other, and a channel without a track holds nothing. */
+function checkTracks(song: MusicSong) {
+  const { midi, audio } = song.trackLayout
+  const known = (channels: readonly (number | undefined)[]) =>
+    channels.every(n => n === undefined || midi.includes(n))
+  for (const n of channelNumbers) {
+    const i = n - 1
+    const track = song.tracks[i]!
+    const routing = song.routing[i]!
+    const to = song.audioTo[i]!
+    if (midi.includes(n)) {
+      if (!known([track.channel, ...(track.layers ?? []), routing.to, routing.feed?.source]))
+        throw TypeError('A track plays to or listens to a missing track.')
+      if (to !== 'off' && !audio.includes(to)) throw TypeError('A track plays into a missing strip.')
+      continue
+    }
+    const row = { channel: song.channels[i], chain: song.chains[i], routing, track }
+    if (song.mixer?.midiNames[i] || !same(row, blankRows[i])) throw TypeError('Missing MIDI track ' + n)
+  }
+}
+
+/** Each link in the mixer needs both of its ends. A solo without a strip would
+ * silence the song with nothing to show why. */
+function checkMixer(song: MusicSong, strips: ReadonlySet<string>, settings: Settings) {
+  const { submix = {}, stripFeeds = {}, returns = {}, mixer, sendModes, tracks } = song
+  const { audio } = song.trackLayout
+  const linked = [
+    ...Object.entries(submix).flat(),
+    ...Object.entries(stripFeeds).flatMap(([to, feed]) => [to, feed.bus]),
+  ]
+  if (linked.some(id => id !== 'sends' && !audio.some(bus => bus === id)))
+    throw TypeError('A strip has a link to a missing strip.')
+  const absent = mixerBuses.filter(({ id }) => !strips.has(id))
+  if (absent.some(({ id }) => mixer?.names[mixerBuses.findIndex(bus => bus.id === id)]))
+    throw TypeError('A missing strip has a name.')
+  /** Are these dials at rest, with nothing that moves them? */
+  const resting = (blank: Partial<Settings>) =>
+    holds(settings, { ...blank, ...unlinkStrip(settings, blank) }) &&
+    !tracks.some(({ pattern }) => pattern.lanes.some(({ muted, key }) => !muted && Object.hasOwn(blank, key)))
+  if (!resting(Object.fromEntries(absent.map(({ id }) => [mixKey(id, 'Solo'), 0]))))
+    throw TypeError('A missing strip has a solo.')
+  for (const id of ['A', 'B'] as const)
+    if (
+      returns[id] === null &&
+      (sendModes[studioReturns[id]] !== 'post' || !resting(withoutStudioReturn(settings, id)))
+    )
+      throw TypeError('Return ' + id + ' is gone but still in use.')
+  // What a strip sends to A and B is among the settings, where the shared mixer does not look for loops.
+  const graph = { lanes: returns, paths: submix, feeds: stripFeeds, settings }
+  for (const id of openReturns(returns)) {
+    const to = returns[id]?.to
+    if (to && to !== 'sends' && canReach(to, returnChannelOf(returns, id)!, graph))
+      throw RangeError('Audio routing cycle')
+  }
+}
+
+/** Every part of a song belongs to a track, a strip or a return that the song
+ * has. The desk leaves nothing else behind, so any other file is damaged.
+ * Removed devices can keep their silent patches. */
 function checkOwners(song: MusicSong) {
   const { midi } = song.trackLayout
   const rack = song.constellation ?? {}
   const lanes = song.returns ?? {}
-  const strips = new Set([
+  const strips = new Set<string>([
     'Master',
     ...song.trackLayout.audio,
-    ...openReturns(lanes).map(id => returnChannelOf(lanes, id)),
+    ...openReturns(lanes).map(id => returnChannelOf(lanes, id)!),
   ])
-  const positions = new Map<string, Set<number>>()
+  checkTracks(song)
+  const settings = { ...defaults, ...song.settings }
+  checkMixer(song, strips, settings)
+  const positions = new Map<TrackId, Set<number>>()
   const channels = instrumentChannels(
     [...buses.map(id => song.inputs[id]), song.samplerChannel],
     song.chains,
@@ -275,19 +346,16 @@ function checkOwners(song: MusicSong) {
       positions.set(strip, used)
       continue
     }
-    if (!slot?.on) continue
-    const assigned = spec.midi
-      ? slot.channel && (spec.kind === 'instrument' || slot.patch.noteSource)
-      : song.devices?.placed.some(row => row.key === rackKey(id))
-    if (!assigned) throw TypeError('Missing track for ' + spec.title)
+    if (!slot) continue
+    // A resting device stays on its track too.
+    const channel = inputChannel(id, slot)
+    const assigned = spec.midi ? channel : song.devices?.placed.some(row => row.key === rackKey(id))
+    if ((channel && !midi.includes(channel)) || (slot.on && !assigned))
+      throw TypeError('Missing track for ' + spec.title)
   }
-  for (const slot of Object.values(rack)) {
-    if (!slot?.strip) continue
-    const { strip } = slot
-    const native =
-      (song.settings.effectChains?.[strip]?.length ?? 0) + Number(!!song.settings.vintageEQ?.[strip])
-    if (slot.index! >= native + positions.get(strip)!.size) throw TypeError('Invalid effect position.')
-  }
+  for (const [strip, used] of positions)
+    if (Math.max(...used) >= rackOrder(settings, strip).length + used.size)
+      throw TypeError('Invalid effect position.')
 }
 
 function readSong(text: string) {
@@ -347,8 +415,8 @@ function readSong(text: string) {
   if (song.constellation !== undefined) {
     const rack = readRack(song.constellation)
     if (!rack) throw TypeError('Invalid Constellation rack.')
-    if (Object.keys(rack).length) song.constellation = rack
-    else delete song.constellation
+    if (!Object.keys(rack).length) throw TypeError('Expected a nonempty Constellation rack.')
+    song.constellation = rack
   }
   if (song.devices !== undefined)
     song.devices = readDevices(song.devices, song.trackLayout.midi, song.constellation ?? {})
@@ -426,9 +494,6 @@ function readSong(text: string) {
     if (!Object.keys(song.stripFeeds).length) throw TypeError('Expected nonempty strip inputs.')
   }
   song.sendModes = readStudioModes(song.sendModes)
-  song.trackLayout = withPlayers(song)
-  if (song.trackLayout.audio.length > audioTrackLimit)
-    throw RangeError(`Expected up to ${audioTrackLimit} audio tracks.`)
   if (song.returns !== undefined) song.returns = checkedSongReturns(song)
   // A setting may be there with its default. Links to an effect that this desk
   // does not have may not, as they would be lost without a word.
@@ -438,23 +503,6 @@ function readSong(text: string) {
   song.settings = patch
   checkOwners(song)
   return { song, sequence }
-}
-
-/** The tracks of a song. An instrument always has one, so a file that leaves it
- * out gets it here, with the strip that it plays into. The desk would add the
- * same, and the opened song could no longer be compared with its own file. */
-function withPlayers({
-  inputs,
-  samplerChannel,
-  chains,
-  constellation = {},
-  audioTo,
-  trackLayout: { midi, audio },
-}: MusicSong) {
-  const playing = instrumentChannels([...buses.map(id => inputs[id]), samplerChannel], chains, constellation)
-  const added = [...playing].filter(n => !midi.includes(n))
-  const strips = added.map(n => audioTo[n - 1]!).filter(to => to !== 'off')
-  return readTrackLayout({ midi: [...midi, ...added], audio: [...new Set([...audio, ...strips])] })
 }
 
 function summary(

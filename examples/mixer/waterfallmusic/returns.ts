@@ -1,14 +1,20 @@
 import {
   checkedSends,
+  directOutputs,
   mixerBuses,
+  mixKey,
   noReturns,
+  reachesChannel,
   type Bus,
   type ReturnOutput,
   type ReturnSends,
   type SendModes,
+  type StripFeeds,
   type StripReturns,
+  type Submix,
 } from '@waterfallsim/studio/scene/mixer'
 import type { ChannelId } from '@waterfallsim/studio/scene/insert-design'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { returnSendTop } from '@waterfallsim/studio/scene/return-loop'
 import { channelName, channelNumbers } from '@waterfallmusic/sdk/sequence'
 
@@ -190,4 +196,32 @@ export function returnGraph(lanes: ReturnLanes): StripReturns {
   for (const id of ['A', 'B'] as const)
     if (lanes[id] === null) entries.push([studioReturns[id], { removed: true, levels: {} }])
   return entries.length ? Object.fromEntries(entries) : noReturns
+}
+
+/** What a strip or a return sends to a return, in dB. Strips keep their levels
+ * for A and B among the settings, and those for C and D in the lane. */
+export function sendLevel(lanes: ReturnLanes, settings: Settings, from: Bus | ReturnId, to: ReturnId) {
+  return isStudioReturn(to) && !isReturnId(from)
+    ? settings[mixKey(from, studioReturns[to])]
+    : (lanes[to]?.sends?.[from] ?? -60)
+}
+
+/** Can sound get from one channel to another, through strips, sends and the
+ * outputs of returns? What a return sends on does not count. */
+export function canReach(
+  from: ChannelId,
+  to: ChannelId,
+  {
+    lanes,
+    paths,
+    feeds,
+    settings,
+  }: { lanes: ReturnLanes; paths: Submix; feeds: StripFeeds; settings: Settings },
+) {
+  const graph = returnGraph(lanes)
+  const open = (bus: Bus) =>
+    openReturns(lanes)
+      .filter(id => sendLevel(lanes, settings, bus, id) > -60)
+      .map(id => returnChannelOf(lanes, id)!)
+  return reachesChannel(from, to, id => directOutputs(id, paths, feeds, graph, open))
 }

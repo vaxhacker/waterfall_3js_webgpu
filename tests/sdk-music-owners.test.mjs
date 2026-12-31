@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, addable, channelTitle, constellation,
-  devicesOn, fresh, players, programSource, studioApp, trackDevices,
+  songHistory, MusicDocuments, MusicProject, MusicScript, MusicTransport, addDevice, addStripDevice, addable, channelTitle, constellation,
+  createMusicControllers, devicesOn, fresh, mixKey, mixerBuses, players, programSource, resetSends, studioApp, trackDevices,
 } from './midi/workstation.mjs'
 import { browserTest } from './midi/shared-process.mjs'
 
@@ -110,6 +110,127 @@ test('song validation rejects conflicting or incomplete ownership before swappin
     assert.equal(docs.save(), before)
     assert.equal(docs.canRevert, false)
   }
+})
+
+// Each case is the file of a good song with one part that belongs to nothing on the desk.
+test('a file with a part that belongs to no track, strip or return is refused and the open song plays on', t => {
+  const { p, transport, docs, song } = desk(t)
+  addDevice(p, 1, first)
+  addDevice(p, 1, 'studio:bells')
+  p.sequence.setStep(1, 1, { note: 60, velocity: 100 })
+  const [a] = p.tracks.audio
+  const b = p.addAudioTrack()
+  p.addReturn()
+  addDevice(p, 2, 'chain:pitch')
+  p.sequence.setNotes(2, { length: 16, notes: [{ at: 0, length: 4, note: 62, velocity: 90 }] })
+  addStripDevice(p, a, 'constellation:millwheel')
+  p.tune({ [mixKey(b, 'TapeA')]: -5 })
+  transport.seek(.5)
+  const before = docs.save(), good = song()
+  const absent = mixerBuses.find(bus => !p.hasStrip(bus.id) && bus.id !== 'Wf33').id
+  const names = id => mixerBuses.map(bus => (bus.id === id ? 'Ghost' : ''))
+  const quiet = Array(16).fill('')
+  // Without A its sends are shut, which is not where a send to B starts.
+  const noA = s => { s.returns = { ...s.returns, A: null }; delete s.settings[mixKey(b, 'TapeA')] }
+  const link = mixKey(b, 'TapeA')
+  const bad = {
+    'a file without the track of its instrument': s => { s.trackLayout.midi = [2] },
+    'an instrument on no track': s => { s.inputs.Drone = 5 },
+    'notes without a track': s => { s.tracks[4].steps[0] = { ...s.tracks[4].steps[0], velocity: 90 } },
+    'a drawn roll without a track': s => { s.routing[4] = s.routing[1] },
+    'a part without a track': s => { s.channels[4].volume = 50 },
+    'a chain without a track': s => { s.chains[4] = s.chains[1] },
+    'a name without a track': s => { s.mixer = { names: names(), midiNames: quiet.with(4, 'Ghost') } },
+    'notes sent to no track': s => { s.routing[0] = { to: 5 } },
+    'steps for no track': s => { s.tracks[0].channel = 5 },
+    'a layer on no track': s => { s.tracks[0].layers = [5] },
+    'notes from no track': s => { s.routing[1] = { feed: { source: 5, stage: 'pre' } } },
+    'a resting instrument on no track': s => { s.constellation.tinharp = { ...fresh('tinharp'), on: false, channel: 5 } },
+    'an instrument into no strip': s => { s.trackLayout.audio = s.trackLayout.audio.filter(id => id !== a); s.constellation = { foreverfalls: s.constellation.foreverfalls } },
+    'a strip name without a strip': s => { s.mixer = { names: names(absent), midiNames: quiet } },
+    'a group on no strip': s => { s.submix = { [a]: absent } },
+    'a missing strip in a group': s => { s.submix = { [absent]: a } },
+    'a strip that listens to nothing': s => { s.stripFeeds = { [a]: { bus: absent, stage: 'post' } } },
+    'a missing strip that listens': s => { s.stripFeeds = { [absent]: { bus: a, stage: 'post' } } },
+    'a solo on no strip': s => { s.settings[mixKey(absent, 'Solo')] = 1 },
+    'modulation that solos no strip': s => { s.settings.routes = { [mixKey(absent, 'Solo')]: 1 } },
+    'steps that solo no strip': s => { s.tracks[0].pattern.lanes[0] = { ...s.tracks[0].pattern.lanes[0], key: mixKey(absent, 'Solo'), low: 0, high: 1 } },
+    'an effect on no strip': s => { s.constellation.millwheel.strip = absent },
+    'an effect past the end of its strip': s => { s.constellation.millwheel.index = 1 },
+    'an empty rack': s => { s.constellation = {} },
+    'a send to a removed return': s => { s.returns = { ...s.returns, A: null } },
+    'the solo of a removed return': s => { noA(s); s.settings.audioTapeASolo = 1 },
+    'the mode of a removed return': s => { noA(s); s.sendModes.TapeA = 'pre' },
+    'the modulation of a removed return': s => { noA(s); s.settings.routes = { [link]: 1 } },
+    'steps that move a removed return': s => { noA(s); s.tracks[0].pattern.lanes[0] = { ...s.tracks[0].pattern.lanes[0], key: link, low: -60, high: 0 } },
+    'a return that plays into its own sender': s => { s.returns = { ...s.returns, A: { to: b } } },
+    'a return that comes back through a group': s => { s.returns = { ...s.returns, A: { to: a } }; s.submix = { [a]: b } },
+    'a return that comes back through the other one': s => {
+      s.returns = { ...s.returns, A: { to: a }, B: { to: b } }
+      s.settings[mixKey(a, 'TapeB')] = -6
+    },
+  }
+  let opened = 0
+  docs.addEventListener('before-open', () => opened++)
+  for (const [name, edit] of Object.entries(bad)) {
+    const file = structuredClone(good)
+    file.tempo = 102
+    edit(file)
+    const text = JSON.stringify(file)
+    assert.throws(() => docs.inspect(text), undefined, name)
+    assert.throws(() => docs.load(text), undefined, name)
+    assert.deepEqual([docs.save(), transport.position, opened], [before, .5, 0], name)
+  }
+  // The same song with another tempo opens, and so does the one without A once its sends are shut.
+  docs.load(JSON.stringify({ ...good, tempo: 102 }))
+  assert.deepEqual(song(), { ...good, tempo: 102 })
+  docs.load(before)
+  p.removeReturn('A')
+  const file = docs.save()
+  const other = desk(t)
+  other.docs.load(file)
+  assert.equal(other.docs.save(), file)
+  assert.equal(opened, 2)
+})
+
+// Scripts and controllers reach dials and channels that no window shows. The desk keeps to what a file can hold.
+test('whatever a script or a controller does, the song can be saved and opened again', t => {
+  const { p, transport, docs, song } = desk(t)
+  p.routeAudio(1, 'Falls')
+  const b = p.addAudioTrack()
+  const script = new MusicScript(p, transport)
+  const controls = createMusicControllers({ togglePlayback() {}, stop() {}, seek() {}, position: 0 }, () => {}, p.sequence, p)
+  const opens = () => {
+    const other = desk(t)
+    other.docs.load(docs.save())
+    assert.equal(other.docs.save(), docs.save())
+  }
+  // The mixer refuses a send that comes back to its own strip. So does the dial behind it.
+  p.routeReturn('A', 'Falls')
+  p.routeReturn('B', b)
+  assert.equal(p.canSend('Falls', 'A'), false)
+  script.run('set("audioMixFallsTapeA", -6)')
+  controls.set('@studio.audioMixFallsTapeA', 1)
+  assert.equal(p.sendLevel('Falls', 'A'), -60)
+  // Each of these two is fine alone. Together they make a loop, so the second one stays shut.
+  p.tune({ audioMixFallsTapeB: -6, [mixKey(b, 'TapeA')]: -6 })
+  assert.deepEqual([p.sendLevel('Falls', 'B'), p.sendLevel(b, 'A')].sort(), [-6, -60].sort())
+  opens()
+  // A channel gets its track as soon as something plays on it, listens to it or changes its patterns.
+  script.run('track(1, {channel: 5})')
+  script.run('receive("Bells", 6)')
+  p.sequence.launch(7, 3)
+  p.sequence.setGenerator(8, { active: null, patches: {}, layer: true })
+  p.routeTrigger('cascade8', 9)
+  assert.deepEqual(p.tracks.midi, [1, 2, 5, 6, 7, 8, 9])
+  opens()
+  // Reset strip takes the effects that Music hosts along with those of the shared mixer.
+  addStripDevice(p, 'Falls', 'strip:Glue')
+  addStripDevice(p, 'Falls', 'constellation:millwheel')
+  resetSends(p, 'Falls')()
+  assert.equal(p.constellation.millwheel, undefined)
+  opens()
+  assert.equal(song().returns.A.to, 'Falls')
 })
 
 test('an exhausted id counter refuses a new device before powering it up', t => {
