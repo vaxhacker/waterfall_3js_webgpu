@@ -6,6 +6,7 @@
 
 - In WaterfallMusic, add a MIDI track and choose Add device. Search for WF-33, then open the Piano Roll to draw a melody. Choose a key to stay in scale or use Chord to draw several notes at once.
 - Build a chain of instruments and effects on the track. Open a device in its own window and keep playing with the mixer closed.
+- In WaterfallMusic, open DSP Lab from Apps to measure a device or the main mix. One Wave produces fewer stray tones on high notes, overlapping strikes on the same MIDI key release separately, and the Studio limiter recovers faster between hits.
 - Open WaterfallScript in WaterfallMusic to try ideas in up to eight tabs. Each keeps its own variables and command history while editing the same song. From the repository, run npm run music:script to edit a song offline.
 - In Audio Settings, choose a smaller buffer for a quicker response or a larger one to reduce dropouts. You can also set the sample rate and choose a speaker in browsers that support it.
 - WaterfallMusic uses a new song format. Songs saved in 1.28.0 and earlier cannot open in this version.
