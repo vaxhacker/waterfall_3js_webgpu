@@ -1078,6 +1078,20 @@ test('Gurgle Choir recomputes an extended consonant on slowing, parking, resumin
   unit.close()
 })
 
+test('Millwheel restarts with each bar of the song, whatever its length', () => {
+  const { steps, position } = modules.millwheel
+  // Seven steps of a sixteenth each do not fit a whole number of times into these bars.
+  const p = { ...fresh('millwheel').patch, length: 7, division: 12, reset: 1 }
+  near(position(p, 1, 16).fraction, 0)
+  assert.equal(position(p, 1, 16).index, 1)
+  for (const barSteps of [4, 12, 16, 24])
+    for (let i = 0; i < barSteps * 3; i++) {
+      const at = barSteps + ' steps, ' + i
+      assert.equal(position(p, i, barSteps).index, (i % barSteps) % 7, at)
+      assert.deepEqual(steps(p, i, barSteps), [{ index: (i % barSteps) % 7, offset: 0 }], at)
+    }
+})
+
 test('Millwheel uses the exact swung frame, the song bar, and the sounding step during Q edits', () => {
   const { steps, position, target } = modules.millwheel
   const p = { ...fresh('millwheel').patch, length: 10, glide: 0, reset: 1, division: 20 }
