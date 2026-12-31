@@ -19,6 +19,10 @@ const menu = (key: string, label: string, choices: string[], value = 0): Dial =>
 })
 
 const millDials: Dial[] = [
+  menu('engine', 'Engine', ['Pads', 'Sines']),
+  knob('tail', 'Upper partials', 0, 100, 0, 1, '%'),
+  knob('metal', 'Inharmonicity', 0, 100, 0, 1, '%'),
+  knob('phase', 'Phase spread', 0, 100, 70, 1, '%'),
   {
     ...knob('source', 'Source pad', 1, 3, 1),
     choices: Array.from({ length: 3 }, (_, i) => 'Pad ' + (i + 1)),
@@ -366,20 +370,24 @@ function bandAt(p: Patch, k: number, hz: number, tick: number, rate: number) {
   const bright = p.brightness! * 0.01
   const focus = p.focus! * 0.01
   const shape = p.shape!
-  const position = k / 23
+  const position = Math.min(1, k / 23)
 
   // Odd and even teeth sit on integer ratios at rest. The third family
   // alternates above and below its harmonic, like unequal bars of metal.
   const offset = g === 2 ? (k % 6 === 2 ? 0.31 : -0.37) * (shape === 4 ? 1.35 : 1) : 0
-  const partial = k + 1 + offset
+  const partial = k + 1 + offset * (p.engine ? p.metal! / 100 : 1)
   const spread = Math.log2(k + 1) / Math.log2(24)
   const bend = k === 0 ? 0.25 : g === 2 ? 2.4 : g === 1 ? 1.1 : 0.7
   const octaves = spread * p.stretch! * 0.02 + (sweep * bend) / 12
   const requested = hz * partial * 2 ** octaves
-  const ceiling = Math.min(12000, rate * 0.45)
+  const ceiling = Math.min(p.engine ? 18000 : 12000, rate * 0.45)
   const freq = clamp(requested, 24, ceiling)
   // Fade the last sliver of bandwidth instead of stacking clipped resonances.
-  const edge = k === 0 ? 1 : clamp(Math.min(requested / 24 - 1, 1 - requested / ceiling) * 10)
+  const edge = p.engine
+    ? clamp((1 - requested / ceiling) * 12)
+    : k === 0
+      ? 1
+      : clamp(Math.min(requested / 24 - 1, 1 - requested / ceiling) * 10)
   const centre = 0.45 + 3.85 * colour + 0.5 * sweep
   const distance = Math.log2(partial) + octaves - centre
   let weight: number
@@ -413,7 +421,8 @@ function bandAt(p: Patch, k: number, hz: number, tick: number, rate: number) {
   }
   const tilt = 2 ** ((bright - 0.5) * (3.8 * spread - 1.55))
   const level = low ? 0.9 : clamp(weight * tilt * (0.84 + 0.28 * sweep))
-  const gain = p[`b${k}`]! * 0.01 * level * edge
+  const height = k < 24 ? p[`b${k}`]! : p.tail! * (24 / (k + 1)) ** 2
+  const gain = height * 0.01 * level * edge
   // Balance each family on both sides. A mono setting also closes the moving image.
   const side = k % 4 < 2 ? -1 : 1
   const pan = k === 0 ? 0 : p.width! * 0.01 * (side * (0.25 + position * 0.45) + 0.3 * sweep)
@@ -436,7 +445,11 @@ function enginePlan(f: AudioFrame, step: number, release: number, size: number) 
   let live: typeof voices = []
   for (const v of voices) {
     live = live.filter(old => old.end > v.start)
-    if (live.length >= 6) live.shift()!.end = v.start
+    if (live.length >= 6) {
+      // Spend the oldest released tail before taking a bank from a held key.
+      const tail = live.findIndex(old => old.start + old.gate <= v.start)
+      live.splice(Math.max(0, tail), 1)[0]!.end = v.start
+    }
     live.push(v)
   }
   return voices
@@ -469,6 +482,66 @@ function engineCoefficients(p: Patch, hz: number, tick: number, rate: number, ro
   }
 }
 
+// Each oscillator keeps its phase over motion, bend and control block edges.
+// A muted partial still advances while it crosses the anti-aliasing taper.
+function renderSines(p: Patch, f: AudioFrame, step: number, size: number, attack: number, release: number) {
+  const count = p.tail ? 64 : 24
+  const active = Array.from({ length: count }, (_, i) => i).filter(i => i >= 24 || p['b' + i])
+  const phase = new Float64Array(count)
+  const tau = 2 * Math.PI
+  const block = 64
+  const fade = Math.max(1, f.rate * 0.003)
+  for (const { h, start, gate, end } of enginePlan(f, step, release, size)) {
+    if (end <= start) continue
+    const pitch = (at: number) =>
+      f.root * 2 ** ((h.note + clamp(engineBend(h, (at - start) / gate), -120, 120) - 69) / 12)
+    const state = (at: number) => {
+      const hz = pitch(at)
+      return active.map(k => {
+        const { freq, gain, pan } = bandAt(p, k, hz, at / step, f.rate)
+        // Focus draws energy toward the lower partials in oscillator mode.
+        const level = gain / (1 + p.focus! * 0.002 * k)
+        return { omega: (tau * freq) / f.rate, l: level * Math.sqrt(1 - pan), r: level * Math.sqrt(1 + pan) }
+      })
+    }
+    for (const k of active) phase[k] = (tau * ((k * 0.61803398875) % 1) * p.phase!) / 100
+    let a = state(start)
+    const amp = (p.level! / 100) * (h.velocity / 127) * 0.16
+    for (let frame = start; frame < end; frame += block) {
+      const n = Math.min(end - frame, block)
+      const b = p.motion || h.curves?.bend?.length ? state(frame + n) : a
+      for (let i = 0; i < n; i++) {
+        const u = i / n
+        let l = 0,
+          r = 0
+        for (let j = 0; j < active.length; j++) {
+          const k = active[j]!,
+            from = a[j]!,
+            to = b[j]!
+          const wave = Math.sin(phase[k]!)
+          l += wave * (from.l + u * (to.l - from.l))
+          r += wave * (from.r + u * (to.r - from.r))
+          phase[k] = phase[k]! + from.omega + u * (to.omega - from.omega)
+        }
+        const at = frame + i,
+          age = at - start
+        const rise = Math.min(1, (age + 1) / attack, gate / attack)
+        const tail = Math.min(1, (gate + release - age) / release)
+        const gain = amp * rise * tail * tail * Math.min(1, (end - at - 1) / fade)
+        f.left[at] = f.left[at]! + gain * l
+        f.right[at] = f.right[at]! + gain * r
+      }
+      a = b
+    }
+  }
+  for (const side of [f.left, f.right])
+    for (let i = 0; i < size; i++) {
+      const x = side[i]!
+      const over = Math.abs(x) - 0.85
+      if (over > 0) side[i] = Math.sign(x) * (0.85 + (0.15 * over) / (0.15 + over))
+    }
+}
+
 function renderMill(p: Patch, f: AudioFrame): void {
   const { left, right, rate } = f
   left.fill(0)
@@ -481,12 +554,16 @@ function renderMill(p: Patch, f: AudioFrame): void {
     !(rate > 0 && f.tempo > 0 && f.root > 0)
   )
     return
-  const source = readPad(p, f)
-  if (!source) return
   const step = (15 * rate) / f.tempo
   const size = Math.min(left.length, right.length, Math.ceil(f.length * step))
   const attack = Math.max(1, (p.attack! * rate) / 1000)
   const release = Math.max(1, Math.round((p.release! * rate) / 1000))
+  if (p.engine) {
+    renderSines(p, f, step, size, attack, release)
+    return
+  }
+  const source = readPad(p, f)
+  if (!source) return
   const fade = Math.max(1, rate * 0.003)
   const wet = Math.sqrt(p.wet! / 100)
   const dry = Math.sqrt(1 - p.wet! / 100)
@@ -865,7 +942,7 @@ function millFace(state: Face): ReturnType<Face['html']> {
   const trim = (key: string, label: string, min: number, max: number) => html`
     <label class="om-trim">${label}
       <input type="range" min=${min} max=${max} step="1" .value=${String(p[key])}
-        aria-label=${'Sample ' + label} aria-valuetext=${p[key] + '%'} @input=${edit(key)} />
+        aria-label=${p.engine ? label : 'Sample ' + label} aria-valuetext=${p[key] + '%'} @input=${edit(key)} />
       <output>${p[key]}%</output>
     </label>`
   const contours = [
@@ -1043,9 +1120,16 @@ function millFace(state: Face): ReturnType<Face['html']> {
           ${macro('brightness', 'Brightness')}${macro('focus', 'Focus')}
           ${macro('colour', 'Colour')}${macro('stretch', 'Stretch', -50, 50)}
           ${macro('width', 'Width')}${macro('motion', 'Motion')}
-          ${macro('period', 'Period', 1, 32)}${macro('wet', 'Wet')}
+          ${macro('period', 'Period', 1, 32)}${p.engine ? macro('tail', 'Upper partials') : macro('wet', 'Wet')}
         </div>
-        <div class="om-inputs" role="group" aria-label="Built-in recording">
+        <div class="om-inputs" role="group" aria-label="Sound source">
+          ${choose('engine', 'Engine', 0, 1, n => (n ? 'Sines' : 'Pads'))}
+          ${
+            p.engine
+              ? html`<div class="om-region">
+            ${trim('metal', 'Inharmonicity', 0, 100)}${trim('phase', 'Phase spread', 0, 100)}
+          </div>`
+              : html`
           <div class="om-source">
             <div>Source
               <div class="om-choices">
@@ -1059,7 +1143,8 @@ function millFace(state: Face): ReturnType<Face['html']> {
             ${choose('rootKey', 'Root key', 24, 96, n => pitch(n) + '  ' + n)}
           </div>
           <div class="om-region">${trim('start', 'Start', 0, 95)}${trim('span', 'Span', 5, 100)}</div>
-          <div class="om-pair">${flip('loop', 'Loop')}${flip('reverse', 'Reverse')}</div>
+          <div class="om-pair">${flip('loop', 'Loop')}${flip('reverse', 'Reverse')}</div>`
+          }
         </div>
         <div class="om-shapes" role="group" aria-label="Spectral shape">
           <span>Shape</span>
@@ -1527,7 +1612,7 @@ export const device: Device = {
   kind: 'instrument',
   accent: '#6ce8dd',
   surface: '#182e34',
-  help: 'Play notes on one of three built-in sounds. Draw the heights of 24 resonant bands and pin any that should stay still. Three motion lanes move the remaining bands.',
+  help: 'Filter a pad or build a tone from 24 sine waves. Raise Upper partials to add up to 40 more. Draw the levels and pin any that should stay still. Three motion lanes move the remaining bands.',
   dials: millDials,
   presets: millPresets,
   render: renderMill,

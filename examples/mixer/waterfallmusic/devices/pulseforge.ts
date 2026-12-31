@@ -61,6 +61,7 @@ const fourths = scale(0, 2, 5, 7, 9)
 param('division', 'Pulses per 16th', 1, 3, 1)
 mode('down', 'Count', ['Up', 'Down'])
 mode('hold', 'Divider output', ['Trig', 'Hold'])
+mode('reset', 'Restart dividers', ['Bar', 'Loop'])
 for (const i of range(6)) {
   param('div' + i, 'Divider ' + (i + 1), 1, 24, [4, 3, 8, 2, 3, 5][i]!)
   param('shift' + i, 'Phase ' + (i + 1), 0, 23, [0, 2, 4, 1, 0, 1][i]!)
@@ -155,7 +156,7 @@ function pitch(p: Patch, i: number, t: number, index: number, cv: number, other:
 function play(p: Patch, s: Score) {
   const out: Hit[] = []
   const subdivision = p.division!
-  const steps = Math.min(128, Math.ceil(s.length * subdivision))
+  const steps = Math.min(128 * (s.bars ?? 1), Math.ceil(s.length * subdivision))
   const history = new Array<number>(9).fill(0)
   const last = new Array<boolean>(8).fill(false)
   const count = [0, 0]
@@ -256,13 +257,14 @@ function play(p: Patch, s: Score) {
   }
   // Preserve the kick and snare, including grouped hits. Apportion the
   // remaining slots across secondary lanes before thinning each full pass.
-  if (out.length > 512) {
+  const limit = noteLimit(s)
+  if (out.length > limit) {
     const core = out.filter(h => h.lane! < 2)
     const groups = range(7)
       .map(i => out.filter(h => h.lane === i + 2))
       .filter(group => group.length)
-    const reserve = 512 - core.length >= groups.length ? 1 : 0
-    let remaining = 512 - core.length - groups.length * reserve
+    const reserve = limit - core.length >= groups.length ? 1 : 0
+    let remaining = limit - core.length - groups.length * reserve
     let total = out.length - core.length - groups.length * reserve
     out.length = 0
     out.push(...core)
@@ -767,8 +769,13 @@ const presets: Device['presets'] = [
 const fields = new Map(dials.map(field => [field.key, field]))
 function face(f: Face) {
   const { html, svg, patch: p, change } = f
-  const { rows, notes: events } = play(p, f)
-  const cursor = clamp(Math.floor(f.tick * p.division!), 0, rows.length - 1)
+  const { rows: all, notes: events } = play(p, f)
+  // A full run keeps divider phase and feedback. Display only the playing bar.
+  const pulse = clamp(Math.floor(f.tick * p.division!), 0, all.length - 1)
+  const width = Math.ceil(all.length / (f.bars ?? 1))
+  const start = pulse - (pulse % width)
+  const rows = all.slice(start, start + width)
+  const cursor = pulse - start
   const active = rows[cursor]!
   function set(key: string, value: number) {
     change({ [key]: value })
@@ -986,7 +993,7 @@ function face(f: Face) {
   <div class="pf-panel">
     <div class="pf-bay">
       <div class="pf-row"><i class="pf-screw"></i><strong>Divider</strong>
-        ${select('division', '×')}${switcher('down')}${switcher('hold')}
+        ${select('division', '×')}${switcher('down')}${switcher('hold')}${switcher('reset')}
         <span>${f.tempo} BPM</span><i class="pf-screw"></i>
       </div>
       <div class="pf-line">
@@ -1069,6 +1076,7 @@ export const device: Device = {
   surface: '#24282c',
   dials,
   presets,
+  whole: p => !!p.reset,
   process(p, s) {
     return { notes: play(p, s).notes }
   },

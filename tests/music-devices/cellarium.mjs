@@ -62,12 +62,8 @@ function panel(patch = {}, tick = -1) {
 		p,
 		view,
 		press: (label) => {
-			const button = bindings(view(), "@click").find(({ template, index }) =>
-				template.strings
-					.slice(index + 1)
-					.join("")
-					.split("</button>")[0]
-					.endsWith(">" + label),
+			const button = bindings(view(), "@click").find(({ template }) =>
+				template.values.includes(label),
 			);
 			assert(button, label);
 			button.value();
@@ -478,11 +474,11 @@ test("A captured stroke paints and erases cells, interpolates faders, and discar
 test("The clock menu and keyboard faders edit only their own saved parameters", () => {
 	const { view, p } = panel();
 	const [mode, step] = bindings(view(), "@change");
-	step.value({ target: { value: "5" } });
+	step.value({ currentTarget: { value: "5" } });
 	assert.equal(p.step, 5);
-	mode.value({ target: { value: "0" } });
+	mode.value({ currentTarget: { value: "0" } });
 	assert.equal(p.copy, 0);
-	const keys = bindings(view(), "@keydown");
+	const keys = bindings(view(), "@keydown").filter(({ value }) => typeof value === "function");
 	assert.equal(keys.length, 17);
 	keys[1].value({
 		key: "ArrowDown",
