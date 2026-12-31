@@ -480,3 +480,40 @@ test('two low vents of that ladder in a row fall silent after the music', () => 
   const tail = dB(loudest(out.subarray(24000 + 96000, 24000 + 96000 + 4800)))
   assert.ok(loudest(out.subarray(0, 24000)) > .2 && tail < -30, `${tail} dB two seconds later`)
 })
+
+test('the breath of that ladder starts anew each time its filters are emptied', () => {
+  // 100 ms at half Peak, silence until the filters are empty, then Peak goes up and one
+  // sample at -120 dB arrives.
+  const s = { ...ladder, audioVentHzA: 4000 }, dsp = m.makeVents(48000, { ...s, audioVentPeakA: 50 })
+  const sound = new Float32Array(48000)
+  for (let i = 0; i < 4800; i++) sound[i] = .3 * Math.sin(2 * Math.PI * 500 * i / 48000)
+  sound[9600] = 1e-6
+  const l = new Float32Array(128), r = l.slice()
+  let most = 0
+  for (let at = 0; at + 128 <= sound.length; at += 128) {
+    if (at === 9600 - 9600 % 128 - 128) dsp.update(s)
+    const x = sound.subarray(at, at + 128)
+    dsp.process(at / 48000, x, x, l, r)
+    if (at >= 9600 - 128) most = Math.max(most, loudest(l))
+  }
+  assert.ok(dB(most) < -60, dB(most) + ' dB')
+})
+
+test('the slower part of the breath never decides where that ladder begins to sing', () => {
+  // Two tones a hundredth apart in level, under a corner of 4 kHz.
+  const [low, high] = [.000347, .000351].map(level => {
+    const tone = Float32Array.from({ length: 96000 }, (_, i) => level * Math.sin(2 * Math.PI * 250 * i / 48000))
+    return dB(loudest(play(m.makeVents(48000, { ...ladder, audioVentHzA: 4000 }), tone)[0].subarray(-9600)))
+  })
+  assert.ok(Math.abs(high - low) < 3, `${low} dB and ${high} dB`)
+})
+
+test('a short hit rings as long wherever it falls in the block', () => {
+  const tails = [0, 1, 5, 11, 12, 15, 16, 40, 127].map(shift => {
+    const sound = new Float32Array(48000), start = 12800 + shift
+    for (let i = 0; i < 192; i++) sound[start + i] = .1 * Math.cos(2 * Math.PI * 9000 * i / 48000)
+    const [out] = play(m.makeVents(48000, { ...ladder, audioVentHzA: 9000 }), sound)
+    return dB(loudest(out.subarray(start + 9600, start + 9600 + 480)))
+  })
+  assert.ok(Math.max(...tails) - Math.min(...tails) < 6, tails.join(', '))
+})

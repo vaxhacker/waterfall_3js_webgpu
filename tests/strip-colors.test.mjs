@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['color-catalog', 'color-kernel', 'drive-processor', 'rotor-kernel', 'wavefolder', 'insert-design', 'rack-edit', 'effect-chains',
+    contents: ['color-catalog', 'color-kernel', 'drive-processor', 'half-band', 'rotor-kernel', 'wavefolder', 'insert-design', 'rack-edit', 'effect-chains',
       'settings', 'config', 'audio-timing', 'converter-kernel', 'camera', 'dynamics', 'share', 'strip-worklet']
       .map(name => `export * from './src/sim/${name}'`).join('\n'),
   },
@@ -270,6 +270,51 @@ test('Drive at a higher rate folds no false tones and keeps the sound of the pla
     const heard = line(play(48000, { audioBurnDrive: 0, audioBurnMix: 50, extraOversampling: true }, hz, .01), 48000, hz) / .01
     const off = 20 * Math.log10(heard / want)
     assert.ok(Math.abs(off) < .1, `${hz} Hz halfway: ${off} dB`)
+  }
+})
+
+test('Drive at a higher rate bends each ear by the mean of the curve, also while a fade turns back', () => {
+  // The same path written out plainly: every area worked out from its own sample.
+  const rate = 48000, over = 4, n = 64 * 60
+  const dials = db => ({ extraOversampling: true, audioTempo: 120, audioBurnDrive: db, audioBurnCutoff: 9000, audioBurnMix: 70 })
+  const wave = [101, 173].map(hz => Float32Array.from({ length: n }, (_, i) =>
+    .6 * Math.sin(2 * Math.PI * hz * i / rate) + .3 * Math.sin(2 * Math.PI * hz * 31.7 * i / rate)))
+  // From 0 to 24 dB, and back to 0 before that fade of 8 ms is over.
+  const edits = new Map([[640, 24], [896, 0]]), gains = [1, 10 ** (24 / 20)], fade = .008 * rate * over
+  const dsp = m.makeDrive(rate, dials(0)), out = wave.map(() => new Float32Array(n))
+  for (let at = 0; at < n; at += 64) {
+    if (edits.has(at)) dsp.update(dials(edits.get(at)))
+    dsp.process(0, ...wave.map(x => x.subarray(at, at + 64)), ...out.map(y => y.subarray(at, at + 64)))
+  }
+  const logCosh = u => Math.log(Math.cosh(u))
+  for (const [ear, x] of wave.entries()) {
+    const outer = m.halfBand(m.baseHalfBand), inner = m.halfBand(m.upperHalfBand)
+    const twice = new Float64Array(2 * n), fast = new Float64Array(over * n)
+    outer.up(x, 0, n, twice)
+    inner.up(twice, 0, 2 * n, fast)
+    const g = Math.tan(Math.PI * 9000 / (rate * over))
+    let last = 0, band = 0, low = 0
+    for (let i = 0; i < fast.length; i++) {
+      // How much of the 24 dB curve is heard: up from sample 640, back from 896 on.
+      const up = Math.max(0, (i - 640 * over) / fade), turn = 256 * over / fade
+      const share = i < 896 * over ? up : Math.max(0, turn - (i - 896 * over) / fade)
+      const bent = gains.map(by => {
+        const a = last * by, b = fast[i] * by
+        return (Math.abs(b - a) < 1e-4 ? Math.tanh((a + b) / 2) : (logCosh(b) - logCosh(a)) / (b - a)) / Math.sqrt(by)
+      })
+      const y = bent[0] + (bent[1] - bent[0]) * share
+      const v = (band + g * (y - low)) / (1 + g * (g + 1.42)), pass = low + g * v
+      band = 2 * v - band
+      low = 2 * pass - low
+      last = fast[i]
+      fast[i] += .7 * (pass - fast[i])
+    }
+    const want = new Float64Array(n)
+    inner.down(fast, 2 * n, twice, 0)
+    outer.down(twice, n, want, 0)
+    let most = 0
+    for (let i = 0; i < n; i++) most = Math.max(most, Math.abs(out[ear][i] - want[i]))
+    assert.ok(most < 2e-3, `ear ${ear} is off by ${most}`)
   }
 })
 

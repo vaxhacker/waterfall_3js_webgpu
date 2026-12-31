@@ -9,7 +9,7 @@ import type { AnalogState } from '@waterfallsim/studio/scene/analog-design'
 import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { blkholeInsert } from '@waterfallsim/studio/scene/blkhole'
 import { blkhole, holeFields, type HoleKey } from '@waterfallsim/studio/scene/blkhole-design'
-import { afterFade, converterSeconds, delayBank, tapeSeconds, undertowSeconds } from '@waterfallsim/studio/scene/audio-timing'
+import { afterFade, converterSeconds, delayBank, driveSeconds, tapeSeconds, undertowSeconds } from '@waterfallsim/studio/scene/audio-timing'
 import { glueInsert, type KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import { masterConverter } from '@waterfallsim/studio/scene/converter'
 import { converter, converterKeys, type ConverterDesign } from '@waterfallsim/studio/scene/converter-design'
@@ -412,8 +412,10 @@ export function insertPath(
   // Reserve the requested clock while its module loads so the warming
   // path starts with the final residual tap. Fall back if loading fails.
   const tow = colors.find(stage => stage.name === 'UNDERTOW')
-  let clock = 0, towClock = 0, tapeClock = 0
-  const filterDelay = () => (tow?.unit.unavailable ? 0 : towClock) + (deck?.unavailable ? 0 : tapeClock)
+  const burn = colors.find(stage => stage.name === 'Drive')
+  let clock = 0, towClock = 0, burnClock = 0, tapeClock = 0
+  const filterDelay = () => (tow?.unit.unavailable ? 0 : towClock) + (burn?.unit.unavailable ? 0 : burnClock) +
+    (deck?.unavailable ? 0 : tapeClock)
   const intrinsic = () => (sampler?.ready ? clock : sampler?.seconds ?? 0) + (eq?.seconds ?? 0) + filterDelay()
   const remainder = (seconds: number) => Math.max(0, seconds - intrinsic())
   let stageWait = 0
@@ -463,6 +465,7 @@ export function insertPath(
       if (!deferred) eq.update(readEQ(s))
     }
     towClock = open && ctx.audioWorklet && tow ? undertowSeconds(s, keys, ctx.sampleRate) : 0
+    burnClock = open && ctx.audioWorklet && burn ? driveSeconds(s, keys, ctx.sampleRate) : 0
     tapeClock = open && ctx.audioWorklet && deck ? tapeSeconds(s, keys, ctx.sampleRate) : 0
     stageWait = wait ?? 0
     if (wait !== undefined) wait = remainder(wait)
@@ -507,12 +510,13 @@ export function insertPath(
     }
     for (const stage of colors) {
       const before = stage.unit.ready
+      const waits = stage === tow && towClock || stage === burn && burnClock
       stage.update(s, open, stepped(loudness))
-      if (!before && stage.unit.ready && (direct || stage === tow && towClock)) {
+      if (!before && stage.unit.ready && (direct || waits)) {
         const prime = first
         void stage.unit.ready.then(() => {
           if (closed) return
-          if (stage === tow && stage.unit.unavailable && id !== 'Master') align(stageWait, prime)
+          if (waits && stage.unit.unavailable && id !== 'Master') align(stageWait, prime)
           if (direct) route()
         })
       }
@@ -605,11 +609,11 @@ export function insertPath(
   return {
     get order() { return order },
     get eq() { return eq },
-    get requestedClock() { return clock + towClock + tapeClock },
+    get requestedClock() { return clock + towClock + burnClock + tapeClock },
     get clockReady() {
       const a = sampler?.ready, b = towClock ? tow?.unit.ready : undefined
-      const c = tapeClock ? deck?.ready : undefined
-      return b || c ? Promise.all([a, b, c]) : a
+      const c = tapeClock ? deck?.ready : undefined, d = burnClock ? burn?.unit.ready : undefined
+      return b || c || d ? Promise.all([a, b, c, d]) : a
     },
     get stageWait() { return stageWait },
     holdAlignment() {

@@ -430,18 +430,56 @@ function waveArea(phase: number, amount: number) {
   if (amount < 2) return triangleArea(t) * (2 - amount) + sawArea(t) * (amount - 1)
   return sawArea(t) * (3 - amount) + roundArea(t) * (amount - 2)
 }
+/** The wave itself at one place. */
+function waveAt(phase: number, amount: number) {
+  const t = phase - Math.floor(phase)
+  const triangle = foldAt(4 * t),
+    saw = t < 0.5 ? 2 * t : 2 * t - 2
+  if (amount < 1) return Math.sin(t * Math.PI * 2) * (1 - amount) + triangle * amount
+  if (amount < 2) return triangle * (2 - amount) + saw * (amount - 1)
+  return saw * (3 - amount) + pulseAt(t) * (amount - 2)
+}
+const foldAt = (level: number) => 1 - Math.abs(level + 1 - 4 * Math.floor((level + 1) / 4) - 2)
 /** The mean of a curve between two places, from its area. Two places closer than
- * 1e-5 are too close to divide by, so the area is read a little to either side. */
-function mean(area: (at: number) => number, from: number, to: number) {
+ * 1e-5 are too close to divide by. There the curve itself is as good, and a saw that
+ * modulation holds right before its jump stays on its own side of it. */
+function mean(area: (at: number) => number, curve: (at: number) => number, from: number, to: number) {
   const step = to - from
-  if (Math.abs(step) >= 1e-5) return (area(to) - area(from)) / step
-  const middle = (from + to) / 2
-  return (area(middle + 5e-6) - area(middle - 5e-6)) / 1e-5
+  return Math.abs(step) < 1e-5 ? curve((from + to) / 2) : (area(to) - area(from)) / step
+}
+/** The wave from one place in its turn to another, at a blend from 0 to 3. */
+export const waveBetween = (from: number, to: number, amount: number) =>
+  mean(
+    at => waveArea(at, amount),
+    at => waveAt(at, amount),
+    from,
+    to,
+  )
+
+// The last stage bends the sum of all voices like tape. At twice the rate, and with
+// the mean of the curve again, an accent brings no false tones back.
+const span = 64
+const doubled = new Float64Array(span * 2),
+  part = new Float64Array(span)
+const tanhArea = (u: number) => Math.abs(u) + Math.log1p(Math.exp(-2 * Math.abs(u))) - Math.LN2
+function saturate(sound: Float32Array) {
+  const path = halfBand(baseHalfBand)
+  let last = 0
+  for (let start = 0; start < sound.length; start += span) {
+    const count = Math.min(span, sound.length - start)
+    path.up(sound, start, count, doubled)
+    for (let i = 0; i < count * 2; i++) {
+      const next = doubled[i]! * 1.32
+      doubled[i] = mean(tanhArea, Math.tanh, last, next)
+      last = next
+    }
+    path.down(doubled, count, part, 0)
+    for (let i = 0; i < count; i++) sound[start + i] = part[i]!
+  }
 }
 
 // The oscillator and the folder run at 160 kHz or more, 64 host samples at a time.
 // Devices render one after the other, so all hits can use the same buffers.
-const span = 64
 const fine = new Float64Array(span * 4),
   middle = new Float64Array(span * 2),
   tones = new Float64Array(span)
@@ -481,10 +519,13 @@ function play(p: Patch, f: AudioFrame, h: Hit, lane: number, start: number, unti
   const speed = (sample.rate / r) * (freq / (440 * 2 ** ((keys[lane]! - 69) / 12)))
   const read = (source: Source, pos: number) => {
     if (source.left === source.right) return readTake(source, pos)
-    const index = Math.floor(pos)
-    return 0.5 * ((source.left[index] ?? 0) + (source.right[index] ?? 0))
+    // Straight lines between samples, as readTake does for one channel.
+    const i = Math.floor(pos),
+      x = pos - i
+    const a = (source.left[i] ?? 0) + (source.right[i] ?? 0),
+      b = (source.left[i + 1] ?? 0) + (source.right[i + 1] ?? 0)
+    return 0.5 * (a + (b - a) * x)
   }
-  const waveform = (at: number) => waveArea(at, shape)
   let phase = 0,
     mod = 0,
     position = 0,
@@ -506,12 +547,12 @@ function play(p: Patch, f: AudioFrame, h: Hit, lane: number, start: number, unti
         let next: number
         if (fromKit) {
           next = read(sample, position) * drive
-          fine[i * times + k] = mean(foldArea, pressed, next)
+          fine[i * times + k] = mean(foldArea, foldAt, pressed, next)
           pressed = next
           position = Math.max(0, position + (speed * jump * speedFM) / times)
         } else {
           next = phase + clamp((freq / r) * jump * speedFM, -0.475, 0.475) / times
-          fine[i * times + k] = mean(waveform, phase, next)
+          fine[i * times + k] = waveBetween(phase, next, shape)
           phase = next
         }
       }
@@ -594,10 +635,8 @@ function render(p: Patch, frame: AudioFrame) {
     play(p, frame, h, lane, start, next[lane]!, slots[lane])
     next[lane] = start
   }
-  for (let j = 0; j < frame.left.length; j++) {
-    frame.left[j] = Math.tanh(frame.left[j]! * 1.32)
-    frame.right[j] = Math.tanh(frame.right[j]! * 1.32)
-  }
+  saturate(frame.left)
+  saturate(frame.right)
 }
 
 const presets: Device['presets'] = [

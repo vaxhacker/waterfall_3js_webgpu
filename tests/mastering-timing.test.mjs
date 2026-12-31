@@ -588,6 +588,42 @@ test('Drive counts its resampling filters only where the host asks for both', ()
   }
 })
 
+test('a strip takes the wait of its Drive off its own delay and keeps the worklet on an edit', async () => {
+  const previous = globalThis.AudioWorkletNode
+  try {
+    for (const [rate, frames, extraOversampling] of [[48000, 4, true], [48000, 0, false], [96000, 3, true]]) {
+      const { ctx, node, param, delays } = graph(rate)
+      ctx.audioWorklet = { async addModule() {} }
+      let made = 0
+      globalThis.AudioWorkletNode = class extends workletStub(node, param) {
+        constructor(_ctx, name) {
+          super()
+          if (name === 'cascade-strip-Drive') made++
+        }
+      }
+      const rack = createInsert('Drone', node(), ctx.destination)
+      const frame = drive => ({ ...localPatch('Drone', { audioBurnBypass: 0, audioBurnMix: 100, audioBurnDrive: drive }),
+        alignTapeAndUndertow: true, extraOversampling, effectChains: { Drone: ['Drive'] } })
+      rack.update(frame(6), 128 / rate)
+      await rack.ready
+      assert.equal(Math.round(delays.at(-1).delayTime.value * rate), 128 - frames)
+      assert.equal(Math.round(rack.seconds * rate), 128)
+      // Once the song runs, an edit must reach the same worklet and not build a new one.
+      ctx.currentTime = 1
+      for (let i = 0; i < 6; i++) {
+        rack.update(frame(6 + i), 128 / rate)
+        await rack.ready
+        ctx.currentTime += .02
+      }
+      assert.equal(made, 1, `${rate} Hz made ${made} worklets`)
+      rack.close()
+    }
+  } finally {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+  }
+})
+
 test('UNDERTOW aligns the resampling filters only where the host asks, on active strips', async () => {
   const previous = globalThis.AudioWorkletNode
   try {
