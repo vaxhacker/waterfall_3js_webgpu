@@ -507,7 +507,7 @@ export function eqResponse<B extends EQBus>(
 }
 
 export function toneCurve(
-  points: readonly TonePoint[],
+  points: readonly Pick<TonePoint, 'type' | 'hz' | 'gain' | 'q'>[],
   frequencies: readonly number[],
   rate = 48000,
   bypass = false,

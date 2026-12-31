@@ -427,12 +427,19 @@ export function createClipDeck({ allowFileImport = true } = {}) {
     try {
       await ctx.resume()
       if (revision !== request) return
-      const heard = strips.flatMap(strip =>
-        strip.buffer && strip.buffer.duration > offset ? [{ strip, buffer: strip.buffer }] : [],
-      )
-      await readyToMove(ctx, () => heard.map(({ strip }) => eqPlan('audio', strip.settings)))
+      // A clip can be cleared while the EQs load.
+      const heard = () =>
+        strips.flatMap(strip =>
+          strip.buffer && strip.buffer.duration > offset ? [{ strip, buffer: strip.buffer }] : [],
+        )
+      await readyToMove(ctx, () => heard().map(({ strip }) => eqPlan('audio', strip.settings)))
       if (revision !== request) return
-      for (const { strip, buffer } of heard) voices.set(strip, connect(ctx, strip, buffer))
+      for (const { strip, buffer } of heard()) voices.set(strip, connect(ctx, strip, buffer))
+      if (!voices.size) {
+        stop()
+        ended()
+        return
+      }
       // The cursor follows the audible signal. Start slower processors first
       // and keep them connected until the last sample reaches the output.
       const tracks = [...voices.values()]

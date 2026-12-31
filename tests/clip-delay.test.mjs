@@ -282,3 +282,22 @@ test('a preview from the middle needs nothing for a take that has ended', async 
   assert.equal(opened.starts.length, 1)
   clips.stop()
 })
+
+test('a clip that is cleared while the EQs load does not play', async t => {
+  const before = globalThis.AudioContext
+  t.after(() => { globalThis.AudioContext = before })
+  for (const [cleared, sounds] of [[[1], 1], [[0, 1], 0]]) {
+    const opened = desk(), clips = deck(), install = opened.ctx.audioWorklet.addModule
+    globalThis.AudioContext = function () { return opened.ctx }
+    opened.load()
+    let ended = 0
+    opened.ctx.audioWorklet.addModule = async url => {
+      for (const track of cleared) clips.clearClip(track)
+      return install(url)
+    }
+    await clips.play(0, () => { ended++ })
+    // With nothing left to play, the preview is over at once.
+    assert.deepEqual([opened.starts.length, ended], [sounds, sounds ? 0 : 1])
+    clips.stop()
+  }
+})

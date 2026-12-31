@@ -399,6 +399,8 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
       voice = undefined
     }
     return {
+      /** Open the filters bit by bit, while others in this place still leave. */
+      enter() { voice?.open() },
       leave: () => leave(),
       get gone() { return !voice && !leaving.length },
       set(next: DynamicBand) {
@@ -416,8 +418,14 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
           // What a wider range has room for again is the movement of the band
           // itself. Next to a fresh attack it would count twice.
           if (excess * span > 0) {
-            if (span > 0) rise = Math.min(span, rise + excess)
-            else fall = Math.min(-span, fall - excess)
+            // It goes back with the release, unless the band has no room for more.
+            if (span > rise) {
+              rise = Math.min(span, rise + excess)
+              up = Math.max(up, rise)
+            } else if (-span > fall) {
+              fall = Math.min(-span, fall - excess)
+              down = Math.max(down, fall)
+            }
             excess = moved - (rise - fall)
           }
         } else {
@@ -480,11 +488,11 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
           const band = wanted[i], old = bands[i]
           if (band && old) old.set(band)
           else if (band) {
-            // One that is still on its way out turns around with what it has left.
-            const at = ending.findIndex(item => item.lane === lane && item.place === i)
-            const [back] = at < 0 || !band.table ? [] : ending.splice(at, 1)
-            back?.band.set(band)
-            bands[i] = back?.band ?? strip(band, linked ? 2 : 1)
+            // It has not listened since it went, so it begins anew. Its old
+            // filters may still be on their way out.
+            const entered = strip(band, linked ? 2 : 1)
+            if (ending.some(item => item.lane === lane && item.place === i)) entered.enter()
+            bands[i] = entered
           } else if (old) {
             old.leave()
             ending.push({ lane, place: i, band: old })

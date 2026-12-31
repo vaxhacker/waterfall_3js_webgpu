@@ -515,6 +515,15 @@ test('in Classic the filter at rest never glides away from its moving band', asy
   const out = { audioEqCRange: 24 }, d = { audioEqDRange: -3, audioEqDThreshold: 0 }
   assert.deepEqual(await replaced({ ...out, audioEqBGain: 2 }, { ...out, audioEqDGain: 2 }), [true])
   assert.deepEqual(await replaced(d, { ...d, audioEqCGain: 24 }, { ...d, ...out }), [false, true])
+  // A band that opens while its neighbour still has to make room, 14 dB too loud.
+  const near = { audioEqCGain: 24, audioEqDHz: 1100, audioEqDThreshold: -90, audioEqDAttack: 0, audioEqDRange: .1 }
+  const room = { ...near, audioEqCGain: 1 }
+  assert.deepEqual(await replaced(near, { ...room, audioEqDRange: 24 }), [true])
+  assert.deepEqual(await replaced(near, room, { ...room, audioEqDRange: 24 }), [false, false], 'after .1 s it has')
+  assert.deepEqual(await replaced(near, { ...near, audioEqCHz: 6000, audioEqDRange: 24 }), [true])
+  // The last one to stop or start moving, next to another, changes no filter.
+  const quiet = { audioEqERange: -3, audioEqEThreshold: 0, audioEqDGain: 1 }
+  assert.deepEqual(await replaced({ ...quiet, audioEqDRange: -.1 }, quiet, { ...quiet, audioEqDRange: -.1 }), [false, false])
   // Turning the others, before and behind it, still needs none.
   assert.deepEqual(await replaced({ ...out, audioEqBGain: 2, audioEqFGain: 1 }, { ...out, audioEqBGain: 3, audioEqFGain: 4 }), [false])
 })
