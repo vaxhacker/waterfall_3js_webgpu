@@ -644,9 +644,10 @@ export class MusicDocuments extends EventTarget {
     const { receiver } = project
     const tracks = song.trackLayout
     const current = this.historySong()
-    // Swap back must still have the other song after Undo crosses an Open.
-    // Keep its existing single slot and publish it only on a successful jump.
-    const swap = crossedOpen ? { text: this.save(), scene: project.scene } : undefined
+    // A jump past Open and Swap back can end on the same song.
+    // Replace the other song only when the recording owner changes.
+    const swap =
+      crossedOpen && state.scene !== project.scene ? { text: this.save(), scene: project.scene } : undefined
     const scoreChanged =
       !same(current.tracks, song.tracks) ||
       !same(current.channels, song.channels) ||
