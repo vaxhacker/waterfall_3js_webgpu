@@ -13,6 +13,7 @@ import { readRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { generate, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
 import {
   checkDestination,
+  everyTrack,
   instrumentChannels,
   legacyClipOutputs,
   Px24XXL,
@@ -577,8 +578,7 @@ export class MusicDocuments extends EventTarget {
             routing: file.routing ?? channelNumbers.map(n => sequence.routing(n)),
             samplerChannel,
           }
-    if (file.version !== 3 || !song.trackLayout)
-      song.trackLayout = readTrackLayout({ midi: channelNumbers, audio: mixerBuses.map(b => b.id) })
+    if (file.version !== 3 || !song.trackLayout) song.trackLayout = everyTrack
     const tracks = (song.trackLayout = withPlayers(song))
     const current = this.snapshot()
     if (same(current, song)) return
@@ -586,6 +586,8 @@ export class MusicDocuments extends EventTarget {
     checkSize(previous)
     transport.stop()
     project.batch(() => {
+      // The checked song decides its own tracks. Its parts can go in while every address is open.
+      project.restoreTracks(everyTrack)
       project.hold({})
       for (const i of project.audioNames.keys()) project.renameAudio(i + 1, song.mixer?.names[i] ?? '')
       project.instruments.legacy = song.legacySources

@@ -6,7 +6,7 @@ import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import type { ClipDeck } from '@waterfallmusic/sdk/clip-transport'
 import { wave } from '@waterfallmusic/sdk/wave'
-import { AudioRoutingChange, MusicProject } from '@waterfallmusic/sdk/project'
+import { AudioRoutingChange, everyTrack, MusicProject } from '@waterfallmusic/sdk/project'
 
 type PatchBay = { input(bus: Bus): GainNode | undefined }
 function input(mix: PatchBay, bus: Bus) {
@@ -592,6 +592,8 @@ export async function renderSong(
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 600) throw RangeError('Export up to ten minutes')
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * 48000), 48000)
   const song = new MusicProject()
+  // Older songs can hold more strips than a new song may open.
+  song.restoreTracks(everyTrack)
   song.instruments.legacy = project.instruments.legacy
   for (const slot of [0, 1] as const) song.routeClip(slot, project.clipTo(slot))
   const mix = new SoundMixer(

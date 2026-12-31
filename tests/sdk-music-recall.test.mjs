@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { MusicDocuments, MusicProject, MusicTransport, createMusicControllers } from './midi/workstation.mjs'
+import { audioTrackLimit, mixerBuses, MusicDocuments, MusicProject, MusicTransport, createMusicControllers, renderSong } from './midi/workstation.mjs'
 
 function desk(t) {
   const project = new MusicProject()
@@ -296,6 +296,123 @@ test('track limits and malformed layouts are checked before replacing live state
   assert.throws(() => p.addAudioTrack(), RangeError)
   assert.throws(() => p.addMidiTrack(), RangeError)
 })
+
+test('no edit goes past the audio track limit, and a refused one changes nothing', t => {
+  const docs = desk(t)
+  const { project: p } = docs
+  p.addMidiTrack()
+  const strips = Array.from({ length: audioTrackLimit }, () => p.addAudioTrack())
+  const [x, y] = mixerBuses.map(b => b.id).filter(id => !strips.includes(id))
+  const number = id => mixerBuses.findIndex(b => b.id === id) + 1
+  const full = /16\/16 audio tracks are in use/
+  const refused = {
+    routeAudio: () => p.routeAudio(1, x),
+    renameAudio: () => p.renameAudio(number(x), 'Extra'),
+    'routeStrip from': () => p.routeStrip(x, 'sends'),
+    'routeStrip to': () => p.routeStrip(strips[0], x),
+    'listenTo from': () => p.listenTo(strips[0], x),
+    'listenTo to': () => p.listenTo(x, strips[0]),
+    replaceSubmix: () => p.replaceSubmix({ [strips[0]]: strips[1], [x]: y }),
+  }
+  for (const [name, edit] of Object.entries(refused)) {
+    const before = docs.save()
+    assert.throws(edit, full, name)
+    assert.equal(docs.save(), before, name)
+  }
+  // One place is free. An edit that needs two takes neither.
+  p.removeAudioTrack(strips[15])
+  const before = docs.save()
+  assert.throws(() => p.replaceSubmix({ [x]: y }), /15\/16 audio tracks are in use/)
+  assert.equal(docs.save(), before)
+  assert.equal(p.removedTrack !== undefined, true, 'The removed strip can still return')
+  p.routeAudio(1, x)
+  assert.equal(p.tracks.audio.length, 16)
+  const taken = docs.save()
+  assert.equal(p.undoRemoveTrack(), false)
+  assert.match(p.undoProblem, full)
+  assert.equal(docs.save(), taken)
+  p.removeAudioTrack(x)
+  p.undoRemoveTrack()
+  p.removeAudioTrack(strips[0])
+  assert.equal(p.undoRemoveTrack(), true)
+  assert.equal(p.tracks.audio.length, 16)
+})
+
+test('notes and instruments open a silent MIDI track when every strip is in use', t => {
+  const docs = desk(t)
+  const { project: p } = docs
+  for (let n = 16; n <= 31; n++) p.renameAudio(n, 'Strip ' + n)
+  p.receive('Wf33', 5)
+  p.sequence.setStep(6, 1, { note: 60, velocity: 90 })
+  p.sequence.setStep(16, 1, { note: 60, velocity: 90 })
+  assert.deepEqual(p.tracks.midi, [5, 6, 16])
+  assert.equal(p.audioTo(5), 'off')
+  assert.equal(p.audioTo(6), 'off')
+  assert.equal(p.audioTo(16), mixerBuses[15].id)
+  assert.equal(p.tracks.audio.length, audioTrackLimit)
+  const text = docs.save()
+  const other = desk(t)
+  other.load(text)
+  assert.equal(other.save(), text)
+})
+
+test('an older song keeps more strips than the limit when it is opened, edited, undone and exported', async t => {
+  const docs = desk(t)
+  const { project: p } = docs
+  const ids = mixerBuses.map(b => b.id)
+  for (const count of [20, 31]) {
+    const file = desk(t)
+    file.project.renameAudio(1, 'First')
+    const song = JSON.parse(file.save())
+    song.trackLayout = { midi: [1, 2], audio: ids.slice(0, count) }
+    song.mixer.names[count - 1] = 'Last'
+    song.submix = { [ids[count - 1]]: ids[0], [ids[count - 2]]: 'sends' }
+    song.stripFeeds = { [ids[17]]: { bus: ids[16], stage: 'post', monitor: 'in' } }
+    song.audioTo[1] = ids[count - 1]
+    const text = JSON.stringify(song)
+    docs.load(text)
+    assert.deepEqual(JSON.parse(docs.save()), song)
+    assert.equal(p.tracks.audio.length, count)
+    // Every strip that is there can still be used.
+    p.renameAudio(count, 'Tail')
+    p.routeAudio(1, ids[count - 1])
+    p.routeStrip(ids[18], ids[17])
+    const before = docs.save()
+    p.removeAudioTrack(ids[18])
+    p.removeAudioTrack(ids[count - 1])
+    assert.throws(() => p.addAudioTrack(), RangeError)
+    assert.equal(p.undoRemoveTrack(), true)
+    assert.equal(p.undoRemoveTrack(), true)
+    assert.deepEqual(new Set(p.tracks.audio), new Set(ids.slice(0, count)))
+    docs.load(before)
+    assert.equal(docs.save(), before)
+    const real = globalThis.OfflineAudioContext
+    globalThis.OfflineAudioContext = fakeContext()
+    try {
+      await assert.rejects(renderSong(p, 1), /The render starts here/)
+    } finally {
+      globalThis.OfflineAudioContext = real
+    }
+  }
+})
+
+/** Enough of an audio context to build the mixer. The export copies the song before it renders. */
+function fakeContext() {
+  const node = () =>
+    new Proxy(function () {}, {
+      get: (_, key) =>
+        key === Symbol.toPrimitive ? () => 0 : key === 'then' ? undefined : key === Symbol.iterator ? undefined : node(),
+      set: () => true,
+      apply: () => node(),
+      construct: () => node(),
+    })
+  return class {
+    constructor(channels, length, sampleRate) {
+      const own = { length, sampleRate, currentTime: 0, startRendering: () => Promise.reject(Error('The render starts here')) }
+      return new Proxy(own, { get: (_, key) => (key in own ? own[key] : node()), set: () => true })
+    }
+  }
+}
 
 test('undo brings a removed MIDI track back with its notes, devices and connections', t => {
   const docs = desk(t)

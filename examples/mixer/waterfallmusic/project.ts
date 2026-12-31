@@ -238,6 +238,8 @@ export interface MusicTracks {
 const audioSlots = mixerBuses.map(b => b.id)
 /** New tracks stop here. Older songs can hold a strip for every address and keep them all. */
 export const audioTrackLimit = 16
+/** Every address open at once, as in songs from before optional tracks. */
+export const everyTrack = readTrackLayout({ midi: channelNumbers, audio: audioSlots })
 
 /** Track membership is separate from the fixed address space of MIDI and the audio graph. */
 export function readTrackLayout(value: unknown): MusicTracks {
@@ -350,15 +352,26 @@ export class MusicProject extends EventTarget {
     if (this.layout.midi.includes(n)) return
     this.claim(n)
     const to = this.audioTo(n)
-    if (to !== 'source' && to !== 'off') this.registerAudio(to)
+    if (to !== 'source' && to !== 'off') {
+      // Notes can open a track by themselves. With no strip left it starts silent.
+      if (this.layout.audio.includes(to) || this.layout.audio.length < audioTrackLimit) this.registerAudio(to)
+      else this.destinations[n - 1] = 'off'
+    }
     this.layout = readTrackLayout({ midi: [...this.layout.midi, n], audio: this.layout.audio })
     this.tracksChanged()
   }
-  private registerAudio(bus: Bus) {
-    if (this.layout.audio.includes(bus)) return
-    this.claim(bus)
-    this.layout = readTrackLayout({ midi: this.layout.midi, audio: [...this.layout.audio, bus] })
+  /** Open these strips, or none of them when they do not all fit. */
+  private registerAudio(...strips: Bus[]) {
+    const added = [...new Set(strips)].filter(id => !this.layout.audio.includes(id))
+    if (!added.length) return
+    this.checkRoom(added.length)
+    for (const bus of added) this.claim(bus)
+    this.layout = readTrackLayout({ midi: this.layout.midi, audio: [...this.layout.audio, ...added] })
     this.tracksChanged()
+  }
+  private checkRoom(added: number, limit = audioTrackLimit) {
+    const { length } = this.layout.audio
+    if (length + added > limit) throw RangeError(`${length}/${audioTrackLimit} audio tracks are in use`)
   }
   /** Restore a checked song after its sequence, mixer and routes have been installed. */
   restoreTracks(tracks: MusicTracks) {
@@ -382,10 +395,8 @@ export class MusicProject extends EventTarget {
     return n
   }
   addAudioTrack() {
-    const { audio } = this.layout
-    const bus = audioSlots.find(id => !audio.includes(id))
-    if (!bus || audio.length >= audioTrackLimit)
-      throw RangeError(`${audio.length}/${audioTrackLimit} audio tracks are in use`)
+    this.checkRoom(1)
+    const bus = audioSlots.find(id => !this.layout.audio.includes(id))!
     this.registerAudio(bus)
     return bus
   }
@@ -508,6 +519,8 @@ export class MusicProject extends EventTarget {
     const takes = ([0, 1] as const).filter(slot => this.clipTo(slot) === bus && !this.instruments.legacy)
     const before = this.settings
     const scene = this.receiver.authored
+    // An older song can hold more strips than the limit, and gets all of them back.
+    const room = Math.max(audioTrackLimit, this.layout.audio.length)
     const blank = { ...resetChannels(before, bus), [mixKey(bus, 'TapeB')]: -60 }
     let after: Settings
     let cleared: Settings
@@ -531,23 +544,26 @@ export class MusicProject extends EventTarget {
         cleared = this.receiver.authored
         this.setTracks({ midi: this.layout.midi, audio: this.layout.audio.filter(id => id !== bus) })
       },
-      same => () => {
-        this.setTracks({ midi: this.layout.midi, audio: [...this.layout.audio, bus] })
-        const { paths, feeds } = rejoined({ paths: this.paths, feeds: this.feeds }, was, bus, same)
-        this.paths = paths
-        this.feeds = feeds
-        // The last strip routing edit can still be undone, now with this strip in place.
-        if (this.lastPaths)
-          this.lastPaths = { ...this.lastPaths, ...rejoined(this.lastPaths, was, bus, same) }
-        for (const n of senders)
-          if (same(n) && this.destinations[n - 1] === 'off') this.destinations[n - 1] = bus
-        for (const slot of takes) if (this.clipOutputs[slot] === 'off') this.clipOutputs[slot] = bus
-        this.refreshInputs()
-        this.renameAudio(index, name)
-        // Every edit sets the LFO clock again. With none since, return to the scene itself.
-        if (alike(this.receiver.authored, cleared)) this.receiver.setScene(scene)
-        else this.tune(stripReturn(this.settings, before, after, blank, bus))
-        this.announceRoutes('clip-route', 'audio-route', 'gate-change')
+      same => {
+        this.checkRoom(1, room)
+        return () => {
+          this.setTracks({ midi: this.layout.midi, audio: [...this.layout.audio, bus] })
+          const { paths, feeds } = rejoined({ paths: this.paths, feeds: this.feeds }, was, bus, same)
+          this.paths = paths
+          this.feeds = feeds
+          // The last strip routing edit can still be undone, now with this strip in place.
+          if (this.lastPaths)
+            this.lastPaths = { ...this.lastPaths, ...rejoined(this.lastPaths, was, bus, same) }
+          for (const n of senders)
+            if (same(n) && this.destinations[n - 1] === 'off') this.destinations[n - 1] = bus
+          for (const slot of takes) if (this.clipOutputs[slot] === 'off') this.clipOutputs[slot] = bus
+          this.refreshInputs()
+          this.renameAudio(index, name)
+          // Every edit sets the LFO clock again. With none since, return to the scene itself.
+          if (alike(this.receiver.authored, cleared)) this.receiver.setScene(scene)
+          else this.tune(stripReturn(this.settings, before, after, blank, bus))
+          this.announceRoutes('clip-route', 'audio-route', 'gate-change')
+        }
       },
     )
   }
@@ -697,13 +713,17 @@ export class MusicProject extends EventTarget {
     const next = checkedSubmix(value)
     const modes = checkedSends(sends)
     const inputs = checkedStripFeeds(feeds, next)
-    for (const bus of audioSlots) {
-      const path = next[bus]
-      const input = inputs[bus]
-      if (path || input) this.registerAudio(bus)
-      if (path && path !== 'sends') this.registerAudio(path)
-      if (input) this.registerAudio(input.bus)
-    }
+    this.registerAudio(
+      ...audioSlots.flatMap(bus => {
+        const path = next[bus]
+        const input = inputs[bus]
+        return [
+          ...(path || input ? [bus] : []),
+          ...(path && path !== 'sends' ? [path] : []),
+          ...(input ? [input.bus] : []),
+        ]
+      }),
+    )
     this.audio.submix(next, modes, this.activeStripFeeds(inputs))
     this.lastPaths = remember ? { paths: this.paths, modes: this.modes, feeds: this.feeds } : undefined
     this.feeds = inputs
