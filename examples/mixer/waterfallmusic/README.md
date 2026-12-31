@@ -52,7 +52,7 @@ Each MIDI channel has 17 note patterns, numbered 00–16. Songs start on 01. Lea
 
 - **Follow** keeps the editor on the active pattern. Select a slot to switch patterns. The mint key marks the active slot. Underlines mark stored edits. Changing slots leaves the transport alone.
 - **Prepare a variation**. Select a destination and press Copy. The editor moves to the copy and turns Follow off. You can now edit the amber pattern while the mint pattern keeps playing. Press Launch to switch this channel at the current transport position. Turn Follow back on to see the running pattern again. Overwrite replaces the destination.
-- **Shape the steps**. Draw velocities or type exact MIDI values into Vel. Bar 3 with Shift 1 plays on bars 2, 5, 8 and so on. Shift 0 starts on the first bar. The combined cycle of all sounding step periods can span 16 bars. Periods of 2 and 3 make a six-bar loop. Incompatible edits are rejected before launch.
+- **Shape the steps**. Draw velocities or type exact MIDI values into Vel. **Lift** sets key-up velocity for release-sensitive devices such as Reed Gate and Hammer Felt. Leave Lift at −1 to use the device fallback. Zero is a measured, silent release. Bar 3 with Shift 1 plays on bars 2, 5, 8 and so on. Shift 0 starts on the first bar. The combined cycle of all sounding step periods can span 16 bars. Periods of 2 and 3 make a six-bar loop. Incompatible edits are rejected before launch.
 - **Tune and time**. Pitch adds semitones to the pattern’s Base note. Transpose applies afterwards. Time multiplies the base duration in milliseconds. A base duration of zero uses Gate % of the swung step instead. N.Dly adds up to 499 ms per note to the channel’s 0–127 ms Delay. Delayed attacks that cross the end play on the next pass. In the chain, press the label above a value to reset it for the selected step. In the full table, press a row heading to reset that value across all steps in the current bar. The triangle buttons rotate all note rows together.
 - **Save**. Song Files keeps the running slot, the other edited patterns and channel delay. The two parameter lanes, routing, generator, transpose and velocity scale stay with the channel across slot changes. Lanes toggles automation. Reset and Sync affect those lanes only. An unlayered generator replaces the MIDI notes. A hardware output is chosen on the track.
 
@@ -73,7 +73,7 @@ Open **Piano Roll** from the desktop or with the piano key in a track's device c
 - Drag the marker in the ruler to make the roll longer or shorter, up to 16 bars. A note drawn past the end makes it longer.
 - **Key** keeps new and moved notes in a scale and lets the arrow keys climb by its notes. It leaves the notes that are there alone and is saved with the song. **Chord** draws whole chords, built from the key when one is on.
 
-Swing, transpose, velocity and every device still apply to these notes. A track holds up to 4,096 of them.
+Swing, transpose, velocity and every device still apply to these notes. A track holds up to 4,096 of them and up to 16,384 expression points.
 
 ## Export the song or its tracks
 
@@ -152,7 +152,9 @@ For example, send PX 1 and PX 2 to CH 1, then add Pitch at +7 to CH 1. On MIDI 0
 
 ### Inspect and export notes
 
-To save the notes of a track, open the Export window and choose the MIDI track under **Track**. The format 0 file contains notes and tempo at 480 PPQ. It leaves out setup messages, controller curves and per-note expression.
+To save the notes of a track, open the Export window and choose the MIDI track under **Track**. The format 0 file contains notes and tempo at 480 PPQ. It includes timed controller changes, pitch wheel and channel pressure, including neutral resets. The file omits strip setup. MIDI 1.0 uses one wheel and one pressure value per channel.
+
+In the generator editor, **Export .mid** saves the displayed phrase before the channel effects. Jungle Gym includes the complete phrase even when the host bar is shorter.
 
 ## Route audio
 
@@ -185,6 +187,10 @@ A song file holds the tempo, bar length, tuning and loop, every pattern slot, au
 Constellation effects store their strip, position, patch, power, rhythm and mix. Modulators keep their input and destinations. MIDI devices keep their channels. Instruments and modulators without a MIDI input keep their track, order and device number. LFO Studio, Sens0R and Octopus keep their routes and power independently of any track.
 
 LFO Studio, Sens0R and Octopus are apps. They keep their routes in `settings`, and a record in `devices` with `off` when their power is off. Removing a track leaves the apps and their routes alone.
+
+## Play generators from a track
+
+Choose **Track keys** on Catchwater 4000, Ebb & Flow, Mist Cell, Acid Rain, Hexaflow or Patch Creek. Choose **Track steps** on Spin Rack. Play these from PX steps, notes in the piano roll or another track through MIDI From. When all the keys lift, the pattern rests. Choose **Internal** for the original free-running pattern. Pitch Pool performance buttons last only while pressed. Saving, undoing or recalling a program leaves them released.
 
 ## Write a part in Millrace
 
@@ -292,9 +298,13 @@ project.routeAudio(1, "Bells");
 
 ### Device programs and routing
 
-The rack carries its own programs and sounds. Pad numbers always address the built-in bank. Pads 1–3 play the full sounds. Pads 4–16 play shorter or reversed versions. Changing the standalone sampler leaves these choices alone. Instrument playback and WAV export use the same bank.
+The rack carries its own programs and sounds. Pad numbers start on the built-in bank. Pads 1–3 play the full sounds. Pads 4–16 play shorter or reversed versions. On a compatible instrument, enable **Use loaded Sampler pads** to substitute your own recordings by pad number. A loaded pad supplies its trim and direction to both playback and WAV export. Empty pads use the built-in recordings. The song saves this switch. It does not embed the recordings. Check the loaded pad numbers before playing a reopened song, or export a WAV to preserve the sound.
 
-In **Overtone Mill**, send notes from a PX-24XXL track and choose **Cedar Light**, **Felt Bass** or **Chapel Air**. Draw a ridge across the 24 levels. Pin a band to keep it steady while the three motion lanes shift the rest.
+In **Overtone Mill**, send notes from a PX-24XXL track and choose **Cedar Light**, **Felt Bass** or **Chapel Air**. Draw a ridge across the 24 levels. Pin a band to keep it steady while the three motion lanes shift the rest. **Engine** starts on **Pads**. Choose **Sines** to play independent oscillators without a recording. **Upper partials** extends the bank from 24 to 64. **Inharmonicity** detunes the partials and **Phase spread** changes their starting phases.
+
+In **Chalkline**, choose **Strongest attacks** to map up to eight hits from a pad in chronological order. Unused keys rest. **Fit gate** stretches a slice to the played gate independently of its pitch. Slices too short for two overlapping grains play as one-shots.
+
+In **Moss Grid**, use **Births** to trigger only newly occupied cells. A stable board then stays quiet across restarts. **Occupied** keeps the original rhythm. **Print 8** holds the resulting accents.
 
 In Soundings, choose **Dry Circuit** for drums, **Glass Current** for struck tones or **Night Air** for sustained sounds. Start the transport. Each set supplies three voices without loading a file. Change a single lane with its source menu, or choose **Pads 1–3** to return to the rack sounds. Switching sources leaves the pattern and wash intact.
 
