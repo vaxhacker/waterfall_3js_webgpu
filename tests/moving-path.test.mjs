@@ -1081,3 +1081,31 @@ test('a host that stops a bounce for its devices loses no step of a fast pattern
   assert.ok(Math.abs(peak - 24) < 1, 'the step to +24 dB came out at ' + peak)
   eq.disconnect()
 })
+
+test('a page that answers late leaves no hole in a bounce', async () => {
+  // Chrome tells the page that a fade is over while the render runs on. What the page
+  // then changes at once comes too late. The matched linear and the natural engine have
+  // a delay of their own, so their edits wait for a fade without a moving band as well.
+  const values = [1, 4, 7, 10]
+  for (const engine of [5, 6, 9]) for (const Range of [0, -12]) {
+    const settings = { ...base, audioEqEngine: engine, audioEqAGain: 0, audioEqFGain: 0, audioEqCHz: 4000, audioEqCQ: 3, audioEqCGain: 1,
+      audioEqDHz: 9000, audioEqDQ: 2, audioEqDRange: Range, audioEqDThreshold: -46 }
+    const { eq, ctx, stops, hear } = await opened(settings, openRenderStops), heard = []
+    ctx.late = 5
+    for (let at = 0, song = 0; at < 26 * 1024;) {
+      if (at === song) { eq.update({ ...settings, audioEqCGain: song < 10240 ? 1 : values[song / 1024 % 4] }); song += 1024 }
+      stops.run()
+      const next = stops.before(song), x = Float32Array.from({ length: next - at }, (_, i) => .1 * Math.sin(2 * Math.PI * 100 * (at + i) / rate))
+      heard.push(...hear([x, x])[0])
+      at = next
+    }
+    eq.disconnect()
+    // No edit touches 100 Hz. A fade that comes late breaks the wave.
+    let low = 0, bend = 0
+    const loud = from => { let sum = 0; for (let i = 0; i < 480; i++) sum += heard[from + i] ** 2; return 10 * Math.log10(sum / 480 * 2) + 20 }
+    for (let n = 8192; n + 480 < heard.length; n += 96) low = Math.min(low, loud(n) - loud(8192))
+    for (let n = 8192; n < heard.length - 1; n++) bend = Math.max(bend, Math.abs(heard[n - 1] - 2 * heard[n] + heard[n + 1]))
+    // The tone peaks at .1. A change at once bends it by up to .006, a hole by about .1.
+    assert.ok(low > -.1 && bend < .02, ['engine', engine, 'Range', Range, 'dips by', low, 'and bends by', bend].join(' '))
+  }
+})
