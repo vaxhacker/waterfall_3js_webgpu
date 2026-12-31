@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import {
   songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, audioNodes, checkedMixRouting, checkedReturns, createMixer, createMusicControllers,
   mixerGraph as graph, defaults, mixKey, mixTiming,
-  loopCeiling, loopKnee, loopLimit, mixerBuses, onlyStrip, resetSends, returnSendTop, returnState, returnStrips,
+  loopCeiling, loopGrowth, loopKnee, loopLimit, mixerBuses, onlyStrip, resetSends, returnSendTop, returnState, returnStrips,
   sendsOf, signalPaths, spareStrips, stripState,
 } from './midi/workstation.mjs'
 
@@ -1101,6 +1101,66 @@ test('two full feedback mixes decay and a one-way send passes unity without a li
   p.setSend('B', 'A', -6)
   play()
   assert.ok(gainTo(tape.a.post, tape.b.input) < 1, 'the loop is protected again')
+})
+
+test('feedback that comes back along two tracks at once dies away too', t => {
+  const { p, strips: [source, first, second] } = desk(t)
+  const { mixer, tape } = graph()
+  t.after(() => mixer.close())
+  p.tune({ audioTapeALevel: 0, audioTapeBLevel: 0 })
+  p.setSend(source, 'A', 0)
+  p.routeReturn('A', first)
+  p.routeStrip(first, second)
+  for (const bus of [first, second]) p.setSend(bus, 'B', 0)
+  const out = () => transfer(tape.a.post, tape.b.input)
+  const around = () => out() * transfer(tape.b.post, tape.a.input)
+  const play = dials => {
+    mixer.submix(...patched(p))
+    mixer.update({ ...p.frame(0), ...dials })
+  }
+  play()
+  assert.equal(out(), 2, 'without a way back both copies stay as they are')
+  p.setSend('B', 'A', 0)
+  // Each pass keeps 90% at most, whichever faders make up the sum.
+  const secondDry = mixKey(second, 'Dry')
+  for (const [label, dials, sum] of [
+    ['two copies', {}, 2],
+    ['one send closed', { [mixKey(second, 'TapeB')]: -60 }, 1],
+    ['one track muted', { [mixKey(second, 'Mute')]: 1 }, 1],
+    ['a fader above unity', { [secondDry]: 6 }, 1 + amp(6)],
+    ['a loud return', { audioTapeBLevel: 6 }, 2],
+  ]) {
+    play(dials)
+    near(out(), sum, label)
+    near(around(), 0.9, label)
+  }
+  // A quiet way round is left as it is set.
+  play({ [mixKey(first, 'Dry')]: -12 })
+  near(around(), 2 * amp(-12), 'below the limit')
+  // The audio clock can move a fader before the next picture.
+  play({ [secondDry]: -60 })
+  mixer.updateDry({ ...p.frame(0), [secondDry]: 0 })
+  near(around(), 0.9, 'a fader that opens between pictures')
+})
+
+test('the growth of a loop counts every path and both pans', () => {
+  const wire = (from, to, delayed = false, gain = 1, pan = 0) => ({ from, to, gain, pan, delayed })
+  const growth = (wires, expected, label) => {
+    const got = loopGrowth(wires)
+    // Never below the exact value, and at most 2% above it.
+    assert.ok(got >= expected - 1e-9 && got <= expected * 1.02, `${label}: ${got} instead of ${expected}`)
+  }
+  growth([wire('A', 'A', true, amp(-6))], amp(-6), 'a return into itself')
+  growth([wire('A', 'A', true), wire('A', 'B', true), wire('B', 'A', true), wire('B', 'B', true)], 2, 'all four sends')
+  // One pass takes two sends here, so each of them accounts for half the loss.
+  growth([wire('A', 'B', true), wire('B', 'A', true, amp(-12))], amp(-6), 'there and back')
+  growth([wire('B', 'A', true), wire('A', 'x'), wire('x', 'y'), wire('x', 'B'), wire('y', 'B')], 2, 'two tracks')
+  // Hard right leaves one ear. It cannot get louder however often it goes round.
+  growth([wire('A', 'A', true, 1, 1)], 1, 'one pan')
+  // Half right, then half left: each pan folds part of one ear into the other.
+  // With c = cos 45° the larger eigenvalue of [[1, c], [0, c]] · [[c, 0], [c, 1]] is 1.602.
+  growth([wire('B', 'A', true), wire('A', 'x', false, 1, 0.5), wire('x', 'B', false, 1, -0.5)], 1.6016, 'two opposite pans')
+  assert.equal(loopGrowth([wire('A', 'x'), wire('B', 'A', true)]), 0, 'a loop that is open')
 })
 
 test('a track send can close and reopen a circle during playback', t => {
