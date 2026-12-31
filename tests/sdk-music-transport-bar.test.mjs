@@ -750,6 +750,34 @@ test('what does not fit in the bar is behind its one key', async t => {
   }
 })
 
+test('Escape closes the panel of the bar and nothing else', async t => {
+  const { window, root } = await desk(t)
+  const section = root.querySelector('orb-bar').shadowRoot.querySelector('section')
+  const panel = section.querySelector('.panel')
+  // jsdom has no popovers. This is all the bar uses of one.
+  const toggle = newState => panel.dispatchEvent(Object.assign(new window.Event('beforetoggle'), { newState }))
+  let closed = 0
+  panel.hidePopover = () => { closed++; toggle('closed') }
+  // What the page would do with the key: it closes the window in front.
+  let reached = 0
+  window.addEventListener('keydown', () => reached++)
+  const press = (from, key) => {
+    const event = new window.KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true })
+    from.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  const key = section.querySelector('.row soft-key').shadowRoot.querySelector('button')
+  assert.deepEqual([press(key, 'Escape'), reached, closed], [false, 1, 0], 'Closed, the bar leaves the key alone')
+  for (const from of [key, panel, root.querySelector('[slot="settings"]')]) {
+    reached = closed = 0
+    toggle('open')
+    assert.deepEqual([press(from, 'a'), reached, closed], [false, 1, 0], 'Other keys go on to the page')
+    assert.deepEqual([press(from, 'Escape'), reached, closed], [true, 1, 1])
+    assert.equal(section.querySelector('.row soft-key').shadowRoot.activeElement, key, 'The key that opened it has the focus')
+    assert.deepEqual([press(from, 'Escape'), reached, closed], [false, 2, 1], 'The next one belongs to the page again')
+  }
+})
+
 /** A clock that ticks by hand. */
 const byHand = ({ window, project, sdk }) => Object.defineProperty(Object.assign(new window.EventTarget(), {
   project, position: 0, playing: true, starting: false, loop: true, duration: 2, error: '', midi: new window.EventTarget(),

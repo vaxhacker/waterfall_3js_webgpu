@@ -129,11 +129,15 @@ export async function checkWarmth(page) {
           const b = node.getBoundingClientRect()
           return b.left < r.left - 1 || b.right > r.right + 1
         })
+        // Beside its value and five route keys a name had room for one letter on each line.
+        const squeezed = [...el.shadowRoot.querySelectorAll('.way flow-slider')].filter(slider =>
+          slider.shadowRoot.querySelector('[part~=label]').getBoundingClientRect().height > 45)
         const wheel = el.shadowRoot.querySelector('.pool flow-slider').shadowRoot.querySelector('.wheel')
         return { width, height: Math.ceil(r.height), overflow: el.scrollWidth - el.clientWidth,
-          pointer: getComputedStyle(wheel, '::after').content, clipped: clipped.map(node => node.localName) }
+          pointer: getComputedStyle(wheel, '::after').content, clipped: clipped.map(node => node.localName),
+          squeezed: squeezed.map(slider => slider.param) }
       }, width)
-      assert.ok(report.overflow <= 1 && !report.clipped.length, JSON.stringify(report))
+      assert.ok(report.overflow <= 1 && !report.clipped.length && !report.squeezed.length, JSON.stringify(report))
       assert.equal(report.pointer, 'none')
     }
   } finally {

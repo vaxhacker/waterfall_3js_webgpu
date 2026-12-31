@@ -90,8 +90,8 @@ interface StripUndo {
 
 /** A strip whose routing and tools belong to the host. */
 export type PatchedStrip = AudioStripLabel & {
-  io?: () => TemplateResult
-  routing?: () => TemplateResult
+  io?: () => TemplateResult | typeof nothing
+  routing?: () => TemplateResult | typeof nothing
   dryStart?: boolean
   /** Close every send to this return, and hand back how to undo that. Missing while none is open. */
   clearSends?: () => () => void

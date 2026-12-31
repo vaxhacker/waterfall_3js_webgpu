@@ -382,6 +382,11 @@ export class SongSlider extends LitElement {
         cursor: ew-resize;
         touch-action: none;
       }
+      /* The unseen handle can still stand where the song was before. A click
+         there would only take hold of it, and the song would not move. */
+      input::-webkit-slider-thumb {
+        pointer-events: none;
+      }
       /* It carries the cap across the whole travel. A percentage of its own
          width is a place on the slot, so nothing has to be measured. */
       .carrier {
