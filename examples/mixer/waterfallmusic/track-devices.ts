@@ -129,8 +129,9 @@ export interface TrackDevice {
   readonly settings?: DeviceSettings
   setBypassed(off: boolean): void
   moveTo?(index: number): void
-  /** False when the device would land where it stands now. Notes pass every
-   * note device before anything sounds, so some places are the same place. */
+  /** False when the device would land where it stands now, or when an effect
+   * would have no instrument ahead of it. Notes pass every note device before
+   * anything sounds, so some places are the same place. */
   canMoveTo?(index: number): boolean
   /** Returns the way back: it puts the device where it was, with its settings.
    * It leaves later edits alone. Forget it when the track itself goes. */
@@ -716,18 +717,47 @@ function signalOrder(ids: readonly string[]) {
 }
 const moved = (order: readonly string[], id: string, to: number) =>
   order.filter(other => other !== id).toSpliced(to, 0, id)
+const isProcessor = (id: string) => deviceBank.get(id)?.kind === 'effect'
+/** The effects of a chain that have a sound to work on. Each one hears the
+ * instruments ahead of it, and WF-33 and the Sampler join before the first. */
+function working(order: readonly string[], joined: boolean) {
+  let sound = joined
+  return order.filter(id => {
+    if (isProcessor(id)) return sound
+    sound ||= !!deviceBank.get(id)?.render
+    return false
+  })
+}
+function reorder({ sequence }: MusicProject, channel: number, order: readonly string[]) {
+  const now = sequence.chain(channel)
+  sequence.setChain(channel, {
+    ...now,
+    order: [...order],
+    bypassed: order.filter(id => now.bypassed.includes(id)),
+  })
+}
+/** A new instrument goes ahead of the effects, so that they work on it. */
+function addToChain(project: MusicProject, channel: number, id: string) {
+  const order = signalOrder(project.sequence.chain(channel).order)
+  const effect = order.findIndex(isProcessor)
+  project.sequence.editChain(channel, { add: id })
+  if (effect >= 0 && !isProcessor(id) && deviceBank.get(id)?.render)
+    reorder(project, channel, order.toSpliced(effect, 0, id))
+}
 
 function chainRows(project: MusicProject, channel: number): TrackDevice[] {
   const { sequence } = project
   const chain = sequence.chain(channel)
   const order = signalOrder(chain.order)
-  const keep = (next: readonly string[]) => {
-    const now = sequence.chain(channel)
-    sequence.setChain(channel, {
-      ...now,
-      order: [...next],
-      bypassed: next.filter(id => now.bypassed.includes(id)),
-    })
+  /** The order after a move, unless an effect would then stand where it does
+   * nothing. A song can already hold one like that. It may stay or improve. */
+  const arranged = (id: string, to: number) => {
+    const now = signalOrder(sequence.chain(channel).order)
+    const next = moved(now, id, to)
+    const joined = [project.receiver.channel, project.sampler.routing.channel].includes(channel)
+    const works = working(next, joined)
+    const needed = [...working(now, joined), ...(isProcessor(id) ? [id] : [])]
+    return needed.every(effect => works.includes(effect)) ? next : undefined
   }
   return order.map((id, index) =>
     row(channel, entries.get(chainKey(id))!, {
@@ -735,10 +765,15 @@ function chainRows(project: MusicProject, channel: number): TrackDevice[] {
       index,
       settings: chainSettings(project, channel, id),
       setBypassed: off => sequence.editChain(channel, { bypass: id, off }),
-      canMoveTo: to => to !== index && signalOrder(moved(order, id, to))[to] === id,
+      canMoveTo: to => {
+        const next = to === index ? undefined : arranged(id, to)
+        return !!next && signalOrder(next)[to] === id
+      },
       moveTo: to => {
         if (!Number.isInteger(to) || to < 0 || to >= order.length) throw RangeError('No such place')
-        keep(moved(signalOrder(sequence.chain(channel).order), id, to))
+        const next = arranged(id, to)
+        if (!next) throw RangeError('An effect only works behind an instrument.')
+        reorder(project, channel, next)
       },
       remove() {
         const before = sequence.chain(channel)
@@ -1054,7 +1089,7 @@ function install(project: MusicProject, channel: number, entry: CatalogEntry) {
     project.receive('Wf33', channel)
     project.tune({ audioWf33Sound })
   } else if (entry === sampler) project.sampler.route({ channel })
-  else if (entry.key === chainKey(id)) sequence.editChain(channel, { add: id })
+  else if (entry.key === chainKey(id)) addToChain(project, channel, id)
   else if (entry.key === generatorKey(id)) {
     // One generator plays on a track. The one before it keeps its settings.
     const lane = writer(project, channel)

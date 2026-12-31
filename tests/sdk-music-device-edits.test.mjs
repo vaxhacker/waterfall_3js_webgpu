@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  MusicDocuments, MusicProject, MusicTransport, addDevice, audioTrackLimit, busAudible, mixerBuses, trackDevices,
+  MusicDocuments, MusicProject, MusicTransport, addDevice, audioTrackLimit, busAudible, canMoveTo, catalog,
+  mixerBuses, trackDevices,
 } from './midi/workstation.mjs'
 
 // An edit of a device changes what it says and nothing else. A refused one changes nothing.
@@ -63,4 +64,39 @@ test('an effect that finds no strip of its own is refused and changes nothing', 
   const before = docs.save()
   assert.throws(() => addDevice(project, 1, 'strip:Reverb'), /16\/16 audio tracks are in use/)
   assert.equal(docs.save(), before)
+})
+
+const instrument = catalog().filter(row => row.key.startsWith('chain:') && row.kind === 'instrument')
+test('a new instrument goes ahead of the effects that work on it', t => {
+  for (const { key } of instrument) {
+    const { project } = desk(t, 1)
+    for (const id of ['amp', 'timing', 'cabinet']) addDevice(project, 1, 'chain:' + id)
+    addDevice(project, 1, key)
+    assert.deepEqual(keys(project, 1), ['px', 'chain:timing', key, 'chain:amp', 'chain:cabinet'], key)
+  }
+})
+
+test('no drag leaves an effect without a sound to work on', t => {
+  const { project, s } = desk(t, 1)
+  for (const id of ['pitch', 'glassfin', 'spectraveil', 'amp', 'cabinet']) addDevice(project, 1, 'chain:' + id)
+  const rows = () => trackDevices(project, 1).filter(d => d.index !== undefined)
+  const places = key => rows().map((_, to) => to).filter(to => canMoveTo(on(project, 1, 'chain:' + key), to))
+  assert.deepEqual(places('amp'), [2, 4])
+  assert.deepEqual(places('cabinet'), [2, 3])
+  assert.deepEqual(places('glassfin'), [2, 3, 4], 'The other one still plays into both')
+  assert.throws(() => on(project, 1, 'chain:amp').moveTo(1), RangeError)
+  on(project, 1, 'chain:spectraveil').remove()
+  assert.deepEqual(places('glassfin'), [])
+  assert.deepEqual(places('amp'), [3])
+  assert.throws(() => on(project, 1, 'chain:glassfin').moveTo(3), RangeError)
+  assert.deepEqual(keys(project, 1), ['px', 'chain:pitch', 'chain:glassfin', 'chain:amp', 'chain:cabinet'])
+  // WF-33 and the Sampler always join ahead of the first effect.
+  addDevice(project, 1, 'sampler')
+  assert.deepEqual(places('amp'), [1, 3])
+  on(project, 1, 'sampler').remove()
+  // A song that has them the other way round can put them right, never worse.
+  s.setChain(1, { ...s.chain(1), order: ['amp', 'cabinet', 'glassfin'], bypassed: [] })
+  assert.deepEqual(keys(project, 1), ['px', 'chain:amp', 'chain:cabinet', 'chain:glassfin'])
+  assert.deepEqual(places('amp'), [2])
+  assert.deepEqual(places('glassfin'), [0, 1])
 })
