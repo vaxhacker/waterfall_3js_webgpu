@@ -12,6 +12,22 @@ function peak(s: ReturnType<typeof stage>, velocity: number, now: number) {
   return s.peak
 }
 
+type Notes = ReturnType<typeof decodePart>['notes']
+// Every open view reads the same notes. Decode them once per edit.
+const decoded = new WeakMap<StepSequence, { revision: number; input: Notes[]; output: Notes[] }>()
+function decode(sequence: StepSequence) {
+  const saved = decoded.get(sequence)
+  const revision = sequence.performanceVersion
+  if (saved?.revision === revision) return saved
+  const read = (stage: 'input' | 'output') => {
+    const messages = sequence.messages(stage)
+    return channelNumbers.map(n => decodePart(n, messages).notes)
+  }
+  const next = { revision, input: read('input'), output: read('output') }
+  decoded.set(sequence, next)
+  return next
+}
+
 /** One read-only meter bank per open view. Raw controller input never
  * acquires a MIDI port and is never forwarded to the output queue. */
 export class MidiLevels {
@@ -23,8 +39,8 @@ export class MidiLevels {
     hardware: stage(),
     before: stage(),
     after: stage(),
-    input: [] as ReturnType<typeof decodePart>['notes'],
-    output: [] as ReturnType<typeof decodePart>['notes'],
+    input: [] as Notes,
+    output: [] as Notes,
   }))
   constructor(private readonly sequence: StepSequence) {}
   readonly observe = (sample: ControlSample | undefined, port: number, now = performance.now()) => {
@@ -57,12 +73,10 @@ export class MidiLevels {
     const dirty = this.revision !== s.performanceVersion
     if (dirty) {
       this.revision = s.performanceVersion
-      const input = s.messages('input'),
-        output = s.messages()
-      for (const n of channelNumbers) {
-        const channel = this.channels[n - 1]!
-        channel.input = decodePart(n, input).notes
-        channel.output = decodePart(n, output).notes
+      const { input, output } = decode(s)
+      for (const [i, channel] of this.channels.entries()) {
+        channel.input = input[i]!
+        channel.output = output[i]!
       }
     }
     const clock = position === undefined ? 0 : s.patternTime(position)
@@ -71,7 +85,7 @@ export class MidiLevels {
         ? 0
         : Math.max(0, Math.min(0.12, position - this.previous))
     const start = clock - elapsed
-    const current = (notes: ReturnType<typeof decodePart>['notes']) => {
+    const current = (notes: Notes) => {
       let value = 0
       if (position !== undefined)
         for (const hit of notes) {

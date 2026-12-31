@@ -64,9 +64,15 @@ export class GeneratorPanel extends SequencePanel {
     sequence: { attribute: false },
     transport: { attribute: false },
     model: { attribute: false },
+    channel: { attribute: false },
+    track: { attribute: false },
   }
   declare transport: MusicTransport
   declare model: GeneratorId
+  /** Stay on this MIDI channel. Without one the editor follows the selected channel. */
+  declare channel?: number | undefined
+  /** The PX track to show, when more than one plays on the channel. */
+  declare track?: number | undefined
   private preview?: {
     sequence: StepSequence
     version: number
@@ -97,8 +103,8 @@ export class GeneratorPanel extends SequencePanel {
     const { sequence, model, transport } = this
     const spec = generators[model]!
     if (!spec || !sequence || !transport) return html``
-    const track = sequence.editorSource
-    const channel = sequence.selectedChannel
+    const channel = this.channel ?? sequence.selectedChannel
+    const track = this.track ?? sequence.sourceOn(channel)
     if (!track) return html`<p>No source assigned to MIDI channel ${channel} in this song.</p>`
     const state = sequence.generator(track)
     const active = state.active === model

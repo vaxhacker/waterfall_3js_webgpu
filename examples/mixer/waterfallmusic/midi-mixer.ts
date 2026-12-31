@@ -5,31 +5,24 @@ import {
   type MonitorMode,
 } from '@waterfallsim/studio/ui/channel-controls'
 import { generators } from '@waterfallmusic/sdk/generators/bank'
-import { devicePanel } from '@waterfallmusic/sdk/devices/panel'
-import { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
-import { isBasic } from '@waterfallmusic/sdk/midi-effects'
-import { html, svg, nothing, type PropertyValues } from 'lit'
-import { guard } from 'lit/directives/guard.js'
+import { html, nothing, type PropertyValues } from 'lit'
 import { live } from 'lit/directives/live.js'
+import { ref } from 'lit/directives/ref.js'
 import { repeat } from 'lit/directives/repeat.js'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import { audioLabel, channelRouting, listeners, routingStyles } from '@waterfallmusic/sdk/midi-routing'
 import { indexedSelect, rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
-import type { RackDevice } from '@waterfallsim/studio/ui/rack-device'
-import '@waterfallsim/studio/ui/rack-device'
-import '@waterfallsim/studio/ui/rack-add'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import { MidiLevels } from '@waterfallmusic/sdk/midi-meter'
-import {
-  midiControls,
-  midiDevices,
-  type MidiControl,
-  type MidiDevice,
-  type MidiChain,
-} from '@waterfallmusic/sdk/midi-effects'
+import { channelKnob } from '@waterfallmusic/sdk/channel-strip'
+import type { NoteSource } from '@waterfallmusic/sdk/chain-signal'
+import type { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
+import { undoDeviceButton } from '@waterfallmusic/sdk/track-chain'
+import type { DeviceContext } from '@waterfallmusic/sdk/track-device-view'
 import type { MidiOutput } from '@waterfallmusic/sdk/midi-output'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
+import { ChainSize } from '@waterfallmusic/sdk/chain-size'
 import { takeEditor } from '@waterfallmusic/sdk/take-editor'
 import {
   channelNumbers,
@@ -38,59 +31,29 @@ import {
   type MidiDial,
   type MidiFeed,
 } from '@waterfallmusic/sdk/sequence'
-import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
 import styles from './midi-mixer.css'
-import dusk from './cascade-dusk.webp'
-import firelight from './cascade-firelight.webp'
-import ice from './cascade-ice.webp'
-import storm from './cascade-storm.webp'
-import amber from './cascade-amber.webp'
 import falls from './mixer-falls.webp'
-
-const scenes = [dusk, firelight, ice, storm, amber].map((url, i) => `--cascade-${i}:url("${url}")`).join(';')
 
 const digits = (n: number, width = 2) => String(n).padStart(width, '0')
 const name = (n: number) => 'MIDI channel ' + n
-const devices = Object.keys(midiDevices) as MidiDevice[]
-// Each section uses the audio rack's keyboard and pointer picker. The
-// preview receives an isolated patch and has no connection to transport.
-const sections = [
-  ['Generators', 'generator'],
-  ['Instruments', 'instrument'],
-  ['Audio FX', 'effect'],
-  ['MIDI tools', 'transform'],
-  ['Monitors', 'monitor'],
-] as const
-const previewDevice = (id: string, channel: number, tempo: number, length: number) => {
-  const d = deviceBank.get(id)
-  if (isBasic(id)) {
-    const { name, fields } = midiDevices[id]
-    return html`<section style=${`padding:24px;font:20px/1.5 system-ui;color:white;background:#102832;box-shadow:inset 0 0 0 2px #7dd6bc;${scenes}`}>
-      <h3 style="margin:0;color:#9dffe1">${name}</h3>
-      ${fields.map(key => midiControls[key].label).join(' · ')}
-    </section>`
-  }
-  if (!d) return nothing
-  const patch = defaultsFor(d)
-  const view = Array.from(id).reduce((value, letter) => (value * 31 + letter.charCodeAt(0)) % 5, 0)
-  return html`<section style=${`color:white;font:18px/1.4 system-ui;padding:20px;background:${d.surface};--light:${d.accent};--surface:${d.surface};--cascade:var(--cascade-${view});border:2px solid ${d.accent};border-radius:12px;container-type:inline-size;${scenes}`}>
-    <h3 style="margin:0 0 12px;font-size:28px;color:var(--light)">${d.title}</h3>
-    <div class="art">${d.face({ notes: [], controls: [], channel, length, tempo, patch, tick: 0, html, svg, change: () => {}, now: () => -1 })}</div></section>`
-}
-const data = (n: number, k: MidiDial) =>
-  k === 'pan' ? (n === 64 ? 'C' : n < 64 ? 'L' + digits(64 - n) : 'R' + digits(n - 64)) : digits(n, 3)
-
 export class MidiChannelMixer extends SequencePanel {
   static override properties = {
     ...SequencePanel.properties,
     output: { attribute: false },
     transport: { attribute: false },
     input: { attribute: false },
+    windows: { attribute: false },
+    context: { attribute: false },
   }
-  static override styles = [styles, rackStyles, routingStyles]
+  static override styles = [styles, routingStyles]
   declare output?: MidiOutput
   declare transport?: MusicTransport
   declare input?: MidiInputs
+  /** Lets a device, or the whole chain, open in a window of its own. */
+  declare windows?: DeviceWindows
+  /** What the desk supplies to the devices on a track. */
+  declare context?: DeviceContext
+  private readonly chainSize = new ChainSize(this)
   private get channels(): readonly number[] {
     return this.transport?.project.tracks.midi ?? channelNumbers
   }
@@ -102,7 +65,6 @@ export class MidiChannelMixer extends SequencePanel {
   private errorAt = -1
   private field: MidiDial = 'volume'
   private readonly rotary = new RotaryDrag()
-  private readonly folded = new Set<string>()
   private levels?: MidiLevels
   private unsubscribe?: (() => void) | undefined
   private timer?: number
@@ -150,17 +112,8 @@ export class MidiChannelMixer extends SequencePanel {
     if (changed.has('sequence') || this.errorAt !== this.sequence.version) this.routeError = ''
     if (changed.has('input') || changed.has('sequence')) this.watch()
   }
-  private lastFrame = 0
   private readonly meters = () => {
     if (!this.levels || !this.offsetWidth) return
-    if (
-      this.transport?.playing &&
-      this.renderRoot.querySelector('.unit') &&
-      performance.now() - this.lastFrame > 110
-    ) {
-      this.lastFrame = performance.now()
-      this.requestUpdate()
-    }
     const values = this.levels.read(this.transport?.playing ? this.transport.position : undefined)
     this.renderRoot.querySelectorAll<HTMLElement>('.meter').forEach((row, i) => {
       const { input, output, active } = values[this.channels[i]! - 1]!
@@ -196,25 +149,15 @@ export class MidiChannelMixer extends SequencePanel {
     this.requestUpdate()
   }
   private knob(n: number, k: MidiDial) {
-    const [label, cc, reset] = midiDials[k]
-    const value = this.sequence.channel(n)[k]
-    const formatted = data(value, k)
-    const set = (v: number) => {
-      this.select(n, k)
-      this.sequence.setChannel(n, { [k]: v })
-    }
-    return html`<label class="knob" title=${label + ' · ' + (cc === null ? 'Program change' : 'CC ' + cc) + ' · Double-click to reset'}>
-      <i style=${'--turn:' + (value - 64) * 2.1 + 'deg'}></i>
-      <input type="range" min="0" max="127" step="1" aria-label=${name(n) + ' ' + label}
-        aria-valuetext=${formatted} .value=${String(value)}
-        @pointerdown=${(e: PointerEvent) => this.rotary.start(e, value)}
-        @pointermove=${(e: PointerEvent) => this.rotary.move(e)}
-        @lostpointercapture=${(e: PointerEvent) => this.rotary.end(e)}
-        @wheel=${(e: WheelEvent) => this.rotary.wheel(e)}
-        @dblclick=${() => set(reset)}
-        @input=${(e: Event) => set((e.currentTarget as HTMLInputElement).valueAsNumber)}>
-      <span>${k === 'program' ? 'PGM' : k === 'expression' ? 'EXP' : 'PAN'}<b>${formatted}</b></span>
-    </label>`
+    return channelKnob(k, {
+      label: name(n) + ' ' + midiDials[k][0],
+      value: this.sequence.channel(n)[k],
+      rotary: this.rotary,
+      change: v => {
+        this.select(n, k)
+        this.sequence.setChannel(n, { [k]: v })
+      },
+    })
   }
   private strip(n: number) {
     const p = this.sequence.channel(n)
@@ -252,20 +195,6 @@ export class MidiChannelMixer extends SequencePanel {
       ${feed ? channelArm(name(n), feed.armed, armed => this.setFeed(n, { ...feed, armed })) : nothing}
       </div>
     </section>`
-  }
-  private control(n: number, chain: MidiChain, key: MidiControl) {
-    const field = midiControls[key]
-    const value = chain.values[key]
-    return html`<label class="param">${field.label}${rangeInput({
-      ...field,
-      label: name(n) + ' ' + field.label,
-      value,
-      step: 1,
-      min: key === 'highNote' ? chain.values.lowNote : field.min,
-      max: key === 'lowNote' ? chain.values.highNote : field.max,
-      change: v => this.sequence.editChain(n, { set: { [key]: v } }),
-    })}
-      <output>${value} ${field.unit}</output></label>`
   }
   private editRoute(edit: () => void) {
     this.routeError = ''
@@ -355,84 +284,15 @@ export class MidiChannelMixer extends SequencePanel {
       @monitor-change=${(e: CustomEvent<MonitorMode>) => feed && this.setFeed(n, { ...feed, monitor: e.detail })}>
     </mixer-channel-monitor>`
   }
-  // Keep an open picker and its inert preview stable during playhead updates.
-  private deviceMenus(n: number, order: readonly MidiDevice[]) {
-    const available = [...devices, ...deviceBank.keys()]
-      .filter(id => !order.includes(id))
-      .map(id => {
-        const d = deviceBank.get(id)
-        return { id, label: isBasic(id) ? midiDevices[id].name : d!.title, group: d?.kind ?? 'transform' }
-      })
-    return html`<div class="deviceMenus" role="group" aria-label="Add a device">
-      ${sections.map(([caption, group]) => {
-        const list = available.filter(d => d.group === group)
-        if (!list.length) return nothing
-        return html`<rack-add .channel=${name(n)} .caption=${caption}
-          .choices=${list.map(({ id, label }) => ({ id, label }))}
-          .preview=${(id: string) => previewDevice(id, n, this.sequence.tempo, this.sequence.length)}
-          @add-effect=${(e: CustomEvent<MidiDevice>) => {
-            const id = e.detail
-            this.folded.delete(n + id)
-            this.sequence.editChain(n, { add: id })
-            void this.updateComplete.then(async () => {
-              const row = this.renderRoot.querySelector<RackDevice>('rack-device[data-device="' + id + '"]')
-              await row?.updateComplete
-              if (row?.isConnected && this.selected === n) row.reveal()
-            })
-          }}></rack-add>`
-      })}
-    </div>`
-  }
-  private rack(n: number) {
-    const chain = this.sequence.chain(n)
-    const order = chain.order
-    const feeders = channelNumbers.filter(
-      i => this.sequence.track(i).channel === n || this.sequence.layerChannels(i).includes(n),
-    )
-    const now = () =>
-      this.transport?.playing
-        ? (this.sequence.patternTime(this.transport.position) * this.sequence.tempo) / 15
-        : -1
-    const tick = Math.max(0, now())
-    return html`<section class="rack" aria-label=${name(n) + ' device chain'}>
-      <div class="rackbar"><h2>${this.sequence.channelLabel(n)} <span>Device chain</span>
-        <small>${feeders.length ? 'PX ' + feeders.map(i => digits(i)).join(', ') : 'No PX tracks'}</small>
-      </h2>
-      ${guard([n, ...order], () => this.deviceMenus(n, order))}
-      </div>
-      ${
-        order.length
-          ? repeat(
-              order,
-              id => n + id,
-              (id, index) => {
-                const plugin = deviceBank.get(id)
-                const spec = isBasic(id) ? midiDevices[id] : { name: plugin!.title, fields: [] }
-                const off = chain.bypassed.includes(id)
-                const bypass = toggleButton(
-                  { text: 'Bypass', label: 'Bypass ' + spec.name, pressed: off },
-                  () => this.sequence.editChain(n, { bypass: id, off: !off }),
-                )
-                return html`<rack-device role="region" data-device=${id} aria-label=${name(n) + ' · ' + spec.name}
-          .heading=${spec.name} .number=${index + 1} .offset=${index} .length=${order.length} .folded=${this.folded.has(n + id)}
-          @fold-device=${(e: CustomEvent<boolean>) => {
-            if (e.detail) this.folded.add(n + id)
-            else this.folded.delete(n + id)
-            this.requestUpdate()
-          }}
-          @remove-device=${() => this.sequence.editChain(n, { remove: id })}
-          @move-device=${(e: CustomEvent<number>) => this.sequence.editChain(n, { move: id, to: e.detail })}>
-          <span slot="status" class="status">${off ? 'Bypassed' : 'On'}</span>
-          <div class="face" ?data-off=${off}>
-          ${bypass}
-          ${plugin ? devicePanel(plugin, this.sequence, n, tick, chain.patches?.[id] ?? defaultsFor(plugin), now) : spec.fields.map(field => this.control(n, chain, field))}
-          </div>
-        </rack-device>`
-              },
-            )
-          : html`<div class="empty"><span>Empty chain</span></div>`
-      }
-    </section>`
+  private readonly openSource = (event: CustomEvent<NoteSource>) => {
+    const { kind, channel } = event.detail
+    if (kind === 'take') {
+      const takes = this.renderRoot.querySelector<HTMLDetailsElement>('.takes')
+      if (takes) takes.open = true
+      takes?.scrollIntoView({ block: 'nearest' })
+    } else if (kind === 'track' && channel && this.channels.includes(channel)) this.select(channel)
+    else return
+    event.stopPropagation()
   }
   private page(direction: number) {
     const bank = this.renderRoot.querySelector('main')!
@@ -459,7 +319,7 @@ export class MidiChannelMixer extends SequencePanel {
     const attached = project && this.channels.length ? listeners(project, n).join(' + ') : ''
     // WaterfallMusic keeps its transport on the desktop. The transport slot
     // is for SDK hosts that place their own in the mixer.
-    return html`<article style=${scenes + `;--falls:url("${falls}")`}>
+    return html`<article style=${`--falls:url("${falls}")`}>
       <header><strong>WM<span>16</span></strong>
         <slot name="audition"></slot>
         <slot name="transport"></slot>
@@ -483,7 +343,7 @@ export class MidiChannelMixer extends SequencePanel {
                   problem: project.undoProblem,
                   run: () => project.undoRemoveTrack(),
                 },
-              )}</div>`
+              )}${undoDeviceButton(project)}</div>`
             : nothing
         }
         <div class="bank" ?hidden=${this.channels.length < 2}>
@@ -510,7 +370,7 @@ export class MidiChannelMixer extends SequencePanel {
         <span class="legend"><i></i>IN <i></i>OUT · VELOCITY</span>
       </header>
       ${this.routeError ? html`<div role="alert">${this.routeError}</div>` : nothing}
-      <main>${
+      <main ${ref(this.chainSize.strips)}>${
         this.channels.length
           ? html`<div class="strips">${repeat(
               this.channels,
@@ -519,7 +379,13 @@ export class MidiChannelMixer extends SequencePanel {
             )}</div>`
           : html`<div class="empty"><span>No MIDI tracks · Use + to add a track.</span></div>`
       }</main>
-      ${this.channels.length ? this.rack(n) : nothing}
+      ${
+        project && this.channels.length
+          ? html`${this.chainSize.stripsLine()}<div class="bay" ${ref(this.chainSize.bay)}><div class="pane"><music-track-chain .project=${project} .transport=${this.transport} .channel=${n}
+        .windows=${this.windows} .context=${this.context} .input=${this.input}
+        @open-note-source=${this.openSource}></music-track-chain></div>${this.chainSize.chainLine()}</div>`
+          : nothing
+      }
       ${
         project && this.channels.length
           ? html`<details class="takes">

@@ -52,6 +52,9 @@ import { createMusicControllers, type MusicMixer } from '@waterfallmusic/sdk/con
 import '@waterfallmusic/sdk/editors'
 import '@waterfallmusic/sdk/monitor'
 import '@waterfallmusic/sdk/midi-mixer'
+import type { NoteSource } from '@waterfallmusic/sdk/chain-signal'
+import { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
+import type { DeviceContext } from '@waterfallmusic/sdk/track-device-view'
 import { audioStripRouting, audioStripActions } from '@waterfallmusic/sdk/audio-print'
 import glass from './music.svg' with { type: 'text' }
 import tile from './music-tile.svg' with { type: 'text' }
@@ -177,19 +180,25 @@ export function createWorkstation(
       shell.requestUpdate()
     }}></spectra-scope>`
   shell.background = () => appearance.background(() => scopeView(true))
-  const panel = (id: InstrumentId) => {
+  // Only an app's own window answers the public commands. The same panel on
+  // a track passes no reference.
+  const panel = (id: InstrumentId, app = true) => {
     // Host the matrix directly so its public commands need no access to
     // the private contents of an instrument window.
     if (id === 'sensor')
-      return html`<sensor-studio ${ref(sensor)} .owner=${scene} .settings=${project.live} .authored=${project.settings}
+      return html`<sensor-studio ${ref(app ? sensor : undefined)} .owner=${scene} .settings=${project.live} .authored=${project.settings}
         .paused=${!transport.playing} .playing=${audio.state === 'running'}></sensor-studio>`
     if (id === 'spectra')
       return html`<div class="patch"><button aria-pressed=${wallpaper.current === 'SPECTRASCOPE'} @click=${appearance.toggleScope}>${wallpaper.current === 'SPECTRASCOPE' ? 'Restore desktop picture' : 'Show on desktop'}</button>
     <small>Keep the selected source, view and palette after closing this window.</small></div>${scopeView(false)}`
     const s = project.settings
-    return html`<instrument-view ${ref(editors.get(id)!)} standalone strip-elsewhere .haptics=${!!audio.haptics} .owner=${scene} .editVisit=${scene} .app=${id} .base=${s} .settings=${project.live}
+    return html`<instrument-view ${ref(app ? editors.get(id) : undefined)} standalone strip-elsewhere .haptics=${!!audio.haptics} .owner=${scene} .editVisit=${scene} .app=${id} .base=${s} .settings=${project.live}
     .audio=${audio} .playing=${transport.playing} .audible=${audio.state === 'running'}
     .readTime=${project.readTime}></instrument-view>`
+  }
+  const context: DeviceContext = {
+    studio: id => panel(id as InstrumentId, false),
+    capture: sampleWF33,
   }
   const readTick = () => sequence.generatorPosition(transport.position)
   const editRack = (event: CustomEvent<{ constellation: Rack }>) => {
@@ -209,7 +218,7 @@ export function createWorkstation(
       icon: 'sliders',
       width: 1530,
       view: () =>
-        html`<midi-channel-mixer @open-audio-strip=${(event: CustomEvent<Bus>) => openMixer(mixKey(event.detail, 'Dry'))} .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .output=${transport.midi}></midi-channel-mixer>`,
+        html`<midi-channel-mixer @open-audio-strip=${(event: CustomEvent<Bus>) => openMixer(mixKey(event.detail, 'Dry'))} .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .output=${transport.midi} .windows=${windows} .context=${context}></midi-channel-mixer>`,
     },
     {
       id: 'steps',
@@ -321,6 +330,7 @@ export function createWorkstation(
     })
   }
   const controls = createMusicControllers(mixer, launch, sequence, project, desktop.apps)
+  const windows = new DeviceWindows(shell, transport, context, controls.devices.midi)
   desktop.install(controllerApp(controls.devices, useDefault => choosePlayback(audio.context, useDefault)))
   commands.push(...musicCommands(project, transport, controls, mixer, desktop, launch))
   const automation = musicAutomation(script)
@@ -371,6 +381,17 @@ export function createWorkstation(
     project.connect(key, bit, !((project.settings.routes[key] ?? 0) & bit)),
   )
   listen<MappingEdit>('route-amount', change => project.route(change))
+  // A device that is on no track yet still has its own window.
+  listen<NoteSource>('open-note-source', ({ channel, key }) => {
+    if (channel) sequence.selectChannel(channel)
+    void launch(
+      key === 'px'
+        ? 'steps'
+        : key?.startsWith('generator:')
+          ? key.replace('generator:', 'generate-')
+          : 'midi',
+    )
+  })
   // Instrument triggers may retrigger a live voice, never start the song.
   listen<VoiceId | undefined>('wake-voice', id => {
     if (id && transport.playing) audio.beginVoice(id)
@@ -428,6 +449,7 @@ export function createWorkstation(
     if (scope.signal.aborted) return
     revoke?.()
     automation.close()
+    windows.close()
     disconnect()
     controls.devices.midi.disconnect()
     controls.devices.clear()
@@ -469,6 +491,7 @@ export function createWorkstation(
     controls,
     mixer,
     desktop,
+    windows,
     openInput,
     openInstrument,
     openMixer,

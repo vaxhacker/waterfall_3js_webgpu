@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import {
+  ChainLevels, MusicProject, addDevice, devicesOn, laneOf, noteSources, placeExists, placeLabel, silence, stripOf,
+  trackDevices,
+} from './midi/workstation.mjs'
+
+function desk(t, tracks = 2) {
+  const project = new MusicProject()
+  t.after(() => project.close())
+  for (let i = 0; i < tracks; i++) project.addMidiTrack()
+  const { sequence } = project
+  const write = (n, velocity = 100) => sequence.setStep(n, 1, { note: 60, velocity })
+  return { project, sequence, write }
+}
+const brief = sources => sources.map(({ kind, title, empty = false }) => [kind, title, empty])
+
+test('a track names what plays its notes', t => {
+  const { project, sequence, write } = desk(t)
+  assert.deepEqual(noteSources(project, 1), [{ kind: 'px', title: 'PX 01', channel: 1, key: 'px', empty: true }])
+  write(1)
+  assert.deepEqual(noteSources(project, 1), [{ kind: 'px', title: 'PX 01', channel: 1, key: 'px' }])
+  sequence.setGenerator(1, { active: 'millrace', patches: {} })
+  assert.deepEqual(brief(noteSources(project, 1)), [['generator', 'Millrace', false]], 'The steps are replaced')
+  sequence.setGenerator(1, { active: 'millrace', layer: true, patches: {} })
+  assert.deepEqual(brief(noteSources(project, 1)), [
+    ['generator', 'Millrace', false],
+    ['px', 'PX 01', false],
+  ])
+})
+
+test('a track that another one plays into names it, even when its own steps are empty', t => {
+  const { project, sequence, write } = desk(t)
+  write(1)
+  sequence.renameChannel(1, 'Bass')
+  sequence.setRouting(1, { ...sequence.routing(1), to: 2 })
+  assert.deepEqual(brief(noteSources(project, 2)), [['track', 'CH 01 · Bass', false]])
+  sequence.setChannel(1, { ...sequence.channel(1), mute: true })
+  assert.deepEqual(brief(noteSources(project, 2)), [['px', 'PX 02', true]])
+})
+
+test('a device that makes its own notes is a source, and stops being one while bypassed', t => {
+  const { project, sequence } = desk(t)
+  sequence.editChain(1, { add: 'orbitloom' })
+  assert.deepEqual(noteSources(project, 1), [
+    { kind: 'device', title: 'Orbit Loom', channel: 1, key: 'chain:orbitloom' },
+  ])
+  sequence.editChain(1, { bypass: 'orbitloom', off: true })
+  assert.deepEqual(brief(noteSources(project, 1)), [['px', 'PX 01', true]])
+})
+
+test('a silent track gives the first reason that its own data proves', t => {
+  const { project, sequence, write } = desk(t)
+  const part = patch => sequence.setChannel(1, { ...sequence.channel(1), ...patch })
+  assert.equal(silence(project, 1), 'No notes')
+  write(1)
+  assert.equal(silence(project, 1), 'No instrument')
+  assert.equal(silence(project, 1, true), undefined, 'A MIDI port plays it')
+  sequence.editChain(1, { add: 'range' })
+  sequence.editChain(1, { set: { lowNote: 100, highNote: 110 } })
+  assert.equal(silence(project, 1), 'Note range stops every note')
+  sequence.editChain(1, { remove: 'range' })
+  sequence.editChain(1, { add: 'glassfin' })
+  project.routeAudio(1, 'off')
+  assert.equal(silence(project, 1), 'No audio output')
+  project.routeAudio(1, project.addAudioTrack())
+  assert.equal(silence(project, 1), undefined)
+  sequence.editChain(1, { bypass: 'glassfin', off: true })
+  assert.equal(silence(project, 1), 'Glassfin bypassed')
+  sequence.editChain(1, { bypass: 'glassfin', off: false })
+  part({ volume: 0 })
+  assert.equal(silence(project, 1), 'Volume is at zero')
+  part({ volume: 100, mute: true })
+  assert.equal(silence(project, 1), 'Muted')
+  part({ mute: false })
+  sequence.setChannel(2, { ...sequence.channel(2), solo: true })
+  assert.equal(silence(project, 1), 'Another track is soloed')
+})
+
+test('each device shows the notes that leave it', t => {
+  const { sequence, write } = desk(t)
+  write(1, 100)
+  // The tools are stored behind the instrument. They still work in this order.
+  for (const add of ['glassfin', 'velocity', 'range']) sequence.editChain(1, { add })
+  sequence.editChain(1, { set: { curve: -80, lowNote: 100, highNote: 110 } })
+  const levels = new ChainLevels(sequence)
+  const at = tap => levels.read(1, tap, 0.001)
+  assert.equal(at({ lane: 1 }), 100)
+  assert.equal(at({ before: 'velocity' }), 100)
+  const softer = at({ before: 'range' })
+  assert.ok(softer > 0 && softer < 100, String(softer))
+  assert.equal(at({ before: undefined }), 0, 'The range lets nothing out')
+  assert.equal(levels.read(1, { lane: 1 }, undefined), 0, 'A stopped song shows nothing')
+  sequence.setChannel(1, { ...sequence.channel(1), mute: true })
+  assert.equal(at({ lane: 1 }), 0)
+})
+
+test('an editor pinned to a channel finds the steps that play on it', t => {
+  const { sequence } = desk(t, 3)
+  assert.equal(sequence.sourceOn(2), 2)
+  sequence.setTrack(2, { ...sequence.track(2), channel: 3 })
+  assert.equal(sequence.sourceOn(2), undefined)
+  assert.equal(sequence.sourceOn(3), 3)
+  sequence.selectChannel(3)
+  assert.equal(sequence.editorSource, 3)
+  assert.equal(laneOf({ uid: '3:px@2', channel: 3 }), 2)
+  assert.equal(laneOf({ uid: '3:px', channel: 3 }), 3)
+})
+
+test('a chain belongs to a MIDI track or to an audio strip', t => {
+  const { project, sequence } = desk(t, 1)
+  const bus = project.addAudioTrack()
+  sequence.renameChannel(1, 'Bass')
+  assert.equal(placeLabel(project, 1), 'CH 01 · Bass')
+  assert.equal(placeLabel(project, bus), project.audioLabel(bus))
+  assert.equal(placeLabel(project, 'Master'), 'Master')
+  assert.ok(placeExists(project, bus) && placeExists(project, 'TapeA') && !placeExists(project, 2))
+  project.removeAudioTrack(bus)
+  assert.equal(placeExists(project, bus), false)
+  assert.deepEqual(devicesOn(project, 2), [])
+  addDevice(project, 1, 'chain:pitch')
+  assert.deepEqual(devicesOn(project, 1).map(d => d.uid), trackDevices(project, 1).map(d => d.uid))
+  project.routeAudio(1, 'off')
+  assert.equal(stripOf(project, { channel: 1 }), undefined)
+})
