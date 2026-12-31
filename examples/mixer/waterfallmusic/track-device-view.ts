@@ -1,0 +1,226 @@
+import { html, nothing, svg, type TemplateResult } from 'lit'
+import { rangeInput } from '@waterfallsim/sdk/controls'
+import { availableEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { effectFace, vintageFace, type EffectFace } from '@waterfallsim/studio/ui/effect-face'
+import type { Id, Rack } from '@waterfallmusic/sdk/constellation/bank'
+import { devicePanel as constellationPanel } from '@waterfallmusic/sdk/constellation/faces/host'
+import { defaultsFor, deviceBank } from '@waterfallmusic/sdk/devices/bank'
+import { rackPanel } from '@waterfallmusic/sdk/devices/panel'
+import type { Face } from '@waterfallmusic/sdk/devices/types'
+import { generators, type GeneratorId } from '@waterfallmusic/sdk/generators/bank'
+import {
+  isBasic,
+  midiControls,
+  midiDevices,
+  type BasicDevice,
+  type MidiControl,
+} from '@waterfallmusic/sdk/midi-effects'
+import type { MusicProject } from '@waterfallmusic/sdk/project'
+import { devicesOn, laneOf, parseKey, stripOf, type ChainPlace } from '@waterfallmusic/sdk/chain-place'
+import type { TrackDevice } from '@waterfallmusic/sdk/track-devices'
+import type { MusicTransport } from '@waterfallmusic/sdk/transport'
+import '@waterfallmusic/sdk/editors'
+import '@waterfallmusic/sdk/generators/panel'
+import '@waterfallmusic/sdk/sampler'
+import dusk from './cascade-dusk.webp'
+import firelight from './cascade-firelight.webp'
+import ice from './cascade-ice.webp'
+import storm from './cascade-storm.webp'
+import amber from './cascade-amber.webp'
+
+/** What only the desk around a track can supply. A device that needs a part
+ * its host leaves out keeps its place in the chain and shows no panel. */
+export interface DeviceContext {
+  /** The panel of a Studio instrument, such as `wf33`. */
+  studio?(id: string): TemplateResult
+  /** Record the current WF-33 pattern, for the sampler. */
+  capture?(): AudioBuffer
+}
+
+/** Custom properties a chain device draws its case with. */
+export const scenes = [dusk, firelight, ice, storm, amber]
+  .map((url, i) => `--cascade-${i}:url("${url}")`)
+  .join(';')
+
+type View = (
+  id: string,
+  host: { project: MusicProject; transport: MusicTransport; device: TrackDevice; context: DeviceContext },
+) => TemplateResult | typeof nothing
+
+// A face compares its callback to know when to draw again, and a long gesture
+// can outlive the device. Keep one per device and look the device up on use.
+const edits = new WeakMap<MusicProject, Map<string, Face['change']>>()
+function editor(project: MusicProject, { uid, channel }: TrackDevice): Face['change'] {
+  const saved = edits.get(project) ?? new Map<string, Face['change']>()
+  edits.set(project, saved)
+  const change: Face['change'] =
+    saved.get(uid) ??
+    ((values, expected) => {
+      const settings = devicesOn(project, channel).find(device => device.uid === uid)?.settings
+      if (!settings) return
+      const now = settings.read()
+      if (expected && Object.entries(expected).some(([key, value]) => now[key] !== value)) return
+      settings.write(values)
+    })
+  saved.set(uid, change)
+  return change
+}
+
+function basicView(id: BasicDevice, { channel, settings }: TrackDevice) {
+  const values = settings?.read() ?? {}
+  const control = (key: MidiControl) => {
+    const field = midiControls[key]
+    const value = values[key]!
+    return html`<label class="param">${field.label}${rangeInput({
+      ...field,
+      label: `MIDI channel ${channel} ${field.label}`,
+      value,
+      step: 1,
+      min: key === 'highNote' ? values.lowNote! : field.min,
+      max: key === 'lowNote' ? values.highNote! : field.max,
+      change: v => settings?.write({ [key]: v }),
+    })}
+      <output>${value} ${field.unit}</output></label>`
+  }
+  return html`${midiDevices[id].fields.map(control)}`
+}
+
+const readers = new WeakMap<MusicProject, EffectFace['readAuthored']>()
+function effectView(project: MusicProject, enabled: EffectFace['enabled'], paused: boolean): EffectFace {
+  const readAuthored =
+    readers.get(project) ?? ((visit?: object) => (visit === project.scene ? project.settings : undefined))
+  readers.set(project, readAuthored)
+  const { settings: base, scene: visit, audio } = project
+  // A picture shows the song at rest.
+  const settings = enabled === 'preview' ? base : project.live
+  return {
+    settings,
+    base,
+    visit,
+    readAuthored,
+    enabled,
+    paused,
+    pins: undefined,
+    sampleRate: audio.sampleRate,
+  }
+}
+
+const views: Record<string, View> = {
+  chain(id, { project, transport, device }) {
+    if (isBasic(id)) return basicView(id, device)
+    const model = deviceBank.get(id)
+    if (!model || !device.settings) return nothing
+    const { sequence } = project
+    const now = () =>
+      transport.playing ? (sequence.patternTime(transport.position) * sequence.tempo) / 15 : -1
+    return rackPanel(
+      model,
+      sequence.score(device.channel, id),
+      device.settings.read(),
+      editor(project, device),
+      { tick: Math.max(0, now()), now },
+    )
+  },
+  px: (_, { project, transport, device }) =>
+    html`<midi-step-editor .sequence=${project.sequence} .project=${project} .transport=${transport}
+      .channel=${device.channel} .track=${laneOf(device)}></midi-step-editor>`,
+  generator: (id, { project, transport, device }) =>
+    html`<music-generator .model=${id as GeneratorId} .sequence=${project.sequence} .transport=${transport}
+      .channel=${device.channel} .track=${laneOf(device)}></music-generator>`,
+  constellation: (id, { project, transport }) =>
+    html`<div @tune=${(event: CustomEvent<{ constellation: Rack }>) => {
+      // Rack edits belong to the song, outside the Studio settings listener.
+      event.stopPropagation()
+      project.setConstellation(event.detail.constellation)
+    }}>${constellationPanel(id as Id, {
+      settings: { ...project.settings, constellation: project.constellation },
+      editor: true,
+      running: transport.playing,
+      readTick: () => project.sequence.generatorPosition(transport.position),
+    })}</div>`,
+  strip(id, { project, transport, device }) {
+    const track = stripOf(project, device)
+    const effect = id as RackEffect
+    if (!track || !availableEffects(track).includes(effect)) return nothing
+    const view = effectView(project, project.audio.enabled, !transport.playing)
+    if (track !== 'Master' && track !== 'TapeA' && track !== 'TapeB')
+      view.stripName = project.audioLabel(track)
+    return html`<div @tune=${(event: CustomEvent<Partial<Settings>>) => {
+      event.stopPropagation()
+      project.tune(event.detail)
+    }}>${effectFace(track, effect, view)}${vintageFace(track, effect, view)}</div>`
+  },
+  wf33: (_, { context }) => context.studio?.('wf33') ?? nothing,
+  sampler: (_, { project, context }) =>
+    html`<midi-sampler .sampler=${project.sampler} .sequence=${project.sequence}
+      .capture=${context.capture}></midi-sampler>`,
+  studio: (id, { context }) => context.studio?.(id) ?? nothing,
+}
+
+/** The face of any device on a track. The same one goes into a chain and a window. */
+export function deviceView(
+  project: MusicProject,
+  transport: MusicTransport,
+  device: TrackDevice,
+  context: DeviceContext = {},
+): TemplateResult | typeof nothing {
+  const { bank, id } = parseKey(device.entry.key)
+  return Object.hasOwn(views, bank) ? views[bank]!(id, { project, transport, device, context }) : nothing
+}
+
+const widths: Record<string, number> = {
+  strip: 890,
+  chain: 760,
+  px: 1034,
+  constellation: 890,
+  sampler: 820,
+  studio: 890,
+  wf33: 890,
+}
+/** How wide a window for this device opens. */
+export function deviceWidth(key: string) {
+  const { bank, id } = parseKey(key)
+  if (bank === 'generator') return generators[id as GeneratorId]?.width ?? 690
+  return id === 'spectra' ? 1010 : (widths[bank] ?? 760)
+}
+
+/** A picture of a device for a picker that keeps it inert. It makes no sound. */
+export function previewDevice(
+  project: MusicProject,
+  transport: MusicTransport,
+  place: ChainPlace,
+  key: string,
+) {
+  const { bank, id } = parseKey(key)
+  const { sequence } = project
+  const { tempo, length } = sequence
+  const channel = typeof place === 'number' ? place : 1
+  if (bank === 'strip') {
+    const to = typeof place === 'number' ? project.audioTo(place) : place
+    const track = to === 'source' || to === 'off' ? 'Master' : to
+    return html`${effectFace(track, id as RackEffect, effectView(project, 'preview', true))}`
+  }
+  if (bank === 'constellation')
+    return html`${constellationPanel(id as Id, {
+      settings: { ...project.settings, constellation: project.constellation },
+    })}`
+  if (bank === 'generator')
+    return html`<music-generator .model=${id as GeneratorId} .sequence=${sequence} .transport=${transport}
+      .channel=${channel}></music-generator>`
+  if (bank !== 'chain') return nothing
+  if (isBasic(id)) {
+    const { name, fields } = midiDevices[id]
+    return html`<section style=${`padding:24px;font:20px/1.5 system-ui;color:white;background:#102832;box-shadow:inset 0 0 0 2px #7dd6bc;${scenes}`}>
+      <h3 style="margin:0;color:#9dffe1">${name}</h3>
+      ${fields.map(field => midiControls[field].label).join(' · ')}
+    </section>`
+  }
+  const d = deviceBank.get(id)
+  if (!d) return nothing
+  const patch = defaultsFor(d)
+  const view = Array.from(id).reduce((value, letter) => (value * 31 + letter.charCodeAt(0)) % 5, 0)
+  return html`<section style=${`color:white;font:18px/1.4 system-ui;padding:20px;background:${d.surface};--light:${d.accent};--surface:${d.surface};--cascade:var(--cascade-${view});border:2px solid ${d.accent};border-radius:12px;container-type:inline-size;${scenes}`}>
+    <h3 style="margin:0 0 12px;font-size:28px;color:var(--light)">${d.title}</h3>
+    <div class="art">${d.face({ notes: [], controls: [], channel, length, tempo, patch, tick: 0, html, svg, change: () => {}, now: () => -1 })}</div></section>`
+}

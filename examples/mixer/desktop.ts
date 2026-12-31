@@ -60,6 +60,18 @@ export class DuetDesktop extends LitElement {
     :host([data-music]) desktop-window:not([floating]) {left:max(8px,(100% - var(--window-width))/2);--window-height:calc(100dvh - var(--music-top, 86px) - var(--dock-height,0px) - 28px)}
     :host([data-music]) desktop-window:not([sized],[floating]) {width:min(var(--desktop-width), 100% - 18px)}
     :host([data-music]) desktop-window {max-height:calc(100dvh - var(--music-top,86px) - var(--dock-height,0px) - 28px)}
+    /* Each device window opens a step lower than the one before it, clear of
+       the transport. A small screen has no room for steps. */
+    :host([data-music]) desktop-window[data-guest]:not([floating]) {
+      --step:calc(min(var(--desktop-slot,0),5) * 26px);
+      top:calc(var(--music-top,86px) + var(--step));
+      left:clamp(8px,(100% - var(--window-width))/2 + var(--step),max(8px,100% - var(--window-width) - 8px));
+      --window-height:calc(100dvh - var(--music-top,86px) - var(--step) - var(--dock-height,0px) - 28px);
+      max-height:var(--window-height);
+    }
+    @media (max-width:810px),(max-height:550px) {
+      :host([data-music]) desktop-window[data-guest]:not([floating]) {--step:0px}
+    }
     /* A generator follows the clock without exposing the mixer behind it. */
     :host([data-music]) nav:has(~ [id^="desktop-generate-"][front]:not([folded])) ~ #desktop-midi {display:none}
     :host([data-embedded]) desktop-window {
@@ -69,6 +81,9 @@ export class DuetDesktop extends LitElement {
     }
     :host([data-embedded]) desktop-window:not([floating]) {
       --window-height:calc(100cqh - var(--music-top,86px) - var(--dock-height,0px) - 28px);
+    }
+    :host([data-embedded]) desktop-window[data-guest]:not([floating]) {
+      --window-height:calc(100cqh - var(--music-top,86px) - var(--step,0px) - var(--dock-height,0px) - 28px);
     }
     :host([data-embedded]) #desktop-history:not([floating]) {top:var(--music-top,86px)}
     /* Studio remembers an explicitly resized window across sessions. A
@@ -88,7 +103,8 @@ export class DuetDesktop extends LitElement {
     @container desk (width < 841px) {
       nav {top:9px;left:8px;padding:4px}
       nav b, nav button[data-id=octopus], nav button[data-id=lfo], nav button[data-id=notes] {display:none}
-      :host([data-embedded]) desktop-window:not([floating]) {--music-top:64px;top:64px}
+      :host([data-embedded]) desktop-window:not([floating]) {--music-top:64px;--step:0px;top:64px}
+      :host([data-embedded]) desktop-window[data-guest]:not([floating]) {--step:0px}
     }
     @container desk (width < 581px) {
       nav > button:is([data-id=mixer],[data-id=wf33]) {display:none}

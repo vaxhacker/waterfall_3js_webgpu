@@ -510,7 +510,7 @@ export async function musicInstruments(page, mobile) {
   const midi=page.locator('midi-channel-mixer')
   await midi.waitFor()
   assert.equal(await midi.getByRole('slider',{name:'Data wheel'}).count(),0)
-  assert.equal(await midi.getByRole('meter').count(),16)
+  assert.equal(await midi.locator('.strip').getByRole('meter').count(),16)
   const before=await page.evaluate(()=>window.waterfallMusic.mixer.tracks[0].state.level)
   await button('Select MIDI channel 16').click()
   await midi.getByRole('slider',{name:'MIDI channel 16 Pan'}).press('ArrowRight')

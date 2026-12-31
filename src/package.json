@@ -1452,6 +1452,7 @@
     "./ui/echo-map": "./ui/echo-map.ts",
     "./ui/edit-buttons": "./ui/edit-buttons.ts",
     "./ui/edit-history-controller": "./ui/edit-history-controller.ts",
+    "./ui/effect-face": "./ui/effect-face.ts",
     "./ui/effect-rack": "./ui/effect-rack.ts",
     "./ui/effluent": "./ui/effluent.ts",
     "./ui/encascada/article-index": "./ui/encascada/article-index.ts",

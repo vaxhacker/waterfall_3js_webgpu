@@ -30,13 +30,10 @@ article {
   color: #e0eaeb;
 }
 header,
-.rackbar,
 .receivers,
-.face,
 .legend,
 .switches,
-.number,
-.param {
+.number {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -58,7 +55,6 @@ header strong span {
   color: var(--lit);
 }
 .legend,
-.status,
 .empty,
 .receivers {
   font: 11px / 1.4 monospace;
@@ -438,51 +434,8 @@ article > [role="alert"] {
     min-height: 81px;
   }
 }
-.rackbar h2 small {
-  display: inline-block;
-  font: 11px / 1.4 monospace;
-  color: #b3c5cf;
-  margin-inline-start: 8px;
-}
-.rack {
-  container: studio-chain / inline-size;
-  --rack-peak-width: 68px;
-  --rack-compact-width: 54px;
-  --rack-actions: auto;
+music-track-chain {
   margin-top: 10px;
-  padding: 9px 11px;
-  border-radius: 6px;
-  background: #1b1e21;
-  border: 1px solid #0b0d0e;
-  min-width: 0;
-}
-.rackbar,
-.face {
-  flex-wrap: wrap;
-}
-.rackbar {
-  justify-content: space-between;
-  margin-bottom: 7px;
-}
-h2 {
-  overflow-wrap: anywhere;
-  font: 700 14px monospace;
-  color: var(--lit);
-  margin: 0;
-}
-h2 span {
-  color: #e9f0f3;
-  font:
-    600 14px system-ui,
-    sans-serif;
-  margin-left: 7px;
-}
-rack-device {
-  display: block;
-  container-type: inline-size;
-}
-.status {
-  color: var(--lit);
 }
 /* Nothing is installed here yet, so the falls fill the space. */
 .empty {
@@ -504,35 +457,6 @@ rack-device {
 }
 main > .empty {
   min-height: clamp(220px, 46vh, 440px);
-}
-.rack > .empty {
-  background: var(--falls) 62% 46% / cover;
-  box-shadow: inset 0 0 14px #000c;
-}
-.face {
-  padding: 4px 8px 9px;
-  gap: 14px;
-}
-.face[data-off] .param {
-  opacity: 0.65;
-}
-.param {
-  flex: 1 1 230px;
-  min-width: 0;
-  color: #c4d5df;
-  font-size: 12px;
-}
-.param input {
-  flex: 1;
-  min-width: 35px;
-  accent-color: var(--lit);
-  cursor: pointer;
-}
-.param output {
-  min-width: 58px;
-  text-align: right;
-  color: var(--lit);
-  font: 12px monospace;
 }
 .receivers {
   min-width: 0;
@@ -592,12 +516,6 @@ main > .empty {
   }
   .legend {
     font-size: 10px;
-  }
-  .rack {
-    padding: 8px 6px;
-  }
-  .face {
-    gap: 7px;
   }
   .receivers {
     font-size: 11px;
@@ -720,33 +638,5 @@ main > .empty {
   }
   .legend {
     letter-spacing: 0;
-  }
-}
-
-.deviceMenus {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  max-width: 100%;
-}
-.deviceMenus rack-add {
-  --desk-field-bg: linear-gradient(#223641, #102730);
-  --desk-field-ink: #c7f7ee;
-  --desk-field: inset 0 1px #ffffff25, 0 2px 3px #0007;
-}
-.deviceMenus rack-add:first-child {
-  --desk-field-ink: #ffd195;
-}
-@container studio-chain (width < 590px) {
-  .deviceMenus {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
-    --ui-label: 12px;
-  }
-}
-@container studio-chain (width < 284px) {
-  .deviceMenus {
-    grid-template-columns: minmax(0, 1fr);
   }
 }

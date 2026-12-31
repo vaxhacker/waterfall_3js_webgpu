@@ -233,8 +233,11 @@ export class StepSequence extends EventTarget {
   // Older songs and SDK hosts can explicitly reroute a source. Never write
   // to a different channel just because its old array index matches.
   get editorSource() {
-    const n = this.selectedChannel
-    if (this.outputs[n - 1]!.channel === n) return n
+    return this.sourceOn(this.selectedChannel)
+  }
+  /** The pattern source an editor pinned to this channel opens. */
+  sourceOn(n: number) {
+    if (this.outputs[address(n)]!.channel === n) return n
     return channelNumbers.find(i => this.outputs[i - 1]!.channel === n)
   }
   private names = channelNumbers.map(() => '')

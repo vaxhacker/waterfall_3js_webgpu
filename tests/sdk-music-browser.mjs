@@ -364,7 +364,7 @@ export async function musicMidiOutputChecks(page) {
   const devices=panel.getByRole('group',{name:'Add a device'})
   const menus=devices.locator('rack-add')
   await menus.first().waitFor()
-  const inventory=await menus.evaluateAll(items=>items.map(menu=>[menu.caption,menu.choices.map(choice=>choice.id)]))
+  const inventory=await menus.evaluateAll(items=>items.map(menu=>[menu.caption,menu.choices.map(choice=>choice.id.replace('chain:',''))]))
   assert.deepEqual(inventory.map(([name])=>name),['Generators','Instruments','Audio FX','MIDI tools','Monitors'])
   const basic=['pitch','range','velocity','length','timing']
   const keys=inventory.flatMap(([,ids])=>ids)
