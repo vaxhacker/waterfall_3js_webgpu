@@ -324,7 +324,6 @@ for (const d of device.dials) {
 	// Transition only acts in Blend.
 	if (d.key === "glide") tune.travel = 0;
 	if (d.key === "bend") Object.assign(tune, { travel: 1, pitchB: 7 });
-	if (d.key === "intune") Object.assign(tune, { source: 19 });
 	if (d.key === "swellTime") Object.assign(tune, { swell: 50 });
 	if (d.key === "lowReturn" || d.key === "highReturn")
 		Object.assign(tune, { lowTime: 1, highTime: 2 });

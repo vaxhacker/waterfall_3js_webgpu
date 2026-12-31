@@ -71,11 +71,8 @@ function treble(x) {
 }
 
 test('Brackish strikes new notes only, including a second onset at the same pitch', () => {
-  for (const patch of [{}, ...brackish.presets.map(p => p.patch)])
-    assert.equal(patchFor(brackish, patch).strike, 1)
   const play = (notes, patch) => render(brackish, { sustain: 0, ...patch }, notes).left
   const release = play([a, b])
-  assert.ok(Math.abs(treble(play([a, b], { strike: 0 })) - 0.1934) < 0.0001)
   assert.ok(Math.abs(treble(release) - 0.0347) < 0.0001)
 
   const isolated = { ...row('air', 0), current: 0, coupling: 0 }

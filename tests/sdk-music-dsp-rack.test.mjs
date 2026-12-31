@@ -77,11 +77,9 @@ for (const [id, p] of [
   ['cirrusbay', { source: 19, sizeA: 300, dustA: 0, smearA: 0, scatter: 0, echo: 0, density: 100 }],
 ]) {
   test(id + ' built-in pad 16 follows middle C', t => {
-    const hz = intune => peakHz(render(device(id), { ...p, intune, width: 0, count: 1 }).left, 120, 300, 0, 11000)
-    const tuned = hz(1), recorded = hz(0)
-    t.diagnostic(`${id} Hz ${tuned}, as recorded ${recorded}`)
-    assert.ok(Math.abs(tuned - 262) <= 2)
-    assert.ok(Math.abs(recorded - 157) <= 3)
+    const hz = peakHz(render(device(id), { ...p, width: 0, count: 1 }).left, 120, 300, 0, 11000)
+    t.diagnostic(`${id} ${hz} Hz`)
+    assert.ok(Math.abs(hz - 262) <= 2)
   })
 }
 

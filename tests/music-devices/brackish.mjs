@@ -86,10 +86,8 @@ for (const x of d.dials) {
 	if (x.hidden) continue;
 	// The host repeats a device. One render on its own cannot show that.
 	if (x.key === "repeats") continue;
-	// A second key joins the first, which it may or may not strike again.
-	const keys = x.key === "strike" ? [hit, { ...hit, at: hit.at + hit.length / 2, note: 67 }] : undefined;
-	const a = trial({ [x.key]: x.min }, keys),
-		b = trial({ [x.key]: x.max }, keys);
+	const a = trial({ [x.key]: x.min }),
+		b = trial({ [x.key]: x.max });
 	assert.ok(
 		a.some((v, i) => Math.abs(v - b[i]) > 1e-6),
 		x.key + " should affect audio",

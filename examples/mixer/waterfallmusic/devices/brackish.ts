@@ -20,7 +20,6 @@ function bank(key: string, row: number[]): Patch {
 const dials: Dial[] = [
   choice('source', 'Exciter', reeds),
   choice('sustain', 'Air supply', ['Keys', 'Continuous'], 1),
-  choice('strike', 'Strike', ['All tubes', 'New notes'], 1),
   { ...soundRun, value: 1 },
   percent('spread', 'Harmonic spread', 48),
   percent('reach', 'Tube length', 35),
@@ -152,9 +151,8 @@ function render(p: Patch, f: AudioFrame) {
         c.period = Math.max(2, Math.min(size - 2, (rate / hz) * c.distance))
         if (!c.travel) c.travel = c.period
         // A chord change can move a tube to another held note. Glide to
-        // its period. With New notes the 18 ms grain starts only on that
-        // note's attack.
-        if (!p.strike || gate?.at === t) c.excite = 1
+        // its period. The 18 ms grain starts only on that note's attack.
+        if (gate?.at === t) c.excite = 1
       }
     }
     if (changed || !(t % 32)) {

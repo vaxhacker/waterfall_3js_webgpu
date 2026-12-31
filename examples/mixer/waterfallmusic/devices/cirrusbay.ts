@@ -78,7 +78,6 @@ const dials: Dial[] = [
   mode('travel', 'Transition style', ['Blend', 'Travel'], 1),
   // Overall minimum for interval glide. Each region can take longer.
   dial('bend', 'Minimum interval glide', 0, 100, 0, '%'),
-  { ...mode('intune', 'Sound pitch', ['As recorded', 'In tune'], 1), advanced: true },
   // Four grains at once, as the original always has.
   dial('density', 'Overlap', 50, 500, 400, '%'),
   dial('scatter', 'Position spread', 0, 250, 9, 'ms'),
@@ -136,7 +135,6 @@ showWhen(dials, 'split', p => p.route === 3)
 showWhen(dials, 'travel', moving)
 showWhen(dials, 'glide', p => !p.travel && p.route! < 2)
 showWhen(dials, 'bend', p => moving(p) && !!p.travel)
-showWhen(dials, 'intune', p => p.source === 16 || p.source === 19)
 showWhen(dials, 'attack decay sustain release', p => p.gate !== 2)
 showWhen(dials, 'lowTime highTime lowReturn highReturn cross resonance tide crossing swell', p => !!p.echo)
 showWhen(dials, 'period', p => !!p.echo && !!p.tide)
@@ -330,7 +328,7 @@ function render(p: Patch, frame: AudioFrame) {
   const release = Math.round(ms * p.release!)
   const overlap = p.density! / 100
   const pitchRatio = (source.rate / rate) * (root / 440)
-  const tune = p.intune ? (flat[source.id] ?? 0) : 0
+  const tune = flat[source.id] ?? 0
   // Latch holds to the end of each pass, including any unheard passes.
   const pass = p.gate === 1 ? passFrames(frame) : length
   const shortest = Math.max(2, Math.round(2 * ms))
@@ -640,13 +638,7 @@ export const device: Device = {
     const fine = ['stay', 'pitch', 'dust', 'gain', 'smear', 'drift', 'bend']
       .map(k => slider(k + edited))
       .filter(item => item !== null)
-    // Only what acts: the place of Morph, the interval's own glide in Travel,
-    // and the pitch of a sound that was not recorded at C.
-    const soundId = p.source! > 16 ? builtIns[p.source! - 17]! : 'pad-' + p.source
-    const extra = [
-      p.route === 4 ? slider('morph') : null,
-      flat[soundId] ? pick('intune', ['As recorded', 'In tune']) : null,
-    ].filter(item => item !== null)
+    const extra = [p.route === 4 ? slider('morph') : null].filter(item => item !== null)
     return html`
       <style>
         .cirrusbay-face{

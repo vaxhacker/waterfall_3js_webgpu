@@ -108,7 +108,7 @@ function selectPilot(state: Face, i: (typeof pilots)[number]) {
 function pilotPanel({ patch, change }: Face) {
   const i = patch.pilot!,
     accent = suits[i]!
-  const stereo = Math.round(pan(i, patch.spread!, patch.bend) * 100)
+  const stereo = Math.round(pan(i, patch.spread!) * 100)
   const fader = (key: string, label: string, max: number, step: number, unit = '') => {
     const field = key + i,
       value = patch[field]!

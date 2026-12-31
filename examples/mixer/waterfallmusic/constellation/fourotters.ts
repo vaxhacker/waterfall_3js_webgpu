@@ -20,7 +20,7 @@ function crew(speed: number[], depth: number[], level: number[], columns: number
 }
 
 const initial: Patch = {
-  bend: 2,
+  bend: 1,
   grain: 3456,
   fade: 0.36,
   repeat: 0.17,
@@ -46,8 +46,8 @@ function dial(
 }
 
 const dials: Dial[] = [
-  // The first choice reads by the input clock. A faster head loops inside the fade.
-  { ...dial('bend', 'Bend by', 0, 2, 1), choices: ['Audio (legacy)', 'Grain audio', 'Grain phase'] },
+  // What of the other heads bends the speed of one: their sound, or only where they are in their grains.
+  { ...dial('bend', 'Bend by', 0, 1, 1), choices: ['Grain audio', 'Grain phase'] },
   dial('grain', 'Grain size', 4, 44100, 1, ' samples'),
   dial('fade', 'Linear fade', 0, 1, 0.01),
   dial('repeat', 'Repeat chance', 0, 1, 0.01),
@@ -66,16 +66,15 @@ const dials: Dial[] = [
 ]
 
 /** Positive spread puts the first stream at the right, negative at the left. */
-export function pan(i: number, spread: number, bend = 0) {
-  if (bend && (i === 1 || i === 2)) return i === 1 ? spread / 2 : -spread / 2
-  return ((3 - 2 * i) * spread) / 3
+export function pan(i: number, spread: number) {
+  return spread * [1, 0.5, -0.5, -1][i]!
 }
 
 export function flight(p: Patch) {
   const master = 10 ** (p.trim! / 20)
   const lanes = pilots.map(i => {
     const gain = master * p['level' + i]!
-    const x = pan(i, p.spread!, p.bend)
+    const x = pan(i, p.spread!)
     return {
       speed: p['speed' + i]!,
       depth: p['depth' + i]!,
@@ -124,8 +123,7 @@ export function streamOutput(sampleRate: number) {
 }
 
 /** The history holds a full grain while the next one records, even at 44,100 samples.
- * Clocked repeats store the rendered waveform. A one-pass reader keeps
- * the raw capture, even if a slow head outlives the circular history. */
+ * Each reader keeps its raw capture, even if a slow head outlives the circular history. */
 export function otterEngine(sampleRate: number, output = streamOutput) {
   const leftOut = output(sampleRate),
     rightOut = output(sampleRate)
@@ -133,7 +131,7 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
   const mask = ring.length - 1
   const readers = Array.from({ length: 4 }, () => ({
     saved: new Float32Array(44100),
-    age: 0,
+    ended: true,
     length: 0,
     origin: 0,
     head: 0,
@@ -171,7 +169,8 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
       previous.fill(0)
       for (let i = 0; i < 4; i++) {
         const r = readers[i]!
-        r.length = r.age = r.head = r.peak = 0
+        r.length = r.head = r.peak = 0
+        r.ended = true
         r.moving = 1
         r.last = 0
         r.left = next.lanes[i]!.left
@@ -196,13 +195,13 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
   function begin(r: (typeof readers)[number], p: Flight) {
     r.replay = r.length === p.size && r.peak > 0 && random() < p.repeat
     r.quiet = random() < p.dropout
-    if (!p.bend || r.length !== p.size) r.head = 0
+    if (r.length !== p.size) r.head = 0
     r.length = p.size
     r.origin = position - r.length
-    r.age = 0
+    r.ended = false
     if (!r.replay) {
       r.peak = 0
-      if (p.bend) capture(r)
+      capture(r)
     }
   }
 
@@ -229,9 +228,8 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
           lane = p.lanes[i]!
         r.left += slew * (lane.left - r.left)
         r.right += slew * (lane.right - r.right)
-        if (r.age === r.length) {
-          // Only the clocked reader staggers its first captures by a quarter grain.
-          if (position < p.size + (r.length || p.bend ? 0 : Math.floor((p.size * i) / 4))) {
+        if (r.ended) {
+          if (position < p.size) {
             wave[i] = 0
             continue
           }
@@ -244,101 +242,62 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
           if (lane.from & (1 << j)) mod += previous[j]!
         }
         const length = r.length
-        const phaseBend = p.bend === 2
-        const rate =
-          p.bend && !lane.speed
-            ? 0
-            : phaseBend
-              ? lane.speed * Math.abs(1 + lane.depth * mod)
-              : Math.max(-10, Math.min(10, lane.speed + lane.depth * mod))
-        const age = p.bend ? r.head : r.age++
-        const end = p.bend ? length : length - 1
-        const edge = p.bend
-          ? Math.min(end / 2, Math.max(sampleRate * 0.001, p.fade * end * 0.5))
-          : p.fade * end * 0.5
+        const rate = !lane.speed
+          ? 0
+          : p.bend
+            ? lane.speed * Math.abs(1 + lane.depth * mod)
+            : Math.max(-10, Math.min(10, lane.speed + lane.depth * mod))
+        const age = r.head
+        const edge = Math.min(length / 2, Math.max(sampleRate * 0.001, p.fade * length * 0.5))
         let y = 0
-        if (p.bend) {
-          // Fade from the last audible sample, even if a whole-grain
-          // advance parked on a zero of the envelope. Keep the position.
-          if (!rate) {
-            const level = Math.max(0, r.moving - fadeStep)
-            y = r.moving ? (r.last * level) / r.moving : 0
-            r.moving = level
-          } else {
-            r.moving = Math.min(1, r.moving + fadeStep)
-            const distance = Math.abs(rate)
-            // At two samples per grain or less, sample the envelope inside
-            // the traversal too. Four taps per turn resolve even tiny grains.
-            const fast = distance * 2 >= length
-            const taps = Math.max(1, Math.min(10, Math.ceil(distance)), Math.ceil((4 * distance) / length))
-            let turn = 0
-            for (let k = 0; k < taps; k++) {
-              const here = age + (rate * (fast ? k + 0.5 : k)) / taps
-              if (fast && Math.floor(here / length) !== turn) {
-                // Start a resized grain with the next input sample. The
-                // substeps of this sample still use the old length.
-                if (p.size !== length) {
-                  r.age = length
-                  break
-                }
-                turn = Math.floor(here / length)
-                begin(r, p)
-              }
-              if (r.quiet) continue
-              const head = here - turn * length
-              const pos = Math.max(0, Math.min(length - 1, head))
-              const index = Math.floor(pos)
-              const x = r.saved[index]!
-              const sample = x + (r.saved[Math.min(length - 1, index + 1)]! - x) * (pos - index)
-              y += fast ? sample * Math.min(1, head / edge, (length - head) / edge) : sample
-            }
-            y = (y / taps) * r.moving
-            if (!fast) y *= Math.min(1, age / edge, (end - age) / edge)
-            r.head = age + rate - turn * length
-            // A crossing after the last tap captures with the next input sample.
-            if (r.head >= length || r.head < 0) {
-              r.head -= length * Math.floor(r.head / length)
-              if (r.head === length) r.head = 0
-              r.age = length
-            }
-          }
-          r.last = y
-        } else if (r.replay) y = r.saved[age]!
-        else {
-          // Average interpolated substeps at higher speeds to tame aliasing.
-          const taps = Math.max(1, Math.ceil(Math.abs(rate)))
-          const hop = rate / taps
-          const seam = Math.min(length / 2, sampleRate * 0.0015)
-          y = 0
+        // Fade from the last audible sample, even if a whole-grain
+        // advance parked on a zero of the envelope. Keep the position.
+        if (!rate) {
+          const level = Math.max(0, r.moving - fadeStep)
+          y = r.moving ? (r.last * level) / r.moving : 0
+          r.moving = level
+        } else {
+          r.moving = Math.min(1, r.moving + fadeStep)
+          const distance = Math.abs(rate)
+          // At two samples per grain or less, sample the envelope inside
+          // the traversal too. Four taps per turn resolve even tiny grains.
+          const fast = distance * 2 >= length
+          const taps = Math.max(1, Math.min(10, Math.ceil(distance)), Math.ceil((4 * distance) / length))
+          let turn = 0
           for (let k = 0; k < taps; k++) {
-            const index = Math.floor(r.head)
-            const x = ring[(r.origin + index) & mask]!
-            const z = ring[(r.origin + (index + 1 === length ? 0 : index + 1)) & mask]!
-            const part = r.head - index
-            let value = x + (z - x) * part
-            // Fade into the history immediately preceding the grain, in either direction.
-            if (r.head > length - seam) {
-              const before = r.origin + index - length
-              const at = before < 0 ? r.origin : before
-              const prior = ring[at & mask]!
-              const next = prior + (ring[(at + 1) & mask]! - prior) * part
-              const u = (length - r.head) / seam
-              value = next + (value - next) * u * u * (3 - 2 * u)
+            const here = age + (rate * (fast ? k + 0.5 : k)) / taps
+            if (fast && Math.floor(here / length) !== turn) {
+              // Start a resized grain with the next input sample. The
+              // substeps of this sample still use the old length.
+              if (p.size !== length) {
+                r.ended = true
+                break
+              }
+              turn = Math.floor(here / length)
+              begin(r, p)
             }
-            y += value
-            r.head += hop
-            if (r.head >= length) r.head -= length
-            else if (r.head < 0) r.head += length
+            if (r.quiet) continue
+            const head = here - turn * length
+            const pos = Math.max(0, Math.min(length - 1, head))
+            const index = Math.floor(pos)
+            const x = r.saved[index]!
+            const sample = x + (r.saved[Math.min(length - 1, index + 1)]! - x) * (pos - index)
+            y += fast ? sample * Math.min(1, head / edge, (length - head) / edge) : sample
           }
-          r.saved[age] = y / taps
-          y = r.saved[age]!
-          r.peak = Math.max(r.peak, Math.abs(y))
+          y = (y / taps) * r.moving
+          if (!fast) y *= Math.min(1, age / edge, (length - age) / edge)
+          r.head = age + rate - turn * length
+          // A crossing after the last tap captures with the next input sample.
+          if (r.head >= length || r.head < 0) {
+            r.head -= length * Math.floor(r.head / length)
+            if (r.head === length) r.head = 0
+            r.ended = true
+          }
         }
-        const envelope = edge ? Math.min(1, age / edge, (end - age) / edge) : 1
-        const signal = p.bend ? y : r.quiet ? 0 : y * envelope
-        wave[i] = phaseBend ? Math.cos((2 * Math.PI * age) / length) : signal
-        a += signal * r.left
-        b += signal * r.right
+        r.last = y
+        wave[i] = p.bend ? Math.cos((2 * Math.PI * age) / length) : y
+        a += y * r.left
+        b += y * r.right
       }
       previous.set(wave)
       left[n] = leftOut.sample(a, true)

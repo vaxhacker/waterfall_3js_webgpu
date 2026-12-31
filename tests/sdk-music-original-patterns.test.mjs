@@ -461,9 +461,7 @@ test('A fast wobble keeps its speed in Ribbon Bend and in the echoes', () => {
   // The count can miss one turn at the end of the note.
   const near = (value, aim) => assert.ok(Math.abs(value - aim) < aim * 0.07, value + ' is not ' + aim)
   near(turns(note[0]), 32)
-  // First 128 spreads a quarter of the 512 points over the whole note.
-  near(turns(one('ribbonbend', { gesture: 0 }, note).notes[0]), 8)
-  near(turns(one('ribbonbend', { gesture: 1 }, note).notes[0]), 32)
+  near(turns(one('ribbonbend', {}, note).notes[0]), 32)
   const short = [{ ...note[0], length: 8 }]
   near(turns(short[0]), 64)
   const echo = extra =>

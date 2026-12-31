@@ -329,7 +329,6 @@ const dials = [
   // Blend moves straight from scene to scene. Travel glides the number of the
   // scene, so the cloud passes the scenes in between.
   menu('travel', 'Glide style', ['Blend', 'Travel'], 1, true),
-  menu('intune', 'Sound pitch', ['As recorded', 'In tune'], 1, true),
   menu('trigger', 'Play', ['Drone', 'Notes'], 0, true),
   menu('track', 'Pitch', ['Fixed', 'Keyboard'], 1),
   menu('keySelect', 'Scene keys', ['Off', 'White keys'], 0),
@@ -376,7 +375,6 @@ showWhen(dials, 'attack decay sustain', p => !!p.envelope)
 showWhen(dials, 'release', p => !!p.envelope && !!p.trigger)
 showWhen(dials, 'morph', p => p.hold === 2)
 showWhen(dials, 'travel', moving)
-showWhen(dials, 'intune', p => p.source === 4 || p.source === 20)
 showWhen(dials, 'low lowReturn high highReturn split resonance sweep crossing swell', p => !!p.mix)
 showWhen(dials, 'period', p => !!p.mix && !!p.sweep)
 showWhen(dials, 'swellTime', p => !!p.mix && !!p.swell)
@@ -698,7 +696,7 @@ function voice(
   let keyPitch = p.track && !select ? h.note - 60 : 0
   let cursor = 0
   const end = source.left.length - 1
-  const tune = p.intune ? (flat[source.id] ?? 0) : 0
+  const tune = flat[source.id] ?? 0
   const step = ((source.rate / f.rate) * f.root) / 440
   // The host joins this end to the next pass. Nothing may fade out for it.
   const uncut = f.open && start + duration === f.left.length
@@ -1212,7 +1210,7 @@ function face(input: Face) {
       ${groups.map(
         (group, i) => html`<div class="dbFields" data-page=${i}>
         ${group.keys.map(key => control(key, i === 0))}
-        ${i === 0 ? [control('travel', false), control('intune', false)] : null}
+        ${i === 0 ? control('travel', false) : null}
       </div>`,
       )}
     </div>

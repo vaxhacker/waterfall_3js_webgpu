@@ -110,16 +110,12 @@ function otters(patch, input, sr = rate) {
   return [left, right]
 }
 
-test('Otter Space reads by the clock or in one pass, and closes every fade at the read boundary', t => {
-  const clocked = recall(t, fourotters.device, { bend: 0 }, { bend: 2 })
-  assert.equal(
-    hash(...otters(clocked, tone())),
-    '7c23e97bb8f35a231f77aad515d2e331c77985827a98fc33cf5f8112fffb9c37',
-  )
+test('Otter Space reads each grain in one pass and closes every fade at its end', t => {
+  const bent = recall(t, fourotters.device, { bend: 0 }, { bend: 1 })
   const sr = 44100
   const input = tone(85536, 440, sr)
   const solo = {
-    ...clocked,
+    ...bent,
     grain: 3056,
     fade: 0.27,
     dropout: 0,
@@ -135,28 +131,28 @@ test('Otter Space reads by the clock or in one pass, and closes every fade at th
   }
   for (const speed0 of [0.5, 1, 2, 3.3]) {
     const clean = ((2 * Math.PI * 440 * speed0) / sr) * 0.5 * 0.25 * Math.SQRT1_2
-    for (const bend of [0, 1, 2]) {
+    for (const bend of [0, 1]) {
       const [left] = otters({ ...solo, bend, speed0 }, input, sr)
       const ratio = checkSignal(left) / clean
       assert.ok(ratio > 0.98 && ratio < 1.02, 'step ratio ' + ratio)
-      // The one-pass readers begin each grain in silence, 1528 output samples apart.
-      if (bend && speed0 === 2) {
+      // Each grain begins in silence, 1528 output samples after the one before.
+      if (speed0 === 2) {
         for (let i = solo.grain; i < left.length; i += 1528) assert.ok(left[i] === 0)
       }
     }
   }
   // A muted sender still bends the head. Only audio FM follows input level.
-  const patch = { ...solo, from0: 2, depth0: 0.5, speed1: 1, bend: 2 }
+  const patch = { ...solo, from0: 2, depth0: 0.5, speed1: 1, bend: 1 }
   const soft = input.map(x => x / 8)
   const [phase] = otters(patch, input, sr)
   assert.deepEqual(
     otters(patch, soft, sr)[0],
     phase.map(x => x / 8),
   )
-  assert.notDeepEqual(otters({ ...patch, bend: 1 }, input, sr)[0], phase)
+  assert.notDeepEqual(otters({ ...patch, bend: 0 }, input, sr)[0], phase)
   const tail = new Float32Array(frames)
   tail.set(input)
-  for (const side of otters({ ...solo, bend: 2 }, tail)) assert.ok(side.at(-1) === 0)
+  for (const side of otters({ ...solo, bend: 1 }, tail)) assert.ok(side.at(-1) === 0)
 })
 
 // Measure a specific partial with a Hann window to reject its neighbours.
@@ -663,7 +659,7 @@ test('Otter input changes use the same complete 4 ms transition as Bend', () => 
     assert.ok(tail[95] && tail[192] === 0)
     return tail
   }
-  assert.deepEqual(change({ tone: 1 }), change({ bend: 1 }))
+  assert.deepEqual(change({ tone: 1 }), change({ bend: 0 }))
 })
 
 test('Wild Rice latches delay slope direction across unity until the next grain', () => {

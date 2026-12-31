@@ -222,12 +222,9 @@ test('the sounds that were recorded 8.85 semitones flat play C at note 60', () =
     }),
   }
   for (const [id, settings] of Object.entries(plain)) {
-    const d = device(id),
-      at = intune => play(d, patchFor(d, { ...settings(d), intune }), { rate: high })
-    const before = pitch(at(0).left, high, 51.15),
-      after = pitch(at(1).left, high, 60)
-    assert.ok(Math.abs(before - 51.15) < 0.3, `${id} as recorded ${before}`)
-    assert.ok(Math.abs(after - 60) < 0.3, `${id} in tune ${after}`)
+    const d = device(id)
+    const note = pitch(play(d, patchFor(d, settings(d)), { rate: high }).left, high, 60)
+    assert.ok(Math.abs(note - 60) < 0.3, `${id} plays ${note}`)
   }
 })
 
