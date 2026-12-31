@@ -110,7 +110,8 @@ function routedOutput(source: AudioNode, initial?: GainNode) {
 }
 // Long enough to avoid a click, too short to hear as a fade.
 const declick = 0.002
-/** How long a live edit takes to swap one rendered sound for the next. */
+/** How long a live edit takes to swap one rendered sound for the next, in seconds.
+ * Very dense notes can leave less time than this between two of them. */
 const crossing = 0.006
 function fadeOut(gain: AudioParam, at: number, length = declick) {
   gain.setValueAtTime(1, at)
@@ -278,8 +279,8 @@ type PartRoute = {
   gate: GainNode
   part: RenderedPart
   update(): void
-  /** After an edit it crosses to the sound that takes its place. */
-  close(crossed?: boolean, at?: number): void
+  /** After an edit it fades this many seconds, to the sound that takes its place. */
+  close(fade?: number, at?: number): void
 }
 type PlayingParts = {
   routes: Set<PartRoute>
@@ -312,6 +313,8 @@ function startParts(
   options: {
     running?: PlayingParts | undefined
     change?: number
+    /** Seconds to cross from the running players to these. */
+    cross?: number
     fade?: boolean
     /** Let the desk ring past the stop, for a file that repeats. */
     ring?: boolean
@@ -319,7 +322,7 @@ function startParts(
     settled?: boolean
   } = {},
 ) {
-  const { running, ring, settled, change = ctx.currentTime } = options
+  const { running, ring, settled, change = ctx.currentTime, cross = crossing } = options
   const { song, score, from, last } = parts
   const { loop, end: stop } = clock
   const version = loop?.version ?? 0
@@ -328,9 +331,9 @@ function startParts(
   const route = () => {
     for (const path of routes) path.update()
   }
-  const release = (crossed = false, at = ctx.currentTime) => {
+  const release = (fade = 0, at = ctx.currentTime) => {
     song.removeEventListener('audio-route', route)
-    for (const path of routes) path.close(crossed, at)
+    for (const path of routes) path.close(fade, at)
     routes.clear()
   }
   try {
@@ -361,7 +364,7 @@ function startParts(
       const gate = ctx.createGain()
       if (options.fade || (running && when > start)) {
         gate.gain.setValueAtTime(0, when)
-        gate.gain.linearRampToValueAtTime(1, when + crossing)
+        gate.gain.linearRampToValueAtTime(1, when + cross)
       }
       const loopStart = lapFrame(prefix, score.seconds) / rate + opening
       const sources: AudioBufferSourceNode[] = []
@@ -415,14 +418,14 @@ function startParts(
         gate,
         part,
         update: () => output.move(target()),
-        close(crossed, at = ctx.currentTime) {
+        close(fade = 0, at = ctx.currentTime) {
           const drop = () => {
             output.close()
             for (const source of sources) source.disconnect()
           }
           const now = ctx.currentTime
           // An unplayed downbeat must not start under the fade.
-          const end = crossed && at > start ? Math.min(stop, at + crossing) : at
+          const end = at > start ? Math.min(stop, at + fade) : at
           for (const source of sources) source.stop(end)
           if (end <= now) return drop()
           if (end > at) fadeOut(gate.gain, at, end - at)
@@ -803,7 +806,7 @@ export class MusicTransport extends EventTarget {
     const playing = this.stopVoice
     const fade = this.start > clock.start
     this.scheduleParts(ctx, parts, this.loopFrom(this.earlier + this.offset), fade)
-    playing?.(fade, this.start)
+    playing?.(fade ? crossing : 0, this.start)
   }
   get duration() {
     return this.project.sequence.seconds
@@ -981,12 +984,13 @@ export class MusicTransport extends EventTarget {
         const parts = this.renderFrom(this.firstLap(Math.max(ctx.currentTime, clock.start)))
         this.cancelRecall(true)
         const playing = this.stopVoice
-        const at = this.handover(ctx.currentTime + swapLead, parts.attacks)
+        const { at, cross } = this.handover(ctx.currentTime + swapLead, parts.attacks)
         const refresh = startParts(this.project.audio, ctx, parts, clock.start, clock, {
           running: playing,
           change: at,
+          cross,
         })
-        playing?.(true, at)
+        playing?.(cross, at)
         this.stopVoice = refresh
         this.keepRender(parts)
         this.refill(ctx, at)
@@ -994,37 +998,45 @@ export class MusicTransport extends EventTarget {
       (notes ? 1 : 2) * swapLead * 1000,
     )
   }
-  /** The first moment from `now` on at which the players of an edit can take over.
-   * An attack inside the fade would sound in part from both, while MIDI, the gates
-   * and the rack play one of them. So the fade has to fall between two attacks of
-   * the notes that go and of the ones that come. */
-  private handover(now: number, next: Attacks) {
+  /** The first moment from `now` on at which the players of an edit can take over, and
+   * how long they may take. An attack inside the fade would sound in part from both,
+   * while MIDI, the gates and the rack play one of them. So the fade has to fall between
+   * two attacks of the notes that go and of the ones that come. */
+  private handover(now: number, next: Attacks): { at: number; cross: number } {
     const { sequence } = this.project
     const clock = this.clock!
-    if (now <= clock.start) return clock.start
-    // Devices with a rhythm of their own can start a sound on any sixteenth.
-    const step = (when: number) => sequence.stepAt(songTime(clock, sequence, when))
-    const struck = (from: number, to: number) =>
-      [this.attacks, next].some(old => {
-        if (!old) return false
-        for (const { lap, base, from: opens, to: ends } of soundingLaps(clock, old.score, from, to)) {
-          const times = old.laps[Math.max(0, Math.min(lap - old.from, old.laps.length - 1))]!
-          if (times.some(at => at >= opens && at < ends && base + at >= from && base + at <= to)) return true
-        }
-        return false
-      })
+    if (now <= clock.start) return { at: clock.start, cross: crossing }
     // The players of the last edit may still be waiting for their own turn.
-    let at = Math.max(now, (this.stopVoice?.change ?? 0) + crossing)
-    // Include the first sample of an attack. Notes can follow each other without a
-    // gap, so take over after four tries, 32 ms, in any case. The rack has booked
-    // its pulses 80 ms ahead, at most two ticks ago, and must not run dry.
-    for (let i = 0; i < 4; i++) {
-      const from = at - 1 / rate
-      const to = at + crossing
-      if (step(from) === step(to) && !struck(from, to)) break
-      at += crossing + declick
+    const first = Math.max(now, (this.stopVoice?.change ?? 0) + crossing)
+    // Notes can follow each other without a gap, so do not look further than four more
+    // tries, 32 ms, in any case. The rack has booked its pulses 80 ms ahead, at most two
+    // ticks ago, and must not run dry.
+    const tries = Array.from({ length: 5 }, (_, i) => first + i * (crossing + declick))
+    const last = tries.at(-1)!
+    // Include the first sample of an attack.
+    const sample = 1 / rate
+    const from = first - sample
+    const to = last + crossing
+    // Devices with a rhythm of their own can start a sound on any sixteenth.
+    const steps = Array.from({ length: sequence.length * sequence.bars }, (_, i) => sequence.stepTime(i))
+    const attacks: number[] = []
+    for (const read of [this.attacks, next, { laps: [steps], from: 0, score: sequence }]) {
+      if (!read) continue
+      for (const { lap, base, from: opens, to: ends } of soundingLaps(clock, read.score, from, to))
+        for (const at of read.laps[Math.max(0, Math.min(lap - read.from, read.laps.length - 1))]!)
+          if (at >= opens && at < ends && base + at >= from && base + at <= to) attacks.push(base + at)
     }
-    return at
+    const free = tries.find(at => !attacks.some(hit => hit >= at - sample && hit <= at + crossing))
+    if (free !== undefined) return { at: free, cross: crossing }
+    // No gap is long enough. Take the widest one, and cross just before the attack at its end.
+    const edges = [first - 2 * sample, ...attacks.sort((a, b) => a - b), to + sample]
+    let best = { at: last, cross: sample }
+    for (const [i, hit] of edges.entries()) {
+      const end = (edges[i + 1] ?? hit) - sample
+      const cross = Math.min(crossing, end - Math.max(first, hit + 2 * sample))
+      if (cross > best.cross) best = { at: Math.min(last, end - cross), cross }
+    }
+    return best
   }
   /** Keep whole bars of the loop range whole when the bar gets another length. */
   private rebar(length: number) {
