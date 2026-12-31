@@ -179,15 +179,17 @@ function startParts(
   start: number,
   origin: number,
   stop: number,
+  // An edit renders new parts around the rack that is already playing.
+  running?: ReturnType<typeof startRack>,
 ) {
-  let rack: ReturnType<typeof startRack> | undefined
+  let rack = running
   const active: AudioBufferSourceNode[] = []
   const routes: { gate: GainNode; update(): void; close(): void }[] = []
   const route = () => {
     for (const path of routes) path.update()
   }
-  const release = () => {
-    rack?.close()
+  const release = (keepRack = false) => {
+    if (!keepRack) rack?.close()
     parts.song.removeEventListener('audio-route', route)
     for (const path of routes) path.close()
     routes.length = 0
@@ -226,11 +228,13 @@ function startParts(
       active.push(voice)
       if (Number.isFinite(stop)) voice.stop(stop)
     }
-    rack = startRack(parts.song, mix, ctx, start, origin, stop)
+    if (running) running.pump(ctx.currentTime, true)
+    else rack = startRack(parts.song, mix, ctx, start, origin, stop)
     parts.song.addEventListener('audio-route', route)
     // A scheduled mute can be cancelled when a recall is changed before
     // the downbeat. Stopping the source here would make that irreversible.
     return Object.assign(release, {
+      rack,
       pump: () => rack?.pump(ctx.currentTime),
       muteAt(time?: number) {
         rack?.muteAt(time)
@@ -242,7 +246,7 @@ function startParts(
       },
     })
   } catch (error) {
-    release()
+    release(!!running)
     throw error
   }
 }
@@ -417,8 +421,17 @@ export class MusicTransport extends EventTarget {
       // Preserve a ringing tail across a live edit, without inventing a
       // previous pass before a seek or before a delayed attack.
       const from = Math.max(sequence.lapNumber(start - origin), lap - 1)
-      const refresh = startParts(this.project.audio, ctx, this.renderFrom(from), start, origin, end)
-      this.stopVoice?.()
+      const playing = this.stopVoice
+      const refresh = startParts(
+        this.project.audio,
+        ctx,
+        this.renderFrom(from),
+        start,
+        origin,
+        end,
+        playing?.rack,
+      )
+      playing?.(true)
       this.stopVoice = refresh
     }, 32)
   }

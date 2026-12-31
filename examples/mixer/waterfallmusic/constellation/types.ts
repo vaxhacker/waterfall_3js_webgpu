@@ -2,7 +2,13 @@
  * the playback frame. It is never part of a device patch or a saved scene. */
 export const rackRoot = Symbol('rackRoot')
 export const rackNotes = Symbol('rackNotes')
-export type Attack = { note: number; velocity: number; at: number }
+export type Attack = {
+  note: number
+  velocity: number
+  at: number
+  /** The velocity before the strip's volume and expression. */
+  struck?: number
+}
 export type NoteGrid = {
   length: number
   channels: ReadonlyMap<number, readonly Attack[]>
