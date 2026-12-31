@@ -247,6 +247,7 @@ const panel = (cutoff: number, set: (value: number) => void) => html`
 | `stream-fader` | A fader with a `twin-meter` in its groove. Sends `fader-input` and `fader-change`                                                                                                                     |
 | `soft-key`     | An icon key. Sends a plain `click`. `pressed` is for a key that stays on, `busy` for one that waits, `opens` for one with a popover                                                                   |
 | `still-glass`  | Frosted glass over the picture behind the page                                                                                                                                                        |
+| `column-stack` | Things one under the other, and with `split` a second column for those with `slot="side"`. With `apart` it stands beside an outer element                                                             |
 | `orb-bar`      | The layout of the bar, with a slot for each part. What does not fit moves into a panel                                                                                                                |
 
 `level`, `pulse`, `levels`, `position` and the `value` of `slide-digits` and

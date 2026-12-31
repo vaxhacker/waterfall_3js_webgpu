@@ -454,6 +454,71 @@ test('Audio FX shows the strip in the chain and opens no other app', async t => 
   assert.deepEqual(shown, [])
 })
 
+test('what follows the first open device stands in the second column', async t => {
+  const { project, api, desktop, settle, deep, click } = await desk(t)
+  const strip = project.addAudioTrack()
+  project.routeAudio(1, strip)
+  for (const key of ['wf33', 'strip:EQ']) api.addDevice(project, 1, key)
+  await desktop.open('midi')
+  await settle()
+  const [chain] = deep('music-track-chain', deep('midi-channel-mixer')[0])
+  const row = name => deep('rack-device', chain).find(el => el.getAttribute('aria-label').includes(name))
+  const side = () => deep('rack-device', chain).filter(el => el.slot === 'side').length
+  // jsdom has no layout, so the test says itself whether there is room.
+  chain.apart = false
+  await settle()
+  assert.equal(side(), 0, 'One column without room')
+  assert.ok(!chain.hasAttribute('beside'))
+  chain.apart = true
+  await settle()
+  const [stack] = deep('column-stack', chain)
+  const all = deep('rack-device', chain).length
+  assert.ok(stack.split && stack.apart && chain.hasAttribute('beside'))
+  assert.equal(side(), all - 1, 'Only the first device stays under the mixer')
+  // A device that changes its column is not mounted again.
+  const eq = row('Equalizer')
+  assert.equal(eq.slot, 'side')
+  chain.apart = false
+  await settle()
+  assert.ok(eq.isConnected && row('Equalizer') === eq && eq.slot === '')
+  chain.apart = true
+  // A folded device takes no column for itself.
+  const [first, second] = deep('rack-device', chain)
+  await click(first, 'Fold ' + first.getAttribute('aria-label').split(' · ')[1])
+  assert.equal(first.slot, '')
+  assert.equal(second.slot, '')
+  assert.equal(side(), all - 2)
+  // With room for both, a new device folds none of the others.
+  const open = () => deep('rack-device', chain).filter(el => !el.folded).length
+  const before = open()
+  api.addDevice(project, 1, 'strip:Glue')
+  await settle()
+  assert.equal(open(), before + 1)
+})
+
+test('faces start with the connected modulation keys only', async t => {
+  const { project, api, desktop, settle, deep } = await desk(t)
+  const strip = project.addAudioTrack()
+  project.routeAudio(1, strip)
+  api.addDevice(project, 1, 'strip:EQ')
+  await desktop.open('midi')
+  await settle()
+  const face = deep('rack-device', deep('midi-channel-mixer')[0]).find(el => el.getAttribute('aria-label').includes('Equalizer'))
+  // jsdom draws no sockets, so the test says for the dials that they have some.
+  face.dispatchEvent(new face.ownerDocument.defaultView.CustomEvent('routes-available', { bubbles: true, composed: true }))
+  await settle()
+  // One key in the titlebar of the window counts for every device in it.
+  const view = deep('#desktop-midi')[0]
+  const key = () => deep('.used-routes', view)[0]
+  assert.equal(key().textContent.trim(), 'Modulation')
+  assert.equal(key().getAttribute('aria-pressed'), 'false')
+  assert.ok(face.hasAttribute('data-used-only'))
+  key().click()
+  await settle()
+  assert.equal(key().getAttribute('aria-pressed'), 'true')
+  assert.ok(!face.hasAttribute('data-used-only'))
+})
+
 // ── Audio Mixer ──────────────────────────────────────────────────────────
 
 test('Audio Mixer uses the same chain, picker, titlebar and windows', async t => {
