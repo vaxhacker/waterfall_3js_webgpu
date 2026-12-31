@@ -1,0 +1,479 @@
+import type { ReactiveController, ReactiveControllerHost } from 'lit'
+import { storedPresets, watchPresets } from '@waterfallsim/sdk/presets'
+import { readAppPatch } from '@waterfallsim/studio/scene/config'
+import type { RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import {
+  bindingDefault,
+  channelIds,
+  deviceKeys,
+  eqFields,
+  type Binding,
+} from '@waterfallsim/studio/scene/insert-design'
+import { deviceControls } from '@waterfallsim/studio/scene/processor-routing'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Action } from '@waterfallsim/studio/ui/action-menu'
+import type { AppId } from '@waterfallsim/studio/ui/app-directory'
+import { AppPresetLibrary, libraries } from '@waterfallsim/studio/ui/app-presets'
+import type { NameRequest } from '@waterfallsim/studio/ui/program-bar'
+import type { DeviceProgram } from '@waterfallsim/studio/ui/rack-device'
+import { defaultsFor, deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'
+import type { Patch } from '@waterfallmusic/sdk/devices/types'
+import {
+  emptyMidiChain,
+  isBasic,
+  midiControls,
+  midiDevices,
+  type BasicDevice,
+} from '@waterfallmusic/sdk/midi-effects'
+import type { DeviceSettings, Program, ProgramSource, TrackDevice } from '@waterfallmusic/sdk/track-devices'
+
+const nameLimit = 60
+const clean = (name: string) => name.trim().toLowerCase()
+
+/** Most devices hold numbers. A strip effect can also hold text, null and nested values. */
+type Values = Readonly<Record<string, unknown>>
+interface Row extends Program {
+  readonly patch: Values
+}
+/** The saved presets of one device in this browser. */
+interface UserBank {
+  readonly key: string
+  /** Empty when any part of the bank is damaged. */
+  read(): readonly { readonly name: string; readonly values: Values }[]
+  save(name: string, values: Values, replace?: string): void
+  rename(from: string, to: string): void
+  remove(name: string): void
+  watch(refresh: () => void): () => void
+}
+/** What a program of a device holds and where the user's own are. */
+interface Shape {
+  /** For a factory list without a Default. */
+  readonly defaults?: Values
+  /** The page on screen, or the power switch. Neither belongs to a program. */
+  readonly skip?: string | undefined
+  /** Returns what a program keeps, or throws. */
+  check(values: Values): Values
+  readonly user: UserBank
+}
+
+const isObject = (value: unknown): value is Values =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+
+/** JSON brings it back unchanged. It leaves out a field that is undefined. */
+function plain(value: unknown): boolean {
+  if (typeof value === 'number') return Number.isFinite(value)
+  if (Array.isArray(value)) return value.every(plain)
+  if (isObject(value)) return Object.values(value).every(plain)
+  return value === null || value === undefined || typeof value === 'string' || typeof value === 'boolean'
+}
+/** An empty field and a missing one are the same setting. */
+function same(a: unknown, b: unknown): boolean {
+  if ((a ?? null) === (b ?? null)) return true
+  if (Array.isArray(a) && Array.isArray(b))
+    return a.length === b.length && a.every((item, i) => same(item, b[i]))
+  return isObject(a) && isObject(b) && Object.keys({ ...a, ...b }).every(key => same(a[key], b[key]))
+}
+function anything(values: unknown): Values {
+  if (!isObject(values) || !plain(values)) throw TypeError('Expected a preset')
+  return values
+}
+const pick = (values: Values, wanted: (key: string) => boolean): Values =>
+  Object.fromEntries(Object.entries(values).filter(([key]) => wanted(key)))
+
+function musicBank(device: string, check: Shape['check']): UserBank {
+  const key = 'waterfallmusic.presets.v1.' + device
+  const library = storedPresets<Values>({ key, nameLimit, decode: data => check(anything(data)) })
+  return {
+    key,
+    read() {
+      try {
+        return library.list().map(({ name, data }) => ({ name, values: data }))
+      } catch {
+        return []
+      }
+    },
+    save: (name, values, replace) => library.save(name, values, replace),
+    rename: (from, to) => library.rename(from, to),
+    remove: name => library.remove(name),
+    watch: refresh => watchPresets(key, refresh),
+  }
+}
+
+/** A bank that WaterfallSim has too. It reads and writes the same file, so a
+ * preset saved in either one shows up in the other. */
+function sharedBank(library: AppPresetLibrary): UserBank {
+  return {
+    key: library.storageKey,
+    read: () => library.saved().map(({ name, patch, more }) => ({ name, values: { ...more, ...patch } })),
+    save(name, values, replace) {
+      // WaterfallSim saves some settings that a track device does not have. Keep those.
+      const old = replace === undefined ? undefined : library.saved().find(row => row.name === replace)
+      const patch = { ...old?.patch, ...pick(values, key => library.keys.has(key)) } as Partial<Settings>
+      // The other way around, its reader ignores what stands beside the patch.
+      const more = pick(values, key => !library.keys.has(key))
+      library.save(name, Object.keys(more).length ? { patch, more } : { patch }, replace)
+    },
+    rename: (from, to) => library.rename(from, to),
+    remove: name => library.remove(name),
+    watch: refresh => library.watch(refresh),
+  }
+}
+
+function basicShape(id: BasicDevice): Omit<Shape, 'user'> {
+  const { fields } = midiDevices[id]
+  const { values } = emptyMidiChain()
+  const defaults: Patch = Object.fromEntries(fields.map(field => [field, values[field]]))
+  return {
+    defaults,
+    check(patch) {
+      const full = { ...defaults, ...patch } as Patch
+      if (Object.keys(full).length !== fields.length) throw RangeError('Unknown setting')
+      for (const field of fields) {
+        const { min, max } = midiControls[field]
+        const value = full[field]!
+        if (!Number.isInteger(value) || value < min || value > max) throw RangeError('Invalid ' + field)
+      }
+      if (id === 'range' && full.lowNote! > full.highNote!) throw RangeError('Invalid note range')
+      return full
+    },
+  }
+}
+
+/** An effect of an audio strip. Its dials have the same names on every channel.
+ * Like in WaterfallSim, a program sets the dials it lists and leaves the others. */
+function stripShape(name: RackEffect, fields: readonly string[]): Omit<Shape, 'user'> {
+  const [skip] = deviceControls(name)
+  const strip = deviceKeys(channelIds[0]!) as Readonly<Record<string, Binding>>
+  const isDial = (key: string) => Object.hasOwn(strip, key)
+  const dials = fields.filter(key => key !== skip && isDial(key))
+  return {
+    skip,
+    ...(dials.length
+      ? { defaults: Object.fromEntries(dials.map(key => [key, bindingDefault(strip[key]!)])) }
+      : {}),
+    check(values) {
+      const patch = pick(anything(values), key => !isDial(key) || dials.includes(key))
+      // Studio's own reader knows the range of every dial.
+      const addresses = Object.keys(patch)
+        .filter(isDial)
+        .map(key => [strip[key]!, patch[key]] as const)
+      if (addresses.length)
+        readAppPatch(Object.fromEntries(addresses), new Set(addresses.map(([key]) => key)))
+      return patch
+    },
+  }
+}
+
+function shapeFor({ entry, settings }: TrackDevice): Shape {
+  const [bank, id = ''] = entry.key.split(/:(.*)/s)
+  const fields = Object.keys(settings!.read())
+  const music = (shape: Omit<Shape, 'user'>) => ({ ...shape, user: musicBank(entry.key, shape.check) })
+  if (bank === 'chain') {
+    if (isBasic(id)) return music(basicShape(id))
+    const model = deviceBank.get(id)
+    if (model)
+      return music({
+        defaults: defaultsFor(model),
+        skip: model.viewKey,
+        check: patch => patchFor(model, patch as Patch),
+      })
+  }
+  if (bank === 'strip') {
+    const shape = stripShape(id as RackEffect, fields)
+    if (id !== 'EQ') return music(shape)
+    // The file behind "My EQs".
+    return { ...shape, user: sharedBank(new AppPresetLibrary('mixer', undefined, { id, keys: eqFields })) }
+  }
+  // The sound windows of Studio, which WaterfallSim opens as apps.
+  const app = libraries.get((bank === 'studio' ? id : entry.key) as AppId)
+  if (app && fields.some(key => app.keys.has(key)))
+    return { check: values => pick(anything(values), key => fields.includes(key)), user: sharedBank(app) }
+  return music({ check: anything })
+}
+const shapes = new Map<string, Shape>()
+function shapeOf(device: TrackDevice) {
+  const { key } = device.entry
+  const shape = shapes.get(key) ?? shapeFor(device)
+  shapes.set(key, shape)
+  return shape
+}
+
+// Titlebars draw while the song plays. Read a bank again only when its text changed.
+const banks = new Map<
+  string,
+  { readonly factory: readonly Row[]; rows: readonly Row[]; text?: string | null }
+>()
+function bankOf({ entry, settings }: TrackDevice, { defaults, check }: Shape) {
+  const known = banks.get(entry.key)
+  if (known) return known
+  const authored: DeviceSettings['factory'] = settings!.factory
+  const named = authored.some(({ name }) => clean(name) === 'default')
+  const factory = [...(defaults && !named ? [{ name: 'Default', patch: defaults }] : []), ...authored].map(
+    ({ name, patch }) => ({ id: 'factory:' + name, name, bank: 'Factory' as const, patch: check(patch) }),
+  )
+  const bank = { factory, rows: factory }
+  banks.set(entry.key, bank)
+  return bank
+}
+
+/** The last program on each device, by entry key and then uid. Turning a knob edits that one. */
+const loaded = new Map<string, Map<string, string>>()
+/** For another song, or for one device that leaves its track. What comes next
+ * has its own settings, which are no edit of the last program here. */
+export function forgetPrograms(uid?: string) {
+  if (uid === undefined) loaded.clear()
+  else for (const last of loaded.values()) last.delete(uid)
+}
+
+/** The presets of one device: a locked Factory bank and a User bank that every
+ * tab shares. Reading never throws. An edit that cannot be kept throws an Error
+ * with a message to show. */
+export function programSource(device: TrackDevice): ProgramSource | undefined {
+  const { uid, entry, settings } = device
+  if (!settings) return
+  const shape = shapeOf(device)
+  const { skip, check, user } = shape
+  const bank = bankOf(device, shape)
+  const last = loaded.get(entry.key) ?? new Map<string, string>()
+  loaded.set(entry.key, last)
+  const rows = (): readonly Row[] => {
+    let text: string | null = null
+    try {
+      text = localStorage.getItem(user.key)
+    } catch {
+      // Blocked storage leaves the Factory bank.
+    }
+    if (bank.text === text) return bank.rows
+    let saved: Row[] = []
+    try {
+      if (text !== null)
+        saved = user
+          .read()
+          .map(({ name, values }) => ({ id: 'user:' + name, name, bank: 'User', patch: check(values) }))
+    } catch {
+      // One bad preset spoils the bank. Leave the file alone, as below.
+    }
+    bank.text = text
+    bank.rows = [...bank.factory, ...saved]
+    return bank.rows
+  }
+  const twin = (name: string, bank: Program['bank'] = 'User') =>
+    rows().find(row => row.bank === bank && clean(row.name) === clean(name))
+  const userRow = (id: string) => {
+    const row = rows().find(row => row.id === id)
+    if (!row) throw Error('This preset is gone.')
+    if (row.bank === 'Factory') throw Error('Factory presets are locked.')
+    return row
+  }
+  /** Never write over a bank that could not be read. */
+  const edit = (change: () => void) => {
+    let text: string | null
+    try {
+      text = localStorage.getItem(user.key)
+    } catch {
+      throw Error('Saved presets cannot be read.')
+    }
+    if (text !== null && text !== '[]' && !rows().some(row => row.bank === 'User'))
+      throw Error('Saved presets cannot be read.')
+    try {
+      change()
+    } catch (error) {
+      throw error instanceof DOMException ? Error('No room to save presets.') : error
+    }
+  }
+  const named = (name: string, change: () => void) => {
+    if (twin(name, 'Factory') && !twin(name)) throw Error('A factory preset has this name.')
+    edit(change)
+    const row = twin(name)
+    if (!row) throw Error('Could not save this preset.')
+    return row
+  }
+  return {
+    list: rows,
+    current() {
+      const list = rows()
+      const now: Values = settings.read()
+      const fits = ({ patch }: Row) =>
+        Object.keys(patch).every(field => field === skip || same(patch[field], now[field]))
+      // A program that sets only some dials cannot tell where the others came from.
+      const exact = (row: Row) =>
+        fits(row) && Object.keys(now).every(field => field === skip || same(row.patch[field], now[field]))
+      const chosen = list.find(({ id }) => id === last.get(uid))
+      // Two programs can hold the same settings. Prefer the one that was chosen, then a name of the user's own.
+      const match =
+        chosen && fits(chosen)
+          ? chosen
+          : (list.find(row => row.bank === 'User' && exact(row)) ??
+            list.find(exact) ??
+            (chosen ? undefined : list.find(fits)))
+      if (match) last.set(uid, match.id)
+      const row = match ?? chosen
+      return row ? { id: row.id, edited: !match } : { edited: false }
+    },
+    load(id) {
+      const row = rows().find(row => row.id === id)
+      if (!row) throw Error('This preset is gone.')
+      settings.write(structuredClone(row.patch) as Patch)
+      last.set(uid, id)
+    },
+    /** A name in the User bank is replaced. */
+    save(name) {
+      const values = check(settings.read())
+      const row = named(name, () => user.save(name, values, twin(name)?.name))
+      last.set(uid, row.id)
+      return row
+    },
+    rename(id, name) {
+      const { name: from } = userRow(id)
+      const row = named(name, () => user.rename(from, name))
+      for (const [other, program] of last) if (program === id) last.set(other, row.id)
+      return row
+    },
+    remove(id) {
+      const { name } = userRow(id)
+      edit(() => user.remove(name))
+    },
+  }
+}
+
+/** Load the next program in either direction. The list goes around. */
+export function stepProgram(source: ProgramSource, by: 1 | -1) {
+  const list = source.list()
+  const { id } = source.current()
+  const at = list.findIndex(program => program.id === id)
+  const next = list[at < 0 && by < 0 ? list.length - 1 : (at + by + list.length) % list.length]
+  if (next) source.load(next.id)
+}
+
+/** What a titlebar needs, in the shape rack-device takes it. */
+export interface ProgramView {
+  readonly program: DeviceProgram
+  readonly programs: readonly Program[]
+  readonly actions: readonly Action[]
+  step(by: 1 | -1): void
+  load(id: string): void
+  /** One of `actions`. The bar asks for the name when it needs one. */
+  act(id: string, bar: { askProgram(request: NameRequest): Promise<string | undefined> }): Promise<void>
+}
+
+/** Draws its host again when a bank changes, in this tab or another, and when
+ * the settings do. `changes` gives the target of the `change` event, such as
+ * the sequence. Leave it out if the host already follows that. */
+export class DevicePrograms implements ReactiveController {
+  private readonly banks = new Map<string, () => void>()
+  private readonly notices = new Map<string, { text: string; timer: ReturnType<typeof setTimeout> }>()
+  private target: EventTarget | undefined
+  private connected = false
+
+  constructor(
+    private readonly host: ReactiveControllerHost,
+    private readonly changes?: () => EventTarget | undefined,
+  ) {
+    host.addController(this)
+  }
+  hostConnected() {
+    this.connected = true
+    this.refresh()
+  }
+  hostUpdate() {
+    const target = this.connected ? this.changes?.() : undefined
+    if (target === this.target) return
+    this.target?.removeEventListener('change', this.refresh)
+    this.target = target
+    target?.addEventListener('change', this.refresh)
+  }
+  hostDisconnected() {
+    this.connected = false
+    this.target?.removeEventListener('change', this.refresh)
+    this.target = undefined
+    for (const stop of this.banks.values()) stop()
+    this.banks.clear()
+    for (const { timer } of this.notices.values()) clearTimeout(timer)
+    this.notices.clear()
+  }
+  private readonly refresh = () => this.host.requestUpdate()
+
+  /** A message in place of the name for a moment. */
+  private notify(uid: string, text?: string) {
+    clearTimeout(this.notices.get(uid)?.timer)
+    this.notices.delete(uid)
+    if (text && this.connected) {
+      const timer = setTimeout(() => this.notify(uid), 4000)
+      this.notices.set(uid, { text, timer })
+    }
+    this.refresh()
+  }
+
+  /** Call it from the host's render. Undefined when the device has nothing to store. */
+  view(device: TrackDevice): ProgramView | undefined {
+    const source = programSource(device)
+    if (!source) return
+    const { uid } = device
+    const { user } = shapeOf(device)
+    if (this.connected && !this.banks.has(user.key)) this.banks.set(user.key, user.watch(this.refresh))
+    const programs = source.list()
+    const { id, edited } = source.current()
+    const now = programs.find(program => program.id === id)
+    const attempt = (change: () => void) => {
+      try {
+        change()
+        this.notify(uid)
+      } catch (error) {
+        this.notify(uid, error instanceof Error ? error.message : 'Could not change this preset.')
+      }
+    }
+    const twin = (name: string) => source.list().find(program => clean(program.name) === clean(name))
+    const quoted = (verb: string) => `${verb} “${now?.name}”`
+    return {
+      program: { id, name: now?.name ?? 'Custom', edited, notice: this.notices.get(uid)?.text },
+      programs,
+      actions: [
+        { id: 'save', label: 'Save preset as…' },
+        ...(now?.bank === 'User'
+          ? [
+              ...(edited ? [{ id: 'replace', label: quoted('Replace') }] : []),
+              { id: 'rename', label: quoted('Rename') + '…' },
+              { id: 'delete', label: quoted('Delete') },
+            ]
+          : []),
+      ],
+      step: by => attempt(() => stepProgram(source, by)),
+      load: next => attempt(() => source.load(next)),
+      act: async (action, bar) => {
+        if (action === 'save') {
+          const name = await bar.askProgram({
+            label: 'Preset name',
+            placeholder: 'Name this preset',
+            limit: nameLimit,
+            check: draft => {
+              const bank = twin(draft)?.bank
+              return {
+                action: bank === 'User' ? 'Replace' : 'Save',
+                problem: bank === 'Factory' ? 'A factory preset has this name.' : undefined,
+              }
+            },
+          })
+          if (name) attempt(() => source.save(name))
+        } else if (now?.bank !== 'User') return
+        else if (action === 'replace') attempt(() => source.save(now.name))
+        else if (action === 'delete') attempt(() => source.remove(now.id))
+        else if (action === 'rename') {
+          const name = await bar.askProgram({
+            label: 'Preset name',
+            placeholder: now.name,
+            value: now.name,
+            limit: nameLimit,
+            check: draft => {
+              const other = twin(draft)
+              return {
+                action: 'Rename',
+                problem: other && other.id !== now.id ? 'Another preset has this name.' : undefined,
+              }
+            },
+          })
+          if (name) attempt(() => source.rename(now.id, name))
+        }
+      },
+    }
+  }
+}

@@ -21,7 +21,7 @@
 }
 .wide { flex: 1; }
 .key, action-menu::part(key) {
-  min-width: 34px;
+  min-width: var(--bar-key, 34px);
   min-height: 0;
   height: var(--bar);
   color: var(--key-ink);
@@ -50,6 +50,21 @@ face-picker { flex: 1; --option-size: 33px; --option-pad: 3px; --option-weight: 
 /* What opens has a field's colours, so its scrollbar goes with those and not with the window's. */
 face-picker, action-menu { scrollbar-color: color-mix(in srgb, var(--desk-field-ink, #d1f6f3) 45%, #0000) #0000; }
 form { margin: 0; }
+/* In the titlebar of a device a long name gives way to the word after it.
+   With no room for the word, the word turns into a lamp. */
+:host([relative]) { container: program-bar / inline-size; }
+:host([relative]) face-picker::part(note) { flex: none; }
+@container program-bar (width < 270px) {
+  :host([relative]) face-picker::part(note) {
+    width: 8px;
+    height: 8px;
+    font-size: 0;
+    opacity: 1;
+    border-radius: 50%;
+    background: currentColor;
+    forced-color-adjust: none;
+  }
+}
 input, .name, face-picker::part(trigger) {
   min-height: 0;
   height: var(--bar);
@@ -92,7 +107,7 @@ input::placeholder { color: inherit; opacity: .62; font-weight: 400; }
 @media (pointer: coarse), (max-width: 600px) {
   :host { --bar: 44px; }
   face-picker { --option-size: 46px; }
-  .key, action-menu::part(key) { min-width: 44px; }
+  .key, action-menu::part(key) { min-width: var(--bar-key, 44px); }
 }
 @media (forced-colors: active) {
   .unit { background: none; box-shadow: none; }
