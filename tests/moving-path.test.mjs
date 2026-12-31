@@ -843,6 +843,208 @@ test('nothing that turns with a band, or has yet to build up, leaves it too loud
   }
 })
 
+// An instantaneous switch ahead of a resonant cut would excite it on its
+// own. Play the gain targets sample by sample for these measurements.
+function fades(ctx) {
+  const make = ctx.createGain
+  ctx.createGain = () => {
+    const node = make(), events = []
+    function at(time) {
+      const last = events.findLast(event => event.time <= time)
+      return last ? last.to + (last.from - last.to) * Math.exp((last.time - time) / last.seconds) : node.gain.value
+    }
+    node.gain.setTargetAtTime = (to, time, seconds) => events.push({ to, from: at(time), time, seconds })
+    node.render = () => [node.arrive().map(x => x.map((value, i) => value * at(ctx.currentTime + i / rate)))]
+    return node
+  }
+}
+
+// Whole blocks of a continuous tone. A break between edits would start a
+// transient of its own, particularly below a steep cut.
+async function turnBeside(hz, from, dial, steps = 1, addBass = false) {
+  const settings = { ...outputEQDefaults, ...moving, audioEqCHz: 1000, audioEqCQ: 1, ...from }
+  const desk = studio(rate, biquad)
+  fades(desk.ctx)
+  delete desk.ctx.startRendering
+  const eq = createEqualizer(desk.ctx, 'audio')
+  const end = { ...settings, [dial]: 6 }
+  designMoving(eqPlan('audio', end), rate)
+  eq.update(addBass ? { ...settings, audioEqBGain: 0 } : settings)
+  await eq.ready
+  const frames = 6 * 128, first = 150 * 128, x = sine((first + steps * frames) / rate, .1, hz)
+  const play = (at, count) => {
+    const part = x.subarray(at, at + count)
+    return desk.play(eq.input, eq.output, [part, part])[0]
+  }
+  if (addBass) {
+    play(0, first)
+    eq.update(settings)
+  }
+  const before = level(play(0, first), hz, .3) - db(.1), out = new Float32Array(frames * steps)
+  for (let i = 0; i < steps; i++) {
+    eq.update({ ...settings, [dial]: settings[dial] + (6 - settings[dial]) * (i + 1) / steps })
+    out.set(play(first + frames * i, frames), frames * i)
+  }
+  eq.disconnect()
+  assert.ok(desk.created.every(node => node.sent.filter(value => value === 'close').length === 1))
+  return { before, out }
+}
+
+test('a narrow bass boost holds its note while the gain of a moving band turns', async () => {
+  for (const audioEqEngine of [0, 1, 5]) for (const addBass of [false, true]) {
+    const boost = { audioEqEngine, audioEqBHz: 50, audioEqBQ: 4, audioEqBGain: 9, audioEqCGain: addBass ? 1 : 0 }
+    const { before, out } = await turnBeside(50, boost, 'audioEqCGain', 25, addBass)
+    assert.ok(Math.abs(before - 9) < .1)
+    for (let i = 0; i < 20; i++) {
+      const heard = level(out, 50, i / 50, .02) - db(.1)
+      assert.ok(Math.abs(heard - before) < .15, audioEqEngine + ' played ' + heard + ' dB')
+    }
+  }
+})
+
+test('a 48 dB low cut stays shut while a treble dial turns', async () => {
+  for (const audioEqEngine of [0, 1, 5]) {
+    const cut = { audioEqEngine, audioEqAType: 7, audioEqAHz: 30, audioEqAQ: 1 }
+    for (const dial of ['audioEqCGain', 'audioEqFGain']) {
+      const { before, out } = await turnBeside(20, cut, dial, 25)
+      assert.ok(before < -27)
+      const peak = db(Math.max(...out.map(Math.abs)) / .1)
+      assert.ok(peak < before + .3, [audioEqEngine, dial, peak].join(' '))
+    }
+  }
+})
+
+test('a worklet connected two blocks late takes the history at its first input', async () => {
+  const settings = {
+    ...outputEQDefaults, ...moving, audioEqEngine: 1, audioEqAType: 7, audioEqAHz: 30, audioEqAQ: 1,
+    audioEqCHz: 1000, audioEqCQ: 1,
+  }
+  const next = { ...settings, audioEqCGain: 6 }, x = sine(.4, .1, 20)
+  designMoving(eqPlan('audio', next), rate)
+  for (const reverse of [false, true]) {
+    const { ctx, play, created } = studio(rate, biquad)
+    delete ctx.startRendering
+    const eq = createEqualizer(ctx, 'audio')
+    eq.update(settings)
+    await eq.ready
+    play(eq.input, eq.output, [x, x])
+    eq.update(next)
+    // Either processor may get the first turn at a block. The new one
+    // can be idle, or already running without a connection to its input.
+    if (reverse) eq.output.edges.reverse()
+    const bank = created.at(-1).processor, run = bank.process.bind(bank)
+    let missed = 2
+    bank.process = (input, output) => missed-- > 0 ? reverse || run([[]], output) : run(input, output)
+    const [out] = play(eq.input, eq.output, [x, x])
+    assert.ok(db(Math.max(...out.map(Math.abs)) / .1) < -27)
+    eq.disconnect()
+  }
+})
+
+test('a replacement spectral processor feeds the bass cut while its buffer fills', async () => {
+  const settings = {
+    ...outputEQDefaults, ...moving, audioEqEngine: 1, audioEqAType: 7, audioEqAHz: 30, audioEqAQ: 1,
+    audioEqCHz: 1000, audioEqCQ: 1, audioEqCSpectral: 1,
+  }
+  const { eq, hear, created } = await opened(settings), x = sine(.4, .1, 20)
+  hear([x, x])
+  eq.update({ ...settings, audioEqCGain: 6 })
+  const [out] = hear([x, x])
+  assert.ok(db(Math.max(...out.map(Math.abs)) / .1) < -27)
+  eq.disconnect()
+  assert.ok(created.every(node => node.sent.includes('close') && !node.edges.length))
+})
+
+test('a dial does not wait for an unchanged resonant cut or narrow boost', async () => {
+  const boost = { audioEqBHz: 50, audioEqBQ: 4, audioEqBGain: 9 }
+  const cut = { audioEqAType: 7, audioEqAHz: 80, audioEqAQ: 3, audioEqBHz: 90, audioEqBQ: 2, audioEqBGain: 9 }
+  for (const audioEqEngine of [0, 1, 5]) for (const other of [boost, cut]) {
+    for (const dial of ['audioEqCGain', 'audioEqDGain']) {
+      const { before, out } = await turnBeside(1000, { audioEqEngine, audioEqDHz: 1000, ...other }, dial)
+      const heard = level(out, 1000, .014, .002) - db(.1)
+      assert.ok(heard > before + 2, [audioEqEngine, dial, heard].join(' '))
+    }
+  }
+})
+
+test('removing a boost leaves no surplus energy in a cut at the same pitch', async () => {
+  // Keeping the registers of the cut after removing its input boost let
+  // the stored note out 16 dB louder than either setting.
+  const x = sine(.8, .05, 50)
+  for (const audioEqEngine of [0, 1, 5]) {
+    const settings = {
+      ...outputEQDefaults, ...moving, audioEqEngine, audioEqCHz: 50, audioEqCQ: 1, audioEqCGain: 24,
+      audioEqEHz: 50, audioEqEQ: 20, audioEqEGain: -24,
+    }
+    const { eq, hear } = await opened(settings)
+    const [before] = hear([x, x])
+    eq.update({ ...settings, audioEqCGain: 0 })
+    const [after] = hear([x, x])
+    const over = db(Math.max(...after.map(Math.abs))) - level(before, 50, .7)
+    assert.ok(over < .5, audioEqEngine + ' rose by ' + over + ' dB')
+    assert.ok(Math.abs(level(after, 50, .7) - db(.05) + 24) < .1)
+    eq.disconnect()
+  }
+})
+
+test('both lanes survive undo and release every connection after the last fade', async () => {
+  for (const [engine, mode, extra] of [[0, 1, {}], [0, 2, { audioEqCSpectral: 1 }], [1, 2, { audioEqOversample: 1 }], [9, 1, { audioEqCSpectral: 1 }]]) {
+    const { ctx, play, created } = studio(rate, biquad), nodes = []
+    delete ctx.startRendering
+    for (const key of Object.keys(ctx).filter(key => key.startsWith('create') && key !== 'createBuffer')) {
+      const make = ctx[key]
+      ctx[key] = (...args) => {
+        const node = make(...args)
+        nodes.push(node)
+        return node
+      }
+    }
+    const settings = {
+      ...base, ...moving, audioEqEngine: engine, audioEqMode: mode, audioEqMix: 70, audioEqTrim: -2, audioEqLowCut: 30,
+      audioEqSideBHz: 50, audioEqSideBQ: 4, audioEqSideBGain: 9, audioEqSideCHz: 1000, audioEqSideCGain: -2, ...extra,
+    }
+    const eq = createEqualizer(ctx, 'audio'), x = sine(.32, .1, 1000)
+    const hear = (sound = x) => play(eq.input, eq.output, [mode === 1 ? sound.map(v => -v) : new Float32Array(sound.length), sound])
+    const next = { ...settings, audioEqCGain: 4, audioEqSideCGain: 3 }
+    for (const s of [settings, next]) designMoving(eqPlan('audio', s), rate)
+    eq.update(settings)
+    await eq.ready
+    hear()
+    // First set a target on the old path. Undo has to revoke any new
+    // target on its shared return, including one scheduled for later.
+    eq.update({ ...settings, audioEqTrim: -3 })
+    hear(x.subarray(0, 7680))
+    eq.update(settings)
+    const before = hear(x.subarray(0, 7680))[1]
+    eq.update(next)
+    hear(x.subarray(0, 128))
+    eq.update({ ...next, audioEqMix: 25, audioEqTrim: -9 })
+    hear(x.subarray(0, 128))
+    eq.update(settings)
+    const restored = hear(x.subarray(0, 7680))[1]
+    assert.ok(Math.abs(level(restored, 1000, .1, .05) - level(before, 1000, .1, .05)) < .05)
+    eq.update(next)
+    hear(x.subarray(0, 768))
+    const final = { ...next, audioEqMix: 55, audioEqTrim: -4 }
+    eq.update(final)
+    const [left, right] = hear()
+    assert.equal(Math.round(eq.seconds * rate), eqDelay(eqPlan('audio', final), rate))
+    assert.ok(Math.abs(level(right, 1000, .21) - db(.1) - eqCurve('audio', final, [1000], rate, 1)[0]) < .1)
+    assert.ok(left.every((v, i) => Math.abs(v + (mode === 1 ? right[i] : 0)) < 1e-6))
+    const live = new Set()
+    function visit(node) {
+      if (live.has(node)) return
+      live.add(node)
+      for (const [from] of node.edges) visit(from)
+    }
+    visit(eq.output)
+    for (const node of [...nodes, ...created]) if (!live.has(node)) assert.equal(node.edges.length, 0)
+    eq.disconnect()
+    for (const node of [...nodes, ...created, ctx.destination]) assert.equal(node.edges.length, 0)
+    assert.ok(created.every(node => node.sent.filter(value => value === 'close').length === 1))
+  }
+})
+
 test('a dial beside a low cut is heard at once', async () => {
   // Each step waited until the cut had shut out the last of a bass that is hardly there. The sound came half a second late.
   const lowCuts = filterChoices.flatMap(([name], i) => name.startsWith('Low cut') ? [i] : [])

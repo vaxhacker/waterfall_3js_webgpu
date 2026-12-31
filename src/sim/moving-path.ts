@@ -1,12 +1,12 @@
 import { dynamicProcessor, dynamicSource, dynamicTable, sectionTerms, type DynamicBand, type DynamicReading, type DynamicSetup, type DynamicTable } from '@waterfallsim/sdk/audio/dynamic-eq'
-import { masterCoefficients } from '@waterfallsim/sdk/audio/mastering'
+import { doubleRateOutput, masterCoefficients, masterCorrection, naturalEngine, type Biquad } from '@waterfallsim/sdk/audio/mastering'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { movingTerms } from '@waterfallsim/sdk/audio/section-fit'
 import { spectralDelay, spectralProcessor, spectralSource, type SpectralBand } from '@waterfallsim/sdk/audio/spectral-eq'
 import { bands as places, movingSections, spectralShape, type eqPlan, type MovingBand } from '@waterfallsim/sdk/audio/eq/bands'
 
 type Plan = ReturnType<typeof eqPlan>
-const installs = { whole: audioModule(dynamicSource), spectral: audioModule(spectralSource) }
+const installs = { whole: audioModule(() => dynamicSource() + cascadeSource()), spectral: audioModule(spectralSource) }
 const installed = { whole: new WeakSet<BaseAudioContext>(), spectral: new WeakSet<BaseAudioContext>() }
 type Kind = keyof typeof installs
 
@@ -235,6 +235,144 @@ export function movingPath(
         port.postMessage('close')
         port.close()
       }
+    },
+  }
+}
+
+const cascadeProcessor = 'cascade-moving-iir'
+type Coefficients = Biquad
+type Registers = { u: number; v: number; beforeU: number; beforeV: number }
+
+/** As in the mastering processor, keep both phases and every intermediate
+ * sample in double precision. Each ear owns its copy, even during the fade. */
+function cascadeChannel(sections: Coefficients[], take: number) {
+  const state = sections.map(([b0, b1, b2, , a1, a2]) => ({ b0, b1, b2, a1, a2, u: 0, v: 0, beforeU: 0, beforeV: 0 }))
+  let ringing = false, at = -1
+  const block = new Float64Array(256)
+  function run(
+    time: number, input: Float32Array | undefined, even: Float32Array,
+    odd?: Float32Array, past?: { at: number; state: Registers[] },
+  ) {
+    // Connecting the graph can take a block. Take the history at the first
+    // input, even when the old processor ran first in this same block.
+    if (past) for (let i = 0; i < take; i++) {
+      const stage = state[i]!, old = past.state[i]!
+      stage.u = past.at === time ? old.beforeU : old.u
+      stage.v = past.at === time ? old.beforeV : old.v
+      if (stage.u || stage.v) ringing = true
+    }
+    // A connected strip can send silence for the whole song.
+    if (!ringing) {
+      if (!input) return
+      let i = 0
+      while (i < input.length && !input[i]) i++
+      if (i === input.length) return
+    }
+    at = time
+    for (let start = 0; start < even.length; start += 128) {
+      const end = Math.min(start + 128, even.length)
+      let length = 0
+      for (let i = start; i < end; i++) {
+        const x = input?.[i] ?? 0
+        block[length++] = Number.isFinite(x) ? x : 0
+        if (odd) block[length++] = 0
+      }
+      ringing = false
+      for (let i = 0; i < state.length; i++) {
+        const stage = state[i]!
+        const { b0, b1, b2, a1, a2 } = stage
+        let { u, v } = stage
+        if (!start) {
+          stage.beforeU = u
+          stage.beforeV = v
+        }
+        for (let k = 0; k < length; k++) {
+          const x = block[k]!, y = b0 * x + u
+          u = b1 * x - a1 * y + v
+          v = b2 * x - a2 * y
+          block[k] = y
+        }
+        stage.u = Math.abs(u) < 1e-30 ? 0 : u
+        stage.v = Math.abs(v) < 1e-30 ? 0 : v
+        if (stage.u || stage.v) ringing = true
+      }
+      let at = 0
+      for (let i = start; i < end; i++) {
+        even[i] = block[at++]!
+        if (odd) odd[i] = block[at++]!
+      }
+    }
+  }
+  return { state, run, get at() { return at } }
+}
+
+function cascadeSource() {
+  return `
+  const channel = ${cascadeChannel.toString()}
+  const cascades = new Map()
+  registerProcessor('${cascadeProcessor}', class extends AudioWorkletProcessor {
+    constructor({processorOptions}) {
+      super()
+      const { id, after, sections, take, channels } = processorOptions
+      this.after = take ? after : undefined
+      this.channels = Array.from({length: channels}, () => channel(sections, take))
+      cascades.set(id, this.channels)
+      this.open = true
+      this.port.onmessage = ({data}) => {
+        if (data === 'close') {
+          cascades.delete(id)
+          this.open = false
+        }
+      }
+    }
+    process(inputs, outputs) {
+      if (!this.open) return false
+      const past = this.after && cascades.get(this.after)
+      for (let i = 0; i < this.channels.length; i++)
+        this.channels[i].run(currentTime, inputs[0][i], outputs[0][i], outputs[1]?.[i], past?.[i])
+      if (inputs[0].length || !past) this.after = undefined
+      return true
+    }
+  })`
+}
+
+/** Only recursive sections have registers to pass on. The single correction
+ * or halfband filter still belongs to the whole lane, as does its delay. */
+export function movingCascade(
+  source: AudioNode, bank: Plan['common'], sections: Coefficients[], plan: Plan, channels: number, nodes: AudioNode[], take: number, after?: number,
+) {
+  const ctx = source.context, rate = ctx.sampleRate, id = ++paths
+  const processor = new AudioWorkletNode(ctx, cascadeProcessor, {
+    processorOptions: { id, after, sections, take, channels },
+    numberOfOutputs: plan.oversample ? 2 : 1,
+    outputChannelCount: plan.oversample ? [channels, channels] : [channels],
+    channelCount: channels, channelCountMode: 'explicit',
+  })
+  nodes.push(processor)
+  source.connect(processor)
+  function convolve(taps: Float32Array, output = 0) {
+    const node = ctx.createConvolver(), buffer = ctx.createBuffer(1, taps.length, rate)
+    buffer.getChannelData(0).set(taps)
+    node.normalize = false
+    node.buffer = buffer
+    node.channelCountMode = 'explicit'
+    node.channelCount = channels
+    nodes.push(node)
+    return processor.connect(node, output)
+  }
+  let end: AudioNode = processor
+  if (plan.oversample) {
+    const { even, odd } = doubleRateOutput(rate)
+    end = ctx.createGain()
+    nodes.push(end)
+    convolve(even).connect(end)
+    convolve(odd, 1).connect(end)
+  } else if (plan.engine === naturalEngine) end = convolve(masterCorrection(bank, rate, sections))
+  return {
+    id, end, update() {},
+    close() {
+      processor.port.postMessage('close')
+      processor.port.close()
     },
   }
 }
