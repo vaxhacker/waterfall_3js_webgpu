@@ -306,6 +306,25 @@ export function midiProcessor(chain: MidiChain, seconds: number) {
   }
 }
 
+/** The notes of the whole song that lie outside of the bars chosen for a file, on the clock
+ * of the file. Timing can move them into those bars, a late one from before them or an early
+ * one from after them. `notes` count from the start of the song. All in sixteenths. */
+export function aroundBars<T extends Hit>(
+  { part, length, bars = 1 }: Pick<Score, 'part' | 'length' | 'bars'>,
+  notes: readonly T[] = [],
+): T[] {
+  if (!part) return []
+  const bar = length / bars
+  const first = part.first % part.cycle
+  // Bars that run on past the end of the song end in a later round of it.
+  const round = Math.floor((first + bars - 1) / part.cycle) * part.cycle
+  const moved = (by: number) => notes.map(hit => ({ ...hit, at: hit.at + by * bar }))
+  return [
+    ...moved(-first).filter(hit => hit.at < -1e-9),
+    ...moved(round - first).filter(hit => hit.at > length - 1e-9),
+  ]
+}
+
 /** Change the notes of a score one by one, on the clock of the song. In a file of chosen
  * bars a key can go on after the last of them, and only the end of the song cuts it here.
  * `make` gets the length of the song in seconds. */
@@ -324,8 +343,8 @@ export function onSong(
     const out = process({ ...hit, start: Math.max(0, hit.start - from), end: hit.end - from })
     if (!out) return
     const start = from + out.start
-    // One that is early for the first bar is down already when that begins, see Score.held.
-    if (start < -1e-9 || start >= seconds) return
+    // Another stage can still bring this one back. It finds it in the song, see aroundBars.
+    if (start < -1e-9 || start > seconds - 1e-9) return
     return { ...out, start: Math.max(0, start), end: from + out.end }
   }
 }
@@ -358,21 +377,25 @@ export function chainInputs(chain: MidiChain, song: Score) {
 export function processChain(chain: MidiChain, source: Score, before?: string): Score {
   const tick = 15 / source.tempo
   const { part } = source
-  let score = { ...source, notes: [...source.notes].sort((a, b) => a.at - b.at) } as Score
+  const bar = source.length / (source.bars ?? 1)
+  // Seconds do not always divide into whole sixteenths. In a file of chosen bars the song can
+  // begin again on any bar line, and a device drops a note that lies a hair before its start.
+  const onLine = (at: number) => {
+    const line = Math.round(at / bar) * bar
+    return part && Math.abs(at - line) < 1e-9 ? line : at
+  }
+  const notes = source.notes.map(hit => ({ ...hit, at: onLine(hit.at) }))
+  let score = { ...source, notes: notes.sort((a, b) => a.at - b.at) } as Score
   for (const id of chain.order) {
+    const around = aroundBars(source, part?.song?.[id])
     // The keys that are down when the chosen bars begin, as this device has them in the song.
-    const inputs = part?.song?.[id]
-    if (part && inputs) {
-      const from = (part.first * source.length) / (source.bars ?? 1)
-      const held = inputs.map(h => ({ ...h, at: h.at - from }))
-      score = { ...score, held: held.filter(h => h.at < -1e-9 && h.at + h.length > 1e-9) }
-    }
+    if (part) score = { ...score, held: around.filter(h => h.at < -1e-9 && h.at + h.length > 1e-9) }
     if (id === before) break
     if (chain.bypassed.includes(id)) continue
     if (isBasic(id)) {
       const run = onSong(source, seconds => midiProcessor({ ...chain, order: [id] }, seconds))
       const next: Hit[] = []
-      for (const h of score.notes) {
+      for (const h of [...score.notes, ...around]) {
         const hit = run({
           start: h.at * tick,
           end: (h.at + h.length) * tick,
@@ -382,13 +405,13 @@ export function processChain(chain: MidiChain, source: Score, before?: string): 
         if (hit)
           next.push({
             ...h,
-            at: hit.start / tick,
+            at: onLine(hit.start / tick),
             length: (hit.end - hit.start) / tick,
             note: hit.note,
             velocity: hit.velocity,
           })
       }
-      score = { ...score, notes: next }
+      score = { ...score, notes: next.sort((a, b) => a.at - b.at) }
     } else {
       const d = deviceBank.get(id)!
       score = processDevice(d, chain.patches?.[id] ?? defaultsFor(d), score)
