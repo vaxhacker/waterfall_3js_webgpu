@@ -278,10 +278,18 @@ export class DuetDesktop extends LitElement {
     return this.desktop.open(id, ready)
   }
 
-  private toggleDesktop() {
+  private async toggleDesktop() {
     this.cleared = !this.cleared
     this.requestUpdate()
-    if (!this.cleared && this.desktop.active) void this.desktop.open(this.desktop.active)
+    if (this.cleared || !this.desktop.active) return
+    // Revealing the desktop preserves folded windows. Only an explicit
+    // launch should expand the front panel.
+    const front = this.desktop.active
+    await this.updateComplete
+    if (!this.cleared && this.isConnected && this.desktop.active === front)
+      this.renderRoot.querySelector<import('@waterfallsim/studio/ui/desktop-window').DesktopWindow>(
+        'desktop-window[front]',
+      )?.focusHandle()
   }
 
   protected override render() {

@@ -250,6 +250,10 @@ export class MusicTrackChain extends SequencePanel {
    * narrow view the others fold, except the ones a person opened, so the chain
    * stays short. */
   private notice() {
+    // Only the view drawing this stack knows how much room it has.
+    // Neither a single editor nor the old mixer's Show window button
+    // should consume the addition before the detached chain sees it.
+    if (this.only !== undefined || (!this.windowed && this.windows?.isOut(this.place))) return
     const { folded, kept, seen } = viewsOf(this.project)
     const uids = this.devices.map(viewKey)
     const known = seen.get(this.place)
