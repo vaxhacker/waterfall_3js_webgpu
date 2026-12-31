@@ -1040,7 +1040,6 @@ export class MusicTransport extends EventTarget {
       this.prepareRecall()
       this.rack?.pump(audio.context.currentTime)
     }
-    this.voices?.schedule()
     const now = audio.context.currentTime
     this.project.update(t, Math.max(0, now - this.previous))
     this.previous = now
@@ -1511,7 +1510,7 @@ async function render(
   const allocation = (sure: number) =>
     frames + (wrap ? Math.ceil(Math.max(longestTail, sure + 15) * rate) : 0)
   async function mixPass(
-    parts: ReturnType<typeof renderParts>,
+    parts: ReturnType<typeof gatherParts>,
     pass: Pass,
     printed: ReadonlySet<Bus> | undefined,
     sure: number,

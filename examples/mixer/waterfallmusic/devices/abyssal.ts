@@ -131,7 +131,7 @@ const driftOptions = [
   'Fine A + B',
   'Fine A + fine B',
 ]
-const driftRoutes = [
+const driftRoutes: readonly (readonly [number, number])[] = [
   [0, 0],
   [1, 0],
   [0, 1],
@@ -141,7 +141,7 @@ const driftRoutes = [
   [1, 2],
   [2, 1],
   [2, 2],
-] as const
+]
 
 /** Where a drift fader puts the pitch, in octaves. The smooth range covers one
  * octave either way, the other four in whole semitones. */
@@ -3393,7 +3393,6 @@ function motionEditor(s: Face): ReturnType<Face['html']> {
   const { html, svg, patch: p } = s
   const i = p.lane!
   const name = laneName(p, i)
-  const len = 'len' + i
   const idle = laneIdle(p, i)
   const length = motionLength(p, i)
   const key = 'g' + i + '_'
