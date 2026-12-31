@@ -673,3 +673,21 @@ test('Stir all replaces all 64 bars in one edit and one Undo restores just that 
   ui.paint({ pitch1: 99 })
   assert.ok(ui.button('Undo').disabled, 'a later drawing edit invalidates Undo')
 })
+
+test('Phase Well repeats a sound that starts later than its bar', () => {
+  // All delays at their longest, 2.2 seconds, against a bar of 0.8 seconds at 300 BPM.
+  const patch = patchFor(well, { ...startFor(well), ...row('time', 100), repeats: 1 })
+  assert.ok(well.settles(patch) > 2.197)
+  const bar = () => ({
+    ...frame(),
+    tempo: 300,
+    left: new Float32Array(0.8 * rate),
+    right: new Float32Array(0.8 * rate),
+  })
+  const first = bar()
+  const repeat = bar()
+  renderOn(well, patch, repeat, first, well.carries(patch))
+  const level = x => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length)
+  assert.ok(level(repeat.left) > 0.01 && level(repeat.right) > 0.01, 'level ' + level(repeat.left))
+  assert.equal(level(first.left.subarray(0, 0.5 * rate)), 0)
+})

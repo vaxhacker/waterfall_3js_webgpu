@@ -1237,6 +1237,12 @@ export const device: Device = {
   cycle: soundBars,
   // A fifth of a second gives the slower loops room to overlap.
   carries: p => (p.repeats ? 0.2 : 0),
+  // The latest first tap, with room for a reference pitch down to 293 Hz.
+  settles: p => {
+    let late = 0
+    for (let v = 1; v <= 8; v++) if (p['amp' + v]) late = Math.max(late, tapTime(p, v, 440))
+    return 1.5 * late
+  },
   presets: [
     ...programs.map(({ name, patch }) => ({ name, patch: { ...patch, repeats: 1 } })),
     ...twinPrograms,
