@@ -287,7 +287,13 @@ export async function studioAutomationChecks(browser,folder) {
     for(const {source} of edits) assert.ok(links.items.some(row=>row.source===source))
     const apps=await run('list_apps')
     assert.ok(apps.some(a=>a.id==='script'))
-    for(const id of ['clips','eq','history']) {
+    // The global branching history has its own window, independent of Duet.
+    assert.ok(apps.some(a=>a.id==='history'))
+    assert.ok((await run('find_commands',{search:'@open.history'})).count>0)
+    assert.deepEqual(await run('set_app',{id:'history',open:true}),{id:'history',open:true})
+    await page.locator('#desktop-history music-history').waitFor()
+    assert.deepEqual(await run('set_app',{id:'history',open:false}),{id:'history',open:false})
+    for(const id of ['clips','eq']) {
       assert.ok(!apps.some(a=>a.id===id),id)
       assert.equal((await run('find_commands',{search:'@open.'+id})).count,0)
       assert.ok((await request('set_app',{id,open:true})).error)
