@@ -12,6 +12,9 @@ export interface Dial {
   choices?: string[]
   /** Stored state that the instrument face normally edits directly. */
   advanced?: boolean
+  /** Newer than 1.28. A song leaves it out at `value`, which means the sound of
+   * before. So older songs open, and stay as they are when saved again. */
+  added?: true
   /** Values the panel never offers. A saved one reads as the minimum, Off. */
   reserved?: readonly number[]
 }
@@ -26,8 +29,9 @@ export function openValue({ reserved = [] }: Dial, value: number, from: number) 
 /** How many bars a pattern plays before it repeats. The same dial on every
  * device that can run past a bar. Older songs have none and repeat each bar. */
 export const patternRun: Dial = {
-  key: 'run',
+  key: 'repeats',
   label: 'Repeats',
+  added: true,
   min: 0,
   max: 4,
   step: 1,
@@ -41,8 +45,8 @@ export const soundRun: Dial = {
   max: 5,
   choices: ['Restart', '1 bar', '2 bars', '4 bars', '8 bars', '16 bars'],
 }
-export const patternBars = (p: Patch) => 2 ** (p.run ?? 0)
-export const soundBars = (p: Patch) => (p.run ? 2 ** (p.run - 1) : 1)
+export const patternBars = (p: Patch) => 2 ** (p.repeats ?? 0)
+export const soundBars = (p: Patch) => (p.repeats ? 2 ** (p.repeats - 1) : 1)
 
 /** Notes are paired and expressed in sixteenths from the start of the loop. */
 export interface Hit {
