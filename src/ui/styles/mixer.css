@@ -278,7 +278,6 @@ button:enabled:hover { border-color: var(--aqua); }
 /* User-defined names can be 32 characters without spaces. */
 .audio-actions button, .audio-actions ~ .channel-heading button { overflow-wrap: anywhere; }
 .console:has(mix-strip[data-io]) ~ .rack .chain-title { overflow-wrap: anywhere; }
-.print summary { padding: 8px; cursor: pointer; }
 .editor > :is(rack-device + rack-device, mix-strip + rack-device, .channel-heading) {
   margin-block-start: 10px;
 }

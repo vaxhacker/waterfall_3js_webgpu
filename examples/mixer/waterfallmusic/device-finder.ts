@@ -233,8 +233,8 @@ function ranking(text: string, devices: readonly IndexedDevice[]) {
   }
 }
 
-/** What the picker is asked to show. A place is `all`, `favorites`, `recent`,
- * a kind, or a kind and folder. */
+/** What the picker is asked to show. A place is `all`, `favorites`, a kind, or
+ * a kind and folder. */
 export interface DeviceLook {
   readonly query: string
   readonly tags: ReadonlySet<string>
@@ -242,13 +242,9 @@ export interface DeviceLook {
 }
 export interface DeviceLists {
   readonly favorites: ReadonlySet<string>
-  /** Latest first. */
-  readonly recent: readonly string[]
 }
 export interface FoundDevices {
   readonly rows: readonly CatalogEntry[]
-  /** How many devices each place holds for this search and these tags. */
-  readonly counts: ReadonlyMap<string, number>
   /** How many rows each tag would leave. */
   readonly tags: ReadonlyMap<string, number>
   /** Nothing is spelled that way, so these are the closest. */
@@ -260,7 +256,7 @@ export interface FoundDevices {
 export function findDevices(
   devices: readonly IndexedDevice[],
   { query, tags, place }: DeviceLook,
-  { favorites, recent }: DeviceLists,
+  { favorites }: DeviceLists,
   presets?: PresetFinder,
 ): FoundDevices {
   const text = query.trim()
@@ -294,22 +290,17 @@ export function findDevices(
     kind,
     kind + '/' + folder,
     ...(favorites.has(key) ? ['favorites'] : []),
-    ...(recent.includes(key) ? ['recent'] : []),
   ]
-  const counts = new Map<string, number>()
   const open = new Map<string, number>()
   const rows: CatalogEntry[] = []
   const add = (map: Map<string, number>, id: string) => map.set(id, (map.get(id) ?? 0) + 1)
   for (const { entry } of matches) {
     if (![...tags].every(tag => entry.tags.includes(tag))) continue
-    const at = places(entry)
-    for (const id of at) add(counts, id)
-    if (!at.includes(place)) continue
+    if (!places(entry).includes(place)) continue
     rows.push(entry)
     for (const tag of new Set(entry.tags)) add(open, tag)
   }
-  if (place === 'recent' && !text) rows.sort((a, b) => recent.indexOf(a.key) - recent.indexOf(b.key))
-  return { rows, counts, tags: open, near, presets: carried }
+  return { rows, tags: open, near, presets: carried }
 }
 
 /** The tags to start with. The others come after them. */
@@ -400,15 +391,13 @@ export function presetFinder(
 }
 
 const storageKey = 'waterfallmusic.picker.v1'
-const recentLimit = 12
 const strings = (value: unknown) =>
   Array.isArray(value) ? [...new Set(value.filter((id): id is string => typeof id === 'string'))] : []
 
-/** Favorites and Recent. They outlast the page when storage works and last
- * until it closes when it does not. */
+/** Favorites. They outlast the page when storage works and last until it closes
+ * when it does not. */
 export class DeviceShelf implements DeviceLists {
   favorites: ReadonlySet<string> = new Set()
-  recent: readonly string[] = []
   private kept = true
   constructor(
     private readonly storage: () => Pick<Storage, 'getItem' | 'setItem'> = () => window.localStorage,
@@ -420,17 +409,13 @@ export class DeviceShelf implements DeviceLists {
     try {
       const saved = JSON.parse(this.storage().getItem(storageKey) ?? '{}')
       this.favorites = new Set(strings(saved?.favorites))
-      this.recent = strings(saved?.recent).slice(0, recentLimit)
     } catch {
       // Private browsing or a damaged entry. Go on with what is here.
     }
   }
   private write() {
     try {
-      this.storage().setItem(
-        storageKey,
-        JSON.stringify({ favorites: [...this.favorites], recent: this.recent }),
-      )
+      this.storage().setItem(storageKey, JSON.stringify({ favorites: [...this.favorites] }))
     } catch {
       this.kept = false
     }
@@ -441,11 +426,6 @@ export class DeviceShelf implements DeviceLists {
     if (on) next.add(key)
     else next.delete(key)
     this.favorites = next
-    this.write()
-  }
-  use(key: string) {
-    this.read()
-    this.recent = [key, ...this.recent.filter(id => id !== key)].slice(0, recentLimit)
     this.write()
   }
 }

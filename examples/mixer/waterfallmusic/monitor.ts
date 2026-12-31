@@ -1,22 +1,18 @@
-import { rowMenu } from '@waterfallmusic/sdk/choice'
 import { html, css, LitElement, type PropertyValues, type ReactiveControllerHost } from 'lit'
-import '@waterfallmusic/sdk/dropdown'
 import { lowestA, highestA, standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import { deckLoudness } from '@waterfallsim/studio/scene/deck-level'
 import { defaults } from '@waterfallsim/studio/scene/settings'
 import { peakDb, sampleTogether, VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import type { OrbBar } from '@waterfallmusic/sdk/orb-bar'
 import { mark } from '@waterfallmusic/sdk/pen-marks'
-import type { PlaceField } from '@waterfallmusic/sdk/place-field'
 import type { SlideDigits } from '@waterfallmusic/sdk/slide-digits'
 import type { SongSlider, BeatRange } from '@waterfallmusic/sdk/song-slider'
 import type { StreamFader } from '@waterfallmusic/sdk/stream-fader'
-import { beatSteps, beatUnits, mostBeats } from '@waterfallmusic/sdk/time-signature'
+import { beatSteps, placeAt } from '@waterfallmusic/sdk/time-signature'
 import type { WaterOrb } from '@waterfallmusic/sdk/water-orb'
 import type { DragNumber } from '@waterfallmusic/sdk/drag-number'
 import '@waterfallmusic/sdk/drag-number'
 import '@waterfallmusic/sdk/orb-bar'
-import '@waterfallmusic/sdk/place-field'
 import '@waterfallmusic/sdk/slide-digits'
 import '@waterfallmusic/sdk/soft-key'
 import '@waterfallmusic/sdk/song-slider'
@@ -38,14 +34,12 @@ export function bindTransportDisplay(
     clock?.removeEventListener('change', refresh)
     clock?.project.removeEventListener('change', refresh)
     clock?.project.removeEventListener('audio-name', refresh)
-    clock?.project.sequence.removeEventListener('signature', refresh)
     clock?.project.sequence.removeEventListener('channel-name', refresh)
     clock = next
     clock?.addEventListener('tick', paint)
     clock?.addEventListener('change', refresh)
     clock?.project.addEventListener('change', refresh)
     clock?.project.addEventListener('audio-name', refresh)
-    clock?.project.sequence.addEventListener('signature', refresh)
     clock?.project.sequence.addEventListener('channel-name', refresh)
   }
   host.addController({
@@ -121,10 +115,6 @@ export class MusicToolbar extends ClockPanel {
  .clock{display:flex;align-items:flex-end;gap:12px;margin-bottom:4px}
  .place{--digits-size:var(--clock-size,30px);--digits-rest:.68;--digits-last:#9fd3ca;color:#f4fffc}
  .time{color:#a5cbc6}
- .signature{display:flex;align-items:center;gap:4px;margin:0 8px 2px 0;color:#a5cbc6;font-size:19px}
- /* Its text starts 4 px in. Bring that to the edge of the caption, and of the stroke before it. */
- music-dropdown{margin-left:-4px;min-width:44px;min-height:44px;color:#f1fffb;background:none;border:0;border-radius:10px;font:600 17px/1.3 Inter,'Segoe UI',Arial,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;--drop-focus:#ffd676;--drop-lit:#7df3cf}
- music-dropdown:hover{background:#ffffff17}
  p{width:fit-content;max-width:calc(100% - 20px);box-sizing:border-box;margin:0 auto 5px;padding:7px 12px;color:#ffd9b8;background:#2a1d17;border:1px solid #a8673c;border-radius:9px}
  `
   /** The address of the picture on the desk. The glass and the orb show it. */
@@ -141,9 +131,7 @@ export class MusicToolbar extends ClockPanel {
     this.scene = scene
     this.scrubbed = undefined
     // The toolbar stays mounted across file opens. Release the old gestures first.
-    for (const field of this.renderRoot.querySelectorAll<DragNumber | PlaceField | SongSlider>(
-      'drag-number, place-field, song-slider',
-    ))
+    for (const field of this.renderRoot.querySelectorAll<DragNumber | SongSlider>('drag-number, song-slider'))
       field.discard()
   }
   private status = ''
@@ -169,7 +157,7 @@ export class MusicToolbar extends ClockPanel {
     const { transport: t } = this
     return t.playing || t.project.audio.enabled || this.levels.some(level => level > 0)
   }
-  /** The sixteenths in one beat of the signature. */
+  /** The sixteenths in one beat of the song. */
   private get beat() {
     return beatSteps(this.transport.project.sequence.signature.unit)
   }
@@ -189,8 +177,12 @@ export class MusicToolbar extends ClockPanel {
     slider.position = t.position * rate
     // While a hand moves the cap or a mark, read out where it would land.
     const seconds = scrubbed === undefined ? t.position : scrubbed / rate
-    this.inner<PlaceField>('place-field').value =
-      scrubbed === undefined ? t.place : Math.floor(scrubbed * beat + 1e-6)
+    const step = scrubbed === undefined ? t.place : Math.floor(scrubbed * beat + 1e-6)
+    const { length, signature } = t.project.sequence
+    const [bar, ...rest] = placeAt(step, { length, unit: signature.unit })
+    // Room for the last bar from the start, so that nothing beside it moves.
+    const room = String(Math.ceil(t.songSteps / length)).length
+    this.inner<SlideDigits>('.place').value = [String(bar).padStart(room, '0'), ...rest].join('.')
     // Beat 9 at 50 BPM is at 10.799999999999999 seconds, which should read 10.8.
     const tenths = Math.floor(seconds * 10 + 1e-6)
     this.inner<SlideDigits>('.time').value =
@@ -230,12 +222,6 @@ export class MusicToolbar extends ClockPanel {
     this.transport.setLoopRange({ start: start * this.beat, length: length * this.beat })
     this.paint()
   }
-  /** A stopped song follows the hand. A running one jumps when it lets go,
-   * because every jump starts it again. */
-  private readonly follow = (event: CustomEvent<number>) => {
-    const { transport: t } = this
-    if (!t.playing && !t.starting) t.cue(event.detail)
-  }
   private readonly bounce = async () => {
     this.busy = true
     this.status = ''
@@ -265,7 +251,7 @@ export class MusicToolbar extends ClockPanel {
     const { project } = t
     const { sequence: s, settings } = project
     const { beat } = this
-    const { beats, unit } = s.signature
+    const { beats } = s.signature
     const { start, length } = t.loopRange
     const running = t.playing || t.starting
     // Division leaves 16.000000000000004 bars, which would draw a seventeenth.
@@ -285,30 +271,13 @@ export class MusicToolbar extends ClockPanel {
        t.loop = !t.loop
      }}>${mark('loop')}</soft-key>
      <div slot="clock" class="clock">
-       <place-field class="place" .label=${'Position'} .bar=${s.length} .unit=${unit} .song=${t.songSteps}
-         @place-input=${this.follow} @place-change=${(e: CustomEvent<number>) => t.cue(e.detail)}></place-field>
+       <slide-digits class="place" .drawn=${true} .label=${'Position'}></slide-digits>
        <slide-digits class="time" .label=${'Time'}></slide-digits>
      </div>
      <drag-number slot="pace" .label=${'BPM'} .value=${s.tempo} .min=${30} .max=${300} .reset=${120}
        @number-change=${(e: CustomEvent<number>) => s.clock(e.detail)}></drag-number>
      <drag-number slot="feel" .label=${'Swing'} .unit=${'%'} .value=${settings.audioSwing} .max=${50} .reset=${0}
        @number-input=${(e: CustomEvent<number>) => project.tune({ audioSwing: e.detail })}></drag-number>
-     <div slot="beat" class="signature">
-       <drag-number .label=${'Beats in a bar'} .caption=${''} .value=${beats} .min=${1} .max=${mostBeats(unit)} .reset=${4}
-         @number-change=${(e: CustomEvent<number>) => s.setSignature(e.detail, unit)}></drag-number>
-       <span aria-hidden="true">/</span>
-       ${rowMenu(
-         html,
-         { label: 'Beat length' },
-         beatUnits.map(value => ({
-           id: String(value),
-           label: String(value),
-           blocked: beats > mostBeats(value),
-         })),
-         String(unit),
-         id => s.setSignature(beats, beatUnits.find(value => String(value) === id)!),
-       )}
-     </div>
      ${mark('speaker', 'level-icon', 22)}
      <stream-fader slot="level" .label=${'Main volume'} .unit=${'%'} .value=${volume} @fader-input=${setVolume}></stream-fader>
      <drag-number slot="tuning" .label=${'Root Hz'} .caption=${'Root'} .unit=${'Hz'} .value=${settings.audioRoot} .min=${55} .max=${330}

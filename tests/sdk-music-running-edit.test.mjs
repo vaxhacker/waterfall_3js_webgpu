@@ -172,7 +172,7 @@ test('a chosen range comes back when the cycle grows again', async t => {
   near(transport.position, 4 + ((16.5 - 8.5 - 5.5) % 2), 1e-6)
   assert.equal(transport.playing, true)
   // Whole bars stay whole bars when the bar gets another length.
-  s.setSignature(3, 4)
+  s.clock(120, 12)
   assert.deepEqual(transport.loopRange, { start: 24, length: 12 })
 })
 

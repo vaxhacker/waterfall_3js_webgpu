@@ -94,7 +94,7 @@ export class MusicHistory extends EventTarget {
       )
     }
     watch(project, 'change', 'tracks', 'audio-name')
-    watch(project.sequence, 'channel-name', 'pattern-edit', 'generator-patch', 'signature')
+    watch(project.sequence, 'channel-name', 'pattern-edit', 'generator-patch')
     watch(transport, 'change')
     watch(project.clips.events, 'clips-change', 'clip-mix')
     project.addEventListener(

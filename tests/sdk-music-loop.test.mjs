@@ -1,4 +1,4 @@
-// The loop range, the time signature and the cursor, up to the samples and the
+// The loop range, the count of a bar and the cursor, up to the samples and the
 // MIDI bytes that leave the desk.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -30,21 +30,12 @@ function agree(heard, due, label) {
   for (const [i, [at]] of heard.entries()) near(at, due[i][0], 2.5 / rate, label)
 }
 
-test('a place counts bars, beats of the signature and sixteenths', () => {
-  const { placeAt, readPlace, impliedSignature, mostBeats } = api
+test('a place counts bars, beats and sixteenths', () => {
+  const { placeAt, impliedSignature } = api
   const common = { length: 16, unit: 4 }
   assert.deepEqual(placeAt(0, common), [1, 1, 1])
   assert.deepEqual(placeAt(37, common), [3, 2, 2])
   assert.deepEqual(placeAt(13, { length: 14, unit: 8 }), [1, 7, 2])
-  assert.equal(readPlace('3.2.2', common), 37)
-  assert.equal(readPlace('3', common), 32)
-  assert.equal(readPlace('1.7', common), 24, 'beat 7 runs on into the next bar')
-  assert.equal(readPlace('2 2 1', common), 20)
-  for (const wrong of ['', 'a', '1.2.3.4', '-1', '1..2'])
-    assert.equal(readPlace(wrong, common), undefined, wrong)
-  for (let step = 0; step < 96; step++)
-    for (const measure of [common, { length: 13, unit: 16 }, { length: 24, unit: 2 }])
-      assert.equal(readPlace(placeAt(step, measure).join('.'), measure), step)
   const names = Object.fromEntries(
     [1, 6, 12, 13, 14, 16, 20, 24].map(n => {
       const { beats, unit } = impliedSignature(n)
@@ -61,30 +52,19 @@ test('a place counts bars, beats of the signature and sixteenths', () => {
     20: '5/4',
     24: '6/4',
   })
-  assert.deepEqual([2, 4, 8, 16].map(mostBeats), [3, 6, 12, 24])
 })
 
-test('a signature sets the bar, and one that only counts otherwise touches no sound', () => {
+test('the length of a bar says how it is counted', () => {
   const s = new api.StepSequence()
-  const events = []
-  for (const type of ['change', 'signature']) s.addEventListener(type, () => events.push(type))
-  s.setSignature(3, 4)
-  assert.deepEqual([s.length, s.signature, events.splice(0)], [12, { beats: 3, unit: 4 }, ['change']])
-  const { performanceVersion, version } = s
-  s.setSignature(6, 8)
-  assert.deepEqual([s.length, s.signature, events.splice(0)], [12, { beats: 6, unit: 8 }, ['signature']])
-  assert.equal(s.performanceVersion, performanceVersion)
-  assert.notEqual(s.version, version, 'the song has something to save')
+  s.clock(140, 12)
+  assert.deepEqual(s.signature, { beats: 3, unit: 4 })
   const copy = new api.StepSequence()
   copy.replaceFrom(s)
-  assert.deepEqual(copy.signature, { beats: 6, unit: 8 })
-  s.clock(140)
-  assert.deepEqual(s.signature, { beats: 6, unit: 8 }, 'a tempo keeps it')
-  s.clock(140, 14)
-  assert.deepEqual([s.signature, s.chosenBeat], [{ beats: 7, unit: 8 }, undefined])
-  assert.throws(() => s.setSignature(4, 3), RangeError)
-  assert.throws(() => s.setSignature(7, 4), RangeError)
-  assert.equal(s.length, 14)
+  assert.deepEqual([copy.length, copy.signature], [12, { beats: 3, unit: 4 }])
+  s.clock(90)
+  assert.deepEqual([s.length, s.signature], [12, { beats: 3, unit: 4 }], 'a tempo keeps it')
+  s.clock(90, 14)
+  assert.deepEqual(s.signature, { beats: 7, unit: 8 })
 })
 
 test('the cursor goes to a sixteenth, with swing and in every bar', async t => {

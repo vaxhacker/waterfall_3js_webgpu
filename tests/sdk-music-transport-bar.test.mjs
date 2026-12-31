@@ -226,23 +226,6 @@ test('a number, a place and a slider drop what the hand has not finished, and sa
   pointer('pointerup', 100, 40)
   assert.deepEqual([told, digits.value], [[], '60'])
 
-  const place = await mount('place-field', { label: 'Position', bar: 16, unit: 4, song: 64 }), moved = heard(place, 'place-input', 'place-change')
-  const text = place.shadowRoot.querySelector('input'), surface = hand(tab, place.shadowRoot.querySelector('div'))
-  text.focus()
-  hand(tab, text).type('3.1.1')
-  place.discard()
-  place.value = 4
-  await 0
-  assert.equal(text.value, '1.2.1')
-  hand(tab, text).key('keydown', 'Enter')
-  surface.pointer('pointerdown', 0, 100)
-  surface.pointer('pointermove', 0, 60)
-  place.discard()
-  moved.length = 0
-  surface.pointer('pointermove', 0, 20)
-  surface.pointer('pointerup', 0, 20)
-  assert.deepEqual([moved, text.value], [[], '1.2.1'])
-
   const slider = await mount('song-slider', { label: 'Song position', bars: 4, beats: 4, loop: { start: 0, length: 4 } })
   const asked = heard(slider, 'seek', 'loop-change')
   await resize(slider, 1020)
@@ -467,8 +450,6 @@ test('every element takes its look from its own variables alone', () => {
   for (const [file, families] of [
     ['soft-key', ['key']], ['drag-number', ['number']], ['song-slider', ['slider']], ['water-orb', ['orb']], ['slide-digits', ['digits']],
     ['stream-fader', ['fader']], ['twin-meter', ['meter']], ['still-glass', ['glass']], ['orb-bar', ['bar']],
-    // It is slide-digits with a hand on it, so their size is its size.
-    ['place-field', ['place', 'digits']],
   ]) {
     const source = readFileSync('examples/mixer/waterfallmusic/' + file + '.ts', 'utf8')
     const own = new Set([...source.matchAll(/(--[a-z-]+):/g)].map(([, name]) => name))
@@ -500,8 +481,7 @@ async function desk(t) {
     ...tab, project, transport, bar, root, settle, bounced: () => bounces,
     number: name => named('drag-number', name), key: name => named('soft-key', name),
     slider: root.querySelector('song-slider'), orb: root.querySelector('water-orb'), fader: root.querySelector('stream-fader'),
-    place: root.querySelector('place-field'), named,
-    read: () => [root.querySelector('place-field').shadowRoot.querySelector('slide-digits').value, root.querySelector('.time').value],
+    read: () => [root.querySelector('.place').value, root.querySelector('.time').value],
   }
 }
 
@@ -650,13 +630,14 @@ test('the slider and the digits follow songs of any length, tempo and meter', as
   seek(7)
   await settle()
   assert.deepEqual([slider.beats, slider.steps, read()[0]], [7, 2, '2.1.1'])
-  // The same twelve sixteenths, in threes and in sixes.
-  for (const [beats, unit, at, time] of [[3, 4, '2.3.1', '0:02.5'], [6, 8, '2.5.1', '0:02.5'], [12, 16, '2.9.1', '0:02.5']]) {
-    s.setSignature(beats, unit)
-    seek((20 * unit) / 16)
-    await settle()
-    assert.deepEqual([slider.beats, read()], [beats, [at, time]], beats + '/' + unit)
-  }
+  s.clock(120, 12)
+  seek(5)
+  await settle()
+  assert.deepEqual([slider.beats, slider.steps, read()], [3, 4, ['2.3.1', '0:02.5']])
+  // Ten bars have room for two digits from the start.
+  s.setStep(1, 5, { velocity: 90, bar: 16 })
+  await settle()
+  assert.equal(read()[0], '02.3.1')
   // One single step, an eighth of a second long. It is a bar of 1/16.
   s.setStep(1, 5, { velocity: 90 })
   s.clock(120, 1)
@@ -704,7 +685,7 @@ test('another song in the same bar shows its own length, tempo and tuning', asyn
 
 test('nothing that was begun in one song ends in the next one', async t => {
   const tab = await desk(t)
-  const { sdk, bar, project, transport, settle, number, place, slider, window, resize } = tab
+  const { sdk, bar, project, transport, settle, number, slider, window, resize } = tab
   const field = name => number(name).shadowRoot.querySelector('input')
   const documents = new sdk.MusicDocuments(project, transport)
   await resize(slider, 1020)
@@ -728,7 +709,6 @@ test('nothing that was begun in one song ends in the next one', async t => {
     'typed tempo': () => hand(tab, field('BPM')).type('177'),
     'typed tuning': () => hand(tab, field('Concert A')).type('466'),
     'typed swing': () => hand(tab, field('Swing')).type('31'),
-    'typed place': () => hand(tab, place.shadowRoot.querySelector('input')).type('3.1.1'),
     'turned wheel': () => number('BPM').shadowRoot.querySelector('label').dispatchEvent(new window.WheelEvent('wheel', { deltaY: -1, cancelable: true })),
     'dragged tempo': () => {
       const { pointer } = hand(tab, number('BPM').shadowRoot.querySelector('label'))
@@ -745,7 +725,6 @@ test('nothing that was begun in one song ends in the next one', async t => {
     'typed tempo': () => hand(tab, field('BPM')).key('keydown', 'Enter'),
     'typed tuning': () => hand(tab, field('Concert A')).key('keydown', 'Enter'),
     'typed swing': () => field('Swing').blur(),
-    'typed place': () => hand(tab, place.shadowRoot.querySelector('input')).key('keydown', 'Enter'),
     'turned wheel': () => new Promise(done => window.setTimeout(done, 400)),
     'dragged tempo': () => hand(tab, number('BPM').shadowRoot.querySelector('label')).pointer('pointerup', 100, 70),
     'dragged song': () => hand(tab, slider.shadowRoot.querySelector('input')).send('change'),
@@ -774,92 +753,12 @@ test('nothing that was begun in one song ends in the next one', async t => {
   assert.equal(project2.sequence.tempo, 120)
 })
 
-test('the place in the song is dragged, typed and stepped number by number', async t => {
-  const tab = page(t)
-  const place = await tab.mount('place-field', { label: 'Position', bar: 12, unit: 8, song: 120 })
-  const events = tab.heard(place, 'place-input', 'place-change')
-  const root = place.shadowRoot, field = root.querySelector('input'), digits = root.querySelector('slide-digits')
-  const shown = async () => { await 0; await digits.updateComplete; return digits.value }
-  place.value = 12
-  assert.equal(await shown(), '02.1.1', 'Ten bars need two places from the start')
-  // Three numbers of 20 px, side by side. Eight pixels are one step of the number that is held.
-  ;[...digits.shadowRoot.querySelectorAll('.group')].forEach((group, i) => {
-    group.getBoundingClientRect = () => ({ left: 20 * i })
-  })
-  const { pointer } = hand(tab, root.querySelector('div'))
-  for (const [x, step] of [[10, 12], [30, 2], [50, 1]]) {
-    pointer('pointerdown', x, 100)
-    pointer('pointermove', x, 98)
-    pointer('pointermove', x, 76)
-    pointer('pointermove', x, 84)
-    assert.deepEqual(events.splice(0), [['input', 12 + 3 * step], ['input', 12 + 2 * step]], 'A drag at ' + x)
-    assert.equal(await shown(), step === 12 ? '04.1.1' : step === 2 ? '02.3.1' : '02.2.1')
-    pointer('pointerup', x, 84)
-    assert.deepEqual(events.splice(0), [['change', 12 + 2 * step]])
-    assert.equal(await shown(), '02.1.1', 'The owner has not moved')
-  }
-  // A click takes one number to type over.
-  pointer('pointerdown', 30, 100)
-  pointer('pointerup', 31, 100)
-  assert.deepEqual([events, root.activeElement, field.value.slice(field.selectionStart, field.selectionEnd)], [[], field, '1'])
-  const { key, type } = hand(tab, field)
-  type('3.2.2')
-  place.value = 13
-  await 0
-  assert.equal(field.value, '3.2.2', 'The song does not type into it')
-  key('keydown', 'Enter')
-  key('keyup', 'Enter')
-  assert.deepEqual(events.splice(0), [['input', 27], ['change', 27]])
-  // Past the end is the last sixteenth. What is no place changes nothing.
-  type('99')
-  key('keydown', 'Enter')
-  assert.deepEqual(events.splice(0), [['input', 119], ['change', 119]])
-  type('1.2.3.4')
-  key('keydown', 'Enter')
-  assert.deepEqual([events, field.value], [[], '02.1.2'])
-  // Escape gives up without closing the window in front.
-  let escaped = 0
-  tab.window.addEventListener('keydown', e => { if (e.key === 'Escape') escaped++ })
-  type('7')
-  key('keydown', 'Escape')
-  assert.deepEqual([events, field.value, escaped], [[], '02.1.2', 0])
-  key('keydown', 'Escape')
-  assert.equal(escaped, 1)
-  // Arrows walk between the numbers and turn one. A held key is one edit.
-  key('keydown', 'ArrowLeft')
-  key('keydown', 'ArrowLeft')
-  key('keydown', 'ArrowUp')
-  key('keydown', 'ArrowUp')
-  key('keyup', 'ArrowUp')
-  assert.deepEqual(events.splice(0), [['input', 25], ['input', 37], ['change', 37]])
-  assert.match(field.getAttribute('aria-valuetext'), /^Bar 4, beat 1, sixteenth 2$/, 'A reader hears what the keys did')
-  // Space is a shortcut of the page.
-  const heard = []
-  tab.window.addEventListener('keydown', e => heard.push([e.key, e.composedPath()[0].localName]))
-  key('keydown', ' ')
-  assert.deepEqual(heard, [[' ', 'place-field']])
-})
-
-test('a typed place moves a stopped song at once and a running one when the hand lets go', async t => {
-  const { project, transport, place, settle, read, window } = await desk(t)
-  project.sequence.setStep(1, 5, { velocity: 90, bar: 4 })
-  await settle()
-  const cues = [], cue = transport.cue
-  transport.cue = step => { cues.push(step); cue(step) }
-  const tell = (name, detail) => place.dispatchEvent(new window.CustomEvent(name, { detail }))
-  tell('place-input', 21)
-  await settle()
-  assert.deepEqual([cues, read()], [[21], ['2.2.2', '0:02.6']])
-  // Swing makes an even sixteenth late. The cursor goes where it sounds.
-  project.tune({ audioSwing: 50 })
-  tell('place-change', 23)
-  await settle()
-  assert.equal(read()[0], '2.2.4')
-  Object.defineProperty(transport, 'starting', { value: true, configurable: true })
-  tell('place-input', 40)
-  assert.deepEqual(cues, [21, 23])
-  tell('place-change', 41)
-  assert.deepEqual(cues, [21, 23, 41])
+test('the position is a readout that no hand or key can change', async t => {
+  const { root } = await desk(t)
+  const place = root.querySelector('.place')
+  assert.equal(place.localName, 'slide-digits')
+  assert.equal(place.shadowRoot.querySelectorAll('input,button,[tabindex]').length, 0)
+  assert.equal(root.querySelectorAll('music-dropdown').length, 0, 'no control for the length of a beat')
 })
 
 test('two marks under the song set the part that repeats', async t => {
@@ -928,14 +827,13 @@ test('the marks belong to the loop of the song, in any meter', async t => {
   const { project, transport, slider, key, settle, read, window } = await desk(t)
   const { sequence: s } = project
   s.setStep(1, 5, { velocity: 90, bar: 4 })
-  s.clock(120, 12)
-  s.setSignature(6, 8)
+  s.clock(120, 14)
   await settle()
   const tell = (name, detail) => slider.dispatchEvent(new window.CustomEvent(name, { detail }))
-  assert.deepEqual({ ...slider.loop }, { start: 0, length: 24 })
+  assert.deepEqual({ ...slider.loop }, { start: 0, length: 28 })
   tell('scrub', 7.5)
   await settle()
-  assert.equal(read()[0], '2.2.2', 'The digits read out the mark while it moves')
+  assert.equal(read()[0], '2.1.2', 'The digits read out the mark while it moves')
   tell('loop-change', { start: 6, length: 6.5 })
   await settle()
   assert.deepEqual([{ ...transport.loopRange }, { ...slider.loop }, read()[0]], [{ start: 12, length: 13 }, { start: 6, length: 6.5 }, '1.1.1'])
@@ -945,37 +843,9 @@ test('the marks belong to the loop of the song, in any meter', async t => {
   key('Loop').click()
   await settle()
   assert.deepEqual({ ...slider.loop }, { start: 6, length: 6.5 })
-  tell('loop-change', { start: 0, length: 24 })
+  tell('loop-change', { start: 0, length: 28 })
   await settle()
   assert.equal(transport.chosenRange, undefined)
-})
-
-test('the beats in a bar and their length have one control each', async t => {
-  const tab = await desk(t)
-  const { project, transport, number, key, settle, window, named } = tab
-  const { sequence: s } = project
-  const menu = name => named('music-dropdown', name)
-  const pick = async (name, id) => {
-    menu(name).dispatchEvent(new window.CustomEvent('drop-choose', { detail: id }))
-    await settle()
-    assert.equal(menu(name).value, id, name)
-  }
-  const { type, key: press } = hand(tab, number('Beats in a bar').shadowRoot.querySelector('input'))
-  type('7')
-  press('keydown', 'Enter')
-  await settle()
-  // Seven quarters do not fit in 24 steps, so six is the most.
-  assert.deepEqual([{ ...s.signature }, s.length], [{ beats: 6, unit: 4 }, 24])
-  type('3')
-  press('keydown', 'Enter')
-  await settle()
-  await pick('Beat length', '8')
-  assert.deepEqual([{ ...s.signature }, s.length], [{ beats: 3, unit: 8 }, 6])
-  s.setSignature(12, 8)
-  await settle()
-  assert.deepEqual([number('Beats in a bar').value, menu('Beat length').value], [12, '8'], 'An edit from elsewhere shows')
-  menu('Beat length').dispatchEvent(new window.CustomEvent('drop-choose', { detail: '4' }))
-  assert.deepEqual({ ...s.signature }, { beats: 12, unit: 8 }, 'Twelve quarters do not fit')
 })
 
 test('what does not fit in the bar is behind its one key', async t => {
@@ -984,8 +854,8 @@ test('what does not fit in the bar is behind its one key', async t => {
   const slots = where => [...bar.shadowRoot.querySelectorAll(where + ' slot')].map(slot => slot.name)
   for (const [width, ...panel] of [
     [1440, 'tuning'], [1200, 'tuning'],
-    [1199, 'beat', 'tuning', 'output'], [940, 'beat', 'tuning', 'output'],
-    [939, 'beat', 'feel', 'tuning', 'output'], [320, 'beat', 'feel', 'tuning', 'output'],
+    [1199, 'tuning', 'output'], [940, 'tuning', 'output'],
+    [939, 'feel', 'tuning', 'output'], [320, 'feel', 'tuning', 'output'],
   ]) {
     await resize(bar, width)
     assert.deepEqual(slots('.panel'), panel, 'Behind the key at ' + width)
@@ -1059,8 +929,8 @@ test('a tick moves the cap, the digits and the light, and nothing else', async t
   }
   await settle()
   assert.equal(renders, 0)
-  // The hidden range and the texts follow once a beat, for a screen reader.
-  assert.deepEqual([...touched].sort(), ['div.carrier style', 'i.played style', 'input. aria-valuenow', 'input. aria-valuetext', 'span.strip style'])
+  // The text of the slider follows once a beat, for a screen reader.
+  assert.deepEqual([...touched].sort(), ['div.carrier style', 'i.played style', 'input. aria-valuetext', 'span.strip style'])
   observer.disconnect()
   Object.assign(clock, { playing: false })
   clock.dispatchEvent(new window.Event('change'))

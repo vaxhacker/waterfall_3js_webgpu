@@ -42,7 +42,7 @@ test('the search does not read the stories', () => {
   const told = Object.values(deviceStories).join(' ')
   for (const query of ['grandmother', 'pancakes', 'theodolite']) {
     assert.ok(told.includes(query), query + ' is in no story any more. Pick another word for this test.')
-    const { rows } = findDevices(index, { query, tags: new Set(), place: 'all' }, { favorites: new Set(), recent: [] })
+    const { rows } = findDevices(index, { query, tags: new Set(), place: 'all' }, { favorites: new Set() })
     assert.deepEqual(rows.map(row => row.key), [], query)
   }
 })

@@ -132,7 +132,9 @@ export async function musicSessionChecks(page) {
     await desktop.open('mixer')
     return [started,!!project.clips.playbackContext()]
   }),[true,false])
-  await printPanelChecks(page)
+  // The mixer mixes. Export is the one place that saves sound.
+  assert.equal(await page.locator('sound-mixer details').count(),0)
+  await page.evaluate(()=>window.waterfallMusic.desktop.close('mixer'))
   await page.evaluate(async()=>{
     const h=window.waterfallMusic
     h.transport.loop=false
@@ -144,18 +146,6 @@ export async function musicSessionChecks(page) {
   assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.position),0)
   await musicScriptChecks(page)
   console.log('Passed start cancellation, seek, sensor destinations, projection, clip loops, print isolation and global Stop')
-}
-
-// WaterfallMusic has no audio tracks. The panel only exports a file.
-async function printPanelChecks(page) {
-  await page.locator('sound-mixer .print summary').click()
-  const panel=page.locator('music-audio-print')
-  await panel.getByRole('button',{name:'Export pattern WAV',exact:true}).waitFor()
-  assert.equal(await panel.getByLabel('Print to',{exact:true}).count(),0)
-  assert.equal(await panel.getByLabel(/^Clip [12] output$/).count(),0)
-  assert.equal(await panel.getByText(/Track [12]|Clip [12]/).count(),0)
-  assert.equal(await page.locator('music-toolbar').count(),1)
-  await page.evaluate(()=>window.waterfallMusic.desktop.close('mixer'))
 }
 
 async function musicScriptChecks(page) {

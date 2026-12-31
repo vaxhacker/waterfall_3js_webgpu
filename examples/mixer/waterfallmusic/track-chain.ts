@@ -470,7 +470,8 @@ export class MusicTrackChain extends SequencePanel {
     const out = !!drawn
     const folded = alone ? !!this.shut : this.barOnly(device)
     const tap = this.tap(devices, index)
-    const removable = canRemove(device)
+    // Beside the × that closes a device's own window, a second one would only be hit by mistake.
+    const removable = !alone && canRemove(device)
     const presets = this.presets.view(device)
     return html`<rack-device role="region" slot=${side ? 'side' : nothing} data-group=${stripOf(device) ?? 'notes'} data-uid=${uid} data-device=${key.slice(key.indexOf(':') + 1)}
       aria-label=${`${this.name} · ${title}`} .heading=${title} .number=${index + 1}

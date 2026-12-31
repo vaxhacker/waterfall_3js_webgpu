@@ -198,7 +198,6 @@ export async function stripRoutingChecks(page) {
   })
   assert.ok(await inside(mixer.locator('.strip .plays').first()))
   assert.equal(await mixer.getByRole('button',{name:/^(Routing|Strips)$/}).count(),0)
-  assert.equal(await mixer.locator('music-audio-print').count(),0)
   assert.equal(await page.locator('music-toolbar').count(),1)
   const transport = page.locator('music-dock > music-toolbar')
   assert.equal(await mixer.locator('music-toolbar').count(),0)
