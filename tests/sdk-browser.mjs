@@ -591,8 +591,8 @@ export async function musicInstruments(page, mobile) {
   assert.equal(await readRoute(),'false')
   await attack.click()
   assert.equal(await readRoute(),'true')
-  await page.locator('#desktop-lfo lfo-rack [data-voice=B][data-selected]').waitFor()
-  await page.getByRole('button',{name:'Close LFO Studio',exact:true}).click()
+  // The key only connects. A window over the panel would hide the dial.
+  assert.equal(await page.evaluate(() => window.waterfallMusic.launcher.isOpen('lfo')), false)
   // An active socket opens its amount editor. Only Disconnect removes it.
   await attack.click()
   await page.getByRole('button',{name:'Disconnect',exact:true}).click()
@@ -953,9 +953,9 @@ async function checkMusicMapping(page) {
   const socket = face.locator('.patch-row').first().getByRole('button', { name: /^Sidechain ·/ })
   const { toggleSidechain } = await import('./sidechain-controls.mjs')
   const mask = () => page.evaluate(() => window.waterfallMusic.project.settings.routes.audioMixFallsDry ?? 0)
-  // A host without a water scene starts in its score bank. Connect a real
-  // drum pulse, then remove it without losing the independently mapped LFO.
-  await toggleSidechain(socket, 'audioMixFallsDry', { bank: 'Drums & grains', name: 'Kick' })
+  // The sources open on the mix, which is what the sidechain hears here. Connect
+  // a drum pulse, then remove it without losing the independently mapped LFO.
+  await toggleSidechain(socket, 'audioMixFallsDry', { open: 'Input', bank: 'Drums & grains', name: 'Kick' })
   assert.equal((await mask()) & 17, 17)
   await toggleSidechain(socket, 'audioMixFallsDry')
   assert.equal((await mask()) & 17, 1)
