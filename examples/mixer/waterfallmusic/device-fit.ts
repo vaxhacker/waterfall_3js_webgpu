@@ -100,7 +100,6 @@ export function trackSignal(project: MusicProject, channel: number): TrackSignal
   const to = project.audioTo(channel)
   const shared =
     to !== 'off' &&
-    to !== 'source' &&
     !!project
       .audioInputSources()
       .get(to)

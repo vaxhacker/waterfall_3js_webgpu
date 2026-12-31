@@ -370,8 +370,8 @@ export class StepSequence extends EventTarget {
     this.focus = channel
     this.dispatchEvent(new Event('channel-select'))
   }
-  // Older songs and SDK hosts can explicitly reroute a source. Never write
-  // to a different channel just because its old array index matches.
+  // SDK hosts can explicitly reroute a source. Never write to a different
+  // channel just because its array index matches.
   get editorSource() {
     return this.sourceOn(this.selectedChannel)
   }
@@ -1174,7 +1174,7 @@ export class StepSequence extends EventTarget {
       )
     )
   }
-  /** Keep the active cells in the legacy steps field. Never serialize a
+  /** The active cells are the steps field of the track. Never serialize a
    * second, potentially contradictory copy of the running pattern. */
   patternBank(track: number): PatternBank | undefined {
     const { playing, delayMs } = this.banks[address(track)]!
@@ -1581,7 +1581,7 @@ export class StepSequence extends EventTarget {
       if (through && !(i + 1 === n && monitored && through.has(monitored) && this.sendTo(monitored) === n))
         return []
       // A mixer input belongs to the receiving strip even when its local PX
-      // pattern is assigned elsewhere. Preserve old PX-level subscriptions.
+      // pattern is assigned elsewhere. Preserve PX-level subscriptions.
       if (this.primary(track) !== n && !this.layers[i]!.includes(n)) return []
       const notes = this.lane(track, plan).post
       if (!monitored || track !== n) return notes
@@ -1646,7 +1646,7 @@ export class StepSequence extends EventTarget {
           notes.push({ start, end, note: hit.note, velocity: hit.velocity, voice, ...localVoice(hit) })
       })
     } else {
-      // Keep the legacy per-hit path in seconds to retain exact retrigger ties.
+      // Work in seconds, one hit at a time, to retain exact retrigger ties.
       const process = midiProcessor(chain, this.seconds)
       for (const hit of input) {
         const out = process(hit)

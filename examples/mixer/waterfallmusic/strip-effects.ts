@@ -150,7 +150,7 @@ function powerKey(track: TrackId, effect: Dialled) {
 // ── EQ+ ─────────────────────────────────────────────────────────────────
 
 const unitOf = (id: unknown) => vintageUnits.find(unit => unit.id === id)
-/** An old song keeps its EQ+ outside the rack. Studio shows both alike. */
+/** The settings of WaterfallSim can hold an EQ+ outside the rack. Studio shows both alike. */
 function boardOn(s: Settings, track: TrackId): Vintage {
   const unit = vintageUnits[0]!
   return (
@@ -176,7 +176,7 @@ function retuned(board: Vintage, { model = board.id, ...values }: Values): Vinta
 
 // ── One effect ──────────────────────────────────────────────────────────
 
-/** A song from before the rack only shows an effect while it does something.
+/** A strip whose rack nobody has edited only shows an effect while it does something.
  * Write the rack down with the first edit, so that a bypass or a flat curve
  * cannot make it disappear. */
 const pinned = (s: Settings, track: TrackId): Partial<Settings> =>
@@ -251,7 +251,7 @@ function rackOn(s: Settings, track: TrackId): Rack {
 function withRack(s: Settings, track: TrackId, before: Settings) {
   const patch: Record<string, unknown> = {}
   for (const bank of banks) {
-    // Even a legacy EQ+ that left its bank entirely keeps its saved position.
+    // Even an EQ+ outside the rack that left its bank entirely keeps its saved position.
     const next: Record<string, unknown> = {}
     const keys = Object.keys({ ...before[bank], ...s[bank] }) as TrackId[]
     for (const id of keys) {

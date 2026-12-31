@@ -91,21 +91,6 @@ function clips(
   // What to play of a recording while only a part of the song repeats.
   cut?: Parameters<MusicProject['clips']['patchClips']>[6],
 ) {
-  if (song.instruments.legacy) {
-    // These strips also carry sources that no note ever stops.
-    if (Number.isFinite(stop))
-      for (const { id } of mixerBuses)
-        if (song.channel(id) === 0) fadeOut(song.instruments.source(input(mix, id)).gain, stop)
-    return song.clips.patchClips(
-      ctx,
-      [song.instruments.source(input(mix, 'Field')), song.instruments.source(input(mix, 'Grains'))],
-      start,
-      offset,
-      live,
-      cycle,
-      cut,
-    )
-  }
   const sends: [GainNode, GainNode] = [ctx.createGain(), ctx.createGain()]
   if (Number.isFinite(stop)) for (const send of sends) fadeOut(send.gain, stop)
   const target = (index: 0 | 1) => {
@@ -151,13 +136,7 @@ const longestTail = 60
 function renderSynth(song: MusicProject, ring: boolean) {
   let tail = 1.5
   for (;;) {
-    const buffer = song.receiver.render(
-      song.clips.clipBuffer(1),
-      song.performance,
-      true,
-      song.soundVersion,
-      tail,
-    )
+    const buffer = song.receiver.render(song.clips.clipBuffer(1), song.performance, true, tail)
     if (!ring || tail === longestTail) return buffer
     // Every render fades over its last 10 ms. Listen before that.
     const end = buffer.length - 480
@@ -178,7 +157,7 @@ function renderLap(song: MusicProject, loop: boolean, ring = false, lap?: Lap) {
       buffer: renderSynth(song, ring),
     })
   }
-  const sampler = song.sampler.render(song.sequence, song.soundVersion)
+  const sampler = song.sampler.render(song.sequence)
   if (sampler) rendered.push({ source: 'Grains', channel: song.sampler.routing.channel, buffer: sampler })
   return renderDevices(song, song, rendered, loop, lap)
 }
@@ -412,7 +391,7 @@ function startParts(
         if (Number.isFinite(stop)) voice.stop(cut ? stop + declick : stop)
       }
       const target = () => {
-        const bus = song.destination(channel, id)
+        const bus = song.destination(channel)
         return bus && input(mix, bus)
       }
       const output = routedOutput(gate, target())
@@ -1141,10 +1120,8 @@ export function renderTap(project: MusicProject, source?: AudioTap) {
 /** Copy everything that sounds, so later edits cannot reach a render. */
 function snapshot(project: MusicProject) {
   const song = new MusicProject(createClipDeck({ allowFileImport: false, strips: project.clips.takes() }))
-  // Older songs can hold more strips than a new song may open.
+  // Every part below can then be copied whatever the tracks are.
   song.restoreTracks(everyTrack)
-  song.instruments.legacy = project.instruments.legacy
-  song.soundVersion = project.soundVersion
   for (const slot of [0, 1] as const) song.routeClip(slot, project.clipTo(slot))
   const { sequence, receiver } = song
   const data = project.describe()

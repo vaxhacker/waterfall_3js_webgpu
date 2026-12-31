@@ -41,15 +41,14 @@ function remember(slots: Map<string, Render>, slot: string, render: Render) {
 
 /** An effect starts every pass from rest, which would cut into a note still
  * ringing through it. Bring both ends of the repeating pass to the level
- * where the first pass stops, over 8 ms. For a single repeating buffer,
- * bring only the residual tail to zero, preserving the attack. */
-function join(first: Stereo, next?: Stereo) {
+ * where the first pass stops, over 8 ms. */
+function join(first: Stereo, next: Stereo) {
   const count = Math.round(rate * 0.008)
   for (const side of ['left', 'right'] as const) {
-    const pass = (next ?? first)[side]
-    const level = next ? first[side].at(-1)! : 0
+    const pass = next[side]
+    const level = first[side].at(-1)!
     const end = pass.length - 1
-    const head = next ? level - pass[0]! : 0,
+    const head = level - pass[0]!,
       tail = level - pass[end]!
     for (let i = 0; i < count; i++) {
       const u = i / count
@@ -59,7 +58,7 @@ function join(first: Stereo, next?: Stereo) {
     }
   }
 }
-/** New songs fade over 8 ms, given here in samples. */
+/** A sound that nothing follows fades over 8 ms, given here in samples. */
 const fade = Math.round(rate * 0.008)
 /** Runs from 1 at the loop to 0 where the fade ends. */
 const ease = (i: number) => (1 - i / fade) ** 2 * (1 + (2 * i) / fade)
@@ -225,8 +224,8 @@ const mostPasses = 8
 const longestWait = 8
 
 /** The bars after which a channel itself repeats. A device on another track can
- * make the song's cycle longer. This channel then keeps its own, so it sounds
- * as before and costs as much as before. */
+ * make the song's cycle longer. This channel then keeps its own, so it neither
+ * sounds different nor costs more. */
 function ownScore(score: Score, steps: number, chain: MidiChain): Score {
   const { bars = 1, notes, controls } = score
   let own = steps
@@ -328,8 +327,8 @@ const cacheOf = (song: MusicProject) => {
   return cache
 }
 
-/** Keep one signal per original bus through the effect chain. With Audio To
- * set to Instrument, receivers on the same MIDI channel keep their own faders. */
+/** Keep one signal per receiver through the effect chain: WF-33, the sampler and
+ * the instruments of the chain. Each has an effect chain to itself. */
 export function renderDevices(
   song: MusicProject,
   _sources: MusicProject,
@@ -387,7 +386,7 @@ function renderChannel(
   const rounds = (whole.bars ?? 1) / (score.bars ?? 1)
   const seconds = sequence.seconds / rounds
   const gain = (part.expression * part.volume) / (127 * 127)
-  const placed = midiPan(part.pan, song.soundVersion)
+  const placed = midiPan(part.pan)
   rackSounds ??= Object.freeze(Array.from({ length: 16 }, (_, i) => recording(i + 1)))
   const length = Math.ceil(rate * seconds)
   // Every lap starts on a whole frame, the same one as in playback.
@@ -453,15 +452,12 @@ function renderChannel(
   }
   // The buses whose sound now runs on from the first pass into the next.
   const ringing = new Set<Bus>()
-  const runs = processors.some(id => seamOf(id))
-  // Songs from 1.28 and older keep the join they were saved with. In new songs
-  // a sound fades once, after its last effect, so every effect hears all of it.
+  // A sound fades once, after its last effect, so every effect hears all of it.
   // A chain that rings needs each part to end cleanly before they are summed.
-  const fades = cyclic && song.soundVersion > 0
   const last = processors.findLastIndex(id => deviceBank.get(id)!.kind === 'effect')
   for (const [index, id] of processors.entries()) {
     const d = deviceBank.get(id)!
-    const ends = fades && (rings || index >= last)
+    const ends = cyclic && (rings || index >= last)
     const params = patchOf(chain, id)
     const seam = seamOf(id)
     if (d.kind === 'effect') {
@@ -473,14 +469,10 @@ function renderChannel(
         }
         for (const [n, pass] of passes.entries()) d.render!(params, { ...(frames[n] ?? frame), ...pass })
         if (!cyclic) continue
-        if (fades && !(ringing.has(source) && passes[1])) {
-          if (ends)
-            for (const { left, right } of passes)
-              for (const side of [left, right]) if (source === 'Synth' || !runsOn(side)) settle(side)
-        } else if (passes.length === 1) join(passes[0]!)
-        else if (ringing.has(source)) for (const pass of passes.slice(1)) join(passes[0]!, pass)
-        // All passes start from rest here, and each has to end there too.
-        else if (runs) for (const pass of passes) join(pass)
+        if (ringing.has(source) && passes[1]) for (const pass of passes.slice(1)) join(passes[0]!, pass)
+        else if (ends)
+          for (const { left, right } of passes)
+            for (const side of [left, right]) if (source === 'Synth' || !runsOn(side)) settle(side)
       }
       continue
     }

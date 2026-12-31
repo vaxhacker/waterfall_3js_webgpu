@@ -52,7 +52,7 @@ export function bindTransportDisplay(
     if (clock === next) return
     clock?.removeEventListener('tick', paint)
     clock?.removeEventListener('change', refresh)
-    clock?.metronome?.removeEventListener('change', refresh)
+    clock?.metronome.removeEventListener('change', refresh)
     if (observeOutput) clock?.midi.removeEventListener('change', refresh)
     clock?.project.removeEventListener('change', refresh)
     clock?.project.removeEventListener('audio-name', refresh)
@@ -62,8 +62,7 @@ export function bindTransportDisplay(
     clock = next
     clock?.addEventListener('tick', paint)
     clock?.addEventListener('change', refresh)
-    // A host's own clock from before 1.29 has no metronome.
-    clock?.metronome?.addEventListener('change', refresh)
+    clock?.metronome.addEventListener('change', refresh)
     if (observeOutput) clock?.midi.addEventListener('change', refresh)
     clock?.project.addEventListener('change', refresh)
     clock?.project.addEventListener('audio-name', refresh)
@@ -393,7 +392,7 @@ class MusicInputStatus extends ClockPanel {
     ...foundation,
     css`
  :host{display:block;width:max-content;max-width:100%}
- /* A host without the dock gets the notice where 1.28 put it. */
+ /* A host without the dock gets the notice at the bottom of the page. */
  :host([alone]){position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);z-index:10}
  :host([alone]) .source{margin:0 auto 5px}
  button{height:40px;padding-inline:10px;font:600 13px system-ui}

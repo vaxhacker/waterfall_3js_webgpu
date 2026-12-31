@@ -12,7 +12,7 @@ import {
   panelSettings,
 } from '@waterfallmusic/sdk/constellation/faces/host'
 import { deviceStrips } from '@waterfallmusic/sdk/channel-title'
-import { defaultsFor, deviceBank, startFor } from '@waterfallmusic/sdk/devices/bank'
+import { deviceBank, startFor } from '@waterfallmusic/sdk/devices/bank'
 import { rackPanel } from '@waterfallmusic/sdk/devices/panel'
 import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
 import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
@@ -241,7 +241,7 @@ export function previewDevice(
   }
   if (bank === 'strip') {
     const to = typeof place === 'number' ? project.audioTo(place) : place
-    const track = to === 'source' || to === 'off' ? 'Master' : to
+    const track = to === 'off' ? 'Master' : to
     // A circuit inside an effect shows the effect.
     const [effect] = id.split(':') as [RackEffect]
     return html`<div data-titled>${effectFace(track, effect, effectView(project, 'preview', true))}</div>`
@@ -274,7 +274,6 @@ export function previewDevice(
   if (!d) return nothing
   const score = { notes: [], controls: [], channel, length, tempo }
   // A device that is on the track shows its own settings, any other one its first.
-  const saved = sequence.chain(channel).patches?.[id]
-  const patch = saved ? { ...defaultsFor(d), ...saved } : startFor(d)
+  const patch = sequence.chain(channel).patches?.[id] ?? startFor(d)
   return html`<style>${rackStyles}</style><div style=${scenes}>${rackPanel(d, score, patch, still, { titled: d.id === 'legowelt' })}</div>`
 }

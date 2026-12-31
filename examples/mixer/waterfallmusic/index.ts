@@ -50,20 +50,6 @@ export type MusicWindow =
   | 'midi-effects'
 type Action = () => void
 
-// The two former clip strips exposed these commands, 21 indexed EQ
-// programs and the Studio output EQ dials. Keep unfamiliar IDs intact.
-function retired(id: string) {
-  if (/^@open\.(?:clips|eq|history|puremoods|beatdevil)$/.test(id)) return true
-  if (id.startsWith('@studio.') && Object.hasOwn(withoutSceneEffects, id.slice('@studio.'.length)))
-    return true
-  const field = /^@track[12]\.(.+)$/.exec(id)?.[1]
-  if (!field) return false
-  return (
-    /^(?:mute|solo|bypass|undo|redo|eq|level|pan|preset\.(?:[0-9]|1[0-9]|20))$/.test(field) ||
-    (field.startsWith('audioEq') && Object.hasOwn(parameters, field))
-  )
-}
-
 function adjust(id: HostKey, direction: '+' | '-') {
   return route(`${direction}${id}`, { mode: 'Adjust', amount: 65, attack: 40 })
 }
@@ -322,8 +308,6 @@ export function createMusicControllers<App extends string = MusicWindow>(
     read,
     apply: (changes, offsets) => apply(new Map([...changes].filter(([id]) => onDesk(id))), offsets),
     presets: factory,
-    // Without a score there is nothing to put in their place. Leave them saved.
-    ...(song && { retired }),
     defaults: available({
       ...factory[0]!.routes,
       'key: ': [route('@transport.playPause')],

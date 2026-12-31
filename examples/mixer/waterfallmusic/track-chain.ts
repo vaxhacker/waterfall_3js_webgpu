@@ -466,7 +466,7 @@ export class MusicTrackChain extends SequencePanel {
     if (device.index === undefined) return html`<span class="shared">Fixed last</span>`
     const { title, key } = device.entry
     const effect = key.slice('strip:'.length) as RackEffect
-    // An old EQ+ sits before the first insert and shares the tap there.
+    // An EQ+ from the settings of WaterfallSim can sit before the first insert, and shares the tap there.
     const stage = effect === 'EQ+' && this.project.settings.vintageEQ?.[track] ? 'Channel' : effect
     return html`<stereo-meter compact .bus=${track} .stage=${stage} .label=${title + ' output'}
       title=${title + ' output · L/R peak in dBFS'} .reader=${this.reader}></stereo-meter>`
@@ -520,13 +520,6 @@ export class MusicTrackChain extends SequencePanel {
       <div class="keys">${undo}${this.adder()}${windows && !this.windowed ? this.windowKey() : nothing}</div>
     </div>`
   }
-  /** The strips behind the notes. Only a song from before Audio To has more
-   * than one. */
-  private get strips() {
-    const to = this.project.audioTo(this.channel)
-    const behind = this.devices.flatMap(device => stripOf(device) ?? [])
-    return [...new Set<TrackId>(to === 'source' || to === 'off' ? behind : [to, ...behind])]
-  }
   /** Where the notes end and the audio begins, with the level that arrives there. */
   private output(strip: TrackId, side: boolean) {
     const label = placeLabel(this.project, strip)
@@ -539,14 +532,14 @@ export class MusicTrackChain extends SequencePanel {
    * ends after the first open device. What follows starts a second one. */
   private stack(devices: readonly TrackDevice[]) {
     const { bus, roomy } = this
+    // The strip behind the notes, or the one that this chain is about.
+    const strip: TrackId | undefined = bus ?? this.project.destination(this.channel)
     type Row = { device: TrackDevice; group: readonly TrackDevice[] } | { strip: TrackId }
     const part = (group: readonly TrackDevice[]): Row[] => group.map(device => ({ device, group }))
     const rows = [
       ...part(devices.filter(device => !onStrip(device))),
-      ...(bus ? [bus] : this.strips).flatMap(strip => [
-        ...(bus ? [] : [{ strip }]),
-        ...part(devices.filter(device => stripOf(device) === strip)),
-      ]),
+      ...(strip && !bus ? [{ strip }] : []),
+      ...part(devices.filter(onStrip)),
     ]
     const open = rows.findIndex(row => 'device' in row && !this.barOnly(row.device))
     // The line above an empty strip starts no column of its own.

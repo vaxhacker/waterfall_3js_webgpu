@@ -2,7 +2,7 @@ import { html, nothing } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { toggleButton } from '@waterfallsim/sdk/controls/toggle'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
-import { mixKey, type Bus, type ReturnOutput, type SendMode } from '@waterfallsim/studio/scene/mixer'
+import { mixKey, type Bus, type ReturnOutput } from '@waterfallsim/studio/scene/mixer'
 import { rackOrder } from '@waterfallsim/studio/scene/rack-edit'
 import { returnSendTop } from '@waterfallsim/studio/scene/return-loop'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
@@ -14,7 +14,13 @@ import { stripHeading, stripTitles } from '@waterfallmusic/sdk/channel-title'
 import type { DropRow } from '@waterfallmusic/sdk/dropdown'
 import { audioLevel, audioRows } from '@waterfallmusic/sdk/midi-routing'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import { isStudioReturn, returnIds, studioReturns, type ReturnId } from '@waterfallmusic/sdk/returns'
+import {
+  isStudioReturn,
+  returnIds,
+  studioReturns,
+  type ReturnId,
+  type ReturnMode,
+} from '@waterfallmusic/sdk/returns'
 import type { RouteChoice } from '@waterfallmusic/sdk/route-menu'
 import '@waterfallmusic/sdk/route-menu'
 
@@ -130,7 +136,7 @@ function returnRouting(project: MusicProject) {
     const strip = current === 'main' || current === 'sends' ? undefined : current
     return html`<div slot="io" class="audio-routing" role="group" aria-label=${here + ' routing'}>
       <mixer-send-mode .label=${here} .mode=${project.returnMode(id)}
-        @send-mode-change=${({ detail }: CustomEvent<SendMode>) => project.setReturnMode(id, detail)}></mixer-send-mode>
+        @send-mode-change=${({ detail }: CustomEvent<ReturnMode>) => project.setReturnMode(id, detail)}></mixer-send-mode>
       <music-route-menu caption="Audio To" .label=${here + ' Audio To'} .rows=${rows} .value=${current}
         .text=${strip ? titles.get(strip)! : current === 'main' ? 'Main' : 'Sends Only'}
         .hint=${strip && stripHeading(project, strip, titles.get(strip))}

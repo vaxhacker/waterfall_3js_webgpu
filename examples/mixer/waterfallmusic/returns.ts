@@ -1,9 +1,11 @@
 import {
+  checkedSends,
   mixerBuses,
   noReturns,
   type Bus,
   type ReturnOutput,
   type ReturnSends,
+  type SendModes,
   type StripReturns,
 } from '@waterfallsim/studio/scene/mixer'
 import type { ChannelId } from '@waterfallsim/studio/scene/insert-design'
@@ -28,11 +30,23 @@ export type LentReturn = Readonly<{ strip: Bus; mode: 'pre' | 'post'; to?: Retur
 /** What A or B holds beyond the settings of the scene: a name, an output and
  * the sends of returns. Null once it has been removed. */
 export type StudioLane = Readonly<{ name?: string; to?: ReturnOutput; sends?: Sends }>
-/** A song without this has A and B, as before. */
+/** A song without this has plain A and B. */
 export type ReturnLanes = Readonly<
   Partial<Record<StudioReturnId, StudioLane | null> & Record<LentId, LentReturn>>
 >
 export const plainReturns: ReturnLanes = Object.freeze({})
+
+/** Where all sends to a return start: ahead of pan, mute and level, or after them. */
+export type ReturnMode = LentReturn['mode']
+/** The modes of A and B. C and D keep theirs in their lane. */
+export type StudioModes = Readonly<Record<(typeof studioReturns)[StudioReturnId], ReturnMode>>
+export const postSends: StudioModes = Object.freeze({ TapeA: 'post', TapeB: 'post' })
+/** The mixer knows one more mode, which WaterfallSim uses. A song has only these two. */
+export function readStudioModes(value: unknown): StudioModes {
+  const { TapeA, TapeB } = checkedSends(value as SendModes)
+  if (TapeA === 'legacy' || TapeB === 'legacy') throw TypeError('Invalid A/B send modes')
+  return Object.freeze({ TapeA, TapeB })
+}
 
 // The first strips belong to tracks. WF-33 plays its own strip, and PAN•FORD
 // has its own way around the master. Take the last strip first.

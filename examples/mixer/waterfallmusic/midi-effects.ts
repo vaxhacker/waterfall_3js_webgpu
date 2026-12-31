@@ -318,18 +318,6 @@ export const chainWraps = (chain: MidiChain) =>
     const d = chain.bypassed.includes(id) ? undefined : deviceBank.get(id)
     return !!d?.wraps?.(chain.patches?.[id] ?? defaultsFor(d))
   })
-/** A chain as a song holds it, without newer dials that nobody has touched. */
-export function storedChain(chain: MidiChain): MidiChain {
-  if (!chain.patches) return chain
-  const patches = Object.fromEntries(
-    Object.entries(chain.patches).map(([id, patch]) => {
-      const untouched = deviceBank.get(id)!.dials.filter(f => f.added && patch[f.key] === f.value)
-      const drop = new Set(untouched.map(f => f.key))
-      return [id, Object.fromEntries(Object.entries(patch).filter(([key]) => !drop.has(key)))]
-    }),
-  )
-  return { ...chain, patches }
-}
 
 /** Channel stages see all tracks together. Never let events spill into
  * another channel, cycle, or an unbounded fan-out of subsequent stages. */
