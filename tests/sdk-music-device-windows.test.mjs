@@ -1324,7 +1324,8 @@ test('one stack keeps the audio divider, device title bars and independent windo
   const order = () => [...stack.children].map(el => el.dataset.device ?? 'audio')
   const devices = ['px', 'wf33', 'audio', 'EQ']
   assert.deepEqual(order(), devices)
-  assert.ok(!stack.split && !stack.apart && [...stack.children].every(el => !el.slot))
+  assert.equal(stack.shadowRoot.querySelectorAll('slot').length, 1)
+  assert.ok([...stack.children].every(el => !el.slot))
   for (const row of rows()) {
     assert.equal(row.shadowRoot.querySelectorAll('header.bar button.out').length, 1, 'One breakout per device')
     assert.ok(!row.folded, row.heading)
