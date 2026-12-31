@@ -191,10 +191,13 @@ function barScore(score: Score, index: number, count = 1): Score {
   const start = index * bar
   const within = <T extends { at: number }>(events: readonly T[]) =>
     events.filter(e => e.at >= start && e.at < start + length).map(e => ({ ...e, at: e.at - start }))
-  const { first, held: before = [], ...rest } = score
+  const { first, held: before = [], expression, ...rest } = score
   const held = [...before, ...score.notes].filter(e => e.at < start && e.at + e.length > start + 1e-9)
   return {
     ...rest,
+    // The strip's initial CC11 is setup for the whole performance. At a
+    // repeat boundary the last timed value is still in force.
+    ...(!index && expression !== undefined ? { expression } : {}),
     // Only the first bars of all have nothing before them.
     ...(first && !index ? { first } : {}),
     ...(held.length ? { held: held.map(e => ({ ...e, at: e.at - start })) } : {}),
