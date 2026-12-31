@@ -542,6 +542,18 @@ test('the mixer shows a send for every return, and clearing them can be undone',
   assert.equal(p.sendLevel(a, 'C'), -60)
 })
 
+test('undoing Clear sends skips removed tracks and sends disabled since the clear', t => {
+  const { p, strips: [a, b] } = desk(t)
+  p.addReturn()
+  for (const from of [a, b, 'B']) p.setSend(from, 'C', -12)
+  const undo = returnStrips(p).get(p.returnChannel('C')).clearSends()
+  p.removeAudioTrack(a)
+  p.enableSend('B', 'C', false)
+  undo()
+  assert.equal(p.sendLevel(b, 'C'), -12)
+  assert.equal(p.sendEnabled('B', 'C'), false)
+})
+
 test('the strip of a return that has gone still draws once', t => {
   const { p } = desk(t)
   p.addReturn()

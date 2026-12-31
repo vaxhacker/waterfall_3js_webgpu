@@ -10,6 +10,7 @@ import { icon } from '@waterfallsim/studio/ui/icons'
 import type { RackDevice } from '@waterfallsim/studio/ui/rack-device'
 import '@waterfallsim/studio/ui/rack-device'
 import '@waterfallsim/studio/ui/stereo-meter'
+import { sampleTogether, VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import type { RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import {
@@ -69,6 +70,8 @@ interface Views {
   readonly seen: Map<ChainPlace, ReadonlySet<string>>
 }
 const sessions = new WeakMap<object, Views>()
+// A replacement track can have the same device uids.
+const viewKey = ({ uid, id }: TrackDevice) => uid + '/' + id
 function viewsOf(project: MusicProject) {
   const views = sessions.get(project.scene) ?? { folded: new Set(), kept: new Set(), seen: new Map() }
   sessions.set(project.scene, views)
@@ -128,7 +131,6 @@ export class MusicTrackChain extends SequencePanel {
   private readonly presets = new DevicePrograms(this)
   private levels?: ChainLevels
   private subscription: AbortController | undefined
-  private timer: number | undefined
   private drawn = 0
   private stale = true
   private sources: readonly NoteSource[] = []
@@ -138,6 +140,10 @@ export class MusicTrackChain extends SequencePanel {
   /** The devices that another window draws. */
   private out: ReadonlyMap<string, DeviceWindow> = new Map()
 
+  constructor() {
+    super()
+    new VisibleMeter(this, 40, () => !!this.levels, this.tick, undefined, sampleTogether)
+  }
   private readonly renew = () => {
     this.stale = true
     this.requestUpdate()
@@ -162,10 +168,8 @@ export class MusicTrackChain extends SequencePanel {
     super.connectedCallback()
     this.stale = true
     this.subscribe()
-    this.timer = window.setInterval(this.tick, 40)
   }
   override disconnectedCallback() {
-    window.clearInterval(this.timer)
     this.subscription?.abort()
     if (this.app) this.windows?.hosted(this.app)
     super.disconnectedCallback()
@@ -204,7 +208,7 @@ export class MusicTrackChain extends SequencePanel {
    * others fold, except the ones a person opened, so a chain stays short. */
   private notice() {
     const { folded, kept, seen } = viewsOf(this.project)
-    const uids = this.devices.map(device => device.uid)
+    const uids = this.devices.map(viewKey)
     const known = seen.get(this.place)
     seen.set(this.place, new Set(uids))
     if (!known || !uids.some(uid => !known.has(uid))) return
@@ -214,7 +218,7 @@ export class MusicTrackChain extends SequencePanel {
   }
 
   private readonly tick = () => {
-    if (!this.levels || !this.offsetWidth) return
+    if (!this.levels) return
     const { transport } = this
     const position = transport.playing ? transport.position : undefined
     for (const meter of this.renderRoot.querySelectorAll<MusicNoteMeter & { tap?: Tap }>('[data-tap]'))
@@ -236,7 +240,8 @@ export class MusicTrackChain extends SequencePanel {
   private get devices() {
     return devicesOn(this.project, this.place)
   }
-  private fold(uid: string, folded: boolean) {
+  private fold(device: TrackDevice, folded: boolean) {
+    const uid = viewKey(device)
     const views = viewsOf(this.project)
     views.folded[folded ? 'add' : 'delete'](uid)
     views.kept[folded ? 'delete' : 'add'](uid)
@@ -260,7 +265,7 @@ export class MusicTrackChain extends SequencePanel {
     const added = this.devices.find(device => device.uid === uid)
     if (program !== undefined && added) this.presets.view(added)?.load(program)
     // Steps that a generator had replaced were here all along.
-    viewsOf(this.project).folded.delete(uid)
+    if (added) viewsOf(this.project).folded.delete(viewKey(added))
     this.renew()
     await this.show(uid)
   }
@@ -279,18 +284,26 @@ export class MusicTrackChain extends SequencePanel {
     this.refusal = reason
   }
   /** Unfold a device and bring it into view, in the window that has it. */
-  private async find(uid: string) {
-    if (this.out.has(uid)) return this.breakOut(uid)
-    viewsOf(this.project).folded.delete(uid)
+  private async find(device: TrackDevice) {
+    const { uid } = device
+    const drawn = this.only === undefined ? this.out.get(uid) : undefined
+    if (drawn) {
+      await this.windows?.focus(drawn.id, chain => chain.find(device))
+      return
+    }
+    if (this.only !== undefined) this.shut = false
+    else viewsOf(this.project).folded.delete(viewKey(device))
     this.requestUpdate()
     await this.show(uid)
   }
   /** Bring the device that plays the notes into view. */
   openSource(source: NoteSource) {
     const { uid, channel } = source
-    const device = channel === this.channel && this.devices.find(device => device.uid === uid)
-    if (!device) return emit(this, 'open-note-source', source)
-    void this.find(device.uid)
+    if (channel !== this.channel || !uid) return emit(this, 'open-note-source', source)
+    // A source that went away while this track opened cannot be found by asking the mixer again.
+    const device = this.devices.find(device => device.uid === uid)
+    if (!device) return
+    if (!this.elsewhere(chain => chain.openSource(source))) void this.find(device)
   }
   /** Do this in the window of the whole chain, when it is in one. */
   private elsewhere(ready: (chain: MusicTrackChain) => unknown) {
@@ -311,7 +324,12 @@ export class MusicTrackChain extends SequencePanel {
     }
     const picker = this.renderRoot.querySelector<MusicAddDevice>('music-add-device')
     await picker?.show(at)
-    return picker ? () => picker.close() : undefined
+    return picker?.closer()
+  }
+  async showDevices() {
+    await this.updateComplete
+    if (this.elsewhere(chain => chain.showDevices())) return
+    this.renderRoot.querySelector('.rack')?.scrollIntoView({ block: 'start', inline: 'nearest' })
   }
   /** Bring the audio end of the chain into view: the strip and its effects. */
   async showOutput() {
@@ -336,8 +354,7 @@ export class MusicTrackChain extends SequencePanel {
       await this.windows?.focus(drawn.id, chain => chain.revealSetting(key, field))
       return true
     }
-    this.shut = false
-    await this.find(device.uid)
+    await this.find(device)
     return revealEffect(this, field)
   }
   private breakOut(uid?: string) {
@@ -374,13 +391,14 @@ export class MusicTrackChain extends SequencePanel {
     const alone = this.only !== undefined
     const drawn = alone ? undefined : this.out.get(uid)
     const out = !!drawn
-    const folded = out || (alone ? !!this.shut : viewsOf(this.project).folded.has(uid))
+    const folded = out || (alone ? !!this.shut : viewsOf(this.project).folded.has(viewKey(device)))
     const tap = this.tap(devices, index)
     const removable = canRemove(device)
     const presets = this.presets.view(device)
     return html`<rack-device role="region" ?data-wide=${deviceWidth(key) > 1000} data-uid=${uid} data-device=${key.slice(key.indexOf(':') + 1)}
       aria-label=${`${this.name} · ${title}`} .heading=${title} .number=${index + 1}
-      .offset=${alone ? undefined : device.index} .length=${group.filter(d => d.index !== undefined && d.moveGroup === device.moveGroup).length}
+      .moveGroup=${device.moveGroup} .offset=${alone ? undefined : device.index}
+      .length=${group.filter(d => d.index !== undefined && d.moveGroup === device.moveGroup).length}
       .folded=${folded} .windowed=${true} .power=${canBypass(device) ? !bypassed : undefined} .removable=${removable}
       .program=${presets?.program} .programs=${presets?.programs} .programActions=${presets?.actions}
       .brokenOut=${alone || !this.windows ? undefined : out}
@@ -388,7 +406,7 @@ export class MusicTrackChain extends SequencePanel {
         // The controls of this device are in its window.
         if (out) this.breakOut(uid)
         else if (alone) this.shut = e.detail
-        else this.fold(uid, e.detail)
+        else this.fold(device, e.detail)
       }}
       @remove-device=${() => removable && takeOff(this.project, device, this.windows, this.refused)}
       @move-device=${(e: CustomEvent<number>) => canMoveTo(device, e.detail) && device.moveTo?.(e.detail)}
@@ -514,11 +532,7 @@ export class MusicTrackChain extends SequencePanel {
     const { devices } = this
     const art = `${scenes};--falls:url("${falls}")`
     const list = (rows: readonly TrackDevice[]) =>
-      repeat(
-        rows,
-        device => device.uid,
-        device => this.device(device, devices, rows),
-      )
+      repeat(rows, viewKey, device => this.device(device, devices, rows))
     if (only !== undefined)
       return html`<section class="rack" style=${art}>${list(devices.filter(({ uid }) => uid === only))}</section>`
     if (!this.windowed && this.windows?.isOut(this.place))

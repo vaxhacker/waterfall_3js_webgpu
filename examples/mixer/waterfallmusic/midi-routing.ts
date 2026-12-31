@@ -8,7 +8,7 @@ import {
   stripTitles,
 } from '@waterfallmusic/sdk/channel-title'
 import { generators } from '@waterfallmusic/sdk/generators/bank'
-import { mixerBuses, type MeterId, type MeterStage } from '@waterfallsim/studio/scene/mixer'
+import { mixerBuses, mixKey, type MeterId, type MeterStage } from '@waterfallsim/studio/scene/mixer'
 import { peakDb } from '@waterfallsim/studio/ui/visible-meter'
 import { audioTrackLimit, type AudioDestination, type MusicProject } from '@waterfallmusic/sdk/project'
 import { channelNumbers, type MidiFeed } from '@waterfallmusic/sdk/sequence'
@@ -264,6 +264,17 @@ function audioOutput(project: MusicProject, n: number, label: string, passing?: 
         n,
         id === add ? project.addAudioTrack() : (id as AudioDestination),
       )}></music-route-menu>`
+}
+
+/** A route can become a loop while its menu is open. A and B store their
+ * sends outside returnLanes. Only crossing Off changes the paths. */
+export function audioPaths(project: MusicProject) {
+  const { tracks, submix, stripFeeds, returnLanes, settings } = project
+  const paths = tracks.audio.flatMap(bus => [
+    settings[mixKey(bus, 'TapeA')] > -60,
+    settings[mixKey(bus, 'TapeB')] > -60,
+  ])
+  return [project, tracks, submix, stripFeeds, returnLanes, ...paths]
 }
 
 /** Every audio track as a menu row, under the name its strip shows. */

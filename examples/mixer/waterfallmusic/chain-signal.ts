@@ -45,8 +45,11 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
     } else if (take?.active) add({ kind: 'take', title: 'Take ' + px(t).slice(3), channel: t })
     else {
       const { active, layer } = sequence.generator(t)
-      if (active)
-        add({ kind: 'generator', title: generators[active]!.title, ...sourceDevice(project, t, true) })
+      if (active) {
+        const name = generators[active]!.title
+        const title = found.has('generator' + name) ? name + ' · ' + px(t) : name
+        add({ kind: 'generator', title, ...sourceDevice(project, t, true) })
+      }
       if (active && !layer) continue
       const source: NoteSource = { kind: 'px', title: px(t), ...sourceDevice(project, t) }
       const written = sequence

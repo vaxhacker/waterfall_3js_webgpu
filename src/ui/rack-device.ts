@@ -45,6 +45,7 @@ export class RackDevice extends LitElement {
   static override properties = {
     offset: { type: Number },
     length: { type: Number },
+    moveGroup: { attribute: false },
     heading: {}, track: {}, stage: {}, reader: { attribute: false },
     number: { type: Number },
     folded: { type: Boolean, reflect: true },
@@ -60,6 +61,8 @@ export class RackDevice extends LitElement {
   private readonly routeView = new RouteView(this)
   declare offset?: number
   declare length?: number
+  /** Offsets restart in each group, even when the rows share a parent. */
+  declare moveGroup?: string
   declare heading: string
   declare track?: MeterId
   declare stage?: MeterStage
@@ -134,7 +137,7 @@ export class RackDevice extends LitElement {
     // entered, never traversed to its midpoint.
     let distance = Infinity, next: RackDevice | undefined
     for (const row of this.parentElement!.querySelectorAll<RackDevice>(':scope > rack-device')) {
-      if (row.offset === undefined) continue
+      if (row.offset === undefined || row.moveGroup !== this.moveGroup) continue
       const { top, bottom, left, right } = row.getBoundingClientRect()
       const x = drag.across?.x ?? left
       const d = Math.hypot(Math.max(left - x, x - right, 0), Math.max(top - drag.y, drag.y - bottom, 0))

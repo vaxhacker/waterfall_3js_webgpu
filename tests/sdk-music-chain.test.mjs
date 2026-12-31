@@ -44,6 +44,15 @@ test('a track names what plays its notes', t => {
   ])
 })
 
+test('two lanes with the same generator each keep their own note source', t => {
+  const { project, sequence } = desk(t)
+  sequence.setTrack(2, { channel: 1 })
+  for (const lane of [1, 2]) sequence.setGenerator(lane, { active: 'millrace', patches: {} })
+  const sources = noteSources(project, 1)
+  assert.deepEqual(sources.map(source => source.uid), ['1:generator:millrace', '1:generator:millrace@2'])
+  assert.notEqual(sources[0].title, sources[1].title)
+})
+
 test('a track that another one plays into names it, even when its own steps are empty', t => {
   const { project, sequence, write } = desk(t)
   write(1)

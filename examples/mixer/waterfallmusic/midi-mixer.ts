@@ -39,6 +39,7 @@ import {
   trackControls,
 } from '@waterfallsim/studio/ui/channel-controls'
 import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
+import { sampleTogether, VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import { html, nothing, type PropertyValues } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { repeat } from 'lit/directives/repeat.js'
@@ -82,11 +83,12 @@ export class MidiChannelMixer extends SequencePanel {
   /** Reads the sound of each track that has a device which needs no notes. */
   private sounds = new Map<number, ReturnType<typeof audioLevel>>()
   private unsubscribe?: (() => void) | undefined
-  private timer?: number
+  private bindings?: AbortController
   private readonly refreshOutput = () => this.requestUpdate()
   constructor() {
     super()
     new StripFocus(this, () => [...this.renderRoot.querySelectorAll<HTMLElement>('.strip')])
+    new VisibleMeter(this, 40, () => !!this.levels, this.meters, undefined, sampleTogether)
   }
   private watch() {
     this.unsubscribe?.()
@@ -97,21 +99,21 @@ export class MidiChannelMixer extends SequencePanel {
   }
   override connectedCallback() {
     super.connectedCallback()
-    this.output?.addEventListener('change', this.refreshOutput)
-    this.transport?.project.addEventListener('change', this.refreshOutput)
-    this.transport?.project.addEventListener('audio-name', this.refreshOutput)
-    this.transport?.project.addEventListener('tracks', this.refreshOutput)
+    this.follow()
     this.watch()
-    this.timer = window.setInterval(this.meters, 40)
+  }
+  private follow() {
+    this.bindings?.abort()
+    this.bindings = new AbortController()
+    const { signal } = this.bindings
+    this.output?.addEventListener('change', this.refreshOutput, { signal })
+    for (const type of ['change', 'audio-name', 'tracks'])
+      this.transport?.project.addEventListener(type, this.refreshOutput, { signal })
   }
   override disconnectedCallback() {
-    window.clearInterval(this.timer)
+    this.bindings?.abort()
     this.unsubscribe?.()
     this.rotary.end()
-    this.output?.removeEventListener('change', this.refreshOutput)
-    this.transport?.project.removeEventListener('change', this.refreshOutput)
-    this.transport?.project.removeEventListener('audio-name', this.refreshOutput)
-    this.transport?.project.removeEventListener('tracks', this.refreshOutput)
     super.disconnectedCallback()
   }
   protected override willUpdate(changed: PropertyValues<this>) {
@@ -124,23 +126,12 @@ export class MidiChannelMixer extends SequencePanel {
         return bus ? [[n, audioLevel(project, bus)]] : []
       }),
     )
-    if (this.isConnected && changed.has('output')) {
-      changed.get('output')?.removeEventListener('change', this.refreshOutput)
-      this.output?.addEventListener('change', this.refreshOutput)
-    }
-    if (this.isConnected && changed.has('transport')) {
-      changed.get('transport')?.project.removeEventListener('change', this.refreshOutput)
-      changed.get('transport')?.project.removeEventListener('audio-name', this.refreshOutput)
-      changed.get('transport')?.project.removeEventListener('tracks', this.refreshOutput)
-      this.transport?.project.addEventListener('change', this.refreshOutput)
-      this.transport?.project.addEventListener('audio-name', this.refreshOutput)
-      this.transport?.project.addEventListener('tracks', this.refreshOutput)
-    }
+    if (this.isConnected && (changed.has('output') || changed.has('transport'))) this.follow()
     if (changed.has('sequence') || this.errorAt !== this.sequence.version) this.routeError = ''
     if (changed.has('input') || changed.has('sequence')) this.watch()
   }
   private readonly meters = () => {
-    if (!this.levels || !this.offsetWidth) return
+    if (!this.levels) return
     const values = this.levels.read(this.transport?.playing ? this.transport.position : undefined)
     this.latest = values
     this.renderRoot.querySelectorAll<HTMLElement>('.meter').forEach((row, i) => {
@@ -200,9 +191,7 @@ export class MidiChannelMixer extends SequencePanel {
     return html`<div class="strip" role="gridcell" aria-label=${name(n)} aria-selected=${active} ?data-selected=${active} @pointerdown=${() => this.select(n, this.field, false)}
       @show-chain=${() => {
         this.select(n)
-        void this.updateComplete.then(() =>
-          this.renderRoot.querySelector('.rack')?.scrollIntoView({ block: 'nearest' }),
-        )
+        void this.updateComplete.then(() => this.chain.value?.showDevices())
       }}>
       <button class="number" aria-pressed=${active} aria-label=${'Select ' + name(n)} @click=${() => this.select(n)}>${digits(n)}<small>FX ${project ? effectCount(project, n) : chain.order.length}</small></button>
       <mixer-channel-name kind="MIDI" .channel=${n} .value=${this.sequence.channelName(n)} .fallback=${this.titles?.get(n)}
@@ -294,13 +283,15 @@ export class MidiChannelMixer extends SequencePanel {
     const { kind, channel } = source
     this.select(channel!)
     await this.updateComplete
+    if (this.selected !== channel) return
     if (kind === 'take') {
       const takes = this.renderRoot.querySelector<HTMLDetailsElement>('.takes')
       if (takes) takes.open = true
       takes?.scrollIntoView({ block: 'nearest' })
     } else if (kind !== 'track') {
       await this.chain.value?.updateComplete
-      this.chain.value?.openSource(source)
+      const chain = this.chain.value
+      if (chain && this.selected === channel && chain.channel === channel) chain.openSource(source)
     }
   }
   /** Open the picker of the selected track at a device or a folder. Returns the

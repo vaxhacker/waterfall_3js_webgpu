@@ -266,11 +266,15 @@ function lastOf(device: TrackDevice) {
   kinds.set(device.entry.key, last)
   return last
 }
-/** For a device that leaves its track. The next one with this uid starts anew.
- * A device with a `programKey` keeps its own, for when Undo brings it back. */
+/** The next device with this uid starts anew. Undo can return the old names. */
 export function forgetPrograms(device: TrackDevice) {
   const last = lastOf(device)
-  for (const at of [...last.keys()]) if (at.startsWith(device.uid + '#')) last.delete(at)
+  const prefix = device.uid + '#' + (device.id ?? '') + '#'
+  const saved = [...last].filter(([at]) => at.startsWith(prefix))
+  for (const [at] of saved) last.delete(at)
+  return () => {
+    for (const [at, id] of saved) last.set(at, id)
+  }
 }
 
 /** The presets of one device: a locked Factory bank and a User bank that every
@@ -501,9 +505,16 @@ export interface ProgramView {
  * the sequence. Leave it out if the host already follows that. */
 export class DevicePrograms implements ReactiveController {
   private readonly banks = new Map<string, () => void>()
+  private readonly visible = new Set<string>()
   private readonly notices = new Map<
     string,
-    { text: string; song: object; timer: ReturnType<typeof setTimeout> }
+    {
+      text: string
+      song: object
+      id: TrackDevice['id']
+      shown: boolean
+      timer: ReturnType<typeof setTimeout>
+    }
   >()
   private target: EventTarget | undefined
   private connected = false
@@ -519,11 +530,25 @@ export class DevicePrograms implements ReactiveController {
     this.refresh()
   }
   hostUpdate() {
+    this.visible.clear()
+    for (const notice of this.notices.values()) notice.shown = false
     const target = this.connected ? this.changes?.() : undefined
     if (target === this.target) return
     this.target?.removeEventListener('change', this.refresh)
     this.target = target
     target?.addEventListener('change', this.refresh)
+  }
+  hostUpdated() {
+    for (const [key, stop] of this.banks) {
+      if (this.visible.has(key)) continue
+      stop()
+      this.banks.delete(key)
+    }
+    for (const [uid, notice] of this.notices) {
+      if (notice.shown) continue
+      clearTimeout(notice.timer)
+      this.notices.delete(uid)
+    }
   }
   hostDisconnected() {
     this.connected = false
@@ -531,6 +556,7 @@ export class DevicePrograms implements ReactiveController {
     this.target = undefined
     for (const stop of this.banks.values()) stop()
     this.banks.clear()
+    this.visible.clear()
     for (const { timer } of this.notices.values()) clearTimeout(timer)
     this.notices.clear()
   }
@@ -543,7 +569,7 @@ export class DevicePrograms implements ReactiveController {
     this.notices.delete(uid)
     if (text && this.connected) {
       const timer = setTimeout(() => this.notify(device), 4000)
-      this.notices.set(uid, { text, song: songOf(device), timer })
+      this.notices.set(uid, { text, song: songOf(device), id: device.id, shown: true, timer })
     }
     this.refresh()
   }
@@ -554,6 +580,7 @@ export class DevicePrograms implements ReactiveController {
     if (!source) return
     const { uid } = device
     const { user } = shapeOf(device)
+    this.visible.add(user.key)
     if (this.connected && !this.banks.has(user.key)) this.banks.set(user.key, user.watch(this.refresh))
     const programs = source.list()
     const { id, edited } = source.current()
@@ -568,6 +595,7 @@ export class DevicePrograms implements ReactiveController {
     }
     const song = songOf(device)
     const notice = this.notices.get(uid)
+    if (notice) notice.shown = notice.song === song && notice.id === device.id
     // Another song can load while somebody types a name.
     const ask = async (request: NameRequest, bar: Parameters<ProgramView['act']>[1]) => {
       const name = await bar.askProgram(request)
@@ -580,7 +608,7 @@ export class DevicePrograms implements ReactiveController {
         id,
         name: now?.name ?? 'Custom',
         edited,
-        notice: notice?.song === song ? notice.text : undefined,
+        notice: notice?.shown ? notice.text : undefined,
       },
       programs,
       actions: [
@@ -597,11 +625,16 @@ export class DevicePrograms implements ReactiveController {
       load: next => attempt(() => source.load(next)),
       act: async (action, bar) => {
         if (action === 'save') {
+          // Follow can move to another pattern while its name is being typed.
+          const { settings } = device
+          const part = settings?.part
+          const pattern = part === undefined ? undefined : settings?.read()
           const name = await ask(
             {
               label: 'Preset name',
               placeholder: 'Name this preset',
               limit: nameLimit,
+              recheck: true,
               check: draft => {
                 const bank = twin(draft)?.bank
                 return {
@@ -612,7 +645,13 @@ export class DevicePrograms implements ReactiveController {
             },
             bar,
           )
-          if (name) attempt(() => source.save(name))
+          if (name)
+            attempt(() => {
+              if (settings && part !== undefined && pattern) {
+                const fixed = { ...settings, part, read: () => pattern }
+                programSource({ ...device, settings: fixed })!.save(name)
+              } else source.save(name)
+            })
         } else if (now?.bank !== 'User') return
         else if (action === 'replace') attempt(() => source.save(now.name))
         else if (action === 'delete') attempt(() => source.remove(now.id))

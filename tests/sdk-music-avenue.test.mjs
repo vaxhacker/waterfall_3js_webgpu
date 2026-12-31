@@ -194,7 +194,7 @@ test('Avenue can be the only effect on a return without leaking a bypassed send'
 
 test('the picker and the fixed device show the Avenue console inside one titlebar', async t => {
   const { panel } = await import('./midi/device-panel.mjs')
-  const { window, preview, row, rack, chain } = await panel(t, 'TapeB', key)
+  const { window, preview, row, rack, chain, project } = await panel(t, 'TapeB', key)
   assert.ok(rack.shadowRoot.querySelector('program-bar'))
   assert.equal(rack.shadowRoot.querySelector('.grip'), null)
   assert.match(rack.querySelector('[slot=status]').textContent, /fixed.*last/i)
@@ -213,6 +213,10 @@ test('the picker and the fixed device show the Avenue console inside one titleba
     await face.updateComplete
     assert.equal(row().settings.read().Rtrim, 5, 'linked controls')
     const undo = [...root.querySelectorAll('button')].find(el => el.textContent === 'Undo')
+    project.addAudioTrack()
+    await chain.updateComplete
+    await face.updateComplete
+    assert.ok(!undo.disabled, 'adding another track keeps this device’s Undo')
     undo.click()
     assert.equal(row().settings.read().Rtrim, 0)
   }

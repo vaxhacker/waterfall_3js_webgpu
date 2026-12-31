@@ -99,7 +99,7 @@ export class MixerChannelName extends LitElement {
     if (event.key !== 'Escape' && event.key !== 'Enter') return
     event.preventDefault()
     const input = event.currentTarget as HTMLInputElement
-    if (event.key === 'Escape') input.value = this.shown
+    if (event.key === 'Escape') input.value = this.editing = this.shown
     input.blur()
   }
   protected override render() {

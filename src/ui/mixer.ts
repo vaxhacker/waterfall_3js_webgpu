@@ -64,6 +64,8 @@ const sourceHint = 'Active shows sources above zero and keeps any you select, ed
 /** A host can show the inserts of a strip its own way, with its own picker and
  * windows. Without one the mixer shows its own rack. */
 export interface StripRack {
+  /** Additional processors to remove with the strip's own inserts. */
+  reset?(track: TrackId): Partial<Settings>
   /** The inserts of this strip, in place of the rack and of Add effect. */
   render(track: TrackId): TemplateResult
   /** Bring a setting of one insert into view. Offer the insert if it is missing. */
@@ -82,6 +84,8 @@ const accepted = (patch: Partial<Settings>, now: Settings): Partial<Settings> =>
 interface StripUndo {
   id: ChannelId
   owner: unknown
+  /** A send can outlive the return it was meant for. */
+  returns?: ReadonlyMap<TrackId, unknown>
   /** Missing when the reset found nothing to change in the settings. */
   settings?: { before: Settings; after: Settings; patch: Partial<Settings>; levels: MixerUndo['levels'] }
   /** The part that only the host can take back. */
@@ -372,7 +376,17 @@ export class SoundMixer extends AudioPanel {
       host?.()
       if (settings) {
         const { before, after, patch, levels } = settings
-        this.tune(levels(stripReturn(this.base ?? this.settings, before, after, patch, id)))
+        const back = stripReturn(this.base ?? this.settings, before, after, patch, id)
+        if (reset.returns && !isReturn(id)) {
+          const sends = this.stripInfo(id)?.sends
+          for (const to of tapeReturns) {
+            const key = mixKey(id, to)
+            const owner = reset.returns.get(to)
+            if (owner === undefined || owner !== this.stripOwner?.(to) || sends?.some(send => send.param === key && send.blocked))
+              delete back[key]
+          }
+        }
+        this.tune(levels(back))
       }
       return
     }
@@ -492,9 +506,11 @@ export class SoundMixer extends AudioPanel {
   private restoreChannel() {
     const id = this.track
     if (id === 'Master') return
-    const patch = resetChannels(this.base ?? this.settings, id)
+    const patch: Partial<Settings> = { ...resetChannels(this.base ?? this.settings, id), ...this.stripRack?.reset?.(id) }
     if (!isReturn(id) && this.stripInfo(id)?.dryStart) patch[mixKey(id,'TapeB')] = -60
     const reset: StripUndo = { id, owner: this.stripOwner?.(id) }
+    if (this.stripOwner && !isReturn(id))
+      reset.returns = new Map(tapeReturns.map(to => [to, this.stripOwner?.(to)] as const))
     this.utility(patch, this.stripOwner && reset)
     // The settings join this entry once the host has applied them.
     reset.host = this.stripInfo(id)?.reset?.()

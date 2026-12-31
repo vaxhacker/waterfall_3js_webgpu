@@ -168,7 +168,8 @@ export class Desktop {
       </desktop-window>`
     }
     return [
-      repeat(this.guests.values(), ({ app }) => app.id, ({ app, slot }) => frame(app, slot, true)),
+      // A closed guest can be replaced under the same id before the next render.
+      repeat(this.guests.values(), ({ app }) => app, ({ app, slot }) => frame(app, slot, true)),
       ...this.entries.map((app, slot) => frame(app, slot)),
     ]
   }

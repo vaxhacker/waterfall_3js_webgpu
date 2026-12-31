@@ -28,7 +28,7 @@ export class StripFocus implements ReactiveController {
     row?.addEventListener('focusin', this.arrive)
     row?.addEventListener('focusout', this.leave)
     row?.addEventListener('pointerdown', this.press, true)
-    row?.addEventListener('keydown', this.field, true)
+    row?.addEventListener('keydown', focusedKey(this.field), true)
     row?.addEventListener('keydown', focusedKey(this.key))
     if (this.at && !this.strips().includes(this.at)) this.settle()
     else this.sync()
@@ -85,7 +85,8 @@ export class StripFocus implements ReactiveController {
       this.number(strip)?.focus()
     } else if (event.key === 'Enter' || event.key === 'Escape')
       setTimeout(() => {
-        if (!this.at && !(strip.getRootNode() as ShadowRoot).activeElement) this.number(strip)?.focus()
+        const page = strip.ownerDocument
+        if (!this.at && strip.isConnected && page.activeElement === page.body) this.number(strip)?.focus()
       })
   }
   private readonly key = (event: KeyboardEvent) => {

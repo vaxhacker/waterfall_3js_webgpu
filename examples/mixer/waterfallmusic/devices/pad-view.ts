@@ -74,6 +74,8 @@ class LegoweltDrum extends LitElement {
   private env = 0
   private lfo = 1
   private readonly keys = new Set<string>()
+  private readonly releases = new Map<string, number>()
+  private marker: { id: number; index: number } | undefined
   private get kit() {
     return this.face.patch.preset!
   }
@@ -112,12 +114,18 @@ class LegoweltDrum extends LitElement {
     super.disconnectedCallback()
   }
   private silence = () => {
+    this.marker = undefined
+    for (const timer of this.releases.values()) window.clearTimeout(timer)
+    this.releases.clear()
     this.keys.clear()
     this.input.stop()
   }
   private down(i: number, key: string, velocity: number) {
     if (this.keys.has(key)) return
-    if (this.pad !== i) this.playedSlice = undefined
+    if (this.pad !== i) {
+      this.playedSlice = undefined
+      this.marker = undefined
+    }
     this.pad = i
     this.keys.add(key)
     const note = padNote(this.face.patch, i)
@@ -136,6 +144,8 @@ class LegoweltDrum extends LitElement {
     this.requestUpdate()
   }
   private up(key: string) {
+    window.clearTimeout(this.releases.get(key))
+    this.releases.delete(key)
     if (this.keys.delete(key)) this.input.up(key)
   }
   private change(values: Patch, preserveCuts = false) {
@@ -226,7 +236,10 @@ class LegoweltDrum extends LitElement {
         @click=${(e: MouseEvent) => {
           if (!e.detail && !this.keys.has(key)) {
             this.down(i, key, 110)
-            setTimeout(() => this.up(key), 220)
+            this.releases.set(
+              key,
+              window.setTimeout(() => this.up(key), 220),
+            )
           }
         }}>
        <span><b>${digits(i + 1)}</b><small>${n}</small></span>
@@ -255,10 +268,10 @@ class LegoweltDrum extends LitElement {
       r = chop ? marks[slice + 1]! : marks[1]!
     const move = (e: PointerEvent) => {
       const target = e.currentTarget as SVGSVGElement
-      if (!target.hasPointerCapture(e.pointerId)) return
+      if (!this.marker || this.marker.id !== e.pointerId || !target.hasPointerCapture(e.pointerId)) return
       const bounds = target.getBoundingClientRect()
       const pos = Math.max(0, Math.min(100, ((e.clientX - bounds.left) * 100) / bounds.width))
-      const j = Number(target.dataset.marker)
+      const j = this.marker.index
       const fraction = Number(Math.max(0, Math.min(100, ((pos - lo) / range) * 100)).toFixed(2))
       if (chop) {
         this.change({ ['cut' + j]: Math.min(edges[j + 1]! - 1, Math.max(edges[j - 1]! + 1, fraction)) })
@@ -271,16 +284,19 @@ class LegoweltDrum extends LitElement {
     return html`<svg class="scope" viewBox="0 0 640 100" preserveAspectRatio="none"
      aria-label=${this.label + ' waveform'} role="img"
      @pointerdown=${(e: PointerEvent) => {
+       if (e.button !== 0 || this.marker) return
        const target = e.currentTarget as SVGSVGElement
        const bounds = target.getBoundingClientRect()
        const pos = ((e.clientX - bounds.left) * 100) / bounds.width
        if (chop && marks.length < 3) return
        const ids = marks.map((_, i) => i).filter(i => !chop || (i > 0 && i < marks.length - 1))
        const j = ids.reduce((a, b) => (Math.abs(marks[a]! - pos) < Math.abs(marks[b]! - pos) ? a : b))
-       target.dataset.marker = String(j)
+       this.marker = { id: e.pointerId, index: j }
        target.setPointerCapture(e.pointerId)
        move(e)
-     }} @pointermove=${move}>
+     }} @pointermove=${move} @lostpointercapture=${(e: PointerEvent) => {
+       if (this.marker?.id === e.pointerId) this.marker = undefined
+     }}>
     ${Array.from({ length: 15 }, (_, j) => svg`<path d=${'M' + 40 * (j + 1) + ' 0V100'} class="division"/>`)}
     <rect x=${6.4 * l} width=${6.4 * (r - l)} height="100" fill="currentColor" opacity=".15"/>
     <path d=${waveform(this.tone.left, 320)} fill="none" stroke="currentColor" stroke-width="1.5"/>
@@ -435,6 +451,7 @@ class LegoweltDrum extends LitElement {
      <nav>${tabs.map(
        tab =>
          html`<button aria-pressed=${String(this.tab === tab)} @click=${() => {
+           this.marker = undefined
            this.tab = tab
            this.requestUpdate()
          }}>${tab}${(tab === 'Warp' && p.warp) || (tab === 'Loop' && p.play === 2) || (tab === 'Filter' && p.filter) || (tab === 'Chop' && p.chop! > 1) ? ' •' : ''}</button>`,

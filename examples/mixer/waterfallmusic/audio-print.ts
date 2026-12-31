@@ -11,7 +11,7 @@ import { download, wave } from '@waterfallmusic/sdk/wave'
 import type { MusicMixer } from '@waterfallmusic/sdk/controllers'
 import { renderTap, type MusicTransport } from '@waterfallmusic/sdk/transport'
 import { players, stripHeading, stripTitles } from '@waterfallmusic/sdk/channel-title'
-import { audioLevel, audioRows } from '@waterfallmusic/sdk/midi-routing'
+import { audioLevel, audioPaths, audioRows } from '@waterfallmusic/sdk/midi-routing'
 import type { RouteChoice } from '@waterfallmusic/sdk/route-menu'
 import '@waterfallmusic/sdk/route-menu'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -27,7 +27,7 @@ export function audioStripRouting(project: MusicProject) {
   // Meter refreshes run during playback. Reuse the menus across those ticks.
   // Each menu checks its possible routes only while it is open.
   const titles = stripTitles(project)
-  const dependencies = [project, project.tracks, project.submix, project.stripFeeds, ...titles.values()]
+  const dependencies = [...audioPaths(project), ...titles.values()]
   const controls = (bus: Bus, source: boolean | string) => {
     const here = project.audioLabel(bus)
     const feed = project.stripFeeds[bus]

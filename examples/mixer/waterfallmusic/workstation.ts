@@ -13,6 +13,7 @@ import { exportApp } from '@waterfallmusic/sdk/export-window'
 import { holdPattern, releasePatterns } from '@waterfallmusic/sdk/pattern-slot'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
 import { html } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { mainName } from '@waterfallmusic/sdk/chain-place'
 import '@waterfallsim/studio/ui/instrument-menu'
@@ -61,6 +62,7 @@ import { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import type { MusicTrackChain } from '@waterfallmusic/sdk/track-chain'
 import type { DeviceContext } from '@waterfallmusic/sdk/track-device-view'
 import { audioStripRouting, audioStripActions } from '@waterfallmusic/sdk/audio-print'
+import { withoutAvenue } from '@waterfallmusic/sdk/avenue'
 import {
   resetSends,
   returnControls,
@@ -98,10 +100,10 @@ export function createWorkstation(
   attachControllers = true,
 ) {
   if (project.clips !== clips.deck) throw Error('The print deck must belong to this project')
-  const { sequence, receiver, audio, chain, scene } = project
+  const { sequence, receiver, audio, chain } = project
   const mapping = new ClickMapping(
     shell,
-    () => scene,
+    () => project.scene,
     () => project.settings,
     patch => project.tune(patch),
     () => chain.mode,
@@ -181,7 +183,7 @@ export function createWorkstation(
   shell.toolbar = () =>
     html`<music-dock>
       <music-input-status .transport=${transport}></music-input-status>
-      <music-toolbar .transport=${transport} .picture=${appearance.picture()} .openExport=${() => shell.launch('export', exporter.focus)}></music-toolbar>
+      ${keyed(project.scene, html`<music-toolbar .transport=${transport} .picture=${appearance.picture()} .openExport=${() => shell.launch('export', exporter.focus)}></music-toolbar>`)}
     </music-dock>${mapping.render()}${appearance.tips()}`
   let scopeSettings: SpectraSettings | undefined
   const scopeView = (projection: boolean) => html`<spectra-scope .configuration=${scopeSettings}
@@ -217,6 +219,7 @@ export function createWorkstation(
   // same picker, presets and windows.
   const mixerApp = { id: 'mixer', title: 'Audio Mixer' } as const
   const stripRack: StripRack = {
+    reset: track => ({ avenue: withoutAvenue(project.settings.avenue, track) }),
     render: (track: TrackId) =>
       html`<music-track-chain ${ref(stripChain)} style="margin-block-start:10px" .project=${project} .transport=${transport} .bus=${track}
         .windows=${windows} .app=${mixerApp} .context=${context}></music-track-chain>`,
@@ -333,7 +336,7 @@ export function createWorkstation(
             run: () => project.undoRemoveTrack(),
           })}`
         }} .channelNames=${project.audioNames} @add-track=${addAudioTrack}
-        @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
+        @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${project.scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
         .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}>
           <music-audio-print slot="audio-print" .transport=${transport} .save=${save}></music-audio-print>
         </sound-mixer>`
@@ -345,7 +348,7 @@ export function createWorkstation(
       icon: 'sliders',
       width: 840,
       view: () =>
-        html`<side-chain ${ref(input)} .owner=${scene} .paused=${!transport.playing} .playing=${audio.enabled} .settings=${project.settings}></side-chain>`,
+        html`<side-chain ${ref(input)} .owner=${project.scene} .paused=${!transport.playing} .playing=${audio.enabled} .settings=${project.settings}></side-chain>`,
     },
     ...constellationIds
       .filter(id => !deviceNames.has('constellation-' + id))
