@@ -48,7 +48,7 @@ import {
 } from '@waterfallmusic/sdk/strip-effects'
 import { silent, sourceOn, sourcePower } from '@waterfallsim/studio/scene/arrival'
 import type { RackEffect } from '@waterfallsim/studio/scene/effect-chains'
-import { isReturn, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { busAudible, stripReaches } from '@waterfallsim/studio/scene/mixer'
 import { editRack, rackOrder } from '@waterfallsim/studio/scene/rack-edit'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
@@ -1068,8 +1068,11 @@ function studioRow(project: MusicProject, channel: number, id: InstrumentId): Tr
 
 // ── An audio strip ──────────────────────────────────────────────────────
 
-const stripThere = ({ tracks }: MusicProject, bus: TrackId) =>
-  bus === 'Master' || isReturn(bus) || tracks.audio.includes(bus)
+/** Master, the strips of the audio tracks and those of the returns. */
+export const stripThere = (project: MusicProject, bus: TrackId) =>
+  bus === 'Master' ||
+  project.tracks.audio.includes(bus as Bus) ||
+  project.returns.some(id => project.returnChannel(id) === bus)
 const stripUid = (bus: TrackId, effect: RackEffect) => stripKey(bus + ':' + effect)
 
 /** The strips a track plays into. Only a song from before Audio To has more

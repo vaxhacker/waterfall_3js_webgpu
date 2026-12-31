@@ -292,6 +292,10 @@ export class MusicDeviceBrowser extends LitElement {
     if (changes.has('active'))
       this.renderRoot.querySelector('.details')?.scrollTo?.({ top: 0, behavior: 'instant' })
   }
+  /** Bring the chosen row into view. A picker that is still closed has no size. */
+  reveal() {
+    if (this.active) void this.tree?.showNode(this.active)
+  }
   /** A narrow picker hides the step before. Take the focus along. */
   private follow() {
     const { activeElement } = this.shadowRoot!
@@ -674,7 +678,9 @@ export class MusicAddDevice extends LitElement {
     // An on-screen keyboard only changes the visual viewport.
     window.visualViewport?.addEventListener('resize', this.uncover, { signal })
     await this.browser?.updateComplete
-    if (!signal.aborted) this.browser?.focus({ preventScroll: true })
+    if (signal.aborted) return
+    this.browser?.reveal()
+    this.browser?.focus({ preventScroll: true })
   }
   close() {
     if (this.panel.open) this.panel.close()
