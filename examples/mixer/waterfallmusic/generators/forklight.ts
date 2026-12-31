@@ -453,7 +453,7 @@ function face(state: Face) {
       ${
         filled || p.tab === 2
           ? html`<b style="color:#ffcb9c">
-        ${filled} / 32 stored · Cleared on program change or reset
+        ${filled} / 32 stored
       </b>`
           : null
       }
@@ -467,6 +467,7 @@ export const generator: Generator = {
   help: 'Pick a wheel to edit its rhythm or Jam settings. Drag it up or down to tune by hand and stop Note Jam. Global holds the pattern slots.',
   accent: '#72e6ce',
   dials,
+  sound: settings.map(d => d.key),
   face,
   generate,
   presets: [

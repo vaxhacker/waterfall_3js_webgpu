@@ -41,7 +41,6 @@ const songs = ['studio:didgeridoo', 'constellation:floodbell', 'generator:millra
     close(docs)
   }
 })
-const modes = ['in', 'off', 'auto']
 const names = ['Kick', 'Bass', 'Drums / room', 'Lead 2', 'Écho', '']
 const choices = addable(1)
 const inserts = addable(buses[0])
@@ -92,7 +91,7 @@ function opening(seed, roll) {
       ['midi'], ['midi'], ['rename', n, pick(names)], step, ['copy', n, 1, 2], ['launch', n, 2],
       ['save', n, px, 'Break'], ['clear', n, 2], ['preset', n, px, 'user:Break'],
       ['layers', n, [other]], ['send', n, other],
-      ['monitor', other, { source: n, stage: pick(['pre', 'post']), monitor: 'auto', armed: true, onStrip: true }],
+      ['monitor', other, { source: n, stage: pick(['pre', 'post']), onStrip: true }],
       ['print', other, 'input'], ['take', other, true], ['clearTake', other],
       ['part', n, 'volume', roll(128)], ['part', other, 'mute', true],
       ['part', other, 'pan', roll(128)], ['part', n, 'solo', true], ['primary', n, other],
@@ -106,10 +105,10 @@ function opening(seed, roll) {
         ['midi'], ['midi'], step, ['add', n, single], ['add', other, single],
         ['add', n, generator], ['layerSteps', n], ['step', n, n + ':' + generator, pick([-1, 1])],
         ['add', n, 'chain:pitch'], ['add', n, chain], ['bypass', n, n + ':' + chain],
-        ['remove', n, n + ':' + chain], ['undoDevice', n, n + ':' + chain],
+        ['remove', n, n + ':' + chain], ['undo'],
         ['add', other, mod], ['add', n, mod], ['bypass', n, n + ':' + mod],
-        ['remove', n, n + ':' + mod], ['undoDevice', n, n + ':' + mod],
-        ['removeTrack', other], ['undoTrack', other], ['reopen'],
+        ['remove', n, n + ':' + mod], ['undo'],
+        ['removeTrack', other], ['undo'], ['reopen'],
       ]
     }
     case 2: {
@@ -119,10 +118,10 @@ function opening(seed, roll) {
       const uid = 'strip:' + a + ':' + key.slice(6)
       return [
         ['midi'], ['audio'], ['audio'], ['audio'], ['audioTo', 1, a], ['rename', b, pick(names)],
-        ['listen', b, a, pick(['pre', 'post', 'mixer']), pick(modes), true], ['strip', b, c],
+        ['listen', b, a, pick(['pre', 'post', 'mixer'])], ['strip', b, c],
         ['mix', c, 'Dry', -roll(61)], ['add', a, key], ['add', 1, 'strip:EQ'],
-        ['move', a, uid, 1], ['bypass', a, uid], ['remove', a, uid], ['undoDevice', a, uid],
-        ['removeTrack', b], ['undoTrack', b], ['load'], ['swap'],
+        ['move', a, uid, 1], ['bypass', a, uid], ['remove', a, uid], ['undo'],
+        ['removeTrack', b], ['undo'], ['load'], ['swap'],
       ]
     }
     case 3: {
@@ -142,8 +141,8 @@ function opening(seed, roll) {
       const uid = n + ':' + a
       return [
         ['midi'], ['midi'], ['add', other, a], ['add', n, a], ['add', n, b], ['move', n, uid, 1],
-        ['bypass', n, uid], ['remove', n, uid], ['undoDevice', n, uid], ['reopen'],
-        ['removeTrack', n], ['undoTrack', n], ['add', other, a],
+        ['bypass', n, uid], ['remove', n, uid], ['undo'], ['reopen'],
+        ['removeTrack', n], ['undo'], ['add', other, a],
       ]
     }
     default: return []
@@ -160,8 +159,8 @@ function start(seed, roll) {
     return [
       ['audio'], ['audio'], ['return'], ['return'], ['sendLevel', a, 'C', -roll(60)], ['sendLevel', b, id, 6 - roll(60)],
       ['sendMode', id, pick(['pre', 'post'])], ['rename', 'return C', pick(names)], ['add', strip, key],
-      ['removeReturn', id], ['undoTrack', id], ['strip', a, b], ['removeTrack', b], ['undoTrack', b],
-      ['removeReturn', 'C'], ['audio'], ['undoTrack', 'C'], ['return'], ['export', a], ['reopen'],
+      ['removeReturn', id], ['undo'], ['strip', a, b], ['removeTrack', b], ['undo'],
+      ['removeReturn', 'C'], ['audio'], ['undo'], ['return'], ['export', a], ['reopen'],
     ]
   }
   if (seed % 4 === 3) {
@@ -171,7 +170,7 @@ function start(seed, roll) {
     return [
       ['midi'], ['open', index], ['export'], ['audioTo', n, bus], ['export', bus],
       ['return'], ['sendLevel', bus, 'C', -6],
-      ['removeTrack', n], ['undoTrack', n], ['removeTrack', bus], ['undoTrack', bus],
+      ['removeTrack', n], ['undo'], ['removeTrack', bus], ['undo'],
       ['swap'], ['swap'], ['reopen'],
     ]
   }
@@ -212,10 +211,7 @@ function choose(state, roll) {
   action.push(() => ['add', 'Master', pick(addable('Master')).key], () => ['export', pick([undefined, bus])])
   if (channels.length < 2) action.push(() => ['midi'], () => ['midi'])
   if (audio.length < 2) action.push(() => ['audio'])
-  if (p.removedTrack) action.push(() => ['undoTrack', state.removed.at(-1)], () => ['undoTrack', state.removed.at(-1)])
-  if (state.undo) action.push(() => ['undoDevice', ...state.undo.address])
-  if (p.canUndoInput) action.push(() => ['undoInput'], () => ['undoInput'])
-  if (p.canUndoSubmix) action.push(() => ['undoStrip'], () => ['undoStrip'])
+  if (state.history.canUndo) action.push(() => ['undo'])
   action.push(() => ['clock', undefined, 30 + roll(271), 1 + roll(24)])
   action.push(() => ['clip', undefined, roll(2), pick([...audio, 'off'])])
   if (state.docs.canRevert) action.push(() => ['swap'], () => ['swap'], () => ['swap'])
@@ -238,12 +234,11 @@ function choose(state, roll) {
       () => ['delay', n, roll(128)],
       () => ['part', n, pick(['mute', 'solo']), armed()],
       () => ['part', n, pick(['volume', 'pan', 'expression', 'program']), roll(128)],
-      () => ['print', n, pick(route.feed?.armed ? ['input', 'pre', 'post'] : ['pre', 'post'])],
+      () => ['print', n, pick(route.feed ? ['input', 'pre', 'post'] : ['pre', 'post'])],
     )
     if (route.take) action.push(() => ['take', n, !route.take.active], () => ['clearTake', n])
     if (s.generator(n).active) action.push(() => ['layerSteps', n])
     if (route.feed) action.push(
-      () => ['monitor', n, { ...route.feed, monitor: pick(modes), armed: armed() }],
       () => ['monitor', n, null],
     )
     if (other) action.push(
@@ -252,7 +247,7 @@ function choose(state, roll) {
       () => ['layers', n, channels.filter(id => id !== s.track(n).channel && roll(2)).slice(0, 3)],
       () => ['monitor', n, {
         source: other, stage: pick(['channel', 'channel-pre', 'pre', 'post']),
-        monitor: pick(modes), armed: armed(), onStrip: true,
+        onStrip: true,
       }],
     )
     const single = pick(rows.filter(d => d.entry.scope === 'song' && owner(d) !== n))
@@ -267,7 +262,7 @@ function choose(state, roll) {
     )
     if (to) action.push(
       () => ['strip', bus, pick([to, to, 'main', 'sends'])],
-      () => ['listen', bus, to, pick(['pre', 'post', 'mixer']), pick(modes), armed()],
+      () => ['listen', bus, to, pick(['pre', 'post', 'mixer'])],
     )
     if (p.stripFeeds[bus]) action.push(() => ['listen', bus])
   }
@@ -351,16 +346,12 @@ function edit(state, [op, at, key, value, ...rest]) {
     case 'removeReturn':
     case 'removeTrack':
       remove(p, at)
-      state.removed.push(at)
       return
-    case 'undoTrack':
-      if (!p.undoRemoveTrack()) throw Error(p.undoProblem ?? 'Nothing to undo')
-      state.removed.pop()
+    case 'undo':
+      if (!state.history.undo()) throw Error('Nothing to undo')
       return
     case 'audioTo': return p.routeAudio(at, key)
     case 'clip': return p.routeClip(key, value)
-    case 'undoInput': return p.undoInput()
-    case 'undoStrip': return p.undoSubmix()
     case 'clock': return s.clock(key, value)
     case 'delay': return s.setTrackDelay(at, key)
     case 'strip': return p.routeStrip(at, key)
@@ -383,12 +374,8 @@ function edit(state, [op, at, key, value, ...rest]) {
     case 'launch': return s.launch(at, key)
     case 'add': return addTo(p, at, key)
     case 'remove':
-      state.undo = { address: [at, key], restore: d.remove() }
+      d.remove()
       forgetPrograms(d)
-      return
-    case 'undoDevice':
-      state.undo.restore()
-      state.undo = undefined
       return
     case 'move': return d.moveTo(value)
     case 'power': {
@@ -410,7 +397,6 @@ function edit(state, [op, at, key, value, ...rest]) {
       state.want = target
       if (op !== 'reopen' && saved === target) return
       state.previous = op === 'reopen' ? state.empty : saved
-      state.removed = []
       return
     }
     default: throw Error('Unknown action ' + op)
@@ -490,7 +476,7 @@ function inventory(p, rows, song) {
   }
 }
 
-// Follow even parked sends and unarmed monitors, independently of the song reader.
+// Follow even parked sends and inputs, independently of the song reader.
 function cycle(p) {
   const edges = new Map()
   function link(a, b) {
@@ -541,7 +527,7 @@ const mix = (song, bus, fields) => [
   ...Object.entries(song.returns ?? {}).filter(([, lane]) => lane && bus in lane.sends).map(([id, lane]) => [id, lane.sends[bus]]),
 ]
 function untouched(before, after, [op, at, key], device, oldSounds, newSounds) {
-  if (['open', 'load', 'swap', 'reopen'].includes(op)) return
+  if (['undo', 'open', 'load', 'swap', 'reopen'].includes(op)) return
   // A return takes the sends of every strip along, and brings them back.
   const returning = op === 'return' || op === 'removeReturn' || letters.includes(at)
   const fields = ['Dry', 'Pan', 'Mute', 'Solo', ...(returning ? [] : ['TapeA', 'TapeB'])]
@@ -591,16 +577,20 @@ const refusals = [
 
 function probe(docs, saved, [at, uid]) {
   const p = docs.project
-  if (uid) {
-    const d = devicesOn(p, at).find(row => row.uid === uid)
-    if (!d || !canRemove(d)) throw Error('Missing undo target')
-    const back = d.remove()
-    if (devicesOn(p, at).some(row => row.uid === uid)) throw Error('Removal left ' + uid)
-    back()
-  } else {
-    remove(p, at)
-    if (cycle(p)) throw Error('Routing cycle after removal')
-    if (!p.undoRemoveTrack()) throw Error('Immediate undo refused ' + p.undoProblem)
+  const history = new MusicHistory(docs)
+  try {
+    if (uid) {
+      const d = devicesOn(p, at).find(row => row.uid === uid)
+      if (!d || !canRemove(d)) throw Error('Missing undo target')
+      d.remove()
+      if (devicesOn(p, at).some(row => row.uid === uid)) throw Error('Removal left ' + uid)
+    } else {
+      remove(p, at)
+      if (cycle(p)) throw Error('Routing cycle after removal')
+    }
+    if (!history.undo()) throw Error('Immediate undo refused')
+  } finally {
+    history.close()
   }
   identical(saved, docs.save(), 'Undo changed')
 }
@@ -610,7 +600,7 @@ function samePlan(p, { song, paths, closed, returns, routing }, only) {
   const now = p.describe()
   for (const key of ['audioTo', 'clipOutputs', 'submix', 'sendModes', 'returns', 'constellation', 'devices'])
     if (!equal(song[key], now[key])) throw Error('Export has another ' + key + difference(now[key], song[key]))
-  if (!equal(song.stripFeeds, p.activeStripFeeds())) throw Error('Export has other strip feeds')
+  if (!equal(song.stripFeeds, p.stripFeeds)) throw Error('Export has other strip feeds')
   if (!equal(song.settings, p.performance)) throw Error('Export has other settings' + difference(p.performance, song.settings))
   for (const n of p.tracks.midi)
     if (!equal(song.sequence.tracks[n - 1], now.sequence.tracks[n - 1])) throw Error('Export has other notes on ' + n)
@@ -644,7 +634,7 @@ function check(state, action, roll, replay) {
   const { p, docs, mirror, saved, rows } = state
   const [op, at, key, value] = action
   const oldSounds = sounds(rows)
-  const history = () => [p.removedTrack, docs.canRevert, p.canUndoInput, p.canUndoSubmix, p.sequence.canUndoRouting]
+  const history = () => [docs.canRevert, state.history.line.at]
   const previous = history()
   const before = JSON.parse(saved)
   state.want = undefined
@@ -695,13 +685,8 @@ function check(state, action, roll, replay) {
   untouched(before, song, action, original ?? device, oldSounds, newSounds)
   if (error && !equal(oldSounds, newSounds)) throw Error('Refusal changed device settings')
   const last = state.previousRemoval
-  if (last && last.undo === op) identical(last.saved, now, 'Undo changed')
-  const undo = op === 'remove' ? 'undoDevice' : ['removeTrack', 'removeReturn'].includes(op) ? 'undoTrack'
-    : saved === now ? undefined
-      : ['audioTo', 'clip'].includes(op) ? 'undoInput' : ['strip', 'listen', 'returnTo'].includes(op) ? 'undoStrip' : undefined
-  state.previousRemoval = !error && undo ? { saved, undo } : undefined
-  const taken = [...slots(p), ...p.returns, ...lent(p)]
-  state.removed = state.removed.filter(place => !taken.includes(place))
+  if (last && op === 'undo') identical(last, now, 'Undo changed')
+  state.previousRemoval = !error && saved !== now && ['remove', 'removeTrack', 'removeReturn', 'audioTo', 'clip', 'strip', 'listen', 'returnTo'].includes(op) ? saved : undefined
   state.saved = now
   state.rows = next
   if (replay === false) return
@@ -722,12 +707,9 @@ function check(state, action, roll, replay) {
 }
 
 // Do not let a shortened replay create a missing track via a low-level setter.
-function possible({ p, docs, removed, undo, rows }, [op, at, key, value]) {
-  if (op === 'undoTrack') return p.removedTrack && removed.at(-1) === at
-  if (op === 'undoDevice') return equal(undo?.address, [at, key])
+function possible({ p, docs, history, rows }, [op, at, key, value]) {
+  if (op === 'undo') return history.canUndo
   if (op === 'swap') return docs.canRevert
-  if (op === 'undoInput') return p.canUndoInput
-  if (op === 'undoStrip') return p.canUndoSubmix
   if (op === 'clip') return value === 'off' || p.tracks.audio.includes(value)
   if (op === 'open') return true
   if (op === 'returnTo') return p.returns.includes(at) && (p.tracks.audio.includes(key) || ['main', 'sends'].includes(key))
@@ -746,7 +728,7 @@ function possible({ p, docs, removed, undo, rows }, [op, at, key, value]) {
   if (op === 'layerSteps') return !!p.sequence.generator(at).active
   if (op === 'layers') return key.every(n => tracks.includes(n))
   if (op === 'take' || op === 'clearTake') return !!p.sequence.routing(at).take
-  if (op === 'print' && key === 'input') return p.sequence.routing(at).feed?.armed
+  if (op === 'print' && key === 'input') return p.sequence.routing(at).feed
   if (['remove', 'move', 'bypass', 'step', 'save', 'preset'].includes(op)) {
     const d = rows.find(row => row.uid === key && owner(row) === at)
     if (!d) return false
@@ -923,9 +905,8 @@ function run(seed, count, replay, target) {
     if (!saved.has(history.line.at)) saved.set(history.line.at, docs.save())
   })
   otherSong(mirror.project)
-  const state = { docs, p, mirror, empty, other: mirror.save(), saved: empty, rows: [], removed: [] }
+  const state = { docs, p, mirror, empty, other: mirror.save(), saved: empty, rows: [], history }
   let walking = false
-  p.addEventListener('tracks', () => { state.undo = undefined })
   const roll = random(seed), actions = [], songs = [empty]
   const first = start(seed, roll)
   const storage = new Map()

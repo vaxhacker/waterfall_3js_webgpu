@@ -32,12 +32,10 @@ header {
   font: 600 12px monospace;
 }
 .track-controls button { min-width: 32px; min-height: 32px; font: 700 16px monospace; }
-.track-controls:has(.undo-remove, .return-controls) { flex-wrap: wrap; min-width: 0; }
-.track-controls .undo-remove { max-width: min(280px, 100%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12px system-ui, sans-serif; }
+.track-controls:has(.return-controls) { flex-wrap: wrap; min-width: 0; }
 .return-controls { display: flex; gap: 5px; align-items: center; margin-inline-start: 6px; }
 .track-controls .return-controls > button:first-child { font: 600 12px system-ui, sans-serif; }
 .track-controls [aria-pressed=true] { border-color: var(--aqua); box-shadow: inset 0 0 0 1px var(--aqua); }
-.undo-problem { flex-basis: 100%; overflow-wrap: anywhere; font: 600 12px/1.35 system-ui, sans-serif; }
 .source-filter {
   display: flex;
   align-items: center;
@@ -270,12 +268,10 @@ button:enabled:hover { border-color: var(--aqua); }
 }
 /* One strip's tap must not push its controls out of line with the others. */
 .generators:has(.source[data-tap]) .source { min-height: 68px; align-content: start; }
-.audio-routing mixer-channel-monitor { --monitor-background: #222522; }
 @media (pointer: coarse) {
   .console:has(mix-strip[data-io]), .console:has(mix-strip[data-io]) ~ section mix-strip { --strip-touch: 32px; }
   header:has(.track-controls) .routing { --route-chip: 32px; }
   .generators:has(.source[data-tap]) .source { min-height: 80px; }
-  .generators:has(.source[data-tap]) mixer-channel-monitor { min-height: 78px; }
 }
 .audio-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .audio-actions:has(button) { margin-bottom: 8px; }

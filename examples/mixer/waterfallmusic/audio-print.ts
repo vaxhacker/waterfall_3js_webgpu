@@ -5,7 +5,6 @@ import { LitElement, css, html, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { mixerBuses, type Bus, type StripTapStage } from '@waterfallsim/studio/scene/mixer'
 import '@waterfallsim/studio/ui/channel-controls'
-import type { MonitorMode } from '@waterfallsim/studio/ui/channel-controls'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { download, wave } from '@waterfallmusic/sdk/wave'
 import type { MusicMixer } from '@waterfallmusic/sdk/controllers'
@@ -35,7 +34,7 @@ export function audioStripRouting(project: MusicProject) {
     const own = source ? (source === true ? 'Track' : source) : 'No Input'
     const strips = () => audioRows(project).filter(row => row.id !== bus)
     const from = (): DropRow[] => [
-      { id: '', label: own },
+      { id: '', label: 'No Input' },
       ...strips().map(row => ({
         ...row,
         blocked:
@@ -71,10 +70,7 @@ export function audioStripRouting(project: MusicProject) {
     ]
     const listen = ({ detail: { id, point } }: CustomEvent<RouteChoice>) => {
       const stage = point as StripTapStage | undefined
-      if (!id) project.listenTo(bus)
-      else if (id === feed?.bus) project.listenTo(bus, feed.bus, stage)
-      else
-        project.listenTo(bus, id as Bus, stage, feed ? (feed.monitor ?? 'in') : 'off', feed?.armed ?? false)
+      project.listenTo(bus, id ? (id as Bus) : undefined, stage)
     }
     return html`<div slot="io" class="audio-routing" role="group" aria-label=${here + ' routing'}>
       <music-route-menu class="source" ?data-tap=${!!feed} caption="Audio From" .label=${here + ' Audio From'} .rows=${from}
@@ -82,11 +78,6 @@ export function audioStripRouting(project: MusicProject) {
         .hint=${feed ? stripHeading(project, feed.bus, titles.get(feed.bus)) : undefined}
         .points=${points} .pointLabel=${here + ' tap'} .point=${feed?.stage}
         @route-choose=${listen}></music-route-menu>
-      <mixer-channel-monitor .label=${here} .mode=${feed ? (feed.monitor ?? 'in') : 'off'} ?disabled=${!feed}
-        .armed=${feed ? !!feed.armed : undefined}
-        @monitor-change=${(e: CustomEvent<MonitorMode>) => feed && project.listenTo(bus, feed.bus, feed.stage, e.detail)}
-        @arm-change=${(e: CustomEvent<boolean>) => feed && project.listenTo(bus, feed.bus, feed.stage, feed.monitor, e.detail)}>
-      </mixer-channel-monitor>
       <music-route-menu caption="Audio To" .label=${here + ' Audio To'} .rows=${to} .value=${current}
         .text=${current === 'main' ? 'Main' : current === 'sends' ? 'Sends Only' : titles.get(current)!}
         .hint=${current === 'main' || current === 'sends' ? undefined : stripHeading(project, current, titles.get(current))}
@@ -99,7 +90,7 @@ export function audioStripRouting(project: MusicProject) {
 }
 
 // Show direct connections in the selected channel's rack. These reach
-// the strip independently of monitoring and can be unplugged individually.
+// the strip independently of Audio From and can be unplugged individually.
 export function audioStripActions(project: MusicProject, bus: Bus) {
   const disconnect = (title: string, action: () => void, verb = 'Disconnect ') =>
     html`<button type="button" title=${verb + title} aria-label=${verb + title} @click=${action}>${title} ×</button>`
@@ -116,9 +107,7 @@ export function audioStripActions(project: MusicProject, bus: Bus) {
           : null
       })}
     ${([0, 1] as const)
-      .filter(
-        slot => project.clips.clipBuffer(slot) && project.clipTo(slot) === bus,
-      )
+      .filter(slot => project.clips.clipBuffer(slot) && project.clipTo(slot) === bus)
       .map(slot => disconnect('Clip ' + (slot + 1), () => project.routeClip(slot, 'off')))}
     ${mixerBuses
       .filter(({ id }) => project.submix[id] === bus)
@@ -130,8 +119,6 @@ export function audioStripActions(project: MusicProject, bus: Bus) {
       .map(id =>
         disconnect(project.returnLabel(id), () => project.routeReturn(id, 'main'), 'Return to Main · '),
       )}
-    ${project.canUndoInput ? html`<button type="button" @click=${() => project.undoInput()}>Undo input</button>` : null}
-    ${project.canUndoSubmix ? html`<button type="button" @click=${() => project.undoSubmix()}>Undo strip routing</button>` : null}
   </div>`
 }
 

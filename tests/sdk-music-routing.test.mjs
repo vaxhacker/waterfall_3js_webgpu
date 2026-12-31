@@ -82,7 +82,7 @@ test('default names are never saved', t => {
 
 test('a route that would run in a circle is named before it is chosen', t => {
   const s = desk(t).sequence
-  const listen = source => ({ feed: { source, stage: 'channel', monitor: 'auto', armed: false, onStrip: true } })
+  const listen = source => ({ feed: { source, stage: 'channel', onStrip: true } })
   s.setRouting(1, { to: 2 })
   assert.equal(s.routeLoop(2, { to: 3 }), undefined)
   assert.deepEqual(s.routeLoop(2, { to: 1 }), [1, 2, 1])
@@ -101,7 +101,7 @@ test('a route that would run in a circle is named before it is chosen', t => {
   }
 })
 
-test('a full desk refuses an extra strip and saves the layout', t => {
+test('a new audio track is refused at 16 until one is removed', t => {
   const p = desk(t, 1, 0)
   for (let i = 0; i < audioTrackLimit; i++) p.addAudioTrack()
   assert.equal(p.tracks.audio.length, 16)

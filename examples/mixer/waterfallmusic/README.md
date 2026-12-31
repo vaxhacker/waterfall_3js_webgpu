@@ -24,9 +24,9 @@ The page remembers these preferences in browser storage when available. They sta
 4. In **Song Files**, choose **Save song** to keep the arrangement. Use **Choose file** and **Load song** to open a saved song. **Swap back** exchanges the current and previous songs.
 5. To keep the sound, choose **Export WAV** at the right end of the bar (behind the key with the two sliders in a narrow window) and press Enter. That saves the whole song from Main. See [Export](#export-the-song-or-its-tracks) for single tracks and loops. For a single pattern, use [Print audio](#print-a-pattern).
 
-New songs start with zero MIDI and audio tracks. Use **+** in either mixer to add a track and **−** to remove the selected track and disconnect its routes. Main stays available. Removing a track leaves the other channel numbers unchanged. **Undo remove** brings back the last track you removed with its notes, devices and connections. Press it again for the one before. A track cannot come back once a new one takes its number or another song is loaded. External MIDI channels stay disarmed.
+New songs start with zero MIDI and audio tracks. Use **+** in either mixer to add a track and **−** to remove the selected track and disconnect its routes. Main stays available. Removing a track leaves the other channel numbers unchanged. **Undo** on the bottom toolbar brings back a removed track with its notes, devices and connections. External MIDI channels stay disarmed.
 
-SDK hosts can read `project.tracks.midi` and `project.tracks.audio` and listen for `tracks` events. `project.addMidiTrack()` and `project.addAudioTrack()` return stable channel and bus IDs. Pass those IDs to `project.routeAudio(channel, bus)`, `project.removeMidiTrack(channel)` or `project.removeAudioTrack(bus)`. `project.undoRemoveTrack()` restores the last one, named in `project.removedTrack`. It returns false and leaves the song alone when the track no longer fits, with the reason in `project.undoProblem`. `controls.invoke` and `controls.set` can add the channel you name. A mapped key, stick or MIDI control works only on tracks that exist. The limits are 16 MIDI and 16 audio tracks.
+SDK hosts can read `project.tracks.midi` and `project.tracks.audio` and listen for `tracks` events. `project.addMidiTrack()` and `project.addAudioTrack()` return stable channel and bus IDs. Pass those IDs to `project.routeAudio(channel, bus)`, `project.removeMidiTrack(channel)` or `project.removeAudioTrack(bus)`. `controls.invoke` and `controls.set` can add the channel you name. A mapped key, stick or MIDI control works only on tracks that exist. The limits are 16 MIDI and 16 audio tracks.
 
 `channelTitle(project, channel)` and `stripTitle(project, bus)` from `@waterfallmusic/sdk/channel-title` give the name each strip shows: the one the user typed, else what plays there, else MIDI 1 or Audio 1. Default names are never saved in a song. Click a name to change it. Clear it to return to the default.
 
@@ -42,7 +42,7 @@ The signature sets the length of the bar, up to 24 sixteenths. Its lower number 
 
 While **Loop** is on, two marks hang under the song slider. Drag one of them, or the line between them, to repeat a part of the song. The arrow keys move a mark by a sixteenth, with Shift by a beat, and Page Up and Page Down by a bar. Double-click a mark to repeat everything again. Changing the loop never interrupts a running song. Start behind the loop to hear the song out before it returns to the loop. The loop is for listening only. [Export](#export-the-song-or-its-tracks) has a start and a length of its own.
 
-The metronome goes straight to the loudspeaker and is never in an export or a print. A count-in runs before Play when a track is armed. Press **Tap tempo**, the pointing hand, once for each beat. The tempo changes when the taps are even.
+The metronome goes straight to the loudspeaker and is never in an export or a print. Set a count-in to hear it before every Play. Press **Tap tempo**, the pointing hand, once for each beat. The tempo changes when the taps are even.
 
 In the SDK these are `transport.cue(step)`, `transport.playOn()`, `sequence.setSignature(beats, unit)`, `transport.setLoopRange({ start, length })`, `transport.metronome.set(settings)` and `transport.tap()`. Places and lengths are whole sixteenths, counted from 0.
 
@@ -101,9 +101,9 @@ For a custom transport, create `MidiQueue(destination, sequence, clock, channels
 
 ## History and Explorer
 
-Use the two arrows beside **Apps** to undo and redo. Ctrl or Cmd + Z goes back, Shift with the same keys goes forward, and Ctrl + Y also goes forward. A text field keeps its own shortcuts. One drag, held key or committed track name makes one step.
+Use the two arrows on the bottom toolbar to undo and redo. Ctrl or Cmd + Z goes back, Shift with the same keys goes forward, and Ctrl + Y also goes forward. A text field keeps its own shortcuts. One drag, held key or committed track name makes one step.
 
-**Apps → History** opens `music-history`. Search by track or edit and click a row or a dot on the timeline. Edit anywhere on the timeline to start a branch. Click the old branch to return to it. A jump releases held notes and keeps playback and surviving device windows open. Opening a file still stops playback. Local Undo buttons make steps too.
+**Apps → History** opens `music-history`. Search by track or edit and click a row or a dot on the timeline. Edit anywhere on the timeline to start a branch. Click the old branch to return to it. A jump releases held notes and keeps playback and surviving device windows open. Opening a file still stops playback.
 
 History lasts for this desk session. The desk keeps differences between songs and shares internal audio takes. There is no step count limit. Near the 64 MiB budget the oldest runs of edits combine into larger steps. If only forks remain, older inactive tips can expire. Main volume, metronome, desktop and picker state and changes to the user preset library stay out of History.
 
@@ -133,18 +133,9 @@ On a keyboard, Tab stops at the row of strips once. Left, Right, Home and End mo
 
 ## Listen to a track or a channel
 
-In MIDI Mixer, use **MIDI From** on the receiving strip. Choose a PX track or MIDI channel. It connects at once, after its effects. The drop-down below it switches between **Pre FX** and **Post FX**. Each source has a live level while the menu is open. PX tracks layered onto the channel are marked with × in the same list. Choose one again to remove it. A PX tap reads one track before or after its track effects. Both include transpose and velocity scaling. A channel tap reads all contributions to the channel before or after its MIDI devices. Source channel mute closes the channel’s Post FX tap. The source keeps its own output. New MIDI inputs default to Auto. Choose In to hear the incoming notes immediately.
+In MIDI Mixer, use **MIDI From** on the receiving strip. Choose a PX track or MIDI channel. It connects at once, after its effects. The drop-down below it switches between **Pre FX** and **Post FX**. Each source has a live level while the menu is open. PX tracks layered onto the channel are marked with × in the same list. Choose one again to remove it. A PX tap reads one track before or after its track effects. Both include transpose and velocity scaling. A channel tap reads all contributions to the channel before or after its MIDI devices. Source channel mute closes the channel’s Post FX tap. The source keeps its own output. The input replaces local playback until you choose **No Input**.
 
-For example, send PX 1 and PX 2 to CH 1, then add Pitch at +7 to CH 1. On MIDI 03 choose PX 02 and Post FX and set **Monitor In**. MIDI 03 now receives only PX 2, before the +7 shift. Choose CH 1 as the input to hear both tracks with the shift. Choose an instrument on MIDI 03. Its track effects and CH 3 effects process the copy. The first two tracks keep playing. A route that would send notes back to their source is refused even with monitoring off. The warning identifies the loop.
-
-| Monitor  | When the selected input plays                                                                                          |
-| -------- | ---------------------------------------------------------------------------------------------------------------------- |
-| In       | Replaces local playback, even when unarmed.                                                                            |
-| Auto     | Replaces the local pattern only while armed and the whole pattern is idle. Rests inside an active pattern stay silent. |
-| Off      | Plays the local pattern.                                                                                               |
-| No Input | Clears the input and its arm. The local pattern stays available.                                                       |
-
-**Arm** does not grant MIDI OUT access. **Undo** restores one MIDI routing edit, including a primary move or layer change, while retaining later mute or level edits.
+For example, send PX 1 and PX 2 to CH 1, then add Pitch at +7 to CH 1. On MIDI 03 choose PX 02 and Post FX. MIDI 03 now receives only PX 2, before the +7 shift. Choose CH 1 as the input to hear both tracks with the shift. Choose an instrument on MIDI 03. Its track effects and CH 3 effects process the copy. The first two tracks keep playing. A route that would send notes back to their source is refused.
 
 ### Inspect and export notes
 
@@ -154,11 +145,11 @@ To export a phrase, open **MIDI Monitor**, select a single track or channel and 
 
 **Audio To** on a MIDI channel selects the strip that receives its instrument audio. Choose **No Output** to disconnect the whole channel while keeping its notes and instruments.
 
-In **Audio Mixer**, each numbered strip has **Audio From**, **Monitor** and **Audio To**. The status above the input shows what feeds the strip. Direct outputs from instruments and other strips are independent of the monitor controls. Change the source’s **Audio To** to move it. Use × in the receiving strip’s signal chain to disconnect an input or return a grouped strip to Main.
+In **Audio Mixer**, each numbered strip has **Audio From** and **Audio To**. The status above the input shows what feeds the strip. Direct outputs from instruments and other strips are independent of Audio From. Change the source’s **Audio To** to move it. Use × in the receiving strip’s signal chain to disconnect an input or return a grouped strip to Main.
 
-For a parallel copy, choose a strip in **Audio From**, select a tap and set **Monitor** to **In**. The source keeps its original destination. Two dry paths to Main will sum, so try a fully wet insert on the receiving strip. **Off** disables monitoring. Clear the tap with **No Input**. When a direct signal is still arriving, the empty tap reads **No tap** and the strip keeps showing its source.
+For a parallel copy, choose a strip in **Audio From** and select a tap. The source keeps its original destination. Two dry paths to Main will sum, so try a fully wet insert on the receiving strip. Clear the tap with **No Input**. If another route still feeds the strip, its name stays visible.
 
-Use **Undo input** for the last input move. **Undo strip routing** covers the last group, listen or return mode edit. Feedback paths are disabled. Reset strip restores the mix and keeps the route. **Undo change** brings the strip back, even after later edits. New numbered strips start with both sends off.
+Each routing edit or strip reset makes one History step. Feedback paths are disabled. Reset strip restores the mix and keeps the route. New numbered strips start with both sends off.
 
 Set **Audio To** on the source audio strip to Main, another strip or Sends Only. Routing two strips into a third sums their post-mixer signals before that strip's inserts. The original direct paths to Main close. Mute or lower the group to hear the effect. Solo the group to include its upstream strips. Solo one feeder to keep its path through the group. Each receiving strip also retains its other inputs. Use an empty strip for a dedicated submix.
 
@@ -263,7 +254,7 @@ Open **LFO Studio**, **Octopus** or **Sens0R** from **Apps**, even in a song wit
 
 Select a strip in MIDI Mixer. Press **Add device** and search for it, or walk the folders. MIDI devices write and change notes, instruments play them, and effects work on the sound above them. A generator that sends only MIDI needs an instrument on the same channel. A device that the track already has cannot be added again. One that plays once for the whole song says which track it is on and moves here.
 
-The chain names what plays its notes and, while the song plays, why a track stays silent. **↗** opens a device or the whole chain in a window that stays on its track. Closing the window puts the device back in the chain. Drag the line beside the chain to set its width and the line above it to set its height. Devices stand one under the other, all at the same width. On a wide screen the first open device stands under the channel strips and the rest continue in a second column beside the whole mixer. **Modulation** on a device shows the A–D and sidechain keys of every control. Without it a face shows only the connected ones. Double-click a line for the usual size. This browser remembers it, not the song.
+The chain names what plays its notes. **↗** opens a device or the whole chain in a window that stays on its track. Closing the window puts the device back in the chain. Drag the line beside the chain to set its width and the line above it to set its height. Devices stand one under the other, all at the same width. On a wide screen the first open device stands under the channel strips and the rest continue in a second column beside the whole mixer. **Modulation** on a device shows the A–D and sidechain keys of every control. Without it a face shows only the connected ones. Double-click a line for the usual size. This browser remembers it, not the song.
 
 Try a blank channel with **Pulse Forge**. Press Play and move a divider to change the spacing of its hits. Choose **Audio To** to hear the pattern through another audio strip.
 
@@ -436,7 +427,7 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/catalog-stage`                                | `catalogPreview(…)`: the face of a device that is not on a track yet, with any of its presets                                          |
 | `@waterfallmusic/sdk/track-chain`, `/channel-strip`, `/note-meter` | `music-track-chain` for a MIDI track or an audio strip, the strip above it and the note meter between devices                          |
 | `@waterfallmusic/sdk/track-device-view`, `/device-windows`         | `deviceView` and `previewDevice` draw any device, `DeviceWindows` opens them in windows of their own                                   |
-| `@waterfallmusic/sdk/device-launcher`, `/device-removal`           | `DeviceLauncher` opens an app or a device by name, and `takeOff` removes a device with one Undo per project                            |
+| `@waterfallmusic/sdk/device-launcher`, `/device-removal`           | `DeviceLauncher` opens an app or a device by name, and `takeOff` removes a device in one History step                                  |
 | `@waterfallmusic/sdk/pattern-slot`                                 | The pattern that an open PX-24XXL edits, which can be another than the one that plays                                                  |
 | `@waterfallmusic/sdk/chain-place`, `/chain-signal`, `/chain-size`  | Where devices are and can go, what plays a track and why it is silent, and the lines that resize a chain                               |
 | `@waterfallmusic/sdk/midi-effects`, `/midi-effects-panel`          | Per-track note transforms and their editor                                                                                             |

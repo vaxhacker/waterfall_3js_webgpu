@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  MusicDocuments, MusicProject, MusicTransport, addDevice, checkedMixRouting, checkedReturns, mixerGraph as graph, defaults, mixKey, mixTiming,
+  songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, checkedMixRouting, checkedReturns, mixerGraph as graph, defaults, mixKey, mixTiming,
   loopCeiling, loopKnee, loopLimit, mixerBuses, onlyStrip, resetSends, returnSendTop, returnState, returnStrips,
   sendsOf, signalPaths, spareStrips, stripState,
 } from './midi/workstation.mjs'
@@ -37,18 +37,20 @@ test('returns come in order up to four, and the lowest free letter comes back fi
   assert.throws(() => p.removeReturn('C'), /No such return/)
   assert.throws(() => p.setSend('Falls', 'A', -6), /No such return/)
   assert.deepEqual([p.addReturn(), p.addReturn()], ['A', 'C'])
-  assert.equal(p.removedTrack, undefined, 'A new return replaces the removed one')
 })
 
 test('a new return is not taken for the one before it, and one that comes back is', t => {
   const { p } = desk(t)
+  const history = songHistory(t, p)
   p.addReturn()
   for (const id of p.returns) {
     const strip = p.returnChannel(id)
     const before = p.trackId(strip)
+    history.look()
     p.removeReturn(id)
-    p.undoRemoveTrack()
+    history.undo()
     assert.equal(p.trackId(p.returnChannel(id)), before, id + ' came back')
+    history.look()
     p.removeReturn(id)
     p.addReturn()
     assert.equal(p.returnChannel(id), strip)
@@ -184,83 +186,77 @@ test('nothing can be routed into or out of a lent strip', t => {
   assert.throws(() => checkedReturns({ TapeA: { levels: { [a]: 0 } } }, {}, {}), /Only audio strips/)
 })
 
-test('a removed return comes back after other edits, without undoing them', t => {
-  const { p, docs, strips: [a, b, c] } = desk(t)
+test('a removed return comes back with sends, mode and effects', t => {
+  const { p, docs, strips: [a, b] } = desk(t)
+  const history = songHistory(t, p)
   for (const id of ['A', 'B', 'C', 'D']) {
     if (!p.returns.includes(id)) p.addReturn()
     p.setSend(a, id, -6)
     p.setSend(b, id, -12)
+    history.look()
     p.setReturnMode(id, 'pre')
     const channel = p.returnChannel(id)
     const pan = id < 'C' ? 'audio' + channel + 'Pan' : mixKey(channel, 'Pan')
     p.tune({ [pan]: 25, effectChains: { ...p.settings.effectChains, [channel]: ['Reverb', 'EQ'] } })
     const before = docs.save()
+    history.look()
     p.removeReturn(id)
     assert.notEqual(docs.save(), before)
     assert.equal(p.returns.includes(id), false)
-    p.undoRemoveTrack()
+    history.undo()
     assert.equal(docs.save(), before, 'Return ' + id)
-    // Now with work in between.
-    p.removeReturn(id)
-    p.tune({ [mixKey(c, 'Dry')]: -3 })
-    p.routeStrip(c, 'sends')
-    assert.equal(p.undoRemoveTrack(), true)
-    assert.equal(p.settings[mixKey(c, 'Dry')], -3)
-    assert.equal(p.submix[c], 'sends')
-    assert.equal(p.sendLevel(a, id), -6)
-    assert.equal(p.returnMode(id), 'pre')
-    assert.deepEqual(p.settings.effectChains[channel], ['Reverb', 'EQ'])
-    if (id === 'D') {
-      p.undoSubmix()
-      assert.equal(p.submix[c], undefined, 'The newest routing edit can still be undone')
-      assert.equal(p.returnMode('A'), 'pre')
-    }
-    p.routeStrip(c, 'main')
-    p.tune({ [mixKey(c, 'Dry')]: 0 })
   }
 })
 
 test('sends follow a track that is removed and restored, but never reach its successor', t => {
   const { p, docs, strips: [a, b] } = desk(t)
+  const history = songHistory(t, p)
   p.addReturn()
   p.addReturn()
   for (const id of p.returns) p.setSend(b, id, -6)
   p.setSend(a, 'D', -9)
   const before = docs.save()
+  history.look()
   p.removeAudioTrack(b)
   assert.deepEqual(p.returnLanes.C.sends, {})
   assert.deepEqual(p.returnLanes.D.sends, { [a]: -9 })
-  p.undoRemoveTrack()
+  history.undo()
   assert.equal(docs.save(), before)
-  // The live graph has to follow an undo, also when no strip monitors on Auto.
   assert.equal(patched(p)[3][p.returnChannel('C')].levels[b], -6)
 
+  history.look()
   p.removeReturn('C')
+  history.look()
   p.removeReturn('A')
+  history.look()
   p.removeAudioTrack(b)
   assert.equal(p.addAudioTrack(), b, 'A new track takes the number')
-  p.undoRemoveTrack()
-  p.undoRemoveTrack()
+  p.addReturn()
+  p.addReturn()
   assert.deepEqual(p.returns, ['A', 'B', 'C', 'D'])
   assert.deepEqual(['A', 'C'].map(id => p.sendLevel(b, id)), [-60, -60])
 
   p.setSend(b, 'A', -6)
   p.setSend(b, 'C', -6)
+  history.look()
   p.removeAudioTrack(b)
+  history.look()
   p.removeReturn('C')
+  history.look()
   p.removeReturn('A')
   p.addReturn()
   p.addReturn()
-  p.undoRemoveTrack()
-  assert.ok(p.tracks.audio.includes(b))
+  assert.equal(p.addAudioTrack(), b)
   assert.deepEqual(['A', 'C'].map(id => p.sendLevel(b, id)), [-60, -60], 'New returns are not the old ones')
 })
 
 test('an undone strip removal reconnects live playback too', t => {
   const { p, strips: [a, b] } = desk(t)
+  const history = songHistory(t, p)
   p.routeStrip(a, b)
+  history.look()
   p.removeAudioTrack(b)
-  p.undoRemoveTrack()
+  history.undo()
   assert.deepEqual(p.submix, { [a]: b })
   assert.deepEqual(patched(p)[0], { [a]: b })
 })
@@ -273,12 +269,11 @@ test('a removed return waits for its strip', t => {
   small.removeReturn('C')
   small.renameAudio(31, 'Pads')
   assert.ok(small.tracks.audio.includes(strip))
-  assert.equal(small.undoRemoveTrack(), false)
-  assert.match(small.undoProblem, /^Return C cannot come back yet\. Audio 31 is in use/)
 })
 
 test('all four returns take a name, also A and B', t => {
   const { p, docs, song } = desk(t)
+  const history = songHistory(t, p)
   const plain = docs.save()
   let heard = 0
   p.addEventListener('audio-name', () => heard++)
@@ -298,9 +293,9 @@ test('all four returns take a name, also A and B', t => {
   assert.equal(other.docs.save(), saved)
   assert.deepEqual(other.p.returns.map(id => other.p.returnName(id)), ['Hall A', 'Hall B', 'Hall C', 'Hall D'])
   for (const id of ['A', 'D']) {
+    history.look()
     p.removeReturn(id)
-    assert.equal(p.removedTrack, 'Return ' + id + ' · Hall ' + id)
-    p.undoRemoveTrack()
+    history.undo()
     assert.equal(docs.save(), saved)
   }
   for (const id of ['D', 'C']) p.removeReturn(id)
@@ -327,24 +322,31 @@ test('a removed A or B stays away after a reload', t => {
 
 test('plus stops at four and minus at none', t => {
   const { p } = desk(t)
+  const history = songHistory(t, p)
   assert.equal(p.canAddReturn, true)
   p.addReturn()
   p.addReturn()
   assert.equal(p.canAddReturn, false)
-  for (const id of ['A', 'B', 'C', 'D']) p.removeReturn(id)
+  for (const id of ['A', 'B', 'C', 'D']) {
+    history.look()
+    p.removeReturn(id)
+  }
   assert.deepEqual(p.returns, [])
   assert.equal(p.canAddReturn, true)
-  while (p.undoRemoveTrack());
+  for (let i = 0; i < 4; i++) assert.ok(history.undo())
   assert.deepEqual(p.returns, ['A', 'B', 'C', 'D'])
   // Without a spare strip there is no C, and the button can say so beforehand.
+  history.look()
   p.removeReturn('C')
+  history.look()
   p.removeReturn('D')
-  p.restoreTracks({ midi: [], audio: mixerBuses.map(({ id }) => id) })
+  p.restoreTracks({ midi: [], audio: spareStrips })
   assert.equal(p.canAddReturn, false)
 })
 
 test('a return plays into Main, a track or nothing, and never back into itself', t => {
   const { p, docs, song, strips: [a, b, c] } = desk(t)
+  const history = songHistory(t, p)
   p.addReturn()
   p.setSend(a, 'C', -6)
   p.setSend(a, 'B', -6)
@@ -356,6 +358,7 @@ test('a return plays into Main, a track or nothing, and never back into itself',
     assert.equal(p.canRouteReturn(id, b), true)
     assert.equal(p.canRouteReturn(id, 'Synth'), false, 'Not a track')
     assert.throws(() => p.routeReturn(id, 'Synth'), /No such/)
+    history.look()
     p.routeReturn(id, b)
     assert.equal(patched(p)[3][p.returnChannel(id)].to, b)
     // Nothing may now lead from that track to the return.
@@ -366,14 +369,18 @@ test('a return plays into Main, a track or nothing, and never back into itself',
     assert.throws(() => p.routeStrip(b, a), /cycle/)
     assert.throws(() => p.listenTo(a, b), /cycle/)
     assert.equal(p.canRouteStrip(b, c), true)
-    p.undoSubmix()
+    history.undo()
     assert.equal(docs.save(), plain, 'Undo strip routing covers returns')
+    history.look()
     p.routeReturn(id, 'sends')
     assert.equal(p.returnOutput(id), 'sends')
+    history.look()
     p.routeReturn(id, 'main')
     assert.equal(docs.save(), plain)
   }
+  history.look()
   p.routeReturn('B', b)
+  history.look()
   p.routeReturn('C', c)
   const saved = docs.save()
   assert.equal(song().returns.B.to, b)
@@ -382,22 +389,19 @@ test('a return plays into Main, a track or nothing, and never back into itself',
   assert.equal(other.docs.save(), saved)
   assert.deepEqual(patched(other.p), patched(p))
   // The track goes, and with it the route. Both come back.
+  history.look()
   p.removeAudioTrack(b)
   assert.equal(p.returnOutput('B'), 'main')
   assert.equal(p.returnOutput('C'), c)
-  p.undoRemoveTrack()
+  history.undo()
   assert.equal(docs.save(), saved)
   assert.equal(patched(p)[3].TapeB.to, b)
   for (const id of ['B', 'C']) {
+    history.look()
     p.removeReturn(id)
-    p.undoRemoveTrack()
+    history.undo()
     assert.equal(docs.save(), saved, 'Return ' + id)
   }
-  // A send opened in the meantime wins over the old route.
-  p.removeReturn('C')
-  p.routeStrip(c, a)
-  assert.equal(p.undoRemoveTrack(), true)
-  assert.equal(p.returnOutput('C'), 'main')
   const good = JSON.parse(saved)
   for (const [name, returns] of Object.entries({
     cycle: { ...good.returns, C: { ...good.returns.C, to: a } },
@@ -471,46 +475,53 @@ test('a mixed stem takes only the path through the selected strip from an upstre
 test('a mixed stem keeps the input to a monitored group only while listening', t => {
   const { p, strips: [a, group, b] } = desk(t)
   p.routeStrip(a, group)
-  for (const mode of ['in', 'off']) {
-    p.listenTo(b, group, 'post', mode)
+  for (const selected of [group, undefined]) {
+    p.listenTo(b, selected)
     const alone = onlyStrip(p, b)
-    assert.equal(alone.paths[a], mode === 'in' ? group : 'sends')
+    assert.equal(alone.paths[a], selected ? group : 'sends')
     assert.equal(alone.paths[group], 'sends')
   }
 })
 
-test('undo of a route waits until it can no longer feed back', t => {
+test('History closes the newer send before restoring a route that would feed back', t => {
   const { p, strips: [a, b] } = desk(t)
+  const history = songHistory(t, p)
   p.addReturn()
+  history.look()
   p.routeReturn('C', a)
+  history.look()
   p.routeReturn('C', b)
-  assert.equal(p.canUndoSubmix, true)
+  history.look()
   p.setSend(a, 'C', -6)
-  assert.equal(p.canUndoSubmix, false)
-  assert.doesNotThrow(() => p.undoSubmix())
+  assert.ok(history.undo())
   assert.equal(p.returnOutput('C'), b)
-  p.setSend(a, 'C', -60)
-  p.undoSubmix()
+  history.undo()
   assert.equal(p.returnOutput('C'), a)
   // Pre and Post of C and D go back the same way as those of A and B.
   for (const id of ['A', 'C']) {
     const was = p.returnMode(id)
+    history.look()
     p.setReturnMode(id, 'pre')
-    p.undoSubmix()
+    history.undo()
     assert.equal(p.returnMode(id), was)
   }
   // A new return with the same letter keeps its own settings.
+  history.look()
   p.setReturnMode('C', 'pre')
+  history.look()
   p.removeReturn('C')
   p.addReturn()
+  history.look()
   p.setReturnMode('C', 'pre')
+  history.look()
   p.routeReturn('C', b)
-  p.undoSubmix()
+  history.undo()
   assert.deepEqual([p.returnMode('C'), p.returnOutput('C')], ['pre', 'main'])
 })
 
 test('the sends of returns are off until somebody enables one', t => {
   const { p, docs, song } = desk(t)
+  const history = songHistory(t, p)
   p.addReturn()
   p.addReturn()
   const plain = docs.save()
@@ -539,15 +550,18 @@ test('the sends of returns are off until somebody enables one', t => {
   assert.deepEqual(patched(other.p), patched(p))
   // Both ends of a send come back with a return.
   for (const id of p.returns) {
+    history.look()
     p.removeReturn(id)
     assert.equal(p.returns.some(to => p.returnLanes[to]?.sends?.[id] !== undefined), false)
-    p.undoRemoveTrack()
+    history.undo()
     assert.equal(docs.save(), saved, 'Return ' + id)
   }
+  history.look()
   p.removeReturn('B')
+  history.look()
   p.removeReturn('C')
-  p.undoRemoveTrack()
-  p.undoRemoveTrack()
+  history.undo()
+  history.undo()
   assert.equal(p.sendLevel('C', 'B'), -12)
   p.setSend('C', 'B', -60)
   assert.deepEqual([p.sendEnabled('C', 'B'), p.sendLevel('C', 'B')], [true, -60])
@@ -564,12 +578,14 @@ test('the sends of returns are off until somebody enables one', t => {
 
 test('the mixer shows a send for every return, and clearing them can be undone', t => {
   const { p, docs, strips: [a, b, c] } = desk(t)
+  const history = songHistory(t, p)
   p.addReturn()
   p.renameReturn('C', 'Hall')
   p.setSend(a, 'B', -6)
   p.setSend(a, 'C', -6)
   p.setSend(b, 'C', -9)
   p.setSend('B', 'C', -12)
+  history.look()
   p.routeReturn('C', c)
   const rows = from => sendsOf(p, from).map(({ id, caption, max, off, blocked }) => [id, caption, max, !!off, !!blocked])
   assert.deepEqual(rows(a), [['A', 'A Echo', 6, false, false], ['B', 'B Reverb', 6, false, false], ['C', 'C Hall', 6, false, false]])
@@ -579,29 +595,18 @@ test('the mixer shows a send for every return, and clearing them can be undone',
   assert.deepEqual([...strips.keys()], ['TapeA', 'TapeB', p.returnChannel('C')])
   assert.deepEqual([...strips.values()].map(strip => strip.letter + strip.ownName), ['A', 'B', 'CHall'])
   const before = docs.save()
-  const undo = strips.get(p.returnChannel('C')).clearSends()
+  history.look()
+  strips.get(p.returnChannel('C')).clearSends()
   assert.deepEqual([a, b, 'B'].map(from => p.sendLevel(from, 'C')), [-60, -60, -60])
-  undo()
+  assert.ok(history.undo())
   assert.equal(docs.save(), before)
   // Reset strip closes the send that is no setting. One to a new return does not come back.
-  const back = resetSends(p, a)()
+  resetSends(p, a)()
   assert.deepEqual([p.sendLevel(a, 'B'), p.sendLevel(a, 'C')], [-6, -60])
+  history.look()
   p.removeReturn('C')
   p.addReturn()
-  back()
   assert.equal(p.sendLevel(a, 'C'), -60)
-})
-
-test('undoing Clear sends skips removed tracks and sends disabled since the clear', t => {
-  const { p, strips: [a, b] } = desk(t)
-  p.addReturn()
-  for (const from of [a, b, 'B']) p.setSend(from, 'C', -12)
-  const undo = returnStrips(p).get(p.returnChannel('C')).clearSends()
-  p.removeAudioTrack(a)
-  p.enableSend('B', 'C', false)
-  undo()
-  assert.equal(p.sendLevel(b, 'C'), -12)
-  assert.equal(p.sendEnabled('B', 'C'), false)
 })
 
 test('the strip of a return that has gone still draws once', t => {

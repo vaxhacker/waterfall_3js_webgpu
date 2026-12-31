@@ -102,9 +102,7 @@ export const face: Draw = ({ patch: p, targets, tick, change }) => {
           @click=${() => change(breed(p))}>Breed ${parents.length}</button>
         <button type="button" style=${button(false)} ?disabled=${p.rows === 1}
           @click=${() => change(undoBrood(p))}>Drop row</button>
-        <button type="button" style=${button(false)} @click=${() => {
-          if (confirm('Replace all rows with a new pool?')) change(seedPool(p, centers))
-        }}>New pool</button>
+        <button type="button" style=${button(false)} @click=${() => change(seedPool(p, centers))}>New pool</button>
       </div>
       <div style="color:#aebbc6;line-height:1.5">
         Gen ${p.generation} · ${parents.length ? parents.map(label).join(' · ') : 'No pinned parents'}

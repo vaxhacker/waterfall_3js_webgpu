@@ -9,7 +9,7 @@ const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'u
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const { outputFiles } = await build({
   stdin: {
-    contents: ['project', 'track-devices', 'programs', 'chain-place', 'device-launcher', 'documents', 'transport']
+    contents: ['project', 'track-devices', 'programs', 'chain-place', 'device-launcher', 'documents', 'transport', 'history']
       .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
       .concat(
         "export { deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'",
@@ -28,7 +28,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements, footer: { js: '//# sourceURL=music-programs.js' }, loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'empty' },
 })
 export const {
-  deviceBank, patchFor, padVoice, padSound, prepared, breaks, constellation, renderDevices, MusicDocuments, MusicTransport, addStripDevice, addable, avenueKernel, canMoveTo, createInsert, deviceNames, devicesOn, stripDevices,
+  deviceBank, patchFor, padVoice, padSound, prepared, breaks, constellation, renderDevices, MusicHistory, MusicDocuments, MusicTransport, addStripDevice, addable, avenueKernel, canMoveTo, createInsert, deviceNames, devicesOn, stripDevices,
   MusicProject, catalog, trackDevices, addDevice, programSource, programsFor, stepProgram, forgetPrograms, DevicePrograms,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 

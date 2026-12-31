@@ -32,10 +32,6 @@ function desk(t) {
   }
   return { ...d, ticks }
 }
-/** The song's own track listens to another one and is armed, as in MIDI Mixer. */
-const arm = (s, armed = true) =>
-  s.setRouting(1, { feed: { source: 2, stage: 'channel', monitor: 'auto', armed } })
-
 function expect(heard, due, label) {
   assert.deepEqual(
     heard.map(([, accent]) => accent),
@@ -108,21 +104,16 @@ test('it follows the jumps of the loop and a loop that moves', async t => {
   }
 })
 
-test('a count-in delays the song by whole bars, and only for an armed track', async t => {
+test('a count-in delays every Play by whole bars', async t => {
   const { s, transport, run, ticks, struck, clicks } = desk(t)
   s.clock(120, 14)
   s.setStep(1, 1, { velocity: 90 })
   s.setStep(1, 5, { velocity: 70 })
   transport.metronome.set({ countIn: 2 })
   await transport.play()
-  near(transport.start, 0.055, 1e-9, 'nothing is armed')
+  near(transport.start, 0.055 + 2 * 14 * 0.125, 1e-9, 'first Play')
   transport.stop()
   forget(transport)
-  arm(s)
-  // The feed takes the place of the steps on track 1, so another one plays.
-  s.setRouting(1, {})
-  s.setRouting(3, { feed: { source: 2, stage: 'channel', monitor: 'auto', armed: true } })
-  assert.equal(transport.armed, true)
   const now = transport.project.audio.currentTime
   await transport.play()
   const bar = 14 * 0.125
@@ -153,7 +144,6 @@ test('a count-in delays the song by whole bars, and only for an armed track', as
 test('a seek goes on counting only in a song that has not begun', async t => {
   const { s, transport, ctx, run } = desk(t)
   s.clock(120, 16)
-  s.setRouting(3, { feed: { source: 2, stage: 'channel', monitor: 'auto', armed: true } })
   transport.metronome.set({ countIn: 1 })
   await transport.play()
   run(1)
@@ -168,7 +158,7 @@ test('a seek goes on counting only in a song that has not begun', async t => {
   near(transport.start, ctx.currentTime + 0.055, 1e-9)
 })
 
-test('the switch works at once, "only while recording" asks for an armed track, and a slept timer keeps the beat', async t => {
+test('the switch works at once and a slept timer keeps the beat', async t => {
   const { s, transport, ctx, run, ticks } = desk(t)
   const { metronome } = transport
   s.clock(120, 16)
@@ -181,17 +171,14 @@ test('the switch works at once, "only while recording" asks for an armed track, 
   run(transport.start + 3.1)
   // Booked for 2.0 at 1.9, and taken back.
   expect(ticks(), [[1.5, false]], 'on between 1.1 and 1.9')
-  metronome.set({ on: true, onlyRecording: true })
-  run(transport.start + 4.1)
-  assert.equal(ticks().length, 1)
-  s.setRouting(3, { feed: { source: 2, stage: 'channel', monitor: 'auto', armed: true } })
+  metronome.set({ on: true })
   run(transport.start + 4.6)
-  expect(ticks().slice(1), [[4.5, false]], 'armed')
+  expect(ticks().slice(1), [[3.5, false], [4, true], [4.5, false]], 'on again')
   // A busy page: no timer for 200 ms, over the beat at 5.0.
   run(transport.start + 4.85)
   ctx.currentTime += 0.2
   run(transport.start + 5.6)
-  expect(ticks().slice(2), [
+  expect(ticks().slice(4), [
     [5, false],
     [5.5, false],
   ])
@@ -256,7 +243,7 @@ test('the desk remembers its choices, and never a running metronome', t => {
   const scope = new AbortController()
   api.rememberMetronome(transport.metronome, scope.signal, storage)
   assert.deepEqual(transport.metronome.describe(), api.quietMetronome, 'three bars are no choice')
-  transport.metronome.set({ on: true, countIn: 4, rhythm: '1/16', sound: 'Wood', onlyRecording: true })
+  transport.metronome.set({ on: true, countIn: 4, rhythm: '1/16', sound: 'Wood' })
   const next = new api.Metronome()
   api.rememberMetronome(next, scope.signal, storage)
   assert.deepEqual(next.describe(), {
@@ -264,7 +251,6 @@ test('the desk remembers its choices, and never a running metronome', t => {
     countIn: 4,
     rhythm: '1/16',
     sound: 'Wood',
-    onlyRecording: true,
   })
   scope.abort()
   for (const wrong of [{ countIn: 3 }, { rhythm: '1/3' }, { sound: 'x' }, { on: 1 }])

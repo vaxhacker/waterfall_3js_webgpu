@@ -15,7 +15,6 @@ import { devices, readRack, type Rack } from '@waterfallmusic/sdk/constellation/
 import { generate, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
 import {
   checkDestination,
-  everyTrack,
   instrumentChannels,
   audioTrackLimit,
   Px24XXL,
@@ -627,8 +626,8 @@ export class MusicDocuments extends EventTarget {
     this.dispatchEvent(new Event('before-open'))
     transport.stop()
     project.batch(() => {
-      // Stage the complete graph before publishing the saved track list.
-      project.restoreTracks(everyTrack)
+      // The checked song decides its own tracks. Its parts can go in while every address is open.
+      project.prepareTracks()
       project.hold({})
       // The next song may use the strips that C and D borrow now.
       project.restoreReturns()
@@ -645,8 +644,7 @@ export class MusicDocuments extends EventTarget {
       }
       project.sampler.place(song.samplerChannel)
       for (const n of channelNumbers) project.routeAudio(n, song.audioTo[n - 1]!, false)
-      project.clearInputUndo()
-      project.replaceSubmix(song.submix ?? {}, false, song.sendModes ?? legacySends, song.stripFeeds ?? {})
+      project.replaceSubmix(song.submix ?? {}, song.sendModes ?? legacySends, song.stripFeeds ?? {})
       transport.loop = song.loop
       project.sequence.replaceFrom(sequence)
       project.restoreReturns(song.returns)

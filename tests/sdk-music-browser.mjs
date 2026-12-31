@@ -67,6 +67,7 @@ export async function musicSessionChecks(page) {
     h.desktop.close('input')
     await h.desktop.open('spectra')
   })
+  assert.equal(await page.locator('#desktop-spectra .patch small').count(),0)
   await page.getByRole('button',{name:'Show on desktop',exact:true}).click()
   const stage=page.locator('spectra-scope[projection]')
   await stage.waitFor()

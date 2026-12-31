@@ -403,7 +403,7 @@ export function startRack(
     placements = song.placements.placed
     const active: Rack = {}
     const needed = new Set<string>()
-    const feeds = song.activeStripFeeds()
+    const feeds = song.stripFeeds
     const reaches = (from: Bus, to: Bus) => song.reaches(from, to, feeds)
     // A wet return can also feed Falls through a strip group or monitor.
     // Check every armed capture's actual output, regardless of slot order.

@@ -72,9 +72,6 @@ h2 {
   gap: 6px;
   margin-inline-start: auto;
 }
-.undo-remove {
-  background: var(--accent);
-}
 .square {
   display: inline-grid;
   place-items: center;

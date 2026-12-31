@@ -15,7 +15,7 @@ const { outputFiles } = await build({
       .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
       .concat(
         "export { MusicHistory } from '@waterfallmusic/sdk/history'",
-        "export { takeOff, removedDevice } from '@waterfallmusic/sdk/device-removal'",
+        "export { takeOff } from '@waterfallmusic/sdk/device-removal'",
         "export { programSource, programsFor, stepProgram, forgetPrograms } from '@waterfallmusic/sdk/programs'",
         "export { presetSheet, presetTags, presetWords } from '@waterfallmusic/sdk/preset-tags'",
         "export { instruments } from '@waterfallsim/studio/ui/instrument-catalog'",
@@ -65,14 +65,14 @@ export function exportPlan(project: MusicProject, only?: Bus, trace = false) {
   footer: { js: '//# sourceURL=midi-workstation.js' },
 })
 export const {
-  MusicHistory, studioApp, takeOff, removedDevice, savedPatch,
+  MusicHistory, studioApp, takeOff, savedPatch,
   addable, addTo, canBypass, canRemove, isSource, programSource, programsFor, stepProgram, forgetPrograms, instruments,
   presetSheet, presetTags, presetWords,
   loopCeiling, loopKnee, loopLimit, resetSends, returnSendTop, returnState, returnStrips, sendsOf, stripState,
   spareStrips, createMixer, checkedMixRouting, checkedReturns, mixerBuses, mixKey, mixTiming, audioNodes, defaults,
   StepSequence, MusicProject, MusicTransport, MusicDocuments, MidiSampler, Wf33Receiver,
   createMusicControllers, MidiGates, gateEnvelope, MidiInputs, MidiOutput, MusicScript, midiPan, panGains,
-  renderDevices, catalog, trackDevices, effectCount, addDevice, noteSources, ownSound, silence, ChainLevels, deviceNames, devicesOn, placeExists,
+  renderDevices, catalog, trackDevices, effectCount, addDevice, noteSources, ownSound, ChainLevels, deviceNames, devicesOn, placeExists,
   placeLabel, laneOf, stripOf, songDevices, stripDevices, addStripDevice, addableDevices, deviceBank,
   generators, constellation, fresh, availableEffects, vintageUnits, appDirectory, findDevices,
   indexDevices, presetFinder, synonyms, deviceStories, busAudible, canMoveTo, deviceOutput,
@@ -134,4 +134,16 @@ export function signalPaths(from, to) {
   }
   follow(from, 0, 1)
   return paths.sort(([i, x], [j, y]) => i - j || x - y)
+}
+
+/** Synchronous unit edits use look() at the boundaries where the desk releases a key. */
+export function songHistory(t, source) {
+  const transport = source instanceof MusicDocuments ? undefined : new MusicTransport(source)
+  const docs = transport ? new MusicDocuments(source, transport) : source
+  const history = new MusicHistory(docs)
+  t.after(() => {
+    history.close()
+    transport?.close()
+  })
+  return history
 }

@@ -255,101 +255,6 @@ function gcd(a: number, b: number): number {
   return b ? gcd(b, a % b) : a
 }
 
-interface Wiring {
-  routes: TrackRouting[]
-  channels: number[]
-  layers: number[][]
-}
-export type TakenChannel = ReturnType<StepSequence['takeChannel']>
-const alike = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
-
-const rewire = ({ routes, channels, layers }: Wiring): Wiring => ({
-  routes: routes.map(route => ({ ...route })),
-  channels: channels.slice(),
-  layers: layers.map(list => list.slice()),
-})
-
-/** Connect a returning track. An edit made since it left always wins. Leave out
- * a link that would now feed back, or whose other end is a new track in a
- * reused slot. */
-function relink(now: Wiring, taken: TakenChannel, same: (channel: number) => boolean): Wiring {
-  const { channel: n, was, gone } = taken
-  const i = n - 1
-  const known = (channel: number) => channel === n || same(channel)
-  const links: ((draft: Wiring) => void)[] = []
-  const own = was.routes[i]!
-  if (own.take)
-    links.push(({ routes }) => {
-      routes[i]!.take = own.take!
-    })
-  if (known(was.channels[i]!))
-    links.push(({ channels }) => {
-      channels[i] = was.channels[i]!
-    })
-  for (const layer of was.layers[i]!)
-    if (known(layer))
-      links.push(({ channels, layers }) => {
-        if (channels[i] !== layer) layers[i]!.push(layer)
-      })
-  if (own.to && known(own.to))
-    links.push(({ routes }) => {
-      routes[i]!.to = own.to!
-    })
-  if (own.feed && known(own.feed.source))
-    links.push(({ routes }) => {
-      routes[i]!.feed = own.feed!
-    })
-  for (const [index, { to, feed }] of was.routes.entries()) {
-    if (index === i || !same(index + 1)) continue
-    const targets = [was.channels[index]!, ...was.layers[index]!]
-    if (targets.includes(n)) {
-      const untouched =
-        now.channels[index] === gone.channels[index] && alike(now.layers[index], gone.layers[index])
-      links.push(({ channels, layers }) => {
-        if (untouched && targets.every(known)) {
-          channels[index] = was.channels[index]!
-          layers[index] = was.layers[index]!.slice()
-        } else if (was.layers[index]!.includes(n) && channels[index] !== n && !layers[index]!.includes(n))
-          layers[index]!.push(n)
-      })
-    }
-    if (to === n && !now.routes[index]!.to)
-      links.push(({ routes }) => {
-        routes[index]!.to = n
-      })
-    // The removal also cuts an input that would have fed back without this track.
-    if (feed && known(feed.source) && !gone.routes[index]!.feed && !now.routes[index]!.feed)
-      links.push(({ routes }) => {
-        routes[index]!.feed = feed
-      })
-  }
-  function connect(from: Wiring, added: typeof links): Wiring | undefined {
-    const draft = rewire(from)
-    for (const link of added) link(draft)
-    try {
-      return { ...draft, routes: validateRouting(draft.routes, draft.channels, draft.layers) }
-    } catch {
-      return
-    }
-  }
-  // Together they are the network the user built. One by one, a link can look
-  // like a loop only because an output that leads elsewhere is not back yet.
-  const whole = connect(now, links)
-  if (whole) return whole
-  let next = now
-  let open = links
-  let tried: number
-  do {
-    tried = open.length
-    open = open.filter(link => {
-      const joined = connect(next, [link])
-      if (joined) next = joined
-      return !joined
-    })
-  } while (open.length < tried)
-  return next
-}
-
 export class StepSequence extends EventTarget {
   // Mixer focus is UI state. Switching channels must not invalidate the MIDI
   // queue, restart a voice, rewrite a saved route or dirty a song.
@@ -696,16 +601,8 @@ export class StepSequence extends EventTarget {
     if (affectsRoute) this.changed()
   }
   private routes: TrackRouting[] = channelNumbers.map(() => ({}))
-  private previousRoutes: { routes: TrackRouting[]; channels: number[]; layers: number[][] } | undefined
-  private rememberRoutes() {
-    this.previousRoutes = {
-      routes: this.routes,
-      channels: this.outputs.map(t => t.channel),
-      layers: this.layers.slice(),
-    }
-  }
-  get armedInputs() {
-    return channelNumbers.filter(n => this.routes[n - 1]!.feed?.armed)
+  get inputTracks() {
+    return channelNumbers.filter(n => this.routes[n - 1]!.feed)
   }
   routing(track: number): TrackRouting {
     return structuredClone(this.routes[address(track)]!)
@@ -716,7 +613,6 @@ export class StepSequence extends EventTarget {
       this.outputs.map(t => t.channel),
       this.layers,
     )
-    this.previousRoutes = undefined
     this.routes = next
     this.changed()
   }
@@ -753,28 +649,7 @@ export class StepSequence extends EventTarget {
       this.outputs.map(t => t.channel),
       this.layers,
     )
-    this.rememberRoutes()
     this.routes = next
-    this.changed()
-  }
-  get canUndoRouting() {
-    return !!this.previousRoutes
-  }
-  /** Keep the single routing undo with its branch. A route edit replaces
-   * the wiring, so the checkpoint can share the old arrays. */
-  routingUndo() {
-    return this.previousRoutes
-  }
-  restoreRoutingUndo(previous: ReturnType<StepSequence['routingUndo']>) {
-    this.previousRoutes = previous
-  }
-  undoRouting() {
-    if (!this.previousRoutes) return
-    const { routes, channels, layers } = this.previousRoutes
-    this.routes = routes
-    this.layers = layers.slice()
-    this.outputs = this.outputs.map((track, i) => ({ ...track, channel: channels[i]! }))
-    this.previousRoutes = undefined
     this.changed()
   }
   activateTake(track: number, active: boolean) {
@@ -789,19 +664,18 @@ export class StepSequence extends EventTarget {
     delete route.take
     this.setRouting(track, route)
   }
-  /** Capture the selected input independently of monitoring. The printed pass
+  /** Capture the selected input. The printed pass
    * owns its timing, so swing and the lane rack must not be applied twice. */
   printTrack(track: number, stage: 'pre' | 'post' | 'input' = 'post') {
     this.setRouting(track, this.capture(track, stage))
   }
-  /** Read all armed inputs from one plan. Never replace a take or keep half a pass. */
-  printArmedInputs() {
-    const armed = this.armedInputs
-    if (!armed.length) throw Error('Arm a MIDI input first')
+  /** Read all selected inputs from one plan. Never replace a take or keep half a pass. */
+  printInputs() {
+    const inputs = this.inputTracks
+    if (!inputs.length) throw Error('Choose a MIDI input first')
     const candidate = this.routes.slice()
-    for (const track of armed) {
-      if (candidate[track - 1]!.take)
-        throw Error('Track ' + track + ' has a take. Disarm it or clear the take.')
+    for (const track of inputs) {
+      if (candidate[track - 1]!.take) throw Error('Track ' + track + ' has a take. Clear the take first.')
       try {
         candidate[track - 1] = this.capture(track, 'input')
       } catch (error) {
@@ -813,9 +687,9 @@ export class StepSequence extends EventTarget {
   private capture(track: number, stage: 'pre' | 'post' | 'input'): TrackRouting {
     const route = this.routing(track)
     if (stage !== 'pre' && stage !== 'post' && stage !== 'input') throw RangeError('Unknown print stage')
-    if (stage === 'input' && !route.feed?.armed) throw Error('Arm a MIDI input first')
+    if (stage === 'input' && !route.feed) throw Error('Choose a MIDI input first')
     // Capture the same feed the receiver monitors, upstream of the sender's
-    // solo switch. Soloing only the receiver leaves its armed input audible.
+    // solo switch. Soloing only the receiver leaves its input audible.
     const events =
       stage === 'input'
         ? this.readTap(route.feed!.source, route.feed!.stage, this.plan()).toSorted(
@@ -945,10 +819,10 @@ export class StepSequence extends EventTarget {
     this.revision++
     this.dispatchEvent(new Event('change'))
   }
-  /** Free a numbered slot. Call the result to undo it. */
-  clearChannel(n: number): () => void {
-    const taken = this.takeChannel(n)
-    return () => this.prepareChannel(taken)()
+  /** Free a numbered slot and all its incoming and outgoing links. */
+  clearChannel(n: number) {
+    address(n)
+    this.emptyChannel(n)
   }
   /** Never renumber the neighbours or replay a saved route. */
   protected emptyChannel(n: number) {
@@ -963,7 +837,6 @@ export class StepSequence extends EventTarget {
     this.chains[i] = empty.chains[i]!
     this.held.delete(n)
     this.instrumentChannels.delete(n)
-    this.previousRoutes = undefined
     this.beforeRecall = undefined
     this.played = undefined
     this.delayed = undefined
@@ -994,8 +867,11 @@ export class StepSequence extends EventTarget {
   private openLoops(moved: readonly number[]) {
     for (;;)
       try {
-        const { routes, channels, layers } = this.wiring()
-        validateRouting(routes, channels, layers)
+        validateRouting(
+          this.routes,
+          this.outputs.map(t => t.channel),
+          this.layers,
+        )
         return
       } catch (error) {
         const at =
@@ -1007,59 +883,6 @@ export class StepSequence extends EventTarget {
         this.routes = this.routes.with(at, route)
       }
   }
-  private wiring(): Wiring {
-    return rewire({ routes: this.routes, channels: this.outputs.map(t => t.channel), layers: this.layers })
-  }
-  /** Clear a channel and keep what it held, so prepareChannel can bring it back. */
-  takeChannel(n: number) {
-    const i = address(n)
-    const was = this.wiring()
-    const held = {
-      name: this.names[i]!,
-      part: this.parts[i]!,
-      output: this.outputs[i]!,
-      bank: this.banks[i]!,
-      rack: this.racks[i]!,
-      source: this.sources[i]!,
-      chain: this.chains[i]!,
-      instrument: this.instrumentChannels.has(n),
-    }
-    this.emptyChannel(n)
-    return { channel: n, ...held, was, gone: this.wiring() }
-  }
-  /** Check that a taken channel can return, without changing anything. The
-   * result puts it back. `same` tells whether a number still names the track
-   * it named when this one left. */
-  prepareChannel(taken: TakenChannel, same: (channel: number) => boolean = () => true): () => void {
-    const n = taken.channel
-    const i = address(n)
-    const passes = this.cycle(this.span, n, taken.bank.slots.get(taken.bank.playing) ?? silent)
-    const next = relink(this.wiring(), taken, same)
-    // The last routing edit can still be undone, now with this track in place.
-    const previous = this.previousRoutes && relink(this.previousRoutes, taken, same)
-    return () => {
-      this.names[i] = taken.name
-      this.parts[i] = taken.part
-      // The removal may still be reachable on another branch.
-      this.banks[i] = { ...taken.bank, slots: new Map(taken.bank.slots) }
-      this.racks[i] = taken.rack
-      this.sources[i] = taken.source
-      this.chains[i] = taken.chain
-      this.outputs = this.outputs.map((t, index) => ({
-        ...(index === i ? taken.output : t),
-        channel: next.channels[index]!,
-      }))
-      this.routes = next.routes
-      this.layers = next.layers
-      this.previousRoutes = previous
-      // Park the send before anyone reads it. Its instrument is connected next.
-      if (taken.instrument) this.instrumentChannels.add(n)
-      this.beforeRecall = undefined
-      this.delayed = undefined
-      this.passes = passes
-      this.changed()
-    }
-  }
 
   /** Publish the validated score once, without bringing across transient holds.
    * Name the tracks it edited, so the host can show them. */
@@ -1070,7 +893,6 @@ export class StepSequence extends EventTarget {
     this.outputs = structuredClone(source.outputs)
     for (const slots of [...this.feedSlots, ...this.sendSlots]) slots.clear()
     this.routes = structuredClone(source.routes)
-    this.previousRoutes = undefined
     this.layers = structuredClone(source.layers)
     this.racks = structuredClone(source.racks)
     this.sources = structuredClone(source.sources)
@@ -1162,7 +984,6 @@ export class StepSequence extends EventTarget {
       this.outputs.map(t => t.channel),
       next,
     )
-    this.rememberRoutes()
     this.layers = next
     this.useTrack(track)
     for (const channel of channels) this.useTrack(channel)
@@ -1283,7 +1104,6 @@ export class StepSequence extends EventTarget {
     if (next.channel !== this.outputs[n - 1]!.channel) {
       const channels = this.outputs.map((t, i) => (i === n - 1 ? next.channel : t.channel))
       validateRouting(this.routes, channels, this.layers)
-      this.rememberRoutes()
     }
     // Moving the primary to an existing layer must never double a note.
     this.layers[n - 1] = this.layers[n - 1]!.filter(ch => ch !== next.channel)
@@ -1345,29 +1165,12 @@ export class StepSequence extends EventTarget {
   protected onset(_track: number, step: number) {
     return step
   }
-  /** A routed input replaces local playback only when the whole pattern is
-   * idle in Auto. A rest inside a playing phrase must stay a rest. */
-  monitoring(track: number) {
-    const i = address(track)
-    const { feed, take } = this.routes[i]!
-    if (!feed || feed.monitor === 'off') return false
-    return (
-      feed.monitor === 'in' ||
-      (feed.armed &&
-        !take?.active &&
-        !this.sources[i]!.active &&
-        !this.row(track, this.playingSlot(track))
-          .steps.slice(0, this.length)
-          .some(step => step.velocity > 0))
-    )
-  }
-
   /** The sounding cells of one track over the whole cycle. A delay past the end
    * lands `late` laps on, at that lap's own time. */
   private grid(track: number) {
     const i = track - 1
     const source = this.sources[i]!
-    if ((source.active && !source.layer) || this.routes[i]!.take?.active || this.monitoring(track)) return []
+    if ((source.active && !source.layer) || this.routes[i]!.take?.active || this.routes[i]!.feed) return []
     const tick = 15 / this.tempo
     const bank = this.banks[i]!
     const { steps, durationMs, baseNote } = this.row(track, bank.playing)
@@ -1406,7 +1209,7 @@ export class StepSequence extends EventTarget {
     const track = this.outputs[i]!
     const { feed, take } = this.routes[i]!
     const tick = 15 / this.tempo
-    if (take?.active && !this.monitoring(i + 1)) {
+    if (take?.active && !feed) {
       const playing: Voiced[] = []
       take.notes.forEach((hit, j) => {
         const start = hit.at * tick
@@ -1432,7 +1235,7 @@ export class StepSequence extends EventTarget {
       if (local) Object.assign(hit, localVoice(local))
       notes.push(hit)
     }
-    if (feed && this.monitoring(i + 1)) {
+    if (feed) {
       const incoming = this.readTap(feed.source, feed.stage, plan)
       // A strip can listen to the same Post FX stream as MIDI To. Share
       // its parent slots, keeping a separate track ID for parallel layers.
@@ -1480,7 +1283,7 @@ export class StepSequence extends EventTarget {
     const i = address(track)
     const pre = this.prepared(i, plan)
     const post =
-      this.routes[i]!.take?.active && !this.monitoring(track)
+      this.routes[i]!.take?.active && !this.routes[i]!.feed
         ? pre
         : pre.flatMap(source => {
             const hit = applyMidiEffects(this.racks[i]!, source, this.seconds)
@@ -1547,7 +1350,7 @@ export class StepSequence extends EventTarget {
       if (tracks.has(n) || !this.enabled(n, true)) return
       tracks.add(n)
       const feed = this.routes[n - 1]!.feed
-      if (!feed || !this.monitoring(n)) return
+      if (!feed) return
       if (feed.stage === 'pre' || feed.stage === 'post') track(feed.source)
       else channel(feed.source, feed.stage === 'channel-pre')
     }
@@ -1564,9 +1367,7 @@ export class StepSequence extends EventTarget {
     return tracks
   }
   private primary(track: number) {
-    return this.routes[track - 1]!.feed?.onStrip && this.monitoring(track)
-      ? track
-      : this.outputs[track - 1]!.channel
+    return this.routes[track - 1]!.feed?.onStrip ? track : this.outputs[track - 1]!.channel
   }
   private merged(n: number, plan: EventPlan) {
     const saved = plan.inputs.get(n)
@@ -1576,7 +1377,7 @@ export class StepSequence extends EventTarget {
     // the monitored lane's transpose and effects, even during sender solo.
     const feed = this.routes[n - 1]!.feed
     const monitored =
-      feed?.stage === 'channel' && (feed.onStrip || this.outputs[n - 1]!.channel === n) && this.monitoring(n)
+      feed?.stage === 'channel' && (feed.onStrip || this.outputs[n - 1]!.channel === n)
         ? feed.source
         : undefined
     const input = channelNumbers.flatMap(track => {
@@ -1588,7 +1389,7 @@ export class StepSequence extends EventTarget {
       if (this.primary(track) !== n && !this.layers[i]!.includes(n)) return []
       const notes = this.lane(track, plan).post
       if (!monitored || track !== n) return notes
-      // Keep the MIDI To identity across monitor edits, even when the
+      // Keep the MIDI To identity across input edits, even when the
       // listener was connected first. Pitch and timing still come from FX.
       const offset = sendBase + (monitored - 1) * routeSize - (feedBase + i * routeSize)
       return notes.map(hit => ({ ...hit, voice: hit.voice + offset }))

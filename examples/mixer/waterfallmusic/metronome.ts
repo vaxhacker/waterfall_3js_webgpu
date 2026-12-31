@@ -38,15 +38,12 @@ export interface MetronomeSettings {
    * is used until it fits again. */
   rhythm: Rhythm
   sound: MetronomeSound
-  /** Tick only while a track is armed. The count-in is always for those. */
-  onlyRecording: boolean
 }
 export const quietMetronome: MetronomeSettings = {
   on: false,
   countIn: 0,
   rhythm: 'auto',
   sound: 'Beep',
-  onlyRecording: false,
 }
 
 /** Whether ticks of this length fill the bar, so that each bar starts on one. */
@@ -124,11 +121,11 @@ export function rememberMetronome(
   storage: () => Pick<Storage, 'getItem' | 'setItem'> = () => window.localStorage,
 ) {
   try {
-    const { countIn, rhythm, sound, onlyRecording } = {
+    const { countIn, rhythm, sound } = {
       ...quietMetronome,
       ...JSON.parse(storage().getItem(storageKey) ?? '{}'),
     }
-    metronome.set({ countIn, rhythm, sound, onlyRecording })
+    metronome.set({ countIn, rhythm, sound })
   } catch {
     // Damaged or blocked storage leaves the usual settings.
   }
@@ -198,27 +195,24 @@ export class Metronome extends EventTarget {
       !countIns.includes(next.countIn) ||
       (next.rhythm !== 'auto' && !divisions.includes(next.rhythm)) ||
       !metronomeSounds.includes(next.sound) ||
-      typeof next.on !== 'boolean' ||
-      typeof next.onlyRecording !== 'boolean'
+      typeof next.on !== 'boolean'
     )
       throw RangeError('Unknown metronome setting')
     this.settings = next
     this.dispatchEvent(new Event('change'))
   }
-  /** Book the ticks that come up. `armed` says whether a track would record. */
+  /** Book the ticks that come up. */
   schedule(
     context: BaseAudioContext,
     clock: PerformanceClock & { start: number; end: number },
     score: Score,
-    armed: boolean,
     countIn: number,
   ) {
-    const { on, onlyRecording, rhythm, sound } = this.settings
+    const { on, rhythm, sound } = this.settings
     const now = context.currentTime
     const steps = tickSteps(rhythm, score)
-    const audible = on && (armed || !onlyRecording)
     // Anything that would change a tick that is already booked.
-    const plan = [audible, steps, sound, score.unit, clock.loop?.version].join()
+    const plan = [on, steps, sound, score.unit, clock.loop?.version].join()
     if (plan !== this.plan) {
       this.plan = plan
       this.cancel(now)
@@ -231,7 +225,7 @@ export class Metronome extends EventTarget {
     if (countIn)
       for (const tick of countInTicks(score, clock.start, countIn, steps, from, until))
         this.book(context, tick)
-    if (audible && until >= clock.start - edge)
+    if (on && until >= clock.start - edge)
       for (const tick of songTicks(clock, score, steps, Math.max(from, clock.start - 2 * edge), until))
         this.book(context, tick)
     this.through = until
