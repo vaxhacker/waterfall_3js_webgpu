@@ -1,4 +1,5 @@
 import {
+  latestTurn,
   RoutingCycle,
   validateRouting,
   type TrackRouting,
@@ -593,6 +594,14 @@ export class StepSequence extends EventTarget {
       if (wrapping.length) laps.add(1)
       for (const n of channelNumbers) {
         if (!this.enabled(n, true)) continue
+        const { take } = this.routes[n - 1]!
+        if (take?.active) {
+          // The lap in which the first of them comes, and the first that has them all.
+          const turns = this.turns(take)
+          for (const { late = 0 } of take.notes)
+            for (const lap of [Math.floor(late / turns), Math.ceil(late / turns)]) if (lap) laps.add(lap)
+          continue
+        }
         for (const hit of this.grid(n)) if (hit.late) laps.add(hit.late)
         const state = this.sources[n - 1]!
         if (state.active && state.patches[state.active]?.stepSource) {
@@ -831,10 +840,13 @@ export class StepSequence extends EventTarget {
     // Swing leaves dust such as 3.9999999999. A millionth of a step is not audible.
     const tidy = (n: number) => Math.round(n * 1e6) / 1e6
     const tick = 15 / this.tempo
-    const notes = this.prepared(track - 1, plan, true)
-      .map(({ start, end, note, velocity }) => {
+    const settled = this.prepared(track - 1, plan, true)
+    const first = this.firstLaps(track, settled)
+    const notes = settled
+      .map((hit, i) => {
+        const { start, end, note, velocity } = hit
         const at = tidy(this.unswung(start / tick))
-        return { at, length: tidy(this.unswung(end / tick) - at), note, velocity }
+        return { at, length: tidy(this.unswung(end / tick) - at), note, velocity, lap: first[i]! }
       })
       .filter(hit => hit.length > 0)
       // Some devices ask which of two notes came first, so a chord keeps its order.
@@ -863,14 +875,59 @@ export class StepSequence extends EventTarget {
     let bars = 1
     while (bars < this.bars && (this.bars % bars || !repeats(bars))) bars++
     const length = bars * this.length
+    const turns = this.bars / bars
+    const each = notes.length / turns
     const result = frozen(
       length,
       notes
         .filter(hit => hit.at < length)
-        .map(hit => ({ ...hit, length: Math.min(hit.length, length - hit.at) })),
+        .map(({ lap, ...hit }, i) => {
+          // Of its repeats in the song, the one that plays first.
+          const late =
+            lap &&
+            Math.min(
+              ...Array.from({ length: turns }, (_, turn) => notes[i + turn * each]!.lap * turns + turn),
+            )
+          return { ...hit, length: Math.min(hit.length, length - hit.at), ...(late ? { late } : {}) }
+        }),
     )
     plan.written.set(track, result)
     return result
+  }
+  /** The lap of the song in which each of these notes of a track first plays. A step
+   * that is delayed past the end of the song is not heard in lap 0. */
+  private firstLaps(track: number, notes: Voiced[]) {
+    const name = ({ start, end, note, velocity }: Voiced) => [start, end, note, velocity].join()
+    const names = notes.map(name)
+    const first = new Map<string, number>()
+    const { lap, played, eventPlan, feedSlots, sendSlots } = this
+    if (lap !== Infinity) return names.map(() => 0)
+    // A device in the input needs to know what it hears in each lap.
+    this.delayedLaps()
+    // Only look. The pages and the held voices of the song that plays stay as they are.
+    this.played = undefined
+    this.feedSlots = feedSlots.map(slots => new Map(slots))
+    this.sendSlots = sendSlots.map(slots => new Map(slots))
+    try {
+      for (this.lap = 0; this.lap < latestTurn; this.lap++) {
+        for (const hit of this.prepared(track - 1, this.plan(), true)) {
+          const key = name(hit)
+          if (!first.has(key)) first.set(key, this.lap)
+        }
+        if (names.every(key => first.has(key))) break
+      }
+    } finally {
+      this.lap = lap
+      this.played = played
+      this.eventPlan = eventPlan
+      this.feedSlots = feedSlots
+      this.sendSlots = sendSlots
+    }
+    return names.map(key => first.get(key) ?? 0)
+  }
+  /** How often a roll starts in one lap of the song. */
+  private turns({ length }: MidiTake) {
+    return Math.ceil(((this.selection?.cycle ?? this.bars) * this.length) / length)
   }
   /** Give a track notes of its own. They play in place of its pattern, generator
    * and input. Without any it plays those again. An empty list is silence. */
@@ -1508,6 +1565,7 @@ export class StepSequence extends EventTarget {
     }
     if (take?.active) {
       const cycle = this.selection?.cycle ?? this.bars
+      const turns = this.turns(take)
       const used = new Set<number>()
       // An export of chosen bars can open anywhere in the song and run past its end.
       for (let bar = 0; bar < this.bars; ) {
@@ -1517,9 +1575,9 @@ export class StepSequence extends EventTarget {
         const last = first + count * this.length
         const moved = (bar - opens) * this.length
         for (let from = first - (first % take.length); from < last; from += take.length)
-          for (const { at: offset, length, note, velocity } of take.notes) {
+          for (const { at: offset, length, note, velocity, late = 0 } of take.notes) {
             const at = from + offset
-            if (at < first || at >= last) continue
+            if (at < first || at >= last || this.lap * turns + from / take.length < late) continue
             const start = moved + at
             const end = moved + Math.min(last, at + length)
             const voice = voiceAddress(used, i, start, note)

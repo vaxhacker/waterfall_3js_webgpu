@@ -12,11 +12,21 @@ export interface TapNote {
   note: number
   velocity: number
 }
+/** One note of a piano roll. `late` is there when it was a delayed step that sounds
+ * past the end of its pattern. It counts the turns of the roll before the first one
+ * with this note, because by then its step has not played yet. */
+export interface TakeNote {
+  at: number
+  length: number
+  note: number
+  velocity: number
+  late?: number
+}
 /** The notes a track has of its own, from the piano roll. They repeat after `length`.
  * Times are straight sixteenths. Only `active` ones play and show. */
 export interface MidiTake {
   length: number
-  notes: { at: number; length: number; note: number; velocity: number }[]
+  notes: TakeNote[]
   active: boolean
 }
 export interface TrackRouting {
@@ -62,6 +72,9 @@ function readFeed(feed: MidiFeed, count: number): MidiFeed {
 /** The most notes one track can hold, 256 in each of 16 bars. All 16 tracks full make
  * about 5 MB, and a song file takes 8. */
 export const mostNotes = 16 * 256
+/** The latest first turn of a note. Sixteen tracks that listen to each other and
+ * delay by the most, 626 ms each, are late by 200 of the shortest bars, 50 ms. */
+export const latestTurn = 256
 
 function readTake(take: MidiTake): MidiTake {
   if (!fields(take, ['length', 'notes', 'active'])) throw TypeError('Invalid track notes')
@@ -71,8 +84,11 @@ function readTake(take: MidiTake): MidiTake {
   if (typeof active !== 'boolean') throw TypeError('Invalid switch of the track notes')
   if (!list(notes, mostNotes)) throw RangeError(`A track holds up to ${mostNotes} notes`)
   const copy = notes.map(hit => {
-    if (!fields(hit, ['at', 'length', 'note', 'velocity'])) throw TypeError('Invalid track note')
-    const { at, length: duration, note, velocity } = hit
+    const delayed = !!hit && Object.hasOwn(hit, 'late')
+    if (!fields(hit, ['at', 'length', 'note', 'velocity', ...(delayed ? ['late'] : [])]))
+      throw TypeError('Invalid track note')
+    const { at, length: duration, note, velocity, late } = hit
+    if (delayed && !integer(late!, 1, latestTurn)) throw RangeError('Invalid first turn of a track note')
     if (!integer(note, 0, 127) || !integer(velocity, 1, 127))
       throw RangeError('Invalid MIDI note or velocity')
     // Allow a round-trip through seconds to miss the last edge by a few floating point units.
@@ -85,7 +101,7 @@ function readTake(take: MidiTake): MidiTake {
       at + duration > length + 4 * Number.EPSILON * length
     )
       throw RangeError('A note must start and end inside its loop')
-    return { at, length: Math.min(duration, length - at), note, velocity }
+    return { at, length: Math.min(duration, length - at), note, velocity, ...(late ? { late } : {}) }
   })
   return { length, notes: copy, active }
 }

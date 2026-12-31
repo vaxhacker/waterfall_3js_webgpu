@@ -507,3 +507,91 @@ test('a song with a pattern under drawn notes can be opened again', async t => {
   assert.equal(documents.save(), file)
   assert.equal(s.bars, 3)
 })
+
+test('the first edit keeps a delayed note out of the pass before its own step has played', () => {
+  // What each of the first passes plays. The last one repeats.
+  const passes = (s, track) => {
+    const laps = s.laps(() => heard(s, track).sort((a, b) => a[0] - b[0]))
+    return Array.from({ length: 6 }, (_, i) => laps[Math.min(i, laps.length - 1)])
+  }
+  const songs = {
+    // Step 16 sounds 200 ms late, 75 ms into the next pass.
+    'one bar': s => s.setStep(1, 16, { velocity: 90, note: 64, gate: 20, delayMs: 200 }),
+    'beside notes in time': s => {
+      s.setStep(1, 1, { velocity: 80, note: 60, gate: 20 })
+      s.setStep(1, 16, { velocity: 90, note: 64, gate: 20, delayMs: 200 })
+    },
+    // Another track makes the song longer, and only the very first bar lacks the note.
+    'a song of four bars': s => {
+      s.setStep(1, 16, { velocity: 90, note: 64, gate: 20, delayMs: 200 })
+      s.setStep(3, 1, { velocity: 90, note: 40, bar: 4, shift: 0 })
+    },
+    'more than one pass late': s => {
+      s.clock(300, 3)
+      s.setStep(1, 3, { velocity: 90, note: 64, gate: 20, delayMs: 499 })
+    },
+    'through the input of another track': s => {
+      s.setStep(2, 16, { velocity: 90, note: 64, gate: 20, delayMs: 200 })
+      s.setRouting(1, { feed: { source: 2, stage: 'post' } })
+    },
+  }
+  for (const [name, write] of Object.entries(songs)) {
+    const s = new StepSequence()
+    s.clock(120, 16)
+    write(s)
+    const before = passes(s, 1)
+    assert.notDeepEqual(before[0], before[5], name + ': the first pass lacks a note')
+    s.setNotes(1, s.written(1))
+    assert.deepEqual(passes(s, 1), before, name)
+    // The notes are the same ones in a second edit.
+    s.setNotes(1, s.written(1))
+    assert.deepEqual(passes(s, 1), before, name + ', twice')
+    const copy = new StepSequence()
+    copy.replaceFrom(s)
+    assert.deepEqual(passes(copy, 1), before, name + ', copied')
+  }
+})
+
+test('the first edit of a muted track keeps its delayed note in its pass as well', () => {
+  const s = new StepSequence()
+  s.setStep(1, 16, { velocity: 90, note: 64, gate: 20, delayMs: 200 })
+  s.setTrack(1, { mute: true })
+  s.setNotes(1, s.written(1))
+  s.setTrack(1, { mute: false })
+  assert.deepEqual(s.laps(() => heard(s).map(([at]) => at)), [[], [0.6]])
+})
+
+test('a delayed note that is moved in the roll plays from the first pass on', () => {
+  const s = new StepSequence()
+  s.clock(120, 16)
+  s.setStep(1, 16, { velocity: 90, note: 64, gate: 20, delayMs: 200 })
+  const first = edit => {
+    s.setNotes(1, { length: 16, notes: edit.notes })
+    return s.laps(() => heard(s).map(([at]) => at))[0]
+  }
+  const roll = all(s.written(1).notes)
+  assert.deepEqual(first(louder(roll, 10)), [], 'Louder is the same note')
+  assert.deepEqual(first(stretch(roll, 1, 16)), [], 'So is a longer one')
+  assert.deepEqual(first(move(roll, 0, 2, 16)), [], 'And another pitch')
+  assert.deepEqual(first(add(roll.notes, [n(8, 60)])), [8], 'A new note plays at once')
+  assert.deepEqual(first(move(roll, 4, 0, 16)), [4.6], 'At another time it has no step to wait for')
+  assert.deepEqual(first(stretch(roll, 0.1, 16, true)), [0.7])
+  assert.ok(!alike(roll.notes, [n(0.6, 64, 0.2, 90)]), 'The roll can tell it from a drawn note')
+})
+
+test('a file keeps the pass in which a drawn note first plays, and refuses a wrong one', async t => {
+  const { desk } = (await import('./midi/desk-page.mjs')).musicDesk(t)
+  const { project, documents } = desk
+  const s = project.sequence
+  if (!project.tracks.midi.length) project.addMidiTrack()
+  s.setStep(1, 16, { velocity: 90, note: 64, gate: 20, delayMs: 200 })
+  s.setNotes(1, s.written(1))
+  const file = documents.save()
+  s.setNotes(1, undefined)
+  documents.load(file)
+  assert.equal(documents.save(), file)
+  assert.deepEqual([...s.laps(() => s.tap(1, 'pre').length)], [0, 1])
+  const plain = new StepSequence()
+  for (const late of [0, -1, 1.5, 1e9, '1', null])
+    assert.throws(() => plain.setNotes(1, { length: 16, notes: [{ ...n(0, 60), late }] }), RangeError, JSON.stringify(late))
+})
