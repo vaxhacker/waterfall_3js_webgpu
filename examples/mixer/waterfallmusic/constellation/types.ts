@@ -50,7 +50,8 @@ export interface Processor {
   recall?(now: number): void
   update(patch: Patch, root: number, tempo: number): void
   pulse(patch: Patch, frame: Frame): void
-  /** Withdraw queued steps from this time before replaying the edited lookahead. */
+  /** Withdraw every step from this time on, in seconds of the audio clock. An edit
+   * then sends those that still apply. What sounds already keeps its tail. */
   cancelPulses?(from: number): void
   close(): void
 }

@@ -1,4 +1,5 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Frame, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
 import type { StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 
@@ -87,6 +88,7 @@ export interface Take {
 type Reading = { recording: boolean; seconds: number; head: number }
 type Command =
   | { type: 'pulse'; frame: Frame }
+  | { type: 'cancel'; from: number }
   | { type: 'patch'; patch: Patch; seconds: number }
   | { type: 'restore'; takes: (Take | null)[] }
 
@@ -94,7 +96,7 @@ type Command =
  * separate punch buffer. A boundary exchanges them in constant time.
  * The free grid starts at punch-in. With the tape rate on Song, held
  * takes keep running without a grid. */
-export function threeWeirs(rate: number) {
+export function threeWeirs(rate: number, makeQueue: typeof pulseQueue = pulseQueue) {
   const mod = (n: number, size: number) => {
     const wrapped = n - Math.floor(n / size) * size
     // A tiny negative remainder can round up to the first invalid index.
@@ -103,7 +105,7 @@ export function threeWeirs(rate: number) {
   const samples = (ms: number) => Math.round((ms * rate) / 1000)
   const smooth = 1 - Math.exp(-1 / (0.003 * rate))
   const splice = 1 - Math.exp(-1 / (0.0009 * rate))
-  const queue: Frame[] = []
+  const pulses = makeQueue<Frame>()
   let stepFrames = 1,
     mode = 0,
     limit = 1,
@@ -335,12 +337,18 @@ export function threeWeirs(rate: number) {
   const decks = [reel(1), reel(2), reel(3)]
   function send(message: Command) {
     if (message.type === 'pulse') {
-      if (queue.length === 0) {
-        next = Math.round(message.frame.time * rate)
-        step = message.frame.step
+      const waiting = pulses.next
+      pulses.push(message.frame)
+      const { next: first } = pulses
+      if (first && !waiting) {
+        next = Math.round(first.time * rate)
+        step = first.step
       }
-      queue.push(message.frame)
       host = true
+    } else if (message.type === 'cancel') {
+      pulses.cancel(message.from)
+      // The step that sounds goes on until the host sends another one.
+      if (host && !pulses.next) next = Infinity
     } else if (message.type === 'restore') {
       decks.forEach((d, i) => {
         const take = message.takes[i]
@@ -363,10 +371,10 @@ export function threeWeirs(rate: number) {
     // a late swung one. Plain offline bus renders may omit pulse entirely.
     if (!host && !started) next = frame
     if (frame >= next) {
-      const pulse = queue.shift()
+      const pulse = pulses.take()
       if (pulse) stepFrames = Math.max(1, pulse.seconds * rate)
       started = true
-      const following = queue[0]
+      const following = pulses.next
       const due = following ? Math.round(following.time * rate) : next + stepFrames
       if (mode !== 2) {
         const unit = mode === 1 ? step * 2 : step
@@ -481,9 +489,9 @@ declare function registerProcessor(name: string, ctor: new () => AudioWorkletPro
 type Instruction = Command | { type: 'save'; ticket: number } | { type: 'copy'; reel: number } | 'close'
 /** What a worklet sends back: its meters, all takes for the library, or one reel. */
 type Reply = { readings: Reading[] } | { takes: Take[]; ticket: number } | { take: Take; reel: number }
-function register(make: typeof threeWeirs) {
+function register(make: typeof threeWeirs, makeQueue: typeof pulseQueue) {
   class Reels extends AudioWorkletProcessor {
-    private readonly engine = make(sampleRate)
+    private readonly engine = make(sampleRate, makeQueue)
     private closed = false
     private report = 0
     constructor() {
@@ -514,7 +522,7 @@ function register(make: typeof threeWeirs) {
   }
   registerProcessor('waterfall-threeweirs', Reels)
 }
-export const reelSource = () => `(${register.toString()})(${threeWeirs.toString()})`
+export const reelSource = () => `(${register.toString()})(${threeWeirs.toString()}, ${pulseQueue.toString()})`
 const install = audioModule(reelSource)
 
 type Panel = {
@@ -794,6 +802,9 @@ export function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
     },
     pulse(_p, frame) {
       send({ type: 'pulse', frame })
+    },
+    cancelPulses(from) {
+      send({ type: 'cancel', from })
     },
     close() {
       closed = true

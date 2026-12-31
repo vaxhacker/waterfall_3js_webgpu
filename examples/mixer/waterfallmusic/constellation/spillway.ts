@@ -1,4 +1,5 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 export const divisions = [
@@ -160,11 +161,12 @@ export function spillwayCue(p: Patch, frame: Frame) {
 }
 
 type Cue = ReturnType<typeof spillwayCue>
+type Message = Cue | { cancel: number }
 
 /** Self-contained so the same stereo kernel can run on a worklet, offline or in a numerical test.
  * The snapshot stores the current segment as it plays. It can loop indefinitely even after the
  * delay ring has wrapped. A reverse reader must wait until its last input sample actually exists. */
-export function spillwayKernel(rate: number) {
+export function spillwayKernel(rate: number, makeQueue: typeof pulseQueue = pulseQueue) {
   const capacity = Math.ceil(rate * 8) + 2
   const tape = new Float32Array(capacity * 2)
   const held = new Float32Array(2 * Math.ceil(2 * rate))
@@ -172,7 +174,7 @@ export function spillwayKernel(rate: number) {
     seam = [0, 0],
     high = [0, 0],
     low = [0, 0]
-  const pending: Cue[] = []
+  const pulses = makeQueue<Cue>()
   let active: Cue | undefined
   let frameStart = 0,
     frameLength = 1,
@@ -260,13 +262,13 @@ export function spillwayKernel(rate: number) {
     const block = Math.round(time * rate)
     for (let i = 0; i < a.length; ++i) {
       const now = block + i
-      while (pending.length && Math.round(pending[0]!.time * rate) <= now) trigger(pending.shift()!)
+      while (pulses.next && Math.round(pulses.next.time * rate) <= now) trigger(pulses.take()!)
       const c = active
       if (!c) {
         a[i] = b[i] = 0
         continue
       }
-      const next = pending[0]
+      const { next } = pulses
       if (next && next.step === c.step + 1 && (!i || now === frameStart)) {
         frameLength = Math.max(1, Math.round(next.time * rate) - frameStart)
       }
@@ -321,7 +323,11 @@ export function spillwayKernel(rate: number) {
       if (!rolling) age++
     }
   }
-  return { cue: (event: Cue) => pending.push(event), process }
+  function cue(message: Message) {
+    if ('cancel' in message) pulses.cancel(message.cancel)
+    else pulses.push(message)
+  }
+  return { cue, process }
 }
 
 export const spillwaySource = () => `
@@ -330,7 +336,7 @@ registerProcessor('wf-spillway', class extends AudioWorkletProcessor {
   constructor() {
     super()
     this.running = true
-    this.reel = reel(sampleRate)
+    this.reel = reel(sampleRate, ${pulseQueue.toString()})
     this.port.onmessage = ({data}) => {
       if (data === null) this.running = false
       else this.reel.cue(data)
@@ -347,15 +353,15 @@ const install = audioModule(spillwaySource)
 
 function create(context: BaseAudioContext, output: AudioNode): Processor {
   const input = context.createGain()
-  const pending: Cue[] = []
-  let enqueue: (event: Cue) => void = event => pending.push(event)
+  const pending: Message[] = []
+  let enqueue: (message: Message) => void = message => pending.push(message)
   let closed = false
   let stop = () => {}
-  function attach(node: AudioNode, send: (event: Cue) => void) {
+  function attach(node: AudioNode, send: (message: Message) => void) {
     input.connect(node)
     node.connect(output)
     enqueue = send
-    for (const cue of pending) send(cue)
+    for (const message of pending) send(message)
     pending.length = 0
   }
 
@@ -387,7 +393,7 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
     ready = install(context).then(() => {
       if (closed) return
       const node = new AudioWorkletNode(context, 'wf-spillway', { outputChannelCount: [2] })
-      attach(node, event => node.port.postMessage(event))
+      attach(node, message => node.port.postMessage(message))
       stop = () => {
         node.port.postMessage(null)
         node.port.close()
@@ -400,6 +406,9 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
     update() {}, // All changes are latched on the timestamped host pulse.
     pulse(p, frame) {
       if (!closed) enqueue(spillwayCue(p, frame))
+    },
+    cancelPulses(from) {
+      if (!closed) enqueue({ cancel: from })
     },
     close() {
       if (closed) return

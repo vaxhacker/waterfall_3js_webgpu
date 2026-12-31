@@ -1,5 +1,6 @@
 import { fourier } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 /** The editor and the audio thread reconstruct the same weighted path from the host clock. */
@@ -144,6 +145,7 @@ export function opalKernel(
   fft: typeof fourier,
   board: ReturnType<typeof opalBoard>,
   shifter = matchedShifter,
+  makeQueue: typeof pulseQueue = pulseQueue,
 ) {
   const size = 2 ** Math.round(Math.log2(rate * 0.021))
   const hop = size / 4,
@@ -162,7 +164,7 @@ export function opalKernel(
   const loop = new Float32Array(maxPeriod)
   const capacity = 9 * maxPeriod + 1
   const source = new Float32Array(2 * size)
-  const pulses: { step: number; time: number }[] = []
+  const pulses = makeQueue<{ step: number; time: number }>()
   const limit = (v: number) => Math.max(-1, Math.min(1, v))
   const voices = Array.from({ length: 8 }, () => ({
     wheel: new Float32Array(0),
@@ -421,8 +423,8 @@ export function opalKernel(
     const p = patch
     if (!p) return
     for (let n = 0; n < outL.length; n++) {
-      while (pulses.length && pulses[0]!.time <= time + n / rate) {
-        step = pulses.shift()!.step
+      while (pulses.next && pulses.next.time <= time + n / rate) {
+        step = pulses.take()!.step
         if (p.walk && board.chord(p, step) !== row) targets(p, false)
       }
       if (!(cursor % 32)) pitches(p)
@@ -487,7 +489,7 @@ export function opalKernel(
       if (patch) timing(patch)
     }
   }
-  return { configure, process, pulse, detect }
+  return { configure, process, pulse, cancel: pulses.cancel, detect }
 }
 
 export function opalSource() {
@@ -498,10 +500,11 @@ export function opalSource() {
     registerProcessor('wf-opalfall', class extends AudioWorkletProcessor {
       constructor() {
         super()
-        this.engine = createKernel(sampleRate, transform, controls, ${matchedShifter.toString()})
+        this.engine = createKernel(sampleRate, transform, controls, ${matchedShifter.toString()}, ${pulseQueue.toString()})
         this.port.onmessage = ({ data }) => {
           if (!data) this.engine = null
           else if (data.patch) this.engine.configure(data.patch, data.root, data.tempo)
+          else if ('cancel' in data) this.engine.cancel(data.cancel)
           else this.engine.pulse(data.time, data.step, data.seconds)
         }
       }
@@ -516,7 +519,9 @@ export function opalSource() {
 const install = audioModule(opalSource)
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   type Message =
-    { patch: Patch; root: number; tempo: number } | { step: number; time: number; seconds: number }
+    | { patch: Patch; root: number; tempo: number }
+    | { step: number; time: number; seconds: number }
+    | { cancel: number }
   const input = ctx.createGain()
   const queue: Message[] = []
   let closed = false,
@@ -550,6 +555,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       )
     start(processor, m => {
       if ('patch' in m) engine.configure(m.patch, m.root, m.tempo)
+      else if ('cancel' in m) engine.cancel(m.cancel)
       else engine.pulse(m.time, m.step, m.seconds)
     })
   }
@@ -577,6 +583,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     },
     pulse(_p, { time, step, seconds }) {
       if (!closed) write({ time, step, seconds })
+    },
+    cancelPulses(from) {
+      if (!closed) write({ cancel: from })
     },
     close() {
       closed = true

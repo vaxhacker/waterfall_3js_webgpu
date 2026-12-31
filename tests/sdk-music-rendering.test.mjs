@@ -16,6 +16,7 @@ const music = await bundle(`
   export { copyReels, tapePanel } from '@waterfallmusic/sdk/constellation/threeweirs'
   export { startRack, prepareRack } from '@waterfallmusic/sdk/constellation/scheduler'
   export { MusicProject } from '@waterfallmusic/sdk/project'
+  export { LoopClock } from '@waterfallmusic/sdk/loop-clock'
   export { MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
   export { panGains } from '@waterfallmusic/sdk/devices/stereo-pan'
 `)
@@ -1772,6 +1773,186 @@ test('Millwheel begins a new tempo without steps of the old one', () => {
   clock.refill(.15, [beat(2, .37, .25)])
   assert.deepEqual(steps().filter(time => time >= .12), [...played, .37, .4325, .495, .5575])
   stage.close()
+})
+
+/** Runs the worklet of the next strip effect in `ctx` here, in the blocks and with
+ * the copied messages of a browser. The result plays samples through both sides from
+ * a frame on and gives the left one. `before` comes ahead of each block. The messages
+ * to the processor are kept in `sent`. */
+function runWorklets(t, ctx) {
+  const previous = globalThis.AudioWorkletNode, { origin } = globalThis
+  globalThis.origin = 'null'
+  t.after(() => {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+    if (origin) globalThis.origin = origin
+    else delete globalThis.origin
+  })
+  const processors = new Map(), sent = []
+  let unit, port
+  const environment = {
+    sampleRate: rate, currentTime: 0, currentFrame: 0,
+    AudioWorkletProcessor: class { port = port },
+    registerProcessor(name, processor) { processors.set(name, processor) },
+  }
+  ctx.audioWorklet = {
+    async addModule(url) { runInNewContext(decodeURIComponent(url.slice(url.indexOf(',') + 1)), environment) },
+  }
+  globalThis.AudioWorkletNode = class {
+    constructor(context, name, options) {
+      const inside = { postMessage(data) { outside.onmessage?.({ data: structuredClone(data) }) } }
+      const outside = { close() {}, postMessage(data) {
+        sent.push(data)
+        inside.onmessage?.({ data: structuredClone(data) })
+      } }
+      port = inside
+      unit = new (processors.get(name))(structuredClone(options))
+      Object.assign(this, context.createGain(), { port: outside })
+    }
+  }
+  const run = (from, samples, before) => {
+    const heard = new Float32Array(samples.length)
+    for (let i = 0; i < samples.length; i += 128) {
+      environment.currentFrame = from + i
+      ctx.currentTime = environment.currentTime = (from + i) / rate
+      before?.(ctx.currentTime)
+      const input = samples.slice(i, i + 128), output = [heard.subarray(i, i + 128), new Float32Array(128)]
+      unit.process([[input, input]], [output], {})
+    }
+    return heard
+  }
+  return Object.assign(run, { sent })
+}
+
+/** The effects that get their steps ahead of time, each with settings where the
+ * fifth step of a song sounds unlike the fourth. */
+const stepped = {
+  cavern: { knocks: 1, feedback: 0, strength: 100 },
+  opalfall: { walk: 1, bias: 0, repeat0: 1 },
+  prismist: { travel: 25 },
+  frosthold: {}, mangrove: {}, sluice: {}, spillway: {}, sprayglass: {},
+  threeweirs: { length1: 1 },
+}
+
+test('a strip effect gives back the steps that an edit removes', async t => {
+  for (const [id, patch] of Object.entries(stepped)) {
+    /** The song has its fourth step at 0.02 s and, unless left out, the fifth at 0.09 s. An edit
+     * at 0.05 s can take that one back. */
+    const play = async (second, edited) => {
+      const slot = { ...fresh(id), on: true, level: 100, patch: { ...fresh(id).patch, ...patch } }
+      const { ctx } = graph(true)
+      const run = runWorklets(t, ctx)
+      const inserts = new StripProcessors(() => ({ [id]: slot }))
+      const stage = inserts.order.Master[0].create(ctx.createGain())
+      const clock = inserts.clock(ctx)
+      clock.update({}, 110, 120)
+      stage.update(true)
+      await stage.ready
+      const pulse = (step, time) => clock.pulse({ step, time, seconds: .07, root: 110, barSteps: 16 }, {}, ctx.currentTime)
+      pulse(3, .02)
+      if (second) pulse(4, .09)
+      const input = l.slice(0, 128 * 120)
+      const cut = Math.ceil(.05 * rate / 128) * 128
+      const first = run(0, input.slice(0, cut))
+      ctx.currentTime = cut / rate
+      if (edited) clock.refill(ctx.currentTime, [])
+      const rest = run(cut, input.slice(cut))
+      stage.close()
+      return Float32Array.of(...first, ...rest)
+    }
+    const without = await play(false, false)
+    assert.notDeepEqual(await play(true, false), without, id + ' has nothing to give back')
+    assert.deepEqual(await play(true, true), without, id)
+  }
+  // These four write their steps into the automation of their nodes.
+  for (const id of ['chophouse', 'ferry', 'millwheel', 'shoal']) {
+    const play = (second, edited) => {
+      const { nodes, advance, clock, pulse, stage } = stripEffect(id, {})
+      pulse(3, .02, .07)
+      if (second) pulse(4, .09, .07)
+      advance(.05)
+      if (edited) clock.refill(.05, [])
+      const params = nodes.flatMap(n => Object.values(n).filter(value => value instanceof Param))
+      const values = Array.from({ length: 24 }, (_, i) => params.map(param => param.at(.05 + i * .005)))
+      stage.close()
+      return values
+    }
+    const without = play(false, false)
+    assert.notDeepEqual(play(true, false), without, id + ' has nothing to give back')
+    assert.deepEqual(play(true, true), without, id)
+  }
+  // The clock ends within a sweep of the ferry. Both sides stay where they are, up
+  // to the bend of the curve between two points of its ramps.
+  const { nodes, advance, clock, pulse, stage } = stripEffect('ferry', {})
+  pulse(3, .02, .07)
+  advance(.05)
+  const [left, right] = nodes.filter(n => n.gain?.events.some(e => e.ramp)).map(n => n.gain)
+  const place = [left.at(.05), right.at(.05)]
+  assert.notDeepEqual([left.at(.08), right.at(.08)], place)
+  clock.stop()
+  for (const time of [.05, .08, 1])
+    for (const [i, side] of [left, right].entries())
+      assert.ok(Math.abs(side.at(time) - place[i]) < .001, time + ' s')
+  stage.close()
+})
+
+test('every strip effect that is told of a step ahead of time can give it back', async t => {
+  let told = 0
+  for (const id of ids.filter(id => devices[id].kind === 'effect')) {
+    const { ctx, nodes } = graph(true)
+    const { sent } = runWorklets(t, ctx)
+    const unit = devices[id].create(ctx, ctx.createGain())
+    const patch = { ...fresh(id).patch, ...stepped[id] }
+    unit.update(patch, 110, 120)
+    await unit.ready
+    const count = () => sent.length + nodes.reduce((sum, n) => sum + Object.values(n).reduce(
+      (events, value) => events + (value instanceof Param ? value.events.length : 0), 0), 0)
+    const before = count()
+    unit.pulse(patch, { step: 4, time: 1, seconds: .125, root: 110, barSteps: 16 })
+    if (count() > before) {
+      told++
+      assert.ok(unit.cancelPulses, id)
+    }
+    unit.close()
+  }
+  assert.equal(told, 13)
+})
+
+test('Cavern does not play a knock that a loop or a new tempo took out of the song', async t => {
+  // At 120 BPM and from the fourth step, the fifth one with its knock is due at
+  // 0.125 s. At 0.064 s the loop goes to steps two to four, which have none, or
+  // the tempo halves and puts it at 0.186 s.
+  for (const [change, due] of [['loop', Infinity], ['tempo', .186]]) {
+    const song = new music.MusicProject()
+    song.sequence.clock(120, 16)
+    const cavern = { ...fresh('cavern'), on: true, level: 100 }
+    song.setConstellation({ cavern: { ...cavern, patch: { ...cavern.patch, ...stepped.cavern } } })
+    const { ctx } = millGraph()
+    const run = runWorklets(t, ctx)
+    const stage = song.inserts.order.Master[0].create(ctx.createGain())
+    stage.update(true)
+    const loop = new music.LoopClock(undefined, 16, 3)
+    let rack = music.startRack(song, ctx, ctx, 0, -.375, 2, 2, loop)
+    await stage.ready
+    const heard = run(0, new Float32Array(128 * 150), now => {
+      if (now === .064) {
+        if (change === 'loop') loop.change({ start: 1, length: 3 }, (now + .375) / .125)
+        else {
+          song.sequence.clock(60)
+          rack.close()
+          rack = music.startRack(song, ctx, ctx, now, now - 2 * (now + .375), 2)
+        }
+      }
+      rack.pump(now)
+    })
+    // The knock comes through the board 43 ms after its step.
+    const first = heard.findIndex(x => Math.abs(x) > 1e-5) / rate
+    if (due < Infinity) assert.ok(first > due && first < due + .05, change + ' ' + first)
+    else assert.ok(first < 0, change + ' ' + first)
+    rack.close()
+    stage.close()
+    song.close()
+  }
 })
 
 /** Three Weirs Circus on a strip of a song, in an audio graph of its own, as a worklet

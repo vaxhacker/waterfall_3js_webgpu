@@ -1,4 +1,5 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 export const lanes = ['Roll', 'Drive', 'Decay', 'Cutoff', 'Tremolo', 'Resonator', 'Level']
@@ -106,15 +107,16 @@ export function column(p: Patch, f: Frame, tempo: number) {
 }
 
 type Column = ReturnType<typeof column>
+type Cue = Column | { cancel: number }
 
 /** One stereo circular recording. Playheads only jump on timestamped transport events or sub-cuts.
  * The same kernel runs in an AudioWorklet and in the synchronous offline fallback. */
-export function sluiceKernel(rate: number) {
+export function sluiceKernel(rate: number, makeQueue: typeof pulseQueue = pulseQueue) {
   const capacity = Math.ceil(33 * rate)
   const ring = new Float32Array(2 * capacity)
   const comb = new Float32Array(2 * Math.ceil(rate / 25))
   const filtered = [0, 0]
-  const pending: Column[] = []
+  const pulses = makeQueue<Column>()
   let head = 0,
     recorded = 0,
     locked = 0,
@@ -198,7 +200,7 @@ export function sluiceKernel(rate: number) {
     time: number,
   ) {
     for (let i = 0; i < a.length; ++i) {
-      while (pending.length && (pending[0]!.time - time) * rate <= i + 0.5) trigger(pending.shift()!)
+      while (pulses.next && (pulses.next.time - time) * rate <= i + 0.5) trigger(pulses.take()!)
       if (!locked) {
         ring[2 * head] = l?.[i] ?? 0
         ring[2 * head + 1] = r?.[i] ?? l?.[i] ?? 0
@@ -261,7 +263,11 @@ export function sluiceKernel(rate: number) {
     ring.set(audio)
     head = recorded = locked = audio.length / 2
   }
-  return { process, save, load, cue: (c: Column) => pending.push(c) }
+  function cue(c: Cue) {
+    if ('cancel' in c) pulses.cancel(c.cancel)
+    else pulses.push(c)
+  }
+  return { process, save, load, cue }
 }
 
 export const sluiceSource = () => `
@@ -269,7 +275,7 @@ const makeKernel = ${sluiceKernel.toString()}
 registerProcessor('wf-sluice', class extends AudioWorkletProcessor {
   constructor() {
     super()
-    this.engine = makeKernel(sampleRate)
+    this.engine = makeKernel(sampleRate, ${pulseQueue.toString()})
     this.open = true
     this.port.onmessage = ({data}) => {
       if (data?.locked) this.engine.load(data.locked)
@@ -300,7 +306,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   let tempo = 0
   let first = true
   let engine: ReturnType<typeof sluiceKernel> | undefined
-  type Message = Column | { locked: Float32Array }
+  type Message = Cue | { locked: Float32Array }
   const waiting: Message[] = []
   let cue = (c: Message) => {
     waiting.push(c)
@@ -352,6 +358,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       if (first) parked.delete(ctx)
       first = false
       cue(column(p, frame, tempo || 15 / frame.seconds))
+    },
+    cancelPulses(from) {
+      if (!closed) cue({ cancel: from })
     },
     close() {
       closed = true

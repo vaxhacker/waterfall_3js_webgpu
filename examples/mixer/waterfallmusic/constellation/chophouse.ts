@@ -244,6 +244,9 @@ export function chopHouse(ctx: BaseAudioContext, output: AudioNode): Processor {
         else set(direct.gain, value)
       }
     },
+    cancelPulses(from) {
+      for (const parameter of parameters) parameter.cancelScheduledValues(from)
+    },
     close() {
       for (const parameter of parameters) parameter.cancelScheduledValues(ctx.currentTime)
       for (const node of [input, direct, lowpass, filtered, pan]) node.disconnect()

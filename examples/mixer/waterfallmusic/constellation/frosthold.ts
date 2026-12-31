@@ -1,5 +1,6 @@
 import { fourier, separate } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 /** The panel shows this transfer function, never an invented input spectrum. */
@@ -58,6 +59,7 @@ export function frostKernel(
   fft: typeof fourier,
   split: typeof separate,
   field: ReturnType<typeof iceField>,
+  makeQueue: typeof pulseQueue = pulseQueue,
 ) {
   const size = 1024,
     hop = 256,
@@ -76,7 +78,7 @@ export function frostKernel(
   // Per bin: complex L and R followed by cosine and sine of the common phase step.
   const bank = Array.from({ length: 8 }, () => new Float32Array((half + 1) * 6))
   const mask = new Float32Array(half + 1)
-  const queue: { time: number; step: number }[] = []
+  const pulses = makeQueue<{ time: number; step: number }>()
   let patch: Patch | undefined
   let cursor = 0,
     step = 0,
@@ -215,8 +217,8 @@ export function frostKernel(
   function frame(time: number) {
     const p = patch
     if (!p) return
-    while (queue.length && queue[0]!.time <= time) {
-      step = queue.shift()!.step
+    while (pulses.next && pulses.next.time <= time) {
+      step = pulses.take()!.step
       if (p.auto && !p.empty && step % p.interval! === 0 && writing < 0) capture()
       dirty = true
     }
@@ -249,7 +251,12 @@ export function frostKernel(
       }
     }
   }
-  return { configure, process, pulse: (time: number, step: number) => queue.push({ time, step }) }
+  return {
+    configure,
+    process,
+    pulse: (time: number, step: number) => pulses.push({ time, step }),
+    cancel: pulses.cancel,
+  }
 }
 
 export function createFrostKernel(rate: number) {
@@ -266,11 +273,12 @@ export function frostSource() {
       constructor() {
         super()
         this.running = true
-        this.engine = kernel(sampleRate, fft, split, field)
+        this.engine = kernel(sampleRate, fft, split, field, ${pulseQueue.toString()})
         this.port.onmessage = event => {
           const data = event.data
           if (!data) this.running = false
           else if (data.patch) this.engine.configure(data.patch)
+          else if ('cancel' in data) this.engine.cancel(data.cancel)
           else this.engine.pulse(data.time, data.step)
         }
       }
@@ -286,7 +294,7 @@ const install = audioModule(frostSource)
 
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const input = ctx.createGain()
-  type Event = { time: number; step: number } | { patch: Patch }
+  type Event = { time: number; step: number } | { patch: Patch } | { cancel: number }
   let pending: Event[] = []
   let node: AudioWorkletNode | ScriptProcessorNode | undefined
   let send = (event: Event) => {
@@ -318,6 +326,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     }
     connect(script, e => {
       if ('patch' in e) dsp.configure(e.patch)
+      else if ('cancel' in e) dsp.cancel(e.cancel)
       else dsp.pulse(e.time, e.step)
     })
   }
@@ -340,6 +349,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     },
     pulse(_p, frame) {
       if (!closed) send({ time: frame.time, step: frame.step })
+    },
+    cancelPulses(from) {
+      if (!closed) send({ cancel: from })
     },
     close() {
       closed = true
