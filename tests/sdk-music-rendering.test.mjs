@@ -12,6 +12,7 @@ const music = await bundle(`
   export { strikeStore } from '@waterfallmusic/sdk/constellation/voices'
   export { legoweltHit, preparedSample } from '@waterfallmusic/sdk/constellation/legowelt'
   export { readHopper } from '@waterfallmusic/sdk/constellation/glaciermill'
+  export { tapePanel } from '@waterfallmusic/sdk/constellation/threeweirs'
   export { startRack, prepareRack } from '@waterfallmusic/sdk/constellation/scheduler'
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
@@ -1642,6 +1643,36 @@ test('Glacier Mill guards the sum after hard pan without turning down the quiete
   host.stop()
   assert.ok(quiet > .75 && quiet < .79, quiet)
   assert.ok(loud > .93 && loud <= 1, loud)
+})
+
+test('the reel panel of Three Weirs Circus stays open while a cable turns Output', () => {
+  const { ctx } = graph(true)
+  const buses = Object.fromEntries(sources.map(name => [name, ctx.createGain()]))
+  const weirs = { ...fresh('threeweirs'), on: true }
+  weirs.patch = { ...weirs.patch, slot: 0 }
+  const vane = destinations => ({ ...fresh('eddyfield'), on: true, destinations })
+  let slots = { threeweirs: weirs, eddyfield: vane([]) }
+  const inserts = new StripProcessors(() => slots)
+  const stage = inserts.order.Master[0].create(buses.Synth)
+  const rack = createRack(ctx, buses, undefined, undefined, undefined, inserts.clock(ctx))
+  const turn = destinations => {
+    slots = { threeweirs: weirs, eddyfield: vane(destinations) }
+    rack.update(slots, 1.5, 110, 120)
+    stage.update(true)
+    return routed(slots, 1.5, new Map()).threeweirs
+  }
+  for (const cable of [[], ['threeweirs/output'], []]) {
+    const moved = turn(cable)
+    assert.equal(!!moved && moved !== weirs.patch && moved.output !== weirs.patch.output, cable.length > 0)
+    const panel = music.tapePanel(weirs.patch)
+    assert.ok(panel, (cable[0] ?? 'no cable') + ' closes the panel')
+    assert.equal(panel.readings.length, 0)
+    assert.ok(!moved || !music.tapePanel(moved), 'the copy with the moved Output is nobody else')
+    assert.equal(music.tapePanel({ ...weirs.patch }), undefined, 'the same settings in another song')
+  }
+  stage.close()
+  assert.equal(music.tapePanel(weirs.patch), undefined)
+  rack.stop()
 })
 
 /** What a left and a right sample become on their way through gains, panners and

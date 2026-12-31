@@ -3,6 +3,7 @@
  * The rack supplies the same swung pulses and modulation as for instruments. */
 import { devices, rhythmLevel, type Rack, type Slot } from '@waterfallmusic/sdk/constellation/bank'
 import type { Frame, Patch } from '@waterfallmusic/sdk/constellation/types'
+import type { StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 import type { HostedChains, HostedInsert, HostedProcessor } from '@waterfallsim/studio/scene/effect-chains'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 
@@ -61,6 +62,8 @@ export class StripProcessors {
   constructor(
     private readonly read: () => Rack,
     private readonly monitor?: Monitor,
+    /** The object that stands for the open song. A recording is kept under it. */
+    private readonly song: () => object = () => this,
   ) {}
 
   clock(ctx: BaseAudioContext) {
@@ -96,6 +99,7 @@ export class StripProcessors {
             output,
             frames(ctx.sampleRate, !!ctx.audioWorklet),
             this.clock(ctx),
+            this.song,
             this.monitor,
           )
         },
@@ -114,6 +118,7 @@ function mount(
   output: AudioNode,
   frames: number,
   clock: InsertClock,
+  song: () => object,
   monitor?: Monitor,
 ): HostedProcessor {
   const ctx = output.context
@@ -131,7 +136,7 @@ function mount(
   }
   ;(delay ?? input).connect(dry).connect(output)
   envelope.connect(wet).connect(output)
-  const unit = devices[id]!.create!(ctx, envelope)
+  const unit: StreamPlayer = devices[id]!.create!(ctx, envelope)
   if (!unit.input) throw TypeError('Missing effect input ' + id)
   input.connect(feed).connect(unit.input)
 
@@ -173,6 +178,10 @@ function mount(
     set(wet.gain, mix, start)
     amount = mix
   }
+  function tune(slot: Slot, patch: Patch, root: number, tempo: number) {
+    unit.stream?.(song(), slot.patch)
+    unit.update(patch, root, tempo)
+  }
   // What a processor that can take its steps back was told for each pulse.
   type Sent = { time: number; facts: string }
   let sent: Sent[] = []
@@ -189,7 +198,7 @@ function mount(
     update() {
       const slot = read()
       if (!slot?.on || closed) return
-      unit.update(clock.patches[id] ?? slot.patch, clock.root, clock.tempo)
+      tune(slot, clock.patches[id] ?? slot.patch, clock.root, clock.tempo)
       waitForUnit()
     },
     pulse(beat) {
@@ -223,11 +232,12 @@ function mount(
 
   function update(enabled: boolean) {
     open = enabled
-    if (open && read()?.on) {
+    const slot = read()
+    if (open && slot?.on) {
       if (!clock.tempo && monitor && !('startRendering' in ctx)) {
         // Monitoring and live playing work even with the transport stopped.
         const { root, tempo } = monitor()
-        unit.update(read()!.patch, root, tempo)
+        tune(slot, slot.patch, root, tempo)
       } else if (!feeding && clock.tempo) {
         listener.update()
         for (const beat of clock.beats) {

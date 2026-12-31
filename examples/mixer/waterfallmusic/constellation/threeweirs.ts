@@ -1,5 +1,6 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
-import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import type { Dial, Frame, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
+import type { StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 
 export const reels = [1, 2, 3] as const
 export const controls = [
@@ -529,9 +530,11 @@ export function tapePanel(patch: Patch): Panel | undefined {
 // Pausing and powering off close the processor. Hand its reels to the next one.
 const parked = new WeakMap<BaseAudioContext, Take[]>()
 
-export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
+export function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
   const input = ctx.createGain()
   let patch: Patch | undefined
+  // The patch of the device in the rack. The one of an update can be a copy with modulation.
+  let own: Patch | undefined
   let loading: Promise<void> | undefined
   let closed = false,
     busy = false,
@@ -598,21 +601,21 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   }
   function inspect(event: Event) {
     const detail = (event as CustomEvent<{ patch: Patch; receive(p: Panel): void }>).detail
-    if (!patch || detail.patch !== patch) return
-    const slot = patch.slot!
+    if (!own || detail.patch !== own) return
+    const slot = own.slot!
     detail.receive({
       readings,
       status,
       replace: !!slot && replace === slot,
       busy,
       store() {
-        if (!slot || busy || closed || patch !== detail.patch) return
+        if (!slot || busy || closed || own !== detail.patch) return
         busy = true
         status = `Saving set ${slot}…`
         send({ type: 'save', ticket: ++generation })
       },
       load() {
-        if (patch === detail.patch) void load(slot)
+        if (own === detail.patch) void load(slot)
       },
     })
   }
@@ -680,6 +683,9 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     input,
     get ready() {
       return loading ?? ready
+    },
+    stream(_song, patch) {
+      own = patch
     },
     update(p, _root, tempo) {
       if (closed) return

@@ -4,6 +4,8 @@ import type { Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
  * Give them the song and its controls at the time of the sound. On disconnect
  * the host can still feed the releases, without passing any more edits. */
 export interface StreamPlayer extends Processor {
+  /** Comes before each update, with the patch of the device itself. An update can
+   * bring a copy in which a modulator moved some of the settings. */
   stream?(song: object, patch: Patch, patchAt?: (time: number) => Patch): void
   heldKeys?(): Set<number>
   releaseKeys?(time: number): () => void
