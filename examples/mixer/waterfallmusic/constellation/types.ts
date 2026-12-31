@@ -75,6 +75,10 @@ export interface Processor {
    * host stops the sources of a queued note itself, which is not enough where
    * notes share voices. */
   recall?(now: number): void
+  /** A real transport stop, independent of gaps in scheduled pulses. */
+  transportStopped?(): void
+  /** A previously disconnected input has resumed after bypass. */
+  inputResumed?(): void
   /** The original patch identifies a live meter when a route changes the working copy. */
   update(patch: Patch, root: number, tempo: number, original?: Patch): void
   pulse(patch: Patch, frame: Frame): void
@@ -117,6 +121,8 @@ export interface Module {
   prepare?: (context: BaseAudioContext, patch: Patch, frame: Frame, note: number, ask?: boolean) => boolean
   /** Fixed processing delay in frames. Musical delays stay in the sound. */
   latency?: (patch: Patch) => number
+  /** Wet signal percentage for a newly inserted effect. */
+  initialMix?: number
   /** An effect that also sounds with nothing coming in, such as a recorded take or a
    * knock. Its processor has `passOnly`. */
   playsAlone?: boolean

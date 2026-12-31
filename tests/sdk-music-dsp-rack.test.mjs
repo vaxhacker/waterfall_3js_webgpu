@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import './music-devices/riffle.mjs'
 import { db, defaults, hit, modules, peakHz, render, rms, step, tone } from './music-dsp.mjs'
 
 const { bank, tape } = await modules({ bank: 'devices/bank', tape: 'devices/tape' })

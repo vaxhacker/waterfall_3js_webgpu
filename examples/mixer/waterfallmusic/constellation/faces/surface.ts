@@ -17,6 +17,12 @@ import { surface as darwin } from '@waterfallmusic/sdk/constellation/faces/darwi
 import { surface as chopmarina } from '@waterfallmusic/sdk/constellation/faces/chopmarina'
 import { surface as wetheaven } from '@waterfallmusic/sdk/constellation/faces/wetheaven'
 const layouts: Record<string, Surface> = {
+  rifflelive: ({ power, programs, art, notice, dials }) => html`
+    <section class="riffle-deck">
+      <div class="rf-programs">${power}${programs}</div>${notice}
+      ${art}
+      <div class="rf-mix">${dials('smooth gain $level', 'slide')}</div>
+    </section>`,
   rainradar,
   rainradarbox: rainradar,
   junglegym,

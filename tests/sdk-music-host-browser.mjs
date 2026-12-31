@@ -159,7 +159,7 @@ export async function hostChecks(page) {
           !['clips','eq'].some(id => apps.includes(id)),
         once: !['steps','wf33','sampler','agate','midi-effects'].some(id => windows.includes(id)) &&
           !windows.some(id => id.startsWith('generate-')),
-        constellation: apps.filter(id => id.startsWith('constellation-')).length === 66,
+        constellation: apps.filter(id => id.startsWith('constellation-')).length === 67,
         generators: apps.filter(id => id.startsWith('generate-')).length === 32,
       }
     }, rig)

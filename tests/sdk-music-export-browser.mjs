@@ -318,7 +318,7 @@ try {
     assert.ok(Math.abs(middle.Wf33.file[1] - middle.Bells.file[1]) < 2, 'strips start together')
   })
 
-  await check('the nineteen real bypass paths null against a shifted stereo impulse', async () => {
+  await check('the twenty real bypass paths null against a shifted stereo impulse', async () => {
     const measured = await page.evaluate(async () => {
       const { rate } = test
       const effects = Object.values(kit.devices).filter(d => d.kind === 'effect')
@@ -367,7 +367,7 @@ try {
       }
       return rows
     })
-    assert.equal(measured.length, 19)
+    assert.equal(measured.length, 20)
     for (const row of measured) assert.ok(row.peak < 1e-5, JSON.stringify(row))
   })
 

@@ -39,7 +39,7 @@ const finite = n => assert.ok(Number.isFinite(n), 'Invalid audio parameter ' + n
 // when the input still reaches the correct bus.
 const buffered = new Set([
   'bentreed', 'cavern', 'fogparlor', 'foreverfalls', 'fourotters', 'frosthold', 'highmist', 'icesieve',
-  'looptavern', 'mangrove', 'opalfall', 'prismist', 'sluice', 'sluicebox', 'spillway',
+  'looptavern', 'mangrove', 'opalfall', 'prismist', 'rifflelive', 'sluice', 'sluicebox', 'spillway',
   'sprayglass', 'threeweirs', 'wildrice',
 ])
 
@@ -2415,7 +2415,7 @@ test('all buffered inserts boot as worklets on an offline clock and pass sound',
     else delete globalThis.origin
   })
   const effects = ids.filter(id => devices[id].kind === 'effect' && buffered.has(id))
-  assert.equal(effects.length, 14)
+  assert.equal(effects.length, 15)
   for (const id of effects) {
     const { ctx } = graph()
     const processors = new Map()

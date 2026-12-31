@@ -133,6 +133,7 @@ export const deviceChecks = {
   cleave: () => import('./cleave.mjs'),
   stairwell: () => import('./stairwell.mjs'),
   frostmill: () => import('./frostmill.mjs'),
+  riffle: () => import('./riffle.mjs'),
   soundings: () => import('./soundings.mjs'),
   mossgrid: () => import('./mossgrid.mjs'),
   rainweir: () => import('./rainweir.mjs'),

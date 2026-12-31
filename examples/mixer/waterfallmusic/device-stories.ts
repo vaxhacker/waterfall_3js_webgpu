@@ -483,6 +483,8 @@ export const deviceStories: Readonly<Record<string, string>> = {
     'In the still room my great-aunt kept afternoons in jars. Anything you play is taken in and held, and you can drag back to any part of it and open it slowly, in long soft grains. Freeze stops the shelf from filling. The jar marked Blue Hour is the one people ask to hear twice.',
   'chain:bufferbend':
     'I repaired lifts, and once a month one of them would go up and down between two floors very quickly, and a small crowd would form. Hold a key and your sound does the same. It stretches, brakes, stutters and scrubs, in the order you call for them. Then, and this is important, let people out.',
+  'chain:riffle':
+    'At the ferry office we cut a recording of the horn into eight pieces and gave the two loudspeakers a different order. The left one announced a departure. The right one kept repeating the end of the note. Three passengers got back on.',
   'chain:slipgate':
     'The gatekeeper let the same goat through nine times, because nobody had told either of them to stop. Hold the pad and one slice repeats, faster the higher you drag, while the tune walks on without you. Release and you rejoin it in mid-step. The goat has asked for the recording.',
   'chain:turnstile':
@@ -501,6 +503,8 @@ export const deviceStories: Readonly<Record<string, string>> = {
     'Somebody hit the mirror ball with a broom, and it was the best night we had. Each attack bursts into three small grains, and the pieces are cut again on the way down. Duck makes them wait politely behind whatever strikes next. For claps, for stabs, for a floor that needs relighting.',
   'constellation:frosthold':
     'Eight blocks of ice in a row, and in every one of them a moment of the song, upright. It captures them as you play and reads them back in the order you choose, scattered or blurred. Let them melt over a few seconds, or never. I labelled mine carefully. The labels froze too.',
+  'constellation:rifflelive':
+    'I put Riffle after the drums, drew the first kick three times and flipped the snare. The drummer played a fill and the same drawing sliced that up too. Hold kept the fill playing while I tried a different order.',
   'constellation:sluice':
     'Standing orders for the sluice. One, hold back the last bar or two. Two, cut it into no more than sixteen pieces and let them out in another order. Three, any piece may be rolled, driven or shortened on its way through. Four, lock the gate if you like what is in there. Five, lunch.',
 

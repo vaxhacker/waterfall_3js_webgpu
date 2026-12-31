@@ -50,6 +50,7 @@ import { face as frosthold } from '@waterfallmusic/sdk/constellation/faces/frost
 import { face as spawning } from '@waterfallmusic/sdk/constellation/faces/spawning'
 import { face as confluence } from '@waterfallmusic/sdk/constellation/faces/confluence'
 import { face as ripplewell } from '@waterfallmusic/sdk/constellation/faces/ripplewell'
+import { face as rifflelive } from '@waterfallmusic/sdk/constellation/faces/rifflelive'
 import { face as sluice } from '@waterfallmusic/sdk/constellation/faces/sluice'
 import { face as undertide } from '@waterfallmusic/sdk/constellation/faces/undertide'
 import { face as watershed } from '@waterfallmusic/sdk/constellation/faces/watershed'
@@ -113,6 +114,7 @@ export const faces: Record<string, Draw> = {
   spawning,
   confluence,
   ripplewell,
+  rifflelive,
   sluice,
   undertide,
   watershed,

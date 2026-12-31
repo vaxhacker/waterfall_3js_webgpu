@@ -213,7 +213,7 @@ Every device opens in a window of its own with the button in its titlebar, and s
 
 An instrument with its own pattern starts with Play, even on a track with no notes. Its sound follows the track’s volume, pan, mute, solo and **Audio To**. The track can still send its notes elsewhere. Pick the same instrument on another track to move it there.
 
-Three entries overlap. **Rain Radar**, **Jungle Gym** and **Note Water Motel** each have a track generator and a Constellation **Mini** with a built-in voice. Choose the generator to drive your own instrument or the Mini to hear its own sound. The 66 slots also include 14 Pluggo adaptations, among them **Falls Forever**, **Otter Space** and **Eddy Spaghetti**.
+Three entries overlap. **Rain Radar**, **Jungle Gym** and **Note Water Motel** each have a track generator and a Constellation **Mini** with a built-in voice. Choose the generator to drive your own instrument or the Mini to hear its own sound. The 67 slots also include 14 Pluggo adaptations, among them **Falls Forever**, **Otter Space** and **Eddy Spaghetti**.
 
 Try **Rill Tide** on a channel with a pattern. It replaces the steps. Press **Layer steps** to play both, or × to return to the steps. For a chord or bass part, try [Millrace](#write-a-part-in-millrace).
 
@@ -228,9 +228,17 @@ Choose **Add device → Audio effects** on an audio strip, a return, Main or a M
 | Modulation        | Ferry-Go-Round, Chop House Special                                                                         |
 | Delay             | Opal Falls Arcade, Bloomtap, Spillway Drive-In, Prismist                                                   |
 | Reverb            | Cavern Clubhouse, High Mist Inn                                                                            |
-| Grains and slices | Frosthold, Wild Rice Cooker, Spray Glass Disco, Mangrove Jamboree, Otter Space, Sluice, Three Weirs Circus |
+| Grains and slices | Frosthold, Wild Rice Cooker, Spray Glass Disco, Mangrove Jamboree, Otter Space, Sluice, Three Weirs Circus, Riffle |
 
 Bent Reed Saloon takes 16 sample frames for 2× processing. Ice Sieve Fizz and Prismist each take one FFT window, initially 1024 frames. The mixer compensates these delays even on bypass. Echo times, grain positions and reverb onset stay part of the sound.
+
+### Rearrange stereo slices
+
+Choose **Audio effects → Grains and slices → Riffle** on a strip with sound. Press Play. The first pass plays through while the device records. On the next pass each column plays the slice you choose from the previous pass. Click the arrow under a column to cycle through forward, reverse and mute. Turn off **Linked** to give the right channel its own order.
+
+**Hold** keeps the entire recording. **Freeze** repeats one step while the other lanes continue. Use the ten numbered buttons to switch patterns. Saving the song keeps the settings. The recording stays in memory and fills again on playback.
+
+Choose **Slice Print** for the track processor. Each column reads from the track's sound. To hear a repeat of the previous tail, switch the stutter source from the attack to the tail. Both effects feed the mixer and use the shared song export.
 
 ### Waterfall Avenue
 
