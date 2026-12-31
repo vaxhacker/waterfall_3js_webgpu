@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
 import {
-  MusicProject, MusicTransport, MusicDocuments, trackDevices, stripDevices, addDevice, addStripDevice, programSource, programsFor, stepProgram, forgetPrograms, DevicePrograms, prefix, useStorage, storage, device, now, names,
+  MusicProject, MusicTransport, MusicDocuments, trackDevices, stripDevices, addDevice, addStripDevice, programSource, programsFor, stepProgram, forgetPrograms, DevicePrograms, prefix, useStorage, storage, device, now, names, test,
 } from './midi/programs.mjs'
 
 test('an edit keeps the name, stepping goes around and going back clears the edit', () => {
@@ -308,7 +307,7 @@ test('a name that somebody is typing, and a message, do not move on to the next 
   const transport = new MusicTransport(project)
   const host = { addController(controller) { this.controller = controller }, requestUpdate() {} }
   const programs = new DevicePrograms(host)
-  t.after(() => { host.controller.hostDisconnected(); transport.close(); project.close() })
+  t.after(() => { transport.close(); project.close() })
   const songs = new MusicDocuments(project, transport)
   d.write({ semitones: 9 })
   const other = songs.save()
@@ -326,6 +325,7 @@ test('a name that somebody is typing, and a message, do not move on to the next 
   assert.equal(programs.view(d.find()).program.notice, 'Saved presets cannot be read.')
   songs.revert()
   assert.equal(programs.view(d.find()).program.notice, undefined)
+  host.controller.hostDisconnected()
 })
 
 test('nobody outside can change a preset', () => {

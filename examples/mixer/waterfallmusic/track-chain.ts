@@ -44,7 +44,13 @@ import type { MusicNoteMeter } from '@waterfallmusic/sdk/note-meter'
 import '@waterfallmusic/sdk/note-meter'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import { deviceView, previewDevice, scenes, type DeviceContext } from '@waterfallmusic/sdk/track-device-view'
+import {
+  deviceView,
+  deviceWidth,
+  previewDevice,
+  scenes,
+  type DeviceContext,
+} from '@waterfallmusic/sdk/track-device-view'
 import { DevicePrograms, forgetPrograms, programsFor } from '@waterfallmusic/sdk/programs'
 import type { DeviceKind, TrackDevice } from '@waterfallmusic/sdk/track-devices'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
@@ -340,7 +346,7 @@ export class MusicTrackChain extends SequencePanel {
     const tap = this.tap(devices, index)
     const removable = canRemove(device)
     const presets = this.presets.view(device)
-    return html`<rack-device role="region" data-uid=${uid} data-device=${key.slice(key.indexOf(':') + 1)}
+    return html`<rack-device role="region" ?data-wide=${deviceWidth(key) > 1000} data-uid=${uid} data-device=${key.slice(key.indexOf(':') + 1)}
       aria-label=${`${this.name} · ${title}`} .heading=${title} .number=${index + 1}
       .offset=${alone ? undefined : device.index} .length=${group.filter(d => d.index !== undefined).length}
       .folded=${folded} .windowed=${true} .power=${canBypass(device) ? !bypassed : undefined} .removable=${removable}

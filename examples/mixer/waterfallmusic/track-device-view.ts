@@ -8,7 +8,7 @@ import { devicePanel as constellationPanel } from '@waterfallmusic/sdk/constella
 import { defaultsFor, deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { rackPanel } from '@waterfallmusic/sdk/devices/panel'
 import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
-import type { Face } from '@waterfallmusic/sdk/devices/types'
+import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
 import { generators, type GeneratorId } from '@waterfallmusic/sdk/generators/bank'
 import {
   isBasic,
@@ -69,7 +69,8 @@ function editor(project: MusicProject, { uid, channel }: TrackDevice): Face['cha
 }
 
 function basicView(id: BasicDevice, { channel, settings }: TrackDevice) {
-  const values = settings?.read() ?? {}
+  // The devices of this kind keep numbers only.
+  const values = (settings?.read() ?? {}) as Partial<Record<MidiControl, number>>
   const control = (key: MidiControl) => {
     const field = midiControls[key]
     const value = values[key]!
@@ -123,7 +124,7 @@ const views: Record<string, View> = {
     return rackPanel(
       model,
       sequence.score(device.channel, id),
-      device.settings.read(),
+      device.settings.read() as Patch,
       editor(project, device),
       { tick: Math.max(0, now()), now, titled: true },
     )

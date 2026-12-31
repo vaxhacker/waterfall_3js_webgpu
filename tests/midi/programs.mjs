@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { beforeEach, test } from 'node:test'
 import { build } from 'esbuild'
 import { policy } from '../../build/sdk-check.mjs'
+import { browserTest, ownElements } from './shared-process.mjs'
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
@@ -13,33 +13,17 @@ const { outputFiles } = await build({
     resolveDir: resolve('examples/mixer'),
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
-  bundle: true, write: false, platform: 'node', format: 'esm', loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'empty' },
+  bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements, loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'empty' },
 })
 export const {
   MusicProject, MusicTransport, MusicDocuments, catalog, trackDevices, stripDevices, addDevice, addStripDevice, programSource, programsFor, stepProgram, forgetPrograms, DevicePrograms,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 export const prefix = 'waterfallmusic.presets.v1.'
-export const memory = () => {
-  const items = new Map()
-  return {
-    items,
-    getItem: key => items.get(key) ?? null,
-    setItem: (key, text) => { items.set(key, String(text)) },
-  }
-}
-// Only the parts of a window that the preset library listens to.
-globalThis.window = new EventTarget()
-globalThis.StorageEvent ??= class extends Event {
-  constructor(type, { key = null } = {}) { super(type); this.key = key }
-}
-export const useStorage = storage => Object.defineProperty(globalThis, 'localStorage', {
-  configurable: true, get: () => { if (storage) return storage; throw new DOMException('Blocked', 'SecurityError') },
-})
+export { memory, useStorage } from './shared-process.mjs'
 export let storage
-beforeEach(() => {
-  storage = memory()
-  useStorage(storage)
+export const test = browserTest(fresh => {
+  storage = fresh
 })
 
 export function device(key, project = new MusicProject()) {

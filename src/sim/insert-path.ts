@@ -43,7 +43,7 @@ export type InsertStage = 'Source' | 'Channel' | RackEffect
 
 type Port = Binding | HoleKey | SpaceKey | VentKey | WarmKey | GateKey | 'audioLevel' | keyof TapeDesign | keyof ConverterDesign | ReverbKey |
   'audioTempo' | 'audioTapeAHeadBypass' | 'audioTapeBHeadBypass'
-export type InsertFrame = Partial<Record<Port, number> & AnalogState & VintageBanks> & { effectChains?: EffectChains }
+export type InsertFrame = Partial<Record<Port, number> & AnalogState & VintageBanks> & { effectChains?: EffectChains; avenue?: import('@waterfallsim/studio/scene/avenue').AvenueRack | null }
 
 // Bind parameter addresses once. Project into a small reusable object, never
 // copy the simulation frame. Old strips can supply just their original dials.
@@ -565,5 +565,9 @@ export function insertPath(
     },
     boards, missingBoard, moveEQ, tap, update, align, close, processing, tone, echoWarmup, deck, compressor, sampler, reverb, hole, resonator, dub, vent, warmth, gate: door, colors,
     level: output.gain,
+    redirect(from: AudioNode, to: AudioNode) {
+      output.disconnect(from)
+      output.connect(to)
+    },
   }
 }

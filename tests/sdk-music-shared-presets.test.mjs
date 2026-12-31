@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { beforeEach, test } from 'node:test'
 import { build } from 'esbuild'
 import { policy } from '../build/sdk-check.mjs'
+import { browserTest, ownElements } from './midi/shared-process.mjs'
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
@@ -21,7 +21,7 @@ const { outputFiles } = await build({
     resolveDir: resolve('examples/mixer'),
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
-  bundle: true, write: false, platform: 'node', format: 'esm', loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'empty' },
+  bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements, loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'empty' },
 })
 const {
   programSource, DevicePrograms,
@@ -29,22 +29,9 @@ const {
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 const prefix = 'waterfallmusic.presets.v1.'
-const memory = () => {
-  const items = new Map()
-  return {
-    items,
-    getItem: key => items.get(key) ?? null,
-    setItem: (key, text) => { items.set(key, String(text)) },
-  }
-}
-// Only the parts of a window that the preset library listens to.
-globalThis.window = new EventTarget()
-globalThis.StorageEvent ??= class extends Event {
-  constructor(type, { key = null } = {}) { super(type); this.key = key }
-}
 let storage
-beforeEach(() => {
-  storage = globalThis.localStorage = memory()
+const test = browserTest(fresh => {
+  storage = fresh
 })
 
 const now = ({ source }) => {
@@ -194,7 +181,7 @@ test('the Equalizer shares "My EQs" with WaterfallSim, both ways', () => {
 })
 
 test('every Studio sound keeps using the bank of its WaterfallSim app', () => {
-  const sounds = instrumentIds.filter(id => instruments[id].group === 'Sound' && !['puremoods', 'beatdevil', 'spectra', 'scrubz'].includes(id))
+  const sounds = instrumentIds.filter(id => instruments[id].group === 'Sound' && !['puremoods', 'beatdevil', 'spectra', 'scrubz', 'avenue'].includes(id))
   assert.ok(sounds.length >= 30, sounds.join(' '))
   for (const id of sounds) {
     const app = libraries.get(id)

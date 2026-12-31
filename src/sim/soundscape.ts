@@ -8,7 +8,7 @@ import type { InsertState } from '@waterfallsim/studio/scene/insert-design'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export type SoundScene = AudioDesign & Partial<InsertState> &
-  Partial<Pick<Settings, 'diveMuffle' | 'diveCutoff' | 'routes' | 'routeAmounts' | 'chainLanes' | 'sceneDepth' | 'effectChains' | 'audioTekherLoop' | 'scriptureWords'>>
+  Partial<Pick<Settings, 'avenue' | 'diveMuffle' | 'diveCutoff' | 'routes' | 'routeAmounts' | 'chainLanes' | 'sceneDepth' | 'effectChains' | 'audioTekherLoop' | 'scriptureWords'>>
 
 // The two strongest vocal resonances move in opposite directions as the
 // mouth closes again. Interpolate in octaves, keeping the middle vowel open.

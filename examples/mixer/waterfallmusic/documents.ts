@@ -13,6 +13,8 @@ import { readRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { generate, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
 import {
   checkDestination,
+  everyTrack,
+  instrumentChannels,
   legacyClipOutputs,
   Px24XXL,
   type AudioDestination,
@@ -21,7 +23,7 @@ import {
   type MusicTracks,
   readTrackLayout,
 } from '@waterfallmusic/sdk/project'
-import { withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
+import { withoutEffects, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
 import {
   type MidiChain,
   emptyMidiChain,
@@ -94,6 +96,7 @@ type SongVersion =
     }
 
 export type MusicSong = SongData & SongVersion
+type LoadedSong = Extract<MusicSong, { version: 3 }>
 
 const limit = 8 * 1024 * 1024
 const buses = musicInputs.map(strip => strip.id)
@@ -404,8 +407,30 @@ function readSong(text: string) {
         : normalized.routing
     if (!same(expected, song.routing)) throw TypeError('Expected nonempty MIDI routing or takes.')
   }
-  song.settings = savedPatch(checkedPatch(song.settings))
+  // The desk drops links to effects it does not have. Drop them here too, so an
+  // opened song and its own file compare as equal.
+  song.settings = savedPatch(withoutEffects({ ...defaults, ...checkedPatch(song.settings) }))
   return { song, sequence, gates }
+}
+
+/** The tracks of a song, with any that its layout leaves out although an instrument plays there. */
+function withPlayers({
+  inputs,
+  samplerChannel = 0,
+  chains,
+  constellation,
+  audioTo,
+  trackLayout,
+}: LoadedSong) {
+  const { midi, audio } = trackLayout!
+  const playing = instrumentChannels(
+    [...buses.map(id => inputs[id]), samplerChannel],
+    chains!,
+    constellation ?? {},
+  )
+  const added = [...playing].filter(n => !midi.includes(n))
+  const strips = added.map(n => audioTo![n - 1]!).filter(to => to !== 'source' && to !== 'off')
+  return readTrackLayout({ midi: [...midi, ...added], audio: [...new Set([...audio, ...strips])] })
 }
 
 function summary(
@@ -542,7 +567,7 @@ export class MusicDocuments extends EventTarget {
     // Compare the migrated state before spending the only Swap back slot.
     // A v1 file without a sampler input inherits the local channel or defaults to 10.
     const samplerChannel = file.samplerChannel ?? (project.sampler.routing.channel || 10)
-    const song: Extract<MusicSong, { version: 3 }> =
+    const song: LoadedSong =
       file.version === 3
         ? file
         : {
@@ -553,15 +578,17 @@ export class MusicDocuments extends EventTarget {
             routing: file.routing ?? channelNumbers.map(n => sequence.routing(n)),
             samplerChannel,
           }
-    if (file.version !== 3 || !song.trackLayout)
-      song.trackLayout = readTrackLayout({ midi: channelNumbers, audio: mixerBuses.map(b => b.id) })
-    const tracks = song.trackLayout
+    if (file.version !== 3 || !song.trackLayout) song.trackLayout = everyTrack
+    const tracks = withPlayers(song)
+    song.trackLayout = tracks
     const current = this.snapshot()
     if (same(current, song)) return
     const previous = JSON.stringify(current)
     checkSize(previous)
     transport.stop()
     project.batch(() => {
+      // The checked song decides its own tracks. Its parts can go in while every address is open.
+      project.restoreTracks(everyTrack)
       project.hold({})
       for (const i of project.audioNames.keys()) project.renameAudio(i + 1, song.mixer?.names[i] ?? '')
       project.instruments.legacy = song.legacySources
@@ -573,7 +600,7 @@ export class MusicDocuments extends EventTarget {
         const channel = inputChannel(song, bus)
         if (project.channel(bus) !== channel) project.receive(bus, channel)
       }
-      project.sampler.route({ channel: samplerChannel })
+      project.sampler.install(samplerChannel)
       for (const n of channelNumbers) project.routeAudio(n, song.audioTo![n - 1]!, false)
       project.clearInputUndo()
       project.replaceSubmix(song.submix ?? {}, false, song.sendModes ?? legacySends, song.stripFeeds ?? {})

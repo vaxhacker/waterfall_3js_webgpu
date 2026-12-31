@@ -47,6 +47,8 @@ interface Slot {
   settings: SampleSettings
 }
 interface Bank extends SamplerRouting {
+  /** Which of the tracks that have used this channel number was chosen. */
+  track: number
   pads: readonly (Slot | null)[]
 }
 
@@ -96,24 +98,42 @@ export class MidiSampler extends EventTarget {
     super()
     this.history = new DocumentHistory<Bank>({
       channel: integer('Channel', input, 0, 16),
+      track: 0,
       baseNote: 36,
       keyPad: 0,
       pads: padNumbers.map(() => null),
     })
   }
 
-  // Older steps can name a track that was removed. Read it as unassigned until
-  // the track returns, so removing one is not a step in the sampler's history.
-  private absent = new Set<number>()
-  setPresent(channel: number, present: boolean) {
+  // A channel number passes from one track to the next. A step that names an
+  // earlier track reads as unassigned until that same track returns, so
+  // removing one is not a step in the sampler's history.
+  private readonly tracks = new Map<number, number>()
+  private trackCount = 0
+  private trackOn(channel: number) {
+    return this.tracks.get(channel) ?? 0
+  }
+  private setTrack(channel: number, track: number) {
     const before = this.routing.channel
-    if (present) this.absent.delete(channel)
-    else this.absent.add(channel)
+    this.tracks.set(channel, track)
     if (before !== this.routing.channel) this.changed()
   }
+  /** The track on this channel is gone. Call the result when it returns. */
+  release(channel: number): () => void {
+    const track = this.trackOn(channel)
+    this.setTrack(channel, ++this.trackCount)
+    return () => this.setTrack(channel, track)
+  }
+  /** Take the input of another song. The pads stay, and earlier steps no
+   * longer name a track, because the tracks they named belong to the last song. */
+  install(channel: number) {
+    const kept = this.routing.channel === channel ? channel : 0
+    for (const n of padNumbers) if (n !== kept) this.tracks.set(n, ++this.trackCount)
+    this.route({ channel })
+  }
   get routing(): SamplerRouting {
-    const { channel, baseNote, keyPad } = this.history.value
-    return { channel: this.absent.has(channel) ? 0 : channel, baseNote, keyPad }
+    const { channel, track, baseNote, keyPad } = this.history.value
+    return { channel: track === this.trackOn(channel) ? channel : 0, baseNote, keyPad }
   }
 
   private slot(pad: number) {
@@ -218,21 +238,22 @@ export class MidiSampler extends EventTarget {
   }
 
   route(changes: Partial<SamplerRouting>) {
-    const current = this.routing
-    const next = patch(current, changes)
+    const bank = this.history.value
+    const next = patch(this.routing, changes)
     integer('Channel', next.channel, 0, 16)
     integer('Base note', next.baseNote, 0, 112)
     integer('Key pad', next.keyPad, 0, 16)
+    // Editing another field must not forget which removed track this bank belongs to.
+    const { channel, track } =
+      changes.channel === undefined ? bank : { channel: next.channel, track: this.trackOn(next.channel) }
     if (
-      next.channel === current.channel &&
-      next.baseNote === current.baseNote &&
-      next.keyPad === current.keyPad
+      channel === bank.channel &&
+      track === bank.track &&
+      next.baseNote === bank.baseNote &&
+      next.keyPad === bank.keyPad
     )
       return
-    this.absent.delete(next.channel)
-    // Editing another field must not forget which removed track this bank belongs to.
-    const { channel } = changes.channel === undefined ? this.history.value : next
-    this.save({ ...this.history.value, ...next, channel })
+    this.save({ ...bank, ...next, channel, track })
   }
 
   private replace(pad: number, slot: Slot | null, group?: string) {
