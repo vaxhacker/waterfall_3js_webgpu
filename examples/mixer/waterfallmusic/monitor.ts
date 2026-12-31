@@ -1,5 +1,5 @@
 import { rowMenu } from '@waterfallmusic/sdk/choice'
-import { html, css, LitElement, type ReactiveControllerHost } from 'lit'
+import { html, css, LitElement, type PropertyValues, type ReactiveControllerHost } from 'lit'
 import '@waterfallmusic/sdk/dropdown'
 import { lowestA, highestA, standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import { deckLoudness } from '@waterfallsim/studio/scene/deck-level'

@@ -942,12 +942,12 @@ async function checkMusicMapping(page) {
   assert.equal((await lane(16)).key, original.key)
   assert.deepEqual(await read(), before)
   await page.getByRole('button', { name: 'Close Audio Mixer', exact: true }).click()
-  // Unconnected keys stay away until somebody asks for them.
+  // Unconnected keys come and go with the Modulation key, which is still down from the lanes.
   const unused = face.locator('.patch-row').first().getByRole('button', { name: /^LFO A ·/ })
-  // The same key in the titlebar opened the lanes above. Close it first.
   const modulation = page.getByRole('button', { name: /^Modulation · PX-24XXL/ })
+  await unused.waitFor()
   await modulation.click()
-  await unused.waitFor({ state: 'hidden' })
+  await unused.waitFor({ state: 'detached' })
   await modulation.click()
   await unused.click()
   const socket = face.locator('.patch-row').first().getByRole('button', { name: /^Sidechain ·/ })

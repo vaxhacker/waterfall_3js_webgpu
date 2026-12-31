@@ -119,16 +119,15 @@ async function inputNameChecks(page) {
   const saved = await page.evaluate(() => {
     const { desktop, documents, project } = window.waterfallMusic
     const song = documents.save()
-    // The wheel reads a strip from outside the first sixteen until somebody
-    // picks another. Its name brings the strip in, so make room for one.
-    project.removeAudioTrack(project.tracks.audio.at(-1))
-    project.renameAudio(29, 'Lead')
+    project.renameAudio(1, 'Lead')
     void desktop.open('constellation-millwheel')
     return song
   })
   const input = page.locator('[data-instrument="millwheel"]').getByLabel('Input strip', { exact: true })
   await input.waitFor()
+  await pickOption(input, 'Lead')
   assert.equal(await picked(input), 'Lead')
+  assert.equal(await page.evaluate(() => window.waterfallMusic.project.constellation.millwheel.source), 'Falls')
   await pickOption(input, 'Audio 10')
   assert.equal(await page.evaluate(() => window.waterfallMusic.project.constellation.millwheel.source), 'Drums')
   await page.evaluate(song => {
