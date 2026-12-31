@@ -14,7 +14,7 @@ export {
   type Source,
   type Stereo,
 } from '@waterfallmusic/sdk/devices/types'
-export { deviceBank, defaultsFor, patchFor, processDevice } from '@waterfallmusic/sdk/devices/bank'
+export { deviceBank, defaultsFor, patchFor, processDevice, startFor } from '@waterfallmusic/sdk/devices/bank'
 export {
   editMidiChain,
   emptyMidiChain,

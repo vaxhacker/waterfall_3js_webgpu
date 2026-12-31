@@ -55,7 +55,7 @@ const dials: Dial[] = [
   dial('focus', 'Edit region', 1, 8, 1),
   dial('split', 'First key', 0, 115, 48, 'MIDI'),
   mode('keyboard', 'Pitch', ['Follow notes', 'Fixed']),
-  mode('gate', 'Voice', ['Gated', 'Latch to end']),
+  mode('gate', 'Voice', ['Gated', 'Latch to end', 'Drone']),
   dial('transpose', 'Transpose', -24, 24, 0, 'st'),
   dial('glide', 'Transition', 0, 100, 30, '%'),
   dial('density', 'Overlap', 50, 500, 245, '%'),
@@ -174,7 +174,8 @@ function render(p: Patch, frame: AudioFrame) {
   const { rate, left, right, root } = frame
   left.fill(0)
   right.fill(0)
-  if (!frame.notes.length) return
+  const drone = p.gate === 2
+  if (!drone && !frame.notes.length) return
   const source = p.source! > 16 ? sound(p.source! - 17) : frame.sources?.[p.source! - 1]
   if (!source?.id || !(source.rate > 0) || !Number.isFinite(source.rate) || !(rate > 0) || !(root > 0)) return
   const last = Math.min(source.left.length, source.right.length) - 1
@@ -183,7 +184,8 @@ function render(p: Patch, frame: AudioFrame) {
   const ms = rate / 1000
   const step = (15 * rate) / frame.tempo
   const { cursor } = path(p, regions(p))
-  const notes = frame.notes
+  const played: readonly Hit[] = drone ? [{ at: 0, length: frame.length, note: 60, velocity: 108 }] : frame.notes
+  const notes = played
     .slice(0, noteLimit(frame))
     .filter(
       n =>
@@ -224,19 +226,21 @@ function render(p: Patch, frame: AudioFrame) {
     const releaseLevel = amp(off - start)
     const fade = Math.min(2 * ms, (end - start) / 2)
     const level = (0.64 * note.velocity) / 127 / Math.max(1, overlap * 0.65)
-    const bend = Number.isFinite(note.bend) ? Math.max(-24, Math.min(24, note.bend!)) : 0
-    const key = p.keyboard ? 0 : note.note - 60 + bend
+    const offset = ({ note, bend = 0 }: Hit) =>
+      p.keyboard ? 0 : note - 60 + (Number.isFinite(bend) ? Math.max(-24, Math.min(24, bend)) : 0)
     let seed = (p.seed! + Math.imul(start + 1, 48271) + Math.imul(index + 1, 11777)) >>> 0
     function random() {
       seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
       return seed / 2147483648 - 1
     }
     for (let base = start; base < end; ) {
-      const { current, next, blend } = cursor(base / step, note.note)
+      // Keys steer the drone from grain to grain. It never starts over.
+      const steer = (drone && frame.notes.findLast(n => n.at * step <= base && n.velocity > 0)) || note
+      const { current, next, blend } = cursor(base / step, steer.note)
       const mix = (k: 'start' | 'size' | 'gain' | 'dust' | 'pitch') =>
         current[k] + (next[k] - current[k]) * blend
       const span = Math.max(2, Math.round(ms * mix('size')))
-      const delta = mix('pitch') + p.transpose! + key + (random() * mix('dust')) / 100
+      const delta = mix('pitch') + p.transpose! + offset(steer) + (random() * mix('dust')) / 100
       const speed = pitchRatio * 2 ** (delta / 12)
       const anchor = Math.min(
         last,
@@ -295,7 +299,7 @@ export const device: Device = {
   accent: '#ffbb85',
   dials: [...dials, soundVersion],
   presets: [
-    { name: 'Sea lace', patch: { route: 0, count: 5 } },
+    { name: 'Sea lace', patch: { route: 0, count: 5, gate: 2 } },
     {
       name: 'Copper hail',
       patch: {
@@ -415,6 +419,8 @@ export const device: Device = {
       },
     },
   ],
+  continuous: p => p.gate === 2,
+  start: { gate: 2 },
   render: (patch, frame) => render(settings(patch), frame),
   face({ html, svg, patch, change, tick, notes }) {
     const p = settings(patch)
