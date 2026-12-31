@@ -1,0 +1,149 @@
+// A file of a few bars of a song: what moves slowly in a device is where Play has it
+// in those bars, and does not begin again with the file.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { MusicProject, StepSequence, deviceBank, renderParts } from './midi/workstation.mjs'
+
+/** Frames per second. */
+const rate = 48000
+// The renderer only needs the shape of an AudioBuffer.
+globalThis.AudioBuffer ??= class {
+  constructor({ length, numberOfChannels, sampleRate }) {
+    Object.assign(this, { length, numberOfChannels, sampleRate })
+    this.data = Array.from({ length: numberOfChannels }, () => new Float32Array(length))
+  }
+  getChannelData(side) {
+    return this.data[side]
+  }
+}
+
+/** A song of four bars that last one second each, with a chain on track 1. */
+function songWith(order, patches, { steps = 16, notes } = {}) {
+  const song = new MusicProject()
+  const s = song.sequence
+  s.clock(15 * steps, steps)
+  // A roll on another track, so that the song has four bars whatever the devices do.
+  s.setNotes(3, { length: 4 * steps, notes: [{ at: 0, length: 1, note: 60, velocity: 90 }] })
+  if (notes) s.setNotes(1, { length: 4 * steps, notes })
+  s.setChain(1, { ...s.chain(1), order, patches })
+  assert.equal(s.bars, 4)
+  assert.equal(s.seconds, 4)
+  return song
+}
+/** The left side of track 1 in the pass that repeats, cut into its bars. */
+function barsOf(song) {
+  const { seconds } = song.sequence
+  const { buffer, prefix = 0, opening = 0 } = renderParts(song, true).voices.find(p => p.channel === 1)
+  const from = Math.round((prefix * seconds + opening) * rate)
+  const data = buffer.getChannelData(0).slice(from, from + seconds * rate)
+  return Array.from({ length: seconds }, (_, i) => data.slice(i * rate, (i + 1) * rate))
+}
+/** The same for a file of `count` bars, the first of which is bar `first`, from 0. */
+function fileOf(song, first, count = 1) {
+  assert.equal(song.sequence.loopBars(first, count), 0)
+  return barsOf(song)
+}
+
+/** How strong each semitone from C1 to B6 is in each quarter of a bar but the last. That one
+ * leads back to the start of the file, and so to another bar than in Play. */
+function spectrum(bar) {
+  const size = bar.length >> 2
+  return Array.from({ length: 3 * 72 }, (_, n) => {
+    const turn = (2 * Math.PI * 440 * 2 ** (((n % 72) - 45) / 12)) / rate
+    const from = Math.floor(n / 72) * size
+    let re = 0, im = 0
+    // Every fourth sample still holds all below 6 kHz.
+    for (let i = from; i < from + size; i += 4) {
+      re += bar[i] * Math.cos(turn * i)
+      im += bar[i] * Math.sin(turn * i)
+    }
+    return Math.hypot(re, im)
+  })
+}
+/** 1 for two spectra of one shape, 0 for two that share no note. */
+function alike(a, b) {
+  const sum = (x, y) => x.reduce((total, v, i) => total + v * y[i], 0)
+  return sum(a, b) / Math.sqrt(sum(a, a) * sum(b, b))
+}
+/** Bar by bar, a file has the sound of its own bar of Play, and of no other. */
+function agree(live, file, first, label) {
+  const shapes = live.map(spectrum)
+  for (const [n, bar] of file.entries()) {
+    const own = (first + n) % live.length
+    const heard = spectrum(bar)
+    const scores = shapes.map(shape => alike(shape, heard))
+    assert.ok(
+      scores.every((score, i) => i === own || scores[own] > score + 0.1),
+      `${label}: bar ${own + 1} against each bar of Play: ${scores.map(x => x.toFixed(2))}`,
+    )
+  }
+}
+
+/** One value for each of the first regions or scenes of a device. */
+const each = (key, names, values) => Object.fromEntries(values.map((value, i) => [key + names[i], value]))
+// Four pitches in semitones, one a bar, none of them an octave of another.
+const pitches = [0, 7, -5, 3]
+// A steady sound for the effects.
+const steady = { sustain: 1, current: 0, repeats: 1 }
+const slow = {
+  cirrusbay: { count: 4, echo: 0, ...each('stay', 'ABCD', [16, 16, 16, 16]), ...each('pitch', 'ABCD', pitches) },
+  driftbank: { count: 4, mix: 0, ...each('span', '1234', [16, 16, 16, 16]), ...each('transpose', '1234', pitches) },
+  // The pressure goes round once in 16 steps, and these bars have 12.
+  brackish: { current: 100, width: 100 },
+  phasewell: deviceBank.get('phasewell').presets.find(p => p.name === 'Porcelain tide').patch,
+  abyssal: deviceBank.get('abyssal').presets.find(p => p.name === 'Copper Stair').patch,
+  frostmill: { count: 4, echo: 0, ...each('dwell', 'ABCD', [16, 16, 16, 16]), ...each('shift', 'ABCD', pitches) },
+  // Its step is a quarter here.
+  stillroom: { count: 4, echo: 0, mix: 100, division: 4, ...each('dwell', '1234', [4, 4, 4, 4]), ...each('shift', '1234', pitches) },
+}
+for (const [id, patch] of Object.entries(slow))
+  test(`a file of one bar has what ${deviceBank.get(id).title} does in that bar`, () => {
+    // Repeats is 4 bars.
+    const own = { ...patch, repeats: 3 }
+    const make = () => deviceBank.get(id).kind === 'effect'
+      ? songWith(['brackish', id], { brackish: steady, [id]: own })
+      : songWith([id], { [id]: own }, { steps: id === 'brackish' ? 12 : 16 })
+    const live = barsOf(make())
+    for (const bar of live.keys()) agree(live, fileOf(make(), bar), bar, id)
+  })
+
+test('an effect that starts from rest has its own place in a file too', () => {
+  // The steady sound lasts four bars here, and the effects play on through all of them.
+  const chain = { ...steady, repeats: 3 }
+  for (const [id, patch] of [
+    ['frostmill', { ...slow.frostmill, repeats: 0 }],
+    ['stillroom', { ...slow.stillroom, repeats: 0 }],
+    // Only every tenth step sounds.
+    ['slipgate', { weightEvery: 10, weight: 100, take: 0, shift: 0, copies: 1, bend: 0, echo: 0, room: 0, mix: 100 }],
+  ]) {
+    const make = () => songWith(['brackish', id], { brackish: chain, [id]: patch })
+    const live = barsOf(make())
+    for (const bar of live.keys()) agree(live, fileOf(make(), bar), bar, id)
+  }
+})
+
+test('bars that go on past the end of the song take its start from Play', () => {
+  // What moves in this one does not come round in four bars.
+  const make = () => songWith(['phasewell'], { phasewell: { ...slow.phasewell, repeats: 3 } })
+  const live = barsOf(make())
+  agree(live, fileOf(make(), 3, 2), 3, 'bars 4 and 1')
+  agree(live, fileOf(make(), 2, 4), 2, 'four bars from bar 3')
+})
+
+test('two chosen bars with the same notes keep the sound of each', () => {
+  // The last bar has another note, so the device plays on for all four.
+  const notes = [48, 48, 48, 50].map((note, bar) => ({ at: 16 * bar, length: 8, note, velocity: 90 }))
+  const patch = { ...slow.driftbank, track: 0, repeats: 1 }
+  const make = () => songWith(['driftbank'], { driftbank: patch }, { notes })
+  agree(barsOf(make()), fileOf(make(), 0, 2), 0, 'two bars')
+})
+
+test('an echo that crosses the loop point leaves a device at its place in the song', () => {
+  // All bars have the same notes, but the first echo of the last one is not there when Play
+  // begins. The device then goes through the whole song and not through one bar.
+  const notes = [0, 1, 2, 3].map(bar => ({ at: 16 * bar + 10, length: 5, note: 60, velocity: 90 }))
+  const patch = { ...slow.driftbank, track: 0, repeats: 1 }
+  const make = () => songWith(['tideglass', 'driftbank'], { tideglass: { wrap: 1 }, driftbank: patch }, { notes })
+  const live = barsOf(make())
+  for (const bar of [0, 2, 3]) agree(live, fileOf(make(), bar), bar, 'late echoes')
+})

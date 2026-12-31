@@ -1014,8 +1014,10 @@ export class StepSequence extends EventTarget {
   private selection?: { first: number; bars: number; cycle: number }
   // For each channel, the notes from before the selection that are still held where
   // it starts: on their way into the devices, out of them, and as voices for the
-  // receivers. `song` is what the channel plays in the whole song.
+  // receivers. `song` is what the channel plays in the whole song, after `laps` with
+  // notes of their own.
   private sustained?: {
+    laps: number
     input: Hit[]
     output: Hit[]
     voices: (Voiced & { age: number })[]
@@ -1044,6 +1046,12 @@ export class StepSequence extends EventTarget {
   }
   /** Read the whole song, before the choice, for the notes that are down when a bar begins. */
   private heldInto(bar: number, bars: number) {
+    const laps = this.laps(() =>
+      channelNumbers.map(n => {
+        const { first: _, ...score } = this.score(n)
+        return JSON.stringify(score)
+      }),
+    )
     const plan = this.plan()
     const tick = 15 / this.tempo
     const from = bar * this.length
@@ -1063,6 +1071,7 @@ export class StepSequence extends EventTarget {
         return age > 1e-9 && end > 1e-9 ? [{ ...hit, voice: -1 - i, start: 0, end, age }] : []
       })
       return {
+        laps: laps.findLastIndex(lap => lap[n - 1] !== laps.at(-1)![n - 1]) + 1,
         input: still(this.scoreInput(n, input).notes),
         output: still(score?.notes),
         voices,
@@ -1838,7 +1847,11 @@ export class StepSequence extends EventTarget {
         ? { [readStrikes]: this.delayed.inputs.read(n, this.lap, this.planning) }
         : {}),
       ...(this.selection && {
-        part: { first: this.selection.first % this.selection.cycle, cycle: this.selection.cycle },
+        part: {
+          first: this.selection.first % this.selection.cycle,
+          cycle: this.selection.cycle,
+          laps: this.sustained![n - 1]!.laps,
+        },
         held: this.sustained![n - 1]!.input,
       }),
       // Only a song with a device that wraps, or a delayed note, has a lap 0 of its own.

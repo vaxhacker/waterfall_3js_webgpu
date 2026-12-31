@@ -6,7 +6,16 @@ import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import { channelNumbers } from '@waterfallmusic/sdk/sequence'
 import { defaultsFor, deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { chainCycles, type MidiChain } from '@waterfallmusic/sdk/midi-effects'
-import type { AudioFrame, Device, Patch, Score, Source, Stereo } from '@waterfallmusic/sdk/devices/types'
+import type {
+  AudioFrame,
+  Control,
+  Device,
+  Hit,
+  Patch,
+  Score,
+  Source,
+  Stereo,
+} from '@waterfallmusic/sdk/devices/types'
 
 export interface RenderedPart {
   channel: number
@@ -183,13 +192,18 @@ export function renderOn(
   earlier: readonly AudioFrame[] = [],
   again: readonly Stereo[] = [],
 ) {
-  const { bars = 1 } = frame
+  const { bars = 1, part } = frame
+  if (part) {
+    const song = songOf(frame)
+    const wait = settling(d, patch, song, (first.left.length * song.length) / frame.length)
+    // Play has as many passes, however short the chosen bars are.
+    const rounds = (part.laps ?? 0) + Math.max(again.length + 1, wait)
+    return renderBars(d, patch, frame, part, [...earlier, ...again, first], rounds, seam)
+  }
   // Playback moves on after the frames of the first pass, a whole number that
   // may lie half a frame beside the beat. The second pass starts right there.
   const size = first.left.length
-  const wait = d.settles?.(patch, frame) ?? 0
-  const most = Math.max(mostPasses, Math.ceil((longestWait * frame.rate) / size))
-  const passes = Math.max(1, Math.min(most, Math.ceil((wait * frame.rate) / size)) - again.length)
+  const passes = Math.max(1, settling(d, patch, frame, size) - again.length)
   // The unheard passes sound like the ones that repeat, on whole frames.
   const unheard = { left: frame.left.subarray(0, size), right: frame.right.subarray(0, size) }
   const plan = [
@@ -210,12 +224,9 @@ export function renderOn(
   plan.forEach(({ sound }, n) => {
     for (const side of ['left', 'right'] as const) run[side].set(sound[side], starts[n]!)
   })
-  // The pass that repeats stands where Play has it, after one whole cycle.
-  const { part } = frame
   d.render!(patch, {
     ...frame,
     ...run,
-    ...(part && { part: { ...part, first: part.cycle + part.first - bars * (plan.length - 1) } }),
     open: true,
     starts: starts.slice(0, -1),
     heard: earlier.length + again.length + 1,
@@ -244,6 +255,95 @@ export function renderOn(
  * 300 BPM lasts 50 ms, and the longest delay of Phase Well 2.2 s. */
 const mostPasses = 8
 const longestWait = 8
+/** The passes of so many frames that a device plays before its sound repeats. */
+function settling(d: Device, patch: Patch, frame: AudioFrame, size: number) {
+  const wait = d.settles?.(patch, frame) ?? 0
+  const most = Math.max(mostPasses, Math.ceil((longestWait * frame.rate) / size))
+  return Math.min(most, Math.ceil((wait * frame.rate) / size))
+}
+
+/** The song that bars chosen for a file come from, by its length alone. */
+function songOf<T extends Score>(score: T): T {
+  const { part, bars = 1, length } = score
+  return part ? { ...score, bars: part.cycle, length: (length / bars) * part.cycle } : score
+}
+/** Render bars that a file repeats at their place in the song, so that all that moves in
+ * a device is where Play has it. The device plays the whole song and the bars are cut out
+ * of that. The file knows no other bars, so the chosen ones fill the rest of the song too,
+ * as they do when the file repeats. A device that runs on has played the song `rounds`
+ * times by then, and has a `seam` in seconds. An effect without one starts from rest.
+ * A file begins with the pass that repeats, so nobody hears the `heard` ones. They are
+ * there for the devices that come after this one. */
+function renderBars(
+  d: Device,
+  patch: Patch,
+  frame: AudioFrame,
+  part: NonNullable<Score['part']>,
+  heard: readonly Stereo[],
+  rounds = 0,
+  seam?: number,
+) {
+  const { held: _, bars = 1, rate, tempo, ...rest } = frame
+  const { first, cycle } = part
+  const bar = frame.length / bars
+  const frameAt = (bars: number) => Math.round((bars * bar * 15 * rate) / tempo)
+  // Bars that are more than a song take several in a row.
+  const turn = Math.ceil(bars / cycle) * cycle
+  const place = rounds * cycle + first
+  const total = rounds * cycle + turn
+  const size = frameAt(total)
+  const run = { left: new Float32Array(size), right: new Float32Array(size) }
+  const notes: Hit[] = []
+  const controls: Control[] = []
+  /** Lay the chosen bars down at a bar of the run, without what comes before `from`. */
+  const lay = (at: number, from: number) => {
+    const start = Math.max(0, at, from)
+    for (const side of ['left', 'right'] as const) {
+      const sound = frame[side].subarray(frameAt(start) - frameAt(at), size - frameAt(at))
+      if (start < total) run[side].set(sound, frameAt(start))
+    }
+    const moved = <T extends { at: number }>(events: readonly T[]) =>
+      events
+        .map(e => ({ ...e, at: e.at + at * bar }))
+        .filter(e => e.at >= start * bar - 1e-9 && e.at < total * bar - 1e-9)
+    notes.push(...moved(frame.notes))
+    controls.push(...moved(frame.controls))
+  }
+  // Every song has them at the same place. Count back from there to fill the gap before.
+  for (let own = place - Math.ceil(place / turn) * turn; own <= place + turn; own += turn) {
+    const gap = own - turn + bars
+    for (let at = own - Math.ceil((own - gap) / bars) * bars; at < own; at += bars) lay(at, gap)
+    lay(own, own)
+  }
+  const starts = Array.from({ length: total / cycle }, (_, i) => frameAt(i * cycle))
+  d.render!(patch, {
+    ...rest,
+    ...{ rate, tempo, ...run, notes, controls, length: total * bar, bars: total },
+    part: { first: 0, cycle },
+    ...(seam !== undefined && { open: true, starts, heard: heard.length }),
+  })
+  const cut = (from: number, to = size) => ({
+    left: run.left.subarray(from, to),
+    right: run.right.subarray(from, to),
+  })
+  const count = Math.round((seam ?? 0) * rate)
+  const back = frameAt(rounds * cycle)
+  const song = cut(back)
+  // Bars that go on past the end of the song need the way back to its start.
+  if (first + bars > turn) {
+    if (seam === undefined) for (const side of [song.left, song.right]) settle(side)
+    else blendSeam(cut(0, back), song, count)
+  }
+  const start = frameAt(place)
+  for (const side of ['left', 'right'] as const)
+    for (let i = 0; i < frame[side].length; i++)
+      frame[side][i] = song[side][(start - back + i) % song[side].length]!
+  // What came right before the chosen bars leads into them.
+  if (seam !== undefined) blendSeam(cut(0, start), frame, count)
+  for (const sound of heard)
+    for (const side of ['left', 'right'] as const)
+      sound[side].set(frame[side].subarray(0, sound[side].length))
+}
 
 /** The bars after which a channel itself repeats. A device on another track can
  * make the song's cycle longer. This channel then keeps its own, so it neither
@@ -450,13 +550,17 @@ function renderChannel(
   // The last lap repeats. It alone can be shorter than the cycle of the song.
   const several = takes.length > 1
   const whole = takes.at(-1)!.score
-  const score = fed || several ? whole : ownScore(whole, sequence.stepBars, chain)
-  const scores = takes.map((take, i) => (i < takes.length - 1 ? take.score : score))
+  const own = fed || several ? whole : ownScore(whole, sequence.stepBars, chain)
   // Play repeats a channel at its own length, so the chosen bars have their place in that.
   const { part: cut } = whole
-  const all = cut && !fed && sequence.songScore(channel)
+  // One that runs on plays laps with notes of their own in one go with the whole song.
+  const late = cut?.laps && processors.some(id => deviceBank.get(id)!.carries?.(patchOf(chain, id)))
+  const all = cut && !fed && !late && sequence.songScore(channel)
   const cycle = (all && ownScore(all, sequence.stepBars, chain).bars) || cut?.cycle
-  const place = cut && cycle && { part: { first: cut.first % cycle, cycle } }
+  // Two of them can have the same notes and still sound unlike each other in Play.
+  const score = cut && cycle && (own.bars ?? 1) % cycle ? whole : own
+  const scores = takes.map((take, i) => (i < takes.length - 1 ? take.score : score))
+  const place = cut && cycle && { part: { ...cut, first: cut.first % cycle, cycle } }
   const rounds = (whole.bars ?? 1) / (score.bars ?? 1)
   const seconds = sequence.seconds / rounds
   const gain = (part.expression * part.volume) / (127 * 127)
@@ -494,13 +598,16 @@ function renderChannel(
   const flows = processors.some(id => deviceBank.get(id)!.kind === 'effect' && seamOf(id))
   const ringsOn = (id: string) => cyclic && !!deviceBank.get(id)!.rings
   const rings = flows || processors.some(id => ringsOn(id) || seamOf(id))
+  // Chosen bars have as many passes as the song has in Play, however short they are.
+  const cycleFrame = songOf(frame)
+  const cycleSeconds = (seconds * cycleFrame.length) / frame.length
   /** Seconds until all delays of one device have returned once. */
   const due = (id: string) => {
     const d = deviceBank.get(id)!
-    return seamOf(id) ? ((d.due ?? d.settles)?.(patchOf(chain, id), frame) ?? 0) : 0
+    return seamOf(id) ? ((d.due ?? d.settles)?.(patchOf(chain, id), cycleFrame) ?? 0) : 0
   }
   /** The passes with the last notes that are heard before one can repeat. */
-  const heardIn = (wait: number) => Math.max(1, Math.ceil(wait / seconds - 1e-6))
+  const heardIn = (wait: number) => Math.max(1, Math.ceil(wait / cycleSeconds - 1e-6))
   // Every effect waits for what the devices before it still hold back.
   // Instruments do not hear each other.
   const wait = processors.reduce(
@@ -573,7 +680,10 @@ function renderChannel(
           runOn(d, params, passes, seam)
           continue
         }
-        for (const [n, pass] of passes.entries()) d.render!(params, { ...(pressed[n] ?? frame), ...pass })
+        if (frame.part)
+          renderBars(d, params, { ...frame, ...passes.at(-1)! }, frame.part, passes.slice(0, -1))
+        else
+          for (const [n, pass] of passes.entries()) d.render!(params, { ...(pressed[n] ?? frame), ...pass })
         if (!cyclic) continue
         if (ringing.has(source) && passes[1]) for (const pass of passes.slice(1)) join(passes[0]!, pass)
         else if (source === 'Synth' ? ends : flows || index === last)
