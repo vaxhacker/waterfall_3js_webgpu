@@ -5,43 +5,35 @@ import { hit, modules, render, rms } from './music-dsp.mjs'
 const { bank, tape } = await modules({ bank: 'devices/bank', tape: 'devices/tape' })
 const sources = Array.from({ length: 16 }, (_, i) => tape.recording(i + 1))
 for (const id of ['breakdeck', 'cirrusbay', 'driftbank', 'ionbath']) {
-  test(id + ' loop ends at zero on both channels', t => {
+  test(id + ' loop ends at zero on both channels', () => {
     const d = bank.deviceBank.get(id)
-    function last(soundVersion) {
+    function last(loop) {
       let max = 0
       for (const { patch } of d.presets) {
-        const f = render(d, { ...patch, ...soundVersion }, {
-          length: 16, sources, notes: [hit(60, 16)], loop: true,
+        const f = render(d, patch, {
+          length: 16, sources, notes: [hit(60, 16)], loop,
         })
         max = Math.max(max, Math.abs(f.left.at(-1)), Math.abs(f.right.at(-1)))
       }
       return max
     }
-    const before = last({ soundVersion: 0 })
-    const after = last({})
-    t.diagnostic(`${id} endpoint ${before} ${after}`)
-    assert.ok(before > 1e-5)
-    assert.equal(after, 0)
+    assert.ok(last(false) > 1e-5)
+    assert.equal(last(true), 0)
   })
 }
 test('Spectra Veil carries a held key and its hall into the repeating pass', t => {
   const d = bank.deviceBank.get('spectraveil')
-  const inspect = patch => {
-    const opening = { left: new Float32Array(24000), right: new Float32Array(24000) }
-    const options = { loop: true, notes: [hit(60, 1, 3)] }
-    const { left } = render(d, { ...patch, room: 75, echo: 0 }, { ...options, opening })
-    const first = render(d, { ...patch, room: 75, echo: 0 }, options).left
-    const dry = render(d, { ...patch, room: 0, echo: 0 }, { ...options, opening: {
-      left: new Float32Array(24000), right: new Float32Array(24000),
-    } }).left
-    return { jump: Math.abs(left.at(-1) - left[0]), hall: rms(left.map((x, i) => x - dry[i]), 0, 12000),
-      first, opening: opening.left }
-  }
-  const before = inspect({ soundVersion: 0 })
-  const after = inspect({})
-  t.diagnostic(`Spectra Veil step ${before.jump} ${after.jump}, hall RMS ${before.hall} ${after.hall}`)
-  assert.equal(before.hall, 0)
-  assert.ok(after.hall > 0.001)
-  assert.ok(after.jump < 0.02 && after.jump < before.jump)
-  assert.deepEqual(after.opening, after.first)
+  const opening = { left: new Float32Array(24000), right: new Float32Array(24000) }
+  const options = { loop: true, notes: [hit(60, 1, 3)] }
+  const { left } = render(d, { room: 75, echo: 0 }, { ...options, opening })
+  const first = render(d, { room: 75, echo: 0 }, options).left
+  const dry = render(d, { room: 0, echo: 0 }, { ...options, opening: {
+    left: new Float32Array(24000), right: new Float32Array(24000),
+  } }).left
+  const jump = Math.abs(left.at(-1) - left[0])
+  const hall = rms(left.map((x, i) => x - dry[i]), 0, 12000)
+  t.diagnostic('Spectra Veil step ' + jump + ', hall RMS ' + hall)
+  assert.ok(hall > 0.001)
+  assert.ok(jump < 0.02)
+  assert.deepEqual(opening.left, first)
 })

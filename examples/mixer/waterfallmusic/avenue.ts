@@ -90,7 +90,7 @@ export function avenueRow(
       const before = project.settings.avenue
       const unit = before?.[bus]
       const strip = project.trackId(bus)
-      // An older song can play into a strip that is not on the desk.
+      // An instrument can use its own strip outside the track list.
       const there = project.hasStrip(bus)
       if (unit) project.tune({ avenue: withoutAvenue(before, bus) }, { keepClock: true })
       return () => {

@@ -237,14 +237,12 @@ test('a device goes off with its track and comes back as it was, unless somebody
   const [{ id }] = p.constellationTriggers()
   p.routeTrigger(id, 1)
   p.setConstellation({ ...p.constellation, [id]: { ...p.constellation[id], on: true } })
-  const { channel: _, ...legacy } = p.constellation[id]
-  p.setConstellation({ ...p.constellation, [id]: legacy })
   p.removeMidiTrack(1)
   assert.equal(p.constellation[id].on, false, 'Without its notes it would follow the clock')
   p.undoRemoveTrack()
   assert.equal(p.constellation[id].on, true)
   assert.equal(p.constellationTriggers().find(slot => slot.id === id).channel, 1)
-  assert.equal('channel' in p.constellation[id], false, 'An older song keeps its shape')
+  assert.equal(p.constellation[id].channel, 1)
   const power = on => p.setConstellation({ ...p.constellation, [id]: { ...p.constellation[id], on } })
   power(false)
   p.removeMidiTrack(1)
@@ -323,18 +321,18 @@ test('listeners hear about a restored track once, with its connections in place'
   for (const [type, ...routes] of events) assert.deepEqual(routes, [a, a, a], type)
 })
 
-test('an Octopus link to a removed scene effect is dropped, and its other arms stay', t => {
+test('an invalid Octopus link leaves every arm alone', t => {
   const { p, docs } = desk(t)
   const key = 'audioMixFallsPan'
   p.tune({ octopus: { source: 'octopusInput', targets: [{ key, low: -50, high: 50, at: 50, home: 0, curve: 1 }] } })
   const song = JSON.parse(docs.save())
   const [kept] = song.settings.octopus.targets
   song.settings.octopus.targets = [kept, { ...kept, key: 'audioMood', low: 0, high: 1, home: 0 }]
-  docs.load(JSON.stringify(song))
+  assert.throws(() => docs.load(JSON.stringify(song)))
   assert.deepEqual(p.settings.octopus.targets.map(target => target.key), [key])
   song.settings.octopus = { source: 'audioBeatDevil', targets: [kept] }
-  docs.load(JSON.stringify(song))
-  assert.deepEqual(p.settings.octopus, { source: 'octopusInput', targets: [] })
+  assert.throws(() => docs.load(JSON.stringify(song)))
+  assert.deepEqual(p.settings.octopus.targets.map(target => target.key), [key])
 })
 
 const feed = (source, stage = 'channel') => ({ source, stage, monitor: 'in', armed: false })

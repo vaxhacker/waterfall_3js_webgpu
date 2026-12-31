@@ -25,8 +25,7 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId, trac
   const lead = glideLead(ctx)
   let opening: Promise<void> | undefined
   let node: AudioWorkletNode | undefined
-  let frame: (TapeDesign & { soundVersion?: number }) | undefined
-  let version = 0
+  let frame: (TapeDesign & { highQualityAudio?: number }) | undefined
   let mix = 0
   let release = 0
   let closed = false
@@ -67,10 +66,6 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId, trac
   function apply(initial = false) {
     if (!node || !frame) return
     const now = ctx.currentTime
-    if (version !== (frame.soundVersion ?? 0)) {
-      version = frame.soundVersion ?? 0
-      node.port.postMessage(version)
-    }
     for (const { name, key } of params) {
       const value = frame[key]
       if (!initial && value === previous[name]) continue
@@ -87,7 +82,6 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId, trac
     try {
       await install(ctx)
       if (closed || !mix || ctx.state === 'closed') return
-      version = frame?.soundVersion ?? 0
       node = new AudioWorkletNode(ctx, tapeProcessor, {
         numberOfInputs: 1,
         numberOfOutputs: 1,
@@ -96,7 +90,7 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId, trac
         channelCountMode: 'explicit',
         processorOptions: {
           live: !('startRendering' in ctx),
-          soundVersion: version,
+          highQualityAudio: frame?.highQualityAudio ?? 0,
           insert: id === 'Tape',
           stripSeed: stripTapeSeed(track),
           seed: id === 'Tape' ? 10493 : id === 'TapeA' ? 52637 : 83063,
@@ -116,7 +110,7 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId, trac
     }
   }
 
-  function update(s: TapeDesign & { soundVersion?: number }, amount: number) {
+  function update(s: TapeDesign & { highQualityAudio?: number }, amount: number) {
     if (closed) return
     frame = s
     // Mix reaches the worklet after lead. From full scale its bypass fade falls as

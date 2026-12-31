@@ -53,8 +53,6 @@ export interface DeviceDial {
   hidden?: boolean
   /** Consumed when editing or creating a patch, outside the playback clock. */
   actionOnly?: boolean
-  /** Value to restore when reading a patch predating this control. */
-  legacyValue?: number
 }
 export interface DeviceDefinition {
   id: string
@@ -103,15 +101,13 @@ export function readDevicePatch(spec: DeviceDefinition, input: unknown): DeviceP
     !input ||
     typeof input !== 'object' ||
     Array.isArray(input) ||
-    Reflect.ownKeys(input).length !==
-      spec.dials.length -
-        spec.dials.filter(d => d.legacyValue !== undefined && !Object.hasOwn(input, d.key)).length
+    Reflect.ownKeys(input).length !== spec.dials.length
   )
     throw TypeError('Incomplete ' + spec.id)
   const checked: DevicePatch = {}
   for (const d of spec.dials) {
     const descriptor = Object.getOwnPropertyDescriptor(input, d.key)
-    const value = descriptor ? descriptor.value : d.legacyValue
+    const value = descriptor?.value
     if (
       !Number.isFinite(value) ||
       value < d.min ||
@@ -147,7 +143,6 @@ export function kitDials(original: string, names = kitNames): DeviceDial[] {
           value: 1,
           step: 1,
           choices: [original, ...names],
-          legacyValue: 0,
         },
       ]
     : []
@@ -178,7 +173,6 @@ export function pitchedDials(): DeviceDial[] {
       step: 1,
       choices: ['Track MIDI', ...choices],
       value: 1,
-      legacyValue: 0,
     },
   ]
 }

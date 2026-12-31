@@ -1,4 +1,3 @@
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { captureNames, captures } from '@waterfallmusic/sdk/devices/cycles'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
@@ -305,7 +304,7 @@ function gates(hits: Hit[], priorityMode: number, framesPerStep: number) {
 
 function render(p: Patch, f: AudioFrame) {
   const hits = keys(p, f).sort((a, b) => a.at - b.at)
-  if (!f.opening || !p.soundVersion) return synth(p, f, hits)
+  if (!f.opening) return synth(p, f, hits)
   // Keep the voice, delay and hall running across the first downbeat.
   const n = f.left.length
   const left = new Float32Array(2 * n)
@@ -540,8 +539,8 @@ function hall(p: Patch, f: AudioFrame) {
   const length = Math.ceil(48 * scale + 0.003 * rate) + 4
   const paths = periods.map(() => new Float32Array(length))
   // Split the returns by bank so each ear hears both input channels.
-  const split = p.soundVersion ? 4 : 1
-  const inputs = periods.map((_, j) => ((p.soundVersion ? (j & 3) === 1 : j & 4) ? -0.39 : 0.39))
+  const split = 4
+  const inputs = periods.map((_, j) => ((j & 3) === 1 ? -0.39 : 0.39))
   const gain = periods.map(n => 10 ** ((-3 * n) / (rate * p.decay!)))
   const memory = new Float64Array(8)
   const wet = percentage(p.room!),
@@ -572,9 +571,8 @@ function hall(p: Patch, f: AudioFrame) {
       const filtered = lin(memory[j]!, v, tone)
       memory[j] = filtered
       sum += filtered
-      const out = p.soundVersion || j & 2 ? v : -v
-      if (j & split) r += out
-      else l += out
+      if (j & split) r += v
+      else l += v
     }
     for (let j = 0; j < 8; j++) {
       const dry = j & 1 ? right[i]! : left[i]!
@@ -901,11 +899,11 @@ export const device: Device = {
   id: 'spectraveil',
   title: 'Spectra Veil',
   kind: 'instrument',
-  rings: p => !!p.soundVersion,
+  rings: true,
   accent: '#85ffe3',
   surface: '#111c32',
   help: 'Two strings bloom into moving wavetables. Tap either landscape to scan it. Stream fills an empty channel until MIDI notes arrive.',
-  dials: [...dials, soundVersion],
+  dials,
   presets: [
     { name: 'Pale current', patch: {} },
     {

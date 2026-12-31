@@ -254,7 +254,8 @@ export function previewDevice(
     return html`${constellationPanel(id as Id, {
       titled: true,
       settings: { ...project.settings, constellation: project.constellation },
-      ...deviceStrips(project, id as Id),
+      // The preset is staged, but the input menu names the open desk’s strips.
+      ...deviceStrips(transport.project, id as Id),
     })}`
   if (bank === 'generator')
     return html`<music-generator .model=${id as GeneratorId} .sequence=${sequence} .transport=${transport}

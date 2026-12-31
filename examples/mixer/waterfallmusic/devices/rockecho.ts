@@ -1,4 +1,3 @@
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import type { Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { inputNotes, noteLimit } from '@waterfallmusic/sdk/devices/types'
 
@@ -31,7 +30,7 @@ const dials: Dial[] = [
   dial('bend', 'Bend kept', 75, 100, 0, '%'),
 ]
 function settings(p: Patch) {
-  const out: Patch = { soundVersion: p.soundVersion ?? 0 }
+  const out: Patch = {}
   for (const f of dials) out[f.key] = Math.min(f.max, Math.max(f.min, Math.round(p[f.key] ?? f.value)))
   return out
 }
@@ -56,7 +55,7 @@ function repeat(h: Finger, n: number, p: Patch, at: number, note: number, length
     const curve = h.curves?.[axis]
     if (curve) {
       out.curves ??= {}
-      out.curves[axis] = curve.slice(0, p.soundVersion ? 1536 : 128).map(follow)
+      out.curves[axis] = curve.slice(0, 1536).map(follow)
     }
   }
   return out
@@ -372,7 +371,7 @@ export const device: Device = {
   surface: '#382924',
   accent: '#ffbf81',
   help: 'Each tap repeats a note. Skip a tap without changing the timing or decay of later echoes. Faint peaks mark silent taps or echoes beyond the pattern.',
-  dials: [...dials, soundVersion],
+  dials,
   presets: [
     { name: 'Strata', patch: {} },
     {

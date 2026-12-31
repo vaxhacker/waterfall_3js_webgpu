@@ -12,7 +12,7 @@ import { avenueSeconds, type AvenueRack } from '@waterfallsim/studio/scene/avenu
  * longest insert sets the wait for its stage. Serial stages add. */
 export type MixTiming = Readonly<{ sources: number; returns: number }>
 export const immediate: MixTiming = { sources: 0, returns: 0 }
-export type TimingState = Partial<Record<Binding, number>> & { effectChains?: EffectChains; avenue?: AvenueRack | null; soundVersion?: number }
+export type TimingState = Partial<Record<Binding, number>> & { effectChains?: EffectChains; avenue?: AvenueRack | null; highQualityAudio?: number }
 const stages = channelIds.map(id => ({ id, aux: isReturn(id), key: deviceKeys(id) }))
 
 // This is also the time a replacement rack needs to prime its kernel.
@@ -36,15 +36,15 @@ export function converterSeconds(s: TimingState, key: KeyMap, rate: number) {
 // Round the resampler's low-frequency group delay (2.73 frames plus
 // 1.06 at 4x). The crossovers' own phase stays part of the effect.
 export function undertowSeconds(s: TimingState, key: KeyMap, rate: number) {
-  if (!s.soundVersion || (s[key.audioTowBypass] ?? bindingDefault(key.audioTowBypass)) >= .5 ||
+  if (!s.highQualityAudio || (s[key.audioTowBypass] ?? bindingDefault(key.audioTowBypass)) >= .5 ||
       (s[key.audioTowMix] ?? bindingDefault(key.audioTowMix)) <= 0) return 0
-  return (towFactor(rate, s.soundVersion) === 4 ? 4 : 3) / rate
+  return (towFactor(rate, s.highQualityAudio) === 4 ? 4 : 3) / rate
 }
 
 // Match the deck's fixed dry offset. The motor, azimuth and flanger
 // intentionally move relative to this point. DAT has its own clock.
 export function tapeSeconds(s: TimingState, key: KeyMap, rate: number) {
-  if (!s.soundVersion || (s[key.audioTapeBypass] ?? bindingDefault(key.audioTapeBypass)) >= .5 ||
+  if (!s.highQualityAudio || (s[key.audioTapeBypass] ?? bindingDefault(key.audioTapeBypass)) >= .5 ||
       (key.audioTapeMix && (s[key.audioTapeMix] ?? 100) <= 0) || Math.round(s[key.audioTapeMachine] ?? 0) === 6) return 0
   const quality = s[key.audioTapeQuality] ?? 0
   const profile = s[key.audioTapeProfile] ?? 0

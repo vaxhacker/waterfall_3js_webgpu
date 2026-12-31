@@ -1,14 +1,11 @@
-// Track ownership and the legacy placement records used to save app power.
+// Persistent identities for track devices that have no MIDI input.
 import { devices, ownerRole, type Rack } from '@waterfallmusic/sdk/constellation/bank'
-import { studioModulator, studioModulators } from '@waterfallmusic/sdk/studio-routes'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 
 export interface Placement {
   readonly id: number
   readonly key: string
   readonly track: number
-  /** Studio modulators have no power switch in their patch. */
-  readonly off?: true
 }
 
 export interface DeviceList {
@@ -18,26 +15,10 @@ export interface DeviceList {
 
 export const rackKey = (id: string) => `constellation:${id}`
 
-// These sat on a track as pattern instruments before they had a channel. A song
-// from then still opens with its patterns. No new one is placed this way.
-const formerPatterns = new Set([
-  'floodbell',
-  'eightings',
-  'foldwater',
-  'facets',
-  'mouthriver',
-  'confluence',
-  'ripplewell',
-  'watershed',
-  'rainradarbox',
-  'junglegymbox',
-  'notemotelbox',
-])
-
 // Only devices without an existing channel field need a saved identity.
 const models = new Map(
   Object.entries(devices)
-    .filter(([id]) => ownerRole(id) || formerPatterns.has(id))
+    .filter(([id]) => ownerRole(id))
     .map(([id, { kind }]) => [rackKey(id), { id, kind }]),
 )
 
@@ -58,49 +39,36 @@ function record(value: unknown, keys: readonly string[]): value is Record<string
   )
 }
 
-/** A channel says where an instrument is, so a placement cannot say it too. */
-const placeable = (rack: Rack, id: string) => !!rack[id] && !rack[id].channel
-
 const positive = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0
 
-/** Validate against the file's actual layout, before any legacy track repair. */
+/** Validate against the file's actual layout, before publishing any changes. */
 export function readDevices(value: unknown, tracks: readonly number[], rack: Rack): DeviceList {
   if (!record(value, ['next', 'placed'])) throw TypeError('Invalid device list.')
   const { next, placed } = value
-  if (
-    !positive(next) ||
-    !Array.isArray(placed) ||
-    !placed.length ||
-    placed.length > models.size + studioModulators.length
-  )
+  if (!positive(next) || !Array.isArray(placed) || !placed.length || placed.length > models.size)
     throw TypeError('Invalid device list.')
   const ids = new Set<number>()
   const keys = new Set<string>()
   const rows: Placement[] = []
   for (const item of placed) {
-    const fields = ['id', 'key', 'track']
-    if (!record(item, fields) && !record(item, [...fields, 'off']))
-      throw TypeError('Invalid device placement.')
-    const { id, key, track, off } = item
+    if (!record(item, ['id', 'key', 'track'])) throw TypeError('Invalid device placement.')
+    const { id, key, track } = item
     if (typeof key !== 'string') throw TypeError('Invalid device model.')
     const model = models.get(key)
-    const studio = studioModulator(key)
     if (
       !positive(id) ||
       id >= next ||
       ids.has(id) ||
-      (!studio && (!model || !placeable(rack, model.id))) ||
-      (Object.hasOwn(item, 'off') && (!studio || off !== true)) ||
+      !model ||
+      !rack[model.id] ||
       keys.has(key) ||
       typeof track !== 'number' ||
-      // A desk with no MIDI tracks still has the three apps. Channel 1
-      // fills the required file field without creating a track.
-      (!tracks.includes(track) && !(studio && !tracks.length && track === 1))
+      !tracks.includes(track)
     )
       throw TypeError('Invalid device placement.')
     ids.add(id)
     keys.add(key)
-    rows.push(Object.freeze({ id, key, track, ...(off === true && { off: true as const }) }))
+    rows.push(Object.freeze({ id, key, track }))
   }
   return Object.freeze({ next, placed: Object.freeze(rows) })
 }
@@ -111,8 +79,6 @@ const empty: DeviceList = Object.freeze({ next: 1, placed: Object.freeze([]) })
 /** One ordered list per project. Empty lists keep the counter in memory only. */
 export class DeviceOwners {
   private state = empty
-  private devices = empty.placed
-  private switches = empty.placed
   private visit = ++session
   private readonly local = new Map<string, number>()
   constructor(
@@ -120,24 +86,11 @@ export class DeviceOwners {
     private readonly change: () => void,
   ) {}
 
-  /** Only track devices participate in moves, windows and removal. */
   get placed() {
-    return this.devices
-  }
-  /** The player needs only the switches that are off. */
-  get resting() {
-    return this.switches
+    return this.state.placed
   }
   get saved(): DeviceList | undefined {
-    const { next, placed } = this.state
-    if (!placed.length) return
-    // Preserve old row order, ids and track numbers, even across removal
-    // and undo. Substitute a surviving channel only in the outgoing file.
-    const { midi } = this.project.tracks
-    const orphan = (row: Placement) => studioModulator(row.key) && !midi.includes(row.track)
-    if (!placed.some(orphan)) return this.state
-    const rows = placed.map(row => (orphan(row) ? Object.freeze({ ...row, track: midi[0] ?? 1 }) : row))
-    return Object.freeze({ next, placed: Object.freeze(rows) })
+    return this.placed.length ? this.state : undefined
   }
   find(key: string) {
     return this.placed.find(row => row.key === key)
@@ -176,19 +129,13 @@ export class DeviceOwners {
 
   private write(placed: readonly Placement[], next = this.state.next) {
     this.state = Object.freeze({ next, placed: Object.freeze(placed) })
-    this.devices = Object.freeze(placed.filter(row => models.has(row.key)))
-    this.switches = Object.freeze(placed.filter(row => row.off))
     this.change()
   }
 
-  /** Replacing the entire rack can remove a patch along with its device, or
-   * give a former pattern instrument a channel. */
+  /** Removing a patch also removes its track device. */
   retain(rack: Rack) {
-    const keep = this.state.placed.filter(({ key }) => {
-      const model = models.get(key)
-      return !model || placeable(rack, model.id)
-    })
-    if (keep.length !== this.state.placed.length) this.write(keep)
+    const keep = this.placed.filter(({ key }) => rack[models.get(key)!.id])
+    if (keep.length !== this.placed.length) this.write(keep)
   }
 
   place(key: string, track: number, enable?: () => void) {
@@ -203,20 +150,6 @@ export class DeviceOwners {
     if (!this.project.constellation[model.id]) throw RangeError('Missing device patch.')
     const row = Object.freeze({ id: previous?.id ?? next, key, track })
     this.write([...this.state.placed.filter(d => d.key !== key), row], previous ? next : next + 1)
-  }
-
-  /** Active routes need no placement, just as in a version 3 song. */
-  bypass(key: string, off: boolean) {
-    if (!studioModulator(key)) throw RangeError('Use the device power switch.')
-    const { placed, next } = this.state
-    const index = placed.findIndex(row => row.key === key)
-    const row = placed[index]
-    if (!!row?.off === off) return
-    if (!off) return this.write(placed.toSpliced(index, 1))
-    if (row) return this.write(placed.with(index, Object.freeze({ ...row, off: true as const })))
-    if (next === Number.MAX_SAFE_INTEGER) throw RangeError('No device numbers left.')
-    const track = this.project.tracks.midi[0] ?? 1
-    this.write([...placed, Object.freeze({ id: next, key, track, off: true as const })], next + 1)
   }
 
   /** Reorder only the positions of peers, leaving other tracks in place. */
@@ -241,7 +174,7 @@ export class DeviceOwners {
       const model = models.get(row.key)!
       if (visit !== this.visit || this.find(row.key) || !this.project.tracks.midi.includes(row.track))
         return false
-      if (!placeable(this.project.constellation, model.id)) return false
+      if (!this.project.constellation[model.id]) return false
       this.write(this.state.placed.toSpliced(index, 0, row))
       return true
     }

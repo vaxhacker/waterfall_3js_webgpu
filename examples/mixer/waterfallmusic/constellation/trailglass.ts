@@ -1,4 +1,3 @@
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { fourier, separate } from '@waterfallsim/sdk/audio/fourier'
 import { held, preparedSample, sampleDial, samplePitch } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
@@ -127,7 +126,6 @@ const global = [
   dial('attack', 'Fade in', 2, 240, 18, ' ms'),
 ]
 const dials: Dial[] = [
-  soundVersion,
   ...global,
   hidden('edit', 'Selected path', 1, 8, 1),
   hidden('solo', 'Solo path', 0, 8, 0),
@@ -253,7 +251,7 @@ export function grains(signal: Float32Array, out: Float32Array, scan: Scan, pitc
 
 /** Phase vocoder. Analyze a pair of local frames in one FFT. Even on a stationary
  * or reversing path the phase increment comes from one forward hop at the chosen pitch. */
-export function vocode(signal: Float32Array, out: Float32Array, scan: Scan, pitch: number, lock = false) {
+export function vocode(signal: Float32Array, out: Float32Array, scan: Scan, pitch: number) {
   const re = new Float64Array(size),
     im = new Float64Array(size)
   const pair = new Float32Array((half + 1) * 4)
@@ -279,15 +277,13 @@ export function vocode(signal: Float32Array, out: Float32Array, scan: Scan, pitc
       // synthesis frame and the local predecessor. Unit magnitude keeps the new envelope.
       let x = real[k]! * c + imag[k]! * d
       let y = imag[k]! * c - real[k]! * d
-      if (lock) {
-        // Neighbouring bins of a moving partial share its phase correction.
-        for (let i = Math.max(1, k - 1); i <= Math.min(half - 1, k + 1); i++) {
-          if (i === k) continue
-          const u = pair[i * 4 + 2]!,
-            v = pair[i * 4 + 3]!
-          x += real[i]! * u + imag[i]! * v
-          y += imag[i]! * u - real[i]! * v
-        }
+      // Neighbouring bins of a moving partial share its phase correction.
+      for (let i = Math.max(1, k - 1); i <= Math.min(half - 1, k + 1); i++) {
+        if (i === k) continue
+        const u = pair[i * 4 + 2]!,
+          v = pair[i * 4 + 3]!
+        x += real[i]! * u + imag[i]! * v
+        y += imag[i]! * u - real[i]! * v
       }
       const m = Math.sqrt(x * x + y * y)
       re[k] = re[size - k] = m > 1e-10 ? (a * x - b * y) / m : a
@@ -329,7 +325,6 @@ function makeReader(ctx: BaseAudioContext) {
     const slot = [n, motion.reverse, by].join('/')
     const key = [
       p.sourceCard,
-      p.soundVersion,
       length,
       pitch,
       motion.start,
@@ -343,7 +338,7 @@ function makeReader(ctx: BaseAudioContext) {
     const buffer = ctx.createBuffer(1, length, rate)
     const out = buffer.getChannelData(0)
     const scan = (t: number) => location(points, motion, t).x
-    if (mode) vocode(signal, out, scan, pitch, !!p.soundVersion)
+    if (mode) vocode(signal, out, scan, pitch)
     else grains(signal, out, scan, pitch, (width * rate) / 1000)
     cache.delete(slot)
     cache.set(slot, { key, buffer })
@@ -452,8 +447,8 @@ export function createTrailGlass(ctx: BaseAudioContext, output: AudioNode) {
     const heard = trails.filter(n => audible(p, n))
     let struck = heard.filter(n => p['key' + n] === key)
     // A key without a path of its own plays the first path at the pitch of that key, so that a
-    // melody sounds. 1.28 kept silent, and its songs still do.
-    if (!struck.length && p.soundVersion) struck = heard.slice(0, 1)
+    // melody sounds.
+    if (!struck.length) struck = heard.slice(0, 1)
     for (const n of struck) {
       const index = strikes[n - 1]!
       play(p, n, f, index, velocity, true, key - p['key' + n]!)

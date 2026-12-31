@@ -96,8 +96,7 @@ function unpack(p: Patch, keys: string[], base: number, word: number) {
 }
 const sceneKey = (scene: number, g: number) => 'bank' + scene + 'Word' + g
 const trackKey = (slot: number, g: number) => 'take' + slot + 'Word' + g
-// Keep the original scene registers at 0–24. The 48 additional words hold
-// the same three packed lane groups used by each noncentral gate position.
+// Each of the 16 alternate gate positions has three packed lane groups.
 const alternateWords = slots
   .filter(i => i !== 8)
   .flatMap(slot =>
@@ -146,9 +145,8 @@ function savedScene(p: Patch, to: number) {
       0,
     )
   }
-  // Empty legacy registers use -1. Zero means a live rotation of the
-  // center row, and 1 is an explicitly silent word.
-  for (const { key, stored } of sceneWords[to]!) out[stored] = (p[key] ?? -1) + 1
+  // As on the live grid, -1 rotates the center and zero is silence.
+  for (const { key, stored } of sceneWords[to]!) out[stored] = p[key]!
   return out
 }
 function recall(lib: LoopLibrary, p: Patch, index: number) {
@@ -172,11 +170,7 @@ function recall(lib: LoopLibrary, p: Patch, index: number) {
       word = Math.floor(word / (hi - lo + 1))
     }
   }
-  for (const { key, stored } of sceneWords[index]!) {
-    const word = p[stored] ?? -1
-    // Old scenes used the active alternate memories directly.
-    if (word >= 0) result[key] = word - 1
-  }
+  for (const { key, stored } of sceneWords[index]!) result[key] = p[stored]!
   for (const key of ['poly', 'trim', 'trackPlay', 'motionPlay']) result[key] = Number(!!result[key])
   result.smooth = clamp(result.smooth!, 0, 20)
   result.length = clamp(result.length!, 1, 16)
@@ -364,7 +358,7 @@ function parameters(lib: LoopLibrary) {
     main('blend', 'Gesture mix', 73),
     main('punch', 'Punch', 23),
     main('level', 'Output', 78),
-    ...sceneWords.flatMap(words => words.map(({ stored, label, size }) => dial(stored, label, -1, size, -1))),
+    ...sceneWords.flatMap(words => words.map(({ stored, label, size }) => dial(stored, label, -1, size - 1, -1))),
   ]
   return fields
 }

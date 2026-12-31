@@ -129,7 +129,7 @@ export type GeneratorState = {
   patches: Partial<Record<GeneratorId, Patch>>
 }
 export function phraseLength(state: GeneratorState) {
-  return state.active === 'junglegym' && state.patches.junglegym?.soundVersion ? junglegym.phrase : 0
+  return state.active === 'junglegym' ? junglegym.phrase : 0
 }
 export const generatorIds = Object.keys(generators) as GeneratorId[]
 export const generatorDefaults = (g: Generator): Patch => deviceDefaults(g)
@@ -150,8 +150,7 @@ export function checkedGenerator(state: GeneratorState): GeneratorState {
       throw TypeError('Unknown MIDI generator')
     patches[id] = readDevicePatch(generators[id]!, p)
   }
-  if (state.active === 'junglegym' && !patches.junglegym)
-    patches.junglegym = generatorDefaults(generators.junglegym!)
+  if (state.active) patches[state.active] ??= generatorDefaults(generators[state.active]!)
   return { active: state.active, patches, ...(state.layer === undefined ? {} : { layer: state.layer }) }
 }
 

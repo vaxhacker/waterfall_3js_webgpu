@@ -26,13 +26,13 @@ The page remembers these preferences in browser storage when available. They sta
 
 New songs start with zero MIDI and audio tracks. Use **+** in either mixer to add a track and **−** to remove the selected track and disconnect its routes. Main stays available. Removing a track leaves the other channel numbers unchanged. **Undo remove** brings back the last track you removed with its notes, devices and connections. Press it again for the one before. A track cannot come back once a new one takes its number or another song is loaded. External MIDI channels stay disarmed.
 
-SDK hosts can read `project.tracks.midi` and `project.tracks.audio` and listen for `tracks` events. `project.addMidiTrack()` and `project.addAudioTrack()` return stable channel and bus IDs. Pass those IDs to `project.routeAudio(channel, bus)`, `project.removeMidiTrack(channel)` or `project.removeAudioTrack(bus)`. `project.undoRemoveTrack()` restores the last one, named in `project.removedTrack`. It returns false and leaves the song alone when the track no longer fits, with the reason in `project.undoProblem`. `controls.invoke` and `controls.set` can add the channel you name. A mapped key, stick or MIDI control only works tracks that exist. The limits are 16 MIDI and 16 audio tracks. Songs saved before track membership was recorded reopen with all 31 audio strips and keep them. Only adding another is refused.
+SDK hosts can read `project.tracks.midi` and `project.tracks.audio` and listen for `tracks` events. `project.addMidiTrack()` and `project.addAudioTrack()` return stable channel and bus IDs. Pass those IDs to `project.routeAudio(channel, bus)`, `project.removeMidiTrack(channel)` or `project.removeAudioTrack(bus)`. `project.undoRemoveTrack()` restores the last one, named in `project.removedTrack`. It returns false and leaves the song alone when the track no longer fits, with the reason in `project.undoProblem`. `controls.invoke` and `controls.set` can add the channel you name. A mapped key, stick or MIDI control works only on tracks that exist. The limits are 16 MIDI and 16 audio tracks.
 
 `channelTitle(project, channel)` and `stripTitle(project, bus)` from `@waterfallmusic/sdk/channel-title` give the name each strip shows: the one the user typed, else what plays there, else MIDI 1 or Audio 1. Default names are never saved in a song. Click a name to change it. Clear it to return to the default.
 
 Edit a strip label in either mixer to name a channel. Press Enter or leave the field to save the name. Escape cancels the edit. Clear the field to restore the channel number.
 
-The shared Swing control ranges from 0 to 50 percent. Sixteenths alternate long and short. At eight steps per beat each half follows that same pulse. Triplets stay straight. Older songs can still load their PX-24 patterns. Legacy pattern swing never changes the transport.
+The shared Swing control ranges from 0 to 50 percent. Sixteenths alternate long and short. At eight steps per beat each half follows that same pulse. Triplets stay straight.
 
 ## Move around the song
 
@@ -54,9 +54,9 @@ Each MIDI channel has 17 note patterns, numbered 00–16. Songs start on 01. Lea
 - **Prepare a variation**. Select a destination and press Copy. The editor moves to the copy and turns Follow off. You can now edit the amber pattern while the mint pattern keeps playing. Press Launch to switch this channel at the current transport position. Turn Follow back on to see the running pattern again. Overwrite replaces the destination.
 - **Shape the steps**. Draw velocities or type exact MIDI values into Vel. Bar 3 with Shift 1 plays on bars 2, 5, 8 and so on. Shift 0 starts on the first bar. The combined cycle of all sounding step periods can span 16 bars. Periods of 2 and 3 make a six-bar loop. Incompatible edits are rejected before launch.
 - **Tune and time**. Pitch adds semitones to the pattern’s Base note. Transpose applies afterwards. Time multiplies the base duration in milliseconds. A base duration of zero uses Gate % of the swung step instead. N.Dly adds up to 499 ms per note to the channel’s 0–127 ms Delay. Delayed attacks that cross the end play on the next pass. Click a row heading to reset its visible cells. The triangle buttons rotate all note rows together.
-- **Save**. Song Files keeps the running slot, the other edited patterns and channel delay. A song from PX-24M opens on 01. The two parameter lanes, routing, generator, transpose and velocity scale stay with the channel across slot changes. Lanes toggles automation. Reset and Sync affect those lanes only. An unlayered generator replaces the MIDI notes. External MIDI still requires a separately armed output.
+- **Save**. Song Files keeps the running slot, the other edited patterns and channel delay. The two parameter lanes, routing, generator, transpose and velocity scale stay with the channel across slot changes. Lanes toggles automation. Reset and Sync affect those lanes only. An unlayered generator replaces the MIDI notes. External MIDI still requires a separately armed output.
 
-In the SDK, `sequence.selectChannel(n)` changes editor focus without editing the song. `sequence.selectedChannel` reads that selection. Existing v1 songs and scripts keep their stored source assignments and the `track` field. If a legacy source was routed elsewhere, the editor uses a source assigned to the selected channel or shows that none is assigned. The Music SDK exposes `sequence.notePattern(track, slot)`, `setNotePattern`, `copyPattern`, `rotatePattern` and `launch`. Pass an optional fourth slot argument to `setStep` to edit another pattern. Inactive edits emit `pattern-edit` without changing the scheduled performance. Use `barTime(seconds)` for one bar and `patternTime(seconds)` for the entire cycle. `Px24M` remains an alias of `Px24XXL`.
+In the SDK, `sequence.selectChannel(n)` changes editor focus without editing the song. `sequence.selectedChannel` reads that selection. Scripts can route a source to another channel. In that case, the editor uses a source assigned to the selected channel or shows that none is assigned. The Music SDK exposes `sequence.notePattern(track, slot)`, `setNotePattern`, `copyPattern`, `rotatePattern` and `launch`. Pass an optional fourth slot argument to `setStep` to edit another pattern. Inactive edits emit `pattern-edit` without changing the scheduled performance. Use `barTime(seconds)` for one bar and `patternTime(seconds)` for the entire cycle. `Px24M` remains an alias of `Px24XXL`.
 
 ### Reference
 
@@ -121,7 +121,7 @@ In the SDK, call `project.sampler.audition(pad)` to listen or `project.sampler.p
 
 ## Shape notes with MIDI Effects
 
-Select a channel in MIDI Mixer, press **Add device** and open **MIDI**. After transpose and velocity scaling, the note devices can filter a note range, bend the velocity response, adjust note length or shift timing in milliseconds. Bypass leaves the settings in place. Songs from older versions can have all of this in one **MIDI Effects** device. It stands at the start of the chain while a song uses it. MIDI Monitor, armed MIDI outputs, both note receivers, gate inputs and WAV export read that same event stream.
+Select a channel in MIDI Mixer, press **Add device** and open **MIDI**. After transpose and velocity scaling, the note devices can filter a note range, bend the velocity response, adjust note length or shift timing in milliseconds. Bypass leaves the settings in place. Scripts can also set these controls as one **MIDI Effects** device at the start of the chain with `sequence.setEffects`. MIDI Monitor, armed MIDI outputs, both note receivers, gate inputs and WAV export read that same event stream.
 
 ## Route a channel
 
@@ -164,7 +164,7 @@ Set **Audio To** on the source audio strip to Main, another strip or Sends Only.
 
 A new song has returns A and B. Use **+** and **−** beside **Returns** to have up to four. Press **Returns** to hide or show them. Click a name to change it. Each track has one send for every return.
 
-Press **Pre** or **Post** on a return to choose where all sends to it start. **Pre** uses the insert output before pan, mute and level. **Post** follows all three. **Post Pan** appears on A and B in older songs. It follows pan and mute, but not the level.
+Press **Pre** or **Post** on a return to choose where all sends to it start. **Pre** uses the insert output before pan, mute and level. **Post** follows all three. A and B can also use **Post Pan**, which follows pan and mute and leaves the send level independent of the track fader.
 
 **Audio To** on a return chooses Main, a track or **Sends Only**. A route that would feed back is disabled, and so is the send of a track that a return plays into. Returns can also send to each other and to themselves. These sends are off until you press the dial. A limiter keeps what comes back below −6 dBFS, and each lap takes at least 2.7 ms. Remove an enabled send with × in the signal chain of the return.
 
@@ -184,15 +184,11 @@ A host that passes its own clip deck to `<music-audio-print>` also gets clip out
 
 ### What a song keeps
 
-Version 3 songs preserve patterns, MIDI takes, channel names, instrument assignments, device chains, generators, Constellation slots, routes, monitoring taps, send modes, tuning and loop settings. Sampler audio, controller bindings and hardware permissions stay local.
+A song keeps the tempo, time signature, tuning and loop, every pattern slot, automation, MIDI takes and channel assignments. It also keeps track order and names, instrument inputs, device chains, generators, mixer settings, monitoring taps, returns, sends and clip destinations.
 
-Version 4 saves the order, track and permanent number of each placed Constellation pattern instrument or modulator without a MIDI input. Its patch, power, level and connections stay in `constellation`. Earlier builds that read up to version 3 cannot open version 4.
+Constellation slots keep their patches, power, level and connections. MIDI devices keep their channels. Instruments and modulators without a MIDI input keep their track, order and device number. LFO Studio, Sens0R and Octopus keep their routes and power independently of any track.
 
-LFO Studio, Sens0R and Octopus keep their routes in `settings`. Songs from 1.28 play those routes immediately. Version 4 keeps the original `devices` records for these apps, including `off` when their power is off. The track number in an app record has no effect on playback. Removing a track leaves the apps and their routes alone. With no records left, the song saves as version 3.
-
-Loading a version 1 or 2 song retains its original source connections. Keep the original if you still use an earlier build. Even a version 3 song saved here has a `soundVersion` field that WaterfallMusic 1.28 cannot read.
-
-WaterfallMusic drops PUREMOODS and BEAT DEVIL settings and their controller mappings. Both effects remain in WaterfallSim.
+Sampler audio, recorded audio, controller bindings and hardware permissions stay on the desk. Loading a song checks the entire file before replacing the current song. **Swap back** exchanges the two songs, including your latest edits.
 
 ## Write a part in Millrace
 
@@ -219,7 +215,7 @@ Choose a key, mode and octave. Close folds triads into a common register, Root u
 
 Every device opens in a window of its own with the button in its titlebar, and so does the whole chain. **Audio Mixer** shows the effects of a strip in the same chain. A device is open in one place at a time. **Apps** holds the mixers, song-wide modulation apps, tools and Constellation devices that play for the whole song.
 
-An instrument with its own pattern starts with Play, even on a track with no notes. Its sound follows the track’s volume, pan, mute, solo and **Audio To**. The track can still send its notes elsewhere. Pick the same instrument on another track to move it there. A pattern in an older song keeps its original output until you put it on a track.
+An instrument with its own pattern starts with Play, even on a track with no notes. Its sound follows the track’s volume, pan, mute, solo and **Audio To**. The track can still send its notes elsewhere. Pick the same instrument on another track to move it there.
 
 Three entries overlap. **Rain Radar**, **Jungle Gym** and **Note Water Motel** each have a track generator and a Constellation **Mini** with a built-in voice. Choose the generator to drive your own instrument or the Mini to hear its own sound. The 66 slots also include 14 Pluggo adaptations, among them **Falls Forever**, **Otter Space** and **Eddy Spaghetti**.
 
@@ -336,7 +332,7 @@ WaterfallMusic accepts controller input and can play speaker cues. It leaves the
 
 With the default keyboard bindings, K opens **KEYBINDINGZ**, M opens **Audio Mixer** and the 1 and 2 keys toggle mute on the corresponding MIDI channels once those tracks exist. The **Two hands** gamepad program controls pan and volume on those channels. **Crossfade** trades volume between them. Keyboard and controller transport bindings work with any window in front.
 
-When you reopen an older Music profile, recognized bindings for retired Duet controls are removed. Other assignments on the same input survive. If none remain, a factory binding can take their place where available. Use **Test** to check a reassigned key or button.
+Opening a Music profile removes recognized bindings for retired Duet controls. Other assignments on the same input survive. If none remain, a factory binding can take their place where available. Use **Test** to check a reassigned key or button.
 
 Choose MIDI in the device list and click Connect MIDI. The keyboard, gamepads and already saved assignments work without granting MIDI access. Use a supported browser on a secure origin or localhost if the browser restricts local file access. A device appears in the left column with an inferred icon. Change the icon or disable that input in its panel. Icons and the mapping between browser port IDs and logical slots are saved locally. Reconnecting to the same port restores the same slot. A browser assigning a new ID requires a new binding.
 
@@ -357,13 +353,12 @@ The KEYBINDINGZ adapter requests input only, with SysEx disabled. It handles not
 
 ## Use from another application
 
-### Upgrading from 1.28
+### Devices and sounds
 
-- Open devices with `desk.launcher.open(name)`. Use `desk.launcher.apps` for the names available to scripts and mappings. `desk.desktop.apps` now lists only independent windows.
-- For decoded rack samples, replace `pcm[i]` from `@waterfallmusic/sdk/devices/recordings` with `recording(i + 1).left` from `@waterfallmusic/sdk/devices/tape`. This gives normalized float samples at 32 kHz. The new `rackTakes` strings use a packed format.
-- In `@waterfallmusic/sdk/constellation/legowelt`, use `heldNames` in place of `reelNames`. Use `held(i)` to find the corresponding source after the eight synthesized voices.
-- `@waterfallmusic/sdk/take-editor` is gone with the panel it drew. Songs keep their takes and play them. `StepSequence` still reads, prints and clears them.
-- See [What a song keeps](#what-a-song-keeps) before saving over a 1.28 file.
+- Open devices with `desk.launcher.open(name)`. Use `desk.launcher.apps` for the names available to scripts and mappings. `desk.desktop.apps` lists independent windows.
+- Read decoded rack samples with `recording(i + 1).left` from `@waterfallmusic/sdk/devices/tape`. This gives normalized float samples at 32 kHz.
+- In `@waterfallmusic/sdk/constellation/legowelt`, use `heldNames` and `held(i)` to find a source after the eight synthesized voices.
+- `StepSequence` reads, prints and clears MIDI takes.
 
 ### Hosting a desk
 

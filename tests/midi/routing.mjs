@@ -44,7 +44,7 @@ function setup() {
     sequence, gateRouting: () => new Map(routes),
     destination: (_channel, id) => id,
     instruments: { connect: (strip, destination) => {
-      assert.equal(destination.gain, strip.gain)
+      if (destination) assert.equal(destination.gain, strip.gain)
       return strip.gain
     } },
   })
@@ -65,7 +65,7 @@ test('a seek and a delayed refill restore the active gate and clamp the last lap
   gates.close()
 })
 
-test('a live hold and a route change cancel stale attacks, and close restores native gain', () => {
+test('a live hold and a route change cancel stale attacks, and close resets gain and disconnects the source', () => {
   const { project, mixer, sequence, routes, Choir, Bells } = setup()
   const clock = { currentTime: 0 }
   const gates = new MidiGates(project, mixer, clock, 0, 0, 0.5)
@@ -213,7 +213,7 @@ test('the scheduled MIDI pan belongs to the source and leaves shared strip pan a
 })
 
 // Carry a constant voice through the nodes by the Web Audio channel rules.
-// Gates keep their schedule in parameter() and pass the voice at full level.
+// Each gain holds its last scheduled value. An untouched gain starts at unity.
 function levels() {
   const node = (channels, shape = ears => ears) => {
     const inputs = new Set()
@@ -224,13 +224,14 @@ function levels() {
       connect(to) { to.inputs.add(self); return to },
       disconnect() { for (const to of all) to.inputs.delete(self) },
       inputs,
-      read() {
+      read(time) {
         if (channels) return channels
-        const signals = [...inputs].map(input => input.read())
+        const signals = [...inputs].map(input => input.read(time))
         const width = self.channelCountMode === 'explicit' ? self.channelCount : Math.max(1, ...signals.map(s => s.length))
         const ears = Array.from({ length: width }, (_, ear) =>
           signals.reduce((sum, s) => sum + (s.length === 1 ? s[0] : s[ear]), 0))
-        return shape(ears)
+        const gain = self.gain.from(0).findLast(([at]) => at <= time)?.[1] ?? 1
+        return shape(ears).map(level => level * gain)
       },
     }
     all.push(self)
@@ -256,10 +257,13 @@ function levels() {
   return { context, voice: (...channels) => node(channels) }
 }
 
-test('a mono instrument on a MIDI channel fills both ears, except in songs from 1.28 and older', t => {
+test('a mono instrument on a MIDI channel fills both ears', t => {
   const project = desk(t)
   project.receive('Didgeridoo', 2)
   project.routeAudio(2, 'Falls')
+  project.sequence.clock(120, 16)
+  project.sequence.setChannel(2, { volume: 127 })
+  project.sequence.setStep(2, 2, { note: 60, velocity: 127, gate: 100 })
   const { context, voice } = levels()
   // Audio strips take stereo, so a mono voice fills both ears.
   const strip = () => Object.assign(context.createGain(), { channelCountMode: 'explicit' })
@@ -268,23 +272,21 @@ test('a mono instrument on a MIDI channel fills both ears, except in songs from 
   const mono = voice(1)
   mono.connect(taps.Didgeridoo)
   const gates = new MidiGates(project, { input: id => strips[id] }, context, 0)
-  const heard = (pan, version) => {
-    // Opening another song changes the version of a desk that is already wired.
-    project.soundVersion = version
+  const heard = pan => {
     project.sequence.setChannel(2, { pan })
+    // The second sixteenth at 120 BPM runs from 125 to 250 ms.
     gates.schedule()
-    return strips.Falls.read().map(level => Number(level.toFixed(9)))
+    assert.deepEqual(strips.Falls.read(.1), [0, 0], 'before the gate')
+    assert.deepEqual(strips.Falls.read(.26), [0, 0], 'after release')
+    return strips.Falls.read(.18).map(level => Number(level.toFixed(9)))
   }
-  const half = Number(Math.SQRT1_2.toFixed(9))
-  assert.equal(project.soundVersion, 1, 'A new song')
-  for (let i = 0; i < 2; i++) {
-    assert.deepEqual([64, 0, 127].map(pan => heard(pan, 1)), [[1, 1], [2, 0], [0, 2]])
-    assert.deepEqual([64, 0, 127].map(pan => heard(pan, 0)), [[half, half], [1, 0], [0, 1]])
-  }
-  assert.deepEqual(strips.Didgeridoo.read(), [0, 0])
-  // Stereo instruments pan alike in every song.
+  assert.deepEqual([64, 0, 127].map(heard), [[1, 1], [2, 0], [0, 2]])
+  assert.deepEqual(strips.Didgeridoo.read(.18), [0, 0])
+  // Stereo keeps its original balance at center.
   mono.disconnect()
   voice(1, .5).connect(taps.Didgeridoo)
-  for (const pan of [64, 0, 127, 30]) assert.deepEqual(heard(pan, 1), heard(pan, 0))
+  assert.deepEqual([64, 0, 127].map(heard), [[1, .5], [1.5, 0], [0, 1.5]])
+  const angle = 30 / 64 * Math.PI / 2
+  assert.deepEqual(heard(30), [1 + .5 * Math.cos(angle), .5 * Math.sin(angle)].map(v => Number(v.toFixed(9))))
   gates.close()
 })

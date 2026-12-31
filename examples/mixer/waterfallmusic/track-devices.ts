@@ -53,7 +53,6 @@ import { banksFor } from '@waterfallsim/studio/ui/app-banks'
 import { appInfo } from '@waterfallsim/studio/ui/app-info'
 import {
   instrumentIds,
-  instrumentOn,
   instruments,
   type InstrumentId,
   type InstrumentSpec,
@@ -304,8 +303,7 @@ const sampler = tagged<CatalogEntry>({
   scope: 'song',
 })
 
-// The rack that every track had before its parts became devices. Songs still
-// play through it. The catalog leaves it out, because the note tools replace it.
+// Scripts can set these controls together with sequence.setEffects().
 const noteRack: CatalogEntry = {
   key: 'midi-effects',
   title: 'MIDI Effects',
@@ -462,7 +460,6 @@ function chainSettings({ sequence }: MusicProject, channel: number, id: string):
   const device = deviceBank.get(id)!
   return settingsOf(
     entry,
-    // An older song can leave settings out. Those are the ones of the dials.
     () => ({ ...defaultsFor(device), ...sequence.chain(channel).patches?.[id] }),
     patch => sequence.editChain(channel, { configure: id, patch }),
     () => startFor(device),
@@ -605,9 +602,13 @@ export function studioApp(project: MusicProject, id: StudioModulator) {
     project,
     settings: studioSettings(project, id),
     get bypassed() {
-      return project.placements.resting.some(row => row.key === key)
+      return project.bypassedApps.includes(id)
     },
-    setBypassed: (off: boolean) => project.placements.bypass(key, off),
+    setBypassed(off: boolean) {
+      const apps = project.bypassedApps
+      if (apps.includes(id) !== off)
+        project.bypassedApps = off ? [...apps, id] : apps.filter(app => app !== id)
+    },
   }
 }
 
@@ -643,8 +644,8 @@ function undoable(project: MusicProject, tracks: readonly number[], edit: () => 
 }
 
 /** The tracks whose steps play on this channel. The first one is the source
- * that its editors open, so a new PX or generator goes there as well. In an
- * older song or from a script, a track can play its steps on another channel. */
+ * that its editors open, so a new PX or generator goes there as well. Scripts can
+ * route a track to another channel. */
 function lanes({ sequence }: MusicProject, channel: number) {
   const main = sequence.sourceOn(channel)
   return channelNumbers
@@ -674,7 +675,7 @@ export function sourceDevice(project: MusicProject, lane: number, generator = fa
  * One rule decides if PX-24XXL is there, and the song needs no new field for
  * it: PX is on the track unless a generator plays in its place and PX holds
  * nothing. Somebody who adds PX beside a generator sets the generator to
- * `layer`, which every 1.28 song can store. Steps that a generator replaced
+ * `layer`. Steps that a generator replaced
  * stay in the song, so PX then shows as bypassed.
  * A take or a monitored input can speak over both. That belongs to the track. */
 function pxState({ sequence }: MusicProject, lane: number) {
@@ -892,7 +893,7 @@ function chainRows(project: MusicProject, channel: number): TrackDevice[] {
     return needed.every(effect => works.includes(effect)) ? next : undefined
   }
   return order.map((id, index) => {
-    // Each guitar device has a switch of its own too. Older songs may have used it.
+    // Each guitar device has a switch of its own too.
     const power = guitarPower(id)
     const off = !!power && (chain.patches?.[id]?.[power] ?? 0) >= 0.5
     return row(channel, entries.get(chainKey(id))!, {
@@ -1083,8 +1084,7 @@ function studioRow(project: MusicProject, channel: number, id: InstrumentId): Tr
 export const stripThere = (project: MusicProject, bus: TrackId) => project.hasStrip(bus)
 const stripUid = (bus: TrackId, effect: RackEffect) => stripKey(bus + ':' + effect)
 
-/** The strips a track plays into. Only a song from before Audio To has more
- * than one: there, each instrument has a strip of its own. */
+/** With Audio To set to Instrument, each source keeps its own strip. */
 function stripsOf(project: MusicProject, channel: number): readonly Bus[] {
   const to = project.audioTo(channel)
   if (to === 'off') return []
@@ -1131,7 +1131,7 @@ function stripRows(project: MusicProject, bus: TrackId, channel = 0, shared: rea
       remove() {
         const { patch, back } = removeEffect(project.settings, bus, effect)
         const strip = project.trackId(bus)
-        // An older song can play into a strip that is not on the desk.
+        // An instrument can use its own strip outside the track list.
         const there = stripThere(project, bus)
         project.tune(patch, { keepClock: true })
         return () => {
@@ -1169,7 +1169,7 @@ export function stripDevices(project: MusicProject, bus: TrackId): readonly Trac
  *    everything above, and on the other tracks in `shared`.
  * 5. Modulators that watch the notes and add no sound.
  * An instrument stays an instrument here while it is bypassed.
- * The old MIDI Effects rack works between 1 and 2, in the songs that use it. */
+ * The MIDI Effects rack set by a script runs between 1 and 2. */
 export function trackDevices(project: MusicProject, channel: number): readonly TrackDevice[] {
   if (!project.tracks.midi.includes(channel)) return []
   const sources = sourcesOn(project, channel).flatMap(({ lane, px, generator }) => [
@@ -1359,42 +1359,21 @@ export function addDevice(project: MusicProject, channel: number, key: string): 
 
 // ── The rest of the song ────────────────────────────────────────────────
 
-/** The devices that play for the whole song: every one that cannot live on a
- * track with this engine, and those that could but play without one now. */
+/** The effects that play for the whole song. */
 export function songDevices(project: MusicProject): readonly SongDevice[] {
-  const rack = Object.entries(constellation).flatMap(([id, { kind }]) => {
+  return Object.keys(constellation).flatMap(id => {
     const entry = entries.get(rackKey(id))!
+    if (!entry.offTrack) return []
     const slot = project.constellation[id]
-    if (project.placements.find(entry.key)) return []
-    const loose = slot?.on && (kind === 'instrument' ? !slot.channel : !slot.patch.noteSource)
-    if (!entry.offTrack && !loose) return []
     return [
       {
         uid: entry.key,
         entry,
-        reason: entry.offTrack ?? 'It runs by itself until you add it to a track.',
+        reason: entry.offTrack,
         on: !!slot?.on,
         settings: rackSettings(project, id),
         setOn: (on: boolean) => editSlot(project, id, { on }),
       },
     ]
   })
-  // Songs from before the gates let every Studio sound play by itself.
-  const legacy = mixerBuses.flatMap(strip => {
-    const id = instrumentOn(strip.id)
-    const free = project.instruments.legacy && strip.id !== 'Wf33' && !project.channel(strip.id)
-    if (!id || !free || !sourceOn(project.settings, strip)) return []
-    const entry = entries.get(studioKey(id))!
-    return [
-      {
-        uid: entry.key,
-        entry,
-        reason: 'This older song plays it without a track.',
-        on: true,
-        settings: studioSettings(project, id),
-        setOn: (on: boolean) => project.tune(sourcePower(project.settings, strip, on, project)),
-      },
-    ]
-  })
-  return [...rack, ...legacy]
 }

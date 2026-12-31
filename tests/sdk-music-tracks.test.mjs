@@ -159,7 +159,7 @@ test('a chain lists the order the signal takes, and a move never changes the sou
   const { sequence } = project
   const n = project.addMidiTrack()
   notes(sequence, n)
-  // In the order of a song from before the picker.
+  // The SDK can interleave MIDI processors, instruments and audio effects.
   for (const id of ['spectraveil', 'pitch', 'amp', 'pulseforge', 'timing', 'cabinet', 'length'])
     sequence.editChain(n, { add: id })
   addDevice(project, n, 'wf33')
@@ -338,14 +338,11 @@ test('songDevices names everything that cannot live on a track, and why', t => {
     }
   }
 
-  // One that could be on a track but plays by itself is in sight too.
   for (const id of [...listening, 'cascade8']) {
-    project.setConstellation({ [id]: { ...fresh(id), on: true } })
-    const free = songDevices(project).find(d => d.entry.key === 'constellation:' + id)
-    assert.match(free.reason, /until you add it to a track/)
-    addDevice(project, n, free.entry.key)
-    assert.ok(!songDevices(project).some(d => d.uid === free.uid), id)
-    assert.ok(keys(project, n).includes(free.entry.key), id)
+    const key = 'constellation:' + id
+    addDevice(project, n, key)
+    assert.ok(!songDevices(project).some(d => d.uid === key), id)
+    assert.ok(keys(project, n).includes(key), id)
   }
 })
 
@@ -511,16 +508,11 @@ test('undoRemoveTrack restores every device of every track', t => {
   }
 })
 
-test('in a song from before the gates, a sound that leaves its track goes quiet', t => {
-  const { project, docs } = desk(t)
-  const song = JSON.parse(docs.save())
-  song.legacySources = true
-  song.clipOutputs = ['Field', 'Grains']
-  song.trackLayout = { midi: [1, 2], audio: mixerBuses.map(b => b.id) }
-  song.settings.audioBells = 33
-  docs.load(JSON.stringify(song))
+test('a sound that leaves its track goes quiet without editing its patch', t => {
+  const { project } = desk(t)
+  project.addMidiTrack()
+  project.tune({ audioBells: 33 })
   const free = () => songDevices(project).find(d => d.entry.key === 'studio:bells')
-  assert.equal(free().reason, 'This older song plays it without a track.')
   addDevice(project, 1, 'studio:bells')
   assert.equal(free(), undefined)
   assert.equal(project.settings.audioBells, 33)
@@ -706,7 +698,7 @@ test('returns and the Master have the same effects', t => {
   assert.deepEqual(stripDevices(project, 'Master'), [])
 })
 
-test('each older circuit goes into EQ+ and keeps its own knobs', t => {
+test('each vintage circuit goes into EQ+ and keeps its own knobs', t => {
   const { project } = desk(t)
   const n = project.addMidiTrack()
   addDevice(project, n, 'strip:EQ+:classic')
@@ -726,7 +718,7 @@ test('each older circuit goes into EQ+ and keeps its own knobs', t => {
   assert.deepEqual([eq().settings.read().lift, eq().bypassed], [9, true])
 })
 
-test('a rack from an older song stays as it is until somebody edits it', t => {
+test('an implicit Studio rack stays in place until somebody edits it', t => {
   const { project, docs } = desk(t)
   const n = project.addMidiTrack()
   const bus = project.addAudioTrack()
@@ -791,10 +783,10 @@ test('every WaterfallSim app that makes, shapes or moves sound is a device, or i
   ].sort())
 })
 
-// Audio 01 to 16, and one of the strips that only older songs use.
+// Audio 01 to 16, and one of the other instrument strips.
 const blank = new MusicProject()
 const slots = Array.from({ length: 16 }, (_, i) => blank.audioTo(i + 1))
-const older = Object.keys(blank.settings).map(key => /^audioMix(\w+)Mute$/.exec(key)?.[1])
+const extraStrip = Object.keys(blank.settings).map(key => /^audioMix(\w+)Mute$/.exec(key)?.[1])
   .find(id => id && !slots.includes(id))
 blank.close()
 /** A project with new MIDI channels and no audio channel. */
@@ -941,14 +933,14 @@ test('an opened song connects only what never had an instrument', t => {
 
 test('no song grows past 16 audio channels by itself', t => {
   const p = empty(t)
-  // An older song can hold others in place of the matching one.
-  for (const id of [...slots.slice(1), older]) p.routeStrip(id, 'sends')
+  // Strip routes can fill the desk without the matching strip.
+  for (const id of [...slots.slice(1), extraStrip]) p.routeStrip(id, 'sends')
   assert.equal(p.tracks.audio.length, 16)
   p.sequence.editChain(1, { add: 'glassfin' })
   assert.equal(p.audioTo(1), 'off')
   assert.equal(p.tracks.audio.length, 16)
   // Making room is no reason to connect something later.
-  p.removeAudioTrack(older)
+  p.removeAudioTrack(extraStrip)
   assert.equal(p.audioTo(1), 'off')
   assert.equal(p.tracks.audio.length, 15)
 })

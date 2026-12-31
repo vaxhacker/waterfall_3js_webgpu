@@ -5,7 +5,7 @@
  * no delay. Nothing here makes an object while it plays.
  */
 interface GateFrame {
-  soundVersion?: number
+  highQualityAudio?: number
   audioGateThreshold: number // dB
   audioGateFloor: number // dB, with −80 for silence
   audioGateAttack: number // ms
@@ -68,8 +68,8 @@ export function gateKernel(rate: number, initial: GateFrame) {
   }
   function scan(ear: Float32Array | undefined) {
     if (!ear) return
-    // New songs start from the first sample. The callback size is not lookahead.
-    const count = initial.soundVersion ? Math.min(1, ear.length) : ear.length
+    // High quality starts from the first sample. The callback size is not lookahead.
+    const count = initial.highQualityAudio ? Math.min(1, ear.length) : ear.length
     for (let i = 0; i < count; i++) {
       const sample = ear[i]!
       level = Math.max(level, cut ? listen(sample, 0) : Math.abs(sample))

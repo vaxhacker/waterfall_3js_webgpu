@@ -37,7 +37,7 @@ export function listeners(project: MusicProject, n: number, chain = project.sequ
 
 export function audioLabel(project: MusicProject, n: number) {
   const bus = project.audioTo(n)
-  return bus === 'source' ? 'Legacy output' : bus === 'off' ? 'No Output' : stripTitle(project, bus)
+  return bus === 'source' ? 'Instrument' : bus === 'off' ? 'No Output' : stripTitle(project, bus)
 }
 
 /** The peak of an audio strip on the same scale as its meter. */
@@ -242,7 +242,7 @@ function audioOutput(project: MusicProject, n: number, label: string, passing?: 
   const rows = (): DropRow[] => {
     const { audio } = project.tracks
     return [
-      ...(target === 'source' ? [{ id: 'source', label: 'Legacy output' }] : []),
+      ...(target === 'source' ? [{ id: 'source', label: 'Instrument' }] : []),
       { id: 'off', label: 'No Output' },
       ...audioRows(project).map(row => ({ ...row, level: audioLevel(project, row.id) })),
       {

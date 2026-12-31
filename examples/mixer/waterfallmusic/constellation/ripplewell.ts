@@ -397,15 +397,13 @@ export const device: Module = {
     ...Array.from({ length: 8 }, (_, i) => dial(`note${i}`, `Pitch ${i + 1}`, 0, intervals.length - 1, true)),
     {
       ...dial('steps', 'Amplitude steps', 0, 16),
-      legacyValue: 0,
       display: n => (n ? 2 * n + 1 + ' levels' : 'Off'),
     },
     {
       ...dial('peaks', 'Peak shape', -100, 100),
-      legacyValue: 0,
       display: n => (n ? Math.abs(n) + (n < 0 ? '% wide' : '% narrow') : 'Natural'),
     },
-    { ...dial('fm', 'B → A FM', 0, 100), legacyValue: 0, unit: '%' },
+    { ...dial('fm', 'B → A FM', 0, 100), unit: '%' },
   ],
   presets: [
     { name: 'Amber pools', patch: defaults },

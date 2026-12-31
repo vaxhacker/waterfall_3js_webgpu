@@ -357,6 +357,25 @@ test('a name opens the device on the selected track, then the only one there is'
   assert.ok(!desktop.apps.some(({ id }) => api.deviceNames.has(id)), 'No device has a second window')
 })
 
+test('the Headwater picker preview reads the song’s input name without adding a device', async t => {
+  const all = await desk(t)
+  const { project, music: { launcher }, deep, settle } = all
+  project.routeAudio(1, 'Wf33')
+  project.renameAudio(29, 'Lead')
+  const before = song(all)
+  await launcher.open('constellation-headwater')
+  await settle()
+  assert.equal(picker(all).chosen, 'constellation:headwater')
+  // The picker waits for keyboard navigation to settle before drawing a face.
+  await new Promise(done => setTimeout(done, 100))
+  await settle()
+  const [browser] = deep('music-device-browser')
+  const input = deep('music-dropdown', browser).find(menu => menu.label === 'Input strip')
+  assert.equal(input?.value, 'Wf33')
+  assert.equal(input.text, 'Lead')
+  assert.equal(song(all), before)
+})
+
 test('for a device on no track the picker opens at it and the song stays as it is', async t => {
   const all = await desk(t)
   const { music: { launcher }, desktop, settle, uids } = all
@@ -498,9 +517,9 @@ test('a desk refuses to start with a name nobody knows', t => {
   assert.throws(() => musicDesk(t, () => ({ initialApp: 'bogus' })), /Unknown desktop app/)
 })
 
-// ── The old MIDI Effects rack ────────────────────────────────────────────
+// ── The MIDI Effects rack ────────────────────────────────────────────
 
-test('the old MIDI Effects rack is a device at the start of the chain while a song uses it', async t => {
+test('sequence.setEffects puts the MIDI Effects rack at the start of the chain', async t => {
   const all = await desk(t)
   const { music: { launcher }, api, project, sequence, desktop, settle, deep, click, uids } = all
   const keys = () => plain(api.trackDevices(project, 1).map(({ entry }) => entry.key))
@@ -533,7 +552,7 @@ test('the old MIDI Effects rack is a device at the start of the chain while a so
   assert.deepEqual(uids(), ['1:midi-effects'])
 })
 
-test('a rack of an older song belongs to the pattern it changes', async t => {
+test('a MIDI Effects rack belongs to the pattern it changes', async t => {
   const { api, project, sequence, settle } = await desk(t, 2)
   sequence.setStep(2, 1, { note: 60, velocity: 100 })
   sequence.setTrack(2, { channel: 1 })
@@ -781,7 +800,7 @@ test('faces start with the connected modulation keys only', async t => {
 // ── Audio Mixer ──────────────────────────────────────────────────────────
 
 test('Audio Mixer uses the same chain, picker, titlebar and windows', async t => {
-  const { music, project, api, desktop, windows, settle, deep, click, uids } = await desk(t)
+  const { project, api, desktop, windows, settle, deep, click, uids } = await desk(t)
   const strip = project.addAudioTrack()
   project.routeAudio(1, strip)
   api.addDevice(project, 1, 'wf33')

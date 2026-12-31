@@ -1,4 +1,4 @@
-import { endLoop, soundVersion } from '@waterfallmusic/sdk/devices/types'
+import { endLoop } from '@waterfallmusic/sdk/devices/types'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { pad16Tune, stripFromTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Source } from '@waterfallmusic/sdk/devices/types'
@@ -372,7 +372,7 @@ function voice(
   let keyPitch = p.track && !select ? h.note - 60 : 0
   let cursor = 0
   const end = source.left.length - 1
-  const step = (((source.rate / f.rate) * f.root) / 440) * (p.soundVersion && p.source === 4 ? pad16Tune : 1)
+  const step = (((source.rate / f.rate) * f.root) / 440) * (p.source === 4 ? pad16Tune : 1)
   const limit = Math.max(1, end * 2)
   const speedFloor = Math.max(1, Math.round(f.rate * 0.002))
   for (let i = 0; i < duration; ) {
@@ -494,7 +494,7 @@ function render(p: Patch, f: AudioFrame) {
     voice(p, f, source, path, cycles, hit, p.trigger ? [] : notes, stop, left, right, draw)
   }
   output(p, f)
-  endLoop(p, f)
+  endLoop(f)
 }
 
 // Stereo peak envelope for the source strip. Only the immutable local reels are cached.
@@ -852,7 +852,7 @@ export const device: Device = {
   surface: '#113137',
   continuous: p => !p.trigger,
   start: { trigger: 0 },
-  dials: [...dials, soundVersion],
+  dials,
   presets,
   render,
   face,

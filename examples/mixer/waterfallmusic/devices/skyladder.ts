@@ -1,4 +1,4 @@
-import { inputNotes, noteLimit, soundVersion } from '@waterfallmusic/sdk/devices/types'
+import { inputNotes, noteLimit } from '@waterfallmusic/sdk/devices/types'
 import type { Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
 const patterns = [
@@ -420,8 +420,8 @@ export const device: Device = {
   surface: '#142744',
   accent: '#85dbfc',
   help: 'Play held notes in the chosen order. Latch toggles a key each time it arrives. Distance moves each extension by semitones or scale degrees. Zero passes keeps climbing until release. Gold markers show restarts.',
-  dials: [...dials, soundVersion],
-  wholeCycle: p => !!p.soundVersion,
+  dials,
+  wholeCycle: true,
   face,
   process: (values, score) => ({ notes: run(read(values), score).notes }),
   presets: [

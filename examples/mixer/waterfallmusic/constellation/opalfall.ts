@@ -1,4 +1,3 @@
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { fourier } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
@@ -174,8 +173,6 @@ export function opalKernel(
     goal: 0,
     ratio: 1,
     rate: 1,
-    drift: 0.5,
-    spin: 0.5,
     direct: shifter(rate, size * 2 - 4),
     repeat: shifter(rate, size * 2 - 4),
     left: 1,
@@ -289,7 +286,6 @@ export function opalKernel(
       v.feedback.fill(0)
       v.phase.fill(0)
       v.overlap.fill(0)
-      v.spin = v.drift = 0.5
       v.direct.reset()
       v.repeat.reset()
     }
@@ -415,17 +411,6 @@ export function opalKernel(
     for (let n = 0; n < size; n++) v.overlap[n] = v.overlap[n]! + (window[n]! * re[n]!) / (size * 1.5)
   }
 
-  // Complementary raised-cosine windows on two moving fractional read heads.
-  function read(buffer: Float32Array, delay: number) {
-    const x = (cursor + 2 * size - delay) % (2 * size),
-      i = Math.floor(x)
-    return buffer[i]! + (x - i) * (buffer[(i + 1) % (2 * size)]! - buffer[i]!)
-  }
-  function doppler(buffer: Float32Array, phase: number) {
-    const a = read(buffer, 2 + phase * (2 * size - 4))
-    const b = read(buffer, 2 + ((phase + 0.5) % 1) * (2 * size - 4))
-    return b + (a - b) * (0.5 - 0.5 * Math.cos(tau * phase))
-  }
   function process(
     left: Float32Array | undefined,
     right: Float32Array | undefined,
@@ -460,11 +445,7 @@ export function opalKernel(
         let voice: number
         if (p.algorithm && p.notes) voice = v.overlap[cursor % hop]!
         else if (v.ratio === 1) voice = source[(cursor + size) % (size * 2)]!
-        else if (p.soundVersion) voice = v.direct.tick(source, cursor, 1 - v.ratio)
-        else {
-          v.drift = (v.drift + 1 + (1 - v.ratio) / (2 * size - 4)) % 1
-          voice = doppler(source, v.drift)
-        }
+        else voice = v.direct.tick(source, cursor, 1 - v.ratio)
         v.level += (v.gate - v.level) * fade
         wheel[at] = limit(wheel[at]! + voice * v.level)
         v.feedback[cursor] = echo
@@ -472,10 +453,7 @@ export function opalKernel(
           let regenerated = echo,
             distance = cycle
           if (v.rate !== 1) {
-            v.spin = (v.spin + 1 + (1 - v.rate) / (2 * size - 4)) % 1
-            regenerated = p.soundVersion
-              ? v.repeat.tick(v.feedback, cursor, 1 - v.rate)
-              : doppler(v.feedback, v.spin)
+            regenerated = v.repeat.tick(v.feedback, cursor, 1 - v.rate)
             distance -= size
           }
           const to = (head + distance) % capacity
@@ -615,7 +593,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   }
 }
 
-const dials: Dial[] = [soundVersion]
+const dials: Dial[] = []
 function knob(
   key: string,
   label: string,

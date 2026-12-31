@@ -403,11 +403,10 @@ export const device: Module = {
     dial('take', 'Capture request', 0, 255, '', true),
     dial('empty', 'Clear memory', 0, 1, '', true),
     dial('mute', 'Muted bands', 0, 255, '', true),
-    { ...dial('spectrum', 'Spectral display', 0, 1, '', true), legacyValue: 1 },
+    dial('spectrum', 'Spectral display', 0, 1, '', true),
     {
       ...dial('decay', 'Frozen decay', 0, 10000, ' ms'),
       step: 100,
-      legacyValue: 0,
       display: value => (value ? value + ' ms' : 'Hold'),
     },
   ],

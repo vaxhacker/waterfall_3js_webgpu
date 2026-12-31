@@ -445,8 +445,8 @@ test('Delay circuits survive minification, keep the inactive ear empty and clear
   const inputs = Float32Array.from({ length: 128 }, (_, i) => Math.sin(i * .29) * .24)
   const zero = new Float32Array(128)
   const signatures = [new Set(), new Set()]
-  for (const soundVersion of [0, 1]) for (let audioEchoMachine = 0; audioEchoMachine <= 6; audioEchoMachine++) {
-    const frame = { ...initial, soundVersion, audioDubModel: 2, audioEchoMachine, audioEchoMode: 0,
+  for (const highQualityAudio of [0, 1]) for (let audioEchoMachine = 0; audioEchoMachine <= 6; audioEchoMachine++) {
+    const frame = { ...initial, highQualityAudio, audioDubModel: 2, audioEchoMachine, audioEchoMode: 0,
       audioEchoTime: 25, audioEchoAge: 37, audioEchoFlutter: 53, audioEchoPitch: 8 }
     const direct = m.echoKernel(rate, frame, m.echoTime, m.transport)
     const unit = worklet(m.dubSource, frame)
@@ -464,7 +464,7 @@ test('Delay circuits survive minification, keep the inactive ear empty and clear
       for (const y of left) energy += y * y
     }
     assert.ok(Number.isFinite(energy) && energy > .01)
-    signatures[soundVersion].add(energy.toFixed(5))
+    signatures[highQualityAudio].add(energy.toFixed(5))
     direct.reset()
     for (let n = 0; n < 28; n++) {
       direct.process(128 * n / rate, zero, zero, left, right)
@@ -507,9 +507,9 @@ test('Chorus clocks shorten free head times, obey sync and differentiate stereo 
   }
 })
 
-for (const soundVersion of [0, 1]) test(`Retuning mid-fade keeps version ${soundVersion} bounded and finishes on the latest circuit`, () => {
+for (const highQualityAudio of [0, 1]) test(`Retuning mid-fade keeps highQualityAudio=${highQualityAudio} bounded and finishes on the latest circuit`, () => {
   const rate = 44100
-  const frame = { ...initial, soundVersion, audioEchoTime: 25, audioEchoMode: 0, audioEchoFeedback: 108,
+  const frame = { ...initial, highQualityAudio, audioEchoTime: 25, audioEchoMode: 0, audioEchoFeedback: 108,
     audioEchoModel: 2, audioEchoAge: 100, audioEchoFlutter: 100, audioEchoDrive: 100 }
   const unit = m.echoKernel(rate, frame, m.echoTime, m.transport)
   const x = Float32Array.from({ length: 128 }, (_, i) => 9 * Math.sin(i * i * .025))
@@ -521,7 +521,7 @@ for (const soundVersion of [0, 1]) test(`Retuning mid-fade keeps version ${sound
     for (let j = 0; j < 128; j++) peak = Math.max(peak, Math.abs(a[j]), Math.abs(b[j]))
   }
   assert.ok(peak > .01 && peak <= 1, String(peak))
-  const last = { ...initial, soundVersion, audioEchoTime: 28, audioEchoMode: 0, audioEchoMachine: 6 }
+  const last = { ...initial, highQualityAudio, audioEchoTime: 28, audioEchoMode: 0, audioEchoMachine: 6 }
   unit.update(last)
   for (let i = 0; i < 500; i++) unit.process(i * 128 / rate, undefined, undefined, a, b)
   // At zero depth this must now sound exactly like a cold CE-2. All old
@@ -538,8 +538,8 @@ for (const soundVersion of [0, 1]) test(`Retuning mid-fade keeps version ${sound
 test('short chorus and detuned heads read the completed reel at small and large block sizes', () => {
   // At 8 kHz a fast CE-2 head can read 32 frames behind the cursor.
   // Compare a full worklet quantum against one smaller than that delay.
-  for (const soundVersion of [0, 1]) for (const rate of [8000, 32000]) for (const audioEchoMachine of [4, 5, 6]) {
-    const frame = { ...initial, soundVersion, audioEchoMachine, audioEchoMode: 0, audioEchoTime: 25,
+  for (const highQualityAudio of [0, 1]) for (const rate of [8000, 32000]) for (const audioEchoMachine of [4, 5, 6]) {
+    const frame = { ...initial, highQualityAudio, audioEchoMachine, audioEchoMode: 0, audioEchoTime: 25,
       audioEchoAge: 100, audioEchoPitch: 50, audioEchoStock: 1, audioEchoSaturation: 65 }
     const x = Float32Array.from({ length: rate / 4 }, (_, i) => .37 * Math.cos(i * .17))
     function pass(stride, audioEchoStock) {
@@ -591,8 +591,8 @@ test('Delay circuits reject folded fifths without muting the original note', () 
   for (let audioEchoMachine = 0; audioEchoMachine <= 6; audioEchoMachine++) {
     const frame = { ...initial, audioDubModel: 2, audioEchoMachine, audioEchoMode: 0,
       audioEchoTime: 28, audioEchoTreble: 16000, audioEchoDrive: 31 }
-    function pass(soundVersion) {
-      const unit = m.echoKernel(rate, { ...frame, soundVersion }, m.echoTime, m.transport)
+    function pass(highQualityAudio) {
+      const unit = m.echoKernel(rate, { ...frame, highQualityAudio }, m.echoTime, m.transport)
       const y = new Float32Array(x.length)
       unit.process(0, x, x, y, y.slice())
       return y
@@ -615,7 +615,7 @@ test('SPACEDUB compensates both filters on all heads and each trip through feedb
     const frame = { audioEchoMachine: 3, audioEchoTime: 50, audioEchoStock, audioEchoTreble: 16000 }
     for (const patch of [{ audioEchoMode: 10 }, { audioEchoMode: 0, audioEchoFeedback: 63 }]) {
       const old = render({ ...frame, ...patch }, .2, rate)
-      const now = render({ ...frame, ...patch, soundVersion: 1 }, .2, rate)
+      const now = render({ ...frame, ...patch, highQualityAudio: 1 }, .2, rate)
       for (const head of [1, 2, 3]) {
         const at = head * rate / 20
         assert.ok(Math.abs(peakAt(now, at) - peakAt(old, at)) <= 1, [rate, audioEchoStock, head].join('/'))
@@ -629,7 +629,7 @@ test('both spring returns keep the impulse aligned through the input and output 
   for (const audioEchoCoils of [0, 1]) {
     const patch = { audioEchoMode: 11, audioEchoSpring: 100, audioEchoCoils }
     const old = render(patch, .1, 48000)
-    const current = render({ ...patch, soundVersion: 1 }, .1, 48000)
+    const current = render({ ...patch, highQualityAudio: 1 }, .1, 48000)
     assert.ok(Math.abs(peak(current) - peak(old)) <= 1)
   }
 })

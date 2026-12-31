@@ -37,7 +37,7 @@ export interface Processor {
   trigger?(patch: Patch, frame: Frame, note: number, velocity: number, duration?: number): void
   noteOn?(patch: Patch, note: number, velocity: number, frame: Frame, duration?: number): void
   latch?(note: number, velocity: number): void
-  /** Take back every note of a channel that starts at or after `now`, and
+  /** Take back every key or pattern strike starting at or after `now`, and
    * nothing else. The host then sends those that still apply. Without this the
    * host stops the sources of a queued note itself, which is not enough where
    * notes share voices. */

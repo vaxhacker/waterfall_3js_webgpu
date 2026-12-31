@@ -11,7 +11,7 @@ import {
   type InstrumentSpec,
 } from '@waterfallsim/studio/ui/instrument-catalog'
 import { isField, settingLabel } from '@waterfallsim/studio/ui/catalog'
-import type { LoadedSong } from '@waterfallmusic/sdk/documents'
+import type { MusicSong } from '@waterfallmusic/sdk/documents'
 import { devices } from '@waterfallmusic/sdk/constellation/bank'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { generators } from '@waterfallmusic/sdk/generators/bank'
@@ -36,8 +36,7 @@ export function leadField(change: Change): SongField | undefined {
   for (const item of leaves(change)) {
     const [group, key] = item.path
     fallback ??= item
-    if (group === 'version' || group === 'soundVersion' || (group === 'settings' && key === 'lfoClock'))
-      continue
+    if (group === 'settings' && key === 'lfoClock') continue
     if (group === 'settings' && key && isField(key) && item.path.length === 2)
       return { path: item.path, before: item.before ?? defaults[key], after: item.after ?? defaults[key] }
     return item
@@ -54,8 +53,8 @@ function movement(a: readonly string[], b: readonly string[], bank: string, trac
 }
 
 export function songTitle(
-  previous: LoadedSong,
-  song: LoadedSong,
+  previous: MusicSong,
+  song: MusicSong,
   change: Change | undefined,
   opened: boolean,
   pads: boolean,
@@ -82,8 +81,8 @@ export function songTitle(
       ? named('Sampler · Pads', channel ? part(channel) : 'Sampler')
       : named('Audio print', 'Track ' + (print + 1))
   }
-  const a = previous.trackLayout!,
-    b = song.trackLayout!
+  const a = previous.trackLayout,
+    b = song.trackLayout
   const removed = first(a.midi, b.midi),
     added = first(b.midi, a.midi)
   if (removed) return named('Remove ' + part(removed), part(removed))
@@ -100,8 +99,8 @@ export function songTitle(
   // Adding an instrument can also add an audio destination, or set a program.
   for (const n of b.midi) {
     const i = n - 1,
-      left = previous.chains![i]!,
-      right = song.chains![i]!
+      left = previous.chains[i]!,
+      right = song.chains[i]!
     if (left !== right) {
       const moved = movement(left.order, right.order, 'chain:', part(n))
       if (moved) return moved
@@ -121,17 +120,17 @@ export function songTitle(
     const name = app ? instruments[app].title : bus === 'Wf33' ? 'WF-33' : bus
     return named((from && to ? 'Move ' : to ? 'Add ' : 'Remove ') + name, part((to || from)!))
   }
+  const app =
+    first(previous.bypassedApps, song.bypassedApps) ?? first(song.bypassedApps, previous.bypassedApps)
+  if (app) return named(instruments[app].title + ' · Power')
   if (previous.devices !== song.devices) {
     const left = previous.devices?.placed ?? [],
       right = song.devices?.placed ?? []
-    const row = right.find(
-      (d, i) => d.key !== left[i]?.key || d.track !== left[i]?.track || d.off !== left[i]?.off,
-    )
+    const row = right.find((d, i) => d.key !== left[i]?.key || d.track !== left[i]?.track)
     const gone = left.find(d => !right.some(other => other.key === d.key))
     if (gone) return named('Remove ' + device(gone.key), part(gone.track))
     if (row) {
       const old = left.find(d => d.key === row.key)
-      if (old && old.off !== row.off) return named(device(row.key) + ' · Power', part(row.track))
       return named((old ? 'Move ' : 'Add ') + device(row.key), part(row.track))
     }
   }
@@ -226,9 +225,7 @@ export function songTitle(
     const app = isField(key) && instrumentFor(key)
     if (app) {
       const spec: InstrumentSpec = instruments[app]
-      const track =
-        (spec.bus && song.inputs[spec.bus]) ||
-        song.devices?.placed.find(d => d.key === 'studio:' + app)?.track
+      const track = spec.bus && song.inputs[spec.bus]
       const control = label.startsWith(spec.title) ? label.slice(spec.title.length).trim() : label
       return named(spec.title + (control ? ' · ' + capital(control) : ''), track ? part(track) : 'Song')
     }

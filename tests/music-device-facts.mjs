@@ -134,7 +134,7 @@ export async function measureDevices(rate) {
   for (const id of Object.keys(api.midiDevices)) add('chain:' + id, ['needsNotes', 'sendsNotes'])
   const measure = measureChain(api, rate)
   for (const d of api.deviceBank.values())
-    // As somebody adds it. Older songs can start from the dials alone.
+    // As somebody adds it.
     add('chain:' + d.id, measure(d, api.startFor(d)), d.presets.map(({ name, patch }) => ({ name, facts: measure(d, api.patchFor(d, patch)) })))
   for (const [id, g] of Object.entries(api.generators)) {
     const initial = api.generatorDefaults(g)

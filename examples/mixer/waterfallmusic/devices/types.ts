@@ -13,37 +13,8 @@ export interface Dial {
   /** Stored state that the instrument face normally edits directly. */
   advanced?: boolean
   hidden?: boolean
-  /** Values the panel never offers. A saved one reads as the minimum, Off. */
+  /** Values the panel never offers. Raw edits map these to Off. */
   reserved?: readonly number[]
-}
-/** New patches opt in. Older songs restore the missing field through legacyValue. */
-export const soundVersion = {
-  key: 'soundVersion',
-  label: 'Sound version',
-  min: 0,
-  max: 1,
-  step: 1,
-  value: 1,
-  legacyValue: 0,
-  hidden: true,
-}
-/** Upgrade only version fields. The song reader still checks every authored dial. */
-export function restoreVersions(
-  state: { patches?: Partial<Record<string, Patch>> },
-  active: readonly string[],
-  lookup: (id: string) => { dials: readonly Dial[] } | undefined,
-) {
-  for (const id of new Set([...active, ...Object.keys(state.patches ?? {})])) {
-    const model = lookup(id)
-    if (!model?.dials.includes(soundVersion)) continue
-    if (!Object.hasOwn(state, 'patches')) state.patches = {}
-    const patches = state.patches!
-    if (!Object.hasOwn(patches, id)) {
-      patches[id] = Object.fromEntries(model.dials.map(d => [d.key, d.value]))
-      patches[id]!.soundVersion = soundVersion.legacyValue
-    } else if (!Object.hasOwn(patches[id]!, soundVersion.key))
-      patches[id]!.soundVersion = soundVersion.legacyValue
-  }
 }
 export function inputLevel(samples?: Float32Array) {
   if (!samples?.length) return 0
@@ -128,8 +99,8 @@ export interface AudioFrame extends Score {
   sources: readonly Source[]
 }
 /** A restarting instrument has no tail buffer. Ease only the end of a looping pass. */
-export function endLoop(p: Patch, frame: AudioFrame) {
-  if (!frame.loop || !p.soundVersion) return
+export function endLoop(frame: AudioFrame) {
+  if (!frame.loop) return
   const count = Math.min(frame.left.length, Math.round(frame.rate * 0.002))
   for (let i = 0; i < count; i++) {
     const u = i / count
@@ -158,7 +129,7 @@ export interface Device {
   id: string
   title: string
   kind: 'generator' | 'transform' | 'instrument' | 'effect' | 'monitor'
-  wholeCycle?: (patch: Patch) => boolean
+  wholeCycle?: boolean
   /** A continuous instrument may sound without incoming notes. */
   continuous?: (patch: Patch) => boolean
   help: string
@@ -170,13 +141,12 @@ export interface Device {
   viewKey?: string
   dials: Dial[]
   presets: { name: string; patch: Patch }[]
-  /** What a newly added device differs in from the dial defaults. The defaults
-   * stay as they are, because older songs may leave them out. */
+  /** Settings applied on add and reset, relative to the dial defaults. */
   start?: Patch
   process?: (patch: Patch, score: Score) => { notes: Hit[]; controls?: Control[] }
   /** Write the full stereo result into frame.left and frame.right. */
   render?: (patch: Patch, frame: AudioFrame) => void
   /** Notes can outlast the pass. The render also fills frame.opening. */
-  rings?: boolean | ((patch: Patch) => boolean)
+  rings?: boolean
   face: (state: Face) => TemplateResult
 }

@@ -106,10 +106,10 @@ test('UNDERTOW emits a standalone minified worklet and tracks the master gain', 
   const ref = render(base, a)[0]
   assert.ok(peak(difference(out[0], ref.map(x => x * .5))) < 1e-6)
   assert.ok(peak(difference(ref, render(clean, a)[0])) > .01)
-  for (const soundVersion of [1, 0]) {
-    const frame = { ...base, soundVersion }
-    node.port.onmessage({ data: frame })
-    assert.ok(node.process([[a]], [out]))
+  for (const highQualityAudio of [1, 0]) {
+    const frame = { ...base, highQualityAudio }
+    const unit = new Processor({ processorOptions: frame })
+    assert.ok(unit.process([[a]], [out]))
     assert.deepEqual(out, render(frame, a))
   }
   node.port.onmessage({ data: 'close' })
@@ -192,7 +192,7 @@ test('UNDERTOW changes from Clean to drive without suddenly engaging the DC filt
   assert.ok(jump < .01, 'Largest step ' + jump)
 })
 
-test('UNDERTOW keeps the high shaper harmonics out of the passband in new songs', () => {
+test('UNDERTOW keeps the high shaper harmonics out of the passband at high quality', () => {
   // Whole cycles over 100 ms. The small detuning separates different
   // harmonics which would otherwise fold into the same bin.
   function level(y, hz) {
@@ -210,15 +210,15 @@ test('UNDERTOW keeps the high shaper harmonics out of the passband in new songs'
     for (const [name, patch] of Object.entries(m.undertowPresets)) {
       const s = { ...base, ...patch }
       const [before] = render(s, x)
-      const [after] = render({ ...s, soundVersion: 1 }, x, x, 73)
+      const [after] = render({ ...s, highQualityAudio: 1 }, x, x, 73)
       assert.ok(level(after, fold) < .9 * .003, `${name} folded to ${fold}`)
       assert.ok(Math.abs(level(before, hz) - level(after, hz)) < .025, `${name} level`)
     }
   }
   const x = tone(1000, 9600, .126)
   const [old] = render(base, x)
-  assert.deepEqual(render({ ...base, soundVersion: 0 }, x)[0], old)
-  const [now] = render({ ...base, soundVersion: 1 }, x)
+  assert.deepEqual(render({ ...base, highQualityAudio: 0 }, x)[0], old)
+  const [now] = render({ ...base, highQualityAudio: 1 }, x)
   assert.ok(level(now, 3000) > .002)
   assert.ok(Math.abs(level(now, 3000) / level(old, 3000) - 1) < .01)
 })

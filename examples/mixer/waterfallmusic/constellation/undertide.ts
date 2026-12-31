@@ -1,4 +1,3 @@
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import type { Dial, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
 
 export const reels = ['Chime', 'Reed', 'Rain', 'Wire', 'Hollow', 'Glass']
@@ -10,7 +9,7 @@ const tau = 2 * Math.PI
 
 // Six short original recordings synthesized in cycle space. There is no reference
 // frequency stored here. Reading a tape at the clock's root sets the pitch.
-function makeTape(source: number, continuous: boolean) {
+function makeTape(source: number) {
   const tape = new Float32Array(samples)
   let noise = 817 + source
   for (let i = 0; i < samples; i++) {
@@ -42,18 +41,16 @@ function makeTape(source: number, continuous: boolean) {
         y = 0.38 * s + 0.35 * Math.sin(3 * a + 2 * Math.cos(a / 16)) + 0.22 * Math.sin(4.5 * a)
     }
     // Each tape already spans an integral number of oscillator cycles.
-    const boundary = continuous ? 1 : Math.min(1, (samples - i) / 96, i / 96)
-    tape[i] = Math.max(-1, Math.min(1, y)) * boundary
+    tape[i] = Math.max(-1, Math.min(1, y))
   }
   return tape
 }
 
 // Generated lazily for the scope and voice kernel. No transport or patch state is shared.
 const tapes = new Map<number, Float32Array>()
-function tapeFor(source: number, continuous = false) {
-  const key = continuous ? source + reels.length : source
-  if (!tapes.has(key)) tapes.set(key, makeTape(source, continuous))
-  return tapes.get(key)!
+function tapeFor(source: number) {
+  if (!tapes.has(source)) tapes.set(source, makeTape(source))
+  return tapes.get(source)!
 }
 
 export function contour(source: number) {
@@ -138,7 +135,7 @@ const create: NonNullable<Module['create']> = (ctx, output) => {
     pulse(p, { step, time, seconds, root }) {
       const { state, age } = position(p, step)
       const kind = p[`reel${state}`]!
-      const tape = tapeFor(kind, !!p.soundVersion)
+      const tape = tapeFor(kind)
       const offset = (p[`cut${state}`]! * samples) / 100
       const speed = 256 * root * 2 ** (p[`pitch${state}`]! / 12)
       const mode = p[`mode${state}`]!
@@ -243,7 +240,6 @@ export const device: Module = {
   tone: ['grain', 'fade', 'echo'],
   help: 'Weighted transitions between tape slices create shifting phrases with an eight-step memory.',
   dials: [
-    soundVersion,
     { key: 'count', label: 'States', min: 2, max: 16, step: 1, value: 8 },
     {
       key: 'trigger',

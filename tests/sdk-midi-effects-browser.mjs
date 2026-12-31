@@ -1,4 +1,4 @@
-import { picked, pickOption } from './music-dropdown.mjs'
+import { picked } from './music-dropdown.mjs'
 import { play, plays, routeMenu } from './sdk-music-routes.mjs'
 import { closeDevice, deviceWindow, emptyTrackChecks, fillTracks, openDevice } from './sdk-music-tracks.mjs'
 import { returnChecks } from './sdk-music-returns-ui.mjs'
@@ -37,7 +37,7 @@ export async function midiEffectsChecks(page) {
   const original = await snapshot()
   const dry = await wire()
   const revision = () => page.evaluate(() => window.waterfallMusic.sequence.version)
-  // Older songs carry this rack. It is on the track while it changes something.
+  // Scripts can set this rack. It is on the track while it changes something.
   await page.evaluate(() => window.waterfallMusic.sequence.setEffects(16,{offsetMs:5}))
   const beforeOpen = await revision()
   await open()
@@ -135,19 +135,8 @@ export async function channelChainChecks(page) {
     sequence.clock(120,4)
     sequence.setStep(1,1,{note:63,velocity:96})
     const save=documents.save()
-    const old=JSON.parse(save)
-    old.version=1
-    old.samplerChannel=10
-    // Version 1 had none of these.
-    for (const key of ['sendModes','returns','submix','stripFeeds']) delete old[key]
-    delete old.routing
-    delete old.legacySources
-    delete old.clipOutputs
-    delete old.audioTo
-    delete old.chains
-    documents.load(JSON.stringify(old))
-    const legacy=project.audioTo(1)==='source'&&!sequence.chain(1).order.length
-    documents.revert()
+    project.routeAudio(1,'Falls')
+    documents.load(save)
     const restored=documents.save()===save
     const order=sequence.chain(1).order
     const notes=sequence.messages().filter(e=>e.bytes[0]===144).map(e=>e.bytes[1])
@@ -168,9 +157,9 @@ export async function channelChainChecks(page) {
     project.receive('Rings',0)
     const before=transport.midi.describe().armed
     controls.devices.midi.enqueue(1,[144,36,120])
-    return {legacy,restored,order,notes,active,silent,redirected,shared,before}
+    return {restored,order,notes,active,silent,redirected,shared,before}
   })
-  assert.ok(result.legacy&&result.restored&&result.active>0&&result.silent===0&&result.redirected>0&&result.shared>0)
+  assert.ok(result.restored&&result.active>0&&result.silent===0&&result.redirected>0&&result.shared>0)
   assert.deepEqual(result.order,['range','pitch'])
   assert.deepEqual(result.notes,[64])
   assert.deepEqual(result.before,[])
@@ -218,7 +207,7 @@ export async function stripRoutingChecks(page) {
   const outputs = page.locator('sound-mixer')
   await outputs.waitFor()
   const strips = outputs.locator('.generators mix-strip')
-  assert.equal(await strips.count(),31)
+  assert.equal(await strips.count(),16)
   assert.equal(await outputs.evaluate(mixer => mixer.haptics),false)
   assert.ok(await strips.evaluateAll(list => list.every(strip => strip.haptics === false)))
   const chainStrip = outputs.locator('mix-strip#strip')
@@ -226,23 +215,23 @@ export async function stripRoutingChecks(page) {
   assert.equal(await chainStrip.evaluate(strip => strip.haptics),false)
   assert.equal(await chainStrip.locator('haptic-send').count(),0)
   assert.equal(await outputs.locator('haptic-strip, haptic-send, haptic-chain, [data-channel="H"]').count(),0)
-  assert.equal(await strips.locator('.sends pad-dial.send-A').count(),31)
-  assert.equal(await strips.locator('.sends pad-dial.send-B').count(),31)
+  assert.equal(await strips.locator('.sends pad-dial.send-A').count(),16)
+  assert.equal(await strips.locator('.sends pad-dial.send-B').count(),16)
   assert.equal(await outputs.locator('mix-strip[track="TapeA"], mix-strip[track="TapeB"]').count(),2)
   const returns = outputs.locator('.console > .channels')
   const returnB = await returns.locator('mix-strip[track="TapeB"]').boundingBox()
   const master = await outputs.locator('.console > mix-strip[track="Master"]').boundingBox()
   if (await returns.evaluate(el => getComputedStyle(el).display === 'grid'))
     assert.ok(Math.abs(master.x - returnB.x - returnB.width) < 2, 'Return B sits next to Master')
-  assert.equal(await strips.locator('mixer-channel-name').count(),31)
-  assert.equal(await strips.locator('mixer-channel-monitor button:disabled').count(),31 * 3)
-  assert.equal(await strips.getByRole('combobox',{name:/ Audio From$/}).count(),31)
-  assert.equal(await strips.getByRole('combobox',{name:/ Audio To$/}).count(),31)
+  assert.equal(await strips.locator('mixer-channel-name').count(),16)
+  assert.equal(await strips.locator('mixer-channel-monitor button:disabled').count(),16 * 3)
+  assert.equal(await strips.getByRole('combobox',{name:/ Audio From$/}).count(),16)
+  assert.equal(await strips.getByRole('combobox',{name:/ Audio To$/}).count(),16)
   assert.equal(await strips.locator('select').count(),0)
-  assert.equal(await outputs.locator('.track-controls').innerText().then(text => text.includes('31/16')),true)
+  assert.equal(await outputs.locator('.track-controls').innerText().then(text => text.includes('16/16')),true)
   assert.ok(await outputs.getByRole('button',{name:'Add audio track',exact:true}).isDisabled())
-  assert.equal(await strips.locator('button[aria-label$=" Monitor Off"][aria-pressed=true]').count(),31)
-  assert.deepEqual(await strips.evaluateAll(list => list.map(el=>el.audioStrip.input)),Array(31).fill(''))
+  assert.equal(await strips.locator('button[aria-label$=" Monitor Off"][aria-pressed=true]').count(),16)
+  assert.deepEqual(await strips.evaluateAll(list => list.map(el=>el.audioStrip.input)),Array(16).fill(''))
   assert.equal(await outputs.locator('sound-studio,[data-device="Source"]').count(),0)
   assert.equal(await outputs.locator('rack-add').count(),0)
   assert.equal(await outputs.locator('music-add-device').count(),1,'The same picker as on a track')

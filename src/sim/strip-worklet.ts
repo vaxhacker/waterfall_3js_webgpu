@@ -52,27 +52,19 @@ declare class AudioWorkletProcessor { readonly port: MessagePort }
 declare function registerProcessor(name: string, processor: new (options: { processorOptions: object }) => AudioWorkletProcessor): void
 
 function register(name: string, channel: typeof workletInput, make: (rate: number, first: object) => StripKernel<object>) {
-  type Frame = { soundVersion?: number }
   class Strip extends AudioWorkletProcessor {
-    private dsp: StripKernel<object>
-    private version: number
+    private readonly dsp: StripKernel<object>
     private readonly left = channel()
     private readonly right = channel()
     private open = true
     constructor({ processorOptions }: { processorOptions: object }) {
       super()
-      this.version = (processorOptions as Frame).soundVersion ?? 0
       this.dsp = make(sampleRate, processorOptions)
-      this.port.onmessage = ({ data }: MessageEvent<'close' | 'read' | Frame>) => {
+      this.port.onmessage = ({ data }: MessageEvent<'close' | 'read' | object>) => {
         if (data === 'close') this.open = false
         else if (data === 'read') {
           const valves = this.dsp.valves
           this.port.postMessage(valves ? { values: this.dsp.meter, valves } : this.dsp.meter)
-        } else if (data.soundVersion !== undefined && this.version !== data.soundVersion) {
-          // A new song can reuse the strip but require a different internal
-          // sample rate. Only full frames carry a change of version.
-          this.version = data.soundVersion
-          this.dsp = make(sampleRate, data)
         } else this.dsp.update(data)
       }
     }
