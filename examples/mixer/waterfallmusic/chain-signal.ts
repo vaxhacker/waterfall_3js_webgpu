@@ -2,6 +2,7 @@ import { busAudible } from '@waterfallsim/studio/scene/mixer'
 import { generators } from '@waterfallmusic/sdk/generators/bank'
 import { defaultsFor, deviceBank, processDevice } from '@waterfallmusic/sdk/devices/bank'
 import { isBasic, midiDevices } from '@waterfallmusic/sdk/midi-effects'
+import { devicesOn, isSource, laneOf } from '@waterfallmusic/sdk/chain-place'
 import { listeners } from '@waterfallmusic/sdk/midi-routing'
 import { channelHeading, stripHeading } from '@waterfallmusic/sdk/channel-title'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -16,6 +17,8 @@ export interface NoteSource {
   /** The track that shows it, and its device there. Absent when no editor can reach it. */
   readonly channel?: number
   readonly key?: string
+  /** The PX track behind it, when that is not `channel` itself. */
+  readonly lane?: number
 }
 
 const px = (n: number) => 'PX ' + String(n).padStart(2, '0')
@@ -38,9 +41,9 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
     const home = sequence.track(t).channel
     const live = feed && sequence.monitoring(t)
     if ((live && feed.onStrip ? t : home) !== n && !sequence.layerChannels(t).includes(n)) continue
-    // A rerouted pattern may have no channel that opens it.
-    const channel = [n, home].find(c => sequence.sourceOn(c) === t)
-    const at = (key: string) => (channel === undefined ? {} : { channel, key })
+    // Its devices stand on the track it plays, if that is on the desk.
+    const shown = project.tracks.midi.includes(home)
+    const at = (key: string) => (shown ? { channel: home, key, ...(home === t ? {} : { lane: t }) } : {})
     if (live) {
       if (feed.stage.startsWith('channel')) add(other(feed.source))
       else add({ kind: 'track', title: px(feed.source), channel: feed.source })
@@ -73,6 +76,15 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
       add({ kind: 'device', title: device.title, channel: n, key: 'chain:' + id })
   }
   return found.size ? [...found.values()] : idle
+}
+
+/** The device behind a source, on the track that shows it. A take, another track
+ * and a pattern that is not on the desk have none. */
+export function sourceDevice(project: MusicProject, { channel, key, lane = channel }: NoteSource) {
+  if (channel === undefined || key === undefined) return
+  return devicesOn(project, channel).find(
+    device => device.entry.key === key && (!isSource(device) || laneOf(device) === lane),
+  )
 }
 
 /** Why a playing track makes no sound, or nothing when the engine's own data

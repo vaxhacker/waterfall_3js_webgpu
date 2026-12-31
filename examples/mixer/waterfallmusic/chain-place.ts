@@ -55,16 +55,6 @@ export function parseKey(key: string) {
   const cut = key.indexOf(':')
   return cut < 0 ? { bank: key, id: '' } : { bank: key.slice(0, cut), id: key.slice(cut + 1) }
 }
-/** The window that a device had before it could go on a track. Songs, scripts and
- * the public commands still know it by this name. */
-export function deviceApp(key: string) {
-  const { bank, id } = parseKey(key)
-  if (bank === 'px') return 'steps'
-  if (bank === 'chain') return 'midi-effects'
-  if (bank === 'generator') return 'generate-' + id
-  if (bank === 'constellation') return 'constellation-' + id
-  return bank === 'studio' ? id : bank
-}
 /** Steps or a generator: what writes the notes of a PX track. */
 export function isSource({ entry }: TrackDevice) {
   const { bank } = parseKey(entry.key)

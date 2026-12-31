@@ -9,7 +9,7 @@ const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'u
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const { outputFiles } = await build({
   stdin: {
-    contents: ['chain-place', 'chain-signal', 'channel-title', 'controllers', 'documents', 'gates', 'midi-meter', 'midi-output', 'project', 'receiver', 'sampler', 'script', 'devices/stereo-pan', 'devices/audio', 'track-devices', 'transport']
+    contents: ['chain-place', 'chain-signal', 'channel-title', 'controllers', 'device-launcher', 'documents', 'gates', 'midi-meter', 'midi-output', 'project', 'receiver', 'sampler', 'script', 'devices/stereo-pan', 'devices/audio', 'track-devices', 'transport']
       .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
       .concat(
         "export { MidiInputs } from '@waterfallsim/studio/controls/midi-input'",
@@ -33,7 +33,7 @@ const { outputFiles } = await build({
 export const {
   StepSequence, MusicProject, MusicTransport, MusicDocuments, MidiSampler, Wf33Receiver,
   createMusicControllers, MidiGates, gateEnvelope, MidiInputs, MidiOutput, MusicScript, midiPan, panGains,
-  renderDevices, catalog, trackDevices, addDevice, noteSources, silence, ChainLevels, deviceApp, devicesOn, placeExists,
+  renderDevices, catalog, trackDevices, addDevice, noteSources, silence, ChainLevels, deviceNames, devicesOn, placeExists,
   placeLabel, laneOf, stripOf, songDevices, stripDevices, addStripDevice, addableDevices, deviceBank,
   generators, constellation, fresh, mixerBuses, availableEffects, vintageUnits, appDirectory, findDevices,
   indexDevices, synonyms,

@@ -122,8 +122,10 @@ export class EffectRack {
     sampleRate: number | undefined
     reader: MeterReader | undefined
     fed?: readonly Bus[] | undefined
+    /** Only the strip. The host names it and adds the effects. */
+    bare?: boolean
   }) {
-    const expanded = !this.collapsedStrips.has(track)
+    const expanded = options.bare || !this.collapsedStrips.has(track)
     const info = this.stripInfo?.(track)
     const name = info?.name ?? trackName(track)
     const toggle = () => {
@@ -131,7 +133,7 @@ export class EffectRack {
       else this.collapsedStrips.delete(track)
       this.host.requestUpdate()
     }
-    return html`<div class="channel-heading" title="Fixed channel strip and Tone. Add effects below in playback order.">
+    const heading = () => html`<div class="channel-heading" title="Fixed channel strip and Tone. Add effects below in playback order.">
       <div class="channel-name">
         <button type="button" aria-controls="strip" aria-expanded=${expanded} @click=${toggle}>
           <span aria-hidden="true">${expanded ? '▾' : '▸'}</span>
@@ -142,7 +144,8 @@ export class EffectRack {
           .reader=${options.enabled && !options.paused ? options.reader : undefined}></stereo-meter>
       </div>
       ${this.add(track)}
-    </div>
+    </div>`
+    return html`${options.bare ? nothing : heading()}
     <mix-strip .audioStrip=${info} .fed=${options.fed} .haptics=${options.haptics} horizontal id="strip" role="group" aria-label=${name + ' channel controls'}
       .localRoutes=${options.localRoutes} .pins=${options.localRoutes ? this.host.pins : undefined}
       .scene=${options.scene} .sampleRate=${options.sampleRate}

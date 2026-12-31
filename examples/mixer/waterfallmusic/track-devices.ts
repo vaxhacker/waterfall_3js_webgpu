@@ -1,5 +1,5 @@
 import type { Slot } from '@waterfallmusic/sdk/constellation/bank'
-import type { MusicProject } from '@waterfallmusic/sdk/project'
+import type { MusicProject, MusicTracks } from '@waterfallmusic/sdk/project'
 import type { Device, Patch } from '@waterfallmusic/sdk/devices/types'
 import { devices as constellation, fresh } from '@waterfallmusic/sdk/constellation/bank'
 import {
@@ -17,7 +17,14 @@ import {
 } from '@waterfallmusic/sdk/device-tags'
 import { defaultsFor, deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'
 import { generators } from '@waterfallmusic/sdk/generators/bank'
-import { isBasic, midiDevices, type BasicDevice } from '@waterfallmusic/sdk/midi-effects'
+import {
+  defaultMidiEffects,
+  isBasic,
+  midiDevices,
+  midiEffectFields,
+  type BasicDevice,
+  type MidiEffectField,
+} from '@waterfallmusic/sdk/midi-effects'
 import { editedPattern } from '@waterfallmusic/sdk/pattern-slot'
 import { channelNumbers, patternSlots, type NotePattern } from '@waterfallmusic/sdk/sequence'
 import {
@@ -315,6 +322,18 @@ const sampler: CatalogEntry = {
   folder: 'Loops and grains',
   tags: ['samples', 'pads', 'drums', 'keys'],
   scope: 'song',
+}
+
+// The rack that every track had before its parts became devices. Songs still
+// play through it. The catalog leaves it out, because the note tools replace it.
+const noteRack: CatalogEntry = {
+  key: 'midi-effects',
+  title: 'MIDI Effects',
+  help: 'Filter the notes and change their velocity, length and timing, ahead of the chain.',
+  kind: 'midi',
+  folder: 'Note tools',
+  tags: ['range', 'velocity', 'length', 'timing'],
+  scope: 'track',
 }
 
 function everyEntry() {
@@ -674,6 +693,53 @@ function pxRow(project: MusicProject, channel: number, lane: number): TrackDevic
   )
 }
 
+const rackFields = Object.keys(midiEffectFields)
+const rackDefaults = own({ ...defaultMidiEffects() }, rackFields)
+/** The racks that were in use since the tracks last changed. One that comes back
+ * to neutral stays there, so a dial can pass its middle. */
+const racksInUse = new WeakMap<MusicTracks, Set<number>>()
+function noteRackRows(project: MusicProject, channel: number, lane: number): TrackDevice[] {
+  const { sequence, tracks } = project
+  const inUse = racksInUse.get(tracks) ?? new Set<number>()
+  racksInUse.set(tracks, inUse)
+  const read = () => own({ ...sequence.effects(lane) }, rackFields)
+  const now = read()
+  if (rackFields.some(key => now[key] !== rackDefaults[key])) inUse.add(lane)
+  if (!inUse.has(lane)) return []
+  const rack = row(
+    channel,
+    noteRack,
+    {
+      bypassed: sequence.effects(lane).bypass,
+      settings: settingsOf(
+        noteRack,
+        read,
+        patch => sequence.setEffects(lane, own(patch, rackFields)),
+        () => rackDefaults,
+        () => [],
+      ),
+      setBypassed: bypass => sequence.setEffects(lane, { bypass }),
+      remove() {
+        const before = sequence.effects(lane)
+        racksInUse.get(project.tracks)?.delete(lane)
+        return undoable(
+          project,
+          channel,
+          () => sequence.setEffects(lane, defaultMidiEffects()),
+          () => {
+            const now = sequence.effects(lane)
+            if (rackFields.some(key => now[key as MidiEffectField] !== rackDefaults[key])) return
+            racksInUse.get(project.tracks)?.add(lane)
+            sequence.setEffects(lane, before)
+          },
+        )
+      },
+    },
+    lane,
+  )
+  return [rack]
+}
+
 function generatorRow(project: MusicProject, channel: number, lane: number, id: string): TrackDevice {
   const { sequence } = project
   const entry = entries.get(generatorKey(id))!
@@ -958,7 +1024,7 @@ export function stripDevices(project: MusicProject, bus: TrackId): readonly Trac
  *    everything above, and on the other tracks in `shared`.
  * 5. Modulators that watch the notes and add no sound.
  * An instrument stays an instrument here while it is bypassed.
- * The MIDI Effects window works between 1 and 2. It belongs to the track. */
+ * The old MIDI Effects rack works between 1 and 2, in the songs that use it. */
 export function trackDevices(project: MusicProject, channel: number): readonly TrackDevice[] {
   if (!project.tracks.midi.includes(channel)) return []
   const sources = lanes(project, channel).flatMap(lane => {
@@ -967,6 +1033,7 @@ export function trackDevices(project: MusicProject, channel: number): readonly T
     return [
       ...(shown ? [pxRow(project, channel, lane)] : []),
       ...(state.active ? [generatorRow(project, channel, lane, state.active)] : []),
+      ...noteRackRows(project, channel, lane),
     ]
   })
   const chain = chainRows(project, channel)

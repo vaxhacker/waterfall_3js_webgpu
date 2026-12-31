@@ -14,7 +14,10 @@ const { outputFiles } = await build({
     contents: `export { mountWaterfallMusic } from '@waterfallmusic/sdk/host'
       export * from '@waterfallmusic/sdk/track-devices'
       export * from '@waterfallmusic/sdk/chain-place'
-      export * from '@waterfallmusic/sdk/programs'`,
+      export * from '@waterfallmusic/sdk/programs'
+      export { MusicProject } from '@waterfallmusic/sdk/project'
+      export { deviceNames } from '@waterfallmusic/sdk/device-launcher'
+      export { insertOwners } from '@waterfallsim/studio/scene/insert-design'`,
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
   plugins: [litStyles],
@@ -43,13 +46,22 @@ const missing = `{
       Object.assign(this, { pointerId: 1, pointerType: 'mouse', isPrimary: true, ...init })
     }
   }
+  const popovers = new WeakSet()
+  const toggle = (el, open) => {
+    if (popovers.has(el) === open) return
+    const event = Object.assign(new Event('beforetoggle'), { oldState: open ? 'closed' : 'open', newState: open ? 'open' : 'closed' })
+    popovers[open ? 'add' : 'delete'](el)
+    el.dispatchEvent(event)
+  }
+  HTMLElement.prototype.showPopover = function () { toggle(this, true) }
+  HTMLElement.prototype.hidePopover = function () { toggle(this, false) }
   HTMLCanvasElement.prototype.getContext = () => null
   Element.prototype.scrollIntoView = () => {}
   Element.prototype.getAnimations = () => []
 }`
 
 /** The whole desk in a page that has no layout, no pictures and no sound. */
-export function musicDesk(t, options = {}) {
+export function musicDesk(t, options = () => ({})) {
   const errors = []
   const virtualConsole = new VirtualConsole()
   virtualConsole.on('jsdomError', error => errors.push(error))
@@ -61,7 +73,7 @@ export function musicDesk(t, options = {}) {
   window.ResizeObserver = window.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }
   window.eval(missing)
   const api = code.runInContext(dom.getInternalVMContext())
-  const desk = api.mountWaterfallMusic(window.document.querySelector('main'), options)
+  const desk = api.mountWaterfallMusic(window.document.querySelector('main'), options(api))
   t.after(() => {
     // The page stops its timers even when the desk does not close.
     try { desk.close() } finally { window.close() }

@@ -1,20 +1,22 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  ChainLevels, MusicProject, addDevice, addableDevices, catalog, deviceApp, devicesOn, laneOf, noteSources, placeExists, placeLabel, silence, stripOf,
+  ChainLevels, MusicProject, addDevice, addableDevices, catalog, deviceNames, devicesOn, laneOf, noteSources, placeExists, placeLabel, silence, stripOf,
   trackDevices,
 } from './midi/workstation.mjs'
 
 test('Apps keeps a device only while it cannot go on a track', () => {
-  const apps = entries => new Set(entries.map(({ key }) => deviceApp(key)))
-  const onTracks = apps(addableDevices('track'))
   const rest = catalog().filter(({ offTrack }) => offTrack)
   assert.ok(rest.length)
-  for (const app of apps(rest)) assert.ok(!onTracks.has(app), app + ' has to stay in Apps')
+  for (const { key } of rest)
+    for (const app of [key.replace(':', '-'), key.split(':').at(-1)])
+      assert.ok(!deviceNames.has(app), app + ' has to stay in Apps')
   for (const app of ['midi', 'mixer', 'input', 'notes', 'bindings', 'interface', 'wallpaper'])
-    assert.ok(!onTracks.has(app), app + ' is a tool')
+    assert.ok(!deviceNames.has(app), app + ' is a tool')
   for (const app of ['steps', 'wf33', 'sampler', 'agate', 'generate-millrace', 'midi-effects'])
-    assert.ok(onTracks.has(app), app + ' belongs on a track')
+    assert.ok(deviceNames.has(app), app + ' belongs on a track')
+  const windowed = addableDevices('track').filter(({ key }) => /^(px|wf33|sampler|generator|constellation|studio)\b/.test(key))
+  assert.equal(deviceNames.size, windowed.length + 1, 'Each of them once, and the note tools together')
 })
 
 function desk(t, tracks = 2) {

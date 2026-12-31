@@ -2,6 +2,8 @@ import { html, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { repeat } from 'lit/directives/repeat.js'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { revealEffect } from '@waterfallsim/studio/ui/reveal-effect'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import type { RackDevice } from '@waterfallsim/studio/ui/rack-device'
@@ -30,17 +32,18 @@ import {
   ChainLevels,
   noteSources,
   silence,
+  sourceDevice,
   type NoteSource,
   type Tap,
 } from '@waterfallmusic/sdk/chain-signal'
 import '@waterfallmusic/sdk/channel-strip'
 import '@waterfallmusic/sdk/device-browser'
 import { channelHeading, channelTitle } from '@waterfallmusic/sdk/channel-title'
-import type { DeviceChoice } from '@waterfallmusic/sdk/device-browser'
+import type { DeviceChoice, MusicAddDevice } from '@waterfallmusic/sdk/device-browser'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
 import { removedDevice, takeOff } from '@waterfallmusic/sdk/device-removal'
-import type { DeviceWindow, DeviceWindows } from '@waterfallmusic/sdk/device-windows'
+import type { ChainApp, DeviceWindow, DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import type { MusicNoteMeter } from '@waterfallmusic/sdk/note-meter'
 import '@waterfallmusic/sdk/note-meter'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
@@ -93,6 +96,7 @@ export class MusicTrackChain extends SequencePanel {
     channel: { type: Number },
     bus: { attribute: false },
     windows: { attribute: false },
+    app: { attribute: false },
     context: { attribute: false },
     input: { attribute: false },
     windowed: { type: Boolean, reflect: true },
@@ -107,6 +111,8 @@ export class MusicTrackChain extends SequencePanel {
   declare bus?: TrackId | undefined
   /** Lets a device, or the chain, open in a window of its own. */
   declare windows?: DeviceWindows | undefined
+  /** The app whose window this chain is a part of, if other views may point there. */
+  declare app?: ChainApp | undefined
   declare context?: DeviceContext | undefined
   declare input?: MidiInputs | undefined
   /** This view fills a window. */
@@ -159,7 +165,11 @@ export class MusicTrackChain extends SequencePanel {
   override disconnectedCallback() {
     window.clearInterval(this.timer)
     this.subscription?.abort()
+    if (this.app) this.windows?.hosted(this.app)
     super.disconnectedCallback()
+  }
+  protected override updated() {
+    if (this.app && this.isConnected) this.windows?.hosted(this.app, this.place)
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     if (changed.has('project')) this.sequence = this.project.sequence
@@ -263,15 +273,66 @@ export class MusicTrackChain extends SequencePanel {
       row => row.dataset.uid === uid,
     )
   }
-  /** Bring the device that plays the notes into view. */
-  private open(source: NoteSource) {
-    const { key, channel } = source
-    const device = channel === this.channel && this.devices.find(d => d.entry.key === key)
-    if (!device) return emit(this, 'open-note-source', source)
-    if (this.out.has(device.uid)) return this.breakOut(device.uid)
-    viewsOf(this.project).folded.delete(device.uid)
+  /** Unfold a device and bring it into view, in the window that has it. */
+  private async find(uid: string) {
+    if (this.out.has(uid)) return this.breakOut(uid)
+    viewsOf(this.project).folded.delete(uid)
     this.requestUpdate()
-    void this.show(device.uid)
+    await this.show(uid)
+  }
+  /** Bring the device that plays the notes into view. */
+  openSource(source: NoteSource) {
+    const device = this.bus ? undefined : sourceDevice(this.project, source)
+    if (device?.channel !== this.channel) return emit(this, 'open-note-source', source)
+    void this.find(device.uid)
+  }
+  /** Do this in the window of the whole chain, when it is in one. */
+  private elsewhere(ready: (chain: MusicTrackChain) => unknown) {
+    if (this.windowed || !this.windows?.isOut(this.place)) return false
+    void this.windows.open(this.place, undefined, ready)
+    return true
+  }
+  /** Open the picker at a device, or at a folder such as `midi/Note tools`.
+   * Nothing is added until somebody picks it. */
+  async pick(at: string): Promise<(() => void) | undefined> {
+    await this.updateComplete
+    if (!this.windowed && this.windows?.isOut(this.place)) {
+      let close: (() => void) | undefined
+      await this.windows.open(this.place, undefined, async chain => {
+        close = await chain.pick(at)
+      })
+      return close
+    }
+    const picker = this.renderRoot.querySelector<MusicAddDevice>('music-add-device')
+    await picker?.show(at)
+    return picker && (() => picker.close())
+  }
+  /** Bring the audio end of the chain into view: the strip and its effects. */
+  async showOutput() {
+    await this.updateComplete
+    if (this.elsewhere(chain => chain.showOutput())) return
+    const line = this.renderRoot.querySelector<HTMLElement>('.divider')
+    line?.scrollIntoView({ block: 'start', inline: 'nearest' })
+    line?.focus({ preventScroll: true })
+  }
+  /** Bring a setting of an effect into view. An effect that is not here is
+   * offered in the picker. */
+  async revealSetting(key: string, field: Field) {
+    await this.updateComplete
+    if (this.elsewhere(chain => chain.revealSetting(key, field))) return true
+    const device = this.devices.find(({ entry }) => entry.key === key)
+    if (!device) {
+      await this.pick(key)
+      return false
+    }
+    const drawn = this.only === undefined ? this.out.get(device.uid) : undefined
+    if (drawn) {
+      await this.windows?.focus(drawn.id, chain => chain.revealSetting(key, field))
+      return true
+    }
+    this.shut = false
+    await this.find(device.uid)
+    return revealEffect(this, field)
   }
   private breakOut(uid?: string) {
     const drawn = uid !== undefined && this.out.get(uid)
@@ -335,7 +396,7 @@ export class MusicTrackChain extends SequencePanel {
           ? html`<span class="out">${
               drawn.chain === undefined
                 ? 'In its own window'
-                : 'Open in ' + placeLabel(this.project, drawn.chain)
+                : 'Open in ' + (drawn.app ?? placeLabel(this.project, drawn.chain))
             }</span>`
           : nothing
       }${this.sharing(device)}${this.level(device)}${
@@ -405,12 +466,12 @@ export class MusicTrackChain extends SequencePanel {
     const [sources, reason] = bus ? [[], ''] : [this.sources, this.reason]
     const undo = this.windowed ? undoDeviceButton(project) : nothing
     return html`<div class="rackbar">
-      ${this.windowed ? nothing : html`<h2>${bus ? placeLabel(project, bus) : 'Device chain'}</h2>`}
+      ${this.windowed ? nothing : html`<h2>${bus && !this.app ? placeLabel(project, bus) : 'Device chain'}</h2>`}
       <div class="from">${sources.length ? html`<span>Notes from</span>` : nothing}${sources.map(source =>
         source.channel === undefined
           ? html`<b>${source.title}</b>`
           : html`<button type="button" aria-label=${`Show ${source.title}, the note source`}
-              @click=${() => this.open(source)}>${source.title}${source.empty ? html` <small>empty</small>` : nothing}</button>`,
+              @click=${() => this.openSource(source)}>${source.title}${source.empty ? html` <small>empty</small>` : nothing}</button>`,
       )}</div>
       <p class="reason" role="status">${this.refusal || reason}</p>
       <div class="keys">${undo}${empty ? nothing : this.adder()}${
@@ -428,7 +489,7 @@ export class MusicTrackChain extends SequencePanel {
   /** Where the notes end and the audio begins, with the level that arrives there. */
   private output(strip: TrackId) {
     const label = placeLabel(this.project, strip)
-    return html`<div class="divider"><span>${label}</span>
+    return html`<div class="divider" tabindex="-1"><span>${label}</span>
       <stereo-meter compact .bus=${strip} .stage=${'Source'} .label=${label + ' input'}
         title=${`All the audio that enters ${label} · L/R peak in dBFS`} .reader=${this.reader}></stereo-meter></div>`
   }
