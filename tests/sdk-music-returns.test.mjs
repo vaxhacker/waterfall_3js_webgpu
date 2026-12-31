@@ -373,6 +373,48 @@ for (const id of ['A', 'B']) test('a missing ' + id + ' ignores holds, mapped di
   }
 })
 
+for (const gone of ['C', 'D', 'a track']) test(`the Solo of ${gone} that has gone silences nobody`, t => {
+  const { p, transport, strips: [bus, , last], song } = desk(t)
+  p.addReturn()
+  p.addReturn()
+  const lent = p.returns.includes(gone)
+  const strip = lent ? p.returnChannel(gone) : last
+  const remove = () => lent ? p.removeReturn(gone) : p.removeAudioTrack(strip)
+  const solo = mixKey(strip, 'Solo'), mute = mixKey(strip, 'Mute')
+  const controls = createMusicControllers(transport, () => {}, p.sequence, p)
+  const { mixer, main } = graph()
+  t.after(() => mixer.close())
+  const hear = () => {
+    mixer.submix(...patched(p))
+    mixer.update(p.frame(0, true, true))
+    return gainTo(mixer.inputs[bus], main)
+  }
+  controls.set('@studio.' + solo, 1)
+  assert.deepEqual([p.settings[solo], hear()], [1, 0], 'it works while the strip is there')
+  remove()
+  assert.deepEqual([p.settings[solo], hear()], [0, 1], 'and leaves with it')
+  // The knob, the pedal, the modulation and the PX lane still have their address.
+  controls.set('@studio.' + solo, 1)
+  p.connect(solo, 1, true)
+  p.hold({ [solo]: 1, [mute]: 1 })
+  const n = p.addMidiTrack()
+  const pattern = p.sequence.pattern(n)
+  pattern.on = true
+  Object.assign(pattern.lanes[0], { key: solo, low: 0, high: 1, muted: false })
+  pattern.lanes[0].values.fill(100)
+  p.sequence.setPattern(n, pattern)
+  p.sequence.setStep(n, 1, { velocity: 100 })
+  assert.deepEqual([p.frame(0, true, true)[solo], hear(), p.audible(bus, p.frame(0, true, true))], [0, 1, true])
+  assert.deepEqual([p.settings[solo], p.settings.routes[solo], song().settings[solo] ?? 0], [0, undefined, 0])
+  if (!lent) return
+  assert.equal(p.addReturn(), gone)
+  assert.equal(p.returnChannel(gone), strip)
+  const back = p.frame(0, true, true)
+  assert.deepEqual([back[solo], back[mute], hear()], [0, 0, 1], 'a new return starts clean')
+  controls.set('@studio.' + solo, 1)
+  assert.deepEqual([p.settings[solo], hear()], [1, 0], 'and its Solo works again')
+})
+
 test('a held send lets go when its sending track leaves', t => {
   const { p, strips: [bus] } = desk(t)
   const key = mixKey(bus, 'TapeA')
