@@ -1032,8 +1032,11 @@ export class MusicTransport extends EventTarget {
     const edges = [first - 2 * sample, ...attacks.sort((a, b) => a - b), to + sample]
     let best = { at: last, cross: sample }
     for (const [i, hit] of edges.entries()) {
+      const opens = Math.max(first, hit + 2 * sample)
+      // A gap that opens after the last try comes too late, however wide it is.
+      if (opens > last) break
       const end = (edges[i + 1] ?? hit) - sample
-      const cross = Math.min(crossing, end - Math.max(first, hit + 2 * sample))
+      const cross = Math.min(crossing, end - opens)
       if (cross > best.cross) best = { at: Math.min(last, end - cross), cross }
     }
     return best
