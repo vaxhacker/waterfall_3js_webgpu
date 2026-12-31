@@ -4,7 +4,7 @@
  * because poles and zeros can trade places without a sound. It may also run at
  * twice the rate. Each fit here starts from its neighbor and stays as close to
  * it as the sound allows, so a filter can glide over the whole list. */
-import { isWarped, masterCoefficients, sectionCoefficients, type Biquad, type MasterSection } from '@waterfallsim/sdk/audio/mastering'
+import { isWarped, masterCoefficients, matchedEngine, sectionCoefficients, type Biquad, type MasterSection } from '@waterfallsim/sdk/audio/mastering'
 
 /** The place and damping of the poles, of the zeros, and the gain at the top,
  * in the variable of the trapezoidal rule: x = tan²(half the angle). */
@@ -17,9 +17,11 @@ const count = 5
 const even = Array.from({ length: 16 }, (_, i) => Math.tan((i + .5) / 16 * Math.PI / 2) ** 2)
 const widths = [0, .5, -.5, 1, -1, 2.5, -2.5]
 const octaves = Array.from({ length: 13 }, (_, i) => 2 ** (i - 6))
-const most = even.length + 4 * widths.length + octaves.length + 1
+// Up to the top itself, for a rate that has it within hearing.
+const edge = [1e3, 1e4, 1e5, 1e6, 1e7]
+const most = even.length + 4 * widths.length + octaves.length + edge.length + 1
 const places = new Float64Array(most), wanted = new Float64Array(most), weights = new Float64Array(most)
-const values = new Float64Array(count), trial = new Float64Array(count)
+const values = new Float64Array(count), trial = new Float64Array(count), fitted = new Float64Array(count)
 const matrix = new Float64Array(count * (count + 1)), work = new Float64Array(count * (count + 1)), slope = new Float64Array(count)
 /** How many places of the three lists are in use. */
 let looks = 0
@@ -46,9 +48,11 @@ export function placedTerms([b0, b1, b2, a0, a1, a2]: Biquad): SectionTerms {
  * for a hundredth. */
 function survey([b0, b1, b2, a0, a1, a2]: Biquad, own: SectionTerms, over: number, heard: number) {
   looks = 0
+  // A low rate has its top within hearing, and a filter there can end anywhere.
+  const end = heard === Infinity ? 1e9 : 1e4
   function look(x: number) {
     // From 1 Hz at 192 kHz to just below the top.
-    if (!(x > 2.6e-10 && x < 1e4)) return
+    if (!(x > 2.6e-10 && x < end)) return
     // The angle at the higher rate is that much smaller.
     const s = over === 1 ? x / (1 + x) : Math.sin(Math.atan(Math.sqrt(x)) / over) ** 2
     const top = (b0 + b1 + b2) ** 2 - 4 * s * (b0 * b1 + 4 * b0 * b2 + b1 * b2) + 16 * s * s * b0 * b2
@@ -67,6 +71,7 @@ function survey([b0, b1, b2, a0, a1, a2]: Biquad, own: SectionTerms, over: numbe
   }
   // The very bottom, where a shelf has to end at the right level.
   look(3e-10)
+  if (heard === Infinity) for (const x of edge) look(x)
 }
 
 /** The level of five logarithms at one place, in nepers. */
@@ -145,35 +150,33 @@ function step(damping: number) {
   for (let i = 0; i < count; i++) trial[i] = Math.max(-16, Math.min(16, values[i]! + Math.max(-1, Math.min(1, slope[i]!))))
 }
 
-/** The largest miss at the places of the last survey that can be heard, of a
- * filter against the target, or halfway from the filter before to this one. */
-function miss(heard: number, before?: Float64Array) {
+/** The largest miss at the places of the last survey that can be heard. */
+function miss(heard: number) {
   let worst = 0
-  if (before) for (let i = 0; i < count; i++) trial[i] = (before[i]! + values[i]!) / 2
-  for (let i = 0; i < looks; i++) {
-    const x = places[i]!
-    if (x > heard) continue
-    const here = level(values, x)
-    worst = Math.max(worst, Math.abs(here - wanted[i]!), before ? Math.abs(level(trial, x) - (level(before, x) + here) / 2) : 0)
-  }
+  for (let i = 0; i < looks; i++) if (places[i]! <= heard) worst = Math.max(worst, Math.abs(level(values, places[i]!) - wanted[i]!))
   return worst
 }
+
+/** A tenth of a decibel in nepers. A closer fit needs no other way. */
+const rough = .0115
 
 /** One section of a band at gains that go outward from 0 dB, on one side of
  * it. All of them follow from the first, where poles and zeros nearly meet and
  * their place is no question. So a gain has the same filter whatever the last
- * gain is. `miss` is the largest error in dB, at the gains and between them. */
-export function movingTerms(points: readonly MasterSection[], rate: number, engine: number, doubled: boolean) {
-  const warped = (point: MasterSection) => placedTerms(masterCoefficients({ ...point, hz: Math.min(point.hz, .49 * rate) }, rate))
-  if (isWarped(engine, doubled)) return { terms: points.map(warped), miss: 0 }
+ * gain is. */
+export function movingTerms(points: readonly MasterSection[], rate: number, engine: number, doubled: boolean): readonly SectionTerms[] {
+  if (isWarped(engine, doubled)) {
+    return points.map(point => placedTerms(masterCoefficients({ ...point, hz: Math.min(point.hz, .49 * rate) }, rate)))
+  }
   const over = doubled ? 2 : 1, heard = rate > 40000 ? Math.tan(Math.PI * 20000 / rate) ** 2 : Infinity
-  const near = Float64Array.from(warped(points[0]!), Math.log)
+  // The matched design at the plain rate is close to every target here. From a
+  // warped one, a shelf under the top of a low rate settled 1.8 dB off.
+  const near = Float64Array.from(placedTerms(sectionCoefficients(points[0]!, rate, matchedEngine)), Math.log)
   const terms: SectionTerms[] = []
-  let worst = 0, last = -1
-  for (let i = 0; i < points.length; i++) {
-    // The gains of a table are a quarter of a decibel apart. The terms of a
-    // section grow by ratio, so from 1 dB on every fourth fit is enough.
-    if (i > 3 && i % 4 !== 3 && i < points.length - 1) continue
+  let last = -1, latest = 0
+
+  /** Leave the filter for one gain in `values` and return its miss. */
+  function fit(i: number) {
     const target = sectionCoefficients(points[i]!, rate, engine, doubled), own = placedTerms(target)
     values.set(near)
     survey(target, own, over, heard)
@@ -186,13 +189,44 @@ export function movingTerms(points: readonly MasterSection[], rate: number, engi
       left = miss(heard)
       if (left > .8 * before) break
     }
-    worst = Math.max(worst, miss(heard, i ? near : undefined))
+    // Without oversampling the target has the same form, so it can stand in itself.
+    if (!doubled && left > rough) {
+      values.set(own.map(Math.log))
+      left = 0
+    }
+    return left
+  }
+  /** Fill the rows up to this gain, which has just been fitted. */
+  function keep(i: number, missed: number) {
     for (let k = last + 1; k <= i; k++) {
       const t = (k - last) / (i - last)
       terms.push(Array.from(values, (v, j) => Math.exp(near[j]! + (v - near[j]!) * t)) as unknown as SectionTerms)
     }
     near.set(values)
     last = i
+    latest = missed
   }
-  return { terms, miss: 20 * Math.log10(Math.E) * worst }
+  /** Whether the target leaves the way between the last fit kept and the one
+   * just made. A sharp design right under the top of the rate can jump from
+   * one gain to the next. Lower down there is nothing to look for. */
+  function strays(i: number, missed: number) {
+    const middle = points[(last + i) >> 1]!
+    if (middle.hz < .4 * rate) return false
+    const target = sectionCoefficients(middle, rate, engine, doubled)
+    fitted.set(values)
+    for (let j = 0; j < count; j++) values[j] = (values[j]! + near[j]!) / 2
+    survey(target, placedTerms(target), over, heard)
+    const between = miss(heard)
+    values.set(fitted)
+    return between > Math.max(rough, 1.25 * missed, 1.25 * latest)
+  }
+  for (let i = 0; i < points.length; i++) {
+    // The gains of a table are a quarter of a decibel apart. The terms of a
+    // section grow by ratio, so from 1 dB on every fourth fit is enough.
+    if (i > 3 && i % 4 !== 3 && i < points.length - 1) continue
+    const missed = fit(i)
+    if (i - last > 1 && strays(i, missed)) for (let k = last + 1; k <= i; k++) keep(k, fit(k))
+    else keep(i, missed)
+  }
+  return terms
 }
