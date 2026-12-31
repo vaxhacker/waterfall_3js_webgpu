@@ -19,6 +19,43 @@ export function recording(pad: number): Source {
   return take
 }
 
+// Reads a take packed without loss by build/legowelt-pads.mjs, at about half
+// the size of plain PCM. Each block of 256 samples names a predictor (0 to 3
+// earlier samples) and a bit count, then holds how far each sample lies from
+// the prediction as a Rice code: the high part as that many ones and a zero,
+// the low part as plain bits. The builder decodes every take with these rules.
+export function unpack(id: string, data: string): Source {
+  const bytes = atob(data)
+  let at = 0
+  const bit = () => (bytes.charCodeAt(at >> 3) >> (7 - (at++ & 7))) & 1
+  const bits = (count: number) => {
+    let value = 0
+    while (count--) value = value * 2 + bit()
+    return value
+  }
+  const left = new Float32Array(bits(32))
+  let a = 0,
+    b = 0,
+    c = 0
+  for (let i = 0; i < left.length; i += 256) {
+    const order = bits(2)
+    const low = bits(4)
+    for (let j = i; j < Math.min(i + 256, left.length); j++) {
+      let high = 0
+      while (high < 24 && bit()) high++
+      // 24 ones mark a rare large step, stored whole.
+      const code = high === 24 ? bits(20) : high * 2 ** low + bits(low)
+      const step = code & 1 ? -(code + 1) / 2 : code / 2
+      const guess = order === 0 ? 0 : order === 1 ? a : order === 2 ? 2 * a - b : 3 * a - 3 * b + c
+      c = b
+      b = a
+      a = guess + step
+      left[j] = a / 32768
+    }
+  }
+  return Object.freeze({ id, left, right: left, rate: 32000 })
+}
+
 // One-shot read in source frames. Beyond the tail a drum stays silent.
 export function readTake(take: Source, position: number) {
   const i = Math.floor(position)

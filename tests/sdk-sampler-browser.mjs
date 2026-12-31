@@ -176,6 +176,7 @@ export async function samplerChecks(page) {
   assert.equal(blank.channel, 0)
   assert.equal(blank.pads.length, 16)
   assert.ok(blank.pads.every(slot => slot === null))
+  await page.evaluate(() => window.waterfallMusic.project.addMidiTrack())
   await open()
   const original = await state()
   assert.deepEqual(original, { ...blank, channel: 1 }, 'It plays from the track it is on')

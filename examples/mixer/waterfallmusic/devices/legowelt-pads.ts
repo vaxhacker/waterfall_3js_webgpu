@@ -1,84 +1,339 @@
 import { protectStereo } from '@waterfallmusic/sdk/devices/one-engine'
 import { PadVoice, padDials, padSettings, padsFor, response } from '@waterfallmusic/sdk/devices/pad-voice'
-import { recording } from '@waterfallmusic/sdk/devices/tape'
+import { padTakes } from '@waterfallmusic/sdk/devices/pad-recordings'
+import { recording, unpack } from '@waterfallmusic/sdk/devices/tape'
 import {
   inputNotes,
   type AudioFrame,
   type Device,
   type Hit,
   type Patch,
+  type Source,
 } from '@waterfallmusic/sdk/devices/types'
 
-// Take numbers are the permanent rack numbers in tape.ts. All three kits
-// share the same mono recordings. The reader accepts their native 32 kHz.
-type Slot = [name: string, take: number, settings?: Patch]
+// Fourteen kits, 224 pads and 224 different recordings by Legowelt. `recording`
+// is one of the rack's sixteen takes, by its permanent number. `hit` is one of
+// DRUMWELT's own, by its place in pad-recordings.ts. Songs store the kit by its
+// place here, so new kits go at the end.
+const hits: Source[] = []
+const hit = (index: number) => (hits[index] ??= unpack('hit-' + index, padTakes[index]!))
+type Slot = [name: string, from: (take: number) => Source, take: number, settings?: Patch]
 const kits: { name: string; slots: Slot[] }[] = [
+  // Drumnibus, with six takes from the rack.
   {
     name: 'Ruby Dub',
     slots: [
-      ['Ruby kick', 4, { transpose: -3 }],
-      ['Jungle snare', 5, { transpose: -2 }],
-      ['Tape clap', 7, { filter: 1, cutoff: 4700 }],
-      ['Rim', 14, { transpose: 8, end: 54 }],
-      ['Closed hat', 6, { level: 72 }],
-      ['Open hat', 13, { level: 75 }],
-      ['Shaker', 15, { transpose: 12, end: 48, pan: 24 }],
-      ['Low gong', 9, { transpose: -5, level: 62 }],
-      ['Low tom', 8, { transpose: -7 }],
-      ['Mid tom', 8, { transpose: -2 }],
-      ['Bongo', 8, { transpose: 7, end: 50 }],
-      ['Koto', 1, { end: 43, filter: 1, cutoff: 3200 }],
-      ['Tape kick', 4, { transpose: -7, crush: 30 }],
-      ['Dub snare', 5, { transpose: -7, crush: 38 }],
-      ['Liquid bass', 11, { end: 38 }],
-      ['Choir', 3, { transpose: -5, attack: 30, level: 62 }],
+      ['Ruby kick', hit, 0],
+      ['Ruby snare', hit, 1],
+      ['Tape clap', hit, 2, { filter: 1, cutoff: 4700 }],
+      ['Rim', hit, 3],
+      ['Closed hat', hit, 4, { level: 72 }],
+      ['Open hat', hit, 5, { level: 72 }],
+      ['Shaker', hit, 6, { level: 80, pan: 24 }],
+      ['Low gong', recording, 9, { transpose: -5, level: 62 }],
+      ['Low tom', hit, 7],
+      ['Mid tom', recording, 8, { transpose: -2 }],
+      ['Bongo', hit, 8],
+      ['Koto', recording, 1, { end: 43, filter: 1, cutoff: 3200 }],
+      ['Echo kick', hit, 9],
+      ['Dub snare', recording, 5, { transpose: -7, crush: 38 }],
+      ['Liquid bass', recording, 11, { end: 38 }],
+      ['Choir', recording, 3, { transpose: -5, attack: 30, level: 62 }],
     ],
   },
+  // Electribe ER-1, with six takes from the rack.
   {
     name: 'Miami Laser',
     slots: [
-      ['Club kick', 4, { transpose: 2, pitchEnv: 1, pitchDecay: 37 }],
-      ['Whip snare', 14, { transpose: 3 }],
-      ['Bright clap', 7, { transpose: 4 }],
-      ['Wood block', 1, { transpose: 11, end: 8 }],
-      ['Tight hat', 6, { transpose: 5, level: 75 }],
-      ['Wide hat', 13, { transpose: 2, level: 75, pan: -12 }],
-      ['Hard hat', 6, { transpose: -6, crush: 60 }],
-      ['High crash', 9, { transpose: 9, end: 60, level: 68 }],
-      ['Mini tom', 8, { transpose: -4, end: 55 }],
-      ['Mid tom', 8, { transpose: 3 }],
-      ['High tom', 8, { transpose: 10 }],
-      ['Marble', 12, { transpose: 5, end: 25 }],
-      ['Laser kick', 4, { pitchEnv: 1, pitchAmount: 32, pitchDecay: 75 }],
-      ['Short snare', 5, { transpose: 5, end: 45 }],
-      ['Sweep', 15, { reverse: 1, transpose: -3 }],
-      ['Glass', 16, { level: 72, transpose: 7 }],
+      ['Club kick', hit, 10],
+      ['Whip snare', hit, 11],
+      ['Bright clap', hit, 12],
+      ['Wood block', hit, 13],
+      ['Tight hat', hit, 14, { level: 72 }],
+      ['Wide hat', recording, 13, { transpose: 2, level: 75, pan: -12 }],
+      ['Hard hat', recording, 6, { transpose: -6, crush: 60 }],
+      ['High crash', hit, 15, { level: 66 }],
+      ['Mini tom', hit, 16],
+      ['Mid tom', hit, 17],
+      ['High tom', hit, 18],
+      ['Marble', recording, 12, { transpose: 5, end: 25 }],
+      ['Laser kick', hit, 19],
+      ['Short snare', recording, 14, { transpose: 3 }],
+      ['Sweep', recording, 15, { reverse: 1, transpose: -3 }],
+      ['Glass', recording, 16, { level: 72, transpose: 7 }],
     ],
   },
+  // Yamaha DX200 and PSS-795, with four takes from the rack.
   {
     name: 'FM Arcade',
     slots: [
-      ['Box kick', 4, { fm: 1, fmAmount: 9, fmEnv: 1 }],
-      ['Box snare', 14, { transpose: -4, crush: 48 }],
-      ['Arcade clap', 7, { transpose: -5, bits: 7, crush: 55 }],
-      ['Short stick', 8, { transpose: 16, end: 25 }],
-      ['Bit hat', 6, { level: 68, bits: 6, crush: 52 }],
-      ['Metal hat', 13, { transpose: -3, level: 72, fm: 1 }],
-      ['Shaker', 15, { transpose: 7, start: 20, end: 60 }],
-      ['Ride', 9, { transpose: 4, level: 60, fm: 1 }],
-      ['Low tom', 8, { transpose: -12, fm: 1 }],
-      ['FM tom', 8, { fm: 1, fmRatio: 1.5 }],
-      ['Hand drum', 8, { transpose: 5, filter: 1, cutoff: 1600 }],
-      ['Bleep', 12, { transpose: 12, fm: 1, end: 14 }],
-      ['Sub kick', 4, { transpose: -10, filter: 1, cutoff: 440 }],
-      ['Chip snare', 5, { transpose: 8, crush: 72, bits: 5 }],
-      ['FM bass', 2, { end: 35, transpose: -2 }],
-      ['Vocal stab', 10, { end: 41, transpose: 5, level: 76 }],
+      ['Box kick', hit, 21],
+      ['Box snare', hit, 22],
+      ['Arcade clap', recording, 7, { transpose: -5, bits: 7, crush: 55 }],
+      ['Short stick', hit, 23],
+      ['Bit hat', hit, 24, { level: 68, bits: 6, crush: 52 }],
+      ['Metal hat', hit, 25, { level: 72 }],
+      ['Shaker', hit, 26, { level: 80 }],
+      ['Ride', hit, 30, { level: 60 }],
+      ['Low tom', hit, 31],
+      ['FM tom', hit, 27],
+      ['Hand drum', hit, 28],
+      ['Bleep', hit, 29, { level: 76 }],
+      ['Sub kick', recording, 4, { transpose: -10, filter: 1, cutoff: 440 }],
+      ['Chip snare', hit, 20],
+      ['FM bass', recording, 2, { end: 35, transpose: -2 }],
+      ['Vocal stab', recording, 10, { end: 41, transpose: 5, level: 76 }],
+    ],
+  },
+  // Yamaha DX200, the club half.
+  {
+    name: 'DX Basement',
+    slots: [
+      ['Thump kick', hit, 32],
+      ['Club snare', hit, 33],
+      ['Clap', hit, 34],
+      ['Side stick', hit, 35],
+      ['Closed hat', hit, 36, { level: 72 }],
+      ['Open hat', hit, 37, { level: 72 }],
+      ['Tambourine', hit, 38, { level: 80 }],
+      ['Crash', hit, 39, { level: 66 }],
+      ['Low tom', hit, 40],
+      ['Mid tom', hit, 41],
+      ['Laser tom', hit, 42],
+      ['Clave', hit, 43],
+      ['Sub boom', hit, 44],
+      ['Rap snare', hit, 45],
+      ['Finger bass', hit, 46, { level: 84 }],
+      ['Rave stab', hit, 47, { level: 76 }],
+    ],
+  },
+  // Yamaha DX200, the hand drums and scratches.
+  {
+    name: 'DX Bazaar',
+    slots: [
+      ['Punch kick', hit, 48],
+      ['Real snare', hit, 49],
+      ['Zip snare', hit, 50],
+      ['Tap drum', hit, 51],
+      ['Closed hat', hit, 52, { level: 72 }],
+      ['Open hat', hit, 53, { level: 72 }],
+      ['Shaker', hit, 54, { level: 80 }],
+      ['Jazz ride', hit, 55, { level: 60 }],
+      ['Low hand drum', hit, 56],
+      ['Bent drum', hit, 57],
+      ['Palm drum', hit, 58],
+      ['Finger drum', hit, 59],
+      ['Mouth kick', hit, 60],
+      ['Scratch one', hit, 61],
+      ['Scratch two', hit, 62],
+      ['Lift', hit, 63, { level: 76 }],
+    ],
+  },
+  // Yamaha PSS-795, the home keyboard.
+  {
+    name: 'FM Parlor',
+    slots: [
+      ['Parlor kick', hit, 64],
+      ['Parlor snare', hit, 65],
+      ['Clap', hit, 66],
+      ['Clave', hit, 67],
+      ['Closed hat', hit, 68, { level: 72 }],
+      ['Open hat', hit, 69, { level: 72 }],
+      ['Tambourine', hit, 70, { level: 80 }],
+      ['Crash', hit, 71, { level: 66 }],
+      ['Low tom', hit, 72],
+      ['Mid tom', hit, 73],
+      ['High tom', hit, 74],
+      ['Cowbell', hit, 75],
+      ['Short kick', hit, 76],
+      ['Thin snare', hit, 77],
+      ['Owl bark', hit, 78, { level: 80 }],
+      ['Pizza chord', hit, 79, { level: 76 }],
+    ],
+  },
+  // Yamaha DX synths, tuned hits. Pads 5 and 6 are not hats, so neither cuts
+  // the other off.
+  {
+    name: 'FM Toybox',
+    slots: [
+      ['Solid bass', hit, 80, { level: 84 }],
+      ['Blip one', hit, 81, { level: 76 }],
+      ['Blip two', hit, 82, { level: 76 }],
+      ['Blip three', hit, 83, { level: 76 }],
+      ['Blocks', hit, 84, { group: 0, level: 76 }],
+      ['Bleep warp', hit, 85, { group: 0, level: 76 }],
+      ['Block pluck', hit, 86, { level: 76 }],
+      ['Twilight bell', hit, 87, { level: 72 }],
+      ['Low bell', hit, 88, { level: 76 }],
+      ['Mid bell', hit, 89, { level: 76 }],
+      ['High bell', hit, 90, { level: 72 }],
+      ['Top bell', hit, 91, { level: 68 }],
+      ['Rubber bass', hit, 92, { level: 84 }],
+      ['Mercury tone', hit, 93, { level: 76 }],
+      ['Classic tone', hit, 94, { level: 76 }],
+      ['Pure tone', hit, 95, { level: 68 }],
+    ],
+  },
+  // Electribe ER-1.
+  {
+    name: 'Acid Shed',
+    slots: [
+      ['Round kick', hit, 96],
+      ['Disco snare', hit, 97],
+      ['Double clap', hit, 98],
+      ['Clothespin', hit, 99],
+      ['Mouth hat', hit, 100, { level: 72 }],
+      ['Open hat', hit, 101, { level: 72 }],
+      ['Tuna melt', hit, 102, { level: 80 }],
+      ['Short crash', hit, 103, { level: 66 }],
+      ['Good tom', hit, 104],
+      ['Disco tom', hit, 105],
+      ['Sauna tom', hit, 106],
+      ['Laser fish', hit, 107, { level: 80 }],
+      ['Beach kick', hit, 108],
+      ['Fluff snare', hit, 109],
+      ['Thick laser', hit, 110, { level: 80 }],
+      ['Chip sweep', hit, 111, { level: 80 }],
+    ],
+  },
+  // Quasimidi Sirius.
+  {
+    name: 'Night Shift',
+    slots: [
+      ['Shift kick', hit, 112],
+      ['Rap snare', hit, 113],
+      ['Hall snare', hit, 114],
+      ['Cowbell', hit, 115],
+      ['Little hat', hit, 116, { level: 72 }],
+      ['Grain hat', hit, 117, { level: 72 }],
+      ['Shaker', hit, 118, { level: 80 }],
+      ['Double hit', hit, 119, { level: 80 }],
+      ['Small drum', hit, 120],
+      ['Bongo', hit, 121],
+      ['Desert drum', hit, 122],
+      ['Duck bow', hit, 123, { level: 80 }],
+      ['Wombat kick', hit, 124],
+      ['Flange snare', hit, 125],
+      ['Electro tom', hit, 126],
+      ['Noise snare', hit, 127],
+    ],
+  },
+  // Kawai K4, Korg Mono/Poly, E-mu Vintage Pro and Roland Juno-106.
+  {
+    name: 'Laser Mill',
+    slots: [
+      ['Laser kick', hit, 128],
+      ['Laser snare', hit, 129],
+      ['Synth clap', hit, 130],
+      ['Mini tick', hit, 132],
+      ['Hat', hit, 133, { level: 72 }],
+      ['Bigger hat', hit, 134, { level: 72 }],
+      ['Shaker', hit, 139, { level: 80 }],
+      ['Laser whip', hit, 131, { level: 80 }],
+      ['Sad tom', hit, 135],
+      ['Moving tom', hit, 136],
+      ['Laser tom', hit, 137],
+      ['Micro laser', hit, 140, { level: 80 }],
+      ['Doppler kick', hit, 141],
+      ['Electro snare', hit, 142],
+      ['Laser noise', hit, 143, { level: 76 }],
+      ['Whoop', hit, 138, { level: 80 }],
+    ],
+  },
+  // Yamaha DX200, the overdriven end.
+  {
+    name: 'DX Furnace',
+    slots: [
+      ['Furnace kick', hit, 144, { level: 88 }],
+      ['Furnace snare', hit, 145, { level: 88 }],
+      ['Electro snare', hit, 146],
+      ['Spark', hit, 147],
+      ['Closed hat', hit, 148, { level: 72 }],
+      ['Open hat', hit, 149, { level: 72 }],
+      ['Uhm', hit, 150, { level: 80 }],
+      ['Cymbal', hit, 151, { level: 66 }],
+      ['Burnt tom', hit, 152, { level: 80 }],
+      ['Drop', hit, 153],
+      ['Rivet', hit, 154],
+      ['Scratch', hit, 155],
+      ['Dockside kick', hit, 156, { level: 80 }],
+      ['Dry snare', hit, 157],
+      ['Soft bass', hit, 158, { level: 84 }],
+      ['Kettle', hit, 159, { level: 80 }],
+    ],
+  },
+  // Drum Wizardry, his studio archive.
+  {
+    name: 'Wizard Loft',
+    slots: [
+      ['Loft kick', hit, 160],
+      ['Tight snare', hit, 161],
+      ['Clap', hit, 162],
+      ['Stick', hit, 163],
+      ['Closed hat', hit, 164, { level: 72 }],
+      ['Open hat', hit, 165, { level: 72 }],
+      ['Tin', hit, 166, { level: 80 }],
+      ['Long hat', hit, 167, { level: 66 }],
+      ['Low drum', hit, 168],
+      ['Mid drum', hit, 169],
+      ['High drum', hit, 170],
+      ['Wand', hit, 171, { level: 80 }],
+      ['Short kick', hit, 172],
+      ['Dust snare', hit, 173],
+      ['Potion', hit, 174, { level: 80 }],
+      ['Small clap', hit, 175],
+    ],
+  },
+  // Drumnibus again, darker.
+  {
+    name: 'Wolf Room',
+    slots: [
+      ['Deep kick', hit, 176],
+      ['Wolf snare', hit, 177],
+      ['Punch clap', hit, 178],
+      ['Block', hit, 179],
+      ['Closed hat', hit, 180, { level: 72 }],
+      ['Open hat', hit, 181, { level: 72 }],
+      ['Shaker', hit, 182, { level: 80 }],
+      ['Cymbal', hit, 183, { level: 66 }],
+      ['Low tom', hit, 184],
+      ['Digger tom', hit, 185],
+      ['High tom', hit, 186],
+      ['Cowbell', hit, 187],
+      ['Tape kick', hit, 188],
+      ['Laser snare', hit, 189],
+      ['Filter bell', hit, 190, { level: 76 }],
+      ['Soft laser', hit, 191, { level: 80 }],
+    ],
+  },
+  // Alpha Juno, Jupiter-8, Prophet 600 and JD-800. Pads 5 and 6 are not hats.
+  {
+    name: 'Noise Annex',
+    slots: [
+      ['Noise tom', hit, 192],
+      ['Noise snare', hit, 198],
+      ['Noise clap', hit, 199],
+      ['Blip', hit, 201, { level: 80 }],
+      ['High blip', hit, 202, { group: 0, level: 76 }],
+      ['Burst', hit, 206, { group: 0, level: 72 }],
+      ['Tweep', hit, 193, { level: 76 }],
+      ['Synth bell', hit, 200, { level: 72 }],
+      ['Warp tom', hit, 194],
+      ['Bent tom', hit, 195],
+      ['Short tom', hit, 196],
+      ['Rumble', hit, 203, { level: 84 }],
+      ['Pwow', hit, 197, { level: 84 }],
+      ['Laser one', hit, 204, { level: 76 }],
+      ['Gamelan', hit, 207, { level: 76 }],
+      ['Laser two', hit, 205, { level: 76 }],
     ],
   },
 ]
 export const padLabel = (preset: number, pad: number) => kits[preset]!.slots[pad]![0]
-export const padSound = (preset: number, pad: number) => recording(kits[preset]!.slots[pad]![1])
+export function padSound(preset: number, pad: number) {
+  const [, from, take] = kits[preset]!.slots[pad]!
+  return from(take)
+}
 type Playing = { pad: number; key: string; group: number; voice: PadVoice }
 
 // Pad presses and score notes use the same allocation, velocity and choke
@@ -223,13 +478,13 @@ export const pads: Device = {
   accent: '#ff8769',
   surface: '#20282d',
   dials: [
-    { key: 'preset', label: 'Kit', min: 0, max: 2, step: 1, value: 0, choices: kits.map(k => k.name) },
+    { key: 'preset', label: 'Kit', min: 0, max: kits.length - 1, step: 1, value: 0, choices: kits.map(k => k.name) },
     ...padDials,
   ],
   presets: kits.map(({ name, slots }, preset) => {
     const patch: Patch = { preset }
     for (const [i, slot] of slots.entries())
-      for (const [key, value] of Object.entries(slot[2] ?? {})) patch['p' + i + '.' + key] = value
+      for (const [key, value] of Object.entries(slot[3] ?? {})) patch['p' + i + '.' + key] = value
     return { name, patch }
   }),
   face: state => state.html`<legowelt-drum .face=${state}></legowelt-drum>`,

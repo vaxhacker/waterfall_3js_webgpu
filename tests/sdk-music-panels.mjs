@@ -2,6 +2,13 @@ import { play, routeMenu } from './sdk-music-routes.mjs'
 import { closeDevice, deviceWindow, fillTracks, openDevice } from './sdk-music-tracks.mjs'
 import assert from 'node:assert/strict'
 
+// Presets are chosen in the device's titlebar, the same one for every device.
+async function preset(mixer, id, name) {
+  const bar = mixer.locator('rack-device[data-device="' + id + '"] face-picker').first()
+  await bar.locator('button').first().click()
+  await bar.getByRole('option', { name, exact: true }).click()
+}
+
 // Exercise the actual packaged editors, including the non-MIDI effects and
 // modulators. Opening or closing a face must not create a patch or start audio.
 export async function musicPanelChecks(page) {
@@ -58,7 +65,7 @@ export async function wavePanelChecks(page) {
   const tone = face.locator('music-one-wave').getByLabel('Tone', {exact:true})
   const patch = n => page.evaluate(n => window.waterfallMusic.sequence.chain(n).patches.onewave, n)
   await choose(3)
-  await face.getByLabel('One Wave program', {exact:true}).selectOption('2')
+  await preset(mixer, 'onewave', 'Tine drop')
   await tone.waitFor()
   assert.equal(await tone.inputValue(), '6')
   assert.equal(await face.locator('.deviceControls, .panelMode, input[type=file]').count(), 0)
@@ -127,17 +134,18 @@ async function abyssalChecks(page) {
   await mixer.getByRole('button', {name: 'Select MIDI channel 3', exact:true}).click()
   await play(page, 3, 'device:abyssal')
   const face = mixer.locator('[data-model="abyssal"]')
-  const select = face.getByLabel('Abyssal Engine program', {exact:true})
-  await select.selectOption('1')
+  const shown = mixer.locator('rack-device[data-device="abyssal"] face-picker').first().locator('button').first()
+  await preset(mixer, 'abyssal', 'Blue Descent')
   await face.locator('.ab-strip-lane:not([data-picked]) button').first().click()
-  assert.equal(await select.inputValue(), '1')
+  // Looking at another lane is not an edit.
+  assert.equal((await shown.innerText()).trim(), 'Blue Descent')
   assert.equal(await face.locator('.ab-strip-lane').count(), 8)
   assert.equal(await face.locator('.deviceControls, .panelMode, input[type=file]').count(), 0)
   const fader = face.locator('.ab-strip-lane[data-picked] input[type=range]').first()
   const previous = Number(await fader.inputValue())
   await fader.press(previous < 100 ? 'ArrowUp' : 'ArrowDown')
   assert.notEqual(Number(await fader.inputValue()), previous)
-  assert.equal(await select.inputValue(), '0')
+  assert.match(await shown.innerText(), /edited/)
   await page.evaluate(() => window.waterfallMusic.sequence.editChain(3, {remove:'abyssal'}))
 }
 

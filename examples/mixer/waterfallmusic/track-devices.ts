@@ -16,6 +16,7 @@ import {
   stripShelves,
   studioFolders,
 } from '@waterfallmusic/sdk/device-tags'
+import { deviceStories } from '@waterfallmusic/sdk/device-stories'
 import { constellationOn, detachConstellation, detachStudio } from '@waterfallmusic/sdk/detach'
 import { defaultsFor, deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'
 import { generators } from '@waterfallmusic/sdk/generators/bank'
@@ -75,6 +76,9 @@ export interface CatalogEntry {
   readonly key: string
   readonly title: string
   readonly help: string
+  /** What it is like to own one, from device-stories.ts. For reading only:
+   * the search leaves it out. Absent until somebody has written it. */
+  readonly story?: string
   readonly kind: DeviceKind
   /** Second level of the tree, inside its kind. */
   readonly folder: string
@@ -361,6 +365,12 @@ function everyEntry() {
   ]
   const place = ({ kind, folder }: CatalogEntry) => kind + '/' + folder
   const folders = [...new Set(all.map(place))]
+  // In place, never on a copy: addDevice() knows PX, WF-33 and the Sampler by
+  // the very objects above.
+  for (const entry of all) {
+    const story = deviceStories[entry.key]
+    if (story) Object.assign(entry, { story })
+  }
   return all.sort(
     (a, b) =>
       kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || folders.indexOf(place(a)) - folders.indexOf(place(b)),

@@ -81,7 +81,8 @@ export async function toolbarChecks(page) {
   }
   const viewport = page.viewportSize()
   await page.evaluate(async () => {
-    const { launcher,sequence } = window.waterfallMusic
+    const { launcher,project,sequence } = window.waterfallMusic
+    project.addMidiTrack()
     sequence.clock(120,16)
     await launcher.open('steps')
   })

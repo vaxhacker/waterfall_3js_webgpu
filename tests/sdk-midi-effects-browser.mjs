@@ -6,7 +6,8 @@ import assert from 'node:assert/strict'
 export async function midiEffectsChecks(page) {
   await fillTracks(page)
   const viewport = page.viewportSize()
-  const rack = page.locator('midi-effects-panel')
+  // The chain of MIDI Mixer shows it while it has no window of its own.
+  const rack = deviceWindow(page).locator('midi-effects-panel')
   const select = n => page.evaluate(n=>window.waterfallMusic.sequence.selectChannel(n),n)
   const number = name => rack.getByRole('spinbutton', { name, exact:true })
   const slider = name => rack.getByRole('slider', { name, exact:true })
@@ -123,8 +124,8 @@ export async function channelChainChecks(page) {
   // The device added last is open. The one before it folded.
   await control('button','Expand Transpose').click()
   await control('slider','MIDI channel 1 Pitch').press('ArrowRight')
-  await control('button','Move Note range up').click()
-  await control('button','Bypass Note range').click()
+  await control('slider','Position of Note range').press('ArrowUp')
+  await control('button','Note range power').click()
   await play(page,1,'Wf33')
   await routeMenu(mixer,'MIDI channel 1 Audio To').choose('Chant')
   const result=await page.evaluate(async()=>{
@@ -409,6 +410,8 @@ export async function channelDeviceChecks(page) {
   const next=mixer.locator('rack-device[data-device="glassfin"]').getByRole('button',{name:/^Next preset/i})
   assert.equal(await face.getByLabel('Glassfin program').count(),0)
   const start=await chain()
+  // The first preset of Glassfin sounds like its Default.
+  await next.click()
   await next.click()
   const active=await chain()
   assert.notDeepEqual(active.patches,start.patches)
@@ -417,7 +420,7 @@ export async function channelDeviceChecks(page) {
   assert.equal(await audio.value(),target,'Bypass must not turn Audio To into MIDI To')
   assert.equal(await routeMenu(mixer,'MIDI channel 3 MIDI To').count(),0)
   assert.deepEqual((await chain()).patches,active.patches)
-  const bypass=mixer.locator('rack-device[data-device="glassfin"]').getByRole('button',{name:'Bypass Glassfin'})
+  const bypass=mixer.locator('rack-device[data-device="glassfin"]').getByRole('button',{name:'Glassfin power',exact:true})
   assert.equal(await bypass.count(),1)
   await bypass.click()
   assert.equal(await current(),'Glassfin')
