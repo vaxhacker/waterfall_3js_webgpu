@@ -1,7 +1,8 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import '@waterfallsim/studio/ui/stereo-meter'
 import { html, svg, css, LitElement, type ReactiveControllerHost } from 'lit'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
-import { indexedSelect } from '@waterfallsim/sdk/controls'
+import '@waterfallmusic/sdk/dropdown'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
 import { lowestA, highestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { channelNumbers, type TapStage } from '@waterfallmusic/sdk/sequence'
@@ -85,16 +86,17 @@ export class MidiMonitor extends ClockPanel {
  .file{margin-top:12px}
  strong{letter-spacing:.12em;color:#ffcf92}
  svg{display:block;width:100%;background:#091216;border:1px solid #5e757533;margin:10px 0;border-radius:4px}
- select,button{background:#25343c;padding:5px 8px;color:white;border:1px solid #62757a;border-radius:5px;min-height:36px;font:600 13px system-ui;max-width:100%}
+ music-dropdown,button{background:#25343c;padding:5px 8px;color:white;border:1px solid #62757a;border-radius:5px;min-height:36px;font:600 13px system-ui;max-width:100%}
  button:disabled{color:#a2b3bd}
  button:enabled:hover{background:#305054}
- :is(button,select):focus-visible{outline:2px solid #ffcf92;outline-offset:2px}
+ music-dropdown{cursor:pointer;--drop-focus:#ffcf92}
+ button:focus-visible{outline:2px solid #ffcf92;outline-offset:2px}
  text{font:10px monospace;fill:#afc9ca}
  output{color:#a3ffcb}
  @container(max-width:480px){
    header{display:grid;grid-template-columns:1fr 1.12fr;gap:6px}
    header span{grid-column:1/-1}
-   select{min-width:0;width:100%;padding:4px}
+   music-dropdown{min-width:0;width:100%;padding:4px}
  }
  @container(max-width:290px){header{grid-template-columns:1fr}}
  `,
@@ -252,16 +254,20 @@ export class MidiMonitor extends ClockPanel {
     const h = 300 / (hi - lo + 1)
     const rows = Array.from({ length: hi - lo + 1 }, (_, i) => hi - i)
     return html`<header>
-    <label>${channelView ? 'Channel' : 'Track'}${indexedSelect(
-      { label: channelView ? 'Monitor channel' : 'Monitor track' },
-      channelView
-        ? [
-            'All channels',
-            ...[...channelTitles(project)]
-              .sort(([a], [b]) => a - b)
-              .map(([n, title]) => channelHeading(project, n, title)),
-          ]
-        : channelNumbers.map(n => 'PX ' + n),
+    <label>${channelView ? 'Channel' : 'Track'}${choiceMenu(
+      html,
+      {
+        label: channelView ? 'Monitor channel' : 'Monitor track',
+        min: channelView ? 0 : 1,
+        choices: channelView
+          ? [
+              'All channels',
+              ...[...channelTitles(project)]
+                .sort(([a], [b]) => a - b)
+                .map(([n, title]) => channelHeading(project, n, title)),
+            ]
+          : channelNumbers.map(n => 'PX ' + n),
+      },
       channelView ? this.channel : this.track,
       n => {
         if (channelView) this.channel = n
@@ -269,9 +275,8 @@ export class MidiMonitor extends ClockPanel {
         this.fileError = ''
         this.requestUpdate()
       },
-      channelView ? 0 : 1,
     )}</label>
-    <label>Tap${indexedSelect({ label: 'Monitor tap' }, stageNames, stage, n => this.selectStage(stages[n]!))}</label>
+    <label>Tap${choiceMenu(html, { label: 'Monitor tap', choices: stageNames }, stage, n => this.selectStage(stages[n]!))}</label>
     <span><strong>PLANNED</strong> ${notes.length} ${notes.length === 1 ? 'note' : 'notes'} · ${s.tempo} BPM</span></header>
     <div class="trace">
       <b>${detail}</b>

@@ -75,7 +75,7 @@ header strong span {
 }
 ::slotted(button),
 button,
-select {
+music-dropdown {
   cursor: pointer;
   font:
     600 12px system-ui,
@@ -101,7 +101,7 @@ mixer-channel-monitor {
 }
 ::slotted(button:hover),
 button:hover,
-select:hover {
+music-dropdown:hover {
   border-color: var(--lit);
 }
 button[aria-pressed="true"] {
@@ -110,7 +110,6 @@ button[aria-pressed="true"] {
 }
 ::slotted(button:focus-visible),
 button:focus-visible,
-select:focus-visible,
 input:focus-visible,
 .knob:focus-within i {
   outline: 2px solid #ffd791;
@@ -535,7 +534,7 @@ main > .empty {
   margin-top: 9px;
 }
 .output button,
-.output select {
+.output music-dropdown {
   max-width: 100%;
   min-height: 28px;
   padding: 4px 8px;
@@ -550,7 +549,7 @@ main > .empty {
     bold 11px Arial,
     sans-serif;
 }
-.output select {
+.output music-dropdown {
   color: var(--ink);
   color-scheme: light;
   background: var(--lit);

@@ -1,3 +1,4 @@
+import { rowMenu } from '@waterfallmusic/sdk/choice'
 import {
   html,
   LitElement,
@@ -6,13 +7,13 @@ import {
   type PropertyValues,
   type TemplateResult,
 } from 'lit'
-import { live } from 'lit/directives/live.js'
 import { repeat } from 'lit/directives/repeat.js'
 import { focusedKey } from '@waterfallsim/sdk/input'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import type { TreeNode, TreeView } from '@waterfallsim/studio/ui/tree-view'
 import '@waterfallsim/studio/ui/app-preview'
+import '@waterfallmusic/sdk/dropdown'
 import '@waterfallsim/studio/ui/tree-view'
 import {
   DeviceShelf,
@@ -383,15 +384,8 @@ export class MusicDeviceBrowser extends LitElement {
     const starred = shelf.favorites.has(key)
     const shown = this.shown?.key === key ? this.shown : undefined
     const programs = shown?.programs ?? []
-    const bank = (name: Program['bank']) => {
-      const list = programs.filter(program => program.bank === name)
-      return list.length
-        ? html`<optgroup label=${name}>${list.map(
-            ({ id, name }) =>
-              html`<option value=${id} .selected=${live(id === this.program)}>${name}</option>`,
-          )}</optgroup>`
-        : nothing
-    }
+    const bank = (group: Program['bank']) =>
+      programs.filter(({ bank }) => bank === group).map(({ id, name }) => ({ id, label: name, group }))
     return html`<div class="about">
         <header><h3>${title}</h3>
           <button type="button" class="star" aria-pressed=${starred} aria-label=${'Favorite ' + title} title="Favorite"
@@ -427,9 +421,15 @@ export class MusicDeviceBrowser extends LitElement {
       <footer>
         ${
           programs.length && !here
-            ? html`<label>Preset <select @change=${(event: Event) => {
-                this.program = (event.currentTarget as HTMLSelectElement).value || undefined
-              }}><option value="" .selected=${live(!this.program)}>Default</option>${bank('Factory')}${bank('User')}</select></label>`
+            ? html`<label>Preset ${rowMenu(
+                html,
+                { label: 'Preset' },
+                [{ id: '', label: 'Default' }, ...bank('Factory'), ...bank('User')],
+                this.program ?? '',
+                id => {
+                  this.program = id || undefined
+                },
+              )}</label>`
             : nothing
         }
         <button type="button" class="add" ?disabled=${here} @click=${() => this.add()}>${

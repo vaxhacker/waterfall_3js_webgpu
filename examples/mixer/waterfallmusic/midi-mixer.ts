@@ -1,9 +1,11 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { NoteSource } from '@waterfallmusic/sdk/chain-signal'
 import { ChainSize } from '@waterfallmusic/sdk/chain-size'
 import { channelKnob } from '@waterfallmusic/sdk/channel-strip'
 import { channelHeading, channelTitles, players } from '@waterfallmusic/sdk/channel-title'
 import type { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import { MidiLevels } from '@waterfallmusic/sdk/midi-meter'
+import '@waterfallmusic/sdk/dropdown'
 import type { MidiOutput } from '@waterfallmusic/sdk/midi-output'
 import { audioLabel, channelRouting, midiInput, routingStyles } from '@waterfallmusic/sdk/midi-routing'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
@@ -20,7 +22,7 @@ import { takeEditor } from '@waterfallmusic/sdk/take-editor'
 import { undoDeviceButton } from '@waterfallmusic/sdk/track-chain'
 import type { DeviceContext } from '@waterfallmusic/sdk/track-device-view'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
-import { indexedSelect, rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
+import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import {
   type ChannelRename,
@@ -383,7 +385,7 @@ export class MidiChannelMixer extends SequencePanel {
       <strong>MIDI OUT <span>${out.error || (out.pending ? 'Connecting…' : connected ? (armed.length ? 'CH ' + armed.map(n => digits(n)).join(' · ') : 'Select channels') : 'Off')}</span></strong>
       <div class="ports">
         <button ?disabled=${out.pending} @click=${() => out.connect()}>${out.hasAccess ? 'Rescan outputs' : 'Connect MIDI output'}</button>
-        ${out.hasAccess && !out.pending ? (ports.length ? indexedSelect({ label: 'MIDI output port' }, ['Choose output', ...ports.map(p => p.name)], selected + 1, i => out.select(ports[i - 1]?.id)) : html`<span role="status">No outputs connected</span>`) : null}
+        ${out.hasAccess && !out.pending ? (ports.length ? choiceMenu(html, { label: 'MIDI output port', choices: ['Choose output', ...ports.map(p => p.name)] }, selected + 1, i => out.select(ports[i - 1]?.id)) : html`<span role="status">No outputs connected</span>`) : null}
         ${out.hasAccess || out.pending ? html`<button @click=${() => out.disconnect()}>Disconnect output</button>` : null}
       </div>
       ${

@@ -12,7 +12,7 @@ import { html, type TemplateResult } from 'lit'
 import { AsyncDirective, directive } from 'lit/async-directive.js'
 import { guard } from 'lit/directives/guard.js'
 import { repeat } from 'lit/directives/repeat.js'
-import { selectField } from '@waterfallsim/sdk/controls'
+import { rowMenu } from '@waterfallmusic/sdk/choice'
 import {
   destinations,
   devices,
@@ -94,10 +94,12 @@ const panel = directive(
       const inlet =
         spec.kind === 'effect' || spec.sense
           ? html`<label>Input
-          ${selectField(
+          ${rowMenu(
+            html,
             { label: 'Input strip' },
-            sources.map(s => html`<option .selected=${s === slot.source}>${s}</option>`),
-            (_, index) => this.edit({ source: sources[index]! }),
+            sources.map(id => ({ id, label: id })),
+            slot.source,
+            id => this.edit({ source: sources.find(source => source === id)! }),
           )}</label>`
           : null
 
@@ -133,18 +135,21 @@ const panel = directive(
         const target = destinations.get(name)
         const state = target ? (rack[target.id]?.on ? 'Mapped' : 'Destination off') : 'Free'
         return html`<label>${label} · ${state}
-          ${selectField(
-            { label },
-            html`
-            <option value="" .selected=${!name}>Unassigned</option>
-            ${guard([name, ...occupied], () =>
-              Array.from(
-                destinations,
-                ([key, dest]) =>
-                  html`<option value=${key} ?disabled=${occupied.has(key)} .selected=${name === key}>${dest.name}</option>`,
-              ),
-            )}`,
-            assign,
+          ${guard([...slot.destinations, ...occupied], () =>
+            rowMenu(
+              html,
+              { label },
+              [
+                { id: '', label: 'Unassigned' },
+                ...Array.from(destinations, ([id, { name }]) => ({
+                  id,
+                  label: name,
+                  blocked: occupied.has(id),
+                })),
+              ],
+              name,
+              assign,
+            ),
           )}</label>`
       })}
     </div>`
