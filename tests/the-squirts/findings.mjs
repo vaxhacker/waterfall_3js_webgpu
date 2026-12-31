@@ -3,6 +3,10 @@
 // How far below its settled gain a device may dip after a hit. Automatic
 // level matching settles slowly by design, so it gets more room.
 const dips = { limiter: 2, glue: 6, warm: 6 }
+// How many dB off a sound may come back after other sounds and a rest. Level
+// matching in these two remembers what it heard last, and a short rest does not
+// clear it. GLUE with matching off comes back within 0.03 dB.
+const returns = { glue: 3, warm: 3 }
 export function findings(device, exact, sounds, flips, tour) {
   // `size` is how bad it is in the unit of that finding, for sorting.
   const out = [],
@@ -59,7 +63,7 @@ export function findings(device, exact, sounds, flips, tour) {
   else if (flips) {
     const { comeback, peak } = flips,
       ceiling = device.settings?.audioLimiterCeiling
-    if (Math.abs(comeback) > 0.5)
+    if (Math.abs(comeback) > (returns[device.family] ?? 0.5))
       say(
         'stuck',
         Math.abs(comeback),
@@ -99,7 +103,7 @@ export function findings(device, exact, sounds, flips, tour) {
         tour.silent.length,
         `goes silent ${tour.silent.length} times on the tour, first on ${tour.silent[0]}`,
       )
-    if (Math.abs(tour.comeback) > 0.5)
+    if (Math.abs(tour.comeback) > (returns[device.family] ?? 0.5))
       say(
         'tour-stuck',
         Math.abs(tour.comeback),

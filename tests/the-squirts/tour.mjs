@@ -128,10 +128,12 @@ export function ride(make, rate, { l, r, stops }, late = 0) {
     },
   )
   const read = rows.map(({ power, peak, dc }, i) => {
-    const { sound, bend: kind, n, in: input } = stops[i]
+    const { sound, family, bend: kind, n, in: input } = stops[i]
     return {
       sound,
+      family,
       bend: kind,
+      in: tidy(level(input)),
       gain: input > 1e-9 ? tidy(level(power / (2 * n)) - level(input)) : null,
       out: tidy(level(power / (2 * n))),
       peak: tidy(20 * log10(max(peak, 1e-9))),
@@ -183,6 +185,10 @@ export function sum(result) {
     shift,
     loudest: top('peak'),
     offset: top('dc', 1)[0],
-    silent: result.stops.filter(s => s.gain !== null && s.out < -100).map(s => `${s.sound}, ${s.bend}`),
+    // Nothing out where something clear went in. A gate may close on a whisper, and
+    // a low filter may remove a pure 12 kHz test tone, so neither of those counts.
+    silent: result.stops
+      .filter(s => s.in > -60 && s.family !== 'test' && s.out < -100)
+      .map(s => `${s.sound}, ${s.bend}`),
   }
 }

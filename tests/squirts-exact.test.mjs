@@ -320,6 +320,22 @@ test('the tour names the right sound, leaves a wire alone and catches a device t
     findings(device, {}, [], undefined, stuck).map(f => f.kind),
     ['tour-stuck'],
   )
+  // One stop that drops out is named. A gate that closes on a faint one is not.
+  const mute = input => {
+    const stops = track.stops.map(s => (s === stop ? { ...s, in: input } : s))
+    return sum(
+      tour(
+        box(i => (i >= stop.at && i < stop.at + stop.n ? 0 : 1)),
+        rate,
+        { ...track, stops },
+      ),
+    ).silent
+  }
+  assert.deepEqual(mute(stop.in), ['acid, spin'])
+  assert.deepEqual(mute(1e-7), [])
+  // Level matching may leave GLUE and AUDIOWARMER up to 3 dB off, others may not.
+  const off = family => findings({ ...device, family }, {}, [], undefined, { ...wire, comeback: 2.5 }).map(f => f.kind)
+  assert.deepEqual([off('warm'), off('glue'), off('tape')], [[], [], ['tour-stuck']])
   // A bad sample hides in the rest after the tour. It still has to be found.
   const last = track.stops.at(-1)
   assert.throws(
