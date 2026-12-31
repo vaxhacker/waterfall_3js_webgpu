@@ -782,15 +782,19 @@ test('A cancelled slider goes back to the design while the pointer is still down
     value = '9'
     held = new Set()
     hasPointerCapture = id => this.held.has(id)
-    setPointerCapture = id => this.held.add(id)
+    // As in Chrome, the thumb inside the range input takes the capture right after the press.
+    setPointerCapture = id => { this.held.add(id); queueMicrotask(() => this.held.delete(id)) }
   }
-  const before = globalThis.HTMLInputElement, page = globalThis.window
+  const page = Object.assign(new EventTarget(), { setTimeout, clearTimeout })
+  /** The browser tells the window about every pointer, also away from the slider. */
+  const tell = (type, more = {}) => page.dispatchEvent(Object.assign(new Event(type), { pointerId: 4, buttons: 0, ...more }))
+  const before = globalThis.HTMLInputElement, outside = globalThis.window
   globalThis.HTMLInputElement = Slider
-  globalThis.window = globalThis
+  globalThis.window = page
   t.after(() => {
     if (before) globalThis.HTMLInputElement = before
     else delete globalThis.HTMLInputElement
-    if (page) globalThis.window = page
+    if (outside) globalThis.window = outside
     else delete globalThis.window
   })
   const book = new Workshop(original), control = new ParameterControl(), thumb = new Slider()
@@ -807,10 +811,13 @@ test('A cancelled slider goes back to the design while the pointer is still down
   assert.equal(book.design.grout, 8)
   assert.equal(press('Escape'), true, 'Escape cancels the drag')
   assert.deepEqual(book.design, original)
+  await null
+  assert.equal(thumb.hasPointerCapture(4), false, 'The slider itself no longer has the capture')
   // Neither a held Escape, another key nor another pointer hands the drag back.
   const others = [
     () => press('Escape', { repeat: true }), () => press('Shift'), () => press('ArrowRight'),
     () => control.end({ ...pointer, pointerId: 5 }), () => control.start('grout', { ...pointer, pointerId: 5 }),
+    () => tell('pointermove', { buttons: 1 }), () => tell('pointerup', { pointerId: 5 }),
   ]
   for (const other of others) {
     other()
@@ -871,12 +878,16 @@ test('A cancelled slider goes back to the design while the pointer is still down
   }
   book.patch({ grout: 5 })
   book.commit()
-  // A pointer that vanished without a release cannot lock the keyboard out.
-  control.start('grout', pointer)
-  press('Escape')
-  thumb.held.clear()
-  control.adjust('grout', 6)
-  assert.equal(book.design.grout, 6)
+  // Let go beside the slider, or outside the window where nobody saw it, the keyboard works again.
+  for (const [type, grout] of [['pointerup', 6], ['pointercancel', 7], ['pointermove', 8]]) {
+    control.start('grout', pointer)
+    press('Escape')
+    control.adjust('grout', 2)
+    assert.notEqual(book.design.grout, 2)
+    tell(type)
+    control.adjust('grout', grout)
+    assert.equal(book.design.grout, grout, type)
+  }
   control.disconnect()
 })
 
@@ -888,7 +899,7 @@ test('The exact entry beside a slider or dial reaches the design, then a drag go
       b.onResolve({ filter: /^@waterfallsim\/studio\/ui\/(panel-dial|number-field)$/ }, ({ path }) =>
         ({ path: resolve(path.replace('@waterfallsim/studio', 'src') + '.ts') }))
     } }],
-    banner: { js: 'const HTMLElement = class extends EventTarget {}, customElements = { define() {}, get() {} }, window = globalThis,' +
+    banner: { js: 'const HTMLElement = class extends EventTarget {}, customElements = { define() {}, get() {} }, window = Object.assign(new EventTarget(), { setTimeout, clearTimeout }),' +
       'document = { createTreeWalker() {}, createComment() {}, createElement: () => ({}) };' +
       'const HTMLInputElement = class { type = "range"; hasPointerCapture() { return true } setPointerCapture() {} }; globalThis.CalaThumb = HTMLInputElement;' },
   })

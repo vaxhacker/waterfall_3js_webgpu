@@ -20,6 +20,9 @@ export function capturePointer(element: HTMLElement, id: number) {
 /** The exact entry with the focus, in whichever window it is. */
 let typing: HTMLInputElement | undefined
 
+/** What can end a cancelled drag. */
+const ups = ['pointerup', 'pointercancel', 'pointermove'] as const
+
 type Control = 'speed' | 'glow' | 'grout' | 'shade'
 type Grip = { key: Control; pointer: number; thumb: HTMLInputElement; session: Gesture }
 
@@ -33,7 +36,7 @@ export class ParameterControl {
   cancel = () => {
     if (!this.grip) return
     const { session, ...held } = this.grip
-    this.aborted = held
+    this.hold(held)
     this.grip = undefined
     session.cancel()
   }
@@ -42,7 +45,7 @@ export class ParameterControl {
     clearTimeout(this.timer)
     if (!this.book?.previewing) this.book?.commit()
     this.book = undefined
-    this.aborted = undefined
+    this.letGo()
   }
   private start = (key: Control, e: PointerEvent) => {
     const input = e.composedPath()[0]
@@ -51,25 +54,38 @@ export class ParameterControl {
     // Do that first, so the drag starts from the typed number.
     if (e.isPrimary !== false && typing?.isConnected) typing.blur()
     if (!this.book) return
-    if (this.grip || (this.held && this.aborted?.pointer !== e.pointerId)) {
+    if (this.grip || (this.aborted && this.aborted.pointer !== e.pointerId)) {
       e.preventDefault()
       return
     }
     clearTimeout(this.timer)
     const session = this.book.beginGesture()
     if (!session) {
-      this.aborted = { key, pointer: e.pointerId, thumb: input }
+      this.hold({ key, pointer: e.pointerId, thumb: input })
       capturePointer(input, e.pointerId)
       e.preventDefault()
       return
     }
-    this.aborted = undefined
+    this.letGo()
     this.grip = { key, pointer: e.pointerId, thumb: input, session }
     if (!capturePointer(input, e.pointerId)) this.cancel()
   }
-  /** A cancelled drag lasts until its own pointer lets go of the thumb. */
-  private get held() {
-    return !!this.aborted?.thumb.hasPointerCapture(this.aborted.pointer)
+  /** A cancelled drag lasts until its own pointer goes up, wherever that is. The capture
+   * cannot tell: Chrome gives it to the thumb inside the range input, so asking the input
+   * says no while the button is still down. */
+  private hold(drag: Omit<Grip, 'session'>) {
+    this.letGo()
+    this.aborted = drag
+    for (const type of ups) window.addEventListener(type, this.up, true)
+  }
+  private letGo() {
+    this.aborted = undefined
+    for (const type of ups) window.removeEventListener(type, this.up, true)
+  }
+  private readonly up = (e: Event) => {
+    const { type, buttons } = e as PointerEvent
+    // A move without a button means that the release was never reported.
+    if (type !== 'pointermove' || !buttons) this.release(e as PointerEvent)
   }
   /** The browser keeps moving a held thumb after a cancel. Put it back on the design. */
   private restore() {
@@ -78,7 +94,7 @@ export class ParameterControl {
   private release(e: PointerEvent) {
     if (this.aborted?.pointer !== e.pointerId) return
     this.restore()
-    this.aborted = undefined
+    this.letGo()
   }
   private end = (e: PointerEvent) => {
     this.release(e)
@@ -96,12 +112,10 @@ export class ParameterControl {
   private adjust(key: Control, n: number, typed = false) {
     const book = this.book
     if (!book) return
-    if (this.held) {
-      if (!typed) {
-        this.restore()
-        return
-      }
-    } else this.aborted = undefined
+    if (this.aborted && !typed) {
+      this.restore()
+      return
+    }
     if (this.grip) {
       if (this.grip.key !== key || !this.grip.session.active) {
         this.cancel()
