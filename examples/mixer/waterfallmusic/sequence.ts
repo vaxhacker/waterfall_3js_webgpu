@@ -1,5 +1,4 @@
 import {
-  mostNotes,
   RoutingCycle,
   validateRouting,
   type TrackRouting,
@@ -159,15 +158,19 @@ const silent: NotePattern = {
   steps: Array.from({ length: voiceCount }, () => ({ note: 60, velocity: 0, gate: 85 })),
 }
 
-// Keep one disjoint ID range per route type. Up to 16 bars can play in
-// a PX cycle. Receivers reserve the same 512 notes per bar as the devices.
-const takeBase = 16 * 1024
 /** The notes of a piano roll. Times are straight sixteenths, without swing. */
 export interface WrittenNotes {
   /** Where they start over. */
   readonly length: number
   readonly notes: readonly Readonly<MidiTake['notes'][number]>[]
 }
+/** One copy serves every reader, so nobody may change it. */
+const frozen = (length: number, notes: WrittenNotes['notes']): WrittenNotes =>
+  Object.freeze({ length, notes: Object.freeze(notes.map(hit => Object.freeze({ ...hit }))) })
+
+// Keep one disjoint ID range per route type. Up to 16 bars can play in
+// a PX cycle. Receivers reserve the same 512 notes per bar as the devices.
+const takeBase = 16 * 1024
 const routeSize = 16 * 512
 const feedBase = takeBase + 512 * channelNumbers.length
 const sendBase = feedBase + routeSize * channelNumbers.length
@@ -810,8 +813,8 @@ export class StepSequence extends EventTarget {
     const saved = plan.written.get(track)
     if (saved) return saved
     if (own?.active) {
-      // A copy, so that nobody can change the song through it.
-      const copy = { length: own.length, notes: own.notes.map(hit => ({ ...hit })) }
+      // A frozen copy, so that nobody can change the song through it.
+      const copy = frozen(own.length, own.notes)
       plan.written.set(track, copy)
       return copy
     }
@@ -826,7 +829,6 @@ export class StepSequence extends EventTarget {
       .filter(hit => hit.length > 0)
       // Some devices ask which of two notes came first, so a chord keeps its order.
       .sort((x, y) => x.at - y.at)
-    const upTo = () => notes.filter(hit => hit.at < bars * this.length)
     // Whether the first bars come again and again, with no note held across.
     const repeats = (bars: number) => {
       const span = bars * this.length
@@ -850,13 +852,13 @@ export class StepSequence extends EventTarget {
     // Other tracks can make the song longer than what this one plays.
     let bars = 1
     while (bars < this.bars && (this.bars % bars || !repeats(bars))) bars++
-    // Only a very busy track has more than fits. It starts over at an earlier bar.
-    while (bars > 1 && upTo().length > mostNotes) bars--
     const length = bars * this.length
-    const fitted = upTo()
-      .slice(0, mostNotes)
-      .map(hit => ({ ...hit, length: Math.min(hit.length, length - hit.at) }))
-    const result = { length, notes: fitted }
+    const result = frozen(
+      length,
+      notes
+        .filter(hit => hit.at < length)
+        .map(hit => ({ ...hit, length: Math.min(hit.length, length - hit.at) })),
+    )
     plan.written.set(track, result)
     return result
   }
@@ -884,7 +886,11 @@ export class StepSequence extends EventTarget {
     const { take } = this.routes[i]!
     if (this.previousRoutes) {
       const { take: _, ...route } = this.previousRoutes.routes[i]!
-      this.previousRoutes.routes = this.previousRoutes.routes.with(i, take ? { ...route, take } : route)
+      // History holds on to the old object, so this has to be a new one.
+      this.previousRoutes = {
+        ...this.previousRoutes,
+        routes: this.previousRoutes.routes.with(i, take ? { ...route, take } : route),
+      }
     }
     this.useTrack(track)
     this.changed()
@@ -1458,12 +1464,11 @@ export class StepSequence extends EventTarget {
     const { steps, durationMs, baseNote } = this.row(track, bank.playing)
     const hits: { voice: number; late: number; step: Step; note: number; start: number; end: number }[] = []
     // A longer piano roll on another track repeats the patterns and never changes them.
-    const { bars, patternBars } = this
-    const turn = bars === patternBars ? this.seconds : patternBars * this.length * tick
+    const { bars, patternBars, seconds } = this
+    const turn = patternBars * this.length * tick
     for (let all = 0; all < bars; all++) {
       const bar = all % patternBars
-      const lap = (all - bar) / patternBars
-      const offset = bar * this.length
+      const offset = all * this.length
       for (let j = 0; j < this.length * 2; j++) {
         const step = steps[j % this.length]!
         const onset = this.onset(track, j)
@@ -1472,23 +1477,22 @@ export class StepSequence extends EventTarget {
         const next = Math.min(this.length, this.onset(track, j + 1))
         const delay = (bank.delayMs + (step.delayMs ?? 0)) / 1000
         const due = (offset + onset) * tick + delay
-        const late = Math.floor((due + 1e-9) / turn)
-        const wrap = late * turn
+        const late = Math.floor((due + 1e-9) / seconds)
+        const wrap = late * seconds
         const start = Math.max(0, due - wrap)
         const gate = ((next - onset) * step.gate) / 100
         const end = durationMs
           ? start + (durationMs * (step.time ?? 1)) / 1000
           : (offset + onset + gate * (step.time ?? 1)) * tick + delay - wrap
-        const from = lap * turn
-        if (from + start >= this.seconds) continue
+        // It ends with its turn of the patterns, also where the song goes on.
+        const last = bars === patternBars ? seconds : (Math.floor((due + 1e-9) / turn) + 1) * turn - wrap
         hits.push({
           voice: all * 1024 + i * voiceCount * 2 + j,
-          // Counted in turns of the pattern above, in laps of the whole song here.
-          late: Math.max(0, Math.ceil(((late - lap) * patternBars) / bars)),
+          late,
           step,
           note: step.note + baseNote - 60,
-          start: from + start,
-          end: Math.min(this.seconds, from + Math.min(turn, end)),
+          start,
+          end: Math.min(seconds, last, end),
         })
       }
     }
@@ -1612,7 +1616,9 @@ export class StepSequence extends EventTarget {
   }
   private sendTo(channel: number) {
     if (this.parts[channel - 1]!.mute || this.instrumentChannels.has(channel)) return undefined
-    return this.routes[channel - 1]!.to
+    const { to } = this.routes[channel - 1]!
+    // Notes drawn over the input that this same send feeds play in its place.
+    return to && this.routes[to - 1]!.take?.active && this.sharedInput(to) === channel ? undefined : to
   }
   // Solo a bus to keep all its upstream inputs. Solo a sender to pass only
   // the selected voices through each downstream bus, including its devices.
@@ -1661,6 +1667,15 @@ export class StepSequence extends EventTarget {
     return this.routes[track - 1]!.feed?.onStrip && this.listening(track)
       ? track
       : this.outputs[track - 1]!.channel
+  }
+  /** Whether the notes of a track play on a channel. */
+  playsInto(track: number, n: number) {
+    return this.primary(track) === n || this.layers[address(track)]!.includes(n)
+  }
+  /** The track that the piano roll of a channel shows: the one with its number, or
+   * else the first that was sent there. None when no track plays into it. */
+  rollTrack(n: number) {
+    return this.primary(n) === n ? n : channelNumbers.find(t => this.primary(t) === n)
   }
   /** The channel whose MIDI To is also what this one listens to. It counts once. */
   sharedInput(n: number) {

@@ -65,6 +65,8 @@ const mostBars = 16
 export class RollGrid extends LitElement {
   static override properties = {
     label: {},
+    track: { type: Number },
+    source: {},
     // The same notes in a new list are no change, and never end a drag.
     notes: {
       attribute: false,
@@ -77,8 +79,12 @@ export class RollGrid extends LitElement {
     songKey: { attribute: false },
     chord: { attribute: false },
   }
-  /** The accessible name. Another one means the notes of another track. */
+  /** The accessible name. */
   declare label: string
+  /** The track on show. Another one is a new view. */
+  declare track: number
+  /** Whose notes these are. Another one ends a drag, even when they look the same. */
+  declare source: string
   declare notes: readonly RollNote[]
   /** Where the notes start over. */
   declare length: number
@@ -92,6 +98,8 @@ export class RollGrid extends LitElement {
   constructor() {
     super()
     this.label = 'Piano roll'
+    this.track = 0
+    this.source = ''
     this.notes = []
     this.length = this.bar = 16
     this.beat = 4
@@ -207,14 +215,13 @@ export class RollGrid extends LitElement {
     this.steps = this.length * 1.05
   }
   protected override willUpdate(changed: PropertyValues<this>) {
-    const other = changed.has('label')
-    if (!other && !changed.has('notes') && !changed.has('length')) return
+    const other = changed.has('track')
+    if (!other && !changed.has('source') && !changed.has('notes') && !changed.has('length')) return
     // A song, an undo or another view changed the notes under the finger.
     this.stop()
     // Places in the list only mean the same after an edit made here.
     const mine = !other && !!this.sent && alike(this.notes, this.sent)
     if (!mine) this.chosen = none
-    if (!mine) this.tapped = undefined
     this.sent = undefined
     if (other) this.fitted = true
     if (!this.fitted) return
@@ -243,11 +250,16 @@ export class RollGrid extends LitElement {
   // ── Edits ─────────────────────────────────────────────────────────────
 
   private commit({ notes, chosen }: Edit, length = this.length) {
-    // Looking at a note, or pushing it against the edge, changes nothing.
+    // Looking at a note, or pushing it against the edge, changes nothing. A full
+    // track takes no more.
     if (length === this.length && alike(notes, this.notes)) return
+    if (notes.length > mostNotes) return
     // A note past the end makes the roll longer, by whole bars.
-    const end = Math.max(length, ...notes.map(n => n.at + n.length))
-    const whole = end > length ? Math.min(this.most, Math.ceil(end / this.bar - 1e-6) * this.bar) : length
+    const end = notes.reduce((end, n) => Math.max(end, n.at + n.length), length)
+    const whole =
+      end > length
+        ? Math.max(length, Math.min(this.most, Math.ceil(end / this.bar - 1e-6) * this.bar))
+        : length
     this.chosen = chosen
     this.remember(notes)
     this.sent = notes
@@ -400,9 +412,9 @@ export class RollGrid extends LitElement {
       // the next bar line on the side of the drag, and stays put without one.
       const here = this.length / this.bar
       const to = bars > 0 ? Math.floor(here + 1e-6) + bars : Math.ceil(here - 1e-6) + bars
-      const length = bars
-        ? clamp(to, 1, Math.max(1, Math.floor(this.most / this.bar))) * this.bar
-        : this.length
+      const next = clamp(to, 1, Math.max(1, Math.floor(this.most / this.bar))) * this.bar
+      // It can be past the longest roll already. Only a drag back cuts that off.
+      const length = !bars ? this.length : bars > 0 ? Math.max(this.length, next) : next
       const inside = this.notes.flatMap((n, i) => {
         if (n.at >= length) return []
         return { i, note: n.at + n.length > length ? { ...n, length: length - n.at } : n }
@@ -474,8 +486,9 @@ export class RollGrid extends LitElement {
     this.drag = this.draft = this.box = undefined
     this.requestUpdate()
   }
-  /** Choose what was chosen before the drag. */
+  /** Choose what was chosen before the drag. The next click starts afresh. */
   private giveUp() {
+    this.tapped = undefined
     if (!this.drag) return
     this.chosen = this.drag.was
     this.last = this.drag.last
@@ -586,9 +599,10 @@ export class RollGrid extends LitElement {
     const first = Math.floor(this.top)
     const last = Math.min(128, Math.ceil(this.top + this.rows))
     const { songKey: key, row, keys, w } = this
-    return Array.from({ length: last - first }, (_, i) => {
-      const note = 127 - first - i
-      const root = note % 12 === (key?.root ?? 0)
+    const isRoot = (note: number) => note % 12 === (key?.root ?? 0)
+    const notes = Array.from({ length: last - first }, (_, i) => 127 - first - i)
+    const rows = notes.map(note => {
+      const root = isRoot(note)
       const dark = key ? !inKey(key, note) : black(note)
       return svg`<g transform="translate(0 ${this.y(note)})">
         <rect width=${keys} height=${row} fill="#8b989e"/>
@@ -596,9 +610,17 @@ export class RollGrid extends LitElement {
           fill=${lit.has(note) ? '#ffc174' : black(note) ? '#20282e' : '#cfd8da'}/>
         <rect x=${keys} width=${w} height=${row} fill=${dark ? '#161d22' : key && root ? '#2b3b40' : '#222a30'}/>
         <path d="M${keys} ${row}h${w}" stroke=${note % 12 ? '#12181c' : '#46545c'}/>
-        ${root && row >= 9 ? svg`<text x=${keys - 6} y=${row / 2 + 4} text-anchor="end" fill=${black(note) ? '#5b686e' : '#1b2529'}>${pitchName(note)}</text>` : null}
       </g>`
     })
+    // The names go over all the keys, as a row can be lower than a letter.
+    const named = notes.filter(note => isRoot(note) && row * 12 >= 14)
+    return [
+      rows,
+      named.map(
+        note =>
+          svg`<text x=${keys - 4} y=${this.y(note) + row / 2 + 4} text-anchor="end" fill="#11181c" stroke="#cfd8da" stroke-width="3" paint-order="stroke">${pitchName(note)}</text>`,
+      ),
+    ]
   }
   private lines() {
     const { grid, bar, beat, cell, ruler, height } = this

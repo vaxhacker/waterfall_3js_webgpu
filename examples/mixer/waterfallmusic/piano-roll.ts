@@ -60,27 +60,27 @@ export class PianoRoll extends SequencePanel {
     this.sequence.selectChannel(channel)
     this.requestUpdate()
   }
-  /** The track whose notes play on the selected channel. */
+  /** The track whose notes play on the selected channel. A picked one counts for as
+   * long as it plays there. */
   private get track() {
     const { sequence: s, picked } = this
-    if (picked?.channel === s.selectedChannel) return picked.track
-    return s.editorSource ?? s.selectedChannel
+    const n = s.selectedChannel
+    return picked?.channel === n && s.playsInto(picked.track, n) ? picked.track : s.rollTrack(n)
   }
   private follow() {
-    const { transport: t, sequence: s } = this
+    const { transport: t, sequence: s, track } = this
     const grid = this.renderRoot.querySelector<RollGrid>('roll-grid')
-    if (!grid) return
+    if (!grid || !track) return
     // The song can loop later than the notes do. generatorPosition takes the swing out.
     const at = (s.barNumber(t.position) - 1) * s.length + s.generatorPosition(t.position)
-    grid.position = t.playing ? at % s.written(this.track).length : -1
+    grid.position = t.playing ? at % s.written(track).length : -1
   }
   protected override render() {
     const { sequence: s, track, chord } = this
     const { key } = s
-    const { length, notes } = s.written(track)
     const { project } = this.transport
-    const own = track === (s.editorSource ?? s.selectedChannel)
-    const title = channelTitle(project, s.selectedChannel) + (own ? '' : ' · ' + px(track))
+    const n = s.selectedChannel
+    const title = channelTitle(project, n) + (!track || track === s.rollTrack(n) ? '' : ' · ' + px(track))
     return html`<header><b>${title}</b>
       <label class="key">Key ${rowMenu(html, { label: 'Key' }, keyRows, key ? String(key.root) : '', id => {
         s.setKey(id ? { root: Number(id), scale: key?.scale ?? 'Major' } : undefined)
@@ -95,8 +95,16 @@ export class PianoRoll extends SequencePanel {
       <label>Chord ${rowMenu(html, { label: 'Chord' }, chordRows, chord ?? '', id => {
         this.chord = (id || undefined) as ChordName | undefined
       })}</label></header>
-    <roll-grid .label=${`Piano roll ${track}, ${title}`} .notes=${notes} .length=${length} .bar=${s.length}
-      .beat=${beatSteps(s.signature.unit)} .most=${Math.min(mostSteps, mostBars * s.length)} .songKey=${key} .chord=${chord}
+    ${track ? this.grid(track, title) : nothing}`
+  }
+  private grid(track: number, title: string) {
+    const { sequence: s, chord } = this
+    const { length, notes } = s.written(track)
+    // Whose notes these are. Its own ones and its pattern can look the same.
+    const source = track + (s.routing(track).take ? ' own' : '')
+    return html`<roll-grid .label=${`Piano roll ${track}, ${title}`} .track=${track} .source=${source}
+      .notes=${notes} .length=${length} .bar=${s.length} .beat=${beatSteps(s.signature.unit)}
+      .most=${Math.min(mostSteps, mostBars * s.length)} .songKey=${s.key} .chord=${chord}
       @roll-change=${({ detail }: CustomEvent<RollEdit>) => s.setNotes(track, detail)}></roll-grid>`
   }
 }

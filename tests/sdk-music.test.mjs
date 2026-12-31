@@ -900,7 +900,7 @@ test('invalid notes change nothing', () => {
   const before = s.routing(3)
   for (const length of [0, -1, 1.1, NaN, Infinity])
     assert.throws(() => s.setNotes(3, { length: 1, notes: [{ ...good, length }] }))
-  assert.throws(() => s.setNotes(3, { length: 1, notes: Array.from({ length: 2049 }, () => good) }), /2048/)
+  assert.throws(() => s.setNotes(3, { length: 1, notes: Array.from({ length: 8193 }, () => good) }), /8192/)
   assert.deepEqual(s.routing(3), before)
   assert.equal(s.version, version)
 })

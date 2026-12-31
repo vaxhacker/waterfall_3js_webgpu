@@ -32,8 +32,8 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
   const found = new Map<string, NoteSource>()
   const idle: NoteSource[] = []
   const add = (source: NoteSource) => found.set(source.kind + source.title, source)
-  // The track that the editors of this channel open. Others can play into it too.
-  const own = sequence.sourceOn(n) ?? n
+  // The track that the piano roll of this channel shows. Others can play into it too.
+  const own = sequence.rollTrack(n)
   const other = (channel: number): NoteSource => ({
     kind: 'track',
     title: channelHeading(project, channel),
@@ -41,10 +41,8 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
   })
   for (const t of channelNumbers) {
     const { feed, take } = sequence.routing(t)
-    const home = sequence.track(t).channel
     const live = feed && sequence.monitoring(t)
-    if ((feed?.onStrip && sequence.listening(t) ? t : home) !== n && !sequence.layerChannels(t).includes(n))
-      continue
+    if (!sequence.playsInto(t, n)) continue
     if (live) {
       if (feed.stage.startsWith('channel')) add(other(feed.source))
       else add({ kind: 'track', title: px(feed.source), channel: feed.source })

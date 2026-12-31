@@ -553,8 +553,8 @@ export class MusicTrackChain extends SequencePanel {
     const [sources, reason] = bus ? [[], ''] : [this.sources, this.reason]
     const undo = this.windowed ? undoDeviceButton(project) : nothing
     // The source opens the Piano Roll already. A strip has no notes, and no channel.
-    const own = bus ? undefined : (project.sequence.sourceOn(this.channel) ?? this.channel)
-    const drawn = sources.some(({ track }) => track !== undefined && track === own)
+    const own = bus ? undefined : project.sequence.rollTrack(this.channel)
+    const rolls = own !== undefined && !sources.some(({ track }) => track === own)
     return html`<div class="rackbar">
       ${this.windowed ? nothing : html`<h2>${bus && !this.app ? placeLabel(project, bus) : 'Device chain'}</h2>`}
       <div class="from">${sources.length ? html`<span>Notes from</span>` : nothing}${sources.map(source =>
@@ -564,7 +564,7 @@ export class MusicTrackChain extends SequencePanel {
               @click=${() => this.openSource(source)}>${source.title}${source.empty ? html` <small>empty</small>` : nothing}</button>${source.track ? this.dropNotes(source.track, source.title) : nothing}`,
       )}</div>
       <p class="reason" role="status">${this.refusal || reason}</p>
-      <div class="keys">${undo}${bus || drawn ? nothing : this.rollKey()}${this.adder()}${windows && !this.windowed ? this.windowKey() : nothing}</div>
+      <div class="keys">${undo}${rolls ? this.rollKey() : nothing}${this.adder()}${windows && !this.windowed ? this.windowKey() : nothing}</div>
     </div>`
   }
   /** The strips behind the notes. Only a song from before Audio To has more

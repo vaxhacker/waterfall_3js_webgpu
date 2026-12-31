@@ -585,6 +585,26 @@ test('each of two tracks on a channel opens and gives up its own roll', async t 
   assert.equal(sequence.routing(1).take, undefined, 'Opening it writes nothing')
 })
 
+test('the roll leaves a track that does not play into the channel any more', async t => {
+  const { sequence, desktop, settle, deep, click } = await desk(t, 2)
+  const note = pitch => ({ length: 16, notes: [{ at: 0, length: 4, note: pitch, velocity: 100 }] })
+  sequence.setNotes(1, note(60))
+  sequence.setNotes(2, note(77))
+  sequence.setLayers(2, [1])
+  sequence.selectChannel(1)
+  await desktop.open('midi')
+  await settle()
+  const [mixer] = deep('midi-channel-mixer')
+  await click(mixer, 'Show Piano Roll · PX 02, the note source')
+  assert.equal(deep('roll-grid')[0].notes[0].note, 77)
+  sequence.setLayers(2, [])
+  await settle()
+  const [grid] = deep('roll-grid')
+  assert.equal(grid.notes[0].note, 60, 'Back at the notes of the channel')
+  grid.dispatchEvent(Object.assign(new grid.ownerDocument.defaultView.Event('roll-change'), { detail: { length: 16, notes: [] } }))
+  assert.deepEqual([sequence.written(1).notes.length, sequence.written(2).notes.length], [0, 1])
+})
+
 /** The grid without a layout: 800 by 400, with the keys 48 wide and the ruler 24 high. */
 async function rolling(t, notes, length = 16) {
   const all = await desk(t, 2)
@@ -684,6 +704,73 @@ test('a dial that moves elsewhere does not end a drag, and Escape gives it up', 
   assert.equal(roll().length, 3)
 })
 
+test('a click after × or a cancelled drag deletes nothing, also when the notes look the same', async t => {
+  const { grid, sequence, settle, at, send, drag, key, own, roll } = await rolling(t, [])
+  sequence.setNotes(1, undefined)
+  sequence.setStep(1, 1, { note: 60, velocity: 100, gate: 100 })
+  const same = sequence.written(1)
+  sequence.setNotes(1, same)
+  await settle()
+  await drag(at(0.5, 60), at(0.5, 60))
+  sequence.setNotes(1, undefined)
+  await settle()
+  await drag(at(0.5, 60), at(0.5, 60))
+  assert.deepEqual([own(), roll().length], [false, 1], 'The pattern still plays')
+  // A drag that began on the drawn notes ends with them.
+  sequence.setNotes(1, same)
+  await settle()
+  send('pointerdown', at(8.5, 64))
+  send('pointermove', at(11.5, 64))
+  sequence.setNotes(1, undefined)
+  await settle()
+  send('pointerup', at(11.5, 64))
+  await settle()
+  assert.equal(own(), false)
+  // Click, give up a drag, click.
+  sequence.setNotes(1, { length: 16, notes: [four(0, 60), four(8, 64)] })
+  await settle()
+  await drag(at(1, 60), at(1, 60))
+  send('pointerdown', at(9, 64))
+  send('pointermove', at(9, 67))
+  send('pointercancel', at(9, 67))
+  await drag(at(1, 60), at(1, 60))
+  assert.equal(roll().length, 2)
+  assert.equal(grid.chosen.size, 1)
+  await key('Escape')
+})
+
+test('a new name for the track does not end a drawing', async t => {
+  const { sequence, settle, at, send, deep } = await rolling(t)
+  sequence.setStep(2, 1, { note: 60, velocity: 100 })
+  sequence.selectChannel(2)
+  await settle()
+  const title = () => deep('piano-roll')[0].renderRoot.querySelector('b').textContent
+  const before = title()
+  send('pointerdown', at(4.5, 62))
+  send('pointermove', at(7.9, 62))
+  sequence.setStep(1, 1, { note: 50, velocity: 100 })
+  await settle()
+  assert.notEqual(title(), before)
+  send('pointerup', at(7.9, 62))
+  await settle()
+  assert.deepEqual(Array.from(sequence.written(2).notes, n => n.note), [60, 62])
+})
+
+test('nothing past sixteen bars is cut by making the roll or a note longer', async t => {
+  const long = [four(0, 60), { ...four(191, 60), length: 3 }, four(247, 62), { ...four(255, 64), length: 1 }]
+  const { grid, sequence, settle, drag, key, roll } = await rolling(t, long, 256)
+  sequence.clock(120, 12)
+  await settle()
+  const before = roll()
+  const marker = { clientX: 48 + grid.x(256), clientY: 12 }
+  await drag(marker, { ...marker, clientX: marker.clientX + 50 })
+  assert.deepEqual([sequence.written(1).length, roll()], [256, before])
+  await key('a', { ctrlKey: true })
+  await key('ArrowRight', { shiftKey: true })
+  roll().forEach((note, i) => assert.ok(note[2] >= before[i][2], 'Note ' + i))
+  assert.equal(sequence.written(1).length, 256)
+})
+
 test('the end marker keeps the notes until it goes over a bar line', async t => {
   const { grid, sequence, settle, drag, roll } = await rolling(t, [four(0, 60), { ...four(15, 60), length: 1 }])
   sequence.clock(120, 12)
@@ -696,16 +783,19 @@ test('the end marker keeps the notes until it goes over a bar line', async t => 
 })
 
 test('a full track takes a chord over its own notes, and never half of one', async t => {
-  // 2,047 notes, two of them under the chord.
-  const full = Array.from({ length: 2045 }, (_, i) => ({ at: 16 + (i % 128) * 0.5, length: 0.5, note: 20 + Math.floor(i / 128), velocity: 100 }))
-  const { deep, at, drag, roll, sequence, settle } = await rolling(t, [...full, four(0, 64), four(0, 67)], 80)
+  // One less than it holds, and two of them are under the chord.
+  const full = Array.from({ length: 8189 }, (_, i) => ({ at: 16 + (i % 512) * 0.125, length: 0.125, note: 20 + Math.floor(i / 512), velocity: 100 }))
+  const { grid, deep, at, drag, roll, sequence, settle } = await rolling(t, [], 80)
+  // Ten sixteenths in view. All the notes at once take this page minutes to draw.
+  grid.look({ x: 0, y: 0 }, { x: 0, y: 0 }, 8, 1)
+  sequence.setNotes(1, { length: 80, notes: [...full, four(0, 64), four(0, 67)] })
   deep('piano-roll')[0].chord = 'Triad'
   await settle()
-  await drag(at(0.5, 60), at(0.5, 60))
-  assert.equal(roll().length, 2048)
+  await drag(at(0.1, 60), at(0.1, 60))
+  assert.equal(roll().length, 8192)
   assert.deepEqual(roll().slice(-3).map(([, note]) => note), [60, 64, 67])
   await drag(at(8.5, 60), at(8.5, 60))
-  assert.equal(sequence.written(1).notes.length, 2048)
+  assert.equal(sequence.written(1).notes.length, 8192)
 })
 
 test('only the latest request reveals its note source', async t => {

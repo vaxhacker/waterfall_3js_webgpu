@@ -65,6 +65,9 @@ test('one key plays one note at a time', () => {
   const moved = move({ notes: [n(0, 60), n(1, 60), n(2, 60)], chosen: new Set([2]) }, -1, 0, 16)
   assert.deepEqual([moved.notes, [...moved.chosen]], [[n(0, 60), n(1, 60)], [1]], 'The selection follows')
   assert.deepEqual(remove([n(0, 60), n(1, 61)], new Set([0])).notes, [n(1, 61)])
+  // C and C sharp both climb to D. The one that gives way must not take the D behind it along.
+  const met = move({ notes: [n(0, 60), n(0, 61, 6), n(3, 62)], chosen: new Set([0, 1]) }, 0, 1, 16, C)
+  assert.deepEqual([met.notes, [...met.chosen]], [[n(0, 62), n(3, 62)], [0]])
 })
 
 test('length and velocity keep to what a note can be', () => {
@@ -73,6 +76,7 @@ test('length and velocity keep to what a note can be', () => {
   assert.deepEqual(stretch(one, 90, 16).notes, [n(2, 60, 14)])
   assert.deepEqual(stretch(one, 1, 16, true).notes, [n(3, 60, 1)], 'The end stays when the start moves')
   assert.ok(stretch(one, -90, 16).notes[0].length > 0)
+  assert.deepEqual(stretch(all([n(14, 60, 9)]), 1, 16).notes, [n(14, 60, 9)], 'Longer never makes a long note shorter')
   assert.equal(louder(one, 90).notes[0].velocity, 127)
   assert.equal(louder(one, -900).notes[0].velocity, 1)
 })
@@ -209,10 +213,69 @@ test('a busy phrase of sixteen bars is not cut', () => {
   for (let i = 0; i < 2; i++) s.setStep(2, i + 1, { velocity: 100, note: 50 + i })
   const { length, notes } = s.written(1)
   assert.deepEqual([length, notes.length], [16 * 24, 23 * 16 + 1])
-  const many = Array.from({ length: 2048 }, (_, i) => n(i % 384, i % 128, 0.5))
+  // Three tracks of 32nds on one channel, and one of them ends the last bar with a note of its own.
+  const busy = new StepSequence()
+  busy.clock(120, 24)
+  for (const track of [1, 2, 3]) {
+    for (let i = 1; i <= 24; i++) busy.setStep(track, i, { velocity: 100, note: 50 + track })
+    if (track > 1) busy.setTrack(track, { channel: 1 })
+    busy.setTrackDelay(track, track)
+  }
+  busy.setStep(1, 24, { velocity: 100, note: 77, bar: 16, shift: 15 })
+  for (const track of [4, 5, 6]) {
+    for (let i = 1; i <= 24; i++) busy.setStep(track, i, { velocity: 100, note: 40 + track })
+    busy.setTrack(track, { channel: 1 })
+  }
+  busy.setRouting(7, { feed: { source: 1, stage: 'channel', monitor: 'in', armed: false, onStrip: true } })
+  const all = busy.written(7)
+  assert.ok(all.notes.length > 2048, all.notes.length + ' notes')
+  assert.equal(all.length, 16 * 24)
+  busy.setNotes(7, { length: all.length, notes: [...all.notes, n(0, 90)] })
+  assert.equal(busy.tap(7, 'pre').filter(hit => hit.note === 77).length, 1, 'The note of the last bar is still there')
+  assert.equal(busy.tap(7, 'pre').length, all.notes.length + 1)
+  const many = Array.from({ length: 8192 }, (_, i) => n(i % 384, i % 128, 0.5))
   s.setNotes(1, { length: 384, notes: many })
-  assert.equal(s.written(1).notes.length, 2048)
-  assert.throws(() => s.setNotes(1, { length: 384, notes: [...many, n(0, 0)] }), /2048/)
+  assert.equal(s.written(1).notes.length, 8192)
+  assert.throws(() => s.setNotes(1, { length: 384, notes: [...many, n(0, 0)] }), /8192/)
+})
+
+test('a delayed step plays in the first lap when its pattern does not fit the song whole', () => {
+  // Nine bars of pattern beside ten bars of notes. The last step of bar 9 comes 150 ms late, in bar 10.
+  const s = new StepSequence()
+  s.clock(120, 16)
+  s.setStep(1, 16, { velocity: 100, note: 60, bar: 9, shift: 8, delayMs: 100 })
+  s.setTrackDelay(1, 50)
+  s.setNotes(2, { length: 160, notes: [n(0, 40)] })
+  assert.equal(s.bars, 10)
+  const laps = s.laps(() => s.tap(1, 'pre').map(hit => +hit.start.toFixed(3)))
+  assert.deepEqual(laps, [[18.025]])
+})
+
+test('solo does not follow a send that the drawn notes replace', () => {
+  const s = new StepSequence()
+  s.setStep(1, 1, { velocity: 100, note: 60 })
+  s.setRouting(1, { to: 2 })
+  s.setRouting(2, { feed: { source: 1, stage: 'channel', monitor: 'in', armed: false, onStrip: true } })
+  s.setNotes(2, { length: 16, notes: [n(0, 67)] })
+  s.setChannel(2, { solo: true })
+  assert.deepEqual([s.enabled(1), s.enabled(2)], [false, true], 'Track 1 is not heard on 2 any more')
+  assert.deepEqual(s.tap(2, 'channel').map(hit => hit.note), [67])
+  s.setChannel(2, { solo: false })
+  s.setChannel(1, { solo: true })
+  assert.equal(s.channelAudible(2), false)
+  s.setNotes(2, undefined)
+  assert.equal(s.channelAudible(2), true, 'Without the notes the send is back')
+})
+
+test('the roll of a channel is on a track that plays there', () => {
+  const s = new StepSequence()
+  assert.equal(s.rollTrack(2), 2)
+  s.setTrack(2, { channel: 1 })
+  assert.deepEqual([s.rollTrack(1), s.rollTrack(2)], [1, undefined])
+  s.setTrack(1, { channel: 3 })
+  assert.equal(s.rollTrack(1), 2)
+  s.setLayers(5, [2])
+  assert.deepEqual([s.playsInto(5, 2), s.playsInto(5, 1)], [true, false])
 })
 
 test('notes drawn over an input play in its place, once and on the same channel', () => {
@@ -245,13 +308,24 @@ test('undoing a route leaves notes that a song file can hold', () => {
   s.undoRouting()
   assert.deepEqual(s.routing(1).take, take)
   assert.equal(s.routing(1).to, undefined)
+  // History keeps the state of every step. A later edit must not reach into it.
+  s.setRouting(1, { ...s.routing(1), to: 3 })
+  const step = s.routingUndo()
+  s.setNotes(1, undefined)
+  assert.deepEqual(step.routes[0].take, take)
+  assert.equal(s.routingUndo().routes[0].take, undefined)
 })
 
 test('nobody changes the song through what they read', () => {
   const s = new StepSequence()
   s.setNotes(1, { length: 16, notes: [n(0, 60)] })
-  s.written(1).notes[0].note = 72
-  assert.equal(s.routing(1).take.notes[0].note, 60)
+  s.setStep(2, 1, { velocity: 100, note: 60 })
+  s.setKey({ root: 2, scale: 'Dorian' })
+  for (const track of [1, 2]) {
+    assert.throws(() => { s.written(track).notes[0].note = 72 }, TypeError)
+    assert.throws(() => { s.written(track).notes.push(n(1, 1)) }, TypeError)
+  }
+  assert.throws(() => { s.key.scale = 'Nothing' }, TypeError)
   assert.equal(s.tap(1, 'pre')[0].note, 60)
 })
 

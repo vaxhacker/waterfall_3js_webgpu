@@ -45,28 +45,37 @@ export const alike = (a: readonly RollNote[], b: readonly RollNote[]) =>
  * in, and takes the place of one that starts under it. Two changed notes end up
  * one after the other, and of two in one place the first stays. */
 export function settle({ notes, chosen }: Edit): Edit {
-  const front = new Map<number, number[]>()
-  for (const i of chosen) {
-    const { note } = notes[i]!
-    const same = front.get(note)
-    if (same) same.push(i)
-    else front.set(note, [i])
+  const together = (a: RollNote, b: RollNote) => Math.abs(a.at - b.at) < dust
+  // End a note where the first of these begins.
+  const cut = (note: RollNote, by: readonly RollNote[]) => {
+    const next = Math.min(...by.filter(over => over.at > note.at + dust).map(over => over.at))
+    return note.at + note.length > next ? { ...note, length: next - note.at } : note
   }
+  // The changed notes first, among themselves. Only what is left of them counts for the others.
+  const front = new Map<number, RollNote[]>()
+  const first = new Set<number>()
+  for (const i of [...chosen].sort((a, b) => a - b)) {
+    const note = notes[i]!
+    const same = front.get(note.note)
+    if (same?.some(over => together(over, note))) continue
+    if (same) same.push(note)
+    else front.set(note.note, [note])
+    first.add(i)
+  }
+  for (const [note, same] of front)
+    front.set(
+      note,
+      same.map(n => cut(n, same)),
+    )
   const kept: RollNote[] = []
   const places = new Set<number>()
   notes.forEach((note, i) => {
-    const mine = chosen.has(i)
-    let { length } = note
-    for (const j of front.get(note.note) ?? []) {
-      if (j === i) continue
-      const over = notes[j]!
-      const together = Math.abs(over.at - note.at) < dust
-      if (mine ? together && j < i : note.at > over.at - dust && note.at < over.at + over.length - dust)
-        return
-      if (!together && note.at < over.at && note.at + length > over.at) length = over.at - note.at
-    }
-    if (mine) places.add(kept.length)
-    kept.push(length === note.length ? note : { ...note, length })
+    const over = front.get(note.note) ?? []
+    if (chosen.has(i)) {
+      if (!first.has(i)) return
+      places.add(kept.length)
+    } else if (over.some(n => note.at > n.at - dust && note.at < n.at + n.length - dust)) return
+    kept.push(cut(note, over))
   })
   return { notes: kept, chosen: places }
 }
@@ -109,7 +118,8 @@ export function stretch(edit: Edit, by: number, most: number, start = false): Ed
     change(edit, n => {
       const least = Math.min(n.length, shortest)
       const end = n.at + n.length
-      if (!start) return { ...n, length: clamp(n.length + by, least, most - n.at) }
+      // A note can be longer already, after a change to shorter bars. Only a drag back cuts it.
+      if (!start) return { ...n, length: clamp(n.length + by, least, Math.max(most - n.at, n.length)) }
       const at = clamp(n.at + by, 0, end - least)
       return { ...n, at, length: end - at }
     }),

@@ -40,7 +40,7 @@ export function checkedKey(key: SongKey): SongKey {
   const { root, scale } = key
   if (!Number.isInteger(root) || root < 0 || root > 11) throw RangeError('Unknown root note')
   if (typeof scale !== 'string' || !Object.hasOwn(scales, scale)) throw RangeError('Unknown scale')
-  return { root, scale }
+  return Object.freeze({ root, scale })
 }
 
 const above = (key: SongKey, note: number) => (note - key.root + 120) % 12
