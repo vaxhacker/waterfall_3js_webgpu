@@ -461,7 +461,7 @@ export class MusicToolbar extends ClockPanel {
  .clock{display:flex;align-items:flex-end;gap:12px;margin-bottom:4px}
  .place{--digits-size:var(--clock-size,30px);--digits-rest:.68;--digits-last:#9fd3ca;color:#f4fffc}
  .time{color:#a5cbc6}
- .signature{display:flex;align-items:center;gap:4px;margin-left:8px;color:#a5cbc6;font-size:19px}
+ .signature{display:flex;align-items:center;gap:4px;color:#a5cbc6;font-size:19px}
  .settings{display:flex;flex-wrap:wrap;align-items:end;gap:10px 14px}
  .settings label{display:grid;justify-items:start;color:#a5cbc6;font-size:13px;line-height:16px}
  .settings svg{align-self:center;color:#a5cbc6}
@@ -677,9 +677,16 @@ export class MusicToolbar extends ClockPanel {
      <soft-key slot="keys" .label=${'Loop'} .pressed=${t.loop} @click=${() => {
        t.loop = !t.loop
      }}>${mark('loop')}</soft-key>
-     <soft-key slot="beat" .label=${'Metronome'} .pressed=${t.metronome.describe().on}
-       @click=${() => t.metronome.set({ on: !t.metronome.describe().on })}>${mark('metronome')}</soft-key>
-     <soft-key slot="beat" .label=${'Tap tempo'} @pointerdown=${this.tapped} @click=${this.clicked}>${mark('tap')}</soft-key>
+     ${this.settings()}
+     <div slot="clock" class="clock">
+       <place-field class="place" .label=${'Position'} .bar=${s.length} .unit=${unit} .song=${t.songSteps}
+         @place-input=${this.follow} @place-change=${(e: CustomEvent<number>) => t.cue(e.detail)}></place-field>
+       <slide-digits class="time" .label=${'Time'}></slide-digits>
+     </div>
+     <drag-number slot="pace" .label=${'BPM'} .value=${s.tempo} .min=${30} .max=${300} .reset=${120}
+       @number-change=${(e: CustomEvent<number>) => s.clock(e.detail)}></drag-number>
+     <drag-number slot="feel" .label=${'Swing'} .unit=${'%'} .value=${settings.audioSwing} .max=${50} .reset=${0}
+       @number-input=${(e: CustomEvent<number>) => project.tune({ audioSwing: e.detail })}></drag-number>
      <div slot="beat" class="signature">
        <drag-number .label=${'Beats in a bar'} .caption=${''} .value=${beats} .min=${1} .max=${mostBeats(unit)} .reset=${4}
          @number-change=${(e: CustomEvent<number>) => s.setSignature(e.detail, unit)}></drag-number>
@@ -696,16 +703,9 @@ export class MusicToolbar extends ClockPanel {
          id => s.setSignature(beats, beatUnits.find(value => String(value) === id)!),
        )}
      </div>
-     ${this.settings()}
-     <div slot="clock" class="clock">
-       <place-field class="place" .label=${'Position'} .bar=${s.length} .unit=${unit} .song=${t.songSteps}
-         @place-input=${this.follow} @place-change=${(e: CustomEvent<number>) => t.cue(e.detail)}></place-field>
-       <slide-digits class="time" .label=${'Time'}></slide-digits>
-     </div>
-     <drag-number slot="pace" .label=${'BPM'} .value=${s.tempo} .min=${30} .max=${300} .reset=${120}
-       @number-change=${(e: CustomEvent<number>) => s.clock(e.detail)}></drag-number>
-     <drag-number slot="feel" .label=${'Swing'} .unit=${'%'} .value=${settings.audioSwing} .max=${50} .reset=${0}
-       @number-input=${(e: CustomEvent<number>) => project.tune({ audioSwing: e.detail })}></drag-number>
+     <soft-key slot="beat" .label=${'Metronome'} .pressed=${t.metronome.describe().on}
+       @click=${() => t.metronome.set({ on: !t.metronome.describe().on })}>${mark('metronome')}</soft-key>
+     <soft-key slot="beat" .label=${'Tap tempo'} @pointerdown=${this.tapped} @click=${this.clicked}>${mark('tap')}</soft-key>
      ${mark('speaker', 'level-icon', 22)}
      <stream-fader slot="level" .label=${'Main volume'} .unit=${'%'} .value=${volume} @fader-input=${setVolume}></stream-fader>
      <drag-number slot="level-number" .label=${'Main volume'} .caption=${''} .unit=${'%'} .value=${volume}

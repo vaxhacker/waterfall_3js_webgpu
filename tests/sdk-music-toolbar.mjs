@@ -429,9 +429,9 @@ export async function toolbarChecks(page) {
         return {audioLevel,audioRoot,audioSwing,tuning}
       })
       assert.equal(await toolbar.locator('place-field').evaluate(el=>el.shadowRoot.querySelector('slide-digits').value),'16.4.3')
-      // Swing, the beat with export, and tuning are out in the open wherever they fit.
+      // Swing and the beat with export are out in the open wherever they fit. Tuning is in the panel at any width.
       for (const [width,open,swing,beat,tuning] of [
-        [1440,false,true,true,true],[1440,true,true,true,true],[1300,false,true,true,true],[1299,false,true,true,false],[1299,true,true,true,true],
+        [1440,false,true,true,false],[1440,true,true,true,true],[1260,false,true,true,false],
         [1100,false,true,true,false],[1099,false,true,false,false],[1024,false,true,false,false],[1024,true,true,true,true],[860,false,true,false,false],
         [740,false,false,false,false],[740,true,true,true,true],[680,false,false,false,false],[679,false,false,false,false],[500,false,false,false,false],
         [360,false,false,false,false],[360,true,true,true,true],[320,false,false,false,false],[320,true,true,true,true],

@@ -7,8 +7,7 @@ import '@waterfallmusic/sdk/still-glass'
 /** The least width of the bar for each arrangement, in pixels. Each one leaves
  * the fader of the level at least 60 of them beside the widest numbers. */
 const rooms = [
-  ['wide', 1300],
-  ['medium', 1100],
+  ['wide', 1100],
   ['narrow', 860],
   ['small', 680],
   ['phone', 0],
@@ -23,8 +22,7 @@ type Room = (typeof rooms)[number][0]
  * @slot keys, clock, pace, level The row. They stay in it at any width.
  * @slot feel, level-icon, level-number They leave the row below 860 px. `feel` goes to the panel.
  * @slot beat, output They move into the panel below 1100 px.
- * @slot tuning Rarely touched. It moves into the panel below 1300 px.
- * @slot settings Always in the panel.
+ * @slot settings, tuning What is chosen once. Always in the panel, so that the row stays calm.
  * @slot more-icon The icon of the key that opens the panel.
  * @cssprop --bar-tint, --bar-edge The colour of the water and of the line along its top.
  * @cssprop --bar-font The typeface.
@@ -80,25 +78,23 @@ export class OrbBar extends LitElement {
     const feel = html`<slot name="feel"></slot>`
     const beat = html`<div class="beat"><slot name="beat"></slot></div>`
     const output = html`<slot name="output"></slot>`
-    const tuning = html`<div class="group"><slot name="tuning"></slot></div>`
     return html`<section role="toolbar" class=${this.room} aria-label=${this.label}>
       <still-glass .picture=${this.picture}></still-glass>
       <slot name="orb"></slot>
       <slot name="slider"></slot>
       <div class="row">
         <div class="keys"><slot name="keys"></slot></div>
-        ${left > 2 ? beat : nothing}
         <slot name="clock"></slot>
         <div class="group pace"><slot name="pace"></slot>${left > 1 ? feel : nothing}</div>
+        ${left > 2 ? beat : nothing}
         <div class="level">${left > 1 ? html`<slot name="level-icon"></slot>` : nothing}<slot name="level"></slot>${left > 1 ? html`<slot name="level-number"></slot>` : nothing}</div>
-        ${left > 3 ? tuning : nothing}
         <div class="keys">${left > 2 ? output : nothing}<soft-key ${ref(this.key)} .label=${this.more}><slot name="more-icon"></slot></soft-key></div>
       </div>
       <div class="panel" popover ${ref(this.panel)} @beforetoggle=${this.place}>
         ${left > 2 ? nothing : beat}
         <slot name="settings"></slot>
         ${left > 1 ? nothing : feel}
-        ${left > 3 ? nothing : tuning}
+        <div class="group"><slot name="tuning"></slot></div>
         ${left > 2 ? nothing : output}
       </div>
     </section>`
@@ -143,8 +139,8 @@ export class OrbBar extends LitElement {
       height: 44px;
       display: flex;
       align-items: center;
-      /* 18 px at 1300 and all of the 28 from 1460 on. */
-      gap: clamp(18px, 6.25vw - 63px, 28px);
+      /* 18 px at 1100 and all of the 28 from 1260 on. */
+      gap: clamp(18px, 6.25vw - 50.75px, 28px);
     }
     .keys {
       display: flex;
@@ -206,7 +202,7 @@ export class OrbBar extends LitElement {
       align-items: center;
       gap: 14px 26px;
     }
-    :is(.medium, .narrow) .level {
+    .narrow .level {
       width: 210px;
     }
     .small {

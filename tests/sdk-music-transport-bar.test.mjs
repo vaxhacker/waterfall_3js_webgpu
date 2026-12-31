@@ -751,7 +751,7 @@ test('what does not fit in the bar is behind its one key', async t => {
   const bar = root.querySelector('orb-bar')
   const slots = where => [...bar.shadowRoot.querySelectorAll(where + ' slot')].map(slot => slot.name)
   for (const [width, ...panel] of [
-    [1440, 'settings'], [1300, 'settings'], [1299, 'settings', 'tuning'], [1100, 'settings', 'tuning'],
+    [1440, 'settings', 'tuning'], [1100, 'settings', 'tuning'],
     [1099, 'beat', 'settings', 'tuning', 'output'], [860, 'beat', 'settings', 'tuning', 'output'],
     [859, 'beat', 'settings', 'feel', 'tuning', 'output'], [320, 'beat', 'settings', 'feel', 'tuning', 'output'],
   ]) {
