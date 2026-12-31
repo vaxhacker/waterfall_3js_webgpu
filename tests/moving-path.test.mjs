@@ -134,6 +134,21 @@ test('turning a still dial keeps the envelope, and every processor closes in the
   assert.ok(created.every(node => node.sent.includes('close')))
 })
 
+test('a smaller Range lets a band finish its way back', async () => {
+  // Nothing else in this EQ touches the tone.
+  const settings = { ...base, audioEqEngine: 5, audioEqAGain: 0, audioEqFGain: 0, audioEqCGain: 0, audioEqCRange: -30, audioEqCThreshold: -60, audioEqCRelease: 100 }
+  const { eq, created, hear } = await opened(settings), [mover] = created.filter(node => node.name === dynamicProcessor)
+  const x = sine(.4, .3, 1000)
+  hear([x, x])
+  eq.update({ ...settings, audioEqCRange: -3 })
+  // Thirty milliseconds later it is still far out. The sound has to agree with the reading.
+  const soft = sine(.04, .3, 1000), [y] = hear([soft, soft])
+  const [moved] = mover.processor.kernel.read()[0], played = db(Math.max(...y.slice(-200).map(Math.abs)) / .3)
+  assert.ok(moved < -10, 'reads ' + moved)
+  assert.ok(Math.abs(played - moved) < 1, moved + ' against ' + played)
+  eq.disconnect()
+})
+
 test('a dial that turns fast is not designed at every step, but its last place counts and a bounce gets them all', async t => {
   const settings = { ...base, audioEqEngine: 5, audioEqCRange: -12, audioEqCThreshold: -50 }
   // Every design takes five milliseconds here.

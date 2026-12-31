@@ -263,10 +263,10 @@ export class EqPlot extends LitElement {
   private get span() {
     // Changing the scale mid-drag moves both the handle and its hit target.
     if (this.pointer) return this.pointer.span
-    if (!this.mastering) return this.points.some(point => Math.abs(this.position(point)) > classicSpan) ? maxGain : classicSpan
-    if (this.zoomDb) return this.zoomDb
+    if (this.mastering && this.zoomDb) return this.zoomDb
     let extent = this.reach ?? 0
     for (const p of this.points) extent = Math.max(extent, Math.abs(this.position(p)))
+    if (!this.mastering) return [classicSpan, maxGain].find(step => extent <= step) ?? maxSpan
     for (const response of [this.curve, this.other]) {
       if (!response) continue
       for (const db of response) extent = Math.max(extent, Math.abs(db))

@@ -121,15 +121,16 @@ function kernel(rate: number, initial: readonly SpectralBand[], tool: typeof too
     unit.q = q
     unit.shape = shape
     unit.pairs = pairs
+    unit.move = unit.place = 0
     const curve = { shape, hz: Math.max(1, hz), q: Math.max(.05, q), pairs }
     unit.from = half + 1
     unit.to = -1
     for (let k = 0; k <= half; k++) {
-      // A bell can be narrower than the bins. Its center still has to move, so
-      // each bin counts from its nearest point, just short of the next bin. A
-      // bell at 35 or 47 Hz then has its cut, and the octave above moves 1.5 dB.
-      const at = shape === 'peaking' ? Math.min(k + .96, Math.max(k - .96, hz * size / rate)) : k
-      const weight = tool.spectralWeight(curve, at * rate / size)
+      // A bell can be narrower than the bins, and its center still has to move.
+      // Give it the shape of a tone in this transform: whole within .6 of a bin
+      // and gone at 1.5, in a straight line so that a turned dial never jumps.
+      const least = shape === 'peaking' ? Math.min(1, (1.5 - Math.abs(k - hz * size / rate)) / .9) : 0
+      const weight = Math.max(least, tool.spectralWeight(curve, k * rate / size))
       unit.weight[k] = weight
       if (!weight) unit.share[k] = 0
       else {
@@ -336,9 +337,11 @@ function kernel(rate: number, initial: readonly SpectralBand[], tool: typeof too
 
   /** For each band the largest move right now in dB, with the level and the threshold there. */
   function read() {
-    return slots.map(({ from, to, move, place, tilt, threshold }): [number, number, number] => {
+    return slots.map(({ from, to, move, place, tilt, threshold }: Slot): [number, number, number] => {
       // A narrow band past the last bin has nothing to hear.
       if (from > to) return [0, -300, -300]
+      // Between new settings and the next frame it has only a level.
+      if (place < from || place > to) place = from
       const relative = Number.isNaN(threshold)
       return [move, level[place]! + (relative ? 0 : tilt * octaves[place]!), relative ? around[place]! : threshold]
     })

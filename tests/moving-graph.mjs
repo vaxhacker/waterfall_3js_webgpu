@@ -13,6 +13,7 @@ export function studio(rate, biquad) {
     value, later: [],
     setTargetAtTime(v, at) { this.later.push([at, v]) },
     setValueAtTime(v, at) { this.later.push([at, v]) },
+    linearRampToValueAtTime(v, at) { this.later.push([at, v]) },
     cancelScheduledValues(at) { this.later = this.later.filter(([t]) => t < at) },
     now() {
       while (this.later[0]?.[0] <= ctx.currentTime) this.value = this.later.shift()[1]

@@ -6,14 +6,14 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from './src/audio/dynamic-eq'
-    export { masterCoefficients, movingCoefficients } from './src/audio/mastering'
+    export { masterCoefficients, movingCoefficients, sectionCoefficients } from './src/audio/mastering'
     export { autoThreshold, eqDelay, eqPlan, filterChoices, movingFields, movingSections, outputEQDefaults } from './src/sim/equalizer'
   ` },
   bundle: true, write: false, format: 'esm', target: 'es2022', minify: true,
 })
 const {
   autoThreshold, dynamicKernel, dynamicProcessor, dynamicSource, dynamicTable, eqDelay, eqPlan, filterChoices,
-  masterCoefficients, movingCoefficients, movingFields, movingSections, outputEQDefaults, sectionTerms,
+  masterCoefficients, movingCoefficients, movingFields, movingSections, outputEQDefaults, sectionCoefficients, sectionTerms,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 const rate = 48000
@@ -308,6 +308,78 @@ test('a band does not learn from its own ringing', () => {
     const rest = sine(1.5, 300, () => 1e-6)
     render(kernel, [rest, rest])
     assert.ok(Math.abs(kernel.read()[0][2] - learned) < .5, [hz, q].join(' Q') + ': ' + learned + ' became ' + kernel.read()[0][2])
+  }
+})
+
+/** A row of numbers that looks random and is the same on every run. */
+function dice(seed) {
+  const next = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 2 ** 32
+  return { next, pick: list => list[Math.floor(next() * list.length)] }
+}
+const gains = filterChoices.flatMap(([, type], i) => type === 'peaking' || type.endsWith('shelf') ? [i] : [])
+/** One moving band at any mix rate, without the plan around it. */
+function band(fs, { shape, hz, q, gain, range, scale = 1, threshold, engine = 5, doubled = false, adaptive = true }) {
+  const type = filterChoices[shape][1], listens = type === 'peaking' ? 'bandpass' : type === 'lowshelf' ? 'lowpass' : 'highpass'
+  const far = Math.max(-30, Math.min(30, gain + range)) * scale, rest = gain * scale, shapeOnly = { shape, type, hz, q, adaptive, mastering: true }
+  const table = dynamicTable(db => movingSections(shapeOnly, db).map(p => movingCoefficients(p, fs, engine, doubled)), Math.min(rest, far), Math.max(rest, far))
+  const trigger = sectionTerms(masterCoefficients({ type: listens, hz: Math.min(hz, .49 * fs), q: type === 'peaking' ? q : Math.SQRT1_2, gain: 0 }, fs))
+  return { mode: 0, lanes: [[{ table, trigger, hz, gain, range, scale, threshold, attack: .002, release: .05 }], []] }
+}
+
+test('without movement not one sample changes, however the dials turn', () => {
+  const { next, pick } = dice(3), size = 128
+  // The first two once grew without end, one between two rows of its table and one in a blend.
+  const turns = [
+    [32000, { shape: shapeOf('Bell · 24 dB/oct'), hz: 15900, q: 10, gain: 18.8 }],
+    [48000, { shape: 0, hz: 1000, q: .05, gain: -24 }, { shape: 0, hz: 20000, q: .05, gain: -24 }],
+    [48000, { shape: 1, hz: 20, q: 1, gain: -24 }, { shape: 1, hz: 20, q: 1, gain: 24 }, { shape: 1, hz: 20, q: 1, gain: 24, scale: 0 }, { shape: 1, hz: 20, q: 1, gain: 24, scale: -1 }],
+    ...Array.from({ length: 30 }, () => {
+      const shape = pick(gains), engine = pick([0, 1, 5]), doubled = engine === 1 && next() < .5
+      return [pick([32000, 44100, 48000, 96000]), ...Array.from({ length: 8 }, () =>
+        ({ shape, engine, doubled, hz: 20 * 1000 ** next(), q: .05 * 400 ** next(), gain: 48 * next() - 24, scale: pick([1, 1, -1, .3]) }))]
+    }),
+  ]
+  for (const [fs, ...list] of turns) {
+    const quiet = settings => band(fs, { ...settings, range: -.1, threshold: 40 }), kernel = dynamicKernel(fs, quiet(list[0]))
+    const x = new Float32Array(size), y = new Float32Array(size)
+    for (let block = 0; block < 12 * list.length; block++) {
+      if (block && block % 12 === 0) kernel.update(quiet(list[block / 12]))
+      for (let i = 0; i < size; i++) x[i] = next() - .5
+      kernel.process([x], [y])
+      assert.deepEqual(y, x, JSON.stringify([fs, list]))
+    }
+  }
+})
+
+test('no storm of edits makes a band louder than its gain', () => {
+  // Loud noise, a band that moves by up to 30 dB, and a new setting every few milliseconds.
+  const { next, pick } = dice(11), size = 64
+  for (let run = 0; run < 40; run++) {
+    const fs = pick([22050, 44100, 48000, 96000]), shape = pick(gains), engine = pick([0, 1, 5]), doubled = engine === 1 && next() < .6
+    const turn = () => band(fs, { shape, engine, doubled, hz: 20 * 1000 ** next(), q: .05 * 400 ** next(), gain: 48 * next() - 24,
+      range: 60 * next() - 30, scale: pick([1, 1, -1, .4]), threshold: pick([-90, -40, undefined]) })
+    const kernel = dynamicKernel(fs, turn()), x = new Float32Array(size), y = new Float32Array(size)
+    let peak = 0
+    for (let block = 0; block < 100; block++) {
+      if (block % 4 === 3) kernel.update(turn())
+      for (let i = 0; i < size; i++) x[i] = next() - .5
+      kernel.process([x], [y])
+      for (const v of y) peak = Math.max(peak, Math.abs(v))
+    }
+    assert.ok(db(peak / .5) < 32, [run, fs, filterChoices[shape][0], engine, doubled, db(peak / .5)].join(' '))
+  }
+})
+
+test('a steep band under 2x moves as the 2x engine does', () => {
+  // The kernel runs at the mix rate, so its sections are fitted to the ones at the higher rate.
+  const at = (c, f, fs) => { const w = 2 * Math.PI * f / fs; let r = 0, i = 0, u = 0, v = 0; for (let k = 0; k < 3; k++) { r += c[k] * Math.cos(k * w); i -= c[k] * Math.sin(k * w); u += c[k + 3] * Math.cos(k * w); v -= c[k + 3] * Math.sin(k * w) } return db(Math.hypot(r, i) / Math.hypot(u, v)) }
+  for (const fs of [44100, 48000]) for (const label of ['Bell · 24 dB/oct', 'Bell · 96 dB/oct', 'High shelf · 24 dB/oct']) for (const [hz, q] of [[60, 1], [3000, 4], [10000, .3], [19000, 2]]) {
+    const shape = shapeOf(label), form = { shape, type: filterChoices[shape][1], hz, q, adaptive: false, mastering: true }
+    const total = (gain, make, rate, f) => movingSections(form, gain).reduce((sum, p) => sum + at(make(p), f, rate), 0)
+    for (const f of [30, 200, 1000, 4000, 9000, 15000]) {
+      const moved = (make, rate) => total(4, make, rate, f) - total(24, make, rate, f)
+      close(moved(p => movingCoefficients(p, fs, 1, true), fs), moved(p => sectionCoefficients(p, fs, 1, true), 2 * fs), 1, [fs, label, hz, q, f].join(' '))
+    }
   }
 })
 

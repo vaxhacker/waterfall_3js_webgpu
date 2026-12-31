@@ -19,13 +19,19 @@ const spectral = { ...outputEQDefaults, audioEqEngine: 5, audioEqCRange: -12, au
 
 /** The fake graph, with sources that record their starts and a worklet that loads on demand. */
 function desk() {
-  const { ctx, created } = studio(rate), starts = []
+  const { ctx, created, play } = studio(rate), starts = []
   let load
   const gate = new Promise(done => { load = done }), install = ctx.audioWorklet.addModule
   ctx.audioWorklet.addModule = async url => { await gate; return install(url) }
   ctx.createBufferSource = () => {
     const node = ctx.createGain()
     const start = { time: 0, offset: 0, stopped: undefined }
+    // Play the buffer from its place, one block at a time.
+    node.render = () => [[Float64Array.from({ length: 128 }, (_, i) => {
+      const at = ctx.currentTime + i / rate
+      if (!node.started || at < start.time - 1e-9 || at >= start.stopped) return 0
+      return node.buffer.getChannelData(0)[Math.round((at - start.time + start.offset) * rate)] ?? 0
+    })]]
     node.start = (time, offset) => { node.started = true; starts.push(Object.assign(start, { time, offset })) }
     // As a browser does.
     node.stop = time => {
@@ -34,19 +40,10 @@ function desk() {
     }
     return node
   }
-  // Nothing here listens to a fade.
-  const gain = ctx.createGain
-  ctx.createGain = () => {
-    const node = gain()
-    node.gain.linearRampToValueAtTime ??= () => {}
-    node.gain.cancelScheduledValues ??= () => {}
-    node.gain.setValueAtTime ??= () => {}
-    return node
-  }
   ctx.createStereoPanner = () => Object.assign(ctx.createGain(), { pan: { setTargetAtTime() {} } })
   ctx.resume = async () => {}
   ctx.close = async () => { ctx.state = 'closed' }
-  return { ctx, created, starts, load }
+  return { ctx, created, starts, load, play }
 }
 function deck() {
   const clips = createClipDeck({ allowFileImport: false }), data = new Float32Array(4800)
@@ -101,31 +98,55 @@ test('a strip that nobody hears holds nothing back, and a host can leave the lea
   assert.equal(clips.lead(rate), 0)
 })
 
-test('turning Spectral on or off moves every pass to its new place', () => {
-  const { ctx, starts } = desk(), clips = deck()
-  clips.setStrip(1, outputEQDefaults, 1, 0, false)
-  const hosted = clips.patchClips(ctx, [ctx.createGain(), ctx.createGain()], .25, 0, true, .25)
-  // The second pass is already cued. Both wait.
-  const mine = () => starts.filter((_, i) => ![0, 2].includes(i)).filter(start => start.stopped === undefined)
-  assert.deepEqual(starts.map(({ time }) => time), [.25, .25])
-  ctx.currentTime = .1
-  hosted.schedule()
-  assert.deepEqual(mine().map(({ time }) => time), [.25, .5])
-  clips.setStrip(1, spectral, 1, 0, false)
-  mine().forEach(({ time, offset }, i) => { near(time, .25 + i * .25 - late); near(offset, 0) })
-  // In the middle of the first pass: it carries on from where it should be by now.
-  ctx.currentTime = .26
-  clips.setStrip(1, outputEQDefaults, 1, 0, false)
-  const [playing, waiting] = mine()
-  near(playing.time, .26)
-  near(playing.offset, .01)
-  near(waiting.time, .5)
-  // The old one fades out. Other edits leave the clips alone.
-  assert.equal(starts.filter(({ stopped }) => stopped > .26).length, 1)
-  const count = starts.length
-  clips.setStrip(1, { ...outputEQDefaults, audioEqCGain: 3 }, .5, 0, false)
+test('turning Spectral on or off keeps every pass on the beat, once each', async () => {
+  // Both clips are one click. What the two strips play has to stay the same.
+  const listen = async turns => {
+    const { ctx, load, play } = desk(), clips = deck(), into = [ctx.createGain(), ctx.createGain()], out = ctx.createChannelMerger(2)
+    into.forEach((node, i) => node.connect(out, 0, i))
+    clips.clipBuffer(0).getChannelData(0)[0] = .5
+    clips.setStrip(1, outputEQDefaults, 1, 0, false)
+    const hosted = clips.patchClips(ctx, into, .1, 0, true, .1)
+    load()
+    const clicks = [[], []]
+    let frame = 0
+    while (frame < 1.2 * rate) {
+      const turn = turns.find(([at]) => Math.abs(at * rate - frame) < 64)
+      if (turn) clips.setStrip(1, turn[1] ? spectral : outputEQDefaults, 1, 0, false)
+      hosted.schedule()
+      await new Promise(setImmediate)
+      const sound = play(ctx.createGain(), out, [new Float32Array(128), new Float32Array(128)])
+      for (const [i, x] of sound.entries()) x.forEach((v, k) => { if (Math.abs(v) > .1) clicks[i].push(frame + k) })
+      frame += 128
+    }
+    hosted.close()
+    return clicks
+  }
+  for (const turns of [
+    [[.32, 1]], [[.38, 1]], [[.4, 1]], [[.41, 1], [.75, 0]], [[.38, 1], [.68, 0]],
+    // Back and forth, faster than the chains can follow.
+    [[.32, 1], [.34, 0], [.36, 1], [.7, 0], [.72, 1], [.74, 0]],
+  ]) {
+    const [dry, turned] = await listen(turns)
+    assert.ok(dry.length >= 10)
+    assert.deepEqual(turned, dry, JSON.stringify(turns))
+  }
+})
+
+test('other edits leave a playing clip alone', () => {
+  const { ctx, starts, created } = desk(), clips = deck()
+  const hosted = clips.patchClips(ctx, [ctx.createGain(), ctx.createGain()], .25, 0, true, .25), count = starts.length
+  clips.setStrip(1, { ...spectral, audioEqCGain: 3 }, .5, 0, false)
   assert.equal(starts.length, count)
   hosted.close()
+  assert.ok(created.every(node => node.sent.includes('close')))
+})
+
+test('a bounce that begins late without a spectral strip starts further into its clips, as before', () => {
+  const { ctx, starts } = desk(), clips = deck()
+  clips.setStrip(1, outputEQDefaults, 1, 0, false)
+  ctx.currentTime = .025
+  clips.patchClips(ctx, [ctx.createGain(), ctx.createGain()], 0, 0, false).close()
+  assert.deepEqual(starts.map(({ time, offset }) => [time, offset]), [[.025, .025], [.025, .025]])
 })
 
 test('stopping a preview that still loads is quiet and closes every processor', async t => {

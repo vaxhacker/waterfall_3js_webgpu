@@ -329,6 +329,17 @@ test('a narrow bell in the bass moves its own note and leaves the octave above',
   }
 })
 
+test('a turned dial moves a narrow bell in the bass without a jump', () => {
+  const length = 2 * rate, x = sine(length, 48, .3)
+  const cut = hz => tone(render(spectralEQ(rate, [{ hz, q: 20, pairs: 8, shape: 'peaking', range: -30, threshold: -60, attack: .001, release: .05 }]), [x])[0], 48, rate, length)
+  let last = cut(20)
+  for (let hz = 21; hz <= 70; hz++) {
+    const next = cut(hz)
+    assert.ok(Math.abs(next - last) < 1.5, hz + ' Hz steps by ' + (next - last))
+    last = next
+  }
+})
+
 test('a reading is the move that is played, and a band without bins reads silence', () => {
   const narrow = { hz: 3000, q: 8, shape: 'peaking', range: -24, threshold: -40, attack: .001, release: .05 }
   const dsp = spectralEQ(rate, [narrow]), x = sine(rate, 3000, .5), [y] = render(dsp, [x])
@@ -338,6 +349,9 @@ test('a reading is the move that is played, and a band without bins reads silenc
   const past = spectralEQ(32000, [{ ...narrow, hz: 20000, q: 20 }])
   render(past, [x])
   assert.deepEqual(past.read(), [[0, -300, -300]])
+  // New settings bring the band back into range. It is read before the next frame.
+  past.update([narrow])
+  assert.ok(past.read()[0].every(Number.isFinite))
 })
 
 test('readings give the largest move of every band', () => {

@@ -15,8 +15,8 @@ interface Strip {
   buffer?: AudioBuffer
 }
 
-/** Seconds to fade between two places in a clip. */
-const swap = .006
+/** Seconds to fade between two chains that play the same clip. */
+const swap = .01
 
 /** Seconds that spectral bands hold a strip back. They are new, so nothing
  * else makes up for their delay. */
@@ -99,90 +99,101 @@ export function createClipDeck({ allowFileImport = true } = {}) {
     const origin = when - offset
     const ports = strips.flatMap((strip, i) => {
       const buffer = strip.buffer
-      if (!buffer || strip.printed) return []
-      return [port(strip, buffer, connect(ctx, strip, buffer, destinations[i]!))]
+      return buffer && !strip.printed ? [port(strip, buffer, destinations[i]!)] : []
     })
     // Without that lead a bounce has no time before its first bar. There every
     // pass waits for the latest strip that is heard, and the clips stay together.
-    const wait = live ? 0 : Math.max(0, ctx.currentTime - when +
-      Math.max(0, ...ports.map(({ strip, late }) => strip.volume ? late : 0)))
+    const latest = Math.max(0, ...ports.map(({ strip, late }) => strip.volume ? late : 0))
+    const wait = live || !latest ? 0 : Math.max(0, ctx.currentTime - when + latest)
 
-    function port(strip: Strip, buffer: AudioBuffer, voice: ReturnType<typeof connect>) {
-      /** Each source with its pass, the time it starts, and a fade if it has one. */
-      const pending = new Map<AudioBufferSourceNode, { lap: number; at: number; edge: GainNode | undefined }>()
-      let late = lateness(strip, ctx.sampleRate), first: AudioBufferSourceNode | undefined = voice.source
-      function drop(source: AudioBufferSourceNode) {
-        source.onended = null
-        source.stop()
-        source.disconnect()
-        pending.get(source)?.edge?.disconnect()
-        pending.delete(source)
+    /** One strip. Its delay belongs to the chain that plays it, so a new delay
+     * gets a new chain. The old one plays on until that one is filled. */
+    function port(strip: Strip, buffer: AudioBuffer, destination: AudioNode) {
+      function open(level: number) {
+        const gate = ctx.createGain()
+        gate.gain.value = level
+        gate.connect(destination)
+        const path = connect(ctx, strip, buffer, gate), late = lateness(strip, ctx.sampleRate)
+        /** The sources that wait or play, each with its pass. */
+        const passes = new Map<AudioBufferSourceNode, number>()
+        let first: AudioBufferSourceNode | undefined = path.source
+        return {
+          path, gate, late, passes,
+          cue(lap: number) {
+            const start = origin + lap * cycle
+            // A late strip starts early. If the time for that has passed, it joins
+            // further into the clip and is still on the beat.
+            const at = Math.max(ctx.currentTime, Math.max(when, start) + wait - late)
+            const place = Math.max(0, at - (start + wait - late))
+            if (place >= buffer.duration) return
+            const source = first ?? ctx.createBufferSource()
+            if (!first) {
+              source.buffer = buffer
+              source.connect(path.input)
+            }
+            first = undefined
+            passes.set(source, lap)
+            source.onended = () => {
+              passes.delete(source)
+              source.disconnect()
+            }
+            source.start(at, place)
+          },
+          close() {
+            for (const source of passes.keys()) {
+              source.onended = null
+              source.stop()
+              source.disconnect()
+            }
+            passes.clear()
+            path.release()
+            gate.disconnect()
+          },
+        }
       }
-      function cue(lap: number, soft = false) {
-        const start = origin + lap * cycle
-        // A late strip starts early. If the time for that has passed, it joins
-        // further into the clip and is still on the beat.
-        const at = Math.max(ctx.currentTime, Math.max(when, start) + wait - late)
-        const place = Math.max(0, at - (start + wait - late))
-        if (place >= buffer.duration) return
-        const source = first ?? ctx.createBufferSource()
-        const edge = soft ? ctx.createGain() : undefined
-        if (!first) {
-          source.buffer = buffer
-          if (edge) {
-            edge.gain.setValueAtTime(0, at)
-            edge.gain.linearRampToValueAtTime(1, at + swap)
-            source.connect(edge).connect(voice.input)
-          } else source.connect(voice.input)
+      let voice = open(1), leaving: ReturnType<typeof open>[] = [], keep: (() => void) | undefined
+      function change() {
+        const now = ctx.currentTime, next = open(0)
+        for (const lap of voice.passes.values()) next.cue(lap)
+        // Its first sound arrives after its delay. Give the filters a moment too.
+        const from = now + next.path.seconds + .03, to = from + swap
+        next.gate.gain.setValueAtTime(0, from)
+        next.gate.gain.linearRampToValueAtTime(1, to)
+        keep?.()
+        const heard: typeof leaving = []
+        for (const old of [...leaving, voice]) {
+          const { gain } = old.gate, level = gain.value
+          // It was still on its way in, so nobody has heard it yet.
+          if (!level) {
+            old.close()
+            continue
+          }
+          gain.cancelScheduledValues(now)
+          gain.setValueAtTime(level, now)
+          gain.setValueAtTime(level, from)
+          gain.linearRampToValueAtTime(0, to)
+          heard.push(old)
         }
-        first = undefined
-        pending.set(source, { lap, at, edge })
-        source.onended = () => {
-          pending.delete(source)
-          source.disconnect()
-          edge?.disconnect()
-        }
-        source.start(at, place)
-      }
-      /** Fade out a pass that already plays. */
-      function leave(source: AudioBufferSourceNode, faded: GainNode | undefined) {
-        const now = ctx.currentTime, edge = faded ?? ctx.createGain()
-        if (!faded) {
-          source.disconnect()
-          source.connect(edge).connect(voice.input)
-        }
-        const level = edge.gain.value
-        edge.gain.cancelScheduledValues(now)
-        edge.gain.setValueAtTime(level, now)
-        edge.gain.linearRampToValueAtTime(0, now + swap)
-        pending.delete(source)
-        source.onended = () => {
-          source.disconnect()
-          edge.disconnect()
-        }
-        source.stop(now + swap)
+        leaving = heard
+        keep = atAudioTime(ctx, to, () => {
+          for (const old of leaving) old.close()
+          leaving = []
+        }, destination)
+        voice = next
       }
       const item = {
-        voice, strip, cue,
-        get late() { return late },
+        strip,
+        get late() { return voice.late },
+        ready: voice.path.ready,
+        cue: (lap: number) => voice.cue(lap),
         update() {
-          voice.update()
-          const next = lateness(strip, ctx.sampleRate)
-          if (next === late) return
-          late = next
-          // Every pass was cued for the old delay, also the one that plays now.
-          // Walk a copy, because each one is cued again.
-          for (const [source, { lap, at, edge }] of [...pending]) {
-            const playing = at <= ctx.currentTime
-            if (playing) leave(source, edge)
-            else drop(source)
-            cue(lap, playing)
-          }
+          if (lateness(strip, ctx.sampleRate) === voice.late) voice.path.update()
+          else change()
         },
         close() {
-          for (const source of pending.keys()) drop(source)
+          keep?.()
+          for (const old of [...leaving, voice]) old.close()
           if (hosted.get(strip) === item) hosted.delete(strip)
-          voice.release()
         },
       }
       if (live) hosted.set(strip, item)
@@ -202,7 +213,7 @@ export function createClipDeck({ allowFileImport = true } = {}) {
     schedule()
     return {
       schedule,
-      ready: Promise.all(ports.map(({ voice }) => voice.ready)).then(() => {}),
+      ready: Promise.all(ports.map(({ ready }) => ready)).then(() => {}),
       close() {
         for (const port of ports) port.close()
       },

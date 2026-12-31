@@ -39,12 +39,30 @@ function trigger({ type, hz, q }: MovingBand, rate: number) {
 export function movingPath(input: AudioNode, plan: Plan) {
   const ctx = input.context, rate = ctx.sampleRate
   const tables = new Map<string, string>()
+  // The gains each table covers. A band can still be on its way back from
+  // where an earlier Range let it go, so keep those for a while.
+  const covers = new Map<string, { low: number; high: number; since: number }>()
+  function cover({ id, release }: MovingBand, low: number, high: number) {
+    const now = ctx.currentTime, last = covers.get(id)
+    if (last && now - last.since < 8 * release) {
+      if (low >= last.low && high <= last.high) {
+        if (low === last.low && high === last.high) last.since = now
+        return last
+      }
+      low = Math.min(low, last.low)
+      high = Math.max(high, last.high)
+    }
+    const next = { low, high, since: now }
+    covers.set(id, next)
+    return next
+  }
   function whole(next: Plan): DynamicSetup {
     const lane = (bands: readonly MovingBand[]) => bands.map((band): DynamicBand => {
       // Cover the way from rest to the far end in steps of 3 dB, so that a turn
       // of Gain or Range rarely needs a new table.
       const far = Math.max(-30, Math.min(30, band.gain + band.range)) * band.scale, near = band.gain * band.scale
-      const low = Math.max(-30, 3 * Math.floor(Math.min(near, far) / 3)), high = Math.min(30, 3 * Math.ceil(Math.max(near, far) / 3))
+      const { low, high } = cover(band, Math.max(-30, 3 * Math.floor(Math.min(near, far) / 3)),
+        Math.min(30, 3 * Math.ceil(Math.max(near, far) / 3)))
       const curve = [band.hz, band.q, band.adaptive, low, high].join()
       const known = tables.get(band.id) === curve
       tables.set(band.id, curve)

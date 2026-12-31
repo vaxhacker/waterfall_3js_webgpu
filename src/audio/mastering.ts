@@ -698,11 +698,58 @@ export function masterResponse(
   }
 }
 
-/** A moving band solves its change at the mix rate, on the curve of its engine.
- * The 2x engines use the matched one, which is what they aim for. */
+/** A 2x section as one at the mix rate, for a moving band. The poles carry
+ * over exactly: two samples at the higher rate square them. The numerator is
+ * the one whose level stays closest to the real one over the whole range, by
+ * least squares of the ratio between the two. */
+function halfRateSection(point: MasterSection, rate: number, engine: number): Biquad {
+  const [b0, b1, b2, , a1, a2] = sectionCoefficients(point, rate, engine, true)
+  const one = 2 * a2 - a1 * a1, two = a2 * a2
+  const power = (x: number, y: number, z: number, angle: number) => {
+    const s = Math.sin(angle / 2) ** 2
+    return (x + y + z) ** 2 - 4 * s * (x * y + 4 * x * z + y * z) + 16 * s * s * x * z
+  }
+  const center = 2 * Math.PI * Math.min(.45, point.hz / rate), unit = Math.tan(center / 2) ** 2
+  // With x = tan² of half the angle, the squared level is a parabola in x. Count
+  // x from the band, or a low one would leave nothing to solve.
+  const m = new Float64Array(9), v = new Float64Array(3)
+  const level = (angle: number) => power(b0, b1, b2, angle / 2) / power(1, a1, a2, angle / 2) * power(1, one, two, angle)
+  const add = (angle: number) => {
+    const x = Math.tan(angle / 2) ** 2, u = x / unit, wanted = level(angle) * (1 + x) ** 2
+    const row = [1 / wanted, u / wanted, u * u / wanted]
+    for (let j = 0; j < 3; j++) {
+      v[j] = v[j]! + row[j]!
+      for (let k = 0; k < 3; k++) m[3 * j + k] = m[3 * j + k]! + row[j]! * row[k]!
+    }
+  }
+  for (let i = 1; i < 16; i++) add(Math.PI * i / 16)
+  for (let i = -8; i <= 8; i++) if (center * 2 ** (i / 3) < 3) add(center * 2 ** (i / 3))
+  const [low, middle, high] = solveThree(m, v)
+  const base = Math.sqrt(low > 0 ? low : level(0)), top = high > 0 ? Math.sqrt(high) / unit : Math.sqrt(level(Math.PI))
+  // Where the other two cancel, only this term is left. Close to the top of
+  // the range the fit can miss it and would ring there, so keep half of it.
+  const dip = base / top, least = level(2 * Math.atan(Math.sqrt(dip))) * (1 + dip) ** 2 / dip
+  const side = Math.sqrt(Math.max(least / 2, middle / unit + 2 * top * base))
+  return [(top + side + base) / 4, (base - top) / 2, (top - side + base) / 4, 1, one, two]
+}
+function solveThree(m: Float64Array, v: Float64Array): [number, number, number] {
+  const [a, b, c, d, e, f, g, h, i] = m as unknown as [number, number, number, number, number, number, number, number, number]
+  const [x, y, z] = v as unknown as [number, number, number]
+  const p = e * i - f * h, q = f * g - d * i, r = d * h - e * g, all = a * p + b * q + c * r
+  return [
+    (x * p + y * (c * h - b * i) + z * (b * f - c * e)) / all,
+    (x * q + y * (a * i - c * g) + z * (c * d - a * f)) / all,
+    (x * r + y * (b * g - a * h) + z * (a * e - b * d)) / all,
+  ]
+}
+
+/** A moving band solves its change at the mix rate, on the curve of its
+ * engine. For the plain shapes the matched filter comes closest to 2x. The
+ * sections of a steep one lean on each other and need the real curve. */
 export function movingCoefficients(point: MasterSection, rate: number, engine: number, doubled: boolean): Biquad {
-  return followsAnalog(engine) || (doubled && canOversample(engine))
-    ? matchedCoefficients(point, rate) : masterCoefficients(point, rate)
+  const twice = doubled && canOversample(engine) && !followsAnalog(engine)
+  if (twice && point.analog) return halfRateSection(point, rate, engine)
+  return twice || followsAnalog(engine) ? matchedCoefficients(point, rate) : masterCoefficients(point, rate)
 }
 
 function complexResponse(
