@@ -54,10 +54,10 @@ export const matrixStages = [
   { adsr: 'Release', dahr: 'Release', min: 1, max: 100, value: 35 },
 ]
 
-// Hidden fields belong to the Music editor. Old patches start with all
-// destinations disconnected, including users' edits to the factory programs.
+// Hidden fields that the matrix editor on the panel sets. Every destination
+// starts disconnected.
 function matrixDial(key: string, label: string, min: number, max: number, value: number): Dial {
-  return { key, label, min, max, value, legacyValue: value, hidden: true, step: 1 }
+  return { key, label, min, max, value, hidden: true, step: 1 }
 }
 function matrixDials(row: number) {
   const id = 'mod' + row

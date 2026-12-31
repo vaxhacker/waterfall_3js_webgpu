@@ -1,10 +1,4 @@
-import {
-  destinations,
-  devices,
-  outputChannel,
-  type Rack,
-  type Slot,
-} from '@waterfallmusic/sdk/constellation/bank'
+import { devices, outputChannel, type Rack, type Slot } from '@waterfallmusic/sdk/constellation/bank'
 import {
   createRack,
   horizon,
@@ -137,18 +131,6 @@ function clockOf(song: MusicProject, timing: PerformanceClock) {
   }
 }
 
-/** Before placement, hybrid instruments could only write within the shared
- * rack. Keep old songs from acquiring new MIDI dial changes. */
-function unplaced(id: string, slot: Slot, rack: Rack): Slot {
-  const device = devices[id]!
-  if (device.kind !== 'instrument' || !device.modulate || slot.channel) return slot
-  const reached = slot.destinations.map(name => {
-    const target = destinations.get(name)
-    return target && rack[target.id]?.channel ? '' : name
-  })
-  return { ...slot, destinations: reached }
-}
-
 /** One piece of slow work may always start. Another one may until `ms` are over. */
 function allow(ms: number): Allowance {
   const until = performance.now() + ms
@@ -175,11 +157,9 @@ export function prepareRack(
   loop?: LoopClock,
 ) {
   const score = song.sequence
-  const all: Rack = song.constellation ?? {}
   const rack: Rack = {}
-  for (const [id, slot] of Object.entries(all))
-    if (slot?.on && (!slot.channel || score.channelAudible(slot.channel)))
-      rack[id] = song.placements.channel(id) ? slot : unplaced(id, slot, all)
+  for (const [id, slot] of Object.entries(song.constellation ?? {}))
+    if (slot?.on && (!slot.channel || score.channelAudible(slot.channel))) rack[id] = slot
   if (!Object.entries(rack).some(([id, slot]) => slot?.channel && devices[id]!.prepare)) return
   const timing = { origin: 0, loop }
   const { at, pulse } = clockOf(song, timing)
@@ -424,7 +404,7 @@ export function startRack(
         if (!score.channelAudible(slot.channel)) continue
         needsNotes = true
       }
-      active[id] = ownerOf(id) ? slot : unplaced(id, slot, rack)
+      active[id] = slot
       playing ||= device.kind !== 'modulator'
     }
     if (!playing) {

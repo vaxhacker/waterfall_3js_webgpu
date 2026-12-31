@@ -58,7 +58,7 @@ export interface Module {
   kind: 'instrument' | 'effect' | 'modulator'
   /** Numeric controls mounted inside the custom illustration. */
   routable?: readonly string[]
-  /** Modulation outputs. Existing modules keep four sockets. */
+  /** Modulation outputs. Four if omitted. */
   outputs?: 4 | 8 | 10
   midi?: boolean
   /** The same mode choices govern controls and available mapping destinations. */

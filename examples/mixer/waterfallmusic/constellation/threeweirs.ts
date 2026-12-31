@@ -16,8 +16,8 @@ export const globalControls = [
   { key: 'dry', label: 'Take', min: 0, max: 100, unit: '%', value: 0 },
   { key: 'wet', label: 'Treated', min: 0, max: 100, unit: '%', value: 90 },
 ] as const
-// The free grid is local to the reels. Earlier free takes counted host
-// sixteenths from punch-in, independent of the host's bar position.
+// The grid of Free tape, counted from punch-in and independent of the bar of
+// the song. Song counts its sixteenths, Free counts steps of Advance.
 export const freeRate: Dial = {
   key: 'freeRate',
   label: 'Tape rate',
@@ -25,8 +25,6 @@ export const freeRate: Dial = {
   max: 1,
   step: 1,
   value: 1,
-  legacyValue: 0,
-  added: true,
   choices: ['Song', 'Free'],
   hidden: true,
 }
@@ -38,8 +36,6 @@ export const advanceMs = {
   step: 1,
   unit: ' ms',
   value: 125,
-  legacyValue: 125,
-  added: true,
   hidden: true,
 } satisfies Dial
 const dials: Dial[] = [
@@ -53,8 +49,6 @@ const dials: Dial[] = [
     step: 0.01,
     unit: '×',
     value: 0.4,
-    legacyValue: 0.4,
-    added: true,
   },
   {
     key: 'clock',
@@ -97,8 +91,8 @@ type Command =
 
 /** Self-contained for the worklet. Each reel has a playing take and a
  * separate punch buffer. A boundary exchanges them in constant time.
- * The free grid starts at punch-in. In the original song-rate mode
- * held takes keep running without a grid. */
+ * The free grid starts at punch-in. With the tape rate on Song, held
+ * takes keep running without a grid. */
 export function threeWeirs(rate: number) {
   const mod = (n: number, size: number) => {
     const wrapped = n - Math.floor(n / size) * size
@@ -192,7 +186,7 @@ export function threeWeirs(rate: number) {
     function set(p: Patch) {
       const value = (field: string) => p[field + index]!
       // Preserve fractional progress through a live tape-rate edit.
-      const framesPerStep = mode === 2 && p.freeRate ? (rate * (p.advanceMs ?? 125)) / 1000 : 0
+      const framesPerStep = mode === 2 && p.freeRate ? (rate * p.advanceMs!) / 1000 : 0
       if (framesPerStep !== freeFrames) {
         if (framesPerStep && freeFrames) free *= framesPerStep / freeFrames
         else free = freeStep = 0
@@ -354,7 +348,7 @@ export function threeWeirs(rate: number) {
     } else {
       const p = message.patch
       mode = p.clock!
-      trim = p.output ?? 0.4
+      trim = p.output!
       if (!started) output = trim
       limit = Math.max(1, samples(p.limit!))
       dryTarget = p.dry! / 100
@@ -410,8 +404,8 @@ export function threeWeirs(rate: number) {
   return { send, render, read: () => decks.map(d => d.read()), save: () => decks.map(d => d.save()) }
 }
 
-/** Three local PCM pairs are committed together. Use a separate store so
- * earlier sets are preserved without opening or importing audio files. */
+/** Check a take from the tape library and convert it to the sample rate of
+ * this context, both in Hz. */
 export function restoreTake(take: Take, rate: number): Take {
   const { left, right, rate: from } = take
   if (

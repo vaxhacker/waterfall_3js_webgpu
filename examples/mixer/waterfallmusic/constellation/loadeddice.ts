@@ -169,8 +169,6 @@ const dials: Dial[] = [
     min: 0,
     max: 1,
     value: 1,
-    legacyValue: 0,
-    added: true,
     step: 1,
     choices: ['Value', 'How often'],
   },

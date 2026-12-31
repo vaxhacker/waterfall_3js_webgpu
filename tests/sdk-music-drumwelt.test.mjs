@@ -324,8 +324,6 @@ test('kits play in the instruments with drums, and note generators still only se
   for (const id of ['beaconrock', 'slatequarry']) {
     const dial = spec(id).dials.find(d => d.key === 'voiceKit')
     assert.deepEqual(dial.choices, ['Synthesis', ...kits], id)
-    // A song from before the kits has no such setting and stays as it was.
-    assert.equal(dial.legacyValue, 0, id)
     assert.ok(spec(id).presets.every(p => p.patch.voiceKit > 0), id)
   }
   for (const d of deviceBank.values()) if (d.kind === 'generator') assert.ok(!d.dials.some(x => x.key === 'voiceKit'), d.id)

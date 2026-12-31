@@ -62,9 +62,9 @@ function checkSignal(buffer) {
   return step
 }
 
-// An old SDK patch, a complete song, and a snapshot for export all pass through
-// the same reader. Save and reopen the upgrade as well as the new selection.
-function recall(t, spec, legacy, start, edits = {}) {
+// An SDK patch, a complete song, and a snapshot for export all pass through the
+// same reader. Save and reopen the other choices as well as the starting ones.
+function recall(t, spec, choices, start, edits = {}) {
   const { id } = spec
   const slot = fresh(id)
   for (const [key, value] of Object.entries(start)) {
@@ -74,12 +74,10 @@ function recall(t, spec, legacy, start, edits = {}) {
       assert.equal(deviceProgram(spec, i)[key], patch[key])
     })
   }
-  const patch = { ...slot.patch, ...edits }
-  for (const key of Object.keys(legacy)) delete patch[key]
-  const old = { [id]: { ...slot, patch } }
-  const expected = { ...patch, ...legacy }
-  assert.deepEqual(readDevicePatch(spec, patch), expected)
-  assert.deepEqual(readRack(old)[id].patch, expected)
+  const expected = { ...slot.patch, ...edits, ...choices }
+  const rack = { [id]: { ...slot, patch: expected } }
+  assert.deepEqual(readDevicePatch(spec, expected), expected)
+  assert.deepEqual(readRack(rack)[id].patch, expected)
   const project = new MusicProject()
   const transport = new MusicTransport(project)
   t.after(() => {
@@ -87,18 +85,18 @@ function recall(t, spec, legacy, start, edits = {}) {
     project.close()
   })
   const docs = new MusicDocuments(project, transport)
-  const file = JSON.stringify({ ...JSON.parse(docs.save()), constellation: old })
+  const file = JSON.stringify({ ...JSON.parse(docs.save()), constellation: rack })
   docs.inspect(file)
   docs.load(file)
   assert.deepEqual(project.constellation[id].patch, expected)
   const saved = docs.save()
   project.setConstellation({ [id]: slot })
-  const modern = docs.save()
+  const started = docs.save()
   docs.load(saved)
   assert.deepEqual(project.constellation[id].patch, expected)
-  docs.load(modern)
+  docs.load(started)
   assert.deepEqual(project.constellation[id].patch, slot.patch)
-  project.constellation = old
+  project.constellation = rack
   assert.deepEqual(project.constellation[id].patch, expected)
   return project.constellation[id].patch
 }
@@ -447,7 +445,7 @@ function correlation(left, right) {
 test('Wild Rice Cooker switches from 18 grains/s to eight alternating sliding delays', t => {
   const { device, ricePlan, riceKernel } = wildrice
   const start = { engine: 1, spacing: 447, delayWindow: 172, delayPitch: 4, jitter: 118 / 128, waveRate: 72 }
-  const old = recall(t, device, { ...start, engine: 0 }, start, {
+  const manual = recall(t, device, { ...start, engine: 0 }, start, {
     size: 174,
     fade: 68,
     low: 20,
@@ -458,8 +456,8 @@ test('Wild Rice Cooker switches from 18 grains/s to eight alternating sliding de
     offset: 1,
   })
   const x = tone()
-  assert.equal(hash(...rice(old, x)), '07a66edd4e7b59444042b0fd5e591d6b797f6e0426e73c3bedc22720c260dd11')
-  assert.equal(ricePlan(old).grainsPerSecond, 18)
+  assert.equal(hash(...rice(manual, x)), '07a66edd4e7b59444042b0fd5e591d6b797f6e0426e73c3bedc22720c260dd11')
+  assert.equal(ricePlan(manual).grainsPerSecond, 18)
   const patch = fresh(device.id).patch
   const plan = ricePlan(patch)
   assert.equal(plan.sizeMs, 370)

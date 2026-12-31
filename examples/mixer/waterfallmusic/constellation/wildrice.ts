@@ -10,10 +10,10 @@ const delayWindow = (n: number) => Math.min(1000, 2 * n + 1)
 const waveDepth = (amount: number) => (amount / 147) ** 3 + 0.01
 // A zero starting delay cannot run ahead of the writer. Above 1× plus
 // the spread every random draw would hit exactly the same clamp.
-export const pitchLimit = (p: Patch) => (!p.mess && !p.delayWindow ? 1 + (p.jitter ?? 0) : 4)
+export const pitchLimit = (p: Patch) => (!p.mess && !p.delayWindow ? 1 + p.jitter! : 4)
 const waveRate = (n: number) => (n / 111) ** 3 + 0.01
 
-// Keep the stored controller domains. Display the engine values on both
+// The dials count in controller steps. Show the values of the engine on both
 // the generic panel and its accessible slider readout.
 const riceReadout: Record<string, (n: number) => string> = {
   delayWindow: n => delayWindow(n) + ' ms',
@@ -31,7 +31,7 @@ function slider(key: string, label: string, value: number, max = 512, min = 0, s
   return { key, label, value, min, max, step, unit, ...(display ? { display } : {}) }
 }
 
-// Preserve the manual controls' domains, including their modulation routes.
+// Only the Delay engine reads these.
 // The delay uses milliseconds between starts and 64 pitch ticks per 1×.
 const delayDials = [
   slider('spacing', 'Spacing', 447, 512, 5, 1, ' ms'),
@@ -41,8 +41,8 @@ const delayDials = [
   slider('waveRate', 'Wave rate', 72),
 ]
 const dials: Dial[] = [
-  { ...slider('engine', 'Engine', 1, 1), choices: ['Manual', 'Delay'], legacyValue: 0, added: true },
-  ...delayDials.map(d => ({ ...d, legacyValue: d.value, added: true })),
+  { ...slider('engine', 'Engine', 1, 1), choices: ['Manual', 'Delay'] },
+  ...delayDials,
   slider('speed', 'Speed', 144),
   slider('scan', 'Scan', 192),
   slider('window', 'Window', 384),
@@ -234,7 +234,7 @@ export function riceKernel(sampleRate: number, output = streamOutput) {
       seam = -1
     }
     const window = Math.round(ms * p.windowMs)
-    // Manual 1.28 decided once per callback. Delay must stop writing
+    // Manual decides once per callback. Delay must stop writing
     // exactly at sample 18 ms even if that falls inside a callback.
     const moving = !p.frozen || (!delay && filled < warmup) ? 1 : 0
     for (let i = 0; i < left.length; i++) {

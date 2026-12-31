@@ -47,25 +47,25 @@ for (const model of [mill, reed]) {
 }
 
 test('Undertide Reed holds its level at the 64-cycle tape join', t => {
-  function level(patch) {
-    const ctx = {
-      sampleRate: rate,
-      createBuffer: (_, length) => {
-        const planes = [new Float32Array(length), new Float32Array(length)]
-        return { getChannelData: i => planes[i] }
-      },
-      createBufferSource: () => ({ connect() {}, start() { ctx.out = this.buffer.getChannelData(0) } }),
-    }
-    const d = tide.device
-    d.create(ctx, {}).pulse({ ...defaults(d), ...patch, lock: 1, low: 0, attacks: 1, echo: 0,
-      reel0: 1, cut0: 0, mode0: 0, pitch0: -12 }, { step: 0, time: 0, seconds: 0.4, root: 440 })
-    const join = Math.round(64 * rate / 220)
-    return rms(ctx.out, join - 48, join + 48)
+  const ctx = {
+    sampleRate: rate,
+    createBuffer: (_, length) => {
+      const planes = [new Float32Array(length), new Float32Array(length)]
+      return { getChannelData: i => planes[i] }
+    },
+    createBufferSource: () => ({ connect() {}, start() { ctx.out = this.buffer.getChannelData(0) } }),
   }
-  const before = level({ soundVersion: 0 })
-  const after = level({})
-  t.diagnostic(`Undertide RMS ${before} ${after}`)
-  assert.ok(after > 2 * before)
+  const d = tide.device
+  d.create(ctx, {}).pulse({ ...defaults(d), lock: 1, low: 0, attacks: 1, echo: 0,
+    reel0: 1, cut0: 0, mode0: 0, pitch0: -12 }, { step: 0, time: 0, seconds: 0.4, root: 440 })
+  // The tape sounds at 220 Hz. Measure 2 ms at the join and one cycle to either side.
+  const cycle = rate / 220
+  const [before, join, after] = [63, 64, 65].map(n => {
+    const at = Math.round(n * cycle)
+    return rms(ctx.out, at - 48, at + 48)
+  })
+  t.diagnostic(`Undertide RMS ${before} ${join} ${after}`)
+  for (const level of [before, after]) assert.ok(Math.abs(join / level - 1) < 0.1)
 })
 
 test('Four Otters smooths the internal wrap even at double speed', t => {
@@ -87,27 +87,22 @@ test('Four Otters smooths the internal wrap even at double speed', t => {
 test('Millwheel Meltdown puts its steps inside a swung sixteenth once', () => {
   // 25% swing at 120 BPM. The host already gives every pulse its own length.
   const lengths = [0.15625, 0.09375]
-  function boundary(soundVersion) {
-    const times = []
-    const param = () => {
-      const p = { value: 1, setValueAtTime: (_, at) => times.push(at) }
-      p.exponentialRampToValueAtTime = p.linearRampToValueAtTime = p.cancelScheduledValues = p.setTargetAtTime = () => {}
-      return p
-    }
-    const node = () => ({ gain: param(), Q: param(), frequency: param(), connect: next => next })
-    const ctx = { createGain: node, createBiquadFilter: node, createWaveShaper: node, currentTime: 0, sampleRate: rate }
-    const d = mill.device
-    const wheel = d.create(ctx, {})
-    // Steps of a thirty-second, so each sixteenth has one change in its middle.
-    const p = { ...defaults(d), soundVersion, division: mill.divisions.findIndex(([name]) => name === '1/32'), glide: 0 }
-    wheel.update(p, 440, 120)
-    wheel.pulse(p, { step: 0, time: 0, seconds: lengths[0], root: 440 })
-    wheel.pulse(p, { step: 1, time: lengths[0], seconds: lengths[1], root: 440 })
-    return Math.max(...times)
+  const times = []
+  const param = () => {
+    const p = { value: 1, setValueAtTime: (_, at) => times.push(at) }
+    p.exponentialRampToValueAtTime = p.linearRampToValueAtTime = p.cancelScheduledValues = p.setTargetAtTime = () => {}
+    return p
   }
-  assert.equal(boundary(1), lengths[0] + lengths[1] / 2)
-  // Songs from 1.28 keep the time they were made with.
-  assert.equal(boundary(0), lengths[0] + lengths[1] / 4)
+  const node = () => ({ gain: param(), Q: param(), frequency: param(), connect: next => next })
+  const ctx = { createGain: node, createBiquadFilter: node, createWaveShaper: node, currentTime: 0, sampleRate: rate }
+  const d = mill.device
+  const wheel = d.create(ctx, {})
+  // Steps of a thirty-second, so each sixteenth has one change in its middle.
+  const p = { ...defaults(d), division: mill.divisions.findIndex(([name]) => name === '1/32'), glide: 0 }
+  wheel.update(p, 440, 120)
+  wheel.pulse(p, { step: 0, time: 0, seconds: lengths[0], root: 440 })
+  wheel.pulse(p, { step: 1, time: lengths[0], seconds: lengths[1], root: 440 })
+  assert.equal(Math.max(...times), lengths[0] + lengths[1] / 2)
 })
 
 test('Chop Suey Marina fills a swung sixteenth and keeps longer steps straight', () => {

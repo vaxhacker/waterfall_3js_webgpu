@@ -69,14 +69,14 @@ const modules = await import(
 )
 const rate = 48000
 const old = id => ({ ...fresh(id).patch, ...versions[id][0] })
-// Reference values and Float32 samples from 9988cde201, before these dials existed.
+// The digests below are of reference values and Float32 samples with the first choice in `versions`.
 const hash = data => createHash('sha256').update(data).digest('hex').slice(0, 24)
 const digest = values => hash(JSON.stringify(values))
 const sample = fn => Array.from({ length: 64 }, (_, i) => fn(i))
 const near = (n, expected, tolerance = 1e-9) =>
   assert.ok(Math.abs(n - expected) <= tolerance, n + ' vs ' + expected)
 
-test('old rack objects and song files restore the old sound, new slots and factory patches opt in', t => {
+test('new slots and factory patches start alike, and a song keeps the other choice of each setting', t => {
   const project = new MusicProject()
   const transport = new MusicTransport(project)
   const docs = new MusicDocuments(project, transport)
@@ -86,38 +86,28 @@ test('old rack objects and song files restore the old sound, new slots and facto
   })
   const rack = {}
   for (const id of ids) {
-    const [before, start] = versions[id]
+    const [other, start] = versions[id]
     const slot = fresh(id)
-    for (const key of Object.keys(before)) {
+    for (const key of Object.keys(other)) {
       assert.equal(slot.patch[key], start[key], id + '/' + key)
       for (const { name, patch } of modules[id].device.presets)
         assert.equal(patch[key], start[key], id + '/' + name + '/' + key)
-      delete slot.patch[key]
     }
-    rack[id] = slot
+    rack[id] = { ...slot, patch: { ...slot.patch, ...other } }
   }
   rack.bentreed.patch.drive = 15
   rack.millwheel.patch.division = 12
   rack.threeweirs.patch.clock = 2
-  const file = JSON.stringify({ ...JSON.parse(docs.save()), constellation: rack })
   project.setConstellation(rack)
-  const upgraded = project.constellation
-  project.setConstellation({})
-  assert.doesNotThrow(() => docs.inspect(file))
-  docs.load(file)
-  for (const id of ids) {
-    const expected = { ...rack[id].patch, ...versions[id][0] }
-    assert.deepEqual(upgraded[id].patch, expected)
-    assert.deepEqual(project.constellation[id].patch, expected)
-  }
   const saved = docs.save()
-  assert.deepEqual(JSON.parse(saved).constellation, rack)
   project.setConstellation(Object.fromEntries(ids.map(id => [id, fresh(id)])))
-  const modern = docs.save()
+  const started = docs.save()
+  assert.doesNotThrow(() => docs.inspect(saved))
   docs.load(saved)
+  for (const id of ids) assert.deepEqual(project.constellation[id].patch, rack[id].patch, id)
   assert.equal(docs.save(), saved)
-  docs.load(modern)
-  assert.equal(docs.save(), modern)
+  docs.load(started)
+  assert.equal(docs.save(), started)
   docs.revert()
   assert.equal(docs.save(), saved)
 })
@@ -525,7 +515,7 @@ function reels(patch, src, seconds) {
   return { left, right, engine }
 }
 
-test('Three Weirs Take plays the last recording, with the original song-rate grid for old free tapes', () => {
+test('Three Weirs Take plays the last recording, with Free tape on the sixteenths of the song', () => {
   const p = { ...old('threeweirs'), clock: 2 }
   const src = Float32Array.from({ length: 2 * rate }, (_, i) => 0.2 * Math.sin(i * 0.03))
   const { left, right } = reels(p, src, 0.1)
@@ -586,7 +576,7 @@ test('Three Weirs advance time overrides host pulses only in Free tape, includin
   assert.equal(engine.save()[0].left.length, 9000)
 
   // A recalled take follows the new tape grid even while recording is locked.
-  // Old free tapes loop to the end of the take without a restart.
+  // With the tape rate on Song it loops to the end of the take without a restart.
   for (const freeRate of [0, 1]) {
     const player = modules.threeweirs.threeWeirs(rate)
     const take = new Float32Array(rate)
@@ -655,31 +645,36 @@ function earlier(id, slot) {
   return slot
 }
 
-browserTest(() => {})('shared programs decode old Constellation values before matching and recall', t => {
+/** The settings of a slot, moved off their defaults where `versions` names another choice. */
+const chosen = (id, slot) => ({
+  ...slot.patch,
+  ...versions[id]?.[0],
+  ...{ foreverfalls: { gain: 0.8, voices: 0 }, millwheel: { division: 12 }, floodbell: { harmonic: 2 } }[id],
+})
+
+browserTest(() => {})('shared programs recall Constellation values and notice an edit', t => {
   const song = new MusicProject()
   t.after(() => song.close())
   song.addMidiTrack()
   for (const id of reviewed) {
-    const data = earlier(id, fresh(id)).patch
+    const data = chosen(id, fresh(id))
     const key = 'constellation:' + id
     // An effect of the rack belongs to the song, the others go on a track.
     if (constellation[id].kind !== 'effect') addDevice(song, 1, key)
     const row = [...songDevices(song), ...devicesOn(song, 1)].find(d => d.entry.key === key)
     const source = modules.programSource(row)
-    localStorage.setItem('waterfallmusic.presets.v1.' + key, JSON.stringify([{ name: 'Before', data }]))
-    const expected = modules.readDevicePatch(constellation[id], data)
+    localStorage.setItem('waterfallmusic.presets.v1.' + key, JSON.stringify([{ name: 'Mine', data }]))
     assert.ok(
-      source.list().some(item => item.id === 'user:Before'),
+      source.list().some(item => item.id === 'user:Mine'),
       id,
     )
-    source.load('user:Before')
-    assert.deepEqual(row.settings.read(), expected, id)
-    assert.deepEqual(source.current(), { id: 'user:Before', edited: false })
-    const changed = constellation[id].dials.find(d => d.added && d.legacyValue !== d.value)
-    if (changed) {
-      row.settings.write({ [changed.key]: changed.value })
-      assert.notEqual(source.current().id === 'user:Before' && !source.current().edited, true)
-    }
+    source.load('user:Mine')
+    assert.deepEqual(row.settings.read(), data, id)
+    assert.deepEqual(source.current(), { id: 'user:Mine', edited: false })
+    const dial = constellation[id].dials.find(d => d.max > d.min)
+    row.settings.write({ [dial.key]: data[dial.key] === dial.min ? dial.max : dial.min })
+    const now = source.current()
+    assert.ok(now.id !== 'user:Mine' || now.edited, id + '/' + dial.key)
   }
 })
 
@@ -755,7 +750,7 @@ test('the Lit panels expose each new setting in the applicable mode', async t =>
 
 test('Three Weirs reverse heads stay on the reel at all three rounding boundaries, live and offline', () => {
   const { threeWeirs, reelSource } = modules.threeweirs
-  // Both channels from 1.28, stopping immediately before its first NaN.
+  // A digest of both channels up to the frame where the head meets the boundary.
   for (const [sampleRate, start1, speed1, first, prefix] of [
     [44100, 998, 87, 44200, '54d4d6998e5a531caac481ea'],
     [48000, 999, 188, 48025, '4ea6c47a338214b8fa02815c'],
@@ -1188,10 +1183,11 @@ test('Eight Springs releases silent banks without close or another attack', () =
   assert.equal(nodes.filter(n => n.kind === 'oscillator' && n.outputs.length).length, 0)
 })
 
-test('raw older slots mount with their own defaults and untouched data', async t => {
+test('raw slots mount with their own settings and untouched data', async t => {
   const { api, root, key } = await panels(t)
   for (const id of reviewed) {
-    let rack = { [id]: earlier(id, api.fresh(id)) }
+    const slot = api.fresh(id)
+    let rack = { [id]: { ...slot, patch: chosen(id, slot) } }
     rack[id].level = 0
     rack[id].on = true
     const saved = JSON.stringify(rack)

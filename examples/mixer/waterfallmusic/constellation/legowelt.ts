@@ -61,8 +61,8 @@ export function legoweltCycle(index: number, size: number, limit = 48) {
 }
 
 const voices = ['Round', 'Braid', 'Glass', 'Reed', 'Bell', 'Hush', 'Tine', 'Wire']
-// Each of the first eight stands in for the synthesized voice at the same
-// place. Roots are MIDI notes measured from the recordings, with cents.
+// The twelve held notes. Roots are MIDI notes measured from the recordings,
+// with cents.
 const heldNotes: [name: string, root: number][] = [
   ['FM tone', 59.97],
   ['Sailor strings', 60.02],
@@ -78,8 +78,7 @@ const heldNotes: [name: string, root: number][] = [
   ['Harp', 60.01],
 ]
 export const heldNames = heldNotes.map(([name]) => 'Legowelt · ' + name)
-/** Menu place of a held note. Songs store it, so new notes go at the end and
- * the eight synthesized voices keep the first eight places. */
+/** Menu place of a held note, after the eight synthesized voices. */
 export const held = (note: number) => voices.length + note
 /** Menu place of a drum pad, counted through the kits. */
 export const padCard = (index: number) => voices.length + heldNotes.length + index

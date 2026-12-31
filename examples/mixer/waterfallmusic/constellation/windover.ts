@@ -339,8 +339,6 @@ export const device: Module = {
     },
     {
       ...dial('quantize', 'Pitch snap', 0, 1, 1),
-      legacyValue: 0,
-      added: true,
       choices: ['Continuous', 'Semitones'],
     },
     dial('volume', 'Volume', 0, 127, 1),

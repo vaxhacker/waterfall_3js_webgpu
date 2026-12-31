@@ -47,24 +47,18 @@ test('Jungle Gym addresses each of its four bars on the PX clock', t => {
     s.setGenerator(1, { active: 'junglegym', patches: { junglegym: patch } })
     return s.score(1).notes.filter(n => n.note === 36 && n.at % 16 === 0).map(n => n.velocity)
   }
-  const before = first({ ...p, soundVersion: 0 })
-  const after = first(p)
-  t.diagnostic(`Jungle Gym ${before} ${after}`)
-  assert.deepEqual(before, [41, 41, 41, 41])
-  assert.deepEqual(after, [41, 42, 43, 44])
-  assert.deepEqual(first(p, false), after)
-  assert.deepEqual(first({ ...p, soundVersion: 0 }, false), [41])
+  const bars = first(p)
+  t.diagnostic(`Jungle Gym ${bars}`)
+  assert.deepEqual(bars, [41, 42, 43, 44])
+  assert.deepEqual(first(p, false), bars)
 })
 
 for (const { device, modulate } of [sounding, headwater]) {
   test(device.id + ' follows level independently of the final sample sign', t => {
     const p = { ...defaults(device), source: 0, mode0: 0, low0: 0, high0: 1, invert0: 0, sum: 1, tape: 1 }
-    const read = (patch, x) => modulate(patch, 0, 0, new Float32Array(2048).fill(x))
-    const spread = patch => Math.abs(read(patch, 0.5) - read(patch, -0.5))
-    const before = spread({ ...p, soundVersion: 0 })
-    t.diagnostic(`${device.id} spread ${before} ${spread(p)}`)
-    assert.equal(before, 0.5)
-    assert.equal(spread(p), 0)
-    assert.ok(read(p, 0.5) > read(p, 0))
+    const read = x => modulate(p, 0, 0, new Float32Array(2048).fill(x))
+    t.diagnostic(`${device.id} reads ${[-0.5, 0, 0.5].map(read)}`)
+    assert.equal(read(0.5), read(-0.5))
+    assert.ok(read(0.5) > read(0))
   })
 }

@@ -295,7 +295,7 @@ test('unowned slots keep Synth and their exact song data through placement and r
   assert.equal(docs.save(), before)
 })
 
-test('unplaced hybrid instruments retain the original song rack modulation boundary', t => {
+test('an instrument that also modulates reaches a device on another track, with or without a track of its own', t => {
   const f = fixture(t)
   const { song, s, play, heard } = f
   observe(t, f, 'slatequarry')
@@ -309,11 +309,11 @@ test('unplaced hybrid instruments retain the original song rack modulation bound
   song.setConstellation({ darwin, slatequarry: hybrid })
   const running = play(.055, .055, 1)
   running.at(.12)
-  assert.deepEqual(heard().map(n => n.transpose), [12, 12])
+  const { min } = devices.darwin.dials.find(d => d.key === 'transpose')
+  assert.deepEqual(heard().map(n => n.transpose), [min, min])
   place(song, 'slatequarry', 2)
   running.at(.14)
-  const min = devices.darwin.dials.find(d => d.key === 'transpose').min
-  assert.deepEqual(heard().map(n => n.transpose), [12, min])
+  assert.deepEqual(heard().map(n => n.transpose), [min, min])
 })
 
 test('only changing the sensing input resamples an already queued attack', t => {
