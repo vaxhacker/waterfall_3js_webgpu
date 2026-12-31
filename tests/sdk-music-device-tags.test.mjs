@@ -15,7 +15,7 @@ const rule = workstation.match(/^const sceneOnly[\s\S]*?^export const musicInstr
 assert.ok(rule, 'The list of Studio windows moved out of workstation.ts')
 const { api: {
   deviceBank, defaultsFor, patchFor, processDevice, recording, devices, generators, midiDevices, musicInstruments, instruments, mixerBuses,
-  stripEffects, effectInfo, vintageUnits, catalog, indexDevices, findDevices, synonyms, presetWords, emptyMidiChain, editMidiChain, processChain,
+  stripEffects, effectInfo, vintageUnits, catalog, indexDevices, findDevices, synonyms, emptyMidiChain, editMidiChain, processChain,
 } } = await bundle(`
   import { instrumentIds, instruments, type InstrumentId } from '@waterfallsim/studio/ui/instrument-catalog'
   export { mixerBuses } from '@waterfallsim/studio/scene/mixer'
@@ -28,7 +28,6 @@ const { api: {
   export { stripEffects, effectInfo } from '@waterfallmusic/sdk/strip-effects'
   export { vintageUnits } from '@waterfallsim/studio/scene/vintage-design'
   export { indexDevices, findDevices, synonyms } from '@waterfallmusic/sdk/device-finder'
-  export { presetWords } from '@waterfallmusic/sdk/preset-tags'
   export { instruments }
   ${rule}
 `)
@@ -195,10 +194,7 @@ test('one voice is tagged lead, and what plays a chord is tagged keys', () => {
 // ── The catalog that the picker shows ────────────────────────────────────
 
 const shelf = { favorites: new Set(), recent: [] }
-const find = (query, byPreset = true) => {
-  const { rows, presets } = findDevices(indexDevices(catalog()), { query, tags: new Set(), place: 'all' }, shelf)
-  return byPreset ? rows : rows.filter(({ key }) => !presets.has(key))
-}
+const find = query => findDevices(indexDevices(catalog()), { query, tags: new Set(), place: 'all' }, shelf).rows
 
 test('every entry of the real catalog has its folder, tags and help, in picker order', () => {
   const entries = catalog()
@@ -232,7 +228,7 @@ test('other words find a device and are no filter', () => {
 })
 
 test('synonyms are plain words that find every device they stand for', () => {
-  const vocabulary = new Set([...Object.values(tagGroups).flatMap(Object.keys), ...presetWords])
+  const vocabulary = new Set(Object.values(tagGroups).flatMap(Object.keys))
   const entries = catalog()
   for (const [words, means] of Object.entries(synonyms)) {
     assert.match(words, /^[a-z0-9]+(?: [a-z0-9]+)*$/)
@@ -252,8 +248,7 @@ test('phrases of several words work in the real catalog', () => {
   // A phrase narrows other words, and other words narrow a phrase.
   const some = titles('drum machine random')
   assert.ok(some.length && some.length < titles('drum machine').length)
-  // A preset can answer for a device that does not. Those come later.
-  for (const { tags, folder } of find('drum machine random', false))
+  for (const { tags, folder } of find('drum machine random'))
     assert.ok(tags.includes('random') && (tags.includes('drums') || folder.startsWith('Drum')))
 })
 

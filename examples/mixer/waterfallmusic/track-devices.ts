@@ -9,6 +9,7 @@ import { rackKey, type Placement } from '@waterfallmusic/sdk/owners'
 import type { Slot } from '@waterfallmusic/sdk/constellation/bank'
 import { addAvenue, avenue, avenueRow } from '@waterfallmusic/sdk/avenue'
 import { audioTrackLimit, type MusicProject, type MusicTracks } from '@waterfallmusic/sdk/project'
+import { songStart } from '@waterfallmusic/sdk/receiver'
 import type { Device, Patch } from '@waterfallmusic/sdk/devices/types'
 import { devices as constellation, fresh, ownerRole } from '@waterfallmusic/sdk/constellation/bank'
 import {
@@ -22,7 +23,6 @@ import { constellationOn, detachConstellation, detachStudio, detachPlaced } from
 import { defaultsFor, deviceBank, patchFor, startFor } from '@waterfallmusic/sdk/devices/bank'
 import { generators } from '@waterfallmusic/sdk/generators/bank'
 import { guitarPower } from '@waterfallmusic/sdk/guitar/devices'
-import { songStart } from '@waterfallmusic/sdk/receiver'
 import {
   defaultMidiEffects,
   isBasic,
@@ -48,7 +48,7 @@ import {
 } from '@waterfallmusic/sdk/strip-effects'
 import { silent, sourceOn, sourcePower } from '@waterfallsim/studio/scene/arrival'
 import type { RackEffect } from '@waterfallsim/studio/scene/effect-chains'
-import { isReturn, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { busAudible, stripReaches } from '@waterfallsim/studio/scene/mixer'
 import { editRack, rackOrder } from '@waterfallsim/studio/scene/rack-edit'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
@@ -322,7 +322,7 @@ const noteRack: CatalogEntry = {
   title: 'MIDI Effects',
   help: 'Filter the notes and change their velocity, length and timing, ahead of the chain.',
   kind: 'midi',
-  folder: 'Velocity and expression',
+  folder: 'Note tools',
   tags: ['range', 'velocity', 'length', 'timing'],
   scope: 'track',
 }
@@ -578,8 +578,6 @@ const stripOf = (id: InstrumentId): Strip | undefined => {
   const { bus }: InstrumentSpec = instruments[id]
   return mixerBuses.find(strip => strip.id === bus)
 }
-/** Settings of a new song. Nothing there moves with the waterfall's sound yet. */
-const freshSong: Settings = { ...songStart, audioResponse: 0 }
 // The programs of the sensor also shape how fast it follows a sound.
 const follower = ['chainAttack', 'chainHold', 'chainRelease', 'chainDepth', 'chainAdsr']
 function studioSettings(project: MusicProject, id: InstrumentId): DeviceSettings {
@@ -593,7 +591,7 @@ function studioSettings(project: MusicProject, id: InstrumentId): DeviceSettings
     patch => project.tune(kept(patch, keys) as Partial<Settings>),
     () =>
       kept(
-        freshSong,
+        songStart,
         keys.filter(key => !levels.includes(key)),
       ),
     () => [
@@ -1070,8 +1068,11 @@ function studioRow(project: MusicProject, channel: number, id: InstrumentId): Tr
 
 // ── An audio strip ──────────────────────────────────────────────────────
 
-const stripThere = ({ tracks }: MusicProject, bus: TrackId) =>
-  bus === 'Master' || isReturn(bus) || tracks.audio.includes(bus)
+/** Master, the strips of the audio tracks and those of the returns. */
+export const stripThere = (project: MusicProject, bus: TrackId) =>
+  bus === 'Master' ||
+  project.tracks.audio.includes(bus as Bus) ||
+  project.returns.some(id => project.returnChannel(id) === bus)
 const stripUid = (bus: TrackId, effect: RackEffect) => stripKey(bus + ':' + effect)
 
 /** The strips a track plays into. Only a song from before Audio To has more

@@ -116,7 +116,8 @@ export class MusicDeviceBrowser extends LitElement {
   declare fit?: DeviceFitting
   /** What devices need and give. The measured table when absent. */
   declare facts?: FactSource
-  /** Start at a device by its key, or at a folder such as `midi/Melodies`. */
+  /** Start at a device by its key, at a folder such as `midi/Melodies`, or at a
+   * whole kind such as `midi`. */
   declare at?: string | undefined
   declare private look: DeviceLook
   /** The selected row: a device key, after `favorites|` or `recent|` there. */
@@ -212,11 +213,7 @@ export class MusicDeviceBrowser extends LitElement {
       this.tags = tagList(entries)
     }
     const aimed = changes.has('at') ? this.at : undefined
-    const wanted = this.devices.find(({ entry }) => entry.key === aimed)?.entry
-    if (aimed) {
-      this.look = everything
-      this.step = wanted ? 'device' : 'tree'
-    }
+    if (aimed) this.look = everything
     const asked = changes.has('look')
     if (asked) this.closed.clear()
     this.found = findDevices(this.devices, this.look, shelf, this.presets)
@@ -224,10 +221,15 @@ export class MusicDeviceBrowser extends LitElement {
     const { rows } = this.found
     // Start from the best answer, or from the first device that can be added.
     // Otherwise stay on the row.
-    if (asked || aimed || !this.walk().includes(this.active)) {
-      const inside = aimed && !wanted ? rows.filter(row => folderPlace(row) === aimed) : rows
-      const free = this.asking ? undefined : inside.find(row => !this.blocked(row.key))
-      this.active = (wanted ?? free ?? inside[0] ?? rows[0])?.key ?? ''
+    const inside = rows.filter(row => [row.key, row.kind, folderPlace(row)].includes(aimed ?? ''))
+    const start = inside.find(row => !this.blocked(row.key)) ?? inside[0]
+    if (start) {
+      this.active = start.key
+      this.unfold(start.key)
+      this.step = start.key === aimed ? 'device' : 'tree'
+    } else if (asked || !this.walk().includes(this.active)) {
+      const free = this.asking ? undefined : rows.find(row => !this.blocked(row.key))
+      this.active = (free ?? rows[0])?.key ?? ''
       if (this.active) this.unfold(this.active)
     }
     // Other words can lead to the same device by another preset, or by its name.
@@ -235,14 +237,15 @@ export class MusicDeviceBrowser extends LitElement {
     if (this.active !== this.aim || other) this.settleOn(this.active)
   }
   /** Presets can be searched too. Some banks take a moment, so read them a few
-   * at a time and leave the window free to answer in between. The rows show how
-   * many presets they have as soon as that is known. */
+   * at a time and leave the window free to answer in between. What is read by
+   * then counts already. */
   private readBanks() {
     window.clearTimeout(this.reading)
     const keys = this.devices.map(({ entry }) => entry.key)
     const banks = new Map<string, readonly Program[]>()
     let shown = performance.now()
-    const count = () => {
+    const show = () => {
+      this.presets = presetFinder(banks, this.devices)
       this.sizes = new Map([...banks].map(([key, { length }]) => [key, length]))
       this.requestUpdate()
       shown = performance.now()
@@ -256,13 +259,12 @@ export class MusicDeviceBrowser extends LitElement {
         banks.set(key, programs(key))
       }
       if (banks.size < keys.length) {
-        // Drawing the rows for every bank would take longer than reading them.
-        if (performance.now() - shown > 300) count()
+        // Drawing the rows after every bank would take longer than reading them.
+        if (performance.now() - shown > 300) show()
         this.reading = window.setTimeout(some, 16)
         return
       }
-      this.presets = presetFinder(banks)
-      count()
+      show()
     }
     // The first picture comes before that.
     this.reading = window.setTimeout(some, 2 * settle)
@@ -297,6 +299,10 @@ export class MusicDeviceBrowser extends LitElement {
     if (changes.has('step') && changes.get('step')) this.follow()
     if (changes.has('active'))
       this.renderRoot.querySelector('.details')?.scrollTo?.({ top: 0, behavior: 'instant' })
+  }
+  /** Bring the chosen row into view. A picker that is still closed has no size. */
+  reveal() {
+    if (this.active) void this.tree?.showNode(this.active)
   }
   /** A narrow picker hides the step before. Take the focus along. */
   private follow() {
@@ -680,7 +686,9 @@ export class MusicAddDevice extends LitElement {
     // An on-screen keyboard only changes the visual viewport.
     window.visualViewport?.addEventListener('resize', this.uncover, { signal })
     await this.browser?.updateComplete
-    if (!signal.aborted) this.browser?.focus({ preventScroll: true })
+    if (signal.aborted) return
+    this.browser?.reveal()
+    this.browser?.focus({ preventScroll: true })
   }
   close() {
     if (this.panel.open) this.panel.close()

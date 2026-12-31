@@ -8,7 +8,7 @@ import { avenue } from '@waterfallmusic/sdk/avenue'
 import '@waterfallmusic/sdk/avenue-panel'
 import { devicePanel as constellationPanel } from '@waterfallmusic/sdk/constellation/faces/host'
 import { deviceOutput } from '@waterfallmusic/sdk/channel-title'
-import { deviceBank, startFor } from '@waterfallmusic/sdk/devices/bank'
+import { defaultsFor, deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { rackPanel } from '@waterfallmusic/sdk/devices/panel'
 import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
 import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
@@ -38,7 +38,7 @@ import amber from './cascade-amber.webp'
  * its host leaves out keeps its place in the chain and shows no panel. */
 export interface DeviceContext {
   /** The panel of a Studio instrument, such as `wf33`. With a project it is a
-   * picture of it as that song has it, beside the one on the track. */
+   * picture of the window as that song has it. */
   studio?(id: string, picture?: MusicProject): TemplateResult
   /** Record the current WF-33 pattern, for the sampler. */
   capture?(): AudioBuffer
@@ -269,5 +269,5 @@ export function previewDevice(
   const d = deviceBank.get(id)
   if (!d) return nothing
   const score = { notes: [], controls: [], channel, length, tempo }
-  return html`<style>${rackStyles}</style><div style=${scenes}>${rackPanel(d, score, { ...startFor(d), ...sequence.chain(channel).patches?.[id] }, still, { titled: d.id === 'legowelt' })}</div>`
+  return html`<style>${rackStyles}</style><div style=${scenes}>${rackPanel(d, score, { ...defaultsFor(d), ...sequence.chain(channel).patches?.[id] }, still, { titled: d.id === 'legowelt' })}</div>`
 }

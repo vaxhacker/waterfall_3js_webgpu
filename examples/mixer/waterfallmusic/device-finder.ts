@@ -1,5 +1,4 @@
 import { searchEntry, searchQuery } from '@waterfallsim/sdk/search'
-import { presetTags, type PresetTags } from '@waterfallmusic/sdk/preset-tags'
 import type { CatalogEntry, DeviceKind, Program } from '@waterfallmusic/sdk/track-devices'
 
 /** The kinds in the order a signal meets them. */
@@ -13,73 +12,36 @@ const kinds = Object.keys(kindNames) as DeviceKind[]
 export const folderPlace = (entry: CatalogEntry) => entry.kind + '/' + entry.folder
 
 type Terms = ReturnType<typeof searchEntry>
-/** One factory preset, ready to be searched. */
-interface IndexedPreset {
-  readonly name: string
-  readonly tagWords: readonly string[]
-  readonly tags: Terms
-  /** Its name too. */
-  readonly all: Terms
-}
 export interface IndexedDevice {
   readonly entry: CatalogEntry
   readonly title: Terms
   readonly tagWords: readonly string[]
   readonly folderWords: readonly string[]
-  /** Tags, folder and the other words for it. */
+  /** Tags and folder. */
   readonly tagged: Terms
-  /** Title and all of those. */
+  /** Title, tags and folder, without the other words: drum pads are no pad. */
+  readonly named: Terms
+  /** Title, tags, folder and the other words for it. */
   readonly labels: Terms
   /** All of that and the help. */
   readonly all: Terms
-  readonly presets: readonly IndexedPreset[]
-}
-
-// Every picker that opens asks for the same lists.
-const prepared = new WeakMap<PresetTags, readonly IndexedPreset[]>()
-function indexPresets(tags: PresetTags): readonly IndexedPreset[] {
-  const known = prepared.get(tags)
-  if (known) return known
-  const presets = [...tags].map(([name, words]) => {
-    // Every device has a Default, so that name finds nothing.
-    const all = searchEntry(name === 'Default' ? '' : name, words)
-    return {
-      name,
-      tagWords: words.map(singular),
-      // The words of the vocabulary are plain already.
-      tags: { title: '', terms: ` ${words.join(' ')} `, hashtags: all.hashtags },
-      all,
-    }
-  })
-  // Default often repeats a preset that has a name. That one goes first.
-  const rows = [
-    ...presets.filter(({ name }) => name !== 'Default'),
-    ...presets.filter(({ name }) => name === 'Default'),
-  ]
-  prepared.set(tags, rows)
-  return rows
 }
 
 /** Prepare the catalog once. Devices of one folder come together. */
-export function indexDevices(
-  entries: readonly CatalogEntry[],
-  tagsOf: (key: string) => PresetTags = presetTags,
-): readonly IndexedDevice[] {
+export function indexDevices(entries: readonly CatalogEntry[]): readonly IndexedDevice[] {
   const folders = [...new Set(entries.map(folderPlace))]
   return entries
     .map(entry => {
-      const { key, title, tags, folder, help, words = [] } = entry
-      const labels = [...tags, folder, ...words]
+      const { title, tags, folder, help, words = [] } = entry
       return {
         entry,
         title: searchEntry(title, []),
         tagWords: wordsOf(tags),
         folderWords: wordsOf([folder]),
-        tagged: searchEntry('', labels),
-        labels: searchEntry(title, labels),
-        all: searchEntry(title, labels, help),
-        // One unit of EQ+ has the presets of EQ+ itself, which offers them.
-        presets: key.split(':').length > 2 ? [] : indexPresets(tagsOf(key)),
+        tagged: searchEntry('', [...tags, folder]),
+        named: searchEntry(title, [...tags, folder]),
+        labels: searchEntry(title, [...tags, folder, ...words]),
+        all: searchEntry(title, [...tags, folder, ...words], help),
       }
     })
     .sort(
@@ -112,8 +74,7 @@ export function nearly(typed: string, word: string) {
 }
 
 /** What people call things. A word or phrase here also finds these folders and
- * tags, of devices and presets, after everything that carries the words
- * themselves. */
+ * tags, after everything that carries the words themselves. */
 export const synonyms: Readonly<Record<string, readonly string[]>> = {
   '808': ['drums', 'bass'],
   accent: ['velocity'],
@@ -137,7 +98,6 @@ export const synonyms: Readonly<Record<string, readonly string[]>> = {
   dice: ['random'],
   drive: ['distortion'],
   'drum machine': ['drums'],
-  'drum pads': ['drums'],
   ducking: ['sidechain'],
   dynamics: ['velocity'],
   echo: ['delay'],
@@ -149,20 +109,17 @@ export const synonyms: Readonly<Record<string, readonly string[]>> = {
   flanger: ['modulation'],
   fuzz: ['distortion'],
   gate: ['length', 'tremolo'],
-  gritty: ['dirty'],
   generative: ['generator'],
   groove: ['timing', 'rhythm'],
   guitar: ['distortion'],
   hall: ['reverb'],
-  hihat: ['hats'],
   harmony: ['chords'],
   human: ['humanize'],
   infinite: ['freeze'],
   legato: ['length'],
   limiter: ['dynamics'],
   'lo fi': ['vintage'],
-  lofi: ['vintage', 'crush'],
-  mellow: ['soft'],
+  lofi: ['vintage'],
   modulation: ['lfo'],
   mpe: ['expression'],
   octave: ['pitch'],
@@ -174,7 +131,6 @@ export const synonyms: Readonly<Record<string, readonly string[]>> = {
   piano: ['keys'],
   probability: ['random'],
   progression: ['chords'],
-  punchy: ['punch'],
   quantize: ['timing'],
   robotic: ['humanize'],
   room: ['reverb'],
@@ -182,8 +138,6 @@ export const synonyms: Readonly<Record<string, readonly string[]>> = {
   scale: ['pitch'],
   sequencer: ['steps'],
   shimmer: ['reverb'],
-  shuffle: ['swing'],
-  slapback: ['slap'],
   soundscape: ['nature', 'texture'],
   staccato: ['length'],
   strum: ['chords'],
@@ -194,13 +148,22 @@ export const synonyms: Readonly<Record<string, readonly string[]>> = {
   vocal: ['voice'],
   wobble: ['lfo'],
 }
+/** The same for the words that only presets are tagged with. */
+export const presetSynonyms: Readonly<Record<string, readonly string[]>> = {
+  gritty: ['dirty'],
+  hihat: ['hats'],
+  lofi: ['crush'],
+  mellow: ['soft'],
+  punchy: ['punch'],
+  shuffle: ['swing'],
+  slapback: ['slap'],
+}
 const singular = (word: string) => (word.length > 2 ? word.replace(/(?<=o)es$|(?<=[^s])s$/, '') : word)
-const meanings = new Map(
-  Object.entries(synonyms).map(([words, means]) => [
-    words.split(' ').map(singular).join(' '),
-    means.map(singular),
-  ]),
-)
+const meanings = new Map<string, readonly string[]>()
+for (const [words, means] of [...Object.entries(synonyms), ...Object.entries(presetSynonyms)]) {
+  const key = words.split(' ').map(singular).join(' ')
+  meanings.set(key, [...(meanings.get(key) ?? []), ...means.map(singular)])
+}
 const longest = Math.max(...[...meanings.keys()].map(words => words.split(' ').length))
 /** What was typed in parts, with the words of a known phrase together. */
 function partsOf(tokens: readonly string[]) {
@@ -216,24 +179,30 @@ function partsOf(tokens: readonly string[]) {
 const wordsOf = (labels: readonly string[]) =>
   labels.flatMap(label => searchEntry(label, []).title.split(' ')).map(singular)
 
-interface Match {
-  /** Lower is better. */
-  readonly at: number
-  /** The preset that matched where the device alone did not. */
-  readonly preset?: string
-}
-/** Where the presets start whose names match. Before them come those whose tags do. */
-const presetNames = 13
-/** Undefined is no match. A preset comes after every title, folder and tag of
- * a device, and before a word somewhere in the help. */
-function ranking(text: string, devices: readonly IndexedDevice[]) {
+/** What somebody typed, ready to be compared. */
+function readText(text: string) {
   const { words, hashes } = searchQuery(text)
   const tokens = words.split(' ').filter(Boolean).map(singular)
-  const query = searchQuery([...tokens, ...hashes].join(' '))
-  const parts = partsOf(tokens).map(words => ({
-    carried: searchQuery(words),
-    meant: meanings.get(words) ?? [],
-  }))
+  return {
+    words,
+    hashes,
+    tokens,
+    query: searchQuery([...tokens, ...hashes].join(' ')),
+    parts: partsOf(tokens).map(words => ({
+      carried: searchQuery(words),
+      meant: meanings.get(words) ?? [],
+    })),
+  }
+}
+
+/** Presets come after every title, folder and tag of a device, and before a word
+ * in its help. */
+const presetRank = 12
+const helpRank = 20
+
+/** Lower is better. Undefined is no match. */
+function ranking(text: string, devices: readonly IndexedDevice[]) {
+  const { words, hashes, tokens, query, parts } = readText(text)
   const means = ({ labels }: IndexedDevice, words: readonly string[]) =>
     !hashes.length &&
     parts.some(({ meant }) => meant.length) &&
@@ -249,8 +218,8 @@ function ranking(text: string, devices: readonly IndexedDevice[]) {
   // The name of a folder asks for what is in it before a title elsewhere.
   const inside = ({ folderWords }: IndexedDevice) => tokens.length === 1 && folderWords.includes(tokens[0]!)
   const names = devices.some(inside)
-  const alone = (device: IndexedDevice) => {
-    const { title, tagWords, folderWords, labels } = device
+  return (device: IndexedDevice) => {
+    const { title, tagWords, folderWords, labels, all } = device
     const at = titled(device)
     if (words && title.title === words) return 0
     if (inside(device)) return at ?? (tagWords.includes(tokens[0]!) ? 4 : 5)
@@ -258,30 +227,7 @@ function ranking(text: string, devices: readonly IndexedDevice[]) {
     if (query.matches(labels)) return 9
     if (means(device, folderWords)) return 10
     if (means(device, tagWords)) return 11
-    return undefined
-  }
-  // The device can answer a part: a dark preset of a pad is a dark pad.
-  // Words in tags count before words in names: Shard Pad is no pad.
-  const inPresets = ({ presets, tagged, labels }: IndexedDevice): Match | undefined => {
-    const tests: ((preset: IndexedPreset) => boolean)[] = [
-      ({ tags }) => query.matches(tags, tagged),
-      ({ all }) => query.matches(all, labels),
-      ({ all, tagWords }) =>
-        !hashes.length &&
-        parts.every(
-          ({ carried, meant }) => carried.matches(all, labels) || meant.some(word => tagWords.includes(word)),
-        ),
-    ]
-    for (const [i, test] of tests.entries()) {
-      const preset = presets.find(test)
-      if (preset) return { at: presetNames - 1 + i, preset: preset.name }
-    }
-    return undefined
-  }
-  return (device: IndexedDevice): Match | undefined => {
-    const at = alone(device)
-    if (at !== undefined) return { at }
-    return inPresets(device) ?? (query.matches(device.all) ? { at: presetNames + 2 } : undefined)
+    return query.matches(all) ? helpRank : undefined
   }
 }
 
@@ -305,7 +251,7 @@ export interface FoundDevices {
   readonly tags: ReadonlyMap<string, number>
   /** Nothing is spelled that way, so these are the closest. */
   readonly near: boolean
-  /** The preset to offer for each row that a preset brought in, by device key. */
+  /** Rows that are here for one of their presets. */
   readonly presets: ReadonlyMap<string, Program>
 }
 
@@ -323,16 +269,13 @@ export function findDevices(
     const rank = ranking(text, devices)
     const named = presets?.(text)
     const ranked = devices.flatMap(device => {
-      const { key } = device.entry
-      const { at = Infinity, preset } = rank(device) ?? {}
-      // The banks hold the names that the table does not know, such as your own.
-      const program = named?.get(key)
-      if (program && at >= presetNames) {
-        carried.set(key, program)
-        return [{ device, at: presetNames }]
+      const at = rank(device)
+      const preset = named?.get(device.entry.key)
+      if (preset && (at === undefined || at === helpRank)) {
+        carried.set(device.entry.key, preset.program)
+        return [{ device, at: presetRank + preset.at }]
       }
-      if (preset) carried.set(key, { id: 'factory:' + preset, name: preset, bank: 'Factory' })
-      return at === Infinity ? [] : [{ device, at }]
+      return at === undefined ? [] : [{ device, at }]
     })
     matches = ranked.sort((a, b) => a.at - b.at).map(({ device }) => device)
     const typed = searchQuery(text).words.split(' ').filter(Boolean)
@@ -384,27 +327,73 @@ export function tagList(entries: readonly CatalogEntry[]) {
 }
 export const tagName = (tag: string) => (tag === 'lfo' ? 'LFO' : tag.charAt(0).toUpperCase() + tag.slice(1))
 
+export interface FoundPreset {
+  readonly program: Program
+  /** Lower is better. */
+  readonly at: number
+}
 /** The best matching preset of each device, by the key of the device. */
-export type PresetFinder = (text: string) => ReadonlyMap<string, Program>
-export function presetFinder(banks: ReadonlyMap<string, readonly Program[]>): PresetFinder {
-  const names = [...banks].flatMap(([key, programs]) =>
-    programs
-      // Every device has one, so its name says nothing.
-      .filter(({ name }) => name !== 'Default')
-      .map(program => ({ key, program, name: searchEntry(program.name, []) })),
-  )
-  return text => {
-    const query = searchQuery(text)
-    const words = query.words.trim()
-    const best = new Map<string, { program: Program; at: number }>()
-    // Two letters are in too many names.
-    if (words.length > 2)
-      for (const { key, program, name } of names) {
-        if (!query.matches(name)) continue
-        const at = name.title === words ? 0 : name.title.startsWith(words) ? 1 : 2
-        if (at < (best.get(key)?.at ?? 3)) best.set(key, { program, at })
+export type PresetFinder = (text: string) => ReadonlyMap<string, FoundPreset>
+/** Finds presets by their names and tags. The device can answer a part: a dark
+ * preset of a pad is a dark pad. */
+export function presetFinder(
+  banks: ReadonlyMap<string, readonly Program[]>,
+  devices: readonly IndexedDevice[] = [],
+): PresetFinder {
+  const owners = new Map(devices.map(device => [device.entry.key, device]))
+  const presets = [...banks].flatMap(([key, programs]) => {
+    // One unit of EQ+ has the presets of EQ+ itself, which offers them.
+    if (key.split(':').length > 2) return []
+    return programs.map(program => {
+      const { tags = [] } = program
+      // Every device has a Default, so that name says nothing.
+      const plain = program.name === 'Default'
+      const all = searchEntry(plain ? '' : program.name, tags)
+      return {
+        key,
+        program,
+        plain,
+        owner: owners.get(key),
+        name: searchEntry(plain ? '' : program.name, []),
+        tagWords: tags.map(singular),
+        // The words of the vocabulary are plain already.
+        tags: { title: '', terms: ` ${tags.join(' ')} `, hashtags: all.hashtags },
+        all,
       }
-    return new Map([...best].map(([key, { program }]) => [key, program]))
+    })
+  })
+  return text => {
+    const { words, hashes, query, parts } = readText(text)
+    const best = new Map<string, FoundPreset>()
+    if (!words && !hashes.length) return best
+    // Two letters are in too many names.
+    const names = words.length > 2 && !hashes.length
+    // Words in tags count before words in names that need the device too: Shard
+    // Pad is no pad.
+    const known = !hashes.length && parts.some(({ meant }) => meant.length)
+    const rank = ({ name, tags, all, tagWords, owner }: (typeof presets)[number]) => {
+      const whole = query.matches(all, owner?.named)
+      if (!whole && !known) return undefined
+      if (names && name.title === words) return 0
+      if (names && name.title.startsWith(words)) return 1
+      if (names && query.matches(name)) return 2
+      if (query.matches(tags, owner?.tagged)) return 3
+      if (whole) return 4
+      const meant = parts.every(
+        ({ carried, meant }) =>
+          carried.matches(all, owner?.named) || meant.some(word => tagWords.includes(word)),
+      )
+      return meant ? 5 : undefined
+    }
+    for (const preset of presets) {
+      const at = rank(preset)
+      if (at === undefined) continue
+      // Default often repeats a preset that has a name. That one goes first.
+      const place = at + (preset.plain ? 0.5 : 0)
+      if (place < (best.get(preset.key)?.at ?? 6))
+        best.set(preset.key, { program: preset.program, at: place })
+    }
+    return best
   }
 }
 

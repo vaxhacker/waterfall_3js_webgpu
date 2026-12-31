@@ -658,7 +658,7 @@ const words: Record<string, string> = {
   'chain:baylight': 'envelope',
   'chain:foamcurve': 'envelope',
   'chain:lightlog': 'controllers',
-  'chain:legowelt': 'legowelt sampler',
+  'chain:legowelt': 'legowelt pads sampler',
   'chain:pulseforge': 'techno',
   'chain:rushcut': 'breaks',
   'chain:cellarium': 'evolving echo',

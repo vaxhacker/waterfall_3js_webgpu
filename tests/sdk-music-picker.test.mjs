@@ -330,8 +330,8 @@ test('a preset goes with the device, and a song device says that it moves', asyn
 })
 
 const drift = device('chain:driftbank', 'Drift Bank', 'instrument', 'Synths')
-const bank = ['Glass inlet', 'Suspended rain'].map(name => ({ id: 'factory:' + name, name, bank: 'Factory' }))
-  .concat([{ id: 'user:Mine', name: 'Mine', bank: 'User' }])
+const bank = ['Glass inlet', 'Suspended rain'].map((name, i) => ({ id: 'f' + i, name, bank: 'Factory' }))
+  .concat([{ id: 'u0', name: 'Mine', bank: 'User' }])
 // Facts of its own, so a device can change without a change here.
 const facts = (key, { name, bank } = {}) => key !== drift.key || bank === 'User' ? undefined
   : [name === 'Suspended rain' ? 'playsItself' : 'needsNotes', 'makesSound']
@@ -379,11 +379,11 @@ test('one Tab stop and the arrows reach every preset', async t => {
   await type('drift bank')
   await settle(140)
   const stops = () => all('.choice').filter(b => b.tabIndex === 0).map(b => b.value)
-  assert.deepEqual(stops(), ['factory:Glass inlet'])
+  assert.deepEqual(stops(), ['f0'])
   preset('Glass inlet').focus()
   await key(focused(), 'ArrowRight')
   assert.equal(focused(), preset('Suspended rain'))
-  assert.deepEqual(stops(), ['factory:Suspended rain'])
+  assert.deepEqual(stops(), ['f1'])
   assert.equal(preset('Suspended rain').getAttribute('aria-pressed'), 'false', 'the arrows only move')
   await key(focused(), 'End')
   assert.equal(focused(), preset('Mine'))
@@ -400,22 +400,20 @@ test('the search finds presets too, after names and tags', async t => {
   // The banks are read a little later, while the picker is in use already.
   await type('suspended rain')
   await settle(400)
-  // Mistbank has one of that name in preset-tags.ts.
-  assert.deepEqual(rows(), [drift.key, 'strip:MISTBANK'])
+  assert.deepEqual(rows(), [drift.key])
   assert.equal(row(drift.key).querySelector('.count').textContent, String(bank.length))
   assert.equal(active(), drift.key)
-  assert.equal(status(), '2 devices')
+  assert.equal(status(), '1 device')
   assert.equal(tree().shadowRoot.getElementById(row(drift.key).getAttribute('aria-describedby')).textContent, 'Suspended rain')
   await settle(140)
   assert.equal(preset('Suspended rain').getAttribute('aria-pressed'), 'true')
   assert.ok(preset('Suspended rain').hasAttribute('data-found'))
   assert.equal(find('.add').textContent.trim(), 'Add Drift Bank to CH 01 · Bass with Suspended rain')
   await key(find('input'), 'Enter')
-  assert.deepEqual(added, [{ key: drift.key, program: 'factory:Suspended rain' }])
+  assert.deepEqual(added, [{ key: drift.key, program: 'f1' }])
   await type('rain')
-  for (const key of ['chain:driftbank', 'chain:other', 'wf33']) assert.ok(rows().includes(key), key)
-  const [first, second, last] = ['chain:driftbank', 'wf33', 'chain:other'].map(key => rows().indexOf(key))
-  assert.ok(first < last && second < last, 'a word in the help comes last')
+  assert.deepEqual([...rows()].sort(), ['chain:driftbank', 'chain:other', 'wf33'])
+  assert.equal(rows().at(-1), 'chain:other', 'a word in the help comes last')
   // The name of a device wins and its presets are only marked.
   await type('drift')
   await settle(140)
@@ -424,20 +422,58 @@ test('the search finds presets too, after names and tags', async t => {
   assert.ok(!rows().includes('wf33'), 'every device has a Default')
 })
 
-test('a row says how many presets it has before the last bank is read', async t => {
+test('the search finds presets by their tags, and the device can answer a part', async t => {
+  const tagged = (name, ...tags) => ({ id: 'factory:' + name, name, bank: 'Factory', tags })
+  const { type, rows, settle, preset, key, find, added } = await mount(t, {
+    entries: [drift, ...fixture()],
+    programs: id => id === drift.key ? [tagged('Default', 'dark', 'slow'), tagged('Night mooring', 'dark', 'slow'), tagged('Dawn', 'bright')] : [],
+  })
+  await type('dark synth')
+  await settle(400)
+  assert.deepEqual(rows(), [drift.key], 'the folder is Synths and the preset is dark')
+  await settle(140)
+  assert.equal(preset('Night mooring').getAttribute('aria-pressed'), 'true', 'a preset with a name goes before Default')
+  await key(find('input'), 'Enter')
+  await type('#bright')
+  await settle(140)
+  assert.equal(preset('Dawn').getAttribute('aria-pressed'), 'true', 'the same device by another preset')
+  await key(find('input'), 'Enter')
+  assert.deepEqual(added, ['Night mooring', 'Dawn'].map(name => ({ key: drift.key, program: 'factory:' + name })))
+})
+
+test('the picker opens at a device, a folder or a kind', async t => {
+  const { api, view, settle, active, rows, find } = await mount(t, { at: 'song:cavern' })
+  assert.equal(active(), 'song:cavern')
+  const step = () => find('.case').dataset.step
+  assert.equal(step(), 'device', 'a phone shows the device and not the tree')
+  const index = api.indexDevices(fixture())
+  for (const [at, first] of [
+    ['effect/EQ', index.find(({ entry }) => entry.folder === 'EQ')],
+    ['modulator', index.find(({ entry }) => entry.kind === 'modulator')],
+  ]) {
+    view.at = at
+    await settle()
+    assert.equal(active(), first.entry.key, at)
+    assert.equal(step(), 'tree')
+  }
+  assert.equal(rows().length, fixture().length, 'the rest is still there')
+})
+
+test('presets are found and counted before the last bank is read', async t => {
   const asked = new Set()
-  const { type, row, settle, view } = await mount(t, {
+  const { type, rows, row, settle, view } = await mount(t, {
     entries: [drift, ...fixture()],
     programs: id => {
       // The slowest real banks take longer than this.
       for (const until = performance.now() + 25; performance.now() < until;);
       asked.add(id)
-      return bank
+      return id === drift.key ? bank : []
     },
   })
-  await type('drift bank')
-  while (!row(drift.key).querySelector('.count') && asked.size < view.entries.length) await settle(20)
-  assert.equal(row(drift.key).querySelector('.count')?.textContent, String(bank.length))
+  await type('suspended rain')
+  while (!rows().length && asked.size < view.entries.length) await settle(20)
+  assert.deepEqual(rows(), [drift.key])
+  assert.equal(row(drift.key).querySelector('.count').textContent, String(bank.length))
   assert.ok(asked.size < view.entries.length / 2, asked.size + ' banks were read')
 })
 
@@ -491,32 +527,6 @@ test('devices that do not fit are greyed out, say why and stay in reach', async 
   assert.deepEqual(added, [])
   await type('')
   assert.deepEqual(rows(), order, 'nothing is hidden or moved')
-})
-
-test('a preset that the search finds is named in the row, chosen and added', async t => {
-  const { find, type, settle, key, added, rows, row } = await mount(t, {
-    programs: () => ['Default', 'Vapor', 'Chimes'].map(name => ({ id: 'factory:' + name, name, bank: 'Factory' })),
-  })
-  const about = () => row('wf33').querySelector('.preset')?.textContent
-  const chosen = () => find('.choice[aria-pressed=true]')?.textContent.trim()
-  // The tags of the presets come from preset-tags.ts.
-  await type('bells pluck')
-  assert.deepEqual(rows(), ['wf33'])
-  assert.equal(about(), 'Chimes')
-  await settle(140)
-  assert.equal(chosen(), 'Chimes')
-  await key(find('input'), 'Enter')
-  // The next search on the same device asks for another preset, or for none.
-  await type('slow voice')
-  await settle(140)
-  assert.equal(about(), 'Vapor')
-  assert.equal(chosen(), 'Vapor')
-  await type('wf33')
-  await settle(140)
-  assert.equal(about(), undefined)
-  assert.equal(chosen(), undefined)
-  await key(find('input'), 'Enter')
-  assert.deepEqual(added, [{ key: 'wf33', program: 'factory:Chimes' }, { key: 'wf33' }])
 })
 
 test('the story comes after the picture and the presets, and only where there is one', async t => {

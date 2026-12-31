@@ -213,7 +213,7 @@ function shapeOf(device: TrackDevice) {
 
 /** What everybody may see of a program. The patch stays here. */
 const card = ({ id, name, bank, tags }: Program): Program =>
-  Object.freeze({ id, name, bank, ...(tags ? { tags } : {}) })
+  Object.freeze({ id, name, bank, ...(tags && { tags }) })
 
 interface Bank {
   readonly factory: readonly Row[]
@@ -226,7 +226,7 @@ interface Bank {
 // Two devices of one kind can start from other dials, as the Equalizer does on
 // Master. Each kind of start brings a factory list of its own.
 const banks = new WeakMap<DeviceSettings['factory'], Bank>()
-function bankOf(authored: DeviceSettings['factory'], { defaults, check }: Shape, key: string) {
+function bankOf(key: string, authored: DeviceSettings['factory'], { defaults, check }: Shape): Bank {
   const known = banks.get(authored)
   if (known) return known
   const named = authored.some(({ name }) => clean(name) === 'default')
@@ -236,7 +236,7 @@ function bankOf(authored: DeviceSettings['factory'], { defaults, check }: Shape,
       id: 'factory:' + name,
       name,
       bank: 'Factory' as const,
-      tags: tags.get(name) ?? [],
+      tags: Object.freeze([...(tags.get(name) ?? [])]),
       patch: structuredClone(check(patch)),
     }),
   )
@@ -245,36 +245,40 @@ function bankOf(authored: DeviceSettings['factory'], { defaults, check }: Shape,
   return bank
 }
 
-/** The last program on each device, by song and then by device and the pattern it
- * went to. Turning a knob edits that one. Another song has its own settings,
- * which are no edit of a program here. */
-const loaded = new WeakMap<object, Map<string, string>>()
-type Placed = Pick<TrackDevice, 'uid' | 'programKey' | 'project'>
+/** The last program on each device: by song, then kind of device, then uid with
+ * the pattern it went to. Turning a knob edits that one. Another song has its own
+ * settings, which are no edit of a program here. */
+const loaded = new WeakMap<object, Map<string, Map<string, string>>>()
 const nowhere = {}
-const songOf = ({ project }: Placed) => project?.scene ?? nowhere
-/** A device that can move to another track keeps its program on the way. */
-const keyOf = ({ uid, programKey }: Placed) => (programKey ?? uid) + '#'
-function lastIn(song: object) {
-  const last = loaded.get(song) ?? new Map<string, string>()
-  loaded.set(song, last)
+/** The project can go on to another song while somebody keeps a device. */
+const songOf = ({ project }: TrackDevice) => project?.scene ?? nowhere
+function lastOf(device: TrackDevice) {
+  const song = songOf(device)
+  const kinds = loaded.get(song) ?? new Map<string, Map<string, string>>()
+  loaded.set(song, kinds)
+  const last = kinds.get(device.entry.key) ?? new Map<string, string>()
+  kinds.set(device.entry.key, last)
   return last
 }
-/** For a device that leaves its track. The next one there starts anew. */
-export function forgetPrograms(device: Placed) {
-  const last = lastIn(songOf(device))
-  for (const at of [...last.keys()]) if (at.startsWith(keyOf(device))) last.delete(at)
+/** For a device that leaves its track. The next one with this uid starts anew.
+ * A device with a `programKey` keeps its own, for when Undo brings it back. */
+export function forgetPrograms(device: TrackDevice) {
+  const last = lastOf(device)
+  for (const at of [...last.keys()]) if (at.startsWith(device.uid + '#')) last.delete(at)
 }
 
 /** The presets of one device: a locked Factory bank and a User bank that every
  * tab shares. Reading never throws. An edit that cannot be kept throws an Error
  * with a message to show. */
 export function programSource(device: TrackDevice): ProgramSource | undefined {
-  const { entry, settings } = device
+  const { settings } = device
+  // A placement can move while its selected program is still being edited.
+  const uid = device.programKey ?? device.uid
   if (!settings) return
   const shape = shapeOf(device)
   const { skip, check, user } = shape
-  const bank = bankOf(settings.factory, shape, entry.key)
-  const at = () => keyOf(device) + (settings.part ?? '')
+  const bank = bankOf(device.entry.key, settings.factory, shape)
+  const at = () => uid + '#' + (settings.part ?? '')
   const rows = (): readonly Row[] => {
     let text: string | null = null
     try {
@@ -328,8 +332,6 @@ export function programSource(device: TrackDevice): ProgramSource | undefined {
     if (!row) throw Error('Could not save this preset.')
     return row
   }
-  // The project can go on to another song while somebody keeps this source.
-  const songs = () => lastIn(songOf(device))
   return {
     list() {
       rows()
@@ -337,7 +339,7 @@ export function programSource(device: TrackDevice): ProgramSource | undefined {
     },
     current() {
       const list = rows()
-      const last = songs()
+      const last = lastOf(device)
       const now: Values = settings.read()
       const fits = ({ patch }: Row) =>
         Object.keys(patch).every(field => field === skip || same(patch[field], now[field]))
@@ -360,19 +362,19 @@ export function programSource(device: TrackDevice): ProgramSource | undefined {
       const row = rows().find(row => row.id === id)
       if (!row) throw Error('This preset is gone.')
       settings.write(structuredClone(row.patch) as Patch)
-      songs().set(at(), id)
+      lastOf(device).set(at(), id)
     },
     /** A name in the User bank is replaced. */
     save(name) {
       const values = check(settings.read())
       const row = named(name, () => user.save(name, values, twin(name)?.name))
-      songs().set(at(), row.id)
+      lastOf(device).set(at(), row.id)
       return card(row)
     },
     rename(id, name) {
       const { name: from } = userRow(id)
       const row = named(name, () => user.rename(from, name))
-      const last = songs()
+      const last = lastOf(device)
       for (const [other, program] of last) if (program === id) last.set(other, row.id)
       return card(row)
     },
@@ -418,7 +420,10 @@ export class DeviceStage {
       if (error instanceof RangeError) return undefined
       throw error
     }
-    return devicesOn(project, on).find(device => device.uid === uid)
+    const device = devicesOn(project, on).find(device => device.uid === uid)
+    // The last program of each device is known by its uid. This is no device of
+    // the open song, so it needs one of its own.
+    return device && { ...device, uid: 'stage:' + uid }
   }
 }
 const shelf = new DeviceStage()

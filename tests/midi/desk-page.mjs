@@ -56,12 +56,6 @@ const missing = `{
   }
   HTMLElement.prototype.showPopover = function () { toggle(this, true) }
   HTMLElement.prototype.hidePopover = function () { toggle(this, false) }
-  HTMLDialogElement.prototype.showModal = function () { this.open = true }
-  HTMLDialogElement.prototype.close = function () {
-    if (!this.open) return
-    this.open = false
-    this.dispatchEvent(new Event('close'))
-  }
   HTMLCanvasElement.prototype.getContext = () => null
   Element.prototype.scrollIntoView = () => {}
   Element.prototype.getAnimations = () => []
@@ -76,9 +70,13 @@ export function musicDesk(t, options = () => ({})) {
     runScripts: 'outside-only', url: 'https://music.test/', pretendToBeVisual: true, virtualConsole,
   })
   const { window } = dom
+  // JSDOM has the element and none of its methods.
+  const dialog = window.HTMLDialogElement.prototype
+  dialog.show = dialog.showModal = function () { this.open = true }
+  dialog.close = function () { this.open = false; this.dispatchEvent(new window.Event('close')) }
   window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
+  window.CSS = { supports: () => false, escape: text => text.replace(/[^\w-]/g, '\\$&') }
   window.ResizeObserver = window.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }
-  window.CSS = { escape: text => text.replace(/[^\w-]/g, '\\$&'), supports: () => false }
   window.eval(missing)
   const api = code.runInContext(dom.getInternalVMContext())
   const desk = api.mountWaterfallMusic(window.document.querySelector('main'), options(api))

@@ -125,6 +125,26 @@ test('undo opens the window of a strip effect again on its own strip', async t =
   assert.deepEqual(errors, [])
 })
 
+test('all four returns have a chain, and its windows close with the return', async t => {
+  const { project, windows, api, settle, uids, errors } = await desk(t)
+  project.addReturn()
+  project.addReturn()
+  assert.deepEqual(plain(project.returns), ['A', 'B', 'C', 'D'])
+  for (const id of plain(project.returns)) {
+    const place = project.returnChannel(id)
+    const uid = api.addTo(project, place, 'strip:EQ')
+    void windows.open(place, uid)
+    void windows.open(place)
+    await settle()
+    assert.deepEqual(uids(), [uid, place], id)
+    assert.equal(api.placeLabel(project, place), project.returnLabel(id))
+    project.removeReturn(id)
+    await settle()
+    assert.deepEqual(uids(), [], id)
+  }
+  assert.deepEqual(errors, [])
+})
+
 test('undo opens nothing when the strip of the effect is gone', async t => {
   const { project, windows, api, desktop, deep, click, settle, uids, errors } = await desk(t)
   const strip = project.addAudioTrack()
@@ -170,7 +190,7 @@ test('undo stays on offer while other tracks go and while the song has no room f
 const command = ({ music }) => (id, args = {}) => music.script.commands.find(({ name }) => name === id).run(args)
 const picker = ({ deep }) => {
   const [browser] = deep('music-device-browser')
-  return browser && { at: browser.at, chosen: deep('[role=treeitem][aria-selected=true]', browser)[0]?.dataset.id }
+  return browser && { at: browser.at, chosen: browser.shadowRoot.querySelector('tree-view')?.selected }
 }
 /** Values from the page have its own Array and Object. */
 const plain = value => JSON.parse(JSON.stringify(value))
@@ -218,8 +238,30 @@ test('for a device on no track the picker opens at it and the song stays as it i
   assert.ok(desktop.isOpen('midi'))
   await launcher.open('midi-effects')
   await settle()
-  assert.deepEqual(picker(all), { at: 'midi/Velocity and expression', chosen: 'chain:velocity' })
+  assert.equal(picker(all).at, 'midi')
   assert.deepEqual(uids(), [])
+})
+
+test('the picker shows the row of the device it opens at', async t => {
+  const all = await desk(t)
+  const { music: { launcher }, window, deep, settle } = all
+  // A closed popover has no size. In an open one the list is 100 px high and
+  // the chosen row lies 400 px down.
+  let open = false
+  const { showPopover } = window.HTMLElement.prototype
+  window.HTMLElement.prototype.showPopover = function () {
+    open = true
+    showPopover.call(this)
+  }
+  window.Element.prototype.getBoundingClientRect = function () {
+    const [top, bottom] = !open ? [0, 0] : this.matches('[role=listbox]') ? [0, 100] : this.matches('[aria-selected=true]') ? [400, 420] : [0, 0]
+    return { x: 0, y: top, left: 0, right: 0, width: 0, top, bottom, height: bottom - top }
+  }
+  await launcher.open('agate')
+  await settle()
+  assert.equal(picker(all).chosen, 'studio:agate')
+  const [browser] = deep('music-device-browser')
+  assert.equal(browser.shadowRoot.querySelector('[role=listbox]').scrollTop, 320)
 })
 
 test('the picker waits when several other tracks have the device', async t => {

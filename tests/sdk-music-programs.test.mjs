@@ -105,6 +105,36 @@ test('the next device in the same place is not called an edit of the last one', 
   assert.deepEqual(now(d), ['Late', false])
 })
 
+test('Undo brings a placed device back with its edited preset, and a new one starts anew', () => {
+  const key = 'constellation:foreverfalls'
+  const d = device(key)
+  assert.ok(d.find().programKey)
+  const [, preset] = d.source().list()
+  d.source().load(preset.id)
+  const [dial] = Object.entries(d.read()).find(([, value]) => typeof value === 'number' && value > 0)
+  d.write({ [dial]: 0 })
+  assert.deepEqual(now(d), [preset.name, true])
+  const gone = d.find()
+  const undo = gone.remove()
+  forgetPrograms(gone)
+  undo()
+  assert.deepEqual(now(d), [preset.name, true])
+  d.find().remove()
+  assert.notDeepEqual(now(device(key, d.project)), [preset.name, true])
+})
+
+test('renaming a preset leaves another kind of device with a preset of that name alone', () => {
+  const late = device('chain:timing')
+  const high = device('chain:pitch', late.project)
+  late.write({ offsetMs: 20 })
+  high.write({ semitones: 5 })
+  for (const d of [late, high]) d.source().save('Mine')
+  high.write({ semitones: 6 })
+  late.source().rename('user:Mine', 'Late')
+  assert.deepEqual(now(late), ['Late', false])
+  assert.deepEqual(now(high), ['Mine', true])
+})
+
 test('broken, blocked or full storage leaves the device playable and says what went wrong', () => {
   const d = device('chain:timing')
   const key = prefix + 'chain:timing'
@@ -335,7 +365,10 @@ test('nobody outside can change a preset', () => {
   d.source().save('Fourth')
   for (const bank of [() => d.source().list(), () => d.find().settings.factory, () => programsFor(1, 'chain:pitch')]) {
     const before = structuredClone(bank())
-    for (const row of bank()) { change(row); change(row.patch ?? {}) }
+    for (const row of bank()) {
+      for (const part of [row, row.patch ?? {}]) change(part)
+      try { row.tags.push('mine') } catch { /* The same. */ }
+    }
     try { bank().length = 0 } catch { /* The same. */ }
     assert.deepEqual(structuredClone(bank()), before)
   }

@@ -111,10 +111,11 @@ async function presets() {
     return width * height > 1 ? 'written out: ' + li.title : li.title
   }))
   await show()
-  await tab.waitForFunction(() => window.find('music-device-browser')[0].sizes.size)
   await shot('open')
   await item('Grains and samples').click()
   await item('Cirrus Bay').click()
+  // The banks before it are read first, which takes a while on a busy machine.
+  await item('Cirrus Bay').locator('.count').waitFor({ timeout: 40_000 })
   await settle(450)
   assert.equal(await item('Cirrus Bay').locator('.count').innerText(), '8')
   await shot('folder')

@@ -108,11 +108,15 @@ function helpers() {
   }
   const peak = data => data.reduce((top, x) => Math.max(top, Math.abs(x)), 0)
   /** The return reverb draws its room at random. Give renders that are compared the same one. */
-  let x = 1
-  const reseed = () => { x = 1 }
   const seeded = async render => {
-    const { random } = Math
-    reseed()
+    const { random } = Math, { OfflineAudioContext } = window
+    let x = 1
+    window.OfflineAudioContext = class extends OfflineAudioContext {
+      constructor(...given) {
+        super(...given)
+        x = 1
+      }
+    }
     Math.random = () => {
       x = (x * 16807) % 2147483647
       return x / 2147483647
@@ -121,12 +125,13 @@ function helpers() {
       return await render()
     } finally {
       Math.random = random
+      window.OfflineAudioContext = OfflineAudioContext
     }
   }
   /** The largest difference between two signals. */
   const apart = (a, b) => a.reduce((top, x, i) => Math.max(top, Math.abs(x - b[i])), 0)
   const left = buffer => buffer.getChannelData(0)
-  window.test = { rate, tone, song, strips, roadbook, peak, apart, left, seeded, reseed }
+  window.test = { rate, tone, song, strips, roadbook, peak, apart, left, seeded }
 }
 
 const page = await open({ viewport: { width: 1440, height: 960 } })
@@ -280,13 +285,13 @@ try {
 
   await check('individual tracks add up', async () => {
     const tracks = await page.evaluate(async () => {
-      const { song, strips, tone, left, apart, peak, seeded, reseed } = test
+      const { song, strips, tone, left, apart, peak, seeded } = test
       const p = strips(song(120, 8)), span = p.sequence.seconds * 1.5
       const buses = ['Wf33', 'Grains', 'Bells', 'Drone']
       p.tune({ audioMixWf33Dry: -3, audioMixGrainsPan: 40 })
       const sum = async mixed => {
         const files = {}
-        await seeded(() => kit.renderStrips(p, buses, span, { mixed }, (bus, buffer) => { files[bus] = left(buffer); reseed() }))
+        await seeded(() => kit.renderStrips(p, buses, span, { mixed }, (bus, buffer) => { files[bus] = left(buffer) }))
         const total = new Float32Array(files.Wf33.length)
         for (const file of Object.values(files)) file.forEach((x, i) => { total[i] += x })
         return { files, total, peaks: buses.map(bus => peak(files[bus])) }

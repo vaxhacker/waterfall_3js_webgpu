@@ -47,7 +47,8 @@ async function open(width, height, touch = false) {
   const tab = await context.newPage()
   tab.setDefaultTimeout(15000)
   tab.on('pageerror', error => errors.push(error.stack))
-  await tab.goto(url)
+  // Loading the whole bundle is no part of the check, and a busy machine is slow at it.
+  await tab.goto(url, { timeout: 60000 })
   await tab.waitForFunction(() => window.waterfallMusic)
   await tab.evaluate(() => {
     const { project, sequence, desktop } = window.waterfallMusic
@@ -81,19 +82,22 @@ const button = (host, name) => host.getByRole('button', { name, exact: true })
 
 async function emptyChain() {
   const { tab, chain, add, shot } = await open(1440, 960)
-  assert.equal(await chain.locator('.empty').count(), 0, 'PX has notes, so the chain is not empty')
-  await tab.evaluate(() => {
-    const { sequence } = window.waterfallMusic
-    sequence.selectChannel(2)
-    // Its steps play on the next track, so not even they are left here.
-    sequence.setTrack(2, { channel: 3 })
-  })
-  await chain.locator('.empty').waitFor()
+  assert.equal(await chain.locator('.empty').count(), 0)
+  await tab.evaluate(() => window.waterfallMusic.sequence.selectChannel(2))
+  await chain.locator('rack-device[data-uid="2:px"]').waitFor()
+  assert.equal(await chain.locator('.empty').count(), 0, 'A track without notes shows where to write them')
   assert.equal(await chain.locator('music-add-device').count(), 1, 'One way to add a device')
   await shot('empty')
   await add('wf33')
-  await chain.locator('.empty').waitFor({ state: 'detached' })
   assert.equal(await chain.locator('rack-device[data-uid="2:wf33"]').count(), 1)
+  // An audio strip has nothing in it until somebody adds an effect.
+  await tab.evaluate(() => window.waterfallMusic.windows.open('Birds'))
+  const strip = tab.locator('desktop-window[data-guest] music-track-chain')
+  await strip.locator('.empty').waitFor()
+  assert.equal(await strip.locator('music-add-device').count(), 1, 'One way to add an effect')
+  await tab.evaluate(() => window.find('desktop-window[data-guest] music-track-chain, music-track-chain[windowed]')[0].add({ key: 'strip:EQ' }))
+  await strip.locator('.empty').waitFor({ state: 'detached' })
+  await tab.evaluate(() => window.waterfallMusic.desktop.close(window.waterfallMusic.windows.idOf('Birds')))
   assert.equal(await chain.locator('music-add-device').count(), 1)
   // Without tracks there is no chain, and Undo brings both back.
   await tab.evaluate(() => { const { project } = window.waterfallMusic; for (const n of [...project.tracks.midi]) project.removeMidiTrack(n) })
@@ -382,9 +386,9 @@ async function smallScreens() {
       // A finger reaches each line from 16 px on either side.
       const reach = await tab.evaluate(() => window.find('column-splitter').map(line => {
         line.scrollIntoView({ block: 'center' })
-        const { left, top, width, height } = line.getBoundingClientRect()
+        const { left, top, bottom, width, height } = line.getBoundingClientRect()
         // The chain line can start above the window. Test it where it shows.
-        const [x, y] = [left + width / 2, line.rows ? top + height / 2 : Math.max(top, 0) + innerHeight / 2]
+        const [x, y] = [left + width / 2, line.rows ? top + height / 2 : (Math.max(top, 0) + Math.min(bottom, innerHeight)) / 2]
         const hits = [-16, 16].map(by => {
           const at = line.rows ? [x, y + by] : [x + by, y]
           return line.getRootNode().elementFromPoint(...at) === line || { at, found: document.elementsFromPoint(...at).map(el => el.localName + '#' + el.id) }
