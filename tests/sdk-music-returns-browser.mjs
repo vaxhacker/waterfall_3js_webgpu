@@ -356,7 +356,8 @@ async function stopped() {
   const transport = new MusicTransport(p)
   await transport.play()
   if (!transport.playing) throw Error(transport.error || 'Playback failed')
-  const meter = p.audio.context.createAnalyser()
+  const { context } = p.audio
+  const meter = context.createAnalyser()
   meter.fftSize = 32768
   p.audio.output.connect(meter)
   const wait = seconds => new Promise(done => setTimeout(done, seconds * 1000))
@@ -369,9 +370,13 @@ async function stopped() {
   const playing = top()
   transport.stop()
   await wait(2.5)
-  const after = top()
+  // A meter keeps its last reading when its device is closed, so look at the clock too.
+  const { state, currentTime } = context
+  await wait(.3)
+  const running = context.currentTime > currentTime
+  const after = running ? top() : 0
   p.close()
-  return { playing, after }
+  return { playing, state, running, after }
 }
 
 const browser = await launchChrome({ ...quiet, args: [...(quiet.args ?? []), '--mute-audio', '--autoplay-policy=no-user-gesture-required'] })
@@ -408,6 +413,7 @@ try {
   }
   assert.ok(quietly.playing > .01, 'the loop is silent')
   assert.equal(quietly.after, 0, 'the loop goes on after Stop')
+  assert.equal(quietly.state, 'closed', 'the next Play could wake the old loop')
   if (process.argv.includes('loops')) {
     await browser.close()
     process.exit(0)
