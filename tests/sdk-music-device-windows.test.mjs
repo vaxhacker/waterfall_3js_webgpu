@@ -2167,7 +2167,7 @@ test('Modulation exposes both PX lanes without starting or rebuilding the patter
   const [device] = deep('rack-device', guest)
   const [face] = deep('px24-studio', guest)
   const [matrix] = deep('.matrix', face)
-  const [velocity] = deep('step-values[label=Velocity]', face)
+  let [velocity] = deep('step-values[label=Velocity]', face)
   assert.ok(device.hasAttribute('data-used-only') && matrix.hasAttribute('data-rest'))
   assert.equal(deep('step-values', matrix).length, 2)
   const buttons = deep('button[aria-label^="Modulation ·"]', guest)
@@ -2181,10 +2181,14 @@ test('Modulation exposes both PX lanes without starting or rebuilding the patter
 
   // Paint the last step of the lower row, then cross the boundary without
   // modifying the corresponding step in the first row.
-  const bars = velocity.shadowRoot.querySelector('.bars')
-  bars.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 128, bottom: 128 })
-  bars.firstElementChild.getBoundingClientRect = () => ({ width: 50, height: 64 })
-  bars.setPointerCapture = () => {}
+  let bars
+  const measure = () => {
+    bars = velocity.shadowRoot.querySelector('.bars')
+    bars.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 128, bottom: 128 })
+    bars.firstElementChild.getBoundingClientRect = () => ({ width: 50, height: 64 })
+    bars.setPointerCapture = () => {}
+  }
+  measure()
   const paint = (type, clientY) => bars.dispatchEvent(Object.assign(
     new window.MouseEvent(type, { clientX: 375, clientY }), { isPrimary: true, pointerId: 1 },
   ))
@@ -2197,7 +2201,12 @@ test('Modulation exposes both PX lanes without starting or rebuilding the patter
   // Blank space after a short second row is not another way to hit its last step.
   sequence.clock(120, 12)
   await settle()
+  // Another length is another strip, so that a held stroke ends with the old one.
+  const old = velocity
+  ;[velocity] = deep('step-values[label=Velocity]', face)
+  assert.notEqual(velocity, old)
   assert.equal(velocity.values.length, 12)
+  measure()
   let selected
   velocity.addEventListener('step-select', e => { selected = e.detail })
   paint('pointerdown', 96)
