@@ -410,10 +410,14 @@ function setting(p: Patch, i: number, field: Field, motion: number) {
   return clamp(value + motion * range, min, max)
 }
 
+/** The steps that the song has played when this sound begins. The LFOs count on from there. */
+const played = (p: Patch, f: AudioFrame) =>
+  ((f.part?.first ?? 0) * f.length) / (f.bars ?? 1) / pulses[p.step!]!
+
 // The bend and modulator fall away faster than the carrier. A short, high
 // passed noise burst at the head of the strike gives the ring a harder edge.
 function excite(p: Patch, f: AudioFrame, i: number, hit: Hit, dry: Float32Array) {
-  const motion = wave(p, 'tone', hit.at / pulses[p.step!]!, i, f)
+  const motion = wave(p, 'tone', played(p, f) + hit.at / pulses[p.step!]!, i, f)
   const value = (n: number) => setting(p, i, banks.tone[n]!, motion)
   const rate = f.rate
   const duration = (0.001 * value(4) * p.decayScale!) / 100
@@ -469,8 +473,9 @@ function send(p: Patch, f: AudioFrame, i: number, dry: Float32Array, wet: Float3
   const tick = (f.rate * 15) / f.tempo
   const step = tick * pulses[p.step!]!
   const line = new Float32Array(Math.ceil(tick * 8 + f.rate * 0.12) + 5)
+  const since = played(p, f)
   const params = (sample: number) => {
-    const motion = wave(p, 'echo', sample / step, i, f)
+    const motion = wave(p, 'echo', since + sample / step, i, f)
     const value = (n: number) => setting(p, i, banks.echo[n]!, motion)
     const size = (value(1) * f.rate) / 1000
     const speed = (1 - 2 ** (value(0) / 12)) / size
@@ -531,13 +536,14 @@ const constant = (db: number, rate: number) => 0.001 * rate * 10 ** (db / 20)
 const attack = (rate: number) => 1 - Math.exp(-1 / (0.00033 * rate))
 /** The drawn values of a bank with its LFO, read from the patch once. */
 function drawn(p: Patch, key: Bank, f: AudioFrame) {
+  const since = played(p, f)
   const fields = banks[key]
   const still = fields.map(([name]) => lanes.map(i => p[name + i]!))
   const moving = fields.map(([name]) => !!p[name + 'Mod'])
   return {
     moves: !!p[key + 'Depth'] && moving.some(Boolean),
     at(step: number, i: number) {
-      const motion = moving.some(Boolean) ? wave(p, key, step, i, f) : 0
+      const motion = moving.some(Boolean) ? wave(p, key, since + step, i, f) : 0
       return (n: number) => (moving[n] ? setting(p, i, fields[n]!, motion) : still[n]![i]!)
     },
   }

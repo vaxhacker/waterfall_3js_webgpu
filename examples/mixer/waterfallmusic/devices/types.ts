@@ -91,6 +91,10 @@ export interface Score {
   held?: readonly Hit[]
   /** Controllers that the device took over from the track in the bars before these. */
   taken?: ReadonlySet<number>
+  /** A file repeats just these bars of a song. `first` is the place of the first
+   * one in the song, from 0, and `cycle` the number of bars that the song has. A
+   * run of several passes can begin before the song does. */
+  part?: { first: number; cycle: number }
 }
 /** A device handles 512 notes and 1024 controls a bar. A longer cycle gets the
  * same room in every bar, so its last bars never go silent. */

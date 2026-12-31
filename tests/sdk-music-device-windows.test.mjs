@@ -1067,8 +1067,10 @@ test('a new name for the track does not end a drawing', async t => {
 
 test('nothing past sixteen bars is cut by making the roll or a note longer', async t => {
   const long = [four(0, 60), { ...four(191, 60), length: 3 }, four(247, 62), { ...four(255, 64), length: 1 }]
-  const { grid, sequence, settle, drag, key, roll } = await rolling(t, long, 256)
+  const { grid, sequence, settle, drag, key, roll } = await rolling(t)
+  // The time signature comes first, because it cannot leave drawn notes without room.
   sequence.clock(120, 12)
+  sequence.setNotes(1, { length: 256, notes: long })
   await settle()
   const before = roll()
   const marker = { clientX: 48 + grid.x(256), clientY: 12 }

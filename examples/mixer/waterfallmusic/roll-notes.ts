@@ -36,6 +36,7 @@ export const alike = (a: readonly RollNote[], b: readonly RollNote[]) =>
       return (
         n.note === other.note &&
         n.velocity === other.velocity &&
+        n.late === other.late &&
         Math.abs(n.at - other.at) < dust &&
         Math.abs(n.length - other.length) < dust
       )
@@ -92,6 +93,8 @@ const change = (edit: Edit, to: (note: RollNote) => RollNote): Edit => ({
   notes: edit.notes.map((note, i) => (edit.chosen.has(i) ? to(note) : note)),
   chosen: edit.chosen,
 })
+/** A note at another time has no delayed step to wait for. It plays at once. */
+const placed = ({ late: _, ...note }: RollNote, at: number): RollNote => ({ ...note, at })
 const each = ({ notes, chosen }: Edit) => [...chosen].map(i => notes[i]!)
 
 /** Move the chosen notes together. They stop where the first one meets the start,
@@ -106,7 +109,9 @@ export function move(edit: Edit, by: number, steps: number, most: number, key?: 
   let climb = steps
   while (climb && all.some(n => step(key, n.note, climb) === undefined)) climb -= Math.sign(climb)
   if (!shift && !climb) return edit
-  return settle(change(edit, n => ({ ...n, at: n.at + shift, note: step(key, n.note, climb)! })))
+  return settle(
+    change(edit, n => ({ ...(shift ? placed(n, n.at + shift) : n), note: step(key, n.note, climb)! })),
+  )
 }
 /** The steps of the key that bring a held note to the row under the pointer. */
 export const climbTo = (note: number, row: number, key?: SongKey) =>
@@ -121,7 +126,7 @@ export function stretch(edit: Edit, by: number, most: number, start = false): Ed
       // A note can be longer already, after a change to shorter bars. Only a drag back cuts it.
       if (!start) return { ...n, length: clamp(n.length + by, least, Math.max(most - n.at, n.length)) }
       const at = clamp(n.at + by, 0, end - least)
-      return { ...n, at, length: end - at }
+      return { ...(at === n.at ? n : placed(n, at)), length: end - at }
     }),
   )
 }

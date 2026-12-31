@@ -1043,3 +1043,220 @@ test('an export is the same whatever loops, ticks and plays on the desk', async 
   assert.deepEqual(busy.map(([length]) => length / rate), [4 * 0.8 + 60, 1.6], 'All four bars')
   for (const [, players] of busy) assert.ok(players.some(player => player.at(-1).length), 'It has notes')
 })
+
+/** What sounds on a channel from sixteenth `from` up to `to`, as [sixteenth, length, note, velocity],
+ * counted from `from` and cut at both. */
+function notesIn(s, channel, from = 0, to = Infinity) {
+  // To a thousandth of a sixteenth, an eighth of a millisecond at 120 BPM.
+  const tidy = x => Math.round(x * 1e3) / 1e3
+  const step = 15 / s.tempo
+  return s.tap(channel, 'channel')
+    .map(({ start, end, note, velocity }) => [tidy(start / step), tidy(end / step), note, velocity])
+    .filter(([start, end]) => start < to && end > from)
+    .map(([start, end, ...rest]) => [tidy(Math.max(0, start - from)), tidy(Math.min(end, to) - Math.max(start, from)), ...rest])
+    .sort((a, b) => a[0] - b[0] || a[2] - b[2] || a[3] - b[3])
+}
+
+test('a chosen bar has the notes that a device of several bars plays there', () => {
+  // Orbit Rain and Orbit Loom count 'Every bar', 2, 4. Cellarium has '1 bar' and Restart before them.
+  for (const [id, patch, length] of [
+    ['orbitrain', { repeats: 2 }, 4], ['orbitloom', { repeats: 2 }, 4], ['cellarium', { repeats: 3 }, 4],
+    // The song has six bars here, so the second run of four bars ends after two.
+    ['orbitrain', { repeats: 2 }, 6], ['orbitloom', { repeats: 2 }, 6],
+  ]) {
+    const song = () => {
+      const s = new api.StepSequence()
+      s.clock(120, 16)
+      // A roll on another track sets the length of the song.
+      if (length === 6) s.setNotes(2, { length: 96, notes: [{ at: 0, length: 1, note: 60, velocity: 90 }] })
+      s.editChain(1, { add: id })
+      s.editChain(1, { configure: id, patch })
+      return s
+    }
+    const whole = song()
+    const bars = whole.bars
+    const alone = Array.from({ length: bars }, (_, bar) => notesIn(whole, 1, 16 * bar, 16 * bar + 16))
+    assert.notDeepEqual(alone[1], alone[0], id + ' plays its second bar unlike its first')
+    for (const [first, count] of [[0, 1], [1, 1], [2, 1], [bars - 1, 1], [1, 2], [bars - 1, 2]]) {
+      const cut = song()
+      // A bar lasts two seconds.
+      assert.equal(cut.loopBars(first * 2, count * 2), 0)
+      for (let bar = 0; bar < count; bar++)
+        assert.deepEqual(notesIn(cut, 1, 16 * bar, 16 * bar + 16), alone[(first + bar) % bars],
+          `${id}: bar ${first + bar + 1} of ${bars}, in a file of ${count}`)
+    }
+  }
+})
+
+/** How strong each semitone from C1 to B6 is, in slices of a sixteenth of the sound. */
+function spectrum(samples) {
+  const size = samples.length >> 4
+  return Array.from({ length: 16 * 72 }, (_, n) => {
+    const turn = (2 * Math.PI * 440 * 2 ** (((n % 72) - 45) / 12)) / rate
+    const from = Math.floor(n / 72) * size
+    let re = 0, im = 0
+    for (let i = 0; i < size; i++) {
+      re += samples[from + i] * Math.cos(turn * i)
+      im += samples[from + i] * Math.sin(turn * i)
+    }
+    return Math.hypot(re, im)
+  })
+}
+test('a chosen bar of Cellarium has the drum sounds of that bar', async t => {
+  const { s, song, ctx, transport } = desk(t)
+  const files = offlineDesk(t)
+  s.clock(240, 16)
+  s.editChain(2, { add: 'cellarium' })
+  // A roll on another track makes a song of four bars, however long the pattern of the device is.
+  s.setNotes(3, { length: 64, notes: [{ at: 0, length: 1, note: 60, velocity: 90 }] })
+  const bus = song.destination(2, 'Synth')
+  const alike = (a, b) => {
+    const sum = (x, y) => x.reduce((total, v, i) => total + v * y[i], 0)
+    return sum(a, b) / Math.sqrt(sum(a, a) * sum(b, b))
+  }
+  // One LFO turns once in four bars, so every bar has a bend of its own.
+  const tone = { toneSpeed: 3, toneDepth: 100, pitchMod: 1 }
+  const echo = { mix: 100, echoSpeed: 3, echoDepth: 100, shiftMod: 1, toneDepth: 0 }
+  for (const patch of [
+    { repeats: 3, drums: 0, ...tone },
+    { repeats: 3, drums: 1, ...tone },
+    { repeats: 3, drums: 0, ...echo },
+    { repeats: 3, drums: 1, ...echo },
+    // This pattern lasts one bar, and its LFO starts over with it.
+    { repeats: 0, drums: 0, ...tone, mix: 0 },
+  ]) {
+    s.editChain(2, { configure: 'cellarium', patch })
+    assert.equal(s.bars, 4)
+    const bar = s.seconds / 4
+    await transport.play()
+    const settled = transport.start + s.seconds
+    const live = [0, 1, 2, 3].map(i =>
+      spectrum(ctx.listen(bus, settled + i * bar, settled + (i + 1) * bar)[0]))
+    transport.stop()
+    for (const i of [0, 3]) {
+      await api.renderSong(song, bar, undefined, { start: i * bar, wrap: true })
+      const heard = spectrum(files.at(-1).listen(bus, 0, bar)[0])
+      const scores = live.map(due => alike(due, heard))
+      const label = JSON.stringify(patch) + ' bar ' + (i + 1) + ' against each bar of Play: ' + scores
+      if (!patch.repeats) assert.ok(Math.min(...scores) > 0.99, label)
+      // The tail of the bar before is another one in a file, so they are never quite the same.
+      // Its own bar is still by far the closest.
+      else assert.ok(scores.every((score, n) => n === i || scores[i] > score + 0.1), label)
+    }
+  }
+})
+
+/** A roll of two bars at 120 BPM on track 2, with one note from sixteenth 14 to 26. In the
+ * second bar it is held for 10 sixteenths, or 1.25 of the 2 seconds. */
+function heldRoll(s, more = []) {
+  s.clock(120, 16)
+  s.setNotes(2, { length: 32, notes: [{ at: 14, length: 12, note: 60, velocity: 100 }, ...more] })
+}
+
+test('a chosen bar has the sound of a drawn note that is held into it', async t => {
+  const { s, song, ctx, transport } = desk(t)
+  const files = offlineDesk(t)
+  heldRoll(s)
+  const bus = song.destination(2, 'Synth')
+  /** The second bar of the roll: in Play, once every tail has come round, and in a file of its own. */
+  const second = async () => {
+    await transport.play()
+    const live = ctx.listen(bus, transport.start + 6, transport.start + 8)[0]
+    transport.stop()
+    await api.renderSong(song, 2, undefined, { start: 2, wrap: true })
+    return [live, files.at(-1).listen(bus, 0, 2)[0]]
+  }
+  // Two bells that ring on past the file, strings, and three that stop with it.
+  for (const id of ['glassfin', 'spectraveil', 'onewave', 'talus', 'soundings', 'chalkline']) {
+    s.editChain(2, { add: id })
+    const [live, file] = await second()
+    assert.ok(peak(live) > 0.01, id)
+    // Up to the release, without the 2 ms that hide the step from the end of the file to its start.
+    // An echo of this bar comes round a bar sooner in the file.
+    const heard = [0.002 * rate, 1.25 * rate]
+    const other = file.slice(...heard)
+    const apart = peak(live.slice(...heard).map((x, i) => x - other[i]))
+    assert.ok(apart < 0.1 * peak(live), id + ' differs by ' + apart)
+    s.editChain(2, { remove: id })
+  }
+  // This one never stops at the loop point, so the key goes down again with the first bar.
+  s.editChain(2, { add: 'brackish' })
+  s.editChain(2, { configure: 'brackish', patch: { sustain: 0, repeats: 1 } })
+  const level = samples => Math.sqrt(samples.slice(0, rate).reduce((sum, x) => sum + x * x, 0) / rate)
+  const [live, file] = await second()
+  assert.ok(level(live) > 0.001)
+  near(level(file) / level(live), 1, 0.5, 'the key sounds as loud')
+})
+
+test('a chosen bar of a generator without a cycle of its own is that bar of the song', async t => {
+  const { s, song, ctx, transport } = desk(t)
+  const files = offlineDesk(t)
+  // A roll on another track makes a song of two bars.
+  const twoBars = score => {
+    score.clock(120, 16)
+    score.setNotes(3, { length: 32, notes: [{ at: 0, length: 1, note: 60, velocity: 90 }] })
+    return score
+  }
+  twoBars(s)
+  const bus = song.destination(2, 'Synth')
+  // Both go on growing for as long as the song does.
+  for (const id of ['mossgrid', 'rainweir']) {
+    s.editChain(2, { add: id })
+    const cut = twoBars(new api.StepSequence())
+    cut.editChain(2, { add: id })
+    const alone = [0, 1].map(bar => notesIn(s, 2, 16 * bar, 16 * bar + 16))
+    assert.notDeepEqual(alone[0], alone[1], id)
+    assert.equal(cut.loopBars(2, 2), 0)
+    assert.deepEqual(notesIn(cut, 2, 0, 16), alone[1], id)
+    await transport.play()
+    const live = ctx.listen(bus, transport.start + 6, transport.start + 8)[0]
+    transport.stop()
+    await api.renderSong(song, 2, undefined, { start: 2, wrap: true })
+    const file = files.at(-1).listen(bus, 0, 2)[0]
+    // A drum of the first bar can ring into the second one in Play, so leave its first quarter out.
+    const apart = peak(live.slice(rate / 2).map((x, i) => x - file[i + rate / 2]))
+    assert.ok(peak(live) > 0.1 && apart < 0.02 * peak(live), id + ' differs by ' + apart)
+    s.editChain(2, { remove: id })
+  }
+})
+
+test('a file of chosen bars holds the keys of a rack instrument and strikes no one-shot again', async t => {
+  const { s, song } = desk(t)
+  const held = [], shots = []
+  offlineDesk(t)
+  heldRoll(s, [{ at: 28, length: 2, note: 67, velocity: 80 }])
+  s.setTrack(2, { channel: 1 })
+  song.setConstellation({ eightings: listen(t, 'eightings', held), darwin: listen(t, 'darwin', shots) })
+  for (const audioSwing of [0, 50]) {
+    song.tune({ audioSwing })
+    held.length = shots.length = 0
+    // The second bar begins after two seconds, swung or not.
+    const [first, second] = s.tap(1, 'channel').map(({ start, end }) => [start - 2, end - 2])
+    await api.renderSong(song, 2, undefined, { start: 2, wrap: true })
+    agree(since(held, 0), [[0, 100], [second[0], 80]], 'sustaining keys')
+    agree(since(shots, 0), [[second[0], 80]], 'one-shots')
+    near(held[0][2], first[1], 1e-9, 'the rest of the key')
+  }
+})
+
+test('a pad that still plays at the first chosen bar goes on where it was', t => {
+  const { s, song } = desk(t)
+  heldRoll(s)
+  // Two seconds that rise all the way, so that every sample tells its place.
+  const sound = new Sound({ length: 2 * rate })
+  for (const side of sound.sides) for (let i = 0; i < side.length; i++) side[i] = i / side.length
+  song.sampler.route({ channel: 2, baseNote: 60 })
+  song.sampler.loadBuffer(1, sound)
+  const render = gate => {
+    song.sampler.edit(1, { gate })
+    return song.sampler.render(s).getChannelData(0)
+  }
+  const whole = [false, true].map(gate => render(gate).slice(2 * rate))
+  assert.ok(peak(whole[0]) > 0.5)
+  assert.equal(s.loopBars(2, 2), 0)
+  for (const [i, due] of whole.entries()) {
+    const file = render(!!i)
+    assert.equal(file.length, due.length)
+    assert.ok(file.every((x, n) => Math.abs(x - due[n]) < 1e-6), i ? 'with the key' : 'to its end')
+  }
+})

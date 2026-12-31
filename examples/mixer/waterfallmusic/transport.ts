@@ -46,6 +46,7 @@ import {
   fittedRange,
   LoopClock,
   songTime,
+  soundingLaps,
   type StepRange,
 } from '@waterfallmusic/sdk/loop-clock'
 
@@ -216,13 +217,27 @@ function readLaps(song: MusicProject, loop: boolean, from: number, to: number, r
   // First see how many passes there are, and which of them are alike.
   const plan = sequence.laps((): Lap['takes'] => new Map(), from, to)
   const own = [...new Set(plan)]
+  const attacks: Attacks['laps'] = []
   let index = 0
   const read = () => {
     const lap = { takes: own[index]!, index, last: ++index === own.length }
+    const struck = attackTimes(sequence)
+    plan.forEach((takes, i) => {
+      if (takes === lap.takes) attacks[i] = struck
+    })
     return renderLap(song, loop, ring, plan.length > 1 ? lap : undefined)
   }
-  return { plan, laps: sequence.eachLap(read, from, to) }
+  return { plan, attacks, laps: sequence.eachLap(read, from, to) }
 }
+/** When the notes of a render begin, in seconds of each pass, with the length that
+ * the song had. An edit needs them after the score itself has changed. */
+type Attacks = {
+  laps: number[][]
+  from: number
+  score: { tempo: number; length: number; bars: number; seconds: number }
+}
+const attackTimes = (sequence: MusicProject['sequence']) =>
+  sequence.messages().flatMap(({ seconds, bytes }) => (bytes[0] >> 4 === 9 ? [seconds] : []))
 function gatherParts(
   song: MusicProject,
   laps: RenderedPart[][],
@@ -247,13 +262,15 @@ function gatherParts(
 }
 /** Render from one lap on. `to` is the last lap that can sound. */
 export function renderParts(song: MusicProject, loop: boolean, from = 0, to = Infinity) {
-  const { plan, laps } = readLaps(song, loop, from, to)
-  return gatherParts(
+  const { plan, attacks, laps } = readLaps(song, loop, from, to)
+  const parts = gatherParts(
     song,
     Array.from(laps, ({ lap }) => lap),
     plan,
     from,
   )
+  const { tempo, length, bars, seconds } = song.sequence
+  return { ...parts, attacks: { laps: attacks, from, score: { tempo, length, bars, seconds } } }
 }
 type PartRoute = {
   gate: GainNode
@@ -262,7 +279,14 @@ type PartRoute = {
   /** After an edit it crosses to the sound that takes its place. */
   close(crossed?: boolean, at?: number): void
 }
-type PlayingParts = { routes: Set<PartRoute>; from: number; last: number; version: number }
+type PlayingParts = {
+  routes: Set<PartRoute>
+  from: number
+  last: number
+  version: number
+  /** When these players take over. An edit books that ahead. */
+  change: number
+}
 
 /** One transport tick in seconds. Prepare an edit on one tick, then book
  * all outputs a tick ahead, after the slow instrument renders have finished. */
@@ -280,7 +304,7 @@ const lapOrigin = ({ origin, loop }: MidiClock, score: { tempo: number }) =>
 function startParts(
   mix: PatchBay,
   ctx: BaseAudioContext,
-  parts: ReturnType<typeof renderParts>,
+  parts: ReturnType<typeof gatherParts>,
   start: number,
   clock: MidiClock,
   options: {
@@ -416,6 +440,7 @@ function startParts(
       from,
       last,
       version,
+      change,
       muteAt(time?: number) {
         for (const { gate } of routes) {
           gate.gain.cancelScheduledValues(ctx.currentTime)
@@ -479,6 +504,8 @@ export class MusicTransport extends EventTarget {
   private stopVoice: ReturnType<typeof startParts> | undefined
   // The render that is playing, so that moving the loop needs no new one.
   private rendered: ReturnType<typeof renderParts> | undefined
+  // The attacks of the same render. They stay when a recall drops the render itself.
+  private attacks: Attacks | undefined
   // Parts that take over at a booked moment: a recall on the next bar, or the
   // same song with another loop range in a few milliseconds.
   private upcoming:
@@ -813,8 +840,9 @@ export class MusicTransport extends EventTarget {
   }
   private revising = false
   /** A checked edit may replace the clock and score together. Keep the
-   * device, meters and running timer. A normal seek would close all three. */
-  revise(loop: boolean, range: StepRange | undefined, apply: () => boolean) {
+   * device, meters and running timer. A normal seek would close all three.
+   * `opened` says that another song takes the place of this one. */
+  revise(loop: boolean, range: StepRange | undefined, opened: boolean, apply: () => boolean) {
     const { project } = this
     const duration = this.duration
     const previous = this.wish
@@ -839,6 +867,7 @@ export class MusicTransport extends EventTarget {
     // the beat, even when validating the score took more than one frame.
     const oldTempo = this.tempo
     const cue = (this.position * oldTempo) / sequence.tempo
+    const { played } = this
     this.tempo = sequence.tempo
     this.span = sequence.seconds
     this.barLength = sequence.length
@@ -848,10 +877,12 @@ export class MusicTransport extends EventTarget {
     if (!this.playing || !ctx) {
       if (changed) this.offset = loop ? cue % this.duration : Math.min(cue, this.duration)
     } else if (changed) {
-      // The new parts begin with the first round again.
+      // Undo of an edit is an edit like any other, so the rounds that have played
+      // still count, also where the song gets shorter than the place it is at.
+      // Only another song begins with its first round.
       const offset = cue % this.duration
-      this.openingLap = sequence.lapNumber(offset)
-      this.retime(ctx, offset, 0, oldTempo)
+      if (opened) this.openingLap = sequence.lapNumber(offset)
+      this.retime(ctx, offset, opened ? 0 : played + Math.floor(cue / this.duration), oldTempo)
     } else {
       this.cancelRecall(true)
       this.edited(new Event('change'))
@@ -917,14 +948,8 @@ export class MusicTransport extends EventTarget {
         const clock = this.clock!
         const parts = this.renderFrom(this.firstLap(Math.max(ctx.currentTime, clock.start)))
         this.cancelRecall(true)
-        let at = Math.max(clock.start, ctx.currentTime + swapLead)
-        if (at > clock.start) {
-          // Leave an imminent grid attack on the old player if its transient
-          // would fall inside the fade. Include the first sample of a beat.
-          const step = (when: number) => sequence.stepAt(songTime(clock, sequence, when))
-          if (step(at - 1 / rate) !== step(at + crossing)) at += crossing + declick
-        }
         const playing = this.stopVoice
+        const at = this.handover(ctx.currentTime + swapLead, parts.attacks)
         const refresh = startParts(this.project.audio, ctx, parts, clock.start, clock, {
           running: playing,
           change: at,
@@ -937,6 +962,38 @@ export class MusicTransport extends EventTarget {
       (notes ? 1 : 2) * swapLead * 1000,
     )
   }
+  /** The first moment from `now` on at which the players of an edit can take over.
+   * An attack inside the fade would sound in part from both, while MIDI, the gates
+   * and the rack play one of them. So the fade has to fall between two attacks of
+   * the notes that go and of the ones that come. */
+  private handover(now: number, next: Attacks) {
+    const { sequence } = this.project
+    const clock = this.clock!
+    if (now <= clock.start) return clock.start
+    // Devices with a rhythm of their own can start a sound on any sixteenth.
+    const step = (when: number) => sequence.stepAt(songTime(clock, sequence, when))
+    const struck = (from: number, to: number) =>
+      [this.attacks, next].some(old => {
+        if (!old) return false
+        for (const { lap, base, from: opens, to: ends } of soundingLaps(clock, old.score, from, to)) {
+          const times = old.laps[Math.max(0, Math.min(lap - old.from, old.laps.length - 1))]!
+          if (times.some(at => at >= opens && at < ends && base + at >= from && base + at <= to)) return true
+        }
+        return false
+      })
+    // The players of the last edit may still be waiting for their own turn.
+    let at = Math.max(now, (this.stopVoice?.change ?? 0) + crossing)
+    // Include the first sample of an attack. Notes can follow each other without a
+    // gap, so take over after four tries, 32 ms, in any case. The rack has booked
+    // its pulses 80 ms ahead, at most two ticks ago, and must not run dry.
+    for (let i = 0; i < 4; i++) {
+      const from = at - 1 / rate
+      const to = at + crossing
+      if (step(from) === step(to) && !struck(from, to)) break
+      at += crossing + declick
+    }
+    return at
+  }
   /** Keep whole bars of the loop range whole when the bar gets another length. */
   private rebar(length: number) {
     const was = this.barLength
@@ -947,6 +1004,7 @@ export class MusicTransport extends EventTarget {
   }
   private keepRender(parts: ReturnType<typeof renderParts>) {
     this.playingVersion = parts.revision
+    this.attacks = parts.attacks
     this.rendered = this.project.sequence.hasPlayedBars() ? undefined : parts
   }
   private tick = () => {
