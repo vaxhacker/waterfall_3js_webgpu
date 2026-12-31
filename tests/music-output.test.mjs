@@ -119,6 +119,7 @@ function world(t, { device = 48000 } = {}) {
     TextEncoder, TextDecoder, atob, btoa, URL, crypto, window, setTimeout, clearTimeout, queueMicrotask,
     clearInterval: run => timers.delete(run),
     navigator: { hardwareConcurrency: 32, mediaDevices },
+    indexedDB: { open() { page.read = {}; return page.read } },
     localStorage: { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) },
   })
   const app = script.runInContext(context)
@@ -282,6 +283,28 @@ test('a speaker chosen while the output starts is waited for too', async t => {
     assert.ok(w.from(ctx).every(speaker => speaker === 'headphones'), name)
     stop()
   }
+})
+
+test('a speaker chosen while a kept take loads gets the first note', async t => {
+  const w = world(t), slot = w.fresh('glaciermill')
+  w.pad()
+  w.project.sequence.setStep(1, 1, { note: 36, velocity: 96, gate: 100 })
+  w.project.setConstellation({ glaciermill: { ...slot, on: true, patch: { ...slot.patch, take: 1, kept: 42 } } })
+  const playing = w.transport.play()
+  await settle()
+  assert.equal(w.ctx.state, 'running')
+  assert.ok(w.page.read, 'the rack is waiting on storage')
+  let connect
+  w.page.gate = new Promise(done => { connect = done })
+  w.musicOutput.set({ speaker: headphones })
+  // Remove the waiting device. Only the sampler should play when the read finishes.
+  w.project.setConstellation({})
+  w.page.read.onblocked()
+  await settle()
+  assert.deepEqual([w.transport.starting, w.from(w.ctx)], [true, []])
+  connect()
+  await playing
+  assert.deepEqual([...new Set(w.from(w.ctx))], ['headphones'])
 })
 
 test('previews that are playing move to a new speaker, with or without a song', async t => {

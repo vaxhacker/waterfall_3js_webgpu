@@ -11,7 +11,7 @@ import {
 import { MidiOutput, type MidiClock } from '@waterfallmusic/sdk/midi-output'
 import { musicOutput } from '@waterfallmusic/sdk/output'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
-import { chooseSpeaker } from '@waterfallsim/studio/scene/audio-output'
+import { chooseSpeaker, speakerReady } from '@waterfallsim/studio/scene/audio-output'
 import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
 import {
   directOutputs,
@@ -1172,6 +1172,8 @@ export class MusicTransport extends EventTarget {
           // Stay silent meanwhile. The real window opens once the clock is set.
           audio.playbackWindow(ctx.currentTime + 60)
           await ready
+          // A speaker can change while the rack loads a recording, after resume.
+          if (ticket === this.ticket) await speakerReady(ctx)
         }
         if (ticket !== this.ticket) return
       } while (wish !== this.wish)

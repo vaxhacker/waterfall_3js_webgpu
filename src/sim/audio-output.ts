@@ -85,7 +85,7 @@ export function chooseSpeaker(ctx: AudioContext, id = '') {
 /** Wait for the last speaker change to work or to be given up. Chrome starts a
  * new output by itself, so sound scheduled before this can come from the wrong
  * speaker. openOutput() and startOutput() include it. */
-async function speakerReady(ctx: BaseAudioContext) {
+export async function speakerReady(ctx: BaseAudioContext) {
   if (!switching.has(ctx)) return
   const over = new AbortController()
   // A change can stay pending for good after its output has closed.
