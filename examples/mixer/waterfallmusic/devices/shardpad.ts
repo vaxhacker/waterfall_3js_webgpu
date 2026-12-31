@@ -313,7 +313,9 @@ function process(p: Patch, score: Score) {
       const s = step(p, score, n)
       if (!s.gate) continue
       const at = n * div
-      const played = score.notes.findLast(h => h.at <= at && h.at + h.length > at)
+      const played =
+        score.notes.findLast(h => h.at <= at && h.at + h.length > at) ??
+        score.held?.findLast(h => h.at + h.length > at)
       burst(at, div, n, s.hits, s.level, played?.note ?? 60, played?.velocity ?? 112)
     }
   }

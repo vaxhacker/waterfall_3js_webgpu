@@ -1,5 +1,5 @@
 import { endLoop } from '@waterfallmusic/sdk/devices/types'
-import { noteLimit } from '@waterfallmusic/sdk/devices/types'
+import { padSource, noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { breakLoop, breakNames } from '@waterfallmusic/sdk/devices/breaks'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Patch } from '@waterfallmusic/sdk/devices/types'
@@ -41,7 +41,7 @@ const dials = [
   menu('zone', 'Break start', 4, slots),
   menu('size', 'Break length', 1, lengths),
   field('strike', 'Held note', 0, 0, 96),
-  field('mark', 'Trigger phase', 0, 0, 288),
+  field('mark', 'Trigger phase', 0, 0, 24 * 16 * 12),
   menu('selected', 'Pinned source', 0, ['Track', ...slots]),
   menu('latch', 'Latch', 0, states),
   menu('offset', 'Shift', 0, list(16).map(String)),
@@ -361,7 +361,7 @@ function play(p: Patch, frame: AudioFrame) {
   const stepFrames = (rate * 15) / tempo
   const reels = new Map<number, Reel>()
   const source = (slot: number) => {
-    if (p.bank === 1) return sources[slot]
+    if (p.bank === 1) return padSource(sources, slot + 1)
     if (p.bank === 2) return breakLoop(slot)
     if (!reels.has(slot)) reels.set(slot, drums(slot, tempo, root))
     return reels.get(slot)
@@ -628,7 +628,7 @@ function face({ html, svg, patch: p, tick, change, now, tempo, notes }: Face) {
       )
     }
   const strike = (el: HTMLElement, note: number, more: Patch = {}) => {
-    const mark = limit(Math.round((now?.() ?? tick) * 12), 0, 288)
+    const mark = limit(Math.round((now?.() ?? tick) * 12), 0, 24 * 16 * 12)
     el.dataset.note = String(note)
     el.dataset.mark = String(mark)
     change({ ...more, strike: note, mark })

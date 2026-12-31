@@ -209,12 +209,24 @@ export function createKite(ctx: BaseAudioContext, output: AudioNode): Processor 
     level.gain.setTargetAtTime(tone.gain, time, 0.009)
   }
 
+  function steerPatch(p: Patch, frame: Frame, age: number) {
+    const gesture = frame.gesture
+    if (!gesture) return p
+    const values = { ...p, cc1: gesture.cc?.[1] ?? p.cc1!, cc6: gesture.cc?.[6] ?? p.cc6! }
+    for (const move of gesture.controls ?? []) {
+      if (move.at > age + 1e-9) break
+      if (move.cc === 1) values.cc1 = move.value
+      if (move.cc === 6) values.cc6 = move.value
+    }
+    return values
+  }
   function schedule(p: Patch, frame: Frame, from: number) {
     const { step, seconds, time, root } = frame
     const slices = p.loop ? 8 : 1
-    for (let i = 0; i < slices; i++) {
-      const at = time + (seconds * i) / slices
-      if (at >= from) steer(p, step + i / slices, root, at)
+    const times = Array.from({ length: slices }, (_, i) => (seconds * i) / slices)
+    for (const move of frame.gesture?.controls ?? []) if (move.cc === 1 || move.cc === 6) times.push(move.at)
+    for (const age of times.sort((a, b) => a - b)) {
+      if (time + age >= from) steer(steerPatch(p, frame, age), step + age / seconds, root, time + age)
     }
   }
 
@@ -236,7 +248,12 @@ export function createKite(ctx: BaseAudioContext, output: AudioNode): Processor 
         timbre(p)
         previous = p
         previousRoot = frame.root
-        carrier.frequency.value = target(p, frame.step, frame.root, ctx.sampleRate).frequency
+        carrier.frequency.value = target(
+          steerPatch(p, frame, 0),
+          frame.step,
+          frame.root,
+          ctx.sampleRate,
+        ).frequency
         carrier.start(time)
       }
       trim(ctx.currentTime)
@@ -263,8 +280,8 @@ export function createKite(ctx: BaseAudioContext, output: AudioNode): Processor 
       // Refresh the remaining slices so the old loop cannot take control back.
       const current = queue[0]!
       const phase = Math.min(1, Math.max(0, (now - current.time) / current.seconds))
-      steer(p, current.step + phase, root, now)
-      if (!p.loop) return
+      steer(steerPatch(p, current, now - current.time), current.step + phase, root, now)
+      if (!p.loop && !current.gesture) return
       for (const frame of queue) {
         const at = Math.max(now, frame.time)
         if (at > now) cancel(at)
@@ -331,6 +348,7 @@ export const device: Module = {
   title: 'Breezy Boardwalk',
   accent: '#ffbc83',
   kind: 'instrument',
+  trackGesture: true,
   help: 'Drag the kite or use arrows to take over. Up raises pitch and right gets louder. Pick a knot, move it, then pin it. Fly loop replays the path.',
   dials: [
     {

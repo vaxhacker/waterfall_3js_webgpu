@@ -1170,3 +1170,19 @@ test('Glacier Mill offers Grain length beside Grains and Size offset, starting a
   length.at(-1)({ currentTarget: { valueAsNumber: 1.25 } })
   assert.deepEqual(edits, [{ size: 1.25 }])
 })
+
+test('Frost Mill can use a fixed delay and a longer steady offset across tempos', () => {
+  const d = device('frostmill')
+  const p = { ...mill, read: 1, freeTime: 1, historyMs: 4000, snap: 0 }
+  for (const tempo of [90, 120]) {
+    const seconds = (comesBack(d, p, 4, tempo) * 15) / tempo
+    assert.ok(Math.abs(seconds - 2) < 0.002, tempo + ' BPM, delay ' + seconds + ' seconds')
+    const steady = patchFor(d, {
+      ...p,
+      historyMs: 2300,
+      positionA: 0,
+      steady: 100,
+    })
+    assert.ok(Math.abs(d.due(steady, { tempo, length: 16 }) - 5.7) < 1e-7)
+  }
+})

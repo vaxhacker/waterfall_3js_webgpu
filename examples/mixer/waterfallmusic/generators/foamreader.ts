@@ -135,6 +135,7 @@ function bank(defs: Dial[], prefix: string, start: Patch): Dial[] {
   }))
 }
 const sound = [
+  { ...choice('bendMode', 'Bend output', 0, ['Grace notes', 'Pitch wheel']), hidden: false, extension: true },
   ...field,
   ...lanes.flatMap((name, i) => bank(controls, name, starts[i]!)),
   ...oscillators.flatMap((start, i) => bank(lfoControls, 'L' + i, start)),
@@ -392,7 +393,13 @@ function articulate(p: Patch, i: number, length: number, raw: Pulse[]) {
         velocity: clamp(Math.round(velocity * 0.88 ** t), 1, 127),
       }
       const budget = 128 - hits.length - (pulses.length - j - 1) - (taps - t - 1)
-      hits.push(...steppedBend(hit, bend, line.tail! / 100, budget))
+      const tail = line.tail! / 100
+      if (p.bendMode && bend) {
+        // One attack, in semitones. The local receiver gets the full curve.
+        // A MIDI 1 channel shares its wheel with the last bent note.
+        const curve = Array.from({ length: 33 }, (_, k) => bend * Math.max(0, 1 - k / 32 / tail))
+        hits.push({ ...hit, gesture: { curves: { bend: curve } } })
+      } else hits.push(...steppedBend(hit, bend, tail, budget))
     }
   })
   return hits
@@ -896,7 +903,7 @@ export function face(state: Face) {
 export const generator: Generator = {
   id: 'foamreader',
   title: 'Foam-O-Vision',
-  help: 'Pick a beam, then drag across the noise field. Bright edges bunch up the notes. Magnify finds finer detail without stretching the phrase.',
+  help: 'Pick a beam, then drag across the noise field. Bright edges bunch up the notes. Magnify finds finer detail without stretching the phrase. MIDI notes share the channel wheel at a ±2 semitone range.',
   accent: '#b7e79b',
   dials,
   sound: sound.map(d => d.key),

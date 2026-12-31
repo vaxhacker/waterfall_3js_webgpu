@@ -1,3 +1,4 @@
+import { drawnKeys } from "../music-key.mjs";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 const name = new URL(import.meta.url).pathname.split("/").pop().split(".")[0];
@@ -83,11 +84,9 @@ assert(!disabled.some((c) => c.cc === 21));
 // Muted destinations stay reserved when assigning another output.
 for (const mute of [{ amount: 0 }, { depth1: 0 }]) {
 	const panel = ui({ route1: 22, ...mute });
-	const add = panel.result.values
-		.flat()
-		.find((button) => button?.values?.includes("Add 2"));
+	const add = drawnKeys(panel.result).find(k => k.name.startsWith("Output 2 add CC "));
 	assert(add);
-	add.values.find((v) => typeof v === "function")();
+	add.press();
 	assert.deepEqual(panel.changed(), { route2: 23 });
 	const restored = run({ route1: 22, ...panel.changed() });
 	assert.deepEqual(new Set(restored.map((c) => c.cc)), new Set([21, 22]));

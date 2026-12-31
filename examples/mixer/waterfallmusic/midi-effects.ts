@@ -185,13 +185,37 @@ export const midiControls = {
     tip: 'Move notes by semitones. Out-of-range notes are dropped.',
   },
 }
+/** These readers accept the numbered pad bank supplied by the rack host. */
+export const padReaders: readonly string[] = [
+  'abyssal',
+  'bufferbend',
+  'chalkline',
+  'shardpad',
+  'cirrusbay',
+  'driftbank',
+  'breakdeck',
+  'strataforge',
+  'octaslice',
+  'vitreous',
+  'cracklebank',
+  'rivetroll',
+  'talus',
+  'soundings',
+  'inkreef',
+  'crossferry',
+  'rushcut',
+  'overtonemill',
+]
 export interface MidiChain {
+  /** Explicit links to the session Sampler, by device. Never part of a sound program. */
+  samplerPads?: string[]
   patches?: Record<string, Patch>
   order: MidiDevice[]
   bypassed: MidiDevice[]
   values: Record<MidiControl, number>
 }
 export type MidiChainEdit =
+  | { sampler: string; linked: boolean }
   | { configure: string; patch: Patch }
   | { add: MidiDevice }
   | { remove: MidiDevice }
@@ -208,6 +232,7 @@ function checkedList(keys: MidiDevice[]) {
   if (
     !Array.isArray(keys) ||
     keys.length > Object.keys(midiDevices).length + deviceBank.size ||
+    Object.keys(keys).length !== keys.length ||
     new Set(keys).size !== keys.length ||
     keys.some(key => typeof key !== 'string' || (!isBasic(key) && !deviceBank.has(key)))
   )
@@ -218,7 +243,7 @@ export function readMidiChain(chain: MidiChain): MidiChain {
   const { semitones, ...other } = chain.values
   integer('Pitch', semitones, -48, 48)
   if (
-    Object.keys(chain).length !== (chain.patches ? 4 : 3) ||
+    Object.keys(chain).length !== (chain.patches ? 4 : 3) + (chain.samplerPads ? 1 : 0) ||
     Object.hasOwn(other, 'bypass') ||
     Object.keys(other).length !== keys.length
   )
@@ -228,6 +253,12 @@ export function readMidiChain(chain: MidiChain): MidiChain {
     bypassed = checkedList(chain.bypassed)
   if (bypassed.some(key => !order.includes(key))) throw RangeError('Bypassed device is missing')
   const result: MidiChain = { order, bypassed, values: { ...values, semitones } }
+  if (chain.samplerPads) {
+    const ids = checkedList(chain.samplerPads)
+    if (ids.some(id => !order.includes(id) || !padReaders.includes(id)))
+      throw RangeError('Missing sampler pad reader')
+    if (ids.length) result.samplerPads = ids
+  }
   if (chain.patches) {
     if (typeof chain.patches !== 'object' || Array.isArray(chain.patches))
       throw TypeError('Invalid device data')
@@ -258,6 +289,16 @@ export function editMidiChain(chain: MidiChain, edit: MidiChainEdit) {
       next.patches ??= {}
       next.patches[d.id] ??= defaultsFor(d)
     }
+  } else if ('sampler' in edit) {
+    if (
+      typeof edit.linked !== 'boolean' ||
+      !order.includes(edit.sampler) ||
+      !padReaders.includes(edit.sampler)
+    )
+      throw RangeError('Invalid sampler pad link')
+    next.samplerPads = order.filter(id =>
+      id === edit.sampler ? edit.linked : next.samplerPads?.includes(id),
+    )
   } else if ('configure' in edit) {
     const d = deviceBank.get(edit.configure)
     if (!d || !order.includes(d.id)) throw RangeError('Missing device')
@@ -267,6 +308,7 @@ export function editMidiChain(chain: MidiChain, edit: MidiChainEdit) {
   else if ('remove' in edit) {
     if (!order.includes(edit.remove)) throw RangeError('Missing device')
     next.order = order.filter(id => id !== edit.remove)
+    if (next.samplerPads) next.samplerPads = next.samplerPads.filter(id => id !== edit.remove)
     next.bypassed = bypassed.filter(id => id !== edit.remove)
   } else if ('move' in edit) {
     const from = order.indexOf(edit.move)
@@ -343,11 +385,15 @@ export const chainWraps = (chain: MidiChain) =>
     return !!d?.wraps?.(chain.patches?.[id] ?? defaultsFor(d))
   })
 /** The notes that reach each device of a chain, at the pitch and length that the devices
- * before it made of them. */
-export function chainInputs(chain: MidiChain, song: Score) {
+ * before it made of them. A file of selected bars also needs their controller history. */
+export function chainInputs(chain: MidiChain, song: Score, controls?: Record<string, Score['controls']>) {
   const inputs: Record<string, readonly Hit[]> = {}
-  for (const id of chain.order)
-    if (!chain.bypassed.includes(id)) inputs[id] = processChain(chain, song, id).notes
+  for (const id of chain.order) {
+    if (chain.bypassed.includes(id)) continue
+    const input = processChain(chain, song, id)
+    inputs[id] = input.notes
+    if (controls && input.controls.length) controls[id] = input.controls
+  }
   return inputs
 }
 

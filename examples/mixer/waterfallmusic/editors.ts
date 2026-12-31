@@ -139,6 +139,14 @@ const rows = [
   ['Time', 'time', 1, 31, 1, 'Duration multiplier'],
   ['N.Dly', 'delayMs', 0, 499, 0, 'Note delay in milliseconds'],
   ['Vel', 'velocity', 0, 127, 0, 'MIDI velocity, zero for a rest'],
+  [
+    'Lift',
+    'releaseVelocity',
+    -1,
+    127,
+    -1,
+    'Key-up velocity. Use −1 for the device fallback. Zero is an explicit soft release.',
+  ],
   ['Gate %', 'gate', 1, 100, 85, 'Percentage of the step when duration is zero'],
 ] as const
 

@@ -2,7 +2,25 @@
  * the playback frame. It is never part of a device patch or a saved scene. */
 export const rackRoot = Symbol('rackRoot')
 export const rackNotes = Symbol('rackNotes')
+/** Controller state at the key edge and expression trajectories over its gate. */
+export type Controller = { at: number; cc: number; value: number }
+export interface Gesture {
+  bend?: number
+  pressure?: number
+  timbre?: number
+  curves?: Partial<Record<'bend' | 'pressure' | 'timbre', number[]>>
+  cc?: Record<number, number>
+  /** Controller changes in seconds since the start of this note or pulse. */
+  controls?: Controller[]
+  /** Original key duration in seconds, including any part before a seek. */
+  seconds?: number
+  /** Portion of this key before a seek. */
+  offset?: number
+}
 export type Attack = {
+  /** Age at the instant a keyed modulation output is read, in seconds. */
+  elapsed?: number
+  gesture?: Gesture | undefined
   note: number
   velocity: number
   at: number
@@ -12,6 +30,10 @@ export type Attack = {
   duration?: number
 }
 export type NoteGrid = {
+  /** Automated channel controls, in host sixteenths. */
+  controls?: ReadonlyMap<number, readonly Controller[]>
+  stepTime?: (tick: number) => number
+  barSteps?: number | undefined
   length: number
   channels: ReadonlyMap<number, readonly Attack[]>
   /** The notes of the lap before, if they are not the same. A delayed note is
@@ -30,6 +52,9 @@ export type Frame = {
   /** The length of this step, with the swing already in it. */
   seconds: number
   barSteps?: number | undefined
+  loopSteps?: number | undefined
+  swing?: number | undefined
+  gesture?: Gesture | undefined
   root: number
   /** Seconds of the step that had already gone by at `time`, when an effect comes in
    * late. The step began at `time - late`. */
@@ -44,13 +69,14 @@ export interface Processor {
    * does not know the note-off, and the device then ends the note itself. */
   trigger?(patch: Patch, frame: Frame, note: number, velocity: number, duration?: number): void
   noteOn?(patch: Patch, note: number, velocity: number, frame: Frame, duration?: number): void
-  latch?(note: number, velocity: number): void
+  latch?(note: number, velocity: number, time?: number): void
   /** Take back every key or pattern strike starting at or after `now`, and
    * nothing else. The host then sends those that still apply. Without this the
    * host stops the sources of a queued note itself, which is not enough where
    * notes share voices. */
   recall?(now: number): void
-  update(patch: Patch, root: number, tempo: number): void
+  /** The original patch identifies a live meter when a route changes the working copy. */
+  update(patch: Patch, root: number, tempo: number, original?: Patch): void
   pulse(patch: Patch, frame: Frame): void
   /** When the song first reaches this effect while it is on, in seconds of the audio
    * clock, for one that keeps its beginning. Infinity while it is off or no song plays. */
@@ -71,6 +97,10 @@ export interface Module {
   /** Modulation outputs. Four if omitted. */
   outputs?: 4 | 8 | 10
   midi?: boolean
+  /** Envelope outputs follow the last key still held on the selected channel. */
+  keyEnvelopes?: boolean
+  /** Listen to the owning track without replacing the instrument pattern. */
+  trackGesture?: boolean
   /** The same mode choices govern controls and available mapping destinations. */
   active?(key: string, patch: Patch): boolean
   /** Adapt a readout or range without changing the portable dial domain. */
@@ -104,5 +134,6 @@ export interface Module {
     samples?: Float32Array,
     target?: number,
     attack?: Attack,
+    barSteps?: number,
   ) => number
 }

@@ -166,7 +166,7 @@ const create: NonNullable<Module['create']> = (context, output) => {
       amount.connect(line.delayTime)
       lanes.connect(window.gain, head * 2 + 1)
       stereo.connect(line).connect(window).connect(level)
-      return amount.gain
+      return { amount: amount.gain, center: line.delayTime }
     })
     cycle.start()
     return {
@@ -175,10 +175,16 @@ const create: NonNullable<Module['create']> = (context, output) => {
         const ratio = 2 ** (intervals[p['shift' + i]!]! / 12)
         // d(delay)/dt = 1 - ratio. Zero depth gives unison.
         set(cycle.playbackRate, ratio === 1 ? 1 : (Math.abs(1 - ratio) * shapes.duration) / width)
-        for (const amount of ramps) set(amount, (Math.sign(1 - ratio) * width) / 2)
+        // At unison both read heads are stationary. Remove their fixed
+        // offset so the first taps of a short phrase stay distinct.
+        const center = ratio === 1 ? 0 : width / 2
+        for (const head of ramps) {
+          set(head.center, center)
+          set(head.amount, Math.sign(1 - ratio) * center)
+        }
         for (const side of [0, 1]) {
           const time = seconds * tapTime(p, i, side === 1)
-          set(times[side]!, Math.max(0.004, Math.min(6, time - width / 2)))
+          set(times[side]!, Math.max(0.004, Math.min(6, time - center)))
         }
         set(level.gain, p['tap' + i] ? amplitude : 0)
       },
@@ -203,7 +209,7 @@ const create: NonNullable<Module['create']> = (context, output) => {
       const amplitude = 0.87 / Math.sqrt(Math.max(1, count))
       for (const voice of voices) voice.update(p, seconds, amplitude)
       const span = tapTime(p, p.repeat! - 1, false) + tapTime(p, p.repeat! - 1, true)
-      set(repeat.delayTime, Math.max(0.022, Math.min(6, (seconds * span) / 2)))
+      set(repeat.delayTime, Math.max(0.004, Math.min(6, (seconds * span) / 2)))
       set(returnLevel.gain, p.feedback! / 100)
       set(input.gain, 10 ** (p.drive! / 20))
       set(tone.frequency, Math.min(p.cutoff!, context.sampleRate * 0.48))

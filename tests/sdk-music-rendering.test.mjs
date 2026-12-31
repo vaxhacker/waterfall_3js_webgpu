@@ -6,7 +6,17 @@ import { bundle, desk, Sound } from './transport/sound-desk.mjs'
 import { source } from './the-squirts/probes.mjs'
 
 const music = await bundle(`
-  export { devices, ids, sources, fresh, destinations, routed } from '@waterfallmusic/sdk/constellation/bank'
+  export * as spawning from '@waterfallmusic/sdk/constellation/spawning'
+  export * as darwin from '@waterfallmusic/sdk/constellation/darwin'
+  export * as cinderpool from '@waterfallmusic/sdk/constellation/cinderpool'
+  export * as sluicebox from '@waterfallmusic/sdk/constellation/sluicebox'
+  export * as manymouths from '@waterfallmusic/sdk/constellation/manymouths'
+  export * as tracefossil from '@waterfallmusic/sdk/constellation/tracefossil'
+  export * as sluice from '@waterfallmusic/sdk/constellation/sluice'
+  export * as longrapids from '@waterfallmusic/sdk/constellation/longrapids'
+  export * as bloomtap from '@waterfallmusic/sdk/constellation/bloomtap'
+  export * as notemotel from '@waterfallmusic/sdk/constellation/notemotel'
+  export { devices, ids, sources, fresh, destinations, routed, readRack } from '@waterfallmusic/sdk/constellation/bank'
   export { StripProcessors } from '@waterfallmusic/sdk/constellation/inserts'
   export { frequency, position } from '@waterfallmusic/sdk/constellation/millwheel'
   export { createRack } from '@waterfallmusic/sdk/constellation/host'
@@ -2456,4 +2466,306 @@ test('all buffered inserts boot as worklets on an offline clock and pass sound',
     stage.close()
     assert.equal(clock.listeners.size, 0)
   }
+})
+
+// Exercise the live host as well as the component functions. Both the note
+// queue and the continuously read controls can change during lookahead.
+const rackKey = (note = 45, at = 0, velocity = 100) => ({ note, at, velocity, duration: .09 })
+const keyGrid = hits => ({ length: 16, channels: new Map([[3, hits]]) })
+const keySlot = (id, edits) => ({ ...fresh(id), channel: 3, on: true, patch: { ...fresh(id).patch, ...edits } })
+function keyedRack(state, hits, gain = 1, offline = false) {
+  const { ctx, nodes, advance } = graph(true)
+  if (offline) ctx.startRendering = () => {}
+  const buses = Object.fromEntries(sources.map(name => [name, ctx.createGain()]))
+  const rack = createRack(ctx, buses, undefined, () => ({ node: buses.Synth, gain, pan: 0 }))
+  rack.update(state, 0, 110, 150, keyGrid(hits))
+  return {
+    rack, nodes, ctx, advance, buses,
+    step(n, rest) { rack.pulse(n, .03 + n * .1, .1, 110, rest) },
+    started() { return nodes.filter(n => n.started && reaches(n, buses.Synth)) },
+  }
+}
+
+test('Tin Harp samples the latest key at each pluck and applies strip gain to autonomous strokes', () => {
+  const state = { tinharp: keySlot('tinharp') }
+  function harp(hits, gain) {
+    const g = keyedRack(state, hits, gain)
+    g.step(0)
+    const out = g.nodes.find(x => x.outputs.has(g.buses.Synth))
+    return { samples: g.started()[0].buffer.planes[0], level: out.gain.value }
+  }
+  const root = harp([rackKey()])
+  assert.deepEqual(harp([rackKey(), rackKey(57, .875)]).samples, root.samples)
+  assert.notDeepEqual(harp([rackKey(57)]).samples, root.samples)
+  assert.equal(harp([], 0).level, 0)
+  assert.equal(harp([], .5).level, root.level / 2)
+  const g = keyedRack(state, [rackKey(), rackKey(57, 1)])
+  g.step(0)
+  g.step(1)
+  g.advance(.08)
+  const notes = keyGrid([rackKey()])
+  g.rack.update(state, .5, 110, 150, notes)
+  g.rack.refill(.08, [{ step: 1, time: .13, seconds: .1, root: 110, notes }])
+  const control = keyedRack(state, [rackKey()])
+  control.step(0)
+  control.step(1)
+  for (let i = 2; i < 8; i++) { control.step(i); g.step(i) }
+  assert.deepEqual(g.started().map(n => n.buffer.planes[0]), control.started().map(n => n.buffer.planes[0]))
+})
+
+test('Cascade Eight reads each fractional MIDI attack and velocity independently', () => {
+  const mod = keySlot('cascade8', { noteSource: 1, point0_0: 100, velocityDepth: 100 })
+  mod.destinations[0] = 'notemotelbox/transpose'
+  const state = music.readRack({ cascade8: mod, notemotelbox: keySlot('notemotelbox') })
+  function rates(hits) {
+    const g = keyedRack(state, hits)
+    g.step(0)
+    return g.started().map(n => n.playbackRate.value)
+  }
+  const expected = [32, 115].map(v => rates([rackKey(45, 0, v)])[0])
+  assert.ok(expected[1] > expected[0])
+  assert.deepEqual(rates([rackKey(45, .25, 32), rackKey(45, .75, 115)]), expected)
+})
+
+for (const [id, count] of [['trailglass', 1], ['darwin', 16]]) {
+  test(id + ' restores a sounding note after its queued replacement is deleted', () => {
+    const slot = keySlot(id, id === 'trailglass' ? { limit1: 1, solo: 1, direction1: 2, duration1: 6 } : { decay: 550 })
+    const key = slot.patch.key1 ?? 45
+    const before = Array.from({ length: count }, (_, i) => rackKey(key + i))
+    const state = music.readRack({ [id]: slot })
+    const g = keyedRack(state, [...before, rackKey(key + count - 1, 1)])
+    g.step(0)
+    const original = g.started()[0], end = original.endTime
+    g.step(1)
+    assert.ok(original.endTime < end)
+    g.advance(.08)
+    const notes = keyGrid(before)
+    g.rack.update(state, .5, 110, 150, notes)
+    g.rack.refill(.08, [{ step: 1, time: .13, seconds: .1, root: 110, notes }])
+    assert.equal(original.endTime, end)
+    assert.equal(g.started().length, count)
+  })
+}
+for (const [id, limit] of [['stackshack', 64], ['gritmill', 72]]) {
+  test(id + ' has equal overlap limits in playback and export and frees slots by scheduled time', () => {
+    for (const offline of [false, true]) {
+      const hits = Array.from({ length: limit + 1 }, (_, i) => rackKey(36 + i))
+      const g = keyedRack({ [id]: keySlot(id) }, hits, 1, offline)
+      g.step(0)
+      assert.equal(g.started().length, limit)
+      g.step(160)
+      assert.equal(g.started().length, 2 * limit)
+    }
+  })
+}
+
+test('Sounding Line holds a signed strip sample for keyed voices across lookahead snapshots', () => {
+  const sensor = { ...fresh('sounding'), on: true }
+  Object.assign(sensor.patch, { source: 0, interval: 100, low0: 0, high0: 1 })
+  sensor.destinations[0] = 'notemotelbox/transpose'
+  const rec = keySlot('notemotelbox', { pitchLength: 1, muteLength: 1, pitch0: 0 })
+  const hits = [0, 1, 4].map(i => rackKey(45, i))
+  const state = music.readRack({ sounding: sensor, notemotelbox: rec })
+  const g = keyedRack({}, hits)
+  let sample = -.5
+  const makeTap = g.ctx.createAnalyser
+  g.ctx.createAnalyser = () => Object.assign(makeTap(), { getFloatTimeDomainData: data => data.fill(sample) })
+  const rates = []
+  for (const i of [0, 1, 4]) {
+    g.rack.update(state, i, 110, 150, keyGrid(hits))
+    g.step(i)
+    rates.push(g.started().at(-1).playbackRate.value)
+    sample = .5
+  }
+  assert.equal(rates[0], rates[1])
+  assert.equal(rates[2], 4 * rates[0])
+  // A seek opens a fresh window even when it returns to the first hold.
+  g.advance(.9)
+  g.rack.update(state, 0, 110, 150, keyGrid(hits))
+  g.rack.pulse(0, 1, .1, 110)
+  assert.equal(g.started().at(-1).playbackRate.value, rates[2])
+  sample = -.5
+  g.rack.update(state, .5, 110, 150, keyGrid(hits))
+  g.rack.pulse(1, 1.1, .1, 110)
+  const changed = keyGrid([rackKey(45), rackKey(45, 1, 66)])
+  g.rack.refill(1.05, [{ step: 1, time: 1.1, seconds: .1, root: 110, notes: changed }])
+  assert.equal(g.started().at(-1).playbackRate.value, rates[2])
+  const switched = { ...sensor, source: 'Drone' }
+  g.rack.update({ ...state, sounding: switched }, 1.5, 110, 150, keyGrid([rackKey(45, 2)]))
+  g.rack.pulse(2, 1.2, .1, 110)
+  assert.equal(g.started().at(-1).playbackRate.value, rates[0])
+})
+
+for (const [id, knob] of [['cinderpool', 'voices'], ['sluicebox', 'drive']]) {
+  test(id + ' binds live history to its own patch with or without modulation', () => {
+    for (const mapped of [true, false]) {
+      const mod = { ...fresh('gyre'), on: true }
+      if (mapped) mod.destinations[0] = id + '/' + knob
+      const state = music.readRack({ gyre: mod, [id]: { ...fresh(id), on: true } })
+      const g = keyedRack(state, [])
+      g.step(0)
+      g.advance(.1)
+      g.rack.update(state, 1, 110, 150, keyGrid([]))
+      g.step(1)
+      g.advance(.19)
+      const own = state[id].patch, other = structuredClone(own)
+      if (id === 'cinderpool') {
+        assert.ok(music.cinderpool.readPool(own)?.voices)
+        assert.equal(music.cinderpool.readPool(other), undefined)
+      } else {
+        assert.equal(music.sluicebox.freeze(own, 1.6, 150).stored, 2)
+        assert.equal(music.sluicebox.freeze(other, 1.6, 150).stored, 8)
+      }
+      g.rack.stop()
+    }
+  })
+}
+
+test('Bar clocks follow the meter and Note Motel separates loop restarts from bar restarts', () => {
+  for (const barSteps of [12, 15, 16]) {
+    const frame = { step: 0, time: 0, seconds: .125, root: 110, barSteps }
+    assert.equal(music.sluice.column(fresh('sluice').patch, frame, 120).window, barSteps / 8)
+    const mouths = { ...fresh('manymouths').patch, division: 7 }
+    assert.equal(music.manymouths.clockAt(mouths, barSteps, barSteps).step, 1)
+    const fossil = { ...fresh('tracefossil').patch, period: 6, origin: 0 }
+    assert.equal(music.tracefossil.position(fossil, barSteps, barSteps), 0)
+    const slot = keySlot('notemotelbox', { division: 0, reset: 1, pitchLength: 7, pitch0: 0, muteLength: 1 })
+    const hit = { ...rackKey(45, barSteps - 1), length: 3 }
+    Object.assign(slot.patch, { ['pitch' + (barSteps % 7)]: 12, duration0: 0, durationLength: 1 })
+    assert.equal(music.notemotel.generate(slot.patch, barSteps, [hit], barSteps, 2 * barSteps)[0].length, 3)
+    for (const reset of [0, 1]) {
+      slot.patch.reset = reset
+      const notes = { ...keyGrid([rackKey(), rackKey(45, barSteps)]), length: barSteps * 2, barSteps }
+      const g = keyedRack({ notemotelbox: slot }, [])
+      for (const step of [0, barSteps]) g.step(step, { barSteps, notes })
+      const [a, b] = g.started().map(n => n.playbackRate.value)
+      assert.equal(b / a, reset ? 1 : 2)
+    }
+  }
+})
+
+test('Bloomtap unison keeps short delays and shifted Rapids reels smooth their shared edge', () => {
+  const patch = { ...fresh('bloomtap').patch, bias: 0, bend: 0, span: 0, link: 1, wobble: 0, tap0: 1, tap1: 1, tap2: 1 }
+  for (let i = 0; i < 8; i++) patch['shift' + i] = 2
+  const { ctx, nodes } = graph()
+  const processor = devices.bloomtap.create(ctx, ctx.createGain())
+  processor.update(patch, 110, 300)
+  const delays = nodes.filter(n => n.kind === 'Delay').map(n => n.delayTime.value)
+  for (const i of [0, 1, 2]) {
+    const seconds = music.bloomtap.tapTime(patch, i, false) * .05
+    assert.ok(Math.abs(delays[4 * i] + delays[4 * i + 2] - seconds) < 1e-9)
+  }
+  processor.close()
+  const p = { ...fresh('longrapids').patch, chain: 1, Acount: 1, Alevel0: 100, Bcount: 1, Blevel0: 0, Blow: 0, Bhigh: 100, Bsmooth: 100 }
+  const t = music.longrapids.period(p, 'A')
+  for (const shift of [0, 33, -25]) {
+    p.Bshift = shift
+    assert.ok(Math.abs(music.longrapids.play(p, t - 1e-6).value - music.longrapids.play(p, t).value) < 1e-5)
+  }
+})
+
+for (const id of ['spawning', 'darwin']) {
+  test(id + ' retains named parents across generations and reads songs from before the library', () => {
+    const lib = music.spawning, model = music[id]
+    const tone = model.toneKeys ?? []
+    const slot = fresh(id), p = slot.patch
+    for (const d of devices[id].dials) if (d.extension) delete p[d.key]
+    const old = music.readRack({ [id]: slot })[id]
+    assert.deepEqual(old, fresh(id))
+    const family = old.patch, target = family['cell' + family.selected]
+    Object.assign(family, { archiveSlot: 7 }, lib.nameParent(7, 'Sky 🌊 08'))
+    Object.assign(family, lib.saveParent(family, tone))
+    for (let i = 0; i < 12; i++) Object.assign(family, model.breed(family))
+    const saved = music.readRack(JSON.parse(JSON.stringify({ [id]: old })))[id].patch
+    assert.equal(lib.parentName(saved, 7), 'Sky 🌊 08')
+    const pins = model.pinned(saved)
+    saved.selected = 0
+    if (id === 'darwin') {
+      saved.decay = 91
+      const restored = lib.recallSound(saved, tone)
+      assert.equal(restored.decay, family.decay)
+      assert.deepEqual(Object.keys(restored), tone)
+    }
+    Object.assign(saved, lib.recallParent(saved))
+    assert.equal(saved.cell0, target)
+    assert.deepEqual(model.pinned(saved), pins)
+    for (let child = 0; child < 32; child++) for (let lane = 0; lane < 4; lane++) {
+      const parent = model.origin(saved, child, lane)
+      if (parent !== -1) assert.equal(model.gene(saved, child, lane), model.gene(saved, parent, lane))
+    }
+    assert.equal(lib.occupied(saved, 0), false)
+    Object.assign(saved, { archiveSlot: 0, selected: 0, cell0: 0 })
+    Object.assign(saved, lib.saveParent(saved, tone))
+    assert.equal(lib.occupied(saved), true)
+    assert.equal(lib.recallParent(saved).cell0, 0)
+  })
+}
+
+test('Weighted crosses favor pinned traits and preserve weights through rollover, captures respect reversed ranges', () => {
+  const lib = music.spawning
+  for (const id of ['spawning', 'darwin']) {
+    const p = { ...fresh(id).patch, pins0: 3, pins1: 0, pins2: 0, pins3: 0, rows: 1, mutation: 0, weight0: 8 }
+    const changes = music[id].breed(p)
+    let a = 0
+    for (let i = 8; i < 16; i++) for (let lane = 0; lane < 4; lane++)
+      a += Number(lib.origin(changes, i, lane) === 0)
+    assert.ok(a > 20, id)
+    Object.assign(p, { rows: 4, weight9: 6 })
+    assert.equal(music[id].breed(p).weight1, 6)
+  }
+  const p = { ...fresh('spawning').patch, selected: 0, lo0: 80, hi0: 20, lo1: 60, hi1: 60 }
+  const captured = { ...p, ...lib.collect(p, [.35, .9, undefined, .5]) }
+  assert.equal(lib.gene(captured, 0, 0), .75)
+  assert.equal(lib.gene(captured, 0, 1), lib.gene(p, 0, 1))
+  assert.equal(lib.gene(captured, 0, 2), lib.gene(p, 0, 2))
+  assert.equal(lib.level(captured, 0, 0), .35)
+  Object.assign(p, { mode: 1, period: 4 })
+  assert.equal(lib.position(p, 12, 12).a, lib.pinned(p)[1])
+})
+
+test('Ripple Well renders bend, pressure and slide into the prepared strike independently', () => {
+  const slot = keySlot('ripplewell')
+  function sound(gesture) {
+    const g = keyedRack({ ripplewell: slot }, [{ ...rackKey(), gesture }])
+    g.step(0)
+    const { buffer } = g.started()[0]
+    assert.ok(peak(buffer) > 0)
+    return buffer
+  }
+  const plain = sound()
+  for (const [axis, curve] of [['bend', [0, 12]], ['pressure', [0, 127]], ['timbre', [64, 0]]]) {
+    const gesture = { curves: { [axis]: curve }, seconds: .16 }
+    const changed = sound(gesture)
+    assert.notDeepEqual(changed.planes[0], plain.planes[0], axis)
+    assert.equal(sound(gesture), changed)
+  }
+  assert.equal(sound(), plain)
+})
+
+test('Loop Tavern reads CC16 at the requested frame and can withdraw an unheard speed edit', () => {
+  function render(controls, remove) {
+    const { ctx, nodes } = graph(true)
+    const buses = Object.fromEntries(sources.map(name => [name, ctx.createGain()]))
+    const rack = createRack(ctx, buses, undefined, undefined, () => 3)
+    const state = { looptavern: { ...fresh('looptavern'), on: true } }
+    const notes = { ...keyGrid([]), controls: new Map([[3, controls]]) }
+    rack.update(state, 0, 110, 150, notes)
+    rack.pulse(0, 0, .1, 110)
+    rack.pulse(1, .1, .1, 110)
+    if (remove) {
+      rack.update(state, .5, 110, 150, keyGrid([]))
+      rack.refill(.05, [{ step: 1, time: .1, seconds: .1, root: 110, notes: keyGrid([]) }])
+    }
+    const script = nodes.find(n => n.kind === 'ScriptProcessor')
+    const outputBuffer = buffer(2, rate / 4, rate)
+    script.onaudioprocess({ inputBuffer: buffer(2, rate / 4, rate), outputBuffer })
+    rack.stop()
+    return outputBuffer.planes[0]
+  }
+  const normal = render([])
+  const cc = [{ cc: 16, at: 1.25, value: 1 }]
+  const slower = render(cc)
+  assert.deepEqual(slower.slice(0, 6000), normal.slice(0, 6000))
+  assert.notDeepEqual(slower.slice(6000), normal.slice(6000))
+  assert.deepEqual(render(cc, true), normal)
 })

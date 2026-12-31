@@ -48,6 +48,7 @@ export function seedPool(p: Patch, centers: number[]): Patch {
           )
         : 0
     changes[`from${id}`] = 0
+    changes[`weight${id}`] = 1
   }
   return changes
 }
@@ -55,6 +56,8 @@ export function seedPool(p: Patch, centers: number[]): Patch {
 export function breed(p: Patch): Patch {
   const parents = pinned(p)
   if (!parents.length) return {}
+  // The original uniform draw is unchanged until the user weights a pin.
+  const choices = parents.flatMap(id => Array<number>(p['weight' + id] ?? 1).fill(id))
   const generation = (p.generation! + 1) % 100000
   const random = randomSequence(p.seed! + Math.imul(generation, 105943))
   const rows = Math.min(4, p.rows! + 1),
@@ -64,6 +67,7 @@ export function breed(p: Patch): Patch {
   if (shift) {
     for (let i = 0; i < 24; i++) {
       changes[`cell${i}`] = p[`cell${i + 8}`]!
+      changes[`weight${i}`] = p[`weight${i + 8}`] ?? 1
       changes[`from${i}`] = pack(
         lanes.map(lane => Math.max(0, origin(p, i + 8, lane) + 1 - shift)),
         33,
@@ -75,7 +79,7 @@ export function breed(p: Patch): Patch {
   for (const column of eight) {
     const ancestry: number[] = []
     const genes = lanes.map(lane => {
-      const parent = parents[Math.floor(random() * parents.length)]!
+      const parent = choices[Math.floor(random() * choices.length)]!
       const mutate = random() * 100 < p.mutation!
       ancestry.push(mutate ? 0 : Math.max(0, parent + 1 - shift))
       const value = !mutate
@@ -86,6 +90,7 @@ export function breed(p: Patch): Patch {
       return Math.round(value * 100)
     })
     changes[`cell${start + column}`] = pack(genes, 101)
+    changes[`weight${start + column}`] = 1
     changes[`from${start + column}`] = pack(ancestry, 33)
   }
   // Preserve the ability to continue when the last pinned parent rolls out of history.
@@ -107,12 +112,14 @@ export function undoBrood(p: Patch): Patch {
   return next
 }
 
-export function position(p: Patch, tick: number) {
+export function position(p: Patch, tick: number, barSteps = 16) {
   const ids = pinned(p)
   const selected = Math.min(p.selected!, p.rows! * 8 - 1)
   if (p.mode === 0 || !ids.length) return { a: selected, b: selected, f: 0 }
   const walk = p.mode === 1
-  const location = walk ? Math.max(0, tick) / [1, 2, 4, 8, 16][p.period!]! : (p.mix! * (ids.length - 1)) / 100
+  const location = walk
+    ? Math.max(0, tick) / [1, 2, 4, 8, barSteps][p.period!]!
+    : (p.mix! * (ids.length - 1)) / 100
   const step = Math.floor(location)
   const a = ids[step % ids.length]!,
     b = ids[(step + 1) % ids.length]!
@@ -121,10 +128,10 @@ export function position(p: Patch, tick: number) {
   return { a, b, f }
 }
 
-export function level(p: Patch, tick: number, lane: number) {
+export function level(p: Patch, tick: number, lane: number, barSteps = 16) {
   const hold = p[`hold${lane}`]!
   if (hold >= 0) return hold / 100
-  const { a, b, f } = position(p, tick)
+  const { a, b, f } = position(p, tick, barSteps)
   const value = gene(p, a, lane) * (1 - f) + gene(p, b, lane) * f
   const low = p[`lo${lane}`]!,
     high = p[`hi${lane}`]!
@@ -140,12 +147,113 @@ const dial = (key: string, label: string, max: number, value: number, hidden = f
   value,
   hidden,
 })
+// A library belongs to the patch. The rolling population never edits it.
+// Reserve zero for an empty slot. An all-zero candidate is a valid parent.
+export const library = eight
+const labelWords = [0, 1, 2, 3]
+const titleKey = (slot: number, word: number) => 'archive' + slot + 'Label' + word
+const soundKey = (slot: number, key: string) => 'archive' + slot + '_' + key
+const stored = (slot: number) => 'archive' + slot
+const current = (p: Patch) => Math.min(p.selected!, p.rows! * 8 - 1)
+
+export function libraryDials(sound: Dial[] = []): Dial[] {
+  const fields = [
+    ...cells.map(id => dial('weight' + id, 'Parent ' + (id + 1) + ' weight', 8, 1, true, 1)),
+    dial('archiveSlot', 'Parent slot', 7, 0, true),
+    ...library.flatMap(slot => [
+      dial(stored(slot), 'Parent ' + (slot + 1), 101 ** 4, 0, true),
+      ...labelWords.map(i =>
+        dial(titleKey(slot, i), 'Parent ' + (slot + 1) + ' name ' + (i + 1), 2 ** 48 - 1, 0, true),
+      ),
+      ...sound.map(d =>
+        dial(soundKey(slot, d.key), 'Parent ' + (slot + 1) + ' ' + d.label, d.max, d.value, true, d.min),
+      ),
+    ]),
+  ]
+  return fields.map(field => ({ ...field, extension: true, actionOnly: true }))
+}
+
+export function nameParent(slot: number, name: string) {
+  // Three UTF-16 units fit in an exact patch integer.
+  const label = name.trim().slice(0, 12)
+  return Object.fromEntries(
+    labelWords.map(word => [
+      titleKey(slot, word),
+      pack(
+        [0, 1, 2].map(i => label.charCodeAt(3 * word + i) || 0),
+        65536,
+      ),
+    ]),
+  )
+}
+
+export function parentName(p: Patch, slot: number) {
+  const codes = labelWords.flatMap(word => [0, 1, 2].map(i => digit(p[titleKey(slot, word)]!, 65536, i)))
+  return String.fromCharCode(...codes.filter(code => code >= 32)).trim()
+}
+
+export function occupied(p: Patch, slot = p.archiveSlot!) {
+  return !!p[stored(slot)]
+}
+
+export function saveParent(p: Patch, sound: readonly string[] = []): Patch {
+  const slot = p.archiveSlot!
+  const change: Patch = { [stored(slot)]: p['cell' + current(p)]! + 1 }
+  for (const key of sound) change[soundKey(slot, key)] = p[key]!
+  return change
+}
+
+export function recallSound(p: Patch, sound: readonly string[]): Patch {
+  if (!occupied(p)) return {}
+  return Object.fromEntries(sound.map(key => [key, p[soundKey(p.archiveSlot!, key)]!]))
+}
+
+export function recallParent(p: Patch): Patch {
+  if (!occupied(p)) return {}
+  return replaceCandidate(p, p[stored(p.archiveSlot!)]! - 1)
+}
+
+// Capture a rack's saved target values in the selected cell. Reverse each
+// output range independently. Unmapped or fixed lanes keep their own genes.
+export function collect(p: Patch, targets: readonly (number | undefined)[]) {
+  const id = current(p)
+  const code = pack(
+    lanes.map(i => {
+      const value = targets[i]
+      const low = p['lo' + i]!,
+        high = p['hi' + i]!
+      if (value === undefined || high === low) return digit(p['cell' + id]!, 101, i)
+      return Math.round(100 * limit((100 * value - low) / (high - low)))
+    }),
+    101,
+  )
+  return replaceCandidate(p, code)
+}
+
+export function replaceCandidate(p: Patch, code: number, ancestry = 0): Patch {
+  const id = current(p)
+  const change: Patch = { ['cell' + id]: code, ['from' + id]: ancestry }
+  if ('mode' in p) change.mode = 0
+  // An imported candidate has no lineage in this pool. Do not leave
+  // descendants pointing at traits their apparent parent never had.
+  for (let child = id + 1; child < p.rows! * 8; child++) {
+    const row = lanes.map(i => {
+      const parent = origin(p, child, i)
+      return parent === id && digit(code, 101, i) !== digit(p['cell' + child]!, 101, i) ? 0 : parent + 1
+    })
+    const next = pack(row, 33)
+    if (next !== p['from' + child]) change['from' + child] = next
+  }
+  return change
+}
+
 const dials: Dial[] = [
+  ...libraryDials(),
   { ...dial('mutation', 'Mutate %', 100, 22), actionOnly: true },
   { ...dial('method', 'Mutation', 1, 0), actionOnly: true, choices: ['Random', 'Copy next'] },
   { ...dial('spread', 'Seed spread %', 100, 100), actionOnly: true },
   { ...dial('seed', 'Seed', 999, 73, false, 1), actionOnly: true },
-  { ...dial('period', 'Sweep span', 4, 2), choices: ['1/16', '1/8', '1/4', '1/2', '1 bar (4/4)'] },
+  { ...dial('period', 'Sweep span', 4, 2), choices: ['1/16', '1/8', '1/4', '1/2', '1 bar'] },
   dial('ease', 'Sweep ease %', 100, 84),
   dial('mix', 'Blend %', 100, 50, true),
   dial('rows', 'Rows', 4, 1, true, 1),
@@ -195,5 +303,5 @@ export const device: Module = {
     { name: 'Rapid crossing', patch: rapids },
     { name: 'Tidal gardens', patch: tide },
   ],
-  modulate: level,
+  modulate: (p, tick, lane, _samples, _target, _attack, barSteps) => level(p, tick, lane, barSteps),
 }

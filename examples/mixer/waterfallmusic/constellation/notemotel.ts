@@ -119,9 +119,9 @@ function attack(hit: Pulse) {
 
 /** The face follows the raw attacks, including any muted by this device.
  * Grid advance continues through gaps. Time is relative to the host loop. */
-export function position(p: Patch, tick: number, input?: readonly Pulse[]) {
+export function position(p: Patch, tick: number, input?: readonly Pulse[], barSteps = 16) {
   if (!Number.isFinite(tick) || tick < 0) return -1
-  const elapsed = tick % resets[p.reset!]!
+  const elapsed = tick % (p.reset === 1 ? barSteps : resets[p.reset!]!)
   if (p.advance || !input?.length) return Math.floor(elapsed / divisions[p.division!]!)
   const start = tick - elapsed
   let index = -1
@@ -133,11 +133,17 @@ function cell(p: Patch, lane: Lane, index: number) {
   return p[lane + (index % p[lane + 'Length']!)]!
 }
 
-export function generate(p: Patch, length: number, input?: readonly Pulse[]): Pulse[] {
+export function generate(
+  p: Patch,
+  length: number,
+  input?: readonly Pulse[],
+  barSteps = 16,
+  until = length,
+): Pulse[] {
   const result: Pulse[] = []
   if (!Number.isFinite(length) || length <= 0) return result
   const stride = divisions[p.division!]!
-  const period = resets[p.reset!]!
+  const period = p.reset === 1 && barSteps > 0 ? barSteps : resets[p.reset!]!
 
   function play(hit: Pulse, index: number) {
     if (cell(p, 'mute', index)) return
@@ -148,7 +154,7 @@ export function generate(p: Patch, length: number, input?: readonly Pulse[]): Pu
       ...hit,
       note: Math.min(127, Math.max(0, Math.round(note))),
       velocity: Math.min(127, Math.max(1, Math.round(velocity))),
-      length: Math.min(length - hit.at, gate),
+      length: Math.min(until - hit.at, gate),
     })
   }
 

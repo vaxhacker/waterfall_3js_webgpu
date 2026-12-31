@@ -584,3 +584,98 @@ test('preset edits follow undo but never a new track with the same number', t =>
   replacement.write({ offsetMs: 22 })
   assert.deepEqual(replacement.source().current(), { edited: false })
 })
+
+test('Pitch Pool holds stay out of Save, history, the device settings and User programs', () => {
+  const d = device('generator:pitchpool')
+  const s = d.project.sequence
+  const transport = new MusicTransport(d.project)
+  const docs = new MusicDocuments(d.project, transport)
+  const history = new MusicHistory(docs)
+  try {
+    const dry = s.score(1).notes
+    const release = s.holdGenerator(1, 'pitchpool', { hush: 1, twice: 1 })
+    assert.deepEqual(s.score(1).notes, [])
+    const song = docs.save()
+    const program = d.source().save('While held')
+    history.look()
+    for (const key of ['hush', 'twice']) {
+      assert.equal(d.read()[key], undefined)
+      assert.equal(JSON.parse(song).tracks[0].generator.patches.pitchpool[key], 0)
+      assert.equal(docs.historySong().tracks[0].generator.patches.pitchpool[key], 0)
+    }
+    release()
+    assert.deepEqual(s.score(1).notes, dry)
+    d.source().load(program.id)
+    assert.deepEqual(s.score(1).notes, dry)
+    // Reopening an identical song is intentionally a no-op. Replace a changed song.
+    s.setTrack(1, { transpose: 1 })
+    const stale = s.holdGenerator(1, 'pitchpool', { hush: 1 })
+    docs.load(song)
+    assert.deepEqual(s.score(1).notes, dry)
+    stale()
+  } finally {
+    history.close()
+    transport.close()
+    d.project.close()
+  }
+})
+
+test('Two tides recalls its bass figure through the factory picker while preserving a user catch', () => {
+  const d = device('generator:catchwater')
+  const s = d.project.sequence
+  const factory = d.source().list().find(row => row.name === 'Two tides')
+  for (const savedLength of [16, 7]) {
+    const current = s.generator(1)
+    Object.assign(current.patches.catchwater, { savedLength, saved_seed: 89 })
+    s.setGenerator(1, current)
+    d.source().load(factory.id)
+    const patch = s.generator(1).patches.catchwater
+    assert.equal(patch.savedLength, savedLength)
+    assert.equal(patch.saved_seed, 89)
+    assert.equal(patch.memorySource, 1)
+    const notes = s.score(1).notes
+    assert.equal(notes.length, 14)
+    assert.equal(notes[0].note, 45)
+    assert.deepEqual(now(d), ['Two tides', false])
+  }
+})
+
+test('Song summary counts the fourth Jungle Gym page and the first lap of delayed track input', () => {
+  const d = device('generator:junglegym')
+  const transport = new MusicTransport(d.project)
+  const docs = new MusicDocuments(d.project, transport)
+  const s = d.project.sequence
+  try {
+    const state = s.generator(1)
+    const patch = state.patches.junglegym
+    for (const key of Object.keys(patch)) if (key.startsWith('hit')) patch[key] = -1
+    patch.hit0_48 = 100
+    s.setGenerator(1, state)
+    assert.equal(docs.describe().hits[0], 1)
+    s.setGenerator(1, { active: 'notemotel', patches: {} })
+    const next = s.generator(1)
+    next.patches.notemotel.stepSource = 1
+    s.setGenerator(1, next)
+    s.setStep(1, 16, { note: 60, velocity: 100, delayMs: 150 })
+    assert.equal(docs.describe().hits[0], 0)
+  } finally {
+    transport.close()
+    d.project.close()
+  }
+})
+
+test('earlier User generator sounds restore their own input and bend modes', () => {
+  for(const [name,mode] of [['acidrain','stepSource'],['catchwater','memorySource'],['foamreader','bendMode']]){
+    const key='generator:'+name
+    const d=device(key)
+    const legacy={...d.read()}
+    assert.equal(legacy[mode],0,key)
+    delete legacy[mode]
+    storage.items.set(prefix+key,JSON.stringify([{name:'Earlier',data:legacy}]))
+    d.write({[mode]:1})
+    assert.equal(d.read()[mode],1)
+    d.source().load('user:Earlier')
+    assert.equal(d.read()[mode],0)
+    assert.deepEqual(now(d),['Earlier',false])
+  }
+})

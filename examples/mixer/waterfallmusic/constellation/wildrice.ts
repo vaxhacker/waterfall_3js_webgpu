@@ -66,8 +66,8 @@ const dials: Dial[] = [
   slider('wet', 'Wet grains', 0.9, 1, 0, 0.01),
   slider('dry', 'Dry grains', 0, 1, 0, 0.01),
   ...['freeze', 'mess', 'offset'].map((k, i) => ({
-    ...slider(k, ['Freeze', 'Mess', 'Offset'][i]!, i === 1 ? 1 : 0, 1),
-    ...(i ? {} : { choices: ['Live', 'Frozen'] }),
+    ...slider(k, ['Freeze', 'Mess', 'Offset'][i]!, i === 1 ? 1 : 0, i ? 1 : 2),
+    ...(i ? {} : { choices: ['Live', 'Freeze opening', 'Freeze first sound'] }),
     hidden: true,
   })),
   ...ricePoints.map((k, i) => ({ ...slider(k, 'Pitch point ' + (i + 1), arch[i]!, 127), hidden: true })),
@@ -91,6 +91,7 @@ export function ricePlan(p: Patch) {
   return {
     delay,
     frozen: !!p.freeze,
+    firstSound: p.freeze === 2,
     windowMs: delay ? delayWindow(p.delayWindow!) : Math.max(2, 2 * p.window!),
     sizeMs,
     fadeMs: delay ? Math.min(sizeMs / 2, Math.max(1, fade)) : fade,
@@ -116,7 +117,7 @@ type Plan = ReturnType<typeof ricePlan>
 /** A mono ring, two interpolating reads per voice, one renderer for live and offline.
  * Manual freezes the writer. Delay loops the entire two seconds in place
  * so its sliding taps keep moving through the frozen recording.
- * With Freeze on it keeps the first 18 ms of the song that reach it while it is on.
+ * A fresh freeze takes 18 ms from the song opening or the first audible sample.
  * Playing has a lead before the song and an export has none, so nothing moves
  * until there is something to record. */
 export function riceKernel(sampleRate: number, output = streamOutput) {
@@ -275,6 +276,12 @@ export function riceKernel(sampleRate: number, output = streamOutput) {
         continue
       }
       if (open && p.frozen && !heard && filled) renew()
+      // Older patches intentionally include a leading rest in the capture.
+      // First sound arms an empty recorder until the input exceeds −100 dB.
+      if (open && p.firstSound && !heard && !(Math.abs(mono?.[i] ?? 0) > 1e-5)) {
+        left[i] = right[i] = 0
+        continue
+      }
       // Freeze first lets the opening 18 ms in. It stops at that very sample, also
       // inside a block: a page and an export render blocks of different sizes.
       const moving = !p.frozen || (open && heard < warmup) ? 1 : 0

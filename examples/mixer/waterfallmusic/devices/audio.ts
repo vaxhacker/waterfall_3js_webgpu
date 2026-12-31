@@ -30,7 +30,22 @@ export interface RenderedPart {
 const rate = 48000
 /** Room for the dry sound of a few long cycles, in bytes for each project. */
 const roomForRenders = 64 * 1024 * 1024
-type Render = { key: string; passes: Stereo[]; bytes: number }
+type Render = { key: string; passes: Stereo[]; bytes: number; pads?: number }
+const padBanks = new WeakMap<readonly Source[], number>()
+let nextBank = 0
+/** Only loaded pads override the bundled recordings. Keep all 16 stable IDs.
+ * The immutable bank changes when a pad is replaced, trimmed or cleared. */
+function linkedPads(song: MusicProject, fallback: readonly Source[]) {
+  const bank = song.rackPadSources
+  if (!bank?.length) return
+  let version = padBanks.get(bank)
+  if (version === undefined) {
+    version = ++nextBank
+    padBanks.set(bank, version)
+  }
+  const sources = fallback.map(original => bank.find(x => x.id === original.id) ?? original)
+  return { sources, version }
+}
 let rackSounds: readonly Source[] | undefined
 const renders = new WeakMap<MusicProject, Map<string, Render>>()
 
@@ -581,6 +596,8 @@ function renderChannel(
   const placed = midiPan(part.pan)
   const moved = part.pan !== 64
   rackSounds ??= Object.freeze(Array.from({ length: 16 }, (_, i) => recording(i + 1)))
+  const linked = chain.samplerPads?.length ? linkedPads(song, rackSounds) : undefined
+  const bankOf = (id: string) => (linked && chain.samplerPads?.includes(id) ? linked : undefined)
   const length = Math.ceil(rate * seconds)
   // A channel that repeats within the cycle runs on there in an export too.
   const cyclic = loop || rounds > 1
@@ -673,9 +690,10 @@ function renderChannel(
   const runOn = (d: Device, params: Patch, passes: readonly Stereo[], seam: number, since = 0) => {
     const own = takes.length - 1
     const first = passes.length - 2
-    const earlier = pressed.slice(0, own).map((lap, i) => ({ ...lap, ...passes[i]! }))
+    const sources = bankOf(d.id)?.sources ?? frame.sources
+    const earlier = pressed.slice(0, own).map((lap, i) => ({ ...lap, sources, ...passes[i]! }))
     const again = passes.slice(own, first)
-    const repeats = { ...frame, ...passes[first + 1]! }
+    const repeats = { ...frame, sources, ...passes[first + 1]! }
     renderOn(d, params, repeats, passes[first]!, seam, earlier, again, since)
   }
   // The buses whose sound now runs on from the first pass into the next.
@@ -718,7 +736,8 @@ function renderChannel(
     const slot = channel + '/' + id + (lap && !lap.last ? '/' + lap.index : '')
     const key = JSON.stringify([heard(d, params), scores, frame.root, cyclic, ends])
     let dry = cache.get(slot)
-    if (dry?.key !== key) {
+    const bank = bankOf(id)
+    if (dry?.key !== key || dry.pads !== bank?.version) {
       const blank = (size: number): Stereo => ({
         left: new Float32Array(size),
         right: new Float32Array(size),
@@ -734,7 +753,12 @@ function renderChannel(
           if (i && scores[i] === scores[i - 1]) return undefined
           const pass = blank(length)
           const opening = both ? blank(length) : undefined
-          renderPass(d, params, { ...lap, ...pass, ...(opening && { opening }) })
+          renderPass(d, params, {
+            ...lap,
+            sources: bank?.sources ?? lap.sources,
+            ...pass,
+            ...(opening && { opening }),
+          })
           // Only a device that rings carries its tail past the seam. Others stop there.
           if (ends && !opening) for (const side of [pass.left, pass.right]) settle(side)
           return { pass, opening }
@@ -744,7 +768,7 @@ function renderChannel(
         if (several || both) passes.push(played.at(-1)!.pass)
       }
       const bytes = passes.reduce((sum, pass) => sum + pass.left.byteLength + pass.right.byteLength, 0)
-      dry = { key, passes, bytes }
+      dry = { key, passes, bytes, ...(bank && { pads: bank.version }) }
       remember(cache, slot, dry)
     }
     for (const [n, { left, right }] of signal('Synth').passes.entries()) {

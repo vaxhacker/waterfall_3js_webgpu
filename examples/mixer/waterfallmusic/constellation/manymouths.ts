@@ -65,15 +65,16 @@ export function patternAt(p: Patch, step: number): Patch {
   return live
 }
 
-export function clockAt(p: Patch, tick: number) {
-  const time = (Number.isFinite(tick) ? tick : 0) / durations[p.division!]!
+export function clockAt(p: Patch, tick: number, barSteps = 16) {
+  const duration = p.division === 7 ? barSteps : durations[p.division!]!
+  const time = (Number.isFinite(tick) ? tick : 0) / duration
   const step = Math.floor(time)
   const glide = p.glide! / 100
   return { step, mix: glide > 0 ? unit(1 - (1 - (time - step)) / glide) : 0 }
 }
 
-export function reading(p: Patch, tick: number, i: number) {
-  const { step, mix } = clockAt(p, tick)
+export function reading(p: Patch, tick: number, i: number, barSteps = 16) {
+  const { step, mix } = clockAt(p, tick, barSteps)
   const live = i < 4 ? patternAt(p, step) : p
   const head = readerAt(live, step, i)
   if (!mix) return head
@@ -81,13 +82,21 @@ export function reading(p: Patch, tick: number, i: number) {
   return { ...head, value: head.value + (next.value - head.value) * mix }
 }
 
-export function modulate(p: Patch, tick: number, i: number) {
-  return unit(reading(p, tick, i).value)
+export function modulate(
+  p: Patch,
+  tick: number,
+  i: number,
+  _samples?: Float32Array,
+  _target?: number,
+  _attack?: unknown,
+  barSteps = 16,
+) {
+  return unit(reading(p, tick, i, barSteps).value)
 }
 
-export function jump(p: Patch, tick: number, i: number, position: number): Patch {
-  const { step } = clockAt(p, tick)
-  const { length } = reading(p, tick, i)
+export function jump(p: Patch, tick: number, i: number, position: number, barSteps = 16): Patch {
+  const { step } = clockAt(p, tick, barSteps)
+  const { length } = reading(p, tick, i, barSteps)
   return { ['phase' + i]: wrap(position - step, length) }
 }
 
@@ -99,7 +108,7 @@ function roll(seed: number) {
   }
 }
 
-export function moveHeads(p: Patch, tick: number, chaos: boolean): Patch {
+export function moveHeads(p: Patch, tick: number, chaos: boolean, barSteps = 16): Patch {
   const edit: Patch = {}
   const next = (p.shuffle! + 1) % 65536
   const random = roll(Math.imul(next, 2654435761))
@@ -108,9 +117,9 @@ export function moveHeads(p: Patch, tick: number, chaos: boolean): Patch {
   for (const bank of [locals, outputs]) {
     const current = { ...p, ...edit }
     for (const i of bank) {
-      const { length, position } = reading(current, tick, i)
+      const { length, position } = reading(current, tick, i, barSteps)
       const to = chaos ? position + 1 + Math.floor(random() * (length - 1)) : 0
-      Object.assign(edit, jump(current, tick, i, to))
+      Object.assign(edit, jump(current, tick, i, to, barSteps))
     }
   }
   return edit

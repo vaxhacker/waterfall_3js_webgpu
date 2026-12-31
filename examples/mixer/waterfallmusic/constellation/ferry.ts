@@ -53,6 +53,9 @@ const initial: Patch = {
   multi: 0,
   phase: 180,
   exponent: 1.5,
+  leftWave: 0,
+  rightWave: 0,
+  rightExponent: 1.5,
   aShape: 0,
   aRate: 14,
   aTarget: 1,
@@ -84,6 +87,9 @@ const dials: Dial[] = [
   dial('multi', 'Right waves ±', -3, 3, '×', 0.05),
   dial('phase', 'Right phase', 0, 360, '°'),
   dial('exponent', 'Exponent', 1, 5, '×', 0.05),
+  { ...panel('leftWave', 'Left wave', 0, shapes.length - 1), extension: true },
+  { ...panel('rightWave', 'Right wave', 0, shapes.length), extension: true },
+  { ...dial('rightExponent', 'Right exponent', 1, 5, '×', 0.05), extension: true },
   dial('slope', 'Feather', 0, 50, '%'),
   dial('near', 'Start level', 0, 100, '%'),
   dial('far', 'End level', 0, 100, '%'),
@@ -188,13 +194,16 @@ export function levels(p: Patch, state: ReturnType<typeof tide>, x: number) {
       : Math.sin(tau * (2 * x + (p.scan ? -2 : 1) * phase))
   const warp = p.ripple! * (0.0022 * wake + 0.00055 * Math.sin(tau * (5 * x - phase)))
   const angle = x * p.multiply! + phase + warp
-  function channel(turns: number) {
-    const wave = Math.sin(tau * turns)
-    const shaped = Math.sign(wave) * (1 - (1 - Math.abs(wave)) ** p.exponent!)
+  function channel(turns: number, right: boolean) {
+    const separate = right && !!p.rightWave
+    const shape = separate ? p.rightWave! - 1 : p.leftWave!
+    const exponent = separate ? p.rightExponent! : p.exponent!
+    const wave = shape ? oscillator(shape, turns, Number(separate)) : Math.sin(tau * turns)
+    const shaped = Math.sign(wave) * (1 - (1 - Math.abs(wave)) ** exponent)
     const level = 0.5 + 0.5 * (gravity + (1 - Math.abs(gravity)) * depth * shaped)
     return clamp(dock + blend * (level - dock))
   }
-  return { left: channel(angle), right: channel(angle + p.phase! / 360 + x * p.multi!) }
+  return { left: channel(angle, false), right: channel(angle + p.phase! / 360 + x * p.multi!, true) }
 }
 
 export function reading(p: Patch, tick: number) {
@@ -297,6 +306,7 @@ export function createFerry(context: BaseAudioContext, output: AudioNode): Proce
 
 export const device: Module = {
   id: 'ferry',
+  active: (key, p) => key !== 'rightExponent' || !!p.rightWave,
   title: 'Ferry-Go-Round',
   kind: 'effect',
   accent: '#ffcd7b',

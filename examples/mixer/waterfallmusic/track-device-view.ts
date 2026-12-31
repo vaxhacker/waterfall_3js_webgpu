@@ -13,13 +13,14 @@ import {
 } from '@waterfallmusic/sdk/constellation/faces/host'
 import { deviceStrips } from '@waterfallmusic/sdk/channel-title'
 import { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
-import { rackPanel } from '@waterfallmusic/sdk/devices/panel'
+import { monitorOutput, rackPanel } from '@waterfallmusic/sdk/devices/panel'
 import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
 import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
 import { generators, type GeneratorId } from '@waterfallmusic/sdk/generators/bank'
 import {
   isBasic,
   midiControls,
+  padReaders,
   midiDevices,
   type BasicDevice,
   type MidiControl,
@@ -139,7 +140,7 @@ const views: Record<string, View> = {
     const { sequence } = project
     const now = () =>
       transport.playing ? (sequence.patternTime(transport.position) * sequence.tempo) / 15 : -1
-    return rackPanel(
+    const panel = rackPanel(
       model,
       sequence.score(device.channel, id),
       device.settings.read() as Patch,
@@ -149,12 +150,28 @@ const views: Record<string, View> = {
         now,
         titled: true,
         player: project.clips.events,
+        outputMessages: () => monitorOutput(sequence, transport.playing ? transport.position : undefined),
         audition:
           !device.bypassed && sequence.channelAudible(device.channel)
             ? { root: project.receiver.tuning, events: project.clips.events }
             : undefined,
       },
     )
+    if (!padReaders.includes(id)) return panel
+    const { channel } = device
+    const linked = !!sequence.chain(channel).samplerPads?.includes(id)
+    const pads = linked ? project.sampler.describe().pads.flatMap((pad, i) => (pad ? [i + 1] : [])) : []
+    const owner = project.trackId(channel)
+    const select = (event: Event) => {
+      if (project.trackId(channel) !== owner || !sequence.chain(channel).order.includes(id)) return
+      sequence.editChain(channel, { sampler: id, linked: (event.currentTarget as HTMLInputElement).checked })
+    }
+    return html`<div>
+      <label class="param"><input type="checkbox" .checked=${linked} @change=${select}>
+        Use loaded Sampler pads
+        ${linked ? (pads.length ? ' · ' + pads.join(', ') + ' · other pads built in' : ' · none loaded, using built-in pads') : nothing}
+      </label>${panel}
+    </div>`
   },
   px: (_, { project, transport, device }) =>
     html`<midi-step-editor .sequence=${project.sequence} .project=${project} .transport=${transport}
@@ -174,7 +191,12 @@ const views: Record<string, View> = {
       ...deviceStrips(project, id as Id),
       editor: true,
       running: transport.playing,
-      readTick: () => project.sequence.generatorPosition(transport.position),
+      readTick: () => {
+        const { sequence } = project
+        const time = transport.position
+        const bar = sequence.lapNumber(time) * sequence.bars + sequence.barNumber(time) - 1
+        return bar * sequence.length + sequence.generatorPosition(time)
+      },
       titled: true,
     })}</div>`,
   strip(id, { project, transport, device }) {

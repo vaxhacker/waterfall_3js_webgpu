@@ -67,6 +67,7 @@ export type ReaderMessage =
   | { type: 'load'; audio: WaveAudio; bank: WaveBank; s: WaveSettings }
   | { type: 'set'; s: WaveSettings }
   | { type: 'expression'; bend: number; wheel: number; pressure?: number }
+  | { type: 'slide'; value: number }
   | { type: 'down'; key: string; midi: number; velocity: number; hit?: Hit; length?: number }
   | { type: 'up'; key: string }
   | { type: 'stop' }
@@ -180,14 +181,18 @@ function wave(t: Float32Array, band: number, f: number, phase: number) {
   return (t[b]! + (t[c]! - t[b]!) * x) * (1 - mix) + (t[b + N]! + (t[c + N]! - t[b + N]!) * x) * mix
 }
 
+// MIDI slide rests at 64. Preserve the endpoints in both directions.
+const slideValue = (v: number) => limit((v - 64) / (v < 64 ? 64 : 63), -1, 1)
+
 // Expression arrays span the hit in equal time slices, as in the MIDI
 // receiver. Pitches are already in semitones. Pressure uses MIDI 0..127.
-function expression(hit: Hit, axis: 'bend' | 'pressure', age: number, duration: number) {
+function expression(hit: Hit, axis: 'bend' | 'pressure' | 'timbre', age: number, duration: number) {
   const values = hit.curves?.[axis]
   const value = values?.length
     ? values[Math.min(values.length - 1, Math.floor((age * values.length) / duration))]!
     : (hit[axis] ?? 0)
   if (!Number.isFinite(value)) return 0
+  if (axis === 'timbre') return slideValue(value)
   return axis === 'bend' ? limit(value, -48, 48) : limit(value, 0, 127) / 127
 }
 
@@ -255,6 +260,7 @@ export class Reader {
   bend = 0
   wheel = 0
   pressure = 0
+  slide = 0
   private stack = 1
   private spread = 0
   private readonly ratios = new Float64Array(5)
@@ -274,6 +280,7 @@ export class Reader {
       this.bend = 0
       this.wheel = 0
       this.pressure = 0
+      this.slide = 0
       this.audio = m.audio
       this.table = m.bank.table
       this.usable = m.bank.usable
@@ -304,6 +311,8 @@ export class Reader {
       this.bend = limit(m.bend, -100, 100)
       this.wheel = limit(m.wheel, 0, 100)
       this.pressure = limit(m.pressure ?? 0, 0, 1)
+    } else if (m.type === 'slide') {
+      this.slide = Number.isFinite(m.value) ? slideValue(m.value) : 0
     } else if (m.type === 'stop') {
       for (const v of this.voices) this.fade(v, 0.007)
     } else if (m.type === 'down' && this.audio) this.note(m.key, m.midi, m.velocity, m.hit, m.length)
@@ -433,7 +442,10 @@ export class Reader {
       vel: limit(velocity / 127, 0, 1),
       env: 0,
       midi,
-      hit: hit?.curves || hit?.pressure || hit?.bend ? hit : undefined,
+      hit:
+        hit?.curves || hit?.pressure !== undefined || hit?.bend || hit?.timbre !== undefined
+          ? hit
+          : undefined,
       duration: length,
       glideFrom,
       glide: (p.glide! * sr) / 1000,
@@ -503,14 +515,20 @@ export class Reader {
         const pitch = hz(base, this.concertA)
         const velocity = p.velocity === 100 ? v.vel : 1 - ((1 - v.vel) * p.velocity!) / 100
         const mod = v.mod
+        const pressureHit =
+          v.hit?.pressure !== undefined || v.hit?.curves?.pressure?.length ? v.hit : undefined
+        const slideHit = v.hit?.timbre !== undefined || v.hit?.curves?.timbre?.length ? v.hit : undefined
         for (let i = 0; i < l.length; i++) {
           if (v.rest <= 0 || (v.mode === 'sample' && v.pos >= v.len)) {
             voices.splice(z, 1)
             break
           }
           const released = v.rest < Infinity
-          const pressure = v.hit ? expression(v.hit, 'pressure', v.time, v.duration) : this.pressure
-          mod.tick(p, s.tempo, v.time, released, this.wheel, pressure)
+          const pressure = pressureHit
+            ? expression(pressureHit, 'pressure', v.time, v.duration)
+            : this.pressure
+          const slide = slideHit ? expression(slideHit, 'timbre', v.time, v.duration) : this.slide
+          mod.tick(p, s.tempo, v.time, released, this.wheel, pressure, slide)
           this.tune(v, p, speed, pitch, fine)
           if (released) {
             v.rest--
@@ -643,7 +661,7 @@ function mix(left: Float32Array, right: Float32Array, s: WaveSettings) {
 
 interface Event {
   at: number
-  message: Extract<ReaderMessage, { type: 'down' | 'up' | 'expression' }>
+  message: Extract<ReaderMessage, { type: 'down' | 'up' | 'expression' | 'slide' }>
 }
 
 /** Read the newest sounding key at a display boundary. The waveform spans
@@ -691,10 +709,11 @@ export function renderWave(
   const framesPerStep = (rate * 15) / tempo
   const events: Event[] = []
   for (const c of frame.controls ?? []) {
-    if (c.cc !== 1) continue
+    if (c.cc !== 1 && c.cc !== 74) continue
     const at = Math.max(0, Math.round(c.at * framesPerStep))
-    if (at < left.length)
-      events.push({ at, message: { type: 'expression', bend: 0, wheel: (100 * c.value) / 127 } })
+    if (at >= left.length) continue
+    if (c.cc === 74) events.push({ at, message: { type: 'slide', value: c.value } })
+    else events.push({ at, message: { type: 'expression', bend: 0, wheel: (100 * c.value) / 127 } })
   }
   for (const [index, hit] of notes.entries()) {
     if (hit.velocity <= 0 || hit.length <= 0) continue
