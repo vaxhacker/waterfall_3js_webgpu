@@ -270,7 +270,14 @@ export function processDevice(d: Device, patch: Patch, score: Score): Score {
 
 // A MIDI transform reads a bar at a time, but its input notes may sustain
 // into the next bar. Keep the pattern clock separate from the release limit.
-function processSpan(d: Device, patch: Patch, score: LapScore, end: number): Score {
+// `taken` collects the controllers that the device takes over on the way.
+function processSpan(
+  d: Device,
+  patch: Patch,
+  score: LapScore,
+  end: number,
+  taken = new Set<number>(),
+): Score {
   if (!d.process) return score
   const bars = score.bars ?? 1
   const span = barsAtOnce(d, patch, bars)
@@ -283,7 +290,7 @@ function processSpan(d: Device, patch: Patch, score: LapScore, end: number): Sco
       // A generator that runs past the bar line may also hold its notes over it.
       const over = d.kind === 'transform' || cycleOf(d, patch) > 1
       const until = over ? end - start : slice.length
-      const bar = processSpan(d, patch, { ...slice, until }, until)
+      const bar = processSpan(d, patch, { ...slice, until }, until, taken)
       for (const hit of bar.notes) notes.push({ ...hit, at: start + hit.at })
       for (const c of bar.controls) controls.push({ ...c, at: start + c.at })
     }
@@ -292,7 +299,8 @@ function processSpan(d: Device, patch: Patch, score: LapScore, end: number): Sco
   const read = score[readStrikes]
   const timed: TimedScore =
     read && needsStrikes(d.id, patch) ? { ...score, strikes: read(d.id, inputNotes(score)) } : score
-  const events = d.process(patch, timed)
+  const events = d.process(patch, taken.size ? { ...timed, taken } : timed)
+  for (const cc of events.taken ?? []) taken.add(cc)
   const notes: Hit[] = []
   const controls: Control[] = []
   const mostNotes = noteLimit(score)

@@ -1124,6 +1124,24 @@ for (const id of ['ribbonbend', 'foamcurve', 'windsock']) {
     }
   })
 }
+test('Foam Curve keeps its controller in the bars after a strike', () => {
+  const track = [
+    { at: 1, cc: 74, value: 122 },
+    { at: 15, cc: 74, value: 123 },
+    { at: 25, cc: 74, value: 124 },
+    { at: 26, cc: 3, value: 9 },
+    { at: 47, cc: 74, value: 125 },
+  ]
+  // The only strike is in the second of four bars.
+  const run = (extra, more = []) =>
+    live('foamcurve', extra, [hit(14, 2)], { bars: 4, length: 48, controls: [...more, ...track] }).controls
+  const left = controls => track.filter(c => controls.some(o => o.at === c.at && o.value === c.value)).map(c => c.at)
+  assert.deepEqual(left(run({ takeover: 1 })), [1, 26])
+  assert.deepEqual(left(run({ takeover: 0 })), track.map(c => c.at))
+  // It owns nothing after a strike that it had no room to answer.
+  const crowd = Array.from({ length: 1024 }, (_, i) => ({ at: 12 + i / 1024, cc: 5, value: i % 2 }))
+  assert.deepEqual(left(run({ takeover: 1 }, crowd)).filter(at => at >= 24), [25, 26, 47])
+})
 test('Foam Curve leaves the only writer alone when two sends have just one slot', () => {
   const controls = Array.from({ length: 1024 }, (_, i) => ({
     at: (i + 1) / 128,

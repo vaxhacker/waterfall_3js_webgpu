@@ -89,6 +89,8 @@ export interface Score {
   until?: number
   /** Notes from before these bars that still sound. `at` is negative. */
   held?: readonly Hit[]
+  /** Controllers that the device took over from the track in the bars before these. */
+  taken?: ReadonlySet<number>
 }
 /** A device handles 512 notes and 1024 controls a bar. A longer cycle gets the
  * same room in every bar, so its last bars never go silent. */
@@ -183,7 +185,15 @@ export interface Device {
   viewKey?: string
   dials: Dial[]
   presets: { name: string; patch: Patch }[]
-  process?: (patch: Patch, score: Score) => { notes: Hit[]; controls?: Control[] }
+  process?: (
+    patch: Patch,
+    score: Score,
+  ) => {
+    notes: Hit[]
+    controls?: Control[]
+    /** Controllers it took over from the track, which are its own in the next bars too. */
+    taken?: Iterable<number>
+  }
   /** Write the full stereo result into frame.left and frame.right. */
   render?: (patch: Patch, frame: AudioFrame) => void
   /** Bars until the device repeats itself. The song's cycle grows to hold them,
