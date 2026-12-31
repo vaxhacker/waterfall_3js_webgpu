@@ -847,7 +847,8 @@ export async function checkXXL(page, mobile) {
 async function checkMusicMapping(page) {
   await fillTracks(page)
   await openDevice(page,'steps')
-  const face = page.locator('px24-studio')
+  // The chain shows the PX of the selected track as well.
+  const face = deviceWindow(page).locator('px24-studio')
   await face.locator('step-values[label=Velocity]').waitFor()
   assert.equal(await face.locator('step-values:not([dials])').count(), 3)
   assert.equal(await face.getByRole('button', { name: /^(Bars|Dials)$/ }).count(), 0)
@@ -902,18 +903,30 @@ async function checkMusicMapping(page) {
   await openDevice(page,'steps')
   // Mapping exposes both dormant lanes without starting them.
   const lanes = face.locator('.matrix')
+  const reveal = async () => {
+    if (await lanes.isHidden()) await deviceWindow(page).getByRole('button', { name: /^Modulation ·/ }).click()
+    await lanes.waitFor()
+  }
   assert.ok(await lanes.isHidden())
-  await deviceWindow(page).filter({ has: face }).getByRole('button', { name: /^Modulation ·/ }).click()
-  await lanes.waitFor()
+  await reveal()
   assert.equal(await face.locator('.run').getAttribute('aria-pressed'), 'false')
   await map.click()
   await prompt.getByText('Mapping PX-24XXL lane A').waitFor()
+  // The window belongs to track 1, so another track may hold the control.
   await select(16)
+  await prompt.getByRole('button', { name: 'Cancel', exact: true }).click()
   await prompt.waitFor({ state: 'hidden' })
+  const turn = async n => {
+    await deviceWindow(page).getByRole('button', { name: /^Close PX-24XXL/ }).click()
+    await select(n)
+    await openDevice(page, 'steps')
+    await reveal()
+  }
+  await turn(16)
   await layer.check()
   assert.ok((await lane(16)).layered)
   assert.deepEqual(await lane(1), original)
-  await select(1)
+  await turn(1)
   assert.equal(await layer.isChecked(), false)
   await map.click()
   await page.getByRole('button', { name: 'Apps', exact: true }).click()

@@ -37,11 +37,11 @@ export class StepDetails extends LitElement {
   protected override willUpdate(changed: PropertyValues<this>) {
     if (changed.has('step')) this.growing.reset()
   }
-  private facts(rows: readonly [string, string][]) {
-    return html`<dl>${rows.filter(([, value]) => value).map(([name, value]) => html`<dt>${name}</dt><dd>${value}</dd>`)}</dl>`
+  private facts(rows: readonly [string, string][], short = false) {
+    return html`<dl ?data-short=${short}>${rows.filter(([, value]) => value).map(([name, value]) => html`<div><dt>${name}</dt><dd>${value}</dd></div>`)}</dl>`
   }
   protected override render() {
-    if (this.entry) return html`<header><h3>${this.entry.name}</h3></header>${this.facts(this.entry.facts)}`
+    if (this.entry) return html`<header><h3>${this.entry.name}</h3></header>${this.facts(this.entry.facts, true)}`
     const { history } = this
     const step = history.step(this.step)
     const words = step && stepWords(step)
