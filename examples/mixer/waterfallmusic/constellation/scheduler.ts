@@ -1,3 +1,4 @@
+import { prepareTake } from '@waterfallmusic/sdk/constellation/glaciermill'
 import { devices, outputChannel, type Rack, type Slot } from '@waterfallmusic/sdk/constellation/bank'
 import {
   createRack,
@@ -167,6 +168,22 @@ function clockOf(song: MusicProject, timing: PerformanceClock) {
   }
 }
 
+// A clock restart closes the old rack before opening the new one. Only
+// pick up keys that were still down. Power or a new channel can have let
+// go of a key even while its gate in the score is still open.
+const heldOnRestart = new WeakMap<MusicProject, Set<number>>()
+
+/** A clock change can open a new rack partway through a key. Read the
+ * elapsed seconds on the new clock, including swing and the lap offset.
+ * Use the same gate as the MIDI wire and never double a new attack. */
+function pickup(score: Score, start: number, base: number, held: Set<number> | undefined) {
+  return ({ at, duration, note }: Attack) => {
+    if (!duration || (held && !held.has(note))) return
+    const age = start - base - score.stepTime(at)
+    if (age > 1e-9 && age < duration - 1e-9) return { time: start, duration: duration - age, age }
+  }
+}
+
 /** One piece of slow work may always start. Another one may until `ms` are over. */
 function allow(ms: number): Allowance {
   const until = performance.now() + ms
@@ -196,7 +213,8 @@ export function prepareRack(
   const rack: Rack = {}
   for (const [id, slot] of Object.entries(song.constellation ?? {}))
     if (slot?.on && (!slot.channel || score.channelAudible(slot.channel))) rack[id] = slot
-  if (!Object.entries(rack).some(([id, slot]) => slot?.channel && devices[id]!.prepare)) return
+  const take = rack.glaciermill && prepareTake(song.scene, rack.glaciermill.patch)
+  if (!Object.entries(rack).some(([id, slot]) => slot?.channel && devices[id]!.prepare)) return take
   const timing = { origin: 0, loop }
   const { at, pulse } = clockOf(song, timing)
   const notes = readScore(score, offset, soundingLap(timing, score, offset).id)
@@ -210,10 +228,11 @@ export function prepareRack(
     return true
   }
   const until = performance.now() + 1000
-  if (work()) return
+  if (work()) return take
   return (async () => {
     do await new Promise(resolve => setTimeout(resolve))
     while (going() && performance.now() < until && !work())
+    await take
   })()
 }
 
@@ -232,6 +251,9 @@ export function startRack(
   lookahead = 0.08,
 ) {
   const score = song.sequence
+  const tempo = score.tempo
+  const held = song.constellation?.glaciermill?.channel ? heldOnRestart.get(song) : undefined
+  if (held) heldOnRestart.delete(song)
   const timing = { origin, loop }
   const readers = new Map<string, Reader>()
   // One host shares modulation and sensing across all its output groups.
@@ -349,6 +371,7 @@ export function startRack(
       }
     },
     ownerOf,
+    song.scene,
   )
 
   function route() {
@@ -385,6 +408,8 @@ export function startRack(
     if (closed) return
     closed = true
     song.removeEventListener('midi-track-removed', removed)
+    if (tempo !== score.tempo && song.constellation?.glaciermill?.channel)
+      heldOnRestart.set(song, host.heldKeys('glaciermill'))
     host.stop()
     for (const { port, gate } of outputs.values()) {
       if (port !== gate) port.disconnect()
@@ -472,9 +497,17 @@ export function startRack(
     const until = Math.min(end, now + lookahead)
     const pulse = (count: number): Pulse => {
       const played = pulseAt(count, notes)
+      if (count === beat && clock === start && start > sounding.base && active.glaciermill?.channel)
+        played.pickup = pickup(score, start, sounding.base, held)
       return { ...played, from: Math.max(played.from ?? played.time, clock), to: end }
     }
-    host.update(active, position, root, score.tempo, grid)
+    const positionAt = active.glaciermill?.channel
+      ? (time: number) => {
+          const lap = soundingLap(timing, score, time)
+          return { position: at(time).position, notes: notes?.lap(lap.lap, lap.id) }
+        }
+      : undefined
+    host.update(active, position, root, score.tempo, grid, positionAt)
     route()
     // Glacier Mill renders each grain when its pulse is booked.
     if ('startRendering' in ctx && !next && !ready) {

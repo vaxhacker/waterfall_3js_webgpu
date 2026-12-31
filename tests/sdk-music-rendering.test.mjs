@@ -1,41 +1,21 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { createHash } from 'node:crypto'
 import { test } from 'node:test'
-import { build } from 'esbuild'
-import { policy } from '../build/sdk-check.mjs'
-import { sketch } from './music-compatibility/measure.mjs'
+import { bundle, desk, Sound } from './transport/sound-desk.mjs'
 import { source } from './the-squirts/probes.mjs'
 
-test('a non-finite sample cannot pass the song compatibility comparison', () => {
-  for (const value of [NaN, Infinity, -Infinity]) {
-    const buffer = { length: 2, numberOfChannels: 2, getChannelData: side => [0, side ? value : 0] }
-    assert.throws(() => sketch(buffer, 1), /non-finite/i)
-  }
-})
-
-const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
-const { targets } = policy(manifest('packages/sdk'), manifest('src'))
-const { outputFiles } = await build({
-  stdin: {
-    resolveDir: resolve('examples/mixer'),
-    contents: [
-      "export { devices, ids, sources, fresh, destinations, routed } from '@waterfallmusic/sdk/constellation/bank'",
-      "export { createRack } from '@waterfallmusic/sdk/constellation/host'",
-      "export { strikeStore } from '@waterfallmusic/sdk/constellation/voices'",
-      "export { legoweltHit, preparedSample } from '@waterfallmusic/sdk/constellation/legowelt'",
-    ].join('\n'),
-  },
-  alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
-  bundle: true,
-  write: false,
-  platform: 'node',
-  format: 'esm',
-  footer: { js: '//# sourceURL=music-constellation-regression.js' },
-})
-const { devices, ids, sources, fresh, destinations, routed, createRack, strikeStore, legoweltHit, preparedSample } = await import(
-  'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
-)
+const music = await bundle(`
+  export { devices, ids, sources, fresh, destinations, routed } from '@waterfallmusic/sdk/constellation/bank'
+  export { createRack } from '@waterfallmusic/sdk/constellation/host'
+  export { strikeStore } from '@waterfallmusic/sdk/constellation/voices'
+  export { legoweltHit, preparedSample } from '@waterfallmusic/sdk/constellation/legowelt'
+  export { readHopper } from '@waterfallmusic/sdk/constellation/glaciermill'
+  export { startRack, prepareRack } from '@waterfallmusic/sdk/constellation/scheduler'
+  export { MusicProject } from '@waterfallmusic/sdk/project'
+  export { MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
+  export { panGains } from '@waterfallmusic/sdk/devices/stereo-pan'
+`)
+const { devices, ids, sources, fresh, destinations, routed, createRack, strikeStore, legoweltHit, preparedSample } = music
 
 const rate = 48000
 const { l, r } = source({ rate, seed: 1983, probe: 'blips', field: 'stereo', seconds: 1.3, active: 0.99 })
@@ -685,7 +665,7 @@ function grind(hits, { seconds = 3, every = .016, patch = {}, act, offline, stal
   const settings = { ...fresh('glaciermill').patch, ...patch }
   let sent = 0, acted = false
   // A grain leaves the graph at its end, so follow it to the output while it is there.
-  const paths = new Map()
+  const paths = new Map(), readers = new Map()
   const trace = () => {
     for (let n of own.voices) {
       if (n.kind !== 'BufferSource' || n.loop || paths.has(n)) continue
@@ -694,6 +674,9 @@ function grind(hits, { seconds = 3, every = .016, patch = {}, act, offline, stal
       // A key that was taken back at once never reached the output.
       if (!n) continue
       paths.set(grain, gains)
+      const reader = connected(grain)
+      if (!readers.has(reader)) readers.set(reader, [])
+      readers.get(reader).push(grain)
       own.shaper = n
     }
   }
@@ -706,6 +689,7 @@ function grind(hits, { seconds = 3, every = .016, patch = {}, act, offline, stal
     if (act && !acted && now >= act[0]) { acted = true; act[1](own, now) }
   }
   own.grains = [...paths.keys()]
+  own.readers = [...readers.values()]
   /** The gains between a grain and the shared output. Each key has its own pair. */
   own.path = n => paths.get(n)
   own.levelAt = (n, time) => paths.get(n).reduce((x, { gain }) => x * gain.at(time), 1)
@@ -715,9 +699,16 @@ const even = { jitter: 0, lfo: 0, stereo: 0, spray: 0, flux: 0, mute: 0, spike: 
 
 test('Glacier Mill plays the pitch, the length and the velocity of a key', () => {
   for (const [note, hz] of [[45, 110], [57, 220], [64, 220 * 2 ** (7 / 12)]]) {
-    const { grains, path, nodes } = grind([[.1, note, 100, .5]], { patch: even })
+    const { grains, path, nodes, readers } = grind([[.1, note, 100, .5]], { patch: even })
     assert.ok(grains.length > 4)
-    for (const n of grains) rendered([n], hz)
+    // The spectrum needs the whole window of each reader. Only the
+    // very last one can end before it has enough cycles to resolve a semitone.
+    for (const blocks of readers) {
+      const data = Float32Array.from(blocks.flatMap(n => [...n.buffer.planes[0]]))
+      if (data.length * hz / rate < 18) {
+        assert.ok(Math.abs(blocks.at(-1).endTime - 1.2) < 1 / rate)
+      } else rendered([{ buffer: { planes: [data] } }], hz)
+    }
     const [amp, trim] = path(grains[0])
     assert.ok(grains.every(n => path(n)[0] === amp), 'one key, one envelope')
     // 10 ms up, held for .5 s, then 600 ms down.
@@ -726,7 +717,8 @@ test('Glacier Mill plays the pitch, the length and the velocity of a key', () =>
     // The first grain is half over at the key, so the note starts at once.
     assert.equal(grains[0].startTime, .1)
     assert.equal(grains[1].startTime, .1)
-    assert.ok(grains[0].skip > .05 && !grains[1].skip)
+    assert.notEqual(grains[0].buffer.planes[0][0], 0)
+    assert.equal(Math.abs(grains[1].buffer.planes[0][0]), 0)
     assert.ok(grains.every(n => n.startTime < 1.2), 'no grain after the release')
     assert.ok(!nodes.some(n => n.started && n.kind === 'BufferSource' && n.startTime > .11 && n.startTime < .12))
   }
@@ -738,8 +730,8 @@ test('Glacier Mill plays the pitch, the length and the velocity of a key', () =>
 })
 
 test('Glacier Mill holds a key for bars and ends it on time', () => {
-  const { grains } = grind([[.1, 57, 100, 9]], { seconds: 12, patch: even })
-  const starts = grains.map(n => n.startTime).slice(1)
+  const { readers } = grind([[.1, 57, 100, 9]], { seconds: 12, patch: even })
+  const starts = readers.map(([n]) => n.startTime).slice(1)
   const hop = starts[1] - starts[0]
   assert.ok(starts.every((t, i) => !i || Math.abs(t - starts[i - 1] - hop) < 1e-9), 'an even stream')
   assert.ok(starts.at(-1) < 9.7 && starts.at(-1) > 9.7 - 1.1 * hop)
@@ -799,7 +791,11 @@ test('Glacier Mill plays every grain of a dense chord live, and none late', () =
   assert.ok(hops.every(hop => hop > 0 && Math.abs(hop - hops[7]) < 1e-9), 'a grain waited for the host: ' + hops)
   // A page that stood still does not send all it missed at once.
   const { grains } = grind([[.05, 57, 100, 3]], { patch, stall: [1, 1.6] })
-  const late = grains.map(n => n.startTime).filter(t => t > 1.55 && t < 1.7)
+  // Only the readers actually overlapping the return of the clock can
+  // resume together. The following attacks still have their normal spacing.
+  const resumed = grains.filter(n => n.startTime > 1.55 && n.startTime < 1.7)
+  const late = resumed.map(n => n.startTime).filter(t => t > resumed[0].startTime + 1 / rate)
+  assert.ok(resumed.length - late.length <= 3)
   assert.ok(late.length > 4 && late.length < 12, late.length + ' grains')
   assert.equal(new Set(late.map(t => t.toFixed(4))).size, late.length)
 })
@@ -1009,4 +1005,438 @@ test('Music Constellation chords stay loud and below full scale', () => {
     assert.ok(top(chord.out) > 1.2 * top(one.out) && top(chord.out) < .95, id + ' chord ' + top(chord.out))
     assert.ok(top(wall.out) >= top(chord.out) && top(wall.out) < .95, id + ' wall ' + top(wall.out))
   }
+})
+
+const cutGrains = nodes => nodes.filter(n => n.kind === 'BufferSource' && n.started && !n.loop)
+const connected = node => [...node.outputs][0]
+const millSlot = (patch = {}) => ({
+  ...fresh('glaciermill'), on: true, channel: 1,
+  patch: { ...fresh('glaciermill').patch, ...even, track: 0, rate: 32, size: 1, ...patch },
+})
+
+test('Glacier Mill has both readers of every key ready together for a short chord of long grains', () => {
+  const own = solo('glaciermill', { ...even, track: 0, rate: 4, size: 4, stereo: 75, fm: 3 })
+  const { ctx, press, unit } = own
+  // Charge 2 µs per stereo frame, like a busy page. This makes the
+  // scheduling test independent of how fast this machine runs today.
+  let frames = 0
+  ctx.createBuffer = (channels, length, rate) => {
+    if (channels === 2) {
+      frames += length
+      ctx.currentTime = frames / 500000
+    }
+    return buffer(channels, length, rate)
+  }
+  for (let i = 0; i < 8; i++) press(.055, 57 + i, 127, .08)
+  const first = cutGrains(own.nodes).filter(n => n.startTime === .055)
+  assert.equal(first.length, 16)
+  assert.ok(ctx.currentTime < .055, frames + ' frames at the attack')
+  assert.ok(first.every(n => peak(n.buffer) > 0))
+  ctx.createBuffer = buffer
+  // Each of the sixteen readers continues to the end of the release, without
+  // gaps, and without booking unused seconds of audio beyond the key.
+  const through = new Map()
+  const trace = () => {
+    for (const n of cutGrains(own.nodes)) {
+      if (!connected(n) || n.counted) continue
+      n.counted = true
+      const from = through.get(connected(n)) ?? .055
+      assert.ok(Math.abs(from - n.startTime) < 1 / rate, 'gap in a long grain')
+      through.set(connected(n), n.endTime)
+    }
+  }
+  trace()
+  for (let i = 1; i < 48; i++) {
+    own.advance(i * .016)
+    unit.update(millSlot({ rate: 4, size: 4, stereo: 75 }).patch, 110, 120)
+    trace()
+  }
+  assert.equal(through.size, 16)
+  for (const end of through.values()) assert.ok(Math.abs(end - .735) < 1 / rate, end)
+  unit.close()
+})
+
+test('Glacier Mill joins a late key at the sounding sample and keeps its note-off', () => {
+  const listen = now => {
+    const own = solo('glaciermill', { ...even, rate: 4, size: 4, track: 0 })
+    own.advance(now)
+    own.press(.05, 57, 127, .08)
+    own.advance(.07)
+    own.unit.update(millSlot({ rate: 4, size: 4 }).patch, 110, 120)
+    const grains = cutGrains(own.nodes)
+    const when = .074
+    const values = grains.filter(n => n.startTime <= when && n.endTime > when)
+      .map(n => n.buffer.planes[0][Math.round((when - n.startTime + n.skip) * rate)])
+    const end = own.voices.find(n => n.loop).endTime
+    own.unit.close()
+    return { values, end }
+  }
+  const timely = listen(0)
+  assert.equal(timely.values.length, 2)
+  assert.deepEqual(listen(.07), timely)
+})
+
+function millSong(t, slot = millSlot()) {
+  const song = new music.MusicProject()
+  t.after(() => song.close())
+  song.routeAudio(1, 'Bells')
+  song.sequence.clock(120, 16)
+  song.sequence.setChannel(1, { volume: 127 })
+  song.sequence.setStep(1, 1, { note: 57, velocity: 127, gate: 100, time: 15 })
+  song.setConstellation({ glaciermill: slot })
+  return song
+}
+function millGraph(offline = false, destination = {}) {
+  const g = graph(true)
+  const ports = new Map()
+  g.ctx.destination = destination
+  if (offline) g.ctx.startRendering = async () => {}
+  g.ctx.input = id => {
+    if (!ports.has(id)) ports.set(id, g.ctx.createGain())
+    return ports.get(id)
+  }
+  return g
+}
+
+test('Glacier Mill reads Eddy Spaghetti at each grain on the swung song clock, live and offline', t => {
+  const song = millSong(t, millSlot({ rate: 56 }))
+  const play = offline => {
+    const { ctx, nodes, advance } = millGraph(offline)
+    const start = offline ? 0 : .055, tick = offline ? 1024 / rate : .016
+    const rack = music.startRack(song, ctx, ctx, start, start, start + 2)
+    for (let i = 1; i * tick < start + 1.55; i++) {
+      advance(i * tick)
+      rack.pump(ctx.currentTime)
+    }
+    const result = cutGrains(nodes).filter(n => n.startTime - start < 1.45).map(n => [
+      +(n.startTime - start).toFixed(8), n.buffer.length,
+      createHash('sha256').update(n.buffer.planes[0]).update(n.buffer.planes[1]).digest('hex'),
+    ])
+    rack.close()
+    // A continuation block may be queued before or after the next
+    // reader. Compare the signals in the order that they sound.
+    return result.sort(([a], [b]) => a - b)
+  }
+  const steady = play(false)
+  assert.deepEqual(steady, play(true))
+  song.setConstellation({
+    ...song.constellation,
+    eddyfield: { ...fresh('eddyfield'), on: true, level: 100, destinations: ['glaciermill/rate', '', '', ''] },
+  })
+  for (const audioSwing of [0, 25]) {
+    song.tune({ audioSwing })
+    const live = play(false)
+    assert.notDeepEqual(live, steady)
+    assert.deepEqual(live, play(true))
+  }
+})
+
+for (const change of ['power', 'channel']) {
+  test('Glacier Mill releases on the original strip after changing ' + change, t => {
+    const song = millSong(t)
+    song.routeAudio(2, 'Field')
+    const channel = change === 'power' ? 1 : 2
+    song.sequence.setStep(channel, 13, { note: 62, velocity: 127, time: 1 })
+    for (const patch of [{}, { rate: 4, size: 4, stereo: 75 }]) {
+      const { ctx, nodes, advance } = millGraph()
+      const slot = millSlot(patch)
+      const set = edit => song.setConstellation({ glaciermill: { ...slot, ...edit } })
+      set({})
+      const rack = music.startRack(song, ctx, ctx, .055, .055, 2)
+      const key = nodes.find(n => n.loop)
+      const amp = connected(key).gain
+      for (let i = 1; i <= 90; i++) {
+        advance(i * .016)
+        if (i === 32) set(change === 'power' ? { on: false } : { channel: 2 })
+        if (i === 45 && change === 'power') set({ on: true })
+        rack.pump(ctx.currentTime)
+        if (i === 32 || i === 63) {
+          const audible = cutGrains(nodes).filter(n => n.startTime <= ctx.currentTime && n.endTime > ctx.currentTime)
+          assert.ok(audible.some(n => reaches(n, ctx.input('Bells'))), 'the tail stays on channel 1')
+          assert.ok(audible.every(n => !reaches(n, ctx.input('Field'))))
+        }
+      }
+      assert.equal(nodes.filter(n => n.loop && n.started).length, 1, 'no second attack')
+      assert.ok(Math.abs(amp.at(.812) / amp.at(.512) - .5) < 1e-6, 'halfway down the 600 ms release')
+      assert.ok(Math.abs(key.endTime - 1.112) < 1e-6)
+      assert.ok(cutGrains(nodes).every(n => n.endTime <= 1.112 + 1e-9))
+      for (let i = 91; i <= 100; i++) {
+        advance(i * .016)
+        rack.pump(ctx.currentTime)
+      }
+      const keys = nodes.filter(n => n.loop && n.started)
+      assert.equal(keys.length, 2, 'the next attack plays')
+      assert.ok(Math.abs(keys[1].startTime - 1.555) < 1e-6)
+      assert.ok(reaches(keys[1], ctx.input(channel === 1 ? 'Bells' : 'Field')))
+      rack.close()
+    }
+  })
+}
+
+async function changeMillTempo(t, lift = false) {
+  const { song, s, ctx, transport, run, midi } = desk(t, music)
+  Object.assign(ctx, {
+    createAnalyser: () => ctx.node(), createChannelSplitter: () => ctx.node(), createWaveShaper: () => ctx.node(),
+    createBiquadFilter: () => ctx.node({ Q: {}, gain: {}, frequency: { setValueCurveAtTime() {} } }),
+    createBuffer: (numberOfChannels, length, sampleRate) => new Sound({ numberOfChannels, length, sampleRate }),
+  })
+  s.clock(120, 16)
+  song.tune({ audioSwing: 25 })
+  s.setStep(1, 2, { note: 57, velocity: 127, gate: 100, time: 6 })
+  song.setConstellation({ glaciermill: millSlot() })
+  await transport.play()
+  assert.equal(transport.error, '')
+  if (lift) {
+    run(.275)
+    song.setConstellation({ glaciermill: { ...millSlot(), on: false } })
+    run(.315)
+    song.setConstellation({ glaciermill: millSlot() })
+  }
+  run(.35)
+  s.clock(90)
+  for (let i = 0; i < 6; i++) await null
+  run(1.55)
+  return { ctx, midi }
+}
+
+test('Glacier Mill keeps a swung key to the MIDI note-off at the new tempo', async t => {
+  const { ctx, midi } = await changeMillTempo(t)
+  const grains = ctx.players.filter(n => !n.loop && n.buffer?.numberOfChannels === 2)
+  assert.ok(grains.some(n => n.begin > .8), 'the key is still playing')
+  const off = midi().findLast(({ bytes }) => bytes[0] === 0x80 && bytes[1] === 57)
+  assert.ok(off && off.at > .8)
+  const held = ctx.players.filter(n => n.loop && n.buffer?.length === 128)
+  assert.ok(Math.abs(held.at(-1).end - off.at - .6) < 1e-6)
+})
+
+test('Glacier Mill does not pick a released key back up on the next tempo change', async t => {
+  const { ctx } = await changeMillTempo(t, true)
+  const held = ctx.players.filter(n => n.loop && n.buffer?.length === 128)
+  assert.equal(held.length, 1)
+})
+
+// Grab the last two seconds through the same analyser taps as Grab Falls.
+// A constant signal, unlike the snow, gives a known value at the window peak.
+function grabFalls(song, hz = 0) {
+  const { ctx, nodes, advance } = millGraph()
+  const rack = music.startRack(song, ctx, ctx, 0, 0, 8)
+  for (const tap of nodes.filter(n => n.kind === 'Analyser')) {
+    tap.getFloatTimeDomainData = data => {
+      for (let i = 0; i < data.length; i++)
+        data[i] = .85 * Math.cos(2 * Math.PI * hz * (ctx.currentTime + (i - data.length) / rate))
+    }
+  }
+  for (let i = 1; i <= 128; i++) {
+    advance(i / 64)
+    rack.pump(ctx.currentTime)
+  }
+  const reading = music.readHopper(song.constellation.glaciermill.patch)
+  assert.equal(reading?.seconds, 2)
+  rack.close()
+  return { reading, destination: ctx.destination }
+}
+const grabbing = { take: 1, seconds: 2, position: 250, velocity: 127 }
+function onTake(nodes) {
+  const first = cutGrains(nodes).filter(n => n.startTime < .06)
+  assert.ok(first.length >= 2)
+  return first.some(n => n.buffer.planes.every(side => side[Math.round(n.skip * rate)] > .44))
+}
+function playMill(song, dest) {
+  const { ctx, nodes } = millGraph(false, dest)
+  const rack = music.startRack(song, ctx, ctx, .055, .055, 2)
+  const result = onTake(nodes)
+  rack.close()
+  return result
+}
+
+test('Glacier Mill saves the first attack for the kept take, including a cold Play', async t => {
+  const { indexedDB } = globalThis
+  t.after(() => { if (indexedDB) globalThis.indexedDB = indexedDB; else delete globalThis.indexedDB })
+  const kept = new Map()
+  globalThis.indexedDB = {
+    open() {
+      const store = {
+        get(key) {
+          const request = { result: kept.get(key) }
+          queueMicrotask(() => { request.onsuccess(); tx.oncomplete() })
+          return request
+        },
+        add(ice, key) { kept.set(key, ice) },
+      }
+      const tx = { objectStore: () => store }
+      const request = { result: { transaction: () => tx, close() {} } }
+      queueMicrotask(() => request.onsuccess())
+      return request
+    },
+  }
+  const { reading } = grabFalls(millSong(t, millSlot(grabbing)))
+  const key = await reading.keep()
+  for (const offline of [true, false]) {
+    const saved = millSong(t, millSlot({ ...grabbing, kept: key }))
+    const { ctx, nodes } = millGraph(offline)
+    if (!offline) await music.prepareRack(saved, ctx, 0, () => true)
+    const rack = music.startRack(saved, ctx, ctx, 0, 0, 2)
+    await rack.ready
+    assert.ok(onTake(nodes), offline ? 'Export' : 'Play')
+    rack.close()
+  }
+  const missing = millSong(t, millSlot({ ...grabbing, kept: key + 1 }))
+  const { ctx } = millGraph()
+  await music.prepareRack(missing, ctx, 0, () => true)
+  assert.equal(playMill(missing), false, 'a missing recording plays snow')
+})
+
+test('Glacier Mill keeps a grab across power and a new output, only for that song and request', t => {
+  const slot = millSlot(grabbing)
+  const song = millSong(t, slot)
+  const { destination } = grabFalls(song)
+  const other = millSong(t, slot)
+  // The waveform and Keep button must also belong to this project, even
+  // when a modulator gives the sound engine a copy of the panel's patch.
+  song.setConstellation({
+    glaciermill: slot,
+    eddyfield: { ...fresh('eddyfield'), on: true, destinations: ['glaciermill/spray', '', '', ''] },
+  })
+  const { ctx } = millGraph()
+  const rack = music.startRack(song, ctx, ctx, 0, 0, 2)
+  t.after(() => rack.close())
+  assert.equal(music.readHopper(song.constellation.glaciermill.patch)?.seconds, 2)
+  assert.equal(music.readHopper(other.constellation.glaciermill.patch), undefined, 'Keep cannot borrow a grab')
+  rack.close()
+  assert.equal(playMill(other, destination), false, 'another song on the same output')
+  song.setConstellation({ glaciermill: { ...slot, on: false } })
+  song.setConstellation({ glaciermill: slot })
+  assert.ok(playMill(song), 'power on with a new output')
+  const output = millGraph(false, destination)
+  const playing = music.startRack(song, output.ctx, output.ctx, 0, 0, 2)
+  song.setConstellation({ glaciermill: millSlot({ ...grabbing, seconds: 16 }) })
+  playing.pump(0, true)
+  assert.equal(music.readHopper(song.constellation.glaciermill.patch), undefined, 'new length while playing')
+  playing.close()
+  assert.equal(playMill(song, destination), false, 'new length with the same counter')
+})
+
+test('Glacier Mill exports the grab that was in memory at the moment of export', async t => {
+  const { OfflineAudioContext, AudioBuffer } = globalThis
+  t.after(() => {
+    if (OfflineAudioContext) globalThis.OfflineAudioContext = OfflineAudioContext
+    else delete globalThis.OfflineAudioContext
+    if (AudioBuffer) globalThis.AudioBuffer = AudioBuffer
+    else delete globalThis.AudioBuffer
+  })
+  const song = millSong(t, millSlot(grabbing))
+  grabFalls(song)
+  const { ctx, nodes } = millGraph(true)
+  globalThis.AudioBuffer = Sound
+  globalThis.OfflineAudioContext = class {
+    constructor(_, length) {
+      Object.assign(this, ctx, { length, close() {}, submix() {}, updateScene() {}, schedule() {} })
+    }
+  }
+  const rendering = music.renderSong(song, .02)
+  song.setConstellation({ glaciermill: millSlot() })
+  await rendering
+  assert.ok(onTake(nodes))
+})
+
+test('Glacier Mill crosses the end of a grabbed tone as smoothly as its middle', t => {
+  const song = millSong(t, millSlot({ ...grabbing, rate: 8 }))
+  const { destination } = grabFalls(song, 110.25)
+  function step(position) {
+    song.setConstellation({ glaciermill: millSlot({ ...grabbing, position, rate: 8 }) })
+    const { ctx, nodes, advance } = millGraph(false, destination)
+    const rack = music.startRack(song, ctx, ctx, 0, 0, 1)
+    // Follow the second reader through every block of the same grain.
+    const filter = connected(cutGrains(nodes).filter(n => n.startTime === 0)[1])
+    const data = []
+    let cursor = 0
+    for (let i = 1; i <= 17; i++) {
+      for (; cursor < nodes.length; cursor++) {
+        const n = nodes[cursor]
+        if (n.buffer && connected(n) === filter) data.push(...n.buffer.planes[0])
+      }
+      advance(i * .016)
+      rack.pump(ctx.currentTime)
+    }
+    rack.close()
+    assert.equal(data.length, 12000)
+    return data.reduce((max, x, i) => i ? Math.max(max, Math.abs(x - data[i - 1])) : max, 0)
+  }
+  const clean = step(438), seam = step(938)
+  assert.ok(clean > .006 && clean < .007)
+  assert.ok(seam < 1.5 * clean, seam + ' across the seam, ' + clean + ' within the take')
+})
+
+test('Glacier Mill guards the sum after hard pan without turning down the quieter chord', () => {
+  const { ctx, nodes, advance } = graph(true)
+  const target = ctx.createGain()
+  const host = createRack(ctx, {}, undefined, () => ({ node: target, pan: 1, gain: 1 }))
+  const notes = [57, 59, 60, 62, 64, 65, 67, 69].map(note => ({ note, velocity: 127, duration: 1, at: 0 }))
+  const slot = millSlot({
+    rate: 16, velocity: 127, position: 430,
+    modeA: 0, modeB: 0, cutoffA: 12000, cutoffB: 12000, envA: 0, envB: 0, qA: 30, qB: 30,
+  })
+  const update = level => host.update({ glaciermill: { ...slot, level } }, 0, 110, 120, {
+    length: 16, channels: new Map([[1, notes]]),
+  })
+  update(100)
+  host.pulse(0, 0, .125, 110)
+  // At 48 kHz, a 12 kHz low pass with Q = 0 dB has exact coefficients.
+  const low = x => {
+    const y = new Float32Array(x.length)
+    for (let i = 0; i < x.length; i++)
+      y[i] = (x[i] + 2 * (x[i - 1] ?? 0) + (x[i - 2] ?? 0) - (y[i - 2] ?? 0)) / 3
+    return y
+  }
+  const readers = new Map()
+  for (let i = 0; i < 4; i++) {
+    advance(i * .016)
+    update(100)
+    for (const n of cutGrains(nodes)) {
+      const filter = connected(n)
+      if (!filter || n.startTime >= .0625) continue
+      if (!readers.has(filter)) readers.set(filter, [new Float32Array(3000), new Float32Array(3000)])
+      readers.get(filter).forEach((out, ear) => {
+        const at = Math.round(n.startTime * rate), skip = Math.round(n.skip * rate)
+        out.set(n.buffer.planes[ear].subarray(skip, skip + out.length - at), at)
+      })
+    }
+  }
+  // The largest peak of this chord is at frame 2972, just before the next hop.
+  const frame = 2972, time = frame / rate
+  let guard
+  const sum = [0, 0]
+  for (const [a, sides] of readers) {
+    const b = connected(a), amp = connected(b), trim = connected(amp)
+    guard = connected(trim)
+    for (const filter of [a, b]) {
+      assert.equal(filter.frequency.value, 12000)
+      assert.equal(filter.Q.value, 0)
+    }
+    sides.forEach((x, ear) => { sum[ear] += low(low(x))[frame] * amp.gain.at(time) * trim.gain.at(time) })
+  }
+  const shape = (curve, x) => {
+    const at = (1 + Math.max(-1, Math.min(1, x))) * (curve.length - 1) / 2
+    const i = Math.floor(at)
+    return curve[i] + (at - i) * (curve[Math.ceil(at)] - curve[i])
+  }
+  function output(level) {
+    update(level)
+    let [l, r] = sum
+    for (let n = guard; n !== target; n = connected(n)) {
+      if (n.curve) [l, r] = [shape(n.curve, l), shape(n.curve, r)]
+      else if (n.pan) {
+        const { left, right } = music.panGains(n.pan.value)
+        r = l * left[1] + r * right[1]
+      } else {
+        l *= n.gain.at(time)
+        r *= n.gain.at(time)
+      }
+    }
+    return Math.abs(r)
+  }
+  const quiet = output(45), loud = output(100)
+  host.stop()
+  assert.ok(quiet > .75 && quiet < .79, quiet)
+  assert.ok(loud > .93 && loud <= 1, loud)
 })

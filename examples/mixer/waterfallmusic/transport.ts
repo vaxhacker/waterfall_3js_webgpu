@@ -1,3 +1,4 @@
+import { copyGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
 import { prepareRack, startRack } from '@waterfallmusic/sdk/constellation/scheduler'
 import { renderDevices, renderLaps, type Lap, type RenderedPart } from '@waterfallmusic/sdk/devices/audio'
 import { MidiOutput, type MidiClock } from '@waterfallmusic/sdk/midi-output'
@@ -1238,6 +1239,7 @@ function snapshot(project: MusicProject) {
   const { sequence, receiver } = song
   const data = project.describe()
   song.constellation = structuredClone(data.constellation)
+  if (song.constellation.glaciermill?.patch.take) copyGrab(project.scene, song.scene)
   song.placements.restore(data.devices)
   song.restoreReturns(project.returnLanes)
   // Freeze the monitor choices once for both the mixer and the rack's feedback checks.
