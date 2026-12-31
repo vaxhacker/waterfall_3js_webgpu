@@ -48,6 +48,8 @@ export interface PanelTransport {
   /** The host may report a muted or unavailable signal path. */
   alert?: string
   editor?: boolean
+  /** A titlebar around the panel shows the power and the presets. */
+  titled?: boolean
 }
 
 /** Render in a dedicated shadow root with deviceStyles. Supply the returned
@@ -162,6 +164,7 @@ const panel = directive(
         change: tune,
         alert: slot.on && !slot.level ? 'Level zero' : (transport.alert ?? ''),
         toggle: () => this.edit({ on: !slot.on }),
+        titled: transport.titled,
         level: { dial: levelDial(spec), value: slot.level, change: level => this.edit({ level }) },
         art: faces[id]!({
           patch,

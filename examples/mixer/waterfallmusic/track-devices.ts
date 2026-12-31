@@ -17,6 +17,7 @@ import {
 } from '@waterfallmusic/sdk/device-tags'
 import { defaultsFor, deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'
 import { generators } from '@waterfallmusic/sdk/generators/bank'
+import { guitarPower } from '@waterfallmusic/sdk/guitar/devices'
 import { isBasic, midiDevices, type BasicDevice } from '@waterfallmusic/sdk/midi-effects'
 import { channelNumbers, patternSlots, type NotePattern } from '@waterfallmusic/sdk/sequence'
 import {
@@ -376,24 +377,27 @@ const kept = (patch: object, keys: readonly string[]): DevicePatch => {
 
 type Factory<P extends DevicePatch = Patch> = DeviceSettings<P>['factory']
 const factories = new Map<string, Factory<DevicePatch>>()
-/** Some banks take a while to resolve. Each is read once, when somebody asks. */
+/** Some banks take a while to resolve. Each is read once, when somebody asks.
+ * `place` is what `initial` depends on besides the kind of device. */
 function settingsOf<P extends DevicePatch>(
   { key }: CatalogEntry,
   read: () => P,
   write: (patch: P) => void,
   initial: () => P,
   presets: () => Factory<P>,
+  place = '',
 ): DeviceSettings<P> {
+  const id = key + '@' + place
   return {
     read,
     write,
     get factory() {
-      let list = factories.get(key) as Factory<P> | undefined
+      let list = factories.get(id) as Factory<P> | undefined
       if (!list) {
         const named = presets()
         const plain = named.some(({ name }) => name.toLowerCase() === 'default')
         list = plain ? named : [{ name: 'Default', patch: initial() }, ...named]
-        factories.set(key, list)
+        factories.set(id, list)
       }
       return list
     },
@@ -448,23 +452,32 @@ function chainSettings({ sequence }: MusicProject, channel: number, id: string):
     () => ({ ...initial, ...sequence.chain(channel).patches?.[id] }),
     patch => sequence.editChain(channel, { configure: id, patch }),
     () => initial,
-    () => device.presets.map(({ name, patch }) => ({ name, patch: patchFor(device, patch) })),
+    // A guitar program leaves out the mix and the stereo routing, so they stay as they are.
+    () =>
+      device.presets.map(({ name, patch }) => ({
+        name,
+        patch: guitarPower(id) ? patch : patchFor(device, patch),
+      })),
   )
 }
 
 function generatorSettings({ sequence }: MusicProject, lane: number, id: string): DeviceSettings {
   const spec = generators[id]!
-  const initial = deviceDefaults(spec)
-  const read = () => ({ ...initial, ...sequence.generator(lane).patches[id] })
+  const { sound = spec.dials.map(({ key }) => key), load } = spec
+  const defaults = deviceDefaults(spec)
+  const stored = () => ({ ...defaults, ...sequence.generator(lane).patches[id] })
   return settingsOf(
     entries.get(generatorKey(id))!,
-    read,
-    patch => {
+    () => own(stored(), sound),
+    values => {
       const state = sequence.generator(lane)
-      sequence.setGenerator(lane, { ...state, patches: { ...state.patches, [id]: { ...read(), ...patch } } })
+      const now = stored()
+      const patch = own(values, sound)
+      const next = { ...now, ...(load?.(now, patch) ?? patch) }
+      sequence.setGenerator(lane, { ...state, patches: { ...state.patches, [id]: next } })
     },
-    () => initial,
-    programs(spec),
+    () => own(defaults, sound),
+    programs(spec, sound),
   )
 }
 
@@ -729,12 +742,19 @@ function chainRows(project: MusicProject, channel: number): TrackDevice[] {
       bypassed: next.filter(id => now.bypassed.includes(id)),
     })
   }
-  return order.map((id, index) =>
-    row(channel, entries.get(chainKey(id))!, {
-      bypassed: chain.bypassed.includes(id),
+  return order.map((id, index) => {
+    // Each guitar device has a switch of its own too. Older songs may have used it.
+    const power = guitarPower(id)
+    const off = !!power && (chain.patches?.[id]?.[power] ?? 0) >= 0.5
+    return row(channel, entries.get(chainKey(id))!, {
+      bypassed: off || chain.bypassed.includes(id),
       index,
       settings: chainSettings(project, channel, id),
-      setBypassed: off => sequence.editChain(channel, { bypass: id, off }),
+      setBypassed: bypass =>
+        project.batch(() => {
+          sequence.editChain(channel, { bypass: id, off: bypass })
+          if (off && !bypass) sequence.editChain(channel, { configure: id, patch: { [power]: 0 } })
+        }),
       canMoveTo: to => to !== index && signalOrder(moved(order, id, to))[to] === id,
       moveTo: to => {
         if (!Number.isInteger(to) || to < 0 || to >= order.length) throw RangeError('No such place')
@@ -764,8 +784,8 @@ function chainRows(project: MusicProject, channel: number): TrackDevice[] {
           },
         )
       },
-    }),
-  )
+    })
+  })
 }
 
 function wf33Row(project: MusicProject, channel: number): TrackDevice {
@@ -916,8 +936,9 @@ function stripRows(project: MusicProject, bus: TrackId, channel = 0, shared: rea
         entry,
         () => readEffect(project.settings, bus, effect),
         patch => project.tune(writeEffect(project.settings, bus, effect, patch)),
-        () => freshEffect(effect),
+        () => freshEffect(effect, bus),
         () => effectPrograms(effect),
+        bus,
       ),
       setBypassed: off => project.tune(switchEffect(project.settings, bus, effect, off)),
       canMoveTo: to => to !== index && order[to] !== undefined,

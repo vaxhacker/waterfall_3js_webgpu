@@ -24,11 +24,13 @@ export function mount(id: Id) {
       settings: { attribute: false },
       running: { type: Boolean },
       readTick: { attribute: false },
+      titled: { type: Boolean },
     }
     declare editor?: boolean
     declare settings: MusicSettings
     declare running?: boolean
     declare readTick?: () => number | undefined
+    declare titled?: boolean
     constructor() {
       super()
       new VisibleMeter(this, 50, () => !!this.running && !!this.deviceSlot.on)
@@ -63,6 +65,7 @@ export function mount(id: Id) {
           tick: slot.on && this.running ? (this.readTick?.() ?? 0) : 0,
           tempo: this.settings.audioTempo,
           editor: this.editor ?? true,
+          titled: !!this.titled,
           alert,
         },
       )
@@ -80,9 +83,11 @@ export function devicePanel(
     editor?: boolean
     running?: boolean
     readTick?: () => number | undefined
+    /** The titlebar around it shows the power and the presets. */
+    titled?: boolean
   },
 ) {
   const tag = unsafeStatic(mount(id))
   return fixedTag`<${tag} .settings=${options.settings} .editor=${options.editor ?? true}
-    .running=${!!options.running} .readTick=${options.readTick}></${tag}>`
+    .running=${!!options.running} .readTick=${options.readTick} .titled=${!!options.titled}></${tag}>`
 }

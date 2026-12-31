@@ -59,12 +59,12 @@ function drawPanel(
   titled = false,
 ) {
   const n = score.channel
-  // The guitar face owns its program selector, including dry/wet recall.
+  // The guitar face owns its power and program selector where no titlebar has them.
   if (guitarDevices.some(model => model === d)) {
     registerGuitar()
     const before = deviceView(d, score, tick, now)
     return html`<div class="unit" data-model=${d.id} data-kind=${d.kind}>
-      ${d.face({ ...before, html, svg, illustratedDial, patch, change })}
+      ${d.face({ ...before, html, svg, illustratedDial, patch, change, titled })}
     </div>`
   }
   // Custom faces can own all edits while the host supplies program recall.

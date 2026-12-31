@@ -447,7 +447,13 @@ function hand(e: Event) {
 
 type Patch = Record<string, number>
 type Choice = keyof typeof rigOptions
-export function guitarFace(effect: RigEffect, patch: Patch, change: (values: Patch) => void): TemplateResult {
+export function guitarFace(
+  effect: RigEffect,
+  patch: Patch,
+  change: (values: Patch) => void,
+  /** The titlebar around it shows the power and the presets. */
+  titled = false,
+): TemplateResult {
   const { controls, defaults, advice } = rigDesign
   const read = (k: RigKey) => patch[k] ?? defaults[k]
   const index = (k: Choice) => Math.round(read(k))
@@ -470,7 +476,7 @@ export function guitarFace(effect: RigEffect, patch: Patch, change: (values: Pat
     const program = programs[name]!
     return rigFields[effect].every(k => !(k in program) || read(k) === program[k])
   })
-  const header = html`<header>
+  const header = () => html`<header>
     <button type="button" role="switch" aria-checked=${!bypassed} aria-label=${effect}
       data-setting=${power} title=${advice[power]} @click=${() => edit(power)(Number(!bypassed))}>
       ${effect} · ${bypassed ? 'Off' : 'On'}
@@ -628,19 +634,25 @@ export function guitarFace(effect: RigEffect, patch: Patch, change: (values: Pat
   }
 
   return html`<div class="music-guitar">${styles}
-    <section class=${'chassis ' + effect} aria-label=${effect}>${header}${field ? nothing : plate()}${banks()}</section>
+    <section class=${'chassis ' + effect} aria-label=${effect}>${titled ? nothing : header()}${field ? nothing : plate()}${banks()}</section>
   </div>`
 }
 
 // Isolate the physical controls from the surrounding rack's button and
 // slider styles. Changing tracks reuses no state beyond the current drag.
 class MusicGuitar extends LitElement {
-  static override properties = { effect: {}, patch: { attribute: false }, change: { attribute: false } }
+  static override properties = {
+    effect: {},
+    patch: { attribute: false },
+    change: { attribute: false },
+    titled: { type: Boolean },
+  }
   declare effect: RigEffect
   declare patch: Patch
   declare change: (values: Patch) => void
+  declare titled?: boolean
   protected override render() {
-    return this.effect && this.patch ? guitarFace(this.effect, this.patch, this.change) : nothing
+    return this.effect && this.patch ? guitarFace(this.effect, this.patch, this.change, this.titled) : nothing
   }
 }
 export function registerGuitar(registry: CustomElementRegistry = customElements) {

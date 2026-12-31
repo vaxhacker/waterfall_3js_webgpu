@@ -16,7 +16,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'empty' },
 })
 export const {
-  MusicProject, catalog, trackDevices, addDevice, programSource, stepProgram, forgetPrograms, DevicePrograms,
+  MusicProject, catalog, trackDevices, stripDevices, addDevice, addStripDevice, programSource, stepProgram, forgetPrograms, DevicePrograms,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 export const prefix = 'waterfallmusic.presets.v1.'

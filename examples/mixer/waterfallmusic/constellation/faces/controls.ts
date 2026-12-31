@@ -31,6 +31,7 @@ export const trim = css`
   .casting {position:absolute;inset:auto 0 7px;margin:auto;width:min(50%,208px);opacity:.19;pointer-events:none;color:var(--accent);z-index:-1}
   .casting svg {width:100%;display:block}
   .topline,.switches,.status,.patches {display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+  .in-titlebar, :has(> .in-titlebar):not(:has(> :not(.in-titlebar))) {display:none !important}
   .topline { border-bottom:1px solid var(--rule); padding-bottom:9px; gap:10px }
   .topline strong {font-size:18px;letter-spacing:-.3px;line-height:1.1;margin-right:auto}
   .model {font:bold 10px monospace;letter-spacing:1.2px;text-transform:uppercase;color:var(--accent)}

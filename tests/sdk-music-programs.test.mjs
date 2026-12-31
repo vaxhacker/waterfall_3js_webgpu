@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  MusicProject, trackDevices, addDevice, programSource, stepProgram, forgetPrograms, DevicePrograms, prefix, useStorage, storage, device, now, names,
+  MusicProject, trackDevices, stripDevices, addDevice, addStripDevice, programSource, stepProgram, forgetPrograms, DevicePrograms, prefix, useStorage, storage, device, now, names,
 } from './midi/programs.mjs'
 
 test('an edit keeps the name, stepping goes around and going back clears the edit', () => {
@@ -205,4 +205,65 @@ test('a view follows its settings and its bank, in this tab and another, and let
   window.dispatchEvent(new StorageEvent('storage', { key: null }))
   assert.ok(drawn())
   host.controller.hostDisconnected()
+})
+
+test('the Equalizer goes back to the bands of its own strip', () => {
+  const project = new MusicProject()
+  const strip = project.addAudioTrack()
+  const eq = bus => {
+    const uid = stripDevices(project, bus).find(d => d.entry.key === 'strip:EQ')?.uid ?? addStripDevice(project, bus, 'strip:EQ')
+    const find = () => stripDevices(project, bus).find(d => d.uid === uid)
+    return { find, source: () => programSource(find()), read: () => find().settings.read(), write: patch => find().settings.write(patch) }
+  }
+  const [master, other] = ['Master', strip].map(eq)
+  for (const [d, hz] of [[master, 740], [other, 900], [master, 740]]) {
+    const start = d.read()
+    assert.equal(start.audioEqCHz, hz)
+    assert.deepEqual(now(d), ['Default', false])
+    d.write({ audioEqCHz: 2000 })
+    assert.deepEqual(now(d), ['Default', true])
+    d.source().load('factory:Default')
+    assert.deepEqual(d.read(), start)
+  }
+  // One bank for both, as "My EQs" in the mixer.
+  master.source().save('Air')
+  assert.deepEqual(names(other, 'User'), ['Air'])
+})
+
+test('a guitar program keeps the mix, and one switch turns the device on', () => {
+  const d = device('chain:amp')
+  d.write({ audioAmpMix: 37, audioAmpMono: 1 })
+  const list = d.source().list()
+  for (const { id, name } of list.slice(1)) {
+    d.source().load(id)
+    assert.deepEqual([d.read().audioAmpMix, d.read().audioAmpMono], [37, 1], name)
+    assert.deepEqual(now(d), [name, false])
+  }
+  // A song from before the titlebar can have the amp's own switch off.
+  d.write({ audioAmpBypass: 1 })
+  assert.equal(d.find().bypassed, true)
+  d.source().load(list[0].id)
+  assert.equal(d.find().bypassed, true, 'a program turned the amp on')
+  assert.equal(d.read().audioAmpMix, 100)
+  d.find().setBypassed(false)
+  assert.equal(d.find().bypassed, false)
+  assert.equal(d.read().audioAmpBypass, 0)
+  d.find().setBypassed(true)
+  assert.equal(d.find().bypassed, true)
+  assert.equal(d.read().audioAmpBypass, 0)
+})
+
+test('a Millrace program leaves the other take alone and can be undone', () => {
+  const d = device('generator:millrace')
+  const stored = () => d.project.sequence.generator(1).patches.millrace
+  assert.equal(Object.keys(d.read()).some(key => /^(undo|other)\.|canUndo|hasCopy|side/.test(key)), false)
+  d.write({ key: 7 })
+  const before = d.read()
+  const [, , program] = d.source().list()
+  d.source().load(program.id)
+  assert.deepEqual(now(d), [program.name, false])
+  const patch = stored()
+  assert.equal(patch.canUndo, 1)
+  for (const [key, value] of Object.entries(before)) assert.equal(patch['undo.' + key], value, key)
+  assert.equal(patch.hasCopy, 0)
 })

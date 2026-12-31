@@ -8,6 +8,7 @@ import {
   deviceKeys,
   eqFields,
   type Binding,
+  type TrackId,
 } from '@waterfallsim/studio/scene/insert-design'
 import { deviceControls } from '@waterfallsim/studio/scene/processor-routing'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
@@ -18,6 +19,7 @@ import type { NameRequest } from '@waterfallsim/studio/ui/program-bar'
 import type { DeviceProgram } from '@waterfallsim/studio/ui/rack-device'
 import { defaultsFor, deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
+import { guitarPower } from '@waterfallmusic/sdk/guitar/devices'
 import {
   emptyMidiChain,
   isBasic,
@@ -141,9 +143,9 @@ function basicShape(id: BasicDevice): Omit<Shape, 'user'> {
 
 /** An effect of an audio strip. Its dials have the same names on every channel.
  * Like in WaterfallSim, a program sets the dials it lists and leaves the others. */
-function stripShape(name: RackEffect, fields: readonly string[]): Omit<Shape, 'user'> {
+function stripShape(name: RackEffect, fields: readonly string[], bus: TrackId): Omit<Shape, 'user'> {
   const [skip] = deviceControls(name)
-  const strip = deviceKeys(channelIds[0]!) as Readonly<Record<string, Binding>>
+  const strip = deviceKeys(bus) as Readonly<Record<string, Binding>>
   const isDial = (key: string) => Object.hasOwn(strip, key)
   const dials = fields.filter(key => key !== skip && isDial(key))
   return {
@@ -164,22 +166,28 @@ function stripShape(name: RackEffect, fields: readonly string[]): Omit<Shape, 'u
   }
 }
 
-function shapeFor({ entry, settings }: TrackDevice): Shape {
+function shapeFor({ entry, settings, bus = channelIds[0]! }: TrackDevice): Shape {
   const [bank, id = ''] = entry.key.split(/:(.*)/s)
   const fields = Object.keys(settings!.read())
   const music = (shape: Omit<Shape, 'user'>) => ({ ...shape, user: musicBank(entry.key, shape.check) })
   if (bank === 'chain') {
     if (isBasic(id)) return music(basicShape(id))
     const model = deviceBank.get(id)
-    if (model)
+    if (model) {
+      const power = guitarPower(id)
       return music({
         defaults: defaultsFor(model),
-        skip: model.viewKey,
-        check: patch => patchFor(model, patch as Patch),
+        skip: power ?? model.viewKey,
+        check(values) {
+          const full = patchFor(model, values as Patch)
+          // A guitar program can leave the mix and the stereo routing alone.
+          return power ? pick(full, key => key !== power && Object.hasOwn(values, key)) : full
+        },
       })
+    }
   }
   if (bank === 'strip') {
-    const shape = stripShape(id as RackEffect, fields)
+    const shape = stripShape(id as RackEffect, fields, bus)
     if (id !== 'EQ') return music(shape)
     // The file behind "My EQs".
     return { ...shape, user: sharedBank(new AppPresetLibrary('mixer', undefined, { id, keys: eqFields })) }
@@ -192,27 +200,28 @@ function shapeFor({ entry, settings }: TrackDevice): Shape {
 }
 const shapes = new Map<string, Shape>()
 function shapeOf(device: TrackDevice) {
-  const { key } = device.entry
+  const key = device.entry.key + '@' + (device.bus ?? '')
   const shape = shapes.get(key) ?? shapeFor(device)
   shapes.set(key, shape)
   return shape
 }
 
 // Titlebars draw while the song plays. Read a bank again only when its text changed.
-const banks = new Map<
-  string,
+// Two devices of one kind can start from other dials, as the Equalizer does on
+// Master. Each kind of start brings a factory list of its own.
+const banks = new WeakMap<
+  DeviceSettings['factory'],
   { readonly factory: readonly Row[]; rows: readonly Row[]; text?: string | null }
 >()
-function bankOf({ entry, settings }: TrackDevice, { defaults, check }: Shape) {
-  const known = banks.get(entry.key)
+function bankOf(authored: DeviceSettings['factory'], { defaults, check }: Shape) {
+  const known = banks.get(authored)
   if (known) return known
-  const authored: DeviceSettings['factory'] = settings!.factory
   const named = authored.some(({ name }) => clean(name) === 'default')
   const factory = [...(defaults && !named ? [{ name: 'Default', patch: defaults }] : []), ...authored].map(
     ({ name, patch }) => ({ id: 'factory:' + name, name, bank: 'Factory' as const, patch: check(patch) }),
   )
   const bank = { factory, rows: factory }
-  banks.set(entry.key, bank)
+  banks.set(authored, bank)
   return bank
 }
 
@@ -233,7 +242,7 @@ export function programSource(device: TrackDevice): ProgramSource | undefined {
   if (!settings) return
   const shape = shapeOf(device)
   const { skip, check, user } = shape
-  const bank = bankOf(device, shape)
+  const bank = bankOf(settings.factory, shape)
   const last = loaded.get(entry.key) ?? new Map<string, string>()
   loaded.set(entry.key, last)
   const rows = (): readonly Row[] => {

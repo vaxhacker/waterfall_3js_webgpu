@@ -187,6 +187,7 @@ html`<panel-surface .kind=${'Champagne'}>
 - [TapeLabel](../tape-label.ts) writes a name in marker on masking tape. The same `seed` always tears the tape and forms the letters the same way. It is hidden from assistive technology, so keep a real label beside it.
 - [ProgramBar](../program-bar.ts) is one row for the presets of a window: a list with a key at either end, and one [ActionMenu](../action-menu.ts) for the rest. With `relative` the keys ask for the next or previous preset and the owner finds it.
 - [RackDevice](../rack-device.ts) frames one device in a chain. With `windowed` its bar works like the one of a window: power, the presets in a ProgramBar, a window of its own, − to fold and × to remove. It only reports what was asked. The owner does it.
+- [TitledFace](../titled-face.ts) keeps a face from repeating its titlebar. Put `data-titled` on the element around the face. PresetPicker, DeviceStrip and EQ then leave out the power and the presets. A new part that shows one of those makes a `new TitledFace(this)` and checks `on`.
 - [FlowSlider](../fields.ts) puts these together when it has a `dress`. Without one it looks as it always did. A knob turns with a drag up or right. The wheel moves it only while it has the focus.
 - [LookSample](../look-sample.ts) is a small panel made from the same parts, or one part alone with `only`.
 - [MacroLookPicker](../macro-look-picker.ts) chooses a ready-made look or mixes one. It reports a `tune` event with `macroLook`, or with `undefined` to let the scene choose.

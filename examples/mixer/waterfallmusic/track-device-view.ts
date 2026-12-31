@@ -107,6 +107,11 @@ function effectView(project: MusicProject, enabled: EffectFace['enabled'], pause
   }
 }
 
+/** Studio draws these panels. The mark tells them that a titlebar shows the presets. */
+function studioView(id: string, { studio }: DeviceContext) {
+  return studio ? html`<div data-titled>${studio(id)}</div>` : nothing
+}
+
 const views: Record<string, View> = {
   chain(id, { project, transport, device }) {
     if (isBasic(id)) return basicView(id, device)
@@ -139,6 +144,7 @@ const views: Record<string, View> = {
       editor: true,
       running: transport.playing,
       readTick: () => project.sequence.generatorPosition(transport.position),
+      titled: true,
     })}</div>`,
   strip(id, { project, transport, device }) {
     const track = stripOf(device)
@@ -147,16 +153,16 @@ const views: Record<string, View> = {
     const view = effectView(project, project.audio.enabled, !transport.playing)
     if (track !== 'Master' && track !== 'TapeA' && track !== 'TapeB')
       view.stripName = project.audioLabel(track)
-    return html`<div @tune=${(event: CustomEvent<Partial<Settings>>) => {
+    return html`<div data-titled @tune=${(event: CustomEvent<Partial<Settings>>) => {
       event.stopPropagation()
       project.tune(event.detail)
     }}>${effectFace(track, effect, view)}${vintageFace(track, effect, view)}</div>`
   },
-  wf33: (_, { context }) => context.studio?.('wf33') ?? nothing,
+  wf33: (_, { context }) => studioView('wf33', context),
   sampler: (_, { project, context }) =>
     html`<midi-sampler .sampler=${project.sampler} .sequence=${project.sequence}
       .capture=${context.capture}></midi-sampler>`,
-  studio: (id, { context }) => context.studio?.(id) ?? nothing,
+  studio: (id, { context }) => studioView(id, context),
 }
 
 /** The face of any device on a track. The same one goes into a chain and a window. */

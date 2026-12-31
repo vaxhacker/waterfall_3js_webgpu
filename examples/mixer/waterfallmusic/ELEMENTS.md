@@ -94,6 +94,7 @@ update. Call `left.dispose()` and `right.dispose()` before dropping the hosts.
   Treat shared, unchanged fields as immutable. Render the accepted snapshot
   after each edit. To connect a modulator and a target, share one rack and
   redraw both panels on each change. Program history belongs to the host.
+  Set `transport.titled` when your own titlebar has the power and the programs.
 - `control`, `parameters` and `programs` expose the same field and preset
   templates for a custom layout. They use `deviceStyles`.
 
@@ -152,6 +153,8 @@ It returns -1 while stopped. Only the host starts a clock or renders audio.
 `guitarFace` accepts `'Pedal'`, `'Amp'` or `'Cabinet'`. It includes its own
 styles and reports a **partial patch**. Merge the changed values before
 rendering again. Missing controls use the effect's factory defaults.
+A fourth argument of `true` leaves out the power and the programs, for a host
+that shows them in a titlebar.
 
 ```ts
 import { render } from "lit";

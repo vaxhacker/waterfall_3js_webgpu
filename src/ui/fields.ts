@@ -11,6 +11,7 @@ import { findMarks, type ControlMarks } from '@waterfallsim/studio/ui/control-ma
 import { ControlScene } from '@waterfallsim/studio/ui/control-scene'
 import { concealed, onceShown } from '@waterfallsim/studio/ui/concealed'
 import { emit } from '@waterfallsim/studio/ui/events'
+import { closestAround } from '@waterfallsim/studio/ui/titled-face'
 export { emit } from '@waterfallsim/studio/ui/events'
 import { isMacro, macroKeys } from '@waterfallsim/studio/scene/macro-dials'
 import { macroLabel, macros } from '@waterfallsim/studio/scene/macros'
@@ -329,13 +330,7 @@ customElements.define('flow-select', FlowSelect)
 export abstract class SettingsPanel extends LitElement {
   /** Shared Studio panels may be several shadow roots below their owning desk. */
   protected get allowsFileImports() {
-    let node: Element | null = this
-    while (node) {
-      if (node.closest('[data-internal-sources]')) return false
-      const root: Node = node.getRootNode()
-      node = root instanceof ShadowRoot ? root.host : null
-    }
-    return true
+    return !closestAround(this, '[data-internal-sources]')
   }
 
   static override properties: PropertyDeclarations = {

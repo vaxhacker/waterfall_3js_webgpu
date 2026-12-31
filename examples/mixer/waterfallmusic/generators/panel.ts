@@ -174,6 +174,7 @@ export class GeneratorPanel extends SequencePanel {
         dialField,
         playing: active && transport.playing,
         actions,
+        titled: this.titled,
       })
       return html`<article style=${'--accent:' + spec.accent}><div class="scope">${face}</div></article>`
     }
@@ -203,6 +204,7 @@ export class GeneratorPanel extends SequencePanel {
         change,
         on: active,
         toggle,
+        titled: this.titled,
         art,
         alert: active && muted ? 'Muted' : '',
         inlet: html`<span>${heading}</span>`,
