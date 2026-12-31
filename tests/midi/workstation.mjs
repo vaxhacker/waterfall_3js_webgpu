@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { build } from 'esbuild'
 import { policy } from '../../build/sdk-check.mjs'
+import { ownElements } from './shared-process.mjs'
 
 // One Music instance per process. Use the public package map for both peers,
 // so the controller, project, renderer and song reader see the same classes.
@@ -27,7 +28,7 @@ const { outputFiles } = await build({
     resolveDir: resolve('examples/mixer'),
   },
   alias: sdkAlias,
-  bundle: true, write: false, platform: 'node', format: 'esm',
+  bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
   loader: { '.css': 'text' },
   footer: { js: '//# sourceURL=midi-workstation.js' },
 })

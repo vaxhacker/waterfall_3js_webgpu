@@ -69,7 +69,7 @@ test('WaterfallSim preserves its existing instruments and rack choices as Waterf
   const sim = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
   const sounds = sim.definedApps.filter(app => app.group === 'Sound' || app.bus || app.voice)
   assert.deepEqual(sounds.map(app => app.id).sort(), [
-    'agate', 'apollo', 'beatdevil', 'bells', 'birds', 'brin', 'carrier', 'chant', 'choir', 'city',
+    'agate', 'apollo', 'avenue', 'beatdevil', 'bells', 'birds', 'brin', 'carrier', 'chant', 'choir', 'city',
     'crickets', 'didgeridoo', 'drone', 'drums', 'falls', 'field', 'fire', 'grains', 'infinity',
     'leakypipe', 'metal', 'noisemachine', 'panford', 'puremoods', 'rainmaker', 'sankyoku',
     'scripture', 'scrubz', 'spectra', 'spirit', 'steel', 'synth', 'tekher', 'wf2080', 'wf33',

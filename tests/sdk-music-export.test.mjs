@@ -3,6 +3,7 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { ownElements } from './midi/shared-process.mjs'
 
 // Exercise the real export snapshot, score rendering and playback clock.
 // The device and offline mixer share an in-memory patch bay.
@@ -29,7 +30,7 @@ const { outputFiles } = await build({
     },
   }],
   loader: { '.css': 'text', '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
-  bundle: true, write: false, platform: 'node', format: 'esm',
+  bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
   footer: { js: '//# sourceURL=music-export.js' },
 })
 const { MusicProject, MusicTransport, renderSong, generators, generatorDefaults, devices, fresh } = await import(
