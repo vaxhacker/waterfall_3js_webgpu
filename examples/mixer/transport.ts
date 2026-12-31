@@ -58,8 +58,12 @@ export function createClipDeck({
     eq.output.connect(pan).connect(fader).connect(ctx.destination)
     return {
       source,
-      seconds: eq.seconds,
-      ready: eq.ready,
+      get seconds() {
+        return eq.seconds
+      },
+      get ready() {
+        return eq.ready
+      },
       update() {
         const before = eq.seconds
         eq.update(strip.settings)
@@ -146,7 +150,7 @@ export function createClipDeck({
   }
 
   function elapsed() {
-    return device && voices.size ? Math.max(0, device.currentTime - startTime) : 0
+    return started && device ? Math.max(0, device.currentTime - startTime) : 0
   }
 
   function stop() {
@@ -181,13 +185,25 @@ export function createClipDeck({
         strips.flatMap(strip =>
           strip.buffer && strip.buffer.duration > offset ? [{ strip, buffer: strip.buffer }] : [],
         )
-      await readyToMove(ctx, () => heard().map(({ strip }) => eqPlan('audio', strip.settings)))
+      const plans = () =>
+        revision === request ? heard().map(({ strip }) => eqPlan('audio', strip.settings)) : []
+      await readyToMove(ctx, plans)
       if (revision !== request) return
       for (const { strip, buffer } of heard()) voices.set(strip, connect(ctx, strip, buffer))
       // The cursor follows the audible signal. Start slower processors first
       // and keep them connected until the last sample reaches the output.
-      await Promise.all([...voices.values()].map(track => track.ready))
-      if (revision !== request) return
+      // A dial can begin loading another processor while the first one
+      // connects, even if its latency is unchanged. Check the current
+      // plans for failures and wait for the corresponding graph update.
+      const connected = [...voices.values()]
+      for (;;) {
+        const pending = connected.map(track => track.ready)
+        await Promise.all(pending)
+        if (revision !== request) return
+        await readyToMove(ctx, plans)
+        if (revision !== request) return
+        if (connected.every((track, i) => track.ready === pending[i])) break
+      }
       // A clip can be cleared while its processors load.
       for (const [strip, track] of voices) {
         if (strip.buffer === track.source.buffer) continue

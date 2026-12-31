@@ -189,3 +189,50 @@ test('a clip that is cleared while the EQs load does not play', async t => {
     clips.stop()
   }
 })
+
+test('the clip clock stays at zero while the minimum phase EQ is still connecting', async t => {
+  const opened = open(t), clips = deck()
+  clips.setStrip(1, { ...outputEQDefaults, audioEqEngine: 1 }, 1, 0, false)
+  const playing = clips.play(0, () => {})
+  await new Promise(setImmediate)
+  opened.ctx.currentTime = .04
+  const elapsed = clips.elapsed()
+  assert.equal(opened.starts.length, 0)
+  clips.stop()
+  opened.load()
+  await playing
+  assert.equal(elapsed, 0)
+  assert.equal(opened.starts.length, 0)
+})
+
+for (const outcome of ['ready', 'failed', 'cancelled']) {
+  test('a moving band enabled while minimum phase connects · ' + outcome, async t => {
+    const { ctx, load, starts } = open(t), clips = deck()
+    const install = ctx.audioWorklet.addModule, go = []
+    load()
+    ctx.audioWorklet.addModule = async url => {
+      const index = go.length
+      if (index < 2) await new Promise(done => { go.push(done) })
+      if (index && outcome === 'failed') throw Error('no movement')
+      return install(url)
+    }
+    const resting = { ...outputEQDefaults, audioEqEngine: 1 }
+    clips.setStrip(1, resting, 1, 0, false)
+    const playing = clips.play(0, () => {})
+    await new Promise(setImmediate)
+    assert.equal(go.length, 1)
+    clips.setStrip(1, { ...resting, audioEqCRange: -12, audioEqCThreshold: 0, audioEqCSpectral: 0 }, 1, 0, false)
+    await new Promise(setImmediate)
+    assert.equal(go.length, 2)
+    go[0]()
+    await new Promise(setImmediate)
+    const early = starts.length
+    if (outcome === 'cancelled') clips.stop()
+    go[1]()
+    if (outcome === 'failed') await assert.rejects(playing, /The EQ could not load/)
+    else await playing
+    clips.stop()
+    assert.equal(early, 0)
+    assert.equal(starts.length, outcome === 'ready' ? 2 : 0)
+  })
+}
