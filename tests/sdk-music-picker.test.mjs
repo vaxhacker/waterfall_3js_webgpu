@@ -663,3 +663,46 @@ test('the key opens a window over the page and gives the focus back', async t =>
   }
   assert.equal(added.length, 1)
 })
+
+test('a picker that opens again right after it closed keeps its devices', async t => {
+  // Chrome reports a closed dialog with its next picture, which can be late.
+  const late = []
+  const { window } = page(t, window => {
+    window.HTMLDialogElement.prototype.showModal = function () { this.open = true }
+    window.HTMLDialogElement.prototype.close = function () {
+      if (!this.open) return
+      this.open = false
+      late.push(() => this.dispatchEvent(new window.Event('close')))
+    }
+  })
+  const key = window.document.createElement('music-add-device')
+  Object.assign(key, { entries: fixture(), target: 'CH 01 · Bass' })
+  window.document.querySelector('main').append(key)
+  await key.updateComplete
+  const dialog = key.shadowRoot.querySelector('dialog')
+  const browser = () => dialog.querySelector('music-device-browser')
+  const report = () => { for (const send of late.splice(0)) send() }
+  // The report can come before the window is up again, or after.
+  for (const early of [true, false]) {
+    await key.show()
+    key.close()
+    const again = key.show()
+    if (early) report()
+    await again
+    report()
+    await key.updateComplete
+    assert.ok(dialog.open && browser(), early ? 'before it is up' : 'after it is up')
+    key.close()
+    report()
+    await key.updateComplete
+    assert.equal(browser(), null)
+  }
+  // The browser can close it by itself, such as with the back key of a phone.
+  await key.show()
+  dialog.close()
+  report()
+  await key.updateComplete
+  assert.equal(browser(), null)
+  await key.show()
+  assert.ok(dialog.open && browser())
+})
