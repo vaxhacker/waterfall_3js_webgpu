@@ -177,6 +177,11 @@ const show = value => {
   return text.length > 60 ? text.slice(0, 57) + '…' : text
 }
 /** Name the first few places where two JSON values part. */
+/** Fields added after 1.28 whose value here means "as it was in 1.28". An old
+ * song gets them when it is opened. Any other value is still a difference. */
+const oldSound = { soundVersion: 0, voiceKit: 0 }
+const marksOldSound = (key, was, now) => was === undefined && Object.hasOwn(oldSound, key) && now === oldSound[key]
+
 function differences(expected, actual, path = '', found = []) {
   if (found.length > 4 || same(expected, actual)) return found
   const open = value => value && typeof value === 'object'
@@ -184,7 +189,7 @@ function differences(expected, actual, path = '', found = []) {
     found.push(`${path || 'value'} was ${show(expected)}, now ${show(actual)}`)
   else
     for (const key of new Set([...Object.keys(expected), ...Object.keys(actual)]))
-      differences(expected[key], actual[key], Array.isArray(expected) ? `${path}[${key}]` : path ? path + '.' + key : key, found)
+      if (!marksOldSound(key, expected[key], actual[key])) differences(expected[key], actual[key], Array.isArray(expected) ? `${path}[${key}]` : path ? path + '.' + key : key, found)
   return found
 }
 
@@ -198,6 +203,18 @@ function soundDifference(expected, actual, seconds) {
   const level = Math.abs(change) < 0.05 ? 'same level' : `${change > 0 ? '+' : ''}${change.toFixed(1)} dB`
   return `sounds different: ${level}, residual ${decibels(residual / was).toFixed(0)} dB` +
     (seconds && first ? `, from ${(first * seconds).toFixed(1)} s` : '')
+}
+
+/** Settings that WaterfallMusic dropped on purpose, and why. A song that used
+ * them is listed under known changes, and the rest of it is still compared. */
+const dropped = ['audioMood', 'audioBeatDevil']
+const droppedBecause = 'PUREMOODS and BEAT DEVIL are gone from WaterfallMusic since 30aa50f078'
+const without = settings => Object.fromEntries(Object.entries(settings).filter(([key]) => !dropped.includes(key)))
+/** The saved text and settings of an old song as they should be read today. */
+function asToday(want) {
+  if (!dropped.some(key => want.settings?.[key])) return want
+  const saved = JSON.parse(want.saved)
+  return { ...want, settings: without(want.settings), saved: JSON.stringify({ ...saved, settings: without(saved.settings) }) }
 }
 
 /** One reader per question. Each returns the differences from one valid answer. */
@@ -248,9 +265,12 @@ function judge(song, got, defaults) {
   const failed = []
   const kinds = []
   const reasons = new Set()
+  const original = { saved: song.text, ...song.expected }
+  const want = asToday(original)
+  if (want !== original) reasons.add(droppedBecause)
   for (const [question, ask] of Object.entries(questions)) {
     const context = { defaults, seconds: song.seconds }
-    const found = ask({ saved: song.text, ...song.expected }, got, context)
+    const found = ask(want, got, context)
     if (!found.length) continue
     const other = (song.also ?? []).find(answer => answer[fields[question]] !== undefined && !ask(answer, got, context).length)
     if (other) reasons.add(other.because)
