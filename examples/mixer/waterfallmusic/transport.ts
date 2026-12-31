@@ -9,6 +9,7 @@ import { peakReader } from '@waterfallsim/sdk/audio/nodes'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
 import { wave } from '@waterfallmusic/sdk/wave'
 import { AudioRoutingChange, everyTrack, MusicProject } from '@waterfallmusic/sdk/project'
+import { returnGraph, returnOn, withSends } from '@waterfallmusic/sdk/returns'
 
 type PatchBay = { input(bus: Bus): GainNode | undefined }
 function input(mix: PatchBay, bus: Bus) {
@@ -734,6 +735,7 @@ function snapshot(project: MusicProject) {
   const data = project.describe()
   song.constellation = structuredClone(data.constellation)
   song.placements.restore(data.devices)
+  song.restoreReturns(project.lentReturns)
   // Freeze the monitor choices once for both the mixer and the rack's feedback checks.
   song.replaceSubmix(data.submix, false, data.sendModes, project.activeStripFeeds())
   sequence.replaceFrom(project.sequence)
@@ -752,13 +754,17 @@ function snapshot(project: MusicProject) {
 function onlyStrip(song: MusicProject, bus: Bus) {
   const paths: { [id in Bus]?: Submix[id] } = { ...song.submix }
   const closed: Partial<Settings> = {}
+  let returns = song.lentReturns
   for (const { id } of mixerBuses) {
+    // C and D stay open for the strip that plays. Only the sends of the others close.
+    if (returnOn(song.lentReturns, id)) continue
     if (stripReaches(song.submix, {}, id, bus) || stripReaches(song.submix, {}, bus, id)) continue
     paths[id] = 'sends'
     closed[mixKey(id, 'TapeA')] = -60
     closed[mixKey(id, 'TapeB')] = -60
+    returns = withSends(returns, id, { C: -60, D: -60 })
   }
-  return { paths, closed }
+  return { paths, closed, returns }
 }
 
 const block = 1024
@@ -869,7 +875,8 @@ async function render(
       song.instruments.patch,
     )
     const alone = only && onlyStrip(song, only)
-    mix.submix(alone?.paths ?? song.submix, song.sendModes, song.activeStripFeeds())
+    const returns = returnGraph(alone?.returns ?? song.lentReturns)
+    mix.submix(alone?.paths ?? song.submix, song.sendModes, song.activeStripFeeds(), returns)
     const origin = 0 - start
     const releases: (() => void)[] = []
     let open = true
