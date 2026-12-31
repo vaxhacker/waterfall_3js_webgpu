@@ -272,7 +272,6 @@ function audioOutput(project: MusicProject, n: number, label: string, passing?: 
       )}></music-route-menu>`
 }
 
-type Inputs = ReturnType<MusicProject['audioInputSources']>
 const stripNumber = (id: Bus) =>
   'Audio ' + String(mixerBuses.findIndex(b => b.id === id) + 1).padStart(2, '0')
 /** Every audio track as a menu row, under the name its strip shows. */
