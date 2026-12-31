@@ -131,7 +131,7 @@ export class MusicExport extends LitElement {
       .export:enabled:hover { background:#143c37; color:white }
       button:disabled { opacity:.55 }
       button:focus-visible, .checks label:has(:focus-visible) { text-decoration:underline; text-underline-offset:3px }
-      input[type=number]:focus-visible { background:#dcf5ea }
+      :is(music-dropdown,input[type=number]):focus { background:#dcf5ea }
       progress { flex:1 1 90px; min-width:0; height:12px; accent-color:#24574e }
       .row.actions { align-items:center }
       p { margin:0; font-weight:bold; overflow-wrap:anywhere }
