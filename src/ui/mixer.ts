@@ -596,7 +596,7 @@ export class SoundMixer extends AudioPanel {
         <div class="channels">
           <div class="generators">
             ${repeat(sources, id => id, id => keyed(this.stripOwner?.(id), this.strip(id, sourceIndex.get(id))))}
-            ${this.audioStrips?.size === 0 ? firstTrack('audio', () => emit(this, 'add-track')) : nothing}
+            ${this.audioStrips?.size === 0 ? firstTrack('audio', () => emit(this, 'add-track', undefined)) : nothing}
             ${empty ? html`<div class="empty">
               <strong>No active sources</strong><span>Choose All to see every source.</span>
             </div>` : nothing}
