@@ -271,7 +271,6 @@ function returnDials(id: StudioReturnId): Partial<Settings> {
 }
 const dialsA = returnDials('A')
 const dialsB = returnDials('B')
-const neither = { ...dialsA, ...dialsB }
 /** A song can use any sixteen of the audio graph’s strip addresses. */
 export const audioTrackLimit = 16
 /** All addresses are available while installing a song or preparing a render. */
@@ -613,10 +612,19 @@ export class MusicProject extends EventTarget {
   // What the settings of the scene have no room for: C and D as a whole, and the
   // names, outputs and own sends of all four.
   private lanes: ReturnLanes = plainReturns
-  /** Most songs have both returns. Only consult their dial lists when one is missing. */
+  private gone?: { layout: MusicTracks; lanes: ReturnLanes; dials: Partial<Settings> }
+  /** Dials that keep their address after what they belong to has gone. For A and
+   * B these are all of them. A strip without a track or a return plays nothing,
+   * so only its Solo matters: it would silence all the others, and no button
+   * would show it. Kept until the tracks or the returns change. */
   private get missingDials() {
-    if (this.lanes.A === null) return this.lanes.B === null ? neither : dialsA
-    return this.lanes.B === null ? dialsB : undefined
+    const { layout, lanes } = this
+    if (this.gone?.layout !== layout || this.gone.lanes !== lanes) {
+      const dials = { ...(lanes.A === null && dialsA), ...(lanes.B === null && dialsB) }
+      for (const bus of audioSlots) if (!this.hasStrip(bus)) dials[mixKey(bus, 'Solo')] = 0
+      this.gone = { layout, lanes, dials }
+    }
+    return this.gone.dials
   }
   get returns(): readonly ReturnId[] {
     return openReturns(this.lanes)
@@ -733,10 +741,13 @@ export class MusicProject extends EventTarget {
     if (!strip) throw RangeError('No strip is free for another return')
     this.claim(id)
     this.claim(strip)
+    const blank = this.clean(strip)
     this.batch(() => {
-      this.settle(this.clean(strip))
       this.renameAudio(audioSlots.indexOf(strip) + 1, '')
       this.lanes = readReturns({ ...this.lanes, [id]: { strip, mode: 'post', sends: {} } })
+      // The strip answers to its dials again, and to nothing that was held before.
+      this.settle(blank)
+      this.releaseHolds(blank)
       this.returnsChanged()
     })
     return id
@@ -770,9 +781,10 @@ export class MusicProject extends EventTarget {
     this.batch(() => {
       this.renameAudio(audioSlots.indexOf(strip) + 1, '')
       this.takeInserts(strip)
-      this.lanes = this.withoutReturn(id)
+      // Reset the strip while it still answers to all its dials.
       this.settle(blank)
       this.muteLanes(blank)
+      this.lanes = this.withoutReturn(id)
       this.returnsChanged()
     })
   }
@@ -1098,7 +1110,7 @@ export class MusicProject extends EventTarget {
     () => this.settings.audioSwing,
     n => this.registerMidi(n),
     n => this.layout.midi.includes(n),
-    key => !!this.missingDials && Object.hasOwn(this.missingDials, key),
+    key => Object.hasOwn(this.missingDials, key),
   )
   readonly sampler = new MidiSampler(0)
   readonly receiver = new Wf33Receiver(this.sequence, 0)
@@ -1140,8 +1152,7 @@ export class MusicProject extends EventTarget {
     if (!Object.keys(offsets).length && !Object.keys(this.offsets).length) return
     musicPatch(offsets)
     this.offsets = { ...offsets }
-    const missing = this.missingDials
-    if (missing) this.releaseHolds(missing)
+    this.releaseHolds(this.missingDials)
     this.changed()
   }
   constructor(readonly clips = createClipDeck({ allowFileImport: false })) {
@@ -1224,12 +1235,10 @@ export class MusicProject extends EventTarget {
   tune(patch: Partial<Settings>, { updateProgram = true, keepClock = false } = {}) {
     patch = musicPatch(patch)
     const missing = this.missingDials
-    if (missing) {
-      // A mapped dial can still be turned after its return has gone.
-      for (const key of Object.keys(patch) as (keyof Settings)[])
-        if (Object.hasOwn(missing, key)) delete patch[key]
-      if (!Object.keys(patch).length) return
-    }
+    // A mapped dial can still be turned after its return or track has gone.
+    const stray = (Object.keys(patch) as (keyof Settings)[]).filter(key => Object.hasOwn(missing, key))
+    for (const key of stray) delete patch[key]
+    if (stray.length && !Object.keys(patch).length) return
     const tempo = patch.audioTempo
     // A bypass mask needs a materialized patch. An ordinary drag can use
     // the existing view or read through the receiver's private frame.
@@ -1244,13 +1253,12 @@ export class MusicProject extends EventTarget {
     // linked tape decks and macros). Keep the main fader out of song time.
     const edited = patchView(s, patch)
     if (
-      missing &&
-      (patch.routes ||
-        patch.routeAmounts ||
-        patch.routeRanges ||
-        patch.chainLanes ||
-        patch.macroMap ||
-        patch.octopus)
+      patch.routes ||
+      patch.routeAmounts ||
+      patch.routeRanges ||
+      patch.chainLanes ||
+      patch.macroMap ||
+      patch.octopus
     )
       Object.assign(edited, unlinkStrip(edited, missing))
     const next = keepClock || volume ? edited : retuneEdit(playing, edited, this.at, this.chain)

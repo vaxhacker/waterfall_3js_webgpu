@@ -25,7 +25,7 @@ import { mixTiming, rackSeconds } from '@waterfallsim/studio/scene/audio-timing'
 import { avenueSeconds } from '@waterfallsim/studio/scene/avenue'
 import { effectOrder, hostedOrder } from '@waterfallsim/studio/scene/effect-chains'
 import { limiterAhead } from '@waterfallsim/studio/scene/limiter-processor'
-import { deviceKeys, type ChannelId } from '@waterfallsim/studio/scene/insert-design'
+import { deviceKeys, isReturn, type ChannelId } from '@waterfallsim/studio/scene/insert-design'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { peakReader } from '@waterfallsim/sdk/audio/nodes'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
@@ -1299,7 +1299,8 @@ function snapshot(project: MusicProject) {
 }
 
 /** Close every way to Main but that of one strip and of what is mixed into
- * it. The others keep playing, so whatever follows their level still does. */
+ * it. The others keep playing, so whatever follows their level still does.
+ * `printed` names all strips of a set that get a file, so each sound is in one of them only. */
 export function onlyStrip(song: MusicProject, bus: Bus, printed?: ReadonlySet<Bus>) {
   const paths: { [id in Bus]?: Submix[id] } = { ...song.submix }
   const closed: Partial<Settings> = {}
@@ -1350,21 +1351,40 @@ export function onlyStrip(song: MusicProject, bus: Bus, printed?: ReadonlySet<Bu
     for (const to of others)
       if (song.sendEnabled(id, to)) returns = withSends(returns, id, { [to]: undefined })
   }
+  /** The strip whose file holds this one: its own, or else the first group with
+   * a file on its way to Main. */
+  const fileOf = (id: Bus) => {
+    let at: Submix[Bus] = id
+    while (at && at !== 'sends' && !printed?.has(at)) at = song.submix[at]
+    return at === 'sends' ? undefined : at
+  }
+  /** Does the file of another strip follow a sound from this channel into the
+   * selected strip? It has closed every strip that it neither holds nor passes through. */
+  const follows = (file: Bus, from: ChannelId) => {
+    const open = (id: ChannelId) =>
+      isReturn(id) || !!returnOn(returns, id) || reachesChannel(file, id, next) || fileOf(id) === file
+    return open(from) && reachesChannel(from, bus, id => next(id).filter(open))
+  }
   const downstream: Bus[] = []
   for (const { id } of mixerBuses) {
     // The returns stay open for the strip that plays. Only the sends of the others close.
     if (returnOn(returns, id)) continue
-    if (stripReaches(song.submix, {}, id, bus)) continue
+    const file = fileOf(id)
+    const taken = file !== undefined && file !== bus
+    if (!taken && stripReaches(song.submix, {}, id, bus)) continue
     if (reachesChannel(bus, id, next)) {
       downstream.push(id)
       continue
     }
-    // A group can feed this strip through a return even when its dry output must close.
+    // A track alone includes its wet inputs, and a group can feed it through a
+    // return even when the dry output of the group must close. In a set, leave
+    // out what another file already follows through this strip. No file follows
+    // a sound into a strip that listens in, so that way stays open.
+    const needed = (to: ChannelId) => feedsStrip(to) && !(taken && follows(file, to))
     const group = paths[id]
-    if (!group || group === 'sends' || !feedsStrip(group)) paths[id] = 'sends'
-    // A single receiving track includes its wet inputs. In a set of stems
-    // each sender's file already follows its sends through this track.
-    for (const to of printed?.has(id) ? lanes : others) {
+    if (!group || group === 'sends' || !needed(group)) paths[id] = 'sends'
+    for (const to of lanes) {
+      if (needed(song.returnChannel(to))) continue
       if (isStudioReturn(to)) closed[mixKey(id, studioReturns[to])] = -60
       else returns = withSends(returns, id, { [to]: -60 })
     }

@@ -24,7 +24,7 @@ const { outputFiles } = await build({
         "export { generators } from '@waterfallmusic/sdk/generators/bank'",
         "export { devices as constellation, fresh } from '@waterfallmusic/sdk/constellation/bank'",
         "export { busAudible, checkedMixRouting, checkedReturns, createMixer, mixerBuses, mixKey } from '@waterfallsim/studio/scene/mixer'",
-        "export { loopCeiling, loopKnee, loopLimit, returnSendTop } from '@waterfallsim/studio/scene/return-loop'",
+        "export { loopCeiling, loopGrowth, loopKnee, loopLimit, returnSendTop } from '@waterfallsim/studio/scene/return-loop'",
         "export { createInsert } from '@waterfallsim/studio/scene/insert'",
         "export { mixTiming } from '@waterfallsim/studio/scene/audio-timing'",
         "export { audioNodes } from '@waterfallsim/sdk/audio/nodes'",
@@ -48,10 +48,10 @@ const { outputFiles } = await build({
       onLoad({ filter: /waterfallmusic[\\/]transport\.ts$/ }, ({ path }) => ({
         loader: 'ts',
         contents: readFileSync(path, 'utf8') + `
-export function exportPlan(project: MusicProject, only?: Bus, trace = false) {
+export function exportPlan(project: MusicProject, only?: Bus, trace = false, printed?: ReadonlySet<Bus>) {
   const song = snapshot(project)
   try {
-    const { alone, routing } = exportRouting(song, only)
+    const { alone, routing } = exportRouting(song, only, printed)
     return { song: song.describe(), ...alone, routing, ...(trace && { frame: song.frame(0, true, true) }) }
   } finally {
     song.close()
@@ -69,7 +69,7 @@ export const {
   MusicHistory, studioApp, takeOff, savedPatch,
   addable, addTo, canBypass, canRemove, isSource, programSource, programsFor, stepProgram, forgetPrograms, instruments,
   presetSheet, presetTags, presetWords,
-  loopCeiling, loopKnee, loopLimit, resetSends, returnSendTop, returnState, returnStrips, sendsOf, stripState,
+  loopCeiling, loopGrowth, loopKnee, loopLimit, resetSends, returnSendTop, returnState, returnStrips, sendsOf, stripState,
   spareStrips, createInsert, createMixer, checkedMixRouting, checkedReturns, mixerBuses, mixKey, mixTiming, audioNodes, defaults,
   StepSequence, MusicProject, MusicTransport, MusicDocuments, MidiSampler, Wf33Receiver,
   createMusicControllers, MidiGates, gateEnvelope, MidiInputs, MidiOutput, MusicScript, midiPan, panGains,

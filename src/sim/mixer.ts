@@ -10,7 +10,7 @@ import type { InsertStage } from '@waterfallsim/studio/scene/insert-path'
 import { isOutputStage, type OutputStage } from '@waterfallsim/studio/scene/master-output'
 import type { KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import { isReturn, type ChannelId } from '@waterfallsim/studio/scene/insert-design'
-import { returnLoop, returnSendTop } from '@waterfallsim/studio/scene/return-loop'
+import { loopGrowth, returnLoop, returnSendTop, type LoopWire } from '@waterfallsim/studio/scene/return-loop'
 import { toneFields, toneInitial, toneKeys, type ToneField, channelBands } from '@waterfallsim/studio/scene/strip-eq'
 import { auxKey, tape as tapeDesign, type TapeDesign, type TapeReturn } from '@waterfallsim/studio/scene/tape-design'
 
@@ -785,6 +785,7 @@ export function createMixer(
       const lane = lanes.get(strip.id)
       if (lane) for (const [to, send] of lane.sends) if (modeOf(to) === 'post') send(s, lane.open, lane.selected)
     }
+    if (loops.size) balanceLoops(s)
     latest = s
   }
   let paths: Submix = {}
@@ -872,7 +873,7 @@ export function createMixer(
       }
       if (!lane.sends.size) lanes.delete(from)
     }
-    const totals = new Map<ChannelId, number>()
+    const circles = new Set<ChannelId>()
     for (const to of ids) {
       const target = isReturn(to) ? (to === 'TapeA' ? tape?.a : tape?.b)?.input : inputs[to]
       if (!target) continue
@@ -883,22 +884,66 @@ export function createMixer(
         // Include other return sends and any strips on the way back.
         const feedback = reachesChannel(to, from, next)
         const input = feedback ? loopTo(to, target).input : target
-        if (feedback) totals.set(to, (totals.get(to) ?? 0) + busGain(returns[to]!.levels[from]!))
+        if (feedback) circles.add(to)
         const old = lane.sends.get(to)
         if (old?.input === input) continue
         old?.close()
         lane.sends.set(to, sendFrom(lane, to, () => modeOf(to), () => returns[to]?.levels[from] ?? -60, input))
       }
     }
-    for (const [to, loop] of loops) {
-      const sum = totals.get(to)
-      if (sum) loop.balance(sum)
-      else {
-        loop.close()
-        loops.delete(to)
-      }
+    for (const [to, loop] of loops) if (!circles.has(to)) {
+      loop.close()
+      loops.delete(to)
     }
     relink = false
+  }
+  /** What a channel passes on to others now, through its fader, sends and monitors. */
+  function wiresFrom(s: MixerFrame, from: ChannelId): LoopWire[] {
+    const lane = isReturn(from) || returns[from]
+    const fader = muted(s, from) ? 0 : busGain(faderLevel(s, from))
+    const pan = (isReturn(from) ? (s as Partial<TapeDesign>)[auxKey(from, 'Pan')] ?? 0 : s[mixKey(from, 'Pan')]) / 100
+    const wires: LoopWire[] = []
+    const add = (to: ChannelId, gain: number, panned: boolean, delayed = false) =>
+      wires.push({ from, to, gain, pan: panned ? pan : 0, delayed })
+    const output = lane ? returns[from]?.to : paths[from]
+    if (output && output !== 'sends') add(output, fader, true)
+    const strip = strips.find(({ id }) => id === from)
+    const sends: Iterable<[ChannelId, Send]> = lane || !strip
+      ? lanes.get(from)?.sends ?? [] : [['TapeA', strip.a], ['TapeB', strip.b], ...strip.sends]
+    for (const [to, send] of sends) {
+      if (!send.wired() || !sending(s, modes, returns, from, to)) continue
+      const mode = modeOf(to)
+      const delayed = !!lane && send.input === loops.get(to)?.input
+      add(to, busGain(send.read(s)) * (mode === 'post' ? fader : 1), mode !== 'pre', delayed)
+    }
+    if (!lane) for (const to of Object.keys(feeds) as Bus[]) if (feeds[to]!.bus === from) {
+      const mixed = feeds[to]!.stage === 'mixer'
+      add(to, mixed ? fader : 1, mixed)
+    }
+    return wires
+  }
+  /** Count every way back to a return, also those through strips and groups.
+   * Loops that do not share a circle leave each other alone. */
+  function balanceLoops(s: MixerFrame) {
+    const wires = new Map<ChannelId, LoopWire[]>()
+    const from = (id: ChannelId) => {
+      const known = wires.get(id) ?? wiresFrom(s, id)
+      wires.set(id, known)
+      return known
+    }
+    const next = (id: ChannelId) => from(id).map(wire => wire.to as ChannelId)
+    const done = new Set<ChannelId>()
+    for (const id of loops.keys()) {
+      if (done.has(id)) continue
+      const reached = new Set([id])
+      for (const at of reached) for (const to of next(at)) reached.add(to)
+      const circle = new Set([...reached].filter(at => reachesChannel(at, id, next)))
+      const growth = loopGrowth([...circle].flatMap(from).filter(wire => circle.has(wire.to as ChannelId)))
+      for (const [to, loop] of loops) if (circle.has(to)) {
+        loop.balance(growth)
+        done.add(to)
+      }
+    }
   }
   /** Where a return plays. Nothing at all when it has its sends only. */
   const playsInto = (lane?: ReturnSends) =>
@@ -1017,7 +1062,8 @@ export function createMixer(
         }
         separate?.align(plan)
       },
-      /** `chosen` is false for a strip that only carries the return of a soloed track. */
+      /** `chosen` is false for a strip that only carries a soloed track to Main,
+       * as its group or with a return of that track. */
       update(s: MixerFrame, carrying: Set<Bus>, exclusive: boolean, sending: boolean, chosen: boolean) {
         const solo = carrying.has(id)
         const quiet = solo || !chosen
@@ -1236,7 +1282,10 @@ export function createMixer(
         fed.add(to)
         strip.preSend ||= returns[to]!.mode === 'pre'
       }
-      junctions.get(strip.id)?.update(s, carrying, returnsOnly, sending, !soloedTracks || soloedTracks.sources.has(strip.id))
+      // A strip that is not heard has closed outputs already. Leave its own
+      // sound running for a soloed strip that listens to it.
+      const chosen = !audible?.has(strip.id) || soloedTracks!.sources.has(strip.id)
+      junctions.get(strip.id)?.update(s, carrying, returnsOnly, sending, chosen)
       strip.insert.update(s, strip.wait, open || strip.preSend || strip.postReaders > 0, false, area)
       if (a) fed.add('TapeA')
       if (b) fed.add('TapeB')
@@ -1279,6 +1328,7 @@ export function createMixer(
       }
       for (const send of lane.sends.values()) send(s, lane.open, lane.selected)
     }
+    if (loops.size) balanceLoops(s)
     first = false
   }
   const processors = new Map<ChannelId, ReturnType<typeof createInsert>>(strips.map(strip=>[strip.id,strip.insert]))
