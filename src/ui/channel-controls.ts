@@ -113,7 +113,8 @@ export class MixerSendMode extends LitElement {
     :host { display: grid; gap: 2px; min-width: 0; font: 600 10px/1.2 system-ui, sans-serif; }
     button {
       width: 100%;
-      min-height: 26px;
+      /* As tall as the menus beside it, so that all faders stand on one line. */
+      min-height: 24px;
       padding: 0 3px;
       color: var(--route-ink, inherit);
       font: 600 11px/1.2 system-ui, sans-serif;
