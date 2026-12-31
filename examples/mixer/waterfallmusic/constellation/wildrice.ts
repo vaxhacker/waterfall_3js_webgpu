@@ -7,6 +7,10 @@ export const ricePoints = arch.map((_, i) => 'point' + i)
 const shape = (values: number[]): Patch => Object.fromEntries(ricePoints.map((k, i) => [k, values[i]!]))
 
 const delayWindow = (n: number) => Math.min(1000, 2 * n + 1)
+const waveDepth = (amount: number) => (amount / 147) ** 3 + 0.01
+// A zero starting delay cannot run ahead of the writer. Above 1× plus
+// the spread every random draw would hit exactly the same clamp.
+export const pitchLimit = (p: Patch) => (!p.mess && !p.delayWindow ? 1 + (p.jitter ?? 0) : 4)
 const waveRate = (n: number) => (n / 111) ** 3 + 0.01
 
 // Keep the stored controller domains. Display the engine values on both
@@ -66,6 +70,10 @@ const initial: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
  * delay itself, with a new random wave frequency at each grain start. */
 export function ricePlan(p: Patch) {
   const delay = !!p.engine
+  const size = p.size!,
+    fade = p.fade!,
+    spacing = p.spacing!
+  const sizeMs = delay ? Math.min(8 * spacing, Math.max(size, 2 * fade)) : size
   const depth = p.mess ? (p.offset ? p.amount! / 512 : 1) : 0
   const curve = ricePoints.map(key => {
     if (delay) return p[key]! / 127
@@ -76,18 +84,18 @@ export function ricePlan(p: Patch) {
     delay,
     frozen: !!p.freeze,
     windowMs: delay ? delayWindow(p.delayWindow!) : Math.max(2, 2 * p.window!),
-    sizeMs: delay ? Math.max(p.size!, 2 * p.fade!) : p.size!,
-    fadeMs: p.fade!,
-    grainsPerSecond: delay ? 1000 / p.spacing! : p.speed! / 8,
+    sizeMs,
+    fadeMs: delay ? Math.min(sizeMs / 2, Math.max(1, fade)) : fade,
+    grainsPerSecond: delay ? 1000 / spacing : p.speed! / 8,
     scan: p.scan! / 256,
-    pitch: delay ? p.delayPitch! : p.pitch!,
+    pitch: delay ? Math.min(p.delayPitch!, pitchLimit(p)) : p.pitch!,
     scatter: delay ? p.jitter! : p.scatter!,
     curve,
     cycles: delay ? waveRate(p.waveRate!) : p.rate! / 128,
     low: Math.min(p.low!, p.high!),
     high: Math.max(p.low!, p.high!),
     // The patch reverses the wave when the delay ramp slopes downward.
-    waveDepth: delay && p.mess ? ((p.amount! / 147) ** 3 + 0.01) * (p.delayPitch! > 1 ? -1 : 1) : 0,
+    waveDepth: delay && p.mess ? waveDepth(p.amount!) * (p.delayPitch! > 1 ? -1 : 1) : 0,
     offset: p.mess ? p.offset! : 1,
     stereo: p.stereo! / (delay ? 256 : 512),
     wet: p.wet!,
@@ -128,6 +136,7 @@ export function riceKernel(sampleRate: number, output = streamOutput) {
     age: 0,
     plain: 0,
     pitch: 0,
+    direction: 1,
     position: 0,
     size: 0,
     ramp: 0,
@@ -178,6 +187,8 @@ export function riceKernel(sampleRate: number, output = streamOutput) {
       g.left = voice % 2 ? opposite : 1
       g.right = voice % 2 ? 1 : opposite
       g.pitch = p.pitch + p.scatter * random()
+      // Keep the slope and its wave polarity together for the whole grain.
+      g.direction = g.pitch > 1 ? -1 : 1
       g.position = 0
       // Release before the same voice is reused, even with 5 ms starts.
       g.size = Math.floor(Math.min(p.sizeMs * ms, (8 * sampleRate) / p.grainsPerSecond))
@@ -208,7 +219,7 @@ export function riceKernel(sampleRate: number, output = streamOutput) {
     const a = p.curve[k]!
     const b = p.curve[(k + 1) % p.curve.length]!
     phase = wrap(phase + increment, 1)
-    return p.offset + p.waveDepth * (a + (b - a) * (x - k))
+    return Math.abs(p.waveDepth) * (a + (b - a) * (x - k))
   }
 
   function process(p: Plan, mono: Float32Array | undefined, left: Float32Array, right: Float32Array) {
@@ -223,12 +234,14 @@ export function riceKernel(sampleRate: number, output = streamOutput) {
       seam = -1
     }
     const window = Math.round(ms * p.windowMs)
-    const moving = !p.frozen || filled < warmup ? 1 : 0
+    // Manual 1.28 decided once per callback. Delay must stop writing
+    // exactly at sample 18 ms even if that falls inside a callback.
+    const moving = !p.frozen || (!delay && filled < warmup) ? 1 : 0
     for (let i = 0; i < left.length; i++) {
       if (delay && p.frozen && filled >= warmup) {
         if (seam < 0) seam = write
         if (++write === ring.length) write = 0
-      } else if (moving) {
+      } else if (delay || moving) {
         seam = -1
         const input = mono?.[i] ?? 0
         ring[write] = Number.isFinite(input) ? Math.max(-4, Math.min(4, input)) : 0
@@ -262,7 +275,7 @@ export function riceKernel(sampleRate: number, output = streamOutput) {
         if (delay) {
           // The writer moves one sample per frame. A delay slope of +5
           // thus reads at -4×, zero slope at unity, and -3 at +4×.
-          age = Math.max(0, Math.min(length - 1, g.age * factor))
+          age = Math.max(0, Math.min(length - 1, g.age * (p.offset + g.direction * factor)))
           g.age += 1 - g.pitch
         } else {
           const x = g.phase * (g.curve.length - 1)
@@ -398,6 +411,22 @@ export const device: Module = {
     'dry',
   ],
   id: 'wildrice',
+  active(key, p) {
+    if (['waveRate', 'rate', 'amount', 'low', 'high', 'offset', ...ricePoints].includes(key) && !p.mess)
+      return false
+    if (key === 'amount') return !!(p.engine || p.offset)
+    if (['spacing', 'delayWindow', 'delayPitch', 'jitter', 'waveRate'].includes(key)) return !!p.engine
+    if (['speed', 'scan', 'window', 'pitch', 'scatter', 'rate'].includes(key)) return !p.engine
+    return true
+  },
+  panelDial(d, p) {
+    if (p.engine) {
+      if (d.key === 'delayPitch') return { ...d, max: pitchLimit(p) }
+      if (d.key === 'amount') return { ...d, display: n => `${Number(waveDepth(n).toFixed(4))}×` }
+      if (d.key === 'stereo') return { ...d, display: n => `${Math.round((100 * n) / 256)}%` }
+    }
+    return d
+  },
   title: 'Wild Rice Cooker',
   kind: 'effect',
   patterns: true,

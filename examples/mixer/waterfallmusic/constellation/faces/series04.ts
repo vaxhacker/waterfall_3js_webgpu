@@ -97,13 +97,13 @@ export const series: Record<string, Surface> = {
         ${p.name}
       </div>
       <div style="padding:7px 4px">${p.programs}</div>
-      ${p.inlet}${p.notice}
+      ${p.inlet}
       <div style="display:flex;align-items:center;gap:5px 9px;flex-wrap:wrap;padding:5px 3px 7px">
         <div style="flex:1 1 176px;min-width:0">${p.dials('clock')}</div>
         ${p.power}
       </div>
       ${p.art}
-      ${p.dials('dry wet', 'rail')}
+      ${p.dials('dry wet output', 'rail')}
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:7px 4px;border-top:3px double #b98855">
         ${p.brand}
         <div style="flex:1 1 175px;min-width:0">${p.dials('$level', 'slide')}</div>

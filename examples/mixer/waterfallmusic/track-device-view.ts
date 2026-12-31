@@ -4,7 +4,10 @@ import { availableEffects, type RackEffect } from '@waterfallsim/studio/scene/ef
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { effectFace, vintageFace, type EffectFace } from '@waterfallsim/studio/ui/effect-face'
 import type { Id, Rack } from '@waterfallmusic/sdk/constellation/bank'
-import { devicePanel as constellationPanel } from '@waterfallmusic/sdk/constellation/faces/host'
+import {
+  devicePanel as constellationPanel,
+  panelSettings,
+} from '@waterfallmusic/sdk/constellation/faces/host'
 import { deviceOutput } from '@waterfallmusic/sdk/channel-title'
 import { deviceBank, startFor } from '@waterfallmusic/sdk/devices/bank'
 import { rackPanel } from '@waterfallmusic/sdk/devices/panel'
@@ -137,7 +140,7 @@ const views: Record<string, View> = {
       event.stopPropagation()
       project.setConstellation(event.detail.constellation)
     }}>${constellationPanel(id as Id, {
-      settings: { ...project.settings, constellation: project.constellation },
+      settings: panelSettings(project),
       output: deviceOutput(project, device.channel),
       editor: true,
       running: transport.playing,
@@ -212,7 +215,7 @@ export function previewDevice(
   }
   if (bank === 'constellation')
     return html`${constellationPanel(id as Id, {
-      settings: { ...project.settings, constellation: project.constellation },
+      settings: panelSettings(project),
     })}`
   if (bank === 'generator')
     return html`<music-generator .model=${id as GeneratorId} .sequence=${sequence} .transport=${transport}

@@ -207,7 +207,6 @@ export const series: Record<string, Surface> = {
         <div style="flex:1 1 152px;min-width:0">${p.dials('toneCard voices pitch')}</div>
         ${p.brand}
       </div>
-      ${p.notice}
       ${p.art}
       <div style="--accent:#ffbd68;--light:#ffe8c6;--hull:#2c3030;--seam:#886c45;
           padding:5px 0 0;background:linear-gradient(135deg,#ffbd68 25%,transparent 26%) 0 0/14px 8px repeat-x">

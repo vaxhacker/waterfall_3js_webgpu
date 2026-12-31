@@ -261,7 +261,7 @@ function keys({ patch: p, change }: Face) {
     ${key('Smooth', 'Average neighboring points', () => change(smooth(p)), '#f6ce90', 'M2 13Q6 2 11 10T20 7')}
     ${key(
       'Linear',
-      'Restore the diagonal and zero dB drive',
+      'Restore the diagonal, zero dB drive and unity output',
       () => change(nullCurve()),
       '#f6ce90',
       'M3 18L19 2',

@@ -12,15 +12,13 @@ import type { Frame, Processor, NoteGrid } from '@waterfallmusic/sdk/constellati
 
 /** One pulse of the host clock, in absolute seconds. Attacks before `from` have
  * passed, and nothing sounds at or after `to`. */
-export interface Pulse {
-  step: number
-  time: number
-  seconds: number
-  root: number
+export interface Pulse extends Frame {
   notes?: NoteGrid | undefined
   from?: number
   to?: number
 }
+
+type PulseOptions = Omit<Pulse, 'step' | 'time' | 'seconds' | 'root'>
 
 // The same instant, reached by two different sums.
 const epsilon = 1e-9
@@ -148,7 +146,7 @@ export function createRack(
   function read(pulse: Pulse, heard: Windows) {
     const calls: Call[] = []
     if (!rack) return calls
-    const { step, time, seconds, root, notes = grid, from = time, to = Infinity } = pulse
+    const { step, time, seconds, root, barSteps, notes = grid, from = time, to = Infinity } = pulse
     const late = from > time + epsilon
     // Compare modulators that follow audio on the same few samples.
     const patches = routed(rack, step, heard, notes)
@@ -194,8 +192,12 @@ export function createRack(
         })
       }
       if (!hits || !(unit.trigger || unit.noteOn)) {
-        const facts = spec.midi || spec.oneShots ? ['pulse', root, patch, hits?.at(-1)?.note] : ['pulse']
-        add(time, facts, () => unit.pulse(patch, { step, time: start, seconds, root }))
+        const facts = unit.cancelPulses
+          ? ['pulse', root, patch, barSteps]
+          : spec.midi || spec.oneShots
+            ? ['pulse', root, patch, hits?.at(-1)?.note]
+            : ['pulse']
+        add(time, facts, () => unit.pulse(patch, { step, time: start, seconds, root, barSteps }))
       }
     }
     return calls
@@ -328,7 +330,7 @@ export function createRack(
       for (const voice of tails) if (voice.target === node) return true
       return false
     },
-    pulse(step: number, time: number, seconds: number, root: number, rest?: Omit<Pulse, keyof Frame>) {
+    pulse(step: number, time: number, seconds: number, root: number, rest?: PulseOptions) {
       if (!rack || !live.size) return
       const heard = snapshot()
       const calls = read({ step, time, seconds, root, ...rest }, heard)
@@ -344,6 +346,13 @@ export function createRack(
     },
     refill(now: number, pulses: readonly Pulse[]) {
       const { next, added, removed } = changes(now, pulses)
+      // Preserve subdivisions of the sounding step. From the first changed
+      // pulse onward, replay even unchanged steps that share its automation.
+      const replay = new Map<Voice, number>()
+      for (const { voice, time, level } of [...removed, ...added])
+        if (!level && voice.unit.cancelPulses)
+          replay.set(voice, Math.min(time, replay.get(voice) ?? Infinity))
+      for (const [voice, at] of replay) voice.unit.cancelPulses?.(Math.max(now, at))
       const levels = new Set<Voice>()
       for (const call of removed) {
         if (call.level) levels.add(call.voice)
@@ -351,7 +360,11 @@ export function createRack(
       }
       for (const voice of levels) voice.envelope.gain.cancelScheduledValues(now)
       for (const { calls } of next)
-        for (const call of calls) if (added.has(call) || (call.level && levels.has(call.voice))) send(call)
+        for (const call of calls) {
+          const { voice, time, level } = call
+          if (added.has(call) || (level ? levels.has(voice) : time >= (replay.get(voice) ?? Infinity)))
+            send(call)
+        }
       ahead = next
     },
     stop() {

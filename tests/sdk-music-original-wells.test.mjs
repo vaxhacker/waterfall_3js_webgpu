@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
+import { Script } from 'node:vm'
 import { build } from 'esbuild'
+import { JSDOM } from 'jsdom'
 
 const { outputFiles } = await build({
   stdin: {
@@ -13,7 +15,10 @@ const { outputFiles } = await build({
     `,
     resolveDir: resolve('examples/mixer'),
   },
-  bundle: true, write: false, platform: 'node', format: 'esm',
+  bundle: true,
+  write: false,
+  platform: 'node',
+  format: 'esm',
 })
 const { deviceBank, patchFor, startFor, renderOn, StepSequence } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
@@ -29,8 +34,17 @@ const row = (key, value) => Object.fromEntries(Array.from({ length: 8 }, (_, i) 
 function frame(notes = [], root = 440, bars = 1) {
   const n = rate * 2 * bars
   return {
-    rate, root, bars, length: 16 * bars, tempo: 120, channel: 1, controls: [], notes, sources: [],
-    left: new Float32Array(n), right: new Float32Array(n),
+    rate,
+    root,
+    bars,
+    length: 16 * bars,
+    tempo: 120,
+    channel: 1,
+    controls: [],
+    notes,
+    sources: [],
+    left: new Float32Array(n),
+    right: new Float32Array(n),
   }
 }
 
@@ -44,18 +58,43 @@ function render(d, patch, notes, root, bars) {
   return f
 }
 
-// Entire stereo buffers recorded at 9988cde201, before adding any settings.
+const stereoHash = ({ left, right }) => createHash('sha256').update(left).update(right).digest('hex')
+// V8's power function rounds some pitches differently in Node 24. Match
+// the complete buffer from the same runtime, with no tolerance on samples.
+const reference = (node20, node24) => (Number.parseInt(process.versions.node, 10) >= 24 ? node24 : node20)
+
+// Recorded at 9988cde201 and checked against 1.28 (5ab303ba10) on Node 20, 22 and 24.
 function legacy(d, patch, expected) {
   const notes = [a, b, { at: 10, note: 66, length: 3, velocity: 80 }]
-  const { left, right } = render(d, patch, notes)
-  assert.equal(createHash('sha256').update(left).update(right).digest('hex'), expected)
+  assert.equal(stereoHash(render(d, patch, notes)), expected)
   assert.equal(d.carries(patchFor(d, patch)), 0)
 }
 
 test('Brackish restores all three exciters in older songs bit for bit', () => {
-  legacy(brackish, {}, '5b0ec5143ac1dd9c38668188f93e11e28cd0b4eb061976bfe87d88c357a60a73')
-  legacy(brackish, { source: 1, sustain: 1 }, '09da3115826f47831e3484dc6bc8178235c7f559c5da8faaa3447fb84037e1e2')
-  legacy(brackish, { source: 2 }, '0ad87a677552232b8174b8f50e0a3ba92b14452f50139c3956161c7da818f003')
+  legacy(
+    brackish,
+    {},
+    reference(
+      '5b0ec5143ac1dd9c38668188f93e11e28cd0b4eb061976bfe87d88c357a60a73',
+      '73befa8a14604f144e1e4ede38da6e7b3a037e3c26bc817fa825925051860b1b',
+    ),
+  )
+  legacy(
+    brackish,
+    { source: 1, sustain: 1 },
+    reference(
+      '09da3115826f47831e3484dc6bc8178235c7f559c5da8faaa3447fb84037e1e2',
+      'f10cf25544b2de24dfcd4b0c4433367ab7e8573ae5f248199af604af53cd3c42',
+    ),
+  )
+  legacy(
+    brackish,
+    { source: 2 },
+    reference(
+      '0ad87a677552232b8174b8f50e0a3ba92b14452f50139c3956161c7da818f003',
+      'a43f56a8f30e96cb62ffe73fcc9a5c454b53f98340c05d9fdd161fb15d2d1c69',
+    ),
+  )
 })
 
 // RMS of the second difference over the first 10 ms after the key change at 1 s.
@@ -89,10 +128,10 @@ test('Brackish strikes new notes only, including a second onset at the same pitc
   // With the spread and reflections off, tube 2 follows E4 then the held A3.
   const glass = { ...moving, source: 2, tone: 0, spread: 0, returnGain: 0 }
   const glide = play([a, b], glass)
-  assert.equal(crossings(glide.subarray(rate / 4, 3 * rate / 4)), 165)
-  assert.equal(crossings(glide.subarray(5 * rate / 4, 7 * rate / 4)), 110)
+  assert.equal(crossings(glide.subarray(rate / 4, (3 * rate) / 4)), 165)
+  assert.equal(crossings(glide.subarray((5 * rate) / 4, (7 * rate) / 4)), 110)
   const air = play([b], { ...glass, sustain: 1 })
-  assert.equal(crossings(air.subarray(5 * rate / 4, 7 * rate / 4)), 55)
+  assert.equal(crossings(air.subarray((5 * rate) / 4, (7 * rate) / 4)), 55)
   assert.ok(treble(air) < 0.03)
 })
 
@@ -103,7 +142,10 @@ function checkRun(d) {
   assert.deepEqual(patch, startFor(d))
   assert.ok(d.carries(patch) > 0)
   assert.equal(song.bars, d.cycle(patch))
-  assert.deepEqual([0, 1, 2, 3, 4, 5].map(run => d.cycle({ repeats: run })), [1, 1, 2, 4, 8, 16])
+  assert.deepEqual(
+    [0, 1, 2, 3, 4, 5].map(run => d.cycle({ repeats: run })),
+    [1, 1, 2, 4, 8, 16],
+  )
   for (const program of d.presets) assert.ok(program.patch.repeats > 0)
   song.setChain(1, { ...song.chain(1), patches: { [d.id]: {} } })
   assert.deepEqual(song.chain(1).patches[d.id], patchFor(d, {}))
@@ -119,7 +161,7 @@ function checkSeam(d, patch, hz) {
   for (const side of ['left', 'right']) {
     const x = repeat[side]
     const peak = x.reduce((m, y) => Math.max(m, Math.abs(y)), 0)
-    const sineStep = 2 * peak * Math.sin(Math.PI * hz / rate)
+    const sineStep = 2 * peak * Math.sin((Math.PI * hz) / rate)
     assert.ok(peak > 0.01 && peak < 1)
     assert.notEqual(first[side].at(-1), 0)
     assert.equal(x.at(-1), first[side].at(-1))
@@ -132,10 +174,20 @@ function checkSeam(d, patch, hz) {
 
 test('Brackish keeps a continuous tube sounding across the host loop', () => {
   checkRun(brackish)
-  checkSeam(brackish, {
-    ...startFor(brackish), ...row('air', 0), air1: 95,
-    current: 0, coupling: 0, source: 2, tone: 0, returnGain: 0,
-  }, 438.6 / 4)
+  checkSeam(
+    brackish,
+    {
+      ...startFor(brackish),
+      ...row('air', 0),
+      air1: 95,
+      current: 0,
+      coupling: 0,
+      source: 2,
+      tone: 0,
+      returnGain: 0,
+    },
+    438.6 / 4,
+  )
 })
 
 const well = deviceBank.get('phasewell')
@@ -143,16 +195,56 @@ const run = patch => render(well, patch).left
 const rms = x => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length)
 
 test('the original three Phase Well circuits keep their numbers and stereo output', () => {
-  assert.deepEqual(well.dials.find(d => d.key === 'engine').choices,
-    ['Loop', 'Intake', 'Arc', 'Cavity', 'Morph', 'Sum'])
+  assert.deepEqual(well.dials.find(d => d.key === 'engine').choices, [
+    'Loop',
+    'Intake',
+    'Arc',
+    'Cavity',
+    'Morph',
+    'Sum',
+  ])
   legacy(well, {}, 'eb110b19eef6c88d17199c5e9586922eb968f9b655f374ca9f7fe40d3eb4590a')
   legacy(well, { engine: 1 }, 'b5cc479917198561476514d7f2e707b05e61b44189c76ccd9ecf11a4db344b9e')
-  legacy(well, { engine: 2 }, 'c7556b051cc09fb9f2ee14b08da36411b84aab8a808651e42e6303e2212d9e6f')
+  legacy(
+    well,
+    { engine: 2 },
+    reference(
+      'c7556b051cc09fb9f2ee14b08da36411b84aab8a808651e42e6303e2212d9e6f',
+      '64912e762a934d3a46f9a375984aba9b02da2031796fd951d182e65eb687f9f6',
+    ),
+  )
 })
 
 const solo = {
-  ...row('amp', 0), amp1: 40, pitch1: 75, fm1: 0, am1: 0, time1: 0, back1: 0,
-  engine: 5, flow: 0, volume: 100, span: 50, contour: 50,
+  ...row('amp', 0),
+  amp1: 40,
+  pitch1: 75,
+  fm1: 0,
+  am1: 0,
+  time1: 0,
+  back1: 0,
+  engine: 5,
+  flow: 0,
+  volume: 100,
+  span: 50,
+  contour: 50,
+}
+
+// Recover the mean of the eight taps for the original sub-audio and
+// resonator checks. Use an open pass at -18 dB, below the guard's knee.
+function tapMean(patch) {
+  const f = { ...frame(), open: true }
+  well.render(patchFor(well, { ...patch, volume: 50 }), f)
+  assert.ok(f.left.every(v => Math.abs(v) < 0.75))
+  const step = (2 * Math.PI * 8) / rate
+  let band = 0,
+    low = 0
+  return f.left.map(high => {
+    const input = high + low + Math.SQRT2 * band
+    band += step * high
+    low += step * band
+    return input / (8 * 10 ** (-18 / 20))
+  })
 }
 
 test('the twin delays play only their taps and cover notes 136 down to −50', () => {
@@ -166,14 +258,18 @@ test('the twin delays play only their taps and cover notes 136 down to −50', (
   assert.equal(cycles({}), 880) // 75% of −60..112 lands on A440.
   assert.equal(cycles({ pitch1: 100, contour: 0 }), 10548)
   assert.equal(cycles({ pitch1: 50, contour: 75 }), 400) // (0.5 + 0.5^0.25) / 2
-  assert.equal(run({ ...solo, pitch1: 0 }).findIndex(v => v < 0), 93937) // half a cycle at 0.25549 Hz
+  assert.equal(
+    tapMean({ ...solo, pitch1: 0 }).findIndex(v => v < 0),
+    93937,
+  ) // half a cycle at 0.25549 Hz
 })
 
 test('Sum normalizes a quiet source with feedback above the detector floor', () => {
   // One 440 Hz voice, 80% feedback. Compare the second half, clear of
   // the end fade. These drops were measured with the working model.
   function drop(flow) {
-    const level = amp1 => rms(run({ ...solo, time1: 42, back1: 80, flow, amp1 }).subarray(rate, 2 * rate - 500))
+    const level = amp1 =>
+      rms(run({ ...solo, volume: 50, time1: 42, back1: 80, flow, amp1 }).subarray(rate, 2 * rate - 500))
     return 20 * Math.log10(level(100) / level(5))
   }
   assert.ok(Math.abs(drop(0) - 22.01) < 0.02) // floor 1
@@ -199,7 +295,7 @@ test('Cavity blends opposite voices and Morph picks the nearest over a 200 ms gl
       assert.deepEqual(first, level)
       // 12% selects position 0.96. The nearest voice changes at position 0.5.
       const switched = play(engine, 0, 12).findIndex((v, i) => v !== first[i])
-      assert.equal(switched, rate * 0.2 * 0.5 / 0.96)
+      assert.equal(switched, (rate * 0.2 * 0.5) / 0.96)
     }
   }
 })
@@ -207,37 +303,124 @@ test('Cavity blends opposite voices and Morph picks the nearest over a 200 ms gl
 test('Cavity sends the feedback through both resonators on every trip', () => {
   // A single slow pulse, modulated by silent voice 1. The model gives
   // 1.356 Hz high-pass, 257.19 Hz low-pass and 12.650 ms between returns.
-  const x = run({
-    ...solo, engine: 3, amp1: 0, amp2: 10, pitch2: 0, fm2: 0, am2: 0,
-    high2: 30, low2: 49, aperture: 50, time2: 52, back2: 80,
+  const x = tapMean({
+    ...solo,
+    engine: 3,
+    amp1: 0,
+    amp2: 10,
+    pitch2: 0,
+    fm2: 0,
+    am2: 0,
+    high2: 30,
+    low2: 49,
+    aperture: 50,
+    time2: 52,
+    back2: 80,
   })
-  for (const [i, value] of [[700, 0.03879744], [1300, 0.07019291], [6000, 0.08371965]])
+  for (const [i, value] of [
+    [700, 0.03879744],
+    [1300, 0.07019291],
+    [6000, 0.08371965],
+  ])
     assert.ok(Math.abs(x[i] - value) < 1e-7)
 })
 
 test('Morph blends the low, band and high outputs of one resonator', () => {
   // Voice 2 selects silent voice 1. Keep the signal below the normalizer floor.
-  const filter = low2 => run({
-    ...solo, engine: 4, amp1: 0, amp2: 10, fm2: 0, am2: 0, back2: 0,
-    aperture: 50, high2: 63, low2, time2: 0,
-  })
-  const low = filter(0), band = filter(50), high = filter(100)
+  const filter = low2 =>
+    run({
+      ...solo,
+      engine: 4,
+      amp1: 0,
+      amp2: 10,
+      fm2: 0,
+      am2: 0,
+      back2: 0,
+      aperture: 50,
+      high2: 63,
+      low2,
+      time2: 0,
+    })
+  const low = filter(0),
+    band = filter(50),
+    high = filter(100)
   assert.notDeepEqual(low, band)
   assert.notDeepEqual(band, high)
-  for (const [mix, a, b] of [[25, low, band], [75, band, high]])
+  for (const [mix, a, b] of [
+    [25, low, band],
+    [75, band, high],
+  ])
     assert.ok(filter(mix).every((v, i) => Math.abs(v - (a[i] + b[i]) / 2) < 1e-7))
 })
 
-test('the new Phase Well programs have stereo motion, safe peaks and working controls', () => {
+test('the output rejects DC on both passes without filtering the voice returns or losing bass', () => {
+  const patch = {
+    ...startFor(well),
+    volume: 100,
+    flow: 100,
+    ...row('pitch', 0),
+    ...row('back', 100),
+    ...row('time', 0),
+    ...row('amp', 100),
+    ...row('am', 0),
+    ...row('fm', 0),
+  }
+  const first = frame(),
+    repeat = frame()
+  renderOn(well, patch, repeat, first, well.carries(patch))
+  for (const pass of [first, repeat]) {
+    for (const samples of [pass.left, pass.right]) {
+      const mean = samples.reduce((s, v) => s + v, 0) / samples.length
+      assert.ok(Math.abs(mean) < 0.001, String(mean)) // repeat was -0.68874
+      assert.ok(rms(samples) > 0.01 && samples.every(x => Math.abs(x) < 1))
+    }
+  }
+  // A bipolar unit parabola has RMS sqrt(8/15). Measure whole cycles
+  // clear of both the cold start and the end fade, at unity gain.
+  for (const [pitch1, hz] of [
+    [44, 20],
+    [44, 21],
+    [46, 25],
+    [51, 40],
+    [58, 80],
+  ]) {
+    const root = hz / 2 ** ((-60 + (172 * pitch1) / 100 - 69) / 12)
+    const x = render(well, { ...solo, pitch1 }, [], root).left
+    const db = 20 * Math.log10(rms(x.subarray(rate / 2, (3 * rate) / 2)) / (0.4 * Math.sqrt(8 / 15)))
+    assert.ok(Math.abs(db) < 0.5, `${hz} Hz at ${db} dB`)
+  }
+})
+
+test('the new Phase Well programs keep their levels and the faster loop preserves every sample', () => {
   const start = startFor(well)
   assert.equal(start.engine, 5)
   const programs = well.presets.filter(({ patch }) => patch.engine >= 3)
-  assert.deepEqual(programs.map(({ patch }) => patch.engine), [3, 4, 5])
+  assert.deepEqual(
+    programs.map(({ patch }) => patch.engine),
+    [3, 4, 5],
+  )
   const old = rms(run({}))
-  for (const { patch } of programs) {
+  // One closed bar before optimizing the selectors, with the same new
+  // output stage. The reference levels predate both output changes.
+  const hashes = [
+    reference(
+      '634d152caac1eab7412b56158ed59426bd5af83bd109d4c7d3cafbb44b880bdc',
+      'b8537e9bdacc210e846e0269708872086a0c05851f1d8b4306b5a27b9533ed5f',
+    ),
+    reference(
+      'de967165ec98cb9ef88b891af6bb228c8ed9f575e95d380916082f6f1cf1364a',
+      'd8c7252071b06ef8f022de2054d9a64184c66924cf53e09faa883652ad2368a0',
+    ),
+    '298ead1681a01f5ac9c6a4ff43300d7f237a998ddcd43f4e882fef60e90dc9f9',
+  ]
+  const levels = reference([-16.925, -16.514, -16.768], [-16.967, -16.441, -16.768])
+  assert.deepEqual(start, patchFor(well, programs[2].patch))
+  for (const [i, { patch }] of programs.entries()) {
     const { left, right } = render(well, patch)
+    assert.equal(stereoHash({ left, right }), hashes[i])
     assert.notDeepEqual(left, right)
     const level = Math.hypot(rms(left), rms(right)) / Math.SQRT2
+    assert.ok(Math.abs(20 * Math.log10(level) - levels[i]) < 0.5)
     assert.ok(Math.abs(20 * Math.log10(level / old)) < 1)
     const hidden = { width: 0, drift: 100, coupling: 100 }
     if (patch.engine === 5) Object.assign(hidden, { high1: 100, low2: 0, aperture: 0 })
@@ -246,30 +429,265 @@ test('the new Phase Well programs have stereo motion, safe peaks and working con
   assert.equal(rms(run({ ...start, mute: 1 })), 0)
 })
 
-test('Phase Well sounds across the join and the display follows the repeating pass', () => {
+test('Phase Well sounds across the join', () => {
   checkRun(well)
   checkSeam(well, patchFor(well, { ...solo, repeats: 1 }), 438.6)
-  assert.ok(panel({ ...solo, repeats: 1 }).includes('Stereo output phase trace'))
 })
 
-// Collect the face's labels through its regular Lit template callbacks.
-function panel(patch) {
-  const fields = []
-  const tag = (_, ...values) => { fields.push(...values) }
-  well.face({ ...frame(), patch: patchFor(well, patch), tick: 0, html: tag, svg: tag, change: assert.fail })
-  return fields
+// Run only Lit in the DOM realm. The face and the audio kernel share the
+// real device instance, just as they do on the rack.
+const lit = await build({
+  stdin: { contents: "export { html, svg, render } from 'lit'", resolveDir: resolve('examples/mixer') },
+  format: 'iife',
+  globalName: 'lit',
+  bundle: true,
+  write: false,
+})
+const templates = new Script(lit.outputFiles[0].text + '\nlit')
+
+function panel(t, initial, channel = 12) {
+  const dom = new JSDOM('<main></main>', { runScripts: 'outside-only' })
+  t.after(() => dom.window.close())
+  const { html, svg, render } = templates.runInContext(dom.getInternalVMContext())
+  const root = dom.window.document.querySelector('main')
+  const state = {
+    channel,
+    tick: 0,
+    tempo: 120,
+    length: 16,
+    bars: 1,
+    notes: [],
+    controls: [],
+    patch: patchFor(well, initial),
+  }
+  const edits = []
+  const change = (values, expected) => {
+    if (expected && Object.entries(expected).some(([k, v]) => state.patch[k] !== v)) return
+    edits.push(values)
+    paint(values)
+  }
+  function paint(values = {}, score = {}) {
+    Object.assign(state, score, { patch: patchFor(well, { ...state.patch, ...values }) })
+    render(well.face({ ...state, html, svg, change }), root)
+  }
+  paint()
+  const find = selector => root.querySelector(selector)
+  const button = name => [...root.querySelectorAll('button')].find(b => b.textContent.trim() === name)
+  return { state, edits, paint, find, button, window: dom.window }
 }
 
-test('Phase Well shows only the controls used by each circuit', () => {
-  assert.ok(well.panelOnly, 'the host must not add a second set of generic dials')
-  for (let engine = 0; engine <= 5; engine++) {
-    const fields = panel({ engine, row: 5 })
-    assert.ok(fields.includes('Repeats'))
-    for (const label of ['Cross feed', 'Tape drift', 'Stereo width'])
-      assert.equal(fields.includes(label), engine < 3)
-    assert.equal(fields.includes('High pass'), [0, 1, 3].includes(engine))
-    assert.equal(fields.includes('Low-band-high'), engine === 4)
-    assert.equal(fields.includes('Phase Well Delay 5'), [2, 5].includes(engine))
-    assert.equal(fields.includes('Filter curve'), [3, 4].includes(engine))
+test('the scope keeps the last repeat at fractional frame counts, through edits and longer siblings', t => {
+  const patch = startFor(well)
+  const ui = panel(t, patch, 13)
+  const beam = () => ui.find('.pwBeam').getAttribute('d')
+  const trace = () => ui.find('.pwGlass svg').getAttribute('aria-label')
+  assert.equal(trace(), 'Dry oscillator phase preview')
+  for (const tempo of [120, 137, 143, 300]) {
+    const n = (240 * rate) / tempo
+    const stereo = size => ({ left: new Float32Array(size), right: new Float32Array(size) })
+    const pass = { ...frame(), channel: 13, tempo, ...stereo(Math.ceil(n)) }
+    renderOn(well, patch, pass, stereo(Math.round(n)), well.carries(patch))
+    ui.paint(patch, { tempo, length: 16, bars: 1, tick: 4 })
+    assert.equal(trace(), 'Stereo output phase trace')
+    const count = Math.ceil((20 * pass.left.length) / rate)
+    const i = Math.floor(((Math.floor(count / 4) + 0.5) * pass.left.length) / count)
+    const zoom = patch.scale * 77
+    const path = beam()
+    assert.ok(
+      path.startsWith(
+        'M' + (pass.left[i] * zoom).toFixed(1) + ' ' + (-pass.right[i] * zoom).toFixed(1) + 'L',
+      ),
+    )
+    pass.left.fill(0)
+    ui.paint({ pitch1: 0 }, { tempo: tempo + 1, length: 32, bars: 2, tick: 20 })
+    assert.equal(trace(), 'Stereo output phase trace')
+    assert.equal(beam(), path)
   }
+  assert.match(panel(t, patch, 14).find('.pwReadout').textContent, /PREVIEW/)
+})
+
+test('Phase Well names each circuit accessibly and shows only the controls it uses', t => {
+  assert.ok(well.panelOnly, 'the host must not add a second set of generic dials')
+  const ui = panel(t, { row: 5 })
+  const has = label => !!ui.find('[aria-label="Phase Well ' + label + '"]')
+  for (const [engine, name] of well.dials.find(d => d.key === 'engine').choices.entries()) {
+    const mode = ui.button(name)
+    mode.click()
+    assert.equal(ui.state.patch.engine, engine)
+    const detail = mode.getAttribute('aria-label')
+    assert.ok(detail.startsWith(name + ' · '))
+    assert.ok(!ui.find('.pwDeck').textContent.includes(detail.slice(name.length + 3)))
+    assert.ok(!mode.hasAttribute('title'))
+    assert.ok(has('Repeats'))
+    for (const label of ['Cross feed', 'Tape drift', 'Stereo width', 'Mutation', 'Seed'])
+      assert.equal(has(label), engine < 3)
+    assert.equal(!!ui.button('Stir row'), engine < 3)
+    assert.equal(!!ui.button('Rand'), engine >= 3)
+    assert.equal(!!ui.button('High pass'), [0, 1, 3].includes(engine))
+    assert.equal(!!ui.button('Low-band-high'), engine === 4)
+    assert.equal(has('Delay 5'), [2, 5].includes(engine))
+    assert.equal(has('Filter curve'), [3, 4].includes(engine))
+    assert.equal(has('Cutoff'), engine < 2)
+  }
+})
+
+test('Cavity shows both source voices, Morph the nearest, and Sum the modulation depth', t => {
+  const ui = panel(t, { engine: 3 })
+  for (const [key, label] of [
+    ['fm', 'FM'],
+    ['am', 'AM'],
+  ]) {
+    ui.paint({ engine: 3, [key + 1]: 6, [key + 2]: 7, [key + 3]: 93, [key + 4]: 94, [key + 5]: 100 })
+    ui.button(label + ' voice').click()
+    const digits = () => [...ui.find('.pwDigits').children].slice(0, 5).map(e => e.textContent)
+    const readout = i =>
+      ui.find(`[aria-label="Phase Well ${label} voice ${i}"]`).getAttribute('aria-valuetext')
+    assert.deepEqual(digits(), ['1/2', '1/2', '8/1', '8/1', '1'])
+    assert.equal(readout(4), '94% · Voice 8 at 48%, voice 1 at 52%')
+    ui.button('Morph').click()
+    assert.deepEqual(digits(), ['1', '2', '8', '1', '1'])
+    assert.equal(readout(3), '93% · Voice 8')
+    ui.button('Sum').click()
+    assert.deepEqual(digits(), ['6', '7', '93', '94', '100'])
+    assert.ok(!ui.button(label + ' voice'))
+    assert.equal(ui.find('[role="slider"]').getAttribute('aria-valuetext'), '6%')
+  }
+})
+
+test('the Output rail reaches every half dB from -54 to unity and preserves legacy percentages', t => {
+  const ui = panel(t, { ...solo, amp1: 5, high1: 67, low1: 60 })
+  const slider = () => ui.find('[aria-label="Phase Well Output"]')
+  const sample = () => {
+    const f = {
+      ...ui.state,
+      rate,
+      root: 440,
+      sources: [],
+      left: new Float32Array(1200),
+      right: new Float32Array(1200),
+    }
+    well.render(ui.state.patch, f)
+    return rms(f.left)
+  }
+  for (const engine of [3, 4, 5]) {
+    ui.paint({ engine, volume: 50 })
+    assert.equal(slider().value, '-18')
+    assert.deepEqual([slider().min, slider().max, slider().step], ['-54', '0', '0.5'])
+    ui.paint({ volume: 100 })
+    const full = sample()
+    assert.ok(full > 0)
+    const levels =
+      engine === 5 ? Array.from({ length: 109 }, (_, i) => i / 2 - 54) : [-54, -18.5, -18, -0.5, 0]
+    for (const db of levels) {
+      slider().value = String(db)
+      slider().dispatchEvent(new ui.window.Event('input'))
+      assert.equal(slider().getAttribute('aria-valuetext'), db.toFixed(1) + ' dB')
+      assert.ok(Math.abs(20 * Math.log10(sample() / full) - db) < 0.0001, String(db))
+    }
+  }
+  ui.paint({ engine: 0, volume: 67 })
+  assert.equal(slider().getAttribute('aria-valuetext'), '67%')
+  assert.equal(slider().step, '1')
+})
+
+test('the existing patch keys carry Rand and half-dB edits through a chain round trip', () => {
+  const song = new StepSequence()
+  song.clock(137, 16)
+  song.editChain(1, { add: well.id })
+  const edit = { tool: 2, volume: 46.5 }
+  song.editChain(1, { configure: well.id, patch: edit })
+  const saved = JSON.parse(JSON.stringify(song.chain(1)))
+  song.setChain(1, saved)
+  assert.deepEqual(song.chain(1).patches[well.id], { ...startFor(well), ...edit })
+  assert.equal(song.tempo, 137)
+})
+
+function pointer(ui) {
+  const pad = ui.find('.pwFaders')
+  pad.getBoundingClientRect = () => ({ left: 0, width: 200, bottom: 100, height: 100 })
+  let held
+  pad.setPointerCapture = id => {
+    held = id
+  }
+  pad.hasPointerCapture = id => id === held
+  pad.releasePointerCapture = () => {
+    held = undefined
+  }
+  return (type, clientX, clientY) => {
+    const event = new ui.window.MouseEvent('pointer' + type, { clientX, clientY, button: 0 })
+    pad.dispatchEvent(Object.assign(event, { pointerId: 3, isPrimary: true }))
+  }
+}
+
+test('Rand holds eight signed speeds through a drag and Reflect uses half vertical travel', t => {
+  const ui = panel(t, { engine: 3, row: 6, ...row('time', 50) })
+  const bars = () => Object.keys(row('time', 0)).map(k => ui.state.patch[k])
+  const drag = pointer(ui)
+  ui.button('Rand').click()
+  let calls = 0
+  t.mock.method(Math, 'random', () => (calls++ % 8) / 8)
+  drag('down', 40, 80)
+  assert.equal(calls, 8)
+  assert.deepEqual(bars(), Array(8).fill(50))
+  drag('move', 120, 40) // +40% across, +40% up, speeds -2 through 1.5
+  assert.deepEqual(bars(), [30, 10, 10, 30, 50, 70, 90, 90])
+  drag('move', 140, 10)
+  assert.deepEqual(bars(), [70, 40, 10, 20, 50, 80, 90, 60])
+  drag('move', 80, 100)
+  assert.deepEqual(bars(), Array(8).fill(50))
+  drag('up', 80, 100)
+  assert.equal(calls, 8)
+  drag('down', 40, 80)
+  drag('cancel', 40, 80)
+  assert.equal(calls, 16)
+  ui.button('Reflect').click()
+  drag('down', 40, 80)
+  drag('move', 120, 40)
+  assert.deepEqual(bars(), Array(8).fill(70))
+  drag('up', 120, 40)
+})
+
+test('Stir all replaces all 64 bars in one edit and one Undo restores just that drawing', t => {
+  const before = startFor(well)
+  const ui = panel(t, before)
+  // Draw once from each of 64 equally spaced bins, including both extremes.
+  const values = Array.from({ length: 64 }, (_, i) => Math.round((100 * i) / 63))
+  let calls = 0
+  t.mock.method(Math, 'random', () => (values[calls++ % 64] + 0.5) / 101)
+  assert.ok(ui.button('Undo').disabled)
+  ui.button('Stir all').click()
+  assert.equal(calls, 64)
+  assert.equal(ui.edits.length, 1)
+  const keys = ['pitch', 'amp', 'fm', 'am', 'high', 'low', 'time', 'back'].flatMap(k =>
+    Object.keys(row(k, 0)),
+  )
+  const drawing = Object.fromEntries(keys.map((k, i) => [k, values[i]]))
+  assert.deepEqual(ui.state.patch, { ...before, ...drawing })
+  assert.ok(panel(t, ui.state.patch).button('Undo').disabled, 'another editor cannot undo this drawing')
+  ui.paint({ flow: 1 })
+  ui.button('Undo').click()
+  assert.equal(ui.edits.length, 2)
+  assert.deepEqual(ui.state.patch, { ...before, flow: 1 })
+  assert.ok(ui.button('Undo').disabled)
+  ui.button('Stir all').click()
+  ui.paint({ pitch1: 99 })
+  assert.ok(ui.button('Undo').disabled, 'a later drawing edit invalidates Undo')
+})
+
+test('Phase Well repeats a sound that starts later than its bar', () => {
+  // All delays at their longest, 2.2 seconds, against a bar of 0.8 seconds at 300 BPM.
+  const patch = patchFor(well, { ...startFor(well), ...row('time', 100), repeats: 1 })
+  assert.ok(well.settles(patch) > 2.197)
+  const bar = () => ({
+    ...frame(),
+    tempo: 300,
+    left: new Float32Array(0.8 * rate),
+    right: new Float32Array(0.8 * rate),
+  })
+  const first = bar()
+  const repeat = bar()
+  renderOn(well, patch, repeat, first, well.carries(patch))
+  const level = x => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length)
+  assert.ok(level(repeat.left) > 0.01 && level(repeat.right) > 0.01, 'level ' + level(repeat.left))
+  assert.equal(level(first.left.subarray(0, 0.5 * rate)), 0)
 })

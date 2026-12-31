@@ -69,7 +69,7 @@ export function randomize(patch: Patch) {
 }
 
 export function nullCurve() {
-  return { drive: 0, ...curve(x => x) }
+  return { drive: 0, output: 1, ...curve(x => x) }
 }
 
 const program = (drive: number, sample: (x: number) => number): Patch => ({
@@ -174,7 +174,15 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
   blockDC.Q.value = -3
   const headroom = context.createGain()
   let level: number | undefined
-  blockDC.connect(headroom).connect(output)
+  blockDC.connect(headroom)
+  // The high-pass can overshoot even a bounded transfer. Keep the
+  // straight portion at unity and round only the last 5% of full scale.
+  const guard = context.createWaveShaper()
+  guard.curve = Float32Array.from({ length: 4001 }, (_, i) => {
+    const x = (i - 2000) / 2000
+    return Math.abs(x) <= 0.95 ? x : Math.sign(x) * (0.95 + 0.05 * Math.tanh((Math.abs(x) - 0.95) / 0.05))
+  })
+  let guarded: boolean | undefined
 
   function branch() {
     const shaper = context.createWaveShaper()
@@ -196,6 +204,15 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
       channels.update(patch)
       const now = context.currentTime
       const nextLevel = patch.output ?? 0.48
+      // Untouched mono songs retain their original signal path.
+      const protect = !!patch.stereo || nextLevel !== 0.48
+      if (guarded !== protect) {
+        if (guarded) guard.disconnect()
+        if (guarded !== undefined) headroom.disconnect()
+        if (protect) headroom.connect(guard).connect(output)
+        else headroom.connect(output)
+        guarded = protect
+      }
       if (nextLevel !== level) {
         if (level === undefined) headroom.gain.value = nextLevel
         else headroom.gain.setTargetAtTime(nextLevel, now, 0.008)
@@ -231,7 +248,7 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
     pulse() {},
     close() {
       channels.close()
-      for (const node of [input, live.shaper, live.mix, idle.shaper, idle.mix, blockDC, headroom])
+      for (const node of [input, live.shaper, live.mix, idle.shaper, idle.mix, blockDC, headroom, guard])
         node.disconnect()
     },
   }
