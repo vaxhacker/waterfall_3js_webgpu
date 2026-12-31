@@ -1,12 +1,12 @@
-// The real sounds: every recording that WaterfallSim ships, 120 in all. Drums,
-// the sixteen WaterfallMusic takes, rooms, water, weather, birds, readings and
-// Apollo radio. They
-// are read from this checkout, so there is nothing to download.
-// Decoding needs ffmpeg, as the build scripts for these files do.
+// The real sounds: every recording that WaterfallSim and WaterfallMusic ship.
+// Drums, breaks, loops, held notes, rooms, water, weather, birds, readings and
+// Apollo radio. They are read from this checkout, so there is nothing to
+// download. Decoding needs ffmpeg, as the build scripts for these files do.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { build } from 'esbuild'
 import { block } from './probes.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
@@ -22,15 +22,47 @@ const hits = [
   ['hat-2', 2.625, 0.21],
 ]
 
-// The WaterfallMusic takes sit in a source file as base64, one per line under
-// a comment with number and name. They are mono, 16 bit, at 32 kHz.
+// WaterfallMusic keeps its recordings packed in two source files. Read them with
+// the app's own code, so that the test hears what the devices play.
+const devices = join(root, 'examples/mixer/waterfallmusic/devices')
+const { outputFiles } = await build({
+  stdin: {
+    resolveDir: devices,
+    contents: `export { breakLoop, breakRate } from './breaks'
+      export { breakTakes, heldTakes, loopTakes, padTakes } from './pad-recordings'
+      export { rackTakes } from './recordings'
+      export { recording, unpack } from './tape'`,
+  },
+  bundle: true,
+  target: 'es2022',
+  format: 'esm',
+  platform: 'node',
+  write: false,
+})
+const music = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+
+/** The mono WaterfallMusic recordings, as { name, family, take() }. A comment
+ * above each one in the source file has its name. Unpacking waits until it is needed. */
 function takes() {
-  const source = readFileSync(join(root, 'examples/mixer/waterfallmusic/devices/recordings.ts'), 'utf8')
-  return [...source.matchAll(/\/\/ \d+ · (.+)\n\s*'([^']+)'/g)].map(([, name, pcm]) => ({
-    name: `take/${name.toLowerCase().replaceAll(' ', '-')}`,
-    family: 'take',
-    pcm: Buffer.from(pcm, 'base64'),
-  }))
+  const list = []
+  for (const [file, key, family, open] of [
+    ['recordings', 'rackTakes', 'take', i => music.recording(i + 1)],
+    ['pad-recordings', 'padTakes', 'pad', (i, id) => music.unpack(id, music.padTakes[i])],
+    ['pad-recordings', 'heldTakes', 'note', (i, id) => music.unpack(id, music.heldTakes[i])],
+    ['pad-recordings', 'breakTakes', 'break', i => ({ ...music.breakLoop(i), rate: music.breakRate })],
+    // The app counts its loops on from the breaks.
+    ['pad-recordings', 'loopTakes', 'loop', i => ({ ...music.breakLoop(music.breakTakes.length + i), rate: music.breakRate })],
+  ]) {
+    const source = readFileSync(join(devices, file + '.ts'), 'utf8')
+    const from = source.indexOf(`export const ${key} = [`)
+    const names = [...source.slice(from, source.indexOf('\n]', from)).matchAll(/\/\/ \d+ · (.+)/g)]
+    if (from < 0 || names.length !== music[key].length) throw Error(`${key} has ${names.length} names for ${music[key].length} takes`)
+    names.forEach(([, name], i) => {
+      const id = `${family}/${name.toLowerCase().replaceAll(' ', '-')}`
+      list.push({ name: id, family, take: () => open(i, id) })
+    })
+  }
+  return list
 }
 
 /** Every recording as { name, family, file }, with a fixed cut for the drums.
@@ -89,16 +121,17 @@ export const imitations = new Set([
 
 // Decode to interleaved stereo at the wanted rate. The first 40 s are enough
 // for the long Apollo tapes, and keep memory small.
-function decode({ file, pcm, from = 0, seconds = 40 }, rate) {
+function decode({ file, take, from = 0, seconds = 40 }, rate) {
+  const mono = take?.()
   const args = [
     '-nostdin',
     '-v',
     'error',
-    '-ss',
-    String(from),
+    // On a pipe, ffmpeg skips the first 1.6 s even when told to start at 0.
+    ...(from ? ['-ss', String(from)] : []),
     '-t',
     String(seconds),
-    ...(pcm ? ['-f', 's16le', '-ar', '32000', '-ac', '1', '-i', '-'] : ['-i', join(root, file)]),
+    ...(mono ? ['-f', 'f32le', '-ar', String(mono.rate), '-ac', '1', '-i', '-'] : ['-i', join(root, file)]),
     '-ac',
     '2',
     '-ar',
@@ -109,7 +142,7 @@ function decode({ file, pcm, from = 0, seconds = 40 }, rate) {
   ]
   let bytes
   try {
-    bytes = execFileSync('ffmpeg', args, { input: pcm, maxBuffer: 2 ** 28 })
+    bytes = execFileSync('ffmpeg', args, { input: mono && new Uint8Array(mono.left.buffer), maxBuffer: 2 ** 28 })
   } catch (error) {
     if (error.code === 'ENOENT') throw Error('The recordings need ffmpeg. Install it and try again.')
     throw error
@@ -147,10 +180,10 @@ export function excerpt(entry, { rate, seconds = 1.6, tail = 0.8 }) {
   const l = new Float32Array(whole),
     r = new Float32Array(whole),
     fade = Math.round(0.004 * rate)
-  // Hits and takes keep their attack. Everything else was cut from the middle of
+  // Hits, takes and loops keep their attack. Everything else was cut from the middle of
   // something, so fade it in. Fade before measuring the peak: a loud first
   // moment that fades away must not hold the rest down.
-  const attack = at === 0 && ['drum', 'room', 'take'].includes(entry.family) ? 1 : fade
+  const attack = at === 0 && (entry.take || ['drum', 'room'].includes(entry.family)) ? 1 : fade
   let peak = 1e-9
   for (let i = 0; i < n; i++) {
     const g = Math.min(1, (i + 1) / attack, (n - i) / fade)

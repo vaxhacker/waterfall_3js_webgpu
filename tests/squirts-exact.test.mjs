@@ -9,7 +9,7 @@ import { findings } from './the-squirts/findings.mjs'
 import { flip, flipping, pairing } from './the-squirts/flips.mjs'
 import { delay, play } from './the-squirts/gear.mjs'
 import { random } from './the-squirts/probes.mjs'
-import { recordings } from './the-squirts/recordings.mjs'
+import { excerpt, recordings } from './the-squirts/recordings.mjs'
 import { bank, names, render } from './the-squirts/sounds.mjs'
 import { layout, ride as tour, sum } from './the-squirts/tour.mjs'
 
@@ -510,13 +510,34 @@ test('every bend is finite, repeatable and as loud as its sound', () => {
   assert.ok(back.l[n / 4] > back.l[n / 2] && back.l[n / 2] > back.l[(3 * n) / 4])
 })
 
+test('a packed WaterfallMusic take is heard from its first sample to its last', () => {
+  // Another rate than its own, a long one, a short one and one that starts loud.
+  for (const name of ['take/koto', 'take/kick', 'break/pss795-beat80s', 'loop/sequence-magicjd']) {
+    const entry = recordings().find(r => r.name === name),
+      { left, rate } = entry.take()
+    const x = excerpt(entry, { rate, seconds: 40, tail: 0 }),
+      peak = left.reduce((most, v) => Math.max(most, Math.abs(v)), 0)
+    assert.equal(x.stop, left.length, name)
+    // The last 4 ms fade out, and the loudest sample comes to 0.8.
+    let most = 0
+    for (let i = 0; i < left.length - 0.004 * rate; i++)
+      most = Math.max(most, Math.abs(x.l[i] - (0.8 * left[i]) / peak))
+    assert.ok(most < 1e-3, `${name} is off by ${most}`)
+    assert.ok(Math.abs(excerpt(entry, { rate: 48000, seconds: 40, tail: 0 }).stop / 48000 - left.length / rate) < 0.001, name)
+  }
+})
+
 test('the shipped recordings are all found', () => {
   const list = recordings()
   assert.equal(new Set(list.map(r => r.name)).size, list.length)
-  assert.equal(list.filter(r => r.family === 'take' && r.pcm.length > 3200).length, 16)
   // At least as many as shipped when this was written. New ones may join.
   for (const [family, count] of Object.entries({
     drum: 6,
+    take: 16,
+    pad: 208,
+    note: 12,
+    break: 16,
+    loop: 12,
     water: 1,
     room: 4,
     field: 20,

@@ -91,7 +91,7 @@ The adapters restore the dry wire for the three processors that emit a differenc
 
 ## Find out what a device really does
 
-The probes above show that a response changed. The deep test says what the device does. It sends every recording that ships with WaterfallSim, 59 generated sounds and a set of test tones through each device from a fresh start and lists faults in plain words. Reading the recordings needs `ffmpeg`.
+The probes above show that a response changed. The deep test says what the device does. It sends every recording that ships with WaterfallSim and WaterfallMusic, 59 generated sounds and a set of test tones through each device from a fresh start and lists faults in plain words. Reading the recordings needs `ffmpeg`.
 
 ```sh
 npm run audio:deep -- --out .cache/deep-devices
@@ -127,7 +127,7 @@ npm run audio:deep -- --flips --out .cache/flips
 
 ## Take the tour
 
-The tour plays all 179 sounds in one unbroken stream: each one raw, then bent eleven ways. The 120 recordings are drum hits, the sixteen WaterfallMusic takes, water, weather, birds, readings, Apollo radio and rooms. Generated sounds that only imitate one of those stay out.
+The tour plays all 427 sounds in one unbroken stream: each one raw, then bent eleven ways. The 368 recordings are drum hits, the takes, drum pads, held notes, breaks and loops of WaterfallMusic, water, weather, birds, readings, Apollo radio and rooms. Generated sounds that only imitate one of those stay out.
 
 | Bend | What happens |
 | --- | --- |
@@ -145,7 +145,7 @@ node tests/the-squirts/listen-tour.mjs .cache/tour-warm.html --through warm/1
 
 The first command measures. `tour.tsv` has the gain for every device, sound and bend. A device may not make a sample that is not a number, and the opening sound must come back at the level it has after silence. It plays eight times in a row: `comeback` in `devices.jsonl` is the first time, `settled` the last, about five seconds later. `gone` counts the times when nothing came out. GLUE and AUDIOWARMER may be up to 3 dB off at first, because their level matching remembers the last sound through a rest. At the end nobody may be, and nobody may stay silent. A stop that falls silent is played again by itself, after a rest. If it can be heard then, something broke on the way. Only one whisper through the TB-303 may differ, by less than 25 dB, because its envelope opens further after a rest. The other two write a page to listen to, dry or through one device. Press any cell to play from there. The page contains the recordings, so keep it out of the repository.
 
-`recordings.mjs` finds the recordings by folder, so new ones join by themselves. `sounds.mjs` computes the rest. `node --test tests/squirts-exact.test.mjs` proves each reading on a box whose answer is known on paper. Change a reading only together with its proof. `tests/squirts-pages.test.mjs` opens both pages.
+`recordings.mjs` finds the recordings by folder, so new ones join by themselves. It unpacks those of WaterfallMusic with the app's own code. `sounds.mjs` computes the rest. `node --test tests/squirts-exact.test.mjs` proves each reading on a box whose answer is known on paper. Change a reading only together with its proof. `tests/squirts-pages.test.mjs` opens both pages.
 
 ## Judge blind
 
