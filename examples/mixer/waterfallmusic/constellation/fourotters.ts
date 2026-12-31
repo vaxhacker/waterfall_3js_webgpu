@@ -145,6 +145,8 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
     peak: 0,
     replay: false,
     quiet: false,
+    moving: 1,
+    last: 0,
     left: 0,
     right: 0,
   }))
@@ -164,7 +166,7 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
   }
 
   function set(next: Flight) {
-    if (plan && plan.bend !== next.bend && position) {
+    if (plan && (plan.bend !== next.bend || plan.tone !== next.tone) && position) {
       leftOut.switchMode()
       rightOut.switchMode()
     }
@@ -175,6 +177,8 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
       for (let i = 0; i < 4; i++) {
         const r = readers[i]!
         r.length = r.age = r.head = r.peak = 0
+        r.moving = 1
+        r.last = 0
         r.left = next.lanes[i]!.left
         r.right = next.lanes[i]!.right
       }
@@ -192,6 +196,22 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
     }
   }
 
+  // One repeat and dropout decision per traversal, even when several
+  // boundaries fall between consecutive samples of the input.
+  function begin(r: (typeof readers)[number], p: Flight) {
+    r.replay = r.length === p.size && r.peak > 0 && random() < p.repeat
+    r.quiet = random() < p.dropout
+    if (!p.bend || r.length !== p.size) r.head = 0
+    r.length = p.size
+    r.origin = position - r.length
+    r.age = 0
+    if (!r.replay) {
+      r.peak = 0
+      if (p.bend) capture(r)
+    }
+  }
+
+  const fadeStep = 1 / Math.round(sampleRate * 0.004)
   function process(input: Float32Array | undefined, left: Float32Array, right: Float32Array) {
     const p = plan
     if (!p) {
@@ -220,17 +240,7 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
             wave[i] = 0
             continue
           }
-          // Don't trap silence if Repeat is already at 100% on startup.
-          r.replay = r.length === p.size && r.peak > 0 && random() < p.repeat
-          r.quiet = random() < p.dropout
-          if (!p.bend || r.length !== p.size) r.head = 0
-          r.length = p.size
-          r.origin = position - r.length
-          r.age = 0
-          if (!r.replay) {
-            r.peak = 0
-            if (p.bend) capture(r)
-          }
+          begin(r, p)
         }
 
         // Every crosspoint reads the previous sample, including feedback.
@@ -240,29 +250,64 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
         }
         const length = r.length
         const phaseBend = p.bend === 2
-        const rate = phaseBend
-          ? lane.speed * Math.abs(1 + lane.depth * mod)
-          : Math.max(-10, Math.min(10, lane.speed + lane.depth * mod))
+        const rate =
+          p.bend && !lane.speed
+            ? 0
+            : phaseBend
+              ? lane.speed * Math.abs(1 + lane.depth * mod)
+              : Math.max(-10, Math.min(10, lane.speed + lane.depth * mod))
         const age = p.bend ? r.head : r.age++
+        const end = p.bend ? length : length - 1
+        const edge = p.bend
+          ? Math.min(end / 2, Math.max(sampleRate * 0.001, p.fade * end * 0.5))
+          : p.fade * end * 0.5
         let y = 0
         if (p.bend) {
-          // The same head drives playback, both edges of the trapezoid and
-          // capture. Never interpolate across a splice. Bound the cost of
-          // very deep phase FM without clipping the phasor's speed.
-          const taps = Math.max(1, Math.min(10, Math.ceil(Math.abs(rate))))
-          for (let k = 0; k < taps; k++) {
-            const pos = Math.max(0, Math.min(length - 1, age + (rate * k) / taps))
-            const index = Math.floor(pos)
-            const x = r.saved[index]!
-            y += x + (r.saved[Math.min(length - 1, index + 1)]! - x) * (pos - index)
+          // Fade from the last audible sample, even if a whole-grain
+          // advance parked on a zero of the envelope. Keep the position.
+          if (!rate) {
+            const level = Math.max(0, r.moving - fadeStep)
+            y = r.moving ? (r.last * level) / r.moving : 0
+            r.moving = level
+          } else {
+            r.moving = Math.min(1, r.moving + fadeStep)
+            const distance = Math.abs(rate)
+            // At two samples per grain or less, sample the envelope inside
+            // the traversal too. Four taps per turn resolve even tiny grains.
+            const fast = distance * 2 >= length
+            const taps = Math.max(1, Math.min(10, Math.ceil(distance)), Math.ceil((4 * distance) / length))
+            let turn = 0
+            for (let k = 0; k < taps; k++) {
+              const here = age + (rate * (fast ? k + 0.5 : k)) / taps
+              if (fast && Math.floor(here / length) !== turn) {
+                // Start a resized grain with the next input sample. The
+                // substeps of this sample still use the old length.
+                if (p.size !== length) {
+                  r.age = length
+                  break
+                }
+                turn = Math.floor(here / length)
+                begin(r, p)
+              }
+              if (r.quiet) continue
+              const head = here - turn * length
+              const pos = Math.max(0, Math.min(length - 1, head))
+              const index = Math.floor(pos)
+              const x = r.saved[index]!
+              const sample = x + (r.saved[Math.min(length - 1, index + 1)]! - x) * (pos - index)
+              y += fast ? sample * Math.min(1, head / edge, (length - head) / edge) : sample
+            }
+            y = (y / taps) * r.moving
+            if (!fast) y *= Math.min(1, age / edge, (end - age) / edge)
+            r.head = age + rate - turn * length
+            // A crossing after the last tap captures with the next input sample.
+            if (r.head >= length || r.head < 0) {
+              r.head -= length * Math.floor(r.head / length)
+              if (r.head === length) r.head = 0
+              r.age = length
+            }
           }
-          y /= taps
-          r.head += rate
-          if (r.head >= length || r.head < 0) {
-            // Carry fractional overshoot into the next capture, in either direction.
-            r.head -= length * Math.floor(r.head / length)
-            r.age = length
-          }
+          r.last = y
         } else if (r.replay) y = r.saved[age]!
         else {
           // Average interpolated substeps at higher speeds to tame aliasing.
@@ -282,13 +327,8 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
           y = r.saved[age]!
           r.peak = Math.max(r.peak, Math.abs(y))
         }
-        const end = p.bend ? length : length - 1
-        // Retain a 1 ms de-click ramp even with the new fade turned down.
-        const edge = p.bend
-          ? Math.min(end / 2, Math.max(sampleRate * 0.001, p.fade * end * 0.5))
-          : p.fade * end * 0.5
         const envelope = edge ? Math.min(1, age / edge, (end - age) / edge) : 1
-        const signal = r.quiet ? 0 : y * envelope
+        const signal = p.bend ? y : r.quiet ? 0 : y * envelope
         wave[i] = phaseBend ? Math.cos((2 * Math.PI * age) / length) : signal
         a += signal * r.left
         b += signal * r.right
@@ -387,6 +427,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 export const device: Module = {
   tone: ['tone', 'frequency', 'bend', 'grain', 'fade', 'spread', 'trim'],
   id: 'fourotters',
+  active: (key, p) => (key === '$input' ? !p.tone : key !== 'frequency' || !!p.tone),
   kind: 'effect',
   patterns: true,
   title: 'Otter Space',

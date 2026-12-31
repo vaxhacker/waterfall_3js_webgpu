@@ -231,6 +231,7 @@ const base: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
 
 export const device: Module = {
   id: 'eddyfield',
+  active: (key, p) => (p.engine ? key !== 'coupling' && key !== 'viscosity' : key !== 'force'),
   title: 'Eddy Spaghetti',
   help: 'Five currents stir four outputs. Sync steps on the beat grid. Hold keeps the last values.',
   accent: '#ffb76a',

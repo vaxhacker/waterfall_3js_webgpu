@@ -4,7 +4,7 @@ import { control } from '@waterfallmusic/sdk/constellation/faces/controls'
 import {
   controls,
   freeRate,
-  freeTempo,
+  advanceMs,
   globalControls,
   reels,
   tapePanel,
@@ -195,8 +195,6 @@ export const face: Draw = state => {
   const reelStatus = (i: number): ReelStatus =>
     live(i)?.recording ? 'Recording' : rec(i) ? 'Armed' : playing(i) ? 'Held' : live(i) ? 'Empty' : 'Off'
   const disabled = !panel || !slot || panel.busy
-  const info =
-    panel?.status || (!slot ? 'Set 0 · storage off' : panel ? 'Auto-load on start' : 'Local sets unavailable')
   const setNumber = (e: Event) => {
     const input = e.currentTarget as HTMLInputElement
     const n = input.valueAsNumber
@@ -212,7 +210,7 @@ export const face: Draw = state => {
           const direction = p['reverse' + i] ? -1 : 1
           const pace =
             p.clock === 2 && p.freeRate
-              ? (p.freeTempo ?? freeTempo.value) / (state.tempo || 120)
+              ? 15000 / ((state.tempo || 120) * (p.advanceMs ?? advanceMs.value))
               : p.clock === 1
                 ? 2
                 : 1
@@ -271,7 +269,7 @@ export const face: Draw = state => {
       <div role="group" aria-label="All reels" style=${rail + 'grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr))'}>
         ${globalControls.map(f => slide(state, f, 0, '#ffde91'))}
         ${p.clock === 2 ? control(freeRate, p.freeRate ?? 0, v => change({ freeRate: v })) : null}
-        ${p.clock === 2 && p.freeRate ? slide(state, freeTempo, 0, '#ffde91') : null}
+        ${p.clock === 2 && p.freeRate ? slide(state, advanceMs, 0, '#ffde91') : null}
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:5px 12px;align-items:center">
         <div style="display:grid;grid-template-columns:auto 1fr 1fr;gap:5px;align-items:center">
@@ -288,7 +286,7 @@ export const face: Draw = state => {
           <button style=${button + `background:#265059;border-color:#78b2ac;opacity:${disabled ? 0.56 : 1}`}
             ?disabled=${disabled} @click=${() => panel?.load()}>Load</button>
         </div>
-        <span role="status" style="font:12px/1.3 system-ui;color:#edd4ab">${info}</span>
+        ${panel?.status ? html`<span role="status" style="font:12px/1.3 system-ui;color:#edd4ab">${panel.status}</span>` : null}
       </div>
     </div>
   </section>`

@@ -326,6 +326,7 @@ function dial(key: string, label: string, min: number, max: number, step: number
 export const device: Module = {
   tone: ['volume', 'glide', 'wave', 'quantize'],
   id: 'windover',
+  active: (key, p) => key !== 'length' || !!p.loop,
   title: 'Breezy Boardwalk',
   accent: '#ffbc83',
   kind: 'instrument',

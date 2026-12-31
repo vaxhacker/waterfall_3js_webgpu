@@ -233,6 +233,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 export const device: Module = {
   tone: ['pattern', 'spread', 'attack', 'decay', 'depth'],
   id: 'floodbell',
+  active: (key, p) => !singlePair(p) || (key !== 'wheel' && key !== 'depth'),
   title: 'Ding Dong Dam',
   kind: 'instrument',
   accent: '#ffd480',

@@ -12,8 +12,25 @@ export function liftShape(p: Patch) {
   }
 }
 
+// Stay below the zero of the Nyquist taper. With no pitch spread
+// all ten oscillators would otherwise disappear at the same time.
+export function pitchCeiling(root: number, sampleRate: number) {
+  return Math.min(127, Math.ceil(45 + 12 * Math.log2((0.47 * sampleRate) / root)) - 1)
+}
+
 export const device: Module = {
   id: 'foreverfalls',
+  active(key, p) {
+    if (key === 'rate') return !!liftShape(p).interval
+    if (key === 'interval' || key === 'dropoff') return !p.voices
+    if (key === 'toneInterval' || key === 'toneDropoff') return !!p.voices
+    return true
+  },
+  panelDial(d, p, root, sampleRate) {
+    return d.key === 'pitch' && p.voices && !p.toneInterval
+      ? { ...d, max: pitchCeiling(root, sampleRate) }
+      : d
+  },
   title: 'Falls Forever',
   kind: 'instrument',
   help: 'Voices climb or descend through the same register. Rate zero holds every pitch.',
@@ -141,7 +158,12 @@ export function liftWindow(position: number, dropoff: number) {
 
 /** Each head traverses the full bank. Preserve oscillator phases on reversal.
  * Pass the same window to the worklet and the pitch display. */
-export function liftKernel(sampleRate: number, window = liftWindow, output = streamOutput) {
+export function liftKernel(
+  sampleRate: number,
+  window = liftWindow,
+  output = streamOutput,
+  ceiling = pitchCeiling,
+) {
   const channel = output(sampleRate)
   let cycle = 0.25,
     amp = 0
@@ -152,12 +174,19 @@ export function liftKernel(sampleRate: number, window = liftWindow, output = str
     center = 0
   let tables: Float32Array[] | undefined
   const phase = new Float64Array(10)
+  // Store the frequencies and levels actually heard, so an edit partway
+  // through a 50 ms glide starts the next one at the current values.
+  const frequency = new Float64Array(10)
+  const level = new Float64Array(10)
+  const glide = Math.round(sampleRate * 0.05)
+  let remaining = 0
   let ten = false,
     dropoff = 0
   const slew = -Math.expm1(-1 / (0.006 * sampleRate))
   function update(p: Motion) {
     tables = p.tables
     if (amp && ten !== !!p.voices) channel.switchMode()
+    remaining = ten && p.voices && amp ? glide : 0
     ten = !!p.voices
     // Ten voices sum at 0.4 before the limiter and -1.5 dB output trim.
     // The lower starting Gain keeps the opening level close to the pair.
@@ -167,10 +196,18 @@ export function liftKernel(sampleRate: number, window = liftWindow, output = str
     const semitones = (ten ? 10 : 2) * p.interval
     span = semitones / 12
     step = semitones ? p.rate / (semitones * sampleRate) : 0
-    center = p.root * 2 ** ((p.pitch - 45) / 12)
+    const pitch = ten && !span ? Math.min(p.pitch, ceiling(p.root, sampleRate)) : p.pitch
+    center = p.root * 2 ** ((pitch - 45) / 12)
+  }
+  function move(values: Float64Array, head: number, target: number) {
+    const from = values[head] ?? target
+    const value = remaining ? from + (target - from) / remaining : target
+    values[head] = value
+    return value
   }
   function read(head: number, position: number) {
-    const hz = center * 2 ** (span * (position - 0.5))
+    let hz = center * 2 ** (span * (position - 0.5))
+    if (ten) hz = move(frequency, head, Math.min(hz, 0.49 * sampleRate))
     const t = phase[head]!
     const next = t + Math.min(0.49, hz / sampleRate)
     phase[head] = next - Math.floor(next)
@@ -189,8 +226,9 @@ export function liftKernel(sampleRate: number, window = liftWindow, output = str
     for (let head = 0; head < 10; head++) {
       const pos = cycle + head / 10
       const t = pos >= 1 ? pos - 1 : pos
-      sum += read(head, t) * window(t, dropoff)
+      sum += read(head, t) * move(level, head, window(t, dropoff))
     }
+    if (remaining) remaining--
     return channel.sample(amp * sum, true, trim)
   }
   function process(out: Float32Array) {
@@ -219,7 +257,7 @@ const lift = ${liftKernel.toString()}
 registerProcessor('wf-forever-falls', class extends AudioWorkletProcessor {
   constructor() {
     super()
-    this.engine = lift(sampleRate, ${liftWindow.toString()}, ${streamOutput.toString()})
+    this.engine = lift(sampleRate, ${liftWindow.toString()}, ${streamOutput.toString()}, ${pitchCeiling.toString()})
     this.live = true
     this.port.onmessage = ({data}) => {
       if (!data) this.live = false

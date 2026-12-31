@@ -77,6 +77,7 @@ export function startRack(
   start: number,
   origin: number,
   stop: number,
+  lookahead = 0.08,
 ) {
   const score = song.sequence
   const readers = new Map<string, Reader>()
@@ -84,6 +85,7 @@ export function startRack(
   type Output = { port: GainNode; gate: GainNode; audible: boolean; target?: GainNode }
   const outputs = new Map<number | 'Grains', Output>()
   let previous: Rack | undefined
+  let lastRoot: number | undefined
   let next = 0
   let sent = 0
   let notes: ReturnType<typeof readScore> | undefined
@@ -298,17 +300,20 @@ export function startRack(
     const position =
       lap * length + (score.barNumber(elapsed) - 1) * score.length + score.generatorPosition(elapsed)
     const root = song.live.audioRoot * (song.receiver.tuning / standardA)
+    edited ||= root !== lastRoot
+    lastRoot = root
     const tick = 15 / score.tempo
     const swing = song.settings.audioSwing / 100
     const due = (step: number) => origin + (step + ((step % score.length) % 2) * swing) * tick
     const grid = needsNotes ? notes?.lap(lap) : undefined
     const end = Math.min(stop, mute)
-    const until = Math.min(end, now + 0.08)
+    const until = Math.min(end, now + lookahead)
     const beat = Math.floor(position)
     const pulse = (step: number): Pulse => ({
       step,
       time: due(step),
       seconds: due(step + 1) - due(step),
+      barSteps: score.length,
       root,
       notes: needsNotes ? notes?.lap(Math.floor(step / length)) : undefined,
       from: Math.max(due(step), clock),

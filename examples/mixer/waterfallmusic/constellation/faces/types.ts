@@ -9,6 +9,8 @@ export interface Face {
   change: (values: Patch) => void
   /** Fractional sixteenth note. */
   tick: number
+  running?: boolean
+  barSteps?: number | undefined
   sockets?: (key: string) => TemplateResult | null
   tempo?: number
   /** Normalized values for the assigned destinations, plus target names. */
