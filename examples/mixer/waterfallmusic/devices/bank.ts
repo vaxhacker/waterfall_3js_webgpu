@@ -282,9 +282,11 @@ function processPart(
   part: NonNullable<Score['part']>,
   run: number,
 ): Score {
-  const { first, held = [], ...rest } = score
+  const { first, held = [], [readStrikes]: read, ...rest } = score
   const bars = score.bars ?? 1
   const bar = score.length / bars
+  // The bars of the first run that lie before the file.
+  const lead = (part.first % part.cycle) % run
   const notes: Hit[] = []
   const controls: Control[] = []
   for (let i = 0; i < bars; ) {
@@ -300,12 +302,23 @@ function processPart(
     const inside = ({ at }: { at: number }) => at >= i * bar - 1e-9 && at < next * bar - 1e-9
     const moved = <T extends { at: number }>(events: readonly T[]) =>
       events.map(e => ({ ...e, at: e.at - start }))
+    // The device counts an age in runs, and the reader in passes of the file. A late
+    // note is due once the file has had that many runs, with the one that it begins in.
+    const passed = i - before + lead
+    const strikes: LapScore[typeof readStrikes] =
+      read &&
+      ((id, notes) =>
+        read(id + '/' + i, notes).map(({ notes, includes }) => ({
+          notes,
+          includes: age => includes(Math.max(0, Math.ceil((age * count - passed) / bars))),
+        })))
     const played = processSpan(
       d,
       patch,
       {
         ...rest,
         ...(first && !i ? { first } : {}),
+        ...(strikes ? { [readStrikes]: strikes } : {}),
         length: count * bar,
         bars: count,
         until,
