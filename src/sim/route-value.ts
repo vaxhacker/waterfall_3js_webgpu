@@ -34,6 +34,9 @@ const engine = [0, 4] as const
 // Original HD came after the five warmers that old routes sweep through.
 const warmer = [0, 4] as const
 const trim = [-24, 6] as const
+/** Lists that have grown since. Several full routes to the old last entry can
+ * add up to a hair more than it, and still do not ask for a newer one. */
+const grown = new Set<readonly number[]>([steeperShape, engine, warmer])
 
 const fieldOf = (key: string): string => insertOwners.get(key)?.key ?? key
 function eqField(key: string) {
@@ -69,7 +72,7 @@ function olderTravel(key: string, origin: number) {
 export function relativeValue(key: Parameter, origin: number, delta: number, rest?: number, relativeRoom = true) {
   const [, low, high, step] = controls[key]
   const span = delta ? olderTravel(key, origin) : undefined
-  const calibrated = span && origin >= span[0] && origin <= span[1]
+  const calibrated = span && origin >= span[0] && origin <= span[1] + (grown.has(span) ? 1e-9 : 0)
   const min = calibrated ? span[0] : low
   // The first 20 rooms belong to the original bank. A mapped range
   // or a newer room as the starting point unlocks the extended bank.

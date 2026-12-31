@@ -126,3 +126,18 @@ test('a host without a score leaves an older layout for one that has it', () => 
   next.restore()
   assert.deepEqual(targets(next.routes), targets(full.routes))
 })
+
+test('a music dial can be set to whatever it reads, past the travel of a knob', () => {
+  // A knob covers the shapes, engines and warmers of older songs. The newer ones
+  // come after them, and a script that wrote a value back was refused.
+  const values = { audioEqCType: 22, audioEqEngine: 8, audioFxMasterWarmModel: 5 }
+  const project = { settings: { ...values }, tune(patch) { Object.assign(this.settings, patch) }, hold() {} }
+  const music = createMusicControllers(mix, () => {}, undefined, project)
+  for (const [key, value] of Object.entries(values)) {
+    const id = `@studio.${key}`
+    assert.equal(music.read(id), value)
+    music.set(id, value)
+    assert.equal(music.read(id), value)
+    assert.throws(() => music.set(id, 99), RangeError)
+  }
+})

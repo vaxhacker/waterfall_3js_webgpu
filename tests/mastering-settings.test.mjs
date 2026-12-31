@@ -153,6 +153,14 @@ test('a mapped EQ can reach the new stops without rounding a resting morph', () 
   assert.equal(m.combineRoutes('audioEqBType', 7.5, 0, 0, 0, false), 7.5)
   assert.equal(m.combineRoutes('audioEqBType', 7.5, 10, 1, 0, true), 10)
   assert.equal(m.combineRoutes('chainEqTrim', 0, 0, 0, .1, false), 3)
+  // Two full routes to the last shape of 1.28 add up to a hair over ten. A third
+  // one then turned a 48 dB/oct cut into a notch.
+  const [weight, last] = [.6 + .7, 10 * .6 + 10 * .7]
+  assert.ok(last / weight > 10 && last / weight < 10 + 1e-9)
+  assert.equal(m.combineRoutes('audioEqCType', 0, last, weight, -.25, true), 8)
+  for (const [name, top] of [['audioEqEngine', 4], ['audioWarmModel', 4]])
+    assert.equal(m.combineRoutes(m.deviceKeys('Master')[name], 0, top + 2e-15, 1, -.5, true), top / 2, name)
+  assert.equal(m.combineRoutes('audioEqCType', 0, 12, 1, .25, true), 19, 'a newer shape has the whole list')
 })
 
 test('output recipes cover every engine, and the detector stays independent', () => {

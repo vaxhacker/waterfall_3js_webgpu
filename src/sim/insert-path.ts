@@ -9,7 +9,7 @@ import type { AnalogState } from '@waterfallsim/studio/scene/analog-design'
 import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { blkholeInsert } from '@waterfallsim/studio/scene/blkhole'
 import { blkhole, holeFields, type HoleKey } from '@waterfallsim/studio/scene/blkhole-design'
-import { afterFade, converterSeconds, delayBank } from '@waterfallsim/studio/scene/audio-timing'
+import { afterFade, converterSeconds, delayBank, eqSeconds } from '@waterfallsim/studio/scene/audio-timing'
 import { glueInsert, type KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import { masterConverter } from '@waterfallsim/studio/scene/converter'
 import { converter, converterKeys, type ConverterDesign } from '@waterfallsim/studio/scene/converter-design'
@@ -26,11 +26,12 @@ import { studioInsert } from '@waterfallsim/studio/scene/studio-insert'
 import { colorInsert } from '@waterfallsim/studio/scene/color-insert'
 import { isColor } from '@waterfallsim/studio/scene/color-design'
 import { gateInsert } from '@waterfallsim/studio/scene/gate'
-import { createEqualizer, outputEQDefaults, type EQSolo } from '@waterfallsim/sdk/audio/eq/bands'
+import { createEqualizer, eqPlan, outputEQDefaults, type EQSolo } from '@waterfallsim/sdk/audio/eq/bands'
 import { plainScope } from '@waterfallsim/sdk/audio/eq/graph'
+import { designMoving, isMovingPlan, prepareMoving } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { glue } from '@waterfallsim/studio/scene/glue-design'
 import {
-  deviceKeys, deckFields, eqFields, glueFields, insertReverbDefaults, isReturn, reverbFields,
+  channelIds, deviceKeys, deckFields, eqFields, glueFields, insertReverbDefaults, isReturn, reverbFields,
   type Binding, type ReverbKey, type TrackId,
 } from '@waterfallsim/studio/scene/insert-design'
 import { delayTimes } from '@waterfallsim/studio/scene/reverb'
@@ -56,6 +57,17 @@ function reader<K extends Port, T extends Record<K, number>>(
   return (s: InsertFrame) => {
     for (const { key, port } of bindings) values[key] = (s[port] ?? defaults[key]) as T[K]
     return values
+  }
+}
+
+/** Get the EQs of a scene ready to move. A song waits for this before it sets
+ * its start time, or its first notes play without the movement. */
+export async function prepareEQs(ctx: BaseAudioContext, s: InsertFrame) {
+  for (const id of [...channelIds, 'Master'] as const) {
+    const plan = eqPlan('audio', reader(eqFields, outputEQDefaults, deviceKeys(id))(s))
+    if (!isMovingPlan(plan)) continue
+    await prepareMoving(ctx, plan)
+    designMoving(plan, ctx.sampleRate)
   }
 }
 
@@ -431,7 +443,9 @@ export function insertPath(
     if (direct && loaded && loaded !== vintageReady) void loaded.then(route)
     if (eq && readEQ && needsEQ) {
       bypassed = (s[keys.audioEqBypass] ?? 0) >= .5
-      deferred = first || eq.processing || eq.seconds || eq.observed || needsEQ(s) ? undefined : s
+      // The desk already counts on the delay of a flat EQ.
+      const wanted = eq.seconds || eqSeconds(s, keys, ctx.sampleRate)
+      deferred = first || eq.processing || wanted || eq.observed || needsEQ(s) ? undefined : s
       if (!deferred) eq.update(readEQ(s))
     }
     stageWait = wait ?? 0

@@ -1,8 +1,8 @@
 import { html, nothing } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { createRef, ref } from 'lit/directives/ref.js'
-import { deviceKeys, insertPatch, type DeviceKey, type TrackId } from '@waterfallsim/studio/scene/insert-design'
-import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { deviceKeys, insertPatch, isMoving, type DeviceKey, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
 import type { AppPreset, AppPresetLibrary } from '@waterfallsim/studio/ui/app-presets'
 import { readJSON, saveJSON, saveTextFile } from '@waterfallsim/studio/ui/json-files'
 
@@ -12,6 +12,17 @@ import { readJSON, saveJSON, saveTextFile } from '@waterfallsim/studio/ui/json-f
 interface CurveFile {
   write: (patch: Partial<Settings>) => string
   read: (text: string) => Partial<Settings>
+}
+
+/** A preset from before bands could move says nothing about it. Its bands
+ * rest, whatever the ones that it replaces do. */
+function complete(fields: readonly DeviceKey[], patch: Partial<Settings>) {
+  const keys = deviceKeys('Master'), moving = fields.flatMap(field => {
+    const key = keys[field]
+    return key && isMoving(key) ? [key] : []
+  })
+  if (!moving.length || moving.some(key => patch[key] !== undefined)) return patch
+  return { ...patch, ...Object.fromEntries(moving.map(key => [key, defaults[key]])) }
 }
 
 export class InsertLibrary {
@@ -156,7 +167,7 @@ export class InsertLibrary {
     }
     const load = () => {
       const row = this.rows.find(item => item.name === this.selected)
-      if (row) recall(insertPatch(this.fields, 'Master', track, row.patch))
+      if (row) recall(insertPatch(this.fields, 'Master', track, complete(this.fields, row.patch)))
       this.message = this.confirm = ''
       this.refresh()
     }

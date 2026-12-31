@@ -132,8 +132,8 @@ function shapesDeck(order: readonly RackEffect[], s: SoundScene, worklets: boole
 }
 
 const masterKeys = deviceKeys('Master')
-const delayedMaster = (s: SoundScene | undefined, rate: number) =>
-  !!s?.audioEqEngine && eqSeconds(s, masterKeys, rate) > 0
+// Classic has no delay of its own, but a spectral band on it does.
+const delayedMaster = (s: SoundScene | undefined, rate: number) => !!s && eqSeconds(s, masterKeys, rate) > 0
 
 function masterRoute(order: readonly RackEffect[], crossed = false) {
   const deck = crossed ? [] : order.filter(deckEffect)

@@ -540,11 +540,14 @@ export function warmKernel(
       // loud the original is, and measures only what the forecast leaves open.
       foresee()
       now.fair += (power / some / carried - now.fair) * window
+      // `fair` holds this span and the one before. `dry` holds neither yet, and beside
+      // it a loud note after near silence would jump out by up to 12 dB.
+      const before = now.dry + (now.power - now.dry) * window, same = before + (power / some - before) * window
       const guess = 1 / gain[levels.three > .5 ? 1 : 3]!
       const wanted = now.wet > 1e-12 ? Math.sqrt(now.dry / now.wet) : guess
       if (now.dry > 0) {
         let aim = wanted
-        if (smooth && now.sent > 0) aim += clean * (Math.sqrt(now.fair / now.dry * Math.min(4, Math.max(.25, now.dry / now.sent))) - wanted)
+        if (smooth && now.sent > 0) aim += clean * (Math.sqrt(now.fair / same * Math.min(4, Math.max(.25, now.dry / now.sent))) - wanted)
         now.match += (Math.min(4, Math.max(.01, aim)) - now.match) * matchEase
       }
       else {
@@ -668,7 +671,11 @@ export function warmKernel(
       now.dry += (now.power - now.dry) * window
       now.power = power / some
       now.wet += (wetSum / many - now.wet) * window
-      if (now.dry > 0) now.sent += (now.fair / now.dry * wetSum / many * lasting - now.sent) * window
+      if (now.dry > 0) {
+        // Lined up in the same way, or the first span of that note counts hundreds of
+        // times and the note stays 6 dB down.
+        now.sent += (now.fair / same * wetSum / many * lasting - now.sent) * window
+      }
       now.heat += ((straight > 1e-7 ? bent / straight : 0) - now.heat) * needleDown
     }
     if (!(sum < 1e9)) {

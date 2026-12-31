@@ -2,6 +2,7 @@ import { startRack } from '@waterfallmusic/sdk/constellation/scheduler'
 import { renderDevices, type RenderedPart } from '@waterfallmusic/sdk/devices/audio'
 import { MidiOutput, type MidiClock } from '@waterfallmusic/sdk/midi-output'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
+import { prepareEQs } from '@waterfallsim/studio/scene/insert-path'
 import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import type { ClipDeck } from '@waterfallmusic/sdk/clip-transport'
@@ -470,11 +471,13 @@ export class MusicTransport extends EventTarget {
       await audio.resume()
       if (ticket !== this.ticket) return
       const ctx = audio.context!
+      // On the very first Play the processors still have to load.
+      await Promise.all([this.project.clips.prepare(ctx), prepareEQs(ctx, this.project.settings)])
+      if (ticket !== this.ticket) return
       this.project.sequence.advanceGenerators(this.offset)
       if (ticket !== this.ticket) return
       this.activePatch = this.project.receiver.staticPatch(this.project.performance)
       const parts = this.renderFrom(this.project.sequence.lapNumber(this.offset))
-      this.project.clips.prepare(ctx.sampleRate)
       this.previous = ctx.currentTime
       this.start = this.previous + 0.055 + this.project.clips.lead(ctx.sampleRate)
       const origin = this.start - this.offset

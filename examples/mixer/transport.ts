@@ -1,6 +1,7 @@
 // The desk owns the clips, transport and device. The SDK owns each EQ.
 import { createEqualizer, eqDelay, eqPlan, outputEQDefaults, type OutputEQSettings } from '@waterfallsim/sdk/audio/eq'
-import { designMoving } from '@waterfallsim/sdk/audio/eq/moving-path'
+import { designMoving, isMovingPlan, prepareMoving } from '@waterfallsim/sdk/audio/eq/moving-path'
+import { matchedEngine } from '@waterfallsim/sdk/audio/mastering'
 import { atAudioTime } from '@waterfallsim/sdk/audio/nodes'
 import { spectralDelay } from '@waterfallsim/sdk/audio/spectral-eq'
 import { wave } from '@waterfallmusic/sdk/wave'
@@ -19,11 +20,13 @@ interface Strip {
 /** Seconds to fade between two chains that play the same clip. */
 const swap = .01
 
-/** Seconds that spectral bands hold a strip back. They are new, so nothing
- * else makes up for their delay. */
+/** Seconds that a strip has to start early to be on the beat. A song that was
+ * saved with one of the first linear engines plays its clip late, and still
+ * does. The newer engines and spectral bands are on time from the start. */
 function lateness({ settings }: Strip, rate: number) {
   const plan = eqPlan('audio', settings)
-  return plan.wet && plan.spectral ? spectralDelay(rate) / rate : 0
+  if (!plan.wet) return 0
+  return (plan.engine >= matchedEngine ? eqDelay(plan, rate) : plan.spectral ? spectralDelay(rate) : 0) / rate
 }
 
 const newStrip = (): Strip => ({ load: 0, settings: outputEQDefaults, volume: 0.5, pan: 0 })
@@ -113,10 +116,17 @@ export function createClipDeck({ allowFileImport = true } = {}) {
     return Math.max(0, ...strips.map(strip => strip.buffer && !strip.printed ? lateness(strip, rate) : 0))
   }
 
-  /** Design the filters of every strip that will be heard. Do this before the
-   * start time is set, or many steep moving bands eat into the first bar. */
-  function prepare(rate: number) {
-    for (const strip of strips) if (strip.buffer && !strip.printed) designMoving(eqPlan('audio', strip.settings), rate)
+  /** Load the processors and design the filters of every strip that will be
+   * heard. Do this before the start time is set. Otherwise the first bar plays
+   * without its movement, and many steep bands eat into it. */
+  async function prepare(ctx: BaseAudioContext) {
+    for (const strip of strips) {
+      if (!strip.buffer || strip.printed) continue
+      const plan = eqPlan('audio', strip.settings)
+      if (!isMovingPlan(plan)) continue
+      await prepareMoving(ctx, plan)
+      designMoving(plan, ctx.sampleRate)
+    }
   }
 
   /** Use the same clip EQ and pan in an external desk. Offline renders never

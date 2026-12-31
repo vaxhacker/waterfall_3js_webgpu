@@ -178,3 +178,28 @@ test('stopping a preview that still loads is quiet and closes every processor', 
   assert.equal(opened[0].ctx.state, 'closed')
   assert.ok(opened[0].created.every(node => node.sent.includes('close')))
 })
+
+test('a clip behind a newer linear engine is on the beat, and an older song keeps its place', async () => {
+  // 1.28 played a clip behind its three linear engines late, and songs have that.
+  for (const [engine, extra, frames] of [[4, {}, 0], [4, { audioEqCSpectral: 1 }, 2048], [8, {}, 8192], [8, { audioEqCSpectral: 1 }, 8192 + 2048], [5, {}, 0]]) {
+    const { ctx, starts, load } = desk(), clips = deck()
+    load()
+    clips.setStrip(1, { ...outputEQDefaults, audioEqEngine: engine, audioEqCRange: -12, audioEqCThreshold: 0, ...extra }, 1, 0, false)
+    near(clips.lead(rate), frames / rate)
+    clips.patchClips(ctx, [ctx.createGain(), ctx.createGain()], .25, 0, true).close()
+    near(starts[1].time, .25 - frames / rate)
+  }
+})
+
+test('before Play the clips load what they need to move', async () => {
+  const { ctx, load, created } = desk(), clips = deck()
+  let ready = false
+  const waiting = clips.prepare(ctx).then(() => { ready = true })
+  await new Promise(setImmediate)
+  assert.equal(ready, false)
+  load()
+  await waiting
+  // The band moves from the first sound, not from when its processor arrives.
+  clips.patchClips(ctx, [ctx.createGain(), ctx.createGain()], .25, 0, true).close()
+  assert.ok(created.length >= 2)
+})

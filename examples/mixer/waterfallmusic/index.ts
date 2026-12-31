@@ -347,7 +347,8 @@ export function createMusicControllers<App extends string = MusicWindow>(
     set(id: HostKey, x: number) {
       const dial = dials[id]
       if (!dial) throw RangeError('Unknown dial')
-      const { min, max, step } = dial
+      // Whatever `read` returns can be set again, also past the travel of a knob.
+      const { min, step, end: max = dial.max } = dial
       if (
         !Number.isFinite(x) ||
         x < min ||

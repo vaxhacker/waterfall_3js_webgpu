@@ -271,3 +271,18 @@ test('a loud entry after a quiet part comes in at its own level', () => {
     assert.ok(top(0, .05) < 1.35 * top(1.5, 1.9), name + ' does not jump out')
   }
 })
+
+test('a bass note after near silence is as loud as the original', () => {
+  // The first span of the note was held against the silence before it. The bass
+  // then stayed 5.7 dB down for as long as it lasted.
+  for (const [hz, quiet, peak, rise] of [[90, .0001, .5, .0002], [1000, .00001, .25, 0]]) {
+    const start = 48000 * .32, x = Float32Array.from({ length: blocks(2.4) }, (_, i) =>
+      (i < start ? quiet : peak * (rise ? Math.min(1, (i - start) / (48000 * rise)) : 1)) * Math.sin(2 * Math.PI * hz * i / 48000))
+    const y = render({ ...m.audiowarmer.defaults, audioWarmModel: hd }, x)
+    const power = (x, from, to) => x.slice(start + from * 48000, start + to * 48000).reduce((sum, v) => sum + v * v, 0)
+    for (const [from, to] of [[.05, .2], [.4, .6], [1.5, 2]]) {
+      const change = 10 * Math.log10(power(y, from, to) / power(x, from, to))
+      assert.ok(Math.abs(change) < .3, [hz, from, change].join(' '))
+    }
+  }
+})
