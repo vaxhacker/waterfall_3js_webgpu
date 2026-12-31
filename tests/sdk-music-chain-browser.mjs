@@ -363,6 +363,18 @@ async function smallScreens() {
     if (width < 600) assert.equal(await tab.locator('midi-channel-mixer column-splitter:visible').count(), 0, name + ' has no room to divide')
     await chain.evaluate(el => el.scrollIntoView({ block: 'start' }))
     await shot('chain-' + name.replace(' ', '-'))
+    if (width === 780) {
+      // A finger reaches each line from 16 px on either side.
+      const reach = await tab.evaluate(() => window.find('column-splitter').map(line => {
+        line.scrollIntoView({ block: 'center' })
+        const { left, top, width, height } = line.getBoundingClientRect()
+        // The chain line can start above the window. Test it where it shows.
+        const [x, y] = [left + width / 2, line.rows ? top + height / 2 : Math.max(top, 0) + innerHeight / 2]
+        const root = line.getRootNode()
+        return [-16, 16].map(by => root.elementFromPoint(line.rows ? x : x + by, line.rows ? y + by : y) === line)
+      }))
+      assert.deepEqual(reach, [[true, true], [true, true]])
+    }
     if (embedded) {
       // The two parts share the height of the window at either end of the line.
       const line = tab.getByRole('separator', { name: 'Height of the channel strips' })
