@@ -1,6 +1,14 @@
+import { soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
+import { added, between, mostGrains, travelTime } from '@waterfallmusic/sdk/devices/driftbank'
 import type { Device, Dial, Patch } from '@waterfallmusic/sdk/devices/types'
 
 const letters = 'ABCDEFGH'
+// The original's read point stands still for up to four seconds, and its longest
+// grain lasts one.
+const longestStand = 4
+const longestGrain = 1
+// The choice of Read region after Cycle and the eight regions.
+const morphing = 9
 const noteSteps = [0, 2, 4, 5, 7, 9, 11, 12]
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 const ramp = (v: number) => v * v * (3 - 2 * v)
@@ -37,6 +45,10 @@ function scene(p: Patch, index: number) {
     shift: p['shift' + letter]!,
     level: p['gain' + letter]!,
     feedback: p['recycle' + letter]!,
+    window: p['window' + letter]!,
+    smear: p['smear' + letter]!,
+    drift: p['drift' + letter]!,
+    bend: p['bend' + letter]!,
   }
 }
 function cycle(p: Patch) {
@@ -49,6 +61,7 @@ function cycle(p: Patch) {
   }
   function at(step: number) {
     const hold = Math.round(p.hold!)
+    if (hold === morphing) return Math.round(p.morph!) - 1
     if (hold) return hold - 1
     const cursor = step % period
     return stops.findIndex(stop => cursor < stop)
@@ -63,8 +76,9 @@ function filter(rate: number, q: number, frequency: number) {
     b = 0,
     c = 0,
     d = 0
-  const k = 1 / q
-  function tune(hz: number) {
+  let k = 1 / q
+  function tune(hz: number, peak = 0) {
+    if (peak) k = 1 / peak
     const g = Math.tan(Math.PI * Math.min(hz / rate, 0.45))
     b = 1 / (1 + g * (g + k))
     c = g * b
@@ -96,8 +110,13 @@ function channel(p: Patch, rate: number, step: number, length: number) {
   }
   function echo(x: number, i: number) {
     if (!p.echo!) return x
-    if (p.orbit! && i % 32 === 0)
-      split.tune(p.split! * 2 ** (p.orbit! * 0.018 * Math.sin((Math.PI * i) / (4 * step))))
+    if ((p.orbit! || p.swell!) && i % 32 === 0)
+      split.tune(
+        p.split! * 2 ** (p.orbit! * 0.018 * Math.sin((Math.PI * i) / ((p.orbitTime! / 2) * step))),
+        p.swell! &&
+          0.55 +
+            0.01 * clamp(p.focus! + p.swell! * Math.sin((2 * Math.PI * i) / (p.swellTime! * step)), 0, 100),
+      )
     const bottom = split.sample(x)
     const a = i % low.length,
       b = i % high.length
@@ -119,12 +138,16 @@ const render: NonNullable<Device['render']> = (p, f) => {
     return
   }
   const step = (15 * rate) / f.tempo
-  const latch = p.freeze! ? Math.max(1, Math.round(p.capture! * 0.01 * n)) : n
+  // A run that plays on holds two passes. Freeze counts from the start of each,
+  // and lets go when the next one begins.
+  const pass = f.open ? Math.round(n / 2) : n
+  const latch = p.freeze! ? Math.max(1, Math.round(p.capture! * 0.01 * pass)) : pass
   const { at, bank } = cycle(p)
   const a = channel(p, rate, step, n)
   const b = channel(p, rate, step, n)
   const pedals = p.pedal! ? f.controls.filter(c => c.cc === 64).sort((x, y) => x.at - y.at) : []
   const keys = p.keys! ? [...f.notes].sort((x, y) => x.at - y.at) : []
+  const freezing = p.keys === 3
   let seed = p.seed!
   const random = () => {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
@@ -133,7 +156,9 @@ const render: NonNullable<Device['render']> = (p, f) => {
 
   // Accumulate complete windowed grains against a snapshot of the written prefix.
   // The output ring spans just the longest grain. Left and right use one read clock.
-  const span = Math.ceil(rate * 0.18) + 1
+  const delayed = p.read === 1
+  const loose = delayed || !!p.snap || bank.some(s => s.smear)
+  const span = Math.ceil(rate * (loose ? longestGrain : 0.18)) + 1
   const wl = new Float32Array(span),
     wr = new Float32Array(span),
     weights = new Float32Array(span)
@@ -148,12 +173,88 @@ const render: NonNullable<Device['render']> = (p, f) => {
   let nextStep = 1
   let level = 0
   let nextGrain = Math.min(Math.round(0.008 * rate), Math.floor(n / 4))
+  // Travel and Morph read every value at a place between the regions, counted
+  // from 0. The shift has a place of its own.
+  const morphed = p.hold === morphing
+  const mixed = !!p.travel || morphed
+  let place = morphed ? p.morph! - 1 : 0,
+    shiftPlace = place,
+    goal = -1
+  const pull = (glide: number) => (glide ? -Math.expm1(-1 / (rate * travelTime(glide))) : 1)
+  const pulls = bank.map(s => ({ drift: pull(s.drift), bend: pull(s.bend) }))
+  const valueAt = (key: 'level' | 'feedback') => {
+    const floor = Math.floor(place)
+    const from = bank[floor]![key]
+    return from + (bank[Math.min(7, floor + 1)]![key] - from) * (place - floor)
+  }
+  const standing = Math.round(p.steady! * 0.01 * longestStand * rate)
+  // Until this frame a held key freezes.
+  let heldTo = 0
+  // Where a freeze ends, old and new sound meet in the memory. A run that plays
+  // on comes past there in every pass, so 4 ms lead from one to the other.
+  const seam = f.open ? Math.round(0.004 * rate) : 0
+  let meeting = seam,
+    stopped = false,
+    edgeL = 0,
+    edgeR = 0
+
+  /** Strikes a grain that counts its place back from now, in frames. */
+  function launchBack(i: number, beat: number) {
+    const s = mixed ? { ...between(bank, place), shift: between(bank, shiftPlace).shift } : bank[index]!
+    const reach = Math.round(step * p.memory!)
+    const scan = ((beat / 4) % 1) * 2 - 1
+    // Towards 100 % is older in Delay and newer in Share.
+    const range = delayed ? reach : Math.min(written, reach) - 1
+    const x = clamp((s.position + (delayed ? -scan : scan) * p.sweep!) * 0.01, 0, 1)
+    let back = range * (delayed ? x : 1 - x)
+    // The delay before Beat sets the length, as in the original. At the newest
+    // sound that would be nothing, so 8 ms is the shortest.
+    const size = delayed
+      ? clamp((s.window * 0.01 * back) / 4, 0.008 * rate, longestGrain * rate)
+      : s.size * 0.001 * rate
+    const loosen = s.smear * 0.01 * size
+    const duration = Math.max(
+      2,
+      Math.round(clamp(loosen ? size + loosen * random() : size, 0.004 * rate, longestGrain * rate)),
+    )
+    const spacing = loosen ? loosen + loosen * random() : size / p.density!
+    const speed = 2 ** (clamp(s.shift + p.transpose! + shift + p.waver! * random(), -36, 36) / 12)
+    if (p.snap) back = Math.round(back / step) * step
+    if (delayed && standing) back += i % standing
+    back += p.scatter! * 0.01 * random() * range
+    // In the middle of the grain the delay is exact at any speed. A fast grain
+    // must not run past the newest sound.
+    const half = duration / 2
+    let cursor = written - Math.max(back, half * (1 + speed)) + half * (1 - speed)
+    const pan = p.width! * 0.01 * random()
+    const wide = 1 - Math.max(0, pan),
+      other = 1 + Math.min(0, pan)
+    const rise = 100 / (duration * p.rise!),
+      fall = 100 / (duration * p.fall!)
+    const end = Math.min(n - i, duration)
+    const last = written - 2
+    for (let j = 0, k = i % span; j < end; j++, k++, cursor += speed) {
+      if (k === span) k = 0
+      const window = ramp(Math.min(1, j * rise, (duration - j) * fall))
+      weights[k] = weights[k]! + window
+      // Before the first sound the memory is empty.
+      if (cursor < 0 || last < 0) continue
+      const point = Math.min(last, Math.floor(cursor)),
+        frac = Math.min(1, cursor - point)
+      wl[k] = wl[k]! + window * wide * (a.memory[point]! * (1 - frac) + a.memory[point + 1]! * frac)
+      wr[k] = wr[k]! + window * other * (b.memory[point]! * (1 - frac) + b.memory[point + 1]! * frac)
+    }
+    nextGrain = i + Math.max(1, Math.round(Math.max(spacing, size / mostGrains)))
+  }
+
   for (let i = 0; i < n; i++) {
     const beat = i / step
     while (cc < pedals.length && Math.round(pedals[cc]!.at * step) <= i) pedal = pedals[cc++]!.value >= 64
     while (note < keys.length && Math.round(keys[note]!.at * step) <= i) {
-      const distance = keys[note++]!.note - p.keyBase!
-      if (p.keys === 1) {
+      const hit = keys[note++]!
+      const distance = hit.note - p.keyBase!
+      if (freezing) heldTo = Math.max(heldTo, Math.round((hit.at + hit.length) * step))
+      else if (p.keys === 1) {
         const key = noteSteps.indexOf(distance)
         if (key >= 0) selected = key
       } else shift = clamp(distance, -24, 24)
@@ -161,11 +262,20 @@ const render: NonNullable<Device['render']> = (p, f) => {
     if (selected >= 0) index = selected
     else if (i >= Math.round(nextStep * step)) index = at(nextStep++)
     const s = bank[index]!
+    if (mixed && !morphed) {
+      // The first region is where the pass begins. A key held there counts.
+      if (goal < 0) place = shiftPlace = index
+      goal = index
+      place += (goal - place) * pulls[goal]!.drift
+      shiftPlace += (goal - shiftPlace) * pulls[goal]!.bend
+    }
     // A key at the start of the pass sets the initial level before glide begins.
-    const target = s.level * 0.01
+    const target = (mixed ? valueAt('level') : s.level) * 0.01
     level = i === 0 ? target : level + (target - level) * fade
     const base = i % span
-    if (i >= nextGrain && written) {
+    if (i >= nextGrain && written && loose) launchBack(i, beat)
+    else if (i >= nextGrain && written) {
+      const s = mixed ? { ...between(bank, place), shift: between(bank, shiftPlace).shift } : bank[index]!
       const duration = Math.max(2, Math.round(s.size * 0.001 * rate))
       const speed = 2 ** (clamp(s.shift + p.transpose! + shift + p.waver! * random(), -36, 36) / 12)
       const pan = p.width! * 0.01 * random()
@@ -201,17 +311,33 @@ const render: NonNullable<Device['render']> = (p, f) => {
     const l = a.bandpass(wl[base]! * scale),
       r = b.bandpass(wr[base]! * scale)
     wl[base] = wr[base] = weights[base] = 0
-    if (i < latch && !pedal) {
-      a.memory[written] = Math.tanh(left[i]! + l * s.feedback * 0.01)
-      b.memory[written] = Math.tanh(right[i]! + r * s.feedback * 0.01)
+    if (i % pass < latch && !pedal && i >= heldTo) {
+      const feedback = mixed ? valueAt('feedback') : s.feedback
+      a.memory[written] = Math.tanh(left[i]! + l * feedback * 0.01)
+      b.memory[written] = Math.tanh(right[i]! + r * feedback * 0.01)
+      if (stopped) {
+        stopped = false
+        meeting = 0
+      }
+      if (meeting < seam) {
+        const fresh = ramp(++meeting / seam)
+        a.memory[written] = edgeL + (a.memory[written]! - edgeL) * fresh
+        b.memory[written] = edgeR + (b.memory[written]! - edgeR) * fresh
+      }
       written++
+    } else if (!stopped && written) {
+      stopped = true
+      edgeL = a.memory[written - 1]!
+      edgeR = b.memory[written - 1]!
     }
     left[i] = Math.tanh(a.echo(l, i))
     right[i] = Math.tanh(b.echo(r, i))
   }
 
-  // The next pass starts with empty capture and echo memories. Release
-  // only the audible return to that zero boundary, after all feedback.
+  // A run that plays on is joined by the host. Otherwise the next pass starts
+  // with empty capture and echo memories. Release only the audible return to
+  // that zero boundary, after all feedback.
+  if (f.open) return
   const release = Math.max(1, Math.min(Math.floor(n / 4), Math.round(rate * 0.004)))
   for (let j = 0; j < release; j++) {
     const i = n - 1 - j
@@ -224,9 +350,21 @@ const render: NonNullable<Device['render']> = (p, f) => {
 const dials: Dial[] = [
   { ...menu('freeze', 'Capture mode', 0, 'Rolling', 'Freeze'), advanced: true },
   dial('capture', 'Freeze after', 25, 1, 100, '%'),
-  dial('memory', 'History', 8, 1, 24, 'steps'),
+  // Share takes a position as a share of what is recorded so far, 0 the oldest.
+  // Delay takes it as a time ago, 0 the newest and 100 % the whole History.
+  added(menu('read', 'Read', 0, 'Share', 'Delay')),
+  dial('memory', 'History', 8, 1, 64, 'steps'),
+  // Beat rounds the time ago to whole sixteenths.
+  added(menu('snap', 'Delay snap', 0, 'Off', 'Beat')),
+  // For Delay. The read point stands still for up to four seconds.
+  { ...added(dial('steady', 'Stand still', 0, 0, 100, '%')), advanced: true },
   dial('count', 'Regions', 4, 1, 8),
-  { ...menu('hold', 'Read region', 0, 'Cycle', ...letters), advanced: true },
+  { ...menu('hold', 'Read region', 0, 'Cycle', ...letters, 'Morph'), advanced: true },
+  // The place of Morph. 2.5 is halfway between B and C.
+  { ...added(dial('morph', 'Morph', 1, 1, 8, '', 0.1)), advanced: true },
+  // Separate glides the level alone. Travel glides the number of the region,
+  // and every value with it.
+  added(menu('travel', 'Region glide', 0, 'Separate', 'Travel')),
   dial('density', 'Overlap', 4, 1, 8, 'grains'),
   dial('scatter', 'Scatter', 5, 0, 50, '%'),
   dial('sweep', 'Scan ramp', 4, 0, 50, '%'),
@@ -244,13 +382,17 @@ const dials: Dial[] = [
   dial('echo', 'Echo mix', 22, 0, 100, '%'),
   dial('bassTime', 'Low echo', 3, 1, 16, 'steps'),
   dial('airTime', 'High echo', 2, 1, 16, 'steps'),
-  dial('bassTail', 'Low return', 24, 0, 88, '%'),
-  dial('airTail', 'High return', 36, 0, 88, '%'),
+  dial('bassTail', 'Low return', 24, 0, 100, '%'),
+  dial('airTail', 'High return', 36, 0, 100, '%'),
   dial('split', 'Band split', 1200, 100, 8000, 'Hz', 50),
   dial('focus', 'Split resonance', 18, 0, 100, '%'),
   dial('orbit', 'Split motion', 16, 0, 100, '%'),
+  added(dial('orbitTime', 'Motion cycle', 8, 0.5, 64, 'steps', 0.5)),
+  added(dial('swell', 'Resonance motion', 0, 0, 50, '%')),
+  added(dial('swellTime', 'Resonance cycle', 32, 0.5, 64, 'steps', 0.5)),
+  soundRun,
   menu('pedal', 'CC 64 freeze', 0, 'Off', 'On'),
-  menu('keys', 'Key latch', 0, 'Off', 'Select region', 'Transpose'),
+  menu('keys', 'Key latch', 0, 'Off', 'Select region', 'Transpose', 'Freeze'),
   dial('keyBase', 'Key origin', 48, 0, 115, 'MIDI'),
   ...regions.flatMap((r, i) => {
     const name = letters[i]!
@@ -260,10 +402,44 @@ const dials: Dial[] = [
       dial('dwell' + name, name + ' dwell', r[2]!, 1, 32, 'steps'),
       dial('shift' + name, name + ' shift', r[3]!, -24, 24, 'st'),
       dial('gain' + name, name + ' level', r[4]!, 0, 100, '%'),
-      dial('recycle' + name, name + ' feedback', r[5]!, 0, 75, '%'),
+      dial('recycle' + name, name + ' feedback', r[5]!, 0, 100, '%'),
+      // For Delay. The grain lasts this share of a quarter of the delay.
+      added(dial('window' + name, name + ' window', 40, 2, 100, '%')),
+      // The spacing as a share of the grain. It scatters the length and the
+      // spacing by as much again. 0 is the even spacing of Overlap.
+      added(dial('smear' + name, name + ' smear', 0, 0, 100, '%')),
+      // For Travel: how slowly the cloud moves to this region, and its shift.
+      added(dial('drift' + name, name + ' glide', 0, 0, 100, '%')),
+      added(dial('bend' + name, name + ' shift glide', 0, 0, 100, '%')),
     ].map(field => ({ ...field, advanced: true }))
   }),
 ]
+
+/** One setting in all eight regions, or in as many as there are values. */
+const across = (key: string, ...values: number[]): Patch =>
+  Object.fromEntries(Array.from(letters, (letter, i) => [key + letter, values[i] ?? values.at(-1)!]))
+// What the original does and older songs do not. Glide 44 % is 32 ms, close to
+// the Level glide. Smear 20 % overlaps five grains.
+const today: Patch = {
+  travel: 1,
+  swell: 20,
+  [soundRun.key]: 2,
+  ...across('smear', 20),
+  ...across('drift', 44),
+}
+// A new device. The delays are 3, 8, 6, 12, 4, 16, 24 and 10 sixteenths and stay
+// on the beat. Scatter and Scan ramp would blur that.
+const start: Patch = {
+  ...today,
+  read: 1,
+  snap: 1,
+  memory: 32,
+  scatter: 0,
+  sweep: 0,
+  ...across('position', 9, 25, 19, 38, 13, 50, 75, 31),
+  ...across('window', 70, 60, 50, 80, 60, 50, 90, 70),
+  ...across('drift', 50),
+}
 
 export const device: Device = {
   id: 'frostmill',
@@ -275,18 +451,26 @@ export const device: Device = {
   dials,
   render,
   presets: [
-    { name: 'Blue moraine', patch: { freeze: 0, capture: 25, count: 4 } },
+    { name: 'Blue moraine', patch: start },
     {
       name: 'Copper sleet',
       patch: {
+        ...today,
         freeze: 0,
-        grainA: 22,
-        grainB: 14,
-        grainC: 34,
+        read: 1,
+        positionA: 92,
+        positionB: 35,
+        positionC: 65,
+        windowA: 10,
+        windowB: 16,
+        windowC: 21,
         dwellA: 1,
         dwellB: 1,
         count: 3,
-        density: 2,
+        ...across('smear', 50),
+        gainA: 100,
+        gainB: 85,
+        gainC: 100,
         waver: 5,
         scatter: 20,
         airTime: 1,
@@ -298,6 +482,15 @@ export const device: Device = {
     {
       name: 'Night shelf',
       patch: {
+        ...today,
+        ...across('smear', 25),
+        gainA: 100,
+        gainB: 86,
+        ...across('drift', 66),
+        // A bar at a time, so that every bar freezes a new piece, and a History
+        // that holds that piece and nothing from the bar before.
+        [soundRun.key]: 1,
+        memory: 7,
         freeze: 1,
         capture: 42,
         grainA: 174,
@@ -307,7 +500,6 @@ export const device: Device = {
         shiftA: -12,
         shiftB: -5,
         count: 2,
-        density: 7,
         waver: 0,
         scatter: 3,
         highCut: 2400,
@@ -319,10 +511,11 @@ export const device: Device = {
     {
       name: 'Hushed crossing',
       patch: {
+        ...today,
+        ...across('drift', 56),
         freeze: 0,
         memory: 3,
         count: 8,
-        density: 5,
         scatter: 9,
         sweep: 28,
         glide: 75,
@@ -336,10 +529,18 @@ export const device: Device = {
       },
     },
   ],
-  face({ html, svg, patch: p, tick, length, notes, controls, change }) {
+  start,
+  cycle: soundBars,
+  // The same input runs through both passes, so only the grains and the echoes
+  // still differ at the end. It ends on the downbeat, before the next attack.
+  carries: p => (p[soundRun.key] ? 0.1 : 0),
+  face({ html, svg, patch: p, tick, now, length, notes, controls, change }) {
     const { bank, at } = cycle(p)
     const time = Math.max(0, tick) % length
-    let active = at(time)
+    // Every lap after the first plays the later half of the run, where the walk
+    // has gone on by one pass. Stopped, now is -1.
+    const lap = p[soundRun.key] && Math.min(tick, now?.() ?? tick) >= 0 ? length : 0
+    let active = at(time + lap)
     let last = -1
     if (p.keys === 1)
       for (const hit of notes) {
@@ -359,19 +560,31 @@ export const device: Device = {
           last = c.at
         }
       }
-    const locked = pedal || (p.freeze && time >= length * p.capture! * 0.01)
+    const touched = p.keys === 3 && notes.some(hit => hit.at <= time && hit.at + hit.length > time)
+    const locked = pedal || touched || (p.freeze && time >= length * p.capture! * 0.01)
     const letter = letters[active]!
     const s = bank[active]!
+    // The height of the map is the length of a grain: its share of the delay, or
+    // milliseconds.
+    const delayed = p.read === 1
+    const tallKey = delayed ? 'window' : 'grain'
+    const [low, high] = delayed ? [2, 100] : [8, 180]
+    const tall = (region: typeof s) => (delayed ? region.window : region.size)
     const cx = (position: number) => 14 + 3.32 * position
-    const cy = (size: number) => 124 - ((size - 8) * 108) / 172
+    const cy = (size: number) => 124 - ((size - low) * 108) / (high - low)
     const x = cx(s.position),
-      y = cy(s.size)
+      y = cy(tall(s))
+    // Sixteenths ago.
+    const ago = s.position * 0.01 * p.memory!
+    const history = delayed
+      ? (p.snap ? Math.round(ago) : Number(ago.toFixed(1))) + ' steps ago'
+      : s.position + '% history'
     function move(pos: number, size: number, target = active) {
       const region = letters[target]!
       change({
         hold: target + 1,
         ['position' + region]: clamp(Math.round(pos), 0, 100),
-        ['grain' + region]: clamp(Math.round(size), 8, 180),
+        [tallKey + region]: clamp(Math.round(size), low, high),
       })
     }
     function point(e: PointerEvent) {
@@ -385,7 +598,7 @@ export const device: Device = {
       } else if (!target.hasPointerCapture(e.pointerId)) return
       move(
         (((e.clientX - box.left) / box.width) * 360 - 14) / 3.32,
-        8 + ((124 - ((e.clientY - box.top) / box.height) * 140) * 172) / 108,
+        low + ((124 - ((e.clientY - box.top) / box.height) * 140) * (high - low)) / 108,
         Number(target.dataset.region ?? active),
       )
     }
@@ -396,27 +609,47 @@ export const device: Device = {
       if (!dx && !dy) return
       e.preventDefault()
       e.stopPropagation()
-      move(s.position + dx, s.size + dy)
+      move(s.position + dx, tall(s) + dy)
     }
     const constellation = bank
       .slice(0, p.count)
-      .map(a => cx(a.position) + ',' + cy(a.size))
+      .map(a => cx(a.position) + ',' + cy(tall(a)))
       .join(' ')
-    const grit = Array.from({ length: 6 * p.density! }, (_, i) => {
+    // As many grains at once as the region has.
+    const crowd = Math.round(6 * (s.smear ? Math.min(8, 100 / s.smear) : p.density!))
+    const grit = Array.from({ length: crowd }, (_, i) => {
       const angle = i * 2.39996 + time * 0.36
-      const radius = Math.sqrt((i + 1) / (6 * p.density!))
+      const radius = Math.sqrt((i + 1) / crowd)
       const px = x + Math.sin(angle) * radius * (6 + 3.32 * p.scatter!)
       const py = y + Math.cos(angle) * radius * (8 + p.waver! * 2)
       return svg`<path transform="translate(${px} ${py}) rotate(${i * 53})" d="M0 -3 1.5 0 0 3 -1.5 0Z" fill="#cafff5" opacity="${1 - radius * 0.65}"/>`
     })
     const knobs = [
-      ['position', 'History'],
-      ['grain', 'Grain'],
+      ['position', delayed ? 'Delay' : 'History'],
+      [tallKey, 'Grain'],
       ['dwell', 'Dwell'],
       ['shift', 'Shift'],
       ['gain', 'Level'],
       ['recycle', 'Return'],
-    ] as const
+      ['smear', 'Smear'],
+      ...(p.travel && p.hold !== morphing
+        ? [
+            ['drift', 'Glide'],
+            ['bend', 'Shift glide'],
+          ]
+        : []),
+    ] as [string, string][]
+    // Settings of the whole device that only act in one mode.
+    const whole = [...(p.hold === morphing ? ['morph'] : []), ...(delayed ? ['steady'] : [])]
+    const shared = (key: string) => {
+      const field = dials.find(item => item.key === key)!
+      return html`<label>
+        <span>${field.label}</span><output>${p[key]} ${field.unit}</output>
+        <input type="range" aria-label=${field.label} min=${field.min} max=${field.max} step=${field.step}
+          .value=${String(p[key])}
+          @input=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLInputElement).value) })}/>
+      </label>`
+    }
     const adjust = (key: string, label: string) => {
       const field = dials.find(item => item.key === key + letter)!
       const set = (e: Event) => {
@@ -453,7 +686,7 @@ export const device: Device = {
      }
      .frostmill *{min-width:0;box-sizing:border-box}
      .frostmill .fm-line{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
-     .frostmill .fm-top{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:7px}
+     .frostmill .fm-top{display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:7px}
      .frostmill .fm-status{font:700 12px/1.35 monospace;letter-spacing:.06em;text-transform:uppercase;color:#384363}
      .frostmill .fm-title{font:900 italic 21px/1.1 Arial,sans-serif;letter-spacing:-.045em;text-transform:uppercase;color:#222c54;text-shadow:0 1px #fff}
      .frostmill button{position:relative;font:700 13px/1.15 Arial,sans-serif;cursor:pointer;
@@ -479,7 +712,7 @@ export const device: Device = {
      .frostmill .fm-row small{font:700 11px/1.1 monospace}
      .frostmill .fm-value{color:#ffcf8e}
      .frostmill .fm-edit{background:#8f9cba70;border-radius:5px;display:grid;gap:7px;
-       grid-template-columns:repeat(6,minmax(0,1fr));padding:8px;box-shadow:inset 0 1px 4px #14284f74,0 1px #fffa}
+       grid-template-columns:repeat(auto-fit,minmax(88px,1fr));padding:8px;box-shadow:inset 0 1px 4px #14284f74,0 1px #fffa}
      .frostmill .fm-edit label{display:grid;text-align:center;gap:4px;font:700 12px Arial,sans-serif}
      .frostmill .fm-edit output{color:#caf5ff;font:700 12px monospace;background:#1d2d49;
        border:1px solid #21253c;box-shadow:inset 0 2px 3px #050d20,0 1px #fff9;padding:4px 1px;border-radius:3px}
@@ -487,7 +720,7 @@ export const device: Device = {
      @container (width < 540px){
        .frostmill .fm-row{grid-template-columns:repeat(4,minmax(0,1fr))}
        .frostmill .fm-edit{grid-template-columns:repeat(3,minmax(0,1fr))}
-       .frostmill .fm-top{grid-template-columns:1fr 1fr}
+       .frostmill .fm-top{grid-template-columns:1fr 1fr 1fr}
        .frostmill .fm-top>div{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px}
        .frostmill .fm-field .fm-line{font-size:12px}
      }
@@ -497,11 +730,12 @@ export const device: Device = {
        <div><div class="fm-title">Ice field</div><div class="fm-status">${locked ? 'Frozen' : p.freeze ? 'Capture' : 'Rolling'} · ${p.freeze ? p.capture! + '%' : p.memory! + ' steps'}</div></div>
        <button type="button" aria-pressed="${!!p.freeze}" @click=${() => change({ freeze: p.freeze ? 0 : 1 })}>Freeze</button>
        <button type="button" aria-pressed="${!p.hold}" @click=${() => change({ hold: 0 })}>Cycle · ${p.count}</button>
+       ${html`<button type="button" aria-pressed="${p.hold === morphing}" @click=${() => change(p.hold === morphing ? { hold: 0 } : { hold: morphing, morph: active + 1 })}>Morph</button>`}
       </div>
       <div class="fm-field">
       <svg class="fm-map" viewBox="0 0 360 140" preserveAspectRatio="none" role="slider" tabindex="0"
         aria-label="Region ${letter} position, up and down change grain size" aria-valuemin="0" aria-valuemax="100"
-        aria-valuenow="${s.position}" aria-valuetext="${s.position}% history, ${s.size} milliseconds"
+        aria-valuenow="${s.position}" aria-valuetext="${history}, ${tall(s)} ${delayed ? 'percent' : 'milliseconds'}"
         @pointerdown=${point} @pointermove=${point} @keydown=${arrows}>
        <path d="M0 90L28 85 54 112 84 84 99 94 126 61 162 114 206 94 256 108 282 83 309 90 343 42 360 66V140H0Z" fill="#546ba6" opacity=".59"/>
        <path d="M0 133L28 85 22 127 84 84 67 112 99 94 126 61 118 98 162 114 202 107 282 83 266 110 309 90 343 42 326 107 360 88V140H0Z" fill="#97b9df" opacity=".6"/>
@@ -511,20 +745,20 @@ export const device: Device = {
        ${Array.from({ length: 9 }, (_, i) => svg`<path d="M${14 + i * 41.5} 11v119" stroke="#9abdd7" stroke-dasharray="2 5" opacity=".34"/>`)}
        <polyline points="${constellation}" stroke="#040d35" stroke-width="3.4" fill="none" opacity=".6"/>
        <polyline points="${constellation}" stroke="#c1fbff" stroke-width="1.4" fill="none" stroke-dasharray="3 3"/>
-       ${bank.map((r, i) => (i !== active && i < p.count! ? svg`<circle cx="${cx(r.position)}" cy="${cy(r.size)}" r="4" fill="#0e2f4a" stroke="#b6fff0" stroke-width="2"/>` : null))}
+       ${bank.map((r, i) => (i !== active && i < p.count! ? svg`<circle cx="${cx(r.position)}" cy="${cy(tall(r))}" r="4" fill="#0e2f4a" stroke="#b6fff0" stroke-width="2"/>` : null))}
        <path stroke="#ffdeb0" stroke-width="1" opacity=".8" d="M${x} 0V140M0 ${y}H360"/>
        ${grit}
        <path transform="translate(${x} ${y})" d="M0 -14 12 -7 12 7 0 14 -12 7 -12 -7Z" fill="#fff7dd" opacity=".68"/>
        <circle cx="${x}" cy="${y}" r="10" fill="#103246" stroke="#ffcc88" stroke-width="2"/>
        <text x="${x}" y="${y + 4}" text-anchor="middle" font-size="12" fill="#ffdfab">${letter}</text>
       </svg>
-      <div class="fm-line"><span class="fm-value">${keyed ? 'MIDI ' : ''}${letter} · ${s.position}% history</span><span>${s.size} ms grain</span></div>
+      <div class="fm-line"><span class="fm-value">${keyed ? 'MIDI ' : ''}${letter} · ${history}</span><span>${tall(s)} ${delayed ? '%' : 'ms'} grain</span></div>
       </div>
       <div class="fm-row">
        ${bank.map((r, i) => html`<button type="button" aria-label="Hold region ${letters[i]}, ${r.dwell} sixteenths" aria-pressed="${p.hold === i + 1}" aria-current="${active === i}" @click=${() => change({ hold: p.hold === i + 1 ? 0 : i + 1 })}>${letters[i]}<small>${i < p.count! ? r.dwell + '/16' : 'solo'}</small></button>`)}
       </div>
       <div class="fm-edit" role="group" aria-label="Region ${letter}">
-        ${knobs.map(([key, label]) => adjust(key, label))}
+        ${knobs.map(([key, label]) => adjust(key, label))}${whole.map(shared)}
       </div>
     </section>`
   },
