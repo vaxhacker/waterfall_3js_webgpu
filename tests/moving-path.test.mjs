@@ -1011,3 +1011,29 @@ test('from Mid and Side to Left and Right no ear gets the sound of another lane'
   assert.ok(level(left, 50, .8) > db(.1) + 12)
   eq.disconnect()
 })
+
+test('a bounce makes no processor between two of its stops', async () => {
+  // A dial turns at each stop of the export, every 1,024 samples, beside a moving band.
+  // A new path that only starts at the next stop would leave a hole. The tone is in a
+  // bass boost, whose filter may have to build up again, or far from all bands.
+  const stop = 1024 / rate, tone = sine(stop, .1, 50)
+  for (const engine of [1, 5, 9]) for (const [name, boost, most, moves] of [
+    ['a dial', 9, 2, () => ({})], ['a dial and Range', 0, .1, i => ({ audioEqDRange: i % 4 < 2 ? 0 : -12 })],
+  ]) {
+    const settings = { ...base, audioEqEngine: engine, audioEqAGain: 0, audioEqCGain: 1, audioEqCHz: 4000, audioEqCQ: 3, audioEqFGain: 0,
+      audioEqBHz: 50, audioEqBQ: 4, audioEqBGain: boost, audioEqDHz: 9000, audioEqDQ: 2, audioEqDRange: -6, audioEqDThreshold: -46 }
+    const { eq, hear } = await opened(settings), heard = []
+    // The tone has to go on without a seam, so it is cut into the length of a stop.
+    for (let i = 0; i < 90; i++) {
+      const x = tone.map((_, n) => .1 * Math.sin(2 * Math.PI * 50 * (i * tone.length + n) / rate))
+      const turn = Math.max(0, Math.min(20, i - 40))
+      eq.update({ ...settings, audioEqCGain: 1 + 9 * turn / 20, ...moves(turn) })
+      heard.push(...hear([x, x])[0])
+    }
+    eq.disconnect()
+    const cycle = rate / 50, loud = from => { let sum = 0; for (let n = 0; n < cycle; n++) sum += heard[from + n] ** 2; return 10 * Math.log10(sum / cycle + 1e-18) }
+    const before = loud(35 * tone.length); let low = 0
+    for (let n = 38 * tone.length; n + cycle < heard.length; n += 96) low = Math.min(low, loud(n) - before)
+    assert.ok(low > -most, ['engine', engine, name, 'dips by', low].join(' '))
+  }
+})
