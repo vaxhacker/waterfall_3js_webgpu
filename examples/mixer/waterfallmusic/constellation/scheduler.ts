@@ -5,7 +5,13 @@ import {
   type Rack,
   type Slot,
 } from '@waterfallmusic/sdk/constellation/bank'
-import { createRack, type Pulse } from '@waterfallmusic/sdk/constellation/host'
+import {
+  createRack,
+  horizon,
+  prepareNotes,
+  type Allowance,
+  type Pulse,
+} from '@waterfallmusic/sdk/constellation/host'
 import type { Attack, NoteGrid } from '@waterfallmusic/sdk/constellation/types'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
@@ -28,10 +34,12 @@ function gridFor(score: Score): NoteGrid {
   const volume = new Map<number, number>()
   const expression = new Map<number, number>()
   const swell = new Map<number, number>()
+  const down = new Map<number, { hit: Attack; start: number }>()
   for (const {
     bytes: [status, key, value],
     seconds,
     automation,
+    voice,
   } of score.messages()) {
     const channel = (status & 15) + 1
     if (value === undefined) continue
@@ -47,8 +55,14 @@ function gridFor(score: Score): NoteGrid {
       if (!velocity) continue
       const at = (score.barNumber(seconds) - 1) * score.length + score.generatorPosition(seconds)
       const row = channels.get(channel) ?? []
-      row.push({ at, note: key, velocity, struck: value * (swelling ?? 127) })
+      const hit: Attack = { at, note: key, velocity, struck: value * (swelling ?? 127) }
+      row.push(hit)
       channels.set(channel, row)
+      if (voice !== undefined) down.set(voice, { hit, start: seconds })
+    } else if (status >> 4 === 8 && voice !== undefined) {
+      const held = down.get(voice)
+      if (held) held.hit.duration = seconds - held.start
+      down.delete(voice)
     }
   }
   return { length: score.length * score.bars, channels, pan }
@@ -66,6 +80,86 @@ function readScore(score: Score, seconds: number) {
       return grids[Math.min(index, grids.length - 1)]!
     },
   }
+}
+
+/** Where the pulses of a song fall when its first bar begins at `origin`. */
+function clockOf(song: MusicProject, origin: number) {
+  const score = song.sequence
+  const tick = 15 / score.tempo
+  const swing = song.settings.audioSwing / 100
+  const length = score.length * score.bars
+  const due = (step: number) => origin + (step + ((step % score.length) % 2) * swing) * tick
+  return {
+    root: song.live.audioRoot * (song.receiver.tuning / standardA),
+    length,
+    due,
+    seconds: (step: number) => due(step + 1) - due(step),
+    /** The step, with its fraction, at this many seconds into the song. */
+    position: (elapsed: number) =>
+      score.lapNumber(elapsed) * length +
+      (score.barNumber(elapsed) - 1) * score.length +
+      score.generatorPosition(elapsed),
+  }
+}
+
+/** Before placement, hybrid instruments could only write within the shared
+ * rack. Keep old songs from acquiring new MIDI dial changes. */
+function unplaced(id: string, slot: Slot, rack: Rack): Slot {
+  const device = devices[id]!
+  if (device.kind !== 'instrument' || !device.modulate || slot.channel) return slot
+  const reached = slot.destinations.map(name => {
+    const target = destinations.get(name)
+    return target && rack[target.id]?.channel ? '' : name
+  })
+  return { ...slot, destinations: reached }
+}
+
+/** One piece of slow work may always start. Another one may until `ms` are over. */
+function allow(ms: number): Allowance {
+  const until = performance.now() + ms
+  let used = false
+  return {
+    take() {
+      if (used && performance.now() >= until) return false
+      used = true
+      return true
+    },
+  }
+}
+// Edits can come faster than ticks. They leave slow work to the next one.
+const later: Allowance = { take: () => false }
+
+/** Some devices render each note, and a chord can take longer than the lookahead.
+ * Render what the song plays first before its clock starts, in short turns and
+ * for about a second at most. Nothing is returned when nothing has to wait. */
+export function prepareRack(song: MusicProject, ctx: BaseAudioContext, offset: number, going: () => boolean) {
+  const score = song.sequence
+  const all: Rack = song.constellation ?? {}
+  const rack: Rack = {}
+  for (const [id, slot] of Object.entries(all))
+    if (slot?.on && (!slot.channel || score.channelAudible(slot.channel)))
+      rack[id] = song.placements.channel(id) ? slot : unplaced(id, slot, all)
+  if (!Object.entries(rack).some(([id, slot]) => slot?.channel && devices[id]!.prepare)) return
+  const { root, length, seconds, position, due } = clockOf(song, 0)
+  const notes = readScore(score, offset)
+  let step = Math.floor(position(offset))
+  const end = step + horizon
+  /** Whether everything is ready. */
+  const work = () => {
+    const allowance = allow(12)
+    for (; step < end; step++) {
+      const grid = notes.lap(Math.floor(step / length))
+      const pulse = { step, time: due(step), seconds: seconds(step), root, notes: grid }
+      if (!prepareNotes(ctx, rack, new Map(), pulse, allowance)) return false
+    }
+    return true
+  }
+  const until = performance.now() + 1000
+  if (work()) return
+  return (async () => {
+    do await new Promise(resolve => setTimeout(resolve))
+    while (going() && performance.now() < until && !work())
+  })()
 }
 
 /** The transport drives this object from its existing audio tick or offline
@@ -242,6 +336,8 @@ export function startRack(
     const rack: Rack = song.constellation ?? {}
     const slots = Object.entries(rack)
     if (!slots.length && !outputs.size) return
+    // An export has no clock to keep and renders every note where it falls.
+    if (!('startRendering' in ctx)) host.limit(edited ? later : allow(12))
     edited ||=
       rack !== previous ||
       placements !== song.placements.placed ||
@@ -281,15 +377,7 @@ export function startRack(
         if (!score.channelAudible(slot.channel)) continue
         needsNotes = true
       }
-      // Before placement, hybrid instruments could only write within the
-      // shared rack. Keep old songs from acquiring new MIDI dial changes.
-      if (device.kind === 'instrument' && device.modulate && !ownerOf(id)) {
-        const outputs = slot.destinations.map(name => {
-          const target = destinations.get(name)
-          return target && rack[target.id]?.channel ? '' : name
-        })
-        active[id] = { ...slot, destinations: outputs }
-      } else active[id] = slot
+      active[id] = ownerOf(id) ? slot : unplaced(id, slot, rack)
       playing ||= device.kind !== 'modulator'
     }
     if (!playing) {
@@ -304,22 +392,16 @@ export function startRack(
     else if (notes?.version !== score.scheduleVersion) notes = readScore(score, Math.max(0, now - origin))
     const clock = Math.max(now, start)
     const elapsed = Math.max(0, clock - origin)
-    const lap = score.lapNumber(elapsed)
-    const length = score.length * score.bars
-    const position =
-      lap * length + (score.barNumber(elapsed) - 1) * score.length + score.generatorPosition(elapsed)
-    const root = song.live.audioRoot * (song.receiver.tuning / standardA)
-    const tick = 15 / score.tempo
-    const swing = song.settings.audioSwing / 100
-    const due = (step: number) => origin + (step + ((step % score.length) % 2) * swing) * tick
-    const grid = needsNotes ? notes?.lap(lap) : undefined
+    const { root, length, due, seconds: secondsOf, position: positionAt } = clockOf(song, origin)
+    const position = positionAt(elapsed)
+    const grid = needsNotes ? notes?.lap(score.lapNumber(elapsed)) : undefined
     const end = Math.min(stop, mute)
     const until = Math.min(end, now + 0.08)
     const beat = Math.floor(position)
     const pulse = (step: number): Pulse => ({
       step,
       time: due(step),
-      seconds: due(step + 1) - due(step),
+      seconds: secondsOf(step),
       root,
       notes: needsNotes ? notes?.lap(Math.floor(step / length)) : undefined,
       from: Math.max(due(step), clock),
@@ -327,12 +409,20 @@ export function startRack(
     })
     host.update(active, position, root, score.tempo, grid)
     route()
+    // Nothing was missed before the first pulse.
+    const missed = next || Infinity
     if (edited && next) {
       const pulses: Pulse[] = []
       next = beat
       for (; due(next) < sent - 1e-9; next++) pulses.push(pulse(next))
       host.refill(clock, pulses)
     }
+    // A chord can pass while the page is busy, often with rendering it. For up
+    // to half a second it still plays, on the devices that render their notes.
+    const since = clock - 0.5
+    for (let step = missed; step <= beat; step++)
+      if (due(step) > since) host.recover({ ...pulse(step), from: due(step) }, clock)
+    host.resume()
     // Skip missed steps after a suspended tab, never sending a pulse twice.
     next = Math.max(next, beat)
     for (; due(next) < until - 1e-9; next++) {
@@ -340,6 +430,7 @@ export function startRack(
       host.pulse(step, time, seconds, root, rest)
     }
     sent = Math.max(sent, until)
+    host.prepare(next, pulse, edited)
     retireReaders(needed)
   }
 

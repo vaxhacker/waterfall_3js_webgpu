@@ -8,6 +8,8 @@ export type Attack = {
   at: number
   /** The velocity before the strip's volume and expression. */
   struck?: number
+  /** Seconds from the attack to its note-off, when the source knows it. */
+  duration?: number
 }
 export type NoteGrid = {
   length: number
@@ -28,9 +30,16 @@ export type Frame = {
 export interface Processor {
   /** Bus input is already connected by the host for effects. */
   input?: AudioNode
-  trigger?(patch: Patch, frame: Frame, note: number, velocity: number): void
-  noteOn?(patch: Patch, note: number, velocity: number, frame: Frame): void
+  /** `duration` reaches a device that sustains. It is missing when the host
+   * does not know the note-off, and the device then ends the note itself. */
+  trigger?(patch: Patch, frame: Frame, note: number, velocity: number, duration?: number): void
+  noteOn?(patch: Patch, note: number, velocity: number, frame: Frame, duration?: number): void
   latch?(note: number, velocity: number): void
+  /** Take back every note of a channel that starts at or after `now`, and
+   * nothing else. The host then sends those that still apply. Without this the
+   * host stops the sources of a queued note itself, which is not enough where
+   * notes share voices. */
+  recall?(now: number): void
   update(patch: Patch, root: number, tempo: number): void
   pulse(patch: Patch, frame: Frame): void
   close(): void
@@ -46,8 +55,13 @@ export interface Module {
   /** Modulation outputs. Existing modules keep four sockets. */
   outputs?: 4 | 8 | 10
   midi?: boolean
+  /** Holds each note of its channel until the note-off. */
+  sustains?: boolean
   dials: Dial[]
   presets: { name: string; patch: Patch }[]
+  /** Do the slow part of a note before its time, for its trigger to reuse.
+   * Returns whether there is such work. With `ask` it only answers. */
+  prepare?: (context: BaseAudioContext, patch: Patch, frame: Frame, note: number, ask?: boolean) => boolean
   /** Connect the processor's final signal to output. Effects supply wet signal only. */
   create?: (context: BaseAudioContext, output: AudioNode) => Processor
   /** Normalized 0..1 values indexed by the destination dial, clock in sixteenths. */

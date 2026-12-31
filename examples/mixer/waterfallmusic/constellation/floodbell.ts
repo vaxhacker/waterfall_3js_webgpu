@@ -1,4 +1,5 @@
 import type { Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { chordGuard, voicePool } from '@waterfallmusic/sdk/constellation/voices'
 
 // Ratios between the modulator and carrier of each FM pair.
 export const colors = [
@@ -115,9 +116,11 @@ function ring(
       modulator.stop(time)
     }
   }
+  let released = 0
 
   pairs[0]!.carrier.onended = () => gate.disconnect()
   return {
+    at: start,
     end,
     tune(patch: Patch, now: number) {
       // A ringing bell retains the root of its strike across bar changes.
@@ -130,11 +133,17 @@ function ring(
         depth.gain.setTargetAtTime(v.deviation, when, 0.012)
       })
     },
-    release(when: number) {
-      const cutoff = Math.min(end, when + 0.009)
+    yield(when: number) {
+      // A bell that has not begun stays silent.
+      const cutoff = when > start ? Math.min(end, when + 0.009) : start
+      released = when
       gate.gain.setValueAtTime(1, when)
       gate.gain.linearRampToValueAtTime(0, cutoff)
       stop(cutoff)
+    },
+    resume() {
+      gate.gain.cancelScheduledValues(released)
+      stop(end)
     },
     close() {
       gate.disconnect()
@@ -146,20 +155,31 @@ function ring(
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const bus = ctx.createGain()
   bus.connect(output)
+  // The pattern does not pass this guard.
+  const guard = chordGuard(ctx, bus)
+  const pool = voicePool<ReturnType<typeof ring>>(ctx, polyphony)
   let sounding: ReturnType<typeof ring>[] = []
   let last: Patch | undefined
   let previous: Patch | undefined
   let closed = false
   const tuning = ['harmonic', 'spread', 'wheel', 'depth', 'bend', 'span', 'transpose']
 
-  function strike(p: Patch, root: number, when: number, level: number) {
+  function strike(p: Patch, root: number, when: number, level: number, out: AudioNode = bus) {
     const time = Math.max(ctx.currentTime, when)
-    sounding = sounding.filter(v => v.end > time)
-    if (sounding.length === polyphony) sounding.shift()!.release(time)
-    sounding.push(ring(ctx, bus, p, root, time, level))
+    pool.room(time)
+    sounding = pool.playing(time)
+    sounding.push(pool.add(ring(ctx, out, p, root, time, level)))
   }
 
   return {
+    /** Note 45 is the shared root before the bell's own transpose. */
+    trigger(p, frame, note, velocity) {
+      if (closed) return
+      if (!Number.isInteger(note) || note < 0 || note > 127) return
+      if (!Number.isInteger(velocity) || velocity < 1 || velocity > 127) return
+      strike(p, frame.root * 2 ** ((note - 45) / 12), frame.time, velocity / 508, guard.input())
+    },
+    recall: pool.recall,
     pulse(p, frame) {
       const level = strikeLevel(p.pattern!, frame.step)
       if (level && !closed) strike(p, frame.root, frame.time, level)
@@ -186,7 +206,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       if (closed) return
       closed = true
       bus.disconnect()
-      for (const note of sounding) note.close()
+      guard.close()
+      pool.close()
       sounding.length = 0
     },
   }
@@ -197,6 +218,7 @@ export const device: Module = {
   id: 'floodbell',
   title: 'Ding Dong Dam',
   kind: 'instrument',
+  midi: true,
   accent: '#ffd480',
   help: 'Tap the clock during playback to strike the bell. Spread shifts the left FM tone. The wheel moves the second voice through the five harmonics.',
   dials: [

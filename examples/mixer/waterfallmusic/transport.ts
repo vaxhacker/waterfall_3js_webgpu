@@ -1,4 +1,4 @@
-import { startRack } from '@waterfallmusic/sdk/constellation/scheduler'
+import { prepareRack, startRack } from '@waterfallmusic/sdk/constellation/scheduler'
 import { renderDevices, type RenderedPart } from '@waterfallmusic/sdk/devices/audio'
 import { MidiOutput, type MidiClock } from '@waterfallmusic/sdk/midi-output'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
@@ -594,6 +594,13 @@ export class MusicTransport extends EventTarget {
       if (ticket !== this.ticket) return
       const ctx = audio.context!
       startGenerators(this.project.sequence, this.offset)
+      if (ticket !== this.ticket) return
+      const ready = prepareRack(this.project, ctx, this.offset, () => ticket === this.ticket)
+      if (ready) {
+        // Stay silent meanwhile. The real window opens once the clock is set.
+        audio.playbackWindow(ctx.currentTime + 60)
+        await ready
+      }
       if (ticket !== this.ticket) return
       this.activePatch = this.project.receiver.staticPatch(this.project.performance)
       const parts = this.renderFrom(this.project.sequence.lapNumber(this.offset))
