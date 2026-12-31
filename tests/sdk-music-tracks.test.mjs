@@ -536,9 +536,9 @@ test('effects have one plain folder per type', () => {
   assert.deepEqual(folders.sort(), [
     'Delay', 'Distortion', 'Dynamics', 'EQ', 'Filter', 'Grains and slices', 'Modulation', 'Reverb',
   ])
-  const find = tag => addableDevices('strip').filter(e => e.tags.includes(tag)).map(e => e.title)
-  for (const tag of ['chorus', 'flanger', 'modulation']) assert.ok(find(tag).length, tag)
-  assert.equal(find('vintage').length, 16, 'EQ+ and its 15 circuits')
+  const find = word => addableDevices('strip').filter(({ tags, words = [] }) => [...tags, ...words].includes(word))
+  for (const word of ['chorus', 'flanger', 'modulation']) assert.ok(find(word).length, word)
+  assert.equal(find('vintage').filter(e => e.folder === 'EQ').length, 16, 'EQ+ and its 15 circuits')
   // Every other word for a type leads somewhere in the picker.
   const devices = indexDevices(addableDevices('strip'))
   for (const query of [...Object.keys(synonyms), 'modulation', 'RE-201', '1176']) {
@@ -578,7 +578,8 @@ test('every effect of a WaterfallSim strip is here under the name from its menu'
   }
   // What people know the circuits by finds the effect that holds them.
   const holds = (id, ...tags) => {
-    for (const tag of tags) assert.ok(entry('strip:' + id).tags.includes(tag), tag)
+    const { tags: mine, words } = entry('strip:' + id)
+    for (const tag of tags) assert.ok([...mine, ...words].includes(tag), tag)
   }
   holds('Glue', 'opto', 'fet', 'vari-mu', '1176')
   holds('SPACEDUB', 're-201', 'dimension-d', 'ce-2')

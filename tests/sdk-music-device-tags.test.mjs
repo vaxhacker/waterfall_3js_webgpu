@@ -15,7 +15,7 @@ const rule = workstation.match(/^const sceneOnly[\s\S]*?^export const musicInstr
 assert.ok(rule, 'The list of Studio windows moved out of workstation.ts')
 const { api: {
   deviceBank, defaultsFor, patchFor, processDevice, recording, devices, generators, midiDevices, musicInstruments, instruments, mixerBuses,
-  catalog, indexDevices, findDevices, synonyms, emptyMidiChain, editMidiChain, processChain,
+  stripEffects, effectInfo, vintageUnits, catalog, indexDevices, findDevices, synonyms, emptyMidiChain, editMidiChain, processChain,
 } } = await bundle(`
   import { instrumentIds, instruments, type InstrumentId } from '@waterfallsim/studio/ui/instrument-catalog'
   export { mixerBuses } from '@waterfallsim/studio/scene/mixer'
@@ -25,6 +25,8 @@ const { api: {
   export { generators } from '@waterfallmusic/sdk/generators/bank'
   export { midiDevices, emptyMidiChain, editMidiChain, processChain } from '@waterfallmusic/sdk/midi-effects'
   export { catalog } from '@waterfallmusic/sdk/track-devices'
+  export { stripEffects, effectInfo } from '@waterfallmusic/sdk/strip-effects'
+  export { vintageUnits } from '@waterfallsim/studio/scene/vintage-design'
   export { indexDevices, findDevices, synonyms } from '@waterfallmusic/sdk/device-finder'
   export { instruments }
   ${rule}
@@ -47,6 +49,8 @@ const offered = new Map([
   }]),
   ...Object.entries(generators).map(([id, d]) => ['generator:' + id, { title: d.title, help: d.help, kind: 'midi' }]),
   ...Object.entries(devices).map(([id, d]) => ['constellation:' + id, d]),
+  ...stripEffects.map(id => ['strip:' + id, { title: effectInfo[id][0], kind: 'effect' }]),
+  ['strip:Avenue', { title: 'Waterfall Avenue', kind: 'effect' }],
   ...musicInstruments.filter(id => id !== 'wf33').map(id => ['studio:' + id, { title: instruments[id].title, kind: studioKind(id) }]).filter(([, { kind }]) => kind),
 ])
 const keys = [...offered.keys()].sort()
@@ -72,7 +76,7 @@ test('folders sit inside the kind that the device code implies', () => {
 test('tags come from a small vocabulary, and each one separates some devices from the rest', () => {
   const vocabulary = Object.values(tagGroups).flatMap(Object.keys)
   assert.equal(new Set(vocabulary).size, vocabulary.length)
-  assert.ok(vocabulary.length >= 25 && vocabulary.length <= 40, vocabulary.length + ' tags')
+  assert.ok(vocabulary.length >= 25 && vocabulary.length <= 45, vocabulary.length + ' tags')
   const uses = new Map(vocabulary.map(tag => [tag, 0]))
   for (const [key, { tags }] of Object.entries(deviceTags)) {
     assert.ok(tags.length >= 1 && tags.length <= 5, key + ' has ' + tags.length + ' tags')
@@ -99,11 +103,9 @@ test('the generator tag marks chain devices that make notes from an empty track'
 const instruction = /(?:^|[.:!] )(?:Add|Aim|Blend|Capture a|Cast|Catch a|Choose|Click|Compare|Cycle|Drag|Draw|Feed|Hold (?:notes|the|Q)|Learn a|Load|Move|Open|Paint|Pick|Pin|Place|Play|Press|Pull the|Punch|Raise|Release to|Select|Set the|Slice|Stack|Start|Stretch colored|Switch|Tap|Train|Try|Turn|Use|Write)\b/
 test('every device says in its own words what it is, and gives no instructions', () => {
   const seen = new Map()
-  for (const [key, source] of offered) {
-    const written = deviceTags[key].help
-    if (written) assert.ok(written.length <= 90, key)
-    const help = { ...source, ...deviceTags[key] }.help
+  for (const { key, help } of catalog()) {
     assert.ok(help, key + ' has no help')
+    assert.ok(help.length <= 90, key + ' says too much')
     assert.doesNotMatch(help, instruction, key)
     assert.ok(!seen.has(help), key + ' repeats the help of ' + seen.get(help))
     seen.set(help, key)
@@ -196,15 +198,33 @@ const find = query => findDevices(indexDevices(catalog()), { query, tags: new Se
 
 test('every entry of the real catalog has its folder, tags and help, in picker order', () => {
   const entries = catalog()
-  assert.equal(entries.length, deviceBank.size + Object.keys(midiDevices).length)
+  assert.equal(entries.length, offered.size + vintageUnits.length)
+  // A circuit inside EQ+ has the folder and tags of EQ+ and comes after it.
+  const holder = key => key.split(':', 2).join(':')
   for (const { key, folder, tags, help, kind } of entries) {
-    assert.equal(folder, deviceTags[key].folder, key)
+    const row = deviceTags[holder(key)]
+    assert.equal(folder, row.folder, key)
     assert.ok(Object.hasOwn(deviceFolders[kind], folder), key)
-    assert.deepEqual(tags, deviceTags[key].tags, key)
+    assert.deepEqual(tags, row.tags, key)
     assert.ok(tags.length && help, key)
   }
-  const order = Object.keys(deviceTags)
-  assert.deepEqual(entries.map(({ key }) => key), order.filter(key => entries.some(entry => entry.key === key)))
+  assert.deepEqual([...new Set(entries.map(({ key }) => holder(key)))], Object.keys(deviceTags))
+  assert.equal(entries.findIndex(({ key }) => key === 'strip:EQ+') + 1, entries.findIndex(({ key }) => key.startsWith('strip:EQ+:')))
+})
+
+test('other words find a device and are no filter', () => {
+  const vocabulary = new Set(Object.values(tagGroups).flatMap(Object.keys))
+  for (const { key, words = [] } of catalog())
+    for (const word of words) {
+      assert.match(word, /^[a-z0-9][a-z0-9-]*$/, key)
+      assert.ok(!catalog().some(entry => entry.tags.includes(word) && !vocabulary.has(word)), key + ' ' + word)
+    }
+  const first = query => find(query)[0]?.title
+  assert.equal(first('1176'), 'Glue compressor')
+  assert.equal(first('RE-201'), 'SPACEDUB')
+  assert.equal(first('bitcrusher'), 'Bitcrusher')
+  assert.equal(first('ohmicide'), 'UNDERTOW')
+  assert.deepEqual(find('euclidean').slice(0, 2).map(({ key }) => key).sort(), ['chain:jetsteps', 'chain:millwheel'])
 })
 
 test('synonyms are plain words that find every device they stand for', () => {
@@ -212,9 +232,8 @@ test('synonyms are plain words that find every device they stand for', () => {
   const entries = catalog()
   for (const [words, means] of Object.entries(synonyms)) {
     assert.match(words, /^[a-z0-9]+(?: [a-z0-9]+)*$/)
-    assert.ok(!vocabulary.has(words), words + ' is already a tag')
-    // The rest are folders of the effects on an audio strip.
-    for (const word of means) assert.ok(vocabulary.has(word) || ['dynamics', 'modulation', 'eq'].includes(word), words + ' leads to ' + word)
+    assert.ok(!means.includes(words), words + ' leads to itself')
+    for (const word of means) assert.ok(vocabulary.has(word), words + ' leads to ' + word)
     const found = new Set(find(words))
     for (const entry of entries)
       if (entry.tags.some(tag => means.includes(tag))) assert.ok(found.has(entry), `${words} finds ${entry.key}`)
@@ -229,7 +248,8 @@ test('phrases of several words work in the real catalog', () => {
   // A phrase narrows other words, and other words narrow a phrase.
   const some = titles('drum machine random')
   assert.ok(some.length && some.length < titles('drum machine').length)
-  for (const { tags } of find('drum machine random')) assert.ok(tags.includes('drums') && tags.includes('random'))
+  for (const { tags, folder } of find('drum machine random'))
+    assert.ok(tags.includes('random') && (tags.includes('drums') || folder.startsWith('Drum')))
 })
 
 test('the module is data alone and is part of the public package', () => {

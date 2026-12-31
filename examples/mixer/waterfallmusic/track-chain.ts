@@ -426,7 +426,8 @@ export class MusicTrackChain extends SequencePanel {
       @click=${() => this.breakOut()}>${icon('open', 15)}</button>`
   }
 
-  /** One button that adds any device. */
+  /** One button that adds any device. It stands over the falls while nothing is
+   * here. It is one element all along, so the first device leaves its picker open. */
   private adder() {
     const { project, transport, place, bus, context } = this
     const entries = addable(place)
@@ -446,7 +447,7 @@ export class MusicTrackChain extends SequencePanel {
       }}></music-add-device>`
   }
 
-  private header(empty: boolean) {
+  private header() {
     const { project, windows, bus } = this
     const [sources, reason] = bus ? [[], ''] : [this.sources, this.reason]
     const undo = this.windowed ? undoDeviceButton(project) : nothing
@@ -459,9 +460,7 @@ export class MusicTrackChain extends SequencePanel {
               @click=${() => this.open(source)}>${source.title}${source.empty ? html` <small>empty</small>` : nothing}</button>`,
       )}</div>
       <p class="reason" role="status">${this.refusal || reason}</p>
-      <div class="keys">${undo}${empty ? nothing : this.adder()}${
-        windows && !this.windowed ? this.windowKey() : nothing
-      }</div>
+      <div class="keys">${undo}${this.adder()}${windows && !this.windowed ? this.windowKey() : nothing}</div>
     </div>`
   }
   /** The strips behind the notes. Only a song from before Audio To has more
@@ -504,7 +503,7 @@ export class MusicTrackChain extends SequencePanel {
           : html`<music-channel-strip .fallback=${channelTitle(project, channel)} .project=${project} .transport=${transport} .channel=${channel}
               .input=${input}></music-channel-strip>`
       }
-      ${this.header(!devices.length)}
+      ${this.header()}
       ${
         devices.length
           ? html`<div class="group">${list(devices.filter(device => !onStrip(device)))}</div>
@@ -514,7 +513,7 @@ export class MusicTrackChain extends SequencePanel {
                 strip => html`${bus ? nothing : this.output(strip)}
                   <div class="group">${list(devices.filter(device => stripOf(device) === strip))}</div>`,
               )}`
-          : html`<div class="empty">${this.adder()}</div>`
+          : html`<div class="empty"></div>`
       }
     </section>`
   }

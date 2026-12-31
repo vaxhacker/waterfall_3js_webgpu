@@ -181,22 +181,22 @@ export function createWorkstation(
   shell.background = () => appearance.background(() => scopeView(true))
   // Only an app's own window answers the public commands. The same panel on
   // a track passes no reference.
-  const panel = (id: InstrumentId, app = true) => {
+  const panel = (id: InstrumentId, app = true, picture?: MusicProject) => {
     // Host the matrix directly so its public commands need no access to
     // the private contents of an instrument window.
+    const { scene: owner, settings: s, live, readTime } = picture ?? project
     if (id === 'sensor')
-      return html`<sensor-studio ${ref(app ? sensor : undefined)} .owner=${scene} .settings=${project.live} .authored=${project.settings}
+      return html`<sensor-studio ${ref(app ? sensor : undefined)} .owner=${owner} .settings=${live} .authored=${s}
         .paused=${!transport.playing} .playing=${audio.state === 'running'}></sensor-studio>`
     if (id === 'spectra')
       return html`<div class="patch"><button aria-pressed=${wallpaper.current === 'SPECTRASCOPE'} @click=${appearance.toggleScope}>${wallpaper.current === 'SPECTRASCOPE' ? 'Restore desktop picture' : 'Show on desktop'}</button>
     <small>Keep the selected source, view and palette after closing this window.</small></div>${scopeView(false)}`
-    const s = project.settings
-    return html`<instrument-view ${ref(app ? editors.get(id) : undefined)} standalone strip-elsewhere .haptics=${!!audio.haptics} .owner=${scene} .editVisit=${scene} .app=${id} .base=${s} .settings=${project.live}
-    .audio=${audio} .playing=${transport.playing} .audible=${audio.state === 'running'}
-    .readTime=${project.readTime}></instrument-view>`
+    return html`<instrument-view ${ref(app ? editors.get(id) : undefined)} standalone strip-elsewhere .haptics=${!!audio.haptics} .owner=${owner} .editVisit=${owner} .app=${id} .base=${s} .settings=${live}
+    .audio=${audio} .playing=${!picture && transport.playing} .audible=${audio.state === 'running'}
+    .readTime=${readTime}></instrument-view>`
   }
   const context: DeviceContext = {
-    studio: id => panel(id as InstrumentId, false),
+    studio: (id, picture) => panel(id as InstrumentId, false, picture),
     capture: sampleWF33,
   }
   const readTick = () => sequence.generatorPosition(transport.position)

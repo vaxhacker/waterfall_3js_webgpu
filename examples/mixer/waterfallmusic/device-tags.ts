@@ -375,7 +375,7 @@ export const deviceFolders: Record<TaggedKind, Record<string, Record<string, rea
 
 // One line that says what a device is. The help inside a device tells how to
 // work it, which nobody needs before it is on a track. A device without a line
-// here has help that already reads like one.
+// here has help that is already short and reads like one.
 const help: Record<string, string> = {
   px: 'A step sequencer with 17 patterns for each channel.',
   wf33: 'Four sounds blended with one stick.',
@@ -516,6 +516,20 @@ const help: Record<string, string> = {
   'generator:roadbook': 'Voices around a camper on a map, with postcards that recall their notes.',
   'generator:spinrack': 'Trigger rows where each strike moves on to the next pitch.',
   'generator:luckycrate': 'Pads that draw random sounds by category, with locks.',
+  'generator:notemotel': 'Four cycles of pitch, length, accent and rests over the notes that come in.',
+  'generator:rainradar': 'Patterns for four drums, read from a drawn waterfall.',
+  'generator:junglegym': 'Drum patterns with a fixed backbeat, ghost hits and fills.',
+  'constellation:undertide': 'Shifting phrases from slices of tape, with a memory of eight steps.',
+  'constellation:watershed': 'Three oscillators in a pattern of eight steps, with FM, sync and echoes.',
+  'constellation:foreverfalls': 'Two voices that climb or fall forever through the same register.',
+  'constellation:fogparlor': 'A drone of filtered noise with a second, pitch-shifted layer in a room.',
+  'constellation:icesieve': 'A spectral gate that brings ringing tones out of the hiss.',
+  'constellation:bentreed': 'A drawn curve from the level that goes in to the level that comes out.',
+  'constellation:prismist': 'Echoes spread over frequency bands, with a short slice that can freeze.',
+  'constellation:highmist': 'A shimmering room with a tail that can freeze.',
+  'constellation:sprayglass': 'Three grains scattered by each attack and tucked under the next one.',
+  'constellation:compassrose': 'Eight readers on a rotating path, each with two outputs.',
+  'constellation:wavebuoys': 'Sixteen buoys on one wave, stepped by a clock and a trigger row.',
   'constellation:glaciermill': 'Grains of snow or of a recent take from the Falls strip.',
   'constellation:glasslake': 'Sine tones with a drawn pitch and strength for each one.',
   'constellation:floodbell': 'An FM bell on a clock, with a second voice on five harmonics.',

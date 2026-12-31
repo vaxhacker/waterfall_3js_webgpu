@@ -361,28 +361,36 @@ export class DeviceStage {
   put(place: ChainPlace, key: string): TrackDevice | undefined {
     const { project } = this
     const on = this.place(place, key)
-    const here = () => devicesOn(project, on)
-    for (const device of here()) if (canRemove(device)) device.remove()
+    let uid = ''
     try {
-      // Steps are on every track already.
-      const uid = here().find(({ entry }) => entry.key === key)?.uid ?? addTo(project, on, key)
-      const device = here().find(device => device.uid === uid)
-      // The last program of each device is known by its uid. This is no device
-      // of the open song, so it needs one of its own.
-      return device && { ...device, uid: 'stage:' + uid }
+      // One change of the song, not one for each step.
+      project.batch(() => {
+        const fixed = devicesOn(project, on).filter(device => {
+          if (canRemove(device)) device.remove()
+          return !canRemove(device)
+        })
+        // Steps are on every track already.
+        uid = fixed.find(({ entry }) => entry.key === key)?.uid ?? addTo(project, on, key)
+      })
     } catch (error) {
       if (error instanceof RangeError) return undefined
       throw error
     }
+    const device = devicesOn(project, on).find(device => device.uid === uid)
+    // The last program of each device is known by its uid. This is no device of
+    // the open song, so it needs one of its own.
+    return device && { ...device, uid: 'stage:' + uid }
   }
 }
 const shelf = new DeviceStage()
 const sources = new Map<string, ProgramSource | undefined>()
 /** The presets that a device will have once it is added, for the picker. */
 export function programsFor(place: ChainPlace, key: string): readonly Program[] {
-  const name = shelf.place(place, key) + ' ' + key
+  // `strip:EQ+:classic` is `strip:EQ+` once it is there.
+  const holder = key.split(':', 2).join(':')
+  const name = shelf.place(place, holder) + ' ' + holder
   if (!sources.has(name)) {
-    const device = shelf.put(place, key)
+    const device = shelf.put(place, holder)
     sources.set(name, device && programSource(device))
   }
   return sources.get(name)?.list() ?? []

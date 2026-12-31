@@ -37,7 +37,8 @@ import amber from './cascade-amber.webp'
  * its host leaves out keeps its place in the chain and shows no panel. */
 export interface DeviceContext {
   /** The panel of a Studio instrument, such as `wf33`. */
-  studio?(id: string): TemplateResult
+  /** With a project it is a picture of the window as that song has it. */
+  studio?(id: string, project?: MusicProject): TemplateResult
   /** Record the current WF-33 pattern, for the sampler. */
   capture?(): AudioBuffer
 }
@@ -243,7 +244,7 @@ export function previewDevice(
       .channel=${channel}></midi-step-editor>`
   if (bank === 'sampler')
     return html`<midi-sampler .sampler=${project.sampler} .sequence=${sequence}></midi-sampler>`
-  if (bank === 'wf33' || bank === 'studio') return context.studio?.(id || bank) ?? nothing
+  if (bank === 'wf33' || bank === 'studio') return context.studio?.(id || bank, project) ?? nothing
   if (bank !== 'chain') return nothing
   if (isBasic(id)) {
     const { name, fields } = midiDevices[id]

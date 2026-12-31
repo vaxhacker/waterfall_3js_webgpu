@@ -20,8 +20,8 @@ const { outputFiles } = await build({
   stdin: {
     contents: `import './main'
       import { programSource } from '@waterfallmusic/sdk/programs'
-      import { catalog, trackDevices } from '@waterfallmusic/sdk/track-devices'
-      Object.assign(window, { programSource, catalog, trackDevices })`,
+      import { addableDevices, catalog, trackDevices } from '@waterfallmusic/sdk/track-devices'
+      Object.assign(window, { programSource, addableDevices, catalog, trackDevices })`,
     resolveDir: resolve('examples/mixer/waterfallmusic'), loader: 'ts',
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]).concat(music)),
@@ -45,7 +45,7 @@ const browser = await launchChrome({
   args: ['--mute-audio', '--disable-gpu', '--disable-webgl', '--autoplay-policy=no-user-gesture-required'],
 })
 const errors = []
-const rain = { key: 'chain:driftbank', name: 'Suspended rain', id: 'factory:Suspended rain' }
+const reed = { key: 'chain:driftbank', name: 'Reed current', id: 'factory:Reed current' }
 
 async function open(width, height, touch = false, more = {}) {
   const context = await browser.newContext({
@@ -101,11 +101,15 @@ async function open(width, height, touch = false, more = {}) {
   }
 }
 
-/** Drift Bank as Shane met it: the picker says why it is silent, and which
- * preset is not. The preset is the same one in the chain. */
+/** Drift Bank plays as soon as it is added, and a preset of it waits for notes.
+ * Icons say so. The preset is the same one in the chain. */
 async function presets() {
   const { tab, chain, picker, preset, add, show, shot, item, search, settle } = await open(1440, 960)
-  const words = () => picker.locator('article music-device-facts li').allInnerTexts()
+  // Nothing is written on the card about it. The names are tooltips.
+  const icons = () => picker.locator('article music-device-facts li').evaluateAll(all => all.map(li => {
+    const { width, height } = li.querySelector('span').getBoundingClientRect()
+    return width * height > 1 ? 'written out: ' + li.title : li.title
+  }))
   await show()
   await tab.waitForFunction(() => window.find('music-device-browser')[0].sizes.size)
   await shot('open')
@@ -114,52 +118,55 @@ async function presets() {
   await settle(450)
   assert.equal(await item('Cirrus Bay').locator('.count').innerText(), '8')
   await shot('folder')
-  assert.equal(await picker.locator('[role=status]').innerText(), await tab.evaluate(() => window.catalog().length + ' devices'))
+  assert.equal(await picker.locator('[role=status]').innerText(), await tab.evaluate(() => window.addableDevices('track').length + ' devices'))
   assert.ok(await picker.locator('tag-chips button[value=drums]').isVisible(), 'tags of the real catalog')
   await show('drift bank')
-  assert.deepEqual(await words(), ['Needs notes', 'Makes sound'])
-  assert.equal(await item('Drift Bank').locator('.row').getAttribute('title'), 'Needs notes')
+  assert.deepEqual(await icons(), ['Plays by itself', 'Makes sound'])
+  assert.equal(await item('Drift Bank').locator('.row').getAttribute('title'), null, 'it is not grey')
   assert.match(await picker.locator('program-bar h4').innerText(), /Presets · 6/)
   await shot('driftbank')
-  await preset(/Suspended rain/).click()
+  assert.equal(await preset(/Reed current/).innerText(), 'Reed current')
+  assert.equal(await preset(/Reed current/).getByRole('img', { name: 'Needs notes' }).count(), 1)
+  await preset(/Reed current/).click()
   await tab.waitForTimeout(300)
-  assert.deepEqual(await words(), ['Plays by itself', 'Makes sound'])
-  assert.equal((await add.innerText()).replace(/\s+/g, ' '), 'Add Drift Bank to CH 01 · Bass with Suspended rain')
-  await shot('driftbank-rain')
+  assert.deepEqual(await icons(), ['Needs notes', 'Makes sound'])
+  assert.equal(await item('Drift Bank').locator('.row').getAttribute('title'), 'Needs notes')
+  assert.equal((await add.innerText()).replace(/\s+/g, ' '), 'Add Drift Bank to CH 01 · Bass with Reed current')
+  await shot('driftbank-reed')
   await add.click()
   await picker.waitFor({ state: 'hidden' })
   assert.ok(await tab.evaluate(() => document.activeElement !== document.body), 'the keyboard is still in the desk')
   const source = () => tab.evaluate(key => {
     const device = window.trackDevices(window.waterfallMusic.project, 1).find(({ entry }) => entry.key === key)
     return window.programSource(device).current()
-  }, rain.key)
-  assert.deepEqual(await source(), { id: rain.id, edited: false }, 'one preset source')
+  }, reed.key)
+  assert.deepEqual(await source(), { id: reed.id, edited: false }, 'one preset source')
   const row = chain.locator('rack-device[data-device="driftbank"]')
-  assert.equal(await row.evaluate(el => el.program.name), rain.name)
+  assert.equal(await row.evaluate(el => el.program.name), reed.name)
   await shot('chain-open')
   await row.evaluate(el => el.dispatchEvent(new CustomEvent('fold-device', { detail: true })))
   await tab.waitForTimeout(200)
   assert.ok(await row.evaluate(el => el.folded))
-  const named = await row.getByText(rain.name, { exact: true }).evaluateAll(all => all.some(el => el.getClientRects().length))
+  const named = await row.getByText(reed.name, { exact: true }).evaluateAll(all => all.some(el => el.getClientRects().length))
   assert.ok(named, 'the folded row names it too')
   await shot('chain-folded')
   await row.evaluate(el => el.dispatchEvent(new CustomEvent('step-program', { detail: 1 })))
-  assert.notEqual((await source()).id, rain.id)
+  assert.notEqual((await source()).id, reed.id)
   // Another song has the same device with other settings, and no memory of these.
   await tab.evaluate(async key => {
     const { documents, project } = window.waterfallMusic
     const device = () => window.trackDevices(project, 1).find(({ entry }) => entry.key === key)
     window.programSource(device()).load('factory:Default')
     const song = documents.save()
-    window.programSource(device()).load('factory:Suspended rain')
+    window.programSource(device()).load('factory:Reed current')
     documents.load(song)
-  }, rain.key)
+  }, reed.key)
   assert.deepEqual(await source(), { id: 'factory:Default', edited: false })
   // It is on the track now, and says so. A preset of your own shows up as well.
   await tab.evaluate(key => {
     const device = window.trackDevices(window.waterfallMusic.project, 1).find(({ entry }) => entry.key === key)
     window.programSource(device).save('Night bus')
-  }, rain.key)
+  }, reed.key)
   await show('night bus')
   assert.equal(await add.isDisabled(), true)
   assert.equal(await add.getAttribute('title'), 'On this track')
@@ -189,16 +196,16 @@ async function greyed() {
   }, name)
   await show()
   await unfold()
-  assert.deepEqual([await dim('Drift Bank'), await dim('Pedal'), await dim('Phase Well')], ['soft', 'soft', undefined])
+  assert.deepEqual([await dim('Talus'), await dim('Pedal'), await dim('Drift Bank'), await dim('Phase Well')], ['soft', 'soft', undefined, undefined])
+  assert.deepEqual([await dim('Glue compressor'), await dim('Belfry')], ['soft', 'soft'])
   await shot('track-empty')
   await notes()
   await unfold()
-  assert.deepEqual([await dim('Drift Bank'), await dim('Pedal')], [undefined, 'soft'])
+  assert.deepEqual([await dim('Talus'), await dim('Pedal')], [undefined, 'soft'])
   await shot('track-px')
   await tab.evaluate(() => window.waterfallMusic.sequence.editChain(1, { add: 'glassfin' }))
-  // The first device of a chain moves its Add key, and the picker with it.
-  await show()
-  await unfold()
+  await settle()
+  assert.ok(await picker.isVisible(), 'the picker stays open when a device arrives')
   assert.deepEqual([await dim('Glassfin'), await dim('Pedal')], ['off', undefined])
   await item('Drift Bank').scrollIntoViewIfNeeded()
   await settle()
@@ -214,7 +221,9 @@ async function pictures() {
   const { tab, show, shot, picker, notes } = await open(1440, 960)
   await notes()
   const before = await tab.evaluate(() => window.waterfallMusic.documents.save())
-  for (const [name, text] of [['overtone', 'overtone mill'], ['pulseforge', 'pulse forge'], ['effect', 'pedal'], ['pattern', 'orbit loom'], ['search-tag', 'reverb'], ['search-preset', 'coal'], ['typo', 'pulze'], ['none', 'zzqq']]) {
+  for (const [name, text] of [['overtone', 'overtone mill'], ['pulseforge', 'pulse forge'], ['effect', 'pedal'], ['pattern', 'orbit loom'],
+    ['drumwelt', 'drumwelt'], ['waterfall-effect', 're-201'], ['compressor', '1176'], ['circuit', 'albion ex'], ['avenue', 'avenue'], ['modulator', 'cascade'], ['studio', 'belfry'],
+    ['search-tag', 'reverb'], ['search-preset', 'coal'], ['typo', 'pulze'], ['none', 'zzqq']]) {
     await show(text)
     await shot(name)
   }
@@ -224,7 +233,7 @@ async function pictures() {
     const times = []
     view.look = { query: '', tags: new Set(), place: 'all' }
     await view.updateComplete
-    for (const { key } of window.catalog()) {
+    for (const { key } of view.entries) {
       const start = performance.now()
       view.active = key
       await view.updateComplete
@@ -238,12 +247,58 @@ async function pictures() {
       if (!face?.firstElementChild || face.offsetHeight < 40) blank.push(key)
     }
     times.sort((a, b) => a - b)
-    return { blank, middle: times[times.length >> 1], worst: times.at(-1) }
+    // A preset of a Studio sound is in its picture as well.
+    const look = async (key, program) => {
+      view.active = key
+      await view.updateComplete
+      view.program = program
+      view.draw(key)
+      await view.updateComplete
+      const card = view.shadowRoot.querySelector('music-device-card')
+      await card.updateComplete
+      const panel = card.shadowRoot.querySelector('app-preview').shadowRoot.querySelector('instrument-view')
+      return JSON.stringify(panel.base)
+    }
+    const bells = view.programs('studio:bells')
+    const levels = new Set([await look('studio:bells', bells[0].id), await look('studio:bells', bells.at(-1).id)])
+    return { blank, drawn: times.length, bells: levels.size, middle: times[times.length >> 1], worst: times.at(-1) }
   })
   assert.deepEqual(report.blank, [])
+  assert.ok(report.drawn > 180, report.drawn + ' devices')
+  assert.equal(report.bells, 2, 'two presets, two pictures')
   console.log(`One device: ${report.middle.toFixed(0)} ms, the slowest ${report.worst.toFixed(0)} ms`)
   assert.equal(await tab.evaluate(() => window.waterfallMusic.documents.save()), before, 'the song is the same')
   assert.ok(await picker.isVisible())
+}
+
+/** The first device of an empty track, from here or from somewhere else. */
+async function emptyTrack() {
+  const { tab, chain, opener, shot, settle } = await open(1440, 960)
+  await tab.evaluate(() => {
+    const { project, sequence } = window.waterfallMusic
+    sequence.selectChannel(2)
+    project.sequence.renameChannel(2, 'Keys')
+  })
+  await chain.locator('.empty').waitFor()
+  const [key, falls] = [await opener.boundingBox(), await chain.locator('.empty').boundingBox()]
+  assert.ok(Math.abs(key.x + key.width / 2 - falls.x - falls.width / 2) < 2, 'the key is in the middle of the falls')
+  assert.ok(Math.abs(key.y + key.height / 2 - falls.y - falls.height / 2) < 2)
+  await shot('empty-track')
+  await opener.click()
+  const picker = chain.getByRole('dialog', { name: 'Add a device to CH 02 · Keys' })
+  await picker.waitFor()
+  await picker.getByRole('combobox', { name: 'Search devices' }).fill('glass')
+  await settle(450)
+  await tab.evaluate(() => window.waterfallMusic.sequence.editChain(2, { add: 'glassfin' }))
+  await chain.locator('.empty').waitFor({ state: 'detached' })
+  await settle()
+  assert.ok(await picker.isVisible(), 'the picker stays open')
+  assert.equal(await picker.getByRole('combobox', { name: 'Search devices' }).inputValue(), 'glass')
+  await shot('first-device-arrived')
+  await tab.keyboard.press('Escape')
+  await picker.waitFor({ state: 'hidden' })
+  assert.equal(await opener.evaluate(el => el.getRootNode().activeElement === el), true)
+  await shot('first-device')
 }
 
 /** By keyboard alone, and nothing typed here plays or stops the song. */
@@ -318,7 +373,7 @@ async function highContrast() {
 const only = process.env.CHECKS?.split(',')
 let failed = 0
 try {
-  for (const check of [presets, greyed, pictures, keyboard, phones, highContrast]) {
+  for (const check of [presets, greyed, emptyTrack, pictures, keyboard, phones, highContrast]) {
     if (only && !only.includes(check.name)) continue
     try {
       await check()

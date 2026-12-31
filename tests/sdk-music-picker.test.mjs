@@ -337,20 +337,30 @@ const facts = (key, { name, bank } = {}) => key !== drift.key || bank === 'User'
   : [name === 'Suspended rain' ? 'playsItself' : 'needsNotes', 'makesSound']
 const labels = el => [...el.shadowRoot.querySelectorAll('li')].map(li => li.textContent.trim())
 
-test('icons and words say what a device needs, and follow the preset', async t => {
+test('icons say what a device needs, and follow the preset', async t => {
   const { find, all, type, settle, row, preset, tree } = await mount(t, { entries: [drift, ...fixture()], facts, programs: key => key === drift.key ? bank : [] })
   await type('drift bank')
   await settle(140)
-  const shown = () => labels(find('article music-device-facts'))
+  const icons = () => find('article music-device-facts')
+  const shown = () => labels(icons())
   assert.deepEqual(shown(), ['Needs notes', 'Makes sound'])
-  // The row has the icon, and the words for whoever cannot see it.
+  // The names are for tooltips and screen readers. A list can ask for them.
+  assert.deepEqual([...icons().shadowRoot.querySelectorAll('li')].map(li => li.title), shown())
+  assert.equal(icons().words, false)
+  icons().words = true
+  await settle()
+  assert.ok(icons().hasAttribute('words') && !icons().shadowRoot.querySelector('li[title]'))
+  icons().words = false
+  // The row has the icon, and its name for whoever cannot see it.
   const item = row(drift.key)
   assert.ok(item.querySelector('.row > svg path'))
   const more = tree().shadowRoot.getElementById(item.getAttribute('aria-describedby'))
   assert.deepEqual(labels(more.querySelector('music-device-facts')), ['Needs notes'])
-  // Only the preset that differs is marked, in words as well.
+  // Only the preset that differs is marked.
   assert.deepEqual(all('.choice').map(b => [b.textContent.trim(), !!b.querySelector('svg')]),
-    [['Glass inlet', false], ['Suspended rainPlays by itself', true], ['Mine', false]])
+    [['Glass inlet', false], ['Suspended rain', true], ['Mine', false]])
+  const mark = preset('Suspended rain').querySelector('[role=img]')
+  assert.deepEqual([mark.getAttribute('aria-label'), mark.title], ['Plays by itself', 'Plays by itself'])
   preset('Suspended rain').click()
   await settle()
   assert.deepEqual(shown(), ['Plays by itself', 'Makes sound'])
