@@ -65,6 +65,7 @@ import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
 import { rememberMetronome } from '@waterfallmusic/sdk/metronome'
 import { createMusicControllers, type MusicMixer, type PlayOn } from '@waterfallmusic/sdk/controllers'
 import '@waterfallmusic/sdk/monitor'
+import type { PianoRoll } from '@waterfallmusic/sdk/piano-roll'
 import '@waterfallmusic/sdk/piano-roll'
 import type { MidiChannelMixer } from '@waterfallmusic/sdk/midi-mixer'
 import '@waterfallmusic/sdk/midi-mixer'
@@ -199,6 +200,7 @@ export function createWorkstation(
   const input = createRef<SideChain>()
   const sound = createRef<SoundMixer>()
   const midi = createRef<MidiChannelMixer>()
+  const roll = createRef<PianoRoll>()
   const stripChain = createRef<MusicTrackChain>()
   const editors = new Map(musicInstruments.map(id => [id, createRef<InstrumentView>()] as const))
   desktop.artwork = musicOrb
@@ -304,7 +306,7 @@ export function createWorkstation(
       title: 'Piano Roll',
       icon: 'piano',
       width: 1020,
-      view: () => html`<piano-roll .sequence=${sequence} .transport=${transport}></piano-roll>`,
+      view: () => html`<piano-roll ${ref(roll)} .sequence=${sequence} .transport=${transport}></piano-roll>`,
     },
     {
       id: 'notes',
@@ -520,11 +522,9 @@ export function createWorkstation(
   listen<MappingEdit>('route-amount', change => project.route(change))
   // A chain in a window asks for what another track plays into it.
   listen<NoteSource>('open-note-source', source => {
-    const { channel, uid, kind } = source
-    if (kind === 'notes') {
-      sequence.selectChannel(channel!)
-      void shell.launch('roll')
-    } else if (channel && uid) void windows.open(channel, uid)
+    const { channel, uid, kind, track } = source
+    if (kind === 'notes') void shell.launch('roll', () => roll.value?.show(channel!, track))
+    else if (channel && uid) void windows.open(channel, uid)
     else void shell.launch('midi', () => midi.value?.showSource(source))
   })
   // Instrument triggers may retrigger a live voice, never start the song.

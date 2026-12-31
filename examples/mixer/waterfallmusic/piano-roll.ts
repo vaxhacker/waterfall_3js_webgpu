@@ -18,6 +18,7 @@ const chordRows = [{ id: '', label: 'Note' }, ...named(Object.keys(chords))]
 /** The longest roll, in bars and in sixteenths. The engine loops no more. */
 const mostBars = 16
 const mostSteps = 24 * 16
+const px = (n: number) => 'PX ' + String(n).padStart(2, '0')
 
 /** The notes of the selected track. It shows whatever the track plays: its
  * pattern, its generator, or what comes in from another track. The first edit
@@ -31,7 +32,7 @@ export class PianoRoll extends SequencePanel {
   declare transport: MusicTransport
   declare private chord: ChordName | undefined
   static override styles = css`
-    :host{display:grid;grid-template-rows:auto minmax(0,1fr);height:min(64vh,520px);min-height:280px;
+    :host{display:grid;grid-template-rows:auto minmax(0,1fr);height:min(64vh,520px);min-height:280px;container-type:inline-size;
       color:#e2e9ea;background:#1b2329;font:13px/1.3 system-ui,sans-serif}
     header{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;padding:6px 10px}
     b{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -39,6 +40,11 @@ export class PianoRoll extends SequencePanel {
     :is(select,music-dropdown){min-height:30px;padding:4px 8px;color:inherit;background:#25343c;border:1px solid #465967;
       border-radius:5px;font:inherit;cursor:pointer;--drop-focus:#ffd791}
     :is(select,music-dropdown):hover{border-color:#7ce6cd}
+    @container (width < 480px){
+      header{padding-inline:8px}
+      .key{order:1;flex:1 0 100%}
+      .key :is(select,music-dropdown):last-child:not(:first-child){flex:1}
+    }
     @media (pointer:coarse){:is(select,music-dropdown){min-height:40px}}
   `
   constructor() {
@@ -46,9 +52,19 @@ export class PianoRoll extends SequencePanel {
     this.chord = undefined
     bindTransportDisplay(this, () => this.follow())
   }
+  // One of several tracks that play into a channel, picked in its device chain.
+  private picked: { channel: number; track: number } | undefined
+  /** Show a channel, or one of the tracks that play into it. */
+  show(channel: number, track?: number) {
+    this.picked = track === undefined ? undefined : { channel, track }
+    this.sequence.selectChannel(channel)
+    this.requestUpdate()
+  }
   /** The track whose notes play on the selected channel. */
   private get track() {
-    return this.sequence.editorSource ?? this.sequence.selectedChannel
+    const { sequence: s, picked } = this
+    if (picked?.channel === s.selectedChannel) return picked.track
+    return s.editorSource ?? s.selectedChannel
   }
   private follow() {
     const { transport: t, sequence: s } = this
@@ -63,9 +79,10 @@ export class PianoRoll extends SequencePanel {
     const { key } = s
     const { length, notes } = s.written(track)
     const { project } = this.transport
-    const title = channelTitle(project, s.selectedChannel)
+    const own = track === (s.editorSource ?? s.selectedChannel)
+    const title = channelTitle(project, s.selectedChannel) + (own ? '' : ' · ' + px(track))
     return html`<header><b>${title}</b>
-      <label>Key ${rowMenu(html, { label: 'Key' }, keyRows, key ? String(key.root) : '', id => {
+      <label class="key">Key ${rowMenu(html, { label: 'Key' }, keyRows, key ? String(key.root) : '', id => {
         s.setKey(id ? { root: Number(id), scale: key?.scale ?? 'Major' } : undefined)
       })}
       ${
@@ -78,7 +95,7 @@ export class PianoRoll extends SequencePanel {
       <label>Chord ${rowMenu(html, { label: 'Chord' }, chordRows, chord ?? '', id => {
         this.chord = (id || undefined) as ChordName | undefined
       })}</label></header>
-    <roll-grid .label=${'Piano roll, ' + title} .notes=${notes} .length=${length} .bar=${s.length}
+    <roll-grid .label=${`Piano roll ${track}, ${title}`} .notes=${notes} .length=${length} .bar=${s.length}
       .beat=${beatSteps(s.signature.unit)} .most=${Math.min(mostSteps, mostBars * s.length)} .songKey=${key} .chord=${chord}
       @roll-change=${({ detail }: CustomEvent<RollEdit>) => s.setNotes(track, detail)}></roll-grid>`
   }

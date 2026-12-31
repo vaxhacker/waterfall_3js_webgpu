@@ -509,8 +509,8 @@ export class MusicTrackChain extends SequencePanel {
     return this.transport.playing && audio.enabled ? audio.meterLevels : undefined
   }
   /** Give the track back to its pattern, generator or input. */
-  private dropNotes(track: number) {
-    const label = 'Remove the Piano Roll notes'
+  private dropNotes(track: number, title: string) {
+    const label = `Remove the ${title} notes`
     return html`<button type="button" class="off" aria-label=${label} title=${label}
       @click=${() => this.project.sequence.setNotes(track, undefined)}>${icon('close', 12)}</button>`
   }
@@ -552,16 +552,19 @@ export class MusicTrackChain extends SequencePanel {
     const { project, windows, bus } = this
     const [sources, reason] = bus ? [[], ''] : [this.sources, this.reason]
     const undo = this.windowed ? undoDeviceButton(project) : nothing
+    // The source opens the Piano Roll already.
+    const own = project.sequence.sourceOn(this.channel) ?? this.channel
+    const drawn = sources.some(({ track }) => track === own)
     return html`<div class="rackbar">
       ${this.windowed ? nothing : html`<h2>${bus && !this.app ? placeLabel(project, bus) : 'Device chain'}</h2>`}
       <div class="from">${sources.length ? html`<span>Notes from</span>` : nothing}${sources.map(source =>
         source.channel === undefined
           ? html`<b>${source.title}</b>`
           : html`<button type="button" aria-label=${`Show ${source.title}, the note source`}
-              @click=${() => this.openSource(source)}>${source.title}${source.empty ? html` <small>empty</small>` : nothing}</button>${source.track ? this.dropNotes(source.track) : nothing}`,
+              @click=${() => this.openSource(source)}>${source.title}${source.empty ? html` <small>empty</small>` : nothing}</button>${source.track ? this.dropNotes(source.track, source.title) : nothing}`,
       )}</div>
       <p class="reason" role="status">${this.refusal || reason}</p>
-      <div class="keys">${undo}${bus ? nothing : this.rollKey()}${this.adder()}${windows && !this.windowed ? this.windowKey() : nothing}</div>
+      <div class="keys">${undo}${bus || drawn ? nothing : this.rollKey()}${this.adder()}${windows && !this.windowed ? this.windowKey() : nothing}</div>
     </div>`
   }
   /** The strips behind the notes. Only a song from before Audio To has more

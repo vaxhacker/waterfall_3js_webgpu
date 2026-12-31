@@ -35,9 +35,11 @@ export interface SongKey {
   readonly scale: ScaleName
 }
 export function checkedKey(key: SongKey): SongKey {
+  // A song file can hold anything.
+  if (!key || typeof key !== 'object') throw TypeError('Expected a key')
   const { root, scale } = key
   if (!Number.isInteger(root) || root < 0 || root > 11) throw RangeError('Unknown root note')
-  if (!Object.hasOwn(scales, scale)) throw RangeError('Unknown scale')
+  if (typeof scale !== 'string' || !Object.hasOwn(scales, scale)) throw RangeError('Unknown scale')
   return { root, scale }
 }
 
@@ -133,17 +135,17 @@ export const chords = {
 export type ChordName = keyof typeof chords
 
 /** The pitches of a chord from its lowest note up. A tone the key has no room
- * for is left out, and so is one above the last MIDI note. */
+ * for is left out, and so is one above the last MIDI note. No pitch comes twice. */
 export function chordNotes(chord: ChordName | undefined, note: number, key?: SongKey): number[] {
   if (!chord) return [note]
   const { degrees, intervals } = chords[chord]
   const inside = key && inKey(key, note)
-  const tones =
-    inside && scales[key.scale].length === 7
-      ? degrees.map(degree => step(key, note, degree))
-      : (intervals as readonly (readonly number[])[]).map(choices => {
-          const found = inside ? choices.find(i => inKey(key, note + i)) : choices[0]
-          return found === undefined ? undefined : note + found
-        })
-  return [note, ...tones.filter(tone => tone !== undefined && tone <= 127)] as number[]
+  if (inside && scales[key.scale].length === 7)
+    return [note, ...degrees.flatMap(degree => step(key, note, degree) ?? [])]
+  const tones = [note]
+  for (const choices of intervals as readonly (readonly number[])[]) {
+    const found = choices.find(i => !inside || (inKey(key, note + i) && !tones.includes(note + i)))
+    if (found !== undefined && note + found <= 127) tones.push(note + found)
+  }
+  return tones
 }

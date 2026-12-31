@@ -1,6 +1,7 @@
 import { clamp } from '@waterfallmusic/sdk/fast-draw'
 import {
   add,
+  alike,
   climbTo,
   type Edit,
   gridFor,
@@ -11,6 +12,7 @@ import {
   snapTo,
   stretch,
 } from '@waterfallmusic/sdk/roll-notes'
+import { mostNotes } from '@waterfallmusic/sdk/routing'
 import {
   type ChordName,
   chordNotes,
@@ -41,7 +43,9 @@ interface Drag {
   readonly note?: number
   /** Pixels between the pointer and the right edge of the screen. */
   readonly room: number
+  /** What was chosen before, and what new notes got. Both come back when the drag is given up. */
   readonly was: ReadonlySet<number>
+  readonly last: { length: number; velocity: number }
   moved: boolean
 }
 
@@ -49,8 +53,8 @@ const gap = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const middle = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 const black = (note: number) => [1, 3, 6, 8, 10].includes(note % 12)
 const none: ReadonlySet<number> = new Set()
-/** What one track can hold, the same as in sequence.ts. */
-const mostNotes = 512
+/** A song plays this many bars before it starts over. */
+const mostBars = 16
 
 /** Piano keys, notes and their velocity. Drag on an empty place to draw, on a
  * note to move it, on its ends to change its length, on a stem for velocity.
@@ -61,7 +65,11 @@ const mostNotes = 512
 export class RollGrid extends LitElement {
   static override properties = {
     label: {},
-    notes: { attribute: false },
+    // The same notes in a new list are no change, and never end a drag.
+    notes: {
+      attribute: false,
+      hasChanged: (to: readonly RollNote[], from?: readonly RollNote[]) => !from || !alike(to, from),
+    },
     length: { type: Number },
     bar: { type: Number },
     beat: { type: Number },
@@ -69,7 +77,7 @@ export class RollGrid extends LitElement {
     songKey: { attribute: false },
     chord: { attribute: false },
   }
-  /** The accessible name. */
+  /** The accessible name. Another one means the notes of another track. */
   declare label: string
   declare notes: readonly RollNote[]
   /** Where the notes start over. */
@@ -110,15 +118,15 @@ export class RollGrid extends LitElement {
   private rows = 18
   private chosen: ReadonlySet<number> = none
   private cursor = { at: 0, note: 60 }
-  /** The next notes from the host are the ones just sent. */
-  private mine = false
+  /** What the last edit here sent to the host. */
+  private sent: readonly RollNote[] | undefined
   /** New notes get what the last touched one has. */
   private last = { length: 1, velocity: 100 }
   private draft: (Edit & { length: number }) | undefined
   private box: { from: Point; to: Point } | undefined
   private drag: Drag | undefined
   private readonly pointers = new Map<number, Point>()
-  private tapped: { note: number; time: number } | undefined
+  private tapped: { note: RollNote; time: number } | undefined
   /** Until somebody scrolls or zooms, all notes stay in view. */
   private fitted = true
   private head = -1
@@ -186,8 +194,7 @@ export class RollGrid extends LitElement {
   }
   /** Show the whole roll and a little beyond its end, with the notes in the middle. */
   private frame() {
-    this.left = 0
-    this.steps = this.length * 1.05
+    this.fitWidth()
     const pitches = this.notes.map(n => n.note)
     const low = pitches.length ? Math.min(...pitches) : 60
     const high = pitches.length ? Math.max(...pitches) : 71
@@ -195,19 +202,26 @@ export class RollGrid extends LitElement {
     this.rows = clamp(Math.max(this.h / 20, high - low + 5), 5, Math.min(128, this.h / 7))
     this.top = clamp(127.5 - (low + high + this.rows) / 2, 0, 128 - this.rows)
   }
+  private fitWidth() {
+    this.left = 0
+    this.steps = this.length * 1.05
+  }
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (changed.has('label') || changed.has('notes') || changed.has('length')) {
-      // A song, an undo or another view changed the notes under the finger.
-      this.stop()
-      if (changed.has('label')) {
-        this.chosen = none
-        this.fitted = true
-      }
-      // Places in the list only mean the same after an edit made here.
-      if (!this.mine) this.chosen = none
-      this.mine = false
-      if (this.fitted) this.frame()
-    }
+    const other = changed.has('label')
+    if (!other && !changed.has('notes') && !changed.has('length')) return
+    // A song, an undo or another view changed the notes under the finger.
+    this.stop()
+    // Places in the list only mean the same after an edit made here.
+    const mine = !other && !!this.sent && alike(this.notes, this.sent)
+    if (!mine) this.chosen = none
+    if (!mine) this.tapped = undefined
+    this.sent = undefined
+    if (other) this.fitted = true
+    if (!this.fitted) return
+    // The rows stay where they are while somebody draws on them.
+    const seen = (n: RollNote) => this.y(n.note) >= 0 && this.y(n.note) + this.row <= this.h + 1
+    if (other || (!mine && !this.notes.every(seen))) this.frame()
+    else this.fitWidth()
   }
   protected override updated() {
     this.draw()
@@ -229,12 +243,15 @@ export class RollGrid extends LitElement {
   // ── Edits ─────────────────────────────────────────────────────────────
 
   private commit({ notes, chosen }: Edit, length = this.length) {
+    // Looking at a note, or pushing it against the edge, changes nothing.
+    if (length === this.length && alike(notes, this.notes)) return
     // A note past the end makes the roll longer, by whole bars.
     const end = Math.max(length, ...notes.map(n => n.at + n.length))
     const whole = end > length ? Math.min(this.most, Math.ceil(end / this.bar - 1e-6) * this.bar) : length
     this.chosen = chosen
-    this.remember()
-    this.mine = true
+    this.remember(notes)
+    this.sent = notes
+    this.tapped = undefined
     emit<RollEdit>(this, 'roll-change', { notes, length: whole })
   }
   private remember(from: readonly RollNote[] = this.draft?.notes ?? this.notes) {
@@ -258,7 +275,9 @@ export class RollGrid extends LitElement {
       note: pitch,
       velocity: this.last.velocity,
     }))
-    return add(this.notes, hits.slice(0, Math.max(0, mostNotes - this.notes.length)))
+    const edit = add(this.notes, hits)
+    // A full track takes no more, and never half a chord.
+    return edit.notes.length > mostNotes ? { notes: this.notes, chosen: none } : edit
   }
 
   // ── Pointer ───────────────────────────────────────────────────────────
@@ -306,7 +325,10 @@ export class RollGrid extends LitElement {
     const from = this.point(e)
     this.pointers.set(e.pointerId, from)
     // A second finger scrolls and zooms. Nothing was sent yet, so nothing is lost.
-    if (this.pointers.size > 1) return this.drop()
+    if (this.pointers.size > 1) {
+      this.giveUp()
+      return this.drop()
+    }
     const touch = e.pointerType !== 'mouse'
     const note = this.hit(from, touch)
     const was = this.chosen
@@ -320,6 +342,7 @@ export class RollGrid extends LitElement {
       top: this.top,
       room: innerWidth - e.clientX,
       was,
+      last: this.last,
       moved: false,
       ...(note === undefined ? {} : { note }),
     }
@@ -373,8 +396,13 @@ export class RollGrid extends LitElement {
       // edge of the screen, so there the way to the edge is one bar.
       const wide = Math.min(clamp(this.bar * this.cell, 40, 120), Math.max(16, d.room))
       const bars = Math.round((p.x - d.from.x) / wide)
-      const last = Math.floor(this.most / this.bar)
-      const length = clamp(Math.round(this.length / this.bar) + bars, 1, last) * this.bar
+      // After a change of the time signature the end can be inside a bar. It goes to
+      // the next bar line on the side of the drag, and stays put without one.
+      const here = this.length / this.bar
+      const to = bars > 0 ? Math.floor(here + 1e-6) + bars : Math.ceil(here - 1e-6) + bars
+      const length = bars
+        ? clamp(to, 1, Math.max(1, Math.floor(this.most / this.bar))) * this.bar
+        : this.length
       const inside = this.notes.flatMap((n, i) => {
         if (n.at >= length) return []
         return { i, note: n.at + n.length > length ? { ...n, length: length - n.at } : n }
@@ -426,23 +454,14 @@ export class RollGrid extends LitElement {
     if (!d) return
     const still = !d.moved && d.note !== undefined && d.hold !== 'erase'
     if (still && !e.shiftKey) {
-      const twice = this.tapped?.note === d.note && e.timeStamp - this.tapped!.time < 400
-      this.tapped = twice ? undefined : { note: d.note!, time: e.timeStamp }
+      const note = this.notes[d.note!]!
+      const twice = !!this.tapped && alike([this.tapped.note], [note]) && e.timeStamp - this.tapped.time < 400
+      this.tapped = twice ? undefined : { note, time: e.timeStamp }
       if (twice) return this.commit(remove(this.notes, new Set([d.note!])))
       return this.choose(new Set([d.note!]))
     }
     this.tapped = undefined
-    if (!draft) return
-    const same =
-      draft.length === this.length &&
-      draft.notes.length === this.notes.length &&
-      draft.notes.every((n, i) => {
-        const old = this.notes[i]!
-        return (
-          n.at === old.at && n.length === old.length && n.note === old.note && n.velocity === old.velocity
-        )
-      })
-    if (!same) this.commit(draft, draft.length)
+    if (draft) this.commit(draft, draft.length)
   }
   private shape(p: Point) {
     const hold = this.grip(p, this.hit(p, false), false)
@@ -455,7 +474,14 @@ export class RollGrid extends LitElement {
     this.drag = this.draft = this.box = undefined
     this.requestUpdate()
   }
+  /** Choose what was chosen before the drag. */
+  private giveUp() {
+    if (!this.drag) return
+    this.chosen = this.drag.was
+    this.last = this.drag.last
+  }
   private stop() {
+    this.giveUp()
     this.pointers.clear()
     this.drag = this.draft = this.box = undefined
   }
@@ -497,6 +523,7 @@ export class RollGrid extends LitElement {
       if (e.key !== 'Escape') return
       this.cancel()
     } else if (!this.press(e)) return
+    this.tapped = undefined
     e.preventDefault()
     e.stopPropagation()
   }
@@ -515,7 +542,7 @@ export class RollGrid extends LitElement {
       const { at, note } = this.cursor
       const over = this.notes.findIndex(n => n.note === note && at >= n.at - 1e-6 && at < n.at + n.length)
       if (over >= 0) this.choose(new Set([over]))
-      else if (this.notes.length < mostNotes) this.commit(this.drawn(at, note, this.last.length))
+      else this.commit(this.drawn(at, note, this.last.length))
     } else if (key.startsWith('Arrow')) this.arrow(key.slice(5), shiftKey, altKey)
     else return false
     return true
@@ -532,11 +559,16 @@ export class RollGrid extends LitElement {
       this.reveal(at, this.cursor.note)
       return
     }
+    // An octave is a whole one or none, or the notes would leave the key.
+    const room = [...this.chosen].every(i => {
+      const to = this.notes[i]!.note + up * 12
+      return to >= 0 && to <= 127
+    })
     const edit = !shift
       ? move(this.held, by, up, this.most, this.songKey)
       : across
         ? stretch(this.held, by, this.most)
-        : move(this.held, 0, up * 12, this.most)
+        : move(this.held, 0, room ? up * 12 : 0, this.most)
     this.commit(edit)
     const first = edit.notes[[...edit.chosen][0]!]!
     this.reveal(first.at, first.note)
@@ -627,6 +659,8 @@ export class RollGrid extends LitElement {
     const rows = seen.filter(({ note: n }) => this.y(n.note) + this.row > 0 && this.y(n.note) < h)
     const lit = new Set(seen.flatMap(({ note, on }) => (on ? [note.note] : [])))
     const end = this.x(length)
+    // Shorter bars can leave a part that the song never gets to.
+    const played = Math.min(end, this.x(mostBars * this.bar))
     const { at, note } = this.cursor
     const only = chosen.size === 1 ? notes[[...chosen][0]!] : undefined
     const said = only
@@ -650,7 +684,7 @@ export class RollGrid extends LitElement {
       </svg>
       <svg x=${keys} y=${ruler} width=${w} height=${h + lane} overflow="hidden">${seen.map(({ note, on }) => this.stems(note, on))}</svg>
       <svg x=${keys} width=${w} height=${height} overflow="hidden" pointer-events="none">
-        <rect x=${end} y=${ruler} width=${Math.max(0, w - end)} height=${height} fill="#0a0f12" fill-opacity=".6"/>
+        <rect x=${played} y=${ruler} width=${Math.max(0, w - played)} height=${height} fill="#0a0f12" fill-opacity=".6"/>
         <path class="finish" d="M${end} ${ruler}V${height}" stroke="#ffc174"/>
         <path d="M${end - 9} 5h9v${ruler - 5}Z" fill="#ffc174" style="shape-rendering:auto"/>
       </svg>

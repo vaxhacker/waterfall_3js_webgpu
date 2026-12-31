@@ -63,13 +63,16 @@ function readFeed(feed: MidiFeed, count: number): MidiFeed {
   return { source, stage, monitor, armed, ...(feed.onStrip ? { onStrip: true } : {}) }
 }
 
+/** The most notes one track can hold. A pattern of 32nds fills 16 bars with 768. */
+export const mostNotes = 2048
+
 function readTake(take: MidiTake): MidiTake {
   if (!fields(take, ['length', 'notes', 'active'])) throw TypeError('Invalid track notes')
   const { length, notes, active } = take
   // A cycle can span 16 bars of 24 steps each.
   if (!integer(length, 1, 24 * 16)) throw RangeError('Invalid length of the track notes')
   if (typeof active !== 'boolean') throw TypeError('Invalid switch of the track notes')
-  if (!list(notes, 512)) throw RangeError('A track holds up to 512 notes')
+  if (!list(notes, mostNotes)) throw RangeError(`A track holds up to ${mostNotes} notes`)
   const copy = notes.map(hit => {
     if (!fields(hit, ['at', 'length', 'note', 'velocity'])) throw TypeError('Invalid track note')
     const { at, length: duration, note, velocity } = hit

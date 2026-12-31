@@ -20,30 +20,52 @@ const shortest = 1 / 16
 export const snapTo = (at: number, grid: number) => (grid > 0 ? Math.round(at / grid) * grid : at)
 
 /** The finest grid that still leaves room to aim, in sixteenths. A whole bar is
- * the coarsest. Below a sixteenth the cells have to be wider, because most music
+ * the coarsest, and every bar line is on the grid. Below a sixteenth the cells have to be wider, because most music
  * does not go there. `width` is one sixteenth in pixels. */
 export function gridFor(width: number, bar: number) {
-  return [0.25, 0.5, 1, 2, 4].find(grid => grid * width >= (grid < 1 ? 30 : 13) && grid < bar) ?? bar
+  const fits = (grid: number) => grid < bar && !(bar % grid) && grid * width >= (grid < 1 ? 30 : 13)
+  return [0.25, 0.5, 1, 2, 4].find(fits) ?? bar
 }
 
+/** Whether two lists show the same notes. */
+export const alike = (a: readonly RollNote[], b: readonly RollNote[]) =>
+  a === b ||
+  (a.length === b.length &&
+    a.every((n, i) => {
+      const other = b[i]!
+      return (
+        n.note === other.note &&
+        n.velocity === other.velocity &&
+        Math.abs(n.at - other.at) < dust &&
+        Math.abs(n.length - other.length) < dust
+      )
+    }))
+
 /** A key plays one note at a time. A changed note cuts off the one it lands
- * in, and takes the place of one that starts under it. */
+ * in, and takes the place of one that starts under it. Two changed notes end up
+ * one after the other, and of two in one place the first stays. */
 export function settle({ notes, chosen }: Edit): Edit {
-  const front = [...chosen].map(i => notes[i]!)
+  const front = new Map<number, number[]>()
+  for (const i of chosen) {
+    const { note } = notes[i]!
+    const same = front.get(note)
+    if (same) same.push(i)
+    else front.set(note, [i])
+  }
   const kept: RollNote[] = []
   const places = new Set<number>()
   notes.forEach((note, i) => {
-    if (chosen.has(i)) {
-      places.add(kept.length)
-      kept.push(note)
-      return
-    }
+    const mine = chosen.has(i)
     let { length } = note
-    for (const over of front) {
-      if (over.note !== note.note) continue
-      if (note.at > over.at - dust && note.at < over.at + over.length - dust) return
-      if (note.at < over.at && note.at + length > over.at) length = over.at - note.at
+    for (const j of front.get(note.note) ?? []) {
+      if (j === i) continue
+      const over = notes[j]!
+      const together = Math.abs(over.at - note.at) < dust
+      if (mine ? together && j < i : note.at > over.at - dust && note.at < over.at + over.length - dust)
+        return
+      if (!together && note.at < over.at && note.at + length > over.at) length = over.at - note.at
     }
+    if (mine) places.add(kept.length)
     kept.push(length === note.length ? note : { ...note, length })
   })
   return { notes: kept, chosen: places }

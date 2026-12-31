@@ -143,7 +143,7 @@ export async function pianoRollChecks(page, mobile, picture = async () => {}) {
   assert.ok((await view()).top > before.top)
   await page.keyboard.down('Control')
   await page.mouse.wheel(0, -500)
-  await page.mouse.wheel(0, -200)
+  await page.mouse.wheel(0, -500)
   await page.keyboard.up('Control')
   await settle()
   const zoomed = await view()

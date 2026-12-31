@@ -32,6 +32,8 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
   const found = new Map<string, NoteSource>()
   const idle: NoteSource[] = []
   const add = (source: NoteSource) => found.set(source.kind + source.title, source)
+  // The track that the editors of this channel open. Others can play into it too.
+  const own = sequence.sourceOn(n) ?? n
   const other = (channel: number): NoteSource => ({
     kind: 'track',
     title: channelHeading(project, channel),
@@ -41,11 +43,13 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
     const { feed, take } = sequence.routing(t)
     const home = sequence.track(t).channel
     const live = feed && sequence.monitoring(t)
-    if ((live && feed.onStrip ? t : home) !== n && !sequence.layerChannels(t).includes(n)) continue
+    if ((feed?.onStrip && sequence.listening(t) ? t : home) !== n && !sequence.layerChannels(t).includes(n))
+      continue
     if (live) {
       if (feed.stage.startsWith('channel')) add(other(feed.source))
       else add({ kind: 'track', title: px(feed.source), channel: feed.source })
-    } else if (take?.active) add({ kind: 'notes', title: 'Piano Roll', channel: n, track: t })
+    } else if (take?.active)
+      add({ kind: 'notes', title: 'Piano Roll' + (t === own ? '' : ' · ' + px(t)), channel: n, track: t })
     else {
       const { active, layer } = sequence.generator(t)
       if (active) {
@@ -65,6 +69,8 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
   }
   for (const s of project.tracks.midi) {
     // An instrument on the sender keeps its notes there.
+    // Notes drawn in place of an input are in place of the same MIDI To as well.
+    if (sequence.routing(n).take?.active && sequence.sharedInput(n) === s) continue
     if (sequence.routing(s).to === n && !sequence.channel(s).mute && !listeners(project, s).length)
       add(other(s))
   }
