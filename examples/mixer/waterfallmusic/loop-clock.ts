@@ -3,8 +3,8 @@
 // Every sound source counts from the same start on the audio clock. While the
 // whole song repeats, that time and the place in the song only differ by whole
 // laps. With a loop range the song runs up to the end of the range and jumps
-// back to its start. Rendered audio, MIDI, strip gates, the rack, recordings,
-// the ruler and the metronome all ask this clock, so they jump together.
+// back to its start. Rendered audio, MIDI, strip gates, the rack, recordings
+// and the ruler all ask this clock, so they jump together.
 //
 // All numbers are sixteenths of the straight grid, before swing. A range starts
 // and ends on one, so its edges are whole numbers and never drift.

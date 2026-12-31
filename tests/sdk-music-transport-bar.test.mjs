@@ -7,7 +7,6 @@ import { test } from 'node:test'
 import { Script } from 'node:vm'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
-import { openMenu, popovers } from './music-dropdown.mjs'
 import { policy } from '../build/sdk-check.mjs'
 import { litStyles } from '../build/styles.mjs'
 
@@ -16,7 +15,7 @@ const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const music = manifest('examples/mixer')
 const { outputFiles } = await build({
   stdin: {
-    contents: ['controllers', 'documents', 'history', 'metronome', 'monitor', 'project', 'transport'].map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n'),
+    contents: ['controllers', 'documents', 'history', 'monitor', 'project', 'transport'].map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n'),
     resolveDir: resolve('examples/mixer'),
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])
@@ -101,13 +100,12 @@ test('Shift+Space respects a host popup and blocked controls', t => {
   }
 })
 
-test('Home, L, O and S work the transport, and a field keeps its own keys', t => {
+test('Home, L and S work the transport, and a field keeps its own keys', t => {
   const tab = page(t)
   const heard = []
   const tell = name => () => heard.push(name)
   const controls = tab.sdk.createMusicControllers({
     playOn: tell('on'), stop: tell('stop'), seek: at => heard.push(at), toggleLoop: tell('loop'),
-    toggleMetronome: tell('metronome'), tapTempo: tell('tap'),
   }, () => {})
   const disconnect = controls.connect()
   const { document } = tab.window
@@ -118,10 +116,8 @@ test('Home, L, O and S work the transport, and a field keeps its own keys', t =>
     return heard.join()
   }
   try {
-    assert.deepEqual(['Home', 'l', 'o', 's'].map(key => press(key)), ['0', 'loop', 'metronome', 'stop'])
+    assert.deepEqual(['Home', 'l', 's'].map(key => press(key)), ['0', 'loop', 'stop'])
     for (const rest of [{ shiftKey: true }, { ctrlKey: true }, { altKey: true }, { metaKey: true }]) assert.equal(press('Home', rest), '')
-    controls.invoke('@transport.tap')
-    assert.deepEqual(heard, ['tap'])
     // Each of these goes to its own start with Home.
     for (const [tag, role] of [['input'], ['textarea'], ['select'], ['div', 'slider'], ['div', 'listbox'], ['div', 'tablist']]) {
       const field = document.body.appendChild(document.createElement(tag))
@@ -830,10 +826,6 @@ test('the place in the song is dragged, typed and stepped number by number', asy
   const shown = async () => { await 0; await digits.updateComplete; return digits.value }
   place.value = 12
   assert.equal(await shown(), '02.1.1', 'Ten bars need two places from the start')
-  place.value = -4
-  assert.equal(await shown(), '-01.5.1', 'A count-in counts up to the first bar')
-  place.value = 12
-  await shown()
   // Three numbers of 20 px, side by side. Eight pixels are one step of the number that is held.
   ;[...digits.shadowRoot.querySelectorAll('.group')].forEach((group, i) => {
     group.getBoundingClientRect = () => ({ left: 20 * i })
@@ -1051,9 +1043,9 @@ test('the loop can be typed as a start and a length', async t => {
   assert.equal(transport.chosenRange, undefined, 'All of it is no range')
 })
 
-test('the beats, the metronome and the tapped tempo have one control each', async t => {
+test('the beats of a bar and their length have one control each', async t => {
   const tab = await desk(t)
-  const { project, transport, number, key, settle, window, named } = tab
+  const { project, number, settle, window, named } = tab
   const { sequence: s } = project
   const menu = name => named('music-dropdown', name)
   const pick = async (name, id) => {
@@ -1077,45 +1069,6 @@ test('the beats, the metronome and the tapped tempo have one control each', asyn
   assert.deepEqual([number('Beats in a bar').value, menu('Beat length').value], [12, '8'], 'An edit from elsewhere shows')
   menu('Beat length').dispatchEvent(new window.CustomEvent('drop-choose', { detail: '4' }))
   assert.deepEqual({ ...s.signature }, { beats: 12, unit: 8 }, 'Twelve quarters do not fit')
-  // The switch, from the bar and from elsewhere.
-  key('Metronome').click()
-  await settle()
-  assert.deepEqual([transport.metronome.describe().on, key('Metronome').pressed], [true, true])
-  transport.metronome.set({ on: false })
-  await settle()
-  assert.equal(key('Metronome').pressed, false)
-  for (const [name, id] of [['Count-in', '2'], ['Metronome rhythm', '1/8T'], ['Metronome sound', 'Wood']]) await pick(name, id)
-  assert.deepEqual({ ...transport.metronome.describe() }, { on: false, countIn: 2, rhythm: '1/8T', sound: 'Wood' })
-  assert.doesNotMatch(tab.bar.shadowRoot.textContent, /Plays|While recording/)
-  // Seven sixteenths have no room for triplets. The choice waits for a bar that has.
-  s.setSignature(7, 16)
-  await settle()
-  assert.equal(menu('Metronome rhythm').value, 'auto')
-  s.setSignature(4, 4)
-  await settle()
-  assert.equal(menu('Metronome rhythm').value, '1/8T')
-  // Until then the list shows Auto. Choosing it there is a choice like any other.
-  popovers(window)
-  s.setSignature(7, 16)
-  await settle()
-  const rhythm = menu('Metronome rhythm')
-  ;(await openMenu(rhythm)).find(row => row.dataset.id === 'auto').click()
-  await settle()
-  assert.equal(transport.metronome.describe().rhythm, 'auto')
-  s.setSignature(4, 4)
-  await settle()
-  assert.equal(rhythm.value, 'auto')
-  // Every tap counts once, with a finger, a mouse or a key.
-  const taps = []
-  transport.tap = at => taps.push(at)
-  const tap = key('Tap tempo'), button = tap.shadowRoot.querySelector('button')
-  hand(tab, button).pointer('pointerdown')
-  assert.equal(taps.length, 0, 'A press outside of the shadow root is not heard without composed')
-  tap.dispatchEvent(new window.PointerEvent('pointerdown', { button: 0 }))
-  tap.dispatchEvent(new window.MouseEvent('click', { detail: 1 }))
-  assert.equal(taps.length, 1)
-  tap.dispatchEvent(new window.MouseEvent('click', { detail: 0 }))
-  assert.equal(taps.length, 2)
 })
 
 test('what does not fit in the bar is behind its one key', async t => {
@@ -1168,9 +1121,9 @@ test('Escape closes the panel of the bar and nothing else', async t => {
 })
 
 /** A clock that ticks by hand. */
-const byHand = ({ window, project, sdk }) => Object.defineProperty(Object.assign(new window.EventTarget(), {
+const byHand = ({ window, project }) => Object.defineProperty(Object.assign(new window.EventTarget(), {
   project, position: 0, playing: true, starting: false, loop: true, duration: 2, error: '', midi: new window.EventTarget(),
-  metronome: new sdk.Metronome(), songSteps: 16, loopRange: { start: 0, length: 16 },
+  songSteps: 16, loopRange: { start: 0, length: 16 },
 }), 'place', { get() { return project.sequence.stepAt(this.position) } })
 
 test('a tick moves the cap, the digits and the light, and nothing else', async t => {

@@ -20,7 +20,7 @@ The page remembers these preferences in browser storage when available. They sta
 
 1. Open **Apps → MIDI Mixer**. Press **+** to create your first MIDI track. Press **Add device**, type `WF-33` and press Enter. It gets an audio track of its own, shown under **Audio To**.
 2. **PX-24XXL** comes first in the chain of the track. Select step 1 and press **Add note**. Add a few more notes on other steps. **Rest** clears a step.
-3. In the bar at the bottom, make sure **Loop** is on and press the water orb. Space pauses or resumes. S stops and rewinds. The bar stays on screen whichever windows are open. Drag the slider over the bars to move through the song. The volume there sets the overall level, the same one as **Main** in Audio Mixer. Drag a number up or down, or click it to type one. Double-click it to reset it. The key with the two sliders holds the tuning, the count-in and the sound of the metronome, and whatever a narrower window has no room for.
+3. In the bar at the bottom, make sure **Loop** is on and press the water orb. Space pauses or resumes. S stops and rewinds. The bar stays on screen whichever windows are open. Drag the slider over the bars to move through the song. The volume there sets the overall level, the same one as **Main** in Audio Mixer. Drag a number up or down, or click it to type one. Double-click it to reset it. The key with the two sliders holds the tuning, the start and length of the loop, and whatever a narrower window has no room for.
 4. In **Song Files**, choose **Save song** to keep the arrangement. Use **Choose file** and **Load song** to open a saved song. **Swap back** exchanges the current and previous songs.
 5. To keep the sound, choose **Export WAV** at the right end of the bar (behind the key with the two sliders in a narrow window) and press Enter. That saves the whole song from Main. See [Export](#export-the-song-or-its-tracks) for single tracks and loops. For a single pattern, use [Print audio](#print-a-pattern).
 
@@ -36,15 +36,13 @@ The shared Swing control ranges from 0 to 50 percent. Sixteenths alternate long 
 
 ## Move around the song
 
-The position counts bars, beats and sixteenths. Drag one of its numbers, click it to type, or change it with the arrow keys. Space plays from the cursor and Shift+Space goes on from where playback last stopped. Home goes to the start, L switches the loop and O the metronome.
+The position counts bars, beats and sixteenths. Drag one of its numbers, click it to type, or change it with the arrow keys. Space plays from the cursor and Shift+Space goes on from where playback last stopped. Home goes to the start, and L switches the loop.
 
-The signature sets the length of the bar, up to 24 sixteenths. Its lower number is the beat that the position, the ruler and the metronome count. 3/4 and 6/8 are equally long and sound the same.
+The signature sets the length of the bar, up to 24 sixteenths. Its lower number is the beat that the position and the ruler count. 3/4 and 6/8 are equally long and sound the same.
 
 While **Loop** is on, two marks hang under the song slider. Drag one of them, or the line between them, to repeat a part of the song. The arrow keys move a mark or the line by a sixteenth, with Shift by a beat, and Page Up and Page Down by a bar. On the line, up and down move it by the length of the loop. With Ctrl or Cmd, left and right move the end, and up and down make the loop twice or half as long. Double-click a mark to repeat everything again. The panel behind the key with the two sliders has the start and the length as numbers. Changing the loop never interrupts a running song. Start behind the loop to hear the song out before it returns to the loop. The loop is for listening only. [Export](#export-the-song-or-its-tracks) has a start and a length of its own.
 
-The metronome goes straight to the loudspeaker and is never in an export or a print. Set a count-in to hear it before every Play. Press **Tap tempo**, the pointing hand, once for each beat. The tempo changes when the taps are even.
-
-In the SDK these are `transport.cue(step)`, `transport.playOn()`, `sequence.setSignature(beats, unit)`, `transport.setLoopRange({ start, length })`, `transport.metronome.set(settings)` and `transport.tap()`. Places and lengths are whole sixteenths, counted from 0.
+In the SDK these are `transport.cue(step)`, `transport.playOn()`, `sequence.setSignature(beats, unit)`, and `transport.setLoopRange({ start, length })`. Places and lengths are whole sixteenths, counted from 0.
 
 ## PX-24XXL
 
@@ -105,7 +103,7 @@ Use the two arrows on the bottom toolbar to undo and redo. Ctrl or Cmd + Z goes 
 
 **Apps → History** opens `music-history`. Search by track or edit and click a row or a dot on the timeline. Edit anywhere on the timeline to start a branch. Click the old branch to return to it. A jump releases held notes and keeps playback and surviving device windows open. Opening a file still stops playback.
 
-History lasts for this desk session. The desk keeps differences between songs and shares internal audio takes. There is no step count limit. Near the 64 MiB budget the oldest runs of edits combine into larger steps. If only forks remain, older inactive tips can expire. Main volume, metronome, desktop and picker state and changes to the user preset library stay out of History.
+History lasts for this desk session. The desk keeps differences between songs and shares internal audio takes. There is no step count limit. Near the 64 MiB budget the oldest runs of edits combine into larger steps. If only forks remain, older inactive tips can expire. Main volume, desktop and picker state and changes to the user preset library stay out of History.
 
 **Apps → Explorer** opens `music-explorer`. Expand a track to see its devices in signal order. Select a row to edit it. Search by track, device or control name. Enter or a double click brings up the mixer track or device window. A shared effect appears once on the audio strip that owns it.
 
@@ -410,7 +408,6 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/place-field`                                  | `place-field`, bars, beats and sixteenths to drag or type                                                                              |
 | `@waterfallmusic/sdk/time-signature`, `/loop-clock`                | `impliedSignature`, `placeAt`, `readPlace`, `StepRange` and `LoopClock`, which says where a looping song is                            |
 | `@waterfallmusic/sdk/loop-audio`                                   | `loopTakes`, `playTake` and `cutLoop`: which part of a recording sounds when only a part of the song repeats                           |
-| `@waterfallmusic/sdk/metronome`, `/tap-tempo`                      | `Metronome`, its settings and ticks, and `TapTempo`. The transport has one of each                                                     |
 | `@waterfallmusic/sdk/stream-fader`, `/twin-meter`, `/fast-draw`    | A fader with its meter in the groove, and one draw per frame for values that change all the time                                       |
 | `@waterfallmusic/sdk/strip-focus`                                  | `StripFocus`, one Tab stop and arrow keys for the row of strips                                                                        |
 | `@waterfallmusic/sdk/device-browser`, `/device-finder`             | Device picker with search, tags and folders, and its search on its own                                                                 |

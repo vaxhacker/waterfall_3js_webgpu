@@ -62,7 +62,6 @@ import { decodePart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
 import { deviceStrips, stripTitles } from '@waterfallmusic/sdk/channel-title'
 import { audioTrackLimit, MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
-import { rememberMetronome } from '@waterfallmusic/sdk/metronome'
 import { createMusicControllers, type MusicMixer, type DeskTransport } from '@waterfallmusic/sdk/controllers'
 import '@waterfallmusic/sdk/monitor'
 import type { MidiChannelMixer } from '@waterfallmusic/sdk/midi-mixer'
@@ -173,11 +172,6 @@ export function createWorkstation(
     toggleLoop() {
       transport.loop = !transport.loop
     },
-    toggleMetronome() {
-      const { metronome } = transport
-      metronome.set({ on: !metronome.describe().on })
-    },
-    tapTempo: () => transport.tap(performance.now()),
     stop: transport.stop,
     seek: transport.seek,
     async exportWave() {
@@ -452,7 +446,6 @@ export function createWorkstation(
   historyInput(shell, history, attachControllers, scope.signal)
   windows.addEventListener('change', () => sound.value?.requestUpdate(), { signal: scope.signal })
   history.addEventListener('change', refresh, { signal: scope.signal })
-  if (attachControllers) rememberMetronome(transport.metronome, scope.signal)
   // Navigation belongs to the launcher. An open editor may show a status
   // from another app, but it cannot pull focus out of the current window.
   launcherOnly(shell, scope.signal)

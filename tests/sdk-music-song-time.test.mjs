@@ -79,17 +79,6 @@ test('a range from the first bar survives reopening while the song is shorter', 
   assert.deepEqual(transport.loopRange, range)
 })
 
-test('a new song starts a fresh set of tempo taps', t => {
-  const { s, docs, transport } = desk(t)
-  s.clock(90)
-  const text = docs.save()
-  s.clock(110)
-  for (const at of [0, 500, 1000]) transport.tap(at)
-  docs.load(text)
-  transport.tap(1500)
-  assert.equal(s.tempo, 90)
-})
-
 test('a range that the song has outgrown is kept, not cut', t => {
   const { s, docs, transport } = desk(t)
   s.clock(120, 16)

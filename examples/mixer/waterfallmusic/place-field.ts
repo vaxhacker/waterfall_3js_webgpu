@@ -74,7 +74,7 @@ export class PlaceField extends LitElement {
   get value() {
     return this.at
   }
-  /** Counted from 0, which shows 1.1.1. Below 0 are the bars of a count-in. */
+  /** Counted from 0, which shows 1.1.1. */
   set value(step: number) {
     this.at = step
     this.fast.mark()
@@ -112,7 +112,7 @@ export class PlaceField extends LitElement {
     const [bar, beat, sixteenth] = this.count(step)
     // Room for the last bar from the start, so that nothing beside it moves.
     const width = String(Math.ceil(this.song / this.bar)).length
-    const text = `${bar < 0 ? '-' : ''}${String(Math.abs(bar)).padStart(width, '0')}.${beat}.${sixteenth}`
+    const text = `${String(bar).padStart(width, '0')}.${beat}.${sixteenth}`
     this.digits.value = text
     if (this.typing) return
     if (field.value !== text) {
@@ -129,7 +129,7 @@ export class PlaceField extends LitElement {
   }
   private tell(step: number) {
     const [bar, beat, sixteenth] = this.count(step)
-    this.field.setAttribute('aria-valuenow', String(Math.max(0, step)))
+    this.field.setAttribute('aria-valuenow', String(step))
     this.field.setAttribute(
       'aria-valuetext',
       this.span

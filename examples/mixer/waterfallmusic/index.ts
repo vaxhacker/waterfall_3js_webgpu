@@ -35,9 +35,6 @@ export interface DeskTransport {
   /** Go on from where playback last stopped. */
   playOn(): void
   toggleLoop(): void
-  toggleMetronome(): void
-  /** One beat of the tempo that is tapped. */
-  tapTempo(): void
 }
 export type MusicWindow =
   | 'mixer'
@@ -169,8 +166,6 @@ export function createMusicControllers<App extends string = MusicWindow>(
   add('@transport.playPause', 'Play / pause', () => mix.togglePlayback())
   if (mix.playOn) add('@transport.playOn', 'Play from the last stop', () => mix.playOn!())
   if (mix.toggleLoop) add('@transport.loop', 'Loop on / off', () => mix.toggleLoop!())
-  if (mix.toggleMetronome) add('@transport.metronome', 'Metronome on / off', () => mix.toggleMetronome!())
-  if (mix.tapTempo) add('@transport.tap', 'Tap tempo', () => mix.tapTempo!())
   add('@transport.stop', 'Stop and rewind', () => mix.stop())
   add('@transport.start', 'Go to the start', () => mix.seek(0))
   add('@transport.back', 'Cue one second earlier', () => mix.seek(mix.position - 1))
@@ -338,7 +333,6 @@ export function createMusicControllers<App extends string = MusicWindow>(
       'key:s': [route('@transport.stop')],
       // As in Live, where the loop is Ctrl+L. The browser keeps that one.
       'key:l': [route('@transport.loop')],
-      'key:o': [route('@transport.metronome')],
       'key:k': [route('@open.bindings')],
       'key:m': [route('@open.mixer')],
       'key:1': [route('@midi1.mute')],

@@ -42,14 +42,13 @@ export interface Measure {
 /** Bars, beats and sixteenths, as a musician counts them. */
 export type SongPlace = readonly [bar: number, beat: number, sixteenth: number]
 
-/** Where a sixteenth lies in the song. The first is 1.1.1. There is no bar 0:
- * the bar before the first one is -1, as in a count-in. */
+/** Where a sixteenth lies in the song. The first is 1.1.1. */
 export function placeAt(step: number, { length, unit }: Measure): SongPlace {
   const whole = Math.floor(step)
   const bar = Math.floor(whole / length)
   const rest = whole - bar * length
   const beat = beatSteps(unit)
-  return [bar < 0 ? bar : bar + 1, Math.floor(rest / beat) + 1, (rest % beat) + 1]
+  return [bar + 1, Math.floor(rest / beat) + 1, (rest % beat) + 1]
 }
 
 /** A number of sixteenths as bars, beats and sixteenths. One bar is 1.0.0. */

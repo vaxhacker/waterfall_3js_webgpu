@@ -2,7 +2,6 @@ import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
 import { html, svg, css, LitElement, type PropertyValues, type ReactiveControllerHost } from 'lit'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import '@waterfallmusic/sdk/dropdown'
-import type { DropRow } from '@waterfallmusic/sdk/dropdown'
 import { lowestA, highestA, standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import { deckLoudness } from '@waterfallsim/studio/scene/deck-level'
 import { defaults } from '@waterfallsim/studio/scene/settings'
@@ -13,14 +12,6 @@ import { channelHeading, channelTitles } from '@waterfallmusic/sdk/channel-title
 import { audioLabel, listeners } from '@waterfallmusic/sdk/midi-routing'
 import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
 import { download } from '@waterfallmusic/sdk/wave'
-import {
-  countIns,
-  divisions,
-  fitsBar,
-  heardRhythm,
-  type MetronomeSettings,
-  metronomeSounds,
-} from '@waterfallmusic/sdk/metronome'
 import type { OrbBar } from '@waterfallmusic/sdk/orb-bar'
 import { mark } from '@waterfallmusic/sdk/pen-marks'
 import type { PlaceField } from '@waterfallmusic/sdk/place-field'
@@ -53,7 +44,6 @@ export function bindTransportDisplay(
     if (clock === next) return
     clock?.removeEventListener('tick', paint)
     clock?.removeEventListener('change', refresh)
-    clock?.metronome.removeEventListener('change', refresh)
     if (observeOutput) clock?.midi.removeEventListener('change', refresh)
     clock?.project.removeEventListener('change', refresh)
     clock?.project.removeEventListener('audio-name', refresh)
@@ -63,7 +53,6 @@ export function bindTransportDisplay(
     clock = next
     clock?.addEventListener('tick', paint)
     clock?.addEventListener('change', refresh)
-    clock?.metronome.addEventListener('change', refresh)
     if (observeOutput) clock?.midi.addEventListener('change', refresh)
     clock?.project.addEventListener('change', refresh)
     clock?.project.addEventListener('audio-name', refresh)
@@ -462,17 +451,11 @@ export class MusicToolbar extends ClockPanel {
  .place{--digits-size:var(--clock-size,30px);--digits-rest:.68;--digits-last:#9fd3ca;color:#f4fffc}
  .time{color:#a5cbc6}
  .signature{display:flex;align-items:center;gap:4px;margin:0 8px 2px 0;color:#a5cbc6;font-size:19px}
- .settings{display:flex;flex-wrap:wrap;align-items:end;gap:10px 14px}
- .settings :is(label,div){display:grid;justify-items:start;color:#a5cbc6;font-size:13px;line-height:16px}
- /* The key of the metronome says it already where it stands right before these. */
- .settings svg{display:var(--settings-icon,block);align-self:center;color:#a5cbc6}
- @media(forced-colors:active){.settings svg{color:CanvasText}}
- /* Two and two on a phone, so that no choice stands alone on a line. */
- @media(max-width:719px){.settings{display:grid;grid-template-columns:auto auto}}
- .range{--digits-size:20px;--digits-rest:.8}
- .range svg{display:block}
+ .range{display:flex;align-items:end;gap:10px 14px;--digits-size:20px;--digits-rest:.8}
+ .range div{display:grid;justify-items:start;color:#a5cbc6;font-size:13px;line-height:16px}
+ .range svg{align-self:center;color:#a5cbc6}
+ @media(forced-colors:active){.range svg{color:CanvasText}}
  .range place-field{margin-top:5px;color:#f1fffb}
- @media(max-width:719px){.range{grid-template-columns:auto auto auto;justify-content:start}}
  /* Its text starts 4 px in. Bring that to the edge of the caption, and of the stroke before it. */
  music-dropdown{margin-left:-4px;min-width:44px;min-height:44px;color:#f1fffb;background:none;border:0;border-radius:10px;font:600 17px/1.3 Inter,'Segoe UI',Arial,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;--drop-focus:#ffd676;--drop-lit:#7df3cf}
  music-dropdown:hover{background:#ffffff17}
@@ -587,69 +570,13 @@ export class MusicToolbar extends ClockPanel {
     const { transport: t } = this
     if (!t.playing && !t.starting) t.cue(event.detail)
   }
-  /** The time of the finger, not of the click that comes with its release. */
-  private readonly tapped = (event: PointerEvent) => {
-    if (!event.button) this.transport.tap(event.timeStamp)
-  }
-  /** A key or a screen reader sends a click alone. */
-  private readonly clicked = (event: MouseEvent) => {
-    if (!event.detail) this.transport.tap(event.timeStamp)
-  }
-  private setting<K extends keyof MetronomeSettings>(
-    name: K,
-    [caption, label]: readonly [string, string],
-    rows: readonly (DropRow & { value: MetronomeSettings[K] })[],
-    chosen: MetronomeSettings[K],
-  ) {
-    const { metronome } = this.transport
-    const now = rows.find(({ value }) => value === chosen)!
-    return html`<label>${caption}${rowMenu(html, { label }, rows, now.id, id => {
-      metronome.set({ [name]: rows.find(row => row.id === id)!.value })
-    })}</label>`
-  }
-  /** What is chosen once: how the metronome counts and sounds. */
-  private settings() {
-    const { metronome, project } = this.transport
-    const { length, signature } = project.sequence
-    const measure = { length, unit: signature.unit }
-    const { countIn, rhythm, sound } = metronome.describe()
-    const effective = heardRhythm(rhythm, measure)
-    return html`<div slot="settings" class="settings">${mark('metronome', '', 22)}
-      ${this.setting(
-        'countIn',
-        ['Count-in', 'Count-in'],
-        countIns.map(value => ({
-          id: String(value),
-          label: value ? value + (value === 1 ? ' bar' : ' bars') : 'None',
-          value,
-        })),
-        countIn,
-      )}
-      ${this.setting(
-        'rhythm',
-        ['Rhythm', 'Metronome rhythm'],
-        [
-          { id: 'auto', label: 'Auto', value: 'auto', reselect: effective !== rhythm },
-          ...divisions.map(value => ({ id: value, label: value, value, blocked: !fitsBar(value, measure) })),
-        ],
-        // A choice that this bar has no room for waits for one that has.
-        effective,
-      )}
-      ${this.setting(
-        'sound',
-        ['Sound', 'Metronome sound'],
-        metronomeSounds.map(value => ({ id: value, label: value, value })),
-        sound,
-      )}
-    </div>`
-  }
   /** The part that repeats, as numbers. It can be set while the loop is off. */
   private range() {
     const { transport: t } = this
     const { length: bar, signature } = t.project.sequence
     const { start, length } = t.loopRange
     const song = t.songSteps
-    return html`<div slot="settings" class="settings range">${mark('loop', '', 22)}
+    return html`<div slot="settings" class="range">${mark('loop', '', 22)}
       <div>Start<place-field .label=${'Loop start'} .bar=${bar} .unit=${signature.unit} .song=${song} .value=${start}
         @place-change=${({ detail }: CustomEvent<number>) =>
           t.setLoopRange({ start: detail, length: Math.min(length, song - detail) })}></place-field></div>
@@ -705,7 +632,6 @@ export class MusicToolbar extends ClockPanel {
      <soft-key slot="keys" .label=${'Loop'} .pressed=${t.loop} @click=${() => {
        t.loop = !t.loop
      }}>${mark('loop')}</soft-key>
-     ${this.settings()}
      <div slot="clock" class="clock">
        <place-field class="place" .label=${'Position'} .bar=${s.length} .unit=${unit} .song=${t.songSteps}
          @place-input=${this.follow} @place-change=${(e: CustomEvent<number>) => t.cue(e.detail)}></place-field>
@@ -731,9 +657,6 @@ export class MusicToolbar extends ClockPanel {
          id => s.setSignature(beats, beatUnits.find(value => String(value) === id)!),
        )}
      </div>
-     <soft-key slot="beat" .label=${'Metronome'} .pressed=${t.metronome.describe().on}
-       @click=${() => t.metronome.set({ on: !t.metronome.describe().on })}>${mark('metronome')}</soft-key>
-     <soft-key slot="beat" .label=${'Tap tempo'} @pointerdown=${this.tapped} @click=${this.clicked}>${mark('tap')}</soft-key>
      ${mark('speaker', 'level-icon', 22)}
      <stream-fader slot="level" .label=${'Main volume'} .unit=${'%'} .value=${volume} @fader-input=${setVolume}></stream-fader>
      <drag-number slot="level-number" .label=${'Main volume'} .caption=${''} .unit=${'%'} .value=${volume}

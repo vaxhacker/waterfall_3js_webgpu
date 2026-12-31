@@ -36,7 +36,6 @@ import {
   withSends,
   type ReturnId,
 } from '@waterfallmusic/sdk/returns'
-import { Metronome } from '@waterfallmusic/sdk/metronome'
 import { loopTakes, playTake } from '@waterfallmusic/sdk/loop-audio'
 import {
   checkedRange,
@@ -45,8 +44,6 @@ import {
   songTime,
   type StepRange,
 } from '@waterfallmusic/sdk/loop-clock'
-import { TapTempo } from '@waterfallmusic/sdk/tap-tempo'
-import { beatSteps } from '@waterfallmusic/sdk/time-signature'
 
 type PatchBay = { input(bus: Bus): GainNode | undefined }
 function input(mix: PatchBay, bus: Bus) {
@@ -483,11 +480,6 @@ export class MusicTransport extends EventTarget {
   private ticket = 0
   private closed = false
   readonly midi: MidiOutput
-  /** The metronome and the count-in. They belong to the desk, not to the song. */
-  readonly metronome = new Metronome()
-  private readonly taps = new TapTempo()
-  // The bars that are counted before this start of the song.
-  private countIn = 0
   // A file can change the score but never the output grants of this desk.
   // Only a deliberate deletion revokes the grant for a recycled channel.
   private readonly trackRemoved = (event: Event) => {
@@ -630,30 +622,6 @@ export class MusicTransport extends EventTarget {
     project.sampler.addEventListener('change', this.invalidateNotes)
     project.addEventListener('change', this.edited)
     project.addEventListener('midi-track-removed', this.trackRemoved)
-    this.metronome.addEventListener('change', this.tickOn)
-  }
-  /** Whether the bars before the song are being counted. */
-  get countingIn() {
-    const ctx = this.project.audio.context
-    return this.playing && !!this.countIn && !!ctx && ctx.currentTime < this.start
-  }
-  private readonly tickOn = () => {
-    const ctx = this.project.audio.context
-    if (!this.playing || !ctx || !this.clock) return
-    const { sequence } = this.project
-    const { tempo, length, bars, seconds, signature } = sequence
-    const score = { tempo, length, bars, seconds, unit: signature.unit }
-    this.metronome.schedule(ctx, this.clock, score, this.countIn)
-  }
-  /** Tap once for every beat of the signature. The tempo changes when the taps
-   * are even. `at` is the time in milliseconds, as in event.timeStamp. */
-  tap = (at = performance.now()) => {
-    const { sequence } = this.project
-    const tempo = this.taps.tap(at, beatSteps(sequence.signature.unit) / 4)
-    if (tempo === undefined) return
-    // Avoid retiming a running song for every small fluctuation.
-    const least = this.playing || this.starting ? 2 : 1
-    if (Math.abs(tempo - sequence.tempo) >= least) sequence.clock(tempo)
   }
   get playing() {
     return this.state === 'playing'
@@ -691,7 +659,6 @@ export class MusicTransport extends EventTarget {
   restorePosition(range?: StepRange) {
     const next = range && checkedRange(range)
     this.stopPoint = undefined
-    this.taps.reset()
     this.chooseRange(next)
   }
   private chooseRange(next?: StepRange) {
@@ -835,12 +802,10 @@ export class MusicTransport extends EventTarget {
     this.gates?.close()
     this.rack?.close()
     this.voices?.close()
-    this.metronome.stop()
     const playing = this.stopVoice
     const fade = this.start > clock.start
     this.scheduleParts(ctx, parts, this.loopFrom(this.earlier + this.offset), fade)
     playing?.(fade, this.start)
-    this.tickOn()
   }
   get duration() {
     return songLength(this.project, this.repeat)
@@ -877,15 +842,8 @@ export class MusicTransport extends EventTarget {
   get step() {
     return this.project.sequence.sixteenth(this.position) + 1
   }
-  /** The sixteenth of the song at the cursor, counted from 0. It is below 0 while
-   * the bars before the song are counted. */
+  /** The sixteenth of the song at the cursor, counted from 0. */
   get place() {
-    if (this.countingIn) {
-      const left = this.start - this.project.audio.context!.currentTime
-      // Hold the first beat through the device's preparation time.
-      const first = -this.countIn * this.project.sequence.length
-      return Math.max(first, Math.min(-1, Math.floor(-left / sixteenth(this.project.sequence) + 1e-6)))
-    }
     return this.project.sequence.stepAt(this.position)
   }
   /** Go to a sixteenth of the song, playing or stopped. Swing can make it sound
@@ -1082,7 +1040,6 @@ export class MusicTransport extends EventTarget {
       this.rack?.pump(audio.context.currentTime)
     }
     this.voices?.schedule()
-    this.tickOn()
     const now = audio.context.currentTime
     this.project.update(t, Math.max(0, now - this.previous))
     this.previous = now
@@ -1103,13 +1060,8 @@ export class MusicTransport extends EventTarget {
     sequence.advanceGenerators(place, true)
     if (!loop?.jumps && !sequence.hasPlayedBars(sequence.lapNumber(place))) sequence.forgetPlayedBars()
   }
-  /** Start the song. Count the chosen bars before each Play. */
-  play() {
-    return this.begin(this.metronome.describe().countIn)
-  }
-  private async begin(countIn: number) {
+  async play() {
     if (this.closed || this.playing || this.starting) return
-    this.countIn = countIn
     this.project.sampler.stopAudition()
     if (this.offset >= this.duration) this.offset = this.rounds = 0
     if (this.project.clips.playbackContext())
@@ -1146,11 +1098,10 @@ export class MusicTransport extends EventTarget {
       const parts = this.renderFrom(this.openingLap)
       this.keepRender(parts)
       this.previous = ctx.currentTime
-      this.start = this.previous + 0.055 + countIn * sequence.length * sixteenth(sequence)
+      this.start = this.previous + 0.055
       this.scheduleParts(ctx, parts, loop)
       if (ticket !== this.ticket) return
       this.state = 'playing'
-      this.tickOn()
       this.timer = window.setInterval(this.tick, 16)
       this.notify()
     } catch (error) {
@@ -1231,7 +1182,6 @@ export class MusicTransport extends EventTarget {
     this.rack = undefined
     this.gates?.close()
     this.gates = undefined
-    this.metronome.stop()
     this.voices?.close()
     this.voices = undefined
     this.project.audio.close()
@@ -1259,19 +1209,15 @@ export class MusicTransport extends EventTarget {
   private moveTo(seconds: number, rounds = 0, opening = this.openingLap) {
     if (!Number.isFinite(seconds)) throw RangeError('Invalid position')
     const playing = this.playing || this.starting
-    // Moving on in a running song counts nothing. A song that has not begun yet
-    // counts again.
-    const countIn = this.starting || this.countingIn ? this.countIn : 0
     this.openingLap = opening
     this.halt(Math.max(0, Math.min(this.duration, seconds)), true, rounds)
-    if (playing) void this.begin(countIn)
+    if (playing) void this.play()
   }
   close() {
     if (this.closed) return
     this.closed = true
     this.stop()
     this.midi.disconnect()
-    this.metronome.removeEventListener('change', this.tickOn)
     this.project.clips.events.removeEventListener('preview', this.beforePreview)
     this.project.clips.events.removeEventListener('clips-change', this.clipsChanged)
     this.project.sequence.removeEventListener('change', this.invalidateNotes)

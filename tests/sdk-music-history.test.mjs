@@ -87,12 +87,11 @@ test('Swap back exchanges the two songs even after undoing Open', t => {
   assert.ok(second === docs.save())
 })
 
-test('transport position, user level, metronome and temporary controls stay outside the tree', async t => {
+test('transport position, user level and temporary controls stay outside the tree', async t => {
   const { h, s, p, transport, edit } = desk(t)
   edit(() => p.addMidiTrack())
   edit(() => p.tune({ audioWf33Y: 23 }))
   p.tune({ audioLevel: 37 })
-  transport.metronome.set({ on: true })
   transport.seek(.5)
   s.hold([{ channel: 1, field: 'pan', value: 0 }])
   s.selectChannel(1)
@@ -100,7 +99,6 @@ test('transport position, user level, metronome and temporary controls stay outs
   assert.equal(h.size, 2)
   assert.ok(h.undo())
   assert.equal(p.settings.audioLevel, 37)
-  assert.equal(transport.metronome.on, true)
   assert.equal(transport.position, .5)
   assert.equal(s.channel(1).pan, 64)
   assert.ok(h.redo())
