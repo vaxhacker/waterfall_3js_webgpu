@@ -1,4 +1,5 @@
 import { html } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
 import { insertOwners, localPatch, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { towBands, undertowFields, undertowOptions, towSplits, undertow, undertowPresets, type TowBand, type UndertowKey } from '@waterfallsim/studio/scene/undertow-design'
 import { MeteredInsert } from '@waterfallsim/studio/ui/insert-status'
@@ -13,7 +14,7 @@ import { towCurve } from '@waterfallsim/studio/scene/undertow-kernel'
 import { RouteView } from '@waterfallsim/studio/ui/used-routes'
 import metal from './styles/undertow.css'
 
-const programs = Object.entries(undertowPresets)
+const programs = Object.entries(undertowPresets).slice(0, 12)
 type Patch = typeof programs[number][1]
 const programKeys = Object.keys(undertowPresets['Shore break']) as (keyof Patch)[]
 // Performance slots stay with the strip while switching rack hosts. The
@@ -24,6 +25,7 @@ const columns = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13]
 
 const pages = {
   Drive: ['Gain', 'Type', 'Family', 'Mix', 'Pan', 'Level'],
+  Tone: ['Bass', 'Mid', 'Bite', 'Air', 'Detector', 'Strike'],
   Shape: ['Shape', 'Body', 'Alt', 'Bias'],
   Gate: ['Threshold', 'Depth', 'Attack', 'Release'],
   Feedback: ['Feedback', 'Pitch', 'Spread'],
@@ -37,6 +39,10 @@ const curves = undertowOptions.audioTow1Type!.map((label, i) => ({
     const y = towCurve(i, (j - 30) / 16, .45)
     return (j ? 'L' : 'M') + (j + 2) + ' ' + (16 - 13 * Math.max(-1, Math.min(1, y))).toFixed(1)
   }).join(''), '0 0 64 32'),
+}))
+const detectors = towBands.map(n => ({
+  id: String(n - 1), label: 'Band ' + n,
+  picture: choicePath(`M2 24H30M${n * 7 - 4} 23V9h5v14Z`),
 }))
 const families = ['M2 16Q15 16 17 9T32 2', 'M2 16Q9 16 17 9T32 2', 'M2 2L17 16L32 2']
   .map((path, i) => ({ id: String(i), label: undertowOptions.audioTow1Family![i]!, picture: choicePath(path) }))
@@ -177,6 +183,16 @@ class UndertowDevice extends MeteredInsert<UndertowKey> {
         </div>
         <div class="trio">${this.knob(`${k}Mix`, 'Wet')}${this.knob(`${k}Pan`, 'Pan')}${this.knob(`${k}Level`, 'Level')}</div>
       </div>
+      <div class="bank-page" ?hidden=${this.page !== 'Tone'}>
+        <div class="pair">
+          ${this.knob(`${k}Bass`, 'Bass')}${this.knob(`${k}Mid`, 'Mid')}
+          ${this.knob(`${k}Bite`, 'Bite')}${this.knob(`${k}Air`, 'Air')}
+        </div>
+        <div class="pair strike">
+          <div class="selectors"><span>Detector</span>${this.pictureMenu(`${k}Detector`, detectors, label + ' detector')}</div>
+          ${this.knob(`${k}Strike`, 'Strike')}
+        </div>
+      </div>
       <div class="pair" ?hidden=${this.page !== 'Shape'}>
         ${this.knob(`${k}Shape`, 'Shape')}${this.knob(`${k}Body`, 'Body')}
         ${this.knob(`${k}Alt`, 'Alt')}${this.knob(`${k}Bias`, 'Bias')}
@@ -191,20 +207,30 @@ class UndertowDevice extends MeteredInsert<UndertowKey> {
     </section>`
   }
 
+  private readonly editPlot = (key: UndertowKey, value?: number) => {
+    if (this.selected !== key) {
+      this.selected = key
+      this.requestUpdate()
+    }
+    if (value !== undefined) this.pick(key, value)
+  }
+
   private front() {
     const s = this.settings, k = this.keys
     const edges = towSplits({ audioTowLow: s[k.audioTowLow], audioTowMid: s[k.audioTowMid],
       audioTowHigh: s[k.audioTowHigh] })
     const solo = towBands.some(i => edges[i] > edges[i-1]! && s[k[`audioTow${i}Solo`]] >= .5)
-    const levels = towBands.map(i => (solo ? s[k[`audioTow${i}Solo`]] < .5 : s[k[`audioTow${i}Mute`]] >= .5)
-      ? -60 : s[k[`audioTow${i}Level`]])
+    const heard = towBands.map(i => s[k[`audioTow${i}Level`]] > -60 &&
+      (solo ? s[k[`audioTow${i}Solo`]] >= .5 : s[k[`audioTow${i}Mute`]] < .5))
     const field = k[this.selected]
     return html`<div class="front" @focusin=${this.inspect} @pointerdown=${this.inspect}>
       <div class="console">
         <div class="ends">${this.knobs('audioTowInput', 'audioTowPre')}${this.latch('audioTowLink', { caption: 'Link' })}</div>
         <div class="glass">
           <div class="lcd"><b>${undertow.controls[this.selected][0]}</b><b>${studioValue(field, s[field]) ?? displayValue(field, s[field])}</b></div>
-          <undertow-scope .edges=${edges} .levels=${levels} .read=${this.read} .active=${this.active}></undertow-scope>
+          ${keyed(this.track, html`<undertow-scope .edges=${edges} .heard=${heard} .read=${this.read}
+            .active=${this.active} .ports=${k} .edit=${this.editPlot} .scene=${this.sliderVisit}
+            .live=${s} .base=${this.writtenDials}></undertow-scope>`)}
           <div class="lcd"><span class="status">${this.status || 'Stereo'}</span><span class="legend">IN <b>OUT</b></span></div>
         </div>
         <div class="ends">${this.knobs('audioTowCut','audioTowRes')}${this.knobs('audioTowTrim','audioTowMix')}</div>

@@ -294,3 +294,71 @@ test('silence, a missing input and broken samples leave it in order', () => {
   assert.ok(Math.abs(loudest(y, .5) - .3) < 1e-4, 'it opens again')
   assert.ok([...dsp.meter].every(Number.isFinite))
 })
+
+const steady = (dsp, db, opposite = false, rate = 48000) => {
+  const x = new Float32Array(Math.ceil(rate / 128) * 128).fill(amount(db))
+  const [l, r] = play(dsp, x, opposite ? x.map(v => -v) : x, rate)
+  assert.equal(l.at(-1), opposite ? -r.at(-1) : r.at(-1))
+  return 20 * Math.log10(l.at(-1) / x.at(-1))
+}
+const expanded = { audioGateThreshold: -24, audioGateExpand: 1, audioGateRatio: 2, audioGateKnee: 0, audioGateGap: 0 }
+
+test('downward expansion follows the ratio, knee, floor and parallel mix', () => {
+  for (const rate of [44100, 48000, 96000]) {
+    for (const [dials, db, want] of [
+      [{}, -12, 0], [{}, -30, -6], [{ audioGateRatio: 3 }, -36, -24],
+      [{ audioGateRatio: 1 }, -70, 0], [{ audioGateFloor: -9 }, -50, -9],
+      [{ audioGateKnee: 8 }, -28, -1], [{ audioGateKnee: 8 }, -32, -4],
+      [{ audioGateMix: 50 }, -44, 20 * Math.log10(.55)], [{ audioGateMix: 0 }, -60, 0],
+    ]) {
+      const actual = steady(make({...expanded, ...dials}, rate), db, false, rate)
+      assert.ok(Math.abs(actual - want) < 1e-4, JSON.stringify({ dials, rate, actual, want }))
+    }
+  }
+})
+
+test('the gap changes the closing threshold without moving the attack', () => {
+  for (const gap of [0, 4, 12]) {
+    const dsp = make({audioGateThreshold:-24, audioGateGap:gap, audioGateHold:10, audioGateRelease:10})
+    assert.equal(steady(dsp,-26), -Infinity)
+    assert.equal(steady(dsp,-20), 0)
+    assert.equal(steady(dsp,-26), gap ? 0 : -Infinity)
+    assert.equal(steady(dsp,-31), gap === 12 ? 0 : -Infinity)
+    assert.equal(steady(dsp,-40), -Infinity)
+  }
+})
+
+test('mid and side select the detector only, preserving the original stereo channels', () => {
+  for (const focus of [-100, 0, 100]) {
+    const dsp = () => make({ audioGateFocus: focus })
+    assert.equal(steady(dsp(), -16, false), focus === 100 ? -Infinity : 0)
+    assert.equal(steady(dsp(), -16, true), focus === -100 ? -Infinity : 0)
+  }
+})
+
+test('detector high cut rejects a high key, but keeps the treble above a low key', () => {
+  const dsp = () => make({ audioGateHighCut: 1200, audioGateThreshold:-32, audioGateRelease:10 })
+  const top = tone(12000,1,()=>.25)
+  const bass = tone(180,1,()=>.25)
+  const [shut] = play(dsp(),top)
+  assert.equal(loudest(shut,.5), 0)
+  const [left,right] = play(dsp(),bass,top)
+  assert.deepEqual(left.subarray(24000), bass.subarray(24000))
+  assert.deepEqual(right.subarray(24000), top.subarray(24000))
+})
+
+test('old frames without detector settings match the original program exactly', () => {
+  const before = { audioGateThreshold:-42, audioGateFloor:-80, audioGateAttack:1,
+    audioGateHold:60, audioGateRelease:180, audioGateLowCut:0, loudness:1 }
+  const x = tone(300, 2, t => t > .4 && t < 1 ? .2 : .001)
+  assert.deepEqual(play(m.gateKernel(48000,before),x),play(make({}),x))
+})
+
+test('expanded gate settings survive a strip save, a shared link and reload', async () => {
+  const camera = new m.CameraRig(), sim = new m.Simulation()
+  const patch = m.localPatch('Bells', {...expanded, audioGateHighCut:4100, audioGateFocus:63, audioGateMix:70})
+  const scene = { ...m.preset(0), ...patch, effectChains:{Bells:['Gate']} }
+  const url = await m.shareURL(m.sceneJSON(scene,camera,sim,0),'https://example.org/')
+  const copy = m.restoreScene(await m.readShare(new URL(url).hash),camera,sim)
+  for(const [key,value] of Object.entries(patch)) assert.equal(copy.settings[key],value,key)
+})

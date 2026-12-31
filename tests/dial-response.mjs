@@ -87,6 +87,7 @@ function measure(name, rate) {
     const patch = {}
     if (band) {
       const [, id, field] = band
+      if (field === 'Detector') patch[id + 'Strike'] = 14
       for (const [dial, value] of Object.entries({
         Solo: !['Solo', 'Mute'].includes(field) ? 1 : 0, Shape: 35, Type: 1, Bias: 14, Depth: 70,
         Threshold: -22, Release: 5, Feedback: 55, Pitch: 375, Spread: 50, Mix: 90,
@@ -167,6 +168,9 @@ function measure(name, rate) {
       for (const key of ['Spread', 'Pitch']) nullPair({ [`${id}Feedback`]: 0 }, id + key)
       for (const key of ['Attack', 'Release', 'Threshold']) nullPair({ [`${id}Depth`]: 0 }, id + key)
       nullPair({ [`${id}Shape`]: 0 }, `${id}Body`)
+      nullPair({ [`${id}Strike`]: 0 }, `${id}Detector`)
+      nullPair({ [`${id}Type`]: 0 }, `${id}Strike`)
+      for (const f of ['Bass', 'Mid', 'Bite', 'Air']) nullPair({ [`${id}Mix`]: 0 }, id + f)
     }
   }
   if (name === 'riptide') {

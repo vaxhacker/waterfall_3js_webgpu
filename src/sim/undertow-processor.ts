@@ -3,8 +3,8 @@ import { towFactor, towSplits, type UndertowFrame } from '@waterfallsim/studio/s
 import { towCurve, undertowKernel } from '@waterfallsim/studio/scene/undertow-kernel'
 import { volumeStripProcessor } from '@waterfallsim/studio/scene/strip-worklet'
 
-// Band peaks, gate openings and the processed stereo levels before protection.
-export const undertowReadings = 10
+// Band peaks, gate openings, stereo levels before protection and four Strike envelopes.
+export const undertowReadings = 14
 export const makeUndertow = (rate: number, first: UndertowFrame) =>
   undertowKernel(rate, first, halfBand, baseHalfBand, upperHalfBand, towSplits, towCurve, towFactor)
 
