@@ -74,13 +74,15 @@ The [kernel](../../src/sim/audiowarmer-kernel.ts) oversamples the color stage an
 | Heat 18, Warmth 24 | 12.7 kHz | −37 dB | −63 dB |
 | CR-1604, Heat 24 | 7.1 kHz | −81 dB | −94 dB |
 
-**Original HD** also keeps the start of a loud part. Heat lifts quiet sound far more than loud sound, and the other models still average the quiet part when a loud one begins. That holds the entry down for up to half a second. Original HD averages the change by how loud the original is. A 1 kHz tone that jumps from −50 to −12 dBFS after three seconds, against its settled level:
+**Original HD** also keeps the start of a loud part. Heat lifts quiet sound far more than loud sound, and in WaterfallSim the other models still average the quiet part when a loud one begins. That holds the entry down for up to half a second. Original HD averages the change by how loud the original is. A 1 kHz tone that jumps from −50 to −12 dBFS after three seconds, against its settled level:
 
 | Setting | 2 to 6 ms, Original | Original HD | 10 to 20 ms, Original | Original HD |
 | --- | --- | --- | --- | --- |
 | Heat 12 | −5.3 dB | −0.9 dB | −2.4 dB | −0.2 dB |
 | Heat 24 | −10.2 dB | −1.3 dB | −4.9 dB | −0.2 dB |
 | Heat 36 | −17.1 dB | −2.0 dB | −9.9 dB | −0.3 dB |
+
+WaterfallMusic turns `highQualityAudio` on. There every model rematches a loud entry: Original is at −1.0 to −1.3 dB after 2 to 6 ms and within 0.1 dB after 10 to 20 ms. Original HD sounds the same with it on or off.
 
 It costs about a third to a half more CPU, and about twice as much with the CR-1604 console. The other models, consoles and valves keep their own folding. So does the sample ceiling: once a loud sound runs into **Ceiling**, its last clamp at the host rate folds −20 to −50 dB in every model. Lower **Output** or raise **Ceiling** to stay clear of it.
 
