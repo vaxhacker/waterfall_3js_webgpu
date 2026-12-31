@@ -38,7 +38,6 @@ import {
   legacySends,
   type SendModes,
   mixerBuses,
-  resetStrip,
   mixKey,
   type Bus,
 } from '@waterfallsim/studio/scene/mixer'
@@ -374,7 +373,12 @@ export class MusicProject extends EventTarget {
     this.removed = this.removed.filter(track => track.slot !== slot)
     this.undoIssue = undefined
   }
-  private remove(slot: Slot, label: string, edit: () => void, prepare: RemovedTrack['prepare']) {
+  private remove(
+    slot: Slot,
+    label: string,
+    edit: () => void,
+    prepare: (same: (other: Slot) => boolean) => () => void,
+  ) {
     const owners = new Map(this.owners)
     const same = (other: Slot) =>
       this.owners.get(other) === owners.get(other) && !this.removed.some(track => track.slot === other)
