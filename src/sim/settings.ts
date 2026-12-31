@@ -110,6 +110,7 @@ import type { SceneLane } from '@waterfallsim/studio/scene/scene-signals'
 import { studioAdditions, studioBanks, withStudioEffects } from '@waterfallsim/studio/scene/studio-additions'
 import { insertDefaults, insertControls, isAddedInsert, type AddedInsertKey, isMoving, isSpaceInsert, masteringKeys, movingKeys, type MovingKey, type SpaceInsertKey } from '@waterfallsim/studio/scene/insert-design'
 import { coastSettings } from '@waterfallsim/studio/scene/lake-cliff'
+import { cliffSurfaceSettings } from '@waterfallsim/studio/scene/lake-cliff'
 import { horseSettings } from '@waterfallsim/studio/scene/placed-horses'
 import { mistfallSettings } from '@waterfallsim/studio/scene/mistfall'
 import { stereoizer } from '@waterfallsim/studio/scene/stereoizer-design'
@@ -245,8 +246,9 @@ const sensorBank = {
   },
   defaults: { audioHammerStrike, audioMacawStrike, audioDiveInput, audioWaterInput, stoppedVoices: null },
 }
-// Moving EQ bands, on Master, every strip and both returns. They follow the
-// last released group, so groups that come later must append after them.
+// Moving EQ bands, on Master, every strip and both returns. The cliffs were
+// the last group before them. Future groups follow both.
+const afterCliffs = settingGroups.indexOf(cliffSurfaceSettings) + 1
 const audioTable = { ...audio, ...insertDefaults }, dialTable = { ...dials, ...insertControls }
 const movingBank = {
   controls: Object.fromEntries(Array.from(movingKeys).map(key => [key, Reflect.get(dialTable, key)])) as Pick<typeof dialTable, MovingKey>,
@@ -267,8 +269,9 @@ const storedGroups = [
   machineBank,
   ...settingGroups.slice(afterHorses, afterCoast),
   sensorBank,
-  ...settingGroups.slice(afterCoast),
+  ...settingGroups.slice(afterCoast, afterCliffs),
   movingBank,
+  ...settingGroups.slice(afterCliffs),
 ]
 const audioGroups = withStudioEffects(storedGroups, studioDefaults, {
   controls: studioFXControls, defaults: studioFXDefaults,

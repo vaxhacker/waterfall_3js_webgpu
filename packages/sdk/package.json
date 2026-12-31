@@ -75,6 +75,10 @@
       "types": "./types/audio/nodes.d.ts",
       "import": "./audio/nodes.js"
     },
+    "./audio/section-fit": {
+      "types": "./types/audio/section-fit.d.ts",
+      "import": "./audio/section-fit.js"
+    },
     "./audio/spectral-eq": {
       "types": "./types/audio/spectral-eq.d.ts",
       "import": "./audio/spectral-eq.js"

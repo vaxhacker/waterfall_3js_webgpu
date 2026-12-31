@@ -138,7 +138,7 @@ export async function checkEqMovement(page) {
   await type('Range', '0')
 
   // An engine that does not oversample keeps the choice in view, greyed out.
-  const oversample = eq.getByLabel('EQ oversampling')
+  const oversample = eq.getByLabel('EQ oversampling', { exact: true })
   assert.equal(await oversample.isDisabled(), false)
   await eq.getByLabel('EQ engine').selectOption('9')
   assert.equal(await oversample.isDisabled(), true)

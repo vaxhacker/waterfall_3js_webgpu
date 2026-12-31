@@ -26,7 +26,8 @@ test('a real v1 scene exports authored Falls values and reopens the edited EQ on
   assert.equal(file.kind, 'waterfall.eq')
   assert.equal(file.schema, 1)
   assert.equal(file.implementationVersion, (await read('package.json')).version)
-  assert.equal(Object.keys(file.values).length, 91)
+  // 91 of 1.28 and five for each of the sixteen bands that can move.
+  assert.equal(Object.keys(file.values).length, 171)
   // The historical strip uses other addresses and has a live route on Bass.
   assert.equal(file.values.audioEqAGain, scene.settings.audioMixFallsBass)
   assert.equal(file.values.audioEqCGain, scene.settings.audioMixFallsMid)

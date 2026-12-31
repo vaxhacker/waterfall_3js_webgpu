@@ -228,9 +228,9 @@ export interface EQScope {
   monitor(solo?: EQSolo): void
   /** How far each moving band is out right now, in dB, its level and its
    * threshold. Filled while a view is open. */
-  readonly moves: ReadonlyMap<string, readonly [number, number, number]>
+  readonly moves?: ReadonlyMap<string, readonly [number, number, number]>
 }
-export const still: EQScope['moves'] = new Map()
+export const still: NonNullable<EQScope['moves']> = new Map()
 
 /** Everything that watches one signal before and after a stage. */
 function views(input: AudioNode, output: AudioNode, changed = () => {}) {

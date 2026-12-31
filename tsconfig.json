@@ -30,6 +30,9 @@
       "@waterfallsim/sdk/audio/dynamic-eq": [
         "./src/audio/dynamic-eq.ts"
       ],
+      "@waterfallsim/sdk/audio/section-fit": [
+        "./src/audio/section-fit.ts"
+      ],
       "@waterfallsim/sdk/audio/eq/mastering-path": [
         "./src/sim/mastering-path.ts"
       ],

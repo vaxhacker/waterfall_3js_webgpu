@@ -1,6 +1,7 @@
 import { dynamicProcessor, dynamicSource, dynamicTable, sectionTerms, type DynamicBand, type DynamicReading, type DynamicSetup } from '@waterfallsim/sdk/audio/dynamic-eq'
-import { masterCoefficients, movingCoefficients } from '@waterfallsim/sdk/audio/mastering'
+import { masterCoefficients } from '@waterfallsim/sdk/audio/mastering'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { movingTerms } from '@waterfallsim/sdk/audio/section-fit'
 import { spectralDelay, spectralProcessor, spectralSource, type SpectralBand } from '@waterfallsim/sdk/audio/spectral-eq'
 import { movingSections, spectralShape, type eqPlan, type MovingBand } from '@waterfallsim/sdk/audio/eq/bands'
 
@@ -33,28 +34,39 @@ function trigger({ type, hz, q }: MovingBand, rate: number) {
   return sectionTerms(masterCoefficients({ type: shape, hz, q: type === 'peaking' ? q : Math.SQRT1_2, gain: 0 }, rate))
 }
 
+/** The filters of one band over the gains it can reach, as its engine plays them. */
+export function bandTable(band: MovingBand, { engine, oversample }: Pick<Plan, 'engine' | 'oversample'>, rate: number, low = -30, high = 30) {
+  const banks = new Map<number, ReturnType<typeof movingSections>>()
+  const bank = (db: number) => {
+    let sections = banks.get(db)
+    if (!sections) banks.set(db, sections = movingSections(band, db))
+    return sections
+  }
+  return dynamicTable(bank(1).length, (k, gains) => movingTerms(gains.map(db => bank(db)[k]!), rate, engine, oversample), low, high)
+}
+
 /** The bands that move, ahead of every still filter. One path outlives any
  * number of still ones, so turning another dial never restarts an envelope.
  * Its output holds the lanes: both ears in Stereo, otherwise one lane each. */
 export function movingPath(input: AudioNode, plan: Plan) {
   const ctx = input.context, rate = ctx.sampleRate
   const tables = new Map<string, string>()
-  // The gains each table covers. A band can still be on its way back from
-  // where an earlier Range let it go, so keep those for a while.
-  const covers = new Map<string, { low: number; high: number; since: number }>()
+  // The gains each table covers. When a dial asks for less, the band can still
+  // be out there on its way back. Keep them until eight releases after the last
+  // such turn, when less than a hundredth of a decibel is left.
+  const covers = new Map<string, { low: number; high: number; asked: readonly [number, number]; until: number }>()
   function cover({ id, release }: MovingBand, low: number, high: number) {
-    const now = ctx.currentTime, last = covers.get(id)
-    if (last && now - last.since < 8 * release) {
-      if (low >= last.low && high <= last.high) {
-        if (low === last.low && high === last.high) last.since = now
-        return last
+    const now = ctx.currentTime, last = covers.get(id), asked = [low, high] as const
+    let until = 0
+    if (last) {
+      until = low > last.asked[0] || high < last.asked[1] ? now + 8 * release : last.until
+      if (now < until) {
+        low = Math.min(low, last.low)
+        high = Math.max(high, last.high)
       }
-      low = Math.min(low, last.low)
-      high = Math.max(high, last.high)
     }
-    const next = { low, high, since: now }
-    covers.set(id, next)
-    return next
+    covers.set(id, { low, high, asked, until })
+    return { low, high }
   }
   function whole(next: Plan): DynamicSetup {
     const lane = (bands: readonly MovingBand[]) => bands.map((band): DynamicBand => {
@@ -67,8 +79,7 @@ export function movingPath(input: AudioNode, plan: Plan) {
       const known = tables.get(band.id) === curve
       tables.set(band.id, curve)
       return {
-        table: known ? undefined : dynamicTable(db => movingSections(band, db)
-          .map(section => movingCoefficients(section, rate, next.engine, next.oversample)), low, high),
+        table: known ? undefined : bandTable(band, next, rate, low, high),
         trigger: trigger(band, rate),
         hz: band.hz, gain: band.gain, range: band.range, scale: band.scale,
         threshold: band.threshold, attack: band.attack, release: band.release,

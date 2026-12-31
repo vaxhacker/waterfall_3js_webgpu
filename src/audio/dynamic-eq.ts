@@ -15,7 +15,7 @@ const reach = 30
 
 export interface DynamicTable {
   sections: number
-  /** Five terms a section from movingTerms, for gains from -30 to 30 dB. */
+  /** Five terms a section from section-fit.ts, for gains from -30 to 30 dB. */
   rows: Float64Array
   /** The gains that are filled in. */
   low: number
@@ -56,33 +56,21 @@ export function sectionTerms([b0, b1, b2, a0, a1, a2]: Biquad): Terms {
   return [Math.sqrt(l / h), m / root, direct, (2 * (b0 - b2) - direct * m) / root, (b0 + b1 + b2) / l - direct]
 }
 
-/** The same section as its poles and zeros: the place and the damping of
- * each, then the gain at the top of the range. All five are positive, and
- * anything between two such sets is a filter that is stable both ways round.
- * An interpolated numerator is not, and dividing by it can grow without end. */
-export function movingTerms([b0, b1, b2, a0, a1, a2]: Biquad): Terms {
-  const [place, damping] = sectionTerms([b0, b1, b2, a0, a1, a2])
-  const h = b0 - b1 + b2, m = 2 * (b0 - b2), l = b0 + b1 + b2
-  // Turn a zero outside the circle inside. The level stays the same everywhere.
-  const top = Math.max(1e-6, Math.abs(h)), base = Math.max(1e-14 * top, Math.abs(l))
-  const side = Math.sqrt(m * m + (h * l < 0 ? -4 * h * l : 0)), root = Math.sqrt(top * base)
-  return [place, damping, Math.sqrt(base / top), Math.max(1e-4, side / root), top / (a0 - a1 + a2)]
-}
-
-/** `design` returns one band's sections at a gain in dB, never at 0. Eight
- * steep sections cost a tenth of a millisecond for each gain, so ask only for
- * the gains that the band can reach. */
-export function dynamicTable(design: (db: number) => readonly Biquad[], low = -reach, high = reach): DynamicTable {
-  const half = reach * perDb
-  const sections = design(-reach).length, stride = sections * 5
+/** `design` returns one section of a band, as five terms from section-fit.ts,
+ * at each of the gains it is given. They run from the largest boost or cut
+ * down to a quarter of a decibel. A steep band takes tens of milliseconds for
+ * all of them, so ask only for the gains that it can reach. */
+export function dynamicTable(sections: number, design: (section: number, gains: readonly number[]) => readonly Terms[], low = -reach, high = reach): DynamicTable {
+  const half = reach * perDb, stride = sections * 5
   const rows = new Float64Array((2 * half + 1) * stride)
   // The filter reads four neighbors, all on one side of 0 dB, and 0 itself needs three on both.
   const wanted = (i: number) => Math.abs(i - half) <= 3 || (i >= half + low * perDb - 3 && i <= half + high * perDb + 3)
-  for (let i = 0; i <= 2 * half; i++) {
-    if (i === half || !wanted(i)) continue
-    const bank = design((i - half) / perDb)
-    if (bank.length !== sections) throw RangeError('A band changed its number of sections')
-    for (const [k, section] of bank.entries()) rows.set(movingTerms(section), i * stride + 5 * k)
+  for (const side of [-1, 1]) {
+    const steps = Array.from({ length: half }, (_, i) => half + side * (half - i)).filter(wanted)
+    const gains = steps.map(i => (i - half) / perDb)
+    for (let k = 0; k < sections; k++) {
+      for (const [n, terms] of design(k, gains).entries()) rows.set(terms, steps[n]! * stride + 5 * k)
+    }
   }
   // At 0 dB the poles and zeros cancel and a fit has nothing to hold on to.
   // Carry both through from the two sides, where they meet.
@@ -119,6 +107,8 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
     const stillFrom = new Float64Array(stride), from = new Float64Array(stride)
     // What the loop below needs of each section, see combine().
     const use = new Float64Array(9 * sections)
+    // How wide both parts of each section were at the last frame of a blend.
+    const widths = new Float64Array(2 * sections)
     const state = new Float64Array(4 * sections * ears), memory = new Float64Array(3 * ears)
     let blend = 0, tuned = NaN, rested = NaN
     let gain = band.gain * band.scale, scale = band.scale
@@ -158,10 +148,31 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
         into[i] = blend ? v + (before[i]! - v) * blend / blendFrames : v
       }
     }
+    /** A narrow band stores far more than it lets out. When an edit widens it,
+     * that would come out as a click. Let go of it as fast as the band opens.
+     * The second state also holds the sound below the band. It only has too
+     * much of it while the band rings, at a damping under a half. */
+    function loosen(at: number, before: number, now: number) {
+      if (now <= before) return
+      const deep = Math.min(.5, before) / Math.min(.5, now)
+      for (let ear = 0; ear < ears; ear++) {
+        const j = at + 4 * sections * ear
+        state[j] = state[j]! * before / now
+        state[j + 1] = state[j + 1]! * deep
+      }
+    }
     function tune(calm: number, db: number) {
       if (calm === rested && db === tuned && !blend) return
+      if (blend) for (let i = 0; i < sections; i++) {
+        widths[2 * i] = still[5 * i + 3]!
+        widths[2 * i + 1] = terms[5 * i + 1]!
+      }
       if (calm !== rested || blend) look(calm, still, stillFrom)
       look(db, terms, from)
+      if (blend) for (let i = 0; i < sections; i++) {
+        loosen(4 * i, widths[2 * i]!, still[5 * i + 3]!)
+        loosen(4 * i + 2, widths[2 * i + 1]!, terms[5 * i + 1]!)
+      }
       // The last frame of a blend still holds a trace of the old curve.
       rested = blend ? NaN : calm
       tuned = blend ? NaN : db

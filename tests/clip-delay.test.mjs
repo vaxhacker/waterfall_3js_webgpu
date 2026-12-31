@@ -100,18 +100,19 @@ test('a strip that nobody hears holds nothing back, and a host can leave the lea
 
 test('turning Spectral on or off keeps every pass on the beat, once each', async () => {
   // Both clips are one click. What the two strips play has to stay the same.
-  const listen = async turns => {
-    const { ctx, load, play } = desk(), clips = deck(), into = [ctx.createGain(), ctx.createGain()], out = ctx.createChannelMerger(2)
+  const listen = async (turns, place = 0) => {
+    const { ctx, load, play, created } = desk(), clips = deck(), into = [ctx.createGain(), ctx.createGain()], out = ctx.createChannelMerger(2)
     into.forEach((node, i) => node.connect(out, 0, i))
-    clips.clipBuffer(0).getChannelData(0)[0] = .5
+    clips.clipBuffer(0).getChannelData(0)[place] = .5
     clips.setStrip(1, outputEQDefaults, 1, 0, false)
     const hosted = clips.patchClips(ctx, into, .1, 0, true, .1)
     load()
     const clicks = [[], []]
-    let frame = 0
+    let frame = 0, most = 0
     while (frame < 1.2 * rate) {
       const turn = turns.find(([at]) => Math.abs(at * rate - frame) < 64)
-      if (turn) clips.setStrip(1, turn[1] ? spectral : outputEQDefaults, 1, 0, false)
+      if (turn) clips.setStrip(1, turn[1] ? spectral : outputEQDefaults, 1, 0, !!turn[2])
+      most = Math.max(most, created.filter(node => !node.sent.includes('close')).length)
       hosted.schedule()
       await new Promise(setImmediate)
       const sound = play(ctx.createGain(), out, [new Float32Array(128), new Float32Array(128)])
@@ -119,17 +120,26 @@ test('turning Spectral on or off keeps every pass on the beat, once each', async
       frame += 128
     }
     hosted.close()
+    assert.ok(created.every(node => node.sent.includes('close')))
+    // Two chains with two processors each, and no more.
+    assert.ok(most <= 4, most + ' processors at once')
     return clicks
   }
   for (const turns of [
     [[.32, 1]], [[.38, 1]], [[.4, 1]], [[.41, 1], [.75, 0]], [[.38, 1], [.68, 0]],
     // Back and forth, faster than the chains can follow.
     [[.32, 1], [.34, 0], [.36, 1], [.7, 0], [.72, 1], [.74, 0]],
-  ]) {
-    const [dry, turned] = await listen(turns)
+    // Every 16 ms, so that some fall into the fades.
+    Array.from({ length: 40 }, (_, i) => [.3 + i * .016, 1 - i % 2]),
+  ]) for (const place of [0, 4790]) {
+    // At the end of a clip its source is over long before its sound.
+    const [dry, turned] = await listen(turns, place)
     assert.ok(dry.length >= 10)
-    assert.deepEqual(turned, dry, JSON.stringify(turns))
+    assert.deepEqual(turned, dry, place + ' ' + JSON.stringify(turns))
   }
+  // Mute reaches both chains.
+  const [dry, muted] = await listen([[.32, 1], [.35, 1, true]])
+  assert.deepEqual(muted, dry.filter(at => at < .35 * rate))
 })
 
 test('other edits leave a playing clip alone', () => {

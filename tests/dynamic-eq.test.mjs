@@ -6,14 +6,15 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from './src/audio/dynamic-eq'
-    export { masterCoefficients, movingCoefficients, sectionCoefficients } from './src/audio/mastering'
+    export { masterCoefficients, sectionCoefficients } from './src/audio/mastering'
+    export { bandTable } from './src/sim/moving-path'
     export { autoThreshold, eqDelay, eqPlan, filterChoices, movingFields, movingSections, outputEQDefaults } from './src/sim/equalizer'
   ` },
   bundle: true, write: false, format: 'esm', target: 'es2022', minify: true,
 })
 const {
-  autoThreshold, dynamicKernel, dynamicProcessor, dynamicSource, dynamicTable, eqDelay, eqPlan, filterChoices,
-  masterCoefficients, movingCoefficients, movingFields, movingSections, outputEQDefaults, sectionCoefficients, sectionTerms,
+  autoThreshold, dynamicKernel, dynamicProcessor, dynamicSource, bandTable, eqDelay, eqPlan, filterChoices,
+  masterCoefficients, movingFields, movingSections, outputEQDefaults, sectionCoefficients, sectionTerms,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 const rate = 48000
@@ -28,7 +29,7 @@ function setup(patch) {
   const plan = eqPlan('audio', scene(patch))
   const lane = bands => bands.map(band => ({
     ...band,
-    table: dynamicTable(gain => movingSections(band, gain).map(p => movingCoefficients(p, rate, plan.engine, plan.oversample))),
+    table: bandTable(band, plan, rate),
     trigger: sectionTerms(masterCoefficients({ type: 'bandpass', hz: band.hz, q: band.q, gain: 0 }, rate)),
   }))
   return { mode: plan.mode, lanes: [lane(plan.lanes[0].moving), lane(plan.lanes[1].moving)] }
@@ -97,7 +98,7 @@ test('with its movement added a band is the still band at the new gain', () => {
   for (const [label, engine, gain, range, hz] of [['Bell', 5, 6, -12, 1000], ['Bell · 96 dB/oct', 5, 12, -9, 9000], ['High shelf · 24 dB/oct', 1, -3, 12, 6000], ['Low shelf', 0, -6, 6, 300]]) {
     const patch = { audioEqEngine: engine, audioEqCType: shapeOf(label), audioEqCHz: hz, audioEqCGain: gain, audioEqCRange: range, audioEqCThreshold: -60 }
     const kernel = dynamicKernel(rate, setup(patch)), [band] = eqPlan('audio', scene(patch)).lanes[0].moving
-    const at = (db, probe) => db ? movingSections(band, db).reduce((sum, p) => sum + biquad(movingCoefficients(p, rate, engine, false), probe), 0) : 0
+    const at = (db, probe) => db ? movingSections(band, db).reduce((sum, p) => sum + biquad(sectionCoefficients(p, rate, engine), probe), 0) : 0
     // A tone where the band listens opens it. A faint one beside it is measured.
     const listen = label.startsWith('High') ? 2 * hz : label.startsWith('Low') ? hz / 2 : hz
     for (const probe of [hz * .7, hz * 1.3]) {
@@ -321,7 +322,7 @@ const gains = filterChoices.flatMap(([, type], i) => type === 'peaking' || type.
 function band(fs, { shape, hz, q, gain, range, scale = 1, threshold, engine = 5, doubled = false, adaptive = true }) {
   const type = filterChoices[shape][1], listens = type === 'peaking' ? 'bandpass' : type === 'lowshelf' ? 'lowpass' : 'highpass'
   const far = Math.max(-30, Math.min(30, gain + range)) * scale, rest = gain * scale, shapeOnly = { shape, type, hz, q, adaptive, mastering: true }
-  const table = dynamicTable(db => movingSections(shapeOnly, db).map(p => movingCoefficients(p, fs, engine, doubled)), Math.min(rest, far), Math.max(rest, far))
+  const table = bandTable(shapeOnly, { engine, oversample: doubled }, fs, Math.min(rest, far), Math.max(rest, far))
   const trigger = sectionTerms(masterCoefficients({ type: listens, hz: Math.min(hz, .49 * fs), q: type === 'peaking' ? q : Math.SQRT1_2, gain: 0 }, fs))
   return { mode: 0, lanes: [[{ table, trigger, hz, gain, range, scale, threshold, attack: .002, release: .05 }], []] }
 }
@@ -370,15 +371,55 @@ test('no storm of edits makes a band louder than its gain', () => {
   }
 })
 
-test('a steep band under 2x moves as the 2x engine does', () => {
-  // The kernel runs at the mix rate, so its sections are fitted to the ones at the higher rate.
-  const at = (c, f, fs) => { const w = 2 * Math.PI * f / fs; let r = 0, i = 0, u = 0, v = 0; for (let k = 0; k < 3; k++) { r += c[k] * Math.cos(k * w); i -= c[k] * Math.sin(k * w); u += c[k + 3] * Math.cos(k * w); v -= c[k + 3] * Math.sin(k * w) } return db(Math.hypot(r, i) / Math.hypot(u, v)) }
-  for (const fs of [44100, 48000]) for (const label of ['Bell · 24 dB/oct', 'Bell · 96 dB/oct', 'High shelf · 24 dB/oct']) for (const [hz, q] of [[60, 1], [3000, 4], [10000, .3], [19000, 2]]) {
-    const shape = shapeOf(label), form = { shape, type: filterChoices[shape][1], hz, q, adaptive: false, mastering: true }
-    const total = (gain, make, rate, f) => movingSections(form, gain).reduce((sum, p) => sum + at(make(p), f, rate), 0)
-    for (const f of [30, 200, 1000, 4000, 9000, 15000]) {
-      const moved = (make, rate) => total(4, make, rate, f) - total(24, make, rate, f)
-      close(moved(p => movingCoefficients(p, fs, 1, true), fs), moved(p => sectionCoefficients(p, fs, 1, true), 2 * fs), 1, [fs, label, hz, q, f].join(' '))
+test('a narrow band that is opened wide does not let go of what it stored', () => {
+  // Its store once came out 12 to 16 dB over the sound. The last jump is as far as Q goes.
+  for (const label of ['Bell', 'Bell · 24 dB/oct', 'Bell · 96 dB/oct']) for (const [range, q, most] of [[-30, 1, 1], [30, 1, 2], [-30, .05, 6]]) {
+    const form = { shape: shapeOf(label), hz: 1000, gain: 0, range, threshold: -90, engine: 1, adaptive: false }
+    const kernel = dynamicKernel(rate, band(rate, { ...form, q: 20 })), x = sine(.4, 1000, () => .02)
+    const [before] = render(kernel, [x, x])
+    kernel.update(band(rate, { ...form, q }))
+    const [after] = render(kernel, [x, x]), peak = list => list.reduce((loudest, v) => Math.max(loudest, Math.abs(v)), .02)
+    const over = db(peak(after.slice(0, 9600)) / Math.max(peak(before.slice(-2400)), peak(after.slice(-2400))))
+    assert.ok(over < most, [label, range, q, over].join(' '))
+  }
+})
+
+test('every table follows its engine, at its gains and between them', () => {
+  // Squared level of a biquad, and of five terms, at one frequency.
+  const real = ([b0, b1, b2, a0, a1, a2], f, fs) => {
+    const s = Math.sin(Math.PI * f / fs) ** 2, power = (x, y, z) => (x + y + z) ** 2 - 4 * s * (x * y + 4 * x * z + y * z) + 16 * s * s * x * z
+    return db(power(b0, b1, b2) / power(a0, a1, a2)) / 2
+  }
+  const played = ([p, k, z, d, top], f, fs) => {
+    const x = Math.tan(Math.PI * f / fs) ** 2
+    return db(top * top * ((z * z - x) ** 2 + z * z * d * d * x) / ((p * p - x) ** 2 + p * p * k * k * x)) / 2
+  }
+  const { next, pick } = dice(5)
+  const cases = [
+    // These once added 26 dB everywhere, cut 20 dB too much, turned a cut into a boost, and missed by 6 dB between two gains.
+    [44100, { shape: shapeOf('Bell · 96 dB/oct'), hz: 20000, q: 2, engine: 1, doubled: true }],
+    [44100, { shape: shapeOf('Bell · 96 dB/oct'), hz: 4000, q: .05, engine: 1 }],
+    [16000, { shape: 0, hz: 20000, q: 3, engine: 1, doubled: true }],
+    [48000, { shape: shapeOf('Low shelf'), hz: 10420, q: .45, engine: 5 }],
+    ...Array.from({ length: 60 }, () => {
+      const engine = pick([1, 5])
+      return [pick([32000, 44100, 48000, 96000]), { shape: pick(gains), hz: 20 * 1000 ** next(), q: .05 * 400 ** next(), engine, doubled: next() < .5, adaptive: next() < .3 }]
+    }),
+  ]
+  for (const [fs, { engine, doubled = false, adaptive = false, ...form }] of cases) {
+    const shape = { ...form, type: filterChoices[form.shape][1], adaptive, mastering: true }
+    const { rows, sections } = bandTable(shape, { engine, oversample: doubled }, fs), row = i => rows.subarray(i * 5 * sections, (i + 1) * 5 * sections)
+    for (let i = 0; i < 240; i += 3) {
+      if (i === 120) continue
+      // Halfway to the next row, but not across 0 dB.
+      const middle = row(i).map((v, k) => (v + row(i + 1)[k]) / 2)
+      for (const f of [20, 60, 200, 600, 2000, 5000, 7000, 10000, 13000, 15000]) if (f < .45 * fs) {
+        const total = list => Array.from({ length: sections }, (_, k) => played(list.subarray(5 * k, 5 * k + 5), f, fs)).reduce((x, y) => x + y)
+        const wanted = gain => gain ? movingSections(shape, gain).reduce((sum, p) => sum + real(sectionCoefficients(p, fs, engine, doubled), f, doubled ? 2 * fs : fs), 0) : 0
+        const gain = i / 4 - 30, text = [fs, JSON.stringify(form), engine, doubled, gain, f].join(' ')
+        close(total(row(i)), wanted(gain), .6, text)
+        close(total(middle), (wanted(gain) + wanted(gain + .25)) / 2, .6, 'between, ' + text)
+      }
     }
   }
 })
@@ -386,11 +427,12 @@ test('a steep band under 2x moves as the 2x engine does', () => {
 test('a table over the gains a band can reach plays as one over them all', () => {
   const full = setup({ audioEqCGain: 5, audioEqCRange: -11, audioEqCThreshold: -40 }), [band] = full.lanes[0]
   const [plan] = eqPlan('audio', scene({ audioEqCGain: 5, audioEqCRange: -11 })).lanes[0].moving
-  let designs = 0
-  const table = dynamicTable(gain => { designs++; return movingSections(plan, gain).map(p => movingCoefficients(p, rate, 5, false)) }, -6, 6)
-  assert.ok(designs < 60, designs + ' designs')
+  const table = bandTable(plan, { engine: 5, oversample: false }, rate, -6, 6)
+  const filled = table.rows.reduce((n, v) => n + (v ? 1 : 0), 0) / 5
+  assert.ok(filled < 60, filled + ' designs')
   const x = sine(1, 1000, t => t < .5 ? .5 : .01)
   const [a] = render(dynamicKernel(rate, full), [x, x])
   const [b] = render(dynamicKernel(rate, { mode: 0, lanes: [[{ ...band, table }], []] }), [x, x])
-  assert.deepEqual(a, b)
+  // Each begins its fits at its own far end.
+  for (let i = 0; i < a.length; i++) assert.ok(Math.abs(a[i] - b[i]) < 1e-4, i + ': ' + a[i] + ' and ' + b[i])
 })

@@ -246,7 +246,7 @@ export class EqPlot extends LitElement {
     for (const [i, { id }] of bands.entries()) {
       const bead = this.renderRoot.querySelector<HTMLElement>('[data-move="' + i + '"]')
       if (!bead) continue
-      const move = running ? this.scope?.moves.get(bandID(lane, id)) : undefined, point = this.points[i]
+      const move = running ? this.scope?.moves?.get(bandID(lane, id)) : undefined, point = this.points[i]
       bead.hidden = !move || !point
       if (move && point) {
         bead.style.left = x(point.hz) + '%'

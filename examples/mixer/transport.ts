@@ -42,23 +42,35 @@ export function createClipDeck({ allowFileImport = true } = {}) {
   const voices = new Map<Strip, ReturnType<typeof connect>>()
   const hosted = new Map<Strip, { update(): void }>()
 
-  function connect(
-    ctx: BaseAudioContext,
-    strip: Strip,
-    buffer: AudioBuffer,
-    destination: AudioNode = ctx.destination,
-  ) {
-    const source = ctx.createBufferSource()
-    source.buffer = buffer
-    const eq = createEqualizer(ctx, 'audio')
+  /** Pan and level of a strip. */
+  function fade(ctx: BaseAudioContext, strip: Strip, destination: AudioNode) {
     const fader = ctx.createGain()
     const pan = ctx.createStereoPanner()
     pan.channelCountMode = 'explicit'
     pan.pan.value = strip.pan
-    eq.update(strip.settings)
     fader.gain.value = strip.volume
+    pan.connect(fader).connect(destination)
+    return {
+      input: pan,
+      update() {
+        pan.pan.setTargetAtTime(strip.pan, ctx.currentTime, 0.008)
+        fader.gain.setTargetAtTime(strip.volume, ctx.currentTime, 0.008)
+      },
+      release() {
+        pan.disconnect()
+        fader.disconnect()
+      },
+    }
+  }
+
+  /** A clip and its EQ. */
+  function chain(ctx: BaseAudioContext, strip: Strip, buffer: AudioBuffer, destination: AudioNode) {
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    const eq = createEqualizer(ctx, 'audio')
+    eq.update(strip.settings)
     source.connect(eq.input)
-    eq.output.connect(pan).connect(fader).connect(destination)
+    eq.output.connect(destination)
     return {
       source,
       input: eq.input,
@@ -67,15 +79,29 @@ export function createClipDeck({ allowFileImport = true } = {}) {
       update() {
         const before = eq.seconds
         eq.update(strip.settings)
-        pan.pan.setTargetAtTime(strip.pan, ctx.currentTime, 0.008)
-        fader.gain.setTargetAtTime(strip.volume, ctx.currentTime, 0.008)
         return before !== eq.seconds
       },
       release() {
         source.disconnect()
         eq.disconnect()
-        pan.disconnect()
-        fader.disconnect()
+      },
+    }
+  }
+
+  function connect(ctx: BaseAudioContext, strip: Strip, buffer: AudioBuffer, destination: AudioNode = ctx.destination) {
+    const mix = fade(ctx, strip, destination), path = chain(ctx, strip, buffer, mix.input)
+    return {
+      source: path.source,
+      get seconds() { return path.seconds },
+      ready: path.ready,
+      update() {
+        const changed = path.update()
+        mix.update()
+        return changed
+      },
+      release() {
+        path.release()
+        mix.release()
       },
     }
   }
@@ -107,18 +133,19 @@ export function createClipDeck({ allowFileImport = true } = {}) {
     const wait = live || !latest ? 0 : Math.max(0, ctx.currentTime - when + latest)
 
     /** One strip. Its delay belongs to the chain that plays it, so a new delay
-     * gets a new chain. The old one plays on until that one is filled. */
+     * gets a new chain. The old one plays on, as it was, until that one is
+     * filled. There are never more than these two, however often it changes. */
     function port(strip: Strip, buffer: AudioBuffer, destination: AudioNode) {
+      const mix = fade(ctx, strip, destination)
       function open(level: number) {
         const gate = ctx.createGain()
         gate.gain.value = level
-        gate.connect(destination)
-        const path = connect(ctx, strip, buffer, gate), late = lateness(strip, ctx.sampleRate)
-        /** The sources that wait or play, each with its pass. */
-        const passes = new Map<AudioBufferSourceNode, number>()
+        gate.connect(mix.input)
+        const path = chain(ctx, strip, buffer, gate), late = lateness(strip, ctx.sampleRate)
+        const sources = new Set<AudioBufferSourceNode>()
         let first: AudioBufferSourceNode | undefined = path.source
         return {
-          path, gate, late, passes,
+          path, gate, late,
           cue(lap: number) {
             const start = origin + lap * cycle
             // A late strip starts early. If the time for that has passed, it joins
@@ -132,67 +159,94 @@ export function createClipDeck({ allowFileImport = true } = {}) {
               source.connect(path.input)
             }
             first = undefined
-            passes.set(source, lap)
+            sources.add(source)
             source.onended = () => {
-              passes.delete(source)
+              sources.delete(source)
               source.disconnect()
             }
             source.start(at, place)
           },
           close() {
-            for (const source of passes.keys()) {
+            for (const source of sources) {
               source.onended = null
               source.stop()
               source.disconnect()
             }
-            passes.clear()
+            sources.clear()
             path.release()
             gate.disconnect()
           },
         }
       }
-      let voice = open(1), leaving: ReturnType<typeof open>[] = [], keep: (() => void) | undefined
+      let voice = open(1), coming: ReturnType<typeof open> | undefined
+      /** When the coming chain is first heard, and how to call that off. */
+      let from = Infinity, cancel: (() => void) | undefined
+      /** The passes that are cued and not yet over. A source ends before its
+       * sound does, so a new chain cannot ask the sources of the old one. */
+      let laps: number[] = []
+      const over = (lap: number) => origin + lap * cycle + wait + buffer.duration
       function change() {
-        const now = ctx.currentTime, next = open(0)
-        for (const lap of voice.passes.values()) next.cue(lap)
-        // Its first sound arrives after its delay. Give the filters a moment too.
-        const from = now + next.path.seconds + .03, to = from + swap
-        next.gate.gain.setValueAtTime(0, from)
-        next.gate.gain.linearRampToValueAtTime(1, to)
-        keep?.()
-        const heard: typeof leaving = []
-        for (const old of [...leaving, voice]) {
-          const { gain } = old.gate, level = gain.value
-          // It was still on its way in, so nobody has heard it yet.
-          if (!level) {
-            old.close()
-            continue
+        const next = open(0)
+        coming = next
+        from = Infinity
+        const begin = () => {
+          if (coming !== next) return
+          for (const lap of laps) next.cue(lap)
+          // Its first sound arrives after its delay. Give the filters a moment too.
+          from = ctx.currentTime + next.path.seconds + .03
+          const to = from + swap
+          for (const [{ gate: { gain } }, start, end] of [[next, 0, 1], [voice, 1, 0]] as const) {
+            gain.setValueAtTime(start, from)
+            gain.linearRampToValueAtTime(end, to)
           }
-          gain.cancelScheduledValues(now)
-          gain.setValueAtTime(level, now)
-          gain.setValueAtTime(level, from)
-          gain.linearRampToValueAtTime(0, to)
-          heard.push(old)
+          cancel = atAudioTime(ctx, to, () => {
+            cancel = undefined
+            voice.close()
+            voice = next
+            coming = undefined
+            follow()
+          }, destination)
         }
-        leaving = heard
-        keep = atAudioTime(ctx, to, () => {
-          for (const old of leaving) old.close()
-          leaving = []
-        }, destination)
-        voice = next
+        // The first spectral band of all still has to load its processor.
+        if (next.path.seconds < next.late) void next.path.ready?.then(begin)
+        else begin()
+      }
+      function follow() {
+        const late = lateness(strip, ctx.sampleRate), now = ctx.currentTime
+        if (coming && coming.late !== late) {
+          // Too late to turn back. The end of the fade looks again.
+          if (now > from - .02) return
+          cancel?.()
+          cancel = undefined
+          coming.close()
+          coming = undefined
+          voice.gate.gain.cancelScheduledValues(now)
+          voice.gate.gain.setValueAtTime(1, now)
+        }
+        if (coming) coming.path.update()
+        else if (late === voice.late) voice.path.update()
+        else change()
       }
       const item = {
         strip,
         get late() { return voice.late },
         ready: voice.path.ready,
-        cue: (lap: number) => voice.cue(lap),
+        cue(lap: number) {
+          laps = [...laps.filter(old => over(old) > ctx.currentTime), lap]
+          voice.cue(lap)
+          // Until its processor has loaded it has no place in time.
+          if (from < Infinity) coming?.cue(lap)
+        },
         update() {
-          if (lateness(strip, ctx.sampleRate) === voice.late) voice.path.update()
-          else change()
+          follow()
+          mix.update()
         },
         close() {
-          keep?.()
-          for (const old of [...leaving, voice]) old.close()
+          cancel?.()
+          coming?.close()
+          coming = undefined
+          voice.close()
+          mix.release()
           if (hosted.get(strip) === item) hosted.delete(strip)
         },
       }
