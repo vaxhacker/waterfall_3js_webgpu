@@ -381,10 +381,15 @@ export function createEqualizer<B extends EQBus>(
     if (pending) queued = true
     else if (latest) update(latest, true)
   }
+  /** What plays next makes an older plan pointless. It must not come back later. */
+  function discardDraft() {
+    clearTimeout(drafting)
+    draft = undefined
+    spent = 0
+  }
   function drafted(plan: Plan) {
-    if (designMoving(plan, ctx.sampleRate, 0)) {
-      clearTimeout(drafting)
-      draft = undefined
+    if (active?.moving?.plays(plan) || designMoving(plan, ctx.sampleRate, 0)) {
+      discardDraft()
       return true
     }
     if (draft) {
@@ -403,7 +408,7 @@ export function createEqualizer<B extends EQBus>(
     if (closed) return
     const now = ctx.currentTime
     if (retiring.length) collect()
-    const first = !latest || now === 0
+    const opening = !latest, first = opening || now === 0
     latest = s
     // Modulation reuses a frame object. Compare values without allocating
     // section arrays for an unrelated water, camera or mixer update.
@@ -442,10 +447,11 @@ export function createEqualizer<B extends EQBus>(
       return
     }
     // A new delay cannot wait, because the mixer counts on it from now on.
-    if (live && !first && wait === seconds && !drafted(plan)) return
+    if (!live || opening || wait !== seconds) discardDraft()
+    else if (!drafted(plan)) return
     play(plan, first)
   }
-  function play(plan: Plan, first = false) {
+  function play(plan: Plan, first = ctx.currentTime === 0) {
     const now = ctx.currentTime, wait = eqDelay(plan, ctx.sampleRate) / ctx.sampleRate
     if (pending) {
       pending()
@@ -542,7 +548,7 @@ export function createEqualizer<B extends EQBus>(
     closed = true
     release?.()
     pending?.()
-    clearTimeout(drafting)
+    discardDraft()
     view.close()
     for (const { path } of retiring) discard(path)
     retiring.length = 0
@@ -553,7 +559,7 @@ export function createEqualizer<B extends EQBus>(
     input, output, update, scope, disconnect,
     get ready() { return ready },
     get seconds() { return seconds },
-    get processing() { return processing },
+    get processing() { return processing || !!draft },
     get observed() { return !!(solo || view.size) },
   }
 }

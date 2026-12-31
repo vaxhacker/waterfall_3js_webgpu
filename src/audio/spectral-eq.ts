@@ -52,7 +52,10 @@ export function spectralMove(over: number, range: number) {
 // The audio thread has no imports. It receives these beside the kernel.
 const tools = { fourier, spectralDelay, spectralWeight, spectralMove }
 
-function kernel(rate: number, initial: readonly (SpectralBand | undefined)[], tool: typeof tools, past?: readonly Float64Array[]) {
+/** A band in another kernel: its range, and how much of it each bin has moved. */
+export interface SpectralPast { range: number; share: Float64Array }
+
+function kernel(rate: number, initial: readonly (SpectralBand | undefined)[], tool: typeof tools, past?: readonly SpectralPast[]) {
   const size = tool.spectralDelay(rate), half = size / 2, hop = size / 4, mask = size - 1
   const transform = tool.fourier(size)
   const window = Float64Array.from({ length: size }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / size))
@@ -100,7 +103,10 @@ function kernel(rate: number, initial: readonly (SpectralBand | undefined)[], to
   function tune(unit: Slot, band: SpectralBand) {
     const { hz, q, shape, range, threshold, attack, release, tilt = 0, width = 1 / 12, pairs = 1 } = band
     const numbers = [hz, q, pairs, range, attack, release, tilt, width, threshold === 'auto' ? 0 : threshold]
+    const before = unit.range
     unit.range = numbers.every(Number.isFinite) ? Math.min(30, Math.max(-30, range)) : 0
+    // A cut that becomes a boost starts from rest.
+    if (unit.range * before < 0) unit.share.fill(0)
     if (!unit.range) {
       unit.move = 0
       unit.share.fill(0)
@@ -350,20 +356,20 @@ function kernel(rate: number, initial: readonly (SpectralBand | undefined)[], to
   update(initial)
   // Carry on where another kernel is.
   slots.forEach((unit, i) => {
-    const share = past?.[i]
-    if (!share || !unit.range) return
+    const { range = 0, share } = past?.[i] ?? {}
+    if (!share || !(unit.range * range > 0)) return
     for (let k = unit.from; k <= unit.to; k++) if (share[k]) {
       unit.share[k] = share[k]!
       unit.open = true
     }
   })
-  /** How far each band has moved in each bin, for another kernel. */
-  const state = () => slots.map(unit => unit.share)
+  /** How far each band has moved, for another kernel. */
+  const state = (): SpectralPast[] => slots.map(({ range, share }) => ({ range, share }))
   return { update, process, read, state }
 }
 
 /** The processor itself, for tests, offline work and pages without audio modules. */
-export const spectralEQ = (rate: number, bands: readonly (SpectralBand | undefined)[], past?: readonly Float64Array[]) => kernel(rate, bands, tools, past)
+export const spectralEQ = (rate: number, bands: readonly (SpectralBand | undefined)[], past?: readonly SpectralPast[]) => kernel(rate, bands, tools, past)
 
 /** Create the node with processorOptions { bands }. Post a new list of bands
  * at any time, true or false to start and stop its readings, or 'close' when

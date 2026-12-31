@@ -382,6 +382,7 @@ export function createClipDeck({ allowFileImport = true } = {}) {
     try {
       await ctx.resume()
       if (revision !== request) return
+      prepare(ctx.sampleRate)
       for (const strip of strips) {
         if (!strip.buffer || strip.buffer.duration <= offset) continue
         voices.set(strip, connect(ctx, strip, strip.buffer))

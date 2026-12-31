@@ -249,6 +249,8 @@ test('a dial that turns fast is not designed at every step, but its last place c
     eq.update(settings)
     await eq.ready
     ctx.currentTime = 1
+    // The first tables were designed in turns too. Their rest is over by now.
+    clock += 1000
     const [mover] = created.filter(node => node.name === dynamicProcessor)
     const sent = () => mover.sent.flatMap(data => data.lanes ? [data.lanes[0][C].hz] : [])
     for (const hz of [1010, 1020, 1030]) eq.update({ ...settings, audioEqCHz: hz })
@@ -257,6 +259,42 @@ test('a dial that turns fast is not designed at every step, but its last place c
     assert.deepEqual(sent(), later)
     eq.disconnect()
     assert.ok(mover.sent.includes('close'))
+  }
+})
+
+test('an edit that is still being designed never comes back once something newer plays', async t => {
+  // Turned up by 24 dB, and before that was designed: bypassed, or undone with
+  // another delay. The boost was once played 64 ms later, 27 dB over the bypass.
+  const names = [...'ABCDEF'], steep = patch => ({ ...base, audioEqEngine: 6, audioEqBypass: 0, ...Object.fromEntries(names.flatMap((name, i) =>
+    Object.entries({ On: 1, Type: 23, Hz: 150 * 2 ** i, Q: 1.43, Gain: 0, Range: -12, Threshold: -50 }).map(([field, v]) => ['audioEq' + name + field, v]))), ...patch })
+  const wait = globalThis.setTimeout
+  let clock = performance.now()
+  // Every look at the clock takes twenty milliseconds, so one band fills a turn.
+  t.mock.method(performance, 'now', () => clock += 20)
+  for (const [i, last] of [{ audioEqBypass: 1 }, { audioEqEngine: 5 }].entries()) {
+    const { ctx, created } = studio(rate, biquad)
+    delete ctx.startRendering
+    const eq = createEqualizer(ctx, 'audio')
+    eq.update(steep())
+    await eq.ready
+    ctx.currentTime = 1
+    const from = created.length, seconds = eq.seconds
+    const loud = steep({ audioEqDGain: 24, audioEqDRange: 3, ...Object.fromEntries(names.map(name => ['audioEq' + name + 'Q', 1.51 + i / 10])) })
+    eq.update(loud)
+    // An insert chain asks this before it skips an update.
+    assert.equal(eq.processing, true)
+    assert.equal(eq.seconds, seconds)
+    eq.update(steep(last))
+    const after = eq.seconds, delays = new Set()
+    assert.notEqual(after, seconds)
+    for (let n = 0; n < 60; n++) {
+      await new Promise(done => wait(done, 5))
+      delays.add(eq.seconds)
+    }
+    assert.deepEqual([...delays], [after])
+    const gains = created.flatMap(node => node.sent).flatMap(data => data.lanes ?? []).flatMap(lane => lane[3] ? [lane[3].range] : [])
+    assert.ok(created.length >= from && !gains.includes(3), 'the boost was played')
+    eq.disconnect()
   }
 })
 

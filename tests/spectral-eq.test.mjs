@@ -361,3 +361,26 @@ test('readings give the largest move of every band', () => {
   assert.ok(loud[0] < -10 && loud[0] >= -24 && Math.abs(loud[1] - db(.25)) < 3 && loud[2] === -40, String(loud))
   assert.equal(Math.abs(still[0]), 0)
 })
+
+test('a cut that becomes a boost does not play its movement as a boost', () => {
+  // The threshold rises above the tone, so the boost has nothing to do. It once
+  // began with all the movement of the cut: 11.6 dB up for 138 ms.
+  const x = sine(rate, 1000, .1), still = tone(x, 1000, rate / 2, rate)
+  const cut = { hz: 1000, q: .7, shape: 'peaking', range: -18, threshold: -60, attack: .001, release: .3 }
+  const boost = { ...cut, range: 18, threshold: -5 }
+  const loudest = y => db(Math.max(...y.slice(rate / 100).map(Math.abs)) / .1)
+  for (const handed of [false, true]) {
+    const old = spectralEQ(rate, [cut]), [before] = render(old, [x])
+    assert.ok(tone(before, 1000, rate / 2, rate) - still < -10)
+    if (!handed) old.update([boost])
+    const next = handed ? spectralEQ(rate, [boost], old.state()) : old
+    // Both carry on in the same tone. A new kernel fills its delay first.
+    const [y] = render(next, [x])
+    assert.ok(loudest(y) < .5, handed + ' ' + loudest(y))
+  }
+  // The same direction is still taken over.
+  const old = spectralEQ(rate, [cut])
+  render(old, [x])
+  assert.ok(Math.max(...spectralEQ(rate, [{ ...cut, range: -12 }], old.state()).state()[0].share) > .3)
+  assert.equal(Math.max(...spectralEQ(rate, [boost], old.state()).state()[0].share), 0)
+})
