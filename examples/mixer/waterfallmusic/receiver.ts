@@ -257,13 +257,14 @@ export class Wf33Receiver extends EventTarget {
       return
     return JSON.stringify([this.input, this.concert, scene.audioWf33, scene.audioRoot, wf33Frame(scene)])
   }
-  /** `version` is the sound version of the song, which decides how it pans. */
-  render(sidechain?: AudioBuffer, scene = this.settings, beforeMixer = false, version?: number) {
+  /** `version` is the sound version of the song, which decides how it pans.
+   * `tail` is how many seconds of release to keep after the pattern. */
+  render(sidechain?: AudioBuffer, scene = this.settings, beforeMixer = false, version?: number, tail = 1.5) {
     const score = this.sequence
     const { volume, expression, expressionChanges, pan, notes } = decodePart(this.input, score.messages())
     const s = scene
     const sixteenth = 15 / score.tempo
-    const length = Math.ceil(((score.seconds + 1.5) * rate) / block) * block
+    const length = Math.ceil(((score.seconds + tail) * rate) / block) * block
     const buffer = new AudioBuffer({ numberOfChannels: 2, sampleRate: rate, length })
     // The scene score never seeds a pattern. An empty or filtered input is silent.
     if (
