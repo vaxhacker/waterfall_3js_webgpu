@@ -913,3 +913,23 @@ test('the Riffle insert edits the host rack through reusable Lit controls, witho
   for (const name of ['music-step-rules','music-step-lane','music-slice-scope'])
     assert.ok(window.customElements.get(name))
 })
+
+test('two panels cannot claim the same modulation target before repaint', t => {
+  const { api, roots, window } = fixture(t)
+  const ids = ['bendbank', 'cascade8']
+  let rack = Object.fromEntries(ids.map(id => [id, api.fresh(id)]))
+  let edits = 0
+  const change = next => { rack = next; edits++ }
+  const menus = roots.map((root, i) => {
+    api.render(api.devicePanel(rack, ids[i], change, { readRack: () => rack }), root)
+    return root.querySelector('select[aria-label="Output 1"]')
+  })
+  for (const menu of menus) {
+    menu.value = 'foreverfalls/pitch'
+    assert.equal(menu.value, 'foreverfalls/pitch')
+    menu.dispatchEvent(new window.Event('change', { bubbles: true }))
+  }
+  assert.equal(edits, 1)
+  assert.equal(api.readRack(rack).bendbank.destinations[0], 'foreverfalls/pitch')
+  assert.equal(rack.cascade8.destinations[0], '')
+})

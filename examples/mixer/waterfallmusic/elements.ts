@@ -91,7 +91,7 @@ export function devicePanel(
 // Bind them to the latest input of this Lit part, never a module-level rack.
 const panel = directive(
   class extends AsyncDirective {
-    private edit!: (update: (current: Slot) => Partial<Slot>) => void
+    private edit!: (update: (current: Slot, rack: Rack) => Partial<Slot> | undefined) => void
     private patch!: (values: Patch) => void
 
     render(rack: Rack, id: Id, change: (next: Rack) => void, transport: PanelTransport) {
@@ -108,7 +108,9 @@ const panel = directive(
         const current = transport.readRack?.() ?? rack
         if (rack[id] && !current[id]) return
         const now = current[id] ?? slot
-        const next = { ...now, ...update(now) }
+        const changes = update(now, current)
+        if (!changes) return
+        const next = { ...now, ...changes }
         // Only the host can change which notes a modulator receives.
         if (mod && 'noteSource' in now.patch)
           next.patch = { ...next.patch, noteSource: now.channel === 0 ? 0 : now.patch.noteSource! }
@@ -178,7 +180,22 @@ const panel = directive(
       ${outputs.map((name, i) => {
         const assign = (key: string) => {
           if (key && (!destinations.has(key) || occupied.has(key) || inactive.has(key))) return
-          this.edit(now => {
+          this.edit((now, current) => {
+            // A second panel can take a destination or close a feedback
+            // path before this menu redraws. Validate against the same
+            // rack that receives the edit.
+            if (key) {
+              const target = destinations.get(key)!
+              for (const [owner, slot] of Object.entries(current))
+                if (owner !== id && slot?.destinations?.includes(key)) return
+              if (feedbackTargets(current, id).has(target.id)) return
+              const receiver = devices[target.id]
+              if (receiver?.active) {
+                const saved = current[target.id]?.patch
+                const values = saved ? readDevicePatch(receiver, saved) : deviceDefaults(receiver)
+                if (!receiver.active(target.dial.key, values)) return
+              }
+            }
             const next = (now.destinations ?? []).map(v => (v === key ? '' : v))
             next[i] = key
             return { destinations: next }
