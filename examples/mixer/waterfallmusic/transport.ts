@@ -117,9 +117,11 @@ function clips(
 }
 // Long enough to avoid a click, too short to hear as a fade.
 const declick = 0.002
-function fadeOut(gain: AudioParam, at: number) {
+/** How long a live edit takes to swap one rendered sound for the next. */
+const crossing = 0.006
+function fadeOut(gain: AudioParam, at: number, length = declick) {
   gain.setValueAtTime(1, at)
-  gain.linearRampToValueAtTime(0, at + declick)
+  gain.linearRampToValueAtTime(0, at + length)
 }
 /** A stopped generator can still be armed. Resolve its first tick before
  * planning any later pages on the export copy. */
@@ -248,9 +250,10 @@ type PartRoute = {
   gate: GainNode
   part: RenderedPart
   update(): void
-  close(): void
+  /** After an edit it crosses to the sound that takes its place. */
+  close(crossed?: boolean): void
 }
-type PlayingParts = { routes: Set<PartRoute>; from: number; last: number; hasRack: boolean }
+type PlayingParts = { routes: Set<PartRoute>; from: number; last: number }
 
 // A channel edit invalidates the score for all receivers. Keep playing a
 // matching render at its original sample position, including its tail.
@@ -282,9 +285,9 @@ function startParts(
   const route = () => {
     for (const path of routes) path.update()
   }
-  const release = () => {
+  const release = (crossed = false) => {
     song.removeEventListener('audio-route', route)
-    for (const path of routes) path.close()
+    for (const path of routes) path.close(crossed)
     routes.clear()
   }
   try {
@@ -292,13 +295,8 @@ function startParts(
     const cut = ring && score.patternTime(stop - origin) > 1e-6
     const tails = ring && !cut ? parts.tails : []
     const keep: PartRoute[] = []
-    // Only rack sessions need to compare the other receivers' buffers.
-    // Include the edit that removes the last active slot.
-    const hasRack = Object.values(song.constellation ?? {}).some(slot => slot?.on)
-    const previous =
-      running?.last === last && (running.hasRack || hasRack) && (!last || running.from === from)
-        ? [...running.routes]
-        : []
+    // An edit changes a few receivers, or only a panel. The others play on.
+    const previous = running?.last === last && (!last || running.from === from) ? [...running.routes] : []
     for (const part of parts.voices) {
       const { source: id, channel, buffer, opening = 0 } = part
       const match = previous.find(
@@ -319,6 +317,10 @@ function startParts(
       voice.loopEnd = voice.loopStart + score.seconds
       const when = Math.max(start, ctx.currentTime)
       const gate = ctx.createGain()
+      if (running && when > start) {
+        gate.gain.setValueAtTime(0, when)
+        gate.gain.linearRampToValueAtTime(1, when + crossing)
+      }
       if (cut) {
         const fade = ctx.createGain()
         fadeOut(fade.gain, stop)
@@ -352,12 +354,17 @@ function startParts(
         gate,
         part,
         update: () => output.move(target()),
-        close() {
-          output.close()
-          for (const source of sources) {
-            source.stop()
-            source.disconnect()
+        close(crossed) {
+          const drop = () => {
+            output.close()
+            for (const source of sources) source.disconnect()
           }
+          const now = ctx.currentTime
+          const end = crossed ? Math.min(stop, now + crossing) : now
+          for (const source of sources) source.stop(end)
+          if (end <= now) return drop()
+          fadeOut(gate.gain, now, end - now)
+          voice.onended = drop
         },
       })
     }
@@ -372,7 +379,6 @@ function startParts(
       routes,
       from,
       last,
-      hasRack,
       muteAt(time?: number) {
         for (const { gate } of routes) {
           gate.gain.cancelScheduledValues(ctx.currentTime)
@@ -565,7 +571,7 @@ export class MusicTransport extends EventTarget {
       const from = Math.max(sequence.lapNumber(start - origin), lap - 1)
       const playing = this.stopVoice
       const refresh = startParts(this.project.audio, ctx, this.renderFrom(from), start, origin, end, playing)
-      playing?.()
+      playing?.(true)
       this.stopVoice = refresh
     }, 32)
   }

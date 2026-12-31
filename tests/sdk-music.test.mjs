@@ -1597,10 +1597,10 @@ test('the first pass opens clean and every later pass carries the tail of the on
     for(const seconds of [1.5,2,3.5]){
       const edited=open(edit)
       await edited.transport.play()
-      // An unrelated track changes, so the sound must carry on as it was.
+      // An unrelated track changes, so the same sources play on.
       edited.project.sequence.setTrack(9,{transpose:1})
       edited.at(seconds)
-      assert.equal(edited.context.sources.length,4)
+      assert.equal(edited.context.sources.length,2)
       assert.equal(furthest(edited.hear(6),song),0,id+' survives an edit at '+seconds+' s')
     }
   }
