@@ -69,6 +69,7 @@ class Clock {
     }
   }
   createStereoPanner() { return { ...this.createGain(), pan: this.createGain().gain } }
+  createWaveShaper() { return this.createGain() }
   inputs = new Map()
   input(bus) {
     if (!this.inputs.has(bus)) this.inputs.set(bus, { bus })
