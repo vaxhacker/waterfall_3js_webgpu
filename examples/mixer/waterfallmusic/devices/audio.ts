@@ -251,7 +251,7 @@ export function renderDevices(
     if (!processors.length) continue
     // An effect on a recording or a receiver hears the whole cycle.
     const fed = parts.some(item => item.channel === channel)
-    const whole = sequence.score(channel)
+    const { first, ...whole } = sequence.score(channel)
     const score = fed ? whole : ownScore(whole, sequence.patternBars, chain)
     const rounds = (whole.bars ?? 1) / (score.bars ?? 1)
     const seconds = sequence.seconds / rounds
@@ -332,7 +332,8 @@ export function renderDevices(
       }
       const both = seam > 0 || (cyclic && !!d.rings)
       if (both) ringing.add('Synth')
-      const slot = channel + '/' + id
+      // The first pass can have notes of its own. Keep both, so that a mix edit reuses both.
+      const slot = channel + '/' + id + (first ? '/first' : '')
       const key = JSON.stringify([params, score, frame.root, cyclic])
       let dry = cache.get(slot)
       if (dry?.key !== key) {

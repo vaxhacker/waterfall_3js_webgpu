@@ -188,7 +188,18 @@ function barScore(score: Score, index: number, count = 1): Score {
   const start = index * bar
   const within = <T extends { at: number }>(events: readonly T[]) =>
     events.filter(e => e.at >= start && e.at < start + length).map(e => ({ ...e, at: e.at - start }))
-  return { ...score, length, bars: count, notes: within(score.notes), controls: within(score.controls) }
+  const { first, ...rest } = score
+  const held = score.notes.filter(e => e.at < start && e.at + e.length > start + 1e-9)
+  return {
+    ...rest,
+    // Only the first bars of all have nothing before them.
+    ...(first && !index ? { first } : {}),
+    ...(held.length ? { held: held.map(e => ({ ...e, at: e.at - start })) } : {}),
+    length,
+    bars: count,
+    notes: within(score.notes),
+    controls: within(score.controls),
+  }
 }
 
 /** Show the same pattern the processor is reading, including the active bar's inputs. */
@@ -241,7 +252,8 @@ function processSpan(d: Device, patch: Patch, score: Score, end: number): Score 
     for (let i = 0; i < bars; i += span) {
       const slice = barScore(score, i, Math.min(span, bars - i))
       const start = (i * score.length) / bars
-      const bar = processSpan(d, patch, slice, d.kind === 'transform' ? end - start : slice.length)
+      const until = d.kind === 'transform' ? end - start : slice.length
+      const bar = processSpan(d, patch, { ...slice, until }, until)
       for (const hit of bar.notes) notes.push({ ...hit, at: start + hit.at })
       for (const c of bar.controls) controls.push({ ...c, at: start + c.at })
     }

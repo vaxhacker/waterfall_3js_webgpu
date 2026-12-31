@@ -12,6 +12,9 @@ export interface Dial {
   choices?: string[]
   /** Stored state that the instrument face normally edits directly. */
   advanced?: boolean
+  /** Leave the control out while the patch does not use it, such as a grain
+   * length in a mode that sets its own. Its value stays. Always shown if omitted. */
+  shown?: (patch: Patch) => boolean
   /** Newer than 1.28. A song leaves it out at `value`, which means the sound of
    * before. So older songs open, and stay as they are when saved again. */
   added?: true
@@ -75,6 +78,14 @@ export interface Score {
   controls: readonly Control[]
   /** A cycle can repeat its pattern over several bars. One if omitted. */
   bars?: number
+  /** Nothing has played before this pass. What a device moves from the end of
+   * its run to the start belongs in the later passes only. See Device.wraps. */
+  first?: true
+  /** How far a note may sound, when a device reads some bars out of a longer
+   * score. In sixteenths from the start of this score, which is over if omitted. */
+  until?: number
+  /** Notes from before these bars that still sound. `at` is negative. */
+  held?: readonly Hit[]
 }
 /** A device handles 512 notes and 1024 controls a bar. A longer cycle gets the
  * same room in every bar, so its last bars never go silent. */
@@ -158,6 +169,10 @@ export interface Device {
    * as long, so every voice, filter and echo carries over. Zero starts each
    * pass from silence. */
   carries?: (patch: Patch) => number
+  /** The process moves something from the end of its run to the start, such as an
+   * echo that is due after the loop point. The host then plays the first pass
+   * from a score of its own, marked `first`. */
+  wraps?: (patch: Patch) => boolean
   /** Seconds until a run has all its sound, such as the longest delay before a
    * first echo. When a pass is shorter, the host plays more of them unheard and
    * repeats a later one. Only for a device that carries its sound over the loop. */

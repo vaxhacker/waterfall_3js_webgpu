@@ -78,8 +78,10 @@ function drawPanel(
   const program = programs.findIndex(p =>
     d.dials.every(f => f.key === d.viewKey || p[f.key] === patch[f.key]),
   )
+  const shown = (advanced: boolean) =>
+    d.dials.filter(field => !!field.advanced === advanced && (field.shown?.(patch) ?? true))
   const buildControls = (advanced: boolean) => {
-    const fields = d.dials.filter(field => !!field.advanced === advanced)
+    const fields = shown(advanced)
     if (!fields.length) return null
     return html`<div class="deviceControls" ?data-advanced=${advanced}>${fields.map(field => {
       const value = patch[field.key]!
@@ -121,7 +123,7 @@ function drawPanel(
     })}</div>`
   }
   const controls = (advanced: boolean) =>
-    guard([d, owner, n, ...d.dials.filter(f => !!f.advanced === advanced).map(f => patch[f.key])], () =>
+    guard([d, owner, n, ...shown(advanced).flatMap(f => [f.key, patch[f.key]])], () =>
       buildControls(advanced),
     )
   // A device keeps the same view when moved, reordered or recalled.

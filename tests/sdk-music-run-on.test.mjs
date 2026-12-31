@@ -72,7 +72,26 @@ const late = {
     for (const side of [frame.left, frame.right]) side.fill(0, 0, 5 * rate)
   },
 }
-for (const d of [drone, echo, late]) deviceBank.set(d.id, d)
+// Repeats each note four steps later, also over the loop point, and lets it ring as long as it may.
+const canon = {
+  ...base,
+  id: 'test-canon',
+  kind: 'transform',
+  cycle: bars,
+  wraps: p => p.repeats > 0,
+  process(p, score) {
+    canon.seen.push({ first: score.first, until: score.until, held: score.held?.map(h => [h.at, h.note]), bars: score.bars })
+    const notes = [...score.notes]
+    for (const hit of score.notes) {
+      const due = hit.at + 4
+      if (due < score.length) notes.push({ ...hit, at: due })
+      else if (p.repeats && !score.first) notes.push({ ...hit, at: due - score.length })
+    }
+    return { notes }
+  },
+  seen: [],
+}
+for (const d of [drone, echo, late, canon]) deviceBank.set(d.id, d)
 const songWith = (order, patches) => {
   const song = new MusicProject()
   song.sequence.setChain(1, { ...song.sequence.chain(1), order, patches })
@@ -320,4 +339,33 @@ test('a song leaves out the newer controls of a Constellation device while they 
 
   sound(1)
   assert.equal(JSON.parse(documents.save()).constellation.windover.patch.quantize, 1)
+})
+
+test('what a device moves over the loop point is missing from the first pass only', () => {
+  const s = new StepSequence()
+  const starts = () => s.laps(() => s.messages().filter(e => e.bytes[0] === 0x90).map(e => Math.round(e.seconds * 8)))
+  s.setStep(1, 15, { velocity: 100 })
+  s.setChain(1, { ...s.chain(1), order: ['test-canon'], patches: { 'test-canon': { repeats: 0 } } })
+  assert.deepEqual(starts(), [[14]], 'an older setting has one pass, as before')
+  s.editChain(1, { configure: 'test-canon', patch: { repeats: 1 } })
+  assert.deepEqual(starts(), [[14], [2, 14]])
+  // Playback that joins later has the echo right away.
+  assert.deepEqual(s.laps(() => s.score(1).notes.length, 3), [2])
+  s.editChain(1, { bypass: 'test-canon', off: true })
+  assert.deepEqual(starts(), [[14]])
+})
+
+test('a device that reads bar by bar knows what still sounds and for how long', () => {
+  const s = new StepSequence()
+  // Another track makes the song two bars long. One note is held from step 13 into the second bar.
+  s.setStep(9, 1, { velocity: 100, bar: 2 })
+  s.setRouting(1, { take: { length: 32, active: true, notes: [{ at: 12, length: 10, note: 64, velocity: 90 }] } })
+  s.setChain(1, { ...s.chain(1), order: ['test-canon'], patches: { 'test-canon': { repeats: 0 } } })
+  canon.seen.length = 0
+  const { notes } = s.score(1)
+  assert.deepEqual(canon.seen, [
+    { first: undefined, until: 32, held: undefined, bars: 1 },
+    { first: undefined, until: 16, held: [[-4, 64]], bars: 1 },
+  ])
+  assert.deepEqual(notes.map(h => [h.at, h.length]), [[12, 10]])
 })
