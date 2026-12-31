@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  ChainLevels, MusicProject, addDevice, addableDevices, catalog, deviceNames, devicesOn, laneOf, noteSources, ownSound, placeExists, placeLabel, silence, stripOf,
+  ChainLevels, MusicProject, addDevice, effectCount, addableDevices, catalog, deviceNames, devicesOn, laneOf, noteSources, ownSound, placeExists, placeLabel, silence, stripOf,
   trackDevices,
 } from './midi/workstation.mjs'
 
@@ -154,4 +154,19 @@ test('a chain belongs to a MIDI track or to an audio strip', t => {
   assert.deepEqual(devicesOn(project, 1).map(d => d.uid), trackDevices(project, 1).map(d => d.uid))
   project.routeAudio(1, 'off')
   assert.equal(stripOf(project, { channel: 1 }), undefined)
+})
+
+test('the FX number of a track counts the effects in its chain and on its audio strip', () => {
+  const project = new MusicProject()
+  project.addMidiTrack()
+  addDevice(project, 1, 'chain:pitch')
+  addDevice(project, 1, 'wf33')
+  assert.equal(effectCount(project, 1), 0, 'A note tool and an instrument are no effects')
+  addDevice(project, 1, 'strip:Reverb')
+  addDevice(project, 1, 'strip:Avenue')
+  assert.equal(effectCount(project, 1), 2)
+  addDevice(project, 1, 'chain:cabinet')
+  assert.equal(effectCount(project, 1), 3)
+  devicesOn(project, 1).find(d => d.uid.endsWith(':Reverb')).remove()
+  assert.equal(effectCount(project, 1), 2)
 })

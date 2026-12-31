@@ -146,6 +146,29 @@ test('digits after an arrow key replace the number, and Escape stays inside it',
   assert.equal(field.value, '120')
 })
 
+test('a click on a highlighted number keeps the highlight, and it can still be dragged', async t => {
+  const tab = page(t)
+  const number = await tab.mount('drag-number', tempo)
+  const events = tab.heard(number, 'number-change')
+  const field = number.shadowRoot.querySelector('input'), label = number.shadowRoot.querySelector('label')
+  const { pointer } = hand(tab, label)
+  // The browser drops the highlight on every press that nobody has prevented.
+  let left = 0
+  number.shadowRoot.addEventListener('pointerdown', e => { if (!e.defaultPrevented) left++ })
+  field.focus()
+  pointer('pointerdown', 100, 100)
+  pointer('pointerup', 100, 100)
+  assert.deepEqual([left, field.selectionStart, field.selectionEnd], [0, 0, 3])
+  pointer('pointerdown', 100, 100)
+  pointer('pointermove', 100, 91)
+  pointer('pointerup', 100, 91)
+  assert.deepEqual([left, events], [0, [['change', 123]]])
+  // Between typed digits the cursor goes where the click is.
+  hand(tab, field).type('98')
+  pointer('pointerdown', 100, 100)
+  assert.equal(left, 1)
+})
+
 test('a turn of the wheel ends by itself, so a new tempo is heard without leaving the number', async t => {
   const tab = page(t)
   const number = await tab.mount('drag-number', tempo)

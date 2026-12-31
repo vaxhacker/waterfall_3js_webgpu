@@ -27,6 +27,7 @@ import { StripFocus } from '@waterfallmusic/sdk/strip-focus'
 import { takeEditor } from '@waterfallmusic/sdk/take-editor'
 import { type MusicTrackChain, undoDeviceButton } from '@waterfallmusic/sdk/track-chain'
 import type { DeviceContext } from '@waterfallmusic/sdk/track-device-view'
+import { effectCount } from '@waterfallmusic/sdk/track-devices'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
@@ -203,7 +204,7 @@ export class MidiChannelMixer extends SequencePanel {
           this.renderRoot.querySelector('.rack')?.scrollIntoView({ block: 'nearest' }),
         )
       }}>
-      <button class="number" aria-pressed=${active} aria-label=${'Select ' + name(n)} @click=${() => this.select(n)}>${digits(n)}<small>FX ${chain.order.length}</small></button>
+      <button class="number" aria-pressed=${active} aria-label=${'Select ' + name(n)} @click=${() => this.select(n)}>${digits(n)}<small>FX ${project ? effectCount(project, n) : chain.order.length}</small></button>
       <mixer-channel-name kind="MIDI" .channel=${n} .value=${this.sequence.channelName(n)} .fallback=${this.titles?.get(n)}
         @channel-name-change=${(e: CustomEvent<ChannelRename>) => this.sequence.renameChannel(n, e.detail.name)}></mixer-channel-name>
       ${project ? this.inputControls(project, n, feed) : nothing}

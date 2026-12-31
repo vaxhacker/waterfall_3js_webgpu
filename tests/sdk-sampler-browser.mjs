@@ -56,7 +56,8 @@ async function checkInstrument(page) {
     s.setStep(10, 1, { velocity: 64 })
     bank.edit(1, { level: 50 })
     s.setChannel(10, { pan: 0, volume: 90, expression: 50 })
-    pcm(0, [0.5 * 0.5 * 64 * 90 * 50 / (127 ** 3)], 'Velocity, pad level, volume and expression')
+    // Hard left puts both sides of the take on the left, as the strips do. A mono take is the same on both.
+    pcm(0, [2 * 0.5 * 0.5 * 64 * 90 * 50 / (127 ** 3)], 'Velocity, pad level, volume and expression')
     pcm(1, [0, 0], 'Left pan')
     s.setChannel(10, { pan: 127 })
     pcm(0, [0, 0], 'Right pan')

@@ -101,7 +101,7 @@ async function roundTrip(page) {
   })
   const data = JSON.parse(result.portable)
   assert.deepEqual(Object.keys(data).sort(), [
-    'audioTo', 'chains', 'channels', 'clipOutputs', 'concertA', 'format', 'inputs', 'legacySources', 'length', 'loop', 'routing', 'samplerChannel', 'settings', 'tempo', 'trackLayout', 'tracks', 'version',
+    'audioTo', 'chains', 'channels', 'clipOutputs', 'concertA', 'format', 'inputs', 'legacySources', 'length', 'loop', 'routing', 'samplerChannel', 'sendModes', 'settings', 'tempo', 'trackLayout', 'tracks', 'version',
   ])
   assert.equal(data.chains.length, 16)
   assert.equal(data.audioTo.length, 16)
