@@ -135,6 +135,7 @@ async function everyFace() {
   const faces = {
     'px': 'midi-step-editor', 'generator:millrace': 'music-generator', 'chain:glassfin': '[data-model="glassfin"]',
     'wf33': 'wf33-studio', 'sampler': 'midi-sampler', 'constellation:cascade8': '[data-device="cascade8"] .face > *',
+    'studio:panford': 'pan-ford-studio', 'strip:Glue': 'master-compressor', 'strip:AUDIOWARMER': 'audiowarmer-device',
     'strip:EQ': 'eq-studio', 'strip:Reverb': 'reverb-device', 'strip:EQ+': 'vintage-panel[inline]',
   }
   for (const [key, face] of Object.entries(faces)) {
@@ -392,24 +393,46 @@ async function oneWaveCursor() {
   await wave.locator('[data-mode="0"]').click()
   await button(wave, 'Fit to tempo').click()
   assert.equal(await wave.getByLabel('Source BPM', { exact: true }).inputValue(), '120')
-  await tab.evaluate(() => window.waterfallMusic.transport.play())
-  const positions = await wave.evaluate(async face => {
-    const values = new Set()
-    const started = performance.now()
-    while (values.size < 3 && performance.now() - started < 5000) {
-      await new Promise(done => requestAnimationFrame(done))
-      const pane = face.shadowRoot.querySelector('[data-playing]')
-      if (!pane) continue
-      for (const key of ['--ow-head', '--wt-source', '--wt-output'])
-        if (!Number.isFinite(parseFloat(pane.style.getPropertyValue(key)))) throw Error(key)
-      values.add(pane.style.getPropertyValue('--ow-head'))
-    }
-    return values.size
-  })
-  assert.ok(positions >= 3, 'the playhead follows the running transport after Fit to tempo')
-  await tab.evaluate(() => window.waterfallMusic.transport.stop())
-  await wave.locator('[data-playing]').waitFor({ state: 'detached' })
-  assert.ok(await wave.isVisible())
+  const play = async () => {
+    await tab.evaluate(() => window.waterfallMusic.transport.play())
+    const positions = await wave.evaluate(async face => {
+      const values = new Set()
+      const started = performance.now()
+      while (values.size < 3 && performance.now() - started < 5000) {
+        await new Promise(done => requestAnimationFrame(done))
+        const pane = face.shadowRoot.querySelector('[data-playing]')
+        if (!pane) continue
+        for (const key of ['--ow-head', '--wt-source', '--wt-output'])
+          if (!Number.isFinite(parseFloat(pane.style.getPropertyValue(key)))) throw Error(key)
+        values.add(pane.style.getPropertyValue('--ow-head'))
+      }
+      return values.size
+    })
+    assert.ok(positions >= 3, 'the playhead follows the running transport after Fit to tempo')
+    await tab.evaluate(() => window.waterfallMusic.transport.stop())
+    await wave.locator('[data-playing]').waitFor({ state: 'detached' })
+    assert.ok(await wave.isVisible())
+  }
+  await play()
+  await add('chain:pitch')
+  const expand = button(row('onewave'), 'Expand One Wave')
+  if (await expand.isVisible()) await expand.click()
+  for (const [order, bypassed, note] of [
+    [['onewave', 'pitch'], [], 60],
+    [['pitch', 'onewave'], [], 60],
+    [['onewave', 'pitch'], ['pitch'], 48],
+  ]) {
+    const key = await tab.evaluate(({ order, bypassed }) => {
+      const { sequence } = window.waterfallMusic
+      const chain = sequence.chain(1)
+      chain.values.semitones = 12
+      sequence.setChain(1, { ...chain, order, bypassed })
+      return sequence.score(1).notes[0].note
+    }, { order, bypassed })
+    assert.equal(key, note)
+    await settle(tab)
+    await play()
+  }
   await tab.context().close()
 }
 
