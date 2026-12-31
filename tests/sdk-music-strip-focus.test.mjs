@@ -67,7 +67,9 @@ function mixer(t, count = 4) {
     return event
   }
   const stops = () => strips().map(s => [...s.children].filter(el => !el.hasAttribute('tabindex') && !el.disabled).length)
-  const select = n => strips().forEach((s, i) => s.toggleAttribute('data-selected', i === n - 1))
+  const select = n => {
+    for (const [i, s] of strips().entries()) s.toggleAttribute('data-selected', i === n - 1)
+  }
   return { window, document, root, strips, find, number, press, stops, update, passed, select }
 }
 

@@ -11,6 +11,7 @@ import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 
 interface View {
   place: ChainPlace
+  owner: string
   readonly deviceId?: number
   /** Undefined for a whole chain. */
   uid: string | undefined
@@ -71,6 +72,10 @@ export class DeviceWindows extends EventTarget {
   private readonly prune = () => {
     const { project } = this.transport
     for (const [id, view] of [...this.views]) {
+      if (view.owner !== project.trackId(view.place)) {
+        this.shell.desktop.close(id)
+        continue
+      }
       if (view.deviceId !== undefined) {
         const row = project.placements.placed.find(d => d.id === view.deviceId)
         if (!row || !view.uid?.endsWith(':' + row.key)) {
@@ -79,6 +84,7 @@ export class DeviceWindows extends EventTarget {
         }
         if (row.track !== view.place) {
           view.place = row.track
+          view.owner = project.trackId(row.track)
           view.uid = row.track + ':' + row.key
           this.dispatchEvent(new Event('change'))
         }
@@ -159,7 +165,13 @@ export class DeviceWindows extends EventTarget {
     const entry = device?.entry
     const name = entry?.title ?? 'Device chain'
     const chain = createRef<MusicTrackChain>()
-    const view: View = { place, uid, chain, ...(device?.id && device.id > 0 ? { deviceId: device.id } : {}) }
+    const view: View = {
+      place,
+      owner: project.trackId(place),
+      uid,
+      chain,
+      ...(device?.id && device.id > 0 ? { deviceId: device.id } : {}),
+    }
     this.views.set(id, view)
     this.shell.desktop.present({
       id,

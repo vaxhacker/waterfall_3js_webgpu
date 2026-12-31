@@ -28,6 +28,7 @@ import {
   type ChannelRename,
   channelArm,
   type MonitorMode,
+  firstTrack,
   trackControls,
 } from '@waterfallsim/studio/ui/channel-controls'
 import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
@@ -107,11 +108,11 @@ export class MidiChannelMixer extends SequencePanel {
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
     this.titles = this.transport && channelTitles(this.transport.project)
-    if (changed.has('output')) {
+    if (this.isConnected && changed.has('output')) {
       changed.get('output')?.removeEventListener('change', this.refreshOutput)
       this.output?.addEventListener('change', this.refreshOutput)
     }
-    if (changed.has('transport')) {
+    if (this.isConnected && changed.has('transport')) {
       changed.get('transport')?.project.removeEventListener('change', this.refreshOutput)
       changed.get('transport')?.project.removeEventListener('audio-name', this.refreshOutput)
       changed.get('transport')?.project.removeEventListener('tracks', this.refreshOutput)
@@ -245,6 +246,13 @@ export class MidiChannelMixer extends SequencePanel {
   // Future hardware input belongs in MIDI From as a port, followed by
   // its channel chooser. Gate incoming events through the same monitor
   // and arm state. Never request device permission while drawing a strip.
+  private async addTrack(project: MusicProject) {
+    const id = project.addMidiTrack()
+    await this.updateComplete
+    this.renderRoot
+      .querySelectorAll('.strip')
+      [this.channels.indexOf(id)]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
   private inputControls(project: MusicProject, n: number, feed?: MidiFeed) {
     const label = name(n)
     return html`${midiInput(project, n, label, action => this.editRoute(action), this.readings)}
@@ -334,13 +342,7 @@ export class MidiChannelMixer extends SequencePanel {
                 this.channels.length,
                 channelNumbers.length,
                 this.channels.length ? this.heading(n) : undefined,
-                async () => {
-                  const id = project.addMidiTrack()
-                  await this.updateComplete
-                  this.renderRoot
-                    .querySelectorAll('.strip')
-                    [this.channels.indexOf(id)]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-                },
+                () => this.addTrack(project),
                 () => project.removeMidiTrack(n),
                 {
                   label: project.removedTrack,
@@ -378,10 +380,12 @@ export class MidiChannelMixer extends SequencePanel {
         this.channels.length
           ? html`<div role="grid" aria-label="MIDI tracks"><div class="strips" role="row">${repeat(
               this.channels,
-              i => i,
+              i => i + '/' + project?.trackId(i),
               i => this.strip(i),
             )}</div></div>`
-          : html`<div class="empty"><span>No MIDI tracks · Use + to add a track.</span></div>`
+          : project
+            ? firstTrack('MIDI', () => this.addTrack(project))
+            : nothing
       }</main>
       ${
         project && this.channels.length

@@ -169,6 +169,7 @@ button:enabled:hover { border-color: var(--aqua); }
   background: var(--mixer-bay-label, #25231fdb);
 }
 .empty strong { font-size: 15px; color: #fff2db; }
+.empty .first { min-height: 44px; padding: 8px 22px; font: bold 15px/1.3 Arial, sans-serif; }
 @container (width >= 340px) { .console { --count: 3; } }
 @container (width >= 456px) { .console { --count: 4; } }
 @container (width >= 566px) { .console { --count: 5; } }

@@ -86,8 +86,9 @@ function anything(values: unknown): Values {
 const pick = (values: Values, wanted: (key: string) => boolean): Values =>
   Object.fromEntries(Object.entries(values).filter(([key]) => wanted(key)))
 
+const musicKey = (device: string) => 'waterfallmusic.presets.v1.' + device
 function musicBank(device: string, check: Shape['check']): UserBank {
-  const key = 'waterfallmusic.presets.v1.' + device
+  const key = musicKey(device)
   const library = storedPresets<Values>({ key, nameLimit, decode: data => check(anything(data)) })
   return {
     key,
@@ -170,6 +171,12 @@ function stripShape(name: RackEffect, fields: readonly string[], bus: TrackId): 
   }
 }
 
+/** The bank that a device shares with an app of WaterfallSim, if it has one. */
+const appBank = (key: string) => libraries.get((key.startsWith('studio:') ? key.slice(7) : key) as AppId)
+let equalizers: AppPresetLibrary | undefined
+/** The file behind "My EQs". */
+const eqBank = () => (equalizers ??= new AppPresetLibrary('mixer', undefined, { id: 'EQ', keys: eqFields }))
+
 function shapeFor({ entry, settings, bus = channelIds[0]! }: TrackDevice): Shape {
   const [bank, id = ''] = entry.key.split(/:(.*)/s)
   const fields = Object.keys(settings!.read())
@@ -194,11 +201,10 @@ function shapeFor({ entry, settings, bus = channelIds[0]! }: TrackDevice): Shape
     if (entry.key === avenue.key) return music({ check: avenuePreset })
     const shape = stripShape(id as RackEffect, fields, bus)
     if (id !== 'EQ') return music(shape)
-    // The file behind "My EQs".
-    return { ...shape, user: sharedBank(new AppPresetLibrary('mixer', undefined, { id, keys: eqFields })) }
+    return { ...shape, user: sharedBank(eqBank()) }
   }
   // The sound windows of Studio, which WaterfallSim opens as apps.
-  const app = libraries.get((bank === 'studio' ? id : entry.key) as AppId)
+  const app = appBank(entry.key)
   if (app && fields.some(key => app.keys.has(key)))
     return { check: values => pick(anything(values), key => fields.includes(key)), user: sharedBank(app) }
   return music({ check: anything })
@@ -273,7 +279,7 @@ export function forgetPrograms(device: TrackDevice) {
 export function programSource(device: TrackDevice): ProgramSource | undefined {
   const { settings } = device
   // A placement can move while its selected program is still being edited.
-  const uid = device.programKey ?? device.uid
+  const uid = device.programKey ?? device.uid + '#' + (device.id ?? '')
   if (!settings) return
   const shape = shapeOf(device)
   const { skip, check, user } = shape
@@ -438,6 +444,36 @@ export function programsFor(place: ChainPlace, key: string): readonly Program[] 
     sources.set(name, device && programSource(device))
   }
   return sources.get(name)?.list() ?? []
+}
+
+/** Anything a person has saved for a device, in any of the files it may be in. */
+function hasOwnPrograms(key: string) {
+  const files = [musicKey(key), key === 'strip:EQ' ? eqBank().storageKey : appBank(key)?.storageKey]
+  try {
+    return files.some(file => file !== undefined && (localStorage.getItem(file) ?? '[]') !== '[]')
+  } catch {
+    // Blocked storage leaves the Factory bank.
+    return false
+  }
+}
+const named = new Map<string, readonly Program[]>()
+/** The same presets as programsFor(), for a search over all devices at once.
+ * programsFor() has to build a device to read its bank, which took seconds for
+ * 230 of them. The names and tags of the Factory presets are in a table, so
+ * only a device with presets of a person's own is built. The order can differ. */
+export function programNames(place: ChainPlace, key: string): readonly Program[] {
+  const holder = key.split(':', 2).join(':')
+  const tags = presetTags(holder)
+  if (!tags.size || hasOwnPrograms(holder)) return programsFor(place, key)
+  const known = named.get(holder)
+  if (known) return known
+  const list = Object.freeze(
+    [...tags].map(([name, tags]) =>
+      Object.freeze({ id: 'factory:' + name, name, bank: 'Factory' as const, tags }),
+    ),
+  )
+  named.set(holder, list)
+  return list
 }
 
 /** Load the next program in either direction. The list goes around. */

@@ -285,6 +285,10 @@ export function createWorkstation(
             ] as const
           }),
         )
+        const addAudioTrack = () => {
+          const id = project.addAudioTrack()
+          void sound.value?.selectSource(id)
+        }
         return html`<sound-mixer style=${bay} ${ref(sound)} externalTransport .stripRack=${stripRack} .haptics=${!!project.audio.haptics} .audioStrips=${strips}
          .stripOwner=${(id: ChannelId) => (isReturn(id) || strips.has(id) ? project.trackId(id) : undefined)}
         .trackActions=${(track: string) => {
@@ -294,10 +298,7 @@ export function createWorkstation(
             strips.size,
             audioTrackLimit,
             bus && project.audioLabel(bus),
-            () => {
-              const id = project.addAudioTrack()
-              void sound.value?.selectSource(id)
-            },
+            addAudioTrack,
             () => {
               if (bus) project.removeAudioTrack(bus)
             },
@@ -307,7 +308,7 @@ export function createWorkstation(
               run: () => project.undoRemoveTrack(),
             },
           )
-        }} .channelNames=${project.audioNames}
+        }} .channelNames=${project.audioNames} @add-track=${addAudioTrack}
         @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
         .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}>
           <music-audio-print slot="audio-print" .transport=${transport} .save=${save}></music-audio-print>

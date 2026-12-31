@@ -15,6 +15,7 @@ import type { CameraRig } from '@waterfallsim/studio/scene/camera'
 import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
 import type { VideoFeed } from '@waterfallsim/studio/graphics/video-monitor'
 import { emit } from '@waterfallsim/studio/ui/events'
+import { firstTrack } from '@waterfallsim/studio/ui/channel-controls'
 import type { Field } from '@waterfallsim/studio/ui/fields'
 import { PinController } from '@waterfallsim/studio/ui/pins'
 import { settingLabel } from '@waterfallsim/studio/ui/catalog'
@@ -594,8 +595,8 @@ export class SoundMixer extends AudioPanel {
         @focus-mix=${(e:CustomEvent<Parameter>)=>{this.mapping=e.detail}}>
         <div class="channels">
           <div class="generators">
-            ${repeat(sources, id => id, id => this.strip(id, sourceIndex.get(id)))}
-            ${this.audioStrips?.size === 0 ? html`<div class="empty"><strong>No audio tracks</strong><span>Use + to add a track.</span></div>` : nothing}
+            ${repeat(sources, id => id, id => keyed(this.stripOwner?.(id), this.strip(id, sourceIndex.get(id))))}
+            ${this.audioStrips?.size === 0 ? firstTrack('audio', () => emit(this, 'add-track')) : nothing}
             ${empty ? html`<div class="empty">
               <strong>No active sources</strong><span>Choose All to see every source.</span>
             </div>` : nothing}
