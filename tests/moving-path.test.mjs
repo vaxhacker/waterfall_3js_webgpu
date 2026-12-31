@@ -474,58 +474,46 @@ test('a deep narrow cut in the bass has built up before it takes over', async ()
   }
 })
 
-test('in Classic a narrow notch stays closed while another filter turns', async () => {
-  // Next to any moving band every edit began a new path. Its empty notch let
-  // the note through until it had built up, 14 dB below the sound itself.
-  const settings = {
-    ...outputEQDefaults, audioEqEngine: 0, audioEqCHz: 50, audioEqCQ: 16, audioEqCType: notch,
-    audioEqDRange: -3, audioEqDThreshold: 0, audioEqFGain: 1,
+test('turning a Range leaves the filters of the other bands alone', async () => {
+  // A new path starts with an empty notch. That let the note through until it
+  // had built up, 14 dB below the sound itself.
+  for (const engine of [0, 1, 5]) {
+    const settings = {
+      ...outputEQDefaults, audioEqEngine: engine, audioEqCHz: 50, audioEqCQ: 16, audioEqCType: notch,
+      audioEqDRange: -3, audioEqDThreshold: 0, audioEqDGain: 1, audioEqERange: -3, audioEqEThreshold: 0,
+    }
+    const { eq, hear } = await opened(settings), x = sine(1.28, .25, 50)
+    hear([x, x])
+    // To another Range, to none and back.
+    for (const audioEqDRange of [-2.9, 0, -3]) {
+      eq.update({ ...settings, audioEqDRange })
+      const [out] = hear([x.subarray(0, 19200), x.subarray(0, 19200)])
+      assert.ok(Math.max(...out.map(Math.abs)) < .0003, [engine, audioEqDRange, Math.max(...out.map(Math.abs))].join(' '))
+    }
+    eq.disconnect()
   }
-  const { eq, hear } = await opened(settings), x = sine(1.28, .25, 50)
-  hear([x, x])
-  // Then the moving band itself, and both at once.
-  for (const edit of [{ audioEqFGain: 2 }, { audioEqFGain: 2, audioEqDRange: -2.9 }, { audioEqFGain: 1, audioEqDRange: -3 }]) {
-    eq.update({ ...settings, ...edit })
-    const [out] = hear([x.subarray(0, 19200), x.subarray(0, 19200)])
-    assert.ok(Math.max(...out.map(Math.abs)) < .0003, JSON.stringify(edit) + Math.max(...out.map(Math.abs)))
-  }
-  eq.disconnect()
 })
 
-test('in Classic the filter at rest never glides away from its moving band', async () => {
-  // A band that takes the place of another in the row of filters, and one that
-  // begins to move on its way back. Either way the glide of Web Audio was still
-  // up while the movement was, and the sound up to 23 dB too loud.
-  const c = { audioEqEngine: 0, audioEqCHz: 1000, audioEqCQ: 4, audioEqCGain: -24, audioEqCThreshold: -90, audioEqCAttack: 0 }
-  /** For each step whether it made new filters for the sound to fade to. The others glide. */
-  const replaced = async (first, ...steps) => {
-    const { ctx, eq, hear } = await opened({ ...outputEQDefaults, ...c, ...first }), x = sine(.1, .1, 1000), make = ctx.createBiquadFilter
-    let made = 0
-    ctx.createBiquadFilter = () => { made++; return make() }
+test('next to a moving band no filter of Classic glides', async () => {
+  // The glide of Web Audio starts later and goes on longer than a movement. A
+  // band that opened, or took the place of another, was up to 23 dB too loud.
+  const c = { audioEqEngine: 0, audioEqCHz: 1000, audioEqCQ: 4, audioEqCGain: 24, audioEqDHz: 1100, audioEqDThreshold: -90, audioEqDAttack: 0 }
+  const settings = { ...outputEQDefaults, ...c, audioEqDRange: .1 }
+  const { ctx, eq, hear } = await opened(settings), x = sine(.1, .1, 1000), make = ctx.createBiquadFilter
+  let made = 0
+  ctx.createBiquadFilter = () => { made++; return make() }
+  hear([x, x])
+  const turned = patch => {
+    made = 0
+    eq.update({ ...settings, ...patch })
     hear([x, x])
-    const answers = steps.map(step => {
-      made = 0
-      eq.update({ ...outputEQDefaults, ...c, ...step })
-      hear([x, x])
-      return made > 0
-    })
-    eq.disconnect()
-    return answers
+    return made > 0
   }
-  const out = { audioEqCRange: 24 }, d = { audioEqDRange: -3, audioEqDThreshold: 0 }
-  assert.deepEqual(await replaced({ ...out, audioEqBGain: 2 }, { ...out, audioEqDGain: 2 }), [true])
-  assert.deepEqual(await replaced(d, { ...d, audioEqCGain: 24 }, { ...d, ...out }), [false, true])
-  // A band that opens while its neighbour still has to make room, 14 dB too loud.
-  const near = { audioEqCGain: 24, audioEqDHz: 1100, audioEqDThreshold: -90, audioEqDAttack: 0, audioEqDRange: .1 }
-  const room = { ...near, audioEqCGain: 1 }
-  assert.deepEqual(await replaced(near, { ...room, audioEqDRange: 24 }), [true])
-  assert.deepEqual(await replaced(near, room, { ...room, audioEqDRange: 24 }), [false, false], 'after .1 s it has')
-  assert.deepEqual(await replaced(near, { ...near, audioEqCHz: 6000, audioEqDRange: 24 }), [true])
-  // The last one to stop or start moving, next to another, changes no filter.
-  const quiet = { audioEqERange: -3, audioEqEThreshold: 0, audioEqDGain: 1 }
-  assert.deepEqual(await replaced({ ...quiet, audioEqDRange: -.1 }, quiet, { ...quiet, audioEqDRange: -.1 }), [false, false])
-  // Turning the others, before and behind it, still needs none.
-  assert.deepEqual(await replaced({ ...out, audioEqBGain: 2, audioEqFGain: 1 }, { ...out, audioEqBGain: 3, audioEqFGain: 4 }), [false])
+  assert.deepEqual([
+    turned({ audioEqCGain: 1, audioEqDRange: 24 }), turned({ audioEqCGain: 1, audioEqDRange: 12 }),
+    turned({ audioEqCGain: 1, audioEqDRange: 12, audioEqFGain: 3 }),
+  ], [true, false, true])
+  eq.disconnect()
 })
 
 test('from Mid and Side to Left and Right no ear gets the sound of another lane', async () => {

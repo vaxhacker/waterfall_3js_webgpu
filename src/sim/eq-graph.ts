@@ -2,34 +2,19 @@ import { isLinearPhase, masterCoefficients, masterDelay } from '@waterfallsim/sd
 import { designMoving, isMovingPlan, isSpectralPlan, movingPath, prepareMoving, readyPlan } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { masteringLane, prepareMinimum } from '@waterfallsim/sdk/audio/eq/mastering-path'
 import { atAudioTime, audioNodes, stereoAnalysers, stereoSpectrum } from '@waterfallsim/sdk/audio/nodes'
-import { eqDelay, eqPlan, inputEQDefaults, movingSections, outputEQDefaults, toneCurve, type EQBus, type EQSolo, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
+import { eqDelay, eqPlan, inputEQDefaults, movingSections, outputEQDefaults, type EQBus, type EQSolo, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
 
 type Plan = ReturnType<typeof eqPlan>
 type Bank = Plan['common']
 
 // Identical shapes keep their history on every knob movement. Topology
 // changes get a separate, short crossfade rather than a live type switch.
-// A moving band and its filter at rest have to turn together. Those of Web
-// Audio glide on their own clock, so a band that moves gets a new path in
-// Classic too when its filter turns.
 function sameBank(a: Bank, b: Bank, fixed: boolean) {
-  return a.length === b.length && a.every(({ type, hz, q, gain, analog, around, band }, i) => {
+  return a.length === b.length && a.every(({ type, hz, q, gain, analog, around }, i) => {
     const next = b[i]!
-    return type === next.type && (!(fixed || band || next.band) || (hz === next.hz && q === next.q && gain === next.gain && around === next.around &&
+    return type === next.type && (!fixed || (hz === next.hz && q === next.q && gain === next.gain && around === next.around &&
       (analog === next.analog || !!analog?.every((v, k) => v === next.analog?.[k]))))
   })
-}
-
-/** Time constant of a filter that glides, in seconds. */
-const turning = .018
-/** Two places in every octave from 20 Hz to 20 kHz. */
-const places = Array.from({ length: 21 }, (_, i) => 20 * 2 ** (i / 2))
-/** The largest difference between two banks in dB. What both hold down by more
- * than 24 dB counts as silent. */
-function apart(a: Bank, b: Bank, rate: number) {
-  const at = [...places, ...[...a, ...b].map(section => section.hz)]
-  const one = toneCurve(a, at, rate), two = toneCurve(b, at, rate)
-  return one.reduce((most, db, i) => Math.max(most, Math.abs(Math.max(-24, db) - Math.max(-24, two[i]!))), 0)
 }
 
 /** Seconds until the resting filters of moving bands have built up, to a
@@ -84,9 +69,9 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
           f.gain.value = gain
           f.Q.value = resonance
         } else {
-          set(f.frequency, frequency, turning)
-          set(f.gain, gain, turning)
-          set(f.Q, resonance, turning)
+          set(f.frequency, frequency, 0.018)
+          set(f.gain, gain, 0.018)
+          set(f.Q, resonance, 0.018)
         }
       }
     }
@@ -173,36 +158,18 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
     merge.connect(wet)
   } else paths[0]!.fader.connect(wet)
 
-  const banks = (of: Plan) => [of.common, ...paths.map((_, i) => of.lanes[i]!.filters)]
-  // Where the gliding filters came from, and since when.
-  let from = banks(plan), since = 0
-  /** Where they are now, on their way to the plan. */
-  function heard(): Bank[] {
-    const left = Math.min(1, Math.exp((since - ctx.currentTime) / turning))
-    const glide = (a: number, b: number) => b + (a - b) * left
-    return banks(plan).map((bank, i) => bank.map((section, k) => {
-      const { hz, gain, q } = from[i]![k]!
-      return { ...section, hz: glide(hz, section.hz), gain: glide(gain, section.gain), q: glide(q, section.q) }
-    }))
-  }
-  /** A band can open at once, while a filter that has to make room for it still
-   * glides away. Then both would be heard. Up to 3 dB of that may pass, and a
-   * deep notch stays closed while small steps follow each other. */
-  function glides(next: Plan) {
-    if (plan.engine || !moving || moving.plays(next)) return true
-    const [now, ...lanes] = heard(), [then, ...wanted] = banks(next)
-    return lanes.every((lane, i) => apart([...now!, ...lane], [...then!, ...wanted[i]!], ctx.sampleRate) <= 3)
-  }
   return {
     matches(next: Plan) {
-      const fixed = !!plan.engine
+      // Filters of Web Audio glide on a clock of their own. A band that opens
+      // would be heard together with one that still makes room for it, so next
+      // to moving bands Classic gets a new path for each edit, as others do.
+      const fixed = !!plan.engine || !!moving
       return (
         plan.engine === next.engine && plan.oversample === next.oversample && plan.spectral === next.spectral &&
         !!moving === isMovingPlan(next) && !!moving?.frames === isSpectralPlan(next) &&
         plan.mode === next.mode &&
         sameBank(plan.common, next.common, fixed) &&
-        paths.every((_, i) => sameBank(plan.lanes[i]!.filters, next.lanes[i]!.filters, fixed)) &&
-        glides(next)
+        paths.every((_, i) => sameBank(plan.lanes[i]!.filters, next.lanes[i]!.filters, fixed))
       )
     },
     update(next: Plan, initial: boolean) {
@@ -213,12 +180,6 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
         set(dry.gain, next.dry, .004)
         set(wet.gain, next.wet, .004)
       }
-      // Compare the next one with where the filters are now or on their way to.
-      if (moving && !plan.engine) {
-        from = initial ? banks(next) : heard()
-        since = ctx.currentTime
-      }
-      plan = next
       moving?.update(next)
       common.update(next.common, initial)
       for (let i = 0; i < paths.length; i++) {

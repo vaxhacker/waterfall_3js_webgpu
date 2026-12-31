@@ -303,6 +303,9 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
     let excess = 0
     let loud = 0, fade = 0
     let rms = 0, attack = 0, release = 0, seedFrames = 0, span = 0
+    // The part of the range that is open. A dial that opens it further glides,
+    // however fast the attack, for another band may still be on its way back.
+    let room = 0
     function configure() {
       rms = coefficient(Math.max(.002, 1 / band.hz))
       attack = coefficient(band.attack)
@@ -317,6 +320,7 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
       rise = Math.min(rise, most)
       down = Math.min(down, least)
       fall = Math.min(fall, least)
+      room = Math.max(-least, Math.min(most, room))
     }
     /** A wider band hears more of what a narrow one had stored up. */
     function widen(damping: number) {
@@ -343,6 +347,7 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
       }
     }
     configure()
+    room = span
     if (before?.filters) voice.adopt(before.filters, rise - fall)
 
     function trigger(x: number, j: number) {
@@ -360,6 +365,7 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
     }
 
     function movement(left: number, right: number) {
+      if (room !== span) room = Math.abs(span - room) < 1e-6 ? span : room + glide * (span - room)
       power = trigger(left, 0)
       if (ears > 1) power = Math.max(power, trigger(right, 3))
       // A full-scale sine has a mean square of one half.
@@ -380,7 +386,7 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
       // A 6 dB knee into 3:1, easing into the full range.
       const excess = over < 3 ? (over + 3) * (over + 3) / 12 : over
       const target = span && over > -3 && (!auto || (seed && audible))
-        ? -span * Math.expm1(-2 * excess / (3 * Math.abs(span))) : 0
+        ? -room * Math.expm1(-2 * excess / (3 * Math.abs(span))) : 0
       // Boost and cut have their own memory. A range that changes sign while
       // the band is out cannot jump straight to the other side.
       const boost = Math.max(0, target), cut = Math.max(0, -target)
@@ -399,8 +405,8 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
       voice = undefined
     }
     return {
-      /** Open the filters bit by bit, while others in this place still leave. */
-      enter() { voice?.open() },
+      /** Open from nothing, next to whatever plays already. */
+      enter() { room = 0 },
       leave: () => leave(),
       get gone() { return !voice && !leaving.length },
       set(next: DynamicBand) {
@@ -415,19 +421,6 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
           voice.slide(table)
           voice.aim(gain, next.scale)
           excess = moved - (rise - fall)
-          // What a wider range has room for again is the movement of the band
-          // itself. Next to a fresh attack it would count twice.
-          if (excess * span > 0) {
-            // It goes back with the release, unless the band has no room for more.
-            if (span > rise) {
-              rise = Math.min(span, rise + excess)
-              up = Math.max(up, rise)
-            } else if (-span > fall) {
-              fall = Math.min(-span, fall - excess)
-              down = Math.max(down, fall)
-            }
-            excess = moved - (rise - fall)
-          }
         } else {
           // Too far to slide. New filters take over at the new place, with no more
           // movement than the band can have there.
@@ -448,6 +441,7 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
       rest() {
         memory.fill(0)
         power = up = down = rise = fall = excess = loud = 0
+        room = span
         level = -300
         leaving = []
         voice?.rest()
@@ -488,10 +482,10 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
           const band = wanted[i], old = bands[i]
           if (band && old) old.set(band)
           else if (band) {
-            // It has not listened since it went, so it begins anew. Its old
-            // filters may still be on their way out.
+            // One that was here before has not listened since. It begins anew
+            // while its old filters are still on their way out.
             const entered = strip(band, linked ? 2 : 1)
-            if (ending.some(item => item.lane === lane && item.place === i)) entered.enter()
+            entered.enter()
             bands[i] = entered
           } else if (old) {
             old.leave()
@@ -529,12 +523,13 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
         awake = true
         for (let i = 0; i < lanes.length; i++) {
           if (linked && i) break
-          for (const band of lanes[i]!) band?.run(inputs[i]!, outputs[i]!, frames)
+          for (const [place, band] of lanes[i]!.entries()) {
+            // At its old place it still gets the sound that its filters know.
+            for (const old of ending) if (old.lane === i && old.place === place) old.band.run(inputs[i]!, outputs[i]!, frames)
+            band?.run(inputs[i]!, outputs[i]!, frames)
+          }
         }
-        if (ending.length) {
-          for (const { lane, band } of ending) band.run(inputs[lane]!, outputs[lane]!, frames)
-          ending = ending.filter(({ band }) => !band.gone)
-        }
+        if (ending.length) ending = ending.filter(({ band }) => !band.gone)
         for (let ear = 0; ear < output.length; ear++) {
           for (let n = 0; n < frames; n++) output[ear]![start + n] = sound[ear]![n]!
         }

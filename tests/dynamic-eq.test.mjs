@@ -76,9 +76,6 @@ test('a section keeps its response when it is rewritten for a moving gain', () =
   }
 })
 
-/** Sections without the name of the band that moves them. */
-const unnamed = sections => sections.map(({ band, ...section }) => section)
-
 test('at rest a moving band adds nothing, for every shape, slope and engine', () => {
   // The still EQ has already played it. What is left over must cancel, or
   // Range would change the sound of a band that never opens.
@@ -91,7 +88,7 @@ test('at rest a moving band adds nothing, for every shape, slope and engine', ()
   for (const [label, shape] of shapes) for (const [engine, gain, hz, scale] of [[0, 9, 300, 100], [5, -13.1, 5000, 100], [5, 0, 1000, 100], [1, 24, 19000, 100], [6, -24, 40, -50]]) {
     const patch = { audioEqEngine: engine, audioEqCType: shape, audioEqCHz: hz, audioEqCGain: gain, audioEqCThreshold: 0, audioEqScale: scale }
     const plan = eqPlan('audio', scene(patch))
-    assert.deepEqual(unnamed(plan.lanes[0].filters), eqPlan('audio', scene({ ...patch, audioEqCRange: 0 })).lanes[0].filters)
+    assert.deepEqual(plan.lanes[0].filters, eqPlan('audio', scene({ ...patch, audioEqCRange: 0 })).lanes[0].filters)
     const [left, right] = render(dynamicKernel(rate, setup(patch)), [x, x])
     let worst = 0
     for (let i = 0; i < x.length; i++) worst = Math.max(worst, Math.abs(left[i] - x[i]))
@@ -255,8 +252,7 @@ test('Range at zero leaves the plan of an EQ as it was', () => {
   assert.deepEqual([...movingFields], ['Range', 'Threshold', 'Attack', 'Release', 'Spectral'])
   // A moving band keeps its still filter. A cut or notch has no gain to move.
   const moving = plain({ audioEqCRange: 6 })
-  assert.deepEqual(unnamed(moving.lanes[0].filters), plain({}).lanes[0].filters)
-  assert.deepEqual(moving.lanes[0].filters.map(({ band }) => band), ['C', undefined])
+  assert.deepEqual(moving.lanes[0].filters, plain({}).lanes[0].filters)
   assert.equal(plain({ audioEqCType: shapeOf('Notch'), audioEqCRange: 6 }).lanes[0].moving.length, 0)
   assert.equal(eqDelay(moving, rate), 0)
   assert.ok(eqDelay(plain({ audioEqCRange: 6, audioEqCSpectral: 1 }), rate) > 0)
@@ -695,26 +691,54 @@ test('a band that comes back has not heard what came while it was gone', () => {
   assert.ok(loudest < 1, loudest + ' dB')
 })
 
-test('a Range that was small for a moment lets a movement go as slowly as before', () => {
-  // Turned back up, the cut once fell from 5 dB to nothing within 2 ms.
-  for (const range of [-30, 30]) {
+test('a Range that closes and opens again within a moment never jumps', () => {
+  // A cut on its way back once fell from 5 dB to nothing within 2 ms.
+  for (const range of [-30, 30]) for (const threshold of [0, -90]) {
     const swing = (audioEqCRange, audioEqCThreshold) => setup({ audioEqCHz: 3000, audioEqCRange, audioEqCThreshold, audioEqCAttack: 0, audioEqCRelease: 100, audioEqDRange: -.1, audioEqDThreshold: 0 })
-    const kernel = dynamicKernel(rate, swing(range, -90)), x = sine(.32, 3000, () => .1), piece = x.subarray(0, 768)
-    const turn = (...settings) => {
-      const next = swing(...settings)
-      for (const band of next.lanes[0]) if (band) band.table = undefined
-      kernel.update(next)
-    }
-    const moved = () => Math.abs(kernel.read().find(Boolean)[0])
+    const kernel = dynamicKernel(rate, swing(range, -90)), x = sine(.32, 3000, () => .1), piece = x.subarray(0, 96)
     render(kernel, [x, x])
-    turn(range, 0)
-    render(kernel, [piece, piece])
-    turn(Math.sign(range) * .1, 0)
-    render(kernel, [piece, piece])
-    const before = moved()
-    turn(range, 0)
-    render(kernel, [x.subarray(0, 96), x.subarray(0, 96)])
-    assert.ok(before > 2, 'it is still on its way: ' + before)
-    assert.ok(moved() > before * .85, range + ': ' + before + ' to ' + moved())
+    let last = kernel.read()[0][0]
+    assert.ok(Math.abs(last) > 20)
+    for (const now of [range, Math.sign(range) * .1, range, Math.sign(range) * .1, range]) {
+      const next = swing(now, threshold)
+      for (const band of next.lanes[0]) band.table = undefined
+      kernel.update(next)
+      for (let i = 0; i < 8; i++) {
+        render(kernel, [piece, piece])
+        const [moved] = kernel.read()[0]
+        // In 2 ms a glide of 18 ms goes a ninth of its way.
+        assert.ok(Math.abs(moved - last) < Math.abs(range) / 9, [threshold, now, i, last, moved].join(' '))
+        last = moved
+      }
+    }
   }
+})
+
+test('a band that opens waits for its neighbour to make room', () => {
+  // The dial moves at once, and with no attack both boosts were up together, 14 dB too loud.
+  const x = sine(.32, 1050, () => .05), hit = { audioEqCThreshold: -90, audioEqDThreshold: -90, audioEqCAttack: 0, audioEqDAttack: 0, audioEqCHz: 1000, audioEqDHz: 1100, audioEqCQ: 1, audioEqDQ: 1 }
+  const one = setup({ ...hit, audioEqCRange: 24, audioEqDRange: 0 }), other = setup({ ...hit, audioEqCRange: 0, audioEqDRange: 24 })
+  one.lanes[0] = [...one.lanes[0], undefined]
+  other.lanes[0] = [undefined, ...other.lanes[0]]
+  const kernel = dynamicKernel(rate, one), loudest = list => list.reduce((most, v) => Math.max(most, Math.abs(v)), 0)
+  const before = loudest(render(kernel, [x, x])[0].subarray(-4800))
+  kernel.update(other)
+  const [out] = render(kernel, [x, x]), after = loudest(out.subarray(-4800))
+  assert.ok(20 * Math.log10(loudest(out) / Math.max(before, after)) < 1, [before, after, loudest(out)].join(' '))
+})
+
+test('a band that stops keeps its place among the others until it has faded', () => {
+  // Behind them its filters got another sound than the one they knew, and clicked.
+  const shelf = filterChoices.findIndex(([, type]) => type === 'highshelf')
+  const settings = { audioEqCHz: 3000, audioEqCType: shelf, audioEqCGain: 1, audioEqCThreshold: -90, audioEqCAttack: 0, audioEqDHz: 1000, audioEqDRange: -24, audioEqDThreshold: -90, audioEqDAttack: 0 }
+  const on = setup({ ...settings, audioEqCRange: 24 }), off = setup({ ...settings, audioEqCRange: 0 })
+  off.lanes[0] = [undefined, ...off.lanes[0]]
+  const x = sine(.32, 1000, () => .5), [stays, stops] = [on, off].map(next => {
+    const kernel = dynamicKernel(rate, on)
+    render(kernel, [x, x])
+    kernel.update(next)
+    return render(kernel, [x, x])[0]
+  })
+  // The first sample of a click of 1.7 before, next to a sound of .05.
+  assert.ok(Math.abs(stops[0] - stays[0]) < .003, stays[0] + ' to ' + stops[0])
 })
