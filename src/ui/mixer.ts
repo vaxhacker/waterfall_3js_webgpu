@@ -77,14 +77,26 @@ const accepted = (patch: Partial<Settings>, now: Settings): Partial<Settings> =>
     return [key, value && typeof value === 'object' && JSON.stringify(value) === JSON.stringify(applied) ? applied : value]
   }))
 
-/** A reset names everything its strip owns, so it can return after later edits. */
+/** A reset names everything its strip owns, so it can return after later edits.
+ * Clearing the sends to a return is one too. */
 interface StripUndo {
   id: ChannelId
   owner: unknown
-  before: Settings
-  after: Settings
-  patch: Partial<Settings>
-  levels: MixerUndo['levels']
+  /** Missing when the reset found nothing to change in the settings. */
+  settings?: { before: Settings; after: Settings; patch: Partial<Settings>; levels: MixerUndo['levels'] }
+  /** The part that only the host can take back. */
+  host?: (() => void) | undefined
+}
+
+/** A strip whose routing and tools belong to the host. */
+export type PatchedStrip = AudioStripLabel & {
+  io?: () => TemplateResult
+  routing?: () => TemplateResult
+  dryStart?: boolean
+  /** Close every send to this return, and hand back how to undo that. Missing while none is open. */
+  clearSends?: () => () => void
+  /** Reset what this strip has beyond its settings, and hand back how to undo that. */
+  reset?: () => (() => void) | undefined
 }
 
 /** Only the selected rack is mounted. Changing the view must not
@@ -94,17 +106,20 @@ export class SoundMixer extends AudioPanel {
   declare channelNames?: readonly string[]
   /** Patched audio desks supply their own input labels and no native generators. */
   declare trackActions?: (selected: TrackId) => TemplateResult
-  declare audioStrips?: ReadonlyMap<Bus, AudioStripLabel & {
-    io?: () => TemplateResult
-    routing?: () => TemplateResult
-    dryStart?: boolean
-  }>
+  declare audioStrips?: ReadonlyMap<Bus, PatchedStrip>
+  /** The returns of a patched desk by channel, in order. Without it there are A and B.
+   * An empty map hides them all. Their sound does not depend on it. */
+  declare returnStrips?: ReadonlyMap<TrackId, PatchedStrip>
   private stripInfo(id: TrackId) {
-    return id === 'Master' || isReturn(id) ? undefined : this.audioStrips?.get(id)
+    return this.returnStrips?.get(id) ?? (id === 'Master' || isReturn(id) ? undefined : this.audioStrips?.get(id))
+  }
+  /** Is there still a strip for this channel? */
+  private present(id: TrackId) {
+    return id === 'Master' || !!this.stripInfo(id) || (isReturn(id) && !this.returnStrips)
   }
   /** Tells one owner of a strip from the next on a desk that adds and removes tracks.
    * Undo then keeps a strip reset until another track or song takes the strip. */
-  declare stripOwner?: (id: ChannelId) => unknown
+  declare stripOwner?: (id: TrackId) => unknown
   private get fed() {
     return this.audioStrips && [...this.audioStrips].flatMap(([id, info]) => info.input ? id : [])
   }
@@ -127,7 +142,7 @@ export class SoundMixer extends AudioPanel {
     scene: {attribute:false}, base:{attribute:false},
     haptics: { attribute: false }, haptic: { state: true }, showAll: { state: true },
     preview: { type: Boolean },
-    channelNames: {attribute: false}, audioStrips: {attribute: false}, trackActions: {attribute: false}, stripRack: {attribute: false}, routedSources: {attribute: false}, externalTransport: {type: Boolean},
+    channelNames: {attribute: false}, audioStrips: {attribute: false}, returnStrips: {attribute: false}, trackActions: {attribute: false}, stripRack: {attribute: false}, routedSources: {attribute: false}, externalTransport: {type: Boolean},
     short: {type: Boolean, reflect: true}, track: {state:true}, mapping:{state:true}, restore:{state:true}, resets:{state:true},
   }
   static override styles = [...super.styles, mixerSkin, rackStyles]
@@ -149,7 +164,7 @@ export class SoundMixer extends AudioPanel {
   declare private mapping: Parameter
   declare private restore: MixerUndo | undefined
   declare private resets: StripUndo[]
-  private pendingUndo: { base: Settings; patch: Partial<Settings>; levels: MixerUndo['levels']; strip?: ChannelId | undefined; owner?: unknown } | undefined
+  private pendingUndo: { base: Settings; patch: Partial<Settings>; levels: MixerUndo['levels']; reset?: StripUndo | undefined } | undefined
   private undoVisit: object | undefined
   private readonly effects = new EffectRack(this, id => this.stripInfo(id))
   declare private short?: boolean
@@ -282,19 +297,21 @@ export class SoundMixer extends AudioPanel {
       if (this.base) copyParkedLevels(changed.get('base'), this.base, this.scene)
       const now = this.base ?? this.settings
       if (this.pendingUndo) {
-        const { base, levels, strip, owner } = this.pendingUndo
+        const { base, levels, reset } = this.pendingUndo
         // A patched desk validates a copy of each edit. Its lists are equal, never identical.
         const patch = this.audioStrips ? accepted(this.pendingUndo.patch, now) : this.pendingUndo.patch
         this.pendingUndo = undefined
         const edit = mixerUndo(base, patch, now, levels)
-        if (edit && strip) this.resets = [...this.resets, { id: strip, owner, before: base, after: now, patch, levels }]
-        else this.restore = edit
+        if (edit && reset) {
+          reset.settings = { before: base, after: now, patch, levels }
+          this.keepReset(reset)
+        } else this.restore = edit
       } else if (this.restore && !canUndoMix(this.restore, now)) this.restore = undefined
     }
 
     if (this.haptics === false) this.haptic = false
     if (this.audioStrips) {
-      if (this.chooseInitial || (this.track !== 'Master' && !isReturn(this.track) && !this.audioStrips.has(this.track))) {
+      if (this.chooseInitial || !this.present(this.track)) {
         this.chooseInitial = false
         this.track = sourceIds.find(id => this.audioStrips?.get(id)?.input) ?? this.audioStrips.keys().next().value ?? 'Master'
       }
@@ -325,8 +342,8 @@ export class SoundMixer extends AudioPanel {
     if (changed.has('showAll') || this.holdReturn) this.revealStrip()
   }
 
-  private remember(patch: Partial<Settings>, strip?: ChannelId) {
-    this.pendingUndo = { base: this.base ?? this.settings, patch, levels: levelUndo(this.scene, patch), strip, owner: strip && this.stripOwner?.(strip) }
+  private remember(patch: Partial<Settings>, reset?: StripUndo) {
+    this.pendingUndo = { base: this.base ?? this.settings, patch, levels: levelUndo(this.scene, patch), reset }
     this.restore = undefined
   }
   private readonly beforeEdit = (event: Event) => {
@@ -338,15 +355,24 @@ export class SoundMixer extends AudioPanel {
     if (path.some(el => el instanceof HTMLElement && el.localName === 'preset-picker')) this.remember(patch)
     else if (edit && Object.keys(patch).some(key => Object.hasOwn(edit.before, key))) this.restore = undefined
   }
+  /** Undo offers this one next. Both parts of a reset stay one entry. */
+  private keepReset(reset: StripUndo) {
+    this.resets = [...this.resets.filter(other => other !== reset), reset]
+  }
   private get lastReset() {
     return this.resets.findLast(({ id, owner }) => owner === this.stripOwner?.(id))
   }
   private undoChange() {
     const reset = this.restore ? undefined : this.lastReset
     if (reset) {
-      const { id, before, after, patch, levels } = reset
+      const { id, settings, host } = reset
       this.resets = this.resets.filter(other => other !== reset)
-      return this.tune(levels(stripReturn(this.base ?? this.settings, before, after, patch, id)))
+      host?.()
+      if (settings) {
+        const { before, after, patch, levels } = settings
+        this.tune(levels(stripReturn(this.base ?? this.settings, before, after, patch, id)))
+      }
+      return
     }
     const edit = this.restore
     this.restore = undefined
@@ -388,8 +414,8 @@ export class SoundMixer extends AudioPanel {
     current?.scrollTo(0, 0)
     this.revealStrip()
   }
-  selectSource(bus: Bus) {
-    return this.show(bus)
+  selectSource(channel: TrackId) {
+    return this.show(channel)
   }
   private async show(track:TrackId,device?:Editor){
     this.chooseInitial = false
@@ -457,8 +483,8 @@ export class SoundMixer extends AudioPanel {
     this.tune({...clearSwitches(field),...patch})
   }
 
-  private utility(patch: Partial<Settings>, strip?: ChannelId) {
-    this.remember(patch, strip)
+  private utility(patch: Partial<Settings>, reset?: StripUndo) {
+    this.remember(patch, reset)
     this.tune(patch)
   }
   private restoreChannel() {
@@ -466,16 +492,26 @@ export class SoundMixer extends AudioPanel {
     if (id === 'Master') return
     const patch = resetChannels(this.base ?? this.settings, id)
     if (!isReturn(id) && this.stripInfo(id)?.dryStart) patch[mixKey(id,'TapeB')] = -60
-    this.utility(patch, this.stripOwner && id)
+    const reset: StripUndo = { id, owner: this.stripOwner?.(id) }
+    this.utility(patch, this.stripOwner && reset)
+    // The settings join this entry once the host has applied them.
+    reset.host = this.stripInfo(id)?.reset?.()
+    if (reset.host) this.keepReset(reset)
+  }
+  private clearSends(id: ChannelId, clear: () => () => void) {
+    this.pendingUndo = this.restore = undefined
+    this.keepReset({ id, owner: this.stripOwner?.(id), host: clear() })
   }
   private utilities(){
     const id=this.track
     if(id==='Master')return nothing
     const name=this.channelName(id)
     const sends=isReturn(id)?mixerBuses.map(bus=>mixKey(bus.id,id)) : []
+    const clear=this.stripInfo(id)?.clearSends
     const saved = this.base ?? this.settings
     return html`<div class="strip-tools">
-      ${sends.some(key=>saved[key]>-60)?html`<button
+      ${clear?html`<button aria-description=${'Turn off every send to '+name+'. Keep other sends and faders.'}
+        @click=${()=>this.clearSends(id, clear)}>Clear sends to ${name}</button>`:sends.some(key=>saved[key]>-60)?html`<button
         aria-description=${'Turn off every send to '+name+'. Keep other sends and faders.'}
         @click=${()=>this.utility(Object.fromEntries(sends.map(key=>[key,-60])))}>Clear sends to ${name}</button>`:nothing}
       <button @click=${this.restoreChannel} aria-label=${'Reset '+name+' strip'}
@@ -528,11 +564,12 @@ export class SoundMixer extends AudioPanel {
         @power-change=${()=>emit(this,'toggle-audio',null)}></device-power>`
   }
   private strip(id:TrackId,index=0){
-    const channelName=id==='Master'||isReturn(id)?undefined:this.channelNames?.[index]
     const info = this.stripInfo(id)
+    const channelName=id==='Master'||isReturn(id)||info?.letter?undefined:this.channelNames?.[index]
     return html`<mix-strip .haptics=${this.haptics} ?data-io=${!!info?.io} .channelNumber=${channelName===undefined?undefined:index+1}
       .channelName=${channelName} .audioStrip=${info} .fed=${isReturn(id) ? this.fed : undefined} role="group" aria-label=${(info?.name ?? trackName(id))+' channel'}
-      data-channel=${id==='Master'?'L · R':isReturn(id)?id.slice(-1):String(index+1).padStart(2,'0')}
+      data-channel=${info?.letter ?? (id==='Master'?'L · R':isReturn(id)?id.slice(-1):String(index+1).padStart(2,'0'))}
+      data-return=${info?.letter ?? nothing}
       .track=${id} .selected=${!this.haptic && id===this.track}
       .otherScene=${this.side && id !== 'Master' ? this.bankName(opposite(this.side)) : undefined}
       .otherReader=${this.side && this.reader ? this.otherReader : undefined}
@@ -577,7 +614,7 @@ export class SoundMixer extends AudioPanel {
     const first = id==='TapeA' ? 'Echo' : id==='TapeB' ? 'ReturnReverb' : 'Source'
     const afterInserts = id === 'Master' ? rackOrder(this.base??this.settings,id).length + 1 : 0
     const strip = this.stripInfo(id)
-    return html`${strip ? strip.routing?.() : id==='Master' ? nothing : this.fixed(first,1)}
+    return html`${strip?.routing?.()}${(strip && !isReturn(id)) || id==='Master' ? nothing : this.fixed(first,1)}
       ${this.effects.channel(id, {
         haptics: this.haptics, scene: this.scene, sampleRate: this.sampleRate, reader: this.channelReader,
         enabled: this.audioState === 'running', paused: !!this.paused, fed: isReturn(id) ? this.fed : undefined,
@@ -593,7 +630,7 @@ export class SoundMixer extends AudioPanel {
     return html`${this.header(empty)}
       <div class="console" @select-track=${(e:CustomEvent<TrackId>)=>this.show(e.detail)}
         @focus-mix=${(e:CustomEvent<Parameter>)=>{this.mapping=e.detail}}>
-        <div class="channels">
+        <div class="channels" ?data-many=${(this.returnStrips?.size ?? 0) > 2}>
           <div class="generators">
             ${repeat(sources, id => id, id => keyed(this.stripOwner?.(id), this.strip(id, sourceIndex.get(id))))}
             ${this.audioStrips?.size === 0 ? firstTrack('audio', () => emit(this, 'add-track')) : nothing}
@@ -601,7 +638,8 @@ export class SoundMixer extends AudioPanel {
               <strong>No active sources</strong><span>Choose All to see every source.</span>
             </div>` : nothing}
           </div>
-          ${tapeReturns.map((id,i)=>this.strip(id,mixerBuses.length+i))}
+          ${this.returnStrips ? repeat(this.returnStrips.keys(), id => id, id => keyed(this.stripOwner?.(id), this.strip(id)))
+            : tapeReturns.map((id,i)=>this.strip(id,mixerBuses.length+i))}
           ${this.haptics === false ? nothing : html`<haptic-strip data-channel="H" role="group" aria-label="Haptics channel"
             .mix=${this.audio?.haptics} .paused=${this.paused} .selected=${!!this.haptic}
             @select-haptics=${this.showHaptics}></haptic-strip>`}

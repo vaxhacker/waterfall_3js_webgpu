@@ -923,6 +923,7 @@
     "./scene/retro-tour": "./sim/retro-tour.ts",
     "./scene/return-design": "./sim/return-design.ts",
     "./scene/return-echo": "./sim/return-echo.ts",
+    "./scene/return-loop": "./sim/return-loop.ts",
     "./scene/return-stage": "./sim/return-stage.ts",
     "./scene/reverb": "./sim/reverb.ts",
     "./scene/reverb-design": "./sim/reverb-design.ts",

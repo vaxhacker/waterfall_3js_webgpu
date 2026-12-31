@@ -38,7 +38,7 @@
     "name" var(--strip-touch, 26px)
     "status" 24px
     "io" auto
-    "sends" calc(20px + var(--strip-touch, 26px))
+    "sends" minmax(calc(20px + var(--strip-touch, 26px)), auto)
     "level" auto
     "switches" var(--strip-touch, 26px)
     "number" 14px / minmax(0, 1fr);
@@ -46,6 +46,8 @@
 slot[name=io] { grid-area: io; display: block; min-width: 0; }
 :host([track=TapeA]) { --label: var(--echo); --panel: #343c39; }
 :host([track=TapeB]) { --label: var(--reverb); --panel: #33383f; }
+:host([data-return=C]) { --label: var(--return-c); --panel: #39343f; }
+:host([data-return=D]) { --label: var(--return-d); --panel: #3b382d; }
 :host([track=Master]) {
   --label: #ffbd80;
   --panel: #403831;
@@ -154,8 +156,18 @@ strip-tone { grid-area: tone; margin-inline: -2px; }
   grid-auto-columns: minmax(0, 1fr);
   margin-inline: -2px;
 }
-.TapeA { color: var(--echo, #75d4a1); }
-.TapeB { color: var(--reverb, #84c6f4); }
+.TapeA, .send-A { color: var(--echo, #75d4a1); }
+.TapeB, .send-B { color: var(--reverb, #84c6f4); }
+.send-C { color: var(--return-c, #cfaaf2); }
+.send-D { color: var(--return-d, #e4cf78); }
+/* More than two sends fold into two rows where four dials do not fit side by side. */
+.sends[data-many] { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 2px; }
+@container (width >= 108px) {
+  @media not (pointer: coarse) {
+    .sends[data-many] { grid-template-columns: none; grid-auto-flow: column; }
+  }
+}
+.more-sends { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 6px; }
 .feeds {
   grid-area: sends;
   display: grid;
@@ -234,6 +246,8 @@ strong, .gates { grid-area: switches; }
   --feed-height: 28px;
   --echo: #75d4a1;
   --reverb: #76bde9;
+  --return-c: #cfaaf2;
+  --return-d: #e4cf78;
   --ui-muted: #e9dfc4;
   grid-template:
     "power tone sends level switches" minmax(32px, auto)

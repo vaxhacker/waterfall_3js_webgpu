@@ -1,4 +1,3 @@
-import { busAudible } from '@waterfallsim/studio/scene/mixer'
 import { generators } from '@waterfallmusic/sdk/generators/bank'
 import { defaultsFor, deviceBank, processDevice } from '@waterfallmusic/sdk/devices/bank'
 import { isBasic, midiDevices } from '@waterfallmusic/sdk/midi-effects'
@@ -109,8 +108,7 @@ export function silence(project: MusicProject, n: number, external = false): str
   if (!part.expression) return 'Expression is at zero'
   const bus = project.audioTo(n)
   if (bus === 'off') return 'No audio output'
-  if (bus !== 'source' && !busAudible(project.settings, bus))
-    return stripHeading(project, bus) + ' is muted or soloed out'
+  if (bus !== 'source' && !project.audible(bus)) return stripHeading(project, bus) + ' is muted or soloed out'
 }
 
 /** A point to read notes at: what a PX track plays, or what leaves a device,

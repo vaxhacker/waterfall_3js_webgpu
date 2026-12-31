@@ -49,7 +49,7 @@ import {
 import { silent, sourceOn, sourcePower } from '@waterfallsim/studio/scene/arrival'
 import type { RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
-import { busAudible, stripReaches } from '@waterfallsim/studio/scene/mixer'
+import { busAudible } from '@waterfallsim/studio/scene/mixer'
 import { editRack, rackOrder } from '@waterfallsim/studio/scene/rack-edit'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { mixerBuses, type Bus, type Strip } from '@waterfallsim/studio/scene/strip-catalog'
@@ -1086,9 +1086,8 @@ function stripsOf(project: MusicProject, channel: number): readonly Bus[] {
 /** The other tracks whose sound passes through this strip, straight or by way
  * of another one. */
 function sharing(project: MusicProject, channel: number, bus: Bus) {
-  const { submix, stripFeeds, tracks } = project
-  const reaches = (n: number) => stripsOf(project, n).some(id => stripReaches(submix, stripFeeds, id, bus))
-  return tracks.midi.filter(n => n !== channel && reaches(n))
+  const reaches = (n: number) => stripsOf(project, n).some(id => project.reaches(id, bus))
+  return project.tracks.midi.filter(n => n !== channel && reaches(n))
 }
 
 function stripRows(project: MusicProject, bus: TrackId, channel = 0, shared: readonly number[] = []) {

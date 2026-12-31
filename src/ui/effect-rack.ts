@@ -1,7 +1,7 @@
 import { html, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { availableEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
-import { trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { isReturn, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import type { Bus, MeterReader } from '@waterfallsim/studio/scene/mixer'
 import { sourceIcon } from '@waterfallsim/studio/ui/app-activity'
 import type { AudioStripLabel } from '@waterfallsim/studio/ui/mix-strip'
@@ -137,7 +137,7 @@ export class EffectRack {
       <div class="channel-name">
         <button type="button" aria-controls="strip" aria-expanded=${expanded} @click=${toggle}>
           <span aria-hidden="true">${expanded ? '▾' : '▸'}</span>
-          ${info ? nothing : sourceIcon(track, 16)}${info?.title ?? name} · ${info ? info.input || 'Empty' : 'Channel'}
+          ${info ? nothing : sourceIcon(track, 16)}${info?.title ?? name} · ${info && !info.letter ? info.input || 'Empty' : 'Channel'}
         </button>
         <stereo-meter compact .bus=${track} stage="Channel" .label=${`${name} after tone`}
           title="After tone, before inserts · L/R peak in dBFS"
@@ -186,7 +186,7 @@ export class EffectRack {
         const view = this.view(track, device, enabled, sampleRate, paused)
         const legacy = device === 'EQ+' && (this.host.base ?? this.host.settings).vintageEQ?.[track]
         return html`<rack-device role="region" data-device=${device} ?data-long=${order.length > 4} aria-busy=${ready ? nothing : true}
-        aria-label=${name + ' · ' + title} .heading=${title} .number=${i + (track === 'Master' || info ? 1 : 2)}
+        aria-label=${name + ' · ' + title} .heading=${title} .number=${i + (track === 'Master' || (info && !isReturn(track)) ? 1 : 2)}
         .track=${track} .stage=${legacy ? 'Channel' : device} .reader=${enabled && !paused ? reader : undefined}
         .folded=${this.folded.has(key)} .offset=${i} .length=${order.length}
         @fold-device=${(e: CustomEvent<boolean>) => {
