@@ -16,9 +16,8 @@ export const presetWords: readonly string[] = [
   // no sound by itself, or is a sound effect such as a laser.
   'bass lead pad keys bells pluck strings organ voice drone chords loop noise fx',
   'drums kick snare hats percussion',
-  // Where a recording comes from: FM synthesis, Yamaha's DX200, or the drum
-  // machines of electro and techno.
-  'fm dx200 electro',
+  // Synthesis method and style of the recorded kits.
+  'fm electro',
   // How it feels, next to the other presets of the same device. `clean` also
   // stands for the plain setting that leaves things as they are.
   // `short`: notes under a sixteenth, or a quick decay. `long`: notes over
@@ -297,10 +296,10 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Default, Woodland: soft straight warm; Frost petals: calm soft sparse; Spore rain: busy fast short;
     Stone arch: busy deep soft straight`,
   'chain:legowelt': `
-    Default, Ruby Dub: dub echo warm; Miami Laser: bright electro hard; FM Arcade: crush dx200 fm;
-    DX Basement: deep dx200 fm punch; DX Bazaar: dx200 fm percussion; FM Parlor: clean fm soft;
+    Default, Ruby Dub: dub echo warm; Miami Laser: bright electro hard; FM Arcade: crush fm;
+    DX Basement: deep fm punch; DX Bazaar: fm percussion; FM Parlor: clean fm soft;
     FM Toybox: bass bells fm long; Acid Shed: deep electro strange; Night Shift: electro percussion short;
-    Laser Mill: bright electro fx; DX Furnace: dirty dx200 fm hard; Wizard Loft: bright short;
+    Laser Mill: bright electro fx; DX Furnace: dirty fm hard; Wizard Loft: bright short;
     Wolf Room: dark deep long; Noise Annex: fx noise strange`,
   'constellation:slatequarry': `
     Default: hard straight; Open cut: deep room; Ore lift: busy dirty hard; Night shift: hall long`,

@@ -72,7 +72,7 @@ const heldNotes: [name: string, root: number][] = [
   ['Voice', 48],
   ['FM piano', 60.02],
   ['Koto', 60.11],
-  ['DX200 bass', 35.99],
+  ['FM bass', 35.99],
   ['FM horn', 47],
   ['FM pad', 48.01],
   ['Harp', 60.01],

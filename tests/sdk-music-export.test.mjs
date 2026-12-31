@@ -149,14 +149,24 @@ function twoStems(t) {
       return { length: 1, sampleRate: this.sampleRate, getChannelData: () => Float32Array.of(.25) }
     }
   }
-  return { passes, render: signal => exportAudio(song, { track: 'all', mixed: true, bits: 16 }, { seconds: .01 }, { signal }) }
+  return { song, passes }
 }
 
-test('All individual tracks includes a strip fed only by a return', async t => {
-  const { passes, render } = twoStems(t)
-  const file = await render()
+test('A saved strip choice cannot split the song or shorten its WAV', async t => {
+  const { song, passes } = twoStems(t)
+  const old = { track: 'all', mixed: true, bits: 16, start: 1, seconds: .01 }
+  const file = await exportAudio(song, old)
+  assert.equal(passes.length, 1)
+  assert.equal(file.name, 'waterfallmusic.wav')
+  assert.equal(file.blob.type, 'audio/wav')
+  assert.equal(file.silent, false)
+})
+
+test('The internal buffer renderer still reaches a strip fed only by a return', async t => {
+  const { song, passes } = twoStems(t)
+  const buses = song.routedStrips()
+  await renderStrips(song, buses, .01, { mixed: true }, () => {})
   assert.equal(passes.length, 2)
-  assert.equal(file.name, 'waterfallmusic-tracks.zip')
 })
 
 test('mixed files include each instrument once when a return plays through another track', async t => {
@@ -237,20 +247,12 @@ test('a MIDI track is saved as the notes that reach its instrument', async t => 
   assert.throws(() => exportMidi(song, 1), /is silent here/)
 })
 
-test('cancelling the archive stops reading the remaining WAV files', async t => {
-  const { render } = twoStems(t)
+test('cancelling the mix stops before encoding', async t => {
+  const { song, passes } = twoStems(t)
   const abort = new AbortController()
-  const read = Blob.prototype.arrayBuffer
-  let files = 0
-  t.mock.method(Blob.prototype, 'arrayBuffer', function () {
-    if (this.type === 'audio/wav') {
-      files++
-      abort.abort()
-    }
-    return read.call(this)
-  })
-  await assert.rejects(render(abort.signal), { name: 'AbortError' })
-  assert.equal(files, 1)
+  abort.abort()
+  await assert.rejects(exportAudio(song, { bits: 16 }, { signal: abort.signal }), { name: 'AbortError' })
+  assert.equal(passes.length, 0)
 })
 
 function recordingStore(t, result) {
