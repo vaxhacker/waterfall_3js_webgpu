@@ -502,3 +502,54 @@ test('a macro dial rests where it did when a strip comes back', t => {
   assert.equal(p.settings[mine], level)
   assert.equal(p.settings[other], -30)
 })
+
+test('modulation, macros and the Octopus let go of a removed strip', t => {
+  const { p, docs, strips: [a, b] } = desk(t, 0, 2)
+  const [mine, other] = [a, b].map(id => `audioMix${id}Dry`)
+  const send = `audioMix${a}TapeA`
+  const arm = key => ({ key, low: -40, home: 0, high: 3, at: 50, curve: 1 })
+  const wire = source => {
+    for (const key of [mine, other]) {
+      p.connect(key, 1, true)
+      p.route({ key, bit: 16, amount: .5, lane: 2, range: { min: -30, max: 0, scale: 100, curve: 1 } })
+    }
+    p.tune({ [mine]: 0, [other]: 0, [send]: 0 })
+    p.tune({
+      macroMap: dials([arm(mine), arm(other)]),
+      octopus: { source, targets: [arm(source === mine ? other : mine), arm(send)] },
+    })
+  }
+  for (const source of ['octopusInput', mine]) {
+    wire(source)
+    const before = docs.save()
+    p.removeAudioTrack(a)
+    const left = p.settings
+    for (const key of ['routes', 'routeAmounts', 'routeRanges', 'chainLanes']) assert.deepEqual(Object.keys(left[key]), [other], key)
+    assert.deepEqual(left.macroMap[0].targets.map(({ key }) => key), [other])
+    assert.deepEqual(left.octopus, { source: 'octopusInput', targets: [] })
+    p.undoRemoveTrack()
+    assert.equal(docs.save(), before, 'Undo connects them all again')
+  }
+
+  wire('octopusInput')
+  p.removeAudioTrack(a)
+  assert.equal(p.addAudioTrack(), a)
+  p.tune({ macro1: 0, octopusInput: 0 })
+  assert.equal(p.settings[mine], 0)
+  assert.equal(p.settings[other], -40, 'The other strip still follows the dial')
+  const live = [.1, .3, .6].map(at => p.frame(at)[mine])
+  assert.deepEqual(live, [0, 0, 0], 'No oscillator moves the new fader')
+})
+
+test('links made after a removal stay when the strip returns', t => {
+  const { p, strips: [a, b] } = desk(t, 0, 2)
+  const [mine, other] = [a, b].map(id => `audioMix${id}Dry`)
+  p.connect(mine, 1, true)
+  p.tune({ macroMap: dials([{ key: mine, low: -40, home: 0, high: 3, at: 50, curve: 1 }]) })
+  p.removeAudioTrack(a)
+  p.connect(other, 2, true)
+  p.tune({ macroMap: dials([{ key: other, low: -20, home: 0, high: 3, at: 50, curve: 1 }]) })
+  p.undoRemoveTrack()
+  assert.deepEqual(p.settings.routes, { [mine]: 1, [other]: 2 })
+  assert.deepEqual(p.settings.macroMap[0].targets.map(({ key, low }) => [key, low]), [[mine, -40], [other, -20]])
+})

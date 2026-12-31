@@ -49,6 +49,7 @@ import { withoutAvenue } from '@waterfallmusic/sdk/avenue'
 import { readMacros } from '@waterfallsim/studio/scene/macros'
 import type { MacroTarget } from '@waterfallsim/studio/scene/macro-dials'
 import { anchorReset } from '@waterfallsim/studio/scene/octopus'
+import { emptyOctopus } from '@waterfallsim/studio/scene/octopus-design'
 import { FallsAudio } from '@waterfallsim/studio/scene/sound'
 import { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import { Wf33Receiver, decodePart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
@@ -330,18 +331,43 @@ function returnedDials(now: Dials, before: Dials, after: Dials): Dials {
   }
 }
 
-/** The settings that give a strip its sound back. Four of them hold an entry
+const wiring = ['routes', 'routeAmounts', 'routeRanges', 'chainLanes'] as const
+/** Modulation, macro dials and the Octopus find a strip by its number. Take
+ * them off `strip`, so they never play the next track that gets it. */
+function unlinked(s: Settings, strip: Partial<Settings>): Partial<Settings> {
+  const own = (key: string) => Object.hasOwn(strip, key)
+  const others = (targets: readonly MacroTarget[]) => targets.filter(({ key }) => !own(key))
+  const patch: Partial<Settings> = {}
+  for (const key of wiring) {
+    const links = Object.entries(s[key])
+    const kept = links.filter(([id]) => !own(id))
+    if (kept.length < links.length) Object.assign(patch, { [key]: Object.fromEntries(kept) })
+  }
+  if (s.macroMap.some(dial => dial.targets.some(({ key }) => own(key))))
+    patch.macroMap = s.macroMap.map(dial => ({ ...dial, targets: others(dial.targets) }))
+  const octopus = strip.octopus ?? s.octopus
+  const { source, mix, targets } = octopus
+  // Without its input an arm has nothing to follow. A signal mix is an input of its own.
+  if (own(source))
+    patch.octopus = mix ? { source: emptyOctopus.source, mix, targets: others(targets) } : emptyOctopus
+  else if (targets.some(({ key }) => own(key))) patch.octopus = { ...octopus, targets: others(targets) }
+  return patch
+}
+
+/** The settings that give a strip its sound back. Some of them hold an entry
  * for every strip, and the Octopus belongs to the whole desk. */
 function stripReturn(now: Settings, before: Settings, after: Settings, blank: Partial<Settings>, bus: Bus) {
   const keys = Object.keys(blank) as (keyof Settings)[]
   const patch: Partial<Settings> = Object.fromEntries(keys.map(key => [key, before[key]]))
-  for (const key of ['effectChains', 'vintageEQ', 'vintageFX', 'avenue'] as const) {
+  for (const key of ['effectChains', 'vintageEQ', 'vintageFX', 'avenue', ...wiring] as const) {
+    if (!Object.hasOwn(blank, key)) continue
+    const own = (id: string) => id === bus || Object.hasOwn(blank, id)
     const old = { ...before[key] } as Record<string, unknown>
     const current = { ...now[key] } as Record<string, unknown>
     // Keep the order of the saved strips, so an undone removal saves the same file.
     const ids = [...new Set([...Object.keys(old), ...Object.keys(current)])]
-    const bank = ids.filter(id => (id === bus ? old : current)[id] !== undefined)
-    const kept = Object.fromEntries(bank.map(id => [id, (id === bus ? old : current)[id]]))
+    const bank = ids.filter(id => (own(id) ? old : current)[id] !== undefined)
+    const kept = Object.fromEntries(bank.map(id => [id, (own(id) ? old : current)[id]]))
     Object.assign(patch, { [key]: bank.length ? kept : defaults[key] })
   }
   delete patch.octopus
@@ -525,11 +551,12 @@ export class MusicProject extends EventTarget {
     const scene = this.receiver.authored
     // An older song can hold more strips than the limit, and gets all of them back.
     const room = Math.max(audioTrackLimit, this.layout.audio.length)
-    const blank = {
+    const strip = {
       ...resetChannels(before, bus),
       avenue: withoutAvenue(before.avenue, bus),
       [mixKey(bus, 'TapeB')]: -60,
     }
+    const blank = { ...strip, ...unlinked(before, strip) }
     let after: Settings
     let cleared: Settings
     this.remove(
