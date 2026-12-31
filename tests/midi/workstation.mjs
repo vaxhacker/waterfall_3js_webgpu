@@ -9,7 +9,7 @@ const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'u
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const { outputFiles } = await build({
   stdin: {
-    contents: ['controllers', 'documents', 'gates', 'midi-output', 'project', 'receiver', 'sampler', 'track-devices', 'transport']
+    contents: ['channel-title', 'controllers', 'documents', 'gates', 'midi-meter', 'midi-output', 'project', 'receiver', 'sampler', 'track-devices', 'transport']
       .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
       .concat("export { MidiInputs } from '@waterfallsim/studio/controls/midi-input'")
       .join('\n'),
@@ -23,4 +23,5 @@ const { outputFiles } = await build({
 export const {
   StepSequence, MusicProject, MusicTransport, MusicDocuments, MidiSampler, Wf33Receiver,
   createMusicControllers, MidiGates, gateEnvelope, MidiInputs, MidiOutput, catalog, trackDevices, addDevice,
+  channelTitle, channelHeading, stripTitle, stripHeading, players, TrackLevels, audioTrackLimit,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))

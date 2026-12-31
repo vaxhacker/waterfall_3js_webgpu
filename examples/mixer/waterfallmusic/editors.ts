@@ -6,6 +6,7 @@ import '@waterfallsim/studio/ui/step-values'
 import type { StepEdit } from '@waterfallsim/studio/ui/step-values'
 import '@waterfallsim/studio/ui/wf33-studio'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { channelHeading } from '@waterfallmusic/sdk/channel-title'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import { bindTransportDisplay } from '@waterfallmusic/sdk/monitor'
 import { channelNumbers, patternSlots, type Step } from '@waterfallmusic/sdk/sequence'
@@ -196,7 +197,7 @@ export class MidiSteps extends SequencePanel {
     }
     const values = row.map(s => Math.round((s.velocity * 100) / 127))
     const engine = this.project.sequence
-    return html`<px24-studio model="PX-24XXL" .subtitle=${'MIDI ' + song.channelLabel(song.selectedChannel)} externalTransport .editVisit=${this.visits[t - 1]} .running=${this.transport.playing && song.enabled(t)}
+    return html`<px24-studio model="PX-24XXL" .subtitle=${channelHeading(this.project, song.selectedChannel)} externalTransport .editVisit=${this.visits[t - 1]} .running=${this.transport.playing && song.enabled(t)}
  .readTime=${this.readTime} .readTick=${this.readTick}
  .settings=${{ ...this.project.settings, px24: engine.pattern(t) }} @tune=${(
    e: CustomEvent<Partial<Settings>>,

@@ -1,3 +1,4 @@
+import { play, plays, routeMenu, routeMenuChecks } from './sdk-music-routes.mjs'
 import { fillTracks } from './sdk-music-tracks.mjs'
 import { musicPanelChecks } from './sdk-music-panels.mjs'
 import {coreAutomationChecks,studioAutomationChecks} from './sdk-automation-browser.mjs'
@@ -525,14 +526,14 @@ export async function musicInstruments(page, mobile) {
   assert.equal((await model()).channels[15].volume,71)
   if(process.env.SDK_PICTURES)
     await page.screenshot({path:resolve(process.env.SDK_PICTURES,mobile?'hardware-phone.png':'hardware.png')})
-  await midi.getByLabel('MIDI channel 16 Instrument',{exact:true}).selectOption('Wf33')
+  await play(page,16,'Wf33')
   await button('Close MIDI Mixer').click()
   await button('Apps').click()
   const search=page.getByRole('combobox',{name:'Find an app'})
   await search.fill('px24')
   await search.press('Enter')
   await page.locator('px24-studio .matrix').waitFor({state:'attached'})
-  await page.locator('px24-studio').getByText('MIDI CH 16',{exact:true}).waitFor()
+  await page.locator('px24-studio').getByText('CH 16 · WF-33',{exact:true}).waitFor()
   assert.equal(await page.locator('music-toolbar').count(),1)
   assert.equal(await page.locator('midi-step-editor').getByLabel(/Sequencer track|Send channel|WF-33 input|MIDI To|Audio To/).count(),0)
   await button('Add note').click()
@@ -665,7 +666,7 @@ export async function channelTwoChecks(page,mobile) {
   const name=mixer.getByLabel('MIDI channel 2 name',{exact:true})
   await name.fill('Keys')
   await name.press('Enter')
-  await mixer.getByLabel('MIDI channel 2 Instrument',{exact:true}).selectOption('Wf33')
+  await play(page,2,'Wf33')
   await page.evaluate(()=>{
     const {sequence:s}=window.waterfallMusic
     s.setStep(1,1,{note:42,velocity:83})
@@ -674,7 +675,7 @@ export async function channelTwoChecks(page,mobile) {
   })
   await close('midi')
   await open('steps')
-  await px.getByText('MIDI CH 02 · Keys',{exact:true}).waitFor()
+  await px.getByText('CH 02 · Keys',{exact:true}).waitFor()
   assert.equal(await desk.count(),1)
   const add=px.getByRole('button',{name:'Add note',exact:true})
   if(mobile)await add.tap()
@@ -688,11 +689,11 @@ export async function channelTwoChecks(page,mobile) {
   assert.deepEqual(await read(),expected)
   await open('midi')
   assert.equal(await mixer.getByRole('button',{name:'Routing',exact:true}).count(),0)
-  assert.equal(await mixer.getByLabel('MIDI channel 2 MIDI To',{exact:true}).count(),0)
-  assert.equal(await mixer.getByLabel('MIDI channel 2 Audio To',{exact:true}).inputValue(),'2')
-  assert.equal(await mixer.getByLabel('MIDI channel 2 Instrument',{exact:true}).evaluate(el=>el.selectedOptions[0].textContent.trim()),'WF-33')
+  assert.equal(await routeMenu(mixer,'MIDI channel 2 MIDI To').count(),0)
+  assert.equal(await routeMenu(mixer,'MIDI channel 2 Audio To').value(),'Field')
+  assert.equal(await plays(mixer,2),'WF-33')
   await select(1)
-  await px.getByText('MIDI CH 01',{exact:true}).waitFor({state:'attached'})
+  await px.getByText('CH 01 · PX-24XXL',{exact:true}).waitFor({state:'attached'})
   await select(2)
   await close('midi')
   await page.evaluate(()=>{
@@ -718,7 +719,7 @@ export async function channelTwoChecks(page,mobile) {
 
 export async function checkXXL(page, mobile) {
   await fillTracks(page)
-  await page.locator('midi-channel-mixer').getByLabel('MIDI channel 1 Instrument',{exact:true}).selectOption('Wf33')
+  await play(page,1,'Wf33')
   await page.evaluate(() => window.waterfallMusic.desktop.open('steps'))
   const face = page.locator('midi-step-editor')
   const notes = face.locator('article[slot="performance"]')
@@ -761,7 +762,7 @@ export async function checkXXL(page, mobile) {
   await page.evaluate(()=>window.waterfallMusic.desktop.open('midi'))
   await page.getByRole('button',{name:'Select MIDI channel 16',exact:true}).click()
   await page.evaluate(()=>window.waterfallMusic.desktop.close('midi'))
-  await face.getByText('MIDI CH 16',{exact:true}).waitFor()
+  await face.getByText('MIDI 16',{exact:true}).waitFor()
   await tap('Pattern 16')
   await enter('Length',24)
   await enter('Vel step 24',74)
@@ -1276,6 +1277,8 @@ export async function checkStudioBrowser(folder) {
       await channelNameChecks(page)
       await open('waterfallmusic')
       await stripRoutingChecks(page)
+      await open('waterfallmusic')
+      await routeMenuChecks(page)
       await open('waterfallmusic')
       await musicAppearanceChecks(page)
       await open('waterfallmusic')

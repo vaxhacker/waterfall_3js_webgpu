@@ -18,7 +18,7 @@ import '@waterfallsim/studio/ui/undertow-device'
 import '@waterfallsim/studio/ui/color-device'
 import '@waterfallsim/studio/ui/wavefolder-device'
 import { gateFields } from '@waterfallsim/studio/scene/gate-design'
-import type { MeterReader } from '@waterfallsim/studio/scene/mixer'
+import type { Bus, MeterReader } from '@waterfallsim/studio/scene/mixer'
 import { insertBlock } from '@waterfallsim/studio/ui/channel-status'
 import { sourceIcon } from '@waterfallsim/studio/ui/app-activity'
 import type { AudioStripLabel } from '@waterfallsim/studio/ui/mix-strip'
@@ -157,6 +157,7 @@ export class EffectRack {
     paused: boolean
     sampleRate: number | undefined
     reader: MeterReader | undefined
+    fed?: readonly Bus[] | undefined
   }) {
     const expanded = !this.collapsedStrips.has(track)
     const info = this.stripInfo?.(track)
@@ -170,7 +171,7 @@ export class EffectRack {
       <div class="channel-name">
         <button type="button" aria-controls="strip" aria-expanded=${expanded} @click=${toggle}>
           <span aria-hidden="true">${expanded ? '▾' : '▸'}</span>
-          ${info ? nothing : sourceIcon(track, 16)}${name} · ${info ? info.input || 'Empty' : 'Channel'}
+          ${info ? nothing : sourceIcon(track, 16)}${info?.title ?? name} · ${info ? info.input || 'Empty' : 'Channel'}
         </button>
         <stereo-meter compact .bus=${track} stage="Channel" .label=${`${name} after tone`}
           title="After tone, before inserts · L/R peak in dBFS"
@@ -178,7 +179,7 @@ export class EffectRack {
       </div>
       ${this.add(track)}
     </div>
-    <mix-strip .audioStrip=${info} .haptics=${options.haptics} horizontal id="strip" role="group" aria-label=${name + ' channel controls'}
+    <mix-strip .audioStrip=${info} .fed=${options.fed} .haptics=${options.haptics} horizontal id="strip" role="group" aria-label=${name + ' channel controls'}
       .localRoutes=${options.localRoutes} .pins=${options.localRoutes ? this.host.pins : undefined}
       .scene=${options.scene} .sampleRate=${options.sampleRate}
       ?hidden=${!expanded} .settings=${this.host.settings} .base=${this.host.base}

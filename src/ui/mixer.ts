@@ -59,6 +59,13 @@ const sourceIds = mixerBuses.map(({ id }) => id)
 const sourceIndex = new Map(sourceIds.map((id, i) => [id, i]))
 const sourceHint = 'Active shows sources above zero and keeps any you select, edit or turn off until you close the mixer. All shows every source.'
 
+/** The patch as the host applied it, with its equal copies in place of the originals. */
+const accepted = (patch: Partial<Settings>, now: Settings): Partial<Settings> =>
+  Object.fromEntries(Object.entries(patch).map(([key, value]) => {
+    const applied = now[key as keyof Settings]
+    return [key, value && typeof value === 'object' && JSON.stringify(value) === JSON.stringify(applied) ? applied : value]
+  }))
+
 /** Only the selected rack is mounted. Changing the view must not
  * change signal routing, source power or any device setting. */
 export class SoundMixer extends AudioPanel {
@@ -74,8 +81,15 @@ export class SoundMixer extends AudioPanel {
   private stripInfo(id: TrackId) {
     return id === 'Master' || isReturn(id) ? undefined : this.audioStrips?.get(id)
   }
+  private get fed() {
+    return this.audioStrips && [...this.audioStrips].flatMap(([id, info]) => info.input ? id : [])
+  }
   private channelName(id: TrackId) {
     return this.stripInfo(id)?.name ?? trackName(id)
+  }
+  /** What a heading calls the strip. Its controls keep the name they were found by. */
+  private stripTitle(id: TrackId) {
+    return this.stripInfo(id)?.title ?? this.channelName(id)
   }
   /** The embedding host owns playback and its controls. */
   declare externalTransport?: boolean
@@ -231,7 +245,9 @@ export class SoundMixer extends AudioPanel {
       if (this.base) copyParkedLevels(changed.get('base'), this.base, this.scene)
       const now = this.base ?? this.settings
       if (this.pendingUndo) {
-        const { base, patch, levels } = this.pendingUndo
+        const { base, levels } = this.pendingUndo
+        // A patched desk validates a copy of each edit. Its lists are equal, never identical.
+        const patch = this.audioStrips ? accepted(this.pendingUndo.patch, now) : this.pendingUndo.patch
         this.pendingUndo = undefined
         this.restore = mixerUndo(base, patch, now, levels)
       } else if (this.restore && !canUndoMix(this.restore, now)) this.restore = undefined
@@ -479,7 +495,7 @@ export class SoundMixer extends AudioPanel {
     const channelName=id==='Master'||isReturn(id)?undefined:this.channelNames?.[index]
     const info = this.stripInfo(id)
     return html`<mix-strip .haptics=${this.haptics} ?data-io=${!!info?.io} .channelNumber=${channelName===undefined?undefined:index+1}
-      .channelName=${channelName} .audioStrip=${info} role="group" aria-label=${(info?.name ?? trackName(id))+' channel'}
+      .channelName=${channelName} .audioStrip=${info} .fed=${isReturn(id) ? this.fed : undefined} role="group" aria-label=${(info?.name ?? trackName(id))+' channel'}
       data-channel=${id==='Master'?'L · R':isReturn(id)?id.slice(-1):String(index+1).padStart(2,'0')}
       .track=${id} .selected=${!this.haptic && id===this.track}
       .otherScene=${this.side && id !== 'Master' ? this.bankName(opposite(this.side)) : undefined}
@@ -497,11 +513,11 @@ export class SoundMixer extends AudioPanel {
       // The Return A editor stays mounted when A and B have the same
       // rack. A kept pattern, a muted pad's old level and unfinished
       // grid gestures belong to one visit, even on identical settings.
-      case 'Echo':return html`<echo-device .externalTransport=${this.externalTransport} .editVisit=${this.scene} .settings=${this.base??s} .live=${s} .running=${running} .pins=${this.pins}
+      case 'Echo':return html`<echo-device .fed=${this.fed} .externalTransport=${this.externalTransport} .editVisit=${this.scene} .settings=${this.base??s} .live=${s} .running=${running} .pins=${this.pins}
         @echo-stroke=${(event:CustomEvent<MixerUndo>)=>{this.restore=event.detail}}></echo-device>`
       case 'Stereoizer':return html`<stereoizer-device .settings=${s} .base=${this.base} .running=${running} .pins=${this.pins}></stereoizer-device>`
       case 'Limiter':return html`<limiter-device .settings=${s} .base=${this.base} .running=${running} .pins=${this.pins}></limiter-device>`
-      case 'ReturnReverb':return html`<reverb-device .editVisit=${this.scene} .authored=${this.base} .settings=${s} .enabled=${enabled} .paused=${this.paused} .pins=${this.pins}></reverb-device>`
+      case 'ReturnReverb':return html`<reverb-device .fed=${this.fed} .editVisit=${this.scene} .authored=${this.base} .settings=${s} .enabled=${enabled} .paused=${this.paused} .pins=${this.pins}></reverb-device>`
       case 'Source':return html`<sound-studio .deck=${this.deck} .scene=${this.scene} .watchVideo=${this.watchVideo} .rig=${this.rig} .base=${this.base} .track=${track} .settings=${s} .pins=${this.pins}
         .enabled=${enabled} .paused=${this.paused} .audio=${this.audio}></sound-studio>`
     }
@@ -526,7 +542,7 @@ export class SoundMixer extends AudioPanel {
     return html`${strip ? strip.routing?.() : id==='Master' ? nothing : this.fixed(first,1)}
       ${this.effects.channel(id, {
         haptics: this.haptics, scene: this.scene, sampleRate: this.sampleRate, reader: this.channelReader,
-        enabled: this.audioState === 'running', paused: !!this.paused,
+        enabled: this.audioState === 'running', paused: !!this.paused, fed: isReturn(id) ? this.fed : undefined,
       })}
       ${this.effects.render(id, this.audioState==='running', this.sampleRate, this.paused, this.channelReader)}
       ${id==='Master' ? outputStages.map((device, index) => this.fixed(device, afterInserts + index)) : nothing}`
@@ -563,7 +579,7 @@ export class SoundMixer extends AudioPanel {
     return html`<div class="rack">
         <button class="chain-title" aria-expanded=${!this.short} aria-controls="devices"
           title=${this.short?'Show devices':'Strips only'} @click=${()=>{this.short=!this.short}}>
-          <span aria-hidden="true">${this.short?'▸':'▾'}</span> ${this.haptic || this.audioStrips ? nothing : sourceIcon(this.track, 16)}${name} · Signal chain
+          <span aria-hidden="true">${this.short?'▸':'▾'}</span> ${this.haptic || this.audioStrips ? nothing : sourceIcon(this.track, 16)}${this.haptic ? name : this.stripTitle(this.track)} · Signal chain
         </button>
         ${maker}
         ${this.short || this.haptic ? nothing : this.utilities()}

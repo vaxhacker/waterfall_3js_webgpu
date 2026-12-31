@@ -1,5 +1,5 @@
 import type { ControlSample } from '@waterfallsim/studio/controls/midi-input'
-import { channelNumbers, type StepSequence } from '@waterfallmusic/sdk/sequence'
+import { channelNumbers, type StepSequence, type TapNote } from '@waterfallmusic/sdk/sequence'
 import { decodePart } from '@waterfallmusic/sdk/receiver'
 
 const hold = 155
@@ -95,5 +95,30 @@ export class MidiLevels {
         active: !!input || !!hardware || channel.pulse > now,
       }
     })
+  }
+}
+
+/** Velocity of the notes a PX track is playing, before or after its own
+ * effects. A note stays readable for a moment, so a slow view never misses it. */
+export class TrackLevels {
+  private revision = -1
+  private readonly notes = new Map<string, TapNote[]>()
+  constructor(private readonly sequence: StepSequence) {}
+  read(track: number, stage: 'pre' | 'post', position: number | undefined) {
+    if (position === undefined) return 0
+    const { sequence } = this
+    if (this.revision !== sequence.performanceVersion) {
+      this.revision = sequence.performanceVersion
+      this.notes.clear()
+    }
+    const key = track + stage
+    const notes = this.notes.get(key) ?? sequence.tap(track, stage)
+    this.notes.set(key, notes)
+    const clock = sequence.patternTime(position)
+    return notes.reduce(
+      (value, { start, end, velocity }) =>
+        start <= clock && end + hold / 1000 > clock ? Math.max(value, velocity) : value,
+      0,
+    )
   }
 }

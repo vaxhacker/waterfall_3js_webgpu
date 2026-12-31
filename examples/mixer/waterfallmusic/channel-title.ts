@@ -1,0 +1,105 @@
+import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
+import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
+import type { AudioDestination, MusicProject } from '@waterfallmusic/sdk/project'
+import { channelNumbers, patternSlots } from '@waterfallmusic/sdk/sequence'
+
+// The name of every channel, in one place. A name the user typed is the only one
+// that is saved. The others follow what is on the track and are never written to a song.
+
+const gates = mixerBuses.filter(b => b.id !== 'Wf33')
+
+/** Every instrument on a track, whether or not it is bypassed. */
+export function players(project: MusicProject, n: number, chain = project.sequence.chain(n)) {
+  const on = (title: string) => ({ title, bypassed: false })
+  return [
+    ...chain.order.flatMap(id => {
+      const d = deviceBank.get(id)
+      return d?.render && d.kind !== 'effect'
+        ? [{ title: d.title, bypassed: chain.bypassed.includes(id) }]
+        : []
+    }),
+    ...project
+      .constellationReceivers()
+      .filter(r => r.channel === n)
+      .map(r => on(r.title)),
+    ...(project.receiver.channel === n ? [on('WF-33')] : []),
+    ...(project.sampler.routing.channel === n ? [on('Sampler')] : []),
+    ...gates.filter(b => project.channel(b.id) === n).map(b => on(b.name + ' gate')),
+  ]
+}
+
+/** What a track plays: its first instrument, else what makes its notes. */
+function plays(project: MusicProject, n: number) {
+  const { sequence } = project
+  const chain = sequence.chain(n)
+  const [instrument] = players(project, n, chain)
+  if (instrument) return instrument.title
+  const maker = chain.order.map(id => deviceBank.get(id)).find(d => d?.kind === 'generator')
+  if (maker) return maker.title
+  const steps = channelNumbers.some(
+    i =>
+      sequence.track(i).channel === n &&
+      (sequence.generator(i).active || patternSlots.some(slot => sequence.occupied(i, slot))),
+  )
+  return steps ? 'PX-24XXL' : undefined
+}
+
+/** Keep typed names as they are. Number a default that is already taken. */
+function distinct<T>(rows: readonly (readonly [key: T, typed: string, fallback: string])[]) {
+  const taken = new Set(rows.map(([, typed]) => typed))
+  return new Map(
+    rows.map(([key, typed, fallback]) => {
+      if (typed) return [key, typed]
+      let title = fallback
+      for (let i = 2; taken.has(title); i++) title = fallback + ' ' + i
+      taken.add(title)
+      return [key, title]
+    }),
+  )
+}
+
+/** The name of every MIDI channel: the user's own, what it plays, or MIDI 1. */
+export function channelTitles(project: MusicProject): ReadonlyMap<number, string> {
+  const listed = project.tracks.midi
+  return distinct(
+    [...listed, ...channelNumbers.filter(n => !listed.includes(n))].map(
+      n => [n, project.sequence.channelName(n), plays(project, n) ?? 'MIDI ' + n] as const,
+    ),
+  )
+}
+export const channelTitle = (project: MusicProject, n: number) => channelTitles(project).get(n)!
+
+/** The name of every audio strip: the user's own, the MIDI tracks that play into it,
+ * or Audio 1. A bypassed instrument still belongs to its strip. */
+export function stripTitles(
+  project: MusicProject,
+  inputs = project.audioInputSources(),
+  channels = channelTitles(project),
+): ReadonlyMap<Bus, string> {
+  const feeding = new Map<AudioDestination, Set<string>>()
+  const add = (bus: AudioDestination, n: number) =>
+    feeding.set(bus, (feeding.get(bus) ?? new Set()).add(channels.get(n)!))
+  for (const [bus, sources] of inputs) for (const { channel } of sources) if (channel) add(bus, channel)
+  for (const n of project.tracks.midi)
+    if (players(project, n).some(p => p.bypassed)) add(project.audioTo(n), n)
+  return distinct(
+    mixerBuses.map(({ id }, i) => {
+      const [first = 'Audio ' + (i + 1), second, ...more] = feeding.get(id) ?? []
+      const both = second ? first + ' + ' + second + (more.length ? ' +' + more.length : '') : first
+      // Two names when a strip has room for them.
+      const names = second && both.length > 16 ? first + ' +' + (more.length + 1) : both
+      return [id, project.audioName(i + 1), names] as const
+    }),
+  )
+}
+export const stripTitle = (project: MusicProject, bus: Bus) => stripTitles(project).get(bus)!
+
+// A title such as MIDI 2 already says which channel it is.
+const located = (place: string, title: string) =>
+  /^(MIDI|Audio) \d+$/.test(title) ? title : place + ' · ' + title
+const two = (n: number) => String(n).padStart(2, '0')
+/** The number and name of a channel, for a heading away from its strip. */
+export const channelHeading = (project: MusicProject, n: number, title = channelTitle(project, n)) =>
+  located('CH ' + two(n), title)
+export const stripHeading = (project: MusicProject, bus: Bus, title = stripTitle(project, bus)) =>
+  located('Audio ' + two(mixerBuses.findIndex(b => b.id === bus) + 1), title)

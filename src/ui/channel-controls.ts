@@ -24,12 +24,18 @@ export function trackControls(
 /** Preserve the draft during meter and transport updates. Commit on blur or Enter. */
 export class MixerChannelName extends LitElement {
   static override properties = {
-    kind: {}, channel: { type: Number }, value: {}, placeholder: {},
+    kind: {}, channel: { type: Number }, value: {}, placeholder: {}, fallback: { reflect: true },
   }
   declare kind: string
   declare channel: number
   declare value: string
   declare placeholder?: string
+  /** The name to show while `value` is empty. It is never sent as a rename.
+   * With one, the field reads as a label until it is edited. */
+  declare fallback?: string | undefined
+  /** Kept through an edit, so a default that changes cannot replace the draft. */
+  private editing: string | undefined
+  private get shown() { return this.value || this.fallback || '' }
   static override styles = css`
     :host { display: block; min-width: 0; }
     input {
@@ -48,14 +54,24 @@ export class MixerChannelName extends LitElement {
       font: 600 12px system-ui, sans-serif;
     }
     input::placeholder { opacity: .72; color: inherit; }
+    :host([fallback]) input:not(:hover, :focus) { background: transparent; border-color: transparent; }
+    :host([fallback]) input:not(:focus) { cursor: pointer; }
     input:hover { border-color: var(--lit, #7ce6cd); }
     input:focus-visible { outline: 2px solid var(--accent, #ffd791); outline-offset: 1px; }
   `
+  private start(event: Event) {
+    if (!this.fallback) return
+    this.editing = this.shown
+    ;(event.currentTarget as HTMLInputElement).select()
+  }
   private commit(event: Event) {
     const input = event.currentTarget as HTMLInputElement
     const name = input.value.replace(/[\r\n\t]/g, ' ').trim()
-    input.value = name
-    if (name !== this.value)
+    const kept = name === this.editing
+    this.editing = undefined
+    input.value = name || (this.value ? '' : this.shown)
+    this.requestUpdate()
+    if (name !== this.value && !kept)
       emit<ChannelRename>(this, 'channel-name-change', { channel: this.channel, name })
   }
   private key(event: KeyboardEvent) {
@@ -63,14 +79,15 @@ export class MixerChannelName extends LitElement {
     if (event.key !== 'Escape' && event.key !== 'Enter') return
     event.preventDefault()
     const input = event.currentTarget as HTMLInputElement
-    if (event.key === 'Escape') input.value = this.value
+    if (event.key === 'Escape') input.value = this.shown
     input.blur()
   }
   protected override render() {
     const label = this.kind + ' channel ' + this.channel
     return html`<input part="field" type="text" maxlength="32" spellcheck="false"
       aria-label=${label + ' name'} placeholder=${this.placeholder ?? 'Name'}
-      title=${this.value || 'Rename ' + label} .value=${this.value}
+      title=${this.fallback ? this.shown + ' · Rename' : this.value || 'Rename ' + label} .value=${this.editing ?? this.shown}
+      @focus=${this.start}
       @blur=${this.commit} @keydown=${focusedKey(this.key)}>`
   }
 }
@@ -110,8 +127,11 @@ export class MixerChannelMonitor extends LitElement {
     button:disabled { opacity: .65; cursor: default; }
     button:enabled:hover { border-color: #91ebd7; }
     button:focus-visible { outline: 2px solid #ffd791; z-index: 1; }
+    /* Three fit a phone strip. Arm gets the next row. */
     @media (pointer: coarse) {
+      .modes { display: grid; grid-template-columns: repeat(3, minmax(32px, 1fr)); gap: 0; margin-inline: -1px; }
       button { min-height: 32px; }
+      button:nth-child(4) { grid-column: 1 / -1; }
     }
   `
   protected override render() {

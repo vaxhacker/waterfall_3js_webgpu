@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict'
+import { play, routeMenu } from './sdk-music-routes.mjs'
 
 // Exercise the same public operations as the mixer. Fixtures that require
 // a full desk should explicitly create it, independently of factory defaults.
+// A song from before the 16 track limit has no layout. It opens with all 31 strips.
 export async function fillTracks(page) {
   await page.evaluate(() => {
-    const {project} = window.waterfallMusic
-    for (let n = project.tracks.audio.length; n < 31; n++) project.addAudioTrack()
-    for (let n = project.tracks.midi.length; n < 16; n++) project.addMidiTrack()
-    project.sequence.selectChannel(1)
+    const {documents, sequence} = window.waterfallMusic
+    const {trackLayout: _, ...song} = JSON.parse(documents.save())
+    documents.load(JSON.stringify(song))
+    sequence.selectChannel(1)
   })
 }
 
@@ -22,13 +24,16 @@ export async function emptyTrackChecks(page) {
   const initial = await page.evaluate(() => window.waterfallMusic.documents.save())
   await button(midi, 'Add MIDI track').click()
   assert.equal(await midi.locator('.strip').count(), 1)
-  const field = title => midi.getByLabel('MIDI channel 1 ' + title, {exact:true})
-  await field('Instrument').selectOption('Wf33')
-  assert.equal(await field('Audio To').locator('option:checked').innerText(), 'No Output')
-  await field('Audio To').selectOption({label:'+ Add audio track'})
-  assert.equal(await field('Audio To').locator('option:checked').innerText(), 'Audio 01')
+  const name = midi.getByLabel('MIDI channel 1 name', {exact:true})
+  assert.equal(await name.inputValue(), 'MIDI 1')
+  await play(page, 1, 'Wf33')
+  assert.equal(await name.inputValue(), 'WF-33')
+  const audioTo = routeMenu(midi, 'MIDI channel 1 Audio To')
+  assert.equal(await audioTo.text(), 'No Output')
+  await audioTo.choose('+')
+  assert.equal(await audioTo.value(), 'Falls')
   await button(midi,'Add MIDI track').click()
-  assert.equal(await field('Audio To').locator('option:checked').innerText(), 'Audio 01')
+  assert.equal(await audioTo.value(), 'Falls')
   await button(midi,'Remove MIDI track').click()
   await page.evaluate(() => window.waterfallMusic.desktop.open('mixer'))
   await audio.waitFor()
