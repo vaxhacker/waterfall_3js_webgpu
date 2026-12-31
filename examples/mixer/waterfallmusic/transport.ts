@@ -500,7 +500,8 @@ export class MusicTransport extends EventTarget {
    * now this is what the count-in and "only while recording" go by. */
   get armed() {
     const { sequence, stripFeeds } = this.project
-    return !!sequence.armedInputs.length || Object.values(stripFeeds).some(feed => feed?.armed)
+    // A host can play a smaller project that has no strips.
+    return !!sequence.armedInputs.length || Object.values(stripFeeds ?? {}).some(feed => feed?.armed)
   }
   /** Whether the bars before the song are being counted. */
   get countingIn() {
