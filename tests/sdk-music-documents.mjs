@@ -145,7 +145,7 @@ async function invalidFiles(page, song) {
     }
     reject('broken JSON', '{')
     reject('empty', 'null')
-    reject('oversize', text + ' '.repeat(8 * 1024 * 1024))
+    reject('oversize', text + ' '.repeat(16 * 1024 * 1024))
     reject('overflow', text.replace('"tempo":300', '"tempo":1e400'))
     reject('prototype', text.replace('"settings":{', '"settings":{"__proto__":{"unsafe":true},'))
     reject('constructor', text.replace('"pattern":{', '"pattern":{"constructor":{"prototype":{}},'))

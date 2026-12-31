@@ -338,12 +338,13 @@ async function solos({ eq }) {
   p.routeReturn('C', 'sends')
   out['sends only'] = rest(await render(p), [dry])
   // Heard only by way of B.
-  load(p, 'B', ...eq, -30)
+  load(p, 'B', ...eq, 0)
+  const before = await render(p)
   p.enableSend('C', 'B')
   p.setSend('C', 'B', 0)
-  out['by way of B'] = rest(await render(p), [dry])
+  out['by way of B'] = rest(await render(p), [before])
   p.removeReturn('C')
-  out.removed = rest(await render(p), [dry])
+  out.removed = rest(await render(p), [before])
   p.close()
   return out
 }
