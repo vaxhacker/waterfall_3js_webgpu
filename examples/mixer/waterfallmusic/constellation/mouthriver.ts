@@ -56,17 +56,29 @@ export function phrase(p: Patch, step: number) {
   return { note, ticks: count * subdivision(p) }
 }
 
+// End minus start of the original one-shots, in ms, notes 46–67.
+// Interpolate each duration separately: the ratio varies from 1.6 to 4.8.
+const fullLength = [
+  670.9, 658.7, 715.1, 594.1, 292.1, 291.5, 328.4, 393.5, 478.8, 453.2, 451.4, 829, 724.6, 663.3, 256.2,
+  268.3, 381.8, 243.4, 645.7, 701.1, 631.5, 469.9,
+]
 const rate = 24000
 
-function resonator(hz: number, width: number) {
+function resonator(hz: number, width: number, neutral: number) {
   const angle = (2 * Math.PI * hz) / rate
   const radius = Math.exp((-Math.PI * width) / rate)
   const feedback = 2 * radius * Math.cos(angle)
   const drive = (1 - radius) * Math.sin(angle)
   let a = 0
   let b = 0
-  return (sample: number) => {
-    const y = drive * sample + feedback * a - radius * radius * b
+  const shift = (2 * Math.PI * (neutral - hz)) / rate
+  return (sample: number, onset: number) => {
+    // Start nearer a neutral mouth shape, keeping the resonator state
+    // as each formant moves. Leave the steady loop's coefficients alone.
+    const w = angle + shift * onset
+    const gain = onset ? (1 - radius) * Math.sin(w) : drive
+    const pole = onset ? 2 * radius * Math.cos(w) : feedback
+    const y = gain * sample + pole * a - radius * radius * b
     b = a
     a = y
     return y
@@ -75,22 +87,30 @@ function resonator(hz: number, width: number) {
 
 /** Synthesize the excitation and mouth cavity together. A loop contains an
  * integral number of glottal cycles, with one warm-up pass before its seam. */
-export function articulate(note: number, root: number) {
-  const [, first, second, third, air, ms] = shape(note)!
-  const loop = ms === 0
+export function articulate(note: number, root: number, p: Patch = {}) {
+  const [, first, second, third, air, short] = shape(note)!
+  const loop = short === 0
+  const ms = loop ? 0 : short + ((fullLength[note - 46]! - short) * (p.length ?? 0)) / 100
+  // A lead-in at both ends lets forward and reverse voices start with a
+  // slide. Allow 50 ms for the poles to settle before entering the loop.
+  const slide = loop ? Math.round((rate * (p.slide ?? 0)) / 1000) : 0
+  const lead = slide ? slide + 0.05 * rate : 0
   const pitch = Math.max(20, Math.min(1200, root))
   const cycles = Math.round(pitch / 5)
   const length = Math.round(rate * (loop ? cycles / pitch : ms / 1000))
-  const data = new Float32Array(length)
-  const throat = resonator(first, 86 + air * 320)
-  const tongue = resonator(second, 106 + air * 420)
-  const lips = resonator(third, 150 + air * 680)
+  const data = new Float32Array(length + 2 * lead)
+  const throat = resonator(first, 86 + air * 320, 500)
+  const tongue = resonator(second, 106 + air * 420, 1500)
+  const lips = resonator(third, 150 + air * 680, 2500)
   const stop = note >= 60 && note <= 63
   const aspirate = note >= 57 && note <= 59
   let seed = 31 * note
   let peak = 0
-  for (let i = loop ? -length : 0; i < length; i++) {
+  for (let i = loop ? -length - lead : 0; i < length + lead; i++) {
     const t = i / length
+    const j = i + lead
+    const distance = Math.min(j, data.length - 1 - j)
+    const onset = slide ? Math.max(0, 1 - Math.max(0, distance) / slide) : 0
     const phase = loop
       ? cycles * t + 0.046 * Math.sin(t * Math.PI * 2)
       : ((pitch * i) / rate) * (1 - t * 0.04)
@@ -99,18 +119,18 @@ export function articulate(note: number, root: number) {
     const breath = seed / 2147483648 - 1
     const hiss = stop ? air + (1 - air) * Math.exp(-t * 14) : aspirate ? air * (1 - t) : air
     const input = buzz * (1 - hiss) + breath * hiss
-    const filtered = throat(input) + 1.35 * tongue(input) + 0.83 * lips(input)
-    if (i < 0) continue
+    const filtered = throat(input, onset) + 1.35 * tongue(input, onset) + 0.83 * lips(input, onset)
+    if (j < 0) continue
     const edge = Math.min(1, t * (stop ? 50 : 9), (1 - t) * 5)
     const contour = loop
       ? 0.93 + 0.07 * Math.cos(2 * Math.PI * t)
       : edge * (stop ? Math.exp(-3.2 * t) : 1 - 0.32 * t)
-    data[i] = filtered * contour
-    peak = Math.max(peak, Math.abs(data[i]!))
+    data[j] = filtered * contour
+    peak = Math.max(peak, Math.abs(data[j]!))
   }
   const gain = 0.88 / Math.max(peak, 1e-6)
-  for (let i = 0; i < length; i++) data[i] = data[i]! * gain
-  return { data, loop, rate }
+  for (let i = 0; i < data.length; i++) data[i] = data[i]! * gain
+  return { data, loop, rate, intro: lead / rate }
 }
 
 export function envelope(p: Patch, gate: number) {
@@ -127,21 +147,33 @@ export function filterSettings(p: Patch, sampleRate: number) {
   }
 }
 
-function makeBuffers(ctx: BaseAudioContext, note: number, root: number) {
-  const { loop, data } = articulate(note, root)
+function makeBuffers(ctx: BaseAudioContext, note: number, root: number, p: Patch) {
+  const { loop, data, intro } = articulate(note, root, p)
   const forward = ctx.createBuffer(1, data.length, rate)
   const reverse = ctx.createBuffer(1, data.length, rate)
   forward.getChannelData(0).set(data)
   reverse.getChannelData(0).set(data.reverse())
-  return { root, loop, forward, reverse }
+  return { root, loop, forward, reverse, intro, length: p.length, slide: p.slide }
 }
 
 type Buffers = ReturnType<typeof makeBuffers>
 
 // Use positive Web Audio rates in both directions. The cursor measures
 // seconds in the original material, independent of wall clock and direction.
-export function advance(cursor: number, speed: number, elapsed: number, duration: number, loop: boolean) {
+export function advance(
+  cursor: number,
+  speed: number,
+  elapsed: number,
+  duration: number,
+  loop: boolean,
+  intro = 0,
+) {
   const next = cursor + elapsed * speed
+  if (intro) {
+    if (!speed || (speed > 0 ? next < duration - intro : next >= intro)) return next
+    const span = duration - 2 * intro
+    return intro + ((((next - intro) % span) + span) % span)
+  }
   return loop ? ((next % duration) + duration) % duration : Math.max(0, Math.min(duration, next))
 }
 
@@ -153,6 +185,9 @@ function sing(
   gate: number,
   bank: Buffers,
 ) {
+  // Let an extended one-shot finish even when the next syllable starts.
+  if (!bank.loop && p.length)
+    gate = Math.max(gate, bank.forward.duration / Math.max(0.01, Math.abs(p.bend!) || 1))
   const { rise, end, level } = envelope(p, gate)
   const amp = ctx.createGain()
   const trim = ctx.createGain()
@@ -174,6 +209,10 @@ function sing(
     const splice = ctx.createGain()
     source.buffer = backwards ? bank.reverse : bank.forward
     source.loop = bank.loop
+    if (bank.intro) {
+      source.loopStart = bank.intro
+      source.loopEnd = length - bank.intro
+    }
     source.playbackRate.value = Math.abs(speed)
     source.connect(splice).connect(amp)
     splice.gain.setValueAtTime(0, time)
@@ -194,13 +233,16 @@ function sing(
       const time = Math.max(now, start)
       if (next === speed || time >= start + end) return
       const elapsed = time - changed
-      cursor = advance(cursor, speed, elapsed, length, bank.loop)
+      cursor = advance(cursor, speed, elapsed, length, bank.loop, bank.intro)
       if (!bank.loop && elapsed > 0 && ((speed > 0 && cursor >= length) || (speed < 0 && cursor <= 0))) return
       speed = next
       changed = time
       if (speed && backwards !== speed < 0) {
         backwards = !backwards
         if (time === start) cursor = backwards ? last : 0
+        // A turn during the slide would seek past the other buffer's
+        // loop end. Keep the phase by wrapping in the new direction.
+        else if (bank.intro) cursor = advance(cursor, speed, 0, length, bank.loop, bank.intro)
         head.splice.gain.cancelScheduledValues(time)
         head.splice.gain.setValueAtTime(1, time)
         head.splice.gain.linearRampToValueAtTime(0, time + 0.003)
@@ -240,8 +282,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   function play(p: Patch, note: number, root: number, time: number, gate: number) {
     if (!shape(note)) return
     let buffers = bank.get(note)
-    if (buffers?.root !== root) {
-      buffers = makeBuffers(ctx, note, root)
+    if (buffers?.root !== root || buffers.length !== p.length || buffers.slide !== p.slide) {
+      buffers = makeBuffers(ctx, note, root, p)
       bank.set(note, buffers)
     }
     const start = Math.max(time, ctx.currentTime)
@@ -316,6 +358,8 @@ const initial: Patch = {
   resonance: 0.28,
   attack: 8,
   release: 68,
+  length: 100,
+  slide: 100,
   span: 1,
 }
 function hidden(key: string, label: string, min: number, max: number): Dial {
@@ -323,7 +367,7 @@ function hidden(key: string, label: string, min: number, max: number): Dial {
 }
 
 export const device: Module = {
-  tone: ['resonance', 'attack', 'release'],
+  tone: ['resonance', 'attack', 'release', 'length', 'slide'],
   id: 'mouthriver',
   title: 'Gurgle Choir',
   accent: '#ffbd65',
@@ -344,6 +388,26 @@ export const device: Module = {
     { key: 'resonance', label: 'Resonance', min: 0, max: 0.99, step: 0.01, value: initial.resonance! },
     { key: 'attack', label: 'Attack', min: 0, max: 5000, step: 1, value: initial.attack!, unit: ' ms' },
     { key: 'release', label: 'Release', min: 0, max: 6000, step: 1, value: initial.release!, unit: ' ms' },
+    {
+      key: 'length',
+      label: 'Length',
+      min: 0,
+      max: 100,
+      step: 1,
+      value: initial.length!,
+      legacyValue: 0,
+      unit: '%',
+    },
+    {
+      key: 'slide',
+      label: 'Vowel slide',
+      min: 0,
+      max: 150,
+      step: 1,
+      value: initial.slide!,
+      legacyValue: 0,
+      unit: ' ms',
+    },
     hidden('cursor', 'Selected step', 0, 7),
     hidden('tap', 'Audition', 0, 65535),
     ...cells.map((key, i) => hidden(key, 'Sound ' + (i + 1), rest, 67)),

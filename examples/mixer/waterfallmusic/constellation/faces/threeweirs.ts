@@ -1,6 +1,14 @@
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
-import { controls, globalControls, reels, tapePanel } from '@waterfallmusic/sdk/constellation/threeweirs'
+import { control } from '@waterfallmusic/sdk/constellation/faces/controls'
+import {
+  controls,
+  freeRate,
+  freeTempo,
+  globalControls,
+  reels,
+  tapePanel,
+} from '@waterfallmusic/sdk/constellation/threeweirs'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 
 const timing = controls.filter(f => ['length', 'offset', 'delay', 'start'].includes(f.key))
@@ -202,12 +210,15 @@ export const face: Draw = state => {
         ${velvet()}
         ${reels.map(i => {
           const direction = p['reverse' + i] ? -1 : 1
+          const pace =
+            p.clock === 2 && p.freeRate
+              ? (p.freeTempo ?? freeTempo.value) / (state.tempo || 120)
+              : p.clock === 1
+                ? 2
+                : 1
           const phase = playing(i)
             ? live(i)!.head
-            : (((tick * (p.clock === 1 ? 2 : 1) - p['offset' + i]!) / p['length' + i]!) *
-                direction *
-                p['speed' + i]!) /
-              100
+            : (((tick * pace - p['offset' + i]!) / p['length' + i]!) * direction * p['speed' + i]!) / 100
           return wheel(109 + (i - 1) * 176, i, phase * 360, selected === i, direction < 0, reelStatus(i))
         })}
         <rect y="200" width="570" height="8" fill="url(#weir-brass)"/>
@@ -259,6 +270,8 @@ export const face: Draw = state => {
     <div style="background:#231724;padding:7px;border-top:1px solid #955340;display:grid;gap:7px">
       <div role="group" aria-label="All reels" style=${rail + 'grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr))'}>
         ${globalControls.map(f => slide(state, f, 0, '#ffde91'))}
+        ${p.clock === 2 ? control(freeRate, p.freeRate ?? 0, v => change({ freeRate: v })) : null}
+        ${p.clock === 2 && p.freeRate ? slide(state, freeTempo, 0, '#ffde91') : null}
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:5px 12px;align-items:center">
         <div style="display:grid;grid-template-columns:auto 1fr 1fr;gap:5px;align-items:center">

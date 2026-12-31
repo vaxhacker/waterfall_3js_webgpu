@@ -29,6 +29,7 @@ import {
   emptyMidiChain,
   type MidiEffects,
   defaultMidiEffects,
+  storedChain,
 } from '@waterfallmusic/sdk/midi-effects'
 import { css, html, LitElement, type PropertyValues } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
@@ -182,7 +183,7 @@ function score(sequence: Px24XXL) {
     tempo: sequence.tempo,
     length: sequence.length,
     channels: channelNumbers.map(n => sequence.channel(n, false)),
-    chains: channelNumbers.map(n => sequence.chain(n)),
+    chains: channelNumbers.map(n => storedChain(sequence.chain(n))),
     // A fresh pattern and a reloaded one have different property order.
     // Emit both through Studio's reader to keep repeated saves byte-stable.
     tracks: channelNumbers.map(n => ({

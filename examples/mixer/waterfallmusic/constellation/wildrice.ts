@@ -1,3 +1,4 @@
+import { streamOutput } from '@waterfallmusic/sdk/constellation/fourotters'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
@@ -5,9 +6,14 @@ const arch = [64, 78, 106, 120, 89, 45, 30, 51, 64]
 export const ricePoints = arch.map((_, i) => 'point' + i)
 const shape = (values: number[]): Patch => Object.fromEntries(ricePoints.map((k, i) => [k, values[i]!]))
 
+const delayWindow = (n: number) => Math.min(1000, 2 * n + 1)
+const waveRate = (n: number) => (n / 111) ** 3 + 0.01
+
 // Keep the stored controller domains. Display the engine values on both
 // the generic panel and its accessible slider readout.
 const riceReadout: Record<string, (n: number) => string> = {
+  delayWindow: n => delayWindow(n) + ' ms',
+  waveRate: n => Number(waveRate(n).toFixed(3)) + ' Hz',
   speed: n => n / 8 + ' gr/s',
   scan: n => Number((n / 256).toFixed(3)) + '×',
   window: n => Math.max(2, 2 * n) + ' ms',
@@ -21,23 +27,34 @@ function slider(key: string, label: string, value: number, max = 512, min = 0, s
   return { key, label, value, min, max, step, unit, ...(display ? { display } : {}) }
 }
 
+// Preserve the manual controls' domains, including their modulation routes.
+// The delay uses milliseconds between starts and 64 pitch ticks per 1×.
+const delayDials = [
+  slider('spacing', 'Spacing', 447, 512, 5, 1, ' ms'),
+  slider('delayWindow', 'Delay window', 172),
+  slider('delayPitch', 'Delay pitch', 4, 4, -4, 1 / 64, '×'),
+  slider('jitter', 'Pitch spread', 118 / 128, 2, 0, 1 / 128, '×'),
+  slider('waveRate', 'Wave rate', 72),
+]
 const dials: Dial[] = [
+  { ...slider('engine', 'Engine', 1, 1), choices: ['Manual', 'Delay'], legacyValue: 0 },
+  ...delayDials.map(d => ({ ...d, legacyValue: d.value })),
   slider('speed', 'Speed', 144),
   slider('scan', 'Scan', 192),
   slider('window', 'Window', 384),
-  slider('size', 'Grain size', 174, 500, 0, 1, ' ms'),
-  slider('fade', 'Crossfade', 68, 500, 0, 1, ' ms'),
+  slider('size', 'Grain size', 176, 500, 0, 1, ' ms'),
+  slider('fade', 'Crossfade', 185, 500, 0, 1, ' ms'),
   slider('pitch', 'Pitch', 1, 5, -3, 0.01, '×'),
   slider('scatter', 'Random pitch', 0.08, 4, 0, 0.01),
   slider('rate', 'Mod speed', 128),
-  slider('low', 'Mod min', 20, 127),
-  slider('high', 'Mod max', 112, 127),
-  slider('amount', 'Mod amount', 220),
-  slider('stereo', 'Random stereo', 394),
+  slider('low', 'Mod min', 0, 127),
+  slider('high', 'Mod max', 127, 127),
+  slider('amount', 'Mod amount', 42),
+  slider('stereo', 'Random stereo', 381),
   slider('wet', 'Wet grains', 0.9, 1, 0, 0.01),
   slider('dry', 'Dry grains', 0, 1, 0, 0.01),
   ...['freeze', 'mess', 'offset'].map((k, i) => ({
-    ...slider(k, ['Freeze', 'Mess', 'Offset'][i]!, i ? 1 : 0, 1),
+    ...slider(k, ['Freeze', 'Mess', 'Offset'][i]!, i === 1 ? 1 : 0, 1),
     ...(i ? {} : { choices: ['Live', 'Frozen'] }),
     hidden: true,
   })),
@@ -45,26 +62,34 @@ const dials: Dial[] = [
 ]
 const initial: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
 
-/** The panel and DSP share these conversions. Mess alone uses full depth.
- * Offset inserts the amount control. Crossing the endpoints inverts the contour. */
+/** Mess bends pitch per grain in Manual. In Delay the drawing scales the
+ * delay itself, with a new random wave frequency at each grain start. */
 export function ricePlan(p: Patch) {
+  const delay = !!p.engine
   const depth = p.mess ? (p.offset ? p.amount! / 512 : 1) : 0
   const curve = ricePoints.map(key => {
+    if (delay) return p[key]! / 127
     const level = p.low! + ((p.high! - p.low!) * p[key]!) / 127
     return ((level - 64) / 64) * depth
   })
   return {
+    delay,
     frozen: !!p.freeze,
-    windowMs: Math.max(2, 2 * p.window!),
-    sizeMs: p.size!,
+    windowMs: delay ? delayWindow(p.delayWindow!) : Math.max(2, 2 * p.window!),
+    sizeMs: delay ? Math.max(p.size!, 2 * p.fade!) : p.size!,
     fadeMs: p.fade!,
-    grainsPerSecond: p.speed! / 8,
+    grainsPerSecond: delay ? 1000 / p.spacing! : p.speed! / 8,
     scan: p.scan! / 256,
-    pitch: p.pitch!,
-    scatter: p.scatter!,
+    pitch: delay ? p.delayPitch! : p.pitch!,
+    scatter: delay ? p.jitter! : p.scatter!,
     curve,
-    cycles: p.rate! / 128,
-    stereo: p.stereo! / 512,
+    cycles: delay ? waveRate(p.waveRate!) : p.rate! / 128,
+    low: Math.min(p.low!, p.high!),
+    high: Math.max(p.low!, p.high!),
+    // The patch reverses the wave when the delay ramp slopes downward.
+    waveDepth: delay && p.mess ? ((p.amount! / 147) ** 3 + 0.01) * (p.delayPitch! > 1 ? -1 : 1) : 0,
+    offset: p.mess ? p.offset! : 1,
+    stereo: p.stereo! / (delay ? 256 : 512),
     wet: p.wet!,
     dry: p.dry!,
   }
@@ -73,11 +98,13 @@ export function ricePlan(p: Patch) {
 type Plan = ReturnType<typeof ricePlan>
 
 /** A mono ring, two interpolating reads per voice, one renderer for live and offline.
- * Read cursors measure age behind the newest sample. Freezing stops the writer
- * and the corresponding advance of every age, without interrupting a grain. */
-export function riceKernel(sampleRate: number) {
+ * Manual freezes the writer. Delay loops the entire two seconds in place
+ * so its sliding taps keep moving through the frozen recording. */
+export function riceKernel(sampleRate: number, output = streamOutput) {
+  const leftOut = output(sampleRate),
+    rightOut = output(sampleRate)
   const ms = sampleRate / 1000
-  const ring = new Float32Array(Math.round(1024 * ms))
+  const ring = new Float32Array(Math.round(2000 * ms))
   const warmup = Math.round(18 * ms)
   const glide = 1 - Math.exp(-1 / (4 * ms))
   const dc = 1 - Math.exp((-2 * Math.PI * 12) / sampleRate)
@@ -89,6 +116,12 @@ export function riceKernel(sampleRate: number) {
     dry = 0,
     meanL = 0,
     meanR = 0
+  let delay = false,
+    seam = -1
+  let voice = 0,
+    grain = 0,
+    phase = 0,
+    increment = 0
   let seed = 0x7c341e
   // Up to 64 starts/s × 500 ms. One spare slot covers the boundary sample.
   const voices = Array.from({ length: 33 }, () => ({
@@ -124,13 +157,37 @@ export function riceKernel(sampleRate: number) {
     let b = i + 1 === length ? write - 1 : a - 1
     if (b < 0) b += ring.length
     const value = ring[a]! + (ring[b]! - ring[a]!) * (age - i)
+    if (delay) {
+      if (seam < 0) return value
+      const distance = Math.abs(a - seam)
+      return value * Math.min(1, distance / ms, (ring.length - distance) / ms)
+    }
     // Taper either side of the moving splice, including reverse crossings.
     return value * Math.min(1, age / ms, (length - age) / ms)
   }
 
   function launch(p: Plan) {
-    if (!p.sizeMs || count === voices.length) return
+    if (!p.sizeMs || count >= (delay ? 8 : voices.length)) return
     const g = voices[count++]!
+    if (delay) {
+      // RouteGrain supplies a one-based voice number and a 0..128
+      // counter. Only the initial delay is reduced modulo Window.
+      const start = Math.floor(((voice + 1) * grain * 2000) / 128) % p.windowMs
+      g.age = g.plain = start * ms
+      const opposite = -((random() + 1) / 2) * p.stereo * p.wet
+      g.left = voice % 2 ? opposite : 1
+      g.right = voice % 2 ? 1 : opposite
+      g.pitch = p.pitch + p.scatter * random()
+      g.position = 0
+      // Release before the same voice is reused, even with 5 ms starts.
+      g.size = Math.floor(Math.min(p.sizeMs * ms, (8 * sampleRate) / p.grainsPerSecond))
+      g.ramp = Math.min(g.size / 2, Math.max(ms, p.fadeMs * ms))
+      const multiple = p.low + Math.floor(((random() + 1) / 2) * (p.high - p.low + 1))
+      increment = (multiple * p.cycles) / sampleRate
+      voice = (voice + 1) % 8
+      grain = (grain + 1) % 129
+      return
+    }
     const pan = ((1 + p.stereo * random()) * Math.PI) / 4
     g.left = Math.cos(pan)
     g.right = Math.sin(pan)
@@ -143,21 +200,46 @@ export function riceKernel(sampleRate: number) {
     g.age = g.plain = cursor
   }
 
+  // One continuous wave for all eight taps, including the join between
+  // the last and first point of an open drawing. Depth is dimensionless.
+  function wave(p: Plan) {
+    const x = phase * p.curve.length
+    const k = Math.floor(x)
+    const a = p.curve[k]!
+    const b = p.curve[(k + 1) % p.curve.length]!
+    phase = wrap(phase + increment, 1)
+    return p.offset + p.waveDepth * (a + (b - a) * (x - k))
+  }
+
   function process(p: Plan, mono: Float32Array | undefined, left: Float32Array, right: Float32Array) {
+    if (delay !== p.delay) {
+      if (filled) {
+        leftOut.switchMode()
+        rightOut.switchMode()
+      }
+      delay = p.delay
+      count = cursor = grain = voice = phase = increment = 0
+      clock = 1
+      seam = -1
+    }
     const window = Math.round(ms * p.windowMs)
     const moving = !p.frozen || filled < warmup ? 1 : 0
     for (let i = 0; i < left.length; i++) {
-      if (moving) {
+      if (delay && p.frozen && filled >= warmup) {
+        if (seam < 0) seam = write
+        if (++write === ring.length) write = 0
+      } else if (moving) {
+        seam = -1
         const input = mono?.[i] ?? 0
         ring[write] = Number.isFinite(input) ? Math.max(-4, Math.min(4, input)) : 0
         if (++write === ring.length) write = 0
         if (filled < ring.length) filled++
         if (filled === warmup) cursor = Math.min(window, filled) / 2
       }
-      const length = Math.min(window, filled)
-      const ready = filled >= warmup || (p.frozen && length > 1)
+      const length = delay ? ring.length : Math.min(window, filled)
+      const ready = delay || filled >= warmup || (p.frozen && length > 1)
       if (ready) {
-        cursor = wrap(cursor, length)
+        if (!delay) cursor = wrap(cursor, length)
         if (!p.grainsPerSecond) clock = 1
         else {
           if (clock >= 1) {
@@ -166,8 +248,9 @@ export function riceKernel(sampleRate: number) {
           }
           clock += p.grainsPerSecond / sampleRate
         }
-        cursor += moving - p.scan
+        if (!delay) cursor += moving - p.scan
       }
+      const factor = delay ? wave(p) : 1
       wet += (p.wet - wet) * glide
       dry += (p.dry - dry) * glide
       let l = 0,
@@ -175,21 +258,29 @@ export function riceKernel(sampleRate: number) {
         weight = 0
       for (let j = count - 1; j >= 0; j--) {
         const g = voices[j]!
-        const x = g.phase * (g.curve.length - 1)
-        const k = Math.floor(x)
-        const bend = g.curve[k]! + (g.curve[k + 1]! - g.curve[k]!) * (x - k)
-        g.phase += g.rate
-        if (g.phase >= 1) g.phase -= 1
-        g.age = wrap(g.age, length)
-        g.plain = wrap(g.plain, length)
-        // The dry layer follows the same granular gates and scan at unity rate.
-        // Neither layer passes a copy of the live mixer bus to the return.
-        const sample = wet * read(g.age, length) + (dry > 0.00001 ? dry * read(g.plain, length) : 0)
-        g.age += moving - (g.pitch + bend)
-        g.plain += moving - 1
+        let age: number
+        if (delay) {
+          // The writer moves one sample per frame. A delay slope of +5
+          // thus reads at -4×, zero slope at unity, and -3 at +4×.
+          age = Math.max(0, Math.min(length - 1, g.age * factor))
+          g.age += 1 - g.pitch
+        } else {
+          const x = g.phase * (g.curve.length - 1)
+          const k = Math.floor(x)
+          const bend = g.curve[k]! + (g.curve[k + 1]! - g.curve[k]!) * (x - k)
+          g.phase += g.rate
+          if (g.phase >= 1) g.phase -= 1
+          age = wrap(g.age, length)
+          g.plain = wrap(g.plain, length)
+          g.age = age + (moving - (g.pitch + bend))
+        }
+        // Dry grains use the same gates and a unity-rate tap. The return
+        // never passes an unprocessed copy of the live mixer bus.
+        const sample = wet * read(age, length) + (dry > 0.00001 ? dry * read(g.plain, length) : 0)
+        if (!delay) g.plain += moving - 1
         const edge = Math.min(g.position, g.size - 1 - g.position)
         const t = edge < g.ramp ? edge / g.ramp : 1
-        const gain = t * t * (3 - 2 * t)
+        const gain = delay ? t : t * t * (3 - 2 * t)
         l += sample * g.left * gain
         r += sample * g.right * gain
         weight += gain
@@ -203,8 +294,8 @@ export function riceKernel(sampleRate: number) {
       r *= scale
       meanL += dc * (l - meanL)
       meanR += dc * (r - meanR)
-      left[i] = Math.tanh(l - meanL)
-      right[i] = Math.tanh(r - meanR)
+      left[i] = leftOut.sample(Math.tanh(l - meanL))
+      right[i] = rightOut.sample(Math.tanh(r - meanR))
     }
   }
   return { process }
@@ -216,7 +307,7 @@ const makeCooker = ${riceKernel.toString()}
 registerProcessor('wf-wildrice', class extends AudioWorkletProcessor {
   constructor(options) {
     super()
-    this.dsp = makeCooker(sampleRate)
+    this.dsp = makeCooker(sampleRate, ${streamOutput.toString()})
     this.plan = options.processorOptions
     this.port.onmessage = ({ data }) => { this.plan = data }
   }
@@ -291,13 +382,27 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 }
 
 export const device: Module = {
-  tone: ['freeze', 'window', 'size', 'fade', 'scatter', 'stereo', 'wet', 'dry'],
+  tone: [
+    'engine',
+    'spacing',
+    'delayWindow',
+    'delayPitch',
+    'jitter',
+    'freeze',
+    'window',
+    'size',
+    'fade',
+    'scatter',
+    'stereo',
+    'wet',
+    'dry',
+  ],
   id: 'wildrice',
   title: 'Wild Rice Cooker',
   kind: 'effect',
   patterns: true,
   accent: '#ffbb75',
-  help: 'Tap the cooker to freeze the last window. Draw a pitch curve for each grain. Mess enables the curve and Offset scales it by Mod amount. Dry grains replay the capture at normal pitch.',
+  help: 'Freeze holds the recording. Manual bends each grain separately. Delay alternates eight taps across the stereo field and shares one wave between them.',
   dials,
   create,
   presets: [
@@ -306,6 +411,12 @@ export const device: Module = {
       name: 'Puffed rice',
       patch: {
         ...initial,
+        spacing: 42,
+        delayWindow: 100,
+        delayPitch: 1.59375,
+        jitter: 0.671875,
+        waveRate: 47,
+        amount: 30,
         speed: 336,
         scan: 288,
         window: 100,
@@ -314,7 +425,6 @@ export const device: Module = {
         pitch: 1.6,
         scatter: 0.67,
         stereo: 512,
-        amount: 316,
         rate: 206,
         ...shape([116, 98, 75, 57, 35, 23, 15, 8, 0]),
       },
@@ -323,6 +433,12 @@ export const device: Module = {
       name: 'Black sesame',
       patch: {
         ...initial,
+        spacing: 471,
+        delayWindow: 512,
+        delayPitch: -0.671875,
+        jitter: 0.0234375,
+        waveRate: 64,
+        offset: 1,
         speed: 56,
         scan: 46,
         window: 512,
@@ -331,7 +447,7 @@ export const device: Module = {
         pitch: -0.67,
         scatter: 0.02,
         stereo: 231,
-        amount: 172,
+        amount: 36,
         rate: 64,
         dry: 0.2,
         ...shape([48, 22, 16, 7, 27, 60, 100, 112, 84]),
@@ -341,6 +457,11 @@ export const device: Module = {
       name: 'Sticky rice',
       patch: {
         ...initial,
+        spacing: 115,
+        delayWindow: 135,
+        delayPitch: 1,
+        jitter: 0,
+        mess: 0,
         speed: 87,
         scan: 0,
         window: 135,

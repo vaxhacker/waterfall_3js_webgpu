@@ -1,14 +1,33 @@
+import { streamOutput } from '@waterfallmusic/sdk/constellation/fourotters'
 import { toneNames, legoweltCycle } from '@waterfallmusic/sdk/constellation/legowelt'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import type { Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+
+// Routed values are quantized by their destination dial. Retain both the
+// old keys and their integer steps so recorded modulation stays identical.
+export function liftShape(p: Patch) {
+  return {
+    interval: p.voices ? p.toneInterval! : p.interval!,
+    dropoff: p.voices ? p.toneDropoff! : p.dropoff!,
+  }
+}
 
 export const device: Module = {
   id: 'foreverfalls',
   title: 'Falls Forever',
   kind: 'instrument',
-  help: 'Two fading voices climb or descend through the same register. The zero position holds both pitches.',
+  help: 'Voices climb or descend through the same register. Rate zero holds every pitch.',
   accent: '#ffbd68',
-  tone: [...(toneNames.length ? ['toneCard'] : []), 'rate', 'dropoff', 'interval', 'gain'],
+  tone: [
+    ...(toneNames.length ? ['toneCard'] : []),
+    'voices',
+    'rate',
+    'dropoff',
+    'interval',
+    'toneInterval',
+    'toneDropoff',
+    'gain',
+  ],
   dials: [
     ...(toneNames.length
       ? [
@@ -25,32 +44,73 @@ export const device: Module = {
           },
         ]
       : []),
+    {
+      key: 'voices',
+      label: 'Voices',
+      min: 0,
+      max: 1,
+      step: 1,
+      value: 1,
+      legacyValue: 0,
+      choices: ['2', '10'],
+    },
     { key: 'rate', label: 'Rate', min: -20, max: 20, step: 0.1, value: 3, unit: ' st/s' },
-    { key: 'dropoff', label: 'Dropoff', min: 0, max: 127, step: 1, value: 32 },
+    { key: 'toneDropoff', label: 'Dropoff', min: 0, max: 127, step: 0.1, value: 32, legacyValue: 32 },
+    { key: 'dropoff', label: 'Pair dropoff', min: 0, max: 127, step: 1, value: 32 },
     { key: 'pitch', label: 'Pitch', min: 0, max: 127, step: 1, value: 60 },
-    { key: 'interval', label: 'Interval', min: 0, max: 127, step: 1, value: 12, unit: ' st' },
-    { key: 'gain', label: 'Gain', min: 0, max: 5, step: 0.01, value: 0.8 },
+    {
+      key: 'toneInterval',
+      label: 'Interval',
+      min: 0,
+      max: 127,
+      step: 0.1,
+      value: 12,
+      legacyValue: 12,
+      unit: ' st',
+    },
+    { key: 'interval', label: 'Pair interval', min: 0, max: 127, step: 1, value: 12, unit: ' st' },
+    { key: 'gain', label: 'Gain', min: 0, max: 5, step: 0.01, value: 0.3 },
   ],
   presets: [
-    { name: 'Up the Spout', patch: { rate: 6, pitch: 57, interval: 12, dropoff: 18 } },
-    { name: 'Down the Drain', patch: { rate: -4, pitch: 48, interval: 24, dropoff: 64 } },
-    { name: 'High Water', patch: { rate: 8, pitch: 55, gain: 2.2 } },
-    { name: 'Still Water', patch: { rate: 0, interval: 7, pitch: 62, dropoff: 10 } },
-    { name: 'Low Tide', patch: { rate: -2, interval: 12, gain: 1.7 } },
+    {
+      name: 'Up the Spout',
+      patch: { voices: 1, rate: 6, pitch: 57, interval: 12, dropoff: 18, toneInterval: 12, toneDropoff: 18 },
+    },
+    {
+      name: 'Down the Drain',
+      patch: { voices: 1, rate: -4, pitch: 48, interval: 24, dropoff: 64, toneInterval: 24, toneDropoff: 64 },
+    },
+    {
+      name: 'High Water',
+      patch: { voices: 1, rate: 8, pitch: 55, gain: 0.85, toneInterval: 12, toneDropoff: 32 },
+    },
+    {
+      name: 'Still Water',
+      patch: { voices: 1, rate: 0, interval: 7, pitch: 62, dropoff: 10, toneInterval: 7, toneDropoff: 10 },
+    },
+    {
+      name: 'Low Tide',
+      patch: { voices: 1, rate: -2, interval: 12, gain: 0.65, toneInterval: 12, toneDropoff: 32 },
+    },
     ...toneNames.slice(0, 3).map((_, i) => ({
       name: ['Taffy Pull', 'Koi Lift', 'Jet Stream'][i]!,
       patch: {
+        voices: 1,
         toneCard: i + 1,
         pitch: [43, 57, 66][i]!,
         rate: [2.1, -4.5, 0.8][i]!,
         dropoff: [17, 50, 9][i]!,
+        toneDropoff: [17, 50, 9][i]!,
+        toneInterval: 12,
       },
     })),
+    { name: 'River mist', patch: { voices: 1, rate: 2.9, pitch: 72, toneInterval: 7.2, toneDropoff: 9.1 } },
   ],
   create: createLift,
 }
 
 type Motion = {
+  voices?: number | undefined
   rate: number
   dropoff: number
   pitch: number
@@ -61,10 +121,17 @@ type Motion = {
   tables?: Float32Array[] | undefined
 }
 
-/** Self-contained for both the worklet and offline probes. Each head
- * traverses twice the interval. Its gain reaches zero at its own wrap.
- * Reversing rate preserves both phase accumulators and both read heads. */
-export function liftKernel(sampleRate: number) {
+/** A Gaussian across the ten pitches. Taper the outer 1% at each end
+ * so even a flat bank with a muted ultrasonic top wraps in silence. */
+export function liftWindow(position: number, dropoff: number) {
+  const x = 2 * position - 1
+  return Math.exp(-x * x * dropoff) * Math.min(1, 50 * (1 - Math.abs(x)))
+}
+
+/** Each head traverses the full bank. Preserve oscillator phases on reversal.
+ * Pass the same window to the worklet and the pitch display. */
+export function liftKernel(sampleRate: number, window = liftWindow, output = streamOutput) {
+  const channel = output(sampleRate)
   let cycle = 0.25,
     amp = 0
   let target = 0,
@@ -73,14 +140,22 @@ export function liftKernel(sampleRate: number) {
     step = 0,
     center = 0
   let tables: Float32Array[] | undefined
-  const phase = [0, 0]
+  const phase = new Float64Array(10)
+  let ten = false,
+    dropoff = 0
   const slew = -Math.expm1(-1 / (0.006 * sampleRate))
   function update(p: Motion) {
     tables = p.tables
-    target = 0.13 * p.gain
-    exponent = 0.75 + p.dropoff / 32
-    span = (p.interval * 2) / 12
-    step = p.interval ? p.rate / (2 * p.interval * sampleRate) : 0
+    if (amp && ten !== !!p.voices) channel.switchMode()
+    ten = !!p.voices
+    // Ten voices sum at 0.4 before the limiter and -1.5 dB output trim.
+    // The lower starting Gain keeps the opening level close to the pair.
+    target = (ten ? 0.4 : 0.13) * p.gain
+    dropoff = p.dropoff
+    exponent = 0.75 + dropoff / 32
+    const semitones = (ten ? 10 : 2) * p.interval
+    span = semitones / 12
+    step = semitones ? p.rate / (semitones * sampleRate) : 0
     center = p.root * 2 ** ((p.pitch - 45) / 12)
   }
   function read(head: number, position: number) {
@@ -97,13 +172,26 @@ export function liftKernel(sampleRate: number) {
       i = Math.floor(pos)
     return (table[i]! + (table[(i + 1) % table.length]! - table[i]!) * (pos - i)) * roll
   }
+  const trim = 10 ** (-1.5 / 20)
+  function bank() {
+    let sum = 0
+    for (let head = 0; head < 10; head++) {
+      const pos = cycle + head / 10
+      const t = pos >= 1 ? pos - 1 : pos
+      sum += read(head, t) * window(t, dropoff)
+    }
+    return channel.sample(amp * sum, true, trim)
+  }
   function process(out: Float32Array) {
     for (let i = 0; i < out.length; i++) {
-      const b = cycle < 0.5 ? cycle + 0.5 : cycle - 0.5
-      const u = Math.sin(Math.PI * cycle) ** exponent
-      const v = Math.sin(Math.PI * b) ** exponent
       amp += slew * (target - amp)
-      out[i] = (amp * (read(0, cycle) * u + read(1, b) * v)) / Math.sqrt(u * u + v * v)
+      if (ten) out[i] = bank()
+      else {
+        const b = cycle < 0.5 ? cycle + 0.5 : cycle - 0.5
+        const u = Math.sin(Math.PI * cycle) ** exponent
+        const v = Math.sin(Math.PI * b) ** exponent
+        out[i] = channel.sample((amp * (read(0, cycle) * u + read(1, b) * v)) / Math.sqrt(u * u + v * v))
+      }
       cycle += step
       cycle -= Math.floor(cycle)
     }
@@ -120,7 +208,7 @@ const lift = ${liftKernel.toString()}
 registerProcessor('wf-forever-falls', class extends AudioWorkletProcessor {
   constructor() {
     super()
-    this.engine = lift(sampleRate)
+    this.engine = lift(sampleRate, ${liftWindow.toString()}, ${streamOutput.toString()})
     this.live = true
     this.port.onmessage = ({data}) => {
       if (!data) this.live = false
@@ -173,10 +261,12 @@ export function createLift(ctx: BaseAudioContext, output: AudioNode): Processor 
     pulse() {},
     update(p: Patch, root) {
       if (closed) return
-      const { rate, pitch, dropoff, interval, gain, toneCard } = p
+      const { rate, pitch, gain, toneCard } = p
+      const { dropoff, interval } = liftShape(p)
       if (
         !motion ||
         motion.root !== root ||
+        motion.voices !== p.voices ||
         motion.rate !== rate ||
         motion.pitch !== pitch ||
         motion.dropoff !== dropoff ||
@@ -185,10 +275,11 @@ export function createLift(ctx: BaseAudioContext, output: AudioNode): Processor 
         motion.gain !== gain
       ) {
         motion = {
+          voices: p.voices,
           rate: rate!,
           pitch: pitch!,
-          dropoff: dropoff!,
-          interval: interval!,
+          dropoff,
+          interval,
           gain: gain!,
           root,
           toneCard,
