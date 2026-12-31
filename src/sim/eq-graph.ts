@@ -150,17 +150,24 @@ function course(first: Still, rate: number, engine: number) {
 const restingBank = ({ moving, spectral }: Plan['lanes'][0]) => [...moving, ...spectral]
   .filter(({ gain }) => gain).flatMap(band => movingSections(band, band.gain * band.scale))
 
-/** Seconds until the resting filters of moving bands and all still ones beside
- * them have built up so far that together they miss less than 1 dB. A new path
- * starts with empty ones. A low cut or a deep narrow dip lets the bass through
- * until then, and a band that is up at the same place would make it louder by as
- * much. At most a quarter of a second. */
+/** How much of its start a filter still has in it after one sample. */
+function remains([, , , a0, a1, a2]: ReturnType<typeof masterCoefficients>) {
+  const root = a1 * a1 - 4 * a0 * a2
+  return root < 0 ? Math.sqrt(a2 / a0) : (Math.abs(a1) + Math.sqrt(root)) / (2 * a0)
+}
+
+/** Seconds until the resting filters of moving bands, and all bells, shelves and
+ * notches that cut beside them, have built up so far that all of them together
+ * miss less than 1 dB. A new path starts with empty ones. A deep narrow cut in
+ * the bass lets its note through until then, and a band that is up at the same
+ * place would make that note louder by as much. At most a quarter of a second. */
 function settling(plan: Plan, rate: number) {
-  const sections = [...plan.lanes.flatMap(restingBank), ...plan.common, ...plan.lanes.flatMap(({ filters }) => filters)]
+  const dips = [...plan.common, ...plan.lanes.flatMap(({ filters }) => filters)].filter(section =>
+    section.type === 'notch' || (section.gain < 0 && !passes(section)))
+  const sections = [...plan.lanes.flatMap(restingBank), ...dips]
   let longest = 0
   for (const section of sections) {
-    const filter = sectionCoefficients(section, rate, plan.engine), [, , , a0, a1, a2] = filter, root = a1 * a1 - 4 * a0 * a2
-    const radius = root < 0 ? Math.sqrt(a2 / a0) : (Math.abs(a1) + Math.sqrt(root)) / (2 * a0)
+    const filter = sectionCoefficients(section, rate, plan.engine), radius = remains(filter)
     // An empty filter plays the sound as it is. Where it does most that is off by this much, against what it plays in the end.
     const missing = Math.max(...Array.from(through([filter], [0, sine(section.hz, rate), 1]), power => {
       // The middle of a notch can come out a little below 0.
@@ -170,7 +177,40 @@ function settling(plan: Plan, rate: number) {
     const left = .1 / sections.length / missing
     if (left < 1 && radius > 0) longest = Math.max(longest, Math.log(left) / Math.log(radius) / rate)
   }
+  for (const lane of plan.lanes) longest = Math.max(longest, closing(plan, lane, rate))
   return Math.min(.25, longest)
+}
+const passes = ({ type }: Bank[number]) => type === 'highpass' || type === 'lowpass'
+
+/** Seconds until the low and high cuts of a lane shut out what they should. What
+ * they let through at first is mostly no louder than the sound that comes in, so
+ * they get a moment, and a dial that somebody turns is heard at once. Below a
+ * band that is up, or that can open, it would be loud: the further up, the closer
+ * they have to come first to what they let through in the end. */
+function closing(plan: Plan, lane: Plan['lanes'][0], rate: number) {
+  const still = [...plan.common, ...lane.filters]
+  if (!still.some(passes)) return 0
+  const raised = still.filter(section => section.gain > 0 && !passes(section)), open = [...lane.moving, ...lane.spectral].flatMap(band => {
+    const most = Math.max(band.gain, band.gain + band.range) * band.scale
+    return most > 0 ? movingSections(band, most) : []
+  })
+  const design = (bank: Bank) => bank.map(section => sectionCoefficients(section, rate, plan.engine))
+  let longest = 0
+  for (const type of ['highpass', 'lowpass'] as const) {
+    const cut = still.filter(section => section.type === type)
+    if (!cut.length) continue
+    const places = [...spread, ...[...cut, ...raised, ...open].flatMap(({ hz }) => beside.map(x => x * hz))].map(hz => sine(hz, rate))
+    const filters = design(cut), kept = through(filters, places), boost = through(design([...raised, ...open]), places)
+    let left = 1
+    for (let i = 0; i < places.length; i++) {
+      const end = Math.sqrt(Math.max(0, kept[i]!)), up = Math.sqrt(boost[i]!)
+      // With this part of its start left, the cut lets through end + (1 - end) · left.
+      if (end < 1) left = Math.min(left, (1.12 * Math.max(1 / up, up * end) / up - end) / (1 - end))
+    }
+    const slowest = Math.log(Math.max(...filters.map(remains))) * rate
+    longest = Math.max(longest, Math.log(left) / slowest, Math.min(.012, Math.log(.03) / slowest))
+  }
+  return longest
 }
 
 function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: ReturnType<typeof movingPath>) {
