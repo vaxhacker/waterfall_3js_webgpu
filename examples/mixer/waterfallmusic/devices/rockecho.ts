@@ -26,19 +26,22 @@ const dials: Dial[] = [
   dial('strength', 'First echo', 70, 150, 0, '%'),
   dial('feedback', 'Feedback', 46, 100, 0, '%'),
   dial('width', 'Note length', 74, 150, 5, '%'),
+  { ...dial('retrigger', 'Same key', 0, 1), choices: ['Layer', 'Restart after one delay'] },
+  { ...dial('gateLimit', 'Maximum gate', 0, 1), choices: ['Pattern', 'One delay'] },
   dial('repeats', 'Echo limit', 5, 64, 1),
   { ...dial('wrap', 'Loop end', 1, 1), choices: ['Cut', 'Carry'] },
   { ...dial('skip', 'Skipped taps', 0, 2 ** buttons - 1), advanced: true },
   { ...dial('expression', 'Expression', 2, 2), choices: ['Strip', 'Carry', 'In time'] },
   dial('pressure', 'Pressure kept', 85, 100, 0, '%'),
   dial('timbre', 'Slide kept', 90, 100, 0, '%'),
+  { ...dial('centerSlide', 'Slide rest', 0, 1), choices: ['Zero', 'Center'] },
   dial('bend', 'Bend kept', 75, 100, 0, '%'),
 ]
 for (const d of dials) {
   if (d.key === 'millis') d.shown = p => !!p.clock
   if (d.key === 'steps' || d.key === 'trim') d.shown = p => !p.clock
   if (d.key === 'feedback') d.shown = p => p.repeats! > 1
-  if (['pressure', 'timbre', 'bend'].includes(d.key)) d.shown = p => !!p.expression
+  if (['pressure', 'timbre', 'bend', 'centerSlide'].includes(d.key)) d.shown = p => !!p.expression
 }
 function settings(p: Patch) {
   const out: Patch = {}
@@ -63,10 +66,14 @@ function repeat(h: Finger, n: number, p: Patch, at: number, note: number, length
   const out: Finger = { at, note, length, velocity }
   if (h.lane !== undefined) out.lane = h.lane
   if (h.articulation !== undefined) out.articulation = h.articulation
+  if (h.releaseVelocity !== undefined) out.releaseVelocity = h.releaseVelocity
   if (!p.expression) return out
+  if (h.channelSlide) out.channelSlide = true
   for (const axis of axes) {
     const ratio = (p[axis]! / 100) ** n
-    const follow = (value: number) => (axis === 'bend' ? value * ratio : Math.round(value * ratio))
+    const rest = axis === 'timbre' && p.centerSlide ? 64 : 0
+    const follow = (value: number) =>
+      axis === 'bend' ? value * ratio : Math.round(rest + (value - rest) * ratio)
     const initial = h[axis]
     if (initial !== undefined) out[axis] = follow(initial)
     const curve = h.curves?.[axis]
@@ -86,12 +93,20 @@ function retime(h: Finger, played: number) {
   for (const axis of axes) {
     const curve = h.curves[axis]
     if (!curve?.length) continue
-    const slices = (curve.length * h.length) / played
-    const count = Math.max(1, Math.ceil(slices))
-    curves[axis] = Array.from(
-      { length: count },
-      (_, i) => curve[Math.min(curve.length - 1, Math.floor(((i + 0.5) * slices) / count))]!,
-    )
+    const last = curve.length - 1
+    const span = (last * h.length) / played
+    const intervals = Math.max(1, Math.ceil(span))
+    // The receiver interpolates between points across the original note.
+    // Even a very short child needs both endpoints of that interval.
+    const samples = Array.from({ length: intervals + 1 }, (_, i) => {
+      const t = Math.min(last, (i * span) / intervals)
+      const lo = Math.floor(t)
+      return curve[lo]! + (curve[Math.ceil(t)]! - curve[lo]!) * (t - lo)
+    })
+    curves[axis] = samples
+    const mean =
+      (samples.reduce((sum, v) => sum + v, 0) - 0.5 * (samples[0]! + samples[intervals]!)) / intervals
+    h[axis] = axis === 'bend' ? mean : Math.round(mean)
   }
   h.curves = curves
 }
@@ -118,6 +133,42 @@ function process(values: Patch, score: TimedScore) {
     notes: notes.filter(h => h.at >= 0 && h.at < score.length && h.length > 0 && h.velocity > 0),
     includes,
   }))
+  const delay = interval(p, score.tempo)
+  // Index the actual source laps. Transposition can move a tap far away
+  // from its source pitch, and the preceding lap need not match this one.
+  const byKey = new Map<readonly Hit[], Map<number, number[]>>()
+  function restarted(key: number, at: number, age: number, firstTap: number) {
+    for (let lap = 0; lap <= age; lap++) {
+      const floor = timeKey(firstTap - (age - lap) * score.length)
+      if (floor >= end) break
+      const source = strikes.find(s => s.includes(lap))
+      if (!source) continue
+      let lookup = byKey.get(source.notes)
+      if (!lookup) {
+        lookup = new Map()
+        for (const hit of source.notes) {
+          const times = lookup.get(hit.note) ?? []
+          times.push(timeKey(hit.at))
+          lookup.set(hit.note, times)
+        }
+        for (const times of lookup.values()) times.sort((a, b) => a - b)
+        byKey.set(source.notes, lookup)
+      }
+      const times = lookup.get(key)
+      if (!times) continue
+      // Strikes inside the first delay layer. Only a subsequent strike
+      // strictly beyond that boundary cancels the old train.
+      let lo = 0,
+        hi = times.length
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1
+        if (times[mid]! <= floor) lo = mid + 1
+        else hi = mid
+      }
+      if (lo < times.length && (lap || times[lo]! <= timeKey(at))) return true
+    }
+    return false
+  }
   // Keep dry events first in the budget. One generation at a time prevents a
   // single long feedback chain from consuming every available voice.
   for (let n = p.dry ? 0 : 1; n <= p.repeats! && candidates.length < most; n++) {
@@ -135,8 +186,10 @@ function process(values: Patch, score: TimedScore) {
         const age = n ? Math.floor(timeKey(due) / end) : 0
         if ((age && !p.wrap) || !includes(age)) continue
         const at = age ? around(due, score.length) : due
+        if (p.retrigger && n > 1 && restarted(source.note, at, age, source.at + delay)) continue
         const length = Math.min(
-          ((p.wrap && score.until) || score.length) - at,
+          p.gateLimit ? delay : Infinity,
+          (score.until ?? score.length) - at,
           source.length * (n ? p.width! * 0.01 : 1),
         )
         candidates.push({

@@ -2,6 +2,7 @@ import { renderWave, type WavePosition } from '@waterfallmusic/sdk/devices/one-e
 import { initialWave, waveDials } from '@waterfallmusic/sdk/devices/one-model'
 import { toneAudio, waveTones } from '@waterfallmusic/sdk/devices/one-tones'
 import {
+  endLoop,
   inputNotes,
   playerNotes,
   type AudioFrame,
@@ -111,14 +112,7 @@ export const oneWave: Device = {
   ],
   render(patch, frame) {
     renderWave(patch, frame, toneAudio(patch.tone!), record(patch, frame))
-    // The pass can loop while notes still sound. Close it over two milliseconds.
-    const { left, right, rate } = frame
-    const edge = Math.min(left.length, Math.round(rate * 0.002))
-    for (let i = 0; i < edge; i++) {
-      const at = left.length - 1 - i
-      left[at] = (left[at]! * i) / edge
-      right[at] = (right[at]! * i) / edge
-    }
+    endLoop(frame)
   },
   face: face =>
     face.html`<music-one-wave .patch=${face.patch} .change=${face.change} .tempo=${face.tempo} .playhead=${playhead(face)}></music-one-wave>`,

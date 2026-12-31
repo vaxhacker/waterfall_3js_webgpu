@@ -19,6 +19,7 @@ const menu = (key: string, label: string, choices: string[], value = 0): Dial =>
 })
 const targets = ['Off', ...Array.from({ length: 120 }, (_, i) => 'CC ' + i)]
 const dials: Dial[] = [
+  menu('trigger', 'Trigger', ['Layered keys', 'Retrigger', 'Sync', 'Loop']),
   menu('align', 'Start', ['Note', 'Next grid']),
   { ...menu('repeat', 'Repeat', ['Once', 'Held', 'Echo']), advanced: true },
   field('interval', 'Grid', 2, 0.25, 16, 'steps', 0.25),
@@ -48,8 +49,11 @@ const dials: Dial[] = [
   ]),
 ]
 for (const d of dials) {
-  if (d.key === 'feedback') d.shown = p => p.repeat === 2
-  if (d.key === 'interval') d.shown = p => !!(p.repeat || p.align)
+  if (d.key === 'repeat') d.shown = p => !p.trigger
+  if (d.key === 'feedback') d.shown = p => !p.trigger && p.repeat === 2
+  if (d.key === 'interval')
+    d.shown = p => p.trigger === 2 || (!p.trigger && !!p.repeat) || (!autonomous(p) && !!p.align)
+  if (['align', 'gate', 'velocity'].includes(d.key)) d.shown = p => !autonomous(p)
   if (d.key === 'floor' || d.key === 'ceiling') d.shown = p => p.mode === 2
   if (d.key === 'base') d.shown = p => p.mode !== 2
   if (d.key.endsWith('Slope')) d.shown = p => !!p[d.key.slice(0, -5)]
@@ -84,7 +88,33 @@ function routes(p: Patch) {
 function aligned(p: Patch, at: number) {
   return p.align ? Math.ceil(at / p.interval!) * p.interval! : at
 }
+const autonomous = (p: Patch) => p.trigger === 2 || p.trigger === 3
+const periodOf = (p: Patch, { a, d, r }: ReturnType<typeof contour>) =>
+  p.trigger === 2 ? p.interval! : a + d + r
+
+// No fictitious notes are needed in the score for a clocked envelope.
+// Sync restarts on each grid line. Loop waits for the end of release.
+function clocked(p: Patch, score: TimedScore) {
+  const env = contour(p)
+  const period = periodOf(p, env)
+  const hold = env.a + env.d
+  const marks = new Set<number>()
+  if (period > 0) {
+    // Respect the same output budget as the note-driven contour. A very
+    // short loop can repeat many times between samples.
+    const count = Math.ceil(score.length / period)
+    const step = Math.max(1, Math.ceil(count / controlLimit(score)))
+    for (let i = 0; i < count; i += step) {
+      const start = i * period
+      for (const t of [0, env.a, hold, hold + env.r])
+        if (t < period && start + t < score.length) marks.add(start + t)
+    }
+  } else marks.add(0)
+  const sample = (at: number) => (period ? env.read(at - Math.floor(at / period) * period, hold) : 0)
+  return { notes: [{ start: 0 }], marks, sample }
+}
 function data(p: Patch, score: TimedScore) {
+  if (autonomous(p)) return clocked(p, score)
   const env = contour(p),
     interval = p.interval!
   const carry = p.wrap && !score.first
@@ -121,6 +151,16 @@ function data(p: Patch, score: TimedScore) {
       })
     })
     .sort((a, b) => a.start - b.start)
+  if (p.trigger === 1 && p.gate) {
+    // Any key-up after the newest strike releases this one shared envelope.
+    // A simultaneous key-up belongs to the previous strike.
+    const ends = notes.map(h => h.start + h.length).sort((a, b) => a - b)
+    let i = 0
+    for (const h of notes) {
+      while (i < ends.length && ends[i]! <= h.start) i++
+      h.hold = Math.min(h.hold, (ends[i] ?? Infinity) - h.start)
+    }
+  }
   // Ordered note and stage landmarks survive fractional start times, even between regular samples.
   const marks = new Set<number>()
   const put = (at: number) => {
@@ -146,7 +186,11 @@ function data(p: Patch, score: TimedScore) {
   const repeats = (h: (typeof notes)[number]) =>
     p.repeat === 2 ? 8 : p.repeat === 1 && !p.gate ? Math.max(0, Math.ceil(h.length / interval) - 1) : 0
   const sample = (at: number) => {
-    while (next < notes.length && notes[next]!.start <= at) sounding.push(notes[next++]!)
+    while (next < notes.length && notes[next]!.start <= at) {
+      const h = notes[next++]!
+      if (p.trigger === 1 && sounding[0]?.start !== h.start) sounding.length = 0
+      sounding.push(h)
+    }
     sounding = sounding.filter(h => at - h.start < repeats(h) * interval + h.hold + env.r + 1e-6)
     let y = 0
     for (const h of sounding) {
@@ -186,12 +230,12 @@ function process(p: Patch, score: TimedScore) {
         c.at < score.length,
     )
     .map(c => ({ ...c }))
-  if (!map.size || (!notes.length && !score.strikes)) return { notes, controls: original }
-  const env = data(p, score)
+  if (!map.size || (!autonomous(p) && !notes.length && !score.strikes)) return { notes, controls: original }
+  const env = data(p.trigger ? { ...p, repeat: 0 } : p, score)
   if (!env.notes.length) return { notes, controls: original }
   // Carried tails own their controllers from the start of the pass.
   const carry = p.wrap && !score.first
-  const begin = carry ? 0 : Math.min(...env.notes.map(n => n.start))
+  const begin = carry ? 0 : env.notes[0]!.start
   const pass = original.filter(c => !map.has(c.cc) || c.at < begin)
   // Reserve the last controller event of each route for its resting value.
   const limit = Math.floor((most - pass.length) / map.size) - 1
@@ -245,7 +289,7 @@ let preview: { key: string; controls: Control[] } | undefined
 function face(f: Face) {
   const { html, svg, patch: p, change, tick } = f
   const { a, d, r, s, read } = contour(p)
-  const hold = a + d + (p.gate ? 1 : 0)
+  const hold = a + d + (!autonomous(p) && p.gate ? 1 : 0)
   const end = Math.max(0.0625, hold + r)
   const x = (t: number) => 8 + (288 * t) / end
   const y = (level: number) => 99 - 86 * level
@@ -266,10 +310,15 @@ function face(f: Face) {
   ])
   if (preview?.key !== key) preview = { key, controls: process(p, f).controls }
   for (const c of preview.controls) if (c.at <= tick) values.set(c.cc, c.value)
-  const latest = inputNotes(f).reduce((most, note) => {
-    const at = aligned(p, note.at)
-    return at <= tick ? Math.max(at, most) : most
-  }, -1)
+  const period = periodOf(p, { a, d, r, s, read })
+  const latest = autonomous(p)
+    ? period
+      ? Math.floor(tick / period) * period
+      : -1
+    : inputNotes(f).reduce((most, note) => {
+        const at = aligned(p, note.at)
+        return at <= tick ? Math.max(at, most) : most
+      }, -1)
   const elapsed = tick - latest
   const peak = (position: number, sustain: number) => {
     const span = p.attack! + p.decay!
@@ -380,12 +429,16 @@ function face(f: Face) {
     </style>
     <div class="tg-head">
       <strong>ENV / 08</strong><span>${map.size} ACTIVE · ${p.amount}%</span>
-      ${keyButton(
-        html,
-        { label: 'Repeat · ' + ['Once', 'Held', 'Echo'][p.repeat!] },
-        ['Once', 'Held', 'Echo'][p.repeat!],
-        () => change({ repeat: (p.repeat! + 1) % 3 }),
-      )}
+      ${
+        p.trigger
+          ? ['Layered keys', 'Retrigger', 'Sync', 'Loop'][p.trigger]
+          : keyButton(
+              html,
+              { label: 'Repeat · ' + ['Once', 'Held', 'Echo'][p.repeat!] },
+              ['Once', 'Held', 'Echo'][p.repeat!],
+              () => change({ repeat: (p.repeat! + 1) % 3 }),
+            )
+      }
     </div>
     <div class="tg-glass">
       <div class="tg-field">
@@ -437,11 +490,11 @@ export const device: Device = {
   kind: 'transform',
   accent: '#81f3df',
   surface: '#10283d',
-  help: 'Send a note envelope to up to eight CCs. Overlaps follow the strongest contour. The first active output owns a shared CC. Tap the curve to adjust rise, fall and hold.',
+  help: 'Layered keys follow the strongest contour. Retrigger starts over on each strike and releases at the first key up. Sync follows the grid. Loop starts again when release ends.',
   dials,
   face,
   process,
-  wraps: p => !!p.wrap,
+  wraps: p => !!p.wrap && !autonomous(p),
   presets: [
     { name: 'Glint', patch: { wrap: 1 } },
     {

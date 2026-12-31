@@ -35,6 +35,9 @@ export class InsertClock {
   /** Seconds that the mixer adds ahead of a place in the chain of a strip. The other
    * effects of this rack there are not in it. */
   wait: (strip: TrackId, index: number) => number = () => 0
+  /** Whether this file of an export only takes what passes through a strip. The sound
+   * that the effects there make by themselves is in another file. */
+  passes: (strip: TrackId) => boolean = () => false
 
   /** A later rack, with a new tempo, goes on with the same song. */
   begin(start: number) {
@@ -170,6 +173,8 @@ function mount(
   envelope.connect(wet).connect(output)
   const unit: StreamPlayer = devices[id]!.create!(ctx, envelope)
   if (!unit.input) throw TypeError('Missing effect input ' + id)
+  const place = read()?.strip
+  if (place && clock.passes(place)) unit.passOnly?.()
   input.connect(feed).connect(unit.input)
 
   // Hold the aligned dry wire during a cold start. At offline time zero
@@ -288,10 +293,14 @@ function mount(
       if (closed) return
       envelope.gain.cancelScheduledValues(ctx.currentTime)
       unit.cancelPulses?.(ctx.currentTime)
+      unit.transportStopped?.()
     },
   }
   clock.listeners.add(listener)
 
+  function replayPulses() {
+    for (const beat of clock.beats) if (ends(beat) > ctx.currentTime) listener.pulse(beat)
+  }
   function update(enabled: boolean) {
     open = enabled
     const slot = read()
@@ -301,10 +310,13 @@ function mount(
         const { root, tempo } = monitor()
         tune(slot, slot.patch, root, tempo)
       } else if (!feeding && clock.tempo) {
-        // A strip that was silent can still have some of these steps.
-        listener.stop()
+        // A resumed recording can keep a pinned page. A real stop clears it.
+        if (!unit.inputResumed) listener.stop()
         listener.update()
-        for (const beat of clock.beats) if (ends(beat) > ctx.currentTime) listener.pulse(beat)
+      }
+      if (!feeding) {
+        if (audible && amount >= 0) unit.inputResumed?.()
+        if (clock.tempo) replayPulses()
       }
     }
     blend()
@@ -343,6 +355,10 @@ function mount(
     route(pass) {
       if (pass === audible) return
       audible = pass
+      if (pass && feeding && unit.inputResumed) {
+        unit.inputResumed()
+        if (clock.tempo) replayPulses()
+      }
       set(dry.gain, audible ? 1 - amount : 0)
     },
     silence() {

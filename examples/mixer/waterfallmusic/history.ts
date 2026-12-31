@@ -71,24 +71,29 @@ function revised(step: Entry, change: Change | undefined, clock?: Entry['clock']
   return { ...step, change, clock, bytes: cost(change, step.local) }
 }
 
+// Choices on different tracks can fall on the same beat. Only the pages
+// this edit changed belong to it when we undo or redo it.
+function splitTurns(edit: Change | undefined, played: Change) {
+  if (!overlaps(edit, played)) return { other: played }
+  const tracks = 'fields' in played && played.fields.tracks
+  if (!tracks || !('fields' in tracks) || Object.keys(tracks.fields).length === 1) return { own: played }
+  let own: Change | undefined
+  let other: Change | undefined
+  for (const [n, track] of Object.entries(tracks.fields)) {
+    const turn = { fields: { tracks: { fields: { [n]: track } } } }
+    if (overlaps(edit, turn)) own = combine(own, turn)
+    else other = combine(other, turn)
+  }
+  return { own, other }
+}
+
 function advanced(step: Entry, delta: Change) {
   const change = combine(step.change, delta)
   const played = combine(step.clock?.delta, delta)
   if (step.opened || !played) return revised(step, change)
-  // Undo of an unrelated edit must not arm a page that already played.
-  let edit = authored(step)
-  if (!overlaps(edit, played)) return revised(step, change, { edit, delta: played })
-  // Choices made separately can fall on the same beat.
-  const tracks = 'fields' in played && played.fields.tracks
-  if (!tracks || !('fields' in tracks) || Object.keys(tracks.fields).length === 1)
-    return revised(step, change)
-  let clock: Change | undefined
-  for (const [n, track] of Object.entries(tracks.fields)) {
-    const turn = { fields: { tracks: { fields: { [n]: track } } } }
-    if (overlaps(edit, turn)) edit = combine(edit, turn)
-    else clock = combine(clock, turn)
-  }
-  return revised(step, change, clock && { edit, delta: clock })
+  const edit = authored(step)
+  const { own, other } = splitTurns(edit, played)
+  return revised(step, change, other && { edit: combine(edit, own), delta: other })
 }
 
 function differentPads(a: Local, b: Local) {
@@ -112,6 +117,7 @@ export class MusicHistory extends EventTarget {
   private queued = false
   private applying = false
   private advancing = false
+  private heldSong: MusicSong | undefined
   private held = false
   private program: string | undefined
 
@@ -212,8 +218,8 @@ export class MusicHistory extends EventTarget {
   }
 
   private readonly beforeAdvance = () => {
-    if (this.held && !this.applying) return
-    if (this.queued) this.look()
+    if (this.queued && this.held) this.heldSong = this.documents.historySong()
+    else if (this.queued) this.look()
     this.advancing = true
   }
   private readonly afterAdvance = () => {
@@ -223,13 +229,50 @@ export class MusicHistory extends EventTarget {
   /** A page turn completes the current edit without moving the cursor. */
   private fold() {
     this.advancing = false
-    const song = this.documents.historySong()
+    const before = this.heldSong ?? this.seen
+    this.heldSong = undefined
+    let song = this.documents.historySong()
+    let delta = difference(before, song)
+    if (!delta) return false
+    if (before !== this.seen) {
+      // Move the starting song of the drag forward only for pages it didn't queue.
+      delta = splitTurns(difference(this.seen, before), delta).other
+      if (!delta) return false
+      song = changed(this.seen, delta, 'after') as MusicSong
+    }
     const step = this.steps.get(this.line.at)
-    const delta = step && difference(this.seen, song)
     this.seen = song
-    if (!step || !delta) return false
-    this.replace(advanced(step, delta))
-    return true
+    if (step) this.replace(advanced(step, delta))
+    if (this.canRedo) {
+      const updates = new Map<number, Entry>()
+      this.rebase(this.line.at, song, delta, updates)
+      for (const child of updates.values()) this.replace(child)
+    }
+    return !!step || this.canRedo
+  }
+
+  /** Unrelated edits inherit the played page. At the first edit that changed
+   * it on each branch, go back to the old page before applying that edit. */
+  private rebase(
+    parent: number,
+    song: MusicSong,
+    delta: Change,
+    updates: Map<number, Entry>,
+    children = this.steps.children(),
+  ) {
+    const pending = [{ at: parent, turns: delta }]
+    for (const { at, turns } of pending) {
+      for (const child of children.get(at) ?? []) {
+        if (updates.has(child.id)) continue
+        // Another song starts at an Open, and nothing played before it belongs there.
+        const { own, other } = child.opened ? { own: turns } : splitTurns(child.change, turns)
+        if (other) pending.push({ at: child.id, turns: other })
+        if (own) {
+          const reverse = difference(song, changed(song, own, 'before'))
+          updates.set(child.id, revised(child, combine(reverse, child.change)))
+        }
+      }
+    }
   }
 
   /** Synchronous boundary for hosts making several edits in one turn. */
@@ -317,6 +360,7 @@ export class MusicHistory extends EventTarget {
     let programs = local.programs
     let crossedOpen = false
     const updates = new Map<number, Entry>()
+    let children: Map<number, Entry[]> | undefined
     const cross = (at: number, side: Direction) => {
       let step = updates.get(at) ?? this.steps.get(at)!
       crossedOpen ||= step.opened
@@ -328,6 +372,8 @@ export class MusicHistory extends EventTarget {
         updates.set(at, step)
         const parent = this.steps.get(step.parent)
         if (parent) updates.set(parent.id, advanced(parent, delta))
+        children ??= this.steps.children()
+        this.rebase(step.parent, song, delta, updates, children)
       }
       if (step.change) song = changed(song, step.change, side) as MusicSong
       programs = step.local[side].programs

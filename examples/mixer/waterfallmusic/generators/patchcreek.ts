@@ -698,7 +698,7 @@ export function face(state: Face) {
     const i = p.output!
     const mode = p[`scale${i}`]!
     const on = `on${i}`
-    const learned = learnScale(notes.map(n => n.note))
+    const learned = learnScale((p.stepSource ? (state.input ?? []) : notes).map(n => n.note))
     return html`
       <div style=${strip}>
         ${input('output', 'Station', stations)}
@@ -723,7 +723,7 @@ export function face(state: Face) {
       <div style=${strip}>
         <button type="button" style="${brass}background:${honey};color:${navy}" ?disabled=${!learned}
           @click=${() => change({ [`scale${i}`]: 6, [`mask${i}`]: learned })}>
-          ${learned ? `Teach ${stations[i]} from loop` : 'Loop is silent'}
+          ${learned ? `Teach ${stations[i]} from ${p.stepSource ? 'keys' : 'loop'}` : p.stepSource ? 'No input keys' : 'Loop is silent'}
         </button>
         <span>${pitchNames.filter((_, j) => setBit(scaleMask(p, i, Math.max(0, tick)), j)).join(' · ')}</span>
       </div>`
@@ -805,5 +805,14 @@ export const generator: Generator = {
   dials,
   presets,
   generate,
+  keys: (p, length, keys) => {
+    const mask = learnScale(keys)
+    const patch = { ...p }
+    for (const i of four) {
+      patch[`scale${i}`] = 6
+      patch[`mask${i}`] = mask
+    }
+    return generate(patch, length)
+  },
   face,
 }

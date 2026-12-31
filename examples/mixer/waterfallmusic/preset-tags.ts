@@ -740,6 +740,9 @@ export const presetSheet: Readonly<Record<string, string>> = {
   'chain:bufferbend': `
     Default, Redline: crush dirty hard wild; Suspended gears: long slow strange; Skipping stone: dark slow;
     Mirror cuts: bright fast strange thin; Hands only: clean fx; Copper relay: drums fast wild`,
+  'chain:riffle': `
+    Default: straight stutter; Passing trains: strange wide; Pocket roll: fast short stutter;
+    After the rain: high strange stutter; Bell on a wire: freeze wide wobble`,
   'chain:slipgate': `
     Default, Underpass: fast straight; Rail switch: dirty falling; Wire taps: climbing fast thin;
     Negative space: dark falling room slow`,
@@ -766,6 +769,10 @@ export const presetSheet: Readonly<Record<string, string>> = {
   'constellation:frosthold': `
     Default, Pink ice: straight strange; Long winter: calm drone long slow; Crystal dust: fast random thin;
     Blue shelf: slow soft`,
+  'constellation:rifflelive': `
+    Default: busy stutter; Passing trains: strange wide; Pocket roll: fast short stutter;
+    After the rain: high strange stutter; Bell on a wire: freeze wide wobble;
+    Backspin: fast strange; Tidal drift: strange wide; Straight through: clean straight`,
   'constellation:sluice': `
     Default, Broken ladder: straight stutter; Half-light: slow soft straight; Ringing rail: random wild`,
 

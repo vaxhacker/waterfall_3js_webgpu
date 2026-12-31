@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { audioTrackLimit, mixerBuses, songHistory, MusicDocuments, MusicProject, MusicTransport, createMusicControllers, renderSong } from './midi/workstation.mjs'
+import { audioTrackLimit, mixerBuses, songHistory, MusicDocuments, SongFiles, MusicProject, MusicTransport, createMusicControllers, renderSong } from './midi/workstation.mjs'
 
 function desk(t) {
   const project = new MusicProject()
@@ -48,6 +48,47 @@ test('reopening the same file preserves position, holds and the only Swap back c
   assert.equal(docs.save(), opened)
   docs.revert()
   assert.equal(docs.save(), edited)
+})
+
+for (const action of ['load', 'revert', 'undo', 'double swap', 'undo and redo']) test(`a slow song read loses to a later ${action}`, async t => {
+  const docs = desk(t)
+  const history = songHistory(t, docs)
+  const song = tempo => JSON.stringify({ ...JSON.parse(docs.save()), tempo })
+  const first = docs.project.sequence.tempo
+  docs.load(song(107))
+  const panel = new SongFiles()
+  panel.documents = docs
+  let finish
+  const file = { size: 1, text: () => new Promise(resolve => { finish = resolve }) }
+  const reading = panel.open({ currentTarget: { files: [file] } })
+  if (action === 'load') docs.load(song(145))
+  else if (action.startsWith('undo')) {
+    assert.ok(history.undo())
+    if (action === 'undo and redo') assert.ok(history.redo())
+  } else {
+    docs.revert()
+    if (action === 'double swap') docs.revert()
+  }
+  const current = docs.project.scene
+  const tempo = docs.project.sequence.tempo
+  finish(song(93))
+  await reading
+  assert.equal(docs.project.sequence.tempo, tempo)
+  assert.equal(docs.project.scene, current)
+  docs.revert()
+  assert.equal(docs.project.sequence.tempo, tempo === 107 ? first : 107)
+})
+
+test('a failed external open does not cancel a valid file in flight', async t => {
+  const docs = desk(t)
+  const panel = new SongFiles()
+  panel.documents = docs
+  const text = JSON.stringify({ ...JSON.parse(docs.save()), tempo: 93 })
+  const reading = panel.open({ currentTarget: { files: [{ size: text.length, text: async () => text }] } })
+  assert.throws(() => docs.load('{}'))
+  docs.load(docs.save())
+  await reading
+  assert.equal(docs.project.sequence.tempo, 93)
 })
 
 test('jumping past Open and Swap back in History keeps the other song available', t => {

@@ -240,7 +240,11 @@ function view(tick) {
 	function walk(obj) {
 		if (obj?.strings) {
 			text.push(...obj.strings);
-			walk(obj.values);
+			obj.values.forEach((value, i) => {
+				// keyButton leaves the optional keydown listener unset on click-only keys.
+				if (value === undefined && obj.strings[i].endsWith("@keydown=")) return;
+				walk(value);
+			});
 		} else if (Array.isArray(obj)) obj.forEach(walk);
 		else if (typeof obj === "function") actions.push(obj);
 		else text.push(String(obj));

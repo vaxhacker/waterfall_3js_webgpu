@@ -33,11 +33,11 @@ function blossom(values: number[], color: string) {
     <circle cx="18" cy="18" r="1.65" fill=${color}/>`
 }
 
-export const face: Draw = ({ patch: p, targets, tick, change }) => {
-  const { a, b, f } = position(p, tick)
+export const face: Draw = ({ patch: p, targets, tick, change, barSteps }) => {
+  const { a, b, f } = position(p, tick, barSteps)
   const parents = pinned(p)
   const selected = Math.min(p.selected!, p.rows! * 8 - 1)
-  const values = slots.map(i => level(p, tick, i))
+  const values = slots.map(i => level(p, tick, i, barSteps))
   const centers = slots.map(i => {
     const target = targets[i]
     return target && target.name !== 'Unassigned' ? target.value : values[i]!

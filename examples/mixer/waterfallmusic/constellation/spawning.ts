@@ -107,12 +107,14 @@ export function undoBrood(p: Patch): Patch {
   return next
 }
 
-export function position(p: Patch, tick: number) {
+export function position(p: Patch, tick: number, barSteps = 16) {
   const ids = pinned(p)
   const selected = Math.min(p.selected!, p.rows! * 8 - 1)
   if (p.mode === 0 || !ids.length) return { a: selected, b: selected, f: 0 }
   const walk = p.mode === 1
-  const location = walk ? Math.max(0, tick) / [1, 2, 4, 8, 16][p.period!]! : (p.mix! * (ids.length - 1)) / 100
+  const location = walk
+    ? Math.max(0, tick) / [1, 2, 4, 8, barSteps][p.period!]!
+    : (p.mix! * (ids.length - 1)) / 100
   const step = Math.floor(location)
   const a = ids[step % ids.length]!,
     b = ids[(step + 1) % ids.length]!
@@ -121,10 +123,10 @@ export function position(p: Patch, tick: number) {
   return { a, b, f }
 }
 
-export function level(p: Patch, tick: number, lane: number) {
+export function level(p: Patch, tick: number, lane: number, barSteps = 16) {
   const hold = p[`hold${lane}`]!
   if (hold >= 0) return hold / 100
-  const { a, b, f } = position(p, tick)
+  const { a, b, f } = position(p, tick, barSteps)
   const value = gene(p, a, lane) * (1 - f) + gene(p, b, lane) * f
   const low = p[`lo${lane}`]!,
     high = p[`hi${lane}`]!
@@ -145,7 +147,7 @@ const dials: Dial[] = [
   { ...dial('method', 'Mutation', 1, 0), actionOnly: true, choices: ['Random', 'Copy next'] },
   { ...dial('spread', 'Seed spread %', 100, 100), actionOnly: true },
   { ...dial('seed', 'Seed', 999, 73, false, 1), actionOnly: true },
-  { ...dial('period', 'Sweep span', 4, 2), choices: ['1/16', '1/8', '1/4', '1/2', '1 bar (4/4)'] },
+  { ...dial('period', 'Sweep span', 4, 2), choices: ['1/16', '1/8', '1/4', '1/2', '1 bar'] },
   dial('ease', 'Sweep ease %', 100, 84),
   dial('mix', 'Blend %', 100, 50, true),
   dial('rows', 'Rows', 4, 1, true, 1),
@@ -195,5 +197,5 @@ export const device: Module = {
     { name: 'Rapid crossing', patch: rapids },
     { name: 'Tidal gardens', patch: tide },
   ],
-  modulate: level,
+  modulate: (p, tick, lane, _samples, _target, _attack, barSteps) => level(p, tick, lane, barSteps),
 }

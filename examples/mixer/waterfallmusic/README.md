@@ -22,7 +22,7 @@ The page remembers these preferences in browser storage when available. They sta
 2. **PX-24XXL** comes first in the chain of the track. Select step 1 and press **Add note**. Add a few more notes on other steps. **Rest** clears a step.
 3. In the bar at the bottom, make sure **Loop** is on and press the water orb. Space pauses or resumes. S stops and rewinds. The bar stays on screen whichever windows are open. Drag the slider over the bars to move through the song. The volume there sets the overall level, the same one as **Main** in Audio Mixer. Drag a number up or down, or click it to type one. Double-click it to reset it. The key with the two sliders holds the tuning and whatever a narrower window has no room for.
 4. In **Song Files**, choose **Save** to keep the arrangement and **Open** to open a saved song. **Swap back** exchanges the current and previous songs.
-5. To keep the sound, choose **Export WAV** at the right end of the bar (behind the key with the two sliders in a narrow window) and press Enter. That saves the whole song from Main. See [Export](#export-the-song-or-its-tracks) for single tracks and loops.
+5. To keep the sound, choose **Export WAV** at the right end of the bar (behind the key with the two sliders in a narrow window) and type the number of bars. Press Enter to save one stereo WAV. See [Export](#export-bars) for bit depth, normalization and looping.
 
 **Audio Settings** sets the buffer size and sample rate. A smaller buffer answers live keys sooner. A larger one can reduce dropouts on a busy computer. The browser can round a size up, so the window shows the latency in use. The song carries on from the same place after a change. **Output** appears when the browser can move the sound and either shares the names of your speakers or has a list of its own. The system default plays while a speaker is missing. It is tried again when playback starts or when you choose it again. These choices stay in this browser and are never saved in a song.
 
@@ -40,7 +40,7 @@ The shared Swing control ranges from 0 to 50 percent. Sixteenths alternate long 
 
 The position counts bars, beats and sixteenths. Drag the song slider to move the song. Space plays from the cursor and Shift+Space goes on from where playback last stopped. Home goes to the start, and L switches the loop.
 
-While **Loop** is on, two marks hang under the song slider. Drag one of them, or the line between them, to repeat a part of the song. The arrow keys move a mark or the line by a sixteenth, with Shift by a beat, and Page Up and Page Down by a bar. On the line, up and down move it by the length of the loop. With Ctrl or Cmd, left and right move the end, and up and down make the loop twice or half as long. Double-click a mark to repeat everything again. Changing the loop never interrupts a running song. Start behind the loop to hear the song out before it returns to the loop. The loop is for listening only. [Export](#export-the-song-or-its-tracks) has a start and a length of its own.
+While **Loop** is on, two marks hang under the song slider. Drag one of them, or the line between them, to repeat a part of the song. The arrow keys move a mark or the line by a sixteenth, with Shift by a beat, and Page Up and Page Down by a bar. On the line, up and down move it by the length of the loop. With Ctrl or Cmd, left and right move the end, and up and down make the loop twice or half as long. Double-click a mark to repeat everything again. Changing the loop never interrupts a running song. Start behind the loop to hear the song out before it returns to the loop. The loop is for listening only. [Export](#export-bars) starts from the first bar and runs for the number of bars you enter.
 
 In the SDK these are `transport.cue(step)`, `transport.playOn()`, and `transport.setLoopRange({ start, length })`. Places and lengths are whole sixteenths, counted from 0. `sequence.clock(tempo, length)` also takes the length of a bar, up to 24 sixteenths. 16 counts as 4/4, 12 as 3/4 and 14 as 7/8.
 
@@ -52,7 +52,7 @@ Each MIDI channel has 17 note patterns, numbered 00–16. Songs start on 01. Lea
 
 - **Follow** keeps the editor on the active pattern. Select a slot to switch patterns. The mint key marks the active slot. Underlines mark stored edits. Changing slots leaves the transport alone.
 - **Prepare a variation**. Select a destination and press Copy. The editor moves to the copy and turns Follow off. You can now edit the amber pattern while the mint pattern keeps playing. Press Launch to switch this channel at the current transport position. Turn Follow back on to see the running pattern again. Overwrite replaces the destination.
-- **Shape the steps**. Draw velocities or type exact MIDI values into Vel. Bar 3 with Shift 1 plays on bars 2, 5, 8 and so on. Shift 0 starts on the first bar. The combined cycle of all sounding step periods can span 16 bars. Periods of 2 and 3 make a six-bar loop. Incompatible edits are rejected before launch.
+- **Shape the steps**. Draw velocities or type exact MIDI values into Vel. **Lift** sets key-up velocity for release-sensitive devices such as Reed Gate and Hammer Felt. Leave Lift at −1 to use the device fallback. Zero is a measured, silent release. Bar 3 with Shift 1 plays on bars 2, 5, 8 and so on. Shift 0 starts on the first bar. The combined cycle of all sounding step periods can span 16 bars. Periods of 2 and 3 make a six-bar loop. Incompatible edits are rejected before launch.
 - **Tune and time**. Pitch adds semitones to the pattern’s Base note. Transpose applies afterwards. Time multiplies the base duration in milliseconds. A base duration of zero uses Gate % of the swung step instead. N.Dly adds up to 499 ms per note to the channel’s 0–127 ms Delay. Delayed attacks that cross the end play on the next pass. In the chain, press the label above a value to reset it for the selected step. In the full table, press a row heading to reset that value across all steps in the current bar. The triangle buttons rotate all note rows together.
 - **Save**. Song Files keeps the running slot, the other edited patterns and channel delay. The two parameter lanes, routing, generator, transpose and velocity scale stay with the channel across slot changes. Lanes toggles automation. Reset and Sync affect those lanes only. An unlayered generator replaces the MIDI notes. A hardware output is chosen on the track.
 
@@ -73,19 +73,13 @@ Open **Piano Roll** from the desktop or with the piano key in a track's device c
 - Drag the marker in the ruler to make the roll longer or shorter, up to 16 bars. A note drawn past the end makes it longer.
 - **Key** keeps new and moved notes in a scale and lets the arrow keys climb by its notes. It leaves the notes that are there alone and is saved with the song. **Chord** draws whole chords, built from the key when one is on.
 
-Swing, transpose, velocity and every device still apply to these notes. A track holds up to 4,096 of them.
+Swing, transpose, velocity and every device still apply to these notes. A track holds up to 4,096 of them and up to 16,384 expression points.
 
-## Export the song or its tracks
+## Export bars
 
-**Export WAV** in the bottom toolbar opens the Export window with the keyboard on **Export**.
+Choose **Export WAV** on the bottom bar. Type a whole number in **Bars** and press Enter or **Export**. One stereo WAV starts at the first bar and includes the mix, returns and main effects. For example, eight bars of 4/4 at 120 BPM take 16 seconds. The duration beside the field follows the tempo and bar length. A longer render keeps the pattern running for the requested number of bars, up to ten minutes.
 
-- **Track** is Main, one audio track, or **All individual tracks**. Tracks are saved after their faders, all at the same length. Each file starts on the selected bar. Export renders the processing delay beyond the end and trims it from the front at the tap used for that file. More than one file arrives as `waterfallmusic-tracks.zip`. Tracks with nothing routed to them and silent ones are left out.
-- **Start bar** and **Length in bars** cover the whole song at first. A start in the middle sounds as if you pressed Play there. A longer length keeps the song going round, and generators that change with every loop keep changing. A file lasts up to ten minutes.
-- **Render as loop** adds the sound after the last bar, such as a reverb, to the start. The length stays the same and the file repeats without a gap. A sound that never dies away is faded, and the window says so.
-- **Normalize** raises the highest peak of each file to full scale.
-- **Include returns and main effects** plays each track alone through them. Main always includes them. Together the files of all tracks hold each sound of the mix once. A track that listens to another one has what it hears in its own file. With a Solo, or a feedback loop through such a track, that sound is in the file of the track it comes from.
-
-If a file clips, lower **Volume** or turn on **Normalize**. 32 bit float files never clip. You can edit the song while it renders without changing the file. The choices stay in this browser. The start and length follow the song each time.
+Open **Options** for bit depth, normalization and looping. **Render as loop** folds the tail into the beginning without changing the file length. **Normalize** raises the highest peak of the mix to full scale. If the file clips, lower the level, normalize or choose 32-bit float.
 
 ## Send PX-24XXL to hardware
 
@@ -152,7 +146,9 @@ For example, send PX 1 and PX 2 to CH 1, then add Pitch at +7 to CH 1. On MIDI 0
 
 ### Inspect and export notes
 
-To save the notes of a track, open the Export window and choose the MIDI track under **Track**. The format 0 file contains notes and tempo at 480 PPQ. It leaves out setup messages, controller curves and per-note expression.
+To save the notes of a track, open the Export window and choose the MIDI track under **Options → File**. The format 0 file contains notes and tempo at 480 PPQ. It includes timed controller changes, pitch wheel and channel pressure, including neutral resets. The file omits strip setup. MIDI 1.0 uses one wheel and one pressure value per channel.
+
+In the generator editor, **Export .mid** saves the displayed phrase before the channel effects. Jungle Gym includes the complete phrase even when the host bar is shorter.
 
 ## Route audio
 
@@ -186,6 +182,10 @@ Constellation effects store their strip, position, patch, power, rhythm and mix.
 
 LFO Studio, Sens0R and Octopus are apps. They keep their routes in `settings`, and a record in `devices` with `off` when their power is off. Removing a track leaves the apps and their routes alone.
 
+## Play generators from a track
+
+Choose **Track keys** on Catchwater 4000, Ebb & Flow, Mist Cell, Acid Rain, Hexaflow or Patch Creek. Choose **Track steps** on Spin Rack. Play these from PX steps, notes in the piano roll or another track through MIDI From. When all the keys lift, the pattern rests. Choose **Internal** for the original free-running pattern. Pitch Pool performance buttons last only while pressed. Saving, undoing or recalling a program leaves them released.
+
 ## Write a part in Millrace
 
 Select a channel in MIDI Mixer, press **Add device** and choose Millrace. It takes its place at the start of the chain, and the button in its titlebar opens it in its own window. Millrace follows the song position.
@@ -213,7 +213,7 @@ Every device opens in a window of its own with the button in its titlebar, and s
 
 An instrument with its own pattern starts with Play, even on a track with no notes. Its sound follows the track’s volume, pan, mute, solo and **Audio To**. The track can still send its notes elsewhere. Pick the same instrument on another track to move it there.
 
-Three entries overlap. **Rain Radar**, **Jungle Gym** and **Note Water Motel** each have a track generator and a Constellation **Mini** with a built-in voice. Choose the generator to drive your own instrument or the Mini to hear its own sound. The 66 slots also include 14 Pluggo adaptations, among them **Falls Forever**, **Otter Space** and **Eddy Spaghetti**.
+Three entries overlap. **Rain Radar**, **Jungle Gym** and **Note Water Motel** each have a track generator and a Constellation **Mini** with a built-in voice. Choose the generator to drive your own instrument or the Mini to hear its own sound. The 67 slots also include 14 Pluggo adaptations, among them **Falls Forever**, **Otter Space** and **Eddy Spaghetti**.
 
 Try **Rill Tide** on a channel with a pattern. It replaces the steps. Press **Layer steps** to play both, or × to return to the steps. For a chord or bass part, try [Millrace](#write-a-part-in-millrace).
 
@@ -221,16 +221,24 @@ Try **Rill Tide** on a channel with a pattern. It replaces the steps. Press **La
 
 Choose **Add device → Audio effects** on an audio strip, a return, Main or a MIDI track with an instrument. On MIDI the effect goes on the instrument’s audio strip. Each effect processes the sound just above it. Drag it to change the order. **Mix** blends the processed sound with the time-aligned original. Returns start fully wet. The picker shows where each effect lives. Choosing it elsewhere moves it with its patch.
 
-| Folder            | Devices                                                                                                    |
-| ----------------- | ---------------------------------------------------------------------------------------------------------- |
-| Filter            | Ice Sieve Fizz, Shoal Patrol, Millwheel Meltdown                                                           |
-| Distortion        | Bent Reed Saloon                                                                                           |
-| Modulation        | Ferry-Go-Round, Chop House Special                                                                         |
-| Delay             | Opal Falls Arcade, Bloomtap, Spillway Drive-In, Prismist                                                   |
-| Reverb            | Cavern Clubhouse, High Mist Inn                                                                            |
-| Grains and slices | Frosthold, Wild Rice Cooker, Spray Glass Disco, Mangrove Jamboree, Otter Space, Sluice, Three Weirs Circus |
+| Folder            | Devices                                                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Filter            | Ice Sieve Fizz, Shoal Patrol, Millwheel Meltdown                                                                   |
+| Distortion        | Bent Reed Saloon                                                                                                   |
+| Modulation        | Ferry-Go-Round, Chop House Special                                                                                 |
+| Delay             | Opal Falls Arcade, Bloomtap, Spillway Drive-In, Prismist                                                           |
+| Reverb            | Cavern Clubhouse, High Mist Inn                                                                                    |
+| Grains and slices | Frosthold, Wild Rice Cooker, Spray Glass Disco, Mangrove Jamboree, Otter Space, Sluice, Three Weirs Circus, Riffle |
 
 Bent Reed Saloon takes 16 sample frames for 2× processing. Ice Sieve Fizz and Prismist each take one FFT window, initially 1024 frames. The mixer compensates these delays even on bypass. Echo times, grain positions and reverb onset stay part of the sound.
+
+### Rearrange stereo slices
+
+Choose **Audio effects → Grains and slices → Riffle** on a strip with sound. Press Play. The first pass plays through while the device records. On the next pass each column plays the slice you choose from the previous pass. Click the arrow under a column to cycle through forward, reverse and mute. Turn off **Linked** to give the right channel its own order.
+
+**Hold** keeps the entire recording. **Freeze** repeats one step while the other lanes continue. Use the ten numbered buttons to switch patterns. Saving the song keeps the settings. The recording stays in memory and fills again on playback.
+
+Choose **Slice Print** for the track processor. Each column reads from the track's sound. To hear a repeat of the previous tail, switch the stutter source from the attack to the tail. Both effects feed the mixer and use the shared song export.
 
 ### Waterfall Avenue
 
@@ -292,9 +300,13 @@ project.routeAudio(1, "Bells");
 
 ### Device programs and routing
 
-The rack carries its own programs and sounds. Pad numbers always address the built-in bank. Pads 1–3 play the full sounds. Pads 4–16 play shorter or reversed versions. Changing the standalone sampler leaves these choices alone. Instrument playback and WAV export use the same bank.
+The rack carries its own programs and sounds. Pad numbers start on the built-in bank. Pads 1–3 play the full sounds. Pads 4–16 play shorter or reversed versions. On a compatible instrument, enable **Use loaded Sampler pads** to substitute your own recordings by pad number. A loaded pad supplies its trim and direction to both playback and WAV export. Empty pads use the built-in recordings. The song saves this switch. It does not embed the recordings. Check the loaded pad numbers before playing a reopened song, or export a WAV to preserve the sound.
 
-In **Overtone Mill**, send notes from a PX-24XXL track and choose **Cedar Light**, **Felt Bass** or **Chapel Air**. Draw a ridge across the 24 levels. Pin a band to keep it steady while the three motion lanes shift the rest.
+In **Overtone Mill**, send notes from a PX-24XXL track and choose **Cedar Light**, **Felt Bass** or **Chapel Air**. Draw a ridge across the 24 levels. Pin a band to keep it steady while the three motion lanes shift the rest. **Engine** starts on **Pads**. Choose **Sines** to play independent oscillators without a recording. **Upper partials** extends the bank from 24 to 64. **Inharmonicity** detunes the partials and **Phase spread** changes their starting phases.
+
+In **Chalkline**, choose **Strongest attacks** to map up to eight hits from a pad in chronological order. Unused keys rest. **Fit gate** stretches a slice to the played gate independently of its pitch. Slices too short for two overlapping grains play as one-shots.
+
+In **Moss Grid**, use **Births** to trigger only newly occupied cells. A stable board then stays quiet across restarts. **Occupied** keeps the original rhythm. **Print 8** holds the resulting accents.
 
 In Soundings, choose **Dry Circuit** for drums, **Glass Current** for struck tones or **Night Air** for sustained sounds. Start the transport. Each set supplies three voices without loading a file. Change a single lane with its source menu, or choose **Pads 1–3** to return to the rack sounds. Switching sources leaves the pattern and wash intact.
 
@@ -356,7 +368,7 @@ Keyboard → source and level                               ┘       ↳ Learn 
 
 PX-24XXL or generator → track FX → channel chain ┬→ hardware MIDI outputs
                                                 └→ instruments → Audio To → Audio Mixer
-Bottom toolbar → Export WAV → whole song, a span of bars or single tracks
+Bottom toolbar → Export WAV → enter a bar count
 ```
 
 The KEYBINDINGZ adapter requests input only, with SysEx disabled. It handles note velocities, note-offs, CC, program changes, polyphonic and channel pressure, both halves of the pitch wheel and Start, Continue and Stop. Transport commands use the first channel address for the slot. The input adapter ignores timing clock, active sensing and SysEx. No permission request runs at startup. Releasing an input on unplug drops its hold immediately and keeps the last absolute setting. Saving a gamepad program leaves MIDI bindings intact.
@@ -390,7 +402,7 @@ const song = desk.documents.save();
 desk.close();
 ```
 
-Each desk owns its project, devices and transport. Read the Constellation snapshot from `desk.project.constellation` and apply a replacement with `desk.project.setConstellation(next)`. The page launcher opts into `page: true` to take the shared controller dispatcher. Embedded desks leave keyboard focus alone. Pass `save(blob, name)` to receive WAVs and track archives, `pictures` for wallpapers or a fresh `project` for a prepared session. Closing releases that project's resources.
+Each desk owns its project, devices and transport. Read the Constellation snapshot from `desk.project.constellation` and apply a replacement with `desk.project.setConstellation(next)`. The page launcher opts into `page: true` to take the shared controller dispatcher. Embedded desks leave keyboard focus alone. Pass `save(blob, name)` to receive the finished mix or a MIDI file, `pictures` for wallpapers or a fresh `project` for a prepared session. Closing releases that project's resources.
 
 Apps and devices share one set of names. `initialApp`, `desk.launcher.open(name)`, mapped keys such as `@open.wf33`, `music_set_app` and `desk.openInstrument({ app: "agate", field })` all take them. `midi`, `mixer`, `lfo`, `octopus`, `sensor` and the other apps open their own windows. A device such as `steps`, `wf33`, `agate` or `generate-millrace` opens where it plays: on the selected track, or on the only track that has it. For any other device the picker opens at it and the song stays as it is. `desk.launcher.close(name)` closes what the name opened. `desk.launcher.apps` lists every name. `desk.desktop.apps` holds just the apps that have a window of their own, so use the launcher for a device.
 
@@ -428,7 +440,7 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/track-devices`                                | `catalog`, `addableDevices`, `trackDevices`, `stripDevices`, `sourceDevice`, `addDevice`, `addStripDevice`, `studioApp`    |
 | `@waterfallmusic/sdk/detach`                                       | `constellationOn`, `detachConstellation` and `detachStudio` take a device off its track                                    |
 | `@waterfallmusic/sdk/transport`                                    | `MusicTransport`, `renderSong(project, seconds, tap?, options?)`, `renderStrips`, `exportSong`                             |
-| `@waterfallmusic/sdk/export-window`                                | `exportAudio(project, choices, span, { signal, progress })`, the `<music-export>` element and `exportApp`                  |
+| `@waterfallmusic/sdk/export-window`                                | `exportAudio(project, choices, bars, { signal, progress })`, the `<music-export>` element and `exportApp`                  |
 | `@waterfallmusic/sdk/wave`, `/zip`                                 | `wave(buffer, lead, { bits, full })`, `peakLevel`, `download` and `zip(entries)` without compression                       |
 | `@waterfallmusic/sdk/appearance`                                   | `DesktopPictures` and `installAppearance` for the desktop host                                                             |
 | `@waterfallmusic/sdk/desktop`                                      | `DuetDesktop`, the window host shared by the two examples                                                                  |

@@ -7,6 +7,7 @@ import { bundle, desk as soundDesk, rate, Sound, Device } from './transport/soun
 const api = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
+  export { readScore } from '@waterfallmusic/sdk/constellation/scheduler'
   export { StepSequence } from '@waterfallmusic/sdk/sequence'
   export { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 `)
@@ -218,6 +219,20 @@ test('chains of devices keep to the song in any bars, also in those that run on 
     }
 })
 
+test('the first beat of the song stays in a file that runs on into it, at any tempo', () => {
+  // At these tempos the bar line between the two comes out a hair too early in seconds.
+  for (const [tempo, offsetMs] of [[38, 0], [61, 0], [33, -50], [137, -50]]) {
+    const make = () => {
+      const s = songOf([key(0, 4)], [['timing'], ['skyladder']], { bars: 4, set: { offsetMs } })
+      s.clock(tempo, 16)
+      return s
+    }
+    const cut = make(), whole = 240 / tempo
+    cut.loopBars(whole, 4 * whole)
+    assert.equal(cut.tap(1, 'channel').length, make().tap(1, 'channel').length, tempo + ' BPM')
+  }
+})
+
 test('an early note is not struck again beside the one that is down already', () => {
   // The note on the second bar line plays 50 ms early, so a file of that bar begins inside it.
   const early = () => songOf([key(16, 4), key(24, 4)], [['timing']], { set: { offsetMs: -50 } })
@@ -230,6 +245,70 @@ test('an early note is not struck again beside the one that is down already', ()
   assert.deepEqual(sameBars(track, 1), [[0, 0.45, 60, 100], [0.95, 1.45, 60, 100]])
   // Nothing is earlier than the song, so there it waits for the first bar line.
   assert.deepEqual(sameBars(() => songOf([key(0, 4)], [['timing']], { set: { offsetMs: -50 } }), 0), [[0, 0.5, 60, 100]])
+})
+
+test('a note that one stage moves over the edge of the file comes back with the next', async t => {
+  // 80 ms early on the track and 80 ms late in Timing is on the beat again.
+  const back = (keys, ms, chain = []) => () => {
+    const s = songOf(keys, [['timing'], ...chain], { bars: 4, set: { offsetMs: -ms } })
+    s.setEffects(1, { offsetMs: ms })
+    return s
+  }
+  assert.equal(sameBars(back([key(16, 6)], -80, [['skyladder']]), 1).length, 6)
+  assert.deepEqual(sameBars(back([key(16, 6)], -80), 1), [[0, 6 * sixteenth, 60, 100]])
+  // The same at the end of the bar: late on the track, it would be in the next one.
+  assert.deepEqual(sameBars(back([key(31.5, 0.5)], 80), 1), [[31.5 * sixteenth - bar, bar, 60, 100]])
+  assert.deepEqual(sameBars(back([key(31.5, 0.5)], 80, [['skyladder']]), 1).map(([start]) => start), [31.5 * sixteenth - bar])
+
+  const { s, song, both } = desk(t)
+  song.receiver.render.mock.restore()
+  const bus = song.destination(1, 'Wf33')
+  song.tune({ audioWf33Sound: 1, audioWf33: 100 })
+  s.setNotes(1, { length: 32, notes: [key(16, 6)] })
+  s.setEffects(1, { offsetMs: -80 })
+  for (const add of ['timing', 'skyladder']) s.editChain(1, { add })
+  s.editChain(1, { set: { offsetMs: 80 } })
+  const [live, file] = await both(bus, 1)
+  assert.ok(level(live, 0.01, 0.7) > 0.001)
+  near(level(file, 0.01, 0.7), level(live, 0.01, 0.7), 0.01, 'the six attacks')
+})
+
+test('a note that Timing moves over a bar line is in the file of the bar that plays it', () => {
+  // The last one of a bar comes 50 ms late, at the start of the next. The first one of a bar
+  // comes 50 ms early, at the end of the one before.
+  assert.deepEqual(sameBars(() => songOf([key(15.8, 2)], [['timing']], { set: { offsetMs: 50 } }), 1), [[0.025, 0.275, 60, 100]])
+  assert.deepEqual(sameBars(() => songOf([key(16, 2)], [['timing']], { set: { offsetMs: -50 } }), 0), [[1.95, bar, 60, 100]])
+  // Around every bar line of the song, with the track, the channel and the one it sends to.
+  const keys = [0, 16, 32, 48].flatMap((at, i) => [key(at, 3, 60 + i), key(at + 7, 2, 50 + i), key(at + 15.75, 0.25, 70 + i)])
+  const offsets = [-80, -30, 0, 30, 80]
+  for (const track of offsets)
+    for (const channel of offsets)
+      for (const chain of [[], [['skyladder']], [['pitch'], ['length']]]) {
+        const made = () => {
+          const s = songOf(keys, [...chain, ['timing']], { bars: 4, set: { offsetMs: channel, gateScale: 150, semitones: 2 } })
+          s.setEffects(1, { offsetMs: track })
+          return s
+        }
+        for (const [first, count] of [[0, 1], [1, 1], [2, 2], [3, 1]]) sameBars(made, first, count, [track, channel, chain].join())
+        // Up to the end of the song and on through its first bar.
+        const song = made(), file = made()
+        file.loopBars(3 * bar, 2 * bar)
+        assert.deepEqual(between(file, 0, bar), between(song, 3 * bar, 4 * bar))
+        assert.deepEqual(between(file, bar, 2 * bar), between(song, 0, bar))
+      }
+  const sent = () => {
+    const s = new api.StepSequence()
+    s.clock(120, 16)
+    s.setNotes(2, { length: 64, notes: keys })
+    s.setEffects(2, { offsetMs: -80 })
+    s.setRouting(2, { ...s.routing(2), to: 1 })
+    for (const [n, offsetMs] of [[2, 30], [1, 60]]) {
+      s.editChain(n, { add: 'timing' })
+      s.editChain(n, { set: { offsetMs } })
+    }
+    return s
+  }
+  for (const first of [0, 1, 2, 3]) sameBars(sent, first)
 })
 
 test('WF-33 goes on with a held key and does not strike it again', async t => {
@@ -260,5 +339,140 @@ test('WF-33 goes on with a held key and does not strike it again', async t => {
       assert.ok(off < 1e-4, `sound ${audioWf33Sound}, ${keys.length} keys: ${off} apart`)
       assert.ok(apart(live, strike, 0.01, 0.1) > 0.5, 'a new strike sounds different')
     }
+  }
+})
+
+test('a device that leaves an input key in place keeps its actual note-off across internal bar lines', () => {
+  const patches = {
+    ionbath: { trigger: 1 }, strataforge: { input: 1 }, stitchpool: { density: 0 },
+    driftwood: { reach: 0 }, baylight: { amount: 0 }, irisdrop: { grace: 0, flam: 0 },
+    plumbline: { end: 1, amount: 100 }, tidegate: { shape: 1 }, fingerpier: {},
+    sandclock: { ends: 0, speedA: 100, speedB: 100, speedC: 100 },
+    springbox: { density: 0 }, contourbay: { density: 0 }, conduit: { enabled: 0 },
+    cliffshift: { shift: 0 }, dicefall: { chance: 0 }, basinmap: {}, hammerfelt: { edge: 1 },
+  }
+  for (const [id, patch] of Object.entries(patches)) {
+    const make = () => songOf([key(15, 4)], [[id, patch]])
+    const wire = s => s.messages().filter(e => [0x80, 0x90].includes(e.bytes[0]))
+      .map(e => [e.seconds, e.bytes[0], e.bytes[1]])
+    assert.deepEqual(wire(make()), [[1.875, 0x90, 60], [2.375, 0x80, 60]], id)
+    assert.deepEqual(sameBars(make, 1, 1, id), [[0, 0.375, 60, 100]])
+    // The end of a real cycle still releases the held key.
+    const end = new api.StepSequence()
+    end.clock(120, 16)
+    end.setStep(1, 16, { velocity: 90, gate: 100, time: 3 })
+    const due = wire(end)
+    assert.deepEqual(due.map(e => e[0]), [1.875, 2])
+    end.editChain(1, { add: id })
+    end.editChain(1, { configure: id, patch })
+    assert.deepEqual(wire(end), due, id + ' at the song end')
+    // A file of bar one must retain the whole duration before Length
+    // scales it, or the final step would last only half as long.
+    const half = () => songOf([key(15, 4)], [[id, patch], ['length']], { set: { gateScale: 50 } })
+    assert.deepEqual(sameBars(half, 0, 1, id), [[1.875, 2, 60, 100]])
+    // The input key is still down through a complete middle bar. Changing the
+    // clock does not give a device another attack in the middle of the key.
+    for (const steps of [7, 12, 24]) {
+      const s = new api.StepSequence()
+      s.clock(120, steps)
+      s.setNotes(1, { length: steps * 3, notes: [key(steps - 1, steps + 3)] })
+      s.editChain(1, { add: id })
+      s.editChain(1, { configure: id, patch })
+      assert.deepEqual(wire(s), [
+        [(steps - 1) * sixteenth, 0x90, 60], [(steps * 2 + 2) * sixteenth, 0x80, 60],
+      ], id + ' at ' + steps + ' steps')
+    }
+  }
+})
+
+test('Driftwood can reach an onset across a bar in both Bend and Keys modes', () => {
+  const make = delivery => songOf([key(15, 4), key(19, 2, 62)], [['driftwood', { start: 0, curve: 0, delivery }]])
+  const bend = make(0).score(1).notes
+  assert.deepEqual(bend.map(h => [h.at, h.length, h.note]), [[15, 4, 60], [19, 2, 62]])
+  assert.equal(bend[0].curves.bend.at(-1), 2)
+  const steps = make(1).score(1).notes
+  assert.deepEqual(steps.map(h => [h.at, h.length, h.note]), [[15, 1, 60], [16, 2, 61], [18, 1, 62], [19, 2, 62]])
+  sameBars(() => make(1), 1)
+})
+
+test('Iris Drop and Finger Pier can shift the attack without clipping a tail or stealing a held key', () => {
+  const chord = [key(15, 4), key(15, 4, 64)]
+  for (const anchorEnd of [0, 1]) {
+    const make = () => songOf(chord, [['fingerpier', { high: 50, anchorEnd }]])
+    assert.deepEqual(make().score(1).notes.map(h => [h.at, h.length]), [[15, 4], [15.5, anchorEnd ? 3.5 : 4]])
+    sameBars(make, 1)
+  }
+  // This upper neighbor would strike a 61 still held from bar one.
+  const grace = () => songOf([key(15, 5, 61), key(17, 4)], [
+    ['irisdrop', { grace: 1, place: 50, count: 1, path: 0, scale: 0, grid: 2 }],
+  ])
+  const notes = grace().score(1).notes
+  assert.deepEqual(notes.map(h => [h.at, h.at + h.length, h.note]), [[15, 15.5, 62], [15.5, 20, 61], [17, 21, 60]])
+  sameBars(grace, 1)
+})
+
+test('Stitch Pool respects a held lower key and Rucksack can trade the velocity of a long note', () => {
+  const keys = [key(15, 10, 48), key(16, 1), key(21, 1, 64)]
+  const stitches = () => songOf(keys, [['stitchpool', { density: 100, tie: 0 }]])
+  assert.deepEqual(stitches().score(1).notes.map(n => [n.at, n.length]), [[15, 10], [16, 1], [21, 1]])
+  sameBars(stitches, 1)
+  const gap = songOf([...keys, key(26, 1, 72)], [['stitchpool', { density: 100, tie: 0, rate: 5 }]])
+  assert.deepEqual(gap.score(1).notes.map(h => h.at), [15, 16, 21, 25, 26])
+  const trade = songOf([key(0, 1, 60, 40), key(15, 3, 62, 90)], [['rucksack', { field: 3, turn: 1 }]])
+  assert.deepEqual(trade.score(1).notes.map(n => [n.velocity, n.length]), [[90, 1], [40, 3]])
+})
+
+test('Reed Gate hears a single release in the following bar, also through a pedal span', () => {
+  const release = () => songOf([key(15, 3)], [['reedgate', { trigger: 1, gate: 100 }]])
+  assert.deepEqual(release().score(1).notes.map(n => [n.at, n.length]), [[18, 1]])
+  assert.deepEqual(sameBars(release, 1), [[0.25, 0.375, 60, 100]])
+  // Conduit's first pedal press is outside the selected bar, yet it
+  // suppresses this key-up. Only bar two's own CC belongs in the export.
+  const pedal = () => songOf([key(14, 4)], [
+    ['conduit', { addressA: 64, toggle: 1, start: 12 }],
+    ['reedgate', { trigger: 1, pedal: 1 }],
+  ])
+  assert.deepEqual(sameBars(pedal, 1), [])
+  const file = pedal()
+  file.loopBars(bar, bar)
+  assert.deepEqual(file.score(1).controls.filter(c => c.cc === 64).map(c => c.at), [12])
+  const d = api.deviceBank.get('reedgate')
+  const patch = Object.fromEntries(d.dials.map(field => [field.key, field.value]))
+  const score = {
+    notes: [key(14, 1), key(16, 1, 65)], bars: 2, length: 32, tempo: 120, channel: 1,
+    controls: [{ at: 14, cc: 64, value: 127 }, { at: 19, cc: 64, value: 0 }],
+  }
+  assert.deepEqual(d.process({ ...patch, trigger: 1 }, score).notes.map(n => n.at), [19, 19])
+  const ups = { ...score, notes: score.notes.map((n, i) => ({ ...n, releaseVelocity: i * 41 })) }
+  assert.deepEqual(d.process({ ...patch, trigger: 1, balance: 100, fallback: 88 }, ups)
+    .notes.map(n => [n.at, n.velocity]), [[19, 41]])
+  assert.deepEqual(d.process({ ...patch, latch: 1 }, score).notes.map(n => [n.at, n.length]), [[14, 2], [16, 16]])
+})
+
+test('a generative layer cannot erase a key at the boundary or strike over the same sustained pitch', () => {
+  for (const id of ['springbox', 'contourbay']) {
+    const p = { low: 60, high: 60, density: 100, span: 1 }
+    for (const first of [1, 16]) {
+      const make = () => songOf([key(15, 4)], [[id, { ...p, first }]])
+      const notes = make().score(1).notes
+      assert.deepEqual(notes.filter(h => h.at >= 15 && h.at < 19).map(h => [h.at, h.length]), [[15, 4]])
+      assert.equal(notes.length, 2)
+      sameBars(make, 1, 1, id)
+    }
+  }
+})
+
+test('An exported bar cuts the gate without speeding up the bend, pressure or slide', () => {
+  const curves = { bend: Array.from({ length: 9 }, (_, i) => i / 4), pressure: [0, 100], timbre: [96, 32] }
+  const s = songOf([{ ...key(14, 8), curves }])
+  s.loopBars(0, bar)
+  const [note] = api.readScore(s, 0, 0).lap(0).channels.get(1)
+  assert.equal(note.duration, .25)
+  for (const [axis, expected] of [['bend', .4], ['pressure', 20], ['timbre', 83.2]]) {
+    const line = note.gesture.curves[axis]
+    const x = .2 / note.gesture.seconds * (line.length - 1)
+    const i = Math.floor(x)
+    const value = line[i] + (x - i) * (line[Math.ceil(x)] - line[i])
+    assert.ok(Math.abs(value - expected) < 1e-6, axis + ' at 200 ms was ' + value)
   }
 })

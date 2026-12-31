@@ -846,7 +846,7 @@ test('Play tries the speaker again on an output that is already open', async t =
   assert.deepEqual([w.ctx === ctx, ctx.sinkId], [true, 'headphones'])
 })
 
-test('bars played before a page turned keep their notes in a new output', async t => {
+async function pageTurn(t) {
   const w = world(t), { sequence } = w.project
   sequence.clock(120, 16)
   // Four bars, of which the second one starts another page.
@@ -863,6 +863,37 @@ test('bars played before a page turned keep their notes in a new output', async 
     for (const [run, ms] of w.timers) if (ms === 16) run()
   }
   assert.ok(sequence.hasPlayedBars(), 'the page turned in the middle of the song')
+  return w
+}
+
+for (const edit of ['clock', 'revise']) test(`a tempo change while the new output opens preserves the earlier page until a seek (${edit})`, async t => {
+  const w = await pageTurn(t), { sequence } = w.project
+  const pitches = () => sequence.laps(() => sequence.messages())[0]
+    .filter(event => event.bytes[0] === 0x90 && event.seconds < 240 / sequence.tempo)
+    .map(event => event.bytes[1])
+  const first = pitches()
+  w.at(2.5)
+  let open
+  w.page.starting = new Promise(done => { open = done })
+  w.musicOutput.set({ buffer: 512 })
+  await settle()
+  assert.ok(w.transport.starting)
+  if (edit === 'clock') sequence.clock(125, 16)
+  else assert.ok(w.transport.revise(true, undefined, false, () => { sequence.clock(125, 16); return true }))
+  open()
+  await settle()
+  assert.ok(w.transport.playing)
+  assert.ok(Math.abs(w.transport.position - 2.4) < 1e-9)
+  assert.ok(sequence.hasPlayedBars())
+  assert.deepEqual(pitches(), first)
+  w.transport.seek(0)
+  await settle()
+  assert.equal(sequence.hasPlayedBars(), false)
+  assert.notDeepEqual(pitches(), first)
+})
+
+test('bars played before a page turned keep their notes in a new output', async t => {
+  const w = await pageTurn(t), { sequence } = w.project
   const notes = () => JSON.stringify(sequence.laps(() => sequence.messages())[0])
   const before = notes()
   w.at(2.5)

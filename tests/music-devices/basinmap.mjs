@@ -170,7 +170,7 @@ const destinations = device.dials.filter((field) => /^map[0-9]+$/.test(field.key
 assert.equal(destinations.length, 12);
 assert(destinations.every((field) => field.advanced));
 const v = preview();
-assert.equal((v.screen.match(/Destination for /g) ?? []).length, 12);
+assert.equal((v.screen.match(/aria-label=Destination for /g) ?? []).length, 12);
 assert.equal(v.actions.length, 18);
 v.actions[1]();
 const major = v.changes[0];

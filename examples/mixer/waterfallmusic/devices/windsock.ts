@@ -7,6 +7,7 @@ import {
   soundRun,
   stripControllers,
 } from '@waterfallmusic/sdk/devices/types'
+
 const flags = [1, 2, 3, 4, 5]
 const inputs = [
   'Velocity',
@@ -58,7 +59,9 @@ const dials: Dial[] = [
   menu('moves', 'Moves', ['Strike', 'Follow'], 1),
   // One bar, whose end leads into its start.
   { ...soundRun, value: 1 },
-  menu('glide', 'Smoothing', ['Linear', 'Logarithmic']),
+  menu('holdVelocity', 'Velocity', ['Reset at key up', 'Hold'], 1),
+  menu('glide', 'Smoothing', ['Linear', 'Logarithmic', 'Exponential']),
+  menu('slew', 'Ramp times', ['Shared steps', 'Per line · ms']),
   field('rise', 'Rise', 0, 0, 8, 'steps', 0.0625),
   field('fall', 'Fall', 0, 0, 8, 'steps', 0.0625),
   ...flags.flatMap(i => [
@@ -69,6 +72,8 @@ const dials: Dial[] = [
     },
     menu('mode' + i, 'Travel ' + i, ['Absolute', 'Above base', 'Bipolar']),
     field('amount' + i, 'Amount ' + i, 100, -100, 100, '%'),
+    field('rise' + i, 'Rise ' + i, 0, 0, 1000, 'ms'),
+    field('fall' + i, 'Fall ' + i, 0, 0, 1000, 'ms'),
   ]),
 ].map(d =>
   d.key === 'view' || d.key === 'linked' || /^(input|target|mode|amount)\d$/.test(d.key)
@@ -84,7 +89,12 @@ for (const d of dials) {
   if (d.key === 'steps') d.shown = p => used(p, 7)
   if (d.key === 'seed' || d.key === 'variation') d.shown = p => used(p, 6)
   if (d.key === 'bendRange') d.shown = p => used(p, 2)
-  if (d.key === 'glide') d.shown = p => !!(p.rise || p.fall)
+  if (d.key === 'holdVelocity') d.shown = p => used(p, 0)
+  if (d.key === 'glide')
+    d.shown = p =>
+      p.slew ? flags.some(i => !!(p['target' + i] && (p['rise' + i] || p['fall' + i]))) : !!(p.rise || p.fall)
+  if (d.key === 'rise' || d.key === 'fall') d.shown = p => !p.slew
+  if (/^(rise|fall)\d$/.test(d.key)) d.shown = p => !!(p.slew && p['target' + d.key.at(-1)])
   if (d.key === 'base') d.shown = p => flags.some(i => !!(p['target' + i] && p['mode' + i]))
   if (d.key === 'lower' || d.key === 'upper')
     d.shown = p => flags.some(i => !!p['target' + i] && !p['mode' + i])
@@ -137,11 +147,28 @@ function gesture(score: Score, axis: (typeof axes)[keyof typeof axes], bendRange
 function readings(p: Patch, score: Score, line: number): Point[] {
   const source = p['input' + line]!
   const cc = source === 1 ? 1 : source === 5 ? 11 : source === 9 ? 64 : -1
-  if (cc !== -1)
-    return score.controls
+  if (cc !== -1) {
+    const values = score.controls
       .filter(c => c.cc === cc)
       .map(c => ({ at: c.at, value: cc === 64 ? (c.value >= 64 ? 127 : 0) : c.value }))
       .sort((a, b) => a.at - b.at)
+    // A strip's expression value is setup, never a controller emitted by
+    // this device. Explicit automation at zero wins over that baseline.
+    if (cc === 11 && score.expression !== undefined && values[0]?.at !== 0)
+      values.unshift({ at: 0, value: score.expression })
+    return values
+  }
+  if (source === 0 && p.holdVelocity === 0) {
+    const points: Point[] = []
+    // A release on an attack edge goes first. With Hold off any key-up
+    // returns this source to zero, even if another key is still down.
+    for (const h of [...(score.held ?? []), ...score.notes.slice(0, noteLimit(score))]) {
+      const end = h.at + h.length
+      if (end >= 0 && end <= score.length) points.push({ at: Math.min(end, score.length - 1e-7), value: 0 })
+      if (h.at >= 0) points.push({ at: h.at, value: h.velocity })
+    }
+    return points.sort((a, b) => a.at - b.at || Number(!!a.value) - Number(!!b.value))
+  }
   if (p.moves && (source === 2 || source === 3 || source === 8))
     return gesture(score, axes[source], p.bendRange!)
   const n = Math.round(p.steps!)
@@ -244,7 +271,15 @@ function mapLine(p: Patch, line: number, score: Score, raw: Point[], cc: number)
     )
     targets.push({ at, value: target })
   }
-  const fraction = (x: number) => (p.glide ? Math.log1p(15 * x) / Math.log(16) : x)
+  // Per-line times stay fixed in milliseconds across tempo changes.
+  // For an exponential response the dial sets one time constant. After
+  // six, the remaining distance is always less than half a MIDI step.
+  const rampTime = (key: string) =>
+    (p.slew ? (p[key + line]! * score.tempo) / 15000 : p[key]!) * (p.glide === 2 ? 6 : 1)
+  const rise = rampTime('rise')
+  const fall = rampTime('fall')
+  const fraction = (x: number) =>
+    p.glide === 2 ? (x >= 1 ? 1 : -Math.expm1(-6 * x)) : p.glide ? Math.log1p(15 * x) / Math.log(16) : x
   if (runs) {
     // The value just before the first change must return to itself. A
     // full turn is a monotone contraction even when rise and fall differ.
@@ -254,19 +289,19 @@ function mapLine(p: Patch, line: number, score: Score, raw: Point[], cc: number)
     const after = before + score.length
     const advance = (value: number, j: number) => {
       const target = targets[j]!
-      const span = target.value >= value ? p.rise! : p.fall!
+      const span = target.value >= value ? rise : fall
       const elapsed = (targets[j + 1]?.at ?? after) - target.at
       return span && elapsed < span ? value + (target.value - value) * fraction(elapsed / span) : target.value
     }
     current = last.value
-    if ((p.rise || p.fall) && targets.some(target => target.value !== last.value)) {
+    if ((rise || fall) && targets.some(target => target.value !== last.value)) {
       let low = 0,
         high = 127
       for (let n = 0; n < 42; n++) {
         const start = (low + high) / 2
         current = start
         for (let j = 0; j < targets.length; j++) current = advance(current, j)
-        if (current === start || after - last.at >= Math.max(p.rise!, p.fall!)) break
+        if (current === start || after - last.at >= Math.max(rise, fall)) break
         if (current > start) low = start
         else high = start
       }
@@ -285,7 +320,7 @@ function mapLine(p: Patch, line: number, score: Score, raw: Point[], cc: number)
   for (let i = 0; i < targets.length; i++) {
     const { at, value: target } = targets[i]!
     const next = targets[i + 1]?.at ?? score.length
-    const span = target >= current ? p.rise! : p.fall!
+    const span = target >= current ? rise : fall
     const duration = Math.min(next - at, span)
     // The value the pass opens with, between two events on either side of it.
     const opens = at < 0 && next > 0
@@ -362,7 +397,18 @@ let preview: { key: string; readings: Point[]; controls: Control[] } | undefined
 function face(f: Face) {
   const { html, svg, change, patch: p, tick } = f
   const selected = p.view! + 1
-  const key = JSON.stringify([p, f.length, f.bars, f.first, f.until, f.held, f.notes, f.controls])
+  const key = JSON.stringify([
+    p,
+    f.length,
+    f.bars,
+    f.first,
+    f.until,
+    f.expression,
+    f.tempo,
+    f.held,
+    f.notes,
+    f.controls,
+  ])
   if (preview?.key !== key)
     preview = { key, readings: readings(p, f, selected), controls: process(p, f).controls }
   const line = preview.readings.findLast(c => c.at <= tick)

@@ -367,7 +367,13 @@ export function trace(p: Patch, length: number) {
     if (last) last.length = Math.min(last.length, hit.at - last.at)
     previous.set(hit.note, hit)
     notes.push(hit)
-    if (notes.length === 96) break
+  }
+  // Preserve the first and last impacts. Dense launches should thin over
+  // the whole phrase rather than exhaust the budget in its first few beats.
+  const limit = 96
+  if (notes.length > limit) {
+    const stride = (notes.length - 1) / (limit - 1)
+    return { flights, notes: Array.from({ length: limit }, (_, i) => notes[Math.round(i * stride)]!) }
   }
   return { flights, notes }
 }

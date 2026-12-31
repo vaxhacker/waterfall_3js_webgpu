@@ -1,9 +1,7 @@
 import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
-import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
-import { numberField } from '@waterfallsim/studio/ui/number-field'
 import { checkField } from '@waterfallsim/studio/ui/preference-fields'
 import { channelTitle, channelTitles } from '@waterfallmusic/sdk/channel-title'
 import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
@@ -12,118 +10,90 @@ import type { MusicKey } from '@waterfallmusic/sdk/key'
 import '@waterfallmusic/sdk/key'
 import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import { renderLimit, renderSong, renderStrips } from '@waterfallmusic/sdk/transport'
+import { renderLimit, renderSong } from '@waterfallmusic/sdk/transport'
 import { peakLevel, wave, type WaveBits } from '@waterfallmusic/sdk/wave'
-import { zip, zipLimit, type ZipEntry } from '@waterfallmusic/sdk/zip'
 
 export interface ExportChoices {
-  /** Main, every strip with something routed to it, or one strip. */
-  track: 'main' | 'all' | Bus
   bits: WaveBits
-  /** Raise the highest peak of each file to full scale. */
+  /** Raise the highest peak of the mix to full scale. */
   normalize: boolean
   /** Add what rings after the end to the beginning, without changing the length. */
   loop: boolean
-  /** Play each strip alone through the returns and the main effects. */
-  mixed: boolean
 }
-const usual: ExportChoices = { track: 'main', bits: 16, normalize: false, loop: false, mixed: false }
+const usual: ExportChoices = { bits: 16, normalize: false, loop: false }
 const depths: readonly WaveBits[] = [16, 24, 32]
-// Below −100 dBFS. No bit depth offered here makes that worth a file.
+// Avoid amplifying near-silence when normalizing the mix.
 const silence = 1e-5
 
-const fileName = (label: string, type: 'wav' | 'mid' = 'wav') =>
+const midiName = (label: string) =>
   label
     .replaceAll(' · ', ' - ')
     // biome-ignore lint/suspicious/noControlCharactersInRegex: file systems refuse them.
-    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_') +
-  '.' +
-  type
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_') + '.mid'
 
 /** The notes of one MIDI track as they reach its instrument, after every note
  * device. The file holds the pattern once, at the tempo of the song. */
-export function exportMidi(project: MusicProject, channel: number) {
+export function exportMidi(project: MusicProject, channel: number, controllers = true) {
   const { sequence } = project
   const { length, bars, tempo } = sequence
   const label = channelTitle(project, channel)
   // Steps are sixteenths here and seconds in the sequence.
   const step = 15 / tempo
   const steps = length * bars
-  const notes = sequence.tap(channel, 'channel').map(({ start, end, note, velocity }) => ({
+  const notes = sequence.tap(channel, 'channel').map(({ start, end, note, velocity, releaseVelocity }) => ({
     // A note that was delayed past the end sounds at the start of the next round.
     at: (start / step) % steps,
     length: (end - start) / step,
     note,
     velocity,
+    ...(releaseVelocity !== undefined && { releaseVelocity }),
   }))
-  if (!notes.length) throw Error(label + ' is silent here. No file was saved.')
-  const bytes = clipBytes(notes, steps, tempo, channel)
-  return { name: fileName(label, 'mid'), blob: new Blob([bytes], { type: 'audio/midi' }) }
+  // Export performance gestures, never a hardware choice or strip setup.
+  const moves = controllers
+    ? sequence.messages().filter(e => e.automation && (e.bytes[0] & 15) === channel - 1)
+    : []
+  if (!notes.length && !moves.length) throw Error(label + ' is silent here. No file was saved.')
+  const bytes = clipBytes(notes, steps, tempo, channel, moves)
+  return { name: midiName(label), blob: new Blob([bytes], { type: 'audio/midi' }) }
 }
 
-/** Render one WAV, or an archive with one per strip. The song is copied before
- * this first waits, and aborting the signal rejects without a file. */
+// The clock's bar length includes the selected number of sixteenths.
+function timing({ sequence }: MusicProject) {
+  const bar = sequence.seconds / sequence.bars
+  return { bar, max: Math.floor(renderLimit / bar + 1e-9) }
+}
+
+/** Render exactly this many bars from the first downbeat into a single stereo file. */
 export async function exportAudio(
   project: MusicProject,
-  { track, bits, normalize, loop, mixed }: ExportChoices,
-  { start = 0, seconds = project.sequence.seconds - start }: { start?: number; seconds?: number } = {},
+  { bits, normalize, loop }: ExportChoices,
+  bars: number,
   { signal, progress }: { signal?: AbortSignal; progress?: (done: number) => void } = {},
 ) {
-  const files: ZipEntry[] = []
-  const silent: string[] = []
-  const clipped: string[] = []
-  const options = {
-    start,
+  const { bar, max } = timing(project)
+  if (!Number.isSafeInteger(bars) || bars < 1 || bars > max)
+    throw new RangeError('Enter a whole number of bars from 1 to ' + max + '.')
+  const buffer = await renderSong(project, Math.min(renderLimit, bars * bar), undefined, {
     wrap: loop,
     ...(signal && { signal }),
     ...(progress && { progress }),
-  }
-  const add = (label: string, name: string, buffer: AudioBuffer) => {
-    const peak = peakLevel(buffer)
-    const quiet = peak < silence
-    if (quiet) silent.push(label)
-    if (quiet && track !== 'main') return
-    const file = wave(buffer, 0, { bits, full: normalize && !quiet ? peak : 1 })
-    if (file.clipped) clipped.push(label)
-    files.push({ name, blob: file.blob })
-  }
-  if (track === 'main')
-    add('Main', 'waterfallmusic.wav', await renderSong(project, seconds, undefined, options))
-  else {
-    const routed = project.routedStrips()
-    const strips = track === 'all' ? project.tracks.audio.filter(bus => routed.includes(bus)) : [track]
-    if (!strips.length) throw Error('Nothing plays into an audio track yet. No file was saved.')
-    if (strips.length > 1 && (strips.length * seconds * 48000 * bits) / 4 > zipLimit)
-      throw RangeError('These tracks need over 4 GB. Choose a shorter length or fewer bits.')
-    // A track can be renamed while it renders.
-    const labels = new Map(strips.map(bus => [bus, project.audioLabel(bus)]))
-    await renderStrips(project, strips, seconds, { ...options, mixed }, (bus, buffer) => {
-      const label = labels.get(bus)!
-      add(label, fileName(label), buffer)
-    })
-    if (!files.length)
-      throw Error((track === 'all' ? 'Every track' : silent[0]) + ' is silent here. No file was saved.')
-  }
-  const only = files.length === 1 ? files[0] : undefined
-  const { name, blob } = only ?? {
-    name: 'waterfallmusic-tracks.zip',
-    blob: await zip(files, undefined, signal),
-  }
+  })
   signal?.throwIfAborted()
-  return { name, blob, silent, clipped }
+  const peak = peakLevel(buffer)
+  const silent = peak < silence
+  const { blob, clipped } = wave(buffer, 0, { bits, full: normalize && !silent ? peak : 1 })
+  return { name: 'waterfallmusic.wav', blob, silent, clipped }
 }
 
 const memory = 'waterfallmusic.export.v1'
-/** The last choices made in this browser. A single strip belongs to its song. */
+/** Read only format preferences. Old sessions could remember a strip selection. */
 function recall(): ExportChoices {
   try {
-    const { track, bits, normalize, loop, mixed } = JSON.parse(localStorage.getItem(memory) ?? '{}')
+    const { bits, normalize, loop } = JSON.parse(localStorage.getItem(memory) ?? '{}')
     return {
-      track: track === 'all' ? 'all' : 'main',
       bits: depths.includes(bits) ? bits : 16,
       normalize: normalize === true,
       loop: loop === true,
-      mixed: mixed === true,
     }
   } catch {
     return { ...usual }
@@ -139,12 +109,16 @@ export class MusicExport extends LitElement {
         font:13px/1.4 Arial,sans-serif; container-type:inline-size }
       .row { display:flex; flex-wrap:wrap; align-items:end; gap:8px 12px }
       .fields label { display:grid; gap:3px; font-weight:bold }
-      .fields label:first-child { flex:1 1 100% }
+      .fields label { min-width:0 }
+      .options { display:grid; gap:8px; padding-top:8px }
+      summary { cursor:pointer; font-weight:bold; min-height:28px; line-height:28px }
+      input[type=number] { width:102px; box-sizing:border-box; min-height:36px; padding:4px 8px; font:600 16px monospace;
+        color:#1c2229; background:white; border:1px solid #656872; border-radius:4px }
+      input:invalid { border-color:#9d2929 }
       .fields output { align-self:center; margin-top:18px; font:600 13px monospace }
-      music-dropdown, input[type=number] { min-height:34px; min-width:0; width:100%; padding:4px 8px; color:#1c2229; background:white;
+      music-dropdown { min-height:34px; min-width:0; width:100%; padding:4px 8px; color:#1c2229; background:white;
         border:1px solid #656872; border-radius:4px; font:13px Arial,sans-serif }
       music-dropdown { cursor:pointer; --drop-focus:#24574e }
-      input[type=number] { width:84px }
       .checks { display:grid; justify-items:start }
       .checks label { display:flex; align-items:center; gap:8px; min-height:32px }
       .checks label:has(:disabled) { color:#4c515a }
@@ -157,13 +131,14 @@ export class MusicExport extends LitElement {
       .export:hover { background:#143c37; color:white }
       music-key:disabled { opacity:.55; pointer-events:none }
       music-key[data-ring], .checks label:has(:focus-visible) { text-decoration:underline; text-underline-offset:3px }
-      :is(music-dropdown,input[type=number]):focus { background:#dcf5ea }
+      music-dropdown:focus { background:#dcf5ea }
       progress { flex:1 1 90px; min-width:0; height:12px; accent-color:#24574e }
       .row.actions { align-items:center }
       p { margin:0; font-weight:bold; overflow-wrap:anywhere }
       p:empty { display:none }
       @media (pointer:coarse) {
-        music-key, music-dropdown, input[type=number], .checks label { min-height:44px }
+        music-key, music-dropdown, input[type=number], summary, .checks label { min-height:44px }
+        summary { line-height:44px }
       }
     `,
   ]
@@ -171,13 +146,12 @@ export class MusicExport extends LitElement {
   /** Receives the finished file and a name for it. */
   declare save: (blob: Blob, name: string) => void
   private choices = recall()
-  // Bars counted from zero. Until a length is chosen, export to the end of the song.
   private song?: object
+  private count: string | undefined
+  private readonly input = createRef<HTMLInputElement>()
   private owner: string | undefined
   /** The MIDI track to save as notes, in place of the sound above. */
   private midi: number | undefined
-  private start = 0
-  private bars: number | undefined
   private job: AbortController | undefined
   private done = 0
   private notice = ''
@@ -186,9 +160,11 @@ export class MusicExport extends LitElement {
   private readonly action = createRef<MusicKey>()
   private readonly stopper = createRef<MusicKey>()
 
-  /** Put the keyboard on Export, so that Enter saves the whole song. */
+  /** The selected count can be replaced immediately by typing. */
   focusExport() {
-    this.action.value?.focus()
+    if (this.midi || !this.input.value) return this.action.value?.focus()
+    this.input.value.focus()
+    this.input.value.select()
   }
 
   private listen() {
@@ -213,22 +189,16 @@ export class MusicExport extends LitElement {
     const { project } = this
     if (this.song !== project.scene) {
       this.song = project.scene
-      this.start = 0
-      this.bars = undefined
+      this.count = undefined
       this.midi = undefined
       this.notice = ''
       this.failed = false
     }
     if (this.midi && this.owner !== project.trackId(this.midi)) this.midi = undefined
-    const { track } = this.choices
-    if (track !== 'main' && track !== 'all' && this.owner !== project.trackId(track))
-      this.choices = { ...this.choices, track: 'main' }
   }
 
   private choose(change: Partial<ExportChoices>) {
     this.choices = { ...this.choices, ...change }
-    const { track } = this.choices
-    if (change.track && track !== 'main' && track !== 'all') this.owner = this.project.trackId(track)
     try {
       localStorage.setItem(memory, JSON.stringify(this.choices))
     } catch {
@@ -236,24 +206,10 @@ export class MusicExport extends LitElement {
     }
     this.requestUpdate()
   }
-  /** Read the span against the song as it is now. An edit can shorten it. */
-  private span() {
-    const { sequence } = this.project
-    const bar = sequence.seconds / sequence.bars
-    const song = sequence.bars
-    const start = Math.min(this.start, song - 1)
-    return { bar, song, start, bars: this.bars ?? song - start }
-  }
-  private get track() {
-    const { track } = this.choices
-    return track === 'main' || track === 'all' || this.project.tracks.audio.includes(track) ? track : 'main'
-  }
-
-  /** The rows of the menu are sounds first and then MIDI tracks. */
-  private chooseTrack(id: string) {
+  private chooseFile(id: string) {
     this.midi = this.project.tracks.midi.find(n => 'midi' + n === id)
-    if (!this.midi) return this.choose({ track: id as ExportChoices['track'] })
-    this.owner = this.project.trackId(this.midi)
+    this.owner = this.midi ? this.project.trackId(this.midi) : undefined
+    this.notice = ''
     this.requestUpdate()
   }
 
@@ -273,33 +229,34 @@ export class MusicExport extends LitElement {
   private export = async () => {
     if (this.job) return
     if (this.midi) return this.saveMidi(this.midi)
+    const input = this.input.value
+    if (!input?.reportValidity()) return
+    const bars = input.valueAsNumber
     const job = new AbortController()
-    const { bar, start, bars } = this.span()
     this.job = job
     this.done = 0
     this.notice = ''
     this.failed = false
     // The pressed button is disabled now. Keep the keyboard in the window.
-    const held = this.action.value?.matches(':focus')
+    const held = this.action.value?.matches(':focus') || input.matches(':focus')
     this.requestUpdate()
     void this.updateComplete.then(() => held && this.stopper.value?.focus())
     try {
       // The controls stay open for the next export. This one keeps its own choices.
-      const choices = { ...this.choices, track: this.track }
-      const result = await exportAudio(
-        this.project,
-        choices,
-        { start: start * bar, seconds: bars * bar },
-        {
-          signal: job.signal,
-          progress: done => {
-            this.done = done
-            this.requestUpdate()
-          },
+      const result = await exportAudio(this.project, this.choices, bars, {
+        signal: job.signal,
+        progress: done => {
+          this.done = done
+          this.requestUpdate()
         },
-      )
+      })
+      job.signal.throwIfAborted()
       this.save(result.blob, result.name)
-      this.notice = this.describe(choices, result)
+      this.notice =
+        'Exported ' +
+        result.name +
+        '.' +
+        (result.silent ? ' It is silent.' : result.clipped ? ' It clips.' : '')
     } catch (error) {
       this.failed = !job.signal.aborted
       this.notice = this.failed ? (error as Error).message : 'Cancelled. No file was saved.'
@@ -309,89 +266,75 @@ export class MusicExport extends LitElement {
     this.requestUpdate()
     void this.updateComplete.then(() => waiting && this.focusExport())
   }
-  private describe({ track }: ExportChoices, result: Awaited<ReturnType<typeof exportAudio>>) {
-    const { name, silent, clipped } = result
-    const notes = ['Exported ' + name + '.']
-    if (track === 'main') {
-      if (silent.length) notes.push('It is silent.')
-      if (clipped.length) notes.push('It clips.')
-    } else {
-      if (silent.length) notes.push('Silent: ' + silent.join(', ') + '.')
-      if (clipped.length) notes.push('Clipping: ' + clipped.join(', ') + '.')
-    }
-    return notes.join(' ')
-  }
-
-  private check(label: string, key: 'loop' | 'normalize' | 'mixed') {
+  private check(label: string, key: 'loop' | 'normalize') {
     return checkField(label, this.choices[key], checked => this.choose({ [key]: checked }))
   }
 
   protected override render() {
-    const { project, track, job, midi } = this
-    const { bar, song, start, bars } = this.span()
-    const tracks = [
-      { id: 'main', label: 'Main' },
-      { id: 'all', label: 'All individual tracks' },
-      ...project.tracks.audio.map(id => ({ id, label: project.audioLabel(id) })),
+    const { project, job, midi } = this
+    const { bar, max } = timing(project)
+    const count = this.count ?? String(Math.min(project.sequence.bars, max))
+    const bars = Number(count)
+    const valid = Number.isSafeInteger(bars) && bars >= 1 && bars <= max
+    const files = [
+      { id: 'wav', label: 'WAV' },
       ...[...channelTitles(project)]
         .filter(([n]) => project.tracks.midi.includes(n))
         .map(([n, title]) => ({ id: 'midi' + n, label: title, detail: 'MIDI file', group: 'midi' })),
     ]
     return html`
-      <div class="row fields">
-        <label>Track${rowMenu(html, { label: 'Track' }, tracks, midi ? 'midi' + midi : track, id =>
-          this.chooseTrack(id),
-        )}</label>
-        ${
-          midi
-            ? nothing
-            : html`${numberField(
-                'Start bar',
-                start + 1,
-                1,
-                song,
-                'Start bar',
-                n => {
-                  this.start = n - 1
-                  this.requestUpdate()
-                },
-                true,
-              )}
-        ${numberField(
-          'Length in bars',
-          bars,
-          1,
-          Math.floor(renderLimit / bar + 1e-9),
-          'Length in bars',
-          n => {
-            this.bars = n
-            this.requestUpdate()
-          },
-          true,
-        )}
-        <output aria-label="Length in seconds">${(bars * bar).toFixed(2)} s</output>
-        <label>Bit depth${choiceMenu(
-          html,
-          {
-            label: 'Bit depth',
-            choices: depths.map(n => n + ' bit' + (n === 32 ? ' float' : '')),
-          },
-          depths.indexOf(this.choices.bits),
-          index => this.choose({ bits: depths[index]! }),
-        )}</label>`
-        }
-      </div>
       ${
         midi
           ? nothing
-          : html`<div class="checks">
-        ${this.check('Render as loop', 'loop')}
-        ${this.check('Normalize', 'normalize')}
-        ${track === 'main' ? nothing : this.check('Include returns and main effects', 'mixed')}
+          : html`<div class="row fields">
+        <label>Bars<input ${ref(this.input)} type="number" inputmode="numeric" min="1" max=${max}
+          step="1" required .value=${count} ?disabled=${!!job}
+          @input=${(e: Event) => {
+            this.count = (e.currentTarget as HTMLInputElement).value
+            this.notice = ''
+            this.requestUpdate()
+          }}
+          @keydown=${(e: KeyboardEvent) => {
+            if (e.key !== 'Enter') return
+            e.preventDefault()
+            e.stopPropagation()
+            if (!e.repeat) void this.export()
+          }} /></label>
+        <output aria-label="Length in seconds">${valid ? (bars * bar).toFixed(2) + ' s' : 'Enter 1–' + max + ' bars'}</output>
       </div>`
       }
+      <details>
+        <summary>${midi ? 'MIDI · ' + channelTitle(project, midi) : 'Options'}</summary>
+        <div class="fields options">
+          ${
+            files.length > 1
+              ? html`<label>File${rowMenu(html, { label: 'File' }, files, midi ? 'midi' + midi : 'wav', id =>
+                  this.chooseFile(id),
+                )}</label>`
+              : nothing
+          }
+          ${
+            midi
+              ? nothing
+              : html`
+            <label>Bit depth${choiceMenu(
+              html,
+              {
+                label: 'Bit depth',
+                choices: depths.map(n => n + ' bit' + (n === 32 ? ' float' : '')),
+              },
+              depths.indexOf(this.choices.bits),
+              index => this.choose({ bits: depths[index]! }),
+            )}</label>
+            <div class="checks">
+              ${this.check('Render as loop', 'loop')}
+              ${this.check('Normalize', 'normalize')}
+            </div>`
+          }
+        </div>
+      </details>
       <div class="row actions">
-        <music-key class="export" label="Export" ${ref(this.action)} ?disabled=${!!job} @click=${this.export}
+        <music-key class="export" label="Export" ${ref(this.action)} ?disabled=${!!job || (!midi && !valid)} @click=${this.export}
           @keydown=${(e: KeyboardEvent) => {
             // The Enter that opened this window may still be held down.
             if (e.repeat && e.key === 'Enter') e.preventDefault()
@@ -409,13 +352,13 @@ export class MusicExport extends LitElement {
 }
 customElements.define('music-export', MusicExport)
 
-/** The window and the way to open it with the keyboard on Export. */
+/** The window and the way to open it with the bar count selected. */
 export function exportApp(project: MusicProject, save: (blob: Blob, name: string) => void) {
   const panel = createRef<MusicExport>()
   const app: DesktopApp = {
     id: 'export',
     title: 'Export',
-    description: 'Save the song or its tracks as WAV or MIDI files.',
+    description: 'Enter a bar count to save one stereo WAV.',
     icon: 'audioExport',
     width: 380,
     view: () => html`<music-export ${ref(panel)} .project=${project} .save=${save}></music-export>`,

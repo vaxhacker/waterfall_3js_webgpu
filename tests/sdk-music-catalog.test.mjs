@@ -55,6 +55,7 @@ const catalog = {
     opalfall: 'Opal Falls Arcade',
     prismist: 'Prismist',
     shoal: 'Shoal Patrol',
+    rifflelive: 'Riffle',
     sluice: 'Sluice',
     spillway: 'Spillway Drive-In',
     sprayglass: 'Spray Glass Disco',
@@ -108,13 +109,13 @@ const { api: bank, inputs } = await bundle(`
   export { deviceProgram } from '@waterfallmusic/sdk/constellation/parameters'
 `)
 
-test('the 66 Music devices have matching package exports, independent faces and unique titles', async () => {
+test('the 67 Music devices have matching package exports, independent faces and unique titles', async () => {
   const { api: { faces, deviceBank, generators } } = await bundle(`
     export { faces } from '@waterfallmusic/sdk/constellation/faces/bank'
     export { deviceBank } from '@waterfallmusic/sdk/devices/bank'
     export { generators } from '@waterfallmusic/sdk/generators/bank'
   `)
-  assert.equal(new Set(expected).size, 66)
+  assert.equal(new Set(expected).size, 67)
   assert.deepEqual([...bank.ids].sort(), expected)
   assert.deepEqual(Object.keys(bank.devices).sort(), expected)
   assert.deepEqual(Object.keys(faces).sort(), expected)
@@ -180,8 +181,8 @@ test('factory programs start from the dial defaults and expose only eligible mod
       const key = id + '/' + dial.key
       assert.ok([dial.min, dial.max, dial.step, dial.value].every(Number.isFinite), key)
       assert.ok(dial.step > 0 && dial.value >= dial.min && dial.value <= dial.max, key)
-      if (spec.kind === 'modulator' || dial.hidden || dial.choices || dial.actionOnly || dial.min === dial.max)
-        continue
+      if (dial.choices || dial.actionOnly || dial.min === dial.max) continue
+      if ((spec.kind === 'modulator' || dial.hidden) && !spec.routable?.includes(dial.key)) continue
       targets.push(key)
       const target = bank.destinations.get(key)
       assert.equal(target?.id, id, key)

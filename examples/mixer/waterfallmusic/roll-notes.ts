@@ -37,6 +37,11 @@ export const alike = (a: readonly RollNote[], b: readonly RollNote[]) =>
         n.note === other.note &&
         n.velocity === other.velocity &&
         n.late === other.late &&
+        n.releaseVelocity === other.releaseVelocity &&
+        n.pressure === other.pressure &&
+        n.timbre === other.timbre &&
+        n.bend === other.bend &&
+        (n.curves === other.curves || JSON.stringify(n.curves) === JSON.stringify(other.curves)) &&
         Math.abs(n.at - other.at) < dust &&
         Math.abs(n.length - other.length) < dust
       )

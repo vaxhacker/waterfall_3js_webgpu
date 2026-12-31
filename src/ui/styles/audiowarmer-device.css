@@ -241,7 +241,7 @@ h3 {font:700 14px/1.3 var(--desk-font);margin:0;}
    across both sides, so the dial need only match the tone controls. */
 @container device-column (width >= 0px) {
   .chassis { --gap: 8px; --aqua: #07546a; grid-template-columns: minmax(0, 1fr); }
-  .falls { height: clamp(80px, 16cqi, 138px); object-position: 50% 52%; }
+  .falls { object-position: 50% 52%; }
   .ground { grid-template: 'head head' auto 'pool side' auto / minmax(0, 38fr) minmax(0, 62fr); gap: 10px; }
   .ground header { align-items: center; }
   strong { font-size: 18px; }

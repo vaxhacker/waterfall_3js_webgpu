@@ -61,6 +61,7 @@ import { device as rainweir } from '@waterfallmusic/sdk/devices/rainweir'
 import { device as mossgrid } from '@waterfallmusic/sdk/devices/mossgrid'
 import { device as soundings } from '@waterfallmusic/sdk/devices/soundings'
 import { device as frostmill } from '@waterfallmusic/sdk/devices/frostmill'
+import { device as riffle } from '@waterfallmusic/sdk/devices/riffle'
 import { device as stairwell } from '@waterfallmusic/sdk/devices/stairwell'
 import { device as cleave } from '@waterfallmusic/sdk/devices/cleave'
 import { device as jetsteps } from '@waterfallmusic/sdk/devices/jetsteps'
@@ -131,6 +132,9 @@ const patterns: Device[] = [
 // These processors were authored against a single pattern (1–24 steps).
 // Preserve their event budgets and clocks independently in each PX bar.
 const byBar = new Set(patterns.filter(d => d.process))
+// These generators can also hand through the keys they receive. Their
+// patterns restart each bar, but those keys belong to the whole song.
+const passesKeys = new Set<Device>([ionbath, strataforge, springbox, contourbay])
 const installed: Device[] = [
   ...patterns,
   ...guitarDevices,
@@ -139,6 +143,7 @@ const installed: Device[] = [
   mossgrid,
   soundings,
   frostmill,
+  riffle,
   stairwell,
   cleave,
   jetsteps,
@@ -188,10 +193,13 @@ function barScore(score: Score, index: number, count = 1): Score {
   const start = index * bar
   const within = <T extends { at: number }>(events: readonly T[]) =>
     events.filter(e => e.at >= start && e.at < start + length).map(e => ({ ...e, at: e.at - start }))
-  const { first, held: before = [], ...rest } = score
+  const { first, held: before = [], expression, ...rest } = score
   const held = [...before, ...score.notes].filter(e => e.at < start && e.at + e.length > start + 1e-9)
   return {
     ...rest,
+    // The strip's initial CC11 is setup for the whole performance. At a
+    // repeat boundary the last timed value is still in force.
+    ...(!index && expression !== undefined ? { expression } : {}),
     // Only the first bars of all have nothing before them.
     ...(first && !index ? { first } : {}),
     ...(held.length ? { held: held.map(e => ({ ...e, at: e.at - start })) } : {}),
@@ -222,6 +230,7 @@ export function deviceView(
   const local = (position: number) => (position < 0 ? position : (position % score.length) - from)
   return {
     ...barScore(score, first, count),
+    until: durationLimit(d, patch, score, from, count * length),
     tick: local(tick),
     now: () => {
       const position = now()
@@ -271,7 +280,7 @@ export function processDevice(d: Device, patch: Patch, score: Score): Score {
   const alone = d.kind === 'transform' && d.wraps?.(patch)
   const run = alone ? 1 : barsAtOnce(d, patch, part.cycle)
   if (run > 1) return processPart(d, patch, score, part, run)
-  if (d.kind === 'generator') return processSpan(d, patch, score, score.length)
+  if (d.kind === 'generator' && !passesKeys.has(d)) return processSpan(d, patch, score, score.length)
   // A key that goes on after the file keeps its whole length for the devices to come.
   const until = songEnd(score, score.length - score.length / bars)
   const { notes, controls } = processSpan(d, patch, { ...score, until, cut: score.length }, until)
@@ -321,10 +330,16 @@ function processPart(
           includes: age => includes(Math.max(0, Math.ceil((age * count - passed) / bars))),
         })))
     const from = (place - before) * bar
-    const others = part.song?.[d.id]
-      ?.map(e => ({ ...e, at: e.at - from }))
-      .filter(({ at }) => at > -1e-9 && at < count * bar - 1e-9 && !inside({ at: start + at }))
-    const own = moved(score.notes.filter(inside))
+    // A key released in the file may still be held by a pedal pressed
+    // before it. Restore both histories as this device received them.
+    const inRun = <T extends { at: number }>(events: readonly T[], song?: readonly T[]) => {
+      const own = moved(events.filter(inside))
+      if (d.kind !== 'transform' || !song?.length) return own
+      const others = song
+        .map(e => ({ ...e, at: e.at - from }))
+        .filter(({ at }) => at > -1e-9 && at < count * bar - 1e-9 && !inside({ at: start + at }))
+      return [...others, ...own].sort((a, b) => a.at - b.at)
+    }
     const played = processSpan(
       d,
       patch,
@@ -335,15 +350,14 @@ function processPart(
         length: count * bar,
         bars: count,
         until,
-        ...(d.kind === 'transform'
-          ? { notes: [...(others ?? []), ...own].sort((a, b) => a.at - b.at), held: [] }
-          : {
-              notes: own,
-              held: moved(
+        notes: inRun(score.notes, part.song?.[d.id]),
+        controls: inRun(score.controls, part.controls?.[d.id]),
+        held:
+          d.kind === 'transform'
+            ? []
+            : moved(
                 [...held, ...score.notes].filter(e => e.at < i * bar && e.at + e.length > i * bar + 1e-9),
               ),
-            }),
-        controls: moved(score.controls.filter(inside)),
       },
       until,
     )
@@ -356,7 +370,27 @@ function processPart(
     controls.push(...back(played.controls))
     i = next
   }
+  return joined(d, patch, score, notes, controls)
+}
+
+// Respect each generator's voice rules also where two runs meet. Notes here
+// are fresh copies, already in onset order. Separate lanes may share a pitch.
+function joined(d: Device, patch: Patch, score: Score, notes: Hit[], controls: Control[]) {
+  if (d.retriggerKey) {
+    const sounding = new Map<number, Hit>()
+    for (const hit of notes) {
+      const key = d.retriggerKey(patch, hit)
+      const previous = sounding.get(key)
+      if (previous && previous.at + previous.length > hit.at) previous.length = hit.at - previous.at
+      sounding.set(key, hit)
+    }
+  }
   return { ...score, notes, controls }
+}
+
+function durationLimit(d: Device, patch: Patch, score: Score, start: number, length: number) {
+  const over = d.kind === 'transform' || passesKeys.has(d) || cycleOf(d, patch) > 1
+  return over ? songEnd(score, start) - start : length
 }
 
 // A MIDI transform reads a bar at a time, but its input notes may sustain
@@ -380,9 +414,7 @@ function processSpan(
     for (let i = 0; i < bars; i += span) {
       const slice = barScore(score, i, Math.min(span, bars - i))
       const start = (i * score.length) / bars
-      // A generator that runs past the bar line may also hold its notes over it.
-      const over = d.kind === 'transform' || cycleOf(d, patch) > 1
-      const until = over ? end - start : slice.length
+      const until = durationLimit(d, patch, score, start, slice.length)
       const own: LapScore = { ...slice, until, ...(score.cut !== undefined && { cut: score.cut - start }) }
       // A device that starts again within the lap counts the ages in its own runs.
       const run = i / span
@@ -396,7 +428,7 @@ function processSpan(
       for (const hit of bar.notes) notes.push({ ...hit, at: start + hit.at })
       for (const c of bar.controls) controls.push({ ...c, at: start + c.at })
     }
-    return { ...score, notes, controls }
+    return joined(d, patch, score, notes, controls)
   }
   // What a generator plays does not come from the notes, so only the age counts.
   const timed: TimedScore =

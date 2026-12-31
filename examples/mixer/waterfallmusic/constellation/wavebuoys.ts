@@ -49,6 +49,9 @@ const dials: Dial[] = [
   internal('phase', 'Wave phase', 0, 1, 0, 0.000001),
   internal('scanPhase', 'Scan phase', 0, 1, 0, 0.000001),
   internal('holds', 'Held buoys', 0x2949, 65535),
+  // A change of speed or direction cannot rewrite a sample already taken.
+  internal('sampleAt', 'Held sample tick', -1, 1e12, -1, 0.000001),
+  ...buoys.map(i => internal('sample' + i, 'Held height ' + (i + 1), 0, 1, -1, 0.000001)),
   internal('interval', 'Sample interval', 6, intervals.length - 1),
   internal('direction', 'Step direction', 0, directions.length - 1),
   internal('logic', 'Trigger logic', 0, logic.length - 1),
@@ -119,8 +122,13 @@ export function retime(p: Patch, tick: number, edit: Patch): Patch {
   const next = { ...p, ...edit }
   const t = playhead(p, tick)
   const u = playhead(next, tick)
+  const latch: Patch = { sampleAt: u }
+  for (const i of buoys) {
+    latch['sample' + i] = p.holds! & (1 << i) ? buoyAt(p, t, i) : -1
+  }
   return {
     ...edit,
+    ...latch,
     phase: wrap(p.phase! + t * speed(p, 'wave') - u * speed(next, 'wave')),
     scanPhase: wrap(p.scanPhase! + t * speed(p, 'scan') - u * speed(next, 'scan')),
   }
@@ -196,6 +204,9 @@ export function buoyAt(p: Patch, tick: number, i: number) {
   const t = playhead(p, tick)
   if (!(p.holds! & (1 << i)) || bypass(p, t, i)) return waveAt(p, t, i)
   const edge = sampleEdge(p, t)
+  const changed = p.sampleAt ?? -1
+  const saved = p['sample' + i] ?? -1
+  if (saved >= 0 && edge <= changed && changed <= t) return saved
   const value = latch(p, t, i, edge)
   if (!edge || !p.slew) return value
   // End the ramp by the next edge, including a trigger between clock pulses.
@@ -203,7 +214,12 @@ export function buoyAt(p: Patch, tick: number, i: number) {
   const f = clip((t - edge) / duration)
   if (f >= 1) return value
   const before = edge - 0.00001
-  const previous = bypass(p, before, i) ? waveAt(p, edge, i) : latch(p, before, i, sampleEdge(p, before))
+  const previousEdge = sampleEdge(p, before)
+  const previous = bypass(p, before, i)
+    ? waveAt(p, edge, i)
+    : saved >= 0 && previousEdge <= changed && changed < edge
+      ? saved
+      : latch(p, before, i, previousEdge)
   return previous + (value - previous) * f * f * (3 - 2 * f)
 }
 

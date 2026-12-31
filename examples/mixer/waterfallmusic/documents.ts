@@ -13,7 +13,7 @@ import { unlinkStrip } from '@waterfallsim/studio/scene/strip-reset'
 import { rackKey, readDevices, type DeviceList } from '@waterfallmusic/sdk/owners'
 import { studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import { devices, inputChannel, readRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
-import { generate, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
+import { generatorPreview, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
 import {
   checkDestination,
   holds,
@@ -517,7 +517,7 @@ function summary(
       continue
     }
     const source = sequence.generator(n)
-    if (source.active) count += generate(source, sequence.length).length
+    if (source.active) count += generatorPreview(sequence, n, source).notes.length
     if (!source.active || source.layer)
       count += sequence
         .steps(n)
@@ -824,9 +824,20 @@ export class SongFiles extends LitElement {
     // The file chosen last wins, however long the one before takes.
     this.listen()
     const { signal } = this.scope!
+    // Open, Swap back and History can replace a song outside this window.
+    // Even a second swap back to the original song supersedes this read.
+    const { documents } = this
+    const { project } = documents
+    const { scene } = project
+    let replaced = false
+    const watch = () => {
+      if (project.scene !== scene) replaced = true
+    }
+    project.addEventListener('change', watch, { signal })
     // The scene picker stops at 8 MB. A song with a full desk can be larger.
     const text = file.size <= limit ? await file.text().catch(() => undefined) : undefined
-    if (signal.aborted) return
+    project.removeEventListener('change', watch)
+    if (signal.aborted || replaced || documents !== this.documents || project.scene !== scene) return
     this.attempt(() => {
       if (text === undefined) throw TypeError('Not a song')
       this.documents.load(text)

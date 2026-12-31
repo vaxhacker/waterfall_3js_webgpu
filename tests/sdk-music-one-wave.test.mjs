@@ -20,7 +20,7 @@ const result = await build({
     contents: `
       export { oneWave, waveTones, toneAudio, initialWave, normalizeWave,
         deviceBank, defaultsFor, patchFor } from '@waterfallmusic/sdk/processors'
-      export { Reader, settingsFor } from '@waterfallmusic/sdk/devices/one-engine'
+      export { Reader, settingsFor, renderWave } from '@waterfallmusic/sdk/devices/one-engine'
       export { renderDevices } from '@waterfallmusic/sdk/devices/audio'
       export { StepSequence } from '@waterfallmusic/sdk/sequence'
     `,
@@ -42,7 +42,7 @@ const result = await build({
 })
 const {
   oneWave, waveTones, toneAudio, initialWave, normalizeWave,
-  deviceBank, defaultsFor, patchFor, renderDevices, StepSequence, Reader, settingsFor,
+  deviceBank, defaultsFor, patchFor, renderDevices, StepSequence, Reader, settingsFor, renderWave,
 } = await import(
   'data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64')
 )
@@ -55,11 +55,11 @@ function play(patch, { rate = 48000, seconds = 0.25, ...changes } = {}) {
   const left = new Float32Array(count), right = new Float32Array(count)
   oneWave.render(Object.freeze({ ...patch }), {
     rate, root: 440, length: 4, channel: 1, tempo: 120, scheduled: true,
-    notes: [hit], controls: [], sources: [], left, right, ...changes,
+    notes: [hit], controls: [], sources: [], left, right, loop: true, ...changes,
   })
   for (const side of [left, right]) {
     assert.ok(side.every(x => Number.isFinite(x) && Math.abs(x) <= 1))
-    assert.equal(Math.abs(side.at(-1)), 0)
+    if (changes.loop !== false && !changes.open) assert.equal(Math.abs(side.at(-1)), 0)
   }
   return [left, right]
 }
@@ -225,6 +225,29 @@ test('One Wave display tracks reflected loops and leaves every output frame unch
   }
 })
 
+test('One Wave preserves a held note through the last frame of a print or a host join', () => {
+  const patch = { ...sample, mode: 1 }
+  for (const rate of [24000, 48000]) {
+    const size = rate / 4
+    const left = new Float32Array(size), right = new Float32Array(size)
+    renderWave(patch, {
+      rate, root: 440, length: 4, channel: 1, tempo: 120, scheduled: true,
+      notes: [hit], controls: [], sources: [], left, right,
+    }, toneAudio(patch.tone))
+    const edge = Math.round(rate * 0.002)
+    const print = play(patch, { rate, loop: false })
+    const joined = play(patch, { rate, loop: true, open: true })
+    const closed = play(patch, { rate, loop: true })
+    for (const [ear, raw] of [left, right].entries()) {
+      assert.ok(active(raw.subarray(-edge)))
+      assert.deepEqual(print[ear].subarray(-edge), raw.subarray(-edge))
+      assert.deepEqual(joined[ear].subarray(-edge), raw.subarray(-edge))
+      assert.deepEqual(closed[ear].subarray(0, -edge), raw.subarray(0, -edge))
+      assert.equal(Math.abs(closed[ear].at(-1)), 0)
+    }
+  }
+})
+
 test('Music loop and print use the same strip, patch, sound, mute and bypass', () => {
   const sequence = new StepSequence()
   sequence.clock(240, 2)
@@ -236,7 +259,19 @@ test('Music loop and print use the same strip, patch, sound, mute and bypass', (
   const saved = JSON.stringify(sequence.chain(1))
   const first = signal(false)
   assert.ok(first.every(active))
-  assert.deepEqual(signal(true), first)
+  // The last 2 ms ease to silence only when the strip restarts.
+  const repeating = signal(true)
+  const edge = Math.round(48000 * 0.002)
+  for (const [ear, printed] of first.entries()) {
+    const loop = repeating[ear]
+    assert.deepEqual(loop.subarray(0, -edge), printed.subarray(0, -edge))
+    assert.ok(active(printed.subarray(-edge)))
+    for (let i = 0; i < edge; i++) {
+      const u = i / edge
+      const expected = printed.at(-1 - i) * u * u * (3 - 2 * u)
+      assert.ok(Math.abs(loop.at(-1 - i) - expected) < 1e-7, 'loop fade at frame ' + i)
+    }
+  }
   sequence.editChain(1, { configure: 'onewave', patch: oneWave.presets[1].patch })
   assert.notDeepEqual(signal(false), first)
   sequence.setChain(1, JSON.parse(saved))

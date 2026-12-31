@@ -144,6 +144,10 @@ async function everyFace() {
     const count = () => tab.evaluate(face => window.find(face).filter(el => !el.closest('app-preview')).length, face)
     const inChain = await count()
     assert.ok(inChain > 0, key + ' shows its panel in the chain')
+    if (key === 'strip:AUDIOWARMER') {
+      const falls = await chain.locator('audiowarmer-device .falls').first().boundingBox()
+      assert.ok(falls.height >= 130 && falls.height <= 220, JSON.stringify(falls))
+    }
     if (key === 'px') {
       const editor = chain.locator('midi-step-editor')
       await button(editor, 'Step 16').click()
@@ -713,6 +717,27 @@ async function oneStack(chain) {
   }
 }
 
+async function floatingRoom() {
+  for (const [width, height] of [[640, 320], [780, 360]]) {
+    const { tab, shot } = await open(width, height, true)
+    for (const guest of [false, true]) {
+      if (guest) await tab.evaluate(() => window.waterfallMusic.windows.open(1, '1:px'))
+      const host = tab.locator(guest ? 'desktop-window[data-guest]' : 'desktop-window#desktop-midi')
+      const handle = host.locator('.handle[aria-label^="Move "]').first()
+      await handle.press('ArrowRight')
+      await settle(tab)
+      const bounds = await host.evaluate(el => ({
+        floating: el.hasAttribute('floating'),
+        bottom: el.shadowRoot.querySelector('section.glass').getBoundingClientRect().bottom,
+        dock: window.find('music-dock')[0].getBoundingClientRect().top,
+      }))
+      await shot('landscape-' + width + (guest ? '-px' : '-midi'))
+      assert.ok(bounds.floating && bounds.bottom <= bounds.dock + 1, JSON.stringify({ width, guest, ...bounds }))
+    }
+    await tab.context().close()
+  }
+}
+
 async function smallScreens() {
   for (const [width, height, embedded] of [[360, 780, false], [320, 568, false], [780, 360, false], [820, 1180, false], [900, 720, true]]) {
     const name = width + 'x' + height + (embedded ? ' embedded' : '')
@@ -955,7 +980,7 @@ async function dragAcross() {
 const only = process.env.CHECKS?.split(',')
 let failed = 0
 try {
-  for (const check of [emptyChain, addByHand, pictures, foldOnAdd, everyFace, pxControls, pxStroke, pxTouch, pxLaneWindow, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, roomForDevice, resizing, dragAcross, smallScreens]) {
+  for (const check of [emptyChain, addByHand, pictures, foldOnAdd, everyFace, pxControls, pxStroke, pxTouch, pxLaneWindow, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, roomForDevice, resizing, dragAcross, floatingRoom, smallScreens]) {
     if (only && !only.includes(check.name)) continue
     try {
       await check()

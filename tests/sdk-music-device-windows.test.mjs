@@ -239,7 +239,9 @@ test('an open dropdown drops its desktop minimum width on a phone', async t => {
   project.addAudioTrack()
   await desktop.open('export')
   await settle()
-  const [menu] = deep('music-dropdown', deep('music-export')[0])
+  const [panel] = deep('music-export')
+  deep('summary', panel)[0].click()
+  const [menu] = deep('music-dropdown', panel)
   const [field] = deep('.field', menu)
   field.getBoundingClientRect = () => ({ width: 470, left: 8, top: 20, bottom: 60 })
   field.click()
@@ -787,7 +789,7 @@ test('mapped keys, set_app, list_apps and openInstrument keep working', async t 
     assert.ok(await row(id), id)
   const ids = (await run('list_apps')).map(({ id }) => id)
   assert.equal(new Set(ids).size, ids.length)
-  assert.deepEqual(['constellation-', 'generate-'].map(bank => ids.filter(id => id.startsWith(bank)).length), [66, 32])
+  assert.deepEqual(['constellation-', 'generate-'].map(bank => ids.filter(id => id.startsWith(bank)).length), [67, 32])
   await music.openInstrument('px24')
   assert.deepEqual(uids(), ['1:studio:agate', '1:px'])
 })
@@ -1324,7 +1326,8 @@ test('one stack keeps the audio divider, device title bars and independent windo
   const order = () => [...stack.children].map(el => el.dataset.device ?? 'audio')
   const devices = ['px', 'wf33', 'audio', 'EQ']
   assert.deepEqual(order(), devices)
-  assert.ok(!stack.split && !stack.apart && [...stack.children].every(el => !el.slot))
+  assert.equal(stack.shadowRoot.querySelectorAll('slot').length, 1)
+  assert.ok([...stack.children].every(el => !el.slot))
   for (const row of rows()) {
     assert.equal(row.shadowRoot.querySelectorAll('header.bar button.out').length, 1, 'One breakout per device')
     assert.ok(!row.folded, row.heading)
@@ -1878,49 +1881,56 @@ test('Clear solos and Clear mutes only appear for active switches in Audio Mixer
   assert.deepEqual(shown(), [])
 })
 
-test('Export follows a new song even when it has the same strip number', async t => {
+test('Export takes one bar count and refreshes the duration when the clock changes', async t => {
   const { project, desktop, music, deep, window, settle } = await desk(t)
   project.addAudioTrack()
+  project.sequence.clock(120, 16)
   const before = music.documents.save()
-  project.renameAudio(1, 'Lead')
   await desktop.open('export')
   await settle()
   const [panel] = deep('music-export')
-  const track = () => deep('music-dropdown', panel)[0]
-  const mixed = () => deep('label', panel).filter(el => el.textContent.includes('Include returns and main effects'))
-  assert.equal(mixed().length, 0)
-  const length = () => deep('input[type=number]', panel)[1]
-  const whole = length().value
-  deep('.field', track())[0].click()
+  const bars = () => deep('input[type=number]', panel)[0]
+  const duration = () => deep('output', panel)[0].textContent
+  assert.equal(deep('input[type=number]', panel).length, 1)
+  assert.equal(deep('music-dropdown', panel).some(m => m.label === 'Track'), false)
+  const initial = bars().value
+  for (const [value, valid] of [['', false], ['0', false], ['1.5', false], ['301', false], ['17', true]]) {
+    bars().value = value
+    bars().dispatchEvent(new window.Event('input'))
+    await settle()
+    assert.equal(bars().checkValidity(), valid, value)
+    assert.equal(deep('music-key.export', panel)[0].disabled, !valid, value)
+  }
+  assert.equal(duration(), '34.00 s')
+  project.sequence.clock(60, 16)
   await settle()
-  deep('[role=option]', track())[2].click()
-  length().value = '17'
-  length().dispatchEvent(new window.Event('change'))
-  await settle()
-  assert.equal(track().value, project.tracks.audio[0])
-  assert.equal(length().value, '17')
-  assert.equal(mixed().length, 1)
+  assert.equal(duration(), '68.00 s')
   music.documents.load(before)
   await settle()
-  assert.deepEqual([track().value, length().value], ['main', whole])
-  assert.equal(mixed().length, 0)
+  assert.equal(bars().value, initial)
 })
 
-test('Export forgets a removed strip even if its number is immediately reused', async t => {
+test('Export offers only WAV and MIDI files and forgets a removed MIDI source', async t => {
   const { project, desktop, deep, settle } = await desk(t)
-  const bus = project.addAudioTrack()
+  project.addAudioTrack()
   await desktop.open('export')
   await settle()
-  const [track] = deep('music-dropdown', deep('music-export')[0])
-  deep('.field', track)[0].click()
+  const [panel] = deep('music-export')
+  const file = () => deep('music-dropdown', panel).find(el => el.label === 'File')
+  deep('summary', panel)[0].click()
+  deep('.field', file())[0].click()
   await settle()
-  deep('[role=option]', track)[2].click()
+  const items = deep('[role=option]', file())
+  assert.deepEqual(items.map(el => el.dataset.id), ['wav', 'midi1'])
+  items[1].click()
   await settle()
-  assert.equal(track.value, bus)
-  project.removeAudioTrack(bus)
-  assert.equal(project.addAudioTrack(), bus)
+  assert.equal(file().value, 'midi1')
+  assert.equal(deep('input[type=number]', panel).length, 0)
+  project.removeMidiTrack(1)
+  assert.equal(project.addMidiTrack(), 1)
   await settle()
-  assert.equal(track.value, 'main')
+  assert.equal(file().value, 'wav')
+  assert.equal(deep('input[type=number]', panel).length, 1)
 })
 
 test('a song load retires the previous song’s device windows and folds', async t => {
@@ -2167,7 +2177,7 @@ test('Modulation exposes both PX lanes without starting or rebuilding the patter
   const [device] = deep('rack-device', guest)
   const [face] = deep('px24-studio', guest)
   const [matrix] = deep('.matrix', face)
-  const [velocity] = deep('step-values[label=Velocity]', face)
+  let [velocity] = deep('step-values[label=Velocity]', face)
   assert.ok(device.hasAttribute('data-used-only') && matrix.hasAttribute('data-rest'))
   assert.equal(deep('step-values', matrix).length, 2)
   const buttons = deep('button[aria-label^="Modulation ·"]', guest)
@@ -2181,10 +2191,14 @@ test('Modulation exposes both PX lanes without starting or rebuilding the patter
 
   // Paint the last step of the lower row, then cross the boundary without
   // modifying the corresponding step in the first row.
-  const bars = velocity.shadowRoot.querySelector('.bars')
-  bars.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 128, bottom: 128 })
-  bars.firstElementChild.getBoundingClientRect = () => ({ width: 50, height: 64 })
-  bars.setPointerCapture = () => {}
+  let bars
+  const measure = () => {
+    bars = velocity.shadowRoot.querySelector('.bars')
+    bars.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 128, bottom: 128 })
+    bars.firstElementChild.getBoundingClientRect = () => ({ width: 50, height: 64 })
+    bars.setPointerCapture = () => {}
+  }
+  measure()
   const paint = (type, clientY) => bars.dispatchEvent(Object.assign(
     new window.MouseEvent(type, { clientX: 375, clientY }), { isPrimary: true, pointerId: 1 },
   ))
@@ -2197,7 +2211,12 @@ test('Modulation exposes both PX lanes without starting or rebuilding the patter
   // Blank space after a short second row is not another way to hit its last step.
   sequence.clock(120, 12)
   await settle()
+  // Another length is another strip, so that a held stroke ends with the old one.
+  const old = velocity
+  ;[velocity] = deep('step-values[label=Velocity]', face)
+  assert.notEqual(velocity, old)
   assert.equal(velocity.values.length, 12)
+  measure()
   let selected
   velocity.addEventListener('step-select', e => { selected = e.detail })
   paint('pointerdown', 96)

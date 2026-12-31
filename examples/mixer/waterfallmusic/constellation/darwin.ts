@@ -1,3 +1,4 @@
+import { voicePool, type Voice } from '@waterfallmusic/sdk/constellation/voices'
 import { addPitchedSample, held, heldNames } from '@waterfallmusic/sdk/constellation/legowelt'
 import {
   breed as cross,
@@ -377,19 +378,12 @@ function render(ctx: BaseAudioContext, p: Patch, hz: number, color: number, seco
   return buffer
 }
 
-type Voice = {
-  end: number
-  release: (at: number) => void
-  close: () => void
-}
-
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
-  const live = new Set<Voice>()
+  const pool = voicePool<Voice>(ctx, 16)
   const cache = new Map<string, AudioBuffer>()
   const bus = ctx.createWaveShaper()
   bus.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh((i - 1024) / 1024))
   bus.connect(output)
-  let active: Voice[] = []
   let closed = false
 
   function strike(p: Patch, frame: Frame, pitch: number, velocity: number) {
@@ -402,8 +396,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     const seconds = (p.decay! * (0.5 + 0.5 * contour)) / 1000
     const attack = Math.min(seconds * 0.25, 0.002 + 0.145 * contour ** 3)
     const end = start + seconds
-    active = active.filter(voice => voice.end > start)
-    if (active.length === 16) active.shift()!.release(start)
+    pool.room(start)
 
     // Include only synthesis inputs. Vowel filters, velocity, clock and
     // envelope are applied outside the cache, separately for each attack.
@@ -444,29 +437,39 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     envelope.gain.exponentialRampToValueAtTime(level * 0.001, end - 0.004)
     envelope.gain.linearRampToValueAtTime(0, end)
 
+    const naturalEnd = start + buffer.duration
+    let cut = 0
     const voice: Voice = {
+      at: start,
       end,
-      release(at) {
+      yield(at) {
+        cut = at
         const stop = Math.min(end, at + 0.005)
         steal.gain.setValueAtTime(1, at)
         steal.gain.linearRampToValueAtTime(0, stop)
         player.stop(stop)
       },
+      resume() {
+        steal.gain.cancelScheduledValues(cut)
+        player.stop(naturalEnd)
+      },
       close() {
         player.onended = null
-        if (closed) player.stop()
-        for (const node of [player, ...filters, envelope, steal]) node.disconnect()
-        live.delete(voice)
-        if (!closed) active = active.filter(v => v !== voice)
+        player.stop()
+        dispose()
       },
     }
-    live.add(voice)
-    active.push(voice)
-    player.onended = voice.close
+    function dispose() {
+      for (const node of [player, ...filters, envelope, steal]) node.disconnect()
+      pool.remove(voice)
+    }
+    pool.add(voice)
+    player.onended = dispose
     player.start(start)
   }
 
   return {
+    recall: pool.recall,
     update() {
       // Host attacks sample current settings. Voices already ringing retain their snapshot.
     },
@@ -482,8 +485,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       if (closed) return
       closed = true
       bus.disconnect()
-      for (const voice of live) voice.close()
-      active = []
+      pool.close()
       cache.clear()
     },
   }

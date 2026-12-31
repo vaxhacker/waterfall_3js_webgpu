@@ -38,7 +38,8 @@ function pack(p: Patch, score: Score) {
   })
   // Reject the whole permutation if any moved length would no longer fit.
   // Shortening just one note would lose one of the values being traded.
-  const blocked = moved.some(h => h.at < 0 || h.at >= score.length || h.at + h.length > score.length)
+  const until = score.until ?? score.length
+  const blocked = moved.some(h => h.at < 0 || h.at >= score.length || h.at + h.length > until + 1e-9)
   const result = blocked ? notes.map(h => ({ ...h })) : moved
   return {
     notes: result,

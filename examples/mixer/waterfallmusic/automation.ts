@@ -324,6 +324,7 @@ export function musicCommands(
         bar: integer(1, 16),
         shift: integer(0, 16),
         delayMs: integer(0, 499),
+        releaseVelocity: integer(-1, 127),
         time: integer(1, 31),
       },
       ['track', 'step'],

@@ -128,6 +128,8 @@ test('bars that go on past the end of the song take its start from Play', () => 
   const live = barsOf(make())
   agree(live, fileOf(make(), 3, 2), 3, 'bars 4 and 1')
   agree(live, fileOf(make(), 2, 4), 2, 'four bars from bar 3')
+  // Three bars do not fit into the song a whole number of times.
+  agree(live, fileOf(make(), 2, 3), 2, 'three bars from bar 3')
 })
 
 test('two chosen bars with the same notes keep the sound of each', () => {

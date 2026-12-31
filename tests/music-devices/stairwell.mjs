@@ -171,3 +171,22 @@ for (let pass = 0; pass < 65; pass++) {
 	assert.deepEqual(run(patch, data, length, 30), run(patch, data, length, 300));
 }
 console.log(d.title, "passed 65 seeded edge and replay cases");
+
+// An arpeggio restarts on every attack and release. At capacity the late
+// strikes still play and an extra Block pulse never has half a chord.
+for (const size of [8, 12]) {
+	const sustained = Array.from({ length: size }, (_, i) => hit(48 + i, 0, 16));
+	const strikes = Array.from({ length: 32 }, (_, i) => hit(72, i / 2, 0.25));
+	const out = run({ style: 15, steps: 0, rate: 11 }, [...sustained, ...strikes], 16);
+	assert.deepEqual(
+		out.filter((h) => h.note === 72).map((h) => h.at),
+		strikes.map((h) => h.at),
+	);
+	for (const at of new Set(out.map((n) => n.at))) {
+		const chord = out.filter((h) => h.at === at && h.note < 72);
+		assert.ok(chord.length === 0 || chord.length === size);
+	}
+}
+const largeChord = Array.from({ length: 88 }, (_, i) => hit(21 + i, 0, 24));
+const blocks = run({ style: 15, steps: 0, rate: 11 }, largeChord, 24);
+assert.equal(blocks.filter((h) => h.at === 20).length, 88);

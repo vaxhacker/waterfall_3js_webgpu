@@ -353,7 +353,7 @@ function parameters(lib: LoopLibrary) {
     main('decay', 'Decay', 12),
     main('release', 'Release', 4),
     main('smooth', 'Edge fade', 3, 20, 0, 'ms'),
-    option('trigger', 'Scene keys', ['Off', 'Latch', 'Gate', 'Retrigger']),
+    option('trigger', 'Scene keys', ['Off', 'Latch', 'Gate', 'Retrigger', 'Exact gate']),
     option('octave', 'First key', ['C1', 'C2', 'C3', 'C4', 'C5'], 2),
     ...fxNames.map((name, i) => main('send' + i, name, [74, 66, 43, 37, 44, 63][i]!)),
     main('blend', 'Gesture mix', 73),
@@ -406,14 +406,25 @@ export function createDeck(library: LoopLibrary): Device {
               },
       }
     }),
-    continuous: p => p.trigger !== 2,
+    continuous: p => !gated(p),
     render: (p, frame) => render(library, p, frame),
     face: state => panel(library, state),
   }
 }
 
-// Scene triggers and automatic changes are sampled on the host sixteenth grid.
-function locate(p: Patch, step: number, notes: readonly Hit[]) {
+const gated = (p: Patch) => p.trigger === 2 || p.trigger === 4
+// Keep existing Gate patches snapped to the sixteenth. If the next
+// boundary is outside the score, play the remaining fraction in place.
+function sceneKeys(p: Patch, s: Face | AudioFrame) {
+  if (p.trigger !== 2) return s.notes
+  return s.notes.map(hit => {
+    const at = Math.ceil(hit.at)
+    return at < s.length ? { ...hit, at, length: Math.max(1, Math.ceil(hit.length)) } : hit
+  })
+}
+function locate(p: Patch, tick: number, notes: readonly Hit[]) {
+  const step = Math.floor(tick)
+  const now = gated(p) ? tick : step
   let scene = p.scene!,
     offset = 0
   if (p.song) {
@@ -424,13 +435,13 @@ function locate(p: Patch, step: number, notes: readonly Hit[]) {
     const key = 24 + p.octave! * 12
     let last = -1
     for (const n of notes) {
-      if (n.note < key || n.note >= key + 8 || n.at > step || n.at < last || n.velocity <= 0) continue
-      if (p.trigger === 2 && Math.ceil(n.at) + Math.max(1, Math.ceil(n.length)) <= step) continue
+      if (n.note < key || n.note >= key + 8 || n.at > now || n.at < last || n.velocity <= 0) continue
+      if (gated(p) && n.at + n.length <= now) continue
       scene = n.note - key
       last = n.at
       if (p.trigger === 3) offset = Math.ceil(n.at)
     }
-    if (p.trigger === 2 && last < 0) return null
+    if (gated(p) && last < 0) return null
   }
   return { scene, step: step - offset }
 }
@@ -502,6 +513,41 @@ function applyGesture(
   }
 }
 
+// Walk only key edges and sixteenth boundaries. The latest held key
+// has priority. When released, a still-held earlier scene takes over.
+function* windows(p: Patch, f: AudioFrame) {
+  if (!gated(p)) {
+    for (let at = 0; at < f.length; at++) {
+      const event = locate(p, at, f.notes)!
+      yield { ...event, at, until: at + 1 }
+    }
+    return
+  }
+  const key = 24 + p.octave! * 12
+  const notes = sceneKeys(p, f)
+    .filter(n => n.note >= key && n.note < key + 8 && n.velocity > 0 && n.length > 0)
+    .sort((a, b) => a.at - b.at)
+  const held: Hit[] = []
+  let index = 0
+  for (let at = 0; at < f.length; ) {
+    while (index < notes.length && notes[index]!.at <= at) held.push(notes[index++]!)
+    let hit = held.at(-1)
+    while (hit && hit.at + hit.length <= at) {
+      held.pop()
+      hit = held.at(-1)
+    }
+    const next = notes[index]?.at ?? f.length
+    if (!hit) {
+      at = next
+      continue
+    }
+    const step = Math.floor(at)
+    const until = Math.min(step + 1, next, hit.at + hit.length, f.length)
+    yield { scene: hit.note - key, step, at, until }
+    at = until
+  }
+}
+
 // A lane's read head is a function of score time, including all closed gates.
 // External pads keep their pad identity when the sampler is rearranged.
 function render(library: LoopLibrary, p: Patch, f: AudioFrame) {
@@ -516,12 +562,12 @@ function render(library: LoopLibrary, p: Patch, f: AudioFrame) {
     tmp = new Float32Array(size)
   const scenes = new Map<number, Patch>(),
     pool = new Map<number, Source>()
-  for (let step = 0; step < f.length; step++) {
-    const index = Math.round(samples * step)
-    const n = Math.min(outputLength, Math.round(samples * (step + 1))) - index
-    if (n <= 0) break
-    const event = locate(p, step, f.notes)
-    if (!event) continue
+  for (const event of windows(p, f)) {
+    const index = Math.round(samples * event.at)
+    if (index >= outputLength) break
+    const skip = index - Math.round(samples * Math.floor(event.at))
+    const n = Math.min(outputLength, Math.round(samples * event.until)) - index
+    if (n <= 0) continue
     const s = scenes.get(event.scene) ?? recall(library, p, event.scene)
     scenes.set(event.scene, s)
     const at = event.step % s.length!
@@ -553,7 +599,7 @@ function render(library: LoopLibrary, p: Patch, f: AudioFrame) {
       const coupled = s['pitch' + lane]
       const delta = coupled ? (speed * stride) / samples : file.rate / rate
       // In Slices mode the source can run out before the host step ends.
-      const audible = coupled ? n : Math.min(n, Math.ceil((stride * speed) / delta))
+      const audible = coupled ? n : Math.min(n, Math.ceil((stride * speed) / delta) - skip)
       const reverse = s['reverse' + lane]
       const level = s['level' + lane]! / 100
       const pan = s['pan' + lane]! / 100
@@ -575,7 +621,7 @@ function render(library: LoopLibrary, p: Patch, f: AudioFrame) {
         lowR = 0,
         bandR = 0
       for (let i = 0; i < audible; i++) {
-        const pos = (start + i * delta) % limit
+        const pos = (start + (skip + i) * delta) % limit
         const point = reverse ? limit - 1 - pos : pos
         const j = Math.floor(point)
         const first = j < 0 ? limit - 1 : j,
@@ -719,7 +765,7 @@ function panel(lib: LoopLibrary, state: Face) {
     change(next, expected)
   }
   const lane = p.lane!
-  const active = tick < 0 ? null : locate(p, Math.floor(tick), state.notes)
+  const active = tick < 0 ? null : locate(p, tick, sceneKeys(p, state))
   const currentScene = active ? recall(lib, p, active.scene) : p
   const column = active ? active.step % currentScene.length! : -1
   const selectedTrack = position(currentScene, 'track', active?.step ?? -1)

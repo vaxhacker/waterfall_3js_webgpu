@@ -242,9 +242,12 @@ export async function musicTimingChecks(page) {
       await t.play()
       if(!t.playing)throw Error(t.error||'No playback clock')
       if(p.chain.mode!=='Mix')throw Error('The sidechain does not follow the mix')
+      const ctx=p.audio.context
+      const before=ctx.currentTime
       const old=t.position
       s.clock(240)
-      curves.push([old,t.position])
+      const cue=t.position
+      curves.push([old,cue,ctx.currentTime-before])
       if (p.chain.mode!=='Mix')throw Error('Tempo edit lost the mixer tap')
       t.stop()
     }
@@ -274,7 +277,10 @@ export async function musicTimingChecks(page) {
     p.sampler.clear(1)
     return {curves,open,gated}
   })
-  for(const [old,cue] of proof.curves)assert.ok(Math.abs(cue-old/2)<.03,JSON.stringify(proof))
+  // The song keeps its beat. It also plays on while the new notes are computed, for as
+  // many seconds as that takes, which the audio clock tells.
+  for(const [old,cue,passed] of proof.curves)
+    assert.ok(cue-old/2>-.03&&cue-old/2<passed+.03,JSON.stringify(proof))
   assert.ok(proof.open>=80 && proof.open<2405,'The sampler starts at '+proof.open)
   assert.equal(proof.gated,proof.open,'Instrument gate muted the sampler')
   console.log('Passed running tempo, loop, Mix input continuity and independent sampler tests')

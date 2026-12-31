@@ -171,7 +171,7 @@ function choice(state: Face, key: string, label: string, options: string[]) {
   const { patch: p, change, tick } = state
   return choiceMenu(html, { label, style: select, choices: options }, p[key]!, n => {
     const edit = { [key]: n }
-    change(key === 'wave' || key === 'scan' ? retime(p, tick, edit) : edit)
+    change(key === 'wave' || key === 'scan' || key === 'interval' ? retime(p, tick, edit) : edit)
   })
 }
 

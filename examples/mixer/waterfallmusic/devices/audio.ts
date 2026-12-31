@@ -30,7 +30,22 @@ export interface RenderedPart {
 const rate = 48000
 /** Room for the dry sound of a few long cycles, in bytes for each project. */
 const roomForRenders = 64 * 1024 * 1024
-type Render = { key: string; passes: Stereo[]; bytes: number }
+type Render = { key: string; passes: Stereo[]; bytes: number; pads?: number }
+const padBanks = new WeakMap<readonly Source[], number>()
+let nextBank = 0
+/** Only loaded pads override the bundled recordings. Keep all 16 stable IDs.
+ * The immutable bank changes when a pad is replaced, trimmed or cleared. */
+function linkedPads(song: MusicProject, fallback: readonly Source[]) {
+  const bank = song.rackPadSources
+  if (!bank?.length) return
+  let version = padBanks.get(bank)
+  if (version === undefined) {
+    version = ++nextBank
+    padBanks.set(bank, version)
+  }
+  const sources = fallback.map(original => bank.find(x => x.id === original.id) ?? original)
+  return { sources, version }
+}
 let rackSounds: readonly Source[] | undefined
 const renders = new WeakMap<MusicProject, Map<string, Render>>()
 
@@ -283,9 +298,11 @@ function songOf<T extends Score>(score: T): T {
 }
 /** Render bars that a file repeats at their place in the song, so that all that moves in
  * a device is where Play has it. The device plays the whole song and the bars are cut out
- * of that. The file knows no other bars, so the chosen ones fill the rest of the song too,
- * as they do when the file repeats. A device that runs on has played the song `rounds`
- * times by then, and has a `seam` in seconds. An effect without one starts from rest.
+ * of that. The file repeats nothing but the chosen bars, so before and after their own place
+ * they follow one another too, without a gap. A long delay then returns what the file has at
+ * that time. Only what a device `keeps` from the start of the song has them where Play does.
+ * A device that runs on has played the song `rounds` times by then, and has a `seam` in
+ * seconds. An effect without one starts from rest.
  * A file begins with the pass that repeats, so nobody hears the `heard` ones. They are
  * there for the devices that come after this one. */
 function renderBars(
@@ -306,54 +323,74 @@ function renderBars(
   const place = rounds * cycle + first
   const total = rounds * cycle + turn
   const size = frameAt(total)
-  const run = { left: new Float32Array(size), right: new Float32Array(size) }
-  const notes: Hit[] = []
-  const controls: Control[] = []
-  /** Lay the chosen bars down at a bar of the run, without what comes before `from`. */
-  const lay = (at: number, from: number) => {
-    const start = Math.max(0, at, from)
-    for (const side of ['left', 'right'] as const) {
-      const sound = frame[side].subarray(frameAt(start) - frameAt(at), size - frameAt(at))
-      if (start < total) run[side].set(sound, frameAt(start))
-    }
-    const moved = <T extends { at: number }>(events: readonly T[]) =>
-      events
-        .map(e => ({ ...e, at: e.at + at * bar }))
-        .filter(e => e.at >= start * bar - 1e-9 && e.at < total * bar - 1e-9)
-    notes.push(...moved(frame.notes))
-    controls.push(...moved(frame.controls))
-  }
-  // Every song has them at the same place. Count back from there to fill the gap before.
-  for (let own = place - Math.ceil(place / turn) * turn; own <= place + turn; own += turn) {
-    const gap = own - turn + bars
-    for (let at = own - Math.ceil((own - gap) / bars) * bars; at < own; at += bars) lay(at, gap)
-    lay(own, own)
-  }
   const starts = Array.from({ length: total / cycle }, (_, i) => frameAt(i * cycle))
-  d.render!(patch, {
-    ...rest,
-    ...{ rate, tempo, ...run, notes, controls, length: total * bar, bars: total },
-    part: { first: 0, cycle },
-    ...(seam !== undefined && { open: true, starts, heard: heard.length }),
-  })
-  const cut = (from: number, to = size) => ({
-    left: run.left.subarray(from, to),
-    right: run.right.subarray(from, to),
+  // Frost Mill counts a part of its pass. That is one song, or the whole run from rest.
+  const pass = { ...frame, length: (seam === undefined ? total : cycle) * bar }
+  const recorded = Math.ceil((d.keeps?.(patch, pass) ?? 0) / bar - 1e-9)
+  /** Play all songs with the chosen bars one after another, so that one round of them begins
+   * at the bar `from`. The file takes the sound from the bar `used` on. */
+  const play = (from: number, used: number): Stereo => {
+    const run = { left: new Float32Array(size), right: new Float32Array(size) }
+    const notes: Hit[] = []
+    const controls: Control[] = []
+    /** Lay the chosen bars down at a bar of the run, as far as they lie between two others. */
+    const lay = (at: number, after: number, before: number) => {
+      const start = Math.max(0, at, after)
+      if (start >= before) return
+      for (const side of ['left', 'right'] as const) {
+        const sound = frame[side].subarray(frameAt(start) - frameAt(at), frameAt(before) - frameAt(at))
+        run[side].set(sound, frameAt(start))
+      }
+      const moved = <T extends { at: number }>(events: readonly T[]) =>
+        events
+          .map(e => ({ ...e, at: e.at + at * bar }))
+          .filter(e => e.at >= start * bar - 1e-9 && e.at < before * bar - 1e-9)
+      notes.push(...moved(frame.notes))
+      controls.push(...moved(frame.controls))
+    }
+    // A recording that is still going on hears the bars right before.
+    const kept = recorded > used ? 0 : recorded
+    for (let own = first - cycle; own < kept; own += cycle) {
+      const next = own + cycle
+      const gap = Math.min(own + bars, next)
+      lay(own, 0, Math.min(gap, kept))
+      // The file has no other bars, so its own lead up to its place in the next song.
+      for (let at = next - Math.ceil((next - gap) / bars) * bars; at < next; at += bars)
+        lay(at, gap, Math.min(next, kept))
+    }
+    for (let at = from - Math.ceil(from / bars) * bars; at < total; at += bars) lay(at, kept, total)
+    d.render!(patch, {
+      ...rest,
+      ...{ rate, tempo, ...run, notes, controls, length: total * bar, bars: total },
+      part: { first: 0, cycle },
+      ...(seam !== undefined && { open: true, starts, heard: heard.length }),
+    })
+    return run
+  }
+  const cut = ({ left, right }: Stereo, from: number, to = size): Stereo => ({
+    left: left.subarray(from, to),
+    right: right.subarray(from, to),
   })
   const count = Math.round((seam ?? 0) * rate)
   const back = frameAt(rounds * cycle)
-  const song = cut(back)
+  const start = frameAt(place)
+  const run = play(place, place)
+  // A copy, as another start can take the place of its own.
+  const song = { left: run.left.slice(back), right: run.right.slice(back) }
   // Bars that go on past the end of the song need the way back to its start.
   if (first + bars > turn) {
+    // There the file has the bars that follow the ones at the end. When its length does not
+    // divide the song, the run has others at that place, so play it once more.
+    const next = turn % bars ? play(place - turn, rounds * cycle) : run
+    for (const side of ['left', 'right'] as const) song[side].set(next[side].subarray(back, start))
     if (seam === undefined) for (const side of [song.left, song.right]) settle(side)
-    else blendSeam(cut(0, back), song, count)
+    else blendSeam(cut(next, 0, back), song, count)
   }
-  const start = frameAt(place)
   for (const side of ['left', 'right'] as const)
     for (let i = 0; i < frame[side].length; i++)
       frame[side][i] = song[side][(start - back + i) % song[side].length]!
   // What came right before the chosen bars leads into them.
-  if (seam !== undefined) blendSeam(cut(0, start), frame, count)
+  if (seam !== undefined) blendSeam(cut(run, 0, start), frame, count)
   for (const sound of heard)
     for (const side of ['left', 'right'] as const)
       sound[side].set(frame[side].subarray(0, sound[side].length))
@@ -581,6 +618,8 @@ function renderChannel(
   const placed = midiPan(part.pan)
   const moved = part.pan !== 64
   rackSounds ??= Object.freeze(Array.from({ length: 16 }, (_, i) => recording(i + 1)))
+  const linked = chain.samplerPads?.length ? linkedPads(song, rackSounds) : undefined
+  const bankOf = (id: string) => (linked && chain.samplerPads?.includes(id) ? linked : undefined)
   const length = Math.ceil(rate * seconds)
   // A channel that repeats within the cycle runs on there in an export too.
   const cyclic = loop || rounds > 1
@@ -673,9 +712,10 @@ function renderChannel(
   const runOn = (d: Device, params: Patch, passes: readonly Stereo[], seam: number, since = 0) => {
     const own = takes.length - 1
     const first = passes.length - 2
-    const earlier = pressed.slice(0, own).map((lap, i) => ({ ...lap, ...passes[i]! }))
+    const sources = bankOf(d.id)?.sources ?? frame.sources
+    const earlier = pressed.slice(0, own).map((lap, i) => ({ ...lap, sources, ...passes[i]! }))
     const again = passes.slice(own, first)
-    const repeats = { ...frame, ...passes[first + 1]! }
+    const repeats = { ...frame, sources, ...passes[first + 1]! }
     renderOn(d, params, repeats, passes[first]!, seam, earlier, again, since)
   }
   // The buses whose sound now runs on from the first pass into the next.
@@ -718,7 +758,8 @@ function renderChannel(
     const slot = channel + '/' + id + (lap && !lap.last ? '/' + lap.index : '')
     const key = JSON.stringify([heard(d, params), scores, frame.root, cyclic, ends])
     let dry = cache.get(slot)
-    if (dry?.key !== key) {
+    const bank = bankOf(id)
+    if (dry?.key !== key || dry.pads !== bank?.version) {
       const blank = (size: number): Stereo => ({
         left: new Float32Array(size),
         right: new Float32Array(size),
@@ -734,7 +775,12 @@ function renderChannel(
           if (i && scores[i] === scores[i - 1]) return undefined
           const pass = blank(length)
           const opening = both ? blank(length) : undefined
-          renderPass(d, params, { ...lap, ...pass, ...(opening && { opening }) })
+          renderPass(d, params, {
+            ...lap,
+            sources: bank?.sources ?? lap.sources,
+            ...pass,
+            ...(opening && { opening }),
+          })
           // Only a device that rings carries its tail past the seam. Others stop there.
           if (ends && !opening) for (const side of [pass.left, pass.right]) settle(side)
           return { pass, opening }
@@ -744,7 +790,7 @@ function renderChannel(
         if (several || both) passes.push(played.at(-1)!.pass)
       }
       const bytes = passes.reduce((sum, pass) => sum + pass.left.byteLength + pass.right.byteLength, 0)
-      dry = { key, passes, bytes }
+      dry = { key, passes, bytes, ...(bank && { pads: bank.version }) }
       remember(cache, slot, dry)
     }
     for (const [n, { left, right }] of signal('Synth').passes.entries()) {

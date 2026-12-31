@@ -28,6 +28,7 @@ const initial: Patch = {
   spread: -0.82,
   trim: 2,
   tone: 0,
+  stereo: 0,
   frequency: 330,
   pilot: 0,
   ...crew([1, 0.5, 1.5, 2], [0.22, 0.13, 0.38, 0.21], [0.24, 0.2, 0.16, 0.13], [2, 1, 8, 4]),
@@ -55,6 +56,7 @@ const dials: Dial[] = [
   dial('spread', 'Stereo spread', -1, 1, 0.01),
   dial('trim', 'Output', -76, 18, 0.5, ' dB'),
   dial('frequency', 'Test frequency', 0, 2000, 1, ' Hz'),
+  { ...dial('stereo', 'Strip input', 0, 1, 1), choices: ['Mono blend', 'Stereo pairs'] },
   { ...dial('tone', 'Input', 0, 1, 1, '', true), choices: ['Strip', 'Internal tone'] },
   dial('pilot', 'Selected pilot', 0, 3, 1, '', true),
   ...pilots.flatMap(i => [
@@ -92,6 +94,7 @@ export function flight(p: Patch) {
     dropout: p.dropout!,
     tone: p.tone!,
     hz: p.frequency!,
+    stereo: !p.tone && !!p.stereo,
   }
 }
 type Flight = ReturnType<typeof flight>
@@ -128,8 +131,10 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
   const leftOut = output(sampleRate),
     rightOut = output(sampleRate)
   const ring = new Float32Array(131072)
+  const other = new Float32Array(ring.length)
   const mask = ring.length - 1
-  const readers = Array.from({ length: 4 }, () => ({
+  const readers = Array.from({ length: 4 }, (_, i) => ({
+    history: i < 2 ? ring : other,
     saved: new Float32Array(44100),
     ended: true,
     length: 0,
@@ -159,11 +164,12 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
   }
 
   function set(next: Flight) {
-    if (plan && (plan.bend !== next.bend || plan.tone !== next.tone) && position) {
+    const reset = !plan || plan.bend !== next.bend || plan.tone !== next.tone || plan.stereo !== next.stereo
+    if (plan && reset && position) {
       leftOut.switchMode()
       rightOut.switchMode()
     }
-    if (!plan || !position || plan.tone !== next.tone || plan.bend !== next.bend) {
+    if (reset || !position) {
       // Wait for fresh history when switching sources, including on infinite repeat.
       position = phase = 0
       previous.fill(0)
@@ -184,7 +190,7 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
   // an already bent waveform. An empty capture may always be replaced.
   function capture(r: (typeof readers)[number]) {
     for (let k = 0; k < r.length; k++) {
-      const x = ring[(r.origin + k) & mask]!
+      const x = r.history[(r.origin + k) & mask]!
       r.saved[k] = x
       r.peak = Math.max(r.peak, Math.abs(x))
     }
@@ -206,7 +212,12 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
   }
 
   const fadeStep = 1 / Math.round(sampleRate * 0.004)
-  function process(input: Float32Array | undefined, left: Float32Array, right: Float32Array) {
+  function process(
+    input: Float32Array | undefined,
+    left: Float32Array,
+    right: Float32Array,
+    second?: Float32Array,
+  ) {
     const p = plan
     if (!p) {
       left.fill(0)
@@ -220,7 +231,13 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
         phase += p.hz / sampleRate
         if (phase >= 1) phase -= 1
       }
-      ring[position & mask] = Number.isFinite(sample) ? Math.max(-1, Math.min(1, sample)) : 0
+      // A mono strip feeds all four readers. Stereo pairs keep opposite
+      // channels independent, including equal and opposite waveforms.
+      const bIn = p.tone ? sample : (second?.[n] ?? sample)
+      if (!p.stereo) sample = (sample + bIn) * 0.5
+      const first = Number.isFinite(sample) ? Math.max(-1, Math.min(1, sample)) : 0
+      ring[position & mask] = first
+      other[position & mask] = p.stereo ? (Number.isFinite(bIn) ? Math.max(-1, Math.min(1, bIn)) : 0) : first
       let a = 0,
         b = 0
       for (let i = 0; i < 4; i++) {
@@ -322,7 +339,7 @@ registerProcessor('wf-fourotters', class extends AudioWorkletProcessor {
   }
   process(inputs, outputs) {
     if (!this.active) return false
-    this.dsp.process(inputs[0][0], outputs[0][0], outputs[0][1])
+    this.dsp.process(inputs[0][0], outputs[0][0], outputs[0][1], inputs[0][1])
     return true
   }
 })
@@ -331,21 +348,29 @@ const install = audioModule(otterSource)
 
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const input = ctx.createGain()
-  input.channelCount = 1
+  input.channelCount = 2
   input.channelCountMode = 'explicit'
   let closed = false
+  let passing = false
   let current: Patch = { ...initial }
   let node: AudioWorkletNode | ScriptProcessorNode | undefined
   let send: ((next: Flight) => void) | undefined
+  // The internal tone takes the place of the input. At 0 Hz it is silent.
+  const heading = () => ({ ...flight(current), ...(passing && { hz: 0 }) })
 
   function offline() {
     if (closed) return
-    const processor = ctx.createScriptProcessor(512, 1, 2)
+    const processor = ctx.createScriptProcessor(512, 2, 2)
     const engine = otterEngine(ctx.sampleRate)
-    engine.set(flight(current))
+    engine.set(heading())
     send = engine.set
     processor.onaudioprocess = ({ inputBuffer: src, outputBuffer: out }) =>
-      engine.process(src.getChannelData(0), out.getChannelData(0), out.getChannelData(1))
+      engine.process(
+        src.getChannelData(0),
+        out.getChannelData(0),
+        out.getChannelData(1),
+        src.numberOfChannels > 1 ? src.getChannelData(1) : undefined,
+      )
     node = processor
     input.connect(processor).connect(output)
   }
@@ -357,7 +382,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       if (closed) return
       const processor = new AudioWorkletNode(ctx, 'wf-fourotters', {
         outputChannelCount: [2],
-        processorOptions: flight(current),
+        processorOptions: heading(),
       })
       send = next => processor.port.postMessage(next)
       node = processor
@@ -369,7 +394,11 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     update(p) {
       if (closed || dials.every(d => current[d.key] === p[d.key])) return
       current = { ...p }
-      send?.(flight(current))
+      send?.(heading())
+    },
+    passOnly() {
+      passing = true
+      send?.(heading())
     },
     pulse() {
       /* Grain lengths follow the input sample clock. */
@@ -390,15 +419,16 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 }
 
 export const device: Module = {
-  tone: ['tone', 'frequency', 'bend', 'grain', 'fade', 'spread', 'trim'],
+  tone: ['tone', 'stereo', 'frequency', 'bend', 'grain', 'fade', 'spread', 'trim'],
   id: 'fourotters',
-  active: (key, p) => key !== 'frequency' || !!p.tone,
+  active: (key, p) => (key === 'stereo' ? !p.tone : key !== 'frequency' || !!p.tone),
   kind: 'effect',
+  playsAlone: true,
   bufferFrames: 512,
   patterns: true,
   title: 'Otter Space',
   accent: '#80f6df',
-  help: 'Pick a pilot to edit its grain stream. Light a socket to let the row pilot bend the column pilot’s speed. A muted pilot can still send FM.',
+  help: 'Stereo pairs send left to pilots 1–2 and right to 3–4. Pick a pilot to edit its grain stream. Light a socket to let the row pilot bend the column pilot’s speed. A muted pilot can still send FM.',
   dials,
   create,
   presets: [

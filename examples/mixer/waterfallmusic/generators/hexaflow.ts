@@ -409,5 +409,10 @@ export const generator: Generator = {
     { name: 'Glancing bells', patch: bells },
   ],
   generate,
+  keys: (p, length, keys) => {
+    const chord = { ...p }
+    for (const i of tracks) chord[`note${i}`] = keys[i % keys.length]!
+    return generate(chord, length)
+  },
   face,
 }

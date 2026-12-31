@@ -1,5 +1,7 @@
 import type { Control, Device, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
+import { controlLimit, inputNotes, noteLimit } from '@waterfallmusic/sdk/devices/types'
+
 const axes = ['bend', 'timbre', 'pressure'] as const
 const labels = ['Pitch', 'Slide', 'Pressure']
 const shapes = ['Sine', 'Square', 'Triangle', 'Random']
@@ -57,8 +59,7 @@ function envelope(p: Patch, length: number) {
 }
 
 function select(score: Score, p: Patch) {
-  const valid = score.notes
-    .slice(0, 512)
+  const valid = inputNotes(score)
     .filter(
       n =>
         n.at >= 0 &&
@@ -72,18 +73,44 @@ function select(score: Score, p: Patch) {
         n.velocity > 0 &&
         n.velocity <= 127,
     )
-    .map(n => ({ ...n, length: Math.min(n.length, score.length - n.at) }))
+    .map(n => ({ ...n, length: Math.min(n.length, (score.until ?? score.length) - n.at) }))
     .sort((a, b) => a.at - b.at || a.note - b.note)
   return valid.map((n, i) => ({
     n: n as Gesture,
     active: !p.part || (p.part === 1 ? valid[i + 1]?.at !== n.at : valid[i - 1]?.at !== n.at),
   }))
 }
+// When a stepped note replaces an axis, keep other curves at their original
+// speed. A child receives only the portion of the gesture that it occupies.
+function segment(h: Gesture, axis: Axis, index: number, count: number) {
+  const child: Gesture = { ...h }
+  if (!h.curves) return child
+  const curves: NonNullable<Hit['curves']> = {}
+  for (const a of axes) {
+    const values = h.curves[a]
+    if (a === axis || !values?.length) continue
+    const last = values.length - 1
+    const intervals = Math.max(1, Math.ceil(last / count))
+    const part = Array.from({ length: intervals + 1 }, (_, i) => {
+      const t = Math.min(last, ((index + i / intervals) * last) / count)
+      const lo = Math.floor(t)
+      return values[lo]! + (values[Math.ceil(t)]! - values[lo]!) * (t - lo)
+    })
+    curves[a] = part
+    const mean = (part.reduce((sum, v) => sum + v, 0) - 0.5 * (part[0]! + part[intervals]!)) / intervals
+    child[a] = a === 'bend' ? mean : Math.round(mean)
+  }
+  if (Object.keys(curves).length) child.curves = curves
+  else delete child.curves
+  return child
+}
 function process(p: Patch, s: Score) {
   const notes: Gesture[] = []
   const input = select(s, p)
-  let room = 512 - input.length
-  const controls: Control[] = s.controls.slice(0, 1024).map(c => ({ ...c }))
+  const slides: Gesture[] = []
+  let room = noteLimit(s) - input.length
+  const limit = controlLimit(s)
+  const controls: Control[] = s.controls.slice(0, limit).map(c => ({ ...c }))
   for (const { n, active } of input) {
     if (!active) {
       notes.push(n)
@@ -95,7 +122,7 @@ function process(p: Patch, s: Score) {
     const count = Math.min(1536, Math.max(32, Math.ceil(env.cycles * 8)))
     const samples = Array.from({ length: count + 1 }, (_, i) => env.at(i / count))
     const mean = (samples.reduce((a, v) => a + v, 0) - 0.5 * (samples[0]! + samples[count]!)) / count
-    const hit = {
+    const hit: Gesture = {
       ...n,
       [env.axis]: env.axis === 'bend' ? mean : Math.round(mean),
       curves: { ...n.curves, [env.axis]: samples },
@@ -108,11 +135,7 @@ function process(p: Patch, s: Score) {
     // Slide is explicitly channel-wide in this mode. No other CC is touched.
     if (env.axis === 'timbre') {
       notes.push(hit)
-      for (let j = 0; j < count && controls.length < 1024; j++) {
-        const at = n.at + (n.length * j) / count
-        const value = Math.round(samples[j]!)
-        if (j === 0 || value !== Math.round(samples[j - 1]!)) controls.push({ at, value, cc: 74 })
-      }
+      slides.push(hit)
       continue
     }
     const steps = Math.min(room + 1, 32, Math.max(2, Math.ceil(8 * env.cycles)))
@@ -122,19 +145,53 @@ function process(p: Patch, s: Score) {
       const at = n.at + (n.length * i) / steps
       const length = Math.min(n.at + (n.length * (i + 1)) / steps - at, s.length - at)
       if (length <= 0) continue
+      const child = segment(n, env.axis, i, steps)
       if (env.axis === 'bend') {
         const rounded = Math.round(value)
-        notes.push({ ...n, at, length, note: clip(n.note + rounded, 0, 127), bend: value - rounded })
+        notes.push({ ...child, at, length, note: clip(n.note + rounded, 0, 127), bend: value - rounded })
       } else {
         const pressure = Math.round(value)
         notes.push({
-          ...n,
+          ...child,
           at,
           length,
           pressure,
           velocity: clip(Math.round((n.velocity * pressure) / 64), 1, 127),
         })
       }
+    }
+  }
+  // A MIDI channel has one slide lane. The most recent key takes it,
+  // yielding to an older held key on release and to neutral at rest.
+  // Reserve room for every start and end before sampling the curves.
+  const budget = Math.floor((limit - controls.length) / slides.length)
+  if (slides.length && budget >= 2) {
+    const times = new Set<number>()
+    for (const h of slides) {
+      h.channelSlide = true
+      const samples = h.curves!.timbre!
+      const count = Math.min(budget - 1, samples.length - 1)
+      for (let j = 0; j < count; j++) times.add(h.at + (h.length * j) / count)
+      times.add(h.at + h.length)
+    }
+    let previous: number | undefined
+    const down: Gesture[] = []
+    let next = 0
+    for (const at of [...times].sort((a, b) => a - b)) {
+      while (next < slides.length && slides[next]!.at <= at) down.push(slides[next++]!)
+      while (down.length && down.at(-1)!.at + down.at(-1)!.length <= at) down.pop()
+      const h = down.at(-1)
+      let value = 64
+      if (h) {
+        const samples = h.curves!.timbre!
+        const last = samples.length - 1
+        const i = Math.min(last, ((at - h.at) * last) / h.length)
+        const lo = Math.floor(i)
+        value = Math.round(samples[lo]! + (samples[Math.ceil(i)]! - samples[lo]!) * (i - lo))
+      }
+      if (value !== previous && at <= s.length)
+        controls.push({ at: Math.min(at, s.length - 1e-7), value, cc: 74 })
+      previous = value
     }
   }
   notes.sort((a, b) => a.at - b.at)
@@ -207,6 +264,7 @@ export const device: Device = {
     },
   ],
   process,
+  whole: p => !!p.delivery,
   face(state) {
     const { html, svg, tick, patch: p, change } = state
     const chosen = select(state, p).filter(item => item.active)

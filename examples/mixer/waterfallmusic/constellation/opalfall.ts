@@ -164,7 +164,7 @@ export function opalKernel(
   const loop = new Float32Array(maxPeriod)
   const capacity = 9 * maxPeriod + 1
   const source = new Float32Array(2 * size)
-  const pulses = makeQueue<{ step: number; time: number }>()
+  const pulses = makeQueue<{ step: number; time: number; swing: number }>()
   const limit = (v: number) => Math.max(-1, Math.min(1, v))
   const voices = Array.from({ length: 8 }, () => ({
     wheel: new Float32Array(0),
@@ -194,8 +194,7 @@ export function opalKernel(
     draws = 0,
     step = 0,
     row = 0
-  let even = -2,
-    downbeat = 0,
+  let straight = 0,
     swing = 0,
     detected = 0,
     blend = 1,
@@ -340,6 +339,7 @@ export function opalKernel(
       }
     }
     root = tonic
+    straight = 15 / tempo
     period = Math.max(size + 1, Math.min(maxPeriod, Math.round(rate * board.interval(p, tempo))))
     count = active
     cycle = count * period
@@ -424,7 +424,12 @@ export function opalKernel(
     if (!p) return
     for (let n = 0; n < outL.length; n++) {
       while (pulses.next && pulses.next.time <= time + n / rate) {
-        step = pulses.take()!.step
+        const beat = pulses.take()!
+        step = beat.step
+        if (beat.swing !== swing) {
+          swing = beat.swing
+          timing(p)
+        }
         if (p.walk && board.chord(p, step) !== row) targets(p, false)
       }
       if (!(cursor % 32)) pitches(p)
@@ -477,19 +482,11 @@ export function opalKernel(
       }
     }
   }
-  function pulse(time: number, tick: number, seconds: number, late = 0) {
-    pulses.push({ step: tick, time })
-    // The rack hands us steps that are swung already. Use the same pair displacement
-    // for alternate taps without a second, independently editable swing value.
-    if (!(tick % 2)) {
-      even = tick
-      downbeat = time - late
-    } else if (even === tick - 1 && seconds > 0) {
-      const long = time - late - downbeat
-      const straight = (long + seconds) / 2
-      swing = Math.max(0, Math.min(0.5, long / straight - 1))
-      if (patch) timing(patch)
-    }
+  function pulse(time: number, tick: number, seconds: number, _late = 0, amount?: number) {
+    // Apply the clock at its audible edge. Future steps can be withdrawn.
+    // Older pulse senders supply the swung span and the configured tempo.
+    const displacement = amount ?? (straight && Math.abs(seconds / straight - 1))
+    pulses.push({ step: tick, time, swing: Math.max(0, Math.min(0.5, displacement)) })
   }
   return { configure, process, pulse, cancel: pulses.cancel, detect }
 }
@@ -507,7 +504,7 @@ export function opalSource() {
           if (!data) this.engine = null
           else if (data.patch) this.engine.configure(data.patch, data.root, data.tempo)
           else if ('cancel' in data) this.engine.cancel(data.cancel)
-          else this.engine.pulse(data.time, data.step, data.seconds, data.late)
+          else this.engine.pulse(data.time, data.step, data.seconds, data.late, data.swing)
         }
       }
       process(inputs, outputs) {
@@ -522,7 +519,7 @@ const install = audioModule(opalSource)
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   type Message =
     | { patch: Patch; root: number; tempo: number }
-    | { step: number; time: number; seconds: number; late: number | undefined }
+    | { step: number; time: number; seconds: number; late: number | undefined; swing: number | undefined }
     | { cancel: number }
   const input = ctx.createGain()
   const queue: Message[] = []
@@ -558,7 +555,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     start(processor, m => {
       if ('patch' in m) engine.configure(m.patch, m.root, m.tempo)
       else if ('cancel' in m) engine.cancel(m.cancel)
-      else engine.pulse(m.time, m.step, m.seconds, m.late)
+      else engine.pulse(m.time, m.step, m.seconds, m.late, m.swing)
     })
   }
   let ready: Promise<void> | undefined
@@ -583,8 +580,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       tonic = root
       write({ patch: last, root, tempo })
     },
-    pulse(_p, { time, step, seconds, late }) {
-      if (!closed) write({ time, step, seconds, late })
+    pulse(_p, { time, step, seconds, late, swing }) {
+      if (!closed) write({ time, step, seconds, late, swing })
     },
     cancelPulses(from) {
       if (!closed) write({ cancel: from })

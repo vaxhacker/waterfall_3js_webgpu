@@ -58,7 +58,8 @@ export async function routingChecks(page, mobile) {
   // The Export window saves the notes of a track. What belongs to sound goes away.
   await page.evaluate(() => window.waterfallMusic.desktop.open('export'))
   const saving = page.locator('music-export')
-  await saving.getByLabel('Track', { exact: true }).click()
+  await saving.locator('summary').click()
+  await saving.getByLabel('File', { exact: true }).click()
   await saving.locator('[role=option][data-id="midi2"]').click()
   assert.equal(await saving.getByRole('spinbutton').count() + await saving.getByRole('checkbox').count(), 0)
   assert.ok(await saving.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'The Export window overflows')
@@ -115,8 +116,8 @@ async function checkSoloAndDelivery(page) {
   await click('Select MIDI channel 1')
 }
 
-/** Save strips and Main with the Export window and measure the PCM files. Strip 3
- * listens to a tap of strip 2 with its own controls flat, so its file is that tap. */
+/** Measure each tap through the same stereo output. Strip 3 listens to strip 2
+ * with flat controls. Remove the parallel dry path only while measuring a tap. */
 async function audioTapChecks(page) {
   await page.evaluate(() => {
     const { project, sequence } = window.waterfallMusic
@@ -144,18 +145,23 @@ async function audioTapChecks(page) {
   }
   const input = routeMenu(desk, 'Audio 03 Audio From'), output = routeMenu(desk, 'Audio 02 Audio To'), group = routeMenu(desk, 'Audio 03 Audio To')
   const saving = page.locator('music-export')
-  /** The highest sample in the file of a strip or of Main. */
   const peak = async track => {
     await front('export')
-    await saving.getByLabel('Track', { exact: true }).click()
-    await saving.locator('[role=option][data-id="' + track + '"]').click()
-    const download = page.waitForEvent('download').catch(() => undefined)
-    await saving.getByRole('button', { name: 'Export', exact: true }).click()
-    const notice = saving.locator('p').filter({ hasText: /\S/ })
-    await notice.waitFor()
-    // A silent strip leaves no file.
-    if (/ is silent here/.test(await notice.innerText())) return 0
-    const file = await readFile(await (await download).path())
+    const prior = await page.evaluate(track => {
+      if (track === 'main') return
+      const { project } = window.waterfallMusic
+      const other = track === 'Field' ? 'Birds' : 'Field'
+      const route = project.submix[other] ?? 'main'
+      if (route !== 'main') return
+      project.routeStrip(other, 'sends')
+      return other
+    }, track)
+    let file
+    try {
+      file = await downloaded(page, saving.getByRole('button', { name: 'Export', exact: true }))
+    } finally {
+      if (prior) await page.evaluate(bus => window.waterfallMusic.project.routeStrip(bus, 'main'), prior)
+    }
     assert.equal(file.toString('ascii', 0, 4), 'RIFF')
     assert.equal(file.readUInt16LE(22), 2)
     assert.equal(file.readUInt32LE(24), 48000)
