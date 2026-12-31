@@ -18,7 +18,7 @@ Checked features are implemented. The notes identify the model used and the rema
 
 - [x] [Undo with versions](HISTORY.md). Take back any change in any window, load a scene without losing your edits, and return to what you undid in **Apps → History**.
 
-- [x] [Achievements](ACHIEVEMENTS.md). A few easy ones and a few dozen difficult ones, in 12 categories. Search them, open a category and read the lore of each one you unlock. Progress stays in this browser.
+- [x] [Achievements](ACHIEVEMENTS.md). Browse 14 categories, including 32 [Audio Engineer challenges](ACHIEVEMENTS.md#audio-engineer). Search by name or task and read the lore of each one you unlock. Progress stays in this browser.
 - [x] [Event Viewer](EVENTS.md). Errors, warnings, stalls, scenes, tours and console messages in one list that survives a reload.
 
 - [x] [Encascada](ENCASCADA.md), an encyclopedia of waterfalls and lava. Browse Contents by topic or region, search by local name or sort by title. Look up 98 real falls by map, size or date, and read 11 articles on rivers and cascades, 29 articles on how waterfalls form and work and 19 on magma and lava. The 10 [Modeling](ENCASCADA.md#modeling) articles connect measurements with predictions. Eleven diagrams respond to grips, sliders and the keyboard, and state their assumptions. Article pictures are live scenes. Every article lists its sources.

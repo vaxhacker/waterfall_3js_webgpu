@@ -2353,6 +2353,8 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     this.lab.chain.held = surface => this.heldAbove('move', surface)
     this.lab.chain.addEventListener('disconnecting', () => this.achievements.disconnecting())
     this.lab.chain.onStoneTrigger = stone => this.achievements.stoneTrigger(stone)
+    // Six seconds of measurement finish this one. More would only fill the counter past its goal.
+    this.addEventListener('master-reading-held', e => this.achievements.progress.reach('meterHold', Math.min(6, (e as CustomEvent<number>).detail)))
     this.addEventListener('scene-export', e => this.achievements.exported((e as CustomEvent<string>).detail))
     this.addEventListener('scene-file-applied', e => this.achievements.restored((e as CustomEvent<string>).detail, this.editable))
     this.addEventListener('hold-setting', this.holdSetting)
