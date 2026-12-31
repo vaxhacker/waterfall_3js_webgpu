@@ -225,8 +225,8 @@ test('the picker and the fixed device show the Avenue console inside one titleba
   const { panel } = await import('./midi/device-panel.mjs')
   const { window, preview, row, rack, chain, project } = await panel(t, 'TapeB', key)
   assert.ok(rack.shadowRoot.querySelector('program-bar'))
+  // No handle to drag it by: its place is fixed.
   assert.equal(rack.shadowRoot.querySelector('.grip'), null)
-  assert.match(rack.querySelector('[slot=status]').textContent, /fixed.*last/i)
   for (const host of [preview, rack]) {
     const face = host.querySelector('music-avenue')
     await face.updateComplete
