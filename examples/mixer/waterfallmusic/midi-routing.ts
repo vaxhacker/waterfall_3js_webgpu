@@ -191,7 +191,10 @@ async function playInto(out: MidiOutput, n: number, row: string) {
 }
 /** Take a track off the hardware. The last one lets go of the port. */
 function leavePort(out: MidiOutput, n: number) {
-  if (!out.describe().armed.includes(n)) return
+  const { armed, connected } = out.describe()
+  // What went wrong with the hardware is over once another target is chosen.
+  if (out.error && !connected) return out.disconnect()
+  if (!armed.includes(n)) return
   out.arm(n, false)
   if (!out.describe().armed.length) void out.select()
 }
