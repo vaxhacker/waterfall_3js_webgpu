@@ -13,6 +13,7 @@ import { midiEffectsApp } from '@waterfallmusic/sdk/midi-effects-panel'
 import { samplerApp } from '@waterfallmusic/sdk/sampler'
 import { MusicDocuments, documentsApp } from '@waterfallmusic/sdk/documents'
 import { forgetPrograms } from '@waterfallmusic/sdk/programs'
+import { holdPattern, releasePatterns } from '@waterfallmusic/sdk/pattern-slot'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
 import { html } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
@@ -55,6 +56,7 @@ import '@waterfallmusic/sdk/editors'
 import '@waterfallmusic/sdk/monitor'
 import '@waterfallmusic/sdk/midi-mixer'
 import type { NoteSource } from '@waterfallmusic/sdk/chain-signal'
+import { forgetRemoval } from '@waterfallmusic/sdk/device-removal'
 import { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import type { DeviceContext } from '@waterfallmusic/sdk/track-device-view'
 import { audioStripRouting, audioStripActions } from '@waterfallmusic/sdk/audio-print'
@@ -358,7 +360,19 @@ export function createWorkstation(
   omitSimulationSources(shell, scope.signal)
   omitParameters(shell, Object.keys(withoutSceneEffects), scope.signal)
   // The devices of another song have their own settings, not edits of these presets.
-  documents.addEventListener('change', () => forgetPrograms(), { signal: scope.signal })
+  documents.addEventListener(
+    'change',
+    () => {
+      forgetPrograms()
+      releasePatterns(sequence)
+    },
+    { signal: scope.signal },
+  )
+  project.addEventListener(
+    'midi-track-removed',
+    event => holdPattern(sequence, (event as CustomEvent<number>).detail),
+    { signal: scope.signal },
+  )
   // Space plays the song from anywhere. On a disclosure it still opens and
   // closes it, because the page would otherwise claim the key first.
   shell.addEventListener(
@@ -472,6 +486,7 @@ export function createWorkstation(
     revoke?.()
     automation.close()
     windows.close()
+    forgetRemoval(project)
     disconnect()
     controls.devices.midi.disconnect()
     controls.devices.clear()

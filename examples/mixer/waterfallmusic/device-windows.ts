@@ -37,8 +37,11 @@ export class DeviceWindows extends EventTarget {
   ) {
     super()
     const { signal } = this.stop
-    for (const event of ['change', 'tracks'])
-      transport.project.addEventListener(event, this.prune, { signal })
+    const { project } = transport
+    for (const event of ['change', 'tracks']) project.addEventListener(event, this.prune, { signal })
+    // Edits that change nothing you hear can still take PX off a track.
+    for (const event of ['pattern-edit', 'generator-patch'])
+      project.sequence.addEventListener(event, this.prune, { signal })
   }
 
   private id(place: ChainPlace, uid = '') {

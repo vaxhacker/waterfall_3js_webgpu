@@ -39,13 +39,14 @@ import { channelHeading, channelTitle } from '@waterfallmusic/sdk/channel-title'
 import type { DeviceChoice } from '@waterfallmusic/sdk/device-browser'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
+import { removedDevice, takeOff } from '@waterfallmusic/sdk/device-removal'
 import type { DeviceWindow, DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import type { MusicNoteMeter } from '@waterfallmusic/sdk/note-meter'
 import '@waterfallmusic/sdk/note-meter'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { deviceView, previewDevice, scenes, type DeviceContext } from '@waterfallmusic/sdk/track-device-view'
-import { DevicePrograms, forgetPrograms, programsFor } from '@waterfallmusic/sdk/programs'
+import { DevicePrograms, programsFor } from '@waterfallmusic/sdk/programs'
 import type { DeviceKind, TrackDevice } from '@waterfallmusic/sdk/track-devices'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import mixerStyles from './midi-mixer.css'
@@ -69,18 +70,12 @@ function viewsOf(project: MusicProject) {
   return views
 }
 
-interface Removal {
-  readonly title: string
-  readonly run: () => void
-}
-const removals = new WeakMap<MusicProject, Removal>()
-/** The last device taken off a track, while it can still come back. */
-export const removedDevice = (project: MusicProject): Removal | undefined => removals.get(project)
+/** Brings the last device back that somebody took off, while it still can. */
 export function undoDeviceButton(project: MusicProject) {
-  const removed = removals.get(project)
+  const removed = removedDevice(project)
   return removed
     ? html`<button type="button" class="undo-remove" title=${'Bring back ' + removed.title + ' with its settings'}
-        @click=${removed.run}>Undo remove ${removed.title}</button>`
+        @click=${() => removed.undo()}>Undo remove ${removed.title}</button>`
     : nothing
 }
 
@@ -268,30 +263,6 @@ export class MusicTrackChain extends SequencePanel {
       row => row.dataset.uid === uid,
     )
   }
-  private takeOff(device: TrackDevice) {
-    const { project, windows, place } = this
-    const { uid, entry } = device
-    const out = !!windows?.isOut(place, uid)
-    const restore: unknown = device.remove()
-    forgetPrograms(uid)
-    if (typeof restore !== 'function') return
-    const forget = () => {
-      if (removals.get(project) !== removal) return
-      removals.delete(project)
-      this.requestUpdate()
-    }
-    const removal: Removal = {
-      title: entry.title,
-      run: () => {
-        forget()
-        restore()
-        if (out) void windows?.open(place, uid)
-      },
-    }
-    removals.set(project, removal)
-    // A song or a track that comes or goes changes what it would return to.
-    project.addEventListener('tracks', forget, { once: true })
-  }
   /** Bring the device that plays the notes into view. */
   private open(source: NoteSource) {
     const { key, channel } = source
@@ -352,7 +323,7 @@ export class MusicTrackChain extends SequencePanel {
         else if (alone) this.shut = e.detail
         else this.fold(uid, e.detail)
       }}
-      @remove-device=${() => removable && this.takeOff(device)}
+      @remove-device=${() => removable && takeOff(this.project, device, this.windows)}
       @move-device=${(e: CustomEvent<number>) => canMoveTo(device, e.detail) && device.moveTo?.(e.detail)}
       @power-device=${(e: CustomEvent<boolean>) => device.setBypassed(!e.detail)}
       @step-program=${(e: CustomEvent<1 | -1>) => presets?.step(e.detail)}

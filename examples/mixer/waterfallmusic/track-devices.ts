@@ -18,6 +18,7 @@ import {
 import { defaultsFor, deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'
 import { generators } from '@waterfallmusic/sdk/generators/bank'
 import { isBasic, midiDevices, type BasicDevice } from '@waterfallmusic/sdk/midi-effects'
+import { editedPattern } from '@waterfallmusic/sdk/pattern-slot'
 import { channelNumbers, patternSlots, type NotePattern } from '@waterfallmusic/sdk/sequence'
 import {
   addEffect,
@@ -100,6 +101,8 @@ export type DevicePatch = Readonly<Record<string, unknown>>
 export interface DeviceSettings<P extends DevicePatch = DevicePatch> {
   read(): P
   write(patch: P): void
+  /** Which of its patterns this is, for a device that holds more than one. */
+  readonly part?: number
   readonly factory: readonly { readonly name: string; readonly patch: P }[]
 }
 
@@ -472,7 +475,7 @@ function generatorSettings({ sequence }: MusicProject, lane: number, id: string)
 const plainStep = { note: 60, velocity: 0, gate: 85, bar: 1, shift: 0, time: 1, delayMs: 0 }
 const stepFields = Object.keys(plainStep) as (keyof typeof plainStep)[]
 const emptySteps = (count: number) => Array.from({ length: count }, () => ({ ...plainStep }))
-/** The pattern that plays, as flat numbers: `note1` to `note24` and so on. */
+/** A pattern as flat numbers: `note1` to `note24` and so on. */
 function flatPattern({
   baseNote,
   durationMs,
@@ -484,13 +487,14 @@ function flatPattern({
   })
   return patch
 }
+/** The pattern on the desk, which is not always the one that plays. */
 function pxSettings({ sequence }: MusicProject, lane: number): DeviceSettings {
   const { steps } = sequence.notePattern(lane)
-  return settingsOf(
+  const settings = settingsOf(
     px,
-    () => flatPattern(sequence.notePattern(lane)),
+    () => flatPattern(sequence.notePattern(lane, editedPattern(sequence, lane))),
     patch => {
-      const slot = sequence.playingSlot(lane)
+      const slot = editedPattern(sequence, lane)
       const now = { ...flatPattern(sequence.notePattern(lane, slot)), ...patch }
       sequence.setNotePattern(lane, slot, {
         baseNote: now.baseNote!,
@@ -505,6 +509,7 @@ function pxSettings({ sequence }: MusicProject, lane: number): DeviceSettings {
     () => flatPattern({ baseNote: 60, durationMs: 0, steps: emptySteps(steps.length) }),
     () => [],
   )
+  return Object.defineProperty(settings, 'part', { get: () => editedPattern(sequence, lane) })
 }
 
 function rackSettings(project: MusicProject, id: string): DeviceSettings {
