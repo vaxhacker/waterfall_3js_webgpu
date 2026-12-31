@@ -11,7 +11,6 @@ import '@waterfallmusic/sdk/slide-digits'
 import {
   type BeatUnit,
   beatSteps,
-  lengthAt,
   type Measure,
   placeAt,
   placeStrides,
@@ -29,8 +28,7 @@ const slack = 3
 
 /** Bars, beats and sixteenths. Drag one of the numbers, click it to type, or use
  * the arrow keys: up and down change it, left and right go to the next one.
- * `value` may be set on every frame and lays nothing out. With `span` it is a
- * length instead of a place, and one bar shows 1.0.0.
+ * `value` may be set on every frame and lays nothing out.
  * @fires place-input The sixteenth on the way, while a hand or a key holds it.
  * @fires place-change The sixteenth it came to rest on, once for each edit.
  * @cssprop --place-field, --place-field-ink The paper and the ink while the keyboard is on it.
@@ -43,17 +41,14 @@ export class PlaceField extends LitElement {
     bar: { type: Number },
     unit: { type: Number },
     song: { type: Number },
-    span: { type: Boolean },
   }
   /** The accessible name. */
   declare label: string
   /** The sixteenths of one bar, and the note that counts as a beat. */
   declare bar: number
   declare unit: BeatUnit
-  /** The sixteenths of the whole song. No edit goes past its last one. A length can be as long. */
+  /** The sixteenths of the whole song. No edit goes past its last one. */
   declare song: number
-  /** A length, which is never nothing. */
-  declare span: boolean
   private at = 0
   /** Where the hand is. The owner may still refuse it. */
   private draft: number | undefined
@@ -69,7 +64,6 @@ export class PlaceField extends LitElement {
     this.label = ''
     this.bar = this.song = 16
     this.unit = 4
-    this.span = false
   }
   get value() {
     return this.at
@@ -98,18 +92,11 @@ export class PlaceField extends LitElement {
   private get measure(): Measure {
     return { length: this.bar, unit: this.unit }
   }
-  /** The lowest and the highest sixteenth that an edit can reach. */
-  private get ends() {
-    return this.span ? ([1, this.song] as const) : ([0, this.song - 1] as const)
-  }
-  private count(step: number) {
-    return this.span ? lengthAt(step, this.measure) : placeAt(step, this.measure)
-  }
 
   private draw() {
     const { field, focused, draft } = this
     const step = draft ?? this.at
-    const [bar, beat, sixteenth] = this.count(step)
+    const [bar, beat, sixteenth] = placeAt(step, this.measure)
     // Room for the last bar from the start, so that nothing beside it moves.
     const width = String(Math.ceil(this.song / this.bar)).length
     const text = `${String(bar).padStart(width, '0')}.${beat}.${sixteenth}`
@@ -128,18 +115,13 @@ export class PlaceField extends LitElement {
     this.tell(step)
   }
   private tell(step: number) {
-    const [bar, beat, sixteenth] = this.count(step)
+    const [bar, beat, sixteenth] = placeAt(step, this.measure)
     this.field.setAttribute('aria-valuenow', String(step))
-    this.field.setAttribute(
-      'aria-valuetext',
-      this.span
-        ? `Bars ${bar}, beats ${beat}, sixteenths ${sixteenth}`
-        : `Bar ${bar}, beat ${beat}, sixteenth ${sixteenth}`,
-    )
+    this.field.setAttribute('aria-valuetext', `Bar ${bar}, beat ${beat}, sixteenth ${sixteenth}`)
   }
 
   private turn(step: number) {
-    const next = clamp(step, ...this.ends)
+    const next = clamp(step, 0, this.song - 1)
     if (next === (this.draft ?? this.at)) return
     this.draft = next
     this.fast.mark()
@@ -156,7 +138,7 @@ export class PlaceField extends LitElement {
   private read() {
     if (!this.typing) return
     this.typing = false
-    const step = readPlace(this.field.value, this.measure, this.span ? 0 : 1)
+    const step = readPlace(this.field.value, this.measure)
     if (step !== undefined) this.turn(step)
     this.draw()
   }
@@ -233,7 +215,7 @@ export class PlaceField extends LitElement {
   protected override render() {
     return html`<div @pointerdown=${this.down} @pointermove=${this.move} @pointerup=${this.up} @pointercancel=${this.up}>
       <input type="text" inputmode="decimal" autocomplete="off" role="spinbutton" aria-label=${this.label}
-        aria-valuemin=${this.ends[0]} aria-valuemax=${this.ends[1]} @keydown=${inputDispatcher.focused(this.key)}
+        aria-valuemin="0" aria-valuemax=${this.song - 1} @keydown=${inputDispatcher.focused(this.key)}
         @keyup=${() => this.typing || this.rest()} @focus=${() => this.tell(this.at)}
         @blur=${() => {
           this.read()

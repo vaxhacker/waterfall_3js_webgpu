@@ -51,21 +51,15 @@ export function placeAt(step: number, { length, unit }: Measure): SongPlace {
   return [bar + 1, Math.floor(rest / beat) + 1, (rest % beat) + 1]
 }
 
-/** A number of sixteenths as bars, beats and sixteenths. One bar is 1.0.0. */
-export function lengthAt(steps: number, measure: Measure): SongPlace {
-  const [bar, beat, sixteenth] = placeAt(steps, measure)
-  return [bar - 1, beat - 1, sixteenth - 1]
-}
-
 /** What one unit of each field is worth in sixteenths. */
 export const placeStrides = ({ length, unit }: Measure): SongPlace => [length, beatSteps(unit), 1]
 
 /** Read a typed place such as 3, 3.2 or 3.2.1. A value that runs over, such as
  * beat 7 of 4, carries on into the next bar. The caller keeps the result inside
- * the song. `first` is what the count starts with: 1 for a place, 0 for a length. */
-export function readPlace(text: string, measure: Measure, first: 0 | 1 = 1): number | undefined {
+ * the song. */
+export function readPlace(text: string, measure: Measure): number | undefined {
   const parts = text.trim().split(/\s*[.,:]\s*|\s+/)
   if (!parts.length || parts.length > 3 || !parts.every(part => /^\d{1,4}$/.test(part))) return
   const strides = placeStrides(measure)
-  return parts.reduce((sum, part, i) => sum + Math.max(0, Number(part) - first) * strides[i]!, 0)
+  return parts.reduce((sum, part, i) => sum + Math.max(0, Number(part) - 1) * strides[i]!, 0)
 }

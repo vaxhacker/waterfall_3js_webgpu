@@ -1011,38 +1011,6 @@ test('the marks belong to the loop of the song, in any meter', async t => {
   assert.equal(transport.chosenRange, undefined)
 })
 
-test('the loop can be typed as a start and a length', async t => {
-  const tab = await desk(t)
-  const { project, transport, named, settle } = tab
-  project.sequence.setStep(1, 1, { velocity: 90, bar: 4 })
-  await settle()
-  const field = name => named('place-field', name)
-  const shown = () => ['Loop start', 'Loop length'].map(name => field(name).shadowRoot.querySelector('slide-digits').value)
-  const type = async (name, text) => {
-    const { type, key } = hand(tab, field(name).shadowRoot.querySelector('input'))
-    type(text)
-    key('keydown', 'Enter')
-    await settle()
-  }
-  assert.deepEqual(shown(), ['1.1.1', '4.0.0'])
-  assert.equal(transport.chosenRange, undefined)
-  await type('Loop length', '1.2')
-  assert.deepEqual({ ...transport.loopRange }, { start: 0, length: 24 })
-  await type('Loop start', '2.3.2')
-  assert.deepEqual({ ...transport.loopRange }, { start: 25, length: 24 })
-  assert.deepEqual(shown(), ['2.3.2', '1.2.0'])
-  await type('Loop start', '4.1')
-  assert.deepEqual({ ...transport.loopRange }, { start: 48, length: 16 }, 'It ends with the song')
-  await type('Loop length', '9')
-  assert.deepEqual({ ...transport.loopRange }, { start: 48, length: 16 })
-  await type('Loop length', '0')
-  assert.deepEqual({ ...transport.loopRange }, { start: 48, length: 1 }, 'A loop is never nothing')
-  assert.equal(shown()[1], '0.0.1')
-  await type('Loop start', '1')
-  await type('Loop length', '4')
-  assert.equal(transport.chosenRange, undefined, 'All of it is no range')
-})
-
 test('the beats of a bar and their length have one control each', async t => {
   const tab = await desk(t)
   const { project, number, settle, window, named } = tab
@@ -1076,9 +1044,9 @@ test('what does not fit in the bar is behind its one key', async t => {
   const bar = root.querySelector('orb-bar')
   const slots = where => [...bar.shadowRoot.querySelectorAll(where + ' slot')].map(slot => slot.name)
   for (const [width, ...panel] of [
-    [1440, 'settings', 'tuning'], [1200, 'settings', 'tuning'],
-    [1199, 'beat', 'settings', 'tuning', 'output'], [940, 'beat', 'settings', 'tuning', 'output'],
-    [939, 'beat', 'settings', 'feel', 'tuning', 'output'], [320, 'beat', 'settings', 'feel', 'tuning', 'output'],
+    [1440, 'tuning'], [1200, 'tuning'],
+    [1199, 'beat', 'tuning', 'output'], [940, 'beat', 'tuning', 'output'],
+    [939, 'beat', 'feel', 'tuning', 'output'], [320, 'beat', 'feel', 'tuning', 'output'],
   ]) {
     await resize(bar, width)
     assert.deepEqual(slots('.panel'), panel, 'Behind the key at ' + width)
@@ -1110,7 +1078,7 @@ test('Escape closes the panel of the bar and nothing else', async t => {
   }
   const key = section.querySelector('.row soft-key').shadowRoot.querySelector('button')
   assert.deepEqual([press(key, 'Escape'), reached, closed], [false, 1, 0], 'Closed, the bar leaves the key alone')
-  for (const from of [key, panel, root.querySelector('[slot="settings"]')]) {
+  for (const from of [key, panel, root.querySelector('[slot="tuning"]')]) {
     reached = closed = 0
     toggle('open')
     assert.deepEqual([press(from, 'a'), reached, closed], [false, 1, 0], 'Other keys go on to the page')

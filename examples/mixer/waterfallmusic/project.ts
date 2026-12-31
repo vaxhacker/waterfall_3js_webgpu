@@ -1147,6 +1147,7 @@ export class MusicProject extends EventTarget {
     this.sampler.addEventListener('change', this.changed)
     this.receiver.addEventListener('change', this.changed)
     this.chain.addEventListener('status', this.changed)
+    this.chain.hearMix()
   }
   get settings() {
     this.cached ??= this.receiver.settings

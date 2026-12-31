@@ -5,8 +5,10 @@ import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
+import { channelTitle, channelTitles } from '@waterfallmusic/sdk/channel-title'
 import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
 import '@waterfallmusic/sdk/dropdown'
+import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { renderLimit, renderSong, renderStrips, songLength } from '@waterfallmusic/sdk/transport'
 import { peakLevel, wave, type WaveBits } from '@waterfallmusic/sdk/wave'
@@ -28,11 +30,34 @@ const depths: readonly WaveBits[] = [16, 24, 32]
 // Below −100 dBFS. No bit depth offered here makes that worth a file.
 const silence = 1e-5
 
-const fileName = (label: string) =>
+const fileName = (label: string, type: 'wav' | 'mid' = 'wav') =>
   label
     .replaceAll(' · ', ' - ')
     // biome-ignore lint/suspicious/noControlCharactersInRegex: file systems refuse them.
-    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_') + '.wav'
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_') +
+  '.' +
+  type
+
+/** The notes of one MIDI track as they reach its instrument, after every note
+ * device. The file holds the pattern once, at the tempo of the song. */
+export function exportMidi(project: MusicProject, channel: number) {
+  const { sequence } = project
+  const { length, bars, tempo } = sequence
+  const label = channelTitle(project, channel)
+  // Steps are sixteenths here and seconds in the sequence.
+  const step = 15 / tempo
+  const steps = length * bars
+  const notes = sequence.tap(channel, 'channel').map(({ start, end, note, velocity }) => ({
+    // A note that was delayed past the end sounds at the start of the next round.
+    at: (start / step) % steps,
+    length: (end - start) / step,
+    note,
+    velocity,
+  }))
+  if (!notes.length) throw Error(label + ' is silent here. No file was saved.')
+  const bytes = clipBytes(notes, steps, tempo, channel)
+  return { name: fileName(label, 'mid'), blob: new Blob([bytes], { type: 'audio/midi' }) }
+}
 
 /** Render one WAV, or an archive with one per strip. The song is copied before
  * this first waits, and aborting the signal rejects without a file. */
@@ -151,6 +176,8 @@ export class MusicExport extends LitElement {
   // Bars counted from zero. Until a length is chosen, export to the end of the song.
   private song?: object
   private owner: string | undefined
+  /** The MIDI track to save as notes, in place of the sound above. */
+  private midi: number | undefined
   private start = 0
   private bars: number | undefined
   private job: AbortController | undefined
@@ -191,9 +218,11 @@ export class MusicExport extends LitElement {
       this.song = project.scene
       this.start = 0
       this.bars = undefined
+      this.midi = undefined
       this.notice = ''
       this.failed = false
     }
+    if (this.midi && this.owner !== project.trackId(this.midi)) this.midi = undefined
     const { track } = this.choices
     if (track !== 'main' && track !== 'all' && this.owner !== project.trackId(track))
       this.choices = { ...this.choices, track: 'main' }
@@ -223,9 +252,30 @@ export class MusicExport extends LitElement {
     return track === 'main' || track === 'all' || this.project.tracks.audio.includes(track) ? track : 'main'
   }
 
+  /** The rows of the menu are sounds first and then MIDI tracks. */
+  private chooseTrack(id: string) {
+    this.midi = this.project.tracks.midi.find(n => 'midi' + n === id)
+    if (!this.midi) return this.choose({ track: id as ExportChoices['track'] })
+    this.owner = this.project.trackId(this.midi)
+    this.requestUpdate()
+  }
+
   private cancel = () => this.job?.abort()
+  private saveMidi(channel: number) {
+    try {
+      const { name, blob } = exportMidi(this.project, channel)
+      this.save(blob, name)
+      this.failed = false
+      this.notice = 'Exported ' + name + '.'
+    } catch (error) {
+      this.failed = true
+      this.notice = (error as Error).message
+    }
+    this.requestUpdate()
+  }
   private export = async () => {
     if (this.job) return
+    if (this.midi) return this.saveMidi(this.midi)
     const job = new AbortController()
     const { bar, start, bars } = this.span()
     this.job = job
@@ -285,12 +335,15 @@ export class MusicExport extends LitElement {
   }
 
   protected override render() {
-    const { project, track, job } = this
+    const { project, track, job, midi } = this
     const { bar, song, start, bars } = this.span()
     const tracks = [
       { id: 'main', label: 'Main' },
       { id: 'all', label: 'All individual tracks' },
       ...project.tracks.audio.map(id => ({ id, label: project.audioLabel(id) })),
+      ...[...channelTitles(project)]
+        .filter(([n]) => project.tracks.midi.includes(n))
+        .map(([n, title]) => ({ id: 'midi' + n, label: title, detail: 'MIDI file', group: 'midi' })),
     ]
     return html`
       <div class="row fields">
@@ -298,21 +351,24 @@ export class MusicExport extends LitElement {
           html,
           { label: 'Track', hint: 'Individual tracks are saved after their faders.' },
           tracks,
-          track,
-          id => this.choose({ track: id as ExportChoices['track'] }),
+          midi ? 'midi' + midi : track,
+          id => this.chooseTrack(id),
         )}</label>
-        ${numberField(
-          'Start bar',
-          start + 1,
-          1,
-          song,
-          'The first bar to export',
-          n => {
-            this.start = n - 1
-            this.requestUpdate()
-          },
-          true,
-        )}
+        ${
+          midi
+            ? nothing
+            : html`${numberField(
+                'Start bar',
+                start + 1,
+                1,
+                song,
+                'The first bar to export',
+                n => {
+                  this.start = n - 1
+                  this.requestUpdate()
+                },
+                true,
+              )}
         ${numberField(
           'Length in bars',
           bars,
@@ -335,9 +391,13 @@ export class MusicExport extends LitElement {
           },
           depths.indexOf(this.choices.bits),
           index => this.choose({ bits: depths[index]! }),
-        )}</label>
+        )}</label>`
+        }
       </div>
-      <div class="checks">
+      ${
+        midi
+          ? nothing
+          : html`<div class="checks">
         ${this.check('Render as loop', 'loop', 'Adds the sound after the end to the start, so the file repeats without a gap.')}
         ${this.check('Normalize', 'normalize', 'Raises the highest peak of each file to full scale.')}
         ${
@@ -345,7 +405,8 @@ export class MusicExport extends LitElement {
             ? nothing
             : this.check('Include returns and main effects', 'mixed', 'Plays each track alone through them.')
         }
-      </div>
+      </div>`
+      }
       <div class="row actions">
         <button class="export" ${ref(this.action)} ?disabled=${!!job} @click=${this.export}
           @keydown=${(e: KeyboardEvent) => {
@@ -371,7 +432,7 @@ export function exportApp(project: MusicProject, save: (blob: Blob, name: string
   const app: DesktopApp = {
     id: 'export',
     title: 'Export',
-    description: 'Save the song or its tracks as WAV files.',
+    description: 'Save the song or its tracks as WAV or MIDI files.',
     icon: 'audioExport',
     width: 380,
     view: () => html`<music-export ${ref(panel)} .project=${project} .save=${save}></music-export>`,

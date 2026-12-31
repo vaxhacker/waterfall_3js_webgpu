@@ -56,18 +56,15 @@ export async function routingChecks(page, mobile) {
     return documents.save()
   })
 
-  await page.evaluate(() => window.waterfallMusic.desktop.open('notes'))
-  const monitor = page.locator('midi-note-monitor')
-  const points = monitor.locator('rect[data-note]')
-  const stage = monitor.getByLabel('Monitor tap', { exact: true })
-  await pickOption(stage, 'Pre Track FX')
-  await pickOption(monitor.getByLabel('Monitor track', { exact: true }), 'PX 2')
-  assert.equal(await points.count(), 2)
-  await pickOption(stage, 'After Track FX')
-  assert.equal(await points.count(), 1)
-  assert.ok(await monitor.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Tap monitor overflows')
+  // The Export window saves the notes of a track. What belongs to sound goes away.
+  await page.evaluate(() => window.waterfallMusic.desktop.open('export'))
+  const saving = page.locator('music-export')
+  await saving.getByLabel('Track', { exact: true }).click()
+  await saving.locator('[role=option][data-id="midi2"]').click()
+  assert.equal(await saving.getByRole('spinbutton').count() + await saving.getByRole('checkbox').count(), 0)
+  assert.ok(await saving.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'The Export window overflows')
   if (!mobile) {
-    const midi = await downloaded(page, monitor.getByRole('button', { name: 'Export MIDI' }))
+    const midi = await downloaded(page, saving.getByRole('button', { name: 'Export', exact: true }))
     assert.equal(midi.toString('ascii', 0, 4), 'MThd')
     assert.equal(midi.readUInt16BE(12), 480)
     // Channel two, the one passing note, an exact sixteenth, then 360 ticks of rest.
@@ -75,12 +72,12 @@ export async function routingChecks(page, mobile) {
   }
   const final = await page.evaluate(() => {
     const { sequence, documents, transport, desktop } = window.waterfallMusic
-    desktop.close('notes')
+    desktop.close('export')
     return { song: documents.save(), steps: sequence.steps(1), armed: transport.midi.describe().armed }
   })
   assert.deepEqual(final, { song: snapshot, steps: original, armed: [] })
   if (!mobile) await audioTapChecks(page)
-  console.log('Passed internal MIDI routing, monitoring and tap monitor on', mobile ? 'phone' : 'desktop')
+  console.log('Passed internal MIDI routing and MIDI files on', mobile ? 'phone' : 'desktop')
 }
 
 // Drive both directions of the same connection through the strip controls.

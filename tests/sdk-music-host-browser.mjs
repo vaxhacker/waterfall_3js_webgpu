@@ -6,7 +6,7 @@ async function activationChecks(page) {
   const events = await page.evaluate(async () => {
     const desk = window.waterfallMusic.desktop
     const calls = []
-    const stale = desk.open('notes', () => { calls.push('superseded') })
+    const stale = desk.open('explorer', () => { calls.push('superseded') })
     const first = desk.open('midi', current => { calls.push(['visible', current()]) })
     await Promise.all([first, stale])
     let earlier
@@ -155,7 +155,7 @@ export async function hostChecks(page) {
           !local(h).querySelector('[slot=mixer],[slot=eq],[slot=history],#position')),
         roots: local(a) !== local(b),
         apps: new Set(apps).size === apps.length &&
-          ['mixer','steps','midi','bindings','wf33','documents','notes','history','explorer'].every(id => apps.includes(id)) &&
+          ['mixer','steps','midi','bindings','wf33','documents','history','explorer'].every(id => apps.includes(id)) &&
           !['clips','eq'].some(id => apps.includes(id)),
         once: !['steps','wf33','sampler','agate','midi-effects'].some(id => windows.includes(id)) &&
           !windows.some(id => id.startsWith('generate-')),
@@ -166,11 +166,11 @@ export async function hostChecks(page) {
     for (const [name, value] of Object.entries(startup)) assert.ok(value, name)
 
     await page.evaluate(async ({a,b}) => {
-      await a.desktop.open('notes')
+      await a.desktop.open('explorer')
       b.controls.invoke('@open.documents')
       await b.shell.updateComplete
     }, rig)
-    await left.locator('#desktop-notes').waitFor()
+    await left.locator('#desktop-explorer').waitFor()
     await right.locator('#desktop-documents').waitFor()
     const values = await page.evaluate(({a,b,original}) => {
       a.sequence.clock(300, 2)
@@ -214,7 +214,7 @@ export async function hostChecks(page) {
     await button(left, 'Close MIDI Mixer').focus()
     await page.keyboard.press('Escape')
     assert.deepEqual(await page.evaluate(({a,b,original}) =>
-      [a.desktop.active, b.desktop.active, original.launcher.active], rig), ['notes','documents','steps'])
+      [a.desktop.active, b.desktop.active, original.launcher.active], rig), ['explorer','documents','steps'])
 
     await page.evaluate(({outside}) => outside.focus(), rig)
     await page.keyboard.press('Escape')

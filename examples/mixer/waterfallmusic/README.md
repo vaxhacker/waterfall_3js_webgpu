@@ -20,8 +20,8 @@ The page remembers these preferences in browser storage when available. They sta
 
 1. Open **Apps → MIDI Mixer**. Press **+** to create your first MIDI track. Press **Add device**, type `WF-33` and press Enter. It gets an audio track of its own, shown under **Audio To**.
 2. **PX-24XXL** comes first in the chain of the track. Select step 1 and press **Add note**. Add a few more notes on other steps. **Rest** clears a step.
-3. In the bar at the bottom, make sure **Loop** is on and press the water orb. Space pauses or resumes. S stops and rewinds. The bar stays on screen whichever windows are open. Drag the slider over the bars to move through the song. The volume there sets the overall level, the same one as **Main** in Audio Mixer. Drag a number up or down, or click it to type one. Double-click it to reset it. The key with the two sliders holds the tuning, the start and length of the loop, and whatever a narrower window has no room for.
-4. In **Song Files**, choose **Save song** to keep the arrangement. Use **Choose file** and **Load song** to open a saved song. **Swap back** exchanges the current and previous songs.
+3. In the bar at the bottom, make sure **Loop** is on and press the water orb. Space pauses or resumes. S stops and rewinds. The bar stays on screen whichever windows are open. Drag the slider over the bars to move through the song. The volume there sets the overall level, the same one as **Main** in Audio Mixer. Drag a number up or down, or click it to type one. Double-click it to reset it. The key with the two sliders holds the tuning and whatever a narrower window has no room for.
+4. In **Song Files**, choose **Save** to keep the arrangement and **Open** to open a saved song. **Swap back** exchanges the current and previous songs.
 5. To keep the sound, choose **Export WAV** at the right end of the bar (behind the key with the two sliders in a narrow window) and press Enter. That saves the whole song from Main. See [Export](#export-the-song-or-its-tracks) for single tracks and loops. For a single pattern, use [Print audio](#print-a-pattern).
 
 New songs start with zero MIDI and audio tracks. Use **+** in either mixer to add a track and **−** to remove the selected track and disconnect its routes. Main stays available. Removing a track leaves the other channel numbers unchanged. **Undo** on the bottom toolbar brings back a removed track with its notes, devices and connections. External MIDI channels stay disarmed.
@@ -40,7 +40,7 @@ The position counts bars, beats and sixteenths. Drag one of its numbers, click i
 
 The signature sets the length of the bar, up to 24 sixteenths. Its lower number is the beat that the position and the ruler count. 3/4 and 6/8 are equally long and sound the same.
 
-While **Loop** is on, two marks hang under the song slider. Drag one of them, or the line between them, to repeat a part of the song. The arrow keys move a mark or the line by a sixteenth, with Shift by a beat, and Page Up and Page Down by a bar. On the line, up and down move it by the length of the loop. With Ctrl or Cmd, left and right move the end, and up and down make the loop twice or half as long. Double-click a mark to repeat everything again. The panel behind the key with the two sliders has the start and the length as numbers. Changing the loop never interrupts a running song. Start behind the loop to hear the song out before it returns to the loop. The loop is for listening only. [Export](#export-the-song-or-its-tracks) has a start and a length of its own.
+While **Loop** is on, two marks hang under the song slider. Drag one of them, or the line between them, to repeat a part of the song. The arrow keys move a mark or the line by a sixteenth, with Shift by a beat, and Page Up and Page Down by a bar. On the line, up and down move it by the length of the loop. With Ctrl or Cmd, left and right move the end, and up and down make the loop twice or half as long. Double-click a mark to repeat everything again. Changing the loop never interrupts a running song. Start behind the loop to hear the song out before it returns to the loop. The loop is for listening only. [Export](#export-the-song-or-its-tracks) has a start and a length of its own.
 
 In the SDK these are `transport.cue(step)`, `transport.playOn()`, `sequence.setSignature(beats, unit)`, and `transport.setLoopRange({ start, length })`. Places and lengths are whole sixteenths, counted from 0.
 
@@ -52,7 +52,7 @@ Each MIDI channel has 17 note patterns, numbered 00–16. Songs start on 01. Lea
 - **Prepare a variation**. Select a destination and press Copy. The editor moves to the copy and turns Follow off. You can now edit the amber pattern while the mint pattern keeps playing. Press Launch to switch this channel at the current transport position. Turn Follow back on to see the running pattern again. Overwrite replaces the destination.
 - **Shape the steps**. Draw velocities or type exact MIDI values into Vel. Bar 3 with Shift 1 plays on bars 2, 5, 8 and so on. Shift 0 starts on the first bar. The combined cycle of all sounding step periods can span 16 bars. Periods of 2 and 3 make a six-bar loop. Incompatible edits are rejected before launch.
 - **Tune and time**. Pitch adds semitones to the pattern’s Base note. Transpose applies afterwards. Time multiplies the base duration in milliseconds. A base duration of zero uses Gate % of the swung step instead. N.Dly adds up to 499 ms per note to the channel’s 0–127 ms Delay. Delayed attacks that cross the end play on the next pass. Click a row heading to reset its visible cells. The triangle buttons rotate all note rows together.
-- **Save**. Song Files keeps the running slot, the other edited patterns and channel delay. The two parameter lanes, routing, generator, transpose and velocity scale stay with the channel across slot changes. Lanes toggles automation. Reset and Sync affect those lanes only. An unlayered generator replaces the MIDI notes. External MIDI still requires a separately armed output.
+- **Save**. Song Files keeps the running slot, the other edited patterns and channel delay. The two parameter lanes, routing, generator, transpose and velocity scale stay with the channel across slot changes. Lanes toggles automation. Reset and Sync affect those lanes only. An unlayered generator replaces the MIDI notes. A hardware output is chosen on the track.
 
 In the SDK, `sequence.selectChannel(n)` changes editor focus without editing the song. `sequence.selectedChannel` reads that selection. The editor uses a source assigned to the selected channel or shows that none is assigned. The Music SDK exposes `sequence.notePattern(track, slot)`, `setNotePattern`, `copyPattern`, `rotatePattern` and `launch`. Pass an optional fourth slot argument to `setStep` to edit another pattern. Inactive edits emit `pattern-edit` without changing the scheduled performance. Use `barTime(seconds)` for one bar and `patternTime(seconds)` for the entire cycle.
 
@@ -87,11 +87,11 @@ If a file clips, lower **Volume** or turn on **Normalize**. 32 bit float files n
 
 ## Send PX-24XXL to hardware
 
-Open **Apps → MIDI Mixer → MIDI OUT**. Choose **Connect MIDI output**, pick a dedicated port, then arm just the numbered channels you want. Press Play. The audio mixer and its WAV export continue to use the local instruments. A hardware return needs its own audio recording.
+Open **MIDI To** on a track without an instrument, choose **MIDI hardware…** and allow it in the browser. A single output is connected at once. With more of them, open the menu again and pick one. The other tracks can then play into the same output. Press Play. The audio mixer and its WAV export continue to use the local instruments. A hardware return needs its own audio recording.
 
-Each armed channel receives Program Change, CC 7 (volume), CC 10 (pan), CC 11 (expression) and the same post-effects notes as MIDI Monitor. Mute and solo work before the send. A fader edit keeps held notes playing. Seeking into a chord restores the held notes. Pause and Stop release them. Disconnecting forgets channel grants. The MIDI mixer can be closed without silencing playback.
+Each track sends Program Change, CC 7 (volume), CC 10 (pan), CC 11 (expression) and its notes after the effects. Mute and solo work before the send. A fader edit keeps held notes playing. Seeking into a chord restores the held notes. Pause and Stop release them. The MIDI mixer can be closed without silencing playback.
 
-The browser never requests SysEx. Output selection and channel grants stay on this desk. A song file cannot select or arm a port. Loading a song into an already armed desk keeps its current routing. Use Disconnect output to revoke it. WebMCP and WaterfallScript can read `get_status().midiOutput` and edit the musical data, but cannot grant a port. A client with transport access can play an already armed desk.
+The browser never requests SysEx. The chosen outputs stay on this desk. A song file cannot choose one, and opening a song keeps them. Choose anything else in **MIDI To** to leave the hardware. The last track to leave closes the port. WebMCP and WaterfallScript can read `get_status().midiOutput` and edit the musical data, but cannot grant a port. A client with transport access can play an already armed desk.
 
 A Web MIDI port with queue cancellation uses timestamped sends. A port without cancellation uses local timers so Stop can discard pending notes. A busy or background tab can delay those messages. Use a dedicated output since clearing its queue can affect other senders sharing the same port.
 
@@ -132,11 +132,11 @@ In the SDK, call `project.sampler.audition(pad)` to listen or `project.sampler.p
 
 ## Shape notes with MIDI Effects
 
-Select a channel in MIDI Mixer, press **Add device** and open **MIDI**. After transpose and velocity scaling, the note devices can filter a note range, bend the velocity response, adjust note length or shift timing in milliseconds. Bypass leaves the settings in place. MIDI Monitor, armed MIDI outputs, both note receivers, gate inputs and WAV export read that same event stream.
+Select a channel in MIDI Mixer, press **Add device** and open **MIDI**. After transpose and velocity scaling, the note devices can filter a note range, bend the velocity response, adjust note length or shift timing in milliseconds. Bypass leaves the settings in place. Hardware outputs, both note receivers, gate inputs and WAV export read that same event stream.
 
 ## Route a channel
 
-Choose **MIDI To** on an empty strip to send its processed notes to a second channel. Several channels can play the same instrument. Adding an instrument changes the destination control to **Audio To**. Removing the last instrument restores the previous MIDI destination. Bypassing it keeps **Audio To** on the strip. The strip names the instrument. Click that name to show the devices of the track. MIDI effects and monitors do not convert notes to audio.
+Choose **MIDI To** on an empty strip to send its processed notes to a second channel. Several channels can play the same instrument. Adding an instrument changes the destination control to **Audio To**. Removing the last instrument restores the previous MIDI destination. Bypassing it keeps **Audio To** on the strip. The strip names the instrument. Click that name to show the devices of the track. MIDI effects do not convert notes to audio.
 
 For example, send MIDI 01 to MIDI 02 and assign WF-33 to MIDI 02. Solo either strip to hear this route. An unrelated source stays silent when only MIDI 01 is soloed. A matching direct send and monitored Post FX feed deliver each note once. For a separate layer, use **MIDI From** on a third strip and choose the original channel or the PX track. A route that would make a loop stays in the menu with its path and cannot be chosen.
 
@@ -150,7 +150,7 @@ For example, send PX 1 and PX 2 to CH 1, then add Pitch at +7 to CH 1. On MIDI 0
 
 ### Inspect and export notes
 
-To export a phrase, open **MIDI Monitor**, select a single track or channel and tap, then choose **Export MIDI**. The format 0 file contains notes and tempo at 480 PPQ. It leaves out setup messages, controller curves and per-note expression.
+To save the notes of a track, open the Export window and choose the MIDI track under **Track**. The format 0 file contains notes and tempo at 480 PPQ. It leaves out setup messages, controller curves and per-note expression.
 
 ## Route and print audio
 
@@ -345,7 +345,7 @@ Web MIDI input → MidiInputs → normalized source and level ┐
 Gamepad sample → slot calibration → source and level      ├→ Devices → Router → ControllerHost
 Keyboard → source and level                               ┘       ↳ Learn / Test / saved routes
 
-PX-24XXL or generator → track FX → channel chain ┬→ MIDI Monitor and armed MIDI outputs
+PX-24XXL or generator → track FX → channel chain ┬→ hardware MIDI outputs
                                                 └→ instruments → Audio To → Audio Mixer
 Audio Mixer → Print audio → one pattern as a WAV
 Bottom toolbar → Export WAV → whole song, a span of bars or single tracks

@@ -17,7 +17,7 @@ const { outputFiles } = await build({
       export { addDevice, studioApp, trackDevices } from '@waterfallmusic/sdk/track-devices'
       export { MusicProject } from '@waterfallmusic/sdk/project'
       export { MusicTransport, renderSong, renderStrips } from '@waterfallmusic/sdk/transport'
-      export { exportAudio } from '@waterfallmusic/sdk/export-window'
+      export { exportAudio, exportMidi } from '@waterfallmusic/sdk/export-window'
       export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
       export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
     `,
@@ -38,7 +38,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
   footer: { js: '//# sourceURL=music-export.js' },
 })
-const { addDevice, studioApp, trackDevices, MusicProject, MusicTransport, renderSong, renderStrips, exportAudio, generators, generatorDefaults, devices, fresh } = await import(
+const { addDevice, studioApp, trackDevices, MusicProject, MusicTransport, renderSong, renderStrips, exportAudio, exportMidi, generators, generatorDefaults, devices, fresh } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -202,6 +202,26 @@ test('mixed files include each instrument once when a return plays through anoth
   pattern.lanes[0].values.fill(100)
   song.sequence.setPattern(1, pattern)
   assert.deepEqual(await mix([a, b]), separate)
+})
+
+test('a MIDI track is saved as the notes that reach its instrument', async t => {
+  const { song } = desk(t)
+  const { sequence: s } = song
+  s.clock(120, 4)
+  s.setTrack(2, { channel: 2 })
+  s.setStep(2, 1, { note: 65, velocity: 80, gate: 100 })
+  s.setStep(2, 2, { note: 62, velocity: 70, gate: 50 })
+  s.setEffects(2, { lowNote: 64 })
+  s.renameChannel(2, 'Lead/1')
+  const { name, blob } = exportMidi(song, 2)
+  assert.deepEqual([name, blob.type], ['Lead_1.mid', 'audio/midi'])
+  const file = Buffer.from(await blob.arrayBuffer())
+  assert.equal(file.toString('ascii', 0, 4), 'MThd')
+  assert.equal(file.readUInt16BE(12), 480)
+  // Channel two, the one note its range lets through, an exact sixteenth, then 360 ticks of rest.
+  assert.deepEqual([...file.subarray(29)], [0, 0x91, 65, 80, 120, 0x81, 65, 0, 0x82, 104, 255, 47, 0])
+  // The first track plays nothing.
+  assert.throws(() => exportMidi(song, 1), /is silent here/)
 })
 
 test('cancelling the archive stops reading the remaining WAV files', async t => {

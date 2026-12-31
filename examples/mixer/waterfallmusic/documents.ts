@@ -44,7 +44,7 @@ import {
   type StudioModes,
 } from '@waterfallmusic/sdk/returns'
 import { checkedRange, type StepRange } from '@waterfallmusic/sdk/loop-clock'
-import { signatureText, type BeatUnit } from '@waterfallmusic/sdk/time-signature'
+import type { BeatUnit } from '@waterfallmusic/sdk/time-signature'
 import type { SongKey } from '@waterfallmusic/sdk/scales'
 import { highestA, lowestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
@@ -672,175 +672,91 @@ export class MusicDocuments extends EventTarget {
   }
 }
 
-type Summary = ReturnType<MusicDocuments['describe']>
-
-function meter(label: string, song: Summary) {
-  const notes = song.hits.reduce((sum, n) => sum + n, 0)
-  const channels = song.hits.filter(n => n > 0).length
-  return html`<section aria-label=${label}>
-    <header><b>${label}</b><span>${song.tempo} BPM</span><span>${song.length} steps${song.signature ? ' · ' + signatureText(song.signature) : ''}</span>
-      <span>${song.loop ? 'Loop' : 'One pass'}</span></header>
-    <div class="meter" aria-hidden="true">
-      ${song.hits.map(
-        (n, i) => html`<div title=${`MIDI channel ${i + 1} · ${n} ${n === 1 ? 'note' : 'notes'}`}>
-        <i style=${'height:' + Math.min(100, (100 * n) / song.length) + '%'}></i>${String(i + 1).padStart(2, '0')}
-      </div>`,
-      )}
-    </div>
-    <footer>${notes} source ${notes === 1 ? 'note' : 'notes'} · ${channels} ${channels === 1 ? 'channel' : 'channels'} · WF-33 ${song.receiver ? 'CH ' + song.receiver : 'off'} · A ${song.concertA} Hz</footer>
-    <div>Strip routes ${song.audio.paths} · Send A ${song.audio.TapeA} · Send B ${song.audio.TapeB}</div>
-    ${song.routes ? html`<div>MIDI feeds ${song.routes.feeds} · Piano rolls ${song.routes.rolls}</div>` : null}
-  </section>`
-}
-
-/** A chooser only stages text. Closing the view discards the preview,
- * including a file read that may still be in flight. */
+/** Three keys: save the song, open another one, and swap back to the one before. */
 export class SongFiles extends LitElement {
   static override properties = { documents: { attribute: false } }
   static override styles = [
     ...foundation,
     css`
       :host { display:grid; gap:10px; padding:10px; color:#21242a; background:#d6d7db;
-        font:13px/1.4 Arial,sans-serif; container-type:inline-size }
-      section { background:#20262c; color:#b1eddb; border:1px solid #15171c; border-radius:5px;
-        padding:8px; box-shadow:inset 0 2px 6px #0007,0 1px #fff; font:12px/1.5 monospace }
-      header, .actions { display:flex; gap:6px 10px; align-items:center; flex-wrap:wrap }
-      b { color:#ffc087; letter-spacing:.08em; margin-right:auto; text-transform:uppercase }
-      footer { color:#d6dde3; margin-top:5px }
-      .meter { display:grid; grid-template-columns:repeat(16,minmax(0,1fr)); gap:3px; margin-top:6px }
-      .meter div { display:grid; grid-template-rows:32px auto; text-align:center; align-items:end;
-        color:#c8d6db; font:12px/1.5 monospace; background:linear-gradient(#344449 32px,transparent 32px) }
-      i { background:repeating-linear-gradient(to top,#87e6c0 0 3px,transparent 3px 4px); min-height:0 }
+        font:13px/1.4 Arial,sans-serif }
+      .actions { display:flex; gap:6px 10px; flex-wrap:wrap }
       button { min-height:34px; flex:auto; padding:4px 10px; gap:6px; border-radius:4px; color:#1c2229;
         background:linear-gradient(#fff,#bcbfc7); box-shadow:inset 0 1px white,0 1px 1px #2224;
         border:1px solid #656872; font-weight:bold }
       button:enabled:hover { background:white; color:#12171d }
       button:enabled:active { box-shadow:inset 0 2px 4px #0004 }
       button:disabled { opacity:.55 }
-      .load { background:#24574e; color:white; box-shadow:inset 0 1px #458879; border-color:#0c302a }
-      .load:enabled:hover { background:#143c37; color:white }
       button:focus-visible { text-decoration:underline; text-underline-offset:3px }
-      p { margin:0; overflow-wrap:anywhere }
-      .detail { font-size:12px; color:#383c44 }
-      [role=status] { font-weight:bold }
-      [role=status]:empty { display:none }
+      p { margin:0; font-weight:bold; overflow-wrap:anywhere }
       @media (pointer:coarse) { button { min-height:44px } }
-      @container(max-width:310px) { .meter { gap:1px } .meter div { letter-spacing:-.07em } }
     `,
   ]
   declare documents: MusicDocuments
   private readonly picker = createRef<HTMLInputElement>()
   private scope?: AbortController
-  private pending: { text: string; preview: Summary } | undefined
-  private notice = ''
-  private reading = false
+  /** What went wrong with the last key, if anything did. */
+  private problem = ''
 
+  // A file that is still being read must not open once the window has gone.
   private listen() {
     this.scope?.abort()
     this.scope = new AbortController()
-    const refresh = () => this.requestUpdate()
-    const { project, transport } = this.documents
-    for (const target of [this.documents, project, transport, transport.midi])
-      target.addEventListener('change', refresh, { signal: this.scope.signal })
+    this.documents.addEventListener('change', () => this.requestUpdate(), { signal: this.scope.signal })
   }
-
   override connectedCallback() {
     super.connectedCallback()
     if (this.documents) this.listen()
   }
-
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (changed.has('documents')) {
-      this.reset()
-      this.listen()
-    }
+    if (changed.has('documents') && this.isConnected) this.listen()
   }
-
   override disconnectedCallback() {
     this.scope?.abort()
-    this.reset()
     super.disconnectedCallback()
   }
 
-  private reset(message = '') {
-    this.pending = undefined
-    this.reading = false
-    this.notice = message
-    this.requestUpdate()
-  }
-
-  private async choose(event: Event) {
-    const input = event.currentTarget as HTMLInputElement
-    const file = input.files?.[0]
-    input.value = ''
-    if (!file || this.reading) return
-    this.pending = undefined
-    this.reading = true
-    this.notice = 'Checking song…'
-    this.requestUpdate()
-    const signal = this.scope!.signal
+  private attempt(action: () => void, problem: string) {
+    this.problem = ''
     try {
-      const text = await readJSON(file)
-      if (signal.aborted) return
-      this.pending = { text, preview: this.documents.inspect(text) }
-      this.reading = false
-      this.notice = file.name
-      this.requestUpdate()
+      action()
     } catch {
-      if (!signal.aborted) this.reset('Could not open this file. Choose a WaterfallMusic song up to 8 MB.')
+      this.problem = problem
     }
+    this.requestUpdate()
   }
-
-  private save() {
-    try {
+  private readonly save = () =>
+    this.attempt(() => {
       const text = this.documents.save()
       download(new Blob([text], { type: 'application/json' }), 'WaterfallMusic.song.json')
-      this.notice = 'Song download requested.'
-    } catch {
-      this.notice = 'Could not save this song. Check the instrument settings and file size.'
-    }
-    this.requestUpdate()
+    }, 'Could not save this song.')
+  private readonly open = async (event: Event) => {
+    const input = event.currentTarget as HTMLInputElement
+    const file = input.files?.[0]
+    // The same file can be chosen again.
+    input.value = ''
+    if (!file) return
+    // The file chosen last wins, however long the one before takes.
+    this.listen()
+    const { signal } = this.scope!
+    const text = await readJSON(file).catch(() => undefined)
+    if (signal.aborted) return
+    this.attempt(() => {
+      if (text === undefined) throw TypeError('Not a song')
+      this.documents.load(text)
+    }, 'Could not open this song.')
   }
-
-  private apply(text?: string) {
-    try {
-      if (text === undefined) this.documents.revert()
-      else this.documents.load(text)
-      this.reset(text === undefined ? 'Songs swapped.' : 'Song ready.')
-    } catch {
-      this.reset('Could not recall this song. Check the instrument settings.')
-    }
-  }
+  private readonly swap = () => this.attempt(() => this.documents.revert(), 'Could not open the song before.')
 
   protected override render() {
-    const staged = this.pending
-    const { armed } = this.documents.transport.midi.describe()
     return html`
-      ${meter('Current', this.documents.describe())}
-      <p>Song files include all PX-24XXL tracks, automation, MIDI channels, inputs, piano roll notes, instruments,
-        Scripture selections, mixer effects, routing, tuning and timing.</p>
-      <p class="detail">Sampler pads, controller bindings and device choices stay on this desk.</p>
-      ${armed.length ? html`<p>MIDI OUT stays armed on channels ${armed.join(', ')} when switching songs.</p>` : null}
-      <input type="file" hidden accept=".json,application/json" ${ref(this.picker)} @change=${this.choose}>
-      <p role="status">${this.notice}</p>
-      ${
-        staged
-          ? html`
-        ${meter('Selected', staged.preview)}
-        <p>Loading a different song stops playback and replaces the current song. Swap back restores it.</p>
-        <div class="actions">
-          <button @click=${() => this.reset()}>Cancel</button>
-          <button class="load" @click=${() => this.apply(staged.text)}>${icon('open', 16)}Load song</button>
-        </div>`
-          : html`
-        <div class="actions">
-          <button @click=${this.save}>${icon('share', 16)}Save song</button>
-          <button ?disabled=${this.reading} @click=${() => this.picker.value?.click()}>${icon('folder', 16)}Choose file</button>
-          <button ?disabled=${!this.documents.canRevert || this.reading} @click=${() => this.apply()}>${icon('swap', 16)}Swap back</button>
-        </div>
-        ${this.documents.canRevert ? html`<p class="detail">Swap back stops playback and exchanges this song with the previous one, including recent edits.</p>` : null}
-      `
-      }
+      <input type="file" hidden accept=".json,application/json" ${ref(this.picker)} @change=${this.open}>
+      <div class="actions">
+        <button @click=${this.save}>${icon('share', 16)}Save</button>
+        <button @click=${() => this.picker.value?.click()}>${icon('folder', 16)}Open</button>
+        <button ?disabled=${!this.documents.canRevert} @click=${this.swap}>${icon('swap', 16)}Swap back</button>
+      </div>
+      ${this.problem ? html`<p role="alert">${this.problem}</p>` : null}
     `
   }
 }
@@ -850,9 +766,9 @@ export function documentsApp(documents: MusicDocuments): DesktopApp {
   return {
     id: 'documents',
     title: 'Song Files',
-    description: 'Save or load a WaterfallMusic song and swap back to the previous song.',
+    description: 'Save a song, open another one, or swap back to the one before.',
     icon: 'json',
-    width: 452,
+    width: 340,
     view: () => html`<music-song-files .documents=${documents}></music-song-files>`,
   }
 }

@@ -2,7 +2,6 @@ import { type NoteSource, ownSound } from '@waterfallmusic/sdk/chain-signal'
 import { ChainSize } from '@waterfallmusic/sdk/chain-size'
 import { channelKnob } from '@waterfallmusic/sdk/channel-strip'
 import { channelHeading, channelTitles, players } from '@waterfallmusic/sdk/channel-title'
-import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import { MidiLevels } from '@waterfallmusic/sdk/midi-meter'
 import '@waterfallmusic/sdk/dropdown'
@@ -183,7 +182,7 @@ export class MidiChannelMixer extends SequencePanel {
       <mixer-channel-name kind="MIDI" .channel=${n} .value=${this.sequence.channelName(n)} .fallback=${this.titles?.get(n)}
         @channel-name-change=${(e: CustomEvent<ChannelRename>) => this.sequence.renameChannel(n, e.detail.name)}></mixer-channel-name>
       ${project ? midiInput(project, n, name(n), action => this.editRoute(action), this.readings) : nothing}
-      ${project ? channelRouting(project, n, name(n), action => this.editRoute(action), chain, this.readings) : nothing}
+      ${project ? channelRouting(project, n, name(n), action => this.editRoute(action), chain, this.readings, this.output) : nothing}
       <div class="knobs"><div class="dials">${project?.receiver.channel === n ? this.knob(n, 'program') : nothing}${this.knob(n, 'pan')}${this.knob(n, 'expression')}</div></div>
       <div class="fader">
         <div class="meter" role="meter" aria-label=${name(n) + ' input velocity'} aria-valuemin="0" aria-valuemax="127" aria-valuenow="0"
@@ -300,7 +299,6 @@ export class MidiChannelMixer extends SequencePanel {
             .map(({ title }) => title)
             .join(' + ')
         : ''
-    const sends = this.output ? this.sends(this.output) : nothing
     // A channel, its instrument and its strip often share a name. Say it once.
     const title = this.titles?.get(n)
     const output = project ? audioLabel(project, n) : ''
@@ -345,7 +343,7 @@ export class MidiChannelMixer extends SequencePanel {
         }
         <span class="legend"><i></i>IN <i></i>OUT · VELOCITY</span>
       </header>
-      ${this.routeError ? html`<div role="alert">${this.routeError}</div>` : nothing}
+      ${this.routeError || this.output?.error ? html`<div role="alert">${this.routeError || this.output?.error}</div>` : nothing}
       <main ${ref(this.chainSize.strips)}>${
         this.channels.length
           ? html`<div role="grid" aria-label="MIDI tracks"><div class="strips" role="row">${repeat(
@@ -361,31 +359,10 @@ export class MidiChannelMixer extends SequencePanel {
         project && this.channels.length
           ? html`${this.chainSize.stripsLine()}<div class="bay" ${ref(this.chainSize.bay)}><div class="pane"><music-track-chain ${ref(this.chain)} .project=${project} .transport=${this.transport} .channel=${n}
         .windows=${this.windows} .context=${this.context} .input=${this.input} .apart=${this.chainSize.roomy}
-        @open-note-source=${this.openSource}></music-track-chain>${sends}</div>${this.chainSize.chainLine()}</div>`
-          : sends
+        @open-note-source=${this.openSource}></music-track-chain></div>${this.chainSize.chainLine()}</div>`
+          : nothing
       }
     </article>`
-  }
-  private sends(out: MidiOutput) {
-    const ports = out.ports()
-    const { armed, connected } = out.describe()
-    // Keep earlier port grants visible even when the loaded song has fewer tracks.
-    const sends = channelNumbers.filter(n => this.channels.includes(n) || armed.includes(n))
-    const selected = ports.findIndex(p => p.id === out.selected)
-    return html`<div class="output">
-      <strong>MIDI OUT <span>${out.error || (out.pending ? 'Connecting…' : connected ? (armed.length ? 'CH ' + armed.map(n => digits(n)).join(' · ') : 'Select channels') : 'Off')}</span></strong>
-      <div class="ports">
-        <button ?disabled=${out.pending} @click=${() => out.connect()}>${out.hasAccess ? 'Rescan outputs' : 'Connect MIDI output'}</button>
-        ${out.hasAccess && !out.pending ? (ports.length ? choiceMenu(html, { label: 'MIDI output port', choices: ['Choose output', ...ports.map(p => p.name)] }, selected + 1, i => out.select(ports[i - 1]?.id)) : html`<span role="status">No outputs connected</span>`) : null}
-        ${out.hasAccess || out.pending ? html`<button @click=${() => out.disconnect()}>Disconnect output</button>` : null}
-      </div>
-      ${
-        connected
-          ? html`<p>Choose channels to send notes, program and CC 7, 10 and 11 during playback. Use a dedicated output. Stop clears its queued messages.</p>
-      <div class="sends" role="group" aria-label="MIDI sends">${sends.map(n => toggleButton({ text: digits(n), label: 'Send MIDI channel ' + n, pressed: armed.includes(n) }, () => out.arm(n, !armed.includes(n))))}</div>`
-          : null
-      }
-    </div>`
   }
 }
 customElements.define('midi-channel-mixer', MidiChannelMixer)

@@ -760,10 +760,10 @@ test('every WaterfallSim app that makes, shapes or moves sound is a device, or i
     'beatdevil',
     'puremoods',
     'lfo', 'octopus', 'sensor', // Song-wide apps.
-    'input', // Chooses what the sensor hears.
+    'input', // Belongs to WaterfallSim. Here the sidechain is the mix.
     'mixer', // Its strips are the audio tracks, its effects are in the catalog.
     'px24', // PX-24XXL is its larger version.
-    'scrubz', // Rewinds the speakers. No sound of its own.
+    'scrubz', // Belongs to WaterfallSim.
     'spectra', // Only looks at the sound.
   ].sort())
 })

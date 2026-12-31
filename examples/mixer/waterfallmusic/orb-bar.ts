@@ -24,7 +24,7 @@ type Room = (typeof rooms)[number][0]
  * @slot keys, clock, pace, level The row. They stay in it at any width.
  * @slot feel, level-icon, level-number They leave the row below 940 px. `feel` goes to the panel.
  * @slot beat, output They move into the panel below 1200 px.
- * @slot settings, tuning What is chosen once. Always in the panel, so that the row stays calm.
+ * @slot tuning What is chosen once. Always in the panel, so that the row stays calm.
  * @slot more-icon The icon of the key that opens the panel.
  * @cssprop --bar-tint, --bar-edge The colour of the water and of the line along its top.
  * @cssprop --bar-font The typeface.
@@ -111,7 +111,6 @@ export class OrbBar extends LitElement {
       </div>
       <div class="panel" popover tabindex="-1" ${ref(this.panel)} @beforetoggle=${this.toggled}>
         ${left > 2 ? nothing : beat}
-        <slot name="settings"></slot>
         <div class="group">${left > 1 ? nothing : feel}<slot name="tuning"></slot></div>
         ${left > 2 ? nothing : output}
       </div>

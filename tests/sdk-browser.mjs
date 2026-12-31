@@ -559,11 +559,6 @@ export async function musicInstruments(page, mobile) {
   await button('Stop mix').click()
   assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.position),0)
   await button('Close MIDI Mixer').click()
-  if(!mobile){
-    await button('MIDI Monitor').click()
-    await page.locator('midi-note-monitor rect[data-note^="CH 16"]').waitFor()
-    await button('Close MIDI Monitor').click()
-  }
   assert.ok(await page.evaluate(()=>window.waterfallMusic.mixer.tracks.every(track=>!track.loaded)))
   await button('Close PX-24XXL · CH 16 · WF-33').click()
   await page.evaluate(()=>window.waterfallMusic.controls.invoke('@open.wf33'))

@@ -81,13 +81,6 @@ test('the picker keeps the desktop floor at phone widths and on short screens', 
   assert.match(css, /height: min\([^;]+- var\(--foot\)\)/)
 })
 
-test('the large touch targets in MIDI output include the port menu', () => {
-  const styles = readFileSync(resolve(folder, 'midi-mixer.css'), 'utf8')
-  const touch = styles.slice(styles.indexOf('@media (pointer: coarse)'))
-  // Its 1 px borders are outside the button that actually receives a tap.
-  assert.ok(/\.output music-dropdown\s*\{\s*min-height: 46px/.test(touch))
-})
-
 // A face that uses a missing name draws nothing, and no other test opens them all.
 test('every device and pattern face draws with its first settings', t => {
   const { api, main, draw } = page(t, panels)

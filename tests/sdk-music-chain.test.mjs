@@ -11,7 +11,7 @@ test('Apps keeps a device only while it cannot go on a track', () => {
   for (const { key } of rest)
     for (const app of [key.replace(':', '-'), key.split(':').at(-1)])
       assert.ok(!deviceNames.has(app), app + ' has to stay in Apps')
-  for (const app of ['midi', 'mixer', 'input', 'notes', 'bindings', 'interface', 'wallpaper'])
+  for (const app of ['midi', 'mixer', 'bindings', 'interface', 'wallpaper'])
     assert.ok(!deviceNames.has(app), app + ' is a tool')
   for (const app of ['steps', 'wf33', 'sampler', 'agate', 'generate-millrace', 'midi-effects'])
     assert.ok(deviceNames.has(app), app + ' belongs on a track')

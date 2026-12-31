@@ -1,4 +1,4 @@
-import { pickOption } from './music-dropdown.mjs'
+import { routeMenu } from './sdk-music-routes.mjs'
 import { fillTracks } from './sdk-music-tracks.mjs'
 import assert from 'node:assert/strict'
 
@@ -58,13 +58,7 @@ export async function musicSessionChecks(page) {
   await page.locator('sensor-studio .matrix').waitFor({state:'attached'})
   await page.evaluate(async()=>{
     const h=window.waterfallMusic
-    await h.openInput('chainDepth')
     h.launcher.close('sensor')
-  })
-  await page.locator('#desktop-input side-chain').waitFor()
-  await page.evaluate(async()=>{
-    const h=window.waterfallMusic
-    h.desktop.close('input')
     await h.desktop.open('spectra')
   })
   assert.equal(await page.locator('#desktop-spectra .patch small').count(),0)
@@ -296,8 +290,7 @@ export async function musicTimingChecks(page) {
         t.seek(long?2.6:1.5)
         await t.play()
         if(!t.playing)throw Error(t.error||'No playback clock')
-        await p.chain.connect('Mix')
-        if(p.chain.mode!=='Mix')throw Error('Could not connect the live mixer tap')
+        if(p.chain.mode!=='Mix')throw Error('The sidechain does not follow the mix')
         const old=t.position
         s.clock(240)
         curves.push([old,t.position])
@@ -348,7 +341,6 @@ export async function musicMidiOutputChecks(page) {
     await desk.desktop.open('midi')
   })
   const panel=page.locator('midi-channel-mixer')
-  await panel.getByRole('button',{name:'Connect MIDI output'}).waitFor()
   const adder=panel.locator('music-add-device')
   await adder.waitFor()
   assert.equal(await adder.count(),1,'One way to add a device')
@@ -371,15 +363,20 @@ export async function musicMidiOutputChecks(page) {
   assert.equal(await page.evaluate(()=>window.waterfallMusic.documents.save()),saved)
   const button=name=>panel.getByRole('button',{name,exact:true})
   assert.equal(await page.evaluate(()=>window.testMidi.requests.length),0)
-  await button('Connect MIDI output').click()
-  const port=panel.getByLabel('MIDI output port')
-  await pickOption(port,1)
-  const arm=button('Send MIDI channel 16')
-  await arm.waitFor()
-  assert.deepEqual(await page.evaluate(()=>window.testMidi.requests),[{sysex:false}])
-  assert.deepEqual(await page.evaluate(()=>window.testMidi.wire),[])
-  await arm.click()
+  // The menu names no hardware until it may ask the browser. One port is taken at once.
+  const to=routeMenu(panel,'MIDI channel 16 MIDI To')
+  await to.choose('find')
   await page.waitForFunction(()=>window.waterfallMusic.transport.midi.describe().armed.includes(16))
+  assert.deepEqual(await page.evaluate(()=>window.testMidi.requests),[{sysex:false}])
+  assert.deepEqual([await to.text(),await to.value()],['Test device','port:test-private-id'])
+  // Leaving the hardware closes the port. Choosing it again asks nothing new.
+  await to.choose('0')
+  assert.deepEqual(await page.evaluate(()=>[window.waterfallMusic.transport.midi.describe(),window.testMidi.port.opened]),
+    [{connected:false,armed:[]},false])
+  await to.choose('port:test-private-id')
+  await page.waitForFunction(()=>window.waterfallMusic.transport.midi.describe().armed.includes(16))
+  assert.equal(await page.evaluate(()=>window.testMidi.requests.length),1)
+  assert.deepEqual(await page.evaluate(()=>window.testMidi.wire),[])
   assert.deepEqual(await page.evaluate(()=>{
     const h=window.waterfallMusic
     if(JSON.stringify(h.documents.save()).includes('test-private-id'))throw Error('Device leaked to song')

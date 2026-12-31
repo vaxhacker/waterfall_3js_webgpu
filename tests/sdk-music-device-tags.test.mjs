@@ -59,7 +59,7 @@ test('every device in every bank has one entry and no entry is left over', () =>
   assert.deepEqual(Object.keys(deviceTags).sort(), keys)
   const listed = Object.values(deviceFolders).flatMap(folders => Object.values(folders).flatMap(Object.keys))
   assert.equal(listed.length, new Set(listed).size, 'A device is in two folders')
-  assert.deepEqual(musicInstruments.filter(id => !studioKind(id)).sort(), ['lfo', 'octopus', 'scrubz', 'sensor', 'spectra'])
+  assert.deepEqual(musicInstruments.filter(id => !studioKind(id)).sort(), ['lfo', 'octopus', 'sensor', 'spectra'])
 })
 
 test('folders sit inside the kind that the device code implies', () => {

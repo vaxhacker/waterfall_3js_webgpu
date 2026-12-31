@@ -1,4 +1,4 @@
-import { css, html } from 'lit'
+import { css, html, nothing } from 'lit'
 import {
   channelHeading,
   channelTitles,
@@ -13,6 +13,7 @@ import { peakDb } from '@waterfallsim/studio/ui/visible-meter'
 import { audioTrackLimit, type AudioDestination, type MusicProject } from '@waterfallmusic/sdk/project'
 import { channelNumbers, type MidiFeed } from '@waterfallmusic/sdk/sequence'
 import { TrackLevels, type MidiLevels } from '@waterfallmusic/sdk/midi-meter'
+import type { MidiOutput } from '@waterfallmusic/sdk/midi-output'
 import type { DropLevel, DropRow } from '@waterfallmusic/sdk/dropdown'
 import type { RouteChoice } from '@waterfallmusic/sdk/route-menu'
 import '@waterfallmusic/sdk/route-menu'
@@ -153,6 +154,48 @@ export function midiInput(
     @route-choose=${choose}></music-route-menu>`
 }
 
+const portRow = 'port:'
+/** The row that asks the browser for MIDI outputs. It never asks by itself. */
+const findPorts = 'find'
+/** The hardware outputs as rows of MIDI To. The desk has one of them open at a
+ * time, so while another track plays into it the others have to wait. */
+function hardwareRows(project: MusicProject, n: number, out: MidiOutput): DropRow[] {
+  const group = 'Hardware'
+  const ports = out.ports()
+  if (!ports.length) return [{ id: findPorts, group, label: 'MIDI hardware…', blocked: out.pending }]
+  const other = out.describe().armed.find(i => i !== n)
+  const open = ports.find(({ id }) => id === out.selected)
+  return ports.map(({ id, name }) => ({
+    id: portRow + id,
+    group,
+    label: name,
+    blocked:
+      other && open && id !== open.id
+        ? channelHeading(project, other) + ' plays into ' + open.name
+        : undefined,
+  }))
+}
+/** Send the notes of a track to the port of a row. A single port needs no second choice. */
+async function playInto(out: MidiOutput, n: number, row: string) {
+  let port: string | undefined = row.slice(portRow.length)
+  if (row === findPorts) {
+    await out.connect()
+    if (out.error) return
+    const ports = out.ports()
+    if (!ports.length) throw Error('No MIDI output found.')
+    if (ports.length > 1) return
+    port = ports[0]!.id
+  }
+  if (out.selected !== port) await out.select(port)
+  if (out.selected === port) out.arm(n, true)
+}
+/** Take a track off the hardware. The last one lets go of the port. */
+function leavePort(out: MidiOutput, n: number) {
+  if (!out.describe().armed.includes(n)) return
+  out.arm(n, false)
+  if (!out.describe().armed.length) void out.select()
+}
+
 // A channel can feed several instruments. Moving a receiver never clears its
 // neighbours or changes the track sends, audio mix or external port grants.
 export function channelRouting(
@@ -162,6 +205,7 @@ export function channelRouting(
   edit: (action: () => void) => void,
   chain = project.sequence.chain(n),
   readings: () => MidiReadings = () => ({}),
+  out?: MidiOutput,
 ) {
   const { sequence } = project
   const attached = players(project, n, chain)
@@ -180,10 +224,11 @@ export function channelRouting(
       event.currentTarget!.dispatchEvent(
         new CustomEvent('show-chain', { detail: n, bubbles: true, composed: true }),
       )}>${summary}</button>
-  ${
-    attached.length
-      ? audioOutput(project, n, label, silent ? to : undefined)
-      : midiOutput(project, n, label, edit, readings)
+  ${attached.length ? audioOutput(project, n, label, silent ? to : undefined) : nothing}${
+    // A track that already plays hardware keeps the choice when it gets an instrument.
+    !attached.length || out?.describe().armed.includes(n)
+      ? midiOutput(project, n, label, edit, readings, out)
+      : nothing
   }`
 }
 
@@ -193,9 +238,13 @@ function midiOutput(
   label: string,
   edit: (action: () => void) => void,
   readings: () => MidiReadings,
+  out?: MidiOutput,
 ) {
   const { sequence } = project
   const { to } = sequence.routing(n)
+  const port = out?.describe().armed.includes(n)
+    ? out.ports().find(({ id }) => id === out.selected)
+    : undefined
   const titles = channelTitles(project)
   const rows = (): DropRow[] => {
     const titles = channelTitles(project)
@@ -212,19 +261,33 @@ function midiOutput(
           blocked: i === to ? undefined : loop(sequence.routeLoop(n, { ...route, to: i })),
           level: velocity(() => readings().levels?.[i - 1]?.input),
         })),
+      ...(out ? hardwareRows(project, n, out) : []),
     ]
   }
+  const choose = async ({ detail: { id } }: CustomEvent<RouteChoice>) => {
+    const next = Number(id)
+    const hardware = Number.isNaN(next)
+    try {
+      if (out && hardware) await playInto(out, n, id)
+      else if (out) leavePort(out, n)
+    } catch (error) {
+      return edit(() => {
+        throw error
+      })
+    }
+    // Still on its old target while the browser asks, or with several ports to choose from.
+    if (hardware && !out?.describe().armed.includes(n)) return
+    edit(() => {
+      const route = sequence.routing(n)
+      if (next) route.to = next
+      else delete route.to
+      sequence.setRouting(n, route)
+    })
+  }
   return html`<music-route-menu caption="MIDI To" .label=${label + ' MIDI To'} .rows=${rows}
-    .value=${String(to ?? 0)} .text=${to ? titles.get(to)! : 'No Output'}
-    .hint=${to ? channelHeading(project, to, titles.get(to)) : undefined}
-    @route-choose=${({ detail }: CustomEvent<RouteChoice>) =>
-      edit(() => {
-        const route = sequence.routing(n)
-        const next = Number(detail.id)
-        if (next) route.to = next
-        else delete route.to
-        sequence.setRouting(n, route)
-      })}></music-route-menu>`
+    .value=${port ? portRow + port.id : String(to ?? 0)} .text=${port?.name ?? (to ? titles.get(to)! : 'No Output')}
+    .hint=${to && !port ? channelHeading(project, to, titles.get(to)) : undefined}
+    @route-choose=${choose}></music-route-menu>`
 }
 
 const add = '+'
