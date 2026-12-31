@@ -751,9 +751,9 @@ test('what does not fit in the bar is behind its one key', async t => {
   const bar = root.querySelector('orb-bar')
   const slots = where => [...bar.shadowRoot.querySelectorAll(where + ' slot')].map(slot => slot.name)
   for (const [width, ...panel] of [
-    [1440, 'settings', 'tuning'], [1100, 'settings', 'tuning'],
-    [1099, 'beat', 'settings', 'tuning', 'output'], [860, 'beat', 'settings', 'tuning', 'output'],
-    [859, 'beat', 'settings', 'feel', 'tuning', 'output'], [320, 'beat', 'settings', 'feel', 'tuning', 'output'],
+    [1440, 'settings', 'tuning'], [1200, 'settings', 'tuning'],
+    [1199, 'beat', 'settings', 'tuning', 'output'], [940, 'beat', 'settings', 'tuning', 'output'],
+    [939, 'beat', 'settings', 'feel', 'tuning', 'output'], [320, 'beat', 'settings', 'feel', 'tuning', 'output'],
   ]) {
     await resize(bar, width)
     assert.deepEqual(slots('.panel'), panel, 'Behind the key at ' + width)
@@ -763,7 +763,7 @@ test('what does not fit in the bar is behind its one key', async t => {
     const all = [...row, ...panel]
     assert.deepEqual([...new Set(all)], all)
     for (const el of bar.children)
-      assert.ok(['orb', 'slider', ...all].includes(el.slot) || (width < 860 && /^level-/.test(el.slot)), el.slot + ' at ' + width)
+      assert.ok(['orb', 'slider', ...all].includes(el.slot) || (width < 940 && /^level-/.test(el.slot)), el.slot + ' at ' + width)
   }
 })
 

@@ -135,6 +135,7 @@ async function handChecks(page,toolbar,drawer) {
   await page.evaluate(()=>{
     const {transport} = window.waterfallMusic, {seek} = transport
     window.barSeeks = 0
+    window.barSeek = seek
     transport.seek = at => { window.barSeeks++; seek(at) }
   })
   const middle = box.y+box.height/2
@@ -147,7 +148,7 @@ async function handChecks(page,toolbar,drawer) {
   const at = await page.evaluate(()=>window.waterfallMusic.transport.position)
   assert.deepEqual([await seeks(),await page.evaluate(()=>window.waterfallMusic.transport.playing||window.waterfallMusic.transport.starting)],[1,true])
   assert.ok(at>=duration*.48 && at<duration*.5+.6,'It lands under the pointer: '+at+' of '+duration)
-  await page.evaluate(()=>{ delete window.waterfallMusic.transport.seek; window.waterfallMusic.transport.stop() })
+  await page.evaluate(()=>{ window.waterfallMusic.transport.seek = window.barSeek; window.waterfallMusic.transport.stop() })
   await page.mouse.click(box.x+box.width/2,middle)
   assert.ok(Math.abs((await read()).at-duration/2) < duration*.02,'A click lands under the pointer')
   await page.evaluate(()=>window.waterfallMusic.transport.seek(.5))
@@ -432,8 +433,8 @@ export async function toolbarChecks(page) {
       // Swing and the beat with export are out in the open wherever they fit. Tuning is in the panel at any width.
       for (const [width,open,swing,beat,tuning] of [
         [1440,false,true,true,false],[1440,true,true,true,true],[1260,false,true,true,false],
-        [1100,false,true,true,false],[1099,false,true,false,false],[1024,false,true,false,false],[1024,true,true,true,true],[860,false,true,false,false],
-        [740,false,false,false,false],[740,true,true,true,true],[680,false,false,false,false],[679,false,false,false,false],[500,false,false,false,false],
+        [1200,false,true,true,false],[1199,false,true,false,false],[1024,false,true,false,false],[1024,true,true,true,true],[940,false,true,false,false],
+        [939,false,false,false,false],[768,false,false,false,false],[768,true,true,true,true],[720,false,false,false,false],[719,false,false,false,false],[500,false,false,false,false],
         [360,false,false,false,false],[360,true,true,true,true],[320,false,false,false,false],[320,true,true,true,true],
       ]) {
         await page.setViewportSize({width,height:760})
@@ -450,7 +451,7 @@ export async function toolbarChecks(page) {
         for (const name of ['Play mix','Stop mix','Rewind','Loop']) assert.ok(await button(toolbar,name).isVisible(),name)
         for (const name of ['Main volume','Song position','Loop start','Loop end']) assert.ok(await toolbar.getByRole('slider',{name,exact:true}).isVisible(),name)
         assert.ok(await value('BPM').isVisible() && await value('Position').isVisible())
-        assert.equal((await toolbar.boundingBox()).height,width < 680 ? 140 : 108,'Height of the bar at ' + width)
+        assert.equal((await toolbar.boundingBox()).height,width < 720 ? 140 : 108,'Height of the bar at ' + width)
         const dimensions = await toolbar.evaluate(async element => {
           await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
           const box = element.getBoundingClientRect()
@@ -478,7 +479,7 @@ export async function toolbarChecks(page) {
               .map(([item,r]) => name(item) + ' ' + r.width + 'x' + r.height),
             cut: shown.filter(item => item.matches('button,.caption,.value,slide-digits') && item.scrollWidth > item.clientWidth + 1).map(name),
             outside: parts.filter(([,r]) => r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight).map(([item]) => name(item)),
-            volume: element.shadowRoot.querySelector('stream-fader').getBoundingClientRect().width >= 60,
+            volume: element.shadowRoot.querySelector('stream-fader').getBoundingClientRect().width >= (innerWidth < 340 ? 60 : 80),
             horizontal: element.scrollWidth <= element.clientWidth + 1 && box.left === 0 && box.right === innerWidth,
             vertical: box.top >= 0 && box.bottom === innerHeight,
             notice: notice.height > 0 && notice.bottom <= box.top,

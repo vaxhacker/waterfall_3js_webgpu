@@ -5,11 +5,12 @@ import '@waterfallmusic/sdk/soft-key'
 import '@waterfallmusic/sdk/still-glass'
 
 /** The least width of the bar for each arrangement, in pixels. Each one leaves
- * the fader of the level at least 60 of them beside the widest numbers. */
+ * the fader of the level at least 80 of them beside the widest numbers,
+ * and 64 on a phone of 320. */
 const rooms = [
-  ['wide', 1100],
-  ['narrow', 860],
-  ['small', 680],
+  ['wide', 1200],
+  ['narrow', 940],
+  ['small', 720],
   ['phone', 0],
 ] as const
 type Room = (typeof rooms)[number][0]
@@ -20,8 +21,8 @@ type Room = (typeof rooms)[number][0]
  * @slot orb The round button. The bar gives it its size in --orb-size.
  * @slot slider The long slider.
  * @slot keys, clock, pace, level The row. They stay in it at any width.
- * @slot feel, level-icon, level-number They leave the row below 860 px. `feel` goes to the panel.
- * @slot beat, output They move into the panel below 1100 px.
+ * @slot feel, level-icon, level-number They leave the row below 940 px. `feel` goes to the panel.
+ * @slot beat, output They move into the panel below 1200 px.
  * @slot settings, tuning What is chosen once. Always in the panel, so that the row stays calm.
  * @slot more-icon The icon of the key that opens the panel.
  * @cssprop --bar-tint, --bar-edge The colour of the water and of the line along its top.
@@ -93,8 +94,7 @@ export class OrbBar extends LitElement {
       <div class="panel" popover ${ref(this.panel)} @beforetoggle=${this.place}>
         ${left > 2 ? nothing : beat}
         <slot name="settings"></slot>
-        ${left > 1 ? nothing : feel}
-        <div class="group"><slot name="tuning"></slot></div>
+        <div class="group">${left > 1 ? nothing : feel}<slot name="tuning"></slot></div>
         ${left > 2 ? nothing : output}
       </div>
     </section>`
@@ -139,8 +139,7 @@ export class OrbBar extends LitElement {
       height: 44px;
       display: flex;
       align-items: center;
-      /* 18 px at 1100 and all of the 28 from 1260 on. */
-      gap: clamp(18px, 6.25vw - 50.75px, 28px);
+      gap: 24px;
     }
     .keys {
       display: flex;
@@ -175,6 +174,10 @@ export class OrbBar extends LitElement {
       ::slotted([slot='level-icon']) {
         color: CanvasText;
       }
+      .panel {
+        outline: 1px solid;
+        outline-offset: -1px;
+      }
     }
     ::slotted([slot='tuning']) {
       --number-size: 15px;
@@ -205,6 +208,9 @@ export class OrbBar extends LitElement {
       flex-wrap: wrap;
       align-items: center;
       gap: 14px 26px;
+    }
+    .narrow .row {
+      gap: 18px;
     }
     .narrow .level {
       width: 210px;
