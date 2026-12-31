@@ -789,6 +789,32 @@ test('nothing that turns with a band, or has yet to build up, leaves it too loud
   }
 })
 
+test('a dial beside a low cut is heard at once', async () => {
+  // Each step waited until the cut had shut out the last of a bass that is hardly there. The sound came half a second late.
+  const lowCuts = filterChoices.flatMap(([name], i) => name.startsWith('Low cut') ? [i] : [])
+  assert.ok(lowCuts.length >= 8)
+  for (const audioEqAType of lowCuts) {
+    const s = { ...outputEQDefaults, audioEqEngine: 5, audioEqAType, audioEqAHz: 30, audioEqAQ: .7, audioEqCHz: 1000, audioEqCQ: 1, audioEqCRange: -12, audioEqCThreshold: 0 }
+    const desk = studio(rate, biquad), eq = createEqualizer(desk.ctx, 'audio'), x = sine(1.2, .01, 1000), out = []
+    delete desk.ctx.startRendering
+    desk.ctx.currentTime = 1
+    eq.update(s)
+    await eq.ready
+    // 12 dB in one second, a step every 16 ms.
+    for (let i = 0; i < 75; i++) {
+      if (i > 12) {
+        eq.update({ ...s, audioEqCGain: 12 * (i - 12) / 62.5 })
+        await new Promise(setImmediate)
+      }
+      const sound = x.subarray(i * 768, i * 768 + 768)
+      out.push(...desk.play(eq.input, eq.output, [sound, sound])[0])
+    }
+    const heard = level(Float32Array.from(out), 1000, .992, .2) - db(.01), due = 12 * (1.092 - .192)
+    assert.ok(due - heard < 1.2, filterChoices[audioEqAType][0] + ' is ' + (due - heard) + ' dB behind')
+    eq.disconnect()
+  }
+})
+
 test('steps of a pattern are heard while a route turns another band', async () => {
   // Every edit of a still band asks for a new path, and the movement waited with
   // it. Of 62 frames with a cut only 14 played it.
