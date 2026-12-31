@@ -18,11 +18,7 @@ const music = Object.entries(manifest('examples/mixer').exports)
   .map(([id, file]) => ['@waterfallmusic/sdk' + id.slice(1), resolve('examples/mixer', file)])
 const { outputFiles } = await build({
   entryPoints: ['examples/mixer/waterfallmusic/main.ts'],
-  alias: {
-    ...Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]).concat(music)),
-    // PX, the generators, the instruments and the strip effects as entry keys.
-    '@waterfallmusic/sdk/track-devices': resolve('tests/fixtures/music-chain-devices.ts'),
-  },
+  alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]).concat(music)),
   plugins: [litStyles], bundle: true, write: false, format: 'iife', target: 'es2022', logLevel: 'error', outdir: 'out',
   loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.svg': 'text' },
 })

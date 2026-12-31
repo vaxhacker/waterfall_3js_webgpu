@@ -2,8 +2,15 @@ import { availableEffects } from '@waterfallsim/studio/scene/effect-chains'
 import { isReturn, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { channelHeading, stripHeading } from '@waterfallmusic/sdk/channel-title'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import * as model from '@waterfallmusic/sdk/track-devices'
-import type { CatalogEntry, TrackDevice } from '@waterfallmusic/sdk/track-devices'
+import {
+  addableDevices,
+  addDevice,
+  addStripDevice,
+  stripDevices,
+  trackDevices,
+  type CatalogEntry,
+  type TrackDevice,
+} from '@waterfallmusic/sdk/track-devices'
 
 /** What a chain belongs to: a MIDI track by number, or an audio strip, a
  * return or the Master by its bus. */
@@ -19,50 +26,44 @@ export function placeLabel(project: MusicProject, place: ChainPlace) {
   return place === 'Master' || isReturn(place) ? trackName(place) : stripHeading(project, place)
 }
 
-// The model of every device joins `track-devices` later. Then import the names
-// from it and delete these two types and the functions that only cast.
-type Strips = {
-  stripDevices?: (project: MusicProject, bus: TrackId) => readonly TrackDevice[]
-  addStripDevice?: (project: MusicProject, bus: TrackId, key: string) => string
-}
-type Later = TrackDevice & {
-  readonly bus?: TrackId
-  readonly shared?: readonly number[]
-  readonly canBypass?: false
-  readonly canRemove?: false
-  canMoveTo?(index: number): boolean
-}
-export const canBypass = (device: TrackDevice) => (device as Later).canBypass !== false
-export const canRemove = (device: TrackDevice) => (device as Later).canRemove !== false
-export const canMoveTo = (device: TrackDevice, index: number) =>
-  (device as Later).canMoveTo?.(index) !== false
+export const canBypass = (device: TrackDevice) => device.canBypass !== false
+export const canRemove = (device: TrackDevice) => device.canRemove !== false
+export const canMoveTo = (device: TrackDevice, index: number) => device.canMoveTo?.(index) !== false
 /** What a picker can offer in this place. Some devices play for the whole song
  * and have no track to go on. A strip takes effects, and Master a few more. */
 export function addable(place: ChainPlace): readonly CatalogEntry[] {
-  const entries = model.catalog()
-  if (typeof place === 'number') return model.addableDevices('track')
+  if (typeof place === 'number') return addableDevices('track')
   const fits: readonly string[] = availableEffects(place)
-  return entries.filter(({ key }) => key.startsWith('strip:') && fits.includes(key.split(':')[1]!))
+  return addableDevices('strip').filter(({ key }) => fits.includes(key.split(':')[1]!))
 }
 
 /** The devices in one place, in the order the signal passes them. What only
  * watches the notes stands with the notes, ahead of the audio strip. */
 export function devicesOn(project: MusicProject, place: ChainPlace): readonly TrackDevice[] {
   if (!placeExists(project, place)) return []
-  if (typeof place !== 'number') return (model as Strips).stripDevices?.(project, place) ?? []
-  const devices = model.trackDevices(project, place)
+  if (typeof place !== 'number') return stripDevices(project, place)
+  const devices = trackDevices(project, place)
   return [...devices.filter(device => !onStrip(device)), ...devices.filter(onStrip)]
 }
 /** Put a device in a place and return its uid. */
 export function addTo(project: MusicProject, place: ChainPlace, key: string) {
-  if (typeof place === 'number') return model.addDevice(project, place, key)
-  return (model as Strips).addStripDevice?.(project, place, key)
+  return typeof place === 'number' ? addDevice(project, place, key) : addStripDevice(project, place, key)
 }
 
 /** A key names its bank, then the device in it. A bank of one has only a name. */
 export function parseKey(key: string) {
   const cut = key.indexOf(':')
   return cut < 0 ? { bank: key, id: '' } : { bank: key.slice(0, cut), id: key.slice(cut + 1) }
+}
+/** The window that a device had before it could go on a track. Songs, scripts and
+ * the public commands still know it by this name. */
+export function deviceApp(key: string) {
+  const { bank, id } = parseKey(key)
+  if (bank === 'px') return 'steps'
+  if (bank === 'chain') return 'midi-effects'
+  if (bank === 'generator') return 'generate-' + id
+  if (bank === 'constellation') return 'constellation-' + id
+  return bank === 'studio' ? id : bank
 }
 /** Steps or a generator: what writes the notes of a PX track. */
 export function isSource({ entry }: TrackDevice) {
@@ -78,7 +79,7 @@ export function laneOf({ uid, channel }: TrackDevice) {
 export const onStrip = ({ entry }: TrackDevice) => entry.key.startsWith('strip:')
 
 /** The audio strip an effect sits on. */
-export const stripOf = (device: TrackDevice) => (device as Later).bus
+export const stripOf = (device: TrackDevice) => device.bus
 
 /** The other MIDI tracks that play through the same effect. */
-export const sharedWith = (device: TrackDevice) => (device as Later).shared ?? []
+export const sharedWith = (device: TrackDevice) => device.shared ?? []

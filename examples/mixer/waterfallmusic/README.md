@@ -18,8 +18,8 @@ The page remembers these preferences in browser storage when available. They sta
 
 ## First session
 
-1. Open **Apps → MIDI Mixer**. Press **+** to create your first MIDI track. Add **WF-33** from **+ Instruments**, then choose **+ Add audio track** under **Audio To**.
-2. Open **PX-24XXL**, select step 1 and press **Add note**. Add a few more notes on other steps. **Rest** clears a step.
+1. Open **Apps → MIDI Mixer**. Press **+** to create your first MIDI track. Press **Add device**, type `WF-33` and press Enter. Then choose **+ Add audio track** under **Audio To**.
+2. **PX-24XXL** comes first in the chain of the track. Select step 1 and press **Add note**. Add a few more notes on other steps. **Rest** clears a step.
 3. In the toolbar at the bottom, make sure **Loop** is on and press Play. Space pauses or resumes. S stops and rewinds. The toolbar stays on screen whichever windows are open. **Volume** there sets the overall level, the same one as **Master** in Audio Mixer. On a phone, the button with the tempo opens the song position, tuning and export.
 4. In **Song Files**, choose **Save song** to keep the arrangement. Use **Choose file** and **Load song** to open a saved song. **Swap back** exchanges the current and previous songs.
 5. To keep the sound, choose **Export WAV** in the bottom toolbar for the whole song. For a single pattern, use [Print audio](#print-a-pattern).
@@ -85,7 +85,7 @@ In the SDK, call `project.sampler.audition(pad)` to listen or `project.sampler.p
 
 ## Shape notes with MIDI Effects
 
-Select a channel in MIDI Mixer and open MIDI Effects. After transpose and velocity scaling, its rack can filter a note range, bend the velocity response, adjust note length or shift timing in milliseconds. Bypass leaves the settings in place. The rack runs before the channel device chain. MIDI Monitor, armed MIDI outputs, both note receivers, gate inputs and WAV export read that same event stream.
+Select a channel in MIDI Mixer, press **Add device** and open **MIDI**. After transpose and velocity scaling, the note devices can filter a note range, bend the velocity response, adjust note length or shift timing in milliseconds. Bypass leaves the settings in place. The rack runs before the channel device chain. MIDI Monitor, armed MIDI outputs, both note receivers, gate inputs and WAV export read that same event stream.
 
 ## Route a channel
 
@@ -144,7 +144,7 @@ Loading a version 1 or 2 song retains its original source connections. Older bui
 
 ## Write a part in Millrace
 
-Select a channel in MIDI Mixer, then open Millrace from Apps. The mixer window stays out of view while Millrace is in front. Choose MIDI Mixer again to change channels or adjust routing. Millrace follows the song position.
+Select a channel in MIDI Mixer, press **Add device** and choose Millrace. It takes its place at the start of the chain, and the button in its titlebar opens it in its own window. Millrace follows the song position.
 
 Choose Chords for triads, or Bass, Melody or Arpeggio for a single line. The chord guide stays silent for single lines. Choose Phrase only to use the part, or Phrase + steps to keep the pattern underneath it. Steps only restores the original pattern. Opening the editor and trying patches leaves the current source in place. Export .mid saves just the phrase.
 
@@ -156,17 +156,20 @@ Choose a key, mode and octave. Close folds triads into a common register, Root u
 
 ## Choose a device
 
-WaterfallMusic has three places to build a part. These collections belong to Music and do not change WaterfallSim settings.
+**Add device** in the chain of a track offers everything that can go on it: note devices and generators, instruments, effects and modulators. Search by name or by what you want, or walk the folders. The devices belong to Music and do not change WaterfallSim settings.
 
-| Where to start                          | What to choose                                                                                                                                                                                                                                       |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **MIDI Mixer** channel rack             | 71 devices to arrange on individual strips. Try **One Wave** as an instrument with eight built-in tones, sample playback, loops and wavetables. For a guitar chain, place **Pedal**, **Amp** and **Cabinet** from **Audio FX** after a sound source. |
-| **Apps** after selecting a MIDI channel | 32 track generators that supply notes to that channel. Choose an instrument such as **WF-33** to hear them.                                                                                                                                          |
-| **Apps** by Constellation device name   | 66 slots shared across the song. There are 29 instruments, 19 effects and 18 modulators. Each has its own power switch and settings.                                                                                                                 |
+| Kind           | What it does                                                                                             |
+| -------------- | -------------------------------------------------------------------------------------------------------- |
+| **MIDI**       | Writes or changes notes. PX-24XXL, 32 generators such as **Millrace**, and tools such as **Transpose**.   |
+| **Instrument** | Turns the notes of the track into sound. Try **One Wave**, **WF-33** or **Sampler**.                       |
+| **Effect**     | Changes the sound on the audio strip that the track plays into. EQs, reverbs, delays, compressors, tape. |
+| **Modulator**  | Moves the controls of other devices.                                                                     |
+
+Every device opens in a window of its own with the button in its titlebar, and so does the whole chain. **Apps** holds the mixers and tools, and the Constellation devices that play for the whole song instead of a track.
 
 Three entries overlap. **Rain Radar**, **Jungle Gym** and **Note Water Motel** each have a track generator and a Constellation **Mini** with a built-in voice. Choose the generator to drive your own instrument or the Mini to hear its own sound. The 66 slots also include 14 Pluggo adaptations, among them **Falls Forever**, **Otter Space** and **Eddy Spaghetti**.
 
-Try **Rill Tide** on a channel with a pattern. Press **Enable** to replace the steps, then **Layer steps** to play both. Press **On** to return to the steps. For a chord or bass part, try [Millrace](#write-a-part-in-millrace).
+Try **Rill Tide** on a channel with a pattern. It replaces the steps. Press **Layer steps** to play both, or × to return to the steps. For a chord or bass part, try [Millrace](#write-a-part-in-millrace).
 
 ### Connect two Constellation slots
 
@@ -174,7 +177,7 @@ Try **Rill Tide** on a channel with a pattern. Press **Enable** to replace the s
 2. Open **Cascade Eight**, turn it on and set **Output 1** to **Falls Forever · Rate**.
 3. Press Play. In Cascade Eight, select **Unassigned** on the same output to remove the modulation.
 
-On panels with **Notes**, choose **Internal** or a MIDI channel from **CH 1** through **CH 16**. To play a compatible instrument from a strip, add it from **+ Instruments** in MIDI Mixer. The instrument follows the channel’s **Audio To** destination. A modulator listening to that channel can follow the notes without becoming its instrument.
+On panels with **Notes**, choose **Internal** or a MIDI channel from **CH 1** through **CH 16**. To play a compatible instrument from a strip, press **Add device** on its track in MIDI Mixer. The instrument follows the channel’s **Audio To** destination. A modulator listening to that channel can follow the notes without becoming its instrument.
 
 ## MIDI channel chains
 

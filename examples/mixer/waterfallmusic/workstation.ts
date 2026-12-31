@@ -58,6 +58,8 @@ import type { NoteSource } from '@waterfallmusic/sdk/chain-signal'
 import { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import type { DeviceContext } from '@waterfallmusic/sdk/track-device-view'
 import { audioStripRouting, audioStripActions } from '@waterfallmusic/sdk/audio-print'
+import { deviceApp, devicesOn, placeExists } from '@waterfallmusic/sdk/chain-place'
+import { addableDevices } from '@waterfallmusic/sdk/track-devices'
 import glass from './music.svg' with { type: 'text' }
 import tile from './music-tile.svg' with { type: 'text' }
 
@@ -68,6 +70,8 @@ export const musicInstruments = instrumentIds.filter(
     (instruments[id].group === 'Sound' || ['lfo', 'octopus', 'sensor'].includes(id)) &&
     !sceneOnly.includes(id),
 )
+// Apps lists what does not go on a track.
+const onTracks: ReadonlySet<string> = new Set(addableDevices('track').map(({ key }) => deviceApp(key)))
 const image = (source: string) => 'data:image/svg+xml,' + encodeURIComponent(source)
 export const musicOrb = { glass: image(glass), tile: image(tile) }
 
@@ -142,27 +146,16 @@ export function createWorkstation(
   const editors = new Map(musicInstruments.map(id => [id, createRef<InstrumentView>()] as const))
   desktop.artwork = musicOrb
   shell.initialApp = 'midi'
-  shell.shortcuts = [
-    'midi',
-    'steps',
-    'mixer',
-    'wf33',
-    'agate',
-    'octopus',
-    'lfo',
-    'notes',
-    'bindings',
-    'interface',
-    'wallpaper',
-  ]
+  shell.shortcuts = ['midi', 'mixer', 'notes', 'lfo', 'octopus', 'bindings', 'interface', 'wallpaper']
   const available = new Set<AppId>(['mixer', 'input', 'bindings', 'interface', ...musicInstruments])
+  const utilities = new Set([...available].filter(id => !onTracks.has(id)))
   shell.artworkFor = id =>
     id === 'steps' ? appIcon('px24', 18) : available.has(id as AppId) ? appIcon(id as AppId, 18) : undefined
   shell.menu =
     () => html`<instrument-menu .settings=${appearance.menuSettings(project.settings)} .artwork=${desktop.artwork}
-    .open=${new Set([...available].filter(id => desktop.isOpen(id)))}
-    .available=${available} .mixerOpen=${desktop.isOpen('mixer')} .inputOpen=${desktop.isOpen('input')}
-    .audio=${audio} .extensions=${desktop.apps.filter(a => !available.has(a.id as AppId))}
+    .open=${new Set([...utilities].filter(id => desktop.isOpen(id)))}
+    .available=${utilities} .mixerOpen=${desktop.isOpen('mixer')} .inputOpen=${desktop.isOpen('input')}
+    .audio=${audio} .extensions=${desktop.apps.filter(a => !available.has(a.id as AppId) && !onTracks.has(a.id))}
     @open-instrument=${(e: CustomEvent<AppId>) => openInstrument(e.detail)}
     @open-input=${(e: CustomEvent<InputJump>) => openInput(e.detail)}
     @open-mixer=${(e: CustomEvent<Field | null>) => openMixer(e.detail)}
@@ -404,13 +397,8 @@ export function createWorkstation(
   // A device that is on no track yet still has its own window.
   listen<NoteSource>('open-note-source', ({ channel, key }) => {
     if (channel) sequence.selectChannel(channel)
-    void launch(
-      key === 'px'
-        ? 'steps'
-        : key?.startsWith('generator:')
-          ? key.replace('generator:', 'generate-')
-          : 'midi',
-    )
+    const playing = channel && devicesOn(project, channel).find(({ entry }) => entry.key === key)
+    void (playing ? windows.open(channel, playing.uid) : launch(key ? deviceApp(key) : 'midi'))
   })
   // Instrument triggers may retrigger a live voice, never start the song.
   listen<VoiceId | undefined>('wake-voice', id => {
@@ -433,12 +421,21 @@ export function createWorkstation(
       })
     }
   }
+  /** A device opens where it plays. The selected track goes first. */
+  const openDevice = (app: string) => {
+    for (const channel of new Set([sequence.selectedChannel, ...project.tracks.midi])) {
+      if (!placeExists(project, channel)) continue
+      const device = devicesOn(project, channel).find(({ entry }) => deviceApp(entry.key) === app)
+      if (device) return windows.open(channel, device.uid)
+    }
+    return launch(app)
+  }
   const openInstrument = async (value: AppId | InstrumentJump) => {
     if (scope.signal.aborted) return
     const app = typeof value === 'string' ? value : value.app
-    if (app === 'px24') return launch('steps')
+    if (app === 'px24') return openDevice('steps')
     if (!available.has(app)) return
-    if (typeof value === 'string') return launch(app)
+    if (typeof value === 'string') return openDevice(app)
     await shell.launch(value.app, async current => {
       const { app, field } = value
       if (app === 'sensor') {

@@ -15,17 +15,13 @@ const { outputFiles } = await build({
       .map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n'),
     resolveDir: resolve('examples/mixer'),
   },
-  alias: {
-    ...Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]).concat(music)),
-    // The strip effects as entry keys.
-    '@waterfallmusic/sdk/track-devices': resolve('tests/fixtures/music-chain-devices.ts'),
-  },
+  alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]).concat(music)),
   // The windows only need a project. Drawing their elements is a browser check.
   plugins: [{ name: 'no-elements', setup(b) {
     b.onResolve({ filter: /sdk\/(track-chain|track-device-view)$/ }, ({ path }) => ({ path, namespace: 'none' }))
     b.onLoad({ filter: /.*/, namespace: 'none' }, () => ({ contents: 'export const deviceWidth = () => 760' }))
   } }],
-  bundle: true, write: false, platform: 'node', format: 'esm', loader: { '.css': 'text' },
+  bundle: true, write: false, platform: 'node', format: 'esm', loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'empty' },
 })
 const { DeviceWindows, MusicProject, MusicTransport, addDevice, trackDevices } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
