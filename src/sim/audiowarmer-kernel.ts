@@ -197,13 +197,13 @@ export function warmKernel(
   // For lows, middles, highs and the whole: what holds after a hit, what holds after a long loud part, and the gain.
   const quickHold = new Float64Array(4), longHold = new Float64Array(4), gain = new Float64Array(4).fill(1), gainWas = new Float64Array(4).fill(1)
   // The loudest sample of each in this span, and how far it is held back in dB
-  const peaks = new Float64Array(4), backs = new Float64Array(4)
+  const peaks = new Float64Array(4), backs = new Float64Array(4), aims = new Float64Array(4).fill(1)
   const quickRelease = new Float64Array(4), longRelease = new Float64Array(4)
   // Loudness of the original, now and over the last second or two, and of the warm sound, the gain that makes them equal and the usual level in dB,
   // then the two needles and the share of harmonics. In one object, which is written in place.
-  const calm = { power: 0, dry: 0, wet: 0, match: 1, usual: -30, needle: -60, held: 0, heat: 0 }
+  const calm = { power: 0, dry: 0, wet: 0, fair: 0, sent: 0, match: 1, usual: -30, needle: -60, held: 0, heat: 0 }
   const now = { ...calm }
-  let quiet = true, begun = false
+  let quiet = true, begun = false, lasting = 1, carried = 1
   let splitLive = false, dryLive = false
   // Level into the heat in dB, the most that is held back in dB, the same for each band, harmonics 0 to 1, loudest out, match in dB
   const meter = new Float32Array(8)
@@ -331,6 +331,23 @@ export function warmKernel(
     const back = Math.max(quickHold[band]!, longHold[band]!)
     gain[band] = levels.push * 10 ** (-back / 20)
     backs[band] = back
+    // Where the gain is heading while the grip closes on a new peak
+    aims[band] = target > back ? levels.push * 10 ** (-target / 20) : gain[band]!
+  }
+  /** What Heat does to the power of this sound once the grip has closed on it,
+   * and how much of the power now is left by then. The soft bend holds a peak
+   * down as well, so both gains go through it first. */
+  function foresee() {
+    let plain = 0, heard = 0, aim = 0
+    for (let band = levels.three > .5 ? 0 : 3, last = levels.three > .5 ? 3 : 4; band < last; band++) {
+      const peak = 2.25 * peaks[band]! * peaks[band]!
+      plain += peak
+      heard += peak * gain[band]! * gain[band]!
+      aim += peak * aims[band]! * aims[band]!
+    }
+    if (plain < 1e-12) return
+    lasting = aim * (1 + heard) / (heard * (1 + aim))
+    carried = aim / (plain * (1 + aim))
   }
 
   function clear() {
@@ -500,17 +517,10 @@ export function warmKernel(
       if (whole > .0003) now.usual += (decibels(whole) - now.usual) * window
       if (levels.push !== was.push) {
         const hot = decibels(levels.push), before = decibels(was.push)
-        now.wet *= 10 ** ((hot - curve(now.usual + hot, levels.knee) - before + curve(now.usual + before, levels.knee)) / 10)
+        const change = 10 ** ((hot - curve(now.usual + hot, levels.knee) - before + curve(now.usual + before, levels.knee)) / 10)
+        now.wet *= change
+        now.fair /= change
       }
-      const guess = 1 / gain[levels.three > .5 ? 1 : 3]!
-      const wanted = now.wet > 1e-12 ? Math.sqrt(now.dry / now.wet) : guess
-      if (now.dry > 0) now.match += (Math.min(4, Math.max(.01, wanted)) - now.match) * matchEase
-      else {
-        now.match = guess
-        // Start both ends of the first ramp with compensated gain.
-        outputWas = levels.output * guess * levels.volume
-      }
-      const outputNow = levels.output * now.match * levels.volume
 
       if (model === to && model !== requested) {
         to = requested
@@ -523,6 +533,26 @@ export function warmKernel(
       const clean = cleanWas + (cleanTo - cleanWas) * Math.min(1, faded / fadeSamples)
       const dClean = switching ? (cleanWas + (cleanTo - cleanWas) * Math.min(1, (faded + many) / fadeSamples) - clean) / many : 0
       const smooth = clean > 0 || dClean > 0
+
+      // Heat lifts quiet sound far more than loud sound. An average of what goes out
+      // still hears the quiet part long after a loud one has begun, and holds it 9 to
+      // 13 dB down. Saved songs have that. Original HD averages the change instead, by how
+      // loud the original is, and measures only what the forecast leaves open.
+      foresee()
+      now.fair += (power / some / carried - now.fair) * window
+      const guess = 1 / gain[levels.three > .5 ? 1 : 3]!
+      const wanted = now.wet > 1e-12 ? Math.sqrt(now.dry / now.wet) : guess
+      if (now.dry > 0) {
+        let aim = wanted
+        if (smooth && now.sent > 0) aim += clean * (Math.sqrt(now.fair / now.dry * Math.min(4, Math.max(.25, now.dry / now.sent))) - wanted)
+        now.match += (Math.min(4, Math.max(.01, aim)) - now.match) * matchEase
+      }
+      else {
+        now.match = guess
+        // Start both ends of the first ramp with compensated gain.
+        outputWas = levels.output * guess * levels.volume
+      }
+      const outputNow = levels.output * now.match * levels.volume
       let bent = 0, straight = 0, wetSum = 0
       for (let n = 0; n < 2; n++) {
         const ear = ears[n]!, { tone, wet, dry, middle, lows, middles, highs } = ear
@@ -638,6 +668,7 @@ export function warmKernel(
       now.dry += (now.power - now.dry) * window
       now.power = power / some
       now.wet += (wetSum / many - now.wet) * window
+      if (now.dry > 0) now.sent += (now.fair / now.dry * wetSum / many * lasting - now.sent) * window
       now.heat += ((straight > 1e-7 ? bent / straight : 0) - now.heat) * needleDown
     }
     if (!(sum < 1e9)) {

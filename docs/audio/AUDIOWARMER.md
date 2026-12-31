@@ -57,7 +57,7 @@ The two crossover frequencies default to 170 Hz and 2.8 kHz. Band saturation add
 
 ## Engineering notes
 
-The [kernel](../../src/sim/audiowarmer-kernel.ts) oversamples the color stage and ceiling to reduce aliasing. A 12 ms crossfade changes models during playback. A change during that fade queues the latest choice. The envelopes, level matching, mix and ceiling stay common to all models.
+The [kernel](../../src/sim/audiowarmer-kernel.ts) oversamples the color stage and ceiling to reduce aliasing. A 12 ms crossfade changes models during playback. A change during that fade queues the latest choice. The envelopes, mix and ceiling stay common to all models.
 
 **Original HD** uses a first-order antiderivative form of the soft bend, of the three band **Warmth** bends and of the CR-1604 console knee. It takes the mean of the curve between two oversampled points instead of the curve at each point. The three stages delay the sound by 3.5 samples at the internal rate, about 18 µs at 48 kHz, and a short filter makes up for their treble loss within 0.05 dB up to 20 kHz. The dry side of **Mix** takes the same way. Tones that fold back below 20 kHz, against the sound itself, for a sine at −8 dBFS and 48 kHz:
 
@@ -69,6 +69,14 @@ The [kernel](../../src/sim/audiowarmer-kernel.ts) oversamples the color stage an
 | Heat 18, Warmth 12 | 12.7 kHz | −61 dB | −86 dB |
 | Heat 18, Warmth 24 | 12.7 kHz | −37 dB | −63 dB |
 | CR-1604, Heat 24 | 7.1 kHz | −81 dB | −94 dB |
+
+**Original HD** also keeps the start of a loud part. Heat lifts quiet sound far more than loud sound, and the other models still average the quiet part when a loud one begins. That holds the entry down for up to half a second. Original HD averages the change by how loud the original is. A 1 kHz tone that jumps from −50 to −12 dBFS, against its settled level:
+
+| Setting | 2 to 6 ms, Original | Original HD | 10 to 20 ms, Original | Original HD |
+| --- | --- | --- | --- | --- |
+| Heat 12 | −5.2 dB | −0.7 dB | −2.3 dB | −0.5 dB |
+| Heat 24 | −10.0 dB | −1.1 dB | −4.7 dB | −0.5 dB |
+| Heat 36 | −16.8 dB | −1.8 dB | −9.6 dB | −0.6 dB |
 
 It costs about a third to a half more CPU, and about twice as much with the CR-1604 console. The other models, consoles and valves keep their own folding. So does the sample ceiling: once a loud sound runs into **Ceiling**, its last clamp at the host rate folds −20 to −50 dB in every model. Lower **Output** or raise **Ceiling** to stay clear of it.
 

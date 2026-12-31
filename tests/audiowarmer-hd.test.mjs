@@ -167,7 +167,8 @@ test('Original HD is as loud and as bright as Original', () => {
     const b = bin(hz), input = tones([b], .3, 2)
     const [old, now] = [0, hd].map(audioWarmModel => spectrum(render({ ...flat, ...patch, audioWarmModel }, input)))
     const apart = db(level(now, b) / level(old, b)), third = 3 * hz < 10000 ? db(level(now, 3 * b) / level(old, 3 * b)) : 0
-    assert.ok(Math.abs(apart) < .05, `${hz} Hz ${JSON.stringify(patch)}: ${apart} dB`)
+    // Their loudness meters differ. Original ends .1 dB under the sound it got, and Original HD closer.
+    assert.ok(Math.abs(apart) < .15, `${hz} Hz ${JSON.stringify(patch)}: ${apart} dB`)
     assert.ok(patch.audioWarmDrive === 0 || Math.abs(third) < .2, `third harmonic of ${hz} Hz ${JSON.stringify(patch)}: ${third} dB`)
   }
   // All at once and quiet, so that the loudness match cannot hide a tilt
@@ -243,4 +244,30 @@ test('changing to Original HD and back while it plays makes no click', () => {
   }
   const [moving, resting] = [steepest(true), steepest(false)]
   assert.ok(moving < 1.05 * resting, `${moving} against ${resting}`)
+})
+
+test('a loud entry after a quiet part comes in at its own level', () => {
+  const quiet = 3, seconds = 5
+  const input = Float32Array.from({ length: blocks(seconds) }, (_, i) =>
+    (i < quiet * 48000 ? .003 : .25) * Math.sin(2 * Math.PI * 1000 * i / 48000))
+  const gain = (out, from, to) => {
+    let before = 0, after = 0
+    for (let i = Math.round((quiet + from) * 48000); i < (quiet + to) * 48000; i++) {
+      before += input[i] ** 2
+      after += out[i] ** 2
+    }
+    return 10 * Math.log10(after / before)
+  }
+  for (const [name, extra] of [['Heat 12', { audioWarmDrive: 12 }], ['Heat 24', { audioWarmDrive: 24 }],
+    ['Heat 36', { audioWarmDrive: 36 }], ['CR-1604', { audioWarmDrive: 24, audioWarmMachine: 1 }], ['Warmth', { audioWarmDrive: 24, ...warmth(12) }]]) {
+    const out = render({ ...m.audiowarmer.defaults, ...extra, audioWarmModel: hd }, input)
+    const settled = gain(out, 1.5, 1.9)
+    assert.ok(Math.abs(settled) < .5, name + ' keeps the loudness: ' + settled.toFixed(2))
+    // Original is 5 to 17 dB down at first, and still 2 to 10 dB down after 10 ms.
+    const first = gain(out, .002, .006) - settled, soon = gain(out, .01, .02) - settled
+    assert.ok(first > -2.5 && first < 1.5, name + ' after 2 ms: ' + first.toFixed(2))
+    assert.ok(soon > -1 && soon < 1.5, name + ' after 10 ms: ' + soon.toFixed(2))
+    const top = (from, to) => loudest(out.subarray(Math.round((quiet + from) * 48000), Math.round((quiet + to) * 48000)))
+    assert.ok(top(0, .05) < 1.35 * top(1.5, 1.9), name + ' does not jump out')
+  }
 })
