@@ -1,6 +1,7 @@
 import { createPeakLimiter, limiterAlgorithms, limiterParts, type PeakSettings } from '@waterfallsim/studio/audio/peak-limiter'
 import { limiter, limiterFactors, type LimiterDesign } from '@waterfallsim/studio/scene/limiter-design'
 
+type Frame = LimiterDesign & { soundVersion?: number }
 export type LimiterMeter = ReturnType<typeof createPeakLimiter>['meter']
 
 /** How far the limiter looks ahead, and so how late it plays, in seconds. */
@@ -13,7 +14,8 @@ const bindings = { make: createPeakLimiter, parts: limiterParts, algorithms: lim
 export function limiterKernel(rate: number, immediate = true, seconds = limiterAhead, bank = bindings) {
   const dsp = bank.make(rate, immediate, seconds, bank.parts)
   const controls = {} as PeakSettings
-  function process(s: LimiterDesign, left: Float32Array, right: Float32Array, outL: Float32Array, outR: Float32Array) {
+  function process(s: Frame, left: Float32Array, right: Float32Array, outL: Float32Array, outR: Float32Array) {
+    controls.soundVersion = s.soundVersion ?? 0
     controls.gainDb = s.audioLimiterGain
     controls.ceilingDb = s.audioLimiterCeiling
     controls.releaseMs = s.audioLimiterRelease
@@ -44,7 +46,7 @@ declare const sampleRate: number
 declare class AudioWorkletProcessor {
   readonly port: MessagePort
 }
-type Options = { processorOptions: { immediate: boolean } }
+type Options = { processorOptions: { immediate: boolean; soundVersion?: number } }
 type Descriptor = {
   name: keyof LimiterDesign
   minValue: number
@@ -58,7 +60,7 @@ function register(make: typeof limiterKernel, name: string, descriptors: Descrip
   bank: typeof bindings) {
   class Limiter extends AudioWorkletProcessor {
     static get parameterDescriptors() { return descriptors }
-    private readonly settings = {} as LimiterDesign
+    private readonly settings = {} as Frame
     private readonly dsp: ReturnType<typeof make>
     private active = true
     private readonly silence = new Float32Array(128)
@@ -66,7 +68,11 @@ function register(make: typeof limiterKernel, name: string, descriptors: Descrip
     constructor({ processorOptions }: Options) {
       super()
       this.dsp = make(sampleRate, processorOptions.immediate, seconds, bank)
-      this.port.onmessage = () => { this.active = false }
+      this.settings.soundVersion = processorOptions.soundVersion ?? 0
+      this.port.onmessage = e => {
+        if (e?.data === 0 || e?.data === 1) this.settings.soundVersion = e.data
+        else this.active = false
+      }
     }
     process(
       input: Float32Array[][], output: [[Float32Array, Float32Array]],

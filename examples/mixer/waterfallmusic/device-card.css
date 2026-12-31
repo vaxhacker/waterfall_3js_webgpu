@@ -87,6 +87,12 @@ p {
   color: #93acb7;
   font-size: 12px;
 }
+/* The voice of the Waterfall Co. catalog, as app-caption sets its lore. */
+.lore {
+  max-width: 68ch;
+  color: #b3c5cf;
+  font: italic 14px / 1.4 var(--desk-font, Georgia, serif);
+}
 /* As high as with its icons, so nothing moves when they are unknown. */
 music-device-facts {
   min-height: 24px;

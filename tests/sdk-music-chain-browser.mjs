@@ -82,7 +82,12 @@ const button = (host, name) => host.getByRole('button', { name, exact: true })
 async function emptyChain() {
   const { tab, chain, add, shot } = await open(1440, 960)
   assert.equal(await chain.locator('.empty').count(), 0, 'PX has notes, so the chain is not empty')
-  await tab.evaluate(() => window.waterfallMusic.sequence.selectChannel(2))
+  await tab.evaluate(() => {
+    const { sequence } = window.waterfallMusic
+    sequence.selectChannel(2)
+    // Its steps play on the next track, so not even they are left here.
+    sequence.setTrack(2, { channel: 3 })
+  })
   await chain.locator('.empty').waitFor()
   assert.equal(await chain.locator('music-add-device').count(), 1, 'One way to add a device')
   await shot('empty')

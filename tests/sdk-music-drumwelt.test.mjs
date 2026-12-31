@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict'
 import {
-  MusicDocuments, MusicProject, MusicTransport, catalog, device, deviceBank, names, padSound, padVoice, patchFor, programsFor, renderDevices,
+  MusicDocuments, MusicProject, MusicTransport, catalog, device, deviceBank, names, constellation, padSound, padVoice, patchFor, prepared, programsFor, renderDevices,
   test,
 } from './midi/programs.mjs'
 
 const key = 'chain:legowelt'
-const kits = ['Ruby Dub', 'Miami Laser', 'FM Arcade']
+const kits = [
+  'Ruby Dub', 'Miami Laser', 'FM Arcade', 'DX Basement', 'DX Bazaar',
+  'FM Parlor', 'FM Toybox', 'Acid Shed', 'Night Shift', 'Laser Mill',
+  'DX Furnace', 'Wizard Loft', 'Wolf Room', 'Noise Annex',
+]
 const model = () => {
   const drum = deviceBank.get('legowelt')
   assert.ok(drum, 'DRUMWELT is always present, even without a document or a private sound pack')
@@ -24,7 +28,7 @@ function play(notes, patch = {}, controls = [], rate = 12000, opening) {
   return left
 }
 
-test('DRUMWELT has one track instrument, sixteen notes and three complete Factory kits', t => {
+test('DRUMWELT has one track instrument, sixteen notes and fourteen complete Factory kits', t => {
   const drum = model()
   assert.equal(drum.kind, 'instrument')
   const entry = catalog().find(d => d.key === key)
@@ -54,25 +58,33 @@ test('DRUMWELT has one track instrument, sixteen notes and three complete Factor
   assert.deepEqual(d.project.tracks, tracks)
   assert.deepEqual(d.project.sequence.chain(1).order, ['legowelt'])
   for (const bad of [{ note0: -1 }, { note16: 64 }, { 'p0.tone': 1 }, { 'p0.file': 1 }, { 'p1.group': 9 },
-    { 'p15.warpStyle': 6 }, { 'p16.level': 50 }, { 'p4.start': NaN }, { preset: 3 }])
+    { 'p15.warpStyle': 6 }, { 'p16.level': 50 }, { 'p4.start': NaN }, { preset: kits.length }])
     assert.throws(() => d.write(bad), RangeError)
 })
 
-test('all 48 slots play from the built-in takes with distinct voicing across kits', () => {
+test('all 224 pads play, each from a recording of its own', () => {
   const seen = new Set()
-  const soundsUsed = new Set()
+  const takes = new Set()
   for (const { name, patch } of model().presets) {
     for (let i = 0; i < 16; i++) {
-      soundsUsed.add(padSound(patch.preset, i))
+      const take = padSound(patch.preset, i)
+      assert.equal(take, padSound(patch.preset, i), 'each take is decoded once')
+      takes.add(take)
       const data = play([hit(36 + i)], patch)
       assert.ok(sounds(data), name + ' pad ' + (i + 1))
       seen.add(Buffer.from(data.buffer).toString('base64'))
     }
   }
-  assert.equal(seen.size, 48)
-  assert.equal(soundsUsed.size, 16)
-  assert.ok([...soundsUsed].every(take => take.rate === 32000 && take.left === take.right))
-  assert.equal([...soundsUsed].reduce((sum, take) => sum + 2 * take.left.length, 0), 1186544)
+  assert.equal(seen.size, 224)
+  assert.equal(takes.size, 224)
+  for (const { id, rate, left, right } of takes) {
+    assert.ok(rate === 32000 && left === right, id)
+    // A cut that is not silent clicks at the end of every hit.
+    assert.ok(Math.abs(left.at(-1)) < 0.02, id + ' ends in silence')
+  }
+  // The recordings ship inside the page, so a much larger set needs a decision.
+  const samples = [...takes].reduce((sum, take) => sum + 2 * take.left.length, 0)
+  assert.ok(samples < 8_000_000, samples + ' bytes once unpacked')
   assert.ok(!sounds(play([hit(35), hit(52)])))
 })
 
@@ -272,4 +284,46 @@ test('the preview and rack show a waterfall pad face with just the host program 
     }
     assert.ok(root.querySelector('[aria-label="Warp"]'))
   }
+})
+
+test('the Constellation instruments play the same kits and twelve held notes, in tune', () => {
+  const { held, heldNames, kitNames, padCard, preparedSample, sampleNames, tunedCount } = prepared
+  assert.deepEqual(kitNames, kits)
+  assert.equal(heldNames.length, 12)
+  // Songs store the place in this menu. The synthesized voices keep theirs.
+  assert.deepEqual(sampleNames.slice(0, 8), ['Round', 'Braid', 'Glass', 'Reed', 'Bell', 'Hush', 'Tine', 'Wire'])
+  assert.equal(sampleNames.length, tunedCount + 16 * kits.length)
+  assert.equal(sampleNames[padCard(17)], 'Miami Laser · Whip snare')
+  assert.equal(preparedSample(padCard(17)).signal, padSound(1, 1).left)
+  for (const [i, name] of heldNames.entries()) {
+    const { signal, rate, root } = preparedSample(held(i))
+    // Compare a second of the note with itself one period later. A true root
+    // lines up with itself; a wrong octave above it, or a semitone off, does not.
+    const at = Math.round(0.3 * rate), span = Math.round(0.6 * rate)
+    const match = note => {
+      const lag = rate / (440 * 2 ** ((note - 69) / 12)), whole = Math.floor(lag), part = lag - whole
+      let xy = 0, xx = 0, yy = 0
+      for (let n = at; n < at + span; n++) {
+        const x = signal[n], y = signal[n + whole] * (1 - part) + signal[n + whole + 1] * part
+        xy += x * y; xx += x * x; yy += y * y
+      }
+      return xy / Math.sqrt(xx * yy)
+    }
+    const right = match(root)
+    assert.ok(right > 0.6, name + ' lines up at its root: ' + right.toFixed(2))
+    assert.ok(right > match(root - 1) && right > match(root + 1), name + ' is in tune')
+    assert.ok(Math.abs(signal.at(-1)) < 0.02, name + ' ends in silence')
+  }
+})
+
+test('kits play in the instruments with drums, and note generators still only send notes', () => {
+  const spec = id => constellation[id]
+  for (const id of ['beaconrock', 'slatequarry']) {
+    const dial = spec(id).dials.find(d => d.key === 'voiceKit')
+    assert.deepEqual(dial.choices, ['Synthesis', ...kits], id)
+    // A song from before the kits has no such setting and stays as it was.
+    assert.equal(dial.legacyValue, 0, id)
+    assert.ok(spec(id).presets.every(p => p.patch.voiceKit > 0), id)
+  }
+  for (const d of deviceBank.values()) if (d.kind === 'generator') assert.ok(!d.dials.some(x => x.key === 'voiceKit'), d.id)
 })

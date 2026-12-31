@@ -1,3 +1,4 @@
+import { inputLevel, soundVersion } from '@waterfallmusic/sdk/devices/types'
 import type { Dial, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
 
 export const modes = ['Set', 'Offset', 'Scale', 'Off']
@@ -29,19 +30,19 @@ export function normalize(sample: number, trim: number) {
 // state. The PCM itself stays untouched. Retain a few readings because the
 // note scheduler can ask for a future step between two current-time updates.
 const latch = Symbol('sounding')
-type Tap = Float32Array & { [latch]?: { interval: number; readings: Map<number, number> } }
+type Tap = Float32Array & { [latch]?: { interval: number; level: boolean; readings: Map<number, number> } }
 
-function heldSample(samples: Tap | undefined, index: number, interval: number) {
+function heldSample(samples: Tap | undefined, index: number, interval: number, level: boolean) {
   if (!samples?.length) return 0
   let state = samples[latch]
-  if (!state || state.interval !== interval) {
-    state = { interval, readings: new Map() }
+  if (!state || state.interval !== interval || state.level !== level) {
+    state = { interval, level, readings: new Map() }
     if (Object.isExtensible(samples)) samples[latch] = state
   }
   const readings = state.readings
   const held = readings.get(index)
   if (held !== undefined) return held
-  const raw = samples[samples.length - 1]!
+  const raw = level ? inputLevel(samples) : samples[samples.length - 1]!
   if (readings.size >= 8) readings.delete(readings.keys().next().value!)
   readings.set(index, raw)
   return raw
@@ -73,7 +74,7 @@ export function modulate(p: Patch, tick: number, i: number, samples?: Float32Arr
   const { index } = position(p.interval!, tick)
   const reading = p.source
     ? noiseAt(p.cast!, index)
-    : normalize(heldSample(samples, index, p.interval!), p.trim!)
+    : normalize(heldSample(samples, index, p.interval!, !!p.soundVersion), p.trim!)
   return transform(p, i, reading, target)
 }
 
@@ -82,6 +83,7 @@ function route(i: number, mode: number, invert: number, low: number, high: numbe
 }
 
 const dials: Dial[] = [
+  soundVersion,
   {
     key: 'beforeDry',
     label: 'Strip tap',

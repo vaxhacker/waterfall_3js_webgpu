@@ -8,6 +8,7 @@ import {
   deviceProgram,
   type DeviceDefinition,
 } from '@waterfallmusic/sdk/constellation/parameters'
+import { deviceStories } from '@waterfallmusic/sdk/device-stories'
 import { inOrder, tagged } from '@waterfallmusic/sdk/device-tags'
 import { constellationOn, detachConstellation, detachStudio } from '@waterfallmusic/sdk/detach'
 import { defaultsFor, deviceBank, patchFor, startFor } from '@waterfallmusic/sdk/devices/bank'
@@ -60,6 +61,9 @@ export interface CatalogEntry {
   readonly key: string
   readonly title: string
   readonly help: string
+  /** What it is like to own one, from device-stories.ts. For reading only:
+   * the search leaves it out. Absent until somebody has written it. */
+  readonly story?: string
   readonly kind: DeviceKind
   /** Second level of the tree, inside its kind. */
   readonly folder: string
@@ -291,7 +295,7 @@ const sampler = tagged<CatalogEntry>({
 
 function everyEntry() {
   const each = (list: readonly CatalogEntry[]) => list.map(tagged)
-  return inOrder([
+  const all = inOrder([
     px,
     ...each(
       Object.values(generators).map(g => ({
@@ -311,6 +315,13 @@ function everyEntry() {
     ...each(rackEntries()),
     ...each(studioIds.map(studioEntry)),
   ])
+  // In place, never on a copy: addDevice() knows PX, WF-33 and the Sampler by
+  // the very objects above.
+  for (const entry of all) {
+    const story = deviceStories[entry.key]
+    if (story) Object.assign(entry, { story })
+  }
+  return all
 }
 const entries = new Map(everyEntry().map(entry => [entry.key, entry]))
 

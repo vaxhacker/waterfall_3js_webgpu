@@ -1,4 +1,4 @@
-import { addDrum } from '@waterfallmusic/sdk/constellation/legowelt'
+import { addDrum, kitNames } from '@waterfallmusic/sdk/constellation/legowelt'
 import { kitDials, kitPrograms } from '@waterfallmusic/sdk/constellation/parameters'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
@@ -606,7 +606,7 @@ export function createQuarry(
 
 export const device: Module = {
   tone: [
-    ...kitDials('Synthesis').map(d => d.key),
+    ...kitDials('Synthesis', kitNames).map(d => d.key),
     'drive',
     'room',
     'level0',
@@ -622,7 +622,7 @@ export const device: Module = {
   modulate,
   accent: '#ffbc53',
   help: 'Pick a pad, then tap a step to add or inspect a hit. Tap the selected hit again to remove it. Silo samples the preceding drum mix. Each cam feeds its numbered output, even on rests.',
-  dials: [...kitDials('Synthesis'), ...dials],
-  presets: kitPrograms(presets),
+  dials: [...kitDials('Synthesis', kitNames), ...dials],
+  presets: kitPrograms(presets, kitNames),
   create: createQuarry,
 }

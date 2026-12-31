@@ -7,6 +7,7 @@ import {
 } from '@waterfallmusic/sdk/constellation/parameters'
 import {
   addDrum,
+  kitNames,
   preparedBuffer,
   preparedSample,
   sampleDial,
@@ -69,10 +70,10 @@ export function pulseInstrument(
   return {
     ...spec,
     dials: [
-      ...(drums ? kitDials('Synth drums') : [sampleDial()]),
+      ...(drums ? kitDials('Synth drums', kitNames) : [sampleDial()]),
       ...spec.dials.map(d => (spec.inputOnly?.includes(d.key) ? { ...d, hidden: true } : d)),
     ],
-    presets: drums ? kitPrograms(spec.presets) : spec.presets,
+    presets: drums ? kitPrograms(spec.presets, kitNames) : spec.presets,
     create(ctx, output): Processor {
       const playing = new Set<AudioBufferSourceNode>()
       function pulse(p: Patch, frame: Frame) {

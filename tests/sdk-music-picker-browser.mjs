@@ -275,9 +275,11 @@ async function pictures() {
 async function emptyTrack() {
   const { tab, chain, opener, shot, settle } = await open(1440, 960)
   await tab.evaluate(() => {
-    const { project, sequence } = window.waterfallMusic
+    const { sequence } = window.waterfallMusic
     sequence.selectChannel(2)
-    project.sequence.renameChannel(2, 'Keys')
+    sequence.renameChannel(2, 'Keys')
+    // Its steps play on the next track, so not even they are left here.
+    sequence.setTrack(2, { channel: 3 })
   })
   await chain.locator('.empty').waitFor()
   const [key, falls] = [await opener.boundingBox(), await chain.locator('.empty').boundingBox()]

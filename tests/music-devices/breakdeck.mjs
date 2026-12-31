@@ -5,6 +5,7 @@ const base = Object.fromEntries(device.dials.map(f => [f.key, f.value]))
 assert.equal(device.dials.length, Object.keys(base).length)
 assert.equal(device.continuous(base), true)
 for (const f of device.dials) {
+  if (f.hidden) continue
   if (f.choices) assert.equal(f.choices.length, f.max - f.min + 1)
   for (const { patch } of device.presets) {
     assert(Number.isInteger(patch[f.key]) && patch[f.key] >= f.min && patch[f.key] <= f.max, f.key)

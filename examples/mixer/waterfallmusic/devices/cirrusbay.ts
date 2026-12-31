@@ -1,5 +1,6 @@
+import { endLoop, soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
-import { stripFromTake } from '@waterfallmusic/sdk/devices/tape'
+import { pad16Tune, stripFromTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Hit, Patch, Source } from '@waterfallmusic/sdk/devices/types'
 
 const letters = [...'ABCDEFGH']
@@ -211,7 +212,7 @@ function render(p: Patch, frame: AudioFrame) {
     sustain = p.sustain! / 100
   const release = Math.round(ms * p.release!)
   const overlap = p.density! / 100
-  const pitchRatio = (source.rate / rate) * (root / 440)
+  const pitchRatio = (source.rate / rate) * (root / 440) * (p.soundVersion && p.source === 19 ? pad16Tune : 1)
   function amp(t: number) {
     return t < attack ? t / attack : 1 - (1 - sustain) * Math.min(1, (t - attack) / decay)
   }
@@ -276,10 +277,11 @@ function render(p: Patch, frame: AudioFrame) {
     for (let i = 0; i < channel.length; i++)
       channel[i] = Number.isFinite(channel[i]) ? Math.tanh(channel[i]!) : 0
   }
+  endLoop(p, frame)
 }
 
 function settings(input: Patch): Patch {
-  const patch: Patch = {}
+  const patch: Patch = { soundVersion: input.soundVersion ?? 0 }
   for (const d of dials) {
     const x = input[d.key]
     patch[d.key] =
@@ -297,7 +299,7 @@ export const device: Device = {
   help: 'Choose a built-in pad or a sustained voice. Drag across the map to move the selected pin and up to lengthen grains.',
   surface: '#2a2641',
   accent: '#ffbb85',
-  dials,
+  dials: [...dials, soundVersion],
   presets: [
     { name: 'Sea lace', patch: { route: 0, count: 5, gate: 2 } },
     {

@@ -71,7 +71,7 @@ export class MusicDeviceCard extends LitElement {
   protected override render() {
     const { entry, facts = factsOf, face, starred } = this
     if (!entry) return nothing
-    const { key, title, help, kind, folder, tags } = entry
+    const { key, title, help, story, kind, folder, tags } = entry
     const needs = facts(
       key,
       this.programs?.find(({ id }) => id === this.program),
@@ -98,6 +98,7 @@ export class MusicDeviceCard extends LitElement {
           emit(this, 'choose-program', event.detail)
         }}></program-bar></div>
       ${tags.length ? html`<p class="words">${tags.map(tagName).join(' · ')}</p>` : nothing}
+      ${story ? html`<p class="lore">${story}</p>` : nothing}
     </article>`
   }
 }

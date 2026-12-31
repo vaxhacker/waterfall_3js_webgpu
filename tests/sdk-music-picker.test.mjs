@@ -474,6 +474,23 @@ test('devices that do not fit are greyed out, say why and stay in reach', async 
   assert.deepEqual(rows(), order, 'nothing is hidden or moved')
 })
 
+test('the story comes after the picture and the presets, and only where there is one', async t => {
+  const story = 'The river asked for its note back. <b>We gave it two.</b>'
+  const entries = fixture().map(row => row.key === 'song:cavern' ? { ...row, story } : row)
+  const { api, view, find, type, settle } = await mount(t, { entries })
+  view.preview = id => api.html`<p>${id}</p>`
+  await type('cavern')
+  await settle(140)
+  assert.equal(find('.lore').textContent, story)
+  // A long story cannot push the picture or the presets out of sight.
+  assert.equal(find('article').lastElementChild, find('.lore'))
+  assert.ok(find('.look').compareDocumentPosition(find('.lore')) & 4)
+  assert.ok(!find('article').contains(find('.add')))
+  await type('orbit')
+  await settle(140)
+  assert.equal(find('.lore'), undefined)
+})
+
 test('tags combine, never lead nowhere, and one press clears them', async t => {
   const { all, find, settle, rows, status, type, key, added } = await mount(t)
   const chips = (more = '') => all('[role=toolbar] button' + more)
