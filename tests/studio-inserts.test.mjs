@@ -106,9 +106,13 @@ test('RIPTIDE, MISTBANK and UNDERTOW preserve the released banks and the later N
     assert.ok(start > 0 && next > start + released.length)
     assert.deepEqual(list.slice(start, start + released.length), released)
     assert.deepEqual(list.slice(next, next + machine.length), machine)
-    const after = list.indexOf('orbMorphHz') + 1
-    assert.equal(after, table === m.controls ? 25114 : 25299)
+    // The tone controls follow the cliff surfaces of 1.27 and Avenue. The Gate's expander comes next.
+    const after = list.indexOf(table === m.controls ? 'cliffLichen' : 'avenue') + 1
+    assert.equal(after, table === m.controls ? 25117 : 25303)
     assert.deepEqual(list.slice(after, after + tone.length), tone)
+    const expander = list.slice(after + tone.length).filter(key => m.expansionKeys.has(key))
+    assert.equal(expander.length, m.expansionKeys.size)
+    assert.deepEqual(list.slice(after + tone.length, after + tone.length + expander.length), expander)
   }
   const restored = m.validateSettings(old)
   for (const key of ports) assert.equal(restored[key], m.defaults[key], key)

@@ -12,7 +12,7 @@ import { color, colorFields, colorLabels, colorNames, isColor, type ColorEffect,
 import { riptide, riptideFields } from '@waterfallsim/studio/scene/riptide-design'
 import { mistbank, mistbankFields } from '@waterfallsim/studio/scene/mistbank-design'
 import { undertow, undertowFields, type UndertowKey } from '@waterfallsim/studio/scene/undertow-design'
-import { gate, gateFields, type GateKey } from '@waterfallsim/studio/scene/gate-design'
+import { gate, expansionFields, gateFields, type GateKey } from '@waterfallsim/studio/scene/gate-design'
 import { glue, type GlueDesign } from '@waterfallsim/studio/scene/glue-design'
 import { reverbDefaults, reverbControls, reverbAdvice } from '@waterfallsim/studio/scene/reverb-design'
 import { tape, tapeLane, tapeReturns, type TapeDesign, type TapeHead, type TapeReturn } from '@waterfallsim/studio/scene/tape-design'
@@ -172,6 +172,10 @@ export function deviceKeys(id: TrackId): KeyMap {
 // tables, including the original Master addresses and the two returns.
 export const masteringKeys: ReadonlySet<string> = new Set(
   [...mappings.values()].flatMap(keys => [keys.audioEqEngine, keys.audioEqOversample]),
+)
+// Appending this bank after all released strips keeps old scene indices stable.
+export const expansionKeys = new Set<string>(
+  [...mappings.values()].flatMap(keys => expansionFields.map(field => keys[field])),
 )
 export const insertKeys = Object.keys(insertDefaults) as InsertKey[]
 export const isInsert = (key: string): key is InsertKey => Object.hasOwn(insertDefaults,key)
