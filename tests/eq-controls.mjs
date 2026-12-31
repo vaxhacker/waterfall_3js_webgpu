@@ -17,6 +17,9 @@ const { outputFiles } = await build({
     export { readShare, shareURL } from './src/sim/share'
     export { Crossfader } from './src/sim/crossfader'
     export const Plot = customElements.get('eq-plot')
+    export const Compare = customElements.get('channel-compare')
+    export const Shape = customElements.get('filter-shape')
+    export { filterChoices } from './src/sim/equalizer'
   ` },
   banner: { js: `
     const customElements = new Map()
@@ -137,26 +140,96 @@ test('a band keeps its movement when its curve is copied, linked or reset', () =
 })
 
 test('the movement dials lead to the dial that wakes them', () => {
-  const { panel, at } = editor('Master')
+  const { panel, saved, at } = editor('Master')
   panel.lane = 0
   panel.selected = 2
   assert.equal(panel.gate(at('CThreshold')).focus, at('CRange'))
   assert.equal(panel.gate(at('CSpectral')).focus, at('CRange'))
   assert.equal(panel.gate(at('CRange')).focus, at('CType'))
   assert.equal(panel.gate(at('CGain')).focus, at('CType'))
+  // A notch, a band-pass or a cut has no Range to open them. Another shape comes first.
+  for (const [shape, [label, type]] of m.filterChoices.entries()) {
+    saved[at('CType')] = shape
+    const moves = ['peaking', 'lowshelf', 'highshelf'].includes(type)
+    for (const name of m.movingFields)
+      assert.equal(panel.gate(at('C' + name)).focus, at(moves && name !== 'Range' ? 'CRange' : 'CType'), label + ' ' + name)
+  }
+  saved[at('CType')] = 0
   assert.equal(m.displayValue(at('CThreshold'), .1), 'Auto')
   assert.match(m.displayValue(at('CThreshold'), -30), /^.30(\.0)? ?dB/)
+})
+
+test('a comparison ends with its channel and offers a match only after it has listened', t => {
+  // Both channels hold a steady hiss, and the second one has a little less on top.
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const open = new Set()
+  const scope = slope => ({ open() {
+    const reader = {
+      read(bins) { for (let i = 0; i < bins.length; i++) bins[i] = .6 - slope * i / bins.length; return true },
+      close: () => open.delete(reader),
+    }
+    open.add(reader)
+    return reader
+  } })
+  const scopes = { b: scope(.1) }
+  const part = Object.assign(new m.Compare(), {
+    peers: [{ id: 'a', name: 'Bass' }, { id: 'b', name: 'Drums' }], own: 'a', engine: 5, scope: scope(0), scopeOf: id => scopes[id],
+  })
+  const clashes = [], matches = []
+  part.addEventListener('clash-change', ({ detail }) => clashes.push(detail))
+  part.addEventListener('match-tone', ({ detail }) => matches.push(detail))
+  assert.deepEqual(part.others.map(({ id }) => id), ['b'], 'the channel itself is not on the list')
+  part.match()
+  assert.deepEqual([clashes, matches, open.size], [[], [], 0], 'nothing without another channel')
+  part.peer = 'b'
+  part.match()
+  assert.deepEqual([part.ready, matches.length], [false, 0], 'it has to listen first')
+  assert.ok(clashes.at(-1).length, 'both hiss in the same range')
+  for (let i = 0; i < 50; i++) { now += 100; part.listen() }
+  assert.equal(part.ready, true)
+  part.disabled = true
+  part.match()
+  assert.equal(matches.length, 0)
+  part.disabled = false
+  part.match()
+  assert.equal(matches[0].audioEqEngine, 5)
+  // The other channel leaves the desk, then this one is replaced.
+  part.peers = [part.peers[0]]
+  part.listen()
+  assert.deepEqual([clashes.at(-1), open.size, part.ready], [[], 0, false])
+  part.peers = [{ id: 'a', name: 'Bass' }, { id: 'b', name: 'Drums' }]
+  part.listen()
+  assert.equal(open.size, 3)
+  part.hasUpdated = true
+  part.willUpdate(new Map([['own', 'a']]))
+  assert.deepEqual([part.peer, clashes.at(-1), open.size], [undefined, [], 0])
+})
+
+test('another shape keeps its slope, or takes the nearest one it has', () => {
+  // The templates carry what the two menus offer: [shape, slope] of every number a song can hold.
+  const names = m.filterChoices.map(([label, , pairs]) => [label.split(' · ')[0], 12 * pairs])
+  const part = new m.Shape()
+  part.label = 'Band 3'
+  for (const [value, [kind, slope]] of names.entries()) {
+    part.value = value
+    const options = part.render().values.find(entry => Array.isArray(entry) && entry[0]?.thumbnail)
+    assert.equal(options.find(({ id }) => id === String(value))?.label, kind, value + ' is in its own list')
+    for (const { id, label } of options) {
+      const [other, near] = names[id], offered = names.filter(([name]) => name === other).map(([, db]) => db)
+      assert.equal(label, other)
+      const best = Math.min(...offered.map(db => Math.abs(Math.log2(db / slope))))
+      assert.equal(Math.abs(Math.log2(near / slope)), best, kind + ' ' + slope + ' to ' + label)
+    }
+  }
 })
 
 test('Match writes one curve for every destination, within its dials', () => {
   for (const id of destinations.filter(id => id !== 'Input')) {
     const { panel, saved, at } = editor(id)
-    const before = { ...saved }
     panel.chooseLane = lane => { panel.lane = lane }
-    panel.match()
-    assert.deepEqual(saved, before, id + ' does nothing before it has listened')
-    panel.comparison = { ready: true, session: { match: () => ({ audioEqEngine: 5, audioEqMode: 0, audioEqCHz: 900, audioEqCGain: 40, audioEqCQ: 1.2 }) } }
-    panel.match()
+    const detail = { audioEqEngine: 5, audioEqMode: 0, audioEqCHz: 900, audioEqCGain: 40, audioEqCQ: 1.2 }
+    panel.match({ detail })
     assert.equal(saved[at('Engine')], 5)
     assert.equal(saved[at('CHz')], 900)
     assert.equal(saved[at('CGain')], m.controls[at('CGain')][2], id + ' stays on the dial')

@@ -1,0 +1,24 @@
+/* The sliding light of an on/off key. Put a .switch inside anything that has
+   aria-pressed or aria-checked. */
+.switch {
+  box-sizing: border-box;
+  display: flex;
+  width: 30px;
+  border-radius: 12px;
+  background: #ffffff31;
+  padding: 3px;
+}
+.switch:before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  background: #e8eeee;
+  border-radius: 50%;
+}
+:is([aria-pressed='true'], [aria-checked='true']) .switch {
+  justify-content: end;
+  background: var(--aqua);
+}
+:is([aria-pressed='true'], [aria-checked='true']) .switch:before {
+  background: #142020;
+}

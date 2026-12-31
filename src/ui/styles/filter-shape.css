@@ -1,0 +1,18 @@
+/* Side by side, or one above the other in a narrow place. */
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+face-picker { flex: 1 1 112px; min-width: 0; }
+face-picker::part(trigger) {
+  padding: 3px 5px;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  border: var(--ui-stroke);
+}
+select { flex: 0 1 92px; width: auto; }
