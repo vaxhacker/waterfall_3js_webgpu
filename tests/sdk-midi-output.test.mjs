@@ -6,12 +6,12 @@ import { deferred } from './deferred.mjs'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: "export * from '@waterfallmusic/sdk/sequence'; export * from '@waterfallmusic/sdk/midi-output'",
+    contents: "export * from '@waterfallmusic/sdk/sequence'; export * from '@waterfallmusic/sdk/midi-output'; export { LoopClock } from '@waterfallmusic/sdk/loop-clock'",
     resolveDir: resolve('examples/mixer'),
   },
   bundle: true, write: false, platform: 'node', format: 'esm',
 })
-const { StepSequence, MidiOutput, MidiQueue } = await import(
+const { StepSequence, MidiOutput, MidiQueue, LoopClock } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 
@@ -185,11 +185,11 @@ function pattern() {
   return score
 }
 
-function wire(score, seekMs, durationMs, cadence) {
+function wire(score, seekMs, durationMs, cadence, loop) {
   // AudioContext seconds and performance milliseconds have different origins.
   const start = 17.625
   const epoch = 9123.75
-  const clock = { start, origin: start - seekMs / 1000, end: start + durationMs / 1000 }
+  const clock = { start, origin: start - seekMs / 1000, end: start + durationMs / 1000, loop }
   const sent = []
   let previous = -Infinity
   const port = {
@@ -249,12 +249,25 @@ test('a seek one sample either side of a loop edge chases only the currently hel
 
 test('a loop retrigger at the playback cutoff belongs only to a longer performance', () => {
   const score = pattern()
+  score.setStep(16, 2, { releaseVelocity: 95 })
   const through = frames => wire(score, 150, 50 + frames * 1000 / 48000, [50])
   const attack = [0, 0x9f, 60, 127]
-  const release = [50_000, 0x8f, 60, 0]
+  const release = [50_000, 0x8f, 60, 95]
   assert.deepEqual(through(-1), [attack, [49_979, 0x8f, 60, 0]])
   assert.deepEqual(through(0), [attack, release])
   assert.deepEqual(through(1), [attack, release, [50_000, 0x9f, 60, 1], [50_021, 0x8f, 60, 0]])
+})
+
+test('a range jump preserves Lift at the edge without starting a new note at the cutoff', () => {
+  const score = pattern()
+  score.setStep(16, 1, { releaseVelocity: 79 })
+  for (const cadence of [[17], [120]]) {
+    const loop = new LoopClock({ start: 0, length: 1 }, 2, 0)
+    assert.deepEqual(wire(score, 0, 200, cadence, loop), [
+      [0, 0x9f, 60, 1], [100_000, 0x8f, 60, 79],
+      [100_000, 0x9f, 60, 1], [200_000, 0x8f, 60, 79],
+    ])
+  }
 })
 
 // Only packets that have reached the virtual hardware survive a whole-port clear.

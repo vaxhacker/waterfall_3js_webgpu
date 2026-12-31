@@ -265,14 +265,20 @@ export class MidiQueue {
       const events = onLap(next ?? this.events, lap)
       // At a jump nothing of the last run may hang on. A note that was struck
       // before the loop start and lasts beyond it sounds from there.
+      if (base + from >= end - epsilon) break
       if (opens && base + from > this.through + epsilon) settleOn(events, id, base, from, base + from)
       for (const event of events) {
         if (!timed(event) || (opens && event.seconds <= from + epsilon)) continue
-        if (ends && event.seconds >= to - epsilon) break
+        if (ends && event.seconds > to + epsilon) break
         const time = base + Math.min(to, event.seconds)
         if (time <= this.through + epsilon) continue
-        if (time > until + epsilon || time >= end - epsilon) break
+        if (time > until + epsilon) break
         const message = packet(event, id)
+        // A note ending exactly at the cut keeps its own Lift. No attack
+        // or controller at that edge belongs to the outgoing performance.
+        if ((ends && event.seconds >= to - epsilon) || time >= end - epsilon) {
+          if (event.bytes[0] >> 4 !== 8 || !this.planned.has(message.key)) continue
+        }
         if (event.bytes[0] >> 4 === 9) this.struck.set(message.key, base + event.seconds)
         send(message, time)
       }
