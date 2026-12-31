@@ -475,7 +475,16 @@ function generatorSettings({ sequence }: MusicProject, lane: number, id: string)
 }
 
 // A step as the engine reads it. The song leaves neutral values out.
-const plainStep = { note: 60, velocity: 0, gate: 85, bar: 1, shift: 0, time: 1, delayMs: 0 }
+const plainStep = {
+  note: 60,
+  velocity: 0,
+  gate: 85,
+  bar: 1,
+  shift: 0,
+  time: 1,
+  delayMs: 0,
+  releaseVelocity: -1,
+}
 const stepFields = Object.keys(plainStep) as (keyof typeof plainStep)[]
 const emptySteps = (count: number) => Array.from({ length: count }, () => ({ ...plainStep }))
 /** A pattern as flat numbers: `note1` to `note24` and so on. */

@@ -31,6 +31,7 @@ const longest = 384
 const dials: Dial[] = [
   { ...choice('page', 'View', pages), advanced: true },
   choice('spelling', 'Names', ['Sharps', 'Flats']),
+  { ...choice('logSource', 'Log source', ['At device', 'Channel output']), shown: p => p.page === 1 },
   choice('show', 'Log filter', ['All events', 'Notes', 'Controllers', 'Expression']),
   choice('units', 'Event time', ['Steps', 'Milliseconds']),
   { key: 'rows', label: 'Log rows', min: 3, max: 16, value: 7, step: 1 },
@@ -86,7 +87,29 @@ function face(f: Face) {
     if (at <= tick && at > since && (!p.show || p.show === group))
       history.push({ at, kind, value, group, priority })
   }
-  if (p.page === 1) {
+  const output = p.page === 1 && !!p.logSource
+  if (output && f.outputMessages) {
+    // The output queue is already ordered, including release/attack ties.
+    // Walk it backwards only as far as the visible filtered entries.
+    const events = f.outputMessages()
+    for (let i = events.length - 1; i >= 0 && history.length < limit; i--) {
+      const { seconds, bytes } = events[i]!
+      const at = (seconds * f.tempo) / 15
+      if (at <= since) break
+      const status = bytes[0]!
+      if (at > tick || (status & 15) !== channel - 1) continue
+      const type = status >> 4
+      const key = bytes[1]!
+      const value = bytes[2] ?? 0
+      if (type === 8 || type === 9)
+        log(at, type === 9 && value ? 'On' : 'Off', name(key) + ' · ' + value, 1, i)
+      if (type === 10) log(at, 'Poly press', name(key) + ' · ' + value, 3, i)
+      if (type === 11) log(at, 'CC ' + key, String(value), 2, i)
+      if (type === 12) log(at, 'Program', String(key), 2, i)
+      if (type === 13) log(at, 'Press', String(key), 3, i)
+      if (type === 14) log(at, 'Bend', String((value << 7) + key - 8192), 3, i)
+    }
+  } else if (p.page === 1 && !output) {
     for (const h of notes) {
       if (h.at > tick || h.at + h.length <= since) continue
       const key = name(h.note)
@@ -253,7 +276,7 @@ function face(f: Face) {
         .lightlog .log-status b {font-size:15px}
       }
     </style>
-    <div class="ll-head"><strong ?data-frozen=${frozen}><i></i>${frozen ? 'FROZEN' : 'MONITOR'}</strong>
+    <div class="ll-head"><strong ?data-frozen=${frozen}><i></i>${frozen ? 'FROZEN' : output ? 'OUTPUT' : 'MONITOR'}</strong>
       <span>CH ${channel} · ${stamp(tick)}</span></div>
     <div class="log-tabs">${pages.map((page, i) =>
       keyButton(html, { label: page, pressed: p.page === i }, page, () => change({ page: i })),
@@ -294,7 +317,9 @@ function face(f: Face) {
               <span>${stamp(row.at)}</span><b>${row.kind}</b><span>${row.value}</span>
             </div>`,
                   )
-                : 'Log empty'
+                : output && !f.outputMessages
+                  ? 'Channel output unavailable'
+                  : 'Log empty'
               : voices.length
                 ? html`<div class="log-touch">${voices.map(
                     h => html`<article>
@@ -329,7 +354,7 @@ export const device: Device = {
   kind: 'monitor',
   accent: '#f9e587',
   surface: '#181923',
-  help: 'Keys fold all octaves. Freeze holds a score position. Clear log hides entries through that point on every loop until you press Restore.',
+  help: 'Keys fold all octaves. Log shows the input here or the final channel messages, including program and controller resets. Clear hides entries through the current position until Restore.',
   dials,
   face,
   presets: [

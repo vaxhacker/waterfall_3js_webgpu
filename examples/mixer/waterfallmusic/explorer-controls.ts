@@ -138,6 +138,7 @@ const cells: Record<string, [string, number, number, string?]> = {
   bar: ['Bar', 1, 16],
   shift: ['Shift', 0, 16],
   time: ['Time', 1, 31],
+  releaseVelocity: ['Key-up velocity', -1, 127],
   delayMs: ['Delay', 0, 499, ' ms'],
   keyPad: ['Key pad', 0, 16],
 }
