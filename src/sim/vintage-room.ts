@@ -16,7 +16,7 @@ type Impulse = (target: GainNode, signal: AbortSignal) => (room: number, size: n
  * ordinary dial never rebuilds a tank or posts the whole scene to the worklet.
  */
 export function roomResponses(nodes: ReturnType<typeof audioNodes>, source: AudioNode, sink: GainNode,
-  signal: AbortSignal, openImpulse: Impulse) {
+  signal: AbortSignal, openImpulse: Impulse, onProcessorFailure?: () => void) {
   const { ctx, gain } = nodes
   const failure = sceneFailure(ctx)
   const state = { ...vintageRoom.defaults, loudness: 1 }
@@ -42,6 +42,10 @@ export function roomResponses(nodes: ReturnType<typeof audioNodes>, source: Audi
       },
     }
   }
+  function failed() {
+    failure.note()
+    if (!signal.aborted) onProcessorFailure?.()
+  }
   function circuit(model: number) {
     filter ??= valveTable(ctx.sampleRate)
     const level = gain(0)
@@ -51,7 +55,7 @@ export function roomResponses(nodes: ReturnType<typeof audioNodes>, source: Audi
     })
     processor.onprocessorerror = () => {
       if (playing?.processor !== processor || signal.aborted) return
-      failure.note()
+      failed()
       playing.close()
       playing = undefined
       sync()
@@ -126,7 +130,7 @@ export function roomResponses(nodes: ReturnType<typeof audioNodes>, source: Audi
         try {
           playing = circuit(chosen)
         } catch {
-          failure.note()
+          failed()
         }
       }
     }
@@ -169,9 +173,10 @@ export function roomResponses(nodes: ReturnType<typeof audioNodes>, source: Audi
       state[key] = value
       if (key !== 'audioTankBlend') revision++
     }
-    if (enabled && state.audioTankModel >= .5 && state.audioTankBlend > 0 && ctx.audioWorklet &&
-        !pending && !registered && !failure.lasts) {
-      pending = install(ctx).then(() => { registered = true }, () => failure.note()).then(() => {
+    const requested = enabled && state.audioTankModel >= .5 && state.audioTankBlend > 0
+    if (requested && !ctx.audioWorklet) onProcessorFailure?.()
+    if (requested && ctx.audioWorklet && !pending && !registered && !failure.lasts) {
+      pending = install(ctx).then(() => { registered = true }, failed).then(() => {
         pending = undefined
         return sync()
       })

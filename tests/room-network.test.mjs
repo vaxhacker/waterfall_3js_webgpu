@@ -138,7 +138,7 @@ test('a retired room error leaves its replacement live and an active error resto
   assert.equal(impulse.gain.value, 1)
 })
 
-function insertGraph(t) {
+function insertGraph(t, onProcessorFailure) {
   const ctx = { currentTime: 0, sampleRate: 48000 }
   // A suspended OfflineAudioContext can advance faster than the wall clock.
   const previous = globalThis.window
@@ -157,10 +157,43 @@ function insertGraph(t) {
   const installed = []
   ctx.createConvolver = () => Object.defineProperty(node(), 'buffer', { set(ir) { if (ir) installed.push(ir.id) } })
   const mock = id => ({ id, length: 1024, sampleRate: 48000, numberOfChannels: 2, duration: 1024 / 48000 })
-  const unit = reverbInsert(node(), { gorge: mock('gorge'), rooms: new Map(), read: async id => mock(id) })
+  const unit = reverbInsert(node(), { gorge: mock('gorge'), rooms: new Map(), read: async id => mock(id), onProcessorFailure })
   t.after(() => unit.close())
   return { unit, ctx, installed, node }
 }
+
+test('room measurements notice failed processors even when playback has a substitute impulse', async t => {
+  const old = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (old === undefined) delete globalThis.AudioWorkletNode
+    else globalThis.AudioWorkletNode = old
+  })
+  for (const kind of ['impulse', 'moving', 'tank']) {
+    for (const fault of ['unsupported', 'load', 'startup', 'running']) {
+      await t.test(`${kind} / ${fault}`, async sub => {
+        let failed = false, processor
+        const { unit, ctx, node } = insertGraph(sub, () => { failed = true })
+        if (fault !== 'unsupported') ctx.audioWorklet = {
+          async addModule() { if (fault === 'load') throw Error('Cannot load') },
+        }
+        globalThis.AudioWorkletNode = function Worklet() {
+          if (fault === 'startup') throw Error('Cannot start')
+          processor = { ...node(), port: { postMessage() {}, close() {} } }
+          return processor
+        }
+        unit.update({ ...reverbDefaults, audioTempo: 96, audioReverbMix: 100, audioReverbBypass: 0,
+          audioRoom: kind === 'moving' ? reverbPresets['Wandering hall'].audioRoom : 0,
+          audioTankModel: kind === 'tank' ? 3 : 0 }, true)
+        await unit.ready
+        if (fault === 'running' && kind !== 'impulse') {
+          assert.equal(failed, false)
+          processor.onprocessorerror()
+        }
+        assert.equal(failed, kind !== 'impulse')
+      })
+    }
+  }
+})
 
 test('Music export has the new impulse ready at the next audio suspension', async t => {
   const { unit, ctx, installed } = insertGraph(t)

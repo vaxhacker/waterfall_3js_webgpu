@@ -379,6 +379,7 @@ export function createReverb(
   read: (file: string) => Promise<AudioBuffer>,
   signal: AbortSignal,
   cache?: Map<number, Promise<AudioBuffer>>,
+  onProcessorFailure?: () => void,
 ) {
   const { ctx, gain, filter, set, oscillator } = nodes
   const split = ctx.createChannelSplitter(2)
@@ -415,11 +416,11 @@ export function createReverb(
     return (index, size) => {
       const program = liveProgram(frame)
       const roomReady = impulse(program ? 0 : index, program ? 100 : size)
-      if (program) network ??= movingRoom(nodes, damping, output, fallback, life)
+      if (program) network ??= movingRoom(nodes, damping, output, fallback, life, onProcessorFailure)
       const live = network?.(frame, program, frame.audioTail || rooms[index]?.seconds || 1, 1)
       return roomReady && live ? Promise.all([roomReady, live]).then(() => undefined) : roomReady ?? live
     }
-  })
+  }, onProcessorFailure)
   const reflected = gain(0)
   const walls = ctx.createChannelMerger(2)
   const sides = ctx.createChannelSplitter(2)

@@ -12,7 +12,7 @@ const load = audioModule(roomSource)
 // Only the fully wet signal goes through this processor. The existing rack
 // still owns the dry wire, scene reflections, stereo width and level.
 export function movingRoom(nodes: ReturnType<typeof audioNodes>, source: AudioNode, sink: AudioNode,
-  impulse: GainNode, signal: AbortSignal) {
+  impulse: GainNode, signal: AbortSignal, onProcessorFailure?: () => void) {
   const { ctx, gain, set, initialize } = nodes
   const level = gain(0)
   level.connect(sink)
@@ -42,6 +42,7 @@ export function movingRoom(nodes: ReturnType<typeof audioNodes>, source: AudioNo
   signal.addEventListener('abort', () => { close(); level.disconnect() }, { once: true })
   function failed() {
     failure.note()
+    if (frame && !signal.aborted) onProcessorFailure?.()
     close()
     balance()
   }

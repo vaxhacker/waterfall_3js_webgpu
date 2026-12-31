@@ -120,8 +120,10 @@ export function isolatedStrip(project: MusicProject, id: TrackId, cancel: AbortS
 function measurementRooms(cancel: AbortSignal) {
   const cache = new Map<number, SpaceLibrary>()
   let missing = false
+  let failed = false
   return {
     check() {
+      if (failed) throw Error('Room processor unavailable.')
       if (missing) throw Error('Room recording unavailable.')
     },
     forRate(ctx: OfflineAudioContext) {
@@ -132,6 +134,9 @@ function measurementRooms(cancel: AbortSignal) {
       const spaces: SpaceLibrary = {
         gorge: library.gorge,
         rooms: library.rooms,
+        onProcessorFailure() {
+          failed = true
+        },
         async read(file) {
           try {
             return await library.read(file)

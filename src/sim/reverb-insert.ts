@@ -8,6 +8,8 @@ export interface SpaceLibrary {
   gorge: AudioBuffer
   read: (file: string) => Promise<AudioBuffer>
   rooms: Map<number, Promise<AudioBuffer>>
+  /** Playback uses a substitute impulse when a room processor fails. Measurements must know. */
+  onProcessorFailure?: () => void
 }
 
 // Standalone mixers without an asset loader share a synthesized fallback.
@@ -26,7 +28,7 @@ export function roomProcessor(
   }
   gate.channelCount = 2
   gate.channelCountMode = 'explicit'
-  return createReverb(nodes, gate, wet, spaces.gorge, spaces.read, signal, spaces.rooms)
+  return createReverb(nodes, gate, wet, spaces.gorge, spaces.read, signal, spaces.rooms, spaces.onProcessorFailure)
 }
 
 type Frame = typeof insertReverbDefaults & { audioTempo: number; loudness?: number; audioClockRooms?: boolean }
