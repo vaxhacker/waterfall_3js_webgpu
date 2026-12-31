@@ -1,3 +1,4 @@
+import { pickOption } from './music-dropdown.mjs'
 import { fillTracks } from './sdk-music-tracks.mjs'
 import assert from 'node:assert/strict'
 
@@ -385,7 +386,7 @@ export async function musicMidiOutputChecks(page) {
   assert.equal(await page.evaluate(()=>window.testMidi.requests.length),0)
   await button('Connect MIDI output').click()
   const port=panel.getByLabel('MIDI output port')
-  await port.selectOption('1')
+  await pickOption(port,1)
   const arm=button('Send MIDI channel 16')
   await arm.waitFor()
   assert.deepEqual(await page.evaluate(()=>window.testMidi.requests),[{sysex:false}])

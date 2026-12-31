@@ -1,3 +1,4 @@
+import { pickOption } from './music-dropdown.mjs'
 import { play, plays, routeMenu } from './sdk-music-routes.mjs'
 import { fillTracks, emptyTrackChecks } from './sdk-music-tracks.mjs'
 import assert from 'node:assert/strict'
@@ -525,7 +526,7 @@ export async function networkChecks(page) {
   const id = 'generate-millrace'
   await open(id)
   const face = page.locator('music-generator')
-  await face.getByLabel('Pattern source',{exact:true}).selectOption('phrase')
+  await pickOption(face.getByLabel('Pattern source',{exact:true}),'Phrase only')
   const label = await page.evaluate(id => window.waterfallMusic.desktop.apps.find(a=>a.id===id).title,id)
   assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.describe().state),'stopped')
   await open('midi')

@@ -7,6 +7,7 @@ import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
 import { litStyles } from '../build/styles.mjs'
 import { policy } from '../build/sdk-check.mjs'
+import { openMenu, popovers } from './music-dropdown.mjs'
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
@@ -66,6 +67,7 @@ function page(t, setup = () => {}) {
   t.after(() => window.close())
   window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
   window.ResizeObserver = window.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }
+  popovers(window)
   setup(window)
   return { window, api: code.runInContext(dom.getInternalVMContext()) }
 }
@@ -279,8 +281,9 @@ test('only the highlighted row is drawn, once it settles', async t => {
   view.present = new Set(view.present)
   view.preview = () => assert.fail('drawn again')
   assert.equal(view.isUpdatePending, false)
-  assert.deepEqual([...find('select').options].map(o => o.textContent), ['Default', 'Low <b>', 'Mine'])
-  assert.deepEqual([...find('select').querySelectorAll('optgroup')].map(o => o.label), ['Factory', 'User'])
+  const presets = await openMenu(find('music-dropdown'))
+  assert.deepEqual(presets.map(row => row.getAttribute('aria-label')), ['Default', 'Low <b>', 'Mine'])
+  assert.deepEqual(presets.map(row => row.closest('[role=group]').getAttribute('aria-label')), [null, 'Factory', 'User'])
 })
 
 test('a preset goes with the device, and a song device says that it moves', async t => {
@@ -292,9 +295,7 @@ test('a preset goes with the device, and a song device says that it moves', asyn
   await settle(140)
   assert.equal(find('.moves').textContent, 'In use on CH 03 · Pads. Adding it moves it here.')
   assert.equal(find('.add').textContent.trim(), 'Move to CH 01 · Bass')
-  const select = find('select')
-  select.value = 'b'
-  select.dispatchEvent(new window.Event('change', { bubbles: true }))
+  ;(await openMenu(find('music-dropdown')))[1].click()
   await settle()
   find('.add').click()
   assert.deepEqual(added, [{ key: 'song:cavern', program: 'b' }])
