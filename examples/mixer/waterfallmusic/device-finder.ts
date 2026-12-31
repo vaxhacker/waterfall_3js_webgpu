@@ -1,4 +1,5 @@
 import { searchEntry, searchQuery } from '@waterfallsim/sdk/search'
+import { presetTags, type PresetTags } from '@waterfallmusic/sdk/preset-tags'
 import type { CatalogEntry, DeviceKind } from '@waterfallmusic/sdk/track-devices'
 
 /** The kinds in the order a signal meets them. */
@@ -12,30 +13,72 @@ const kinds = Object.keys(kindNames) as DeviceKind[]
 export const folderPlace = (entry: CatalogEntry) => entry.kind + '/' + entry.folder
 
 type Terms = ReturnType<typeof searchEntry>
+/** One factory preset, ready to be searched. */
+interface IndexedPreset {
+  readonly name: string
+  readonly tagWords: readonly string[]
+  readonly tags: Terms
+  /** Its name too. */
+  readonly all: Terms
+}
 export interface IndexedDevice {
   readonly entry: CatalogEntry
   readonly title: Terms
   readonly tagWords: readonly string[]
   readonly folderWords: readonly string[]
+  /** Tags and folder. */
+  readonly tagged: Terms
   /** Title, tags and folder. */
   readonly labels: Terms
   /** All of that and the help. */
   readonly all: Terms
+  readonly presets: readonly IndexedPreset[]
+}
+
+// Every picker that opens asks for the same lists.
+const prepared = new WeakMap<PresetTags, readonly IndexedPreset[]>()
+function indexPresets(tags: PresetTags): readonly IndexedPreset[] {
+  const known = prepared.get(tags)
+  if (known) return known
+  const presets = [...tags].map(([name, words]) => {
+    // Every device has a Default, so that name finds nothing.
+    const all = searchEntry(name === 'Default' ? '' : name, words)
+    return {
+      name,
+      tagWords: words.map(singular),
+      // The words of the vocabulary are plain already.
+      tags: { title: '', terms: ` ${words.join(' ')} `, hashtags: all.hashtags },
+      all,
+    }
+  })
+  // Default often repeats a preset that has a name. That one goes first.
+  const rows = [
+    ...presets.filter(({ name }) => name !== 'Default'),
+    ...presets.filter(({ name }) => name === 'Default'),
+  ]
+  prepared.set(tags, rows)
+  return rows
 }
 
 /** Prepare the catalog once. Devices of one folder come together. */
-export function indexDevices(entries: readonly CatalogEntry[]): readonly IndexedDevice[] {
+export function indexDevices(
+  entries: readonly CatalogEntry[],
+  tagsOf: (key: string) => PresetTags = presetTags,
+): readonly IndexedDevice[] {
   const folders = [...new Set(entries.map(folderPlace))]
   return entries
     .map(entry => {
-      const { title, tags, folder, help } = entry
+      const { key, title, tags, folder, help } = entry
       return {
         entry,
         title: searchEntry(title, []),
         tagWords: wordsOf(tags),
         folderWords: wordsOf([folder]),
+        tagged: searchEntry('', [...tags, folder]),
         labels: searchEntry(title, [...tags, folder]),
         all: searchEntry(title, [...tags, folder], help),
+        // One unit of EQ+ has the presets of EQ+ itself, which offers them.
+        presets: key.split(':').length > 2 ? [] : indexPresets(tagsOf(key)),
       }
     })
     .sort(
@@ -67,8 +110,8 @@ export function nearly(typed: string, word: string) {
   return Math.min(...last) <= slips
 }
 
-/** What people call things. A word here also finds these folders and tags,
- * after everything that carries the word itself. */
+/** What people call things. A word here also finds these folders and tags, of
+ * devices and presets, after everything that carries the word itself. */
 export const synonyms: Readonly<Record<string, readonly string[]>> = {
   verb: ['reverb'],
   room: ['reverb'],
@@ -86,6 +129,12 @@ export const synonyms: Readonly<Record<string, readonly string[]>> = {
   chorus: ['modulation'],
   flanger: ['modulation'],
   phaser: ['modulation'],
+  slapback: ['slap'],
+  hihat: ['hats'],
+  shuffle: ['swing'],
+  gritty: ['dirty'],
+  mellow: ['soft'],
+  punchy: ['punch'],
 }
 const singular = (word: string) => (word.length > 2 ? word.replace(/(?<=o)es$|(?<=[^s])s$/, '') : word)
 const meanings = new Map(
@@ -94,7 +143,14 @@ const meanings = new Map(
 const wordsOf = (labels: readonly string[]) =>
   labels.flatMap(label => searchEntry(label, []).title.split(' ')).map(singular)
 
-/** Lower is better. Undefined is no match. */
+interface Match {
+  /** Lower is better. */
+  readonly at: number
+  /** The preset that matched where the device alone did not. */
+  readonly preset?: string
+}
+/** Undefined is no match. A preset comes after every title, folder and tag of
+ * a device, and before a word somewhere in the help. */
 function ranking(text: string, devices: readonly IndexedDevice[]) {
   const { words, hashes } = searchQuery(text)
   const tokens = words.split(' ').filter(Boolean).map(singular)
@@ -118,8 +174,8 @@ function ranking(text: string, devices: readonly IndexedDevice[]) {
   // The name of a folder asks for what is in it before a title elsewhere.
   const inside = ({ folderWords }: IndexedDevice) => tokens.length === 1 && folderWords.includes(tokens[0]!)
   const names = devices.some(inside)
-  return (device: IndexedDevice) => {
-    const { title, tagWords, folderWords, labels, all } = device
+  const alone = (device: IndexedDevice) => {
+    const { title, tagWords, folderWords, labels } = device
     const at = titled(device)
     if (words && title.title === words) return 0
     if (inside(device)) return at ?? (tagWords.includes(tokens[0]!) ? 4 : 5)
@@ -127,7 +183,30 @@ function ranking(text: string, devices: readonly IndexedDevice[]) {
     if (query.matches(labels)) return 9
     if (means(device, folderWords)) return 10
     if (means(device, tagWords)) return 11
-    return query.matches(all) ? 12 : undefined
+    return undefined
+  }
+  // The device can answer a part: a dark preset of a pad is a dark pad.
+  // Words in tags count before words in names: Shard Pad is no pad.
+  const inPresets = ({ presets, tagged, labels }: IndexedDevice): Match | undefined => {
+    const tests: ((preset: IndexedPreset) => boolean)[] = [
+      ({ tags }) => query.matches(tags, tagged),
+      ({ all }) => query.matches(all, labels),
+      ({ all, tagWords }) =>
+        !hashes.length &&
+        parts.every(
+          ({ carried, meant }) => carried.matches(all, labels) || meant.some(word => tagWords.includes(word)),
+        ),
+    ]
+    for (const [i, test] of tests.entries()) {
+      const preset = presets.find(test)
+      if (preset) return { at: 12 + i, preset: preset.name }
+    }
+    return undefined
+  }
+  return (device: IndexedDevice): Match | undefined => {
+    const at = alone(device)
+    if (at !== undefined) return { at }
+    return inPresets(device) ?? (query.matches(device.all) ? { at: 15 } : undefined)
   }
 }
 
@@ -149,6 +228,8 @@ export interface FoundDevices {
   readonly counts: ReadonlyMap<string, number>
   /** How many rows each tag would leave. */
   readonly tags: ReadonlyMap<string, number>
+  /** The preset to offer for each row that a preset brought in, by device key. */
+  readonly presets: ReadonlyMap<string, string>
   /** Nothing is spelled that way, so these are the closest. */
   readonly near: boolean
 }
@@ -161,11 +242,13 @@ export function findDevices(
   const text = query.trim()
   let matches = devices
   let near = false
+  const presets = new Map<string, string>()
   if (text) {
     const rank = ranking(text, devices)
     const ranked = devices.flatMap(device => {
-      const at = rank(device)
-      return at === undefined ? [] : [{ device, at }]
+      const match = rank(device)
+      if (match?.preset) presets.set(device.entry.key, match.preset)
+      return match ? [{ device, at: match.at }] : []
     })
     matches = ranked.sort((a, b) => a.at - b.at).map(({ device }) => device)
     const typed = searchQuery(text).words.split(' ').filter(Boolean)
@@ -197,7 +280,7 @@ export function findDevices(
     for (const tag of new Set(entry.tags)) add(open, tag)
   }
   if (place === 'recent' && !text) rows.sort((a, b) => recent.indexOf(a.key) - recent.indexOf(b.key))
-  return { rows, counts, tags: open, near }
+  return { rows, counts, tags: open, presets, near }
 }
 
 /** The smallest step back from an empty result that shows something. */

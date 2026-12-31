@@ -14,7 +14,8 @@ const { outputFiles } = await build({
     contents: ['chain-place', 'chain-signal', 'channel-title', 'controllers', 'documents', 'gates', 'midi-meter', 'midi-output', 'project', 'receiver', 'sampler', 'script', 'devices/stereo-pan', 'devices/audio', 'track-devices', 'transport']
       .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
       .concat(
-        "export { programSource, stepProgram, forgetPrograms } from '@waterfallmusic/sdk/programs'",
+        "export { programSource, programsFor, stepProgram, forgetPrograms } from '@waterfallmusic/sdk/programs'",
+        "export { presetSheet, presetTags, presetWords } from '@waterfallmusic/sdk/preset-tags'",
         "export { instruments } from '@waterfallsim/studio/ui/instrument-catalog'",
         "export { MidiInputs } from '@waterfallsim/studio/controls/midi-input'",
         "export { deviceBank } from '@waterfallmusic/sdk/devices/bank'",
@@ -35,7 +36,8 @@ const { outputFiles } = await build({
   footer: { js: '//# sourceURL=midi-workstation.js' },
 })
 export const {
-  addable, addTo, canBypass, canRemove, isSource, programSource, stepProgram, forgetPrograms, instruments, mixKey,
+  addable, addTo, canBypass, canRemove, isSource, programSource, programsFor, stepProgram, forgetPrograms, instruments, mixKey,
+  presetSheet, presetTags, presetWords,
   StepSequence, MusicProject, MusicTransport, MusicDocuments, MidiSampler, Wf33Receiver,
   createMusicControllers, MidiGates, gateEnvelope, MidiInputs, MidiOutput, MusicScript, midiPan, panGains,
   renderDevices, catalog, trackDevices, addDevice, noteSources, silence, ChainLevels, deviceApp, devicesOn, placeExists,

@@ -300,6 +300,30 @@ test('a preset goes with the device, and a song device says that it moves', asyn
   assert.deepEqual(added, [{ key: 'song:cavern', program: 'b' }])
 })
 
+test('a preset that the search finds is named in the row, chosen and added', async t => {
+  const { find, type, settle, key, added, rows } = await mount(t, {
+    programs: () => ['Default', 'Vapor', 'Chimes'].map(name => ({ id: 'factory:' + name, name, bank: 'Factory' })),
+  })
+  const about = () => find('[role=option][aria-selected=true] small').textContent
+  const chosen = () => find('select').selectedOptions[0].textContent
+  // The tags of the presets come from preset-tags.ts.
+  await type('bells pluck')
+  assert.deepEqual(rows(), ['wf33'])
+  assert.equal(about(), 'Chimes')
+  await settle(140)
+  assert.equal(chosen(), 'Chimes')
+  await key(find('input'), 'Enter')
+  // The next search on the same device asks for another preset, or for none.
+  await type('slow voice')
+  assert.equal(about(), 'Vapor')
+  assert.equal(chosen(), 'Vapor')
+  await type('wf33')
+  assert.equal(about(), 'Synths')
+  assert.equal(chosen(), 'Default')
+  await key(find('input'), 'Enter')
+  assert.deepEqual(added, [{ key: 'wf33', program: 'factory:Chimes' }, { key: 'wf33' }])
+})
+
 test('tags combine, never lead nowhere, and one press clears them', async t => {
   const { root, find, settle, rows, status, choose, key, added } = await mount(t)
   const tag = name => [...root.querySelectorAll('.tags button')].find(b => b.value === name)

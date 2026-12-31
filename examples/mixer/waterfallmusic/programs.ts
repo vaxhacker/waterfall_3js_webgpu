@@ -26,6 +26,7 @@ import {
   midiDevices,
   type BasicDevice,
 } from '@waterfallmusic/sdk/midi-effects'
+import { presetTags } from '@waterfallmusic/sdk/preset-tags'
 import { MusicProject } from '@waterfallmusic/sdk/project'
 import type { DeviceSettings, Program, ProgramSource, TrackDevice } from '@waterfallmusic/sdk/track-devices'
 
@@ -211,8 +212,15 @@ function bankOf({ entry, settings }: TrackDevice, { defaults, check }: Shape): B
   if (known) return known
   const authored: DeviceSettings['factory'] = settings!.factory
   const named = authored.some(({ name }) => clean(name) === 'default')
+  const tags = presetTags(entry.key)
   const factory = [...(defaults && !named ? [{ name: 'Default', patch: defaults }] : []), ...authored].map(
-    ({ name, patch }) => ({ id: 'factory:' + name, name, bank: 'Factory' as const, patch: check(patch) }),
+    ({ name, patch }) => ({
+      id: 'factory:' + name,
+      name,
+      bank: 'Factory' as const,
+      tags: tags.get(name) ?? [],
+      patch: check(patch),
+    }),
   )
   const bank: Bank = { factory, rows: factory }
   banks.set(entry.key, bank)
