@@ -65,7 +65,7 @@ const factory = { ...defaults(settings), ...shiftOff, pitchOn: 0, shiftOn: 0, sm
 const keep = (p: Patch) =>
   Object.fromEntries(settings.map(d => [d.key, p[d.key] ?? factory[d.key]!])) as Patch
 const initial = keep({
-  ...print.start,
+  ...defaults(print.dials),
   ...shiftOff,
   pitchOn: 0,
   shiftOn: 0,
