@@ -5,7 +5,11 @@ import {
 } from './midi/programs.mjs'
 
 const key = 'chain:legowelt'
-const kits = ['Ruby Dub', 'Miami Laser', 'FM Arcade']
+const kits = [
+  'Ruby Dub', 'Miami Laser', 'FM Arcade', 'DX Basement', 'DX Bazaar',
+  'FM Parlor', 'FM Toybox', 'Acid Shed', 'Night Shift', 'Laser Mill',
+  'DX Furnace', 'Wizard Loft', 'Wolf Room', 'Noise Annex',
+]
 const model = () => {
   const drum = deviceBank.get('legowelt')
   assert.ok(drum, 'DRUMWELT is always present, even without a document or a private sound pack')
@@ -24,7 +28,7 @@ function play(notes, patch = {}, controls = [], rate = 12000, opening) {
   return left
 }
 
-test('DRUMWELT has one track instrument, sixteen notes and three complete Factory kits', t => {
+test('DRUMWELT has one track instrument, sixteen notes and fourteen complete Factory kits', t => {
   const drum = model()
   assert.equal(drum.kind, 'instrument')
   const entry = catalog().find(d => d.key === key)
@@ -54,25 +58,33 @@ test('DRUMWELT has one track instrument, sixteen notes and three complete Factor
   assert.deepEqual(d.project.tracks, tracks)
   assert.deepEqual(d.project.sequence.chain(1).order, ['legowelt'])
   for (const bad of [{ note0: -1 }, { note16: 64 }, { 'p0.tone': 1 }, { 'p0.file': 1 }, { 'p1.group': 9 },
-    { 'p15.warpStyle': 6 }, { 'p16.level': 50 }, { 'p4.start': NaN }, { preset: 3 }])
+    { 'p15.warpStyle': 6 }, { 'p16.level': 50 }, { 'p4.start': NaN }, { preset: kits.length }])
     assert.throws(() => d.write(bad), RangeError)
 })
 
-test('all 48 slots play from the built-in takes with distinct voicing across kits', () => {
+test('all 224 pads play, each from a recording of its own', () => {
   const seen = new Set()
-  const soundsUsed = new Set()
+  const takes = new Set()
   for (const { name, patch } of model().presets) {
     for (let i = 0; i < 16; i++) {
-      soundsUsed.add(padSound(patch.preset, i))
+      const take = padSound(patch.preset, i)
+      assert.equal(take, padSound(patch.preset, i), 'each take is decoded once')
+      takes.add(take)
       const data = play([hit(36 + i)], patch)
       assert.ok(sounds(data), name + ' pad ' + (i + 1))
       seen.add(Buffer.from(data.buffer).toString('base64'))
     }
   }
-  assert.equal(seen.size, 48)
-  assert.equal(soundsUsed.size, 16)
-  assert.ok([...soundsUsed].every(take => take.rate === 32000 && take.left === take.right))
-  assert.equal([...soundsUsed].reduce((sum, take) => sum + 2 * take.left.length, 0), 1186544)
+  assert.equal(seen.size, 224)
+  assert.equal(takes.size, 224)
+  for (const { id, rate, left, right } of takes) {
+    assert.ok(rate === 32000 && left === right, id)
+    // A cut that is not silent clicks at the end of every hit.
+    assert.ok(Math.abs(left.at(-1)) < 0.02, id + ' ends in silence')
+  }
+  // The recordings ship inside the page, so a much larger set needs a decision.
+  const bytes = [...takes].reduce((sum, take) => sum + 2 * take.left.length, 0)
+  assert.ok(bytes < 8_000_000, bytes + ' bytes of PCM')
   assert.ok(!sounds(play([hit(35), hit(52)])))
 })
 

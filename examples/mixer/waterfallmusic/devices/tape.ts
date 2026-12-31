@@ -8,15 +8,19 @@ export function recording(pad: number): Source {
   const index = pad - 1
   if (decoded[index]) return decoded[index]!
   if (!pcm[index]) throw new RangeError('Unknown rack sound')
-  const bytes = atob(pcm[index]!)
+  return (decoded[index] = decode('pad-' + pad, pcm[index]!))
+}
+
+// Base64 mono 32 kHz signed 16-bit little-endian PCM, the format of every
+// recording that ships with a device.
+export function decode(id: string, data: string): Source {
+  const bytes = atob(data)
   const left = new Float32Array(bytes.length / 2)
   for (let i = 0; i < left.length; i++) {
     const word = bytes.charCodeAt(2 * i) | (bytes.charCodeAt(2 * i + 1) << 8)
     left[i] = ((word << 16) >> 16) / 32768
   }
-  const take = Object.freeze({ id: 'pad-' + pad, left, right: left, rate: 32000 })
-  decoded[index] = take
-  return take
+  return Object.freeze({ id, left, right: left, rate: 32000 })
 }
 
 // One-shot read in source frames. Beyond the tail a drum stays silent.
