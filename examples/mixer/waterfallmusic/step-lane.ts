@@ -14,6 +14,7 @@ export class StepLane extends LitElement {
     matrix: { type: Boolean, reflect: true },
     values: { attribute: false, hasChanged: different },
     waveform: { attribute: false },
+    marker: { attribute: false },
     min: { type: Number },
     max: { type: Number },
     step: { type: Number },
@@ -29,6 +30,10 @@ export class StepLane extends LitElement {
   declare matrix: boolean
   declare values: readonly number[]
   declare waveform: Float32Array | undefined
+  /** An optional 16 by 16 glyph on the active cell, including its spoken label. */
+  declare marker:
+    | ((value: number, column: number) => { label: string; path: string; color: string })
+    | undefined
   declare min: number
   declare max: number
   declare step: number
@@ -83,6 +88,12 @@ export class StepLane extends LitElement {
     if (!this.isConnected || this.stroke || next === row[this.selected]) return
     row[this.selected] = next
     edit.commit(row)
+  }
+
+  private adjust(delta: number) {
+    const edit = this.beginEdit?.() ?? this
+    const value = edit.values[this.selected]
+    if (value !== undefined) this.setValue(edit, value + delta)
   }
 
   private select(by: number, focus = false) {
@@ -175,22 +186,31 @@ export class StepLane extends LitElement {
     const levels = (max - min) / step + 1
     const height = (v: number) => ((v - min) / step + 0.5) / levels
     const origin = min < 0 && max > 0 ? height(0) : 0
-    return html`<div class="grid" role="group" aria-label=${label}
+    return html`<div class="grid" role="group" aria-label=${label} ?data-marked=${!!this.marker}
       style=${`--rows:${levels <= 32 ? levels : 8}`}
       @pointerdown=${this.paint} @pointermove=${this.paint} @pointerup=${this.paint}
       @pointercancel=${this.cancel} @lostpointercapture=${this.cancel} @keydown=${this.key}>
       ${row.map((v, i) => {
         const level = height(v)
         const text = format(v)
+        const mark = this.marker?.(v, i)
+        const description = mark && mark.label !== text ? `${text} · ${mark.label}` : text
         return html`<div role="slider" tabindex=${i === selected ? 0 : -1} aria-orientation="vertical"
-          aria-label=${`${label} step ${i + 1}`} aria-valuetext=${text} aria-valuemin=${min}
-          aria-valuemax=${max} aria-valuenow=${v} title=${`${i + 1} · ${text}`}
+          aria-label=${`${label} step ${i + 1}`} aria-valuetext=${description} aria-valuemin=${min}
+          aria-valuemax=${max} aria-valuenow=${v} title=${`${i + 1} · ${description}`}
           ?data-selected=${i === selected} ?data-head=${i === this.position}
           @focus=${() => {
             this.selected = i
           }}>
           <i style=${`bottom:${100 * Math.min(level, origin)}%;height:${100 * Math.abs(level - origin)}%`}></i>
-          <b style=${`bottom:${100 * level}%`}></b>
+          <b style=${`bottom:${100 * level}%;--cell:${mark?.color ?? 'var(--ink)'}`}>
+            ${
+              mark
+                ? html`<svg class="marker" viewBox="0 0 16 16" preserveAspectRatio="none" aria-hidden="true">
+              <path fill="currentColor" d=${mark.path}/></svg>`
+                : nothing
+            }
+          </b>
           <span ?data-long=${text.length > 4} ?data-low=${level < 0.3}>${text}</span>
         </div>`
       })}
@@ -201,10 +221,10 @@ export class StepLane extends LitElement {
       <span>Step ${selected + 1}</span>
       <button type="button" aria-label="Next step" @click=${() => this.select(1)}>›</button>
       <button type="button" aria-label="Decrease value" ?disabled=${value <= min}
-        @click=${() => this.setValue(value - step)}>−</button>
+        @click=${() => this.adjust(-step)}>−</button>
       <strong>${format(value)}</strong>
       <button type="button" aria-label="Increase value" ?disabled=${value >= max}
-        @click=${() => this.setValue(value + step)}>+</button>
+        @click=${() => this.adjust(step)}>+</button>
     </div>`
   }
 
@@ -290,6 +310,7 @@ export class StepLane extends LitElement {
       [role='slider'] span { display: none; }
     }
     :host([matrix]) .grid { height:var(--lane-height,185px); background:#08151c; gap:2px }
+    :host([matrix]) .grid[data-marked] { min-height:calc(var(--rows) * 8px) }
     :host([matrix]) [role='slider'] {
       box-shadow:none;
       background:linear-gradient(to bottom, #1c3540 calc(100% - 2px),transparent 0) 0 0/100% calc(100% / var(--rows));
@@ -298,10 +319,21 @@ export class StepLane extends LitElement {
     :host([matrix]) [role='slider']:hover{filter:brightness(1.4)}
     :host([matrix]) [role='slider'] :is(i,span){display:none}
     :host([matrix]) [role='slider'] b {
-      inset-inline:0; height:calc(100% / var(--rows) - 2px);background:var(--ink);transform:translateY(50%);
+      inset-inline:0; height:calc(100% / var(--rows) - 2px);background:var(--cell);transform:translateY(50%);
       box-shadow:inset 0 1px #fff7,0 0 10px color-mix(in srgb,var(--ink) 36%,transparent);
     }
+    .marker {
+      position:absolute;
+      inset:0;
+      margin:auto;
+      width:min(92%,18px);
+      height:min(100%,14px);
+      color:#071e26;
+    }
+    .grid[data-marked] .waveform { opacity:.68 }
     :host([matrix]) [role='slider'][data-head] b{background:#fff}
+    :host([matrix]) .grid[data-marked] [data-head] b{background:var(--cell);outline:2px solid white;outline-offset:-1px}
+    :host([matrix]) .grid[data-marked] [data-head]::after{border:0}
     :host([matrix]) [role='slider'][data-head]::after{border-color:var(--hot,#ffd58e);background:#fff2}
     :host([matrix]) .readout button { width:100%;height:32px }
     :host([matrix]) .readout { grid-template-columns:36px 1fr 36px 36px 1.2fr 36px }
