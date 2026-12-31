@@ -41,7 +41,7 @@ test('level and harmonics follow the algebra', () => {
 test('a tone folded at half the rate is found at its new pitch', () => {
   const [, , top] = measure('fold', cubic)
   close(top.at, 48000 - 3 * 13000, 6, 'folded pitch')
-  close(top.worst, 20 * Math.log10(0.729 / 12 / (0.9 - 0.729 / 4)), 0.1, 'folded level')
+  close(top.worst, 20 * Math.log10(0.729 / 12 / 0.9), 0.1, 'folded level')
   assert.ok(measure('fold', same).every(({ worst }) => worst < -120))
 })
 
@@ -136,7 +136,7 @@ test('the fault finder names a dip, a mono fold and a dead device, and leaves a 
     return findings({ id: 'box/1', name: 'Box', family }, exact, sounds).map(f => f.kind)
   }
   assert.deepEqual(look(same), [])
-  assert.ok(look(ride(t => (t >= 0 && t < 0.05 ? -8 : t >= 0 && t < 1 ? -3 : 0))).includes('dip'))
+  assert.ok(look(ride(t => (t >= 0 && t < 0.05 ? -11 : t >= 0 && t < 1 ? -3 : 0))).includes('dip'))
   assert.ok(
     look(x => {
       const l = x.l.map((v, i) => (v + x.r[i]) / 2)

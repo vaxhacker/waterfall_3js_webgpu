@@ -4,6 +4,8 @@
 // `stop` is the frame where the sound ends. The silence after it shows tails.
 import { block, random } from './probes.mjs'
 
+// The long one, seven seconds. It runs from deep to high, fans out over the
+// whole range, blows up and turns into a modem. Name, start and end in seconds.
 export const fartParts = [
   ['deep', 0, 1.5],
   ['climb', 1.5, 3.3],
@@ -180,6 +182,7 @@ export function fart({ rate, seed = 1973, seconds = 8.4 }) {
   return { l, r, stop: Math.ceil(7.4 * rate) }
 }
 
+// Short names, since every sound below is one formula in t, the time in seconds.
 const TAU = 2 * Math.PI,
   { sin, exp, tanh, min, max, floor, abs, PI } = Math
 
@@ -187,6 +190,8 @@ const TAU = 2 * Math.PI,
 function kit(rate, seed) {
   const rnd = random(seed),
     noise = () => 2 * rnd() - 1
+  // State-variable filter. Call it with a sample, a frequency and a sharpness,
+  // then read .lp, .bp or .hp. It stays stable while the frequency moves.
   const svf = () => {
     let a = 0,
       b = 0
@@ -205,6 +210,7 @@ function kit(rate, seed) {
       return o
     }
   }
+  // Gentle one-pole lowpass at a fixed frequency.
   const pole = hz => {
     let y = 0
     const c = 1 - exp((-TAU * hz) / rate)
@@ -238,6 +244,7 @@ function kit(rate, seed) {
       q -= floor(q)
       return (p < w ? 1 : -1) + blep(p, d) - blep(q, d)
     }
+  // Sine that keeps its phase while the pitch moves.
   const osc =
     (p = 0) =>
     hz => {
@@ -245,6 +252,7 @@ function kit(rate, seed) {
       p -= floor(p)
       return sin(TAU * p)
     }
+  // Pink noise: white noise through three one-pole filters (Paul Kellet).
   const pink = () => {
     let a = 0,
       b = 0,
@@ -259,11 +267,13 @@ function kit(rate, seed) {
   }
   return { rate, rnd, noise, svf, pole, saw, pulse, osc, pink }
 }
+// MIDI note number to Hz. 69 is A4, 440 Hz.
 const midi = k => 440 * 2 ** ((k - 69) / 12)
 
 // Each entry: [family, seconds of sound, maker]. The maker gets the kit and returns t => x or t => [l, r].
 const defs = {
   // body: farts, squirts and other wet things
+  // Low and slow: a 27 Hz flutter through three body resonances.
   rumbler: [
     'body',
     2.4,
@@ -282,6 +292,7 @@ const defs = {
       }
     },
   ],
+  // Tight and rising, with a wobble at 17 Hz.
   squeaker: [
     'body',
     1.6,
@@ -297,6 +308,7 @@ const defs = {
       }
     },
   ],
+  // Short wet pops at random gaps.
   sputter: [
     'body',
     2.2,
@@ -319,6 +331,7 @@ const defs = {
       }
     },
   ],
+  // Noise through two sharp filters that open and close, 2.7 times a second.
   squelch: [
     'body',
     2,
@@ -333,6 +346,7 @@ const defs = {
       }
     },
   ],
+  // Dry flutter, then a sudden spray, louder on the left.
   shart: [
     'body',
     1.9,
@@ -351,6 +365,7 @@ const defs = {
       }
     },
   ],
+  // Water swirling around, then a gulp as it drains.
   flush: [
     'body',
     3.4,
@@ -369,6 +384,7 @@ const defs = {
       }
     },
   ],
+  // Slow bubbles that rise in pitch as they burst.
   mudpot: [
     'body',
     2.6,
@@ -390,6 +406,7 @@ const defs = {
     },
   ],
   // slap: impacts from the Jog bank and beyond
+  // Four clean 1139 Hz bleeps a second. Any added harmonic is easy to see.
   bleep: [
     'slap',
     1.5,
@@ -398,6 +415,7 @@ const defs = {
       return 0.48 * sin(TAU * 1139 * t) * sin(PI * min(1, g * 11)) ** 2
     },
   ],
+  // Noise and a 129 Hz thud, twice a second.
   blam: [
     'slap',
     1.5,
@@ -406,6 +424,7 @@ const defs = {
       return exp(-g * 26) * (0.41 * k.noise() + 0.47 * sin(TAU * 129 * g))
     },
   ],
+  // A falling zap with noise on top.
   kapow: [
     'slap',
     1.5,
@@ -414,6 +433,7 @@ const defs = {
       return exp(-g * 22) * (0.34 * k.noise() + 0.5 * sin(48 * (1 - exp(-g * 72))))
     },
   ],
+  // A sine that sweeps from 35 Hz up to 13.6 kHz and back.
   zipzap: [
     'slap',
     1.6,
@@ -422,6 +442,7 @@ const defs = {
       return t => 0.47 * o(35 * 2 ** (4.3 + 4.3 * sin((TAU * t) / 0.8)))
     },
   ],
+  // Bright noise and an 840 Hz tap, very short.
   faceslap: [
     'slap',
     1.5,
@@ -433,6 +454,7 @@ const defs = {
       }
     },
   ],
+  // The dull version: low noise and a 98 Hz thud.
   mudslap: [
     'slap',
     1.5,
@@ -444,6 +466,7 @@ const defs = {
       }
     },
   ],
+  // One crack, then 26 shards that ring at their own pitch and place.
   glassbreak: [
     'slap',
     1.8,
@@ -469,6 +492,7 @@ const defs = {
     },
   ],
   // drum: one of each plus a break
+  // Kick drum with a click, two a second.
   kick: [
     'drum',
     2,
@@ -477,6 +501,7 @@ const defs = {
       return 0.85 * sin(TAU * (48 * g + 7.5 * (1 - exp(-32 * g)))) * exp(-7 * g) + 0.3 * k.noise() * exp(-420 * g)
     },
   ],
+  // Long 41 Hz kick. Its slow waves show whether a detector follows single cycles.
   sub808: [
     'drum',
     2.4,
@@ -485,6 +510,7 @@ const defs = {
       return 0.85 * sin(TAU * (41 * g + 2.2 * (1 - exp(-20 * g)))) * exp(-2.3 * g) * min(1, g * 600)
     },
   ],
+  // Two shell tones and bright noise.
   snare: [
     'drum',
     2,
@@ -499,6 +525,7 @@ const defs = {
       }
     },
   ],
+  // Three quick bursts and a tail.
   clap: [
     'drum',
     2,
@@ -513,6 +540,7 @@ const defs = {
       }
     },
   ],
+  // Six clashing pulse waves and noise. Every fourth one stays open.
   hats: [
     'drum',
     2,
@@ -530,6 +558,7 @@ const defs = {
       }
     },
   ],
+  // 34 inharmonic partials that spread wide and fade.
   cymbal: [
     'drum',
     2.6,
@@ -549,6 +578,7 @@ const defs = {
       }
     },
   ],
+  // Four toms going down.
   toms: [
     'drum',
     2,
@@ -559,6 +589,7 @@ const defs = {
       return 0.7 * sin(TAU * (hz * g + 1.2 * (1 - exp(-26 * g)))) * exp(-9 * g) + 0.2 * k.noise() * exp(-160 * g)
     },
   ],
+  // Two short tones, 30 dB down after 30 ms.
   rimshot: [
     'drum',
     1.5,
@@ -567,6 +598,7 @@ const defs = {
       return (0.5 * sin(TAU * 1720 * g) + 0.4 * sin(TAU * 480 * g) + 0.2 * k.noise()) * exp(-120 * g)
     },
   ],
+  // Kick, snare and hats at 140 BPM. The most useful single sound for a compressor.
   breakbeat: [
     'drum',
     3.43,
@@ -598,6 +630,7 @@ const defs = {
     },
   ],
   // tone: pitched instruments
+  // Plain low sines, E1 to A1, with soft edges.
   subbass: [
     'tone',
     2,
@@ -607,6 +640,7 @@ const defs = {
         0.7 * o(midi([28, 28, 31, 33][floor(t * 2) % 4])) * min(1, ((t * 2) % 1) * 40, (1 - ((t * 2) % 1)) * 40)
     },
   ],
+  // Saw line through a sharp moving lowpass.
   acid: [
     'tone',
     2.4,
@@ -623,6 +657,7 @@ const defs = {
       }
     },
   ],
+  // Twenty detuned saws, wide.
   supersaw: [
     'tone',
     2.2,
@@ -643,6 +678,7 @@ const defs = {
       }
     },
   ],
+  // Steady chord of sines. Any beating or pumping stands out.
   organ: [
     'tone',
     2,
@@ -663,6 +699,7 @@ const defs = {
       return 0.055 * x * min(1, t * 90, (2 - t) * 90)
     },
   ],
+  // Two chords with stretched, struck-string partials.
   piano: [
     'tone',
     2.6,
@@ -699,6 +736,7 @@ const defs = {
       }
     },
   ],
+  // Electric piano with a tine and a slow side-to-side tremolo.
   rhodes: [
     'tone',
     2.4,
@@ -724,6 +762,7 @@ const defs = {
       return [0.2 * x * (1 + p), 0.2 * x * (1 - p)]
     },
   ],
+  // Nine inharmonic partials.
   bell: [
     'tone',
     2.6,
@@ -753,6 +792,7 @@ const defs = {
       return [0.24 * l, 0.24 * r]
     },
   ],
+  // Plucked string: noise in a tuned, damped delay line.
   pluck: [
     'tone',
     2.4,
@@ -780,6 +820,7 @@ const defs = {
       }
     },
   ],
+  // Distorted power chord, cut short twice a second.
   guitarstab: [
     'tone',
     2,
@@ -795,6 +836,7 @@ const defs = {
       }
     },
   ],
+  // Ten slow saws with vibrato, swelling and fading.
   strings: [
     'tone',
     2.6,
@@ -817,6 +859,7 @@ const defs = {
       }
     },
   ],
+  // Stabs that scoop up into pitch and brighten.
   brass: [
     'tone',
     2,
@@ -832,6 +875,7 @@ const defs = {
       }
     },
   ],
+  // Nearly a sine, with breath around it.
   flute: [
     'tone',
     2,
@@ -845,6 +889,7 @@ const defs = {
       }
     },
   ],
+  // Low FM tone whose harmonics keep moving.
   fmgrowl: [
     'tone',
     2.2,
@@ -855,6 +900,7 @@ const defs = {
       )
     },
   ],
+  // A hump of harmonics that slides from low to high.
   wavetable: [
     'tone',
     2.2,
@@ -866,6 +912,7 @@ const defs = {
     },
   ],
   // voice: throat, sibilance, crowd
+  // Five vowels on one pitch, from three resonances each.
   vowels: [
     'voice',
     2.5,
@@ -892,6 +939,7 @@ const defs = {
       }
     },
   ],
+  // Made-up syllables: vowels, hisses and stops at speaking speed.
   speech: [
     'voice',
     2.6,
@@ -949,6 +997,7 @@ const defs = {
       }
     },
   ],
+  // Only the hiss, for de-essers and for bright distortion.
   esses: [
     'voice',
     1.6,
@@ -960,6 +1009,7 @@ const defs = {
       }
     },
   ],
+  // P and B pops: a low thump and a short puff of air.
   plosives: [
     'voice',
     1.6,
@@ -974,6 +1024,7 @@ const defs = {
       }
     },
   ],
+  // Fifteen voices on an open vowel, wide.
   choir: [
     'voice',
     2.8,
@@ -1004,6 +1055,7 @@ const defs = {
       }
     },
   ],
+  // Sixteen people talking at once.
   crowd: [
     'voice',
     2.6,
@@ -1032,6 +1084,7 @@ const defs = {
     },
   ],
   // machine: modems, engines, faults
+  // Answer tone, 300 baud, then 1200 baud with line noise at the end.
   modem: [
     'machine',
     2.4,
@@ -1051,6 +1104,7 @@ const defs = {
       }
     },
   ],
+  // Dial tone, then pairs of keypad tones. Two pure tones show intermodulation.
   dialtone: [
     'machine',
     1.6,
@@ -1071,6 +1125,7 @@ const defs = {
           : 0
     },
   ],
+  // Four uneven cylinders that rev up and down.
   engine: [
     'machine',
     2.6,
@@ -1085,6 +1140,7 @@ const defs = {
       }
     },
   ],
+  // A lopsided pulse wave that sweeps. Uneven waves carry a small offset.
   siren: [
     'machine',
     2.4,
@@ -1093,12 +1149,14 @@ const defs = {
       return t => 0.3 * o(620 + 420 * sin(TAU * 0.8 * t), 0.4)
     },
   ],
+  // Mains hum at 60 Hz and its harmonics.
   hum: [
     'machine',
     1.6,
     () => t =>
       0.5 * sin(TAU * 60 * t) + 0.16 * sin(TAU * 120 * t + 1) + 0.1 * sin(TAU * 180 * t) + 0.04 * sin(TAU * 420 * t),
   ],
+  // Random clicks that get denser, both polarities.
   geiger: [
     'machine',
     2,
@@ -1111,6 +1169,7 @@ const defs = {
       }
     },
   ],
+  // Two tones in coarse steps, held at 5.2 kHz: hard edges everywhere.
   bitcrush: [
     'machine',
     1.6,
@@ -1127,6 +1186,7 @@ const defs = {
       }
     },
   ],
+  // A tone that keeps cutting out, with clicks at each edge.
   dropout: [
     'machine',
     1.8,
@@ -1142,6 +1202,7 @@ const defs = {
       }
     },
   ],
+  // One blaring note, unsteady in pitch.
   vuvuzela: [
     'machine',
     2,
@@ -1157,6 +1218,7 @@ const defs = {
     },
   ],
   // nature
+  // Hiss with separate drops on each side.
   rain: [
     'nature',
     2.4,
@@ -1179,6 +1241,7 @@ const defs = {
       }
     },
   ],
+  // Wide pink noise that surges slowly. Left and right share nothing.
   waterfall: [
     'nature',
     2.6,
@@ -1193,6 +1256,7 @@ const defs = {
       }
     },
   ],
+  // A crack, then a long low roll.
   thunder: [
     'nature',
     2.8,
@@ -1209,6 +1273,7 @@ const defs = {
       }
     },
   ],
+  // Noise through a wandering sharp filter.
   wind: [
     'nature',
     2.6,
@@ -1222,6 +1287,7 @@ const defs = {
       }
     },
   ],
+  // Five chirps a second, between 1 and 5.5 kHz.
   birds: [
     'nature',
     2,
@@ -1236,6 +1302,7 @@ const defs = {
       }
     },
   ],
+  // Trills near 4.4 kHz, slightly apart in pitch left and right.
   crickets: [
     'nature',
     1.8,
@@ -1246,6 +1313,7 @@ const defs = {
     },
   ],
   // mix: everything at once
+  // The breakbeat with bass and wide chords.
   fullmix: [
     'mix',
     3.43,
@@ -1271,6 +1339,7 @@ const defs = {
       }
     },
   ],
+  // The same mix already squashed flat, for limiters that get a loud master.
   hotmaster: [
     'mix',
     3.43,
@@ -1282,6 +1351,7 @@ const defs = {
       }
     },
   ],
+  // The same mix 30 dB down. It should come back nearly unchanged.
   quietmix: [
     'mix',
     3.43,
@@ -1294,6 +1364,7 @@ const defs = {
     },
   ],
   // test: known shapes for the deeper readings
+  // Equal power per octave, different on each side.
   pinknoise: [
     'test',
     2.4,
@@ -1303,8 +1374,11 @@ const defs = {
       return () => [0.6 * a(), 0.6 * b()]
     },
   ],
+  // Equal power per Hz, the same on both sides.
   whitenoise: ['test', 1.6, k => () => 0.3 * k.noise()],
+  // Silence, half a second at a constant 0.5, silence. Shows offset blocking.
   step: ['test', 1.2, () => t => (t > 0.2 && t < 0.7 ? 0.5 : 0)],
+  // A 43 Hz square. Flat tops tilt when a device removes the lowest bass.
   lowsquare: [
     'test',
     1.6,
@@ -1322,10 +1396,15 @@ const defs = {
       return () => (++i % 4 < 2 ? 0.98 : -0.98)
     },
   ],
+  // 1 kHz, 25 dB louder for 0.2 s out of every 0.6 s.
   bursts: ['test', 2.4, () => t => (t % 0.6 < 0.2 ? 0.89 : 0.05) * sin(TAU * 1000 * t)],
+  // A tone at -60 dBFS, for noise and for anything that acts on quiet sound.
   whisper: ['test', 1.6, () => t => 0.001 * sin(TAU * 997 * t)],
+  // A tone on a large constant offset. It pushes a bending curve to one side.
   dcwobble: ['test', 1.6, () => t => 0.25 + 0.3 * sin(TAU * 220 * t)],
+  // Left and right a quarter turn apart. Full stereo width at one pitch.
   widephase: ['test', 1.6, () => t => [0.4 * sin(TAU * 440 * t), 0.4 * Math.cos(TAU * 440 * t)]],
+  // Right is left upside down. A device that sums to mono goes silent.
   antiphase: [
     'test',
     1.6,
@@ -1335,10 +1414,13 @@ const defs = {
     },
   ],
 }
+// Family and length of each sound, for listing them without rendering.
 export const bank = Object.fromEntries(Object.entries(defs).map(([n, [family, seconds]]) => [n, { family, seconds }]))
 bank.fart = { family: 'body', seconds: 7.4 }
 export const names = Object.keys(bank)
 
+// Render one sound at any rate, with `tail` seconds of silence after it. The seed
+// is mixed with the length of the name, so the noises differ between sounds.
 export function render(name, { rate, seed = 1973, tail = 0.8, level = 1 }) {
   if (name === 'fart') {
     const x = fart({ rate, seed })

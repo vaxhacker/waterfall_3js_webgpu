@@ -5,6 +5,8 @@ import { build } from 'esbuild'
 import { block } from './probes.mjs'
 import { prepare } from './rack.mjs'
 
+// Bundle the kernels that the rack does not carry, straight from src, so the test
+// always runs the code in this checkout.
 async function extras() {
   const names = [
     'limiter-design',
@@ -44,7 +46,10 @@ export async function gear() {
         make: rate => bench.stage(family, i + 1, rate, 1973).process,
       })
     }
+  // The limiter kernel takes its settings with every block. `true` applies them at
+  // once, without the glide that hides clicks when a person turns a dial.
   const limiter = (id, name, patch) => {
+    // The defaults leave the limiter switched off, so switch it on here.
     const s = { ...m.limiter.defaults, audioLimiterBypass: 0, ...patch }
     list.push({
       id,
@@ -93,6 +98,9 @@ export async function gear() {
   return list
 }
 
+// Run a signal through a processor in blocks, as the browser does. With `late`,
+// play that many frames longer and cut them off the front. Output then lines up
+// with the input. The input is copied, so many devices can share it.
 export function play(process, x, late = 0) {
   const n = x.l.length,
     whole = Math.ceil((n + late) / block) * block

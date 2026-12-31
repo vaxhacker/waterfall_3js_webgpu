@@ -11,13 +11,36 @@ import { flip, flipping, pairing } from './flips.mjs'
 import { delay, gear, play } from './gear.mjs'
 import { bank, names, render } from './sounds.mjs'
 
-export function examine(device, rate, tones, patterns, list = names) {
+// Sounds are made once, in memory that every worker reads.
+const share = x => {
+  const copy = side => {
+    const shared = new Float32Array(new SharedArrayBuffer(side.byteLength))
+    shared.set(side)
+    return shared
+  }
+  return { l: copy(x.l), r: copy(x.r), stop: x.stop }
+}
+const shareAll = set => Object.fromEntries(Object.entries(set).map(([name, x]) => [name, share(x)]))
+// Everything that gets played. With --flips the tones and single sounds stay empty.
+function stimuli(rate, flipsOnly) {
+  const flipped = flipping(rate),
+    paired = pairing(rate)
+  return {
+    tones: flipsOnly ? {} : shareAll(signals(rate)),
+    sounds: flipsOnly ? {} : shareAll(Object.fromEntries(names.map(name => [name, render(name, { rate })]))),
+    patterns: {
+      flipped: { ...flipped, x: share(flipped.x), still: share(flipped.still) },
+      paired: { ...paired, x: share(paired.x) },
+    },
+  }
+}
+
+export function examine(device, rate, { tones, sounds: heard, patterns }) {
   const late = delay(device.make, rate),
     exact = {},
     sounds = []
   for (const [name, x] of Object.entries(tones)) exact[name] = read(name, x, play(device.make(rate), x, late), rate)
-  for (const sound of list) {
-    const x = render(sound, { rate })
+  for (const [sound, x] of Object.entries(heard)) {
     try {
       sounds.push({ sound, family: bank[sound].family, ...hear(x, play(device.make(rate), x, late)) })
     } catch (error) {
@@ -43,15 +66,14 @@ export function examine(device, rate, tones, patterns, list = names) {
   }
 }
 
+// Worker: build the devices once, then take one id at a time until told to stop.
 if (!isMainThread && workerData?.squirts) {
-  const { rate, only } = workerData,
-    devices = new Map((await gear()).map(d => [d.id, d])),
-    tones = only ? {} : signals(rate),
-    patterns = { flipped: flipping(rate), paired: pairing(rate) }
+  const { rate, stimuli } = workerData,
+    devices = new Map((await gear()).map(d => [d.id, d]))
   parentPort.on('message', id => {
     if (!id) return parentPort.close()
     try {
-      parentPort.postMessage(examine(devices.get(id), rate, tones, patterns, only ? [] : names))
+      parentPort.postMessage(examine(devices.get(id), rate, stimuli))
     } catch (error) {
       parentPort.postMessage({ id, failure: error.message })
     }
@@ -75,12 +97,15 @@ if (!isMainThread && workerData?.squirts) {
     order = [...queue],
     done = new Map()
   if (!queue.length) throw Error(`No device starts with ${values.only}`)
+  const shared = { squirts: true, rate, stimuli: stimuli(rate, values.flips) }
+  // A worker asks for its next device as soon as it finishes one, so a slow device
+  // does not hold up the rest. Results keep the original order whatever finishes first.
   await Promise.all(
     Array.from(
       { length: Math.min(jobs, queue.length) },
       () =>
         new Promise((resolve, reject) => {
-          const worker = new Worker(import.meta.filename, { workerData: { squirts: true, rate, only: values.flips } })
+          const worker = new Worker(import.meta.filename, { workerData: shared })
           worker.on('error', reject)
           worker.on('exit', resolve)
           worker.on('message', result => {
@@ -90,6 +115,7 @@ if (!isMainThread && workerData?.squirts) {
         }),
     ),
   )
+  // A device without a result took its worker down. Say so instead of dropping it.
   const results = order.map(id => done.get(id) ?? { id, failure: 'the worker stopped' })
   const failed = results.filter(r => r.failure),
     found = results.flatMap(r => r.findings ?? [])

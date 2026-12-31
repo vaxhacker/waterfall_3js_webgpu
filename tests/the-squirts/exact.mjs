@@ -4,9 +4,15 @@
 const turn = 2 * Math.PI
 const { abs, max, min, floor, round, log10, sqrt } = Math
 export const db = x => 20 * log10(max(x, 1e-9))
+// Decibels from a power, where db() takes an amplitude. The tiny floor makes
+// silence read -140 dB instead of minus infinity.
 const level = power => 10 * log10(power + 1e-14)
+// Four digits are plenty, keep the files small, and hide rounding noise
+// between machines. Anything not finite becomes null in the JSON.
 const tidy = x => (Number.isFinite(x) ? Number(x.toPrecision(4)) : null)
 
+// Plain radix-2 FFT, in place. The length has to be a power of two. The first
+// loop puts the samples in bit-reversed order, the second does the butterflies.
 function fft(re, im) {
   const n = re.length
   for (let i = 1, j = 0; i < n; i++) {
@@ -61,13 +67,17 @@ const near = (m, bin, width = 4) => {
   for (let i = max(0, centre - width); i <= centre + width && i < m.length; i++) p += m[i] ** 2
   return sqrt(p / 2.0044)
 }
+// Left and right averaged. The tones are equal on both sides, so nothing is lost.
 const mid = x => Float64Array.from(x.l, (v, i) => (v + x.r[i]) / 2)
+// Mean power of the frames from a up to b.
 const power = (x, a, b) => {
   let p = 0
   for (let i = max(0, a); i < min(b, x.length); i++) p += x[i] ** 2
   return p / max(1, b - a)
 }
 
+// Three short filters that read the curve a quarter, a half and three quarters
+// of the way between two samples: a sinc under a raised cosine, 24 taps each.
 const phases = [1, 2, 3].map(q =>
   Array.from({ length: 24 }, (_, i) => {
     const d = i - 11 - q / 4
@@ -81,6 +91,8 @@ export function truePeak({ l, r }) {
     for (let i = 12; i < x.length - 13; i++) {
       const here = abs(x[i])
       top = max(top, here)
+      // A sample this far below the peak cannot have a new peak beside it. Skipping
+      // those makes this many times faster.
       if (here < top * 0.4) continue
       for (const taps of phases) {
         let y = 0
@@ -91,9 +103,14 @@ export function truePeak({ l, r }) {
   return top
 }
 
+// FFT length for every spectrum. 2.9 Hz per bin at 48 kHz.
 const size = 16384
+// Input levels in dBFS, half a second each. Closer together near the top, where
+// devices start to bend.
 export const ladder = [-60, -50, -40, -34, -28, -24, -20, -17, -14, -12, -10, -8, -6, -4, -2, 0]
+// Notes high enough that their harmonics pass half the rate and fold back down.
 const foldTones = [5000, 9000, 13000]
+// How long each loud burst lasts, in ms.
 export const burstLengths = [1, 4, 16, 64, 256]
 /** Test tones sit exactly on FFT bins, so nothing leaks between readings. */
 export function signals(rate) {
@@ -113,6 +130,8 @@ export function signals(rate) {
     }
     return { l, r, stop: n }
   }
+  // One steady sound with about 40 partials. Odd bins only, so that second-order
+  // distortion lands on even bins, beside the partials and not on them.
   const comb = []
   for (let hz = 30; hz < rate * 0.44; hz *= 1.17) {
     const k = 2 * round(hz / bin / 2) + 1
@@ -126,31 +145,46 @@ export function signals(rate) {
       t => 10 ** (ladder[min(ladder.length - 1, floor(t / 0.5))] / 20) * x(t),
     )
   }
+  // Shared parts of the signals below.
   const low = tone(60),
     high = tone(7000),
     folds = foldTones.map(tone),
     hit = tone(997),
     carrier = tone(3000)
+  // A loud bass note with a quiet treble note on top, 12 dB apart. A device that
+  // bends puts copies of the bass around the treble.
   out.pair = make(1.2, t => 0.4 * low(t) + 0.1 * high(t))
+  // Three high notes in turn, 1.2 s each.
   out.fold = make(foldTones.length * 1.2, t => 0.9 * folds[min(foldTones.length - 1, floor(t / 1.2))](t))
+  // Quiet, one loud second, quiet again. 0.8 against 0.03 is a step of 28.5 dB.
   out.jump = make(4, t => (t >= 1 && t < 2 ? 0.8 : 0.03) * hit(t))
+  // Quiet tone with loud bursts of rising length, one every 1.2 s.
   out.bursts = make(burstLengths.length * 1.2, t => {
     const k = min(burstLengths.length - 1, floor(t / 1.2)),
       u = t - k * 1.2 - 0.2
     return (u >= 0 && u < burstLengths[k] / 1000 ? 0.8 : 0.03) * carrier(t)
   })
+  // A constant with a single loud sample. The constant works as a ruler: output
+  // over input is the gain, sample by sample.
   out.spike = make(1, (_, i) => (i === round(rate / 2) ? 0.9 : 0.05))
+  // The phase j * j * 2.4 spreads the partials in time, which keeps the peak low.
   out.comb = make(
     2.4,
     t => (comb.reduce((sum, k, j) => sum + Math.sin(turn * k * bin * t + j * j * 2.4), 0) * 0.35) / sqrt(comb.length),
   )
+  // Sound on the left only.
   out.left = make(1.2, tone(440), () => 0)
+  // A tone at a quarter of the rate, offset by 45 degrees. Every sample misses the
+  // peak by the same 3 dB, so sample peak and true peak differ as much as they can.
   out.quarter = make(1, (t, i) => 0.9 * Math.sin((Math.PI * i) / 2 + Math.PI / 4) * min(1, t * 20))
+  // Nothing at all.
   out.hush = make(2, () => 0)
   return out
 }
 
 const readers = {
+  // Gain and harmonics 2 to 5 at each level. Each reading starts 0.13 s into its
+  // step, so slower devices have mostly settled. Harmonics are against the note.
   ladder(_x, y, rate, hz) {
     const k = round((hz * size) / rate),
       m = mid(y)
@@ -160,6 +194,8 @@ const readers = {
       return { input, gain: tidy(h[0] - input), harmonics: h.slice(1).map(v => (v === null ? null : tidy(v - h[0]))) }
     })
   },
+  // Sidebands at one, two and three times 60 Hz around the 7 kHz note, taking the
+  // louder side of each.
   pair(_x, y, rate) {
     const s = spectrum(mid(y), round(0.4 * rate), size),
       a = round((60 * size) / rate),
@@ -168,20 +204,22 @@ const readers = {
     return { sidebands: [1, 2, 3].map(k => tidy(max(db(near(s, c - k * a)), db(near(s, c + k * a))) - top)) }
   },
   // Anything between the harmonics came back down from above half the rate.
+  // Within 175 Hz of one it is wobble, as from a chorus or a tape. Levels are
+  // against the tone that went in, since a filter may remove the tone itself.
   fold(_x, y, rate) {
     const m = mid(y)
     return foldTones.map((hz, j) => {
       const s = spectrum(m, round((j * 1.2 + 0.4) * rate), size),
         k = round((hz * size) / rate),
-        own = db(near(s, k))
+        clear = round((175 * size) / rate)
       let worst = 0,
         at = 0
       for (let i = 20; i < s.length - 8; i++)
-        if (i % k > 8 && k - (i % k) > 8 && s[i] > worst) {
+        if (i % k > clear && k - (i % k) > clear && s[i] > worst) {
           worst = s[i]
           at = i
         }
-      return { hz, worst: tidy(db(worst) - own), at: tidy((at * rate) / size) }
+      return { hz, worst: tidy(db(worst) - db(0.9)), at: tidy((at * rate) / size) }
     })
   },
   // Gain against the input before, during and after one second of a loud tone.
@@ -240,6 +278,7 @@ const readers = {
     }
     return { before: -first, after: last, deepest: tidy(db(max(low, 1e-9))) }
   },
+  // Response against the input at each partial, as [Hz, dB].
   comb(x, y, rate) {
     const p = spectrum(mid(x), rate, size),
       q = spectrum(mid(y), rate, size),
@@ -252,10 +291,12 @@ const readers = {
     }
     return rows
   },
+  // Level on each side when only the left has sound. Right shows the crosstalk.
   left(_x, y, rate) {
     const a = round(0.3 * rate)
     return { left: tidy(level(power(y.l, a, rate))), right: tidy(level(power(y.r, a, rate))) }
   },
+  // Highest sample and highest point between samples, away from the fades.
   quarter: (_x, y, rate) => {
     const cut = c => c.subarray(round(0.3 * rate), round(0.9 * rate)),
       part = { l: cut(y.l), r: cut(y.r) }
@@ -264,10 +305,12 @@ const readers = {
       between: tidy(db(truePeak(part))),
     }
   },
+  // Noise with nothing playing, after 0.4 s to let any start-up settle.
   hush: (_x, y, rate) => ({
     noise: tidy(level(max(power(y.l, round(0.4 * rate), y.l.length), power(y.r, round(0.4 * rate), y.r.length)))),
   }),
 }
+// Pick the reader by signal name. The three ladders share one.
 export function read(name, x, y, rate) {
   return name.startsWith('ladder') ? readers.ladder(x, y, rate, Number(name.slice(6))) : readers[name](x, y, rate)
 }
@@ -280,7 +323,8 @@ export function hear(x, y) {
     sideIn = 0,
     sideOut = 0,
     peak = 0,
-    dc = 0,
+    dcIn = 0,
+    dcOut = 0,
     tail = 0
   const n = y.l.length
   for (let i = 0; i < n; i++) {
@@ -295,7 +339,8 @@ export function hear(x, y) {
     sideIn += (a - b) ** 2 / 2
     sideOut += (c - d) ** 2 / 2
     peak = max(peak, abs(c), abs(d))
-    dc += c + d - a - b
+    dcIn += a + b
+    dcOut += c + d
     if (i >= x.stop) tail += c * c + d * d
   }
   return {
@@ -305,7 +350,7 @@ export function hear(x, y) {
     changed: tidy(xx && yy ? 10 * log10(max(1e-12, 1 - (xy * xy) / (xx * yy))) : 0),
     sideIn: tidy(xx ? sideIn / xx : 0),
     sideOut: tidy(yy ? sideOut / yy : 0),
-    dc: tidy(abs(dc) / (2 * n)),
+    dc: tidy(max(0, abs(dcOut) - abs(dcIn)) / (2 * n)), // only what the device added
     tail: tidy(level(tail / max(1, 2 * (n - x.stop)))),
   }
 }

@@ -1,11 +1,14 @@
 // Plain statements about what a device got wrong. A finding is a reason to
 // look and listen. Colour, noise and folding can all be intended.
-const dynamics = new Set(['limiter', 'glue', 'warm'])
+// How far below its settled gain a device may dip after a hit. Automatic
+// level matching settles slowly by design, so it gets more room.
+const dips = { limiter: 2, glue: 6, warm: 6 }
 export function findings(device, exact, sounds, flips) {
+  // `size` is how bad it is in the unit of that finding, for sorting.
   const out = [],
     say = (kind, size, text) => out.push({ id: device.id, name: device.name, kind, size, text })
   const { jump, fold, quarter, hush, left } = exact // empty when only the flips ran
-  if (dynamics.has(device.family) && jump?.dip > 2) {
+  if (jump?.dip > dips[device.family]) {
     say('dip', jump.dip, `cuts ${jump.dip.toFixed(1)} dB too far after a loud hit before it settles`)
   }
   if (device.family === 'limiter' && quarter) {
@@ -24,25 +27,31 @@ export function findings(device, exact, sounds, flips) {
     if (third > -60) say('bass', third, `adds a third harmonic at ${third.toFixed(0)} dB to a loud 100 Hz tone`)
   }
   const worst = fold?.reduce((a, b) => (b.worst > a.worst ? b : a))
-  if (worst?.worst > -40)
+  // Old samplers fold on purpose. That is most of their sound.
+  if (worst?.worst > -40 && device.family !== 'converter')
     say(
       'fold',
       worst.worst,
       `puts a false tone at ${Math.round(worst.at)} Hz, ${worst.worst.toFixed(0)} dB under a ${worst.hz} Hz note`,
     )
   if (hush?.noise > -60) say('noise', hush.noise, `makes ${hush.noise.toFixed(0)} dB of noise with nothing playing`)
+  // Equal to a hundredth of a dB on both sides means that the device summed them.
   if (left && Math.abs(left.left - left.right) < 0.01 && left.left > -90)
     say('mono', 0, 'sends a left-only sound to both sides equally')
+  // What the whole sound bank showed.
   const heard = sounds.filter(s => !s.error),
     dead = heard.filter(s => s.peak < -90)
   const folded = heard.filter(s => s.sideIn > 0.05 && s.sideOut < 1e-9)
   if (dead.length) say('silent', dead.length, `goes silent on ${dead.map(s => s.sound).join(', ')}`)
   if (folded.length && !out.some(f => f.kind === 'mono'))
     say('mono', folded.length, `loses the stereo in ${folded.length} sounds`)
+  // The loudest peak over all sounds. They go in at -1.9 dB or lower, apart from
+  // the hot master and a few test shapes, so +6 dB is a lot.
   const hot = heard.reduce((a, b) => (b.peak > (a?.peak ?? -99) ? b : a), undefined)
   if (hot?.peak > 6) say('hot', hot.peak, `peaks at ${hot.peak.toFixed(1)} dB on ${hot.sound}`)
   const shifted = heard.reduce((a, b) => (b.dc > (a?.dc ?? 0) ? b : a), undefined)
   if (shifted?.dc > 0.02) say('offset', shifted.dc, `adds an offset of ${shifted.dc} to ${shifted.sound}`)
+  // Rapid flipping. See flips.mjs.
   if (flips?.error) say('failed', 99, `fails when sounds flip: ${flips.error}`)
   else if (flips) {
     const { comeback, peak } = flips,
