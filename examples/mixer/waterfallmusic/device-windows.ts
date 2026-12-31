@@ -13,7 +13,6 @@ import {
   stripOf,
   type ChainPlace,
 } from '@waterfallmusic/sdk/chain-place'
-import { rememberRemoval } from '@waterfallmusic/sdk/device-removal'
 import { deviceWidth, type DeviceContext } from '@waterfallmusic/sdk/track-device-view'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 
@@ -50,6 +49,7 @@ export type ChainReady = (chain: MusicTrackChain, current: () => boolean) => unk
  * @fires change when a window opens or closes */
 export class DeviceWindows extends EventTarget {
   private readonly views = new Map<string, View>()
+  private readonly missing = new Map<string, Pick<View, 'owner' | 'place' | 'uid'>>()
   private readonly apps = new Map<string, { readonly app: ChainApp; readonly place: ChainPlace }>()
   private readonly stop = new AbortController()
 
@@ -79,17 +79,19 @@ export class DeviceWindows extends EventTarget {
     return devicesOn(this.transport.project, place).find(device => device.uid === uid)
   }
   private removed(id: string, { owner, place, uid }: View) {
-    const { project } = this.transport
-    if (!project.revisiting)
-      rememberRemoval(project, restored => {
-        if (!restored || this.stop.signal.aborted || project.trackId(place) !== owner) return
-        if (placeExists(project, place) && (!uid || this.device({ place, uid })) && !this.isOut(place, uid))
-          void this.open(place, uid)
-      })
+    this.missing.set(id, { owner, place, uid })
     this.shell.desktop.close(id)
   }
   private readonly prune = () => {
     const { project } = this.transport
+    // Only a restored device gets its window back. A new one starts closed.
+    for (const [id, view] of this.missing) {
+      const { owner, place, uid } = view
+      if (owner !== project.trackId(place) || !placeExists(project, place) || (uid && !this.device(view)))
+        continue
+      this.missing.delete(id)
+      if (project.revisiting && !this.isOut(place, uid)) void this.open(place, uid)
+    }
     for (const [id, view] of [...this.views]) {
       // A history jump can cross a file open or move a device off a track
       // that disappears. Follow its surviving address before pruning.

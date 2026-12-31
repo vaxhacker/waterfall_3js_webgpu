@@ -475,6 +475,10 @@ test('the Apps menu has search and its groups, and nothing to sort or filter the
   // Another build of this menu may have left its order in this browser.
   window.localStorage.setItem('waterfallsim.app-order.v1', 'A–Z')
   menu.order = 'A–Z'
+  // WaterfallSim sorts its own menu by this list. Opening an app here leaves it alone.
+  const recent = () => window.localStorage.getItem('waterfallsim.app-recent.v1'), before = recent()
+  menu.opened('mixer')
+  assert.equal(recent(), before)
   menu.expanded = true
   menu.filter('')
   await settle()
@@ -1107,20 +1111,21 @@ test('a new name for the track does not end a drawing', async t => {
 })
 
 test('nothing past sixteen bars is cut by making the roll or a note longer', async t => {
-  const long = [four(0, 60), { ...four(191, 60), length: 3 }, four(247, 62), { ...four(255, 64), length: 1 }]
+  const long = [four(0, 60), { ...four(143, 60), length: 3 }, four(183, 62), { ...four(191, 64), length: 1 }]
   const { grid, sequence, settle, drag, key, roll } = await rolling(t)
-  // The time signature comes first, because it cannot leave drawn notes without room.
+  // Sixteen bars of 12 steps. The song refuses a longer roll, because its end could never play.
   sequence.clock(120, 12)
-  sequence.setNotes(1, { length: 256, notes: long })
+  assert.throws(() => sequence.setNotes(1, { length: 193, notes: long }), { name: 'RangeError' })
+  sequence.setNotes(1, { length: 192, notes: long })
   await settle()
   const before = roll()
-  const marker = { clientX: 48 + grid.x(256), clientY: 12 }
+  const marker = { clientX: 48 + grid.x(192), clientY: 12 }
   await drag(marker, { ...marker, clientX: marker.clientX + 50 })
-  assert.deepEqual([sequence.written(1).length, roll()], [256, before])
+  assert.deepEqual([sequence.written(1).length, roll()], [192, before])
   await key('a', { ctrlKey: true })
   await key('ArrowRight', { shiftKey: true })
   for (const [i, note] of roll().entries()) assert.ok(note[2] >= before[i][2], `Note ${i}`)
-  assert.equal(sequence.written(1).length, 256)
+  assert.equal(sequence.written(1).length, 192)
 })
 
 test('the end marker keeps the notes until it goes over a bar line', async t => {

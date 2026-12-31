@@ -802,7 +802,7 @@ test('the tour names the right sound, leaves a wire alone and catches a device t
     ['vent/1', 'intersample, tremolo', -3, -106.5, -107.5, [], 176400],
     ['vent/4', 'intersample, tremolo', -3, -100.9, -99.38, [], 176400],
     ['vent/4', 'intersample, tremolo', -3, -100.9, -99.38, ['tour-silent'], 96000],
-    // The TB-303 opens further for a whisper after a rest. A mute takes more than that.
+    // The diode ladder opens further for a whisper after a rest. A mute takes more than that.
     ['vent/4', 'whisper, sweep', -74, -103.2, -81, []],
     ['vent/4', 'whisper, sweep', -74, -110, -81, ['tour-silent']],
     ['vent/4', 'whisper, wobble', -63, -103.2, -81, ['tour-silent']],

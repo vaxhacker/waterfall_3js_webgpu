@@ -76,13 +76,11 @@ export function readDevices(value: unknown, tracks: readonly number[], rack: Rac
   return Object.freeze({ next, placed: Object.freeze(rows) })
 }
 
-let session = 0
 const empty: DeviceList = Object.freeze({ next: 1, placed: Object.freeze([]) })
 
 /** One ordered list per project. Empty lists keep the counter in memory only. */
 export class DeviceOwners {
   private state = empty
-  private visit = ++session
   private readonly local = new Map<string, number>()
   constructor(
     private readonly project: MusicProject,
@@ -105,12 +103,6 @@ export class DeviceOwners {
     return this.find(rackKey(id))?.track ?? 0
   }
 
-  /** A number in one open song can also be in another. A preset selection
-   * follows this instance across moves and undo, within the same visit. */
-  programKey(id: number) {
-    return `${this.visit}#${id}`
-  }
-
   /** Negative ids distinguish the session-only devices from file identities. */
   sessionId(address: string) {
     const known = this.local.get(address)
@@ -120,13 +112,10 @@ export class DeviceOwners {
     return id
   }
 
-  /** `continuing` keeps this visit, so windows and presets stay with their devices. */
+  /** Keep the window identities of surviving devices during a revision. */
   restore(list?: DeviceList, continuing = false) {
     const state = list ? readDevices(list, this.project.tracks.midi, this.project.constellation) : empty
-    if (!continuing) {
-      this.visit = ++session
-      this.local.clear()
-    }
+    if (!continuing) this.local.clear()
     this.write(state.placed, state.next)
   }
 

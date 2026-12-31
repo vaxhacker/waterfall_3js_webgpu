@@ -538,6 +538,19 @@ test('the first edit keeps a delayed note out of the pass before its own step ha
       s.setStep(2, 16, { velocity: 90, note: 64, gate: 20, delayMs: 200 })
       s.setRouting(1, { feed: { source: 2, stage: 'post' } })
     },
+    // Step 16 is one step late, so from the second pass on two equal notes start each bar.
+    'on top of an equal note': s => {
+      s.setStep(1, 1, { velocity: 90, note: 64, gate: 50 })
+      s.setStep(1, 16, { velocity: 90, note: 64, gate: 50, delayMs: 125 })
+    },
+    // Both bars play the same later on, but the note of bar two is missing in the first pass.
+    // The very first bar has it, so one roll of a single bar cannot say when it begins.
+    'in one of two equal bars': s => {
+      s.clock(120, 2)
+      s.setStep(1, 1, { velocity: 90, note: 64, gate: 50, bar: 2, shift: 0 })
+      s.setStep(1, 2, { velocity: 90, note: 64, gate: 50, bar: 2, shift: 1, delayMs: 375 })
+      s.setNotes(2, { length: 4, notes: [] })
+    },
   }
   for (const [name, write] of Object.entries(songs)) {
     const s = new StepSequence()

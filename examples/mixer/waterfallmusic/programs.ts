@@ -266,11 +266,19 @@ function bankOf(key: string, authored: DeviceSettings['factory'], { defaults, ch
   return bank
 }
 
-/** The last program on each device: by song, then kind of device, then uid with
- * the pattern it went to. Turning a knob edits that one. Another song has its own
- * settings, which are no edit of a program here. */
+/** Each song remembers the choice for each device and pattern. */
 const loaded = new WeakMap<object, Map<string, Map<string, string>>>()
 const nowhere = {}
+/** History keeps choices, never the contents of the User bank. */
+export function rememberPrograms(song: object) {
+  const choices: [string, [string, string][]][] = []
+  for (const [key, last] of loaded.get(song) ?? []) if (last.size) choices.push([key, [...last]])
+  return choices
+}
+export function restorePrograms(song: object, choices: ReturnType<typeof rememberPrograms>) {
+  loaded.set(song, new Map(choices.map(([key, rows]) => [key, new Map(rows)])))
+}
+
 /** The project can go on to another song while somebody keeps a device. */
 const songOf = ({ project }: ProgramOwner) => project?.scene ?? nowhere
 function lastOf(device: ProgramOwner) {
@@ -281,18 +289,17 @@ function lastOf(device: ProgramOwner) {
   kinds.set(device.entry.key, last)
   return last
 }
-/** The next device with this uid starts anew. Undo can return the old names. */
+const programKey = (device: ProgramOwner) => device.programKey ?? device.uid + '#' + (device.id ?? '')
+/** The next device with this uid starts anew, including all its patterns. */
 export function forgetPrograms(device: TrackDevice) {
-  const last = lastOf(device)
-  const prefix = device.uid + '#' + (device.id ?? '') + '#'
-  const saved = [...last].filter(([at]) => at.startsWith(prefix))
-  for (const [at] of saved) last.delete(at)
-  return (restored = true) => {
-    for (const [at, id] of saved) {
-      if (restored) last.set(at, id)
-      else last.delete(at)
-    }
-  }
+  const last = loaded.get(songOf(device))?.get(device.entry.key)
+  if (!last) return
+  const prefix = programKey(device) + '#'
+  for (const at of last.keys()) if (at.startsWith(prefix)) last.delete(at)
+}
+export function takeOff(device: TrackDevice) {
+  device.remove()
+  forgetPrograms(device)
 }
 
 /** The presets of one device: a locked Factory bank and a User bank that every
@@ -301,7 +308,7 @@ export function forgetPrograms(device: TrackDevice) {
 export function programSource(device: ProgramOwner): ProgramSource | undefined {
   const { settings } = device
   // A placement can move while its selected program is still being edited.
-  const uid = device.programKey ?? device.uid + '#' + (device.id ?? '')
+  const uid = programKey(device)
   if (!settings) return
   const shape = shapeOf(device)
   const { skip, check, user } = shape

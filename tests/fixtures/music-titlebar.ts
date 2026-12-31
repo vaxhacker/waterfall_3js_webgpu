@@ -9,8 +9,9 @@ import '@waterfallsim/studio/ui/tip'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { devicePanel } from '@waterfallmusic/sdk/devices/panel'
 import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
+import type { Patch } from '@waterfallmusic/sdk/devices/types'
 import { midiControls, type MidiControl } from '@waterfallmusic/sdk/midi-effects'
-import { DevicePrograms, forgetPrograms } from '@waterfallmusic/sdk/programs'
+import { DevicePrograms, takeOff } from '@waterfallmusic/sdk/programs'
 import { MusicProject } from '@waterfallmusic/sdk/project'
 import { addDevice, catalog, trackDevices, type TrackDevice } from '@waterfallmusic/sdk/track-devices'
 import { availableEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
@@ -83,10 +84,11 @@ class TitlebarDesk extends LitElement {
     this.requestUpdate()
   }
   private face({ entry, settings }: TrackDevice) {
-    const patch = settings!.read()
+    const values = settings!.read()
+    if (entry.key.startsWith('strip:')) return Object.keys(values).length + ' dials'
+    const patch = values as Patch
     const model = deviceBank.get(entry.key.slice('chain:'.length))
     if (model) return devicePanel(model, this.project.sequence, channel, 0, patch, () => -1)
-    if (entry.key.startsWith('strip:')) return Object.keys(patch).length + ' dials'
     return Object.entries(patch).map(([key, value]) => {
       const spec = midiControls[key as MidiControl]
       return html`<label class="param">${spec.label} ${rangeInput({ ...spec, step: 1, value, change: (next: number) => settings!.write({ [key]: next }) })}
@@ -105,10 +107,7 @@ class TitlebarDesk extends LitElement {
         @power-device=${(e: CustomEvent<boolean>) => d.setBypassed(!e.detail)}
         @fold-device=${(e: CustomEvent<boolean>) => this.mark(this.folded, d.uid, e.detail)}
         @break-out=${() => this.mark(this.out, d.uid, true)}
-        @remove-device=${() => {
-          d.remove()
-          forgetPrograms(d)
-        }}
+        @remove-device=${() => takeOff(d)}
         @move-device=${(e: CustomEvent<number>) => d.canMoveTo?.(e.detail) && d.moveTo?.(e.detail)}
         @step-program=${(e: CustomEvent<1 | -1>) => view?.step(e.detail)}
         @choose-program=${(e: CustomEvent<string>) => view?.load(e.detail)}

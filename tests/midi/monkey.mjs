@@ -1,7 +1,7 @@
 import { isDeepStrictEqual as equal } from 'node:util'
 import {
   MusicDocuments, MusicHistory, MusicProject, MusicTransport, addable, addTo, canBypass, canRemove, constellation, devicesOn, exportPlan,
-  forgetPrograms, HistoryTree, instruments, isSource, laneOf, mixKey, mixerBuses, mixerGraph, programSource, signalPaths, stepProgram, studioApp,
+  HistoryTree, instruments, isSource, laneOf, mixKey, mixerBuses, mixerGraph, programSource, signalPaths, stepProgram, studioApp, takeOff,
 } from './workstation.mjs'
 
 const buses = mixerBuses.map(b => b.id)
@@ -416,10 +416,7 @@ function edit(state, [op, at, key, value, ...rest]) {
     case 'copy': return s.copyPattern(at, key, value)
     case 'launch': return s.launch(at, key)
     case 'add': return addTo(p, at, key)
-    case 'remove':
-      d.remove()
-      forgetPrograms(d)
-      return
+    case 'remove': return takeOff(d)
     case 'move': return d.moveTo(value)
     case 'power': {
       const app = studioApp(p, key)

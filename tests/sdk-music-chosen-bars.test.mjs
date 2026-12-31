@@ -170,3 +170,38 @@ test('Windsock goes on counting the notes in a file of a few bars', () => {
     }
   }
 })
+
+test('a late note of Orbit Loom comes into a file of a few bars as soon as into Play', () => {
+  const loom = deviceBank.get('orbitloom')
+  // One path that needs all of its run of two bars for a turn, and then waits for its line.
+  const still = { objects: 1, ladder: 1, allSpiral: 0, fan: 0, span: 0, cycle: 0, repeats: 1, phase0: 0, launch: 0, curve: 0, target0: 0, target1: 0 }
+  /** The attacks from the start of Play or of a file, in sixteenths, through `passes` of it. */
+  const attacks = (steps, bars, patch, passes, count) => {
+    const s = new StepSequence()
+    // A sixteenth lasts 50 ms.
+    s.clock(300, steps)
+    // A note on another track makes the song so many bars long.
+    s.setStep(2, 1, { note: 60, velocity: 100, bar: bars })
+    s.editChain(1, { add: 'orbitloom' })
+    s.editChain(1, { configure: 'orbitloom', patch: { ...Object.fromEntries(loom.dials.map(d => [d.key, d.value])), ...still, ...patch } })
+    assert.equal(s.bars, bars)
+    if (count) assert.equal(s.loopBars(0, count * steps / 20), 0)
+    const laps = s.laps(() => s.messages().filter(({ bytes }) => bytes[0] === 144).map(({ seconds }) => seconds * 20))
+    return Array.from({ length: passes }, (_, i) => laps[Math.min(i, laps.length - 1)].map(at => Math.round((at + i * s.bars * steps) * 1e3) / 1e3)).flat()
+  }
+  // The turn ends after 8 sixteenths, and the line is a whole note.
+  const slow = { speed: 100, grid: 15, depth: 100 }
+  assert.deepEqual(attacks(4, 8, slow, 1), [16, 24])
+  for (const count of [6, 4, 2]) {
+    const passes = 24 / count
+    assert.deepEqual(attacks(4, 8, slow, passes, count),
+      Array.from({ length: 12 }, (_, run) => 8 * run).filter(at => at >= 16), `${count} bars of 8`)
+  }
+  // Three bars hold one and a half runs, so a run begins at 0, 8, 12, 20, 24 and so on.
+  assert.deepEqual(attacks(4, 8, slow, 3, 3), [20, 24, 32])
+  // Ordinary bars. The turns end on every quarter, the last of them with the next run.
+  const plain = attacks(16, 6, { ...slow, depth: 0 }, 1)
+  assert.ok(plain.includes(32) && plain.includes(64))
+  for (const count of [2, 3, 4])
+    assert.deepEqual(attacks(16, 6, { ...slow, depth: 0 }, 1, count), plain.filter(at => at < 16 * count), `${count} bars of 6`)
+})

@@ -239,6 +239,38 @@ test('the chain editor and the picker preview use the strip names and the right 
   assert.equal(preview.querySelector('[role=status]')?.textContent.trim() ?? '', '')
 })
 
+test('the panel of a playing device follows the pass that its own song repeats', async t => {
+  const { outputFiles: [code] } = await bundle(`export { deviceView } from '@waterfallmusic/sdk/track-device-view'
+    export { trackDevices } from '@waterfallmusic/sdk/track-devices'
+    export { MusicProject } from '@waterfallmusic/sdk/project'
+    export { renderParts } from '@waterfallmusic/sdk/transport'
+    export { render } from 'lit'`)
+  const { api, roots: [root], window } = fixture(t, code.text)
+  // The renderer only needs the shape of an AudioBuffer.
+  window.AudioBuffer = class {
+    constructor({ length }) { this.sides = [0, 1].map(() => new window.Float32Array(length)) }
+    getChannelData(side) { return this.sides[side] }
+  }
+  const project = new api.MusicProject()
+  t.after(() => project.close())
+  const { sequence } = project
+  // Three scenes of four steps in a pass of one bar, or 16 steps. The second pass goes on
+  // from the first, so it begins with the second scene.
+  const patch = { repeats: 1, count: 3, span1: 4, span2: 4, span3: 4, mix: 0 }
+  sequence.setChain(1, { ...sequence.chain(1), order: ['driftbank'], patches: { driftbank: patch } })
+  const seconds = step => (step * 15) / sequence.tempo
+  const scene = step => {
+    const [device] = api.trackDevices(project, 1).filter(({ entry }) => entry.key === 'chain:driftbank')
+    api.render(api.deviceView(project, { playing: true, position: seconds(step) }, device), root)
+    const lamps = [...root.querySelectorAll('music-key[label^="Edit scene "]')].map(lamp => lamp.hasAttribute('data-live'))
+    assert.equal(lamps.filter(Boolean).length, 1)
+    return 1 + lamps.indexOf(true)
+  }
+  api.renderParts(project, true)
+  // The same place in the opening and, after its end, in the pass that repeats.
+  assert.deepEqual([2, 14, 16 + 2].map(scene), [1, 1, 2])
+})
+
 test('changing instruments disconnects the old editor and retains host MIDI assignments', t => {
   const { api, roots: [a] } = fixture(t)
   let rack = {}

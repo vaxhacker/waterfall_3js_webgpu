@@ -1,4 +1,4 @@
-import { css, html, LitElement, nothing, svg } from 'lit'
+import { css, html, LitElement, svg } from 'lit'
 import { Fast } from '@waterfallmusic/sdk/fast-draw'
 
 /** Ten digits drawn by hand with one round pen, each in a box of 14 by 22. */
@@ -28,7 +28,7 @@ const digit = /\d/g
  */
 export class SlideDigits extends LitElement {
   static override properties = { label: {}, drawn: { type: Boolean, reflect: true } }
-  /** What a screen reader says in place of the digits. */
+  /** What a screen reader says before the number. */
   declare label: string
   /** Use the hand-drawn digits in place of a typeface. */
   declare drawn: boolean
@@ -53,6 +53,10 @@ export class SlideDigits extends LitElement {
     else this.fast.mark()
   }
   private draw() {
+    // The strips hold every digit from 0 to 9, so the row says which ones show.
+    const row = this.renderRoot.querySelector('.row')
+    if (this.label) row?.setAttribute('aria-label', `${this.label} ${this.text}`)
+    else row?.removeAttribute('aria-label')
     const digits = this.text.match(digit) ?? []
     const strips = this.renderRoot.querySelectorAll<HTMLElement>('.strip')
     if (strips.length !== digits.length) return
@@ -70,7 +74,7 @@ export class SlideDigits extends LitElement {
     const groups = this.text.match(/\d+|\D+/g) ?? []
     const last = groups.findLastIndex(group => /\d/.test(group))
     let count = 0
-    return html`<span class="row" role="img" aria-label=${this.label || nothing}>${groups.map((group, i) => {
+    return html`<span class="row" role="img">${groups.map((group, i) => {
       if (!/\d/.test(group)) {
         // The pen has a full stop of its own.
         return this.drawn && group === '.'

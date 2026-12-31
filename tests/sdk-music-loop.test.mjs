@@ -7,6 +7,7 @@ import { bundle, desk as open, Device, rate, Sound } from './transport/sound-des
 const api = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { MusicTransport, renderSong, renderStrips } from '@waterfallmusic/sdk/transport'
+  export { deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'
   export { StepSequence } from '@waterfallmusic/sdk/sequence'
   export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
   export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
@@ -1125,6 +1126,58 @@ test('a chosen bar of Cellarium has the drum sounds of that bar', async t => {
     }
   }
 })
+
+/** All that a panel draws, as text. What a template gets from Lit counts by its values. */
+function drawing(value) {
+  if (Array.isArray(value)) return value.map(drawing).join('')
+  if (value && typeof value === 'object') return drawing(Object.values(value))
+  return ['string', 'number', 'boolean'].includes(typeof value) ? String(value) : ''
+}
+const drawn = (strings, ...values) => strings.map((text, i) => text + drawing(values[i])).join('')
+
+// Three scenes of five steps in a pass of four bars, or 64 steps. They do not fit, so
+// every pass begins at another place, and the lamps know which pass is heard.
+const scenes = (key, names) => ({ repeats: 3, count: 3, ...Object.fromEntries([...names].map(name => [key + name, 5])) })
+const lit = {
+  driftbank: { ...scenes('span', '123'), mix: 0 },
+  cirrusbay: { ...scenes('stay', 'ABC'), echo: 0 },
+  frostmill: { ...scenes('dwell', 'ABC'), echo: 0 },
+  stillroom: { ...scenes('dwell', '123'), division: 3, echo: 0 },
+  // This one draws its last sound.
+  phasewell: { repeats: 3 },
+  // And this one the place in its own pass.
+  abyssal: { repeats: 3 },
+}
+for (const [id, patch] of Object.entries(lit))
+  test('an export leaves the panel of ' + id + ' in the playing song alone', async t => {
+    const { s, song, transport } = desk(t)
+    offlineDesk(t)
+    s.clock(240, 16)
+    const d = api.deviceBank.get(id)
+    const order = d.kind === 'effect' ? ['driftbank', id] : [id]
+    s.setChain(1, { ...s.chain(1), order, patches: { driftbank: { repeats: 3 }, [id]: patch } })
+    assert.equal(s.bars, 4)
+    // Two passes, one after the other, as an open panel sees them.
+    const panel = () => {
+      const change = () => {}
+      const player = song.clips.events
+      return Array.from({ length: 16 }, (_, i) => {
+        const tick = (i * 9) % 64
+        return d.face({ ...s.score(1, id), html: drawn, svg: drawn, patch: api.patchFor(d, patch), change, tick, now: () => tick, player, audition: { root: 440, events: player } })
+      })
+    }
+    transport.loop = true
+    await transport.play()
+    const playing = panel()
+    assert.notEqual(playing[15], playing[14], id + ' moves')
+    // The whole song once and as a loop, and its third bar.
+    await api.renderSong(song, 4)
+    assert.deepEqual(panel(), playing, id + ' after an export of the song')
+    await api.renderSong(song, 4, undefined, { wrap: true })
+    assert.deepEqual(panel(), playing, id + ' after an export of a loop')
+    await api.renderSong(song, 1, undefined, { start: 2, wrap: true })
+    assert.deepEqual(panel(), playing, id + ' after an export of one bar')
+  })
 
 /** A roll of two bars at 120 BPM on track 2, with one note from sixteenth 14 to 26. In the
  * second bar it is held for 10 sixteenths, or 1.25 of the 2 seconds. */

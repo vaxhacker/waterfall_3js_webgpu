@@ -737,7 +737,7 @@ const defs = {
     },
   ],
   // Electric piano with a tine and a slow side-to-side tremolo.
-  rhodes: [
+  tines: [
     'tone',
     2.4,
     () => t => {

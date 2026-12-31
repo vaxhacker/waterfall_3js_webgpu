@@ -22,7 +22,7 @@ const rejects = ({ id }, { stop, out, alone }, rate) => {
   const [from, ...bends] = steady[id] ?? [Number.POSITIVE_INFINITY]
   return rate >= from && bends.some(bend => stop === `intersample, ${bend}`) && Math.min(out, alone) > -139
 }
-// The TB-303 is the only one that follows the loudness. After a rest it opens 22 dB
+// The diode ladder is the only one that follows the loudness. After a rest it opens 22 dB
 // further for this whisper than between other sounds.
 const opens = ({ id }, { stop, out, alone }) => id === 'vent/4' && stop === 'whisper, sweep' && alone - out < 25
 export function findings(device, exact, sounds, flips, tour, rate) {
