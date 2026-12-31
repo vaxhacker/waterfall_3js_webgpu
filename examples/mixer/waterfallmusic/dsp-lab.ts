@@ -1,5 +1,8 @@
 import { LitElement, css, html, svg, nothing } from 'lit'
 import mixerStyles from './midi-mixer.css'
+import { effectOrder } from '@waterfallsim/studio/scene/effect-chains'
+import { soundLibrary } from '@waterfallsim/studio/scene/sound-studio'
+import type { SpaceLibrary } from '@waterfallsim/studio/scene/reverb-insert'
 import { createInsert } from '@waterfallsim/studio/scene/insert'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { placeLabel } from '@waterfallmusic/sdk/chain-place'
@@ -111,6 +114,56 @@ export function isolatedStrip(project: MusicProject, id: TrackId, cancel: AbortS
   return snapshot(project, id)(cancel)
 }
 
+// The five stereo probes need the same room, even when the room itself
+// comes from noise. Use playback's room loader and reject a missing recording
+// instead of comparing the substitute impulse with the selected room.
+function measurementRooms(cancel: AbortSignal) {
+  const cache = new Map<number, SpaceLibrary>()
+  let missing = false
+  return {
+    check() {
+      if (missing) throw Error('Room recording unavailable.')
+    },
+    forRate(ctx: OfflineAudioContext) {
+      const shared = cache.get(ctx.sampleRate)
+      if (shared) return shared
+      const library = soundLibrary(ctx)
+      cancel.addEventListener('abort', library.close, { once: true })
+      const spaces: SpaceLibrary = {
+        gorge: library.gorge,
+        rooms: library.rooms,
+        async read(file) {
+          try {
+            return await library.read(file)
+          } catch (error) {
+            missing = true
+            throw error
+          }
+        },
+      }
+      cache.set(ctx.sampleRate, spaces)
+      return spaces
+    },
+  }
+}
+
+// Playback can continue over a dry route if a processor fails. An offline
+// transfer reading must not report that route as the effect's response.
+function checkInsertWorklets(rack: ReturnType<typeof createInsert>) {
+  if (
+    rack.gate?.unavailable ||
+    rack.warmth?.unavailable ||
+    rack.dub?.unavailable ||
+    rack.resonator?.unavailable ||
+    rack.rotor?.unavailable ||
+    rack.flight?.unavailable ||
+    rack.hole?.read().state === 'unavailable' ||
+    rack.vent?.read().state === 'unavailable' ||
+    (['RIPTIDE', 'MISTBANK', 'UNDERTOW'] as const).some(name => rack.studioEffect(name)?.unavailable)
+  )
+    throw Error('Insert processor unavailable.')
+}
+
 function snapshot(
   project: MusicProject,
   id: TrackId,
@@ -128,8 +181,10 @@ function snapshot(
   const frame = { ...settings, ...musicProcessing, hostedChains: processors.order }
   const root = settings.audioRoot * (project.receiver.tuning / standardA)
   const tempo = project.sequence.tempo
-  return (cancel, warn) =>
-    async ({ left, right, rate }) => {
+  const hasRoom = effectOrder(settings, id).includes('Reverb')
+  return (cancel, warn) => {
+    const spaces = hasRoom ? measurementRooms(cancel) : undefined
+    return async ({ left, right, rate }) => {
       cancel.throwIfAborted()
       const ctx = new OfflineAudioContext(2, left.length, rate)
       const source = ctx.createBufferSource()
@@ -142,7 +197,15 @@ function snapshot(
       clock.begin(0)
       // The isolated Master owns the final insert, just like the shared
       // output of the two playback decks. A deck alone skips Avenue.
-      const rack = createInsert(id, source, ctx.destination, undefined, undefined, undefined, id === 'Master')
+      const rack = createInsert(
+        id,
+        source,
+        ctx.destination,
+        undefined,
+        undefined,
+        spaces?.forRate(ctx),
+        id === 'Master',
+      )
       function checkAvenue() {
         if (frame.avenue?.[id]?.patch.power && !rack.avenue?.processing)
           throw Error('Avenue did not start. Check AudioWorklet support and try again.')
@@ -151,11 +214,15 @@ function snapshot(
         rack.update(frame)
         await rack.ready
         cancel.throwIfAborted()
+        spaces?.check()
+        checkInsertWorklets(rack)
         checkAvenue()
         if (rack.glue?.state === 'waiting') warn?.('No external key. Glue passes dry audio.')
         source.start()
         const result = await ctx.startRendering()
         cancel.throwIfAborted()
+        spaces?.check()
+        checkInsertWorklets(rack)
         checkAvenue()
         return { ...stereo(result), latencyFrames: Math.round(rack.seconds * rate) }
       } finally {
@@ -164,6 +231,7 @@ function snapshot(
         source.disconnect()
       }
     }
+  }
 }
 
 const series = (values: (number | null)[], min: number, max: number, bridge = false) => {
@@ -319,6 +387,7 @@ export class MusicDspLab extends LitElement {
       this.notice = e instanceof Error ? e.message : 'Could not measure this source.'
     } finally {
       if (this.job === job) {
+        job.abort()
         this.job = undefined
         this.requestUpdate()
       }

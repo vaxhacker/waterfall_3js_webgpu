@@ -430,6 +430,11 @@ test("the desktop lab compares offline probes without touching the project or st
 			undefined,
 			key,
 		);
+		if (key === "strip:Gate") {
+			// The mock refuses new worklets. A dry fallback must not be measured.
+			const path = host.factory.path(new window.AbortController().signal);
+			await assert.rejects(path(stereo(tone(440))), /Insert processor unavailable/);
+		}
 		if (key.startsWith("strip:EQ+:")) {
 			assert.equal(host.factory.names.length, 1);
 			assert.ok(host.factory.title.endsWith(host.factory.names[0]), key);
