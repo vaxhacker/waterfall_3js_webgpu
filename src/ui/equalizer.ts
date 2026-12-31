@@ -26,8 +26,8 @@ import {
   type EQScope,
   type EQSolo,
   type TonePoint,
+  type Tuning,
 } from '@waterfallsim/sdk/audio/eq/bands'
-import { compareEQ } from '@waterfallsim/studio/scene/eq-compare'
 import { readEQCurve, writeEQCurve } from '@waterfallsim/studio/scene/eq-exchange'
 import { canOversample, isLinearPhase } from '@waterfallsim/sdk/audio/mastering'
 import { EditLinks } from '@waterfallsim/studio/scene/edit-links'
@@ -40,7 +40,9 @@ import { equalizerAddress, eqScope } from '@waterfallsim/studio/ui/eq-address'
 import { InsertLibrary } from '@waterfallsim/studio/ui/insert-library'
 import { eqFields, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { effectPower } from '@waterfallsim/studio/ui/device-power'
-import '@waterfallsim/studio/ui/face-picker'
+import '@waterfallsim/studio/ui/channel-compare'
+import type { ComparePeer } from '@waterfallsim/studio/ui/channel-compare'
+import '@waterfallsim/studio/ui/filter-shape'
 import '@waterfallsim/studio/ui/preset-picker'
 import { readEQZoom } from '@waterfallsim/studio/ui/third-octave'
 import { bandColors, gainRange, plotFrequencies, zoomSteps, type EqPlot, type PointEdit } from '@waterfallsim/studio/ui/eq-plot'
@@ -65,38 +67,6 @@ function filterDetails(shape: number, mastering: boolean) {
     fixedQ: width === 'fixed' && (mastering || !type.endsWith('shelf')),
   }
 }
-
-// Draw each miniature with the same coefficients and cascaded poles as the
-// editor. A fixed example keeps the shapes legible even when the EQ is flat.
-const exampleHz = Array.from({ length: 65 }, (_, i) => 1000 * 2 ** ((i - 32) * 3 / 32))
-const filters = filterChoices.map(([label, type], index) => {
-  const curve = eqCurve('audio', {
-    ...outputEQDefaults, audioEqAType: index, audioEqAHz: 1000, audioEqAGain: 12, audioEqAQ: Math.SQRT1_2,
-  }, exampleHz)
-  const boost = hasGain(type)
-  const points = curve.map((db, x) => {
-    const y = boost ? 29 - db * 2 : 5 - db * 1.25
-    return (x + 4) + ',' + Math.max(4, Math.min(32, y)).toFixed(1)
-  }).join(' ')
-  const icon = html`<svg aria-hidden="true" viewBox="0 0 72 36">
-    <rect width="72" height="36" rx="4" fill="#091920"/>
-    <path d="M4 18H68M20 4V32M36 4V32M52 4V32" stroke="#31525b" stroke-width="1"/>
-    <polygon points=${'4,32 ' + points + ' 68,32'} fill="#77f2dd22"/>
-    <polyline points=${points} fill="none" stroke="#89f9df" stroke-linejoin="round" stroke-width="2.8"/>
-  </svg>`
-  return { id: String(index), label, thumbnail: icon, diagram: icon }
-})
-// Songs save one number for a shape and its slope, in the order they were added.
-// The panel shows them as two choices, with the slopes from gentle to steep.
-const shapes = filterChoices.map(([label, , pairs], index) => ({ index, kind: label.split(' · ')[0]!, slope: 12 * pairs }))
-const kinds = [...new Set(shapes.map(({ kind }) => kind))]
-const slopes = new Map(kinds.map(kind => [kind, shapes.filter(shape => shape.kind === kind).sort((a, b) => a.slope - b.slope)]))
-/** Another kind of filter with the slope that is set, or the closest one it has. */
-function nearestShape(kind: string, slope: number) {
-  const distance = (shape: typeof shapes[number]) => Math.abs(Math.log2(shape.slope / slope))
-  return slopes.get(kind)!.reduce((best, shape) => distance(shape) < distance(best) ? shape : best).index
-}
-const filterKinds = shapes.map(({ slope }) => kinds.map(kind => ({ ...filters[nearestShape(kind, slope)]!, label: kind })))
 
 // Preserve the same plot inputs across unrelated camera, meter and LFO
 // updates. A modulation frame can be reused with new values.
@@ -149,7 +119,7 @@ function preview(bus: EQBus, book:ReturnType<typeof equalizerAddress>, settings:
 type Patch = Partial<Settings>
 type History = { before: Patch; after: Patch; links: EditLinks }
 /** A channel that this one can be compared with. */
-export interface EQPeer { id: TrackId; name: string }
+export type EQPeer = ComparePeer<TrackId>
 const modeNames = [['Stereo'], ['Mid', 'Side'], ['Left', 'Right']] as const
 const auditions = new WeakMap<EQScope, Equalizer>()
 
@@ -162,7 +132,6 @@ export class Equalizer extends SettingsPanel {
     track: {},
     stripName: {attribute:false},
     peers: {attribute:false},
-    peer: { state: true },
     selected: { state: true },
     lane: { state: true },
     floating: { type: Boolean, reflect: true },
@@ -185,7 +154,6 @@ export class Equalizer extends SettingsPanel {
   declare track:TrackId
   declare stripName?:string
   declare peers?: readonly EQPeer[]
-  declare private peer: TrackId | undefined
   declare selected: number
   declare lane: EQLane
   declare floating?: boolean
@@ -207,7 +175,6 @@ export class Equalizer extends SettingsPanel {
   private chain?: Sidechain
   private readonly port = new RackConnection(this)
   private view: EQScope | undefined
-  private comparison: { mine: EQScope; theirs: EQScope; session: ReturnType<typeof compareEQ>; ready: boolean; at: number } | undefined
   private monitor: EQSolo | undefined
   private lastMode = -1
   private lastPlayingMode = -1
@@ -235,7 +202,6 @@ export class Equalizer extends SettingsPanel {
     new VisibleMeter(this, 120, () => this.bus === 'audio' && this.running !== false, () => {
       if (this.view !== this.currentScope()) this.requestUpdate()
     })
-    new VisibleMeter(this, 80, () => !!this.peer && !this.frozen, this.compare, () => this.endComparison())
     this.addEventListener('tune', this.remember)
     this.addEventListener(
       'pointerdown',
@@ -266,7 +232,6 @@ export class Equalizer extends SettingsPanel {
     this.observer.observe(this)
   }
   override disconnectedCallback() {
-    this.endComparison()
     this.memory.close()
     this.stop()
     this.observer?.disconnect()
@@ -323,41 +288,19 @@ export class Equalizer extends SettingsPanel {
       this.requestUpdate()
     }
   }
-  private endComparison() {
-    if (!this.comparison) return
-    this.comparison.session.close()
-    this.comparison = undefined
-    this.showClashes()
-    this.requestUpdate()
-  }
+  /** Another channel's view of the same rack. */
+  private readonly peerScope = (id: TrackId) => eqScope(this.port.current, id)
+  // The regions come many times a second. Hand them to the graph without
+  // drawing the whole panel again.
   private showClashes(clashes?: EqPlot['clashes']) {
     const plot = this.renderRoot.querySelector<EqPlot>('eq-plot')
     if (plot) plot.clashes = clashes
   }
-  private compare = () => {
-    // A channel can leave the desk while it is being compared.
-    const listed = this.peers?.some(({ id }) => id === this.peer)
-    const mine = this.view, theirs = listed ? eqScope(this.port.current, this.peer!) : undefined
-    if (this.comparison && (this.comparison.mine !== mine || this.comparison.theirs !== theirs)) this.endComparison()
-    if (!mine || !theirs) return
-    const now = performance.now()
-    this.comparison ??= { mine, theirs, session: compareEQ(mine, theirs), ready: false, at: now }
-    const { session, at } = this.comparison
-    this.comparison.at = now
-    this.showClashes(session.read((now - at) / 1000))
-    if (session.ready !== this.comparison.ready) {
-      this.comparison.ready = session.ready
-      this.requestUpdate()
-    }
-  }
-  private match() {
-    this.compare()
-    if (!this.comparison?.ready || this.bypass) return
+  private match({ detail }: CustomEvent<Partial<Tuning<'audio'>>>) {
+    if (this.bypass) return
     const patch: Patch = {}
     const { at, bounded } = this.book
-    const tuning = this.comparison.session.match(this.rate, this.base[at('Engine')])
-    if (!tuning) return
-    for (const [key, value] of Object.entries(tuning)) {
+    for (const [key, value] of Object.entries(detail)) {
       const field = at(key.slice('audioEq'.length) as EQField)
       patch[field] = bounded(field, value)
     }
@@ -421,8 +364,8 @@ export class Equalizer extends SettingsPanel {
       this.history.length=0
       this.cursor=0
       this.plot=undefined
-      this.peer = undefined
-      this.endComparison()
+      // Its control can leave with the old channel, without a last word.
+      this.showClashes()
     }
     if (this.history.length && (changes.has('settings') || changes.has('authored'))) this.reconcile(true)
     const view = this.currentScope()
@@ -557,7 +500,9 @@ export class Equalizer extends SettingsPanel {
     if (field === at('Width')) return { focus: at('Mode'), hint: 'Choose Mid/Side to set its width.' }
     const id = bandID(this.lane, bands[this.selected]!.id)
     if (this.bus === 'audio' && movingFields.some(name => field === at(`${id}${name}`))) {
-      return field === at(`${id}Range`)
+      // The other four open with Range, which is there for a bell or a shelf.
+      const still = !hasGain(filterChoices[Math.round(this.base[at(`${id}Type`)])]![1])
+      return still || field === at(`${id}Range`)
         ? { focus: at(`${id}Type`), hint: 'Only a bell or a shelf can move with the level.' }
         : { focus: at(`${id}Range`), hint: 'Set a range to make this band move.' }
     }
@@ -865,21 +810,14 @@ export class Equalizer extends SettingsPanel {
         ${this.dial(at(`${id}Threshold`), 'Threshold')}
         ${this.dial(at(`${id}Attack`), 'Attack')}
         ${this.dial(at(`${id}Release`), 'Release')}
-        ${this.toggle('Spectral', at(`${id}Spectral`))}` : nothing}`
+        ${this.dialSwitch(at(`${id}Spectral`), 'Spectral')}` : nothing}`
   }
   private comparing() {
-    const peers = this.peers?.filter(({ id }) => id !== this.track) ?? []
-    if (this.bus !== 'audio' || !peers.length) return nothing
-    return html`<label>Compare
-      ${indexedSelect({ label: 'Compare with a channel', hint: 'Red shows where both channels fight for the same range.' },
-        ['Off', ...peers.map(({ name }) => name)], peers.findIndex(({ id }) => id === this.peer) + 1, i => {
-          this.endComparison()
-          this.peer = peers[i - 1]?.id
-        })}
-    </label>
-    ${this.peer ? html`<button type="button" ?disabled=${!this.comparison?.ready || this.bypass}
-      aria-description="Set the bands to give this channel the tone of the other one."
-      @click=${() => this.match()}>Match</button>` : nothing}`
+    if (this.bus !== 'audio' || !this.peers) return nothing
+    return html`<channel-compare .peers=${this.peers} .own=${this.track} .scene=${this.sliderVisit}
+      .scope=${this.view} .scopeOf=${this.peerScope} .rate=${this.rate} .engine=${this.base[this.book.at('Engine')]}
+      .paused=${this.frozen} .disabled=${this.bypass}
+      @clash-change=${({ detail }: CustomEvent<EqPlot['clashes']>) => this.showClashes(detail)} @match-tone=${this.match}></channel-compare>`
   }
 
   private meter() {
@@ -999,7 +937,6 @@ export class Equalizer extends SettingsPanel {
                 ? 'Traces held · Audio continues'
                 : (this.pre ? 'Before EQ' : 'After EQ') + ' · ' + this.view.sampleRate / 1000 + ' kHz'
     const index = this.selected + 1
-    const steps = slopes.get(shapes[shape]!.kind)!
     const vertical = gain ? 'Gain' : 'Q'
     const field = at(`${id}${vertical}`)
     const qOptions: DialOptions = {
@@ -1034,16 +971,8 @@ export class Equalizer extends SettingsPanel {
             </label>
             <div class="field shape">
               <span>Filter</span>
-              <div class="shape-choice">
-                <face-picker frames .setting=${at(`${id}Type`)} .label=${'Band ' + index + ' filter'}
-                  .options=${filterKinds[shape]!} .value=${String(shape)}
-                  hint="Choose a bell, shelf, notch, band-pass or cut."
-                  @choose=${(event: CustomEvent<string>) => this.chooseShape(Number(event.detail))}></face-picker>
-                ${indexedSelect({
-                  label: 'Band ' + index + ' slope', hint: 'How steep the filter falls.', disabled: steps.length < 2,
-                }, steps.map(({ slope }) => slope + ' dB/oct'), steps.findIndex(step => step.index === shape),
-                i => this.chooseShape(steps[i]!.index))}
-              </div>
+              <filter-shape .setting=${at(`${id}Type`)} .label=${'Band ' + index} .value=${shape}
+                @shape-change=${(event: CustomEvent<number>) => this.chooseShape(event.detail)}></filter-shape>
               ${this.routing(at(`${id}Type`),'Band '+index+' shape')}
             </div>
             <div class="field active">
@@ -1094,7 +1023,7 @@ export class Equalizer extends SettingsPanel {
           ${this.dial(at('LowCut'), 'Low cut')}
           ${this.dial(at('HighCut'), 'High cut')}
           ${this.dial(at('Scale'), 'Gain scale')}
-          ${this.dial(at('Adaptive'), 'Adaptive Q')}
+          ${this.dialSwitch(at('Adaptive'), 'Adaptive Q')}
           ${this.mode === 1 ? this.dial(at('Width'), 'M/S width') : nothing}
           ${this.dial(at('Trim'), 'Trim', { exactOnDoubleClick: this.mastering })}
           ${this.dial(at('Mix'), 'Mix')}

@@ -66,6 +66,17 @@ test('the amount follows both levels and the distance between them', () => {
   assert.equal(beside(-60), 0)
 })
 
+test('two notes in one band clash most when they are as loud, and cutting one clears it up', () => {
+  // The two are most of a critical band apart, where the loss on the way between them is steep.
+  for (const [low, high] of [[1000, 1100], [1000, 1111], [3000, 3250], [400, 450]]) {
+    const cuts = [0, -9, -18].map(cut => collisions(tone(low), tone(high, -12 + cut)))
+    const [even, cut, gone] = cuts.map(largest)
+    const words = [low, high, ...cuts.map(largest)].join(' ')
+    assert.ok(even > .3 && cut < even && gone < cut, words)
+    assert.deepEqual(cuts.map(({ regions }) => regions.length), [1, cut >= .3 ? 1 : 0, 0], words)
+  }
+})
+
 test('quiet sound, silence and missing data give nothing', () => {
   for (const [a, b] of [
     [none, none], [none, flat(-20)], [flat(-20), none], [flat(-95), flat(-95)], [flat(-20), flat(-70)],

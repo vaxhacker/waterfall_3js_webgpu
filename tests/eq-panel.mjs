@@ -353,7 +353,7 @@ export async function checkEqPanel(page) {
     const overflow = await eq.evaluate((el, w) => {
       el.style.width = w + 'px'
       const nodes = [el, ...el.shadowRoot.querySelectorAll('.row, .bar, header, .strip, .tools, .plot, section, .dials, .band-dials, .reset-scope')]
-      const picker = el.shadowRoot.querySelector('.shape face-picker').shadowRoot.querySelector('button')
+      const picker = el.shadowRoot.querySelector('.shape filter-shape').shadowRoot.querySelector('face-picker').shadowRoot.querySelector('button')
       const shape = picker.getBoundingClientRect()
       const tools = [...el.shadowRoot.querySelector('.tools').children].map(node => node.getBoundingClientRect())
       if (shape.height < 40 || picker.scrollWidth > picker.clientWidth + 1) return ['filter size', shape.width, shape.height]
@@ -366,7 +366,7 @@ export async function checkEqPanel(page) {
       }
       // Leave a visible break between the last socket of one dial and the
       // first of the next. Each group stays inside its own column.
-      for (const dial of el.shadowRoot.querySelectorAll('.dials flow-slider, .band-dials flow-slider')) {
+      for (const dial of el.shadowRoot.querySelectorAll(':is(.dials, .band-dials) :is(flow-slider, dial-switch)')) {
         const bounds = dial.getBoundingClientRect()
         for (const socket of dial.shadowRoot.querySelectorAll('[data-bit]')) {
           const box = socket.getBoundingClientRect()
@@ -375,10 +375,10 @@ export async function checkEqPanel(page) {
         }
       }
       // A socket can cover the next knob without overflowing the entire rack.
-      const adaptive = el.shadowRoot.querySelector('.dials .toggle-row')
+      const adaptive = el.shadowRoot.querySelector('.dials dial-switch')
       const bounds = adaptive.getBoundingClientRect()
-      const sockets = adaptive.querySelector('parameter-routes').shadowRoot.querySelectorAll('button[data-bit]')
-      for (const button of [adaptive.querySelector('.toggle'), ...sockets]) {
+      const sockets = adaptive.shadowRoot.querySelectorAll('button[data-bit]')
+      for (const button of [adaptive.shadowRoot.querySelector('[part=key]'), ...sockets]) {
         const box = button.getBoundingClientRect()
         if (!box.width || box.left < bounds.left - 1 || box.right > bounds.right + 1) return ['Adaptive Q', button.ariaLabel]
       }
@@ -504,7 +504,7 @@ async function checkEQContext(page) {
       panel.settings = { ...panel.settings, audioEqDGain: 8, audioEqDType: 3 }
       await panel.updateComplete
       const afterAutomation = scope().value
-      const filter = panel.shadowRoot.querySelector('.shape face-picker').value
+      const filter = String(panel.shadowRoot.querySelector('.shape filter-shape').value)
       const readout = panel.shadowRoot.querySelector('.readout .info').textContent
       panel.scene = {}
       await panel.updateComplete
