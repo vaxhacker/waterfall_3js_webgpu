@@ -121,7 +121,7 @@ export class MidiChannelMixer extends SequencePanel {
   }
   private readonly meters = () => {
     if (!this.levels || !this.offsetWidth) return
-    const values = this.levels.read(this.transport?.playing ? this.transport.position : undefined)
+    const values = this.levels.read(this.transport?.elapsed)
     this.latest = values
     this.renderRoot.querySelectorAll<HTMLElement>('.meter').forEach((row, i) => {
       const { input, output, active } = values[this.channels[i]! - 1]!
@@ -237,7 +237,7 @@ export class MidiChannelMixer extends SequencePanel {
   }
   private readonly readings = () => ({
     levels: this.latest,
-    position: this.transport?.playing ? this.transport.position : undefined,
+    position: this.transport?.elapsed,
   })
   // Future hardware input belongs in MIDI From as a port, followed by
   // its channel chooser. Gate incoming events through the same monitor

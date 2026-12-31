@@ -116,6 +116,7 @@ const hold = 0.155
 /** What passes each device of a chain, in velocity. One set per open view. */
 export class ChainLevels {
   private revision = -1
+  private lap = 0
   private channel = 0
   private readonly notes = new Map<string, readonly { start: number; end: number; velocity: number }[]>()
   constructor(private readonly sequence: StepSequence) {}
@@ -124,13 +125,15 @@ export class ChainLevels {
   read(n: number, tap: Tap, position: number | undefined) {
     if (position === undefined) return 0
     const { sequence } = this
-    if (this.revision !== sequence.performanceVersion || this.channel !== n) {
+    const lap = sequence.heardLap(position)
+    if (this.revision !== sequence.performanceVersion || this.lap !== lap || this.channel !== n) {
       this.revision = sequence.performanceVersion
+      this.lap = lap
       this.channel = n
       this.notes.clear()
     }
     const key = 'lane' in tap ? String(tap.lane) : 'before ' + (tap.before ?? '')
-    const notes = this.notes.get(key) ?? this.fetch(n, tap)
+    const notes = this.notes.get(key) ?? sequence.laps(() => this.fetch(n, tap), lap, lap)[0]!
     this.notes.set(key, notes)
     if (!sequence.channelAudible(n)) return 0
     const clock = sequence.patternTime(position)

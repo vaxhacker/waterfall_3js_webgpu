@@ -215,7 +215,7 @@ export class MusicTrackChain extends SequencePanel {
   private readonly tick = () => {
     if (!this.levels || !this.offsetWidth) return
     const { transport } = this
-    const position = transport.playing ? transport.position : undefined
+    const position = transport.elapsed
     for (const meter of this.renderRoot.querySelectorAll<MusicNoteMeter & { tap?: Tap }>('[data-tap]'))
       meter.value = meter.tap ? this.levels.read(this.channel, meter.tap, position) : 0
     // The open faces follow the song. A folded one waits.

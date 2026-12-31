@@ -625,6 +625,13 @@ export class StepSequence extends EventTarget {
     }
     return result
   }
+  /** The lap that sounds at this moment, for a view that reads it with laps().
+   * Laps with the same number hold the same notes, so a long performance ends
+   * on the number of the first lap that repeats. */
+  heardLap(seconds: number) {
+    const steady = Math.max(this.lastPage, (this.dividedLap ?? -1) + 1, ...this.delayedLaps())
+    return Math.min(this.lapNumber(seconds), steady)
+  }
   /** The lap with the last page of a bounce. It repeats from then on. */
   private get lastPage() {
     return this.pages ? Math.ceil(this.pages.length / this.bars) - 1 : 0

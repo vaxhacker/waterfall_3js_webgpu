@@ -34,6 +34,7 @@ export async function bundle(contents) {
             'eq',
             `
           export const outputEQDefaults = {}
+          export const eqPresets = {}
           export const eqPlan = () => ({})
           export function createEqualizer(ctx) {
             const wire = ctx.createGain()

@@ -13,17 +13,19 @@ function peak(s: ReturnType<typeof stage>, velocity: number, now: number) {
 }
 
 type Notes = ReturnType<typeof decodePart>['notes']
-// Every open view reads the same notes. Decode them once per edit.
-const decoded = new WeakMap<StepSequence, { revision: number; input: Notes[]; output: Notes[] }>()
-function decode(sequence: StepSequence) {
+type Decoded = { revision: number; lap: number; input: Notes[]; output: Notes[] }
+// Every open view reads the same notes. Decode them once per edit and lap.
+const decoded = new WeakMap<StepSequence, Decoded>()
+function decode(sequence: StepSequence, lap: number) {
   const saved = decoded.get(sequence)
   const revision = sequence.performanceVersion
-  if (saved?.revision === revision) return saved
+  if (saved?.revision === revision && saved.lap === lap) return saved
   const read = (stage: 'input' | 'output') => {
     const messages = sequence.messages(stage)
     return channelNumbers.map(n => decodePart(n, messages).notes)
   }
-  const next = { revision, input: read('input'), output: read('output') }
+  const [notes] = sequence.laps(() => ({ input: read('input'), output: read('output') }), lap, lap)
+  const next = { revision, lap, ...notes! }
   decoded.set(sequence, next)
   return next
 }
@@ -32,6 +34,7 @@ function decode(sequence: StepSequence) {
  * acquires a MIDI port and is never forwarded to the output queue. */
 export class MidiLevels {
   private revision = -1
+  private lap = 0
   private previous?: number | undefined
   private channels = channelNumbers.map(() => ({
     keys: new Map<string, number>(),
@@ -68,12 +71,15 @@ export class MidiLevels {
       } else channel.keys.delete(sample.source)
     }
   }
+  /** `position` counts from the start of the performance, over all laps. */
   read(position: number | undefined, now = performance.now()) {
     const s = this.sequence
     const dirty = this.revision !== s.performanceVersion
-    if (dirty) {
+    const lap = position === undefined ? this.lap : s.heardLap(position)
+    if (dirty || lap !== this.lap) {
       this.revision = s.performanceVersion
-      const { input, output } = decode(s)
+      this.lap = lap
+      const { input, output } = decode(s, lap)
       for (const [i, channel] of this.channels.entries()) {
         channel.input = input[i]!
         channel.output = output[i]!
@@ -116,17 +122,20 @@ export class MidiLevels {
  * effects. A note stays readable for a moment, so a slow view never misses it. */
 export class TrackLevels {
   private revision = -1
+  private lap = 0
   private readonly notes = new Map<string, TapNote[]>()
   constructor(private readonly sequence: StepSequence) {}
   read(track: number, stage: 'pre' | 'post', position: number | undefined) {
     if (position === undefined) return 0
     const { sequence } = this
-    if (this.revision !== sequence.performanceVersion) {
+    const lap = sequence.heardLap(position)
+    if (this.revision !== sequence.performanceVersion || this.lap !== lap) {
       this.revision = sequence.performanceVersion
+      this.lap = lap
       this.notes.clear()
     }
     const key = track + stage
-    const notes = this.notes.get(key) ?? sequence.tap(track, stage)
+    const notes = this.notes.get(key) ?? sequence.laps(() => sequence.tap(track, stage), lap, lap)[0]!
     this.notes.set(key, notes)
     const clock = sequence.patternTime(position)
     return notes.reduce(
