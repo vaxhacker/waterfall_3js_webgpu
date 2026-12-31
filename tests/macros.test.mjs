@@ -54,6 +54,7 @@ const { outputFiles } = await build({
     ]
       .map((name) => 'export * from "./src/sim/' + name + '"')
       .concat('export { availableEffects } from "./src/sim/effect-chains"',
+        'export { copyValues } from "./src/sim/frames"',
         'export { deviceKeys } from "./src/sim/insert-design"',
         'export { deviceControls } from "./src/sim/vintage-effects"',
         'export { starting, vintageUnits } from "./src/sim/vintage-design"',
