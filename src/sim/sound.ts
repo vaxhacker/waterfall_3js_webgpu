@@ -37,12 +37,13 @@ export class FallsAudio {
   patchSources?: import('@waterfallsim/studio/scene/sound-studio').SourcePatch
   readonly haptics: HapticMix | undefined
   private studio: SoundMixer<AudioContext> | undefined
+  private openedWith: Pick<AudioChoice, 'rate' | 'buffer'> = {}
   constructor(
     private readonly sample?: Listen,
     private readonly key?: KeyReader,
     private readonly edge?: EdgeReader,
     private readonly editing?: () => SceneSlot | undefined,
-    /** `output` is read each time a new output opens. Without it everything is Auto. */
+    /** Read on resume, including when a host already has an output. Default is Auto. */
     private readonly options?: { haptics?: boolean, output?: () => AudioChoice },
   ) {
     // Only a host with a haptic output may read the listener's stored sends.
@@ -273,31 +274,32 @@ export class FallsAudio {
     this.cancelStart()
     this.cancelRetire?.()
     this.cancelRetire = undefined
-    if (this.studio?.ctx.state === 'closed') {
-      this.stopPlaybackWatch()
-      this.studio.close()
-      this.studio = undefined
-    }
+    // A host can have sound open before the song starts. Compare the requests,
+    // since the browser can round a buffer size or fall back to its own rate.
+    const choice = this.options?.output?.()
+    if (this.studio && (this.studio.ctx.state === 'closed' ||
+        choice?.rate !== this.openedWith.rate || choice?.buffer !== this.openedWith.buffer)) this.close()
     // A second click can mute or start another attempt while the device opens.
     // Only the current attempt may enable playback or clear its own cancellation
     // handle.
     const start = new AbortController()
     this.starting = start
     try {
-      await this.startPlayback(start)
+      await this.startPlayback(start, choice)
       if (!start.signal.aborted) this.enabled = true
     } finally {
       if (this.starting === start) this.starting = undefined
     }
   }
 
-  private startPlayback(start: AbortController) {
+  private startPlayback(start: AbortController, choice?: AudioChoice) {
     if (this.studio) {
       // A reused mixer may still have a separate stream route.
       if (!this.enabled) this.studio.levels.route(undefined, false)
       return startOutput(this.studio.ctx, start.signal)
     }
-    const ctx = playbackContext(this.options?.output?.())
+    const ctx = playbackContext(choice)
+    this.openedWith = { rate: choice?.rate, buffer: choice?.buffer }
     let opening: Promise<void> | undefined
     try {
       prepareRooms(ctx)

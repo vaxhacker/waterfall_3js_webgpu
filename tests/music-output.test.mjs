@@ -169,6 +169,31 @@ test('changes while stopped or paused open nothing and apply to the next Play', 
   assert.equal(w.ctx.sampleRate, 48000)
 })
 
+test('Play applies a new rate or buffer even if the host already opened sound', async t => {
+  for (const choice of [{ rate: 44100 }, { buffer: 1024 }]) {
+    const w = world(t)
+    await w.project.audio.resume()
+    const first = w.ctx
+    w.musicOutput.set(choice)
+    assert.equal(w.ctx, first, 'leave the idle host alone until Play')
+    await w.transport.play()
+    assert.equal(first.state, 'closed')
+    assert.equal(w.ctx.sampleRate, choice.rate ?? 48000)
+    if (choice.buffer) assert.equal(w.ctx.options.latencyHint, choice.buffer / 48000)
+    assert.ok(w.transport.playing)
+  }
+})
+
+test('a speaker change alone keeps the open output on the next Play', async t => {
+  const w = world(t)
+  await w.project.audio.resume()
+  const first = w.ctx
+  w.musicOutput.set({ speaker: headphones })
+  await w.transport.play()
+  assert.equal(w.ctx, first)
+  assert.equal(first.sinkId, 'headphones')
+})
+
 test('quick changes during startup leave one output, and Pause still wins', async t => {
   const w = world(t)
   const start = w.transport.play()
