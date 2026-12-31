@@ -657,3 +657,249 @@ test('recording cost during playback on 16 MIDI tracks and 60 devices', async t 
   assert.equal(transport.timer, timer)
   run(ctx.currentTime + .2)
 })
+
+const recorders = await bundle(`
+  export { MusicProject } from '@waterfallmusic/sdk/project'
+  export { MusicTransport } from '@waterfallmusic/sdk/transport'
+  export { MusicDocuments } from '@waterfallmusic/sdk/documents'
+  export { MusicHistory } from '@waterfallmusic/sdk/history'
+  export { addDevice, addStripDevice } from '@waterfallmusic/sdk/track-devices'
+  export { devices } from '@waterfallmusic/sdk/constellation/bank'
+  export { readHopper, copyGrab, rememberGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
+  export { copyReels, rememberReels, tapePanel } from '@waterfallmusic/sdk/constellation/threeweirs'
+`)
+/** A song with one recording device, its History, and players of it without a sound card. */
+function recorder(t, id, patch, limit) {
+  const song = new recorders.MusicProject(), transport = new recorders.MusicTransport(song)
+  // A playing transport passes an edit on at once, before History hears of it.
+  const players = new Set()
+  song.addEventListener('change', () => { if (!transport.revising) for (const p of players) p.update() })
+  // Glacier Mill is played from a track, Three Weirs is an effect on a strip.
+  if (id === 'glaciermill') recorders.addDevice(song, song.addMidiTrack(), 'constellation:' + id)
+  else recorders.addStripDevice(song, 'Master', 'constellation:' + id)
+  const now = () => song.constellation[id].patch
+  const change = values => song.setConstellation({ ...song.constellation, [id]: { ...song.constellation[id], patch: { ...now(), ...values } } })
+  change(patch)
+  const h = new recorders.MusicHistory(new recorders.MusicDocuments(song, transport), undefined, limit)
+  t.after(() => { h.close(); transport.close(); song.close() })
+  /** What comes in, and one block of 512 samples of what goes out. */
+  const input = { value: 0 }
+  function player(scene = song.scene) {
+    let script
+    const node = () => ({
+      connect: n => n, disconnect() {}, getFloatTimeDomainData: a => a.fill(input.value),
+    })
+    const ctx = {
+      currentTime: 0, sampleRate: 48000, createAnalyser: node, createChannelSplitter: node, createWaveShaper: node,
+      createGain: node, createScriptProcessor: () => script = node(),
+    }
+    const unit = recorders.devices[id].create(ctx, node())
+    const update = (frames = 1) => {
+      while (frames--) {
+        ctx.currentTime += .016
+        unit.stream(scene, now())
+        unit.update(now(), 60, 120)
+      }
+    }
+    const block = () => {
+      const out = new Float32Array(512)
+      script.onaudioprocess({
+        inputBuffer: { length: 512, getChannelData: () => new Float32Array(512).fill(input.value) },
+        outputBuffer: { getChannelData: side => side ? new Float32Array(512) : out },
+      })
+      return out.at(-1)
+    }
+    const player = { unit, update, block, close() { players.delete(player); unit.close() } }
+    // An export has a song of its own.
+    if (scene === song.scene) players.add(player)
+    update()
+    return player
+  }
+  /** One edit, and the device a frame later. */
+  const step = (p, values) => { change(values); h.look(); p?.update() }
+  return { song, h, now, change, step, player, input }
+}
+
+test('Undo and Redo bring back the grab that Glacier Mill had at that step', t => {
+  const { song, h, now, step, player, input } = recorder(t, 'glaciermill', { seconds: 2 })
+  const p = player()
+  const trace = () => recorders.readHopper(now())?.trace
+  // The first grab goes from sound to silence, so nothing recorded later looks like it.
+  input.value = .25
+  step(p, { take: 1, kept: 0 })
+  p.update(64)
+  input.value = 0
+  p.update(64)
+  const first = trace()
+  assert.ok(first[0] && !first.at(-1))
+  const { ice } = recorders.rememberGrab(song.scene)
+  step(p, { take: 0 })
+  // Another grab after Snow has the same number.
+  input.value = .1
+  step(p, { take: 1 })
+  p.update(140)
+  const second = trace()
+  assert.notDeepEqual(second, first)
+  assert.ok(h.undo() && h.undo())
+  p.update()
+  assert.deepEqual(trace(), first)
+  p.update(200)
+  assert.deepEqual(trace(), first, 'it does not record again')
+  assert.equal(recorders.rememberGrab(song.scene).ice, ice)
+  // Straight from one grab to the other, though the number stays.
+  const tip = h.line.tip
+  assert.ok(h.go(tip))
+  p.update()
+  assert.deepEqual(trace(), second)
+  assert.ok(h.go(1))
+  p.update()
+  assert.deepEqual(trace(), first)
+  p.close()
+})
+
+test('Undo of a grab that was still to come finds it once it is there', t => {
+  const { h, now, step, player, input } = recorder(t, 'glaciermill', { seconds: 2 })
+  const p = player()
+  input.value = .25
+  step(p, { take: 1, kept: 0 })
+  p.update(20)
+  step(p, { spray: 5 })
+  p.update(140)
+  const trace = recorders.readHopper(now()).trace
+  step(p, { take: 0 })
+  assert.ok(h.go(1))
+  input.value = 0
+  p.update()
+  assert.deepEqual(recorders.readHopper(now()).trace, trace)
+  p.close()
+})
+
+test('Undo of the first tape set empties the reels, and an armed one records again', async t => {
+  tapes(t)
+  const { song, h, step, now, player, input } = recorder(t, 'threeweirs', { delay1: 0, level1: 100, level2: 0, level3: 0 })
+  // An earlier Play left something in the reels, though they are armed.
+  input.value = -.3
+  const earlier = player()
+  for (let i = 0; i < 20; i++) earlier.block()
+  earlier.close()
+  assert.ok(recorders.rememberReels(song.scene).reels[0])
+  const p = player()
+  p.block()
+  step(p, { slot: 1 })
+  recorders.tapePanel(now()).load()
+  await new Promise(done => setImmediate(done))
+  assert.ok(p.block() > 0)
+  assert.ok(h.undo())
+  p.update()
+  input.value = 0
+  p.block()
+  assert.equal(recorders.tapePanel(now()).readings[0].recording, true)
+  const next = player()
+  assert.ok(Math.abs(next.block()) < .01, 'the next Play has no set either')
+  assert.ok(h.redo())
+  p.update()
+  p.block()
+  assert.equal(recorders.rememberReels(song.scene).reels[0].take.left[0], Math.fround(.11))
+  assert.equal(recorders.tapePanel(now()).readings[0].recording, false)
+  p.close()
+  next.close()
+})
+
+/** Tape sets in memory. Set 1 is positive, all others are negative. */
+function tapes(t) {
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB')
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: { open() {
+    const tx = { objectStore: () => ({ get(slot) {
+      const side = new Float32Array(4800).fill(slot === 1 ? .11 : -.22)
+      return { result: Array(3).fill({ rate: 48000, left: side, right: side }) }
+    } }) }
+    const request = { result: { transaction: () => tx, close() {} } }
+    setImmediate(() => { request.onsuccess(); tx.oncomplete() })
+    return request
+  } } })
+  t.after(() => { if (old) Object.defineProperty(globalThis, 'indexedDB', old); else delete globalThis.indexedDB })
+}
+
+test('Undo brings back the tape set that played, also for an export and the next Play', async t => {
+  tapes(t)
+  const { song, h, now, step, player } = recorder(t, 'threeweirs', { slot: 1, delay1: 0, level1: 100, level2: 0, level3: 0 })
+  const p = player()
+  await p.unit.ready
+  assert.ok(p.block() > 0)
+  step(p, { slot: 2 })
+  recorders.tapePanel(now()).load()
+  await new Promise(done => setImmediate(done))
+  assert.ok(p.block() < 0)
+  assert.ok(h.undo())
+  p.update()
+  assert.ok(p.block() > 0, 'the reels that turn')
+  const copy = {}
+  recorders.copyReels(song.scene, copy)
+  assert.ok(player(copy).block() > 0, 'an export')
+  p.close()
+  const next = player()
+  await next.unit.ready
+  assert.ok(next.block() > 0, 'the next Play')
+  // The reels came back from Stop with the same sound, so an Undo of something else leaves them alone.
+  step(next, { level1: 90 })
+  assert.ok(h.undo())
+  assert.ok(recorders.rememberReels(song.scene).reels.every(held => !held.returned))
+  next.update()
+  assert.ok(h.redo() && h.redo() === false)
+  next.close()
+})
+
+test('Undo of Record on a reel with a loaded set gives the set back', async t => {
+  tapes(t)
+  const { song, h, step, player, input } = recorder(t, 'threeweirs', { slot: 1, delay1: 0, level1: 100, level2: 0, level3: 0 })
+  const p = player()
+  await p.unit.ready
+  // It came in at 1, where an empty reel would record.
+  input.value = -.5
+  step(p, { record1: 2 })
+  for (let i = 0; i < 20; i++) p.block()
+  assert.ok(h.undo())
+  p.update()
+  for (let i = 0; i < 20; i++) p.block()
+  assert.ok(p.block() > 0)
+  assert.equal(recorders.rememberReels(song.scene).reels[0].record, 1)
+  p.close()
+})
+
+test('Undo past a new recording brings back the old tape, and Redo the new one', async t => {
+  tapes(t)
+  const { song, h, step, player, input } = recorder(t, 'threeweirs', { slot: 1, delay1: 0, level1: 100, level2: 0, level3: 0 })
+  const p = player()
+  await p.unit.ready
+  const tape = () => recorders.rememberReels(song.scene).reels[0].take.left[0]
+  assert.equal(tape(), Math.fround(.11))
+  input.value = -.5
+  // The loaded set came in at 1, so only another number records.
+  step(p, { record1: 2 })
+  for (let i = 0; i < 20; i++) p.block()
+  step(p, { record1: 0 })
+  assert.equal(tape(), -.5)
+  step(p, { level2: 5 })
+  for (let i = 0; i < 3; i++) { assert.ok(h.undo()); p.update() }
+  assert.equal(tape(), Math.fround(.11))
+  input.value = 0
+  assert.ok(p.block() > 0)
+  for (let i = 0; i < 3; i++) { assert.ok(h.redo()); p.update() }
+  assert.equal(tape(), -.5)
+  assert.ok(p.block() < 0)
+  p.close()
+})
+
+test('long recordings give way before any step does', t => {
+  const { h, step, player, input } = recorder(t, 'glaciermill', { seconds: 2 }, 900_000)
+  const p = player()
+  for (let take = 1; take <= 4; take++) {
+    input.value = take / 10
+    step(p, { take, kept: 0 })
+    p.update(140)
+  }
+  step(p, { spray: 5 })
+  assert.equal(h.size, 5)
+  for (let i = 0; i < 5; i++) assert.ok(h.undo())
+  p.close()
+})
