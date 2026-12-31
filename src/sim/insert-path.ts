@@ -53,6 +53,14 @@ export type InsertFrame = Partial<Record<Port, number> & AnalogState & VintageBa
   differentialCrosstalk?: boolean
   /** Smooth both fractional sampling and the resulting steps of the wide clock. */
   bandlimitClock?: boolean
+  /** Spread the early room reflections and keep very quiet sends audible. */
+  denseRoomDiffusion?: boolean
+  /** Stop exciting an outgoing tank early while its stored sound fades. */
+  releaseTankDrive?: boolean
+  /** Keep room changes in step with Music exports and bypass edits. */
+  audioClockRooms?: boolean
+  /** Use four samples for moving MISTBANK taps. */
+  cubicRoomModulation?: boolean
   /** The other strips wait for the few frames that Tape, UNDERTOW and Drive take. */
   alignTapeAndUndertow?: boolean
   /** AUDIOWARMER matches its loudness within milliseconds of a sudden step in level. */
@@ -363,7 +371,10 @@ export function insertPath(
   const readVent = vent && reader(ventFields, { ...fumarole.defaults, audioTempo: 96, loudness: 1, ladderBendsEveryStage: false }, keys)
   const readWarmth = warmth && reader(warmFields, { ...audiowarmer.defaults, loudness: 1, followSteps: false }, keys)
   const readGate = door && reader(gateFields, { ...gate.defaults, loudness: 1, fromFirstSample: false }, keys)
-  const readReverb = reverb && reader(reverbFields, { ...insertReverbDefaults, audioTempo: 96, loudness: 1 }, keys)
+  const readReverb = reverb && reader(reverbFields, {
+    ...insertReverbDefaults, audioTempo: 96, loudness: 1,
+    denseRoomDiffusion: false, releaseTankDrive: false, audioClockRooms: false, extraOversampling: false,
+  }, keys)
   const allowTape = deck && hostEnabled(id, 'Tape')
   const allowGlue = compressor && hostEnabled(id, 'Glue')
   let first = true
@@ -559,6 +570,10 @@ export function insertPath(
     }
     if (reverb && readReverb) {
       const frame = readReverb(s)
+      frame.denseRoomDiffusion = !!s.denseRoomDiffusion
+      frame.releaseTankDrive = !!s.releaseTankDrive
+      frame.audioClockRooms = !!s.audioClockRooms
+      frame.extraOversampling = !!s.extraOversampling
       frame.loudness = stepped(loudness)
       frame.audioTempo = s.audioTempo ?? 96
       reverbOn = reverb.update(frame, open, area)

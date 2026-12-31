@@ -38,6 +38,7 @@ export const musicSound = {
   extraOversampling: true,
   differentialCrosstalk: true,
   bandlimitClock: true,
+  denseRoomDiffusion: true,
   followSteps: true,
   ladderBendsEveryStage: true,
   limiterCountsMainCut: true,

@@ -486,3 +486,51 @@ test('a prewired return group compensates the first direct input exactly once', 
     assert.deepEqual([...new Set(paths.map(([frame]) => frame))], [528], id)
   }
 })
+
+test('Music selects its room processing when the strip worklets open and Sim keeps standard processing', async t => {
+  const { project } = desk(t)
+  const { ctx, mixer } = mixerGraph()
+  t.after(() => mixer.close())
+  ctx.audioWorklet = { async addModule() {} }
+  ctx.createChannelSplitter = ctx.createChannelMerger = ctx.createConvolver = () => ctx.createGain()
+  ctx.createOscillator = () => Object.assign(ctx.createConstantSource(), { frequency: ctx.createGain().gain, addEventListener() {} })
+  const opened = new Map()
+  const old = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (old === undefined) delete globalThis.AudioWorkletNode
+    else globalThis.AudioWorkletNode = old
+  })
+  globalThis.AudioWorkletNode = function Worklet(context, name, { processorOptions }) {
+    opened.set(name, processorOptions)
+    return Object.assign(context.createGain(), { port: { postMessage() {}, close() {} } })
+  }
+  const frame = project.frame(0)
+  const options = {
+    'cascade-room-network': 'denseRoomDiffusion',
+    'cascade-vintage-space': 'extraOversampling',
+    'cascade-mistbank': 'cubicRoomModulation',
+  }
+  const flags = [...Object.values(options), 'releaseTankDrive', 'audioClockRooms']
+  for (const field of flags) assert.equal(frame[field], true)
+  for (const music of [false, true]) {
+    opened.clear()
+    const rack = createInsert('Birds', ctx.createGain(), ctx.createGain(), undefined, undefined,
+      { gorge: {}, rooms: new Map() })
+    const state = {
+      ...frame, effectChains: { Birds: ['Reverb', 'MISTBANK'] },
+      audioFxBirdsReverbBypass: 0, audioFxBirdsReverbMix: 100,
+      audioFxBirdsMistBypass: 0, audioFxBirdsMistMix: 100,
+      // Blend a live room with Three springs so all three worklets are needed.
+      audioFxBirdsRoom: 24, audioFxBirdsTankModel: 3, audioFxBirdsTankBlend: 50,
+    }
+    if (!music) for (const field of flags) delete state[field]
+    try {
+      rack.update(state, 0, true)
+      await rack.ready
+      for (const [key, field] of Object.entries(options))
+        assert.equal(opened.get(key)?.[field], music, key)
+    } finally {
+      rack.close()
+    }
+  }
+})

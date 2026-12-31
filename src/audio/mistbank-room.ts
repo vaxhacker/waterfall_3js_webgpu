@@ -2,14 +2,26 @@ import type { delayLine } from '@waterfallsim/studio/audio/delay-line'
 
 /** Full-rate, unquantized room. Feed the early output through its EQ before
  * calling late(). Both calls reuse the same stereo pair. */
-export function mistbankRoom(rate: number, latency: number, line: typeof delayLine) {
+export function mistbankRoom(rate: number, latency: number, line: typeof delayLine, music = false) {
   const slew = -Math.expm1(-1 / (.009 * rate))
   const fade = Math.round(.032 * rate)
   const pair = { l: 0, r: 0 }
 
+  // Repeated linear reads darken the tail even with both tone filters open.
+  // Four-point Catmull–Rom interpolation on the moving Music feedback paths.
+  const mask = 2 ** Math.ceil(Math.log2(.014 * rate + 4)) - 1
+  function movingTap(data: Float32Array, head: number, delay: number) {
+    const age = Math.max(1, Math.floor(delay)), i = head - age, t = Math.max(0, delay - age)
+    const b = data[i & mask]!, c = data[(i - 1) & mask]!
+    // At very low rates the nearest neighbour may still be unwritten.
+    if (age === 1) return b + t * (c - b)
+    const a = data[(i + 1) & mask]!, d = data[(i - 2) & mask]!
+    return b + .5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
+  }
+
   // A size edit crossfades two complete sets of fixed tap positions. Ignore
   // intermediate destinations during the fade, then pick up the latest one.
-  function bank() {
+  function bank(cubic = false) {
     let target = 0, from = 0, to = 0, remaining = 0
     const taps = new Float64Array(16), old = new Float64Array(16)
     let blend = 0, low = 1, high = 0, diffusion = 0, motion = 0
@@ -67,7 +79,8 @@ export function mistbankRoom(rate: number, latency: number, line: typeof delayLi
     }
     // Energy-preserving two-port scattering at each delay. The moving
     // read interpolates adjacent samples. At rest every read is integral.
-    const rings = Array.from({ length: 8 }, () => line(.014 * rate, 1))
+    const rings = Array.from({ length: cubic ? 0 : 8 }, () => line(.014 * rate, 1))
+    const curves = Array.from({ length: cubic ? 8 : 0 }, () => new Float32Array(mask + 1))
     const phase = new Float64Array(8), delta = new Float64Array(8)
     let time = 0, through = 1
     function move(speed: number) {
@@ -82,17 +95,26 @@ export function mistbankRoom(rate: number, latency: number, line: typeof delayLi
       time++
     }
     function scatter(k: number, x: number) {
-      const ring = rings[k]!
-      const delayed = tap(ring, k + 8, motion * phase[k]!)
+      const shift = motion * phase[k]!
       phase[k] = phase[k]! + delta[k]!
       const g = k & 1 ? -diffusion : diffusion
+      if (cubic) {
+        // move() advances the shared write index before the eight reads.
+        const data = curves[k]!, head = time - 1
+        let y = movingTap(data, head, taps[k + 8]! + shift)
+        if (blend) y += blend * (movingTap(data, head, old[k + 8]! + shift) - y)
+        data[head & mask] = through * x - g * y
+        return g * x + through * y
+      }
+      const ring = rings[k]!
+      const delayed = tap(ring, k + 8, shift)
       ring.push(through * x - g * delayed)
       return g * x + through * delayed
     }
     return { advance, tune, tap, loss, move, scatter }
   }
 
-  const near = bank(), far = bank()
+  const near = bank(), far = bank(music)
   const walls = [line(.086 * rate, 1), line(.086 * rate, 1)]
   // Four local walls and four later paths from across the room. The upper
   // eight entries address the left and right chains of all-pass sections.

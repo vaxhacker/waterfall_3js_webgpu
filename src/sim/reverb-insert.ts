@@ -29,7 +29,7 @@ export function roomProcessor(
   return createReverb(nodes, gate, wet, spaces.gorge, spaces.read, signal, spaces.rooms)
 }
 
-type Frame = typeof insertReverbDefaults & { audioTempo: number; loudness?: number }
+type Frame = typeof insertReverbDefaults & { audioTempo: number; loudness?: number; audioClockRooms?: boolean }
 
 // Preserve one room per insert across rack edits. Its wet history can be
 // seconds long. Only the dry route and the feed into the room need to move.
@@ -75,6 +75,7 @@ export function reverbInsert(destination: AudioNode, library?: SpaceLibrary) {
       room ??= open()
       ready = room.play(s, s.audioArea ? area?.forReverb(s) : undefined)
     } else if (room && !cancelIdle) {
+      if (s.audioClockRooms) room.play.pause()
       // A bypass can outlive the path which first scheduled retirement.
       if (ctx.currentTime === 0) retire()
       else cancelIdle = afterFade(ctx, 0.22, retire)

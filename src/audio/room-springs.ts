@@ -23,37 +23,37 @@ export function springTank(rate: number, line: typeof delayLine, scatter: typeof
     const coil = scatter(stages, spacing, .63 + .06 * k)
     const sendHP = pole(125 + k * 55), frequency = (1.9 + .43 * k) * 2 * Math.PI / rate
     const cycles = (period + spacing * stages * .3) / (rate * (1 - .09 * k))
-    let decay = 0, loss = 0, offset = 0, delta = 0, memory = 0
-    let lf = 0, hf = 0, low = 0, high = 0
+    let decay = 0, loss = 0, delta = 0
+    const state = { offset: 0, memory: 0, lf: 0, hf: 0, low: 0, high: 0 }
     function tune(seconds: number) {
       loss = (k === 1 ? 1 : -1) * Math.exp(-Math.log(1000) * cycles / seconds)
     }
     function move(ratio: number) {
       decay += ratio * (loss - decay)
-      if (!time) offset = depth * Math.sin(k)
+      if (!time) state.offset = depth * Math.sin(k)
       const next = depth * Math.sin((time + 32) * frequency + k)
-      delta = (next - offset) / 32
+      delta = (next - state.offset) / 32
     }
     function step(x: number) {
-      lf += sendHP * (x - lf)
-      hf += drive * (x - lf - hf)
-      const value = coil(ring.read(period - offset - advance))
-      offset += delta
+      state.lf += sendHP * (x - state.lf)
+      state.hf += drive * (x - state.lf - state.hf)
+      const value = coil(ring.read(period - state.offset - advance))
+      state.offset += delta
       let reflected = value
       if (advance) {
         reflected = feedback[at]!
         feedback[at] = value
         if (++at === advance) at = 0
       }
-      memory += roll * (reflected - memory)
+      state.memory += roll * (reflected - state.memory)
       if (preamp && bank) {
-        preamp.push(hf)
+        preamp.push(state.hf)
         for (let i = 0; i < bank.factor; i++) preamp.store(i, Math.tanh(preamp.sample(i) * 1.65))
-        ring.push(preamp.read() / 1.65 + decay * memory)
-      } else ring.push(Math.tanh(hf * 1.65) / 1.65 + decay * memory)
-      low += pickupHP * (value - low)
-      high += pickup * (value - low - high)
-      return high
+        ring.push(preamp.read() / 1.65 + decay * state.memory)
+      } else ring.push(Math.tanh(state.hf * 1.65) / 1.65 + decay * state.memory)
+      state.low += pickupHP * (value - state.low)
+      state.high += pickup * (value - state.low - state.high)
+      return state.high
     }
     function clear() {
       preamp?.clear()
@@ -61,7 +61,7 @@ export function springTank(rate: number, line: typeof delayLine, scatter: typeof
       at = 0
       ring.clear()
       coil.clear()
-      memory = lf = hf = low = high = 0
+      state.memory = state.lf = state.hf = state.low = state.high = 0
     }
     return { tune, move, step, clear }
   })

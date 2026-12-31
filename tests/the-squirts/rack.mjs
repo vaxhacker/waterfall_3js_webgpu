@@ -118,7 +118,8 @@ export async function prepare({ lockControls = false, hosted = {} } = {}) {
       mode: 'insert', seed, extraOversampling: !!s.extraOversampling, differentialCrosstalk: !!s.differentialCrosstalk,
     }),
     vent: m.makeVents,
-    room: m.roomNetwork,
+    // The rack seed belongs to Tape. Rooms select their host from the frame.
+    room: (rate, s) => m.roomNetwork(rate, s),
   }
 
   function stage(family, id, rate, seed = 1973, wetOnly = false) {

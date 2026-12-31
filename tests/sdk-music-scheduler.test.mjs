@@ -17,6 +17,7 @@ const { outputFiles } = await build({
       export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
       export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
       export { startRack, readScore } from '@waterfallmusic/sdk/constellation/scheduler'
+      export { cellKey, emptyCell, packCell } from '@waterfallmusic/sdk/constellation/slatequarry'
       export { latestAttack } from '@waterfallmusic/sdk/constellation/bank'
     `,
     resolveDir: resolve('examples/mixer'),
@@ -33,7 +34,7 @@ const { outputFiles } = await build({
 })
 const {
   MusicProject, MusicDocuments, MusicTransport, listeners, addDevice,
-  generators, generatorDefaults, devices, fresh, startRack, readScore, latestAttack,
+  generators, generatorDefaults, devices, fresh, startRack, readScore, latestAttack, cellKey, emptyCell, packCell,
 } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
@@ -1584,5 +1585,46 @@ test('an end inside a step leaves notes in charge of the dials they modulate', t
       assert.ok(free.some(call => call.id === id && call.values.some((v, i) => v !== saved[id].patch[keys[i]])), id + ' is modulated')
     assert.deepEqual(before(run(stop)), free, `export, ${tempo} BPM, stops at ${stop}`)
     assert.deepEqual(before(run(Infinity, stop)), free, `program change, ${tempo} BPM, at ${stop}`)
+  }
+})
+
+test('Silo and the reel forget a deleted future hit but keep the Ram that played', t => {
+  function capture(lane, mode) {
+    const { song, s, ctx, play, players } = fixture(t)
+    s.clock(120, 16)
+    const kit = slot('slatequarry', { level: 100 })
+    Object.assign(kit.patch, { voiceKit: 0, reel: 1, room: 100, shape4: 20, tone4: 0, pitch4: 0, decay4: 11 })
+    for (let i = 0; i < 5; i++) for (let step = 0; step < 16; step++) {
+      const on = i === 0 && (step === 0 || (step === 1 && mode !== 'absent')) || i === lane && step === 2
+      kit.patch[cellKey(i, step)] = packCell({ ...emptyCell, on: Number(on), power: step === 0 ? 40 : 90 })
+    }
+    song.setConstellation({ slatequarry: kit })
+    place(song, 'slatequarry', 4)
+    song.routeAudio(4, 'Bells')
+    const rack = play(0, 0, .45)
+    rack.at(.03)
+    rack.at(.065)
+    if (mode === 'delete') {
+      const edit = structuredClone(song.constellation)
+      edit.slatequarry.patch[cellKey(0, 1)] = packCell(emptyCell)
+      song.setConstellation(edit)
+      ctx.currentTime = .085
+      rack.pump(.085, true)
+      assert.ok(players[1].stopped < players[1].time)
+    }
+    for (let i = 10; i < 40; i += 2) rack.at(i / 100)
+    assert.equal(players[0].stopped, undefined)
+    const capture = players.at(-1)
+    near(capture.time, .25)
+    const samples = capture.buffer.getChannelData(0)
+    assert.ok(samples.some(Boolean))
+    return samples
+  }
+  for (const lane of [4, 3]) {
+    const original = capture(lane, 'absent'), both = capture(lane, 'both')
+    assert.ok(original.some((x, i) => x !== both[i]))
+    const edited = capture(lane, 'delete')
+    assert.equal(edited.length, original.length)
+    assert.ok(edited.every((x, i) => x === original[i]), 'stale samples on lane ' + lane)
   }
 })

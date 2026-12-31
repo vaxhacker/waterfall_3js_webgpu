@@ -1,8 +1,8 @@
 import { matchedShifter } from '@waterfallmusic/sdk/constellation/opalfall'
-import { masterCoefficients, masterResponse, type MasterSection } from '@waterfallsim/sdk/audio/mastering'
+import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { type MasterSection, masterCoefficients, masterResponse } from '@waterfallsim/sdk/audio/mastering'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { peakReader } from '@waterfallsim/sdk/audio/nodes'
-import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 export const bands = [
   { key: 'hp', label: 'High pass', type: 'highpass', hz: 145, q: 0.71 },
@@ -125,21 +125,32 @@ export function mistKernel(rate: number, shifter = matchedShifter) {
   // capture. Switching from Live to Freeze still closes input immediately.
   let capture = 0
 
-  function diffuser(ms: number[]) {
-    const stages = ms.map(t => ({ ring: new Float32Array(frames(t)), pos: 0 }))
+  let scatter = 1
+  function diffuser(short: number, middle: number, long: number) {
+    // Uneven pairs fill the gaps between early reflections. Split after
+    // rounding so zero diffusion still gives the same delay at every rate.
+    function pair(ms: number, fraction: number) {
+      const n = frames(ms),
+        first = Math.round(n * fraction)
+      return [first, n - first].map(length => ({ ring: new Float32Array(length), pos: 0 }))
+    }
+    const stages = [...pair(short, 0.21), ...pair(middle, 0.35), ...pair(long, 0.42)]
     return (x: number, g: number) => {
       for (let i = 0; i < stages.length; i++) {
         const stage = stages[i]!
-        const y = stage.ring[stage.pos]! - x * g
-        stage.ring[stage.pos] = x + y * g
+        // Orthogonal scattering keeps stored energy intact as diffusion moves.
+        const delayed = stage.ring[stage.pos]!
+        const y = delayed * scatter + x * g
+        stage.ring[stage.pos] = x * scatter - delayed * g
         if (++stage.pos === stage.ring.length) stage.pos = 0
         x = y
+        g = -g
       }
       return x
     }
   }
-  const spreadL = diffuser([2.91, 4.73, 8.29]),
-    spreadR = diffuser([3.17, 5.09, 7.61])
+  const spreadL = diffuser(2.91, 4.73, 8.29),
+    spreadR = diffuser(3.17, 5.09, 7.61)
 
   function equalizer() {
     const z = new Float64Array(6)
@@ -173,6 +184,7 @@ export function mistKernel(rate: number, shifter = matchedShifter) {
       eqR = equalizer()
     }
     if (!next.freeze) capture = 0
+    scatter = Math.sqrt(1 - next.diffuse ** 2)
     plan = next
   }
 
@@ -201,12 +213,16 @@ export function mistKernel(rate: number, shifter = matchedShifter) {
     for (let n = 0; n < left.length; n++) {
       const a = l?.[n] ?? 0,
         b = r?.[n] ?? a
-      if (capture < 0 && (Math.abs(a) > 1e-5 || Math.abs(b) > 1e-5)) capture = frames(50) + p.pre
+      if (capture < 0 && (Math.abs(a) > 1e-5 || Math.abs(b) > 1e-5)) {
+        // Hold the tap until the whole first hit has cleared the pre-delay.
+        gap = p.pre
+        capture = frames(50) + gap
+      }
       // Allow the first 50 ms of sound through the pre-delay before sealing
       // the room. The locked network then keeps its own tail as usual.
       gate = p.freeze ? Number(capture > 0) : smooth(gate, 1)
-      const writing = capture > 0 ? Number(capture-- > p.pre) : gate
-      gap = smooth(gap, p.pre)
+      if (capture <= 0) gap = smooth(gap, p.pre)
+      const writing = capture > 0 ? Number(capture-- > gap) : gate
       width = smooth(width, p.width)
       motion = smooth(motion, p.freeze ? 0 : p.motion)
       send = smooth(send, p.freeze ? 0 : p.send)

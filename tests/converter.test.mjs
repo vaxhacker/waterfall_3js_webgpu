@@ -303,10 +303,12 @@ test('each valve phase matches direct interpolation, four circuit solves and dir
       const stage = m.triode(4 * rate)
       socket.set(model, 18, 1.1, .7)
       stage.set(model, 18, 1.1, .7)
-      const x = new Float64Array(4 * 512), y = new Float64Array(x.length)
+      // Also bring one socket out of silence partway through a ring.
+      const first = model === 1 ? 0 : 4 * 173
+      const x = new Float64Array(first + 4 * 512), y = new Float64Array(x.length)
       let error = 0
       for (let t = 0; t < x.length; t += 4) {
-        x[t] = t === 0 ? .63 : .1 * Math.sin(t * .18) + .06 * Math.cos(t * .41)
+        if (t >= first) x[t] = t === first ? .63 : .1 * Math.sin(t * .18) + .06 * Math.cos(t * .41)
         for (let k = t; k < t + 4; k++) y[k] = stage.tick(fir(x, k))
         error = Math.max(error, Math.abs(socket.tick(x[t]) - fir(y, t) / 4))
       }

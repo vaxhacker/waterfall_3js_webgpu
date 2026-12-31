@@ -34,7 +34,7 @@ const studies = [
   'sdk-music-returns-browser', // Four returns with real effects, live and in exports.
   'sdk-music-picker-browser', // The same for the device picker.
   'sdk-phosphor-bench', 'sdk-phosphor-orbits', 'sdk-phosphor-timing',
-  'audio-rack-stress', 'audio-slider-travel', 'vintage-controls',
+  'audio-rack-stress', 'audio-slider-travel', 'vintage-controls', 'vintage-room-bench',
   'bells-master', 'dial-response', 'insert-response',
   'limiter-device', 'limiter-stress', 'mixer-combinations', 'night-glass',
   ...(existsSync('src/audio/mastering.ts') ? ['mastering-delivery', 'mastering-rates'] : []),

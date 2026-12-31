@@ -82,6 +82,23 @@ test('reverse-integrated stereo decay follows the nominal decay with tone losses
   assert.ok(energy(impulse({ ...late, audioMistLateCut: 18000 }).l) < .3 * energy(bright))
 })
 
+test('Music preserves treble in moving tails and leaves fixed reflections unchanged', () => {
+  const rate = 48000
+  const room = { ...late, audioMistEarlyDiffusion: 64, audioMistCross: 0 }
+  assert.deepEqual(impulse({ ...room, cubicRoomModulation: true }), impulse(room))
+  const moving = { ...room, audioMistLateMotion: 38 }
+  const baseline = impulse(moving, .8 * rate, rate, false)
+  const music = impulse({ ...moving, cubicRoomModulation: true }, .8 * rate, rate, false)
+  for (const ear of ['l', 'r']) {
+    const a = baseline[ear], b = music[ear]
+    assert.equal(a.findIndex(Boolean), b.findIndex(Boolean))
+    // First-difference power relative to total power isolates the change in
+    // spectral balance from the extra level of a less lossy feedback loop.
+    assert.ok(brightness(b.subarray(.4 * rate)) > 1.5 * brightness(a.subarray(.4 * rate)))
+    assert.ok(energy(b) < 1.7 * energy(a))
+  }
+})
+
 test('the early low cut is down 3 dB at its displayed corner and zero is a genuine bypass', () => {
   const rate = 48000, omega = 2 * Math.PI * 500 / rate
   function amplitude(cut) {
@@ -204,8 +221,8 @@ test('output trim follows the mix law and peak meters hold brief reflections bet
 
 test('hot edits across extreme room, filter and valve settings remain finite and bounded', () => {
   const x = Float32Array.from({ length: 128 }, (_, i) => 2.5 * Math.sin(.14 * i))
-  for (const rate of [8000, 48000, 96000]) {
-    const unit = m.makeMistbank(rate, { ...wet, audioMistValve: 1, audioMistGrid: 28 })
+  for (const rate of [8000, 48000, 96000]) for (const music of [false, true]) {
+    const unit = m.makeMistbank(rate, { ...wet, audioMistValve: 1, audioMistGrid: 28 }, music)
     let max = 0
     for (let i = 0; i < 85; i++) {
       const high = i % 7 < 3
@@ -233,9 +250,9 @@ test('minified worklet matches both oversampled triodes at irregular block sizes
     (id, ctor) => { assert.equal(id, name); Processor = ctor }, rate, 0)
   const x = Float32Array.from({ length: 4096 }, (_, i) => .42 * Math.cos(i * .076))
   const seen = []
-  for (const model of [0, 1, 2]) {
-    const frame = { ...wet, audioMistValve: model, audioMistGrid: 21 }
-    const target = render(m.makeMistbank(rate, frame), x.length, x)
+  for (const [model, music] of [[0, false], [1, false], [2, false], [0, true]]) {
+    const frame = { ...wet, audioMistValve: model, audioMistGrid: 21, cubicRoomModulation: music }
+    const target = render(m.makeMistbank(rate, frame, music), x.length, x)
     const worklet = new Processor({ processorOptions: frame })
     const idle = new Processor({ processorOptions: frame })
     const l = new Float32Array(x.length), r = l.slice()
