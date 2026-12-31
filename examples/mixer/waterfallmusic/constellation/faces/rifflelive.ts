@@ -282,7 +282,7 @@ article[data-instrument=rifflelive]{background:#0b171f;color:#dde9ef}
 .rf-name svg{color:var(--signal);filter:drop-shadow(0 0 8px color-mix(in srgb,var(--signal) 30%,transparent))}
 .rf-status,.rf-label{letter-spacing:.09em;text-transform:uppercase;font:700 11px/1.25 ui-monospace,monospace}
 .rf-label{color:var(--signal);margin-right:auto}
-.rf-status{display:flex;gap:8px;align-items:center;color:#dbebf4;font-size:10px}
+.rf-status{display:flex;gap:8px;align-items:center;color:#dbebf4}
 .rf-status::before,.rf-led::before{content:'';display:inline-block;background:#68828d;width:7px;height:7px;border-radius:50%}
 .rf-status[data-state=live]::before,.rf .rf-led[aria-pressed=true]::before{background:var(--signal);box-shadow:0 0 7px var(--signal)}
 .rf-status[data-state=busy]::before{background:var(--hot);box-shadow:0 0 6px var(--hot)}
@@ -345,7 +345,8 @@ article[data-instrument=rifflelive]{background:#0b171f;color:#dde9ef}
  .rf button{padding-inline:5px}
  .rf-dir button{padding:0}
  .rf-nudge{margin:0}
- .rf .rf-tab .rf-led{width:22px}
+ .rf .rf-tab .rf-led{min-width:25px}
+ .rf-shortcuts button{min-width:30px}
  .riffle-deck .rf-mix .channel{padding:6px}
  .rf-status{letter-spacing:.02em}
 }
