@@ -300,7 +300,7 @@ export function createWorkstation(
     }),
     exporter.app,
     audioSettingsApp(musicOutput, audio),
-    musicScriptApp(script, () => shell.requestUpdate()),
+    musicScriptApp(script),
     {
       id: 'midi',
       title: 'MIDI Mixer',
@@ -426,7 +426,9 @@ export function createWorkstation(
       choosePlayback(audio.context, useDefault, musicOutput, () => audio.context),
     ),
   )
-  commands.push(...musicCommands(project, transport, controls, mixer, launcher, id => launcher.open(id)))
+  commands.push(
+    ...musicCommands(project, transport, controls, mixer, launcher, id => launcher.open(id), history),
+  )
   const automation = musicAutomation(script)
   const refresh = () => shell.requestUpdate()
   const scope = new AbortController()

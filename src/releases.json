@@ -5,6 +5,7 @@
     "changes": [
       "In WaterfallMusic, add a MIDI track and choose Add device. Search for WF-33, then open the Piano Roll to draw a melody. Choose a key to stay in scale or use Chord to draw several notes at once.",
       "Build a chain of instruments and effects on the track. Open a device in its own window and keep playing with the mixer closed.",
+      "Open WaterfallScript in WaterfallMusic to try ideas in up to eight tabs. Each keeps its own variables and command history while editing the same song. From the repository, run npm run music:script to edit a song offline.",
       "In Audio Settings, choose a smaller buffer for a quicker response or a larger one to reduce dropouts. You can also set the sample rate and choose a speaker in browsers that support it.",
       "WaterfallMusic uses a new song format. Songs saved in 1.28.0 and earlier cannot open in this version.",
       "In Cala, press Escape to cancel a slider drag. Phosphor keeps your pins when you open a second tab. Donut handles morphs that could freeze the page."

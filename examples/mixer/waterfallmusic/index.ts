@@ -396,8 +396,13 @@ export function createMusicControllers<App extends string = MusicWindow>(
     connect(options?: Parameters<typeof connectControllers>[1]) {
       const disconnect = connectControllers(devices, options)
       const press = (event: KeyboardEvent, command: HostKey | undefined) => {
-        if (!command || !actions.has(command) || devices.learn || devices.testing) return
-        if (options?.modal?.() || options?.popup?.() || options?.blocked?.()) return
+        if (!command || devices.learn || devices.testing) return
+        if (options?.modal?.() || options?.popup?.()) return
+        if (!actions.has(command) || options?.blocked?.()) {
+          // The mapped Space key ignores Shift. A rejected resume must not toggle playback.
+          if (command === '@transport.playOn') event.preventDefault()
+          return
+        }
         event.preventDefault()
         // A held key would stop what it has just started.
         if (!event.repeat) host.invoke(command)

@@ -76,6 +76,7 @@ export function masterLimiter(source: AudioNode, destination: AudioNode) {
         // A host makes this choice once, before the limiter is first switched on.
         processorOptions: {
           immediate: ctx.currentTime === 0, limiterCountsMainCut: !!frame?.limiterCountsMainCut,
+          limiterRecoversInGaps: !!frame?.limiterRecoversInGaps,
         },
       })
       node.onprocessorerror = fail

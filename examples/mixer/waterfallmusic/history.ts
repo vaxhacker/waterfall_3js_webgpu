@@ -8,6 +8,8 @@ import { rememberPrograms, restorePrograms } from '@waterfallmusic/sdk/programs'
 import { sameFields } from '@waterfallmusic/sdk/receiver'
 import { changed, difference, together, type Change, type Direction } from '@waterfallmusic/sdk/song-changes'
 import { stripPlace } from '@waterfallmusic/sdk/chain-place'
+import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
+import { devices } from '@waterfallmusic/sdk/constellation/bank'
 import { songTitle } from '@waterfallmusic/sdk/song-title'
 
 /** Parts of the session that need to travel with a song edit, but must
@@ -35,6 +37,35 @@ interface Entry extends SongStep {
   readonly local: LocalChange
   readonly clock?: { edit: Change | undefined; delta: Change } | undefined
   readonly bytes: number
+}
+
+// Keep a view selection in Save without spending an Undo step on it.
+// An insertion, removal, reorder or sound edit in the same turn still counts.
+function viewChange(delta: Change) {
+  const only = (change: Change, test: (key: string, child: Change) => boolean): boolean =>
+    'fields' in change &&
+    !change.order &&
+    Object.entries(change.fields).every(([key, child]) => test(key, child))
+  return only(delta, (group, value) => {
+    if (group === 'constellation')
+      return only(value, (id, slot) =>
+        only(
+          slot,
+          (key, patch) =>
+            key === 'patch' && only(patch, field => devices[id]?.viewKeys?.includes(field) === true),
+        ),
+      )
+    if (group === 'chains')
+      return only(value, (_, chain) =>
+        only(
+          chain,
+          (key, patches) =>
+            key === 'patches' &&
+            only(patches, (id, patch) => only(patch, field => deviceBank.get(id)?.viewKey === field)),
+        ),
+      )
+    return false
+  })
 }
 
 // Allow roughly 64 MiB of differences, independent of the number of steps.
@@ -293,6 +324,11 @@ export class MusicHistory extends EventTarget {
     // Swap back can change only the owner of the recordings. A host can
     // report the same Open again after the document event has handled it.
     const swapped = opened && before.state.scene !== next.state.scene
+    if (!swapped && !takes && change && viewChange(change)) {
+      this.seen = song
+      this.local = next
+      return false
+    }
     if (!swapped && !change && !takes) {
       // Naming the same sound only changes the starting point of the next edit.
       if (programs) this.local = next

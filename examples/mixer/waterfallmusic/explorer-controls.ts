@@ -2,7 +2,7 @@
 // mixer and device faces. A field is identified inside its own device.
 import { html } from 'lit'
 import { toggleButton } from '@waterfallsim/sdk/controls/toggle'
-import { avenueDials, avenueEdit, type AvenuePatch } from '@waterfallsim/studio/scene/avenue'
+import { avenueControl, avenueDials, avenueEdit, type AvenuePatch } from '@waterfallsim/studio/scene/avenue'
 import { deviceKeys, isReturn, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { mixerBuses, mixKey } from '@waterfallsim/studio/scene/mixer'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
@@ -163,7 +163,8 @@ function noteDial(key: string, value: number, sampler: boolean): DeviceDial | un
 // A paired knob follows the Link switch of its own Avenue module.
 function avenueLink(key: string) {
   if (key === 'fader') return 'outLink'
-  if (['trim', 'tape', 'pole'].includes(key)) return 'InputLink'
+  if (key === 'pole') return undefined
+  if (['trim', 'tape'].includes(key)) return 'InputLink'
   if (['lowPass', 'highPass', 'presence', 'lift'].includes(key)) return 'FilterLink'
   return /\d$/.test(key) ? 'ToneLink' : 'LimiterLink'
 }
@@ -172,7 +173,7 @@ function effectControls(project: MusicProject, device: TrackDevice, patch: Devic
   const write = (key: string, v: number) => device.settings!.write({ [key]: v })
   if (id === 'Avenue')
     return Object.entries(avenueDials).flatMap(([key, spec]) => {
-      const value = patch[key]
+      const value = patch[avenueControl(patch as AvenuePatch, key)]
       if (typeof value !== 'number') return []
       const { choices, initial, ...range } = spec
       const side = /^[LR][a-z]/.test(key) && !key.startsWith('Limiter')
@@ -183,8 +184,8 @@ function effectControls(project: MusicProject, device: TrackDevice, patch: Devic
           value,
           v => {
             const now = device.settings!.read() as AvenuePatch
-            const linked = side && !!now[avenueLink(key.slice(1))]
-            device.settings!.write(avenueEdit(now, key, v, linked))
+            const link = side && avenueLink(key.slice(1))
+            device.settings!.write(avenueEdit(now, key, v, !!link && !!now[link]))
           },
         ),
       ]

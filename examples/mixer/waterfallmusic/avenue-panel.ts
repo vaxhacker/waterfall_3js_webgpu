@@ -1,4 +1,5 @@
 import { css, html, LitElement } from 'lit'
+import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
 import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import {
   avenueDefaults,
@@ -50,6 +51,8 @@ export class MusicAvenue extends LitElement {
     .bank { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: center }
     .tone-bank, .filter-bank { grid-template-columns: minmax(0,1fr) }
     .bank .keyrow, .bank .gr { grid-column: 1 / -1 }
+    .tools .auditions { background: #ffe1a6; color: #27221d; white-space: normal; max-width: 100% }
+    .peak .over { color: #ffb492; font-weight: bold }
     .gr { font: 600 11px monospace; color: var(--aqua) }
     @container (width < 500px) {
       .filter-bank { grid-template-columns: repeat(2,minmax(0,1fr)) }
@@ -138,6 +141,32 @@ export class MusicAvenue extends LitElement {
       <footer><i class="screw"></i><span>WA ${11 + stages.indexOf(stage)}</span><i class="screw"></i></footer>
     </section>`
   }
+  private auditions() {
+    const p = this.patch
+    const flags: string[] = []
+    const clear: Record<string, number> = {}
+    for (const side of ['L', 'R']) {
+      const ms = side === 'L' ? 'Mid' : 'Side'
+      const bands = []
+      for (let band = 0; band < 4; band++) {
+        const key = side + 'solo' + band
+        if (p[key]) {
+          clear[key] = 0
+          bands.push(band + 1)
+        }
+      }
+      if (bands.length) flags.push(`Solo ${p.ToneMode === 2 ? ms : side} ${bands.join(', ')}`)
+      if (p[side + 'listen']) {
+        clear[side + 'listen'] = 0
+        flags.push(`SC Listen ${p.LimiterMode === 2 ? ms : side}`)
+      }
+    }
+    if (!flags.length) return
+    return html`<button class="auditions" @click=${() => {
+      this.device?.settings?.write(clear)
+      this.requestUpdate()
+    }}>${flags.join(' · ')} · Clear all</button>`
+  }
   private output() {
     const p = this.patch
     return html`<section class="module Output" aria-label="Output module">
@@ -159,7 +188,8 @@ export class MusicAvenue extends LitElement {
         ${[10, 11].map(i => {
           const v = this.levels?.[i]
           const db = peakDb(v)
-          return html`<div class="peak"><b>${i === 10 ? 'L' : 'R'}</b><i style=${'--peak:' + ((60 + db) / 66) * 100 + '%'}></i><span>${v ? db.toFixed(1) : '—'}</span></div>`
+          const over = v !== undefined && Number.isFinite(v) && v > 1
+          return html`<div class="peak"><b>${i === 10 ? 'L' : 'R'}</b><i style=${'--peak:' + ((60 + db) / 66) * 100 + '%'}></i><span class=${over ? 'over' : ''}>${over ? '+' + amplitudeDb(v).toFixed(1) : v ? db.toFixed(1) : '—'}</span></div>`
         })}
       </div>
     </section>`
@@ -170,6 +200,7 @@ export class MusicAvenue extends LitElement {
       <div class="tools">
         ${this.button('quality', p.quality ? 'Full' : 'Live')}${this.button('mono', p.mono ? 'Mono' : 'Stereo')}
         ${choiceMenu(html, { label: 'Module order', choices: orderNames }, p.order!, i => this.change('order', i))}
+        ${this.auditions()}
       </div>
       <main>${[0, ...orders[p.order!]!].map(i => this.module(stages[i]!))}${this.output()}</main>
     </article>`

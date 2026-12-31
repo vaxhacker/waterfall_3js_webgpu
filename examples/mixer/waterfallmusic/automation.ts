@@ -8,6 +8,8 @@ import type { Parameter } from '@waterfallsim/studio/scene/settings'
 import { musicParameters, type MusicControllers, type MusicMixer } from '@waterfallmusic/sdk/controllers'
 import { midiEffectFields } from '@waterfallmusic/sdk/midi-effects'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
+import type { MusicHistory } from '@waterfallmusic/sdk/history'
+import { catalog, addDevice, trackDevices } from '@waterfallmusic/sdk/track-devices'
 import { MusicScript, musicFunctions } from '@waterfallmusic/sdk/script'
 import { channelNumbers } from '@waterfallmusic/sdk/sequence'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
@@ -45,7 +47,7 @@ function pageOf<T>(all: T[], offset: unknown) {
   return { count: all.length, offset: start, items: all.slice(start, start + 24) }
 }
 
-function controllerCommands(controls: MusicControllers): AppCommand[] {
+export function musicControllerCommands(controls: MusicControllers): AppCommand[] {
   const { devices } = controls
   const { dials, commands } = devices.host!
   const keys = Object.keys(dials) as HostKey[]
@@ -171,6 +173,45 @@ export function musicCommands(
     close(id: string): void
   },
   launch: (id: string) => unknown,
+  history?: MusicHistory,
+): AppCommand[] {
+  const apps = () =>
+    desktop.apps.map(({ id, title }) => ({
+      id,
+      title,
+      open: desktop.isOpen(id),
+      active: desktop.active === id,
+    }))
+  return [
+    ...musicSongCommands(project, transport, history),
+    command('list_apps', 'Inspect desktop', 'List music windows, IDs and current focus.', {}, [], apps, {
+      readOnly: true,
+      script: false,
+    }),
+    command(
+      'set_app',
+      'Show or close a window',
+      'Open, raise or close a named music window. A device opens where it plays, on the selected track first. For a device on no track the picker opens instead, and the song stays as it is.',
+      { id: text, open: flag },
+      ['id', 'open'],
+      async ({ id, open }) => {
+        const name = String(id)
+        if (!desktop.apps.some(app => app.id === name)) throw Error('Unknown music app. Use list_apps.')
+        if (open) await launch(name)
+        else desktop.close(name)
+        return { id, open: desktop.isOpen(name) }
+      },
+      { script: false },
+    ),
+    ...musicControllerCommands(controls),
+  ]
+}
+
+/** Shared by an open desktop and the offline WaterfallMusic CLI. */
+export function musicSongCommands(
+  project: MusicProject,
+  transport: MusicTransport,
+  history?: MusicHistory,
 ): AppCommand[] {
   const { sequence, sampler } = project
   const padNumber = integer(1, 16, 'Sampler pad, numbered from one.')
@@ -201,13 +242,6 @@ export function musicCommands(
       name,
       channel: project.channel(id),
       mode: id === 'Wf33' ? 'notes' : 'gate',
-    }))
-  const apps = () =>
-    desktop.apps.map(({ id, title }) => ({
-      id,
-      title,
-      open: desktop.isOpen(id),
-      active: desktop.active === id,
     }))
   return [
     command(
@@ -498,26 +532,99 @@ export function musicCommands(
         return sampler.pad(Number(pad))
       },
     ),
-    command('list_apps', 'Inspect desktop', 'List music windows, IDs and current focus.', {}, [], apps, {
-      readOnly: true,
-      script: false,
-    }),
     command(
-      'set_app',
-      'Show or close a window',
-      'Open, raise or close a named music window. A device opens where it plays, on the selected track first. For a device on no track the picker opens instead, and the song stays as it is.',
-      { id: text, open: flag },
-      ['id', 'open'],
-      async ({ id, open }) => {
-        const name = String(id)
-        if (!desktop.apps.some(app => app.id === name)) throw Error('Unknown music app. Use list_apps.')
-        if (open) await launch(name)
-        else desktop.close(name)
-        return { id, open: desktop.isOpen(name) }
-      },
-      { script: false },
+      'tracks',
+      'List song tracks',
+      'Read the MIDI channels and audio buses present in this song.',
+      {},
+      [],
+      () => project.tracks,
+      read,
     ),
-    ...controllerCommands(controls),
+    command(
+      'add_track',
+      'Add track',
+      'Add one MIDI or audio track to the mixer.',
+      { kind: pick(['midi', 'audio']) },
+      ['kind'],
+      ({ kind }) =>
+        kind === 'midi' ? { channel: project.addMidiTrack() } : { bus: project.addAudioTrack() },
+    ),
+    command(
+      'find_devices',
+      'Search devices',
+      'Find catalog keys by name, kind or tag, 24 at a time.',
+      paging,
+      [],
+      ({ search = '', offset }) => {
+        const q = String(search).toLowerCase()
+        return pageOf(
+          catalog()
+            .filter(({ key, title, kind, tags }) =>
+              [key, title, kind, ...tags].join(' ').toLowerCase().includes(q),
+            )
+            .map(({ key, title, kind }) => ({ key, title, kind })),
+          offset,
+        )
+      },
+      read,
+    ),
+    command(
+      'devices',
+      'List track devices',
+      'Read the device chain on a MIDI channel in signal order.',
+      { channel },
+      ['channel'],
+      ({ channel }) =>
+        trackDevices(project, Number(channel)).map(({ uid, entry, bypassed }) => ({
+          uid,
+          key: entry.key,
+          title: entry.title,
+          bypassed,
+        })),
+      read,
+    ),
+    command(
+      'add_device',
+      'Add device',
+      'Put a catalog device on a MIDI track. Song-wide devices move from their previous track.',
+      { channel, key: text },
+      ['channel', 'key'],
+      ({ channel, key }) => {
+        try {
+          return { uid: addDevice(project, Number(channel), String(key)) }
+        } catch (error) {
+          // WaterfallScript reserves RangeError for excessive nesting.
+          if (error instanceof RangeError) throw Error(error.message, { cause: error })
+          throw error
+        }
+      },
+    ),
+    command(
+      'bypass_device',
+      'Bypass device',
+      'Set bypass on one device using its uid from devices().',
+      { channel, uid: text, bypassed: flag },
+      ['channel', 'uid', 'bypassed'],
+      ({ channel, uid, bypassed }) => {
+        const device = trackDevices(project, Number(channel)).find(item => item.uid === uid)
+        if (!device || device.canBypass === false) throw Error('Choose a switchable device from devices().')
+        device.setBypassed(Boolean(bypassed))
+        return { uid, bypassed }
+      },
+    ),
+    ...(history
+      ? [
+          command('undo', 'Undo song edit', 'Undo the last edit in the shared song history.', {}, [], () => {
+            if (!history.undo()) throw Error('Nothing to undo.')
+            return true
+          }),
+          command('redo', 'Redo song edit', 'Redo the next edit in the shared song history.', {}, [], () => {
+            if (!history.redo()) throw Error('Nothing to redo.')
+            return true
+          }),
+        ]
+      : []),
   ]
 }
 

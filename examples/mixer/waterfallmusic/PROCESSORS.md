@@ -173,3 +173,9 @@ these numeric parameters, keeping the current trim, markers and ratio.
 The Music sequencer renders a pass at a time. A streaming SDK client can
 keep a single `Reader` from `@waterfallmusic/sdk/devices/one-engine` and send
 a `set` message with `settingsFor(patch, tempo)` to update held voices.
+
+The MIDI receiver treats Note On with velocity zero as a release. Supply
+the same voice ID on a strike and its release to choose which overlapping
+voice ends. With no IDs, releases close the oldest held strike on that key
+and channel. Per-note pressure, including an explicit zero, takes priority
+over live pressure. A pitch curve alone leaves live pressure available.

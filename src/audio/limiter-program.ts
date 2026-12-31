@@ -31,8 +31,18 @@ export function createLimiterProgram(rate: number) {
   let link = 1, order = 0, enhance = 0, masking = 0, safe = 1
   let linkTo = 1, orderTo = 0, enhanceTo = 0, maskingTo = 0, safeTo = 1
   let start = true, analyze = false, average = 0, levelDb = 0, side = 0, total = 0
-  function configure(s: LimiterProgramSettings) {
+  // A peak follower bridges bass zero crossings. Blend the quicker
+  // release in gradually from a quarter to an eighth of the ceiling.
+  const gapDecay = 1 - time(8)
+  let gapRelease = 0
+  let gapWindow = 0, gapLevelRelease = 0, gapEdge = 0, linkedPeak = 0
+  function configure(s: LimiterProgramSettings, recoverInGaps = false) {
+    gapRelease = recoverInGaps ? time(Math.max(8, .08 * s.releaseMs)) : 0
     threshold = s.levelDb
+    gapEdge = gapRelease && threshold < 0 ? .5 * Math.min(.25, Math.exp(threshold * db)) : 0
+    if (!gapEdge) linkedPeak = 0
+    gapWindow = time(Math.max(8, .04 * s.releaseMs))
+    gapLevelRelease = time(Math.max(60, .5 * s.releaseMs))
     attack = time(s.attackMs)
     fast = time(.5 * s.releaseMs)
     slow = time(1.5 * s.releaseMs)
@@ -106,7 +116,9 @@ export function createLimiterProgram(rate: number) {
     const probe = auditoryProbe()
     let sustained = 0
     let power = 0, peak = 0, prior = 0, first = 0, second = 0, lift = 0, allowance = 1
-    function detect(x: number) {
+    let recent = 0
+    function detect(x: number, input: number) {
+      if (gapRelease) recent = Math.max(Math.min(1, Math.abs(input)), recent * gapDecay)
       const square = x * x
       power += (square - power) * memory
       peak = Math.max(square, peak * decay)
@@ -114,7 +126,10 @@ export function createLimiterProgram(rate: number) {
       state.steady = sustained === steady
       // Dense material extends recovery. A sparse event has a high peak
       // relative to its recent RMS and can return sooner.
-      const release = fast + (slow - fast) * Math.min(1, 2 * power / (peak + 1e-12))
+      const standard = fast + (slow - fast) * Math.min(1, 2 * power / (peak + 1e-12))
+      const release = gapRelease > standard && recent < .25
+        ? standard + Math.min(1, 2 - 8 * recent) * (gapRelease - standard)
+        : standard
       const magnitude = Math.abs(x)
       let want = 0
       if (magnitude > edge) {
@@ -167,13 +182,25 @@ export function createLimiterProgram(rate: number) {
     const scale = 1 / Math.max(1e-8, ceiling)
     const x = Math.max(-32, Math.min(32, l * scale)), y = Math.max(-32, Math.min(32, r * scale))
     const energy = Math.min(4, Math.max(x * x, y * y))
-    average += (energy - average) * levelWindow
+    // The slow leveler can keep pushing the gain down after a sustained
+    // passage ends. Shorten its memory only when both channels stay below
+    // half the leveler threshold and an eighth of the output ceiling.
+    let window = levelWindow, release = levelRelease
+    if (gapEdge) {
+      linkedPeak = Math.max(Math.min(1, Math.max(Math.abs(x), Math.abs(y))), linkedPeak * gapDecay)
+      if (linkedPeak < gapEdge && levelDb > 0) {
+        const quiet = Math.min(1, 2 - 2 * linkedPeak / gapEdge)
+        if (energy < average) window += quiet * (gapWindow - levelWindow)
+        release += quiet * (gapLevelRelease - levelRelease)
+      }
+    }
+    average += (energy - average) * window
     const want = threshold < 0 ? Math.max(0, .5 * Math.log(average + 1e-14) / db - threshold) : 0
-    levelDb += (want - levelDb) * (threshold === 0 ? slew : want > levelDb ? levelAttack : levelRelease)
+    levelDb += (want - levelDb) * (threshold === 0 ? slew : want > levelDb ? levelAttack : release)
     if (levelDb < 1e-9) levelDb = 0
     const gain = levelDb > 0 ? Math.exp(-db * levelDb) : 1
     const a = x * gain, b = y * gain
-    const ml = left.detect(a), mr = right.detect(b), main = Math.max(ml, mr)
+    const ml = left.detect(a, x), mr = right.detect(b, y), main = Math.max(ml, mr)
     const gl = main > 0 ? Math.exp(-db * (ml + link * (main - ml))) : 1
     const gr = main > 0 ? Math.exp(-db * (mr + link * (main - mr))) : 1
     side += ((a - b) ** 2 - side) * close

@@ -7,7 +7,7 @@ import { tapeProcessor, tapeSource } from '@waterfallsim/studio/scene/tape-proce
 import { watchMeter } from '@waterfallsim/studio/scene/worklet-meter'
 
 /** The dials, and what a host chooses once. See TapeOptions.extraOversampling. */
-type StageFrame = TapeDesign & { extraOversampling?: boolean }
+type StageFrame = TapeDesign & { extraOversampling?: boolean; differentialCrosstalk?: boolean }
 export type TapeReading = TapeMeter & { state: 'loading' | 'active' | 'unavailable' }
 
 const install = audioModule(tapeSource)
@@ -93,6 +93,7 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId, trac
         processorOptions: {
           live: !('startRendering' in ctx),
           extraOversampling: !!frame?.extraOversampling,
+          differentialCrosstalk: !!frame?.differentialCrosstalk,
           insert: id === 'Tape',
           stripSeed: stripTapeSeed(track),
           seed: id === 'Tape' ? 10493 : id === 'TapeA' ? 52637 : 83063,

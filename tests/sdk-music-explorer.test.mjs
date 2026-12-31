@@ -263,6 +263,28 @@ test('Explorer follows linked Avenue faders and labels the return holding them',
   assert.equal(unit().Rfader, 0)
 })
 
+test('Explorer keeps Avenue polarity independent and displays the shared stereo detector', async t => {
+  const { api, p, app, search, settle, window } = mounted(t)
+  const view = await app('explorer')
+  api.addStripDevice(p, 'TapeA', 'strip:Avenue')
+  const settings = api.stripDevices(p, 'TapeA').find(d => d.entry.key === 'strip:Avenue').settings
+  settings.write({ InputLink: 1, LimiterMode: 0, Lratio: 64, Rratio: 20, Lrecovery: 4, Rrecovery: 1 })
+  await settle()
+  await search(view, 'avenue Lpole')
+  const pole = view.querySelector('music-dropdown')
+  pole.dispatchEvent(new window.CustomEvent('drop-choose', { detail: '1' }))
+  await settle()
+  assert.equal(settings.read().Lpole, 1)
+  assert.equal(settings.read().Rpole, 0)
+  for (const [key, value] of [['Rratio', '64'], ['Rrecovery', '4']]) {
+    await search(view, 'avenue ' + key)
+    assert.equal(view.querySelector('input[type=range]').value, value)
+  }
+  settings.write({ LimiterMode: 1 })
+  await settle()
+  assert.equal(view.querySelector('input[type=range]').value, '1')
+})
+
 test('with MIDI Mixer closed, device folds and the chain window survive travel', async t => {
   const { desk, api, p, h, window, shell, settle } = mounted(t)
   p.addMidiTrack()

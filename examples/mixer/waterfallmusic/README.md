@@ -300,7 +300,7 @@ project.routeAudio(1, "Bells");
 
 ### Device programs and routing
 
-The rack carries its own programs and sounds. Pad numbers start on the built-in bank. Pads 1–3 play the full sounds. Pads 4–16 play shorter or reversed versions. On a compatible instrument, enable **Use loaded Sampler pads** to substitute your own recordings by pad number. A loaded pad supplies its trim and direction to both playback and WAV export. Empty pads use the built-in recordings. The song saves this switch. It does not embed the recordings. Check the loaded pad numbers before playing a reopened song, or export a WAV to preserve the sound.
+The rack carries its own programs and sounds. Pad numbers start on the built-in bank. Pads 1–3 play the full sounds. Pads 4–16 play shorter or reversed versions. On a compatible instrument, press **Sampler pads** to substitute your own recordings by pad number. A loaded pad supplies its trim and direction to both playback and WAV export. Empty pads use the built-in recordings. The song saves this switch. It does not embed the recordings. Check the loaded pad numbers before playing a reopened song, or export a WAV to preserve the sound.
 
 In **Overtone Mill**, send notes from a PX-24XXL track and choose **Cedar Light**, **Felt Bass** or **Chapel Air**. Draw a ridge across the 24 levels. Pin a band to keep it steady while the three motion lanes shift the rest. **Engine** starts on **Pads**. Choose **Sines** to play independent oscillators without a recording. **Upper partials** extends the bank from 24 to 64. **Inharmonicity** detunes the partials and **Phase spread** changes their starting phases.
 
@@ -476,19 +476,66 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 
 ### Use WaterfallScript
 
-Open WaterfallScript in Apps. Enter runs the prompt, Shift + Enter adds a line, and the arrow keys recall single-line commands. Each desk owns its interpreter and history. A submission stages score, channel, patch and routing edits, plus one transport command. A validation or evaluation failure discards the edits and the command.
+Open **Apps → WaterfallScript**. Run `help()` to list commands or `help("set_channel", "volume")` for a field and its range. Use `find("wf33")` to find settings and `describe("audioWf33X")` to read the current value and limits.
+
+| Key                   | At the prompt                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------ |
+| Enter                 | Run, or continue an open group on an indented line                                                     |
+| Shift+Enter           | Insert a line break. Touch screens also have **New line**                                              |
+| Ctrl+Enter or ⌘+Enter | Run the text as written                                                                                |
+| Tab and Shift+Tab     | Complete a name, field or argument. Cycle through matches. Enter accepts a match and Escape cancels it |
+| ↑ or ↓                | Recall at the first or last line. Down past the newest command restores your draft                     |
+| Ctrl+C                | Cancel the input when nothing is selected                                                              |
+
+Click an earlier command to edit it. A failed submission stays in the prompt at the error. A submission can stage several score, mixer and routing changes with one transport command. If validation or evaluation fails, the changes and the command are discarded.
 
 ```js
-help();
-find("wf33");
+const initial = clock().tempo;
 clock(120, 16, 25);
-track(1, { channel: 2 });
-receive("Wf33", 2);
-channel(2, { volume: 96 });
-step(1, 1);
+channel(1, { pan: 64 });
+print("Previous tempo", initial);
+clock();
 ```
 
-External callers can use `desk.script.run(source)` or construct `new MusicScript(project, transport)`. The interpreter sees named operations and ordinary data. It has no DOM, file, network or device handles. Discover mixer settings with `find` and check each operation with `help("channel")`.
+Open up to eight terminals with **+**. They edit one song. Each has its own draft, variables, last result (`_`), colors, 200 recent inputs and 200 transcript entries. Drag tabs or use Shift with the arrow keys to move them. The docking arrow moves the row to the bottom or top. Use **−** to close a tab and **↶** to reopen the last one. Closing the window keeps the tabs until the desk closes. Reloading the page discards them.
+
+`vars()`, `source("initial")` and `forget("initial")` inspect and manage local names. `clear()` clears the transcript. `reset()` also drops the terminal's names and recall. Run `undo()` or `redo()` separately to travel through the shared song history.
+
+The `tabs()` function groups controls **inside one answer**. These controls follow the same music settings as the desk. Opening another song closes the panels.
+
+```js
+tabs(
+	slider("audioWf33X"),
+	select("audioWf33Sound"),
+	button("Center", () => channel(1, { pan: 64 })),
+);
+```
+
+Use `tracks()` to see the available MIDI channels and audio buses. On an empty desk, run these commands **one submission at a time**. A device marked as song-wide moves from its current track.
+
+```js
+add_track({ kind: "midi" });
+find_devices({ search: "Glassfin" });
+add_device({ channel: 1, key: "chain:glassfin" });
+devices({ channel: 1 });
+```
+
+External callers can use `desk.script.run(source)` or construct `new MusicScript(project, transport)` for score operations. The interpreter sees named operations and ordinary data. It has no DOM, file, network or device handles.
+
+### Run the WaterfallMusic CLI
+
+From the repository root with the development dependencies installed, run `npm run music:script` for an interactive offline desk. The following examples use the same entry point directly.
+
+```sh
+node tools/waterfallmusic.mjs -e 'clock(132, 16, 15)' --out take.json
+node tools/waterfallmusic.mjs --song take.json -e 'clock().tempo'
+node tools/waterfallmusic.mjs --song take.json edits.ws --out edited.json
+printf '%s\n' 'channel(1).pan' | node tools/waterfallmusic.mjs --song take.json
+```
+
+Each file, piped input or `-e` expression runs as one submission of up to 8,192 characters. Repeat `-e` to run separate edits in order. They share the same session. A failed batch exits with an error and leaves the output unwritten. `--out` creates a new WaterfallMusic song that **Song Files** can open. Choose a new name for each save.
+
+Use `-i` to stay at the prompt after a file or expression. Tab completes music commands, settings and names. `.new`, `.tabs`, `.tab 1`, `.close` and `.reopen` manage terminals. `.history` prints recent inputs and `.exit` finishes. The CLI uses an independent song. MIDI and Studio dials use the same command IDs as the desktop. Binding edits stay in the CLI session. Playback, controller connections and clickable panels need the desktop. Panel expressions print their type in the shell.
 
 ### Use WebMCP or the same API in an embedded host
 
@@ -497,7 +544,7 @@ The standalone launcher offers `music_*` tools. Every mounted desk exposes
 Page mode owns the registration and tears it down at close. An embedded desk
 does not take over the page. The host can register it with `automation.offer(signal)`.
 Each remote WaterfallScript submission starts with fresh variables. The local
-WaterfallScript window and `desk.automation.run` share a session.
+active terminal, `desk.script.run` and `desk.automation.run` share a session.
 
 ```js
 const api = window.waterfallMusic.automation;
@@ -510,17 +557,19 @@ const edit = await api.call("music_run_script", {
 if (edit.error) throw Error(edit.error);
 ```
 
-| Area           | Tools following `music_`                                               |
-| -------------- | ---------------------------------------------------------------------- |
-| Clock          | `get_status`, `set_clock`, `transport`, `cue`, `repeat`, `set_tuning`  |
-| Score          | `get_track`, `set_track`, `set_step`, `set_lane`, `set_effects`        |
-| Patterns       | `set_pattern`, `launch_pattern`                                        |
-| MIDI and audio | `get_channels`, `set_channel`, `get_inputs`, `set_input`, `modulate`   |
-| KEYBINDINGZ    | `find_dials`, `set_dial`, `find_commands`, `bindings`, `edit_bindings` |
-| Pads           | `sampler_bank`, `route_sampler`, `pad_source`, `edit_pad`              |
-| Desk           | `list_apps`, `set_app`, `script_reference`, `run_script`               |
+| Area           | Tools following `music_`                                                        |
+| -------------- | ------------------------------------------------------------------------------- |
+| Clock          | `get_status`, `set_clock`, `transport`, `cue`, `repeat`, `set_tuning`           |
+| Score          | `get_track`, `set_track`, `set_step`, `set_lane`, `set_effects`                 |
+| Patterns       | `set_pattern`, `launch_pattern`                                                 |
+| MIDI and audio | `get_channels`, `set_channel`, `get_inputs`, `set_input`, `modulate`            |
+| Tracks         | `tracks`, `add_track`, `devices`, `find_devices`, `add_device`, `bypass_device` |
+| History        | `undo`, `redo`                                                                  |
+| KEYBINDINGZ    | `find_dials`, `set_dial`, `find_commands`, `bindings`, `edit_bindings`          |
+| Pads           | `sampler_bank`, `route_sampler`, `pad_source`, `edit_pad`                       |
+| Desk           | `list_apps`, `set_app`, `script_reference`, `run_script`                        |
 
-The two searches and `bindings` page through 24 results at a time. Read the
+The device and controller searches and `bindings` page through 24 results at a time. Read the
 binding revision before sending a batch. Use unsigned command IDs and signed
 dial IDs in routes. The same action works for `key:j`, `pad:b7` and
 `midi:1:4:cc74`. The last example means logical device 1, channel 4, CC74.

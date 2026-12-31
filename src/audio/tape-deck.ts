@@ -35,6 +35,9 @@ export interface TapeOptions {
    * so that high notes fold no false tones. The output comes four frames later. At
    * host rates from 80 kHz up it changes nothing. */
   extraOversampling?: boolean
+  /** Couple the high frequencies of the wet difference signal without
+   * changing the mono sum. The original two low-pass sends are the default. */
+  differentialCrosstalk?: boolean
   /** Optional interleaved field/flux pairs for one block on the bench. */
   trace?: Float32Array
 }
@@ -78,6 +81,11 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
   let physical = false, reference = false, lift = false, electronics = false
   const change = 1 / (.006 * rate)
   const bleedPole = -Math.expm1(-2 * Math.PI * 2400 / rate)
+  const differential = options.differentialCrosstalk && !!parts
+  const corner = Math.PI * 5300 / rate
+  const sideScale = 1 / (1 + corner), sideStep = 2 * corner
+  const leakStep = .125 / (.003 * rate)
+  let sideState = 0, sideDepth = 0
   const pi = Math.PI
   const db = Math.LN10 / 20
   const gain = (value: number) => Math.exp(value * db)
@@ -608,7 +616,34 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
     right.process(s, r, outR, starting)
     // Bleed belongs to the wet side only. Crossfeeding the worklet
     // correction would also leak its negative copy of the dry signal.
-    if (machine !== 6 && !lift && s.Leak > 0) {
+    if (differential) {
+      // A new filter bank, a lifted head or DAT must not replay a previous side signal.
+      if (starting || machine === 6 || lift) sideState = sideDepth = 0
+      if (machine !== 6 && !lift && (s.Leak > 0 || sideDepth > 0)) {
+        const goal = s.Leak > 0 ? .00125 * Math.min(100, s.Leak) : 0
+        let state = sideState, depth = sideDepth
+        for (let i = 0, at = 0; i < l.length; i++, at += lanes) {
+          depth += Math.max(-leakStep, Math.min(leakStep, goal - depth))
+          if (!depth) {
+            state = 0
+            break
+          }
+          const wetL = shared[at + 15]!, wetR = shared[at + 16]!
+          // Trapezoidal high-pass on L-R. Bound the transfer, preserving
+          // the sum even when one of the wet channels reaches full scale.
+          const high = sideScale * (wetL - wetR - state)
+          state += sideStep * high
+          const bound = Math.max(1, Math.abs(wetL), Math.abs(wetR))
+          const transfer = Math.max(wetL - bound, -bound - wetR,
+            Math.min(high * depth, wetL + bound, bound - wetR))
+          const amount = transfer * shared[at + 9]! * (insert ? shared[at + 8]! : 1)
+          outL[i]! -= amount
+          outR[i]! += amount
+        }
+        sideState = state
+        sideDepth = depth
+      }
+    } else if (machine !== 6 && !lift && s.Leak > 0) {
       const amount = .001 * s.Leak
       for (let i = 0, at = 0; i < l.length; i++, at += lanes) {
         bleedL += bleedPole * (shared[at + 15]! - bleedL)

@@ -217,9 +217,9 @@ test('minified worklet matches offline samples while automating quality and phys
     sampleRate: 48000, AudioWorkletProcessor: class { port = { postMessage() {} } },
     registerProcessor(_,value) { Processor = value },
   })
-  for (const extraOversampling of [undefined, false, true]) {
-    const p = new Processor({ processorOptions: { insert: true, seed: 9, stripSeed: 77, live: false, extraOversampling } })
-    const deck = m.createTapeDeck(48000, { mode: 'insert', seed: 9, stripSeed: 77, extraOversampling })
+  for (const extraOversampling of [undefined, false, true]) for (const differentialCrosstalk of [false, true]) {
+    const p = new Processor({ processorOptions: { insert: true, seed: 9, stripSeed: 77, live: false, extraOversampling, differentialCrosstalk } })
+    const deck = m.createTapeDeck(48000, { mode: 'insert', seed: 9, stripSeed: 77, extraOversampling, differentialCrosstalk })
     const x = Float32Array.from({ length: 128 }, (_,i) => .2 * Math.sin(i * Math.PI / 32))
     const l = x.slice(), r = x.slice(), a = x.slice(), b = x.slice()
     for (const Quality of [1,2,0,1]) {
@@ -227,8 +227,9 @@ test('minified worklet matches offline samples while automating quality and phys
       const params = Object.fromEntries(Processor.parameterDescriptors.map(({ name }) => [name,Float32Array.of(s[name])]))
       const rounded = Object.fromEntries(Object.entries(params).map(([name,v]) => [name,v[0]]))
       for (let n = 0; n < 10; n++) {
-        assert.equal(p.process([[x]],[[l,r]],params), true)
-        deck.process(rounded,x,x,a,b)
+        const y = differentialCrosstalk ? x.map(v => -v * .6) : x
+        assert.equal(p.process([differentialCrosstalk ? [x, y] : [x]],[[l,r]],params), true)
+        deck.process(rounded,x,y,a,b)
         assert.ok(l.every(Number.isFinite) && r.every(Number.isFinite))
         assert.deepEqual(l,a)
         assert.deepEqual(r,b)

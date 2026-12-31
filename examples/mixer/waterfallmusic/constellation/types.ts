@@ -98,6 +98,8 @@ export interface Processor {
 export interface Module {
   id: string
   title: string
+  /** Persistent editor choices that leave the sound unchanged. */
+  viewKeys?: readonly string[]
   help: string
   accent: string
   kind: 'instrument' | 'effect' | 'modulator'

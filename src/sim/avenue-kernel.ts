@@ -117,6 +117,29 @@ export function avenueCore(
     // A cut exactly inverts its boost.
     return gain < 0 ? [1 / b0, a1 / b0, a2 / b0, b1 / b0, b2 / b0] : [b0, b1, b2, a1, a2]
   }
+  // Very high shelves have little room above the corner. Fitting just the
+  // numerator can make a boost dig a hole below it. Fit both powers instead.
+  // With x = sin²(w/2), approximate (x / (w/corner)²)² by a quadratic h.
+  // Hit its limit at DC, the half-gain point and the analog Nyquist level.
+  function upperShelf(kind: number, w: number, gain: number) {
+    const g = 10 ** (gain / 20),
+      x = Math.sin(w / 2) ** 2,
+      dc = (w / 2) ** 4,
+      top = (w / pi) ** 4,
+      bend = (dc * (1 - x) + top * x - x * x) / (x * (1 - x))
+    // Minimum-phase spectral factor of u h(x) + v x². The two end
+    // magnitudes set the even and odd sums. The x² term fixes the product.
+    function factor(u: number, v: number) {
+      const lo = Math.sqrt(u * dc),
+        hi = Math.sqrt(u * top + v),
+        sum = (lo + hi) / 2,
+        first = (sum + Math.sqrt(Math.max(0, sum * sum - (u * bend + v) / 4))) / 2
+      return [first, (lo - hi) / 2, sum - first] as const
+    }
+    const [b0, b1, b2] = kind === 4 ? factor(g, g * g) : factor(g * g, g)
+    const [a0, a1, a2] = kind === 4 ? factor(g, 1) : factor(1, g)
+    return [b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0]
+  }
   function section() {
     let b0 = 1,
       b1 = 0,
@@ -144,6 +167,8 @@ export function avenueCore(
     function set(kind: number, hz: number, gain = 0, q = 0.70710678, jump = false) {
       if (!hz || (!gain && kind <= 4)) return aim([1, 0, 0, 0, 0], jump)
       const w = 2 * pi * Math.min(0.475, hz / sr)
+      if (!quality && w > 0.6 * pi && (kind === 0 || kind === 4))
+        return aim(upperShelf(kind, w, gain), jump)
       if (!quality && hz >= 1000 && (kind <= 4 || kind === 6)) return aim(matched(kind, w, gain, q), jump)
       // Audio EQ Cookbook biquads for bass, audition band passes and Full.
       const c = Math.cos(w),
@@ -216,6 +241,27 @@ export function avenueCore(
       },
     }
   }
+  // Glide to the dry wire at zero. Interpolating a resonant filter's
+  // denominator to [1, 0, 0] while its state rings can punch a hole in bass.
+  function toneSection() {
+    const filter = section(), wet = smooth(0)
+    return {
+      set(shape: number, hz: number, gain: number, q: number) {
+        const fresh = !glide || wet.silent()
+        wet.set(gain ? 1 : 0)
+        if (!gain) return
+        if (fresh) filter.reset()
+        filter.set(shape, hz, gain, q, fresh)
+      },
+      run(x: number) {
+        const mix = wet.step()
+        if (!mix) return x
+        const y = filter.run(x)
+        return mix === 1 ? y : x + mix * (y - x)
+      },
+      reset: filter.reset,
+    }
+  }
   function keyFilter(kind: number) {
     const filters = Array.from({ length: kind === 2 ? 1 : 4 }, section),
       mix = smooth(0)
@@ -265,11 +311,11 @@ export function avenueCore(
       tapeLow = section(),
       bass = section(),
       high = section(),
-      bell = section(),
+      bell = toneSection(),
       keyHighPass = keyFilter(5),
       keyBell = keyFilter(2),
       keyLowPass = keyFilter(6)
-    const bands = Array.from({ length: 4 }, section),
+    const bands = Array.from({ length: 4 }, toneSection),
       audition = Array.from({ length: 4 }, section)
     const solos = Array.from({ length: 4 }, () => smooth(0)),
       chain = smooth(1),

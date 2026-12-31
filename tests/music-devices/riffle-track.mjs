@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { modules } from '../music-dsp.mjs'
 import {
-  MusicDocuments, MusicProject, MusicTransport, addDevice, catalog, deviceBank, findDevices,
+  MusicDocuments, MusicProject, MusicTransport, MusicHistory, programSource, stripDevices, addStripDevice, addDevice, catalog, deviceBank, findDevices,
   indexDevices, renderDevices, trackDevices,
 } from '../midi/workstation.mjs'
 
@@ -86,4 +86,41 @@ test('Riffle in the signal path reorders each side and bypass restores the origi
   effect(project).setBypassed(true)
   assert.equal(play(), source)
   assert.equal(buffer.getChannelData(0)[12], 0.25)
+})
+
+test('Riffle view switches leave factory status and the current Undo branch alone', t => {
+  const { project, docs } = desk(t)
+  const history = new MusicHistory(docs)
+  t.after(() => history.close())
+  const bus = project.addAudioTrack()
+  const track = project.addMidiTrack()
+  addStripDevice(project, bus, 'constellation:rifflelive')
+  addDevice(project, track, key)
+  const live = () => stripDevices(project, bus).find(d => d.entry.key === 'constellation:rifflelive')
+  const presets = programSource(live())
+  const chosen = presets.list().find(p => p.name === 'Passing trains')
+  presets.load(chosen.id)
+  history.look()
+  const count = history.size
+  for (const edit of [{ lane: 5 }, { rules: 1 }, { scope: 0 }, { palette: 2 }, { copyFrom: 1 }]) {
+    live().settings.write(edit)
+    history.look()
+    assert.deepEqual(programSource(live()).current(), { id: chosen.id, edited: false })
+    assert.equal(history.size, count, JSON.stringify(edit))
+  }
+  effect(project, track).settings.write({ lane: 5 })
+  history.look()
+  assert.equal(history.size, count)
+  live().settings.write({ lane: 7, gain: -5 })
+  history.look()
+  assert.equal(history.size, count + 1)
+  assert.ok(programSource(live()).current().edited)
+  history.undo()
+  assert.equal(live().settings.read().lane, 5)
+  assert.equal(live().settings.read().rules, 1)
+  live().settings.write({ lane: 2 })
+  history.look()
+  assert.ok(history.canRedo)
+  history.redo()
+  assert.equal(live().settings.read().gain, -5)
 })

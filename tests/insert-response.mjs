@@ -98,6 +98,8 @@ async function render(effect) {
       case 'Gate':
         p.audioGateThreshold = -8
         p.audioGateHold = 10
+        // These two shape the expander. The hard gate has no use for them.
+        if (/Ratio|Knee/.test(key)) p.audioGateExpand = 1
         break
       case 'Reverb':
         p.audioArea = 45

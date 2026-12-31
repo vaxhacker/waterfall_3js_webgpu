@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { defaults, hit, modules } from './music-dsp.mjs'
 
-const { bank, generators, sounding, headwater, sequence, rushcut } = await modules({
+const { bank, generators, sounding, headwater, sequence, rushcut, receiver, gates } = await modules({
   bank: 'devices/bank', rushcut: 'devices/rushcut', generators: 'generators/bank', sequence: 'sequence',
   sounding: 'constellation/sounding', headwater: 'constellation/headwater',
+  receiver: 'receiver', gates: 'gates',
 })
 const score = { length: 32, bars: 2, notes: [], channel: 1, tempo: 120, controls: [] }
 for (const id of ['ribbonbend', 'rockecho']) {
@@ -176,4 +177,25 @@ test('Rush Cut takes the mean of its wave over a step, and the wave itself where
   // A step as small as that can still go over the jump. 2.167 parts of it lie before, 3.788 after.
   const over = rushcut.waveBetween(5.499997833, 5.500003788, 2)
   assert.ok(Math.abs(over - (2.167 - 3.788) / 5.955) < 1e-3, 'over the jump ' + over)
+})
+
+test('MIDI receivers close velocity-zero strikes and pair untagged keys in strike order', () => {
+  const on = (seconds, key, velocity, voice) => ({ seconds, bytes: [144, key, velocity], voice })
+  const off = (seconds, key, voice) => ({ seconds, bytes: [128, key, 0], voice })
+  const lengths = events => receiver.decodePart(1, events).notes.map(n => n.duration)
+  for (const key of [0, 60, 127]) {
+    const start = on(0, key, 100, 0)
+    const events = [start, on(.25, key, 0, 0)]
+    assert.deepEqual(lengths(events), [.25])
+    const envelope = gates.gateEnvelope(1, events)
+    assert.deepEqual(envelope, gates.gateEnvelope(1, [start, off(.25, key, 0)]))
+    assert.ok(envelope[0].level > 0)
+    assert.deepEqual(envelope.at(-1), { seconds: .25, level: 0 })
+  }
+  for (const next of [60, 64]) {
+    assert.deepEqual(lengths([on(0, 60, 100), on(.05, next, 80),
+      on(.15, 60, 0), off(.25, next)]), [.15, .2])
+  }
+  assert.deepEqual(lengths([on(0, 60, 100, 0), on(.125, 60, 80, 1),
+    off(.25, 60, 1), off(.5, 60, 0)]), [.5, .125])
 })

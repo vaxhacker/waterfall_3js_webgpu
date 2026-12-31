@@ -124,3 +124,40 @@ test('minified program survives serialization, extreme samples and live edits wi
     assert.equal(p.left, 0)
   }
 })
+
+test('the Music leveler releases after a sustained note only when both sides subside', () => {
+  for (const rate of [44100, 48000, 96000]) {
+    const make = gaps => {
+      const p = createLimiterProgram(rate)
+      p.configure({ ...base, levelDb: -12, releaseMs: 200 }, gaps)
+      return p
+    }
+    const slow = make(false), quick = make(true), left = make(true), right = make(true)
+    for (const stage of [slow, quick, left, right]) feed(stage, .3 * rate, .8)
+    assert.equal(slow.levelDb, quick.levelDb)
+    assert.ok(quick.levelDb > 10)
+    const atEnd = quick.levelDb
+    feed(slow, .15 * rate, .01)
+    feed(quick, .15 * rate, .01)
+    assert.ok(quick.levelDb < atEnd / 2)
+    assert.ok(slow.levelDb > atEnd * .9)
+    feed(left, .15 * rate, .8, .01)
+    feed(right, .15 * rate, .01, .8)
+    assert.equal(left.levelDb, right.levelDb)
+    assert.ok(left.levelDb >= atEnd)
+  }
+})
+
+test('the Music leveler follows a held bass note across zero crossings', () => {
+  const a = createLimiterProgram(48000), b = createLimiterProgram(48000)
+  for (const levelDb of [-4, -12, -24]) {
+    a.configure({ ...base, levelDb })
+    b.configure({ ...base, levelDb }, true)
+    for (let i = 0; i < 24000; i++) {
+      const sample = .8 * Math.sin(i * Math.PI / 1200)
+      a.tick(sample, 0, .5)
+      b.tick(sample, 0, .5)
+      assert.equal(b.levelDb, a.levelDb)
+    }
+  }
+})

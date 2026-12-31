@@ -614,3 +614,52 @@ test('A strip gets its Avenue nodes at first use without delaying its neighbours
     for (const { insert } of strips) insert.close()
   }
 })
+
+test('Resetting a ringing bass boost to zero fades cleanly back to dry in both engines', () => {
+  const rate = 48000
+  for (const quality of [0, 1]) {
+    for (const gain of [3, 10]) {
+      const p = patch({ quality, ToneOn: 1, Lshape0: 3, Rshape0: 3, Lgain0: gain, Rgain0: gain })
+      const unit = m.avenueKernel(rate, p)
+      const wave = fn => Float32Array.from({ length: rate / 2 }, (_, i) => 0.125 * fn(2 * Math.PI * 64 * i / rate))
+      const x = wave(Math.sin), y = wave(Math.cos)
+      const a = new Float32Array(x.length), b = new Float32Array(x.length)
+      unit.process(0, x, y, a, b)
+      assert.ok(Math.abs(Math.hypot(a.at(-1), b.at(-1)) * 8 - 10 ** (gain / 20)) < 0.001)
+      unit.update({ ...p, Lgain0: 0, Rgain0: 0 })
+      unit.process(0.5, x, y, a, b)
+      for (let i = 0; i < x.length; i++) {
+        const level = 8 * Math.hypot(a[i], b[i])
+        assert.ok(level > 0.999 && level < (i < 600 ? 10 ** (gain / 20) : 1) + 0.001)
+      }
+    }
+  }
+})
+
+test('Live 16 kHz shelves preserve the lower octave, midpoint and reciprocal cut', () => {
+  for (const rate of [44100, 48000]) {
+    for (const shape of [0, 4]) for (const gain of [0.05, 3, 10]) {
+      const l = new Float32Array(2048)
+      l[0] = 0.125
+      const y = render({
+        ToneOn: 1, Lshape3: shape, Rshape3: shape, Lhz3: 4, Rhz3: 4, Lgain3: gain, Rgain3: -gain,
+      }, { l, r: l }, rate)
+      function level(x, hz) {
+        let re = 0, im = 0
+        for (let i = 0; i < x.length; i++) {
+          const w = 2 * Math.PI * i * hz / rate
+          re += x[i] * Math.cos(w)
+          im -= x[i] * Math.sin(w)
+        }
+        return 20 * Math.log10(8 * Math.hypot(re, im))
+      }
+      assert.ok(Math.abs(level(y.l, 16000) - gain / 2) < 0.001)
+      if (shape === 4 && gain === 10) assert.ok(level(y.l, 8000) > 0.5 && level(y.l, 8000) < 0.8)
+      for (let f = 0; f <= 20000; f += 500) {
+        const boost = level(y.l, f)
+        assert.ok(boost > -0.001 && boost < gain + 0.001)
+        assert.ok(Math.abs(boost + level(y.r, f)) < 0.001)
+      }
+    }
+  }
+})

@@ -1,5 +1,7 @@
 # WaterfallScript
 
+For the music desk, see [WaterfallMusic terminals and offline CLI](../examples/mixer/waterfallmusic/README.md#use-waterfallscript). The simulator and music desk share a language and prompt. Each has its own commands for the project you are editing.
+
 ## Try one edit and undo it
 
 Wait for a scene to load outside a tour or A/B mix. Open **Apps → WaterfallScript**. At the `WS>` prompt, run each command separately with **Enter** or **Run**.
