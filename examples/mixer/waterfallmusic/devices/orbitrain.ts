@@ -1,3 +1,4 @@
+import { keyButton } from '@waterfallmusic/sdk/choice'
 import type { Device, Dial, Hit, Patch } from '@waterfallmusic/sdk/devices/types'
 import { patternBars, patternRun } from '@waterfallmusic/sdk/devices/types'
 
@@ -339,18 +340,18 @@ export const device: Device = {
       .orbitrain-face .orbitPull output {min-width:4ch;text-align:right}
       .orbitrain-face .orbitrain-accents{border-top:1px solid #6688aa7a;padding-top:9px;margin-top:12px}
       .orbitrain-face .orbitrain-pads{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin-top:7px}
-      .orbitrain-face .orbitrain-pads button{
+      .orbitrain-face .orbitrain-pads :is(button, music-key){
         width:100%;min-width:0;min-height:48px;display:grid;place-content:center;gap:7px;
         padding:4px 0;border:1px solid #030813;border-radius:11px;background:linear-gradient(#47658e,#193053 64%,#15254c);
         color:#e4ecff;font:700 14px/1 ui-monospace,monospace;cursor:pointer;touch-action:manipulation;
         box-shadow:0 2px 3px #0009,inset 0 1px 2px #b5d3fa99,inset 0 -3px #0a1732;
       }
-      .orbitrain-face .orbitrain-pads button::before{content:"";height:6px;width:20px;background:#091936;border-radius:5px;box-shadow:inset 0 1px 3px #000}
-      .orbitrain-face .orbitrain-pads button[aria-pressed="true"]{color:#fff;background:linear-gradient(#3475a0,#20577e 62%,#154569)}
-      .orbitrain-face .orbitrain-pads button[aria-pressed="true"]::before{background:#aeffff;box-shadow:0 0 3px #9ff,0 0 9px #19d2ff}
-      .orbitrain-face .orbitrain-pads button[aria-current="step"]{border-color:#ffb750;box-shadow:inset 0 -4px #ffb74c,0 0 9px #ffb74c5a}
-      .orbitrain-face .orbitrain-pads button:hover{border-color:#fff}
-      .orbitrain-face :focus-visible{outline:2px solid #ffdc91;outline-offset:2px}
+      .orbitrain-face .orbitrain-pads :is(button, music-key)::before{content:"";height:6px;width:20px;background:#091936;border-radius:5px;box-shadow:inset 0 1px 3px #000}
+      .orbitrain-face .orbitrain-pads :is(button, music-key)[aria-pressed="true"]{color:#fff;background:linear-gradient(#3475a0,#20577e 62%,#154569)}
+      .orbitrain-face .orbitrain-pads :is(button, music-key)[aria-pressed="true"]::before{background:#aeffff;box-shadow:0 0 3px #9ff,0 0 9px #19d2ff}
+      .orbitrain-face .orbitrain-pads :is(button, music-key)[aria-current="step"]{border-color:#ffb750;box-shadow:inset 0 -4px #ffb74c,0 0 9px #ffb74c5a}
+      .orbitrain-face .orbitrain-pads :is(button, music-key):hover{border-color:#fff}
+      .orbitrain-face :is(:focus-visible, [data-ring]){outline:2px solid #ffdc91;outline-offset:2px}
       @container (width < 580px){
         .orbitrain-face .orbitrain-sky{grid-template-columns:minmax(0,1fr);gap:10px}
         .orbitrain-face .orbitWheel{max-width:224px}
@@ -437,12 +438,17 @@ export const device: Device = {
       <div class="orbitrain-accents">
         <div class="orbitrain-readout"><strong>Accents</strong><span>+18 velocity · 1/16</span></div>
         <div class="orbitrain-pads" role="group" aria-label="Repeating accents">
-          ${slots.map(
-            i => html`
-            <button type="button" aria-label=${'Accent sixteenth ' + (i + 1)} aria-pressed=${String(Boolean(p.accents! & (1 << i)))}
-              aria-current=${tick >= 0 && Math.floor(phase) % 8 === i ? 'step' : 'false'}
-              @click=${() => change({ accents: p.accents! ^ (1 << i) })}>${i + 1}</button>
-          `,
+          ${slots.map(i =>
+            keyButton(
+              html,
+              {
+                label: 'Accent sixteenth ' + (i + 1),
+                pressed: Boolean(p.accents! & (1 << i)),
+                current: tick >= 0 && Math.floor(phase) % 8 === i ? 'step' : false,
+              },
+              i + 1,
+              () => change({ accents: p.accents! ^ (1 << i) }),
+            ),
           )}
         </div>
       </div>

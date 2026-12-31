@@ -37,12 +37,12 @@ export const trim = css`
   .topline strong {font-size:18px;letter-spacing:-.3px;line-height:1.1;margin-right:auto}
   .model {font:bold 10px monospace;letter-spacing:1.2px;text-transform:uppercase;color:var(--accent)}
   .switches {margin-top:10px} .sockets :is(select, music-dropdown) {min-height:38px}
-  button,:is(select, music-dropdown),input {font:inherit;color:inherit;max-width:100%;min-width:0}
-  button,:is(select, music-dropdown) {--drop-focus:var(--accent);border:1px solid #525961; background:#272d35;min-height:32px; border-radius:4px;padding:5px 9px}
-  button {cursor:pointer; box-shadow:inset 0 1px #fff1}
-  button:hover,:is(select, music-dropdown):hover { border-color:var(--accent); color:white }
-  button[aria-pressed=true],button[aria-selected=true]{color:#10151a;background:var(--accent);border-color:transparent}
-  :focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+  :is(button, music-key),:is(select, music-dropdown),input {font:inherit;color:inherit;max-width:100%;min-width:0}
+  :is(button, music-key),:is(select, music-dropdown) {--drop-focus:var(--accent);border:1px solid #525961; background:#272d35;min-height:32px; border-radius:4px;padding:5px 9px}
+  :is(button, music-key) {cursor:pointer; box-shadow:inset 0 1px #fff1}
+  :is(button, music-key):hover,:is(select, music-dropdown):hover { border-color:var(--accent); color:white }
+  :is(button, music-key)[aria-pressed=true],:is(button, music-key)[aria-selected=true]{color:#10151a;background:var(--accent);border-color:transparent}
+  :is(:focus-visible, [data-ring]) {outline:2px solid var(--accent);outline-offset:2px}
   .switches :is(select, music-dropdown) {flex:1}
   .status {font:11px/1.4 monospace;color:#c5ced6;margin:8px 0}
   .status span {margin-left:auto;color:var(--accent)}
@@ -51,13 +51,13 @@ export const trim = css`
   .patches {padding:8px;border:1px solid var(--seam);border-top:0;border-radius:0 0 var(--corner) var(--corner);
     background:linear-gradient(#0003,transparent 22%),var(--hull);box-shadow:inset 0 -2px #0003}
   .patches .model{padding:0 3px}
-  .patches button{flex:1 0 auto}
-  .patches button:last-child{flex-grow:0}
-  .patches button {font-size:12px;overflow-wrap:anywhere}
+  .patches :is(button, music-key){flex:1 0 auto}
+  .patches :is(button, music-key):last-child{flex-grow:0}
+  .patches :is(button, music-key) {font-size:12px;overflow-wrap:anywhere}
   .sockets {display:grid;gap:1px;background:var(--seam);border:1px solid var(--seam);border-top:0}
   .sockets label {padding:7px 10px;background:var(--hull);font:var(--legend)}
   .sockets :is(select, music-dropdown) {box-shadow:inset 0 1px 3px #0006}
-  .switches.track button {flex:1 1 auto}
+  .switches.track :is(button, music-key) {flex:1 1 auto}
   .switches .channel {padding:0;background:none;box-shadow:none;flex:2 1 218px}
   .switches .channel label {grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px}
   .switches .channel :is(select, music-dropdown) {background:linear-gradient(color-mix(in srgb,var(--accent) 12%,var(--hull)),var(--hull));
@@ -109,10 +109,10 @@ export const trim = css`
     border-radius:var(--corner) var(--corner) 0 0;padding:4px}
   article > .status{background:var(--hull);border:1px solid var(--seam);margin:0;padding:6px 8px}
   article > .topline strong{font-family:var(--letter,system-ui)}
-  article > .switches :is(button,select, music-dropdown), article > .patches button, article > .sockets :is(select, music-dropdown), article > button,
-    article > .topline button {border-radius:var(--corner);border-color:var(--seam);font-family:var(--letter,system-ui)}
-  article > .switches :is(button,select, music-dropdown):not([aria-pressed=true]),article > .patches button:not([aria-pressed=true]),
-    article > .sockets :is(select, music-dropdown),article > button,article > .topline button:not([aria-pressed=true]){
+  article > .switches :is(button, music-key, select, music-dropdown), article > .patches :is(button, music-key), article > .sockets :is(select, music-dropdown), article > :is(button, music-key),
+    article > .topline :is(button, music-key) {border-radius:var(--corner);border-color:var(--seam);font-family:var(--letter,system-ui)}
+  article > .switches :is(button, music-key, select, music-dropdown):not([aria-pressed=true]),article > .patches :is(button, music-key):not([aria-pressed=true]),
+    article > .sockets :is(select, music-dropdown),article > :is(button, music-key),article > .topline :is(button, music-key):not([aria-pressed=true]){
     background:linear-gradient(color-mix(in srgb,var(--accent) 12%,var(--hull)),var(--hull))}
   article > .roll {display:block;width:100%;background:#071116;border-inline:1px solid var(--seam)}
   @media(forced-colors:active){:is(.channel,.scope) input[type=range]{appearance:auto}}
@@ -127,28 +127,28 @@ export const trim = css`
   article > .switches + .scope, article > .status + .scope {margin-top:0;border-radius:0;border-top:0}
   article > .switches + .status, article > .scope + .status {border-top:0}
   article > .topline + .status {margin-top:9px;border-radius:var(--corner) var(--corner) 0 0}
-  article > .switches button:disabled{opacity:.6;cursor:default}
-  article > .topline button {min-width:70px;font-weight:600;min-height:36px}
-  article > .topline button::before {content:'';display:inline-block;width:7px;height:7px;background:#0d141b;
+  article > .switches :is(button, music-key):disabled{opacity:.6;cursor:default}
+  article > .topline :is(button, music-key) {min-width:70px;font-weight:600;min-height:36px}
+  article > .topline :is(button, music-key)::before {content:'';display:inline-block;width:7px;height:7px;background:#0d141b;
     border-radius:50%;box-shadow:inset 0 1px 2px #000,0 1px #fff4;margin-right:7px;vertical-align:2px}
-  article > .topline button[aria-pressed=true]::before {background:#fefff6;box-shadow:0 0 0 1px #12191880,0 0 5px #fff}
+  article > .topline :is(button, music-key)[aria-pressed=true]::before {background:#fefff6;box-shadow:0 0 0 1px #12191880,0 0 5px #fff}
   article > .patches {gap:7px;padding-bottom:7px}
-  article > .patches button {font-weight:500}
+  article > .patches :is(button, music-key) {font-weight:500}
   article > .status {font-size:12px;gap:6px 10px}
   article > .status span {font-variant-numeric:tabular-nums}
   @media (pointer:coarse) {
     article > .parameters input, article > .parameters :is(select, music-dropdown), article > .switches :is(select, music-dropdown),
-    article > .topline button, article > .patches button, article > .switches button, article > button {min-height:40px}
+    article > .topline :is(button, music-key), article > .patches :is(button, music-key), article > .switches :is(button, music-key), article > :is(button, music-key) {min-height:40px}
   }
   @container (max-width:340px) {
     article > .switches.track > :is(select, music-dropdown) {flex-basis:100%}
     article .channel {flex-basis:100%;padding:7px 8px}
     article > .topline {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}
     article > .topline strong {font-size:16px;grid-column:1;overflow-wrap:anywhere}
-    article > .topline button {grid-column:2;grid-row:1/3}
+    article > .topline :is(button, music-key) {grid-column:2;grid-row:1/3}
     article > .status span {margin-left:0}
     .model {letter-spacing:0}
-    button,:is(select, music-dropdown) {min-height:36px}
+    :is(button, music-key),:is(select, music-dropdown) {min-height:36px}
   }
   /* The device owns the shape, finish, group arrangement and typography. */
   article[data-instrument]{padding:0 0 29px;border:none;border-radius:0;box-shadow:none;background:var(--hull);min-width:0}
@@ -182,11 +182,11 @@ export const trim = css`
     padding:4px 6px;border-left:2px solid var(--accent);background:#0003;border-radius:var(--corner)}
   [data-instrument] .connections :is(select, music-dropdown),[data-instrument] .sockets :is(select, music-dropdown),[data-instrument] .channel :is(select, music-dropdown){width:100%;min-width:0;max-width:100%;text-overflow:ellipsis;border-color:var(--seam);color:var(--light);background:color-mix(in srgb,var(--hull),black 30%);font:var(--legend)}
   [data-instrument] .patches,[data-instrument] .sockets{background:none;box-shadow:none;border:none;gap:5px;padding:0;margin:0}
-  [data-instrument] .patches button,[data-instrument] .switches.track button{font:var(--legend);border-radius:var(--corner);border-color:var(--seam);min-height:34px;padding:6px 9px}
-  [data-instrument] .patches button:not([aria-pressed=true]),[data-instrument] .switches.track button:not([aria-pressed=true]){background:linear-gradient(color-mix(in srgb,var(--accent) 14%,var(--hull)),var(--hull))}
+  [data-instrument] .patches :is(button, music-key),[data-instrument] .switches.track :is(button, music-key){font:var(--legend);border-radius:var(--corner);border-color:var(--seam);min-height:34px;padding:6px 9px}
+  [data-instrument] .patches :is(button, music-key):not([aria-pressed=true]),[data-instrument] .switches.track :is(button, music-key):not([aria-pressed=true]){background:linear-gradient(color-mix(in srgb,var(--accent) 14%,var(--hull)),var(--hull))}
   [data-instrument] .sockets label{padding:3px 0;background:none}
   [data-instrument] .switches.track{margin:0;gap:6px}
-  [data-instrument] .switches.track button:disabled{opacity:.55}
+  [data-instrument] .switches.track :is(button, music-key):disabled{opacity:.55}
   [data-instrument] .cluster[data-style=rail] .channel:not(:has(select, music-dropdown, face-picker)) label{align-content:space-between}
   [data-instrument] [data-style=rail] .channel input[type=range]{writing-mode:vertical-lr;direction:rtl;height:78px;width:40px;justify-self:center;
     background:repeating-linear-gradient(#c8d5dd77 0 1px,transparent 1px 10%) 15% 50%/6px calc(100% - 18px) no-repeat}
@@ -202,7 +202,7 @@ export const trim = css`
   [data-instrument] .channel .rotor input[type=range]{position:absolute;inset:0;z-index:1;width:100%;height:100%;margin:0;opacity:0;touch-action:none;cursor:ns-resize}
   .rotor:focus-within{outline:2px solid var(--light);outline-offset:2px}
   @media(forced-colors:active){[data-instrument] .channel .rotor input[type=range]{opacity:1}.rotor::before,.rotor::after{display:none}}
-  @media(pointer:coarse){[data-instrument] :is(.connections,.sockets,.patches) :is(select, music-dropdown,button){min-height:42px}}
+  @media(pointer:coarse){[data-instrument] :is(.connections,.sockets,.patches) :is(button, music-key, select, music-dropdown){min-height:42px}}
 `
 
 // Match the casting and type to the drawing, including program and input keys.

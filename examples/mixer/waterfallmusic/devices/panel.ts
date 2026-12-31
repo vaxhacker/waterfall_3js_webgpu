@@ -1,4 +1,4 @@
-import { choiceMenu } from '@waterfallmusic/sdk/choice'
+import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { registerOneWave } from '@waterfallmusic/sdk/devices/one-panel'
 import { registerPads } from '@waterfallmusic/sdk/devices/pad-view'
@@ -152,7 +152,7 @@ function drawPanel(
           i => change(programs[i]!),
         )}
       </label>
-      <button type="button" @click=${() => change(defaultsFor(d))}>Reset</button>
+      ${keyButton(html, { label: 'Reset' }, 'Reset', () => change(defaultsFor(d)))}
     </div>`
     }
     ${

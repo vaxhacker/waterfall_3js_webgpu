@@ -1,3 +1,4 @@
+import { keyButton } from '@waterfallmusic/sdk/choice'
 import type { TimedScore } from '@waterfallmusic/sdk/devices/bank'
 import type { Control, Device, Dial, Face, Patch } from '@waterfallmusic/sdk/devices/types'
 import { controlLimit, inputNotes, stripControllers } from '@waterfallmusic/sdk/devices/types'
@@ -331,12 +332,12 @@ function face(f: Face) {
       .tideglass .tg-head strong:before {content:"";display:inline-block;width:18px;height:12px;margin-right:7px;
         background:repeating-linear-gradient(-58deg,#aff7e8 0 3px,transparent 3px 5px)}
       .tideglass .tg-head span {margin-left:auto;font:700 11px monospace;color:#fbebbb;letter-spacing:0}
-      .tideglass button {padding:5px 8px;border-radius:5px;color:#d3e9ed;min-height:35px;cursor:pointer;
+      .tideglass :is(button, music-key) {padding:5px 8px;border-radius:5px;color:#d3e9ed;min-height:35px;cursor:pointer;
         font:700 12px/1.2 Arial,sans-serif;box-shadow:inset 0 1px #fff4,inset 0 -2px #02111c,0 1px 2px #86b6c680;
         border:1px solid #0e232f;background:linear-gradient(#48616d,#243d4a 59%,#18323f)}
-      .tideglass button:hover {filter:brightness(1.18);border-color:#75fff2}
-      .tideglass button:focus-visible,.tideglass .tg-trace:focus-visible {outline:2px solid #ffdf87;outline-offset:1px}
-      .tideglass .tg-head button {min-width:64px;color:#153443;background:linear-gradient(#f0fffd,#8dbfc5);
+      .tideglass :is(button, music-key):hover {filter:brightness(1.18);border-color:#75fff2}
+      .tideglass :is(button:focus-visible, music-key[data-ring]),.tideglass .tg-trace:focus-visible {outline:2px solid #ffdf87;outline-offset:1px}
+      .tideglass .tg-head :is(button, music-key) {min-width:64px;color:#153443;background:linear-gradient(#f0fffd,#8dbfc5);
         box-shadow:inset 0 -3px #678b96,0 1px #111a}
       .tideglass .tg-glass {background:#06181f;border:3px solid #101e2a;border-radius:7px;
         box-shadow:0 -2px 2px #051b28,0 2px #91c0c6a6,inset 0 0 5px #000}
@@ -355,8 +356,8 @@ function face(f: Face) {
       .tideglass .tg-data span {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-around;gap:2px}
       .tideglass .tg-data b {font-size:13px;color:#fff0bd;letter-spacing:.02em}
       .tideglass nav {grid-template-columns:repeat(8,minmax(0,1fr));border-top:1px solid #aed0de5e;padding-top:8px}
-      .tideglass nav button {min-height:54px;padding:5px 3px}
-      .tideglass nav button[aria-pressed=true] {background:linear-gradient(#315961,#19454d);color:#a1ffdd;
+      .tideglass nav :is(button, music-key) {min-height:54px;padding:5px 3px}
+      .tideglass nav :is(button, music-key)[aria-pressed=true] {background:linear-gradient(#315961,#19454d);color:#a1ffdd;
         border-color:#091f29;box-shadow:inset 0 2px 3px #001320b3,0 1px #c6f8fb9c}
       .tideglass nav b {display:block;font:700 15px/1.4 monospace;color:#ffe5aa}
       .tideglass nav i {display:block;height:5px;margin:1px 3px 2px;background:
@@ -377,8 +378,12 @@ function face(f: Face) {
     </style>
     <div class="tg-head">
       <strong>ENV / 08</strong><span>${map.size} ACTIVE · ${p.amount}%</span>
-      <button type="button" aria-label=${'Repeat · ' + ['Once', 'Held', 'Echo'][p.repeat!]}
-        @click=${() => change({ repeat: (p.repeat! + 1) % 3 })}>${['Once', 'Held', 'Echo'][p.repeat!]}</button>
+      ${keyButton(
+        html,
+        { label: 'Repeat · ' + ['Once', 'Held', 'Echo'][p.repeat!] },
+        ['Once', 'Held', 'Echo'][p.repeat!],
+        () => change({ repeat: (p.repeat! + 1) % 3 }),
+      )}
     </div>
     <div class="tg-glass">
       <div class="tg-field">
@@ -415,11 +420,12 @@ function face(f: Face) {
       const next = Array.from({ length: 120 }, (_, j) => (19 + i + j) % 120).find(k => !assigned.has(k))!
       const value = values.get(cc)
       const level = (100 * (value ?? 0)) / 127
-      return html`<button type="button" aria-pressed=${on}
-        aria-label=${'Output ' + i + (on ? ' remove CC ' + cc : ' add CC ' + next)}
-        @click=${() => change({ [key]: on ? 0 : next + 1 })}>
-        ${on ? 'CC ' + cc : 'Add ' + i}<b>${on ? (value ?? '–') : '+'}</b><i style=${`--tg-level:${level}%`}></i>
-      </button>`
+      return keyButton(
+        html,
+        { label: 'Output ' + i + (on ? ' remove CC ' + cc : ' add CC ' + next), pressed: on },
+        html`${on ? 'CC ' + cc : 'Add ' + i}<b>${on ? (value ?? '–') : '+'}</b><i style=${`--tg-level:${level}%`}></i>`,
+        () => change({ [key]: on ? 0 : next + 1 }),
+      )
     })}</nav>
   </section>`
 }

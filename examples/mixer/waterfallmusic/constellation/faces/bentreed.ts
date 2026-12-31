@@ -1,3 +1,4 @@
+import { keyButton } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import {
@@ -231,16 +232,22 @@ function keys({ patch: p, change }: Face) {
     icon: string,
     detail = '',
   ) =>
-    html`<button type="button" title=${description} aria-description=${description} @click=${action}
-      style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:1px 5px;
+    keyButton(
+      html,
+      {
+        label: detail ? label + ' ' + detail : label,
+        hint: description,
+        style: `display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:1px 5px;
       padding:5px 2px;min-height:39px;color:#321810;font:bold clamp(12px,2.6cqi,15px)/1.15 Georgia,serif;
       background:linear-gradient(#fff7,transparent 45%,#63310624 80%),${tone};
       border:1px solid #3e160d;box-shadow:inset 0 -4px 1px #63311366,inset 0 2px #fff8,0 2px 3px #17090a;
-      border-radius:6px;outline-offset:0">
-      <svg viewBox="0 0 22 20" width="18" height="18" aria-hidden="true">
+      border-radius:6px;outline-offset:0`,
+      },
+      html`<svg viewBox="0 0 22 20" width="18" height="18" aria-hidden="true">
         <path d=${icon} fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg><span>${label}${detail ? html`<span style="display:block;font:700 11px/1.2 system-ui">${detail}</span>` : null}</span>
-    </button>`
+      </svg><span>${label}${detail ? html`<span style="display:block;font:700 11px/1.2 system-ui">${detail}</span>` : null}</span>`,
+      action,
+    )
   return html`<div style="display:grid;gap:7px;grid-template-columns:repeat(2,minmax(0,1fr))">
     ${key(
       'Mirror',

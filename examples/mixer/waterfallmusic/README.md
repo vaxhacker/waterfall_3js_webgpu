@@ -405,6 +405,7 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/editors`, `/monitor`, `/midi-mixer`, `/panel` | Reusable Lit panels                                                                                                                    |
 | `@waterfallmusic/sdk/orb-bar`, `/still-glass`, `/page-picture`     | The layout of the transport bar, its frosted glass and the one copy of the picture behind it                                           |
 | `@waterfallmusic/sdk/water-orb`, `/soft-key`, `/pen-marks`         | `water-orb` and `soft-key`, buttons for any panel, and their hand-drawn icons                                                          |
+| `@waterfallmusic/sdk/key`                                          | `music-key`, the push button of the device panels. `keyButton` from `/choice` draws it                                                 |
 | `@waterfallmusic/sdk/song-slider`, `/slide-digits`, `/drag-number` | A slider over bars and beats, a running number, and a number to drag or type                                                           |
 | `@waterfallmusic/sdk/place-field`                                  | `place-field`, bars, beats and sixteenths to drag or type                                                                              |
 | `@waterfallmusic/sdk/time-signature`, `/loop-clock`                | `impliedSignature`, `placeAt`, `readPlace`, `StepRange` and `LoopClock`, which says where a looping song is                            |

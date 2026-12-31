@@ -1,3 +1,4 @@
+import { keyButton } from '@waterfallmusic/sdk/choice'
 import { noteLimit, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 import type { AudioFrame, Device, Dial, Face, Patch } from '@waterfallmusic/sdk/devices/types'
 
@@ -308,9 +309,9 @@ function face({ html, svg, patch: p, change, tick }: Face) {
     <div class="brackish-row">
       <div class="brackish-head">
         <strong>${name}</strong>
-        <button type="button" aria-label=${'Lower ' + name + ' with reflection'} @click=${() => change(edit(p, key, -15))}>−15</button>
-        <button type="button" aria-label=${'Raise ' + name + ' with reflection'} @click=${() => change(edit(p, key, 15))}>+15</button>
-        <button type="button" aria-label=${'Shuffle ' + name} @click=${() => change(edit(p, key, 0))}>Shuffle</button>
+        ${keyButton(html, { label: 'Lower ' + name + ' with reflection' }, '−15', () => change(edit(p, key, -15)))}
+        ${keyButton(html, { label: 'Raise ' + name + ' with reflection' }, '+15', () => change(edit(p, key, 15)))}
+        ${keyButton(html, { label: 'Shuffle ' + name }, 'Shuffle', () => change(edit(p, key, 0)))}
       </div>
       <div class="brackish-rails">
         ${amplitudes.map((_, i) => {
@@ -346,14 +347,14 @@ function face({ html, svg, patch: p, change, tick }: Face) {
         content:'';display:inline-block;vertical-align:middle;margin-right:6px;
         width:7px;height:7px;background:var(--ink);border-radius:50%;box-shadow:0 0 6px var(--ink);
       }
-      .brackish-panel .brackish-head button {
+      .brackish-panel .brackish-head :is(button, music-key) {
         font:inherit;color:#fff4d7;min-width:42px;min-height:35px;padding:3px 7px;border-radius:6px;
         background:linear-gradient(#5d5742,#3b382e 51%,#2e2d25);
         border:1px solid #0a160f;box-shadow:inset 0 1px #ffe6bc87,inset 0 -2px #1d211a,0 1px 3px #000a;cursor:pointer;
       }
-      .brackish-panel .brackish-head button:hover {border-color:#fff8be}
-      .brackish-panel .brackish-head button:active {background:#adf9c4;color:#12251a}
-      .brackish-panel .brackish-head button:focus-visible,.brackish-panel .brackish-rails label:focus-within {outline:2px solid #fff;outline-offset:1px}
+      .brackish-panel .brackish-head :is(button, music-key):hover {border-color:#fff8be}
+      .brackish-panel .brackish-head :is(button, music-key):is(:active, [data-down]) {background:#adf9c4;color:#12251a}
+      .brackish-panel .brackish-head :is(button:focus-visible, music-key[data-ring]),.brackish-panel .brackish-rails label:focus-within {outline:2px solid #fff;outline-offset:1px}
       .brackish-panel .brackish-glass {
         position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));align-items:end;
         margin:10px 2px 0;height:clamp(120px,22cqi,195px);min-width:0;touch-action:none;cursor:crosshair;
@@ -417,17 +418,17 @@ function face({ html, svg, patch: p, change, tick }: Face) {
       }
       .brackish-panel .brackish-rails label span{color:#c7ddca}
       .brackish-panel .brackish-rails label b{color:var(--ink)}
-      @media (pointer:coarse){.brackish-panel .brackish-head button {min-height:42px;min-width:42px}}
+      @media (pointer:coarse){.brackish-panel .brackish-head :is(button, music-key) {min-height:42px;min-width:42px}}
       @container (width < 365px){
         .brackish-panel .brackish-rails{grid-template-columns:repeat(4,minmax(0,1fr))}
         .brackish-panel .brackish-head strong{letter-spacing:.01em}
-        .brackish-panel .brackish-head button{min-width:36px;padding-inline:5px}
+        .brackish-panel .brackish-head :is(button, music-key){min-width:36px;padding-inline:5px}
       }
     </style>
     <section class="brackish-panel" aria-label="Bore contours">
       <div class="brackish-head">
         <strong>${reeds[p.source!]} · ${p.sustain ? 'Continuous' : 'Keys'}</strong>
-        <button type="button" @click=${() => change({ ...edit(p, 'air', 0), ...edit(p, 'tube', 0) })}>Shuffle both</button>
+        ${keyButton(html, { label: 'Shuffle both' }, 'Shuffle both', () => change({ ...edit(p, 'air', 0), ...edit(p, 'tube', 0) }))}
       </div>
       <div class="brackish-glass" title="Drag across the eight columns to draw pressure"
         @pointerdown=${start} @pointermove=${paint} @pointerup=${finish} @lostpointercapture=${finish}>

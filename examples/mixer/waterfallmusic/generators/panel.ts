@@ -7,6 +7,7 @@ import {
   programs as patternPrograms,
 } from '@waterfallmusic/sdk/constellation/faces/controls'
 import '@waterfallmusic/sdk/dropdown'
+import '@waterfallmusic/sdk/key'
 import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
 import { css, html, svg, unsafeCSS } from 'lit'
 import { dialField } from '@waterfallsim/studio/ui/panel-dial'

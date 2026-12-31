@@ -355,6 +355,44 @@ one of these. With `points` and a current `point`, a second list below it says
 where the source is tapped. It sends `route-choose` with a `RouteChoice`. Its
 `point` is set only when the tap alone changes. The host owns the routes.
 
+## Keys
+
+`<music-key>` from `@waterfallmusic/sdk/key` is the push button of the device
+panels. It takes the place of a native button in the layout of the panel, and the
+panel sizes and colours it. It fires a plain `click` and keeps no state. Draw it
+with `keyButton` from `@waterfallmusic/sdk/choice`:
+
+```ts
+import { html, render } from "lit";
+import { keyButton } from "@waterfallmusic/sdk/choice";
+import "@waterfallmusic/sdk/key";
+
+const place = document.body.appendChild(document.createElement("div"));
+function show(held: boolean) {
+	const key = { label: "Hold the scene", hint: "Keep this one", pressed: held };
+	render(
+		keyButton(html, key, "Hold", () => show(!held)),
+		place,
+	);
+}
+show(false);
+```
+
+`label` is the accessible name and `hint` the tooltip. Leave out `pressed` for a
+key that only acts. `"mixed"` is partly on. `current` marks the one that plays in
+a row of keys. `data` writes the panel's own `data-*` attributes, and `keydown`
+hears keys such as the arrows. `disabled`, a `fieldset` and a `label` work as they
+do for a native button.
+
+A host that has not registered `music-key` gets a native button. Style both with
+`:is(button, music-key)`, also with `[aria-pressed]`, `[aria-current]`, `:hover`
+and `:disabled`. The keyboard is on the button inside, so name the ring as
+`:is(button:focus-visible, music-key[data-ring])` and a held key as
+`:is(:active, [data-down])`. Without a rule the ring follows `--drop-focus`.
+
+Leave the cells of a step grid and anything that is painted by dragging as native
+buttons.
+
 ## Illustrated menus
 
 `illustratedChoice` and `illustratedMenu` share the Studio picker. Music

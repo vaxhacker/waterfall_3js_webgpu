@@ -1,4 +1,4 @@
-import { choiceMenu } from '@waterfallmusic/sdk/choice'
+import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
 import { soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 import {
   between,
@@ -728,8 +728,12 @@ function face(state: Face) {
     const name = 'Still Room ' + d.label,
       short = d.label.replace(/^\d · /, '')
     if (d.choices === switches) {
-      return html`<button type="button" class="sr-switch" aria-label=${name} aria-pressed=${!!value}
-        @click=${() => change({ [key]: value ? 0 : 1 })}><i></i>${short}</button>`
+      return keyButton(
+        html,
+        { label: name, class: 'sr-switch', pressed: !!value },
+        html`<i></i>${short}`,
+        () => change({ [key]: value ? 0 : 1 }),
+      )
     }
     if (d.choices || key === 'count') {
       return html`<label class="sr-menu">${short}
@@ -792,7 +796,7 @@ function face(state: Face) {
   // Keep the editor page local to this instrument face, outside saved sound settings.
   function page(event: Event, index: number) {
     const editor = (event.currentTarget as HTMLElement).closest('.sr-editor')!
-    editor.querySelectorAll('.sr-tabs button').forEach((b, i) => {
+    editor.querySelectorAll('.sr-tabs :is(button, music-key)').forEach((b, i) => {
       b.setAttribute('aria-pressed', String(index === i))
     })
     editor.querySelectorAll<HTMLElement>('.sr-bank').forEach((b, i) => {
@@ -856,14 +860,14 @@ function face(state: Face) {
       font:700 12px/1.25 Arial,sans-serif;
     }
     .sr-metal * {box-sizing:border-box;min-width:0}
-    .sr-metal button {font:700 12px/1.1 Arial,sans-serif; padding:6px;min-height:34px;
+    .sr-metal :is(button, music-key) {font:700 12px/1.1 Arial,sans-serif; padding:6px;min-height:34px;
       color:#f4f1e8;border:1px solid #2a3036;border-radius:4px;
       background:linear-gradient(#576269,#303d45 53%,#344148);
       box-shadow:inset 0 1px #ffffff54,inset 0 -2px #101a24,0 1px 1px #fff9}
-    .sr-metal button[aria-pressed=true] {color:#182b35;border-color:#473d2f;
+    .sr-metal :is(button, music-key)[aria-pressed=true] {color:#182b35;border-color:#473d2f;
       background:linear-gradient(#fff8cb,#ffcd75 56%,#e8a556);box-shadow:inset 0 2px 3px #85532d77,0 1px 1px #fff9}
-    .sr-metal button:hover {border-color:#02728c;filter:brightness(1.13)}
-    .sr-metal :focus-visible {outline:3px solid #006185; outline-offset:2px}
+    .sr-metal :is(button, music-key):hover {border-color:#02728c;filter:brightness(1.13)}
+    .sr-metal :is(:focus-visible, [data-ring]) {outline:3px solid #006185; outline-offset:2px}
     .sr-top,.sr-row,.sr-lcdline,.sr-loop,.sr-tabs {display:flex;gap:5px;align-items:center}
     .sr-top {flex-wrap:wrap;margin-bottom:9px}
     .sr-brand {display:flex;align-items:center;gap:9px;margin-right:auto;letter-spacing:.14em;
@@ -873,7 +877,7 @@ function face(state: Face) {
       box-shadow:0 1px #fff,0 -1px #3c3933;
       background:linear-gradient(132deg,transparent 42%,#313634 43% 52%,transparent 53%),radial-gradient(ellipse at 30% 20%,#ecdfca,#736d5e)}
     .sr-top .sr-row {flex-wrap:wrap}
-    .sr-row button,.sr-tabs button {flex:1 0 auto}
+    .sr-row :is(button, music-key),.sr-tabs :is(button, music-key) {flex:1 0 auto}
     .sr-metal i {width:8px;height:8px;display:inline-block;border-radius:50%;margin-right:5px;
       border:1px solid #1d3035;background:#253235;box-shadow:0 1px #ffffff55,inset 0 2px 2px #0006}
     .sr-metal [aria-pressed=true] i,.sr-metal [data-playing] i {
@@ -919,9 +923,9 @@ function face(state: Face) {
     .sr-tape span[data-sounding] {background:#61fcec;box-shadow:0 0 5px #6df7ff99}
     .sr-tape b {position:absolute;top:0;bottom:0;width:2px;background:#fff9dc;box-shadow:0 0 3px #000}
     .sr-pads {grid-template-columns:repeat(8,minmax(0,1fr));margin-bottom:10px}
-    .sr-metal .sr-pads button {display:flex;align-items:center;justify-content:space-evenly;gap:2px;min-height:43px;
+    .sr-metal .sr-pads :is(button, music-key) {display:flex;align-items:center;justify-content:space-evenly;gap:2px;min-height:43px;
       padding:5px 3px;flex-wrap:wrap;font-size:15px}
-    .sr-metal .sr-pads button[data-out]:not([aria-pressed=true]) {background:#626562}
+    .sr-metal .sr-pads :is(button, music-key)[data-out]:not([aria-pressed=true]) {background:#626562}
     .sr-pads span {font:700 11px/1.2 monospace}
     .sr-tabs {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin-bottom:6px}
     .sr-bank:not([hidden]) {grid-template-columns:repeat(auto-fit,minmax(min(144px,100%),1fr));align-items:stretch}
@@ -949,18 +953,29 @@ function face(state: Face) {
     }
     @container (width < 320px) {
       .sr-top .sr-row {display:grid;grid-template-columns:repeat(2,1fr)}
-      .sr-metal .sr-tabs button {font-size:11px;padding:5px 2px}
+      .sr-metal .sr-tabs :is(button, music-key) {font-size:11px;padding:5px 2px}
     }
   </style>
   <section class="sr-metal" aria-label="Still Room granular editor">
     <div class="sr-top">
       <div class="sr-brand"><b>SR8</b> STEREO MEMORY</div>
       <div class="sr-row">
-        <button type="button" aria-pressed=${freeze} @click=${() => change(freeze ? { freeze: 0 } : { freeze: 1, latch: latchTime(p.latch!) })}><i></i>Freeze</button>
-        ${fields.get('mode')!.choices!.map(
-          (label, mode) => html`<button type="button" aria-pressed=${p.mode === mode}
-          @click=${() => change(mode === 1 ? { mode, holdAt: latchTime(p.holdAt!) } : mode === 3 ? { mode, morph: selected } : { mode })}>${label}</button>`,
+        ${keyButton(html, { label: 'Freeze', pressed: freeze }, html`<i></i>Freeze`, () =>
+          change(freeze ? { freeze: 0 } : { freeze: 1, latch: latchTime(p.latch!) }),
         )}
+        ${fields
+          .get('mode')!
+          .choices!.map((label, mode) =>
+            keyButton(html, { label, pressed: p.mode === mode }, label, () =>
+              change(
+                mode === 1
+                  ? { mode, holdAt: latchTime(p.holdAt!) }
+                  : mode === 3
+                    ? { mode, morph: selected }
+                    : { mode },
+              ),
+            ),
+          )}
       </div>
     </div>
     <div class="sr-main">
@@ -993,16 +1008,23 @@ function face(state: Face) {
       <strong>${spanSteps} × ${fields.get('division')!.choices![p.division!]}</strong>
     </div>
     <div class="sr-pads">
-      ${slots.map(
-        s => html`<button type="button" aria-label=${slotName(s)} title=${slotName(s)}
-        aria-pressed=${s === selected} ?data-playing=${s === current} ?data-out=${s > p.count!}
-        @click=${() => change({ scene: s })}><b><i></i>${s}</b><span>×${p['dwell' + s]}</span></button>`,
+      ${slots.map(s =>
+        keyButton(
+          html,
+          {
+            label: slotName(s),
+            hint: slotName(s),
+            pressed: s === selected,
+            data: { playing: s === current, out: s > p.count! },
+          },
+          html`<b><i></i>${s}</b><span>×${p['dwell' + s]}</span>`,
+          () => change({ scene: s }),
+        ),
       )}
     </div>
     <div class="sr-editor">
-      <div class="sr-tabs">${pages.map(
-        ([label], i) => html`<button type="button" aria-pressed=${i === 0}
-        @click=${(e: Event) => page(e, i)}>${label}</button>`,
+      <div class="sr-tabs">${pages.map(([label], i) =>
+        keyButton(html, { label: String(label), pressed: i === 0 }, label, e => page(e, i)),
       )}</div>
       ${pages.map(
         ([, list], i) => html`<div class="sr-bank" ?hidden=${i !== 0}>

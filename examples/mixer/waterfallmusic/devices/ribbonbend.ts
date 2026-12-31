@@ -1,3 +1,4 @@
+import { keyButton } from '@waterfallmusic/sdk/choice'
 import type { Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
 const axes = ['pressure', 'timbre', 'bend'] as const
@@ -210,8 +211,12 @@ function face(state: Face) {
     const points = plot.map(pair => pair.join(',')).join(' ')
     const rowKey = a === 'pressure' ? 'P' : a === 'timbre' ? 'S' : 'B'
     return html`<section class="rb-cartridge" style=${'--ink:' + ink[a]}>
-        <button type="button" class="rb-arm" aria-pressed=${!!on} aria-label=${'Shape ' + names[a]}
-         @click=${() => change({ [a + 'On']: 1 - on })}><i></i>${names[a]}</button>
+        ${keyButton(
+          html,
+          { label: 'Shape ' + names[a], class: 'rb-arm', pressed: !!on },
+          html`<i></i>${names[a]}`,
+          () => change({ [a + 'On']: 1 - on }),
+        )}
         <div class="rb-glass">
           <svg role="img" aria-label=${names[a] + ' transfer'} viewBox="0 0 216 124" preserveAspectRatio="none">
             ${Array.from(
@@ -249,13 +254,15 @@ function face(state: Face) {
           </div>
         </div>
         <div class="rb-base">
-          <button type="button" ?disabled=${!on} aria-label=${names[a] + ' S curve'} aria-pressed=${!!curved}
-           @click=${() => change({ [a + 'Curve']: 1 - curved })}>
-            <svg viewBox="0 0 24 16" aria-hidden="true">
+          ${keyButton(
+            html,
+            { label: names[a] + ' S curve', disabled: !on, pressed: !!curved },
+            html`<svg viewBox="0 0 24 16" aria-hidden="true">
               <path d=${curved ? 'M2 14C17 14 7 2 22 2' : 'M2 14L22 2'} fill="none" stroke="currentColor" stroke-width="2.5"/>
             </svg>
-            ${curved ? 'S curve' : 'Straight'}
-          </button>
+            ${curved ? 'S curve' : 'Straight'}`,
+            () => change({ [a + 'Curve']: 1 - curved }),
+          )}
           <span>${route(a)}</span>
         </div>
       </section>`
@@ -306,7 +313,7 @@ function face(state: Face) {
       box-shadow:inset 0 2px 1px #f2dfff47,0 1px #d1a5db4a;
       background:linear-gradient(162deg,#62536c,#2b2038 15%,#1f182b 56%,#41304d);
     }
-    .ribbonbend-face button{
+    .ribbonbend-face :is(button, music-key){
       display:flex;align-items:center;justify-content:center;gap:6px;
       border:1px solid #0d0814;
       cursor:pointer;
@@ -319,13 +326,13 @@ function face(state: Face) {
       font:bold 12px/1.2 Arial,sans-serif;
       text-shadow:0 1px #1c1228;
     }
-    .ribbonbend-face button[aria-pressed=true]{
+    .ribbonbend-face :is(button, music-key)[aria-pressed=true]{
       background:linear-gradient(180deg,#ffffff47,transparent 49%,#0001 51%,#0003),var(--ink);
       color:#201629;
       text-shadow:0 1px #ffffff59;
     }
     .ribbonbend-face .rb-arm{letter-spacing:.08em;text-transform:uppercase}
-    .ribbonbend-face button.rb-arm[aria-pressed=true]{
+    .ribbonbend-face :is(button, music-key).rb-arm[aria-pressed=true]{
       color:var(--ink);
       text-shadow:0 0 6px #0008;
       background:linear-gradient(#423348 0%,#261b33 50%,#1a1024);
@@ -339,9 +346,9 @@ function face(state: Face) {
       background:radial-gradient(circle at 34% 28%,#fff 9%,var(--ink) 42%,#6d435a);
       box-shadow:0 0 8px var(--ink);
     }
-    .ribbonbend-face button:hover{filter:brightness(1.15)}
-    .ribbonbend-face button:focus-visible{outline:2px solid #fff;outline-offset:1px}
-    .ribbonbend-face button:active{transform:translateY(1px)}
+    .ribbonbend-face :is(button, music-key):hover{filter:brightness(1.15)}
+    .ribbonbend-face :is(button:focus-visible, music-key[data-ring]){outline:2px solid #fff;outline-offset:1px}
+    .ribbonbend-face :is(button, music-key):is(:active, [data-down]){transform:translateY(1px)}
     .ribbonbend-face .rb-glass{
       background:
         linear-gradient(144deg,#b899c921 0 34%,#0000 34.6%),
@@ -361,7 +368,7 @@ function face(state: Face) {
     }
     .ribbonbend-face .rb-read{font:bold 14px monospace;letter-spacing:.07em;padding:1px 3px}
     .ribbonbend-face .rb-read output{text-shadow:0 0 5px color-mix(in srgb,var(--ink) 51%,transparent)}
-    .ribbonbend-face .rb-base button{flex:1}
+    .ribbonbend-face .rb-base :is(button, music-key){flex:1}
     .ribbonbend-face .rb-base svg{width:18px;height:14px}
     .ribbonbend-face .rb-base span{font:bold 11px monospace;text-align:center;padding-inline:4px}
     @container (width < 565px) {

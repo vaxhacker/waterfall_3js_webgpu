@@ -1,3 +1,4 @@
+import { keyButton } from '@waterfallmusic/sdk/choice'
 import { soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 import {
   between,
@@ -791,14 +792,14 @@ export const device: Device = {
      .frostmill .fm-top{display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:7px}
      .frostmill .fm-status{font:700 12px/1.35 monospace;letter-spacing:.06em;text-transform:uppercase;color:#384363}
      .frostmill .fm-title{font:900 italic 21px/1.1 Arial,sans-serif;letter-spacing:-.045em;text-transform:uppercase;color:#222c54;text-shadow:0 1px #fff}
-     .frostmill button{position:relative;font:700 13px/1.15 Arial,sans-serif;cursor:pointer;
+     .frostmill :is(button, music-key){position:relative;font:700 13px/1.15 Arial,sans-serif;cursor:pointer;
        color:#eef6ff;min-height:44px;padding:4px 9px;border:1px solid #1c2348;border-radius:6px;
        background:linear-gradient(#677692,#495678 46%,#354364 49%,#2a3356);
        box-shadow:inset 0 1px #daeaff80,inset 0 -2px #161932,0 2px 1px #21234355,0 3px #fff6}
-     .frostmill button:hover{border-color:#fff}
-     .frostmill button[aria-pressed=true]{color:#22162e;background:linear-gradient(#fff6de,#ffde97 45%,#ffac63 51%,#ffc57a);
+     .frostmill :is(button, music-key):hover{border-color:#fff}
+     .frostmill :is(button, music-key)[aria-pressed=true]{color:#22162e;background:linear-gradient(#fff6de,#ffde97 45%,#ffac63 51%,#ffc57a);
        box-shadow:inset 0 -2px #944628,0 2px 2px #463c63a6}
-     .frostmill :focus-visible{outline:3px solid #641173;outline-offset:1px}
+     .frostmill :is(:focus-visible, [data-ring]){outline:3px solid #641173;outline-offset:1px}
      .frostmill .fm-field{padding:6px;border:1px solid #172240;border-radius:8px;background:#161d3b;
        box-shadow:0 1px #e1efff,inset 0 3px 6px #04051c;overflow:hidden}
      .frostmill .fm-map{display:block;width:100%;height:clamp(165px,32cqi,260px);
@@ -808,9 +809,9 @@ export const device: Device = {
      .frostmill .fm-map:focus-visible{outline:2px solid #fff2ad}
      .frostmill .fm-field .fm-line{font:700 14px/1.25 monospace;color:#dcf4ff;padding:7px 4px 2px}
      .frostmill .fm-row{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}
-     .frostmill .fm-row button{display:grid;justify-items:center;gap:4px;font-size:17px;padding:8px 2px 5px}
-     .frostmill .fm-row button::before{content:"";height:4px;width:72%;max-width:40px;background:#171b32;border-radius:2px;box-shadow:0 1px #fff4}
-     .frostmill .fm-row button[aria-current=true]::before{background:#b8ffff;box-shadow:0 0 6px #68eaff,0 0 0 1px #0c5f89}
+     .frostmill .fm-row :is(button, music-key){display:grid;justify-items:center;gap:4px;font-size:17px;padding:8px 2px 5px}
+     .frostmill .fm-row :is(button, music-key)::before{content:"";height:4px;width:72%;max-width:40px;background:#171b32;border-radius:2px;box-shadow:0 1px #fff4}
+     .frostmill .fm-row :is(button, music-key)[aria-current=true]::before{background:#b8ffff;box-shadow:0 0 6px #68eaff,0 0 0 1px #0c5f89}
      .frostmill .fm-row small{font:700 11px/1.1 monospace}
      .frostmill .fm-value{color:#ffcf8e}
      .frostmill .fm-edit{background:#8f9cba70;border-radius:5px;display:grid;gap:7px;
@@ -830,9 +831,9 @@ export const device: Device = {
     <section class="frostmill" aria-label="Frost Mill grain editor">
       <div class="fm-top">
        <div><div class="fm-title">Ice field</div><div class="fm-status">${locked ? 'Frozen' : p.freeze ? 'Capture' : 'Rolling'} · ${p.freeze ? p.capture! + '%' : p.memory! + ' steps'}</div></div>
-       <button type="button" aria-pressed="${!!p.freeze}" @click=${() => change({ freeze: p.freeze ? 0 : 1 })}>Freeze</button>
-       <button type="button" aria-pressed="${!p.hold}" @click=${() => change({ hold: 0 })}>Cycle · ${p.count}</button>
-       ${html`<button type="button" aria-pressed="${p.hold === morphing}" @click=${() => change(p.hold === morphing ? { hold: 0 } : { hold: morphing, morph: active + 1 })}>Morph</button>`}
+       ${keyButton(html, { label: 'Freeze', pressed: !!p.freeze }, 'Freeze', () => change({ freeze: p.freeze ? 0 : 1 }))}
+       ${keyButton(html, { label: 'Cycle · ' + p.count, pressed: !p.hold }, html`Cycle · ${p.count}`, () => change({ hold: 0 }))}
+       ${keyButton(html, { label: 'Morph', pressed: p.hold === morphing }, 'Morph', () => change(p.hold === morphing ? { hold: 0 } : { hold: morphing, morph: active + 1 }))}
       </div>
       <div class="fm-field">
       <svg class="fm-map" viewBox="0 0 360 140" preserveAspectRatio="none" role="slider" tabindex="0"
@@ -857,7 +858,18 @@ export const device: Device = {
       <div class="fm-line"><span class="fm-value">${keyed ? 'MIDI ' : ''}${letter} · ${history}</span><span>${tall(s)} ${delayed ? '%' : 'ms'} grain</span></div>
       </div>
       <div class="fm-row">
-       ${bank.map((r, i) => html`<button type="button" aria-label="Hold region ${letters[i]}, ${r.dwell} sixteenths" aria-pressed="${p.hold === i + 1}" aria-current="${active === i}" @click=${() => change({ hold: p.hold === i + 1 ? 0 : i + 1 })}>${letters[i]}<small>${i < p.count! ? r.dwell + '/16' : 'solo'}</small></button>`)}
+       ${bank.map((r, i) =>
+         keyButton(
+           html,
+           {
+             label: `Hold region ${letters[i]}, ${r.dwell} sixteenths`,
+             pressed: p.hold === i + 1,
+             current: active === i,
+           },
+           html`${letters[i]}<small>${i < p.count! ? r.dwell + '/16' : 'solo'}</small>`,
+           () => change({ hold: p.hold === i + 1 ? 0 : i + 1 }),
+         ),
+       )}
       </div>
       <div class="fm-edit" role="group" aria-label="Region ${letter}">
         ${knobs.map(([key, label]) => adjust(key, label))}${whole.map(shared)}

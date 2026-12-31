@@ -1,3 +1,4 @@
+import { keyButton } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { ref } from 'lit/directives/ref.js'
@@ -72,20 +73,25 @@ function foundry({ patch: p, tick, change, barSteps }: Face) {
       gap:2px;align-items:center;padding:5px;background:repeating-linear-gradient(0deg,#0001 0 2px,transparent 2px 4px),
       radial-gradient(ellipse at bottom,#a44421 0%,#472b26 42%,#271d20 88%);border-bottom:2px solid #0a090a">
     <div style="display:grid;gap:6px">
-      ${['Low pass', 'Band pass'].map(
-        (name, i) => html`<button type="button" aria-pressed=${p.mode === i}
-        style=${
-          keycap +
-          ';display:flex;gap:3px;align-items:center;justify-content:center;' +
-          (p.mode === i
-            ? 'background:linear-gradient(#ffe393,#f59237);color:#32160e;border-color:#ffe1a5'
-            : '')
-        }
-        @click=${() => change({ mode: i })}>
-        <svg aria-hidden="true" viewBox="0 0 24 20" style="width:clamp(12px,4cqi,26px);flex:none">
+      ${['Low pass', 'Band pass'].map((name, i) =>
+        keyButton(
+          html,
+          {
+            label: name,
+            pressed: p.mode === i,
+            style:
+              keycap +
+              ';display:flex;gap:3px;align-items:center;justify-content:center;' +
+              (p.mode === i
+                ? 'background:linear-gradient(#ffe393,#f59237);color:#32160e;border-color:#ffe1a5'
+                : ''),
+          },
+          html`<svg aria-hidden="true" viewBox="0 0 24 20" style="width:clamp(12px,4cqi,26px);flex:none">
           <path d=${i ? 'M1 18Q6 18 10 5Q12 -1 14 5Q17 18 23 18' : 'M1 5H9Q12 -1 15 6L23 18'}
             stroke="currentColor" stroke-width="2.6" fill="none"/>
-        </svg>${name}</button>`,
+        </svg>${name}`,
+          () => change({ mode: i }),
+        ),
       )}
     </div>
     <div style="height:clamp(82px,23cqi,132px);min-width:0">
@@ -102,10 +108,17 @@ function foundry({ patch: p, tick, change, barSteps }: Face) {
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
         ${[-1, 1].map(delta => {
           const label = 'Shift both tracks ' + (delta < 0 ? 'left' : 'right')
-          return html`<button type="button" aria-label=${label} ?disabled=${p.length === 1}
-            title=${p.length === 1 ? 'Shifting needs at least two steps' : label}
-            style=${keycap + ';font-size:20px;opacity:' + (p.length === 1 ? 0.5 : 1)}
-            @click=${() => change(shift(p, delta))}>${delta < 0 ? '←' : '→'}</button>`
+          return keyButton(
+            html,
+            {
+              label,
+              hint: p.length === 1 ? 'Shifting needs at least two steps' : label,
+              disabled: p.length === 1,
+              style: keycap + ';font-size:20px;opacity:' + (p.length === 1 ? 0.5 : 1),
+            },
+            delta < 0 ? '←' : '→',
+            () => change(shift(p, delta)),
+          )
         })}
       </div>
     </div>

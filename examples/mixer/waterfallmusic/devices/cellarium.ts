@@ -1,4 +1,4 @@
-import { choiceMenu } from '@waterfallmusic/sdk/choice'
+import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { inputNotes, noteLimit, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
@@ -1062,11 +1062,19 @@ function bank(state: Face, key: Bank, hits: number[]) {
   const toggle = param + 'Mod'
   return html`<div class="cm-bank">
     <div class="cm-caption"><strong>${heading}</strong><span>${title} · ${unit}</span>
-      <button type="button" aria-label=${heading + ' ' + title + ' sine modulation'} aria-pressed=${!!p[toggle]}
-        @click=${() => change({ [toggle]: 1 - p[toggle]! })}>∿ LFO</button></div>
-    <div class="cm-tabs">${pages.map(
-      ([name, label], i) => html`<button type="button" aria-pressed=${page === i}
-      aria-label=${heading + ' ' + label + ' page'} @click=${() => change({ [key + 'Page']: i })}>${label}<i ?data-lit=${!!p[name + 'Mod']}></i></button>`,
+      ${keyButton(
+        html,
+        { label: heading + ' ' + title + ' sine modulation', pressed: !!p[toggle] },
+        '∿ LFO',
+        () => change({ [toggle]: 1 - p[toggle]! }),
+      )}</div>
+    <div class="cm-tabs">${pages.map(([name, label], i) =>
+      keyButton(
+        html,
+        { label: heading + ' ' + label + ' page', pressed: page === i },
+        html`${label}<i ?data-lit=${!!p[name + 'Mod']}></i>`,
+        () => change({ [key + 'Page']: i }),
+      ),
     )}</div>
     <div class="cm-bars" @pointerdown=${(e: PointerEvent) => drawValues(e, state, selected)}>
     ${lanes.map(i => {
@@ -1081,8 +1089,12 @@ function bank(state: Face, key: Bank, hits: number[]) {
     <div class="cm-mutes">${lanes.map(i => {
       const name = key + 'Mute' + i
       const label = 'Mute ' + heading + ' ' + (i + 1)
-      return html`<button type="button" aria-label=${label} title=${label} aria-pressed=${!!p[name]}
-        style=${'--hue:' + colors[i]} @click=${() => change({ [name]: 1 - p[name]! })}><i ?data-lit=${!!hits[i] && !p[name]}></i>${i + 1}</button>`
+      return keyButton(
+        html,
+        { label, hint: label, pressed: !!p[name], style: '--hue:' + colors[i] },
+        html`<i ?data-lit=${!!hits[i] && !p[name]}></i>${i + 1}`,
+        () => change({ [name]: 1 - p[name]! }),
+      )
     })}</div>
     <div class="cm-lfo">${choose(state, key + 'Speed', 'Rate')}
       ${p[key + 'Speed'] ? fader(state, key + 'Spread', 'Spread') : fader(state, key + 'Rate', 'Steps')}
@@ -1159,16 +1171,16 @@ function face(state: Face) {
     box-shadow:inset 0 2px 1px #bedcff80,inset 0 -2px 2px #07101e,0 4px 8px #0006;
   }
   .cellarium *{min-width:0;box-sizing:border-box}
-  .cellarium button,.cellarium :is(select, music-dropdown){
+  .cellarium :is(button, music-key),.cellarium :is(select, music-dropdown){
     min-height:32px;padding:4px 3px;font:700 12px/1.1 Arial,sans-serif;letter-spacing:.012em;
     border:1px solid #020812;border-radius:4px;color:#ecf8ff;text-shadow:0 1px 1px #0009;
     background:linear-gradient(#637b96,#364c67 46%,#213750 52%,#2c3c59);
     box-shadow:0 1px 1px #030d19,inset 0 1px #b0dafe8c,inset 0 -2px #0d1b2c66;
   }
   .cellarium :is(select, music-dropdown){--drop-focus:#ffe27a;background:#08142a;color:var(--ion);width:100%;font:700 12px monospace}
-  .cellarium :is(button,select, music-dropdown):hover{border-color:var(--ion)}
-  .cellarium :focus-visible{outline:2px solid #ffe27a;outline-offset:1px;z-index:1}
-  .cellarium button[aria-pressed=true],.cellarium button:active{
+  .cellarium :is(button, music-key, select, music-dropdown):hover{border-color:var(--ion)}
+  .cellarium :is(:focus-visible, [data-ring]){outline:2px solid #ffe27a;outline-offset:1px;z-index:1}
+  .cellarium :is(button, music-key)[aria-pressed=true],.cellarium :is(button, music-key):is(:active, [data-down]){
     color:#001630;text-shadow:none;background:linear-gradient(#eafbff,#7aeeff 45%,#51c4f9 51%,#86f8ff);
     box-shadow:0 0 6px #3bdafa70,inset 0 -2px #1299c3,inset 0 1px white
   }
@@ -1212,9 +1224,9 @@ function face(state: Face) {
   .cellarium .cm-map{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(64px,.92fr) minmax(61px,.9fr);gap:var(--gap);align-items:center}
   .cellarium .cm-banks{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
   .cellarium .cm-bank{display:grid;gap:6px}
-  .cellarium .cm-bank .cm-caption button{padding-inline:9px}
+  .cellarium .cm-bank .cm-caption :is(button, music-key){padding-inline:9px}
   .cellarium .cm-tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:3px}
-  .cellarium .cm-tabs button{position:relative;padding-bottom:7px}
+  .cellarium .cm-tabs :is(button, music-key){position:relative;padding-bottom:7px}
   .cellarium .cm-tabs i{position:absolute;bottom:3px;left:37%;width:26%;height:3px;background:#03132670;border-radius:2px}
   .cellarium .cm-tabs i[data-lit]{background:#ffe589;box-shadow:0 0 3px #ffbc49}
   .cellarium .cm-bars,.cellarium .cm-mutes{display:grid;grid-template-columns:repeat(8,1fr);gap:3px}
@@ -1227,10 +1239,10 @@ function face(state: Face) {
     background:repeating-linear-gradient(0deg,transparent 0 4px,#0011288c 4px 5px),linear-gradient(var(--hue),color-mix(in srgb,var(--hue) 55%,#081c47));
     box-shadow:0 -1px 6px color-mix(in srgb,var(--hue) 60%, transparent)}
   .cellarium .cm-bar::after{content:attr(data-value);position:absolute;top:3px;padding:1px 0;border-radius:2px;background:#07122acc;color:white;text-align:center;font:700 11px/1.24 monospace;width:95%}
-  .cellarium .cm-mutes button{display:flex;align-items:center;justify-content:center;gap:3px;font:700 12px monospace;padding-inline:0;border-bottom:2px solid var(--hue)}
+  .cellarium .cm-mutes :is(button, music-key){display:flex;align-items:center;justify-content:center;gap:3px;font:700 12px monospace;padding-inline:0;border-bottom:2px solid var(--hue)}
   .cellarium .cm-mutes i{width:5px;height:9px;background:#061429;border-radius:1px}
   .cellarium .cm-mutes i[data-lit]{background:var(--hue);box-shadow:0 0 6px var(--hue)}
-  .cellarium .cm-mutes button[aria-pressed=true],.cellarium .cm-map button[aria-pressed=true]{
+  .cellarium .cm-mutes :is(button, music-key)[aria-pressed=true],.cellarium .cm-map :is(button, music-key)[aria-pressed=true]{
     background:linear-gradient(#ffbf9d,#ef6a65 60%,#ff9483);border-color:#671919;color:#3f0616;box-shadow:inset 0 1px #fff6,0 0 5px #ff6d5866}
   .cellarium .cm-lfo{display:grid;align-items:center;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
   @container (width < 805px){
@@ -1251,7 +1263,7 @@ function face(state: Face) {
     .cellarium .cm-tabs{grid-template-columns:repeat(3,1fr)}
     .cellarium .cm-lfo{gap:5px}
     .cellarium .cm-lfo span{display:grid;justify-content:center;text-align:center}
-    .cellarium .cm-mutes button{min-height:36px}
+    .cellarium .cm-mutes :is(button, music-key){min-height:36px}
   }
   </style>
   <section class="cellarium" aria-label="Cellarium percussion">
@@ -1259,8 +1271,8 @@ function face(state: Face) {
       <div class="cm-panel">
         ${matrix(state, editor, true)}
         <div class="cm-buttons">
-          <button type="button" @click=${() => change(store(draw(editor.size, []), 'seed'))}>Clear</button>
-          <button type="button" @click=${throwSeed}>New seed</button>
+          ${keyButton(html, { label: 'Clear' }, 'Clear', () => change(store(draw(editor.size, []), 'seed')))}
+          ${keyButton(html, { label: 'New seed' }, 'New seed', throwSeed)}
         </div>
       </div>
       <div class="cm-sync">
@@ -1273,14 +1285,14 @@ function face(state: Face) {
         ${choose(state, 'copy', 'Copy')}${choose(state, 'step', 'Step')}
         ${fader(state, 'length', 'Cycle')}${fader(state, 'offset', 'Offset')}
         ${choose(state, soundRun.key, 'Repeats')}${choose(state, 'edge', 'Edge')}
-        <button type="button" @click=${copy}>Load</button>
-        <button type="button" @click=${capture}>Capture</button>
+        ${keyButton(html, { label: 'Load' }, 'Load', copy)}
+        ${keyButton(html, { label: 'Capture' }, 'Capture', capture)}
       </div>
       <div class="cm-panel">
         ${matrix(state, grid, false)}
         <div class="cm-buttons">
-          <button type="button" @click=${play} aria-pressed=${!!p.run}>Run</button>
-          <button type="button" @click=${next}>Next</button>
+          ${keyButton(html, { label: 'Run', pressed: !!p.run }, 'Run', play)}
+          ${keyButton(html, { label: 'Next' }, 'Next', next)}
         </div>
       </div>
     </div>
@@ -1288,8 +1300,8 @@ function face(state: Face) {
       ${fader(state, 'seedSize', 'Grid')}${fader(state, 'wrapX', 'Wrap X')}${fader(state, 'wrapY', 'Wrap Y')}
       ${fader(state, 'rotate', 'Voice shift')}${choose(state, 'strike', 'Hits')}${fader(state, 'sens', 'Sensitivity')}
       ${choose(state, 'drums', 'Drums')}
-      <button type="button" @click=${() => change(kit(((p.soundDice! + 721) % 65535) + 1))}>New kit</button>
-      <button type="button" aria-pressed=${!!p.mute} @click=${() => change({ mute: 1 - p.mute! })}>Mute</button>
+      ${keyButton(html, { label: 'New kit' }, 'New kit', () => change(kit(((p.soundDice! + 721) % 65535) + 1)))}
+      ${keyButton(html, { label: 'Mute', pressed: !!p.mute }, 'Mute', () => change({ mute: 1 - p.mute! }))}
     </div>
     <div class="cm-banks">${bank(state, 'tone', hits)}${bank(state, 'echo', hits)}</div>
   </section>`

@@ -40,6 +40,7 @@ const layouts: Record<string, Surface> = {
   ...s11,
   ...s12,
 }
+import { keyButton } from '@waterfallmusic/sdk/choice'
 import { html, type TemplateResult } from 'lit'
 import { waterfallMark } from '@waterfallsim/studio/ui/waterfall-mark'
 import type { DeviceDefinition, DeviceDial, DevicePatch } from '@waterfallmusic/sdk/constellation/parameters'
@@ -102,8 +103,12 @@ export function instrumentSurface(s: SurfaceState) {
     brand: html`<span class="imprint">${waterfallMark}</span>`,
     power: s.titled
       ? inTitlebar
-      : html`<span class="topline"><button class="power" type="button" aria-pressed=${s.on}
-      aria-label=${spec.title + ' power'} @click=${s.toggle}><svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 2v8M5 5a7 7 0 1 0 10 0"/></svg>${s.on ? 'On' : 'Off'}</button></span>`,
+      : html`<span class="topline">${keyButton(
+          html,
+          { label: spec.title + ' power', class: 'power', pressed: s.on },
+          html`<svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 2v8M5 5a7 7 0 1 0 10 0"/></svg>${s.on ? 'On' : 'Off'}`,
+          s.toggle,
+        )}</span>`,
     notice: s.alert ? html`<small role="status" class="warning">${s.alert}</small>` : null,
     programs: s.titled ? inTitlebar : s.programs,
     art: html`<div class="scope">${s.art}</div>`,

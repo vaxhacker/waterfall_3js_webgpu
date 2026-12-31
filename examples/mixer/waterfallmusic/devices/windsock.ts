@@ -1,4 +1,4 @@
-import { choiceMenu } from '@waterfallmusic/sdk/choice'
+import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
 import type { Control, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import {
   controlLimit,
@@ -424,14 +424,14 @@ function face(f: Face) {
         background:linear-gradient(112deg,#2e393c,#4c5150 30%,#343a3d 65%,#202a2e);
         box-shadow:inset 0 2px #b7b9ad9c,inset 0 -4px #1b2426,0 4px 6px #1007137d}
       .windsock * {box-sizing:border-box;min-width:0}
-      .windsock :focus-visible {outline:3px solid #7beaff;outline-offset:1px}
-      .windsock button,.windsock :is(select, music-dropdown) {--drop-focus:#7beaff;border-radius:4px;min-height:36px;font:700 12px/1.25 Arial,sans-serif;
+      .windsock :is(:focus-visible, [data-ring]) {outline:3px solid #7beaff;outline-offset:1px}
+      .windsock :is(button, music-key),.windsock :is(select, music-dropdown) {--drop-focus:#7beaff;border-radius:4px;min-height:36px;font:700 12px/1.25 Arial,sans-serif;
         border:1px solid #121718;color:#fff4de;background:linear-gradient(#444743,#292c2c 64%,#222528);
         box-shadow:inset 0 1px #ffffff60,inset 0 -2px #16191d,0 1px #b8c8c778;padding:6px}
-      .windsock button[aria-pressed=true] {color:#391b0a;border-color:#3b2816;
+      .windsock :is(button, music-key)[aria-pressed=true] {color:#391b0a;border-color:#3b2816;
         background:linear-gradient(#ffdda1,#ffa339 48%,#d47222);
         box-shadow:inset 0 1px #ffec9c,inset 0 -3px #a54d1e,0 1px #ffe8aa74}
-      .windsock button:hover,.windsock :is(select, music-dropdown):hover {border-color:#ffc26f}
+      .windsock :is(button, music-key):hover,.windsock :is(select, music-dropdown):hover {border-color:#ffc26f}
       .windsock .ws-plate {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.8fr);
         border:1px solid #101619;border-radius:6px;overflow:hidden;
         background:linear-gradient(165deg,#fff0c8,#d0b584);box-shadow:0 1px #cec9b7}
@@ -452,13 +452,13 @@ function face(f: Face) {
         border-radius:3px;padding:2px 5px;font:700 18px monospace}
       .windsock .ws-layout {display:grid;grid-template-columns:minmax(125px,.78fr) minmax(0,3fr);gap:9px;margin:10px 0}
       .windsock .ws-lines {display:grid;gap:5px;grid-template-columns:1fr}
-      .windsock .ws-lines button {display:grid;grid-template-columns:23px 1fr;
+      .windsock .ws-lines :is(button, music-key) {display:grid;align-content:normal;grid-template-columns:23px 1fr;
         gap:2px 6px;align-items:center;text-align:left;padding:5px 7px;min-height:47px}
       .windsock .ws-lines b {display:grid;grid-row:1/3;place-items:center;align-self:stretch;
         font:700 15px monospace;background:#191b1b66;border-radius:3px}
       .windsock .ws-lines span {font:700 11px monospace;color:#ffc280;overflow-wrap:anywhere}
-      .windsock .ws-lines button[aria-pressed=true] b {color:#ffde98;background:#322422;box-shadow:inset 0 2px #22191b}
-      .windsock .ws-lines button[aria-pressed=true] span {color:#452618}
+      .windsock .ws-lines :is(button, music-key)[aria-pressed=true] b {color:#ffde98;background:#322422;box-shadow:inset 0 2px #22191b}
+      .windsock .ws-lines :is(button, music-key)[aria-pressed=true] span {color:#452618}
       .windsock .ws-screen {display:grid;grid-template-rows:auto minmax(0,1fr) auto;border-radius:7px;
         background:radial-gradient(ellipse at center,#402c1f,#1b1815 86%);border:4px solid #16191a;
         box-shadow:0 1px 1px #a7acaab3,0 -1px 2px #141412,inset 0 0 17px #130d0b;overflow:hidden}
@@ -478,9 +478,9 @@ function face(f: Face) {
       @container (width<555px) {
         .windsock .ws-layout {grid-template-columns:1fr}
         .windsock .ws-lines {grid-template-columns:repeat(6,minmax(0,1fr))}
-        .windsock .ws-lines button {grid-column:span 2;padding:4px;display:flex;
+        .windsock .ws-lines :is(button, music-key) {grid-column:span 2;padding:4px;display:flex;
           flex-direction:column;justify-content:center;text-align:center;gap:2px}
-        .windsock .ws-lines button:nth-child(n+4) {grid-column:span 3}
+        .windsock .ws-lines :is(button, music-key):nth-child(n+4) {grid-column:span 3}
         .windsock .ws-lines b {display:none}
         .windsock .ws-edit {grid-template-columns:repeat(2,minmax(0,1fr))}
         .windsock .ws-sign strong {width:100%;text-align:center;font-size:15px}
@@ -492,7 +492,7 @@ function face(f: Face) {
         .windsock .ws-sign {padding:5px;gap:4px}
         .windsock .ws-read {font-size:10px}
         .windsock .ws-bottom b {order:3;width:100%;text-align:center}
-        .windsock .ws-lines button {font-size:11px}
+        .windsock .ws-lines :is(button, music-key) {font-size:11px}
       }
     </style>
     <div class="ws-plate">
@@ -524,10 +524,12 @@ function face(f: Face) {
     <div class="ws-layout">
       <div class="ws-lines">${flags.map(i => {
         const cc = p['target' + i]! - 1
-        return html`<button type="button" aria-label=${'Inspect line ' + i + ' ' + inputs[p['input' + i]!]}
-          aria-pressed=${selected === i} @click=${() => change({ view: i - 1 })}>
-          <b>${i}</b>${inputs[p['input' + i]!]}<span>${cc < 0 ? 'Unmapped' : 'CC ' + cc + ' · ' + (latest.get(cc) ?? '–')}</span>
-        </button>`
+        return keyButton(
+          html,
+          { label: 'Inspect line ' + i + ' ' + inputs[p['input' + i]!], pressed: selected === i },
+          html`<b>${i}</b>${inputs[p['input' + i]!]}<span>${cc < 0 ? 'Unmapped' : 'CC ' + cc + ' · ' + (latest.get(cc) ?? '–')}</span>`,
+          () => change({ view: i - 1 }),
+        )
       })}</div>
       <div class="ws-screen">
         <div class="ws-captions">OUTPUT 127<span>${p.knee ? 'KNEE ' + p.pivot + ' / ' + p.lift : 'TWO POINTS'}</span></div>
@@ -563,10 +565,13 @@ function face(f: Face) {
       </div>
     </div>
     <div class="ws-bottom">
-      <button type="button" ?disabled=${!p.knee} aria-pressed=${!!p.linked}
-        @click=${() => change({ linked: 1 - p.linked!, outCurve: p.linked ? -p.inCurve! : p.outCurve! })}>Inverse B</button>
+      ${keyButton(html, { label: 'Inverse B', disabled: !p.knee, pressed: !!p.linked }, 'Inverse B', () =>
+        change({ linked: 1 - p.linked!, outCurve: p.linked ? -p.inCurve! : p.outCurve! }),
+      )}
       <b>LINE ${selected} · ${inputs[p['input' + selected]!]}</b>
-      <button type="button" @click=${() => change({ inCurve: 0, outCurve: 0, knee: 0 })}>Straighten</button>
+      ${keyButton(html, { label: 'Straighten' }, 'Straighten', () =>
+        change({ inCurve: 0, outCurve: 0, knee: 0 }),
+      )}
     </div>
     <div class="ws-edit">${control('input', 'Source')}${control('target', 'Destination')}${control('mode', 'Travel')}${control('amount', 'Amount')}</div>
   </section>`
