@@ -56,12 +56,15 @@ export function detachStudio(project: MusicProject, bus: Bus): () => void {
   const free = project.instruments.legacy && bus !== 'Wf33' && sourceOn(before, strip)
   project.receive(bus, 0)
   const off = free ? sourcePower(before, strip, false, project) : {}
-  if (free) project.tune(off)
+  if (free) project.tune(off, { keepClock: true })
   const gone = project.settings
   return () => {
     if (project.channel(bus)) return
     project.receive(bus, channel)
-    if (free) project.tune(returning(before, gone, project.settings, Object.keys(off) as (keyof Settings)[]))
+    if (free) {
+      const keys = Object.keys(off) as (keyof Settings)[]
+      project.tune(returning(before, gone, project.settings, keys), { keepClock: true })
+    }
   }
 }
 function returning(before: Settings, gone: Settings, now: Settings, keys: readonly (keyof Settings)[]) {
