@@ -244,8 +244,9 @@ export async function toolbarChecks(page) {
   // Shift+Space goes on from where playback last stopped, wherever the cursor is.
   await page.evaluate(()=>{ window.waterfallMusic.transport.stopPoint = 4 })
   await page.keyboard.press('Shift+Space')
-  await page.waitForFunction(()=>window.waterfallMusic.transport.playing)
-  assert.ok(await page.evaluate(()=>window.waterfallMusic.transport.place) < 9)
+  const begun = await page.waitForFunction(()=>{ const t = window.waterfallMusic.transport; return t.playing && [t.place] })
+  const [from] = await begun.jsonValue()
+  assert.ok(from >= 4 && from < 9,'Playback went on from step ' + from)
   await page.keyboard.press('Shift+Space')
   await page.waitForFunction(()=>!window.waterfallMusic.transport.playing)
   await page.evaluate(()=>window.waterfallMusic.transport.seek(0.5))

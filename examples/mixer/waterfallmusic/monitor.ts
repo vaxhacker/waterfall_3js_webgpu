@@ -384,7 +384,8 @@ export class MusicToolbar extends ClockPanel {
  input[type=number][min="400"]{width:78px}
  input[type=range]{accent-color:var(--aqua);min-width:0;width:100%;height:36px;margin:0}
  .way{grid-area:seek;position:relative;min-width:0}
- .way i{position:absolute;bottom:3px;height:3px;border-radius:2px;background:#ffd784;pointer-events:none}
+ /* The middle of the slider's knob stops half a knob, 8 px, before either end. */
+ .way i{position:absolute;bottom:3px;left:calc(8px + (100% - 16px)*var(--from));width:calc((100% - 16px)*var(--part));height:3px;border-radius:2px;background:#ffd784;pointer-events:none}
  .volume{grid-area:volume;display:grid;grid-template-columns:auto minmax(0,1fr) 34px;gap:0 7px;align-items:center;text-align:left}
  .volume input[type=range]{height:24px}
  .volume b{font:600 12px monospace;text-align:right}
@@ -396,7 +397,8 @@ export class MusicToolbar extends ClockPanel {
  @container(max-width:850px){
    .fields{gap:5px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end}
    .fields :is(music-tap,music-metronome){display:flex}
-   .fields .pair{grid-column:span 2}
+   /* Two numbers side by side need two columns to stay readable at 320 px. */
+   .fields :is(music-signature,.pair){grid-column:span 2}
    section{grid-template-areas:"keys read volume" "seek seek export" "fields fields fields";grid-template-columns:auto auto minmax(0,1fr)}
    .fields label{display:grid;gap:2px;text-align:center;grid-template-columns:minmax(0,1fr)}
    input[type=number],input[type=number][min="400"]{width:100%;min-width:0}
@@ -490,7 +492,7 @@ export class MusicToolbar extends ClockPanel {
      t.seek(v.valueAsNumber)
    }}>${
      t.chosenRange
-       ? html`<i aria-hidden="true" style=${`left:${(100 * range.start) / t.songSteps}%;width:${(100 * range.length) / t.songSteps}%`}></i>`
+       ? html`<i aria-hidden="true" style=${`--from:${range.start / t.songSteps};--part:${range.length / t.songSteps}`}></i>`
        : null
    }</div>
    <div class="fields">

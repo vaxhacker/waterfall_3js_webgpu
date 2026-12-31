@@ -84,7 +84,7 @@ export class MusicSignature extends ClockPanel {
   static override styles = [
     fieldStyles,
     css`
-      input { width: 44px; text-align: center; appearance: textfield; }
+      input { width: 44px; min-width: 32px; text-align: center; appearance: textfield; }
       input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
       select { min-width: 44px; }
     `,
