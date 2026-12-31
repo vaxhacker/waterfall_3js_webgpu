@@ -47,6 +47,8 @@ export interface PanelTransport {
   tempo?: number
   /** The host may report a muted or unavailable signal path. */
   alert?: string
+  /** The host supplies power and program controls. */
+  titled?: boolean
   editor?: boolean
 }
 
@@ -159,6 +161,7 @@ const panel = directive(
         outlets,
         dials: mod ? spec.dials.filter(dial => dial.key !== 'noteSource') : spec.dials,
         on: slot.on,
+        titled: !!transport.titled,
         change: tune,
         alert: slot.on && !slot.level ? 'Level zero' : (transport.alert ?? ''),
         toggle: () => this.edit({ on: !slot.on }),

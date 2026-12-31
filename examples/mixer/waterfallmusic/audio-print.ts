@@ -8,8 +8,8 @@ import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { download, wave } from '@waterfallmusic/sdk/wave'
 import type { MusicMixer } from '@waterfallmusic/sdk/controllers'
 import { renderTap, type MusicTransport } from '@waterfallmusic/sdk/transport'
-import { stripHeading, stripTitles } from '@waterfallmusic/sdk/channel-title'
-import { audioLevel, audioRows, listeners } from '@waterfallmusic/sdk/midi-routing'
+import { players, stripHeading, stripTitles } from '@waterfallmusic/sdk/channel-title'
+import { audioLevel, audioRows } from '@waterfallmusic/sdk/midi-routing'
 import type { RouteChoice, RouteRow } from '@waterfallmusic/sdk/route-menu'
 import '@waterfallmusic/sdk/route-menu'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -104,7 +104,7 @@ export function audioStripActions(project: MusicProject, bus: Bus) {
     ${project.tracks.midi
       .filter(n => project.audioTo(n) === bus)
       .map(n => {
-        const devices = listeners(project, n)
+        const devices = players(project, n).flatMap(d => (d.bypassed ? [] : [d.title]))
         return devices.length
           ? disconnect(
               project.sequence.channelLabel(n).replace(/^CH /, 'MIDI ') + ' · ' + devices.join(' + '),

@@ -29,9 +29,9 @@ const velocity =
     return value === undefined ? undefined : [value / 127]
   }
 
-/** The instruments that sound. A bypassed one stays on its track and is left out. */
+/** The instruments hearing notes. Patterns and bypassed receivers leave the MIDI send open. */
 export function listeners(project: MusicProject, n: number, chain = project.sequence.chain(n)) {
-  return players(project, n, chain).flatMap(({ title, bypassed }) => (bypassed ? [] : [title]))
+  return players(project, n, chain, true).flatMap(({ title, bypassed }) => (bypassed ? [] : [title]))
 }
 
 export function audioLabel(project: MusicProject, n: number) {

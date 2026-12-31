@@ -665,7 +665,8 @@ export async function renderSong(
   )
   const { sequence, receiver } = song
   const data = project.describe()
-  song.constellation = structuredClone(project.constellation)
+  song.constellation = data.constellation
+  song.placements.restore(data.devices)
   // The clip deck stays on the live project. Freeze its monitor choices
   // once for both the mixer and the rack's feedback checks.
   const feeds = project.activeStripFeeds()

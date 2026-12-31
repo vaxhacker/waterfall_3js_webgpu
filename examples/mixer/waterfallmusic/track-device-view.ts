@@ -149,6 +149,7 @@ const views: Record<string, View> = {
     }}>${constellationPanel(id as Id, {
       settings: { ...project.settings, constellation: project.constellation },
       output: deviceOutput(project, device.channel),
+      titled: true,
       editor: true,
       running: transport.playing,
       readTick: () => project.sequence.generatorPosition(transport.position),
@@ -230,6 +231,7 @@ export function previewDevice(
   }
   if (bank === 'constellation')
     return html`${constellationPanel(id as Id, {
+      titled: true,
       settings: { ...project.settings, constellation: project.constellation },
     })}`
   if (bank === 'generator')
