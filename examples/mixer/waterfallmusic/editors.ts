@@ -68,7 +68,7 @@ const styles = [
   .row label{flex:1 1 72px;text-align:center}
   .row .add{align-self:end}
   .row input{color:#ffe0b6}
-  .warning{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .tools .warning{flex-basis:100%;color:var(--amber);overflow-wrap:anywhere}
   @container(max-width:800px){
     .tools .copy{margin:0}
     .row label{flex-basis:64px}
@@ -267,6 +267,9 @@ export class MidiSteps extends SequencePanel {
     ) => html`<label title=${tip}>${name}${number(name, value, min, max, tip, save)}</label>`
     const generator = song.generator(t)
     const cursor = cursorFor(this.project, t)
+    // A native number draft belongs to the edited slot, even when its
+    // saved value is identical in the pattern that starts playing.
+    const patternKey = cursor.owner + '/' + t + '/' + slot
     const i = Math.min(cursor.step, song.length)
     const selected = row[i - 1]!
     const focus = (index: number) => {
@@ -280,6 +283,7 @@ export class MidiSteps extends SequencePanel {
     const add = html`<button class="add" title=${'Step ' + i + ' · MIDI note ' + (selected.note + pattern.baseNote - 60 + route.transpose)} @click=${() => set(i, { velocity: selected.velocity ? 0 : 100 })}>${selected.velocity ? 'Rest' : 'Add note'}</button>`
     // The chain opens on the notes. What acts on whole patterns follows them.
     const patterns = html`<div class="tools">
+ ${this.warning ? html`<div class="warning" role="alert">${this.warning}</div>` : null}
  <b class="status">ACTIVE ${pad(playing)} · EDIT ${pad(slot)} <output aria-label="Current bar"></output></b>
  <button aria-pressed=${follow} title="Follow the playing pattern"
    @click=${() => holdPattern(song, t, follow ? playing : undefined)}>Follow</button>
@@ -313,7 +317,7 @@ export class MidiSteps extends SequencePanel {
     const notes = html`<section class="velocity" aria-label="Step velocity and selection" style=${'--steps:' + song.length}>
  <div class="grid" ?data-pair=${song.length > 8 && song.length <= 16}><strong>VEL</strong>
  ${keyed(
-   cursor.owner + '/' + t + '/' + slot + '/' + song.length,
+   patternKey + '/' + song.length,
    html`<step-values wrap label="Velocity" .length=${song.length} .values=${values} .selected=${i - 1}
  @step-select=${(e: CustomEvent<number>) => focus(e.detail)}
  @step-edit=${(e: CustomEvent<StepEdit>) => {
@@ -328,7 +332,7 @@ export class MidiSteps extends SequencePanel {
  }}></step-values>`,
  )}
  <strong>STEP</strong><div class="steps">${row.map((s, j) => html`<button aria-label=${'Step ' + (j + 1)} aria-pressed=${i === j + 1} ?data-hit=${s.velocity} ?data-second=${j >= 8} @click=${() => focus(j)}>${j + 1}</button>`)}</div>
- <div class="parameters">
+ ${keyed(patternKey, html`<div class="parameters">
  ${rows.map(([label, key, min, max, initial, tip]) => {
    const offset = key === 'note' ? 60 : 0
    const beat = beatSteps(song.signature.unit)
@@ -344,7 +348,7 @@ export class MidiSteps extends SequencePanel {
      @focusin=${() => focus(j)}>${number(label + ' step ' + (j + 1), value, min, max, tip, v => song.setStep(t, j + 1, { [key]: v + offset }, slot))}</span>`
    })}`
  })}
- ${compact ? add : nothing}</div>
+ ${compact ? add : nothing}</div>`)}
  </div></section>`
     return html`<px24-studio ?data-compact=${compact} model="PX-24XXL" .subtitle=${channelHeading(this.project, channel)} externalTransport .editVisit=${cursor} .running=${this.transport.playing && song.enabled(t)}
  .readTime=${this.readTime} .readTick=${this.readTick}
@@ -356,13 +360,12 @@ export class MidiSteps extends SequencePanel {
    else this.project.tune(e.detail)
  }}>
  <article slot="performance" ?data-compact=${compact}>
- ${this.warning ? html`<div class="warning" role="alert">${this.warning}</div>` : null}
  ${generator.active && !generator.layer ? html`<b>Generator active</b>` : null}
  ${compact ? [notes, patterns] : [patterns, notes]}
  <div class="row">
  ${field('Length', song.length, 1, 24, 'Steps per bar', n => song.clock(song.tempo, n))}
- ${field('Base note', pattern.baseNote, 0, 127, 'MIDI note at pitch zero', baseNote => song.setNotePattern(t, slot, { baseNote }))}
- ${field('Dur. ms', pattern.durationMs, 0, 9999, 'Base duration in milliseconds. Zero uses Gate %.', durationMs => song.setNotePattern(t, slot, { durationMs }))}
+ ${keyed(patternKey, field('Base note', pattern.baseNote, 0, 127, 'MIDI note at pitch zero', baseNote => song.setNotePattern(t, slot, { baseNote })))}
+ ${keyed(patternKey, field('Dur. ms', pattern.durationMs, 0, 9999, 'Base duration in milliseconds. Zero uses Gate %.', durationMs => song.setNotePattern(t, slot, { durationMs })))}
  ${field('Delay ms', song.trackDelay(t), 0, 127, 'Note delay for this channel in milliseconds', ms => song.setTrackDelay(t, ms))}
  ${field('Transpose', route.transpose, -48, 48, 'Transpose notes in semitones', transpose => song.setTrack(t, { transpose }))}
  ${field('Velocity %', route.velocityScale, 0, 200, 'Scale note velocities', velocityScale => song.setTrack(t, { velocityScale }))}

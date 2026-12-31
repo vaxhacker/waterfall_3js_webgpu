@@ -300,6 +300,14 @@ async function pxStroke() {
   await tab.keyboard.press('ArrowUp')
   await settle(tab)
   assert.ok((await read())[3] > last, 'keyboard continues on the last painted step')
+
+  const lift = editor.getByLabel('Lift step 4', { exact: true })
+  await lift.fill('64')
+  await tab.evaluate(() => window.waterfallMusic.sequence.launch(1, 1))
+  await settle(tab)
+  await tab.keyboard.press('Enter')
+  assert.equal(await lift.inputValue(), '-1')
+  assert.equal(await tab.evaluate(() => window.waterfallMusic.sequence.steps(1, 1)[3].releaseVelocity), undefined)
   await tab.context().close()
 }
 
@@ -326,6 +334,26 @@ async function pxTouch() {
   await settle(tab)
   assert.equal(await button(editor, 'Step 4').getAttribute('aria-pressed'), 'true')
   assert.ok(Number(await slider(4).getAttribute('aria-valuenow')) > 0, 'touch paints across steps')
+  await tab.context().close()
+}
+
+async function pxCycleWarning() {
+  const { tab, row } = await open(360, 844, true)
+  const editor = row('px').locator('midi-step-editor')
+  await tab.evaluate(() => {
+    const { sequence } = window.waterfallMusic
+    sequence.setStep(1, 1, { velocity: 0, bar: 15 })
+    sequence.setStep(1, 5, { velocity: 100, bar: 16 })
+  })
+  await settle(tab)
+  const add = button(editor, 'Add note')
+  await add.evaluate(el => el.scrollIntoView({ block: 'center' }))
+  await settle(tab)
+  await add.tap()
+  const warning = editor.locator('.warning[role=alert]')
+  assert.match(await warning.innerText(), /combined cycle fits in 16 bars/)
+  assert.ok(await warning.evaluate(el => el.clientHeight > 10 && el.scrollWidth <= el.clientWidth))
+  assert.equal(await tab.evaluate(() => window.waterfallMusic.sequence.steps(1)[0].velocity), 0)
   await tab.context().close()
 }
 
@@ -1047,7 +1075,7 @@ async function reenableControls() {
 const only = process.env.CHECKS?.split(',')
 let failed = 0
 try {
-  for (const check of [reenableControls, emptyChain, addByHand, pictures, foldOnAdd, everyFace, pxControls, pxStroke, pxTouch, pxLaneWindow, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, addedInView, roomForDevice, resizing, dragAcross, floatingRoom, smallScreens]) {
+  for (const check of [reenableControls, emptyChain, addByHand, pictures, foldOnAdd, everyFace, pxControls, pxStroke, pxTouch, pxCycleWarning, pxLaneWindow, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, addedInView, roomForDevice, resizing, dragAcross, floatingRoom, smallScreens]) {
     if (only && !only.includes(check.name)) continue
     try {
       await check()

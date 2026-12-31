@@ -423,6 +423,31 @@ test('the presets in the PX titlebar work on the pattern that is edited', async 
   assert.equal(hits(sequence, 1, 2), 0, 'The edited pattern got the preset')
 })
 
+test('PX keeps a pending number edit only while its pattern stays selected', async t => {
+  const { sequence, windows, guests, deep, click, settle, window } = await desk(t)
+  void windows.open(1, '1:px')
+  await settle()
+  const [view] = guests()
+  const field = name => deep('midi-step-editor', view)[0].shadowRoot.querySelector('input[aria-label="' + name + '"]')
+  // No change event yet. Both slots have identical saved values.
+  field('Lift step 1').value = '64'
+  field('Base note').value = '71'
+  field('Dur. ms').value = '150'
+  sequence.launch(1, 2)
+  await settle()
+  assert.equal(field('Lift step 1').value, '-1')
+  assert.equal(field('Base note').value, '60')
+  assert.equal(field('Dur. ms').value, '0')
+  await click(view, 'Follow')
+  field('Lift step 1').value = '42'
+  sequence.launch(1, 1)
+  await settle()
+  assert.equal(field('Lift step 1').value, '42')
+  field('Lift step 1').dispatchEvent(new window.Event('change', { bubbles: true }))
+  assert.equal(sequence.steps(1, 2)[0].releaseVelocity, 42)
+  assert.equal(sequence.steps(1, 1)[0].releaseVelocity, undefined)
+})
+
 test('the PX editor of a window names its own track', async t => {
   const { sequence, windows, guests, deep, settle } = await desk(t, 2)
   sequence.renameChannel(1, 'Bass')
