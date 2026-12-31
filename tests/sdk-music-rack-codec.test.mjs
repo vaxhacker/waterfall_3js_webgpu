@@ -148,6 +148,12 @@ test('only a modulation output can own a destination and an absent trigger prese
   assert.equal(latestAttack(grid, 1, 17).at, 1.5)
   assert.equal(latestAttack(grid, 1, 18).at, 17.5)
   assert.equal(latestAttack(grid, 1, 18, 61), undefined)
+  // The lap before had other notes: none at all, or one of its own.
+  assert.equal(latestAttack({ ...grid, before: new Map() }, 1, 17), undefined)
+  const older = new Map([[1, [{ at: 9, note: 60, velocity: 90, struck: 90 }]]])
+  assert.equal(latestAttack({ ...grid, before: older }, 1, 17).at, 9)
+  assert.equal(latestAttack({ ...grid, channels: new Map(), before: older }, 1, 17).at, 9)
+  assert.equal(latestAttack({ ...grid, before: older }, 1, 18).at, 17.5)
   const other = fresh('wetheaven')
   other.destinations[0] = 'foreverfalls/gain'
   assert.throws(() => readRack({ ...rack, wetheaven: other }))

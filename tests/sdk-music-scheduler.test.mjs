@@ -14,7 +14,8 @@ const { outputFiles } = await build({
       export { listeners } from '@waterfallmusic/sdk/midi-routing'
       export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
       export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
-      export { startRack } from '@waterfallmusic/sdk/constellation/scheduler'
+      export { startRack, readScore } from '@waterfallmusic/sdk/constellation/scheduler'
+      export { latestAttack } from '@waterfallmusic/sdk/constellation/bank'
     `,
     resolveDir: resolve('examples/mixer'),
   },
@@ -30,7 +31,7 @@ const { outputFiles } = await build({
 })
 const {
   MusicProject, MusicDocuments, MusicTransport, listeners,
-  generators, generatorDefaults, devices, fresh, startRack,
+  generators, generatorDefaults, devices, fresh, startRack, readScore, latestAttack,
 } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
@@ -981,4 +982,15 @@ test('a rack kept through random edits plays what a restarted rack would', t => 
     over.close()
   }
   assert.ok(cut.over > 100 && cut.stay * 2 < cut.over, 'fewer notes are cut: ' + JSON.stringify(cut))
+})
+
+test('a note that is due in the next lap triggers nothing before it plays', () => {
+  const { sequence } = new MusicProject()
+  // Three sixteenths late from the last step: the first lap is empty, and the attack comes at 18.
+  sequence.setStep(1, 16, { note: 63, velocity: 100, delayMs: 375 })
+  const notes = readScore(sequence, 0)
+  const latest = tick => latestAttack(notes.lap(Math.floor(tick / 16)), 1, tick)?.at
+  assert.deepEqual([15, 16, 17.9, 18, 33, 34].map(latest), [undefined, undefined, undefined, 18, 18, 34])
+  assert.equal(notes.lap(1), notes.lap(1))
+  assert.equal(notes.lap(2), notes.lap(3))
 })

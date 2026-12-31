@@ -12,6 +12,9 @@ export type Attack = {
 export type NoteGrid = {
   length: number
   channels: ReadonlyMap<number, readonly Attack[]>
+  /** The notes of the lap before, if they are not the same. A delayed note is
+   * missing from the first lap. */
+  before?: ReadonlyMap<number, readonly Attack[]>
   /** CC10 normalized to stereo position, independent of note attacks. */
   pan?: ReadonlyMap<number, number>
 }

@@ -54,16 +54,26 @@ function gridFor(score: Score): NoteGrid {
   return { length: score.length * score.bars, channels, pan }
 }
 
-function readScore(score: Score, seconds: number) {
+export function readScore(score: Score, seconds: number) {
   const read = () => score.laps(() => gridFor(score))
   const lap = score.lapNumber(seconds)
   const current = score.currentLap(seconds, read)
   const upcoming = score.nextLap(read)
+  const at = (index: number) => {
+    const grids = index > lap && upcoming ? upcoming : current
+    return grids[Math.min(index, grids.length - 1)]!
+  }
+  // The few laps that follow one with other notes. All others share their grid.
+  const mixed = new Map<number, NoteGrid>()
   return {
     version: score.scheduleVersion,
-    lap(index: number) {
-      const grids = index > lap && upcoming ? upcoming : current
-      return grids[Math.min(index, grids.length - 1)]!
+    lap(index: number): NoteGrid {
+      const grid = at(index)
+      const before = index ? at(index - 1) : grid
+      if (before === grid) return grid
+      const joined = mixed.get(index) ?? { ...grid, before: before.channels }
+      mixed.set(index, joined)
+      return joined
     },
   }
 }

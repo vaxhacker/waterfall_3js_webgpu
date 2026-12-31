@@ -347,12 +347,11 @@ export function latestAttack(
   note = -1,
 ): Attack | undefined {
   if (!grid || grid.length <= 0 || !Number.isFinite(grid.length) || !Number.isFinite(tick) || tick < 0) return
-  const row = grid.channels.get(channel)
-  if (!row?.length) return
   const start = Math.floor(tick / grid.length) * grid.length
   for (let pass = 0; pass < 2; pass++) {
     const lap = start - pass * grid.length
     if (lap < 0) break
+    const row = (pass ? (grid.before ?? grid.channels) : grid.channels).get(channel) ?? []
     for (let i = row.length - 1; i >= 0; i--) {
       const hit = row[i]!
       if ((note < 0 || hit.note === note) && lap + hit.at <= tick + 1e-8) return { ...hit, at: lap + hit.at }
