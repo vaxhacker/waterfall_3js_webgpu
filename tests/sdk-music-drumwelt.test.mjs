@@ -384,6 +384,8 @@ test('the Constellation instruments play the same kits and twelve held notes, in
   assert.equal(heldNames.length, 12)
   // Songs store the place in this menu. The synthesized voices keep theirs.
   assert.deepEqual(sampleNames.slice(0, 8), ['Round', 'Braid', 'Glass', 'Reed', 'Bell', 'Hush', 'Tine', 'Wire'])
+  assert.equal(sampleNames[16], 'Legowelt · FM bass')
+  assert.equal(preparedSample(16).root, 35.99)
   assert.equal(sampleNames.length, tunedCount + 16 * kits.length + 16 + 12)
   assert.equal(sampleNames[padCard(17)], 'Miami Laser · Whip snare')
   assert.equal(preparedSample(padCard(17)).signal, padSound(1, 1).left)
