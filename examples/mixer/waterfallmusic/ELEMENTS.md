@@ -119,6 +119,11 @@ monitor or audio effect. These are the same controls the mixer uses. This
 example hosts Abyssal Engine in a silent editor. Use separate shadow roots
 and state for additional instances.
 
+A host with its own power and preset bar can mark the wrapper with
+`data-titled` and set `container: device-column / inline-size` on it.
+The shared face styles fit the available width. Set `--resting-controls`
+to `grid` to inspect inactive banks alongside the modulation keys.
+
 ```ts
 import { adoptStyles, render } from "lit";
 import { rackPanel, rackStyles } from "@waterfallmusic/sdk/elements";

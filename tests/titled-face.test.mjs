@@ -16,6 +16,8 @@ const { outputFiles } = await build({
       import '@waterfallsim/studio/ui/leaky-pipe-studio'
       import '@waterfallsim/studio/ui/mix-strip'
       import '@waterfallsim/studio/ui/pan-ford'
+      import '@waterfallsim/studio/ui/space-pad'
+      import '@waterfallsim/studio/ui/wf2080-studio'
       import '@waterfallsim/studio/ui/vintage-panel'
       export { closestAround } from '@waterfallsim/studio/ui/titled-face'
       export { defaults } from '@waterfallsim/studio/scene/settings'`,
@@ -189,4 +191,58 @@ test('EQ+ leaves its switch and Try sound to the titlebar. A vintage stage keeps
   stage.opened = true
   await stage.updateComplete
   assert.deepEqual(labels(stage).slice(0, 2), ['Switch in', 'Try sound'])
+})
+
+test('a PAN•FORD jump exposes the inactive clock without changing the echo', async t => {
+  const { defaults, document, titled, mount } = desk(t)
+  const settings = { ...defaults, audioPanFordTail: 1, audioPanFordSync: 1 }
+  const face = await mount(titled, 'pan-ford-studio', { settings })
+  const seconds = face.shadowRoot.querySelector('[data-cell=audioPanFordTime]')
+  const beats = face.shadowRoot.querySelector('[data-cell=audioPanFordBeats]')
+  let target
+  document.defaultView.Element.prototype.scrollIntoView = function() { target = this }
+  assert.ok(seconds.hasAttribute('data-rest') && !beats.hasAttribute('data-rest'))
+  face.openSetting('audioPanFordTime')
+  await face.updateComplete
+  assert.equal(target, seconds)
+  assert.ok(!seconds.hasAttribute('data-rest') && seconds.hasAttribute('inert'))
+  assert.equal(settings.audioPanFordSync, 1)
+  face.settings = { ...settings, audioPanFordSync: 0 }
+  await face.updateComplete
+  assert.ok(beats.hasAttribute('data-rest') && !seconds.hasAttribute('inert'))
+})
+
+test('WF-2080 layer keys show the matching waveform under a titlebar and retain their numbers elsewhere', async t => {
+  const { defaults, plain, titled, mount } = desk(t)
+  const props = { settings: { ...defaults } }
+  const one = await mount(plain, 'wf2080-studio', props)
+  const two = await mount(titled, 'wf2080-studio', props)
+  const keys = face => [...face.shadowRoot.querySelectorAll('.layers .pad')]
+  assert.deepEqual(keys(one).map(el => el.textContent.trim()), ['1', '2', '3', '4'])
+  const labels = keys(one).map(el => el.getAttribute('aria-label'))
+  assert.deepEqual(keys(two).map(el => el.getAttribute('aria-label')), labels)
+  assert.deepEqual(keys(two).map(el => el.textContent.trim()),
+    labels.map(name => name.replace('Layer ', '').replace(', ', ' · ')))
+})
+
+test('the pad title leaves the full XY range below it for both effects', async t => {
+  const { defaults, document, plain, titled, mount } = desk(t)
+  document.defaultView.Path2D = class {}
+  const canvas = new Proxy({ createRadialGradient: () => ({ addColorStop() {} }) }, {
+    get: (object, key) => object[key] ?? (() => {}),
+  })
+  for (const effect of ['SPACEDUB', 'Comb']) {
+    const props = { settings: { ...defaults }, effect, track: 'Falls' }
+    const original = await mount(plain, 'space-pad', props)
+    const framed = await mount(titled, 'space-pad', props)
+    // 44 CSS px of lettering above an unchanged 136 px playing surface.
+    framed.style.setProperty('--pad-inset', '44px')
+    original.draw(canvas, 600, 136)
+    framed.draw(canvas, 600, 180)
+    const play = original.drag(300, 60, 600, 136)
+    const move = framed.drag(300, 104, 600, 180)
+    for (const y of [12, 57, 102]) assert.deepEqual(move(300, y + 44), play(300, y))
+    assert.notDeepEqual(move(300, 56), move(300, 146))
+    assert.equal(framed.drag(50, 10, 600, 180)(50, 10), undefined)
+  }
 })

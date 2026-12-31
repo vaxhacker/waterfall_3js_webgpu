@@ -739,6 +739,25 @@ export async function checkXXL(page, mobile) {
     return [s.performanceVersion, s.messages(), s.playingSlot(1), s.playingSlot(16)]
   })
   await face.getByRole('heading', { name:'PX-24XXL' }).waitFor()
+  // Measure the performance grid inside the real rack. A touch display
+  // may put the last eight below the first eight, with no sideways scroll.
+  const fits = await face.evaluate(editor => {
+    const original = editor.style.cssText
+    const notes = editor.shadowRoot.querySelector('article[slot=performance]')
+    const pane = notes.querySelector('.velocity')
+    const steps = notes.querySelectorAll('.steps button')
+    try {
+      editor.style.flex = 'none'
+      editor.style.maxWidth = 'none'
+      return [560, 698, 1100].map(width => {
+        editor.style.width = width + 'px'
+        const end = steps[15]?.getBoundingClientRect()
+        return steps.length === 16 && pane.clientWidth > 0 && pane.scrollWidth <= pane.clientWidth + 1 &&
+          end.width > 0 && end.right <= pane.getBoundingClientRect().right + 1
+      })
+    } finally { editor.style.cssText = original }
+  })
+  assert.deepEqual(fits, [true, true, true], '16 visible steps at 560, 698 and 1100 CSS px')
   assert.equal(await face.getByRole('button',{name:/^(Play|Pause|Stop|Run|Mute|Solo)$/}).count(),0)
   assert.equal(await face.getByLabel(/Sequencer track|Send channel|WF-33 input|MIDI To|Audio To|Mix transport/).count(),0)
   await tap('Add note')
@@ -829,7 +848,7 @@ async function checkMusicMapping(page) {
   await fillTracks(page)
   await openDevice(page,'steps')
   const face = page.locator('px24-studio')
-  await face.locator('step-values').first().waitFor()
+  await face.locator('step-values[label=Velocity]').waitFor()
   assert.equal(await face.locator('step-values:not([dials])').count(), 3)
   assert.equal(await face.getByRole('button', { name: /^(Bars|Dials)$/ }).count(), 0)
   assert.equal(await face.getByLabel(/Audio BPM|Swing/).count(), 0)
@@ -879,6 +898,12 @@ async function checkMusicMapping(page) {
   const prompt = page.locator('.sc-mapping')
   const lane = n => page.evaluate(n => window.waterfallMusic.sequence.pattern(n).lanes[0], n)
   const original = await lane(1)
+  // Mapping exposes both dormant lanes without starting them.
+  const lanes = face.locator('.matrix')
+  assert.ok(await lanes.isHidden())
+  await deviceWindow(page).filter({ has: face }).getByRole('button', { name: /^Modulation ·/ }).click()
+  await lanes.waitFor()
+  assert.equal(await face.locator('.run').getAttribute('aria-pressed'), 'false')
   await map.click()
   await prompt.getByText('Mapping PX-24XXL lane A').waitFor()
   await select(16)

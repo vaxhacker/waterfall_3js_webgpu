@@ -1,6 +1,6 @@
 /* The bar of a device that works like the titlebar of a window. One row while
    there is room. Then the number goes and the presets take a row of their own. */
-:host([windowed]) { container: rack-titlebar / inline-size; }
+:host([windowed]) { container: var(--rack-containers, rack-titlebar) / inline-size; }
 .bar {
   --key: 30px;
   display: flex;
@@ -54,4 +54,20 @@
     .bar .grip { width: 32px; }
     .program { --bar-key: 36px; }
   }
+}
+
+@container device-column (width >= 0px) {
+  /* Let the preset menu give up width before it crowds the instrument name. */
+  .bar h3 { flex-basis: 140px; overflow-wrap: normal; overflow: hidden; text-overflow: ellipsis; }
+  @media (pointer: coarse) {
+    .bar .grip, .bar button:not(.used-routes) { width: 44px; }
+    .bar .used-routes { min-width: 44px; height: 44px; }
+    .program { --bar: 44px; --bar-key: 44px; }
+  }
+}
+@container device-column (width < 450px) {
+  /* The preset name can take another line below the meter and routes. */
+  .bar .tools { flex-wrap: wrap; }
+  .program { flex: 1 1 190px; }
+  .bar h3 { font-size: clamp(11px, 3.6cqi, 13px); }
 }

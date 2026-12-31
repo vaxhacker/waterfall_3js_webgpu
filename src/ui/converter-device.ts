@@ -7,6 +7,7 @@ import {
 import { OutputDevice } from '@waterfallsim/studio/ui/output-device'
 import '@waterfallsim/studio/ui/converter-scope'
 import { valveBank, valveModels } from '@waterfallsim/studio/ui/valve-bank'
+import column from './styles/column-face.css'
 import chassis from './styles/valve-bank.css'
 import styles from './styles/converter-device.css'
 
@@ -14,7 +15,7 @@ export class ConverterDevice extends OutputDevice {
   private readonly readAudio = () => this.audio
   private readonly readValves = () => (this.bus === 'Master' ? this.audio?.converter : this.audio?.insert(this.bus)?.converter)?.valves
   static override properties = { ...super.properties, track: {}, live: { attribute: false } }
-  static override styles = [...super.styles, styles, chassis]
+  static override styles = [...super.styles, styles, chassis, column]
   declare live?: typeof this.settings
   declare track?: TrackId
   private get bus() { return this.track ?? 'Master' }
@@ -71,12 +72,12 @@ export class ConverterDevice extends OutputDevice {
       </device-strip>
       <section class="chassis" aria-label="Stereo sampler and bitcrusher">
         <header class="badge"><b>BITCRUSHER</b><i></i><span>WF 16 &nbsp; / &nbsp; VALVE SAMPLER</span></header>
-        <div class="sampler">
+        <div class="sampler stack-choices">
           ${this.indexed(this.ports.audioConverterMachine, 'Sampler')}
           ${this.indexed(this.ports.audioConverterReplay, 'Interpolation')}
           ${this.slider(this.ports.audioConverterPitch, 'Playback pitch')}
         </div>
-        <div class="capture">
+        <div class="capture stack-choices">
           <div class="primary">
             ${wide ? this.knob(s, 'audioConverterWideHz', 'Wide Hz', idle) : this.knob(s, 'audioConverterRate', 'Rate', idle)}
             ${this.indexed(this.ports.audioConverterClock, 'Clock')}
@@ -90,7 +91,7 @@ export class ConverterDevice extends OutputDevice {
             ${this.indexed(this.ports.audioConverterQuantizer, 'Quantizer')}
           </div>
         </div>
-        <div class="bank texture">
+        <div class="bank texture dial-bank">
           ${this.knob(s, 'audioConverterFold', 'Fold', idle || (wide && s.audioConverterCapture < .5 ? 'Capture off' : ''))}
           ${this.knob(s, 'audioConverterImages', 'Images', idle || (wide && s.audioConverterRestore < .5 ? 'Playback off' : ''))}
           ${this.knob(s, 'audioConverterJitter', 'Jitter', idle)}
@@ -99,9 +100,9 @@ export class ConverterDevice extends OutputDevice {
           ${this.knob(s, 'audioConverterTrim', 'Trim')}
           ${this.knob(s, 'audioConverterMix', 'Mix')}
         </div>
-        <div class="lattice">
+        <div class="lattice stack-choices">
           <div class="clock-rail">
-            <small class="scope">${this.summary(s)}</small>
+            <small class="scope face-note">${this.summary(s)}</small>
             ${this.indexed(this.ports.audioConverterBank, 'Range')}
             ${this.indexed(this.ports.audioConverterNoise, 'Dither shape')}
           </div>
@@ -119,7 +120,7 @@ export class ConverterDevice extends OutputDevice {
               ${this.indexed(this.ports.audioConverterRestore, 'Playback')}
             </div>
           </div>
-          <div class="bank trims">
+          <div class="bank trims dial-bank">
             ${wide ? this.knob(s, 'audioConverterRate', 'Rate', 'Original') : this.knob(s, 'audioConverterWideHz', 'Wide Hz', state)}
             ${this.knob(s, 'audioConverterDeviation', 'Deviation', state || (pre ? '' : 'Open'))}
             ${this.knob(s, 'audioConverterBoost', 'Boost')}

@@ -73,3 +73,19 @@
   .valve-bank .sockets {grid-template-columns:minmax(0,1fr)}
   .valve-bank .socket {flex-wrap:wrap}
 }
+
+/* Dual sockets face the whole bank. A single socket fits beside four
+   controls once each has about 100 CSS px. */
+@container device-column (width >= 0px) {
+  .valve-bank { grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 7px; }
+  .valve-bank .sockets { grid-template-columns: repeat(auto-fit, minmax(min(100%, 166px), 1fr)); justify-items: center; }
+  .valve-bank .socket, .valve-bank .socket b { font-size: 11px; }
+  .valve-bank .valve-controls.dial-bank { align-items: center; }
+}
+@container device-column (width >= 620px) {
+  .valve-bank:has(.socket:only-child) { grid-template-columns: 166px minmax(0, 1fr); }
+}
+@container device-column (width < 560px) {
+  /* Keep a pair of selectors together above the three bias controls. */
+  .valve-controls.dial-bank:has(> :nth-child(5):last-child) > .device-choice { flex-basis: 50%; }
+}

@@ -71,9 +71,10 @@ customElements.define('valve-sockets', ValveSockets)
 /** Keep the actual dials in the owning strip's shadow tree so they retain
  * the standard pin, sidechain, automation, keyboard and reveal behavior. */
 export function valveBank(sockets: readonly Socket[], bias: number, sag: number, sample: ValveReader, ...controls: TemplateResult[]) {
+  const hot = sockets.some(s => s.model >= .5)
   return html`<section class="valve-bank" aria-label="Valve circuits">
     <valve-sockets class="sockets" .sockets=${sockets} .bias=${bias} .sag=${sag}
-      .sample=${sockets.some(s => s.model >= .5) ? sample : undefined}></valve-sockets>
-    <div class="valve-controls">${controls}</div>
+      .sample=${hot ? sample : undefined}></valve-sockets>
+    <div class="valve-controls dial-bank rest-dials" ?data-rest=${!hot}>${controls}</div>
   </section>`
 }

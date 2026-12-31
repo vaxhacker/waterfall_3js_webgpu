@@ -20,7 +20,7 @@ import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 const styles = [
   ...foundation,
   css`
-  :host{display:block;container-type:inline-size;font:12px Arial,sans-serif;overflow-wrap:anywhere}
+  :host{display:block;container:device-column / inline-size;font:12px Arial,sans-serif;overflow-wrap:normal}
   article{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;color:#eaf7fc;--mint:#86f7dc;--amber:#ffbe86}
   article *{box-sizing:border-box;min-width:0}
   .tools,.row{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
@@ -44,17 +44,20 @@ const styles = [
   .bank button[data-saved]::after{content:"";position:absolute;bottom:3px;left:28%;right:28%;height:2px;background:currentColor}
   .bank [data-live]{background:var(--mint);color:#082228}
   .bank [aria-pressed=true]:not([data-live]){background:var(--amber);color:#192733}
-  .velocity{min-width:0;overflow-x:auto;overscroll-behavior-x:contain;background:#0a1926e6;scrollbar-color:#90c8ca #102330}
-  .grid{display:grid;gap:2px;grid-template-columns:56px repeat(var(--steps),minmax(0,1fr));min-width:calc(56px + var(--steps) * 35px)}
+  .velocity{container:notes / inline-size;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;background:#0a1926e6;scrollbar-color:#90c8ca #102330}
+  /* Allow 26 px per number plus its gap. Even after the rack and plate
+     padding, a 560 px device fits the label and sixteen steps. */
+  .grid{--step-columns:var(--steps);display:grid;gap:2px 1px;grid-template-columns:48px repeat(var(--step-columns),minmax(0,1fr));min-width:calc(48px + var(--step-columns) * 27px)}
   .grid :is(step-values,.steps){grid-column:2 / -1}
-  .grid strong,.grid .reset{position:sticky;z-index:1;left:0;display:grid;align-items:center;text-align:left;padding:0 4px;color:#e2eff5;background:#1b3242;font:bold 11px var(--mono);border-radius:1px;min-height:24px}
+  .grid .steps{grid-auto-flow:row;grid-template-columns:repeat(var(--step-columns),minmax(0,1fr));column-gap:1px}
+  .grid strong,.grid .reset{position:sticky;z-index:1;left:0;display:grid;align-items:center;text-align:left;padding:0 2px;color:#e2eff5;background:#1b3242;font:bold 11px var(--mono);border-radius:1px;min-height:24px}
   .grid .reset{box-shadow:inset 0 1px #fff3}
   step-values{height:86px;--tone:var(--mint);--step-band:#233948;--step-field:#182b39}
   .steps button{border-radius:2px;min-height:24px}
   .steps [data-hit]{color:var(--mint);background:#244c54}
   .steps [aria-pressed=true]{color:#171b21;background:var(--amber)}
   article input{background:#0d202e;color:#d8e8ef;border-color:#405768;box-shadow:inset 0 1px 3px #0006;cursor:text;text-align:center;font:600 12px var(--mono);padding:2px;width:100%}
-  .grid input{appearance:textfield;min-height:24px;border-radius:1px}
+  .grid input{appearance:textfield;min-height:26px;border-radius:1px;padding-inline:0;font-size:11px}
   .grid input::-webkit-inner-spin-button{appearance:none}
   .grid .cell.beat input{border-left-color:#85a2ab}
   .grid .selected input{border-color:#e4a876}
@@ -64,12 +67,9 @@ const styles = [
   .row label{flex:1 1 72px;text-align:center}
   .row .add{align-self:end}
   .row input{color:#ffe0b6}
-  .warning{padding:6px;background:#412315;color:#ffe0ac}
+  .warning{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   @container(max-width:800px){
-    .bank{grid-auto-flow:row;grid-template-columns:repeat(9,minmax(0,1fr))}
     .tools .copy{margin:0}
-    .grid{min-width:calc(56px + var(--steps) * 45px)}
-    article :is(input,music-dropdown,button,.grid .reset,.grid input,.steps button){min-height:38px}
     .row label{flex-basis:64px}
   }
   @container(max-width:550px){
@@ -79,8 +79,21 @@ const styles = [
     .tools>*{flex:auto}
     .tools .copy{flex:1 0 auto}
     .tools .copy music-dropdown{flex:auto}
-    .bank{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:42px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#90c8ca #102330}
+    .bank{grid-auto-flow:row;grid-template-columns:repeat(9,minmax(0,1fr))}
     .tools .status{justify-content:center}
+  }
+  @media (pointer:coarse){
+    article :is(input,music-dropdown,button,.grid .reset,.grid input,.steps button){min-height:44px;min-width:44px}
+    .grid{min-width:calc(48px + var(--step-columns) * 45px)}
+    .bank{grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(44px,1fr))}
+    /* Two lines per parameter between 8 and 16 finger widths. Keep a
+       single velocity editor, with the same step indices and playhead. */
+    @container notes (408px <= width < 768px) {
+      .grid[data-pair]{--step-columns:8}
+      .grid[data-pair] step-values{height:128px}
+      .grid[data-pair] .reset{grid-column:1;grid-row:span 2}
+      .grid[data-pair] :is(.cell,.steps button)[data-second]{border-top:2px solid #83cbd5}
+    }
   }
   `,
 ]
@@ -156,7 +169,7 @@ export class MidiSteps extends SequencePanel {
     const song = this.sequence
     const t = this.source
     const channel = this.channel ?? song.selectedChannel
-    if (!t) return html`<p>No source assigned to MIDI channel ${channel} in this song.</p>`
+    if (!t) return html`<p>MIDI ${pad(channel)} · Unassigned</p>`
     const route = song.track(t)
     const playing = song.playingSlot(t)
     const slot = editedPattern(song, t)
@@ -243,10 +256,10 @@ export class MidiSteps extends SequencePanel {
  )}
  </section>
  ${this.warning ? html`<div class="warning" role="alert">${this.warning}</div>` : null}
- ${generator.active && !generator.layer ? html`<div class="warning">The generator is replacing these steps.</div>` : null}
+ ${generator.active && !generator.layer ? html`<b>Generator active</b>` : null}
  <section class="velocity" aria-label="Step velocity and selection" style=${'--steps:' + song.length}>
- <div class="grid"><strong>VEL</strong>
- <step-values label="Velocity" .length=${song.length} .values=${values} .selected=${i - 1}
+ <div class="grid" ?data-pair=${song.length > 8 && song.length <= 16}><strong>VEL</strong>
+ <step-values wrap label="Velocity" .length=${song.length} .values=${values} .selected=${i - 1}
  @step-select=${(e: CustomEvent<number>) => focus(e.detail)}
  @step-edit=${(e: CustomEvent<StepEdit>) => {
    write(
@@ -257,7 +270,7 @@ export class MidiSteps extends SequencePanel {
      ),
    )
  }}></step-values>
- <strong>STEP</strong><div class="steps">${row.map((s, j) => html`<button aria-label=${'Step ' + (j + 1)} aria-pressed=${i === j + 1} ?data-hit=${s.velocity} @click=${() => focus(j)}>${j + 1}</button>`)}</div>
+ <strong>STEP</strong><div class="steps">${row.map((s, j) => html`<button aria-label=${'Step ' + (j + 1)} aria-pressed=${i === j + 1} ?data-hit=${s.velocity} ?data-second=${j >= 8} @click=${() => focus(j)}>${j + 1}</button>`)}</div>
  ${rows.map(([label, key, min, max, initial, tip]) => {
    const offset = key === 'note' ? 60 : 0
    const beat = beatSteps(song.signature.unit)
@@ -265,7 +278,7 @@ export class MidiSteps extends SequencePanel {
    @click=${() => write(pattern.steps.map((s, j) => (j < song.length ? { ...s, [key]: initial + offset } : s)))}>${label}</button>
    ${row.map((s, j) => {
      const value = (s[key] ?? initial) - offset
-     return html`<span class=${'cell' + (j % beat === 0 ? ' beat' : '') + (i === j + 1 ? ' selected' : '') + (value !== initial ? ' accent' : '')} title=${tip}
+     return html`<span class=${'cell' + (j % beat === 0 ? ' beat' : '') + (i === j + 1 ? ' selected' : '') + (value !== initial ? ' accent' : '')} title=${tip} ?data-second=${j >= 8}
      @focusin=${() => focus(j)}>${number(label + ' step ' + (j + 1), value, min, max, tip, v => song.setStep(t, j + 1, { [key]: v + offset }, slot))}</span>`
    })}`
  })}
