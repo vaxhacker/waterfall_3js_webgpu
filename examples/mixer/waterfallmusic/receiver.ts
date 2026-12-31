@@ -106,7 +106,7 @@ export const withoutSceneEffects = Object.freeze({ audioMood: 0, audioBeatDevil:
 
 /** Switch both effects off and drop every link to them, so nothing on the
  * desk can turn one on. An older song may hold such a link. */
-function withoutEffects(settings: Settings): Settings {
+export function withoutEffects(settings: Settings): Settings {
   const kept = (key: string) => !Object.hasOwn(withoutSceneEffects, key)
   const links = <T extends object>(map: T): T =>
     Object.keys(map).every(kept)
