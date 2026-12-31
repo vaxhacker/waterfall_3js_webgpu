@@ -12,15 +12,15 @@ const { outputFiles } = await build({
     export { dynamicProcessor } from './src/audio/dynamic-eq'
     export { spectralProcessor } from './src/audio/spectral-eq'
     export { designMoving } from './src/sim/moving-path'
-    export { openRenderStops } from './src/sim/audio-nodes'
+    export { atRenderStop, openRenderStops } from './src/sim/audio-nodes'
   ` },
   bundle: true, write: false, format: 'esm', target: 'es2022', loader: { '.css': 'text' },
 })
-const { autoThreshold, filterChoices, createEqualizer, designMoving, dynamicProcessor, eqCurve, eqDelay, eqPlan, followEQ, openRenderStops, outputEQDefaults, plainScope,
+const { atRenderStop, autoThreshold, filterChoices, createEqualizer, designMoving, dynamicProcessor, eqCurve, eqDelay, eqPlan, followEQ, openRenderStops, outputEQDefaults, plainScope,
   spectralProcessor, spectralShape } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
-const rate = 48000
+const rate = 48000, nothing = () => {}
 // Filters of the Web Audio specification, written out from its text.
 const coefficients = rate => (type, hz, gain, q) => {
   const w = 2 * Math.PI * hz / rate, c = Math.cos(w), s = Math.sin(w), A = 10 ** (gain / 40)
@@ -61,6 +61,20 @@ const moving = { audioEqCRange: -12, audioEqCThreshold: 0 }
 const notch = filterChoices.findIndex(([name]) => name === 'Notch')
 /** Band C, by its place in the lists that a processor gets and gives. */
 const C = 2
+test('a stop that another one took back at the same time is not made', () => {
+  const ctx = { currentTime: 0, sampleRate: rate }, stops = openRenderStops(ctx), made = []
+  let drop = nothing
+  atRenderStop(ctx, 300 / rate, () => { made.push('first'); drop() })
+  drop = atRenderStop(ctx, 384 / rate, () => made.push('second'))
+  atRenderStop(ctx, 385 / rate, () => made.push('third'))
+  assert.equal(stops.before(1024), 384)
+  assert.equal(stops.before(256), 256)
+  ctx.currentTime = 384 / rate
+  stops.run()
+  assert.deepEqual([made, stops.before(1024)], [['first'], 512])
+  assert.equal(atRenderStop({ currentTime: 0, sampleRate: rate }, 1, nothing), undefined, 'nobody stops this one')
+})
+
 async function opened(settings, host) {
   const desk = studio(rate, biquad), stops = host?.(desk.ctx), eq = createEqualizer(desk.ctx, 'audio')
   eq.update(settings)
