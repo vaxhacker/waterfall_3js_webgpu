@@ -25,30 +25,214 @@ export interface Stop {
  * pass is tuned to the key 48 - 128 × glide, which gives 1.2 ms near 0 %, 49 ms
  * at 50 % and 2 s at 100 %. */
 export const travelTime = (glide: number) => 1 / (tau * 440 * 2 ** ((48 - 1.28 * glide - 69) / 12))
-/** The place between the scenes at any time, 0 for the first scene. The stops
- * are in order of time. A sixteenth lasts `seconds`. Without a glide it jumps,
- * so that a grain struck right at the change already belongs to the new scene. */
+/** Compile the one-pole segments once. On a change the new rate acts on
+ * the old destination for 1 ms, then the new destination takes over. Even
+ * zero has a time constant. Merge the two event streams for close MIDI keys. */
 export function journey(stops: readonly Stop[], seconds: number) {
-  const starts: number[] = []
-  const place = (i: number, at: number) => {
-    const stop = stops[i]!
-    if (!stop.glide) return stop.scene
-    return (
-      stop.scene + (starts[i]! - stop.scene) * Math.exp(((stop.at - at) * seconds) / travelTime(stop.glide))
-    )
+  const first = stops[0]!
+  const segments = [{ at: first.at, start: first.scene, goal: first.scene, rate: 0 }]
+  const value = (s: (typeof segments)[number], at: number) =>
+    s.goal + (s.start - s.goal) * Math.exp((s.at - at) * s.rate)
+  const lag = 0.001 / seconds
+  for (let amount = 1, target = 1; target < stops.length; ) {
+    const last = segments.at(-1)!
+    const next = stops[amount]
+    const due = stops[target]!.at + lag
+    const latch = next && next.at <= due
+    const at = latch ? next.at : due
+    const start = value(last, at)
+    const rate = latch ? seconds / travelTime(stops[amount++]!.glide) : last.rate
+    const goal = latch ? last.goal : stops[target++]!.scene
+    segments.push({ at, start, rate, goal })
   }
-  for (const [i, stop] of stops.entries()) starts.push(i ? place(i - 1, stop.at) : stop.scene)
+  let i = 0
   return (at: number) => {
-    let low = 0
-    let high = stops.length - 1
-    while (low < high) {
-      const middle = (low + high + 1) >> 1
-      if (stops[middle]!.at <= at) low = middle
-      else high = middle - 1
+    // Voices and panels may revisit an earlier part of the walk.
+    if (at < segments[i]!.at) {
+      let end = i
+      i = 0
+      while (end > i + 1) {
+        const mid = (i + end) >> 1
+        if (segments[mid]!.at <= at) i = mid
+        else end = mid
+      }
     }
-    return place(low, at)
+    while (i + 1 < segments.length && at >= segments[i + 1]!.at) i++
+    return value(segments[i]!, at)
   }
 }
+
+type Change = { at: number; scene: number }
+/** Automatic stops and scene keys use the same two glides. A key owns the
+ * route until another key selects a scene or gives it back (scene -1). */
+export function travelPath(
+  auto: Change[],
+  keys: Change[],
+  seconds: number,
+  amounts: (scene: number) => { glide: number; bend: number },
+) {
+  const stops: (Stop & { bend: number })[] = []
+  let index = 0,
+    key = 0,
+    selected = -1,
+    current = 0
+  while (index < auto.length || key < keys.length) {
+    const at = Math.min(auto[index]?.at ?? Infinity, keys[key]?.at ?? Infinity)
+    while (auto[index]?.at === at) current = auto[index++]!.scene
+    while (keys[key]?.at === at) selected = keys[key++]!.scene
+    const scene = selected < 0 ? current : selected
+    if (stops.at(-1)?.scene !== scene) stops.push({ at, scene, ...amounts(scene) })
+  }
+  return {
+    place: journey(stops, seconds),
+    pitch: journey(
+      stops.map(stop => ({ ...stop, glide: stop.bend })),
+      seconds,
+    ),
+  }
+}
+
+/** The host asks for seconds before it sends the score. Use the longest
+ * sixteenth it supports (30 BPM) so a slow clock cannot lose the first tap. */
+export const slowStep = 15 / 30
+/** Keep the first tap plus returns down to 5% of full level (about -26 dB).
+ * At unity feedback the host supplies as much history as it can. */
+export function tail(seconds: number, feedback: number, mix = 100) {
+  if (!mix || !seconds) return 0
+  if (mix <= 5 || !feedback) return seconds
+  if (feedback >= 100) return 8 * 16 * 24 * slowStep // Eight passes of the longest score.
+  return seconds * Math.ceil(Math.log(5 / mix) / Math.log(feedback / 100))
+}
+
+/** One finite release after the last return. The host joins open runs. */
+export function releaseEnd({ left, right, rate, open }: AudioFrame) {
+  if (open) return
+  const n = Math.min(left.length, right.length)
+  const count = Math.max(1, Math.min(n >> 2, Math.round(0.004 * rate)))
+  for (let j = 0; j < count; j++) {
+    const i = n - 1 - j
+    const gain = smooth(j / count)
+    left[i] = left[i]! * gain
+    right[i] = right[i]! * gain
+  }
+}
+
+/** A percentage capture or a note latched to the end counts just one pass.
+ * In an open render bars counts every pass, including the unheard ones.
+ * Only the last pass can be one frame longer. */
+export function passFrames(f: AudioFrame, patch: Patch, wait: number) {
+  const n = f.left.length
+  if (!f.open) return n
+  // renderOn repeats the score and advances each copy by exactly the
+  // rounded duration. Use that spacing when a track has events. With no
+  // events, exclude runs shorter than the requested cycle unless the
+  // 16-bar song limit could have cut the cycle short.
+  const events = f.notes.length ? f.notes : f.controls
+  const wanted = soundBars(patch)
+  for (let count = 9; count >= 2; count--) {
+    if (f.bars) {
+      const bars = f.bars / count
+      if (!Number.isInteger(bars) || bars > 16 || (bars <= 8 && bars % wanted)) continue
+    }
+    const size = Math.floor(n / count)
+    if (!size || n - count * size > 1 || events.length % count) continue
+    if (Math.min(8, Math.max(1, Math.ceil((wait * f.rate) / size))) !== count - 1) continue
+    const later = (size * f.tempo) / (15 * f.rate)
+    if (events.length && Math.abs(events[events.length / count]!.at - events[0]!.at - later) > 1e-6) continue
+    const steps = f.length - (count - 1) * later
+    if (Math.abs(steps - Math.round(steps)) < 1e-6) return size
+  }
+  return Math.floor(n / 2)
+}
+
+/** The host can tile one track over a longer song, even on export. Remember
+ * the scheduled score (never the audio) so the lamp can use the same clock
+ * as that track. Before a render or during editing just follow the score.
+ * Face.tick wraps with the song. A later tile plays the settled pass, never
+ * the unheard passes in between. Keep this bookkeeping out of the DSP. */
+export function sceneClock() {
+  type Run = Pick<Face, 'patch' | 'notes' | 'controls' | 'tempo' | 'length'> & {
+    bars: number
+    steps: number
+    offset: number
+  }
+  const tracks = new Map<number, Run>()
+  const clocks = new WeakMap<Face['change'], { run: Run; tick: number; repeated: boolean }>()
+  function record(patch: Patch, f: AudioFrame, wait: number) {
+    if (!f.scheduled) return
+    const { channel, notes, controls, tempo, length, bars = 1 } = f
+    const steps = Math.round((passFrames(f, patch, wait) * tempo) / (15 * f.rate))
+    tracks.set(channel, { patch, notes, controls, tempo, length, bars, steps, offset: length - steps })
+  }
+  function view(state: Face) {
+    const { tick, now, change, patch } = state
+    const run = tracks.get(state.channel)
+    if (
+      !run ||
+      run.tempo !== state.tempo ||
+      !run.steps ||
+      state.length % run.steps ||
+      (now?.() ?? tick) < 0 ||
+      Object.keys(patch).some(k => patch[k] !== run.patch[k])
+    ) {
+      clocks.delete(change)
+      return { ...state, steps: state.length }
+    }
+    const prev = clocks.get(change)
+    const repeated = prev?.run === run && (prev.repeated || tick < prev.tick)
+    clocks.set(change, { run, tick, repeated })
+    const { steps, offset, notes, controls, length, bars } = run
+    const position = (t: number) => (t < 0 ? t : (t % steps) + (repeated || t >= steps ? offset : 0))
+    return {
+      ...state,
+      steps,
+      notes,
+      controls,
+      length,
+      bars,
+      tick: position(tick),
+      now: () => position(now?.() ?? tick),
+    }
+  }
+  return { record, view }
+}
+
+/** Fit a whole grain to the tape before calculating either end of its trip.
+ * All times are frames. While filling, space before the recording is silence.
+ * A stopped tape instead ends at the actual capture, even for a long delay.
+ * A zero delay is a live tap and never reads from an unwritten frame. */
+export function fitGrain(
+  history: number,
+  written: number,
+  back: number,
+  size: number,
+  speed: number,
+  spread: number,
+  density: number,
+  scatter: number,
+  random: () => number,
+  rate: number,
+) {
+  const stride = Math.abs(speed)
+  // The middle of the grain should play the requested delay. Leave one
+  // sample at the near end for interpolation. Scale the hop with the grain.
+  const limit = Math.floor(
+    Math.min(rate, (Math.min(history, written) - 1) / Math.max(1, stride), (2 * (back - 1)) / (1 + stride)),
+  )
+  // A raised window needs at least one sample between its silent ends.
+  if (limit < 3) return
+  const base = Math.min(limit, Math.max(3, size))
+  const smear = spread * base
+  const duration = Math.min(limit, Math.max(3, Math.round(smear ? base + smear * random() : base)))
+  const spacing = smear ? smear + smear * random() : base / density
+  const hop = Math.max(1, Math.round(Math.max(spacing, base / mostGrains)))
+  const half = duration * 0.5
+  const near = 1 + half * (1 + stride)
+  const far = history - half * Math.max(0, stride - 1)
+  const delay = Math.min(far, Math.max(near, back + scatter * random()))
+  return { duration, hop, offset: half * (1 - speed) - delay }
+}
+
 /** Every value of the bank at a place between two scenes. */
 export function between<T extends { [K in keyof T]: number }>(bank: readonly T[], place: number): T {
   const at = Math.min(bank.length - 1, Math.max(0, place))
@@ -78,6 +262,12 @@ const menu = (key: string, label: string, choices: string[], value: number, adva
 /** A dial that older songs do not hold. They play on at its value, which leaves
  * their sound as it was. */
 export const added = (dial: Dial): Dial => ({ ...dial, added: true })
+
+/** Both the generic parameter list and a device's own controls use this
+ * predicate. Nothing is removed from the patch when the mode changes. */
+export function showWhen(dials: Dial[], keys: string, shown: (p: Patch) => boolean) {
+  for (const key of keys.split(' ')) dials.find(d => d.key === key)!.shown = shown
+}
 
 // Each row is a complete viewpoint into the same stereo source.
 const fields = [
@@ -195,6 +385,24 @@ const dials = [
     })),
   ),
 ].map(d => (groups.slice(1).some(group => group.keys.includes(d.key)) ? { ...d, advanced: true } : d))
+const moving = (p: Patch) => p.hold !== 2 && (!p.hold || !!p.keySelect)
+showWhen(dials, 'path count division', p => !p.hold)
+showWhen(dials, 'octave', p => !!p.keySelect)
+showWhen(dials, 'attack decay sustain', p => !!p.envelope)
+showWhen(dials, 'release', p => !!p.envelope && !!p.trigger)
+showWhen(dials, 'morph', p => p.hold === 2)
+showWhen(dials, 'travel', moving)
+showWhen(dials, 'intune', p => p.source === 4 || p.source === 20)
+showWhen(dials, 'low lowReturn high highReturn split resonance sweep crossing swell', p => !!p.mix)
+showWhen(dials, 'period', p => !!p.mix && !!p.sweep)
+showWhen(dials, 'swellTime', p => !!p.mix && !!p.swell)
+for (const n of slots) {
+  showWhen(dials, 'span' + n, p => !p.hold)
+  showWhen(dials, 'fade' + n, p => !p.hold && !p.travel)
+  showWhen(dials, 'glide' + n, p => (p.travel ? moving(p) : !p.hold))
+  showWhen(dials, 'bend' + n, p => !!p.travel && moving(p))
+}
+
 function cloud(views: Partial<View>[]) {
   const patch: Patch = {}
   views.forEach((view, i) => {
@@ -206,7 +414,16 @@ function cloud(views: Partial<View>[]) {
 // that glides, irregular grains, a resonant split and a sound that runs on.
 // The presets' glides are those of Blend put into seconds: 95 % of the way in
 // the same time.
-const today: Patch = { intune: 1, travel: 1, crossing: 1, swell: 20, [soundRun.key]: 3 }
+const today: Patch = {
+  morph: 1,
+  intune: 1,
+  travel: 1,
+  crossing: 1,
+  swell: 20,
+  swellTime: 32,
+  [soundRun.key]: 3,
+  ...cloud(slots.map(() => ({ bend: 0 }))),
+}
 // Smear 13 % is 16 ms at 120 BPM, the middle of the original's own programs.
 const loose = cloud(slots.map(() => ({ smear: 13 })))
 // A new device. Density 70 % overlaps four grains, as the original always does.
@@ -426,22 +643,22 @@ function route(p: Patch) {
   }
   /** The same clock with a scene number that glides, for so many sixteenths. A
    * grain is free to outlast its scene, because no value jumps under it. */
-  function travel(length: number, seconds: number) {
-    const stops: (Stop & { bend: number })[] = []
+  function travel(length: number, seconds: number, notes: readonly Hit[]) {
+    const stops: Change[] = []
     for (let tick = 0, i = 0; tick < length; i++) {
-      const n = order[i % order.length]!
-      const { glide, bend, span } = bank[n - 1]!
-      stops.push({ at: tick, scene: n - 1, glide, bend })
-      tick += span * step
+      const scene = (p.hold ? p.scene! : order[i % order.length]!) - 1
+      stops.push({ at: tick, scene })
+      if (p.hold) break
+      tick += bank[scene]!.span * step
     }
-    const place = journey(stops, seconds)
-    const key = journey(
-      stops.map(stop => ({ ...stop, glide: stop.bend })),
-      seconds,
-    )
-    return (tick: number, select = 0) => (select || p.hold ? at(tick, select) : still(place(tick), key(tick)))
+    const keys = p.keySelect ? notes.map(h => ({ at: h.at, scene: keyed(p, h.note) - 1 })) : []
+    const { place, pitch } = travelPath(stops, keys, seconds, scene => bank[scene]!)
+    return (tick: number) => still(place(tick), pitch(tick))
   }
-  return { order, total, step, at, travel }
+  function reader(length: number, seconds: number, notes: readonly Hit[]) {
+    return p.travel && p.hold !== 2 ? travel(length, seconds, notes) : at
+  }
+  return { order, total, step, at, reader }
 }
 function keyed(p: Patch, note: number) {
   return p.keySelect ? white.indexOf(note - 12 * (p.octave! + 1)) + 1 : 0
@@ -553,7 +770,8 @@ function voice(
     const remaining = Math.min(nextKey, Math.max(1, Math.round(state.remaining * unit)))
     const count = Math.min(frames, duration - i, remaining + speedFloor * 3)
     for (let j = 0; j < count; j++) {
-      const pos = Math.abs((anchor + j * stride) % limit)
+      const distance = Math.abs(anchor + j * stride)
+      const pos = distance < limit ? distance : distance % limit
       const x = end === 0 ? 0 : pos > end ? limit - pos : pos
       const a = Math.floor(x),
         b = Math.min(a + 1, end)
@@ -637,7 +855,11 @@ function output(p: Patch, f: AudioFrame) {
     }
   }
 }
+const clock = sceneClock()
+const settles = (p: Patch) =>
+  Math.max(tail(slowStep * p.low!, p.lowReturn!, p.mix!), tail(slowStep * p.high!, p.highReturn!, p.mix!))
 function render(p: Patch, f: AudioFrame) {
+  clock.record(p, f, settles(p))
   f.left.fill(0)
   f.right.fill(0)
   const notes = playNotes(f.notes, f.length, noteLimit(f))
@@ -646,7 +868,7 @@ function render(p: Patch, f: AudioFrame) {
   const source = material(p.source!, f.sources)
   if (!source) return
   const scenes = route(p)
-  const path = p.travel ? { at: scenes.travel(f.length, 15 / f.tempo) } : scenes
+  const path = { at: scenes.reader(f.length, 15 / f.tempo, notes) }
   const cycles = slots.map(n => period(source, p['start' + n]! / 100))
   const draw = generator(p.seed!)
   const left = new Float32Array(f.left.length),
@@ -658,6 +880,17 @@ function render(p: Patch, f: AudioFrame) {
     voice(p, f, source, path, cycles, hit, p.trigger ? [] : notes, stop, left, right, draw)
   }
   output(p, f)
+  if (
+    p.repeats ||
+    p.travel ||
+    p.crossing ||
+    p.hold === 2 ||
+    p.intune ||
+    p.swell ||
+    (p.hold ? [p.scene!] : scenes.order).some(n => p['smear' + n]) ||
+    (p.keySelect && notes.some(h => p['smear' + keyed(p, h.note)]))
+  )
+    releaseEnd(f)
 }
 
 // Stereo peak envelope for the source strip. Only the immutable local reels are cached.
@@ -681,18 +914,20 @@ function trace(source: Source) {
   if (reels.includes(source.id)) traces.set(source, path)
   return path
 }
-function face(state: Face) {
+function face(input: Face) {
+  const state = clock.view(input)
   const { html, svg, patch: p, change, length } = state
-  // Every lap after the first plays the later half of the run, where the scene
-  // clock has gone on by one pass. Stopped, now is -1.
-  const lap = (at: number) => (p[soundRun.key] && Math.min(at, state.now?.() ?? at) >= 0 ? at + length : at)
-  const tick = lap(state.tick)
+  const tick = Math.max(0, state.tick)
   const edit = p.scene!
   const views = route(p)
   const view = views.at(0, edit).view
   const hits = playNotes(state.notes, length, noteLimit(state))
-  const current = hits.findLast(h => h.at <= state.tick && (!p.trigger || h.at + h.length > state.tick))
-  const playing = views.at(tick, current ? keyed(p, current.note) : 0)
+  const read = views.reader(length, 15 / state.tempo, hits)
+  const keyAt = (t: number) => {
+    const hit = hits.findLast(h => h.at <= t && (!p.trigger || h.at + h.length > t))
+    return hit ? keyed(p, hit.note) : 0
+  }
+  const playing = read(tick, keyAt(tick))
   const pick = p.source!
   const builtIn = pick < reels.length
   const source = builtIn ? reel(pick) : undefined
@@ -740,14 +975,15 @@ function face(state: Face) {
     }
   }
   function toggle() {
-    const time = lap(state.now?.() ?? state.tick)
+    const time = state.now?.() ?? state.tick
     if (p.hold === 1 || time < 0) change({ hold: p.hold === 1 ? 0 : 1 })
-    else change({ hold: 1, scene: views.at(time, current ? keyed(p, current.note) : 0).n })
+    else change({ hold: 1, scene: read(time, keyAt(time)).n })
   }
   // Morph takes over from the scene that is being edited.
   const morph = () => change(p.hold === 2 ? { hold: 0 } : { hold: 2, morph: edit })
   function select(key: string) {
     const d = dials.find(f => f.key === key)!
+    if (d.shown && !d.shown(p)) return null
     return html`<label>${d.label}
       <select aria-label=${'Drift Bank ' + d.label} @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
       ${(d.choices ?? slots).map((text, i) => html`<option value=${i + d.min} .selected=${i + d.min === p[key]}>${text}</option>`)}
@@ -755,7 +991,9 @@ function face(state: Face) {
   }
   function control(key: string, scene: boolean) {
     const k = scene ? key + edit : key
-    const d = (scene ? fields : dials).find(item => item.key === key)!
+    const field = dials.find(item => item.key === k)!
+    if (field.shown && !field.shown(p)) return null
+    const d = scene ? fields.find(item => item.key === key)! : field
     if (d.choices) return select(key)
     const name = 'Drift Bank ' + (scene ? 'scene ' + edit + ' ' : '') + d.label
     const value = p[k]!
@@ -766,11 +1004,6 @@ function face(state: Face) {
        @input=${(e: Event) => change({ [k]: Number((e.currentTarget as HTMLInputElement).value) })}>
     </label>`
   }
-  // Only the settings that act in the chosen glide, and the pitch of a sound
-  // that was not recorded at C.
-  const idle = p.travel ? 'fade' : 'bend'
-  const soundId = builtIn ? reels[pick]! : 'pad-' + (pick - reels.length + 1)
-  const shown = (keys: string[]) => keys.filter(key => key !== idle)
   const base = Math.floor((tick / views.step) % views.total)
   const mark = playing.view.start * 7.2
   const ruler = Array.from(
@@ -945,7 +1178,7 @@ function face(state: Face) {
         <div class="dbMeter">
           <b>${materials[pick]}</b>
           <span>${builtIn ? '2.00 s' : 'Built-in pad'}</span>
-          <span>${p.hold === 2 ? 'Morph' : p.hold ? 'Held' : current && keyed(p, current.note) ? 'Key' : 'Play'} ${playing.n} · ${p.hold ? '' : (base + 1) + '/'}${views.total}</span>
+          <span>${keyAt(tick) ? 'Key' : p.hold === 2 ? 'Morph' : p.hold ? 'Held' : 'Play'} ${playing.n} · ${p.hold ? '' : (base + 1) + '/'}${views.total}</span>
         </div>
         <div class="dbPlot" role="slider" tabindex="0" aria-label=${'Scene ' + edit + ' start, up and down set grain length'}
           aria-valuemin="0" aria-valuemax="100" aria-valuenow=${x}
@@ -1013,8 +1246,8 @@ function face(state: Face) {
       )}
       ${groups.map(
         (group, i) => html`<div class="dbFields" data-page=${i}>
-        ${shown(group.keys).map(key => control(key, i === 0))}
-        ${i === 0 ? [control('travel', false), flat[soundId] ? control('intune', false) : null] : null}
+        ${group.keys.map(key => control(key, i === 0))}
+        ${i === 0 ? [control('travel', false), control('intune', false)] : null}
       </div>`,
       )}
     </div>
@@ -1033,6 +1266,7 @@ export const device: Device = {
   // Long enough for a cloud, whose grains are never the same twice, to change
   // over unheard. It ends on the downbeat, so no note is struck twice.
   carries: p => (p[soundRun.key] ? 0.2 : 0),
+  settles,
   dials,
   presets,
   render,

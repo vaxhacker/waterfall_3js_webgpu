@@ -293,6 +293,56 @@ test('a shared effect preserves receiver buses and cannot overwrite reusable dry
   assert.deepEqual([a.buffer.data[0][0], b.buffer.data[0][0]], [.25, .5])
 })
 
+test('a newly inserted Frost Mill carries each receiver bus through its entire two-bar loop', async t => {
+  const { renderDevices, renderOn } = await api(
+    'examples/mixer', "export { renderDevices, renderOn } from '@waterfallmusic/sdk/devices/audio'",
+  )
+  class Stereo {
+    constructor({ length }) {
+      this.data = [new Float32Array(length), new Float32Array(length)]
+    }
+    getChannelData(n) { return this.data[n] }
+  }
+  const old = globalThis.AudioBuffer
+  globalThis.AudioBuffer = Stereo
+  t.after(() => {
+    if (old) globalThis.AudioBuffer = old
+    else delete globalThis.AudioBuffer
+  })
+  const sequence = new StepSequence(), rate = 48000
+  sequence.clock(120, 16)
+  sequence.editChain(1, { add: 'frostmill' })
+  const d = deviceBank.get('frostmill'), patch = sequence.chain(1).patches.frostmill
+  assert.deepEqual(patch, startFor(d))
+  assert.equal(sequence.bars, 2)
+  const length = rate * 4
+  const project = { sequence, receiver: { tuning: 440 } }
+  const inputs = ['Wf33', 'Grains'].map((source, bus) => {
+    const buffer = new Stereo({ length })
+    const x = buffer.getChannelData(bus)
+    for (let i = 0; i < length; i++) x[i] = 0.3 * Math.sin(i * (bus ? 0.08 : 0.03))
+    return { source, buffer, channel: 1 }
+  })
+  const parts = renderDevices(project, project, [...inputs], true)
+  assert.equal(parts.length, 2)
+  for (const [bus, input] of inputs.entries()) {
+    const { buffer, opening } = parts.find(part => part.source === input.source)
+    assert.equal(opening, 4)
+    assert.equal(buffer.getChannelData(bus).length, 2 * length)
+    assert.ok(buffer.getChannelData(1 - bus).every(x => x === 0))
+    const copy = () => ({ left: input.buffer.data[0].slice(), right: input.buffer.data[1].slice() })
+    const first = copy(), next = { ...sequence.score(1), rate, root: 440, sources: [], loop: true, ...copy() }
+    renderOn(d, patch, next, first, d.carries(patch))
+    const actual = buffer.getChannelData(bus), side = bus ? 'right' : 'left'
+    for (const [pass, expected] of [first, next].entries()) {
+      const x = actual.subarray(pass * length, (pass + 1) * length)
+      assert.ok(x.some(v => Math.abs(v) > 0.01))
+      assert.deepEqual(x, expected[side])
+    }
+    assert.notDeepEqual(first[side].subarray(0, 2000), next[side].subarray(0, 2000))
+  }
+})
+
 test('timed CC volume and pan preserve the trigger while expression scales its held gate', async () => {
   const { gateEnvelope } = await loadPlayback()
   const s = new StepSequence()

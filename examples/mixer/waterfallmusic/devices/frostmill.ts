@@ -1,6 +1,17 @@
 import { soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
-import { added, between, mostGrains, travelTime } from '@waterfallmusic/sdk/devices/driftbank'
-import type { Device, Dial, Patch } from '@waterfallmusic/sdk/devices/types'
+import {
+  added,
+  between,
+  fitGrain,
+  passFrames,
+  releaseEnd,
+  sceneClock,
+  showWhen,
+  slowStep,
+  tail,
+  travelPath,
+} from '@waterfallmusic/sdk/devices/driftbank'
+import type { Device, Dial, Hit, Patch } from '@waterfallmusic/sdk/devices/types'
 
 const letters = 'ABCDEFGH'
 // The original's read point stands still for up to four seconds, and its longest
@@ -66,7 +77,21 @@ function cycle(p: Patch) {
     const cursor = step % period
     return stops.findIndex(stop => cursor < stop)
   }
-  return { bank, at }
+  function travel(length: number, tempo: number, notes: readonly Hit[]) {
+    if (!p.travel || p.hold === morphing) return
+    const auto = [{ at: 0, scene: at(0) }]
+    if (!p.hold)
+      for (let t = bank[0]!.dwell; t < length; t += bank[at(t)]!.dwell) auto.push({ at: t, scene: at(t) })
+    const keys =
+      p.keys === 1
+        ? notes
+            .map(h => ({ at: h.at, scene: noteSteps.indexOf(h.note - p.keyBase!) }))
+            .filter(h => h.scene >= 0)
+            .sort((a, b) => a.at - b.at)
+        : []
+    return travelPath(auto, keys, 15 / tempo, n => ({ glide: bank[n]!.drift, bend: bank[n]!.bend }))
+  }
+  return { bank, at, travel }
 }
 
 // A state-variable filter with trapezoidal integrators. Each side keeps its own two memories.
@@ -105,12 +130,19 @@ function channel(p: Patch, rate: number, step: number, length: number) {
   const hp = filter(rate, q, p.lowCut!)
   const lp = filter(rate, q, p.highCut!)
   const split = filter(rate, 0.55 + p.focus! * 0.01, p.split!)
+  const filterOn = p.filter,
+    mix = p.echo!,
+    motion = p.orbit || p.swell
+  const bassTail = p.bassTail!,
+    airTail = p.airTail!
+  let a = 0,
+    b = 0
   function bandpass(x: number) {
-    return p.filter! ? lp.sample(hp.sample(x, true)) : x
+    return filterOn ? lp.sample(hp.sample(x, true)) : x
   }
   function echo(x: number, i: number) {
-    if (!p.echo!) return x
-    if ((p.orbit! || p.swell!) && i % 32 === 0)
+    if (!mix) return x
+    if (motion && i % 32 === 0)
       split.tune(
         p.split! * 2 ** (p.orbit! * 0.018 * Math.sin((Math.PI * i) / ((p.orbitTime! / 2) * step))),
         p.swell! &&
@@ -118,18 +150,47 @@ function channel(p: Patch, rate: number, step: number, length: number) {
             0.01 * clamp(p.focus! + p.swell! * Math.sin((2 * Math.PI * i) / (p.swellTime! * step)), 0, 100),
       )
     const bottom = split.sample(x)
-    const a = i % low.length,
-      b = i % high.length
     const bass = low[a]!,
       air = high[b]!
-    low[a] = Math.tanh(bottom + bass * p.bassTail! * 0.01)
-    high[b] = Math.tanh(x - bottom + air * p.airTail! * 0.01)
-    return x + (bass + air - x) * p.echo! * 0.01
+    low[a] = Math.tanh(bottom + bass * bassTail * 0.01)
+    high[b] = Math.tanh(x - bottom + air * airTail * 0.01)
+    if (++a === low.length) a = 0
+    if (++b === high.length) b = 0
+    return x + (bass + air - x) * mix * 0.01
   }
   return { memory, bandpass, echo }
 }
 
+function activeRegions(p: Patch) {
+  if (p.keys === 1) return [...letters]
+  if (!p.hold) return [...letters.slice(0, p.count)]
+  const place = p.hold === morphing ? p.morph! : p.hold
+  return [letters[Math.floor(place) - 1]!, letters[Math.ceil(place) - 1]!]
+}
+
+const display = sceneClock()
+function settles(p: Patch) {
+  const echo = Math.max(
+    tail(p.bassTime! * slowStep, p.bassTail!, p.echo!),
+    tail(p.airTime! * slowStep, p.airTail!, p.echo!),
+  )
+  const memory = slowStep * p.memory!
+  const longest = activeRegions(p).map(letter => {
+    const position = p['position' + letter]!
+    // Both the memory and grid are in sixteenths. Round before scatter,
+    // exactly as at launch. A tap at zero has no delay to fill.
+    const back = Math.min(1, ((p.read ? position : 100 - position) + p.sweep!) / 100) * p.memory!
+    const delay = (p.snap ? Math.round(back) : back) * slowStep
+    const stand = p.read ? (longestStand * p.steady!) / 100 : 0
+    if (!delay && !stand) return 0
+    const lookback = Math.min(memory, delay + (memory * p.scatter!) / 100) + stand
+    return tail(lookback, p.freeze ? 0 : p['recycle' + letter]!)
+  })
+  return Math.max(...longest) + echo
+}
+
 const render: NonNullable<Device['render']> = (p, f) => {
+  display.record(p, f, settles(p))
   const { left, right, rate } = f
   const n = Math.min(left.length, right.length)
   if (n < 2) {
@@ -138,11 +199,10 @@ const render: NonNullable<Device['render']> = (p, f) => {
     return
   }
   const step = (15 * rate) / f.tempo
-  // A run that plays on holds two passes. Freeze counts from the start of each,
-  // and lets go when the next one begins.
-  const pass = f.open ? Math.floor(n / 2) : n
-  const latch = p.freeze! ? Math.max(1, Math.round(p.capture! * 0.01 * pass)) : pass
-  const { at, bank } = cycle(p)
+  // Capture ends once. Later passes keep the same frozen piece.
+  const latch = p.freeze ? Math.max(1, Math.round(p.capture! * 0.01 * passFrames(f, p, settles(p)))) : n
+  const { at, bank, travel } = cycle(p)
+  const walk = travel(f.length, f.tempo, f.notes)
   const a = channel(p, rate, step, n)
   const b = channel(p, rate, step, n)
   const pedals = p.pedal! ? f.controls.filter(c => c.cc === 64).sort((x, y) => x.at - y.at) : []
@@ -172,22 +232,13 @@ const render: NonNullable<Device['render']> = (p, f) => {
   let index = at(0)
   let nextStep = 1
   let level = 0
-  let nextGrain = Math.min(Math.round(0.008 * rate), Math.floor(n / 4))
+  let nextGrain = delayed || p.snap ? 0 : Math.min(Math.round(0.008 * rate), Math.floor(n / 4))
   // Travel and Morph read every value at a place between the regions, counted
   // from 0. The shift has a place of its own.
   const morphed = p.hold === morphing
   const mixed = !!p.travel || morphed
-  let place = morphed ? p.morph! - 1 : 0,
-    shiftPlace = place,
-    goal = -1
-  const pull = (glide: number) => (glide ? -Math.expm1(-1 / (rate * travelTime(glide))) : 1)
-  const pulls = bank.map(s => ({ drift: pull(s.drift), bend: pull(s.bend) }))
-  const valueAt = (key: 'level' | 'feedback') => {
-    const floor = Math.floor(place)
-    const from = bank[floor]![key]
-    return from + (bank[Math.min(7, floor + 1)]![key] - from) * (place - floor)
-  }
-  const standing = Math.round(p.steady! * 0.01 * longestStand * rate)
+  let place = morphed ? p.morph! - 1 : 0
+  const standing = delayed ? Math.round(p.steady! * 0.01 * longestStand * rate) : 0
   // Until this frame a held key freezes.
   let heldTo = 0
   // Where a freeze ends, old and new sound meet in the memory. A run that plays
@@ -198,34 +249,53 @@ const render: NonNullable<Device['render']> = (p, f) => {
     edgeL = 0,
     edgeR = 0
 
-  /** Strikes a grain that counts its place back from now, in frames. */
-  function launchBack(i: number, beat: number) {
-    const s = mixed ? { ...between(bank, place), shift: between(bank, shiftPlace).shift } : bank[index]!
+  let direct = false,
+    tap = 0,
+    frozenAt = 0
+  const attack = Math.max(1, Math.round(rate * 0.004))
+  /** Count back in frames. While rolling, wait for the requested recording.
+   * After Freeze fit the delay and the whole grain to the captured part. */
+  function launchBack(i: number, beat: number, s: (typeof bank)[number], frozen: boolean) {
     const reach = Math.round(step * p.memory!)
     const scan = ((beat / 4) % 1) * 2 - 1
-    // Towards 100 % is older in Delay and newer in Share.
-    const range = delayed ? reach : Math.min(written, reach) - 1
+    const range = delayed && !frozen ? reach : Math.min(written, reach)
     const x = clamp((s.position + (delayed ? -scan : scan) * p.sweep!) * 0.01, 0, 1)
     let back = range * (delayed ? x : 1 - x)
-    // The delay before Beat sets the length, as in the original. At the newest
-    // sound that would be nothing, so 8 ms is the shortest.
-    const size = delayed
-      ? clamp((s.window * 0.01 * back) / 4, 0.008 * rate, longestGrain * rate)
-      : s.size * 0.001 * rate
-    const loosen = s.smear * 0.01 * size
-    const duration = Math.max(
-      2,
-      Math.round(clamp(loosen ? size + loosen * random() : size, 0.004 * rate, longestGrain * rate)),
-    )
-    const spacing = loosen ? loosen + loosen * random() : size / p.density!
-    const speed = 2 ** (clamp(s.shift + p.transpose! + shift + p.waver! * random(), -36, 36) / 12)
+    const size = delayed ? Math.min((s.window * 0.01 * back) / 4, longestGrain * rate) : s.size * 0.001 * rate
     if (p.snap) back = Math.round(back / step) * step
     if (delayed && standing) back += i % standing
-    back += p.scatter! * 0.01 * random() * range
-    // In the middle of the grain the delay is exact at any speed. A fast grain
-    // must not run past the newest sound.
-    const half = duration / 2
-    let cursor = written - Math.max(back, half * (1 + speed)) + half * (1 - speed)
+    const history = frozen ? Math.min(written, reach + standing) : reach + standing
+    if (!frozen && back < 2) {
+      direct = true
+      nextGrain = i + Math.max(1, Math.round(rate * 0.001))
+      return
+    }
+    // When a live tap freezes, its next sample is the start of the
+    // captured loop. Give the transition the same short window as its fade.
+    const capturedTap = frozen && back < 2
+    if (capturedTap) back = history
+    const speed = 2 ** (clamp(s.shift + p.transpose! + shift + p.waver! * random(), -36, 36) / 12)
+    const grain = fitGrain(
+      history,
+      written,
+      Math.min(back, history),
+      capturedTap ? Math.max(attack, size) : size,
+      speed,
+      s.smear * 0.01,
+      p.density!,
+      p.scatter! * 0.01 * range,
+      random,
+      rate,
+    )
+    if (!grain) return
+    const { duration, hop, offset } = grain
+    // Continue through the captured tape instead of looping a sub-cycle
+    // grain at a fixed phase. Fade both edges inside this piece only.
+    const loop = capturedTap || (delayed && frozen && !standing)
+    const from = written - history
+    const taper = loop ? Math.min(attack, history / 4) : attack
+    let cursor = written + offset
+    if (loop) cursor = from + ((history + offset + i - frozenAt) % history)
     const pan = p.width! * 0.01 * random()
     const wide = 1 - Math.max(0, pan),
       other = 1 + Math.min(0, pan)
@@ -238,13 +308,16 @@ const render: NonNullable<Device['render']> = (p, f) => {
       const window = ramp(Math.min(1, j * rise, (duration - j) * fall))
       weights[k] = weights[k]! + window
       // Before the first sound the memory is empty.
-      if (cursor < 0 || last < 0) continue
+      if (loop && cursor >= written) cursor -= history
+      if (cursor < 0 || cursor > written - 1 || last < 0) continue
       const point = Math.min(last, Math.floor(cursor)),
         frac = Math.min(1, cursor - point)
-      wl[k] = wl[k]! + window * wide * (a.memory[point]! * (1 - frac) + a.memory[point + 1]! * frac)
-      wr[k] = wr[k]! + window * other * (b.memory[point]! * (1 - frac) + b.memory[point + 1]! * frac)
+      const distance = loop ? Math.min(cursor - from, written - 1 - cursor) : cursor
+      const gain = distance < taper ? window * ramp(distance / taper) : window
+      wl[k] = wl[k]! + gain * wide * (a.memory[point]! * (1 - frac) + a.memory[point + 1]! * frac)
+      wr[k] = wr[k]! + gain * other * (b.memory[point]! * (1 - frac) + b.memory[point + 1]! * frac)
     }
-    nextGrain = i + Math.max(1, Math.round(Math.max(spacing, size / mostGrains)))
+    nextGrain = i + hop
   }
 
   for (let i = 0; i < n; i++) {
@@ -261,58 +334,77 @@ const render: NonNullable<Device['render']> = (p, f) => {
     }
     if (selected >= 0) index = selected
     else if (i >= Math.round(nextStep * step)) index = at(nextStep++)
-    const s = bank[index]!
-    if (mixed && !morphed) {
-      // The first region is where the pass begins. A key held there counts.
-      if (goal < 0) place = shiftPlace = index
-      goal = index
-      place += (goal - place) * pulls[goal]!.drift
-      shiftPlace += (goal - shiftPlace) * pulls[goal]!.bend
-    }
+    if (walk) place = walk.place(beat)
+    else if (morphed && selected >= 0) place = selected
     // A key at the start of the pass sets the initial level before glide begins.
-    const target = (mixed ? valueAt('level') : s.level) * 0.01
+    // Only these two values change between launches. Interpolate them
+    // together without building an entire region at audio rate.
+    const lower = mixed ? Math.floor(place) : index
+    const from = bank[lower]!,
+      to = bank[Math.min(7, lower + 1)]!
+    const fraction = mixed ? place - lower : 0
+    const target = (from.level + (to.level - from.level) * fraction) * 0.01
     level = i === 0 ? target : level + (target - level) * fade
     const base = i % span
-    if (i >= nextGrain && written && loose) launchBack(i, beat)
-    else if (i >= nextGrain && written) {
-      const s = mixed ? { ...between(bank, place), shift: between(bank, shiftPlace).shift } : bank[index]!
-      const duration = Math.max(2, Math.round(s.size * 0.001 * rate))
-      const speed = 2 ** (clamp(s.shift + p.transpose! + shift + p.waver! * random(), -36, 36) / 12)
-      const pan = p.width! * 0.01 * random()
-      const start = Math.max(0, written - Math.max(1, Math.round(step * p.memory!)))
-      const scan = ((beat / 4) % 1) * 2 - 1
-      const x = clamp((s.position + scan * p.sweep! + p.scatter! * random()) * 0.01, 0, 1)
-      const extent = written - 1 - start
-      const center = extent * x
-      const attack = duration * p.rise! * 0.01,
-        release = duration * p.fall! * 0.01
-      const end = Math.min(n - i, duration)
-      for (let j = 0; j < end; j++) {
-        // Mirror the edges. A grain that extends past a frozen edge must never read future audio.
-        const offset = Math.abs(center + (j - duration * 0.5) * speed)
-        const wrapped = offset <= extent ? offset : extent ? offset % (2 * extent) : 0
-        const address = start + (wrapped <= extent ? wrapped : 2 * extent - wrapped)
-        const point = Math.floor(address),
-          frac = address - point
-        const other = Math.min(point + 1, written - 1)
-        const window = ramp(Math.min(1, j / attack, (duration - j) / release))
-        const dest = (base + j) % span
-        wl[dest] =
-          wl[dest]! +
-          window * (1 - Math.max(0, pan)) * (a.memory[point]! * (1 - frac) + a.memory[other]! * frac)
-        wr[dest] =
-          wr[dest]! +
-          window * (1 + Math.min(0, pan)) * (b.memory[point]! * (1 - frac) + b.memory[other]! * frac)
-        weights[dest] = weights[dest]! + window
+    const frozen = i >= latch || pedal || i < heldTo
+    if ((delayed || p.snap) && frozen !== stopped) {
+      nextGrain = i
+      frozenAt = i
+    }
+    if (frozen && !stopped && written) {
+      stopped = true
+      edgeL = a.memory[written - 1]!
+      edgeR = b.memory[written - 1]!
+    }
+    if (i >= nextGrain && (written || delayed || p.snap)) {
+      const s = mixed
+        ? { ...between(bank, place), shift: between(bank, walk ? walk.pitch(beat) : place).shift }
+        : bank[index]!
+      // The allocation can cover the entire bank. Only the audible region
+      // decides how to launch, so an edit to a silent region cannot move it.
+      direct = false
+      if (delayed || p.snap || s.smear) launchBack(i, beat, s, frozen)
+      else {
+        const duration = Math.max(2, Math.round(s.size * 0.001 * rate))
+        const speed = 2 ** (clamp(s.shift + p.transpose! + shift + p.waver! * random(), -36, 36) / 12)
+        const pan = p.width! * 0.01 * random()
+        const start = Math.max(0, written - Math.max(1, Math.round(step * p.memory!)))
+        const scan = ((beat / 4) % 1) * 2 - 1
+        const x = clamp((s.position + scan * p.sweep! + p.scatter! * random()) * 0.01, 0, 1)
+        const extent = written - 1 - start
+        const center = extent * x
+        const attack = duration * p.rise! * 0.01,
+          release = duration * p.fall! * 0.01
+        const end = Math.min(n - i, duration)
+        for (let j = 0; j < end; j++) {
+          // Mirror the edges. A grain that extends past a frozen edge must never read future audio.
+          const offset = Math.abs(center + (j - duration * 0.5) * speed)
+          const wrapped = offset <= extent ? offset : extent ? offset % (2 * extent) : 0
+          const address = start + (wrapped <= extent ? wrapped : 2 * extent - wrapped)
+          const point = Math.floor(address),
+            frac = address - point
+          const other = Math.min(point + 1, written - 1)
+          const window = ramp(Math.min(1, j / attack, (duration - j) / release))
+          const dest = (base + j) % span
+          wl[dest] =
+            wl[dest]! +
+            window * (1 - Math.max(0, pan)) * (a.memory[point]! * (1 - frac) + a.memory[other]! * frac)
+          wr[dest] =
+            wr[dest]! +
+            window * (1 + Math.min(0, pan)) * (b.memory[point]! * (1 - frac) + b.memory[other]! * frac)
+          weights[dest] = weights[dest]! + window
+        }
+        nextGrain = i + Math.max(1, Math.round(duration / p.density!))
       }
-      nextGrain = i + Math.max(1, Math.round(duration / p.density!))
     }
     const scale = level / Math.max(1, weights[base]!)
-    const l = a.bandpass(wl[base]! * scale),
-      r = b.bandpass(wr[base]! * scale)
+    if (direct || tap) tap = clamp(tap + (direct && !frozen ? 1 : -1), 0, attack)
+    const gain = tap ? level * ramp(tap / attack) : 0
+    const l = a.bandpass(wl[base]! * scale + (gain ? (frozen ? edgeL : Math.tanh(left[i]!)) * gain : 0)),
+      r = b.bandpass(wr[base]! * scale + (gain ? (frozen ? edgeR : Math.tanh(right[i]!)) * gain : 0))
     wl[base] = wr[base] = weights[base] = 0
-    if (i % pass < latch && !pedal && i >= heldTo) {
-      const feedback = mixed ? valueAt('feedback') : s.feedback
+    if (!frozen) {
+      const feedback = from.feedback + (to.feedback - from.feedback) * fraction
       a.memory[written] = Math.tanh(left[i]! + l * feedback * 0.01)
       b.memory[written] = Math.tanh(right[i]! + r * feedback * 0.01)
       if (stopped) {
@@ -325,26 +417,12 @@ const render: NonNullable<Device['render']> = (p, f) => {
         b.memory[written] = edgeR + (b.memory[written]! - edgeR) * fresh
       }
       written++
-    } else if (!stopped && written) {
-      stopped = true
-      edgeL = a.memory[written - 1]!
-      edgeR = b.memory[written - 1]!
     }
     left[i] = Math.tanh(a.echo(l, i))
     right[i] = Math.tanh(b.echo(r, i))
   }
 
-  // A run that plays on is joined by the host. Otherwise the next pass starts
-  // with empty capture and echo memories. Release only the audible return to
-  // that zero boundary, after all feedback.
-  if (f.open) return
-  const release = Math.max(1, Math.min(Math.floor(n / 4), Math.round(rate * 0.004)))
-  for (let j = 0; j < release; j++) {
-    const i = n - 1 - j
-    const gain = ramp(j / release)
-    left[i] = left[i]! * gain
-    right[i] = right[i]! * gain
-  }
+  releaseEnd(f)
 }
 
 const dials: Dial[] = [
@@ -415,12 +493,46 @@ const dials: Dial[] = [
   }),
 ]
 
+const moving = (p: Patch) => p.hold !== morphing && (!p.hold || p.keys === 1)
+showWhen(dials, 'capture', p => !!p.freeze)
+showWhen(dials, 'steady', p => !!p.read)
+showWhen(dials, 'morph', p => p.hold === morphing)
+showWhen(dials, 'count', p => !p.hold)
+showWhen(dials, 'travel', moving)
+showWhen(dials, 'glide', p => !p.hold || p.keys === 1)
+showWhen(dials, 'density', p => {
+  const active = activeRegions(p)
+  // A manual blend has even spacing only if both its endpoints do.
+  return p.hold === morphing && p.keys !== 1
+    ? active.every(k => !p['smear' + k])
+    : active.some(k => !p['smear' + k])
+})
+showWhen(dials, 'lowCut highCut resonance', p => !!p.filter)
+showWhen(dials, 'bassTime airTime bassTail airTail split focus orbit swell', p => !!p.echo)
+showWhen(dials, 'orbitTime', p => !!p.echo && !!p.orbit)
+showWhen(dials, 'swellTime', p => !!p.echo && !!p.swell)
+showWhen(dials, 'keyBase', p => p.keys === 1 || p.keys === 2)
+for (const k of letters) {
+  showWhen(dials, 'grain' + k, p => !p.read)
+  showWhen(dials, 'window' + k, p => !!p.read)
+  showWhen(dials, 'drift' + k + ' bend' + k, p => moving(p) && !!p.travel)
+  showWhen(dials, 'dwell' + k, p => !p.hold || (!p.read && !p.travel && p.hold !== morphing))
+}
+
 /** One setting in all eight regions, or in as many as there are values. */
 const across = (key: string, ...values: number[]): Patch =>
   Object.fromEntries(Array.from(letters, (letter, i) => [key + letter, values[i] ?? values.at(-1)!]))
 // What the original does and older songs do not. Glide 44 % is 32 ms, close to
 // the Level glide. Smear 20 % overlaps five grains.
 const today: Patch = {
+  read: 1,
+  snap: 1,
+  steady: 0,
+  morph: 1,
+  orbitTime: 8,
+  swellTime: 32,
+  ...across('window', 40),
+  ...across('bend', 0),
   travel: 1,
   swell: 20,
   [soundRun.key]: 2,
@@ -447,7 +559,7 @@ export const device: Device = {
   kind: 'effect',
   surface: '#252849',
   accent: '#b5ddff',
-  help: 'Drag across history and up for longer grains. Freeze ends capture at a set point in each pass. A–H hold a region unless MIDI selects another.',
+  help: 'Drag across history and up for longer grains. Freeze holds the recording after the capture point. A–H hold a region unless MIDI selects another.',
   dials,
   render,
   presets: [
@@ -458,6 +570,7 @@ export const device: Device = {
         ...today,
         freeze: 0,
         read: 1,
+        snap: 0,
         positionA: 92,
         positionB: 35,
         positionC: 65,
@@ -487,8 +600,9 @@ export const device: Device = {
         gainA: 100,
         gainB: 86,
         ...across('drift', 66),
-        // A bar at a time, so that every bar freezes a new piece, and a History
-        // that holds that piece and nothing from the bar before.
+        // Share keeps the long, fixed-size grains on this short capture.
+        read: 0,
+        snap: 0,
         [soundRun.key]: 1,
         memory: 7,
         freeze: 1,
@@ -512,6 +626,8 @@ export const device: Device = {
       name: 'Hushed crossing',
       patch: {
         ...today,
+        read: 0,
+        snap: 0,
         ...across('drift', 56),
         freeze: 0,
         memory: 3,
@@ -531,23 +647,23 @@ export const device: Device = {
   ],
   start,
   cycle: soundBars,
+  settles,
   // The same input runs through both passes, so only the grains and the echoes
   // still differ at the end. It ends on the downbeat, before the next attack.
   carries: p => (p[soundRun.key] ? 0.1 : 0),
-  face({ html, svg, patch: p, tick, now, length, notes, controls, change }) {
-    const { bank, at } = cycle(p)
+  face(state) {
+    const { html, svg, patch: p, tick, tempo, length, notes, controls, change, steps } = display.view(state)
+    const { bank, at, travel } = cycle(p)
     const time = Math.max(0, tick) % length
-    // Every lap after the first plays the later half of the run, where the walk
-    // has gone on by one pass. Stopped, now is -1.
-    const lap = p[soundRun.key] && Math.min(tick, now?.() ?? tick) >= 0 ? length : 0
-    let active = at(time + lap)
+    const walk = travel(length, tempo, notes)
+    let active = walk ? Math.round(walk.place(time)) : at(time)
     let last = -1
     if (p.keys === 1)
       for (const hit of notes) {
         const slot = noteSteps.indexOf(hit.note - p.keyBase!)
         if (hit.at >= last && hit.at <= time && slot !== -1) {
           last = hit.at
-          active = slot
+          if (!walk) active = slot
         }
       }
     const keyed = last >= 0
@@ -561,7 +677,7 @@ export const device: Device = {
         }
       }
     const touched = p.keys === 3 && notes.some(hit => hit.at <= time && hit.at + hit.length > time)
-    const locked = pedal || touched || (p.freeze && time >= length * p.capture! * 0.01)
+    const locked = pedal || touched || (p.freeze && time >= steps * p.capture! * 0.01)
     const letter = letters[active]!
     const s = bank[active]!
     // The height of the map is the length of a grain: its share of the delay, or
@@ -652,10 +768,14 @@ export const device: Device = {
     }
     const adjust = (key: string, label: string) => {
       const field = dials.find(item => item.key === key + letter)!
+      if (field.shown && !field.shown(p)) return null
       const set = (e: Event) => {
         const input = e.currentTarget as HTMLInputElement
         const region = input.dataset.region ?? letter
-        change({ [key + region]: Number(input.value), hold: letters.indexOf(region) + 1 })
+        // Dwell and glide need a moving route. Latching the region on
+        // the first input would also hide the slider mid-gesture.
+        const moving = key === 'dwell' || key === 'drift' || key === 'bend'
+        change({ [key + region]: Number(input.value), hold: moving ? p.hold! : letters.indexOf(region) + 1 })
       }
       return html`<label>
         <span>${label}</span><output>${p[field.key]} ${field.unit}</output>

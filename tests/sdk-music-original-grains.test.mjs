@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { deviceBank, sdkAlias } from './midi/workstation.mjs'
+import { deviceBank, MusicDocuments, MusicProject, MusicTransport, sdkAlias } from './midi/workstation.mjs'
 
 // The host's own way of rendering a device that plays on, and the pieces that
 // the four devices share.
@@ -43,20 +43,20 @@ const struck = (rate, n) => Float32Array.from({ length: n }, (_, i) => {
   return 0.5 * Math.exp((-6 * t) / rate) * Math.min(1, t / 40) * Math.sin((i * 2 * Math.PI * [220, 277, 330, 440][Math.floor(i / beat) % 4]) / rate)
 })
 /** Renders so many bars from silence, as the host does for a restart. */
-function play(d, patch, { rate = low, bars = 1, notes = [], tempo = 120, input } = {}) {
+function play(d, patch, { rate = low, bars = 1, notes = [], tempo = 120, input, open = false, scheduled = false } = {}) {
   const length = 16 * bars, n = Math.round((length * 15 * rate) / tempo)
   const signal = () => input ? Float32Array.from({ length: n }, (_, i) => input(i)) : d.kind === 'effect' ? struck(rate, n) : new Float32Array(n)
-  const frame = { rate, tempo, length, bars, notes, controls: [], channel: 1, root: 440, sources, left: signal(), right: signal() }
+  const frame = { rate, tempo, length, bars, notes, open, scheduled, controls: [], channel: 1, root: 440, sources, left: signal(), right: signal() }
   d.render(patch, frame)
   return frame
 }
 /** Renders the first pass and the one that repeats, joined as the host does. At
  * some tempos the first is a frame shorter. */
-function playOn(d, patch, { rate = low, input, notes = [], tempo = 120 } = {}) {
-  const bars = d.cycle(patch), frames = (240 * rate * bars) / tempo
-  const signal = n => input ? Float32Array.from({ length: n }, (_, i) => input(i)) : d.kind === 'effect' ? struck(rate, n) : new Float32Array(n)
+function playOn(d, patch, { rate = low, input, notes = [], tempo = 120, steps = 16, laterInput = input, scheduled = false } = {}) {
+  const bars = d.cycle(patch), frames = (steps * 15 * rate * bars) / tempo
+  const signal = (n, source = input) => source ? Float32Array.from({ length: n }, (_, i) => source(i)) : d.kind === 'effect' ? struck(rate, n) : new Float32Array(n)
   const [early, later] = [Math.round(frames), Math.ceil(frames)]
-  const frame = { rate, tempo, length: 16 * bars, bars, notes, controls: [], channel: 1, root: 440, sources, left: signal(later), right: signal(later) }
+  const frame = { rate, tempo, length: steps * bars, bars, notes, loop: true, scheduled, controls: [], channel: 1, root: 440, sources, left: signal(later, laterInput), right: signal(later, laterInput) }
   const first = { left: signal(early), right: signal(early) }
   renderOn(d, patch, frame, first, d.carries(patch))
   return { first, frame }
@@ -84,7 +84,7 @@ const songs = {
   ],
   cirrusbay: [
     [{}, '2e3f6e8efd7d4625'],
-    [{ source: 19, route: 1, gate: 2, density: 300, echo: 50, tide: 80 }, '5893ce0095c38240'],
+    [{ source: 19, route: 1, gate: 1, density: 300, echo: 50, tide: 80 }, '357ec048f157dbef'],
   ],
   stillroom: [
     [{}, 'b65d9d7b8ac27897'],
@@ -106,10 +106,41 @@ for (const id of ids)
     }
   })
 
-test('an older song can leave every newer dial out', () => {
-  // As many dials as each device had in 1.28. The song reader asks for those.
-  const before = { driftbank: 109, cirrusbay: 76, stillroom: 140, frostmill: 78 }
-  for (const d of grains) assert.equal(d.dials.filter(dial => !dial.added).length, before[d.id], d.id)
+// Released dial names and order from the old device descriptors. These must
+// survive both the chain and the song codec, including the Latch menu index.
+test('unchanged 1.28 grain patches round-trip without an added key or changed samples', t => {
+  const old = {
+    driftbank: ['source path division count scene hold trigger track keySelect octave rise fall width spray seed envelope attack decay sustain release mix low lowReturn high highReturn split resonance sweep period', 'start size span gain density transpose shift jitter glide fade', '12345678'],
+    cirrusbay: ['source route count focus split keyboard gate transpose glide density scatter width seed rise fall attack decay sustain release echo lowTime highTime lowReturn highReturn cross resonance tide period', 'start size stay pitch dust gain', 'ABCDEFGH'],
+    stillroom: ['mix scene mode count division holdAt freeze latch history attack decay scatter pan move period seed filter highpass lowpass resonance echo lowSteps highSteps lowReturn highReturn splitHz splitRes sweep cycle pulse pulseCycle keyFreeze keyScene split keyPitch keyGate', 'position size dwell level shift transpose jitter feedback smear glide slew snap reverse', '12345678'],
+    frostmill: ['freeze capture memory count hold density scatter sweep transpose waver width glide rise fall seed filter lowCut highCut resonance echo bassTime airTime bassTail airTail split focus orbit pedal keys keyBase', 'position grain dwell shift gain recycle', 'ABCDEFGH'],
+  }
+  function desk() {
+    const project = new MusicProject(), transport = new MusicTransport(project)
+    t.after(() => { transport.close(); project.close() })
+    return { sequence: project.sequence, docs: new MusicDocuments(project, transport) }
+  }
+  const a = desk(), b = desk()
+  for (const [i, id] of ids.entries()) {
+    const d = device(id), [shared, local, suffix] = old[id]
+    const keys = [...shared.split(' '), ...[...suffix].flatMap(k => local.split(' ').map(field => field + k))]
+    assert.deepEqual(d.dials.filter(f => !f.added).map(f => f.key), keys, id)
+    const patch = patchFor(d, songs[id][1][0])
+    a.sequence.setChain(i + 1, { ...a.sequence.chain(i + 1), order: [id], patches: { [id]: patch } })
+    assert.deepEqual(Object.keys(JSON.parse(a.docs.save()).chains[i].patches[id]), keys)
+  }
+  const saved = a.docs.save()
+  b.docs.load(saved)
+  assert.equal(b.docs.save(), saved)
+  for (const [i, id] of ids.entries()) {
+    const patch = b.sequence.chain(i + 1).patches[id]
+    assert.equal(hash(play(device(id), patch, { notes: chord })), songs[id][1][1])
+    b.sequence.editChain(i + 1, { configure: id, patch: startFor(device(id)) })
+  }
+  const edited = b.docs.save()
+  a.docs.load(edited)
+  assert.equal(a.docs.save(), edited)
+  for (const [i, id] of ids.entries()) assert.deepEqual(a.sequence.chain(i + 1).patches[id], startFor(device(id)))
 })
 
 test('a new grain device starts on its first program, and every program is in range', () => {
@@ -123,7 +154,11 @@ test('a new grain device starts on its first program, and every program is in ra
         assert.ok(value >= dial.min && value <= dial.max && Math.abs(steps - Math.round(steps)) < 1e-6, `${d.id} ${name} ${key} ${value}`)
       }
     // Picking any program gives the new engine.
-    for (const { name, patch } of d.presets) assert.ok(patch.travel === 1 && patch[soundRun.key] > 0, `${d.id} ${name}`)
+    for (const { name, patch } of d.presets) {
+      assert.ok(patch.travel === 1 && patch[soundRun.key] > 0, d.id + ' ' + name)
+      for (const dial of d.dials.filter(x => x.added))
+        assert.ok(Object.hasOwn(patch, dial.key), [d.id, name, dial.key].join(' '))
+    }
   }
 })
 
@@ -164,7 +199,17 @@ test('Travel moves the number of the scene on the glide of the original', () => 
   // From the first scene to the third at 50 %, with sixteenths of 125 ms.
   const place = journey([{ at: 0, scene: 0, glide: 50 }, { at: 4, scene: 2, glide: 50 }], 0.125)
   assert.equal(place(3.9), 0)
-  assert.ok(Math.abs(place(4 + travelTime(50) / 0.125) - 2 * (1 - Math.exp(-1))) < 1e-6)
+  assert.ok(Math.abs(place(4 + (0.001 + travelTime(50)) / 0.125) - 2 * (1 - Math.exp(-1))) < 1e-6)
+  const fast = journey([{ at: 0, scene: 0, glide: 50 }, { at: 4, scene: 2, glide: 0 }], 0.125)
+  assert.equal(fast(4 + 0.00099 / 0.125), 0)
+  assert.ok(Math.abs(fast(4 + (0.001 + travelTime(0)) / 0.125) - 2 * (1 - Math.exp(-1))) < 1e-6)
+  // When the first glide is still moving, the next rate acts on its
+  // old target before the new target arrives.
+  const turn = journey([{ at: 0, scene: 0, glide: 0 }, { at: 1, scene: 2, glide: 100 },
+    { at: 2, scene: 0, glide: 0 }], 0.125)
+  const start = turn(2), during = turn(2 + 0.0009 / 0.125)
+  assert.ok(Math.abs(during - (2 + (start - 2) * Math.exp(-0.0009 / travelTime(0)))) < 1e-6)
+  assert.ok(turn(2 + 0.002 / 0.125) < during)
   // On the way it passes the second scene, whatever that holds.
   assert.equal(between([{ size: 10 }, { size: 90 }, { size: 20 }], 1).size, 90)
   assert.equal(between([{ size: 10 }, { size: 90 }, { size: 20 }], 1.5).size, 55)
@@ -255,8 +300,9 @@ test('full feedback stays within full scale', () => {
     ['driftbank', { ...startFor(device('driftbank')), mix: 100, lowReturn: 100, highReturn: 100, resonance: 100, swell: 50 }],
     ['cirrusbay', { ...startFor(device('cirrusbay')), echo: 100, lowReturn: 100, highReturn: 100, resonance: 100, swell: 50 }],
   ]) {
-    const { left, right } = play(device(id), patch, { bars: 8 })
-    for (const x of [left, right]) assert.ok(x.every(Number.isFinite) && peak(x) <= 1, id)
+    const { first, frame } = playOn(device(id), { ...patch, repeats: 1 }, { rate: high })
+    for (const pass of [first, frame])
+      for (const x of [pass.left, pass.right]) assert.ok(x.every(Number.isFinite) && peak(x) <= 1, id)
   }
 })
 
@@ -270,10 +316,10 @@ for (const d of grains)
       const x = frame[side]
       assert.ok(x.every(Number.isFinite) && peak(x) < 0.7, d.id)
       assert.ok(level(x) > -45, d.id + ' is heard')
-      // Both ways into the repeating pass are no larger a step than its own.
-      const own = step(x)
-      assert.ok(Math.abs(x[0] - x.at(-1)) <= own, d.id + ' loop')
-      assert.ok(Math.abs(x[0] - first[side].at(-1)) <= own, d.id + ' first pass')
+      // Bound both joins by nearby music, excluding the boundary itself.
+      const own = Math.max(step(x.subarray(0, 960)), step(x.subarray(-960)))
+      for (const prev of [first[side], x])
+        assert.ok(Math.abs(x[0] - prev.at(-1)) <= 1.1 * own + 1e-6, d.id + ' ' + side)
       // The walk, the memory and the echoes have gone on since the first pass.
       assert.notDeepEqual(x.subarray(0, 4800), first[side].subarray(0, 4800))
     }
@@ -290,6 +336,16 @@ test('a latched note lasts through a pass whose first round is a frame shorter',
     for (let k = 0; k < 4; k++) assert.ok(level(left.subarray(k * 5700, (k + 1) * 5700)) > -60, 'quarter ' + k)
 })
 
+test('Frost Mill measures Freeze against the four recorded bars through multiple passes', () => {
+  // Fifteen seconds of delay at 30 BPM gives two extra passes at 120 BPM.
+  // A quarter of the first pass is 2 s, even though the render has 12 bars.
+  const d = device('frostmill')
+  const p = patchFor(d, { ...mill, read: 1, repeats: 3, positionA: 100, memory: 30, freeze: 1, capture: 25 })
+  const tone = i => 0.4 * Math.sin(2 * Math.PI * 220 * i / low)
+  const { frame } = playOn(d, p, { input: i => i >= 1.75 * low && i < 2 * low ? tone(i) : 0 })
+  for (const side of ['left', 'right']) assert.ok(peak(frame[side]) > 0.1)
+})
+
 test('grains, glides and a freeze leave a clean tone clean', () => {
   // 223.5 Hz fits a pass of 2 s in whole turns, but not the pieces a freeze cuts
   // out of it. A clean tone of the same level bends by its amplitude × (2π f / rate)².
@@ -301,11 +357,344 @@ test('grains, glides and a freeze leave a clean tone clean', () => {
     ['frostmill', { ...mill, ...one, read: 1, memory: 32, positionA: 20, windowA: 80, smearA: 20, travel: 1 }, { freeze: 1, capture: 40 }],
   ]) {
     const d = device(id)
-    const { left } = playOn(d, patchFor(d, plain), { rate: high, input: tone }).frame
-    assert.ok(bend(left) < 1.5 * own(left), id + ' ' + bend(left) / own(left))
-    // A freeze joins old and new sound in the memory within 4 ms. Cut hard, the
-    // bend there is 0.2 to 0.3.
-    const cut = playOn(d, patchFor(d, { ...plain, ...freeze }), { rate: high, input: tone }).frame.left
-    assert.ok(peak(cut) > 0.1 && bend(cut) < 0.01, id + ' frozen ' + bend(cut))
+    for (const frozen of [false, true]) {
+      const { first, frame } = playOn(d, patchFor(d, { ...plain, ...(frozen && freeze) }), { rate: high, input: tone })
+      for (const side of ['left', 'right']) {
+        const a = first[side], b = frame[side]
+        for (const x of [a, b]) {
+          assert.ok(peak(x) > 0.1, id + ' ' + side)
+          const limit = frozen ? 0.01 : 1.5 * own(x)
+          assert.ok(bend(x) < limit, [id, frozen, side, bend(x), limit].join(' '))
+          const join = [...x.subarray(-2), ...b.subarray(0, 2)]
+          assert.ok(bend(join) < limit, id + ' join ' + side)
+        }
+      }
+    }
+  }
+})
+
+const stereo = ['left', 'right']
+const readers = [
+  ['stillroom', { ...room, read: 1, repeats: 1, window1: 2, position1: 6.25 }],
+  ['frostmill', { ...mill, read: 1, repeats: 1, windowA: 2, positionA: 50, memory: 4 }],
+]
+const sine = rate => i => 0.4 * Math.sin((2 * Math.PI * 220 * i) / rate)
+
+test('opposed returns stay under the raw stereo peak through the actual host join', () => {
+  const d = device('stillroom')
+  const p = patchFor(d, { ...room, read: 1, repeats: 1, mode: 0, count: 2, dwell1: 16, dwell2: 16,
+    position1: 6.25, position2: 3.125, transpose2: 0, jitter2: 0, level1: 125, level2: 125,
+    window1: 2, window2: 2, smear1: 4, smear2: 4, feedback2: 0 })
+  const input = i => {
+    const t = (i % (2 * high)) / high, dt = t - 1.825
+    return 0.94 * Math.sin(2 * Math.PI * 220 * t) * (1 - 2 * Math.exp(-dt * dt / 0.00001))
+  }
+  const raw = play(d, p, { input, rate: high, bars: 2, open: true })
+  const { frame, first } = playOn(d, p, { input, rate: high })
+  for (const side of stereo) {
+    const ceiling = peak(raw[side])
+    assert.ok(ceiling > 0.5 && ceiling < 0.7)
+    for (const x of [first[side], frame[side]]) assert.ok(peak(x) <= ceiling + 1e-6)
+  }
+})
+
+for (const [id, plain] of readers) {
+  const d = device(id), isRoom = id === 'stillroom'
+  const patch = extra => patchFor(d, { ...plain, ...extra })
+  test(d.title + ' fast grains stay in short history without holding one sample', () => {
+    const p = patch(isRoom
+      ? { position1: 100, history: 0.1, window1: 100, smear1: 4, transpose1: 24, shift1: 12 }
+      : { positionA: 100, memory: 1, windowA: 100, transpose: 24, shiftA: 12 })
+    for (const rate of [44100, high, 96000]) {
+      const { frame } = playOn(d, p, { rate, input: sine(rate) })
+      for (const side of stereo) {
+        const x = frame[side], mean = x.reduce((sum, v) => sum + v, 0) / x.length
+        assert.ok(Math.abs(mean) < 0.005, id + ' mean ' + mean)
+        assert.ok(peak(x) > 0.05 && peak(x) < 0.7, id + ' peak ' + peak(x))
+      }
+    }
+  })
+
+  test(d.title + ' fades in a nonzero first sample at the delayed edge', () => {
+    const input = i => 0.5 * Math.cos(2 * Math.PI * 220 * i / high)
+    const { first, frame } = playOn(d, patch({}), { rate: high, input })
+    for (const side of stereo) {
+      const x = first[side], at = high / 4
+      assert.equal(peak(x.subarray(0, at)), 0)
+      assert.ok(peak(x.subarray(at, at + 480)) > 0.2)
+      const limit = 1.25 * peak(x) * 2 * Math.PI * 220 / high
+      assert.ok(step(x.subarray(at - 1, at + 480)) < limit, id + ' first read')
+      for (const a of [x, frame[side]]) assert.ok(Math.abs(a.at(-1) - frame[side][0]) < limit)
+    }
+  })
+
+  test(d.title + ' rounds a short delay to the current input sample', () => {
+    const p = patch(isRoom ? { position1: 1, snap1: 2 } : { positionA: 1, memory: 32, snap: 1 })
+    const at = high / 10
+    const x = play(d, p, { input: i => i === at ? 0.5 : 0, rate: high })
+    for (const side of stereo) {
+      assert.equal(x[side].findIndex(v => Math.abs(v) > 0.01), at)
+      assert.equal(peak(x[side].subarray(at + 1)), 0)
+    }
+  })
+
+  test(d.title + ' keeps the captured sound when a direct tap freezes', () => {
+    const p = patch(isRoom ? { position1: 1, snap1: 2, freeze: 1, latch: 1 }
+      : { positionA: 1, memory: 32, snap: 1, freeze: 1, capture: 10 })
+    const cut = isRoom ? low / 8 : low / 5
+    const { first, frame } = playOn(d, p, {
+      input: i => i < cut ? 0.4 * Math.cos(2 * Math.PI * 220 * i / low) : 0, laterInput: () => 0,
+    })
+    for (const side of stereo) {
+      assert.ok(peak(frame[side]) > 0.08)
+      assert.ok(step(first[side]) < 0.06)
+    }
+  })
+
+  test(d.title + ' preserves a late impulse through the wet memory and both echo bands', () => {
+    // One pass is 2 seconds. The click arrives on pass 3 (Room) or 5 (Mill),
+    // then both bands delay it another two sixteenths. No early copy.
+    const p = patch(isRoom ? { position1: 100, echo: 100, lowSteps: 2, highSteps: 2, lowReturn: 0, highReturn: 0 }
+      : { positionA: 100, memory: 64, echo: 100, bassTime: 2, airTime: 2, bassTail: 0, airTail: 0 })
+    const at = low / 8
+    const { first, frame } = playOn(d, p, { input: i => i === at ? 0.5 : 0 })
+    for (const side of stereo) {
+      assert.equal(peak(first[side].subarray(0, -low / 10)), 0)
+      assert.equal(frame[side].findIndex(x => Math.abs(x) > 0.05), at + low / 4)
+    }
+  })
+
+  test(d.title + ' freezes once and only uses recorded history, even on later passes', () => {
+    const p = patch(isRoom ? { position1: 25, freeze: 1, latch: 1 } :
+      { positionA: 25, memory: 32, freeze: 1, capture: 10 })
+    const cut = isRoom ? low / 8 : low / 5
+    const input = sine(low)
+    const { first, frame } = playOn(d, p, { input })
+    for (const side of stereo) {
+      assert.ok(peak(first[side].subarray(cut, low)) > 0.1, id + ' opening')
+      assert.ok(peak(frame[side]) > 0.1, id + ' repeat')
+    }
+    // Feed a different signal after capture, including later passes.
+    const run = after => playOn(d, p, {
+      input: i => i < cut ? input(i) : after, laterInput: () => after,
+    })
+    const a = run(0), b = run(0.7)
+    for (const pass of ['first', 'frame']) assert.equal(hash(a[pass]), hash(b[pass]), id + ' reopened')
+  })
+}
+
+for (const d of grains) {
+  const id = d.id
+  test(d.title + ' settles only active delays and allows feedback to return', () => {
+    const mill = id === 'frostmill', mix = id === 'driftbank' ? 'mix' : 'echo'
+    const delay = { driftbank: 'low', cirrusbay: 'lowTime', stillroom: 'lowSteps', frostmill: 'bassTime' }[id]
+    const low = mill ? 'bassTail' : 'lowReturn', high = mill ? 'airTail' : 'highReturn'
+    const base = { ...startFor(d), [low]: 0, [high]: 0, [mix]: 100, [delay]: 16 }
+    const wait = extra => d.settles({ ...base, ...extra })
+    assert.ok(wait({}) > wait({ [delay]: 1 }))
+    assert.ok(wait({ [low]: 75 }) >= wait({}) + 4, id)
+    assert.equal(wait({ [mix]: 0 }), wait({ [mix]: 0, [low]: 100, [delay]: 1 }))
+    if (d.kind === 'effect') {
+      const held = mill ? { hold: 1, positionA: 10 } : { mode: 2, scene: 1, position1: 10 }
+      const inactive = mill ? 'positionH' : 'position8', active = mill ? 'positionA' : 'position1'
+      assert.equal(wait(held), wait({ ...held, [inactive]: 100 }))
+      assert.ok(wait({ ...held, [active]: 100 }) > wait(held))
+      assert.equal(wait({ ...held, [active]: 0, echo: 0 }), 0, 'direct tap')
+    }
+  })
+
+  test(d.title + ' tapers after the last return only at a finite end', () => {
+    const p = startFor(d), opts = { bars: d.cycle(p), input: sine(low), notes: chord }
+    const finite = play(d, p, opts), open = play(d, p, { ...opts, open: true })
+    for (const side of stereo) {
+      const x = finite[side], y = open[side]
+      assert.equal(Math.abs(x.at(-1)), 0)
+      assert.ok(peak(y.subarray(-48)) > 1e-5, id)
+      assert.deepEqual(x.subarray(0, -low / 100), y.subarray(0, -low / 100))
+      assert.ok(step(x.subarray(-48)) < 2 * step(y.subarray(-480)) + 0.001)
+    }
+  })
+  if (d.kind === 'instrument') test(d.title + ' fills 16-step echoes on a four-step loop', () => {
+    const p = { ...startFor(d), repeats: 1, ...(d.id === 'driftbank' ?
+      { mix: 100, low: 16, high: 16 } : { echo: 100, lowTime: 16, highTime: 16 }) }
+    const { frame, first } = playOn(d, p, { steps: 4 })
+    for (const side of stereo) {
+      assert.equal(peak(first[side].subarray(0, low / 4)), 0)
+      assert.ok(peak(frame[side]) > 0.02)
+    }
+  })
+}
+
+test('Frost Mill selects the grain reader from the sounding region alone', () => {
+  const d = device('frostmill')
+  for (const mode of [{ hold: 1 }, { hold: 9, morph: 1.5 }, { count: 2, travel: 1 }]) {
+    const at = smearH => hash(play(d, patchFor(d, { ...mode, smearH })))
+    assert.equal(at(0), at(20))
+  }
+})
+
+test('Still Room ignores a different reader in an idle scene', () => {
+  const d = device('stillroom')
+  for (const mode of [{ mode: 2 }, { mode: 1, holdAt: 0 }, { mode: 3, morph: 1.5 }]) {
+    const at = spread8 => hash(play(d, patchFor(d, { ...mode, spread8 })))
+    assert.equal(at(0), at(20))
+  }
+})
+
+test('Cirrus Bay uses both destination amounts in each of the eight regions only in Travel', () => {
+  const d = device('cirrusbay')
+  for (const [i, letter] of [...'ABCDEFGH'].entries()) {
+    const notes = [{ at: 2, length: 8, note: 48 + [0,2,4,5,7,9,11,12][i], velocity: 108 }]
+    const p = { ...startFor(d), route: 3, focus: i ? 1 : 2, split: 48, keyboard: 1, echo: 0, ['pitch' + letter]: 12 }
+    for (const dial of ['drift', 'bend']) {
+      const at = (travel, amount) => hash(play(d, { ...p, travel, [dial + letter]: amount }, { notes }))
+      assert.notEqual(at(1, 0), at(1, 85), dial + letter)
+      assert.equal(at(0, 0), at(0, 85), dial + letter)
+    }
+  }
+})
+
+test('Still Room glides Shift with the scene and Transpose with the pitch amount', () => {
+  const d = device('stillroom')
+  const at = (shift2, transpose2, drift2, bend2) => hash(play(d, patchFor(d,
+    { ...room, mode: 0, count: 2, travel: 1, read: 1, position1: 7, position2: 7,
+      jitter2: 0, shift2, transpose2, drift2, bend2 })))
+  assert.equal(at(12, 0, 80, 0), at(12, 0, 80, 80))
+  assert.notEqual(at(12, 0, 80, 0), at(0, 12, 80, 0))
+  assert.notEqual(at(0, 12, 80, 0), at(0, 12, 80, 80))
+})
+
+test('Cirrus Bay Drone keeps a steady level independent of ADSR', () => {
+  const d = device('cirrusbay')
+  const drone = { ...startFor(d), echo: 0, gate: 2 }
+  const at = env => hash(play(d, { ...drone, ...env }))
+  assert.ok(peak(play(d, drone).left) > 0.02)
+  assert.equal(at({}), at({ attack: 600, decay: 5, sustain: 0, release: 700 }))
+})
+
+// Exercise the face templates and gestures in the same score as the renderer.
+const tag = (strings, ...values) => ({ strings, values })
+function text(t) {
+  if (Array.isArray(t)) return t.map(text).join('')
+  if (t?.strings) return t.strings.map((s, i) => s + text(t.values[i])).join('')
+  return typeof t === 'function' ? '' : t ?? ''
+}
+function face(d, p, tick, options = {}) {
+  const changes = [], clicks = []
+  const panel = d.face({ channel: 1, tempo: 120, tick, now: () => tick, notes: [], controls: [],
+    html: tag, svg: tag, bars: 2, length: 32, patch: p, change: edit => changes.push(edit), ...options })
+  function collect(t) {
+    if (Array.isArray(t)) return t.forEach(collect)
+    if (!t?.strings) return
+    t.values.forEach((v, i) => {
+      if (typeof v === 'function' && t.strings[i].endsWith('@click='))
+        clicks.push({ v, after: t.strings[i + 1], values: t.values })
+      else collect(v)
+    })
+  }
+  collect(panel)
+  const html = text(panel)
+  const lamp = { driftbank: '?data-live', cirrusbay: 'aria-current', stillroom: '?data-playing', frostmill: 'aria-current' }[d.id]
+  const lights = html.split('</style>').at(-1).split(lamp + '=').slice(1).map(s => /^"?true/.test(s))
+  assert.equal(lights.filter(Boolean).length, 1, d.id)
+  return { current: lights.indexOf(true) + 1, changes, clicks, html }
+}
+const key = { at: 4, length: 5, note: 50, velocity: 100 }
+for (const d of grains) {
+  const id = d.id
+  test(d.title + ' lights the opening and the current bar of a longer score', () => {
+    const dwell = { driftbank: 'span', cirrusbay: 'stay', stillroom: 'dwell', frostmill: 'dwell' }[id]
+    const suffix = id === 'driftbank' || id === 'stillroom' ? '123' : 'ABC'
+    const p = { ...startFor(d), repeats: 1, count: 3, ...Object.fromEntries([...suffix].map(k => [dwell + k, 4])) }
+    // No implicit extra run on a playing clock, including a finite pass.
+    assert.equal(face(d, p, 0).current, 1)
+    assert.equal(face(d, p, 10).current, 3)
+    assert.equal(face(d, p, 17).current, 2)
+    assert.equal(face(d, p, 4.001).current, 1, 'target has not arrived yet')
+    // Same three-scene route in a four-bar song. A one-bar track is
+    // tiled from the settled pass in both playback and export. A four-bar
+    // input, e.g. a receiver, instead advances across all four bars.
+    const patch = { ...p, ...({
+      driftbank: { mix: 100, low: 8, high: 8, lowReturn: 0, highReturn: 0 },
+      cirrusbay: { echo: 100, lowTime: 8, highTime: 8, lowReturn: 0, highReturn: 0 },
+      stillroom: { echo: 0, history: 4, position1: 100, feedback1: 0, feedback2: 0, feedback3: 0 },
+      frostmill: { echo: 0, memory: 8, positionA: 100, recycleA: 0, recycleB: 0, recycleC: 0 },
+    })[id] }
+    assert.equal(d.settles(patch), 4)
+    const read = tick => face(d, patch, tick, { length: 64, bars: 4 }).current
+    playOn(d, patch, { scheduled: true })
+    assert.equal(read(0), 1)
+    for (const at of [17,33,49]) assert.equal(read(at), 3, 'repeat starts 32 steps into the render')
+    const change = () => {}
+    const next = tick => face(d, patch, tick, { length: 64, bars: 4, change }).current
+    assert.deepEqual([0, 63, 1, -1, 1].map(next), [1, 3, 3, 1, 1], 'wrap, stop and restart')
+    play(d, patch, { scheduled: true, bars: 4 })
+    assert.deepEqual([0,17,33,49].map(read), [1,2,3,1])
+  })
+  if (d.kind === 'instrument') test(d.title + ' glides through a keyed change on the destination amounts', () => {
+    const drift = id === 'driftbank'
+    const slow = drift ? { keySelect: 1, track: 0, glide2: 85, bend2: 85, span1: 16, transpose2: 12 }
+      : { route: 3, keyboard: 1, driftB: 85, bendB: 85, pitchB: 12 }
+    const p = { ...startFor(d), ...slow }
+    const quick = { ...p, ...(drift ? { glide2: 0 } : { driftB: 0 }) }
+    const notes = [key]
+    assert.equal(face(d, p, 4.2, { notes }).current, 1)
+    assert.equal(face(d, quick, 4.2, { notes }).current, 2)
+    const audio = patch => hash(play(d, patch, { notes }))
+    assert.notEqual(audio(p), audio(quick))
+    assert.notEqual(audio(p), audio({ ...p, ...(drift ? { bend2: 0 } : { bendB: 0 }) }))
+    if (!drift) {
+      const auto = { ...p, route: 0, stayA: 4, count: 2 }
+      assert.notEqual(audio(auto), audio({ ...auto, driftB: 0 }))
+      assert.notEqual(audio(auto), audio({ ...auto, bendB: 0 }))
+    }
+  })
+  else test(d.title + ' a scene key takes precedence over Morph in sound and picture', () => {
+    const room = id === 'stillroom'
+    const p = { ...startFor(d), ...(room ? { mode: 3, keyScene: 1, level2: 0, level3: 0, mix: 100, echo: 0 }
+      : { hold: 9, keys: 1, gainB: 0, gainC: 0, echo: 0 }), morph: 1.7 }
+    const notes = [{ ...key, note: 52 }]
+    assert.equal(face(d, p, 1, { notes }).current, 2)
+    assert.equal(face(d, p, 6, { notes }).current, 3)
+    const tail = notes => peak(play(d, p, { notes, input: sine(low) }).left.subarray(low * 1.5))
+    assert.ok(tail([]) > 0.02)
+    assert.ok(tail(notes) < 1e-5)
+  })
+}
+
+test('Still Room captures Hold and Freeze on the transport grid through step 384', () => {
+  const d = device('stillroom')
+  for (const k of ['latch', 'holdAt']) assert.equal(d.dials.find(x => x.key === k).max, 384)
+  for (const t of [28, 31.875, 245.75, 383.984375, 384]) {
+    let now = 1
+    const { clicks, changes, html } = face(d, startFor(d), 1, { length: 384, bars: 16, now: () => now })
+    now = t
+    clicks.find(x => x.after.includes('Freeze</button>')).v()
+    clicks.find(x => x.values.includes('Hold')).v()
+    assert.deepEqual(changes, [{ freeze: 1, latch: t }, { mode: 1, holdAt: t }])
+    assert.doesNotMatch(html, /sr-hint/)
+  }
+})
+
+test('inactive controls leave both the parameters and the custom editor', () => {
+  for (const [id, overrides, hidden, visible] of [
+    ['driftbank', { envelope: 0 }, ['octave','attack','decay','sustain','release','fade1'], ['bend1','keySelect']],
+    ['cirrusbay', { route: 2 }, ['attack','decay','sustain','release','split','stayA','travel','glide','driftA','bendA'], ['gate','gainA']],
+    ['cirrusbay', { route: 3 }, ['stayA','glide'], ['split','driftA','bendA']],
+    ['stillroom', { mode: 3 }, ['travel','drift1','bend1','holdAt','latch','size1','smear1'], ['morph','window1']],
+    ['frostmill', {}, ['density','capture','grainA','keyBase','morph'], ['windowA','driftA']],
+    ['frostmill', { hold: 1, smearA: 0, freeze: 1 }, ['travel','bendA','dwellA'], ['density','capture']],
+    ['frostmill', { hold: 9, morph: 1.5, smearA: 0, smearB: 20 }, ['travel','density','dwellA'], ['morph']],
+    ['frostmill', { hold: 9, morph: 1.5, keys: 1 }, ['travel','bendA'], ['morph','glide']],
+  ]) {
+    const d = device(id), p = { ...startFor(d), ...overrides }
+    const { html } = face(d, p, 0)
+    for (const k of [...hidden, ...visible]) {
+      const f = d.dials.find(x => x.key === k)
+      assert.ok(f, id + ' ' + k)
+      assert.equal(f.shown?.(p) ?? true, visible.includes(k), id + ' ' + k)
+      if (hidden.includes(k) && f.advanced)
+        assert.ok(!html.includes('aria-label=' + d.title + ' ' + f.label + ' '), id + ' ' + f.label)
+    }
   }
 })

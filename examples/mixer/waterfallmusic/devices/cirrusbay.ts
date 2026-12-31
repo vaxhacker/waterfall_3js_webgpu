@@ -1,5 +1,16 @@
 import { noteLimit, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
-import { added, between, journey, mostGrains, type Stop } from '@waterfallmusic/sdk/devices/driftbank'
+import {
+  added,
+  between,
+  mostGrains,
+  passFrames,
+  releaseEnd,
+  sceneClock,
+  showWhen,
+  slowStep,
+  tail,
+  travelPath,
+} from '@waterfallmusic/sdk/devices/driftbank'
 import { stripFromTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Hit, Patch, Source } from '@waterfallmusic/sdk/devices/types'
 
@@ -66,9 +77,8 @@ const dials: Dial[] = [
   // Blend leans into the next region at the end of a dwell and is what older
   // songs know. Travel starts at the change and passes the regions between.
   added(mode('travel', 'Transition style', ['Blend', 'Travel'])),
-  // Travel's own amount for the intervals. At 0 the key jumps, as in nearly
-  // all of the original's programs.
-  added({ ...dial('bend', 'Interval glide', 0, 100, 0, '%'), advanced: true }),
+  // Overall minimum for interval glide. Each region can take longer.
+  added(dial('bend', 'Minimum interval glide', 0, 100, 0, '%')),
   added({ ...mode('intune', 'Sound pitch', ['As recorded', 'In tune']), advanced: true }),
   dial('density', 'Overlap', 50, 500, 245, '%'),
   dial('scatter', 'Position spread', 0, 250, 9, 'ms'),
@@ -106,12 +116,31 @@ const dials: Dial[] = [
     // Up to a sixteenth, longer or shorter, on both the length and the spacing
     // of each grain. Older songs have even grains.
     added(dial('smear' + key, key + ' smear', 0, 100, 0, '%')),
+    added(dial('drift' + key, key + ' glide', 0, 100, 30, '%')),
+    added(dial('bend' + key, key + ' interval glide', 0, 100, 0, '%')),
   ]),
 ].map(d =>
-  /^(source|route|count|focus|(?:start|size|stay|pitch|dust|gain|smear)[A-H])$/.test(d.key)
+  /^(source|route|count|focus|(?:start|size|stay|pitch|dust|gain|smear|drift|bend)[A-H])$/.test(d.key)
     ? { ...d, advanced: true }
     : d,
 )
+
+const moving = (p: Patch) => p.route! < 2 || p.route === 3
+showWhen(dials, 'morph', p => p.route === 4)
+showWhen(dials, 'count', p => p.route! < 2)
+showWhen(dials, 'split', p => p.route === 3)
+showWhen(dials, 'travel', moving)
+showWhen(dials, 'glide', p => !p.travel && p.route! < 2)
+showWhen(dials, 'bend', p => moving(p) && !!p.travel)
+showWhen(dials, 'intune', p => p.source === 16 || p.source === 19)
+showWhen(dials, 'attack decay sustain release', p => p.gate !== 2)
+showWhen(dials, 'lowTime highTime lowReturn highReturn cross resonance tide crossing swell', p => !!p.echo)
+showWhen(dials, 'period', p => !!p.echo && !!p.tide)
+showWhen(dials, 'swellTime', p => !!p.echo && !!p.swell)
+for (const k of letters) {
+  showWhen(dials, 'stay' + k, p => p.route! < 2)
+  showWhen(dials, 'drift' + k + ' bend' + k, p => moving(p) && !!p.travel)
+}
 
 function regions(p: Patch) {
   return letters.map(k => ({
@@ -122,6 +151,8 @@ function regions(p: Patch) {
     dust: p['dust' + k]!,
     gain: p['gain' + k]!,
     smear: p['smear' + k]!,
+    glide: p['drift' + k]!,
+    bend: Math.max(p.bend!, p['bend' + k]!),
   }))
 }
 
@@ -130,7 +161,7 @@ type Region = ReturnType<typeof regions>[number]
 /** One place between the regions, with nothing left to blend. */
 function still(bank: Region[], place: number, key = place) {
   const current = { ...between(bank, place), pitch: between(bank, key).pitch }
-  return { current, next: current, blend: 0 }
+  return { current, next: current, blend: 0, scene: Math.round(place) }
 }
 
 function path(p: Patch, bank: Region[]) {
@@ -142,7 +173,7 @@ function path(p: Patch, bank: Region[]) {
     if (p.route! >= 2) {
       const index = p.route === 3 && note !== undefined ? whiteKeys.indexOf(note - p.split!) : -1
       const current = bank[index < 0 ? p.focus! - 1 : index]!
-      return { current, next: current, blend: 0 }
+      return { current, next: current, blend: 0, scene: bank.indexOf(current) }
     }
     let position = Math.max(0, at) % steps
     let i = 0
@@ -150,23 +181,33 @@ function path(p: Patch, bank: Region[]) {
     const current = order[i]!
     const slide = (current.stay * p.glide!) / 100
     const fraction = slide ? Math.max(0, 1 - (current.stay - position) / slide) : 0
-    return { current, next: order[(i + 1) % order.length]!, blend: smooth(fraction) }
+    return {
+      current,
+      next: order[(i + 1) % order.length]!,
+      blend: smooth(fraction),
+      scene: bank.indexOf(current),
+    }
   }
-  /** The same walk with a region number that glides, for so many sixteenths. */
-  function travel(length: number, seconds: number): typeof cursor {
-    if (p.route! >= 2) return cursor
-    const stops: Stop[] = []
+  /** Travel starts from the first sounding region. A keyed route stays
+   * there until the next selection, on the same clock as the automatic walk. */
+  function travel(length: number, seconds: number, notes: readonly Hit[]): typeof cursor {
+    if (!p.travel || p.route === 2 || p.route === 4) return cursor
+    const stops = []
     for (let at = 0, i = 0; at < length; i++) {
       const region = order[i % order.length]!
-      stops.push({ at, scene: bank.indexOf(region), glide: p.glide! })
+      stops.push({ at, scene: p.route === 3 ? p.focus! - 1 : bank.indexOf(region) })
+      if (p.route === 3) break
       at += region.stay
     }
-    const place = journey(stops, seconds)
-    const key = journey(
-      stops.map(stop => ({ ...stop, glide: p.bend! })),
-      seconds,
-    )
-    return at => still(bank, place(at), key(at))
+    const keys =
+      p.route === 3
+        ? notes
+            .filter(n => n.velocity > 0)
+            .map(n => ({ at: n.at, scene: cursor(n.at, n.note).scene }))
+            .sort((a, b) => a.at - b.at)
+        : []
+    const { place, pitch } = travelPath(stops, keys, seconds, n => bank[n]!)
+    return at => still(bank, place(at), pitch(at))
   }
   return { cursor, travel, steps, order }
 }
@@ -231,7 +272,16 @@ function reflections(p: Patch, frame: AudioFrame, step: number) {
   }
 }
 
+const display = sceneClock()
+function settles(p: Patch) {
+  return Math.max(
+    tail(slowStep * p.lowTime!, p.lowReturn!, p.echo!),
+    tail(slowStep * p.highTime!, p.highReturn!, p.echo!),
+  )
+}
+
 function render(p: Patch, frame: AudioFrame) {
+  display.record(p, frame, settles(p))
   const { rate, left, right, root } = frame
   left.fill(0)
   right.fill(0)
@@ -245,7 +295,7 @@ function render(p: Patch, frame: AudioFrame) {
   const ms = rate / 1000
   const step = (15 * rate) / frame.tempo
   const walk = path(p, regions(p))
-  const cursor = p.travel ? walk.travel(frame.length, 15 / frame.tempo) : walk.cursor
+  const cursor = walk.travel(frame.length, 15 / frame.tempo, frame.notes)
   const played: readonly Hit[] = drone
     ? [{ at: 0, length: frame.length, note: 60, velocity: 108 }]
     : frame.notes
@@ -276,9 +326,8 @@ function render(p: Patch, frame: AudioFrame) {
   const overlap = p.density! / 100
   const pitchRatio = (source.rate / rate) * (root / 440)
   const tune = p.intune ? (flat[source.id] ?? 0) : 0
-  // A run that plays on holds two passes. A latched note lasts to the end of
-  // its own, and the host joins the end of the run without a fade.
-  const pass = frame.open ? Math.floor(length / 2) : length
+  // Latch holds to the end of each pass, including any unheard passes.
+  const pass = p.gate === 1 ? passFrames(frame, p, settles(p)) : length
   const shortest = Math.max(2, Math.round(2 * ms))
   function amp(t: number) {
     return t < attack ? t / attack : 1 - (1 - sustain) * Math.min(1, (t - attack) / decay)
@@ -286,7 +335,8 @@ function render(p: Patch, frame: AudioFrame) {
 
   function voice(note: Hit, index: number) {
     const start = Math.round(note.at * step)
-    const latched = drone || start >= pass ? length : pass
+    const boundary = (Math.floor(start / pass) + 1) * pass
+    const latched = boundary >= length - 1 ? length : boundary
     const off = p.gate ? latched : Math.round((note.at + note.length) * step)
     // Bound the number of sounding voices including release tails. The ninth
     // onset retires the oldest voice with a short fade into the handoff.
@@ -306,8 +356,8 @@ function render(p: Patch, frame: AudioFrame) {
     }
     for (let base = start; base < end; ) {
       // Keys steer the drone from grain to grain. It never starts over.
-      const steer = (drone && frame.notes.findLast(n => n.at * step <= base && n.velocity > 0)) || note
-      const { current, next, blend } = cursor(base / step, steer.note)
+      const steer = drone ? frame.notes.findLast(n => n.at * step <= base && n.velocity > 0) : note
+      const { current, next, blend } = cursor(base / step, steer?.note)
       const mix = (k: 'start' | 'size' | 'gain' | 'dust' | 'pitch' | 'smear') =>
         current[k] + (next[k] - current[k]) * blend
       let span = Math.max(2, Math.round(ms * mix('size')))
@@ -317,7 +367,8 @@ function render(p: Patch, frame: AudioFrame) {
         span = Math.max(shortest, Math.round(span + smear * random()))
         hop = Math.max(shortest, span / mostGrains, hop + smear * random())
       }
-      const delta = mix('pitch') + p.transpose! + offset(steer) + tune + (random() * mix('dust')) / 100
+      const delta =
+        mix('pitch') + p.transpose! + offset(steer ?? note) + tune + (random() * mix('dust')) / 100
       const speed = pitchRatio * 2 ** (delta / 12)
       const anchor = Math.min(
         last,
@@ -337,7 +388,7 @@ function render(p: Patch, frame: AudioFrame) {
         const a = Math.floor(read),
           b = Math.min(last, a + 1),
           part = read - a
-        const envelope = i < off ? amp(i - start) : releaseLevel * (1 - (i - off) / release)
+        const envelope = drone ? 1 : i < off ? amp(i - start) : releaseLevel * (1 - (i - off) / release)
         const window = smooth(Math.min(1, age / (span * rise), (span - 1 - age) / (span * fall)))
         const volume = envelope * window * (uncut ? 1 : Math.min(1, (end - i - 1) / fade))
         left[i] = left[i]! + l * volume * (sl[a]! + (sl[b]! - sl[a]!) * part)
@@ -352,6 +403,20 @@ function render(p: Patch, frame: AudioFrame) {
     for (let i = 0; i < channel.length; i++)
       channel[i] = Number.isFinite(channel[i]) ? Math.tanh(channel[i]!) : 0
   }
+  if (
+    drone ||
+    p.repeats ||
+    p.travel ||
+    p.crossing ||
+    p.route === 4 ||
+    p.intune ||
+    p.swell ||
+    (p.route! < 2
+      ? walk.order.some(r => r.smear)
+      : p['smear' + letters[p.focus! - 1]] ||
+        (p.route === 3 && notes.some(h => walk.cursor(h.at, h.note).current.smear)))
+  )
+    releaseEnd(frame)
 }
 
 function settings(input: Patch): Patch {
@@ -369,7 +434,13 @@ function settings(input: Patch): Patch {
 // What the original does and older songs do not: tuned sounds, a region number
 // that glides, irregular grains, a resonant split and a sound that runs on.
 // Smear 13 % is 16 ms at 120 BPM, the middle of the original's own programs.
+const glides = (amount: number): Patch => Object.fromEntries(letters.map(k => ['drift' + k, amount]))
 const today: Patch = {
+  morph: 1,
+  bend: 0,
+  swellTime: 32,
+  ...glides(30),
+  ...Object.fromEntries(letters.map(k => ['bend' + k, 0])),
   intune: 1,
   travel: 1,
   crossing: 1,
@@ -384,6 +455,7 @@ const start: Patch = {
   ...today,
   gate: 2,
   glide: 50,
+  ...glides(50),
   density: 400,
   ...Object.fromEntries(letters.map(key => ['gain' + key, 115])),
   echo: 65,
@@ -412,6 +484,7 @@ export const device: Device = {
         route: 1,
         count: 4,
         glide: 0,
+        ...glides(0),
         stayA: 1,
         stayB: 1,
         stayC: 1,
@@ -447,6 +520,7 @@ export const device: Device = {
         transpose: -12,
         dustA: 24,
         glide: 60,
+        ...glides(60),
         density: 424,
         attack: 150,
         release: 890,
@@ -482,6 +556,7 @@ export const device: Device = {
         density: 318,
         width: 82,
         glide: 52,
+        ...glides(52),
         sizeC: 208,
         stayA: 3,
         sizeA: 181,
@@ -499,6 +574,7 @@ export const device: Device = {
         route: 1,
         count: 4,
         glide: 21,
+        ...glides(21),
         density: 126,
         scatter: 3,
         width: 88,
@@ -533,23 +609,22 @@ export const device: Device = {
   continuous: p => p.gate === 2,
   start,
   cycle: soundBars,
+  settles,
   // Long enough for a cloud, whose grains are never the same twice, to change
   // over unheard. It ends on the downbeat, so no note is struck twice.
   carries: p => (p[soundRun.key] ? 0.2 : 0),
   render: (patch, frame) => render(settings(patch), frame),
-  face({ html, svg, patch, change, tick, notes, length, now }) {
+  face(state) {
+    const { html, svg, patch, change, tick, notes, length, tempo } = display.view(state)
     const p = settings(patch)
-    // Every lap after the first plays the later half of the run, where the walk
-    // has gone on by one pass. Stopped, now is -1.
-    const lap = p[soundRun.key] && Math.min(tick, now?.() ?? tick) >= 0 ? length : 0
     const strip = p.source! > 16 ? sound(p.source! - 17) : undefined
     const bank = regions(p)
     const traversal = path(p, bank)
     const selected = bank[p.focus! - 1]!
     const edited = letters[p.focus! - 1]!
     const note = notes.findLast(n => n.at <= tick && (p.gate || tick < n.at + n.length))
-    const { current, next, blend } = traversal.cursor(tick + lap, note?.note)
-    const live = p.route === 4 ? Math.round(p.morph!) - 1 : bank.indexOf(current)
+    const read = traversal.travel(length, 15 / tempo, notes)
+    const { current, next, blend, scene: live } = read(tick, note?.note)
     const x = (pos: number) => 18 + pos * 3.64
     const y = (size: number) => 112 - (size - 10) * 0.32
     const pos = x(selected.start),
@@ -585,18 +660,20 @@ export const device: Device = {
     </label>`
     const slider = (key: string) => {
       const d = dials.find(item => item.key === key)!
+      if (d.shown && !d.shown(p)) return null
       return html`<label><span>${d.label}</span><output>${p[key]}${d.unit}</output>
         <input aria-label=${'Region ' + d.label} type="range" min=${d.min} max=${d.max} step=${d.step} .value=${String(p[key])}
           @input=${(e: Event) => change({ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
       </label>`
     }
-    const fine = ['stay', 'pitch', 'dust', 'gain', 'smear'].map(k => slider(k + edited))
+    const fine = ['stay', 'pitch', 'dust', 'gain', 'smear', 'drift', 'bend']
+      .map(k => slider(k + edited))
+      .filter(item => item !== null)
     // Only what acts: the place of Morph, the interval's own glide in Travel,
     // and the pitch of a sound that was not recorded at C.
     const soundId = p.source! > 16 ? builtIns[p.source! - 17]! : 'pad-' + p.source
     const extra = [
       p.route === 4 ? slider('morph') : null,
-      p.travel && p.route! < 2 ? slider('bend') : null,
       flat[soundId] ? pick('intune', ['As recorded', 'In tune']) : null,
     ].filter(item => item !== null)
     return html`
@@ -657,11 +734,15 @@ export const device: Device = {
         }
       </style>
       <section class="cirrusbay-face" aria-label="Cirrus Bay regions">
-        <div class="cb-pick">${pick('source', sourceNames, 1)}${pick('route', routes)}${pick(
-          'count',
-          letters.map((_, i) => String(i + 1)),
-          1,
-        )}</div>
+        <div class="cb-pick">${pick('source', sourceNames, 1)}${pick('route', routes)}${
+          p.route! < 2
+            ? pick(
+                'count',
+                letters.map((_, i) => String(i + 1)),
+                1,
+              )
+            : null
+        }</div>
         <div class="cb-map" role="slider" tabindex="0" aria-label=${'Region ' + edited + ' position, up and down adjust grain size'}
           aria-valuemin="0" aria-valuemax="100" aria-valuenow=${selected.start}
           aria-valuetext=${selected.start + ' percent, ' + selected.size + ' milliseconds'}
@@ -709,7 +790,7 @@ export const device: Device = {
               r,
               i,
             ) => html`<button type="button" aria-label=${'Region ' + letters[i] + ', ' + r.start + ' percent, ' + r.size + ' milliseconds, ' + r.stay + ' sixteenths'} aria-pressed=${r === selected ? 'true' : 'false'} aria-current=${i === live ? 'true' : 'false'} @click=${() => change({ focus: i + 1 })}>
-            ${letters[i]}<small>${p.route === 3 ? p.split! + whiteKeys[i]! : p.route === 2 || p.route === 4 || i < p.count! ? '×' + r.stay : '—'}</small>
+            ${letters[i]}<small>${p.route === 3 ? p.split! + whiteKeys[i]! : p.route! < 2 && i < p.count! ? '×' + r.stay : '—'}</small>
           </button>`,
           )}
         </div>

@@ -1,5 +1,16 @@
 import { soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
-import { added, between, mostGrains, travelTime } from '@waterfallmusic/sdk/devices/driftbank'
+import {
+  added,
+  between,
+  fitGrain,
+  mostGrains,
+  releaseEnd,
+  sceneClock,
+  showWhen,
+  slowStep,
+  tail,
+  travelPath,
+} from '@waterfallmusic/sdk/devices/driftbank'
 import type { AudioFrame, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
 const slots = [1, 2, 3, 4, 5, 6, 7, 8]
@@ -86,9 +97,9 @@ const dials = [
   added(field('steady', 'Stand still', 0, 100, 0, '%')),
   field('count', 'Scenes', 1, 8, 4),
   options('division', 'Step', ['1/64', '1/32', '1/16', '1/8', '1/4'], 2),
-  field('holdAt', 'Hold at', 0, 24, 0, '× 1/16', 1 / 64),
+  field('holdAt', 'Hold at', 0, 384, 0, '× 1/16', 1 / 64),
   options('freeze', 'Freeze', switches),
-  field('latch', 'Freeze at', 0, 24, 4, '× 1/16', 1 / 64),
+  field('latch', 'Freeze at', 0, 384, 4, '× 1/16', 1 / 64),
   field('history', 'Memory', 0.1, 60, 8, 's', 0.1),
   field('attack', 'Attack', 1, 50, 36, '%'),
   field('decay', 'Decay', 1, 50, 48, '%'),
@@ -134,6 +145,31 @@ const dials = [
   ...stop(7, 5, 322, 4, 0, 8, 84, 47),
   ...stop(8, 86, 86, 1, 5, 3, 79, 8),
 ]
+const moving = (p: Patch) => p.mode !== 3 && (p.mode !== 2 || !!p.keyScene)
+showWhen(dials, 'travel', moving)
+showWhen(dials, 'morph', p => p.mode === 3)
+showWhen(dials, 'reach steady', p => !!p.read)
+showWhen(dials, 'latch', p => !!p.freeze)
+showWhen(dials, 'holdAt', p => p.mode === 1)
+showWhen(dials, 'period', p => !!p.move)
+showWhen(dials, 'count', p => p.mode! < 2)
+showWhen(dials, 'division', p => p.mode! < 2 || slots.some(n => p['snap' + n] === 1))
+showWhen(dials, 'highpass lowpass resonance', p => !!p.filter)
+showWhen(dials, 'lowSteps highSteps lowReturn highReturn splitHz splitRes sweep pulse', p => !!p.echo)
+showWhen(dials, 'cycle', p => !!p.echo && !!p.sweep)
+showWhen(dials, 'pulseCycle', p => !!p.echo && !!p.pulse)
+showWhen(dials, 'split', p => !!p.keyScene || (!!p.keyPitch && !p.centre))
+showWhen(dials, 'centre', p => !!p.keyPitch)
+for (const n of slots) {
+  showWhen(dials, 'dwell' + n, p => p.mode! < 2)
+  showWhen(dials, 'size' + n, p => !p.read)
+  showWhen(dials, 'window' + n, p => !!p.read)
+  showWhen(dials, 'smear' + n, p => !p['spread' + n])
+  showWhen(dials, 'glide' + n, p => moving(p) && !p.travel)
+  showWhen(dials, 'slew' + n, p => p.mode !== 3 && !p.travel && (moving(p) || !!p.keyGate))
+  showWhen(dials, 'drift' + n + ' bend' + n, p => moving(p) && !!p.travel)
+}
+
 const fields = new Map(dials.map(d => [d.key, d]))
 const defaults: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
 
@@ -150,7 +186,27 @@ function sequence(p: Patch) {
     }
     return 1
   }
-  return { at, times, total }
+  function travel(score: Score) {
+    if (!p.travel || p.mode === 3) return
+    const auto = [{ at: 0, scene: at(0) - 1 }]
+    if (p.mode! < 2) {
+      for (let i = 0, t = times[0]!; t < score.length; t += times[++i % times.length]!) {
+        if (p.mode === 1 && t > p.holdAt!) break
+        auto.push({ at: t, scene: at(t) - 1 })
+      }
+    }
+    const keys = p.keyScene
+      ? score.notes
+          .map(h => ({ at: h.at, scene: white.indexOf(h.note - p.split!) }))
+          .filter(h => h.scene >= 0)
+          .sort((a, b) => a.at - b.at)
+      : []
+    return travelPath(auto, keys, 15 / score.tempo, n => ({
+      glide: p['drift' + (n + 1)]!,
+      bend: p['bend' + (n + 1)]!,
+    }))
+  }
+  return { at, times, total, travel }
 }
 
 /** The key that leaves the pitch alone. */
@@ -237,7 +293,47 @@ function delay(frames: number, step: number, max: number, feedback: number) {
   }
 }
 
+function activeScenes(p: Patch) {
+  if (p.keyScene) return slots
+  if (p.mode === 2) return [p.scene!]
+  if (p.mode === 3) return [Math.floor(p.morph!), Math.ceil(p.morph!)]
+  let tick = 0
+  return slots.slice(0, p.count).filter(n => {
+    const reached = p.mode !== 1 || tick <= p.holdAt!
+    tick += p['dwell' + n]! * divisions[p.division!]!
+    return reached
+  })
+}
+
+const panelClock = sceneClock()
+function settles(p: Patch) {
+  if (!p.mix) return 0
+  const echo = Math.max(
+    tail(p.lowSteps! * slowStep, p.lowReturn!, p.echo!),
+    tail(p.highSteps! * slowStep, p.highReturn!, p.echo!),
+  )
+  const limit = Math.min(p.history!, p.freeze ? p.latch! * slowStep : Infinity)
+  const stand = ((farthest * p.steady!) / 100) * (2 - p.reach! / 100)
+  const ramp = Math.abs(p.move!) / 200
+  const longest = activeScenes(p).map(n => {
+    const pos = p['position' + n]! / 100
+    const back = p.read
+      ? Math.min(limit, ((pos + ramp) * farthest * p.reach!) / 100)
+      : limit * (1 - pos + ramp)
+    const snap = p['snap' + n]!
+    const grid = snap === 2 ? slowStep : snap ? slowStep * divisions[p.division!]! : 0
+    const size = p.read ? (back * p['window' + n]!) / 400 : p['size' + n]! / 1000
+    // Half a grid is the largest rounding error. A fixed delay can
+    // never round above twice its value, even at the slowest tempo.
+    const rounded = p.read ? Math.min(back * 2, back + grid / 2) : back + grid / 2
+    const delay = Math.min(limit, rounded + (p.read ? stand : 0) + (size * p.scatter!) / 100)
+    return tail(delay, p.freeze ? 0 : p['feedback' + n]!, p.mix!)
+  })
+  return Math.max(...longest) + echo
+}
+
 function render(p: Patch, frame: AudioFrame) {
+  panelClock.record(p, frame, settles(p))
   const { rate, tempo, left, right } = frame
   const length = left.length
   if (!length || !p.mix) return
@@ -245,14 +341,14 @@ function render(p: Patch, frame: AudioFrame) {
   const clock = sequence(p)
   const keys = remotes(p, frame)
   const cut = p.freeze ? Math.round(p.latch! * frames) : Infinity
-  // A run that plays on holds two passes. A point in the pass, for Freeze or
-  // Hold, comes round in each of them.
-  const pass = frame.open ? Math.floor(length / 2) : length
-  const memory = Math.max(1, Math.min(length, Math.round(rate * p.history!)))
+  const walk = clock.travel(frame)
+  const history = Math.max(1, Math.round(rate * p.history!))
+  const memory = Math.min(length, history)
   const tapeL = new Float32Array(memory),
     tapeR = new Float32Array(memory)
   const delayed = p.read === 1
-  const loose = delayed || slots.some(s => p['spread' + s])
+  const loose = delayed || activeScenes(p).some(s => p['spread' + s] || p['snap' + s] === 2)
+  let modern = delayed || !!p.travel || p.mode === 3 || !!p.repeats || !!(p.keyPitch && p.centre)
   const span = Math.ceil(rate * (loose ? longestGrain : maxMs / 1000)) + 1
   const cloudL = new Float32Array(span),
     cloudR = new Float32Array(span)
@@ -264,17 +360,15 @@ function render(p: Patch, frame: AudioFrame) {
   const scenes = slots.map(s => {
     const read = (key: string) => p[key + s]!
     const slew = (ms: number) => (ms ? -Math.expm1(-1000 / (rate * ms)) : 1)
-    const travel = (glide: number) => (glide ? slew(1000 * travelTime(glide)) : 1)
     return {
       window: read('window') * 0.01,
       spread: read('spread') * 0.01,
-      drift: travel(read('drift')),
-      bend: travel(read('bend')),
+      shift: read('shift'),
+      transpose: read('transpose'),
       pos: read('position') * 0.01,
       gain: read('level') * 0.01,
       duration: Math.round((read('size') * rate) / 1000),
       reverse: read('reverse'),
-      pitch: read('shift') + read('transpose'),
       jitter: read('jitter'),
       snap: read('snap'),
       density: read('smear'),
@@ -304,26 +398,19 @@ function render(p: Patch, frame: AudioFrame) {
   // between and follow the nearest scene.
   const morphing = p.mode === 3
   const mixed = !!p.travel || morphing
-  let place = morphing ? p.morph! - 1 : 0,
-    pitchPlace = place,
-    goal = 0
-  function blended(at: number) {
+  let place = morphing ? p.morph! - 1 : 0
+  function blended(at: number, tick: number) {
     const near = scenes[Math.round(at)]!
     return {
       ...between(scenes, at),
-      pitch: between(scenes, pitchPlace).pitch,
+      transpose: walk ? between(scenes, walk.pitch(tick)).transpose : between(scenes, at).transpose,
       reverse: near.reverse,
       snap: near.snap,
     }
   }
-  const valueAt = (key: 'gain' | 'feedback') => {
-    const floor = Math.floor(place)
-    const from = scenes[floor]![key]
-    return from + (scenes[Math.min(7, floor + 1)]![key] - from) * (place - floor)
-  }
   // Frames for which the read point stands still. Four seconds at most, or
   // eight with a small range, so that both together never exceed eight.
-  const standing = Math.round(p.steady! * 0.01 * farthest * (2 - p.reach! * 0.01) * rate)
+  const standing = delayed ? Math.round(p.steady! * 0.01 * farthest * (2 - p.reach! * 0.01) * rate) : 0
   // A gate of a mixed scene opens and closes in 2 ms.
   const quick = -Math.expm1(-1000 / (rate * 2))
   // Where a freeze ends, old and new sound meet in the memory. A run that plays
@@ -335,8 +422,16 @@ function render(p: Patch, frame: AudioFrame) {
     edgeR = 0
   // Scatter entire windowed grains into a short stereo overlap buffer
   // at launch. They read only the history already written at this instant.
-  function launch(i: number, tick: number) {
-    if (delayed || scene.snap === 2 || scene.spread) return launchBack(i, tick)
+  let direct = false,
+    tap = 0,
+    frozenAt = 0
+  const fade = Math.max(1, Math.round(rate * 0.004))
+  function launch(i: number, tick: number, frozen: boolean) {
+    direct = false
+    if (delayed || scene.snap === 2 || scene.spread) {
+      modern = true
+      return launchBack(i, tick, frozen)
+    }
     const available = Math.min(memory, written)
     const duration = Math.max(2, Math.min(scene.duration, Math.max(rate * 0.004, available) | 0))
     const ramp = ((((tick / p.period!) % 1) - 0.5) * p.move!) / 100
@@ -344,7 +439,7 @@ function render(p: Patch, frame: AudioFrame) {
     const grid = frames * divisions[p.division!]!
     const anchor = scene.snap ? Math.round(center / grid) * grid : center
     const scatter = random() * p.scatter! * 0.01 * duration
-    const pitch = scene.pitch + keys.state.pitch + scene.jitter * random()
+    const pitch = scene.shift + scene.transpose + keys.state.pitch + scene.jitter * random()
     const speed = (scene.reverse ? -1 : 1) * 2 ** (clamp(pitch, -48, 48) / 12)
     // Reflect at the ends of the snapshot so either edge can be the
     // center of an audible grain without leaking across to the other end.
@@ -373,42 +468,53 @@ function render(p: Patch, frame: AudioFrame) {
     next = i + Math.max(1, Math.round(duration / scene.density))
   }
   /** The same for a grain that counts its place back from now, in frames. */
-  function launchBack(i: number, tick: number) {
+  function launchBack(i: number, tick: number, frozen: boolean) {
     const available = Math.min(memory, written)
+    const horizon = frozen ? available : memory
     const ramp = ((((tick / p.period!) % 1) - 0.5) * p.move!) / 100
-    const range = farthest * p.reach! * 0.01 * rate
     let back = delayed
-      ? clamp(pos - ramp, 0, 1) * range
+      ? Math.min(horizon, clamp(pos - ramp, 0, 1) * farthest * p.reach! * 0.01 * rate)
       : (1 - clamp(pos + ramp, 0, 1)) * Math.max(0, available - 1)
-    // The delay before Beat sets the length, as in the original. At the newest
-    // sound that would be nothing, so 8 ms is the shortest.
-    const size = delayed
-      ? clamp((scene.window * back) / 4, 0.008 * rate, longestGrain * rate)
-      : Math.min(scene.duration, Math.max(rate * 0.004, available))
-    const smear = scene.spread * size
-    const duration = Math.round(
-      clamp(smear ? size + smear * random() : size, 0.004 * rate, longestGrain * rate),
-    )
-    const spacing = smear ? smear + smear * random() : size / scene.density
-    const pitch = scene.pitch + keys.state.pitch + scene.jitter * random()
-    const speed = (scene.reverse ? -1 : 1) * 2 ** (clamp(pitch, -48, 48) / 12)
+    // Derive the grain from the unsnapped, attainable delay. Snap the tap alone.
+    const size = delayed ? Math.min((scene.window * back) / 4, longestGrain * rate) : scene.duration
     const grid = scene.snap === 2 ? frames : scene.snap ? frames * divisions[p.division!]! : 0
     if (grid) back = Math.round(back / grid) * grid
     if (delayed && standing) back += i % standing
-    // In the middle of the grain the delay is exact at any speed. A fast grain
-    // must not run past the newest sound, and none past the oldest.
-    const half = duration / 2
-    back = Math.min(
-      memory - 1 - half * Math.max(0, Math.abs(speed) - 1),
-      Math.max(back, half * (1 + Math.abs(speed))),
+    if (!frozen && back < 2) {
+      direct = true
+      next = i + Math.max(1, Math.round(rate * 0.001))
+      return
+    }
+    // When a live tap freezes, its next sample is the start of the
+    // captured loop. Give the transition the same short window as its fade.
+    const capturedTap = frozen && back < 2
+    if (capturedTap) back = horizon
+    const pitch = scene.shift + scene.transpose + keys.state.pitch + scene.jitter * random()
+    const speed = (scene.reverse ? -1 : 1) * 2 ** (clamp(pitch, -48, 48) / 12)
+    const grain = fitGrain(
+      horizon,
+      written,
+      Math.min(horizon, back),
+      capturedTap ? Math.max(fade, size) : size,
+      speed,
+      scene.spread,
+      scene.density,
+      p.scatter! * 0.01 * size,
+      random,
+      rate,
     )
-    const scatter = random() * p.scatter! * 0.01 * duration
-    let cursor = available - back + scatter + half * (1 - speed)
+    if (!grain) return
+    const { duration, offset, hop } = grain
+    // Once the tape stops, advance through the captured piece. Replaying
+    // the same fraction of a millisecond on every launch would hold DC.
+    const loop = capturedTap || (delayed && frozen && !standing)
+    let cursor = available + offset
+    if (loop) cursor = (cursor + i - frozenAt) % available
     const balance = random() * p.pan! * 0.01
     // Grains of one delay play the same sound at the same time and add up. When
     // the read point stands still they do not, and only their power does.
-    const overlap = Math.min(mostGrains, size / (smear || spacing))
-    const gain = 0.8 / (overlap ** (delayed && standing ? 0.5 : 1) * (1 - (attack + decay) * 0.5))
+    const overlap = scene.spread ? Math.min(mostGrains, 1 / scene.spread) : scene.density
+    const gain = 0.8 / Math.max(1, overlap ** (delayed && standing ? 0.5 : 1) * (1 - (attack + decay) * 0.5))
     const l = gain * Math.sqrt(1 - balance),
       r = gain * Math.sqrt(1 + balance)
     const last = available - 1
@@ -417,38 +523,42 @@ function render(p: Patch, frame: AudioFrame) {
       // which is much quicker than a remainder for every frame of each.
       const oldest = (written - available) % memory
       const end = Math.min(duration, length - i)
+      const taper = loop ? Math.min(available / 4, fade) : fade
       const rise = 1 / ((duration - 1) * attack),
         fall = 1 / ((duration - 1) * decay)
       for (let j = 0, k = i % span; j < end; j++, k++, cursor += speed) {
         if (k === span) k = 0
         // Before the first sound the tape is empty.
-        if (cursor < 0) continue
-        const x = cursor > last ? Math.max(0, 2 * last - cursor) : cursor
-        const floor = Math.min(last - 1, Math.floor(x)),
-          f = x - floor
+        if (loop) {
+          if (cursor >= available) cursor -= available
+          if (cursor < 0) cursor += available
+        }
+        if (cursor < 0 || cursor > last) continue
+        const floor = Math.min(last - 1, Math.floor(cursor)),
+          f = cursor - floor
         let u = oldest + floor
         if (u >= memory) u -= memory
         const v = u + 1 === memory ? 0 : u + 1
         const edge = Math.min(1, j * rise, (duration - 1 - j) * fall)
-        const env = edge * edge * (3 - 2 * edge)
+        // A window may meet the first sample partway through its attack.
+        // Fade the blank edge, keeping all samples of a frozen snapshot.
+        const u0 = loop ? Math.min(cursor, last - cursor) : written - available + cursor
+        const riseIn = u0 < taper ? u0 / taper : 1
+        const env = edge * edge * (3 - 2 * edge) * riseIn * riseIn * (3 - 2 * riseIn)
         cloudL[k] = cloudL[k]! + (tapeL[u]! * (1 - f) + tapeL[v]! * f) * env * l
         cloudR[k] = cloudR[k]! + (tapeR[u]! * (1 - f) + tapeR[v]! * f) * env * r
       }
     }
-    next = i + Math.max(1, Math.round(Math.max(spacing, size / mostGrains)))
+    next = i + hop
   }
 
   for (let i = 0; i < length; i++) {
     const tick = (i + 0.5) / frames
     const changed = keys.advance(tick)
     if (changed || i === 0 || Math.floor(tick * 4) !== Math.floor(((i - 0.5) / frames) * 4)) {
-      const slot = keys.state.scene || clock.at(p.mode === 1 ? tick % (pass / frames) : tick)
+      const slot = keys.state.scene || clock.at(tick)
       if (slot !== active || changed) {
         scene = scenes[slot - 1]!
-        if (mixed && !morphing) {
-          goal = slot - 1
-          if (!active) place = pitchPlace = goal
-        }
         if (!active) {
           level = scene.gain
           pos = scene.pos
@@ -458,37 +568,62 @@ function render(p: Patch, frame: AudioFrame) {
         active = slot
       }
     }
+    let feedback = scene.feedback
     if (mixed) {
-      if (!morphing) {
-        const { drift, bend } = scenes[goal]!
-        place += (goal - place) * drift
-        pitchPlace += (goal - pitchPlace) * bend
-      }
-      level += ((keys.state.on ? valueAt('gain') : 0) - level) * quick
+      // Manual Morph is immediate. A latched scene key takes precedence.
+      place = walk ? walk.place(tick) : keys.state.scene ? keys.state.scene - 1 : p.morph! - 1
+      // Only level and feedback need interpolation between grains.
+      const floor = Math.floor(place),
+        fraction = place - floor
+      const from = scenes[floor]!,
+        to = scenes[Math.min(7, floor + 1)]!
+      const target = from.gain + (to.gain - from.gain) * fraction
+      feedback = from.feedback + (to.feedback - from.feedback) * fraction
+      level += ((keys.state.on ? target : 0) - level) * quick
     } else {
       pos += (scene.pos - pos) * scene.glide
       level += ((keys.state.on ? scene.gain : 0) - level) * scene.slew
     }
-    const frozen = i % pass >= cut || keys.state.frozen
-    if (keys.state.on && written && i >= next && (written >= 0.004 * rate || frozen)) {
+    const frozen = i >= cut || keys.state.frozen
+    if ((delayed || direct || scene.snap === 2) && frozen !== stopped) {
+      next = i
+      frozenAt = i
+    }
+    if (frozen && !stopped && written) {
+      stopped = true
+      const w = (written - 1) % memory
+      edgeL = tapeL[w]!
+      edgeR = tapeR[w]!
+    }
+    if (
+      keys.state.on &&
+      i >= next &&
+      (delayed || scene.snap === 2 || (written && (written >= 0.004 * rate || frozen)))
+    ) {
       if (mixed) {
-        scene = blended(place)
+        scene = blended(place, tick)
         pos = scene.pos
       }
-      launch(i, tick)
+      if (delayed || scene.snap === 2 || scene.spread || written) launch(i, tick, frozen)
     }
 
     const k = i % span
     let l = cloudL[k]! * level,
       r = cloudR[k]! * level
     cloudL[k] = cloudR[k] = 0
+    if (direct || tap) {
+      tap = clamp(tap + (direct && !frozen ? 1 : -1), 0, fade)
+      const u = tap / fade
+      const gain = u * u * (3 - 2 * u) * level * 0.8
+      l += (frozen ? edgeL : Math.tanh(left[i]!)) * gain
+      r += (frozen ? edgeR : Math.tanh(right[i]!)) * gain
+    }
     if (p.filter) {
       l = lp.run(hp.run(l, 0), 0)
       r = lp.run(hp.run(r, 1), 1)
     }
     if (!frozen) {
       const w = written++ % memory
-      const feedback = mixed ? valueAt('feedback') : scene.feedback
       tapeL[w] = Math.tanh(left[i]! + l * feedback)
       tapeR[w] = Math.tanh(right[i]! + r * feedback)
       if (stopped) {
@@ -501,11 +636,6 @@ function render(p: Patch, frame: AudioFrame) {
         tapeL[w] = edgeL + (tapeL[w]! - edgeL) * fresh
         tapeR[w] = edgeR + (tapeR[w]! - edgeR) * fresh
       }
-    } else if (!stopped && written) {
-      const w = (written - 1) % memory
-      stopped = true
-      edgeL = tapeL[w]!
-      edgeR = tapeR[w]!
     }
     if (echo) {
       if (!(i % 16)) {
@@ -521,18 +651,18 @@ function render(p: Patch, frame: AudioFrame) {
     left[i] = left[i]! * (1 - mix) + Math.tanh(l) * mix
     right[i] = right[i]! * (1 - mix) + Math.tanh(r) * mix
   }
+  if (modern) releaseEnd(frame)
 }
 
-function face({ patch, html, svg, tick, now, change, ...score }: Face) {
+function face(state: Face) {
+  const { patch, html, svg, tick, now, change, steps, ...score } = panelClock.view(state)
   const p = { ...defaults, ...patch }
   const clock = sequence(p)
   const keys = remotes(p, score)
   keys.advance(tick)
-  // Every lap after the first plays the later half of the run, where the scene
-  // clock has gone on by one pass. Hold counts from the start of each.
-  const lap = p[soundRun.key] && p.mode !== 1 && Math.min(tick, now?.() ?? tick) >= 0 ? score.length : 0
+  const walk = clock.travel(score)
   const selected = p.scene!,
-    current = keys.state.scene || clock.at(tick + lap)
+    current = walk ? Math.round(walk.place(tick)) + 1 : keys.state.scene || clock.at(tick)
   // The height of the map is the length of a grain: its share of the delay, or
   // milliseconds.
   const delayed = p.read === 1
@@ -542,15 +672,18 @@ function face({ patch, html, svg, tick, now, change, ...score }: Face) {
   const x = p['position' + selected]!,
     grain = p[heightKey + selected]!
   const y = heightOf(selected)
-  const back = x * farthest * 10 * p.reach! * 0.01
+  const recorded = p.freeze ? (p.latch! * 15) / score.tempo : Infinity
+  const back = Math.min(x * farthest * 10 * p.reach! * 0.01, 1000 * Math.min(recorded, p.history!))
   // What a grain lasts, in milliseconds, for the drawing.
-  const ms = delayed ? clamp((grain * 0.01 * back) / 4, 8, 1000 * longestGrain) : grain
+  const ms = delayed ? Math.min((grain * 0.01 * back) / 4, 1000 * longestGrain) : grain
   const freeze = !!p.freeze
   const held = keys.state.frozen || (freeze && tick >= p.latch!)
   const stopped = (now?.() ?? tick) < 0
   const latchTime = (fallback: number) => {
     const t = now?.() ?? tick
-    return t < 0 ? fallback : clamp(Math.round(t * 64) / 64, 0, 24)
+    return t < 0
+      ? fallback
+      : clamp(Math.round((t > steps ? t % steps : t) * 64) / 64, 0, Math.min(384, steps))
   }
   const display = (v: number) => Number(v.toFixed(3))
   const slotName = (s: number) => `Scene ${s} · ${p['dwell' + s]} steps`
@@ -587,6 +720,7 @@ function face({ patch, html, svg, tick, now, change, ...score }: Face) {
   function control(key: string) {
     const d = fields.get(key)!,
       value = p[key]!
+    if (d.shown && !d.shown(p)) return null
     const name = 'Still Room ' + d.label,
       short = d.label.replace(/^\d · /, '')
     if (d.choices === switches) {
@@ -607,8 +741,6 @@ function face({ patch, html, svg, tick, now, change, ...score }: Face) {
         @input=${(e: Event) => pick(e, key)}>
     </label>`
   }
-  // Only what acts. Smear replaces the even Overlap, Travel the two glides.
-  const glides = p.mode === 3 ? [] : p.travel ? ['drift', 'bend'] : ['glide', 'slew']
   const pages: [string, string[]][] = [
     [
       'Scene',
@@ -618,8 +750,11 @@ function face({ patch, html, svg, tick, now, change, ...score }: Face) {
         'jitter',
         'feedback',
         'spread',
-        ...(p['spread' + selected] ? [] : ['smear']),
-        ...glides,
+        'smear',
+        'glide',
+        'slew',
+        'drift',
+        'bend',
         'snap',
         'reverse',
       ].map(k => k + selected),
@@ -690,7 +825,7 @@ function face({ patch, html, svg, tick, now, change, ...score }: Face) {
   })
   const headX = x * 6,
     headY = 150 * (1 - y)
-  const playTick = p.mode === 1 ? Math.min(p.holdAt!, tick) : tick + lap
+  const playTick = p.mode === 1 ? Math.min(p.holdAt!, tick) : tick
   const spanSteps = clock.total / divisions[p.division!]!
   const readout =
     freeze && p.latch === 0
@@ -789,7 +924,6 @@ function face({ patch, html, svg, tick, now, change, ...score }: Face) {
     .sr-bank[hidden] {display:none}
     .sr-menu {display:flex;align-items:center;justify-content:space-between;gap:5px;padding:5px}
     .sr-menu select {flex:1;background:#253943;color:#c7ffff;min-height:32px}
-    .sr-hint {grid-column:1/-1;font:600 12px/1.4 system-ui;padding:3px 2px}
     .sr-metal .sr-switch {min-height:43px}
     @container (width < 690px) {
       .sr-main {grid-template-columns:1fr}
@@ -869,7 +1003,6 @@ function face({ patch, html, svg, tick, now, change, ...score }: Face) {
       ${pages.map(
         ([, list], i) => html`<div class="sr-bank" ?hidden=${i !== 0}>
         ${list.map(control)}
-        ${i === 5 ? html`<div class="sr-hint">Scene keys ${white.map(n => n + p.split!).join(' · ')} · Center ${root(p)}</div>` : null}
       </div>`,
       )}
     </div>
@@ -883,11 +1016,15 @@ const everywhere = (patch: Patch): Patch =>
 // Read glide has by default, Smear 20 % overlaps five grains. Pitch root 61 is
 // the choice for note 60, so that First key moves the scene keys alone.
 const today: Patch = {
+  morph: 1,
+  read: 1,
+  reach: 100,
+  steady: 0,
   travel: 1,
   centre: 61,
   // Two bars. Four take up to half a second to render, which is felt on an edit.
   [soundRun.key]: 2,
-  ...everywhere({ spread: 20, drift: 44 }),
+  ...everywhere({ spread: 20, drift: 44, window: 40, bend: 0 }),
 }
 // A new device. The delays are 3, 8, 6, 12, 4, 16, 24 and 10 sixteenths at 120
 // BPM and stay on the beat at any other tempo. Scatter would blur that.
@@ -916,8 +1053,8 @@ export const device: Device = {
       name: 'Prism Lock',
       patch: {
         ...today,
-        // A bar at a time, so that every bar freezes a new piece, and a memory
-        // that holds little more than that piece.
+        // Keep the positions spread across the captured piece.
+        read: 0,
         [soundRun.key]: 1,
         history: 0.2,
         freeze: 1,
@@ -1081,6 +1218,7 @@ export const device: Device = {
   ],
   start,
   cycle: soundBars,
+  settles,
   // The same input runs through both passes, so only the grains and the echoes
   // still differ at the end. It ends on the downbeat, before the next attack.
   carries: p => (p[soundRun.key] ? 0.1 : 0),
