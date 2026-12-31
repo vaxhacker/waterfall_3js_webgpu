@@ -3,7 +3,6 @@ import { createEqualizer, eqPlan, outputEQDefaults, type OutputEQSettings } from
 import { masterDelay } from '@waterfallsim/sdk/audio/mastering'
 import { atAudioTime } from '@waterfallsim/sdk/audio/nodes'
 import { wave } from '@waterfallmusic/sdk/wave'
-import { type LoopTake, playTake } from '@waterfallmusic/sdk/loop-audio'
 
 export { wave }
 
@@ -14,6 +13,26 @@ interface Strip {
   pan: number
   printed?: boolean
   buffer?: AudioBuffer
+}
+
+/** One player to start. Times are absolute, offsets are seconds in the buffer. */
+export interface LoopTake {
+  readonly buffer: AudioBuffer
+  readonly at: number
+  readonly offset: number
+  readonly loop?: { readonly from: number; readonly to: number }
+  readonly until?: number
+}
+/** Start one of them. The caller connects it and closes it. */
+export function playTake(source: AudioBufferSourceNode, take: LoopTake) {
+  source.buffer = take.buffer
+  if (take.loop) {
+    source.loop = true
+    source.loopStart = take.loop.from
+    source.loopEnd = take.loop.to
+  }
+  source.start(take.at, take.offset)
+  if (take.until !== undefined) source.stop(take.until)
 }
 
 // How long one clip player takes to hand over to the next, in seconds.
