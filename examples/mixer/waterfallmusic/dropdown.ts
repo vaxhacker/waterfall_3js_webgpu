@@ -373,7 +373,7 @@ export class MusicDropdown extends LitElement {
           else void this.show()
         }}><span>${text}</span>${more ? html`<small>+${more}</small>` : nothing}
         <svg viewBox="0 0 8 5" aria-hidden="true"><path d="M0 0h8L4 5z"/></svg></button>
-      <div id="menu" popover="auto" role="listbox" aria-label=${label} @keydown=${focusedKey(this.menuKey)}
+      <div id="menu" popover="auto" role="listbox" aria-label=${this.open ? label : nothing} @keydown=${focusedKey(this.menuKey)}
         @focusout=${({ relatedTarget }: FocusEvent) => {
           if (relatedTarget && !this.menu.contains(relatedTarget as Node)) this.close(false)
         }}
