@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  MusicDocuments, MusicProject, MusicTransport, addDevice, audioTrackLimit, busAudible, canMoveTo, catalog,
-  mixerBuses, trackDevices,
+  MusicDocuments, MusicProject, MusicTransport, addDevice, audioTrackLimit, busAudible, canBypass, canMoveTo,
+  catalog, devicesOn, laneOf, mixerBuses, noteSources, trackDevices,
 } from './midi/workstation.mjs'
 
 // An edit of a device changes what it says and nothing else. A refused one changes nothing.
@@ -99,4 +99,44 @@ test('no drag leaves an effect without a sound to work on', t => {
   assert.deepEqual(keys(project, 1), ['px', 'chain:amp', 'chain:cabinet', 'chain:glassfin'])
   assert.deepEqual(places('amp'), [2])
   assert.deepEqual(places('glassfin'), [0, 1])
+})
+
+test('one rule says whose steps a track shows, takes and opens', t => {
+  const { project, s, docs } = desk(t, 3)
+  s.setTrack(2, { channel: 3 })
+  s.setTrack(1, { channel: 2 })
+  assert.deepEqual(trackDevices(project, 2).map(d => d.uid), ['2:px@1'], 'The steps that its editor opens')
+  const before = docs.save()
+  assert.throws(() => addDevice(project, 2, 'px'), /already on this track/)
+  assert.equal(docs.save(), before)
+  assert.equal(addDevice(project, 2, 'generator:rill'), '2:generator:rill@1')
+  assert.equal(addDevice(project, 2, 'px'), '2:px@1')
+  assert.equal(s.generator(1).layer, true)
+
+  // Every source that a chain names leads to the device that shows it.
+  s.setStep(2, 1, { velocity: 90 })
+  s.setStep(3, 1, { velocity: 90 })
+  s.setLayers(3, [2])
+  for (const n of [2, 3])
+    for (const { title, kind, channel, uid } of noteSources(project, n)) {
+      const device = trackDevices(project, channel).find(d => d.uid === uid)
+      assert.ok(device, `${n}: ${title}`)
+      if (kind === 'px') assert.equal('PX 0' + laneOf(device), title)
+    }
+  assert.deepEqual(noteSources(project, 3).map(source => source.uid), ['3:px@2', '3:px'])
+})
+
+test('PX has a switch while a generator plays beside or over its steps', t => {
+  const { project, s } = desk(t, 1)
+  const px = () => on(project, 1, 'px')
+  assert.equal(canBypass(px()), false)
+  s.setStep(1, 1, { velocity: 90 })
+  assert.equal(canBypass(px()), false)
+  addDevice(project, 1, 'generator:rill')
+  assert.deepEqual([canBypass(px()), px().bypassed], [true, true])
+  px().setBypassed(false)
+  assert.deepEqual([canBypass(px()), px().bypassed], [true, false])
+  assert.deepEqual(devicesOn(project, 1).map(d => d.bypassed), [false, false])
+  s.setStep(1, 1, { velocity: 0 })
+  assert.equal(canBypass(px()), false, 'Without steps it would only disappear')
 })

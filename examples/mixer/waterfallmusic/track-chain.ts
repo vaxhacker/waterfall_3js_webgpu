@@ -294,8 +294,8 @@ export class MusicTrackChain extends SequencePanel {
   }
   /** Bring the device that plays the notes into view. */
   private open(source: NoteSource) {
-    const { key, channel } = source
-    const device = channel === this.channel && this.devices.find(d => d.entry.key === key)
+    const { uid, channel } = source
+    const device = channel === this.channel && this.devices.find(d => d.uid === uid)
     if (!device) return emit(this, 'open-note-source', source)
     if (this.out.has(device.uid)) return this.breakOut(device.uid)
     viewsOf(this.project).folded.delete(device.uid)

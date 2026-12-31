@@ -566,8 +566,10 @@ function studioSettings(project: MusicProject, id: InstrumentId): DeviceSettings
 // ── A track, in signal order ────────────────────────────────────────────
 
 type Row = Omit<TrackDevice, 'uid' | 'entry' | 'channel'>
+const uidOf = (channel: number, { key }: CatalogEntry, lane = channel) =>
+  channel + ':' + key + (lane === channel ? '' : '@' + lane)
 const row = (channel: number, entry: CatalogEntry, rest: Row, lane = channel): TrackDevice => ({
-  uid: channel + ':' + entry.key + (lane === channel ? '' : '@' + lane),
+  uid: uidOf(channel, entry, lane),
   entry,
   channel,
   ...rest,
@@ -588,12 +590,32 @@ function undoable(project: MusicProject, channel: number, edit: () => void, back
   }
 }
 
-/** The tracks whose steps play on this channel, its own first. In an older
- * song or from a script, a track can play its steps on another channel. */
+/** The tracks whose steps play on this channel. The first one is the source
+ * that its editors open, so a new PX or generator goes there as well. In an
+ * older song or from a script, a track can play its steps on another channel. */
 function lanes({ sequence }: MusicProject, channel: number) {
+  const main = sequence.sourceOn(channel)
   return channelNumbers
     .filter(track => sequence.track(track).channel === channel)
-    .sort((a, b) => Number(b === channel) - Number(a === channel))
+    .sort((a, b) => Number(b === main) - Number(a === main))
+}
+/** What a channel shows of each of them. An empty PX is in sight only where an
+ * editor opens it. Placing, showing and finding a source all go by this. */
+function sourcesOn(project: MusicProject, channel: number) {
+  if (!project.tracks.midi.includes(channel)) return []
+  return lanes(project, channel).map((lane, i) => {
+    const { state, replaced, used } = pxState(project, lane)
+    const generator = state.active ? entries.get(generatorKey(state.active)) : undefined
+    return { lane, px: used || (!i && !replaced), generator }
+  })
+}
+/** Where to find the device that shows what a PX track plays: its steps, or
+ * the generator in their place. Undefined when no track shows it. */
+export function sourceDevice(project: MusicProject, lane: number, generator = false) {
+  const { channel } = project.sequence.track(lane)
+  const source = sourcesOn(project, channel).find(shown => shown.lane === lane)
+  const entry = generator ? source?.generator : source?.px ? px : undefined
+  return entry && { channel, key: entry.key, uid: uidOf(channel, entry, lane) }
 }
 
 /** The steps of a track and what a generator does with them.
@@ -624,13 +646,14 @@ function setLayer({ sequence }: MusicProject, lane: number, on: boolean) {
 
 function pxRow(project: MusicProject, channel: number, lane: number): TrackDevice {
   const { sequence } = project
-  const { state, feeds, replaced } = pxState(project, lane)
+  const { state, feeds, replaced, used } = pxState(project, lane)
   const beside = !!state.active && !feeds
   return row(
     channel,
     px,
     {
-      ...alwaysOn(px),
+      // Without a note in it, PX would leave the chain instead of going dark.
+      ...(beside && used ? {} : { canBypass: false }),
       bypassed: replaced,
       ...(beside ? {} : { canRemove: false }),
       settings: pxSettings(project, lane),
@@ -991,14 +1014,10 @@ export function stripDevices(project: MusicProject, bus: TrackId): readonly Trac
  * The MIDI Effects window works between 1 and 2. It belongs to the track. */
 export function trackDevices(project: MusicProject, channel: number): readonly TrackDevice[] {
   if (!project.tracks.midi.includes(channel)) return []
-  const sources = lanes(project, channel).flatMap(lane => {
-    const { state, replaced, used } = pxState(project, lane)
-    const shown = lane === channel ? used || !replaced : used
-    return [
-      ...(shown ? [pxRow(project, channel, lane)] : []),
-      ...(state.active ? [generatorRow(project, channel, lane, state.active)] : []),
-    ]
-  })
+  const sources = sourcesOn(project, channel).flatMap(({ lane, px, generator }) => [
+    ...(px ? [pxRow(project, channel, lane)] : []),
+    ...(generator ? [generatorRow(project, channel, lane, idOf(generator))] : []),
+  ])
   const chain = chainRows(project, channel)
   const effect = chain.findIndex(({ entry }) => entry.kind === 'effect')
   const joined = [
@@ -1154,8 +1173,9 @@ export function addDevice(project: MusicProject, channel: number, key: string): 
     })
     return uid
   }
-  const find = () => trackDevices(project, channel).find(device => device.entry === entry)
-  const present = find()
+  const makesNotes = entry === px || entry.key === generatorKey(idOf(entry))
+  const uid = uidOf(channel, entry, makesNotes ? writer(project, channel) : channel)
+  const present = trackDevices(project, channel).find(device => device.uid === uid)
   // Adding steps that a generator had replaced brings them back.
   if (present && !(entry === px && present.bypassed))
     throw RangeError(entry.title + ' is already on this track')
@@ -1164,7 +1184,7 @@ export function addDevice(project: MusicProject, channel: number, key: string): 
     install(project, channel, entry)
     if (entry.kind === 'instrument') giveOutput(project, channel, output)
   })
-  return find()!.uid
+  return uid
 }
 
 // ── The rest of the song ────────────────────────────────────────────────

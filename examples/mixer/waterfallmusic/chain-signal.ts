@@ -6,6 +6,7 @@ import { listeners } from '@waterfallmusic/sdk/midi-routing'
 import { channelHeading, stripHeading } from '@waterfallmusic/sdk/channel-title'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { channelNumbers, type StepSequence } from '@waterfallmusic/sdk/sequence'
+import { sourceDevice } from '@waterfallmusic/sdk/track-devices'
 
 /** Something that plays notes into a track. */
 export interface NoteSource {
@@ -16,6 +17,7 @@ export interface NoteSource {
   /** The track that shows it, and its device there. Absent when no editor can reach it. */
   readonly channel?: number
   readonly key?: string
+  readonly uid?: string
 }
 
 const px = (n: number) => 'PX ' + String(n).padStart(2, '0')
@@ -38,18 +40,16 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
     const home = sequence.track(t).channel
     const live = feed && sequence.monitoring(t)
     if ((live && feed.onStrip ? t : home) !== n && !sequence.layerChannels(t).includes(n)) continue
-    // A rerouted pattern may have no channel that opens it.
-    const channel = [n, home].find(c => sequence.sourceOn(c) === t)
-    const at = (key: string) => (channel === undefined ? {} : { channel, key })
     if (live) {
       if (feed.stage.startsWith('channel')) add(other(feed.source))
       else add({ kind: 'track', title: px(feed.source), channel: feed.source })
     } else if (take?.active) add({ kind: 'take', title: 'Take ' + px(t).slice(3), channel: t })
     else {
       const { active, layer } = sequence.generator(t)
-      if (active) add({ kind: 'generator', title: generators[active]!.title, ...at('generator:' + active) })
+      if (active)
+        add({ kind: 'generator', title: generators[active]!.title, ...sourceDevice(project, t, true) })
       if (active && !layer) continue
-      const source: NoteSource = { kind: 'px', title: px(t), ...at('px') }
+      const source: NoteSource = { kind: 'px', title: px(t), ...sourceDevice(project, t) }
       const written = sequence
         .steps(t)
         .slice(0, sequence.length)
@@ -70,7 +70,7 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
     // Ask with nothing coming in. What is left is its own.
     const alone = { ...sequence.score(n, id), notes: [] }
     if (processDevice(device, chain.patches?.[id] ?? defaultsFor(device), alone).notes.length)
-      add({ kind: 'device', title: device.title, channel: n, key: 'chain:' + id })
+      add({ kind: 'device', title: device.title, channel: n, key: 'chain:' + id, uid: n + ':chain:' + id })
   }
   return found.size ? [...found.values()] : idle
 }
