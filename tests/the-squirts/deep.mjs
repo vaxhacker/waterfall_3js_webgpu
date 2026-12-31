@@ -52,7 +52,7 @@ function switching(rate, every) {
 }
 
 // Never empty, whatever a device throws. An empty message would look like no error.
-const told = error => String(error?.message || error || 'an error without a message')
+const told = error => String(error?.message || error || '') || 'an error without a message'
 export function examine(device, rate, { tones, sounds: heard, patterns, track }) {
   const late = delay(device.make, rate),
     exact = {},

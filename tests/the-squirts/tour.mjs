@@ -183,11 +183,17 @@ export function ride(make, rate, { l, r, stops }, late = 0) {
   // The same for every stop with nothing to hear. A gate or a filter may close on
   // it, and then does so again. A device that broke on the way plays it now.
   for (const [i, row] of read.entries()) if (row.gain !== null && row.out < -100) row.silentAlone = solo(stops[i]).out
-  // Null when the device plays nothing there even without a tour.
-  const back = i => (calm[i] / (2 * n) < 1e-12 ? null : tidy(level(after[i] / (2 * n)) - level(calm[i] / (2 * n))))
-  // How many returns have nothing to hear, though they do without a tour.
-  const gone = after.filter((power, i) => power / (2 * n) < 1e-10 && calm[i] / (2 * n) >= 1e-10).length
-  return { stops: read, comeback: back(0), settled: back(returns - 1), gone }
+  // How many returns have nothing to hear, below -100 dB: `gone` after the tour,
+  // `mute` after the rest. A level compares two sounds, so it needs both.
+  const silent = power => power / (2 * n) < 1e-10,
+    back = i => (silent(calm[i]) || silent(after[i]) ? null : tidy(level(after[i]) - level(calm[i])))
+  return {
+    stops: read,
+    comeback: back(0),
+    settled: back(returns - 1),
+    gone: after.filter(silent).length,
+    mute: calm.filter(silent).length,
+  }
 }
 
 /** The few numbers worth keeping per device: each bend's usual change in gain
@@ -214,6 +220,7 @@ export function sum(result) {
     comeback: result.comeback,
     settled: result.settled,
     gone: result.gone,
+    mute: result.mute,
     shift,
     loudest: top('peak'),
     offset: top('dc', 1)[0],

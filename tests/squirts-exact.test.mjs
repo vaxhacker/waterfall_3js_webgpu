@@ -90,15 +90,21 @@ test('every note gets a fresh device, and one bad sample anywhere is caught', ()
   const look = (make, tones) => examine({ id: 'box/1', name: 'Box', family: 'echo', make }, rate, { tones, sounds: [] })
   const { exact } = look(echo, { fold5000, fold9000, fold13000 })
   for (const name of ['fold5000', 'fold9000', 'fold13000']) assert.ok(exact[name].worst < -100, name)
-  // In silence nothing reads the first frames, but they still have to be numbers.
+  // In silence nothing reads the first frames, but they still have to be numbers. The
+  // first device made only shows its delay, so the second one is the bad one.
+  let made = 0
   assert.throws(
     () =>
       look(
-        box((v, i) => (i === 1 ? Number.NaN : v)),
+        () => {
+          const bad = made++ === 1
+          return box((v, i) => (bad && i === 1 ? Number.NaN : v))()
+        },
         { hush },
       ),
     /nonfinite sample at frame 1$/,
   )
+  assert.equal(made, 2)
   // Played on after the end, for a device with a delay of its own. The sound has 896
   // frames and the delay 200, so the last one that anybody keeps is 1095. The block
   // goes on to 1151, and a bad sample there counts as well.
@@ -114,7 +120,7 @@ test('every note gets a fresh device, and one bad sample anywhere is caught', ()
       `frame ${bad}`,
     )
   // Whatever a device throws, it shows up as a failure of that sound.
-  for (const thrown of [new Error(''), '', undefined]) {
+  for (const thrown of [new Error(''), '', undefined, []]) {
     const { sounds } = examine(
       {
         id: 'box/1',
@@ -256,6 +262,21 @@ test('peaks between samples are found', () => {
   l[40] = 0.5
   l.set([0.1, -0.15, 0.3, -0.38, 0.38, 0.38, -0.38, 0.3, -0.15, 0.1], 200)
   assert.ok(compare(l, 'hidden peak') > 3)
+  // Two peaks far apart. What one of them reads must not hide the other, neither
+  // next to it nor in the other channel.
+  const pair = new Float32Array(400)
+  pair.set([0.55, 0.55], 300)
+  const alone = compare(pair, 'one peak')
+  pair.set([-0.65, 0.65, 0.65, -0.65], 10)
+  assert.ok(compare(pair, 'and another at the edge') > alone - 1.5)
+  for (let k = 0; k < 20; k++) {
+    const noise = random(k + 1),
+      loud = () => Float32Array.from({ length: 400 }, (_, i) => (i < 40 || i >= 360 ? 0 : noise() * 2 - 1)),
+      left = loud(),
+      right = loud(),
+      single = x => truePeak({ l: x, r: x })
+    assert.equal(truePeak({ l: left, r: right }), Math.max(single(left), single(right)), `two channels ${k}`)
+  }
   // Noise that jumps between loud and quiet. Averaging three neighbours takes out
   // the notes just below half the rate, where no short filter is right. Silent at
   // both ends, since the reference leaves out the first and last 32 frames.
@@ -478,7 +499,7 @@ test('the tour names the right sound, leaves a wire alone and catches a device t
   // `gain` sees the frame it is on.
   const gained = gain => box((v, i) => v * gain(i))
   const wire = sum(tour(box(), rate, track))
-  assert.deepEqual([wire.comeback, wire.settled, wire.gone], [0, 0, 0])
+  assert.deepEqual([wire.comeback, wire.settled, wire.gone, wire.mute], [0, 0, 0, 0])
   assert.ok(Object.values(wire.shift).every(v => Math.abs(v) < 0.001))
   assert.deepEqual(findings(device, {}, [], undefined, wire), [])
   // Four times louder during one stop only. That stop has to be the loudest.
@@ -537,7 +558,10 @@ test('the tour names the right sound, leaves a wire alone and catches a device t
   assert.deepEqual([off('warm', 2.5, -2.5), off('tape', 0.1, 0.6)], [['tour-stuck'], ['tour-stuck']])
   // Memory explains a few dB, not a whole sound that is missing.
   assert.deepEqual([off('warm', -9, 0), off('glue', 3.2, 0)], [['tour-stuck'], ['tour-stuck']])
-  assert.deepEqual(off('warm', null, null), ['silent'])
+  // Silence after the rest, after the tour, and a wrong level on top of that.
+  const quiet = counts => findings(device, {}, [], undefined, { ...wire, ...counts }).map(f => f.kind)
+  assert.deepEqual(quiet({ comeback: null, settled: null, gone: 8, mute: 8 }), ['silent', 'tour-silent'])
+  assert.deepEqual(quiet({ settled: -6.02, gone: 3 }), ['tour-silent', 'tour-stuck'])
   // Mute for some of the eight returns, and right again at the end. Each return is as
   // long as the first stop, in whole blocks, after 2.5 seconds of rest.
   const turn = Math.floor(track.stops[0].n / 128) * 128,
@@ -565,6 +589,15 @@ test('the tour names the right sound, leaves a wire alone and catches a device t
         ['tour-silent'],
       )
   }
+  // Mute in the middle for both devices. The rest is no better than the tour then.
+  const both = sum(
+    tour(
+      gained(i => (i >= again + turn && i < again + 7 * turn ? 0 : 1)),
+      rate,
+      track,
+    ),
+  )
+  assert.deepEqual([both.gone, both.mute, both.comeback, both.settled], [6, 6, 0, 0])
   // A device that skips its work leaves the block before it in the buffers. That is
   // silence, not sound.
   const lazy = sum(
@@ -628,10 +661,13 @@ test('the tour names the right sound, leaves a wire alone and catches a device t
     )
   assert.ok(gate.silent.length > 5 && gate.silent.every(s => s.stop.startsWith('faint') && s.alone < -100))
   assert.deepEqual(lost('undertow', gate.silent), [])
-  // A filter may take out a test tone. A bell it has to let through.
-  const clear = family => [{ stop: 'bell, raw', family, in: -20, alone: -140 }]
-  assert.deepEqual([lost('undertow', clear('test')), lost('vent', clear('test'))], [['tour-silent'], []])
-  assert.deepEqual(lost('vent', clear('tone')), ['tour-silent'])
+  // A filter may take out a pure 12 kHz tone. Anything else it has to let through.
+  const clear = stop => [{ stop, family: 'test', in: -20, alone: -140 }]
+  assert.deepEqual(
+    [lost('undertow', clear('intersample, raw')), lost('vent', clear('intersample, raw'))],
+    [['tour-silent'], []],
+  )
+  assert.deepEqual(lost('vent', clear('whitenoise, backwards')), ['tour-silent'])
   // A bad sample hides in the rest after the tour. It still has to be found.
   const last = track.stops.at(-1)
   assert.throws(

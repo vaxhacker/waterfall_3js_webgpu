@@ -1,6 +1,6 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { emit } from '@waterfallsim/studio/ui/events'
-import { Density } from './hardware/density'
+import { Density } from '@waterfallsim/studio/ui/hardware/density'
 import focus from './styles/focus.css'
 import styles from './styles/heat-map.css'
 
@@ -111,7 +111,13 @@ export class HeatMap extends LitElement {
     emit(this, 'choose', cell)
   }
   // Keys need a place to start from, and a person has to see it.
-  private readonly enter = () => (this.probe = this.held(this.probe) ?? this.held(this.chosen) ?? this.held({ row: 0, column: 0 }))
+  // A click also brings the focus, and then the pointer says which cell it is.
+  private readonly enter = async (event: FocusEvent) => {
+    if (!(event.currentTarget as Element).matches(':focus-visible')) return
+    this.probe = this.held(this.probe) ?? this.held(this.chosen) ?? this.held({ row: 0, column: 0 })
+    await this.updateComplete
+    this.reveal('probe')
+  }
   private readonly key = async (event: KeyboardEvent) => {
     const now = this.held(this.probe) ?? this.held(this.chosen) ?? this.held({ row: 0, column: 0 })
     const move = moves[event.key], enter = event.key === 'Enter' || event.key === ' '
@@ -150,12 +156,16 @@ export class HeatMap extends LitElement {
           </div>
           ${ends.length ? html`<div class="groups" aria-hidden="true">${ends.map((end, i) => {
             const count = end - (ends[i - 1] ?? 0)
-            // Six pixels a letter. A name that does not fit would run into the next one.
-            return html`<span style=${`width:${count * share}%`}>${groups[end - 1]!.length * 6 < count * (this.room / columns.length) ? groups[end - 1] : nothing}</span>`
+            // About 7.5 pixels a letter. A name that does not fit would run into the next one.
+            return html`<span style=${`width:${count * share}%`}>${groups[end - 1]!.length * 7.5 < count * (this.room / columns.length) ? groups[end - 1] : nothing}</span>`
           })}</div>` : nothing}
         </div>
       </div>
-      <p>${now ? html`<span>${now.place}</span><b>${now.text}</b>` : html`<span>${this.label}</span>`}</p>`
+      <p class=${now ? 'reading' : ''}>${now ? html`<span>${now.place}</span><b>${now.text}</b>` : html`<span>${this.label}</span>`}</p>`
+  }
+  // A cell that the map no longer has must not come back with other data.
+  protected override willUpdate(changed: PropertyValues) {
+    if (changed.has('rows') || changed.has('columns')) this.probe = this.held(this.probe)
   }
   protected override firstUpdated() {
     this.watch()

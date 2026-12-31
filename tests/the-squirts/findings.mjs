@@ -7,6 +7,9 @@ const dips = { limiter: 2, glue: 6, warm: 6 }
 // not clear it. So they may be up to 3 dB off when a sound returns after the tour,
 // but like everything else they have to be right again after a few seconds of it.
 const memory = { glue: 3, warm: 3 }
+// A steady 12 kHz tone and its bends. A filter set to a few hundred Hz takes out all
+// of it, and that is its job. No other sound of ours is that high and that pure.
+const tooHigh = /^intersample, /
 export function findings(device, exact, sounds, flips, tour) {
   // `size` is how bad it is in the unit of that finding, for sorting.
   const out = [],
@@ -110,20 +113,18 @@ export function findings(device, exact, sounds, flips, tour) {
     if (device.family !== 'limiter' && top.peak > 6)
       say('tour-hot', top.peak, `peaks at ${top.peak.toFixed(1)} dB on ${where}`)
     // Silent on the tour and not by itself means that something broke on the way. One
-    // that is silent both times counts when a clear sound went in. A low filter may do
-    // that to a pure 12 kHz test tone, so those need the first kind of proof.
+    // that is silent both times counts when a clear sound went in.
     const lost = tour.silent.filter(
-      s => s.alone > -90 || (s.in > -60 && !(device.family === 'vent' && s.family === 'test')),
+      s => s.alone > -90 || (s.in > -60 && !(device.family === 'vent' && tooHigh.test(s.stop))),
     )
     if (lost.length)
       say('tour-silent', lost.length, `goes silent ${lost.length} times on the tour, first on ${lost[0].stop}`)
-    const { comeback, settled } = tour,
+    const { comeback, settled, gone, mute } = tour,
       off = v => `${Math.abs(v).toFixed(1)} dB ${v > 0 ? 'louder' : 'quieter'}`
-    if (comeback === null || settled === null)
-      say('silent', 99, 'plays nothing when the first sound returns after silence')
-    else if (tour.gone)
-      say('tour-silent', tour.gone, `goes silent ${tour.gone} of 8 times when the first sound returns after the tour`)
-    else if (Math.abs(settled) > 0.5)
+    // Silence is one question and the level is another. A device can fail both.
+    if (mute) say('silent', mute, `goes silent ${mute} of 8 times when the first sound returns after a rest`)
+    if (gone) say('tour-silent', gone, `goes silent ${gone} of 8 times when the first sound returns after the tour`)
+    if (Math.abs(settled) > 0.5)
       say(
         'tour-stuck',
         Math.abs(settled),

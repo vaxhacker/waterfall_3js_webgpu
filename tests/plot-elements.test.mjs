@@ -165,10 +165,17 @@ test('a line chart keeps its place when its line gets shorter, and lets go of th
   Object.assign(plot, line([1, 2, 3, 4, 5]))
   await plot.updateComplete
   assert.equal(said(), 'at 4', 'back to the place of the owner')
-  // A log scale has no place for 0. It falls back to even steps.
-  Object.assign(plot, { log: true, xs: [0, 1, 2, 3, 4] })
-  await plot.updateComplete
-  assert.doesNotMatch(plot.shadowRoot.innerHTML, /NaN|Infinity/)
+  // A log scale has no place for 0 or less. It falls back to even steps.
+  for (const xs of [
+    [0, 1, 2, 3, 4],
+    [100, 10, 1, 0.1, 0],
+    [10, -1, 20, 30, 40],
+    [3, 3, 3, 3, 3],
+  ]) {
+    Object.assign(plot, { log: true, xs })
+    await plot.updateComplete
+    assert.doesNotMatch(plot.shadowRoot.innerHTML, /NaN|Infinity/, `${xs}`)
+  }
 })
 
 test('columns without a given top fit any values', async t => {
@@ -256,7 +263,7 @@ test('a heat map draws every cell once, and again when something it shows has ch
   assert.equal(map.shadowRoot.querySelector('i'), null)
   // A tall map stays below the size where a phone gives up.
   zoom(3)
-  Object.assign(map, { rows: Array(4000).fill('row'), columns: ['a'], value: () => null })
+  Object.assign(map, { rows: Array(40).fill('row'), tall: 1000, columns: ['a'], value: () => null })
   resize(1400)
   await map.updateComplete
   await map.updateComplete
@@ -285,7 +292,15 @@ test('a heat map is read by keys, by mouse and by finger, and reports a choice',
     await 0
     return active()
   }
+  // JSDOM does not know whether the focus came by key or by click. This says it.
+  let byKey = false
+  box.matches = query => query === ':focus-visible' && byKey
   assert.equal(text(), 'Gain')
+  box.focus()
+  await map.updateComplete
+  assert.equal(active(), undefined, 'a click says itself which cell it is')
+  box.blur()
+  byKey = true
   box.focus()
   await map.updateComplete
   assert.equal(active(), 'one · a, -12 dB', 'a place to start from')
@@ -319,9 +334,11 @@ test('a heat map is read by keys, by mouse and by finger, and reports a choice',
     [1, 0],
     [1, 2],
   ])
-  // Fewer rows than before. The cell that was read is gone.
-  Object.assign(map, { rows: ['one'] })
-  await map.updateComplete
-  assert.equal(map.shadowRoot.querySelector('#cell'), null)
+  // Fewer rows than before. The cell that was read is gone, for good.
+  for (const rows of [['one'], ['one', 'other']]) {
+    Object.assign(map, { rows })
+    await map.updateComplete
+    assert.equal(map.shadowRoot.querySelector('#cell'), null)
+  }
   assert.equal(await press('ArrowLeft'), 'one · a, -12 dB')
 })

@@ -24,8 +24,6 @@ export class SquirtsTour extends LitElement {
   /** Stops that have played. A new set each time, so that the map draws again. */
   declare private heard: ReadonlySet<number>
   private frame = 0
-  // Where the player was a moment ago. Unknown after a jump.
-  private last: number | undefined
 
   constructor() {
     super()
@@ -56,27 +54,29 @@ export class SquirtsTour extends LitElement {
       if (at[middle]! <= player.currentTime) low = middle
       else high = middle - 1
     }
-    // A stop counts as heard once the player has run over its end. After a jump the
-    // clock starts anew, so nothing that was jumped over counts.
-    const now = player.currentTime
-    if (!player.seeking && this.last !== undefined) {
-      const over = at.flatMap((_, k) => (k > 0 && at[k]! > this.last! && at[k]! <= now ? [k - 1] : []))
-      if (over.length) this.heard = new Set([...this.heard, ...over])
-    }
-    this.last = player.seeking || player.paused ? undefined : now
+    if (low === this.stop) return
     this.stop = low
+    this.count()
   }
-  // Nothing begins after the last stop, so the player says when that is over.
-  private readonly done = () => {
-    this.heard = new Set(this.heard).add(this.data.at.length - 1)
-  }
-  private readonly jump = () => {
-    this.last = undefined
+  // The player knows what it has played, whatever was jumped over on the way. A stop
+  // counts once all of it has been heard, give or take a twentieth of a second.
+  private readonly count = () => {
+    const { player } = this
+    if (!player) return
+    const { played } = player,
+      { at } = this.data,
+      slack = 0.05
+    const ranges = Array.from({ length: played.length }, (_, i) => [played.start(i), played.end(i)] as const)
+    const heard = at.flatMap((from, k) => {
+      const to = at[k + 1] ?? player.duration
+      return ranges.some(([a, b]) => a <= from + slack && b >= to - slack) ? [k] : []
+    })
+    // A new set draws the map again, so only when there is something new.
+    if (heard.length !== this.heard.size) this.heard = new Set(heard)
   }
   private readonly play = ({ detail }: CustomEvent<HeatCell>) => {
     const { player } = this
     if (!player) return
-    this.last = undefined
     // A hair past the start, so that rounding never lands on the stop before.
     player.currentTime = this.data.at[detail.row * this.data.bends.length + detail.column]! + 0.001
     void player.play()
@@ -93,7 +93,7 @@ export class SquirtsTour extends LitElement {
       { stop, heard } = this,
       count = bends.length
     const chosen = { row: Math.floor(stop / count), column: stop % count }
-    return html`<header class="player"><h1>Tour · ${title}</h1><audio controls src=${audio} @seeking=${this.jump} @ended=${this.done}></audio>
+    return html`<header class="player"><h1>Tour · ${title}</h1><audio controls src=${audio} @ended=${this.count} @pause=${this.count}></audio>
         <output>${sounds[chosen.row]} · ${bends[chosen.column]}</output></header>
       <heat-map heads label="The tour" .rows=${sounds} .columns=${bends} .tall=${24} .wide=${58} .chosen=${chosen}
         .value=${(row: number, column: number) => Number(heard.has(row * count + column))} .say=${(value: number) => (value ? 'played' : '')}

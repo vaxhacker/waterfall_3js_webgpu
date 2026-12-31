@@ -13,7 +13,7 @@ const devices = lines('devices.jsonl').map(line => JSON.parse(line))
 // A page that leaves a device out would look like a clean result. Say which and why.
 for (const { id, failure, exact, sounds, flips, tour } of devices) {
   const wrong =
-    failure ??
+    (failure === undefined ? undefined : failure || 'it did not run') ??
     flips?.error ??
     tour?.error ??
     sounds?.find(s => s.error)?.error ??

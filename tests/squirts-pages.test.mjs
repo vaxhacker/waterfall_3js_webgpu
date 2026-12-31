@@ -113,6 +113,7 @@ test('the results page opens the device in its address and follows a choice', as
     await chart.updateComplete
     assert.ok(chart.shadowRoot.querySelector('.trace, .bar'), chart.label)
     assert.doesNotMatch(chart.shadowRoot.innerHTML, /NaN|Infinity|undefined/, chart.label)
+    if (chart.xMarks) assert.ok(chart.xMarks.length > 0, `${chart.label} has marks below`)
   }
   // Both findings of one device can be chosen, one after the other.
   for (const id of ['warm/2#0', 'warm/2#1']) {
@@ -120,13 +121,16 @@ test('the results page opens the device in its address and follows a choice', as
     await settle()
     assert.equal(find('row-table')[0].selected, id)
   }
-  // A cell opens its device and leaves the chosen finding behind.
+  // A cell opens its device, says what was chosen and leaves the finding behind.
   every.dispatchEvent(new window.CustomEvent('choose', { detail: { row: 0, column: 1 } }))
   await settle()
   assert.deepEqual([window.location.hash, find('row-table')[0].selected], ['#warm/1', ''])
+  assert.match(find('.heard')[0].textContent, /owl \+3\.0 dB/)
+  assert.deepEqual({ ...find('heat-map')[1].chosen }, { row: 0, column: 1 })
   assert.equal(find('heat-map')[0].value, every.value, 'the big map keeps its function, so it is not drawn again')
   window.history.back()
   await settle()
+  assert.deepEqual([window.location.hash, find('row-table')[0].selected, find('.heard').length], ['#warm/2', '', 0])
   find('choice-keys')[0].dispatchEvent(new window.CustomEvent('choice', { detail: 'First' }))
   await settle()
   assert.equal(window.location.hash, '#warm/1')
@@ -159,17 +163,21 @@ test('the tour page plays from the cell that was chosen and marks what was heard
     { window, find, settle } = await open(t, await page('tour-page', 'squirts-tour', 'Tour', tour)),
     [map] = find('heat-map'),
     [player] = find('audio')
-  let at = 0
-  // The clock of the player, which JSDOM does not have.
+  // The clock of the player and what it has played, which JSDOM does not have.
+  let at = 0,
+    ranges = []
   Object.defineProperties(player, {
     currentTime: { get: () => at, set: to => (at = to) },
     paused: { get: () => !player.playing },
-    seeking: { get: () => false },
+    duration: { get: () => 6 },
+    played: { get: () => ({ length: ranges.length, start: i => ranges[i][0], end: i => ranges[i][1] }) },
   })
   const heard = () => [0, 1].map(row => [0, 1, 2].map(column => map.value(row, column)).join('')).join(' '),
-    run = async to => {
-      at = to
+    run = async (...played) => {
+      ranges = played
+      at = played.at(-1)[1]
       await settle()
+      return heard()
     }
   map.dispatchEvent(new window.CustomEvent('choose', { detail: { row: 1, column: 0 } }))
   await settle()
@@ -177,18 +185,17 @@ test('the tour page plays from the cell that was chosen and marks what was heard
   assert.deepEqual({ ...map.chosen }, { row: 1, column: 0 })
   assert.equal(find('output')[0].textContent, 'owl · raw')
   assert.equal(heard(), '000 000', 'nothing that was jumped over')
-  await run(4.5)
-  assert.equal(heard(), '000 100')
-  // Someone drags the player back to the start. Only what runs from there counts.
-  player.dispatchEvent(new window.Event('seeking'))
-  await run(0.5)
-  assert.equal(heard(), '000 100')
-  // A page in the background gets no frames for a while. Both stops did play.
-  await run(2.5)
-  assert.equal(heard(), '110 100')
-  player.dispatchEvent(new window.Event('seeking'))
-  await run(5.5)
+  // One stop whole and half of the next, seen for the first time after both.
+  assert.equal(await run([3.001, 4.5]), '000 100')
+  // Someone drags the player back. The page gets no frames for a while.
+  assert.equal(await run([3.001, 4.5], [0.4, 2.6]), '010 100')
+  // To the end, where no other stop begins.
+  ranges = [
+    [0.4, 2.6],
+    [3.001, 6],
+  ]
+  at = 6
   player.dispatchEvent(new window.Event('ended'))
   await settle()
-  assert.equal(heard(), '110 101')
+  assert.equal(heard(), '010 111')
 })

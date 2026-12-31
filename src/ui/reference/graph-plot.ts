@@ -68,8 +68,8 @@ export class GraphPlot extends LitElement {
   declare top: number
   /** The lowest value on the scale, 0 unless set. Values outside stay at the edge. */
   declare bottom: number
-  /** Equal steps along the bottom are equal ratios, as for pitch. All positions
-   * have to be above 0. */
+  /** Equal steps along the bottom are equal ratios, as for pitch. With a
+   * position of 0 or less the steps stay even. */
   declare log: boolean
   declare xMarks: readonly { at: number; label: string }[]
   declare yMarks: readonly { at: number; label: string }[]
@@ -95,8 +95,8 @@ export class GraphPlot extends LitElement {
     this.table = false
   }
   private x(value: number) {
-    const on = this.log && this.xs[0]! > 0 ? Math.log : Number, from = on(this.xs[0]!)
-    return box.left + ((on(value) - from) / (on(this.xs.at(-1)!) - from)) * (box.width - box.left - box.right)
+    const on = this.log && this.xs.every((at) => at > 0) ? Math.log : Number, from = on(this.xs[0]!)
+    return box.left + ((on(value) - from) / (on(this.xs.at(-1)!) - from || 1)) * (box.width - box.left - box.right)
   }
   private y(value: number) {
     const { top, bottom } = this

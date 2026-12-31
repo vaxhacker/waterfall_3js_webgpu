@@ -76,20 +76,10 @@ const power = (x, a, b) => {
   return p / max(1, b - a)
 }
 
-// Three short filters that read the curve a quarter, a half and three quarters
-// of the way between two samples: a sinc under a raised cosine, 24 taps each.
-const phases = [1, 2, 3].map(q =>
-  Array.from({ length: 24 }, (_, i) => {
-    const d = i - 11 - q / 4
-    return (Math.sin(Math.PI * d) / (Math.PI * d)) * (0.5 + 0.5 * Math.cos((Math.PI * d) / 12.5))
-  }),
-)
-// The most that a filter can raise its loudest sample: all taps pulling one way.
-const reach = max(...phases.map(taps => taps.reduce((sum, v) => sum + abs(v), 0)))
-// The same with 64 taps at every sixteenth, under a Blackman window. Up to 0.45 of
-// the rate these are right to 0.01 dB. The short filters are off by up to 1 dB there,
-// and a quarter of a sample is too coarse for a tone that high.
-const fine = Array.from({ length: 15 }, (_, q) => {
+// Fifteen filters that read the curve at every sixteenth between two samples: a sinc
+// under a Blackman window, 64 taps each. They are right to 0.01 dB up to 0.45 of the
+// rate.
+const phases = Array.from({ length: 15 }, (_, q) => {
   const taps = Array.from({ length: 64 }, (_, i) => {
       const d = i - 31 - (q + 1) / 16
       return (
@@ -98,45 +88,46 @@ const fine = Array.from({ length: 15 }, (_, q) => {
       )
     }),
     sum = taps.reduce((a, b) => a + b)
-  return taps.map(v => v / sum)
+  return Float64Array.from(taps, v => v / sum)
 })
+const quarters = [3, 7, 11].map(q => phases[q]),
+  others = phases.filter(taps => !quarters.includes(taps))
+// The most that a filter can raise its loudest sample: all taps pulling one way.
+const reach = max(...phases.map(taps => taps.reduce((sum, v) => sum + abs(v), 0)))
+// The loudest reading of some filters whose 64 taps begin at frame i.
+const loudest = (filters, x, i) => {
+  let most = 0
+  for (const taps of filters) {
+    let y = 0
+    for (let k = 0; k < 64; k++) y += taps[k] * x[i + k]
+    most = max(most, abs(y))
+  }
+  return most
+}
 /** The loudest point of the curve through the samples. Never below the loudest
- * sample itself. The short filters only find the places worth a look, within 3 dB
- * of the loudest. The long ones measure there. The first and last 32 frames count as
- * samples only, since the curve there depends on sound that was cut off. */
+ * sample itself. The first and last 32 frames count as samples only, since the curve
+ * there depends on sound that was cut off. */
 export function truePeak({ l, r }) {
   let top = 0
-  for (const x of [l, r]) for (const v of x) top = max(top, abs(v))
-  // The loudest place so far by the short filters, and all that came close to it.
-  let guess = top
   const places = []
+  for (const x of [l, r]) for (const v of x) top = max(top, abs(v))
   for (const x of [l, r])
-    for (let from = 0; from + 24 <= x.length; from += 64) {
-      const to = min(from + 64, x.length - 23)
+    for (let from = 0; from + 64 <= x.length; from += 64) {
+      const to = min(from + 64, x.length - 63)
       let near = 0
-      for (let i = from; i < to + 23; i++) near = max(near, abs(x[i]))
-      // Safe to skip: even the worst case in this stretch stays 3 dB below.
-      if (near * reach <= guess * 0.7) continue
+      for (let i = from; i < to + 63; i++) near = max(near, abs(x[i]))
+      // Safe to skip: even the worst case in this stretch stays below the peak.
+      if (near * reach <= top) continue
       for (let i = from; i < to; i++) {
-        let here = max(abs(x[i + 11]), abs(x[i + 12]))
-        for (const taps of phases) {
-          let y = 0
-          for (let k = 0; k < 24; k++) y += taps[k] * x[i + k]
-          here = max(here, abs(y))
-        }
-        guess = max(guess, here)
-        if (here > guess * 0.7) places.push({ x, i, here })
+        const here = max(abs(x[i + 31]), abs(x[i + 32]), loudest(quarters, x, i))
+        top = max(top, here)
+        // A curve without anything above half the rate cannot fall faster from its
+        // highest point than a tone at half the rate does. So the quarter next to
+        // it, an eighth of a sample away at most, still has cos(180° / 8) = 0.924 of it.
+        if (here > top * 0.9) places.push({ x, i, here })
       }
     }
-  for (const { x, i, here } of places) {
-    // The long filters begin 20 frames earlier to stand around the same place.
-    if (here < guess * 0.7 || i < 20 || i + 44 > x.length) continue
-    for (const taps of fine) {
-      let y = 0
-      for (let k = 0; k < 64; k++) y += taps[k] * x[i - 20 + k]
-      top = max(top, abs(y))
-    }
-  }
+  for (const { x, i, here } of places) if (here > top * 0.9) top = max(top, loudest(others, x, i))
   return top
 }
 

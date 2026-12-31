@@ -5,6 +5,7 @@ h2 { margin: 0; font-size: 21px; letter-spacing: -.02em; }
 h3 { margin: 0 0 6px; font-size: 14px; }
 p { margin: 0; color: #a9bac1; }
 header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin-bottom: 12px; }
+.heard { color: var(--book-accent); }
 section { margin-top: 28px; scroll-margin-top: 12px; }
 .card { padding: 14px 16px; border-radius: 10px; background: var(--plot-paper); }
 .card + .card, .charts + .card { margin-top: 12px; }

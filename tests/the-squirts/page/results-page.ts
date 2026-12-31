@@ -104,6 +104,8 @@ export class SquirtsResults extends LitElement {
     data: { attribute: false },
     open: { state: true },
     finding: { state: true },
+    sound: { state: true },
+    touch: { state: true },
     columns: { state: true },
     narrow: { state: true },
   }
@@ -112,47 +114,59 @@ export class SquirtsResults extends LitElement {
   declare private open: string
   /** The finding that was chosen in the list. */
   declare private finding: string
+  /** The sound that was chosen on the big map, or -1. */
+  declare private sound: number
   /** The chosen column of each column chart, by its label. */
   declare private columns: Readonly<Record<string, number>>
   /** A phone: the findings need the room that the family column takes. */
   declare private narrow: boolean
+  /** A finger on any size of screen needs larger cells. */
+  declare private touch: boolean
   private rows: readonly string[] = []
   private names: readonly string[] = []
   private groups: readonly string[] = []
   private findings: readonly Finding[] = []
   private readonly phone = matchMedia('(max-width: 600px)')
+  private readonly finger = matchMedia('(pointer: coarse), (max-width: 600px)')
 
   constructor() {
     super()
     this.open = this.finding = ''
+    this.sound = -1
     this.columns = {}
     this.narrow = this.phone.matches
+    this.touch = this.finger.matches
   }
   override connectedCallback() {
     super.connectedCallback()
     addEventListener('hashchange', this.follow)
-    this.phone.addEventListener('change', this.resize)
+    for (const query of [this.phone, this.finger]) query.addEventListener('change', this.resize)
     this.resize()
     this.follow()
   }
   override disconnectedCallback() {
     super.disconnectedCallback()
     removeEventListener('hashchange', this.follow)
-    this.phone.removeEventListener('change', this.resize)
+    for (const query of [this.phone, this.finger]) query.removeEventListener('change', this.resize)
   }
   private readonly resize = () => {
     this.narrow = this.phone.matches
+    this.touch = this.finger.matches
   }
   private readonly follow = () => {
-    this.open = decodeURIComponent(location.hash.slice(1))
+    const id = decodeURIComponent(location.hash.slice(1))
+    if (id !== this.open) this.go(id)
   }
-  // The address is the record of the choice, so Back works.
-  private go(id: string) {
+  // The address is the record of the device, so Back works. What led to it, a finding
+  // or a sound, belongs to this one visit only.
+  private go(id: string, { finding = '', sound = -1 } = {}) {
     location.hash = id
     this.open = id
+    this.finding = finding
+    this.sound = sound
   }
-  private async show(id: string) {
-    this.go(id)
+  private async show({ row, column }: HeatCell) {
+    this.go(this.data.devices[row]!.id, { sound: column })
     await this.updateComplete
     this.renderRoot.querySelector('#device')?.scrollIntoView()
   }
@@ -182,7 +196,10 @@ export class SquirtsResults extends LitElement {
         ? scale(traces.flatMap(({ values }) => values))
         : { bottom: more.bottom ?? 0, top: more.top }
     // A tone near half the rate can be missing, and its mark would hang in the air.
-    const marks = more.marks.filter(at => at >= xs[0]! && at <= xs.at(-1)!)
+    // Flipping runs from slow to fast, so the first position can be the largest.
+    const low = Math.min(...xs),
+      high = Math.max(...xs),
+      marks = more.marks.filter(at => at >= low && at <= high)
     const say = more.say ?? ((x: number) => `${x} ${more.name}`)
     return html`<graph-plot label=${label} x-name=${more.name} .xs=${xs} .traces=${traces} .bottom=${bottom} .top=${top} .log=${more.log ?? false}
       .at=${more.at ?? 0} .xMarks=${marks.map(at => ({ at, label: at >= 1000 && more.log ? `${at / 1000}k` : String(at) }))}
@@ -329,7 +346,9 @@ export class SquirtsResults extends LitElement {
       { findings, names, groups } = this
     const device = devices.find(({ id }) => id === this.open) ?? devices[0]!
     // Six pixels are enough to look at and to point at, but not for a finger.
-    const [wide, tall] = this.narrow ? [16, 20] : [6, 12]
+    const [wide, tall] = this.touch ? [16, 20] : [6, 12]
+    const heard = names[this.sound],
+      gain = this.gain(device, this.sound, 0)
     return html`<header><h1>TheSquirts · Results</h1>
         <p>${devices.length} devices · ${sounds.length} sounds, raw and bent · ${findings.length} findings on ${devices.filter(({ findings }) => findings.length).length} devices</p></header>
       <div class="card families">${Object.entries(families).map(([family, label]) => {
@@ -341,20 +360,18 @@ export class SquirtsResults extends LitElement {
           : ''
       })}</div>
       <section><header><h2>Findings</h2></header><div class="card">
-        <row-table label="Findings" .rows=${findings} .columns=${this.narrow ? phoneColumns : columns} .selected=${this.finding.startsWith(`${device.id}#`) ? this.finding : ''}
-          @select-row=${({ detail }: CustomEvent<string>) => {
-            this.finding = detail
-            this.go(detail.split('#')[0]!)
-          }}></row-table></div></section>
+        <row-table label="Findings" .rows=${findings} .columns=${this.narrow ? phoneColumns : columns} .selected=${this.finding}
+          @select-row=${({ detail }: CustomEvent<string>) => this.go(detail.split('#')[0]!, { finding: detail })}></row-table></div></section>
       <section><header><h2>Every device, every sound</h2></header><div class="card">
         <heat-map label="Gain of each sound, from 12 dB quieter in red to 12 dB louder in blue" .rows=${this.rows} .columns=${names} .groups=${groups}
           .tall=${tall} .wide=${wide} .value=${this.raw} .say=${db}
-          @choose=${({ detail }: CustomEvent<HeatCell>) => void this.show(devices[detail.row]!.id)}></heat-map></div></section>
-      <section id="device"><header><h2>${device.name}</h2><p>${families[device.family]} · ${device.rate / 1000} kHz${device.findings.map(text => html` · ${text}`)}</p></header>
+          @choose=${({ detail }: CustomEvent<HeatCell>) => void this.show(detail)}></heat-map></div></section>
+      <section id="device"><header><h2>${device.name}</h2><p>${families[device.family]} · ${device.rate / 1000} kHz${device.findings.map(text => html` · ${text}`)}</p>
+        ${heard === undefined ? '' : html`<p class="heard">${heard} <b>${gain === null ? '–' : db(gain)}</b></p>`}</header>
         ${this.charts(device)}${this.kin(device)}
         <div class="card"><h3>The tour</h3>
           <heat-map label="Gain of every sound, raw and bent eleven ways" .rows=${bends} .columns=${names} .groups=${groups}
-            .tall=${this.narrow ? 24 : 16} .wide=${wide} .value=${(row: number, column: number) => this.gain(device, column, row)} .say=${db}></heat-map></div>
+            .tall=${this.touch ? 24 : 16} .chosen=${heard === undefined ? undefined : { row: 0, column: this.sound }} .wide=${wide} .value=${(row: number, column: number) => this.gain(device, column, row)} .say=${db}></heat-map></div>
       </section>`
   }
 }
