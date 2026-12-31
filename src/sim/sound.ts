@@ -5,6 +5,7 @@ import type { TapeId } from '@waterfallsim/studio/scene/tape-design'
 import { audioDefaults } from '@waterfallsim/studio/scene/audio-design'
 import { choosePlayback, outputFailed, startOutput } from '@waterfallsim/studio/scene/audio-output'
 import { playbackContext, playbackStats, watchBlends } from '@waterfallsim/studio/scene/audio-playback'
+import type { AudioChoice } from '@waterfallsim/studio/scene/audio-preferences'
 import { prepareRooms } from '@waterfallsim/studio/scene/reverb-tail'
 import { watchPlayback } from '@waterfallsim/studio/scene/audio-lifecycle'
 import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
@@ -41,7 +42,8 @@ export class FallsAudio {
     private readonly key?: KeyReader,
     private readonly edge?: EdgeReader,
     private readonly editing?: () => SceneSlot | undefined,
-    options?: { haptics?: boolean },
+    /** `output` is read each time a new output opens. Without it everything is Auto. */
+    private readonly options?: { haptics?: boolean, output?: () => AudioChoice },
   ) {
     // Only a host with a haptic output may read the listener's stored sends.
     if (options?.haptics !== false) this.haptics = new HapticMix()
@@ -295,7 +297,7 @@ export class FallsAudio {
       if (!this.enabled) this.studio.levels.route(undefined, false)
       return startOutput(this.studio.ctx, start.signal)
     }
-    const ctx = playbackContext()
+    const ctx = playbackContext(this.options?.output?.())
     let opening: Promise<void> | undefined
     try {
       prepareRooms(ctx)
