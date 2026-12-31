@@ -40,7 +40,7 @@ export type MusicWindow =
   | 'steps'
   | 'midi'
   | 'wf33'
-    | 'roll'
+  | 'roll'
   | 'agate'
   | 'sensor'
   | 'octopus'
@@ -171,7 +171,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
   add('@transport.back', 'Cue one second earlier', () => mix.seek(mix.position - 1))
   add('@transport.forward', 'Cue one second later', () => mix.seek(mix.position + 1))
   for (const name of ['mixer', 'bindings'] as const)
-    add(`@open.${name}`, 'Open ' + { mixer: 'Mixer', bindings: 'KEYBINDINGZ' }[name], () => open(name))
+    add(`@open.${name}`, 'Open ' + { mixer: 'Audio Mixer', bindings: 'KEYBINDINGZ' }[name], () => open(name))
   for (const { id, title } of apps) {
     if (!/^[a-z][a-z0-9-]*$/i.test(id)) throw RangeError('Invalid application ID')
     add(`@open.${id}`, 'Open ' + title, () => open(id))
