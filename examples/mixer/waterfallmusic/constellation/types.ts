@@ -58,6 +58,9 @@ export interface Processor {
   /** Withdraw every step from this time on, in seconds of the audio clock. An edit
    * then sends those that still apply. What sounds already keeps its tail. */
   cancelPulses?(from: number): void
+  /** For an effect that `playsAlone`. From now on play only what comes in. An export
+   * calls this before the first update if another file has the rest. */
+  passOnly?(): void
   close(): void
 }
 export interface Module {
@@ -84,6 +87,9 @@ export interface Module {
   prepare?: (context: BaseAudioContext, patch: Patch, frame: Frame, note: number, ask?: boolean) => boolean
   /** Fixed processing delay in frames. Musical delays stay in the sound. */
   latency?: (patch: Patch) => number
+  /** An effect that also sounds with nothing coming in, such as a recorded take or a
+   * knock. Its processor has `passOnly`. */
+  playsAlone?: boolean
   /** Additional callback buffer in contexts without AudioWorklet. */
   bufferFrames?: number
   /** Connect the processor's final signal to output. Effects supply wet signal only. */

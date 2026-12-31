@@ -457,3 +457,28 @@ for (const [title, count, gap] of [
     for (const [i, level] of levels.entries())
       assert.ok([39, 40].includes(level - Math.floor(i / count)), `${level} in round ${Math.floor(i / count)}`)
   })
+
+test('an edit never fades back into the last note of a strum when the widest gap comes too late', async t => {
+  // The search looks 32 ms ahead of the edit. The strum of 32 ms ends inside it, and the
+  // long gap after its last note begins past it. Try each millisecond before the strum.
+  const { s, transport, run, struck, clicks } = desk(t)
+  s.clock(120, 16)
+  const write = round =>
+    s.setNotes(1, {
+      length: 16,
+      // Nine notes, 0.032 sixteenths or 4 ms apart, from 562.5 ms on.
+      notes: Array.from({ length: 9 }, (_, i) => ({ at: 4.5 + i * 0.032, length: 0.5, note: 50 + i, velocity: 40 + round })),
+    })
+  write(0)
+  await transport.play()
+  const { start } = transport
+  const rounds = 24
+  for (let round = 1; round < rounds; round++) {
+    run(start + round * 2 + 0.5165 + round * 0.001)
+    write(round)
+  }
+  run(start + rounds * 2)
+  const sound = clicks(rounds * 2)
+  assert.equal(sound.length, 9 * rounds)
+  agree(sound, struck().filter(([at]) => at < rounds * 2))
+})

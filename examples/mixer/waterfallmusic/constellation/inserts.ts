@@ -35,6 +35,9 @@ export class InsertClock {
   /** Seconds that the mixer adds ahead of a place in the chain of a strip. The other
    * effects of this rack there are not in it. */
   wait: (strip: TrackId, index: number) => number = () => 0
+  /** Whether this file of an export only takes what passes through a strip. The sound
+   * that the effects there make by themselves is in another file. */
+  passes: (strip: TrackId) => boolean = () => false
 
   /** A later rack, with a new tempo, goes on with the same song. */
   begin(start: number) {
@@ -170,6 +173,8 @@ function mount(
   envelope.connect(wet).connect(output)
   const unit: StreamPlayer = devices[id]!.create!(ctx, envelope)
   if (!unit.input) throw TypeError('Missing effect input ' + id)
+  const place = read()?.strip
+  if (place && clock.passes(place)) unit.passOnly?.()
   input.connect(feed).connect(unit.input)
 
   // Hold the aligned dry wire during a cold start. At offline time zero

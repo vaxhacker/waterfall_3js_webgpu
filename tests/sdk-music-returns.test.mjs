@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  exportPlan, songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, audioNodes, checkedMixRouting, checkedReturns, createMixer, createMusicControllers,
-  mixerGraph as graph, defaults, mixKey, mixTiming,
+  exportPlan, songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, audioNodes, checkedMixRouting, checkedReturns, createMixer, createMusicControllers,
+  constellation, mixerGraph as graph, defaults, renderStrips, mixKey, mixTiming,
   loopCeiling, loopGrowth, loopKnee, loopLimit, mixerBuses, onlyStrip, resetSends, returnSendTop, returnState, returnStrips,
   sendsOf, signalPaths, spareStrips, stemPlans, stripState,
 } from './midi/workstation.mjs'
@@ -664,13 +664,16 @@ for (const [title, build, names] of [
 // The level of each strip's own sound at Main under one plan. Follow it step by
 // step, because a send between returns can lead back to where it came from.
 function levelsAtMain({ downstream = [], closed, routing, frame }, strips) {
-  const { mixer, main, tape } = graph()
+  const { mixer, main, tape, seen } = graph()
   for (const unit of [tape.a, tape.b]) unit.input.connect(unit.post)
   mixer.submix(...routing)
   mixer.update({ ...frame, ...closed })
+  // A return runs only while something sends to it.
+  const [a, b] = seen.at(-1)
+  const returns = { TapeA: a ? tape.a.input : main, TapeB: b ? tape.b.input : main }
   const levels = strips.map(bus => {
     let sum = 0
-    let now = new Map(downstream.includes(bus) ? [] : [[mixer.inputs[bus], 1]])
+    let now = new Map(downstream.includes(bus) || returns[bus] === main ? [] : [[returns[bus] ?? mixer.inputs[bus], 1]])
     while (now.size) {
       const next = new Map()
       for (const [node, level] of now) {
@@ -711,6 +714,10 @@ test('mixed files add up to the mix for any routing, also with Solo and feedback
   }
   const pick = list => list[Math.floor(random() * list.length)]
   const { p, strips } = desk(t, 4)
+  // A return has no input of its own, but effects there can play a take or a knock.
+  addStripDevice(p, 'TapeA', 'constellation:cavern')
+  addStripDevice(p, 'TapeB', 'constellation:threeweirs')
+  const places = ['TapeA', 'TapeB', ...strips]
   const seen = { pre: 0, post: 0, mixer: 0, solo: 0, feedback: 0, listening: 0 }
   for (let song = 0; song < 70; song++) {
     // Take all routes and sends away again. Each strip has a level of its own.
@@ -749,14 +756,202 @@ test('mixed files add up to the mix for any routing, also with Solo and feedback
     const plans = stemPlans(p, strips)
     if (p.returns.some(from => p.returns.some(to => p.sendLevel(from, to) > -60))) seen.feedback++
     if (Object.keys(p.stripFeeds).length) seen.listening++
-    const [mix, ...files] = plans.map(plan => levelsAtMain(plan, strips))
+    // For a return this is what its effect plays by itself.
+    const [mix, ...files] = plans.map(plan => {
+      const { downstream = [], passing = [] } = plan
+      const levels = levelsAtMain({ ...plan, downstream: [...downstream, ...passing.filter(id => !strips.includes(id))] }, places)
+      // An effect on a strip is heard by itself exactly where the strip is.
+      for (const [i, id] of places.entries()) if (strips.includes(id))
+        assert.ok(downstream.includes(id) ? passing.includes(id) : !passing.includes(id) || !levels[i], `song ${song}, ${id}`)
+      return levels
+    })
     for (const [i, level] of mix.entries()) {
       const sum = files.reduce((all, file) => all + file[i], 0)
       // The ends of the loops that levelsAtMain leaves out add up to less than −80 dB.
-      assert.ok(Math.abs(sum - level) < 1e-4, `song ${song}, ${strips[i]}: ${sum} instead of ${level}`)
+      assert.ok(Math.abs(sum - level) < 1e-4, `song ${song}, ${places[i]}: ${sum} instead of ${level}`)
     }
   }
   for (const [kind, count] of Object.entries(seen)) assert.ok(count > 5, kind + ' ' + count)
+})
+
+// Stand-ins for an audio graph that nothing plays through. They keep the connections, and a
+// script processor can be run by hand.
+const rate = 48000
+class Sound {
+  constructor({ length, numberOfChannels = 2, sampleRate = rate }) {
+    Object.assign(this, { length, numberOfChannels, sampleRate, duration: length / sampleRate })
+    this.sides = Array.from({ length: numberOfChannels }, () => new Float32Array(length))
+  }
+  getChannelData(side) { return this.sides[side] }
+}
+const calls = names => Object.fromEntries(names.map(name => [name, () => {}]))
+/** Whatever else is read from a node is one of its parameters. */
+const standIn = (context, extra) => new Proxy({
+  context, targets: [], connect(to) { this.targets.push(to); return to },
+  ...calls(['disconnect', 'start', 'stop', 'addEventListener', 'removeEventListener']), ...extra,
+}, {
+  get: (own, key) => own[key] ??= typeof key === 'symbol' || key === 'then' ? undefined : {
+    value: 0, ...calls(['setValueAtTime', 'setTargetAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime', 'cancelScheduledValues', 'setValueCurveAtTime']),
+  },
+})
+/** The peak of a script over so many frames, with a square wave of this level coming in. */
+function peakOf({ size, onaudioprocess }, frames, level, before = () => {}) {
+  let peak = 0
+  for (let at = 0; at < frames; at += size) {
+    before(at / rate)
+    const [inputBuffer, outputBuffer] = [0, 1].map(() => new Sound({ length: size }))
+    for (const side of inputBuffer.sides) side.forEach((_, i) => { side[i] = i & 32 ? level : -level })
+    onaudioprocess({ playbackTime: (at + size) / rate, inputBuffer, outputBuffer })
+    for (const side of outputBuffer.sides) for (const x of side) peak = Math.max(peak, Math.abs(x))
+  }
+  return peak
+}
+
+/** Export mixed files and run the script of the only Constellation effect in the song.
+ * Returns the peak that it plays in each file. */
+async function effectInFiles(p, strips, level) {
+  const peaks = []
+  function Offline(numberOfChannels, length, sampleRate) {
+    const scripts = []
+    const ctx = new Proxy({
+      currentTime: 0, sampleRate, length,
+      async suspend(at) { ctx.currentTime = at },
+      async resume() {},
+      createBuffer: (sides, length, sampleRate) => new Sound({ numberOfChannels: sides, length, sampleRate }),
+      createScriptProcessor(size) {
+        scripts.push(standIn(ctx, { size }))
+        return scripts.at(-1)
+      },
+      async startRendering() {
+        // All pulses go out first, then the script takes them at their own time.
+        await new Promise(setImmediate)
+        assert.ok(scripts.length < 2)
+        // A strip that is not heard in this file does not run.
+        peaks.push(scripts.length ? peakOf(scripts[0], length, level) : 0)
+        return new Sound({ numberOfChannels, length })
+      },
+    }, {
+      get: (own, key) => own[key] ?? (String(key).startsWith('create') ? () => standIn(ctx) : undefined),
+    })
+    ctx.destination = standIn(ctx, { channelCount: numberOfChannels })
+    return ctx
+  }
+  const before = { OfflineAudioContext: globalThis.OfflineAudioContext, AudioBuffer: globalThis.AudioBuffer }
+  Object.assign(globalThis, { OfflineAudioContext: Offline, AudioBuffer: Sound })
+  try {
+    await renderStrips(p, strips, .3, { mixed: true }, () => {})
+  } finally {
+    for (const [name, value] of Object.entries(before)) if (value) globalThis[name] = value
+    else delete globalThis[name]
+  }
+  return peaks
+}
+
+/** Record a short take on the first reel of the song, as Play does. */
+function recordReel(p, patch) {
+  let script
+  const node = () => ({ connect: to => to, disconnect() {} })
+  const ctx = { sampleRate: 48000, currentTime: 0, createGain: node, createScriptProcessor: () => script = node() }
+  const unit = constellation.threeweirs.create(ctx, node())
+  unit.stream(p.scene, patch)
+  unit.update({ ...patch, record1: 1, record2: 0, record3: 0 }, 48, 120)
+  const sides = [0, 1].map(() => new Float32Array(4800).fill(.25))
+  const buffer = { length: 4800, getChannelData: side => sides[side] }
+  script.onaudioprocess({ inputBuffer: buffer, outputBuffer: { getChannelData: () => new Float32Array(4800) } })
+  unit.close()
+}
+
+for (const [id, patch] of [
+  ['cavern', { knocks: 1, strength: 100, feedback: 0 }],
+  // Reel 1 holds the take. Reel 2 records what comes in and plays it from the next step on.
+  ['threeweirs', { clock: 0, record1: 0, record2: 1, record3: 0, length2: 1, offset2: 0, delay2: 0, level1: 127, level2: 127, wet: 0, dry: 100, output: 1 }],
+  ['fourotters', { tone: 1 }],
+]) test('what an effect plays by itself is in one mixed file only: ' + constellation[id].title, async t => {
+  // The file that has it, and the place of the effect. An export takes a while, and the
+  // places are the same for all effects. One of them goes through all.
+  const soloed = ['on a soloed group', 1, (p, a, b, c) => {
+    p.routeStrip(a, b)
+    p.routeStrip(c, 'sends')
+    p.tune({ [mixKey(b, 'Solo')]: 1 })
+    return b
+  }]
+  for (const [title, home, build] of id !== 'cavern' ? [soloed] : [
+    soloed,
+    ['on a group', 1, (p, a, b) => { p.routeStrip(a, b); return b }],
+    ['on a return', 0, (p, a, b) => {
+      for (const from of [a, b]) p.setSend(from, 'A', 0)
+      return 'TapeA'
+    }],
+    ['on a return into a track', 2, (p, a, b, c) => {
+      for (const from of [a, b]) p.setSend(from, 'A', 0)
+      p.routeReturn('A', c)
+      return 'TapeA'
+    }],
+    ['on Main', 0, () => 'Master'],
+  ]) {
+    const p = new MusicProject()
+    t.after(() => p.close())
+    const strips = [0, 1, 2].map(() => p.addAudioTrack())
+    addStripDevice(p, build(p, ...strips), 'constellation:' + id)
+    const slot = p.constellation[id]
+    p.setConstellation({ [id]: { ...slot, level: 100, patch: { ...slot.patch, ...patch } } })
+    if (id === 'threeweirs') recordReel(p, p.constellation[id].patch)
+    const alone = await effectInFiles(p, strips, 0)
+    assert.deepEqual(alone.map(peak => peak > .01), strips.map((_, i) => i === home), title + ' ' + alone)
+    assert.deepEqual(alone.filter(peak => peak > 0).length, 1, title + ' ' + alone)
+    // The internal tone of the Otters takes the place of the input everywhere.
+    const fed = await effectInFiles(p, strips, .25)
+    if (id === 'fourotters') assert.deepEqual(fed, alone, title)
+    else for (const peak of fed) assert.ok(peak > .01, title + ' ' + fed)
+  }
+})
+
+test('an effect that sounds with nothing coming in says so, for the files of an export', () => {
+  for (const [id, device] of Object.entries(constellation)) {
+    if (device.kind !== 'effect') continue
+    const base = Object.fromEntries(device.dials.map(d => [d.key, d.value]))
+    for (const patch of [
+      ...device.presets.map(preset => ({ ...base, ...preset.patch })),
+      ...['min', 'max'].map(end => Object.fromEntries(device.dials.map(d => [d.key, d[end]]))),
+    ]) {
+      // The tape library is only in a browser.
+      if ('slot' in patch) patch.slot = 0
+      const scripts = [], sources = []
+      const ctx = new Proxy({
+        sampleRate: rate, currentTime: 0,
+        createBuffer: (numberOfChannels, length, sampleRate) => new Sound({ numberOfChannels, length, sampleRate }),
+        createScriptProcessor(size) {
+          scripts.push(standIn(ctx, { size }))
+          return scripts.at(-1)
+        },
+      }, {
+        get: (own, key) => own[key] ?? (String(key).startsWith('create') ? () => {
+          const node = standIn(ctx)
+          if (/Oscillator|Source/.test(key)) sources.push(node)
+          return node
+        } : undefined),
+      })
+      const output = standIn(ctx)
+      const unit = device.create(ctx, output)
+      assert.equal(typeof unit.passOnly, device.playsAlone ? 'function' : 'undefined', id)
+      if (device.playsAlone) continue
+      unit.stream?.({}, patch)
+      unit.hear?.(0)
+      unit.update(patch, 48, 120)
+      let step = 0
+      for (const script of scripts)
+        // An eighth of a second is one step at 120 bpm.
+        assert.equal(peakOf(script, .3 * rate, 0, now => {
+          ctx.currentTime = now
+          for (; step / 8 < now + .05; step++) unit.pulse(patch, { step, time: step / 8, seconds: 1 / 8, root: 48, barSteps: 16 })
+        }), 0, id)
+      // An oscillator may move a delay time, but its own wave stays inside.
+      const reached = new Set(sources)
+      for (const node of reached) for (const to of node.targets ?? []) reached.add(to)
+      assert.ok(!reached.has(output), id)
+      unit.close()
+    }
+  }
 })
 
 test('History closes the newer send before restoring a route that would feed back', t => {

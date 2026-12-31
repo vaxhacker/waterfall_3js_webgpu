@@ -439,6 +439,13 @@ function convertTake(take: Take, rate: number): Take {
   return { rate, left: convert(left), right: convert(right) }
 }
 
+/** As long as this take, so that a reel holds and turns as before, but without sound. */
+const blank = ({ left, right, rate }: Take): Take => ({
+  rate,
+  left: new Float32Array(left.length),
+  right: new Float32Array(right.length),
+})
+
 /** Check a take from the tape library and convert it to the sample rate of
  * this context, both in Hz. */
 export function restoreTake(take: Take, rate: number): Take {
@@ -580,6 +587,7 @@ export function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
   let own: Patch | undefined
   let loading: Promise<void> | undefined
   let closed = false,
+    passing = false,
     busy = false,
     replace = 0,
     generation = 0
@@ -656,7 +664,7 @@ export function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
       }
       const takes = files.map(take => restoreTake(take, ctx.sampleRate))
       if (closed || ticket !== generation) return
-      send({ type: 'restore', takes })
+      send({ type: 'restore', takes: passing ? takes.map(blank) : takes })
       belongTo(slot)
       takes.forEach((take, i) => {
         locks[i] = record(patch!, i)
@@ -796,7 +804,8 @@ export function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
         const held = shelf?.reels[i]
         if (!held || (record(p, i) && record(p, i) !== held.record)) return null
         locks[i] = record(p, i)
-        return convertTake(held.take, ctx.sampleRate)
+        const take = convertTake(held.take, ctx.sampleRate)
+        return passing ? blank(take) : take
       })
       const holds = takes.some(Boolean)
       if (holds) send({ type: 'restore', takes })
@@ -810,6 +819,9 @@ export function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
     },
     cancelPulses(from) {
       send({ type: 'cancel', from })
+    },
+    passOnly() {
+      passing = true
     },
     close() {
       closed = true
@@ -831,6 +843,7 @@ export const device: Module = {
   title: 'Three Weirs Circus',
   accent: '#ffd282',
   kind: 'effect',
+  playsAlone: true,
   bufferFrames: 512,
   patterns: true,
   create,

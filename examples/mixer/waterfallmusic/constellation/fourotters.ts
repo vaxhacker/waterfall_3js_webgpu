@@ -334,15 +334,18 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   input.channelCount = 1
   input.channelCountMode = 'explicit'
   let closed = false
+  let passing = false
   let current: Patch = { ...initial }
   let node: AudioWorkletNode | ScriptProcessorNode | undefined
   let send: ((next: Flight) => void) | undefined
+  // The internal tone takes the place of the input. At 0 Hz it is silent.
+  const heading = () => ({ ...flight(current), ...(passing && { hz: 0 }) })
 
   function offline() {
     if (closed) return
     const processor = ctx.createScriptProcessor(512, 1, 2)
     const engine = otterEngine(ctx.sampleRate)
-    engine.set(flight(current))
+    engine.set(heading())
     send = engine.set
     processor.onaudioprocess = ({ inputBuffer: src, outputBuffer: out }) =>
       engine.process(src.getChannelData(0), out.getChannelData(0), out.getChannelData(1))
@@ -357,7 +360,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       if (closed) return
       const processor = new AudioWorkletNode(ctx, 'wf-fourotters', {
         outputChannelCount: [2],
-        processorOptions: flight(current),
+        processorOptions: heading(),
       })
       send = next => processor.port.postMessage(next)
       node = processor
@@ -369,7 +372,11 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     update(p) {
       if (closed || dials.every(d => current[d.key] === p[d.key])) return
       current = { ...p }
-      send?.(flight(current))
+      send?.(heading())
+    },
+    passOnly() {
+      passing = true
+      send?.(heading())
     },
     pulse() {
       /* Grain lengths follow the input sample clock. */
@@ -394,6 +401,7 @@ export const device: Module = {
   id: 'fourotters',
   active: (key, p) => key !== 'frequency' || !!p.tone,
   kind: 'effect',
+  playsAlone: true,
   bufferFrames: 512,
   patterns: true,
   title: 'Otter Space',
