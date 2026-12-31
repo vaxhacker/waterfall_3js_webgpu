@@ -16,6 +16,7 @@ import type { Attack, NoteGrid } from '@waterfallmusic/sdk/constellation/types'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
+import { type LoopClock, type PerformanceClock, songTime, soundingLap } from '@waterfallmusic/sdk/loop-clock'
 
 type Source = Slot['source']
 type Reader = { node: GainNode; close(): void }
@@ -68,37 +69,59 @@ function gridFor(score: Score): NoteGrid {
   return { length: score.length * score.bars, channels, pan }
 }
 
-function readScore(score: Score, seconds: number) {
+/** `heard` names the run of the score that sounds now. A queued recall starts
+ * with the next one. */
+function readScore(score: Score, seconds: number, heard: number) {
   const read = () => score.laps(() => gridFor(score))
-  const lap = score.lapNumber(seconds)
   const current = score.currentLap(seconds, read)
   const upcoming = score.nextLap(read)
   return {
     version: score.scheduleVersion,
-    lap(index: number) {
-      const grids = index > lap && upcoming ? upcoming : current
+    lap(index: number, id = index) {
+      const grids = id > heard && upcoming ? upcoming : current
       return grids[Math.min(index, grids.length - 1)]!
     },
   }
 }
 
-/** Where the pulses of a song fall when its first bar begins at `origin`. */
-function clockOf(song: MusicProject, origin: number) {
+/** When each pulse of a performance falls and which step of the song it plays.
+ * The pulses count on from the start of the performance. After a jump of the
+ * loop they read the song from the new place on. */
+function clockOf(song: MusicProject, timing: PerformanceClock) {
+  const { origin, loop } = timing
   const score = song.sequence
   const tick = 15 / score.tempo
   const swing = song.settings.audioSwing / 100
+  const root = song.live.audioRoot * (song.receiver.tuning / standardA)
   const length = score.length * score.bars
-  const due = (step: number) => origin + (step + ((step % score.length) % 2) * swing) * tick
+  const read = (count: number) => {
+    if (loop) return loop.read(count, length)
+    const lap = Math.floor(count / length)
+    return { step: count, lap, id: lap }
+  }
+  const due = (count: number) => origin + (count + ((read(count).step % score.length) % 2) * swing) * tick
   return {
-    root: song.live.audioRoot * (song.receiver.tuning / standardA),
-    length,
+    root,
     due,
-    seconds: (step: number) => due(step + 1) - due(step),
-    /** The step, with its fraction, at this many seconds into the song. */
-    position: (elapsed: number) =>
-      score.lapNumber(elapsed) * length +
-      (score.barNumber(elapsed) - 1) * score.length +
-      score.generatorPosition(elapsed),
+    pulse(count: number, notes: ReturnType<typeof readScore> | undefined) {
+      const { step, lap, id } = read(count)
+      const time = due(count)
+      return { step, count, time, seconds: due(count + 1) - time, root, notes: notes?.lap(lap, id) }
+    },
+    /** The step of the song at this time, with its fraction, and its pulse. */
+    at(now: number) {
+      const place = Math.max(0, songTime(timing, score, now))
+      const position =
+        score.lapNumber(place) * length +
+        (score.barNumber(place) - 1) * score.length +
+        score.generatorPosition(place)
+      if (!loop || loop.straight) return { position, beat: Math.floor(position) }
+      if (!loop.jumps) return { position, beat: Math.floor(position) + loop.lapsFrom }
+      const { from, shift } = loop.stretch(loop.passAt((now - origin) / tick))
+      // A swung step has not begun yet on the straight edge of the loop.
+      const inside = Math.max(position, from)
+      return { position: inside, beat: Math.floor(inside) + shift }
+    },
   }
 }
 
@@ -132,7 +155,13 @@ const later: Allowance = { take: () => false }
 /** Some devices render each note, and a chord can take longer than the lookahead.
  * Render what the song plays first before its clock starts, in short turns and
  * for about a second at most. Nothing is returned when nothing has to wait. */
-export function prepareRack(song: MusicProject, ctx: BaseAudioContext, offset: number, going: () => boolean) {
+export function prepareRack(
+  song: MusicProject,
+  ctx: BaseAudioContext,
+  offset: number,
+  going: () => boolean,
+  loop?: LoopClock,
+) {
   const score = song.sequence
   const all: Rack = song.constellation ?? {}
   const rack: Rack = {}
@@ -140,18 +169,16 @@ export function prepareRack(song: MusicProject, ctx: BaseAudioContext, offset: n
     if (slot?.on && (!slot.channel || score.channelAudible(slot.channel)))
       rack[id] = song.placements.channel(id) ? slot : unplaced(id, slot, all)
   if (!Object.entries(rack).some(([id, slot]) => slot?.channel && devices[id]!.prepare)) return
-  const { root, length, seconds, position, due } = clockOf(song, 0)
-  const notes = readScore(score, offset)
-  let step = Math.floor(position(offset))
-  const end = step + horizon
+  const timing = { origin: 0, loop }
+  const { at, pulse } = clockOf(song, timing)
+  const notes = readScore(score, offset, soundingLap(timing, score, offset).id)
+  let next = at(offset).beat
+  const end = next + horizon
   /** Whether everything is ready. */
   const work = () => {
     const allowance = allow(12)
-    for (; step < end; step++) {
-      const grid = notes.lap(Math.floor(step / length))
-      const pulse = { step, time: due(step), seconds: seconds(step), root, notes: grid }
-      if (!prepareNotes(ctx, rack, new Map(), pulse, allowance)) return false
-    }
+    for (; next < end; next++)
+      if (!prepareNotes(ctx, rack, new Map(), pulse(next, notes), allowance)) return false
     return true
   }
   const until = performance.now() + 1000
@@ -173,8 +200,10 @@ export function startRack(
   stop: number,
   // How long an effect may ring. A render for a loop keeps it past `stop`.
   ring = stop,
+  loop?: LoopClock,
 ) {
   const score = song.sequence
+  const timing = { origin, loop }
   const readers = new Map<string, Reader>()
   // One host shares modulation and sensing across all its output groups.
   type Output = { port: GainNode; gate: GainNode; audible: boolean; target?: GainNode }
@@ -185,6 +214,7 @@ export function startRack(
   let next = 0
   let sent = 0
   let notes: ReturnType<typeof readScore> | undefined
+  let loopVersion = 0
   let closed = false
   let mute = Infinity
 
@@ -338,7 +368,10 @@ export function startRack(
     if (!slots.length && !outputs.size) return
     // An export has no clock to keep and renders every note where it falls.
     if (!('startRendering' in ctx)) host.limit(edited ? later : allow(12))
+    const moved = loopVersion !== (loop?.version ?? 0)
+    loopVersion = loop?.version ?? 0
     edited ||=
+      moved ||
       rack !== previous ||
       placements !== song.placements.placed ||
       (notes !== undefined && notes.version !== score.scheduleVersion)
@@ -388,25 +421,20 @@ export function startRack(
       next = sent = 0
       return
     }
-    if (!needsNotes) notes = undefined
-    else if (notes?.version !== score.scheduleVersion) notes = readScore(score, Math.max(0, now - origin))
     const clock = Math.max(now, start)
-    const elapsed = Math.max(0, clock - origin)
-    const { root, length, due, seconds: secondsOf, position: positionAt } = clockOf(song, origin)
-    const position = positionAt(elapsed)
-    const grid = needsNotes ? notes?.lap(score.lapNumber(elapsed)) : undefined
+    const sounding = soundingLap(timing, score, clock)
+    if (!needsNotes) notes = undefined
+    else if (moved || notes?.version !== score.scheduleVersion)
+      notes = readScore(score, Math.max(0, songTime(timing, score, clock)), sounding.id)
+    const { root, due, at, pulse: pulseAt } = clockOf(song, timing)
+    const { position, beat } = at(clock)
+    const grid = notes?.lap(sounding.lap, sounding.id)
     const end = Math.min(stop, mute)
     const until = Math.min(end, now + 0.08)
-    const beat = Math.floor(position)
-    const pulse = (step: number): Pulse => ({
-      step,
-      time: due(step),
-      seconds: secondsOf(step),
-      root,
-      notes: needsNotes ? notes?.lap(Math.floor(step / length)) : undefined,
-      from: Math.max(due(step), clock),
-      to: end,
-    })
+    const pulse = (count: number): Pulse => {
+      const played = pulseAt(count, notes)
+      return { ...played, from: Math.max(played.time, clock), to: end }
+    }
     host.update(active, position, root, score.tempo, grid)
     route()
     // Nothing was missed before the first pulse.

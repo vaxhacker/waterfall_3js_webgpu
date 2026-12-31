@@ -6,13 +6,29 @@ import { clamp, Fast } from '@waterfallmusic/sdk/fast-draw'
 
 /** Steps a hand counts in: every one, every second, every fourth. */
 const strides = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512]
+/** The least room for one step under a hand, in pixels. */
+const hold = 8
+/** A hand is never quite still when it clicks. In pixels. */
+const slack = 3
+
+/** A part of the slider, in beats. */
+export interface BeatRange {
+  readonly start: number
+  readonly length: number
+}
+/** What the hand holds of the loop: one of its marks, or the line between them. */
+type Edge = 'start' | 'end' | 'both'
 
 /** The A/B fader with bars and beats on its slot. Every place is a beat,
  * counted from the start. `position` may be set on every frame. It moves the
- * cap and the played part with transforms alone.
- * @fires scrub The beat under the hand, while it moves.
+ * cap and the played part with transforms alone. Under the slot two marks show
+ * the part that repeats. Drag one of them, or the line between them. A
+ * double-click repeats everything again.
+ * @fires scrub The beat under the hand, while it moves the cap or a mark.
  * @fires seek The beat to go to, once the hand lets go or a key is pressed.
+ * @fires loop-change The part that shall repeat, once for each edit.
  * @cssprop --slider-live The played part.
+ * @cssprop --slider-loop, --slider-loop-focus The loop, and a mark with the keyboard on it.
  * @cssprop --slider-slot, --slider-tick, --slider-bar, --slider-ink The slot, the beats, the bars and their numbers.
  * @cssprop --slider-font, --slider-text The typeface and the size of the numbers.
  */
@@ -22,14 +38,27 @@ export class SongSlider extends LitElement {
     label: {},
     bars: { type: Number },
     beats: { type: Number },
+    steps: { type: Number },
+    loop: {
+      attribute: false,
+      hasChanged: (a?: BeatRange, b?: BeatRange) => a?.start !== b?.start || a?.length !== b?.length,
+    },
     width: { state: true },
+    draft: { state: true },
   }
   declare label: string
   /** The length. The last bar may be cut short. */
   declare bars: number
   /** Beats in one bar. The last beat of a bar may be cut short, as in 3.5. */
   declare beats: number
+  /** The smallest steps in one beat. A mark always rests on one. */
+  declare steps: number
+  /** The part that repeats. Leave it out while nothing does. */
+  declare loop: BeatRange | undefined
   declare private width: number
+  /** What the hand has made of the loop. The owner may still refuse it. */
+  declare private draft: BeatRange | undefined
+  private pull: { edge: Edge; id: number; x: number; from: BeatRange } | undefined
   private at = 0
   /** The hand is on the cap, and has it moved. */
   private held = false
@@ -45,7 +74,7 @@ export class SongSlider extends LitElement {
     super()
     this.label = ''
     this.bars = 1
-    this.beats = 4
+    this.beats = this.steps = 4
     this.width = 0
   }
   /** A pattern can be shorter than one beat. */
@@ -77,7 +106,8 @@ export class SongSlider extends LitElement {
     // The native slider only follows from beat to beat, as its thumb needs
     // layout. With the focus on it a screen reader would read out every beat.
     const whole = Math.floor(this.at + 1e-6)
-    if (this.held || whole === this.whole || (this.shadowRoot?.activeElement && !this.asked)) return
+    const focused = this.shadowRoot?.activeElement?.localName === 'input'
+    if (this.held || whole === this.whole || (focused && !this.asked)) return
     this.whole = whole
     this.asked = false
     this.sync()
@@ -141,8 +171,99 @@ export class SongSlider extends LitElement {
     if (moved) this.go(this.at)
   }
 
+  /** The finest step that a hand can hit: a sixteenth, a beat, or some bars. */
+  private get grain() {
+    const sizes = [1 / this.steps, 1, ...strides.map(n => n * this.beats)]
+    return sizes.find(size => (size / this.length) * this.width >= hold) ?? sizes.at(-1)!
+  }
+  /** Move a part of the loop by some beats. No mark passes the other one or
+   * leaves the song, and the line keeps its length. */
+  private reach(edge: Edge, { start, length }: BeatRange, by: number, grain: number): BeatRange {
+    const end = start + length
+    const least = 1 / this.steps
+    const snap = (beat: number) => Math.round(beat / grain) * grain
+    if (edge === 'both') return { start: clamp(snap(start + by), 0, this.length - length), length }
+    const from = edge === 'start' ? clamp(snap(start + by), 0, end - least) : start
+    const to = edge === 'end' ? clamp(snap(end + by), start + least, this.length) : end
+    return { start: from, length: to - from }
+  }
+  private readonly take = (event: PointerEvent, held: Edge) => {
+    const { loop: from } = this
+    if (event.button || this.pull || !from) return
+    event.preventDefault()
+    // Two marks can lie under one finger. Its side of the middle decides.
+    const middle =
+      this.getBoundingClientRect().left + 10 + ((from.start + from.length / 2) / this.length) * this.width
+    const edge = held === 'both' ? held : event.clientX < middle ? 'start' : 'end'
+    this.pull = { edge, id: event.pointerId, x: event.clientX, from }
+    ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+    if (edge !== 'both') this.renderRoot.querySelector<HTMLElement>('.' + edge)!.focus()
+  }
+  private readonly drag = (event: PointerEvent) => {
+    const { pull, width, length } = this
+    if (pull?.id !== event.pointerId || !width) return
+    const way = event.clientX - pull.x
+    if (!this.draft && Math.abs(way) <= slack) return
+    const next = this.reach(pull.edge, pull.from, (way / width) * length, this.grain)
+    const now = this.draft ?? pull.from
+    if (next.start === now.start && next.length === now.length) return
+    this.draft = next
+    emit(this, 'scrub', pull.edge === 'end' ? next.start + next.length : next.start)
+  }
+  private readonly drop = (event: PointerEvent) => {
+    if (this.pull?.id !== event.pointerId) return
+    const { draft } = this
+    this.pull = this.draft = undefined
+    if (draft) emit(this, 'loop-change', draft)
+  }
+  private readonly nudge = (event: KeyboardEvent, edge: Edge) => {
+    const { loop, beats, steps, length } = this
+    if (!loop || event.ctrlKey || event.altKey || event.metaKey) return
+    const one = 1 / steps
+    const step = event.shiftKey ? 1 : one
+    const moves: Record<string, number> = {
+      ArrowRight: step,
+      ArrowUp: step,
+      ArrowLeft: -step,
+      ArrowDown: -step,
+      PageUp: beats,
+      PageDown: -beats,
+      Home: -length,
+      End: length,
+    }
+    const by = moves[event.key]
+    if (by === undefined) return
+    event.preventDefault()
+    event.stopPropagation()
+    emit(this, 'loop-change', this.reach(edge, loop, by, one))
+  }
+
   protected override willUpdate() {
     this.whole = -1
+  }
+
+  private marks() {
+    const loop = this.draft ?? this.loop
+    if (!loop) return nothing
+    const { length, steps } = this
+    const end = loop.start + loop.length
+    const share = (beat: number) => (beat / length) * 100 + '%'
+    const mark = (edge: 'start' | 'end', at: number) => {
+      const [bar, beat] = this.place(at)
+      const step = Math.round((at % 1) * steps) + 1
+      return html`<div class=${'mark ' + edge} style=${'left:' + share(at)} role="slider" tabindex="0"
+        aria-label=${'Loop ' + edge} aria-valuemin="0" aria-valuemax=${length} aria-valuenow=${at}
+        aria-valuetext=${`Bar ${bar + 1}, beat ${beat + 1}, sixteenth ${step}`}
+        @keydown=${inputDispatcher.focused((event: KeyboardEvent) => this.nudge(event, edge))}
+        @pointerdown=${(event: PointerEvent) => this.take(event, edge)}></div>`
+    }
+    // Two marks are enough while everything repeats.
+    const line = html`<div class="line" style=${`left:${share(loop.start)};width:${share(loop.length)}`}
+      @pointerdown=${(event: PointerEvent) => this.take(event, 'both')}></div>`
+    return html`<div class="loop" @pointermove=${this.drag} @pointerup=${this.drop} @pointercancel=${this.drop}
+      @dblclick=${() => emit(this, 'loop-change', { start: 0, length })}>
+      ${loop.length < length ? line : nothing}${mark('start', loop.start)}${mark('end', end)}
+    </div>`
   }
 
   /** Beats, and longer ticks with numbers for bars. What would run together is
@@ -186,6 +307,7 @@ export class SongSlider extends LitElement {
         @keydown=${inputDispatcher.focused(this.key)} @pointerdown=${this.grab} @input=${this.input} @change=${this.release}
         @pointerup=${this.release} @pointercancel=${this.release} @blur=${this.release}>
       <div class="carrier" aria-hidden="true"><i class="cap"></i></div>
+      ${this.marks()}
     </div>`
   }
   static override styles = [
@@ -198,7 +320,7 @@ export class SongSlider extends LitElement {
       }
       .fader {
         position: relative;
-        height: 48px;
+        height: 52px;
       }
       .view,
       .view * {
@@ -241,7 +363,7 @@ export class SongSlider extends LitElement {
         background: var(--slider-bar, #ffffffe6);
       }
       b {
-        top: 34px;
+        top: 38px;
         translate: -50%;
         font: 600 var(--slider-text, 11.5px) / 14px var(--slider-font, inherit);
         font-variant-numeric: tabular-nums;
@@ -274,6 +396,78 @@ export class SongSlider extends LitElement {
         left: calc(var(--thumb) / -2);
         top: 0;
       }
+      /* The marks hang between the cap and the numbers. Their corners stand on
+         the first and after the last beat that repeats. */
+      .loop {
+        --mark: var(--slider-loop, #7df3cf);
+        position: absolute;
+        inset: 0 calc(var(--thumb) / 2) auto;
+        height: 0;
+      }
+      .mark,
+      .line {
+        position: absolute;
+        touch-action: none;
+      }
+      .mark {
+        top: 31px;
+        width: 24px;
+        height: 22px;
+        translate: -50%;
+        cursor: ew-resize;
+        outline: none;
+      }
+      .mark::before {
+        content: '';
+        position: absolute;
+        left: 50%;
+        bottom: 13px;
+        width: 9px;
+        height: 7px;
+        background: var(--mark);
+        clip-path: polygon(0 0, 100% 0, 0 100%);
+      }
+      .mark.end::before {
+        translate: -100%;
+        clip-path: polygon(0 0, 100% 0, 100% 100%);
+      }
+      .mark:focus-visible {
+        --mark: var(--slider-loop-focus, #ffd676);
+      }
+      .mark:is(:hover, :focus-visible)::before {
+        scale: 1.4;
+        transform-origin: 0 0;
+      }
+      .mark.end:is(:hover, :focus-visible)::before {
+        transform-origin: 100% 0;
+      }
+      .line {
+        top: 29px;
+        height: 10px;
+        cursor: grab;
+      }
+      .line::before {
+        content: '';
+        position: absolute;
+        inset: 4px 0 auto;
+        height: 2px;
+        background: var(--mark);
+      }
+      /* A finger needs 32 px. The upper half of the cap stays free. */
+      @media (pointer: coarse) {
+        .mark {
+          top: 20px;
+          width: 36px;
+          height: 33px;
+        }
+        .line {
+          top: 26px;
+          height: 14px;
+        }
+        .line::before {
+          top: 7px;
+        }
+      }
       @media (forced-colors: active) {
         .slot {
           outline: 1px solid ButtonText;
@@ -286,6 +480,13 @@ export class SongSlider extends LitElement {
         .cap {
           forced-color-adjust: none;
           background: Highlight;
+        }
+        .loop {
+          forced-color-adjust: none;
+          --mark: ButtonText;
+        }
+        .mark:focus-visible {
+          --mark: Highlight;
         }
         .cap {
           border: 2px solid ButtonText;

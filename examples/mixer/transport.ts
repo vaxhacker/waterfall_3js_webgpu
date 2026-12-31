@@ -3,6 +3,7 @@ import { createEqualizer, eqPlan, outputEQDefaults, type OutputEQSettings } from
 import { masterDelay } from '@waterfallsim/sdk/audio/mastering'
 import { atAudioTime } from '@waterfallsim/sdk/audio/nodes'
 import { wave } from '@waterfallmusic/sdk/wave'
+import { type LoopTake, playTake } from '@waterfallmusic/sdk/loop-audio'
 
 export { wave }
 
@@ -15,6 +16,8 @@ interface Strip {
   buffer?: AudioBuffer
 }
 
+// How long one clip player takes to hand over to the next, in seconds.
+const joinSeconds = 0.005
 const newStrip = (): Strip => ({ load: 0, settings: outputEQDefaults, volume: 0.5, pan: 0 })
 /** Independent playback, EQ and buffers for one project. */
 export function createClipDeck({
@@ -71,7 +74,8 @@ export function createClipDeck({
   }
 
   /** Use the same clip EQ and pan in an external desk. Offline renders never
-   * subscribe to subsequent fader edits. */
+   * subscribe to subsequent fader edits. A song that repeats only a part of
+   * itself passes `cut`, which says what to play of each clip from a moment on. */
   function patchClips(
     ctx: BaseAudioContext,
     destinations: readonly [AudioNode, AudioNode],
@@ -79,8 +83,11 @@ export function createClipDeck({
     offset: number,
     live: boolean,
     cycle = 0,
+    cut?: (buffer: AudioBuffer, at: number) => LoopTake[],
   ) {
-    const pending = new Set<AudioBufferSourceNode>()
+    // Every player that is running or booked. Live ones have a gain of their own,
+    // so that one can hand over to the next without a click.
+    const pending = new Map<AudioBufferSourceNode, GainNode | undefined>()
     const ports = strips.flatMap((strip, i) => {
       const buffer = strip.buffer
       if (!buffer || strip.printed) return []
@@ -91,38 +98,83 @@ export function createClipDeck({
     // Use one processing chain per strip across repeats. A short clip has
     // silence until the next downbeat, even when another clip is longer.
     let lap = 0
+    let origin = when - offset
+    let fresh = true
+    let joined = -Infinity
+    /** Connect a player that starts at this time. */
+    function keep(source: AudioBufferSourceNode, input: AudioNode, at: number) {
+      const edge = live ? ctx.createGain() : undefined
+      if (edge) {
+        source.disconnect()
+        source.connect(edge).connect(input)
+        if (at === joined) {
+          edge.gain.setValueAtTime(0, at)
+          edge.gain.linearRampToValueAtTime(1, at + joinSeconds)
+        }
+      } else source.connect(input)
+      pending.set(source, edge)
+      source.onended = () => {
+        pending.delete(source)
+        source.disconnect()
+        edge?.disconnect()
+      }
+    }
+    function loopFrom(at: number, takes: NonNullable<typeof cut>) {
+      for (const { voice, buffer } of ports)
+        for (const take of takes(buffer, at)) {
+          const source = ctx.createBufferSource()
+          keep(source, voice.input, take.at)
+          playTake(source, take)
+        }
+    }
     function schedule() {
-      if (!ports.length) return
-      const origin = when - offset
+      if (!ports.length || cut) return
       if (cycle > 0) lap = Math.max(lap, Math.floor((ctx.currentTime - origin) / cycle))
       while (lap === 0 || (cycle > 0 && origin + lap * cycle <= ctx.currentTime + 0.45)) {
         const start = origin + lap * cycle
         const time = Math.max(when, start, ctx.currentTime)
         for (const { voice, buffer } of ports) {
           if (time - start >= buffer.duration) continue
-          const source = lap === 0 ? voice.source : ctx.createBufferSource()
-          if (lap) {
-            source.buffer = buffer
-            source.connect(voice.input)
-          }
-          pending.add(source)
-          source.onended = () => {
-            pending.delete(source)
-            source.disconnect()
-          }
+          const source = fresh ? voice.source : ctx.createBufferSource()
+          if (!fresh) source.buffer = buffer
+          keep(source, voice.input, time)
           source.start(time, Math.max(0, time - start))
         }
+        fresh = false
         lap++
       }
     }
-    schedule()
+    if (cut) loopFrom(when, cut)
+    else schedule()
     return {
       schedule,
+      /** Go on from this moment with a part of the song, or with whole laps of
+       * `cycle` seconds that count from `origin`. */
+      follow(at: number, next: { cut: NonNullable<typeof cut> } | { origin: number; cycle: number }) {
+        for (const [node, edge] of pending) {
+          edge?.gain.setValueAtTime(1, at)
+          edge?.gain.linearRampToValueAtTime(0, at + joinSeconds)
+          node.stop(at + joinSeconds)
+        }
+        joined = at
+        if ('cut' in next) {
+          cut = next.cut
+          loopFrom(at, cut)
+          return
+        }
+        cut = undefined
+        when = at
+        origin = next.origin
+        cycle = next.cycle
+        lap = Math.max(0, Math.floor((at - origin) / cycle))
+        schedule()
+      },
       close() {
-        for (const node of pending) {
+        for (const [node, edge] of pending) {
           node.onended = null
           node.stop()
           node.disconnect()
+          edge?.disconnect()
         }
         pending.clear()
         for (const { voice, strip } of ports) {

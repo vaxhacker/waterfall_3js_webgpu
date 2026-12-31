@@ -15,6 +15,9 @@ import type { Frame, NoteGrid, Patch, Processor } from '@waterfallmusic/sdk/cons
  * passed, and nothing sounds at or after `to`. */
 export interface Pulse {
   step: number
+  /** Which pulse of the performance this is. The step alone can come up twice
+   * within the lookahead when a loop is only one or two steps long. */
+  count?: number
   time: number
   seconds: number
   root: number
@@ -149,7 +152,7 @@ export function createRack(
     sound?: Sound
     send(sound?: Sound): void
   }
-  let ahead: { step: number; heard: Windows; calls: Call[] }[] = []
+  let ahead: { count: number; heard: Windows; calls: Call[] }[] = []
   // Notes that still have to be rendered. One waits here until it is ready, or
   // until its key comes again, so an edit never costs a chord one of its notes.
   let waiting: Call[] = []
@@ -310,7 +313,8 @@ export function createRack(
     }
     const added = new Set<Call>()
     const next = pulses.map(pulse => {
-      const heard = ahead.find(({ step }) => step === pulse.step)?.heard ?? snapshot()
+      const { count = pulse.step } = pulse
+      const heard = ahead.find(sent => sent.count === count)?.heard ?? snapshot()
       const calls = read(pulse, heard)
         .filter(coming)
         .map(call => {
@@ -319,7 +323,7 @@ export function createRack(
           added.add(call)
           return call
         })
-      return { step: pulse.step, heard, calls }
+      return { count, heard, calls }
     })
     return { next, added, removed: [...pending.values()].flat() }
   }
@@ -449,7 +453,7 @@ export function createRack(
       const calls = read({ step, time, seconds, root, ...rest }, heard)
       for (const call of calls) send(call)
       ahead = ahead.filter(({ calls }) => calls.some(call => call.time >= ctx.currentTime - epsilon))
-      ahead.push({ step, heard, calls })
+      ahead.push({ count: rest?.count ?? step, heard, calls })
     },
     /** Whether the rack, as it is now, would send exactly what is still on
      * its way. A new strip level is no reason to take back an attack. */
