@@ -1,3 +1,4 @@
+import { devices as constellation } from '@waterfallmusic/sdk/constellation/bank'
 import { copyGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
 import { copyReels } from '@waterfallmusic/sdk/constellation/threeweirs'
 import { prepareRack, startRack } from '@waterfallmusic/sdk/constellation/scheduler'
@@ -1346,7 +1347,10 @@ function spread(starts: Iterable<ChannelId>, next: (id: ChannelId) => readonly C
  * `printed` names all strips of a set that get a file, which add up to the mix.
  * Every way of a sound to Main is then in one file only. It belongs to the last
  * strip on it that listens to another one, or else to the strip where the sound
- * starts. A track without a file belongs to the first group with one. */
+ * starts. A track without a file belongs to the first group with one.
+ *
+ * Some effects also make sound by themselves, such as a recorded take. `passing` names
+ * the places whose effects leave that out here, as it is in another file. */
 export function onlyStrip(song: MusicProject, bus: Bus, printed?: ReadonlySet<Bus>) {
   const paths: { [id in Bus]?: Submix[id] } = { ...song.submix }
   const closed: Partial<Settings> = {}
@@ -1385,18 +1389,49 @@ export function onlyStrip(song: MusicProject, bus: Bus, printed?: ReadonlySet<Bu
   const feeds: { [id in Bus]?: StripFeeds[id] } = { ...song.stripFeeds }
   const back = (to: ChannelId) =>
     channels.filter(id => next(id).includes(to) || song.stripFeeds[to as Bus]?.bus === id)
-  /** The strips whose own sound is in this file, all that they play into, and all
-   * that plays into the tap of a listener. The whole mix has to reach that tap. */
-  const waysOf = (file: Bus) => {
-    const own = strips.filter(id => {
+  /** The strips that are in this file with all that they play. */
+  const tracksOf = (file: Bus) =>
+    strips.filter(id => {
       let at: Submix[Bus] = id
       while (at && at !== 'sends' && at !== file && !printed?.has(at)) at = song.submix[at]
       return at === file
     })
+  /** All that plays into the taps of these strips. */
+  const heardBy = (own: readonly Bus[]) =>
+    spread(
+      own.flatMap(id => song.stripFeeds[id]?.bus ?? []),
+      back,
+    )
+  // A return has no file. What an effect plays by itself there is in the file of the track
+  // that the return plays into, or else in the first. The return only runs while something
+  // sends to it. That file needs these sends too, and cannot listen to a strip that has one.
+  const files = [...(printed ?? [])]
+  const lent = lanes.map(id => song.returnChannel(id))
+  const homes = new Map<ChannelId, { file: Bus; open: Set<ChannelId> }>()
+  const loners = Object.entries(song.constellation ?? {}).map(
+    ([id, slot]) => constellation[id]?.playsAlone && slot?.strip,
+  )
+  for (const lane of files.length ? lanes : []) {
+    const id = song.returnChannel(lane)
+    if (!loners.includes(id)) continue
+    const open = spread([id], to =>
+      lent.includes(to) ? channels.filter(from => next(from).includes(to)) : [],
+    )
+    const first = files.find(file => tracksOf(file).includes(song.returnOutput(lane) as Bus)) ?? files[0]!
+    const deaf = (file: Bus) => {
+      const heard = heardBy(tracksOf(file))
+      return ![...open].some(id => heard.has(id))
+    }
+    homes.set(id, { file: [first, ...files].find(deaf) ?? first, open })
+  }
+  /** The strips whose own sound is in this file, all that they play into, and all
+   * that plays into the tap of a listener. The whole mix has to reach that tap. */
+  const waysOf = (file: Bus) => {
+    const own = tracksOf(file)
     // One strip alone also includes what returns and tracks outside its group play into it.
     if (!printed) return { own, outputs: spread([file], next), inputs: spread([file], back) }
-    const taps = own.flatMap(id => song.stripFeeds[id]?.bus ?? [])
-    return { own, outputs: spread(own, next), inputs: spread(taps, back) }
+    const open = [...homes.values()].flatMap(home => (home.file === file ? [...home.open] : []))
+    return { own, outputs: spread([...own, ...open], next), inputs: heardBy(own) }
   }
   // Closing a way can change what a Solo leaves open. Behind a feedback loop one
   // strip can need the whole mix for a tap and the sound of one file for Main.
@@ -1409,8 +1444,14 @@ export function onlyStrip(song: MusicProject, bus: Bus, printed?: ReadonlySet<Bu
       return song.hasStrip(id) && (song.settings[key] >= 0.5 || moving.has(key))
     })
   const { own, outputs, inputs } = waysOf(bus)
-  if (printed && (soloed() || [...printed].some(id => crossed(waysOf(id)))))
-    return { paths, closed, returns, feeds, downstream: strips.filter(id => !own.includes(id)) }
+  // Main has no file either. The first one has what its effects play by themselves.
+  const passing: TrackId[] = files.length && bus !== files[0] ? ['Master'] : []
+  const others = strips.filter(id => !own.includes(id))
+  const elsewhere = [...others, ...lent.filter(id => homes.get(id)?.file !== bus)]
+  if (printed && (soloed() || files.some(id => crossed(waysOf(id)))))
+    return { paths, closed, returns, feeds, downstream: others, passing: [...passing, ...elsewhere] }
+  // What only a listener hears has to sound there as in the mix.
+  if (printed) passing.push(...elsewhere.filter(id => outputs.has(id) || !inputs.has(id)))
 
   for (const id of lanes) {
     // Nothing plays into the returns outside both, as the sends to them close below.
@@ -1441,7 +1482,8 @@ export function onlyStrip(song: MusicProject, bus: Bus, printed?: ReadonlySet<Bu
       else returns = withSends(returns, id, { [to]: -60 })
     }
   }
-  return { paths, closed, returns, feeds, downstream }
+  if (!printed) passing.push(...downstream)
+  return { paths, closed, returns, feeds, downstream, passing }
 }
 
 /** What the mixer plugs together, as its submix takes it. */
@@ -1644,8 +1686,9 @@ async function render(
     const first = alone ? { ...whole, ...alone.closed } : whole
     const reserve = renderDelay(first, routing)
     const ctx = new OfflineAudioContext(2 * Math.max(1, taps.length), length + reserve, rate)
-    song.inserts.clock(ctx).wait = (strip, index) =>
-      mixWait(first, routing, strip, index, rate, !!ctx.audioWorklet)
+    const clock = song.inserts.clock(ctx)
+    clock.wait = (strip, index) => mixWait(first, routing, strip, index, rate, !!ctx.audioWorklet)
+    clock.passes = strip => !!alone?.passing.includes(strip)
     // The group must process the track, without adding its own instruments.
     const isolated: Partial<Record<Bus, GainNode>> = {}
     for (const id of alone?.downstream ?? []) isolated[id] = ctx.createGain()
