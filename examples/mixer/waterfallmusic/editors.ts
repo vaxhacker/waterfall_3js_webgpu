@@ -349,8 +349,12 @@ export class MidiSteps extends SequencePanel {
  ${rows.map(([label, key, min, max, initial, tip]) => {
    const offset = key === 'note' ? 60 : 0
    const beat = beatSteps(song.signature.unit)
-   return html`<button class="reset" title=${'Reset ' + label + ' · ' + tip} aria-label=${'Reset ' + label}
-   @click=${() => write(pattern.steps.map((s, j) => (j < song.length ? { ...s, [key]: initial + offset } : s)))}>${label}</button>
+   const reset = 'Reset ' + label + (compact ? ' for step ' + i : ' for all steps')
+   return html`<button class="reset" title=${reset + ' · ' + tip} aria-label=${reset}
+   @click=${() => {
+     if (compact) set(i, { [key]: initial + offset })
+     else write(pattern.steps.map((s, j) => (j < song.length ? { ...s, [key]: initial + offset } : s)))
+   }}>${label}</button>
    ${row.map((s, j) => {
      const value = (s[key] ?? initial) - offset
      return html`<span class=${'cell' + (j % beat === 0 ? ' beat' : '') + (i === j + 1 ? ' selected' : '') + (value !== initial ? ' accent' : '')} title=${tip} ?data-second=${j >= 8}

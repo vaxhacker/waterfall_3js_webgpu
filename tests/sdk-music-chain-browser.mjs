@@ -265,6 +265,62 @@ async function pxControls() {
   }
 }
 
+async function pxResetScope() {
+  for (const touch of [false, true]) {
+    const { tab, row, shot } = await open(touch ? 360 : 1440, touch ? 844 : 960, touch)
+    const px = row('px')
+    const editor = px.locator('midi-step-editor')
+    await tab.evaluate(() => window.waterfallMusic.sequence.setStep(1, 16, { note: 71, velocity: 89 }))
+    const read = () => tab.evaluate(() => {
+      const steps = window.waterfallMusic.sequence.steps(1)
+      return [0, 15].map(i => [steps[i].velocity, steps[i].note])
+    })
+    const press = async key => { if (touch) await key.tap(); else await key.click() }
+    await press(button(editor, 'Step 16'))
+    const reset = (host, text) => press(host.locator('.parameters').getByText(text, { exact: true }))
+    assert.deepEqual(await read(), [[100, 48], [89, 71]])
+    await reset(editor, 'Vel')
+    assert.deepEqual(await read(), [[100, 48], [0, 71]], 'Vel preserves the other notes')
+    await reset(editor, 'Pitch')
+    assert.deepEqual(await read(), [[100, 48], [0, 60]], 'Pitch preserves the other notes')
+    await shot('px-reset-' + (touch ? 'phone' : 'desktop'))
+    await press(button(px, 'Open PX-24XXL in its own window'))
+    const full = tab.locator('desktop-window[data-guest] midi-step-editor')
+    await reset(full, 'Vel')
+    await reset(full, 'Pitch')
+    assert.deepEqual(await read(), [[0, 60], [0, 60]], 'the full editor retains row reset')
+    await tab.context().close()
+  }
+}
+
+async function oneWaveCursor() {
+  const { tab, row, add } = await open(1440, 960)
+  await add('chain:onewave')
+  const wave = row('onewave').locator('music-one-wave')
+  await wave.locator('[data-mode="0"]').click()
+  await button(wave, 'Fit to tempo').click()
+  assert.equal(await wave.getByLabel('Source BPM', { exact: true }).inputValue(), '120')
+  await tab.evaluate(() => window.waterfallMusic.transport.play())
+  const positions = await wave.evaluate(async face => {
+    const values = new Set()
+    const started = performance.now()
+    while (values.size < 3 && performance.now() - started < 5000) {
+      await new Promise(done => requestAnimationFrame(done))
+      const pane = face.shadowRoot.querySelector('[data-playing]')
+      if (!pane) continue
+      for (const key of ['--ow-head', '--wt-source', '--wt-output'])
+        if (!Number.isFinite(parseFloat(pane.style.getPropertyValue(key)))) throw Error(key)
+      values.add(pane.style.getPropertyValue('--ow-head'))
+    }
+    return values.size
+  })
+  assert.ok(positions >= 3, 'the playhead follows the running transport after Fit to tempo')
+  await tab.evaluate(() => window.waterfallMusic.transport.stop())
+  await wave.locator('[data-playing]').waitFor({ state: 'detached' })
+  assert.ok(await wave.isVisible())
+  await tab.context().close()
+}
+
 async function phoneStepWindow() {
   const { tab, row, shot } = await open(360, 844, true)
   const px = row('px')
@@ -754,7 +810,7 @@ async function dragAcross() {
 const only = process.env.CHECKS?.split(',')
 let failed = 0
 try {
-  for (const check of [emptyChain, addByHand, pictures, foldOnAdd, everyFace, pxControls, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, roomForDevice, resizing, dragAcross, smallScreens]) {
+  for (const check of [emptyChain, addByHand, pictures, foldOnAdd, everyFace, pxControls, pxResetScope, oneWaveCursor, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, roomForDevice, resizing, dragAcross, smallScreens]) {
     if (only && !only.includes(check.name)) continue
     try {
       await check()
