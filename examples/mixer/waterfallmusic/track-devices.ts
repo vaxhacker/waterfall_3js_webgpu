@@ -9,6 +9,7 @@ import { rackKey, type Placement } from '@waterfallmusic/sdk/owners'
 import type { Slot } from '@waterfallmusic/sdk/constellation/bank'
 import { addAvenue, avenue, avenueRow } from '@waterfallmusic/sdk/avenue'
 import { audioTrackLimit, type MusicProject, type MusicTracks } from '@waterfallmusic/sdk/project'
+import { songStart } from '@waterfallmusic/sdk/receiver'
 import type { Device, Patch } from '@waterfallmusic/sdk/devices/types'
 import { devices as constellation, fresh, ownerRole } from '@waterfallmusic/sdk/constellation/bank'
 import {
@@ -57,7 +58,7 @@ import type { RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import { isReturn, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { busAudible, stripReaches } from '@waterfallsim/studio/scene/mixer'
 import { editRack, rackOrder } from '@waterfallsim/studio/scene/rack-edit'
-import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { mixerBuses, type Bus, type Strip } from '@waterfallsim/studio/scene/strip-catalog'
 import { vintageUnits } from '@waterfallsim/studio/scene/vintage-design'
 import { switchedVoice } from '@waterfallsim/studio/scene/voice-power'
@@ -621,7 +622,7 @@ function studioSettings(project: MusicProject, id: InstrumentId): DeviceSettings
     patch => project.tune(kept(patch, keys) as Partial<Settings>),
     () =>
       kept(
-        defaults,
+        songStart,
         keys.filter(key => !levels.includes(key)),
       ),
     () => [

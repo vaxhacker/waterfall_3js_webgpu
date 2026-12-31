@@ -52,7 +52,7 @@ import { resetChannels, stripReturn, unlinkStrip } from '@waterfallsim/studio/sc
 import { withoutAvenue } from '@waterfallmusic/sdk/avenue'
 import { FallsAudio } from '@waterfallsim/studio/scene/sound'
 import { Sidechain } from '@waterfallsim/studio/scene/sidechain'
-import { Wf33Receiver, decodePart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
+import { Wf33Receiver, decodePart, songStart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
 import { channelHeading, stripHeading } from '@waterfallmusic/sdk/channel-title'
 import type { MidiChain } from '@waterfallmusic/sdk/midi-effects'
 import { StepSequence, channelName, channelNumbers, type TakenChannel } from '@waterfallmusic/sdk/sequence'
@@ -1141,7 +1141,8 @@ export class MusicProject extends EventTarget {
     // Music plays its own sounds only, whichever deck the host passes in.
     this.clips.refuseFiles()
     this.audio.patchSources = this.instruments.patch
-    const clean = { ...this.receiver.settings, audioSwing: 0, audioResponse: 0 }
+    const { audioSwing, audioResponse } = songStart
+    const clean = { ...this.receiver.settings, audioSwing, audioResponse }
     // Start with an empty score, including on standalone hosts that have no water scene.
     for (const strip of mixerBuses) {
       if (strip.id !== 'Wf33') for (const key of strip.sources) clean[key] = 0
