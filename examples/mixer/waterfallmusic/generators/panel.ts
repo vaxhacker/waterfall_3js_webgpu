@@ -8,7 +8,7 @@ import {
 } from '@waterfallmusic/sdk/constellation/faces/controls'
 import '@waterfallmusic/sdk/dropdown'
 import '@waterfallmusic/sdk/key'
-import { clipBytes, partsBytes } from '@waterfallmusic/sdk/generators/clip'
+import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
 import { css, html, svg, unsafeCSS } from 'lit'
 import { dialField } from '@waterfallsim/studio/ui/panel-dial'
 import millraceStyles from './millrace.css'
@@ -23,7 +23,6 @@ import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import type { Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 import {
   generatorPreview,
-  generatorParts,
   phraseLength,
   generatorIds,
   generators,
@@ -202,14 +201,9 @@ export class GeneratorPanel extends SequencePanel {
     }
     const muted = !sequence.enabled(track) || !sequence.track(track).velocityScale
     const detail = roll(notes, length, active && transport.playing ? tick : -1)
-    const downloadParts = () => {
-      const lines = generatorParts({ active: model, patches: { [model]: patch } }, length)
-      if (lines) downloadClip(model + '-parts', partsBytes(lines, length, sequence.tempo, channel))
-    }
     const actions = html`<button ?disabled=${!active} aria-pressed=${active && !!state.layer}
       @click=${() => sequence.setGenerator(track, { ...state, layer: !state.layer })}>Layer steps</button>
-      <button @click=${download}>Export .mid</button>
-      ${spec.parts ? html`<button @click=${downloadParts} title="One MIDI track per part, before the output selector">Export parts .mid</button>` : null}`
+      <button @click=${download}>Export .mid</button>`
     const toggle = () => sequence.setGenerator(track, { ...state, active: active ? null : model })
     if (spec.sharedFace) {
       const art = spec.face({

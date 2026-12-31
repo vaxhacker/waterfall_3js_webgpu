@@ -10,7 +10,8 @@ import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
 import '@waterfallmusic/sdk/dropdown'
 import type { MusicKey } from '@waterfallmusic/sdk/key'
 import '@waterfallmusic/sdk/key'
-import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
+import { generatorParts } from '@waterfallmusic/sdk/generators/bank'
+import { clipBytes, partsBytes } from '@waterfallmusic/sdk/generators/clip'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { renderLimit, renderSong, renderStrips } from '@waterfallmusic/sdk/transport'
 import { peakLevel, wave, type WaveBits } from '@waterfallmusic/sdk/wave'
@@ -182,6 +183,7 @@ export class MusicExport extends LitElement {
   /** The MIDI track to save as notes, in place of the sound above. */
   private midi: number | undefined
   private controllers = true
+  private destination = 'file'
   private start = 0
   private bars: number | undefined
   private job: AbortController | undefined
@@ -257,19 +259,48 @@ export class MusicExport extends LitElement {
 
   /** The rows of the menu are sounds first and then MIDI tracks. */
   private chooseTrack(id: string) {
+    this.destination = 'file'
+    this.notice = ''
+    this.failed = false
     this.midi = this.project.tracks.midi.find(n => 'midi' + n === id)
     if (!this.midi) return this.choose({ track: id as ExportChoices['track'] })
     this.owner = this.project.trackId(this.midi)
     this.requestUpdate()
   }
 
+  private partSource(channel: number) {
+    const s = this.project.sequence
+    const track = s.rollTrack(channel)
+    if (!track) return
+    const parts = generatorParts(s.generator(track), s.length)
+    return parts && { track, parts }
+  }
+
   private cancel = () => this.job?.abort()
   private saveMidi(channel: number) {
     try {
-      const { name, blob } = exportMidi(this.project, channel, this.controllers)
-      this.save(blob, name)
+      const { project, destination } = this
+      const { sequence } = project
+      if (destination === 'file') {
+        const { name, blob } = exportMidi(project, channel, this.controllers)
+        this.save(blob, name)
+        this.notice = 'Exported ' + name + '.'
+      } else {
+        const source = destination === 'notes' ? undefined : this.partSource(channel)
+        if (destination !== 'notes' && !source) throw Error('Choose a track with separate parts.')
+        if (destination === 'file-parts' && source) {
+          const bytes = partsBytes(source.parts, sequence.length, sequence.tempo, channel)
+          const name = fileName(channelTitle(project, channel) + ' - parts', 'mid')
+          this.save(new Blob([bytes], { type: 'audio/midi' }), name)
+          this.notice = 'Exported ' + name + '.'
+        } else {
+          const part = destination.startsWith('part-') ? Number(destination.slice(5)) : undefined
+          const added = project.printMidi(channel, source?.track, part)
+          this.notice =
+            'Created muted MIDI ' + (added.length === 1 ? 'track ' : 'tracks ') + added.join(', ') + '.'
+        }
+      }
       this.failed = false
-      this.notice = 'Exported ' + name + '.'
     } catch (error) {
       this.failed = true
       this.notice = (error as Error).message
@@ -335,6 +366,23 @@ export class MusicExport extends LitElement {
   protected override render() {
     const { project, track, job, midi } = this
     const { bar, song, start, bars } = this.span()
+    const parts = midi && this.partSource(midi)?.parts
+    const targets = [
+      { id: 'file', label: 'MIDI file' },
+      ...(parts ? [{ id: 'file-parts', label: 'MIDI file with separate parts' }] : []),
+      { id: 'notes', label: 'Muted track after MIDI effects' },
+      ...(parts
+        ? [
+            { id: 'parts', label: 'Muted tracks for all parts' },
+            ...parts.flatMap((hits, i) =>
+              hits.length ? [{ id: 'part-' + (i + 1), label: 'Muted track for part ' + (i + 1) }] : [],
+            ),
+          ]
+        : []),
+    ]
+    if (!targets.some(t => t.id === this.destination)) this.destination = 'file'
+    const copy = midi && !this.destination.startsWith('file')
+    const action = copy ? (this.destination === 'parts' ? 'Create tracks' : 'Create track') : 'Export'
     const tracks = [
       { id: 'main', label: 'Main' },
       { id: 'all', label: 'All individual tracks' },
@@ -350,7 +398,18 @@ export class MusicExport extends LitElement {
         )}</label>
         ${
           midi
-            ? nothing
+            ? html`<label>Destination${rowMenu(
+                html,
+                { label: 'MIDI destination' },
+                targets,
+                this.destination,
+                id => {
+                  this.destination = id
+                  this.notice = ''
+                  this.failed = false
+                  this.requestUpdate()
+                },
+              )}</label>`
             : html`${numberField(
                 'Start bar',
                 start + 1,
@@ -389,14 +448,18 @@ export class MusicExport extends LitElement {
       </div>
       ${
         midi
-          ? html`<div class="checks">${checkField(
-              'Include MIDI expression and controllers',
-              this.controllers,
-              value => {
-                this.controllers = value
-                this.requestUpdate()
-              },
-            )}</div>`
+          ? copy
+            ? html`<p>Assign an instrument and unmute the copy to hear it. The source keeps playing.</p>`
+            : this.destination === 'file-parts'
+              ? html`<p>One track per generator part, before channel effects.</p>`
+              : html`<div class="checks">${checkField(
+                  'Include MIDI expression and controllers',
+                  this.controllers,
+                  value => {
+                    this.controllers = value
+                    this.requestUpdate()
+                  },
+                )}</div>`
           : html`<div class="checks">
         ${this.check('Render as loop', 'loop')}
         ${this.check('Normalize', 'normalize')}
@@ -404,11 +467,11 @@ export class MusicExport extends LitElement {
       </div>`
       }
       <div class="row actions">
-        <music-key class="export" label="Export" ${ref(this.action)} ?disabled=${!!job} @click=${this.export}
+        <music-key class="export" label=${action} ${ref(this.action)} ?disabled=${!!job} @click=${this.export}
           @keydown=${(e: KeyboardEvent) => {
             // The Enter that opened this window may still be held down.
             if (e.repeat && e.key === 'Enter') e.preventDefault()
-          }}>Export</music-key>
+          }}>${action}</music-key>
         ${
           job
             ? html`<progress max="1" .value=${this.done} aria-label="Export progress"></progress>

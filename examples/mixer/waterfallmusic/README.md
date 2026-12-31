@@ -75,10 +75,6 @@ Open **Piano Roll** from the desktop or with the piano key in a track's device c
 
 Swing, transpose, velocity and every device still apply to these notes. A track holds up to 4,096 of them and up to 16,384 expression points.
 
-**Print notes** copies the channel after its MIDI effects to a muted, editable MIDI track. The copy keeps the sounding note ends, velocities, bends, pressure and slide. Swing follows the song clock. To hear the copy by itself, mute the source and unmute the copy. Channel-wide controller changes stay on the source. Include them in a MIDI export to move them to another sequencer.
-
-On Barbershop Bay, Forklight, Four Falls, Pebble Pop and Roadbook, **Print parts** makes a muted track for each nonempty part before the generator combines them. The original part numbers stay on the copies. Choose **Print one…** to pick a single part. If there are too few free tracks, the song stays as it was.
-
 ## Export the song or its tracks
 
 **Export WAV** in the bottom toolbar opens the Export window with the keyboard on **Export**.
@@ -158,7 +154,11 @@ For example, send PX 1 and PX 2 to CH 1, then add Pitch at +7 to CH 1. On MIDI 0
 
 To save the notes of a track, open the Export window and choose the MIDI track under **Track**. The format 0 file contains notes and tempo at 480 PPQ. **Include MIDI expression and controllers** adds timed controller changes, pitch wheel and channel pressure, including neutral resets. Clear it for notes alone. The file omits strip setup. MIDI 1.0 uses one wheel and one pressure value per channel.
 
-In the generator editor, **Export .mid** saves the displayed phrase before the channel effects. Jungle Gym includes the complete phrase even when the host bar is shorter. On generators with separate parts, **Export parts .mid** writes a format 1 file with one track per part. Empty parts keep their slots.
+In **Export**, select a MIDI track. Under **Destination**, **Muted track after MIDI effects** copies the channel after its MIDI effects to a muted, editable MIDI track. The copy keeps the sounding note ends, velocities, bends, pressure and slide. Swing follows the song clock. To hear the copy by itself, assign an instrument, mute the source and unmute the copy. Channel-wide controller changes stay on the source. Include them in a MIDI export to move them to another sequencer.
+
+On Barbershop Bay, Forklight, Four Falls, Pebble Pop and Roadbook, **Muted tracks for all parts** makes a muted track for each nonempty part before the generator combines them. The original part numbers stay on the copies. Choose **Muted track for part** and its number to pick a single part. If there are too few free tracks, the song stays as it was.
+
+In the generator editor, **Export .mid** saves the displayed phrase before the channel effects. Jungle Gym includes the complete phrase even when the host bar is shorter. In the Export window, **MIDI file with separate parts** writes a format 1 file with one track per part. Empty parts keep their slots.
 
 ## Route audio
 

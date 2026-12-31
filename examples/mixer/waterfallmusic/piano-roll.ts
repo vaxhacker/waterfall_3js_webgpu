@@ -1,4 +1,3 @@
-import { generatorParts, generators } from '@waterfallmusic/sdk/generators/bank'
 import { channelTitle } from '@waterfallmusic/sdk/channel-title'
 import { rowMenu } from '@waterfallmusic/sdk/choice'
 import { css, html, nothing } from 'lit'
@@ -29,10 +28,8 @@ export class PianoRoll extends SequencePanel {
     ...SequencePanel.properties,
     transport: { attribute: false },
     chord: { state: true },
-    printNotice: { state: true },
   }
   declare transport: MusicTransport
-  declare private printNotice: string | undefined
   declare private chord: ChordName | undefined
   static override styles = css`
     :host{display:grid;grid-template-rows:auto minmax(0,1fr);height:min(64vh,520px);min-height:280px;container-type:inline-size;
@@ -40,15 +37,15 @@ export class PianoRoll extends SequencePanel {
     header{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;padding:6px 10px}
     b{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     label{display:flex;align-items:center;gap:6px}
-    :is(button,select,music-dropdown){min-height:30px;padding:4px 8px;color:inherit;background:#25343c;border:1px solid #465967;
+    :is(select,music-dropdown){min-height:30px;padding:4px 8px;color:inherit;background:#25343c;border:1px solid #465967;
       border-radius:5px;font:inherit;cursor:pointer;--drop-focus:#ffd791}
-    :is(button,select,music-dropdown):hover{border-color:#7ce6cd}
+    :is(select,music-dropdown):hover{border-color:#7ce6cd}
     @container (width < 480px){
       header{padding-inline:8px}
       .key{order:1;flex:1 0 100%}
       .key :is(select,music-dropdown):last-child:not(:first-child){flex:1}
     }
-    @media (pointer:coarse){:is(button,select,music-dropdown){min-height:40px}}
+    @media (pointer:coarse){:is(select,music-dropdown){min-height:40px}}
   `
   constructor() {
     super()
@@ -84,40 +81,7 @@ export class PianoRoll extends SequencePanel {
     const { project } = this.transport
     const n = s.selectedChannel
     const title = channelTitle(project, n) + (!track || track === s.rollTrack(n) ? '' : ' · ' + px(track))
-    const model = track && s.generator(track).active
-    const parts =
-      track && model && generators[model]!.parts ? generatorParts(s.generator(track), s.length) : undefined
-    const print = (source?: number, part?: number) => {
-      try {
-        const added = project.printMidi(n, source, part)
-        this.picked = undefined
-        this.printNotice = 'Muted ' + (added.length === 1 ? 'copy' : 'parts') + ' on ' + added.join(', ')
-      } catch (error) {
-        this.printNotice = error instanceof Error ? error.message : 'Unable to print'
-      }
-    }
     return html`<header><b>${title}</b>
-      <button type="button" title="Copy the channel notes after MIDI effects to a new muted track" @click=${() => print()}>Print notes</button>
-      ${
-        track && parts
-          ? html`<button type="button" title="Copy each nonempty generator part to its own muted MIDI track" @click=${() => print(track)}>Print parts</button>
-      ${rowMenu(
-        html,
-        { label: 'Print one part' },
-        [
-          { id: '', label: 'Print one…' },
-          ...parts.flatMap((line, i) =>
-            line.length ? [{ id: String(i + 1), label: 'Part ' + (i + 1) }] : [],
-          ),
-        ],
-        '',
-        id => {
-          if (id) print(track, Number(id))
-        },
-      )}`
-          : nothing
-      }
-      ${this.printNotice ? html`<span role="status">${this.printNotice}</span>` : nothing}
       <label class="key">Key ${rowMenu(html, { label: 'Key' }, keyRows, key ? String(key.root) : '', id => {
         s.setKey(id ? { root: Number(id), scale: key?.scale ?? 'Major' } : undefined)
       })}
