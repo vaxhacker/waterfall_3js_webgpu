@@ -91,7 +91,7 @@ The adapters restore the dry wire for the three processors that emit a differenc
 
 ## Find out what a device really does
 
-The probes above show that a response changed. The deep test says what the device does. It sends every recording that ships with WaterfallSim, 62 generated sounds and a set of test tones through each device from a fresh start and lists faults in plain words. Reading the recordings needs `ffmpeg`.
+The probes above show that a response changed. The deep test says what the device does. It sends every recording that ships with WaterfallSim, 59 generated sounds and a set of test tones through each device from a fresh start and lists faults in plain words. Reading the recordings needs `ffmpeg`.
 
 ```sh
 npm run audio:deep -- --out .cache/deep-devices
@@ -119,7 +119,7 @@ npm run audio:deep -- --flips --out .cache/flips
 
 ## Take the tour
 
-The tour plays all 166 sounds in one unbroken stream: each one raw, then bent eleven ways. The recordings are drum hits, water, weather, birds, readings, Apollo radio and rooms. Generated sounds that only imitate one of those stay out.
+The tour plays all 179 sounds in one unbroken stream: each one raw, then bent eleven ways. The 120 recordings are drum hits, the sixteen WaterfallMusic takes, water, weather, birds, readings, Apollo radio and rooms. Generated sounds that only imitate one of those stay out.
 
 | Bend | What happens |
 | --- | --- |

@@ -235,6 +235,7 @@ test('the shipped recordings are all found', () => {
   const list = recordings(),
     families = new Set(list.map(r => r.family))
   assert.equal(new Set(list.map(r => r.name)).size, list.length)
+  assert.equal(list.filter(r => r.family === 'take' && r.pcm.length > 3200).length, 16)
   for (const family of ['drum', 'room', 'water', 'field', 'bird', 'voice', 'radio'])
     assert.ok(families.has(family), family)
 })

@@ -132,7 +132,11 @@ if (!isMainThread && workerData?.squirts) {
           worker.on('error', reject)
           worker.on('exit', resolve)
           worker.on('message', result => {
-            if (result.id) done.set(result.id, result)
+            if (result.id) {
+              done.set(result.id, result)
+              // A full run takes a while, so show that it moves.
+              console.error(`${done.size}/${order.length} ${result.id}`)
+            }
             worker.postMessage(queue.shift() ?? null)
           })
         }),

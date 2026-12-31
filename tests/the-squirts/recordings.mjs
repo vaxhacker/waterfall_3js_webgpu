@@ -1,9 +1,10 @@
-// The real sounds: every recording that WaterfallSim ships, about a hundred.
-// Drum hits, rooms, water, weather, birds, readings and Apollo radio. They
+// The real sounds: every recording that WaterfallSim ships, 120 in all. Drums,
+// the sixteen WaterfallMusic takes, rooms, water, weather, birds, readings and
+// Apollo radio. They
 // are read from this checkout, so there is nothing to download.
 // Decoding needs ffmpeg, as the build scripts for these files do.
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { block } from './probes.mjs'
@@ -21,6 +22,17 @@ const hits = [
   ['hat-2', 2.625, 0.21],
 ]
 
+// The WaterfallMusic takes sit in a source file as base64, one per line under
+// a comment with number and name. They are mono, 16 bit, at 32 kHz.
+function takes() {
+  const source = readFileSync(join(root, 'examples/mixer/waterfallmusic/devices/recordings.ts'), 'utf8')
+  return [...source.matchAll(/\/\/ \d+ · (.+)\n\s*'([^']+)'/g)].map(([, name, pcm]) => ({
+    name: `take/${name.toLowerCase().replaceAll(' ', '-')}`,
+    family: 'take',
+    pcm: Buffer.from(pcm, 'base64'),
+  }))
+}
+
 /** Every recording as { name, family, file }, with a fixed cut for the drums.
  * New files in these folders join by themselves. */
 export function recordings() {
@@ -31,6 +43,7 @@ export function recordings() {
     from,
     seconds,
   }))
+  list.push(...takes())
   list.push({ name: 'water/mix', family: 'water', file: 'public/audio/water.wav' })
   // Room responses. On their own they sound like one clap in that room.
   for (const room of ['church', 'forest', 'hall', 'reactor']) {
@@ -62,6 +75,9 @@ export const imitations = new Set([
   'kick',
   'snare',
   'hats',
+  'clap',
+  'toms',
+  'choir',
   'rain',
   'waterfall',
   'thunder',
@@ -73,7 +89,7 @@ export const imitations = new Set([
 
 // Decode to interleaved stereo at the wanted rate. The first 40 s are enough
 // for the long Apollo tapes, and keep memory small.
-function decode({ file, from = 0, seconds = 40 }, rate) {
+function decode({ file, pcm, from = 0, seconds = 40 }, rate) {
   const args = [
     '-nostdin',
     '-v',
@@ -82,8 +98,7 @@ function decode({ file, from = 0, seconds = 40 }, rate) {
     String(from),
     '-t',
     String(seconds),
-    '-i',
-    join(root, file),
+    ...(pcm ? ['-f', 's16le', '-ar', '32000', '-ac', '1', '-i', '-'] : ['-i', join(root, file)]),
     '-ac',
     '2',
     '-ar',
@@ -94,7 +109,7 @@ function decode({ file, from = 0, seconds = 40 }, rate) {
   ]
   let bytes
   try {
-    bytes = execFileSync('ffmpeg', args, { maxBuffer: 2 ** 28 })
+    bytes = execFileSync('ffmpeg', args, { input: pcm, maxBuffer: 2 ** 28 })
   } catch (error) {
     if (error.code === 'ENOENT') throw Error('The recordings need ffmpeg. Install it and try again.')
     throw error
@@ -132,10 +147,10 @@ export function excerpt(entry, { rate, seconds = 1.6, tail = 0.8 }) {
   const l = new Float32Array(whole),
     r = new Float32Array(whole),
     fade = Math.round(0.004 * rate)
-  // Drums keep their attack. Everything else was cut from the middle of
+  // Hits and takes keep their attack. Everything else was cut from the middle of
   // something, so fade it in. Fade before measuring the peak: a loud first
   // moment that fades away must not hold the rest down.
-  const attack = entry.family === 'drum' || entry.family === 'room' ? 1 : fade
+  const attack = at === 0 && ['drum', 'room', 'take'].includes(entry.family) ? 1 : fade
   let peak = 1e-9
   for (let i = 0; i < n; i++) {
     const g = Math.min(1, (i + 1) / attack, (n - i) / fade)
