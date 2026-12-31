@@ -9,8 +9,11 @@ const strides = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512]
  * playhead moves then, on its own layer and without a new layout.
  * @fires ruler-move The hand moved, or let go where it began. Read `dragged`.
  * @fires ruler-seek The time to go to.
- * @cssprop --ruler-height, --ruler-text The size of the ruler and its numbers.
+ * @cssprop --ruler-height, --ruler-row, --ruler-text The size of the ruler, the row of numbers and the numbers.
+ * @cssprop --ruler-font, --ruler-head The typeface of the numbers and the width of the playhead.
+ * @cssprop --ruler-fine The height of the small ticks, as a share of the tall ones.
  * @cssprop --ruler-ink, --ruler-paper The ticks and numbers, and what lies behind them.
+ * @cssprop --ruler-past The part that has been played.
  */
 export class MusicRuler extends LitElement {
   static override shadowRootOptions = { ...LitElement.shadowRootOptions, delegatesFocus: true }
@@ -139,13 +142,15 @@ export class MusicRuler extends LitElement {
       min-width: 0;
       height: var(--ruler-height, 44px);
       --ink: var(--ruler-ink, #16211c);
+      --head: var(--ruler-head, 4px);
+      --row: var(--ruler-row, 12px);
     }
     .ruler {
       position: relative;
       width: 100%;
       height: 100%;
       contain: strict;
-      font: 700 var(--ruler-text, 10px) / 12px ui-monospace, monospace;
+      font: 700 var(--ruler-text, 10px) / var(--row) var(--ruler-font, ui-monospace, monospace);
       color: var(--ink);
     }
     /* Room for the playhead at both ends. */
@@ -155,16 +160,16 @@ export class MusicRuler extends LitElement {
     }
     .ticks {
       position: absolute;
-      inset: 14px 0 0;
+      inset: calc(var(--row) + 2px) 0 0;
       border-bottom: 2px solid var(--ink);
       background:
         repeating-linear-gradient(to right, var(--ink) 0 2px, transparent 2px var(--bar)) bottom / 100% 100% no-repeat,
-        repeating-linear-gradient(to right, var(--ink) 0 1px, transparent 1px var(--fine)) bottom / 100% 40% no-repeat;
+        repeating-linear-gradient(to right, var(--ink) 0 1px, transparent 1px var(--fine)) bottom / 100% var(--ruler-fine, 40%) no-repeat;
     }
     .past {
       position: absolute;
-      inset: 14px 0 0;
-      background: color-mix(in srgb, var(--ink) 30%, transparent);
+      inset: calc(var(--row) + 2px) 0 0;
+      background: var(--ruler-past, color-mix(in srgb, var(--ink) 30%, transparent));
       transform: scaleX(0);
       transform-origin: 0 0;
     }
@@ -182,8 +187,8 @@ export class MusicRuler extends LitElement {
     .head::before {
       content: "";
       position: absolute;
-      inset: 12px auto 0 -2px;
-      width: 4px;
+      inset: var(--row) auto 0 calc(var(--head) / -2);
+      width: var(--head);
       border-radius: 1px;
       background: var(--ink);
       box-shadow: 0 0 0 1px var(--ruler-paper, #b9c6b6);
@@ -210,8 +215,7 @@ export class MusicRuler extends LitElement {
       border: 0;
     }
     .ruler:has(input:focus-visible) .head::before {
-      width: 8px;
-      left: -4px;
+      --head: calc(var(--ruler-head, 4px) * 2);
     }
     @media (forced-colors: active) {
       .ruler:has(input:focus-visible) {

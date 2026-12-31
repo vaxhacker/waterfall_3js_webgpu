@@ -16,13 +16,16 @@ const isSolid = (shape: KeyShape): shape is Solid => Object.hasOwn(solid, shape)
 /** One rubber key of a hardware panel: a shape, a text or both. Put text in
  * the element. A key with only a shape needs a `label`. Listen to `click`.
  * @cssprop --key-width, --key-height, --key-pad Its size.
- * @cssprop --key-shape, --key-text, --key-gap The size of the shape and text, and the room between.
+ * @cssprop --key-shape, --key-line, --key-text, --key-gap The size of the shape, of its lines and of the text, and the room between.
+ * @cssprop --key-font, --key-radius, --key-edge The typeface, the corners and the outline.
  * @cssprop --key-stack `column` puts the shape over the text.
  * @cssprop --key-wrap `normal` lets the text wrap.
  * @cssprop --key-face, --key-ink The cap and what is printed on it.
- * @cssprop --key-on-face, --key-on-ink, --key-on-glow The same while `pressed`.
+ * @cssprop --key-on-face, --key-on-ink, --key-on-glow The same while `pressed`, and the light it throws.
  * @cssprop --key-focus-face, --key-focus-ink The same with the keyboard on it.
+ * @cssprop --key-hover A filter for the key under the mouse.
  * @cssprop --key-lamp The light around a `lit` key.
+ * @cssprop --key-shadow, --key-lit-shadow, --key-on-shadow, --key-down-shadow The depth of the key: at rest, lit, on and under a finger.
  */
 export class MusicKey extends LitElement {
   static override shadowRootOptions = { ...LitElement.shadowRootOptions, delegatesFocus: true }
@@ -75,15 +78,12 @@ export class MusicKey extends LitElement {
       cursor: pointer;
       touch-action: manipulation;
       white-space: var(--key-wrap, nowrap);
-      font: 700 var(--key-text, 12px) / 1.15 system-ui, sans-serif;
+      font: 700 var(--key-text, 12px) / 1.15 var(--key-font, system-ui, sans-serif);
       color: var(--key-ink, #1b2022);
       background: var(--key-face, linear-gradient(#d9dbd7, #a9ada9));
-      border: 1px solid #0d0f10;
-      border-radius: 6px;
-      box-shadow:
-        inset 0 1px #ffffffb8,
-        inset 0 -2px #0000002e,
-        0 2px 3px #000a;
+      border: 1px solid var(--key-edge, #0d0f10);
+      border-radius: var(--key-radius, 6px);
+      box-shadow: var(--key-shadow, inset 0 1px #ffffffb8, inset 0 -2px #0000002e, 0 2px 3px #000a);
     }
     svg {
       flex: none;
@@ -94,30 +94,31 @@ export class MusicKey extends LitElement {
     .line {
       fill: none;
       stroke: currentColor;
-      stroke-width: 2.2;
+      stroke-width: var(--key-line, 2.2);
       stroke-linecap: round;
       stroke-linejoin: round;
     }
     button:hover {
-      filter: brightness(1.1);
+      filter: var(--key-hover, brightness(1.1));
     }
     :host([lit]) button {
-      box-shadow:
+      --light: color-mix(in srgb, var(--key-lamp, #7ce6cd) 75%, transparent);
+      box-shadow: var(
+        --key-lit-shadow,
         inset 0 1px #ffffffd0,
         inset 0 0 12px #ffffff70,
-        0 0 0 1px #0d0f10,
-        0 0 14px 1px color-mix(in srgb, var(--key-lamp, #7ce6cd) 75%, transparent);
+        0 0 0 1px var(--key-edge, #0d0f10),
+        0 0 14px 1px var(--light)
+      );
     }
     button[aria-pressed="true"] {
       color: var(--key-on-ink, #231403);
       background: var(--key-on-face, linear-gradient(#ffdca6, #f5ab53));
-      box-shadow:
-        inset 0 1px 3px #0006,
-        0 0 9px var(--key-on-glow, #ffb65a80);
+      box-shadow: var(--key-on-shadow, inset 0 1px 3px #0006, 0 0 9px var(--key-on-glow, #ffb65a80));
     }
     button:active {
       transform: translateY(1px);
-      box-shadow: inset 0 2px 4px #0009;
+      box-shadow: var(--key-down-shadow, inset 0 2px 4px #0009);
     }
     button:focus-visible {
       color: var(--key-focus-ink, #1b1200);

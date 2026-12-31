@@ -9,9 +9,14 @@ import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
  * @fires knob-input Each new number, while the knob still turns.
  * @fires knob-change The number it came to rest on, once for each edit.
  * @slot A meter or a note under the number.
- * @cssprop --knob-size, --knob-text, --knob-caption-text The size of the dial, the number and the caption.
+ * @cssprop --knob-size, --knob-text, --knob-unit-text, --knob-caption-text The size of the dial, the number, its unit and the caption.
  * @cssprop --knob-layout `stacked` puts the caption over the dial and the number under it.
+ * @cssprop --knob-font, --knob-caption-font The typefaces.
+ * @cssprop --knob-gap The room between the dial and the number.
+ * @cssprop --knob-sweep How far the dial turns, in degrees and without a unit.
+ * @cssprop --knob-ring The width of the ring.
  * @cssprop --knob-glow, --knob-groove, --knob-cap, --knob-mark The lit ring, the dark one, the cap and its line.
+ * @cssprop --knob-mark-size, --knob-cap-edge, --knob-cap-shadow The size of the line, and the outline and depth of the cap.
  * @cssprop --knob-ink, --knob-caption The number and the caption.
  * @cssprop --knob-field, --knob-field-ink The number while it is typed.
  * @cssprop --knob-focus The ring with the keyboard on it.
@@ -129,7 +134,7 @@ export class MusicKnob extends LitElement {
       .filter(Boolean)
       .join(' ')
     const digits = String(Math.trunc(max)).length + (step < 1 ? 2 : 0)
-    return html`<div class="knob" title=${hint} style=${`--from:${low * 270}deg;--to:${high * 270}deg;--at:${share(value) * 270 - 135}deg;--digits:${digits};--shown:${String(value).length};--unit:${unit.length * 0.7}`}>
+    return html`<div class="knob" title=${hint} style=${`--from:${low};--to:${high};--at:${share(value)};--digits:${digits};--shown:${String(value).length};--unit:${unit.length * 0.7}`}>
       <i class="dial"></i>
       <input type="range" aria-label=${label} aria-valuetext=${value + (unit ? ' ' + unit : '')} aria-description=${hint}
         min=${min} max=${max} step=${step} .value=${String(value)}
@@ -193,15 +198,16 @@ export class MusicKnob extends LitElement {
       --glow: var(--knob-glow, #7ce6cd);
       --groove: var(--knob-groove, #0c1113);
       --focus: var(--knob-focus, #ffd791);
-      /* RotaryDrag reads how far the dial turns, in degrees. */
-      --dial-travel: 270;
+      --sweep: var(--knob-sweep, 270);
+      /* RotaryDrag reads this one. */
+      --dial-travel: var(--sweep);
     }
     .knob {
       display: grid;
       position: relative;
       grid-template-columns: var(--size) minmax(0, 1fr);
       grid-template-rows: 1fr auto auto auto 1fr;
-      column-gap: 7px;
+      column-gap: var(--knob-gap, 7px);
       align-items: center;
     }
     .dial,
@@ -217,7 +223,7 @@ export class MusicKnob extends LitElement {
     }
     .caption {
       grid-row: 2;
-      font: 600 var(--knob-caption-text, 11px) / 1.2 system-ui, sans-serif;
+      font: 600 var(--knob-caption-text, 11px) / 1.2 var(--knob-caption-font, system-ui, sans-serif);
       color: var(--knob-caption, #cdd3d6);
       white-space: nowrap;
     }
@@ -233,30 +239,28 @@ export class MusicKnob extends LitElement {
       position: relative;
       border-radius: 50%;
       background: conic-gradient(
-        from 225deg,
-        var(--groove) var(--from),
-        var(--glow) var(--from) var(--to),
-        var(--groove) var(--to) 270deg,
-        transparent 270deg
+        from calc(var(--sweep) * -0.5deg),
+        var(--groove) calc(var(--from) * var(--sweep) * 1deg),
+        var(--glow) calc(var(--from) * var(--sweep) * 1deg) calc(var(--to) * var(--sweep) * 1deg),
+        var(--groove) calc(var(--to) * var(--sweep) * 1deg) calc(var(--sweep) * 1deg),
+        transparent calc(var(--sweep) * 1deg)
       );
     }
     .dial::before,
     .dial::after {
       content: "";
       position: absolute;
-      inset: 11%;
+      inset: var(--knob-ring, 11%);
       border-radius: 50%;
     }
     .dial::before {
       background: var(--knob-cap, linear-gradient(145deg, #7b848a, #23272a 74%));
-      border: 1px solid #0b0d0e;
-      box-shadow:
-        inset 0 1px 1px #ffffff70,
-        0 2px 3px #000b;
+      border: 1px solid var(--knob-cap-edge, #0b0d0e);
+      box-shadow: var(--knob-cap-shadow, inset 0 1px 1px #ffffff70, 0 2px 3px #000b);
     }
     .dial::after {
-      background: linear-gradient(var(--knob-mark, #fff) 0 0) center 3px / 2.5px 32% no-repeat;
-      transform: rotate(var(--at));
+      background: linear-gradient(var(--knob-mark, #fff) 0 0) center 3px / var(--knob-mark-size, 2.5px 32%) no-repeat;
+      transform: rotate(calc((var(--at) - 0.5) * var(--sweep) * 1deg));
     }
     [type="range"] {
       z-index: 1;
@@ -279,12 +283,12 @@ export class MusicKnob extends LitElement {
       align-items: baseline;
       height: 1.15em;
       min-width: calc((var(--digits) + var(--unit)) * 1ch);
-      font: 700 var(--knob-text, 16px) / 1.15 ui-monospace, monospace;
+      font: 700 var(--knob-text, 16px) / 1.15 var(--knob-font, ui-monospace, monospace);
       color: var(--knob-ink, #f7fafc);
     }
     small {
       margin-left: -2px;
-      font-size: 11px;
+      font-size: var(--knob-unit-text, 11px);
       font-weight: 600;
       color: var(--knob-caption, #cdd3d6);
     }

@@ -168,6 +168,11 @@ test('keys, knobs and rulers take their look from their own variables alone', ()
     assert.ok(asked.length > 2)
     assert.deepEqual(asked.filter(name => !name.startsWith(`--${family}-`)), [], file)
   }
+  // The bar keeps its look in one block of variables, so a new one never touches a rule.
+  const css = readFileSync('examples/mixer/waterfallmusic/transport.css', 'utf8')
+  const rules = css.slice(css.indexOf('\n}\n'))
+  assert.deepEqual(rules.match(/#[0-9a-f]{3,8}\b|rgba?\(|gradient\(/g), null)
+  assert.deepEqual([...rules.matchAll(/^ *(?!--)(font-size|width|height|border-radius|background|color|box-shadow|gap|padding): (?!var|none|inherit|0|1px 0|100%|calc)[^;]+/gm)].map(([line]) => line.trim()), [])
 })
 
 test('the ruler numbers beats, bars or groups of bars, and never too many', async t => {

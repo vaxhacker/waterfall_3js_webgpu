@@ -234,6 +234,7 @@ const panel = (cutoff: number, set: (value: number) => void) => html`
 
 Size and color them with CSS variables that start with `--key-`, `--knob-` and
 `--ruler-`. The comment above each class lists them.
+The transport bar keeps its whole look in the first block of `transport.css`.
 
 ## Routing and undo
 
