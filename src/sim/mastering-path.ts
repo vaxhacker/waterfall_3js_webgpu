@@ -1,5 +1,6 @@
 import {
-  doubleRateOutput, doubleRateSection, isLinearPhase, masterKernel, sectionCoefficients, type MasterSection,
+  doubleRateOutput, doubleRateSection, isLinearPhase, masterCorrection, masterKernel, naturalEngine,
+  sectionCoefficients, type MasterSection,
 } from '@waterfallsim/sdk/audio/mastering'
 import { masteringProcessor, masteringSource } from '@waterfallsim/sdk/audio/mastering-worklet'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
@@ -98,8 +99,10 @@ export function masteringLane(
     connect(source, processor)
     return doubled ? decimate(processor, processor) : processor
   }
+  // One short filter completes the phase of the whole cascade.
+  const end = render()
   return {
-    end: render(),
+    end: engine === naturalEngine ? convolve(end, masterCorrection(sections, rate)) : end,
     update() {},
     close() {
       processor?.port.postMessage('close')

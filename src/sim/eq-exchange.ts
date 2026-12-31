@@ -13,7 +13,8 @@ const toggle = ['0', '1']
 // captions so editing a label or translating an editor cannot break a file.
 const globals = new Map<string, Cell>([
   ['Mode', ['Mode', ['Stereo', 'Mid/Side', 'Left/Right']]],
-  ['Engine', ['Engine', ['Classic', 'Minimum', 'Linear STD', 'Linear High', 'Linear Max', 'Matched']]],
+  ['Engine', ['Engine', ['Classic', 'Minimum', 'Linear STD', 'Linear High', 'Linear Max',
+    'Matched', 'Linear STD Matched', 'Linear High Matched', 'Linear Max Matched', 'Natural']]],
   ['Oversample', ['Oversample', toggle]],
   ['Bypass', ['Bypass', toggle]],
   ['Mix %', ['Mix']],
@@ -27,8 +28,10 @@ const globals = new Map<string, Cell>([
 
 // A cut's slope distinguishes filters of the same type. Derive it from
 // the number of second-order stages, keeping the numeric codes internal.
+const steep = (stages: number) => stages === 1 ? '' : ' ' + 12 * stages + ' dB/oct'
 const shapes = filterChoices.map(([, type, stages]) => ({
-  peaking: 'Bell', lowshelf: 'Low shelf', highshelf: 'High shelf', notch: 'Notch', bandpass: 'Band-pass',
+  peaking: 'Bell' + steep(stages), lowshelf: 'Low shelf' + steep(stages), highshelf: 'High shelf' + steep(stages),
+  notch: 'Notch', bandpass: 'Band-pass',
   highpass: 'Low cut ' + 12 * stages + ' dB/oct', lowpass: 'High cut ' + 12 * stages + ' dB/oct',
 })[type])
 

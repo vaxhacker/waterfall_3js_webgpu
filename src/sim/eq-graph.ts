@@ -9,9 +9,10 @@ type Bank = Plan['common']
 // Identical shapes keep their history on every knob movement. Topology
 // changes get a separate, short crossfade rather than a live type switch.
 function sameBank(a: Bank, b: Bank, fixed: boolean) {
-  return a.length === b.length && a.every(({ type, hz, q, gain }, i) => {
+  return a.length === b.length && a.every(({ type, hz, q, gain, analog }, i) => {
     const next = b[i]!
-    return type === next.type && (!fixed || (hz === next.hz && q === next.q && gain === next.gain))
+    return type === next.type && (!fixed || (hz === next.hz && q === next.q && gain === next.gain &&
+      (analog === next.analog || !!analog?.every((v, k) => v === next.analog?.[k]))))
   })
 }
 

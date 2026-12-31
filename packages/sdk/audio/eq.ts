@@ -19,6 +19,7 @@ export {
   eqPoints,
   eqPresets,
   filterChoices,
+  slopeQ,
   hasGain,
   hasQ,
   outputEQAdvice,

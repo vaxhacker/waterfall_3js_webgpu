@@ -1,5 +1,5 @@
 import { dbAmplitude, eqResponseDb } from '@waterfallsim/sdk/audio/decibels'
-import { masterResponse } from '@waterfallsim/sdk/audio/mastering'
+import { canOversample, masterResponse, type Analog } from '@waterfallsim/sdk/audio/mastering'
 export { createEqualizer, type EQScope } from '@waterfallsim/sdk/audio/eq/graph'
 export { eqRecipes, eqPresets } from '@waterfallsim/sdk/audio/eq/presets'
 
@@ -20,7 +20,29 @@ export const filterChoices = [
   ['High cut · 48 dB/oct', 'lowpass', 4],
   ['Low cut · 24 dB/oct', 'highpass', 2],
   ['High cut · 24 dB/oct', 'lowpass', 2],
+  // The last column counts 12 dB per octave. Append only: songs save the index.
+  ['Low cut · 6 dB/oct', 'highpass', .5],
+  ['High cut · 6 dB/oct', 'lowpass', .5],
+  ['Low cut · 18 dB/oct', 'highpass', 1.5],
+  ['High cut · 18 dB/oct', 'lowpass', 1.5],
+  ['Low cut · 36 dB/oct', 'highpass', 3],
+  ['High cut · 36 dB/oct', 'lowpass', 3],
+  ['Low cut · 72 dB/oct', 'highpass', 6],
+  ['High cut · 72 dB/oct', 'lowpass', 6],
+  ['Low cut · 96 dB/oct', 'highpass', 8],
+  ['High cut · 96 dB/oct', 'lowpass', 8],
+  ['Bell · 24 dB/oct', 'peaking', 2],
+  ['Bell · 48 dB/oct', 'peaking', 4],
+  ['Bell · 96 dB/oct', 'peaking', 8],
+  ['Low shelf · 6 dB/oct', 'lowshelf', .5],
+  ['High shelf · 6 dB/oct', 'highshelf', .5],
+  ['Low shelf · 24 dB/oct', 'lowshelf', 2],
+  ['High shelf · 24 dB/oct', 'highshelf', 2],
+  ['Low shelf · 48 dB/oct', 'lowshelf', 4],
+  ['High shelf · 48 dB/oct', 'highshelf', 4],
 ] as const
+// The first 11 shapes predate the slopes. They keep their Classic filters.
+const firstSlope = 11
 
 export const bands = [
   { id: 'A', name: 'Bass', type: 'lowshelf', hz: 110 },
@@ -50,6 +72,14 @@ export const eqKey = <B extends EQBus>(bus: B, field: EQField): Key<B> => `${bus
 export const bandID = (lane: EQLane, id: Band['id']) => `${lane ? 'Side' : ''}${id}` as const
 export const hasGain = (type: Filter) => type === 'peaking' || type.endsWith('shelf')
 export const hasQ = (type: Filter) => !type.endsWith('shelf')
+/** How a shape uses its Q dial: not at all, around the flat corner, or freely. */
+export function slopeQ(shape: number, mastering: boolean): 'fixed' | 'limited' | 'full' {
+  const [, type, passes] = filterChoices[shape]!
+  if (hasGain(type)) return type === 'peaking' ? 'full' : passes === 1 && mastering ? 'limited' : 'fixed'
+  if (type === 'notch' || type === 'bandpass' || passes === 4) return 'full'
+  if (passes === 1) return mastering ? 'fixed' : 'full'
+  return passes < 1 ? 'fixed' : 'limited'
+}
 
 function schema<B extends EQBus>(bus: B) {
   const label = bus === 'chain' ? 'Input EQ' : 'Output EQ'
@@ -139,8 +169,8 @@ function schema<B extends EQBus>(bus: B) {
     }
   }
   if (bus === 'audio') {
-    add('Engine', 0, ['EQ engine', 0, 5, 1, ''],
-      '0 Classic, 1 TIDEGLASS minimum phase, 2–4 linear phase at standard, high or maximum resolution, 5 minimum phase matched to analog curves near the top. Longer filters delay live notes.')
+    add('Engine', 0, ['EQ engine', 0, 9, 1, ''],
+      '0 Classic, 1 TIDEGLASS minimum phase, 2–4 linear phase at standard, high or maximum resolution, 5 minimum phase matched to analog curves near the top, 6–8 the same curves in linear phase, 9 natural phase. Longer filters delay live notes.')
     add('Oversample', 0, ['Oversampling', 0, 1, 1, ''],
       'Design TIDEGLASS filters at twice the mix rate. The output device and recording rate stay the same.')
   }
@@ -153,15 +183,17 @@ export const {
   advice: outputEQAdvice,
 } = schema('audio')
 
-type Section = { type: Filter; hz: number; gain: number; q: number }
-export type TonePoint = Section & { label: string; active?: boolean; passes?: number }
+type Section = { type: Filter; hz: number; gain: number; q: number; analog?: Analog }
+export type TonePoint = Section & { label: string; active?: boolean; passes?: number; shape?: number }
 export function eqPoints<B extends EQBus>(bus: B, s: Tuning<B>, lane: EQLane): TonePoint[] {
   const value = (field: EQField) => s[eqKey(bus, field)]
   return bands.map(({ id, name }) => {
     const key = bandID(lane, id)
-    const [, type, passes] = filterChoices[Math.round(value(`${key}Type`))]!
+    const shape = Math.round(value(`${key}Type`))
+    const [, type, passes] = filterChoices[shape]!
     return {
       label: name,
+      shape,
       type,
       passes,
       hz: value(`${key}Hz`),
@@ -175,11 +207,66 @@ export function eqPoints<B extends EQBus>(bus: B, s: Tuning<B>, lane: EQLane): T
 // Cascade the four pole pairs of an eighth-order Butterworth cut. Move the
 // last pair with Q so the corner gain matches the 12 dB/oct version.
 const poles = [1, 3, 5, 7].map((k) => 0.5 / Math.cos((k * Math.PI) / 16))
-function stages(points: readonly TonePoint[], scale: number, adaptive: boolean, mastering: boolean) {
+const flatCorner = (order: number, k: number) => 2 * Math.sin(Math.PI * (2 * k + 1) / (2 * order))
+
+/** Split a slope into first and second-order analog sections. Shelves and
+ * bells share one power curve, (G² + G W²ᴺ) / (1 + G W²ᴺ), which passes half
+ * the gain at the corner for every order N. */
+function slope(type: Filter, passes: number, hz: number, gain: number, q: number): Section[] {
+  const section = (analog: Analog, at = hz): Section => ({ type, hz: at, gain, q, analog })
+  if (type === 'highpass' || type === 'lowpass') {
+    const order = 2 * passes, pairs = Math.floor(order / 2)
+    const width = Math.min(1.41, Math.max(.35, q))
+    const result: Section[] = Array.from({ length: pairs }, (_, k) =>
+      // The first pair is the sharpest. Q moves it around the flat corner.
+      ({ type, hz, gain: 0, q: (k ? 1 : width) / flatCorner(order, k) }))
+    if (order % 2) result.push(section(type === 'highpass' ? [0, 1, 0, 0, 1, 1] : [0, 0, 1, 0, 1, 1]))
+    return result
+  }
+  const amplitude = 10 ** (gain / 20)
+  if (type !== 'peaking') {
+    const order = 2 * passes, up = amplitude ** (1 / (2 * order)), down = 1 / up
+    const low = type === 'lowshelf'
+    if (order === 1) return [section(low ? [0, 1, up, 0, 1, down] : [0, up, 1, 0, down, 1])]
+    return Array.from({ length: order / 2 }, (_, k) => {
+      const t = flatCorner(order, k)
+      return section(low ? [1, t * up, up * up, 1, t * down, down * down]
+        : [up * up, t * up, 1, down * down, t * down, 1])
+    })
+  }
+  // A bell is the low shelf with W = Q (s + 1/s). Each root pair becomes two,
+  // one on either side of the center.
+  const order = passes, up = amplitude ** (1 / (2 * order))
+  function roots(size: number, t: number) {
+    const x = -size * t / 2, y = size * Math.sqrt(1 - t * t / 4)
+    // s = (r ± √(r² - 4Q²)) / 2Q for the complex root r = x + iy.
+    const re = x * x - y * y - 4 * q * q, im = 2 * x * y, radius = Math.hypot(re, im)
+    const u = Math.sqrt((radius + re) / 2), v = Math.sign(im) * Math.sqrt((radius - re) / 2)
+    return [1, -1].map(sign => {
+      const a = (x + sign * u) / (2 * q), b = (y + sign * v) / (2 * q)
+      return { damping: -2 * a, power: a * a + b * b }
+    }).sort((a, b) => a.power - b.power)
+  }
+  return Array.from({ length: order / 2 }, (_, k) => {
+    const t = flatCorner(order, k)
+    const zeros = roots(up, t), poles = roots(1 / up, t)
+    return poles.map((pole, i) => {
+      // Place each section at its own pole, where the filters are fitted.
+      const zero = zeros[i]!, w = Math.sqrt(pole.power)
+      return section([1, zero.damping / w, zero.power / pole.power, 1, pole.damping / w, 1], hz * w)
+    })
+  }).flat()
+}
+
+function stages(points: readonly TonePoint[], scale: number, adaptive: boolean, mastering: boolean, sloped: boolean) {
   const result: Section[] = []
-  for (const { active, type, hz, gain, q, passes } of points) {
+  for (const { active, type, hz, gain, q, passes, shape = 0 } of points) {
     const db = gain * scale
     if (active === false || (hasGain(type) && !db)) continue
+    if (shape >= firstSlope) {
+      result.push(...slope(type, passes!, hz, db, adaptive && type === 'peaking' ? q * 2 ** (Math.abs(db) / 18) : q))
+      continue
+    }
     if (passes === 2) {
       // Two second-order sections give a fourth-order Butterworth cut at
       // Q = 1. Scale the second pole pair to vary resonance at the corner.
@@ -191,6 +278,8 @@ function stages(points: readonly TonePoint[], scale: number, adaptive: boolean, 
     } else {
       const width = mastering && type.endsWith('shelf') ? Math.min(1.41, Math.max(.35, q))
         : mastering && (type === 'highpass' || type === 'lowpass') ? Math.SQRT1_2
+        // Classic shelves have one width. Say so when they share a sloped path.
+        : sloped && type.endsWith('shelf') ? Math.SQRT1_2
         : adaptive && type === 'peaking' ? q * 2 ** (Math.abs(db) / 18) : q
       result.push({ type, hz, gain: hasGain(type) ? db : 0, q: width })
     }
@@ -210,8 +299,13 @@ function audition({ type, hz, q }: TonePoint): Section {
 // are applied before decoding. The parallel dry signal always stays stereo.
 export function eqPlan<B extends EQBus>(bus: B, s: Tuning<B>, solo?: EQSolo) {
   const value = (key: EQField) => s[eqKey(bus, key)]
-  const engine = bus === 'audio' ? Math.round(value('Engine') || 0) : 0
-  const oversample = engine > 0 && value('Oversample') >= .5
+  const chosen = bus === 'audio' ? Math.round(value('Engine') || 0) : 0
+  const oversample = canOversample(chosen) && value('Oversample') >= .5
+  // Web Audio's own filters have no odd or steep slopes. Classic borrows the
+  // minimum-phase path for them, with every other band's curve unchanged.
+  const sloped = !chosen && ([0, 1] as const).some(i => (!i || value('Mode') >= .5) &&
+    eqPoints(bus, s, i).some(point => point.active && point.shape! >= firstSlope))
+  const engine = sloped ? 1 : chosen
   const mode = Math.round(value('Mode'))
   const mix = value('Bypass') >= 0.5 ? 0 : value('Mix') / 100
   const trim = dbAmplitude(value('Trim'))
@@ -236,7 +330,7 @@ export function eqPlan<B extends EQBus>(bus: B, s: Tuning<B>, solo?: EQSolo) {
         ? [monitor?.hunt
           ? { type: 'bandpass' as const, hz: points[isolate]!.hz, q: 14, gain: 0 }
           : audition(points[isolate]!)]
-        : stages(subset, value('Scale') / 100, value('Adaptive') >= 0.5, engine > 0)
+        : stages(subset, value('Scale') / 100, value('Adaptive') >= 0.5, chosen > 0, sloped)
     const level = !active ? 0 : i && isolate === undefined ? width : 1
     return { filters, level }
   }

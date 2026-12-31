@@ -13,7 +13,7 @@ const { outputFiles } = await build({
       export { combineRoutes, detectorValue } from './src/sim/route-value'
       export { modulate } from './src/sim/modulation'
       export { shifted } from './src/controls/control-frame'
-      export { eqPlan, eqCurve, eqRecipes, outputEQDefaults } from './src/sim/equalizer'
+      export { eqPlan, eqCurve, eqRecipes, filterChoices, hasGain, inputEQDefaults, outputEQDefaults, slopeQ } from './src/sim/equalizer'
       export { writeEQCurve, readEQCurve } from './src/sim/eq-exchange'
       export { channelIds, deviceKeys, eqFields, insertOwners, insertPatch, localPatch } from './src/sim/insert-design'
       export { equalizerAddress } from './src/ui/eq-address'
@@ -80,7 +80,7 @@ test('Tideglass preserves the order of surviving 1.19 settings and controls, inc
   for (const key of mastering) {
     assert.equal(m.defaults[key], 0, key)
     assert.equal(m.laterDefaults[key], 0, key)
-    assert.deepEqual(m.controls[key].slice(1, 4), [0, key.endsWith('Engine') ? 5 : 1, 1], key)
+    assert.deepEqual(m.controls[key].slice(1, 4), [0, key.endsWith('Engine') ? 9 : 1, 1], key)
   }
   for (const id of m.channelIds) {
     const book = m.equalizerAddress('audio', id)
@@ -216,7 +216,7 @@ test('files, patches and share links preserve independent engines, both lanes an
     const book = m.equalizerAddress('audio', 'TapeB')
     assert.deepEqual(book.snapshot(restored).data, recipes['Tideglass · Hollow rock'])
   }
-  for (const [key, bad] of [['audioEqEngine', 6], ['audioFxTapeAEqOversample', 2], ['audioMixFallsBass', 25]]) {
+  for (const [key, bad] of [['audioEqEngine', 10], ['audioFxTapeAEqOversample', 2], ['audioMixFallsBass', 25]]) {
     assert.throws(() => m.validateSettings({ ...current, [key]: bad }), key)
   }
   for (const outside of [{ min: -24.01 }, { max: 24.01 }]) {
@@ -320,5 +320,81 @@ test('every cut slope reaches its designed corner and respects stored Q across s
     assert.ok(Math.abs(knee - expected) < 1e-6, type + ' knee ' + knee)
     assert.ok(Math.abs(measured - target) < 1e-6, type + ' stop ' + measured)
     assert.equal(scene.audioEqCQ, q)
+  }
+})
+
+// Every slope against its power curve on paper. x is the frequency over the corner.
+const slopes = m.filterChoices.map((choice, shape) => ({ shape, label: choice[0], type: choice[1], passes: choice[2] })).slice(11)
+function slopeDb({ type, passes }, x, q, gain) {
+  if (type.endsWith('pass')) return -10 * Math.log10(1 + (type === 'lowpass' ? x : 1 / x) ** (4 * passes))
+  const order = type === 'peaking' ? passes : 2 * passes, G = 10 ** (gain / 20)
+  const w = Math.abs(type === 'peaking' ? q * (x - 1 / x) : type === 'lowshelf' ? x : 1 / x) ** (2 * order)
+  return w === Infinity ? 0 : 10 * Math.log10((G * G + G * w) / (1 + G * w))
+}
+const slopeScene = (engine, { shape }, hz, gain, q) => ({ ...m.outputEQDefaults,
+  audioEqEngine: engine, audioEqCType: shape, audioEqCHz: hz, audioEqCGain: gain, audioEqCQ: q })
+const spread = Array.from({ length: 80 }, (_, i) => 20 * 1000 ** (i / 79))
+
+test('songs save the index of a filter shape, so the first 11 never move', () => {
+  assert.deepEqual(m.filterChoices.slice(0, 11).map(([, type, passes]) => [type, passes]), [
+    ['peaking', 1], ['lowshelf', 1], ['highshelf', 1], ['notch', 1], ['bandpass', 1], ['highpass', 1], ['lowpass', 1],
+    ['highpass', 4], ['lowpass', 4], ['highpass', 2], ['lowpass', 2],
+  ])
+  assert.equal(new Set(m.filterChoices.map(([label]) => label)).size, m.filterChoices.length)
+  assert.equal(m.controls.audioEqCType[2], m.filterChoices.length - 1)
+})
+
+test('every new slope follows its curve on the engines that match analog filters', () => {
+  for (const [engine, limit] of [[5, 1.1], [9, .8]]) for (const choice of slopes) {
+    for (const hz of [60, 1000, 9000]) for (const gain of m.hasGain(choice.type) ? [-18, 9] : [0]) {
+      for (const q of choice.type === 'peaking' ? [Math.SQRT1_2, 3] : [1]) {
+        const curve = m.eqCurve('audio', slopeScene(engine, choice, hz, gain, q), spread, 48000)
+        curve.forEach((v, i) => {
+          const target = slopeDb(choice, spread[i] / hz, q, gain)
+          if (target > -50) assert.ok(Math.abs(v - target) < limit, [engine, choice.label, hz, gain, q, spread[i], v, target].join(' '))
+        })
+      }
+    }
+  }
+})
+
+test('a sharp steep cut near the top is the boost turned over', () => {
+  const bells = slopes.filter(({ type }) => type === 'peaking')
+  for (const choice of bells) for (const hz of [12000, 16000]) for (const q of [3, 10]) {
+    const [cut, boost] = [-24, 24].map(gain => m.eqCurve('audio', slopeScene(5, choice, hz, gain, q), spread, 48000))
+    cut.forEach((v, i) => assert.ok(Math.abs(v - slopeDb(choice, spread[i] / hz, q, -24)) < 1.5, [choice.label, hz, q, spread[i], v].join(' ')))
+    boost.forEach((v, i) => assert.ok(Math.abs(v - slopeDb(choice, spread[i] / hz, q, 24)) < 1.5, [choice.label, hz, q, spread[i], v].join(' ')))
+  }
+})
+
+test('Classic borrows the minimum-phase path only while a new slope is playing', () => {
+  const steep = slopes.find(({ label }) => label === 'Low cut · 96 dB/oct')
+  const scene = slopeScene(0, steep, 200, 0, 1)
+  assert.equal(m.eqPlan('audio', scene).engine, 1)
+  assert.equal(m.eqPlan('audio', scene).oversample, false)
+  assert.equal(m.eqPlan('audio', { ...scene, audioEqCOn: 0 }).engine, 0)
+  // The second curve is only stored in stereo mode.
+  const stored = { ...m.outputEQDefaults, audioEqSideCType: steep.shape }
+  assert.equal(m.eqPlan('audio', { ...stored, audioEqMode: 0 }).engine, 0)
+  assert.equal(m.eqPlan('audio', { ...stored, audioEqMode: 1 }).engine, 1)
+  for (let shape = 0; shape < 11; shape++) assert.equal(m.eqPlan('audio', slopeScene(0, { shape }, 200, 6, 1)).engine, 0)
+  assert.equal(m.eqPlan('chain', { ...m.inputEQDefaults, chainEqCType: steep.shape }).engine, 1)
+  // The other bands keep the curve that Classic gave them.
+  const others = { audioEqAType: 1, audioEqAHz: 300, audioEqAGain: 9, audioEqAQ: 1.3, audioEqDType: 0, audioEqDHz: 2500, audioEqDGain: -7, audioEqDQ: 2 }
+  const alone = m.eqCurve('audio', { ...m.outputEQDefaults, ...others }, spread, 48000)
+  const cut = m.eqCurve('audio', scene, spread, 48000), both = m.eqCurve('audio', { ...scene, ...others }, spread, 48000)
+  both.forEach((v, i) => {
+    // The plot stops at -120 dB.
+    if (cut[i] > -90) assert.ok(Math.abs(v - alone[i] - cut[i]) < 1e-6, [spread[i], v, alone[i], cut[i]].join(' '))
+  })
+})
+
+test('new slopes keep whole curves when copied and hide dials that do nothing', () => {
+  for (const choice of slopes) {
+    const scene = slopeScene(9, choice, 700, m.hasGain(choice.type) ? 5 : 0, 1.2)
+    assert.equal(m.readEQCurve(m.writeEQCurve(scene)).audioEqCType, choice.shape, choice.label)
+    if (m.slopeQ(choice.shape, true) !== 'fixed') continue
+    const [narrow, wide] = [.4, 1.4].map(audioEqCQ => m.eqCurve('audio', { ...scene, audioEqEngine: 5, audioEqCQ }, spread, 48000))
+    assert.deepEqual(narrow, wide, choice.label)
   }
 })

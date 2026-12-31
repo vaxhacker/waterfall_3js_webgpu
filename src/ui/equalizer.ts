@@ -15,7 +15,7 @@ import {
   eqPoints,
   filterChoices,
   hasGain,
-  hasQ,
+  slopeQ,
   outputEQDefaults,
   type EQBus,
   type EQField,
@@ -52,11 +52,13 @@ const modeHelp = [
 // The filter picker and dials describe the authored shape. The readout
 // beside the live channel must follow the filter actually on the graph.
 function filterDetails(shape: number, mastering: boolean) {
-  const [label, type, passes] = filterChoices[shape]!
-  const gain = hasGain(type)
-  const limitedQ = (mastering && type.endsWith('shelf')) || passes === 2
-  const fixedQ = mastering && passes === 1 && (type === 'highpass' || type === 'lowpass')
-  return { label, gain, limitedQ, fixedQ, q: !fixedQ && (hasQ(type) || limitedQ) }
+  const [label, type] = filterChoices[shape]!
+  const width = slopeQ(shape, mastering)
+  return {
+    label, gain: hasGain(type), limitedQ: width === 'limited', q: width !== 'fixed',
+    // A Classic shelf has always hidden its dial without a note.
+    fixedQ: width === 'fixed' && (mastering || !type.endsWith('shelf')),
+  }
 }
 
 // Draw each miniature with the same coefficients and cascaded poles as the

@@ -8,7 +8,7 @@ const { outputFiles } = await build({
 })
 const {
   doubleRateImpulse, isLinearPhase, masterCoefficients, masterCurve, masterDelay, masterKernel, masterResponse,
-  matchedCoefficients, sectionCoefficients,
+  masterCorrection, matchedCoefficients, sectionCoefficients,
 } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
@@ -260,11 +260,58 @@ test('turning a matched dial moves the curve without a jump', () => {
 })
 
 test('the matched engine adds no delay of its own and leaves the other engines alone', () => {
-  assert.deepEqual([0, 1, 2, 3, 4, 5].map(isLinearPhase), [false, false, true, true, true, false])
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(isLinearPhase),
+    [false, false, true, true, true, false, true, true, true, false])
   assert.equal(masterDelay(48000, 5, false), 0)
   assert.equal(masterDelay(48000, 5, true), masterDelay(48000, 1, true))
   assert.throws(() => masterKernel([bell], rate, 5, false), RangeError)
   for (const point of matchedCases([60, 9000], [.7])) for (const doubled of [false, true])
     for (const engine of [1, 2, 3, 4])
       assert.deepEqual(sectionCoefficients(point, rate, engine, doubled), masterCoefficients(point, doubled ? 2 * rate : rate))
+})
+
+test('linear phase can follow the analog curve with the same lengths', () => {
+  const frequencies = Array.from({ length: 60 }, (_, i) => 200 * 100 ** (i / 59))
+  for (const [engine, older] of [[6, 2], [7, 3], [8, 4]]) for (const oversample of [false, true]) {
+    assert.equal(masterDelay(48000, engine, oversample), masterDelay(48000, older, false))
+    const h = masterKernel([bell], rate, engine, oversample), center = masterDelay(rate, engine, oversample)
+    for (const i of [1, 40, 900]) close(h[center - i], h[center + i], 1e-7)
+  }
+  for (const point of [{ type: 'peaking', hz: 15000, q: Math.SQRT1_2, gain: 24 }, { type: 'highshelf', hz: 9000, q: .7, gain: -12 }]) {
+    const curve = masterCurve([point], 44100, 7, false, frequencies, 1, 0), warped = masterCurve([point], 44100, 3, false, frequencies, 1, 0)
+    const worst = list => Math.max(...list.map((v, i) => Math.abs(v - analogDb(point, frequencies[i]))))
+    assert.ok(worst(curve) < .05, point.type + ' ' + worst(curve))
+    assert.ok(worst(warped) > 1, point.type + ' ' + worst(warped))
+  }
+})
+
+test('natural phase restores the analog level and phase with 32 frames of delay', () => {
+  const bands = [[60, 1, 12], [250, 2, -9], [900, .7, 6], [2500, 4, -12], [6000, 1, 9], [11000, 3, -18], [15000, Math.SQRT1_2, 15], [18500, 2, -12]]
+    .map(([hz, q, gain]) => ({ type: 'peaking', hz, q, gain }))
+  assert.equal(masterDelay(48000, 9, false), 32)
+  assert.equal(masterDelay(48000, 9, true), 32)
+  assert.throws(() => masterKernel([bell], rate, 9, false), RangeError)
+  assert.deepEqual([...masterCorrection([], rate)].filter(Boolean), [1])
+  const taps = masterCorrection(bands, rate)
+  assert.equal(taps.length, 65)
+  let level = 0, turn = 0
+  for (let f = 20; f < 20000; f *= 1.02) {
+    const w = 2 * Math.PI * f / rate
+    let x = 0, y = 0
+    taps.forEach((v, i) => { x += v * Math.cos(w * (i - 32)); y -= v * Math.sin(w * (i - 32)) })
+    const times = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]]
+    const over = (a, b) => { const p = b[0] ** 2 + b[1] ** 2; return [(a[0] * b[0] + a[1] * b[1]) / p, (a[1] * b[0] - a[0] * b[1]) / p] }
+    let error = [x, y]
+    for (const point of bands) {
+      const [b0, b1, b2, , a1, a2] = matchedCoefficients(point, rate)
+      const at = (p, q, r) => [p + q * Math.cos(w) + r * Math.cos(2 * w), -q * Math.sin(w) - r * Math.sin(2 * w)]
+      const a = 10 ** (point.gain / 40), u = f / point.hz
+      error = times(error, over(at(b0, b1, b2), at(1, a1, a2)))
+      error = over(error, over([1 - u * u, u * a / point.q], [1 - u * u, u / a / point.q]))
+    }
+    level = Math.max(level, Math.abs(db(Math.hypot(...error))))
+    turn = Math.max(turn, Math.abs(Math.atan2(error[1], error[0])) * 180 / Math.PI)
+  }
+  assert.ok(level < .1, level + ' dB')
+  assert.ok(turn < .6, turn + ' degrees')
 })
