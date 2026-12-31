@@ -318,8 +318,10 @@ class MusicDock extends LitElement {
   // The bar wraps on a phone and an input notice can appear above it.
   // Reserve the measured height so windows never slide underneath.
   private readonly size = new ResizeObserver(() => {
+    // Windows already leave 10 px below the bar. A phone's home bar needs more.
+    const inset = Math.max(0, (parseFloat(getComputedStyle(this).bottom) || 0) - 10)
     this.dispatchEvent(
-      new CustomEvent('dock-height', { detail: this.offsetHeight, bubbles: true, composed: true }),
+      new CustomEvent('dock-height', { detail: this.offsetHeight + inset, bubbles: true, composed: true }),
     )
   })
   override connectedCallback() {
@@ -342,6 +344,9 @@ class MusicInputStatus extends ClockPanel {
     ...foundation,
     css`
  :host{display:block;width:max-content;max-width:100%}
+ /* A host without the dock gets the notice where 1.28 put it. */
+ :host([alone]){position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);z-index:10}
+ :host([alone]) .source{margin:0 auto 5px}
  button{height:40px;padding-inline:10px;font:600 13px system-ui}
  .source{display:flex;align-items:center;background:#10262bf5;color:#ecfff9;justify-content:space-between;gap:8px;max-width:100%;width:max-content;border:1px solid #80d6c6;border-radius:9px;padding:4px 5px 4px 10px;font:600 12px/1.3 system-ui}
  .source span::before{content:'●';color:#ffbc84;margin-right:6px}
@@ -349,6 +354,20 @@ class MusicInputStatus extends ClockPanel {
  .source button:hover{background:#fff3de}
  `,
   ]
+  private readonly size = new ResizeObserver(() => {
+    this.dispatchEvent(
+      new CustomEvent('input-status-height', { detail: this.offsetHeight, bubbles: true, composed: true }),
+    )
+  })
+  override connectedCallback() {
+    super.connectedCallback()
+    this.toggleAttribute('alone', !this.closest('music-dock'))
+    if (this.hasAttribute('alone')) this.size.observe(this)
+  }
+  override disconnectedCallback() {
+    this.size.disconnect()
+    super.disconnectedCallback()
+  }
   protected paint() {}
   protected override render() {
     const chain = this.transport.project.chain

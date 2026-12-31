@@ -8,7 +8,7 @@ import { installAppearance, type DesktopPictures } from '@waterfallmusic/sdk/app
 import { musicCommands, musicAutomation } from '@waterfallmusic/sdk/automation'
 import { offerPage, type AppCommand } from '@waterfallsim/sdk/automation'
 import { launcherOnly } from '@waterfallsim/studio/ui/events'
-import { omitSimulationSources } from '@waterfallsim/studio/ui/input-routing'
+import { omitParameters, omitSimulationSources } from '@waterfallsim/studio/ui/input-routing'
 import { midiEffectsApp } from '@waterfallmusic/sdk/midi-effects-panel'
 import { samplerApp } from '@waterfallmusic/sdk/sampler'
 import { MusicDocuments, documentsApp } from '@waterfallmusic/sdk/documents'
@@ -45,7 +45,7 @@ import type { MappingEdit } from '@waterfallsim/studio/scene/modulation'
 import type { VoiceId } from '@waterfallsim/studio/scene/voice'
 import { mixerBuses, mixKey, type Bus } from '@waterfallsim/studio/scene/mixer'
 import type { DuetDesktop } from '@waterfallmusic/sdk/desktop'
-import { decodePart } from '@waterfallmusic/sdk/receiver'
+import { decodePart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
 import { MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
 import { createMusicControllers, type MusicMixer } from '@waterfallmusic/sdk/controllers'
@@ -270,7 +270,11 @@ export function createWorkstation(
             () => {
               if (bus) project.removeAudioTrack(bus)
             },
-            { label: project.removedTrack, run: () => project.undoRemoveTrack() },
+            {
+              label: project.removedTrack,
+              problem: project.undoProblem,
+              run: () => project.undoRemoveTrack(),
+            },
           )
         }} .channelNames=${project.audioNames}
         @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
@@ -326,6 +330,18 @@ export function createWorkstation(
   // from another app, but it cannot pull focus out of the current window.
   launcherOnly(shell, scope.signal)
   omitSimulationSources(shell, scope.signal)
+  omitParameters(shell, Object.keys(withoutSceneEffects), scope.signal)
+  // Space plays the song from anywhere. On a disclosure it still opens and
+  // closes it, because the page would otherwise claim the key first.
+  shell.addEventListener(
+    'keydown',
+    e => {
+      const [target] = e.composedPath()
+      if (e.key === ' ' && target instanceof HTMLElement && target.localName === 'summary')
+        e.stopPropagation()
+    },
+    { signal: scope.signal },
+  )
   const listen = <T>(name: string, fn: (value: T) => void) => {
     shell.addEventListener(name, e => fn((e as CustomEvent<T>).detail), { signal: scope.signal })
   }

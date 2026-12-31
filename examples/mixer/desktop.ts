@@ -60,6 +60,10 @@ export class DuetDesktop extends LitElement {
     :host([data-music]) desktop-window:not([floating]) {left:max(8px,(100% - var(--window-width))/2);--window-height:calc(100dvh - var(--music-top, 86px) - var(--dock-height,0px) - 28px)}
     :host([data-music]) desktop-window:not([sized],[floating]) {width:min(var(--desktop-width), 100% - 18px)}
     :host([data-music]) desktop-window {max-height:calc(100dvh - var(--music-top,86px) - var(--dock-height,0px) - 28px)}
+    /* A window keeps the size it was dragged to. Hold that to the free space too. */
+    :host([data-music]:not([data-embedded])) desktop-window[sized] {
+      --window-height:calc(100dvh - var(--music-top,86px) - var(--dock-height,0px) - 28px) !important;
+    }
     /* A generator follows the clock without exposing the mixer behind it. */
     :host([data-music]) nav:has(~ [id^="desktop-generate-"][front]:not([folded])) ~ #desktop-midi {display:none}
     :host([data-embedded]) desktop-window {
@@ -203,9 +207,13 @@ export class DuetDesktop extends LitElement {
 
   constructor() {
     super()
-    this.addEventListener('dock-height', e =>
-      this.style.setProperty('--dock-height', (e as CustomEvent<number>).detail + 'px'),
-    )
+    this.addEventListener('dock-height', e => {
+      const { detail } = e as CustomEvent<number>
+      this.style.setProperty('--dock-height', detail + 'px')
+      // The bar stands 10 px above the edge. Dragged windows stop on top of it.
+      this.style.setProperty('--window-floor', detail + 10 + 'px')
+      window.dispatchEvent(new Event('window-floor'))
+    })
     // A desk that only uses its own sounds must not open a dropped file, or
     // let the browser leave the page to show it.
     const refuse = (event: DragEvent) => {

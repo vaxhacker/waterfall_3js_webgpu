@@ -457,9 +457,12 @@ export class MidiChannelMixer extends SequencePanel {
     const n = this.selected
     const project = this.transport?.project
     const attached = project && this.channels.length ? listeners(project, n).join(' + ') : ''
+    // WaterfallMusic keeps its transport on the desktop. The transport slot
+    // is for SDK hosts that place their own in the mixer.
     return html`<article style=${scenes + `;--falls:url("${falls}")`}>
       <header><strong>WM<span>16</span></strong>
         <slot name="audition"></slot>
+        <slot name="transport"></slot>
         ${
           project
             ? html`<div class="track-controls">${trackControls(
@@ -475,7 +478,11 @@ export class MidiChannelMixer extends SequencePanel {
                     [this.channels.indexOf(id)]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
                 },
                 () => project.removeMidiTrack(n),
-                { label: project.removedTrack, run: () => project.undoRemoveTrack() },
+                {
+                  label: project.removedTrack,
+                  problem: project.undoProblem,
+                  run: () => project.undoRemoveTrack(),
+                },
               )}</div>`
             : nothing
         }

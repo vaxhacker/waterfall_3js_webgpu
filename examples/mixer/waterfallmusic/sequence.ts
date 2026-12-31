@@ -214,12 +214,93 @@ function gcd(a: number, b: number): number {
   return b ? gcd(b, a % b) : a
 }
 
+interface Wiring {
+  routes: TrackRouting[]
+  channels: number[]
+  layers: number[][]
+}
+export type TakenChannel = ReturnType<StepSequence['takeChannel']>
+const alike = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
+/** Connect a returning track link by link. An edit made since it left always
+ * wins. Leave out a link that would now feed back, or whose other end is a new
+ * track in a reused slot. */
+function relink(now: Wiring, taken: TakenChannel, same: (channel: number) => boolean): Wiring {
+  const { channel: n, was, gone } = taken
+  const i = n - 1
+  const known = (channel: number) => channel === n || same(channel)
+  let next = now
+  function attempt(change: (draft: Wiring) => void) {
+    const draft = {
+      routes: next.routes.map(route => ({ ...route })),
+      channels: next.channels.slice(),
+      layers: next.layers.map(list => list.slice()),
+    }
+    change(draft)
+    try {
+      next = { ...draft, routes: validateRouting(draft.routes, draft.channels, draft.layers) }
+    } catch {
+      // This link alone stays open. The next one is tried on its own.
+    }
+  }
+  const own = was.routes[i]!
+  if (own.take)
+    attempt(({ routes }) => {
+      routes[i]!.take = own.take!
+    })
+  if (known(was.channels[i]!))
+    attempt(({ channels }) => {
+      channels[i] = was.channels[i]!
+    })
+  for (const layer of was.layers[i]!)
+    if (known(layer))
+      attempt(({ channels, layers }) => {
+        if (channels[i] !== layer) layers[i]!.push(layer)
+      })
+  if (own.to && known(own.to))
+    attempt(({ routes }) => {
+      routes[i]!.to = own.to!
+    })
+  if (own.feed && known(own.feed.source))
+    attempt(({ routes }) => {
+      routes[i]!.feed = own.feed!
+    })
+  for (const [index, { to, feed }] of was.routes.entries()) {
+    if (index === i || !same(index + 1)) continue
+    const targets = [was.channels[index]!, ...was.layers[index]!]
+    if (targets.includes(n)) {
+      const untouched =
+        now.channels[index] === gone.channels[index] && alike(now.layers[index], gone.layers[index])
+      attempt(({ channels, layers }) => {
+        if (untouched && targets.every(known)) {
+          channels[index] = was.channels[index]!
+          layers[index] = was.layers[index]!.slice()
+        } else if (was.layers[index]!.includes(n) && channels[index] !== n && !layers[index]!.includes(n))
+          layers[index]!.push(n)
+      })
+    }
+    if (to === n && !now.routes[index]!.to)
+      attempt(({ routes }) => {
+        routes[index]!.to = n
+      })
+    if (feed?.source === n && !now.routes[index]!.feed)
+      attempt(({ routes }) => {
+        routes[index]!.feed = feed
+      })
+  }
+  return next
+}
+
 export class StepSequence extends EventTarget {
   // Mixer focus is UI state. Switching channels must not invalidate the MIDI
   // queue, restart a voice, rewrite a saved route or dirty a song.
   // A host can allocate a strip on the first edit from a sequencer or an SDK client.
   // Merely reading a slot (including a meter or preview) never creates a track.
   protected useTrack(_n: number) {}
+  /** Whether the host shows this channel as a track. On its own, a sequence has all of them. */
+  hasTrack(_n: number) {
+    return true
+  }
   private focus = 1
   get selectedChannel() {
     return this.focus
@@ -610,22 +691,9 @@ export class StepSequence extends EventTarget {
     this.revision++
     this.dispatchEvent(new Event('change'))
   }
-  /** Free a numbered slot without ever renumbering its neighbours or replaying a saved route.
-   * The result puts the part back. It leaves any connection made since then alone. */
-  clearChannel(n: number): () => void {
+  /** Free a numbered slot without ever renumbering its neighbours or replaying a saved route. */
+  clearChannel(n: number) {
     const i = address(n)
-    const saved = {
-      name: this.names[i]!,
-      part: this.parts[i]!,
-      output: this.outputs[i]!,
-      bank: this.banks[i]!,
-      rack: this.racks[i]!,
-      source: this.sources[i]!,
-      chain: this.chains[i]!,
-      routes: this.routes,
-      layers: this.layers,
-      channels: this.outputs.map(t => t.channel),
-    }
     const empty = new StepSequence()
     this.names[i] = ''
     this.parts[i] = empty.parts[i]!
@@ -655,71 +723,65 @@ export class StepSequence extends EventTarget {
     })
     this.passes = this.cycle(this.span)
     this.changed()
+  }
+  private wiring(): Wiring {
+    return { routes: this.routes, channels: this.outputs.map(t => t.channel), layers: this.layers }
+  }
+  /** Clear a channel and keep what it held, so prepareChannel can bring it back. */
+  takeChannel(n: number) {
+    const i = address(n)
+    const was = this.wiring()
+    const held = {
+      name: this.names[i]!,
+      part: this.parts[i]!,
+      output: this.outputs[i]!,
+      bank: this.banks[i]!,
+      rack: this.racks[i]!,
+      source: this.sources[i]!,
+      chain: this.chains[i]!,
+      instrument: this.instrumentChannels.has(n),
+    }
+    this.clearChannel(n)
+    return { channel: n, ...held, was, gone: this.wiring() }
+  }
+  /** Check that a taken channel can return, without changing anything. The
+   * result puts it back. `same` tells whether a number still names the track
+   * it named when this one left. */
+  prepareChannel(taken: TakenChannel, same: (channel: number) => boolean = () => true): () => void {
+    const n = taken.channel
+    const i = address(n)
+    const passes = this.cycle(this.span, n, taken.bank.slots.get(taken.bank.playing) ?? silent)
+    const next = relink(this.wiring(), taken, same)
+    // The last routing edit can still be undone, now with this track in place.
+    const previous = this.previousRoutes && relink(this.previousRoutes, taken, same)
     return () => {
-      this.names[i] = saved.name
-      this.parts[i] = saved.part
-      this.banks[i] = saved.bank
-      this.racks[i] = saved.rack
-      this.sources[i] = saved.source
-      this.chains[i] = saved.chain
-      // Try every former connection, then the track alone. An edit made since
-      // the removal could turn a restored connection into a feedback path.
-      const own = saved.routes[i]!
-      const neighbours = this.routes.map((route, index) => {
-        if (index === i) return own
-        const { to, feed } = saved.routes[index]!
-        const next = { ...route }
-        if (to === n && !next.to) next.to = n
-        if (feed?.source === n && !next.feed) next.feed = feed
-        return next
-      })
-      const channels = this.outputs.map((t, index) =>
-        index === i || (saved.channels[index] === n && t.channel === index + 1)
-          ? saved.channels[index]!
-          : t.channel,
-      )
-      const layers = this.layers.map((list, index) =>
-        index === i
-          ? saved.layers[i]!
-          : saved.layers[index]!.includes(n) && !list.includes(n) && channels[index] !== n
-            ? [...list, n]
-            : list,
-      )
-      const alone = <T>(list: readonly T[], mine: T) => list.map((x, index) => (index === i ? mine : x))
-      const present = this.outputs.map(t => t.channel)
-      const { take } = own
-      const candidates = [
-        [neighbours, channels, layers],
-        [alone(this.routes, own), alone(present, saved.output.channel), alone(this.layers, saved.layers[i]!)],
-        [alone(this.routes, take ? { take } : {}), alone(present, n), alone(this.layers, [])],
-      ] as const
-      for (const [routes, targets, sends] of candidates) {
-        let checked: TrackRouting[]
-        try {
-          checked = validateRouting(routes, targets, sends)
-        } catch {
-          continue
-        }
-        this.routes = checked
-        this.layers = sends.slice()
-        this.outputs = this.outputs.map((t, index) => ({
-          ...(index === i ? saved.output : t),
-          channel: targets[index]!,
-        }))
-        break
-      }
-      this.previousRoutes = undefined
+      this.names[i] = taken.name
+      this.parts[i] = taken.part
+      this.banks[i] = taken.bank
+      this.racks[i] = taken.rack
+      this.sources[i] = taken.source
+      this.chains[i] = taken.chain
+      this.outputs = this.outputs.map((t, index) => ({
+        ...(index === i ? taken.output : t),
+        channel: next.channels[index]!,
+      }))
+      this.routes = next.routes
+      this.layers = next.layers
+      this.previousRoutes = previous
+      // Park the send before anyone reads it. Its instrument is connected next.
+      if (taken.instrument) this.instrumentChannels.add(n)
       this.beforeRecall = undefined
       this.delayed = undefined
-      for (const slots of [...this.feedSlots, ...this.sendSlots]) slots.clear()
-      this.passes = this.cycle(this.span)
+      this.passes = passes
       this.changed()
     }
   }
 
-  /** Publish the validated score once, without bringing across transient holds. */
-  replaceFrom(source: StepSequence) {
+  /** Publish the validated score once, without bringing across transient holds.
+   * Name the tracks it edited, so the host can show them. */
+  replaceFrom(source: StepSequence, edited: Iterable<number> = []) {
     if (!(source instanceof StepSequence)) throw TypeError('Expected a step sequence')
+    for (const n of edited) this.useTrack(n)
     this.parts = structuredClone(source.parts)
     this.outputs = structuredClone(source.outputs)
     for (const slots of [...this.feedSlots, ...this.sendSlots]) slots.clear()

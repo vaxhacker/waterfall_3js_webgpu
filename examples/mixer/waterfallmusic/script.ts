@@ -81,6 +81,7 @@ export class MusicScript {
     let tuning: number | undefined
     let changed = false
     let copy: Px24XXL | undefined
+    const edited = new Set<number>()
     let action: (() => void) | undefined
     function schedule(fn: () => void) {
       if (action) throw Error('Choose one transport command per submission')
@@ -89,7 +90,7 @@ export class MusicScript {
     }
     function score(write: boolean) {
       if (write && !copy) {
-        copy = new Px24XXL()
+        copy = new Px24XXL(undefined, n => edited.add(n))
         copy.replaceFrom(project.sequence)
       }
       if (write) changed = true
@@ -283,7 +284,7 @@ export class MusicScript {
       musicPatch(edits)
       extensions.commit()
       project.batch(() => {
-        if (changed && copy) project.sequence.replaceFrom(copy)
+        if (changed && copy) project.sequence.replaceFrom(copy, edited)
         for (const [bus, channel] of inputs) project.receive(bus, channel)
         if (Object.keys(edits).length) project.tune(edits, { updateProgram: false })
         if (tuning !== undefined) project.receiver.tuneA(tuning)
