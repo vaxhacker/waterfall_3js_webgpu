@@ -53,7 +53,7 @@ is the base Q of a blunt bell. To transfer an existing section, pass
 to its processor and schema version. Change the version if a key, unit or
 meaning changes. Keep stock values and the version together in source control.
 
-Import `@waterfallsim/studio/ui/dsp-tuning` to register both Lit elements.
+Import `@waterfallmusic/sdk/dsp-tuning` to register both Lit elements.
 Pass the schema and complete immutable snapshot as properties. The owner
 stores the next snapshot and supplies it on the next render.
 
