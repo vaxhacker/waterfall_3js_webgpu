@@ -12,6 +12,7 @@ import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 interface View {
   place: ChainPlace
   owner: string
+  readonly key: string | undefined
   readonly deviceId?: number
   /** Undefined for a whole chain. */
   uid: string | undefined
@@ -103,7 +104,7 @@ export class DeviceWindows extends EventTarget {
   }
   /** The devices that have a window, by catalog key. */
   get keys() {
-    return [...this.views.values()].flatMap(({ uid }) => uid?.replace(/^\d+:/, '') ?? [])
+    return [...this.views.values()].flatMap(({ key }) => key ?? [])
   }
   /** Is this device, or without one the whole chain, in a window? */
   isOut(place: ChainPlace, uid?: string) {
@@ -168,6 +169,7 @@ export class DeviceWindows extends EventTarget {
     const view: View = {
       place,
       owner: project.trackId(place),
+      key: entry?.key,
       uid,
       chain,
       ...(device?.id && device.id > 0 ? { deviceId: device.id } : {}),

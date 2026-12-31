@@ -49,6 +49,7 @@ export class ChainSize implements ReactiveController {
   /** How far the window had scrolled when a drag split it. */
   private lost = 0
   private readonly observer = new ResizeObserver(() => this.measure())
+  private readonly observed = new Set<HTMLElement>()
 
   constructor(private readonly host: ReactiveControllerHost & HTMLElement) {
     host.addController(this)
@@ -59,11 +60,22 @@ export class ChainSize implements ReactiveController {
     this.host.requestUpdate()
   }
   hostUpdated() {
-    // Observing the same part again changes nothing.
-    for (const { value } of [this.strips, this.bay]) if (value) this.observer.observe(value)
+    if (!this.host.isConnected) return
+    const parts = [this.strips.value, this.bay.value]
+    for (const part of this.observed) {
+      if (parts.includes(part)) continue
+      this.observer.unobserve(part)
+      this.observed.delete(part)
+    }
+    for (const part of parts) {
+      if (!part || this.observed.has(part)) continue
+      this.observer.observe(part)
+      this.observed.add(part)
+    }
   }
   hostDisconnected() {
     this.observer.disconnect()
+    this.observed.clear()
   }
   private measure() {
     const { value: strips } = this.lines.strips

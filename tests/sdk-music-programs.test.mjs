@@ -332,6 +332,58 @@ test('a song that is loaded or swapped back starts without the programs of the l
   assert.deepEqual(now(d), ['Fifth up', false])
 })
 
+test('saving a PX preset keeps the pattern being named when another one launches', async () => {
+  const d = device('px')
+  const { sequence } = d.project
+  const host = { addController(controller) { this.controller = controller }, requestUpdate() {} }
+  const programs = new DevicePrograms(host)
+  sequence.setStep(1, 1, { note: 63, velocity: 90 }, 1)
+  sequence.setStep(1, 1, { note: 71, velocity: 90 }, 2)
+  const first = d.read()
+  await programs.view(d.find()).act('save', {
+    askProgram: async () => { sequence.launch(1, 2); return 'First' },
+  })
+  assert.equal(sequence.playingSlot(1), 2)
+  assert.notEqual(now(d)[0], 'First')
+  d.source().load(d.source().list().find(row => row.name === 'First').id)
+  assert.deepEqual(d.read(), first)
+})
+
+test('a bank that leaves the view stops redrawing the host', () => {
+  const d = device('chain:timing')
+  let draws = 0
+  const host = { addController(controller) { this.controller = controller }, requestUpdate() { draws++ } }
+  const programs = new DevicePrograms(host)
+  host.controller.hostConnected()
+  host.controller.hostUpdate()
+  programs.view(d.find())
+  host.controller.hostUpdated?.()
+  host.controller.hostUpdate()
+  host.controller.hostUpdated?.()
+  draws = 0
+  d.source().save('Gone')
+  host.controller.hostDisconnected()
+  assert.equal(draws, 0)
+})
+
+test('a replacement track never shows the old track’s preset error', async () => {
+  const d = device('chain:pitch')
+  const programs = new DevicePrograms({ addController() {}, requestUpdate() {} })
+  programs.hostConnected()
+  storage.items.set(prefix + 'chain:pitch', '{')
+  await programs.view(d.find()).act('save', { askProgram: async () => 'Lost' })
+  assert.ok(programs.view(d.find()).program.notice)
+  storage.items.clear()
+  d.project.removeMidiTrack(1)
+  d.project.addMidiTrack()
+  const next = device('chain:pitch', d.project)
+  programs.hostUpdate()
+  const view = programs.view(next.find())
+  programs.hostUpdated()
+  programs.hostDisconnected()
+  assert.equal(view.program.notice, undefined)
+})
+
 test('a name that somebody is typing, and a message, do not move on to the next song', async t => {
   const { project, ...d } = device('chain:pitch')
   const transport = new MusicTransport(project)

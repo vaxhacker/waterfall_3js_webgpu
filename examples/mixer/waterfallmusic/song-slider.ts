@@ -274,6 +274,7 @@ export class SongSlider extends LitElement {
     // One bar has no other bars to count, so its beats carry the numbers.
     const single = bars === 1
     const every = single ? 1 : (strides.find(n => bar * n >= 40) ?? Math.ceil(bars))
+    const labelBeat = single ? (strides.find(n => (bar * n) / beats >= 40) ?? Math.ceil(beats)) : 0
     const fine = bar / beats >= 8
     const some = fine ? 1 : (strides.find(n => bar * n >= 8) ?? Math.ceil(bars))
     const tick = (at: number, size: string, text = '') => {
@@ -289,7 +290,11 @@ export class SongSlider extends LitElement {
           fine
             ? Array.from({ length: Math.ceil(beats) - 1 }, (_, j) =>
                 start + j + 1 < length
-                  ? tick(start + j + 1, single ? ' bar' : '', single ? `1.${j + 2}` : '')
+                  ? tick(
+                      start + j + 1,
+                      single ? ' bar' : '',
+                      labelBeat && (j + 1) % labelBeat === 0 ? `1.${j + 2}` : '',
+                    )
                   : nothing,
               )
             : nothing

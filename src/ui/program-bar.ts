@@ -15,6 +15,8 @@ export interface NameRequest {
   readonly placeholder: string
   readonly value?: string
   readonly limit: number
+  /** Another editor can change the action while the form is open. */
+  readonly recheck?: boolean
   /** One word for what keeping this name does, and why it cannot be kept. */
   check(name: string): { action: string; problem?: string | undefined }
 }
@@ -94,6 +96,8 @@ export class ProgramBar extends LitElement {
     this.answer = this.request = undefined
     answer(name)
     void this.updateComplete.then(() => {
+      // A window closing can cancel the name before its picker ever mounts.
+      if (!this.isConnected) return
       const list = this.renderRoot.querySelector<FacePicker>('face-picker')?.renderRoot.querySelector('button')
       if (list) focusWindow(list)
     })
@@ -134,7 +138,12 @@ export class ProgramBar extends LitElement {
     const { action, problem } = request.check(name)
     return html`<form class="unit wide" @submit=${(event: SubmitEvent) => {
         event.preventDefault()
-        if (name && !problem) this.reply(name)
+        if (!name || problem) return
+        if (request.recheck) {
+          const now = request.check(name)
+          if (now.problem || now.action !== action) return this.requestUpdate()
+        }
+        this.reply(name)
       }}>
         <input type="text" aria-label=${request.label} placeholder=${request.placeholder} maxlength=${request.limit}
           autocomplete="off" spellcheck="false" .value=${this.draft}

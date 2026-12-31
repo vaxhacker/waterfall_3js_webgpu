@@ -3,6 +3,7 @@ import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import type { ChannelRename } from '@waterfallsim/studio/ui/channel-controls'
 import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
+import { sampleTogether, VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import '@waterfallsim/studio/ui/channel-controls'
 import { MidiLevels } from '@waterfallmusic/sdk/midi-meter'
 import type { MusicNoteMeter } from '@waterfallmusic/sdk/note-meter'
@@ -61,7 +62,11 @@ export class MusicChannelStrip extends SequencePanel {
   private readonly rotary = new RotaryDrag()
   private levels?: MidiLevels
   private unsubscribe: (() => void) | undefined
-  private timer: number | undefined
+
+  constructor() {
+    super()
+    new VisibleMeter(this, 40, () => !!this.levels, this.meter, undefined, sampleTogether)
+  }
 
   private watch() {
     this.unsubscribe?.()
@@ -72,10 +77,8 @@ export class MusicChannelStrip extends SequencePanel {
   override connectedCallback() {
     super.connectedCallback()
     this.watch()
-    this.timer = window.setInterval(this.meter, 40)
   }
   override disconnectedCallback() {
-    window.clearInterval(this.timer)
     this.unsubscribe?.()
     this.rotary.end()
     super.disconnectedCallback()
@@ -86,7 +89,7 @@ export class MusicChannelStrip extends SequencePanel {
     if (changed.has('project') || changed.has('input')) this.watch()
   }
   private readonly meter = () => {
-    if (!this.levels || !this.offsetWidth) return
+    if (!this.levels) return
     const { transport } = this
     const level = this.levels.read(transport?.playing ? transport.position : undefined)[this.channel - 1]!
     for (const meter of this.renderRoot.querySelectorAll<MusicNoteMeter>('music-note-meter'))

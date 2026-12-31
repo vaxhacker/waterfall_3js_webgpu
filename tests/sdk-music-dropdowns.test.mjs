@@ -74,6 +74,12 @@ test('every list in Music comes from the shared drop-down', () => {
   assert.deepEqual(own, [], 'Use choiceMenu or rowMenu from choice.ts')
 })
 
+test('the large touch targets in MIDI output include the port menu', () => {
+  const styles = readFileSync(resolve(folder, 'midi-mixer.css'), 'utf8')
+  const touch = styles.slice(styles.indexOf('@media (pointer: coarse)'))
+  assert.ok(/\.output music-dropdown\s*\{\s*min-height: 44px/.test(touch))
+})
+
 // A face that uses a missing name draws nothing, and no other test opens them all.
 test('every device and pattern face draws with its first settings', t => {
   const { api, main, draw } = page(t, panels)
@@ -156,6 +162,37 @@ test('blocked rows, an unknown value and a disabled field', async t => {
   await menu.updateComplete
   menu.dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
   assert.equal(menu.shadowRoot.activeElement, field(menu), 'a press on its label reaches the field')
+})
+
+test('disabling the field while the menu is open also disables the choices', async t => {
+  const { api, main, draw } = page(t, registered)
+  const changes = []
+  draw(api.choiceMenu(api.html, { label: 'Wave', choices: ['Sine', 'Saw'] }, 0, value => changes.push(value)))
+  const menu = main.querySelector('music-dropdown')
+  const rows = await openMenu(menu)
+  menu.disabled = true
+  await menu.updateComplete
+  rows[1].click()
+  assert.deepEqual(changes, [])
+  assert.equal(field(menu).getAttribute('aria-expanded'), 'false')
+})
+
+test('a queued observation of a closed menu cannot close the next one', async t => {
+  const { api, main, draw, window } = page(t, registered)
+  const calls = []
+  window.IntersectionObserver = class {
+    constructor(run) { calls.push(run) }
+    observe() {}
+    disconnect() {}
+  }
+  draw(api.choiceMenu(api.html, { label: 'Wave', choices: ['Sine', 'Saw'] }, 0, () => {}))
+  const menu = main.querySelector('music-dropdown')
+  await openMenu(menu)
+  menu.shadowRoot.querySelector('#menu').hidePopover()
+  await openMenu(menu)
+  calls[0]([{ isIntersecting: false }])
+  await menu.updateComplete
+  assert.equal(field(menu).getAttribute('aria-expanded'), 'true')
 })
 
 test('a letter on the closed field opens the list there, and the panel hears nothing of the list', async t => {

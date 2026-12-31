@@ -89,6 +89,8 @@ export class PadDial extends LitElement {
     return picture
   }
   protected override willUpdate(changed: PropertyValues<this>) {
+    // A routing change can block a send while a finger still holds it.
+    if (this.disabled || this.off) this.drag.end()
     this.entered = !!changed.get('off') && !this.off && !!this.renderRoot.querySelector('button:focus')
   }
   /** The button that switched the dial on gives way to the dial, and hands it the focus. */
@@ -109,13 +111,13 @@ export class PadDial extends LitElement {
         ${this.off ? html`<button type="button" ?disabled=${this.disabled} aria-label=${'Enable ' + this.label} @click=${() => emit(this, 'dial-enable', null)}></button>`
         : html`<input aria-label=${this.label} type="range" ?disabled=${this.disabled} min=${this.min} max=${this.max} step=${this.step ?? 1}
           aria-valuetext=${display} .value=${String(this.value)}
-          @wheel=${(e: WheelEvent) => this.drag.wheel(e)}
-          @pointerdown=${(e: PointerEvent) => this.drag.start(e, this.value)}
+          @wheel=${(e: WheelEvent) => !this.disabled && this.drag.wheel(e)}
+          @pointerdown=${(e: PointerEvent) => !this.disabled && this.drag.start(e, this.value)}
           @pointermove=${(e: PointerEvent) => this.drag.move(e)}
           @pointerup=${(e: PointerEvent) => { this.drag.move(e); this.drag.end(e) }}
           @pointercancel=${(e: PointerEvent) => this.drag.end(e)} @lostpointercapture=${(e: PointerEvent) => this.drag.end(e)}
-          @dblclick=${() => emit(this, 'dial-value', this.initial)}
-          @input=${(e: Event) => emit(this, 'dial-value', (e.currentTarget as HTMLInputElement).valueAsNumber)}>`}</div>
+          @dblclick=${() => !this.disabled && emit(this, 'dial-value', this.initial)}
+          @input=${(e: Event) => !this.disabled && emit(this, 'dial-value', (e.currentTarget as HTMLInputElement).valueAsNumber)}>`}</div>
       <output class=${this.warm ? 'warm' : ''}>${reading}</output></label>`
   }
 }
