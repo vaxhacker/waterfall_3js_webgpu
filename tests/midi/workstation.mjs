@@ -78,7 +78,7 @@ export const {
   presetSheet, presetTags, presetWords,
   loopCeiling, loopGrowth, loopKnee, loopLimit, resetSends, returnSendTop, returnState, returnStrips, sendsOf, stripState,
   spareStrips, createInsert, createMixer, checkedMixRouting, checkedReturns, mixerBuses, mixKey, mixTiming, audioNodes, defaults,
-  StepSequence, MusicProject, MusicTransport, MusicDocuments, MidiSampler, Wf33Receiver,
+  StepSequence, MusicProject, MusicTransport, MusicDocuments, SongFiles, MidiSampler, Wf33Receiver,
   createMusicControllers, MidiGates, gateEnvelope, MidiInputs, MidiOutput, MusicScript, midiPan, panGains,
   renderDevices, blendSeam, renderOn, renderParts, catalog, trackDevices, effectCount, addDevice, noteSources, ownSound, ChainLevels, deviceNames, devicesOn, placeExists,
   placeLabel, laneOf, stripOf, stripDevices, addStripDevice, addableDevices, deviceBank,

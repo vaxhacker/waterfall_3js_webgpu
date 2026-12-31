@@ -824,9 +824,20 @@ export class SongFiles extends LitElement {
     // The file chosen last wins, however long the one before takes.
     this.listen()
     const { signal } = this.scope!
+    // Open, Swap back and History can replace a song outside this window.
+    // Even a second swap back to the original song supersedes this read.
+    const { documents } = this
+    const { project } = documents
+    const { scene } = project
+    let replaced = false
+    const watch = () => {
+      if (project.scene !== scene) replaced = true
+    }
+    project.addEventListener('change', watch, { signal })
     // The scene picker stops at 8 MB. A song with a full desk can be larger.
     const text = file.size <= limit ? await file.text().catch(() => undefined) : undefined
-    if (signal.aborted) return
+    project.removeEventListener('change', watch)
+    if (signal.aborted || replaced || documents !== this.documents || project.scene !== scene) return
     this.attempt(() => {
       if (text === undefined) throw TypeError('Not a song')
       this.documents.load(text)
