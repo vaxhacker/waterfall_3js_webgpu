@@ -26,6 +26,7 @@
     "audio:release": "node tests/the-squirts/release.mjs",
     "test:audio-layout": "node tests/audio-layout.mjs",
     "test:titlebar": "node tests/sdk-music-titlebar.mjs",
+    "test:music-chain": "node tests/sdk-music-chain-browser.mjs",
     "test:routing": "node tests/routing-matrix.mjs && node tests/strip-isolation.mjs",
     "test:field-desk": "node tests/field-desk-live.mjs",
     "test:delivery": "node tests/field-delivery.mjs",
