@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { constellation, mixerBuses, songHistory, MusicDocuments, MusicProject, MusicScript, MusicTransport, StepSequence } from './midi/workstation.mjs'
+import { addDevice, constellation, mixerBuses, songHistory, trackDevices, MusicDocuments, MusicProject, MusicScript, MusicTransport, StepSequence } from './midi/workstation.mjs'
 
 // Each step restores the complete song, including its links.
 function desk(t, midi = 0, audio = 0) {
@@ -70,6 +70,25 @@ test('layers come back in their order, with or without a change of main channel'
   assert.equal(docs.save(), before)
   assert.ok(history.redo())
   assert.deepEqual(s.layerChannels(4), [3])
+})
+
+test('Undo of a WF-33 move restores the program it replaced on the first track', t => {
+  const { p, s, docs } = desk(t, 2)
+  const uid = addDevice(p, 1, 'wf33')
+  p.tune({ audioWf33Sound: 2 })
+  const before = docs.save()
+  const history = songHistory(t, docs)
+  addDevice(p, 2, 'wf33')
+  assert.equal(s.channel(1).program, 0)
+  assert.ok(history.undo())
+  assert.equal(docs.save(), before)
+  const remove = () => trackDevices(p, 1).find(d => d.uid === uid).remove()
+  remove()
+  assert.equal(s.channel(1).program, 0)
+  assert.ok(history.undo())
+  assert.equal(s.channel(1).program, 2)
+  remove()
+  assert.equal(s.channel(1).program, 0)
 })
 
 test('the sampler leaves with its track and comes back with it', t => {

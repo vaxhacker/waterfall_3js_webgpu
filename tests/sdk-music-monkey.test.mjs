@@ -38,7 +38,7 @@ test('History restores an EQ after undoing a later track addition', t => {
   const uid = addDevice(p, n, 'strip:EQ')
   const eq = () => trackDevices(p, n).find(d => d.uid === uid)
   const history = songHistory(t, docs)
-  takeOff(p, eq())
+  takeOff(eq())
   history.look()
   p.addMidiTrack()
   assert.ok(history.undo())
