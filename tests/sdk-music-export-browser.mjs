@@ -246,22 +246,28 @@ try {
   })
 
   await check('render as loop', async () => {
-    // A loop must equal the song once it has gone round for a while, tail and all.
+    // A loop must equal the same bar played once, with all that rings after it added to its start.
     const loop = await page.evaluate(async () => {
       const { song, left, peak, apart, rate, seeded } = test
-      const p = song(120, 8)
-      p.tune({ audioMixWf33TapeB: 0 })
+      // Two slow steps make the bar. The longest pattern holds it once, then eleven seconds of rest.
+      const p = song(30, 2), once = song(30, 24)
+      for (const s of [p, once]) {
+        s.sequence.setStep(1, 5, { velocity: 0 })
+        s.sequence.setStep(1, 2, { note: 52, velocity: 90, gate: 60 })
+        s.tune({ audioMixWf33TapeB: 0 })
+      }
       const span = p.sequence.seconds, frames = span * rate
-      const plain = left(await kit.renderSong(p, span))
+      const plain = left(await seeded(() => kit.renderSong(p, span)))
       let faded = 0
       const file = left(await seeded(() => kit.renderSong(p, span, undefined, { wrap: true, faded: () => faded++ })))
-      const long = left(await seeded(() => kit.renderSong(p, span * 10, undefined, {}))).slice(9 * frames)
+      const folded = new Float32Array(frames)
+      for (const [i, x] of left(await seeded(() => kit.renderSong(once, span * 8, undefined, {}))).entries()) folded[i % frames] += x
       const steps = file.map((x, i) => Math.abs(x - file[(i || file.length) - 1]))
       // Twice round without a gap is two bars of the loop.
       return {
         faded, peak: peak(file), step: steps[0], usual: peak(steps.slice(1)),
         ringing: peak(file.slice(0, 40)), before: peak(plain.slice(0, 40)),
-        steady: apart(file, long), alone: apart(plain, long),
+        error: apart(file, folded), alone: apart(plain, folded),
       }
     })
     console.log('  loop', JSON.stringify(loop))
@@ -269,12 +275,12 @@ try {
     assert.ok(loop.peak > 0.02 && loop.ringing > 0.0005, 'the reverb rings into the start')
     assert.ok(loop.before < loop.ringing / 20, 'a plain file starts silent')
     assert.ok(loop.step <= loop.usual, 'no step where the end meets the start')
-    assert.ok(loop.steady < loop.alone / 20, 'the loop sounds like the song going round')
+    assert.ok(loop.error < 1e-4 && loop.alone > loop.error * 50, 'the whole tail is in the loop, once')
   })
 
   await check('individual tracks add up', async () => {
     const tracks = await page.evaluate(async () => {
-      const { song, strips, left, apart, peak, seeded, reseed } = test
+      const { song, strips, tone, left, apart, peak, seeded, reseed } = test
       const p = strips(song(120, 8)), span = p.sequence.seconds * 1.5
       const buses = ['Wf33', 'Grains', 'Bells', 'Drone']
       p.tune({ audioMixWf33Dry: -3, audioMixGrainsPan: 40 })
@@ -283,7 +289,7 @@ try {
         await seeded(() => kit.renderStrips(p, buses, span, { mixed }, (bus, buffer) => { files[bus] = left(buffer); reseed() }))
         const total = new Float32Array(files.Wf33.length)
         for (const file of Object.values(files)) file.forEach((x, i) => { total[i] += x })
-        return { total, peaks: buses.map(bus => peak(files[bus])) }
+        return { files, total, peaks: buses.map(bus => peak(files[bus])) }
       }
       const direct = await sum(false)
       const single = left(await kit.renderSong(p, span, { bus: 'Bells', stage: 'mixer' }))
@@ -291,20 +297,26 @@ try {
       p.replaceSubmix({ Wf33: 'Drone', Grains: 'Drone', Bells: 'Drone' })
       const before = left(await kit.renderSong(p, span, { bus: 'Drone', stage: 'pre' }, {}))
       p.replaceSubmix({})
-      // With a reverb and a side chain left alone, the strips heard through Main add up to it.
+      // Through a reverb and Main, each strip is heard without the others.
       p.tune({ audioMixWf33TapeB: -3, audioMixBellsTapeB: -6, audioLevel: 10 })
       const mixed = await sum(true)
-      const main = left(await seeded(() => kit.renderSong(p, span, undefined, {})))
+      // The main effects are no plain sum. A song with nothing but the recording is the exact match.
+      const alone = new kit.MusicProject()
+      alone.sequence.clock(120, 8)
+      alone.clips.loadBuffer(0, tone(0.7, 220))
+      alone.routeClip(0, 'Bells')
+      alone.tune({ audioMixBellsTapeB: -6, audioLevel: 10 })
+      const main = left(await seeded(() => kit.renderSong(alone, span, undefined, {})))
       return {
         peaks: direct.peaks, before: peak(before), error: apart(direct.total, before), single: peak(single),
-        main: peak(main), mixedError: apart(mixed.total, main), mixedPeaks: mixed.peaks,
+        main: peak(main), mixedError: apart(mixed.files.Bells, main), mixedPeaks: mixed.peaks,
       }
     })
     console.log('  tracks', JSON.stringify(tracks))
     assert.ok(tracks.peaks.slice(0, 3).every(x => x > 0.01) && tracks.peaks[3] === 0)
     assert.ok(tracks.error < 1e-5, 'tracks add up to the mix before the returns')
     assert.ok(tracks.mixedPeaks.slice(0, 3).every(x => x > 0.001))
-    assert.ok(tracks.mixedError < tracks.main / 500, 'tracks through the returns add up to Main')
+    assert.ok(tracks.main > 0.01 && tracks.mixedError < 1e-4, 'a track through the returns sounds as it does alone')
   })
 
   await check('pages turn over a longer length', async () => {
@@ -327,7 +339,7 @@ try {
   await check('edits stay out, and a cancelled render ends early', async () => {
     // Everything is copied before the first wait, including sounds loaded on pads.
     const edits = await page.evaluate(async () => {
-      const { song, strips, left, apart, peak, tone } = test
+      const { song, strips, apart, peak, tone, seeded } = test
       const p = strips(song()), choices = { track: 'main', bits: 32, normalize: false, loop: false, mixed: false }
       const pcm = async result => new Float32Array(await result.blob.slice(58).arrayBuffer())
       const before = await pcm(await seeded(() => kit.exportAudio(p, choices, { seconds: 3 })))
