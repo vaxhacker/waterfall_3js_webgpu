@@ -25,9 +25,9 @@ function stream(p) {
   set(p)
   return {
     set,
-    play() {
-      for (let i = 0; i < 8; i++)
-        kernel.command({ at: at + i * step, step: i, seconds: step / rate })
+    play(from = 0) {
+      for (let i = 0; i < 16; i++)
+        kernel.command({ at: at + i * step, step: from + i, seconds: step / rate })
     },
     stop: () => kernel.command({ reset: true }),
     get trace() { return trace },
@@ -77,6 +77,19 @@ test('Play discards monitored stutter history unless the take was explicitly hel
       assert.equal(left[i], expected)
       assert.equal(right[i], -.5 - expected)
     }
+  }
+})
+
+// A new audio output starts the song where it was, which is rarely on the first step.
+test('Hold and Freeze wait for a full pass when the song starts inside one', () => {
+  for (const [held, expected] of [[{ lock: 1 }, [5, 6, 7, 8]], [{ freeze: 1 }, [5, 5, 5, 5]]]) {
+    const deck = stream(patch(held))
+    const half = markers().subarray(2 * step), first = markers(4), later = markers(8)
+    deck.play(2)
+    assert.deepEqual(deck.pass(half)[0], half)
+    assert.deepEqual(deck.pass(first)[0], first)
+    assert.deepEqual(read(deck.pass(later)[0]), expected)
+    assert.deepEqual(read(deck.pass(later)[0]), expected)
   }
 })
 
