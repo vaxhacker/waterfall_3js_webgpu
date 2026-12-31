@@ -99,36 +99,29 @@ const styles = [
   .parameters{display:contents}
   /* In the chain, keep the steps and their velocity bars in matching rows.
      The seven values below them belong to the selected step. */
-  .pages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
-  .pages button{padding-inline:2px}
-  [data-page]:not([data-page=Patterns]) :is(.bank,.tools>:not(.status)),
-  [data-page]:not([data-page=Track]) .row,
-  [data-page]:not([data-page=Steps]) .velocity{display:none}
-  [data-page] .status{flex-wrap:wrap;justify-content:center}
-  [data-page] .tools{justify-content:center}
-  [data-page] .grid{
+  [data-compact] .grid{
     --step-columns:min(var(--steps),var(--capacity,24));
     --lines:round(up,var(--steps) / var(--step-columns),1);
     min-width:0;grid-template-columns:minmax(0,1fr);row-gap:4px;
   }
-  [data-page] .grid strong{display:none}
-  [data-page] .grid :is(step-values,.steps){grid-column:1}
-  [data-page] .grid step-values{height:calc(48px * var(--lines))}
-  [data-page] .grid .steps{gap:2px}
-  [data-page] .grid .steps button{min-height:var(--face-key,26px)}
-  [data-page] .parameters{display:grid;grid-auto-flow:column;grid-template-rows:auto auto;grid-auto-columns:minmax(0,1fr);gap:2px}
-  [data-page] .grid .reset{position:static;grid-area:auto;text-align:center;padding:0}
-  [data-page] .grid .cell:not(.selected){display:none}
-  [data-page] .grid .add{grid-row:span 2;padding-inline:2px}
-  @container notes (width < 648px){[data-page] .grid{--capacity:16}}
-  @container notes (width < 432px){[data-page] .grid{--capacity:8}}
-  @container notes (width < 464px){[data-page] .parameters{grid-template-rows:repeat(4,auto)}}
+  [data-compact] .grid strong{display:none}
+  [data-compact] .grid :is(step-values,.steps){grid-column:1}
+  [data-compact] .grid step-values{height:calc(48px * var(--lines))}
+  [data-compact] .grid .steps{gap:2px}
+  [data-compact] .grid .steps button{min-height:var(--face-key,26px)}
+  [data-compact] .parameters{display:grid;grid-auto-flow:column;grid-template-rows:auto auto;grid-auto-columns:minmax(0,1fr);gap:2px}
+  [data-compact] .grid .reset{position:static;grid-area:auto;text-align:center;padding:0}
+  [data-compact] .grid .cell:not(.selected){display:none}
+  [data-compact] .grid .add{grid-row:span 2;padding-inline:2px}
+  @container notes (width < 648px){[data-compact] .grid{--capacity:16}}
+  @container notes (width < 432px){[data-compact] .grid{--capacity:8}}
+  @container notes (width < 464px){[data-compact] .parameters{grid-template-rows:repeat(4,auto)}}
   @media (pointer:coarse){
-    [data-page] .grid .steps button{min-height:44px}
-    @container notes (width < 1104px){[data-page] .grid{--capacity:16}}
-    @container notes (width < 736px){[data-page] .grid{--capacity:8}}
-    @container notes (width < 368px){[data-page] .grid{--capacity:6}}
-    @container notes (width < 276px){[data-page] .grid{--capacity:4}}
+    [data-compact] .grid .steps button{min-height:44px}
+    @container notes (width < 1104px){[data-compact] .grid{--capacity:16}}
+    @container notes (width < 736px){[data-compact] .grid{--capacity:8}}
+    @container notes (width < 368px){[data-compact] .grid{--capacity:6}}
+    @container notes (width < 276px){[data-compact] .grid{--capacity:4}}
   }
   `,
 ]
@@ -152,14 +145,14 @@ const rows = [
 ] as const
 
 // Opening the full table replaces the element, not the pattern or its cursor.
-type Cursor = { owner: string; step: number; destination: number; page: string }
+type Cursor = { owner: string; step: number; destination: number }
 const cursors = new WeakMap<MusicProject, Map<number, Cursor>>()
 function cursorFor(project: MusicProject, t: number) {
   const tracks = cursors.get(project) ?? new Map<number, Cursor>()
   const owner = project.trackId(t)
   const old = tracks.get(t)
   if (old?.owner === owner) return old
-  const cursor = { owner, step: 1, destination: 2, page: 'Steps' }
+  const cursor = { owner, step: 1, destination: 2 }
   tracks.set(t, cursor)
   cursors.set(project, tracks)
   return cursor
@@ -201,7 +194,7 @@ export class MidiSteps extends SequencePanel {
   // Once the detached table has a width, reveal the step carried over
   // from the chain. Keep scrolling local to the table, then leave it alone.
   protected override firstUpdated() {
-    const table = this.renderRoot.querySelector<HTMLElement>('article:not([data-page]) .velocity')
+    const table = this.renderRoot.querySelector<HTMLElement>('article:not([data-compact]) .velocity')
     if (!table) return
     this.ownerDocument.defaultView?.requestAnimationFrame?.(() => {
       const key = table.querySelector('.steps [aria-pressed=true]')
@@ -283,30 +276,9 @@ export class MidiSteps extends SequencePanel {
     const engine = this.project.sequence
     // The chain can break this device out. Its own window has the full table.
     const compact = this.closest<HTMLElement & { brokenOut?: boolean }>('rack-device')?.brokenOut === false
-    const pages = ['Steps', 'Patterns', 'Track', 'Lanes']
     const add = html`<button class="add" title=${'Step ' + i + ' · MIDI note ' + (selected.note + pattern.baseNote - 60 + route.transpose)} @click=${() => set(i, { velocity: selected.velocity ? 0 : 100 })}>${selected.velocity ? 'Rest' : 'Add note'}</button>`
-    return html`<px24-studio data-page=${compact ? cursor.page : nothing} model="PX-24XXL" .subtitle=${channelHeading(this.project, channel)} externalTransport .editVisit=${cursor} .running=${this.transport.playing && song.enabled(t)}
- .readTime=${this.readTime} .readTick=${this.readTick}
- .settings=${{ ...this.project.settings, px24: engine.pattern(t) }} @tune=${(
-   e: CustomEvent<Partial<Settings>>,
- ) => {
-   e.stopPropagation()
-   if (e.detail.px24) engine.setPattern(t, e.detail.px24)
-   else this.project.tune(e.detail)
- }}>
- <article slot="performance" data-page=${compact ? cursor.page : nothing}>
- ${
-   compact
-     ? html`<div class="pages" role="group" aria-label="PX editor">${pages.map(
-         page =>
-           html`<button aria-pressed=${cursor.page === page} @click=${() => {
-             cursor.page = page
-             this.requestUpdate()
-           }}>${page}</button>`,
-       )}</div>`
-     : nothing
- }
- <div class="tools">
+    // The chain opens on the notes. What acts on whole patterns follows them.
+    const patterns = html`<div class="tools">
  <b class="status">ACTIVE ${pad(playing)} · EDIT ${pad(slot)} <output aria-label="Current bar"></output></b>
  <button aria-pressed=${follow} title="Follow the playing pattern"
    @click=${() => holdPattern(song, t, follow ? playing : undefined)}>Follow</button>
@@ -336,10 +308,8 @@ export class MidiSteps extends SequencePanel {
    else this.edit(() => holdPattern(song, t, n))
  }}>${pad(n)}</button>`,
  )}
- </section>
- ${this.warning ? html`<div class="warning" role="alert">${this.warning}</div>` : null}
- ${generator.active && !generator.layer ? html`<b>Generator active</b>` : null}
- <section class="velocity" aria-label="Step velocity and selection" style=${'--steps:' + song.length}>
+ </section>`
+    const notes = html`<section class="velocity" aria-label="Step velocity and selection" style=${'--steps:' + song.length}>
  <div class="grid" ?data-pair=${song.length > 8 && song.length <= 16}><strong>VEL</strong>
  ${keyed(
    cursor.owner + '/' + t + '/' + slot + '/' + song.length,
@@ -374,7 +344,20 @@ export class MidiSteps extends SequencePanel {
    })}`
  })}
  ${compact ? add : nothing}</div>
- </div></section>
+ </div></section>`
+    return html`<px24-studio ?data-compact=${compact} model="PX-24XXL" .subtitle=${channelHeading(this.project, channel)} externalTransport .editVisit=${cursor} .running=${this.transport.playing && song.enabled(t)}
+ .readTime=${this.readTime} .readTick=${this.readTick}
+ .settings=${{ ...this.project.settings, px24: engine.pattern(t) }} @tune=${(
+   e: CustomEvent<Partial<Settings>>,
+ ) => {
+   e.stopPropagation()
+   if (e.detail.px24) engine.setPattern(t, e.detail.px24)
+   else this.project.tune(e.detail)
+ }}>
+ <article slot="performance" ?data-compact=${compact}>
+ ${this.warning ? html`<div class="warning" role="alert">${this.warning}</div>` : null}
+ ${generator.active && !generator.layer ? html`<b>Generator active</b>` : null}
+ ${compact ? [notes, patterns] : [patterns, notes]}
  <div class="row">
  ${field('Length', song.length, 1, 24, 'Steps per bar', n => song.clock(song.tempo, n))}
  ${field('Base note', pattern.baseNote, 0, 127, 'MIDI note at pitch zero', baseNote => song.setNotePattern(t, slot, { baseNote }))}
