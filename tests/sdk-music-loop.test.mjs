@@ -1044,7 +1044,7 @@ test('Dry, Pan and Send A hear the same oscillator after a whole song in Play an
       if (Math.abs(start + this.currentTime - 2.048) < 1e-9) file = values(frame)
     }
     await api.renderSong(song, 2.1 - start, undefined, { start })
-    keys.forEach((key, i) => near(file[i], heard[i], 1e-6, key))
+    for (const [i, key] of keys.entries()) near(file[i], heard[i], 1e-6, key)
   }
 })
 

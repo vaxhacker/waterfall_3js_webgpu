@@ -577,7 +577,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       return left.outputValve.probe(right.outputValve.meter, panel, 4)
     },
   }
-  function process(s: Frame, l: Float32Array, r: Float32Array, outL: Float32Array, outR: Float32Array) {
+  function process(s: TapeFrame, l: Float32Array, r: Float32Array, outL: Float32Array, outR: Float32Array) {
     machine = parts ? Math.round(s.Machine ?? 0) : 0
     profile = profiles[machine] ?? profiles[0]!
     const wanted = locked || multiple(s.Quality)

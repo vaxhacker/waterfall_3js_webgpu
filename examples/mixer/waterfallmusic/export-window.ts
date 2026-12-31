@@ -67,7 +67,7 @@ export async function exportAudio(
   if (track === 'main')
     add('Main', 'waterfallmusic.wav', await renderSong(project, seconds, undefined, options))
   else {
-    const routed = [...project.routedStrips(), ...project.returns.map(id => project.returnOutput(id))]
+    const routed = project.routedStrips()
     const strips = track === 'all' ? project.tracks.audio.filter(bus => routed.includes(bus)) : [track]
     if (!strips.length) throw Error('Nothing plays into an audio track yet. No file was saved.')
     if (strips.length > 1 && (strips.length * seconds * 48000 * bits) / 4 > zipLimit)

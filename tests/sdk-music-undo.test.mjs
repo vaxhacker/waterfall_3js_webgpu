@@ -611,6 +611,60 @@ test('modulation, macros and the Octopus let go of a removed strip', t => {
   assert.deepEqual(live, [0, 0, 0], 'No oscillator moves the new fader')
 })
 
+for (const lost of ['track', 'return', 'MIDI']) test('Undo ' + lost + ' keeps PX off a replacement send', t => {
+  const { p, s, strips: [a, b] } = desk(t, 1, 2)
+  const send = 'audioMix' + a + 'TapeA'
+  const kept = 'audioMix' + b + 'Dry'
+  const pattern = s.pattern(1)
+  pattern.on = true
+  for (const [i, key] of [send, kept].entries()) {
+    Object.assign(pattern.lanes[i], { key, low: -20, high: 0, muted: false })
+    pattern.lanes[i].values.fill(100)
+  }
+  s.setPattern(1, pattern)
+  s.setStep(1, 1, { velocity: 100 })
+  p.setSend(a, 'A', -9)
+  assert.equal(p.frame(0, true, true)[send], 0)
+  if (lost === 'return') {
+    p.removeReturn('A')
+    p.removeAudioTrack(a)
+    p.addAudioTrack()
+  } else {
+    if (lost === 'track') p.removeAudioTrack(a)
+    else p.removeMidiTrack(1)
+    p.removeReturn('A')
+    p.addReturn()
+  }
+  assert.ok(p.undoRemoveTrack())
+  assert.deepEqual(s.pattern(1).lanes.map(lane => lane.muted), [true, false])
+  assert.equal(p.frame(0, true, true)[send], -60)
+})
+
+test('Undo checks both ends of a send before putting its links back', t => {
+  for (const removeTrack of [true, false]) {
+    const { p, strips: [a, b] } = desk(t, 0, 2)
+    const send = 'audioMix' + a + 'TapeA'
+    const kept = removeTrack ? 'audioMix' + a + 'Dry' : 'audioMix' + b + 'TapeA'
+    const targets = [send, kept].map(key => ({ key, low: -40, home: 0, high: 3, at: 50, curve: 1 }))
+    for (const key of [send, kept]) p.connect(key, 1, true)
+    p.tune({ [send]: 0, [kept]: 0, macroMap: dials(targets), octopus: { source: 'octopusInput', targets } })
+    if (removeTrack) {
+      p.removeAudioTrack(a)
+      p.removeReturn('A')
+      p.addReturn()
+    } else {
+      p.removeReturn('A')
+      p.removeAudioTrack(a)
+      p.addAudioTrack()
+    }
+    assert.ok(p.undoRemoveTrack())
+    assert.deepEqual(p.settings.routes, { [kept]: 1 })
+    for (const map of [p.settings.macroMap[0], p.settings.octopus])
+      assert.deepEqual(map.targets.map(({ key }) => key), [kept])
+    assert.equal(p.frame(1, true, true)[send], -60)
+  }
+})
+
 test('links made after a removal stay when the strip returns', t => {
   const { p, strips: [a, b] } = desk(t, 0, 2)
   const [mine, other] = [a, b].map(id => `audioMix${id}Dry`)

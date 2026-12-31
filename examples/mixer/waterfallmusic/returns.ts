@@ -20,7 +20,7 @@ export const studioReturns = { A: 'TapeA', B: 'TapeB' } as const
 export type StudioReturnId = keyof typeof studioReturns
 export type LentId = Exclude<ReturnId, StudioReturnId>
 export const isStudioReturn = (id: ReturnId): id is StudioReturnId => Object.hasOwn(studioReturns, id)
-const isReturnId = (id: string): id is ReturnId => returnIds.some(letter => letter === id)
+export const isReturnId = (id: string): id is ReturnId => returnIds.some(letter => letter === id)
 
 /** Levels in dB by sender. A strip without an entry is closed. A return without
  * one has its send switched off, and an entry of −60 is switched on but closed. */
@@ -172,6 +172,7 @@ export function sendsFrom(lanes: ReturnLanes, from: Bus | ReturnId): Partial<Rec
 
 /** The routing that live playback and export hand to the shared mixer. */
 export function returnGraph(lanes: ReturnLanes): StripReturns {
+  if (lanes === plainReturns) return noReturns
   const entries = openReturns(lanes).flatMap((id): [ChannelId, ReturnSends][] => {
     const { to, sends = {} } = lanes[id] ?? {}
     const levels = Object.fromEntries(
@@ -185,5 +186,8 @@ export function returnGraph(lanes: ReturnLanes): StripReturns {
     const { strip, mode } = lanes[id]!
     return [[strip, { mode, levels, ...route }]]
   })
+  // No entry means the usual Studio return, even on an otherwise empty mixer.
+  for (const id of ['A', 'B'] as const)
+    if (lanes[id] === null) entries.push([studioReturns[id], { removed: true, levels: {} }])
   return entries.length ? Object.fromEntries(entries) : noReturns
 }
