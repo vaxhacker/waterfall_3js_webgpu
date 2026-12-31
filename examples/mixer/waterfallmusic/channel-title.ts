@@ -11,6 +11,7 @@ const gates = mixerBuses.filter(b => b.id !== 'Wf33')
 /** Every instrument on a track, whether or not it is bypassed. */
 export function players(project: MusicProject, n: number, chain = project.sequence.chain(n)) {
   const on = (title: string) => ({ title, bypassed: false })
+  const rack = project.constellation
   return [
     ...chain.order.flatMap(id => {
       const d = deviceBank.get(id)
@@ -20,8 +21,8 @@ export function players(project: MusicProject, n: number, chain = project.sequen
     }),
     ...project
       .constellationReceivers()
-      .filter(r => r.channel === n)
-      .map(r => on(r.title)),
+      .filter(({ id }) => rack[id]?.channel === n)
+      .map(({ id, title }) => ({ title, bypassed: !rack[id]!.on })),
     ...(project.receiver.channel === n ? [on('WF-33')] : []),
     ...(project.sampler.routing.channel === n ? [on('Sampler')] : []),
     ...gates.filter(b => project.channel(b.id) === n).map(b => on(b.name + ' gate')),
@@ -93,6 +94,12 @@ export function stripTitles(
   )
 }
 export const stripTitle = (project: MusicProject, bus: Bus) => stripTitles(project).get(bus)!
+/** The strip that a Constellation instrument on this track plays into, for a
+ * face that says when nobody can hear it. Null when it plays into none. */
+export function deviceOutput(project: MusicProject, n: number) {
+  const bus = project.destination(n, 'Synth')
+  return bus ? { bus, title: stripTitle(project, bus) } : null
+}
 
 // A title such as MIDI 2 already says which channel it is.
 const located = (place: string, title: string) =>

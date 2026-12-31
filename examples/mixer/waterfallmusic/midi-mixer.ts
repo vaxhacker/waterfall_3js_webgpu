@@ -249,9 +249,13 @@ export class MidiChannelMixer extends SequencePanel {
       @monitor-change=${(e: CustomEvent<MonitorMode>) => feed && this.setFeed(n, { ...feed, monitor: e.detail })}>
     </mixer-channel-monitor>`
   }
-  private readonly openSource = (event: CustomEvent<NoteSource>) => {
+  private readonly openSource = async (event: CustomEvent<NoteSource>) => {
     const { kind, channel } = event.detail
     if (kind === 'take') {
+      event.stopPropagation()
+      // A take plays from the track it was recorded on.
+      if (channel && this.channels.includes(channel)) this.select(channel)
+      await this.updateComplete
       const takes = this.renderRoot.querySelector<HTMLDetailsElement>('.takes')
       if (takes) takes.open = true
       takes?.scrollIntoView({ block: 'nearest' })

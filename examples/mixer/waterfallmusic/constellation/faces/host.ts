@@ -1,6 +1,6 @@
 import { devicePanel as panel, deviceStyles } from '@waterfallmusic/sdk/elements'
 import { html as fixedTag, unsafeStatic } from 'lit/static-html.js'
-import { busAudible, mixKey } from '@waterfallsim/studio/scene/mixer'
+import { busAudible, mixKey, type Bus } from '@waterfallsim/studio/scene/mixer'
 import { LitElement } from 'lit'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
@@ -8,6 +8,8 @@ import { devices, fresh, type Id, type Rack, type Slot } from '@waterfallmusic/s
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 type MusicSettings = Settings & { constellation?: Rack }
+/** The strip that an instrument plays into. Null when it plays into none. */
+type Output = { readonly bus: Bus; readonly title: string } | null
 
 export function mount(id: Id) {
   if (!Object.hasOwn(devices, id) || !/^[a-z][a-z0-9-]*$/.test(id)) throw RangeError('Unknown device')
@@ -22,6 +24,7 @@ export function mount(id: Id) {
     static override properties = {
       editor: { attribute: false },
       settings: { attribute: false },
+      output: { attribute: false },
       running: { type: Boolean },
       readTick: { attribute: false },
       titled: { type: Boolean },
@@ -29,6 +32,7 @@ export function mount(id: Id) {
     }
     declare editor?: boolean
     declare settings: MusicSettings
+    declare output?: Output | undefined
     declare running?: boolean
     declare readTick?: () => number | undefined
     declare titled?: boolean
@@ -46,15 +50,16 @@ export function mount(id: Id) {
     // editing behavior lives in the public, independently mountable panel.
     protected override render() {
       const slot = this.deviceSlot
-      const blocked = (channel: Slot['source'] | 'Grains') =>
+      const blocked = (channel: Bus, title: string = channel) =>
         !busAudible(this.settings, channel)
-          ? channel + ' muted or soloed out'
+          ? title + ' muted or soloed out'
           : !slot.patch.beforeDry && this.settings[mixKey(channel, 'Dry')] <= -60
-            ? channel + ' dry off'
+            ? title + ' dry off'
             : ''
+      const output: Output = this.output === undefined ? { bus: 'Synth', title: 'Synth' } : this.output
+      const played = () => (effect ? blocked('Grains') : output ? blocked(output.bus, output.title) : '')
       const alert = slot.on
-        ? (!mod ? blocked(effect ? 'Grains' : 'Synth') : '') ||
-          (effect || spec.sense ? blocked(slot.source) : '')
+        ? (!mod ? played() : '') || (effect || spec.sense ? blocked(slot.source) : '')
         : ''
       return panel(
         this.settings.constellation ?? {},
@@ -83,6 +88,7 @@ export function devicePanel(
   id: Id,
   options: {
     settings: MusicSettings
+    output?: Output | undefined
     editor?: boolean
     running?: boolean
     readTick?: () => number | undefined
@@ -93,6 +99,6 @@ export function devicePanel(
   },
 ) {
   const tag = unsafeStatic(mount(id))
-  return fixedTag`<${tag} .settings=${options.settings} .editor=${options.editor ?? true}
+  return fixedTag`<${tag} .settings=${options.settings} .output=${options.output} .editor=${options.editor ?? true}
     .running=${!!options.running} .readTick=${options.readTick} .titled=${!!options.titled} .scene=${options.scene}></${tag}>`
 }

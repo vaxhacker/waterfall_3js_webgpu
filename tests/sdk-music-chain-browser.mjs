@@ -221,6 +221,20 @@ async function removeAndUndo() {
   assert.equal(await chain.locator('[data-device="Reverb"]').count(), 1)
   assert.deepEqual(await guests(), ['Reverb · Audio 01'], 'Undo brings the window back')
   assert.equal(await button(mixer, 'Undo remove Reverb').count(), 0)
+
+  // One that does not fit says why. It stays on offer, also when another track makes room for it.
+  await tab.evaluate(() => window.waterfallMusic.sequence.setStep(1, 1, { bar: 5 }))
+  await add('generator:rill', 'px')
+  await region('PX-24XXL').getByRole('button', { name: 'Remove PX-24XXL', exact: true }).evaluate(key => key.click())
+  await tab.evaluate(() => window.waterfallMusic.sequence.setStep(2, 1, { velocity: 90, bar: 4 }))
+  await button(mixer, 'Undo remove PX-24XXL').click()
+  await settle(tab)
+  assert.match(await chain.locator('.reason').innerText(), /16 bars/)
+  await tab.evaluate(() => window.waterfallMusic.project.removeMidiTrack(2))
+  await button(mixer, 'Undo remove PX-24XXL').click()
+  await settle(tab)
+  assert.equal(await tab.evaluate(() => window.waterfallMusic.sequence.steps(1)[0].bar), 5)
+  assert.equal(await button(mixer, 'Undo remove PX-24XXL').count(), 0)
   await tab.context().close()
 }
 
