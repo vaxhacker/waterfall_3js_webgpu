@@ -10,9 +10,10 @@ import { deviceWidth, type DeviceContext } from '@waterfallmusic/sdk/track-devic
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 
 interface View {
-  readonly place: ChainPlace
+  place: ChainPlace
+  readonly deviceId?: number
   /** Undefined for a whole chain. */
-  readonly uid: string | undefined
+  uid: string | undefined
   readonly chain: Ref<MusicTrackChain>
 }
 /** The window that draws a device in place of the chain. */
@@ -68,9 +69,23 @@ export class DeviceWindows extends EventTarget {
     return devicesOn(this.transport.project, place).find(device => device.uid === uid)
   }
   private readonly prune = () => {
-    for (const [id, view] of [...this.views])
+    const { project } = this.transport
+    for (const [id, view] of [...this.views]) {
+      if (view.deviceId !== undefined) {
+        const row = project.placements.placed.find(d => d.id === view.deviceId)
+        if (!row || !view.uid?.endsWith(':' + row.key)) {
+          this.shell.desktop.close(id)
+          continue
+        }
+        if (row.track !== view.place) {
+          view.place = row.track
+          view.uid = row.track + ':' + row.key
+          this.dispatchEvent(new Event('change'))
+        }
+      }
       if (!placeExists(this.transport.project, view.place) || (view.uid !== undefined && !this.device(view)))
         this.shell.desktop.close(id)
+    }
   }
 
   /** The window of a device, or without one of the whole chain. A uid is one
@@ -139,20 +154,22 @@ export class DeviceWindows extends EventTarget {
     const id = this.id(place, uid)
     const entry = device?.entry
     const name = entry?.title ?? 'Device chain'
-    const [channel, bus] = typeof place === 'number' ? [place, undefined] : [undefined, place]
     const chain = createRef<MusicTrackChain>()
-    this.views.set(id, { place, uid, chain })
+    const view: View = { place, uid, chain, ...(device?.id && device.id > 0 ? { deviceId: device.id } : {}) }
+    this.views.set(id, view)
     this.shell.desktop.present({
       id,
       get title() {
-        return name + ' · ' + placeLabel(project, place)
+        return name + ' · ' + placeLabel(project, view.place)
       },
       icon: 'sliders',
       width: entry ? deviceWidth(entry.key) : 900,
       // One size for this device on every track.
       size: entry ? 'device-' + entry.key : 'device-chain',
+      // A device that moves to another track takes its window along.
       view: () => html`<music-track-chain ${ref(chain)} windowed .project=${project} .transport=${this.transport}
-          .channel=${channel} .bus=${bus} .only=${uid} .windows=${this} .context=${this.context} .input=${this.input}
+          .channel=${typeof view.place === 'number' ? view.place : undefined} .bus=${typeof view.place === 'string' ? view.place : undefined}
+          .only=${view.uid} .windows=${this} .context=${this.context} .input=${this.input}
           @open-note-source=${this.reveal}></music-track-chain>`,
       closed: () => {
         this.views.delete(id)

@@ -1,3 +1,4 @@
+import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 // Integer units keep all the dotted and triplet divisions exact across bar lines.
@@ -231,6 +232,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   return {
     input,
     update(p) {
+      input.channelCount = p.soundVersion ? 2 : 1
       const now = ctx.currentTime
       if (mode === undefined) tune(p, 0, now, now)
       if (mode !== p.mode) {
@@ -279,6 +281,7 @@ export const device: Module = {
   help: 'Draw cutoff and resonance across the two tracks. Tap a number between them to set the last step. The wheel follows the host clock.',
   presets,
   dials: [
+    soundVersion,
     { ...dial('mode', 'Filter', 0, 1), choices: ['Low pass', 'Band pass'], hidden: true },
     { ...dial('length', 'Steps', 1, 16), hidden: true },
     { ...dial('division', 'Step time', 0, divisions.length - 1), choices: divisions.map(d => d[0]) },

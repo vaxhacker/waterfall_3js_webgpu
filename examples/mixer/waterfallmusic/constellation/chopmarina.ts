@@ -1,5 +1,5 @@
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
-import { preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
+import { breakCard, held, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
 
 export const lanes = ['player', 'slice', 'stretchStep', 'pitchStep', 'gate', 'ratchet'] as const
 export type Lane = (typeof lanes)[number]
@@ -35,7 +35,7 @@ function sequence(pattern: Pattern) {
 
 const initial = sequence(opening)
 const dials: Dial[] = [
-  ...['A', 'B', 'C', 'D'].map((label, i) => sampleDial('card' + i, 'Loop ' + label, i)),
+  ...['A', 'B', 'C', 'D'].map((label, i) => sampleDial('card' + i, 'Loop ' + label, held(i))),
   { key: 'slices', label: 'Slices', min: 2, max: 16, step: 1, value: 8 },
   { key: 'rate', label: 'Step rate', min: 0, max: 2, step: 1, value: 0, choices: ['1/16', '1/8', '1/4'] },
   { key: 'order', label: 'Order', min: 0, max: 1, step: 1, value: 0, choices: ['Forward', 'Scatter'] },
@@ -69,10 +69,10 @@ const presets: Module['presets'] = [
       ...defaults,
       slices: 5,
       rate: 1,
-      card0: 2,
-      card1: 4,
-      card2: 6,
-      card3: 7,
+      card0: held(2),
+      card1: held(4),
+      card2: held(6),
+      card3: held(7),
       ...sequence({
         player: [1, 2, 3],
         slice: [1, 2, 3, 4, 5],
@@ -92,9 +92,9 @@ const presets: Module['presets'] = [
       stretch: 260,
       pitch: -7,
       soften: 26,
-      card0: 7,
-      card1: 6,
-      card3: 5,
+      card0: held(7),
+      card1: held(6),
+      card3: held(5),
       ...sequence({
         player: [1, 4, 2, 3],
         slice: [1, 2, 1, 3, 1, 4],
@@ -121,6 +121,69 @@ const presets: Module['presets'] = [
         pitchStep: [0, -12, 7, -5],
         gate: [90, 50, 75],
         ratchet: [1, 2, 1, 4],
+      }),
+    },
+  },
+  // One-bar drum breaks in sixteen slices, one per sixteenth, so they follow
+  // the song's tempo and keep their pitch.
+  {
+    name: 'Harbor break',
+    patch: {
+      ...defaults,
+      slices: 16,
+      soften: 2,
+      card0: breakCard(9),
+      card1: breakCard(12),
+      card2: breakCard(4),
+      card3: breakCard(14),
+      ...sequence({
+        player: [1],
+        slice: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+        stretchStep: [100],
+        pitchStep: [0],
+        gate: [100],
+        ratchet: [1],
+      }),
+    },
+  },
+  {
+    name: 'Two crews, one crane',
+    patch: {
+      ...defaults,
+      slices: 16,
+      soften: 2,
+      card0: breakCard(0),
+      card1: breakCard(3),
+      card2: breakCard(11),
+      card3: breakCard(7),
+      ...sequence({
+        player: [1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 3, 3, 2, 2, 4, 4],
+        slice: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 3, 4, 13, 14, 15, 16],
+        stretchStep: [100],
+        pitchStep: [0],
+        gate: [100, 92],
+        ratchet: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 3],
+      }),
+    },
+  },
+  {
+    name: 'Cargo in the wrong hold',
+    patch: {
+      ...defaults,
+      slices: 16,
+      order: 1,
+      soften: 3,
+      card0: breakCard(10),
+      card1: breakCard(6),
+      card2: breakCard(8),
+      card3: breakCard(15),
+      ...sequence({
+        player: [1, 1, 2, 1, 3, 1, 4, 2],
+        slice: [1, 5, 9, 13, 3, 7, 11, 15],
+        stretchStep: [100, 100, 60],
+        pitchStep: [0, 0, 0, -5, 0, 0, 0, 7],
+        gate: [100, 80, 100, 55],
+        ratchet: [1, 1, 1, 2, 1, 1, 1, 4],
       }),
     },
   },

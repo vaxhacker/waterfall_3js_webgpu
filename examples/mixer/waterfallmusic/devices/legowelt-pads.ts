@@ -329,6 +329,7 @@ const kits: { name: string; slots: Slot[] }[] = [
     ],
   },
 ]
+export const kitTitles = kits.map(kit => kit.name)
 export const padLabel = (preset: number, pad: number) => kits[preset]!.slots[pad]![0]
 export function padSound(preset: number, pad: number) {
   const [, from, take] = kits[preset]!.slots[pad]!
@@ -478,7 +479,15 @@ export const pads: Device = {
   accent: '#ff8769',
   surface: '#20282d',
   dials: [
-    { key: 'preset', label: 'Kit', min: 0, max: kits.length - 1, step: 1, value: 0, choices: kits.map(k => k.name) },
+    {
+      key: 'preset',
+      label: 'Kit',
+      min: 0,
+      max: kits.length - 1,
+      step: 1,
+      value: 0,
+      choices: kits.map(k => k.name),
+    },
     ...padDials,
   ],
   presets: kits.map(({ name, slots }, preset) => {

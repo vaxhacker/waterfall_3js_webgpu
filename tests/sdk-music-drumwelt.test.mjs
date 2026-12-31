@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {
-  MusicDocuments, MusicProject, MusicTransport, catalog, device, deviceBank, names, padSound, padVoice, patchFor, programsFor, renderDevices,
+  MusicDocuments, MusicProject, MusicTransport, catalog, device, deviceBank, names, breaks, constellation, padSound, padVoice, patchFor, prepared, programsFor, renderDevices,
   test,
 } from './midi/programs.mjs'
 
@@ -283,5 +283,99 @@ test('the preview and rack show a waterfall pad face with just the host program 
       await face.updateComplete
     }
     assert.ok(root.querySelector('[aria-label="Warp"]'))
+  }
+})
+
+test('the Constellation instruments play the same kits and twelve held notes, in tune', () => {
+  const { held, heldNames, kitNames, padCard, preparedSample, sampleNames, tunedCount } = prepared
+  assert.deepEqual(kitNames, kits)
+  assert.equal(heldNames.length, 12)
+  // Songs store the place in this menu. The synthesized voices keep theirs.
+  assert.deepEqual(sampleNames.slice(0, 8), ['Round', 'Braid', 'Glass', 'Reed', 'Bell', 'Hush', 'Tine', 'Wire'])
+  assert.equal(sampleNames.length, tunedCount + 16 * kits.length + 16)
+  assert.equal(sampleNames[padCard(17)], 'Miami Laser · Whip snare')
+  assert.equal(preparedSample(padCard(17)).signal, padSound(1, 1).left)
+  for (const [i, name] of heldNames.entries()) {
+    const { signal, rate, root } = preparedSample(held(i))
+    // Compare a second of the note with itself one period later. A true root
+    // lines up with itself; a wrong octave above it, or a semitone off, does not.
+    const at = Math.round(0.3 * rate), span = Math.round(0.6 * rate)
+    const match = note => {
+      const lag = rate / (440 * 2 ** ((note - 69) / 12)), whole = Math.floor(lag), part = lag - whole
+      let xy = 0, xx = 0, yy = 0
+      for (let n = at; n < at + span; n++) {
+        const x = signal[n], y = signal[n + whole] * (1 - part) + signal[n + whole + 1] * part
+        xy += x * y; xx += x * x; yy += y * y
+      }
+      return xy / Math.sqrt(xx * yy)
+    }
+    const right = match(root)
+    assert.ok(right > 0.6, name + ' lines up at its root: ' + right.toFixed(2))
+    assert.ok(right > match(root - 1) && right > match(root + 1), name + ' is in tune')
+    assert.ok(Math.abs(signal.at(-1)) < 0.02, name + ' ends in silence')
+  }
+})
+
+test('kits play in the instruments with drums, and note generators still only send notes', () => {
+  const spec = id => constellation[id]
+  for (const id of ['beaconrock', 'slatequarry']) {
+    const dial = spec(id).dials.find(d => d.key === 'voiceKit')
+    assert.deepEqual(dial.choices, ['Synthesis', ...kits], id)
+    // A song from before the kits has no such setting and stays as it was.
+    assert.equal(dial.legacyValue, 0, id)
+    assert.ok(spec(id).presets.every(p => p.patch.voiceKit > 0), id)
+  }
+  for (const d of deviceBank.values()) if (d.kind === 'generator') assert.ok(!d.dials.some(x => x.key === 'voiceKit'), d.id)
+})
+
+test('sixteen drum breaks are whole bars that loop without a click', () => {
+  const { breakLoop, breakNames, breakRate } = breaks
+  assert.equal(new Set(breakNames).size, 16)
+  for (const [i, name] of breakNames.entries()) {
+    const { left } = breakLoop(i)
+    const seconds = left.length / breakRate
+    assert.ok(seconds > 1.6 && seconds < 3.5, name + ' is one bar: ' + seconds.toFixed(2) + ' s')
+    const top = left.reduce((most, x) => Math.max(most, Math.abs(x)), 0)
+    assert.ok(top > 0.85 && top < 0.92, name + ' peaks at ' + top.toFixed(2))
+    // The first stroke is right at the start, so a chop lands on the beat.
+    assert.ok(left.findIndex(x => Math.abs(x) > 0.02) < 0.003 * breakRate, name + ' starts at once')
+    assert.ok(Math.abs(left[0]) < 0.01 && Math.abs(left.at(-1)) < 0.01, name + ' meets itself in silence')
+    // Its place in the loop players' menu.
+    assert.equal(prepared.preparedSample(prepared.breakCard(i)).signal, left)
+    assert.equal(prepared.sampleNames[prepared.breakCard(i)], 'Break · ' + name)
+  }
+  assert.throws(() => breakLoop(16), RangeError)
+})
+
+test('Break Deck plays each recorded break in time with the song', () => {
+  const deck = deviceBank.get('breakdeck')
+  const own = deck.presets.filter(p => p.patch.bank === 2)
+  assert.deepEqual(own.map(p => p.name), breaks.breakNames)
+  for (const [slot, { name, patch }] of own.entries()) {
+    const rate = 24000, tempo = 100, size = (16 * rate * 15) / tempo
+    const render = values => {
+      const frame = { rate, tempo, length: 16, channel: 1, notes: [], controls: [], sources: [], root: 440,
+        left: new Float32Array(size), right: new Float32Array(size) }
+      deck.render({ ...patch, ...values }, frame)
+      return frame.left
+    }
+    const out = render({})
+    assert.ok(out.every(Number.isFinite), name)
+    const level = 20 * Math.log10(Math.hypot(...[0, 1, 2, 3].map(q => {
+      let sum = 0
+      for (let i = q; i < size; i += 4) sum += out[i] ** 2
+      return Math.sqrt(sum)
+    })) / Math.sqrt(size))
+    assert.ok(level > -30 && level < -8, name + ' plays at ' + level.toFixed(1) + ' dB')
+    // Dry and unchopped, the bar is the recording stretched to the song's bar.
+    const dry = render({ mix: 0, level: 100, cueCount: 1, cue0: 0 })
+    const { left } = breaks.breakLoop(slot)
+    let xy = 0, xx = 0, yy = 0
+    for (let i = 0; i < size; i++) {
+      const at = (i * left.length) / size, n = Math.floor(at)
+      const y = left[n] + ((left[n + 1] ?? 0) - left[n]) * (at - n)
+      xy += dry[i] * y; xx += dry[i] ** 2; yy += y * y
+    }
+    assert.ok(xy / Math.sqrt(xx * yy) > 0.9, name + ' matches its recording: ' + (xy / Math.sqrt(xx * yy)).toFixed(3))
   }
 })

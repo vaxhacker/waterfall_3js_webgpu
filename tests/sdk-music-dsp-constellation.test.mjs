@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { db, defaults, modules, rate, rms, step, tone } from './music-dsp.mjs'
+
+const { mill, reed, tide, otters } = await modules({
+  mill: 'constellation/millwheel', reed: 'constellation/bentreed',
+  tide: 'constellation/undertide', otters: 'constellation/fourotters',
+})
+
+// Read the channel policy and gains from the Web Audio graph assembled by the device.
+function graph() {
+  const param = () => ({ value: 1, setValueAtTime(v) { this.value = v } })
+  function node() {
+    return {
+      gain: param(), Q: param(), frequency: param(), channelCount: 2,
+      connect(next) { this.next = next; return next },
+    }
+  }
+  return { createGain: node, createBiquadFilter: node, createWaveShaper: node, currentTime: 0, sampleRate: rate }
+}
+
+for (const model of [mill, reed]) {
+  const d = model.device
+  test(d.id + ' preserves two channels and the straight shaper has unity gain', t => {
+    function inspect(values) {
+      const output = {}
+      const effect = d.create(graph(), output)
+      const p = { ...defaults(d), ...model.nullCurve?.(), ...values }
+      effect.update(p, 440, 120)
+      const { input } = effect
+      let n = input
+      while (n.next !== output) n = n.next
+      return { channels: input.channelCount, gain: n.gain.value }
+    }
+    const before = inspect({ soundVersion: 0 })
+    const after = inspect({})
+    t.diagnostic(`${d.id} channels ${before.channels} ${after.channels}, gain dB ${db(before.gain)} ${db(after.gain)}`)
+    assert.equal(before.channels, 1)
+    assert.equal(after.channels, 2)
+    if (model === reed) {
+      assert.equal(before.gain, 0.48)
+      assert.equal(after.gain, 1)
+    }
+  })
+}
+
+test('Undertide Reed holds its level at the 64-cycle tape join', t => {
+  function level(patch) {
+    const ctx = {
+      sampleRate: rate,
+      createBuffer: (_, length) => {
+        const planes = [new Float32Array(length), new Float32Array(length)]
+        return { getChannelData: i => planes[i] }
+      },
+      createBufferSource: () => ({ connect() {}, start() { ctx.out = this.buffer.getChannelData(0) } }),
+    }
+    const d = tide.device
+    d.create(ctx, {}).pulse({ ...defaults(d), ...patch, lock: 1, low: 0, attacks: 1, echo: 0,
+      reel0: 1, cut0: 0, mode0: 0, pitch0: -12 }, { step: 0, time: 0, seconds: 0.4, root: 440 })
+    const join = Math.round(64 * rate / 220)
+    return rms(ctx.out, join - 48, join + 48)
+  }
+  const before = level({ soundVersion: 0 })
+  const after = level({})
+  t.diagnostic(`Undertide RMS ${before} ${after}`)
+  assert.ok(after > 2 * before)
+})
+
+test('Four Otters smooths the internal wrap even at double speed', t => {
+  function jump(patch) {
+    const engine = otters.otterEngine(rate)
+    engine.set(otters.flight({ ...defaults(otters.device), ...patch, tone: 0, grain: 2048, speed0: 2,
+      depth0: 0, trim: 6, spread: -1, level0: 0.25, level1: 0, level2: 0, level3: 0,
+      dropout: 0, repeat: 0, fade: 0.1 }))
+    const l = new Float32Array(rate)
+    engine.process(tone(217, rate, 0.65), l, new Float32Array(rate))
+    return step(l)
+  }
+  const before = jump({ soundVersion: 0 })
+  const after = jump({})
+  t.diagnostic(`Four Otters max step ${before} ${after}`)
+  assert.ok(before > 0.25 && after < 0.05)
+})

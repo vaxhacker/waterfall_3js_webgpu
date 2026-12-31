@@ -2,10 +2,14 @@ import { InstrumentInputs, musicInputs, type InputId } from '@waterfallmusic/sdk
 import {
   devices as constellationDevices,
   fresh,
+  outputChannel,
   readRack,
   type Rack,
 } from '@waterfallmusic/sdk/constellation/bank'
-import { constellationOn, detachConstellation, detachStudio } from '@waterfallmusic/sdk/detach'
+import { performancePatch } from '@waterfallmusic/sdk/studio-routes'
+import { DeviceOwners } from '@waterfallmusic/sdk/owners'
+import { constellationOn, detachConstellation, detachStudio, detachPlaced } from '@waterfallmusic/sdk/detach'
+import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { MidiSampler } from '@waterfallmusic/sdk/sampler'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
@@ -327,6 +331,7 @@ function stripReturn(now: Settings, before: Settings, after: Settings, blank: Pa
 }
 
 export class MusicProject extends EventTarget {
+  soundVersion = soundVersion.value
   private layout = readTrackLayout({ midi: [], audio: [] })
   /** Stable addresses. A hole after deletion never changes another channel's routes. */
   get tracks(): MusicTracks {
@@ -462,6 +467,10 @@ export class MusicProject extends EventTarget {
         returns = [
           ...receivers.map(({ id }) => detachStudio(this, id)),
           ...constellationOn(this, n).map(id => detachConstellation(this, id)),
+          ...this.placements.placed
+            .filter(d => d.track === n)
+            .map(d => detachPlaced(this, d))
+            .reverse(),
         ]
         returnSampler = this.sampler.release(n)
         taken = this.sequence.takeChannel(n)
@@ -549,6 +558,7 @@ export class MusicProject extends EventTarget {
   }
   // Music owns this rack separately from the receiver's Studio settings.
   // Share a stable snapshot with device panels and the playback scheduler.
+  readonly placements: DeviceOwners = new DeviceOwners(this, () => this.changed())
   private rack: Rack = Object.freeze({})
   get constellation() {
     return this.rack
@@ -565,8 +575,11 @@ export class MusicProject extends EventTarget {
       Object.freeze(slot.destinations)
       Object.freeze(slot)
     }
-    this.rack = Object.freeze(next)
-    this.changed()
+    this.batch(() => {
+      this.rack = Object.freeze(next)
+      this.placements.retain(next)
+      this.changed()
+    })
   }
 
   constellationReceivers() {
@@ -845,7 +858,8 @@ export class MusicProject extends EventTarget {
       const device = constellationDevices[id]!
       if (device.kind === 'effect') feed('Grains', device.title)
       else if (device.kind === 'instrument') {
-        if (device.midi && slot.channel) add(slot.channel, 'Synth', device.title)
+        const channel = outputChannel(id, slot, this.placements.channel(id))
+        if (channel) add(channel, 'Synth', device.title)
         else feed('Synth', device.title)
       }
     }
@@ -930,7 +944,7 @@ export class MusicProject extends EventTarget {
     return this.cached
   }
   get performance() {
-    return { ...this.settings, ...this.offsets }
+    return { ...performancePatch(this.settings, this.placements.placed), ...this.offsets }
   }
   readonly readTime = () => this.at
   private depth = 0
@@ -979,8 +993,13 @@ export class MusicProject extends EventTarget {
     const tempo = patch.audioTempo
     const s = this.settings
     // Removing and restoring a device or strip must not resample the song's modulation clock.
+    const playing = performancePatch(s, this.placements.placed)
+    // Supplying the assignments explicitly keeps a hand edit of a resting
+    // Octopus input from writing through its arms into the saved patch.
+    if (!patch.octopus && this.placements.find('studio:octopus')?.off)
+      patch = { ...patch, octopus: s.octopus }
     const edited = applyPatch(s, patch)
-    const next = keepClock ? edited : retune(s, edited, this.at, this.chain)
+    const next = keepClock ? edited : retune(playing, edited, this.at, this.chain)
     this.batch(() => {
       // The selected MIDI program is a live overlay. Turning a different dial
       // must not overwrite the sound to restore when the overlay is removed.
@@ -1050,9 +1069,17 @@ export class MusicProject extends EventTarget {
     }
     // WF-33 is supplied via the external strip input. Never double its score
     // with the simulator's autonomous voice.
-    this.liveFrame = out
+    this.liveFrame =
+      s.routes === this.settings.routes && s.octopus === this.settings.octopus
+        ? out
+        : { ...out, routes: this.settings.routes, octopus: this.settings.octopus }
     const returns = out.avenue?.TapeA?.patch.power || out.avenue?.TapeB?.patch.power
-    return { ...out, audioWf33: 0, ...(returns ? { feedAvenue: true } : {}) }
+    return {
+      ...out,
+      audioWf33: 0,
+      soundVersion: this.soundVersion,
+      ...(returns ? { feedAvenue: true } : {}),
+    }
   }
   update(seconds: number, dt: number, origin?: number) {
     this.at = seconds
@@ -1083,6 +1110,7 @@ export class MusicProject extends EventTarget {
       receiver: this.receiver.describe(),
       sampler: this.sampler.describe(),
       constellation: structuredClone(this.rack),
+      ...(this.placements.saved && { devices: structuredClone(this.placements.saved) }),
       settings: structuredClone(this.settings),
       inputs: musicInputs.map(({ id, name }) => ({
         id,

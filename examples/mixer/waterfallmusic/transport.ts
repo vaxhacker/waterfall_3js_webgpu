@@ -653,6 +653,7 @@ export async function renderSong(
   // Older songs can hold more strips than a new song may open.
   song.restoreTracks(everyTrack)
   song.instruments.legacy = project.instruments.legacy
+  song.soundVersion = project.soundVersion
   for (const slot of [0, 1] as const) song.routeClip(slot, project.clipTo(slot))
   const mix = new SoundMixer(
     ctx,
@@ -665,7 +666,8 @@ export async function renderSong(
   )
   const { sequence, receiver } = song
   const data = project.describe()
-  song.constellation = structuredClone(project.constellation)
+  song.constellation = data.constellation
+  song.placements.restore(data.devices)
   // The clip deck stays on the live project. Freeze its monitor choices
   // once for both the mixer and the rack's feedback checks.
   const feeds = project.activeStripFeeds()

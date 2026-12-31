@@ -87,7 +87,7 @@ function drawPanel(
     d.dials.every(f => f.key === d.viewKey || p[f.key] === patch[f.key]),
   )
   const buildControls = (advanced: boolean) => {
-    const fields = d.dials.filter(field => !!field.advanced === advanced)
+    const fields = d.dials.filter(field => !field.hidden && !!field.advanced === advanced)
     if (!fields.length) return null
     return html`<div class="deviceControls" ?data-advanced=${advanced}>${fields.map(field => {
       const value = patch[field.key]!

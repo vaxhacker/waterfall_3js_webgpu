@@ -66,6 +66,7 @@ interface SurfaceState {
   change: (patch: DevicePatch) => void
   wiring?: DeviceWiring | undefined
   on: boolean
+  titled?: boolean
   toggle: () => void
   alert?: string
   level?: { dial: DeviceDial; value: number; change: (value: number) => void }
@@ -88,10 +89,12 @@ export function instrumentSurface(s: SurfaceState) {
   const face = layout({
     name: html`<strong class="instrument-name">${spec.title}</strong>`,
     brand: html`<span class="imprint">${waterfallMark}</span>`,
-    power: html`<span class="topline"><button class="power" type="button" aria-pressed=${s.on}
+    power: s.titled
+      ? html``
+      : html`<span class="topline"><button class="power" type="button" aria-pressed=${s.on}
       aria-label=${spec.title + ' power'} @click=${s.toggle}><svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 2v8M5 5a7 7 0 1 0 10 0"/></svg>${s.on ? 'On' : 'Off'}</button></span>`,
     notice: s.alert ? html`<small role="status" class="warning">${s.alert}</small>` : null,
-    programs: s.programs,
+    programs: s.titled ? html`` : s.programs,
     art: html`<div class="scope">${s.art}</div>`,
     inlet:
       s.inlet || sources.length

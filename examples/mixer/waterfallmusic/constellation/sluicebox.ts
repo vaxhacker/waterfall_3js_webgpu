@@ -1,5 +1,5 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
-import { preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
+import { held, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 export const lanes = ['Start', 'Size', 'Pitch', 'Drive', 'Cutoff', 'Resonance', 'Delay', 'Pan']
@@ -607,7 +607,7 @@ export const device: Module = {
   presets: [
     program('Coin counter', {}),
     program('Tidal ledger', {
-      sourceCard: 3,
+      sourceCard: held(3),
       division: 1,
       pitch: -7,
       start: 5,
@@ -625,7 +625,7 @@ export const device: Module = {
       arg2: 0,
     }),
     program('Dividend', {
-      sourceCard: 1,
+      sourceCard: held(1),
       clock: 1,
       period: 90,
       resetMs: 1170,
@@ -643,7 +643,7 @@ export const device: Module = {
       op5: 6,
     }),
     program('Long division', {
-      sourceCard: 6,
+      sourceCard: held(6),
       division: 2,
       cycle: 32,
       pitch: -12,

@@ -71,7 +71,8 @@ for (const [id, spec] of Object.entries(generators)) {
         assert.deepEqual(generate(state, length), hits)
         if (length === 24 && !Object.keys(patch).length) assert.ok(hits.length)
         const wire = s.messages().filter(e => e.voice !== undefined)
-        assert.equal(wire.length, hits.length * 2)
+        const bars = Array.from({ length: s.bars }, (_, bar) => generate(state, length, undefined, bar))
+        assert.equal(wire.length, bars.flat().length * 2)
         const open = new Set()
         for (const { seconds, voice, bytes } of wire) {
           assert.ok(seconds >= 0 && seconds <= s.seconds + 1e-9)

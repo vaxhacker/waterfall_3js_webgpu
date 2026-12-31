@@ -81,14 +81,22 @@ const button = (host, name) => host.getByRole('button', { name, exact: true })
 
 async function emptyChain() {
   const { tab, chain, add, shot } = await open(1440, 960)
-  assert.equal(await chain.locator('.empty').count(), 0, 'PX has notes, so the chain is not empty')
+  assert.equal(await chain.locator('.empty').count(), 0)
   await tab.evaluate(() => window.waterfallMusic.sequence.selectChannel(2))
-  await chain.locator('.empty').waitFor()
+  await chain.locator('rack-device[data-uid="2:px"]').waitFor()
+  assert.equal(await chain.locator('.empty').count(), 0, 'A track without notes shows where to write them')
   assert.equal(await chain.locator('music-add-device').count(), 1, 'One way to add a device')
   await shot('empty')
   await add('wf33')
-  await chain.locator('.empty').waitFor({ state: 'detached' })
   assert.equal(await chain.locator('rack-device[data-uid="2:wf33"]').count(), 1)
+  // An audio strip has nothing in it until somebody adds an effect.
+  await tab.evaluate(() => window.waterfallMusic.windows.open('Birds'))
+  const strip = tab.locator('desktop-window[data-guest] music-track-chain')
+  await strip.locator('.empty').waitFor()
+  assert.equal(await strip.locator('music-add-device').count(), 1, 'One way to add an effect')
+  await tab.evaluate(() => window.find('desktop-window[data-guest] music-track-chain, music-track-chain[windowed]')[0].add({ key: 'strip:EQ' }))
+  await strip.locator('.empty').waitFor({ state: 'detached' })
+  await tab.evaluate(() => window.waterfallMusic.desktop.close(window.waterfallMusic.windows.idOf('Birds')))
   assert.equal(await chain.locator('music-add-device').count(), 1)
   // Without tracks there is no chain, and Undo brings both back.
   await tab.evaluate(() => { const { project } = window.waterfallMusic; for (const n of [...project.tracks.midi]) project.removeMidiTrack(n) })
@@ -219,7 +227,7 @@ async function removeAndUndo() {
   await button(mixer, 'Undo remove Reverb').click()
   await settle(tab)
   assert.equal(await chain.locator('[data-device="Reverb"]').count(), 1)
-  assert.deepEqual(await guests(), ['Reverb · Audio 01'], 'Undo brings the window back')
+  assert.deepEqual(await guests(), ['Reverb · Audio 1'], 'Undo brings the window back')
   assert.equal(await button(mixer, 'Undo remove Reverb').count(), 0)
 
   // One that does not fit says why. It stays on offer, also when another track makes room for it.
@@ -300,7 +308,7 @@ async function audioSide() {
     project.routeAudio(3, project.tracks.audio[1])
   })
   await add('strip:Glue', 'strip:EQ')
-  assert.match(await chain.locator('.divider').innerText(), /Audio 02/)
+  assert.match(await chain.locator('.divider').innerText(), /Audio 2/)
   assert.match(await row('EQ').innerText(), /Also changes MIDI 03/)
   const order = await chain.locator(':is(rack-device, .divider)').evaluateAll(all => all.map(el => el.dataset.device ?? 'audio'))
   assert.deepEqual(order, ['px', 'audio', 'Glue', 'EQ'])
@@ -377,9 +385,9 @@ async function smallScreens() {
       // A finger reaches each line from 16 px on either side.
       const reach = await tab.evaluate(() => window.find('column-splitter').map(line => {
         line.scrollIntoView({ block: 'center' })
-        const { left, top, width, height } = line.getBoundingClientRect()
+        const { left, top, bottom, width, height } = line.getBoundingClientRect()
         // The chain line can start above the window. Test it where it shows.
-        const [x, y] = [left + width / 2, line.rows ? top + height / 2 : Math.max(top, 0) + innerHeight / 2]
+        const [x, y] = [left + width / 2, line.rows ? top + height / 2 : (Math.max(top, 0) + Math.min(bottom, innerHeight)) / 2]
         const hits = [-16, 16].map(by => {
           const at = line.rows ? [x, y + by] : [x + by, y]
           return line.getRootNode().elementFromPoint(...at) === line || { at, found: document.elementsFromPoint(...at).map(el => el.localName + '#' + el.id) }
