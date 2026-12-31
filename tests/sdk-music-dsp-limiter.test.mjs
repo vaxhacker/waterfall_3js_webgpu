@@ -115,14 +115,14 @@ test('Studio keeps short transient shoulders but stops modulating held bass in e
   }
   for (const { name, patch } of design.limiterPresets.filter(p => p.patch.audioLimiterAlgorithm === 3)) {
     const old = render(x, patch)
-    const current = render(x, { ...patch, soundVersion: 1 })
+    const current = render(x, { ...patch, ...counted })
     t.diagnostic(`${name} at 100 Hz, H3 in dBc ${h3(old)}, ${h3(current)}`)
     assert.ok(h3(current) < -75, name)
     if (patch.audioLimiterTransient !== 2) assert.ok(h3(old) > -60, name)
     assert.ok(reference(64)(current) <= 10 ** (patch.audioLimiterCeiling / 20) + 1e-6)
     const hit = new Float32Array(2400).fill(.02)
     hit[127] = 1
-    const short = { ...patch, soundVersion: 1 }
+    const short = { ...patch, ...counted }
     const before = delay + 127 - 6
     const clip = render(hit, { ...short, audioLimiterTransient: 0 })
     const predict = render(hit, { ...short, audioLimiterTransient: 1 })
@@ -138,7 +138,7 @@ test('no program adds a second deep cut after a loud entry at 1× or 4×', () =>
   for (let i = 0; i < at; i++) x[i] *= .03 / .8
   for (const { name, patch } of design.limiterPresets) {
     for (const audioLimiterOversample of [0, 2]) {
-      const y = render(x, { ...patch, audioLimiterOversample, soundVersion: 1 })
+      const y = render(x, { ...patch, audioLimiterOversample, ...counted })
       const power = ms => {
         const start = at + delay + 48 * ms
         let sum = 0
