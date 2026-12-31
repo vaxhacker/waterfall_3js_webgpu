@@ -290,3 +290,16 @@ header device-strip::part(bypass) { display: none !important; }
    subset, with the other tabs still available for making new connections. */
 .patch { --unused-routes: flex; }
 .selectors > span { text-align:center; font-weight:700; }
+.strike {
+  border-top: 1px solid #6e524744;
+  padding-top: 7px;
+  grid-template-columns: minmax(0, 1.3fr) minmax(58px, 1fr);
+}
+.strike .selectors { display: grid; gap: 6px; }
+.strike face-picker { --menu-picture-width: 24%; }
+@container (width < 485px) {
+  .strike face-picker { --menu-picture-width: 0px; }
+}
+@container (width < 308px) {
+  .front .tabs { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}

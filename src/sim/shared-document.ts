@@ -156,7 +156,10 @@ export function tourText(tour: Tour, format: 'gist' | 'file' = 'gist') {
     const full = JSON.stringify(plainTour(tour), skipUnused, 2)
     if (fitsDocument(full)) return full
   }
-  return checkedText(JSON.stringify(tourEntry(tour), null, 2))
+  // A fully routed mixer can exceed the text limit on indentation alone.
+  const entry = tourEntry(tour)
+  const text = JSON.stringify(entry, null, 2)
+  return fitsDocument(text) ? text : checkedText(JSON.stringify(entry))
 }
 export interface PackContents {
   scene?: string

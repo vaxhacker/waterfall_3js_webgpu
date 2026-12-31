@@ -1,0 +1,60 @@
+:host {
+  display: block;
+  position: relative;
+  margin-block: 4px;
+  color: #ffb5a7;
+  font: 600 10px/1 ui-monospace, monospace;
+  user-select: none;
+}
+.plot {
+  position: relative;
+  height: 124px;
+  overflow: clip;
+  background: linear-gradient(#12090bc4, #41121966);
+  border-block: 1px solid #ffa58538;
+}
+svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.handle {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+  cursor: ns-resize;
+}
+.split { cursor: ew-resize; top: 14px; width: 42px; }
+.handle b {
+  min-width: 20px;
+  text-align: center;
+  line-height: 15px;
+  border: 1px solid #ff937d;
+  border-radius: 4px;
+  background: linear-gradient(#94352f, #4a1718);
+  box-shadow: 0 1px 5px #130307;
+  color: #fff6df;
+}
+.split b {
+  min-width: 36px;
+  font-size: 10px;
+  color: #341716;
+  background: linear-gradient(#ffdfb1, #fa926d);
+  border-color: #ffe6c1;
+  border-radius: 4px 4px 8px 8px;
+}
+.handle[data-muted] b { background: #291c1b; color: #e5a997; border-style: dashed; }
+.handle:hover b, .handle:focus-visible b, .handle[data-manual-hold] b {
+  background: #fff2b9;
+  color: #351808;
+}
+/* The split tags are already bright at rest. Invert them for keyboard focus. */
+.split:focus-visible b { background: #761b18; color: #fff2b9; }
+.scale { position: relative; height: 16px; }
+.scale span { position: absolute; top: 5px; transform: translateX(-50%); }
+.scale span:first-child { transform: none; }
+.scale span:last-child { transform: translateX(-100%); }
+@media (forced-colors: active) {
+  .handle b { border-color: ButtonText; }
+  .handle:focus-visible b { outline: 2px solid Highlight; }
+}
