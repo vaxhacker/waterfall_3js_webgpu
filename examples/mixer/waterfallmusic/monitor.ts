@@ -435,7 +435,7 @@ const fall = 1.6
 /** The transport of the song, along the bottom of the desk. It only connects:
  * the elements in it know nothing of a song, and the transport nothing of them. */
 export class MusicToolbar extends ClockPanel {
-  static override properties = { picture: {} }
+  static override properties = { ...ClockPanel.properties, picture: {} }
   static override styles = css`
  :host{display:block;font:500 14px/1.3 Inter,'Segoe UI',Arial,sans-serif;color:#f1fffb;--bar-foot:env(safe-area-inset-bottom,0px)}
  .clock{display:flex;align-items:flex-end;gap:12px;margin-bottom:4px}
