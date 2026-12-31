@@ -196,7 +196,8 @@ export function studio(rate, biquad) {
   }
   globalThis.AudioWorkletNode = AudioWorkletNode
 
-  /** Play two channels through and hear them on the other side. */
+  /** Play two channels through and hear them on the other side. The page may hear of
+   * the end of a source some blocks late, while the render has gone on. */
   function play(input, output, [left, right]) {
     const out = [new Float32Array(left.length), new Float32Array(left.length)]
     let frame = 0
@@ -206,7 +207,7 @@ export function studio(rate, biquad) {
     source.connect(input)
     for (; frame < left.length; frame += size) {
       block++
-      for (const marker of markers) if (marker.at <= ctx.currentTime) {
+      for (const marker of markers) if (marker.at + (ctx.late ?? 0) * size / rate <= ctx.currentTime) {
         markers.delete(marker)
         marker.onended?.()
       }
