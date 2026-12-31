@@ -184,7 +184,9 @@ function render(p: Patch, frame: AudioFrame) {
   const ms = rate / 1000
   const step = (15 * rate) / frame.tempo
   const { cursor } = path(p, regions(p))
-  const played: readonly Hit[] = drone ? [{ at: 0, length: frame.length, note: 60, velocity: 108 }] : frame.notes
+  const played: readonly Hit[] = drone
+    ? [{ at: 0, length: frame.length, note: 60, velocity: 108 }]
+    : frame.notes
   const notes = played
     .slice(0, noteLimit(frame))
     .filter(
