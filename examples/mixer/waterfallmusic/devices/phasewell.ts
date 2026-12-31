@@ -575,14 +575,15 @@ const seam = 0.2
  * can know that piece while it runs, so this works on the whole side, which
  * still has the level from before its limiter. */
 function finish(
-  { pass = 0, rate }: AudioFrame,
+  { starts = [0], rate }: AudioFrame,
   side: Float32Array,
   limit: (x: number) => number,
   levelAt: (i: number) => number,
 ) {
   const size = side.length
-  // The last pass repeats. It can be a frame longer than the ones before it.
-  const from = pass && pass * (Math.floor(size / pass) - 1)
+  // The last pass repeats. Without one before it, the buffer is all there is.
+  const from = starts.at(-1)!
+  const pass = from - (starts.at(-2) ?? from)
   const last = size - from
   // The host eases the end of the repeat into the end of the pass before it, and
   // turns that up where the two differ, which would move the mean again. So let
@@ -664,7 +665,7 @@ function renderTwins(p: Patch, frame: AudioFrame) {
   const rightOut = acOutput(rate)
   const fadeAt = outputLevel(frame, 1)
   // What repeats goes through its limiter afterwards.
-  const again = frame.open ? !!frame.pass : !!frame.loop
+  const again = frame.open ? !!frame.starts : !!frame.loop
 
   function advance(bank: Twin[], other: Twin[], sum: number) {
     let out = 0
@@ -733,7 +734,7 @@ function renderClassic(p: Patch, frame: AudioFrame) {
   const cross = 0.01 * p.coupling!
   const levelAt = outputLevel(frame, p.mute ? 0 : 0.01 * p.volume!)
   // A closed pass keeps the sound of older songs.
-  const again = !!frame.open && !!frame.pass
+  const again = !!frame.open && !!frame.starts
   let dcL = 0,
     dcR = 0,
     bus = 0
@@ -831,7 +832,7 @@ const soundOf = (p: Patch, { tempo, length, bars = 1 }: Score) =>
   [tempo, Math.round(length / bars), ...signalKeys.map(k => p[k])].join('/')
 
 function rememberTrace(p: Patch, frame: AudioFrame) {
-  const { left, right, rate, channel, open, pass } = frame
+  const { left, right, rate, channel, open } = frame
   if (channel < 1 || channel > 16 || !left.length) return
   const sound = soundOf(p, frame)
   const rank = open ? 2 : frame.loop ? 1 : 0
@@ -840,9 +841,10 @@ function rememberTrace(p: Patch, frame: AudioFrame) {
   const shown = scopes.get(channel)
   if (shown && shown.sound === sound && shown.root === frame.root && shown.rank > rank) return
   // An open frame holds the first pass, any that nobody hears and the one that
-  // repeats, which the panel shows. That one can be a frame longer.
-  const passes = open && pass ? Math.floor(left.length / pass) : 1
-  const length = left.length - (passes > 1 ? pass! * (passes - 1) : 0)
+  // repeats, which the panel shows.
+  const starts = (open && frame.starts) || [0]
+  const passes = starts.length
+  const length = left.length - starts.at(-1)!
   const bars = (frame.bars ?? passes) / passes
   const count = Math.max(1, Math.min(128, Math.ceil((20 * length) / rate)))
   const stride = Math.max(1, Math.round(rate / 12000))

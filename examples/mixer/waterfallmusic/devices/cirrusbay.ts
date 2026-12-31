@@ -7,12 +7,11 @@ import {
   releaseEnd,
   sceneClock,
   showWhen,
-  slowStep,
   tail,
   travelPath,
 } from '@waterfallmusic/sdk/devices/driftbank'
 import { stripFromTake } from '@waterfallmusic/sdk/devices/tape'
-import type { AudioFrame, Device, Dial, Hit, Patch, Source } from '@waterfallmusic/sdk/devices/types'
+import type { AudioFrame, Device, Dial, Hit, Patch, Score, Source } from '@waterfallmusic/sdk/devices/types'
 
 const letters = [...'ABCDEFGH']
 const whiteKeys = [0, 2, 4, 5, 7, 9, 11, 12]
@@ -273,10 +272,11 @@ function reflections(p: Patch, frame: AudioFrame, step: number) {
 }
 
 const display = sceneClock()
-function settles(p: Patch) {
+function settles(p: Patch, { tempo }: Score) {
+  const step = 15 / tempo
   return Math.max(
-    tail(slowStep * p.lowTime!, p.lowReturn!, p.echo!),
-    tail(slowStep * p.highTime!, p.highReturn!, p.echo!),
+    tail(step * p.lowTime!, p.lowReturn!, p.echo!),
+    tail(step * p.highTime!, p.highReturn!, p.echo!),
   )
 }
 

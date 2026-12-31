@@ -1,4 +1,13 @@
-import type { AudioFrame, Device, Dial, Face, Hit, Patch, Source } from '@waterfallmusic/sdk/devices/types'
+import type {
+  AudioFrame,
+  Device,
+  Dial,
+  Face,
+  Hit,
+  Patch,
+  Score,
+  Source,
+} from '@waterfallmusic/sdk/devices/types'
 import { soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 
 const clamp = (x: number, low = 0, high = 1) => Math.max(low, Math.min(x, high))
@@ -1639,11 +1648,12 @@ function createBlock(rate: number) {
 /** Seconds until a run has all its sound. The two delays let nothing past them,
  * so a short bar would repeat their silence. The left one reaches 5 ms further.
  * A chord of combs starts late too, after one turn of its lowest one, and the
- * filters need a fifth of a second to come to rest. */
-function abyssalWait(p: Patch) {
+ * filters need a fifth of a second to come to rest. The echo comes after all. */
+function abyssalWait(p: Patch, { tempo }: Score) {
   const delays = p.spin ? 0.01 * Math.max(laneMost(p, 24) + 0.005 * laneMost(p, 36), laneMost(p, 25)) : 0
   const combs = p.chord! >= ringNames.length && laneMost(p, 26) ? Math.min(longestComb, 1 / lowestComb(p)) : 0
-  return delays + combs + 0.2
+  const echo = (p.echo! * 15) / tempo
+  return delays + combs + echo + 0.2
 }
 
 /** The pass that each channel last rendered: its bars, the sixteenths in a bar and
@@ -1670,12 +1680,12 @@ function renderAbyssal(p: Patch, f: AudioFrame) {
   const stepSeconds = 15 / f.tempo
   const step = stepSeconds * rate
   const changes = p.mode ? keyChanges(f.notes, step) : []
-  // A run that the host joins to itself holds several passes of this many frames.
-  // The last one repeats, and can be a frame longer. Each reads the faders from
-  // its own start, so all of them move like the panel does.
-  const pass = (f.open && f.pass) || size
-  const passes = Math.max(1, Math.floor(size / pass))
-  rememberPass(p, f, passes)
+  // A run that the host joins to itself holds several passes, and the last one
+  // repeats. Each reads the faders from its own start, so all of them move like
+  // the panel does.
+  const starts = (f.open && f.starts) || [0]
+  const pass = starts[1] ?? size
+  rememberPass(p, f, starts.length)
   if ((p.mode && !changes.length) || !f.sources.length) return
   const older = isOlder(p)
   const drift = createDrift(p)
@@ -1714,7 +1724,7 @@ function renderAbyssal(p: Patch, f: AudioFrame) {
     level = 0,
     hz = 0,
     gain = -1,
-    start = 0
+    turn = 0
   let held: Hit | undefined
   // Until the first key the oscillators wait at its pitch. In an older song they
   // wait at Root.
@@ -1726,16 +1736,16 @@ function renderAbyssal(p: Patch, f: AudioFrame) {
       index++
       target = held ? held.velocity / 127 : 0
     }
-    if (i === start + pass && start + 2 * pass <= size) start = i
+    if (i === starts[turn + 1]) turn++
     // A key and a pass start a new block, so all is in place at once.
     const n = Math.min(
       blockSize - (i & (blockSize - 1)),
       size - i,
       (changes[index]?.at ?? size) - i,
-      start + 2 * pass <= size ? start + pass - i : size,
+      (starts[turn + 1] ?? size) - i,
     )
     const tick = i / step
-    sampleMotion((i - start) / step, v)
+    sampleMotion((i - starts[turn]!) / step, v)
     if (held || !hz || !p.mode) {
       const note = held ? keyPitch(held, tick) : early ? keyPitch(early, early.at) : p.key!
       hz = f.root * 2 ** ((clamp(note, 0, 127) - 69) / 12)
@@ -4582,6 +4592,7 @@ export const device: Device = {
   presets: abyssalPrograms,
   panelOnly: true,
   viewKey: 'lane',
+  silent: silentKeys,
   cycle: motionBars,
   carries: p => (p[soundRun.key] ? seam : 0),
   settles: abyssalWait,

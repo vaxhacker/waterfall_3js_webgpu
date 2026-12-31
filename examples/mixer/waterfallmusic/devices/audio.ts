@@ -132,7 +132,7 @@ export function renderOn(
   // Playback moves on after the frames of the first pass, a whole number that
   // may lie half a frame beside the beat. The second pass starts right there.
   const size = first.left.length
-  const wait = d.settles?.(patch) ?? 0
+  const wait = d.settles?.(patch, frame) ?? 0
   const most = Math.max(mostPasses, Math.ceil((longestWait * frame.rate) / size))
   const passes = Math.max(1, Math.min(most, Math.ceil((wait * frame.rate) / size)))
   // The unheard passes sound like the ones that repeat, on whole frames.
@@ -158,7 +158,7 @@ export function renderOn(
     ...frame,
     ...run,
     open: true,
-    pass: size,
+    starts: starts.slice(0, -1),
     length: start * perFrame + frame.length,
     bars: bars * plan.length,
     notes: each(score => score.notes),

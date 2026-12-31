@@ -7,7 +7,6 @@ import {
   releaseEnd,
   sceneClock,
   showWhen,
-  slowStep,
   tail,
   travelPath,
 } from '@waterfallmusic/sdk/devices/driftbank'
@@ -306,13 +305,14 @@ function activeScenes(p: Patch) {
 }
 
 const panelClock = sceneClock()
-function settles(p: Patch) {
+function settles(p: Patch, { tempo }: Score) {
+  const step = 15 / tempo
   if (!p.mix) return 0
   const echo = Math.max(
-    tail(p.lowSteps! * slowStep, p.lowReturn!, p.echo!),
-    tail(p.highSteps! * slowStep, p.highReturn!, p.echo!),
+    tail(p.lowSteps! * step, p.lowReturn!, p.echo!),
+    tail(p.highSteps! * step, p.highReturn!, p.echo!),
   )
-  const limit = Math.min(p.history!, p.freeze ? p.latch! * slowStep : Infinity)
+  const limit = Math.min(p.history!, p.freeze ? p.latch! * step : Infinity)
   const stand = ((farthest * p.steady!) / 100) * (2 - p.reach! / 100)
   const ramp = Math.abs(p.move!) / 200
   const longest = activeScenes(p).map(n => {
@@ -321,10 +321,10 @@ function settles(p: Patch) {
       ? Math.min(limit, ((pos + ramp) * farthest * p.reach!) / 100)
       : limit * (1 - pos + ramp)
     const snap = p['snap' + n]!
-    const grid = snap === 2 ? slowStep : snap ? slowStep * divisions[p.division!]! : 0
+    const grid = snap === 2 ? step : snap ? step * divisions[p.division!]! : 0
     const size = p.read ? (back * p['window' + n]!) / 400 : p['size' + n]! / 1000
     // Half a grid is the largest rounding error. A fixed delay can
-    // never round above twice its value, even at the slowest tempo.
+    // never round above twice its value.
     const rounded = p.read ? Math.min(back * 2, back + grid / 2) : back + grid / 2
     const delay = Math.min(limit, rounded + (p.read ? stand : 0) + (size * p.scatter!) / 100)
     return tail(delay, p.freeze ? 0 : p['feedback' + n]!, p.mix!)

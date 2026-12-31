@@ -490,7 +490,7 @@ for (const d of grains) {
     const delay = { driftbank: 'low', cirrusbay: 'lowTime', stillroom: 'lowSteps', frostmill: 'bassTime' }[id]
     const low = mill ? 'bassTail' : 'lowReturn', high = mill ? 'airTail' : 'highReturn'
     const base = { ...startFor(d), [low]: 0, [high]: 0, [mix]: 100, [delay]: 16 }
-    const wait = extra => d.settles({ ...base, ...extra })
+    const wait = extra => d.settles({ ...base, ...extra }, { tempo: 30 })
     assert.ok(wait({}) > wait({ [delay]: 1 }))
     assert.ok(wait({ [low]: 75 }) >= wait({}) + 4, id)
     assert.equal(wait({ [mix]: 0 }), wait({ [mix]: 0, [low]: 100, [delay]: 1 }))
@@ -615,12 +615,12 @@ for (const d of grains) {
     // tiled from the settled pass in both playback and export. A four-bar
     // input, e.g. a receiver, instead advances across all four bars.
     const patch = { ...p, ...({
-      driftbank: { mix: 100, low: 8, high: 8, lowReturn: 0, highReturn: 0 },
-      cirrusbay: { echo: 100, lowTime: 8, highTime: 8, lowReturn: 0, highReturn: 0 },
+      driftbank: { mix: 100, low: 8, high: 8, lowReturn: 45, highReturn: 45 },
+      cirrusbay: { echo: 100, lowTime: 8, highTime: 8, lowReturn: 45, highReturn: 45 },
       stillroom: { echo: 0, history: 4, position1: 100, feedback1: 0, feedback2: 0, feedback3: 0 },
-      frostmill: { echo: 0, memory: 8, positionA: 100, recycleA: 0, recycleB: 0, recycleC: 0 },
+      frostmill: { echo: 0, memory: 8, positionA: 100, recycleA: 45, recycleB: 0, recycleC: 0 },
     })[id] }
-    assert.equal(d.settles(patch), 4)
+    assert.equal(d.settles(patch, { tempo: 120 }), 4)
     const read = tick => face(d, patch, tick, { length: 64, bars: 4 }).current
     playOn(d, patch, { scheduled: true })
     assert.equal(read(0), 1)

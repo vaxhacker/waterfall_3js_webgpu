@@ -1,6 +1,15 @@
 import { noteLimit, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 import { stripFromTake } from '@waterfallmusic/sdk/devices/tape'
-import type { AudioFrame, Device, Dial, Face, Hit, Patch, Source } from '@waterfallmusic/sdk/devices/types'
+import type {
+  AudioFrame,
+  Device,
+  Dial,
+  Face,
+  Hit,
+  Patch,
+  Score,
+  Source,
+} from '@waterfallmusic/sdk/devices/types'
 
 const slots = Array.from({ length: 8 }, (_, i) => i + 1)
 const reels = ['Tide glass', 'Silver reed', 'Clay rim', 'Arc wire', 'Rain veil']
@@ -92,15 +101,12 @@ export function travelPath(
   }
 }
 
-/** The host asks for seconds before it sends the score. Use the longest
- * sixteenth it supports (30 BPM) so a slow clock cannot lose the first tap. */
-export const slowStep = 15 / 30
 /** Keep the first tap plus returns down to 5% of full level (about -26 dB).
  * At unity feedback the host supplies as much history as it can. */
 export function tail(seconds: number, feedback: number, mix = 100) {
   if (!mix || !seconds) return 0
   if (mix <= 5 || !feedback) return seconds
-  if (feedback >= 100) return 8 * 16 * 24 * slowStep // Eight passes of the longest score.
+  if (feedback >= 100) return Infinity
   return seconds * Math.ceil(Math.log(5 / mix) / Math.log(feedback / 100))
 }
 
@@ -118,7 +124,7 @@ export function releaseEnd({ left, right, rate, open }: AudioFrame) {
 }
 
 /** A percentage capture or a note latched to the end counts just one pass. */
-export const passFrames = (f: AudioFrame) => (f.open && f.pass) || f.left.length
+export const passFrames = (f: AudioFrame) => (f.open && f.starts?.[1]) || f.left.length
 
 /** The host can tile one track over a longer song, even on export. Remember
  * the scheduled score (never the audio) so the lamp can use the same clock
@@ -831,8 +837,10 @@ function output(p: Patch, f: AudioFrame) {
   }
 }
 const clock = sceneClock()
-const settles = (p: Patch) =>
-  Math.max(tail(slowStep * p.low!, p.lowReturn!, p.mix!), tail(slowStep * p.high!, p.highReturn!, p.mix!))
+function settles(p: Patch, { tempo }: Score) {
+  const step = 15 / tempo
+  return Math.max(tail(step * p.low!, p.lowReturn!, p.mix!), tail(step * p.high!, p.highReturn!, p.mix!))
+}
 function render(p: Patch, f: AudioFrame) {
   clock.record(p, f)
   f.left.fill(0)

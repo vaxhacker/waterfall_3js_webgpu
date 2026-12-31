@@ -7,11 +7,10 @@ import {
   releaseEnd,
   sceneClock,
   showWhen,
-  slowStep,
   tail,
   travelPath,
 } from '@waterfallmusic/sdk/devices/driftbank'
-import type { Device, Dial, Hit, Patch } from '@waterfallmusic/sdk/devices/types'
+import type { Device, Dial, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
 const letters = 'ABCDEFGH'
 // The original's read point stands still for up to four seconds, and its longest
@@ -169,18 +168,19 @@ function activeRegions(p: Patch) {
 }
 
 const display = sceneClock()
-function settles(p: Patch) {
+function settles(p: Patch, { tempo }: Score) {
+  const step = 15 / tempo
   const echo = Math.max(
-    tail(p.bassTime! * slowStep, p.bassTail!, p.echo!),
-    tail(p.airTime! * slowStep, p.airTail!, p.echo!),
+    tail(p.bassTime! * step, p.bassTail!, p.echo!),
+    tail(p.airTime! * step, p.airTail!, p.echo!),
   )
-  const memory = slowStep * p.memory!
+  const memory = step * p.memory!
   const longest = activeRegions(p).map(letter => {
     const position = p['position' + letter]!
     // Both the memory and grid are in sixteenths. Round before scatter,
     // exactly as at launch. A tap at zero has no delay to fill.
     const back = Math.min(1, ((p.read ? position : 100 - position) + p.sweep!) / 100) * p.memory!
-    const delay = (p.snap ? Math.round(back) : back) * slowStep
+    const delay = (p.snap ? Math.round(back) : back) * step
     const stand = p.read ? (longestStand * p.steady!) / 100 : 0
     if (!delay && !stand) return 0
     const lookback = Math.min(memory, delay + (memory * p.scatter!) / 100) + stand

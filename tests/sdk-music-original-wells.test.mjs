@@ -776,7 +776,7 @@ test('Stir all replaces all 64 bars in one edit and one Undo restores just that 
 test('Phase Well repeats a sound that starts later than its bar', () => {
   // All delays at their longest, 2.2 seconds, against bars of 50 to 800 ms.
   const patch = patchFor(well, { ...startFor(well), ...row('time', 100), repeats: 1 })
-  assert.ok(well.settles(patch) > 2.197)
+  assert.ok(well.settles(patch, { tempo: 300 }) > 2.197)
   for (const [tempo, length] of [[300, 16], [300, 8], [300, 4], [300, 2], [300, 1], [120, 1]]) {
     const { first, repeat } = playPasses(patch, { tempo, length })
     const bar = `${length} steps at ${tempo} BPM`

@@ -410,7 +410,7 @@ test('a short pass gets as many unheard passes as a late sound needs', () => {
   const late = {
     settles: () => 2,
     render(_, f) {
-      seen.push([f.pass, f.left.length])
+      seen.push([f.starts.length, f.starts.at(-1), f.left.length])
       for (const hit of f.notes) {
         const i = Math.round((hit.at * 15 * f.rate) / f.tempo) + 2 * f.rate
         if (i < f.left.length) f.left[i] = f.right[i] = 0.5
@@ -424,7 +424,7 @@ test('a short pass gets as many unheard passes as a late sound needs', () => {
   }
   const first = silent()
   renderOn(late, {}, frame, first, 0)
-  assert.deepEqual(seen, [[100, 2100]])
+  assert.deepEqual(seen, [[21, 2000, 2100]])
   assert.equal(frame.left[0], 0.5)
   assert.ok(first.left.every(x => x === 0))
 })

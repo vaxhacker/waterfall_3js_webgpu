@@ -216,8 +216,8 @@ test('A bar shorter than the two delays still repeats their sound, on both sides
   const voice = plain({ v0: 60, oscA: 1, spin: 1, v24: 100, v25: 100, v36: 100, v37: 50, repeats: 1 })
   // The longest time counts, wherever its fader is moving, and 5 ms on the left.
   const moving = { ...voice, v24: 0, ...motion(24, 4, [0, 100, 0]), v25: 0 }
-  for (const patch of [voice, moving]) assert.ok(device.settles({ ...defaults, ...patch }) >= 1.005)
-  assert.ok(device.settles({ ...defaults, ...voice, spin: 0 }) < 0.4, 'a pan needs no wait')
+  for (const patch of [voice, moving]) assert.ok(device.settles({ ...defaults, ...patch }, { tempo: 300 }) >= 1.005)
+  assert.ok(device.settles({ ...defaults, ...voice, spin: 0 }, { tempo: 300 }) < 0.4, 'a pan needs no wait')
   for (const patch of [voice, moving, { ...device.start, v24: 100, v25: 100 }])
     for (const length of [16, 8, 4, 1]) {
       const { repeat } = passes(patch, { tempo: 300, length })

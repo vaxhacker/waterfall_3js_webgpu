@@ -119,9 +119,9 @@ export interface AudioFrame extends Score {
   loop?: boolean
   /** The host joins the ends of this buffer. Leave them uncut, without a fade. */
   open?: boolean
-  /** Frames of one pass in an open buffer, which holds two or more of them. The
-   * last one repeats. It can be one frame longer than the others. */
-  pass?: number
+  /** The first frame of each pass in an open buffer, which holds two or more. The
+   * last one repeats. They can differ by a frame, because each starts on one. */
+  starts?: readonly number[]
   rate: number
   root: number
   left: Float32Array
@@ -182,7 +182,7 @@ export interface Device {
   /** Seconds until a run has all its sound, such as the longest delay before a
    * first echo. When a pass is shorter, the host plays more of them unheard and
    * repeats a later one. Only for a device that carries its sound over the loop. */
-  settles?: (patch: Patch) => number
+  settles?: (patch: Patch, score: Score) => number
   /** Settings that never change the sound, such as the page that a panel shows. */
   silent?: readonly string[]
   /** Notes can outlast the pass. The render also fills frame.opening. */
