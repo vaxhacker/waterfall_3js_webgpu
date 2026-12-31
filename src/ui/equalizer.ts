@@ -870,7 +870,7 @@ export class Equalizer extends SettingsPanel {
   private comparing() {
     const peers = this.peers?.filter(({ id }) => id !== this.track) ?? []
     if (this.bus !== 'audio' || !peers.length) return nothing
-    return html`<label><span>Compare</span>
+    return html`<label>Compare
       ${indexedSelect({ label: 'Compare with a channel', hint: 'Red shows where both channels fight for the same range.' },
         ['Off', ...peers.map(({ name }) => name)], peers.findIndex(({ id }) => id === this.peer) + 1, i => {
           this.endComparison()

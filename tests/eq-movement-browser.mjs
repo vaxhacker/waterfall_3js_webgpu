@@ -124,6 +124,8 @@ export async function checkEqMovement(page) {
 
   // Every dial keeps its own column, also in the narrow rack.
   await type('Range', '6')
+  // The mixer shows a pin at every dial, which takes room too.
+  await eq.evaluate(el => { el.pins = [] })
   for (const width of [1088, 785, 466, 390, 311, 278, 238]) {
     const overflow = await eq.evaluate(async (el, w) => {
       el.style.width = w + 'px'
@@ -139,9 +141,24 @@ export async function checkEqMovement(page) {
       return [width, row.querySelector('parameter-routes').getBoundingClientRect().top - bottom, button.scrollWidth <= button.clientWidth + 1]
     })
     assert.ok(label > 40 && below >= 0 && fits, 'Spectral at width ' + width + ': ' + [label, below, fits])
+    // Its sockets are as wide as those of the dial beside it, and the pin keeps clear of them and of the switch.
+    const [sockets, dial, clear] = await eq.evaluate(el => {
+      const row = el.shadowRoot.querySelector('.band-dials .toggle-row'), routes = row.querySelector('parameter-routes')
+      const socket = host => host.shadowRoot.querySelector('[part~=socket]').getBoundingClientRect()
+      const release = [...el.shadowRoot.querySelectorAll('.band-dials flow-slider')].at(-1)
+      const beside = release.shadowRoot.querySelector('parameter-routes') ?? release
+      const pin = row.querySelector('.pin').getBoundingClientRect(), own = socket(routes)
+      return [own.width, socket(beside).width, pin.bottom <= own.top + 1 && pin.width > 0]
+    })
+    assert.ok(sockets > dial - 2 && clear, 'Spectral sockets at width ' + width + ': ' + [sockets, dial, clear])
+    const compare = await eq.locator('label', { hasText: 'Compare' }).evaluate(node => node.innerText.trim())
+    assert.match(compare, /^Compare/, 'Compare keeps its name at width ' + width)
     if (width === 390) await eq.screenshot({ path: '.cache/eq-moving-narrow.png' })
   }
-  await eq.evaluate(el => el.style.removeProperty('width'))
+  await eq.evaluate(el => {
+    el.style.removeProperty('width')
+    el.pins = undefined
+  })
   await type('Range', '0')
 
   // An engine that does not oversample keeps the choice in view, greyed out.
