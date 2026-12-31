@@ -459,6 +459,23 @@ test('the picker opens at a device, a folder or a kind', async t => {
   assert.equal(rows().length, fixture().length, 'the rest is still there')
 })
 
+test('a row says how many presets it has before the last bank is read', async t => {
+  const asked = new Set()
+  const { type, row, settle, view } = await mount(t, {
+    entries: [drift, ...fixture()],
+    programs: id => {
+      // The slowest real banks take longer than this.
+      for (const until = performance.now() + 25; performance.now() < until;);
+      asked.add(id)
+      return bank
+    },
+  })
+  await type('drift bank')
+  while (!row(drift.key).querySelector('.count') && asked.size < view.entries.length) await settle(20)
+  assert.equal(row(drift.key).querySelector('.count')?.textContent, String(bank.length))
+  assert.ok(asked.size < view.entries.length / 2, asked.size + ' banks were read')
+})
+
 test('devices that do not fit are greyed out, say why and stay in reach', async t => {
   let empty = true
   const asked = []
