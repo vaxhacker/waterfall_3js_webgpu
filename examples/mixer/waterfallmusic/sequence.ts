@@ -855,10 +855,21 @@ export class StepSequence extends EventTarget {
       .filter(hit => hit.length > 0)
       // Some devices ask which of two notes came first, so a chord keeps its order.
       .sort((x, y) => x.at - y.at)
-    // Whether the first bars come again and again, with no note held across.
+    // The turns of a roll of that many bars in which each repeat of a note first plays.
+    const turnsOf = (i: number, bars: number) => {
+      const turns = this.bars / bars
+      const each = notes.length / turns
+      return Array.from({ length: turns }, (_, turn) => notes[i + turn * each]!.lap * turns + turn)
+    }
+    // Whether the first bars come again and again, with no note held across. A roll
+    // has one first turn for each note, and the note plays in every turn from there on.
     const repeats = (bars: number) => {
       const span = bars * this.length
       const each = (notes.length * bars) / this.bars
+      const steady = (_: unknown, i: number) => {
+        const first = turnsOf(i, bars)
+        return Math.max(...first) - Math.min(...first) < first.length
+      }
       const near = (a: number, b: number) => Math.abs(a - b) < 1e-5
       return (
         Number.isInteger(each) &&
@@ -872,26 +883,21 @@ export class StepSequence extends EventTarget {
             hit.velocity === first.velocity &&
             hit.at + hit.length < from + span + 1e-5
           )
-        })
+        }) &&
+        notes.slice(0, each).every(steady)
       )
     }
     // Other tracks can make the song longer than what this one plays.
     let bars = 1
     while (bars < this.bars && (this.bars % bars || !repeats(bars))) bars++
     const length = bars * this.length
-    const turns = this.bars / bars
-    const each = notes.length / turns
     const result = frozen(
       length,
       notes
         .filter(hit => hit.at < length)
         .map(({ lap, ...hit }, i) => {
           // Of its repeats in the song, the one that plays first.
-          const late =
-            lap &&
-            Math.min(
-              ...Array.from({ length: turns }, (_, turn) => notes[i + turn * each]!.lap * turns + turn),
-            )
+          const late = lap && Math.min(...turnsOf(i, bars))
           return { ...hit, length: Math.min(hit.length, length - hit.at), ...(late ? { late } : {}) }
         }),
     )
@@ -899,10 +905,21 @@ export class StepSequence extends EventTarget {
     return result
   }
   /** The lap of the song in which each of these notes of a track first plays. A step
-   * that is delayed past the end of the song is not heard in lap 0. */
+   * that is delayed past the end of the song is not heard in lap 0. It can land on an
+   * equal note that is, so the second of two equal notes waits for a lap with both. */
   private firstLaps(track: number, notes: Voiced[]) {
     const name = ({ start, end, note, velocity }: Voiced) => [start, end, note, velocity].join()
-    const names = notes.map(name)
+    // Tell equal notes apart by a number: how many of them came before in the same lap.
+    const numbered = (hits: Voiced[]) => {
+      const seen = new Map<string, number>()
+      return hits.map(hit => {
+        const key = name(hit)
+        const count = seen.get(key) ?? 0
+        seen.set(key, count + 1)
+        return key + ',' + count
+      })
+    }
+    const names = numbered(notes)
     const first = new Map<string, number>()
     const { lap, played, eventPlan, feedSlots, sendSlots } = this
     if (lap !== Infinity) return names.map(() => 0)
@@ -914,10 +931,8 @@ export class StepSequence extends EventTarget {
     this.sendSlots = sendSlots.map(slots => new Map(slots))
     try {
       for (this.lap = 0; this.lap < latestTurn; this.lap++) {
-        for (const hit of this.prepared(track - 1, this.plan(), true)) {
-          const key = name(hit)
+        for (const key of numbered(this.prepared(track - 1, this.plan(), true)))
           if (!first.has(key)) first.set(key, this.lap)
-        }
         if (names.every(key => first.has(key))) break
       }
     } finally {

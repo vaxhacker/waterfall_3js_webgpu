@@ -4,7 +4,7 @@ import {
   exportPlan, songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, audioNodes, checkedMixRouting, checkedReturns, createMixer, createMusicControllers,
   mixerGraph as graph, defaults, mixKey, mixTiming,
   loopCeiling, loopGrowth, loopKnee, loopLimit, mixerBuses, onlyStrip, resetSends, returnSendTop, returnState, returnStrips,
-  sendsOf, signalPaths, spareStrips, stripState,
+  sendsOf, signalPaths, spareStrips, stemPlans, stripState,
 } from './midi/workstation.mjs'
 
 function desk(t, audio = 3) {
@@ -635,6 +635,7 @@ for (const [title, build, names] of [
   ['a group behind a return', (p, a, b, c) => { p.routeStrip(a, b); p.setSend(b, 'A', 0); p.routeReturn('A', c) }, 'abc'],
   ['a feeder and a return', (p, a, b, c) => { p.routeStrip(a, b); p.setSend(a, 'A', 0); p.routeReturn('A', c) }, 'bc'],
   ['a track that listens to a group', (p, a, b, c) => { p.routeStrip(a, b); p.listenTo(c, b, 'post') }, 'abc'],
+  ['a group and a return into a track that listens to the group', (p, a, b, c) => { p.routeStrip(a, b); p.setSend(b, 'A', 0); p.routeReturn('A', c); p.listenTo(c, b, 'post') }, 'abc'],
   ['a track that listens to a return', (p, a, b, c) => { p.setSend(a, 'A', -6); p.routeReturn('A', b); p.listenTo(c, b, 'post') }, 'abc'],
 ]) test('mixed files of a set add up to the mix: ' + title, t => {
   const { p, strips } = desk(t)
@@ -658,6 +659,104 @@ for (const [title, build, names] of [
     near(files.reduce((sum, file) => sum + file[i], 0), lost(strips[i]) ? 0 : whole, strips[i])
   if (names !== 'ab') return
   assert.ok(levels(strips[1])[0] >= 1, 'a group alone still includes its tracks')
+})
+
+// The level of each strip's own sound at Main under one plan. Follow it step by
+// step, because a send between returns can lead back to where it came from.
+function levelsAtMain({ downstream = [], closed, routing, frame }, strips) {
+  const { mixer, main, tape } = graph()
+  for (const unit of [tape.a, tape.b]) unit.input.connect(unit.post)
+  mixer.submix(...routing)
+  mixer.update({ ...frame, ...closed })
+  const levels = strips.map(bus => {
+    let sum = 0
+    let now = new Map(downstream.includes(bus) ? [] : [[mixer.inputs[bus], 1]])
+    while (now.size) {
+      const next = new Map()
+      for (const [node, level] of now) {
+        if (node === main) {
+          sum += level
+          continue
+        }
+        const mid = node.curve ? (node.curve.length - 1) / 2 : 0
+        const slope = node.curve ? (node.curve[mid + 1] - node.curve[mid]) * mid : 1
+        const out = level * (node.gain?.value ?? 1) * slope
+        // Below −120 dB a loop has died away.
+        if (out > 1e-6) for (const to of node.targets) next.set(to, (next.get(to) ?? 0) + out)
+      }
+      now = next
+    }
+    return sum
+  })
+  mixer.close()
+  return levels
+}
+
+test('a track that listens has all it hears in its own file, and the others end there', t => {
+  const { p, strips: [a, b, c], strips } = desk(t)
+  p.routeStrip(a, b)
+  p.setSend(b, 'A', 0)
+  p.routeReturn('A', c)
+  p.listenTo(c, b, 'post')
+  const [mix, ...files] = stemPlans(p, strips).map(plan => levelsAtMain(plan, strips))
+  assert.deepEqual(mix, [3, 3, 1])
+  assert.deepEqual(files, [[2, 0, 0], [0, 2, 0], [1, 1, 1]])
+})
+
+test('mixed files add up to the mix for any routing, also with Solo and feedback', t => {
+  let state = 20261231
+  const random = () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 2 ** 32
+  }
+  const pick = list => list[Math.floor(random() * list.length)]
+  const { p, strips } = desk(t, 4)
+  const seen = { pre: 0, post: 0, mixer: 0, solo: 0, feedback: 0, listening: 0 }
+  for (let song = 0; song < 70; song++) {
+    // Take all routes and sends away again. Each strip has a level of its own.
+    p.replaceSubmix({}, { TapeA: 'post', TapeB: 'post' }, {}, {})
+    p.tune({ audioTapeASolo: 0 })
+    for (const [i, bus] of strips.entries()) p.tune({
+      [mixKey(bus, 'Dry')]: -i, [mixKey(bus, 'Solo')]: 0, [mixKey(bus, 'TapeA')]: -60, [mixKey(bus, 'TapeB')]: -60,
+    })
+    // Any edit that the desk refuses is no legal routing.
+    const attempt = edit => {
+      try {
+        edit()
+        return true
+      } catch (error) {
+        if (!(error instanceof RangeError)) throw error
+        return false
+      }
+    }
+    if (random() < .5) p.addReturn()
+    for (let edits = 5 + Math.floor(random() * 8); edits--;) {
+      const from = pick(strips), to = pick(strips), id = pick(p.returns)
+      const kind = Math.floor(random() * 6)
+      if (kind === 0) attempt(() => p.routeStrip(from, random() < .15 ? 'sends' : to))
+      else if (kind === 1) {
+        const stage = pick(['pre', 'post', 'mixer'])
+        if (attempt(() => p.listenTo(from, to, stage))) seen[stage]++
+      } else if (kind === 2) attempt(() => p.setSend(id, pick(p.returns), pick([-18, -12])))
+      else if (kind === 3) attempt(() => p.routeReturn(id, to))
+      else attempt(() => p.setSend(from, id, pick([-9, -3, 0])))
+    }
+    if (random() < .3) p.setReturnMode(pick(p.returns), 'pre')
+    if (random() < .2) {
+      p.tune(random() < .7 ? { [mixKey(pick(strips), 'Solo')]: 1 } : { audioTapeASolo: 1 })
+      seen.solo++
+    }
+    const plans = stemPlans(p, strips)
+    if (p.returns.some(from => p.returns.some(to => p.sendLevel(from, to) > -60))) seen.feedback++
+    if (Object.keys(p.stripFeeds).length) seen.listening++
+    const [mix, ...files] = plans.map(plan => levelsAtMain(plan, strips))
+    for (const [i, level] of mix.entries()) {
+      const sum = files.reduce((all, file) => all + file[i], 0)
+      // The ends of the loops that levelsAtMain leaves out add up to less than −80 dB.
+      assert.ok(Math.abs(sum - level) < 1e-4, `song ${song}, ${strips[i]}: ${sum} instead of ${level}`)
+    }
+  }
+  for (const [kind, count] of Object.entries(seen)) assert.ok(count > 5, kind + ' ' + count)
 })
 
 test('History closes the newer send before restoring a route that would feed back', t => {

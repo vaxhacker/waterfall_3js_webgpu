@@ -81,7 +81,7 @@ Swing, transpose, velocity and every device still apply to these notes. A track 
 - **Start bar** and **Length in bars** cover the whole song at first. A start in the middle sounds as if you pressed Play there. A longer length keeps the song going round, and generators that change with every loop keep changing. A file lasts up to ten minutes.
 - **Render as loop** adds the sound after the last bar, such as a reverb, to the start. The length stays the same and the file repeats without a gap. A sound that never dies away is faded, and the window says so.
 - **Normalize** raises the highest peak of each file to full scale.
-- **Include returns and main effects** plays each track alone through them. Main always includes them.
+- **Include returns and main effects** plays each track alone through them. Main always includes them. Together the files of all tracks hold each sound of the mix once. A track that listens to another one has what it hears in its own file. With a Solo, or a feedback loop through such a track, that sound is in the file of the track it comes from.
 
 If a file clips, lower **Volume** or turn on **Normalize**. 32 bit float files never clip. You can edit the song while it renders without changing the file. The choices stay in this browser. The start and length follow the song each time.
 

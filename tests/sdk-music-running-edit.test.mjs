@@ -419,3 +419,41 @@ for (const place of ['between two sixteenths', 'delayed', 'with swing', 'in a st
         assert.ok([velocity(round), velocity(round - 1)].includes(Math.round(level)), `${level} in round ${round}`)
       }
     })
+
+// Too many attacks in a row for a whole fade of 6 ms between two of them. Every output
+// still has to change at the same moment, between the same two notes.
+for (const [title, count, gap] of [
+  ['five notes', 5, 1 / 16],
+  ['many notes', 24, 1 / 16],
+  ['notes 2 ms apart', 60, 1 / 62.5],
+  ['uneven notes', 24, 1 / 19],
+])
+  test('sound and MIDI change between the same two notes of a dense strum: ' + title, async t => {
+    const { s, transport, run, struck, clicks } = desk(t)
+    s.clock(120, 16)
+    // Another velocity in every round, so that each attack tells when it was written.
+    const write = round =>
+      s.setNotes(1, {
+        length: 16,
+        // Offsets in sixteenths, 125 ms each. The strum starts at 562.5 ms.
+        notes: Array.from({ length: count }, (_, i) => ({ at: 4.5 + i * gap, length: 0.5, note: 30 + i, velocity: 40 + round })),
+      })
+    write(0)
+    await transport.play()
+    const { start } = transport
+    const rounds = 16
+    for (let round = 1; round < rounds; round++) {
+      // From 66 ms before the first note on, 5.3 ms later in each round.
+      run(start + round * 2 + 0.4965 + round * 0.0053)
+      write(round)
+    }
+    run(start + rounds * 2)
+    const sound = clicks(rounds * 2)
+    assert.equal(sound.length, count * rounds)
+    agree(sound, struck().filter(([at]) => at < rounds * 2))
+    // First the notes from before the edit, then those from after it, and none in between.
+    const levels = sound.map(([, level]) => Math.round(level))
+    assert.deepEqual(levels, levels.toSorted((a, b) => a - b))
+    for (const [i, level] of levels.entries())
+      assert.ok([39, 40].includes(level - Math.floor(i / count)), `${level} in round ${Math.floor(i / count)}`)
+  })

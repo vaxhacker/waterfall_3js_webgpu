@@ -57,6 +57,14 @@ export function exportPlan(project: MusicProject, only?: Bus, trace = false, pri
     song.close()
   }
 }
+/** The plan of the whole mix and those of a set of files. They read the song itself, without a copy. */
+export function stemPlans(project: MusicProject, printed: readonly Bus[]) {
+  const frame = project.frame(0, true, true)
+  return [undefined, ...printed].map(only => {
+    const { alone, routing } = exportRouting(project, only, new Set(printed))
+    return { ...alone, routing, frame }
+  })
+}
 `,
       }))
     },
@@ -78,7 +86,7 @@ export const {
   generators, constellation, fresh, availableEffects, vintageUnits, appDirectory, findDevices,
   indexDevices, presetFinder, synonyms, deviceStories, busAudible, canMoveTo, deviceOutput,
   channelTitle, channelHeading, stripTitle, stripHeading, players, TrackLevels, audioTrackLimit, renderSong, onlyStrip,
-  exportPlan, HistoryTree,
+  exportPlan, stemPlans, HistoryTree,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 /** A graph with enough Web Audio to follow a signal from a strip to Main. */
