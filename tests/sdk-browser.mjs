@@ -944,8 +944,11 @@ async function checkMusicMapping(page) {
   await page.getByRole('button', { name: 'Close Audio Mixer', exact: true }).click()
   // Unconnected keys stay away until somebody asks for them.
   const unused = face.locator('.patch-row').first().getByRole('button', { name: /^LFO A ·/ })
-  assert.equal(await unused.count(), 0)
-  await page.getByRole('button', { name: /^Modulation · PX-24XXL/ }).click()
+  // The same key in the titlebar opened the lanes above. Close it first.
+  const modulation = page.getByRole('button', { name: /^Modulation · PX-24XXL/ })
+  await modulation.click()
+  await unused.waitFor({ state: 'hidden' })
+  await modulation.click()
   await unused.click()
   const socket = face.locator('.patch-row').first().getByRole('button', { name: /^Sidechain ·/ })
   const { toggleSidechain } = await import('./sidechain-controls.mjs')
