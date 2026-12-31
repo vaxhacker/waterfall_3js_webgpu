@@ -991,7 +991,7 @@ export async function checkPresetManager(root, page) {
   const agate = root.locator('studio-window#agate')
   await agate.locator('preset-picker select').waitFor()
   const header = agate.locator('section.glass > header').first()
-  assert.deepEqual(await header.locator('button').evaluateAll(buttons => buttons.map(b => b.ariaLabel)), ['Used routes only · Agate', 'Fold Agate', 'Close Agate'])
+  assert.deepEqual(await header.locator('button').evaluateAll(buttons => buttons.map(b => b.ariaLabel)), ['Chain', 'Open in Mixer', 'Used routes only · Agate', 'Fold Agate', 'Close Agate'])
   await open()
   assert.equal(await manager.getByLabel('Preset app').inputValue(), 'agate')
   const original = await tempo()

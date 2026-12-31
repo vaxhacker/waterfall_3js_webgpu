@@ -177,8 +177,15 @@ export class MusicToolbar extends ClockPanel {
     slider.position = t.position * rate
     // While a hand moves the cap or a mark, read out where it would land.
     const seconds = scrubbed === undefined ? t.position : scrubbed / rate
-    const step = scrubbed === undefined ? t.place : Math.floor(scrubbed * beat + 1e-6)
-    const { length, signature } = t.project.sequence
+    const { sequence } = t.project
+    const { length, signature } = sequence
+    // The marks stand on straight sixteenths. The song itself can swing.
+    const step =
+      scrubbed === undefined
+        ? t.place
+        : slider.marking
+          ? Math.floor(scrubbed * beat + 1e-6)
+          : sequence.stepAt(seconds)
     const [bar, ...rest] = placeAt(step, { length, unit: signature.unit })
     // Room for the last bar from the start, so that nothing beside it moves.
     const room = String(Math.ceil(t.songSteps / length)).length

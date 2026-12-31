@@ -475,6 +475,10 @@ test('the Apps menu has search and its groups, and nothing to sort or filter the
   // Another build of this menu may have left its order in this browser.
   window.localStorage.setItem('waterfallsim.app-order.v1', 'A–Z')
   menu.order = 'A–Z'
+  // WaterfallSim sorts its own menu by this list. Opening an app here leaves it alone.
+  const recent = () => window.localStorage.getItem('waterfallsim.app-recent.v1'), before = recent()
+  menu.opened('mixer')
+  assert.equal(recent(), before)
   menu.expanded = true
   menu.filter('')
   await settle()

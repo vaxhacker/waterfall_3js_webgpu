@@ -169,7 +169,6 @@ async function handChecks(page,toolbar,drawer) {
 async function songChecks(page,toolbar,drawer) {
   const read = fn => page.evaluate('(' + fn + ')(window.waterfallMusic)')
   const mark = edge => toolbar.getByRole('slider',{name:'Loop '+edge,exact:true})
-  const button = name => toolbar.getByRole('button',{name,exact:true})
   const drag = async (from,x,y) => {
     await page.mouse.move(from.x,from.y)
     await page.mouse.down()
