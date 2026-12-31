@@ -50,7 +50,7 @@ import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { deviceView, deviceWidth, scenes, type DeviceContext } from '@waterfallmusic/sdk/track-device-view'
 import { catalogPreview } from '@waterfallmusic/sdk/catalog-stage'
 import { trackFit } from '@waterfallmusic/sdk/device-fit'
-import { DevicePrograms, programsFor } from '@waterfallmusic/sdk/programs'
+import { DevicePrograms, programNames, programsFor } from '@waterfallmusic/sdk/programs'
 import type { DeviceKind, TrackDevice } from '@waterfallmusic/sdk/track-devices'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import mixerStyles from './midi-mixer.css'
@@ -461,7 +461,7 @@ export class MusicTrackChain extends SequencePanel {
     return html`<music-add-device .entries=${entries} .kinds=${bus ? effects : undefined} .target=${placeLabel(project, place)}
       .present=${present} .elsewhere=${bus ? undefined : this.away}
       .preview=${(key: string, program?: string) => catalogPreview(transport, place, key, context, program)}
-      .programs=${(key: string) => programsFor(place, key)} .fit=${typeof place === 'number' ? trackFit(project, place) : undefined}
+      .programs=${(key: string) => programsFor(place, key)} .names=${(key: string) => programNames(place, key)} .fit=${typeof place === 'number' ? trackFit(project, place) : undefined}
       @add-device=${(event: CustomEvent<DeviceChoice>) => {
         event.stopPropagation()
         void this.add(event.detail)
