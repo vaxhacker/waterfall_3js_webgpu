@@ -877,7 +877,7 @@ export class MusicTransport extends EventTarget {
     const { project } = this
     const duration = this.duration
     const previous = this.wish
-    const version = project.sequence.performanceVersion
+    const queued = this.playing && project.sequence.recallQueued
     const going = opened && (this.playing || this.starting)
     if (opened) this.halt(this.position, this.state !== 'stopped')
     this.revising = true
@@ -894,8 +894,7 @@ export class MusicTransport extends EventTarget {
       this.tempo !== sequence.tempo ||
       this.barLength !== sequence.length ||
       duration !== this.duration
-    // An edit that changes no note, such as another key, leaves the held ones alone.
-    if (changed || sequence.performanceVersion !== version) this.midi.stop()
+    if (changed) this.midi.stop()
     // Read the running position on the old clock. An edit to tempo preserves
     // the beat, even when validating the score took more than one frame.
     const oldTempo = this.tempo
@@ -916,6 +915,9 @@ export class MusicTransport extends EventTarget {
       // still count, also where the song gets shorter than the place it is at.
       this.retime(ctx, cue % this.duration, played + Math.floor(cue / this.duration), oldTempo)
     } else {
+      // Cancelling a recall leaves the current page playing. Book it on the
+      // running MIDI queue before a short note can pass during the render.
+      if (queued && this.clock) this.midi.schedule(this.clock, ctx.currentTime)
       this.cancelRecall(true)
       this.edited(new Event('change'))
       if (loop && (previous?.start !== range?.start || previous?.length !== range?.length)) this.moveLoop()
