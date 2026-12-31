@@ -1715,7 +1715,8 @@ test('Abyssal curves survive channel recall without changing the clock or sendin
   const neighbor = song.chain(2)
   song.editChain(4, {add: 'abyssal'})
   const configure = patch => song.editChain(4, {configure: 'abyssal', patch})
-  configure({lane: 27, len27: 9, g27_0: 81, g27_15: 13, tapeRoute: 3})
+  // A new one plays on for four bars. This is about a song of one.
+  configure({repeats: 0, lane: 27, len27: 9, g27_0: 81, g27_15: 13, tapeRoute: 3})
   const chain = song.chain(4)
   const clone = new StepSequence()
   clone.replaceFrom(song)

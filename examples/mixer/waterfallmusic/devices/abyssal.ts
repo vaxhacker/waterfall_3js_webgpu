@@ -1151,44 +1151,44 @@ function createRings(p: Patch, rate: number) {
   }
 }
 
-// Six tuned combs. Semitones from the root, then the sign of the feedback:
-// a comb that turns its signal round sounds an octave lower and hollow. The
-// original's knobs are read as rounded down to whole semitones. That is
-// inferred, because it gives clean chords.
+// Six tuned combs, written for this device. Semitones from the root, in cents
+// where a chord needs its own tuning. A comb with a hollow mark turns its signal
+// round, sounds an octave lower and keeps only the odd partials.
 interface CombChord {
   name: string
   notes: readonly number[]
   hollow?: readonly number[]
   cents?: readonly number[]
-  level?: number
 }
 const combChords: readonly CombChord[] = [
   { name: 'Minor 11', notes: [0, 3, 7, 10, 14, 17] },
-  { name: 'Major ♯11', notes: [0, 4, 7, 11, 14, 18] },
-  { name: 'Open 13', notes: [0, 2, 5, 7, 14, 21] },
-  { name: 'Wide 6/9', notes: [0, 0, 9, 14, 23, 19] },
-  { name: 'Low fourth', notes: [-5, 14, 7, 25, 14, 14] },
-  { name: 'Seven ♯9', notes: [0, 3, 3, 16, 10, 15] },
-  { name: 'Slash ninth', notes: [3, 6, 8, 10, 13, 16] },
-  { name: 'Tight', notes: [0, -1, 0, 7, 6, 4] },
-  { name: 'Major and minor', notes: [0, 3, 12, 16, 7, 15] },
-  { name: 'Deep repeats', notes: [-45, -47, -35, -48, -22, -45] },
-  { name: 'Far apart', notes: [-23, 19, -32, 12, -6, 6] },
-  { name: 'Tritone', notes: [0, 14, 12, 18, 19, -3] },
-  { name: 'Open major 9', notes: [0, 12, 7, 16, 14, 19] },
-  { name: 'Unison', notes: [0, 0, 0, 0, 0, 0], cents: [2, 12, 5, 19, 10, 32] },
-  { name: 'Root and fourth', notes: [0, 3, 0, 5, 0, 12], cents: [2, 12, 5, 19, 10, 32] },
-  { name: 'Whole tones', notes: [0, -2, 0, 2, 0, -2], cents: [2, 12, 5, 6, 10, 4] },
-  { name: 'Hollow 9', notes: [0, 8, 0, 14, 0, 6], hollow: [1, 1, 1, 1, 0, 1], cents: [2, 9, 5, 4, 11, 4] },
-  { name: 'Hollow minor 11', notes: [0, 3, 7, 10, 14, 17], hollow: [1, 1, 1, 1, 1, 1] },
-  { name: 'Major ♯11, near', notes: [0, 4, 7, 11, 14, 18], level: 1.27 },
-  { name: 'Minor pentatonic', notes: [0, 3, 5, 7, 10, 9] },
+  { name: 'Major 9', notes: [0, 7, 11, 14, 16, 23] },
+  { name: 'Six nine', notes: [0, 7, 12, 16, 21, 26] },
+  { name: 'Dominant 13', notes: [0, 4, 10, 14, 16, 21] },
+  { name: 'Fourths', notes: [0, 5, 10, 15, 20, 25] },
+  { name: 'Fifths', notes: [0, 7, 14, 21, 28, 35] },
+  { name: 'Suspended', notes: [0, 5, 7, 12, 17, 19] },
+  { name: 'Diminished', notes: [0, 3, 6, 9, 12, 15] },
+  { name: 'Augmented', notes: [0, 4, 8, 12, 16, 20] },
+  { name: 'Deep steps', notes: [-48, -43, -38, -33, -29, -24] },
+  { name: 'Below and above', notes: [-24, 0, -17, 7, -12, 12] },
+  { name: 'Whole tones', notes: [0, 2, 4, 6, 8, 10] },
+  { name: 'Octaves', notes: [-24, -12, 0, 12, 24, 36] },
+  { name: 'Unison', notes: [0, 0, 0, 0, 0, 0], cents: [-15, 9, -3, 15, -9, 3] },
+  { name: 'Pentatonic', notes: [0, 2, 4, 7, 9, 12] },
+  // Partials one to six of a string. Five and six are not at their place on a keyboard.
+  { name: 'Overtones', notes: [0, 12, 19, 24, 28, 31], cents: [0, 0, 2, 0, -14, 2] },
+  { name: 'Hollow octaves', notes: [0, 12, 24, 0, 12, 24], hollow: [1, 1, 1, 1, 1, 1] },
+  { name: 'Hollow minor', notes: [0, 7, 15, 12, 19, 27], hollow: [1, 1, 1, 1, 1, 1] },
+  { name: 'Half hollow', notes: [0, 0, 7, 7, 12, 12], hollow: [1, 0, 1, 0, 1, 0] },
+  { name: 'Cluster', notes: [0, 1, 2, 3, 4, 5] },
 ]
 const chordNames = [...ringNames, ...combChords.map(c => 'Comb · ' + c.name)]
 /** A few cents between combs keep a chord from freezing into one waveform. */
-const combCents = [2, 0, 2, 7, 5, 7]
-/** The note of the low-pass inside each comb with Tone fully open. */
-const combTones = [130, 115, 127, 116, 133, 131]
+const combCents = [0, 4, -3, 6, -5, 3]
+/** The note of the low-pass inside each comb with Tone fully open. The two sides
+ * differ a little, so that a long ring moves between them as it darkens. */
+const combTones = [128, 124, 126, 122, 124, 120]
 /** All combs breathe together: 6 Hz, 0.02 ms, about a cent. */
 const combWobble = { hz: 6, seconds: 0.00002 }
 
@@ -1250,7 +1250,7 @@ function createCombs(p: Patch, rate: number) {
     wetR.fill(0)
     const loop = combGain(v[27]!)
     // Equal loudness from a short to a long ring, for sound without a pitch.
-    const feed = 0.5 * (chord.level ?? 1) * Math.sqrt(1 - loop * loop)
+    const feed = 0.5 * Math.sqrt(1 - loop * loop)
     turn = (turn + (combWobble.hz * n) / rate) % 1
     const wobble = combWobble.seconds * rate * Math.sin(2 * Math.PI * turn)
     if (tuned !== hz || toned !== v[38]!) {
@@ -1367,57 +1367,44 @@ function createPlate(rate: number) {
   }
 }
 
-/** Six rooms after the original's table. Each side has three all-pass delays
- * and a line that feeds the other side. All times in ms, cuts in dB a trip. */
+/** Six rooms of our own, small to vast. Each side has three all-pass delays and
+ * a line that feeds the other side. The times are near primes, so that no two
+ * echoes meet. l, r and sway[1] in ms, rt in seconds, cuts in dB a trip, sway[0] in Hz. */
 const rooms = [
   {
-    l: [14.8, 18.7, 23.5, 35.3],
-    r: [16.6, 16.6, 21, 31.4],
-    rt: 0.136,
-    g: 0.506,
-    cut: [-15.9, -18.9],
-    sway: [1.51, 0.85],
+    l: [9.1, 13.7, 19.3, 29.9],
+    r: [10.3, 14.9, 20.9, 31.7],
+    rt: 0.2,
+    g: 0.5,
+    cut: [-12, -15],
+    sway: [1.1, 0.6],
   },
   {
-    l: [32.3, 40.7, 51.2, 76.8],
-    r: [36.2, 36.2, 45.6, 68.4],
-    rt: 1.35,
-    g: 0.562,
-    cut: [-11.5, -18.9],
-    sway: [1.51, 0.85],
+    l: [21.1, 29.3, 41.9, 61.7],
+    r: [23.3, 31.1, 44.3, 65.3],
+    rt: 0.9,
+    g: 0.55,
+    cut: [-9, -14],
+    sway: [0.9, 0.7],
   },
   {
-    l: [117, 147, 186, 278],
-    r: [131, 131, 166, 248],
-    rt: 0.782,
-    g: 0.655,
-    cut: [-3.02, -10.8],
-    sway: [0.126, 1.18],
+    l: [43.1, 59.3, 83.9, 127],
+    r: [46.1, 64.7, 89.3, 137],
+    rt: 1.8,
+    g: 0.6,
+    cut: [-6, -9],
+    sway: [0.4, 0.9],
   },
   {
-    l: [30.6, 38.5, 48.6, 72.8],
-    r: [34.3, 34.3, 43.3, 64.8],
-    rt: 12,
-    g: 0.558,
-    cut: [-3.02, -10.8],
-    sway: [0.85, 0.85],
+    l: [34.7, 47.9, 67.3, 97.3],
+    r: [37.9, 52.1, 71.9, 104],
+    rt: 9,
+    g: 0.58,
+    cut: [-3.5, -9],
+    sway: [0.7, 0.9],
   },
-  {
-    l: [72.2, 91, 115, 172],
-    r: [81, 81, 102, 153],
-    rt: 1.51,
-    g: 0.62,
-    cut: [-9.83, -4.16],
-    sway: [1.35, 1.35],
-  },
-  {
-    l: [97, 122, 154, 231],
-    r: [109, 109, 137, 206],
-    rt: 20.7,
-    g: 0.642,
-    cut: [-9.83, -4.16],
-    sway: [1.35, 1.35],
-  },
+  { l: [61.3, 83.3, 113, 163], r: [67.9, 89.9, 127, 179], rt: 3.6, g: 0.62, cut: [-7, -5], sway: [0.6, 1.2] },
+  { l: [79.3, 109, 151, 211], r: [86.9, 118, 163, 227], rt: 18, g: 0.64, cut: [-8, -5], sway: [0.3, 1.4] },
 ] as const
 
 function createRoom(p: Patch, rate: number) {
