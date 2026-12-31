@@ -112,6 +112,8 @@ const designs = [
 const initial = (grid: Grid) => ({ ...store(grid, 'seed'), ...store(grid, 'live') })
 const defaults = initial(designs[0]!)
 const dials: Dial[] = []
+// Newer than the first songs with this device. They open without these keys.
+const newer = new Set(['edge', 'strike', 'toneSpeed', 'toneSpread', 'echoSpeed', 'echoSpread', 'transpose'])
 function field(
   key: string,
   label: string,
@@ -122,7 +124,11 @@ function field(
   advanced = true,
   choices?: string[],
 ) {
-  dials.push({ key, label, min, max, value, step: 1, unit, advanced, ...(choices ? { choices } : {}) })
+  dials.push({
+    ...{ key, label, min, max, value, step: 1, unit, advanced },
+    ...(choices ? { choices } : {}),
+    ...(newer.has(key) ? { added: true } : {}),
+  })
 }
 function menu(key: string, label: string, choices: string[], value = 0) {
   field(key, label, 0, choices.length - 1, value, '', true, choices)
@@ -137,8 +143,7 @@ menu('copy', 'Copy seed', ['Manual', 'Start', 'Loop'], 2)
 menu('step', 'Step', steps, 3)
 field('length', 'Cycle', 1, 128, 16, 'steps')
 field('offset', 'Step offset', 0, 127, 0, 'steps')
-// 'run' was already the name of the on switch.
-dials.push({ ...soundRun, key: 'bars', advanced: true })
+dials.push({ ...soundRun, advanced: true, added: true })
 // Manual hold stores only an age. The longest run is 16 bars of 24 sixteenths
 // in steps of 1/64 T, so 2304 steps, and the offset comes on top.
 field('heldAge', 'Held generation', 0, 2431, 0)
@@ -886,7 +891,7 @@ function face(state: Face) {
         </div>
         ${choose(state, 'copy', 'Copy')}${choose(state, 'step', 'Step')}
         ${fader(state, 'length', 'Cycle')}${fader(state, 'offset', 'Offset')}
-        ${choose(state, 'bars', 'Repeats')}${choose(state, 'edge', 'Edge')}
+        ${choose(state, soundRun.key, 'Repeats')}${choose(state, 'edge', 'Edge')}
         <button type="button" @click=${copy}>Load</button>
         <button type="button" @click=${capture}>Capture</button>
       </div>
@@ -917,7 +922,7 @@ const alive: Patch = {
   wrapX: 397,
   wrapY: 422,
   length: 32,
-  bars: 2,
+  repeats: 2,
   toneSpeed: 5,
   echoSpeed: 4,
 }
@@ -999,8 +1004,8 @@ export const device: Device = {
     },
   ],
   start: { ...alive, level: 96 },
-  cycle: p => soundBars({ run: p.bars! }),
-  carries: p => (p.bars ? 0.05 : 0),
+  cycle: soundBars,
+  carries: p => (p[soundRun.key] ? 0.05 : 0),
   process,
   render,
   face,

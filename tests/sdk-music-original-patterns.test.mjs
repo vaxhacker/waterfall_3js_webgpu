@@ -30,20 +30,17 @@ const was = {
   rockecho: { repeats: 12, expression: 1 },
   windsock: { glide: 1 },
 }
-/** Settings that did not exist. A song from before them has no such key. */
-const added = {
-  cellarium: ['bars', 'edge', 'strike', 'transpose', 'toneSpeed', 'toneSpread', 'echoSpeed', 'echoSpread'],
-}
 /** A repeatable number from 0 to 1 for one dial of one patch. */
 function draw(key, seed) {
   const bytes = createHash('sha256').update(key + '/' + seed).digest()
   return bytes.readUInt32LE(0) / 2 ** 32
 }
-/** A patch as an older song stores it, without the settings it never knew. */
+/** A patch as an older song stores it. It has no key for a setting that was
+ * added later. One without that mark is drawn too, and breaks the digests. */
 function older(d, seed) {
   const patch = {}
-  for (const { key, min, max, step } of d.dials) {
-    if (added[d.id]?.includes(key)) continue
+  for (const { key, min, max, step, added } of d.dials) {
+    if (added) continue
     const top = was[d.id]?.[key] ?? max
     if (seed) patch[key] = Number((min + Math.floor(draw(key, seed) * ((top - min) / step + 1)) * step).toFixed(6))
   }
@@ -177,7 +174,7 @@ test('Cellarium grows on past the bar and joins its edges', () => {
   // A glider needs 4 generations for one cell. On a joined board of 8 it is
   // home after 32, on an open one it is stuck in the corner long before.
   const glider = cells(8, [' x', '  x', 'xxx'])
-  const all = { ...born, ...glider, length: 128, copy: 1, bars: 4, wrapX: 100, wrapY: 0 }
+  const all = { ...born, ...glider, length: 128, copy: 1, repeats: 4, wrapX: 100, wrapY: 0 }
   const joined = rhythm(all, 8)
   const half = joined.map(steps => steps.filter(step => step >= 4 && step < 60))
   assert.ok(count(half) > 20)
@@ -210,10 +207,89 @@ test('Cellarium programs sound, stay below full scale and loop without a click',
   }
 })
 test('Cellarium moves every drum with its own LFO', () => {
-  const flat = { ...startFor(cellarium), toneDepth: 0, echoDepth: 0, bars: 0 }
+  const flat = { ...startFor(cellarium), toneDepth: 0, echoDepth: 0, repeats: 0 }
   const moving = extra => sound(cellarium, { ...flat, toneSpeed: 5, toneDepth: 80, ...extra }).left
   const [together, apart] = [moving({ toneSpread: 0 }), moving({ toneSpread: 45 })]
   assert.ok(together.some((x, i) => Math.abs(x - apart[i]) > 0.01))
   // The pitch dial moves all eight, and an octave up is another sound.
   assert.notDeepEqual(sound(cellarium, { ...flat, transpose: 12 }).left, sound(cellarium, flat).left)
+})
+
+// Rock Echo, Ribbon Bend, Light Log and Foam Curve
+const one = (id, patch, notes, { bars = 1, controls = [] } = {}) =>
+  processDevice(deviceBank.get(id), { ...defaultsFor(deviceBank.get(id)), ...patch }, {
+    length: 16 * bars, bars, tempo: 120, channel: 1, notes, controls,
+  })
+/** 64 turns of a wobble over one note, 8 points a turn, as Bay Light writes it. */
+const wobble = Array.from({ length: 512 }, (_, i) => Math.sin((i / 8) * 2 * Math.PI))
+/** Turns a second of a bend, for a note of so many sixteenths at 120 BPM. */
+const turns = hit => {
+  const { bend } = hit.curves
+  const ups = bend.filter((v, i) => i && v >= 0 && bend[i - 1] < 0).length
+  return ups / (hit.length * 0.125)
+}
+
+test('Rock Echo, Ribbon Bend and Foam Curve in a saved song do what they did', () => {
+  assert.equal(before('rockecho'), golden.rockecho)
+  assert.equal(before('ribbonbend'), golden.ribbonbend)
+  assert.equal(before('foamcurve', []), golden.foamcurve)
+})
+test('Rock Echo carries echoes over the loop and lets them fade out', () => {
+  const key = [{ at: 12, length: 1, note: 60, velocity: 100 }]
+  const patch = { steps: 4, pitch: 0, repeats: 3, strength: 100, feedback: 50 }
+  // A key at 1500 ms in a bar of 2 s, echoes 500 ms apart: none fit before the end.
+  assert.equal(one('rockecho', patch, key).notes.length, 1)
+  assert.deepEqual(one('rockecho', { ...patch, wrap: 1 }, key).notes.map(h => [h.at, h.velocity]),
+    [[0, 100], [4, 50], [8, 25], [12, 100]])
+  // An echo that lands on its own note after a whole loop does not double it.
+  assert.equal(one('rockecho', { ...patch, wrap: 1, repeats: 4 }, key).notes.length, 4)
+  // The original fades 100 100 70 49 34 24 16 11 7 4 2 1 with its dial at 50.
+  const long = deviceBank.get('rockecho').presets.find(p => p.name === 'Long valley').patch
+  const chain = one('rockecho', long, [{ at: 0, length: 1, note: 60, velocity: 100 }], { bars: 4 })
+  assert.deepEqual(chain.notes.map(h => h.velocity), [100, 100, 71, 50, 36, 25, 18, 13, 9, 6, 5, 3, 2, 2, 1, 1, 1])
+})
+test('A fast wobble keeps its speed in Ribbon Bend and in the echoes', () => {
+  const note = [{ at: 0, length: 16, note: 60, velocity: 100, curves: { bend: wobble } }]
+  // The count can miss one turn at the end of the note.
+  const near = (value, aim) => assert.ok(Math.abs(value - aim) < aim * 0.07, value + ' is not ' + aim)
+  near(turns(note[0]), 32)
+  // The first 128 of 512 points over the whole note were four times too slow.
+  near(turns(one('ribbonbend', {}, note).notes[0]), 8)
+  near(turns(one('ribbonbend', { gesture: 1 }, note).notes[0]), 32)
+  const short = [{ ...note[0], length: 8 }]
+  near(turns(short[0]), 64)
+  const echo = extra => one('rockecho', { dry: 0, steps: 1, repeats: 1, pitch: 0, bend: 100, ...extra }, short).notes[0]
+  near(turns(echo({ width: 100 })), 16)
+  // At 74% length the echo wobbled 1.35 times as fast as its note.
+  for (const width of [50, 74, 100]) near(turns(echo({ expression: 2, width })), 64)
+})
+test('Foam Curve takes over the controller it drives', () => {
+  const lane = [2, 6, 10].map(at => ({ at, cc: 74, value: 5 }))
+  const other = [{ at: 3, cc: 1, value: 9 }]
+  const key = [{ at: 1, length: 4, note: 60, velocity: 100 }]
+  const early = [{ at: 0.5, cc: 74, value: 33 }]
+  const values = extra => one('foamcurve', extra, key, { controls: [...early, ...lane, ...other] }).controls
+  assert.equal(values({}).filter(c => c.cc === 74 && c.value === 5).length, 3)
+  const own = values({ takeover: 1 })
+  assert.equal(own.filter(c => c.cc === 74 && c.value === 5).length, 0)
+  // Events before the first strike and other controllers pass.
+  assert.deepEqual(own.filter(c => c.cc === 74)[0], early[0])
+  assert.deepEqual(own.filter(c => c.cc === 1), other)
+  assert.ok(own.length > 10)
+})
+test('Light Log freezes and clears anywhere in a long cycle', () => {
+  const log = deviceBank.get('lightlog')
+  for (const key of ['hold', 'since']) assert.equal(patchFor(log, { [key]: 383.5 })[key], 383.5)
+  // Press the two buttons of the panel at step 40 of four bars.
+  const marks = {}
+  const buttons = []
+  const html = (strings, ...values) => {
+    values.forEach((v, i) => {
+      if (values[i + 1] === 'Freeze' || strings[i + 1].startsWith('>Clear log')) buttons.push(v)
+    })
+    return ''
+  }
+  log.face({ ...score(4, [], []), html, svg: html, patch: defaultsFor(log), tick: 40, now: () => 40, change: v => Object.assign(marks, v) })
+  for (const press of buttons) press()
+  assert.deepEqual(marks, { hold: 40, since: 40, page: 1 })
 })
