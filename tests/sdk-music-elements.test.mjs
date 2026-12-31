@@ -798,7 +798,9 @@ test('the Riffle insert edits the host rack through reusable Lit controls, witho
     press('8 steps')
     press('Reset lane')
     press('32 steps')
-    assert.deepEqual(Array.from(effect.values), Array(32).fill(index === 7 ? 0 : index === 6 ? 4 : 3))
+    // Row 4 of 8 is the exact center of Pitch and Pan, Shift starts at the bottom.
+    assert.deepEqual(Array.from(effect.values), Array(32).fill(index === 7 ? 0 : 4))
+    if (index === 8) assert.equal(effect.format(4), 'Center')
   }
   press('Shift')
   rack[id].patch = { ...rack[id].patch, rows7: 13, shiftMin: -240, shiftMax: 240 }
