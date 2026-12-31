@@ -67,7 +67,7 @@ export function nearly(typed: string, word: string) {
   return Math.min(...last) <= slips
 }
 
-/** What people call things. A word here also finds these tags and folders,
+/** What people call things. A word here also finds these folders and tags,
  * after everything that carries the word itself. */
 export const synonyms: Readonly<Record<string, readonly string[]>> = {
   verb: ['reverb'],
@@ -125,8 +125,8 @@ function ranking(text: string, devices: readonly IndexedDevice[]) {
     if (inside(device)) return at ?? (tagWords.includes(tokens[0]!) ? 4 : 5)
     if (at) return names ? at + 5 : at
     if (query.matches(labels)) return 9
-    if (means(device, tagWords)) return 10
-    if (means(device, folderWords)) return 11
+    if (means(device, folderWords)) return 10
+    if (means(device, tagWords)) return 11
     return query.matches(all) ? 12 : undefined
   }
 }

@@ -44,6 +44,7 @@ function fixture() {
     device('wf33', 'WF-33', 'instrument', 'Synths', { tags: ['Bass'], help: 'One oscillator and a filter.' }),
     device('chain:equinox', 'Equinox', 'midi', 'Note tools', { help: 'Balances an equal reverb, delay and compressor.' }),
     device('chain:echoes', 'Delay lines', 'midi', 'Note tools'),
+    device('chain:tidegate', 'Tide Gate', 'midi', 'Note tools', { tags: ['Dynamics', 'Reverb', 'Delay'] }),
     strip('MISTBANK', 'Reverb', ['Diffusion']), strip('Peak limiter', 'Dynamics'), strip('Gate', 'Dynamics'),
     strip('Channel 76', 'EQ', ['Vintage']), strip('SPACEDUB', 'Delay', ['Tape']), strip('RIPTIDE', 'Distortion'),
     strip('Glue compressor', 'Dynamics'), strip('Vari-tube', 'Dynamics', ['Compressor']), strip('Dotted echo', 'Delay'),

@@ -570,6 +570,9 @@ select:focus-visible {
   }
 }
 @media (forced-colors: active) {
+  .case {
+    background: Canvas;
+  }
   .search,
   .panes,
   #picker {
