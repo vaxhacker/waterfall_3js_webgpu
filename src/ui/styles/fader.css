@@ -1,0 +1,56 @@
+/* The slot and the cap of the A/B fader, for every fader that looks like it.
+   Put this after the element's own sheet to keep the slot, or before it to
+   change it. A native thumb takes the cap. An element that has to move the cap
+   without layout paints it on a `.cap` inside a `.carrier` after the input. */
+:host {
+  --cap: linear-gradient(
+    to right,
+    #aabec2,
+    #f4fafd 18%,
+    #f4fafd 43%,
+    #203339 43% 57%,
+    #f4fafd 57% 82%,
+    #aabec2
+  );
+  --shadow: 0 0 0 1px #000b, inset 0 -2px 0 #1926295e, 0 2px 5px #0009;
+}
+.rail::after,
+.slot {
+  height: 5px;
+  border: none;
+  border-radius: 10px;
+  background: var(--slot-face, linear-gradient(to right, var(--aqua), #fffbda, var(--side-b, #ffd295)));
+  box-shadow:
+    0 0 0 2px #001013be,
+    0 1px 0 2px #ffffff42;
+}
+/* Repaint the cap without changing the thumb or the loop trim travel. */
+@media (forced-colors: none) {
+  input:focus-visible,
+  input:focus-visible ~ .carrier {
+    --cap: linear-gradient(to right, #ffcf68, #fff3be 42%, #23170e 42% 58%, #fff3be 58%, #ffcf68);
+  }
+}
+input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--thumb);
+  height: 32px;
+  border-radius: 5px;
+  background: var(--cap);
+  box-shadow: var(--shadow);
+}
+input::-moz-range-thumb {
+  width: var(--thumb);
+  height: 32px;
+  border: none;
+  border-radius: 5px;
+  background: var(--cap);
+  box-shadow: var(--shadow);
+}
+.cap {
+  width: var(--thumb);
+  height: 32px;
+  border-radius: 5px;
+  background: var(--cap);
+  box-shadow: var(--shadow);
+}
