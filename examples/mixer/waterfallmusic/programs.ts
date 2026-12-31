@@ -279,7 +279,7 @@ export function forgetPrograms(device: TrackDevice) {
 export function programSource(device: TrackDevice): ProgramSource | undefined {
   const { settings } = device
   // A placement can move while its selected program is still being edited.
-  const uid = device.programKey ?? device.uid
+  const uid = device.programKey ?? device.uid + '#' + (device.id ?? '')
   if (!settings) return
   const shape = shapeOf(device)
   const { skip, check, user } = shape

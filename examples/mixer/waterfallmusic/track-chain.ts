@@ -1,5 +1,6 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
+import { keyed } from 'lit/directives/keyed.js'
 import { repeat } from 'lit/directives/repeat.js'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import type { Field } from '@waterfallsim/studio/ui/fields'
@@ -67,10 +68,10 @@ interface Views {
   /** The devices each chain had when it was last drawn. */
   readonly seen: Map<ChainPlace, ReadonlySet<string>>
 }
-const sessions = new WeakMap<MusicProject, Views>()
+const sessions = new WeakMap<object, Views>()
 function viewsOf(project: MusicProject) {
-  const views = sessions.get(project) ?? { folded: new Set(), kept: new Set(), seen: new Map() }
-  sessions.set(project, views)
+  const views = sessions.get(project.scene) ?? { folded: new Set(), kept: new Set(), seen: new Map() }
+  sessions.set(project.scene, views)
   return views
 }
 
@@ -453,7 +454,9 @@ export class MusicTrackChain extends SequencePanel {
     const { project, transport, place, bus, context } = this
     const entries = addable(place)
     if (!entries.length) return nothing
-    const here = this.devices.map(device => device.entry.key)
+    const here = this.devices
+      .filter(({ entry, bypassed }) => entry.key !== 'px' || !bypassed)
+      .map(device => device.entry.key)
     // A circuit inside an effect, such as `strip:EQ+:classic`, goes with it.
     const taken = (key: string) =>
       here.some(one => key === one || (one.startsWith('strip:') && key.startsWith(one + ':')))
@@ -500,8 +503,13 @@ export class MusicTrackChain extends SequencePanel {
   }
 
   protected override render() {
+    const { project, place } = this
+    if (!project || !this.transport || !placeExists(project, place)) return nothing
+    // Drafts and the open picker belong to the track that opened them.
+    return keyed(place + '/' + project.trackId(place), this.rack())
+  }
+  private rack() {
     const { project, transport, channel, bus, input, only } = this
-    if (!project || !transport || !placeExists(project, this.place)) return nothing
     const label = this.name + ' device chain'
     const { devices } = this
     const art = `${scenes};--falls:url("${falls}")`

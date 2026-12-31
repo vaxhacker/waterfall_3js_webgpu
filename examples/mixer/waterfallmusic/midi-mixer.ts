@@ -108,11 +108,11 @@ export class MidiChannelMixer extends SequencePanel {
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
     this.titles = this.transport && channelTitles(this.transport.project)
-    if (changed.has('output')) {
+    if (this.isConnected && changed.has('output')) {
       changed.get('output')?.removeEventListener('change', this.refreshOutput)
       this.output?.addEventListener('change', this.refreshOutput)
     }
-    if (changed.has('transport')) {
+    if (this.isConnected && changed.has('transport')) {
       changed.get('transport')?.project.removeEventListener('change', this.refreshOutput)
       changed.get('transport')?.project.removeEventListener('audio-name', this.refreshOutput)
       changed.get('transport')?.project.removeEventListener('tracks', this.refreshOutput)
@@ -380,7 +380,7 @@ export class MidiChannelMixer extends SequencePanel {
         this.channels.length
           ? html`<div role="grid" aria-label="MIDI tracks"><div class="strips" role="row">${repeat(
               this.channels,
-              i => i,
+              i => i + '/' + project?.trackId(i),
               i => this.strip(i),
             )}</div></div>`
           : project
