@@ -12,7 +12,7 @@ const music = await bundle(`
   export { strikeStore } from '@waterfallmusic/sdk/constellation/voices'
   export { legoweltHit, preparedSample } from '@waterfallmusic/sdk/constellation/legowelt'
   export { readHopper } from '@waterfallmusic/sdk/constellation/glaciermill'
-  export { tapePanel } from '@waterfallmusic/sdk/constellation/threeweirs'
+  export { copyReels, tapePanel } from '@waterfallmusic/sdk/constellation/threeweirs'
   export { startRack, prepareRack } from '@waterfallmusic/sdk/constellation/scheduler'
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
@@ -1674,6 +1674,123 @@ test('the reel panel of Three Weirs Circus stays open while a cable turns Output
   assert.equal(music.tapePanel(weirs.patch), undefined)
   rack.stop()
 })
+
+/** Three Weirs Circus on a strip of a song, in an audio graph of its own, as a worklet
+ * or as a script processor. Only the first reel sounds, at the speed it was recorded. */
+function weirsStage(song, record1, { worklet, offline }) {
+  const { ctx, nodes } = graph(true)
+  if (offline) ctx.startRendering = () => {}
+  let process
+  if (worklet) {
+    const host = { close() {} }
+    const port = { postMessage(data) { host.onmessage?.({ data: structuredClone(data) }) } }
+    const environment = {
+      sampleRate: rate, currentFrame: 0,
+      AudioWorkletProcessor: class { port = port },
+      registerProcessor(_name, Reels) { environment.Reels = Reels },
+    }
+    ctx.audioWorklet = {
+      async addModule(url) { runInNewContext(decodeURIComponent(url.slice(url.indexOf(',') + 1)), environment) },
+    }
+    globalThis.AudioWorkletNode = class {
+      constructor(context) {
+        const unit = new environment.Reels()
+        host.postMessage = data => port.onmessage({ data: structuredClone(data) })
+        Object.assign(this, context.createGain(), { port: host })
+        process = (input, output) => {
+          unit.process([[input, input]], [output])
+          environment.currentFrame += input.length
+        }
+      }
+    }
+  }
+  const still = { length1: 64, clock: 2, record2: 0, record3: 0, delay1: 0, start1: 0, level1: 127, pan1: 64, wet: 0, dry: 100, output: 1 }
+  let slot = fresh('threeweirs')
+  slot = { ...slot, on: true, patch: { ...slot.patch, ...still, record1 } }
+  const inserts = new StripProcessors(() => ({ threeweirs: slot }), undefined, () => song)
+  const stage = inserts.order.Master[0].create(ctx.createGain())
+  const clock = inserts.clock(ctx)
+  const tune = patch => {
+    slot = { ...slot, patch: { ...slot.patch, ...patch } }
+    clock.update({}, 110, 120)
+    stage.update(true)
+  }
+  tune({})
+  if (!worklet) {
+    const script = nodes.find(n => n.kind === 'ScriptProcessor')
+    process = (input, output) => script.onaudioprocess({
+      inputBuffer: { length: input.length, getChannelData: () => input },
+      outputBuffer: { getChannelData: side => output[side] },
+    })
+  }
+  return {
+    stage, tune,
+    /** Play a constant level for a tenth of a second and hear the level at the end. */
+    play(level) {
+      let output
+      for (let i = 0; i < rate / 10; i += 128) {
+        output = [new Float32Array(128), new Float32Array(128)]
+        process(new Float32Array(128).fill(level), output)
+      }
+      return +Math.atanh(output[0].at(-1)).toFixed(3)
+    },
+  }
+}
+
+for (const worklet of [false, true]) {
+  test('Three Weirs Circus keeps the reels of a song for the next Play and an export, ' + (worklet ? 'worklet' : 'script'), async t => {
+    const previous = globalThis.AudioWorkletNode, { origin } = globalThis
+    globalThis.origin = 'null'
+    t.after(() => {
+      if (previous) globalThis.AudioWorkletNode = previous
+      else delete globalThis.AudioWorkletNode
+      if (origin) globalThis.origin = origin
+      else delete globalThis.origin
+    })
+    const open = async (song, record, offline = false) => {
+      const own = weirsStage(song, record, { worklet, offline })
+      await own.stage.ready
+      return own
+    }
+    const song = {}
+    /** The level of the first reel in an export of the song as it is now. */
+    const exported = async record => {
+      const copy = {}
+      music.copyReels(song, copy)
+      // Every pass of an export begins with the same reels.
+      const levels = []
+      for (let pass = 0; pass < 2; pass++) {
+        const own = await open(copy, record, true)
+        levels.push(own.play(0))
+        own.play(.7)
+        own.tune({ record1: 0 })
+        own.stage.close()
+      }
+      assert.equal(levels[0], levels[1])
+      return levels[0]
+    }
+    const first = await open(song, 1)
+    first.play(.25)
+    first.tune({ record1: 0 })
+    assert.equal(first.play(0), .25, 'the reel loops its take')
+    assert.equal(await exported(0), .25, 'while the song still plays')
+    first.stage.close()
+    assert.equal(await exported(0), .25, 'after Stop')
+
+    const second = await open(song, 0)
+    assert.equal(second.play(0), .25, 'the next Play')
+    // Record again. The take before it plays on, but an armed reel starts over in an export.
+    second.tune({ record1: 1 })
+    second.play(.5)
+    assert.equal(await exported(1), 0)
+    second.tune({ record1: 0 })
+    assert.equal(await exported(0), .5, 'the new take')
+    second.stage.close()
+    const other = await open({}, 0)
+    assert.equal(other.play(0), 0, 'another song has no such reel')
+    other.stage.close()
+  })
+}
 
 /** What a left and a right sample become on their way through gains, panners and
  * wave shapers, from a node up to the target. */

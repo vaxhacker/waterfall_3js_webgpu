@@ -272,13 +272,8 @@ function recordingStore(t, result) {
   return () => read
 }
 
-test('an export hears the saved Three Weirs tape set from the first block', async t => {
-  const { song } = desk(t)
-  audioBuffer(t)
-  const rack = fresh('threeweirs')
-  song.setConstellation({ threeweirs: { ...rack, on: true, patch: { ...rack.patch, slot: 1 } } })
-  const samples = new Float32Array(1024).fill(.25)
-  recordingStore(t, Array(3).fill({ rate: 48000, left: samples, right: samples }))
+/** An offline graph that renders one block of Three Weirs Circus, from silence. */
+function renderReels() {
   globalThis.OfflineAudioContext = class extends Clock {
     tap() { return { node: this.createGain(), close() {} } }
     updateScene(frame) {
@@ -304,8 +299,68 @@ test('an export hears the saved Three Weirs tape set from the first block', asyn
       return raw
     }
   }
+}
+
+test('an export hears the saved Three Weirs tape set from the first block', async t => {
+  const { song } = desk(t)
+  audioBuffer(t)
+  const rack = fresh('threeweirs')
+  song.setConstellation({ threeweirs: { ...rack, on: true, patch: { ...rack.patch, slot: 1 } } })
+  const samples = new Float32Array(1024).fill(.25)
+  recordingStore(t, Array(3).fill({ rate: 48000, left: samples, right: samples }))
+  renderReels()
   const left = (await renderSong(song, .02)).getChannelData(0)
   assert.ok(left.some(x => Math.abs(x) > .001))
+})
+
+test('an export hears a Three Weirs take that is newer than the tape set', async t => {
+  const { song } = desk(t)
+  audioBuffer(t)
+  const rack = fresh('threeweirs')
+  // Only the first reel sounds. The set holds it, although Record is on.
+  let patch = { ...rack.patch, slot: 1, record1: 1, level1: 100, level2: 0, level3: 0, delay1: 0 }
+  const set = edit => {
+    patch = { ...patch, ...edit }
+    song.setConstellation({ threeweirs: { ...rack, on: true, patch } })
+  }
+  set({})
+  const samples = new Float32Array(1024).fill(.1)
+  recordingStore(t, Array(3).fill({ rate: 48000, left: samples, right: samples }))
+  renderReels()
+  // The reel comes up from silence, so the last sample is the loudest.
+  const heard = async () => Math.atanh(Math.max(...(await renderSong(song, .02)).getChannelData(0)))
+  const saved = await heard()
+  assert.ok(saved > .001)
+
+  // Play the song. An audio context of a page has no startRendering.
+  const node = () => ({ ...new Clock().createGain(), context: live })
+  let script
+  const live = {
+    currentTime: 0, sampleRate: 48000, createGain: node, createDelay: () => ({ ...node(), delayTime: {} }),
+    createScriptProcessor() {
+      script = node()
+      return script
+    },
+  }
+  const stage = song.inserts.order.Master[0].create(node())
+  stage.update(true)
+  await stage.ready
+  assert.ok(Math.abs(await heard() - saved) < 1e-6, 'the set is on the reels')
+  set({ record1: 2 })
+  stage.update(true)
+  script.onaudioprocess({
+    inputBuffer: { length: 512, getChannelData: () => new Float32Array(512).fill(.2) },
+    outputBuffer: { getChannelData: () => new Float32Array(512) },
+  })
+  set({ record1: 0 })
+  stage.update(true)
+  const newer = await heard()
+  assert.ok(Math.abs(newer / saved - 2) < .01, newer + ' after ' + saved)
+  stage.close()
+  assert.ok(Math.abs(await heard() - newer) < 1e-6, 'also after Stop')
+  // Armed again, every reel would start over. The song still names its set.
+  set({ record1: 1, record2: 2, record3: 2 })
+  assert.ok(Math.abs(await heard() - saved) < 1e-6)
 })
 
 test('Glacier Mill checks for a saved take before rendering even the first grain', async t => {
