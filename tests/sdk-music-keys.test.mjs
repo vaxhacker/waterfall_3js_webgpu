@@ -99,7 +99,7 @@ test('a key names its native button once and shows the panel what its rules sele
   }, api.html`<b>Hold</b>`, () => {}))
   const key = main.firstElementChild
   assert.equal(key.localName, 'music-key')
-  await key.updateComplete
+  // No waiting: a window measures its panel as soon as that is drawn.
   const button = press(key)
   assert.equal(button.type, 'button')
   assert.equal(button.getAttribute('aria-label'), 'Hold the scene')
