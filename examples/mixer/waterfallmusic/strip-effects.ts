@@ -157,16 +157,11 @@ function powerKey(track: TrackId, effect: Dialled) {
 // ── EQ+ ─────────────────────────────────────────────────────────────────
 
 const unitOf = (id: unknown) => vintageUnits.find(unit => unit.id === id)
-/** The settings of WaterfallSim can hold an EQ+ outside the rack. Studio shows both alike. */
 function boardOn(s: Settings, track: TrackId): Vintage {
   const unit = vintageUnits[0]!
-  return (
-    s.vintageEQ?.[track] ??
-    s.vintageFX?.[track]?.['EQ+'] ?? { id: unit.id, on: false, values: starting(unit) }
-  )
+  return s.vintageFX?.[track]?.['EQ+'] ?? { id: unit.id, on: false, values: starting(unit) }
 }
 function putBoard(s: Settings, track: TrackId, board: Vintage): Partial<Settings> {
-  if (s.vintageEQ?.[track]) return { vintageEQ: { ...s.vintageEQ, [track]: board } }
   return { vintageFX: { ...s.vintageFX, [track]: { ...s.vintageFX?.[track], 'EQ+': board } } }
 }
 /** Dials of another circuit are left out. A new circuit starts from its own. */

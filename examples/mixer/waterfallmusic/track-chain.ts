@@ -529,9 +529,7 @@ export class MusicTrackChain extends SequencePanel {
     if (!track) return nothing
     if (device.index === undefined) return nothing
     const { title, key } = device.entry
-    const effect = key.startsWith('strip:') ? (key.slice(6) as RackEffect) : (`host:${key}` as const)
-    // An EQ+ from the settings of WaterfallSim can sit before the first insert, and shares the tap there.
-    const stage = effect === 'EQ+' && this.project.settings.vintageEQ?.[track] ? 'Channel' : effect
+    const stage = key.startsWith('strip:') ? (key.slice(6) as RackEffect) : (`host:${key}` as const)
     return html`<stereo-meter compact .bus=${track} .stage=${stage} .label=${title + ' output'}
       title=${title + ' output · L/R peak in dBFS'} .reader=${this.reader}></stereo-meter>`
   }

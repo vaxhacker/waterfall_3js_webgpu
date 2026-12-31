@@ -266,7 +266,7 @@ On panels with **Notes**, choose **Internal** or a MIDI channel from **CH 1** th
 
 ### Song-wide modulation
 
-Open **LFO Studio**, **Octopus** or **Sens0R** from **Apps**, even in a song with no tracks. LFO Studio and Octopus also have toolbar shortcuts. Each app can move controls across the song. The power button in its titlebar rests all its routes and keeps every connection and amount. Use the arrows to step through presets such as **Slow tide** and **Pulse** in LFO Studio or **Blend A and B** in Octopus. Open the preset menu to save your own. Presets you saved when these apps were devices appear under **User**.
+Open **LFO Studio**, **Octopus** or **Sens0R** from **Apps**, even in a song with no tracks. LFO Studio and Octopus also have toolbar shortcuts. Each app can move controls across the song. The power button in its titlebar rests all its routes and keeps every connection and amount. Use the arrows to step through presets such as **Slow tide** and **Pulse** in LFO Studio or **Blend A and B** in Octopus. Open the preset menu to save your own.
 
 ## MIDI channel chains
 

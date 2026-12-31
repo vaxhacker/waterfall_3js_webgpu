@@ -111,7 +111,8 @@ export interface MusicSong {
 
 /** The one song format that this desk writes and reads. */
 const songVersion = 4
-const limit = 8 * 1024 * 1024
+/** Every pattern, track and patch of a desk filled to the last note takes 9 MB. */
+const limit = 16 * 1024 * 1024
 const buses = musicInputs.map(strip => strip.id)
 /** The fields of a song. An optional one is only there when it holds something. */
 const needed = [
@@ -213,14 +214,15 @@ function score(sequence: Px24XXL, cache?: WeakMap<object, ScoreRow>) {
 
 function checkSize(text: string) {
   if (typeof text !== 'string' || text.length > limit || new Blob([text]).size > limit)
-    throw RangeError('Choose a WaterfallMusic file up to 8 MB.')
+    throw RangeError('Choose a WaterfallMusic file up to 16 MB.')
 }
 
 function checkedPatch(patch: Partial<Settings>) {
   if (!object(patch) || Array.isArray(patch)) throw TypeError('Invalid Studio settings.')
   if (!Object.keys(patch).length) return {}
   const clean = readAppPatch(patch, allowed)
-  if (!same(clean, patch)) throw TypeError('Unexpected fields in Studio settings.')
+  // The mixer of WaterfallSim has a place for EQ+ in front of the chain. A song keeps it in the chain.
+  if (!same(clean, patch) || clean.vintageEQ) throw TypeError('Unexpected fields in Studio settings.')
   return clean
 }
 

@@ -234,7 +234,7 @@ export function songTitle(
     const insert = insertOwners.get(key)
     if (insert)
       return named(device('strip:' + insert.device) + ' · ' + label.split(' · ').at(-1)!, strip(insert.id))
-    if (key === 'effectChains' || key === 'avenue' || key === 'vintageEQ' || key === 'vintageFX') {
+    if (key === 'effectChains' || key === 'avenue' || key === 'vintageFX') {
       const id = field || Object.keys(lead.after ?? lead.before ?? {})[0]!
       if (key === 'effectChains') {
         const left =

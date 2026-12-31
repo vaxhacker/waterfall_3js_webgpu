@@ -95,6 +95,7 @@ export function musicPatch(patch: Partial<Settings>) {
     if (Object.hasOwn(withoutSceneEffects, key) && patch[key as keyof Settings])
       throw RangeError(key + ' is a WaterfallSim scene effect. WaterfallMusic does not have it.')
   }
+  if (patch.vintageEQ) throw RangeError('EQ+ goes into the chain of its strip.')
   if (tempo !== undefined && audioTempo !== undefined && tempo !== audioTempo)
     throw RangeError('Conflicting tempos')
   const bpm = audioTempo ?? tempo
@@ -615,7 +616,13 @@ export class MusicProject extends EventTarget {
     const slot = this.rack[id] ?? fresh(id)
     this.setConstellation({
       ...this.rack,
-      [id]: { ...slot, channel, patch: { ...slot.patch, noteSource: channel ? 1 : 0, manual: 0 } },
+      // Without a track it rests, as it has nowhere to stand.
+      [id]: {
+        ...slot,
+        channel,
+        on: !!slot.on && channel !== 0,
+        patch: { ...slot.patch, noteSource: channel ? 1 : 0, manual: 0 },
+      },
     })
   }
   receiveConstellation(id: string, channel: number) {
@@ -939,6 +946,7 @@ export class MusicProject extends EventTarget {
     return this.modes
   }
   setSendMode(which: keyof StudioModes, mode: ReturnMode) {
+    this.hasReturn(which === 'TapeA' ? 'A' : 'B')
     if (this.modes[which] === mode) return
     this.replaceSubmix(this.paths, { ...this.modes, [which]: mode })
   }

@@ -1174,15 +1174,7 @@ function installEffect(project: MusicProject, bus: TrackId, entry: CatalogEntry)
     project.batch(() => {
       // Pin implicit native effects before counting positions among them.
       const s = project.settings
-      if (!s.effectChains?.[bus] || s.vintageEQ?.[bus]) {
-        const native = rackOrder(s, bus)
-        // EQ+ must be in the movable chain too. Its separate front socket
-        // cannot take an insert before it, or count toward a saved index.
-        const patch = s.vintageEQ?.[bus]
-          ? { ...arrangeRack(s, bus, []), effectChains: { ...s.effectChains, [bus]: native } }
-          : arrangeRack(s, bus, native)
-        project.tune(patch, { keepClock: true })
-      }
+      if (!s.effectChains?.[bus]) project.tune(arrangeRack(s, bus, rackOrder(s, bus)), { keepClock: true })
       project.setConstellation({ ...rack, [id]: { ...slot, on: true, strip: bus, index } })
     })
     return entry.key

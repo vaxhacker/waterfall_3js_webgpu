@@ -604,7 +604,7 @@ test('MIDI modulators, internal patterns and returns leave saved MIDI sends conn
     song.routeTrigger('cascade8', channel)
     const trigger = song.constellation.cascade8
     assert.equal(trigger.channel, channel)
-    assert.equal(trigger.on, before.cascade8.on)
+    assert.equal(trigger.on, channel > 0 && before.cascade8.on, 'without a track it rests')
     assert.equal(trigger.patch.noteSource, Number(channel > 0))
     assert.deepEqual(listeners(song, 4), [])
     assert.equal(s.tap(5, 'channel').length, 1)

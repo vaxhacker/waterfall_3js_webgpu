@@ -201,11 +201,11 @@ export function outputChannel(id: Id, slot: Slot, owner = 0): number {
   return slot.channel || owner
 }
 
-/** The MIDI channel a device hears, or zero. A trigger without a channel hears the first one. */
+/** The MIDI channel a device hears, or zero. */
 export function inputChannel(id: Id, slot: Slot): number {
   const { kind, midi } = devices[id]!
   if (!midi) return 0
-  return kind === 'instrument' ? (slot.channel ?? 0) : slot.patch.noteSource ? (slot.channel ?? 1) : 0
+  return kind === 'instrument' ? (slot.channel ?? 0) : slot.patch.noteSource ? (slot.channel ?? 0) : 0
 }
 
 export const defaultsFor = deviceDefaults

@@ -657,26 +657,20 @@ test('a rack that nobody has arranged stays as it is until somebody edits it', t
   const n = project.addMidiTrack()
   const bus = project.addAudioTrack()
   project.routeAudio(n, bus)
-  // No saved rack: a filter that is up and an EQ+ in its first place.
-  const values = Object.fromEntries(vintageUnits[4].dials.map(d => [d.key, d.start]))
-  project.tune({ ['audioMix' + bus + 'Bass']: 4, vintageEQ: { [bus]: { id: vintageUnits[4].id, on: true, values } } })
+  // No saved rack, but a filter that is up.
+  project.tune({ ['audioMix' + bus + 'Bass']: 4 })
   assert.equal(project.settings.effectChains[bus], undefined)
   const before = docs.save()
-  assert.deepEqual(keys(project, n), ['px', 'strip:EQ+', 'strip:EQ'])
-  assert.equal(docs.save(), before)
-  const undo = undoOf(t, docs, () => on(project, n, 'strip:EQ+').remove())
   assert.deepEqual(keys(project, n), ['px', 'strip:EQ'])
+  assert.equal(docs.save(), before)
+  const undo = undoOf(t, docs, () => on(project, n, 'strip:EQ').remove())
+  assert.deepEqual(keys(project, n), ['px'])
   undo()
   assert.equal(docs.save(), before)
   // A flat EQ would drop out of an unsaved rack.
   const eq = on(project, n, 'strip:EQ')
   eq.settings.write(eq.settings.factory.find(p => p.name === 'Default').patch)
-  assert.deepEqual(keys(project, n), ['px', 'strip:EQ+', 'strip:EQ'])
-  on(project, n, 'strip:EQ+').setBypassed(true)
-  assert.equal(on(project, n, 'strip:EQ+').bypassed, true)
-  on(project, n, 'strip:EQ+').moveTo(1)
-  assert.deepEqual(keys(project, n), ['px', 'strip:EQ', 'strip:EQ+'])
-  assert.equal(on(project, n, 'strip:EQ+').bypassed, true)
+  assert.deepEqual(keys(project, n), ['px', 'strip:EQ'])
 })
 
 test('LFO Studio, Octopus, TEKHER and SCRIPTURE keep their shapes, lists and words', t => {

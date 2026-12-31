@@ -539,3 +539,65 @@ for (const id of ['foreverfalls', 'headwater']) {
     assert.equal(row().bypassed, true)
   })
 }
+
+test('a song can be saved after every edit that the desk accepts', t => {
+  const { p, docs, song } = desk(t)
+  const reopens = () => {
+    const text = docs.save()
+    docs.load(text)
+    assert.equal(docs.save(), text)
+  }
+  // A trigger without a track rests. Nothing could show or save where it is.
+  addDevice(p, 1, 'constellation:cascade8')
+  p.routeTrigger('cascade8', 0)
+  assert.equal(p.constellation.cascade8.on, false)
+  reopens()
+  p.routeTrigger('cascade8', 2)
+  assert.equal(p.constellation.cascade8.channel, 2)
+  reopens()
+  // A return that is gone has no Pre or Post to choose.
+  p.removeReturn('A')
+  assert.throws(() => p.setSendMode('TapeA', 'pre'), RangeError)
+  reopens()
+  p.setSendMode('TapeB', 'pre')
+  assert.equal(song().sendModes.TapeB, 'pre')
+  reopens()
+})
+
+test('EQ+ has one place in a song, the chain of its strip', t => {
+  const { p, docs, song } = desk(t)
+  const bus = p.addAudioTrack()
+  addStripDevice(p, bus, 'strip:EQ+')
+  const board = p.settings.vintageFX[bus]['EQ+']
+  const before = docs.save()
+  assert.throws(() => p.tune({ vintageEQ: { [bus]: board } }), RangeError)
+  const file = song()
+  file.settings.vintageEQ = { [bus]: board }
+  assert.throws(() => docs.load(JSON.stringify(file)), TypeError)
+  assert.equal(docs.save(), before)
+})
+
+test('a trigger in a file names its track', t => {
+  const { p, docs, song } = desk(t)
+  addDevice(p, 2, 'constellation:cascade8')
+  const file = song()
+  assert.equal(file.constellation.cascade8.channel, 2)
+  delete file.constellation.cascade8.channel
+  assert.throws(() => docs.load(JSON.stringify(file)), /Missing track|channel/)
+})
+
+test('a desk filled to the last note can be saved and opened', t => {
+  const { p, docs } = desk(t)
+  const { sequence: s } = p
+  // The most notes of a track, with places and lengths that take the most digits.
+  const notes = Array.from({ length: 4096 }, (_, i) => ({
+    at: Math.floor(i / 16) + 0.0936510214757633, length: 0.7146126834254036, note: 100 + (i % 16), velocity: 120,
+  }))
+  while (p.tracks.midi.length < 16) p.addMidiTrack()
+  for (let n = 1; n <= 16; n++) s.setNotes(n, { length: 256, notes })
+  const text = docs.save()
+  docs.load(text)
+  assert.equal(docs.save(), text)
+  // Patches of devices that were tried and removed can add 3.2 MB.
+  assert.ok(text.length + 3.2e6 < 16 * 1024 * 1024, text.length + ' bytes')
+})
