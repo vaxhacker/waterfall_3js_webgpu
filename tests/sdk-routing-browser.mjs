@@ -242,8 +242,8 @@ async function audioTapChecks(page) {
     assert.equal(await peak(), 0, 'A dry path leaked past Sends Only')
     await desk.getByRole('button', { name: 'Undo strip routing' }).click()
     assert.equal(await peak(), routed)
-    await panel.getByLabel('Send A · all strips').selectOption('1')
-    await panel.getByLabel('Send B · all strips').selectOption('2')
+    // A new song sends to both after the level.
+    await desk.getByRole('button', { name: 'Return A Pre', exact: true }).click()
     await page.evaluate(() => {
       const { documents, project } = window.waterfallMusic
       const previous = documents.save()
