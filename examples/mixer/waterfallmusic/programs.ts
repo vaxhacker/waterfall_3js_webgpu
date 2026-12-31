@@ -205,7 +205,8 @@ const banks = new Map<
   string,
   { readonly factory: readonly Row[]; rows: readonly Row[]; text?: string | null }
 >()
-function bankOf({ entry, settings }: TrackDevice, { defaults, check }: Shape) {
+type Bank = NonNullable<ReturnType<(typeof banks)['get']>>
+function bankOf({ entry, settings }: TrackDevice, { defaults, check }: Shape): Bank {
   const known = banks.get(entry.key)
   if (known) return known
   const authored: DeviceSettings['factory'] = settings!.factory
@@ -213,7 +214,7 @@ function bankOf({ entry, settings }: TrackDevice, { defaults, check }: Shape) {
   const factory = [...(defaults && !named ? [{ name: 'Default', patch: defaults }] : []), ...authored].map(
     ({ name, patch }) => ({ id: 'factory:' + name, name, bank: 'Factory' as const, patch: check(patch) }),
   )
-  const bank = { factory, rows: factory }
+  const bank: Bank = { factory, rows: factory }
   banks.set(entry.key, bank)
   return bank
 }

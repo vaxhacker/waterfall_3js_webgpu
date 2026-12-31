@@ -37,5 +37,5 @@ export const {
   placeLabel, laneOf, stripOf, songDevices, stripDevices, addStripDevice, addableDevices, deviceBank,
   generators, constellation, fresh, mixerBuses, availableEffects, vintageUnits, appDirectory, findDevices,
   indexDevices, synonyms,
-  channelTitle, channelHeading, stripTitle, stripHeading, players, TrackLevels, audioTrackLimit,
+  channelTitle, channelHeading, stripTitle, stripHeading, players, TrackLevels, audioTrackLimit, renderSong,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))

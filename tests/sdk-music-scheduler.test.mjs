@@ -26,6 +26,7 @@ const { outputFiles } = await build({
   }],
   loader: { '.css': 'text', '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
   bundle: true, write: false, platform: 'node', format: 'esm',
+  footer: { js: '//# sourceURL=music-scheduler.js' },
 })
 const {
   MusicProject, MusicDocuments, MusicTransport, listeners,
@@ -36,17 +37,18 @@ const {
 
 // Keep the real project, PX clock, wire, graph and rack host. Observe the
 // final calls into a processor without requiring a browser or sound card.
-function fixture(t) {
+function fixture(t, real = '') {
   const song = new MusicProject()
   t.after(() => song.close())
   const notes = [], pulses = [], pans = [], taps = [], closed = []
   const param = () => ({
     value: 1, events: [],
+    exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {},
     setTargetAtTime(value) { this.value = value },
     setValueAtTime(value, at) { this.events.push([at, value]) },
     cancelScheduledValues(at) { this.events = this.events.filter(([time]) => time < at) },
   })
-  const nodes = []
+  const nodes = [], players = []
   const node = () => {
     const n = {
       get context() { return ctx },
@@ -63,6 +65,27 @@ function fixture(t) {
   const ctx = {
     currentTime: 0,
     createGain: node,
+    createAnalyser: () => Object.assign(node(), { getFloatTimeDomainData() {} }),
+    sampleRate: 48000,
+    createWaveShaper: node,
+    createBiquadFilter: () => Object.assign(node(), { Q: param(), frequency: param() }),
+    createBuffer(channels, length) {
+      const samples = Array.from({ length: channels }, () => new Float32Array(length))
+      return { getChannelData: side => samples[side] }
+    },
+    createBufferSource() {
+      const player = Object.assign(new EventTarget(), node(), {
+        start(time) { this.time = time },
+        stop(when) {
+          if (when > ctx.currentTime) return
+          this.stopped = ctx.currentTime
+          if (!this.attack) return
+          this.attack[this.time < ctx.currentTime - 1e-9 ? 'cut' : 'recalled'] = ctx.currentTime
+        },
+      })
+      players.push(player)
+      return player
+    },
     createStereoPanner() {
       const pan = param()
       pans.push(pan)
@@ -82,21 +105,26 @@ function fixture(t) {
   const deck = { name: '' }
   const sends = bus => nodes.filter(n => n.links.has(strips[bus]))
   for (const id of ['darwin', 'stackshack', 'opalfall']) {
-    t.mock.method(devices[id], 'create', () => {
+    if (id === real) continue
+    t.mock.method(devices[id], 'create', (context, output) => {
       const own = []
       return {
         ...(id === 'opalfall' && { input: node() }),
         update() {},
         trigger(patch, frame, note, velocity) {
-          const attack = { ...frame, note, velocity, transpose: patch.transpose, deck: deck.name }
-          own.push(attack)
+          const attack = { ...frame, id, note, velocity, transpose: patch.transpose, deck: deck.name }
+          const source = context.createBufferSource()
+          source.connect(output)
+          source.attack = attack
+          source.start(frame.time)
+          own.push(source)
           notes.push(attack)
         },
         pulse(_patch, frame) { pulses.push({ ...frame, id }) },
         // Closing a voice takes back what it had queued and cuts what it was playing.
         close() {
           closed.push(id)
-          for (const attack of own) attack[attack.time < ctx.currentTime - 1e-9 ? 'cut' : 'recalled'] = ctx.currentTime
+          for (const source of own) if (source.attack.recalled === undefined) source.stop()
         },
       }
     })
@@ -109,10 +137,286 @@ function fixture(t) {
     })
   }
   const heard = () => notes.filter(n => n.recalled === undefined)
-  return { song, s: song.sequence, play, sends, strips, pans, taps, closed, pulses, notes, heard, mix, ctx, deck }
+  return { song, s: song.sequence, play, sends, strips, pans, taps, closed, pulses, notes, heard, mix, ctx, deck, players, node }
 }
 const slot = (id, extra = {}) => ({ ...fresh(id), on: true, ...extra })
 const near = (n, target) => assert.ok(Math.abs(n - target) < 1e-8, n + ' differs from ' + target)
+
+// Follow the processor's output through its private gain and pan to the actual strip.
+function signal(fixture, node) {
+  let level = 1, pan = 0
+  while (node) {
+    const bus = Object.keys(fixture.strips).find(key => fixture.strips[key] === node)
+    if (bus) return { bus, level, pan }
+    if (node.gain) level *= node.gain.value
+    if (node.pan) pan = node.pan.value
+    assert.ok(node.links.size <= 1, 'one audio destination per instrument')
+    node = [...node.links][0]
+  }
+}
+
+function observe(t, fixture, id) {
+  const calls = [], units = []
+  t.mock.method(devices[id], 'create', (_, output) => {
+    const unit = {
+      output,
+      ...(devices[id].capture && { input: fixture.node() }),
+      update(patch) { this.patch = patch },
+      pulse(patch, frame) { calls.push({ ...frame, patch }) },
+      trigger() { assert.fail(`${id} received MIDI`) },
+      close() { this.closed = true },
+    }
+    units.push(unit)
+    return unit
+  })
+  return { calls, units, path: () => signal(fixture, units.at(-1).output) }
+}
+
+test('every autonomous instrument follows its owner without hearing or consuming any notes', t => {
+  const f = fixture(t)
+  const { song, s, play, sends, heard } = f
+  const instruments = Object.keys(devices).filter(id => devices[id].kind === 'instrument' && !devices[id].midi)
+  const parts = instruments.map(id => observe(t, f, id))
+  const rack = Object.fromEntries(instruments.map(id => [id, slot(id, { owner: 4, level: 80 })]))
+  s.clock(120, 16)
+  s.setRouting(4, { to: 6 })
+  s.setChannel(4, { volume: 64, expression: 32, pan: 0 })
+  s.setStep(4, 1, { note: 67, velocity: 100 })
+  song.routeAudio(4, 'Bells')
+  song.setConstellation(rack)
+  assert.deepEqual(s.tap(6, 'channel').map(n => n.note), [67])
+  assert.deepEqual(listeners(song, 4), [])
+  const running = play(.055, .055, 1)
+  assert.equal(parts.length, 24)
+  assert.equal(sends('Synth').length, 0)
+  assert.equal(sends('Bells').length, 1)
+  for (const part of parts) {
+    const { bus, pan, level } = part.path()
+    assert.equal(bus, 'Bells')
+    assert.equal(pan, -1)
+    near(level, .8 * 64 * 32 / 127 ** 2)
+  }
+  s.setChannel(4, { mute: true })
+  running.at(.12)
+  for (const part of parts) near(part.path().level, 0)
+  s.setChannel(4, { mute: false })
+  s.setChannel(8, { solo: true })
+  running.at(.25)
+  for (const part of parts) near(part.path().level, 0)
+  s.setChannel(8, { solo: false })
+  s.hold(['volume', 'expression', 'pan'].map(field => ({ channel: 4, field, value: 127 })))
+  song.routeAudio(4, 'Drone')
+  running.at(.38)
+  for (const part of parts) {
+    assert.equal(part.units.length, 1, 'the clock and continuous processor are retained')
+    assert.deepEqual(part.path(), { bus: 'Drone', level: .8, pan: 1 })
+    assert.deepEqual(part.calls.map(c => c.step), [0, 1, 2, 3])
+  }
+  song.routeAudio(4, 'off')
+  running.at(.4)
+  assert.equal(sends('Drone').length, 0)
+  song.routeAudio(4, 'Bells')
+  song.setConstellation({ ...rack, darwin: slot('darwin', { channel: 4 }) })
+  s.setStep(4, 5, { note: 72, velocity: 91 })
+  running.at(.5)
+  assert.equal(sends('Bells').length, 1)
+  assert.deepEqual(heard().map(n => [n.note, n.velocity]), [[72, 91]])
+  assert.ok(parts.every(part => part.calls.at(-1).step === 4))
+})
+
+test('a MIDI receiver and an autonomous layer share mute and apply the fader only once', t => {
+  const f = fixture(t)
+  const { song, s, play, players } = f
+  const part = observe(t, f, 'foreverfalls')
+  s.setChannel(4, { volume: 32, expression: 64, pan: 127 })
+  s.setStep(4, 1, { note: 64, velocity: 127 })
+  song.routeAudio(4, 'Bells')
+  song.setConstellation({
+    darwin: slot('darwin', { channel: 4 }),
+    foreverfalls: slot('foreverfalls', { owner: 4 }),
+  })
+  const running = play(.055, .055, 1)
+  const [source] = players
+  assert.equal(source.attack.velocity, Math.round(32 * 64 / 127))
+  assert.deepEqual(signal(f, source), { bus: 'Bells', level: .55, pan: 1 })
+  near(part.path().level, .55 * 32 * 64 / 127 ** 2)
+  s.setChannel(4, { mute: true })
+  running.at(.1)
+  near(part.path().level, 0)
+  near(signal(f, source)?.level ?? 0, 0)
+})
+
+test('unowned slots keep Synth and their exact song data through placement and removal', t => {
+  const f = fixture(t)
+  const { song, s, play } = f
+  const part = observe(t, f, 'foreverfalls')
+  const transport = new MusicTransport(song)
+  t.after(() => transport.close())
+  const docs = new MusicDocuments(song, transport)
+  s.setChannel(2, { mute: true, volume: 0, pan: 0 })
+  song.routeAudio(2, 'Drone')
+  const initial = { foreverfalls: slot('foreverfalls'), headwater: slot('headwater', { source: 'Bells' }) }
+  song.setConstellation(initial)
+  const before = docs.save()
+  assert.equal(before.includes('"owner"'), false)
+  const running = play(.055, .055, 1)
+  assert.deepEqual(part.path(), { bus: 'Synth', level: .55, pan: 0 })
+  song.setConstellation({
+    foreverfalls: { ...initial.foreverfalls, owner: 2 },
+    headwater: { ...initial.headwater, owner: 2 },
+  })
+  running.at(.1)
+  near(part.path().level, 0)
+  const placed = docs.save()
+  docs.load(before)
+  assert.equal(docs.save(), before)
+  running.at(.15)
+  assert.deepEqual(part.path(), { bus: 'Synth', level: .55, pan: 0 })
+  assert.equal(part.units.length, 1)
+  docs.load(placed)
+  assert.equal(docs.save(), placed)
+  docs.revert()
+  assert.equal(docs.save(), before)
+})
+
+test('unplaced hybrid instruments retain the original song rack modulation boundary', t => {
+  const f = fixture(t)
+  const { song, s, play, heard } = f
+  observe(t, f, 'slatequarry')
+  t.mock.method(devices.slatequarry, 'modulate', () => 0)
+  const hybrid = slot('slatequarry', { level: 100 })
+  hybrid.destinations[0] = 'darwin/transpose'
+  const darwin = slot('darwin', { channel: 3 })
+  s.clock(120, 16)
+  s.setStep(3, 1, { note: 60, velocity: 100 })
+  s.setStep(3, 2, { note: 64, velocity: 100 })
+  song.setConstellation({ darwin, slatequarry: hybrid })
+  const running = play(.055, .055, 1)
+  running.at(.12)
+  assert.deepEqual(heard().map(n => n.transpose), [12, 12])
+  song.setConstellation({ darwin, slatequarry: { ...hybrid, owner: 2 } })
+  running.at(.14)
+  const min = devices.darwin.dials.find(d => d.key === 'transpose').min
+  assert.deepEqual(heard().map(n => n.transpose), [12, min])
+})
+
+test('only changing the sensing input resamples an already queued attack', t => {
+  const { song, s, ctx, node, play, heard, notes } = fixture(t)
+  let sample = 0
+  ctx.createAnalyser = () => Object.assign(node(), {
+    getFloatTimeDomainData(data) { data.fill(sample) },
+  })
+  t.mock.method(devices.headwater, 'modulate', (_p, _tick, _i, window) => window?.[0])
+  const source = slot('headwater', { owner: 6, source: 'Bells', level: 100 })
+  source.destinations[0] = 'darwin/transpose'
+  const darwin = slot('darwin', { channel: 3 })
+  const { min, max } = devices.darwin.dials.find(d => d.key === 'transpose')
+  s.clock(120, 16)
+  s.setStep(3, 2, { note: 60, velocity: 100 })
+  song.setConstellation({ darwin, headwater: source })
+  const running = play(.055, .055, 1)
+  running.at(.12)
+  assert.deepEqual(heard().map(n => n.transpose), [min])
+  sample = 1
+  song.setConstellation({ darwin, headwater: { ...source, owner: 4 } })
+  running.at(.14)
+  assert.equal(notes.length, 1)
+  assert.deepEqual(heard().map(n => n.transpose), [min])
+  song.setConstellation({ darwin, headwater: { ...source, source: 'Drone' } })
+  running.at(.15)
+  assert.deepEqual(heard().map(n => n.transpose), [max])
+})
+
+test('a modulator owner leaves targets, hybrids, MIDI triggers and sensing taps independent', t => {
+  const f = fixture(t)
+  const { song, s, play, notes, taps } = f
+  const target = observe(t, f, 'foreverfalls')
+  const quarry = observe(t, f, 'slatequarry')
+  observe(t, f, 'facets')
+  s.setChannel(16, { mute: true, volume: 0 })
+  s.setStep(2, 1, { note: 57, velocity: 100 })
+  s.setStep(3, 1, { note: 67, velocity: 100 })
+  const writer = (id, destination, owner, extra) => {
+    const part = slot(id, { owner, level: 100, ...extra })
+    part.destinations[0] = destination
+    return part
+  }
+  const cascade8 = writer('cascade8', 'darwin/transpose', 16, { channel: 2 })
+  cascade8.patch.noteSource = 1
+  const calls = []
+  for (const id of ['headwater', 'slatequarry', 'facets', 'cascade8'])
+    t.mock.method(devices[id], 'modulate', (_, tick, _index, samples, _target, attack) => {
+      calls.push({ id, tick, samples, attack })
+      return 0
+    })
+  const rack = {
+    foreverfalls: slot('foreverfalls', { owner: 4 }),
+    darwin: slot('darwin', { channel: 3 }),
+    headwater: writer('headwater', 'foreverfalls/rate', 16, { source: 'Bells' }),
+    slatequarry: writer('slatequarry', 'foreverfalls/gain', 6),
+    facets: writer('facets', 'foreverfalls/pitch', 7),
+    cascade8,
+  }
+  song.setConstellation(rack)
+  const running = play(.055, .055, 1)
+  assert.equal(taps.length, 1)
+  assert.equal(taps[0].bus, 'Bells')
+  assert.equal(taps[0].node.links.size, 1)
+  for (const key of ['rate', 'gain', 'pitch'])
+    assert.equal(target.calls[0].patch[key], devices.foreverfalls.dials.find(d => d.key === key).min)
+  assert.equal(notes[0].transpose, devices.darwin.dials.find(d => d.key === 'transpose').min)
+  assert.ok(calls.filter(c => c.id === 'cascade8').every(c => c.attack.note === 57))
+  assert.ok(calls.filter(c => c.id === 'headwater').every(c => c.samples.length === 2048))
+  assert.equal(quarry.units.length, 1)
+  song.setConstellation({ ...rack, headwater: { ...rack.headwater, owner: 8 } })
+  running.at(.12)
+  assert.equal(taps.length, 1)
+  assert.equal(taps[0].node.links.size, 1)
+  song.setConstellation({ ...rack, headwater: { ...rack.headwater, on: false } })
+  running.at(.25)
+  assert.equal(target.calls.at(-1).patch.rate, rack.foreverfalls.patch.rate)
+  assert.ok(taps[0].closed)
+})
+
+for (const id of ['glaciermill', 'sluicebox', 'looptavern']) {
+  test(`${id} checks its actual track output for dry, monitored and parallel feedback`, t => {
+    const f = fixture(t)
+    const { song, play, taps, closed } = f
+    const part = observe(t, f, id)
+    const capture = slot(id, { owner: 2 })
+    capture.patch[id === 'looptavern' ? 'feed' : 'take'] = 1
+    assert.ok(devices[id].capture(capture.patch))
+    song.routeAudio(2, 'Falls')
+    song.setConstellation({ [id]: capture })
+    const rack = play(.055, .055, 1)
+    assert.equal(taps.length, 0)
+    assert.equal(part.units.length, 0)
+    song.routeAudio(2, 'Bells')
+    song.routeStrip('Synth', 'Falls')
+    rack.at(.06)
+    assert.equal(part.path().bus, 'Bells')
+    assert.equal(taps[0].bus, 'Falls')
+    song.routeStrip('Bells', 'Falls')
+    rack.at(.08)
+    assert.ok(taps[0].closed)
+    assert.ok(part.units[0].closed)
+    song.routeStrip('Bells', 'main')
+    song.listenTo('Falls', 'Bells', 'post', 'in')
+    rack.at(.1)
+    assert.equal(taps.length, 1)
+    song.listenTo('Falls', 'Bells', 'post', 'off')
+    song.routeStrip('Grains', 'Falls')
+    const wet = slot('opalfall', { source: 'Bells' })
+    song.setConstellation({ [id]: capture, opalfall: wet })
+    rack.at(.12)
+    assert.equal(part.path().bus, 'Bells')
+    assert.equal(taps.filter(t => t.bus === 'Bells').length, 0)
+    song.setConstellation({ [id]: capture, opalfall: { ...wet, source: 'Synth' } })
+    rack.at(.14)
+    assert.equal(taps.at(-1).bus, 'Synth')
+    assert.deepEqual(closed, [])
+  })
+}
 
 test('rack follows heard post-FX notes across a swung odd PX bar and soloed send', t => {
   const { song, s, play, sends, notes, pulses, pans } = fixture(t)
@@ -350,6 +654,128 @@ function live(t) {
   }
 }
 const cuts = notes => notes.filter(n => n.cut !== undefined).map(n => n.note)
+
+test('live edits replace only pending rack attacks, even during a ringing note', async t => {
+  for (const edit of ['patch', 'volume', 'layer', 'last millisecond', 'expression hold', 'sweep']) {
+    await t.test(edit, async t => {
+      const { song, s, heard, notes, until, start } = live(t)
+      s.clock(120, 16)
+      for (const channel of [1, 2]) {
+        s.setStep(channel, 1, { note: 50 + channel, velocity: 100, gate: 100 })
+        s.setStep(channel, 2, { note: 60 + channel, velocity: 100 })
+      }
+      s.setTrack(3, { channel: 1 })
+      s.setStep(3, 2, { note: 70, velocity: 100, delayMs: 20 })
+      const darwin = slot('darwin', { channel: 1 })
+      const rack = { darwin, stackshack: slot('stackshack', { channel: 2 }) }
+      if (edit === 'layer') delete rack.stackshack
+      song.setConstellation(rack)
+      await start()
+      until(edit === 'last millisecond' ? 179 : 120)
+      assert.deepEqual(notes.filter(n => n.id === 'darwin').map(n => n.note), [51, 61, 70])
+      if (edit === 'volume') s.setChannel(1, { volume: 20 })
+      else if (edit === 'expression hold') s.hold([{ channel: 1, field: 'expression', value: 25 }])
+      else if (edit === 'sweep') {
+        s.setChannel(1, { volume: 0 })
+        until(125)
+        s.setChannel(1, { volume: 55 })
+        until(130)
+        s.setChannel(1, { volume: 20 })
+      } else if (edit === 'layer') song.setConstellation({ ...rack, stackshack: slot('stackshack', { channel: 1 }) })
+      else {
+        darwin.patch.transpose = -12
+        song.setConstellation(rack)
+      }
+      until(280)
+      const part = id => heard().filter(n => n.id === id).map(n =>
+        [Math.round(n.time * 1000), n.note, n.velocity, n.transpose])
+      const transpose = edit === 'patch' || edit === 'last millisecond' ? -12 : 12
+      const level = ['volume', 'expression hold', 'sweep'].includes(edit) ? 16 : 79
+      assert.deepEqual(part('darwin'), [[55, 51, 79, 12], [180, 61, level, transpose], [200, 70, level, transpose]])
+      const other = edit === 'layer' ? [[180, 61], [200, 70]] : [[55, 52], [180, 62]]
+      assert.deepEqual(part('stackshack').map(n => n.slice(0, 2)), other)
+      assert.equal(notes.filter(n => n.id === 'stackshack').length, 2)
+      assert.deepEqual(cuts(notes), [], 'leave previously struck voices ringing')
+    })
+  }
+})
+
+test('removing a receiver takes back future attacks and lets its ringing voice finish', async t => {
+  const { song, s, start, until, heard, notes, closed, players } = live(t)
+  s.setStep(1, 1, { note: 60, velocity: 100 })
+  s.setStep(1, 2, { note: 61, velocity: 100 })
+  song.setConstellation({ darwin: slot('darwin', { channel: 1 }) })
+  await start()
+  until(120)
+  assert.equal(players.length, 2)
+  song.setConstellation({})
+  until(250)
+  assert.deepEqual(heard().map(n => n.note), [60])
+  assert.deepEqual(cuts(notes), [])
+  assert.deepEqual(closed, [])
+  players[0].dispatchEvent(new Event('ended'))
+  until(270)
+  assert.deepEqual(closed, ['darwin'])
+})
+
+test('a rack channel volume edit leaves a different channel’s rendered part running', async t => {
+  const { song, s, start, until, players } = live(t)
+  const rendered = () => players.filter(player => player.buffer)
+  song.receive('Wf33', 2)
+  song.receiver.render = () => {
+    const samples = Float32Array.of(s.channel(2).volume / 127)
+    return { numberOfChannels: 2, length: 1, sampleRate: 48000, getChannelData: () => samples }
+  }
+  s.setStep(1, 2, { note: 64, velocity: 100 })
+  song.setConstellation({ darwin: slot('darwin', { channel: 1 }) })
+  await start()
+  until(120)
+  s.setChannel(1, { volume: 20 })
+  until(200)
+  assert.equal(rendered().length, 1)
+  assert.equal(rendered()[0].stopped, undefined)
+  s.setChannel(2, { volume: 50 })
+  until(250)
+  assert.equal(rendered().length, 2)
+  assert.ok(rendered()[0].stopped >= .2)
+})
+
+test('Darwin keeps its sounding buffer when an edit replaces the next two strikes', t => {
+  const { song, s, players, play } = fixture(t, 'darwin')
+  const darwin = slot('darwin', { channel: 1 })
+  song.setConstellation({ darwin })
+  s.setStep(1, 1, { note: 60, velocity: 100 })
+  s.setStep(1, 2, { note: 61, velocity: 100 })
+  s.setTrack(2, { channel: 1 })
+  s.setStep(2, 2, { note: 61, velocity: 100 })
+  const rack = play(.055, .055, 1)
+  rack.at(.12)
+  assert.equal(players.length, 3)
+  darwin.patch.transpose = -12
+  song.setConstellation({ darwin })
+  rack.pump(.12, true)
+  rack.pump(.12, true)
+  assert.deepEqual(players.map(p => p.stopped), [undefined, .12, .12, undefined, undefined])
+  assert.deepEqual(players.filter(p => !p.stopped).map(p => p.time), [.055, .18, .18])
+  assert.notDeepEqual(players[1].buffer.getChannelData(0).slice(0, 16), players[3].buffer.getChannelData(0).slice(0, 16))
+})
+
+test('a queued drum pattern takes a density edit without cutting the preceding pulse', async t => {
+  const { song, players, start, until } = live(t)
+  const drum = slot('rainradarbox')
+  Object.assign(drum.patch, { density: 100, warp: 0, flow: 0, foam: 0 })
+  song.setConstellation({ rainradarbox: drum })
+  await start()
+  until(120)
+  const early = players.filter(p => p.time < .12)
+  const queued = players.filter(p => p.time >= .12)
+  assert.ok(early.length && queued.length)
+  drum.patch.density = 0
+  song.setConstellation({ rainradarbox: drum })
+  until(220)
+  assert.ok(early.every(p => p.stopped === undefined))
+  assert.ok(queued.every(p => p.stopped === .12))
+})
 
 test('mixer moves during playback leave held rack notes alone and reach the next attack', async t => {
   const { song, s, heard, notes, pans, closed, until, start, transport } = live(t)

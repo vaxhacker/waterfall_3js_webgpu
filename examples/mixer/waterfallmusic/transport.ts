@@ -6,7 +6,7 @@ import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import type { ClipDeck } from '@waterfallmusic/sdk/clip-transport'
 import { wave } from '@waterfallmusic/sdk/wave'
-import { AudioRoutingChange, MusicProject } from '@waterfallmusic/sdk/project'
+import { AudioRoutingChange, everyTrack, MusicProject } from '@waterfallmusic/sdk/project'
 
 type PatchBay = { input(bus: Bus): GainNode | undefined }
 function input(mix: PatchBay, bus: Bus) {
@@ -106,6 +106,13 @@ function clips(
     },
   }
 }
+/** A stopped generator can still be armed. Resolve its first tick before
+ * planning any later pages on the export copy. */
+function startGenerators(sequence: MusicProject['sequence'], offset: number, bounce?: number) {
+  sequence.advanceGenerators(offset)
+  if (bounce !== undefined) sequence.turnAhead(bounce)
+}
+
 /** Render the two note receivers before reading the start clock. An expensive
  * patch must not consume the preroll or move a resumed part out of sync. */
 function renderLap(song: MusicProject, sources: MusicProject, loop: boolean) {
@@ -172,6 +179,28 @@ function renderParts(song: MusicProject, sources: MusicProject, loop: boolean, f
   const laps = sequence.laps(() => renderLap(song, sources, loop), from, to)
   return { song, score: sequence, from, last: laps.length - 1, voices: joinLaps(laps, sequence.seconds) }
 }
+type PartRoute = {
+  gate: GainNode
+  part: RenderedPart
+  update(): void
+  close(): void
+}
+type PlayingParts = { routes: Set<PartRoute>; from: number; last: number; hasRack: boolean }
+
+// A channel edit invalidates the score for all receivers. Keep playing a
+// matching render at its original sample position, including its tail.
+function sameAudio(a: AudioBuffer, b: AudioBuffer) {
+  if (a === b) return true
+  if (a.length !== b.length || a.numberOfChannels !== b.numberOfChannels || a.sampleRate !== b.sampleRate)
+    return false
+  for (let side = 0; side < a.numberOfChannels; side++) {
+    const x = a.getChannelData(side)
+    const y = b.getChannelData(side)
+    for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false
+  }
+  return true
+}
+
 function startParts(
   mix: PatchBay,
   ctx: BaseAudioContext,
@@ -179,29 +208,40 @@ function startParts(
   start: number,
   origin: number,
   stop: number,
-  // An edit renders new parts around the rack that is already playing.
-  running?: ReturnType<typeof startRack>,
+  running?: PlayingParts,
 ) {
-  let rack = running
-  const active: AudioBufferSourceNode[] = []
-  const routes: { gate: GainNode; update(): void; close(): void }[] = []
+  const { song, score, from, last } = parts
+  const routes = new Set<PartRoute>()
   const route = () => {
     for (const path of routes) path.update()
   }
-  const release = (keepRack = false) => {
-    if (!keepRack) rack?.close()
-    parts.song.removeEventListener('audio-route', route)
+  const release = () => {
+    song.removeEventListener('audio-route', route)
     for (const path of routes) path.close()
-    routes.length = 0
-    for (const voice of active) {
-      voice.stop()
-      voice.disconnect()
-    }
-    active.length = 0
+    routes.clear()
   }
   try {
-    const { score, from, last } = parts
-    for (const { source: id, channel, buffer, opening = 0 } of parts.voices) {
+    const keep: PartRoute[] = []
+    // Only rack sessions need to compare the other receivers' buffers.
+    // Include the edit that removes the last active slot.
+    const hasRack = Object.values(song.constellation ?? {}).some(slot => slot?.on)
+    const previous =
+      running?.last === last && (running.hasRack || hasRack) && (!last || running.from === from)
+        ? [...running.routes]
+        : []
+    for (const part of parts.voices) {
+      const { source: id, channel, buffer, opening = 0 } = part
+      const match = previous.find(
+        ({ part: old }) =>
+          old.channel === channel &&
+          old.source === id &&
+          old.opening === part.opening &&
+          sameAudio(old.buffer, buffer),
+      )
+      if (match) {
+        keep.push(match)
+        continue
+      }
       const voice = ctx.createBufferSource()
       voice.buffer = buffer
       voice.loop = true
@@ -217,27 +257,38 @@ function startParts(
         voice.connect(fade).connect(gate)
       } else voice.connect(gate)
       const target = () => {
-        const bus = parts.song.destination(channel, id)
+        const bus = song.destination(channel, id)
         return bus && input(mix, bus)
       }
       const output = routedOutput(gate, target())
-      routes.push({ gate, update: () => output.move(target()), close: output.close })
       const lap = Math.max(0, score.lapNumber(when - origin) - from)
       const offset = lap > last ? voice.loopStart : lapFrame(lap, score.seconds) / rate
       voice.start(when, offset + score.patternTime(when - origin))
-      active.push(voice)
+      routes.add({
+        gate,
+        part,
+        update: () => output.move(target()),
+        close() {
+          output.close()
+          voice.stop()
+          voice.disconnect()
+        },
+      })
       if (Number.isFinite(stop)) voice.stop(stop)
     }
-    if (running) running.pump(ctx.currentTime, true)
-    else rack = startRack(parts.song, mix, ctx, start, origin, stop)
-    parts.song.addEventListener('audio-route', route)
+    for (const path of keep) {
+      running?.routes.delete(path)
+      routes.add(path)
+    }
+    song.addEventListener('audio-route', route)
     // A scheduled mute can be cancelled when a recall is changed before
     // the downbeat. Stopping the source here would make that irreversible.
     return Object.assign(release, {
-      rack,
-      pump: () => rack?.pump(ctx.currentTime),
+      routes,
+      from,
+      last,
+      hasRack,
       muteAt(time?: number) {
-        rack?.muteAt(time)
         for (const { gate } of routes) {
           gate.gain.cancelScheduledValues(ctx.currentTime)
           gate.gain.setValueAtTime(1, ctx.currentTime)
@@ -246,7 +297,7 @@ function startParts(
       },
     })
   } catch (error) {
-    release(!!running)
+    release()
     throw error
   }
 }
@@ -271,6 +322,9 @@ export class MusicTransport extends EventTarget {
   private previous = 0
   private tempo: number
   private gates: MidiGates | undefined
+  // The rack reads queued recalls itself. Swapping rendered parts must
+  // neither cut its tails nor start a second rack at the downbeat.
+  private rack: ReturnType<typeof startRack> | undefined
   private activeDuration = 0
   private activePatch: string | undefined
   private readonly invalidateNotes = () => {
@@ -279,6 +333,7 @@ export class MusicTransport extends EventTarget {
   private readonly recallEdited = () => {
     const ctx = this.project.audio.context
     if (!this.playing || !ctx || !this.clock) return
+    this.rack?.pump(ctx.currentTime, true)
     this.cancelRecall()
     this.midi.schedule(this.clock, ctx.currentTime)
     this.gates?.schedule()
@@ -394,7 +449,12 @@ export class MusicTransport extends EventTarget {
     this.dispatchEvent(new Event('change'))
   }
   private edited = (event: Event) => {
-    if (event instanceof AudioRoutingChange) return
+    if (event instanceof AudioRoutingChange) {
+      // A mixer edge can make an armed capture feed its own input.
+      const ctx = this.project.audio.context
+      if (ctx) this.rack?.pump(ctx.currentTime, true)
+      return
+    }
     const tempo = this.project.sequence.tempo
     if (this.tempo !== tempo || this.span !== this.project.sequence.seconds) {
       this.span = this.project.sequence.seconds
@@ -403,7 +463,11 @@ export class MusicTransport extends EventTarget {
       this.recue(cue)
       return
     }
-    if (!this.playing || this.pending !== undefined) return
+    if (!this.playing) return
+    // An attack may be due before either the next tick or the buffer refresh.
+    const context = this.project.audio.context
+    if (context) this.rack?.pump(context.currentTime, true)
+    if (this.pending !== undefined) return
     this.cancelRecall()
     // Coalesce controller sweeps without waiting for the end of a drag.
     this.pending = window.setTimeout(() => {
@@ -422,16 +486,8 @@ export class MusicTransport extends EventTarget {
       // previous pass before a seek or before a delayed attack.
       const from = Math.max(sequence.lapNumber(start - origin), lap - 1)
       const playing = this.stopVoice
-      const refresh = startParts(
-        this.project.audio,
-        ctx,
-        this.renderFrom(from),
-        start,
-        origin,
-        end,
-        playing?.rack,
-      )
-      playing?.(true)
+      const refresh = startParts(this.project.audio, ctx, this.renderFrom(from), start, origin, end, playing)
+      playing?.()
       this.stopVoice = refresh
     }, 32)
   }
@@ -459,8 +515,7 @@ export class MusicTransport extends EventTarget {
     this.midi.schedule(this.clock!, audio.context.currentTime)
     this.gates?.schedule()
     this.prepareRecall()
-    this.stopVoice?.pump()
-    this.upcoming?.release.pump()
+    this.rack?.pump(audio.context.currentTime)
     this.voices?.schedule()
     const now = audio.context.currentTime
     this.project.update(t, Math.max(0, now - this.previous))
@@ -483,7 +538,7 @@ export class MusicTransport extends EventTarget {
       await audio.resume()
       if (ticket !== this.ticket) return
       const ctx = audio.context!
-      this.project.sequence.advanceGenerators(this.offset)
+      startGenerators(this.project.sequence, this.offset)
       if (ticket !== this.ticket) return
       this.activePatch = this.project.receiver.staticPatch(this.project.performance)
       const parts = this.renderFrom(this.project.sequence.lapNumber(this.offset))
@@ -499,6 +554,7 @@ export class MusicTransport extends EventTarget {
       if (ticket !== this.ticket) return
       this.gates = new MidiGates(this.project, audio, ctx, origin, this.start, end)
       this.stopVoice = startParts(audio, ctx, parts, this.start, origin, end)
+      this.rack = startRack(this.project, audio, ctx, this.start, origin, end)
       this.voices = clips(
         audio,
         ctx,
@@ -534,6 +590,8 @@ export class MusicTransport extends EventTarget {
     this.cancelRecall()
     this.stopVoice?.()
     this.stopVoice = undefined
+    this.rack?.close()
+    this.rack = undefined
     this.gates?.close()
     this.gates = undefined
     this.voices?.close()
@@ -592,6 +650,8 @@ export async function renderSong(
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 600) throw RangeError('Export up to ten minutes')
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * 48000), 48000)
   const song = new MusicProject()
+  // Older songs can hold more strips than a new song may open.
+  song.restoreTracks(everyTrack)
   song.instruments.legacy = project.instruments.legacy
   for (const slot of [0, 1] as const) song.routeClip(slot, project.clipTo(slot))
   const mix = new SoundMixer(
@@ -606,8 +666,11 @@ export async function renderSong(
   const { sequence, receiver } = song
   const data = project.describe()
   song.constellation = structuredClone(project.constellation)
-  song.replaceSubmix(data.submix, false, data.sendModes, data.stripFeeds)
-  mix.submix(data.submix, data.sendModes, project.activeStripFeeds())
+  // The clip deck stays on the live project. Freeze its monitor choices
+  // once for both the mixer and the rack's feedback checks.
+  const feeds = project.activeStripFeeds()
+  song.replaceSubmix(data.submix, false, data.sendModes, feeds)
+  mix.submix(data.submix, data.sendModes, feeds)
   sequence.replaceFrom(project.sequence)
   // Samples stay in the live bank. Its input still consumes the MIDI send
   // in the snapshot, just as any other instrument on that strip does.
@@ -618,14 +681,15 @@ export async function renderSong(
   for (const port of data.inputs) song.receive(port.id, port.channel)
   receiver.tuneA(project.receiver.tuning)
   receiver.setScene(project.performance)
-  sequence.turnAhead(seconds)
+  startGenerators(sequence, 0, seconds)
   const update = () => {
     mix.updateScene(song.frame(ctx.currentTime, true, true), ctx.currentTime, undefined, undefined, false, 0)
     gates?.schedule()
     mix.schedule(ctx.currentTime)
-    releaseParts?.pump()
+    rack?.pump(ctx.currentTime)
   }
   let gates: MidiGates | undefined
+  let rack: ReturnType<typeof startRack> | undefined
   let tap: { node: GainNode; close(): void } | undefined
   let releaseParts: ReturnType<typeof startParts> | undefined
   let release: ReturnType<typeof clips> | undefined
@@ -653,6 +717,7 @@ export async function renderSong(
       0,
       seconds,
     )
+    rack = startRack(song, mix, ctx, 0, 0, seconds)
     release = clips(mix, ctx, song, project.clips, 0, 0, false)
     await mix.ready
     // Install the next boundary while still suspended. Offline rendering can
@@ -676,6 +741,7 @@ export async function renderSong(
     tap?.close()
     release?.close()
     gates?.close()
+    rack?.close()
     releaseParts?.()
     mix.close()
     song.close()

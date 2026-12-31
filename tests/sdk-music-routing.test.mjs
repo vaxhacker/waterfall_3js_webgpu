@@ -71,7 +71,7 @@ test('default names are never saved', t => {
   const project = desk(t)
   const docs = documents(t, project)
   const before = docs.save()
-  project.tracks.midi.forEach(n => channelTitle(project, n))
+  for (const n of project.tracks.midi) channelTitle(project, n)
   assert.equal(docs.save(), before)
   project.receive('Wf33', 1)
   channelTitle(project, 1)
