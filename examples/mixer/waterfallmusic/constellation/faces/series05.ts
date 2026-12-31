@@ -76,7 +76,7 @@ export const series: Record<string, Surface> = {
         </svg>
       </div>
       ${p.inlet}${p.notice}
-      <div class="s05-lake-register">${p.power}<div>${p.dials('count')}</div></div>
+      <div class="s05-lake-register">${p.power}<div>${p.dials('count normalize')}</div></div>
       ${p.art}
       ${p.dials('spread transpose glide', 'dial')}
       <div class="s05-lake-register">${p.brand}<div>${p.programs}</div></div>

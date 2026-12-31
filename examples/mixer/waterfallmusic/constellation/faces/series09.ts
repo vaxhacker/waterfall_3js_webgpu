@@ -164,6 +164,7 @@ export const series: Record<string, Surface> = {
       </div>
       ${p.notice}
       ${p.inlet}
+      ${p.dials('drawing')}
       ${p.art}
       <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:start">
         <div role="group" aria-label="Roll and hold timing" style="flex:3 1 243px;min-width:0">
