@@ -31,6 +31,8 @@ export interface Face {
   /** Momentary overlay. The returned function releases this press alone. */
   hold?: (edits: Patch) => () => void
   patch: Patch
+  /** Read accepted edits to linked controls made since the last render. */
+  readPatch?: () => Patch
   change: (values: Patch) => void
   /** Position in sixteenth notes relative to the loop. */
   tick: number
