@@ -281,10 +281,11 @@ test('the readout names the state and counts bars across the whole song', async 
 })
 
 test('a tick writes to the readout and the playhead and to nothing else', async t => {
-  const { window, project, bar, root, settle } = await desk(t)
+  const { window, project, bar, root, settle, state } = await desk(t)
   const clock = Object.assign(new window.EventTarget(), {
     project, position: 0, playing: true, starting: false, loop: true, duration: 2, error: '', midi: new window.EventTarget(),
-    describe: () => ({ state: 'playing' }),
+    at: 'playing',
+    describe() { return { state: this.at } },
   })
   bar.transport = clock
   await settle()
@@ -309,6 +310,12 @@ test('a tick writes to the readout and the playhead and to nothing else', async 
   }
   await settle()
   assert.equal(renders, 0)
+  assert.equal(state(), 'PlayingLoop')
   assert.deepEqual([...touched].sort(), ['div.head', 'div.past', 'input.', 'output'])
   observer.disconnect()
+  // The word is the transport's own state, not a guess from the position.
+  Object.assign(clock, { at: 'stopped', playing: false })
+  clock.dispatchEvent(new window.Event('change'))
+  await settle()
+  assert.equal(state(), 'StoppedLoop')
 })
