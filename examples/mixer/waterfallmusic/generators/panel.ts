@@ -154,6 +154,7 @@ export class GeneratorPanel extends SequencePanel {
       downloadClip(model, clipBytes(notes, length, sequence.tempo, channel, events))
     }
     const label = state.active ? generators[state.active]!.title : 'Steps'
+    const readPatch = () => sequence.generator(track).patches[model] ?? generatorDefaults(spec)
     const change = (edits: Patch) => {
       const current = sequence.generator(track)
       current.patches[model] = { ...(current.patches[model] ?? generatorDefaults(spec)), ...edits }
@@ -188,6 +189,7 @@ export class GeneratorPanel extends SequencePanel {
         svg,
         illustratedDial,
         patch,
+        readPatch,
         change,
         tick,
         length,
@@ -211,6 +213,7 @@ export class GeneratorPanel extends SequencePanel {
         svg,
         illustratedDial,
         patch,
+        readPatch,
         change,
         tick,
         length,
@@ -249,6 +252,7 @@ export class GeneratorPanel extends SequencePanel {
         svg,
         illustratedDial,
         patch,
+        readPatch,
         change,
         tick,
         length,

@@ -343,18 +343,21 @@ function bank(state: Face, index: number) {
   const parameter = (d: Dial) => {
     const label = index === 8 ? d.label : d.label.slice(2)
     const k = d.key
-    const cap = k === 'events' + part ? steps : k === 'rotate' + part ? steps - 1 : d.max
+    const limit = (length: number) =>
+      k === 'events' + part ? length : k === 'rotate' + part ? length - 1 : d.max
+    const cap = limit(steps)
     const value = k === 'rotate' + part ? p[k]! % steps : Math.min(cap, p[k]!)
     const write = (input: number) => {
       if (!Number.isFinite(input)) return
-      const next = clamp(Math.round(input), d.min, cap)
+      const current = state.readPatch?.() ?? p
+      const next = clamp(Math.round(input), d.min, limit(current['steps' + part]!))
       const edits: Patch = { [k]: next }
       if (k === 'steps' + part) {
-        edits['events' + part] = Math.min(next, p['events' + part]!)
-        edits['rotate' + part] = p['rotate' + part]! % next
+        edits['events' + part] = Math.min(next, current['events' + part]!)
+        edits['rotate' + part] = current['rotate' + part]! % next
       }
-      if (k === 'low' + part) edits['high' + part] = Math.max(next, p['high' + part]!)
-      if (k === 'high' + part) edits['low' + part] = Math.min(next, p['low' + part]!)
+      if (k === 'low' + part) edits['high' + part] = Math.max(next, current['high' + part]!)
+      if (k === 'high' + part) edits['low' + part] = Math.min(next, current['low' + part]!)
       if (k === 'note' + part) edits['wander' + part] = 0
       change(edits)
     }
