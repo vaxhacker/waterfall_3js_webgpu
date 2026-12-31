@@ -55,7 +55,7 @@ function repeat(h: Finger, n: number, p: Patch, at: number, note: number, length
     const curve = h.curves?.[axis]
     if (curve) {
       out.curves ??= {}
-      out.curves[axis] = curve.slice(0, 128).map(follow)
+      out.curves[axis] = curve.slice(0, 1536).map(follow)
     }
   }
   return out

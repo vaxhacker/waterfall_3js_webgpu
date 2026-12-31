@@ -1,0 +1,73 @@
+/* The bar of a device that works like the titlebar of a window. One row while
+   there is room. Then the number goes and the presets take a row of their own. */
+:host([windowed]) { container: var(--rack-containers, rack-titlebar) / inline-size; }
+.bar {
+  --key: 30px;
+  display: flex;
+  gap: 10px;
+  padding: 1px 3px 1px 2px;
+}
+.lead, .window, .bar .tools { display: flex; align-items: center; }
+.lead { flex: none; }
+.bar .grip { width: 24px; min-width: 0; height: var(--key); font-size: 17px; }
+.bar button:not(.used-routes) { width: var(--key); height: var(--key); color: inherit; }
+.bar .power { color: var(--ui-muted); background: none; }
+.bar .power[aria-pressed=true] { color: var(--aqua); }
+.bar .number { margin-inline: 5px 0; }
+.bar h3 { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+.bar[data-off] :is(h3, .number) { opacity: .55; }
+.bar .tools { flex: 0 1 auto; gap: 10px; min-width: 0; }
+.bar .tools stereo-meter { flex: none; width: var(--rack-peak-width, 68px); }
+.window { flex: none; }
+.program { --bar: 28px; --bar-key: 28px; width: 256px; min-width: 0; }
+:host([broken-out]) .out { color: var(--aqua); background: color-mix(in srgb, var(--aqua) 14%, transparent); }
+@media (forced-colors: none) {
+  .bar :is(button, .grip):focus-visible {
+    color: var(--desk-pick-text, var(--ui-on-accent));
+    background: var(--desk-pick, var(--aqua));
+  }
+}
+@media (forced-colors: active) {
+  .bar :is(button, .grip):focus-visible { outline-offset: -3px; }
+  :host([broken-out]) .out { outline: 1px solid Highlight; outline-offset: -2px; }
+}
+@media (pointer: coarse) {
+  .bar { --key: 44px; }
+  .bar .grip { width: 40px; }
+  .program { --bar: 40px; --bar-key: 40px; }
+}
+@container rack-titlebar (width < 640px) {
+  .bar[data-program] { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 8px; padding-bottom: 5px; }
+  .bar[data-program] .tools { grid-area: 2 / 1 / auto / -1; padding-inline: 4px 2px; }
+  .program { flex: 1; width: auto; }
+}
+@container rack-titlebar (width < 400px) {
+  .bar, .bar[data-program] { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 4px; }
+  .bar .tools { grid-area: 2 / 1 / auto / -1; padding-inline: 4px 2px; gap: 6px; }
+  .bar .tools stereo-meter { width: var(--rack-compact-width, 54px); }
+  .bar .number { display: none; }
+  .bar h3 { font-size: 12px; }
+}
+@media (pointer: coarse) {
+  @container rack-titlebar (width < 400px) {
+    .bar button:not(.used-routes) { width: 36px; }
+    .bar .grip { width: 32px; }
+    .program { --bar-key: 36px; }
+  }
+}
+
+@container device-column (width >= 0px) {
+  /* Let the preset menu give up width before it crowds the instrument name. */
+  .bar h3 { flex-basis: 140px; overflow-wrap: normal; overflow: hidden; text-overflow: ellipsis; }
+  @media (pointer: coarse) {
+    .bar .grip, .bar button:not(.used-routes) { width: 44px; }
+    .bar .used-routes { min-width: 44px; height: 44px; }
+    .program { --bar: 44px; --bar-key: 44px; }
+  }
+}
+@container device-column (width < 450px) {
+  /* The preset name can take another line below the meter and routes. */
+  .bar .tools { flex-wrap: wrap; }
+  .program { flex: 1 1 190px; }
+  .bar h3 { font-size: clamp(11px, 3.6cqi, 13px); }
+}

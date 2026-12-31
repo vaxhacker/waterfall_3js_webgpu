@@ -1,4 +1,14 @@
 import { opens, type EditHistory } from '@waterfallsim/studio/scene/edit-history'
+import type { HistoryCursor, HistoryStep } from '@waterfallsim/sdk/history'
+
+/** Editors without scenes supply their own captions and opening markers. */
+export interface TimelineSource {
+  readonly began: number
+  readonly line: HistoryCursor
+  children(): ReadonlyMap<number, readonly (HistoryStep & { at: number; opened: boolean })[]>
+  trail(id: number): readonly number[]
+  caption(id: number): string
+}
 
 export interface TimelineDot {
   readonly id: number
@@ -20,7 +30,7 @@ const room = (ms: number) => 1 + Math.min(5, Math.log2(1 + Math.max(0, ms) / 200
 
 /** Where each step goes. The first step made from another stays in its lane.
  * Later ones start a lane, so nothing moves when a version is added. */
-export function timeline(history: EditHistory): Timeline {
+export function timeline(history: EditHistory | TimelineSource): Timeline {
   const steps = [...history.children().values()].flat().sort((a, b) => a.id - b.id)
   const places = new Map<number, number>([[0, 0]])
   let total = 0, last = history.began
@@ -38,7 +48,8 @@ export function timeline(history: EditHistory): Timeline {
     const from = dots.get(step.parent) ?? start
     const lane = continued.has(from.id) ? lanes++ : from.lane
     continued.add(from.id)
-    dots.set(step.id, { id: step.id, x: x(step.id), lane, at: step.at, opens: opens(step), from })
+    const opened = 'opened' in step ? step.opened : opens(step)
+    dots.set(step.id, { id: step.id, x: x(step.id), lane, at: step.at, opens: opened, from })
   }
   return { dots: [...dots.values()], lanes }
 }

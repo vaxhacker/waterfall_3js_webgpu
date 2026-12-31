@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { html, svg } from 'lit'
 import {
   banks,
@@ -166,10 +167,16 @@ function matrixEditor(state: Face) {
   const source = p[id + 'source'] ?? row - 1
   const label = 'Mod ' + row + ' '
   const select = (key: string, name: string, options: string[], fallback: number) =>
-    html`<select aria-label=${label + name} style="width:100%;min-width:0;min-height:36px;padding:3px;color:#f2f3f4;background:#25343c"
-      @change=${(event: Event) => change({ [key]: Number((event.currentTarget as HTMLSelectElement).value) })}>
-      ${options.map((option, i) => html`<option value=${i} .selected=${(p[key] ?? fallback) === i}>${option}</option>`)}
-    </select>`
+    choiceMenu(
+      html,
+      {
+        label: label + name,
+        style: 'width:100%;min-width:0;min-height:36px;padding:3px;color:#f2f3f4;background:#25343c',
+        choices: options,
+      },
+      p[key] ?? fallback,
+      n => change({ [key]: n }),
+    )
   const slider = (
     key: string,
     name: string,

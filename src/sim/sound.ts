@@ -10,7 +10,7 @@ import { watchPlayback } from '@waterfallsim/studio/scene/audio-lifecycle'
 import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
 import type { KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import type { EdgeReader } from '@waterfallsim/studio/scene/scene-sensors'
-import { checkedMixRouting, legacySends, type StripFeeds, type Submix, type Bus, type StripTapStage, noSignal, type MeterId, type MeterReader, type SpectrumReader } from '@waterfallsim/studio/scene/mixer'
+import { checkedMixRouting, legacySends, noReturns, type StripFeeds, type Submix, type Bus, type StripTapStage, noSignal, type MeterId, type MeterReader, type SpectrumReader } from '@waterfallsim/studio/scene/mixer'
 import type { SoundScene } from '@waterfallsim/studio/scene/soundscape'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
 import { SoundMixer, type Listen } from '@waterfallsim/studio/scene/sound-morph'
@@ -169,6 +169,10 @@ export class FallsAudio {
     if (this.state !== 'running') return
     return id === 'Master' ? this.studio?.warmth : this.studio?.insert(id)?.warmth
   }
+  readonly avenueMeter = (id: TrackId) => {
+    if (this.state !== 'running') return
+    return (id === 'Master' ? this.studio?.avenue : this.studio?.insert(id)?.avenue)?.read()
+  }
   gate(id: TrackId) {
     if (this.state !== 'running') return
     return id === 'Master' ? this.studio?.gate : this.studio?.insert(id)?.gate
@@ -203,8 +207,8 @@ export class FallsAudio {
     this.studio.levels.playbackWindow(start, end)
   }
   private routing?: ReturnType<typeof checkedMixRouting>
-  submix(value: Submix, sends = legacySends, feeds: StripFeeds = {}) {
-    const next = checkedMixRouting(!!this.patchSources, value, sends, feeds)
+  submix(value: Submix, sends = legacySends, feeds: StripFeeds = {}, returns = noReturns) {
+    const next = checkedMixRouting(!!this.patchSources, value, sends, feeds, returns)
     this.studio?.submix(...next)
     this.routing = next
   }

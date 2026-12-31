@@ -1,3 +1,4 @@
+import { inputLevel } from '@waterfallmusic/sdk/devices/types'
 import type { Dial, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
 
 export const modes = ['Set', 'Offset', 'Scale', 'Off']
@@ -41,7 +42,7 @@ function heldSample(samples: Tap | undefined, index: number, interval: number) {
   const readings = state.readings
   const held = readings.get(index)
   if (held !== undefined) return held
-  const raw = samples[samples.length - 1]!
+  const raw = inputLevel(samples)
   if (readings.size >= 8) readings.delete(readings.keys().next().value!)
   readings.set(index, raw)
   return raw
@@ -89,7 +90,6 @@ const dials: Dial[] = [
     max: 1,
     step: 1,
     value: 0,
-    legacyValue: 0,
     choices: ['After Dry', 'Before Dry'],
   },
   {

@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 const lures = [
@@ -295,16 +296,19 @@ function face(state: Face) {
     max: number,
     text: (n: number) => string = String,
   ) =>
-    html`<select aria-label=${label} title=${label}
-      style="width:100%;height:30px;min-height:30px;padding:0;cursor:pointer;text-align:center;
-        appearance:none;border:1px solid #558184;border-bottom:3px solid #446566;border-radius:5px;
-        color:#f8ffe6;background:linear-gradient(225deg,#7cc6b0 4px,#193d40 4px);font:bold clamp(13px,2.8cqi,16px) monospace"
-      @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${Array.from(
-        { length: max - min + 1 },
-        (_, i) => html`<option value=${min + i} .selected=${min + i === p[key]}>${text(min + i)}</option>`,
-      )}
-    </select>`
+    choiceMenu(
+      html,
+      {
+        label,
+        min,
+        choices: Array.from({ length: max - min + 1 }, (_, i) => text(min + i)),
+        style: `width:100%;height:30px;min-height:30px;padding:0;cursor:pointer;text-align:center;
+        appearance:none;--drop-arrow:0px;border:1px solid #558184;border-bottom:3px solid #446566;border-radius:5px;
+        color:#f8ffe6;background:linear-gradient(225deg,#7cc6b0 4px,#193d40 4px);font:bold clamp(13px,2.8cqi,16px) monospace`,
+      },
+      p[key]!,
+      n => change({ [key]: n }),
+    )
   const weight = (key: string, label: string, color: string) => html`<label
     style="display:flex;align-items:center;flex-wrap:wrap;justify-content:center;width:100%;min-width:0;gap:0 4px;color:${color};font:bold 12px monospace">
       <input type="range" min="0" max="100" step="1" aria-label=${label} title=${label}
@@ -424,6 +428,7 @@ export const generator: Generator = {
   accent: yellow,
   help: 'Switch the lures on or off. Pick pitches and divisions, then slide their weights. Cast again for a variation. Catch a take and lower Memory to let new notes in.',
   dials,
+  sound: dials.filter(d => !d.key.startsWith('saved')).map(d => d.key),
   presets: [
     { name: 'Glow minnows', patch: { ...initial } },
     {

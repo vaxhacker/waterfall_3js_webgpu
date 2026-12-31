@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 const parts = [0, 1, 2, 3]
@@ -344,8 +345,7 @@ function bank(state: Face, index: number) {
     const k = d.key
     const cap = k === 'events' + part ? steps : k === 'rotate' + part ? steps - 1 : d.max
     const value = k === 'rotate' + part ? p[k]! % steps : Math.min(cap, p[k]!)
-    const set = (e: Event) => {
-      const input = Number((e.currentTarget as HTMLInputElement).value)
+    const write = (input: number) => {
       if (!Number.isFinite(input)) return
       const next = clamp(Math.round(input), d.min, cap)
       const edits: Patch = { [k]: next }
@@ -360,11 +360,12 @@ function bank(state: Face, index: number) {
     }
     if (d.choices)
       return html`<label style="display:grid;gap:3px">${label}
-      <select aria-label=${d.label} style="background:#104951;border:1px solid #60a399;color:#fff5d4;padding:4px"
-        @change=${set}>${d.choices.map(
-          (title, i) => html`<option value=${i} .selected=${i === value}>${title}</option>`,
-        )}
-      </select>
+      ${choiceMenu(
+        html,
+        { ...d, style: 'background:#104951;border:1px solid #60a399;color:#fff5d4;padding:4px' },
+        value,
+        write,
+      )}
     </label>`
     const unit = /^(gate|extra)/.test(k) ? '%' : k === 'transpose' ? ' st' : ''
     const display = /^(note|low|high)/.test(k)
@@ -376,7 +377,8 @@ function bank(state: Face, index: number) {
       </span>
       <input type="range" style="width:100%;min-width:0;height:28px;margin:0;accent-color:${color};cursor:pointer"
         min=${d.min} max=${cap} step="1" .value=${String(value)} ?disabled=${cap === d.min}
-        aria-label=${d.label} aria-valuetext=${display} @input=${set}>
+        aria-label=${d.label} aria-valuetext=${display}
+        @input=${(e: Event) => write(Number((e.currentTarget as HTMLInputElement).value))}>
     </label>`
   }
   const grid =
@@ -451,7 +453,7 @@ function face(state: Face) {
       ${
         filled || p.tab === 2
           ? html`<b style="color:#ffcb9c">
-        ${filled} / 32 stored · Cleared on program change or reset
+        ${filled} / 32 stored
       </b>`
           : null
       }
@@ -465,6 +467,7 @@ export const generator: Generator = {
   help: 'Pick a wheel to edit its rhythm or Jam settings. Drag it up or down to tune by hand and stop Note Jam. Global holds the pattern slots.',
   accent: '#72e6ce',
   dials,
+  sound: settings.map(d => d.key),
   face,
   generate,
   presets: [

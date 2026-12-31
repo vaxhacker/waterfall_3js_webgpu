@@ -1,7 +1,8 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
-import { indexedSelect, rangeInput } from '@waterfallsim/sdk/controls'
+import { rangeInput } from '@waterfallsim/sdk/controls'
 import { lanes, sprayTools } from '@waterfallmusic/sdk/constellation/sprayglass'
 import type { Draw } from '@waterfallmusic/sdk/constellation/faces/types'
 
@@ -278,8 +279,11 @@ export const face: Draw = ({ patch: p, tick, change }) => {
             p[lane + 'Shape']!,
             n => write(lane + 'Shape', n),
           ) ??
-          indexedSelect({ label: capital(lane) + ' LFO wave' }, waveNames, p[lane + 'Shape']!, n =>
-            write(lane + 'Shape', n),
+          choiceMenu(
+            html,
+            { label: capital(lane) + ' LFO wave', choices: waveNames },
+            p[lane + 'Shape']!,
+            n => write(lane + 'Shape', n),
           )
         }
       </label>

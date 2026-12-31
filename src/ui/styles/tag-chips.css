@@ -20,6 +20,23 @@ button {
 button:hover {
   color: var(--aqua);
 }
+/* In one line that scrolls, where the owner sets --chips: nowrap. */
+[role='toolbar'] {
+  flex-wrap: var(--chips, wrap);
+}
+[role='toolbar'] button {
+  flex: none;
+}
+button[aria-pressed='true'] {
+  color: var(--ui-on-accent);
+  background: var(--aqua);
+}
+button:disabled {
+  opacity: 0.45;
+}
+.more {
+  border-style: dashed;
+}
 span {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -29,5 +46,12 @@ span {
   button {
     min-height: 34px;
     padding-inline: 11px;
+  }
+}
+@media (forced-colors: active) {
+  button[aria-pressed='true'] {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background: Highlight;
   }
 }

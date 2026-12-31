@@ -104,6 +104,7 @@ export class InstrumentMenu extends LitElement {
     docked: { type: Boolean },
     open: { attribute: false },
     available: { attribute: false },
+    titles: { attribute: false },
     extensions: { attribute: false },
     artwork: { attribute: false },
     settings: { attribute: false },
@@ -137,6 +138,8 @@ export class InstrumentMenu extends LitElement {
   private readonly motion = new DockBar('Apps', () => this.place())
   /** Omit to show the entire Simulator catalog. Extensions have their own list. */
   declare available?: ReadonlySet<AppId>
+  /** Names a host gives its windows where they differ from the catalog. */
+  declare titles?: Partial<Record<AppId, string>>
   declare extensions?: readonly DesktopApp[]
   declare artwork?: OrbArtwork
   declare settings?: Settings
@@ -168,6 +171,9 @@ export class InstrumentMenu extends LitElement {
   private presetIndex?: typeof MenuPresets
   private tip = ''
   private showTree = true
+  private titleOf(id: AppId) {
+    return this.titles?.[id] ?? appDirectory[id].title
+  }
   private wide = false
   private readonly peekApp = (event: CustomEvent<Peek>) => this.peek(event.detail.id, event.detail)
   private allApps() {
@@ -740,7 +746,7 @@ export class InstrumentMenu extends LitElement {
   }
   private row(id: AppId, state = this.rowState(id)) {
     const { active, shown, bus, enabled, detail, count, tile, view, dim, peek, saved, stars, scope } = state
-    const action = shown ? 'Bring ' + appDirectory[id].title + ' forward.' : 'Open ' + appDirectory[id].title + '.'
+    const action = shown ? 'Bring ' + this.titleOf(id) + ' forward.' : 'Open ' + this.titleOf(id) + '.'
     const hint = [action, detail].filter(Boolean).join(' ')
     return html`<div class="entry" style=${`--family:${families[familyOf(id)]}`} ?data-dim=${dim} @pointerenter=${(e: PointerEvent) => this.point(e, id)}
       @pointermove=${(e: PointerEvent) => this.point(e, id)} @pointerleave=${() => { if (this.next === id) this.keepShown() }}>
@@ -751,13 +757,13 @@ export class InstrumentMenu extends LitElement {
       ${appIcon(id, tile ? 32 : 20)}
       ${id === 'suno' ? html`<suno-mark></suno-mark>`
         : id === 'color' ? html`<kolors-mark .scope=${scope}></kolors-mark>`
-        : html`<span class="name"><span>${appDirectory[id].title}</span></span>`}
+        : html`<span class="name"><span>${this.titleOf(id)}</span></span>`}
       ${view === 'list' ? html`<span class="about" aria-hidden="true">${appNotes[id].use}</span>` : nothing}
       ${bus && enabled ? menuMeter(bus) : nothing}
       ${shown ? html`<i title="Open" aria-label="Open"></i>` : nothing}
       </div>
-      ${favoriteButton(appDirectory[id].title, saved, (event) => this.favorite(id, event), active ? 0 : -1)}
-      ${count ? html`<button class="reveal" aria-label=${'Show presets for ' + appDirectory[id].title}
+      ${favoriteButton(this.titleOf(id), saved, (event) => this.favorite(id, event), active ? 0 : -1)}
+      ${count ? html`<button class="reveal" aria-label=${'Show presets for ' + this.titleOf(id)}
         @focus=${() => this.peek(id)}
         @click=${() => this.renderRoot.querySelector<AppFolders>('app-folders')?.reveal(id)}>
         ${icon('layers', 13)} ${count} ${count === 1 ? 'preset' : 'presets'}</button>` : nothing}
@@ -787,7 +793,7 @@ export class InstrumentMenu extends LitElement {
           aria-description="Search by name or keyword. Arrow keys preview, Enter opens and Alt+S stars an app." aria-keyshortcuts="Alt+S"
           aria-activedescendant=${ifDefined(id ? `app-${id}` : undefined)}
           @input=${(e: InputEvent) => this.filter((e.target as HTMLInputElement).value)}>
-        ${this.query ? nothing : html`<small class="keys" aria-hidden="true">Arrow keys preview · Enter opens · Alt+S stars</small>`}
+        ${this.query || this.available ? nothing : html`<small class="keys" aria-hidden="true">Arrow keys preview · Enter opens · Alt+S stars</small>`}
         <small aria-live="polite">${count} ${count === 1 ? 'app' : 'apps'}</small>
       </label>
       <div class="sift">
@@ -874,6 +880,18 @@ export class InstrumentMenu extends LitElement {
     this.dismiss()
     emit(this, 'open-extension', app.id)
   }
+  private extras() {
+    const row = (app: DesktopApp) => html`<button @click=${() => this.launchExtension(app)}>${icon(app.icon, 16)}${app.title}</button>`
+    const apps = this.extraApps
+    const tools = apps.filter(app => !app.group)
+    const groups = [...new Set(apps.flatMap(app => app.group ?? []))]
+    return html`${tools.length ? html`<div class="extensions" role="group" aria-label="Desktop tools">${tools.map(row)}</div>` : nothing}
+      ${groups.map(name => {
+        const members = apps.filter(app => app.group === name)
+        return html`<details class="extension-group" ?open=${!!this.query}><summary>${name} <small>${members.length}</small></summary>
+          <div class="extensions" role="group" aria-label=${name}>${members.map(row)}</div></details>`
+      })}`
+  }
   private directory() {
     // A host may supply its entire catalog. Keep the orb, search and
     // navigation, without showing simulator-only filters or shortcuts.
@@ -896,9 +914,7 @@ export class InstrumentMenu extends LitElement {
     return html`
       ${cache(this.expanded ? this.controls() : nothing)}
       ${this.expanded && !this.available ? this.shortcuts() : nothing}
-      ${this.expanded && this.extraApps.length ? html`<div class="extensions" role="group" aria-label="Desktop tools">
-        ${this.extraApps.map(app => html`<button @click=${() => this.launchExtension(app)}>${icon(app.icon, 16)}${app.title}</button>`)}
-      </div>` : nothing}
+      ${this.expanded ? this.extras() : nothing}
       <div class="browser" data-view=${this.view} ?data-folders=${this.folders} ?data-folder=${!!this.folder}>
       ${this.expanded && this.folders ? html`<app-folders
         .groups=${guard([this.query, this.family, this.starred, this.starred && this.stars, this.rated, this.rated && this.ratings],

@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 const taps = [1, 2, 3, 4]
@@ -339,10 +340,16 @@ function editor({ html, patch: p, change }: Face) {
       </span>
       ${
         options
-          ? html`<select aria-label=${title} @change=${set}
-        style="height:31px;min-height:31px;width:100%;padding:2px 4px;background:#11232c;color:${ivory};border:1px solid #8ca7ad">
-        ${options.map((s, j) => html`<option value=${j} .selected=${value === j}>${s}</option>`)}
-      </select>`
+          ? choiceMenu(
+              html,
+              {
+                label: title,
+                style: `height:31px;min-height:31px;width:100%;padding:2px 4px;background:#11232c;color:${ivory};border:1px solid #8ca7ad`,
+                choices: options,
+              },
+              value,
+              n => update(key, n),
+            )
           : html`<input type="range" aria-label=${title} aria-valuetext=${text} min=${min} max=${max}
         style="width:100%;height:31px;margin:0;accent-color:${color}" .value=${String(value)} @input=${set}>`
       }
@@ -394,7 +401,6 @@ function bank({ html, patch: p, change }: Face, live: number) {
   const empty = !taps.some(s => weight(p, s))
   const stored = taps.filter(s => p['stored' + s]).length
   const clear = () => {
-    if (!confirm('Erase all four snapshot slots?')) return
     const edits: Patch = { auto: 0 }
     for (const s of taps) {
       edits['stored' + s] = 0
@@ -408,13 +414,17 @@ function bank({ html, patch: p, change }: Face, live: number) {
       <button aria-pressed=${!!p.auto} style=${keycap(p.auto ? '#83e4c6' : '#ffc58d', !!p.auto)}
         @click=${() => change({ auto: 1 - p.auto! })}>Auto ${p.auto ? 'on' : 'off'}</button>
       <label>Every
-        <select aria-label="Master pulses per recall" style="min-height:32px;padding:2px 4px;background:${ink};color:${ivory}"
-          @change=${(e: Event) => change({ every: Number((e.currentTarget as HTMLSelectElement).value) })}>
-          ${Array.from(
-            { length: 8 },
-            (_, j) => html`<option value=${j + 1} .selected=${p.every === j + 1}>${j + 1}</option>`,
-          )}
-        </select> ${p.every === 1 ? 'pulse' : 'pulses'}
+        ${choiceMenu(
+          html,
+          {
+            label: 'Master pulses per recall',
+            style: `min-height:32px;padding:2px 4px;background:${ink};color:${ivory}`,
+            min: 1,
+            choices: Array.from({ length: 8 }, (_, j) => String(j + 1)),
+          },
+          p.every!,
+          every => change({ every }),
+        )} ${p.every === 1 ? 'pulse' : 'pulses'}
       </label>
     </div>
     <div style=${four}>
@@ -518,6 +528,7 @@ export const generator: Generator = {
   accent: '#79e6ce',
   help: 'Pick a fountain to edit its drum pulses. Shift delays by a share of the master pulse. More adds halfway hits and Less drops hits. Store saves all four taps. Auto draws from the snapshots by weight.',
   dials,
+  sound: dials.filter(d => !/^(stored|s\d_)/.test(d.key)).map(d => d.key),
   generate,
   face,
   presets: [

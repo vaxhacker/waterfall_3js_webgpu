@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Source } from '@waterfallmusic/sdk/devices/types'
 
@@ -95,8 +96,7 @@ function unpack(p: Patch, keys: string[], base: number, word: number) {
 }
 const sceneKey = (scene: number, g: number) => 'bank' + scene + 'Word' + g
 const trackKey = (slot: number, g: number) => 'take' + slot + 'Word' + g
-// Keep the original scene registers at 0–24. The 48 additional words hold
-// the same three packed lane groups used by each noncentral gate position.
+// Each of the 16 alternate gate positions has three packed lane groups.
 const alternateWords = slots
   .filter(i => i !== 8)
   .flatMap(slot =>
@@ -145,9 +145,8 @@ function savedScene(p: Patch, to: number) {
       0,
     )
   }
-  // Empty legacy registers use -1. Zero means a live rotation of the
-  // center row, and 1 is an explicitly silent word.
-  for (const { key, stored } of sceneWords[to]!) out[stored] = (p[key] ?? -1) + 1
+  // As on the live grid, -1 rotates the center and zero is silence.
+  for (const { key, stored } of sceneWords[to]!) out[stored] = p[key]!
   return out
 }
 function recall(lib: LoopLibrary, p: Patch, index: number) {
@@ -171,11 +170,7 @@ function recall(lib: LoopLibrary, p: Patch, index: number) {
       word = Math.floor(word / (hi - lo + 1))
     }
   }
-  for (const { key, stored } of sceneWords[index]!) {
-    const word = p[stored] ?? -1
-    // Old scenes used the active alternate memories directly.
-    if (word >= 0) result[key] = word - 1
-  }
+  for (const { key, stored } of sceneWords[index]!) result[key] = p[stored]!
   for (const key of ['poly', 'trim', 'trackPlay', 'motionPlay']) result[key] = Number(!!result[key])
   result.smooth = clamp(result.smooth!, 0, 20)
   result.length = clamp(result.length!, 1, 16)
@@ -363,7 +358,9 @@ function parameters(lib: LoopLibrary) {
     main('blend', 'Gesture mix', 73),
     main('punch', 'Punch', 23),
     main('level', 'Output', 78),
-    ...sceneWords.flatMap(words => words.map(({ stored, label, size }) => dial(stored, label, -1, size, -1))),
+    ...sceneWords.flatMap(words =>
+      words.map(({ stored, label, size }) => dial(stored, label, -1, size - 1, -1)),
+    ),
   ]
   return fields
 }
@@ -730,9 +727,7 @@ function panel(lib: LoopLibrary, state: Face) {
   const flip = (key: string, label: string, name = label) => html`<button type="button" aria-label=${name}
     aria-pressed=${Boolean(p[key])} @click=${() => change({ [key]: 1 - p[key]! })}>${label}</button>`
   const select = (key: string, label: string, list: string[], start = 0) => html`<label>${label}
-    <select aria-label=${label} @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${list.map((text, i) => html`<option value=${i + start} .selected=${p[key] === i + start}>${text}</option>`)}
-    </select></label>`
+    ${choiceMenu(html, { label, choices: list, min: start }, p[key]!, n => change({ [key]: n }))}</label>`
   const key = (name: string) => name + lane
   const volume = (name: string, label: string, signed = false) => html`<label class="octa-fader">${label}
     <input type="range" aria-label=${'Lane ' + number(lane) + ' ' + label} min=${signed ? -100 : 0} max=${name === 'res' ? 95 : 100}
@@ -927,7 +922,7 @@ const skin = `
 }
 .octaslice strong,.octa-banks strong{font:bold 12px/1.15 monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--light)}
 .octa-banks strong{font-size:16px;color:#ffd39c;margin-right:auto;text-shadow:0 2px 2px #000}
-.octaslice button,.octaslice select,.octa-banks button{
+.octaslice button,.octaslice :is(select, music-dropdown),.octa-banks button{
   font:700 11px/1.1 system-ui,sans-serif;min-width:26px;min-height:28px;
   background:linear-gradient(#43535c,#2d383e 52%,#1c252b 53%,#343d42);
   border:1px solid #05090c;color:#f4f6f7;padding:5px 7px;border-radius:3px;
@@ -938,12 +933,12 @@ const skin = `
   box-shadow:inset 0 1px #ffffffe0,0 0 5px #8dffd830;
 }
 .octaslice button[data-current]{border-bottom:3px solid #ffb459}
-.octaslice button:hover,.octa-banks button:hover,.octaslice select:hover{border-color:#fbfaff}
-.octaslice button:focus-visible,.octaslice select:focus-visible,.octaslice input:focus-visible{
+.octaslice button:hover,.octa-banks button:hover,.octaslice :is(select, music-dropdown):hover{border-color:#fbfaff}
+.octaslice button:focus-visible,.octaslice :is(select, music-dropdown):focus-visible,.octaslice input:focus-visible{
   outline:2px solid #fff;outline-offset:1px;z-index:1
 }
 .octaslice label{display:flex;align-items:center;gap:4px;min-width:0;font-size:11px;color:#d3e0e8}
-.octaslice select{background:#0b171c;font-family:monospace;color:var(--light);max-width:100%;min-width:0;padding-inline:4px}
+.octaslice :is(select, music-dropdown){--drop-focus:#fff;background:#0b171c;font-family:monospace;color:var(--light);max-width:100%;min-width:0;padding-inline:4px}
 .octaslice .octa-head{
   display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:7px;
   padding:6px 10px;background:
@@ -987,7 +982,7 @@ const skin = `
 }
 .octaslice .octa-channel strong{color:var(--wire)}
 .octaslice .octa-channel label:first-of-type{flex:1 1 155px}
-.octaslice .octa-channel select{flex:1}
+.octaslice .octa-channel :is(select, music-dropdown){flex:1}
 .octaslice .octa-faders{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(157px,100%),1fr));gap:6px}
 .octaslice .octa-fader input{min-width:0;width:0;flex:1;accent-color:var(--wire);min-height:26px}
 .octaslice .octa-fader output{min-width:4ch;text-align:right;font:12px monospace;color:var(--wire)}

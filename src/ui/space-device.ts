@@ -12,12 +12,13 @@ import '@waterfallsim/studio/ui/space-pad'
 import { reelBank } from '@waterfallsim/studio/ui/reel-bank'
 import chassis from './styles/valve-bank.css'
 import style from './styles/space-device.css'
+import column from './styles/column-face.css'
 
 const space = { controls: spaceControls, advice: spaceAdvice }
 
 class SpaceDevice extends MeteredInsert<SpaceKey> {
   private readonly tuning = watchTuning(this)
-  static override styles = [...super.styles, style, chassis]
+  static override styles = [...super.styles, style, chassis, column]
   static override properties = { ...super.properties, effect: {}, inspectBoth: { state: true } }
   declare effect: SpaceEffect
   declare private inspectBoth: boolean
@@ -58,21 +59,21 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
     const label = Math.round(s[k.audioEchoMode]) === 11 ? 'Spring only · drag right for Duck, up for Spring'
       : reel ? 'Each repeat passes through Tape' : 'Choose a valve or stock to engage Tape'
     return html`<section class="reel" aria-label="Echo tape and spring">
-      <header><strong>Record loop</strong><span>${label}</span></header>
+      <header><strong>Record loop</strong><span class="face-note">${label}</span></header>
       ${reelBank(field => s[k[`audioEcho${field}`]],
         (field, label) => this.indexed(k[`audioEcho${field}`], label), field => this.knob(`audioEcho${field}`),
         Math.round(s[k.audioDubModel]) === 2 && Math.round(s[k.audioEchoMode]) !== 11 ? this.valveReader : undefined)}
-      <div class="bank" data-layout="reel">
+      <div class="bank dial-bank" data-layout="reel">
         ${this.knobs('audioEchoTubePre', 'audioEchoSaturation', 'audioEchoBias', 'audioEchoBump', 'audioEchoTubePost', 'audioEchoSpeed')}
       </div>
-      <div class="bank" data-layout="reel">
+      <div class="bank dial-bank" data-layout="reel">
         ${this.indexed(k.audioEchoDistance, 'Head spacing')}
         ${this.knobs('audioEchoInch1', 'audioEchoInch2', 'audioEchoInch3', 'audioEchoTime2', 'audioEchoTime3')}
       </div>
       <div class="coil">
         ${this.indexed(k.audioEchoCoils, 'Spring type')}
         ${this.knob('audioEchoDecay')}
-        <span>${!spring ? 'Heads 5–12 include the spring.' : !s[k.audioEchoSpring] ? 'Raise Spring to hear the tank.'
+        <span class="face-note">${!spring ? 'Heads 5–12 include the spring.' : !s[k.audioEchoSpring] ? 'Raise Spring to hear the tank.'
           : s[k.audioEchoCoils] >= .5 ? 'Three springs · Age adds movement and damping.' : 'Choose Three springs to adjust decay.'}</span>
       </div>
     </section>`
@@ -86,12 +87,12 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
     const status = this.status
     return html`<section class="chassis" aria-label=${label} data-effect=${id}>
       ${this.strip(label, spacePresets[id], comb ? nothing : this.latch('audioDubCut'))}
-      <div class="plate">
+      <div class="plate display-title">
         <strong>${comb ? html`COMB<span> FILTER</span>` : html`SPACE<span>DUB</span>`}</strong>
         <div>${this.caption}<small>${status || (!comb && s[k.audioDubCut] >= .5 ? 'Input closed · tails live' : 'Input open')}</small></div>
       </div>
       ${both ? html`<button class="inspect" @click=${() => { this.inspectBoth = false }}>
-        Editing both banks · Show active only</button>` : nothing}
+        <span class="face-note">Editing both banks · </span>Show active only</button>` : nothing}
       <div class="selectors" ?data-tape=${tape || both}>
         ${comb ? this.model('audioCombVoice', chordMenu) : this.model('audioDubModel', dubMenu)}
         ${tape || both ? html`
@@ -100,9 +101,9 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
           ${this.model('audioEchoMode', headMenu)}
           ${this.beatStrip(k.audioEchoClock, spaceControls.audioEchoClock[0])}` : nothing}
       </div>
-      <space-pad .scene=${this.editVisit} .track=${this.track} .effect=${id} .settings=${this.base ?? s} .live=${s}
+      <space-pad class="display-picture" .scene=${this.editVisit} .track=${this.track} .effect=${id} .settings=${this.base ?? s} .live=${s}
         .sample=${this.sample} .active=${this.active}></space-pad>
-      <div class="bank" data-layout=${comb ? 'comb' : tape ? 'tape' : 'space'}>
+      <div class="bank dial-bank" data-layout=${comb ? 'comb' : tape ? 'tape' : 'space'}>
         ${comb ? html`<div class="pitch">
           ${this.knob('audioCombPitch')}
           <output>${pitchName(noteHz(s[k.audioCombPitch]))} · ${(noteHz(s[k.audioCombPitch]) * this.tuning() / 440).toFixed(1)} Hz</output>

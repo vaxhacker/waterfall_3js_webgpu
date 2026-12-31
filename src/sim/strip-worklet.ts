@@ -65,7 +65,7 @@ function register(name: string, channel: typeof workletInput, make: (rate: numbe
         else if (data === 'read') {
           const valves = this.dsp.valves
           this.port.postMessage(valves ? { values: this.dsp.meter, valves } : this.dsp.meter)
-        } else this.dsp.update(data as object)
+        } else this.dsp.update(data)
       }
     }
     process([input]: Float32Array[][], [output]: [[Float32Array, Float32Array]]) {
@@ -298,6 +298,7 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
       get ready() { return reading.state === 'loading' || reading.state === 'active' ? ready : undefined },
       // A brief bypass can leave a delay line running behind the dry wire.
       get running() { return !!node },
+      get unavailable() { return reading.state === 'unavailable' },
       get processing() { return !!node && on },
       /** The latest readings. Each call asks the audio thread for the next. */
       read(): StripReading {

@@ -157,7 +157,7 @@ const base: Patch = Object.fromEntries(dials.map(d => [d.key, d.value]))
 export const device: Module = {
   id: 'eddyfield',
   title: 'Eddy Spaghetti',
-  help: 'Five currents stir four outputs. Sync steps on the beat grid. Hold keeps the last values.',
+  help: 'Five currents stir four outputs, freely or on the beat.',
   accent: '#ffb76a',
   kind: 'modulator',
   modulate,

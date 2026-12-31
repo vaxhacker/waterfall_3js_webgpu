@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { timeControls, timeStyles } from '@waterfallmusic/sdk/devices/one-time'
 import { envelopes, envelopeStyles } from '@waterfallmusic/sdk/devices/one-envelopes'
@@ -86,17 +87,13 @@ export function waveControls(
   setRouting: (active: boolean) => void,
   rotary = new RotaryDrag(),
 ): TemplateResult {
-  const display = (
-    key: 'zoom' | 'height' | 'channel',
-    title: string,
-    options: string[],
-  ) => html`<select class="ow-display" aria-label=${title} title=${title}
-    @change=${(event: Event) => setScope({ ...scope, [key]: Number((event.target as HTMLSelectElement).value) })}>
-    ${options.map((text, i) => {
-      const value = key === 'channel' ? i : 2 ** i
-      return html`<option value=${value} .selected=${scope[key] === value}>${text}</option>`
-    })}
-  </select>`
+  const display = (key: 'zoom' | 'height' | 'channel', title: string, options: string[]) =>
+    choiceMenu(
+      html,
+      { class: 'ow-display', label: title, choices: options },
+      key === 'channel' ? scope.channel : Math.log2(scope[key]),
+      i => setScope({ ...scope, [key]: key === 'channel' ? i : 2 ** i }),
+    )
   const start = patch.start!
   const end = patch.end!
   const loop = patch.mode === 1
@@ -157,10 +154,7 @@ export function waveControls(
     const { min } = fields.get(key)!
     return (
       illustratedDial({ key, label, min, choices: options }, patch[key]!, n => change(key, n)) ??
-      html`<select aria-label=${label} title=${label} data-select=${key}
-      @change=${(e: Event) => change(key, Number((e.target as HTMLSelectElement).value))}>
-      ${options.map((option, i) => html`<option value=${i + min} .selected=${patch[key] === i + min}>${option}</option>`)}
-    </select>`
+      choiceMenu(html, { label, min, choices: options }, patch[key]!, n => change(key, n))
     )
   }
   const toggle = (key: string, text: string, hint: string) =>
@@ -433,7 +427,7 @@ export const waveStyles = css`
   .ow-zoom { display:flex;gap:5px;margin-left:auto;margin-right:6px }
   .ow-controls .ow-display {font:600 10px/1.3 var(--ow-mono);border:0;background:#153639;padding:0 3px;min-height:21px;color:#bbe6dc}
   .ow-screen .ow-caption {align-items:center;min-height:28px;flex-wrap:wrap}
-  @container wave (max-width:480px){.ow-zoom{order:3;flex:1 0 100%;margin:0 0 4px}.ow-zoom select{flex:1}}
+  @container wave (max-width:480px){.ow-zoom{order:3;flex:1 0 100%;margin:0 0 4px}.ow-zoom :is(select, music-dropdown){flex:1}}
   .ow-wave { touch-action: none; cursor: ew-resize }
   .ow-controls svg { display: block; width: 100%; height: 100%; pointer-events: none }
   .ow-empty { display: grid; place-content: center; height: 100%; font-size: 11px; color: #b4cecb; text-align: center }
@@ -522,9 +516,9 @@ export const waveStyles = css`
   .ow-fixed{align-self:center;text-align:center;color:var(--ow-gold)}
   .ow-repeat{margin-bottom:6px;flex-wrap:wrap}
   .ow-unison{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:10px;border-top:1px solid var(--ow-line);padding:5px 0;--ow-fill:#8dd5ff}
-  .ow-unison select{padding:3px}
+  .ow-unison :is(select, music-dropdown){padding:3px}
   .ow-tuning label:not(.ow-slider) { display:flex; flex-wrap:wrap; gap:3px 7px; align-items:center }
-  .ow-controls .ow-tuning select {flex:1; min-width:61px; padding:3px}
+  .ow-controls .ow-tuning :is(select, music-dropdown) {flex:1; min-width:61px; padding:3px}
   .ow-tabs {grid-template-columns: minmax(217px,1fr) 1fr 1fr; padding:8px 0; --ow-fill:var(--ow-mint)}
   .ow-tone { align-items:stretch; gap:8px; grid-template-columns:repeat(2,minmax(0,1fr)); border-top:0; padding:0 0 8px }
   .ow-tone section { background:#0a2426; border:1px solid var(--ow-line); padding:7px 10px 0; border-radius:6px; min-width:0 }
@@ -543,7 +537,7 @@ export const waveStyles = css`
       grid-template-columns:minmax(54px,94px) minmax(97px,160px) minmax(79px,160px);
     }
   }
-  .ow-tone .ow-switches select {flex:1 1 auto; font:inherit; padding:3px}
+  .ow-tone .ow-switches :is(select, music-dropdown) {flex:1 1 auto; font:inherit; padding:3px}
   .ow-tone section + section button[aria-pressed=true] {color:#d6c4ff; border-color:#806da2; background:#332e48}
   @container wave (max-width: 787px) {
     .ow-tone { grid-template-columns:minmax(0,1fr) }

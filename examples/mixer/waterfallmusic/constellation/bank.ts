@@ -1,3 +1,4 @@
+import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { deviceDefaults, readDevicePatch } from '@waterfallmusic/sdk/constellation/parameters'
 import { pulseInstrument } from '@waterfallmusic/sdk/constellation/pulse'
 import * as rainradar from '@waterfallmusic/sdk/constellation/rainradar'
@@ -68,18 +69,27 @@ import { device as spincycle } from '@waterfallmusic/sdk/constellation/spincycle
 import { device as cascade8 } from '@waterfallmusic/sdk/constellation/cascade8'
 import type { Attack, Dial, Module, NoteGrid, Patch } from '@waterfallmusic/sdk/constellation/types'
 
-export const devices: Record<string, Module> = {
+// A pulse on these instruments creates independent, withdrawable sources.
+// Streaming processors keep their clock and receive edits through update().
+type RackDevice = Module & { oneShots?: boolean; streams?: boolean }
+const strikes = (device: Module): RackDevice => ({ ...device, oneShots: true })
+// These also play notes, but their own pattern is a stream.
+const streams = (device: Module): RackDevice => ({ ...device, streams: true })
+/** Whether the sources of a single pulse can be withdrawn. */
+export const withdrawable = (spec: RackDevice) => !!spec.oneShots || (!!spec.midi && !spec.streams)
+
+export const devices: Record<string, RackDevice> = {
   foreverfalls,
   glaciermill,
   glasslake,
-  floodbell,
-  eightings,
-  foldwater,
-  beaconrock,
-  slatequarry,
-  facets,
+  floodbell: strikes(floodbell),
+  eightings: streams(eightings),
+  foldwater: streams(foldwater),
+  beaconrock: strikes(beaconrock),
+  slatequarry: strikes(slatequarry),
+  facets: streams(facets),
   windover,
-  mouthriver,
+  mouthriver: strikes(mouthriver),
   mangrove,
   cavern,
   threeweirs,
@@ -108,16 +118,16 @@ export const devices: Record<string, Module> = {
   prismist,
   cairn,
   bendbank,
-  murmur,
+  murmur: strikes(murmur),
   bloomtap,
   gyre,
   frosthold,
   spawning,
-  confluence,
-  ripplewell,
+  confluence: strikes(confluence),
+  ripplewell: strikes(ripplewell),
   sluice,
-  undertide,
-  watershed,
+  undertide: strikes(undertide),
+  watershed: strikes(watershed),
   cinderpool,
   trailglass: { ...trailglass, midi: true },
   gritmill: { ...gritmill, midi: true },
@@ -129,18 +139,18 @@ export const devices: Record<string, Module> = {
   knobcreek,
   spincycle,
   cascade8: { ...cascade8, midi: true },
-  rainradarbox: pulseInstrument(rainradar, 'drums', 16),
-  junglegymbox: pulseInstrument(junglegym, 'drums', 64),
-  notemotelbox: pulseInstrument(notemotel, 'keys', 16),
+  rainradarbox: strikes(pulseInstrument(rainradar, 'drums', 16)),
+  junglegymbox: strikes(pulseInstrument(junglegym, 'drums', 64)),
+  notemotelbox: strikes(pulseInstrument(notemotel, 'keys', 16)),
   darwin,
-  chopmarina,
+  chopmarina: strikes(chopmarina),
   wetheaven,
 }
 
 export type Id = string
 export const ids = Object.keys(devices) as Id[]
 export function levelDial(spec: Module): Dial {
-  const label = spec.kind === 'modulator' ? 'Depth' : spec.kind === 'effect' ? 'Return' : 'Level'
+  const label = spec.kind === 'modulator' ? 'Depth' : spec.kind === 'effect' ? 'Mix' : 'Level'
   return {
     key: 'level',
     label,
@@ -166,10 +176,31 @@ export interface Slot {
   on: boolean
   level: number
   patch: Patch
-  source: (typeof sources)[number]
-  destinations: string[]
+  source?: (typeof sources)[number]
+  destinations?: string[]
+  /** Only strip effects have an address in the audio rack. */
+  strip?: TrackId
+  index?: number
 }
 export type Rack = Partial<Record<Id, Slot>>
+export type OwnerRole = 'autonomous' | 'modulator'
+
+/** The two kinds of placement that do not claim a MIDI receiver. */
+export function ownerRole(id: Id): OwnerRole | undefined {
+  const spec = devices[id]
+  if (!spec || !Object.hasOwn(devices, id)) throw RangeError('Unknown Constellation device')
+  if (spec.kind === 'modulator' && !spec.midi) return 'modulator'
+  if (spec.kind === 'instrument' && !spec.midi) return 'autonomous'
+}
+
+/** The audio group of an instrument, with zero for the shared song rack.
+ * Modulators have no audio output, even when they have a trigger channel. */
+export function outputChannel(id: Id, slot: Slot, owner = 0): number {
+  const spec = devices[id]
+  if (spec?.kind !== 'instrument') return 0
+  return spec.midi ? (slot.channel ?? 0) : owner
+}
+
 export const defaultsFor = deviceDefaults
 export function rhythmLevel(slot: Slot, tick: number) {
   const beat = ((Math.floor(tick) % 16) + 16) % 16
@@ -180,15 +211,16 @@ export function panelDials(spec: Module, editor: boolean) {
   if (editor || !(spec.patterns ?? spec.kind === 'instrument')) return spec.dials
   return spec.dials.filter(d => spec.tone?.includes(d.key)).map(d => ({ ...d, hidden: false }))
 }
-export function fresh(id: Id): Slot {
+export function fresh(id: Id, strip: TrackId = 'Master', index = 0): Slot {
   if (!Object.hasOwn(devices, id)) throw RangeError('Unknown Constellation device')
   const spec = devices[id]!
   return {
     on: false,
     level: levelDial(spec).value,
     patch: defaultsFor(spec),
-    source: 'Wf33',
-    destinations: Array<string>(spec.outputs ?? 4).fill(''),
+    ...(spec.kind === 'effect'
+      ? { strip, index }
+      : { source: 'Wf33', destinations: Array<string>(spec.outputs ?? 4).fill('') }),
   }
 }
 
@@ -228,15 +260,10 @@ function valid(value: unknown, min: number, max: number): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
 }
 
-// Older patches have four sockets. Preserve their order and leave any new
-// outputs disconnected. The editor assigns each target to one output at most.
+// The editor assigns each target to one output at most.
 function readOutputs(spec: Module, value: unknown, occupied: Set<string>) {
   const count = spec.outputs ?? 4
-  if (
-    !Array.isArray(value) ||
-    (value.length !== count && value.length !== 4) ||
-    Reflect.ownKeys(value).length !== value.length + 1
-  )
+  if (!Array.isArray(value) || value.length !== count || Reflect.ownKeys(value).length !== value.length + 1)
     throw TypeError('Invalid outputs for ' + spec.id)
   const result = Array<string>(count).fill('')
   for (let i = 0; i < value.length; i++) {
@@ -258,7 +285,31 @@ export function readRack(value: unknown): Rack | null {
     if (!Object.hasOwn(devices, id)) throw TypeError('Unknown Constellation device ' + id)
     const spec = devices[id]!
     const slot = fields(entry)
-    const { on, level, channel, rhythm } = slot
+    const { on, level, channel, rhythm, strip, index } = slot
+    if (spec.kind === 'effect') {
+      // The song reader checks the address against the actual strips and order.
+      if (
+        Object.keys(slot).length !== 5 + Number('rhythm' in slot) ||
+        typeof strip !== 'string' ||
+        !/^[A-Za-z][A-Za-z0-9]*$/.test(strip) ||
+        !Number.isSafeInteger(index) ||
+        typeof index !== 'number' ||
+        index < 0 ||
+        typeof on !== 'boolean' ||
+        !valid(level, 0, 100) ||
+        ('rhythm' in slot && (!valid(rhythm, 0, rhythms.length - 1) || !Number.isInteger(rhythm)))
+      )
+        throw TypeError('Invalid strip effect ' + id)
+      result[id] = {
+        ...(typeof rhythm === 'number' ? { rhythm } : {}),
+        on,
+        level,
+        strip: strip as TrackId,
+        index,
+        patch: readDevicePatch(spec, slot.patch),
+      }
+      continue
+    }
     const source = sources.find(bus => bus === slot.source)
     if (
       Object.keys(slot).length !== 5 + Number('rhythm' in slot) + Number('channel' in slot) ||
@@ -314,7 +365,7 @@ export function routed(rack: Rack, tick: number, windows?: ReadonlyMap<Id, Float
     const attack = slot.patch.noteSource
       ? latestAttack(grid, slot.channel || 1, tick, slot.patch.noteFilter)
       : undefined
-    slot.destinations.forEach((name, index) => {
+    slot.destinations?.forEach((name, index) => {
       const target = destinations.get(name)
       if (!target) return
       const original = rack[target.id]

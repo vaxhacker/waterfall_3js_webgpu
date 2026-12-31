@@ -1,10 +1,13 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { css, html, type PropertyValues } from 'lit'
-import { indexedSelect, toggleButton } from '@waterfallsim/sdk/controls'
+import { toggleButton } from '@waterfallsim/sdk/controls'
+import '@waterfallmusic/sdk/dropdown'
 import { DocumentHistory } from '@waterfallsim/sdk/history'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
 import { dialField } from '@waterfallsim/studio/ui/panel-dial'
+import { midiPan, placeStereo } from '@waterfallmusic/sdk/devices/stereo-pan'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import { applyExpression, decodePart } from '@waterfallmusic/sdk/receiver'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
@@ -46,6 +49,8 @@ interface Slot {
   settings: SampleSettings
 }
 interface Bank extends SamplerRouting {
+  /** Which of the tracks that have used this channel number was chosen. */
+  track: number
   pads: readonly (Slot | null)[]
 }
 
@@ -95,15 +100,80 @@ export class MidiSampler extends EventTarget {
     super()
     this.history = new DocumentHistory<Bank>({
       channel: integer('Channel', input, 0, 16),
+      track: 0,
       baseNote: 36,
       keyPad: 0,
       pads: padNumbers.map(() => null),
     })
   }
 
+  // A channel number passes from one track to the next. A step that names an
+  // earlier track reads as unassigned until that same track returns, so
+  // removing one is not a step in the sampler's history.
+  private readonly tracks = new Map<number, number>()
+  private trackCount = 0
+  private trackOn(channel: number) {
+    return this.tracks.get(channel) ?? 0
+  }
+  private setTrack(channel: number, track: number) {
+    const before = this.routing.channel
+    this.tracks.set(channel, track)
+    this.checkpoint = undefined
+    if (before !== this.routing.channel) this.changed()
+  }
+  /** The track on this channel is gone. Call the result when it returns. */
+  release(channel: number): () => void {
+    const track = this.trackOn(channel)
+    this.setTrack(channel, ++this.trackCount)
+    return () => this.setTrack(channel, track)
+  }
+  /** Put the Sampler on a track, or on none with 0. The chain has its own undo
+   * for this, and a song brings its own input, so every step of the pads moves
+   * along and none is added. */
+  place(channel: number) {
+    const track = this.trackOn(integer('Channel', channel, 0, 16))
+    this.history = DocumentHistory.restore(this.history.snapshot(), bank => ({
+      ...(bank as Bank),
+      channel,
+      track,
+    }))
+    this.changed()
+  }
   get routing(): SamplerRouting {
-    const { channel, baseNote, keyPad } = this.history.value
-    return { channel, baseNote, keyPad }
+    const { channel, track, baseNote, keyPad } = this.history.value
+    return { channel: track === this.trackOn(channel) ? channel : 0, baseNote, keyPad }
+  }
+
+  /** A branch shares immutable takes with the pad editor. Keep its own
+   * undo position too, so a pad Undo can itself be undone. */
+  private checkpoint: ReturnType<MidiSampler['remember']> | undefined
+  private remember() {
+    const history = this.history.snapshot()
+    const tracks = new Map(this.tracks)
+    const sources = new Set(history.values.flatMap(bank => bank.pads.flatMap(slot => slot?.source ?? [])))
+    return {
+      current: this.history.value,
+      sources,
+      restore: () => {
+        this.history = DocumentHistory.restore(history, bank => bank as Bank)
+        this.tracks.clear()
+        for (const [channel, track] of tracks) this.tracks.set(channel, track)
+        this.changed()
+      },
+    }
+  }
+  rememberPads() {
+    this.checkpoint ??= this.remember()
+    return this.checkpoint
+  }
+
+  /** Take over another sampler's bank and input. Its sounds are shared, since
+   * no edit changes a loaded sound. */
+  replaceFrom(other: MidiSampler) {
+    const { channel } = other.routing
+    const track = this.trackOn(channel)
+    this.history = new DocumentHistory<Bank>({ ...other.history.value, channel, track })
+    this.changed()
   }
 
   private slot(pad: number) {
@@ -164,6 +234,7 @@ export class MidiSampler extends EventTarget {
   }
 
   private changed() {
+    this.checkpoint = undefined
     this.stopAudition()
     this.dispatchEvent(new Event('change'))
   }
@@ -208,18 +279,22 @@ export class MidiSampler extends EventTarget {
   }
 
   route(changes: Partial<SamplerRouting>) {
-    const current = this.routing
-    const next = patch(current, changes)
+    const bank = this.history.value
+    const next = patch(this.routing, changes)
     integer('Channel', next.channel, 0, 16)
     integer('Base note', next.baseNote, 0, 112)
     integer('Key pad', next.keyPad, 0, 16)
+    // Editing another field must not forget which removed track this bank belongs to.
+    const { channel, track } =
+      changes.channel === undefined ? bank : { channel: next.channel, track: this.trackOn(next.channel) }
     if (
-      next.channel === current.channel &&
-      next.baseNote === current.baseNote &&
-      next.keyPad === current.keyPad
+      channel === bank.channel &&
+      track === bank.track &&
+      next.baseNote === bank.baseNote &&
+      next.keyPad === bank.keyPad
     )
       return
-    this.save({ ...this.history.value, ...next })
+    this.save({ ...bank, ...next, channel, track })
   }
 
   private replace(pad: number, slot: Slot | null, group?: string) {
@@ -258,8 +333,9 @@ export class MidiSampler extends EventTarget {
 
   render(sequence: StepSequence): AudioBuffer | undefined {
     const bank = this.history.value
-    if (!bank.channel || !bank.pads.some(Boolean)) return
-    return this.renderPart(decodePart(bank.channel, sequence.messages()), sequence.seconds)
+    const { channel } = this.routing
+    if (!channel || !bank.pads.some(Boolean)) return
+    return this.renderPart(decodePart(channel, sequence.messages()), sequence.seconds)
   }
 
   /** Audition an edited pad at its root without writing notes or changing mixer settings. */
@@ -326,7 +402,6 @@ export class MidiSampler extends EventTarget {
     const bank = this.history.value
     if (!volume || (!expression && !expressionChanges)) return
     const gain = (volume * (expressionChanges ? 127 : expression)) / (127 * 127)
-    const balance = (pan - 64) / (pan < 64 ? 64 : 63)
     const length = Math.ceil(seconds * rate)
     let output: AudioBuffer | undefined
     for (const hit of notes) {
@@ -346,8 +421,7 @@ export class MidiSampler extends EventTarget {
       for (let side = 0; side < 2; side++) {
         const input = source.channels[side] ?? source.channels[0]!
         const out = output.getChannelData(side)
-        const level =
-          gain * (hit.velocity / 127) * (s.level / 100) * Math.min(1, side ? 1 + balance : 1 - balance)
+        const level = gain * (hit.velocity / 127) * (s.level / 100)
         for (let i = start; i < end; i++) {
           // Interpolate only within the trim, including for fractional reverse reads.
           const offset = (i - start) * stride
@@ -360,11 +434,12 @@ export class MidiSampler extends EventTarget {
     }
     if (output && expressionChanges) applyExpression(output, expression, expressionChanges)
     // Clip once, after summing overlapping voices, so voice order doesn't change the mix.
-    if (output)
-      for (let side = 0; side < 2; side++) {
-        const data = output.getChannelData(side)
-        for (let i = 0; i < data.length; i++) data[i] = clamp(data[i]!, -1, 1)
-      }
+    // Pan afterwards, so moving a loud pad to one side never distorts it.
+    if (output) {
+      const sides = [output.getChannelData(0), output.getChannelData(1)] as const
+      for (const data of sides) for (let i = 0; i < data.length; i++) data[i] = clamp(data[i]!, -1, 1)
+      if (pan !== 64) placeStereo(...sides, midiPan(pan))
+    }
     return output
   }
 }
@@ -589,9 +664,12 @@ export class SamplerPanel extends SequencePanel {
     return html`<article aria-label="MIDI sampler">
       <header><strong>S / 16</strong><span>SAMPLER</span><span>${channel ? 'MIDI CH ' + digits(channel) : 'No MIDI input'}</span></header>
       <div class="ports">
-        <label>Map ${indexedSelect(
-          { label: 'Sampler mapping' },
-          ['16 pads', ...padNumbers.map(n => 'Keys · Pad ' + digits(n))],
+        <label>Map ${choiceMenu(
+          html,
+          {
+            label: 'Sampler mapping',
+            choices: ['16 pads', ...padNumbers.map(n => 'Keys · Pad ' + digits(n))],
+          },
           keyPad,
           v => bank.route({ keyPad: v }),
         )}</label>
@@ -632,13 +710,14 @@ export class SamplerPanel extends SequencePanel {
       header strong { color:#ffa278; font:italic 900 20px Arial,sans-serif; margin-right:4px }
       header span:last-child,.history,.load { margin-left:auto }
       .ports { padding:7px 0; gap:8px 12px }
-      button,select,input { border-radius:4px; border:1px solid #64616c; color:#20202a; font:bold 12px Arial,sans-serif; padding:5px 8px; min-height:40px; min-width:0 }
-      button,select { background:linear-gradient(#fffff9,#cccad0); box-shadow:inset 0 1px white,0 2px 1px #33303f77; cursor:pointer }
+      button,music-dropdown,input { border-radius:4px; border:1px solid #64616c; color:#20202a; font:bold 12px Arial,sans-serif; padding:5px 8px; min-height:40px; min-width:0 }
+      music-dropdown { --drop-focus:#085cca }
+      button,music-dropdown { background:linear-gradient(#fffff9,#cccad0); box-shadow:inset 0 1px white,0 2px 1px #33303f77; cursor:pointer }
       button:disabled { color:#605c69; box-shadow:none; background:#cccbd0; cursor:default }
       button:enabled:hover { border-color:#101020; filter:brightness(1.08) }
       button:enabled:hover:not(.pad):not([aria-pressed=true]) { color:#242134; background:#fff4dd }
       button:active:enabled,button[aria-pressed=true] { background:#34303c; color:#fff4dd; box-shadow:inset 0 2px 3px #0009 }
-      button:focus-visible,select:focus-visible,input:focus-visible { outline:3px solid #085cca; outline-offset:2px }
+      button:focus-visible,input:focus-visible { outline:3px solid #085cca; outline-offset:2px }
       input { width:11ch; font:13px var(--mono); padding-inline:3px; text-align:center; background:#fffdf8 }
       .ports input { width:6ch }
       label { font-weight:bold }

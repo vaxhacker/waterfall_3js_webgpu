@@ -10,7 +10,8 @@ import { emit, type Field, SettingsPanel } from '@waterfallsim/studio/ui/fields'
 import { PanelOutput } from '@waterfallsim/studio/ui/panel-output'
 import type { Recipe } from '@waterfallsim/studio/ui/preset-picker'
 import '@waterfallsim/studio/ui/device-strip'
-import { returnStatus } from '@waterfallsim/studio/ui/return-status'
+import type { Bus } from '@waterfallsim/studio/scene/mixer'
+import { fedProperty, returnStatus } from '@waterfallsim/studio/ui/return-status'
 import { RackConnection } from '@waterfallsim/studio/ui/rack-audio'
 import '@waterfallsim/studio/ui/reverb-scope'
 import { tankNames, tankNotes } from '@waterfallsim/studio/scene/vintage-room-design'
@@ -78,12 +79,15 @@ export class ReverbDevice extends SettingsPanel {
   static override properties = {
     enabled: { type: Boolean },
     paused: { type: Boolean },
+    fed: fedProperty,
     authored: { attribute: false },
     track: {},
     inspecting: { state: true },
   }
   declare enabled?: boolean
   declare paused?: boolean
+  /** See returnStatus. */
+  declare fed?: readonly Bus[] | undefined
   declare track?: TrackId
   declare authored?: Settings
   declare private inspecting: Field | undefined
@@ -220,7 +224,7 @@ export class ReverbDevice extends SettingsPanel {
         : id && !live[deviceKeys(id).audioReverbMix]
           ? 'Mix at zero'
           : !id || isReturn(id)
-            ? returnStatus(live, id ?? 'TapeB')
+            ? returnStatus(live, id ?? 'TapeB', this.fed)
             : insertBlock(live, id)
     const warning = !this.outputs.destination
       ? this.outputs.muteReason('Raise Master level')

@@ -1,0 +1,420 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import {
+  songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, addable, channelTitle, constellation,
+  devicesOn, fresh, players, programSource, studioApp, trackDevices,
+} from './midi/workstation.mjs'
+import { browserTest } from './midi/shared-process.mjs'
+
+function desk(t) {
+  const p = new MusicProject()
+  const transport = new MusicTransport(p)
+  t.after(() => { transport.close(); p.close() })
+  p.addMidiTrack()
+  p.addMidiTrack()
+  const docs = new MusicDocuments(p, transport)
+  const row = (key, n = 1) => devicesOn(p, n).find(d => d.entry.key === key)
+  return { p, transport, docs, row, song: () => JSON.parse(docs.save()) }
+}
+
+const patterns = Object.keys(constellation).filter(id => !constellation[id].midi && constellation[id].kind === 'instrument')
+const first = 'constellation:foreverfalls'
+const second = 'constellation:glaciermill'
+
+test('13 pattern instruments sit on a track without consuming its notes or changing its clock', t => {
+  const { p, transport, row, docs, song } = desk(t)
+  const { sequence: s } = p
+  s.clock(139, 12)
+  p.tune({ audioSwing: 21 })
+  s.setRouting(1, { to: 2 })
+  s.setStep(1, 1, { note: 72, velocity: 100 })
+  const notes = s.messages()
+  const available = addable(1)
+  assert.equal(patterns.length, 13)
+  for (const id of patterns) {
+    const key = `constellation:${id}`
+    const entry = available.find(d => d.key === key)
+    assert.ok(entry?.tags.includes('generator') && entry.folder !== 'More', key)
+    assert.equal(addDevice(p, 1, key), `1:${key}`)
+    assert.deepEqual(players(p, 1).at(-1), { title: entry.title, bypassed: false })
+    assert.ok(!('owner' in p.constellation[id]) && !('channel' in p.constellation[id]))
+    const source = programSource(row(key))
+    source.load(source.list().at(-1).id)
+    assert.deepEqual([s.tempo, p.settings.audioSwing, transport.playing, transport.position], [139, 21, false, 0])
+    assert.deepEqual(s.messages(), notes)
+  }
+  assert.equal(channelTitle(p, 1), constellation.foreverfalls.title)
+  assert.equal(p.audioInputSources().get(p.audioTo(1)).filter(src => src.channel === 1).length, 13)
+  assert.equal(s.routing(1).to, 2)
+  s.setStep(1, 1, { velocity: 0 })
+  p.routeAudio(1, 'off')
+  assert.equal(song().devices.placed.length, 13)
+  const copy = desk(t)
+  copy.docs.load(docs.save())
+  assert.equal(copy.docs.save(), docs.save())
+})
+
+test('one format keeps a device identity while placed, and a silent patch after removal', t => {
+  const { p, docs, row, song } = desk(t)
+  p.routeAudio(1, 'Bells')
+  const blank = docs.save()
+  assert.equal(song().version, 4)
+  assert.equal(song().devices, undefined)
+  addDevice(p, 1, first)
+  const placed = docs.save()
+  assert.equal(song().version, 4)
+  assert.deepEqual(song().devices, { next: 2, placed: [{ id: 1, key: first, track: 1 }] })
+  assert.equal(row(first).id, 1)
+  assert.equal(p.audioInputSources().get('Bells')[0].channel, 1)
+  docs.load(blank)
+  assert.equal(docs.save(), blank)
+  assert.equal(row(first), undefined)
+  docs.revert()
+  assert.equal(docs.save(), placed)
+  row(first).remove()
+  assert.equal(song().version, 4)
+  assert.ok(!('devices' in song()))
+  assert.equal(p.constellation.foreverfalls.on, false)
+  addDevice(p, 1, first)
+  assert.equal(row(first).id, 2)
+})
+
+test('song validation rejects conflicting or incomplete ownership before swapping anything', t => {
+  const { p, docs, song } = desk(t)
+  addDevice(p, 1, first)
+  addDevice(p, 1, second)
+  const before = docs.save()
+  for (const edit of [
+    s => { s.version = 42 },
+    s => { delete s.trackLayout },
+    s => { delete s.devices },
+    s => { s.devices.placed = [] },
+    s => { s.devices.next = 2 },
+    s => { s.devices.next = 4.5 },
+    s => { s.devices.next = 2 ** 54 },
+    s => { s.devices.placed[0].id = 2 },
+    s => { s.devices.placed[0].id = -1 },
+    s => { s.devices.placed[0].key = second },
+    s => { s.devices.placed[0].key = 'constellation:darwin' },
+    s => { s.devices.placed[0].key = 'constellation:opalfall' },
+    s => { s.devices.placed[0].key = 'unknown' },
+    s => { s.devices.placed[0].track = 3 },
+    s => { s.devices.placed[0].off = true },
+    s => { s.devices.placed[0].tap = 'Bells' },
+    s => { delete s.constellation.foreverfalls },
+    s => { s.constellation.foreverfalls.owner = 1 },
+  ]) {
+    const changed = song()
+    edit(changed)
+    const file = JSON.stringify(changed)
+    assert.throws(() => docs.inspect(file), undefined, String(edit))
+    assert.throws(() => docs.load(file), undefined, String(edit))
+    assert.equal(docs.save(), before)
+    assert.equal(docs.canRevert, false)
+  }
+})
+
+test('an exhausted id counter refuses a new device before powering it up', t => {
+  const { p, song, docs } = desk(t)
+  addDevice(p, 1, first)
+  const file = song()
+  file.devices.next = Number.MAX_SAFE_INTEGER
+  docs.load(JSON.stringify(file))
+  const before = docs.save()
+  assert.throws(() => addDevice(p, 1, second))
+  assert.ok(!p.constellation.glaciermill)
+  assert.equal(docs.save(), before)
+  addDevice(p, 2, first)
+  assert.equal(song().devices.placed[0].track, 2)
+})
+
+test('order, bypass, identity and undo survive interleaved placements and changes of track', t => {
+  const { p, docs, row, song } = desk(t)
+  const third = 'constellation:glasslake'
+  addDevice(p, 1, first)
+  addDevice(p, 2, third)
+  addDevice(p, 1, second)
+  const id = row(second).id
+  row(second).moveTo(0)
+  assert.deepEqual(trackDevices(p, 1).filter(d => d.entry.kind === 'instrument').map(d => d.entry.key), [second, first])
+  assert.deepEqual(song().devices.placed.map(d => d.key), [second, third, first])
+  row(second).setBypassed(true)
+  const saved = docs.save()
+  const history = songHistory(t, docs)
+  p.removeMidiTrack(1)
+  assert.deepEqual(song().devices.placed.map(d => d.key), [third])
+  assert.ok(history.undo())
+  assert.equal(docs.save(), saved)
+  addDevice(p, 2, second)
+  assert.equal(row(second, 2).id, id)
+  assert.ok(row(second, 2).bypassed)
+  const undo = row(second, 2).remove()
+  addDevice(p, 1, second)
+  const later = docs.save()
+  undo()
+  assert.notEqual(row(second).id, id)
+  assert.equal(docs.save(), later)
+  const ids = p.tracks.midi.flatMap(n => devicesOn(p, n).map(d => d.id))
+  assert.ok(ids.every(Number.isSafeInteger))
+  assert.equal(new Set(ids).size, ids.length)
+})
+
+browserTest(() => {})('a chosen preset follows the instrument when its address changes', t => {
+  const { p, row } = desk(t)
+  addDevice(p, 1, first)
+  const source = programSource(row(first))
+  const selected = source.save('Current')
+  const field = Object.keys(row(first).settings.read())[0]
+  const dial = constellation.foreverfalls.dials.find(d => d.key === field)
+  row(first).settings.write({ [field]: dial.value === dial.max ? dial.min : dial.max })
+  addDevice(p, 2, first)
+  assert.deepEqual(programSource(row(first, 2)).current(), { id: selected.id, edited: true })
+  const back = row(first, 2).remove()
+  back()
+  assert.deepEqual(programSource(row(first, 2)).current(), { id: selected.id, edited: true })
+})
+
+browserTest(() => {})('device numbers and selected presets belong to one song', t => {
+  const a = desk(t), b = desk(t)
+  for (const { p } of [a, b]) addDevice(p, 1, first)
+  const chosen = programSource(a.row(first))
+  const program = chosen.list().at(-1)
+  chosen.load(program.id)
+  assert.equal(a.row(first).id, b.row(first).id)
+  const dial = constellation.foreverfalls.dials.find(d => d.key === 'rate')
+  for (const { row } of [a, b]) row(first).settings.write({ rate: dial.max - 1 })
+  assert.deepEqual(programSource(b.row(first)).current(), { edited: false })
+  assert.deepEqual(chosen.current(), { id: program.id, edited: true })
+})
+
+const modulators = Object.keys(constellation).filter(id => !constellation[id].midi && constellation[id].kind === 'modulator')
+browserTest(() => {})('17 modulators keep targets, inputs and patches when placed, moved, bypassed or restored', t => {
+  const { p, docs, row, song } = desk(t)
+  assert.equal(modulators.length, 17)
+  assert.deepEqual(modulators.filter(id => constellation[id].sense), ['headwater', 'sounding', 'tracefossil'])
+  p.sequence.setChannel(1, { mute: true, volume: 0 })
+  p.sequence.setRouting(1, { to: 2 })
+  addDevice(p, 2, first)
+  for (const id of modulators) {
+    const key = `constellation:${id}`
+    const patch = { ...fresh(id), on: true, source: 'Bells', level: 78, rhythm: 2 }
+    patch.destinations[0] = 'foreverfalls/rate'
+    p.setConstellation({ ...p.constellation, [id]: patch })
+    addDevice(p, 1, key)
+    assert.equal(p.audioTo(1), 'off')
+    assert.equal(p.sequence.routing(1).to, 2)
+    assert.deepEqual(p.constellation[id], patch)
+    const d = row(key)
+    assert.equal(d.entry.kind, 'modulator')
+    assert.ok(d.entry.tags.length && d.entry.folder !== 'More')
+    const source = programSource(d)
+    const saved = source.save('Original')
+    for (const item of source.list().filter(item => item.bank === 'Factory')) {
+      source.load(item.id)
+      assert.equal(source.current().id, item.id)
+    }
+    source.load(saved.id)
+    assert.deepEqual(p.constellation[id], patch)
+    d.setBypassed(true)
+    addDevice(p, 2, key)
+    assert.equal(row(key, 2).id, d.id)
+    assert.equal(row(key, 2).bypassed, true)
+    row(key, 2).setBypassed(false)
+    const before = docs.save()
+    const undo = row(key, 2).remove()
+    assert.deepEqual(p.constellation[id], { ...patch, on: false })
+    undo()
+    assert.equal(docs.save(), before)
+    row(key, 2).remove()
+    p.setConstellation({ foreverfalls: p.constellation.foreverfalls })
+    assert.equal(song().devices.placed.length, 1)
+  }
+})
+
+test('modulators and pattern instruments have separate positions on the same track', t => {
+  const { p, row, docs, song } = desk(t)
+  const a = 'constellation:headwater', b = 'constellation:wetheaven'
+  for (const key of [a, first, b, second]) addDevice(p, 1, key)
+  row(a).moveTo(1)
+  row(second).moveTo(0)
+  assert.deepEqual(song().devices.placed.map(d => d.key), [b, second, a, first])
+  assert.deepEqual(devicesOn(p, 1).map(d => d.entry.key), ['px', second, first, b, a])
+  assert.equal(row(b).canMoveTo(2), false)
+  const file = docs.save()
+  const other = desk(t)
+  other.docs.load(file)
+  assert.equal(other.docs.save(), file)
+  const history = songHistory(t, docs)
+  p.removeMidiTrack(1)
+  assert.ok(!song().devices)
+  assert.ok(Object.values(p.constellation).every(slot => !slot.on))
+  assert.ok(history.undo())
+  assert.equal(docs.save(), file)
+})
+
+const apps = ['lfo', 'sensor', 'octopus']
+const arm = key => ({ key, low: -50, high: 50, at: 50, home: 0, curve: 1 })
+const pan = 'audioMixFallsPan', otherPan = 'audioMixBellsPan'
+const mixed = (...lanes) => ({
+  mode: 'Mix', bypass: false, solo: -1,
+  sources: lanes.map(lane => ({ lane, weight: 100, attack: 0, release: 0, manual: 70, mute: false })),
+})
+
+test('Studio app power follows the song across changes of track and placement order', t => {
+  const { p, docs, song, row } = desk(t)
+  p.connect('audioBells', 1, true)
+  p.connect('audioBells', 16, true)
+  const gyre = 'constellation:gyre', headwater = 'constellation:headwater'
+  addDevice(p, 2, gyre)
+  studioApp(p, 'sensor').setBypassed(true)
+  addDevice(p, 2, headwater)
+  studioApp(p, 'octopus').setBypassed(true)
+  const file = docs.save()
+  assert.deepEqual(apps.map(id => studioApp(p, id).bypassed), [false, true, true])
+  assert.deepEqual(p.performance.routes, { audioBells: 1 })
+  assert.deepEqual(p.placements.placed.map(d => d.key), [gyre, headwater])
+  for (const id of apps) {
+    const key = 'studio:' + id
+    assert.ok(!addable(1).some(d => d.key === key))
+    assert.ok(!row(key, 2))
+    assert.throws(() => addDevice(p, 1, key), /Unknown device/)
+    assert.throws(() => p.placements.place(key, 1))
+  }
+  assert.equal(row(headwater, 2).index, 1)
+  row(headwater, 2).moveTo(0)
+  assert.deepEqual(song().devices.placed.map(d => d.id), [2, 1])
+  row(headwater, 2).moveTo(1)
+  const history = songHistory(t, docs)
+  p.removeMidiTrack(2)
+  assert.deepEqual(p.settings.routes, { audioBells: 17 })
+  assert.deepEqual(p.performance.routes, { audioBells: 1 })
+  assert.equal(song().devices, undefined)
+  const other = desk(t)
+  other.docs.load(docs.save())
+  assert.equal(other.docs.save(), docs.save())
+  assert.ok(history.undo())
+  assert.equal(docs.save(), file)
+  for (const bypassedApps of [null, 'lfo', ['sensor', 'sensor'], ['other'], [1]]) {
+    assert.throws(() => docs.load(JSON.stringify({ ...song(), bypassedApps })))
+    assert.equal(docs.save(), file)
+  }
+})
+
+test('an app can rest on an empty desk and survive the last track going away', t => {
+  const { p, docs, song } = desk(t)
+  p.removeMidiTrack(1)
+  const lfo = studioApp(p, 'lfo')
+  p.connect('audioBells', 1, true)
+  lfo.setBypassed(true)
+  assert.deepEqual(song().bypassedApps, ['lfo'])
+  p.removeMidiTrack(2)
+  const sensor = studioApp(p, 'sensor')
+  sensor.setBypassed(true)
+  assert.deepEqual(p.tracks.midi, [])
+  assert.deepEqual(p.placements.placed, [])
+  assert.deepEqual(p.performance.routes, {})
+  const file = docs.save()
+  const other = desk(t)
+  other.docs.load(file)
+  assert.equal(other.docs.save(), file)
+  assert.deepEqual(other.p.tracks.midi, [])
+  assert.deepEqual(other.p.performance.routes, {})
+  lfo.setBypassed(false)
+  sensor.setBypassed(false)
+  assert.deepEqual(p.performance.routes, { audioBells: 1 })
+  assert.equal(song().version, 4)
+  assert.equal(song().devices, undefined)
+})
+
+test('routes work immediately and each app rests only its own edges, including an Octopus mix', t => {
+  const { p, docs, song } = desk(t)
+  p.tune({ octopus: { source: 'octopusInput', targets: [arm(pan)], mix: mixed('A', 0, 'Manual') } })
+  for (const bit of [1, 2, 4, 8, 16]) p.route({ key: 'audioBells', bit, amount: bit / 16 })
+  p.connect(otherPan, 1, true)
+  const authored = p.settings
+  const old = docs.save()
+  assert.equal(song().version, 4)
+  const expected = p.frame(.2)[otherPan]
+  assert.notEqual(expected, 0)
+  const lfo = studioApp(p, 'lfo'), sensor = studioApp(p, 'sensor')
+  lfo.setBypassed(true)
+  assert.deepEqual(p.performance.routes, { audioBells: 16 })
+  assert.equal(p.frame(.2, true)[otherPan], 0)
+  assert.equal(p.performance.octopus.mix.sources[0].mute, true)
+  sensor.setBypassed(true)
+  assert.deepEqual(p.performance.routes, {})
+  assert.deepEqual(p.performance.octopus.mix.sources.map(s => s.mute), [true, true, false])
+  assert.deepEqual(p.settings.routes, authored.routes)
+  assert.deepEqual(p.settings.routeAmounts, authored.routeAmounts)
+  assert.deepEqual(p.settings.octopus, authored.octopus)
+  lfo.setBypassed(false)
+  assert.deepEqual(p.performance.routes, { audioBells: 15, [otherPan]: 1 })
+  sensor.setBypassed(false)
+  assert.equal(docs.save(), old)
+  lfo.setBypassed(true)
+  docs.load(old)
+  assert.equal(docs.save(), old)
+  assert.equal(p.frame(.2)[otherPan], expected)
+  assert.ok(apps.every(id => !studioApp(p, id).bypassed))
+  assert.ok(!p.placements.saved)
+})
+
+test('Octopus bypass covers hand edits and playback without changing the arms', t => {
+  const { p } = desk(t)
+  const original = { source: 'octopusInput', targets: [arm(pan), arm(otherPan)] }
+  p.tune({ octopus: original })
+  p.connect('octopusInput', 1, true)
+  const app = studioApp(p, 'octopus')
+  assert.notEqual(p.frame(.2)[pan], 0)
+  app.setBypassed(true)
+  assert.equal(p.frame(.2)[pan], 0)
+  p.tune({ octopusInput: 75 })
+  assert.equal(p.settings[pan], 0)
+  assert.deepEqual(p.settings.octopus, original)
+  app.setBypassed(false)
+  assert.deepEqual(p.performance.octopus, original)
+  assert.notEqual(p.frame(.2)[pan], 0)
+})
+
+browserTest(() => {})('the app banks keep old user presets, named factory choices and the song clock', t => {
+  const { p } = desk(t)
+  p.sequence.clock(133)
+  p.tune({ audioSwing: 23 })
+  for (const id of apps) {
+    const app = studioApp(p, id)
+    const source = programSource(app)
+    const original = source.save('Original')
+    const start = app.settings.read()
+    const factory = source.list().filter(item => item.bank === 'Factory')
+    assert.equal(factory[0].name, 'Default')
+    assert.ok(factory.length > 1)
+    for (const item of factory) {
+      source.load(item.id)
+      assert.deepEqual(source.current(), { id: item.id, edited: false }, item.id)
+      assert.deepEqual([p.sequence.tempo, p.settings.audioSwing], [133, 23])
+    }
+    programSource(studioApp(p, id)).load(original.id)
+    assert.deepEqual(app.settings.read(), start)
+    assert.ok(!p.placements.saved)
+  }
+})
+
+for (const id of ['foreverfalls', 'headwater']) {
+  test(`${id} uses the window titlebar for power and presets, with MIDI Mixer closed`, async t => {
+    const { panel } = await import('./midi/device-panel.mjs')
+    const { rack, preview, chain, window, row } = await panel(t, 1, `constellation:${id}`)
+    assert.ok(rack.shadowRoot.querySelector('program-bar'))
+    assert.ok(rack.removable && rack.power)
+    assert.equal(chain.shadowRoot.querySelector('music-channel-strip'), null)
+    for (const host of [rack, preview]) {
+      const face = host.querySelector(`music-${id}-studio`)
+      await face.updateComplete
+      const art = face.shadowRoot.querySelector(`article[data-instrument=${id}]`)
+      assert.ok(art.querySelector('input, select'))
+      assert.ok(!art.querySelector('.power, .patches'))
+    }
+    rack.dispatchEvent(new window.CustomEvent('power-device', { detail: false }))
+    await chain.updateComplete
+    assert.equal(row().bypassed, true)
+  })
+}

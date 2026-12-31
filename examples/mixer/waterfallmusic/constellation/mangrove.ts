@@ -569,17 +569,17 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     }
     attach(script, dsp.pulse)
   }
-  if ('startRendering' in ctx || !ctx.audioWorklet) offline()
+  let ready: Promise<void> | undefined
+  if (!ctx.audioWorklet) offline()
   else
-    void install(ctx)
-      .then(() => {
-        if (closed) return
-        const processor = new AudioWorkletNode(ctx, 'wf-mangrove', { outputChannelCount: [2] })
-        attach(processor, c => processor.port.postMessage(c))
-      })
-      .catch(offline)
+    ready = install(ctx).then(() => {
+      if (closed) return
+      const processor = new AudioWorkletNode(ctx, 'wf-mangrove', { outputChannelCount: [2] })
+      attach(processor, c => processor.port.postMessage(c))
+    })
   return {
     input,
+    ready,
     update() {
       /* The grain schedule and soil mixes are sampled at each host pulse. */
     },
@@ -605,10 +605,11 @@ export const device: Module = {
   tone: ['memory', 'wind'],
   id: 'mangrove',
   kind: 'effect',
+  bufferFrames: 512,
   patterns: true,
   title: 'Mangrove Jamboree',
   accent: '#71f3c4',
-  help: 'Pick a species and tap the lagoon to plant it. Each tree loops a grain of the selected strip. Taller trees hear fresher audio.',
+  help: 'Pick a species and tap the lagoon to plant it. Each tree loops a grain of the incoming sound. Taller trees hear fresher audio.',
   dials,
   create,
   presets: [

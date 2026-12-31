@@ -1,3 +1,4 @@
+import { matchedShifter } from '@waterfallmusic/sdk/constellation/opalfall'
 import { masterCoefficients, masterResponse, type MasterSection } from '@waterfallsim/sdk/audio/mastering'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { peakReader } from '@waterfallsim/sdk/audio/nodes'
@@ -97,7 +98,7 @@ type Room = ReturnType<typeof roomPlan>
 
 /** The same sample loop runs in the worklet, the offline adapter and numerical tests.
  * All rings are per processor. No allocation or clock lookup in the sample loop. */
-export function mistKernel(rate: number) {
+export function mistKernel(rate: number, shifter = matchedShifter) {
   const frames = (ms: number) => Math.round((rate * ms) / 1000)
   const stereo = (ms: number) => [new Float32Array(frames(ms) + 2), new Float32Array(frames(ms) + 2)] as const
   const pre = stereo(1000)
@@ -106,12 +107,12 @@ export function mistKernel(rate: number) {
     tail = new Float64Array(8),
     taps = new Float64Array(8)
   const heads = stereo(62)
+  const readers = heads.map(() => shifter(rate, frames(60)))
   const glide = 1 - Math.exp(-1 / (rate * 0.009))
   const release = 1 - Math.exp(-1 / (rate * 0.095))
   let write = 0,
     entry = 0,
     grain = 0,
-    phase = 0,
     lfo = 0,
     pressure = 1
   let gap = 0,
@@ -220,8 +221,9 @@ export function mistKernel(rate: number) {
         tail[i] = p.freeze ? s : tail[i]! + p.damp * (s - tail[i]!)
         taps[i] = tail[i]! * (p.freeze ? 1 : p.decay[i]!)
       }
-      const outL = 0.43 * (tail[0]! + tail[3]! - tail[5]! + tail[6]!)
-      const outR = 0.43 * (tail[1]! - tail[2]! + tail[4]! + tail[7]!)
+      // Keep disjoint taps and reduce the strongest mono modes on both sides.
+      const outL = 0.43 * (tail[1]! + tail[3]! - tail[6]! - tail[7]!)
+      const outR = 0.43 * (tail[0]! - tail[2]! - tail[4]! + tail[5]!)
 
       // Orthonormal eight-way scattering. Two outputs return via dual
       // moving heads, offset by half a grain with complementary Hann fades.
@@ -235,24 +237,19 @@ export function mistKernel(rate: number) {
           }
         }
       }
-      const first = grain - 1 - phase * 0.06 * rate
-      const other = first + (phase < 0.5 ? -0.03 : 0.03) * rate
-      const blend = 0.5 - 0.5 * Math.cos(phase * 2 * Math.PI)
       for (let i = 0; i < 8; i++) {
         let v = taps[i]! * Math.SQRT1_2 * 0.5
         if (i === 3 || i === 4) {
           const ring = heads[i === 3 ? 0 : 1]
           ring[grain] = i === 3 ? guardL(v, p.guard) : guardR(v, p.guard)
           if (send) {
-            const shifted = blend * read(ring, first) + (1 - blend) * read(ring, other)
+            const shifted = readers[i - 3]!.tick(ring, grain, p.shift * 0.06 * rate)
             v += send * (shifted - v)
           }
         }
         v += 0.23 * (i & 1 ? y : x) * (i === 2 || i === 5 ? -1 : 1)
         room[i]![write] = Math.max(-2, Math.min(2, v))
       }
-      phase += p.shift
-      phase -= Math.floor(phase)
       if (++grain === heads[0].length) grain = 0
       if (++write === room[0]!.length) write = 0
 
@@ -274,7 +271,7 @@ const makeRoom = ${mistKernel.toString()}
 registerProcessor('wf-highmist', class extends AudioWorkletProcessor {
   constructor() {
     super()
-    this.room = makeRoom(sampleRate)
+    this.room = makeRoom(sampleRate, ${matchedShifter.toString()})
     this.open = true
     this.port.onmessage = ({data}) => {
       if (data) this.room.update(data)
@@ -360,19 +357,18 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       )
     attach(fallback, kernel.update)
   }
-  if ('startRendering' in ctx || !ctx.audioWorklet) offline()
+  let ready: Promise<void> | undefined
+  if (!ctx.audioWorklet) offline()
   else
-    void load(ctx)
-      .then(() => {
-        if (closed) return
-        const live = new AudioWorkletNode(ctx, 'wf-highmist', { outputChannelCount: [2] })
-        node = live
-        attach(live, update => live.port.postMessage(update))
-      })
-      .catch(offline)
-
+    ready = load(ctx).then(() => {
+      if (closed) return
+      const live = new AudioWorkletNode(ctx, 'wf-highmist', { outputChannelCount: [2] })
+      node = live
+      attach(live, update => live.port.postMessage(update))
+    })
   return {
     input,
+    ready,
     pulse() {},
     update(p) {
       if (closed) return
@@ -414,6 +410,7 @@ export const device: Module = {
   id: 'highmist',
   title: 'High Mist Inn',
   kind: 'effect',
+  bufferFrames: 512,
   accent: '#f5adfc',
   help: 'Shimmer sends pitched echoes back into the room. Freeze sustains the tail and blocks new input.',
   dials,

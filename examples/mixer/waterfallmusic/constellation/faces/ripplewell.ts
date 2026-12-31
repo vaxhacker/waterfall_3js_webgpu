@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import {
@@ -87,10 +88,12 @@ function surface(state: Face, well: Well, phase: number) {
     })
   const pick = (key: string, label: string, choices: string[]) => html`
     <label style="display:grid;gap:3px;min-width:0;font-size:12px;color:#bfcdd8">${label}
-      <select aria-label=${`${name} ${label}`} style="width:100%;padding:4px;color:#f2f3f4"
-        @change=${(event: Event) => change({ [key]: Number((event.target as HTMLSelectElement).value) })}>
-        ${choices.map((option, i) => html`<option value=${i} .selected=${patch[key] === i}>${option}</option>`)}
-      </select>
+      ${choiceMenu(
+        html,
+        { label: name + ' ' + label, style: 'width:100%;padding:4px;color:#f2f3f4', choices },
+        patch[key]!,
+        n => change({ [key]: n }),
+      )}
     </label>`
 
   return html`

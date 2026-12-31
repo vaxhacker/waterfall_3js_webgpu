@@ -1,3 +1,4 @@
+import { rowMenu } from '@waterfallmusic/sdk/choice'
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { faces } from '@waterfallmusic/sdk/constellation/faces/bank'
 import { instrumentSurface } from '@waterfallmusic/sdk/constellation/faces/surface'
@@ -5,6 +6,7 @@ import {
   trim as patternTrim,
   programs as patternPrograms,
 } from '@waterfallmusic/sdk/constellation/faces/controls'
+import '@waterfallmusic/sdk/dropdown'
 import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
 import { css, html, svg, unsafeCSS } from 'lit'
 import { dialField } from '@waterfallsim/studio/ui/panel-dial'
@@ -13,6 +15,7 @@ import valley from './millrace.svg' with { type: 'text' }
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import { trim, parameters, programs } from '@waterfallmusic/sdk/generators/controls'
+import { channelHeading } from '@waterfallmusic/sdk/channel-title'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
@@ -64,9 +67,18 @@ export class GeneratorPanel extends SequencePanel {
     sequence: { attribute: false },
     transport: { attribute: false },
     model: { attribute: false },
+    channel: { attribute: false },
+    track: { attribute: false },
+    titled: { type: Boolean },
   }
   declare transport: MusicTransport
   declare model: GeneratorId
+  /** Stay on this MIDI channel. Without one the editor follows the selected channel. */
+  declare channel?: number | undefined
+  /** The PX track to show, when more than one plays on the channel. */
+  declare track?: number | undefined
+  /** The titlebar around it shows the power and the presets. */
+  declare titled?: boolean
   private preview?: {
     sequence: StepSequence
     version: number
@@ -97,9 +109,10 @@ export class GeneratorPanel extends SequencePanel {
     const { sequence, model, transport } = this
     const spec = generators[model]!
     if (!spec || !sequence || !transport) return html``
-    const track = sequence.editorSource
-    const channel = sequence.selectedChannel
+    const channel = this.channel ?? sequence.selectedChannel
+    const track = this.track ?? sequence.sourceOn(channel)
     if (!track) return html`<p>No source assigned to MIDI channel ${channel} in this song.</p>`
+    const heading = channelHeading(transport.project, channel)
     const state = sequence.generator(track)
     const active = state.active === model
     const patch = state.patches[model] ?? generatorDefaults(spec)
@@ -134,21 +147,25 @@ export class GeneratorPanel extends SequencePanel {
     }
     if (spec.integrated) {
       const source = active ? (state.layer ? 'both' : 'phrase') : (state.active ?? 'steps')
-      const selectSource = (event: Event) => {
-        const value = (event.currentTarget as HTMLSelectElement).value
+      const selectSource = (value: string) =>
         sequence.setGenerator(track, {
           ...sequence.generator(track),
           active: value === 'steps' ? null : model,
           layer: value === 'both',
         })
-      }
       const actions = html`<div class="switches">
-        <select aria-label="Pattern source" @change=${selectSource}>
-          ${!active && state.active ? html`<option selected disabled>${label}</option>` : null}
-          <option value="steps" .selected=${source === 'steps'}>Steps only</option>
-          <option value="phrase" .selected=${source === 'phrase'}>Phrase only</option>
-          <option value="both" .selected=${source === 'both'}>Phrase + steps</option>
-        </select>
+        ${rowMenu(
+          html,
+          { label: 'Pattern source', ...(!active && state.active ? { placeholder: label } : {}) },
+          [
+            // On a track, Steps only would take this device away.
+            ...(this.titled ? [] : [{ id: 'steps', label: 'Steps only' }]),
+            { id: 'phrase', label: 'Phrase only' },
+            { id: 'both', label: 'Phrase + steps' },
+          ],
+          source,
+          selectSource,
+        )}
         <button @click=${() => downloadClip(model, notes, sequence.length, sequence.tempo, channel)}>Export .mid</button>
       </div>`
       const face = spec.face({
@@ -163,6 +180,7 @@ export class GeneratorPanel extends SequencePanel {
         dialField,
         playing: active && transport.playing,
         actions,
+        titled: this.titled,
       })
       return html`<article style=${'--accent:' + spec.accent}><div class="scope">${face}</div></article>`
     }
@@ -192,19 +210,24 @@ export class GeneratorPanel extends SequencePanel {
         change,
         on: active,
         toggle,
+        titled: this.titled,
         art,
         alert: active && muted ? 'Muted' : '',
-        inlet: html`<span>MIDI ${sequence.channelLabel(channel)}</span>`,
+        inlet: html`<span>${heading}</span>`,
         programs: patternPrograms(spec, patch, change),
         performance: html`<div class="switches track">${detail}${actions}</div>`,
       })}`
     }
     return html`<article style=${'--accent:' + spec.accent}>
       <div class="generator-strip">
-        <span>MIDI ${sequence.channelLabel(channel)}</span>
-        <button aria-pressed=${active} aria-label="Generator" title=${active ? 'Return to steps' : 'Replace ' + label + ' on channel ' + channel}
+        <span>${heading}</span>
+        ${
+          this.titled
+            ? null
+            : html`<button aria-pressed=${active} aria-label="Generator" title=${active ? 'Return to steps' : 'Replace ' + label + ' on channel ' + channel}
           @click=${toggle}>
-          ${active ? 'On' : 'Enable'}</button>
+          ${active ? 'On' : 'Enable'}</button>`
+        }
       </div>
       <div class="scope">${spec.face({ html, svg, illustratedDial, patch, change, tick, length: sequence.length, notes })}</div>
       <div class="status">${
@@ -214,7 +237,7 @@ export class GeneratorPanel extends SequencePanel {
       </div>
       ${detail}
       <div class="parameters">${parameters(spec.dials, patch, change)}</div>
-      ${programs(spec.presets, patch, v => change({ ...generatorDefaults(spec), ...v }))}
+      ${this.titled ? null : programs(spec.presets, patch, change, spec.sound, generatorDefaults(spec))}
       <div class="switches">${actions}</div>
     </article>`
   }

@@ -1,3 +1,4 @@
+import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
@@ -305,18 +306,29 @@ function overview({ patch: p, change, targets }: Face, phase: number) {
 
 function transport({ patch: p, change, tick }: Face) {
   return html`<div style="${rail}">
-    <select aria-label="Loop period" style="${shell};flex:1 1 74px"
-      @change=${(e: Event) => change(retime(p, tick, { period: Number((e.currentTarget as HTMLSelectElement).value) }))}>
-      ${periods.map((name, i) => html`<option value=${i} .selected=${p.period === i}>${name}</option>`)}
-    </select>
+    ${choiceMenu(
+      html,
+      { label: 'Loop period', style: shell + ';flex:1 1 74px', choices: periods },
+      p.period!,
+      period => change(retime(p, tick, { period })),
+    )}
     <button type="button" aria-pressed=${!!p.hold} style="${p.hold ? jade : shell};flex:1 1 46px"
       @click=${() => change(retime(p, tick, { hold: 1 - p.hold! }))}>Hold</button>
     <button type="button" style="${shell};flex:1 1 75px" @click=${() => change(retime(p, tick, {}, 0))}>Retrigger</button>
-    <select aria-label="Mapping mode" title="Mod follows manual changes. Map centers on half range."
-      style="${jade};flex:1 1 144px" @change=${(e: Event) => change({ relative: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      <option value="1" .selected=${!!p.relative}>Mod · Dial value</option>
-      <option value="0" .selected=${!p.relative}>Map · 50%</option>
-    </select>
+    ${rowMenu(
+      html,
+      {
+        label: 'Mapping mode',
+        hint: 'Mod follows manual changes. Map centers on half range.',
+        style: jade + ';flex:1 1 144px',
+      },
+      [
+        { id: '1', label: 'Mod · Dial value' },
+        { id: '0', label: 'Map · 50%' },
+      ],
+      p.relative ? '1' : '0',
+      id => change({ relative: Number(id) }),
+    )}
   </div>
   ${
     p.period === periods.length - 1
@@ -354,10 +366,13 @@ export const face: Draw = state => {
     ${transport(state)}
     <div style="display:grid;gap:7px;background:#101f20a6;border-radius:6px;padding:7px;box-shadow:inset 0 1px 3px #0008,0 1px #f2dfad44">
       <div style="${rail}">
-        <select aria-label="Waveform" style="${shell};flex:1 1 90px"
-          @change=${(e: Event) => change({ wave: Number((e.currentTarget as HTMLSelectElement).value) })}>
-          ${waves.map((name, i) => html`<option value=${i} .selected=${p.wave === i} ?disabled=${i === 3 && !p.stored}>${name}</option>`)}
-        </select>
+        ${rowMenu(
+          html,
+          { label: 'Waveform', style: shell + ';flex:1 1 90px' },
+          waves.map((label, i) => ({ id: String(i), label, blocked: i === 3 && !p.stored })),
+          String(p.wave),
+          id => change({ wave: Number(id) }),
+        )}
         <div style="display:grid;flex:1 1 118px">
           ${captureButton(state)}
         </div>

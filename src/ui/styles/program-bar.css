@@ -21,7 +21,7 @@
 }
 .wide { flex: 1; }
 .key, action-menu::part(key) {
-  min-width: 34px;
+  min-width: var(--bar-key, 34px);
   min-height: 0;
   height: var(--bar);
   color: var(--key-ink);
@@ -50,6 +50,45 @@ face-picker { flex: 1; --option-size: 33px; --option-pad: 3px; --option-weight: 
 /* What opens has a field's colours, so its scrollbar goes with those and not with the window's. */
 face-picker, action-menu { scrollbar-color: color-mix(in srgb, var(--desk-field-ink, #d1f6f3) 45%, #0000) #0000; }
 form { margin: 0; }
+/* In the titlebar of a device a long name gives way to the word after it.
+   With no room for the word, the word turns into a lamp. */
+:host([relative]) { container: program-bar / inline-size; }
+:host([relative]) face-picker::part(note) { flex: none; }
+@container program-bar (width < 270px) {
+  :host([relative]) face-picker::part(note) {
+    width: 8px;
+    height: 8px;
+    font-size: 0;
+    opacity: 1;
+    border-radius: 50%;
+    background: currentColor;
+    forced-color-adjust: none;
+  }
+}
+/* Every preset at once, where there is room for them. */
+:host([spread]) { display: grid; gap: 12px; align-content: start; }
+h4, h5 { margin: 0; font: 700 13px system-ui, sans-serif; }
+h5 { width: 100%; color: var(--ui-muted); font-size: 12px; }
+:host([spread]) h4 { margin-bottom: -4px; }
+.choices { display: flex; flex-wrap: wrap; gap: 7px; }
+.choice {
+  gap: 7px;
+  min-height: 34px;
+  padding: 6px 11px;
+  color: var(--key-ink);
+  background: var(--key);
+  border: 1px solid var(--cut);
+  border-radius: var(--round);
+  font: 600 13px/1.2 var(--panel-type, system-ui), sans-serif;
+}
+.choice:hover { filter: brightness(1.2); }
+.choice span { overflow-wrap: anywhere; }
+.choice i { display: inline-flex; color: var(--ui-muted); }
+.choice[aria-pressed='true'] { color: var(--desk-pick-text, var(--ui-on-accent)); background: var(--desk-pick, var(--aqua, #62eed8)); }
+.choice[aria-pressed='true'] i { color: inherit; }
+/* What the search found is underlined. */
+.choice[data-found] span { text-decoration: underline 2px; text-underline-offset: 3px; }
+
 input, .name, face-picker::part(trigger) {
   min-height: 0;
   height: var(--bar);
@@ -92,9 +131,16 @@ input::placeholder { color: inherit; opacity: .62; font-weight: 400; }
 @media (pointer: coarse), (max-width: 600px) {
   :host { --bar: 44px; }
   face-picker { --option-size: 46px; }
-  .key, action-menu::part(key) { min-width: 44px; }
+  .key, action-menu::part(key) { min-width: var(--bar-key, 44px); }
 }
 @media (forced-colors: active) {
   .unit { background: none; box-shadow: none; }
   .key, action-menu::part(key), input, .name, face-picker::part(trigger) { border: 1px solid ButtonText; }
+}
+@media (pointer: coarse) {
+  .choice { min-height: 40px; }
+}
+@media (forced-colors: active) {
+  .choice { border: 1px solid ButtonText; }
+  .choice[aria-pressed='true'] { forced-color-adjust: none; color: HighlightText; background: Highlight; }
 }

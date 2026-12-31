@@ -812,8 +812,8 @@ test('edits, seeks and Stop never leave a carried note hanging', () => {
   }
 })
 
-const listen = (source, stage = 'post', monitor = 'in', armed = false) => ({
-  feed: { source, stage, monitor, armed },
+const listen = (source, stage = 'post') => ({
+  feed: { source, stage },
 })
 
 test('track taps isolate one contributor before a shared channel combines and processes both', () => {
@@ -843,18 +843,14 @@ test('track taps isolate one contributor before a shared channel combines and pr
   assert.deepEqual(s.tap(3, 'post'), [])
 })
 
-test('In, Auto and Off choose the input, the local pattern or silence without doubling', () => {
+test('MIDI From replaces local steps until disconnected, without doubling', () => {
   const s = new StepSequence()
   s.setStep(1, 1, { note: 48, velocity: 80 })
-  for (const local of [false, true]) for (const armed of [false, true]) {
-    s.setStep(2, 1, { note: 72, velocity: local ? 90 : 0 })
-    for (const monitor of ['in', 'auto', 'off']) {
-      s.setRouting(2, listen(1, 'post', monitor, armed))
-      const input = monitor === 'in' || (monitor === 'auto' && armed && !local)
-      const received = notes(s).filter(e => e.bytes[0] === 0x91).map(e => e.bytes[1])
-      assert.deepEqual(received, input ? [48] : local ? [72] : [], JSON.stringify({ monitor, armed, local }))
-    }
-  }
+  s.setStep(2, 1, { note: 72, velocity: 90 })
+  s.setRouting(2, { feed: { source: 1, stage: 'post' } })
+  assert.deepEqual(deliveredKeys(s, 2), [48])
+  s.setRouting(2, {})
+  assert.deepEqual(deliveredKeys(s, 2), [72])
 })
 
 test('a rejected track or channel cycle leaves the entire running score intact', () => {
@@ -864,7 +860,7 @@ test('a rejected track or channel cycle leaves the entire running score intact',
   s.setRouting(3, listen(2, 'channel'))
   const before = s.messages(), version = s.version
   const routes = channelNumbers.map(n => s.routing(n))
-  routes[0] = listen(3, 'pre', 'off')
+  routes[0] = listen(3, 'pre')
   assert.throws(() => s.setRouting(1, listen(1)), /cycle/i)
   assert.throws(() => s.replaceRouting(routes), /cycle/i)
   assert.throws(() => s.setTrack(3, { channel: 2 }), /cycle/i)
@@ -874,69 +870,41 @@ test('a rejected track or channel cycle leaves the entire running score intact',
   assert.deepEqual(s.messages(), before)
 })
 
-test('armed input prints while monitoring is off and a take replaces playback without reapplying FX', () => {
+test('the notes of a track replace its pattern and still pass its transpose, velocity and devices', () => {
   const s = new StepSequence()
   s.clock(120, 4)
-  s.setStep(1, 2, { note: 48, velocity: 80, gate: 50 })
   s.setStep(2, 1, { note: 60, velocity: 90 })
-  s.setTrack(2, { transpose: 12 })
+  s.setTrack(2, { transpose: 12, velocityScale: 50 })
   s.editChain(2, { add: 'pitch' })
   s.editChain(2, { set: { semitones: 7 } })
-  s.setRouting(2, listen(1, 'post', 'off'))
-  assert.throws(() => s.printTrack(2, 'input'))
-  s.setRouting(2, listen(1, 'post', 'off', true))
   const original = s.messages()
-  s.printTrack(2, 'input')
-  assert.deepEqual(s.messages(), original)
-  assert.deepEqual(s.routing(2).take, {
-    length: 4, active: false, notes: [{ at: 1, length: .5, note: 48, velocity: 80 }],
-  })
-  s.activateTake(2, true)
-  assert.deepEqual(s.tap(2, 'channel'), [{ start: .125, end: .1875, note: 55, velocity: 80 }])
-  const edit = s.routing(2)
-  edit.take.notes[0].note = 50
-  assert.equal(s.routing(2).take.notes[0].note, 48)
-  s.setRouting(2, edit)
-  assert.equal(s.tap(2, 'channel')[0].note, 57)
+  s.setNotes(2, { length: 4, notes: [{ at: 1, length: .5, note: 48, velocity: 80 }] })
+  assert.deepEqual(s.tap(2, 'channel'), [{ start: .125, end: .1875, note: 67, velocity: 40 }])
   const copy = new StepSequence()
   copy.replaceFrom(s)
-  assert.equal(s.canUndoRouting, true)
-  s.undoRouting()
-  assert.equal(s.tap(2, 'channel')[0].note, 55)
-  assert.equal(copy.tap(2, 'channel')[0].note, 57)
-  copy.clearTake(2)
-  assert.deepEqual(copy.messages(), original)
+  s.setNotes(2, undefined)
+  assert.deepEqual(s.messages(), original)
+  assert.equal(copy.tap(2, 'channel')[0].note, 67, 'A copy keeps its own notes')
 })
 
-test('printing a merged input preserves overlapping gates and rejects invalid take edits atomically', () => {
+test('invalid notes change nothing', () => {
   const s = new StepSequence()
   s.clock(120, 1)
-  s.setTrack(2, { channel: 1 })
-  s.setStep(1, 1, { note: 48, velocity: 80, gate: 100 })
-  s.setStep(2, 1, { note: 55, velocity: 80, gate: 25 })
-  s.setRouting(3, listen(1, 'channel', 'off', true))
-  s.printTrack(3, 'input')
-  const original = s.routing(3)
-  assert.deepEqual(original.take.notes.map(h => [h.note, h.length]), [[48, 1], [55, .25]])
-  const edit = s.routing(3)
-  for (const duration of [0, -1, 1.1, NaN, Infinity]) {
-    edit.take.notes[1].length = duration
-    assert.throws(() => s.setRouting(3, edit))
-  }
-  assert.deepEqual(s.routing(3), original)
-  s.undoRouting()
-  assert.deepEqual(s.routing(3), listen(1, 'channel', 'off', true))
+  const good = { at: 0, length: 1, note: 48, velocity: 80 }
+  s.setNotes(3, { length: 1, notes: [good, { ...good, note: 55, length: .25 }] })
+  const { version } = s
+  const before = s.routing(3)
+  for (const length of [0, -1, 1.1, NaN, Infinity])
+    assert.throws(() => s.setNotes(3, { length: 1, notes: [{ ...good, length }] }))
+  assert.throws(() => s.setNotes(3, { length: 1, notes: Array.from({ length: 4097 }, () => good) }), /4096/)
+  assert.deepEqual(s.routing(3), before)
+  assert.equal(s.version, version)
 })
 
-test('a printed track keeps fractional gates and releases before a simultaneous retrigger', () => {
+test('the notes of a track release before a simultaneous retrigger', () => {
   const s = new StepSequence()
   s.clock(120, 3)
-  for (const step of [1, 2]) s.setStep(1, step, { note: 60, velocity: 80, gate: 100 })
-  s.setEffects(1, { offsetMs: 25 })
-  const played = s.tap(1, 'post')
-  s.printTrack(1)
-  s.activateTake(1, true)
-  assert.deepEqual(s.tap(1, 'post'), played)
+  s.setNotes(1, { length: 3, notes: [0, 1].map(at => ({ at, length: 1, note: 60, velocity: 80 })) })
   const wire = notes(s)
   assert.deepEqual(wire.map(e => e.bytes[0]), [144, 128, 144, 128])
   assert.equal(wire[1].seconds, wire[2].seconds)
@@ -1038,7 +1006,7 @@ test('a parallel send cannot close a channel feedback loop in either edit order'
   assert.throws(() => score.setTrack(3, { channel: 2 }), /cycle/i)
   assert.deepEqual(score.layerChannels(3), [4])
   assert.equal(score.track(3).channel, 3)
-  score.undoRouting()
+  score.setRouting(3, {})
   assert.deepEqual(score.routing(3), {})
 })
 
@@ -1076,43 +1044,6 @@ test('stop, disarm and removal release only sustain pedals held by this queue', 
     }
     assert.deepEqual(port.sent.map(e => e.bytes), [[176, 64, 0]], action)
   }
-})
-
-test('one pass prints all armed inputs atomically and an undo returns the whole group', () => {
-  const s = new StepSequence()
-  s.setStep(1, 1, { velocity: 90, note: 61 })
-  s.setRouting(5, listen(1, 'pre', 'off', true))
-  s.setRouting(7, listen(2, 'channel', 'off', true))
-  const before = s.version
-  assert.deepEqual(s.armedInputs, [5, 7])
-  assert.throws(() => s.printArmedInputs(), /Track 7/)
-  assert.equal(s.version, before)
-  assert.ok(!s.routing(5).take)
-  s.setStep(2, 3, { velocity: 72, note: 70 })
-  const original = s.messages()
-  s.printArmedInputs()
-  assert.equal(s.routing(5).take.notes[0].note, 61)
-  assert.equal(s.routing(7).take.notes[0].note, 70)
-  assert.deepEqual(s.messages(), original)
-  assert.throws(() => s.printArmedInputs(), /has a take/)
-  s.undoRouting()
-  assert.ok(!s.routing(5).take && !s.routing(7).take)
-  assert.deepEqual(s.armedInputs, [5, 7])
-})
-
-test('undo of a primary move restores a deduplicated layer and preserves later mix edits', () => {
-  const s = new StepSequence()
-  s.setLayers(1, [2, 4])
-  s.setTrack(1, { channel: 4 })
-  assert.deepEqual(s.layerChannels(1), [2])
-  s.setTrack(1, { mute: true })
-  s.undoRouting()
-  assert.equal(s.track(1).channel, 1)
-  assert.deepEqual(s.layerChannels(1), [2, 4])
-  assert.equal(s.track(1).mute, true)
-  s.setLayers(1, [])
-  s.undoRouting()
-  assert.deepEqual(s.layerChannels(1), [2, 4])
 })
 
 // Resolve only public Studio exports even when the example hasn't installed Studio yet.
@@ -1195,31 +1126,24 @@ test('WaterfallMusic starts empty and MIDI instruments feed only the chosen audi
     assert.deepEqual(project.routedStrips(),[])
     assert.equal(project.receiver.channel,3)
     assert.equal(project.sampler.routing.channel,3)
-    project.undoInput()
+    project.routeAudio(3,'Drone')
     assert.equal(project.audioTo(3),'Drone')
-    assert.equal(project.canUndoInput,false)
     project.listenTo('Birds','Drone','pre')
     assert.equal(project.canRouteStrip('Birds','Drone'),false)
     assert.equal(project.canRouteStrip('Drone','Birds'),false)
     assert.deepEqual(project.audioInputs().get('Birds'),['Audio 06 · Pre FX'])
     assert.throws(()=>project.routeStrip('Birds','Drone'),/cycle/)
     assert.throws(()=>project.listenTo('Drone','Birds'),/cycle/)
-    project.undoSubmix()
+    project.listenTo('Birds')
     assert.deepEqual(project.stripFeeds,{})
-    for (const [monitor,armed,active] of [
-      ['off',true,false],['off',false,false],['auto',false,false],
-      ['auto',true,true],['in',false,true],['in',true,true],
-    ]) {
-      project.listenTo('Birds','Drone','post',monitor,armed)
-      assert.equal(!!project.activeStripFeeds().Birds,active)
-      assert.throws(()=>project.routeStrip('Birds','Drone'),/cycle/)
-      project.listenTo('Birds','Drone','mixer')
-      assert.deepEqual(project.stripFeeds.Birds,{bus:'Drone',stage:'mixer',monitor,armed})
-      assert.ok(Object.isFrozen(project.stripFeeds.Birds))
-    }
+    project.listenTo('Birds','Drone','post')
+    assert.throws(()=>project.routeStrip('Birds','Drone'),/cycle/)
+    project.listenTo('Birds','Drone','mixer')
+    assert.deepEqual(project.stripFeeds.Birds,{bus:'Drone',stage:'mixer'})
+    assert.ok(Object.isFrozen(project.stripFeeds.Birds))
     const stored=project.stripFeeds
     for(const bad of [{monitor:'other'},{armed:1},{midi:true},{stage:'channel'},{bus:'Birds'}]){
-      assert.throws(()=>project.replaceSubmix({},false,project.sendModes,{Birds:{...stored.Birds,...bad}}))
+      assert.throws(()=>project.replaceSubmix({},project.sendModes,{Birds:{...stored.Birds,...bad}}))
       assert.deepEqual(project.stripFeeds,stored)
     }
     project.listenTo('Birds')
@@ -1242,7 +1166,7 @@ test('WaterfallMusic starts empty and MIDI instruments feed only the chosen audi
     project.routeClip(0,'Drums')
     project.routeClip(0,'off')
     assert.equal(project.clipTo(0),'off')
-    project.undoInput()
+    project.routeClip(0,'Drums')
     assert.equal(project.clipTo(0),'Drums')
     assert.throws(()=>project.routeClip(1,'unknown'))
     assert.equal(project.audioInputs().size,0,'A recording output alone is not an input')
@@ -1252,7 +1176,7 @@ test('WaterfallMusic starts empty and MIDI instruments feed only the chosen audi
       assert.deepEqual(project.routedStrips(),['Drums'])
       project.routeClip(0,'off')
       assert.deepEqual(project.routedStrips(),[],'No Output must not appear as a receiver')
-      project.undoInput()
+      project.routeClip(0,'Drums')
       assert.deepEqual(project.audioInputs().get('Drums'),['Clip 1'])
     } finally {
       project.clips.clipBuffer = clipBuffer
@@ -1321,7 +1245,7 @@ test('MIDI To feeds post-device notes into the next channel before its FX and pr
   s.setChannel(1,{mute:false})
   s.setRouting(1,{})
   assert.deepEqual(keys(3),[37])
-  s.undoRouting()
+  s.setRouting(1,{to:2})
   assert.deepEqual(keys(3),[56,37])
 })
 
@@ -1331,14 +1255,14 @@ test('MIDI From follows the receiving channel and reads both sides of the source
   s.setTrack(2,{channel:4})
   s.editChain(1,{add:'pitch'})
   s.editChain(1,{set:{semitones:5}})
-  const tap = stage => s.setRouting(2,{feed:{source:1,stage,monitor:'in',armed:false,onStrip:true}})
+  const tap = stage => s.setRouting(2,{feed:{source:1,stage,onStrip:true}})
   tap('channel-pre')
   assert.deepEqual(s.tap(2,'channel').map(hit=>hit.note),[60])
   assert.deepEqual(s.tap(4,'channel'),[])
   tap('channel')
   assert.deepEqual(s.tap(2,'channel').map(hit=>hit.note),[65])
   assert.deepEqual(s.tap(1,'channel').map(hit=>hit.note),[65])
-  assert.throws(()=>s.setRouting(1,{feed:{source:2,stage:'channel-pre',monitor:'off',armed:false,onStrip:true}}), /cycle/)
+  assert.throws(()=>s.setRouting(1,{feed:{source:2,stage:'channel-pre',onStrip:true}}), /cycle/)
   assert.deepEqual(s.routing(1),{})
 })
 
@@ -1352,7 +1276,7 @@ test('reject cyclic, malformed and out-of-range channel outputs before publishin
     assert.throws(()=>s.setRouting(16,{to}))
     assert.deepEqual(s.routing(16),{})
   }
-  assert.throws(()=>s.setRouting(1,{to:2,...listen(16,'channel','off')}),/cycle/)
+  assert.throws(()=>s.setRouting(1,{to:2,...listen(16,'channel')}),/cycle/)
   assert.deepEqual(s.messages(),initial)
 })
 
@@ -1372,23 +1296,7 @@ test('all 240 MIDI channel pairs transmit once, preserve the source tap and reje
   }
 })
 
-test('an armed copy records the chosen source, independently of direct sends and output mute',()=>{
-  const s=new StepSequence()
-  s.setStep(1,1,{note:61,velocity:74})
-  s.setStep(2,1,{note:72,velocity:94})
-  s.setRouting(1,{to:3})
-  s.setRouting(3,{feed:{source:2,stage:'channel',monitor:'off',armed:true,onStrip:true}})
-  assert.deepEqual(s.tap(3,'channel').map(hit=>hit.note),[61])
-  s.setChannel(3,{mute:true})
-  s.printTrack(3,'input')
-  assert.deepEqual(s.routing(3).take.notes.map(hit=>hit.note),[72])
-  assert.deepEqual(s.tap(3,'channel'),[])
-  s.setChannel(3,{mute:false})
-  s.activateTake(3,true)
-  assert.deepEqual(s.tap(3,'channel').map(hit=>hit.note).sort(),[61,72])
-})
-
-const stripInput=(source,monitor='in',stage='channel')=>({source,stage,monitor,armed:true,onStrip:true})
+const stripInput=(source,stage='channel')=>({source,stage,onStrip:true})
 const deliveredKeys=(s,ch)=>s.messages().filter(e=>e.bytes[0]===143+ch).map(e=>e.bytes[1]).sort((a,b)=>a-b)
 
 test('a soloed MIDI sender keeps only its routed notes through a submix and an instrument',()=>{
@@ -1438,7 +1346,7 @@ test('a soloed instrument pulls its monitored Post FX source without unmuting it
   assert.deepEqual(deliveredKeys(s,1),[])
   s.setChannel(1,{mute:true})
   assert.deepEqual(deliveredKeys(s,2),[])
-  s.setRouting(2,{feed:stripInput(1,'in','channel-pre')})
+  s.setRouting(2,{feed:stripInput(1,'channel-pre')})
   assert.deepEqual(deliveredKeys(s,2),[56])
 })
 
@@ -1448,8 +1356,8 @@ test('matching MIDI To and monitored Post FX From deliver one attack and release
   s.setStep(3,1,{note:62,velocity:88,gate:90})
   s.setRouting(1,{to:2})
   s.setRouting(3,{to:2})
-  for(const monitor of ['in','auto','off']){
-    s.setRouting(2,{feed:stripInput(1,monitor)})
+  for(const route of [{feed:stripInput(1)},{}]){
+    s.setRouting(2,route)
     const wire=notes(s).filter(e=>(e.bytes[0]&15)===1)
     assert.deepEqual(deliveredKeys(s,2),[62,62])
     assert.equal(wire.length,4)
@@ -1465,26 +1373,19 @@ test('matching MIDI To and monitored Post FX From deliver one attack and release
   s.setTrack(2,{transpose:0})
   s.editChain(1,{add:'pitch'})
   s.editChain(1,{set:{semitones:7}})
-  s.setRouting(2,{feed:stripInput(1,'in','channel-pre')})
+  s.setRouting(2,{feed:stripInput(1,'channel-pre')})
   assert.deepEqual(deliveredKeys(s,2),[62,62,69])
 })
 
-test('Monitor In temporarily overrides a printed take and runs live input through the track effects',()=>{
+test('the notes of a track play in place of any input, and removing them brings it back',()=>{
   const s=new StepSequence()
   s.setStep(1,1,{note:60,velocity:95,gate:80})
-  s.setRouting(2,{feed:stripInput(1,'off')})
-  s.printTrack(2,'input')
-  s.activateTake(2,true)
-  const take=s.routing(2).take
-  s.setTrack(2,{transpose:2})
-  s.setEffects(2,{gateScale:50})
-  s.setStep(1,1,{note:65})
-  for(const monitor of ['off','in','auto','in','off']){
-    s.setRouting(2,{...s.routing(2),feed:stripInput(1,monitor)})
-    assert.deepEqual(deliveredKeys(s,2),monitor==='in'?[67]:[60])
-    assert.equal(s.tap(2,'post')[0].end,monitor === 'in' ? .05 : .1)
-    assert.deepEqual(s.routing(2).take,take)
-  }
+  s.setRouting(2,{feed:stripInput(1)})
+  assert.deepEqual(deliveredKeys(s,2),[60])
+  s.setNotes(2,{length:16,notes:[{at:0,length:1,note:72,velocity:90}]})
+  assert.deepEqual(deliveredKeys(s,2),[72])
+  s.setNotes(2,undefined)
+  assert.deepEqual(deliveredKeys(s,2),[60])
 })
 
 // Play the real transport on a hand-turned clock. Sources follow the Web Audio
@@ -1520,18 +1421,26 @@ async function studio(t){
     const synth=project.receiver.render.bind(project.receiver)
     project.receiver.render=(...args)=>Object.assign(synth(...args),{synth:true})
     const audio={context,resume:async()=>{},input:id=>strips[id]}
-    Object.defineProperty(project,'audio',{value:new Proxy(audio,{get:(a,key)=>key in a||key==='lost'?a[key]:()=>{}})})
+    // This desk has no mixer, so the sidechain finds no mix to listen to.
+    const missing=['lost','keyTap']
+    Object.defineProperty(project,'audio',{value:new Proxy(audio,{get:(a,key)=>key in a||missing.includes(key)?a[key]:()=>{}})})
     const transport=new sdk.MusicTransport(project)
     transport.loop=loop
     edit(project.sequence)
     return {
       project,transport,context,
+      // The transport reports a failed start and never throws it.
+      async play(){
+        await transport.play()
+        assert.equal(transport.error,'')
+        assert.ok(transport.playing)
+      },
       // Run the edit timer at a chosen moment of the song.
       at(seconds){context.currentTime=transport.start+seconds;for(const f of timers.splice(0))f()},
-      hear(seconds){
+      hear(seconds,side=0){
         const out=new Float64Array(seconds*rate)
         for(const s of context.sources)if(!s.buffer.synth){
-          const data=s.buffer.getChannelData(0), end=Math.min(data.length,s.loopEnd*rate)
+          const data=s.buffer.getChannelData(side), end=Math.min(data.length,s.loopEnd*rate)
           let i=Math.round(s.offset*rate)
           const stop=Math.min(out.length,Math.round((s.end-transport.start)*rate))
           for(let n=Math.round((s.when-transport.start)*rate);n<stop;n++){
@@ -1546,12 +1455,15 @@ async function studio(t){
   return {sdk,open,rate}
 }
 const furthest=(a,b)=>a.reduce((most,v,i)=>Math.max(most,Math.abs(v-b[i])),0)
-// The step into sample i is no larger than the ones on either side of it.
-function smooth(a,i,label){
-  const step=n=>Math.abs(a[n]-a[n-1])
-  let most=0
-  for(let n=i-480;n<=i+480;n++)if(n!==i)most=Math.max(most,step(n))
-  assert.ok(step(i)<=most*1.01,label+' steps by '+step(i)+' beside '+most)
+const loudest=a=>a.reduce((most,v)=>Math.max(most,Math.abs(v)),0)
+// A carried tail changes the next pass. Compare the central 17 steps
+// against the surrounding 10 ms, keeping the join out of its reference.
+// Silence is smooth too, so both passes have to sound.
+function smooth(a,i,label,pass=96000){
+  for(const lap of [a.subarray(i-pass,i),a.subarray(i,i+pass)])assert.ok(loudest(lap)>.001,label+' has a silent pass')
+  const near=maxStep(a,i-8,i+9)
+  const normal=Math.max(maxStep(a,i-480,i-8),maxStep(a,i+9,i+481))
+  assert.ok(near<=normal*1.01,label+' steps by '+near+' beside '+normal)
 }
 
 test('the first pass opens clean and every later pass carries the tail of the one before',async t=>{
@@ -1568,38 +1480,41 @@ test('the first pass opens clean and every later pass carries the tail of the on
     for(const {name,patch} of device.presets){
       const label=id+' '+name
       const play=s=>{
-        s.setStep(1,14,{note:64,velocity:96,gate:100})
-        s.setStep(1,16,{note:57,velocity:112,gate:100})
+        // The pad instrument listens only to its sixteen assigned notes.
+        s.setStep(1,14,{note:id==='legowelt'?41:64,velocity:96,gate:100})
+        s.setStep(1,16,{note:id==='legowelt'?51:57,velocity:112,gate:100})
         s.editChain(1,{add:id})
         s.editChain(1,{configure:id,patch:{...sdk.defaultsFor(device),...patch}})
       }
       const once=open(play,false)
-      await once.transport.play()
+      await once.play()
       assert.ok(once.context.sources.every(s=>!s.loopStart),label+' has one kind of pass without a loop')
-      const single=once.hear(2).subarray(0,early)
       const loop=open(play)
-      await loop.transport.play()
-      const heard=loop.hear(6)
-      const lap=n=>heard.subarray(n*pass,(n+1)*pass)
-      assert.equal(furthest(lap(0).subarray(0,early),single),0,label+' opens clean')
-      assert.equal(furthest(lap(1),lap(2)),0,label+' settles')
-      for(const n of [1,2])smooth(heard,n*pass,label+' join '+n)
-      const tail=furthest(lap(1).subarray(0,early),single)
-      if(tail>most)[most,edit,song]=[tail,play,heard]
+      await loop.play()
+      for(const side of [1,0]){
+        const single=once.hear(2,side).subarray(0,early)
+        const heard=loop.hear(6,side)
+        const lap=n=>heard.subarray(n*pass,(n+1)*pass)
+        assert.equal(furthest(lap(0).subarray(0,early),single),0,label+' opens clean')
+        assert.equal(furthest(lap(1),lap(2)),0,label+' settles')
+        for(const n of [1,2])smooth(heard,n*pass,label+' side '+side+' join '+n)
+        const tail=furthest(lap(1).subarray(0,early),single)
+        if(!side&&tail>most)[most,edit,song]=[tail,play,heard]
+      }
     }
     assert.ok(most>.01,id+' rings on')
 
     const cued=open(edit)
     cued.transport.seek(1.25)
-    await cued.transport.play()
+    await cued.play()
     assert.equal(furthest(cued.hear(4),song.subarray(1.25*rate)),0,id+' joins at the first downbeat after a seek')
     for(const seconds of [1.5,2,3.5]){
       const edited=open(edit)
-      await edited.transport.play()
-      // An unrelated track changes, so the sound must carry on as it was.
+      await edited.play()
+      // An unrelated track changes, so the same sources play on.
       edited.project.sequence.setTrack(9,{transpose:1})
       edited.at(seconds)
-      assert.equal(edited.context.sources.length,4)
+      assert.equal(edited.context.sources.length,2)
       assert.equal(furthest(edited.hear(6),song),0,id+' survives an edit at '+seconds+' s')
     }
   }
@@ -1613,33 +1528,224 @@ test('an effect that restarts on each pass leaves no step under a ringing note',
     seen.push(left.length)
     for(const a of [left,right]){let y=0;for(let i=0;i<a.length;i++)a[i]=y+=.02*(a[i]-y)}
   }})
-  const {transport,hear}=open(s=>{
+  const {play,hear,context}=open(s=>{
     s.setStep(1,16,{note:57,velocity:112,gate:100})
     s.editChain(1,{add:id})
     s.editChain(1,{add:'lag'})
   })
-  await transport.play()
+  await play()
   // The independent WF-33 strip receives its own effect pass.
   assert.deepEqual(seen,[2*rate,2*rate,2*rate])
-  const song=hear(6)
-  for(const n of [1,2])smooth(song,n*2*rate,'join '+n)
+  const ringing=context.sources.find(s=>s.loopStart)
+  for(const side of [0,1]){
+    assert.ok(loudest(ringing.buffer.getChannelData(side))>.01,'The note sounds beside the WF-33')
+    const song=hear(6,side)
+    for(const n of [1,2])smooth(song,n*2*rate,'side '+side+' join '+n)
+  }
 })
 
-test('a soloed receiver prints its monitored source while the sender remains inaudible', () => {
+// Without a loop the pass ends untouched, so it shows what the seam changed.
+async function besideOnePass({open,rate},edit,label){
+  const pass=2*rate
+  const once=open(edit,false),loop=open(edit)
+  await once.play()
+  await loop.play()
+  return [0,1].map(side=>{
+    const single=once.hear(2,side),heard=loop.hear(6,side)
+    for(const n of [1,2])checkSeam(heard,n*pass,single,label+' side '+side+' join '+n)
+    const lap=heard.subarray(pass,2*pass)
+    // A fade may only reduce the gain in the 8 ms on each side.
+    assert.ok(lap.every((v,i)=>Math.abs(v)<=Math.abs(single[i])),label+' gets louder')
+    assert.equal(furthest(lap.subarray(384,-384),single.subarray(384,-384)),0,label+' changes away from the seam')
+    return {single,lap}
+  })
+}
+
+test('an instrument that stops at the loop fades out instead of clicking into the repeat',async t=>{
+  const desk=await studio(t)
+  const loud=[]
+  let faded=0
+  for(const id of ['breakdeck','stonejar']){
+    const device=desk.sdk.deviceBank.get(id)
+    assert.ok(!device.rings)
+    for(const {name,patch} of device.presets){
+      const label=id+' '+name
+      const sides=await besideOnePass(desk,s=>{
+        s.setStep(1,1,{note:45,velocity:110,gate:100,time:16})
+        s.editChain(1,{add:id})
+        s.editChain(1,{configure:id,patch})
+      },label)
+      for(const {single,lap} of sides){
+        if(Math.abs(single.at(-1))>.01){
+          faded++
+          assert.ok(Math.abs(lap.at(-1)-lap[0])<1e-4,label+' comes down to the first sample')
+        }
+        if(lap[0]!==single[0])loud.push(name)
+        assert.equal(loudest(lap.subarray(0,240)),loudest(single.subarray(0,240)),label+' keeps its attack')
+      }
+    }
+  }
+  assert.ok(faded>4,'Held notes reach the loop')
+  assert.deepEqual([...new Set(loud)],['Kiln dust'],'Only this one starts at full height')
+})
+
+// An effect that keeps the last 8 ms it heard and plays everything at half level.
+function half(t,sdk,id='half'){
+  const heard=[]
+  sdk.deviceBank.set(id,{id,title:'Half',kind:'effect',dials:[],presets:[],render(_,{left,right}){
+    heard.push(left.slice(-384))
+    for(const a of [left,right])for(let i=0;i<a.length;i++)a[i]*=.5
+  }})
+  t.after(()=>sdk.deviceBank.delete(id))
+  return heard
+}
+
+test('an effect hears a note to the end of the loop and fades it once',async t=>{
+  const desk=await studio(t)
+  const heard=half(t,desk.sdk)
+  // A held sine that stops mid-wave after the last sixteenth.
+  desk.sdk.deviceBank.set('held',{id:'held',title:'Held',kind:'instrument',dials:[],presets:[],render(_,{left,right,rate}){
+    for(let i=0;i<left.length;i++)left[i]=right[i]=.5*Math.sin(2*Math.PI*110.2*i/rate)
+  }})
+  t.after(()=>desk.sdk.deviceBank.delete('held'))
+  const sides=await besideOnePass({...desk,open(edit,loop){
+    const player=desk.open(edit,loop)
+    player.project.receive('Wf33',0)
+    return player
+  }},s=>{
+    s.setStep(1,1,{note:45,velocity:110,gate:100,time:16})
+    for(const add of ['held','half'])s.editChain(1,{add})
+  },'Held sine')
+  const [once,looped]=heard
+  assert.equal(heard.length,2)
+  assert.ok(Math.abs(once.at(-1))>.05,'The note is cut mid-wave')
+  assert.deepEqual(looped,once)
+  for(const {single,lap} of sides){
+    assert.ok(Math.abs(single.at(-1))>.02)
+    assert.ok(Math.abs(lap.at(-1)-lap[0])<1e-4)
+  }
+})
+
+// The sampler plays two seconds on pad 1 at the original pitch.
+function withPad(desk,wave){
+  const buffer=new globalThis.AudioBuffer({length:2*desk.rate,numberOfChannels:2})
+  Object.assign(buffer,{sampleRate:desk.rate,numberOfChannels:2})
+  for(const data of buffer.data)for(let i=0;i<data.length;i++)data[i]=wave(i/desk.rate)
+  return {...desk,open(...args){
+    const player=desk.open(...args)
+    player.project.receive('Wf33',0)
+    player.project.sampler.loadBuffer(1,buffer)
+    player.project.sampler.route({channel:1,keyPad:1})
+    player.project.routeAudio(1,'source')
+    return player
+  }}
+}
+const heldPad=edits=>s=>{
+  s.setStep(1,1,{note:60,velocity:127,gate:100,time:16})
+  for(const edit of edits)s.editChain(1,edit)
+}
+const padTone=(hz,phase=Math.PI/2)=>t=>.5*Math.sin(2*Math.PI*hz*t+phase)
+const maxStep=(a,from,to)=>{
+  let most=0
+  for(let i=from;i<to;i++)most=Math.max(most,Math.abs(a[i]-a[i-1]))
+  return most
+}
+
+// Measure both 8 ms fades against 10 ms at either end of the unmodified wave.
+// Including the second step catches a jump shared across a couple of samples.
+function checkSeam(heard,at,single,label){
+  assert.ok(loudest(single)>.001,label+' is silent')
+  const normal=Math.max(maxStep(single,1,480),maxStep(single,single.length-480,single.length))
+  const peak=maxStep(heard,at-480,at+480)
+  assert.ok(peak<=normal*4/3,label+' steps by '+peak+' beside '+normal)
+}
+
+for(const [route,edits] of [
+  ['dry',[]],
+  ['bypassed',[{add:'half'},{bypass:'half',off:true}]],
+  ['beside an instrument',[{add:'silent'}]],
+  ['through an effect',[{add:'half'}]],
+])test('Sampler loop '+route+' keeps whole waves and joins a cut wave smoothly',async t=>{
+  const desk=await studio(t)
+  half(t,desk.sdk)
+  desk.sdk.deviceBank.set('silent',{id:'silent',kind:'instrument',dials:[],presets:[],render(){}})
+  t.after(()=>desk.sdk.deviceBank.delete('silent'))
+  // 220 whole waves at 110 Hz. Also cut waves on either side of zero.
+  for(const [pitch,phase] of [[110,Math.PI/2],[110,0],[110.2,Math.PI/2],[110.2,0],[110.2,-Math.PI/2],[110.09,Math.PI/2]]){
+    const {open,rate}=withPad(desk,padTone(pitch,phase))
+    const once=open(heldPad(edits),false),loop=open(heldPad(edits))
+    await once.play()
+    await loop.play()
+    for(const side of [0,1]){
+      const label=[route,pitch,phase,side].join(' ')
+      const single=once.hear(2,side),heard=loop.hear(6,side)
+      assert.ok(loudest(single)>.1,label+' plays')
+      for(const n of [1,2])checkSeam(heard,n*2*rate,single,label)
+      const lap=heard.subarray(2*rate,4*rate)
+      assert.equal(furthest(lap,single)===0,pitch===110,label)
+      assert.equal(furthest(lap.subarray(384,-384),single.subarray(384,-384)),0,label)
+      assert.ok(lap.every((v,i)=>Math.abs(v)<=Math.abs(single[i])),label+' gets louder')
+      for(const edge of [lap.subarray(-384,-192),lap.subarray(192,384)])
+        assert.ok(loudest(edge)>.5*loudest(single),label+' loses its attack or release')
+    }
+  }
+})
+
+test('a Sampler attack with a silent tail stays intact',async t=>{
+  const desk=await studio(t)
+  half(t,desk.sdk)
+  const drum=padTone(50)
+  const {open}=withPad(desk,at=>at<1.5?drum(at)*Math.exp(-8*at):0)
+  for(const edits of [[],[{add:'half'}]]){
+    const once=open(heldPad(edits),false),loop=open(heldPad(edits))
+    await once.play()
+    await loop.play()
+    const single=once.hear(2)
+    assert.ok(single[0]>.1)
+    assert.equal(furthest(loop.hear(4).subarray(single.length),single),0)
+  }
+})
+
+for(const receiver of ['Sampler','WF-33'])test('Glassfin leaves the '+receiver+' reverse splice on its own bus unchanged',async t=>{
+  const desk=await studio(t)
+  const {open}=receiver==='Sampler'?withPad(desk,padTone(110+1/7,0)):desk
+  const reverse={cellA:0,cellB:0,cellC:0,cellD:1,hold:4,window:4,direction:1,speed:100,
+    capture:0,lookback:0,returnLevel:0,seam:0,grain:0,mix:100,laneAAmount:0,laneBAmount:0}
+  const play=async before=>{
+    const player=open(heldPad([...before,{add:'slipgate'},{configure:'slipgate',patch:{mix:0}},
+      {add:'turnstile'},{configure:'turnstile',patch:reverse}]))
+    player.project.sequence.setChannel(1,{volume:127})
+    player.project.routeAudio(1,'source')
+    await player.play()
+    // Only Glassfin starts with a separate opening pass.
+    const parts=player.context.sources.filter(s=>!s.loopStart)
+    assert.equal(parts.length,1)
+    return parts[0].buffer.data
+  }
+  const plain=await play([]),beside=await play([{add:'glassfin'}])
+  for(const side of [0,1]){
+    // Step 13 reads the last samples of the original receiver signal.
+    assert.ok(loudest(plain[side])>.01)
+    if(receiver==='Sampler')assert.ok(plain[side][72000]>.48)
+    assert.equal(beside[side][72000],plain[side][72000])
+    assert.equal(furthest(beside[side],plain[side]),0)
+  }
+})
+
+test('a soloed receiver plays its monitored source while the sender remains inaudible', () => {
   const s = new StepSequence()
   s.setStep(1, 1, { note: 58, velocity: 90 })
   s.setRouting(2, { feed: stripInput(1) })
   s.setChannel(2, { solo: true })
   assert.deepEqual(deliveredKeys(s, 2), [58])
   assert.deepEqual(deliveredKeys(s, 1), [])
-  s.printTrack(2, 'input')
-  assert.deepEqual(s.routing(2).take.notes.map(hit => hit.note), [58])
+  assert.deepEqual(s.written(2).notes.map(hit => hit.note), [58])
 })
 
 test('a track feed and direct send share one voice until routed to different channels', () => {
   const s = new StepSequence()
   s.setStep(1, 1, { note: 58, velocity: 90 })
-  s.setRouting(2, { feed: { source: 1, stage: 'channel', monitor: 'in', armed: true } })
+  s.setRouting(2, { feed: { source: 1, stage: 'channel' } })
   s.setRouting(1, { to: 2 })
   assert.deepEqual(deliveredKeys(s, 2), [58])
   s.setTrack(2, { channel: 3 })
@@ -1699,7 +1805,7 @@ test('PX playheads follow soloed sends and monitored inputs without playing the 
   assert.deepEqual(enabled(), [3])
   s.setRouting(3, {feed: stripInput(2)})
   assert.deepEqual(enabled(), [1, 2, 3])
-  s.setRouting(3, {feed: stripInput(2, 'off')})
+  s.setRouting(3, {})
   assert.deepEqual(enabled(), [3])
   s.setInstrumentChannels(new Set([3]))
   s.setChannel(3, {solo: false})

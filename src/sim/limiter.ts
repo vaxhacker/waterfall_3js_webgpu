@@ -26,7 +26,7 @@ export function masterLimiter(source: AudioNode, destination: AudioNode) {
   const failure = sceneFailure(ctx)
   let node: AudioWorkletNode | undefined
   let opening: Promise<void> | undefined
-  let frame: LimiterDesign | undefined
+  let frame: (LimiterDesign & { highQualityAudio?: number }) | undefined
   let active = false, closed = false, through = false, release = 0
 
   function detach() {
@@ -71,7 +71,7 @@ export function masterLimiter(source: AudioNode, destination: AudioNode) {
       node = new AudioWorkletNode(ctx, limiterName, {
         numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
         channelCountMode: 'explicit', channelCount: 2,
-        processorOptions: { immediate: ctx.currentTime === 0 },
+        processorOptions: { immediate: ctx.currentTime === 0, highQualityAudio: frame?.highQualityAudio ?? 0 },
       })
       node.onprocessorerror = fail
       node.port.onmessage = (e: MessageEvent<LimiterMeter>) => {
@@ -91,7 +91,7 @@ export function masterLimiter(source: AudioNode, destination: AudioNode) {
       opening = undefined
     }
   }
-  function update(s: LimiterDesign) {
+  function update(s: LimiterDesign & { highQualityAudio?: number }) {
     if (closed) return
     frame = s
     const on = s.audioLimiterBypass < 0.5

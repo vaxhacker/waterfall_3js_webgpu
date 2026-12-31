@@ -344,7 +344,7 @@ test('PAN•FORD keeps the echo of a loop note after one played by hand', t => {
 })
 
 /** A real mixer with its decks. `run` plays a scene and says how many notes began. */
-function desk(t, sample, ceiling) {
+function desk(t, sample, ceiling, patchSources) {
   browser(t, ['cancelAndHoldAtTime'])
   m.timers.clear()
   t.after(() => m.timers.clear())
@@ -365,7 +365,7 @@ function desk(t, sample, ceiling) {
   }
   for (const kind of ['Gain', 'BiquadFilter', 'Oscillator', 'BufferSource', 'ConstantSource', 'StereoPanner', 'Panner', 'WaveShaper', 'Delay', 'Convolver', 'Analyser', 'DynamicsCompressor', 'ChannelSplitter', 'ChannelMerger', 'IIRFilter'])
     ctx[`create${kind}`] = node
-  const mixer = new m.SoundMixer(ctx, sample, undefined, undefined, ceiling)
+  const mixer = new m.SoundMixer(ctx, sample, undefined, undefined, ceiling, undefined, patchSources)
   for (const { gain } of mixer.levels.trims) {
     gain.value = 1
     gain.setValueAtTime = gain.setTargetAtTime = value => { gain.value = value }
@@ -384,12 +384,59 @@ function desk(t, sample, ceiling) {
 }
 const silent = Object.fromEntries(['Synth', 'Grains', 'Drops', 'Beat', 'Euclid'].map(name => [`audio${name}`, 0]))
 
+test('a host processor runs once per strip and the exported tap clock stops before returns and Main', async t => {
+  const { ctx, mixer } = desk(t, undefined, undefined, inputs => inputs)
+  ctx.currentTime = 0
+  ctx.startRendering = () => {}
+  const rate = ctx.sampleRate
+  const opened = [], closed = []
+  t.after(() => {
+    mixer.close()
+    assert.deepEqual(closed.sort(), opened.sort())
+  })
+  const stage = (key, frames) => ({
+    key, index: 0, frames: () => frames,
+    create(output) {
+      const input = ctx.createDelay()
+      input.delayTime.value = frames / rate
+      input.connect(output)
+      opened.push(key)
+      return {
+        input, processing: true, update() {}, silence() {},
+        close() { closed.push(key); input.disconnect() },
+      }
+    },
+  })
+  const hostedChains = {
+    Falls: [stage('strip', 1024)],
+    TapeB: [stage('return', 512)],
+    Master: [stage('sum', 16)],
+  }
+  const scene = {
+    ...m.defaults, ...silent, audioLimiterBypass: 1, audioMixFallsTapeB: 0, hostedChains,
+    effectChains: { Falls: [], TapeA: [], TapeB: [], Master: [] },
+  }
+  mixer.updateScene(scene, 0)
+  await mixer.ready
+  const frames = seconds => Math.round(seconds * rate)
+  assert.deepEqual(opened.sort(), ['return', 'strip', 'sum'])
+  for (const [stage, expected] of [['pre', 0], ['post', 1024], ['mixer', 1024]]) {
+    const tap = mixer.tap('Falls', stage)
+    assert.equal(frames(mixer.tapSeconds('Falls', stage)), expected, stage)
+    tap.close()
+  }
+  const { sources, returns, master } = mixer.timing
+  assert.deepEqual([sources, returns, master].map(frames), [1024, 512, 16])
+  mixer.updateScene(scene, 0)
+  assert.equal(opened.length, 3)
+})
+
 test('the running mixer and its voices cannot read scene controls behind Sens0R', t => {
   const { ctx, mixer } = desk(t)
   t.after(() => mixer.close())
   // Check every setting read, including computed keys and reads in helpers.
   // The legacy Dive filter dials belong to audio. The camera and immersion do not.
-  const musical = new Set(['diveMuffle', 'diveCutoff', 'scriptureWords', 'effectChains', 'vintageEQ', 'vintageFX',
+  const musical = new Set(['diveMuffle', 'diveCutoff', 'scriptureWords', 'avenue', 'effectChains', 'vintageEQ', 'vintageFX',
     'routes', 'chainLanes', 'routeAmounts', 'routeRanges', 'sceneDepth'])
   const violations = new Set()
   const visited = new Set()

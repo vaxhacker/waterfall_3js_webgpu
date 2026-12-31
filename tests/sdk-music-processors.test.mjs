@@ -36,7 +36,7 @@ test('processors imports independently without a desktop, DOM, controller or sce
       .replace('node_modules/@waterfallsim/studio/', '')
     if (file === '<stdin>' || file.startsWith('src/audio/')) continue
     if (/^src\/sim\/(audio-module|audio-nodes|note)\.ts$/.test(file)) continue
-    assert.match(file, /^examples\/mixer\/waterfallmusic\/(processors|midi-effects|(devices|generators|constellation|guitar)\/[a-z0-9-]+)\.ts$/)
+    assert.match(file, /^examples\/mixer\/waterfallmusic\/(processors|midi-effects|choice|(devices|generators|constellation|guitar)\/[a-z0-9-]+)\.ts$/)
     assert.doesNotMatch(file, /\/(audio|controls|face|panel|scheduler)\.ts$/)
   }
   assert.equal(api.deviceBank.get('millwheel').kind, 'generator')
@@ -137,8 +137,7 @@ test('volume, pan and expression stay with the channel strip in every rack devic
     }
   }
   assert.deepEqual([...reserved.keys()].sort(), ['conduit', 'foamcurve', 'tideglass', 'windsock'])
-  // An older song can still hold one of them. It reads as Off, and the raw
-  // processor ignores it too. The strip's own values pass through untouched.
+  // Raw edits map reserved controllers to Off. The processor leaves strip CCs alone.
   for (const [id, dials] of reserved) {
     const d = api.deviceBank.get(id)
     for (const f of dials) for (const value of f.reserved) {

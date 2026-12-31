@@ -17,6 +17,24 @@ test('4× and 8× reject the folded third harmonic at both common sample rates',
   }
 })
 
+test('high quality Economy tape rejects the folded seventh without thinning normal saturation', () => {
+  // 13,020 Hz falls exactly on the 50 ms grid. At 2× its seventh
+  // reflects around 96 kHz to 4,860 Hz. Park the motor for this reading.
+  for (const { name, patch } of m.tapePresets.filter(p => p.patch.Machine)) {
+    const s = { ...m.headDials.defaults, ...patch, Mix: 100, Wow: 0, Flutter: 0 }
+    const loud = frame => run(frame, 13020, db(.9 / Math.SQRT2))
+    const old = loud(s), current = loud({ ...s, highQualityAudio: 1 })
+    assert.deepEqual(loud({ ...s, highQualityAudio: 0 }).l, old.l)
+    if (patch.Machine === 6) assert.deepEqual(current.l, old.l)
+    else assert.ok(old.dbc(4860) + old.gain > -60, name)
+    assert.ok(current.dbc(4860) + current.gain < -75, name)
+    near(current.gain, old.gain, 1)
+    const a = run(s), b = run({ ...s, highQualityAudio: 1 })
+    near(b.gain, a.gain, .02)
+    near(b.dbc(3000), a.dbc(3000), .05)
+  }
+})
+
 test('the tape converter keeps every phase aligned across wraps and clears its complete history', () => {
   for (const factor of [4, 8]) {
     const bank = m.tapeRate(factor), channel = bank.channel()
@@ -42,11 +60,11 @@ test('the tape converter keeps every phase aligned across wraps and clears its c
 })
 
 test('high-rate paths place the impulse at the documented delay and keep the dry blend in phase', () => {
-  for (const [Quality, delay] of [[0,8],[1,33],[2,65]]) for (const Profile of [0,1]) {
+  for (const [Quality, delay, highQualityAudio] of [[0,8,0],[0,12,1],[1,33,1],[2,65,1]]) for (const Profile of [0,1]) {
     const deck = m.tapeKernel(48000, true, 42)
     const x = new Float32Array(2048), y = x.slice(), z = x.slice()
     x[1800] = 1
-    deck.process({ ...flat, Quality, Profile, Mix: 20 },x,x,y,z)
+    deck.process({ ...flat, Quality, Profile, highQualityAudio, Mix: 20 },x,x,y,z)
     y[1800] += 1
     assert.equal(y.indexOf(peak(y)), 1800 + delay + (Profile ? 16 : 0))
     assert.ok(peak(y) > .75)
@@ -197,7 +215,7 @@ test('minified worklet matches offline samples while automating quality and phys
     sampleRate: 48000, AudioWorkletProcessor: class { port = { postMessage() {} } },
     registerProcessor(_,value) { Processor = value },
   })
-  const p = new Processor({ processorOptions: { insert: true, seed: 9, stripSeed: 77, live: false } })
+  const p = new Processor({ processorOptions: { insert: true, seed: 9, stripSeed: 77, live: false, highQualityAudio: 1 } })
   const deck = m.createTapeDeck(48000, { mode: 'insert', seed: 9, stripSeed: 77 })
   const x = Float32Array.from({ length: 128 }, (_,i) => .2 * Math.sin(i * Math.PI / 32))
   const l = x.slice(), r = x.slice(), a = x.slice(), b = x.slice()
@@ -205,6 +223,7 @@ test('minified worklet matches offline samples while automating quality and phys
     const s = { ...reference, Quality, Profile: Quality, Encode: 3, Decode: 6, Hiss: 12, Leak: 3 }
     const params = Object.fromEntries(Processor.parameterDescriptors.map(({ name }) => [name,Float32Array.of(s[name])]))
     const rounded = Object.fromEntries(Object.entries(params).map(([name,v]) => [name,v[0]]))
+    rounded.highQualityAudio = 1
     for (let n = 0; n < 10; n++) {
       assert.equal(p.process([[x]],[[l,r]],params), true)
       deck.process(rounded,x,x,a,b)
@@ -303,5 +322,19 @@ test('fixed-quality hosts allocate one stereo bank and render the same samples a
       assert.deepEqual(a,b)
     }
     assert.equal(stages,16)
+  }
+})
+
+test('returning to analog after DAT leaves the parked magnetic stage silent', () => {
+  const s = { ...flat, ...m.tapePresets.find(p => p.patch.Machine === 4).patch, Wow: 0, Flutter: 0, highQualityAudio: 1 }
+  const deck = m.createTapeDeck(48000)
+  const x = new Float32Array(128), l = x.slice(), r = x.slice()
+  for (let frame = -128; frame < 49152; frame += 128) {
+    s.Machine = frame < 0 || frame >= 48000 ? 4 : 6
+    x.fill(0)
+    // Last frame of the 8 ms analog fade into DAT.
+    if (frame === 256) x[127] = .9
+    deck.process(s, x, x, l, r)
+    if (frame >= 48000) assert.ok(peak(l) < 1e-7 && peak(r) < 1e-7)
   }
 })

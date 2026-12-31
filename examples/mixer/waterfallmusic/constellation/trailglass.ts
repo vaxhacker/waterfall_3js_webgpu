@@ -1,5 +1,5 @@
 import { fourier, separate } from '@waterfallsim/sdk/audio/fourier'
-import { preparedSample, sampleDial, samplePitch } from '@waterfallmusic/sdk/constellation/legowelt'
+import { held, preparedSample, sampleDial, samplePitch } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 export type Point = { x: number; y: number }
@@ -275,14 +275,24 @@ export function vocode(signal: Float32Array, out: Float32Array, scan: Scan, pitc
         d = pair[j + 3]!
       // Rotate the current spectrum by the phase difference between the previous
       // synthesis frame and the local predecessor. Unit magnitude keeps the new envelope.
-      const x = real[k]! * c + imag[k]! * d,
-        y = imag[k]! * c - real[k]! * d
+      let x = real[k]! * c + imag[k]! * d
+      let y = imag[k]! * c - real[k]! * d
+      // Neighbouring bins of a moving partial share its phase correction.
+      for (let i = Math.max(1, k - 1); i <= Math.min(half - 1, k + 1); i++) {
+        if (i === k) continue
+        const u = pair[i * 4 + 2]!,
+          v = pair[i * 4 + 3]!
+        x += real[i]! * u + imag[i]! * v
+        y += imag[i]! * u - real[i]! * v
+      }
       const m = Math.sqrt(x * x + y * y)
-      real[k] = m > 1e-10 ? (a * x - b * y) / m : a
-      imag[k] = m > 1e-10 ? (a * y + b * x) / m : b
-      re[k] = re[size - k] = real[k]!
-      im[k] = -imag[k]!
-      im[size - k] = imag[k]!
+      re[k] = re[size - k] = m > 1e-10 ? (a * x - b * y) / m : a
+      im[size - k] = m > 1e-10 ? (a * y + b * x) / m : b
+      im[k] = -im[size - k]!
+    }
+    for (let k = 1; k < half; k++) {
+      real[k] = re[k]!
+      imag[k] = im[size - k]!
     }
     // Inverse via conjugation. Four overlapping squared Hann windows sum to 3/2.
     transform(re, im)
@@ -292,17 +302,27 @@ export function vocode(signal: Float32Array, out: Float32Array, scan: Scan, pitc
 }
 
 function makeReader(ctx: BaseAudioContext) {
-  // Retain at most a forward and a reverse pass per path. Edits invalidate by value,
+  // Retain at most a forward and a reverse pass per path and pitch. Edits invalidate by value,
   // so unrelated controls, focus changes and transport redraws need no new audio.
-  const cache = new Map<number, { key: string; buffer: AudioBuffer }>()
-  function read(p: Patch, n: number, points: Point[], motion: Launch, seconds: number, root: number) {
+  const cache = new Map<string, { key: string; buffer: AudioBuffer }>()
+  // Eight paths in both directions, and as many more for a melody. A pass is a few seconds long.
+  const most = 32
+  function read(
+    p: Patch,
+    n: number,
+    points: Point[],
+    motion: Launch,
+    seconds: number,
+    root: number,
+    by: number,
+  ) {
     const { rate, signal, root: recorded } = preparedSample(p.sourceCard!)
     const length = Math.max(1, Math.round(seconds * rate))
-    const shift = p.transpose! + p['pitch' + n]! + p['fine' + n]! / 100
+    const shift = p.transpose! + p['pitch' + n]! + p['fine' + n]! / 100 + by
     const pitch = clamp(samplePitch(recorded, root) * 2 ** (shift / 12), 1 / 8, 8)
     const mode = p['mode' + n]!,
       width = p['grain' + n]!
-    const slot = 2 * n + Number(motion.reverse)
+    const slot = [n, motion.reverse, by].join('/')
     const key = [
       p.sourceCard,
       length,
@@ -320,7 +340,9 @@ function makeReader(ctx: BaseAudioContext) {
     const scan = (t: number) => location(points, motion, t).x
     if (mode) vocode(signal, out, scan, pitch)
     else grains(signal, out, scan, pitch, (width * rate) / 1000)
+    cache.delete(slot)
     cache.set(slot, { key, buffer })
+    if (cache.size > most) cache.delete(cache.keys().next().value!)
     return buffer
   }
   return { read, clear: () => cache.clear() }
@@ -344,7 +366,8 @@ export function createTrailGlass(ctx: BaseAudioContext, output: AudioNode) {
     tempo = 120
   let card: number | undefined, last: Patch | undefined
 
-  function play(p: Patch, n: number, f: Frame, ordinal: number, velocity: number, keyed: boolean) {
+  /** `by` semitones away from the pitch of the path. */
+  function play(p: Patch, n: number, f: Frame, ordinal: number, velocity: number, keyed: boolean, by = 0) {
     if (closed || !audible(p, n) || velocity <= 0) return
     const points = readTrail(p, n)
     const motion = launch(p, n, ordinal)
@@ -355,7 +378,7 @@ export function createTrailGlass(ctx: BaseAudioContext, output: AudioNode) {
     const limit = p['limit' + n]!
     for (let i = 0; i <= current.length - limit; i++) current[i]!.retire(time)
     const src = ctx.createBufferSource()
-    src.buffer = reader.read(p, n, points, motion, duration, f.root)
+    src.buffer = reader.read(p, n, points, motion, duration, f.root, by)
     const low = ctx.createBiquadFilter(),
       high = ctx.createBiquadFilter()
     low.type = 'highpass'
@@ -421,10 +444,14 @@ export function createTrailGlass(ctx: BaseAudioContext, output: AudioNode) {
    * The standard rack also drives the same entry point from the key on the panel. */
   function noteOn(p: Patch, key: number, velocity: number, f: Frame) {
     if (closed || !Number.isInteger(key) || !Number.isFinite(velocity) || velocity <= 0) return
-    for (const n of trails) {
-      if (p['key' + n] !== key || !audible(p, n)) continue
+    const heard = trails.filter(n => audible(p, n))
+    let struck = heard.filter(n => p['key' + n] === key)
+    // A key without a path of its own plays the first path at the pitch of that key, so that a
+    // melody sounds.
+    if (!struck.length) struck = heard.slice(0, 1)
+    for (const n of struck) {
       const index = strikes[n - 1]!
-      play(p, n, f, index, velocity, true)
+      play(p, n, f, index, velocity, true, key - p['key' + n]!)
       strikes[n - 1] = index + 1
     }
   }
@@ -482,7 +509,7 @@ export const device: Module = {
     {
       name: 'Foxfire',
       patch: {
-        sourceCard: 2,
+        sourceCard: held(2),
         ...writeTrail(1, shape(3)),
         ...rename(1, 'Lantern'),
         mode1: 1,
@@ -506,7 +533,7 @@ export const device: Module = {
     {
       name: 'Moraine',
       patch: {
-        sourceCard: 4,
+        sourceCard: held(4),
         ...writeTrail(1, shape(1)),
         ...rename(1, 'Drift'),
         mode1: 0,
@@ -530,7 +557,7 @@ export const device: Module = {
     {
       name: 'Star chart',
       patch: {
-        sourceCard: 1,
+        sourceCard: held(1),
         duration1: 4,
         every1: 3,
         grain1: 42,

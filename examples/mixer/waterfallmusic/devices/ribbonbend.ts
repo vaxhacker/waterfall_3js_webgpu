@@ -88,7 +88,7 @@ function touch(p: Patch, h: Touch, tempo: number): Touch {
     if (!p[a + 'On']) continue
     const missing =
       a === 'pressure' ? (p.pressSource ? h.velocity : p.pressDefault!) : a === 'timbre' ? p.slideDefault! : 0
-    const input = h.curves?.[a]?.slice(0, 128)
+    const input = h.curves?.[a]?.slice(0, 1536)
     const first = input?.[0] ?? h[a] ?? missing
     const rise = p[a + 'Rise']!,
       fall = p[a + 'Fall']!

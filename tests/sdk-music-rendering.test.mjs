@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
 import { policy } from '../build/sdk-check.mjs'
 import { source } from './the-squirts/probes.mjs'
@@ -13,7 +14,10 @@ const { outputFiles } = await build({
     resolveDir: resolve('examples/mixer'),
     contents: [
       "export { devices, ids, sources, fresh, destinations, routed } from '@waterfallmusic/sdk/constellation/bank'",
+      "export { StripProcessors } from '@waterfallmusic/sdk/constellation/inserts'",
       "export { createRack } from '@waterfallmusic/sdk/constellation/host'",
+      "export { strikeStore } from '@waterfallmusic/sdk/constellation/voices'",
+      "export { legoweltHit, preparedSample } from '@waterfallmusic/sdk/constellation/legowelt'",
     ].join('\n'),
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
@@ -23,7 +27,7 @@ const { outputFiles } = await build({
   format: 'esm',
   footer: { js: '//# sourceURL=music-constellation-regression.js' },
 })
-const { devices, ids, sources, fresh, destinations, routed, createRack } = await import(
+const { devices, ids, sources, fresh, destinations, routed, createRack, StripProcessors, strikeStore, legoweltHit, preparedSample } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 
@@ -33,20 +37,37 @@ const finite = n => assert.ok(Number.isFinite(n), 'Invalid audio parameter ' + n
 // A straight-through replacement of one of these effects must fail even
 // when the input still reaches the correct bus.
 const buffered = new Set([
-  'cavern', 'fogparlor', 'foreverfalls', 'fourotters', 'frosthold', 'highmist', 'icesieve',
+  'bentreed', 'cavern', 'fogparlor', 'foreverfalls', 'fourotters', 'frosthold', 'highmist', 'icesieve',
   'looptavern', 'mangrove', 'opalfall', 'prismist', 'sluice', 'sluicebox', 'spillway',
   'sprayglass', 'threeweirs', 'wildrice',
 ])
 
 class Param {
-  constructor(value = 0) { this.value = value }
-  set value(n) { finite(n); this.last = n }
+  events = []
+  constructor(value = 0) { this.value = value; this.top = 0 }
+  set value(n) { finite(n); if (!this.events.length) this.first = n; this.last = n; this.top = Math.max(this.top, n) }
   get value() { return this.last }
-  setValueAtTime(n, time) { finite(time); this.value = n; return this }
+  setValueAtTime(n, time, ramp = false) {
+    finite(time)
+    this.events.push({ n, time, ramp })
+    this.value = n
+    return this
+  }
   setTargetAtTime(n, time, decay) { finite(decay); return this.setValueAtTime(n, time) }
-  linearRampToValueAtTime(n, time) { return this.setValueAtTime(n, time) }
+  linearRampToValueAtTime(n, time) { return this.setValueAtTime(n, time, true) }
   exponentialRampToValueAtTime(n, time) { return this.setValueAtTime(n, time) }
-  cancelScheduledValues(time) { finite(time); return this }
+  cancelScheduledValues(time) {
+    finite(time)
+    this.events = this.events.filter(e => e.time < time)
+    return this
+  }
+  /** The automation at a moment, with a glide read as its target. */
+  at(time) {
+    const sorted = this.events.map((e, i) => [e, i]).sort(([a, i], [b, j]) => a.time - b.time || i - j).map(([e]) => e)
+    const i = sorted.findLastIndex(e => e.time <= time)
+    const from = sorted[i] ?? { n: this.first, time: 0 }, to = sorted[i + 1]
+    return to?.ramp ? from.n + (to.n - from.n) * (time - from.time) / (to.time - from.time) : from.n
+  }
   setValueCurveAtTime(curve, time, duration) {
     assert.ok(curve.length && curve.every(Number.isFinite))
     finite(duration)
@@ -75,8 +96,18 @@ function graph() {
         return to
       },
       disconnect(to) { if (to) this.outputs.delete(to); else this.outputs.clear() },
-      start(...args) { args.forEach(finite); this.started = true },
-      stop(time = 0) { finite(time); this.stopped = true },
+      start(...args) { args.forEach(finite); this.started = true; [this.startTime = 0, this.skip = 0] = args },
+      // The last call counts, and none reaches back before the clock.
+      stop(time = 0) {
+        finite(time)
+        assert.ok(this.started)
+        if (!this.ended) this.stopTime = Math.max(time, ctx.currentTime)
+      },
+      /** When it falls silent, by its own stop or at the end of its buffer. */
+      get endTime() {
+        const own = this.buffer && !this.loop ? this.startTime + (this.buffer.duration - this.skip) / this.playbackRate.value : Infinity
+        return Math.min(this.stopTime ?? Infinity, own)
+      },
       setPeriodicWave(wave) { this.wave = wave },
       ...fields,
     }
@@ -104,13 +135,41 @@ function graph() {
       Object.entries(params).map(([key, initial]) => [key, new Param(initial)]),
     ))
   }
-  return { ctx, nodes }
+  /** Move the clock and end what is over. */
+  function advance(time) {
+    ctx.currentTime = time
+    const over = nodes.filter(n => n.started && !n.ended && n.endTime <= time)
+    for (const n of over) n.ended = true
+    for (const n of over) n.onended?.()
+  }
+  return { ctx, nodes, advance }
 }
 
 function reaches(start, target) {
   const seen = new Set([start])
   for (const from of seen) for (const to of from.outputs) seen.add(to)
   return seen.has(target)
+}
+
+// Follow the real bypass wiring. A unity impulse at frame 80 must cancel
+// a negative one shifted by the kernel delay and any ScriptProcessor block.
+function checkBypass(stage, exit, id, buffer = 0) {
+  const frames = buffer + ({ icesieve: 1024, prismist: 1024, bentreed: 16 }[id] ?? 0)
+  const out = new Float64Array(4096)
+  out[80 + frames] = -1
+  function follow(node, time, value) {
+    if (node === exit) {
+      out[time] += value
+      return
+    }
+    if (node.kind === 'Gain') value *= node.gain.value
+    else if (node.kind === 'Delay') time += Math.round(node.delayTime.value * rate)
+    else assert.fail('Live branch on bypass: ' + id + ' ' + node.kind)
+    if (value) for (const to of node.outputs) follow(to, time, value)
+  }
+  stage.silence()
+  follow(stage.input, 80, 1)
+  assert.equal(Math.max(...out.map(Math.abs)), 0, id + ' dry residual')
 }
 
 function peak({ planes }) {
@@ -172,46 +231,60 @@ test('Music Constellation includes the full device bank', () => assert.ok(ids.le
 for (const id of ids) {
   test('Music Constellation processes and releases ' + id, () => {
     const { ctx, nodes } = graph()
-    const buses = Object.fromEntries([...sources, 'Grains'].map(name => [name, ctx.createGain()]))
-    const strips = new Set(Object.values(buses))
-    const rack = createRack(ctx, buses)
+    const buses = Object.fromEntries(sources.map(name => [name, ctx.createGain()]))
+    const exit = ctx.createGain()
+    const strips = new Set([...Object.values(buses), exit])
     const spec = devices[id]
-    const slot = { ...fresh(id), source: 'Falls', on: true }
     const effect = spec.kind === 'effect'
+    const slot = { ...fresh(id), ...(!effect && { source: 'Falls' }), on: true }
+    const inserts = new StripProcessors(() => ({ [id]: slot }))
+    const clock = inserts.clock(ctx)
+    const rack = createRack(ctx, buses, undefined, undefined, undefined, clock)
+    let stage
     if (spec.modulate) checkSockets(id, slot)
 
     try {
       rack.update({ [id]: fresh(id) }, 0, 110, 150)
       assert.equal(nodes.length, strips.size, 'Disabled device allocated nodes')
+      if (effect) {
+        stage = inserts.order.Master[0].create(exit)
+        buses.Falls.connect(stage.input)
+        stage.update(true)
+      }
       rack.update({ [id]: slot }, 0, 110, 150)
       for (let step = 0; step < 13; step++) rack.pulse(step, step / 10, 0.1, 110)
       const sends = nodes.filter(n => [...n.outputs].some(to => strips.has(to)))
       if (spec.kind === 'modulator') assert.equal(sends.length, 0)
-      else {
+      else if (effect) {
+        assert.equal(sends.length, 2)
+        assert.ok(sends.every(n => n.outputs.has(exit)))
+        assert.equal(sends.reduce((sum, n) => sum + n.gain.value, 0), 1, 'unity dry + wet')
+        assert.ok(stage.processing)
+      } else {
         assert.equal(sends.length, 1)
-        assert.ok(sends[0].outputs.has(effect ? buses.Grains : buses.Synth))
+        assert.ok(sends[0].outputs.has(buses.Synth))
         assert.equal(sends[0].gain.value, slot.level / 100)
       }
       const scripts = nodes.filter(n => n.kind === 'ScriptProcessor')
       if (buffered.has(id)) assert.ok(scripts.length, 'Missing offline processor')
       for (const script of scripts) {
-        assert.ok(reaches(script, effect ? buses.Grains : buses.Synth))
+        assert.ok(reaches(script, effect ? exit : buses.Synth))
         if (effect) assert.ok(reaches(buses.Falls, script))
         processBlocks(script, effect)
       }
       const started = nodes.filter(n => n.started)
       if (effect) {
-        assert.ok(reaches(buses.Falls, buses.Grains))
+        assert.ok(reaches(buses.Falls, exit))
         assert.ok(!reaches(buses.Falls, buses.Synth))
-        assert.ok(!started.some(n => reaches(n, buses.Grains)), 'Unprompted wet source')
+        assert.ok(!started.some(n => reaches(n, exit)), 'Unprompted wet source')
         for (const { curve } of nodes) {
           if (!curve) continue
           const zero = (curve.length - 1) / 2
           assert.ok(Math.abs(curve[Math.floor(zero)] + curve[Math.ceil(zero)]) <= 2e-7, 'Shaper added DC')
         }
-        rack.update({ [id]: { ...slot, source: 'Drums' } }, 13, 110, 150)
-        assert.equal(buses.Falls.outputs.size, 0)
-        assert.ok(reaches(buses.Drums, buses.Grains))
+        checkBypass(stage, exit, id, scripts[0]?.size)
+        assert.ok(!stage.processing)
+        assert.deepEqual(sends.map(n => n.gain.value).sort(), [0, 1])
       } else if (spec.kind === 'instrument') {
         const playing = started.filter(n => reaches(n, buses.Synth))
         assert.ok(playing.length || scripts.length, 'No scheduled voice reaches Synth')
@@ -223,6 +296,11 @@ for (const id of ids) {
         assert.equal(started.length, 0)
       }
     } finally {
+      if (stage) {
+        buses.Falls.disconnect(stage.input)
+        stage.close()
+        assert.equal(clock.listeners.size, 0)
+      }
       rack.stop()
     }
     for (const n of nodes) {
@@ -230,7 +308,7 @@ for (const id of ids) {
       for (const to of n.outputs) assert.ok(!strips.has(to), 'Output left connected')
       if (n.kind === 'ScriptProcessor') assert.equal(n.onaudioprocess, null)
       if (n.started && (n.loop || n.kind === 'Oscillator' || n.kind === 'ConstantSource')) {
-        assert.ok(n.stopped, 'Continuous voice still running')
+        assert.ok(n.endTime <= n.context.currentTime, 'Continuous voice still running')
       }
     }
     const count = nodes.length
@@ -239,3 +317,640 @@ for (const id of ids) {
     assert.equal(nodes.length, count)
   })
 }
+
+// Instruments that follow the notes of a channel and rest their own pattern.
+// Each reads the pitch of a voice from what its sources were told to play.
+const beat = (data, hz) => {
+  let a = 0, b = 0
+  data.forEach((x, i) => {
+    const w = x * (1 - Math.cos((2 * Math.PI * i) / data.length))
+    a += w * Math.cos((2 * Math.PI * hz * i) / rate)
+    b += w * Math.sin((2 * Math.PI * hz * i) / rate)
+  })
+  return Math.hypot(a, b)
+}
+const rendered = ([{ buffer }], hz) => {
+  const [data] = buffer.planes
+  for (const near of [-1, 1]) assert.ok(beat(data, hz) > 1.5 * beat(data, hz * 2 ** (near / 12)), 'Off pitch at ' + hz)
+}
+// Every pad of the first recorded kit.
+const padLengths = Array.from({ length: 16 }, (_, pad) => legoweltHit(pad)).map(({ signal, rate }) => signal.length / rate)
+const pad = ([{ buffer }], hz) => {
+  const other = follow('rainradarbox', { channel: 3 }, [{ at: 0, note: 36, velocity: 127 }]).started[0].buffer
+  assert.ok(padLengths.some(s => Math.abs(s - buffer.duration) < 1 / rate), 'the whole pad')
+  assert.ok(peak(buffer) > .1 && peak(buffer) <= 1)
+  assert.notDeepEqual(buffer.planes[0], other.planes[0], 'not the kick at ' + hz)
+}
+const followers = {
+  // Two carriers a channel, an octave above the note at the default Transpose.
+  floodbell: (voices, hz) => assert.deepEqual(voices.map(n => +(n.frequency.value / hz).toFixed(6)), [2, 4, 2, 4]),
+  ripplewell: rendered,
+  watershed: rendered,
+  // Its strikes are recorded at 220 Hz.
+  confluence: ([n], hz) => assert.ok(Math.abs(n.playbackRate.value * 220 / hz - 1) < 1e-9),
+  // Jitter bends each pull by a few cents.
+  foldwater: ([n], hz) => assert.ok(Math.abs(1200 * Math.log2(n.frequency.value / hz)) < 25),
+  // Eight pipes at whole multiples of the note.
+  eightings: (voices, hz) => assert.deepEqual(voices.map(n => +(n.frequency.value / hz).toFixed(6)), [1, 2, 3, 4, 5, 6, 7, 8]),
+  // A sung vowel loops over a whole number of cycles.
+  mouthriver: ([{ buffer, loop }], hz) => {
+    const cycles = buffer.duration * hz
+    assert.ok(loop && Math.abs(cycles - Math.round(cycles)) < .02, cycles + ' cycles')
+    const bin = k => beat(buffer.planes[0], (k * rate) / buffer.length)
+    for (const near of [-2, 2]) assert.ok(bin(Math.round(cycles)) > 3 * bin(Math.round(cycles) + near))
+  },
+  notemotelbox: ([n], hz) => {
+    const { root } = preparedSample(fresh('notemotelbox').patch.sourceCard)
+    assert.ok(Math.abs(n.playbackRate.value * 440 * 2 ** ((root - 69) / 12) / hz - 1) < 1e-9)
+  },
+  // A key picks a pad, which plays for as long as the drum rings.
+  rainradarbox: pad,
+  junglegymbox: pad,
+}
+
+function follow(id, slot, hits, { root = 110, steps = 16 } = {}) {
+  const { ctx, nodes, advance } = graph()
+  const buses = Object.fromEntries(sources.map(name => [name, ctx.createGain()]))
+  const rack = createRack(ctx, buses)
+  const grid = hits && { length: steps, channels: new Map([[3, hits], [4, [{ at: 1, note: 90, velocity: 90 }]]]) }
+  rack.update({ [id]: { ...fresh(id), on: true, ...slot } }, 0, root, 150, grid)
+  for (let step = 0; step < steps; step++) rack.pulse(step, step / 10, 0.1, root)
+  // An organ keeps its own pipes running in silence from the start.
+  const started = nodes.filter(n => n.started && !(n.kind === 'Oscillator' && !n.startTime) && reaches(n, buses.Synth))
+  return { rack, nodes, buses, started, advance, at: time => started.filter(n => Math.abs(n.startTime - time) < 1e-9) }
+}
+/** Peak gain on the way from a source to the shared part of the graph. */
+function loudness(n) {
+  let level = 1
+  for (; n.kind !== 'WaveShaper' && n.outputs.size === 1; [n] = n.outputs) if (n.gain?.top) level *= n.gain.top
+  return level
+}
+
+// Settings that leave a note as it was played.
+const plain = {
+  mouthriver: Object.fromEntries(Array.from({ length: 8 }, (_, i) => ['cell' + i, 40])),
+  notemotelbox: Object.fromEntries(['pitch', 'duration', 'velocity', 'mute'].flatMap(lane =>
+    Array.from({ length: 16 }, (_, i) => [lane + i, 0]))),
+}
+
+for (const [id, pitch] of Object.entries(followers)) {
+  const patch = { ...fresh(id).patch, ...plain[id] }
+
+  test('Music Constellation ' + id + ' plays the notes of its channel', () => {
+    const hits = [{ at: 2.5, note: 45, velocity: 127 }, { at: 9, note: 64, velocity: 32 }]
+    const { started, at, rack, nodes, buses, advance } = follow(id, { channel: 3, patch }, hits)
+    const first = at(0.25), second = at(0.9)
+    assert.ok(first.length && first.length === second.length)
+    assert.equal(started.length, first.length * 2, 'only this channel sounds, without the pattern')
+    pitch(first, 110)
+    pitch(second, 110 * 2 ** (19 / 12))
+    assert.ok(Math.abs(loudness(first[0]) / loudness(second[0]) - 127 / 32) < 1e-6, 'velocity')
+    for (const n of started) assert.ok(n.endTime > n.startTime && n.endTime < 30, 'a note ends by itself')
+    advance(30)
+    assert.deepEqual(started.filter(n => reaches(n, buses.Synth)), [], 'a finished note lets go of the graph')
+    rack.stop()
+    assert.ok(!nodes.some(n => n.outputs.has(buses.Synth)))
+  })
+
+  test('Music Constellation ' + id + ' keeps its own pattern until a channel is chosen', () => {
+    const score = slot => follow(id, slot, [{ at: 0, note: 45, velocity: 127 }]).nodes
+      .map(n => [n.kind, n.startTime, n.stopTime, n.frequency?.value, n.gain?.value, n.playbackRate?.value, n.buffer?.length])
+    const alone = score({})
+    assert.ok(alone.some(([, start]) => start !== undefined))
+    assert.deepEqual(score({ channel: 0 }), alone)
+    assert.notDeepEqual(score({ channel: 3 }), alone)
+  })
+
+  test('Music Constellation ' + id + ' keeps stacked notes below full scale and ignores bad ones', () => {
+    const { ctx, nodes } = graph()
+    const unit = devices[id].create(ctx, ctx.createGain())
+    const frame = { step: 0, time: 0, seconds: 0.1, root: 110 }
+    const before = nodes.length
+    for (const [note, velocity] of [[60, 0], [60, 128], [60, NaN], [-1, 90], [128, 90], [60.5, 90]])
+      unit.trigger(patch, frame, note, velocity, 1)
+    assert.equal(nodes.length, before)
+    for (let note = 0; note < 128; note += 9) unit.trigger(patch, frame, note, 127, 1)
+    const voices = nodes.slice(before).filter(n => n.started)
+    assert.ok(voices.length >= 15)
+    const [out] = nodes
+    const past = new Set(voices)
+    for (const n of past) {
+      if (n.kind === 'WaveShaper' && n.curve.every(x => Math.abs(x) < 1)) continue
+      for (const to of n.outputs) past.add(to)
+    }
+    assert.ok(voices.some(n => reaches(n, out)))
+    assert.ok(!past.has(out), 'a path without a limit')
+    unit.close()
+    for (const v of voices) assert.equal(v.endTime, 0)
+  })
+}
+
+// Devices that hold a note until its note-off, with the longest tail after it.
+const holders = {
+  eightings: .185,
+  mouthriver: .068,
+  notemotelbox: .008,
+}
+/** Gain from a source to the shared part of the graph at a moment. */
+function sounding(n, time) {
+  if (time < n.startTime || time >= (n.stopTime ?? Infinity)) return 0
+  let level = 1
+  for (; n.kind !== 'WaveShaper' && n.kind !== 'BiquadFilter' && n.outputs.size === 1; [n] = n.outputs)
+    if (n.gain) level *= n.gain.at(time)
+  return level
+}
+for (const [id, tail] of Object.entries(holders)) {
+  test('Music Constellation ' + id + ' holds a note until its note-off', () => {
+    const patch = { ...fresh(id).patch, ...plain[id] }
+    for (const duration of [.06, .4, 1.1]) {
+      const { at, rack } = follow(id, { channel: 3, patch }, [{ at: 2, note: 57, velocity: 100, duration }])
+      const [voice] = at(.2)
+      const off = .2 + duration
+      assert.ok(sounding(voice, off - .01) > .001, 'silent before the note-off')
+      assert.ok(sounding(voice, off + tail / 2) < sounding(voice, off - .01), 'no release')
+      assert.equal(sounding(voice, off + tail + .001), 0, 'sounds after ' + duration + ' s')
+      rack.stop()
+    }
+    const full = [2, 4, 6].map(at => ({ at, note: 57, velocity: 100, duration: .2 }))
+    const { at, started, rack } = follow(id, { channel: 3, patch }, full)
+    const each = at(.2).length
+    assert.equal(started.length, 3 * each)
+    for (const time of [.2, .4, .6]) assert.ok(sounding(at(time)[0], time + .15) > .001, 'a repeated full note')
+    rack.stop()
+  })
+}
+
+test('Music Constellation eightings lets go of its oldest note when a ninth arrives', () => {
+  const { ctx, nodes } = graph()
+  const unit = devices.eightings.create(ctx, ctx.createGain())
+  const before = nodes.length
+  const press = (time, note) => unit.trigger(fresh('eightings').patch, { step: 0, time, seconds: .1, root: 110 }, note, 100, 4)
+  for (let i = 0; i < 8; i++) press(0, 40 + i)
+  press(1, 60)
+  press(1, 62)
+  const voices = nodes.slice(before).filter(n => n.kind === 'Oscillator').filter((_, i) => i % 8 === 0)
+  assert.deepEqual(voices.map(n => sounding(n, 1.1) > 0), [false, false, ...Array(8).fill(true)])
+  assert.equal(voices[0].frequency.value, 110 * 2 ** (-5 / 12))
+  unit.update(fresh('eightings').patch, 220, 150)
+  assert.ok(Math.abs(voices[9].frequency.value - 220 * 2 ** (17 / 12)) < 1e-9, 'a held note follows the root')
+  unit.close()
+})
+
+/** The one voice of Faucet Facets: its loudness and the pitch of its first oscillator. */
+function facetsVoice(hits, patch = {}) {
+  const played = follow('facets', { channel: 3, patch: { ...fresh('facets').patch, ...patch } }, hits)
+  const { gain } = played.nodes.find(n => n.kind === 'Gain' && n.gain.events.some(e => e.ramp))
+  const { frequency } = played.nodes.find(n => n.kind === 'Oscillator')
+  return { ...played, level: t => gain.at(t), note: t => 45 + 12 * Math.log2(frequency.at(t) / 110) }
+}
+const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' differs from ' + b)
+
+test('Music Constellation facets plays, holds and releases the notes of its channel', () => {
+  for (const held of [0, 1]) for (const duration of [.06, .4, 1.1]) {
+    const { level, note } = facetsVoice([{ at: 2.5, note: 57, velocity: 127, duration }], { held, S0: 50 })
+    assert.equal(level(.249), 0, 'the pattern rests')
+    close(note(.26), 57)
+    close(level(.25 + duration), .5)
+    assert.ok(level(.25 + duration * 1.2) < .5)
+    assert.equal(level(.25 + duration * 1.7), 0, 'it closes by itself, in Hold as well')
+  }
+  const loud = facetsVoice([{ at: 2, note: 57, velocity: 127, duration: .5 }])
+  const soft = facetsVoice([{ at: 2, note: 57, velocity: 32, duration: .5 }])
+  close(soft.level(.5) / loud.level(.5), 32 / 127)
+  const pattern = slot => follow('facets', slot, [{ at: 0, note: 45, velocity: 127, duration: 1 }]).nodes
+    .map(n => [n.kind, n.gain?.events, n.frequency?.events, n.offset?.events])
+  assert.deepEqual(pattern({ channel: 0 }), pattern({}))
+})
+
+test('Music Constellation facets gives its one voice to the last note and returns to the one below', () => {
+  const { level, note, rack, nodes } = facetsVoice([
+    { at: 0, note: 45, velocity: 100, duration: 1.2 },
+    { at: 0, note: 48, velocity: 100, duration: .1 },
+    { at: 4, note: 52, velocity: 100, duration: .2 },
+    { at: 7, note: 55, velocity: 100, duration: .1 },
+    { at: 14, note: 60, velocity: 100, duration: .1 },
+  ])
+  for (const [time, key] of [[.05, 48], [.2, 45], [.45, 52], [.65, 45], [.75, 55], [.85, 45], [1.45, 60]]) {
+    close(Math.round(note(time)), key)
+    assert.ok(level(time) > .05, 'silent at ' + time)
+  }
+  assert.ok(level(1.395) < .3, 'the last ramp falls before the attack')
+  rack.stop()
+  assert.ok(nodes.filter(n => n.started).every(n => n.endTime <= n.context.currentTime))
+})
+
+test('Music Constellation facets ignores bad notes', () => {
+  const { ctx, nodes } = graph()
+  const unit = devices.facets.create(ctx, ctx.createGain())
+  const count = () => nodes.reduce((n, { gain }) => n + (gain?.events.length ?? 0), 0)
+  const before = count()
+  for (const [note, velocity] of [[60, 0], [60, 128], [60, NaN], [-1, 90], [128, 90], [60.5, 90]])
+    unit.trigger(fresh('facets').patch, { step: 0, time: 0, seconds: .1, root: 110 }, note, velocity, 1)
+  assert.equal(count(), before)
+  unit.close()
+})
+
+test('Music Constellation mouthriver sings the word of the step on the pitch of the key', () => {
+  // Steps of two sixteenths: "ahh", hold, "sss", rest and then "eee".
+  const patch = { ...fresh('mouthriver').patch, cell0: 40, cell1: 35, cell2: 53, cell3: 34, cell4: 36 }
+  const hits = [0, 2, 4, 6, 8].map(at => ({ at, note: 57, velocity: 100, duration: .19 }))
+  const { started } = follow('mouthriver', { channel: 3, patch }, hits)
+  assert.deepEqual(started.map(n => n.loop), [true, true, false, true, false, true, true])
+  const [first, held, hiss, after, again, , next] = started
+  assert.equal(held.buffer, first.buffer, 'a hold repeats the last sound')
+  assert.equal(after.buffer, first.buffer, 'a consonant leads to the last vowel')
+  assert.ok(after.startTime > hiss.startTime && after.startTime < hiss.startTime + hiss.buffer.duration)
+  assert.equal(after.stopTime, hiss.stopTime, 'both end with the key')
+  assert.equal(again.buffer, hiss.buffer)
+  assert.notEqual(next.buffer, first.buffer)
+  assert.equal(next.buffer.duration.toFixed(3), first.buffer.duration.toFixed(3), 'on the same pitch')
+})
+
+test('Music Constellation notemotelbox runs the notes of its channel through its cycles', () => {
+  const patch = {
+    ...fresh('notemotelbox').patch, ...plain.notemotelbox, division: 0, transpose: 2,
+    pitchLength: 2, pitch1: 12, velocityLength: 2, velocity1: -50, durationLength: 4, duration3: 3, muteLength: 5, mute4: 1,
+  }
+  const hits = [0, 1, 2, 3, 4, 5].map(at => ({ at, note: 45, velocity: 100, duration: .05 }))
+  const { started } = follow('notemotelbox', { channel: 3, patch }, hits)
+  const [low] = started
+  assert.deepEqual(started.map(n => [
+    Math.round(n.startTime * 10), Math.round(12 * Math.log2(n.playbackRate.value / low.playbackRate.value)),
+    Math.round(100 * loudness(n) / loudness(low)), +(n.stopTime - n.startTime).toFixed(3),
+  ]), [[0, 0, 100, .05], [1, 12, 50, .05], [2, 0, 100, .05], [3, 12, 50, .3], [5, 12, 50, .05]])
+})
+
+test('Music Constellation drum boxes play the General MIDI pad of a key', () => {
+  for (const id of ['rainradarbox', 'junglegymbox']) {
+    const drums = (...notes) => follow(id, { channel: 3 }, notes.map((note, at) => ({ at, note, velocity: 100, duration: .01 })))
+      .started.map(n => n.buffer.planes[0])
+    const [kick, snare, hat, again] = drums(36, 38, 42, 36)
+    assert.deepEqual(again, kick)
+    const power = (data, from, to) => data.subarray(from * rate, to * rate).reduce((sum, x) => sum + x * x, 0)
+    assert.ok(power(kick, .02, .2) > 0, 'a short key does not choke the drum')
+    const bright = data => data.reduce((sum, x, i) => sum + (i ? (x - data[i - 1]) ** 2 : 0), 0) / power(data, 0, 1)
+    assert.ok(bright(kick) < bright(snare) && bright(kick) < bright(hat), 'kick is the darkest')
+  }
+})
+
+test('Music Constellation drum boxes play a recorded pad to its end', () => {
+  const own = solo('rainradarbox', { voiceKit: 1 })
+  for (let note = 35; note <= 81; note++) own.press(note, note)
+  const lengths = own.voices.map(n => n.endTime - n.startTime)
+  assert.ok(lengths.every(s => padLengths.some(t => Math.abs(t - s) < 1e-3)), 'cut at ' + lengths)
+  assert.ok(Math.max(...lengths) > 1.9)
+  assert.ok(own.voices.every(n => n.buffer.duration >= n.endTime - n.startTime - 1e-3))
+})
+
+/** A device on its own, with notes pressed straight into it. */
+function solo(id, patch, offline) {
+  const g = graph()
+  if (offline) g.ctx.startRendering = () => {}
+  const out = g.ctx.createGain()
+  const unit = devices[id].create(g.ctx, out)
+  const first = g.nodes.length
+  const settings = { ...fresh(id).patch, ...plain[id], ...patch }
+  return {
+    ...g, unit, out,
+    press: (time, note, velocity = 100, duration = .5, root = 110) =>
+      unit.trigger(settings, { step: 0, time, seconds: .125, root }, note, velocity, duration),
+    // The sources of notes. The pattern's own run from the start.
+    get voices() { return g.nodes.slice(first).filter(n => n.started) },
+  }
+}
+const players = Object.keys(followers)
+// How many notes each device lets sound at once.
+const polyphony = { floodbell: 8, eightings: 8, foldwater: 16, mouthriver: 16 }
+
+for (const id of players) {
+  const limit = polyphony[id] ?? 64
+
+  test('Music Constellation ' + id + ' plays the same notes live and in an export', () => {
+    const run = (offline, tick) => {
+      const { advance, press, voices, unit, ...own } = solo(id, {}, offline)
+      let next = 0
+      for (let now = 0; now < 3; now += tick) {
+        advance(now)
+        for (; next / 8 < now + .08; next++)
+          // Lengths that keep the number of voices around the limit.
+          for (let i = 0; i < limit / 4; i++) press(next / 8, 30 + (i * 7 + next * 5) % 60, 100, .03 + .08 * ((i * 5 + next * 3) % 11))
+      }
+      const played = own.nodes.filter(n => n.started && n.startTime < 2.5)
+        .map(n => [n.startTime, n.endTime, n.playbackRate?.value ?? n.frequency.value].map(x => +x.toFixed(6)))
+      unit.close()
+      return played
+    }
+    assert.deepEqual(run(false, .016), run(true, 1024 / rate))
+    const count = offline => {
+      const { press, voices, ...own } = solo(id, {}, offline)
+      const each = (press(.055, 40), own.nodes.filter(n => n.started && n.startTime).length)
+      for (let i = 0; i <= limit; i++) press(.055, 30 + i)
+      return own.nodes.filter(n => n.started && n.startTime && n.endTime > n.startTime).length / each
+    }
+    assert.deepEqual([count(false), count(true)], [limit, limit], 'the oldest gives way, without a click')
+  })
+
+  test('Music Constellation ' + id + ' stops every note, also one that gave way', () => {
+    const own = solo(id)
+    for (let i = 0; i < limit + 2; i++) own.press(.055, 30 + i % 64)
+    own.advance(.01)
+    own.unit.close()
+    assert.ok(own.voices.length > limit)
+    assert.deepEqual(own.voices.filter(n => n.endTime > .01).length, 0)
+  })
+
+  test('Music Constellation ' + id + ' takes back a queued note and spares the others', () => {
+    const path = n => {
+      const gains = []
+      for (; n.kind !== 'WaveShaper' && n.kind !== 'BiquadFilter' && n.outputs.size === 1; [n] = n.outputs) if (n.gain) gains.push(n.gain)
+      return gains
+    }
+    const listen = queue => {
+      const own = solo(id, { decay: id === 'floodbell' ? 5000 : undefined })
+      if (id === 'floodbell') own.unit.close()
+      const it = id === 'floodbell' ? solo(id, { decay: 5000 }) : solo(id)
+      for (let i = 0; i < limit; i++) it.press(0, 40 + i % 24, 100, 2)
+      const kept = it.voices
+      const paths = kept.map(path)
+      it.advance(.02)
+      if (queue) {
+        it.press(.05, 70)
+        it.press(.06, 71)
+        it.advance(.03)
+        it.unit.recall(.03)
+        assert.deepEqual(it.voices.slice(kept.length).filter(n => n.endTime > .03), [], 'the queued notes are gone')
+        it.press(.05, 72, 30)
+        it.unit.recall(.03)
+      }
+      return kept.map((n, i) => [n.endTime, ...[.04, .052, .07, .1].map(t => paths[i].reduce((x, g) => x * g.at(t), 1))].map(x => +x.toFixed(9)))
+    }
+    assert.deepEqual(listen(true), listen(false))
+  })
+}
+
+test('Music Constellation facets finishes the note under one that is taken back', () => {
+  const voice = play => {
+    const { ctx, nodes, advance } = graph()
+    const unit = devices.facets.create(ctx, ctx.createGain())
+    const patch = { ...fresh('facets').patch, S0: 60 }
+    const press = (time, note, duration) => unit.trigger(patch, { step: 0, time, seconds: .125, root: 110 }, note, 100, duration)
+    play(press, advance, unit)
+    const { gain } = nodes.find(n => n.kind === 'Gain' && n.gain.events.some(e => e.ramp))
+    const { frequency } = nodes.find(n => n.kind === 'Oscillator')
+    return Array.from({ length: 60 }, (_, i) => [gain.at(.2 + i / 50), Math.log2(frequency.at(.2 + i / 50))])
+  }
+  for (const [duration, at] of [[.5, .3], [.5, .55]]) {
+    const alone = voice(press => press(0, 57, duration))
+    const back = voice((press, advance, unit) => {
+      press(0, 57, duration)
+      advance(at - .06)
+      press(at, 69, .5)
+      advance(at - .03)
+      unit.recall(at - .03)
+    })
+    alone.forEach(([level, pitch], i) => {
+      assert.ok(Math.abs(back[i][0] - level) < .02, 'level ' + back[i][0] + ' for ' + level + ' at ' + i)
+      assert.equal(back[i][1], pitch)
+    })
+  }
+})
+
+test('Music Constellation gives every key its own pitch', () => {
+  const pitch = { confluence: n => n.playbackRate, notemotelbox: n => n.playbackRate, foldwater: n => n.frequency, eightings: n => n.frequency, floodbell: n => n.frequency }
+  for (const [id, read] of Object.entries(pitch)) for (const root of [55, 110]) {
+    const hz = Array.from({ length: 128 }, (_, note) => {
+      const own = solo(id)
+      own.press(0, note, 100, .5, root)
+      return read(own.voices[0]).value
+    })
+    // The oscillators stop short of half the sample rate.
+    const top = id === 'confluence' || id === 'notemotelbox' ? 128 : 100
+    for (let note = 0; note < top; note++) assert.ok(Math.abs(12 * Math.log2(hz[note] / hz[45]) - note + 45) < 1e-6, id + ' note ' + note)
+  }
+})
+
+test('Music Constellation lets go of its pattern when a slot starts to follow a channel', () => {
+  const silence = { length: 16, channels: new Map() }
+  const notes = { length: 16, channels: new Map([[3, [{ at: 15, note: 57, velocity: 100, duration: 9 }]]]) }
+  for (const id of [...players, 'facets']) {
+    const { ctx, nodes, advance } = graph()
+    const buses = Object.fromEntries(sources.map(name => [name, ctx.createGain()]))
+    const rack = createRack(ctx, buses)
+    const patch = { ...fresh(id).patch, ...plain[id], ...(id === 'foldwater' && { drone: 1 }), ...(id === 'facets' && { held: 1 }) }
+    const run = (from, to, channel, grid) => {
+      for (let step = from; step < to; step++) {
+        advance(step / 10)
+        rack.update({ [id]: { ...fresh(id), on: true, patch, channel } }, step, 110, 150, grid)
+        rack.pulse(step, step / 10 + .05, .1, 110)
+      }
+    }
+    const left = () => nodes.filter(n => n.started && !n.ended && reaches(n, buses.Synth))
+    run(0, 8, 0, silence)
+    const pattern = left()
+    run(8, 9, 3, silence)
+    assert.deepEqual(pattern.filter(n => n.endTime > .8 || reaches(n, buses.Synth)), [], id + ' still runs its pattern')
+    run(9, 16, 3, notes)
+    const held = left()
+    assert.ok(held.length, id + ' plays the channel')
+    run(16, 17, 0, notes)
+    assert.deepEqual(held.filter(n => n.endTime > 1.6), [], id + ' still holds a key')
+    // Without its device, what a pattern or a key left behind has to end by itself.
+    run(17, 20, 0, silence)
+    rack.update({}, 20, 110, 150)
+    assert.ok(left().every(n => n.endTime < 9), id + ' drones on without its device')
+    run(20, 32, 3, notes)
+    rack.update({}, 32, 110, 150)
+    assert.ok(left().every(n => n.endTime < 13), id + ' holds a key without its device')
+    rack.stop()
+  }
+})
+
+test('Music Constellation renders a strike once, before its note or with it', () => {
+  for (const id of ['watershed', 'ripplewell']) {
+    const own = solo(id)
+    let made = 0
+    const { createBuffer } = own.ctx
+    own.ctx.createBuffer = (...args) => (made++, createBuffer(...args))
+    const patch = { ...fresh(id).patch, attack: 3 }
+    const frame = { step: 0, time: 0, seconds: .1234, root: 110 }
+    const { prepare } = devices[id]
+    assert.equal(prepare(own.ctx, patch, frame, 61, true), true)
+    assert.equal(made, 0, 'asking does no work')
+    assert.equal(prepare(own.ctx, patch, frame, 61), true)
+    assert.equal(prepare(own.ctx, patch, { ...frame, time: 9, seconds: .1234 + 1e-12 }, 61, true), false)
+    own.unit.trigger(patch, frame, 61, 100)
+    assert.equal(made, 1, id + ' finds its strike')
+    own.unit.close()
+    const { ctx } = graph()
+    assert.equal(prepare(ctx, patch, frame, 61, true), false, 'the next context still has it')
+    assert.equal(prepare(ctx, { ...patch, attack: 4 }, frame, 61, true), id === 'ripplewell')
+  }
+})
+
+test('Music Constellation keeps the strikes used last within its limit, and never fewer than can sound', () => {
+  const store = strikeStore(100 * 400)
+  const made = []
+  const get = (key, length = 100) => store.get(key, () => (made.push(key), buffer(1, length, rate)))
+  const keys = Array.from({ length: 100 }, (_, i) => i)
+  for (const key of [...keys, 0]) get(key)
+  assert.deepEqual(made, keys)
+  get(100)
+  assert.deepEqual([0, 1, 2, 100].map(store.has), [true, false, true, true], '1 was used longest ago')
+  // A turn of a dial needs the long strikes of a chord twice, old and new.
+  for (let i = 0; i < 64; i++) get('long' + i, 5000)
+  assert.ok(Array.from({ length: 64 }, (_, i) => 'long' + i).every(store.has))
+  assert.ok(!keys.some(store.has))
+})
+
+/** Add up what the buffers of a device play, through its gains and its limiter. */
+function mixdown(nodes, seconds) {
+  const sum = new Float32Array(seconds * rate)
+  let curve
+  for (const source of nodes.filter(n => n.started && n.buffer)) {
+    const gains = []
+    let n = source
+    for (; n.kind !== 'WaveShaper'; [n] = n.outputs) if (n.gain) gains.push(n.gain)
+    curve = n.curve
+    const [data] = source.buffer.planes
+    const from = Math.ceil(source.startTime * rate), to = Math.min(sum.length, source.endTime * rate)
+    let level = 0
+    for (let i = from; i < to; i++) {
+      if ((i - from) % 32 === 0) level = gains.reduce((x, gain) => x * gain.at(i / rate), 1)
+      sum[i] += level * (data[Math.round((source.skip + (i / rate - source.startTime) * source.playbackRate.value) * source.buffer.sampleRate)] ?? 0)
+    }
+  }
+  const middle = (curve.length - 1) / 2
+  return { sum, out: sum.map(x => curve[Math.round(middle + middle * Math.max(-1, Math.min(1, x)))]) }
+}
+
+test('Music Constellation chords stay loud and below full scale', () => {
+  for (const id of ['watershed', 'ripplewell', 'confluence', 'rainradarbox', 'junglegymbox', 'notemotelbox']) {
+    const play = (notes, velocity) => {
+      const own = solo(id)
+      for (let i = 0; i < 8; i++) for (let k = 0; k < notes; k++) own.press(i / 4, 36 + (5 * k + i) % 48, velocity)
+      return mixdown(own.voices, 2.5)
+    }
+    const top = data => data.reduce((max, x) => Math.max(max, Math.abs(x)), 0)
+    const one = play(1, 127), chord = play(8, 127), wall = play(40, 127)
+    assert.ok(top(one.out) > .02 && top(one.out) < .5, id + ' one note ' + top(one.out))
+    assert.ok(top(chord.out) > 1.2 * top(one.out) && top(chord.out) < .95, id + ' chord ' + top(chord.out))
+    assert.ok(top(wall.out) >= top(chord.out) && top(wall.out) < .95, id + ' wall ' + top(wall.out))
+  }
+})
+
+// Two bars of every internal pattern. Count voices and weight their start,
+// stop, pitch, buffer energy and gain events so a timing or order change shows.
+const patternTotals = {
+  floodbell: [256, 1701.625, 4363.608, 855147.912, 0, 4752.63421],
+  ripplewell: [36, 255, 317.895, 127, 28543.0065, 2332.01],
+  watershed: [57, 444.25, 561.841104, 213, 45300.2236, 2332.01],
+  confluence: [72, 532, 609.97576, 134.5, 5531130.95, 2751.94255],
+  foldwater: [226, 1744, 2469.3995, 226147.613, 0, 82650.7514],
+  eightings: [32, 0, 11484, 58261.5, 0, 2784.17541],
+  mouthriver: [58, 447, 506.146667, 210.25, 157139.446, 3750.44675],
+  notemotelbox: [58, 472.875, 509.53125, 108.621145, 2345084.84, 2721.97046],
+  rainradarbox: [184, 1349.59591, 1387.14424, 710, 375465.026, 4183.45683],
+  junglegymbox: [174, 1400.625, 1448.73625, 687, 420387.113, 4265.77471],
+  facets: [35, 0, 13860, 5047.08919, 2266467.91, 19344.462],
+}
+function pattern(id) {
+  const total = Array(6).fill(0)
+  for (const { patch } of [{ patch: {} }, ...devices[id].presets]) {
+    const { ctx, nodes, advance } = graph()
+    const buses = Object.fromEntries([...sources, 'Grains'].map(name => [name, ctx.createGain()]))
+    const rack = createRack(ctx, buses)
+    for (let step = 0; step < 32; step++) {
+      advance(Math.max(0, step / 8 - .05))
+      rack.update({ [id]: { ...fresh(id), on: true, patch: { ...fresh(id).patch, ...patch } } }, step, 110, 120)
+      rack.pulse(step, step / 8, 1 / 8, 110)
+    }
+    const add = (i, x) => { total[i] += x }
+    nodes.filter(n => n.started).forEach((n, i) => {
+      const weight = 1 + i % 7
+      add(0, 1)
+      add(1, weight * n.startTime)
+      add(2, weight * Math.min(n.endTime, 99))
+      add(3, weight * (n.playbackRate ?? n.frequency ?? n.offset).value)
+      if (n.buffer) for (const plane of n.buffer.planes) for (let k = 0; k < plane.length; k++) total[4] += weight * (1 + k % 5) * plane[k] ** 2
+    })
+    for (const [i, n] of nodes.entries())
+      for (const [k, e] of (n.gain?.events ?? []).entries()) add(5, (1 + (i + k) % 7) * e.n * (1 + e.time))
+    rack.stop()
+  }
+  return total.map(x => +x.toPrecision(9))
+}
+test('Music Constellation internal patterns schedule the expected notes and envelopes', () => {
+  for (const id of [...players, 'facets']) {
+    pattern(id).forEach((x, i) => {
+      assert.ok(Math.abs(x - patternTotals[id][i]) <= 1e-6 * Math.abs(patternTotals[id][i]), id + ' sum ' + i + ': ' + x + ' for ' + patternTotals[id][i])
+    })
+  }
+})
+
+// Exercise the actual processor strings, including the messages queued
+// before installation. Feed one stereo render quantum (128 frames) at a time.
+test('all buffered inserts boot as worklets on an offline clock and pass sound', async t => {
+  const previous = globalThis.AudioWorkletNode, origin = globalThis.origin
+  globalThis.origin = 'null'
+  t.after(() => {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+    if (origin) globalThis.origin = origin
+    else delete globalThis.origin
+  })
+  const effects = ids.filter(id => devices[id].kind === 'effect' && buffered.has(id))
+  assert.equal(effects.length, 14)
+  for (const id of effects) {
+    const { ctx } = graph()
+    const processors = new Map()
+    const host = { close() {} }
+    const port = { postMessage(data) { host.onmessage?.({ data: structuredClone(data) }) } }
+    let unit
+    const environment = {
+      sampleRate: rate, currentTime: 0, currentFrame: 0,
+      AudioWorkletProcessor: class { port = port },
+      registerProcessor(name, processor) { processors.set(name, processor) },
+    }
+    ctx.startRendering = () => {}
+    ctx.audioWorklet = {
+      async addModule(url) {
+        const source = decodeURIComponent(url.slice(url.indexOf(',') + 1))
+        runInNewContext(source, environment, { filename: id + '-worklet.js' })
+      },
+    }
+    globalThis.AudioWorkletNode = class {
+      constructor(context, name, options) {
+        const Constructor = processors.get(name)
+        assert.ok(Constructor, id)
+        unit = new Constructor(options)
+        host.postMessage = data => port.onmessage({ data: structuredClone(data) })
+        Object.assign(this, context.createGain(), { port: host })
+      }
+    }
+    const rack = { [id]: { ...fresh(id), on: true } }
+    const inserts = new StripProcessors(() => rack)
+    const exit = ctx.createGain()
+    const stage = inserts.order.Master[0].create(exit)
+    const clock = inserts.clock(ctx)
+    stage.update(true)
+    clock.update({}, 110, 150)
+    for (let step = 0; step < 13; step++)
+      clock.pulse({ step, time: step / 10, seconds: .1, root: 110 }, {}, 0)
+    await stage.ready
+    assert.ok(unit && stage.processing, id)
+    const output = buffer(2, 128, rate)
+    let peakOut = 0
+    for (let at = 0; at + 128 <= l.length; at += 128) {
+      ctx.currentTime = environment.currentTime = at / rate
+      environment.currentFrame = at
+      for (const data of output.planes) data.fill(0)
+      const input = [l, r].map(data => data.subarray(at, at + 128))
+      unit.process([input], [output.planes], {})
+      peakOut = Math.max(peakOut, peak(output))
+    }
+    assert.ok(peakOut > 1e-7, id + ' is silent')
+    checkBypass(stage, exit, id)
+    stage.close()
+    assert.equal(clock.listeners.size, 0)
+  }
+})

@@ -10,7 +10,7 @@ import type { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import { slideHolds, slideIdles, slideLeads, slideRests } from '@waterfallsim/studio/scene/rock-slide'
 import { controls, defaults, type Parameter, type RouteRange, type Settings } from '@waterfallsim/studio/scene/settings'
 import { emit, sidechainBankReady } from '@waterfallsim/studio/ui/events'
-import { controlAvailable } from '@waterfallsim/studio/ui/concealed'
+import { controlAvailable, revealBank } from '@waterfallsim/studio/ui/concealed'
 import { ControlScene } from '@waterfallsim/studio/ui/control-scene'
 import { GestureAxis } from '@waterfallsim/studio/ui/gesture-axis'
 import { icon } from '@waterfallsim/studio/ui/icons'
@@ -142,6 +142,7 @@ export class ParameterRoutes extends LitElement {
     super.disconnectedCallback()
   }
   async openAmount(bit: number) {
+    revealBank(this)
     this.cancelHold()
     this.retireEditor()
     if (bit === 16) {

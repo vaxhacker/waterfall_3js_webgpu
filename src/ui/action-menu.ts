@@ -82,7 +82,8 @@ export class ActionMenu extends LitElement {
     } else {
       watchScroll(this, this.follow, signal)
       const sight = new IntersectionObserver(([key]) => {
-        if (!key!.isIntersecting) this.close()
+        // A report queued before disconnect belongs to the previous opening.
+        if (!signal.aborted && !key!.isIntersecting) this.close()
       })
       sight.observe(this.key)
       signal.addEventListener('abort', () => sight.disconnect())

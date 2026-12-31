@@ -103,7 +103,8 @@ picture-choice {
   --choice-paper: #fffaf0b8;
   --choice-corner: 6px;
 }
-.way { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 18px; }
+/* A name, its value and five route keys need 232 px. In less, the name broke into single letters. */
+.way { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 232px), 1fr)); gap: 8px 18px; }
 maker-mark { justify-self: end; --maker-ink: #7b6148; --maker-font: var(--desk-font); --maker-size: 13px; }
 /* Pebbles with a dark mark, and an arc of water for the value. */
 flow-slider::part(knob) {
@@ -221,4 +222,69 @@ h3 {font:700 14px/1.3 var(--desk-font);margin:0;}
   .stones {grid-template-columns:minmax(0,1fr);}
   .bands .stones {grid-template-columns:minmax(0,1fr);}
   .coating {grid-template-columns:minmax(0,1fr);}
+}
+
+/* Heat stays at the centre of its own scale. The meters and the name run
+   across both sides, so the dial need only match the tone controls. */
+@container device-column (width >= 0px) {
+  .chassis { --gap: 8px; --aqua: #07546a; grid-template-columns: minmax(0, 1fr); }
+  .ground { grid-template: 'head head' auto 'pool side' auto / minmax(0, 38fr) minmax(0, 62fr); gap: 10px; }
+  .ground header { align-items: center; }
+  strong { font-size: 18px; }
+  strong b, .read em { color: #8b3015; }
+  maker-mark { --maker-ink: #634931; }
+  .read { font-size: 12px; gap: 3px 10px; }
+  .pool { --size-of-pool: min(34cqi, 294px); align-self: start; }
+  .side { grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; align-self: start; }
+  .side > :is(.device-choice, .circuit) { align-content: start; gap: 4px; }
+  .side .caption { justify-content: center; font: 600 12px/1.3 system-ui, sans-serif; }
+  .caption span:last-child { display: none; }
+  .side face-picker::part(trigger) { min-height: max(32px, var(--face-key)); font-size: 14px; }
+  .side .stones, .side .way { grid-column: 1 / -1; }
+  .side .stones { --knob: 51px; }
+  .side .way { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 16px; }
+  .way flow-slider::part(label) { font-size: 12px; }
+  .response { grid-template-columns: minmax(302px, 1fr) minmax(0, 1.1fr); }
+  .window { grid-template-columns: minmax(0, 1fr) minmax(136px, 1.12fr); gap: 6px; padding: 9px; }
+  .window svg { font-size: 13px; max-height: 124px; }
+  .window h3 { font-size: 13px; }
+  .split { gap: 5px; }
+  .pictures { padding-block: 4px; justify-items: center; }
+  picture-choice { width: 100%; --choice-size: 12px; --choice-pad: 3px 0; }
+  .times { --knob: 46px; }
+  .times[data-rest] > :nth-child(n+3) { display: var(--resting-controls, none); }
+  .bands { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .coating { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .coating > div:first-child, .coating maker-mark { grid-column: 1 / -1; }
+}
+@container device-column (width >= 900px) {
+  .bands { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .side { align-self: center; }
+  .side .way { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container device-column (width < 685px) {
+  .response { grid-template-columns: minmax(0, 1fr); }
+  .window { grid-template-columns: minmax(130px, .8fr) minmax(0, 1fr); }
+  .window svg { max-height: 96px; }
+  .side { display: contents; }
+  .ground {
+    grid-template: 'head head' auto 'pool console' auto 'pool model' auto 'pool tone' auto 'ways ways' auto /
+      minmax(0, 40fr) minmax(0, 60fr);
+  }
+  .side > .device-choice { grid-area: console; }
+  .circuit { grid-area: model; }
+  .side .stones { grid-area: tone; }
+  .side .way { grid-area: ways; }
+}
+@container device-column (width < 530px) {
+  .side { display: grid; }
+  .ground { grid-template: 'head' 'pool' 'side' / minmax(0, 1fr); }
+  .side > :is(.device-choice, .circuit) { grid-area: auto; }
+  .side .stones, .side .way { grid-area: auto / 1 / auto / -1; }
+  .side .way { grid-template-columns: minmax(0, 1fr); }
+  .pool { --size-of-pool: min(220px, 78cqi); }
+}
+@container device-column (width < 365px) {
+  .window { grid-template-columns: minmax(0, 1fr); }
+  .coating { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

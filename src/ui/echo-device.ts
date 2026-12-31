@@ -5,12 +5,12 @@ import { hasTaps, multitap, tapFields, tapKey, tapNumbers, type TapField, type T
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { OutputDevice } from '@waterfallsim/studio/ui/output-device'
 import { PanelOutput } from '@waterfallsim/studio/ui/panel-output'
-import { returnStatus } from '@waterfallsim/studio/ui/return-status'
+import { fedProperty, returnStatus } from '@waterfallsim/studio/ui/return-status'
 import '@waterfallsim/studio/ui/stereo-meter'
 import '@waterfallsim/studio/ui/tap-ruler'
 import '@waterfallsim/studio/ui/tap-play'
 import { emit } from '@waterfallsim/studio/ui/events'
-import { mixerBuses, mixKey, busAudible, anySolo } from '@waterfallsim/studio/scene/mixer'
+import { mixerBuses, mixKey, busAudible, anySolo, type Bus } from '@waterfallsim/studio/scene/mixer'
 import styles from './styles/echo-device.css'
 
 const divisions = [0, 1, 2, 3, 4, 5, 6, 7, 8]
@@ -20,8 +20,10 @@ const ticks = divisions.map(i => svg`<path d=${`M${25 + i * 44} 7v78`} />`)
  * and tape. The separate level meter reads the actual post-fader audio. */
 export class EchoDevice extends OutputDevice {
   static override styles = [...super.styles, styles]
-  static override properties = { ...super.properties, live: { attribute: false }, externalTransport: { type: Boolean } }
+  static override properties = { ...super.properties, live: { attribute: false }, fed: fedProperty, externalTransport: { type: Boolean } }
   declare live?: Settings
+  /** See returnStatus. */
+  declare fed?: readonly Bus[] | undefined
   declare externalTransport?: boolean
   private readonly outputs = new PanelOutput(this, () => this.live ?? this.settings)
   private tap: TapNumber = 3
@@ -89,7 +91,7 @@ export class EchoDevice extends OutputDevice {
     if (s.audioReturnEchoBypass >= 0.5) return 'Bypassed'
     if ((s.audioReturnEchoMode >= 0.5) !== multi) return multi ? 'Stereo mode' : 'Multitap mode'
     if (multi && !hasTaps(s)) return 'All taps down'
-    const reason = returnStatus(s, 'TapeA')
+    const reason = returnStatus(s, 'TapeA', this.fed)
     if (multi && this.running && this.outputs.notice) return this.outputs.notice
     if (reason === 'No open sends') return multi ? 'No input send' : 'Open a send to A'
     if (reason) return reason
@@ -106,7 +108,7 @@ export class EchoDevice extends OutputDevice {
   }
 
   private sendActions(s: Settings) {
-    const reason = returnStatus(s, 'TapeA')
+    const reason = returnStatus(s, 'TapeA', this.fed)
     const solo = anySolo(s)
     const audible = mixerBuses.filter((b) => busAudible(s, b.id, solo))
     const bus = audible.find((b) => b.sources.some((k) => s[k] > 0))

@@ -67,6 +67,8 @@ interface SurfaceState {
   wiring?: DeviceWiring | undefined
   on: boolean
   toggle: () => void
+  /** The titlebar around it shows the power and the presets. */
+  titled?: boolean | undefined
   alert?: string
   level?: { dial: DeviceDial; value: number; change: (value: number) => void }
   art: TemplateResult
@@ -77,6 +79,9 @@ interface SurfaceState {
 }
 
 const menus = new Set(['voiceKit', 'sourceCard', 'pitchedSource'])
+// Keeps the place of the power or the presets in a layout. A wrapper with
+// nothing else in it hides too, so the artwork closes up.
+const inTitlebar = html`<i class="in-titlebar" hidden></i>`
 export function instrumentSurface(s: SurfaceState) {
   const { spec, patch, wiring, level } = s
   const layout = layouts[spec.id]
@@ -88,10 +93,12 @@ export function instrumentSurface(s: SurfaceState) {
   const face = layout({
     name: html`<strong class="instrument-name">${spec.title}</strong>`,
     brand: html`<span class="imprint">${waterfallMark}</span>`,
-    power: html`<span class="topline"><button class="power" type="button" aria-pressed=${s.on}
+    power: s.titled
+      ? inTitlebar
+      : html`<span class="topline"><button class="power" type="button" aria-pressed=${s.on}
       aria-label=${spec.title + ' power'} @click=${s.toggle}><svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 2v8M5 5a7 7 0 1 0 10 0"/></svg>${s.on ? 'On' : 'Off'}</button></span>`,
     notice: s.alert ? html`<small role="status" class="warning">${s.alert}</small>` : null,
-    programs: s.programs,
+    programs: s.titled ? inTitlebar : s.programs,
     art: html`<div class="scope">${s.art}</div>`,
     inlet:
       s.inlet || sources.length

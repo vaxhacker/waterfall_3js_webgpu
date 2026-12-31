@@ -1,4 +1,4 @@
-import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 // Integer units keep all the dotted and triplet divisions exact across bar lines.
 const units = 24
@@ -194,7 +194,7 @@ function automate(param: AudioParam, log: boolean) {
 
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const input = ctx.createGain()
-  input.channelCount = 1
+  input.channelCount = 2
   input.channelCountMode = 'explicit'
   const low = ctx.createBiquadFilter(),
     band = ctx.createBiquadFilter()
@@ -226,8 +226,6 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     compensate(compensation, time, glide, now)
   }
   let mode: number | undefined, gain: number | undefined
-  let even: Frame | undefined
-  let skew = 0
   return {
     input,
     update(p) {
@@ -252,15 +250,10 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     },
     pulse(p, frame) {
       const { time, step, seconds } = frame
-      // Pulses arrive swung, in pairs with one duration. Infer the short
-      // half from this pair and use its complement for the next long half.
-      if (step % 2 === 0) even = frame
-      else if (even && even.step + 1 === step)
-        skew = Math.max(0, Math.min(0.5, (time - even.time) / seconds - 1))
-      const span = seconds * (step % 2 ? 1 - skew : 1 + skew)
+      // The host already includes swing in this step's duration.
       const now = ctx.currentTime
       for (const { index, offset } of steps(p, step)) {
-        tune(p, index, Math.max(now, time + offset * span), now)
+        tune(p, index, Math.max(now, time + offset * seconds), now)
       }
     },
     close() {

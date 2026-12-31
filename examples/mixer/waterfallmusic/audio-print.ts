@@ -1,74 +1,96 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
+import type { DropRow } from '@waterfallmusic/sdk/dropdown'
+import '@waterfallmusic/sdk/dropdown'
 import { LitElement, css, html, type PropertyValues } from 'lit'
-import { indexedSelect } from '@waterfallsim/sdk/controls'
-import { live } from 'lit/directives/live.js'
 import { guard } from 'lit/directives/guard.js'
-import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
+import { mixerBuses, type Bus, type StripTapStage } from '@waterfallsim/studio/scene/mixer'
 import '@waterfallsim/studio/ui/channel-controls'
-import type { MonitorMode } from '@waterfallsim/studio/ui/channel-controls'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { download, wave } from '@waterfallmusic/sdk/wave'
 import type { MusicMixer } from '@waterfallmusic/sdk/controllers'
 import { renderTap, type MusicTransport } from '@waterfallmusic/sdk/transport'
-import { listeners } from '@waterfallmusic/sdk/midi-routing'
+import { players, stripHeading, stripTitles } from '@waterfallmusic/sdk/channel-title'
+import { audioLevel, audioPaths, audioRows } from '@waterfallmusic/sdk/midi-routing'
+import type { RouteChoice } from '@waterfallmusic/sdk/route-menu'
+import '@waterfallmusic/sdk/route-menu'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 
+const stages = ['pre', 'post', 'mixer'] as const
+const taps = ['Pre FX', 'Post FX', 'Post Mixer']
+// Where each tap is measured. The last one is the strip's own meter.
+const probes = { pre: 'Source', post: 'Channel', mixer: undefined } as const
+
 // Input is a tap. Redirecting a source is always done at its own output.
-// Share labels across the bank and keep each menu in its own channel.
+// Pass the name of what already plays into the strip, so an input without a tap can show it.
 export function audioStripRouting(project: MusicProject) {
-  const rows = project.tracks.audio.map(id => ({ id, title: project.audioLabel(id) }))
-  // Meter refreshes run during playback. Reuse the menus across those ticks
-  // instead of checking every possible edge on every animation update.
-  const dependencies = [project, project.tracks, project.submix, project.stripFeeds, ...project.audioNames]
-  const controls = (bus: Bus, hasInput: boolean) => {
+  // Meter refreshes run during playback. Reuse the menus across those ticks.
+  // Each menu checks its possible routes only while it is open.
+  const titles = stripTitles(project)
+  const dependencies = [...audioPaths(project), ...titles.values()]
+  const controls = (bus: Bus, source: boolean | string) => {
     const here = project.audioLabel(bus)
     const feed = project.stripFeeds[bus]
     const current = project.submix[bus] ?? 'main'
-    const input = (event: Event) => {
-      const id = (event.currentTarget as HTMLSelectElement).value
-      if (!id) project.listenTo(bus)
-      else
-        project.listenTo(
-          bus,
-          id as Bus,
-          feed?.stage,
-          feed ? (feed.monitor ?? 'in') : 'off',
-          feed?.armed ?? false,
-        )
+    const own = source ? (source === true ? 'Track' : source) : 'No Input'
+    const strips = () => audioRows(project).filter(row => row.id !== bus)
+    const from = (): DropRow[] => [
+      { id: '', label: 'No Input' },
+      ...strips().map(row => ({
+        ...row,
+        blocked:
+          feed?.bus === row.id
+            ? undefined
+            : project.submix[row.id] === bus
+              ? 'Already plays into this strip'
+              : !project.canListen(bus, row.id)
+                ? 'Makes a loop · this strip feeds it'
+                : undefined,
+        level: audioLevel(project, row.id, probes.post),
+      })),
+    ]
+    const points = (): DropRow[] =>
+      stages.map((id, i) => ({
+        id,
+        label: taps[i]!,
+        level: feed && audioLevel(project, feed.bus, probes[id]),
+      }))
+    const to = (): DropRow[] => [
+      { id: 'main', label: 'Main', level: audioLevel(project, 'Master') },
+      { id: 'sends', label: 'Sends Only' },
+      ...strips().map(row => ({
+        ...row,
+        blocked:
+          current === row.id || project.canRouteStrip(bus, row.id)
+            ? undefined
+            : project.stripFeeds[row.id]?.bus === bus
+              ? 'Already listens to this strip'
+              : 'Makes a loop · it feeds this strip',
+        level: audioLevel(project, row.id),
+      })),
+    ]
+    const listen = ({ detail: { id, point } }: CustomEvent<RouteChoice>) => {
+      const stage = point as StripTapStage | undefined
+      project.listenTo(bus, id ? (id as Bus) : undefined, stage)
     }
     return html`<div slot="io" class="audio-routing" role="group" aria-label=${here + ' routing'}>
-      <div class="source">
-        <label>Audio From<select aria-label=${here + ' Audio From'} @change=${input}>
-          <option value="" .selected=${live(!feed)}>${hasInput && !feed ? 'No tap' : 'No Input'}</option>
-          ${rows.map(
-            ({ id, title }) => html`<option value=${id}
-            ?disabled=${feed?.bus !== id && (project.submix[id] === bus || !project.canRouteStrip(id, bus))}
-            .selected=${live(feed?.bus === id)}>${title}</option>`,
-          )}
-        </select></label>
-        ${feed ? indexedSelect({ label: here + ' tap' }, taps, stages.indexOf(feed.stage), i => project.listenTo(bus, feed.bus, stages[i]!)) : null}
-      </div>
-      <mixer-channel-monitor .label=${here} .mode=${feed ? (feed.monitor ?? 'in') : 'off'} ?disabled=${!feed}
-        .armed=${feed ? !!feed.armed : undefined}
-        @monitor-change=${(e: CustomEvent<MonitorMode>) => feed && project.listenTo(bus, feed.bus, feed.stage, e.detail)}
-        @arm-change=${(e: CustomEvent<boolean>) => feed && project.listenTo(bus, feed.bus, feed.stage, feed.monitor, e.detail)}>
-      </mixer-channel-monitor>
-      <label>Audio To<select aria-label=${here + ' Audio To'}
-        @change=${(event: Event) => project.routeStrip(bus, (event.currentTarget as HTMLSelectElement).value as Bus | 'main' | 'sends')}>
-        <option value="main" .selected=${live(current === 'main')}>Main</option>
-        <option value="sends" .selected=${live(current === 'sends')}>Sends Only</option>
-        ${rows.map(
-          ({ id, title }) => html`<option value=${id} ?disabled=${!project.canRouteStrip(bus, id)}
-          .selected=${live(current === id)}>${title}</option>`,
-        )}
-      </select></label>
+      <music-route-menu class="source" ?data-tap=${!!feed} caption="Audio From" .label=${here + ' Audio From'} .rows=${from}
+        .value=${feed?.bus ?? ''} .text=${feed ? titles.get(feed.bus)! : own}
+        .hint=${feed ? stripHeading(project, feed.bus, titles.get(feed.bus)) : undefined}
+        .points=${points} .pointLabel=${here + ' tap'} .point=${feed?.stage}
+        @route-choose=${listen}></music-route-menu>
+      <music-route-menu caption="Audio To" .label=${here + ' Audio To'} .rows=${to} .value=${current}
+        .text=${current === 'main' ? 'Main' : current === 'sends' ? 'Sends Only' : titles.get(current)!}
+        .hint=${current === 'main' || current === 'sends' ? undefined : stripHeading(project, current, titles.get(current))}
+        @route-choose=${({ detail }: CustomEvent<RouteChoice>) =>
+          project.routeStrip(bus, detail.id as Bus | 'main' | 'sends')}></music-route-menu>
     </div>`
   }
-  return (bus: Bus, hasInput = false) =>
-    html`${guard([...dependencies, bus, hasInput], () => controls(bus, hasInput))}`
+  return (bus: Bus, source: boolean | string = false) =>
+    html`${guard([...dependencies, bus, source], () => controls(bus, source))}`
 }
 
 // Show direct connections in the selected channel's rack. These reach
-// the strip independently of monitoring and can be unplugged individually.
+// the strip independently of Audio From and can be unplugged individually.
 export function audioStripActions(project: MusicProject, bus: Bus) {
   const disconnect = (title: string, action: () => void, verb = 'Disconnect ') =>
     html`<button type="button" title=${verb + title} aria-label=${verb + title} @click=${action}>${title} ×</button>`
@@ -76,7 +98,7 @@ export function audioStripActions(project: MusicProject, bus: Bus) {
     ${project.tracks.midi
       .filter(n => project.audioTo(n) === bus)
       .map(n => {
-        const devices = listeners(project, n)
+        const devices = players(project, n).flatMap(d => (d.bypassed ? [] : [d.title]))
         return devices.length
           ? disconnect(
               project.sequence.channelLabel(n).replace(/^CH /, 'MIDI ') + ' · ' + devices.join(' + '),
@@ -85,22 +107,21 @@ export function audioStripActions(project: MusicProject, bus: Bus) {
           : null
       })}
     ${([0, 1] as const)
-      .filter(
-        slot => !project.instruments.legacy && project.clips.clipBuffer(slot) && project.clipTo(slot) === bus,
-      )
+      .filter(slot => project.clips.clipBuffer(slot) && project.clipTo(slot) === bus)
       .map(slot => disconnect('Clip ' + (slot + 1), () => project.routeClip(slot, 'off')))}
     ${mixerBuses
       .filter(({ id }) => project.submix[id] === bus)
       .map(({ id }) =>
-        disconnect(project.audioLabel(id), () => project.routeStrip(id, 'main'), 'Return to Main · '),
+        disconnect(stripHeading(project, id), () => project.routeStrip(id, 'main'), 'Return to Main · '),
       )}
-    ${project.canUndoInput ? html`<button type="button" @click=${() => project.undoInput()}>Undo input</button>` : null}
-    ${project.canUndoSubmix ? html`<button type="button" @click=${() => project.undoSubmix()}>Undo strip routing</button>` : null}
+    ${project.returns
+      .filter(id => project.returnOutput(id) === bus)
+      .map(id =>
+        disconnect(project.returnLabel(id), () => project.routeReturn(id, 'main'), 'Return to Main · '),
+      )}
   </div>`
 }
 
-const stages = ['pre', 'post', 'mixer'] as const
-const taps = ['Pre FX', 'Post FX', 'Post Mixer']
 const details = [
   'Before inserts and pan',
   'After inserts, before pan and level',
@@ -126,7 +147,6 @@ export class MusicAudioPrint extends LitElement {
       :host { display:block; container-type:inline-size; min-width:0; color-scheme:dark }
       section { padding:10px 12px; color:#e1edf1; background:linear-gradient(155deg,#263741,#121d24);
         font:600 12px/1.4 system-ui,sans-serif; border-top:1px solid #53636c }
-      p { color:#bfd1da; margin:6px 0 12px; font-weight:400; overflow-wrap:anywhere }
       footer button { width:auto; background:#16262d; color:#e8f5f7; border-color:#536c78 }
       button:disabled { opacity:.55 }
       header,footer { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px }
@@ -136,20 +156,21 @@ export class MusicAudioPrint extends LitElement {
       fieldset { margin:0; border:0; padding:0; display:grid; min-width:0; align-items:end; gap:8px;
         grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.1fr) auto }
       label { display:grid; gap:3px; min-width:0; color:#bed1dc }
-      select,button,output { width:100%; min-width:0; min-height:36px; padding:6px 8px;
+      music-dropdown { font:inherit; cursor:pointer; --drop-focus:#ffdb96 }
+      music-dropdown,button,output { width:100%; min-width:0; min-height:36px; padding:6px 8px;
         color:#e8f5f7; border:1px solid #536c78; background:#0e181f; border-radius:5px }
       output { display:flex; align-items:center; color:#bfd0d8 }
       button { background:#84e4c8; color:#0d2925; font-weight:750; border-color:#92f8dc; padding-inline:14px }
       button:enabled:hover { background:#adf8df; color:#132422 }
-      select:focus-visible,button:focus-visible { outline:2px solid #ffdb96; outline-offset:2px }
+      button:focus-visible { outline:2px solid #ffdb96; outline-offset:2px }
       fieldset:disabled { opacity:.72 }
       footer { margin-top:7px; font-weight:400; color:#bfd1da; overflow-wrap:anywhere }
       footer[data-error] { color:#ffd198 }
       @container (max-width:630px) {
         fieldset { grid-template-columns:repeat(2,minmax(0,1fr)) }
-        select,button,output { min-height:42px }
+        music-dropdown,button,output { min-height:42px }
       }
-      @media (forced-colors:active) { select,button,output { border-color:ButtonText } }
+      @media (forced-colors:active) { music-dropdown,button,output { border-color:ButtonText } }
       @container (max-width:285px) { fieldset { grid-template-columns:minmax(0,1fr) } }
     `,
   ]
@@ -237,7 +258,7 @@ export class MusicAudioPrint extends LitElement {
     const { project } = transport
     const bus = mixerBuses.find(row => row.id === source)
     const from = bus ? { bus: bus.id, stage: stages[stage]! } : undefined
-    const name = bus ? project.audioLabel(bus.id) + ' · ' + taps[stage] : 'Main'
+    const name = bus ? stripHeading(project, bus.id) + ' · ' + taps[stage] : 'Main'
     const slot = clips && this.target < 2 ? (this.target as 0 | 1) : undefined
     const job = new AbortController()
     this.job = job
@@ -294,34 +315,26 @@ export class MusicAudioPrint extends LitElement {
   }
 
   private labels() {
-    return ['Main', ...this.transport.project.tracks.audio.map(id => this.transport.project.audioLabel(id))]
+    const { project } = this.transport
+    const titles = stripTitles(project)
+    return ['Main', ...project.tracks.audio.map(id => stripHeading(project, id, titles.get(id)))]
   }
   /** Clip outputs belong to a host that supplies a deck. WaterfallMusic has no audio tracks. */
-  private clipAndSendControls() {
+  private clipControls() {
     const sources = this.labels()
     const { project } = this.transport
-    const modes = ['legacy', 'pre', 'post'] as const
-    const send = (which: 'TapeA' | 'TapeB', label: string) => html`<label>${label}
-      ${indexedSelect({ label }, ['Legacy · after pan', 'Pre · before pan', 'Post · after Dry'], modes.indexOf(project.sendModes[which]), n => project.setSendMode(which, modes[n]!))}
-    </label>`
+    if (!this.clips) return null
     return html`<fieldset ?disabled=${!!this.job}>
-        ${
-          !this.clips || project.instruments.legacy
-            ? null
-            : ([0, 1] as const).map(
-                slot =>
-                  html`<label>Clip ${slot + 1} output ${indexedSelect(
-                    { label: 'Clip ' + (slot + 1) + ' output' },
-                    [...sources.slice(1), 'No Output'],
-                    [...project.tracks.audio, 'off'].indexOf(project.clipTo(slot)),
-                    i => project.routeClip(slot, project.tracks.audio[i] ?? 'off'),
-                  )}</label>`,
-              )
-        }
-        ${send('TapeA', 'Send A · all strips')}
-        ${send('TapeB', 'Send B · all strips')}
-      </fieldset>
-      <p>Pre ignores mute and level. Post follows both.</p>`
+        ${([0, 1] as const).map(
+          slot =>
+            html`<label>Clip ${slot + 1} output ${choiceMenu(
+              html,
+              { label: 'Clip ' + (slot + 1) + ' output', choices: [...sources.slice(1), 'No Output'] },
+              [...project.tracks.audio, 'off'].indexOf(project.clipTo(slot)),
+              i => project.routeClip(slot, project.tracks.audio[i] ?? 'off'),
+            )}</label>`,
+        )}
+      </fieldset>`
   }
 
   protected override render() {
@@ -333,16 +346,16 @@ export class MusicAudioPrint extends LitElement {
     const selected = this.source ? ids.indexOf(this.source) + 1 : 0
     const detail = this.source ? details[this.stage] : 'Main mix including returns'
     return html`<section aria-label="Print audio">
-      ${this.clipAndSendControls()}
+      ${this.clipControls()}
       <header><strong>Print audio</strong><small>1 pattern · ${this.transport.project.sequence.seconds.toFixed(2)} s</small></header>
       <fieldset ?disabled=${busy}>
-        <label>Audio From ${indexedSelect({ label: 'Audio From' }, sources, selected, n => {
+        <label>Audio From ${choiceMenu(html, { label: 'Audio From', choices: sources }, selected, n => {
           this.source = ids[n - 1]
           this.refresh()
         })}</label>
         <label>Tap ${
           this.source
-            ? indexedSelect({ label: 'Audio tap' }, taps, this.stage, n => {
+            ? choiceMenu(html, { label: 'Audio tap', choices: taps }, this.stage, n => {
                 this.stage = n
                 this.refresh()
               })
@@ -350,10 +363,15 @@ export class MusicAudioPrint extends LitElement {
         }</label>
         <label>Print to ${
           this.clips
-            ? indexedSelect({ label: 'Print to' }, ['Track 1', 'Track 2', 'WAV file'], this.target, n => {
-                this.target = n
-                this.refresh()
-              })
+            ? choiceMenu(
+                html,
+                { label: 'Print to', choices: ['Track 1', 'Track 2', 'WAV file'] },
+                this.target,
+                n => {
+                  this.target = n
+                  this.refresh()
+                },
+              )
             : html`<output>WAV file</output>`
         }</label>
         <button type="button" aria-label=${file ? 'Export pattern WAV' : 'Print pattern to Track ' + (this.target + 1)} @click=${this.print}>${busy ? 'Rendering…' : file ? 'Export pattern WAV' : 'Print pattern'}</button>

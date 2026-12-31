@@ -40,8 +40,10 @@ import '@waterfallsim/studio/ui/preset-picker'
 import { readEQZoom } from '@waterfallsim/studio/ui/third-octave'
 import { bandColors, gainRange, plotFrequencies, zoomSteps, type PointEdit } from '@waterfallsim/studio/ui/eq-plot'
 import { matchesRecipe } from '@waterfallsim/studio/ui/preset-picker'
+import { bypassLabel, TitledFace } from '@waterfallsim/studio/ui/titled-face'
 import eqStyle from './styles/equalizer.css'
 import faceStyle from './styles/eq-face.css'
+import column from './styles/column-face.css'
 
 const resetFields = ['Hz', 'Gain', 'Q', 'Type'] as const
 const modeHelp = [
@@ -174,11 +176,13 @@ export class Equalizer extends SettingsPanel {
   declare private frequencyLock: boolean
   declare private snapOvertones: boolean
   declare private expanded: boolean
-  static override styles = [...super.styles, faceStyle, eqStyle]
+  static override styles = [...super.styles, faceStyle, eqStyle, column]
   private readonly memory = new InsertLibrary('EQ', eqFields, () => this.requestUpdate(), {
     read: readEQCurve,
     write: patch => writeEQCurve({ ...outputEQDefaults, ...patch }),
   })
+  /** A titlebar has the power and the presets, with "My EQs" among them. */
+  private readonly titled = new TitledFace(this)
   declare private pairEdits: boolean
   private chain?: Sidechain
   private readonly port = new RackConnection(this)
@@ -613,7 +617,8 @@ export class Equalizer extends SettingsPanel {
     const at = this.book.at
     const monitor = this.monitor?.band !== undefined || this.monitor?.filters ? 'band' : this.monitor ? 'lane' : 'mix'
     const presets = this.book.presets
-    return html`<header>
+    const bare = this.titled.on
+    return html`<header ?data-bare=${bare}>
       <div class="identity" aria-hidden="true">
         <svg viewBox="0 0 36 44" fill="none" stroke="currentColor" stroke-width="5.5">
           <path d="M17 4H24C35 4 34 21 22 21H14C4 21 5 4 17 4ZM14 21H22C35 21 30 40 19 40H11C0 40 2 21 14 21Z"/>
@@ -621,15 +626,15 @@ export class Equalizer extends SettingsPanel {
         </svg>
         <div>Equalizer<span>Spectrum</span></div>
       </div>
-      <div class="power">
-        ${effectPower({
+      <div class="power" ?data-unused=${!this.base.routes[at('Bypass')]}>
+        ${bare ? bypassLabel(!!this.base.routes[at('Bypass')]) : effectPower({
           settings: this.base, field: at('Bypass'), mix: at('Mix'), label: 'EQ', onBypass: () => this.stop(),
           hint: 'Compare the filtered signal with the dry signal. Turning on a zero blend restores a full blend.',
         })}
         ${this.routing(at('Bypass'),'EQ bypass')}
       </div>
-      <preset-picker instant compact .scene=${this.sliderVisit} .subject=${this.name} .recipes=${presets} .settings=${this.base}
-        @recipe-applied=${()=>this.chooseLane(0)}></preset-picker>
+      ${bare ? nothing : html`<preset-picker instant compact .scene=${this.sliderVisit} .subject=${this.name} .recipes=${presets} .settings=${this.base}
+        @recipe-applied=${()=>this.chooseLane(0)}></preset-picker>`}
       <div class="field mode">
         <label for="mode">Mode</label>
         ${indexedSelect({ id: 'mode', setting: at('Mode'), label: 'EQ mode', hint: modeHelp[this.mode] },
@@ -649,6 +654,7 @@ export class Equalizer extends SettingsPanel {
         <div class="row">
           ${editButtons({
             subject: 'EQ edit',
+            compact: bare,
             undo: this.cursor ? () => this.restore(false) : undefined,
             redo: this.cursor === this.history.length ? undefined : () => this.restore(true),
             undoHint: 'Undo the last EQ edit, drag or preset. Use Ctrl or Command Z.',
@@ -716,8 +722,8 @@ export class Equalizer extends SettingsPanel {
         }, eqOversampling, Math.round(this.base[oversample]), i => this.change('Oversample', i))}
         ${this.routing(oversample, 'EQ oversampling')}
       </div>` : nothing}
-      <button type="button" aria-expanded=${this.memory.open}
-        @click=${() => this.memory.toggle()}>My EQs</button>
+      ${this.titled.on ? nothing : html`<button type="button" aria-expanded=${this.memory.open}
+        @click=${() => this.memory.toggle()}>My EQs</button>`}
       <div class="timing">
         <span>${engines[liveEngine]} · ${this.rate / 1000} kHz${twice ? ' × 2' : ''}</span>
         <span>${delay ? (delay * 1000 / this.rate).toFixed(2) + ' ms' : '0 ms'} EQ delay</span>
@@ -964,7 +970,7 @@ export class Equalizer extends SettingsPanel {
         <small>${this.mastering ? 'Ctrl-drag to hunt · Shift for Q or overtones · Alt locks Hz · Try 6k8' : 'Shift for fine edits · Alt-drag for Q'}</small>
       </div>
       <div class="dials">
-        <div class="global">
+        <div class="global dial-bank">
           ${this.dial(at('LowCut'), 'Low cut')}
           ${this.dial(at('HighCut'), 'High cut')}
           ${this.dial(at('Scale'), 'Gain scale')}

@@ -25,7 +25,7 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId, trac
   const lead = glideLead(ctx)
   let opening: Promise<void> | undefined
   let node: AudioWorkletNode | undefined
-  let frame: TapeDesign | undefined
+  let frame: (TapeDesign & { highQualityAudio?: number }) | undefined
   let mix = 0
   let release = 0
   let closed = false
@@ -90,6 +90,7 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId, trac
         channelCountMode: 'explicit',
         processorOptions: {
           live: !('startRendering' in ctx),
+          highQualityAudio: frame?.highQualityAudio ?? 0,
           insert: id === 'Tape',
           stripSeed: stripTapeSeed(track),
           seed: id === 'Tape' ? 10493 : id === 'TapeA' ? 52637 : 83063,
@@ -109,7 +110,7 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId, trac
     }
   }
 
-  function update(s: TapeDesign, amount: number) {
+  function update(s: TapeDesign & { highQualityAudio?: number }, amount: number) {
     if (closed) return
     frame = s
     // Mix reaches the worklet after lead. From full scale its bypass fade falls as

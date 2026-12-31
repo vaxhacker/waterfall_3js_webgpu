@@ -35,7 +35,11 @@ export class DuetDesktop extends LitElement {
     desktop-window:not([floating]) { top: 86px; }
     #desktop-mixer:not([floating]) { left: clamp(8px, 3%, 100% - var(--window-width) - 8px); }
     :is(#desktop-eq, #desktop-history):not([floating]) { left: max(8px, 97% - var(--window-width)); }
-    #desktop-history:not([floating]) { top: 160px; }
+    :host(:not([data-music])) #desktop-history:not([floating]) { top: 160px; }
+    nav history-buttons {
+      --key:36px; --book-line:transparent; --book-ink:currentColor;
+      --book-accent:var(--aqua); --book-tint:var(--ui-hover); --book-sans:inherit;
+    }
     :is(#desktop-bindings,#desktop-midi,#desktop-steps,#desktop-wf33):not([floating]) { left: max(8px, (100% - var(--window-width)) / 2); }
     :host([data-music]) {color-scheme:dark}
     :host([data-music]) nav button:not(.trigger) {padding:0 8px;font-size:13px}
@@ -54,27 +58,46 @@ export class DuetDesktop extends LitElement {
       :host([data-music]) nav button:not(.trigger) span {display:none}
     }
     @media (max-width: 580px) {
-      :host([data-music]) nav > button:is([data-id=wf33],[data-id=mixer]) { display:none; }
+      :host([data-music]) nav > button:is([data-id=notes],[data-id=lfo],[data-id=octopus],[data-id=bindings]) { display:none; }
     }
     :host([data-music]) nav { max-width:calc(100% - 28px);z-index:3 }
-    :host([data-music]) desktop-window:not([floating]) {left:max(8px,(100% - var(--window-width))/2);--window-height:calc(100dvh - var(--music-top, 86px) - var(--input-status-height,0px) - 28px)}
+    :host([data-music]) desktop-window:not([floating]) {left:max(8px,(100% - var(--window-width))/2);--window-height:calc(100dvh - var(--music-top, 86px) - var(--dock-height,0px) - 28px)}
     :host([data-music]) desktop-window:not([sized],[floating]) {width:min(var(--desktop-width), 100% - 18px)}
-    :host([data-music]) desktop-window {max-height:calc(100dvh - var(--music-top,86px) - var(--input-status-height,0px) - 28px)}
+    :host([data-music]) desktop-window {max-height:calc(100dvh - var(--music-top,86px) - var(--dock-height,0px) - 28px)}
+    /* A window keeps the size it was dragged to. Hold that to the free space too. */
+    :host([data-music]:not([data-embedded])) desktop-window[sized] {
+      --window-height:calc(100dvh - var(--music-top,86px) - var(--step,0px) - var(--dock-height,0px) - 28px) !important;
+    }
+    /* Each device window opens a step lower than the one before it, clear of
+       the transport. A small screen has no room for steps. */
+    :host([data-music]) desktop-window[data-guest]:not([floating]) {
+      --step:calc(min(var(--desktop-slot,0),5) * 26px);
+      top:calc(var(--music-top,86px) + var(--step));
+      left:clamp(8px,(100% - var(--window-width))/2 + var(--step),max(8px,100% - var(--window-width) - 8px));
+      --window-height:calc(100dvh - var(--music-top,86px) - var(--step) - var(--dock-height,0px) - 28px);
+      max-height:var(--window-height);
+    }
+    @media (max-width:810px),(max-height:550px) {
+      :host([data-music]) desktop-window[data-guest]:not([floating]) {--step:0px}
+    }
     /* A generator follows the clock without exposing the mixer behind it. */
     :host([data-music]) nav:has(~ [id^="desktop-generate-"][front]:not([folded])) ~ #desktop-midi {display:none}
     :host([data-embedded]) desktop-window {
       position:absolute;
-      --window-height:calc(100cqh - 64px - var(--input-status-height,0px) - 28px);
+      --window-height:calc(100cqh - 64px - var(--dock-height,0px) - 28px);
       max-width:calc(100% - 16px); max-height:var(--window-height);
     }
     :host([data-embedded]) desktop-window:not([floating]) {
-      --window-height:calc(100cqh - var(--music-top,86px) - var(--input-status-height,0px) - 28px);
+      --window-height:calc(100cqh - var(--music-top,86px) - var(--dock-height,0px) - 28px);
+    }
+    :host([data-embedded]) desktop-window[data-guest]:not([floating]) {
+      --window-height:calc(100cqh - var(--music-top,86px) - var(--step,0px) - var(--dock-height,0px) - 28px);
     }
     :host([data-embedded]) #desktop-history:not([floating]) {top:var(--music-top,86px)}
     /* Studio remembers an explicitly resized window across sessions. A
        saved full-page height still needs to fit in this desk's free space. */
     :host([data-embedded]) desktop-window[sized] {
-      --window-height:calc(100cqh - var(--music-top,86px) - var(--input-status-height,0px) - 28px) !important;
+      --window-height:calc(100cqh - var(--music-top,86px) - var(--step,0px) - var(--dock-height,0px) - 28px) !important;
     }
     @container desk (width < 1680px) {
       nav button:is([data-id=octopus],[data-id=notes],[data-id=lfo],[data-id=bindings]) span {display:none}
@@ -88,13 +111,15 @@ export class DuetDesktop extends LitElement {
     @container desk (width < 841px) {
       nav {top:9px;left:8px;padding:4px}
       nav b, nav button[data-id=octopus], nav button[data-id=lfo], nav button[data-id=notes] {display:none}
-      :host([data-embedded]) desktop-window:not([floating]) {--music-top:64px;top:64px}
+      :host([data-embedded]) desktop-window:not([floating]) {--music-top:64px;--step:0px;top:64px}
+      :host([data-embedded]) desktop-window[data-guest]:not([floating]) {--step:0px}
     }
     @container desk (width < 581px) {
-      nav > button:is([data-id=mixer],[data-id=wf33]) {display:none}
+      nav > button[data-id=bindings] {display:none}
     }
     @container desk (width < 425px) {
       nav button[data-id=agate] {display:none}
+      nav:has(history-buttons) button[data-id=wallpaper] {display:none}
     }
     @container desk (width < 360px) {
       nav button[data-id=bindings] {display:none}
@@ -113,7 +138,6 @@ export class DuetDesktop extends LitElement {
     .music-script pre {color:var(--aqua)}
     .music-script pre[data-error] {color:#ffb697}
     .patch select {background:#0a1619;color:var(--aqua);border:1px solid #ffffff38;border-radius:5px;padding:4px}
-    .patch small {color:#b1c8d0}
     .backdrop {position:fixed;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
     .pictures {container-type:inline-size;color:var(--desk-face,#f3fbfc)}
     .picture-bar {display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 10px;border-bottom:var(--ui-stroke)}
@@ -141,6 +165,7 @@ export class DuetDesktop extends LitElement {
     .pictures p button {text-decoration:underline;min-height:36px}
     .patch [aria-pressed=true] {background:#95f0cf;color:#102a27}
     .patch input[type=number]{max-width:64px}
+    @media(max-width:424px){nav:has(history-buttons) button[data-id=wallpaper] {display:none}}
     @media(max-width:840px){nav button[data-id=octopus], nav button[data-id=lfo],nav button[data-id=notes]{display:none}}
     @media(max-width:650px){nav b{display:none}}
     @media (max-width: 359px) {
@@ -203,9 +228,13 @@ export class DuetDesktop extends LitElement {
 
   constructor() {
     super()
-    this.addEventListener('input-status-height', e =>
-      this.style.setProperty('--input-status-height', (e as CustomEvent<number>).detail + 'px'),
-    )
+    this.addEventListener('dock-height', e => {
+      const { detail } = e as CustomEvent<number>
+      this.style.setProperty('--dock-height', detail + 'px')
+      // The bar stands 10 px above the edge. Dragged windows stop on top of it.
+      this.style.setProperty('--window-floor', detail + 10 + 'px')
+      window.dispatchEvent(new Event('window-floor'))
+    })
     // A desk that only uses its own sounds must not open a dropped file, or
     // let the browser leave the page to show it.
     const refuse = (event: DragEvent) => {

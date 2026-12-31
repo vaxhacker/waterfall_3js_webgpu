@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Control, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { stripControllers } from '@waterfallmusic/sdk/devices/types'
 const flags = [1, 2, 3, 4, 5]
@@ -276,10 +277,7 @@ function face(f: Face) {
     return html`<label>${label}
       ${
         d.choices
-          ? html`<select aria-label=${'Windsock ' + d.label}
-        @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${d.choices.map((name, i) => (d.reserved?.includes(i) ? null : html`<option value=${i} .selected=${value === i}>${name}</option>`))}
-      </select>`
+          ? choiceMenu(html, { ...d, label: 'Windsock ' + d.label }, value, n => change({ [key]: n }))
           : html`<output>${value}%</output><input type="range" min=${d.min} max=${d.max}
         step="1" aria-label=${'Windsock ' + d.label} .value=${String(value)}
         @input=${(e: Event) => change({ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}>`
@@ -294,13 +292,13 @@ function face(f: Face) {
         box-shadow:inset 0 2px #b7b9ad9c,inset 0 -4px #1b2426,0 4px 6px #1007137d}
       .windsock * {box-sizing:border-box;min-width:0}
       .windsock :focus-visible {outline:3px solid #7beaff;outline-offset:1px}
-      .windsock button,.windsock select {border-radius:4px;min-height:36px;font:700 12px/1.25 Arial,sans-serif;
+      .windsock button,.windsock :is(select, music-dropdown) {--drop-focus:#7beaff;border-radius:4px;min-height:36px;font:700 12px/1.25 Arial,sans-serif;
         border:1px solid #121718;color:#fff4de;background:linear-gradient(#444743,#292c2c 64%,#222528);
         box-shadow:inset 0 1px #ffffff60,inset 0 -2px #16191d,0 1px #b8c8c778;padding:6px}
       .windsock button[aria-pressed=true] {color:#391b0a;border-color:#3b2816;
         background:linear-gradient(#ffdda1,#ffa339 48%,#d47222);
         box-shadow:inset 0 1px #ffec9c,inset 0 -3px #a54d1e,0 1px #ffe8aa74}
-      .windsock button:hover,.windsock select:hover {border-color:#ffc26f}
+      .windsock button:hover,.windsock :is(select, music-dropdown):hover {border-color:#ffc26f}
       .windsock .ws-plate {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.8fr);
         border:1px solid #101619;border-radius:6px;overflow:hidden;
         background:linear-gradient(165deg,#fff0c8,#d0b584);box-shadow:0 1px #cec9b7}
@@ -342,7 +340,7 @@ function face(f: Face) {
       .windsock .ws-edit {padding:7px 8px;margin-top:9px;display:grid;gap:7px;grid-template-columns:repeat(4,minmax(0,1fr));
         border:1px solid #1e282c;border-radius:6px;background:#1e282db5;box-shadow:inset 0 1px #0d1013,0 1px #b4b6a344}
       .windsock .ws-edit label {display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px;color:#fff4de}
-      .windsock .ws-edit select,.windsock .ws-edit input {width:100%;margin:0;grid-column:1/-1;accent-color:#ffa458;min-height:32px}
+      .windsock .ws-edit :is(select, music-dropdown),.windsock .ws-edit input {width:100%;margin:0;grid-column:1/-1;accent-color:#ffa458;min-height:32px}
       .windsock .ws-edit output {font:700 12px monospace;color:#ffcc8a}
       @container (width<555px) {
         .windsock .ws-layout {grid-template-columns:1fr}

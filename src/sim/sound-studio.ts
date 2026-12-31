@@ -220,7 +220,7 @@ export function createStudio(
   // live crossfader.
   const sum = gain(1)
   const output = gain(0)
-  const tape = tapeRack(nodes, sum, undefined, readKey, library)
+  const tape = tapeRack(nodes, sum, undefined, readKey, library, !!patchSources)
   // The original scene graph needs no extra post-insert splitters.
   const mixer = createMixer(nodes, sum, tape.b.input, output, tape, readKey, !!patchSources)
   const inputs: SourceInputs = patchSources?.(mixer.inputs) ?? mixer.inputs
@@ -708,6 +708,7 @@ export function createStudio(
     inputs: mixer.inputs,
     submix: mixer.submix,
     connectTap: mixer.connectTap,
+    tapSeconds: mixer.tapSeconds,
     schedule,
     updateScene,
     update(_flow: number, _distance: number, ...args: Parameters<typeof updateScene>) {

@@ -178,7 +178,7 @@ assert.equal(Object.keys(major).length, 12);
 for (const tonic of [0, 3, 7, 11])
 	for (const n of pitches({ ...major, tonic }, two))
 		assert([0, 2, 4, 5, 7, 9, 11].includes((n - tonic) % 12));
-v.actions[7]({ currentTarget: { selectedIndex: 12 } });
+v.actions[7]({ currentTarget: { value: "12" } });
 assert.deepEqual(v.changes[1], { map1: 12 });
 assert(preview({ map1: 12 }, chord(two)).screen.includes("2 silenced"));
 v.actions[0]();

@@ -128,6 +128,9 @@ export type GeneratorState = {
   layer?: boolean
   patches: Partial<Record<GeneratorId, Patch>>
 }
+export function phraseLength(state: GeneratorState) {
+  return state.active === 'junglegym' ? junglegym.phrase : 0
+}
 export const generatorIds = Object.keys(generators) as GeneratorId[]
 export const generatorDefaults = (g: Generator): Patch => deviceDefaults(g)
 export function checkedGenerator(state: GeneratorState): GeneratorState {
@@ -147,16 +150,17 @@ export function checkedGenerator(state: GeneratorState): GeneratorState {
       throw TypeError('Unknown MIDI generator')
     patches[id] = readDevicePatch(generators[id]!, p)
   }
+  if (state.active) patches[state.active] ??= generatorDefaults(generators[state.active]!)
   return { active: state.active, patches, ...(state.layer === undefined ? {} : { layer: state.layer }) }
 }
 
 // Exactly one immutable event list is used by piano roll, mixer, synth and ports.
-export function generate(state: GeneratorState, length: number, input?: readonly Hit[]): Hit[] {
+export function generate(state: GeneratorState, length: number, input?: readonly Hit[], bar = 0): Hit[] {
   if (!state.active) return []
   const g = generators[state.active]!
   const patch = state.patches[state.active] ?? generatorDefaults(g)
   return g
-    .generate({ ...patch }, length, input)
+    .generate({ ...patch }, length, input, bar)
     .filter(
       n =>
         Number.isFinite(n.at) &&
@@ -237,7 +241,7 @@ export function generatorPreview(
       .some(s => s.velocity)
   )
     return { input, notes: [] }
-  return { input, notes: generate(state, sequence.length, fromTrack ? input : undefined) }
+  return { input, notes: generate(state, sequence.length, fromTrack ? input : undefined, bar) }
 }
 
 export function generateForTrack(

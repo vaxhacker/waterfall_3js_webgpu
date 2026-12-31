@@ -447,6 +447,18 @@ test('Mix listens only when enabled, filters track modulation and disconnect kee
   assert.deepEqual([chain.mode, chain.level, chain.input, chain.value], [undefined, 0, 0, 0])
 })
 
+test('a desk that hears only its own mix follows it from the first sound, with nothing to choose', () => {
+  let current
+  const s = { ...defaults, chainPeak: 100, chainGain: 0, chainAttack: 1, chainRelease: 20 }
+  const chain = new Sidechain(() => current?.source)
+  chain.hearMix()
+  assert.deepEqual([chain.mode, chain.input], ['Mix', 0])
+  current = new TestContext()
+  chain.tick(s, 0.1)
+  current.checkGraph()
+  close(chain.input, 0.5)
+})
+
 test('Mix releases stale blocks on suspension and attaches once to a replacement output', async () => {
   const first = new TestContext()
   let current = first

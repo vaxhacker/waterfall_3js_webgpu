@@ -20,7 +20,7 @@ const kick = 0,
   rim = 4,
   tom = 5
 const barSteps = 16
-const phrase = 4 * barSteps
+export const phrase = 4 * barSteps
 
 // Each cell stores a rest (-1), automatic stroke (0) or exact MIDI velocity.
 export function editKey(lane: number, at: number) {
@@ -236,8 +236,15 @@ function playBar(p: Patch, start: number, length: number, notes: Pulse[]) {
 }
 
 /** Straight sixteenths. Swing and channel routing belong to the host. */
-export function generate(p: Patch, length: number, _input?: readonly Pulse[]): Pulse[] {
+export function generate(p: Patch, length: number, _input?: readonly Pulse[], bar = 0): Pulse[] {
   if (!Number.isSafeInteger(length) || length < 1) return []
+  if (length < phrase) {
+    const from = (bar * length) % phrase
+    return generate(p, phrase)
+      .map(hit => ({ ...hit, at: (hit.at + phrase - from) % phrase }))
+      .filter(hit => hit.at < length)
+      .sort((a, b) => a.at - b.at || a.note - b.note)
+  }
   const notes: Pulse[] = []
   for (let start = 0; start < length; start += barSteps) playBar(p, start, length, notes)
   return notes.sort((a, b) => a.at - b.at || a.note - b.note)

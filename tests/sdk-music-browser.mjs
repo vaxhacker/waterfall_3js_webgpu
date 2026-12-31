@@ -1,3 +1,4 @@
+import { routeMenu } from './sdk-music-routes.mjs'
 import { fillTracks } from './sdk-music-tracks.mjs'
 import assert from 'node:assert/strict'
 
@@ -44,7 +45,7 @@ export async function musicSessionChecks(page) {
     const controlled=controls.read('@studio.audioWf33X')
     const original=project.describe()
     await window.waterfallMusic.openInput({picture:null})
-    const picture=window.waterfallMusic.desktop.active
+    const picture=window.waterfallMusic.launcher.active
     await window.waterfallMusic.openInput({target:'audioWf33X'})
     return {rejection,minimum,atEnd,before,after,stopped,updated,controlled,picture,
       unchanged:JSON.stringify(original)===JSON.stringify(project.describe())}
@@ -57,15 +58,10 @@ export async function musicSessionChecks(page) {
   await page.locator('sensor-studio .matrix').waitFor({state:'attached'})
   await page.evaluate(async()=>{
     const h=window.waterfallMusic
-    await h.openInput('chainDepth')
-    h.desktop.close('sensor')
-  })
-  await page.locator('#desktop-input side-chain').waitFor()
-  await page.evaluate(async()=>{
-    const h=window.waterfallMusic
-    h.desktop.close('input')
+    h.launcher.close('sensor')
     await h.desktop.open('spectra')
   })
+  assert.equal(await page.locator('#desktop-spectra .patch small').count(),0)
   await page.getByRole('button',{name:'Show on desktop',exact:true}).click()
   const stage=page.locator('spectra-scope[projection]')
   await stage.waitFor()
@@ -122,7 +118,7 @@ export async function musicSessionChecks(page) {
     return {peak,loaded:h.mixer.tracks[0].loaded,doubled:!!h.project.clips.clipBuffer(0)}
   })
   assert.deepEqual(print,{peak:0,loaded:true,doubled:false})
-  await page.locator('midi-channel-mixer music-toolbar[slot=transport]').waitFor()
+  await page.locator('music-dock > music-toolbar').waitFor()
   assert.equal(await page.locator('#play,#stop,#seek,[slot=audition],input[type=file][accept*=audio]').count(),0)
   assert.equal(await page.getByRole('button',{name:/Preview clips|Stop clip preview/i}).count(),0)
   // An SDK client can still play an internal take. Global Stop releases
@@ -158,17 +154,17 @@ async function printPanelChecks(page) {
   assert.equal(await panel.getByLabel('Print to',{exact:true}).count(),0)
   assert.equal(await panel.getByLabel(/^Clip [12] output$/).count(),0)
   assert.equal(await panel.getByText(/Track [12]|Clip [12]/).count(),0)
-  assert.equal(await page.locator('music-toolbar').count(),0)
+  assert.equal(await page.locator('music-toolbar').count(),1)
   await page.evaluate(()=>window.waterfallMusic.desktop.close('mixer'))
 }
 
 async function musicScriptChecks(page) {
   const result = await page.evaluate(async () => {
-    const { script, desktop, project, sequence, transport, controls, receiver } = window.waterfallMusic
+    const { script, launcher, desktop, project, sequence, transport, controls, receiver } = window.waterfallMusic
     const run = code => script.run(code)
     const read = () => JSON.stringify([project.describe(), transport.describe()])
     const catalog=controls.describe()
-    for(const {id} of desktop.apps)if(!Object.hasOwn(catalog.commands,'@open.'+id))
+    for(const {id} of launcher.apps)if(!Object.hasOwn(catalog.commands,'@open.'+id))
       throw Error('Unreachable app '+id)
     run('receive("Wf33", 1)')
     if(run('channel(1,{program:2}); get("audioWf33Sound")')!=='2')throw Error('Stale program')
@@ -294,14 +290,12 @@ export async function musicTimingChecks(page) {
         t.seek(long?2.6:1.5)
         await t.play()
         if(!t.playing)throw Error(t.error||'No playback clock')
-        await p.chain.connect('Mix')
-        if(p.chain.mode!=='Mix')throw Error('Could not connect the live mixer tap')
+        if(p.chain.mode!=='Mix')throw Error('The sidechain does not follow the mix')
         const old=t.position
         s.clock(240)
         curves.push([old,t.position])
         if (p.chain.mode!=='Mix')throw Error('Tempo edit lost the mixer tap')
         t.stop()
-        p.chain.disconnect()
         if(long)p.clips.clearClip(1)
       }
     }
@@ -315,28 +309,15 @@ export async function musicTimingChecks(page) {
     p.routeClip(0,'Field')
     p.receive('Field',2)
     s.setStep(2,2,{velocity:127,gate:1})
-    // Modern clip routes join their destination after the instrument gate.
-    // Earlier projects instead route clips through Field and Grains gates.
+    // Clip routes join their destination after the instrument gate.
     const direct=await encode()
     const firstDirect=new Int16Array(await direct.blob.arrayBuffer(),44).findIndex(x=>Math.abs(x)>2)
-    const {documents}=window.waterfallMusic
-    const old=JSON.parse(documents.save())
-    old.legacySources=true
-    old.clipOutputs=['Field','Grains']
-    documents.load(JSON.stringify(old))
-    const {blob}=await encode()
-    const left=new Int16Array(await blob.arrayBuffer(),44).filter((_,i)=>i%2===0)
-    const first=left.findIndex(x=>Math.abs(x)>2)
-    const middle=Math.abs(left[2405])
-    const late=Math.abs(left[6200])
     t.stop()
-    return {curves,firstDirect,first,middle,late}
+    return {curves,firstDirect}
   })
   for(const [old,cue] of proof.curves)assert.ok(Math.abs(cue-old/2)<.03,JSON.stringify(proof))
   assert.equal(Math.floor(proof.firstDirect/2),80,'Instrument gate muted an independent clip')
-  assert.equal(proof.first,2405)
-  assert.ok(proof.middle>200&&proof.late<proof.middle/20,JSON.stringify(proof))
-  console.log('Passed running tempo, loop, Mix input continuity and sub-frame MIDI gate tests')
+  console.log('Passed running tempo, loop, Mix input continuity and independent clip routing tests')
 }
 
 export async function musicMidiOutputChecks(page) {
@@ -360,39 +341,41 @@ export async function musicMidiOutputChecks(page) {
     await desk.desktop.open('midi')
   })
   const panel=page.locator('midi-channel-mixer')
-  await panel.getByRole('button',{name:'Connect MIDI output'}).waitFor()
-  const devices=panel.getByRole('group',{name:'Add a device'})
-  const menus=devices.locator('rack-add')
-  await menus.first().waitFor()
-  const inventory=await menus.evaluateAll(items=>items.map(menu=>[menu.caption,menu.choices.map(choice=>choice.id)]))
-  assert.deepEqual(inventory.map(([name])=>name),['Generators','Instruments','Audio FX','MIDI tools','Monitors'])
+  const adder=panel.locator('music-add-device')
+  await adder.waitFor()
+  assert.equal(await adder.count(),1,'One way to add a device')
+  const kinds=new Map(await adder.evaluate(({entries})=>entries.filter(({key})=>key.startsWith('chain:')).map(({key,kind})=>[key.slice(6),kind])))
   const basic=['pitch','range','velocity','length','timing']
-  const keys=inventory.flatMap(([,ids])=>ids)
-  assert.equal(new Set(keys).size,keys.length,'Duplicate devices in category menus')
-  for(const id of basic) assert.ok(keys.includes(id),id)
-  const guitar=['pedal','amp','cabinet']
-  for(const id of guitar) assert.ok(inventory.find(([name])=>name==='Audio FX')[1].includes(id),id)
-  assert.ok(inventory.find(([name])=>name==='Instruments')[1].includes('onewave'))
-  assert.equal(keys.length-basic.length,71)
-  const generators=devices.getByRole('combobox',{name:/Add Generators/})
+  for(const id of basic) assert.equal(kinds.get(id),'midi',id)
+  for(const id of ['pedal','amp','cabinet']) assert.equal(kinds.get(id),'effect',id)
+  assert.equal(kinds.get('onewave'),'instrument')
+  assert.equal(kinds.size-basic.length,72)
+  const opener=adder.getByRole('button',{name:'Add device'})
   const saved=await page.evaluate(()=>window.waterfallMusic.documents.save())
-  await generators.click()
-  await devices.getByRole('option',{name:/Pulse Forge/}).waitFor()
-  await devices.locator('app-preview .art').waitFor()
-  await generators.press('Escape')
-  assert.equal(await generators.getAttribute('aria-expanded'),'false')
+  await opener.click()
+  const search=adder.getByRole('combobox',{name:'Search devices'})
+  await search.fill('Pulse Forge')
+  await adder.getByRole('treeitem',{name:'Pulse Forge',exact:true}).waitFor()
+  await adder.locator('app-preview .unit').waitFor()
+  await search.press('Escape')
+  await search.waitFor({state:'detached'})
+  assert.equal(await opener.getAttribute('aria-expanded'),'false')
   assert.equal(await page.evaluate(()=>window.waterfallMusic.documents.save()),saved)
-  const button=name=>panel.getByRole('button',{name,exact:true})
   assert.equal(await page.evaluate(()=>window.testMidi.requests.length),0)
-  await button('Connect MIDI output').click()
-  const port=panel.getByLabel('MIDI output port')
-  await port.selectOption('1')
-  const arm=button('Send MIDI channel 16')
-  await arm.waitFor()
-  assert.deepEqual(await page.evaluate(()=>window.testMidi.requests),[{sysex:false}])
-  assert.deepEqual(await page.evaluate(()=>window.testMidi.wire),[])
-  await arm.click()
+  // The menu names no hardware until it may ask the browser. One port is taken at once.
+  const to=routeMenu(panel,'MIDI channel 16 MIDI To')
+  await to.choose('find')
   await page.waitForFunction(()=>window.waterfallMusic.transport.midi.describe().armed.includes(16))
+  assert.deepEqual(await page.evaluate(()=>window.testMidi.requests),[{sysex:false}])
+  assert.deepEqual([await to.text(),await to.value()],['Test device','port:test-private-id'])
+  // Leaving the hardware closes the port. Choosing it again asks nothing new.
+  await to.choose('0')
+  assert.deepEqual(await page.evaluate(()=>[window.waterfallMusic.transport.midi.describe(),window.testMidi.port.opened]),
+    [{connected:false,armed:[]},false])
+  await to.choose('port:test-private-id')
+  await page.waitForFunction(()=>window.waterfallMusic.transport.midi.describe().armed.includes(16))
+  assert.equal(await page.evaluate(()=>window.testMidi.requests.length),1)
+  assert.deepEqual(await page.evaluate(()=>window.testMidi.wire),[])
   assert.deepEqual(await page.evaluate(()=>{
     const h=window.waterfallMusic
     if(JSON.stringify(h.documents.save()).includes('test-private-id'))throw Error('Device leaked to song')

@@ -288,6 +288,15 @@ function performanceRig(start = 0) {
   return { score, queue, armed, heard, pending, advance, tick }
 }
 
+test('the MIDI queue forgets strikes after their releases reach the port', () => {
+  const { queue, tick, advance } = performanceRig()
+  for (let ms = 0; ms <= 4000; ms += 20) tick(ms)
+  // The first note is held and the second is scheduled.
+  assert.equal(queue.struck.size, 2)
+  queue.stop(advance(4010))
+  assert.equal(queue.struck.size, 0)
+})
+
 test('a live track move releases the old channel and a pan edit preserves the replacement notes', () => {
   const { score, queue, heard, pending, advance, tick } = performanceRig()
   tick(0)

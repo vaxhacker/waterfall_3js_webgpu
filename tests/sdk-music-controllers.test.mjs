@@ -45,9 +45,26 @@ const open = (song, apps) => createMusicControllers(mix, () => {}, song, undefin
 const link = target => ({ target, amount: 100, shape: 'Linear', attack: 0, release: 0, mode: 'Hold' })
 const targets = routes => Object.fromEntries(Object.entries(routes).map(([id, set]) => [id, set.map(r => r.target)]))
 
+test('a held control on an absent track cannot set the level of its replacement', () => {
+  const score = new StepSequence()
+  score.hasTrack = n => n === 1
+  const { host } = open(score)
+  host.apply(new Map(), new Map([['@midi1.volume', -1], ['@midi2.volume', -1]]))
+  assert.equal(score.channel(1).volume, 0)
+  score.hasTrack = () => true
+  assert.equal(score.channel(2).volume, score.channel(2, false).volume)
+})
+
 test('controllers start without a score', () => {
   const devices = open()
   assert.ok(Object.values(devices.routes).flat().every(r => !r.target.includes('midi')))
+})
+
+test('the public song commands open the three modulation apps without a host catalog', () => {
+  const opened = []
+  const controls = createMusicControllers(mix, id => opened.push(id), new StepSequence())
+  for (const id of ['lfo', 'octopus', 'sensor']) controls.invoke('@open.' + id)
+  assert.deepEqual(opened, ['lfo', 'octopus', 'sensor'])
 })
 
 test('links to removed tracks take the factory link and every other link survives', () => {
