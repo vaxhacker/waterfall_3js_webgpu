@@ -193,12 +193,17 @@ export function turnPage(p: Patch): Patch {
   return edits
 }
 
+/** The page that follows this one when every loop turns it. */
+export function nextPage(p: Patch): Patch | undefined {
+  return p.auto ? { ...turnPage(p), armed: 0 } : undefined
+}
+
 // The transport supplies a loop-relative tick. Arm once after half a step,
 // then mutate only at the wrap. Opening or redrawing the panel never writes.
 export function advance(p: Patch, tick: number): Patch | undefined {
   if (!p.auto || tick < 0) return
   if (tick >= 0.5) return p.armed ? undefined : { armed: 1 }
-  if (p.armed) return { ...turnPage(p), armed: 0 }
+  if (p.armed) return nextPage(p)
 }
 
 export function signals(p: Patch, at: number) {
@@ -647,5 +652,6 @@ export const generator: Generator = {
   ],
   generate,
   advance,
+  turn: nextPage,
   face,
 }

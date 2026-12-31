@@ -185,6 +185,32 @@ interface EventPlan {
   dropped: Map<number, number>
 }
 
+/** Devices work in sixteenths, so a full note can end a rounding error after the
+ * attack that repeats it, and a receiver would then silence that attack. Release
+ * on the first attack of the same instant. Attacks keep their exact times. */
+function releases(notes: readonly Voiced[]) {
+  const instant = 1e-9
+  const attacks = new Map<number, number[]>()
+  for (const { note, start } of notes) {
+    const row = attacks.get(note)
+    if (row) row.push(start)
+    else attacks.set(note, [start])
+  }
+  for (const row of attacks.values()) row.sort((a, b) => a - b)
+  return ({ note, start, end }: Voiced) => {
+    const row = attacks.get(note)!
+    let low = 0
+    let high = row.length
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (row[middle]! > end - instant) high = middle
+      else low = middle + 1
+    }
+    const next = row[low]
+    return next !== undefined && next > start && next < end ? next : end
+  }
+}
+
 function integer(n: number, lo: number, hi: number) {
   if (!Number.isInteger(n) || n < lo || n > hi)
     throw RangeError('Expected an integer from ' + lo + ' to ' + hi)
@@ -398,6 +424,26 @@ export class StepSequence extends EventTarget {
     const span = (this.length * 15) / this.tempo
     return (Math.round((seconds - this.barTime(seconds)) / span) + 1) * span
   }
+  // One list of sources per bar of a bounce, counted from its start.
+  private pages: GeneratorState[][] | undefined
+  /** Lay out the pages that Play would turn to, for a score that is about to
+   * be rendered without a running transport. It opens on the page in view. */
+  turnAhead(seconds: number) {
+    const bars = Math.ceil((seconds * this.tempo) / (this.length * 15) - 1e-9)
+    const pages = [this.sources]
+    while (pages.length < bars) {
+      const current = pages.at(-1)!
+      const next = current.map(state => {
+        const p = state.active ? state.patches[state.active] : undefined
+        const page = p && generators[state.active!]!.turn?.(p)
+        return page ? { ...state, patches: { ...state.patches, [state.active!]: { ...p, ...page } } } : state
+      })
+      if (next.every((state, i) => state === current[i])) break
+      pages.push(next)
+    }
+    this.pages = pages.length > 1 ? pages : undefined
+    this.changed()
+  }
   private beforeRecall: { bars: number; sources: GeneratorState[] } | undefined
   /** Read this cycle with any queued change starting in the next bar. Run
    * the whole score through the devices so held notes keep their releases. */
@@ -411,6 +457,7 @@ export class StepSequence extends EventTarget {
   /** Preview the recalled patch, leaving the first preserveBars bars alone.
    * A following cycle gets the recalled patch from its opening downbeat. */
   nextLap<T>(read: () => T, preserveBars = 0): T | undefined {
+    if (this.pages) return
     const current = this.sources
     const next = current.map(state => {
       const p = state.active ? state.patches[state.active] : undefined
@@ -468,19 +515,28 @@ export class StepSequence extends EventTarget {
     integer(from, 0, Number.MAX_SAFE_INTEGER)
     if (to !== Infinity) integer(to, 0, Number.MAX_SAFE_INTEGER)
     const late = this.delayedLaps()
-    const steady = Math.max(0, ...late)
+    const paged = this.lastPage
+    const steady = Math.max(paged, ...late)
     const last = Math.max(from, Math.min(to, steady))
     const previous = this.lap
     const result: T[] = []
     try {
       for (let lap = from; lap <= last; lap++) {
         this.lap = lap >= steady ? Infinity : lap
-        result.push(lap === from || late.has(lap) ? read() : result.at(-1)!)
+        result.push(lap === from || lap <= paged || late.has(lap) ? read() : result.at(-1)!)
       }
     } finally {
       this.lap = previous
     }
     return result
+  }
+  /** The lap with the last page of a bounce. It repeats from then on. */
+  private get lastPage() {
+    return this.pages ? Math.ceil(this.pages.length / this.bars) - 1 : 0
+  }
+  private pageAt(bar: number) {
+    const lap = Math.min(this.lap, this.lastPage)
+    return this.pages?.[Math.min(lap * this.bars + bar, this.pages.length - 1)]
   }
   /** Laps completed before this moment. */
   lapNumber(seconds: number) {
@@ -797,6 +853,7 @@ export class StepSequence extends EventTarget {
     this.bpm = source.bpm
     this.span = source.span
     this.held.clear()
+    this.pages = undefined
     this.changed()
   }
   clock(tempo: number, length = this.span) {
@@ -1158,7 +1215,9 @@ export class StepSequence extends EventTarget {
       const used = new Set<number>()
       for (let bar = 0; bar < this.bars; bar++) {
         const offset = bar * this.length
-        const rows = before && bar < before.bars ? earlier : hits
+        const page = this.pageAt(bar)?.[i] ?? source
+        const rows =
+          page !== source ? this.generatorBars(i + 1, page) : before && bar < before.bars ? earlier : hits
         for (const hit of rows[bar] ?? rows[0]!) {
           add(
             voiceAddress(used, i, offset + hit.at, hit.note),
@@ -1430,13 +1489,15 @@ export class StepSequence extends EventTarget {
         if (cc !== null) events.push({ seconds: 0, bytes: [status, cc, part[key]] })
       }
       const output = stage === 'output' ? this.processed(n, plan) : undefined
-      for (const hit of output?.notes ?? this.merged(n, plan)) {
-        const { start, end, note, velocity, voice: sourceVoice } = hit
+      const notes = output?.notes ?? this.merged(n, plan)
+      const release = releases(notes)
+      for (const hit of notes) {
+        const { start, note, velocity, voice: sourceVoice } = hit
         // A layer must release independently of its primary destination.
         const voice = sourceVoice * channelNumbers.length + channel
         events.push(
           { seconds: start, voice, bytes: [0x90 | channel, note, velocity], ...localVoice(hit) },
-          { seconds: end, voice, bytes: [0x80 | channel, note, 0] },
+          { seconds: release(hit), voice, bytes: [0x80 | channel, note, 0] },
         )
       }
       if (output?.score) {
