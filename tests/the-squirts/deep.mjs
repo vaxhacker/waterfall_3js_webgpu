@@ -1,5 +1,6 @@
 // The deep test: exact readings and every sound we have through each device.
 //   node tests/the-squirts/deep.mjs --out .cache/deep-devices [--only limiter] [--rate 48000] [--jobs 3]
+// --music plays the devices as WaterfallMusic does, not as WaterfallSim.
 // --flips runs only the rapid switching between sounds, --tour only the tour,
 // --tones only the exact readings.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -98,8 +99,8 @@ export function examine(device, rate, { tones, sounds: heard, patterns, track })
 
 // Worker: build the devices once, then take one id at a time until told to stop.
 if (!isMainThread && workerData?.squirts) {
-  const { rate, stimuli } = workerData,
-    devices = new Map((await gear()).map(d => [d.id, d]))
+  const { rate, stimuli, music } = workerData,
+    devices = new Map((await gear({ music })).map(d => [d.id, d]))
   parentPort.on('message', id => {
     if (!id) return parentPort.close()
     try {
@@ -116,6 +117,7 @@ if (!isMainThread && workerData?.squirts) {
       only: { type: 'string', default: '' },
       rate: { type: 'string', default: '48000' },
       jobs: { type: 'string', default: '3' },
+      music: { type: 'boolean', default: false },
       flips: { type: 'boolean', default: false },
       tour: { type: 'boolean', default: false },
       tones: { type: 'boolean', default: false },
@@ -130,7 +132,7 @@ if (!isMainThread && workerData?.squirts) {
     order = [...queue],
     done = new Map()
   if (!queue.length) throw Error(`No device starts with ${values.only}`)
-  const shared = { squirts: true, rate, stimuli: stimuli(rate, values) }
+  const shared = { squirts: true, rate, music: values.music, stimuli: stimuli(rate, values) }
   // A worker asks for its next device as soon as it finishes one, so a slow device
   // does not hold up the rest. Results keep the original order whatever finishes first.
   await Promise.all(

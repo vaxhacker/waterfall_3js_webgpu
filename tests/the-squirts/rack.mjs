@@ -90,7 +90,8 @@ const motion = {
 
 // The regression comparison borrows the first patch in each bank. Only the
 // circuit (or room program) may differ when checking for duplicate processors.
-export async function prepare({ lockControls = false } = {}) {
+// `hosted` holds what an app sets for every device beside the dials.
+export async function prepare({ lockControls = false, hosted = {} } = {}) {
   const m = await kernels()
   const h = m.hardware
   const tempo = 164
@@ -113,7 +114,7 @@ export async function prepare({ lockControls = false } = {}) {
     warm: m.makeWarmth,
     glue: m.glueKernel,
     echo: (rate, s) => m.echoKernel(rate, s, m.echoTime, m.transport),
-    tape: (rate, _s, seed) => m.tapeKernel(rate, true, seed),
+    tape: (rate, s, seed) => m.createTapeDeck(rate, { mode: 'insert', seed, extraOversampling: !!s.extraOversampling }),
     vent: m.makeVents,
     room: m.roomNetwork,
   }
@@ -132,7 +133,7 @@ export async function prepare({ lockControls = false } = {}) {
     if (family === 'echo') Object.assign(settings.changes, { audioDubModel: 2, audioDubCut: 0, audioTempo: tempo })
     if (family === 'vent') Object.assign(settings.changes, { beatStep: 0, beatTime: 0, beatSeconds: 15 / tempo })
     // Keep the recorded patch independent from control edits made while rendering.
-    const s = { ...base.initial, ...settings.changes }
+    const s = { ...base.initial, ...settings.changes, ...hosted }
     const unit = create[family](rate, s, seed)
     // Three processors return only a correction to a permanent dry wire.
     // The two time effects return wet alone. Retain some attack for the next

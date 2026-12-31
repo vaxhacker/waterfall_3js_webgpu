@@ -31,10 +31,21 @@ async function extras() {
   return import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 }
 
+/** How WaterfallMusic plays these devices: the sound options it sets for all of them,
+ * by the names the kernels use. Its own names are in project.ts, and a test compares
+ * the two. WaterfallSim sets none. */
+export const musicSound = {
+  extraOversampling: true,
+  followSteps: true,
+  ladderBendsEveryStage: true,
+  limiterCountsMainCut: true,
+}
+
 /** Each entry has an id, a name, a family and make(rate), which returns a
- * fresh processor with its own history. */
-export async function gear() {
-  const bench = await prepare(),
+ * fresh processor with its own history. With `music` they sound as in WaterfallMusic. */
+export async function gear({ music = false } = {}) {
+  const hosted = music ? musicSound : {}
+  const bench = await prepare({ hosted }),
     m = await extras(),
     list = []
   for (const [family, models] of Object.entries(bench.banks))
@@ -50,7 +61,7 @@ export async function gear() {
   // once, without the glide that hides clicks when a person turns a dial.
   const limiter = (id, name, patch) => {
     // The defaults leave the limiter switched off, so switch it on here.
-    const s = { ...m.limiter.defaults, audioLimiterBypass: 0, ...patch }
+    const s = { ...m.limiter.defaults, audioLimiterBypass: 0, ...patch, ...hosted }
     list.push({
       id,
       name,
@@ -84,7 +95,7 @@ export async function gear() {
     ['undertow', m.undertowPresets, m.makeUndertow],
   ]) {
     for (const [i, [name, patch]] of Object.entries(presets).entries()) {
-      const frame = { ...m[family].defaults, ...patch, ...(family === 'riptide' && { audioTempo: 164 }) }
+      const frame = { ...m[family].defaults, ...patch, ...hosted, ...(family === 'riptide' && { audioTempo: 164 }) }
       list.push({
         id: `${family}/${i + 1}`,
         name,

@@ -96,7 +96,10 @@ The probes above show that a response changed. The deep test says what the devic
 ```sh
 npm run audio:deep -- --out .cache/deep-devices
 npm run audio:deep -- --out .cache/limiter --only limiter
+npm run audio:deep -- --out .cache/music --music
 ```
+
+The devices sound as in WaterfallSim. With `--music` they get the sound options that WaterfallMusic sets.
 
 It covers the 42 machines, the four master limiter modes at one drive and ceiling, the limiter programs, RIPTIDE and UNDERTOW. `devices.jsonl` has one line of readings per device. `findings.txt` has the faults. A finding is a reason to look and listen. Noise, folding and offset can be part of a machine's character. The run ends with an error when a device crashes or makes a sample that is not a number.
 
