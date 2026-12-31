@@ -231,3 +231,34 @@ test('an early note is not struck again beside the one that is down already', ()
   // Nothing is earlier than the song, so there it waits for the first bar line.
   assert.deepEqual(sameBars(() => songOf([key(0, 4)], [['timing']], { set: { offsetMs: -50 } }), 0), [[0, 0.5, 60, 100]])
 })
+
+test('WF-33 goes on with a held key and does not strike it again', async t => {
+  const { s, song, both } = desk(t)
+  song.receiver.render.mock.restore()
+  const bus = song.destination(1, 'Wf33')
+  /** The greatest difference of two sounds between two times, against the peak of the first. */
+  const apart = (a, b, from, to) => {
+    let peak = 0, most = 0
+    for (let i = from * rate; i < to * rate; i++) {
+      peak = Math.max(peak, Math.abs(a[i]))
+      most = Math.max(most, Math.abs(a[i] - b[i]))
+    }
+    assert.ok(peak > 0.001)
+    return most / peak
+  }
+  for (const audioWf33Sound of [0, 1, 2, 3]) {
+    song.tune({ audioWf33Sound, audioWf33: 100 })
+    s.setNotes(1, { length: 32, notes: [key(16, 12)] })
+    const [strike] = await both(bus, 1)
+    // At the bar line the first is one second old, and it has 1.5 s to go. Then the same with
+    // another one that ends before the bar and still rings in it, and one that starts inside it.
+    for (const keys of [[key(8, 20)], [key(8, 20), key(8, 6, 67), key(20, 4, 72)]]) {
+      s.setNotes(1, { length: 32, notes: keys })
+      const [live, file] = await both(bus, 1)
+      // The first milliseconds are the join of the loop.
+      const off = apart(live, file, 0.01, 1.5)
+      assert.ok(off < 1e-4, `sound ${audioWf33Sound}, ${keys.length} keys: ${off} apart`)
+      assert.ok(apart(live, strike, 0.01, 0.1) > 0.5, 'a new strike sounds different')
+    }
+  }
+})
