@@ -52,9 +52,62 @@ export function warmKernel(
   let desk = 0, hp = 0, bleed = 0, floor = 0
   const ampSpeed = pole(55, fast), reset = pole(12, fast)
   const bite = Math.tan(Math.PI * 2700 / fast)
+
+  // Original HD bends the way between two samples and not just the samples. Such a
+  // stage answers with the mean of two, half a sample late and cos(πf/fast) down.
+  // Warmth, Console and the color are three of them. Every one always takes its
+  // mean, also while it has nothing to bend, so that no switch moves the sound in time.
+  const hd = 5
+  /** The mean of neighbors, `passes` times, and with `lift` the treble that all
+   * three stages cost. `open` goes from 0, which changes nothing, to 1. */
+  function follow(z: Float64Array, sound: Float64Array, count: number, passes: number, lift: boolean, open: number, dOpen: number) {
+    // Nothing old may come back at the start of a change.
+    if (!open) z.fill(sound[0]!, passes ? 0 : 3, lift ? 7 : 3)
+    const steady = open === 1 && !dOpen
+    let a = z[0]!, b = z[1]!, c = z[2]!, d = z[3]!, e = z[4]!, f = z[5]!, g = z[6]!
+    for (let i = 0; i < count; i++) {
+      const x = sound[i]!
+      let y = x
+      if (passes) {
+        y = .5 * (x + a)
+        a = x
+      }
+      if (passes === 3) {
+        const once = .5 * (y + b)
+        b = y
+        y = .5 * (once + c)
+        c = once
+      }
+      if (lift) {
+        // With v = sin²(w/2) the loss is (1 − v)^1.5. These five weights are
+        // 1 + 1.5v + 2.5v², which makes up for it within .05 dB up to 20 kHz.
+        const now = y
+        y = 2.6875 * e - d - f + .15625 * (now + g)
+        g = f
+        f = e
+        e = d
+        d = now
+      }
+      sound[i] = steady ? y : x + (open + i * dOpen) * (y - x)
+    }
+    z[0] = a
+    z[1] = b
+    z[2] = c
+    z[3] = d
+    z[4] = e
+    z[5] = f
+    z[6] = g
+  }
+  /** The knee of the first desk, and the area under it. */
+  function area(x: number) {
+    const a = Math.abs(x)
+    if (a <= .32) return .5 * x * x
+    const t = (a - .32) / .12
+    return .0512 + .32 * (a - .32) + .0144 * (t + Math.log1p(Math.exp(-2 * t)) - Math.LN2)
+  }
   function consoleChannel(seed: number) {
     let machine = 0, blend = 0, base = 0, leak = 0, dc = 0, hum = 0
-    let iron = 0, magnet = 0, last = 0, band = 0, bottom = 0
+    let iron = 0, magnet = 0, last = 0, band = 0, bottom = 0, edge = 0, under = 0
     const step = 1 / (.005 * fast), discharge = pole(40, rate)
     function clear() {
       base = leak = dc = hum = iron = magnet = last = band = bottom = 0
@@ -76,7 +129,9 @@ export function warmKernel(
       }
       return x + blend * (bleed * leak - base + floor * hum * Math.min(1, Math.abs(x) * 800))
     }
-    function tick(x: number, tone: number) {
+    // Original HD also hands over both ends of the way that has x in its middle. They
+    // come in an array, because two more numbers here would be two more objects a sample.
+    function tick(x: number, tone: number, ends?: Float64Array) {
       if (machine !== desk) {
         blend = Math.max(0, blend - step)
         if (!blend) { clear(); blend = 0 }
@@ -85,8 +140,17 @@ export function warmKernel(
       let y = x
       if (machine === 1) {
         // Compact IC summing amp. A narrow soft knee meets hard rails.
-        const a = Math.abs(x)
-        y = a <= .32 ? x : Math.sign(x) * (.32 + .12 * Math.tanh((a - .32) / .12))
+        if (ends && Math.abs(ends[1]! - ends[0]!) > 1e-5) {
+          // The mean of the knee over the way. Under a step of 1e-5 the difference
+          // of two areas is the less exact one. Both are within 2e-11 there.
+          const from = ends[0]!, till = ends[1]!, start = from === edge ? under : area(from)
+          edge = till
+          under = area(till)
+          y = (under - start) / (till - from)
+        } else {
+          const a = Math.abs(x)
+          y = a <= .32 ? x : Math.sign(x) * (.32 + .12 * Math.tanh((a - .32) / .12))
+        }
       } else if (machine === 2) {
         // Smooth input pair, mild high frequency slew limiting.
         const a = Math.tanh(1.1 * x) / 1.1
@@ -116,12 +180,13 @@ export function warmKernel(
       dc += reset * (y - x - dc)
       return x + blend * (y - x - dc)
     }
-    return { clear, input, tick }
+    return { clear, input, tick, get idle() { return !desk && !machine } }
   }
   const ears = [0, 1].map(id => ({
     line: consoleChannel(0x194a2b1 ^ (id * 0x72ef1)),
     low: 0, high: 0, weight: 0, weightWet: 0, rest: 0, ...earParts(),
     split: new Float64Array(6), turn: new Float64Array(2),
+    ways: Array.from({ length: 4 }, () => new Float64Array(7)), ends: new Float64Array(2),
     tone: new Float64Array(span), plain: new Float64Array(span),
     lows: new Float64Array(span), middles: new Float64Array(span), highs: new Float64Array(span),
     wet: new Float64Array(times * span), dry: new Float64Array(times * span), middle: new Float64Array(2 * span),
@@ -149,7 +214,7 @@ export function warmKernel(
     bleed = (s.audioWarmBleed ?? 0) * .00035
     floor = ((s.audioWarmNoise ?? 0) * .01) ** 2 * .0012
     const id = Math.round(s.audioWarmModel ?? 0)
-    requested = id >= 0 && id <= 4 ? id : 0
+    requested = id >= 0 && id <= hd ? id : 0
     if (quiet) model = to = requested
     goals.push = 10 ** (s.audioWarmDrive / 20)
     goals.low = 10 ** (s.audioWarmLow / 20) - 1
@@ -277,6 +342,7 @@ export function warmKernel(
       for (const band of ear.bends) band.clear()
       ear.split.fill(0)
       ear.turn.fill(0)
+      for (const way of ear.ways) way.fill(0)
       for (const way of [ear.wetNarrow, ear.wetWide, ear.dryNarrow, ear.dryWide]) way.clear()
     }
     now.power = 0
@@ -368,6 +434,7 @@ export function warmKernel(
           ear.turn.fill(0)
           ear.dryNarrow.clear()
           ear.dryWide.clear()
+          ear.ways[2]!.fill(0)
         }
       }
       splitLive = triple
@@ -451,6 +518,11 @@ export function warmKernel(
         for (const ear of ears) ear.colour.clear(to)
       }
       const switching = model !== to
+      // How far Original HD is in, as a straight line over this span
+      const cleanWas = +(model === hd), cleanTo = +(to === hd)
+      const clean = cleanWas + (cleanTo - cleanWas) * Math.min(1, faded / fadeSamples)
+      const dClean = switching ? (cleanWas + (cleanTo - cleanWas) * Math.min(1, (faded + many) / fadeSamples) - clean) / many : 0
+      const smooth = clean > 0 || dClean > 0
       let bent = 0, straight = 0, wetSum = 0
       for (let n = 0; n < 2; n++) {
         const ear = ears[n]!, { tone, wet, dry, middle, lows, middles, highs } = ear
@@ -470,11 +542,13 @@ export function warmKernel(
           ear.wetNarrow.up(tone, 0, some, middle)
           ear.wetWide.up(middle, 0, 2 * some, wet)
         } else ear.wetWide.up(tone, 0, some, wet)
+        if (smooth) follow(ear.ways[0]!, wet, many, 1, !triple, clean, dClean)
         // Add the individual bands' nonlinear residuals at the internal rate.
         if (triple) {
-          ear.bends[0]!.add(lows, wet, some, gainWas[0]!, gain[0]!, threeWas, change)
-          ear.bends[1]!.add(middles, wet, some, gainWas[1]!, gain[1]!, threeWas, change)
-          ear.bends[2]!.add(highs, wet, some, gainWas[2]!, gain[2]!, threeWas, change)
+          ear.bends[0]!.add(lows, wet, some, gainWas[0]!, gain[0]!, threeWas, change, clean, dClean)
+          ear.bends[1]!.add(middles, wet, some, gainWas[1]!, gain[1]!, threeWas, change, clean, dClean)
+          ear.bends[2]!.add(highs, wet, some, gainWas[2]!, gain[2]!, threeWas, change, clean, dClean)
+          if (smooth) follow(ear.ways[0]!, wet, many, 0, true, clean, dClean)
         }
         if (ear.tube.active) {
           for (let i = 0; i < many; i++) wet[i] = ear.tube.tick(wet[i]!)
@@ -486,15 +560,32 @@ export function warmKernel(
             ear.dryNarrow.up(plain, 0, some, middle)
             ear.dryWide.up(middle, 0, 2 * some, dry)
           } else ear.dryWide.up(plain, 0, some, dry)
+          if (smooth) follow(ear.ways[2]!, dry, many, 3, true, clean, dClean)
         }
 
         let rest = +ear.rest, weightWet = +ear.weightWet
         let volume = outputWas, mix = +was.mix, ceiling = +was.ceiling
         const dVolume = (outputNow - outputWas) / many, dMix = (levels.mix - was.mix) / many
         const dCeiling = (levels.ceiling - was.ceiling) / many
-        for (let i = 0; i < many; i++) wet[i] = ear.line.tick(wet[i]!, highTone)
+        // Without a desk there is nothing to do, except for the mean.
+        if (ear.line.idle) {
+          if (smooth) follow(ear.ways[1]!, wet, many, 1, false, clean, dClean)
+        } else if (smooth) {
+          const way = ear.ways[1]!, { ends } = ear
+          let last = clean ? way[0]! : wet[0]!
+          for (let i = 0; i < many; i++) {
+            const x = wet[i]!, open = clean + i * dClean, from = open === 1 ? last : x + open * (last - x)
+            last = x
+            ends[0] = from
+            ends[1] = x
+            wet[i] = ear.line.tick(.5 * (x + from), highTone, ends)
+          }
+          way[0] = last
+        } else for (let i = 0; i < many; i++) wet[i] = ear.line.tick(wet[i]!, highTone)
         ear.colour.render(model, wet, colored, many)
         if (switching) ear.colour.render(to, wet, incoming, many)
+        // What the needle compares the color with comes just as late.
+        if (smooth) follow(ear.ways[3]!, wet, many, 1, false, clean, dClean)
         for (let i = 0; i < many; i++) {
           const x = wet[i]!
           let y = colored[i]!

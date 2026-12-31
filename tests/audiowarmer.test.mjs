@@ -203,7 +203,8 @@ test('a broken sample does not stay, and silence stays silent', () => {
 
 test('the five stages have different spectra with the same Heat and bands', () => {
   const input = tone(250, .22, 1.6)
-  const shapes = m.warmModels.map((model, audioWarmModel) => {
+  // Original HD is meant to sound like Original. Its own checks are in audiowarmer-hd.test.mjs.
+  const shapes = m.warmModels.slice(0, 5).map((model, audioWarmModel) => {
     const out = play(m.makeWarmth(48000, { ...plain, audioWarmDrive: 20, audioWarmModel }), input)
     const base = part(out, 250)
     assert.ok(base > .11 && base < .36, model + ' level ' + base)
