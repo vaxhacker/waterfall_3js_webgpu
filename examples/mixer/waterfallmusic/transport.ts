@@ -939,10 +939,10 @@ export class MusicTransport extends EventTarget {
     this.repeat = loop
     this.wish = range
     const ctx = audio.context
-    // Undo of an edit is an edit like any other, so the rounds that have played
-    // still count, also where the song gets shorter than the place it is at.
+    // A shorter song wraps the cue even on a fresh Play or seek. Only a
+    // running performance or a replacement output has played the skipped bars.
     const rest = cue % this.duration
-    const rounds = played + Math.floor(cue / this.duration)
+    const rounds = played + (this.playing || this.reopening ? Math.floor(cue / this.duration) : 0)
     if (!this.playing || !ctx) {
       // A song that is about to sound starts over on its new clock.
       if (changed && this.starting) this.moveTo(rest, rounds, this.openingLap, this.reopening)

@@ -24,7 +24,7 @@ type Edge = 'start' | 'end' | 'both'
  * cap and the played part with transforms alone. Under the slot two marks show
  * the part that repeats. Drag one of them, or the line between them. A
  * double-click repeats everything again.
- * @fires scrub The beat under the hand, while it moves the cap or a mark.
+ * @fires scrub The beat under the hand, or no detail when a mark drag is cancelled.
  * @fires seek The beat to go to, once the hand lets go or a key is pressed.
  * @fires loop-change The part that shall repeat, once for each edit.
  * @cssprop --slider-live The played part.
@@ -227,11 +227,14 @@ export class SongSlider extends LitElement {
     this.draft = next
     emit(this, 'scrub', pull.edge === 'end' ? next.start + next.length : next.start)
   }
-  private readonly drop = (event: PointerEvent) => {
-    if (this.pull?.id !== event.pointerId) return
+  private readonly drop = (event?: PointerEvent) => {
+    if (!this.pull || (event && this.pull.id !== event.pointerId)) return
     const { draft } = this
     this.pull = this.draft = undefined
-    if (draft) emit(this, 'loop-change', draft)
+    if (!draft) return
+    if (this.loop && event?.type === 'pointerup') return emit(this, 'loop-change', draft)
+    // A plain event clears the preview without seeking or writing the old loop.
+    this.dispatchEvent(new Event('scrub', { bubbles: true, composed: true }))
   }
   private readonly nudge = (event: KeyboardEvent, edge: Edge) => {
     const { loop, beats, steps, length } = this
@@ -271,6 +274,8 @@ export class SongSlider extends LitElement {
   }
 
   protected override willUpdate() {
+    // Turning Loop off removes the captured mark before it can see pointerup.
+    if (!this.loop) this.drop()
     this.whole = -1
   }
 
@@ -298,7 +303,7 @@ export class SongSlider extends LitElement {
       aria-valuetext=${said(loop.start)} @keydown=${inputDispatcher.focused((event: KeyboardEvent) => this.nudge(event, 'both'))}
       @pointerdown=${(event: PointerEvent) => this.take(event, 'both')}></div>`
     return html`<div class="loop" @pointermove=${this.drag} @pointerup=${this.drop} @pointercancel=${this.drop}
-      @dblclick=${() => emit(this, 'loop-change', { start: 0, length })}>
+      @lostpointercapture=${this.drop} @dblclick=${() => emit(this, 'loop-change', { start: 0, length })}>
       ${loop.length < length ? line : nothing}${mark('start', loop.start)}${mark('end', end)}
     </div>`
   }

@@ -737,6 +737,42 @@ test('a jump during a start adds no round to a song that gets shorter', async t 
   assert.equal(+transport.elapsed.toFixed(6), 1.875)
 })
 
+test('undo during a start carries delayed notes only from bars that played', async t => {
+  for (const start of ['play', 'seek', 'reopen']) {
+    const w = world(t), { transport } = w, { sequence } = w.project
+    w.pad()
+    sequence.clock(120, 16)
+    // This hit falls 125 ms into bar two. Undo will remove that bar.
+    sequence.setStep(1, 16, { note: 36, delayMs: 250, velocity: 100, gate: 100 })
+    sequence.setStep(2, 1, { velocity: 1, bar: 2 })
+    if (start === 'play') transport.cue(16)
+    else {
+      await transport.play()
+      tick(w, start === 'reopen' ? 2.02 : 0.1)
+    }
+    let open
+    w.page.starting = new Promise(done => { open = done })
+    if (start === 'play') void transport.play()
+    else if (start === 'seek') transport.cue(16)
+    else w.musicOutput.set({ buffer: 512 })
+    await settle()
+    assert.ok(transport.starting, start)
+    assert.ok(transport.revise(true, undefined, false, () => {
+      sequence.setStep(2, 1, { velocity: 1, bar: 1 })
+      return true
+    }))
+    open()
+    await settle()
+    assert.deepEqual([transport.playing, transport.error], [true, ''], start)
+    const continued = start === 'reopen'
+    assert.equal(+transport.position.toFixed(6), continued ? 0.02 : 0, start)
+    assert.equal(+transport.elapsed.toFixed(6), continued ? 2.02 : 0, start)
+    if (continued) assert.ok(heard(w, 0.15) > 0.1, start)
+    else assert.equal(heard(w, 0.15), 0, start)
+    transport.stop()
+  }
+})
+
 test('a new output in a loop range has no rounds of the whole song', async t => {
   const w = world(t), { transport } = w, { sequence } = w.project
   w.pad()

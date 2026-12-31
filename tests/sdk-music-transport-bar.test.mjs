@@ -900,6 +900,49 @@ test('two marks under the song set the part that repeats', async t => {
   assert.deepEqual(events.at(-1), { start: 0, length: 16 })
 })
 
+test('turning Loop off or losing capture cancels the mark and its clock preview', async t => {
+  const tab = await desk(t)
+  const { slider, transport, key, resize, read, settle } = tab
+  await resize(slider, 340)
+  transport.seek(0.5)
+  await settle()
+  const clock = read()
+  const edits = tab.heard(slider, 'loop-change', 'seek')
+  const start = () => slider.shadowRoot.querySelector('.mark.start')
+  for (const cancel of ['press', 'drag', 'lostpointercapture', 'pointercancel']) {
+    const { pointer } = hand(tab, start())
+    pointer('pointerdown', 10)
+    assert.ok(slider.marking)
+    if (cancel !== 'press') {
+      pointer('pointermove', 170)
+      await settle()
+      assert.notDeepEqual(read(), clock)
+    }
+    if (cancel === 'press' || cancel === 'drag') {
+      key('Loop').click()
+      await settle()
+      assert.equal(start(), null)
+      hand(tab, tab.window.document.body).pointer('pointerup', 170)
+      key('Loop').click()
+    } else {
+      pointer(cancel, 170)
+      pointer('pointerup', 170)
+    }
+    await settle()
+    assert.equal(slider.marking, false, cancel)
+    assert.deepEqual(read(), clock, cancel)
+    assert.deepEqual(edits, [], cancel)
+  }
+  const { pointer } = hand(tab, start())
+  pointer('pointerdown', 10)
+  pointer('pointermove', 170)
+  pointer('pointerup', 170)
+  pointer('lostpointercapture', 170)
+  assert.equal(edits.length, 1)
+  assert.equal(edits[0][0], 'change')
+  assert.equal(edits[0][1].start, 2)
+})
+
 test('the position under the hand is the one the song goes to, also with swing', async t => {
   const tab = await desk(t)
   const { project, slider, settle, read, window } = tab
