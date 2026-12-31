@@ -287,9 +287,11 @@ export class DuetDesktop extends LitElement {
     const front = this.desktop.active
     await this.updateComplete
     if (!this.cleared && this.isConnected && this.desktop.active === front)
-      this.renderRoot.querySelector<import('@waterfallsim/studio/ui/desktop-window').DesktopWindow>(
-        'desktop-window[front]',
-      )?.focusHandle()
+      this.renderRoot
+        .querySelector<import('@waterfallsim/studio/ui/desktop-window').DesktopWindow>(
+          'desktop-window[front]',
+        )
+        ?.focusHandle()
   }
 
   protected override render() {

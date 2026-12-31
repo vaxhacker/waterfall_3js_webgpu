@@ -286,10 +286,7 @@ export class Editor {
     return html`
       <div class="forms" data-key="form">
         ${forms.map(
-          (
-            name,
-            i,
-          ) => html`<button aria-pressed=${p.form === i} @click=${() => this.choose({ form: i })}>
+          (name, i) => html`<button aria-pressed=${p.form === i} @click=${() => this.choose({ form: i })}>
           <img alt="" src=${this.samples[i]}>${name}</button>`,
         )}
       </div>
