@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
 import { scriptDialog } from '@waterfallsim/sdk/automation'
 import { donutAutomation, openingScript } from '@waterfallsim/donut/automation'
-import { claimed } from '@waterfallsim/sdk/input/focus'
+import { claimed, editsText } from '@waterfallsim/sdk/input/focus'
 import { toggleButton } from '@waterfallsim/sdk/controls'
 import { requiredElements } from '@waterfallsim/sdk/dom'
 import { Desktop, appsButton, appsButtonStyles } from '@waterfallsim/studio/ui/desktop'
@@ -83,7 +83,7 @@ export class DonutDesktop extends LitElement {
       this.desktop.close(this.desktop.active)
       return
     }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.altKey && !typing) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.altKey && !editsText(e)) {
       e.preventDefault()
       this.tools.move(e.shiftKey)
     }

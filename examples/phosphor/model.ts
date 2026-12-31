@@ -106,6 +106,14 @@ export class Picture {
   readonly history: DocumentHistory<Scene>
   private preview?: Scene | undefined
   private pinned: Partial<Scene>[] = []
+  /** Pins of this tab that found every slot in storage taken. */
+  private waiting: Partial<Scene>[] = []
+  /** Stored pins this version cannot read. Written back as they were. */
+  private unread: unknown[] = []
+  /** What this tab pinned or unpinned since storage last took a save. */
+  private changes: { look: Partial<Scene>; pinned: boolean }[] = []
+  /** Picture in storage when a save failed. Only retry over that same picture. */
+  private retryOver: string | undefined
   private classic = [80, 65, 75]
   private readonly bank = [...models]
   warning = ''
@@ -117,8 +125,8 @@ export class Picture {
       if (raw) {
         const data = JSON.parse(raw)
         const { scene, pins } = data
-        if (!Array.isArray(pins) || pins.length > 12) throw TypeError()
         const legacy = !saved
+        this.collect(pins, legacy)
         const classic = legacy ? bands.map(k => scene[k]) : data.classic
         if (
           !Array.isArray(classic) ||
@@ -126,9 +134,6 @@ export class Picture {
           !classic.every(n => Number.isInteger(n) && n >= 0 && n <= 100)
         )
           throw TypeError()
-        const library = pins.map(item =>
-          read(legacy ? { ...effects, ...item } : { depth: 0, ...item }, visual),
-        )
         if (legacy) {
           const old = { ...scene }
           for (const key of bands) delete old[key]
@@ -138,11 +143,11 @@ export class Picture {
           ) as Scene
         } else initial = read({ depth: 0, ...scene }, keys) as Scene
         if (classic.some(Boolean)) this.classic = classic
-        this.pinned = library
       }
     } catch {
-      this.warning = 'Could not restore local looks.'
+      this.warning = 'Could not restore the last picture.'
     }
+    if (this.unread.length) this.warning = 'Some pinned looks could not be read. They stay in this browser.'
     // Keep the previous installation's depths as its Classic model.
     const old = this.bank[classicIndex]!
     this.bank[classicIndex] = {
@@ -150,6 +155,45 @@ export class Picture {
       moves: old.moves.map(([band, key], i) => [band, key, this.classic[i]! / 100]),
     }
     this.history = new DocumentHistory(initial)
+  }
+  /** One damaged pin never costs the others. */
+  private collect(pins: unknown, legacy = false) {
+    this.pinned = []
+    this.waiting = []
+    this.unread = []
+    if (!Array.isArray(pins)) return
+    for (const item of pins) {
+      try {
+        if (this.full) throw RangeError()
+        this.pinned.push(read(legacy ? { ...effects, ...item } : { depth: 0, ...item }, visual))
+      } catch {
+        this.unread.push(item)
+      }
+    }
+  }
+  /** Another tab may have pinned or unpinned a look since this one last saved.
+   * Start from its list and repeat only the changes that never got stored.
+   * Returns the picture stored with them. */
+  private refresh(): { scene?: unknown; classic?: unknown } | undefined {
+    try {
+      const stored = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
+      if (Array.isArray(stored?.pins)) {
+        this.collect(stored.pins)
+        for (const change of this.changes) this.apply(change)
+      }
+      return { scene: stored?.scene, classic: stored?.classic }
+    } catch (error) {
+      // An invalid document can be replaced. A blocked read may hide valid pins.
+      if (error instanceof SyntaxError) return {}
+    }
+  }
+  private apply({ look, pinned }: { look: Partial<Scene>; pinned: boolean }) {
+    const alike = (other: Partial<Scene>) => visual.every(key => other[key] === look[key])
+    if (!pinned) {
+      this.pinned = this.pinned.filter(other => !alike(other))
+      this.waiting = this.waiting.filter(other => !alike(other))
+    } else if (![...this.pinned, ...this.waiting].some(alike)) this.waiting.push(look)
+    while (!this.full && this.waiting.length) this.pinned.push(this.waiting.shift()!)
   }
   get response(): Model {
     return this.bank[this.value.model]!
@@ -161,13 +205,16 @@ export class Picture {
     return !!this.preview
   }
   get presets() {
-    return [...looks, ...this.pinned.map((values, i) => ({ name: 'Pinned ' + (i + 1), values }))]
+    const pins = [...this.pinned, ...this.waiting]
+    return [...looks, ...pins.map((values, i) => ({ name: 'Pinned ' + (i + 1), values }))]
   }
   get match() {
     return this.presets.findIndex(look => same(this.value, look.values, visual))
   }
+  /** Released versions discard the whole list if it holds more than twelve,
+   * and that includes the pins nobody can read. */
   get full() {
-    return this.pinned.length >= 12
+    return this.pinned.length + this.unread.length >= 12
   }
   nextFlux() {
     const index = flux.findIndex(look => same(this.value, look.values, visual))
@@ -178,21 +225,49 @@ export class Picture {
     this.edit({ ...dials.defaults, trail: 0, model, strength })
   }
   pin() {
-    const index = this.match
-    if (index >= looks.length) this.pinned.splice(index - looks.length, 1)
-    else if (index < 0 && !this.full) {
-      this.pinned.push(Object.fromEntries(visual.map(key => [key, this.value[key]])))
+    const pinned = this.match < looks.length
+    const free = !this.full
+    this.refresh()
+    // Another tab may have done the same already.
+    if (pinned ? this.match >= 0 || !free : this.match < looks.length) {
+      // It may also have left a slot for a pin that waits here.
+      if (this.changes.some(change => this.pinned.includes(change.look))) this.save(false)
+      else this.update()
+      return
     }
-    this.save()
+    const look: Partial<Scene> = Object.fromEntries(visual.map(key => [key, this.value[key]]))
+    const change = { look, pinned }
+    this.changes = this.changes.filter(old => visual.some(key => old.look[key] !== look[key]))
+    this.changes.push(change)
+    this.apply(change)
+    this.save(false)
   }
-  private save() {
+  /** Pin-only changes preserve the latest picture, including its Classic settings. */
+  private save(picture = true) {
+    const stored = this.refresh()
+    const snapshot = () => JSON.stringify([stored?.scene, stored?.classic])
     try {
+      // A failed read cannot tell us which pins another tab has saved.
+      if (!stored) throw Error('Storage unavailable')
+      const retry = this.retryOver !== undefined && this.retryOver === snapshot()
+      const writeScene = picture || !stored.scene || retry
       localStorage.setItem(
         storageKey,
-        JSON.stringify({ scene: this.history.value, pins: this.pinned, classic: this.classic }),
+        JSON.stringify({
+          scene: writeScene ? this.history.value : stored.scene,
+          pins: [...this.pinned, ...this.unread],
+          classic: writeScene ? this.classic : (stored.classic ?? this.classic),
+        }),
       )
-      this.warning = ''
+      if (writeScene) this.retryOver = undefined
+      this.changes = this.changes.filter(change => this.waiting.includes(change.look))
+      this.warning = this.waiting.length
+        ? 'Every pin slot is taken. New pins last until this tab closes. Unpin a look to make room.'
+        : this.retryOver
+          ? 'Picture unsaved'
+          : ''
     } catch {
+      if (picture) this.retryOver = snapshot()
       this.warning = 'Storage unavailable. Edits last until this tab closes.'
     }
     this.update()
@@ -220,8 +295,10 @@ export class Picture {
   }
   travel(redo: boolean) {
     this.finish(true)
+    const before = this.value
     if (redo) this.history.redo()
     else this.history.undo()
-    this.save()
+    // Nothing to travel to. Saving would put this scene over another tab's.
+    if (this.value !== before) this.save()
   }
 }

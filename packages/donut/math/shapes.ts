@@ -309,9 +309,10 @@ export const overFloor = (s: Pick<Shape, 'family'>): boolean => s.family === 'sh
 
 /* ---------------- putting a position into range ---------------- */
 
-/** Bring a coordinate back into its range where it wraps (−17° is 343°). */
+/** Wrap a joined seam (−17° is 343°) or stop at the edge of the mesh.
+ * A morph can open either seam. Extrapolating a disc there raises radii outside [0,1] to high powers. */
 export function wrapCoord(c: { min: number; max: number; wraps: boolean }, w: number): number {
-  if (!c.wraps) return w;
+  if (!c.wraps) return Math.max(c.min, Math.min(c.max, w));
   const r = c.max - c.min;
   return ((((w - c.min) % r) + r) % r) + c.min;
 }
