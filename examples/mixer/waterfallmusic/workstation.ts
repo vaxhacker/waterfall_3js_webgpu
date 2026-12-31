@@ -12,6 +12,7 @@ import { omitParameters, omitSimulationSources } from '@waterfallsim/studio/ui/i
 import { midiEffectsApp } from '@waterfallmusic/sdk/midi-effects-panel'
 import { samplerApp } from '@waterfallmusic/sdk/sampler'
 import { MusicDocuments, documentsApp } from '@waterfallmusic/sdk/documents'
+import { exportApp } from '@waterfallmusic/sdk/export-window'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
 import { html } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
@@ -71,7 +72,7 @@ export type InputJump = InputDestination | { picture: number | null } | { matrix
 export function createWorkstation(
   shell: DuetDesktop,
   clips: MusicMixer,
-  save: (blob: Blob) => void,
+  save: (blob: Blob, name?: string) => void,
   project = new MusicProject(clips.deck),
   pictures: DesktopPictures = {},
   attachControllers = true,
@@ -94,6 +95,7 @@ export function createWorkstation(
   const commands: AppCommand[] = []
   const script = new MusicScript(project, transport, commands)
   const encode = () => exportSong(project, transport.duration)
+  const exporter = exportApp(project, save)
   const mixer: MusicMixer = {
     ...clips,
     get selectedTrack() {
@@ -165,7 +167,7 @@ export function createWorkstation(
   shell.toolbar = () =>
     html`<music-dock>
       <music-input-status .transport=${transport}></music-input-status>
-      <music-toolbar .transport=${transport} .encode=${encode} .save=${save}></music-toolbar>
+      <music-toolbar .transport=${transport} .openExport=${() => shell.launch('export', exporter.focus)}></music-toolbar>
     </music-dock>${mapping.render()}${appearance.tips()}`
   let scopeSettings: SpectraSettings | undefined
   const scopeView = (projection: boolean) => html`<spectra-scope .configuration=${scopeSettings}
@@ -202,6 +204,7 @@ export function createWorkstation(
     midiEffectsApp(sequence),
     ...generatorApps(sequence, transport),
     documentsApp(documents),
+    exporter.app,
     musicScriptApp(script, () => shell.requestUpdate()),
     {
       id: 'midi',

@@ -115,6 +115,15 @@ export class MidiSampler extends EventTarget {
     return { channel: this.absent.has(channel) ? 0 : channel, baseNote, keyPad }
   }
 
+  /** Take over another sampler's bank and input. Its sounds are shared, since
+   * no edit changes a loaded sound. */
+  replaceFrom(other: MidiSampler) {
+    const { channel } = other.routing
+    this.absent.delete(channel)
+    this.history = new DocumentHistory<Bank>({ ...other.history.value, channel })
+    this.changed()
+  }
+
   private slot(pad: number) {
     return this.history.value.pads[integer('Pad', pad, 1, 16) - 1]
   }

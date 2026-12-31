@@ -1,0 +1,506 @@
+// Renders real songs in Chrome and compares the exported files with playback.
+// node tests/sdk-music-export-browser.mjs [folder for screenshots]
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { build } from 'esbuild'
+import { mixerPage } from '../build/host.mjs'
+import { policy } from '../build/sdk-check.mjs'
+import { litStyles } from '../build/styles.mjs'
+import { launchChrome } from './launch-chrome.mjs'
+
+const shots = process.argv[2]
+const json = async path => JSON.parse(await readFile(path, 'utf8'))
+const { targets } = policy(await json('packages/sdk/package.json'), await json('src/package.json'))
+const { outputFiles } = await build({
+  stdin: {
+    resolveDir: resolve('examples/mixer'),
+    contents: `
+      import * as transport from '@waterfallmusic/sdk/transport'
+      import { exportAudio } from '@waterfallmusic/sdk/export-window'
+      import { MusicProject } from '@waterfallmusic/sdk/project'
+      import { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
+      import { fresh } from '@waterfallmusic/sdk/constellation/bank'
+      import './waterfallmusic/main'
+      window.kit = { ...transport, exportAudio, MusicProject, fresh, page: generatorDefaults(generators.roadbook) }
+    `,
+  },
+  alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
+  plugins: [litStyles],
+  loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.svg': 'text' },
+  bundle: true, write: false, format: 'iife', target: 'es2022', outdir: 'unwritten',
+})
+const script = outputFiles.find(file => file.path.endsWith('.js')).contents
+const html = (await mixerPage('waterfallmusic', 'data:,')).replace(/<script[^>]*src="[^"]+"[^>]*>/, '<script defer src="main.js">')
+const server = createServer((request, response) => {
+  const path = request.url.split('?')[0]
+  const found = path === '/' ? ['text/html', html] : path === '/main.js' ? ['text/javascript', script] : undefined
+  response.writeHead(found ? 200 : 404, { 'content-type': found?.[0] ?? 'text/plain' }).end(found?.[1])
+})
+await new Promise(done => server.listen(0, '127.0.0.1', done))
+const address = 'http://127.0.0.1:' + server.address().port + '/'
+const folder = await mkdtemp(join(tmpdir(), 'music-export-'))
+const browser = await launchChrome({
+  channel: 'chrome', headless: true,
+  args: ['--mute-audio', '--disable-gpu', '--autoplay-policy=no-user-gesture-required'],
+})
+const errors = []
+const failed = []
+/** Run every part, so that one run shows all that is wrong. */
+async function check(name, run) {
+  const began = Date.now()
+  try {
+    await run()
+    console.log('Passed', name, '· ' + ((Date.now() - began) / 1000).toFixed(1) + ' s')
+  } catch (error) {
+    failed.push(name)
+    console.log('FAILED', name + '\n', error.stack)
+  }
+}
+
+async function open(options) {
+  const context = await browser.newContext({ serviceWorkers: 'block', ...options })
+  await context.route('**/*', route => route.request().url().startsWith(address) ? route.continue() : route.abort())
+  const page = await context.newPage()
+  page.setDefaultTimeout(20000)
+  page.on('pageerror', error => errors.push(error.message))
+  await page.goto(address)
+  await page.waitForFunction(() => window.waterfallMusic && window.kit)
+  await page.evaluate(helpers)
+  return page
+}
+
+/** Small songs with plain, linear strips, so that sums and shifts are exact. */
+function helpers() {
+  const rate = 48000
+  const tone = (seconds, hz, level = 0.2) => {
+    const buffer = new AudioBuffer({ numberOfChannels: 1, length: Math.round(seconds * rate), sampleRate: rate })
+    const data = buffer.getChannelData(0)
+    for (let i = 0; i < data.length; i++)
+      data[i] = level * Math.sin((2 * Math.PI * hz * i) / rate) * Math.min(1, i / 200, (data.length - i) / 200)
+    return buffer
+  }
+  const song = (tempo = 120, length = 8) => {
+    const p = new kit.MusicProject()
+    p.sequence.clock(tempo, length)
+    p.receive('Wf33', 1)
+    p.routeAudio(1, 'Wf33')
+    p.sequence.setStep(1, 1, { note: 45, velocity: 90, gate: 100 })
+    p.sequence.setStep(1, 5, { note: 52, velocity: 90, gate: 100 })
+    return p
+  }
+  const strips = p => {
+    // A sampler pad and a recording join the synth on strips of their own.
+    p.sampler.loadBuffer(1, tone(0.3, 330))
+    p.sampler.route({ channel: 2, keyPad: 1 })
+    p.routeAudio(2, 'Grains')
+    p.sequence.setStep(2, 3, { note: 60, velocity: 100 })
+    p.clips.loadBuffer(0, tone(0.7, 220))
+    p.routeClip(0, 'Bells')
+    return p
+  }
+  const roadbook = (p, auto) => {
+    const s = p.sequence
+    s.setGenerator(1, { ...s.generator(1), active: 'roadbook', patches: { roadbook: { ...kit.page, auto } } })
+  }
+  const peak = data => data.reduce((top, x) => Math.max(top, Math.abs(x)), 0)
+  /** The largest difference between two signals. */
+  const apart = (a, b) => a.reduce((top, x, i) => Math.max(top, Math.abs(x - b[i])), 0)
+  const left = buffer => buffer.getChannelData(0)
+  window.test = { rate, tone, song, strips, roadbook, peak, apart, left }
+}
+
+const page = await open({ viewport: { width: 1440, height: 960 } })
+try {
+  const toolbar = page.getByRole('button', { name: 'Export WAV', exact: true })
+  const panel = page.locator('music-export')
+  const start = panel.getByRole('button', { name: 'Export', exact: true })
+  const status = panel.getByRole('status')
+  const focused = locator => locator.evaluate(node => node.matches(':focus'))
+  const saved = async action => {
+    const [file] = await Promise.all([page.waitForEvent('download'), action()])
+    const path = join(folder, file.suggestedFilename())
+    await file.saveAs(path)
+    return { name: file.suggestedFilename(), path, data: await readFile(path) }
+  }
+  const mixed = panel.getByLabel('Include returns and main effects')
+  const cancel = panel.getByRole('button', { name: 'Cancel', exact: true })
+  let downloads = 0
+
+  await check('exact lengths', async () => {
+    // The file has exactly the chosen length, at tempos whose bars are no whole number of frames.
+    const lengths = await page.evaluate(async () => {
+      const { song, rate } = test
+      const result = []
+      for (const [tempo, length] of [[123, 7], [207, 5]]) {
+        const p = song(tempo, length), bar = p.sequence.seconds
+        for (const [start, bars, wrap] of [[0, 3, false], [2, 1, false], [1, 2, true]]) {
+          const buffer = await kit.renderSong(p, bars * bar, undefined, { start: start * bar, wrap })
+          result.push([buffer.length, Math.ceil((bars * length * 15 * rate) / tempo - 1e-6), buffer.numberOfChannels])
+        }
+      }
+      return result
+    })
+    for (const [frames, expected, channels] of lengths) assert.deepEqual([frames, channels], [expected, 2])
+  })
+
+  await check('a start in the middle sounds like Play there', async () => {
+    // Record the running desk from bar two and a half, and render from the same place.
+    const middle = await page.evaluate(async () => {
+      const { song, strips, left, rate, peak } = test
+      const p = strips(song(120, 16)), s = p.sequence
+      s.setStep(1, 9, { note: 57, velocity: 90, gate: 100 })
+      p.tune({ audioMixWf33TapeB: 0 })
+      const start = 0.8, seconds = 2.6
+      const transport = new kit.MusicTransport(p)
+      transport.seek(start)
+      const heard = {}
+      let context
+      // Large blocks leave a busy page time to collect each one.
+      const block = 16384
+      // Every start builds a new mixer. Attach before its first note, 55 ms ahead.
+      transport.addEventListener('change', () => {
+        if (!transport.playing || context) return
+        context = p.audio.context
+        for (const bus of ['Wf33', 'Grains', 'Bells']) {
+          const tap = p.audio.tap(bus, 'mixer')
+          const node = context.createScriptProcessor(block, 2, 1)
+          heard[bus] = []
+          node.onaudioprocess = event => heard[bus].push([event.playbackTime, event.inputBuffer.getChannelData(0).slice()])
+          tap.node.connect(node).connect(context.destination)
+        }
+      })
+      await transport.play()
+      const live = context.sampleRate
+      while (heard.Bells.length < Math.ceil(((seconds + 0.3) * rate) / block))
+        await new Promise(done => setTimeout(done, 50))
+      transport.stop()
+      const report = { live }
+      for (const [bus, blocks] of Object.entries(heard)) {
+        const data = new Float32Array(blocks.length * block)
+        blocks.forEach(([time, samples], i) => {
+          if (Math.abs(time - blocks[0][0] - (i * block) / rate) > 1e-6) throw Error('A recorded block was lost')
+          data.set(samples, i * block)
+        })
+        const file = left(await kit.renderSong(p, seconds, { bus, stage: 'mixer' }, { start }))
+        const zero = left(await kit.renderSong(p, start + seconds, { bus, stage: 'mixer' })).slice(Math.round(start * rate))
+        // Find the offset with the closest match, then report what is left over.
+        const from = 4800, size = Math.min(file.length, data.length - 9600) - 9600
+        const error = (reference, shift, stride) => {
+          let sum = 0, all = 1e-12
+          for (let i = from; i < from + size; i += stride) {
+            sum += (data[i + shift] - reference[i]) ** 2
+            all += reference[i] ** 2
+          }
+          return Math.sqrt(sum / all)
+        }
+        const best = reference => {
+          let shift = 0, least = Infinity
+          for (let i = 0; i < 9600; i++) {
+            const e = error(reference, i, 37)
+            if (e < least) [least, shift] = [e, i]
+          }
+          return [error(reference, shift, 1), shift]
+        }
+        report[bus] = { file: best(file), zero: best(zero), peak: peak(file), size }
+      }
+      transport.close()
+      return report
+    })
+    console.log('  live against file', JSON.stringify(middle))
+    assert.equal(middle.live, 48000)
+    for (const bus of ['Wf33', 'Grains', 'Bells']) {
+      assert.ok(middle[bus].peak > 0.01, bus + ' is silent')
+      assert.ok(middle[bus].file[0] < 0.03, bus + ' differs from playback by ' + middle[bus].file[0])
+    }
+    assert.ok(Math.abs(middle.Wf33.file[1] - middle.Bells.file[1]) < 2, 'strips start together')
+  })
+
+  await check('render as loop', async () => {
+    // A loop must equal the song once it has gone round for a while, tail and all.
+    const loop = await page.evaluate(async () => {
+      const { song, left, peak, apart, rate } = test
+      const p = song(120, 8)
+      p.tune({ audioMixWf33TapeB: 0 })
+      const span = p.sequence.seconds, frames = span * rate
+      const plain = left(await kit.renderSong(p, span))
+      let faded = 0
+      const file = left(await kit.renderSong(p, span, undefined, { wrap: true, faded: () => faded++ }))
+      const long = left(await kit.renderSong(p, span * 10)).slice(9 * frames)
+      const steps = file.map((x, i) => Math.abs(x - file[(i || file.length) - 1]))
+      // Twice round without a gap is two bars of the loop.
+      return {
+        faded, peak: peak(file), step: steps[0], usual: peak(steps.slice(1)),
+        ringing: peak(file.slice(0, 40)), before: peak(plain.slice(0, 40)),
+        steady: apart(file, long), alone: apart(plain, long),
+      }
+    })
+    console.log('  loop', JSON.stringify(loop))
+    assert.equal(loop.faded, 0)
+    assert.ok(loop.peak > 0.02 && loop.ringing > 0.0005, 'the reverb rings into the start')
+    assert.ok(loop.before < loop.ringing / 20, 'a plain file starts silent')
+    assert.ok(loop.step <= loop.usual, 'no step where the end meets the start')
+    assert.ok(loop.steady < loop.alone / 20, 'the loop sounds like the song going round')
+  })
+
+  await check('individual tracks add up', async () => {
+    const tracks = await page.evaluate(async () => {
+      const { song, strips, left, apart, peak } = test
+      const p = strips(song(120, 8)), span = p.sequence.seconds * 1.5
+      const buses = ['Wf33', 'Grains', 'Bells', 'Drone']
+      p.tune({ audioMixWf33Dry: -3, audioMixGrainsPan: 40 })
+      const sum = async mixed => {
+        const files = {}
+        await kit.renderStrips(p, buses, span, { mixed }, (bus, buffer) => { files[bus] = left(buffer) })
+        const total = new Float32Array(files.Wf33.length)
+        for (const file of Object.values(files)) file.forEach((x, i) => { total[i] += x })
+        return { total, peaks: buses.map(bus => peak(files[bus])) }
+      }
+      const direct = await sum(false)
+      const single = left(await kit.renderSong(p, span, { bus: 'Bells', stage: 'mixer' }))
+      // All strips into one group is the mix before the returns and Main.
+      p.replaceSubmix({ Wf33: 'Drone', Grains: 'Drone', Bells: 'Drone' })
+      const before = left(await kit.renderSong(p, span, { bus: 'Drone', stage: 'pre' }))
+      p.replaceSubmix({})
+      // With a reverb and a side chain left alone, the strips heard through Main add up to it.
+      p.tune({ audioMixWf33TapeB: -3, audioMixBellsTapeB: -6, audioLevel: 10 })
+      const mixed = await sum(true)
+      const main = left(await kit.renderSong(p, span))
+      return {
+        peaks: direct.peaks, before: peak(before), error: apart(direct.total, before), single: peak(single),
+        main: peak(main), mixedError: apart(mixed.total, main), mixedPeaks: mixed.peaks,
+      }
+    })
+    console.log('  tracks', JSON.stringify(tracks))
+    assert.ok(tracks.peaks.slice(0, 3).every(x => x > 0.01) && tracks.peaks[3] === 0)
+    assert.ok(tracks.error < 1e-5, 'tracks add up to the mix before the returns')
+    assert.ok(tracks.mixedPeaks.slice(0, 3).every(x => x > 0.001))
+    assert.ok(tracks.mixedError < tracks.main / 500, 'tracks through the returns add up to Main')
+  })
+
+  await check('pages turn over a longer length', async () => {
+    const pages = await page.evaluate(async () => {
+      const { song, roadbook, left, apart, rate, peak } = test
+      const bars = async auto => {
+        const p = song(120, 8)
+        roadbook(p, auto)
+        const file = left(await kit.renderSong(p, 4, { bus: 'Wf33', stage: 'mixer' }, {}))
+        const bar = n => file.slice(n * rate, (n + 0.9) * rate)
+        return [peak(file), ...[0, 1, 2, 3].flatMap(a => [0, 1, 2, 3].filter(b => b > a).map(b => apart(bar(a), bar(b))))]
+      }
+      return { turning: await bars(1), still: await bars(0) }
+    })
+    console.log('  pages', JSON.stringify(pages))
+    assert.ok(pages.turning.every(x => x > 0.01), 'every bar plays another page')
+    assert.ok(pages.still[0] > 0.01 && pages.still.slice(1).every(x => x < 0.001), 'one page repeats')
+  })
+
+  await check('edits stay out, and a cancelled render ends early', async () => {
+    // Everything is copied before the first wait, including sounds loaded on pads.
+    const edits = await page.evaluate(async () => {
+      const { song, strips, left, apart, peak, tone } = test
+      const p = strips(song()), choices = { track: 'main', bits: 32, normalize: false, loop: false, mixed: false }
+      const pcm = async result => new Float32Array(await result.blob.slice(58).arrayBuffer())
+      const before = await pcm(await kit.exportAudio(p, choices, { seconds: 3 }))
+      let steps = 0
+      const pending = kit.exportAudio(p, choices, { seconds: 3 }, { progress: () => {
+        if (steps++) return
+        p.sequence.clock(90)
+        p.sequence.setStep(1, 1, { note: 70 })
+        p.sampler.clear(1)
+        p.clips.loadBuffer(0, tone(0.2, 900))
+        p.tune({ audioLevel: 5, audioMixWf33Mute: 1 })
+      } })
+      p.sampler.edit(1, { cents: 700 })
+      const after = await pcm(await pending)
+      const changed = await pcm(await kit.exportAudio(p, choices, { seconds: 3 }))
+      // A cancelled render rejects before it is done.
+      const abort = new AbortController()
+      let last = 0
+      const began = performance.now()
+      const reason = await kit.exportAudio(p, { ...choices, track: 'all' }, { seconds: 600 }, {
+        signal: abort.signal, progress: done => { last = done; if (done > 0.002) abort.abort() },
+      }).then(() => 'finished', error => error.name)
+      return { peak: peak(before), same: apart(before, after), changed: apart(before, changed), steps, reason, last, waited: performance.now() - began }
+    })
+    console.log('  edits', JSON.stringify(edits))
+    assert.ok(edits.peak > 0.01 && edits.same === 0 && edits.changed > 0.01 && edits.steps > 5)
+    assert.ok(edits.reason === 'AbortError' && edits.last < 0.5)
+  })
+
+  await check('Enter in the window saves the whole song', async () => {
+    // The window itself, from the bottom bar.
+    await page.evaluate(() => {
+      const { project: p } = window.waterfallMusic
+      const { tone } = test
+      p.sequence.clock(120, 16)
+      const [a, b, c] = [p.addAudioTrack(), p.addAudioTrack(), p.addAudioTrack()]
+      for (let n = 1; n <= 3; n++) if (!p.tracks.midi.includes(n)) p.addMidiTrack()
+      p.receive('Wf33', 1)
+      p.sequence.setStep(1, 1, { note: 45, velocity: 90 })
+      p.routeAudio(1, a)
+      p.sampler.loadBuffer(1, tone(0.3, 330))
+      p.sampler.route({ channel: 2, keyPad: 1 })
+      p.sequence.setStep(2, 3, { note: 60, velocity: 100 })
+      p.routeAudio(2, b)
+      p.receive('Falls', 3)
+      p.routeAudio(3, c)
+      p.renameAudio(1, 'Bass / low')
+      p.renameAudio(3, 'Empty')
+    })
+    await toolbar.focus()
+    await page.keyboard.press('Enter')
+    await panel.waitFor()
+    await page.waitForFunction(() => {
+      const find = root => root?.activeElement ? find(root.activeElement.shadowRoot) ?? root.activeElement : undefined
+      return find(document)?.textContent.trim() === 'Export'
+    })
+    assert.ok(await focused(start))
+    if (shots) await page.screenshot({ path: join(shots, '1440-export.png') })
+    const main = await saved(() => page.keyboard.press('Enter'))
+    assert.equal(main.name, 'waterfallmusic.wav')
+    const encoded = await page.evaluate(async () => {
+      const { blob } = await window.waterfallMusic.encode()
+      return [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))]
+    })
+    const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', main.data))]
+    assert.deepEqual(digest, encoded, 'Enter saves the same file as before')
+    await status.getByText('Exported waterfallmusic.wav.').waitFor()
+    assert.ok(await focused(start), 'the keyboard returns to Export')
+  })
+
+  await check('all tracks in one archive', async () => {
+    assert.ok(await mixed.isDisabled())
+    await panel.getByLabel('Track').selectOption({ label: 'All individual tracks' })
+    assert.ok(await mixed.isEnabled())
+    assert.equal(await mixed.isChecked(), false)
+    await panel.getByLabel('Length in bars').fill('2')
+    await panel.getByLabel('Length in bars').press('Tab')
+    await panel.getByLabel('Bit depth').selectOption({ label: '24 bit' })
+    await panel.getByLabel('Normalize').check()
+    assert.match(await panel.getByLabel('Length in seconds').innerText(), /4\.00 s/)
+    const zip = await saved(() => start.click())
+    assert.equal(zip.name, 'waterfallmusic-tracks.zip')
+    assert.match(execFileSync('unzip', ['-t', zip.path], { encoding: 'utf8' }), /No errors detected/)
+    const names = execFileSync('unzip', ['-Z1', zip.path], { encoding: 'utf8' }).trim().split('\n')
+    assert.deepEqual(names, ['Audio 01 - Bass _ low.wav', 'Audio 02.wav'])
+    for (const name of names) {
+      const file = execFileSync('unzip', ['-p', zip.path, name], { maxBuffer: 2 ** 26 })
+      assert.deepEqual([file.readUInt16LE(20), file.readUInt16LE(34), file.length], [1, 24, 44 + 4 * 48000 * 6])
+      let top = 0
+      for (let i = 44; i < file.length; i += 3) top = Math.max(top, Math.abs(file.readIntLE(i, 3)))
+      assert.ok(top >= 8388607, name + ' is normalized')
+    }
+    await status.getByText('Left out because they are silent: Audio 03 · Empty.').waitFor()
+    if (shots) await page.screenshot({ path: join(shots, '1440-tracks.png') })
+  })
+
+  await check('cancel saves nothing, and choices are remembered', async () => {
+    // Cancel, and closing the window, save nothing. Moving to another window does not cancel.
+    page.on('download', () => { downloads++ })
+    await panel.getByLabel('Length in bars').fill('300')
+    await panel.getByLabel('Length in bars').press('Tab')
+    await start.click()
+    await cancel.waitFor()
+    await page.waitForFunction(() => {
+      const find = root => root.querySelector('music-export') ??
+        [...root.querySelectorAll('*')].map(node => node.shadowRoot && find(node.shadowRoot)).find(Boolean)
+      return find(document).shadowRoot.querySelector('progress')?.value > 0.005
+    })
+    assert.ok(await focused(cancel))
+    if (shots) await page.screenshot({ path: join(shots, '1440-progress.png') })
+    await page.evaluate(() => window.waterfallMusic.desktop.open('midi'))
+    assert.equal(await cancel.count(), 1, 'another window in front leaves the export running')
+    await page.evaluate(() => window.waterfallMusic.desktop.open('export'))
+    await cancel.click()
+    await status.getByText('Cancelled. No file was saved.').waitFor()
+    assert.equal(await cancel.count(), 0)
+    assert.ok(await start.isEnabled())
+    await start.click()
+    await cancel.waitFor()
+    await page.evaluate(() => window.waterfallMusic.desktop.close('export'))
+    await panel.waitFor({ state: 'detached' })
+
+    // Choices stay in this browser. The span starts from the song again.
+    await toolbar.click()
+    await panel.waitFor()
+    assert.equal(await panel.getByLabel('Track').locator('option:checked').innerText(), 'All individual tracks')
+    assert.equal(await panel.getByLabel('Bit depth').locator('option:checked').innerText(), '24 bit')
+    assert.ok(await panel.getByLabel('Normalize').isChecked())
+    assert.equal(await panel.getByLabel('Length in bars').inputValue(), '1')
+    assert.equal(await panel.getByLabel('Start bar').inputValue(), '1')
+    assert.ok(!(await page.evaluate(() => window.waterfallMusic.documents.save())).includes('normalize'))
+    await page.waitForTimeout(500)
+    assert.equal(downloads, 0)
+  })
+
+  await check('clipping advice', async () => {
+    // A hot mix is reported, and 32 bit float keeps it whole.
+    await page.evaluate(() => window.waterfallMusic.project.tune({ audioMixWf33Dry: 6 }))
+    await panel.getByLabel('Normalize').uncheck()
+    await panel.getByLabel('Track').selectOption({ index: 2 })
+    await page.evaluate(() => {
+      const { project: p } = window.waterfallMusic
+      for (const bus of p.tracks.audio) p.tune({ ['audioMix' + bus + 'Dry']: 6 })
+      for (const n of [1, 2, 3, 4]) { p.receive('Wf33', 1); p.sequence.setStep(1, n, { note: 33 + n, velocity: 127, gate: 100 }) }
+      p.tune({ audioWf33: 100 })
+    })
+    const hot = await saved(() => start.click())
+    assert.equal(hot.name, 'Audio 01 - Bass _ low.wav')
+    const said = await status.innerText()
+    await panel.getByLabel('Bit depth').selectOption({ label: '32 bit float' })
+    const whole = await saved(() => start.click())
+    assert.equal(whole.data.readUInt16LE(20), 3)
+    let top = 0
+    for (let i = 58; i < whole.data.length; i += 4) top = Math.max(top, Math.abs(whole.data.readFloatLE(i)))
+    console.log('  hot', top.toFixed(3), said)
+    assert.equal(/Clipping in Audio 01/.test(said), top > 1)
+    assert.doesNotMatch(await status.innerText(), /Clipping/)
+    await writeFile(join(folder, 'hot.txt'), said)
+  })
+
+  await check('phone widths, touch targets and forced colours', async () => {
+    await page.context().close()
+
+    for (const [width, height, forced] of [[360, 780, false], [320, 700, false], [360, 780, true]]) {
+      const phone = await open({
+        viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 2,
+        ...(forced && { forcedColors: 'active' }),
+      })
+      await phone.evaluate(() => {
+        const { project: p } = window.waterfallMusic
+        p.renameAudio(1, 'A long name for one strip')
+        p.addAudioTrack()
+        return window.waterfallMusic.desktop.open('export')
+      })
+      const view = phone.locator('music-export')
+      await view.waitFor()
+      await phone.waitForTimeout(400)
+      if (shots) await phone.screenshot({ path: join(shots, width + (forced ? '-forced' : '') + '-export.png') })
+      const layout = await view.evaluate(host => {
+        const box = host.getBoundingClientRect()
+        const controls = [...host.shadowRoot.querySelectorAll('button,select,input[type=number],.checks label')]
+        return {
+          overflow: host.scrollWidth - host.clientWidth,
+          outside: controls.filter(node => {
+            const r = node.getBoundingClientRect()
+            return r.left < box.left || r.right > box.right + 0.5 || box.right > innerWidth + 0.5
+          }).length,
+          smallest: Math.min(...controls.map(node => node.getBoundingClientRect().height)),
+        }
+      })
+      assert.ok(layout.overflow <= 0 && !layout.outside && layout.smallest >= 32, width + ' ' + JSON.stringify(layout))
+      await phone.context().close()
+    }
+  })
+
+  await check('no page errors', () => assert.deepEqual(errors, []))
+  assert.deepEqual(failed, [])
+} finally {
+  await browser.close()
+  server.close()
+  await rm(folder, { recursive: true, force: true })
+}

@@ -71,6 +71,8 @@ export function startRack(
   start: number,
   origin: number,
   stop: number,
+  // How long an effect may ring. A render for a loop keeps it past `stop`.
+  ring = stop,
 ) {
   const score = song.sequence
   const readers = new Map<string, Reader>()
@@ -112,7 +114,7 @@ export function startRack(
   function windowGain(node: GainNode) {
     const now = ctx.currentTime
     const begin = Math.max(start, now)
-    const end = Math.min(mute, stop)
+    const end = Math.min(mute, ring)
     node.gain.cancelScheduledValues(now)
     node.gain.setValueAtTime(0, now)
     if (begin >= end) return
@@ -124,6 +126,8 @@ export function startRack(
     const wet = ctx.createGain()
     windowGain(voice)
     windowGain(wet)
+    // An instrument may hold a note forever. Let go of it when the song ends.
+    if (ring > stop) voice.gain.setTargetAtTime(0, stop, 0.5)
     if (!channel) wet.connect(input('Grains'))
     const host = createRack(
       ctx,
@@ -190,7 +194,7 @@ export function startRack(
    * queued notes no longer match starts over and the others play on. */
   function pump(now: number, edited = false) {
     if (closed) return
-    if (now >= stop) return close()
+    if (now >= ring) return close()
     const rack: Rack = song.constellation ?? {}
     const slots = Object.entries(rack)
     if (!slots.length && !hosts.size) return

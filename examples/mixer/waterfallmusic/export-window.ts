@@ -1,0 +1,358 @@
+import { css, html, LitElement, type PropertyValues } from 'lit'
+import { createRef, ref } from 'lit/directives/ref.js'
+import { live } from 'lit/directives/live.js'
+import type { Bus } from '@waterfallsim/studio/scene/mixer'
+import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { numberField } from '@waterfallsim/studio/ui/number-field'
+import { indexedSelect } from '@waterfallsim/sdk/controls'
+import type { MusicProject } from '@waterfallmusic/sdk/project'
+import { renderLimit, renderSong, renderStrips, songLength } from '@waterfallmusic/sdk/transport'
+import { peakLevel, wave, type WaveBits } from '@waterfallmusic/sdk/wave'
+import { zip, zipLimit, type ZipEntry } from '@waterfallmusic/sdk/zip'
+
+export interface ExportChoices {
+  /** Main, every strip with something routed to it, or one strip. */
+  track: 'main' | 'all' | Bus
+  bits: WaveBits
+  /** Raise the highest peak of each file to full scale. */
+  normalize: boolean
+  /** Add what rings after the end to the beginning, without changing the length. */
+  loop: boolean
+  /** Play each strip alone through the returns and the main effects. */
+  mixed: boolean
+}
+const usual: ExportChoices = { track: 'main', bits: 16, normalize: false, loop: false, mixed: false }
+const depths: readonly WaveBits[] = [16, 24, 32]
+// Below −100 dBFS. No bit depth offered here makes that worth a file.
+const silence = 1e-5
+
+const fileName = (label: string) =>
+  label
+    .replaceAll(' · ', ' - ')
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: file systems refuse them.
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_') + '.wav'
+
+/** Render one WAV, or an archive with one per strip. The song is copied before
+ * this first waits, and aborting the signal rejects without a file. */
+export async function exportAudio(
+  project: MusicProject,
+  { track, bits, normalize, loop, mixed }: ExportChoices,
+  { start = 0, seconds = songLength(project) - start }: { start?: number; seconds?: number } = {},
+  { signal, progress }: { signal?: AbortSignal; progress?: (done: number) => void } = {},
+) {
+  const files: ZipEntry[] = []
+  const silent: string[] = []
+  const clipped: string[] = []
+  let endless = false
+  const options = {
+    start,
+    wrap: loop,
+    ...(signal && { signal }),
+    ...(progress && { progress }),
+    faded: () => {
+      endless = true
+    },
+  }
+  const add = (label: string, name: string, buffer: AudioBuffer) => {
+    const peak = peakLevel(buffer)
+    const quiet = peak < silence
+    if (quiet) silent.push(label)
+    if (quiet && track !== 'main') return
+    const file = wave(buffer, 0, { bits, full: normalize && !quiet ? peak : 1 })
+    if (file.clipped) clipped.push(label)
+    files.push({ name, blob: file.blob })
+  }
+  if (track === 'main')
+    add('Main', 'waterfallmusic.wav', await renderSong(project, seconds, undefined, options))
+  else {
+    const routed = project.routedStrips()
+    const strips = track === 'all' ? project.tracks.audio.filter(bus => routed.includes(bus)) : [track]
+    if (!strips.length) throw Error('Nothing plays into an audio track yet. No file was saved.')
+    if (strips.length > 1 && (strips.length * seconds * 48000 * bits) / 4 > zipLimit)
+      throw RangeError('These tracks need over 4 GB. Choose a shorter length or fewer bits.')
+    // A track can be renamed while it renders.
+    const labels = new Map(strips.map(bus => [bus, project.audioLabel(bus)]))
+    await renderStrips(project, strips, seconds, { ...options, mixed }, (bus, buffer) => {
+      const label = labels.get(bus)!
+      add(label, fileName(label), buffer)
+    })
+    if (!files.length)
+      throw Error((track === 'all' ? 'Every track' : silent[0]) + ' is silent here. No file was saved.')
+  }
+  const only = files.length === 1 ? files[0] : undefined
+  const { name, blob } = only ?? { name: 'waterfallmusic-tracks.zip', blob: await zip(files) }
+  signal?.throwIfAborted()
+  return { name, blob, silent, clipped, endless }
+}
+
+const memory = 'waterfallmusic.export.v1'
+/** The last choices made in this browser. A single strip belongs to its song. */
+function recall(): ExportChoices {
+  try {
+    const { track, bits, normalize, loop, mixed } = JSON.parse(localStorage.getItem(memory) ?? '{}')
+    return {
+      track: track === 'all' ? 'all' : 'main',
+      bits: depths.includes(bits) ? bits : 16,
+      normalize: normalize === true,
+      loop: loop === true,
+      mixed: mixed === true,
+    }
+  } catch {
+    return { ...usual }
+  }
+}
+
+export class MusicExport extends LitElement {
+  static override properties = { project: { attribute: false } }
+  static override styles = [
+    ...foundation,
+    css`
+      :host { display:grid; gap:12px; padding:12px; color:#21242a; background:#d6d7db; color-scheme:light;
+        font:13px/1.4 Arial,sans-serif; container-type:inline-size }
+      .row { display:flex; flex-wrap:wrap; align-items:end; gap:8px 12px }
+      .fields label { display:grid; gap:3px; font-weight:bold }
+      .fields label:first-child { flex:1 1 100% }
+      .fields output { align-self:center; margin-top:18px; font:600 13px monospace }
+      select, input[type=number] { min-height:34px; min-width:0; width:100%; padding:4px 8px; color:#1c2229; background:white;
+        border:1px solid #656872; border-radius:4px; font:13px Arial,sans-serif }
+      input[type=number] { width:84px }
+      .checks { display:grid; justify-items:start }
+      .checks label { display:flex; align-items:center; gap:8px; min-height:32px }
+      .checks label:has(:disabled) { color:#4c515a }
+      input[type=checkbox] { width:18px; height:18px; margin:0; accent-color:#24574e }
+      button { min-height:36px; padding:4px 16px; border-radius:4px; color:#1c2229;
+        background:linear-gradient(#fff,#bcbfc7); box-shadow:inset 0 1px white,0 1px 1px #2224;
+        border:1px solid #656872; font-weight:bold }
+      button:enabled:hover { background:white; color:#12171d }
+      .export { background:#24574e; color:white; box-shadow:inset 0 1px #458879; border-color:#0c302a }
+      .export:enabled:hover { background:#143c37; color:white }
+      button:disabled { opacity:.55 }
+      button:focus-visible, .checks label:has(:focus-visible) { text-decoration:underline; text-underline-offset:3px }
+      :is(select,input[type=number]):focus-visible { background:#dcf5ea }
+      progress { flex:1 1 90px; min-width:0; height:12px; accent-color:#24574e }
+      .row.actions { align-items:center }
+      p { margin:0; font-weight:bold; overflow-wrap:anywhere }
+      p:empty { display:none }
+      @media (pointer:coarse) {
+        button, select, input[type=number], .checks label { min-height:44px }
+      }
+    `,
+  ]
+  declare project: MusicProject
+  /** Receives the finished file and a name for it. */
+  declare save: (blob: Blob, name: string) => void
+  private choices = recall()
+  // Bars counted from zero. Until a length is chosen, export to the end of the song.
+  private start = 0
+  private bars: number | undefined
+  private job: AbortController | undefined
+  private done = 0
+  private notice = ''
+  private failed = false
+  private scope: AbortController | undefined
+  private readonly action = createRef<HTMLButtonElement>()
+  private readonly stopper = createRef<HTMLButtonElement>()
+
+  /** Put the keyboard on Export, so that Enter saves the whole song. */
+  focusExport() {
+    this.action.value?.focus()
+  }
+
+  private listen() {
+    this.scope?.abort()
+    this.scope = new AbortController()
+    const refresh = () => this.requestUpdate()
+    for (const type of ['change', 'tracks', 'audio-name'])
+      this.project.addEventListener(type, refresh, { signal: this.scope.signal })
+    this.project.clips.events.addEventListener('clips-change', refresh, { signal: this.scope.signal })
+  }
+  override connectedCallback() {
+    super.connectedCallback()
+    if (this.project) this.listen()
+  }
+  override disconnectedCallback() {
+    this.scope?.abort()
+    this.cancel()
+    super.disconnectedCallback()
+  }
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (!changed.has('project')) return
+    this.start = 0
+    this.bars = undefined
+    this.listen()
+  }
+
+  private choose(change: Partial<ExportChoices>) {
+    this.choices = { ...this.choices, ...change }
+    try {
+      localStorage.setItem(memory, JSON.stringify(this.choices))
+    } catch {
+      // A browser without storage starts from the usual choices next time.
+    }
+    this.requestUpdate()
+  }
+  /** Read the span against the song as it is now. An edit can shorten it. */
+  private span() {
+    const { sequence } = this.project
+    const bar = sequence.seconds / sequence.bars
+    const song = Math.round(songLength(this.project) / bar)
+    const start = Math.min(this.start, song - 1)
+    return { bar, song, start, bars: this.bars ?? song - start }
+  }
+  private get track() {
+    const { track } = this.choices
+    return track === 'main' || track === 'all' || this.project.tracks.audio.includes(track) ? track : 'main'
+  }
+
+  private cancel = () => this.job?.abort()
+  private export = async () => {
+    if (this.job) return
+    const job = new AbortController()
+    const { bar, start, bars } = this.span()
+    this.job = job
+    this.done = 0
+    this.notice = ''
+    this.failed = false
+    // The pressed button is disabled now. Keep the keyboard in the window.
+    const held = this.action.value?.matches(':focus')
+    this.requestUpdate()
+    void this.updateComplete.then(() => held && this.stopper.value?.focus())
+    try {
+      // The controls stay open for the next export. This one keeps its own choices.
+      const choices = { ...this.choices, track: this.track }
+      const result = await exportAudio(
+        this.project,
+        choices,
+        { start: start * bar, seconds: bars * bar },
+        {
+          signal: job.signal,
+          progress: done => {
+            this.done = done
+            this.requestUpdate()
+          },
+        },
+      )
+      this.save(result.blob, result.name)
+      this.notice = this.describe(choices, result)
+    } catch (error) {
+      this.failed = !job.signal.aborted
+      this.notice = this.failed ? (error as Error).message : 'Cancelled. No file was saved.'
+    }
+    const waiting = this.stopper.value?.matches(':focus')
+    this.job = undefined
+    this.requestUpdate()
+    void this.updateComplete.then(() => waiting && this.focusExport())
+  }
+  private describe({ track, mixed }: ExportChoices, result: Awaited<ReturnType<typeof exportAudio>>) {
+    const { name, silent, clipped, endless } = result
+    const notes = ['Exported ' + name + '.']
+    if (track === 'main') {
+      if (silent.length) notes.push('It is silent.')
+      if (clipped.length) notes.push('It clips. Lower Volume or turn on Normalize.')
+    } else {
+      if (silent.length) notes.push('Left out because they are silent: ' + silent.join(', ') + '.')
+      if (clipped.length)
+        notes.push(
+          `Clipping in ${clipped.join(', ')}. Lower ${mixed ? 'Volume' : 'the fader'} or turn on Normalize.`,
+        )
+    }
+    if (endless) notes.push('A sound that never ends was faded out where the loop starts again.')
+    return notes.join(' ')
+  }
+
+  private check(label: string, key: 'loop' | 'normalize' | 'mixed', tip: string, always = false) {
+    return html`<label title=${tip}><input type="checkbox" .checked=${live(always || this.choices[key])} ?disabled=${always}
+      aria-description=${tip} @change=${(e: Event) => this.choose({ [key]: (e.currentTarget as HTMLInputElement).checked })}>${label}</label>`
+  }
+
+  protected override render() {
+    const { project, track, job } = this
+    const { bar, song, start, bars } = this.span()
+    const tracks = ['main', 'all', ...project.tracks.audio] as const
+    const names = [
+      'Main',
+      'All individual tracks',
+      ...project.tracks.audio.map(bus => project.audioLabel(bus)),
+    ]
+    return html`
+      <div class="row fields">
+        <label>Track${indexedSelect(
+          { label: 'Track', hint: 'Individual tracks are saved after their faders.' },
+          names,
+          tracks.indexOf(track),
+          index => this.choose({ track: tracks[index]! }),
+        )}</label>
+        ${numberField(
+          'Start bar',
+          start + 1,
+          1,
+          song,
+          'The first bar to export',
+          n => {
+            this.start = n - 1
+            this.requestUpdate()
+          },
+          true,
+        )}
+        ${numberField(
+          'Length in bars',
+          bars,
+          1,
+          Math.floor(renderLimit / bar + 1e-9),
+          'After its last bar the song plays again from the first.',
+          n => {
+            this.bars = n
+            this.requestUpdate()
+          },
+          true,
+        )}
+        <output aria-label="Length in seconds">${(bars * bar).toFixed(2)} s</output>
+        <label>Bit depth${indexedSelect(
+          { label: 'Bit depth', hint: '32 bit is floating point and never clips.' },
+          depths.map(n => n + ' bit' + (n === 32 ? ' float' : '')),
+          depths.indexOf(this.choices.bits),
+          index => this.choose({ bits: depths[index]! }),
+        )}</label>
+      </div>
+      <div class="checks">
+        ${this.check('Render as loop', 'loop', 'Adds the sound after the end to the start, so the file repeats without a gap.')}
+        ${this.check('Normalize', 'normalize', 'Raises the highest peak of each file to full scale.')}
+        ${
+          track === 'main'
+            ? this.check('Include returns and main effects', 'mixed', 'Main always includes them.', true)
+            : this.check('Include returns and main effects', 'mixed', 'Plays each track alone through them.')
+        }
+      </div>
+      <div class="row actions">
+        <button class="export" ${ref(this.action)} ?disabled=${!!job} @click=${this.export}
+          @keydown=${(e: KeyboardEvent) => {
+            // The Enter that opened this window may still be held down.
+            if (e.repeat && e.key === 'Enter') e.preventDefault()
+          }}>Export</button>
+        ${
+          job
+            ? html`<progress max="1" .value=${this.done} aria-label="Export progress"></progress>
+          <button ${ref(this.stopper)} @click=${this.cancel}>Cancel</button>`
+            : null
+        }
+      </div>
+      <p role=${this.failed ? 'alert' : 'status'}>${this.notice}</p>
+    `
+  }
+}
+customElements.define('music-export', MusicExport)
+
+/** The window and the way to open it with the keyboard on Export. */
+export function exportApp(project: MusicProject, save: (blob: Blob, name: string) => void) {
+  const panel = createRef<MusicExport>()
+  const app: DesktopApp = {
+    id: 'export',
+    title: 'Export',
+    description: 'Save the song or its tracks as WAV files.',
+    icon: 'audioExport',
+    width: 380,
+    view: () => html`<music-export ${ref(panel)} .project=${project} .save=${save}></music-export>`,
+  }
+  return { app, focus: () => panel.value?.focusExport() }
+}

@@ -14,8 +14,9 @@ export interface MusicHostOptions {
   pictures?: DesktopPictures
   /** Ownership transfers to this desk. Closing it releases the project's audio and devices. */
   project?: MusicProject
-  /** Receive song and pattern WAVs in place of the browser download. */
-  save?: (blob: Blob) => void
+  /** Receive WAVs and archives of tracks in place of the browser download. An
+   * export comes with a file name. */
+  save?: (blob: Blob, name?: string) => void
 }
 
 export type MusicHost = WaterfallMusic & {
@@ -32,7 +33,11 @@ let pageAttached = false
  * its own project and transport. Only the launcher opts in to
  * page controls. An embedded host can drive its own controls via the SDK. */
 export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOptions = {}): MusicHost {
-  const { page = false, project, save = blob => download(blob, 'waterfallmusic.wav') } = options
+  const {
+    page = false,
+    project,
+    save = (blob, name = 'waterfallmusic.wav') => download(blob, name),
+  } = options
   if (page && pageAttached) throw Error('A WaterfallMusic page already owns the controller dispatcher')
   if (project && ownedProjects.has(project)) throw Error('Supply a fresh MusicProject for each desk')
   const frame = document.createElement('div')
@@ -45,8 +50,8 @@ export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOp
   root.append(shell)
 
   let closed = false
-  const deliver = (blob: Blob) => {
-    if (!closed) save(blob)
+  const deliver = (blob: Blob, name?: string) => {
+    if (!closed) save(blob, name)
   }
   const deskProject = project ?? new MusicProject()
   // Keep the two print buffers and controller strip state local to this desk.
