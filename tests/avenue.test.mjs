@@ -641,9 +641,11 @@ test('Returning to a solo, the whole tone chain or a phase path cannot replay an
   const bass = { ToneOn: 1, Lhz0: 0, Lshape0: 3, Lgain0: 10 }
   const note = Float32Array.from({ length: rate / 2 }, (_, i) => 0.2 * Math.sin(2 * Math.PI * 32 * i / rate))
   for (const quality of [0, 1]) {
-    for (const [initial, change] of [
+    for (const [initial, change, returning] of [
       [{ ...bass, Lsolo0: 1 }, { Lsolo0: 0 }],
       [bass, { Lsolo1: 1 }],
+      [bass, { Lsolo1: 1 }, { rounded: 1 }],
+      [{ ...bass, rounded: 1 }, { Lsolo1: 1 }, { rounded: 0 }],
       [{ InputOn: 1, phase: 2 }, { phase: 1 }],
       [{ InputOn: 1, phase: 2 }, { phase: 0 }],
     ]) {
@@ -654,11 +656,11 @@ test('Returning to a solo, the whole tone chain or a phase path cannot replay an
       unit.update({ ...p, ...change })
       feed(0.5, rate / 10, note)
       feed(0.6, rate)
-      unit.update(p)
+      unit.update({ ...p, ...returning })
       feed(1.6, rate / 5)
       for (const side of [l, r]) {
         const peak = Math.max(...side.subarray(0, rate / 5).map(Math.abs))
-        assert.ok(peak < 1e-6, JSON.stringify({ quality, initial, change, peak }))
+        assert.ok(peak < 1e-6, JSON.stringify({ quality, initial, change, returning, peak }))
       }
     }
   }
