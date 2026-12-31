@@ -6,7 +6,7 @@ import { JSDOM } from 'jsdom'
 import {
   MusicDocuments, MusicProject, MusicTransport, addDevice, audioTrackLimit, busAudible, canBypass, canMoveTo,
   catalog, constellation, deviceOutput, devicesOn, sdkAlias, laneOf, mixerBuses, noteSources, players, silence,
-  stripTitle, trackDevices,
+  songDevices, stripTitle, trackDevices,
 } from './midi/workstation.mjs'
 
 // An edit of a device changes what it says and nothing else. A refused one changes nothing.
@@ -68,6 +68,143 @@ test('an effect that finds no strip of its own is refused and changes nothing', 
   const before = docs.save()
   assert.throws(() => addDevice(project, 1, 'strip:Reverb'), /16\/16 audio tracks are in use/)
   assert.equal(docs.save(), before)
+})
+
+test('steps that no longer fit stay away whole, and come back when they do', t => {
+  const { project, s, docs } = desk(t, 2)
+  const written = bar => ({ steps: s.steps(1, 0).map((step, i) => (i ? step : { ...step, velocity: 90, bar })) })
+  // The part that plays is in the last of three slots.
+  s.setNotePattern(1, 0, written(2))
+  s.setNotePattern(1, 1, { ...written(3), baseNote: 50 })
+  s.setNotePattern(1, 4, written(5))
+  s.launch(1, 4)
+  addDevice(project, 1, 'generator:rill')
+  const undo = on(project, 1, 'px').remove()
+  s.setStep(2, 1, { velocity: 90, bar: 4 })
+  const before = docs.save()
+  assert.throws(undo, /16 bars/)
+  assert.equal(docs.save(), before, 'Not a part of it came back')
+  s.setStep(2, 1, { bar: 1 })
+  s.setNotePattern(1, 1, { baseNote: 72 })
+  undo()
+  assert.deepEqual([0, 1, 4].map(slot => s.steps(1, slot)[0].bar), [2, 3, 5])
+  assert.equal(s.notePattern(1, 1).baseNote, 72, 'The later edit wins')
+})
+
+test('a device never returns to another track with the same number', t => {
+  const { project, strips: [a, b] } = desk(t, 1, 2)
+  project.routeAudio(1, b)
+  addDevice(project, 1, 'chain:pitch')
+  addDevice(project, 1, 'strip:Reverb')
+  const undo = ['chain:pitch', 'strip:Reverb'].map(key => on(project, 1, key).remove())
+  project.removeMidiTrack(1)
+  project.undoRemoveTrack()
+  project.removeAudioTrack(b)
+  project.undoRemoveTrack()
+  undo.forEach(back => back())
+  assert.deepEqual(keys(project, 1), ['px', 'chain:pitch', 'strip:Reverb'], 'The same track, there again')
+  const later = ['chain:pitch', 'strip:Reverb'].map(key => on(project, 1, key).remove())
+  project.removeMidiTrack(1)
+  project.removeAudioTrack(b)
+  assert.deepEqual([project.addMidiTrack(), project.addAudioTrack()], [1, b])
+  project.routeAudio(1, b)
+  later.forEach(back => back())
+  assert.deepEqual(keys(project, 1), ['px'])
+  assert.ok(project.tracks.audio.includes(a))
+})
+
+test('a generator comes back with the settings it has now', t => {
+  const { project, s } = desk(t, 1)
+  addDevice(project, 1, 'generator:rill')
+  addDevice(project, 1, 'px')
+  on(project, 1, 'generator:rill').settings.write({ threshold: 58 })
+  const undo = on(project, 1, 'generator:rill').remove()
+  const state = s.generator(1)
+  s.setGenerator(1, { ...state, patches: { rill: { ...state.patches.rill, threshold: 0 } } })
+  undo()
+  assert.deepEqual([s.generator(1).active, s.generator(1).layer], ['rill', true])
+  assert.equal(on(project, 1, 'generator:rill').settings.read().threshold, 0)
+})
+
+test('a chain device comes back without its old values where newer ones were set', t => {
+  const { project, s } = desk(t, 1)
+  addDevice(project, 1, 'chain:range')
+  on(project, 1, 'chain:range').settings.write({ lowNote: 30, highNote: 90 })
+  const undo = on(project, 1, 'chain:range').remove()
+  const cleared = s.chain(1)
+  s.setChain(1, { ...cleared, values: { ...cleared.values, lowNote: 44 } })
+  undo()
+  assert.deepEqual(on(project, 1, 'chain:range').settings.read(), { lowNote: 44, highNote: 90 })
+})
+
+/** A song from before the gates, where a sound without a track plays by itself. */
+function older(t, settings) {
+  const made = desk(t)
+  const song = JSON.parse(made.docs.save())
+  song.legacySources = true
+  song.clipOutputs = ['Field', 'Grains']
+  song.trackLayout = { midi: [1, 2], audio: mixerBuses.map(b => b.id) }
+  Object.assign(song.settings, settings)
+  made.docs.load(JSON.stringify(song))
+  // The first edit of a loaded song also stores where its LFOs are.
+  made.project.tune({})
+  return made
+}
+
+test('a Studio sound that returns leaves the switches of the others alone', t => {
+  const { project } = older(t, { audioBells: 33 })
+  project.connect('audioWf2080', 1, true)
+  project.connect('audioLeakyPipe', 1, true)
+  addDevice(project, 1, 'studio:bells')
+  addDevice(project, 1, 'studio:leakypipe')
+  const bells = on(project, 1, 'studio:bells').remove()
+  const pipe = on(project, 1, 'studio:leakypipe').remove()
+  assert.deepEqual(project.settings.stoppedVoices, ['audioLeakyPipe'])
+  project.tune({ audioWf2080: 0, stoppedVoices: ['audioLeakyPipe', 'audioWf2080'] })
+  bells()
+  assert.equal(project.settings.audioBells, 33)
+  assert.deepEqual(project.settings.stoppedVoices, ['audioLeakyPipe', 'audioWf2080'])
+  pipe()
+  assert.deepEqual(project.settings.stoppedVoices, ['audioWf2080'])
+})
+
+test('a sound goes quiet with its track as it does by itself, and both undo the same way', t => {
+  const { project, docs } = older(t, { audioBells: 33 })
+  addDevice(project, 1, 'studio:bells')
+  const before = docs.save()
+  const saved = () => JSON.parse(docs.save())
+  const undo = on(project, 1, 'studio:bells').remove()
+  const alone = saved()
+  undo()
+  assert.equal(docs.save(), before)
+  project.removeMidiTrack(1)
+  assert.deepEqual(songDevices(project).filter(d => d.on), [], 'Nothing starts to play by itself')
+  assert.deepEqual(saved().settings, alone.settings)
+  project.tune({ audioChoir: 12 })
+  project.undoRemoveTrack()
+  assert.deepEqual([project.settings.audioBells, project.settings.audioChoir], [33, 12])
+  assert.equal(on(project, 1, 'studio:bells')?.entry.title, 'Belfry')
+})
+
+test('a modulator stops with its track instead of following its own clock', t => {
+  const { project, docs } = desk(t, 1)
+  addDevice(project, 1, 'constellation:cascade8')
+  const before = docs.save()
+  const undo = on(project, 1, 'constellation:cascade8').remove()
+  const alone = project.constellation.cascade8
+  undo()
+  project.removeMidiTrack(1)
+  assert.deepEqual(project.constellation.cascade8, alone)
+  assert.equal(project.constellation.cascade8.on, false)
+  project.undoRemoveTrack()
+  assert.equal(docs.save(), before)
+  // Its knobs can change while it is away.
+  project.removeMidiTrack(1)
+  const slot = project.constellation.cascade8
+  project.setConstellation({ ...project.constellation, cascade8: { ...slot, patch: { ...slot.patch, cycle: 24 } } })
+  project.undoRemoveTrack()
+  const { on: power, channel, patch } = project.constellation.cascade8
+  assert.deepEqual([power, channel, patch.noteSource, patch.cycle], [true, 1, 1, 24])
 })
 
 test('WF-33 leaves the program of its channel alone', t => {

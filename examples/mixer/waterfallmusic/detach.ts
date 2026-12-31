@@ -1,0 +1,77 @@
+import { sourceOn, sourcePower } from '@waterfallsim/studio/scene/arrival'
+import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Strip } from '@waterfallsim/studio/scene/strip-catalog'
+import { devices, type Slot } from '@waterfallmusic/sdk/constellation/bank'
+import type { MusicProject } from '@waterfallmusic/sdk/project'
+
+// A device leaves its track the same way whether it goes alone or with the
+// whole track. Each function here returns the way back. It returns only what
+// the removal changed, and only where nobody has changed it since.
+
+/** The Constellation devices on a track. An instrument that is switched off
+ * is still there. A modulator is there while it listens to the notes. */
+export function constellationOn(project: MusicProject, channel: number): readonly string[] {
+  return Object.entries(devices).flatMap(([id, { kind, midi }]) => {
+    const slot = project.constellation[id]
+    if (!slot || !midi) return []
+    const at = kind === 'instrument' ? slot.channel : slot.patch.noteSource ? (slot.channel ?? 1) : 0
+    return at === channel ? [id] : []
+  })
+}
+
+/** Switched off as well, or it would go on with its own pattern or clock. */
+export function detachConstellation(project: MusicProject, id: string): () => void {
+  const was = project.constellation[id]!
+  const set = (slot: Slot) => project.setConstellation({ ...project.constellation, [id]: slot })
+  const listening = devices[id]!.kind === 'modulator' ? { noteSource: 0, manual: 0 } : {}
+  set({ ...was, on: false, channel: 0, patch: { ...was.patch, ...listening } })
+  const gone = project.constellation[id]!
+  return () => {
+    const now = project.constellation[id]
+    if (!now || now.channel !== gone.channel) return
+    const { channel: _, ...slot } = now
+    const patch = { ...now.patch }
+    for (const key of Object.keys(listening)) {
+      if (patch[key] !== gone.patch[key]) continue
+      if (was.patch[key] === undefined) delete patch[key]
+      else patch[key] = was.patch[key]
+    }
+    set({
+      ...slot,
+      // An older song can leave the channel out.
+      ...(was.channel !== undefined && { channel: was.channel }),
+      on: now.on === gone.on ? was.on : now.on,
+      patch,
+    })
+  }
+}
+
+/** A song from before the gates lets a Studio sound without a track play by
+ * itself. There it is switched off as well. */
+export function detachStudio(project: MusicProject, bus: Bus): () => void {
+  const channel = project.channel(bus)
+  const strip: Strip = mixerBuses.find(({ id }) => id === bus)!
+  const before = project.settings
+  const free = project.instruments.legacy && bus !== 'Wf33' && sourceOn(before, strip)
+  project.receive(bus, 0)
+  const off = free ? sourcePower(before, strip, false, project) : {}
+  if (free) project.tune(off)
+  const gone = project.settings
+  return () => {
+    if (project.channel(bus)) return
+    project.receive(bus, channel)
+    if (free) project.tune(returning(before, gone, project.settings, Object.keys(off) as (keyof Settings)[]))
+  }
+}
+function returning(before: Settings, gone: Settings, now: Settings, keys: readonly (keyof Settings)[]) {
+  const same = keys.filter(key => key !== 'stoppedVoices' && now[key] === gone[key])
+  const patch: Partial<Settings> = Object.fromEntries(same.map(key => [key, before[key]]))
+  if (keys.includes('stoppedVoices')) {
+    // Every Studio sound shares this list. Take out the one that returns.
+    const added = gone.stoppedVoices?.filter(key => !before.stoppedVoices?.includes(key))
+    const rest = now.stoppedVoices?.filter(key => !added?.includes(key))
+    patch.stoppedVoices = rest?.length ? rest : null
+  }
+  return patch
+}

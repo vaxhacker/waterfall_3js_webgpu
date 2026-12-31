@@ -272,6 +272,7 @@ export class MusicTrackChain extends SequencePanel {
     const { project, windows, place } = this
     const { uid, entry } = device
     const out = !!windows?.isOut(place, uid)
+    const track = project.trackId(place)
     const restore: unknown = device.remove()
     forgetPrograms(uid)
     if (typeof restore !== 'function') return
@@ -283,14 +284,27 @@ export class MusicTrackChain extends SequencePanel {
     const removal: Removal = {
       title: entry.title,
       run: () => {
+        try {
+          restore()
+        } catch (error) {
+          if (!(error instanceof RangeError)) throw error
+          // It stays on offer until the song has room for it.
+          this.refusal = error.message
+          return
+        }
+        this.refusal = ''
         forget()
-        restore()
         if (out) void windows?.open(place, uid)
       },
     }
     removals.set(project, removal)
-    // A song or a track that comes or goes changes what it would return to.
-    project.addEventListener('tracks', forget, { once: true })
+    // It returns to this track only. The others can come and go.
+    const check = () => {
+      if (removals.get(project) !== removal) return
+      if (!placeExists(project, place) || project.trackId(place) !== track) return forget()
+      project.addEventListener('tracks', check, { once: true })
+    }
+    project.addEventListener('tracks', check, { once: true })
   }
   /** Bring the device that plays the notes into view. */
   private open(source: NoteSource) {

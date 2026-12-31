@@ -5,6 +5,7 @@ import {
   readRack,
   type Rack,
 } from '@waterfallmusic/sdk/constellation/bank'
+import { constellationOn, detachConstellation, detachStudio } from '@waterfallmusic/sdk/detach'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { MidiSampler } from '@waterfallmusic/sdk/sampler'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
@@ -41,6 +42,7 @@ import {
   mixKey,
   type Bus,
 } from '@waterfallsim/studio/scene/mixer'
+import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { resetChannels } from '@waterfallsim/studio/scene/strip-reset'
 import { anchorReset } from '@waterfallsim/studio/scene/octopus'
 import { FallsAudio } from '@waterfallsim/studio/scene/sound'
@@ -254,24 +256,6 @@ interface RemovedTrack {
 }
 const alike = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
-/** Give a device back only what the removal took. Leave a later edit alone. */
-function reconnected(now: Rack[string], after: Rack[string], was: NonNullable<Rack[string]>) {
-  if (!now || !after || now.channel !== after.channel) return now
-  const { channel: _, ...slot } = now
-  const patch = { ...now.patch }
-  for (const key of ['noteSource', 'manual']) {
-    if (patch[key] !== after.patch[key]) continue
-    if (was.patch[key] === undefined) delete patch[key]
-    else patch[key] = was.patch[key]
-  }
-  return {
-    ...slot,
-    ...(was.channel !== undefined && { channel: was.channel }),
-    on: now.on === after.on ? was.on : now.on,
-    patch,
-  }
-}
-
 type StripLinks = { paths: Submix; feeds: StripFeeds }
 /** Connect a returning strip link by link, by the same rules as a MIDI track. */
 function rejoined(now: StripLinks, was: StripLinks, bus: Bus, same: (slot: Slot) => boolean): StripLinks {
@@ -373,11 +357,11 @@ export class MusicProject extends EventTarget {
   private undoIssue: string | undefined
   // Counts the tracks that have used a slot, so a saved link never reaches
   // a newer track that happens to have the same number.
-  private readonly owners = new Map<Slot, number>()
+  private readonly owners = new Map<number | TrackId, number>()
   private opened = 0
   /** Tells the track that has this number now from a later one that takes it,
    * and from the one in another song. A track that comes back keeps its own. */
-  trackId(slot: number | Bus) {
+  trackId(slot: number | TrackId) {
     return this.opened + ':' + (this.owners.get(slot) ?? 0)
   }
   private claim(slot: Slot) {
@@ -434,29 +418,17 @@ export class MusicProject extends EventTarget {
     const label = channelHeading(this, n).replace(/^CH /, 'MIDI ')
     const to = this.audioTo(n)
     const receivers = musicInputs.filter(({ id }) => this.channel(id) === n)
-    // An instrument that is switched off still names its channel. The next
-    // track with this number must not find it there.
-    const idle = constellationInstruments
-      .map(([id]) => ({ id, was: this.rack[id] }))
-      .filter(({ was }) => was && !was.on && was.channel === n)
-      .map(({ id, was }) => ({ id, was: was! }))
-    const devices = [...this.constellationReceivers(), ...this.constellationTriggers()]
-      .filter(slot => slot.channel === n)
-      .map(({ id }) => ({ id, was: this.rack[id]! }))
-      .concat(idle)
     let taken: ReturnType<Px24XXL['takeChannel']>
-    let rack: Rack
+    let returns: (() => void)[]
     this.remove(
       n,
       label,
       () => {
-        for (const { id } of receivers) this.receive(id, 0)
+        returns = [
+          ...receivers.map(({ id }) => detachStudio(this, id)),
+          ...constellationOn(this, n).map(id => detachConstellation(this, id)),
+        ]
         this.sampler.setPresent(n, false)
-        for (const slot of this.constellationReceivers())
-          if (slot.channel === n) this.receiveConstellation(slot.id, 0)
-        for (const slot of this.constellationTriggers()) if (slot.channel === n) this.routeTrigger(slot.id, 0)
-        for (const { id, was } of idle) this.setConstellation({ ...this.rack, [id]: { ...was, channel: 0 } })
-        rack = this.rack
         taken = this.sequence.takeChannel(n)
         this.destinations[n - 1] = 'off'
         this.clearInputUndo()
@@ -471,11 +443,8 @@ export class MusicProject extends EventTarget {
           this.destinations[n - 1] =
             to === 'source' || to === 'off' || (same(to) && this.layout.audio.includes(to)) ? to : 'off'
           restore()
-          for (const { id } of receivers) if (!this.channel(id)) this.receive(id, n)
+          for (const back of returns) back()
           this.sampler.setPresent(n, true)
-          const returned = { ...this.rack }
-          for (const { id, was } of devices) returned[id] = reconnected(this.rack[id], rack[id], was)
-          this.setConstellation(returned)
           this.sequence.selectChannel(n)
           this.announceRoutes('audio-route', 'gate-change')
         }
