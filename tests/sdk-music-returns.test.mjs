@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  MusicDocuments, MusicProject, MusicTransport, addDevice, audioNodes, checkedReturns, createMixer, defaults, mixKey, mixTiming,
+  MusicDocuments, MusicProject, MusicTransport, addDevice, audioNodes, checkedMixRouting, checkedReturns, createMixer, defaults, mixKey, mixTiming,
   loopCeiling, loopKnee, loopLimit, mixerBuses, onlyStrip, resetSends, returnSendTop, returnState, returnStrips,
   sendsOf, spareStrips, stripState,
 } from './midi/workstation.mjs'
@@ -152,6 +152,17 @@ function refusesDamage(p, docs, a, b, version) {
   }
   assert.doesNotThrow(() => docs.load(before))
 }
+
+test('the Studio routing tuple only includes returns if the host passes them', () => {
+  const modes = { TapeA: 'legacy', TapeB: 'legacy' }
+  assert.deepEqual(checkedMixRouting(true, {}, modes, {}), [{}, modes, {}])
+  assert.deepEqual(checkedMixRouting(true, {}, modes, {}, {}), [{}, modes, {}, {}])
+})
+
+test('returns reject malformed send tables', () => {
+  assert.throws(() => checkedReturns({ TapeA: { levels: [] } }, {}, {}), TypeError)
+  assert.throws(() => checkedReturns({ TapeA: { levels: {}, sends: { TapeB: -6 } } }, {}, {}), TypeError)
+})
 
 test('nothing can be routed into or out of a lent strip', t => {
   const { p, strips: [a, b] } = desk(t)
@@ -728,6 +739,34 @@ test('automation cannot open a send that would feed back', () => {
   mixer.submix({}, undefined, {}, {})
   mixer.update(s)
   near(sent('Drone'), amp(-6), 'open again')
+  mixer.close()
+})
+
+test('lending a strip disconnects the old track sends before a return can play back through it', () => {
+  const { mixer, main, tape } = graph()
+  const [c] = spareStrips
+  tape.a.input.connect(tape.a.post)
+  mixer.update({ ...defaults, [mixKey(c, 'TapeA')]: 0 })
+  near(gainTo(mixer.strip(c).post, tape.a.input), 1, 'track sends to A')
+  mixer.submix({}, undefined, {}, {
+    TapeA: { levels: {}, to: 'Falls' },
+    [c]: { mode: 'post', levels: { Falls: -6 } },
+  })
+  mixer.update({ ...defaults })
+  gainTo(tape.a.input, main)
+  mixer.close()
+})
+
+test('closing a send lets the next one play in the other direction', () => {
+  const { mixer, a, b } = graph()
+  const s = { ...defaults }
+  for (const { id } of mixerBuses) for (const to of ['TapeA', 'TapeB']) s[mixKey(id, to)] = -60
+  mixer.submix({}, undefined, {}, { TapeA: { levels: {}, to: 'Drone' }, TapeB: { levels: {}, to: 'Falls' } })
+  for (const [from, to] of [['Falls', 'TapeA'], ['Drone', 'TapeB'], ['Falls', 'TapeA']]) {
+    mixer.update({ ...s, [mixKey(from, to)]: 0 })
+    near(gainTo(mixer.strip(from).post, to === 'TapeA' ? a : b), 1, from + ' to ' + to)
+    mixer.update(s)
+  }
   mixer.close()
 })
 

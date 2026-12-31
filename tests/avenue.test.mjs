@@ -10,7 +10,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents:
-      ['avenue', 'avenue-insert', 'settings', 'config', 'modulation', 'camera', 'dynamics', 'share']
+      ['avenue', 'avenue-insert', 'settings', 'config', 'modulation', 'camera', 'dynamics', 'share', 'strip-reset']
         .map(name => `export * from './src/sim/${name}'`)
         .join('\n') + "\nexport { avenueKernel } from './src/sim/avenue-kernel'\nexport { mixTiming } from './src/sim/audio-timing'\nexport { createInsert } from './src/sim/insert'",
   },
@@ -62,6 +62,17 @@ test('Avenue relative gain links, absolute switch links, clamping and invalid fr
     assert.throws(() => m.readAvenue({ Master: { name: 'Wrong', patch: patch({ Ltrim: bad }) } }))
   assert.throws(() => m.readAvenue({ Ghost: { name: 'Wrong', patch: p } }))
   assert.throws(() => m.avenueEdit(p, 'constructor', 1))
+})
+test('Reset strip removes its Avenue alone and Undo puts it back', () => {
+  const unit = name => ({ name, patch: patch({ Ltrim: 6 }) })
+  const avenue = { Falls: unit('Falls'), TapeA: unit('Echo'), Master: unit('Master') }
+  const before = { ...m.defaults, avenue }
+  const reset = m.resetChannels(before, 'Falls')
+  const after = { ...before, ...reset }
+  assert.deepEqual(Object.keys(after.avenue), ['TapeA', 'Master'])
+  assert.deepEqual(m.stripReturn(after, before, after, reset, 'Falls').avenue, avenue)
+  assert.deepEqual(m.resetChannels(before).avenue, { Master: avenue.Master })
+  assert.equal(m.resetChannels({ ...before, avenue: { Falls: avenue.Falls } }, 'Falls').avenue, null)
 })
 test('Avenue scene and share round trip, no changes to unassigned strips', async () => {
   const cam = new m.CameraRig(),

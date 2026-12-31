@@ -14,6 +14,7 @@ const { outputFiles } = await build({
     contents: `import '@waterfallsim/studio/ui/device-strip'
       import '@waterfallsim/studio/ui/equalizer'
       import '@waterfallsim/studio/ui/leaky-pipe-studio'
+      import '@waterfallsim/studio/ui/mix-strip'
       import '@waterfallsim/studio/ui/pan-ford'
       import '@waterfallsim/studio/ui/vintage-panel'
       export { closestAround } from '@waterfallsim/studio/ui/titled-face'
@@ -29,6 +30,8 @@ function desk(t) {
   const dom = new JSDOM('<!doctype html><body><main></main><section data-titled></section></body>', { runScripts: 'outside-only', pretendToBeVisual: true, url: 'http://localhost/' })
   const { window } = dom
   t.after(() => window.close())
+  // Every canvas in this DOM stays blank.
+  window.HTMLCanvasElement.prototype.getContext = () => null
   const idle = class { observe() {} unobserve() {} disconnect() {} }
   Object.assign(window, { IntersectionObserver: idle, ResizeObserver: idle, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) })
   const { closestAround, defaults } = new Script(outputFiles[0].text + '\nstudio').runInContext(dom.getInternalVMContext())
@@ -46,6 +49,57 @@ function desk(t) {
   return { closestAround, defaults, document, plain, titled, mount }
 }
 const has = (face, selector) => !!face.shadowRoot.querySelector(selector)
+
+test('a strip with the same labels edits the current host sends and name', async t => {
+  const { defaults, document, plain, mount } = desk(t)
+  const window = document.defaultView
+  const edits = []
+  const info = owner => ({
+    name: 'Hall', input: 'Track 1', letter: 'A',
+    rename: name => edits.push([owner, name]),
+    sends: [
+      { id: 'C', label: 'Room', caption: 'Room', value: -6, max: 0, set: db => edits.push([owner, db]) },
+      { id: 'D', label: 'Echo', caption: 'Echo', value: -60, max: 0, off: true, enable: () => edits.push([owner, 'on']) },
+    ],
+  })
+  const strip = await mount(plain, 'mix-strip', { track: 'TapeA', settings: defaults, audioStrip: info(1) })
+  strip.audioStrip = info(2)
+  await strip.updateComplete
+  const send = (selector, type, detail) => strip.shadowRoot.querySelector(selector).dispatchEvent(new window.CustomEvent(type, { detail }))
+  send('.send-C', 'dial-value', -8)
+  send('.send-D', 'dial-enable')
+  send('mixer-channel-name', 'channel-name-change', { name: 'Church' })
+  assert.deepEqual(edits, [[2, -8], [2, 'on'], [2, 'Church']])
+})
+
+test('Escape never saves a default channel name that changed during editing', async t => {
+  const { plain, mount, document } = desk(t)
+  const field = await mount(plain, 'mixer-channel-name', { kind: 'MIDI', channel: 1, value: '', fallback: 'Bass' })
+  const input = field.shadowRoot.querySelector('input')
+  const names = []
+  field.addEventListener('channel-name-change', event => names.push(event.detail.name))
+  input.focus()
+  input.value = 'Draft'
+  field.fallback = 'Keys'
+  await field.updateComplete
+  assert.equal(input.value, 'Draft')
+  input.dispatchEvent(new document.defaultView.KeyboardEvent('keydown', { key: 'Escape' }))
+  assert.equal(input.value, 'Keys')
+  assert.deepEqual(names, [])
+})
+
+test('a disabled dial cannot be switched on', async t => {
+  const { plain, mount } = desk(t)
+  const dial = await mount(plain, 'pad-dial', { label: 'Send', min: -60, max: 0, value: -60, off: true, disabled: true })
+  let enabled = 0
+  dial.addEventListener('dial-enable', () => enabled++)
+  dial.shadowRoot.querySelector('button').click()
+  assert.equal(enabled, 0)
+  dial.disabled = false
+  await dial.updateComplete
+  dial.shadowRoot.querySelector('button').click()
+  assert.equal(enabled, 1)
+})
 
 test('a strip under a titlebar keeps only its own controls, and gets the rest back when it moves', async t => {
   const { closestAround, defaults, document, plain, titled, mount } = desk(t)
@@ -81,12 +135,15 @@ test('a list of presets hides under a titlebar', async t => {
   const two = await mount(titled, 'preset-picker', props)
   assert.equal(two.hidden, true)
   assert.equal(has(two, 'button, select, input'), false)
+  plain.append(two.getRootNode().host)
+  await two.updateComplete
+  assert.equal(two.hidden, false)
+  const hidden = await mount(plain, 'preset-picker', { ...props, hidden: true })
+  assert.equal(hidden.hidden, true, 'the host can hide its own picker')
 })
 
 test('the Equalizer keeps its name, mode and undo under a titlebar. A host without files has no file buttons', async t => {
   const { defaults, document, plain, titled, mount } = desk(t)
-  // Every canvas in this DOM stays blank.
-  document.defaultView.HTMLCanvasElement.prototype.getContext = () => null
   const props = { bus: 'audio', track: 'Falls', settings: { ...defaults } }
   const buttons = face => [...face.shadowRoot.querySelectorAll('button')].map(el => el.textContent.trim())
   const parts = face => ['device-power', 'preset-picker', '.identity', '#mode', '.history'].map(part => has(face, part))

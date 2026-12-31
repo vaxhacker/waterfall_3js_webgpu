@@ -285,8 +285,10 @@ list.rows = () => [
 ];
 list.addEventListener("drop-choose", (event) => {
 	const id = (event as CustomEvent<string>).detail;
-	// Apply it, then set value and text.
+	list.value = id;
+	list.text = id === "1" ? "Drums" : "No Input";
 });
+document.body.append(list);
 ```
 
 `rows` runs only while the list is open. A line parts one `group` from the next.
@@ -308,11 +310,16 @@ Every list in a Music panel comes from `@waterfallmusic/sdk/choice`. Do not
 write a `<select>` in a panel. `choiceMenu` takes a dial as it is:
 
 ```ts
-import { choiceMenu, rowMenu } from "@waterfallmusic/sdk/choice";
+import { html, render } from "lit";
+import { choiceMenu } from "@waterfallmusic/sdk/choice";
 import "@waterfallmusic/sdk/dropdown";
 
 const wave = { label: "Wave", choices: ["Sine", "Saw"], setting: "wave" };
-choiceMenu(html, wave, patch.wave, (wave) => change({ wave }));
+const host = document.body.appendChild(document.createElement("div"));
+function draw(value: number) {
+	render(choiceMenu(html, wave, value, draw), host);
+}
+draw(0);
 ```
 
 Choices count up from `min` in steps of `step`, and `reserved` values are left
@@ -356,6 +363,10 @@ Keep the existing selector as a fallback for unregistered hosts and lists
 without a full set of pictures.
 
 ```ts
+import { html } from "lit";
+import { illustratedDial } from "@waterfallmusic/sdk/elements";
+import { choiceMenu } from "@waterfallmusic/sdk/choice";
+
 const field = {
 	key: "filter",
 	label: "Filter",

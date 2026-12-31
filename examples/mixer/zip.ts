@@ -18,6 +18,7 @@ function checksum(bytes: Uint8Array) {
 /** Pack files into one archive without compressing them. Sound hardly gets
  * smaller, and every system opens a stored archive. */
 export async function zip(entries: readonly ZipEntry[], modified = new Date()) {
+  if (entries.length > 0xffff) throw RangeError('Too many files for a plain archive.')
   const clock =
     (modified.getHours() << 11) | (modified.getMinutes() << 5) | Math.floor(modified.getSeconds() / 2)
   const day = ((modified.getFullYear() - 1980) << 9) | ((modified.getMonth() + 1) << 5) | modified.getDate()
@@ -27,6 +28,7 @@ export async function zip(entries: readonly ZipEntry[], modified = new Date()) {
   let listed = 0
   for (const { name, blob } of entries) {
     const title = new TextEncoder().encode(name)
+    if (title.length > 0xffff) throw RangeError('File name too long for a plain archive.')
     const crc = checksum(new Uint8Array(await blob.arrayBuffer()))
     // The list at the end repeats each file's header, with its position.
     const header = (inList: boolean) => {
