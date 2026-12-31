@@ -575,6 +575,83 @@ test('Music Constellation mouthriver sings the word of the step on the pitch of 
   assert.ok(vowel.startTime > word.startTime && vowel.startTime < word.startTime + word.buffer.duration)
 })
 
+/** Gurgle Choir in a rack. It sings one key of `duration` seconds on channel 1,
+ * or its own pattern without a duration. `set` edits its settings or, with null,
+ * switches it off. */
+function choir(patch, duration) {
+  const { ctx, nodes, advance } = graph(true)
+  const out = ctx.createGain()
+  const rack = createRack(ctx, { Synth: out })
+  const slot = { ...fresh('mouthriver'), on: true, channel: duration ? 1 : 0 }
+  const notes = { length: 16, channels: new Map([[1, [{ at: 0, note: 57, velocity: 127, duration }]]]) }
+  return {
+    rack, out, advance,
+    set: edit =>
+      rack.update(edit && { mouthriver: { ...slot, patch: { ...slot.patch, ...patch, ...edit } } }, 0, 110, 120, notes),
+    left: () => nodes.filter(n => n.started && !n.ended && reaches(n, out)),
+  }
+}
+
+test('Gurgle Choir lets go of a parked consonant when it is switched off', () => {
+  const { rack, out, advance, set, left } = choir({ cell0: 55, length: 100, bend: 0 }, .03)
+  for (let i = 0; i < 3; i++) {
+    advance(i)
+    set({})
+    rack.pulse(0, i, .125, 110)
+    advance(i + .01)
+    assert.ok(left().some(n => !n.loop && n.endTime === Infinity), 'a consonant is parked')
+    set(null)
+    advance(i + .02)
+    assert.ok(left().every(n => n.loop), 'it fades at once')
+    advance(i + .5)
+    set(null)
+    assert.deepEqual(left(), [])
+    assert.ok(!rack.feeds(out), 'nothing keeps the device')
+  }
+})
+
+test('Gurgle Choir sings a vowel to its end after a turn of Bend and power off', () => {
+  const { rack, out, advance, set, left } = choir({ cell0: 36, bend: 1 }, 1)
+  set({})
+  rack.pulse(0, 0, .125, 110)
+  advance(.04)
+  set({ bend: -1 })
+  advance(.041)
+  set(null)
+  const vowel = left().find(n => n.startTime === .04)
+  assert.ok(vowel.endTime > 1)
+  for (const time of [.065, .25, .8, 1.06]) {
+    advance(time)
+    set(null)
+    assert.ok(reaches(vowel, out), 'cut off by ' + time + ' s')
+  }
+  advance(1.1)
+  set(null)
+  assert.ok(!rack.feeds(out))
+})
+
+test('Gurgle Choir keeps a vowel of its pattern through many edits of the next strike', () => {
+  const row = Object.fromEntries(Array.from({ length: 8 }, (_, i) => ['cell' + i, i % 4 ? 35 : 40]))
+  const { rack, advance, set, left } = choir({ ...row, span: 0, release: 900 })
+  set({})
+  rack.pulse(0, 0, .125, 110)
+  advance(.44)
+  rack.pulse(4, .5, .125, 110)
+  const [vowel] = left()
+  const { endTime } = vowel
+  const turn = (now, settings) => {
+    advance(now)
+    set(settings)
+    rack.refill(now, [{ step: 4, time: .5, seconds: .125, root: 110 }])
+    assert.equal(left().filter(n => n.startTime === .5).length, 1, 'one strike is queued')
+  }
+  for (let i = 1; i <= 12; i++) turn(.44 + i * .004, { attack: 8 + i })
+  assert.equal(vowel.endTime, endTime)
+  // Backwards it reads another buffer.
+  turn(.49, { bend: -1 })
+  rack.stop()
+})
+
 test('Music Constellation notemotelbox runs the notes of its channel through its cycles', () => {
   const patch = {
     ...fresh('notemotelbox').patch, ...plain.notemotelbox, division: 0, transpose: 2,
@@ -942,7 +1019,7 @@ test('Music Constellation gives every key its own pitch', () => {
 
 test('Music Constellation lets go of its pattern when a slot starts to follow a channel', () => {
   const silence = { length: 16, channels: new Map() }
-  const notes = { length: 16, channels: new Map([[3, [{ at: 15, note: 57, velocity: 100, duration: 9 }]]]) }
+  const notes = { length: 16, channels: new Map([[3, [{ at: 15, note: 57, velocity: 100, duration: 3 }]]]) }
   for (const id of [...players, 'facets', 'glaciermill']) {
     const { ctx, nodes, advance } = graph()
     const buses = Object.fromEntries(sources.map(name => [name, ctx.createGain()]))
@@ -956,15 +1033,19 @@ test('Music Constellation lets go of its pattern when a slot starts to follow a 
       }
     }
     const left = () => nodes.filter(n => n.started && !n.ended && reaches(n, buses.Synth))
+    // Sources report no end in this graph, so the host closes a device at once. Only
+    // Gurgle Choir tells it that a syllable goes on, which then ends by itself.
+    const stays = (list, now) => list.filter(n => (n.endTime > now || reaches(n, buses.Synth)) &&
+      !(id === 'mouthriver' && n.startTime <= now && n.endTime < 5))
     run(0, 8, 0, silence)
     const pattern = left()
     run(8, 9, 3, silence)
-    assert.deepEqual(pattern.filter(n => n.endTime > .8 || reaches(n, buses.Synth)), [], id + ' still runs its pattern')
+    assert.deepEqual(stays(pattern, .8), [], id + ' still runs its pattern')
     run(9, 16, 3, notes)
     const held = left()
     assert.ok(held.length, id + ' plays the channel')
     run(16, 17, 0, notes)
-    assert.deepEqual(held.filter(n => n.endTime > 1.6), [], id + ' still holds a key')
+    assert.deepEqual(stays(held, 1.6), [], id + ' still holds a key')
     // Without its device, what a pattern or a key left behind has to end by itself.
     run(17, 20, 0, silence)
     rack.update({}, 20, 110, 150)

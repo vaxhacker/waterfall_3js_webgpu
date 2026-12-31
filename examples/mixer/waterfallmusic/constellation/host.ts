@@ -201,6 +201,8 @@ export function createRack(
       return typeof value === 'function' ? value.bind(target) : value
     },
   })
+  /** Everything that was struck on a voice is over. */
+  const silent = ({ playing, unit }: Voice) => !playing.size && (unit.lastSound?.() ?? 0) <= ctx.currentTime
   /** Slow work waits for its turn. Better in time with the sound from before a
    * turn of a dial than late. */
   function send(call: Call) {
@@ -235,7 +237,7 @@ export function createRack(
         'ended',
         () => {
           voice.playing.delete(source)
-          if (!voice.playing.size && tails.has(voice)) release(voice)
+          if (tails.has(voice) && silent(voice)) release(voice)
         },
         { once: true },
       )
@@ -406,7 +408,7 @@ export function createRack(
     for (const { calls } of ahead)
       for (const call of calls) if (call.voice === voice && call.time >= now - epsilon) cancel(call)
     waiting = waiting.filter(call => call.voice !== voice)
-    if (!voice.playing.size) return release(voice)
+    if (silent(voice)) return release(voice)
     // Removing a layer retires its output after the last struck note.
     voice.envelope.gain.cancelScheduledValues(now)
     if (voice.unit.releaseKeys) {
@@ -446,7 +448,10 @@ export function createRack(
     triggerFrom?: number,
     positionAt?: PositionAt,
   ) {
-    if (tails.size) for (const voice of tails) voice.tail?.()
+    for (const voice of tails) {
+      voice.tail?.()
+      if (silent(voice)) release(voice)
+    }
     grid = notes
     if (!next && !rack) return
     rack = next ?? null

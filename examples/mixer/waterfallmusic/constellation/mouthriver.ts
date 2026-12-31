@@ -1,5 +1,5 @@
-import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
-import { voicePool } from '@waterfallmusic/sdk/constellation/voices'
+import type { Dial, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
+import { voicePool, type StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 
 // One row per note, starting at 36. Each voice has three resonances (Hz),
 // a breath mix and a duration (ms). Zero duration means a looping vowel.
@@ -309,6 +309,10 @@ function sing(
       // A note that has not begun stays silent.
       head.source.stop(stopAt())
     },
+    /** The device is off, so nobody can bend a parked consonant on any more. */
+    leave(time: number) {
+      if (end === Infinity && retired === Infinity) this.yield(time)
+    },
     resume() {
       trim.gain.cancelScheduledValues(retired)
       retired = Infinity
@@ -322,7 +326,7 @@ function sing(
   }
 }
 
-function create(ctx: BaseAudioContext, output: AudioNode): Processor {
+function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
   const bank = new Map<number, Buffers>()
   const low = ctx.createBiquadFilter()
   const dc = ctx.createBiquadFilter()
@@ -338,6 +342,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   // until the strike. The pattern sings with eight voices, keys with 16.
   const pattern = voicePool<Singer>(ctx, 8)
   const notes = voicePool<Singer>(ctx, 16)
+  const singers = () => [...pattern.voices, ...notes.voices]
   let previous: Patch | undefined
   let closed = false
   let chords: WaveShaperNode | undefined
@@ -385,8 +390,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         else param.value = value
       }
     }
-    if (previous && p.bend !== previous.bend)
-      for (const v of [...pattern.voices, ...notes.voices]) v.bend(p.bend!, now)
+    if (previous && p.bend !== previous.bend) for (const v of singers()) v.bend(p.bend!, now)
     // Only a press raises the counter and leaves the panel alone. A program,
     // an undo or another scene restores its saved counter silently.
     const before = previous
@@ -429,7 +433,17 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       const wait = Math.min(gate / 2, (spoken(p, word) * 0.0007) / Math.max(0.1, Math.abs(p.bend!)))
       say(tone, wait)
     },
-    recall: notes.recall,
+    recall(now) {
+      pattern.recall(now)
+      notes.recall(now)
+    },
+    // Bend can give a queued strike another reader, which the host does not see.
+    cancelPulses: pattern.recall,
+    releaseKeys(time) {
+      for (const v of singers()) v.leave(time)
+      return () => {}
+    },
+    lastSound: () => Math.max(0, ...singers().map(v => v.end)),
     pulse(p, { step, root, seconds, time }) {
       if (closed) return
       if (!previous) update(p, root)

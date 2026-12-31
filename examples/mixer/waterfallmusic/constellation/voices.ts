@@ -7,6 +7,9 @@ export interface StreamPlayer extends Processor {
   stream?(song: object, patch: Patch, patchAt?: (time: number) => Patch): void
   heldKeys?(): Set<number>
   releaseKeys?(time: number): () => void
+  /** When everything it plays is over, in seconds. The host waits for the sources
+   * of each strike. A device that later reads on with others tells it here. */
+  lastSound?(): number
 }
 
 /** Hard pan adds the two sides after the chord limiter. Leave everything up
