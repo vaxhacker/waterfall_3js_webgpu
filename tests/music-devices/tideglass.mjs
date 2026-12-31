@@ -6,7 +6,11 @@ const { device: d } = await import(
 		process.cwd() + "/examples/mixer/waterfallmusic/devices/" + name + ".ts",
 	)
 );
-const defaults = Object.fromEntries(d.dials.map((v) => [v.key, v.value]));
+// Loop end on Cut, so that a pass holds only what its own notes send.
+const defaults = {
+	...Object.fromEntries(d.dials.map((v) => [v.key, v.value])),
+	wrap: 0,
+};
 assert.equal(name, d.id);
 assert.equal(d.dials.length, Object.keys(defaults).length);
 assert(d.presets.length >= 3);

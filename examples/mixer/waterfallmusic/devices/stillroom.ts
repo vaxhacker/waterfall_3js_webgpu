@@ -1,7 +1,6 @@
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 import {
-  added,
   between,
   fitGrain,
   mostGrains,
@@ -44,10 +43,12 @@ const switches = ['Off', 'On']
 // comes back between the beats. Beat rounds the delay to whole sixteenths.
 const snaps = ['Off', 'Step', 'Beat']
 const names = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
-// Each stop stores an independent read head, window, motion and return.
+// Each stop stores an independent read head, window, motion and return. Position
+// and Grain are for Delay, and Window is the length of a grain for Share.
 function stop(
   slot: number,
   position: number,
+  share: number,
   size: number,
   dwell: number,
   transpose: number,
@@ -67,16 +68,17 @@ function stop(
     field('smear', 'Overlap', 1, 8, smear, 'grains'),
     field('glide', 'Read glide', 0, 800, 32, 'ms'),
     field('slew', 'Level glide', 0, 800, 18, 'ms'),
-    options('snap', 'Grid snap', snaps),
+    options('snap', 'Grid snap', snaps, 2),
     options('reverse', 'Reverse', switches),
     // For Delay. The grain lasts this share of a quarter of the delay.
-    added(field('window', 'Grain', 2, 100, 40, '%')),
+    field('window', 'Grain', 2, 100, share, '%'),
     // The spacing as a share of the grain. It scatters the length and the
-    // spacing by as much again. 0 is the even spacing of Overlap.
-    added(field('spread', 'Smear', 0, 100, 0, '%')),
+    // spacing by as much again. 20 % overlaps five grains, and 0 is the even
+    // spacing of Overlap.
+    field('spread', 'Smear', 0, 100, 20, '%'),
     // For Travel: how slowly the cloud moves to this scene, and its pitch.
-    added(field('drift', 'Glide', 0, 100, 0, '%')),
-    added(field('bend', 'Pitch glide', 0, 100, 0, '%')),
+    field('drift', 'Glide', 0, 100, 50, '%'),
+    field('bend', 'Pitch glide', 0, 100, 0, '%'),
   ].map(d => ({ ...d, key: d.key + slot, label: `${slot} · ${d.label}` }))
 }
 
@@ -85,16 +87,16 @@ const dials = [
   field('scene', 'Edit scene', 1, 8, 1),
   options('mode', 'Scene play', ['Cycle', 'Hold', 'Manual', 'Morph']),
   // The place of Morph. 2.5 is halfway between the second and third scene.
-  added(field('morph', 'Morph', 1, 8, 1, '', 0.1)),
+  field('morph', 'Morph', 1, 8, 1, '', 0.1),
   // Separate glides position and level each in its own time. Travel glides the
   // number of the scene, and every value with it.
-  added(options('travel', 'Scene glide', ['Separate', 'Travel'])),
+  options('travel', 'Scene glide', ['Separate', 'Travel'], 1),
   // Share takes Position as a share of what is recorded so far, 0 the oldest.
   // Delay takes it as a time ago, 0 the newest and 100 % four seconds.
-  added(options('read', 'Read', ['Share', 'Delay'])),
-  added(field('reach', 'Delay range', 1, 100, 100, '%')),
+  options('read', 'Read', ['Share', 'Delay'], 1),
+  field('reach', 'Delay range', 1, 100, 100, '%'),
   // The read point stands still for up to four seconds and then jumps on.
-  added(field('steady', 'Stand still', 0, 100, 0, '%')),
+  field('steady', 'Stand still', 0, 100, 0, '%'),
   field('count', 'Scenes', 1, 8, 4),
   options('division', 'Step', ['1/64', '1/32', '1/16', '1/8', '1/4'], 2),
   field('holdAt', 'Hold at', 0, 384, 0, '× 1/16', 1 / 64),
@@ -103,7 +105,8 @@ const dials = [
   field('history', 'Memory', 0.1, 60, 8, 's', 0.1),
   field('attack', 'Attack', 1, 50, 36, '%'),
   field('decay', 'Decay', 1, 50, 48, '%'),
-  field('scatter', 'Scatter', 0, 100, 18, '%'),
+  // Off, because it would blur delays that sit on the beat.
+  field('scatter', 'Scatter', 0, 100, 0, '%'),
   field('pan', 'Pan jitter', 0, 100, 24, '%'),
   field('move', 'Read ramp', -100, 100, 0, '%'),
   field('period', 'Ramp cycle', 1, 64, 8, '× 1/16'),
@@ -127,23 +130,27 @@ const dials = [
   options('keyScene', 'Key scenes', switches),
   field('split', 'First key', 0, 115, 48, 'MIDI'),
   options('keyPitch', 'Key pitch', switches),
-  // The key that leaves the pitch alone. Older songs move it with First key.
-  added(
-    options('centre', 'Pitch root', [
-      'First key + 12',
-      ...Array.from({ length: 128 }, (_, n) => names[n % 12]! + (Math.floor(n / 12) - 1)),
-    ]),
+  // The key that leaves the pitch alone. Choice 61 is note 60, so that First key
+  // moves the scene keys alone.
+  options(
+    'centre',
+    'Pitch root',
+    ['First key + 12', ...Array.from({ length: 128 }, (_, n) => names[n % 12]! + (Math.floor(n / 12) - 1))],
+    61,
   ),
   options('keyGate', 'Key trigger', switches),
-  soundRun,
-  ...stop(1, 93, 68, 4, 0, 4, 92, 16),
-  ...stop(2, 28, 138, 2, 12, 5, 74, 8),
-  ...stop(3, 62, 44, 2, 7, 3, 80, 12),
-  ...stop(4, 15, 210, 8, -12, 6, 96, 19),
-  ...stop(5, 74, 102, 2, -5, 4, 88, 32),
-  ...stop(6, 41, 24, 3, 19, 2, 63, 14),
-  ...stop(7, 5, 322, 4, 0, 8, 84, 47),
-  ...stop(8, 86, 86, 1, 5, 3, 79, 8),
+  // Two bars. Four take up to half a second to render, which is felt on an edit.
+  { ...soundRun, value: 2 },
+  // The delays are 3, 8, 6, 12, 4, 16, 24 and 10 sixteenths at 120 BPM and stay
+  // on the beat at any other tempo.
+  ...stop(1, 9.4, 60, 68, 4, 0, 4, 92, 16),
+  ...stop(2, 25, 50, 138, 2, 12, 5, 74, 8),
+  ...stop(3, 18.8, 40, 44, 2, 7, 3, 80, 12),
+  ...stop(4, 37.5, 70, 210, 8, -12, 6, 96, 19),
+  ...stop(5, 12.5, 60, 102, 2, -5, 4, 88, 32),
+  ...stop(6, 50, 40, 24, 3, 19, 2, 63, 14),
+  ...stop(7, 75, 80, 322, 4, 0, 8, 84, 47),
+  ...stop(8, 31.3, 50, 86, 1, 5, 3, 79, 8),
 ]
 const moving = (p: Patch) => p.mode !== 3 && (p.mode !== 2 || !!p.keyScene)
 showWhen(dials, 'travel', moving)
@@ -349,7 +356,6 @@ function render(p: Patch, frame: AudioFrame) {
     tapeR = new Float32Array(memory)
   const delayed = p.read === 1
   const loose = delayed || activeScenes(p).some(s => p['spread' + s] || p['snap' + s] === 2)
-  let modern = delayed || !!p.travel || p.mode === 3 || !!p.repeats || !!(p.keyPitch && p.centre)
   const span = Math.ceil(rate * (loose ? longestGrain : maxMs / 1000)) + 1
   const cloudL = new Float32Array(span),
     cloudR = new Float32Array(span)
@@ -429,10 +435,7 @@ function render(p: Patch, frame: AudioFrame) {
   const fade = Math.max(1, Math.round(rate * 0.004))
   function launch(i: number, tick: number, frozen: boolean) {
     direct = false
-    if (delayed || scene.snap === 2 || scene.spread) {
-      modern = true
-      return launchBack(i, tick, frozen)
-    }
+    if (delayed || scene.snap === 2 || scene.spread) return launchBack(i, tick, frozen)
     const available = Math.min(memory, written)
     const duration = Math.max(2, Math.min(scene.duration, Math.max(rate * 0.004, available) | 0))
     const ramp = ((((tick / p.period!) % 1) - 0.5) * p.move!) / 100
@@ -652,7 +655,7 @@ function render(p: Patch, frame: AudioFrame) {
     left[i] = left[i]! * (1 - mix) + Math.tanh(l) * mix
     right[i] = right[i]! * (1 - mix) + Math.tanh(r) * mix
   }
-  if (modern) releaseEnd(frame)
+  releaseEnd(frame)
 }
 
 function face(state: Face) {
@@ -1013,31 +1016,14 @@ function face(state: Face) {
 /** The same settings in all eight scenes. */
 const everywhere = (patch: Patch): Patch =>
   Object.fromEntries(slots.flatMap(s => Object.entries(patch).map(([key, value]) => [key + s, value])))
-// What the original does and older songs do not. Glide 44 % is the 32 ms that
-// Read glide has by default, Smear 20 % overlaps five grains. Pitch root 61 is
-// the choice for note 60, so that First key moves the scene keys alone.
-const today: Patch = {
-  morph: 1,
-  read: 1,
-  reach: 100,
-  steady: 0,
-  travel: 1,
-  centre: 61,
-  // Two bars. Four take up to half a second to render, which is felt on an edit.
-  [soundRun.key]: 2,
-  ...everywhere({ spread: 20, drift: 44, window: 40, bend: 0 }),
-}
-// A new device. The delays are 3, 8, 6, 12, 4, 16, 24 and 10 sixteenths at 120
-// BPM and stay on the beat at any other tempo. Scatter would blur that.
-const start: Patch = {
-  ...today,
-  read: 1,
-  scatter: 0,
-  ...everywhere({ snap: 2, drift: 50 }),
+// For programs that float free of the beat: places spread over the whole memory
+// and scattered grains. Glide 44 % takes 32 ms, as long as Read glide.
+const adrift: Patch = {
+  scatter: 18,
+  ...everywhere({ snap: 0, drift: 44, window: 40 }),
   ...Object.fromEntries(
-    [9.4, 25, 18.8, 37.5, 12.5, 50, 75, 31.3].map((position, i) => ['position' + (i + 1), position]),
+    [93, 28, 62, 15, 74, 41, 5, 86].map((position, i) => ['position' + (i + 1), position]),
   ),
-  ...Object.fromEntries([60, 50, 40, 70, 60, 40, 80, 50].map((share, i) => ['window' + (i + 1), share])),
 }
 
 export const device: Device = {
@@ -1049,11 +1035,11 @@ export const device: Device = {
   surface: '#243641',
   dials,
   presets: [
-    { name: 'Pale Current', patch: start },
+    { name: 'Pale Current', patch: {} },
     {
       name: 'Prism Lock',
       patch: {
-        ...today,
+        ...adrift,
         // Keep the positions spread across the captured piece.
         read: 0,
         [soundRun.key]: 1,
@@ -1098,7 +1084,7 @@ export const device: Device = {
     {
       name: 'Blue Hour',
       patch: {
-        ...today,
+        ...adrift,
         read: 1,
         count: 2,
         dwell1: 6,
@@ -1132,7 +1118,7 @@ export const device: Device = {
     {
       name: 'Ice Letters',
       patch: {
-        ...today,
+        ...adrift,
         read: 1,
         reach: 13,
         count: 6,
@@ -1187,7 +1173,7 @@ export const device: Device = {
     {
       name: 'Submerged',
       patch: {
-        ...today,
+        ...adrift,
         read: 1,
         reach: 50,
         count: 1,
@@ -1217,7 +1203,6 @@ export const device: Device = {
       },
     },
   ],
-  start,
   cycle: soundBars,
   settles,
   // The same input runs through both passes, so only the grains and the echoes

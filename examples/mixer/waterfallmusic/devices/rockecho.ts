@@ -1,4 +1,3 @@
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import type { Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { inputNotes, noteLimit } from '@waterfallmusic/sdk/devices/types'
 
@@ -23,12 +22,12 @@ const dials: Dial[] = [
   { ...dial('dry', 'Original', 1, 1), choices: ['Mute', 'Pass'] },
   dial('pitch', 'Step pitch', -2, 24, -24, 'st'),
   dial('strength', 'First echo', 70, 150, 0, '%'),
-  dial('feedback', 'Feedback', 68, 100, 0, '%'),
+  dial('feedback', 'Feedback', 46, 100, 0, '%'),
   dial('width', 'Note length', 74, 150, 5, '%'),
   dial('repeats', 'Echo limit', 5, 64, 1),
-  { ...dial('wrap', 'Loop end', 0, 1), choices: ['Cut', 'Carry'], added: true },
+  { ...dial('wrap', 'Loop end', 1, 1), choices: ['Cut', 'Carry'] },
   { ...dial('skip', 'Skipped taps', 0, 2 ** buttons - 1), advanced: true },
-  { ...dial('expression', 'Expression', 1, 2), choices: ['Strip', 'Carry', 'In time'] },
+  { ...dial('expression', 'Expression', 2, 2), choices: ['Strip', 'Carry', 'In time'] },
   dial('pressure', 'Pressure kept', 85, 100, 0, '%'),
   dial('timbre', 'Slide kept', 90, 100, 0, '%'),
   dial('bend', 'Bend kept', 75, 100, 0, '%'),
@@ -40,7 +39,7 @@ for (const d of dials) {
   if (['pressure', 'timbre', 'bend'].includes(d.key)) d.shown = p => !!p.expression
 }
 function settings(p: Patch) {
-  const out: Patch = { soundVersion: p.soundVersion ?? 0 }
+  const out: Patch = {}
   for (const f of dials) out[f.key] = Math.min(f.max, Math.max(f.min, Math.round(p[f.key] ?? f.value)))
   return out
 }
@@ -71,10 +70,7 @@ function repeat(h: Finger, n: number, p: Patch, at: number, note: number, length
     const curve = h.curves?.[axis]
     if (curve) {
       out.curves ??= {}
-      // In older songs 'Carry' reads the first 128 points only, which slows a
-      // fast wobble down.
-      const all = p.expression === 2 || p.soundVersion
-      out.curves[axis] = (all ? curve : curve.slice(0, 128)).map(follow)
+      out.curves[axis] = curve.map(follow)
     }
   }
   return out
@@ -98,15 +94,12 @@ function retime(h: Finger, played: number) {
   h.curves = curves
 }
 
-// Carry feeds the previous whole MIDI velocity back through a power gain.
-// Even a skipped tap feeds the next one. Cut retains the released rounding law.
+// Each echo feeds the previous whole MIDI velocity back through a power gain. At
+// 50 % feedback it is 3 dB softer. Even a skipped tap feeds the next one.
 function velocityAt(p: Patch, source: number, tap: number) {
   if (!tap) return source
-  const first = source * (p.strength! * 0.01)
-  const feedback = p.feedback! * 0.01
-  if (!p.wrap) return Math.min(127, Math.round(source * (p.strength! * 0.01 * feedback ** (tap - 1))))
-  let value = Math.min(127, Math.round(first))
-  const scale = Math.sqrt(feedback)
+  let value = Math.min(127, Math.round(source * (p.strength! * 0.01)))
+  const scale = Math.sqrt(p.feedback! * 0.01)
   for (let i = 1; i < tap && value; i++) value = Math.trunc(value * scale)
   return value
 }
@@ -445,9 +438,8 @@ export const device: Device = {
   surface: '#382924',
   accent: '#ffbf81',
   help: 'Each tap repeats a note. Skip a tap without changing the timing or decay of later echoes. Faint peaks mark silent taps or echoes beyond the pattern.',
-  dials: [...dials, soundVersion],
+  dials,
   wraps: p => !!p.wrap,
-  start: { wrap: 1, expression: 2, feedback: 46 },
   presets: [
     { name: 'Strata', patch: { wrap: 1, expression: 2, feedback: 46 } },
     {

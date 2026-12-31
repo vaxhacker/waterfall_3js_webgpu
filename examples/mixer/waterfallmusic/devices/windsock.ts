@@ -55,8 +55,9 @@ const dials: Dial[] = [
   field('variation', 'Deviation', 80, 0, 100, '%'),
   field('bendRange', 'Bend span', 12, 1, 48, 'st'),
   // Bend, pressure and slide can move while a key is down.
-  { ...menu('moves', 'Moves', ['Strike', 'Follow']), added: true },
-  { ...soundRun, added: true },
+  menu('moves', 'Moves', ['Strike', 'Follow'], 1),
+  // One bar, whose end leads into its start.
+  { ...soundRun, value: 1 },
   menu('glide', 'Smoothing', ['Linear', 'Logarithmic']),
   field('rise', 'Rise', 0, 0, 8, 'steps', 0.0625),
   field('fall', 'Fall', 0, 0, 8, 'steps', 0.0625),
@@ -288,10 +289,8 @@ function mapLine(p: Patch, line: number, score: Score, raw: Point[], cc: number)
 }
 // Keep both ends and the high and low in each successive group. Taking
 // every nth sample can turn a periodic bend into a horizontal line.
-function thin(p: Patch, line: Control[], limit: number) {
+function thin(line: Control[], limit: number) {
   if (line.length <= limit) return line
-  if (!p.moves && !p.repeats)
-    return Array.from({ length: limit }, (_, j) => line[Math.round((j * (line.length - 1)) / (limit - 1))]!)
   const groups = Math.floor((limit - 2) / 2)
   const kept = [line[0]!]
   for (let j = 0; j < groups; j++) {
@@ -339,7 +338,7 @@ function process(p: Patch, score: Score) {
   const notes = score.notes.slice(0, noteLimit(score)).map(n => ({ ...n }))
   const limit = Math.floor((most - result.length) / lines.size)
   if (limit < 2) return { notes, controls: original }
-  for (const line of lines.values()) result.push(...thin(p, line, limit))
+  for (const line of lines.values()) result.push(...thin(line, limit))
   return { notes, controls: result.sort((a, b) => a.at - b.at) }
 }
 
@@ -572,8 +571,6 @@ function face(f: Face) {
     <div class="ws-edit">${control('input', 'Source')}${control('target', 'Destination')}${control('mode', 'Travel')}${control('amount', 'Amount')}</div>
   </section>`
 }
-/** Read every move, and let the end of a bar lead into its start. */
-const alive: Patch = { moves: 1, repeats: 1 }
 export const device: Device = {
   id: 'windsock',
   title: 'Windsock',
@@ -584,18 +581,16 @@ export const device: Device = {
   dials,
   process,
   face,
-  start: { ...alive },
   wraps: p => !!p.repeats,
   cycle: soundBars,
   // A released key can still be moving a ramp when the next bar begins.
   whole: p => !!p.repeats,
   presets: [
-    { name: 'Rising gust', patch: { ...alive } },
-    { name: 'Steady air', patch: { ...alive, input1: 7, steps: 4, inCurve: 0, knee: 0, target1: 23 } },
+    { name: 'Rising gust', patch: {} },
+    { name: 'Steady air', patch: { input1: 7, steps: 4, inCurve: 0, knee: 0, target1: 23 } },
     {
       name: 'Crosswind',
       patch: {
-        ...alive,
         input1: 6,
         seed: 150,
         input2: 0,
@@ -609,7 +604,7 @@ export const device: Device = {
     },
     {
       name: 'Thermal',
-      patch: { ...alive, input1: 3, input2: 8, target2: 22, target1: 23, mode1: 1, mode2: 2, base: 42 },
+      patch: { input1: 3, input2: 8, target2: 22, target1: 23, mode1: 1, mode2: 2, base: 42 },
     },
   ],
 }

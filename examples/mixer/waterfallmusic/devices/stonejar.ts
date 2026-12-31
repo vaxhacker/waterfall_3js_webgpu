@@ -73,7 +73,7 @@ const dials = [
   knob('compress', 'Compress', 0, 100, 24, '%'),
 ]
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x))
-// Resolve in one place for old, partial or modulated patches.
+// Resolve in one place for partial or modulated patches.
 function settings(values: Patch): Patch {
   const p: Patch = {}
   for (const d of dials) {

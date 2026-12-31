@@ -16,9 +16,9 @@ function compare(t, id, measure, current = {}) {
 test('Turnstile does not keep restarting its seam fade during fast Scrub', t => {
   const p = { cellA: 3, hold: 8, returnLevel: 0, mix: 100, speed: 200, direction: 0,
     capture: 0, lookback: 0, window: 4, bend: 100, travel: 4, curve: 2, seam: 5 }
-  const [before, after] = compare(t, 'Turnstile RMS', patch =>
-    rms(render(device('turnstile'), { ...p, ...patch }, { left: tone(440, 24000) }).left, 240, 1200))
-  assert.ok(before < 0.02 && after > 0.19)
+  const level = rms(render(device('turnstile'), p, { left: tone(440, 24000) }).left, 240, 1200)
+  t.diagnostic('Turnstile RMS ' + level)
+  assert.ok(level > 0.19)
 })
 
 for (const id of [0, 5]) {

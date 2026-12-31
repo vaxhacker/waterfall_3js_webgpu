@@ -1,5 +1,4 @@
-import { endLoop, soundVersion } from '@waterfallmusic/sdk/devices/types'
-import { noteLimit } from '@waterfallmusic/sdk/devices/types'
+import { endLoop, noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
@@ -340,10 +339,9 @@ function room(p: Patch, f: AudioFrame) {
   const lengths = [0.023, 0.0311, 0.0393, 0.0449].map(t => Math.ceil(t * f.rate * (0.48 + size)))
   const lines = lengths.map(n => new Float32Array(n))
   const feedback = 0.45 + 0.46 * size
-  // Change injection polarity and taps without moving the reflections.
-  const gains = p.soundVersion ? [0.55, -0.55, -0.55, -0.55] : [0.55, 0.55, 0.55, 0.55]
-  const l = p.soundVersion ? 3 : 2,
-    r = 5 - l
+  // Three of the four lines take the input upside down, and each side hears two
+  // lines. That keeps one resonance from standing out in a long tail.
+  const gains = [0.55, -0.55, -0.55, -0.55]
   const damp = 0.86 - depth * 0.5
   const heard = new Float64Array(4)
   const pre = new Float32Array(Math.ceil(f.rate * (0.002 + depth * 0.051)))
@@ -363,8 +361,8 @@ function room(p: Patch, f: AudioFrame) {
       const line = lines[j]!
       line[i % line.length] = send * gains[j]! + (sum * 0.5 - heard[j]!) * feedback
     }
-    f.left[i] = raw * (1 - mix) + mix * (heard[0]! + heard[l]!)
-    f.right[i] = raw * (1 - mix) + mix * (heard[1]! + heard[r]!)
+    f.left[i] = raw * (1 - mix) + mix * (heard[0]! + heard[3]!)
+    f.right[i] = raw * (1 - mix) + mix * (heard[1]! + heard[2]!)
   }
 }
 function output(p: Patch, f: AudioFrame) {
@@ -828,7 +826,7 @@ export const device: Device = {
   surface: '#28243f',
   accent: '#baa8ff',
   help: 'Tap a pulse to cycle its strength. Gold hits keep the selected sample. Random draws forward through the range and wraps at 127. Rec writes effect positions at the playhead or the selected cell while stopped.',
-  dials: [...dials, soundVersion],
+  dials,
   presets,
   process,
   render,

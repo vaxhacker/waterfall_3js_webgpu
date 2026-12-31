@@ -8,34 +8,23 @@ const { bank, generators, sounding, headwater, sequence } = await modules({
 })
 const score = { length: 32, bars: 2, notes: [], channel: 1, tempo: 120, controls: [] }
 for (const id of ['ribbonbend', 'rockecho']) {
-  test(id + ' carries the entire 12-cycle expression curve', t => {
+  test(id + ' carries the entire 12-cycle expression curve', () => {
     const d = bank.deviceBank.get(id)
     const curves = { bend: Array.from({ length: 1536 }, (_, i) => Math.sin(2 * Math.PI * i / 128)) }
-    function cycles(patch) {
-      const notes = bank.processDevice(d, patch, { ...score, notes: [{ ...hit(), curves }] }).notes
-      const bend = notes.at(-1).curves.bend
-      return bend.filter((x, i) => x > 0 && bend[i - 1] <= 0).length
-    }
-    const p = { ...defaults(d), repeats: 1 }
-    const before = cycles({ ...p, soundVersion: 0 })
-    // Ribbon Bend has a setting for it. A new one reads the whole curve.
-    const after = cycles({ ...p, gesture: 1 })
-    t.diagnostic([id, before, after].join(' '))
-    assert.equal(before, 1)
-    assert.equal(after, 12)
+    // One echo as long as its note, so that it has the time for all 12.
+    const p = { ...defaults(d), repeats: 1, width: 100 }
+    const { notes } = bank.processDevice(d, p, { ...score, notes: [{ ...hit(), curves }] })
+    const bend = notes.at(-1).curves.bend
+    assert.equal(bend.filter((x, i) => x > 0 && bend[i - 1] <= 0).length, 12)
   })
 }
 
-test('Sky Ladder sustains across the bar and releases on time', t => {
+test('Sky Ladder sustains across the bar and releases on time', () => {
   const d = bank.deviceBank.get('skyladder')
   const p = { ...defaults(d), division: 3 }
   const notes = [hit(60, 20), hit(64, 20)]
-  const second = patch => bank.processDevice(d, patch, { ...score, notes }).notes.filter(n => n.at >= 16)
-  const before = second({ ...p, soundVersion: 0 })
-  const after = second(p)
-  t.diagnostic(`Sky Ladder second bar ${before.length} ${after.length}`)
-  assert.equal(before.length, 0)
-  assert.deepEqual(after.map(n => n.at), [16, 17, 18, 19])
+  const second = bank.processDevice(d, p, { ...score, notes }).notes.filter(n => n.at >= 16)
+  assert.deepEqual(second.map(n => n.at), [16, 17, 18, 19])
 })
 
 test('Jungle Gym addresses each of its four bars on the PX clock', t => {

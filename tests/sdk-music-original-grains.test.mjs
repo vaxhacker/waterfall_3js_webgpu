@@ -160,19 +160,12 @@ const songs = {
     [{}, '2e3f6e8efd7d4625'],
     [{ source: 19, route: 1, gate: 1, density: 300, echo: 50, tide: 80 }, '357ec048f157dbef'],
   ],
-  stillroom: [
-    [{}, 'b65d9d7b8ac27897'],
-    [
-      { snap1: 1, snap2: 1, reverse2: 1, feedback1: 60, freeze: 1, latch: 9, keyPitch: 1, split: 45 },
-      '23f8061c5b012ba9',
-    ],
-  ],
   frostmill: [
     [{}, '66e59c76fe490df7'],
     [{ count: 8, sweep: 28, orbit: 70, focus: 59, recycleA: 60, keys: 1 }, '02204a1b65304593'],
   ],
 }
-for (const id of ids)
+for (const id of Object.keys(songs))
   test(device(id).title + ' in an older song sounds as before', () => {
     const d = device(id)
     for (const [saved, before] of songs[id]) {
@@ -197,17 +190,13 @@ test('unchanged 1.28 grain patches round-trip without an added key or changed sa
       'start size stay pitch dust gain',
       'ABCDEFGH',
     ],
-    stillroom: [
-      'mix scene mode count division holdAt freeze latch history attack decay scatter pan move period seed filter highpass lowpass resonance echo lowSteps highSteps lowReturn highReturn splitHz splitRes sweep cycle pulse pulseCycle keyFreeze keyScene split keyPitch keyGate',
-      'position size dwell level shift transpose jitter feedback smear glide slew snap reverse',
-      '12345678',
-    ],
     frostmill: [
       'freeze capture memory count hold density scatter sweep transpose waver width glide rise fall seed filter lowCut highCut resonance echo bassTime airTime bassTail airTail split focus orbit pedal keys keyBase',
       'position grain dwell shift gain recycle',
       'ABCDEFGH',
     ],
   }
+  const ids = Object.keys(old)
   function desk() {
     const project = new MusicProject(),
       transport = new MusicTransport(project)
@@ -264,11 +253,10 @@ test('a new grain device starts on its first program, and every program is in ra
           `${d.id} ${name} ${key} ${value}`,
         )
       }
-    // Picking any program gives the new engine.
+    // Every program glides with Travel and plays on across the loop.
     for (const { name, patch } of d.presets) {
-      assert.ok(patch.travel === 1 && patch[soundRun.key] > 0, d.id + ' ' + name)
-      for (const dial of d.dials.filter(x => x.added))
-        assert.ok(Object.hasOwn(patch, dial.key), [d.id, name, dial.key].join(' '))
+      const full = patchFor(d, patch)
+      assert.ok(full.travel === 1 && full[soundRun.key] > 0, d.id + ' ' + name)
     }
   }
 })
@@ -394,8 +382,14 @@ function comesBack(d, patch, at, tempo) {
   assert.ok(most > 0.05, 'the click is heard')
   return (found - from) / sixteenth
 }
-// One scene, wet alone, without anything that moves the read point.
+// One scene, wet alone, without anything that moves the read point. It reads a
+// share of the memory, off the grid and with even grains.
 const room = {
+  read: 0,
+  travel: 0,
+  repeats: 0,
+  snap1: 0,
+  spread1: 0,
   mix: 100,
   mode: 2,
   scene: 1,
@@ -429,7 +423,7 @@ const mill = {
 test('Still Room comes back on the beat', () => {
   const d = device('stillroom'),
     near = (value, wanted) => assert.ok(Math.abs(value - wanted) < 0.02, `${value} for ${wanted}`)
-  // The case of the report: 2 s of memory at 123 BPM. Step stays as it was.
+  // 2 s of memory at 123 BPM. Step counts from the oldest sound and lands beside the beat.
   near(comesBack(d, { ...room, history: 2, snap1: 1 }, 40, 123), 8.48)
   near(comesBack(d, { ...room, history: 2, snap1: 2 }, 40, 123), 8)
   // Delay: half of four seconds is 16 sixteenths at 120 BPM and 16.4 at 123.
@@ -498,7 +492,9 @@ test('First key moves the scene keys of a new Still Room and not its pitch', () 
     notes = [{ at: 0, length: 16, note: 60, velocity: 100 }]
   const at = (patch, split) => hash(play(d, { ...patch, keyPitch: 1, split }, { notes }))
   assert.equal(at(startFor(d), 48), at(startFor(d), 36))
-  assert.notEqual(at(patchFor(d, {}), 48), at(patchFor(d, {}), 36))
+  // The other choice of Pitch root moves with First key.
+  const follow = patchFor(d, { centre: 0 })
+  assert.notEqual(at(follow, 48), at(follow, 36))
 })
 
 test('a held key freezes Frost Mill', () => {
@@ -671,6 +667,8 @@ test('opposed returns stay under the raw stereo peak through the actual host joi
     window2: 2,
     smear1: 4,
     smear2: 4,
+    snap2: 0,
+    spread2: 0,
     feedback2: 0,
   })
   const input = i => {
@@ -858,8 +856,11 @@ test('Frost Mill selects the grain reader from the sounding region alone', () =>
 
 test('Still Room ignores a different reader in an idle scene', () => {
   const d = device('stillroom')
+  // Every scene reads a share with even grains, off the grid.
+  const even = { read: 0, travel: 0, repeats: 0 }
+  for (const k of '12345678') Object.assign(even, { ['snap' + k]: 0, ['spread' + k]: 0 })
   for (const mode of [{ mode: 2 }, { mode: 1, holdAt: 0 }, { mode: 3, morph: 1.5 }]) {
-    const at = spread8 => hash(play(d, patchFor(d, { ...mode, spread8 })))
+    const at = spread8 => hash(play(d, patchFor(d, { ...even, ...mode, spread8 })))
     assert.equal(at(0), at(20))
   }
 })

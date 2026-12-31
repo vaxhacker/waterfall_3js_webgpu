@@ -17,8 +17,11 @@ const names = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B�
 // One turn in sixteenths. The host can hold at most 16 bars.
 const cycles = [4, 6, 8, 12, 16, 24, 32, 64, 128, 256]
 const ratios = [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4, 1, 5 / 4, 4 / 3, 3 / 2, 2]
-// The step a crossing waits for, in sixteenths. Songs store the place in the list.
+// The step a crossing waits for, in sixteenths, in the order of the Quant menu.
 const grids = [0.25, 1 / 3, 0.5, 2 / 3, 1, 4 / 3, 1.5, 2, 3, 4, 6, 8, 8 / 3, 16 / 3, 32 / 3, 16, 64 / 3]
+// The place in the Scale menu of the scale that is drawn on the panel.
+const custom = 13
+/** Semitones above the root, in the order of the Scale menu. */
 const scales = [
   series(12),
   [0, 2, 4, 5, 7, 9, 11],
@@ -33,11 +36,8 @@ const scales = [
   [0, 2, 4, 6, 8, 10],
   [0, 1, 4, 5, 7, 8, 11],
   [0, 1, 3, 4, 6, 7, 9, 10],
-]
-// The place of the drawn scale in the menu. Older songs store it, so the
-// scales that came later stand behind it.
-const custom = 13
-const moreScales = [
+  // Custom takes its degrees from the mask.
+  [],
   [0, 1, 3, 5, 6, 8, 10],
   [0, 3, 5, 6, 7, 10],
   [0, 2, 4, 6, 9, 10],
@@ -67,7 +67,8 @@ function menu(key: string, label: string, choices: string[], value = 0) {
   dials.push({ key, label, min: 0, max: choices.length - 1, value, step: 1, advanced: true, choices })
 }
 knob('objects', 'Objects', 1, 128, 7)
-dials.push({ ...patternRun, advanced: true, added: true })
+// Four bars before the paths line up again.
+dials.push({ ...patternRun, value: 2, advanced: true })
 menu(
   'cycle',
   'Period',
@@ -99,13 +100,13 @@ knob('pitch', 'Pitch', 1, 127, 61)
 knob('span', 'Pitch spread', 0, 63, 14, 'st')
 knob('step', 'Pitch step', -24, 24, 5, 'st')
 knob('shift', 'Pitch shift', -24, 24, -7, 'st')
-knob('velocity', 'Velocity', 1, 127, 91)
+knob('velocity', 'Velocity', 1, 127, 86)
 knob('range', 'Velocity spread', 0, 63, 25)
 knob('rise', 'Velocity step', -96, 96, -13)
 knob('bias', 'Velocity shift', -63, 63, 17)
 // How speed, pitch and velocity are dealt out. By a step from each path to the
 // next, or as one slope over the whole set that new paths fill in between.
-menu('ladder', 'Ladder', ['Per path', 'Across all'])
+menu('ladder', 'Ladder', ['Per path', 'Across all'], 1)
 // Tenths of a percent, or paths drift apart from their setting over many bars.
 const slope = (key: string, label: string, value: number, min = -100) =>
   dials.push({ key, label, min, max: 100, value, step: 0.1, unit: '%', advanced: true })
@@ -148,7 +149,7 @@ menu(
   3,
 )
 // Where a pitch goes that is not in the scale.
-menu('fit', 'Fit', ['Nearest', 'Up'])
+menu('fit', 'Fit', ['Nearest', 'Up'], 1)
 menu('unison', 'Unisons', ['Separate', 'One per key'])
 knob('mask', 'Custom degrees', 0, 4095, 661)
 menu('follow', 'Harmony input', ['Internal', 'Held root', 'Held chord'])
@@ -186,8 +187,6 @@ for (const i of [0, 1]) {
   knob('high' + i, label + 'high', 0, 127, i ? 100 : 110)
   knob('track' + i, label + 'path', 1, 12, i ? 2 : 1)
 }
-for (const d of dials)
-  if (d.key === 'ladder' || d.key === 'fit' || d.key === 'unison' || d.key.startsWith('all')) d.added = true
 for (const d of dials) {
   const path = /^(spin|phase|gear|note|force)(\d+)$/.exec(d.key)
   const port = /^(source|track|low|high)(\d)$/.exec(d.key)
@@ -222,8 +221,7 @@ for (const d of dials) {
   if (d.key === 'mask') d.shown = p => p.scale === custom
   if (['invert', 'order'].includes(d.key)) d.shown = p => !!p.chord
   if (['strum', 'fade'].includes(d.key)) d.shown = p => !!p.chord && (p.order === 0 || p.order === 4)
-  if (d.key === 'unison') d.shown = p => carries(p) && p.objects! > 1
-  if (d.key === 'stride') d.shown = p => p.objects! > 1
+  if (d.key === 'unison' || d.key === 'stride') d.shown = p => p.objects! > 1
 }
 const fields = new Map(dials.map(d => [d.key, d]))
 
@@ -269,7 +267,7 @@ function orbit(p: Patch, i: number, length: number) {
   const speedPerStep = (p.speed! * 0.01 * ratios[p['gear' + i] ?? 5]! * speed) / cycles[p.cycle!]!
   // A slow ratio or the bottom of a spread must still be able to
   // finish a turn before the run resets. The panel uses this same rate.
-  const rate = carries(p) ? Math.max(1 / length, speedPerStep) : speedPerStep
+  const rate = Math.max(1 / length, speedPerStep)
   const start = mod(p.launch! + i * p.fan! + (p['phase' + i] ?? 0), 360)
   const state = p['spin' + i] ?? 0
   const sign = state === 1 ? -1 : 1
@@ -283,7 +281,7 @@ function orbit(p: Patch, i: number, length: number) {
     sign,
     mute: state === 2,
     // A set that starts together at the top is heard after its first full turn.
-    first: carries(p) && wait === 0 ? 1 / rate : wait,
+    first: wait === 0 ? 1 / rate : wait,
   }
 }
 type Path = ReturnType<typeof orbit>
@@ -292,11 +290,11 @@ function angle(path: Path, tick: number) {
 }
 function degrees(p: Patch) {
   if (p.scale === custom) return series(12).filter(pc => p.mask! & (1 << pc))
-  return p.scale! < custom ? scales[p.scale!]! : moreScales[p.scale! - custom - 1]!
+  return scales[p.scale!]!
 }
 function harmony(p: Patch, s: Score, at: number) {
   const held = p.follow!
-    ? (carries(p) && s.held ? [...s.held, ...s.notes] : s.notes)
+    ? [...(s.held ?? []), ...s.notes]
         .filter(n => n.at <= at && n.at + n.length > at)
         .map(n => n.note)
         .sort((a, b) => a - b)
@@ -353,19 +351,17 @@ type Crossing = {
   velocity: number
   chord: number[]
 }
-/** Whether a note that falls on the end of the pass opens the next one. An older
- * song has no such setting and loses it. */
-const carries = (p: Patch) => !!p.ladder || patternBars(p) > 1
+/** Every time an active path passes the top mark. A note that falls on the end of
+ * the pass opens the next one, so the first pass of a song leaves it out. */
 function crossings(p: Patch, s: Score, active: Path[]) {
   const grid = grids[p.grid!]!
   const amount = p.depth! * 0.01
   const pull = [amount, amount ** 2, 1 - (1 - amount) ** 2][p.curve!] ?? 0
-  const carry = carries(p)
   const list: Crossing[] = []
   for (const [position, path] of active.entries()) {
     // A turn that ends with the pass belongs to its start, unless the path
     // stands there already.
-    const end = carry && path.first ? s.length + 1e-9 : s.length - 1e-9
+    const end = path.first ? s.length + 1e-9 : s.length - 1e-9
     for (let lap = 0; lap < noteLimit(s); lap++) {
       const raw = path.first + lap / path.rate
       if (raw >= end) break
@@ -380,7 +376,7 @@ function crossings(p: Patch, s: Score, active: Path[]) {
         wait = late < 1 ? Math.min(left, (late * (grid - left)) / (1 - late)) : left
       }
       const due = roundTime(raw + wait)
-      if (due >= s.length && (!carry || s.first)) continue
+      if (due >= s.length && s.first) continue
       const at = due >= s.length ? roundTime(due % s.length) : due
       const carrier = active[mod(position + lap * p.stride!, active.length)]!
       const base = carrier.note + fold(p.drift! * lap, 12)
@@ -397,22 +393,22 @@ function scoreNotes(p: Patch, s: Score, list: Crossing[]) {
   const duration = grid * p.length! * 0.01
   const stroke = (Math.abs(p.strum!) * grid) / 100
   const pending: Hit[] = []
-  // When paths run on, allocate the budget by bar after sorting the attacks.
-  const carry = carries(p)
-  const most = carry ? Infinity : noteLimit(s)
+  // A pass of one bar holds as many notes as the host takes. A longer one is held to
+  // that number in every bar, further down, once the attacks are in order.
+  const most = (s.bars ?? 1) > 1 ? Infinity : noteLimit(s)
   // Give each crossing one attack before allocating extra harmony voices.
   for (let part = 0; part < 4 && pending.length < most; part++) {
     for (const c of list) {
       if (part >= c.chord.length) continue
       let at = roundTime(c.at + (stroke * part) / Math.max(1, c.chord.length - 1))
-      if (at >= s.length && (!carry || s.first)) continue
+      if (at >= s.length && s.first) continue
       if (at >= s.length) at = roundTime(at % s.length)
       const velocity = clamp(c.velocity - part * p.fade!, 1, 127)
       pending.push({
         at,
         note: c.chord[part]!,
         velocity,
-        length: Math.min(duration, ((carry && s.until) || s.length) - at),
+        length: Math.min(duration, (s.until || s.length) - at),
         lane: c.i,
       })
       if (pending.length === most) break
@@ -424,7 +420,7 @@ function scoreNotes(p: Patch, s: Score, list: Crossing[]) {
     // Each object owns its own note-offs. The MIDI scheduler gives even
     // simultaneous voices distinct handles. A DIN port sees one pair per
     // voice on the same channel and pitch, without those internal handles.
-    const key = carry && !p.unison ? h.lane! * 128 + h.note : h.note
+    const key = p.unison ? h.note : h.lane! * 128 + h.note
     const old = last.get(key)
     if (old && old.at === h.at) {
       if (h.velocity > old.velocity) {
@@ -438,7 +434,7 @@ function scoreNotes(p: Patch, s: Score, list: Crossing[]) {
     last.set(key, h)
     notes.push(h)
   }
-  return carry ? [...inputNotes({ ...s, notes })] : notes
+  return [...inputNotes({ ...s, notes })]
 }
 function controls(p: Patch, s: Score, { paths, active, list, leads }: ReturnType<typeof schedule>) {
   // Incoming values own their ticks. A then B can each fill any unclaimed CC tick.
@@ -517,21 +513,9 @@ function setRow(field: string, ...values: number[]): Patch {
 }
 const neutral = { spiral: 0, span: 12, shift: 0, pitch: 60, scale: 0, depth: 0, tonic: 0, bias: 0 }
 const tides = { target0: 13, source0: 6, track0: 1, target1: 1, source1: 7, track1: 3 }
-/** Four bars before the paths line up again. */
-const run = {
-  repeats: 2,
-  ladder: 0,
-  fit: 0,
-  // The older factory voicings share one MIDI key per pitch.
-  unison: 1,
-  allSpiral: 35,
-  allTilt: 20,
-  allWrap: 0,
-  allStep: 26,
-  allShift: 0,
-  allRise: -22,
-  allBias: 0,
-}
+/** What a program has unless it says otherwise: speed, pitch and velocity step from
+ * each path to the next, and paths that meet on a pitch share one MIDI key. */
+const stepping: Patch = { ladder: 0, fit: 0, unison: 1, velocity: 91 }
 /** One slope over a set that starts together, on the original's rules. */
 const procession = { ladder: 1, fit: 1, fan: 0, launch: 0, curve: 3, length: 95, fade: 0, stride: 0 }
 const programs: Device['presets'] = [
@@ -947,7 +931,7 @@ programs.push(
 )
 const presets = programs.map(({ name, patch }) => ({
   name,
-  patch: { ...run, ...patch },
+  patch: { ...stepping, ...patch },
 }))
 
 const dust = series(137).map(i => ({
@@ -977,7 +961,7 @@ function face(f: Face) {
   }
   function unavailable(key: string, value: number) {
     // Period names assume 16 sixteenths per bar, up to 16 bars.
-    if (key === 'cycle' && carries(p)) return cycles[value]! > (16 * 16 * p.speed!) / 100
+    if (key === 'cycle') return cycles[value]! > (16 * 16 * p.speed!) / 100
     if (key.startsWith('track')) return !paths[value - 1] || paths[value - 1]!.mute
     if (key.startsWith('source')) return (value === 7 && active.length < 2) || (value >= 5 && !active.length)
     return false
@@ -1291,8 +1275,7 @@ export const device: Device = {
   help: 'Each planet sends MIDI as it crosses the top mark. Depth delays the note toward the next grid line. Drag a ring to set its starting phase. Stride swaps pitch and velocity assignments each turn.',
   dials,
   presets,
-  start: { ...run, ladder: 1, fit: 1, unison: 0, velocity: 86 },
-  wraps: carries,
+  wraps: () => true,
   cycle: patternBars,
   process(p, s) {
     const events = view(p, s)

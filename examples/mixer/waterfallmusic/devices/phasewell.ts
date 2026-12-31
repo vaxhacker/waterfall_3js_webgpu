@@ -183,15 +183,17 @@ const programs = [
   },
 ]
 
-// A low register of parabolas with short tuned reflections. Keep these
-// drawings separate from the original six, which also supply the values
-// for settings omitted from older songs.
+// A low register of parabolas with short tuned reflections. A new device starts
+// here, so this names every dial of the sound, also those that Sum leaves alone.
 const deepCurrent: Patch = {
   engine: 5,
-  repeats: 1,
   contour: 50,
+  aperture: 51,
   span: 50,
   flow: 66,
+  coupling: 34,
+  drift: 25,
+  width: 86,
   volume: 46,
   ...matrix(
     [61, 65, 68, 72, 75, 79, 54, 47],
@@ -209,7 +211,6 @@ const twinPrograms = [
     name: 'Hollow stone',
     patch: {
       engine: 3,
-      repeats: 1,
       contour: 46,
       aperture: 54,
       span: 47,
@@ -231,7 +232,6 @@ const twinPrograms = [
     name: 'Copper mesh',
     patch: {
       engine: 4,
-      repeats: 1,
       contour: 47,
       aperture: 53,
       span: 44,
@@ -252,7 +252,6 @@ const twinPrograms = [
   { name: 'Deep current', patch: deepCurrent },
 ]
 
-const initial: Patch = programs[0]!.patch
 const macros = [
   ['contour', 'Pitch curve'],
   ['aperture', 'Cutoff'],
@@ -270,7 +269,7 @@ const percent = (key: string, label: string, advanced = false): Dial => ({
   max: 100,
   // Half-percent positions let the Output rail reach every half dB.
   step: key === 'volume' ? 0.5 : 1,
-  value: initial[key]!,
+  value: deepCurrent[key]!,
   unit: '%',
   advanced,
 })
@@ -285,9 +284,9 @@ const choice = (key: string, label: string, choices: string[], value = 0): Dial 
   advanced: true,
 })
 const dials: Dial[] = [
-  soundRun,
+  { ...soundRun, value: 1 },
   ...macros.map(([key, label]) => percent(key, label, key === 'aperture' || key === 'volume')),
-  choice('engine', 'Circuit', circuits),
+  choice('engine', 'Circuit', circuits, deepCurrent.engine),
   choice(
     'row',
     'Edit row',
@@ -734,8 +733,8 @@ function renderClassic(p: Patch, frame: AudioFrame) {
   const slew = 1 - Math.exp((-tau * 1400) / rate)
   const cross = 0.01 * p.coupling!
   const levelAt = outputLevel(frame, p.mute ? 0 : 0.01 * p.volume!)
-  // A closed pass keeps the sound of older songs.
-  const again = !!frame.open && !!frame.starts
+  // What repeats goes through its limiter afterwards.
+  const again = frame.open ? !!frame.starts : !!frame.loop
   let dcL = 0,
     dcR = 0,
     bus = 0
@@ -1355,7 +1354,6 @@ export const device: Device = {
   accent: '#d8f69d',
   surface: '#29362c',
   dials,
-  start: deepCurrent,
   cycle: soundBars,
   carries: p => (p.repeats ? seam : 0),
   // The latest first tap, with room for a reference pitch down to 293 Hz.
@@ -1364,10 +1362,7 @@ export const device: Device = {
     for (let v = 1; v <= 8; v++) if (p['amp' + v]) late = Math.max(late, tapTime(p, v, 440))
     return 1.5 * late
   },
-  presets: [
-    ...programs.map(({ name, patch }) => ({ name, patch: { ...patch, repeats: 1 } })),
-    ...twinPrograms,
-  ],
+  presets: [...programs, ...twinPrograms],
   // The generic parameter grid cannot hide rows when the circuit changes.
   panelOnly: true,
   render,

@@ -96,8 +96,8 @@ function unpack(p: Patch, keys: string[], base: number, word: number) {
 }
 const sceneKey = (scene: number, g: number) => 'bank' + scene + 'Word' + g
 const trackKey = (slot: number, g: number) => 'take' + slot + 'Word' + g
-// Keep the original scene registers at 0–24. The 48 additional words hold
-// the same three packed lane groups used by each noncentral gate position.
+// Every scene has 25 registers for the pattern and its lanes, then these 48.
+// They hold the same three packed lane groups for each noncentral gate position.
 const alternateWords = slots
   .filter(i => i !== 8)
   .flatMap(slot =>
@@ -146,9 +146,9 @@ function savedScene(p: Patch, to: number) {
       0,
     )
   }
-  // Empty legacy registers use -1. Zero means a live rotation of the
-  // center row, and 1 is an explicitly silent word.
-  for (const { key, stored } of sceneWords[to]!) out[stored] = (p[key] ?? -1) + 1
+  // Zero means a live rotation of the center row, and 1 is an explicitly
+  // silent word.
+  for (const { key, stored } of sceneWords[to]!) out[stored] = p[key]! + 1
   return out
 }
 function recall(lib: LoopLibrary, p: Patch, index: number) {
@@ -172,11 +172,7 @@ function recall(lib: LoopLibrary, p: Patch, index: number) {
       word = Math.floor(word / (hi - lo + 1))
     }
   }
-  for (const { key, stored } of sceneWords[index]!) {
-    const word = p[stored] ?? -1
-    // Old scenes used the active alternate memories directly.
-    if (word >= 0) result[key] = word - 1
-  }
+  for (const { key, stored } of sceneWords[index]!) result[key] = Math.max(-1, p[stored]! - 1)
   for (const key of ['poly', 'trim', 'trackPlay', 'motionPlay']) result[key] = Number(!!result[key])
   result.smooth = clamp(result.smooth!, 0, 20)
   result.length = clamp(result.length!, 1, 16)
@@ -191,7 +187,7 @@ function sceneChange(lib: LoopLibrary, p: Patch, index: number) {
   const result: Patch = { ...savedScene(p, p.scene!), scene: index }
   for (const group of groups) for (const key of group.keys) result[key] = next[key]!
   for (const lane of lanes) for (const [key] of channelFields) result[key + lane] = next[key + lane]!
-  for (const { key } of alternateWords) result[key] = next[key] ?? -1
+  for (const { key } of alternateWords) result[key] = next[key]!
   return result
 }
 function maskAt(p: Patch, slot: number, lane: number) {

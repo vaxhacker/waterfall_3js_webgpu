@@ -146,7 +146,7 @@ function checkRun(d) {
     [0, 1, 2, 3, 4, 5].map(run => d.cycle({ repeats: run })),
     [1, 1, 2, 4, 8, 16],
   )
-  for (const program of d.presets) assert.ok(program.patch.repeats > 0)
+  for (const program of d.presets) assert.ok(patchFor(d, program.patch).repeats > 0)
   song.setChain(1, { ...song.chain(1), patches: { [d.id]: {} } })
   assert.deepEqual(song.chain(1).patches[d.id], patchFor(d, {}))
   assert.equal(song.bars, 1)
@@ -194,7 +194,7 @@ const well = deviceBank.get('phasewell')
 const run = patch => render(well, patch).left
 const rms = x => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length)
 
-test('the original three Phase Well circuits keep their numbers and stereo output', () => {
+test('Phase Well names its six circuits', () => {
   assert.deepEqual(well.dials.find(d => d.key === 'engine').choices, [
     'Loop',
     'Intake',
@@ -203,16 +203,6 @@ test('the original three Phase Well circuits keep their numbers and stereo outpu
     'Morph',
     'Sum',
   ])
-  legacy(well, {}, 'eb110b19eef6c88d17199c5e9586922eb968f9b655f374ca9f7fe40d3eb4590a')
-  legacy(well, { engine: 1 }, 'b5cc479917198561476514d7f2e707b05e61b44189c76ccd9ecf11a4db344b9e')
-  legacy(
-    well,
-    { engine: 2 },
-    reference(
-      'c7556b051cc09fb9f2ee14b08da36411b84aab8a808651e42e6303e2212d9e6f',
-      '64912e762a934d3a46f9a375984aba9b02da2031796fd951d182e65eb687f9f6',
-    ),
-  )
 })
 
 const solo = {
@@ -415,13 +405,13 @@ test('a pass of any length repeats without DC and without a step at its ends', (
     ...row('am', 0),
     ...row('fm', 0),
   }
-  const older = { ...well.presets[0].patch, volume: 100, repeats: 1 }
+  const single = { ...well.presets[0].patch, volume: 100, repeats: 1 }
   for (const rate of [44100, 48000, 96000])
     for (const length of [1, 2, 3, 6, 16])
       for (const [name, patch] of [
         ['Cavity', pushed],
         ['start', startFor(well)],
-        ['Loop', older],
+        ['Loop', single],
       ]) {
         const where = `${name}, ${50 * length} ms at ${rate} Hz`
         const { first, repeat } = playPasses(patch, { tempo: 300, length, rate })
@@ -438,6 +428,18 @@ test('a pass of any length repeats without DC and without a step at its ends', (
       }
 })
 
+test('Restart repeats a pass without DC in every circuit', () => {
+  // The host renders this pass alone. It starts from silence each time around.
+  for (const engine of [0, 1, 2, 3, 4, 5]) {
+    const f = { ...frame(), loop: true }
+    well.render(patchFor(well, { ...well.presets[0].patch, engine, volume: 100, repeats: 0 }), f)
+    for (const x of [f.left, f.right]) {
+      assert.ok(rms(x) > 0.001 && x.every(v => Math.abs(v) < 1), String(engine))
+      assert.ok(Math.abs(x.reduce((sum, v) => sum + v, 0) / x.length) < 1e-5, String(engine))
+    }
+  }
+})
+
 test('the new Phase Well programs keep their levels and the faster loop preserves every sample', () => {
   const start = startFor(well)
   assert.equal(start.engine, 5)
@@ -446,7 +448,7 @@ test('the new Phase Well programs keep their levels and the faster loop preserve
     programs.map(({ patch }) => patch.engine),
     [3, 4, 5],
   )
-  const old = rms(run({}))
+  const first = rms(run(well.presets[0].patch))
   // One closed bar before optimizing the selectors, with the same new
   // output stage. The reference levels predate both output changes.
   const hashes = [
@@ -468,7 +470,7 @@ test('the new Phase Well programs keep their levels and the faster loop preserve
     assert.notDeepEqual(left, right)
     const level = Math.hypot(rms(left), rms(right)) / Math.SQRT2
     assert.ok(Math.abs(20 * Math.log10(level) - levels[i]) < 0.5)
-    assert.ok(Math.abs(20 * Math.log10(level / old)) < 1)
+    assert.ok(Math.abs(20 * Math.log10(level / first)) < 1)
     const hidden = { width: 0, drift: 100, coupling: 100 }
     if (patch.engine === 5) Object.assign(hidden, { high1: 100, low2: 0, aperture: 0 })
     assert.deepEqual(run({ ...patch, ...hidden }), left)
@@ -665,7 +667,7 @@ test('Cavity shows both source voices, Morph the nearest, and Sum the modulation
   }
 })
 
-test('the Output rail reaches every half dB from -54 to unity and preserves legacy percentages', t => {
+test('the Output rail reaches every half dB from -54 to unity, and in percent for the first three circuits', t => {
   const ui = panel(t, { ...solo, amp1: 5, high1: 67, low1: 60 })
   const slider = () => ui.find('[aria-label="Phase Well Output"]')
   const sample = () => {

@@ -26,7 +26,7 @@ function choice(key: string, label: string, choices: string[], value: number): D
 
 const dials: Dial[] = [
   range('drops', 'Drops', 1, 8, 5),
-  { ...patternRun, added: true },
+  { ...patternRun, value: 2 },
   choice('orbit', 'Orbit', ['1/16', '1/8', '3/16', '1/4', '3/8', '1/2', '3/4', '1/1'], 3),
   range('spacing', 'Entry spacing', 0, 7, 3, '/8'),
   range('rateSpan', 'Rate spread', 0, 100, 54, '%'),
@@ -83,10 +83,7 @@ function degree(offset: number, span: number, scale: number[]) {
 function orbit(p: Patch, i: number, end: number) {
   const speed = 1 + (reflect(p.rateStart!, i * p.rateStep!, 4) * p.rateSpan!) / 400
   // On a short run the slowest orbit must still cross the line once.
-  const period = Math.min(
-    p.repeats ? end : Infinity,
-    Math.round((ticks * beats[p.orbit!]!) / Math.max(0.125, speed)),
-  )
+  const period = Math.min(end, Math.round((ticks * beats[p.orbit!]!) / Math.max(0.125, speed)))
   const phase = ((i * p.spacing!) % 8) / 8
   const first = Math.round(phase * period)
   const offset = reflect(p.pitchStart!, i * p.pitchStep!, p.pitchSpan!)
@@ -107,13 +104,11 @@ function plan(p: Patch, length: number, first = false, until = length) {
     // half a sixteenth, so eight lanes over 24 steps produce at most 384 hits a bar.
     // A drop on the line needs a full orbit before it can strike. A
     // strike due exactly at the end belongs to the repeating pass.
-    const carry = !!p.repeats
-    const begin = carry && !lane.first ? lane.period : lane.first
-    for (let t = begin; t < end || (carry && t === end); t += lane.period) {
+    for (let t = lane.first || lane.period; t <= end; t += lane.period) {
       const next = Math.min(end, Math.ceil(t / grid) * grid)
       const target = t + Math.round(((next - t) * p.pull!) / 100)
       // The loop seam is itself the next grid line on a truncated final beat.
-      if (carry && first && target === end) continue
+      if (first && target === end) continue
       const start = target === end ? 0 : target
       const accent = (p.accents! >> (Math.floor(start / ticks) % 8)) & 1
       const velocity = Math.max(1, Math.min(127, lane.velocity + accent * 18))
@@ -121,7 +116,7 @@ function plan(p: Patch, length: number, first = false, until = length) {
       marks.push({ raw: (t + start - target) / ticks, target: start / ticks, velocity })
       pending.push({
         at: start / ticks,
-        length: Math.min(gate, (carry ? until * ticks : end) - start) / ticks,
+        length: Math.min(gate, until * ticks - start) / ticks,
         note: lane.note,
         velocity,
       })
@@ -156,9 +151,8 @@ export const device: Device = {
   surface: '#131f3e',
   accent: '#94dfff',
   dials,
-  start: { repeats: 2 },
   cycle: patternBars,
-  wraps: p => !!p.repeats,
+  wraps: () => true,
   presets: [
     { name: 'Glass ferry', patch: { repeats: 2 } },
     {

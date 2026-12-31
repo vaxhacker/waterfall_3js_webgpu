@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import { device } from '../../examples/mixer/waterfallmusic/devices/phasewell.ts'
 
-const defaults = Object.fromEntries(device.dials.map(d => [d.key, d.value]))
+// The first program, started from silence on every pass.
+const defaults = {
+  ...Object.fromEntries(device.dials.map(d => [d.key, d.value])),
+  ...device.presets[0].patch,
+  repeats: 0,
+}
 const rowNames = ['pitch', 'amp', 'fm', 'am', 'high', 'low', 'time', 'back']
 const row = (key, value) => Object.fromEntries(Array.from({ length: 8 }, (_, i) => [key + (i + 1), value]))
 const makePatch = values => Object.freeze({ ...defaults, ...values })
