@@ -4,8 +4,8 @@ import { capturedCabinet } from '@waterfallmusic/sdk/guitar/convolution'
 import { speakerMotion } from '@waterfallmusic/sdk/guitar/cone'
 import type { RigFilter } from '@waterfallmusic/sdk/guitar/filter'
 
-// Pair microphones from the same enclosure. The Greenbacks share a
-// driver, the three other captures come from a mixed-speaker 4x12.
+// Pair microphones from the same enclosure. The first three captures use
+// different drivers in a mixed 4×12. The studio pair shares one driver.
 export const companion = [2, 2, 0, 4, 3] as const
 export function cabinetStage(rate: number, f: RigFilter, patch: RigFrame) {
   const capture = patch.audioCabCapture - 1
