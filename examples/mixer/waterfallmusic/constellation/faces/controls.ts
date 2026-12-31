@@ -384,7 +384,7 @@ export function deviceHeading(kind: string, title: string, label: string, on: bo
 const factory = new WeakMap<DeviceDefinition, Patch[]>()
 /** One button per factory program, and Reset for the settings of a fresh device.
  * A program is pressed while every dial still has its value. */
-export function programs(spec: DeviceDefinition, patch: Patch, load: (p: Patch) => void, undo?: () => void) {
+export function programs(spec: DeviceDefinition, patch: Patch, load: (p: Patch) => void) {
   let bank = factory.get(spec)
   if (!bank) {
     bank = spec.presets.map((_, i) => deviceProgram(spec, i))
@@ -399,6 +399,5 @@ export function programs(spec: DeviceDefinition, patch: Patch, load: (p: Patch) 
         @click=${() => load({ ...values })}>${p.name}</button>`
     })}
     <button type="button" @click=${() => load(deviceDefaults(spec))}>Reset</button>
-    ${undo ? html`<button @click=${undo}>Undo program</button>` : null}
   </nav>`
 }

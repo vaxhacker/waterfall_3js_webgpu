@@ -456,7 +456,7 @@ function chainSettings({ sequence }: MusicProject, channel: number, id: string):
 
 function generatorSettings({ sequence }: MusicProject, lane: number, id: string): DeviceSettings {
   const spec = generators[id]!
-  const { sound = spec.dials.map(({ key }) => key), load } = spec
+  const { sound = spec.dials.map(({ key }) => key) } = spec
   const defaults = deviceDefaults(spec)
   const stored = () => ({ ...defaults, ...sequence.generator(lane).patches[id] })
   return settingsOf(
@@ -466,7 +466,7 @@ function generatorSettings({ sequence }: MusicProject, lane: number, id: string)
       const state = sequence.generator(lane)
       const now = stored()
       const patch = own(values, sound)
-      const next = { ...now, ...(load?.(now, patch) ?? patch) }
+      const next = { ...now, ...patch }
       sequence.setGenerator(lane, { ...state, patches: { ...state.patches, [id]: next } })
     },
     () => own(defaults, sound),

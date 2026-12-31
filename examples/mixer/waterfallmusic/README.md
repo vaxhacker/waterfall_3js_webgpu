@@ -124,7 +124,7 @@ Hosts get the same tree through `desk.history`. Use `undo()`, `redo()` and `go(i
 
 ## Sample the current pattern
 
-Choose a channel with notes for WF-33, then select a Sampler pad and press **Sample WF-33**. This captures a stereo take without starting playback. Use **Preview** to listen, trim the waveform by dragging either end, or set precise start and end frames. **Undo** restores the previous take and its settings. Pads last for the current session. **Stop** on the bottom toolbar also ends a pad audition.
+Choose a channel with notes for WF-33, then select a Sampler pad and press **Sample WF-33**. This captures a stereo take without starting playback. Use **Preview** to listen, trim the waveform by dragging either end, or set precise start and end frames. **Undo** on the bottom toolbar brings back the previous take and its settings. Pads last for the current session. **Stop** on the bottom toolbar also ends a pad audition.
 
 In the SDK, call `project.sampler.audition(pad)` to listen or `project.sampler.preview(pad)` to get the buffer without opening an audio device.
 
@@ -202,7 +202,7 @@ Choose a key, mode and octave. Close folds triads into a common register, Root u
 
 - Tap a numbered step to force an attack or a rest. Auto steps clears these edits. Density adds attacks. Offbeat shifts them between eighth notes on the loop grid. Accent follows that grid and emphasizes the start of each chord. Gate ends each note by the next attack or chord boundary. The last dial controls strum, chord-tone preference or arpeggio direction.
 - Hold the spans to protect through variations and dial edits. Vary regenerates the unlocked parts under the same chords. New end also changes the last chord and leaves the rest untouched. Release all restores the current dial settings across the loop. Resizing the host loop redistributes the spans.
-- Store B copies take A. Edit A and press Go to B to compare. Go to A brings back your changes. Store replaces the other take. Undo reverses one edit on the current side, including a patch change or Reset. Consecutive adjustments to the same dial count as one edit. Exchanging takes clears Undo. Songs save both takes and the selected side.
+- Store B copies take A. Edit A and press Go to B to compare. Go to A brings back your changes. Store replaces the other take. Songs save both takes and the selected side.
 
 ## Choose a device
 
@@ -242,7 +242,7 @@ Bent Reed Saloon takes 16 sample frames for 2× processing. Ice Sieve Fizz and P
 
 Choose **Effects → Dynamics → Waterfall Avenue** on a track, return or Main. Avenue always runs last on its strip. Tracks routed to that strip share one console. Choose **Cobalt lacquer** in the titlebar to hear all four stages, or start flat and switch them on individually. The order menu moves Tone, Limiter and Filter inside the console.
 
-Use **Link** to turn paired knobs together. Switch a stage to **M/S** for separate Mid and Side controls. **Undo** and **Redo** cover the console edits. Bypass keeps the patch. Song Files and WAV export use the same strip settings.
+Use **Link** to turn paired knobs together. Switch a stage to **M/S** for separate Mid and Side controls. Bypass keeps the patch. Song Files and WAV export use the same strip settings.
 
 ### DRUMWELT
 
@@ -429,7 +429,7 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/project`                                      | `MusicProject`, `Px24XXL`, `setConstellation`, `tune`, `receive`, `frame`, `describe`                                      |
 | `@waterfallmusic/sdk/constellation/inserts`                        | `StripProcessors` supplies ordered processors and a clock for each audio context.                                          |
 | `@waterfallmusic/sdk/track-devices`                                | `catalog`, `addableDevices`, `trackDevices`, `stripDevices`, `sourceDevice`, `addDevice`, `addStripDevice`, `studioApp`    |
-| `@waterfallmusic/sdk/detach`                                       | `constellationOn`, `detachConstellation` and `detachStudio` take a device off its track|
+| `@waterfallmusic/sdk/detach`                                       | `constellationOn`, `detachConstellation` and `detachStudio` take a device off its track                                    |
 | `@waterfallmusic/sdk/transport`                                    | `MusicTransport`, `renderSong(project, seconds, tap?, options?)`, `renderStrips`, `exportSong`                             |
 | `@waterfallmusic/sdk/export-window`                                | `exportAudio(project, choices, span, { signal, progress })`, the `<music-export>` element and `exportApp`                  |
 | `@waterfallmusic/sdk/wave`, `/zip`                                 | `wave(buffer, lead, { bits, full })`, `peakLevel`, `download` and `zip(entries)` without compression                       |
@@ -502,15 +502,15 @@ const edit = await api.call("music_run_script", {
 if (edit.error) throw Error(edit.error);
 ```
 
-| Area           | Tools following `music_`                                                     |
-| -------------- | ---------------------------------------------------------------------------- |
-| Clock          | `get_status`, `set_clock`, `transport`, `cue`, `repeat`, `set_tuning`        |
-| Score          | `get_track`, `set_track`, `set_step`, `set_lane`, `set_effects`              |
-| Patterns       | `set_pattern`, `launch_pattern`                                              |
-| MIDI and audio | `get_channels`, `set_channel`, `get_inputs`, `set_input`, `modulate`         |
-| KEYBINDINGZ    | `find_dials`, `set_dial`, `find_commands`, `bindings`, `edit_bindings`       |
-| Pads           | `sampler_bank`, `route_sampler`, `pad_source`, `edit_pad`, `sampler_history` |
-| Desk           | `list_apps`, `set_app`, `script_reference`, `run_script`                     |
+| Area           | Tools following `music_`                                               |
+| -------------- | ---------------------------------------------------------------------- |
+| Clock          | `get_status`, `set_clock`, `transport`, `cue`, `repeat`, `set_tuning`  |
+| Score          | `get_track`, `set_track`, `set_step`, `set_lane`, `set_effects`        |
+| Patterns       | `set_pattern`, `launch_pattern`                                        |
+| MIDI and audio | `get_channels`, `set_channel`, `get_inputs`, `set_input`, `modulate`   |
+| KEYBINDINGZ    | `find_dials`, `set_dial`, `find_commands`, `bindings`, `edit_bindings` |
+| Pads           | `sampler_bank`, `route_sampler`, `pad_source`, `edit_pad`              |
+| Desk           | `list_apps`, `set_app`, `script_reference`, `run_script`               |
 
 The two searches and `bindings` page through 24 results at a time. Read the
 binding revision before sending a batch. Use unsigned command IDs and signed
@@ -521,8 +521,8 @@ Devices stay disconnected until the player connects them.
 WaterfallScript also accepts the synchronous desk commands, e.g.
 `route_sampler({channel:10,baseNote:36})`. Run one such edit on its own.
 Use `track`, `step`, `effects`, `channel` and related score operations for
-multi-edit transactions. Binding and sampler changes have separate
-histories and cannot join a score transaction. Window and asynchronous
+multi-edit transactions. Binding and sampler changes cannot join a score
+transaction. Window and asynchronous
 transport commands are WebMCP-only. Scripts can schedule playback with
 `play()`, `pause()`, `seek(seconds)` or `stop()`.
 

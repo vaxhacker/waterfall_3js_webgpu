@@ -1009,21 +1009,10 @@ function mutate(p: Patch, row: number, all: boolean) {
   return result
 }
 
-// The rack keeps one change callback per device. Keep one drawing with
-// that editor, out of the song, and only undo while the new bars match.
-const stirs = new WeakMap<Face['change'], { before: Patch; after: Patch }>()
-
 function stirAll({ patch, change }: Face) {
-  const before: Patch = {}
-  const after: Patch = {}
-  for (const [key] of rows) {
-    for (const v of voices) {
-      before[key + v] = patch[key + v]!
-      after[key + v] = Math.floor(Math.random() * 101)
-    }
-  }
-  stirs.set(change, { before, after })
-  change(after, patch)
+  const drawing: Patch = {}
+  for (const [key] of rows) for (const v of voices) drawing[key + v] = Math.floor(Math.random() * 101)
+  change(drawing, patch)
 }
 
 function shift(p: Patch, key: string, distance: number, speeds?: number[]) {
@@ -1114,9 +1103,6 @@ function editor(f: Face) {
   const { patch: p, html, change } = f
   const paired = p.engine! >= 3
   const tool = !paired && p.tool === 2 ? 0 : p.tool
-  const undo = stirs.get(change)
-  if (undo && (!paired || Object.keys(undo.after).some(key => p[key] !== undo.after[key])))
-    stirs.delete(change)
   const picksVoice = p.engine === 3 || p.engine === 4
   const off = p.engine === 2 || p.engine === 5
   const root = f.audition?.root ?? standalone.get(f.channel)?.root
@@ -1190,20 +1176,6 @@ function editor(f: Face) {
       ${keyButton(html, { label: 'Stir all', hint: 'Randomize all eight rows' }, 'Stir all', () =>
         paired ? stirAll(f) : change(mutate(p, row, true)),
       )}
-      ${
-        paired
-          ? keyButton(
-              html,
-              { label: 'Undo Stir all', class: 'pwUndo', disabled: !stirs.has(change) },
-              'Undo',
-              () => {
-                if (!undo || stirs.get(change) !== undo) return
-                stirs.delete(change)
-                change(undo.before, undo.after)
-              },
-            )
-          : null
-      }
     </div>
     ${paired ? null : html`<div class="pwTwin">${rail(f, 'scatter', 'Mutation', 1)}${rail(f, 'seed', 'Seed', 1, 65535, '')}</div>`}
   </div>`
@@ -1307,7 +1279,6 @@ function face(f: Face) {
     .pwDeck .pwRail input:disabled { opacity:.45; cursor:default }
     .pwDeck .pwEdit { display:grid; gap:9px; grid-template-rows:auto 1fr auto }
     .pwDeck .pwRows,.pwDeck .pwTools,.pwDeck .pwTwin { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px }
-    .pwDeck .pwTools:has(.pwUndo) { grid-template-columns:repeat(5,minmax(0,1fr)) }
     .pwDeck .pwRows[data-short="true"] { grid-template-columns:repeat(3,minmax(0,1fr)) }
     .pwDeck .pwRows :is(button, music-key) { display:grid; place-items:center; align-content:center; gap:3px; min-height:41px }
     .pwDeck .pwRows :is(button, music-key) span { display:flex; width:76%; max-width:62px; gap:2px; height:10px; align-items:end }

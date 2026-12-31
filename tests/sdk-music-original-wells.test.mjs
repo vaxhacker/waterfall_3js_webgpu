@@ -848,14 +848,13 @@ test('Rand holds eight signed speeds through a drag and Reflect uses half vertic
   drag('up', 120, 40)
 })
 
-test('Stir all replaces all 64 bars in one edit and one Undo restores just that drawing', t => {
+test('Stir all replaces all 64 bars in one edit', t => {
   const before = defaultsFor(well)
   const ui = panel(t, before)
   // Draw once from each of 64 equally spaced bins, including both extremes.
   const values = Array.from({ length: 64 }, (_, i) => Math.round((100 * i) / 63))
   let calls = 0
   t.mock.method(Math, 'random', () => (values[calls++ % 64] + 0.5) / 101)
-  assert.ok(ui.button('Undo').disabled)
   ui.button('Stir all').click()
   assert.equal(calls, 64)
   assert.equal(ui.edits.length, 1)
@@ -864,15 +863,6 @@ test('Stir all replaces all 64 bars in one edit and one Undo restores just that 
   )
   const drawing = Object.fromEntries(keys.map((k, i) => [k, values[i]]))
   assert.deepEqual(ui.state.patch, { ...before, ...drawing })
-  assert.ok(panel(t, ui.state.patch).button('Undo').disabled, 'another editor cannot undo this drawing')
-  ui.paint({ flow: 1 })
-  ui.button('Undo').click()
-  assert.equal(ui.edits.length, 2)
-  assert.deepEqual(ui.state.patch, { ...before, flow: 1 })
-  assert.ok(ui.button('Undo').disabled)
-  ui.button('Stir all').click()
-  ui.paint({ pitch1: 99 })
-  assert.ok(ui.button('Undo').disabled, 'a later drawing edit invalidates Undo')
 })
 
 test('Phase Well repeats a sound that starts later than its bar', () => {

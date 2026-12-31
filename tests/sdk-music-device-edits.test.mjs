@@ -29,22 +29,15 @@ const heard = (project, n) => {
   return project.tracks.audio.includes(bus) && busAudible(project.settings, bus) && !!project.audioInputs().get(bus)
 }
 
-test('the undo of the pads never takes the Sampler off its track', t => {
+test('Undo brings the Sampler back to its track with its first note', t => {
   const { project } = desk(t, 2)
   const { sampler } = project
   addDevice(project, 1, 'sampler')
-  assert.equal(sampler.canUndo, false, 'A new Sampler has nothing to undo')
   sampler.route({ baseNote: 40 })
   const undo = undoOf(t, project, () => on(project, 1, 'sampler').remove())
   assert.equal(sampler.routing.channel, 0)
   undo()
   assert.deepEqual({ ...sampler.routing }, { channel: 1, baseNote: 40, keyPad: 0 })
-  on(project, 1, 'sampler').remove()
-  addDevice(project, 2, 'sampler')
-  sampler.undo()
-  assert.deepEqual({ ...sampler.routing }, { channel: 2, baseNote: 36, keyPad: 0 }, 'The base note goes back, the Sampler stays')
-  sampler.redo()
-  assert.deepEqual({ ...sampler.routing }, { channel: 2, baseNote: 40, keyPad: 0 })
 })
 
 test('with 16 audio tracks a new instrument shares a strip and is heard', t => {

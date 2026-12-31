@@ -1942,26 +1942,21 @@ test('the picker can restore written PX steps replaced by a generator', async t 
   assert.equal(sequence.generator(1).layer, true)
 })
 
-test('reusing the routed strip on the same MIDI track does not inherit Avenue Undo', async t => {
-  const { project, desktop, api, deep, settle } = await desk(t)
-  const add = () => {
-    const bus = project.addAudioTrack()
-    project.routeAudio(1, bus)
-    api.addTo(project, bus, 'strip:Avenue')
-    return bus
+test('no device has an Undo of its own', async t => {
+  const { project, api, windows, desktop, settle, deep, uids } = await desk(t)
+  // These had one. The Sampler, Avenue and Phase Well are drawn as devices, the others make notes.
+  for (const key of ['sampler', 'strip:Avenue', 'chain:phasewell', 'generator:millrace', 'generator:sunbreak']) {
+    const uid = api.addDevice(project, 1, key)
+    await windows.open(key.startsWith('strip:') ? project.audioTo(1) : 1, uid)
+    await settle()
+    assert.ok(uids().includes(uid), key + ' is open')
+    const names = deep('desktop-window[data-guest]').flatMap(panel => deep('button, music-key, tool-key', panel))
+      .map(key => (key.label ?? key.textContent).trim())
+    assert.ok(names.length > 5, key + ' has its keys')
+    assert.deepEqual(names.filter(name => /^(undo|redo)/i.test(name)), [], key)
   }
-  const bus = add()
-  await desktop.open('midi')
   await settle()
-  const undo = () => deep('button', deep('music-avenue')[0]).find(b => b.textContent === 'Undo')
-  assert.ok(undo().disabled)
-  api.stripDevices(project, bus).find(d => d.entry.key === 'strip:Avenue').settings.write({ Ltrim: 5 })
-  await settle()
-  assert.ok(!undo().disabled)
-  project.removeAudioTrack(bus)
-  assert.equal(add(), bus)
-  await settle()
-  assert.ok(undo().disabled)
+  assert.ok(!desktop.isOpen('midi'))
 })
 
 test('a new track in the same slot starts with its own PX unfolded', async t => {

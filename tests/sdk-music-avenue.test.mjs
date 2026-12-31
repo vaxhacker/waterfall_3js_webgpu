@@ -236,12 +236,10 @@ test('the picker and the fixed device show the Avenue console inside one titleba
     await chain.updateComplete
     await face.updateComplete
     assert.equal(row().settings.read().Rtrim, 5, 'linked controls')
-    const undo = [...root.querySelectorAll('button')].find(el => el.textContent === 'Undo')
+    row().settings.write({ Ltrim: 0 })
     project.addAudioTrack()
     await chain.updateComplete
     await face.updateComplete
-    assert.ok(!undo.disabled, 'adding another track keeps this device’s Undo')
-    undo.click()
-    assert.equal(row().settings.read().Rtrim, 0)
+    assert.equal(input.value, '0', 'the panel follows its device')
   }
 })

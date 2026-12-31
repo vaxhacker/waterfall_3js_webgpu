@@ -577,7 +577,7 @@ test('Millrace retains exact held spans, including a manual rest, across edits, 
     strum: 66,
     main3: 1,
   }
-  p = { ...p, ...race.edit(p, changes) }
+  p = { ...p, ...changes }
   assert.deepEqual(race.step(p, 1, 2, true), {})
   const edited = take(p)
   assert.deepEqual(
@@ -585,7 +585,6 @@ test('Millrace retains exact held spans, including a manual rest, across edits, 
     before.filter(h => h.at < 12),
   )
   assert.notDeepEqual(edited, before)
-  assert.deepEqual(take({ ...p, ...race.undo(p) }), before)
   const s = new StepSequence()
   s.setGenerator(3, {
     active: 'millrace',
@@ -596,9 +595,9 @@ test('Millrace retains exact held spans, including a manual rest, across edits, 
   assert.deepEqual(take(p), before)
   p = { ...p, ...race.swap(p) }
   assert.deepEqual(take(p), edited)
-  p = { ...p, ...race.loadProgram(p, millrace) }
+  p = { ...p, ...race.loadProgram(millrace) }
   assert.deepEqual(take(p), take(millrace))
-  assert.deepEqual(take({ ...p, ...race.undo(p) }), edited)
+  assert.deepEqual(take({ ...p, ...race.swap(p) }), before, 'A program leaves the other take')
 })
 
 test('Millrace edits one alternate in isolation and respects odd loop boundaries', () => {
@@ -666,27 +665,6 @@ test('Millrace roles preserve one route, emit no guide doubles and keep pitches 
     s.messages().filter(e => e.voice !== undefined),
     [],
   )
-})
-
-test('Millrace undoes a run of dial ticks together and keeps other edits separate', () => {
-  const edit = (p, delta) => ({ ...p, ...race.edit(p, delta) })
-  const undo = p => ({ ...p, ...race.undo(p) })
-  for (const { key, min, max } of race.performance) {
-    const first = edit(millrace, { [key]: max })
-    const last = edit(first, { [key]: min })
-    assert.equal(undo(last)[key], millrace[key], key)
-  }
-  let p = millrace
-  for (let density = 33; density <= 70; density++) p = edit(p, { density })
-  assert.equal(undo(p).density, 32)
-  for (let gate = 85; gate >= 50; gate--) p = edit(p, { gate })
-  const restored = undo(p)
-  assert.equal(restored.gate, 86)
-  assert.equal(restored.density, 70)
-  assert.equal(restored.canUndo, 0)
-  p = edit(edit(p, { main1: 4 }), { main1: 5 })
-  assert.equal(undo(p).main1, 4)
-  assert.equal(undo(edit(p, { density: 60 })).density, 70)
 })
 
 test('Millrace Offbeat follows the loop grid when chord starts fall between eighths', () => {

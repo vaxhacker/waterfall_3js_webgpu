@@ -45,7 +45,6 @@ import {
   type Submix,
   busAudible,
   mixerBuses,
-  mixerOwners,
   mixKey,
   type Bus,
 } from '@waterfallsim/studio/scene/mixer'
@@ -479,7 +478,7 @@ export class MusicProject extends EventTarget {
       for (const { id } of musicInputs) if (this.channel(id) === n) detachStudio(this, id)
       for (const id of constellationOn(this, n)) detachConstellation(this, id)
       for (const row of this.placements.placed.filter(d => d.track === n)) detachPlaced(this, row)
-      this.sampler.release(n)
+      if (this.sampler.routing.channel === n) this.sampler.place(0)
       this.sequence.clearChannel(n)
       this.destinations[n - 1] = 'off'
       this.unrouted.delete(n)

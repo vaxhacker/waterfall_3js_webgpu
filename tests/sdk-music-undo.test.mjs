@@ -72,32 +72,22 @@ test('layers come back in their order, with or without a change of main channel'
   assert.deepEqual(s.layerChannels(4), [3])
 })
 
-test('removing a track is not a step in the sampler history', t => {
+test('the sampler leaves with its track and comes back with it', t => {
   const { p, s } = desk(t, 1)
   const history = songHistory(t, p)
   const { sampler } = p
   s.setStep(1, 1, { note: 40, velocity: 90 })
-  sampler.route({ baseNote: 40 })
-  sampler.route({ channel: 1 })
-  sampler.route({ baseNote: 50 })
-  sampler.undo()
-  assert.ok(sampler.canRedo)
+  sampler.route({ channel: 1, baseNote: 40 })
   history.look()
   p.removeMidiTrack(1)
   assert.equal(sampler.routing.channel, 0)
-  assert.ok(sampler.canRedo)
-  history.look()
-  sampler.redo()
-  assert.deepEqual([sampler.routing.channel, sampler.routing.baseNote], [0, 50])
-  assert.deepEqual(p.tracks.midi, [], 'Sampler history never recreates a removed track')
   history.look()
   sampler.route({ keyPad: 2 })
   assert.ok(history.undo())
   assert.equal(sampler.routing.keyPad, 0)
-  assert.ok(history.undo())
   assert.equal(sampler.routing.channel, 0)
   assert.ok(history.undo())
-  assert.equal(sampler.routing.channel, 1)
+  assert.deepEqual({ ...sampler.routing }, { channel: 1, baseNote: 40, keyPad: 0 })
   assert.equal(s.steps(1)[0].note, 40)
 })
 
@@ -115,10 +105,6 @@ test('the sampler never moves to a new track that took an old number', t => {
   history.undo()
   assert.equal(sampler.routing.channel, 0, 'The track that returned never had the sampler')
   sampler.route({ channel: 1 })
-  sampler.undo()
-  assert.equal(sampler.routing.channel, 0, 'An older step names the first track')
-  sampler.redo()
-  assert.equal(sampler.routing.channel, 1)
   const before = docs.save()
   history.look()
   p.removeMidiTrack(1)
@@ -131,9 +117,7 @@ test('a song brings its own sampler input and leaves the pads alone', t => {
   const history = songHistory(t, p)
   const { sampler } = p
   sampler.loadBuffer(1, { length: 4, sampleRate: 48000, numberOfChannels: 1, getChannelData: () => new Float32Array(4) })
-  sampler.route({ channel: 1, baseNote: 48 })
-  // The one edit that Undo takes back after the other song has opened.
-  sampler.route({ keyPad: 2 })
+  sampler.route({ channel: 1, baseNote: 48, keyPad: 2 })
   const other = desk(t, 2)
   other.s.setStep(1, 1, { note: 50, velocity: 90 })
   const mine = docs.save()
@@ -146,51 +130,9 @@ test('a song brings its own sampler input and leaves the pads alone', t => {
   assert.equal(sampler.routing.channel, 0)
   assert.equal(docs.save(), other.docs.save())
   assert.equal(sampler.routing.keyPad, 2)
-  sampler.undo()
-  assert.equal(sampler.routing.channel, 0, 'A step from the last song does not reach into this one')
   assert.ok(sampler.pad(1))
   docs.load(mine)
-  assert.deepEqual({ ...sampler.routing }, { channel: 1, baseNote: 48, keyPad: 0 })
-  // A song that uses the same input adds no step either.
-  sampler.route({ keyPad: 3 })
-  other.p.sampler.route({ channel: 1 })
-  docs.load(other.docs.save())
-  sampler.undo()
-  assert.deepEqual({ ...sampler.routing }, { channel: 1, baseNote: 48, keyPad: 0 })
-})
-
-test('opening a song is not a sampler edit', t => {
-  const other = desk(t, 3)
-  other.p.sampler.route({ channel: 3 })
-  const song = other.docs.save()
-
-  const fresh = desk(t)
-  fresh.docs.load(song)
-  assert.equal(fresh.p.sampler.routing.channel, 3)
-  assert.equal(fresh.p.sampler.canUndo, false, 'Undo would take the input away again')
-
-  // The pads keep their own steps, before and after. None of them moves the input.
-  const { p, docs } = desk(t, 1)
-  const { sampler } = p
-  sampler.route({ channel: 1 })
-  sampler.route({ baseNote: 40 })
-  sampler.route({ baseNote: 50 })
-  sampler.undo()
-  docs.load(song)
-  const seen = [{ ...sampler.routing }]
-  sampler.redo()
-  seen.push({ ...sampler.routing })
-  assert.equal(sampler.canRedo, false)
-  while (sampler.canUndo) {
-    sampler.undo()
-    seen.push({ ...sampler.routing })
-  }
-  assert.deepEqual(seen, [40, 50, 40, 36, 36].map(baseNote => ({ channel: 3, baseNote, keyPad: 0 })))
-
-  // A choice of the player still is a step, back to the input of this song.
-  sampler.route({ channel: 2 })
-  sampler.undo()
-  assert.equal(sampler.routing.channel, 3)
+  assert.deepEqual({ ...sampler.routing }, { channel: 1, baseNote: 48, keyPad: 2 })
 })
 
 test('a device goes off with its track and comes back as it was', t => {

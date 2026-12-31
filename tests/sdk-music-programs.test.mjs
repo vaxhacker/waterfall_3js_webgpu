@@ -303,19 +303,18 @@ for (const [id, edits] of Object.entries({
   }
 })
 
-test('a Millrace program leaves the other take alone and can be undone', () => {
+test('a Millrace program leaves the other take alone', () => {
   const d = device('generator:millrace')
-  const stored = () => d.project.sequence.generator(1).patches.millrace
-  assert.equal(Object.keys(d.read()).some(key => /^(undo|other)\.|canUndo|hasCopy|side/.test(key)), false)
-  d.write({ key: 7 })
-  const before = d.read()
+  const { sequence } = d.project
+  assert.equal(Object.keys(d.read()).some(key => /^other\.|hasCopy|side/.test(key)), false)
+  const state = sequence.generator(1)
+  const millrace = { ...state.patches.millrace, hasCopy: 1, 'other.key': 7 }
+  sequence.setGenerator(1, { ...state, patches: { millrace } })
   const [, , program] = d.source().list()
   d.source().load(program.id)
   assert.deepEqual(now(d), [program.name, false])
-  const patch = stored()
-  assert.equal(patch.canUndo, 1)
-  for (const [key, value] of Object.entries(before)) assert.equal(patch['undo.' + key], value, key)
-  assert.equal(patch.hasCopy, 0)
+  const patch = sequence.generator(1).patches.millrace
+  assert.deepEqual([patch.hasCopy, patch['other.key']], [1, 7])
 })
 
 test('each project remembers its own programs, and the User bank is for all of them', () => {

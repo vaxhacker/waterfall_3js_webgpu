@@ -218,24 +218,19 @@ test('one history step covers a route, layer, channel or removal and redo return
   check(() => p.removeReturn('A'))
 })
 
-test('a sampler edit and its own Undo stay on their branch with one copy of the take', t => {
+test('sampler edits stay on their branch with one copy of the take', t => {
   const { h, p, edit } = desk(t)
   const bank = p.sampler
   edit(() => bank.loadBuffer(1, new Sound({ length: 48000 })))
   const afterTake = h.memory
-  edit(() => bank.edit(1, { root: 52 }))
-  const old = edit(() => bank.undo())
-  assert.equal(bank.pad(1).root, 60)
+  const old = edit(() => bank.edit(1, { root: 52 }))
   assert.ok(h.undo())
-  assert.equal(bank.pad(1).root, 52)
-  edit(() => bank.undo())
-  edit(() => bank.redo())
-  assert.equal(bank.pad(1).root, 52)
+  assert.equal(bank.pad(1).root, 60)
+  edit(() => bank.edit(1, { root: 48 }))
   assert.ok(h.memory - afterTake < 48000, 'no PCM copies')
   assert.ok(h.go(0))
   assert.equal(bank.pad(1), null)
   assert.ok(h.go(old))
-  edit(() => bank.redo())
   assert.equal(bank.pad(1).root, 52)
 })
 

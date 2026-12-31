@@ -2,7 +2,6 @@ import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { css, html, type PropertyValues } from 'lit'
 import { toggleButton } from '@waterfallsim/sdk/controls'
 import '@waterfallmusic/sdk/dropdown'
-import { DocumentHistory } from '@waterfallsim/sdk/history'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
@@ -49,8 +48,6 @@ interface Slot {
   settings: SampleSettings
 }
 interface Bank extends SamplerRouting {
-  /** Which of the tracks that have used this channel number was chosen. */
-  track: number
   pads: readonly (Slot | null)[]
 }
 
@@ -94,72 +91,36 @@ function copySource(buffer: AudioBuffer): Source {
 /** Pad addresses are 1-based. Headless callers can load a rendered buffer and
  * print a cycle without mounting the panel or starting a playback clock. */
 export class MidiSampler extends EventTarget {
-  private history: DocumentHistory<Bank>
+  private bank: Bank
 
   constructor(input = 10) {
     super()
-    this.history = new DocumentHistory<Bank>({
+    this.bank = {
       channel: integer('Channel', input, 0, 16),
-      track: 0,
       baseNote: 36,
       keyPad: 0,
       pads: padNumbers.map(() => null),
-    })
+    }
   }
 
-  // A channel number passes from one track to the next. A step that names an
-  // earlier track reads as unassigned until that same track returns, so
-  // removing one is not a step in the sampler's history.
-  private readonly tracks = new Map<number, number>()
-  private trackCount = 0
-  private trackOn(channel: number) {
-    return this.tracks.get(channel) ?? 0
-  }
-  private setTrack(channel: number, track: number) {
-    const before = this.routing.channel
-    this.tracks.set(channel, track)
-    this.checkpoint = undefined
-    if (before !== this.routing.channel) this.changed()
-  }
-  /** The track on this channel is gone. Call the result when it returns. */
-  release(channel: number): () => void {
-    const track = this.trackOn(channel)
-    this.setTrack(channel, ++this.trackCount)
-    return () => this.setTrack(channel, track)
-  }
-  /** Put the Sampler on a track, or on none with 0. The chain has its own undo
-   * for this, and a song brings its own input, so every step of the pads moves
-   * along and none is added. */
+  /** Put the Sampler on a track, or on none with 0. */
   place(channel: number) {
-    const track = this.trackOn(integer('Channel', channel, 0, 16))
-    this.history = DocumentHistory.restore(this.history.snapshot(), bank => ({
-      ...(bank as Bank),
-      channel,
-      track,
-    }))
-    this.changed()
+    this.save({ ...this.bank, channel: integer('Channel', channel, 0, 16) })
   }
   get routing(): SamplerRouting {
-    const { channel, track, baseNote, keyPad } = this.history.value
-    return { channel: track === this.trackOn(channel) ? channel : 0, baseNote, keyPad }
+    const { channel, baseNote, keyPad } = this.bank
+    return { channel, baseNote, keyPad }
   }
 
-  /** A branch shares immutable takes with the pad editor. Keep its own
-   * undo position too, so a pad Undo can itself be undone. */
+  /** The pads as they are now, for History. Every edit writes a new bank and
+   * shares the recordings, so keeping an old one copies no sound. */
   private checkpoint: ReturnType<MidiSampler['remember']> | undefined
   private remember() {
-    const history = this.history.snapshot()
-    const tracks = new Map(this.tracks)
-    const sources = new Set(history.values.flatMap(bank => bank.pads.flatMap(slot => slot?.source ?? [])))
+    const { bank } = this
     return {
-      current: this.history.value,
-      sources,
-      restore: () => {
-        this.history = DocumentHistory.restore(history, bank => bank as Bank)
-        this.tracks.clear()
-        for (const [channel, track] of tracks) this.tracks.set(channel, track)
-        this.changed()
-      },
+      current: bank,
+      sources: new Set(bank.pads.flatMap(slot => slot?.source ?? [])),
+      restore: () => this.save(bank),
     }
   }
   rememberPads() {
@@ -170,14 +131,11 @@ export class MidiSampler extends EventTarget {
   /** Take over another sampler's bank and input. Its sounds are shared, since
    * no edit changes a loaded sound. */
   replaceFrom(other: MidiSampler) {
-    const { channel } = other.routing
-    const track = this.trackOn(channel)
-    this.history = new DocumentHistory<Bank>({ ...other.history.value, channel, track })
-    this.changed()
+    this.save(other.bank)
   }
 
   private slot(pad: number) {
-    return this.history.value.pads[integer('Pad', pad, 1, 16) - 1]
+    return this.bank.pads[integer('Pad', pad, 1, 16) - 1]
   }
 
   pad(pad: number) {
@@ -199,7 +157,7 @@ export class MidiSampler extends EventTarget {
     sources: { id: string; rate: number; left: Float32Array; right: Float32Array }[]
   }
   instrumentSources() {
-    const { pads } = this.history.value
+    const { pads } = this.bank
     if (this.pool?.pads === pads) return this.pool.sources
     const sources = padNumbers.flatMap(n => {
       const slot = this.slot(n)
@@ -221,87 +179,31 @@ export class MidiSampler extends EventTarget {
   }
 
   padForNote(note: number) {
-    const { keyPad, baseNote } = this.history.value
+    const { keyPad, baseNote } = this.bank
     const pad = integer('Note', note, 0, 127) - baseNote + 1
     return keyPad || (pad >= 1 && pad <= 16 ? pad : 0)
   }
 
-  get canUndo() {
-    return this.history.canUndo
-  }
-  get canRedo() {
-    return this.history.canRedo
-  }
-
-  private changed() {
+  private save(bank: Bank) {
+    this.bank = bank
     this.checkpoint = undefined
     this.stopAudition()
     this.dispatchEvent(new Event('change'))
   }
-  undo() {
-    if (!this.canUndo) return
-    this.history.undo()
-    this.changed()
-  }
-  redo() {
-    if (!this.canRedo) return
-    this.history.redo()
-    this.changed()
-  }
-
-  private save(bank: Bank, group?: string) {
-    this.history.edit(bank, group)
-    // Keep up to 64 edits and 64 MiB of *retired* audio. Snapshots share immutable
-    // sources, so changing a dial never clones a sample or evicts it from a live bank.
-    const { values } = this.history.snapshot()
-    const seen = new Set<Source>()
-    let bytes = 0
-    let first = values.length
-    for (let i = values.length - 1; i >= Math.max(0, values.length - 65); i--) {
-      for (const slot of values[i]!.pads) {
-        if (!slot || seen.has(slot.source)) continue
-        seen.add(slot.source)
-        if (i !== values.length - 1) bytes += slot.source.channels.length * slot.source.frames * 4
-      }
-      if (bytes > 64 * 1024 * 1024) break
-      first = i
-    }
-    if (first > 0) {
-      this.history = new DocumentHistory<Bank>(values[first]!)
-      // Keep an in-progress gesture grouped even when it evicts the oldest step.
-      for (let i = first + 1; i < values.length; i++)
-        this.history.edit(values[i]!, i === values.length - 1 ? group : undefined)
-    }
-    this.changed()
-  }
-  commit() {
-    this.history.commit()
-  }
 
   route(changes: Partial<SamplerRouting>) {
-    const bank = this.history.value
+    const { bank } = this
     const next = patch(this.routing, changes)
     integer('Channel', next.channel, 0, 16)
     integer('Base note', next.baseNote, 0, 112)
     integer('Key pad', next.keyPad, 0, 16)
-    // Editing another field must not forget which removed track this bank belongs to.
-    const { channel, track } =
-      changes.channel === undefined ? bank : { channel: next.channel, track: this.trackOn(next.channel) }
-    if (
-      channel === bank.channel &&
-      track === bank.track &&
-      next.baseNote === bank.baseNote &&
-      next.keyPad === bank.keyPad
-    )
+    if (next.channel === bank.channel && next.baseNote === bank.baseNote && next.keyPad === bank.keyPad)
       return
-    this.save({ ...bank, ...next, channel, track })
+    this.save({ ...bank, ...next })
   }
 
-  private replace(pad: number, slot: Slot | null, group?: string) {
-    const bank = this.history.value
-    const pads = bank.pads.slice()
-    pads[pad - 1] = slot
-    this.save({ ...bank, pads }, group)
+  private replace(pad: number, slot: Slot | null) {
+    this.save({ ...this.bank, pads: this.bank.pads.with(pad - 1, slot) })
   }
 
   loadBuffer(pad: number, buffer: AudioBuffer) {
@@ -315,8 +217,7 @@ export class MidiSampler extends EventTarget {
   clear(pad: number) {
     if (this.slot(pad)) this.replace(pad, null)
   }
-  /** Pass a common group while dragging one control, then call commit(). */
-  edit(pad: number, changes: Partial<SampleSettings>, group?: string) {
+  edit(pad: number, changes: Partial<SampleSettings>) {
     const slot = this.slot(pad)
     if (!slot) throw new RangeError('Sample a take on this pad before editing.')
     const s = patch(slot.settings, changes)
@@ -328,11 +229,11 @@ export class MidiSampler extends EventTarget {
     if (typeof s.reverse !== 'boolean' || typeof s.gate !== 'boolean')
       throw new TypeError('Reverse and gate must be booleans.')
     if ((Object.keys(s) as (keyof SampleSettings)[]).every(k => s[k] === slot.settings[k])) return
-    this.replace(pad, { ...slot, settings: s }, group && `${pad}/${group}`)
+    this.replace(pad, { ...slot, settings: s })
   }
 
   render(sequence: StepSequence): AudioBuffer | undefined {
-    const bank = this.history.value
+    const { bank } = this
     const { channel } = this.routing
     if (!channel || !bank.pads.some(Boolean)) return
     return this.renderPart(decodePart(channel, sequence.messages()), sequence.seconds)
@@ -399,7 +300,7 @@ export class MidiSampler extends EventTarget {
     seconds: number,
     preview?: number,
   ) {
-    const bank = this.history.value
+    const { bank } = this
     if (!volume || (!expression && !expressionChanges)) return
     const gain = (volume * (expressionChanges ? 127 : expression)) / (127 * 127)
     const length = Math.ceil(seconds * rate)
@@ -458,7 +359,6 @@ export class SamplerPanel extends SequencePanel {
   declare capture: (() => AudioBuffer) | undefined
   private message = ''
   private dragging?: { id: number; edge: keyof Trim; frames: number; trim: Trim }
-  private dialing = false
 
   private showAudition = () => this.requestUpdate()
   private auditionPad = async () => {
@@ -497,7 +397,6 @@ export class SamplerPanel extends SequencePanel {
     this.sampler?.removeEventListener('change', this.refreshBank)
     this.sampler?.removeEventListener('audition', this.showAudition)
     this.sampler?.stopAudition()
-    this.endDial()
     this.refreshBank()
     super.disconnectedCallback()
   }
@@ -563,10 +462,6 @@ export class SamplerPanel extends SequencePanel {
     this.cancelTrim()
     this.sampler.edit(this.selected, trim)
   }
-  private endDial = () => {
-    if (this.dialing) this.sampler.commit()
-    this.dialing = false
-  }
 
   private pads() {
     const bank = this.sampler
@@ -608,8 +503,7 @@ export class SamplerPanel extends SequencePanel {
     const right = (end / frames) * 100
     const peaks = bank.waveform(n)
     const path = peaks.map((peak, i) => `M${i + 0.5} ${50 - peak * 49}v${peak * 98}`).join('')
-    const edit = (changes: Partial<SampleSettings>) =>
-      bank.edit(n, changes, this.dialing ? Object.keys(changes)[0] : undefined)
+    const edit = (changes: Partial<SampleSettings>) => bank.edit(n, changes)
     return html`<div class="screen">
       <div class="readout">
         <span>${channels === 2 ? 'Stereo' : 'Mono'} · ${sampleRate / 1000} kHz</span>
@@ -630,9 +524,7 @@ export class SamplerPanel extends SequencePanel {
         <button ?disabled=${start === 0 && end === frames} @click=${() => edit({ start: 0, end: frames })}>Full trim</button>
       </div>
     </div>
-    <div class="controls" @pointerdown=${(event: PointerEvent) => {
-      this.dialing = (event.target as Element).localName === 'panel-dial'
-    }} @pointerup=${this.endDial} @lostpointercapture=${this.endDial} @pointercancel=${this.endDial}>
+    <div class="controls">
       ${dialField('Level %', level, 0, 100, 'Pad level before MIDI volume', v => edit({ level: v }))}
       ${dialField('Tune ¢', cents, -2400, 2400, 'Fine tuning in cents', v => edit({ cents: v }))}
       ${dialField('Root key', root, 0, 127, 'Native MIDI note in Keys mode', v => edit({ root: v }))}
@@ -674,10 +566,6 @@ export class SamplerPanel extends SequencePanel {
           v => bank.route({ keyPad: v }),
         )}</label>
         ${keyPad ? null : numberField('First note', baseNote, 0, 112, 'MIDI note for pad 01', v => bank.route({ baseNote: v }), true)}
-        <div class="history">
-          <button ?disabled=${!bank.canUndo} @click=${() => bank.undo()}>Undo</button>
-          <button ?disabled=${!bank.canRedo} @click=${() => bank.redo()}>Redo</button>
-        </div>
       </div>
       <div role="status">${this.message}</div>
       <div class="deck">
@@ -688,7 +576,7 @@ export class SamplerPanel extends SequencePanel {
             ${
               this.capture
                 ? html`<button class="load" @click=${this.capturePad}
-              title="Copy the current WF-33 pattern to this pad. Undo restores the previous take.">Sample WF-33</button>`
+              title="Copy the current WF-33 pattern to this pad">Sample WF-33</button>`
                 : null
             }
             <button ?disabled=${!loaded} aria-pressed=${this.sampler.auditioning} @click=${this.auditionPad}>${this.sampler.auditioning ? 'Stop preview' : 'Preview'}</button>
@@ -705,10 +593,10 @@ export class SamplerPanel extends SequencePanel {
     css`
       :host { display:block; container-type:inline-size; color-scheme:light; color:#262535; --ink:#262535; --mono:monospace; font:12px Arial,sans-serif }
       article { padding:9px; background:linear-gradient(120deg,#ebe8de,#bcbac2); border-radius:5px; box-shadow:inset 0 2px 1px white,inset 0 -2px 2px #57535b }
-      header,.tools,.ports,.history,label,.readout,.controls { display:flex; flex-wrap:wrap; align-items:center; gap:6px }
+      header,.tools,.ports,label,.readout,.controls { display:flex; flex-wrap:wrap; align-items:center; gap:6px }
       header { color:#f3eef2; background:#292734; padding:7px 10px; font:bold 12px var(--mono); letter-spacing:.08em; border-radius:3px; box-shadow:inset 0 2px 3px #0008 }
       header strong { color:#ffa278; font:italic 900 20px Arial,sans-serif; margin-right:4px }
-      header span:last-child,.history,.load { margin-left:auto }
+      header span:last-child,.load { margin-left:auto }
       .ports { padding:7px 0; gap:8px 12px }
       button,music-dropdown,input { border-radius:4px; border:1px solid #64616c; color:#20202a; font:bold 12px Arial,sans-serif; padding:5px 8px; min-height:40px; min-width:0 }
       music-dropdown { --drop-focus:#085cca }
@@ -770,7 +658,6 @@ export class SamplerPanel extends SequencePanel {
         .pad { font-size:10px; padding-inline:4px }
         .pad small { font-size:10px }
         .readout label { display:grid; gap:2px }
-        .history { margin-left:0 }
       }
     `,
   ]

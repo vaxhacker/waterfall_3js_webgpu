@@ -47,11 +47,9 @@ export interface Generator {
   integrated?: boolean
   dials: Dial[]
   presets: { name: string; patch: Patch }[]
-  /** The dials that make the sound, for a generator that also stores its last
-   * edit or a second take. A preset has only these. */
+  /** The dials that make the sound, for a generator that also stores a second
+   * take. A preset has only these. */
   sound?: readonly string[]
-  /** The edit that puts the dials of a preset into the patch. */
-  load?: (patch: Patch, preset: Patch) => Patch
   advance?: (patch: Patch, tick: number) => Patch | undefined
   /** The next loop of a pattern that moves on by itself. A bounce reads this
    * ahead of time. A recall that a player has queued does not belong here. */

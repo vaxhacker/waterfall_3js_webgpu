@@ -72,6 +72,8 @@ export async function millraceChecks(page) {
   await open()
   assert.equal(await picked(source), 'Phrase only')
   assert.match(await presets.locator('button').first().innerText(), /Default/, 'Track 3 keeps its own preset')
+  // The arrows on the bottom toolbar take a whole drag back.
+  const undo = () => page.locator('history-buttons[editing]').getByRole('button', { name: 'Undo', exact: true }).click()
   // Exercise the real dial across several input events, including a re-render.
   const density = field('Density dial')
   await density.scrollIntoViewIfNeeded()
@@ -84,7 +86,7 @@ export async function millraceChecks(page) {
   await page.mouse.move(x + 49, y, { steps: 8 })
   await page.mouse.up()
   assert.ok(Number(await density.inputValue()) > initial + 1)
-  await button('Undo').click()
+  await undo()
   assert.equal(Number(await density.inputValue()), initial)
 
   await button('Store B').click()
@@ -92,7 +94,7 @@ export async function millraceChecks(page) {
   await button('New end').click()
   await button('Go to B').click()
   await button('Step 1').click()
-  await button('Undo').click()
+  await undo()
   assert.deepEqual(await state(), stopped)
 
   const saved = await page.evaluate(() => window.waterfallMusic.documents.save())

@@ -179,7 +179,7 @@ const views: Record<string, View> = {
     const track = stripOf(device)
     if (track && device.entry.key === avenue.key) {
       const meter = transport.playing && !device.bypassed ? project.audio.avenueMeter(track) : undefined
-      return html`<music-avenue .device=${device} .owner=${project.scene}
+      return html`<music-avenue .device=${device}
         .levels=${meter?.state === 'active' ? meter.values : undefined}></music-avenue>`
     }
     const effect = id as RackEffect
@@ -244,7 +244,7 @@ export function previewDevice(
   const channel = typeof place === 'number' ? place : 1
   if (key === avenue.key) {
     const device = devicesOn(project, place).find(device => device.entry.key === key)
-    return html`<music-avenue inert .device=${device} .owner=${project.scene}></music-avenue>`
+    return html`<music-avenue inert .device=${device}></music-avenue>`
   }
   if (bank === 'strip') {
     const to = typeof place === 'number' ? project.audioTo(place) : place
