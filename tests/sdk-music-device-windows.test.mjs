@@ -125,6 +125,26 @@ test('undo opens the window of a strip effect again on its own strip', async t =
   assert.deepEqual(errors, [])
 })
 
+test('all four returns have a chain, and its windows close with the return', async t => {
+  const { project, windows, api, settle, uids, errors } = await desk(t)
+  project.addReturn()
+  project.addReturn()
+  assert.deepEqual(plain(project.returns), ['A', 'B', 'C', 'D'])
+  for (const id of plain(project.returns)) {
+    const place = project.returnChannel(id)
+    const uid = api.addTo(project, place, 'strip:EQ')
+    void windows.open(place, uid)
+    void windows.open(place)
+    await settle()
+    assert.deepEqual(uids(), [uid, place], id)
+    assert.equal(api.placeLabel(project, place), project.returnLabel(id))
+    project.removeReturn(id)
+    await settle()
+    assert.deepEqual(uids(), [], id)
+  }
+  assert.deepEqual(errors, [])
+})
+
 test('undo opens nothing when the strip of the effect is gone', async t => {
   const { project, windows, api, desktop, deep, click, settle, uids, errors } = await desk(t)
   const strip = project.addAudioTrack()
