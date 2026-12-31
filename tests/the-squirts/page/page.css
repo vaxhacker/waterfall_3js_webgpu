@@ -1,0 +1,29 @@
+/* The frame around TheSquirts' pages. Charts, tables and keys bring their own. */
+:host { display: block; max-width: 1320px; margin: auto; padding: 24px clamp(12px, 3vw, 42px) 48px; }
+h1 { margin: 0; font-size: 28px; letter-spacing: -.03em; }
+h2 { margin: 0; font-size: 21px; letter-spacing: -.02em; }
+h3 { margin: 0 0 6px; font-size: 14px; }
+p { margin: 0; color: #a9bac1; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin-bottom: 12px; }
+.heard { color: var(--book-accent); }
+section { margin-top: 28px; scroll-margin-top: 12px; }
+.card { padding: 14px 16px; border-radius: 10px; background: var(--plot-paper); }
+.card + .card, .charts + .card { margin-top: 12px; }
+.families { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); gap: 12px 24px; }
+.families h3 { color: #a9bac1; font-weight: 400; }
+/* Long rows of keys wrap on a phone instead of being cut off. */
+choice-keys { --desk-pick: var(--book-ink); --desk-pick-text: #10171c; max-width: 100%; }
+.charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 12px; }
+.charts > * { border-radius: 10px; overflow: hidden; background: var(--plot-paper); }
+.kin { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 132px), 1fr)); gap: 10px; }
+.kin button { padding: 8px 10px; border: 2px solid transparent; border-radius: 8px; background: var(--book-page); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.kin button[aria-pressed=true] { border-color: currentColor; }
+response-plot { width: 100%; max-width: none; margin-top: 4px; }
+response-plot::part(grid), response-plot::part(reference) { fill: none; stroke: var(--book-line); }
+response-plot::part(curve) { fill: none; stroke: var(--plot-1); stroke-width: 1.2; }
+row-table { height: auto; max-height: 420px; --row-chosen: var(--book-tint); }
+.player { position: sticky; z-index: 2; top: 0; align-items: center; padding: 12px 0; background: #10171c; }
+/* The player stays at the top, so the row that plays has to stop below it. */
+.player + heat-map { --heat-top: 120px; --heat-paper: #10171c; }
+audio { flex: 1 1 300px; height: 40px; }
+output { min-width: 16em; color: var(--book-accent); }

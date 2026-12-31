@@ -463,6 +463,7 @@ export class DonutApps {
     const m = s.measure === 'off' ? null : sample(s, () => measureWalk(sceneShape(s), s.terms,
       s.measure as 'between' | 'loop', s.probe, s.probe2, s.loop, s.loopSize))
     const walk = m?.walk
+    const validTurn = walk && !walk.throughPit && !walk.noJoin
     const between = walk && s.measure === 'between' ? sample(s, () =>
       readBetween(sceneShape(s), s.terms, s.probe, s.probe2, walk)) : null
     return html`${s.measure === 'between' ? this.viewfinder('probe2') : nothing}
@@ -470,13 +471,13 @@ export class DonutApps {
       ${m && walk ? html`<div class="row">${toggleButton({ text: this.running === 'walk' ? 'Stop' : 'Walk',
         pressed: this.running === 'walk' }, () => this.run('walk'))}
         <output>${fmtPair(readPoint(s, m.route.pointAt(s.loopT)))}</output></div>
-        ${walk.throughPit ? 'No turn through a zero.' : walk.noJoin ? 'This seam does not join.' :
-          html`${trace(walk.cum)}<output>${fmtNum(walk.total)}° · ${fmtNum(walk.total / 360)} turns</output>`}
+        ${validTurn ? html`${trace(walk.cum)}<output>${fmtNum(walk.total)}° · ${fmtNum(walk.total / 360)} turns</output>` :
+          html`<output>${walk.throughPit ? 'Zero · ' : ''}Turn —</output>`}
         <button @click=${() => this.edit({ loopT: 0 })}>Back to the start</button>
         ${between ? html`<output>Δu ${fmtNum(between.du)} · Δv ${fmtNum(between.dv)}
           <br>Angle between pairs ${between.angle === null ? 'undefined' : fmtNum(between.angle) + '°'}
-          <br>${between.rate === null ? 'Range ' + fmtNum(between.maxDown) + '° to ' + fmtNum(between.maxUp) + '°' :
-            'Rate ' + fmtNum(between.rate) + '° per u'}</output>` : nothing}
+          ${validTurn ? html`<br>${between.rate === null ? 'Range ' + fmtNum(between.maxDown) + '° to ' + fmtNum(between.maxUp) + '°' :
+            'Rate ' + fmtNum(between.rate) + '° per u'}` : nothing}</output>` : nothing}
         ${walk.jumpInside ? html`<p>This loop encloses a discontinuity. Its turns cannot count zeros.</p>` : nothing}`
         : html`<small>Choose Between for a second point or Loop for a closed path.</small>`}`
   }

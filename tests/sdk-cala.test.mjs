@@ -691,6 +691,531 @@ test('A canceled or stale pointer cannot commit, cancel or overwrite a subsequen
   assert.throws(() => book.undo())
 })
 
+test('A run of typing that returns to its start leaves no undo step', () => {
+  const book = new Workshop(original)
+  for (const title of ['m', 'mi', original.title]) book.patch({ title }, 'name')
+  assert.deepEqual(book.design, original)
+  assert.equal(book.canUndo, false)
+  book.patch({ grout: 5 }, 'grout')
+  book.commit()
+  for (const grout of [6, 5]) book.patch({ grout }, 'grout')
+  assert.equal(book.revision, 1)
+  book.undo()
+  assert.deepEqual(book.design, original)
+  book.redo()
+  assert.equal(book.design.grout, 5)
+})
+
+test('Undo works from a slider or list, and Save from any field', t => {
+  class Node {
+    constructor(tag, type = '') {
+      Object.assign(this, { tag, type, isContentEditable: false })
+    }
+    matches(selector) {
+      return selector.split(',').includes(this.tag)
+    }
+  }
+  const before = globalThis.HTMLElement
+  globalThis.HTMLElement = Node
+  t.after(() => {
+    if (before) globalThis.HTMLElement = before
+    else delete globalThis.HTMLElement
+  })
+  const calls = [], state = {
+    workshop: { previewing: false }, loading: false, notify: text => calls.push(text),
+    undo: forward => calls.push(forward ? 'redo' : 'undo'), save: async kind => calls.push(kind),
+  }
+  let blocked = false
+  const keys = kit.shortcuts(state, () => calls.push('close'), () => blocked)
+  const press = (node, key, more = {}) => {
+    const event = { key, ctrlKey: true, composedPath: () => [node], preventDefault() { this.defaultPrevented = true }, ...more }
+    keys(event)
+    // The browser must not act on a shortcut too, and must keep every other key.
+    const taken = calls.splice(0).join()
+    assert.equal(!!event.defaultPrevented, taken !== '', key)
+    return taken
+  }
+  for (const node of [new Node('input', 'range'), new Node('input', 'color'), new Node('select')]) {
+    assert.equal(press(node, 'z'), 'undo')
+    assert.equal(press(node, 'z', { shiftKey: true }), 'redo')
+    assert.equal(press(node, 's'), 'project')
+    assert.equal(press(node, 'Escape', { ctrlKey: false }), '')
+  }
+  for (const node of [new Node('input', 'text'), new Node('input', 'number')]) {
+    assert.equal(press(node, 'z'), '')
+    assert.equal(press(node, 's'), 'project')
+  }
+  // A drag still under way or a file still being made is reported instead of saved.
+  state.workshop.previewing = true
+  assert.match(press(new Node('div'), 's'), /Finish the current edit/)
+  state.workshop.previewing = false
+  state.loading = true
+  assert.match(press(new Node('div'), 's'), /Wait for the current file/)
+  state.loading = false
+  blocked = true
+  assert.equal(press(new Node('div'), 's'), '', 'A host can hold every shortcut back')
+  blocked = false
+  const held = { key: 's', ctrlKey: true, repeat: true, composedPath: () => [], preventDefault() { this.defaultPrevented = true } }
+  keys(held)
+  assert.deepEqual([held.defaultPrevented, calls.length], [true, 0], 'A held key saves once')
+  assert.equal(press(new Node('instrument-menu'), 'z'), '')
+  assert.equal(press(new Node('div'), 'Escape', { ctrlKey: false }), 'close')
+})
+
+test('A cancelled slider goes back to the design while the pointer is still down', async t => {
+  const result = await build({
+    stdin: { resolveDir: root, contents: "export * from '@calastudio/sdk/controls'" },
+    bundle: true, platform: 'node', target: 'node22', format: 'esm', write: false,
+    // The faces need a page. Only the pointer rules are under test.
+    plugins: [{ name: 'faces', setup(b) {
+      b.onResolve({ filter: /^@waterfallsim\/studio\/ui\/(panel-dial|number-field)$/ }, ({ path }) => ({ path, namespace: 'face' }))
+      b.onLoad({ filter: /.*/, namespace: 'face' }, () => ({ contents: `
+        export const dialField = (label, value, min, max, tip, change, step, enter) => ({ change, enter })
+        export const numberField = (label, value, min, max, tip, enter) => ({ enter })` }))
+    } }],
+  })
+  const { ParameterControl } = await import(
+    'data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64')
+  )
+  class Slider {
+    type = 'range'
+    value = '9'
+    held = new Set()
+    hasPointerCapture = id => this.held.has(id)
+    // As in Chrome, the thumb inside the range input takes the capture right after the press.
+    setPointerCapture = id => { this.held.add(id); queueMicrotask(() => this.held.delete(id)) }
+  }
+  const page = Object.assign(new EventTarget(), { setTimeout, clearTimeout })
+  /** The browser tells the window about every pointer, also away from the slider. */
+  const tell = (type, more = {}) => page.dispatchEvent(Object.assign(new Event(type), { pointerId: 4, buttons: 0, ...more }))
+  const before = globalThis.HTMLInputElement, outside = globalThis.window
+  globalThis.HTMLInputElement = Slider
+  globalThis.window = page
+  t.after(() => {
+    if (before) globalThis.HTMLInputElement = before
+    else delete globalThis.HTMLInputElement
+    if (outside) globalThis.window = outside
+    else delete globalThis.window
+  })
+  const book = new Workshop(original), control = new ParameterControl(), thumb = new Slider()
+  const face = control.render(book, 'grout')
+  const press = (key, more = {}) => {
+    const event = { type: 'keydown', key, preventDefault() { this.defaultPrevented = true }, ...more }
+    face.values[face.strings.findIndex(part => part.endsWith('@keydown='))](event)
+    return !!event.defaultPrevented
+  }
+  const pointer = { button: 0, isPrimary: true, pointerId: 4, composedPath: () => [thumb], preventDefault() {} }
+  control.start('grout', pointer)
+  thumb.value = '8'
+  control.adjust('grout', 8)
+  assert.equal(book.design.grout, 8)
+  assert.equal(press('Escape'), true, 'Escape cancels the drag')
+  assert.deepEqual(book.design, original)
+  await null
+  assert.equal(thumb.hasPointerCapture(4), false, 'The slider itself no longer has the capture')
+  // Neither a held Escape, another key nor another pointer hands the drag back.
+  const others = [
+    () => press('Escape', { repeat: true }), () => press('Shift'), () => press('ArrowRight'),
+    () => control.end({ ...pointer, pointerId: 5 }), () => control.start('grout', { ...pointer, pointerId: 5 }),
+    () => tell('pointermove', { buttons: 1 }), () => tell('pointerup', { pointerId: 5 }),
+  ]
+  for (const other of others) {
+    other()
+    thumb.value = '7'
+    control.adjust('grout', 7)
+    assert.equal(thumb.value, String(original.grout))
+    assert.deepEqual(book.design, original)
+  }
+  thumb.value = '6'
+  control.end(pointer)
+  thumb.held.clear()
+  assert.equal(thumb.value, String(original.grout))
+  assert.deepEqual(book.design, original)
+  assert.equal(book.canUndo, false)
+  control.start('grout', pointer)
+  control.adjust('grout', 5)
+  control.end(pointer)
+  thumb.held.clear()
+  assert.equal(book.design.grout, 5)
+  // Undo ends a drag. Later moves of the held thumb show the design.
+  control.start('grout', pointer)
+  control.adjust('grout', 7)
+  book.undo()
+  thumb.value = '7'
+  control.adjust('grout', 7)
+  assert.equal(thumb.value, String(book.design.grout))
+  control.end(pointer)
+  thumb.held.clear()
+  // The browser can take a pointer away, also one from a second finger.
+  const on = name => face.values[face.strings.findIndex(part => part.endsWith('@' + name + '='))]
+  for (const name of ['pointercancel', 'lostpointercapture']) {
+    const kept = book.design
+    on('pointerdown').handleEvent({ ...pointer, isPrimary: false })
+    control.adjust('grout', 2)
+    assert.equal(book.design.grout, 2)
+    on(name)(pointer)
+    thumb.held.clear()
+    assert.deepEqual(book.design, kept, name)
+  }
+  // A cancelled touch need not send lostpointercapture or pointerup.
+  // The next touch has a different id.
+  on('pointerdown').handleEvent(pointer)
+  control.adjust('grout', 3)
+  on('pointercancel')(pointer)
+  const vanished = new Slider()
+  vanished.setPointerCapture = () => { throw new DOMException('pointer gone', 'NotFoundError') }
+  let blocked = false
+  on('pointerdown').handleEvent({
+    ...pointer, pointerId: 5, composedPath: () => [vanished], preventDefault() { blocked = true },
+  })
+  assert.ok(blocked)
+  assert.equal(book.previewing, false)
+  const next = { ...pointer, pointerId: 7 }
+  on('pointerdown').handleEvent(next)
+  control.adjust('grout', 6)
+  on('pointerup')(next)
+  assert.equal(book.design.grout, 6, 'the next touch can edit immediately')
+  // An exact entry counts while the thumb is held, before and after a cancel.
+  const typed = part => part?.enter ?? part?.values?.map(typed).find(Boolean)
+  for (const [face, prepare] of [
+    [control.render(book, 'grout'), () => control.adjust('grout', 7)], [control.render(book, 'grout', false), () => press('Escape')],
+  ]) {
+    const kept = book.saved.design
+    control.start('grout', pointer)
+    prepare()
+    typed(face)(4)
+    assert.deepEqual([book.saved.design.grout, book.previewing, thumb.value], [4, false, '4'])
+    thumb.value = '8'
+    control.adjust('grout', 8)
+    control.end(pointer)
+    thumb.held.clear()
+    assert.equal(book.saved.design.grout, 4, 'The held thumb has nothing left to say')
+    book.commit()
+    book.undo()
+    assert.deepEqual(book.design, kept, 'One step holds the entry alone')
+  }
+  book.patch({ grout: 5 })
+  book.commit()
+  // Let go beside the slider, or outside the window where nobody saw it, the keyboard works again.
+  for (const [type, grout] of [['pointerup', 6], ['pointercancel', 7], ['pointermove', 8]]) {
+    control.start('grout', pointer)
+    press('Escape')
+    control.adjust('grout', 2)
+    assert.notEqual(book.design.grout, 2)
+    tell(type)
+    control.adjust('grout', grout)
+    assert.equal(book.design.grout, grout, type)
+  }
+  control.disconnect()
+})
+
+test('The exact entry beside a slider or dial reaches the design, then a drag goes on from it', async t => {
+  const result = await build({
+    stdin: { resolveDir: root, contents: "export * from '@calastudio/sdk/controls'" },
+    bundle: true, platform: 'browser', target: 'es2022', format: 'esm', write: false, loader: { '.css': 'text' },
+    plugins: [{ name: 'studio', setup(b) {
+      b.onResolve({ filter: /^@waterfallsim\/studio\/ui\/(panel-dial|number-field)$/ }, ({ path }) =>
+        ({ path: resolve(path.replace('@waterfallsim/studio', 'src') + '.ts') }))
+    } }],
+    banner: { js: 'const HTMLElement = class extends EventTarget {}, customElements = { define() {}, get() {} }, window = Object.assign(new EventTarget(), { setTimeout, clearTimeout }),' +
+      'document = { createTreeWalker() {}, createComment() {}, createElement: () => ({}) };' +
+      'const HTMLInputElement = class { type = "range"; hasPointerCapture() { return true } setPointerCapture() {} }; globalThis.CalaThumb = HTMLInputElement;' },
+  })
+  const { ParameterControl } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
+  const Thumb = globalThis.CalaThumb
+  delete globalThis.CalaThumb
+  const bound = (part, name) => {
+    if (!part?.strings) return Array.isArray(part) ? part.map(p => bound(p, name)).find(Boolean) : undefined
+    const at = part.strings.findIndex(text => text.endsWith('@' + name + '='))
+    // The number field and the wrapper each have one of these.
+    const found = name !== 'change' || part.strings.join('').includes('type="number"') ? part.values[at] : undefined
+    return found ?? part.values.map(p => bound(p, name)).find(Boolean)
+  }
+  for (const rotary of [true, false]) {
+    const book = new Workshop(original), control = new ParameterControl()
+    t.after(() => { control.disconnect(); book.dispose() })
+    const type = (n, key = 'grout', owner = control) => bound(owner.render(book, key, rotary), 'change')({ currentTarget: {
+      value: String(n), valueAsNumber: n, validity: { valid: true }, checkValidity: () => true } })
+    type(5)
+    assert.equal(book.saved.design.grout, 5)
+    // The press would take the focus and hand the entry over in the middle of a drag.
+    // Listening on the way down, the control asks for it first. The dial then reads it.
+    let left = true
+    const typing = (n, key = 'grout', owner = control) => {
+      const field = new Thumb(), view = owner.render(book, key, rotary), leave = bound(view, 'focusout')
+      Object.assign(field, { type: 'number', isConnected: true })
+      field.blur = () => {
+        left = true
+        type(n, key, owner)
+        leave()
+      }
+      left = false
+      bound(view, 'focusin')({ composedPath: () => [field] })
+      return field
+    }
+    const pointer = { button: 0, isPrimary: true, pointerId: 4, composedPath: () => [new Thumb()], preventDefault() {} }
+    const press = bound(control.render(book, 'grout', rotary), 'pointerdown')
+    assert.equal(press.capture, true)
+    typing(6)
+    press.handleEvent(pointer)
+    assert.deepEqual([book.design.grout, book.previewing], [6, true])
+    control.adjust('grout', 8)
+    control.end(pointer)
+    assert.equal(book.saved.design.grout, 8, rotary ? 'dial' : 'slider')
+    book.undo()
+    assert.equal(book.design.grout, 6)
+    // The same from the field of another control, in another window.
+    const other = new ParameterControl()
+    t.after(() => other.disconnect())
+    typing(45, 'shade', other)
+    press.handleEvent(pointer)
+    control.adjust('grout', 7)
+    control.end(pointer)
+    assert.deepEqual([book.saved.design.shade, book.saved.design.grout], [45, 7])
+    // Tab from a held Speed thumb to Glow. The exact entry supersedes the
+    // unfinished preview, including moves and releases from its old pointer.
+    const before = book.saved
+    bound(control.render(book, 'speed', rotary), 'pointerdown').handleEvent(pointer)
+    control.adjust('speed', 12)
+    assert.equal(book.design.speed, 12)
+    type(60, 'glow', other)
+    assert.equal(book.previewing, false)
+    control.adjust('speed', 13)
+    control.end(pointer)
+    assert.deepEqual([book.saved.design.speed, book.saved.design.glow], [before.design.speed, 60])
+    book.undo()
+    assert.deepEqual(book.saved, before)
+    book.redo()
+    assert.equal(book.design.glow, 60)
+    // A number typed while the thumb is held still ends the drag.
+    press.handleEvent(pointer)
+    type(4)
+    control.adjust('grout', 8)
+    control.end(pointer)
+    assert.deepEqual([book.saved.design.grout, book.previewing], [4, false])
+    // A second finger leaves the field alone, and so does a press on the field itself.
+    typing(9)
+    press.handleEvent({ ...pointer, isPrimary: false })
+    control.end(pointer)
+    const field = new Thumb()
+    field.type = 'number'
+    press.handleEvent({ ...pointer, composedPath: () => [field] })
+    assert.equal(left, false)
+    // A field that was removed is left alone too.
+    typing(9).isConnected = false
+    press.handleEvent(pointer)
+    control.end(pointer)
+    assert.equal(left, false)
+    typing(9)
+    // A host can take the control away when the entry arrives.
+    const stop = book.subscribe(() => { if (!book.previewing) control.disconnect() })
+    press.handleEvent(pointer)
+    stop()
+    assert.deepEqual([book.design.grout, book.previewing], [9, false])
+  }
+})
+
+test('Save takes in the number still being typed, and a rejected one saves nothing', t => {
+  class Field extends EventTarget {
+    constructor(value, valid) {
+      super()
+      Object.assign(this, { value, valid, isContentEditable: false, type: 'number' })
+    }
+    matches(selector) { return selector.split(',').some(part => ['input', 'input[type="number"]'].includes(part)) }
+    checkValidity() { return this.valid }
+    // As in the browser, only leaving the field ends an entry.
+    blur() {
+      this.left = true
+      this.exits = (this.exits ?? 0) + 1
+      this.dispatchEvent(new Event('change'))
+    }
+    focus() { this.left = false }
+  }
+  const before = globalThis.HTMLElement
+  globalThis.HTMLElement = Field
+  t.after(() => {
+    if (before) globalThis.HTMLElement = before
+    else delete globalThis.HTMLElement
+  })
+  const files = [], said = [], work = new kit.Workshop(original)
+  const state = new kit.StudioState(work, { deliver: file => files.push(file), announce: text => said.push(text) })
+  t.after(() => { state.dispose(); work.dispose() })
+  const keys = kit.shortcuts(state, () => {}, () => false)
+  const save = field => keys({ key: 's', metaKey: true, composedPath: () => [field], preventDefault() {} })
+  const typed = new Field('12', true)
+  typed.addEventListener('change', () => work.patch({ speed: Number(typed.value) }))
+  save(typed)
+  assert.equal(work.design.speed, 12)
+  assert.deepEqual([typed.exits, typed.left], [1, false], 'the field keeps the focus')
+  // During a drag the entry stays pending and the drag goes on.
+  const drag = work.beginGesture()
+  drag.preview({ glow: 60 })
+  const waiting = new Field('14', true)
+  waiting.addEventListener('change', () => work.patch({ speed: Number(waiting.value) }))
+  save(waiting)
+  assert.deepEqual([waiting.exits, files.length, work.design.speed, work.design.glow], [undefined, 1, 12, 60])
+  assert.match(said.at(-1), /Finish the current edit/)
+  drag.cancel()
+  const trial = new Field('15', true)
+  trial.addEventListener('change', () => work.preview({ speed: Number(trial.value) }))
+  save(trial)
+  assert.deepEqual([trial.exits, files.length, said.length], [1, 1, 3], 'the entry began a preview')
+  work.cancel()
+  return files[0].text().then(text => {
+    assert.equal(parseDesign(text).speed, 12)
+    // The field reports the bad entry and puts the old value back.
+    const bad = new Field('900', false)
+    let reported = 0
+    bad.addEventListener('change', () => { reported++; bad.value = '12'; bad.valid = true })
+    save(bad)
+    assert.deepEqual([reported, files.length, work.design.speed], [1, 1, 12])
+    save(bad)
+    assert.equal(files.length, 2)
+  })
+})
+
+test('Desktop shortcuts reach a page without focus, pass fields that keep their keys, and leave with the desktop', async t => {
+  const stubs = {
+    lit: `export const html = () => '', nothing = '', css = html
+      export class LitElement {
+        ownerDocument = globalThis.calaPage; heard = []
+        addEventListener(type, run, capture = false) { this.heard.push({ type, run, capture }) }
+        removeEventListener(type, run, capture = false) {
+          this.heard = this.heard.filter(item => item.type !== type || item.run !== run || item.capture !== capture)
+        }
+        get renderRoot() { return { querySelector: () => this.menu ?? null } }
+        connectedCallback() {} disconnectedCallback() {} requestUpdate() {} remove() {}
+      }`,
+    '@waterfallsim/sdk/automation': 'export const command = () => ({}), offerPage = () => () => {}, scriptPanel = () => ({})',
+    '@calastudio/sdk/automation': 'export const projectAutomation = () => ({ close() {} })',
+    '@waterfallsim/studio/ui/desktop': 'export class Desktop { apps = []; install() {} close(id) { this.shut = id } }',
+    '@waterfallsim/studio/ui/foundation': 'export const foundation = []',
+    '@waterfallsim/studio/ui/icons': 'export const icon = () => ""',
+    '@waterfallsim/studio/ui/instrument-menu': '',
+    '@calastudio/sdk/orb': 'export const studioMark = () => ""',
+    '@calastudio/sdk/tools': 'export const studioTools = () => []',
+    '@calastudio/sdk/backdrop': 'export const installBackdrop = () => {}',
+    './desktop.css': 'export default ""',
+  }
+  const result = await build({
+    stdin: { resolveDir: root, contents: "export * from './src/desktop'" },
+    bundle: true, platform: 'node', target: 'node22', format: 'esm', write: false,
+    plugins: [{ name: 'stubs', setup(b) {
+      b.onResolve({ filter: /.*/ }, ({ path }) => path in stubs ? { path, namespace: 'stub' } : undefined)
+      b.onLoad({ filter: /.*/, namespace: 'stub' }, ({ path }) => ({ contents: stubs[path] }))
+    } }],
+  })
+  class Node {
+    isContentEditable = false
+    matches = () => false
+  }
+  class Page {
+    body = new Node()
+    heard = new Set()
+    addEventListener(type, run) { this.heard.add(run) }
+    removeEventListener(type, run) { this.heard.delete(run) }
+  }
+  const page = new Page(), motion = { matches: false, addEventListener() {}, removeEventListener() {} }
+  const globals = { calaPage: page, window: globalThis, HTMLElement: Node, matchMedia: () => motion }
+  const before = Object.fromEntries(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]))
+  Object.assign(globalThis, globals)
+  t.after(() => {
+    for (const [key, own] of Object.entries(before)) {
+      if (own) Object.defineProperty(globalThis, key, own)
+      else delete globalThis[key]
+    }
+  })
+  const { CalaDesktop } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
+  const files = [], host = new CalaDesktop({ initial: original, page: true, deliver: file => files.push(file) })
+  const inside = []
+  const event = (key, target) => ({ type: 'keydown', key, ctrlKey: true, target, composedPath: () => [target, ...inside, host],
+    preventDefault() { this.defaultPrevented = true } })
+  const onPage = (key, target = page.body) => { const e = event(key, target); for (const run of page.heard) run(e); return e }
+  host.connectedCallback()
+  host.state.workshop.patch({ grout: 5 })
+  onPage('z', new Node())
+  assert.equal(host.state.design.grout, 5, 'Only a page without focus is ours')
+  onPage('z')
+  assert.equal(host.state.design.grout, original.grout)
+  onPage('s')
+  assert.equal(files.length, 1)
+  // The script field and Apps stop their keys on the way up. Save is taken on the way down.
+  host.menu = {}
+  const script = event('s', new Node())
+  for (const { run, capture } of host.heard) if (capture) run(script)
+  assert.deepEqual([files.length, script.defaultPrevented], [2, true])
+  for (const { run, capture } of host.heard) if (!capture) run(script)
+  assert.equal(files.length, 2, 'One press saves once')
+  const other = event('z', new Node())
+  for (const { run, capture } of host.heard) if (capture) run(other)
+  assert.equal(other.defaultPrevented, undefined, 'Other keys stay with the field')
+  host.menu = undefined
+  host.state.workshop.patch({ grout: 7 })
+  const back = event('z', new Node())
+  for (const { run, capture } of host.heard) if (!capture) run(back)
+  assert.equal(host.state.design.grout, original.grout, 'Undo works inside the desktop')
+  // A desktop open as an app in this one saves its own project.
+  const own = []
+  inside.push(new CalaDesktop({ initial: original, deliver: file => own.push(file) }))
+  inside[0].connectedCallback()
+  const inner = event('s', new Node())
+  for (const { run, capture } of host.heard) if (capture) run(inner)
+  assert.deepEqual([files.length, inner.defaultPrevented], [2, undefined])
+  for (const { run, capture } of inside[0].heard) if (capture) run(inner)
+  assert.deepEqual([files.length, own.length, inner.defaultPrevented], [2, 1, true])
+  inside.pop().dispose()
+  // Adoption changes the owner before the old page is told.
+  host.ownerDocument = new Page()
+  host.disconnectedCallback()
+  assert.equal(page.heard.size, 0)
+  assert.equal(host.heard.length, 0)
+  host.connectedCallback()
+  assert.equal(host.ownerDocument.heard.size, 1)
+  host.disconnectedCallback()
+  host.dispose()
+  const embedded = new CalaDesktop({ initial: original })
+  embedded.connectedCallback()
+  assert.equal(page.heard.size, 0, 'An embedded desktop leaves the page alone')
+  embedded.disconnectedCallback()
+  embedded.dispose()
+})
+
+test('A fault in a listener is not reported as an unreadable file', async () => {
+  const work = new kit.Workshop(), reports = []
+  const state = new kit.StudioState(work, { announce: text => reports.push(text) })
+  const stop = work.subscribe(() => { throw Error('listener') })
+  const file = projectFile({ ...original, title: 'Opened' })
+  await assert.rejects(state.openFile(file), /listener/)
+  assert.equal(work.design.title, 'Opened')
+  assert.deepEqual(reports.filter(text => /Could not open|Choose a Cala/.test(text)), [])
+  stop()
+  state.dispose()
+  work.dispose()
+})
+
+test('An unreadable file is reported even if the design changed meanwhile', async () => {
+  const work = new kit.Workshop(), reports = []
+  const state = new kit.StudioState(work, { announce: text => reports.push(text) })
+  let ready
+  const reading = state.openFile({ size: 100, text: () => new Promise(resolve => { ready = resolve }) })
+  work.patch({ title: 'Changed' })
+  ready('not a design')
+  await reading
+  assert.equal(work.design.title, 'Changed')
+  assert.match(reports.at(-1), /Could not open this project/)
+  state.dispose()
+  work.dispose()
+})
+
+test('Export names keep vowel signs and accents', () => {
+  for (const title of ['हिन्दी', 'नीला नदी', 'Cafe\u0301', 'தமிழ்'])
+    assert.equal(kit.filename({ ...original, title }), 'Cala-' + title.replace(' ', '-'))
+  // An emoji can leave only its invisible joiner or variation selector behind.
+  for (const title of ['❤️', '☀️ ❤️', '\u200d', '\u0301', ' ', '!'])
+    assert.equal(kit.filename({ ...original, title }), 'Cala-' + original.motif)
+  assert.equal(kit.filename({ ...original, title: '❤️ Azul' }), 'Cala-Azul')
+})
+
 test('Project and folio files round trip at their declared capacity', async () => {
   const stroke = { ink: 'Field', size: 24, repeat: true, points: new Array(2 * kit.pointLimit).fill(100) }
   const full = update(kit.opening, {

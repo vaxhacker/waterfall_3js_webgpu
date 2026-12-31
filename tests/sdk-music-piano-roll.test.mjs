@@ -226,29 +226,28 @@ test('the order of the tracks does not change how long the song is', () => {
   assert.equal(bars([3, 4]), 12)
 })
 
-test('a time signature that has no room for a drawn roll is refused, and nothing changes', () => {
+test('a bar length that has no room for a drawn roll is refused, and nothing changes', () => {
   // The last note of 16 bars of 4/4. A song has at most 16 bars, so in 3/4 it has no place.
   const s = new StepSequence()
   s.setNotes(1, { length: 256, notes: [n(0, 60), n(255, 71)] })
-  s.setSignature(4, 4)
-  const state = () => [s.tempo, s.length, s.signature, s.bars, s.written(1), heard(s)]
+  const state = () => [s.tempo, s.length, s.bars, s.written(1), heard(s)]
   const before = state()
   let changes = 0
   s.addEventListener('change', () => changes++)
-  assert.throws(() => s.setSignature(3, 4), RangeError)
+  assert.throws(() => s.clock(120, 12), RangeError)
   assert.throws(() => s.clock(90, 12), RangeError, 'The tempo stays as well')
   assert.deepEqual([state(), changes], [before, 0])
   // More room, the same bar at another tempo, and a roll that fits are all fine.
-  s.setSignature(5, 4)
+  s.clock(120, 20)
   s.clock(90)
   assert.ok(heard(s).some(([start]) => start === 255))
   s.clock(120, 16)
   s.setNotes(1, { length: 192, notes: [n(191, 71)] })
-  s.setSignature(3, 4)
+  s.clock(120, 12)
   assert.deepEqual([s.bars, heard(s)], [16, [[191, 192, 71, 100]]])
   // Without the roll nothing is in the way.
   s.setNotes(1, undefined)
-  s.setSignature(2, 4)
+  s.clock(120, 8)
   assert.equal(s.length, 8)
 })
 

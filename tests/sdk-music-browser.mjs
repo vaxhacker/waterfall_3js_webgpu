@@ -100,7 +100,9 @@ export async function musicSessionChecks(page) {
     await desktop.open('mixer')
     return [started,!!project.clips.playbackContext()]
   }),[true,false])
-  await printPanelChecks(page)
+  // The mixer mixes. Export is the one place that saves sound.
+  assert.equal(await page.locator('sound-mixer details').count(),0)
+  await page.evaluate(()=>window.waterfallMusic.desktop.close('mixer'))
   await page.evaluate(async()=>{
     const h=window.waterfallMusic
     h.transport.loop=false
@@ -112,18 +114,6 @@ export async function musicSessionChecks(page) {
   assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.position),0)
   await musicScriptChecks(page)
   console.log('Passed start cancellation, seek, sensor destinations, projection, clip loops, print isolation and global Stop')
-}
-
-// WaterfallMusic has no audio tracks. The panel only exports a file.
-async function printPanelChecks(page) {
-  await page.locator('sound-mixer .print summary').click()
-  const panel=page.locator('music-audio-print')
-  await panel.getByRole('button',{name:'Export pattern WAV',exact:true}).waitFor()
-  assert.equal(await panel.getByLabel('Print to',{exact:true}).count(),0)
-  assert.equal(await panel.getByLabel(/^Clip [12] output$/).count(),0)
-  assert.equal(await panel.getByText(/Track [12]|Clip [12]/).count(),0)
-  assert.equal(await page.locator('music-toolbar').count(),1)
-  await page.evaluate(()=>window.waterfallMusic.desktop.close('mixer'))
 }
 
 async function musicScriptChecks(page) {
@@ -269,19 +259,24 @@ export async function musicTimingChecks(page) {
     s.setStep(3,1,{note:60,velocity:127})
     s.clock(300,4)
     p.receive('Field',2)
+    const first=async()=>{
+      const {blob}=await encode()
+      return Math.floor(new Int16Array(await blob.arrayBuffer(),44).findIndex(x=>Math.abs(x)>2)/2)
+    }
+    // The mix waits for its slowest device, so ask the desk itself when the clip starts.
+    const open=await first()
     s.setStep(2,2,{velocity:127,gate:1})
-    const {blob}=await encode()
-    const first=new Int16Array(await blob.arrayBuffer(),44).findIndex(x=>Math.abs(x)>2)
+    const gated=await first()
     t.stop()
     s.setStep(3,1,{velocity:0})
     p.routeAudio(3,strip)
     p.sampler.route({channel:0})
     p.sampler.clear(1)
-    return {curves,first}
+    return {curves,open,gated}
   })
   for(const [old,cue] of proof.curves)assert.ok(Math.abs(cue-old/2)<.03,JSON.stringify(proof))
-  // Left and right samples alternate in the file.
-  assert.equal(Math.floor(proof.first/2),80,'Instrument gate muted the sampler')
+  assert.ok(proof.open>=80 && proof.open<2405,'The sampler starts at '+proof.open)
+  assert.equal(proof.gated,proof.open,'Instrument gate muted the sampler')
   console.log('Passed running tempo, loop, Mix input continuity and independent sampler tests')
 }
 

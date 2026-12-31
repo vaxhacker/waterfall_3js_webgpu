@@ -19,6 +19,8 @@ import { historyInput } from '@waterfallmusic/sdk/history-input'
 import { explorerApp } from '@waterfallmusic/sdk/explorer'
 import { exportApp } from '@waterfallmusic/sdk/export-window'
 import { holdPattern, releasePatterns } from '@waterfallmusic/sdk/pattern-slot'
+import { audioSettingsApp } from '@waterfallmusic/sdk/audio-settings'
+import { musicOutput } from '@waterfallmusic/sdk/output'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
 import { html } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
@@ -68,7 +70,7 @@ import { DeviceLauncher, deviceNames } from '@waterfallmusic/sdk/device-launcher
 import { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import { type MusicTrackChain, stripTools } from '@waterfallmusic/sdk/track-chain'
 import type { DeviceContext } from '@waterfallmusic/sdk/track-device-view'
-import { audioStripRouting, audioStripActions } from '@waterfallmusic/sdk/audio-print'
+import { audioStripRouting, audioStripActions } from '@waterfallmusic/sdk/audio-routing'
 import { withoutAvenue } from '@waterfallmusic/sdk/avenue'
 import {
   resetSends,
@@ -280,6 +282,7 @@ export function createWorkstation(
       }
     }),
     exporter.app,
+    audioSettingsApp(musicOutput, audio),
     musicScriptApp(script, () => shell.requestUpdate()),
     {
       id: 'midi',
@@ -369,9 +372,7 @@ export function createWorkstation(
           })}`
         }} .channelNames=${project.audioNames} @add-track=${addAudioTrack}
         @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${project.scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
-        .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}>
-          <music-audio-print slot="audio-print" .transport=${transport} .save=${save}></music-audio-print>
-        </sound-mixer>`
+        .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}></sound-mixer>`
       },
     },
   )
@@ -402,7 +403,12 @@ export function createWorkstation(
     })
     return close
   })
-  desktop.install(controllerApp(controls.devices, useDefault => choosePlayback(audio.context, useDefault)))
+  desktop.install(
+    controllerApp(controls.devices, useDefault =>
+      // The same choice as Output in Audio Settings, so it has to be saved there.
+      choosePlayback(audio.context, useDefault, musicOutput, () => audio.context),
+    ),
+  )
   commands.push(...musicCommands(project, transport, controls, mixer, launcher, id => launcher.open(id)))
   const automation = musicAutomation(script)
   const refresh = () => shell.requestUpdate()

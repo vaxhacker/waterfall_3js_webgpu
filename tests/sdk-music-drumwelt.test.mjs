@@ -269,7 +269,7 @@ test('the preview and rack show a waterfall pad face with just the host program 
   const heard = []
   const pending = []
   let closed = 0
-  window.AudioContext = class {
+  window.AudioContext = class extends EventTarget {
     sampleRate = 24000
     currentTime = 0
     resume = async () => {}

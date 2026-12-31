@@ -1423,6 +1423,8 @@ async function studio(t){
     const missing=['lost','keyTap']
     Object.defineProperty(project,'audio',{value:new Proxy(audio,{get:(a,key)=>key in a||missing.includes(key)?a[key]:()=>{}})})
     const transport=new sdk.MusicTransport(project)
+    // Every transport listens to the one set of audio preferences on the page.
+    t.after(()=>transport.close())
     transport.loop=loop
     edit(project.sequence)
     return {

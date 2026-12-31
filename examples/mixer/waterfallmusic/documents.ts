@@ -55,7 +55,6 @@ import {
   type StudioModes,
 } from '@waterfallmusic/sdk/returns'
 import { checkedRange, type StepRange } from '@waterfallmusic/sdk/loop-clock'
-import type { BeatUnit } from '@waterfallmusic/sdk/time-signature'
 import type { SongKey } from '@waterfallmusic/sdk/scales'
 import { highestA, lowestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
@@ -104,9 +103,6 @@ export interface MusicSong {
   bypassedApps: readonly StudioModulator[]
   /** What returns A to D hold beyond the settings. A song with plain A and B has no such field. */
   returns?: ReturnLanes
-  /** The note that counts as a beat, where the length of the bar alone would
-   * say another one: 8 for 6/8, which is as long as 3/4. */
-  beatUnit?: BeatUnit
   /** The key of the piano roll. Absent when it is off. */
   key?: SongKey
   /** The part of the song that repeats, in sixteenths. Without it all of it. */
@@ -144,7 +140,6 @@ const optional = [
   'constellation',
   'devices',
   'returns',
-  'beatUnit',
   'key',
   'loopRange',
 ] as const satisfies readonly (keyof MusicSong)[]
@@ -422,10 +417,6 @@ function readSong(text: string) {
   if (!Array.isArray(song.bypassedApps) || !same(known(song.bypassedApps), song.bypassedApps))
     throw TypeError('Invalid list of switched-off apps.')
   sequence.clock(song.tempo, song.length)
-  if (song.beatUnit !== undefined) {
-    sequence.setSignature((song.length * song.beatUnit) / 16, song.beatUnit)
-    if (sequence.chosenBeat !== song.beatUnit) throw TypeError('Expected another beat than the bar implies.')
-  }
   if (song.key !== undefined) {
     sequence.setKey(song.key)
     if (!same(sequence.key, song.key)) throw TypeError('Unexpected fields in the key.')
@@ -540,7 +531,6 @@ function summary(
   return {
     tempo: sequence.tempo,
     length: sequence.length,
-    ...(sequence.chosenBeat ? { signature: sequence.signature } : {}),
     loop,
     concertA,
     receiver,
@@ -620,7 +610,6 @@ export class MusicDocuments extends EventTarget {
       ...(Object.keys(constellation).length ? { constellation } : {}),
       ...(Object.keys(stripFeeds).length ? { stripFeeds } : {}),
       ...(Object.keys(returns).length ? { returns } : {}),
-      ...(sequence.chosenBeat ? { beatUnit: sequence.chosenBeat } : {}),
       ...(sequence.key ? { key: sequence.key } : {}),
       ...(this.transport.chosenRange ? { loopRange: this.transport.chosenRange } : {}),
       ...this.written.score,
@@ -663,7 +652,6 @@ export class MusicDocuments extends EventTarget {
       !same(current.routing, song.routing) ||
       current.tempo !== song.tempo ||
       current.length !== song.length ||
-      current.beatUnit !== song.beatUnit ||
       !same(current.mixer?.midiNames, song.mixer?.midiNames)
     const settings = !same(current.settings, song.settings)
     const swing = current.settings.audioSwing !== song.settings.audioSwing

@@ -216,7 +216,7 @@ test('a chosen range comes back when the cycle grows again', async t => {
   near(transport.position, 4 + ((16.5 - 8.5 - 5.5) % 2), 1e-6)
   assert.equal(transport.playing, true)
   // Whole bars stay whole bars when the bar gets another length.
-  s.setSignature(3, 4)
+  s.clock(120, 12)
   assert.deepEqual(transport.loopRange, { start: 24, length: 12 })
 })
 
@@ -344,7 +344,7 @@ for (const change of ['tempo', 'bar length', 'number of bars', 'tempo, twice'])
     await transport.play()
     run(transport.start + 4.02)
     near(transport.elapsed, 4.02, 1e-3)
-    if (change === 'bar length') s.setSignature(6, 4)
+    if (change === 'bar length') s.clock(120, 24)
     else if (change === 'number of bars') s.setNotes(2, { length: 64, notes: [] })
     else s.clock(240)
     history.look()

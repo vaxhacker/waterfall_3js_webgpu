@@ -591,8 +591,8 @@ export async function musicInstruments(page, mobile) {
   assert.equal(await readRoute(),'false')
   await attack.click()
   assert.equal(await readRoute(),'true')
-  // The key only connects. A window over the panel would hide the dial.
-  assert.equal(await page.evaluate(() => window.waterfallMusic.launcher.isOpen('lfo')), false)
+  // Connecting keeps the device in front. LFO Studio would hide it.
+  assert.equal(await page.locator('#desktop-lfo').count(),0)
   // An active socket opens its amount editor. Only Disconnect removes it.
   await attack.click()
   await page.getByRole('button',{name:'Disconnect',exact:true}).click()

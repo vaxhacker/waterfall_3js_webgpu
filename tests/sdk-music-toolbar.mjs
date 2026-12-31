@@ -165,17 +165,11 @@ async function handChecks(page,toolbar,drawer) {
   },before)
 }
 
-/** The place, the signature and the loop with a real mouse and keyboard. The song is left as it was found. */
-async function songChecks(page,toolbar,field,drawer) {
+/** The place and the loop with a real mouse and keyboard. The song is left as it was found. */
+async function songChecks(page,toolbar,drawer) {
   const read = fn => page.evaluate('(' + fn + ')(window.waterfallMusic)')
-  const position = toolbar.getByRole('spinbutton',{name:'Position',exact:true})
   const mark = edge => toolbar.getByRole('slider',{name:'Loop '+edge,exact:true})
   const button = name => toolbar.getByRole('button',{name,exact:true})
-  // The shared drop-down: open it, pick a row, and the bar shows it.
-  const pick = async (name,row) => {
-    await toolbar.getByRole('combobox',{name,exact:true}).click()
-    await toolbar.getByRole('option',{name:row,exact:true}).click()
-  }
   const drag = async (from,x,y) => {
     await page.mouse.move(from.x,from.y)
     await page.mouse.down()
@@ -188,26 +182,12 @@ async function songChecks(page,toolbar,field,drawer) {
     m.sequence.clock(120,16)
     m.transport.seek(0)
   })
-  // Drag the beat, the second of the three numbers: 16 px down are two beats.
-  await position.fill('1.4.1')
-  await position.press('Enter')
-  await page.evaluate(()=>document.activeElement?.blur?.())
-  const groups = await toolbar.locator('place-field .group').evaluateAll(all => all.map(el => {
-    const r = el.getBoundingClientRect()
-    return {x:r.x+r.width/2,y:r.y+r.height/2}
-  }))
-  assert.equal(groups.length,3)
-  await drag(groups[1],0,16)
-  assert.equal(await read(m => m.transport.place),4)
-  // A click takes one number. Typing replaces it, and arrow keys change it.
-  await page.mouse.click(groups[1].x,groups[1].y)
+  // The position is a readout. A drag, a click and typing on it move nothing.
+  await read(m => m.transport.cue(13))
+  const shown = toolbar.locator('slide-digits.place'), digits = await shown.boundingBox()
+  await drag({x:digits.x+digits.width/2,y:digits.y+digits.height/2},0,16)
   await page.keyboard.type('3')
-  await page.keyboard.press('Enter')
-  assert.equal(await position.inputValue(),'1.3.1')
-  await page.keyboard.press('ArrowUp')
-  await page.keyboard.press('ArrowRight')
-  await page.keyboard.press('ArrowUp')
-  assert.equal(await read(m => m.transport.place),13)
+  assert.deepEqual([await read(m => m.transport.place),await shown.evaluate(el=>el.value)],[13,'1.4.2'])
   // Shift+Space goes on from where playback last stopped, wherever the cursor is.
   await read(m => { m.transport.stopPoint = 4 })
   await page.keyboard.press('Shift+Space')
@@ -216,15 +196,9 @@ async function songChecks(page,toolbar,field,drawer) {
   await page.keyboard.press('Shift+Space')
   await page.waitForFunction(()=>!window.waterfallMusic.transport.playing)
 
-  // The lower number offers what fits, and counts without changing the bar.
-  const beats = await field('Beats in a bar')
-  await beats.fill('6')
-  await beats.press('Enter')
-  await pick('Beat length','8')
-  assert.equal(await read(m => m.sequence.length),12)
-  await position.fill('1.6.2')
-  await position.press('Enter')
-  assert.equal(await read(m => m.transport.place),11)
+  // Three quarters in a bar, as a script or another song sets them.
+  await read(m => { m.sequence.clock(120,12); m.transport.cue(11) })
+  assert.equal(await shown.evaluate(el=>el.value),'1.3.4')
 
   // Two marks, the line between them, and back to the whole song.
   const middle = async locator => {
@@ -238,8 +212,7 @@ async function songChecks(page,toolbar,field,drawer) {
   await drag(await middle(toolbar.locator('song-slider .line')),-one/6,0)
   assert.deepEqual(await read(m => ({...m.transport.loopRange})),{start:2,length:6})
   await mark('end').press('ArrowRight')
-  assert.deepEqual(await read(m => { const { beatUnit, loopRange } = JSON.parse(m.documents.save()); return { beatUnit, loopRange } }),
-    {beatUnit:8,loopRange:{start:2,length:7}})
+  assert.deepEqual(await read(m => JSON.parse(m.documents.save()).loopRange),{start:2,length:7})
   const start = await middle(mark('start'))
   await page.mouse.dblclick(start.x,start.y)
   assert.equal(await read(m => m.transport.chosenRange),undefined)
@@ -253,7 +226,6 @@ async function songChecks(page,toolbar,field,drawer) {
   await toolbar.locator('orb-bar .panel').waitFor({state:'hidden'})
   assert.deepEqual(await windows(),open)
   await read(m => {
-    m.sequence.setSignature(4,4)
     m.sequence.clock(120,16)
     m.transport.seek(0)
   })
@@ -368,7 +340,7 @@ export async function toolbarChecks(page) {
   // Half a second at 120 beats a minute is one beat.
   assert.equal(await toolbar.locator('song-slider').evaluate(el=>el.position),1)
   assert.equal(await toolbar.getByRole('slider',{name:'Song position'}).getAttribute('aria-valuetext'),'Bar 1, beat 2')
-  for (const [part,shown] of [['place-field.place slide-digits','1.2.1'],['slide-digits.time','0:00.5']])
+  for (const [part,shown] of [['slide-digits.place','1.2.1'],['slide-digits.time','0:00.5']])
     assert.equal(await toolbar.locator(part).evaluate(el=>el.value),shown)
   assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.position),0.5)
   await button(toolbar,'Play mix').click()
@@ -378,7 +350,7 @@ export async function toolbarChecks(page) {
   await button(toolbar,'Play mix').waitFor()
   assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.position),0)
   assert.equal(await panel.evaluate(view=>view.running),false)
-  await songChecks(page,toolbar,field,drawer)
+  await songChecks(page,toolbar,drawer)
 
   if (viewport) {
     try {
@@ -393,9 +365,9 @@ export async function toolbarChecks(page) {
         t.seek(12.7)
         return {audioLevel,audioRoot,audioSwing,tuning}
       })
-      assert.equal(await toolbar.locator('place-field').evaluate(el=>el.shadowRoot.querySelector('slide-digits').value),'16.4.3')
-      // Swing and the beat with export are out in the open wherever they fit. Tuning is in the panel at any width.
-      for (const [width,open,swing,beat,tuning] of [
+      assert.equal(await toolbar.locator('slide-digits.place').evaluate(el=>el.value),'16.4.3')
+      // Swing and export are out in the open wherever they fit. Tuning is in the panel at any width.
+      for (const [width,open,swing,output,tuning] of [
         [1440,false,true,true,false],[1440,true,true,true,true],[1260,false,true,true,false],
         [1200,false,true,true,false],[1199,false,true,false,false],[1024,false,true,false,false],[1024,true,true,true,true],[940,false,true,false,false],
         [939,false,false,false,false],[768,false,false,false,false],[768,true,true,true,true],[720,false,false,false,false],[719,false,false,false,false],[500,false,false,false,false],
@@ -408,12 +380,12 @@ export async function toolbarChecks(page) {
         await drawer(open)
         if (open) assert.deepEqual(await button(toolbar,'Play mix').boundingBox(),play,'Play stays put beside the panel at ' + width)
         assert.deepEqual([await value('Swing').isVisible(),await value('Root Hz').isVisible(),await value('Concert A').isVisible(),
-          await button(toolbar,'Export WAV').isVisible(),await value('Beats in a bar').isVisible()],
-          [swing,tuning,tuning,beat,beat],'Panel ' + open + ' at ' + width)
+          await button(toolbar,'Export WAV').isVisible()],
+          [swing,tuning,tuning,output],'Panel ' + open + ' at ' + width)
         // Everything else is always in reach.
         for (const name of ['Play mix','Stop mix','Rewind','Loop']) assert.ok(await button(toolbar,name).isVisible(),name)
         for (const name of ['Main volume','Song position','Loop start','Loop end']) assert.ok(await toolbar.getByRole('slider',{name,exact:true}).isVisible(),name)
-        assert.ok(await value('BPM').isVisible() && await value('Position').isVisible())
+        assert.ok(await value('BPM').isVisible() && await toolbar.locator('slide-digits.place').isVisible())
         assert.equal((await toolbar.boundingBox()).height,width < 720 ? 140 : 108,'Height of the bar at ' + width)
         const dimensions = await toolbar.evaluate(async element => {
           await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
@@ -473,7 +445,7 @@ export async function toolbarChecks(page) {
         return {
           picture: glass.shadowRoot.querySelector('canvas').getClientRects().length,
           lines: getComputedStyle(inside('song-slider','.tick.bar')).backgroundColor===text,
-          dots: getComputedStyle(inside('place-field','slide-digits').shadowRoot.querySelector('.dot')).backgroundColor===text,
+          dots: getComputedStyle(inside('slide-digits.place','.dot')).backgroundColor===text,
         }
       })
       await page.emulateMedia({forcedColors:null})

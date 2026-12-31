@@ -65,7 +65,7 @@ export class ProgramBar extends LitElement {
   /** The owner knows what comes next. The keys stay for a list of one, and
    * report `step-program` with -1 or 1 in place of `choose`. */
   declare relative?: boolean
-  /** Shows the whole list at once, with its groups and their size. */
+  /** Shows the whole list at once, with its groups. */
   declare spread?: boolean
   /** The preset that Tab reaches when they are spread out. */
   declare private stop: string | undefined
@@ -128,9 +128,9 @@ export class ProgramBar extends LitElement {
       part=${id === value ? 'choice chosen' : 'choice'} value=${id} aria-pressed=${id === value} tabindex=${id === stop ? 0 : -1} ?data-found=${found}
       @click=${() => { this.stop = id; emit(this, 'choose', id) }}><span>${name}</span>${mark
         ? html`<i role="img" aria-label=${mark.label} title=${mark.label}>${mark.icon}</i>` : nothing}</button>`
-    return html`<h4>${label} · ${options.length}</h4>${Array.from(groups, ([group, list]) => html`
+    return html`<h4>${label}</h4>${Array.from(groups, ([group, list]) => html`
       <div class="choices" role="group" aria-label=${group ? `${group} ${label.toLowerCase()}` : label} @keydown=${inputDispatcher.focused(this.along)}>
-        ${groups.size > 1 ? html`<h5>${group} · ${list.length}</h5>` : nothing}${list.map(key)}</div>`)}`
+        ${groups.size > 1 ? html`<h5>${group}</h5>` : nothing}${list.map(key)}</div>`)}`
   }
 
   private naming(request: NameRequest) {

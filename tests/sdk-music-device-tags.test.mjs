@@ -194,7 +194,7 @@ test('one voice is tagged lead, and what plays a chord is tagged keys', () => {
 
 // ── The catalog that the picker shows ────────────────────────────────────
 
-const shelf = { favorites: new Set(), recent: [] }
+const shelf = { favorites: new Set() }
 const find = query => findDevices(indexDevices(catalog()), { query, tags: new Set(), place: 'all' }, shelf).rows
 
 test('every entry of the real catalog has its folder, tags and help, in picker order', () => {

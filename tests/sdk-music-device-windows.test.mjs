@@ -455,6 +455,38 @@ test('all four returns have a chain, and its windows close with the return', asy
   assert.deepEqual(errors, [])
 })
 
+test('the window of a device has one ×, and its chain still takes it off', async t => {
+  const { project, windows, api, desktop, deep, guests, settle, errors } = await desk(t)
+  const uid = api.addDevice(project, 1, 'strip:EQ')
+  await desktop.open('midi')
+  void windows.open(1, uid)
+  await settle()
+  const [mixer] = deep('midi-channel-mixer')
+  const keys = (root, start) => deep('button', root).filter(b => b.getAttribute('aria-label')?.startsWith(start + ' Equalizer')).length
+  assert.deepEqual([keys(guests()[0], 'Close'), keys(guests()[0], 'Remove'), keys(mixer, 'Remove')], [1, 0, 1])
+  assert.deepEqual(errors, [])
+})
+
+test('the Apps menu has search and its groups, and nothing to sort or filter them', async t => {
+  const { deep, settle, window, errors } = await desk(t)
+  const [menu] = deep('instrument-menu')
+  // jsdom scrolls nothing.
+  window.HTMLElement.prototype.scrollTo = () => {}
+  // Another build of this menu may have left its order in this browser.
+  window.localStorage.setItem('waterfallsim.app-order.v1', 'A–Z')
+  menu.order = 'A–Z'
+  menu.expanded = true
+  menu.filter('')
+  await settle()
+  assert.equal(deep('choice-keys', menu).length + deep('.saved', menu).length + deep('.favorite', menu).length, 0)
+  assert.ok(deep('h3', menu).length > 1, 'the groups keep their names')
+  assert.equal(deep('input[type=search]', menu).length, 1)
+  // Close it again, so that nothing draws after the page is gone.
+  menu.expanded = false
+  await settle()
+  assert.deepEqual(errors, [])
+})
+
 test('undo opens nothing when the strip of the effect is gone', async t => {
   const { project, windows, api, desktop, deep, click, settle, uids, errors } = await desk(t)
   const strip = project.addAudioTrack()
@@ -916,6 +948,15 @@ async function rolling(t, notes, length = 16) {
   return { ...all, grid, at, send, key, drag, roll, own: () => !!sequence.routing(1).take }
 }
 const four = (at, note, velocity = 100) => ({ at, length: 4, note, velocity })
+
+test('dragging the eraser over the piano keys leaves the first beat alone', async t => {
+  const { at, drag, roll } = await rolling(t, [four(0, 60), four(8, 60)])
+  // Pointer capture still delivers movement over the keys to the note grid.
+  await drag(at(9, 60), { ...at(0, 60), clientX: 24 }, { button: 2 })
+  assert.deepEqual(roll(), [[0, 60, 4, 100]])
+  await drag(at(6, 60), at(2, 60), { button: 2 })
+  assert.deepEqual(roll(), [], 'moving over a note in the grid still erases it')
+})
 
 test('a click after a delete, or on another track, deletes nothing', async t => {
   const { at, key, drag, roll, sequence, settle } = await rolling(t, [four(0, 60), four(8, 60)])

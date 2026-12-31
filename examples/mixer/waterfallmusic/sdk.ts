@@ -8,7 +8,6 @@ export * from '@waterfallmusic/sdk/ui'
 export * from '@waterfallmusic/sdk/monitor'
 export * from '@waterfallmusic/sdk/time-signature'
 export * from '@waterfallmusic/sdk/loop-clock'
-export * from '@waterfallmusic/sdk/place-field'
 export * from '@waterfallmusic/sdk/editors'
 export type {
   Device,

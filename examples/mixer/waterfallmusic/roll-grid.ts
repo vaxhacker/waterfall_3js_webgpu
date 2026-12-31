@@ -440,10 +440,13 @@ export class RollGrid extends LitElement {
     if (!d || (!d.moved && gap(d.from, p) < (e.pointerType === 'mouse' ? 3 : 7))) return
     d.moved = true
     if (d.hold === 'erase') {
+      // Capture follows the pointer past the grid. Snapping those positions
+      // to a beat or pitch can erase a note the pointer never touched.
+      if (p.x < 0 || p.x >= this.w || p.y < 0 || p.y >= this.h) return
       const { at, note } = this.place(p)
       const { notes, length } = this.draft!
       const over = notes.findIndex(n => n.note === note && at >= n.at && at < n.at + n.length)
-      if (over >= 0 && p.y < this.h) this.draft = { ...remove(notes, new Set([over])), length }
+      if (over >= 0) this.draft = { ...remove(notes, new Set([over])), length }
       this.requestUpdate()
     } else if (d.hold === 'scroll') {
       this.look(before, { x: d.from.y < 0 ? p.x : before.x, y: d.from.x < 0 ? p.y : before.y }, 1, 1)

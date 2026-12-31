@@ -183,7 +183,7 @@ for (const change of ['Loop off', 'Loop on', 'bar length', 'tempo']) {
     run(transport.start + (change === 'Loop off' ? 1.08 : change === 'bar length' ? 5.85 : 0.7))
     const at = ctx.currentTime
     const position = transport.position
-    if (change === 'bar length') s.setSignature(3, 4)
+    if (change === 'bar length') s.clock(120, 12)
     else if (change === 'tempo') s.clock(180)
     else transport.loop = change === 'Loop on'
     await settle()

@@ -14,6 +14,8 @@ import { DeviceOwners } from '@waterfallmusic/sdk/owners'
 import { constellationOn, detachConstellation, detachStudio, detachPlaced } from '@waterfallmusic/sdk/detach'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { MidiSampler } from '@waterfallmusic/sdk/sampler'
+import { musicOutput, openPreview } from '@waterfallmusic/sdk/output'
+import { openOutput } from '@waterfallsim/studio/scene/audio-output'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
 import {
   initialPattern,
@@ -1115,6 +1117,7 @@ export class MusicProject extends EventTarget {
     undefined,
     {
       haptics: false,
+      output: () => musicOutput.value,
     },
   )
   readonly chain: Sidechain = new Sidechain(
@@ -1149,9 +1152,13 @@ export class MusicProject extends EventTarget {
     this.releaseHolds(this.missingDials)
     this.changed()
   }
-  /** Two prints to listen to. They never play in the song. The deck belongs to
+  /** Two takes to listen to. They never play in the song. The deck belongs to
    * this project alone and takes no audio from outside. */
-  readonly clips = createClipDeck({ allowFileImport: false })
+  readonly clips = createClipDeck({
+    allowFileImport: false,
+    open: () => openPreview({ sampleRate: 48000 }),
+    resume: openOutput,
+  })
   constructor() {
     super()
     this.audio.patchSources = this.instruments.patch
