@@ -408,3 +408,44 @@ test('Undo past Open starts the other song with its first round', async t => {
   near(transport.elapsed, 0.02, 1e-3)
   assert.deepEqual(attacks(0.3), { clicks: [], sent: [] })
 })
+
+// An edit takes a few milliseconds to cross from the old sound to the new one. An
+// attack in there would sound in part from both, while MIDI sends one of them.
+for (const place of ['between two sixteenths', 'delayed', 'with swing', 'in a strum'])
+  for (const change of ['another velocity', 'erase and add'])
+    test(`an edit close to a note ${place} gives sound and MIDI the same attack: ${change}`, async t => {
+      const { s, song, transport, run, struck, clicks } = desk(t)
+      s.clock(120, 16)
+      if (place === 'with swing') song.tune({ audioSwing: 40 })
+      // Sixteenths, 125 ms each. The notes of the strum are 10 ms apart.
+      const strum = [0, 0.08, 0.16, 0.24]
+      const write = velocity => {
+        if (place === 'delayed') return s.setStep(1, 5, { note: 60, velocity, gate: 20, delayMs: 62 })
+        const on = place === 'with swing' ? [5] : place === 'in a strum' ? strum.map(at => 4.5 + at) : [4.5]
+        const notes = velocity ? on.map((at, i) => ({ at, length: 0.5, note: 60 + i, velocity })) : []
+        s.setNotes(1, { length: 16, notes })
+      }
+      // Another velocity in every round, so that each attack tells when it was written.
+      const velocity = round => (change === 'erase and add' && round % 2 ? 0 : 40 + round)
+      write(velocity(0))
+      await transport.play()
+      const { start } = transport
+      const rounds = 24
+      const first = place === 'with swing' ? s.stepTime(5) : 0.5625
+      for (let round = 1; round < rounds; round++) {
+        // From 50 ms before the attack to the attack itself.
+        run(start + round * 2 + first - 0.052 + round * 0.00217)
+        write(velocity(round))
+      }
+      run(start + rounds * 2)
+      // A note can be added too late for its attack. MIDI then sends it at the handover, and it is held from there.
+      const due = clicks(rounds * 2)
+      const sent = struck().filter(([at]) => at < rounds * 2)
+      const late = sent.filter(([at]) => !due.some(([click]) => Math.abs(click - at) < 2.5 / rate))
+      for (const [at] of late) assert.equal(velocity(Math.floor(at / 2) - 1), 0, 'Nothing else comes late')
+      agree(due, sent.filter(hit => !late.includes(hit)))
+      for (const [at, level] of due) {
+        const round = Math.floor(at / 2)
+        assert.ok([velocity(round), velocity(round - 1)].includes(Math.round(level)), `${level} in round ${round}`)
+      }
+    })
