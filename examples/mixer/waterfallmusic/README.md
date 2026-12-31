@@ -160,6 +160,10 @@ Press **Pre** or **Post** on a return to choose where all sends to it start. **P
 
 Solo on a return silences the direct sound of every track and keeps their sends. Solo on a track leaves the returns audible. A return with no active effect stays silent to avoid adding a dry copy. Enable Echo, Reverb or an insert that changes the signal before auditioning a send. **Sends Only** removes the direct path but leaves the send levels and tap points intact.
 
+If A plays through a track that sends to B, you can solo both returns. B still hears the track's own sound through a separate copy of its inserts. The track's meters and direct output follow A. When both signals share the strip normally, its sends take the same processed sum as its meters.
+
+A return has already waited for the mix. A flat strip adds no delay to it. Lookahead on a receiving strip adds only that device's latency to the return. Sending the sum through another return adds that return's wait in series.
+
 ### Print a pattern
 
 Expand **Print audio** in **Audio Mixer**. Set **Audio From** to **Main** for the mastered mix including returns. For a single strip, **Pre FX** reads the input, **Post FX** includes inserts before pan and **Post Mixer** includes pan, Dry and mute. A strip print leaves out separate return outputs.
@@ -348,6 +352,8 @@ Choose the smallest part your application needs.
 - [Processors](PROCESSORS.md) shows how to import `@waterfallmusic/sdk/processors` without a DOM. Generate notes, process samples or validate a Constellation rack. To build a live graph with `createRack`, supply Web Audio nodes.
 - [Elements](ELEMENTS.md) shows how to render `devicePanel` from `@waterfallmusic/sdk/elements` in a shadow root with `deviceStyles`. Keep the rack in your host and render again with the snapshot from the change callback. Your host supplies the clock and audio.
 - Use `@waterfallmusic/sdk/host` for the desktop, mixer, transport and song editor. Mount it in a container with a defined size.
+
+For a standalone Music bundle, alias `@waterfallsim/studio/ui/instrument-studios` to `@waterfallmusic/sdk/studio-editors`. Hosts that also open Studio windows should keep Studio's full registration.
 
 ```ts
 import { mountWaterfallMusic } from "@waterfallmusic/sdk/host";

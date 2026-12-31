@@ -48,6 +48,12 @@ export const alignmentFade = .008
 // the converter must also wait for the end of that internal fade.
 export const alignmentFill = (stageSeconds: number) => Math.max(.012, stageSeconds + alignmentFade)
 
+/** Seconds spent in this channel's devices, before compensating for its peers. */
+export function channelSeconds(s: TimingState, id: ChannelId, rate: number, worklets: boolean, key = deviceKeys(id)) {
+  return rackSeconds(s, key, effectOrder(s, id), rate, worklets) +
+    (worklets ? avenueSeconds(s.avenue?.[id]?.patch, rate) : 0)
+}
+
 export function mixTiming(
   s: TimingState, floor = immediate, rate = 48000, worklets = true,
   /** Strips that a host uses as further parallel returns. */
@@ -55,10 +61,8 @@ export function mixTiming(
 ): MixTiming {
   let { sources, returns } = floor
   for (const { id, key, aux } of stages) {
-    const order = effectOrder(s, id)
     // Serial delays add. Parallel strips all wait for the longest.
-    const wait = rackSeconds(s, key, order, rate, worklets) +
-      (worklets ? avenueSeconds(s.avenue?.[id]?.patch, rate) : 0)
+    const wait = channelSeconds(s, id, rate, worklets, key)
     if (aux || parallel[id]) returns = Math.max(returns, wait)
     else sources = Math.max(sources, wait)
   }

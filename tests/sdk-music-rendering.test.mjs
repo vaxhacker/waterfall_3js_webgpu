@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
@@ -16,6 +17,41 @@ test('a non-finite sample cannot pass the song compatibility comparison', () => 
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+test('the two 1.28 imports share the packed takes and decode only a requested pad', async () => {
+  const { outputFiles: [host] } = await build({
+    stdin: {
+      resolveDir: resolve('examples/mixer'),
+      contents: [
+        "export { pcm, rackTakes } from '@waterfallmusic/sdk/devices/recordings'",
+        "export { recording } from '@waterfallmusic/sdk/devices/tape'",
+        "export { reelNames } from '@waterfallmusic/sdk/constellation/legowelt'",
+      ].join('\n'),
+    },
+    // Count decodes in this consumer only, leaving other hosts untouched.
+    banner: { js: 'export let reads = 0; const atob = text => { reads++; return globalThis.atob(text) }' },
+    bundle: true, write: false, platform: 'node', format: 'esm',
+  })
+  const api = await import('data:text/javascript;base64,' + Buffer.from(host.contents).toString('base64'))
+  assert.deepEqual(api.reelNames, [])
+  assert.ok(Array.isArray(api.pcm))
+  assert.equal(api.pcm.length, 16)
+  assert.equal(api.reads, 0)
+  const first = api.pcm[0]
+  assert.equal(api.reads, 1)
+  assert.equal(api.recording(1).left.length * 2, Buffer.from(first, 'base64').length)
+  assert.equal(api.pcm[0], first)
+  assert.equal(api.reads, 1, 'both APIs share the decoded pad')
+  const code = host.text
+  assert.equal(code.includes(first), false, 'no second bank of PCM strings')
+  for (const take of api.rackTakes) assert.equal(code.split(take).length, 2)
+  // Digest of JSON.stringify(pcm) from the 1.28.0 SDK, including pad order.
+  assert.equal(createHash('sha256').update(JSON.stringify(api.pcm)).digest('hex'),
+    '5376020931d412e6953669b147bcf75955667b086a0b9afcf8bcdf770f76ec46')
+  assert.equal(api.reads, 16)
+  api.pcm[0] = 'edited'
+  assert.equal(api.pcm[0], 'edited')
+})
+
 const { outputFiles } = await build({
   stdin: {
     resolveDir: resolve('examples/mixer'),

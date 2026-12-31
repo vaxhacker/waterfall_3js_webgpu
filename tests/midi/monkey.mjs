@@ -3,7 +3,7 @@ import { isDeepStrictEqual as equal } from 'node:util'
 import { brotliDecompressSync } from 'node:zlib'
 import {
   MusicDocuments, MusicProject, MusicTransport, addable, addTo, canBypass, canRemove, constellation, devicesOn, exportPlan,
-  forgetPrograms, instruments, isSource, laneOf, mixKey, mixerBuses, programSource, stepProgram,
+  forgetPrograms, HistoryTree, instruments, isSource, laneOf, mixKey, mixerBuses, mixerGraph, programSource, signalPaths, stepProgram,
 } from './workstation.mjs'
 
 const buses = mixerBuses.map(b => b.id)
@@ -191,10 +191,13 @@ function choose(state, roll) {
     action.push(
       () => ['removeReturn', id],
       () => ['sendMode', id, pick(['pre', 'post'])],
+      () => ['soloReturn', id, roll(2)],
+      () => ['lookahead', channel, roll(3)],
       () => ['add', channel, pick(addable(channel)).key],
     )
     if (!sends[id]) action.push(() => ['rename', channel, pick(names)])
     if (bus) action.push(
+      () => ['returnTo', id, pick([bus, bus, 'main', 'sends'])],
       () => ['sendLevel', bus, id, pick([6, 0, -60, -roll(60)])],
       () => ['sendLevel', bus, id, -roll(60)],
     )
@@ -252,6 +255,7 @@ function choose(state, roll) {
   if (bus) {
     action.push(
       () => ['add', bus, pick(inserts).key],
+      () => ['lookahead', bus, roll(3)],
       () => ['mix', bus, pick(['Mute', 'Solo']), roll(2)],
       () => roll(2) ? ['mix', bus, 'Pan', roll(201) - 100] : ['mix', bus, 'Dry', roll(67) - 60],
     )
@@ -329,6 +333,13 @@ function edit(state, [op, at, key, value, ...rest]) {
     case 'return': return p.addReturn()
     case 'sendLevel': return p.setSend(at, key, value)
     case 'sendMode': return p.setReturnMode(at, key)
+    case 'returnTo': return p.routeReturn(at, key)
+    case 'soloReturn': return p.tune({ [sends[at] ? 'audio' + sends[at] + 'Solo' : mixKey(p.returnChannel(at), 'Solo')]: key })
+    case 'lookahead': {
+      if (!devicesOn(p, at).some(d => d.entry.key === 'strip:Glue')) addTo(p, at, 'strip:Glue')
+      const glue = 'audioFx' + at + 'Glue'
+      return p.tune({ [glue + 'Mix']: 100, [glue + 'Bypass']: 0, [glue + 'Lookahead']: key })
+    }
     // What an export would play. It must not touch the song.
     case 'export': return exportPlan(p, at)
     case 'removeReturn':
@@ -489,6 +500,11 @@ function cycle(p) {
   }
   for (const [bus, to] of Object.entries(p.submix)) link(bus, to)
   for (const [to, feed] of Object.entries(p.stripFeeds)) link(feed.bus, to)
+  for (const id of p.returns) {
+    const to = p.returnOutput(id)
+    if (buses.includes(to)) link(id, to)
+    for (const bus of p.tracks.audio) if (p.sendLevel(bus, id) > -60) link(bus, id)
+  }
   const visiting = new Set(), done = new Set()
   function visit(node) {
     if (done.has(node)) return false
@@ -579,7 +595,7 @@ function probe(docs, saved, [at, uid]) {
 }
 
 /** An export plays the song as it is, with every track open. */
-function samePlan(p, { song, paths, closed, returns }, only) {
+function samePlan(p, { song, paths, closed, returns, routing }, only) {
   const now = p.describe()
   for (const key of ['audioTo', 'clipOutputs', 'legacySources', 'submix', 'sendModes', 'returns', 'constellation', 'devices'])
     if (!equal(song[key], now[key])) throw Error('Export has another ' + key + difference(now[key], song[key]))
@@ -587,9 +603,14 @@ function samePlan(p, { song, paths, closed, returns }, only) {
   if (!equal(song.settings, now.settings)) throw Error('Export has other settings' + difference(now.settings, song.settings))
   for (const n of p.tracks.midi)
     if (!equal(song.sequence.tracks[n - 1], now.sequence.tracks[n - 1])) throw Error('Export has other notes on ' + n)
-  if (!only) return
+  if (!only) {
+    if (p.audio.routing && !equal(p.audio.routing, routing)) throw Error('Export patches a different mixer')
+    return
+  }
   // One strip alone: no other way to Main is open, and it keeps its own.
   if (paths[only] !== now.submix[only]) throw Error('Export closed ' + only)
+  // An otherwise unrelated track can still feed a return playing through this strip.
+  const outside = p.returns.filter(id => !p.reaches(p.returnChannel(id), only, {}))
   for (const bus of buses) {
     const heard = !paths[bus] || paths[bus] === 'main'
     const joined = (from, to) => {
@@ -600,11 +621,11 @@ function samePlan(p, { song, paths, closed, returns }, only) {
       }
       return false
     }
-    if (joined(bus, only) || joined(only, bus) || lent(p).includes(bus)) continue
-    // A send to a return that is not on the desk goes nowhere.
-    const open = p.returns.includes('A') && closed[mixKey(bus, 'TapeA')] !== -60
-    if (heard || open || Object.values(returns).some(lane => lane?.sends[bus] !== undefined))
-      throw Error('Export lets ' + bus + ' through beside ' + only)
+    if (joined(bus, only) || p.reaches(only, bus, {}) || lent(p).includes(bus)) continue
+    const open = outside.some(id => sends[id]
+      ? closed[mixKey(bus, sends[id])] !== -60
+      : returns[id]?.sends[bus] !== undefined)
+    if (heard || open) throw Error('Export lets ' + bus + ' through beside ' + only)
   }
 }
 
@@ -672,7 +693,7 @@ function check(state, action, roll, replay) {
   if (last && last.undo === op) identical(last.saved, now, 'Undo changed')
   const undo = op === 'remove' ? 'undoDevice' : ['removeTrack', 'removeReturn'].includes(op) ? 'undoTrack'
     : saved === now ? undefined
-      : ['audioTo', 'clip'].includes(op) ? 'undoInput' : ['strip', 'listen'].includes(op) ? 'undoStrip' : undefined
+      : ['audioTo', 'clip'].includes(op) ? 'undoInput' : ['strip', 'listen', 'returnTo'].includes(op) ? 'undoStrip' : undefined
   state.previousRemoval = !error && undo ? { saved, undo } : undefined
   const taken = [...slots(p), ...p.returns, ...lent(p)]
   state.removed = state.removed.filter(place => !taken.includes(place))
@@ -704,7 +725,9 @@ function possible({ p, docs, removed, undo, rows }, [op, at, key, value]) {
   if (op === 'undoStrip') return p.canUndoSubmix
   if (op === 'clip') return !p.instruments.legacy && (value === 'off' || p.tracks.audio.includes(value))
   if (op === 'open') return true
-  if (op === 'removeReturn' || op === 'sendMode') return p.returns.includes(at)
+  if (op === 'returnTo') return p.returns.includes(at) && (p.tracks.audio.includes(key) || ['main', 'sends'].includes(key))
+  if (['removeReturn', 'sendMode', 'soloReturn'].includes(op)) return p.returns.includes(at)
+  if (op === 'lookahead') return places(p).includes(at)
   const tracks = slots(p)
   const chain = ['add', 'remove', 'move', 'bypass', 'step', 'save', 'preset'].includes(op)
   const named = op === 'rename' && lent(p).includes(at)
@@ -730,13 +753,125 @@ function possible({ p, docs, removed, undo, rows }, [op, at, key, value]) {
   return true
 }
 
+// Use the same strip graph for the running desk and for a fresh export.
+// Trace signals on both sides of A and B independently of their wet kernels.
+function trace(graph, routes, frame, ids) {
+  const { mixer, tape, a, b, main, ctx } = graph
+  ctx.audioWorklet ??= { async addModule() {} }
+  mixer.submix(...routes)
+  mixer.update(frame)
+  const from = [...ids.map(id => mixer.inputs[id]), tape.a.output, tape.b.output]
+  const to = [main, a, b, ...ids.map(id => mixer.scopeTap(id))]
+  const detach = []
+  for (const id of ids) for (const stage of ['pre', 'post']) {
+    const tap = ctx.createGain()
+    detach.push(mixer.connectTap(id, stage, tap))
+    to.push(tap)
+  }
+  try {
+    return [mixer.timing, graph.seen.at(-1), ...from.map(start => to.map(end => signalPaths(start, end)))]
+  } finally {
+    for (const release of detach) release()
+  }
+}
+
+function compareGraph(live, p) {
+  const bounce = exportPlan(p, undefined, true)
+  samePlan(p, bounce)
+  const copy = mixerGraph()
+  try {
+    const ids = [...p.tracks.audio, ...lent(p)]
+    const running = trace(live, p.audio.routing, p.frame(0, false, true), ids)
+    const rendered = trace(copy, bounce.routing, bounce.frame, ids)
+    if (!equal(running, rendered)) throw Error('Different live and exported paths' + difference(running, rendered))
+  } finally {
+    copy.mixer.close()
+  }
+}
+
+// Song documents have one Swap slot. Use the SDK history tree to keep the
+// earlier branches. The saved bytes are an independent check on each visit.
+function walkHistory(docs, songs, roll) {
+  const tree = new HistoryTree()
+  const cursor = { floor: 0, at: 0, tip: 0 }
+  const expected = [songs[0]]
+  let path = [0]
+  const append = text => {
+    if (text === expected[cursor.at]) return
+    const id = expected.push(text) - 1
+    tree.set(id, { id, parent: cursor.at, value: JSON.parse(text) })
+    cursor.at = cursor.tip = id
+    path.push(id)
+  }
+  function visit(id) {
+    if (id === undefined) throw Error('Missing history step')
+    tree.go(cursor, id)
+    docs.load(id ? JSON.stringify(tree.get(id).value) : songs[0])
+    identical(expected[id], docs.save(), 'History step ' + id)
+  }
+  for (const song of songs) append(song)
+  const branches = path.length > 1 ? [path] : []
+  visit(0)
+  path = [0]
+  const p = docs.project
+  const ids = Array.from({ length: 3 }, () => p.addAudioTrack())
+  const [source, bus, group] = ids
+  p.setSend(source, 'A', -roll(30))
+  p.setSend(bus, 'B', -roll(30))
+  p.routeReturn('A', bus)
+  append(docs.save())
+  const fork = path
+  const live = mixerGraph()
+  try {
+    for (const mode of ['pre', 'post']) {
+      path = [...fork]
+      visit(path.at(-1))
+      const edits = [
+        ['sendMode', 'B', mode],
+        ['lookahead', roll(2) ? source : bus, 1 + roll(2)],
+        ['strip', bus, group],
+        ['listen', bus, source, ['pre', 'post', 'mixer'][roll(3)], 'in', true],
+        ['soloReturn', 'A', 1],
+        ['soloReturn', 'B', 1],
+        ['lookahead', 'TapeB', 1 + roll(2)],
+        ['mix', bus, 'Dry', -1 - roll(29)],
+        ['returnTo', 'A', group],
+      ]
+      for (const action of edits) {
+        edit({ p, rows: [] }, action)
+        append(docs.save())
+        compareGraph(live, p)
+      }
+      branches.push(path)
+    }
+  } finally {
+    live.mixer.close()
+  }
+  // Check the exact order as well as each save. A skipped step or taking
+  // the newest child at a fork must fail even when the songs sound alike.
+  for (const branch of branches) {
+    const tip = branch.at(-1)
+    visit(tip)
+    if (tree.ahead(cursor) !== undefined) throw Error('Redo past the tip of branch ' + tip)
+    for (const step of branch.toReversed().slice(1)) {
+      if (tree.back(cursor) !== step) throw Error('Wrong undo branch at ' + cursor.at)
+      visit(step)
+    }
+    if (tree.back(cursor) !== undefined) throw Error('Undo past the start')
+    for (const step of branch.slice(1)) {
+      if (tree.ahead(cursor) !== step) throw Error('Wrong redo branch at ' + cursor.at)
+      visit(step)
+    }
+  }
+}
+
 function run(seed, count, replay, target) {
   const docs = desk(), mirror = desk()
   const empty = docs.save(), p = docs.project
   otherSong(mirror.project)
   const state = { docs, p, mirror, empty, other: mirror.save(), saved: empty, rows: [], removed: [], loose: new Set(), most: 16 }
   p.addEventListener('tracks', () => { state.undo = undefined })
-  const roll = random(seed), actions = []
+  const roll = random(seed), actions = [], songs = [empty]
   const first = start(seed, roll)
   const storage = new Map()
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
@@ -752,6 +887,13 @@ function run(seed, count, replay, target) {
       if (replay && !possible(state, action)) return { actions }
       actions.push(action)
       check(state, action, roll, replay && (i === count - 1 ? target : false))
+      if (!replay && state.saved !== songs.at(-1)) songs.push(state.saved)
+    }
+    if (!replay) {
+      // The branch walk depends on the original random stream. Shortening
+      // the preceding edits would change the branches being checked.
+      try { walkHistory(mirror, songs, roll) }
+      catch (error) { return { actions, error, walk: true } }
     }
     return { actions }
   } catch (error) {
@@ -782,7 +924,7 @@ function shortest(seed, { actions, error, target }) {
 export function play(seed, count) {
   const result = run(seed, count)
   if (result.error) {
-    const actions = shortest(seed, result)
+    const actions = result.walk ? result.actions : shortest(seed, result)
     throw Error('MUSIC_MONKEY_SEED=' + seed + ' MUSIC_MONKEY_STEPS=' + count + ' · ' + result.error.message + '\n' +
       actions.map(a => JSON.stringify(a)).join('\n'), { cause: result.error })
   }

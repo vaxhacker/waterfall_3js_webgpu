@@ -1,4 +1,4 @@
-import { atAudioTime, delayBank, immediate, mixTiming, type MixTiming } from '@waterfallsim/studio/scene/audio-timing'
+import { atAudioTime, channelSeconds, delayBank, immediate, mixTiming, type MixTiming } from '@waterfallsim/studio/scene/audio-timing'
 import { type audioNodes, peakReader } from '@waterfallsim/sdk/audio/nodes'
 import type { EffectChains } from '@waterfallsim/studio/scene/effect-chains'
 import type { TonePoint } from '@waterfallsim/sdk/audio/eq/bands'
@@ -456,6 +456,7 @@ export function createMixer(
 ) {
   const { ctx, gain, set, pan } = nodes
   const inputs = {} as Record<Bus, GainNode>
+  const joins = {} as Record<Bus, GainNode>
   const taps = { Master: master } as Record<MeterId, AudioNode>
   if (tape) {
     taps.TapeA = tape.a.output
@@ -467,11 +468,7 @@ export function createMixer(
 
   // Align the dry mix to the return inserts with one shared delay.
   const drySum = gain(1)
-  // A soloed return can play through a strip while the rest of the dry mix is
-  // shut. That strip then reaches Main by a gate of its own, beside the shut sum.
-  const mainSum = stripOutputs ? gain(1) : drySum
-  if (stripOutputs) drySum.connect(mainSum)
-  const dryTime = delayBank(mainSum)
+  const dryTime = delayBank(drySum)
   dryTime.output.connect(direct)
   let timing: MixTiming = immediate
   let modes = legacySends
@@ -486,6 +483,17 @@ export function createMixer(
   ) {
     let level: GainNode | undefined
     let wire: AudioNode | undefined
+    let extra: AudioNode | undefined
+    // A strip carrying a solo can still send its own sound to another solo.
+    function also(tap?: Pick<Tap, 'pre' | 'balance'>) {
+      const next = level && (mode() === 'pre' ? tap?.pre : tap?.balance)
+      if (extra === next) return
+      if (level) {
+        extra?.disconnect(level)
+        next?.connect(level)
+      }
+      extra = next
+    }
     const update = (s: MixerSettings, open: boolean, selected: boolean) => {
       const which = mode()
       const db = read(s)
@@ -514,9 +522,10 @@ export function createMixer(
       return active
     }
     return Object.assign(update, {
-      read,
+      read, also,
       wired: () => !!level,
       close() {
+        also()
         if (level) wire?.disconnect(level)
         level?.disconnect()
         level = wire = undefined
@@ -533,6 +542,11 @@ export function createMixer(
     entry.channelCountMode = 'explicit'
     entry.channelCount = 2
     inputs[id] = entry
+    // Returns join behind the local input. Pre FX and the first meter
+    // hear the same sum. A console without strip outputs keeps its wire.
+    const pre = stripOutputs ? gain(1) : entry
+    joins[id] = pre
+    if (stripOutputs) entry.connect(pre)
     const balance = pan(0)
     // Legacy sends branch off after pan and before Dry. At Dry −60 dB and B 0 dB the
     // strip meter sees silence while B still gets the full panned signal. Mute
@@ -541,7 +555,7 @@ export function createMixer(
     // paths. Standalone mixers without strip outputs retain their direct wire.
     const post = stripOutputs ? gain(1) : undefined
     post?.connect(balance)
-    const insert = createInsert(id, entry, post ?? balance, readKey, undefined, tape?.library)
+    const insert = createInsert(id, pre, post ?? balance, readKey, undefined, tape?.library)
     const dry = gain(1)
     balance.connect(dry).connect(drySum)
     taps[id] = dry
@@ -556,6 +570,7 @@ export function createMixer(
       sendTo: (to: Bus) => auxiliary(to, () => returns[to]?.mode, () => returns[to]?.levels[id] ?? -60, inputs[to]),
       id,
       insert,
+      wait: 0, // Seconds assigned to the insert, including its own latency.
       post,
       postReaders: 0,
       preSend: false,
@@ -609,14 +624,15 @@ export function createMixer(
   // Preserve that destination across a submix or a Sends Only round trip.
   function setMainPath(id: Bus, target: AudioNode) {
     const strip = strips.find(row => row.id === id)!
-    if (!paths[id] && strip.main !== target) {
+    if (!paths[id] && !junctions.has(id) && strip.main !== target) {
       strip.output.disconnect(strip.main)
       strip.output.connect(target)
     }
     strip.main = target
   }
-  function destination(to: Submix[Bus], main: AudioNode) {
-    return !to ? main : to === 'sends' ? undefined : inputs[to]
+  function destination(id: Bus, to: Submix[Bus], main: AudioNode) {
+    if (!to) return junctions.get(id)?.main ?? main
+    return to === 'sends' ? undefined : inlet(to, id)
   }
   let feeds: StripFeeds = {}
   const readers = new Map<Bus, () => void>()
@@ -696,7 +712,7 @@ export function createMixer(
   }
   /** Where a return plays. Nothing at all when it has its sends only. */
   const playsInto = (lane?: ReturnSends) =>
-    !lane?.to ? direct : lane.to === 'sends' ? undefined : inputs[lane.to]
+    !lane?.to ? direct : lane.to === 'sends' ? undefined : joins[lane.to]
   function moveReturn(id: ChannelId, from: AudioNode | undefined, to: AudioNode | undefined) {
     const output = isReturn(id) ? (id === 'TapeA' ? tape?.a : tape?.b)?.output : strips.find(strip => strip.id === id)!.output
     if (from === to) return
@@ -713,21 +729,165 @@ export function createMixer(
     }
     return path
   }
-  /** The way to Main for a strip that a soloed return plays through. */
-  const gates = new Map<Bus, GainNode>()
-  function linkGates() {
-    const ends = new Set((Object.keys(returns) as ChannelId[]).flatMap(id => laneToMain(id).slice(-1)).filter(id => !paths[id]))
-    for (const [id, gate] of gates) {
-      if (ends.has(id)) continue
-      strips.find(strip => strip.id === id)!.output.disconnect(gate)
-      gate.disconnect()
-      gates.delete(id)
+  // A return has already waited for both banks. Keep its path to Main
+  // separate from dryTime, including groups and monitored copies downstream.
+  type Strip = typeof strips[number]
+  function branch(input: GainNode, target: GainNode) {
+    const time = delayBank(input)
+    time.output.connect(target)
+    return { input, time }
+  }
+  function junction(strip: Strip) {
+    const { id } = strip
+    const main = gain(1)
+    main.connect(direct)
+    inputs[id].disconnect(joins[id])
+    const local = branch(inputs[id], joins[id])
+    const incoming = new Map<Bus, ReturnType<typeof branch>>()
+    let separate: ReturnType<typeof sendRack> | undefined
+    // Only while a solo needs the same strip in two roles. Run the
+    // excluded inputs through the strip settings for the sends alone.
+    function sendRack() {
+      const input = gain(1), pre = gain(1), balance = pan(0)
+      const early = branch(gain(1), input)
+      inputs[id].connect(early.input)
+      pre.connect(balance)
+      const insert = createInsert(id, input, pre, readKey, undefined, tape?.library)
+      const sources = new Map<GainNode, GainNode>()
+      function listen(source: GainNode, hear: boolean, raw = false) {
+        const previous = sources.get(source)
+        const target = hear ? raw ? early.input : input : undefined
+        if (previous === target) return
+        if (previous) source.disconnect(previous)
+        if (target) {
+          source.connect(target)
+          sources.set(source, target)
+        } else sources.delete(source)
+      }
+      return {
+        pre, balance, insert, listen,
+        align(plan: MixTiming) {
+          // A group or post tap has already waited for the source bank.
+          early.time.move(residual(plan.sources, strip.wait), plan.sources)
+        },
+        close() {
+          for (const source of sources.keys()) listen(source, false)
+          inputs[id].disconnect(early.input)
+          early.time.close()
+          insert.close()
+          pre.disconnect()
+        }
+      }
     }
-    for (const id of ends) {
-      if (gates.has(id)) continue
-      const gate = gain(0)
-      strips.find(strip => strip.id === id)!.output.connect(gate).connect(mainSum)
-      gates.set(id, gate)
+    function sendAlso(other?: ReturnType<typeof sendRack>) {
+      strip.a.also(other)
+      strip.b.also(other)
+      for (const send of strip.sends.values()) send.also(other)
+    }
+    function releaseRack() {
+      if (!separate) return
+      sendAlso()
+      separate.close()
+      separate = undefined
+    }
+    return {
+      main, incoming,
+      get extra() { return separate?.insert },
+      remove(from: Bus, edge: ReturnType<typeof branch>) {
+        separate?.listen(edge.input, false)
+        edge.time.close()
+        incoming.delete(from)
+      },
+      // Keep the ordinary signal on the mix clock. A processor after an
+      // already aligned return adds its own latency only to that return.
+      // A subsequent send reads this same sum, like the meter and the print.
+      align(s: MixerFrame, plan: MixTiming) {
+        strip.wait = channelSeconds(s, id, ctx.sampleRate, !!ctx.audioWorklet)
+        const total = (samples(plan.sources) + samples(plan.returns)) / ctx.sampleRate
+        const before = residual(total, strip.wait)
+        local.time.move(before, total)
+        for (const [from, edge] of incoming) {
+          const elapsed = junctions.has(from) ? total : rawFeed(from, id) ? 0 : plan.sources
+          edge.time.move(residual(before, elapsed), total)
+        }
+        separate?.align(plan)
+      },
+      update(s: MixerFrame, carrying: Set<Bus>, exclusive: boolean, sending: boolean) {
+        const solo = carrying.has(id)
+        adjust(main.gain, +(!exclusive || solo))
+        adjust(local.time.output.gain, +!solo)
+        if (!solo || !sending) releaseRack()
+        else if (!separate) {
+          separate = sendRack()
+          separate.align(timing)
+        }
+        for (const [from, edge] of incoming) {
+          // The preceding member of a solo path must cross the gate.
+          const block = solo && !(paths[from] === id && carrying.has(from))
+          adjust(edge.time.output.gain, +!block)
+          separate?.listen(edge.input, block, rawFeed(from, id))
+        }
+        if (separate) {
+          separate.insert.update(s, strip.wait, true, false, listener)
+          adjust(separate.balance.pan, s[strip.panKey] / 100)
+          sendAlso(separate)
+        }
+      },
+      close() {
+        releaseRack()
+        main.disconnect()
+        local.time.close()
+        for (const edge of incoming.values()) edge.time.close()
+        inputs[id].connect(joins[id])
+      },
+    }
+  }
+  const junctions = new Map<Bus, ReturnType<typeof junction>>()
+  // Round each stage separately, as the delay lines do at 44.1 kHz.
+  const samples = (seconds: number) => Math.round(seconds * ctx.sampleRate)
+  const residual = (total: number, paid: number) => Math.max(0, samples(total) - samples(paid)) / ctx.sampleRate
+  const rawFeed = (from: Bus, to: Bus) => feeds[to]?.bus === from && feeds[to]?.stage === 'pre' && !junctions.has(from)
+  // Inputs from another strip may have paid a different part of the
+  // delay. Keep a tap per wire until that wire moves.
+  function inlet(to: Bus, from: Bus) {
+    const point = junctions.get(to)
+    if (!point) return inputs[to]
+    let edge = point.incoming.get(from)
+    if (!edge) {
+      edge = branch(gain(1), joins[to])
+      point.incoming.set(from, edge)
+    }
+    return edge.input
+  }
+  function afterReturns(next: Submix, listen: StripFeeds, lanes: StripReturns) {
+    const downstream = new Set<Bus>()
+    for (const lane of Object.values(lanes)) if (lane.to && lane.to !== 'sends') downstream.add(lane.to)
+    for (const id of downstream) {
+      const to = next[id]
+      if (to && to !== 'sends') downstream.add(to)
+      for (const bus of Object.keys(listen) as Bus[]) if (listen[bus]?.bus === id) downstream.add(bus)
+    }
+    return downstream
+  }
+  function linkJunctions(downstream: Set<Bus>) {
+    for (const [id, point] of junctions) {
+      if (!downstream.has(id)) {
+        point.close()
+        junctions.delete(id)
+      } else for (const [from, edge] of point.incoming) {
+        if (paths[from] === id || feeds[id]?.bus === from) continue
+        point.remove(from, edge)
+      }
+    }
+    for (const strip of strips) if (downstream.has(strip.id) && !junctions.has(strip.id))
+      junctions.set(strip.id, junction(strip))
+  }
+  function alignInputs(s: MixerFrame, plan: MixTiming) {
+    dryTime.move(plan.returns)
+    for (const strip of strips) {
+      const point = junctions.get(strip.id)
+      if (point) point.align(s, plan)
+      else strip.wait = returns[strip.id] ? plan.returns : plan.sources
     }
   }
   const muted = (s: MixerFrame, id: ChannelId) => isReturn(id)
@@ -774,11 +934,16 @@ export function createMixer(
   }
   function submix(value: Submix, sends = legacySends, listen: StripFeeds = {}, lent = noReturns) {
     const [next, nextModes, nextFeeds, nextReturns] = checkedMixRouting(stripOutputs, value, sends, listen, lent)
+    const downstream = afterReturns(next, nextFeeds, nextReturns)
+    const switched = (id: Bus) => downstream.has(id) !== junctions.has(id)
     // Detach all changed edges first. Reversing a valid route must never
     // briefly form a Web Audio feedback loop or remove independent taps.
-    const changed = strips.filter(({ id }) => paths[id] !== next[id])
+    const changed = strips.filter(({ id }) => {
+      const to = paths[id]
+      return to !== next[id] || (to !== 'sends' && switched(to ?? id))
+    })
     const moved = strips.filter(({ id }) =>
-      feeds[id]?.bus !== nextFeeds[id]?.bus || feeds[id]?.stage !== nextFeeds[id]?.stage)
+      feeds[id]?.bus !== nextFeeds[id]?.bus || feeds[id]?.stage !== nextFeeds[id]?.stage || (feeds[id] && switched(id)))
     if (!changed.length && !moved.length && nextModes.TapeA === modes.TapeA && nextModes.TapeB === modes.TapeB && nextReturns === returns) return
     modes = nextModes
     for (const { id, sends } of strips) for (const [to, send] of sends) {
@@ -796,29 +961,29 @@ export function createMixer(
       readers.delete(id)
     }
     for (const { id, output, main } of changed) {
-      const previous = destination(paths[id], main)
+      const previous = destination(id, paths[id], main)
       if (previous) output.disconnect(previous)
     }
     feeds = nextFeeds
     paths = next
     returns = nextReturns
+    linkJunctions(downstream)
     // An open send can now lead back to its own strip. Cut it before anything connects.
     for (const { id, a, b, sends } of strips) {
       for (const [to, send] of [['TapeA', a], ['TapeB', b], ...sends] as const)
         if (send.wired() && (returns[id] || closesLoop(id, to))) send.close()
     }
     for (const { id, output, main } of changed) {
-      const target = destination(next[id], main)
+      const target = destination(id, next[id], main)
       if (target) output.connect(target)
     }
     for (const { id } of moved) {
       const feed = nextFeeds[id]
-      if (feed) readers.set(id, connectTap(feed.bus, feed.stage, inputs[id])!)
+      if (feed) readers.set(id, connectTap(feed.bus, feed.stage, inlet(id, feed.bus))!)
     }
     lend(nextReturns)
     for (const id of rerouted) moveReturn(id, direct, playsInto(nextReturns[id]))
     linkReturns()
-    linkGates()
     routed = Object.keys(next).length > 0
     refresh()
   }
@@ -843,16 +1008,13 @@ export function createMixer(
   function update(s: MixerFrame, plan = mixTiming(s, immediate, ctx.sampleRate, !!ctx.audioWorklet, returns), area?: AreaResponse) {
     listener = area
     timing = plan
-    // Both sends have already waited timing.sources. The dry sum bypasses both
-    // return racks, so a single extra wait of timing.returns lines it up with the
-    // processed sends.
-    dryTime.move(timing.returns)
+    alignInputs(s, plan)
     latest = s
     const soloed = (id: Bus) => s[mixKey(id, 'Solo')] >= 0.5
     // A soloed return is no reason to silence the strips that feed it.
     const solo = returns === noReturns ? anySolo(s) : strips.some(({ id }) => !returns[id] && soloed(id))
     // Returns that play through strips join the solo decisions. Others need none of this.
-    const through = returns !== noReturns && Object.values(returns).some(lane => lane.to && lane.to !== 'sends')
+    const through = junctions.size > 0
     let audible = (routed || through) && (only || solo) ? soloPath(s) : undefined
     const deck = 'audioTapeBypass' in s ? s : tapeDesign.defaults
     const returnsOnly = !only && (!!tape?.solo(deck) || strips.some(({ id }) => returns[id] && soloed(id)))
@@ -866,7 +1028,6 @@ export function createMixer(
       if (on) for (const strip of laneToMain(id)) carrying.add(strip)
     }
     if (audible && through) audible = keepLanes(s, new Set([...audible, ...carrying]))
-    for (const [id, gate] of gates) adjust(gate.gain, carrying.has(id) ? 1 : 0)
     const fed = new Set<ChannelId>()
     for (const strip of strips) {
       if (returns[strip.id]) continue
@@ -875,19 +1036,20 @@ export function createMixer(
       const open = selected && s[mixKey(strip.id, 'Mute')] < 0.5
       const a = strip.a(s, open, selected)
       const b = strip.b(s, open, selected)
+      let sending = a || b
       strip.preSend = (a && modes.TapeA === 'pre') || (b && modes.TapeB === 'pre')
       for (const [to, send] of strip.sends) {
         if (!send(s, open, selected)) continue
+        sending = true
         fed.add(to)
         strip.preSend ||= returns[to]!.mode === 'pre'
       }
-      strip.insert.update(s, timing.sources, open || strip.preSend || strip.postReaders > 0, false, area)
+      junctions.get(strip.id)?.update(s, carrying, returnsOnly, sending)
+      strip.insert.update(s, strip.wait, open || strip.preSend || strip.postReaders > 0, false, area)
       if (a) fed.add('TapeA')
       if (b) fed.add('TapeB')
       strip.sendOpen = open
       strip.dryOpen = open && (!returnsOnly || (stripOutputs && (strip.main === drySum || !!paths[strip.id])))
-      // Only the soloed return passes through its strip, not the strips that share it.
-      if (carrying.size && !carrying.has(strip.id) && carrying.has(paths[strip.id] as Bus)) strip.dryOpen = false
       adjust(strip.dry, strip.dryOpen ? busGain(s[strip.dryKey]) : 0)
       adjust(strip.pan, s[strip.panKey] / 100)
     }
@@ -940,18 +1102,18 @@ export function createMixer(
   function connectTap(id: Bus, stage: StripTapStage, node: GainNode) {
     const strip = strips.find(strip => strip.id === id)
     if (!strip) return
-    const source = stage === 'pre' ? inputs[id] : stage === 'post' ? strip.post : stage === 'mixer' ? strip.output : undefined
+    const source = stage === 'pre' ? joins[id] : stage === 'post' ? strip.post : stage === 'mixer' ? strip.output : undefined
     if (!source) return
     source.connect(node)
     if (stage === 'post' && ++strip.postReaders === 1 && latest && !strip.sendOpen && !strip.preSend)
-      strip.insert.update(latest, returns[id] ? timing.returns : timing.sources, true, false, listener)
+      strip.insert.update(latest, strip.wait, true, false, listener)
     let attached = true
     return () => {
       if (!attached) return
       attached = false
       source.disconnect(node)
       if (stage === 'post' && --strip.postReaders === 0 && latest && !strip.sendOpen && !strip.preSend)
-        strip.insert.update(latest, returns[id] ? timing.returns : timing.sources, strip.dryOpen || !!lanes.get(id)?.selected, false, listener)
+        strip.insert.update(latest, strip.wait, strip.dryOpen || !!lanes.get(id)?.selected, false, listener)
     }
   }
   return { inputs, setMainPath, submix, update, updateDry, monitor, meterLevels, readTap, releaseTap: meters.release, spectrum, connectTap,
@@ -961,27 +1123,35 @@ export function createMixer(
      * pan, and its fader. */
     strip: (id: Bus) => strips.find(strip => strip.id === id)!,
     get ready(){
-      const loaded = Promise.all(strips.map(strip=>strip.insert.ready))
+      const loaded = Promise.all(strips.map(strip => strip.insert.ready))
+      if (returns === noReturns) return loaded
+      const sends = [...junctions.values()].map(point => point.extra?.ready)
       // A lent strip opens once its effects run. Do not wait for the next frame.
-      return returns === noReturns ? loaded : loaded.then(done => { refresh(); return done })
+      return Promise.all([loaded, ...sends] as const).then(([done]) => { refresh(); return done })
     },
     get timing(){return timing},
     align(plan: MixTiming) {
       if (plan === timing) return
       timing = plan
-      dryTime.move(plan.returns)
-      for (const strip of strips) strip.insert.align(returns[strip.id] ? plan.returns : plan.sources)
+      alignInputs(latest ?? mixerDefaults, plan)
+      for (const strip of strips) {
+        strip.insert.align(strip.wait)
+        junctions.get(strip.id)?.extra?.align(strip.wait)
+      }
       tape?.a.insert.align(plan.returns)
       tape?.b.insert.align(plan.returns)
     },
     silence() {
       meters.clear()
       for (const strip of strips) strip.insert.silence()
+      for (const point of junctions.values()) point.extra?.silence()
     },
     close(){
       for (const release of readers.values()) release()
       readers.clear()
       meters.clear()
+      for (const point of junctions.values()) point.close()
+      junctions.clear()
       for(const strip of strips)strip.insert.close()
       for (const loop of loops.values()) loop.close()
       loops.clear()

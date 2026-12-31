@@ -1119,6 +1119,14 @@ export function onlyStrip(song: MusicProject, bus: Bus) {
   return { paths, closed, returns }
 }
 
+/** Patch a render from its frozen song, including the active monitor taps. */
+function exportRouting(song: MusicProject, only?: Bus) {
+  const alone = only && onlyStrip(song, only)
+  const returns = returnGraph(alone?.returns ?? song.returnLanes)
+  const routing = [alone?.paths ?? song.submix, song.sendModes, song.activeStripFeeds(), returns] as const
+  return { alone, routing }
+}
+
 const block = 1024
 /** Follow the level after the last note, one block at a time, until it is
  * known how much belongs to the song. */
@@ -1224,9 +1232,8 @@ async function render(
       undefined,
       song.instruments.patch,
     )
-    const alone = only && onlyStrip(song, only)
-    const returns = returnGraph(alone?.returns ?? song.returnLanes)
-    mix.submix(alone?.paths ?? song.submix, song.sendModes, song.activeStripFeeds(), returns)
+    const { alone, routing } = exportRouting(song, only)
+    mix.submix(...routing)
     const origin = 0 - start
     const releases: (() => void)[] = []
     let open = true
