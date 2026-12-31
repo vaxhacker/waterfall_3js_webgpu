@@ -8,6 +8,13 @@ import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
  * number, or press Enter on the knob, to type one.
  * @fires knob-input Each new number, while the knob still turns.
  * @fires knob-change The number it came to rest on, once for each edit.
+ * @slot A meter or a note under the number.
+ * @cssprop --knob-size, --knob-text, --knob-caption-text The size of the dial, the number and the caption.
+ * @cssprop --knob-layout `stacked` puts the caption over the dial and the number under it.
+ * @cssprop --knob-glow, --knob-groove, --knob-cap, --knob-mark The lit ring, the dark one, the cap and its line.
+ * @cssprop --knob-ink, --knob-caption The number and the caption.
+ * @cssprop --knob-field, --knob-field-ink The number while it is typed.
+ * @cssprop --knob-focus The ring with the keyboard on it.
  */
 export class MusicKnob extends LitElement {
   static override shadowRootOptions = { ...LitElement.shadowRootOptions, delegatesFocus: true }
@@ -183,7 +190,11 @@ export class MusicKnob extends LitElement {
       display: block;
       min-width: 0;
       --size: var(--knob-size, 44px);
-      --glow: var(--knob-glow, var(--lit, #7ce6cd));
+      --glow: var(--knob-glow, #7ce6cd);
+      --groove: var(--knob-groove, #0c1113);
+      --focus: var(--knob-focus, #ffd791);
+      /* RotaryDrag reads how far the dial turns, in degrees. */
+      --dial-travel: 270;
     }
     .knob {
       display: grid;
@@ -206,7 +217,7 @@ export class MusicKnob extends LitElement {
     }
     .caption {
       grid-row: 2;
-      font: 600 11px / 1.2 system-ui, sans-serif;
+      font: 600 var(--knob-caption-text, 11px) / 1.2 system-ui, sans-serif;
       color: var(--knob-caption, #cdd3d6);
       white-space: nowrap;
     }
@@ -223,9 +234,9 @@ export class MusicKnob extends LitElement {
       border-radius: 50%;
       background: conic-gradient(
         from 225deg,
-        #0c1113 var(--from),
+        var(--groove) var(--from),
         var(--glow) var(--from) var(--to),
-        #0c1113 var(--to) 270deg,
+        var(--groove) var(--to) 270deg,
         transparent 270deg
       );
     }
@@ -237,14 +248,14 @@ export class MusicKnob extends LitElement {
       border-radius: 50%;
     }
     .dial::before {
-      background: linear-gradient(145deg, #7b848a, #23272a 74%);
+      background: var(--knob-cap, linear-gradient(145deg, #7b848a, #23272a 74%));
       border: 1px solid #0b0d0e;
       box-shadow:
         inset 0 1px 1px #ffffff70,
         0 2px 3px #000b;
     }
     .dial::after {
-      background: linear-gradient(#fff, #fff) center 3px / 2.5px 32% no-repeat;
+      background: linear-gradient(var(--knob-mark, #fff) 0 0) center 3px / 2.5px 32% no-repeat;
       transform: rotate(var(--at));
     }
     [type="range"] {
@@ -260,8 +271,8 @@ export class MusicKnob extends LitElement {
     }
     .dial:has(+ [type="range"]:focus-visible) {
       box-shadow:
-        0 0 0 2px #ffd791,
-        0 0 10px #ffd791a0;
+        0 0 0 2px var(--focus),
+        0 0 10px color-mix(in srgb, var(--focus) 63%, transparent);
     }
     .value {
       display: flex;
@@ -302,9 +313,9 @@ export class MusicKnob extends LitElement {
     [type="number"]:focus {
       width: calc(var(--digits) * 1ch);
       outline: none;
-      color: var(--lcd-ink, #16211c);
-      background: var(--lcd, #b9c6b6);
-      border-color: #ffd791;
+      color: var(--knob-field-ink, #16211c);
+      background: var(--knob-field, #b9c6b6);
+      border-color: var(--focus);
     }
     @container style(--knob-layout: stacked) {
       .knob {

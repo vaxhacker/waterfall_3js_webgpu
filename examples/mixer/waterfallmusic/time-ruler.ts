@@ -4,11 +4,13 @@ import { emit } from '@waterfallsim/studio/ui/events'
 
 const strides = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512]
 
-/** A song from end to end, with a tick for every bar and a playhead that can
- * be moved. The owner calls `show` while the song runs. Only the playhead
- * moves then, on its own layer and without a new layout.
+/** A song, a pattern or a take from end to end, with a tick for every bar and
+ * a playhead that can be moved. The owner calls `show` while it runs. Only the
+ * playhead moves then, on its own layer and without a new layout.
  * @fires ruler-move The hand moved, or let go where it began. Read `dragged`.
  * @fires ruler-seek The time to go to.
+ * @cssprop --ruler-height, --ruler-text The size of the ruler and its numbers.
+ * @cssprop --ruler-ink, --ruler-paper The ticks and numbers, and what lies behind them.
  */
 export class MusicRuler extends LitElement {
   static override shadowRootOptions = { ...LitElement.shadowRootOptions, delegatesFocus: true }
@@ -65,7 +67,7 @@ export class MusicRuler extends LitElement {
     const share = Math.min(1, Math.max(0, this.at / this.duration || 0))
     this.renderRoot.querySelector<HTMLElement>('.head')!.style.transform = `translateX(${share * 100}%)`
     this.renderRoot.querySelector<HTMLElement>('.past')!.style.transform = `scaleX(${share})`
-    // The hidden slider keeps the keyboard's place. A running song needs that
+    // The hidden slider keeps the keyboard's place. A running clock needs that
     // once for each step, not sixty times a second.
     const step = Math.floor((this.at / this.bar) * this.steps + 1e-6)
     if (running && step === this.step) return
@@ -94,7 +96,7 @@ export class MusicRuler extends LitElement {
 
   private marks() {
     const bars = Math.max(1, Math.round(this.duration / this.bar))
-    // A short song has room for its beats. A long one numbers every few bars.
+    // A single bar has room for its beats. A long one numbers every few bars.
     const beats = bars === 1
     const count = beats ? this.beats : bars
     const stride = strides.find(n => count / n <= 8) ?? count
@@ -136,14 +138,14 @@ export class MusicRuler extends LitElement {
       display: block;
       min-width: 0;
       height: var(--ruler-height, 44px);
-      --ink: var(--lcd-ink, #16211c);
+      --ink: var(--ruler-ink, #16211c);
     }
     .ruler {
       position: relative;
       width: 100%;
       height: 100%;
       contain: strict;
-      font: 700 10px / 12px ui-monospace, monospace;
+      font: 700 var(--ruler-text, 10px) / 12px ui-monospace, monospace;
       color: var(--ink);
     }
     /* Room for the playhead at both ends. */
@@ -184,7 +186,7 @@ export class MusicRuler extends LitElement {
       width: 4px;
       border-radius: 1px;
       background: var(--ink);
-      box-shadow: 0 0 0 1px var(--lcd, #b9c6b6);
+      box-shadow: 0 0 0 1px var(--ruler-paper, #b9c6b6);
     }
     input {
       position: absolute;

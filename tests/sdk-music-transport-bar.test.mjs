@@ -15,7 +15,8 @@ const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const music = manifest('examples/mixer')
 const { outputFiles } = await build({
   stdin: {
-    contents: ['monitor', 'project', 'transport'].map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n'),
+    contents: ['monitor', 'project', 'transport'].map(name => `export * from '@waterfallmusic/sdk/${name}'`)
+      .concat("export { iconPath } from '@waterfallsim/studio/ui/icons'").join('\n'),
     resolveDir: resolve('examples/mixer'),
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])
@@ -143,6 +144,29 @@ test('a knob takes an exact number, resets on a double-click and joins a held ke
     field.focus()
     typed.send('click')
     assert.equal(taken, expected)
+  }
+})
+
+test('a key draws a solid shape or any shared icon, and reports what it switches', async t => {
+  const { mount, sdk } = page(t)
+  const key = await mount('music-key', { label: 'Play mix', shape: 'play' })
+  const button = key.shadowRoot.querySelector('button'), path = () => key.shadowRoot.querySelector('svg path')
+  assert.equal(path().classList.contains('line'), false)
+  assert.equal(button.getAttribute('aria-label'), 'Play mix')
+  for (const name of ['aria-pressed', 'aria-expanded']) assert.equal(button.hasAttribute(name), false, name)
+  Object.assign(key, { shape: 'repeat', pressed: false, expanded: true })
+  await key.updateComplete
+  assert.equal(path().getAttribute('d'), sdk.iconPath('repeat'))
+  assert.deepEqual([button.getAttribute('aria-pressed'), button.getAttribute('aria-expanded')], ['false', 'true'])
+})
+
+test('keys, knobs and rulers take their look from their own variables alone', () => {
+  for (const [file, family] of [['panel-key', 'key'], ['value-knob', 'knob'], ['time-ruler', 'ruler']]) {
+    const source = readFileSync(`examples/mixer/waterfallmusic/${file}.ts`, 'utf8')
+    const own = new Set([...source.matchAll(/(--[a-z-]+):/g)].map(([, name]) => name))
+    const asked = [...source.matchAll(/var\((--[a-z-]+)/g)].map(([, name]) => name).filter(name => !own.has(name))
+    assert.ok(asked.length > 2)
+    assert.deepEqual(asked.filter(name => !name.startsWith(`--${family}-`)), [], file)
   }
 })
 

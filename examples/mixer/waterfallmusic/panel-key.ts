@@ -1,30 +1,35 @@
 import { css, html, LitElement, nothing, svg } from 'lit'
-import { iconPath } from '@waterfallsim/studio/ui/icons'
+import { iconPath, type Icon } from '@waterfallsim/studio/ui/icons'
 
-/** Solid shapes, readable from across a room, on a 24 unit square. */
-const shapes = {
+/** Solid shapes on a 24 unit square, for a key that is read from across a
+ * room. Any other name is a line drawing from the shared icons. */
+const solid = {
   play: svg`<path d="M7 3.5v17L21 12Z"/>`,
   pause: svg`<path d="M5.5 4h4.6v16H5.5zm8.4 0h4.6v16h-4.6z"/>`,
   stop: svg`<rect x="5" y="5" width="14" height="14" rx="1.5"/>`,
   start: svg`<path d="M4 4.5h3v15H4zm16.5 0v15L8.5 12Z"/>`,
-  loop: svg`<path class="line" d=${iconPath('repeat')}/>`,
-  export: svg`<path class="line" d=${iconPath('audioExport')}/>`,
-  up: svg`<path class="line" d=${iconPath('up')}/>`,
-  down: svg`<path class="line" d=${iconPath('down')}/>`,
 }
-export type KeyShape = keyof typeof shapes
+type Solid = keyof typeof solid
+export type KeyShape = Solid | Icon
+const isSolid = (shape: KeyShape): shape is Solid => Object.hasOwn(solid, shape)
 
 /** One rubber key of a hardware panel: a shape, a text or both. Put text in
- * the element. A key with only a shape needs a `label`.
- * Size it with --key-width and --key-height. --key-stack: column puts the
- * shape over the text. */
+ * the element. A key with only a shape needs a `label`. Listen to `click`.
+ * @cssprop --key-width, --key-height, --key-pad Its size.
+ * @cssprop --key-shape, --key-text, --key-gap The size of the shape and text, and the room between.
+ * @cssprop --key-stack `column` puts the shape over the text.
+ * @cssprop --key-wrap `normal` lets the text wrap.
+ * @cssprop --key-face, --key-ink The cap and what is printed on it.
+ * @cssprop --key-on-face, --key-on-ink, --key-on-glow The same while `pressed`.
+ * @cssprop --key-focus-face, --key-focus-ink The same with the keyboard on it.
+ * @cssprop --key-lamp The light around a `lit` key.
+ */
 export class MusicKey extends LitElement {
   static override shadowRootOptions = { ...LitElement.shadowRootOptions, delegatesFocus: true }
   static override properties = {
     label: {},
     hint: {},
     shape: {},
-    tone: { reflect: true },
     pressed: { type: Boolean },
     expanded: { type: Boolean },
     disabled: { type: Boolean, reflect: true },
@@ -34,8 +39,6 @@ export class MusicKey extends LitElement {
   declare label?: string | undefined
   declare hint?: string | undefined
   declare shape?: KeyShape | undefined
-  /** `go` is the one key a panel is about. */
-  declare tone?: 'go' | undefined
   /** Set for a key that stays on, and left out for any other. */
   declare pressed?: boolean | undefined
   /** Set for a key that opens something. */
@@ -48,7 +51,7 @@ export class MusicKey extends LitElement {
     const { label, hint, shape, pressed, expanded } = this
     return html`<button type="button" ?disabled=${this.disabled} aria-label=${label ?? nothing} title=${hint ?? label ?? nothing}
       aria-pressed=${pressed ?? nothing} aria-expanded=${expanded ?? nothing}>
-      ${shape ? html`<svg viewBox="0 0 24 24" aria-hidden="true">${shapes[shape]}</svg>` : nothing}<slot></slot>
+      ${shape ? html`<svg viewBox="0 0 24 24" aria-hidden="true">${isSolid(shape) ? solid[shape] : svg`<path class="line" d=${iconPath(shape)}/>`}</svg>` : nothing}<slot></slot>
     </button>`
   }
   static override styles = css`
@@ -72,9 +75,9 @@ export class MusicKey extends LitElement {
       cursor: pointer;
       touch-action: manipulation;
       white-space: var(--key-wrap, nowrap);
-      font: 700 12px / 1.15 system-ui, sans-serif;
+      font: 700 var(--key-text, 12px) / 1.15 system-ui, sans-serif;
       color: var(--key-ink, #1b2022);
-      background: var(--key, linear-gradient(#d9dbd7, #a9ada9));
+      background: var(--key-face, linear-gradient(#d9dbd7, #a9ada9));
       border: 1px solid #0d0f10;
       border-radius: 6px;
       box-shadow:
@@ -95,14 +98,6 @@ export class MusicKey extends LitElement {
       stroke-linecap: round;
       stroke-linejoin: round;
     }
-    :host([tone="go"]) button {
-      color: #06231d;
-      background: linear-gradient(#a9f7e2, #55cfb0);
-    }
-    :host([tone="go"]) svg {
-      width: 28px;
-      height: 28px;
-    }
     button:hover {
       filter: brightness(1.1);
     }
@@ -111,22 +106,22 @@ export class MusicKey extends LitElement {
         inset 0 1px #ffffffd0,
         inset 0 0 12px #ffffff70,
         0 0 0 1px #0d0f10,
-        0 0 14px 1px color-mix(in srgb, var(--lit, #7ce6cd) 75%, transparent);
+        0 0 14px 1px color-mix(in srgb, var(--key-lamp, #7ce6cd) 75%, transparent);
     }
     button[aria-pressed="true"] {
-      color: #231403;
-      background: linear-gradient(#ffdca6, #f5ab53);
+      color: var(--key-on-ink, #231403);
+      background: var(--key-on-face, linear-gradient(#ffdca6, #f5ab53));
       box-shadow:
-        inset 0 1px 3px #7a4508a0,
-        0 0 9px #ffb65a80;
+        inset 0 1px 3px #0006,
+        0 0 9px var(--key-on-glow, #ffb65a80);
     }
     button:active {
       transform: translateY(1px);
       box-shadow: inset 0 2px 4px #0009;
     }
     button:focus-visible {
-      color: #1b1200;
-      background: linear-gradient(#fff0c4, #ffd676);
+      color: var(--key-focus-ink, #1b1200);
+      background: var(--key-focus-face, linear-gradient(#fff0c4, #ffd676));
     }
     button:disabled {
       cursor: default;

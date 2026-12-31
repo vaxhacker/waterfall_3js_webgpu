@@ -199,6 +199,42 @@ root.append(editor);
 Changing the patch replaces the displayed values. Removing the element ends
 its current gesture. Program selection and reset belong to the host.
 
+## Keys, knobs and a ruler
+
+Three elements for any panel. Each takes properties, sends events and keeps
+no state of its own. The transport bar is made of them.
+
+```ts
+import { html } from "lit";
+import "@waterfallmusic/sdk/panel-key";
+import "@waterfallmusic/sdk/value-knob";
+import "@waterfallmusic/sdk/time-ruler";
+
+const panel = (cutoff: number, set: (value: number) => void) => html`
+	<music-key label="Reset" shape="repeat" @click=${() => set(1000)}></music-key>
+	<music-knob
+		label="Cutoff"
+		unit="Hz"
+		.min=${20}
+		.max=${8000}
+		.reset=${1000}
+		.value=${cutoff}
+		@knob-input=${(e: CustomEvent<number>) => set(e.detail)}
+	></music-knob>
+`;
+```
+
+- `music-key` shows a `shape`, the text inside it, or both. `play`, `pause`,
+  `stop` and `start` are solid. Any other name comes from the shared icons.
+  `pressed` is for a key that stays on, `expanded` for one that opens something.
+- `music-knob` sends `knob-input` for each new number and `knob-change` once,
+  when the hand lets go. Use the second one for an edit that is costly.
+- `music-ruler` needs a `duration` and the length of a `bar`, in seconds. Call
+  `show(seconds, text, running)` from your clock. It sends `ruler-seek`.
+
+Size and color them with CSS variables that start with `--key-`, `--knob-` and
+`--ruler-`. The comment above each class lists them.
+
 ## Routing and undo
 
 WaterfallMusic mounts this same panel for every Constellation

@@ -469,10 +469,10 @@ export class MusicToolbar extends ClockPanel {
    <section role="toolbar" aria-label="Transport" ?data-more=${more}>
    <div class="keys">
      <music-key .shape=${'start'} .label=${'Rewind'} .hint=${'Return to the first step'} @click=${() => t.seek(0)}></music-key>
-     <music-key class="play" .tone=${'go'} .lit=${running} .shape=${running ? 'pause' : 'play'}
+     <music-key class="play" .lit=${running} .shape=${running ? 'pause' : 'play'}
        .label=${running ? 'Pause mix' : 'Play mix'} .hint=${'Play / pause · Space'} @click=${t.togglePlayback}></music-key>
      <music-key .shape=${'stop'} .label=${'Stop mix'} .hint=${'Stop and rewind · S'} @click=${t.stop}></music-key>
-     <music-key .shape=${'loop'} .label=${'Loop'} .hint=${'Loop project'} .pressed=${t.loop} @click=${() => {
+     <music-key .shape=${'repeat'} .label=${'Loop'} .hint=${'Loop project'} .pressed=${t.loop} @click=${() => {
        t.loop = !t.loop
      }}></music-key>
    </div>
@@ -507,7 +507,7 @@ export class MusicToolbar extends ClockPanel {
      this.more = !more
      this.requestUpdate()
    }}><span class="only-tuning">Tuning</span><span class="with-rest">More</span></music-key>
-   <music-key class="export" .shape=${'export'} .disabled=${this.busy} .hint=${'Save the whole song as a WAV file'}
+   <music-key class="export" .shape=${'audioExport'} .disabled=${this.busy} .hint=${'Save the whole song as a WAV file'}
      @click=${this.bounce}>${this.busy ? 'Rendering…' : 'Export WAV'}</music-key>
    </section>`
   }

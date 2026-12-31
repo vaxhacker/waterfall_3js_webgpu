@@ -6,9 +6,11 @@
   --case: #33373c;
   --lcd: #b9c6b6;
   --lcd-ink: #16211c;
-  --key: linear-gradient(#d9dbd7, #a9ada9);
-  --key-ink: #1b2022;
   --lit: #7ce6cd;
+  --key-lamp: var(--lit);
+  --knob-glow: var(--lit);
+  --knob-field: var(--lcd);
+  --knob-field-ink: var(--lcd-ink);
 }
 section {
   display: grid;
@@ -36,6 +38,9 @@ section {
 }
 .play {
   --key-width: 74px;
+  --key-shape: 28px;
+  --key-face: linear-gradient(#a9f7e2, #55cfb0);
+  --key-ink: #06231d;
 }
 .lcd {
   grid-area: lcd;
@@ -110,6 +115,8 @@ output {
 }
 music-ruler {
   flex: 1;
+  --ruler-ink: var(--lcd-ink);
+  --ruler-paper: var(--lcd);
 }
 .tempo {
   grid-area: tempo;
@@ -137,9 +144,6 @@ music-ruler {
 .tuning,
 .swing {
   --knob-size: 36px;
-}
-music-knob {
-  --dial-travel: 270;
 }
 .volume {
   grid-area: volume;
