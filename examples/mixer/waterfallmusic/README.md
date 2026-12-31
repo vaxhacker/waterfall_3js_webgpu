@@ -22,7 +22,7 @@ The page remembers these preferences in browser storage when available. They sta
 2. **PX-24XXL** comes first in the chain of the track. Select step 1 and press **Add note**. Add a few more notes on other steps. **Rest** clears a step.
 3. In the bar at the bottom, make sure **Loop** is on and press the water orb. Space pauses or resumes. S stops and rewinds. The bar stays on screen whichever windows are open. Drag the slider over the bars to move through the song. The volume there sets the overall level, the same one as **Main** in Audio Mixer. Drag a number up or down, or click it to type one. Double-click it to reset it. The key with the two sliders holds the tuning and whatever a narrower window has no room for.
 4. In **Song Files**, choose **Save** to keep the arrangement and **Open** to open a saved song. **Swap back** exchanges the current and previous songs.
-5. To keep the sound, choose **Export WAV** at the right end of the bar (behind the key with the two sliders in a narrow window) and press Enter. That saves the whole song from Main. See [Export](#export-the-song-or-its-tracks) for single tracks and loops.
+5. To keep the sound, choose **Export WAV** at the right end of the bar (behind the key with the two sliders in a narrow window) and type the number of bars. Press Enter to save one stereo WAV. See [Export](#export-bars) for bit depth, normalization and looping.
 
 **Audio Settings** sets the buffer size and sample rate. A smaller buffer answers live keys sooner. A larger one can reduce dropouts on a busy computer. The browser can round a size up, so the window shows the latency in use. The song carries on from the same place after a change. **Output** appears when the browser can move the sound and either shares the names of your speakers or has a list of its own. The system default plays while a speaker is missing. It is tried again when playback starts or when you choose it again. These choices stay in this browser and are never saved in a song.
 
@@ -40,7 +40,7 @@ The shared Swing control ranges from 0 to 50 percent. Sixteenths alternate long 
 
 The position counts bars, beats and sixteenths. Drag the song slider to move the song. Space plays from the cursor and Shift+Space goes on from where playback last stopped. Home goes to the start, and L switches the loop.
 
-While **Loop** is on, two marks hang under the song slider. Drag one of them, or the line between them, to repeat a part of the song. The arrow keys move a mark or the line by a sixteenth, with Shift by a beat, and Page Up and Page Down by a bar. On the line, up and down move it by the length of the loop. With Ctrl or Cmd, left and right move the end, and up and down make the loop twice or half as long. Double-click a mark to repeat everything again. Changing the loop never interrupts a running song. Start behind the loop to hear the song out before it returns to the loop. The loop is for listening only. [Export](#export-the-song-or-its-tracks) has a start and a length of its own.
+While **Loop** is on, two marks hang under the song slider. Drag one of them, or the line between them, to repeat a part of the song. The arrow keys move a mark or the line by a sixteenth, with Shift by a beat, and Page Up and Page Down by a bar. On the line, up and down move it by the length of the loop. With Ctrl or Cmd, left and right move the end, and up and down make the loop twice or half as long. Double-click a mark to repeat everything again. Changing the loop never interrupts a running song. Start behind the loop to hear the song out before it returns to the loop. The loop is for listening only. [Export](#export-bars) starts from the first bar and runs for the number of bars you enter.
 
 In the SDK these are `transport.cue(step)`, `transport.playOn()`, and `transport.setLoopRange({ start, length })`. Places and lengths are whole sixteenths, counted from 0. `sequence.clock(tempo, length)` also takes the length of a bar, up to 24 sixteenths. 16 counts as 4/4, 12 as 3/4 and 14 as 7/8.
 
@@ -75,17 +75,11 @@ Open **Piano Roll** from the desktop or with the piano key in a track's device c
 
 Swing, transpose, velocity and every device still apply to these notes. A track holds up to 4,096 of them and up to 16,384 expression points.
 
-## Export the song or its tracks
+## Export bars
 
-**Export WAV** in the bottom toolbar opens the Export window with the keyboard on **Export**.
+Choose **Export WAV** on the bottom bar. Type a whole number in **Bars** and press Enter or **Export**. One stereo WAV starts at the first bar and includes the mix, returns and main effects. For example, eight bars of 4/4 at 120 BPM take 16 seconds. The duration beside the field follows the tempo and bar length. A longer render keeps the pattern running for the requested number of bars, up to ten minutes.
 
-- **Track** is Main, one audio track, or **All individual tracks**. Tracks are saved after their faders, all at the same length. Each file starts on the selected bar. Export renders the processing delay beyond the end and trims it from the front at the tap used for that file. More than one file arrives as `waterfallmusic-tracks.zip`. Tracks with nothing routed to them and silent ones are left out.
-- **Start bar** and **Length in bars** cover the whole song at first. A start in the middle sounds as if you pressed Play there. A longer length keeps the song going round, and generators that change with every loop keep changing. A file lasts up to ten minutes.
-- **Render as loop** adds the sound after the last bar, such as a reverb, to the start. The length stays the same and the file repeats without a gap. A sound that never dies away is faded, and the window says so.
-- **Normalize** raises the highest peak of each file to full scale.
-- **Include returns and main effects** plays each track alone through them. Main always includes them. Together the files of all tracks hold each sound of the mix once. A track that listens to another one has what it hears in its own file. With a Solo, or a feedback loop through such a track, that sound is in the file of the track it comes from.
-
-If a file clips, lower **Volume** or turn on **Normalize**. 32 bit float files never clip. You can edit the song while it renders without changing the file. The choices stay in this browser. The start and length follow the song each time.
+Open **Options** for bit depth, normalization and looping. **Render as loop** folds the tail into the beginning without changing the file length. **Normalize** raises the highest peak of the mix to full scale. If the file clips, lower the level, normalize or choose 32-bit float.
 
 ## Send PX-24XXL to hardware
 
@@ -152,7 +146,7 @@ For example, send PX 1 and PX 2 to CH 1, then add Pitch at +7 to CH 1. On MIDI 0
 
 ### Inspect and export notes
 
-To save the notes of a track, open the Export window and choose the MIDI track under **Track**. The format 0 file contains notes and tempo at 480 PPQ. It includes timed controller changes, pitch wheel and channel pressure, including neutral resets. The file omits strip setup. MIDI 1.0 uses one wheel and one pressure value per channel.
+To save the notes of a track, open the Export window and choose the MIDI track under **Options → File**. The format 0 file contains notes and tempo at 480 PPQ. It includes timed controller changes, pitch wheel and channel pressure, including neutral resets. The file omits strip setup. MIDI 1.0 uses one wheel and one pressure value per channel.
 
 In the generator editor, **Export .mid** saves the displayed phrase before the channel effects. Jungle Gym includes the complete phrase even when the host bar is shorter.
 
@@ -366,7 +360,7 @@ Keyboard → source and level                               ┘       ↳ Learn 
 
 PX-24XXL or generator → track FX → channel chain ┬→ hardware MIDI outputs
                                                 └→ instruments → Audio To → Audio Mixer
-Bottom toolbar → Export WAV → whole song, a span of bars or single tracks
+Bottom toolbar → Export WAV → enter a bar count
 ```
 
 The KEYBINDINGZ adapter requests input only, with SysEx disabled. It handles note velocities, note-offs, CC, program changes, polyphonic and channel pressure, both halves of the pitch wheel and Start, Continue and Stop. Transport commands use the first channel address for the slot. The input adapter ignores timing clock, active sensing and SysEx. No permission request runs at startup. Releasing an input on unplug drops its hold immediately and keeps the last absolute setting. Saving a gamepad program leaves MIDI bindings intact.
@@ -400,7 +394,7 @@ const song = desk.documents.save();
 desk.close();
 ```
 
-Each desk owns its project, devices and transport. Read the Constellation snapshot from `desk.project.constellation` and apply a replacement with `desk.project.setConstellation(next)`. The page launcher opts into `page: true` to take the shared controller dispatcher. Embedded desks leave keyboard focus alone. Pass `save(blob, name)` to receive WAVs and track archives, `pictures` for wallpapers or a fresh `project` for a prepared session. Closing releases that project's resources.
+Each desk owns its project, devices and transport. Read the Constellation snapshot from `desk.project.constellation` and apply a replacement with `desk.project.setConstellation(next)`. The page launcher opts into `page: true` to take the shared controller dispatcher. Embedded desks leave keyboard focus alone. Pass `save(blob, name)` to receive the finished mix or a MIDI file, `pictures` for wallpapers or a fresh `project` for a prepared session. Closing releases that project's resources.
 
 Apps and devices share one set of names. `initialApp`, `desk.launcher.open(name)`, mapped keys such as `@open.wf33`, `music_set_app` and `desk.openInstrument({ app: "agate", field })` all take them. `midi`, `mixer`, `lfo`, `octopus`, `sensor` and the other apps open their own windows. A device such as `steps`, `wf33`, `agate` or `generate-millrace` opens where it plays: on the selected track, or on the only track that has it. For any other device the picker opens at it and the song stays as it is. `desk.launcher.close(name)` closes what the name opened. `desk.launcher.apps` lists every name. `desk.desktop.apps` holds just the apps that have a window of their own, so use the launcher for a device.
 
@@ -438,7 +432,7 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/track-devices`                                | `catalog`, `addableDevices`, `trackDevices`, `stripDevices`, `sourceDevice`, `addDevice`, `addStripDevice`, `studioApp`    |
 | `@waterfallmusic/sdk/detach`                                       | `constellationOn`, `detachConstellation` and `detachStudio` take a device off its track                                    |
 | `@waterfallmusic/sdk/transport`                                    | `MusicTransport`, `renderSong(project, seconds, tap?, options?)`, `renderStrips`, `exportSong`                             |
-| `@waterfallmusic/sdk/export-window`                                | `exportAudio(project, choices, span, { signal, progress })`, the `<music-export>` element and `exportApp`                  |
+| `@waterfallmusic/sdk/export-window`                                | `exportAudio(project, choices, bars, { signal, progress })`, the `<music-export>` element and `exportApp`                  |
 | `@waterfallmusic/sdk/wave`, `/zip`                                 | `wave(buffer, lead, { bits, full })`, `peakLevel`, `download` and `zip(entries)` without compression                       |
 | `@waterfallmusic/sdk/appearance`                                   | `DesktopPictures` and `installAppearance` for the desktop host                                                             |
 | `@waterfallmusic/sdk/desktop`                                      | `DuetDesktop`, the window host shared by the two examples                                                                  |

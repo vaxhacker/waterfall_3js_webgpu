@@ -150,14 +150,49 @@ function twoStems(t) {
       return { length: 1, sampleRate: this.sampleRate, getChannelData: () => Float32Array.of(.25) }
     }
   }
-  return { passes, render: signal => exportAudio(song, { track: 'all', mixed: true, bits: 16 }, { seconds: .01 }, { signal }) }
+  return { song, passes }
 }
 
-test('All individual tracks includes a strip fed only by a return', async t => {
-  const { passes, render } = twoStems(t)
-  const file = await render()
+test('Stale strip and range choices still produce one WAV for the requested bars', async t => {
+  const { song, passes } = twoStems(t)
+  const old = { track: 'all', mixed: true, bits: 16, start: 1, seconds: .01 }
+  const file = await exportAudio(song, old, 1)
+  assert.equal(passes.length, 1)
+  assert.equal(file.name, 'waterfallmusic.wav')
+  assert.equal(file.blob.type, 'audio/wav')
+  assert.equal(file.silent, false)
+})
+
+test('WAV length follows the bar count at each clock, including fractional frames', async t => {
+  const { song } = desk(t)
+  audioBuffer(t)
+  globalThis.OfflineAudioContext = class extends Clock {
+    async startRendering() {
+      return new AudioBuffer({ length: this.length, sampleRate: this.sampleRate, numberOfChannels: 2 })
+    }
+  }
+  song.addAudioTrack()
+  for (const [tempo, length, bars] of [[120, 16, 2], [137, 7, 3], [180, 4, 1]]) {
+    song.sequence.clock(tempo, length)
+    const file = await exportAudio(song, { bits: 16 }, bars)
+    const frames = Math.ceil(bars * length * 15 * 48000 / tempo - 1e-6)
+    assert.equal(file.blob.size, 44 + frames * 4)
+    assert.equal(file.name, 'waterfallmusic.wav')
+  }
+})
+
+test('A blank, fractional or over-limit bar count cannot start a render', async t => {
+  const { song } = desk(t)
+  song.sequence.clock(120, 16)
+  for (const count of [undefined, null, '3', 0, -1, .5, NaN, Infinity, 301])
+    await assert.rejects(exportAudio(song, { bits: 16 }, count), /whole number of bars from 1 to 300/)
+})
+
+test('The internal buffer renderer still reaches a strip fed only by a return', async t => {
+  const { song, passes } = twoStems(t)
+  const buses = song.routedStrips()
+  await renderStrips(song, buses, .01, { mixed: true }, () => {})
   assert.equal(passes.length, 2)
-  assert.equal(file.name, 'waterfallmusic-tracks.zip')
 })
 
 test('mixed files include each instrument once when a return plays through another track', async t => {
@@ -238,20 +273,12 @@ test('a MIDI track is saved as the notes that reach its instrument', async t => 
   assert.throws(() => exportMidi(song, 1), /is silent here/)
 })
 
-test('cancelling the archive stops reading the remaining WAV files', async t => {
-  const { render } = twoStems(t)
+test('cancelling the mix stops before encoding', async t => {
+  const { song, passes } = twoStems(t)
   const abort = new AbortController()
-  const read = Blob.prototype.arrayBuffer
-  let files = 0
-  t.mock.method(Blob.prototype, 'arrayBuffer', function () {
-    if (this.type === 'audio/wav') {
-      files++
-      abort.abort()
-    }
-    return read.call(this)
-  })
-  await assert.rejects(render(abort.signal), { name: 'AbortError' })
-  assert.equal(files, 1)
+  abort.abort()
+  await assert.rejects(exportAudio(song, { bits: 16 }, 1, { signal: abort.signal }), { name: 'AbortError' })
+  assert.equal(passes.length, 0)
 })
 
 function recordingStore(t, result) {

@@ -15,7 +15,7 @@ export interface MusicHostOptions {
   pictures?: DesktopPictures
   /** Ownership transfers to this desk. Closing it releases the project's audio and devices. */
   project?: MusicProject
-  /** Receive WAVs and archives of tracks in place of the browser download. An
+  /** Receive the song WAV or a MIDI file in place of the browser download. An
    * export comes with a file name. */
   save?: (blob: Blob, name?: string) => void
 }
