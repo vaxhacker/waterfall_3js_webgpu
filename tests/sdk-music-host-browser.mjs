@@ -166,6 +166,10 @@ export async function hostChecks(page) {
     await right.locator('#desktop-documents').waitFor()
     const values = await page.evaluate(({a,b,original}) => {
       a.sequence.clock(300, 2)
+      // Mapped controls work the tracks of their own desk and never add one.
+      a.controls.invoke('@midi1.mute')
+      if (a.project.tracks.midi.length || a.sequence.channel(1).mute) throw Error('A mapped control made a track')
+      for (const desk of [a, b]) while (desk.project.tracks.midi.length < 16) desk.project.addMidiTrack()
       a.controls.invoke('@midi1.mute')
       a.controls.set('@midi16.volume', 39)
       b.controls.set('@midi1.volume', 64)

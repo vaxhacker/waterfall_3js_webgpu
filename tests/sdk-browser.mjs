@@ -982,6 +982,7 @@ async function studioMusic(page) {
   console.log('Passed PX-24XXL, original Apps and mixer, live routing and WAV checks',proof)
 }
 async function midiBindings(page) {
+  await fillTracks(page)
   const ui = page.locator('controller-studio')
   const choose = name => ui.getByRole('button',{name,exact:true})
   const launch = name => page.getByRole('button',{name,exact:true})
@@ -1075,6 +1076,8 @@ async function musicControls(page, mobile) {
   }
   await button('DualSense').click()
   assert.ok(await devices.count() > 10)
+  // A mapped key acts on a track that exists. It never makes one.
+  assert.deepEqual(await page.evaluate(() => window.waterfallMusic.project.tracks.midi), [])
   const snapshot = await page.evaluate(() => window.waterfallMusic.controls.describe())
   assert.equal(snapshot.namespace, 'waterfallmusic')
   assert.ok(snapshot.commands['@transport.stop'])
@@ -1092,6 +1095,9 @@ async function musicControls(page, mobile) {
   await controller.getByLabel('Filter destinations').fill('midi1.mute')
   await target.selectOption('@midi1.mute')
   await button('Add output').click()
+  await page.keyboard.press('j')
+  assert.deepEqual(await page.evaluate(() => window.waterfallMusic.project.tracks.midi), [])
+  await fillTracks(page)
   assert.equal(await mute(), false)
   await page.keyboard.press('j')
   assert.equal(await mute(), true)
@@ -1111,6 +1117,7 @@ async function musicControls(page, mobile) {
     localStorage.setItem(key, JSON.stringify(profile))
   })
   await page.reload()
+  await fillTracks(page)
   const restored = await page.evaluate(() => window.waterfallMusic.controls.describe().routes)
   assert.deepEqual(restored['key:j'].map(link => link.target), ['@midi1.mute'])
   assert.equal(restored['key:e'], undefined)
@@ -1120,9 +1127,11 @@ async function musicControls(page, mobile) {
   assert.equal(await page.evaluate(() => localStorage.getItem('waterfallsim.bindings.v2')), old)
   await page.keyboard.press('k')
   await controller.locator('input-mirror').waitFor()
-  // An open MIDI Mixer only owns transport shortcuts while it is active.
+  // The transport belongs to the song, whichever window is in front.
   await page.keyboard.press('Space')
-  assert.equal(await page.evaluate(() => window.waterfallMusic.transport.describe().state), 'stopped')
+  await page.waitForFunction(() => window.waterfallMusic.transport.playing)
+  await page.keyboard.press('s')
+  await page.waitForFunction(() => window.waterfallMusic.transport.describe().state === 'stopped')
   await controller.getByLabel('Controller preset', { exact: true }).selectOption('Crossfade')
   await page.evaluate(() => {
     const pad = { id: 'Virtual Xbox', connected: true, mapping: 'standard', index: 0,
