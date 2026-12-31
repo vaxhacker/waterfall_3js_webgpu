@@ -158,6 +158,10 @@ export interface Device {
    * as long, so every voice, filter and echo carries over. Zero starts each
    * pass from silence. */
   carries?: (patch: Patch) => number
+  /** Seconds until a run has all its sound, such as the longest delay before a
+   * first echo. When a pass is shorter, the host plays more of them unheard and
+   * repeats a later one. Only for a device that carries its sound over the loop. */
+  settles?: (patch: Patch) => number
   /** Notes can outlast the pass. The render also fills frame.opening. */
   rings?: boolean
   face: (state: Face) => TemplateResult

@@ -7,6 +7,7 @@ import {
   MusicTransport,
   MusicDocuments,
   renderDevices,
+  blendSeam,
   deviceBank,
   fresh,
 } from './midi/workstation.mjs'
@@ -61,7 +62,17 @@ const echo = {
       for (let i = side.length - 1; i >= late; i--) side[i] += 0.5 * side[i - late]
   },
 }
-for (const d of [drone, echo]) deviceBank.set(d.id, d)
+// A tone that turns up five seconds after the start of a run, two and a half bars late.
+const late = {
+  ...drone,
+  id: 'test-late',
+  settles: () => 5,
+  render(patch, frame) {
+    drone.render(patch, frame)
+    for (const side of [frame.left, frame.right]) side.fill(0, 0, 5 * rate)
+  },
+}
+for (const d of [drone, echo, late]) deviceBank.set(d.id, d)
 const songWith = (order, patches) => {
   const song = new MusicProject()
   song.sequence.setChain(1, { ...song.sequence.chain(1), order, patches })
@@ -105,7 +116,9 @@ test('a removed track takes its longer cycle along and brings it back', () => {
   assert.equal(s.bars, 8)
 })
 
-const render = (song, parts = []) => renderDevices(song, song, parts, true)
+const render = (song, parts = [], loop = true) => renderDevices(song, song, parts, loop)
+/** The volume a new track starts with. */
+const volume = (({ expression, volume }) => (expression * volume) / 127 ** 2)(new StepSequence().channel(1))
 /** The largest step between two samples. */
 const jump = (data, from = 1, to = data.length) => {
   let most = 0
@@ -208,6 +221,55 @@ test('a longer device leaves the other tracks as they were', () => {
   }
 })
 
+test('a device that settles later than its pass is heard in the pass that repeats', () => {
+  const [part] = render(songWith(['test-late'], { 'test-late': { repeats: 1 } }))
+  assert.equal(part.opening, 2)
+  assert.equal(part.buffer.length, 4 * rate)
+  const data = part.buffer.getChannelData(0)
+  assert.ok(data.slice(0, 1.8 * rate).every(v => v === 0), 'the first pass is still silent')
+  const level = data.slice(2 * rate).reduce((top, v) => Math.max(top, Math.abs(v)), 0)
+  assert.ok(Math.abs(level / volume - 0.25) < 0.005, 'level ' + level)
+  // It comes in with a fade, and goes on smoothly into and around the loop.
+  const smooth = jump(data.slice(2 * rate, 3 * rate))
+  assert.ok(jump(data, 1.7 * rate, 2 * rate + 50) <= smooth * 1.3)
+  const around = Float32Array.from([...data.slice(-50), ...data.slice(2 * rate, 2 * rate + 50)])
+  assert.ok(jump(around) <= smooth * 1.3)
+})
+
+test('the join of two passes is never louder than the passes', () => {
+  // Two seconds at a limited level. The passes are opposite at first and agree in
+  // the middle of the join. On average they differ, so the join adds gain there.
+  const square = turned => {
+    const side = Float32Array.from({ length: 2 * rate }, (_, i) =>
+      0.9 * Math.sign(Math.sin((2 * Math.PI * 50 * i + 0.1) / rate)) * (turned(i / rate) ? -1 : 1))
+    return { left: side, right: side.slice() }
+  }
+  const next = square(t => t < 1.93)
+  blendSeam(square(() => false), next, 0.1 * rate)
+  for (const side of [next.left, next.right]) {
+    const peak = side.reduce((top, v) => Math.max(top, Math.abs(v)), 0)
+    assert.ok(Math.abs(peak - 0.9) < 1e-5, 'peak ' + peak)
+  }
+})
+
+test('an export runs on inside the song, like playback, and fades at its end', () => {
+  const song = songWith(['test-drone'], { 'test-drone': { repeats: 1 } })
+  const s = song.sequence
+  s.setChain(2, { ...s.chain(2), order: ['test-drone'], patches: { 'test-drone': { repeats: 2 } } })
+  const of = loop => render(song, [], loop).find(part => part.channel === 1)
+  const played = of(true).buffer.getChannelData(0)
+  const { buffer, opening } = of(false)
+  const data = buffer.getChannelData(0)
+  assert.equal(opening, undefined)
+  assert.equal(data.length, 4 * rate)
+  const last = 4 * rate - 0.01 * rate
+  assert.deepEqual(data.slice(0, last), played.slice(0, last))
+  assert.ok(Math.abs(data.at(-1)) < 1e-6)
+  // On its own it is as long as the song. It then starts and stops as before.
+  const [alone] = render(songWith(['test-drone'], { 'test-drone': { repeats: 1 } }), [], false)
+  assert.equal(alone.buffer.length, 2 * rate)
+})
+
 test('a song from before a new dial opens, and is saved as it was', () => {
   const song = new MusicProject()
   const s = song.sequence
@@ -220,6 +282,12 @@ test('a song from before a new dial opens, and is saved as it was', () => {
   const saved = JSON.parse(documents.save())
   assert.deepEqual(saved.chains[0].patches, { 'test-drone': {}, 'test-echo': {} })
   assert.doesNotThrow(() => documents.inspect(JSON.stringify(saved)))
+  // A file may also spell out the older value.
+  const spelled = structuredClone(saved)
+  spelled.chains[0].patches['test-drone'].repeats = 0
+  assert.doesNotThrow(() => documents.inspect(JSON.stringify(spelled)))
+  spelled.chains[0].patches['test-drone'].other = 0
+  assert.throws(() => documents.inspect(JSON.stringify(spelled)))
   s.editChain(1, { configure: 'test-drone', patch: { repeats: 2 } })
   const changed = JSON.parse(documents.save())
   assert.deepEqual(changed.chains[0].patches['test-drone'], { repeats: 2 })

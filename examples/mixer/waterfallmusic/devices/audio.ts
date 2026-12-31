@@ -59,9 +59,18 @@ function join(first: Stereo, next?: Stereo) {
     }
   }
 }
+/** The loudest sample of either side. */
+function peakOf({ left, right }: Stereo) {
+  let peak = 0
+  for (const side of [left, right])
+    for (let i = 0; i < side.length; i++) peak = Math.max(peak, Math.abs(side[i]!))
+  return peak
+}
 /** Ease the end of the repeating pass into the end of the first one, because
  * both lead to the same downbeat. The gain follows how alike the two are, so
- * neither a steady tone nor a drifting drone swells or dips on the way. */
+ * neither a steady tone nor a drifting drone swells or dips on the way. It
+ * never makes the blend louder than the loudest moment of the two passes, so a
+ * device that limits its own output stays within that limit. */
 export function blendSeam(first: Stereo, next: Stereo, count: number) {
   const size = next.left.length
   // Leave most of a short pass alone. Both passes line up at their ends, as
@@ -82,52 +91,81 @@ export function blendSeam(first: Stereo, next: Stereo, count: number) {
   // 1 is the same signal, 0 an unrelated one, -1 its opposite. Two exact
   // opposites cannot cross without a dip, so the gain stops at about 4.
   const alike = aa && bb ? Math.max(-0.9, ab / Math.sqrt(aa * bb)) : 1
+  const ceiling = Math.max(peakOf(first), peakOf(next))
+  const gains = new Float64Array(size - from)
+  // How much of the gain fits under the ceiling. Without any gain the blend
+  // lies between the two passes, so it always fits.
+  let share = 1
   for (let i = from; i < size; i++) {
     const u = (i + 1 - from) / (size - from)
     const b = u * u * (3 - 2 * u)
     const a = 1 - b
-    const gain = 1 / Math.sqrt(a * a + b * b + 2 * a * b * alike)
-    for (const side of ['left', 'right'] as const)
-      next[side][i] = gain * (a * next[side][i]! + b * first[side][i + other]!)
+    const more = 1 / Math.sqrt(a * a + b * b + 2 * a * b * alike) - 1
+    gains[i - from] = more
+    for (const side of ['left', 'right'] as const) {
+      const mix = a * next[side][i]! + b * first[side][i + other]!
+      next[side][i] = mix
+      const size = Math.abs(mix)
+      if (size * (1 + more * share) > ceiling) share = Math.max(0, (ceiling / size - 1) / more)
+    }
   }
+  for (let i = from; i < size; i++)
+    for (const side of ['left', 'right'] as const)
+      next[side][i] = next[side][i]! * (1 + gains[i - from]! * share)
 }
 
 /** Render the first pass and the one that repeats as one long run. An effect
- * finds its input in both, an instrument finds them silent. */
+ * finds its input in both, an instrument finds them silent. A device that needs
+ * longer than a pass to settle plays some more between the two. Nobody hears
+ * those. The first pass then leads into the settled sound. */
 export function renderOn(d: Device, patch: Patch, frame: AudioFrame, first: Stereo, seam: number) {
   const { left, right, notes, controls, bars = 1 } = frame
   // Playback moves on after the frames of the first pass, a whole number that
   // may lie half a frame beside the beat. The second pass starts right there.
   const size = first.left.length
   const later = (size * frame.tempo) / (15 * frame.rate)
-  const twice = <T extends { at: number }>(events: readonly T[]) => [
-    ...events,
-    ...events.map(e => ({ ...e, at: e.at + later })),
-  ]
-  const blank = () => new Float32Array(size + left.length)
+  const wait = d.settles?.(patch) ?? 0
+  const passes = Math.max(1, Math.min(mostPasses, Math.ceil((wait * frame.rate) / size)))
+  const each = <T extends { at: number }>(events: readonly T[]) =>
+    Array.from({ length: passes + 1 }, (_, n) =>
+      n ? events.map(e => ({ ...e, at: e.at + n * later })) : events,
+    ).flat()
+  const start = passes * size
+  const blank = () => new Float32Array(start + left.length)
   const run = { left: blank(), right: blank() }
   for (const side of ['left', 'right'] as const) {
     run[side].set(first[side])
-    run[side].set(frame[side], size)
+    for (let n = 1; n < passes; n++) run[side].set(frame[side].subarray(0, size), n * size)
+    run[side].set(frame[side], start)
   }
   d.render!(patch, {
     ...frame,
     ...run,
     open: true,
-    length: later + frame.length,
-    bars: bars * 2,
-    notes: twice(notes),
-    controls: twice(controls),
+    length: passes * later + frame.length,
+    bars: bars * (passes + 1),
+    notes: each(notes),
+    controls: each(controls),
   })
   for (const [side, output] of [
     ['left', left],
     ['right', right],
   ] as const) {
     first[side].set(run[side].subarray(0, size))
-    output.set(run[side].subarray(size))
+    output.set(run[side].subarray(start))
   }
-  blendSeam(first, frame, Math.round(seam * frame.rate))
+  const count = Math.round(seam * frame.rate)
+  // Both passes end like the one before the repeating pass, and so lead into it.
+  const before =
+    passes > 1
+      ? { left: run.left.subarray(start - size, start), right: run.right.subarray(start - size, start) }
+      : first
+  blendSeam(before, frame, count)
+  if (before !== first) blendSeam(before, first, count)
 }
+/** 2.2 s, the longest delay of Phase Well, takes three bars at 300 BPM. */
+const mostPasses = 8
+
 /** The bars after which a channel itself repeats. A device on another track can
  * make the song's cycle longer. This channel then keeps its own, so it sounds
  * as before and costs as much as before. */
@@ -164,11 +202,12 @@ const near = (a: unknown, b: unknown) =>
     : a === b || JSON.stringify(a) === JSON.stringify(b)
 
 /** Lay out a channel that repeats sooner over the whole cycle. The first round
- * can have an opening of its own. All later ones are the pass that repeats. */
-function tile(buffer: AudioBuffer, lead: number, own: number, rounds: number) {
+ * can have an opening of its own. All later ones are the pass that repeats.
+ * Without a loop the cycle sounds once, from the opening to a short fade. */
+function tile(buffer: AudioBuffer, lead: number, own: number, rounds: number, loop: boolean) {
   const starts = Array.from({ length: rounds + 1 }, (_, i) => Math.round(i * own * rate))
   const whole = Math.ceil(rounds * own * rate)
-  const opening = lead ? starts[rounds]! : 0
+  const opening = lead && loop ? starts[rounds]! : 0
   const long = new AudioBuffer({ length: opening + whole, numberOfChannels: 2, sampleRate: rate })
   for (const side of [0, 1]) {
     const from = buffer.getChannelData(side)
@@ -181,8 +220,9 @@ function tile(buffer: AudioBuffer, lead: number, own: number, rounds: number) {
       }
     }
     if (lead) lay(0, true)
-    lay(opening, false)
+    if (loop || !lead) lay(opening, false)
   }
+  if (!loop) join({ left: long.getChannelData(0), right: long.getChannelData(1) })
   return { buffer: long, lead: opening }
 }
 
@@ -221,11 +261,13 @@ export function renderDevices(
     const length = Math.ceil(rate * seconds)
     const opens = Math.round(rate * seconds)
     const patchOf = (id: string) => chain.patches?.[id] ?? defaultsFor(deviceBank.get(id)!)
-    const seamOf = (id: string) => (loop ? (deviceBank.get(id)!.carries?.(patchOf(id)) ?? 0) : 0)
+    // A channel that repeats within the cycle runs on there in an export too.
+    const cyclic = loop || rounds > 1
+    const seamOf = (id: string) => (cyclic ? (deviceBank.get(id)!.carries?.(patchOf(id)) ?? 0) : 0)
     // Only Synth has instruments that can carry tails into the next lap.
     // Other buses need a first pass of their own when an effect runs on.
     const flows = processors.some(id => deviceBank.get(id)!.kind === 'effect' && seamOf(id))
-    const rings = flows || processors.some(id => (loop && deviceBank.get(id)!.rings) || seamOf(id))
+    const rings = flows || processors.some(id => (cyclic && deviceBank.get(id)!.rings) || seamOf(id))
     const signals = new Map<Bus, { buffer: AudioBuffer; passes: Stereo[]; lead: number }>()
     const signal = (source: Bus) => {
       let output = signals.get(source)
@@ -258,7 +300,14 @@ export function renderDevices(
         parts.splice(index, 1)
       }
     }
-    const frame = { ...score, scheduled: true, loop, rate, root: song.receiver.tuning, sources: rackSounds }
+    const frame = {
+      ...score,
+      scheduled: true,
+      loop: cyclic,
+      rate,
+      root: song.receiver.tuning,
+      sources: rackSounds,
+    }
     // The buses whose sound now runs on from the first pass into the next.
     const ringing = new Set<Bus>()
     const runs = processors.some(id => seamOf(id))
@@ -274,17 +323,17 @@ export function renderDevices(
             continue
           }
           for (const pass of passes) d.render!(params, { ...frame, ...pass })
-          if (!loop) continue
+          if (!cyclic) continue
           if (passes.length === 1 || ringing.has(source)) join(passes[0]!, passes[1])
           // Both passes start from rest here, and each has to end there too.
           else if (runs) for (const pass of passes) join(pass)
         }
         continue
       }
-      const both = seam > 0 || (loop && !!d.rings)
+      const both = seam > 0 || (cyclic && !!d.rings)
       if (both) ringing.add('Synth')
       const slot = channel + '/' + id
-      const key = JSON.stringify([params, score, frame.root, loop])
+      const key = JSON.stringify([params, score, frame.root, cyclic])
       let dry = cache.get(slot)
       if (dry?.key !== key) {
         const blank = (size: number): Stereo => ({
@@ -310,7 +359,7 @@ export function renderDevices(
       }
     }
     for (const [source, signal] of signals) {
-      const { buffer, lead } = rounds > 1 ? tile(signal.buffer, signal.lead, seconds, rounds) : signal
+      const { buffer, lead } = rounds > 1 ? tile(signal.buffer, signal.lead, seconds, rounds, loop) : signal
       if (
         !buffer.getChannelData(0).every(Number.isFinite) ||
         !buffer.getChannelData(1).every(Number.isFinite)
