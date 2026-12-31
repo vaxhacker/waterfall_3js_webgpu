@@ -171,6 +171,10 @@ test('everyday names put the right effects first', t => {
   const delay = find('delay')
   assert.ok(delay.indexOf('Delay lines') >= folder('Delay').length)
   assert.equal(find('compressor').at(-1), 'Equinox', 'help comes last')
+  const plural = api.indexDevices([
+    device('a', 'Rock Echo', 'midi', 'Note tools'), device('b', 'SPACEDUB', 'effect', 'Delays and echoes')])
+  for (const query of ['echo', 'echoes', 'delay'])
+    assert.equal(api.findDevices(plural, { query, tags: new Set(), place: 'all' }, { favorites: new Set(), recent: [] }).rows[0].key, 'b', query)
   // A letter on its way to a folder's name still looks at titles.
   assert.equal(find('e')[0], 'Equinox')
 })

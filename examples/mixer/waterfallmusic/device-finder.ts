@@ -87,7 +87,7 @@ export const synonyms: Readonly<Record<string, readonly string[]>> = {
   flanger: ['modulation'],
   phaser: ['modulation'],
 }
-const singular = (word: string) => (/[^s]s$/.test(word) && word.length > 2 ? word.slice(0, -1) : word)
+const singular = (word: string) => (word.length > 2 ? word.replace(/(?<=o)es$|(?<=[^s])s$/, '') : word)
 const meanings = new Map(
   Object.entries(synonyms).map(([word, means]) => [singular(word), means.map(singular)]),
 )
