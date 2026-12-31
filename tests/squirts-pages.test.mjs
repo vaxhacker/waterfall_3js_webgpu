@@ -218,6 +218,12 @@ test('a report needs every device, sound and bend, and says what is missing', ()
     ],
   )
   assert.deepEqual(packed.devices[0].findings, ['hums'])
+  // JSON turns non-finite numbers into null, which the page uses for silence.
+  for (const gain of ['NaN', 'Infinity', ' ', 'bad', '1e308']) {
+    const damaged = [...table.slice(0, 2), 'warm/1\towl\t2.5\t' + gain]
+    assert.throws(() => make([full], damaged), /warm\/1.*owl.*dive/)
+  }
+  assert.throws(() => make([{ ...full, exact: undefined }], table), /warm\/1: needs a full run/)
   // An error without a text is still an error, wherever it is.
   for (const broken of [
     { failure: '' },

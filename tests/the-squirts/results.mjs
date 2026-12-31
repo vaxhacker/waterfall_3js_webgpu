@@ -15,7 +15,7 @@ export function results(devices, table, ids, bends) {
       why(flips?.error) ??
       why(tour?.error) ??
       why(sounds?.find(s => s.error !== undefined)?.error) ??
-      (sounds?.length && exact.jump?.curve?.length && flips?.speeds && tour?.shift
+      (sounds?.length && exact?.jump?.curve?.length && flips?.speeds && tour?.shift
         ? undefined
         : 'needs a full run of this version, without --flips, --tour or --tones')
     if (wrong) throw Error(`No page, because of ${id}: ${wrong}`)
@@ -50,7 +50,15 @@ export function results(devices, table, ids, bends) {
       // was playing there.
       gains: rows
         .filter(row => row[0] === id)
-        .flatMap(([, , ...cells]) => cells.map(cell => (cell === '' ? null : Math.round(10 * Number(cell))))),
+        .flatMap(([, sound, ...cells]) =>
+          cells.map((cell, i) => {
+            if (cell === '') return null
+            const gain = Math.round(10 * Number(cell))
+            if (!cell.trim() || !Number.isFinite(gain))
+              throw Error(`No page, because of ${id}: invalid gain for ${sound} at ${bends[i]} in tour.tsv`)
+            return gain
+          }),
+        ),
       findings: findings.map(f => f.text),
     })),
   }
