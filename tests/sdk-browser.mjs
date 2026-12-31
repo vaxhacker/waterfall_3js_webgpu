@@ -528,10 +528,7 @@ export async function musicInstruments(page, mobile) {
     await page.screenshot({path:resolve(process.env.SDK_PICTURES,mobile?'hardware-phone.png':'hardware.png')})
   await play(page,16,'Wf33')
   await button('Close MIDI Mixer').click()
-  await button('Apps').click()
-  const search=page.getByRole('combobox',{name:'Find an app'})
-  await search.fill('px24')
-  await search.press('Enter')
+  await page.evaluate(()=>window.waterfallMusic.desktop.open('steps'))
   await page.locator('px24-studio .matrix').waitFor({state:'attached'})
   await page.locator('px24-studio').getByText('CH 16 · WF-33',{exact:true}).waitFor()
   assert.equal(await page.locator('music-toolbar').count(),1)
@@ -940,7 +937,7 @@ async function studioMusic(page) {
   assert.ok(count>=31)
   for(const id of ['synth','sankyoku','didgeridoo','infinity','apollo','scripture','field','sensor','tekher','spectra','drums'])
     assert.ok(apps.includes(id),id)
-  for(const [name,selector] of [['Agate','rhythm-studio pulse-rings'],['Octopus','octopus-studio'],['LFO Studio','lfo-rack'],['Audio Mixer','sound-mixer']]){
+  for(const [name,selector] of [['Octopus','octopus-studio'],['LFO Studio','lfo-rack'],['Audio Mixer','sound-mixer']]){
     await page.getByRole('button',{name:'Apps',exact:true}).click()
     const field=page.getByRole('combobox',{name:'Find an app'})
     await field.fill(name)

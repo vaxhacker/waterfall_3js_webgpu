@@ -15,6 +15,9 @@
   padding: 7px 10px;
 }
 .extensions button:hover { color: var(--aqua); }
+.extension-group { flex: none; }
+.extension-group summary { padding: 9px 13px; font-size: 14px; cursor: pointer; }
+.extension-group summary small { color: var(--ui-muted); }
 .extensions.standalone {
   display: grid;
   flex: auto;

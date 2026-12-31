@@ -17,6 +17,7 @@ import type { AppId } from '@waterfallsim/studio/ui/app-directory'
 import { AppPresetLibrary, libraries } from '@waterfallsim/studio/ui/app-presets'
 import type { NameRequest } from '@waterfallsim/studio/ui/program-bar'
 import type { DeviceProgram } from '@waterfallsim/studio/ui/rack-device'
+import { addTo, canRemove, devicesOn, type ChainPlace } from '@waterfallmusic/sdk/chain-place'
 import { defaultsFor, deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
 import { guitarPower } from '@waterfallmusic/sdk/guitar/devices'
@@ -27,6 +28,7 @@ import {
   midiDevices,
   type BasicDevice,
 } from '@waterfallmusic/sdk/midi-effects'
+import { MusicProject } from '@waterfallmusic/sdk/project'
 import type { DeviceSettings, Program, ProgramSource, TrackDevice } from '@waterfallmusic/sdk/track-devices'
 
 const nameLimit = 60
@@ -343,6 +345,33 @@ export function programSource(device: TrackDevice): ProgramSource | undefined {
       edit(() => user.remove(name))
     },
   }
+}
+
+// Presets come from a device that exists. This song never plays and is never saved.
+let spare: MusicProject | undefined
+const sources = new Map<string, ProgramSource | undefined>()
+/** The presets that a device will have once it is added, for the picker. */
+export function programsFor(place: ChainPlace, key: string): readonly Program[] {
+  const on = typeof place === 'number' ? 1 : place
+  const name = (typeof place === 'number' ? '' : 'strip ') + key
+  if (!sources.has(name)) {
+    if (!spare) {
+      spare = new MusicProject()
+      spare.addMidiTrack()
+    }
+    try {
+      const here = () => devicesOn(spare!, on)
+      // Steps are on every track already.
+      const uid = here().find(({ entry }) => entry.key === key)?.uid ?? addTo(spare, on, key)
+      const added = here().find(device => device.uid === uid)
+      sources.set(name, added && programSource(added))
+      if (added && canRemove(added)) added.remove()
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error
+      sources.set(name, undefined)
+    }
+  }
+  return sources.get(name)?.list() ?? []
 }
 
 /** Load the next program in either direction. The list goes around. */

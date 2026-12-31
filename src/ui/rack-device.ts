@@ -65,8 +65,9 @@ export class RackDevice extends LitElement {
   declare stage?: MeterStage
   declare reader?: MeterReader
   declare windowed?: boolean
-  /** The device is open in its own window. The same button then brings that to the front. */
-  declare brokenOut?: boolean
+  /** The device is open in its own window. The same button then brings that to the front.
+   * No button without a value. */
+  declare brokenOut?: boolean | undefined
   /** No button without a value. */
   declare power?: boolean | undefined
   /** `false` leaves out the ×, for a device that has to stay. */
@@ -278,8 +279,8 @@ export class RackDevice extends LitElement {
         ${program ? this.presets(program) : nothing}
       </div>
       <div class="window">
-        <button type="button" class="out" aria-label=${brokenOut ? `Show the ${heading} window` : `Open ${heading} in its own window`}
-          @click=${() => emit(this, 'break-out', undefined)}>${icon('open', 16)}</button>
+        ${brokenOut === undefined ? nothing : html`<button type="button" class="out" aria-label=${brokenOut ? `Show the ${heading} window` : `Open ${heading} in its own window`}
+          @click=${() => emit(this, 'break-out', undefined)}>${icon('open', 16)}</button>`}
         <button type="button" aria-controls="face" aria-expanded=${!this.folded}
           aria-label=${(this.folded ? 'Expand ' : 'Fold ') + heading}
           aria-description=${this.folded ? 'Show the controls again.' : 'Hide the controls and keep the device running.'}

@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { resolve } from 'node:path'
 import { build } from 'esbuild'
-import { chromium } from 'playwright-core'
+import { launchChrome } from './launch-chrome.mjs'
 import { mixerPage } from '../build/host.mjs'
 import { policy } from '../build/sdk-check.mjs'
 import { litStyles } from '../build/styles.mjs'
@@ -34,7 +34,7 @@ const server = createServer((request, response) => {
 })
 await new Promise(done => server.listen(0, '127.0.0.1', done))
 const url = 'http://127.0.0.1:' + server.address().port + '/'
-const browser = await chromium.launch({
+const browser = await launchChrome({
   channel: 'chrome', headless: true,
   args: ['--mute-audio', '--disable-gpu', '--disable-webgl', '--autoplay-policy=no-user-gesture-required'],
 })

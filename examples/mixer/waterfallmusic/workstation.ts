@@ -62,6 +62,10 @@ import { deviceApp, devicesOn, placeExists } from '@waterfallmusic/sdk/chain-pla
 import { addableDevices } from '@waterfallmusic/sdk/track-devices'
 import glass from './music.svg' with { type: 'text' }
 import tile from './music-tile.svg' with { type: 'text' }
+import falls from './mixer-falls.webp'
+
+// Strips are installed over the falls, as in MIDI Mixer.
+const bay = `--mixer-bay:#17302f url("${falls}") 62% 24% / cover;--mixer-bay-label:#0c1a1acc`
 
 // These rewrite a whole WaterfallSim scene. A desk with tracks has no place for them.
 const sceneOnly: readonly InstrumentId[] = ['puremoods', 'beatdevil']
@@ -275,7 +279,7 @@ export function createWorkstation(
             ] as const
           }),
         )
-        return html`<sound-mixer ${ref(sound)} externalTransport .haptics=${!!project.audio.haptics} .audioStrips=${strips}
+        return html`<sound-mixer style=${bay} ${ref(sound)} externalTransport .haptics=${!!project.audio.haptics} .audioStrips=${strips}
         .trackActions=${(track: string) => {
           const bus = project.tracks.audio.find(id => id === track)
           return trackControls(
@@ -319,6 +323,7 @@ export function createWorkstation(
         description: device.kind + ' · ' + device.help,
         icon: device.kind === 'instrument' ? 'sound' : 'sliders',
         width: 890,
+        group: 'Whole song',
         view: () =>
           html`<div @tune=${editRack}>${devicePanel(id, {
             settings: { ...project.settings, constellation: project.constellation },

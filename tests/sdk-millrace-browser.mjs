@@ -22,10 +22,8 @@ export async function millraceChecks(page) {
   const select = channel => mixer.getByRole('button', { name: 'Select MIDI channel ' + channel, exact: true }).click()
   await mixer.waitFor()
   await toolbar.waitFor()
-  const apps = page.locator('instrument-menu')
-  await apps.locator('button.trigger').click()
-  await apps.locator('input[type=search]:visible').first().fill('Millrace')
-  await apps.locator('.extensions button').filter({ hasText: 'Millrace' }).first().click()
+  // It belongs on a track, so Apps does not list it. Scripts still open its window.
+  await page.evaluate(() => window.waterfallMusic.desktop.open('generate-millrace'))
   await face.waitFor()
   assert.equal(await page.evaluate(() => window.waterfallMusic.desktop.isOpen('midi')), true)
   assert.equal(await toolbar.count(), 1)

@@ -54,7 +54,7 @@ export class DuetDesktop extends LitElement {
       :host([data-music]) nav button:not(.trigger) span {display:none}
     }
     @media (max-width: 580px) {
-      :host([data-music]) nav > button:is([data-id=wf33],[data-id=mixer]) { display:none; }
+      :host([data-music]) nav > button:is([data-id=notes],[data-id=lfo],[data-id=octopus],[data-id=bindings]) { display:none; }
     }
     :host([data-music]) nav { max-width:calc(100% - 28px);z-index:3 }
     :host([data-music]) desktop-window:not([floating]) {left:max(8px,(100% - var(--window-width))/2);--window-height:calc(100dvh - var(--music-top, 86px) - var(--dock-height,0px) - 28px)}
@@ -111,7 +111,7 @@ export class DuetDesktop extends LitElement {
       :host([data-embedded]) desktop-window[data-guest]:not([floating]) {--step:0px}
     }
     @container desk (width < 581px) {
-      nav > button:is([data-id=mixer],[data-id=wf33]) {display:none}
+      nav > button[data-id=bindings] {display:none}
     }
     @container desk (width < 425px) {
       nav button[data-id=agate] {display:none}
