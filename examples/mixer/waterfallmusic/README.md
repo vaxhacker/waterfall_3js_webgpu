@@ -300,7 +300,7 @@ project.routeAudio(1, "Bells");
 
 ### Device programs and routing
 
-The rack carries its own programs and sounds. Pad numbers start on the built-in bank. Pads 1–3 play the full sounds. Pads 4–16 play shorter or reversed versions. On a compatible instrument, enable **Use loaded Sampler pads** to substitute your own recordings by pad number. A loaded pad supplies its trim and direction to both playback and WAV export. Empty pads use the built-in recordings. The song saves this switch. It does not embed the recordings. Check the loaded pad numbers before playing a reopened song, or export a WAV to preserve the sound.
+The rack carries its own programs and sounds. Pad numbers start on the built-in bank. Pads 1–3 play the full sounds. Pads 4–16 play shorter or reversed versions. On a compatible instrument, press **Sampler pads** to substitute your own recordings by pad number. A loaded pad supplies its trim and direction to both playback and WAV export. Empty pads use the built-in recordings. The song saves this switch. It does not embed the recordings. Check the loaded pad numbers before playing a reopened song, or export a WAV to preserve the sound.
 
 In **Overtone Mill**, send notes from a PX-24XXL track and choose **Cedar Light**, **Felt Bass** or **Chapel Air**. Draw a ridge across the 24 levels. Pin a band to keep it steady while the three motion lanes shift the rest. **Engine** starts on **Pads**. Choose **Sines** to play independent oscillators without a recording. **Upper partials** extends the bank from 24 to 64. **Inharmonicity** detunes the partials and **Phase spread** changes their starting phases.
 

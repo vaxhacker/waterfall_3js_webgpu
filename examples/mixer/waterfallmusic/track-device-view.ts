@@ -12,6 +12,7 @@ import {
   panelSettings,
 } from '@waterfallmusic/sdk/constellation/faces/host'
 import { deviceStrips } from '@waterfallmusic/sdk/channel-title'
+import { keyButton } from '@waterfallmusic/sdk/choice'
 import { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
 import { monitorOutput, rackPanel } from '@waterfallmusic/sdk/devices/panel'
 import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
@@ -164,15 +165,15 @@ const views: Record<string, View> = {
     const linked = !!sequence.chain(channel).samplerPads?.includes(id)
     const pads = linked ? project.sampler.describe().pads.flatMap((pad, i) => (pad ? [i + 1] : [])) : []
     const owner = project.trackId(channel)
-    const select = (event: Event) => {
+    const toggle = () => {
       if (project.trackId(channel) !== owner || !sequence.chain(channel).order.includes(id)) return
-      sequence.editChain(channel, { sampler: id, linked: (event.currentTarget as HTMLInputElement).checked })
+      sequence.editChain(channel, { sampler: id, linked: !linked })
     }
     return html`<div>
-      <label class="param"><input type="checkbox" .checked=${linked} @change=${select}>
-        Use loaded Sampler pads
-        ${linked ? (pads.length ? ' · ' + pads.join(', ') + ' · other pads built in' : ' · none loaded, using built-in pads') : nothing}
-      </label>${panel}
+      <div class="pads">
+        ${keyButton(html, { label: 'Sampler pads', pressed: linked }, 'Sampler pads', toggle)}
+        ${pads.length ? html`<output aria-label="Loaded pads">${pads.join(' ')}</output>` : nothing}
+      </div>${panel}
     </div>`
   },
   px: (_, { project, transport, device }) =>
