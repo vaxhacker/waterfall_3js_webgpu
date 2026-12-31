@@ -7,10 +7,10 @@ const dips = { limiter: 2, glue: 6, warm: 6 }
 // not clear it. So they may be up to 3 dB off when a sound returns after the tour,
 // but like everything else they have to be right again after a few seconds of it.
 const memory = { glue: 3, warm: 3 }
-// A steady 12 kHz tone, and the bends that leave it that high. A filter set to a few
-// hundred Hz takes out all of it, and that is its job. The other bends bring it down
-// to where a filter has to let something through.
-const tooHigh = /^intersample, (raw|backwards|sweep|tremolo|spin|surge)$/
+// The Ladder is a low-pass, so a steady 12 kHz tone is what it takes out. With tremolo
+// -106 dB of it are left, with every other bend more than -100. Below -120 dB nothing
+// came out at all, and that is never its job.
+const filtered = ({ id }, { stop, out }) => id === 'vent/3' && stop === 'intersample, tremolo' && out > -120
 export function findings(device, exact, sounds, flips, tour) {
   // `size` is how bad it is in the unit of that finding, for sorting.
   const out = [],
@@ -53,7 +53,7 @@ export function findings(device, exact, sounds, flips, tour) {
     say(
       'fold',
       worst.worst,
-      `puts a false tone at ${Math.round(worst.at)} Hz, ${worst.worst.toFixed(0)} dB under a ${worst.hz} Hz note`,
+      `puts a false tone at ${Math.round(worst.at)} Hz, ${(-worst.worst).toFixed(0)} dB under a ${worst.hz} Hz note`,
     )
   if (hush?.noise > -60) say('noise', hush.noise, `makes ${hush.noise.toFixed(0)} dB of noise with nothing playing`)
   // Equal to a hundredth of a dB on both sides means that the device summed them.
@@ -113,11 +113,17 @@ export function findings(device, exact, sounds, flips, tour) {
     // Sounds go in at -1.9 dB, so this is 8 dB more than the loudest input.
     if (device.family !== 'limiter' && top.peak > 6)
       say('tour-hot', top.peak, `peaks at ${top.peak.toFixed(1)} dB on ${where}`)
-    // Gone on the tour and 40 dB louder by itself means that something broke on the way.
-    // Less than that can be an envelope that opens for the first sound after a rest. One
-    // that is silent both times counts when a clear sound went in.
+    // Every stop in this list came out below -100 dB. It is a fault in any of three cases:
+    // - It was heard when it played by itself, so something broke on the way. A filter of
+    //   FUMAR0LE follows the loudness with an envelope, which opens further for a whisper
+    //   after a rest than between other sounds. The TB-303 does so by 22 dB.
+    // - It was 30 dB louder by itself. No envelope of ours does that.
+    // - A clear sound went in, and nothing came out either time.
     const lost = tour.silent.filter(
-      s => s.alone - s.out > 40 || (s.in > -60 && !(device.family === 'vent' && tooHigh.test(s.stop))),
+      s =>
+        (s.alone > -90 && !(device.family === 'vent' && s.in < -60)) ||
+        s.alone - s.out >= 30 ||
+        (s.in >= -60 && !filtered(device, s)),
     )
     if (lost.length)
       say('tour-silent', lost.length, `goes silent ${lost.length} times on the tour, first on ${lost[0].stop}`)

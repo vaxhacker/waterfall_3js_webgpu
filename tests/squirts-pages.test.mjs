@@ -3,9 +3,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { page } from './the-squirts/page/page.mjs'
+import { results as pack } from './the-squirts/results.mjs'
 
 // JSDOM has no layout, canvas or audio. The pages draw without them.
-async function open(t, html, { hash = '', narrow = false } = {}) {
+async function open(t, html, { hash = '', narrow = false, asked = [] } = {}) {
   const errors = [],
     virtualConsole = new VirtualConsole()
   virtualConsole.on('jsdomError', error => errors.push(error.message))
@@ -21,7 +22,10 @@ async function open(t, html, { hash = '', narrow = false } = {}) {
         disconnect() {}
       }
       window.Element.prototype.scrollIntoView = () => {}
-      window.matchMedia = () => Object.assign(new window.EventTarget(), { matches: narrow })
+      window.matchMedia = query => {
+        asked.push(query)
+        return Object.assign(new window.EventTarget(), { matches: narrow })
+      }
       window.HTMLCanvasElement.prototype.getContext = () => null
       window.HTMLMediaElement.prototype.play = async function () {
         this.playing = true
@@ -149,7 +153,10 @@ test('the results page opens the device in its address and follows a choice', as
     [...find('row-table')[0].columns].map(({ id }) => id),
     ['device', 'family', 'finding'],
   )
-  const phone = await open(t, html, { narrow: true })
+  // Any finger gets large cells, also on a laptop where a mouse is the main pointer.
+  const asked = [],
+    phone = await open(t, html, { narrow: true, asked })
+  assert.ok(asked.some(query => query.includes('(any-pointer: coarse)')))
   assert.deepEqual(
     [...phone.find('row-table')[0].columns].map(({ id }) => id),
     ['device', 'finding'],
@@ -159,6 +166,73 @@ test('the results page opens the device in its address and follows a choice', as
   await settle()
   assert.equal(find('h2').at(-1).textContent, '</script><b>Second')
   assert.equal(view.isConnected, true)
+})
+
+test('going back to the bare address keeps it, so Forward still works', async t => {
+  const { window, settle, find } = await open(t, await page('results-page', 'squirts-results', 'Results', results))
+  find('heat-map')[0].dispatchEvent(new window.CustomEvent('choose', { detail: { row: 1, column: 0 } }))
+  await settle()
+  for (const [way, address] of [
+    ['back', 'http://localhost/'],
+    ['forward', 'http://localhost/#warm/2'],
+  ]) {
+    window.history[way]()
+    await settle()
+    assert.equal(window.location.href, address)
+  }
+  assert.equal(find('h2').at(-1).textContent, '</script><b>Second')
+})
+
+test('only a converter shows false tones without the line for a finding', async t => {
+  const one = family => ({ ...results, devices: [{ ...results.devices[0], family }] })
+  for (const [family, rule] of [
+    ['converter', undefined],
+    ['tape', -40],
+  ]) {
+    const { find } = await open(t, await page('results-page', 'squirts-results', 'Results', one(family))),
+      chart = find('column-chart').find(({ label }) => label.startsWith('False tones'))
+    assert.equal(chart.rule, rule)
+  }
+})
+
+test('a report needs every device, sound and bend, and says what is missing', () => {
+  const sounds = [
+      { sound: 'kick', family: 'drum' },
+      { sound: 'owl', family: 'bird' },
+    ],
+    full = {
+      ...results.devices[0],
+      sounds,
+      flips: { speeds: results.devices[0].speeds },
+      tour: { shift: {} },
+      findings: [{ text: 'hums' }],
+    },
+    table = ['device\tsound\traw\tdive', 'warm/1\tkick\t-1.04\t', 'warm/1\towl\t2.5\t0'],
+    packed = pack([full], table)
+  assert.deepEqual(
+    [packed.bends, packed.devices[0].gains],
+    [
+      ['raw', 'dive'],
+      [-10, null, 25, 0],
+    ],
+  )
+  assert.deepEqual(packed.devices[0].findings, ['hums'])
+  // An error without a text is still an error, wherever it is.
+  for (const broken of [
+    { failure: '' },
+    { flips: { error: '' } },
+    { tour: { error: '' } },
+    { sounds: [sounds[0], { ...sounds[1], error: '' }] },
+  ])
+    assert.throws(() => pack([{ ...full, ...broken }], table), /warm\/1: it failed without a message/)
+  assert.throws(() => pack([{ ...full, flips: undefined }], table), /warm\/1: needs a full run/)
+  for (const rows of [
+    [table[0], table[2]],
+    [table[0], table[2], table[1]],
+    [...table, table[2]],
+  ])
+    assert.throws(() => pack([full], rows), /not the sounds of this run/)
+  assert.throws(() => pack([full], [...table.slice(0, 2), 'warm/1\towl\t2.5']), /every bend/)
 })
 
 test('the tour page plays from the cell that was chosen and marks what was heard', async t => {

@@ -131,6 +131,10 @@ export class GraphPlot extends LitElement {
     this.probe = best
     if (event.buttons || event.type === 'pointerdown') emit(this, 'probe', best)
   }
+  /** A finger always leaves when it lifts. What it chose stays until the focus goes. */
+  private readonly leave = (event: PointerEvent) => {
+    if (event.pointerType !== 'touch') this.probe = undefined
+  }
   private readonly key = (event: KeyboardEvent) => {
     const next = stepKey(event, this.now, this.xs.length)
     if (next === undefined) return
@@ -165,7 +169,7 @@ export class GraphPlot extends LitElement {
           aria-valuetext=${`${this.sayX(xs[now]!)}. ${traces.map(({ name, values }) => `${name}: ${this.say(values[now])}`).join(', ')}`}
           @pointermove=${this.point}
           @pointerdown=${this.point}
-          @pointerleave=${() => (this.probe = undefined)}
+          @pointerleave=${this.leave}
           @blur=${() => (this.probe = undefined)}
           @keydown=${inputDispatcher.focused(this.key)}
         >

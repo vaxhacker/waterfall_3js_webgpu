@@ -152,14 +152,13 @@ export function ride(make, rate, { l, r, stops }, late = 0) {
       dc: tidy(max(abs(dcL), abs(dcR)) / n),
     }
   })
-  // One stop by itself through a fresh device: its peak and its level, in dB. The
-  // device hears the usual rest first. A gate starts out open and a filter glides to
-  // its place, so a whisper would come through right at the start and never again.
-  const solo = ({ at, n: length }) => {
+  // One stop by itself through a fresh device: its peak and its level, in dB. `quiet`
+  // is how many samples of silence the device hears first.
+  const solo = ({ at, n: length }, quiet = 0) => {
     const unit = make(rate)
     let peak = 1e-9,
       power = 0
-    for (let i = -rest; i < length + late; i += block) {
+    for (let i = -quiet; i < length + late; i += block) {
       const x = [l, r].map(c => {
         const part = new Float32Array(block)
         if (i >= 0 && i < length) part.set(c.subarray(at + i, at + Math.min(length, i + block)))
@@ -167,7 +166,7 @@ export function ride(make, rate, { l, r, stops }, late = 0) {
       })
       a.fill(0)
       b.fill(0)
-      unit(x[0], x[1], a, b, i + rest)
+      unit(x[0], x[1], a, b, i + quiet)
       for (let j = 0; j < block; j++) {
         if (!Number.isFinite(a[j] + b[j])) throw Error('nonfinite sample in a stop by itself')
         // Only the stop itself counts, as on the tour. Not the delay before it and
@@ -184,8 +183,11 @@ export function ride(make, rate, { l, r, stops }, late = 0) {
   const top = read.reduce((most, row, i) => (row.peak > read[most].peak ? i : most), 0)
   read[top].alone = solo(stops[top]).peak
   // The same for every stop with nothing to hear. A gate or a filter may close on
-  // it, and then does so again. A device that broke on the way plays it now.
-  for (const [i, row] of read.entries()) if (row.gain !== null && row.out < -100) row.silentAlone = solo(stops[i]).out
+  // it, and then does so again. A device that broke on the way plays it now. It gets the
+  // usual rest first: a gate starts out open and a filter glides to its place, so right
+  // at the start a whisper would come through that never does again.
+  for (const [i, row] of read.entries())
+    if (row.gain !== null && row.out < -100) row.silentAlone = solo(stops[i], rest).out
   // How many returns have nothing to hear, below -100 dB: `gone` after the tour,
   // `mute` after the rest. A level compares two sounds, so it needs both.
   const silent = power => power / (2 * n) < 1e-10,

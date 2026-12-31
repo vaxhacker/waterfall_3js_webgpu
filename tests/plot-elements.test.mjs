@@ -165,6 +165,19 @@ test('a line chart keeps its place when its line gets shorter, and lets go of th
   Object.assign(plot, line([1, 2, 3, 4, 5]))
   await plot.updateComplete
   assert.equal(said(), 'at 4', 'back to the place of the owner')
+  // A mouse that leaves takes its reading along. A finger leaves with every tap, so
+  // what it chose stays until the focus goes. JSDOM has no pointer events.
+  const pointer = async (type, pointerType) => {
+    drawing.dispatchEvent(Object.assign(new window.MouseEvent(type, { bubbles: true, clientX: 0 }), { pointerType }))
+    await plot.updateComplete
+    return said()
+  }
+  drawing.getBoundingClientRect = () => ({ left: 0, width: 420 })
+  assert.deepEqual([await pointer('pointermove', 'mouse'), await pointer('pointerleave', 'mouse')], ['at 1', 'at 4'])
+  assert.deepEqual([await pointer('pointerdown', 'touch'), await pointer('pointerleave', 'touch')], ['at 1', 'at 1'])
+  drawing.dispatchEvent(new window.Event('blur'))
+  await plot.updateComplete
+  assert.equal(said(), 'at 4')
   // A log scale has no place for 0 or less. It falls back to even steps.
   for (const xs of [
     [0, 1, 2, 3, 4],

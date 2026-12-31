@@ -680,8 +680,8 @@ test('the tour names the right sound, leaves a wire alone and catches a device t
     holed.silent.map(s => s.stop),
     ['acid, spin'],
   )
-  const lost = (family, silent) =>
-    findings({ ...device, family }, {}, [], undefined, { ...wire, silent }).map(f => f.kind)
+  const lost = (family, silent, id = device.id) =>
+    findings({ ...device, id, family }, {}, [], undefined, { ...wire, silent }).map(f => f.kind)
   assert.deepEqual([lost('warm', holed.silent), lost('vent', holed.silent)], [['tour-silent'], ['tour-silent']])
   // A gate that stays shut below -50 dB, on a tour with one faint sound. Shut both
   // times, so no fault. The same silence from a clear sound is one, unless a filter did it.
@@ -722,19 +722,33 @@ test('the tour names the right sound, leaves a wire alone and catches a device t
   assert.ok(slowly.silent.length > 0 && slowly.silent.every(s => s.stop.startsWith('faint') && s.alone < -100))
   assert.ok(gate.silent.length > 5 && gate.silent.every(s => s.stop.startsWith('faint') && s.alone < -100))
   assert.deepEqual(lost('undertow', gate.silent), [])
-  // A filter may take out a pure 12 kHz tone. Anything else it has to let through.
-  const clear = stop => [{ stop, family: 'test', in: -20, out: -140, alone: -140 }]
-  assert.deepEqual(
-    [lost('undertow', clear('intersample, raw')), lost('vent', clear('intersample, raw'))],
-    [['tour-silent'], []],
-  )
-  // Crushed to 4 kHz, the same tone is nearly a constant. A filter passes that.
-  assert.deepEqual(lost('vent', clear('intersample, crush')), ['tour-silent'])
-  assert.deepEqual(lost('vent', clear('whitenoise, backwards')), ['tour-silent'])
-  // A whisper that an envelope lets through a little better after a rest, and one that
-  // is cut off completely.
-  const whisper = out => [{ stop: 'whisper, sweep', family: 'test', in: -74, out, alone: -81 }]
-  assert.deepEqual([lost('vent', whisper(-103)), lost('vent', whisper(-140))], [[], ['tour-silent']])
+  // One low-pass takes out a pure 12 kHz tone, but never all of it. The other filters
+  // have to let that tone through, and all of them anything else.
+  const clear = (stop, out = -106) => [{ stop, family: 'test', in: -3, out, alone: out }],
+    high = 'intersample, tremolo'
+  assert.deepEqual(lost('vent', clear(high), 'vent/3'), [])
+  for (const [stop, id, out] of [
+    [high, 'vent/3', -140],
+    [high, 'vent/1'],
+    ['intersample, surge', 'vent/3'],
+    ['intersample, crush', 'vent/3'],
+    ['whitenoise, backwards', 'vent/3'],
+  ])
+    assert.deepEqual(lost('vent', clear(stop, out), id), ['tour-silent'], `${stop} ${id} ${out}`)
+  // Hiss covers a mute: the sound is gone, but -110 dB are left. By itself it is heard.
+  // An envelope that opens 22 dB further for a whisper after a rest is no fault, but
+  // only for a whisper and only in a filter.
+  const heard = (into, out, alone) => [{ stop: 'whisper, sweep', family: 'test', in: into, out, alone }]
+  for (const [family, silent, kinds] of [
+    ['undertow', heard(-74, -110, -74), ['tour-silent']],
+    ['vent', heard(-74, -110, -74), ['tour-silent']],
+    ['vent', heard(-74, -103, -81), []],
+    ['vent', heard(-50, -103, -81), ['tour-silent']],
+    ['undertow', heard(-74, -103, -81), ['tour-silent']],
+    ['undertow', heard(-74, -140, -110), ['tour-silent']],
+    ['undertow', heard(-74, -120, -106), []],
+  ])
+    assert.deepEqual(lost(family, silent), kinds, `${family} ${JSON.stringify(silent)}`)
   // A bad sample hides in the rest after the tour. It still has to be found.
   const last = track.stops.at(-1)
   assert.throws(

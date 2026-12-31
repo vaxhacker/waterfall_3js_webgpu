@@ -212,13 +212,13 @@ export class SquirtsResults extends LitElement {
   private bars(
     label: string,
     columns: readonly Column[],
-    more: { name: string; bottom: number; top: number; base?: number; rule?: number },
+    more: { name: string; bottom: number; top: number; base?: number; rule?: number | undefined },
   ) {
     return html`<column-chart label=${label} y-name=${more.name} .columns=${columns} .chosen=${this.columns[label] ?? 0}
       .bottom=${more.bottom} .top=${more.top} .base=${more.base ?? 0} .rule=${more.rule} rule-name=${more.rule === undefined ? '' : `Finding above ${more.rule} dB`}
       @choose=${({ detail }: CustomEvent<number>) => (this.columns = { ...this.columns, [label]: detail })}></column-chart>`
   }
-  private charts({ exact, speeds, shift }: Device) {
+  private charts({ family, exact, speeds, shift }: Device) {
     const inputs = exact.ladder1000.map(({ input }) => input),
       levels = [-60, -45, -30, -15, 0],
       name = 'dBFS in'
@@ -292,7 +292,8 @@ export class SquirtsResults extends LitElement {
           value: worst,
           text: `${db(worst)} at ${Math.round(at)} Hz`,
         })),
-        { name: 'Note', bottom: -120, top: 0, base: -120, rule: -40 },
+        // A converter is meant to fold, so it gets no finding for it and no line here.
+        { name: 'Note', bottom: -120, top: 0, base: -120, rule: family === 'converter' ? undefined : -40 },
       )}
       ${this.bars(
         '10 ms after a loud burst',
