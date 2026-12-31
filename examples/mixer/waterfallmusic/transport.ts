@@ -1178,11 +1178,15 @@ export class MusicTransport extends EventTarget {
           // Stay silent meanwhile. The real window opens once the clock is set.
           audio.playbackWindow(ctx.currentTime + 60)
           await ready
-          // A dial can open the first moving band meanwhile.
-          if (ticket === this.ticket)
-            await readyToMove(ctx, () => rackEQs(this.project.frame(this.offset, false, true)))
-          // A speaker can change while the rack loads a recording, after resume.
-          if (ticket === this.ticket) await speakerReady(ctx)
+          // While a recording loads, the speaker can change and a dial can open
+          // the first moving band. Each can also happen while the other one waits.
+          do {
+            if (ticket !== this.ticket) return
+            await speakerReady(ctx)
+          } while (
+            ticket === this.ticket &&
+            (await readyToMove(ctx, () => rackEQs(this.project.frame(this.offset, false, true))))
+          )
         }
         if (ticket !== this.ticket) return
       } while (wish !== this.wish)

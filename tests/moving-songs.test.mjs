@@ -6,7 +6,9 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { constellation, createInsert, fresh, MusicProject, MusicTransport } from './midi/workstation.mjs'
 import { studio } from './moving-graph.mjs'
+import { Sound } from './transport/sound-desk.mjs'
 
 // The song finds the simulator by the names in its list of exports.
 const names = createRequire(resolve('src/package.json'))
@@ -172,4 +174,55 @@ test('Play waits for a band that only a route opens, and tells when it cannot', 
   assert.deepEqual([transport.playing, transport.error, started.length], [false, 'The EQ could not load', 0])
   transport.close()
   song.close()
+})
+
+test('Play waits for a band that opens while the speaker changes', async t => {
+  // The EQ was looked at before the speaker, and not again. This cut then
+  // missed the first notes, or all of them when its processor could not load.
+  const { window: before, AudioBuffer: buffer, indexedDB: files } = globalThis
+  Object.assign(globalThis, { window: { setInterval: () => 1, setTimeout: () => 2 }, AudioBuffer: Sound })
+  t.after(() => Object.assign(globalThis, { window: before, AudioBuffer: buffer, indexedDB: files }))
+  t.mock.method(constellation.glaciermill, 'create', () => ({ close: nothing, pulse: nothing, update: nothing }))
+  for (const works of [true, false]) {
+    const { ctx } = studio(rate, () => [1, 0, 0, 0, 0]), install = ctx.audioWorklet.addModule, seen = []
+    delete ctx.startRendering
+    ctx.createStereoPanner = () => Object.assign(ctx.createGain(), { pan: ctx.createGain().gain })
+    ctx.createWaveShaper = () => ctx.createGain()
+    ctx.addEventListener = nothing
+    ctx.audioWorklet.addModule = async url => {
+      seen.push('load')
+      await new Promise(setImmediate)
+      if (!works) throw Error('no')
+      await install(url)
+      seen.push('loaded')
+    }
+    const song = new MusicProject(), slot = fresh('glaciermill')
+    song.setConstellation({ glaciermill: { ...slot, on: true, patch: { ...slot.patch, take: 1, kept: 1 } } })
+    song.tune({ effectChains: { Master: ['EQ'], TapeA: [], TapeB: [] }, audioEqCRange: 0 })
+    const rack = createInsert('Master', ctx.createGain(), ctx.createGain(), undefined, undefined, undefined, true)
+    song.audio = { context: ctx, resume: async () => {}, close: nothing, input: () => ctx.createGain(),
+      playbackWindow: at => { if (at < 60) seen.push('sound') }, updateScene: (_, s) => rack.updateMaster(s, ['EQ']) }
+    const transport = new MusicTransport(song)
+    // The saved take of Glacier Mill is read now, and the listener picks another speaker.
+    globalThis.indexedDB = { open() {
+      const tx = { objectStore: () => ({ get: () => ({ result: undefined }) }) }, request = { result: { transaction: () => tx, close: nothing } }
+      setImmediate(() => {
+        request.onsuccess()
+        ctx.setSinkId = () => new Promise(done => setImmediate(() => {
+          seen.push('speaker')
+          song.tune({ audioEqCRange: -12 })
+          done()
+        }))
+        transport.speakerChosen()
+        tx.oncomplete()
+      })
+      return request
+    } }
+    await transport.play()
+    assert.deepEqual([seen.slice(0, works ? 4 : 2), transport.playing, transport.error],
+      works ? [['speaker', 'load', 'loaded', 'sound'], true, ''] : [['speaker', 'load'], false, 'The EQ could not load'])
+    transport.close()
+    song.close()
+    rack.close()
+  }
 })

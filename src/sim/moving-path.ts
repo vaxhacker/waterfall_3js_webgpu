@@ -111,16 +111,19 @@ export const eqFailure = 'The EQ could not load'
 /** Load the processors and design the filters of these plans. Everything that
  * sets a start time waits for this first, or the first notes play without
  * their movement and many steep bands eat into the time before them. A dial can
- * turn meanwhile, so it reads the plans again until nothing is missing. */
+ * turn meanwhile, so it reads the plans again until nothing is missing. Says
+ * whether it had to load any, since other things can change in that time. */
 export async function readyToMove(ctx: BaseAudioContext, read: () => readonly Plan[]) {
+  let waited = false
   for (;;) {
     const plans = read().filter(isMovingPlan)
     if (plans.length && !ctx.audioWorklet) throw Error(eqFailure)
     const loads = plans.flatMap(plan => prepareMoving(ctx, plan) ?? [])
     if (!loads.length) {
       for (const plan of plans) designMoving(plan, ctx.sampleRate)
-      return
+      return waited
     }
+    waited = true
     if ((await Promise.all(loads)).includes(false)) throw Error(eqFailure)
   }
 }
