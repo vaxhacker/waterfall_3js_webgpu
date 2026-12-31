@@ -353,8 +353,11 @@ export class MusicDspLab extends LitElement {
     .lab{display:grid;gap:10px;padding:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
     .controls,.bar,nav,.key{display:flex;flex-wrap:wrap;align-items:end;gap:7px}
     label{display:grid;flex:1 1 142px;min-width:0;font-weight:bold;gap:3px}
+    dsp-tuning-editor::part(key),dsp-tuning-editor::part(menu),
     :is(button,music-key,music-dropdown){min-height:36px;min-width:0}
+    dsp-tuning-editor::part(key):focus-visible,dsp-tuning-editor::part(menu):focus-visible,
     :is(button:focus-visible,music-key[data-ring],music-dropdown:focus-within){background:var(--lit);color:var(--ink)}
+    .views music-key[aria-pressed=true][data-ring]{background:var(--accent);box-shadow:inset 0 0 0 2px var(--ink)}
     .source{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
     .source span{color:var(--ui-muted);font-size:12px}
     .screen{background:#102027;border:1px solid #071216;border-radius:6px;box-shadow:inset 0 1px 5px #0007,0 1px #fff9;
@@ -380,6 +383,7 @@ export class MusicDspLab extends LitElement {
     nav :is(button,music-key){flex:1;white-space:nowrap}
     @container(max-width:460px){
       .lab{padding:8px;gap:8px}.screen{padding:9px}.controls .primary{width:100%}
+      dsp-tuning-editor::part(key),dsp-tuning-editor::part(menu),
       :is(button,music-key,music-dropdown){min-height:44px;padding-inline:8px}
       .meters{grid-template-columns:repeat(2,minmax(0,1fr))}
       strong{font-size:15px}.meters span{font-size:10px}
@@ -595,7 +599,7 @@ export class MusicDspLab extends LitElement {
 
   private calibration() {
     const row = this.factory!
-    return html`<div class="controls">
+    return html`<div class="controls views">
       <label>Avenue setup${rowMenu(
         html,
         { label: 'Avenue setup', disabled: !!this.job },
@@ -615,7 +619,7 @@ export class MusicDspLab extends LitElement {
         ),
       )}
     </div>
-    <div class="source"><span>${this.profileLabel()} · Applies to lab measurements only</span></div>
+    ${this.editing ? nothing : html`<div class="source"><span>${this.profileLabel()}</span></div>`}
     <dsp-tuning-editor ?hidden=${!this.editing} .schema=${avenueTuning} .values=${this.tuning}
       .group=${row.setup.id === 'program' ? undefined : row.setup.id}
       @tuning-change=${(e: CustomEvent<AvenueTuning>) => {

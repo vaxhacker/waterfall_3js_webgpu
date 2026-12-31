@@ -25,7 +25,6 @@ export class DspParameterControl extends LitElement {
     b,input[type=range]{flex:1;min-width:48px}
     input[type=range]{width:100%;accent-color:#80ead8;margin:0;min-height:32px}
     input[type=number]{width:8em;font:13px ui-monospace,monospace;color:#80ead8;border-color:#52737b}
-    small{color:#b6cdd0;font-size:12px}
     button{font-size:12px;color:#ffca81}
   `]
   declare parameter: DspParameter
@@ -40,9 +39,9 @@ export class DspParameterControl extends LitElement {
       ${numberInput({ ...props, name: spec.label + ' ' + spec.unit, retainFocus: true })}
       <span>${spec.unit}</span></div>
       <div class="pair">${rangeInput(props)}
-        <button type="button" aria-label=${'Reset ' + spec.label} ?disabled=${value === spec.initial}
+        <button part="key" type="button" aria-label=${'Reset ' + spec.label} ?disabled=${value === spec.initial}
           title=${'Default ' + spec.initial + ' ' + spec.unit} @click=${() => change(spec.initial)}>Reset</button>
-      </div><small>${spec.tip}</small>`
+      </div>`
   }
 }
 customElements.define('dsp-parameter', DspParameterControl)
@@ -101,20 +100,20 @@ export class DspTuningEditor extends LitElement {
     const edit = (patch: Readonly<Record<string, number>>) =>
       this.change(schema.create({ ...this.values, [name]: patch }))
     return html`<div class="tools">
-      <select aria-label="Parameter group" @change=${(e: Event) => {
+      <select part="menu" aria-label="Parameter group" @change=${(e: Event) => {
         this.group = (e.currentTarget as HTMLSelectElement).value
       }}>${groups.map(id => html`<option value=${id} .selected=${name === id}>
         ${schema.groups[id]!.label}${changes(id) ? ' · ' + changes(id) : ''}</option>`)}</select>
       <span role="status">${count ? count + ' changed' : 'Stock'}</span>
-      <button type="button" ?disabled=${!changes(name)} @click=${() => edit(schema.defaults[name]!)}>Reset group</button>
-      <button type="button" ?disabled=${!count} @click=${() => this.change(schema.defaults)}>Reset all</button>
+      <button part="key" type="button" ?disabled=${!changes(name)} @click=${() => edit(schema.defaults[name]!)}>Reset group</button>
+      <button part="key" type="button" ?disabled=${!count} @click=${() => this.change(schema.defaults)}>Reset all</button>
       <input type="file" accept=".json,application/json" hidden @change=${this.open}>
-      <button type="button" @click=${() => this.renderRoot.querySelector('input')?.click()}>Load profile</button>
-      <button type="button" @click=${() => downloadText(schema.write(values), schema.id + '.tuning.json', 'json')}>Save profile</button>
+      <button part="key" type="button" @click=${() => this.renderRoot.querySelector('input')?.click()}>Load profile</button>
+      <button part="key" type="button" @click=${() => downloadText(schema.write(values), schema.id + '.tuning.json', 'json')}>Save profile</button>
     </div>
     ${this.error ? html`<div role="alert">${this.error}</div>` : nothing}
     <div class="grid">${keyed(name, Object.entries(active.parameters).map(([key, spec]) => html`
-      <dsp-parameter .parameter=${spec} .value=${values[name]![key]}
+      <dsp-parameter exportparts="key" .parameter=${spec} .value=${values[name]![key]}
         @value-change=${(e: CustomEvent<number>) => edit({ ...this.values[name], [key]: e.detail })}>
       </dsp-parameter>`))}</div>`
   }
