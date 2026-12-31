@@ -1772,8 +1772,9 @@ test('Chop House opens and closes at the halves of each step, also with swing an
 })
 
 test('Opal Fall moves its alternate taps by the swing of the song', async t => {
-  /** The frames of the first tap of a click, one sixteenth later and with a shifted pitch. */
-  const taps = async swing => {
+  // As on the performance clock, a pulse carries swing explicitly. A tempo
+  // edit or a short loop can withdraw the next pulse after the first plays.
+  const taps = async (swing, next = swing, cut = false) => {
     const patch = { ...fresh('opalfall').patch, notes: 1, algorithm: 0, feedback: 0, division: 2 }
     const slot = { ...fresh('opalfall'), on: true, level: 100, patch }
     const { ctx } = graph(true)
@@ -1784,8 +1785,10 @@ test('Opal Fall moves its alternate taps by the swing of the song', async t => {
     clock.update({}, 110, 120)
     stage.update(true)
     await stage.ready
-    clock.pulse({ step: 0, time: 0, seconds: (1 + swing) * .125, root: 110 }, {}, 0)
-    clock.pulse({ step: 1, time: (1 + swing) * .125, seconds: (1 - swing) * .125, root: 110 }, {}, 0)
+    const second = (1 + swing) * .125
+    clock.pulse({ step: 0, time: 0, seconds: second, swing, root: 110 }, {}, 0)
+    clock.pulse({ step: 1, time: second, seconds: (1 - next) * .125, swing: next, root: 110 }, {}, 0)
+    if (cut) clock.refill(.05, [])
     const input = new Float32Array(128 * 200)
     input[4800] = 1
     const heard = run(0, input)
@@ -1795,7 +1798,10 @@ test('Opal Fall moves its alternate taps by the swing of the song', async t => {
   const straight = await taps(0)
   assert.ok(straight.length)
   // A quarter of a sixteenth of 125 ms.
-  assert.deepEqual(await taps(.25), straight.map(i => i + .25 * .125 * rate))
+  const swung = await taps(.25)
+  assert.deepEqual(swung, straight.map(i => i + .25 * .125 * rate))
+  assert.deepEqual(await taps(0, .25, true), straight, 'The withdrawn swing never reaches the delay')
+  assert.deepEqual(await taps(.25, 0, true), swung, 'The swing of the sounding step stays in force')
 })
 
 test('an edit of the rhythm reaches the steps of a strip effect that are still to come', () => {
