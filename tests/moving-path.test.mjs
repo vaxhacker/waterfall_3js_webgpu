@@ -1040,18 +1040,17 @@ test('a bounce makes no processor between two of its stops', async () => {
 })
 
 test('a host that stops a bounce for its devices loses no step of a fast pattern', async () => {
-  // A dial steps up every 75 ms, a sixteenth at 200 BPM, and its last and loudest step
-  // is as short as the others. The new path takes longer than one stop of the export.
-  // If each edit waited for the next of them, the last step would be over by then.
-  const step = 3600, first = 20480, hz = 4000, values = [4, 8, 12, 16, 24, 6]
+  // A dial turns every 75 ms, a sixteenth at 200 BPM, in a loop of nine steps. Only the
+  // ninth is loud. A new path takes longer than a step. If each edit also waited for the
+  // next stop of the export, the ninth would be over before its turn.
+  const step = 3600, hz = 4000, values = [4, 5, 6, 7, 8, 9, 10, 11, 24]
   const settings = { ...base, audioEqEngine: 1, audioEqAGain: 0, audioEqFGain: 0, audioEqCHz: hz, audioEqCQ: 3, audioEqCGain: 4,
     audioEqBHz: 50, audioEqBQ: 4, audioEqBGain: 9, audioEqDHz: 9000, audioEqDRange: -6, audioEqDThreshold: 0 }
   const { eq, stops, hear } = await opened(settings, openRenderStops), heard = []
   const tone = (from, count) => Float32Array.from({ length: count }, (_, i) => .01 * Math.sin(2 * Math.PI * hz * (from + i) / rate))
-  for (let at = 0, song = 0; at < first + 9 * step;) {
+  for (let at = 0, song = 0; at < 44 * 1024;) {
     if (at === song) {
-      const i = Math.floor((at - first) / step)
-      eq.update({ ...settings, audioEqCGain: i < 0 ? 4 : values[Math.min(i, values.length - 1)] })
+      eq.update({ ...settings, audioEqCGain: values[Math.floor(at / step) % values.length] })
       song += 1024
     }
     stops.run()
@@ -1060,7 +1059,7 @@ test('a host that stops a bounce for its devices loses no step of a fast pattern
     at = next
   }
   let peak = 0
-  for (let from = first; from + 240 < heard.length; from += 48) {
+  for (let from = 8 * step; from + 240 < heard.length; from += 48) {
     let sum = 0
     for (let i = 0; i < 240; i++) sum += heard[from + i] ** 2
     peak = Math.max(peak, 10 * Math.log10(sum / 240 * 2) + 40)
