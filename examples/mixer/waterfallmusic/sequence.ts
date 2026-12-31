@@ -793,8 +793,13 @@ export class StepSequence extends EventTarget {
     this.revision++
     this.dispatchEvent(new Event('change'))
   }
-  /** Free a numbered slot without ever renumbering its neighbours or replaying a saved route. */
-  clearChannel(n: number) {
+  /** Free a numbered slot. Call the result to undo it. */
+  clearChannel(n: number): () => void {
+    const taken = this.takeChannel(n)
+    return () => this.prepareChannel(taken)()
+  }
+  /** Never renumber the neighbours or replay a saved route. */
+  protected emptyChannel(n: number) {
     const i = address(n)
     const empty = new StepSequence()
     this.names[i] = ''
@@ -866,7 +871,7 @@ export class StepSequence extends EventTarget {
       chain: this.chains[i]!,
       instrument: this.instrumentChannels.has(n),
     }
-    this.clearChannel(n)
+    this.emptyChannel(n)
     return { channel: n, ...held, was, gone: this.wiring() }
   }
   /** Check that a taken channel can return, without changing anything. The

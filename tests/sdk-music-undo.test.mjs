@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { constellation, mixerBuses, MusicDocuments, MusicProject, MusicScript, MusicTransport } from './midi/workstation.mjs'
+import { constellation, mixerBuses, MusicDocuments, MusicProject, MusicScript, MusicTransport, StepSequence } from './midi/workstation.mjs'
 
 // Bringing a removed track back must never cost anything done since.
 function desk(t, midi = 0, audio = 0) {
@@ -302,6 +302,32 @@ function reopens(t, text) {
   assert.equal(docs.save(), text)
   s.messages()
 }
+
+test('clearChannel returns its undo, with and without PX automation', t => {
+  const { s: px } = desk(t, 4)
+  for (const s of [new StepSequence(), px]) {
+    s.renameChannel(1, 'Lead')
+    s.setStep(1, 1, { note: 64, velocity: 101 })
+    s.setTrack(2, { channel: 1 })
+    s.setLayers(2, [3])
+    s.setRouting(1, { to: 3, feed: feed(4) })
+    if (s === px) {
+      s.setPattern(1, { ...s.pattern(1), on: true, division: 2 })
+    }
+    const state = () => JSON.stringify([{ ...s.describe(), version: 0 }, s.messages(), [1, 2, 3, 4].map(n => [s.routing(n), s.layerChannels(n)]), s.pattern?.(1)])
+    const before = state()
+    const undo = s.clearChannel(1)
+    assert.equal(typeof undo, 'function')
+    assert.equal(s.channelName(1), '')
+    assert.notEqual(state(), before)
+    if (s === px) assert.equal(s.pattern(1).on, false)
+    // An edit elsewhere stays.
+    s.renameChannel(4, 'Pad')
+    assert.equal(undo(), undefined)
+    s.renameChannel(4, '')
+    assert.equal(state(), before)
+  }
+})
 
 test('removing a track never leaves a loop behind', t => {
   const { p, s, docs } = desk(t, 3)

@@ -87,10 +87,9 @@ export class Px24XXL extends StepSequence {
   protected override useTrack(n: number) {
     this.onTrackUse?.(n)
   }
-  override clearChannel(n: number) {
-    this.channel(n)
+  protected override emptyChannel(n: number) {
     this.patterns[n - 1] = { ...initialPattern(), sync: true }
-    super.clearChannel(n)
+    super.emptyChannel(n)
   }
   override takeChannel(n: number) {
     this.channel(n)
