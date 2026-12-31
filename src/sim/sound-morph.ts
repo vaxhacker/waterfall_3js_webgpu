@@ -101,6 +101,7 @@ function samePatch(a: Settings, b: Settings) {
       !movesDeck(b) &&
       (a.effectChains === b.effectChains ||
         channelIds.every(id => sameOrder(effectOrder(a, id), effectOrder(b, id)))) &&
+      a.avenue === b.avenue &&
       sameDeckFX(a.vintageFX, b.vintageFX) &&
       sameBoards(a.vintageEQ, b.vintageEQ) &&
       a.audioTekherLoop === b.audioTekherLoop && a.scriptureWords === b.scriptureWords &&
@@ -184,7 +185,7 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   // A shared Mix key must see the music before its own gain reduction.
   const monitor = ctx.createGain()
   const processed = ctx.createGain()
-  const master = createInsert('Master', monitor, processed, key, undefined, library)
+  const master = createInsert('Master', monitor, processed, key, undefined, library, true)
   // Both decks feed one image. Keep the detector ahead of it and the
   // linked limiter and fixed guard after it, including on a capture.
   const image = stereoImage(processed, (at, run) => atAudioTime(ctx, at, run))
@@ -320,6 +321,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   get rotor() { return this.quiet ? undefined : this.fade.master.rotor }
   get flight() { return this.quiet ? undefined : this.fade.master.flight }
   get warmth() { return this.quiet ? undefined : this.fade.master.warmth }
+  get avenue() { return this.quiet ? undefined : this.fade.master.avenue }
   get gate() { return this.quiet ? undefined : this.fade.master.gate }
   insert(id:ChannelId){return this.quiet ? undefined : this.lead?.insert(id)}
   get timing(){

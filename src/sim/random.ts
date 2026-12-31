@@ -1198,7 +1198,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
 
   // Apply locks last so a lock, sound or display change never consumes an
   // extra random number or alters the roll for any other group.
-  const keep = new Set<keyof Settings>([...input, 'audioLevel', 'effectChains', 'vintageEQ','vintageFX', ...tips])
+  const keep = new Set<keyof Settings>([...input, 'audioLevel', 'avenue', 'effectChains', 'vintageEQ','vintageFX', ...tips])
   if (!wild || !options.includeDisplay) for (const key of display) keep.add(key)
   if (!options.includeAudio) for (const key of audio) keep.add(key)
   for (const group of options.locks ?? []) for (const key of lockGroups[group]) keep.add(key)
