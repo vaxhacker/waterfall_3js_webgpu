@@ -1,5 +1,6 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
-import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import type { Dial, Frame, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
+import type { StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 
 export const reels = [1, 2, 3] as const
 export const controls = [
@@ -401,7 +402,28 @@ export function threeWeirs(rate: number) {
       outR[k] = Math.tanh(busR * output)
     }
   }
-  return { send, render, read: () => decks.map(d => d.read()), save: () => decks.map(d => d.save()) }
+  return {
+    send,
+    render,
+    read: () => decks.map(d => d.read()),
+    save: () => decks.map(d => d.save()),
+    /** The take of one reel, counted from 0. */
+    copy: (index: number) => decks[index]!.save(),
+  }
+}
+
+/** Convert a take to another sample rate, in Hz. */
+function convertTake(take: Take, rate: number): Take {
+  const { left, right, rate: from } = take
+  if (rate === from) return take
+  const length = Math.max(1, Math.round((left.length * rate) / from))
+  const convert = (data: Float32Array) =>
+    Float32Array.from({ length }, (_, i) => {
+      const pos = (i * from) / rate
+      const k = Math.floor(pos)
+      return data[k]! + (data[Math.min(k + 1, data.length - 1)]! - data[k]!) * (pos - k)
+    })
+  return { rate, left: convert(left), right: convert(right) }
 }
 
 /** Check a take from the tape library and convert it to the sample rate of
@@ -424,15 +446,7 @@ export function restoreTake(take: Take, rate: number): Take {
     !right.every(Number.isFinite)
   )
     throw Error('Invalid reel')
-  if (rate === from) return take
-  const length = Math.max(1, Math.round((left.length * rate) / from))
-  const convert = (data: Float32Array) =>
-    Float32Array.from({ length }, (_, i) => {
-      const pos = (i * from) / rate
-      const k = Math.floor(pos)
-      return data[k]! + (data[Math.min(k + 1, data.length - 1)]! - data[k]!) * (pos - k)
-    })
-  return { rate, left: convert(left), right: convert(right) }
+  return convertTake(take, rate)
 }
 
 function library(slot: number, files?: Take[], replace = false) {
@@ -464,7 +478,9 @@ declare class AudioWorkletProcessor {
 }
 declare function registerProcessor(name: string, ctor: new () => AudioWorkletProcessor): void
 
-type Instruction = Command | { type: 'save'; ticket: number } | 'close'
+type Instruction = Command | { type: 'save'; ticket: number } | { type: 'copy'; reel: number } | 'close'
+/** What a worklet sends back: its meters, all takes for the library, or one reel. */
+type Reply = { readings: Reading[] } | { takes: Take[]; ticket: number } | { take: Take; reel: number }
 function register(make: typeof threeWeirs) {
   class Reels extends AudioWorkletProcessor {
     private readonly engine = make(sampleRate)
@@ -480,6 +496,9 @@ function register(make: typeof threeWeirs) {
             { ticket: data.ticket, takes },
             takes.flatMap(t => [t.left.buffer, t.right.buffer]),
           )
+        } else if (data.type === 'copy') {
+          const take = this.engine.copy(data.reel)
+          this.port.postMessage({ reel: data.reel, take }, [take.left.buffer, take.right.buffer])
         } else this.engine.send(data)
       }
     }
@@ -526,17 +545,51 @@ export function tapePanel(patch: Patch): Panel | undefined {
   return panel
 }
 
-// Pausing and powering off close the processor. Hand its reels to the next one.
-const parked = new WeakMap<BaseAudioContext, Take[]>()
+/** A take that a reel holds, and the setting of Record at which it does: 0, or that
+ * of an armed reel when a tape set came in. Any other setting records a new one. */
+type Held = { take: Take; record: number }
+// Pause, Stop and power off close the processor, and an export has one of its own.
+// Keep what the reels of a song hold for the next one, with the tape set it was on.
+type Shelf = { slot: number; reels: (Held | undefined)[] }
+const shelves = new WeakMap<object, Shelf>()
 
-export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
+/** An export has a separate project and audio graph. Give it the reels as they are
+ * now. Nobody writes to a take, so both songs can use the same samples. */
+export function copyReels(from: object, to: object) {
+  const shelf = shelves.get(from)
+  if (shelf) shelves.set(to, { ...shelf, reels: shelf.reels.map(held => held && { ...held }) })
+}
+
+export function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
   const input = ctx.createGain()
   let patch: Patch | undefined
+  // The patch of the device in the rack. The one of an update can be a copy with modulation.
+  let own: Patch | undefined
   let loading: Promise<void> | undefined
   let closed = false,
     busy = false,
     replace = 0,
     generation = 0
+  // The song, or the audio graph for a host without songs.
+  let owner: object = ctx
+  // The setting of Record at which a set holds an armed reel. 0 for all others.
+  const locks = reels.map(() => 0)
+  const record = (p: Patch, i: number) => p['record' + reels[i]]!
+  // Every pass of an export begins with the same reels, so none may change them.
+  const offline = 'startRendering' in ctx
+  // The set that the reels came from, or that they went to.
+  let tapeSet = 0
+  function belongTo(slot: number) {
+    tapeSet = slot
+    const shelf = shelves.get(owner)
+    if (shelf && !offline) shelf.slot = slot
+  }
+  function keep(i: number, take: Take) {
+    if (offline || !take.left.length) return
+    const shelf = shelves.get(owner) ?? { slot: tapeSet, reels: [] }
+    shelf.reels[i] = { take, record: locks[i]! }
+    shelves.set(owner, shelf)
+  }
   let previous = '',
     status = ''
   let readings: Reading[] = []
@@ -562,6 +615,7 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       await library(slot, takes, slot === replace)
       if (ticket !== generation) return
       replace = 0
+      belongTo(slot)
       status = `Saved all three reels to set ${slot}.`
     } catch (error) {
       if (ticket !== generation) return
@@ -583,12 +637,18 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       const files = await library(slot)
       if (closed || ticket !== generation) return
       if (!files || files.length !== 3) {
+        belongTo(slot)
         status = `No local set ${slot}. Existing takes kept.`
         return
       }
       const takes = files.map(take => restoreTake(take, ctx.sampleRate))
       if (closed || ticket !== generation) return
       send({ type: 'restore', takes })
+      belongTo(slot)
+      takes.forEach((take, i) => {
+        locks[i] = record(patch!, i)
+        keep(i, take)
+      })
       status = `Set ${slot} loaded. Reels held.`
     } catch {
       if (ticket === generation) status = 'Cannot read this set. Existing takes kept.'
@@ -598,21 +658,21 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   }
   function inspect(event: Event) {
     const detail = (event as CustomEvent<{ patch: Patch; receive(p: Panel): void }>).detail
-    if (!patch || detail.patch !== patch) return
-    const slot = patch.slot!
+    if (!own || detail.patch !== own) return
+    const slot = own.slot!
     detail.receive({
       readings,
       status,
       replace: !!slot && replace === slot,
       busy,
       store() {
-        if (!slot || busy || closed || patch !== detail.patch) return
+        if (!slot || busy || closed || own !== detail.patch) return
         busy = true
         status = `Saving set ${slot}…`
         send({ type: 'save', ticket: ++generation })
       },
       load() {
-        if (patch === detail.patch) void load(slot)
+        if (own === detail.patch) void load(slot)
       },
     })
   }
@@ -638,11 +698,14 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     release = () => {
       processor.onaudioprocess = null
       processor.disconnect()
-      parked.set(ctx, dsp.save())
+      dsp.save().forEach((take, i) => {
+        keep(i, take)
+      })
     }
     connect(message => {
       if (message === 'close') return
       if (message.type === 'save') void store(dsp.save(), message.ticket)
+      else if (message.type === 'copy') keep(message.reel, dsp.copy(message.reel))
       else dsp.send(message)
     })
   }
@@ -656,18 +719,20 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         channelCount: 2,
         channelCountMode: 'explicit',
       })
-      node.port.onmessage = ({
-        data,
-      }: MessageEvent<{ readings: Reading[] } | { takes: Take[]; ticket: number }>) => {
+      node.port.onmessage = ({ data }: MessageEvent<Reply>) => {
         if ('readings' in data) readings = data.readings
+        else if ('reel' in data) keep(data.reel, data.take)
         else void store(data.takes, data.ticket)
       }
       input.connect(node).connect(output)
       release = () => {
         node.disconnect()
-        node.port.onmessage = ({ data }: MessageEvent<{ readings: Reading[] } | { takes: Take[] }>) => {
+        node.port.onmessage = ({ data }: MessageEvent<Reply>) => {
+          if ('reel' in data) keep(data.reel, data.take)
           if (!('takes' in data)) return
-          parked.set(ctx, data.takes)
+          data.takes.forEach((take, i) => {
+            keep(i, take)
+          })
           node.port.postMessage('close')
           node.port.onmessage = null
           node.port.close()
@@ -681,9 +746,13 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     get ready() {
       return loading ?? ready
     },
+    stream(song, device) {
+      own = device
+      if (!patch) owner = song
+    },
     update(p, _root, tempo) {
       if (closed) return
-      const first = !patch
+      const last = patch
       if (patch && patch.slot !== p.slot) {
         generation++
         busy = false
@@ -696,14 +765,32 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         previous = stamp
         send({ type: 'patch', patch: p, seconds: 15 / tempo })
       }
-      const takes = first ? parked.get(ctx) : undefined
-      // An armed reel starts over. A held one goes on looping its take.
-      if (takes)
-        send({
-          type: 'restore',
-          takes: takes.map((t, i) => (p['record' + (i + 1)] || !t.left.length ? null : t)),
+      const shelf = shelves.get(owner)
+      if (last) {
+        if (last.slot !== p.slot) belongTo(p.slot!)
+        reels.forEach((_, i) => {
+          if (record(p, i) === record(last, i)) return
+          locks[i] = 0
+          const held = shelf?.reels[i]
+          if (held) held.record = 0
+          // Punched out. The reel now holds what it recorded.
+          if (!record(p, i)) send({ type: 'copy', reel: i })
         })
-      if (first && p.slot) loading = Promise.all([ready, load(p.slot)]).then(() => {})
+        return
+      }
+      // An armed reel starts over. A held one goes on looping its take.
+      const takes = reels.map((_, i) => {
+        const held = shelf?.reels[i]
+        if (!held || (record(p, i) && record(p, i) !== held.record)) return null
+        locks[i] = record(p, i)
+        return convertTake(held.take, ctx.sampleRate)
+      })
+      const holds = takes.some(Boolean)
+      if (holds) send({ type: 'restore', takes })
+      // What the reels hold can be newer than their set. Another number asks for its own.
+      tapeSet = shelf?.slot ?? 0
+      if (p.slot && !(holds && tapeSet === p.slot))
+        loading = Promise.all([ready, load(p.slot)]).then(() => {})
     },
     pulse(_p, frame) {
       send({ type: 'pulse', frame })

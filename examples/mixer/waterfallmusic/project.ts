@@ -557,6 +557,7 @@ export class MusicProject extends EventTarget {
       root: this.live.audioRoot * (this.receiver.tuning / standardA),
       tempo: this.sequence.tempo,
     }),
+    () => this.visit,
   )
   get constellation() {
     return this.rack

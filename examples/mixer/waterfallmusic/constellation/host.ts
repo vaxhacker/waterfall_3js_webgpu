@@ -111,6 +111,8 @@ export function createRack(
   ownerOf?: (id: Id) => number,
   inserts?: InsertClock,
   song?: object,
+  /** When the first sound can come, in seconds of the context. */
+  start = 0,
 ) {
   type Voice = {
     id: Id
@@ -201,6 +203,8 @@ export function createRack(
       return typeof value === 'function' ? value.bind(target) : value
     },
   })
+  /** Everything that was struck on a voice is over. */
+  const silent = ({ playing, unit }: Voice) => !playing.size && (unit.lastSound?.() ?? 0) <= ctx.currentTime
   /** Slow work waits for its turn. Better in time with the sound from before a
    * turn of a dial than late. */
   function send(call: Call) {
@@ -235,7 +239,7 @@ export function createRack(
         'ended',
         () => {
           voice.playing.delete(source)
-          if (!voice.playing.size && tails.has(voice)) release(voice)
+          if (tails.has(voice) && silent(voice)) release(voice)
         },
         { once: true },
       )
@@ -349,8 +353,9 @@ export function createRack(
     const { step, time, seconds, root, barSteps, notes = grid, from = time, to = Infinity } = pulse
     const start = Math.max(time, from)
     if (!rack || !inserts?.listeners.size || start >= to) return
+    const late = start - time
     return {
-      frame: { step, time: start, seconds, root, barSteps },
+      frame: { step, time: start, seconds, root, barSteps, ...(late > epsilon && { late }) },
       patches: routed(rack, step, heard, notes, pulse.triggerFrom),
     }
   }
@@ -406,7 +411,7 @@ export function createRack(
     for (const { calls } of ahead)
       for (const call of calls) if (call.voice === voice && call.time >= now - epsilon) cancel(call)
     waiting = waiting.filter(call => call.voice !== voice)
-    if (!voice.playing.size) return release(voice)
+    if (silent(voice)) return release(voice)
     // Removing a layer retires its output after the last struck note.
     voice.envelope.gain.cancelScheduledValues(now)
     if (voice.unit.releaseKeys) {
@@ -446,7 +451,10 @@ export function createRack(
     triggerFrom?: number,
     positionAt?: PositionAt,
   ) {
-    if (tails.size) for (const voice of tails) voice.tail?.()
+    for (const voice of tails) {
+      voice.tail?.()
+      if (silent(voice)) release(voice)
+    }
     grid = notes
     if (!next && !rack) return
     rack = next ?? null
@@ -466,20 +474,22 @@ export function createRack(
       const track = channel ? trackOutput?.(channel) : undefined
       const target = track?.node ?? strips.Synth
       let voice = live.get(id)
-      // A drone of the pattern would never hear its last pulse, and a held note
-      // would sound on under the pattern. Start the device over.
+      // Notes that ring belong to the strip they were played on. A drone of the
+      // pattern would never hear its last pulse. Another input starts the device over.
       const follows = !!(spec.midi && slot.channel && grid)
       const input = follows ? slot.channel! : 0
-      if (
-        voice?.unit.recall &&
-        (!!voice.channel !== follows || (voice.unit.releaseKeys && voice.channel !== input))
-      ) {
+      if (voice && voice.channel !== input) {
         retire(voice)
         voice = undefined
       }
+      // Note velocity already includes the receiving channel's CC7 and CC11.
+      const scale = !slot.channel && track ? track.gain : 1
+      const level = (slot.level / 100) * scale
       if (!voice) {
         const output = ctx.createGain()
-        output.gain.value = 0
+        // One that comes in while the song plays fades in. Before that nothing can
+        // click, and an export has no time ahead of its first attack for a fade.
+        output.gain.value = !ctx.currentTime || ctx.currentTime < start ? level : 0
         const envelope = ctx.createGain()
         envelope.connect(output)
         const unit = spec.create(follows || withdrawable(spec) ? noteContext : ctx, envelope)
@@ -523,19 +533,16 @@ export function createRack(
         voice.pan = pan
         voice.envelope.disconnect(voice.output)
         voice.envelope.connect(voice.balance).connect(voice.output)
-        if (input && voice.unit.stream) {
-          voice.guard = panGuard(ctx)
-          voice.output.disconnect(target)
-          voice.output.connect(voice.guard).connect(target)
-        }
+        // Both sides of a device can meet in one speaker, each at its own ceiling.
+        voice.guard = panGuard(ctx)
+        voice.output.disconnect(target)
+        voice.output.connect(voice.guard).connect(target)
       }
       if (voice.balance && voice.pan !== pan) {
         voice.balance.pan.setTargetAtTime(pan, ctx.currentTime, 0.012)
         voice.pan = pan
       }
-      // Note velocity already includes the receiving channel's CC7 and CC11.
-      const scale = !slot.channel && track ? track.gain : 1
-      voice.output.gain.setTargetAtTime((slot.level / 100) * scale, ctx.currentTime, 0.012)
+      voice.output.gain.setTargetAtTime(level, ctx.currentTime, 0.012)
       if (voice.unit.stream) followStream(voice, slot, rack, !!patches[id], tick, tempo, positionAt)
       voice.unit.update(patches[id] ?? slot.patch, root, tempo)
     }

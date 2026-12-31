@@ -1,4 +1,5 @@
 import { copyGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
+import { copyReels } from '@waterfallmusic/sdk/constellation/threeweirs'
 import { prepareRack, startRack } from '@waterfallmusic/sdk/constellation/scheduler'
 import {
   renderDevices,
@@ -1249,6 +1250,7 @@ function snapshot(project: MusicProject) {
   const data = project.describe()
   song.constellation = structuredClone(data.constellation)
   if (song.constellation.glaciermill?.patch.take) copyGrab(project.scene, song.scene)
+  if (song.constellation.threeweirs) copyReels(project.scene, song.scene)
   song.placements.restore(data.devices)
   song.restoreReturns(project.returnLanes)
   song.replaceSubmix(data.submix, data.sendModes, project.stripFeeds)

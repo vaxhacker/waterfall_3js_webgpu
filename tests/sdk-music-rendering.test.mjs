@@ -8,10 +8,12 @@ import { source } from './the-squirts/probes.mjs'
 const music = await bundle(`
   export { devices, ids, sources, fresh, destinations, routed } from '@waterfallmusic/sdk/constellation/bank'
   export { StripProcessors } from '@waterfallmusic/sdk/constellation/inserts'
+  export { frequency, position } from '@waterfallmusic/sdk/constellation/millwheel'
   export { createRack } from '@waterfallmusic/sdk/constellation/host'
   export { strikeStore } from '@waterfallmusic/sdk/constellation/voices'
   export { legoweltHit, preparedSample } from '@waterfallmusic/sdk/constellation/legowelt'
   export { readHopper } from '@waterfallmusic/sdk/constellation/glaciermill'
+  export { copyReels, tapePanel } from '@waterfallmusic/sdk/constellation/threeweirs'
   export { startRack, prepareRack } from '@waterfallmusic/sdk/constellation/scheduler'
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
@@ -575,6 +577,119 @@ test('Music Constellation mouthriver sings the word of the step on the pitch of 
   assert.ok(vowel.startTime > word.startTime && vowel.startTime < word.startTime + word.buffer.duration)
 })
 
+/** Gurgle Choir in a rack. It sings one key of `duration` seconds on channel 1,
+ * or its own pattern without a duration. `set` edits its settings or, with null,
+ * switches it off. */
+function choir(patch, duration) {
+  const { ctx, nodes, advance } = graph(true)
+  const out = ctx.createGain()
+  const rack = createRack(ctx, { Synth: out })
+  const slot = { ...fresh('mouthriver'), on: true, channel: duration ? 1 : 0 }
+  const notes = { length: 16, channels: new Map([[1, [{ at: 0, note: 57, velocity: 127, duration }]]]) }
+  return {
+    rack, out, advance,
+    set: edit =>
+      rack.update(edit && { mouthriver: { ...slot, patch: { ...slot.patch, ...patch, ...edit } } }, 0, 110, 120, notes),
+    left: () => nodes.filter(n => n.started && !n.ended && reaches(n, out)),
+  }
+}
+
+test('Gurgle Choir lets go of a parked consonant when it is switched off', () => {
+  const { rack, out, advance, set, left } = choir({ cell0: 55, length: 100, bend: 0 }, .03)
+  for (let i = 0; i < 3; i++) {
+    advance(i)
+    set({})
+    rack.pulse(0, i, .125, 110)
+    advance(i + .01)
+    assert.ok(left().some(n => !n.loop && n.endTime === Infinity), 'a consonant is parked')
+    set(null)
+    advance(i + .02)
+    assert.ok(left().every(n => n.loop), 'it fades at once')
+    advance(i + .5)
+    set(null)
+    assert.deepEqual(left(), [])
+    assert.ok(!rack.feeds(out), 'nothing keeps the device')
+  }
+})
+
+test('Gurgle Choir sings a vowel to its end after a turn of Bend and power off', () => {
+  const { rack, out, advance, set, left } = choir({ cell0: 36, bend: 1 }, 1)
+  set({})
+  rack.pulse(0, 0, .125, 110)
+  advance(.04)
+  set({ bend: -1 })
+  advance(.041)
+  set(null)
+  const vowel = left().find(n => n.startTime === .04)
+  assert.ok(vowel.endTime > 1)
+  for (const time of [.065, .25, .8, 1.06]) {
+    advance(time)
+    set(null)
+    assert.ok(reaches(vowel, out), 'cut off by ' + time + ' s')
+  }
+  advance(1.1)
+  set(null)
+  assert.ok(!rack.feeds(out))
+})
+
+test('Gurgle Choir keeps a vowel of its pattern through many edits of the next strike', () => {
+  const row = Object.fromEntries(Array.from({ length: 8 }, (_, i) => ['cell' + i, i % 4 ? 35 : 40]))
+  const { rack, advance, set, left } = choir({ ...row, span: 0, release: 900 })
+  set({})
+  rack.pulse(0, 0, .125, 110)
+  advance(.44)
+  rack.pulse(4, .5, .125, 110)
+  const [vowel] = left()
+  const { endTime } = vowel
+  const turn = (now, settings) => {
+    advance(now)
+    set(settings)
+    rack.refill(now, [{ step: 4, time: .5, seconds: .125, root: 110 }])
+    assert.equal(left().filter(n => n.startTime === .5).length, 1, 'one strike is queued')
+  }
+  for (let i = 1; i <= 12; i++) turn(.44 + i * .004, { attack: 8 + i })
+  assert.equal(vowel.endTime, endTime)
+  // Backwards it reads another buffer.
+  turn(.49, { bend: -1 })
+  rack.stop()
+})
+
+test('notes that ring stay on their strip when the note input of an instrument changes', () => {
+  for (const id of ids.filter(id => devices[id].midi && devices[id].create && devices[id].kind !== 'effect')) {
+    const { ctx, nodes, advance } = graph(true)
+    const [first, second] = [1, 2].map(() => ({ node: ctx.createGain(), gain: 1, pan: 0 }))
+    const rack = createRack(ctx, Object.fromEntries(sources.map(name => [name, ctx.createGain()])), undefined,
+      channel => channel === 1 ? first : second)
+    const key = at => [{ at, note: 48, velocity: 100, duration: 1.5 }]
+    const notes = { length: 16, channels: new Map([[1, key(0)], [2, key(2)]]) }
+    const update = channel => rack.update({ [id]: { ...fresh(id), on: true, channel } }, 0, 110, 120, notes)
+    const on = strip => nodes.filter(n => n.started && !n.ended && n.startTime <= ctx.currentTime && reaches(n, strip.node))
+    update(1)
+    rack.pulse(0, 0, .125, 110)
+    advance(.05)
+    const ringing = on(first).filter(n => n.endTime > .06)
+    assert.ok(ringing.length, id + ' sounds')
+    update(2)
+    assert.deepEqual(ringing.filter(n => !on(first).includes(n)), [], id + ' keeps its old notes')
+    assert.ok(!ringing.some(n => on(second).includes(n)), id + ' took them along')
+    // Tin Harp plays its own steps on the key, and some of them rest.
+    let heard = 0
+    for (let step = 2; step < 6; step++) {
+      rack.pulse(step, step / 8, .125, 110)
+      advance(step / 8 + .05)
+      heard += on(second).length
+    }
+    assert.ok(heard, id + ' plays the new input')
+    // Each old note ends, and then nothing of the first input is left.
+    for (let time = 1; time < 60 && rack.feeds(first.node); time += .5) {
+      advance(time)
+      update(2)
+    }
+    assert.ok(!rack.feeds(first.node), id + ' never ends')
+    rack.stop()
+  }
+})
+
 test('Music Constellation notemotelbox runs the notes of its channel through its cycles', () => {
   const patch = {
     ...fresh('notemotelbox').patch, ...plain.notemotelbox, division: 0, transpose: 2,
@@ -942,7 +1057,7 @@ test('Music Constellation gives every key its own pitch', () => {
 
 test('Music Constellation lets go of its pattern when a slot starts to follow a channel', () => {
   const silence = { length: 16, channels: new Map() }
-  const notes = { length: 16, channels: new Map([[3, [{ at: 15, note: 57, velocity: 100, duration: 9 }]]]) }
+  const notes = { length: 16, channels: new Map([[3, [{ at: 15, note: 57, velocity: 100, duration: 3 }]]]) }
   for (const id of [...players, 'facets', 'glaciermill']) {
     const { ctx, nodes, advance } = graph()
     const buses = Object.fromEntries(sources.map(name => [name, ctx.createGain()]))
@@ -956,15 +1071,24 @@ test('Music Constellation lets go of its pattern when a slot starts to follow a 
       }
     }
     const left = () => nodes.filter(n => n.started && !n.ended && reaches(n, buses.Synth))
+    // Sources report no end in this graph, so the host closes a device at once. Only
+    // Gurgle Choir tells it that a syllable goes on, which then ends by itself.
+    const stays = (list, now) => list.filter(n => (n.endTime > now || reaches(n, buses.Synth)) &&
+      !(id === 'mouthriver' && n.startTime <= now && n.endTime < 5))
     run(0, 8, 0, silence)
     const pattern = left()
     run(8, 9, 3, silence)
-    assert.deepEqual(pattern.filter(n => n.endTime > .8 || reaches(n, buses.Synth)), [], id + ' still runs its pattern')
+    assert.deepEqual(stays(pattern, .8), [], id + ' still runs its pattern')
+    // Its oscillators run until it is closed, after the key. The test below hears that.
+    if (id === 'facets') {
+      rack.stop()
+      continue
+    }
     run(9, 16, 3, notes)
     const held = left()
     assert.ok(held.length, id + ' plays the channel')
     run(16, 17, 0, notes)
-    assert.deepEqual(held.filter(n => n.endTime > 1.6), [], id + ' still holds a key')
+    assert.deepEqual(stays(held, 1.6), [], id + ' still holds a key')
     // Without its device, what a pattern or a key left behind has to end by itself.
     run(17, 20, 0, silence)
     rack.update({}, 20, 110, 150)
@@ -974,6 +1098,29 @@ test('Music Constellation lets go of its pattern when a slot starts to follow a 
     assert.ok(left().every(n => n.endTime < 13), id + ' holds a key without its device')
     rack.stop()
   }
+})
+
+test('Faucet Facets plays its key to the end of the release after it is switched off', () => {
+  const { ctx, nodes, advance } = graph(true)
+  const out = ctx.createGain()
+  const rack = createRack(ctx, { Synth: out })
+  const slot = { ...fresh('facets'), on: true, channel: 1 }
+  const notes = { length: 16, channels: new Map([[1, [{ at: 0, note: 57, velocity: 100, duration: .5 }]]]) }
+  rack.update({ facets: slot }, 0, 110, 120, notes)
+  rack.pulse(0, 0, .125, 110)
+  // The last ramp of its level is the end of the release.
+  const levels = nodes.filter(n => n.kind === 'Gain').map(n => n.gain.events).find(e => e.length > 50)
+  const { time: end } = levels.at(-1)
+  assert.ok(end >= .5 && end < 2, end + ' s')
+  const sounds = () => nodes.some(n => n.kind === 'Oscillator' && !n.ended && reaches(n, out))
+  for (const time of [.1, .4, end - .01]) {
+    advance(time)
+    rack.update({}, 0, 110, 120, notes)
+    assert.ok(sounds() && rack.feeds(out), 'cut off by ' + time)
+  }
+  advance(end + .01)
+  rack.update({}, 0, 110, 120, notes)
+  assert.ok(!sounds() && !rack.feeds(out))
 })
 
 test('Music Constellation renders a strike once, before its note or with it', () => {
@@ -1251,6 +1398,38 @@ test('Glacier Mill keeps a swung key to the MIDI note-off at the new tempo', asy
   assert.ok(Math.abs(held.at(-1).end - off.at - .6) < 1e-6)
 })
 
+test('an instrument has its full level at the first attack, live and in an export', t => {
+  const song = millSong(t)
+  const slot = { ...fresh('stackshack'), on: true, level: 60 }
+  /** The gain of the instrument `time` seconds in. It glides with a time constant of 12 ms. */
+  const levelAt = ({ first, events }, time) => {
+    let level = first, last = 0, target = first
+    const glide = at => target + (level - target) * Math.exp(-(at - last) / .012)
+    for (const e of events.filter(e => e.time <= time)) [level, last, target] = [glide(e.time), e.time, e.n]
+    return glide(time)
+  }
+  const play = (offline, start, power = 0) => {
+    const { ctx, nodes, advance } = millGraph(offline)
+    song.setConstellation({ stackshack: { ...slot, on: !power } })
+    const rack = music.startRack(song, ctx, ctx, start, start, start + 4)
+    if (power) {
+      advance(power)
+      song.setConstellation({ stackshack: slot })
+      rack.pump(power)
+    }
+    const gate = nodes.find(n => n.outputs.has(ctx.input('Synth')))
+    const { gain } = nodes.find(n => n.kind === 'Gain' && n.outputs.has(gate))
+    rack.close()
+    return time => +levelAt(gain, time).toFixed(3)
+  }
+  const exported = play(true, 0), live = play(false, .055)
+  assert.equal(exported(0), .6)
+  assert.equal(live(.055), .6)
+  // One that comes in later still fades in.
+  const added = play(false, .055, 1)
+  assert.deepEqual([added(1), added(1.2)], [0, .6])
+})
+
 test('Glacier Mill does not pick a released key back up on the next tempo change', async t => {
   const { ctx } = await changeMillTempo(t, true)
   const held = ctx.players.filter(n => n.loop && n.buffer?.length === 128)
@@ -1457,30 +1636,321 @@ test('Glacier Mill guards the sum after hard pan without turning down the quiete
     }
     sides.forEach((x, ear) => { sum[ear] += low(low(x))[frame] * amp.gain.at(time) * trim.gain.at(time) })
   }
-  const shape = (curve, x) => {
-    const at = (1 + Math.max(-1, Math.min(1, x))) * (curve.length - 1) / 2
-    const i = Math.floor(at)
-    return curve[i] + (at - i) * (curve[Math.ceil(at)] - curve[i])
-  }
   function output(level) {
     update(level)
-    let [l, r] = sum
-    for (let n = guard; n !== target; n = connected(n)) {
-      if (n.curve) [l, r] = [shape(n.curve, l), shape(n.curve, r)]
-      else if (n.pan) {
-        const { left, right } = music.panGains(n.pan.value)
-        r = l * left[1] + r * right[1]
-      } else {
-        l *= n.gain.at(time)
-        r *= n.gain.at(time)
-      }
-    }
-    return Math.abs(r)
+    return Math.abs(through(guard, target, sum, time)[1])
   }
   const quiet = output(45), loud = output(100)
   host.stop()
   assert.ok(quiet > .75 && quiet < .79, quiet)
   assert.ok(loud > .93 && loud <= 1, loud)
+})
+
+test('the reel panel of Three Weirs Circus stays open while a cable turns Output', () => {
+  const { ctx } = graph(true)
+  const buses = Object.fromEntries(sources.map(name => [name, ctx.createGain()]))
+  const weirs = { ...fresh('threeweirs'), on: true }
+  weirs.patch = { ...weirs.patch, slot: 0 }
+  const vane = destinations => ({ ...fresh('eddyfield'), on: true, destinations })
+  let slots = { threeweirs: weirs, eddyfield: vane([]) }
+  const inserts = new StripProcessors(() => slots)
+  const stage = inserts.order.Master[0].create(buses.Synth)
+  const rack = createRack(ctx, buses, undefined, undefined, undefined, inserts.clock(ctx))
+  const turn = destinations => {
+    slots = { threeweirs: weirs, eddyfield: vane(destinations) }
+    rack.update(slots, 1.5, 110, 120)
+    stage.update(true)
+    return routed(slots, 1.5, new Map()).threeweirs
+  }
+  for (const cable of [[], ['threeweirs/output'], []]) {
+    const moved = turn(cable)
+    assert.equal(!!moved && moved !== weirs.patch && moved.output !== weirs.patch.output, cable.length > 0)
+    const panel = music.tapePanel(weirs.patch)
+    assert.ok(panel, (cable[0] ?? 'no cable') + ' closes the panel')
+    assert.equal(panel.readings.length, 0)
+    assert.ok(!moved || !music.tapePanel(moved), 'the copy with the moved Output is nobody else')
+    assert.equal(music.tapePanel({ ...weirs.patch }), undefined, 'the same settings in another song')
+  }
+  stage.close()
+  assert.equal(music.tapePanel(weirs.patch), undefined)
+  rack.stop()
+})
+
+/** A strip effect with its clock, without a rack. The envelope follows the rhythm. */
+function stripEffect(id, slot) {
+  const { ctx, nodes, advance } = graph(true)
+  const state = { slot: { ...fresh(id), on: true, ...slot } }
+  const inserts = new StripProcessors(() => ({ [id]: state.slot }))
+  const exit = ctx.createGain()
+  const stage = inserts.order.Master[0].create(exit)
+  const clock = inserts.clock(ctx)
+  const edit = next => {
+    state.slot = { ...state.slot, ...next }
+    clock.update({}, 110, 120)
+    stage.update(true)
+  }
+  edit({})
+  // The wet path is the envelope of the rhythm, then the blend.
+  const wet = nodes.findLast(n => n.kind === 'Gain' && n.outputs.has(exit))
+  const { gain: envelope } = nodes.find(n => n.outputs.has(wet))
+  const beat = (step, time, seconds = .125) => ({ frame: { step, time, seconds, root: 110, barSteps: 16 }, patches: {} })
+  const pulse = (...at) => clock.pulse(beat(...at).frame, {}, ctx.currentTime)
+  return { ctx, nodes, advance, stage, clock, edit, beat, pulse, envelope }
+}
+
+test('an edit of the rhythm reaches the steps of a strip effect that are still to come', () => {
+  // Continuous plays every step in full. Downpour plays the second one at 3 of 9.
+  for (const id of ['millwheel', 'bentreed']) {
+    const { advance, clock, edit, beat, pulse, envelope, stage } = stripEffect(id, { rhythm: 0 })
+    pulse(0, .1)
+    pulse(1, .15)
+    advance(.12)
+    assert.equal(envelope.at(.15), 1, id)
+    edit({ rhythm: 1 })
+    clock.refill(.12, [beat(1, .15)])
+    assert.equal(envelope.at(.13), 1, id + ' leaves the step that sounds')
+    assert.equal(envelope.at(.15), 3 / 9, id)
+    assert.equal(envelope.events.filter(e => e.time === .15).length, 1)
+    stage.close()
+  }
+})
+
+test('Millwheel is on the step of the song when it comes in between two pulses', t => {
+  const song = new music.MusicProject()
+  t.after(() => song.close())
+  song.sequence.clock(120, 16)
+  // Sixteen steps to a quarter note, each with a cutoff of its own.
+  const patch = { ...fresh('millwheel').patch, division: 18, length: 16, glide: 0 }
+  for (let i = 0; i < 16; i++) patch['cut' + i] = 100 + 50 * i
+  const set = on => song.setConstellation({ millwheel: { ...fresh('millwheel'), on, patch } })
+  // Play begins 40% into a sixteenth of 125 ms, as a new tempo does. Or it is
+  // switched on there.
+  for (const [origin, on] of [[-.05, 0], [0, .05]]) {
+    const { ctx, nodes, advance } = millGraph()
+    set(!on)
+    const stage = song.inserts.order.Master[0].create(ctx.createGain())
+    stage.update(true)
+    const rack = music.startRack(song, ctx, ctx, 0, origin, 2)
+    if (on) {
+      advance(on)
+      set(true)
+      rack.pump(on)
+      stage.update(true)
+    }
+    const { frequency } = nodes.find(n => n.type === 'lowpass')
+    for (let time = on + .004; time < .3; time += .008) {
+      advance(time)
+      rack.pump(time)
+      const { index } = music.position(patch, (time - origin) / .125)
+      assert.equal(frequency.at(time), music.frequency(patch['cut' + index]), (on ? 'on ' : 'play ') + time.toFixed(3))
+    }
+    rack.close()
+    stage.close()
+  }
+})
+
+test('Millwheel begins a new tempo without steps of the old one', () => {
+  const patch = { ...fresh('millwheel').patch, division: 18, length: 16, glide: 0 }
+  const { nodes, advance, clock, beat, pulse, stage } = stripEffect('millwheel', { patch })
+  const steps = () => [...new Set(nodes.find(n => n.type === 'lowpass').frequency.events.map(e => +e.time.toFixed(5)))]
+  // Four steps to each sixteenth.
+  pulse(0, .1)
+  pulse(1, .225)
+  assert.ok(steps().includes(.225))
+  // The tempo halves at .12. A new rack takes over on the same strips.
+  advance(.12)
+  clock.stop()
+  assert.deepEqual(steps().filter(time => time > .12), [], 'nothing of the old tempo is left')
+  clock.update({}, 110, 60)
+  pulse(1, .12, .25)
+  const played = [.12, .1825, .245, .3075]
+  assert.deepEqual(steps().filter(time => time >= .12), played)
+  // An edit elsewhere in the song asks for the coming pulses again.
+  advance(.15)
+  clock.refill(.15, [])
+  assert.deepEqual(steps().filter(time => time >= .12), played, 'the pulse that sounds keeps its steps')
+  clock.refill(.15, [beat(2, .37, .25)])
+  assert.deepEqual(steps().filter(time => time >= .12), [...played, .37, .4325, .495, .5575])
+  stage.close()
+})
+
+/** Three Weirs Circus on a strip of a song, in an audio graph of its own, as a worklet
+ * or as a script processor. Only the first reel sounds, at the speed it was recorded. */
+function weirsStage(song, record1, { worklet, offline }) {
+  const { ctx, nodes } = graph(true)
+  if (offline) ctx.startRendering = () => {}
+  let process
+  if (worklet) {
+    const host = { close() {} }
+    const port = { postMessage(data) { host.onmessage?.({ data: structuredClone(data) }) } }
+    const environment = {
+      sampleRate: rate, currentFrame: 0,
+      AudioWorkletProcessor: class { port = port },
+      registerProcessor(_name, Reels) { environment.Reels = Reels },
+    }
+    ctx.audioWorklet = {
+      async addModule(url) { runInNewContext(decodeURIComponent(url.slice(url.indexOf(',') + 1)), environment) },
+    }
+    globalThis.AudioWorkletNode = class {
+      constructor(context) {
+        const unit = new environment.Reels()
+        host.postMessage = data => port.onmessage({ data: structuredClone(data) })
+        Object.assign(this, context.createGain(), { port: host })
+        process = (input, output) => {
+          unit.process([[input, input]], [output])
+          environment.currentFrame += input.length
+        }
+      }
+    }
+  }
+  const still = { length1: 64, clock: 2, record2: 0, record3: 0, delay1: 0, start1: 0, level1: 127, pan1: 64, wet: 0, dry: 100, output: 1 }
+  let slot = fresh('threeweirs')
+  slot = { ...slot, on: true, patch: { ...slot.patch, ...still, record1 } }
+  const inserts = new StripProcessors(() => ({ threeweirs: slot }), undefined, () => song)
+  const stage = inserts.order.Master[0].create(ctx.createGain())
+  const clock = inserts.clock(ctx)
+  const tune = patch => {
+    slot = { ...slot, patch: { ...slot.patch, ...patch } }
+    clock.update({}, 110, 120)
+    stage.update(true)
+  }
+  tune({})
+  if (!worklet) {
+    const script = nodes.find(n => n.kind === 'ScriptProcessor')
+    process = (input, output) => script.onaudioprocess({
+      inputBuffer: { length: input.length, getChannelData: () => input },
+      outputBuffer: { getChannelData: side => output[side] },
+    })
+  }
+  return {
+    stage, tune,
+    /** Play a constant level for a tenth of a second and hear the level at the end. */
+    play(level) {
+      let output
+      for (let i = 0; i < rate / 10; i += 128) {
+        output = [new Float32Array(128), new Float32Array(128)]
+        process(new Float32Array(128).fill(level), output)
+      }
+      return +Math.atanh(output[0].at(-1)).toFixed(3)
+    },
+  }
+}
+
+for (const worklet of [false, true]) {
+  test('Three Weirs Circus keeps the reels of a song for the next Play and an export, ' + (worklet ? 'worklet' : 'script'), async t => {
+    const previous = globalThis.AudioWorkletNode, { origin } = globalThis
+    globalThis.origin = 'null'
+    t.after(() => {
+      if (previous) globalThis.AudioWorkletNode = previous
+      else delete globalThis.AudioWorkletNode
+      if (origin) globalThis.origin = origin
+      else delete globalThis.origin
+    })
+    const open = async (song, record, offline = false) => {
+      const own = weirsStage(song, record, { worklet, offline })
+      await own.stage.ready
+      return own
+    }
+    const song = {}
+    /** The level of the first reel in an export of the song as it is now. */
+    const exported = async record => {
+      const copy = {}
+      music.copyReels(song, copy)
+      // Every pass of an export begins with the same reels.
+      const levels = []
+      for (let pass = 0; pass < 2; pass++) {
+        const own = await open(copy, record, true)
+        levels.push(own.play(0))
+        own.play(.7)
+        own.tune({ record1: 0 })
+        own.stage.close()
+      }
+      assert.equal(levels[0], levels[1])
+      return levels[0]
+    }
+    const first = await open(song, 1)
+    first.play(.25)
+    first.tune({ record1: 0 })
+    assert.equal(first.play(0), .25, 'the reel loops its take')
+    assert.equal(await exported(0), .25, 'while the song still plays')
+    first.stage.close()
+    assert.equal(await exported(0), .25, 'after Stop')
+
+    const second = await open(song, 0)
+    assert.equal(second.play(0), .25, 'the next Play')
+    // Record again. The take before it plays on, but an armed reel starts over in an export.
+    second.tune({ record1: 1 })
+    second.play(.5)
+    assert.equal(await exported(1), 0)
+    second.tune({ record1: 0 })
+    assert.equal(await exported(0), .5, 'the new take')
+    second.stage.close()
+    const other = await open({}, 0)
+    assert.equal(other.play(0), 0, 'another song has no such reel')
+    other.stage.close()
+  })
+}
+
+/** What a left and a right sample become on their way through gains, panners and
+ * wave shapers, from a node up to the target. */
+function through(from, target, [l, r], time = 0) {
+  const shape = (curve, x) => {
+    const at = (1 + Math.max(-1, Math.min(1, x))) * (curve.length - 1) / 2
+    const i = Math.floor(at)
+    return curve[i] + (at - i) * (curve[Math.ceil(at)] - curve[i])
+  }
+  for (let n = from; n !== target; n = connected(n)) {
+    if (n.curve) [l, r] = [shape(n.curve, l), shape(n.curve, r)]
+    else if (n.pan) {
+      const { left, right } = music.panGains(n.pan.value);
+      [l, r] = [l * left[0] + r * right[0], l * left[1] + r * right[1]]
+    } else {
+      l *= n.gain.at(time)
+      r *= n.gain.at(time)
+    }
+  }
+  return [l, r]
+}
+
+test('an instrument that is panned hard to one side stays below full scale', t => {
+  const near = (a, b, text) => assert.ok(Math.abs(a - b) < 1e-6, text + ': ' + a + ', not ' + b)
+  for (const id of ids.filter(id => devices[id].create && devices[id].kind !== 'effect')) {
+    const { create } = devices[id]
+    // On the notes of channel 1, or with its own pattern on a track of its own.
+    for (const channel of devices[id].midi ? [1, 0] : [0]) {
+      const { ctx } = graph(true)
+      const target = ctx.createGain()
+      let output
+      const made = t.mock.method(devices[id], 'create', (context, node) => {
+        output = node
+        return create(context, node)
+      })
+      const place = { node: target, gain: 1, pan: 0 }
+      const rack = createRack(ctx, Object.fromEntries(sources.map(name => [name, ctx.createGain()])), undefined,
+        () => place, () => 1)
+      const notes = { length: 16, channels: new Map([[1, []]]) }
+      const pan = to => {
+        place.pan = to
+        rack.update({ [id]: { ...fresh(id), on: true, channel, level: 100 } }, 0, 110, 120, notes)
+      }
+      const text = id + (channel ? ' on a channel' : '')
+      pan(0)
+      assert.deepEqual(through(output, target, [.94, -.5]), [.94, -.5], text)
+      for (const side of [1, -1]) {
+        pan(side)
+        const at = (1 + side) / 2
+        // Every device has its own ceiling at .94 on each side, and hard pan adds the two.
+        for (const peak of [.94, -.94]) {
+          const heard = through(output, target, [peak, peak])
+          assert.ok(Math.abs(heard[at]) > .94 && Math.abs(heard[at]) <= 1, text + ' reaches ' + heard[at])
+          assert.equal(Math.abs(heard[1 - at]), 0)
+        }
+        near(through(output, target, [.5, .4])[at], .9, text + ' unchanged below the guard')
+      }
+      rack.stop()
+      made.mock.restore()
+    }
+  }
 })
 
 // Exercise the actual processor strings, including the messages queued

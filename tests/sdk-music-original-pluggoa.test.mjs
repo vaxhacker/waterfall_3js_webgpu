@@ -754,8 +754,10 @@ test('Wild Rice limits Delay duration, crossfade and pitch at the writer', () =>
   assert.deepEqual(rice(patch, tone(8192)), rice({ ...patch, size: 40, fade: 20, delayPitch: 1 }, tone(8192)))
 })
 
-test('Wild Rice captures exactly 18 ms in frozen Delay and preserves each 1.28 Manual callback', () => {
+test('Wild Rice freezes the same 18 ms in every size of block', () => {
   const input = tone(rate)
+  // 18 ms at 48 kHz. A page renders blocks of 128 and an export blocks of 512.
+  const held = 864
   function run(engine, block, src = input) {
     const k = wildrice.riceKernel(rate)
     const plan = wildrice.ricePlan({ ...fresh('wildrice').patch, engine, freeze: 1 })
@@ -764,12 +766,14 @@ test('Wild Rice captures exactly 18 ms in frozen Delay and preserves each 1.28 M
       k.process(plan, src.subarray(i, i + block), ...sides.map(side => side.subarray(i, i + block)))
     return sides
   }
-  const delay = run(1, 128)
-  assert.deepEqual(delay, run(1, 512))
-  assert.deepEqual(delay, run(1, 257, input.slice().fill(0, 864)))
-  assert.notDeepEqual(delay, run(1, 257, input.slice().fill(0, 800)))
-  assert.equal(hash(...run(0, 128)), '836f400e7558c822de05e224f03d756ace4446c23bb1d07380f1855873064258')
-  assert.equal(hash(...run(0, 512)), 'd594d8dfbb31d74b503a4a60f974ae6509b83ff3d47e434d5ef4aedb04fb3473')
+  for (const engine of [0, 1]) {
+    const live = run(engine, 128)
+    checkSignal(live[0])
+    assert.ok(live[0].some(x => Math.abs(x) > 0.01))
+    for (const block of [257, 512]) assert.deepEqual(run(engine, block), live, 'blocks of ' + block)
+    assert.deepEqual(run(engine, 128, input.slice().fill(0, held)), live, 'nothing later is heard')
+    assert.notDeepEqual(run(engine, 128, input.slice().fill(0, held - 64)), live)
+  }
 })
 
 test('Falls glides each held voice to the new pitch and level over 50 ms', () => {

@@ -33,6 +33,9 @@ export const barDivision = divisions.length - 1
 const stepUnits = (p: Patch, barSteps: number) =>
   p.division === barDivision ? barSteps : divisions[p.division!]![1]
 const tickUnits = (p: Patch) => (p.division === barDivision ? p.length! : units)
+/** The sixteenths since the wheel last began again, at the bar line or at the start of the song. */
+const turned = (p: Patch, tick: number, barSteps: number) =>
+  p.division === barDivision || p.reset ? tick % barSteps : tick
 
 export const slots = Array.from({ length: 16 }, (_, i) => i)
 export type Lane = 'cut' | 'res'
@@ -131,8 +134,7 @@ export function target(p: Patch, index: number, rate: number) {
 }
 
 export function position(p: Patch, tick: number, barSteps = 16) {
-  const time = Math.max(0, tick)
-  const elapsed = (p.division === barDivision ? time % barSteps : p.reset ? time % 16 : time) * tickUnits(p)
+  const elapsed = turned(p, Math.max(0, tick), barSteps) * tickUnits(p)
   const phase = elapsed / stepUnits(p, barSteps)
   const step = Math.floor(phase + 1e-9)
   return { index: step % p.length!, fraction: Math.max(0, phase - step) }
@@ -142,7 +144,7 @@ export function position(p: Patch, tick: number, barSteps = 16) {
  * a skipped pulse or a live edit is picked up even during a whole-note hold. */
 export function steps(p: Patch, tick: number, barSteps = 16) {
   const width = tickUnits(p)
-  const start = (p.division === barDivision ? tick % barSteps : p.reset ? tick % 16 : tick) * width
+  const start = turned(p, tick, barSteps) * width
   const span = stepUnits(p, barSteps)
   const result = [{ index: position(p, tick, barSteps).index, offset: 0 }]
   for (let offset = span - (start % span); offset < width; offset += span) {
@@ -284,12 +286,13 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       }
     },
     pulse(p, frame) {
-      const { time, step, seconds } = frame
+      const { time, step, seconds, late = 0 } = frame
       // Every pulse brings its own swung length, so its steps need no swing of their own.
       const now = ctx.currentTime
       prune(now)
       for (const { index, offset } of steps(p, step, frame.barSteps)) {
-        const at = Math.max(now, time + offset * seconds)
+        // One that is over already gives way to the next, at the same moment.
+        const at = Math.max(now, time, time - late + offset * seconds)
         queued.push({ time: at, index })
         tune(p, index, at, now)
       }

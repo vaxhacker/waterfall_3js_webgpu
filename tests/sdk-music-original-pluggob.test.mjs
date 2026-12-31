@@ -1115,6 +1115,20 @@ test('Gurgle Choir recomputes an extended consonant on slowing, parking, resumin
   unit.close()
 })
 
+test('Millwheel restarts with each bar of the song, whatever its length', () => {
+  const { steps, position } = modules.millwheel
+  // Seven steps of a sixteenth each do not fit a whole number of times into these bars.
+  const p = { ...fresh('millwheel').patch, length: 7, division: 12, reset: 1 }
+  near(position(p, 1, 16).fraction, 0)
+  assert.equal(position(p, 1, 16).index, 1)
+  for (const barSteps of [4, 12, 16, 24])
+    for (let i = 0; i < barSteps * 3; i++) {
+      const at = barSteps + ' steps, ' + i
+      assert.equal(position(p, i, barSteps).index, (i % barSteps) % 7, at)
+      assert.deepEqual(steps(p, i, barSteps), [{ index: (i % barSteps) % 7, offset: 0 }], at)
+    }
+})
+
 test('Millwheel uses the exact swung frame, the song bar, and the sounding step during Q edits', () => {
   const { steps, position, target } = modules.millwheel
   const p = { ...fresh('millwheel').patch, length: 10, glide: 0, reset: 1, division: 20 }
@@ -1555,11 +1569,22 @@ test('inactive controls and mapping choices follow the mode and preserve saved c
   assert.match(root.textContent, /Grain 40 ms · Fade 20 ms/)
   assert.match(root.textContent, /Freeze · 2000 ms/)
   assert.ok(!key('pitch') && !key('amount') && !key('waveRate'))
+  // A grain ends before its voice comes round again, and is as long as both fades.
+  assert.ok(!key('size'), 'one length is left')
+  set('wildrice', { spacing: 447, fade: 185, size: 0 })
+  assert.deepEqual(['min', 'max', 'value'].map(k => key('size').querySelector('input')[k]), ['370', '500', '370'])
+  assert.equal(rack.wildrice.patch.size, 0)
+  set('wildrice', { spacing: 50, fade: 100, size: 500 })
+  assert.deepEqual(['min', 'max', 'value'].map(k => key('size').querySelector('input')[k]), ['200', '400', '400'])
+  set('wildrice', { fade: 500, spacing: 447 })
+  assert.ok(!key('size'), 'the two fades are longer than any setting')
+  set('wildrice', { spacing: 5 })
   assert.equal(key('delayPitch').querySelector('input').max, '1')
   set('wildrice', { mess: 1, amount: 0 })
   assert.equal(key('amount').querySelector('output').textContent, '0.01×')
   set('wildrice', { engine: 0, offset: 0 })
   assert.ok(key('pitch') && !key('spacing') && !key('amount'))
+  assert.deepEqual(['min', 'max'].map(k => key('size').querySelector('input')[k]), ['0', '500'])
   const row = note => Object.fromEntries(modules.mouthriver.cells.map(cell => [cell, note]))
   set('mouthriver', row(57))
   assert.ok(key('length') && !key('slide'))

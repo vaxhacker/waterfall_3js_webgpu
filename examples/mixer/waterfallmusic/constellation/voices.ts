@@ -4,13 +4,19 @@ import type { Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
  * Give them the song and its controls at the time of the sound. On disconnect
  * the host can still feed the releases, without passing any more edits. */
 export interface StreamPlayer extends Processor {
+  /** Comes before each update, with the patch of the device itself. An update can
+   * bring a copy in which a modulator moved some of the settings. */
   stream?(song: object, patch: Patch, patchAt?: (time: number) => Patch): void
   heldKeys?(): Set<number>
   releaseKeys?(time: number): () => void
+  /** When everything it plays is over, in seconds. The host waits for the sources
+   * of each strike. A device that later reads on with others tells it here. */
+  lastSound?(): number
 }
 
-/** Hard pan adds the two sides after the chord limiter. Leave everything up
- * to its 0.94 ceiling alone and round off the last 6% before full scale.
+/** Hard pan adds the two sides of an instrument after its own limiter. Leave
+ * everything up to 0.94, the usual ceiling of one, alone and round off the last
+ * 6% before full scale.
  * Web Audio holds the curve's endpoints for peaks outside [-1, 1]. */
 export function panGuard(ctx: BaseAudioContext) {
   const guard = ctx.createWaveShaper()

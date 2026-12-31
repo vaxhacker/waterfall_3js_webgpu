@@ -432,6 +432,7 @@ export function startRack(
     ownerOf,
     song.inserts.clock(ctx),
     song.scene,
+    start,
   )
 
   function route() {
