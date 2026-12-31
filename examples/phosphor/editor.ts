@@ -22,7 +22,10 @@ export class Editor {
   private samples = forms.map((_, form) => thumbnail({ ...dials.defaults, form }))
   private lenses: string[] = []
   private page = 0
-  private contact: { id: number; target: HTMLElement; pad: boolean } | undefined
+  private contact: { id: number; target: HTMLElement; pad: boolean; blend?: number } | undefined
+  /** Sliders whose drag was cancelled while the pointer is still down. */
+  private readonly dropped = new Map<number, HTMLInputElement>()
+  private watching: AbortController | undefined
 
   constructor(
     private picture: Picture,
@@ -34,6 +37,7 @@ export class Editor {
   ) {}
 
   private begin = (event: PointerEvent) => {
+    this.release(event.pointerId)
     if (this.contact || event.button !== 0 || !event.isPrimary) return
     const target = event.target as HTMLElement
     const pad = target.id === 'lens'
@@ -55,13 +59,69 @@ export class Editor {
     this.picture.edit({ twist, fold })
   }
   private end = (event: PointerEvent) => {
-    if (event.pointerId === this.contact?.id) this.finish(event.type !== 'pointerup')
+    if (event.pointerId !== this.contact?.id) return
+    this.finish(event.type !== 'pointerup')
+    // The browser took the pointer away. No release will follow.
+    if (event.type === 'pointercancel') this.release(event.pointerId)
   }
   finish = (cancel = true) => {
     const grab = this.contact
     this.contact = undefined
     this.picture.finish(cancel)
+    if (cancel && grab?.blend !== undefined) this.input.setMix(grab.blend)
+    if (cancel && grab && !grab.pad) this.drop(grab.id, grab.target as HTMLInputElement)
     if (grab?.target.hasPointerCapture(grab.id)) grab.target.releasePointerCapture(grab.id)
+  }
+  /** The document is going away, and the release with it. */
+  close() {
+    this.finish()
+    for (const id of [...this.dropped.keys()]) this.release(id)
+  }
+  /** The browser keeps moving a held slider after a cancel. Ignore it until
+   * that pointer lets go, whatever other keys and pointers do meanwhile. */
+  private drop(id: number, slider: HTMLInputElement) {
+    this.dropped.set(id, slider)
+    if (this.watching) return
+    this.watching = new AbortController()
+    const { signal } = this.watching
+    const over = (event: PointerEvent) => {
+      // A move with no button down means the release went elsewhere.
+      if (event.type !== 'pointermove' || !event.buttons) this.release(event.pointerId)
+    }
+    for (const type of ['pointerup', 'pointercancel', 'pointermove'] as const)
+      document.addEventListener(type, over, { capture: true, signal })
+  }
+  private release(id: number) {
+    const slider = this.dropped.get(id)
+    if (!slider) return
+    this.dropped.delete(id)
+    this.restore(slider)
+    if (this.dropped.size) return
+    this.watching?.abort()
+    this.watching = undefined
+  }
+  private set(key: Key, n: number) {
+    const held = [...this.dropped.values()].find(slider => this.keyOf(slider) === key)
+    if (held) this.restore(held)
+    else this.picture.edit({ [key]: n })
+  }
+  /** Video mix belongs to the feed, so it has no key and no undo step. */
+  private blend(n: number) {
+    const held = [...this.dropped.values()].find(slider => !this.keyOf(slider))
+    if (held) {
+      this.restore(held)
+      return
+    }
+    const grab = this.contact
+    if (grab && !grab.pad && !this.keyOf(grab.target)) grab.blend ??= this.input.mix
+    this.input.setMix(n)
+  }
+  private keyOf(slider: HTMLElement) {
+    return slider.closest<HTMLElement>('[data-key]')?.dataset.key as Key | undefined
+  }
+  private restore(slider: HTMLInputElement) {
+    const key = this.keyOf(slider)
+    slider.value = String(key ? this.picture.value[key] : Math.round(this.input.mix))
   }
   private nudge = (e: KeyboardEvent) => {
     const { twist, fold } = this.picture.value
@@ -107,7 +167,7 @@ export class Editor {
   private control(key: Key) {
     const [label] = dials.controls[key]
     const value = this.picture.value[key]
-    const change = (n: number) => this.picture.edit({ [key]: n })
+    const change = (n: number) => this.set(key, n)
     const choices = menus[key]
     if (choices) return indexedSelect({ label }, choices, value, change)
     return html`<span class="scale" style=${
@@ -246,7 +306,7 @@ export class Editor {
   }
   private video() {
     return html`<div class="video">
-      ${this.input.panel()}
+      ${this.input.panel(n => this.blend(n))}
       ${this.row('bash')}${this.row('damage')}
       ${this.row('rack')}${this.row('wet')}
       ${this.row('toaster')}${this.row('send')}
