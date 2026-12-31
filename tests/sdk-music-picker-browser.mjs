@@ -234,7 +234,7 @@ async function pictures() {
     sequence.selectChannel(1)
   })
   await show('agate')
-  assert.equal(await item('Agate').locator('.row small').innerText(), 'CH 02 · Rings')
+  assert.equal(await item('Agate').locator('.row small:not(.count)').innerText(), 'CH 02 · Rings')
   assert.equal((await add.innerText()).trim(), 'Move Agate to CH 01 · Bass')
   const written = await picker.locator('article p').evaluateAll(all => all.map(el => el.className))
   assert.deepEqual(written, ['', 'words', 'lore'], 'one line about it, its tags and its story')
