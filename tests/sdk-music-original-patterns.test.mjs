@@ -1910,3 +1910,13 @@ test('Rock Echo can restart a key after one delay, cap gates and keep neutral sl
   assert.ok(echoes[0].curves.pressure.at(-1) < 120)
   assert.ok(echoes[0].pressure > 0 && echoes[0].pressure < 60)
 })
+
+test('Windsock keeps the last CC11 when a repeat restarts in the next bar', () => {
+  for (const repeats of [0, 1, 3]) {
+    const controls = [{ at: 4, cc: 11, value: 20 }, { at: 20, cc: 11, value: 9 }]
+    const result = live('windsock', { ...straight, input1: 5, target1: 23, repeats }, [],
+      { bars: 2, expression: 127, controls }).controls
+    assert.deepEqual(result.filter(c => c.cc === 22).map(c => [c.at, c.value]), [[0, 127], [4, 20], [20, 9]])
+    assert.deepEqual(result.filter(c => c.cc === 11), controls)
+  }
+})

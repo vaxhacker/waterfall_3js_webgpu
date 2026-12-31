@@ -2713,3 +2713,33 @@ test('Loop Tavern reads CC16 at the requested frame and can withdraw an unheard 
   assert.notDeepEqual(slower.slice(6000), normal.slice(6000))
   assert.deepEqual(render(cc, true), normal)
 })
+
+test('Loop Tavern keeps the audible CC speed while Drive moves before and after a queued edit', () => {
+  function render(move, cancel) {
+    const { ctx, nodes } = graph(true)
+    const unit = devices.looptavern.create(ctx, ctx.createGain())
+    const p = { ...fresh('looptavern').patch, blend: 0, wow: 0, feedback: 0 }
+    unit.update(p, 110, 120)
+    const pulse = (time, cc) => unit.pulse(p, { step: 0, time, root: 110, seconds: .125, gesture: { cc } })
+    pulse(0, { 16: 127 })
+    pulse(4096 / rate, { 16: 20 })
+    if (cancel) unit.cancelPulses(4096 / rate)
+    const script = nodes.find(n => n.kind === 'ScriptProcessor')
+    const samples = new Float32Array(8192)
+    for (let at = 0; at < samples.length; at += 512) {
+      ctx.currentTime = at / rate
+      if (move) unit.update({ ...p, drive: 35 + at / 512 }, 110, 120)
+      const outputBuffer = buffer(2, 512, rate)
+      script.onaudioprocess({ inputBuffer: buffer(2, 512, rate), outputBuffer })
+      samples.set(outputBuffer.planes[0], at)
+    }
+    unit.close()
+    return samples
+  }
+  const a = render(false, false), b = render(false, true)
+  assert.ok(a.some((x, i) => x !== b[i]))
+  for (const [cancel, reference] of [[false, a], [true, b]]) {
+    const actual = render(true, cancel)
+    assert.equal(actual.findIndex((x, i) => x !== reference[i]), -1)
+  }
+})

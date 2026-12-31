@@ -172,7 +172,28 @@ function ring(
   let released = 0
 
   pairs[0]!.carrier.onended = () => gate.disconnect()
+  const remote = { ...gesture?.cc }
+  const changes = gesture?.controls ?? []
+  let cursor = 0
   const voice = {
+    update(patch: Patch, now: number) {
+      // Future wheel moves are already scheduled. Retune from the position
+      // heard now and rebuild the remaining targets with the new dials.
+      while (cursor < changes.length && start + changes[cursor]!.at <= now) {
+        const { cc, value } = changes[cursor++]!
+        remote[cc] = value
+      }
+      if (cursor < changes.length) {
+        for (const { carrier, modulator, depth } of pairs) {
+          carrier.frequency.cancelScheduledValues(now)
+          modulator.frequency.cancelScheduledValues(now)
+          depth.gain.cancelScheduledValues(now)
+        }
+      }
+      const current = bellControls(patch, remote)
+      this.tune(current, now)
+      schedule(current)
+    },
     at: start,
     get end() {
       return until
@@ -208,12 +229,15 @@ function ring(
       stop(ctx.currentTime)
     },
   }
-  let sound = p
-  for (const { at, cc, value } of gesture?.controls ?? []) {
-    if (start + at >= end) break
-    sound = bellControls(sound, { [cc]: value })
-    voice.tune(sound, start + at)
+  function schedule(sound: Patch) {
+    for (let i = cursor; i < changes.length; i++) {
+      const { at, cc, value } = changes[i]!
+      if (start + at >= end) break
+      sound = bellControls(sound, { [cc]: value })
+      voice.tune(sound, start + at)
+    }
   }
+  schedule(p)
   return voice
 }
 
@@ -267,7 +291,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       if (!previous || tuning.some(key => p[key] !== previous![key])) {
         // A queued strike leaves the older bell ringing until the cut.
         // Withdrawing it restores the bell's full decay.
-        for (const note of pool.voices) if (note.end > now) note.tune(p, now)
+        for (const note of pool.voices) if (note.end > now) note.update(p, now)
         previous = { ...p }
       }
       // Only a press raises the counter and leaves the panel alone. A program,

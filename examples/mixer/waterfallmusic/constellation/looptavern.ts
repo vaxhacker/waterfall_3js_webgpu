@@ -296,6 +296,14 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     closed = false
   let tempo = 120
   let automated = false
+  // Pulse callbacks run ahead of the audio clock. A panel update must
+  // inherit only the CCs that have already reached their playback frame.
+  const pending: { frame: number; overrides: Patch }[] = []
+  let heldCC: Patch | undefined
+  function automate(frame: number, patch: Patch, root: number, overrides: Patch) {
+    pending.push({ frame, overrides: { ...overrides } })
+    queue({ frame, controls: readings({ ...patch, ...overrides }, root) })
+  }
   const waiting: TapeEvent[] = []
   function queue(event: TapeEvent) {
     if (live) live.port.postMessage(event)
@@ -360,13 +368,15 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     update(p, root, bpm) {
       if (closed) return
       tempo = bpm
-      const next = readings(p, root)
+      const frame = Math.round(ctx.currentTime * rate)
+      while (pending.length && pending[0]!.frame <= frame) heldCC = pending.shift()!.overrides
+      const next = readings(heldCC ? { ...p, ...heldCC } : p, root)
       const { increment, delay } = next
       if (
         controls &&
         controls.increment === increment &&
         controls.delay === delay &&
-        dials.every(d => controls!.patch[d.key] === p[d.key])
+        dials.every(d => controls!.patch[d.key] === next.patch[d.key])
       )
         return
       const swap = controls?.patch.sourceCard !== p.sourceCard
@@ -381,27 +391,29 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         first = Math.round(time * rate)
         launch(first)
       }
-      const patch = { ...p }
+      const overrides: Patch = {}
       let active = false
       for (const [key, value] of Object.entries(gesture?.cc ?? {})) {
         const changes = tapeCC(Number(key), value)
         if (!changes) continue
-        Object.assign(patch, changes)
+        Object.assign(overrides, changes)
         active = true
       }
-      if (active || automated) queue({ frame: Math.round(time * rate), controls: readings(patch, root) })
+      if (active || automated) automate(Math.round(time * rate), p, root, overrides)
       for (const { cc, value, at } of gesture?.controls ?? []) {
         const changes = tapeCC(cc, value)
         if (!changes) continue
-        Object.assign(patch, changes)
+        Object.assign(overrides, changes)
         active = true
-        queue({ frame: Math.round((time + at) * rate), controls: readings(patch, root) })
+        automate(Math.round((time + at) * rate), p, root, overrides)
       }
       automated = active
     },
     cancelPulses(from) {
       if (closed) return
-      queue({ frame: Math.round(from * rate) })
+      const frame = Math.round(from * rate)
+      while (pending.length && pending.at(-1)!.frame >= frame) pending.pop()
+      queue({ frame })
       // Restore the saved dials if the next pulse no longer contains CCs.
       automated = true
     },
