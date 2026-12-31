@@ -18,11 +18,14 @@ export interface Pulse extends Frame {
    * within the lookahead when a loop is only one or two steps long. */
   count?: number
   notes?: NoteGrid | undefined
+  /** First place the MIDI modulators may look back to, in swung sixteenths. */
+  triggerFrom?: number
   /** At a jump the note window can differ from the swung pulse. */
   attack?(at: number): number | undefined
-  /** A jump releases the old keys and picks up those held at the new position. */
-  release?: number
-  chase?(hit: Attack): { time: number; duration: number } | undefined
+  /** Length in seconds after accounting for cuts and ties at a jump. */
+  gate?(hit: Attack, time: number, duration: number): number
+  /** Remaining seconds of the keys to pick up at this opening. */
+  chase?: { time: number; held: ReadonlyMap<Attack, number> }
   from?: number
   to?: number
 }
@@ -51,7 +54,7 @@ export function prepareNotes(
   ctx: BaseAudioContext,
   rack: Rack,
   windows: ReadonlyMap<Id, Float32Array>,
-  { step, time, seconds, root, notes, attack, to = Infinity }: Pulse,
+  { step, time, seconds, root, notes, triggerFrom, attack, to = Infinity }: Pulse,
   allowance: Allowance,
   done?: (id: Id, note: number, sound: Sound) => void,
 ) {
@@ -62,7 +65,7 @@ export function prepareNotes(
     if (!prepare || !midi || !slot?.on || !slot.channel) continue
     for (const { at, note } of notes.channels.get(slot.channel) ?? []) {
       if (attack ? attack(at) === undefined : Math.floor(at) !== step % notes.length) continue
-      patches ??= routed(rack, step, windows, notes)
+      patches ??= routed(rack, step, windows, notes, triggerFrom)
       const patch = patches[id] ?? slot.patch
       const frame = { step, time, seconds, root }
       if (prepare(ctx, patch, frame, note, true)) {
@@ -238,7 +241,7 @@ export function createRack(
     const { step, time, seconds, root, barSteps, notes = grid, from = time, to = Infinity } = pulse
     const late = from > time + epsilon
     // Compare modulators that follow audio on the same few samples.
-    const patches = routed(rack, step, heard, notes)
+    const patches = routed(rack, step, heard, notes, pulse.triggerFrom)
     for (const [id, voice] of live) {
       const s = rack[id]
       if (!s?.on) continue
@@ -255,7 +258,7 @@ export function createRack(
           send,
           ...more,
         })
-      let hits: (Attack & { time: number })[] | undefined
+      let hits: { hit: Attack; time: number; duration: number | undefined }[] | undefined
       if (s.channel && notes && spec.midi) {
         const phase = step % notes.length
         hits = []
@@ -265,10 +268,12 @@ export function createRack(
             : Math.floor(hit.at) === phase
               ? time + (hit.at - phase) * seconds
               : undefined
-          if (at !== undefined && at >= from - epsilon && at < to) hits.push({ ...hit, time: at })
+          if (at !== undefined && at >= from - epsilon && at < to)
+            hits.push({ hit, time: at, duration: hit.duration })
           else if (spec.sustains && pulse.chase) {
-            const key = pulse.chase(hit)
-            if (key && key.time >= from - epsilon && key.time < to) hits.push({ ...hit, ...key })
+            const { time, held } = pulse.chase
+            const duration = held.get(hit)
+            if (duration && time >= from - epsilon && time < to) hits.push({ hit, time, duration })
           }
         }
       }
@@ -282,10 +287,11 @@ export function createRack(
         () => envelope.gain.setTargetAtTime(level, start, Math.min(0.008, seconds / 8)),
         { level: true },
       )
-      for (const { note, velocity, time: at, duration } of hits ?? []) {
+      for (const { hit, time: at, duration } of hits ?? []) {
+        const { note, velocity } = hit
         // Other devices do not hear a length, so a new one is no news to them.
         let held = spec.sustains ? duration : undefined
-        if (held !== undefined && pulse.release !== undefined) held = Math.min(held, pulse.release - at)
+        if (held !== undefined && pulse.gate) held = pulse.gate(hit, at, held)
         const own = { patch, frame: { step, time: Math.max(at, from), seconds, root } }
         add(
           at,
@@ -308,7 +314,7 @@ export function createRack(
         const facts = unit.cancelPulses
           ? ['pulse', root, patch, barSteps]
           : withdrawable(spec)
-            ? ['pulse', root, patch, hits?.at(-1)?.note]
+            ? ['pulse', root, patch, hits?.at(-1)?.hit.note]
             : ['pulse']
         add(time, facts, () => unit.pulse(patch, { step, time: start, seconds, root, barSteps }))
       }
@@ -371,6 +377,7 @@ export function createRack(
     root: number,
     tempo: number,
     notes?: NoteGrid,
+    triggerFrom?: number,
   ) {
     grid = notes
     if (!next && !rack) return
@@ -378,7 +385,7 @@ export function createRack(
     for (const [id, voice] of live) if (!rack?.[id]?.on) retire(voice)
     listen(rack)
     if (!rack) return
-    const patches = routed(rack, tick, windows, grid)
+    const patches = routed(rack, tick, windows, grid, triggerFrom)
     for (const id of ids) {
       const spec = devices[id]!
       const slot = rack[id]

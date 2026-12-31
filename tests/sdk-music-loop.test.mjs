@@ -10,6 +10,8 @@ const api = await bundle(`
   export { StepSequence } from '@waterfallmusic/sdk/sequence'
   export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
   export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
+  export { startRack } from '@waterfallmusic/sdk/constellation/scheduler'
+  export { MidiQueue } from '@waterfallmusic/sdk/midi-output'
   export { MidiGates } from '@waterfallmusic/sdk/gates'
   export * from '@waterfallmusic/sdk/loop-clock'
   export * from '@waterfallmusic/sdk/loop-audio'
@@ -532,6 +534,202 @@ for (const [start, delayMs] of [[0, 60], [0, 150], [1, 150]]) {
     assert.deepEqual(heard.filter(ms => ms < 500), due)
   })
 }
+
+// Listen at the last handoff to a rack instrument, with the real host and clock.
+function listen(t, id, notes) {
+  t.mock.method(api.devices[id], 'create', () => ({
+    update() {},
+    close() {},
+    trigger(_patch, { time }, _note, velocity, duration) {
+      notes.push([time, velocity, duration])
+    },
+  }))
+  return { ...api.fresh(id), on: true, channel: 1 }
+}
+const since = (notes, start) => notes.map(([time, velocity]) => [time - start, velocity])
+
+test('Play and export restore held keys once and leave one-shots alone', async t => {
+  const { s, song, transport, run, struck } = desk(t)
+  const held = [], shots = []
+  song.receive('Wf33', 0)
+  song.setConstellation({ eightings: listen(t, 'eightings', held), darwin: listen(t, 'darwin', shots) })
+  s.clock(120, 16)
+  s.setStep(1, 9, { note: 70, velocity: 80, gate: 100, time: 6 })
+  s.setStep(1, 13, { note: 64, velocity: 90, gate: 100, delayMs: 50 })
+  // Start a quarter of a sixteenth past tick 12, before the delayed key.
+  const tick = 15 / s.tempo
+  const start = 12.25 * tick
+  const due = [[0, 80], [.05 - .25 * tick, 90]]
+  const check = origin => {
+    agree(since(held, origin), due, 'sustaining keys')
+    agree(since(shots, origin), due.slice(1), 'one-shots')
+    near(held[0][2], 1.75 * tick, 1e-9)
+    near(held[1][2], tick, 1e-9)
+    assert.equal(shots[0][2], undefined)
+  }
+  transport.seek(start)
+  await transport.play()
+  assert.equal(transport.error, '')
+  run(transport.start + .01)
+  song.tune({ audioMixSynthPan: 12 })
+  run(transport.start + .25)
+  agree(struck(), due, 'MIDI')
+  check(transport.start)
+  transport.stop()
+  held.length = shots.length = 0
+  globalThis.OfflineAudioContext = class extends Device {
+    constructor(channels, length) {
+      super()
+      this.length = length
+    }
+    schedule() {}
+    async suspend(at) { this.currentTime = at }
+    async startRendering() { return new Sound({ length: this.length }) }
+  }
+  await api.renderSong(song, .25, undefined, { start })
+  check(0)
+})
+
+test('a key held at the same pitch and time in both bars stays down across the jump', async t => {
+  const { s, song, transport, run, struck } = desk(t)
+  const held = []
+  song.setConstellation({ eightings: listen(t, 'eightings', held) })
+  s.clock(120, 16)
+  s.setStep(2, 1, { velocity: 1, bar: 2 })
+  s.setStep(1, 3, { note: 70, velocity: 80, gate: 100, time: 4 })
+  // At tick 20 the key struck at 18 is the one at 2 when we return to 4.
+  transport.setLoopRange({ start: 4, length: 16 })
+  await transport.play()
+  run(transport.start + 4.9)
+  assert.equal(transport.error, '')
+  const tick = 15 / s.tempo
+  agree(struck(), [2, 18, 34].map(step => [step * tick, 80]), 'MIDI')
+  agree(since(held, transport.start), struck(), 'rack')
+  for (const [, , duration] of held) near(duration, 4 * tick, 1e-9)
+})
+
+test('a delayed note can fall between the start of the range and its first swung pulse', async t => {
+  const { s, song, transport, run, struck, clicks } = desk(t)
+  const heard = []
+  song.setConstellation({ darwin: listen(t, 'darwin', heard) })
+  s.clock(120, 16)
+  song.tune({ audioSwing: 30 })
+  // Step 3 strikes at 400 ms. Play from 375 ms, before the pulse at 412.5 ms.
+  s.setStep(1, 3, { velocity: 90, delayMs: 150, gate: 10 })
+  transport.setLoopRange({ start: 3, length: 2 })
+  transport.seek(.375)
+  await transport.play()
+  assert.equal(transport.error, '')
+  run(transport.start + .4)
+  const due = [[.025, 90], [.275, 90]]
+  agree(clicks(.4), due, 'audio')
+  agree(struck(), due, 'MIDI')
+  agree(since(heard, transport.start), due, 'rack')
+})
+
+test('rack, MIDI and strip gates agree on both passes of a swung range', t => {
+  const { s, song, ctx } = desk(t)
+  const notes = []
+  song.setConstellation({ eightings: listen(t, 'eightings', notes) })
+  song.receive('Drums', 1)
+  const gain = ctx.createGain().gain
+  t.mock.method(song.instruments, 'connect', () => gain)
+  s.clock(120, 16)
+  // Two bars let any of the 16 starts cross a bar line.
+  s.setStep(2, 1, { velocity: 1, bar: 2 })
+  const tick = 15 / s.tempo
+  const edges = [0, 1, 50, 124, 125, 126, 100, 150, 200, 250, 375, 400]
+  const extended = { ...song.settings }
+  for (let swing = 0; swing <= 60; swing++) {
+    // The dial stops at 50%. Feed the same song clock up to 60% here.
+    if (swing <= 50) song.tune({ audioSwing: swing })
+    else {
+      if (swing === 51) t.mock.getter(song, 'settings', () => extended)
+      extended.audioSwing = swing
+    }
+    // Sweep every millisecond, 16 delays per bar. Then repeat around the
+    // edges of a 125 ms sixteenth, including the exact cut.
+    const delay = step => swing * 16 <= 400
+      ? Math.min(400, swing * 16 + step - 1)
+      : edges[swing % edges.length]
+    // Short gates and distinct velocities let us hear each attack separately.
+    song.batch(() => {
+      for (let step = 1; step <= 16; step++)
+        s.setStep(1, step, { note: 60 + step, velocity: 70 + step, gate: 1, delayMs: delay(step) })
+    })
+    for (let length = 1; length <= 16; length++) {
+      const start = (swing + Math.floor(length / 2)) % 16
+      const loop = new api.LoopClock({ start, length }, 32, start)
+      const origin = -start * tick
+      const end = 2 * length * tick
+      const wire = []
+      const port = {
+        clear() {},
+        send([status, , velocity], ms) {
+          if (status === 0x90 && ms / 1000 < end - 1e-9) wire.push([ms / 1000, velocity])
+        },
+      }
+      ctx.currentTime = 0
+      gain.steps.length = 0
+      const midi = new api.MidiQueue(port, s, { origin, start: 0, end, loop }, new Set([1]))
+      const gates = new api.MidiGates(song, ctx, ctx, origin, 0, end, loop)
+      const rack = api.startRack(song, ctx, ctx, 0, origin, end, end, loop)
+      for (; ctx.currentTime < end; ctx.currentTime += 0.05) {
+        midi.schedule(ctx.currentTime, ctx.currentTime * 1000)
+        gates.schedule()
+        rack.pump(ctx.currentTime)
+      }
+      const label = JSON.stringify({ start, length, swing, firstDelayMs: delay(1) })
+      const opened = gain.steps
+        .filter(({ value }, i, steps) => value && value !== steps[i - 1]?.value)
+        .map(({ time, value }) => [time, 127 * value])
+      agree(opened, wire, 'gate ' + label)
+      agree(notes.splice(0), wire, 'rack ' + label)
+      rack.close()
+      gates.close()
+    }
+  }
+})
+
+test('a MIDI modulator leaves the intro behind when the range repeats', async t => {
+  const { s, song, transport, run } = desk(t)
+  s.clock(120, 16)
+  s.setStep(1, 3, { velocity: 90, note: 56 })
+  s.setStep(1, 11, { velocity: 102, note: 72 })
+  const curve = api.fresh('cascade8')
+  const reed = api.fresh('bentreed')
+  // A flat high curve turns Drive all the way up after a matching note.
+  Object.assign(curve.patch, { noteSource: 1, points: 2, point0_0: 100, point0_1: 100 })
+  curve.destinations[0] = 'bentreed/drive'
+  const pulses = []
+  let current
+  t.mock.method(api.devices.bentreed, 'create', () => ({
+    update({ drive }) { current = drive },
+    pulse({ drive }, { step }) { pulses.push([step, drive]) },
+    close() {},
+  }))
+  const follow = noteFilter => song.setConstellation({
+    bentreed: { ...reed, on: true, source: 'Drums' },
+    cascade8: { ...curve, on: true, level: 100, channel: 1, patch: { ...curve.patch, noteFilter } },
+  })
+  follow(-1)
+  transport.setLoopRange({ start: 8, length: 5 })
+  await transport.play()
+  run(transport.start + 6 * 0.125)
+  transport.setLoopRange({ start: 8, length: 4 })
+  assert.equal(current, 24, 'moving the end has not jumped yet')
+  run(transport.start + 12.5 * 0.125)
+  assert.equal(current, reed.patch.drive, 'the jump starts a new run')
+  run(transport.start + 14.5 * 0.125)
+  assert.equal(current, 24, 'note 72 inside the range still triggers')
+  follow(56)
+  run(transport.start + 18.5 * 0.125)
+  assert.equal(transport.error, '')
+  assert.deepEqual(pulses.filter(([step]) => step === 8).map(([, drive]) => drive), [
+    24, reed.patch.drive, reed.patch.drive,
+  ])
+  assert.equal(current, reed.patch.drive, 'the live dial follows the same attacks')
+})
 
 test('strip gates open and close with the loop', async t => {
   const { s, song, ctx } = desk(t)

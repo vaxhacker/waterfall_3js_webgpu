@@ -21,6 +21,8 @@ export interface Stretch {
   /** Counts up with every jump. */
   readonly pass: number
   readonly shift: number
+  /** Where playback began or last jumped. An edit can move `from` ahead of it. */
+  readonly since: number
   readonly from: number
   readonly to: number
 }
@@ -73,6 +75,7 @@ export class LoopClock {
   // The run that is on now, and the elapsed time at which it jumps.
   private pass = 0
   private shift = 0
+  private since: number
   private until = Infinity
 
   /** `song` is the length of the song and `from` the place where it starts. */
@@ -81,6 +84,7 @@ export class LoopClock {
     private song: number,
     private from: number,
   ) {
+    this.since = from
     if (range) this.enter(range)
   }
   /** Whether a part of the song repeats. */
@@ -117,9 +121,12 @@ export class LoopClock {
       // The bars after a new, earlier end are gone. Go on in the same place of
       // the bar.
       this.shift = run.shift + Math.floor((now - run.shift + epsilon) / song) * song
+      // Moving the brace edits the future. Keep the part already heard.
+      this.since = Math.max(0, run.since + run.shift - this.shift)
     } else {
       this.pass = Math.floor((now + epsilon) / song)
       this.shift = this.pass * song
+      this.since = Math.max(0, this.since - this.shift)
     }
     this.song = song
     this.from = Math.max(0, now - this.shift)
@@ -142,9 +149,21 @@ export class LoopClock {
   stretch(pass: number): Stretch {
     const { range } = this
     if (!range || pass <= this.pass)
-      return { pass: this.pass, shift: this.shift, from: this.from, to: this.until - this.shift }
+      return {
+        pass: this.pass,
+        shift: this.shift,
+        since: this.since,
+        from: this.from,
+        to: this.until - this.shift,
+      }
     const opens = this.until + (pass - this.pass - 1) * range.length
-    return { pass, shift: opens - range.start, from: range.start, to: range.start + range.length }
+    return {
+      pass,
+      shift: opens - range.start,
+      since: range.start,
+      from: range.start,
+      to: range.start + range.length,
+    }
   }
   /** What a whole step of the performance reads: the step of the song, the lap
    * of the score and the name of that lap, as in a piece. */
