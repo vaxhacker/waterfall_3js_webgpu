@@ -1440,7 +1440,7 @@ export class MusicProject extends EventTarget {
     return this.cached
   }
   get performance() {
-    return { ...performancePatch(this.settings, this.placements.placed), ...this.offsets }
+    return { ...performancePatch(this.settings, this.placements.resting), ...this.offsets }
   }
   readonly readTime = () => this.at
   private depth = 0
@@ -1494,10 +1494,10 @@ export class MusicProject extends EventTarget {
     const tempo = patch.audioTempo
     const s = this.settings
     // Removing and restoring a device or strip must not resample the song's modulation clock.
-    const playing = performancePatch(s, this.placements.placed)
+    const playing = performancePatch(s, this.placements.resting)
     // Supplying the assignments explicitly keeps a hand edit of a resting
     // Octopus input from writing through its arms into the saved patch.
-    if (!patch.octopus && this.placements.find('studio:octopus')?.off)
+    if (!patch.octopus && this.placements.resting.some(row => row.key === 'studio:octopus'))
       patch = { ...patch, octopus: s.octopus }
     const edited = applyPatch(s, patch)
     const next = keepClock ? edited : retune(playing, edited, this.at, this.chain)

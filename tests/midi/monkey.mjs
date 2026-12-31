@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs'
 import { isDeepStrictEqual as equal } from 'node:util'
 import { brotliDecompressSync } from 'node:zlib'
 import {
-  MusicDocuments, MusicProject, MusicTransport, addable, addTo, canBypass, canRemove, constellation, devicesOn, exportPlan,
-  forgetPrograms, instruments, isSource, laneOf, mixKey, mixerBuses, programSource, stepProgram,
+  HistoryTree, MusicDocuments, MusicProject, MusicTransport, addable, addTo, canBypass, canRemove, constellation, devicesOn, exportPlan,
+  forgetPrograms, instruments, isSource, laneOf, mixKey, mixerBuses, programSource, stepProgram, studioApp,
 } from './workstation.mjs'
 
 const buses = mixerBuses.map(b => b.id)
@@ -11,6 +11,7 @@ const number = bus => buses.indexOf(bus) + 1
 const midi = place => typeof place === 'number'
 const owner = d => d.bus ?? d.channel
 const slots = p => [...p.tracks.midi, ...p.tracks.audio]
+const apps = ['lfo', 'sensor', 'octopus']
 const letters = ['A', 'B', 'C', 'D']
 const channels = Array.from({ length: 16 }, (_, i) => i + 1)
 const sends = { A: 'TapeA', B: 'TapeB' }
@@ -121,11 +122,10 @@ function opening(seed, roll) {
     case 4:
     case 5: {
       const same = choices.filter(d => {
-        if (seed % 12 === 5) return d.kind === 'modulator' && d.key.startsWith('studio:')
         if (!d.key.startsWith('constellation:')) return false
         // The ones that hear notes stand apart from those with a pattern of their own.
         const heard = constellation[d.key.slice(14)].midi
-        return seed % 6 === 4 ? d.tags.includes('generator') && !heard : d.kind === 'modulator' && d.key !== 'constellation:cascade8'
+        return seed % 6 === 4 ? d.tags.includes('generator') && !heard : d.kind === 'modulator' && !heard
       })
       const a = pick(same).key, b = pick(same.filter(d => d.key !== a)).key
       const uid = n + ':' + a
@@ -184,6 +184,7 @@ function choose(state, roll) {
   const slot = n && pick([s.playingSlot(n), 0, 1, 2, 3, 16])
   const armed = () => !!roll(2)
   const action = [() => ['midi'], () => ['audio'], () => ['open', roll(older.length)]]
+  action.push(() => ['power', undefined, pick(apps)])
   const { returns } = p
   if (returns.length < 4) action.push(() => ['return'])
   if (returns.length) {
@@ -374,6 +375,10 @@ function edit(state, [op, at, key, value, ...rest]) {
       state.undo = undefined
       return
     case 'move': return d.moveTo(value)
+    case 'power': {
+      const app = studioApp(p, key)
+      return app.setBypassed(!app.bypassed)
+    }
     case 'bypass': return d.setBypassed(!d.bypassed)
     case 'step': return stepProgram(programSource(d), value)
     case 'save': return programSource(d).save(value)
@@ -430,7 +435,13 @@ function inventory(p, rows, song) {
   }
   const placed = new Map(), loose = new Set()
   if (!!song.devices !== (song.version === 4)) throw Error('Unexpected device format')
+  for (const app of apps) {
+    const key = 'studio:' + app
+    const off = song.devices?.placed.some(row => row.key === key && row.off) ?? false
+    if (singles.has(key) || studioApp(p, app).bypassed !== off) throw Error('Wrong app state ' + key)
+  }
   for (const { id, key, track } of song.devices?.placed ?? []) {
+    if (apps.some(app => key === 'studio:' + app)) continue
     if (placed.has(key) || id >= song.devices.next || rows.find(d => d.id === id)?.entry.key !== key)
       throw Error('Wrong device identity for ' + key)
     placed.set(key, track)
@@ -438,9 +449,9 @@ function inventory(p, rows, song) {
   }
   need(song.samplerChannel, 'sampler')
   need(song.inputs.Wf33, 'wf33')
-  for (const { key, kind } of choices) {
+  for (const { key } of choices) {
     const [bank, id] = key.split(':')
-    if (bank === 'studio' && kind !== 'modulator') need(song.inputs[instruments[id].bus], key)
+    if (bank === 'studio') need(song.inputs[instruments[id].bus], key)
     if (bank === 'constellation') {
       const slot = song.constellation?.[id]
       if (slot && 'owner' in slot) throw Error('Duplicate ownership ' + key)
@@ -676,6 +687,7 @@ function check(state, action, roll, replay) {
   state.previousRemoval = !error && undo ? { saved, undo } : undefined
   const taken = [...slots(p), ...p.returns, ...lent(p)]
   state.removed = state.removed.filter(place => !taken.includes(place))
+  state.history?.record(before, song, now)
   state.saved = now
   state.rows = next
   if (replay === false) return
@@ -730,11 +742,70 @@ function possible({ p, docs, removed, undo, rows }, [op, at, key, value]) {
   return true
 }
 
+// Keep an independent byte-for-byte copy beside each reversible edit. The
+// history stores just the song sections changed by that edit, in both directions.
+function songHistory(docs, empty) {
+  const tree = new HistoryTree()
+  const cursor = { at: 0, tip: 0, floor: 0 }
+  const saved = [empty]
+  const record = (before, after, text) => {
+    if (saved[cursor.at] === text) return
+    const fields = [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    const changes = fields.filter(key => !equal(before[key], after[key])).map(key => ({
+      key, back: before[key], ahead: after[key],
+    }))
+    const id = saved.push(text) - 1
+    tree.set(id, { id, parent: cursor.at, changes })
+    cursor.at = cursor.tip = id
+  }
+  function step(direction, expected) {
+    const id = tree[direction](cursor)
+    if (id !== expected) throw Error('Wrong ' + direction + ' step ' + id + ', expected ' + expected)
+    const edit = tree.get(direction === 'back' ? cursor.at : id)
+    const song = JSON.parse(docs.save())
+    for (const change of edit.changes) song[change.key] = change[direction]
+    docs.load(JSON.stringify(song))
+    identical(saved[id], docs.save(), direction + ' to step ' + id + ' changed')
+    cursor.at = id
+  }
+  function walk(roll) {
+    const main = tree.trail(cursor.tip).reverse()
+    // Fork twice in the original take. Keep both forks while revisiting
+    // the first take, so redo must select the right child at each fork.
+    const tips = [cursor.tip]
+    const rewind = () => {
+      for (const id of tree.trail(cursor.at).slice(1)) step('back', id)
+    }
+    for (const app of ['lfo', 'octopus']) {
+      rewind()
+      cursor.tip = tips[0]
+      for (const id of main.slice(1, 1 + roll(Math.max(1, main.length - 1)))) step('ahead', id)
+      for (const id of [app, 'sensor']) {
+        const before = JSON.parse(docs.save())
+        const control = studioApp(docs.project, id)
+        control.setBypassed(!control.bypassed)
+        const now = docs.save()
+        record(before, JSON.parse(now), now)
+      }
+      tips.push(cursor.tip)
+    }
+    for (const tip of tips.reverse()) {
+      rewind()
+      cursor.tip = tip
+      for (const id of tree.trail(tip).reverse().slice(1)) step('ahead', id)
+    }
+    return tips.length
+  }
+  return { record, walk }
+}
+
 function run(seed, count, replay, target) {
   const docs = desk(), mirror = desk()
   const empty = docs.save(), p = docs.project
   otherSong(mirror.project)
   const state = { docs, p, mirror, empty, other: mirror.save(), saved: empty, rows: [], removed: [], loose: new Set(), most: 16 }
+  if (!replay) state.history = songHistory(docs, empty)
+  let walking = false
   p.addEventListener('tracks', () => { state.undo = undefined })
   const roll = random(seed), actions = []
   const first = start(seed, roll)
@@ -753,9 +824,10 @@ function run(seed, count, replay, target) {
       actions.push(action)
       check(state, action, roll, replay && (i === count - 1 ? target : false))
     }
-    return { actions }
+    walking = true
+    return { actions, branches: state.history?.walk(roll) }
   } catch (error) {
-    return { actions, error, target: state.probe }
+    return { actions, error, walking, target: state.probe }
   } finally {
     if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
     else delete globalThis.localStorage
@@ -782,7 +854,7 @@ function shortest(seed, { actions, error, target }) {
 export function play(seed, count) {
   const result = run(seed, count)
   if (result.error) {
-    const actions = shortest(seed, result)
+    const actions = result.walking ? result.actions : shortest(seed, result)
     throw Error('MUSIC_MONKEY_SEED=' + seed + ' MUSIC_MONKEY_STEPS=' + count + ' · ' + result.error.message + '\n' +
       actions.map(a => JSON.stringify(a)).join('\n'), { cause: result.error })
   }

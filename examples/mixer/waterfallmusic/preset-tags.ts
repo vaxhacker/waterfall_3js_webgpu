@@ -796,7 +796,6 @@ export const presetSheet: Readonly<Record<string, string>> = {
   'constellation:wetheaven': `
     Default, Sky steps: climbing straight; Switchbacks: fast straight; Soft hail: random soft;
     Handrail: calm slow`,
-  'studio:lfo': 'Default, Slow tide: calm slow soft; Pulse: fast hard straight',
   'constellation:loadeddice': `
     Default, High roller: short swing; Snake eyes: fast hard straight; Double down: hard straight;
     Neon drift: calm slow soft`,
@@ -808,17 +807,11 @@ export const presetSheet: Readonly<Record<string, string>> = {
   'constellation:tracefossil': `
     Default, Amber strings: slow strings; Shell steps: hard straight; Deep time: long slow soft;
     Needle skip: fast wild`,
-  'studio:sensor': `
-    Default: calm fx; Whole falls: long noise; River bend: calm slow; Over the edge: bright noise;
-    Inside the sheet: noise wide; First impact: hard punch; Wake trail: slow soft; Deep pool: dark deep;
-    Contact echoes: echo sparse; Echoes only: echo soft; Every skip: hard punch;
-    Droplet taps: fast short soft; Rain on tin: busy random short; All impacts: busy punch`,
   'constellation:fourshores': `
     Default, Atoll: slow soft; Catamaran: fast wobble; Island hop: hard straight; Still bay: calm slow soft`,
   'constellation:cairn': `
     Default, Granite steps: soft straight; Loose shale: fast hard random wild;
     Drift lines: calm long slow soft`,
-  'studio:octopus': 'Default, Blend A and B: clean straight; Multiply A and B: strange wild',
 }
 
 export type PresetTags = ReadonlyMap<string, readonly string[]>

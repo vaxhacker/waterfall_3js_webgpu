@@ -167,6 +167,7 @@ test('an impatient musician can keep editing, saving, reopening and undoing', t 
   let actions = 0
   for (let i = 0; i < seeds; i++) {
     const result = play(start + i, steps)
+    assert.equal(result.branches, 3)
     for (const [op] of result.actions) coverage.add(op)
     actions += result.actions.length
     if (seeds > 3 && (i + 1) % 5 === 0) console.log('Through seed', start + i, '·', actions, 'actions')

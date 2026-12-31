@@ -172,7 +172,9 @@ A host that passes its own clip deck to `<music-audio-print>` also gets clip out
 
 Version 3 songs preserve patterns, MIDI takes, channel names, instrument assignments, device chains, generators, Constellation slots, routes, monitoring taps, send modes, tuning and loop settings. Sampler audio, controller bindings and hardware permissions stay local.
 
-Placing a pattern instrument or a modulator without a MIDI input saves the song as version 4. Its `devices` list records the order, track and permanent number of each placement. The patch, power, level and connections stay in `constellation`. Studio keeps its routes in `settings` and saves bypass as `off` on the placement. Removing the last placement returns the song to version 3. Earlier builds cannot open version 4.
+Version 4 saves the order, track and permanent number of each placed Constellation pattern instrument or modulator without a MIDI input. Its patch, power, level and connections stay in `constellation`. Earlier builds that read up to version 3 cannot open version 4.
+
+LFO Studio, Sens0R and Octopus keep their routes in `settings`. Songs from 1.28 play those routes immediately. Version 4 keeps the original `devices` records for these apps, including `off` when their power is off. The track number in an app record has no effect on playback. Removing a track leaves the apps and their routes alone. With no records left, the song saves as version 3.
 
 Loading a version 1 or 2 song retains its original source connections. Older builds cannot read version 3. Save a separate copy if you still need the original.
 
@@ -199,7 +201,7 @@ Choose a key, mode and octave. Close folds triads into a common register, Root u
 | **Effect**     | Changes the sound on the audio strip that the track plays into. EQs, reverbs, delays, compressors, tape. |
 | **Modulator**  | Moves the controls of other devices.                                                                     |
 
-Every device opens in a window of its own with the button in its titlebar, and so does the whole chain. **Audio Mixer** shows the effects of a strip in the same chain. A device is open in one place at a time. **Apps** holds the mixers and tools, and the Constellation devices that play for the whole song instead of a track.
+Every device opens in a window of its own with the button in its titlebar, and so does the whole chain. **Audio Mixer** shows the effects of a strip in the same chain. A device is open in one place at a time. **Apps** holds the mixers, song-wide modulation apps, tools and Constellation devices that play for the whole song.
 
 An instrument with its own pattern starts with Play, even on a track with no notes. Its sound follows the track’s volume, pan, mute, solo and **Audio To**. The track can still send its notes elsewhere. Pick the same instrument on another track to move it there. A pattern in an older song keeps its original output until you put it on a track.
 
@@ -233,9 +235,11 @@ Break Deck has sixteen recorded drum breaks. Set **Reels** to **Breaks** or pick
 
 A Constellation modulator can move knobs on other tracks. Muting its own track leaves those connections running. Bypass stops the modulation and keeps the connections. Moving **Headwater Hi-Fi**, **Sounding Line Bait Co.** or **Fossil Record Co.** leaves its input strip in place.
 
-**LFO Studio**, **Sens0R** and **Octopus** each have one place in the song. Choose the same device on another track to move it. Bypass rests its routes. Removing the device disconnects them. Undo restores the connections you left unchanged.
-
 On panels with **Notes**, choose **Internal** or a MIDI channel from **CH 1** through **CH 16**. To play a compatible instrument from a strip, press **Add device** on its track in MIDI Mixer. The instrument follows the channel’s **Audio To** destination. A modulator listening to that channel can follow the notes without becoming its instrument.
+
+### Song-wide modulation
+
+Open **LFO Studio**, **Octopus** or **Sens0R** from **Apps**, even in a song with no tracks. LFO Studio and Octopus also have toolbar shortcuts. Each app can move controls across the song. The power button in its titlebar rests all its routes and keeps every connection and amount. Use the arrows to step through presets such as **Slow tide** and **Pulse** in LFO Studio or **Blend A and B** in Octopus. Open the preset menu to save your own. Presets you saved when these apps were devices appear under **User**.
 
 ## MIDI channel chains
 
@@ -344,7 +348,7 @@ desk.close();
 
 Each desk owns its project, devices and transport. Read the Constellation snapshot from `desk.project.constellation` and apply a replacement with `desk.project.setConstellation(next)`. The page launcher opts into `page: true` to take the shared controller dispatcher. Embedded desks leave keyboard focus alone. Pass `save(blob, name)` to receive WAVs and track archives, `pictures` for wallpapers or a fresh `project` for a prepared session. Closing releases that project's resources.
 
-Apps and devices share one set of names. `initialApp`, `desk.launcher.open(name)`, mapped keys such as `@open.wf33`, `music_set_app` and `desk.openInstrument({ app: "agate", field })` all take them. `midi`, `mixer` and the other apps open their window. A device such as `steps`, `wf33`, `agate` or `generate-millrace` opens where it plays: on the selected track, or on the only track that has it. For any other device the picker opens at it and the song stays as it is. `desk.launcher.close(name)` closes what the name opened. `desk.launcher.apps` lists every name. `desk.desktop.apps` holds just the apps that have a window of their own, so use the launcher for a device.
+Apps and devices share one set of names. `initialApp`, `desk.launcher.open(name)`, mapped keys such as `@open.wf33`, `music_set_app` and `desk.openInstrument({ app: "agate", field })` all take them. `midi`, `mixer`, `lfo`, `octopus`, `sensor` and the other apps open their own windows. A device such as `steps`, `wf33`, `agate` or `generate-millrace` opens where it plays: on the selected track, or on the only track that has it. For any other device the picker opens at it and the song stays as it is. `desk.launcher.close(name)` closes what the name opened. `desk.launcher.apps` lists every name. `desk.desktop.apps` holds just the apps that have a window of their own, so use the launcher for a device.
 
 To show the inserts of a strip your own way, give Studio's `<sound-mixer>` a `stripRack` with `render(track)` and `reveal(track, effect, field)`. Without one it draws its own rack.
 
@@ -372,7 +376,7 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/receiver`                                     | `receive`, `tuneA`, `tune`, `connect`, `route`, `describe`, `render(sidechain?)`                                                           |
 | `@waterfallmusic/sdk/studio`                                       | `createWorkstation`, component exports, MIDI and project APIs                                                                              |
 | `@waterfallmusic/sdk/project`                                      | `MusicProject`, `Px24XXL`, `setConstellation`, `tune`, `receive`, `frame`, `describe`                                                      |
-| `@waterfallmusic/sdk/track-devices`                                | `catalog`, `addableDevices`, `trackDevices`, `stripDevices`, `songDevices`, `sourceDevice`, `addDevice` and `addStripDevice`. Runs in Node |
+| `@waterfallmusic/sdk/track-devices`                                | `catalog`, `addableDevices`, `trackDevices`, `stripDevices`, `songDevices`, `sourceDevice`, `addDevice`, `addStripDevice`, `studioApp`     |
 | `@waterfallmusic/sdk/detach`                                       | `constellationOn`, `detachConstellation` and `detachStudio` take a device off its track and return the way back                            |
 | `@waterfallmusic/sdk/transport`                                    | `MusicTransport`, `renderSong(project, seconds, tap?, options?)`, `renderStrips`, `exportSong`                                             |
 | `@waterfallmusic/sdk/export-window`                                | `exportAudio(project, choices, span, { signal, progress })`, the `<music-export>` element and `exportApp`                                  |
@@ -402,7 +406,7 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/pattern-slot`                                 | The pattern that an open PX-24XXL edits, which can be another than the one that plays                                                      |
 | `@waterfallmusic/sdk/chain-place`, `/chain-signal`, `/chain-size`  | Where devices are and can go, what plays a track and why it is silent, and the lines that resize a chain                                   |
 | `@waterfallmusic/sdk/midi-effects`, `/midi-effects-panel`          | Per-track note transforms and their editor                                                                                                 |
-| `@waterfallmusic/sdk/programs`                                     | `programSource`, `stepProgram` and `DevicePrograms`: Factory and User presets for every track device                                       |
+| `@waterfallmusic/sdk/programs`                                     | Factory and User presets for devices and modulation apps via `programSource`, `stepProgram` and `DevicePrograms`                           |
 | `@waterfallmusic/sdk/sampler`                                      | `MidiSampler`, internal capture and pad editor                                                                                             |
 | `@waterfallmusic/sdk/documents`                                    | MusicDocuments, MusicSong schema and Song Files                                                                                            |
 | `@waterfallmusic/sdk/script`                                       | MusicScript, musicFunctions and WaterfallScript console                                                                                    |

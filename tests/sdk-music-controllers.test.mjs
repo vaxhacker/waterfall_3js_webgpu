@@ -50,6 +50,13 @@ test('controllers start without a score', () => {
   assert.ok(Object.values(devices.routes).flat().every(r => !r.target.includes('midi')))
 })
 
+test('the public song commands open the three modulation apps without a host catalog', () => {
+  const opened = []
+  const controls = createMusicControllers(mix, id => opened.push(id), new StepSequence())
+  for (const id of ['lfo', 'octopus', 'sensor']) controls.invoke('@open.' + id)
+  assert.deepEqual(opened, ['lfo', 'octopus', 'sensor'])
+})
+
 test('links to removed tracks take the factory link and every other link survives', () => {
   const first = open(new StepSequence())
   first.save()
