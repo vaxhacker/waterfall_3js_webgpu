@@ -2,6 +2,7 @@ import { endLoop, soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { pad16Tune, stripFromTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Hit, Patch, Source } from '@waterfallmusic/sdk/devices/types'
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 
 const letters = [...'ABCDEFGH']
 const whiteKeys = [0, 2, 4, 5, 7, 9, 11, 12]
@@ -453,9 +454,9 @@ export const device: Device = {
     }
     const pick = (key: string, options: string[], offset = 0) => html`<label>
       ${dials.find(d => d.key === key)!.label}
-      <select aria-label=${'Cirrus Bay ' + key} @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${options.map((name, i) => html`<option .selected=${p[key] === i + offset} value=${i + offset}>${name}</option>`)}
-      </select>
+      ${choiceMenu(html, { label: 'Cirrus Bay ' + key, choices: options, min: offset }, p[key]!, n =>
+        change({ [key]: n }),
+      )}
     </label>`
     const fine = ['stay', 'pitch', 'dust', 'gain'].map(k => {
       const key = k + selected.key
@@ -476,7 +477,7 @@ export const device: Device = {
         }
         .cirrusbay-face .cb-pick{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px}
         .cirrusbay-face .cb-pick label{min-width:0;text-transform:uppercase;letter-spacing:.12em;font-size:10px}
-        .cirrusbay-face select{display:block;width:100%;padding:4px;min-height:34px;color:#ffe5cb;
+        .cirrusbay-face :is(select, music-dropdown){--drop-focus:#fff;display:block;width:100%;padding:4px;min-height:34px;color:#ffe5cb;
           background:#322647;border-radius:8px 3px;border:1px solid #1e1630;
           box-shadow:inset 0 2px 3px #120c23,0 1px #fff}
         .cirrusbay-face .cb-line{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap}

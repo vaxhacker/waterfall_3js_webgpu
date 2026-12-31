@@ -1,5 +1,6 @@
 import { LitElement, html, svg, nothing, type PropertyValues } from 'lit'
-import { rangeInput, selectField, toggleButton } from '@waterfallsim/sdk/controls'
+import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
+import { rowMenu } from '@waterfallmusic/sdk/choice'
 import { padLabel, padSound } from '@waterfallmusic/sdk/devices/legowelt-pads'
 import { PadInput } from '@waterfallmusic/sdk/devices/pad-input'
 import { toneRate } from '@waterfallmusic/sdk/devices/one-tones'
@@ -173,11 +174,10 @@ class LegoweltDrum extends LitElement {
   }
   private pick(key: string, name: string, items: string[]) {
     const val = this.p[key]
-    const options = items.map(
-      (s, i) =>
-        html`<option value=${i} .selected=${val === i} ?hidden=${key.endsWith('Target') && i === 2}>${s}</option>`,
-    )
-    return html`<label class="pick"><span>${name}</span>${selectField({ label: name }, options, v => this.change({ [key]: Number(v) }))}</label>`
+    const rows = items
+      .map((label, i) => ({ id: String(i), label }))
+      .filter((_, i) => i !== 2 || val === 2 || !key.endsWith('Target'))
+    return html`<label class="pick"><span>${name}</span>${rowMenu(html, { label: name }, rows, String(val), v => this.change({ [key]: Number(v) }))}</label>`
   }
   private toggle(key: string, title?: string) {
     return toggleButton({ text: title ?? fieldFor(key).label, pressed: !!this.p[key] }, () =>

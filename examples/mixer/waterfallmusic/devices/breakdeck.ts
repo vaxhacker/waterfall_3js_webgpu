@@ -2,6 +2,7 @@ import { endLoop, soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Patch } from '@waterfallmusic/sdk/devices/types'
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 
 const limit = (a: number, l: number, h: number) => Math.min(h, Math.max(l, a))
 const wrap = (a: number, n: number) => a - n * Math.floor(a / n)
@@ -529,12 +530,7 @@ function face({ html, svg, patch: p, tick, change, now, tempo, notes }: Face) {
     change({ [key]: Number((e.currentTarget as HTMLInputElement).value) })
   const select = (key: string) => {
     const f = dials.find(d => d.key === key)!
-    return html`<select aria-label=${f.label} title=${f.label} @change=${input(key)}>
-      ${(f.choices ?? slots).map(
-        (label, i) => html`<option value=${i + f.min}
-        .selected=${i + f.min === value(key)}>${label}</option>`,
-      )}
-    </select>`
+    return choiceMenu(html, { ...f, choices: f.choices ?? slots }, value(key), n => change({ [key]: n }))
   }
   const adjustment = (key: string) => {
     const f = dials.find(d => d.key === key)!
@@ -675,7 +671,7 @@ function face({ html, svg, patch: p, tick, change, now, tempo, notes }: Face) {
   font:700 12px/1.2 Arial,sans-serif;
   --spark:#ff984c;
 }
-.bdpanel button,.bdpanel select {
+.bdpanel button,.bdpanel :is(select, music-dropdown) {
   font:700 12px Arial,sans-serif;
   min-width:0;
   padding:3px 5px;
@@ -692,9 +688,10 @@ function face({ html, svg, patch: p, tick, change, now, tempo, notes }: Face) {
   color:#251707;
   box-shadow:inset 1px 2px 2px #8530097d,0 0 7px #ff793334;
 }
-.bdpanel button:hover,.bdpanel select:hover {border-color:var(--spark)}
+.bdpanel button:hover,.bdpanel :is(select, music-dropdown):hover {border-color:var(--spark)}
 .bdpanel :focus-visible {outline:2px solid #a3fff9;outline-offset:1px}
-.bdpanel select {
+.bdpanel :is(select, music-dropdown) {
+  --drop-focus:#a3fff9;
   color:#241d14;
   background:#e8d9bb;
   box-shadow:inset 0 2px 2px #46382688,0 1px #fff3;
@@ -791,7 +788,7 @@ function face({ html, svg, patch: p, tick, change, now, tempo, notes }: Face) {
 .bdrow {display:grid;grid-template-columns:185px 1fr;align-items:center;gap:6px;min-width:0}
 .bdlegend {color:#2c251d;min-width:0;gap:4px}
 .bdlegend b {flex:1}
-.bdlegend select {background:#f5e7cd;border-color:#6f6352;min-height:30px}
+.bdlegend :is(select, music-dropdown) {background:#f5e7cd;border-color:#6f6352;min-height:30px}
 .bdbars {
   min-width:0;
   display:flex;
@@ -870,7 +867,7 @@ function face({ html, svg, patch: p, tick, change, now, tempo, notes }: Face) {
   .bdlegend b {margin-left:4px}
   .bdsteps {gap:7px}
   .bdbars {height:32px}
-  .bdlegend select {min-height:28px}
+  .bdlegend :is(select, music-dropdown) {min-height:28px}
 }
 @container (width < 360px) {
   .bdcell span {font-size:9px;letter-spacing:-1px;padding:1px 0}

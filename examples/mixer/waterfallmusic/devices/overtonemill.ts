@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Device, AudioFrame, Hit, Dial, Patch, Face, Source } from '@waterfallmusic/sdk/devices/types'
 
 const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(x, hi))
@@ -835,7 +836,7 @@ function millFace(state: Face): ReturnType<Face['html']> {
   const pitch = (n: number) =>
     ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'][n % 12]! + (Math.floor(n / 12) - 1)
   const edit = (key: string) => (e: Event) =>
-    change({ [key]: Number((e.currentTarget as HTMLInputElement | HTMLSelectElement).value) })
+    change({ [key]: Number((e.currentTarget as HTMLInputElement).value) })
   const macro = (key: string, name: string, min = 0, max = 100) => {
     const v = p[key]!
     const arc = ((v - min) / (max - min)) * 280
@@ -854,12 +855,12 @@ function millFace(state: Face): ReturnType<Face['html']> {
     </button>`
   const choose = (key: string, title: string, min: number, max: number, describe: (n: number) => string) =>
     html`<label class="om-choice">${title}
-      <select aria-label=${title} @change=${edit(key)}>
-        ${Array.from({ length: max - min + 1 }, (_, i) => {
-          const n = min + i
-          return html`<option value=${n} .selected=${p[key] === n}>${describe(n)}</option>`
-        })}
-      </select>
+      ${choiceMenu(
+        html,
+        { label: title, min, choices: Array.from({ length: max - min + 1 }, (_, i) => describe(min + i)) },
+        p[key]!,
+        n => change({ [key]: n }),
+      )}
     </label>`
   const trim = (key: string, label: string, min: number, max: number) => html`
     <label class="om-trim">${label}
@@ -894,7 +895,7 @@ function millFace(state: Face): ReturnType<Face['html']> {
   grid-template-columns:minmax(0,1fr);min-width:0
 }
 .om-bridge * {box-sizing:border-box;min-width:0}
-.om-bridge button,.om-bridge select {
+.om-bridge button,.om-bridge :is(select, music-dropdown) {
   font:var(--mill-type);color:#172128;min-height:34px;cursor:pointer;
   border:1px solid #081015;border-radius:4px;padding:3px 5px;
   background:var(--mill-brush),linear-gradient(#f7fcff,#b2bec5 49%,#96a4b1 51%,#d1dae1 92%,#7a8892);
@@ -904,9 +905,9 @@ function millFace(state: Face): ReturnType<Face['html']> {
   background:linear-gradient(#c7fff7,#6ae9d8 49%,#42bbad 51%,#90ffee);color:#072822;
   box-shadow:inset 0 0 5px #fff,0 0 7px #42edd34f
 }
-.om-bridge button:hover,.om-bridge select:hover {filter:brightness(1.12)}
+.om-bridge button:hover,.om-bridge :is(select, music-dropdown):hover {filter:brightness(1.12)}
 .om-bridge button:active {box-shadow:inset 1px 2px 6px #000a;transform:translateY(1px)}
-.om-bridge :is(button,select,input):focus-visible,.om-dial:focus-within {
+.om-bridge :is(button,select, music-dropdown,input):focus-visible,.om-dial:focus-within {
   outline:2px solid #fff;outline-offset:2px;z-index:2
 }
 .om-bank {
@@ -968,7 +969,7 @@ function millFace(state: Face): ReturnType<Face['html']> {
 .om-source {display:grid;grid-template-columns:1.3fr 1fr .95fr;align-items:end;gap:5px}
 .om-choices {display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
 .om-choice,.om-source>div {display:grid;gap:4px}
-.om-bridge select {
+.om-bridge :is(select, music-dropdown) {--drop-focus:#fff;
   width:100%;color:var(--aqua-mill);font:var(--mill-ink);
   background:linear-gradient(#091116,#142831);text-shadow:none;
   box-shadow:inset 0 2px 3px #0009,0 1px #fff3
@@ -1021,7 +1022,7 @@ function millFace(state: Face): ReturnType<Face['html']> {
   .om-dial {font-size:11px;padding:6px 0;gap:3px}
   .om-dial output {font-size:10px;padding-inline:2px}
   .om-dial i {width:clamp(45px,16cqi,59px)}
-  .om-bridge select {padding-inline:2px}
+  .om-bridge :is(select, music-dropdown) {padding-inline:2px}
 }
 @container(width < 325px) {
   .om-dial,.om-choice,.om-source>div {font-size:10px}

@@ -1,6 +1,7 @@
 import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 
 const blocks = ['Stretch', 'Brake', 'Stutter', 'Fracture', 'Scrub', 'Grain loop']
 const keys = [60, 62, 64, 65, 67, 69]
@@ -578,10 +579,12 @@ function face({ patch, html, svg, tick, now, change, ...score }: Face) {
   function select(key: string, caption: string) {
     const d = controls.get(key)!
     const list = d.choices ?? range(d.max - d.min + 1).map(n => String(n + d.min))
-    return html`<label class="bb-select">${caption}<select aria-label=${'Buffer Bend ' + d.label}
-      @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${list.map((v, i) => html`<option value=${i + d.min} .selected=${p[key] === i + d.min}>${v}</option>`)}
-    </select></label>`
+    return html`<label class="bb-select">${caption}${choiceMenu(
+      html,
+      { ...d, label: 'Buffer Bend ' + d.label, choices: list },
+      p[key]!,
+      n => change({ [key]: n }),
+    )}</label>`
   }
   function hold(block: number) {
     const held = range(blocks.length)
@@ -697,18 +700,18 @@ function face({ patch, html, svg, tick, now, change, ...score }: Face) {
       border:1px solid #280516;border-radius:12px;padding:clamp(8px,1.6cqi,16px)}
     .bb-case * {box-sizing:border-box;min-width:0}
     .bb-case :focus-visible {outline:3px solid #ffbc2c;outline-offset:2px}
-    .bb-case button,.bb-case select {min-height:32px;padding:4px 8px;font:700 12px/1.15 Arial,sans-serif;
+    .bb-case button,.bb-case :is(select, music-dropdown) {min-height:32px;padding:4px 8px;font:700 12px/1.15 Arial,sans-serif;
       color:#fff5ed;background:linear-gradient(#573a40,#2e2027 55%,#21181b);border:1px solid #290b17;border-radius:4px;
       box-shadow:inset 0 1px #ffffff45,0 1px #ffdddf62,inset 0 -2px #09080b}
     .bb-case button:hover {border-color:#ffcf5c;filter:brightness(1.09)}
     .bb-case button[aria-pressed=true] {color:#401123;background:linear-gradient(#fffdf5,#ffba8f);
       box-shadow:inset 0 2px 3px #9e534756,0 0 5px #ffb59977;border-color:#7a2a32}
-    .bb-case select {padding:3px;min-width:44px;max-width:100%;color:#ffe0c4;color-scheme:dark}
+    .bb-case :is(select, music-dropdown) {--drop-focus:#ffbc2c;padding:3px;min-width:44px;max-width:100%;color:#ffe0c4;color-scheme:dark}
     .bb-row,.bb-label,.bb-select,.bb-mix,.bb-shelf,.bb-motion {display:flex;align-items:center;flex-wrap:wrap;gap:5px}
     .bb-row {margin:6px 0}
     .bb-row>* {flex:1 0 auto}
     .bb-select {gap:4px;flex-wrap:wrap}
-    .bb-select select {flex:1}
+    .bb-select :is(select, music-dropdown) {flex:1}
     .bb-case .bb-brand {font:italic 900 21px/1.1 Arial;letter-spacing:-.06em;text-shadow:0 2px #400016;flex:1 1 auto}
     .bb-case .bb-brand span {font:700 11px/1.15 monospace;letter-spacing:.05em;color:#ffc8be}
     .bb-mix {flex:1 1 152px;font:700 11px monospace}

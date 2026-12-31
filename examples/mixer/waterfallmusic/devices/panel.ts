@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { registerOneWave } from '@waterfallmusic/sdk/devices/one-panel'
 import { registerPads } from '@waterfallmusic/sdk/devices/pad-view'
@@ -5,7 +6,7 @@ import { registerGuitar } from '@waterfallmusic/sdk/guitar/face'
 import { guitarDevices } from '@waterfallmusic/sdk/guitar/devices'
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { indexedSelect, rangeInput, selectField } from '@waterfallsim/sdk/controls'
+import { rangeInput } from '@waterfallsim/sdk/controls'
 import { defaultsFor, patchFor, deviceView } from '@waterfallmusic/sdk/devices/bank'
 import type { Device, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { openValue } from '@waterfallmusic/sdk/devices/types'
@@ -103,15 +104,7 @@ function drawPanel(
             ${field.choices.length === 2 ? html`<i data-position=${index}></i>` : null}
             ${field.choices[index]}
           </span>
-          ${selectField(
-            { label: name },
-            field.choices.map((label, i) =>
-              field.reserved?.includes(field.min + i)
-                ? null
-                : html`<option value=${field.min + i} .selected=${i === index}>${label}</option>`,
-            ),
-            v => set(Number(v)),
-          )}
+          ${choiceMenu(html, { ...field, step: 1, label: name }, value, set)}
         </label>`
       }
       // A linear scale makes adjacent levels and numbered lanes easy to compare.
@@ -150,13 +143,11 @@ function drawPanel(
         <h3>${d.title}</h3>
       </div>
       <label>Program <b aria-hidden="true">${program < 0 ? '––' : String(program + 1).padStart(2, '0')}</b>
-        ${indexedSelect(
-          { label: d.title + ' program' },
-          ['Custom', ...d.presets.map(p => p.name)],
-          program + 1,
-          i => {
-            if (i) change(programs[i - 1]!)
-          },
+        ${choiceMenu(
+          html,
+          { label: d.title + ' program', placeholder: 'Custom', choices: d.presets.map(p => p.name) },
+          program,
+          i => change(programs[i]!),
         )}
       </label>
       <button type="button" @click=${() => change(defaultsFor(d))}>Reset</button>

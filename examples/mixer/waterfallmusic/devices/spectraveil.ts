@@ -2,6 +2,7 @@ import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { captureNames, captures } from '@waterfallmusic/sdk/devices/cycles'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 
 const tau = 2 * Math.PI
 const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x))
@@ -619,9 +620,7 @@ function rotary({ html, patch: p, change, illustratedDial }: Face, key: string) 
     ${
       d.choices
         ? (illustratedDial?.(d, v, n => change({ [key]: n }), name) ??
-          html`<select aria-label=${name} @change=${update}>
-      ${d.choices.map((option, i) => html`<option value=${i} .selected=${v === i}>${option}</option>`)}
-    </select>`)
+          choiceMenu(html, { ...d, label: name }, v, n => change({ [key]: n })))
         : html`<span class="sv-cap"><i></i></span><output>${text}</output>
       <input type="range" aria-label=${name} aria-valuetext=${text} min=${d.min} max=${d.max}
         step=${d.step} .value=${String(v)} @input=${update}>`
@@ -657,9 +656,7 @@ function terrain(state: Face, id: string, modulation: number, slide: number) {
   }
   return html`<div class=${`sv-tank sv-${id}`}>
     <div class="sv-bank"><strong>${lane}</strong>
-      <select aria-label=${lane + ' table'} @change=${(e: Event) => change({ ['bank' + id]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${banks.map((option, k) => html`<option value=${k} .selected=${k === bank}>${option}</option>`)}
-      </select>
+      ${choiceMenu(html, { label: lane + ' table', choices: banks }, bank, n => change({ ['bank' + id]: n }))}
       <output>${(wave * 100).toFixed(1)}%</output>
     </div>
     <div class="sv-screen" @click=${pick}>
@@ -736,7 +733,7 @@ function face(state: Face) {
     }
     .sv-panel * {box-sizing:border-box;min-width:0}
     .sv-panel output {font:600 12px/1.2 ui-monospace,monospace;color:var(--sv-color);font-variant-numeric:tabular-nums}
-    .sv-panel button,.sv-panel select {
+    .sv-panel button,.sv-panel :is(select, music-dropdown) {
       padding:4px 6px;
       border:1px solid #060c1b;
       min-height:33px;
@@ -753,7 +750,7 @@ function face(state: Face) {
       text-shadow:0 1px 2px #00141f;
       box-shadow:0 0 7px #54f1ff66,inset 0 1px 1px #faffff66
     }
-    .sv-panel button:hover,.sv-panel select:hover {border-color:#b3fff0}
+    .sv-panel button:hover,.sv-panel :is(select, music-dropdown):hover {border-color:#b3fff0}
     .sv-glass {display:grid;grid-template-columns:1fr 1fr;gap:8px}
     .sv-tank {
       border-radius:12px;overflow:hidden;border:1px solid #060b19;
@@ -771,7 +768,7 @@ function face(state: Face) {
       text-transform:uppercase;letter-spacing:.03em;text-shadow:0 0 7px color-mix(in srgb,var(--sv-color),transparent 50%)
     }
     .sv-bank output,.sv-rail output {text-align:right}
-    .sv-bank select {background:#041222;border-color:#436272;color:var(--sv-color)}
+    .sv-bank :is(select, music-dropdown) {background:#041222;border-color:#436272;color:var(--sv-color)}
     .sv-screen {
       position:relative;cursor:crosshair;isolation:isolate;
       background:linear-gradient(180deg,#0715238c,#071424ba),var(--cascade) center 43% / cover;
@@ -829,7 +826,7 @@ function face(state: Face) {
       background:linear-gradient(transparent,#677e9926);border-radius:6px
     }
     .sv-dial > span:first-child {min-height:2.4em;display:grid;align-items:center}
-    .sv-dial select {align-self:center;width:100%;grid-row:2/4;padding-inline:2px;font-size:11px}
+    .sv-dial :is(select, music-dropdown) {align-self:center;width:100%;grid-row:2/4;padding-inline:2px;font-size:11px}
     .sv-dial input {cursor:ew-resize;position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0}
     .sv-dial:focus-within {outline:2px solid #fcdf97}
     .sv-cap {

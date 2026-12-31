@@ -2,6 +2,7 @@ import { endLoop, soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 
 const divisions = [2, 1, 0.5, 2 / 3]
 const speeds = [0.25, 0.5, 1, 2, 4]
@@ -563,9 +564,7 @@ function face(state: Face) {
     const field = fields.get(key)!
     return (
       state.illustratedDial?.(field, p[key]!, n => change({ [key]: n })) ??
-      html`<select aria-label=${field.label} title=${field.label} @change=${set(key)}>
-      ${field.choices!.map((name, i) => html`<option value=${i} .selected=${p[key] === i}>${name}</option>`)}
-    </select>`
+      choiceMenu(html, field, p[key]!, n => change({ [key]: n }))
     )
   }
   const toggle = (key: string, label?: string) => {
@@ -651,10 +650,10 @@ function face(state: Face) {
     .ib-lab .ib-part{border:1px solid #8787a3;border-radius:10px;padding:7px;align-content:start;
       background:linear-gradient(125deg,#ffffffca,#c1c3d95c),repeating-linear-gradient(0deg,#8893ba20 0 1px,#efebff55 1px 2px);
       box-shadow:inset 0 1px 1px white,inset 0 -2px 3px #88819a88,0 1px 1px white}
-    .ib-lab button,.ib-lab select{border-radius:5px;color:#2a2044;background:linear-gradient(#fff,#e6e8f4 46%,#aaaec7 50%,#d1d4e2);
+    .ib-lab button,.ib-lab :is(select, music-dropdown){border-radius:5px;color:#2a2044;background:linear-gradient(#fff,#e6e8f4 46%,#aaaec7 50%,#d1d4e2);
       box-shadow:inset 0 1px white,0 2px 2px #18183942;border:1px solid #77748e;
       font:700 12px/1.1 system-ui,sans-serif;cursor:pointer;padding:5px;min-height:30px}
-    .ib-lab select{background:#272142;color:#f4f6ff;box-shadow:inset 1px 2px 3px #0e0d24,0 1px white}
+    .ib-lab :is(select, music-dropdown){--drop-focus:#ff961e;background:#272142;color:#f4f6ff;box-shadow:inset 1px 2px 3px #0e0d24,0 1px white}
     .ib-lab button[aria-pressed=true]{background:linear-gradient(#6f49bc,#413777);box-shadow:inset 1px 2px 3px #292047,0 1px white;
       color:white;border-color:#322356}
     .ib-lab button:hover{filter:brightness(1.09);border-color:#4f2197}
