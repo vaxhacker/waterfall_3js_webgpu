@@ -61,6 +61,16 @@ const missing = `{
   Element.prototype.getAnimations = () => []
 }`
 
+/** The runner keeps every hook until the file ends, and a hook keeps its page:
+ * about 110 MB each, and Node stops at 4 GB. This one lets go after it ran. */
+function once(run) {
+  return () => {
+    const now = run
+    run = undefined
+    now?.()
+  }
+}
+
 /** The whole desk in a page that has no layout, no pictures and no sound. */
 export function musicDesk(t, options = () => ({})) {
   const errors = []
@@ -80,9 +90,9 @@ export function musicDesk(t, options = () => ({})) {
   window.eval(missing)
   const api = code.runInContext(dom.getInternalVMContext())
   const desk = api.mountWaterfallMusic(window.document.querySelector('main'), options(api))
-  t.after(() => {
+  t.after(once(() => {
     // The page stops its timers even when the desk does not close.
     try { desk.close() } finally { window.close() }
-  })
+  }))
   return { window, api, desk, errors }
 }
