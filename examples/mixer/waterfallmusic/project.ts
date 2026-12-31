@@ -642,6 +642,13 @@ export class MusicProject extends EventTarget {
   get returns(): readonly ReturnId[] {
     return returnIds.filter(id => (isStudioReturn(id) ? !this.closed.includes(id) : this.lent[id]))
   }
+  hasStrip(bus: TrackId) {
+    return (
+      bus === 'Master' ||
+      this.layout.audio.includes(bus as Bus) ||
+      this.returns.some(id => this.returnChannel(id) === bus)
+    )
+  }
   /** Returns C and D with the strip that each one borrows. */
   get lentReturns() {
     return this.lent

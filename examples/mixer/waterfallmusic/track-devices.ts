@@ -1068,10 +1068,7 @@ function studioRow(project: MusicProject, channel: number, id: InstrumentId): Tr
 // ── An audio strip ──────────────────────────────────────────────────────
 
 /** Master, the strips of the audio tracks and those of the returns. */
-export const stripThere = (project: MusicProject, bus: TrackId) =>
-  bus === 'Master' ||
-  project.tracks.audio.includes(bus as Bus) ||
-  project.returns.some(id => project.returnChannel(id) === bus)
+export const stripThere = (project: MusicProject, bus: TrackId) => project.hasStrip(bus)
 const stripUid = (bus: TrackId, effect: RackEffect) => stripKey(bus + ':' + effect)
 
 /** The strips a track plays into. Only a song from before Audio To has more

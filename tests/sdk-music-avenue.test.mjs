@@ -54,6 +54,27 @@ test('Avenue is one effect in the picker, fixed after the movable rack on every 
   }
 })
 
+test('undo puts Avenue back on the same return, never on a closed or replacement return', t => {
+  const { project, row, docs } = desk(t)
+  project.addReturn()
+  project.addReturn()
+  for (const id of project.returns.toReversed()) {
+    const bus = project.returnChannel(id)
+    addStripDevice(project, bus, key)
+    const before = docs.save()
+    const back = row(bus).remove()
+    back()
+    assert.ok(docs.save() === before, id + ' lost Avenue')
+    const again = row(bus).remove()
+    project.removeReturn(id)
+    again()
+    assert.equal(project.settings.avenue?.[bus], undefined)
+    project.addReturn()
+    again()
+    assert.equal(row(bus), undefined)
+  }
+})
+
 test('Factory and User programs belong to a single Avenue insert and never change power or clock', t => {
   const { project, row, docs } = desk(t)
   const one = project.addMidiTrack()

@@ -20,8 +20,8 @@ const { outputFiles } = await build({
   stdin: {
     contents: `import './main'
       import { programSource } from '@waterfallmusic/sdk/programs'
-      import { addableDevices, catalog, trackDevices } from '@waterfallmusic/sdk/track-devices'
-      Object.assign(window, { programSource, addableDevices, catalog, trackDevices })`,
+      import { addableDevices, addDevice, catalog, trackDevices } from '@waterfallmusic/sdk/track-devices'
+      Object.assign(window, { programSource, addableDevices, addDevice, catalog, trackDevices })`,
     resolveDir: resolve('examples/mixer/waterfallmusic'), loader: 'ts',
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]).concat(music)),
@@ -219,8 +219,21 @@ async function greyed() {
 
 /** Every device has a picture, and drawing it leaves the song alone. */
 async function pictures() {
-  const { tab, show, shot, picker, notes } = await open(1440, 960)
+  const { tab, show, shot, picker, notes, item, add } = await open(1440, 960)
   await notes()
+  // A song has one Agate. The row names the track that has it, and nothing explains it.
+  await tab.evaluate(() => {
+    const { project, sequence } = window.waterfallMusic
+    sequence.renameChannel(2, 'Rings')
+    window.addDevice(project, 2, 'studio:agate')
+    sequence.selectChannel(1)
+  })
+  await show('agate')
+  assert.equal(await item('Agate').locator('.row small').innerText(), 'CH 02 · Rings')
+  assert.equal((await add.innerText()).trim(), 'Move Agate to CH 01 · Bass')
+  const written = await picker.locator('article p').evaluateAll(all => all.map(el => el.className))
+  assert.deepEqual(written, ['', 'words', 'lore'], 'one line about it, its tags and its story')
+  await shot('elsewhere')
   const before = await tab.evaluate(() => window.waterfallMusic.documents.save())
   for (const [name, text] of [['overtone', 'overtone mill'], ['pulseforge', 'pulse forge'], ['effect', 'pedal'], ['pattern', 'orbit loom'],
     ['drumwelt', 'drumwelt'], ['waterfall-effect', 're-201'], ['compressor', '1176'], ['circuit', 'albion ex'], ['avenue', 'avenue'], ['modulator', 'cascade'], ['studio', 'belfry'],

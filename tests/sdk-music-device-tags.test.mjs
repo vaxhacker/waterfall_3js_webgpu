@@ -101,12 +101,15 @@ test('the generator tag marks chain devices that make notes from an empty track'
 
 // No signposts. The picker shows what a device is.
 const instruction = /(?:^|[.:!] )(?:Add|Aim|Blend|Capture a|Cast|Catch a|Choose|Click|Compare|Cycle|Drag|Draw|Feed|Hold (?:notes|the|Q)|Learn a|Load|Move|Open|Paint|Pick|Pin|Place|Play|Press|Pull the|Punch|Raise|Release to|Select|Set the|Slice|Stack|Start|Stretch colored|Switch|Tap|Train|Try|Turn|Use|Write)\b/
+// Nor a note about tracks and songs. The row names the track that has a device.
+const note = /\b(?:this|another|other|whole) (?:track|song)\b/i
 test('every device says in its own words what it is, and gives no instructions', () => {
   const seen = new Map()
   for (const { key, help } of catalog()) {
     assert.ok(help, key + ' has no help')
     assert.ok(help.length <= 90, key + ' says too much')
     assert.doesNotMatch(help, instruction, key)
+    assert.doesNotMatch(help, note, key)
     assert.ok(!seen.has(help), key + ' repeats the help of ' + seen.get(help))
     seen.set(help, key)
   }

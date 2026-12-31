@@ -393,3 +393,19 @@ test('nobody outside can change a preset', () => {
     assert.equal(JSON.stringify(deep.find().settings.factory), text, key)
   }
 })
+
+test('preset edits follow undo but never a new track with the same number', () => {
+  const d = device('chain:timing')
+  d.write({ offsetMs: 20 })
+  d.source().save('Late')
+  d.write({ offsetMs: 21 })
+  const { project } = d
+  project.removeMidiTrack(1)
+  project.undoRemoveTrack()
+  assert.deepEqual(now(d), ['Late', true])
+  project.removeMidiTrack(1)
+  project.addMidiTrack()
+  const replacement = device('chain:timing', project)
+  replacement.write({ offsetMs: 22 })
+  assert.deepEqual(replacement.source().current(), { edited: false })
+})

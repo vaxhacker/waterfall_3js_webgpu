@@ -583,3 +583,131 @@ test('an empty mixer has one button over its water, and it adds the first track'
     assert.equal(deep('.empty .first').length, 0)
   }
 })
+
+test('Export follows a new song even when it has the same strip number', async t => {
+  const { project, desktop, music, deep, window, settle } = await desk(t)
+  project.addAudioTrack()
+  const before = music.documents.save()
+  project.renameAudio(1, 'Lead')
+  await desktop.open('export')
+  await settle()
+  const [panel] = deep('music-export')
+  const track = () => deep('music-dropdown', panel)[0]
+  const length = () => deep('input[type=number]', panel)[1]
+  const whole = length().value
+  deep('.field', track())[0].click()
+  await settle()
+  deep('[role=option]', track())[2].click()
+  length().value = '17'
+  length().dispatchEvent(new window.Event('change'))
+  await settle()
+  assert.equal(track().value, project.tracks.audio[0])
+  assert.equal(length().value, '17')
+  music.documents.load(before)
+  await settle()
+  assert.deepEqual([track().value, length().value], ['main', whole])
+})
+
+test('Export forgets a removed strip even if its number is immediately reused', async t => {
+  const { project, desktop, deep, settle } = await desk(t)
+  const bus = project.addAudioTrack()
+  await desktop.open('export')
+  await settle()
+  const [track] = deep('music-dropdown', deep('music-export')[0])
+  deep('.field', track)[0].click()
+  await settle()
+  deep('[role=option]', track)[2].click()
+  await settle()
+  assert.equal(track.value, bus)
+  project.removeAudioTrack(bus)
+  assert.equal(project.addAudioTrack(), bus)
+  await settle()
+  assert.equal(track.value, 'main')
+})
+
+test('a song load retires the previous song’s device windows and folds', async t => {
+  const { project, music, api, windows, desktop, settle, uids, deep, window } = await desk(t)
+  api.addDevice(project, 1, 'chain:pitch')
+  const before = music.documents.save()
+  project.sequence.renameChannel(1, 'Lead')
+  await desktop.open('midi')
+  await windows.open(1, '1:px')
+  await settle()
+  const row = () => deep('rack-device[data-device=pitch]')[0]
+  row().dispatchEvent(new window.CustomEvent('fold-device', { detail: true }))
+  await settle()
+  assert.ok(row().folded)
+  music.documents.load(before)
+  await settle()
+  assert.deepEqual([uids(), row().folded], [[], false])
+})
+
+test('a draft name on the chain stays with the track where it was typed', async t => {
+  const { sequence, desktop, deep, settle } = await desk(t, 2)
+  await desktop.open('midi')
+  await settle()
+  const input = () => deep('input', deep('music-channel-strip')[0])[0]
+  input().focus()
+  input().value = 'Old draft'
+  sequence.selectChannel(1)
+  await settle()
+  input().blur()
+  assert.equal(sequence.channelName(1), '')
+  assert.equal(input().value, 'MIDI 1')
+})
+
+test('the picker can restore written PX steps replaced by a generator', async t => {
+  const { project, api, desktop, deep, settle, sequence } = await desk(t)
+  sequence.setStep(1, 1, { velocity: 100 })
+  api.addDevice(project, 1, 'generator:rill')
+  assert.ok(api.devicesOn(project, 1).find(d => d.uid === '1:px').bypassed)
+  await desktop.open('midi')
+  await settle()
+  await deep('music-add-device')[0].show('px')
+  await settle()
+  const [add] = deep('.add', deep('music-device-browser')[0])
+  assert.equal(add.disabled, false)
+  add.click()
+  await settle()
+  assert.equal(sequence.generator(1).layer, true)
+})
+
+test('a replaced track has its own strip, chain and picker', async t => {
+  const { project, music, desktop, deep, settle } = await desk(t)
+  const bus = project.addAudioTrack()
+  const before = music.documents.save()
+  project.sequence.renameChannel(1, 'Keys')
+  await desktop.open('midi')
+  await desktop.open('mixer')
+  await settle()
+  const names = () => deep('mixer-channel-name').map(el => el.shadowRoot.querySelector('input'))
+  assert.ok(names().length >= 3)
+  const old = names()
+  await music.launcher.open('wf33')
+  assert.equal(deep('music-device-browser').length, 1)
+  music.documents.load(before)
+  await settle()
+  assert.equal(deep('music-device-browser').length, 0)
+  assert.ok(old.every(input => !input.isConnected))
+  const next = names()
+  project.removeMidiTrack(1)
+  project.removeAudioTrack(bus)
+  project.addMidiTrack()
+  project.addAudioTrack()
+  await settle()
+  assert.ok(next.every(input => !input.isConnected))
+})
+
+test('a queued redraw cannot subscribe a detached mixer or Export window', async t => {
+  const { music, window, project } = await desk(t)
+  const count = watchTracks(project)
+  for (const tag of ['music-export', 'midi-channel-mixer']) {
+    const panel = Object.assign(window.document.createElement(tag), {
+      project, sequence: project.sequence, transport: music.transport, output: music.transport.midi,
+    })
+    window.document.body.append(panel)
+    panel.remove()
+    await panel.updateComplete
+    assert.equal(count(), 0, tag)
+  }
+})

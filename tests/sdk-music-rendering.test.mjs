@@ -831,7 +831,8 @@ function pattern(id) {
       add(3, weight * (n.playbackRate ?? n.frequency ?? n.offset).value)
       if (n.buffer) for (const plane of n.buffer.planes) for (let k = 0; k < plane.length; k++) total[4] += weight * (1 + k % 5) * plane[k] ** 2
     })
-    nodes.forEach((n, i) => n.gain?.events.forEach((e, k) => add(5, (1 + (i + k) % 7) * e.n * (1 + e.time))))
+    for (const [i, n] of nodes.entries())
+      for (const [k, e] of (n.gain?.events ?? []).entries()) add(5, (1 + (i + k) % 7) * e.n * (1 + e.time))
     rack.stop()
   }
   return total.map(x => +x.toPrecision(9))

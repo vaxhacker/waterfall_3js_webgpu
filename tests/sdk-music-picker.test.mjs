@@ -308,7 +308,7 @@ test('only the selected device is drawn, once it settles', async t => {
 })
 
 test('a preset goes with the device, and a song device says that it moves', async t => {
-  const { find, type, settle, preset, added, tree, row } = await mount(t, {
+  const { find, all, type, settle, preset, added, tree, row } = await mount(t, {
     programs: () => [{ id: 'b', name: 'Mine', bank: 'User' }],
     elsewhere: new Map([['song:cavern', 'CH 03 · Pads']]),
   })
@@ -316,6 +316,7 @@ test('a preset goes with the device, and a song device says that it moves', asyn
   await settle(140)
   assert.equal(tree().shadowRoot.getElementById(row('song:cavern').getAttribute('aria-describedby')).textContent, 'CH 03 · Pads')
   assert.equal(find('.add').textContent.trim(), 'Move Cavern Clubhouse to CH 01 · Bass')
+  assert.deepEqual(all('article p').map(p => p.textContent), ['A room under the falls.', 'Space'], 'no note about it')
   preset('Mine').click()
   await settle()
   assert.equal(preset('Mine').getAttribute('aria-pressed'), 'true')

@@ -146,6 +146,8 @@ export class MusicExport extends LitElement {
   declare save: (blob: Blob, name: string) => void
   private choices = recall()
   // Bars counted from zero. Until a length is chosen, export to the end of the song.
+  private song?: object
+  private owner: string | undefined
   private start = 0
   private bars: number | undefined
   private job: AbortController | undefined
@@ -172,6 +174,7 @@ export class MusicExport extends LitElement {
   override connectedCallback() {
     super.connectedCallback()
     if (this.project) this.listen()
+    this.requestUpdate()
   }
   override disconnectedCallback() {
     this.scope?.abort()
@@ -179,14 +182,24 @@ export class MusicExport extends LitElement {
     super.disconnectedCallback()
   }
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (!changed.has('project')) return
-    this.start = 0
-    this.bars = undefined
-    this.listen()
+    if (changed.has('project') && this.isConnected) this.listen()
+    const { project } = this
+    if (this.song !== project.scene) {
+      this.song = project.scene
+      this.start = 0
+      this.bars = undefined
+      this.notice = ''
+      this.failed = false
+    }
+    const { track } = this.choices
+    if (track !== 'main' && track !== 'all' && this.owner !== project.trackId(track))
+      this.choices = { ...this.choices, track: 'main' }
   }
 
   private choose(change: Partial<ExportChoices>) {
     this.choices = { ...this.choices, ...change }
+    const { track } = this.choices
+    if (change.track && track !== 'main' && track !== 'all') this.owner = this.project.trackId(track)
     try {
       localStorage.setItem(memory, JSON.stringify(this.choices))
     } catch {

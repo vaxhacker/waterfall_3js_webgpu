@@ -127,15 +127,38 @@ function startGenerators(sequence: MusicProject['sequence'], offset: number, bou
   sequence.advanceGenerators(offset)
   if (bounce !== undefined) sequence.turnAhead(bounce, offset)
 }
+// Below −100 dBFS. No file offered here keeps that.
+const silence = 1e-5
+const longestTail = 60
+/** WF-33 with its release. A loop keeps that for as long as it can be heard. */
+function renderSynth(song: MusicProject, ring: boolean) {
+  let tail = 1.5
+  for (;;) {
+    const buffer = song.receiver.render(
+      song.clips.clipBuffer(1),
+      song.performance,
+      true,
+      song.soundVersion,
+      tail,
+    )
+    if (!ring || tail === longestTail) return buffer
+    // Every render fades over its last 10 ms. Listen before that.
+    const end = buffer.length - 480
+    const quiet = (data: Float32Array) =>
+      data.subarray(end - rate / 4, end).every(x => Math.abs(x) <= silence)
+    if (quiet(buffer.getChannelData(0)) && quiet(buffer.getChannelData(1))) return buffer
+    tail = Math.min(longestTail, tail * 2)
+  }
+}
 /** Render the two note receivers before reading the start clock. An expensive
  * patch must not consume the preroll or move a resumed part out of sync. */
-function renderLap(song: MusicProject, loop: boolean) {
+function renderLap(song: MusicProject, loop: boolean, ring = false) {
   const rendered: RenderedPart[] = []
   if (song.receiver.channel) {
     rendered.push({
       source: 'Wf33',
       channel: song.receiver.channel,
-      buffer: song.receiver.render(song.clips.clipBuffer(1), song.performance, true, song.soundVersion),
+      buffer: renderSynth(song, ring),
     })
   }
   const sampler = song.sampler.render(song.sequence, song.soundVersion)
@@ -191,7 +214,7 @@ function joinLaps(laps: RenderedPart[][], seconds: number): RenderedPart[] {
  * device already holds it: its repeating pass is the first one plus this. */
 function lapTail({ source, channel, buffer, opening }: RenderedPart, seconds: number) {
   const lead = Math.round((opening ?? seconds) * rate)
-  const length = Math.min(lead, buffer.length - lead)
+  const length = Math.min(opening ? lead : Infinity, buffer.length - lead)
   if (length <= 0) return []
   const tail = new AudioBuffer({ numberOfChannels: 2, length, sampleRate: rate })
   for (const side of [0, 1]) {
@@ -780,7 +803,6 @@ const block = 1024
 export function followTail() {
   // The longest echo on the desk waits six seconds. Silence has to outlast it.
   const wait = Math.ceil((7 * rate) / block)
-  const silence = 1e-5
   const peaks: number[] = []
   const at = (blocks: number) => (blocks * block) / rate
   return {
@@ -802,7 +824,6 @@ export function followTail() {
   }
 }
 type Tail = NonNullable<ReturnType<ReturnType<typeof followTail>['read']>>
-const longestTail = 60
 
 /** Take one stereo pair, with the sound after its end added to its start. */
 function takePair(raw: AudioBuffer, pair: number, frames: number, tail: Tail | undefined) {
@@ -983,7 +1004,7 @@ async function render(
 
   try {
     const laps: RenderedPart[][] = []
-    for (const { lap, left } of sequence.eachLap(() => renderLap(song, loop), from, to)) {
+    for (const { lap, left } of sequence.eachLap(() => renderLap(song, loop, wrap), from, to)) {
       laps.push(lap)
       done += sequence.seconds
       total = done + left * sequence.seconds + passes.length * seconds
