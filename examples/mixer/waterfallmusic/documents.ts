@@ -380,7 +380,11 @@ function readSong(text: string) {
   }
   const checked = score(sequence)
   if (
-    !same(checked.chains, song.chains) ||
+    // A file may name a newer dial that still has its older value.
+    !same(
+      checked.chains,
+      song.chains.map(chain => chain && storedChain(chain)),
+    ) ||
     !same(checked.channels, song.channels) ||
     !same(checked.tracks, song.tracks)
   )

@@ -17,6 +17,7 @@ const { outputFiles, metafile } = await build({
     resolveDir: consumer ?? musicDir,
     contents: `export * from '@waterfallmusic/sdk/elements'
       export { deviceBank, defaultsFor, patchFor } from '@waterfallmusic/sdk/devices/bank'
+      export { rackPanel } from '@waterfallmusic/sdk/devices/panel'
       export { rangeInput } from '@waterfallsim/sdk/controls'
       export { adoptStyles, nothing, render } from 'lit'`,
   },
@@ -343,4 +344,31 @@ test('controller destinations leave volume, pan and expression to the channel st
   const { edits } = mount('conduit')
   root.querySelector('button[aria-label="Learn CC for socket D"]').click()
   assert.deepEqual(edits, [{ addressD: 74, valueD: 51 }])
+})
+
+test('a control leaves the panel while its mode does not use it, and keeps its value', t => {
+  const { api, roots } = fixture(t)
+  const dial = (key, label, more) => ({ key, label, min: 0, max: 9, step: 1, value: 4, ...more })
+  const device = {
+    id: 'test-shown', title: 'Test', help: '', kind: 'effect', accent: '', surface: '', presets: [],
+    dials: [
+      dial('mode', 'Mode', { value: 0, max: 1, choices: ['Free', 'Song'] }),
+      dial('free', 'Free time', { shown: p => p.mode === 0 }),
+      dial('beat', 'Beat', { advanced: true, shown: p => p.mode === 1 }),
+    ],
+    face: () => api.nothing,
+  }
+  let patch = { mode: 0, free: 7, beat: 4 }
+  const change = p => { patch = { ...patch, ...p } }
+  const labels = () => {
+    const score = { notes: [], controls: [], length: 16, tempo: 120, channel: 1 }
+    api.render(api.rackPanel(device, score, patch, change), roots[0])
+    return [...roots[0].querySelectorAll('.deviceControls label')].map(el => el.title)
+  }
+  assert.deepEqual(labels(), ['Test Mode', 'Test Free time'])
+  patch = { ...patch, mode: 1 }
+  assert.deepEqual(labels(), ['Test Mode', 'Test Beat'])
+  patch = { ...patch, mode: 0 }
+  assert.deepEqual(labels(), ['Test Mode', 'Test Free time'])
+  assert.equal(patch.free, 7)
 })

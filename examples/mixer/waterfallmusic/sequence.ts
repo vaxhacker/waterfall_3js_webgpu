@@ -7,7 +7,7 @@ import {
 } from '@waterfallmusic/sdk/routing'
 export type { MidiFeed, MidiTake, TrackRouting, TapStage, TapNote } from '@waterfallmusic/sdk/routing'
 import type { Score, Hit } from '@waterfallmusic/sdk/devices/types'
-import { chainCycles, isBasic, processChain } from '@waterfallmusic/sdk/midi-effects'
+import { chainCycles, chainWraps, isBasic, processChain } from '@waterfallmusic/sdk/midi-effects'
 import {
   checkedGenerator,
   generators,
@@ -519,6 +519,7 @@ export class StepSequence extends EventTarget {
   private delayedLaps() {
     if (this.delayed?.revision !== this.revision) {
       const laps = new Set<number>()
+      if (this.chains.some(chainWraps)) laps.add(1)
       for (const n of channelNumbers) {
         if (!this.enabled(n, true)) continue
         for (const hit of this.grid(n)) if (hit.late) laps.add(hit.late)
@@ -1478,6 +1479,8 @@ export class StepSequence extends EventTarget {
       tempo: this.tempo,
       channel: n,
       controls: [],
+      // Only a song with a device that wraps, or a delayed note, has a lap 0 of its own.
+      ...(this.lap === 0 && chainWraps(this.chains[n - 1]!) ? { first: true as const } : {}),
     }
   }
   private processed(n: number, plan: EventPlan) {

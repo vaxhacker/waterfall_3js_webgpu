@@ -312,6 +312,12 @@ export const chainCycles = (chain: MidiChain) =>
     const d = chain.bypassed.includes(id) ? undefined : deviceBank.get(id)
     return d?.cycle ? [cycleOf(d, chain.patches?.[id] ?? defaultsFor(d))] : []
   })
+/** Whether a playing device moves sound over the loop point, so that the first pass differs. */
+export const chainWraps = (chain: MidiChain) =>
+  chain.order.some(id => {
+    const d = chain.bypassed.includes(id) ? undefined : deviceBank.get(id)
+    return !!d?.wraps?.(chain.patches?.[id] ?? defaultsFor(d))
+  })
 /** A chain as a song holds it, without newer dials that nobody has touched. */
 export function storedChain(chain: MidiChain): MidiChain {
   if (!chain.patches) return chain
