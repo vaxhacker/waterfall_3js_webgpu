@@ -408,7 +408,7 @@ function render(p: Patch, f: AudioFrame) {
   if (p.space && p.wet) room(p, f)
   else f.right.set(f.left)
   output(p, f)
-  endLoop(p, f)
+  endLoop(f)
 }
 
 const presets: Device['presets'] = [

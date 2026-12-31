@@ -10,7 +10,7 @@ const field = (key: string, label: string, min: number, max: number, value: numb
   value,
   step,
 })
-const classicDials: Dial[] = [
+const soundDials: Dial[] = [
   {
     ...field('tone', 'Tone', 0, waveTones.length - 1, 0),
     choices: waveTones.map(t => t.title),
@@ -130,7 +130,6 @@ const classicDials: Dial[] = [
   field('pitchEnd', 'Pitch end', 0, 100, 0),
   field('pitchLoop', 'Pitch loop', 0, 1, 0),
 ]
-export const classicWaveKeys = Object.freeze(classicDials.map(d => d.key))
 export const stretchDials = [
   field('warpRatio', 'Stretch', 25, 800, 100, 0.1),
   field('warpQuality', 'Alignment quality', 0, 2, 1),
@@ -142,7 +141,7 @@ export const stretchDials = [
   field('warpDrift', 'Pitch drift', 0, 100, 12),
   field('warpReverse', 'Reverse mix', 0, 100, 85),
 ]
-export const waveDials: Dial[] = [...classicDials, ...stretchDials]
+export const waveDials: Dial[] = [...soundDials, ...stretchDials]
 export const initialWave: Patch = Object.fromEntries(waveDials.map(f => [f.key, f.value]))
 const waveKeys = new Set(waveDials.map(d => d.key))
 

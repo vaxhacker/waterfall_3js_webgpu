@@ -37,7 +37,7 @@ const dials: Dial[] = [
   dial('arc', 'Curvature', 0, 100, -100, '%'),
   select('snap', 'Value snap', ['Off', 'Quarters', 'Eighths', 'Sixteenths']),
   // What becomes of events on the track that move a target as well.
-  { ...select('takeover', 'Track events', ['Mix', 'Replace']), advanced: true, added: true },
+  { ...select('takeover', 'Track events', ['Mix', 'Replace'], 1), advanced: true },
   ...anchors.map(i => ({
     ...dial('point' + i, 'Point ' + i, initial[i]!, 100, i > 0 && i < 8 ? -1 : 0, '%'),
     advanced: true,
@@ -524,12 +524,11 @@ export const device: Device = {
   surface: '#063041',
   help: 'Draw a controller contour for each note attack. A target of −1 disconnects its CC. The strongest simultaneous note starts the contour.',
   dials,
-  start: { takeover: 1 },
   presets: [
-    { name: 'Foam line', patch: { takeover: 1 } },
+    { name: 'Foam line', patch: {} },
     {
       name: 'Surface tension',
-      patch: { ...layout([12, -1, 95, -1, -1, -1, 62, -1, 12]), mode: 1, sustain: 6, arc: -45, takeover: 1 },
+      patch: { ...layout([12, -1, 95, -1, -1, -1, 62, -1, 12]), mode: 1, sustain: 6, arc: -45 },
     },
     {
       name: 'Wavelets',
@@ -538,7 +537,6 @@ export const device: Device = {
         loop: 1,
         duration: 2,
         velocity: 0,
-        takeover: 1,
       },
     },
     {
@@ -549,7 +547,6 @@ export const device: Device = {
         arc: 40,
         echo: 40,
         spacing: 1,
-        takeover: 1,
       },
     },
     {
@@ -561,7 +558,6 @@ export const device: Device = {
         loop: 1,
         jitter: 52,
         smooth: 48,
-        takeover: 1,
       },
     },
     {
@@ -572,7 +568,6 @@ export const device: Device = {
         amount2: -70,
         echo: 48,
         spacing: 2,
-        takeover: 1,
       },
     },
   ],

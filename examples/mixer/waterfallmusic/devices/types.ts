@@ -137,7 +137,7 @@ export interface AudioFrame extends Score {
 }
 /** A restarting instrument has no tail buffer. Ease only the end of a looping
  * pass. The host joins the end of an open one. */
-export function endLoop(_patch: Patch, frame: AudioFrame) {
+export function endLoop(frame: AudioFrame) {
   if (!frame.loop || frame.open) return
   const count = Math.min(frame.left.length, Math.round(frame.rate * 0.002))
   for (let i = 0; i < count; i++) {
@@ -178,8 +178,6 @@ export interface Device {
   viewKey?: string
   dials: Dial[]
   presets: { name: string; patch: Patch }[]
-  /** The sound a newly added device opens with, where it differs from its dials at rest. */
-  start?: Patch
   process?: (patch: Patch, score: Score) => { notes: Hit[]; controls?: Control[] }
   /** Write the full stereo result into frame.left and frame.right. */
   render?: (patch: Patch, frame: AudioFrame) => void

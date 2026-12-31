@@ -74,9 +74,9 @@ function canon(t) {
     const found = new Set()
     for (const bus of ctx.inputs.keys()) {
       const [left] = ctx.listen(bus, transport.start, transport.start + until, 1)
-      left.forEach(
-        (level, i) => level > 0.2 && !(left[i - 1] > 0.2) && found.add(Math.round((i * 1000) / rate)),
-      )
+      left.forEach((level, i) => {
+        if (level > 0.2 && !(left[i - 1] > 0.2)) found.add(Math.round((i * 1000) / rate))
+      })
     }
     return [...found].sort((a, b) => a - b)
   }

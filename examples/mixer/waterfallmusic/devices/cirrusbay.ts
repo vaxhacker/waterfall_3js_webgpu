@@ -1,7 +1,6 @@
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
-import { endLoop, noteLimit, soundBars, soundRun, soundVersion } from '@waterfallmusic/sdk/devices/types'
+import { noteLimit, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 import {
-  added,
   between,
   mostGrains,
   passFrames,
@@ -25,8 +24,8 @@ const dial = (key: string, label: string, min: number, max: number, value: numbe
   value,
   unit,
 })
-const mode = (key: string, label: string, choices: string[]): Dial => ({
-  ...dial(key, label, 0, choices.length - 1, 0),
+const mode = (key: string, label: string, choices: string[], value = 0): Dial => ({
+  ...dial(key, label, 0, choices.length - 1, value),
   choices,
 })
 
@@ -68,19 +67,20 @@ const dials: Dial[] = [
   dial('count', 'Regions', 1, 8, 5),
   dial('focus', 'Edit region', 1, 8, 1),
   // The place of the Morph path. 2.5 is halfway between B and C.
-  added({ ...dial('morph', 'Morph', 1, 8, 1), step: 0.1, advanced: true }),
+  { ...dial('morph', 'Morph', 1, 8, 1), step: 0.1, advanced: true },
   dial('split', 'First key', 0, 115, 48, 'MIDI'),
   mode('keyboard', 'Pitch', ['Follow notes', 'Fixed']),
-  mode('gate', 'Voice', ['Gated', 'Latch to end', 'Drone']),
+  mode('gate', 'Voice', ['Gated', 'Latch to end', 'Drone'], 2),
   dial('transpose', 'Transpose', -24, 24, 0, 'st'),
-  dial('glide', 'Transition', 0, 100, 30, '%'),
-  // Blend leans into the next region at the end of a dwell and is what older
-  // songs know. Travel starts at the change and passes the regions between.
-  added(mode('travel', 'Transition style', ['Blend', 'Travel'])),
+  dial('glide', 'Transition', 0, 100, 50, '%'),
+  // Blend leans into the next region at the end of a dwell. Travel starts at
+  // the change and passes the regions between.
+  mode('travel', 'Transition style', ['Blend', 'Travel'], 1),
   // Overall minimum for interval glide. Each region can take longer.
-  added(dial('bend', 'Minimum interval glide', 0, 100, 0, '%')),
-  added({ ...mode('intune', 'Sound pitch', ['As recorded', 'In tune']), advanced: true }),
-  dial('density', 'Overlap', 50, 500, 245, '%'),
+  dial('bend', 'Minimum interval glide', 0, 100, 0, '%'),
+  { ...mode('intune', 'Sound pitch', ['As recorded', 'In tune'], 1), advanced: true },
+  // Four grains at once, as the original always has.
+  dial('density', 'Overlap', 50, 500, 400, '%'),
   dial('scatter', 'Position spread', 0, 250, 9, 'ms'),
   dial('width', 'Pan spread', 0, 100, 54, '%'),
   dial('seed', 'Grain seed', 1, 999, 37),
@@ -90,34 +90,38 @@ const dials: Dial[] = [
   dial('decay', 'Voice decay', 1, 900, 240, 'ms'),
   dial('sustain', 'Sustain', 0, 100, 78, '%'),
   dial('release', 'Release', 0, 2000, 170, 'ms'),
-  dial('echo', 'Echo mix', 0, 100, 19, '%'),
+  // The echo sits where most of the original's programs have it.
+  dial('echo', 'Echo mix', 0, 100, 65, '%'),
   dial('lowTime', 'Bass delay', 1, 16, 5, '× 1/16'),
   dial('highTime', 'Treble delay', 1, 16, 3, '× 1/16'),
-  dial('lowReturn', 'Bass return', 0, 100, 32, '%'),
-  dial('highReturn', 'Treble return', 0, 100, 44, '%'),
-  { ...dial('cross', 'Crossover', 100, 12500, 850, 'Hz'), step: 10 },
-  dial('resonance', 'Resonance', 0, 100, 24, '%'),
+  dial('lowReturn', 'Bass return', 0, 100, 62, '%'),
+  dial('highReturn', 'Treble return', 0, 100, 62, '%'),
+  { ...dial('cross', 'Crossover', 100, 12500, 2600, 'Hz'), step: 10 },
+  dial('resonance', 'Resonance', 0, 100, 60, '%'),
   // 100 % is an octave up and an octave down.
-  dial('tide', 'Cutoff motion', 0, 400, 32, '%'),
-  { ...dial('period', 'Motion cycle', 0.5, 64, 8, '× 1/16'), step: 0.5 },
+  dial('tide', 'Cutoff motion', 0, 400, 300, '%'),
+  { ...dial('period', 'Motion cycle', 0.5, 64, 32, '× 1/16'), step: 0.5 },
   // Resonant hands the two echoes the filter's own low and high output, which
   // peak at the crossover. Flat takes the low part from the sound instead.
-  added(mode('crossing', 'Split', ['Flat', 'Resonant'])),
-  added(dial('swell', 'Resonance motion', 0, 50, 0, '%')),
-  added({ ...dial('swellTime', 'Resonance cycle', 0.5, 64, 32, '× 1/16'), step: 0.5 }),
-  soundRun,
+  mode('crossing', 'Split', ['Flat', 'Resonant'], 1),
+  dial('swell', 'Resonance motion', 0, 50, 20, '%'),
+  { ...dial('swellTime', 'Resonance cycle', 0.5, 64, 32, '× 1/16'), step: 0.5 },
+  { ...soundRun, value: 3 },
   ...letters.flatMap((key, i) => [
     dial('start' + key, key + ' position', 0, 100, [2, 14, 44, 75, 31, 9, 58, 87][i]!, '%'),
     dial('size' + key, key + ' grain', 10, 300, [84, 125, 65, 150, 94, 53, 110, 168][i]!, 'ms'),
     dial('stay' + key, key + ' dwell', 1, 32, [2, 1, 2, 1, 2, 2, 3, 3][i]!, '× 1/16'),
     dial('pitch' + key, key + ' interval', -24, 24, 0, 'st'),
     dial('dust' + key, key + ' detune', 0, 300, 12, 'ct'),
-    dial('gain' + key, key + ' level', 0, 125, 86, '%'),
+    // Grains share the level by their number, so 115 % makes four of them about
+    // as loud as 2.45 at 86 %.
+    dial('gain' + key, key + ' level', 0, 125, 115, '%'),
     // Up to a sixteenth, longer or shorter, on both the length and the spacing
-    // of each grain. Older songs have even grains.
-    added(dial('smear' + key, key + ' smear', 0, 100, 0, '%')),
-    added(dial('drift' + key, key + ' glide', 0, 100, 30, '%')),
-    added(dial('bend' + key, key + ' interval glide', 0, 100, 0, '%')),
+    // of each grain. 13 % is 16 ms at 120 BPM, the middle of the original's own
+    // programs.
+    dial('smear' + key, key + ' smear', 0, 100, 13, '%'),
+    dial('drift' + key, key + ' glide', 0, 100, 50, '%'),
+    dial('bend' + key, key + ' interval glide', 0, 100, 0, '%'),
   ]),
 ].map(d =>
   /^(source|route|count|focus|(?:start|size|stay|pitch|dust|gain|smear|drift|bend)[A-H])$/.test(d.key)
@@ -234,7 +238,7 @@ function reflections(p: Patch, frame: AudioFrame, step: number) {
   const phaseStep = (2 * Math.PI) / (step * p.period!)
   const swellStep = (2 * Math.PI) / (step * p.swellTime!)
   // An echo that hardly dies away would grow without end. Above full scale it
-  // bends towards 6 dB more. Older settings never meet this.
+  // bends towards 6 dB more. A Flat split with less feedback stays straight.
   const held = resonant || Math.max(p.lowReturn!, p.highReturn!) > 85
   const soften = (x: number) => (Math.abs(x) <= 1 ? x : Math.sign(x) * (2 - 1 / Math.abs(x)))
   for (const channel of [frame.left, frame.right]) {
@@ -326,7 +330,7 @@ function render(p: Patch, frame: AudioFrame) {
   const release = Math.round(ms * p.release!)
   const overlap = p.density! / 100
   const pitchRatio = (source.rate / rate) * (root / 440)
-  const tune = (p.intune ?? p.soundVersion) ? (flat[source.id] ?? 0) : 0
+  const tune = p.intune ? (flat[source.id] ?? 0) : 0
   // Latch holds to the end of each pass, including any unheard passes.
   const pass = p.gate === 1 ? passFrames(frame) : length
   const shortest = Math.max(2, Math.round(2 * ms))
@@ -404,25 +408,11 @@ function render(p: Patch, frame: AudioFrame) {
     for (let i = 0; i < channel.length; i++)
       channel[i] = Number.isFinite(channel[i]) ? Math.tanh(channel[i]!) : 0
   }
-  if (
-    drone ||
-    p.repeats ||
-    p.travel ||
-    p.crossing ||
-    p.route === 4 ||
-    p.intune ||
-    p.swell ||
-    (p.route! < 2
-      ? walk.order.some(r => r.smear)
-      : p['smear' + letters[p.focus! - 1]] ||
-        (p.route === 3 && notes.some(h => walk.cursor(h.at, h.note).current.smear)))
-  )
-    releaseEnd(frame)
-  else endLoop(p, frame)
+  releaseEnd(frame)
 }
 
 function settings(input: Patch): Patch {
-  const patch: Patch = { soundVersion: input.soundVersion ?? 0 }
+  const patch: Patch = {}
   for (const d of dials) {
     const x = input[d.key]
     patch[d.key] =
@@ -433,40 +423,22 @@ function settings(input: Patch): Patch {
   return patch
 }
 
-// What the original does and older songs do not: tuned sounds, a region number
-// that glides, irregular grains, a resonant split and a sound that runs on.
-// Smear 13 % is 16 ms at 120 BPM, the middle of the original's own programs.
-const glides = (amount: number): Patch => Object.fromEntries(letters.map(k => ['drift' + k, amount]))
-const today: Patch = {
-  morph: 1,
-  bend: 0,
-  swellTime: 32,
-  ...glides(30),
-  ...Object.fromEntries(letters.map(k => ['bend' + k, 0])),
-  intune: 1,
-  travel: 1,
-  crossing: 1,
-  swell: 20,
-  [soundRun.key]: 3,
-  ...Object.fromEntries(letters.map(key => ['smear' + key, 13])),
-}
-// A new device overlaps four grains, as the original always does, and has its
-// echo where most of the original's programs have it. Grains share the level by
-// their number, so 115 % keeps it about as loud as 2.45 of them at 86 %.
-const start: Patch = {
-  ...today,
-  gate: 2,
-  glide: 50,
-  ...glides(50),
-  density: 400,
-  ...Object.fromEntries(letters.map(key => ['gain' + key, 115])),
-  echo: 65,
-  lowReturn: 62,
-  highReturn: 62,
-  cross: 2600,
-  resonance: 60,
-  tide: 300,
-  period: 32,
+/** The glide of both transition styles. */
+const glides = (amount: number): Patch => ({
+  glide: amount,
+  ...Object.fromEntries(letters.map(k => ['drift' + k, amount])),
+})
+/** What the presets that follow the notes share: levels of 86 % and an echo with
+ * less feedback, a lower split and a small, quick motion. */
+const played: Patch = {
+  gate: 0,
+  ...Object.fromEntries(letters.map(k => ['gain' + k, 86])),
+  lowReturn: 32,
+  highReturn: 44,
+  cross: 850,
+  resonance: 24,
+  tide: 32,
+  period: 8,
 }
 
 export const device: Device = {
@@ -476,16 +448,15 @@ export const device: Device = {
   help: 'Choose a built-in pad or a sustained voice. Drag across the map to move the selected pin and up to lengthen grains.',
   surface: '#2a2641',
   accent: '#ffbb85',
-  dials: [...dials, soundVersion],
+  dials,
   presets: [
-    { name: 'Sea lace', patch: start },
+    { name: 'Sea lace', patch: {} },
     {
       name: 'Copper hail',
       patch: {
-        ...today,
+        ...played,
         route: 1,
         count: 4,
-        glide: 0,
         ...glides(0),
         stayA: 1,
         stayB: 1,
@@ -514,14 +485,13 @@ export const device: Device = {
     {
       name: 'Night mooring',
       patch: {
-        ...today,
+        ...played,
         route: 2,
         focus: 1,
         startA: 23,
         sizeA: 265,
         transpose: -12,
         dustA: 24,
-        glide: 60,
         ...glides(60),
         density: 424,
         attack: 150,
@@ -535,10 +505,11 @@ export const device: Device = {
     {
       name: 'Eight inlets',
       patch: {
-        ...today,
+        ...played,
         route: 3,
         count: 8,
         keyboard: 1,
+        ...glides(30),
         density: 160,
         rise: 9,
         fall: 50,
@@ -552,12 +523,11 @@ export const device: Device = {
     {
       name: 'Orchid ascent',
       patch: {
-        ...today,
+        ...played,
         source: 17,
         count: 6,
         density: 318,
         width: 82,
-        glide: 52,
         ...glides(52),
         sizeC: 208,
         stayA: 3,
@@ -571,11 +541,10 @@ export const device: Device = {
     {
       name: 'Glacier dust',
       patch: {
-        ...today,
+        ...played,
         source: 18,
         route: 1,
         count: 4,
-        glide: 21,
         ...glides(21),
         density: 126,
         scatter: 3,
@@ -592,11 +561,12 @@ export const device: Device = {
     {
       name: 'Overcast',
       patch: {
-        ...today,
+        ...played,
         source: 19,
         route: 2,
         focus: 4,
         transpose: -12,
+        ...glides(30),
         density: 356,
         scatter: 74,
         width: 93,
@@ -609,7 +579,6 @@ export const device: Device = {
     },
   ],
   continuous: p => p.gate === 2,
-  start,
   cycle: soundBars,
   settles,
   // Long enough for a cloud, whose grains are never the same twice, to change

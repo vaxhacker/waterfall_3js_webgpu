@@ -273,7 +273,7 @@ export function startRack(
     }
     return output.port
   }
-  const destination = (channel: number) => (channel ? song.destination(channel, 'Synth') : 'Synth')
+  const destination = (channel: number) => (channel ? song.destination(channel) : 'Synth')
   const host = createRack(
     ctx,
     {

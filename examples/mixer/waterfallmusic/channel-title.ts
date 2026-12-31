@@ -123,7 +123,10 @@ export function deviceStrips(project: MusicProject, id: Id) {
   return {
     // Without a track an instrument plays into a strip of its own.
     output: channel ? deviceOutput(project, channel) : undefined,
-    stripName: (bus: Bus) => (titles ??= stripTitles(project)).get(bus)!,
+    stripName: (bus: Bus) => {
+      titles ??= stripTitles(project)
+      return titles.get(bus)!
+    },
   }
 }
 

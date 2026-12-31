@@ -43,24 +43,6 @@ function readRoute(data: unknown, targets?: ControllerTargets): Route | undefine
   return { target, amount, shape, attack, release, mode }
 }
 
-/** Only an explicitly retired target can disappear. A surviving custom
- * link takes precedence over a factory fallback on the same input. */
-export function replaceRetired(routes: unknown, retired: (id: string) => boolean, factory: Routes) {
-  if (!routes || typeof routes !== 'object' || Array.isArray(routes)) return false
-  const book = routes as Record<string, unknown>
-  let changed = false
-  for (const [id, set] of Object.entries(book)) {
-    if (!validSource(id) || !Array.isArray(set)) continue
-    const kept = set.filter(link => typeof link?.target !== 'string' || !retired(link.target.replace(/^[+-]/, '')))
-    if (kept.length === set.length) continue
-    changed = true
-    if (kept.length) book[id] = kept
-    else if (factory[id]) book[id] = factory[id]
-    else delete book[id]
-  }
-  return changed
-}
-
 export function readRoutes(data: unknown, legacy: boolean, targets?: ControllerTargets): Routes | undefined {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return
   const valid: Routes = {}

@@ -1,12 +1,5 @@
 import type { Patch, Score, Hit } from '@waterfallmusic/sdk/devices/types'
-import {
-  cycleOf,
-  deviceBank,
-  defaultsFor,
-  patchFor,
-  processDevice,
-  startFor,
-} from '@waterfallmusic/sdk/devices/bank'
+import { cycleOf, deviceBank, defaultsFor, patchFor, processDevice } from '@waterfallmusic/sdk/devices/bank'
 
 /** Each track owns its rack, even when several tracks share a MIDI channel. */
 export interface MidiEffects {
@@ -256,7 +249,7 @@ export function editMidiChain(chain: MidiChain, edit: MidiChainEdit) {
     const d = deviceBank.get(edit.add)
     if (d) {
       next.patches ??= {}
-      next.patches[d.id] ??= startFor(d)
+      next.patches[d.id] ??= defaultsFor(d)
     }
   } else if ('configure' in edit) {
     const d = deviceBank.get(edit.configure)

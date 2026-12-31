@@ -55,7 +55,7 @@ const labels = [
   'Decay',
   'Drive',
   'Output',
-  // Songs from before the fifth page hold these at the level that changes nothing.
+  // The fifth page, Mix.
   'Level A',
   'Level B',
   'Blend',
@@ -208,7 +208,7 @@ function createEcho(p: Patch, step: number) {
 // A curve has 16 points in g, or 64. Then g holds every fourth one and h the
 // 48 between them, seven to a number at seven bits each. A bank of 40 faders
 // needs 280 numbers for that instead of 1920. The 49th place marks a curve
-// of 64, so the zeros of an older song mean 16.
+// of 64. With zero there the curve has 16.
 const packed = 7
 const place = 128
 function motionPoints(p: Patch, i: number) {
@@ -254,7 +254,7 @@ function motionLength(p: Patch, i: number) {
   const length = clamp(Math.round(p['len' + i] || 0), 0, 64)
   return length && length + clamp(Math.round(p['more' + i] || 0), 0, longestLoop - 64)
 }
-/** `len` stops at 64, as it always did. `more` holds what a longer loop adds. */
+/** `len` holds up to 64 sixteenths, and `more` what a longer loop adds. */
 const storeLength = (i: number, length: number): Patch => ({
   ['len' + i]: Math.min(64, length),
   ['more' + i]: Math.max(0, length - 64),
@@ -264,8 +264,8 @@ const pauseLoop = (p: Patch, i: number): Patch => {
   const length = motionLength(p, i)
   return { ['len' + i]: 0, ...(length && { ['more' + i]: length }) }
 }
-/** The length a loop has, or had when it was paused. Older songs did not keep
- * it, so theirs come back with the 16 sixteenths they always came back with. */
+/** The length a loop has, or had when it was paused. A fader that never had one
+ * gets 16 sixteenths. */
 const loopLength = (p: Patch, i: number) =>
   motionLength(p, i) || clamp(Math.round(p['more' + i] || 0), 0, longestLoop) || 16
 
@@ -276,13 +276,13 @@ function motionRate(p: Patch, i: number) {
 }
 /** Sixteenths that one turn takes at the chosen motion rate. */
 const motionTurn = (p: Patch, i: number) => (2 * motionLength(p, i)) / 2 ** p.speed!
-/** A loop that 1.28 could not hold, with 64 points or more than 64 sixteenths. */
+/** A loop with 64 points or more than 64 sixteenths. */
 const isLongLoop = (p: Patch, i: number) =>
   motionLength(p, i) > 64 || (motionLength(p, i) > 0 && motionPoints(p, i) === 64)
 
 /** Bars until the sound repeats. A loop is heard to its end, so one that takes
- * longer than Repeats says asks for more, in bars of 16 sixteenths. Only the
- * loops of an older song that starts over in every bar stay cut, as they were. */
+ * longer than Repeats says asks for more, in bars of 16 sixteenths. Restart
+ * starts over in every bar and cuts every loop but a long one. */
 function motionBars(p: Patch) {
   let turn = 16 * soundBars(p)
   for (let i = 0; i < laneCount; i++)
@@ -803,7 +803,7 @@ function createTape(p: Patch, f: AudioFrame) {
   const readL = tapeChannel(left)
   const readR = right === left ? readL : tapeChannel(right)
   const cycle = rate / noteHz(rootKeys[p.tape!]!)
-  // With the Speed fader at rest the tape has one direction, as before. Once
+  // With the Speed fader at rest the tape runs in the chosen direction. Once
   // it moves, the heads run forward and take their sign from the fader.
   const free = motionRate(p, 39) > 0 || p.v39 !== 100
   const reverse = p.rev ? -1 : 1
@@ -907,8 +907,7 @@ function createTape(p: Patch, f: AudioFrame) {
   }
 }
 
-/** Low-pass, two shelves and a soft drive. Every song before the second
- * choice below has this one. */
+/** The soft tone path: a low-pass, two shelves and a soft drive. */
 function createSoftTone(rate: number) {
   function pole(frequency: number) {
     const t = Math.tan((Math.PI * frequency) / rate)
@@ -1688,7 +1687,6 @@ function renderAbyssal(p: Patch, f: AudioFrame) {
   const pass = starts[1] ?? size
   rememberPass(p, f, starts.length)
   if ((p.mode && !changes.length) || !f.sources.length) return
-  const older = isOlder(p)
   const drift = createDrift(p)
   const { octaves } = drift
   const banks = [0, 1].map(bank =>
@@ -1710,7 +1708,7 @@ function renderAbyssal(p: Patch, f: AudioFrame) {
   const transpose = 2 ** (p.lift! / 12)
   const side = p.wide! / 100
   const sampleMotion = compileMotion(p, p[soundRun.key] ? pass / step : 0)
-  const block = older ? undefined : createBlock(rate)
+  const block = createBlock(rate)
   const v = new Float64Array(laneCount)
   const a = createBus(),
     b = createBus(),
@@ -1718,18 +1716,16 @@ function renderAbyssal(p: Patch, f: AudioFrame) {
   const attack = 1 - Math.exp(-420 / rate)
   const release = 1 - Math.exp(-54 / rate)
   const fade = Math.max(1, Math.min(Math.round(0.006 * rate), size / 3))
-  // Output moves within 2 ms like the other faders. It used to take a step at
-  // every block, and an older song still does.
-  const smooth = older ? 0 : 1 - Math.exp(-1 / (0.002 * rate))
+  // Output moves within 2 ms like the other faders.
+  const smooth = 1 - Math.exp(-1 / (0.002 * rate))
   let index = 0,
     level = 0,
     hz = 0,
     gain = -1,
     turn = 0
   let held: Hit | undefined
-  // Until the first key the oscillators wait at its pitch. In an older song they
-  // wait at Root.
-  const early = older ? undefined : changes.find(change => change.hit)?.hit
+  // Until the first key the oscillators wait at its pitch.
+  const early = changes.find(change => change.hit)?.hit
   let target = p.mode ? 0 : 1
   for (let i = 0; i < size; ) {
     if (changes[index]?.at === i) {
@@ -1783,10 +1779,10 @@ function renderAbyssal(p: Patch, f: AudioFrame) {
     pan?.(v, mix, n)
     room(v, mix, n)
     if (p.order) chord(v, chordHz, mix, n)
-    block?.(mix, n)
+    block(mix, n)
 
     const loud = 2.6 * v[31]!
-    if (older || gain < 0) gain = loud
+    if (gain < 0) gain = loud
     for (let j = 0; j < n; j++) {
       gain += (loud - gain) * smooth
       let l = mixL[j]!,
@@ -1811,10 +1807,10 @@ function renderAbyssal(p: Patch, f: AudioFrame) {
  * throws. A host need not render again for them. */
 export const silentKeys: readonly string[] = ['lane', 'chance']
 
-/** What the settings added later mean for a song that has none of them: the
- * sound it always had. The first page of any preset starts from here too. */
+/** Where every program starts: recordings in both banks at the pitch they were
+ * made for, a pan, the soft tone path and the plate, over four bars. */
 const settled: Patch = {
-  [soundRun.key]: 0,
+  [soundRun.key]: 3,
   oscA: 0,
   oscB: 0,
   hissA: 0,
@@ -1857,17 +1853,6 @@ for (let i = 0; i < laneCount; i++) {
   for (let k = 0; k < packed; k++) settled['h' + i + '_' + k] = 0
 }
 
-const extraKeys = Object.keys(settled).filter(
-  key => !/^(v|len|more|g|h)\d+/.test(key) && !silentKeys.includes(key),
-)
-/** Whether a patch asks for nothing that 1.28 did not have. It then keeps every
- * sample of its sound. A fader's loop counts only while it plays. */
-const isOlder = (p: Patch) =>
-  extraKeys.every(key => p[key] === settled[key]) &&
-  labels.every((_, i) =>
-    i < 32 ? !isLongLoop(p, i) : !motionLength(p, i) && p['v' + i] === settled['v' + i],
-  )
-
 // Each row follows one bank of eight strips. The two routing rows use strand order.
 // Motion rows begin with their period in sixteenths, followed by sixteen points.
 // The fifth row is Mix. A curve of steps holds each of its points for a quarter
@@ -1902,7 +1887,6 @@ function abyssalProgram(
 ) {
   const patch: Patch = {
     ...settled,
-    [soundRun.key]: 3,
     blend: 0,
     tapeRoute: 0,
     chordRoute: 0,
@@ -4488,11 +4472,12 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
 }
 
 function parameters() {
-  const initial = { ...abyssalPrograms[0]!.patch, ...settled }
+  // Drowned Organ, a recorded bank against a tuned one. Of the four ways to fill
+  // the two banks of this program it has the most partials, 286 against 219 for
+  // recordings only and 191 for oscillators only, and it reaches as wide as any.
+  const initial = abyssalPrograms[12]!.patch
   const dials: Dial[] = []
   const add = (key: string, label: string, min: number, max: number, choices?: string[]) => {
-    // A song from before a dial existed opens without it, at the value here.
-    const added = key in settled ? { added: true } : {}
     dials.push({
       key,
       label,
@@ -4500,7 +4485,6 @@ function parameters() {
       max,
       step: 1,
       value: initial[key]!,
-      ...added,
       ...(choices ? { choices } : {}),
     })
   }
@@ -4520,7 +4504,7 @@ function parameters() {
   add('echo', 'Echo length', 0, 8, echoTimes)
   add('returnGain', 'Echo feedback', 0, 88)
   add('lane', 'Selected fader', 0, laneCount - 1, labels)
-  dials.push({ ...soundRun, added: true })
+  dials.push({ ...soundRun, value: initial[soundRun.key]! })
   for (const [bank, name] of [
     ['A', 'bank A'],
     ['B', 'bank B'],
@@ -4576,10 +4560,6 @@ export const device: Device = {
   surface: '#14252f',
   help: 'Start playback for a continuous texture, or choose Keys to follow the channel. Select a fader to draw or record its motion.',
   dials: parameters(),
-  // A recorded bank against a tuned one. Of the four ways to fill the two banks
-  // of this program it has the most partials, 286 against 219 for recordings
-  // only and 191 for oscillators only, and it reaches as wide as any.
-  start: abyssalPrograms[12]!.patch,
   presets: abyssalPrograms,
   panelOnly: true,
   viewKey: 'lane',

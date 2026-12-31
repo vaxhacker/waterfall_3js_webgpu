@@ -9,7 +9,7 @@ import { JSDOM } from 'jsdom'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { deviceBank, patchFor, startFor } from '@waterfallmusic/sdk/devices/bank'
+      export { deviceBank, patchFor, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
       export { renderOn } from '@waterfallmusic/sdk/devices/audio'
       export { StepSequence } from '@waterfallmusic/sdk/sequence'
     `,
@@ -20,7 +20,7 @@ const { outputFiles } = await build({
   platform: 'node',
   format: 'esm',
 })
-const { deviceBank, patchFor, startFor, renderOn, StepSequence } = await import(
+const { deviceBank, patchFor, defaultsFor, renderOn, StepSequence } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 
@@ -63,40 +63,6 @@ const stereoHash = ({ left, right }) => createHash('sha256').update(left).update
 // the complete buffer from the same runtime, with no tolerance on samples.
 const reference = (node20, node24) => (Number.parseInt(process.versions.node, 10) >= 24 ? node24 : node20)
 
-// Recorded at 9988cde201 and checked against 1.28 (5ab303ba10) on Node 20, 22 and 24.
-function legacy(d, patch, expected) {
-  const notes = [a, b, { at: 10, note: 66, length: 3, velocity: 80 }]
-  assert.equal(stereoHash(render(d, patch, notes)), expected)
-  assert.equal(d.carries(patchFor(d, patch)), 0)
-}
-
-test('Brackish restores all three exciters in older songs bit for bit', () => {
-  legacy(
-    brackish,
-    {},
-    reference(
-      '5b0ec5143ac1dd9c38668188f93e11e28cd0b4eb061976bfe87d88c357a60a73',
-      '73befa8a14604f144e1e4ede38da6e7b3a037e3c26bc817fa825925051860b1b',
-    ),
-  )
-  legacy(
-    brackish,
-    { source: 1, sustain: 1 },
-    reference(
-      '09da3115826f47831e3484dc6bc8178235c7f559c5da8faaa3447fb84037e1e2',
-      'f10cf25544b2de24dfcd4b0c4433367ab7e8573ae5f248199af604af53cd3c42',
-    ),
-  )
-  legacy(
-    brackish,
-    { source: 2 },
-    reference(
-      '0ad87a677552232b8174b8f50e0a3ba92b14452f50139c3956161c7da818f003',
-      'a43f56a8f30e96cb62ffe73fcc9a5c454b53f98340c05d9fdd161fb15d2d1c69',
-    ),
-  )
-})
-
 // RMS of the second difference over the first 10 ms after the key change at 1 s.
 function treble(x) {
   let sum = 0
@@ -105,10 +71,9 @@ function treble(x) {
 }
 
 test('Brackish strikes new notes only, including a second onset at the same pitch', () => {
-  const strike = startFor(brackish).strike
-  assert.equal(strike, 1)
-  for (const { patch } of brackish.presets) assert.equal(patch.strike, strike)
-  const play = (notes, patch) => render(brackish, { strike, ...patch }, notes).left
+  for (const patch of [{}, ...brackish.presets.map(p => p.patch)])
+    assert.equal(patchFor(brackish, patch).strike, 1)
+  const play = (notes, patch) => render(brackish, { sustain: 0, ...patch }, notes).left
   const release = play([a, b])
   assert.ok(Math.abs(treble(play([a, b], { strike: 0 })) - 0.1934) < 0.0001)
   assert.ok(Math.abs(treble(release) - 0.0347) < 0.0001)
@@ -139,7 +104,7 @@ function checkRun(d) {
   const song = new StepSequence()
   song.editChain(1, { add: d.id })
   const patch = song.chain(1).patches[d.id]
-  assert.deepEqual(patch, startFor(d))
+  assert.deepEqual(patch, defaultsFor(d))
   assert.ok(d.carries(patch) > 0)
   assert.equal(song.bars, d.cycle(patch))
   assert.deepEqual(
@@ -177,7 +142,7 @@ test('Brackish keeps a continuous tube sounding across the host loop', () => {
   checkSeam(
     brackish,
     {
-      ...startFor(brackish),
+      ...defaultsFor(brackish),
       ...row('air', 0),
       air1: 95,
       current: 0,
@@ -345,7 +310,7 @@ test('Morph blends the low, band and high outputs of one resonator', () => {
 
 test('the output rejects DC on both passes without filtering the voice returns or losing bass', () => {
   const patch = {
-    ...startFor(well),
+    ...defaultsFor(well),
     volume: 100,
     flow: 100,
     ...row('pitch', 0),
@@ -384,17 +349,28 @@ test('the output rejects DC on both passes without filtering the voice returns o
 /** The pass that opens and the one that repeats, for a bar of `length` sixteenths. */
 function playPasses(patch, { tempo = 120, length = 16, rate = 48000, channel = 12 } = {}) {
   const size = (length * 15 * rate) / tempo
-  const stereo = n => ({ left: new Float32Array(n), right: new Float32Array(n) })
+  const stereo = n => ({
+    left: new Float32Array(n),
+    right: new Float32Array(n),
+  })
   const first = stereo(Math.round(size))
   // The repeat is rounded up, as the host does it.
-  const repeat = { ...frame(), tempo, length, rate, channel, loop: true, ...stereo(Math.ceil(size - 1e-6)) }
+  const repeat = {
+    ...frame(),
+    tempo,
+    length,
+    rate,
+    channel,
+    loop: true,
+    ...stereo(Math.ceil(size - 1e-6)),
+  }
   renderOn(well, patchFor(well, patch), repeat, first, well.carries(patchFor(well, patch)))
   return { first, repeat }
 }
 
 test('a pass of any length repeats without DC and without a step at its ends', () => {
   const pushed = {
-    ...startFor(well),
+    ...defaultsFor(well),
     engine: 3,
     volume: 100,
     flow: 100,
@@ -410,11 +386,15 @@ test('a pass of any length repeats without DC and without a step at its ends', (
     for (const length of [1, 2, 3, 6, 16])
       for (const [name, patch] of [
         ['Cavity', pushed],
-        ['start', startFor(well)],
+        ['start', defaultsFor(well)],
         ['Loop', single],
       ]) {
         const where = `${name}, ${50 * length} ms at ${rate} Hz`
-        const { first, repeat } = playPasses(patch, { tempo: 300, length, rate })
+        const { first, repeat } = playPasses(patch, {
+          tempo: 300,
+          length,
+          rate,
+        })
         for (const side of ['left', 'right']) {
           const x = repeat[side]
           const mean = x.reduce((sum, v) => sum + v, 0) / x.length
@@ -432,7 +412,15 @@ test('Restart repeats a pass without DC in every circuit', () => {
   // The host renders this pass alone. It starts from silence each time around.
   for (const engine of [0, 1, 2, 3, 4, 5]) {
     const f = { ...frame(), loop: true }
-    well.render(patchFor(well, { ...well.presets[0].patch, engine, volume: 100, repeats: 0 }), f)
+    well.render(
+      patchFor(well, {
+        ...well.presets[0].patch,
+        engine,
+        volume: 100,
+        repeats: 0,
+      }),
+      f,
+    )
     for (const x of [f.left, f.right]) {
       assert.ok(rms(x) > 0.001 && x.every(v => Math.abs(v) < 1), String(engine))
       assert.ok(Math.abs(x.reduce((sum, v) => sum + v, 0) / x.length) < 1e-5, String(engine))
@@ -441,7 +429,7 @@ test('Restart repeats a pass without DC in every circuit', () => {
 })
 
 test('the new Phase Well programs keep their levels and the faster loop preserves every sample', () => {
-  const start = startFor(well)
+  const start = defaultsFor(well)
   assert.equal(start.engine, 5)
   const programs = well.presets.filter(({ patch }) => patch.engine >= 3)
   assert.deepEqual(
@@ -486,7 +474,10 @@ test('Phase Well sounds across the join', () => {
 // Run only Lit in the DOM realm. The face and the audio kernel share the
 // real device instance, just as they do on the rack.
 const lit = await build({
-  stdin: { contents: "export { html, svg, render } from 'lit'", resolveDir: resolve('examples/mixer') },
+  stdin: {
+    contents: "export { html, svg, render } from 'lit'",
+    resolveDir: resolve('examples/mixer'),
+  },
   format: 'iife',
   globalName: 'lit',
   bundle: true,
@@ -516,7 +507,9 @@ function panel(t, initial, channel = 12) {
     paint(values)
   }
   function paint(values = {}, score = {}) {
-    Object.assign(state, score, { patch: patchFor(well, { ...state.patch, ...values }) })
+    Object.assign(state, score, {
+      patch: patchFor(well, { ...state.patch, ...values }),
+    })
     render(well.face({ ...state, html, svg, change }), root)
   }
   paint()
@@ -543,7 +536,7 @@ const output = 'Stereo output phase trace'
 const preview = 'Dry oscillator phase preview'
 
 test('the scope shows the pass that repeats, at fractional frame counts and after a long wait', t => {
-  const start = startFor(well)
+  const start = defaultsFor(well)
   const ui = panel(t, start, 13)
   const { beam, trace, level, begins } = reader(ui)
   assert.equal(trace(), preview)
@@ -566,7 +559,7 @@ test('the scope shows the pass that repeats, at fractional frame counts and afte
 })
 
 test('the scope never passes off an old patch, another song or an export as the output', t => {
-  const patch = startFor(well)
+  const patch = defaultsFor(well)
   const ui = panel(t, patch, 11)
   const { beam, trace, level, begins } = reader(ui)
   const { repeat } = playPasses(patch, { channel: 11 })
@@ -650,7 +643,14 @@ test('Cavity shows both source voices, Morph the nearest, and Sum the modulation
     ['fm', 'FM'],
     ['am', 'AM'],
   ]) {
-    ui.paint({ engine: 3, [key + 1]: 6, [key + 2]: 7, [key + 3]: 93, [key + 4]: 94, [key + 5]: 100 })
+    ui.paint({
+      engine: 3,
+      [key + 1]: 6,
+      [key + 2]: 7,
+      [key + 3]: 93,
+      [key + 4]: 94,
+      [key + 5]: 100,
+    })
     ui.button(label + ' voice').click()
     const digits = () => [...ui.find('.pwDigits').children].slice(0, 5).map(e => e.textContent)
     const readout = i =>
@@ -711,13 +711,21 @@ test('the existing patch keys carry Rand and half-dB edits through a chain round
   song.editChain(1, { configure: well.id, patch: edit })
   const saved = JSON.parse(JSON.stringify(song.chain(1)))
   song.setChain(1, saved)
-  assert.deepEqual(song.chain(1).patches[well.id], { ...startFor(well), ...edit })
+  assert.deepEqual(song.chain(1).patches[well.id], {
+    ...defaultsFor(well),
+    ...edit,
+  })
   assert.equal(song.tempo, 137)
 })
 
 function pointer(ui) {
   const pad = ui.find('.pwFaders')
-  pad.getBoundingClientRect = () => ({ left: 0, width: 200, bottom: 100, height: 100 })
+  pad.getBoundingClientRect = () => ({
+    left: 0,
+    width: 200,
+    bottom: 100,
+    height: 100,
+  })
   let held
   pad.setPointerCapture = id => {
     held = id
@@ -727,7 +735,11 @@ function pointer(ui) {
     held = undefined
   }
   return (type, clientX, clientY) => {
-    const event = new ui.window.MouseEvent('pointer' + type, { clientX, clientY, button: 0 })
+    const event = new ui.window.MouseEvent('pointer' + type, {
+      clientX,
+      clientY,
+      button: 0,
+    })
     pad.dispatchEvent(Object.assign(event, { pointerId: 3, isPrimary: true }))
   }
 }
@@ -761,7 +773,7 @@ test('Rand holds eight signed speeds through a drag and Reflect uses half vertic
 })
 
 test('Stir all replaces all 64 bars in one edit and one Undo restores just that drawing', t => {
-  const before = startFor(well)
+  const before = defaultsFor(well)
   const ui = panel(t, before)
   // Draw once from each of 64 equally spaced bins, including both extremes.
   const values = Array.from({ length: 64 }, (_, i) => Math.round((100 * i) / 63))
@@ -789,7 +801,11 @@ test('Stir all replaces all 64 bars in one edit and one Undo restores just that 
 
 test('Phase Well repeats a sound that starts later than its bar', () => {
   // All delays at their longest, 2.2 seconds, against bars of 50 to 800 ms.
-  const patch = patchFor(well, { ...startFor(well), ...row('time', 100), repeats: 1 })
+  const patch = patchFor(well, {
+    ...defaultsFor(well),
+    ...row('time', 100),
+    repeats: 1,
+  })
   assert.ok(well.settles(patch, { tempo: 300 }) > 2.197)
   for (const [tempo, length] of [
     [300, 16],

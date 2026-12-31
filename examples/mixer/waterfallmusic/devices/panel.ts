@@ -7,7 +7,7 @@ import { guitarDevices } from '@waterfallmusic/sdk/guitar/devices'
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { rangeInput } from '@waterfallsim/sdk/controls'
-import { patchFor, deviceView, startFor } from '@waterfallmusic/sdk/devices/bank'
+import { patchFor, deviceView, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
 import type { Device, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { openValue } from '@waterfallmusic/sdk/devices/types'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
@@ -152,7 +152,7 @@ function drawPanel(
           i => change(programs[i]!),
         )}
       </label>
-      <button type="button" @click=${() => change(startFor(d))}>Reset</button>
+      <button type="button" @click=${() => change(defaultsFor(d))}>Reset</button>
     </div>`
     }
     ${

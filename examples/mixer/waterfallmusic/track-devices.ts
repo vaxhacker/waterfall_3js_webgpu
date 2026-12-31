@@ -20,7 +20,7 @@ import {
 import { deviceStories } from '@waterfallmusic/sdk/device-stories'
 import { inOrder, tagged } from '@waterfallmusic/sdk/device-tags'
 import { constellationOn, detachConstellation, detachStudio, detachPlaced } from '@waterfallmusic/sdk/detach'
-import { defaultsFor, deviceBank, patchFor, startFor } from '@waterfallmusic/sdk/devices/bank'
+import { defaultsFor, deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'
 import { generators } from '@waterfallmusic/sdk/generators/bank'
 import { guitarPower } from '@waterfallmusic/sdk/guitar/devices'
 import {
@@ -473,7 +473,7 @@ function chainSettings({ sequence }: MusicProject, channel: number, id: string):
     entry,
     () => sequence.chain(channel).patches?.[id] ?? defaultsFor(device),
     patch => sequence.editChain(channel, { configure: id, patch }),
-    () => startFor(device),
+    () => defaultsFor(device),
     // A guitar program leaves out the mix and the stereo routing, so they stay as they are.
     () =>
       device.presets.map(({ name, patch }) => ({

@@ -114,7 +114,7 @@ export async function measureDevices(rate) {
   const { api } = await bundle(`
     import { instrumentIds, instruments, type InstrumentId } from '@waterfallsim/studio/ui/instrument-catalog'
     import { mixerBuses } from '@waterfallsim/studio/scene/mixer'
-    export { deviceBank, defaultsFor, patchFor, processDevice, startFor } from '@waterfallmusic/sdk/devices/bank'
+    export { deviceBank, defaultsFor, patchFor, processDevice } from '@waterfallmusic/sdk/devices/bank'
     export { recording } from '@waterfallmusic/sdk/devices/tape'
     export { devices, defaultsFor as rackDefaults } from '@waterfallmusic/sdk/constellation/bank'
     export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
@@ -134,7 +134,7 @@ export async function measureDevices(rate) {
   const measure = measureChain(api, rate)
   for (const d of api.deviceBank.values())
     // As somebody adds it.
-    add('chain:' + d.id, measure(d, api.startFor(d)), d.presets.map(({ name, patch }) => ({ name, facts: measure(d, api.patchFor(d, patch)) })))
+    add('chain:' + d.id, measure(d, api.defaultsFor(d)), d.presets.map(({ name, patch }) => ({ name, facts: measure(d, api.patchFor(d, patch)) })))
   for (const [id, g] of Object.entries(api.generators)) {
     const initial = api.generatorDefaults(g)
     add('generator:' + id, measureGenerator(g, initial), g.presets.map(({ name, patch }) => ({ name, facts: measureGenerator(g, { ...initial, ...patch }) })))

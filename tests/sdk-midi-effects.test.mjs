@@ -13,7 +13,7 @@ const result = await build({
   bundle: true, write: false, platform: 'node', format: 'esm',
 })
 const {
-  StepSequence, deviceBank, inputNotes, noteLimit, processDevice, defaultsFor, patchFor, startFor, applyMidiEffects, curveVelocity, defaultMidiEffects, editMidiEffects,
+  StepSequence, deviceBank, inputNotes, noteLimit, processDevice, defaultsFor, patchFor, applyMidiEffects, curveVelocity, defaultMidiEffects, editMidiEffects,
 } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
 
 const hit = Object.freeze({ note: 60, velocity: 64, start: 0.125, end: 0.25 })
@@ -107,19 +107,18 @@ test('an instrument that can play by itself does so when it is added', () => {
     const sequence = new StepSequence()
     sequence.editChain(1, { add: d.id })
     const added = sequence.chain(1).patches[d.id]
-    assert.deepEqual(added, startFor(d), d.id)
+    assert.deepEqual(added, defaultsFor(d), d.id)
     assert.ok(d.continuous(added), d.id)
     assert.deepEqual(added, patchFor(d, d.presets[0].patch), d.id + ' starts on its first program')
     assert.ok(peak(d, added).peak > 0.01, d.id + ' sounds without notes')
   }
   // Keys steer the pitch of a drone and do not restart it.
   const cirrus = deviceBank.get('cirrusbay')
-  const alone = peak(cirrus, startFor(cirrus)).left
-  const steered = peak(cirrus, startFor(cirrus), [{ at: 8, length: 2, note: 72, velocity: 100 }]).left
+  const alone = peak(cirrus, defaultsFor(cirrus)).left
+  const steered = peak(cirrus, defaultsFor(cirrus), [{ at: 8, length: 2, note: 72, velocity: 100 }]).left
   assert.deepEqual(steered.slice(0, 11000), alone.slice(0, 11000))
   assert.notDeepEqual(steered.slice(13000), alone.slice(13000))
   assert.ok(steered.slice(20000).some(v => Math.abs(v) > 0.01))
-  for (const d of deviceBank.values()) if (!d.start) assert.deepEqual(startFor(d), defaultsFor(d), d.id)
 })
 
 test('invalid edits fail atomically, including patches sent while bypassed', () => {
@@ -309,7 +308,7 @@ test('every device plays through the last bar of a sixteen-bar cycle',()=>{
       else {
         // Only the input to bar one differs. Check it and the rest
         // of the first run as well as each subsequent run.
-        const run=d.cycle?.(startFor(d))??1
+        const run=d.cycle?.(defaultsFor(d))??1
         assert.ok(bars.every(n=>n>0),id+' '+bars)
         for(let i=1;i+run<bars.length;i++)assert.equal(bars[i],bars[i+run],id+' bar '+(i+1))
       }

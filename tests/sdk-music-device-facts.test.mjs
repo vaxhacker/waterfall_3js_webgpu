@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { bundle, measureDevices, peak } from './music-device-facts.mjs'
 
-const { rows, api: { deviceBank, defaultsFor, startFor } } = await measureDevices()
+const { rows, api: { deviceBank, defaultsFor } } = await measureDevices()
 const saved = Object.getOwnPropertyDescriptor(globalThis, 'AudioBuffer')
 globalThis.AudioBuffer = class {
   constructor({ length, numberOfChannels, sampleRate }) {
@@ -38,7 +38,7 @@ test('a device says in its own patch when it plays without notes', () => {
   // trackSignal() trusts this flag for settings that are no factory preset.
   for (const d of deviceBank.values()) {
     if (!d.render || d.kind !== 'instrument') continue
-    const all = [['', startFor(d)], ...d.presets.map(p => [p.name, { ...defaultsFor(d), ...p.patch }])]
+    const all = [['', defaultsFor(d)], ...d.presets.map(p => [p.name, { ...defaultsFor(d), ...p.patch }])]
     for (const [name, patch] of all) {
       const key = 'chain:' + d.id
       const known = facts.factsOf(key, name ? { name, bank: 'Factory' } : undefined)

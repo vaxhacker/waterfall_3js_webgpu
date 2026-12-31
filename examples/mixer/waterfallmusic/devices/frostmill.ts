@@ -1,6 +1,5 @@
 import { soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 import {
-  added,
   between,
   fitGrain,
   passFrames,
@@ -36,15 +35,18 @@ const menu = (key: string, label: string, value: number, ...choices: string[]): 
   choices,
 })
 
+// Position in %, grain in ms, dwell in steps, shift in semitones, level,
+// feedback and window in %. The positions are 3, 8, 6, 12, 4, 16, 24 and 10
+// sixteenths ago in a History of 32, so the delays stay on the beat.
 const regions = [
-  [8, 64, 2, 0, 88, 8],
-  [65, 132, 3, 7, 72, 16],
-  [35, 42, 1, -12, 93, 6],
-  [87, 88, 2, 0, 80, 14],
-  [20, 100, 1, -5, 82, 22],
-  [54, 34, 1, 12, 60, 10],
-  [74, 158, 3, 0, 84, 0],
-  [44, 112, 1, 5, 68, 20],
+  [9, 64, 2, 0, 88, 8, 70],
+  [25, 132, 3, 7, 72, 16, 60],
+  [19, 42, 1, -12, 93, 6, 50],
+  [38, 88, 2, 0, 80, 14, 80],
+  [13, 100, 1, -5, 82, 22, 60],
+  [50, 34, 1, 12, 60, 10, 50],
+  [75, 158, 3, 0, 84, 0, 90],
+  [31, 112, 1, 5, 68, 20, 70],
 ]
 function scene(p: Patch, index: number) {
   const letter = letters[index]!
@@ -430,22 +432,23 @@ const dials: Dial[] = [
   dial('capture', 'Freeze after', 25, 1, 100, '%'),
   // Share takes a position as a share of what is recorded so far, 0 the oldest.
   // Delay takes it as a time ago, 0 the newest and 100 % the whole History.
-  added(menu('read', 'Read', 0, 'Share', 'Delay')),
-  dial('memory', 'History', 8, 1, 64, 'steps'),
+  menu('read', 'Read', 1, 'Share', 'Delay'),
+  dial('memory', 'History', 32, 1, 64, 'steps'),
   // Beat rounds the time ago to whole sixteenths.
-  added(menu('snap', 'Delay snap', 0, 'Off', 'Beat')),
+  menu('snap', 'Delay snap', 1, 'Off', 'Beat'),
   // For Delay. The read point stands still for up to four seconds.
-  { ...added(dial('steady', 'Stand still', 0, 0, 100, '%')), advanced: true },
+  { ...dial('steady', 'Stand still', 0, 0, 100, '%'), advanced: true },
   dial('count', 'Regions', 4, 1, 8),
   { ...menu('hold', 'Read region', 0, 'Cycle', ...letters, 'Morph'), advanced: true },
   // The place of Morph. 2.5 is halfway between B and C.
-  { ...added(dial('morph', 'Morph', 1, 1, 8, '', 0.1)), advanced: true },
+  { ...dial('morph', 'Morph', 1, 1, 8, '', 0.1), advanced: true },
   // Separate glides the level alone. Travel glides the number of the region,
   // and every value with it.
-  added(menu('travel', 'Region glide', 0, 'Separate', 'Travel')),
+  menu('travel', 'Region glide', 1, 'Separate', 'Travel'),
   dial('density', 'Overlap', 4, 1, 8, 'grains'),
-  dial('scatter', 'Scatter', 5, 0, 50, '%'),
-  dial('sweep', 'Scan ramp', 4, 0, 50, '%'),
+  // Both would blur delays that stay on the beat.
+  dial('scatter', 'Scatter', 0, 0, 50, '%'),
+  dial('sweep', 'Scan ramp', 0, 0, 50, '%'),
   dial('transpose', 'Transpose', 0, -24, 24, 'st'),
   dial('waver', 'Pitch spread', 1, 0, 12, 'st'),
   dial('width', 'Pan spread', 32, 0, 100, '%'),
@@ -465,10 +468,10 @@ const dials: Dial[] = [
   dial('split', 'Band split', 1200, 100, 8000, 'Hz', 50),
   dial('focus', 'Split resonance', 18, 0, 100, '%'),
   dial('orbit', 'Split motion', 16, 0, 100, '%'),
-  added(dial('orbitTime', 'Motion cycle', 8, 0.5, 64, 'steps', 0.5)),
-  added(dial('swell', 'Resonance motion', 0, 0, 50, '%')),
-  added(dial('swellTime', 'Resonance cycle', 32, 0.5, 64, 'steps', 0.5)),
-  soundRun,
+  dial('orbitTime', 'Motion cycle', 8, 0.5, 64, 'steps', 0.5),
+  dial('swell', 'Resonance motion', 20, 0, 50, '%'),
+  dial('swellTime', 'Resonance cycle', 32, 0.5, 64, 'steps', 0.5),
+  { ...soundRun, value: 2 },
   menu('pedal', 'CC 64 freeze', 0, 'Off', 'On'),
   menu('keys', 'Key latch', 0, 'Off', 'Select region', 'Transpose', 'Freeze'),
   dial('keyBase', 'Key origin', 48, 0, 115, 'MIDI'),
@@ -482,13 +485,14 @@ const dials: Dial[] = [
       dial('gain' + name, name + ' level', r[4]!, 0, 100, '%'),
       dial('recycle' + name, name + ' feedback', r[5]!, 0, 100, '%'),
       // For Delay. The grain lasts this share of a quarter of the delay.
-      added(dial('window' + name, name + ' window', 40, 2, 100, '%')),
+      dial('window' + name, name + ' window', r[6]!, 2, 100, '%'),
       // The spacing as a share of the grain. It scatters the length and the
-      // spacing by as much again. 0 is the even spacing of Overlap.
-      added(dial('smear' + name, name + ' smear', 0, 0, 100, '%')),
+      // spacing by as much again. 20 % overlaps five grains, and 0 is the even
+      // spacing of Overlap.
+      dial('smear' + name, name + ' smear', 20, 0, 100, '%'),
       // For Travel: how slowly the cloud moves to this region, and its shift.
-      added(dial('drift' + name, name + ' glide', 0, 0, 100, '%')),
-      added(dial('bend' + name, name + ' shift glide', 0, 0, 100, '%')),
+      dial('drift' + name, name + ' glide', 50, 0, 100, '%'),
+      dial('bend' + name, name + ' shift glide', 0, 0, 100, '%'),
     ].map(field => ({ ...field, advanced: true }))
   }),
 ]
@@ -522,35 +526,10 @@ for (const k of letters) {
 /** One setting in all eight regions, or in as many as there are values. */
 const across = (key: string, ...values: number[]): Patch =>
   Object.fromEntries(Array.from(letters, (letter, i) => [key + letter, values[i] ?? values.at(-1)!]))
-// What the original does and older songs do not. Glide 44 % is 32 ms, close to
-// the Level glide. Smear 20 % overlaps five grains.
-const today: Patch = {
-  read: 1,
-  snap: 1,
-  steady: 0,
-  morph: 1,
-  orbitTime: 8,
-  swellTime: 32,
+/** Another set of places and windows, which three of the presets start from. */
+const scattered: Patch = {
+  ...across('position', 8, 65, 35, 87, 20, 54, 74, 44),
   ...across('window', 40),
-  ...across('bend', 0),
-  travel: 1,
-  swell: 20,
-  [soundRun.key]: 2,
-  ...across('smear', 20),
-  ...across('drift', 44),
-}
-// A new device. The delays are 3, 8, 6, 12, 4, 16, 24 and 10 sixteenths and stay
-// on the beat. Scatter and Scan ramp would blur that.
-const start: Patch = {
-  ...today,
-  read: 1,
-  snap: 1,
-  memory: 32,
-  scatter: 0,
-  sweep: 0,
-  ...across('position', 9, 25, 19, 38, 13, 50, 75, 31),
-  ...across('window', 70, 60, 50, 80, 60, 50, 90, 70),
-  ...across('drift', 50),
 }
 
 export const device: Device = {
@@ -563,13 +542,16 @@ export const device: Device = {
   dials,
   render,
   presets: [
-    { name: 'Blue moraine', patch: start },
+    { name: 'Blue moraine', patch: {} },
     {
       name: 'Copper sleet',
       patch: {
-        ...today,
+        ...scattered,
+        // 32 ms, close to the Level glide.
+        ...across('drift', 44),
         freeze: 0,
         read: 1,
+        memory: 8,
         snap: 0,
         positionA: 92,
         positionB: 35,
@@ -595,7 +577,7 @@ export const device: Device = {
     {
       name: 'Night shelf',
       patch: {
-        ...today,
+        ...scattered,
         ...across('smear', 25),
         gainA: 100,
         gainB: 86,
@@ -616,6 +598,7 @@ export const device: Device = {
         count: 2,
         waver: 0,
         scatter: 3,
+        sweep: 4,
         highCut: 2400,
         echo: 19,
         glide: 156,
@@ -625,7 +608,7 @@ export const device: Device = {
     {
       name: 'Hushed crossing',
       patch: {
-        ...today,
+        ...scattered,
         read: 0,
         snap: 0,
         ...across('drift', 56),
@@ -645,7 +628,6 @@ export const device: Device = {
       },
     },
   ],
-  start,
   cycle: soundBars,
   settles,
   // The same input runs through both passes, so only the grains and the echoes

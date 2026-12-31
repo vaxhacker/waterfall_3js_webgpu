@@ -12,7 +12,7 @@ import {
   panelSettings,
 } from '@waterfallmusic/sdk/constellation/faces/host'
 import { deviceStrips } from '@waterfallmusic/sdk/channel-title'
-import { deviceBank, startFor } from '@waterfallmusic/sdk/devices/bank'
+import { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
 import { rackPanel } from '@waterfallmusic/sdk/devices/panel'
 import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
 import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
@@ -274,6 +274,6 @@ export function previewDevice(
   if (!d) return nothing
   const score = { notes: [], controls: [], channel, length, tempo }
   // A device that is on the track shows its own settings, any other one its first.
-  const patch = sequence.chain(channel).patches?.[id] ?? startFor(d)
+  const patch = sequence.chain(channel).patches?.[id] ?? defaultsFor(d)
   return html`<style>${rackStyles}</style><div style=${scenes}>${rackPanel(d, score, patch, still, { titled: d.id === 'legowelt' })}</div>`
 }
