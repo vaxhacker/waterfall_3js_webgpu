@@ -259,11 +259,12 @@ Choose **Add device → Audio effects** on an audio strip, a return, Main or a M
 
 | Folder            | Devices                                                                                                            |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Filter            | Ice Sieve Fizz, Shoal Patrol, Millwheel Meltdown                                                                   |
+| Dynamics          | Ice Sieve Fizz                                                                                                     |
+| Filter            | Shoal Patrol, Millwheel Meltdown                                                                                   |
 | Distortion        | Bent Reed Saloon                                                                                                   |
 | Modulation        | Ferry-Go-Round, Chop House Special                                                                                 |
-| Delay             | Opal Falls Arcade, Bloomtap, Spillway Drive-In, Prismist                                                           |
-| Reverb            | Cavern Clubhouse, High Mist Inn                                                                                    |
+| Delay             | Opal Falls Arcade, Bloomtap, Spillway Drive-In, Prismist, Cavern Clubhouse                                         |
+| Reverb            | High Mist Inn                                                                                                      |
 | Grains and slices | Frosthold, Wild Rice Cooker, Spray Glass Disco, Mangrove Jamboree, Otter Space, Sluice, Three Weirs Circus, Riffle |
 
 Bent Reed Saloon takes 16 sample frames for 2× processing. Ice Sieve Fizz and Prismist each take one FFT window, initially 1024 frames. The mixer compensates these delays even on bypass. Echo times, grain positions and reverb onset stay part of the sound.
@@ -286,7 +287,7 @@ Use **Link** to turn paired knobs together. Switch a stage to **M/S** for separa
 
 ### DRUMWELT
 
-Choose **Instruments → Drums → DRUMWELT** on a MIDI track. Pick one of fourteen kits in the titlebar. Try **DX Basement** for a deep kick, **DX Bazaar** for hand drums and scratches, or **DX Furnace** for overdriven hits. The sixteen pads start on notes 36–51, from the bottom left. Lower and higher notes repeat them in banks of sixteen. Press a pad near the top for a harder strike. A press gives a dry preview. Play the track to hear its effects.
+Choose **Instruments → Drums and percussion → DRUMWELT** on a MIDI track. Pick one of fourteen kits in the titlebar. Try **DX Basement** for a deep kick, **DX Bazaar** for hand drums and scratches, or **DX Furnace** for overdriven hits. The sixteen pads start on notes 36–51, from the bottom left. Lower and higher notes repeat them in banks of sixteen. Press a pad near the top for a harder strike. A press gives a dry preview. Play the track to hear its effects.
 
 Set two pads to the same **Note** to layer them. Set them to the same **Choke** group to cut one off with the other, as the hats do. Drag the waveform edges to trim a hit. **Loop**, **Chop** and **Warp** work on the selected pad. The six Stretch styles use the same reader as One Wave. Save a User preset to keep the kit and all sixteen sets of edits together.
 
@@ -296,7 +297,7 @@ Every pad has its own recording, 224 in all, from [Legowelt’s sample packs](ht
 
 The Constellation instruments with a source or drum kit menu play the same kits, plus twelve held notes such as **FM piano**, **FM bell**, **Voice** and **FM bass**.
 
-Break Deck has sixteen recorded drum breaks. Set **Reels** to **Breaks** or pick a preset. Chop Marina, Loop Tavern and the other instruments with a source menu list them too, with twelve repeating sequences such as **Magic JD** and **Rowing Beat**.
+Break Deck has sixteen recorded drum breaks. Set **Reels** to **Breaks** or pick a preset. Chop Suey Marina, Loop Tavern and the other instruments with a source menu list them too, with twelve repeating sequences such as **Magic JD** and **Rowing Beat**.
 
 #### Recording credits
 
@@ -350,7 +351,7 @@ In **Moss Grid**, use **Births** to trigger only newly occupied cells. A stable 
 
 In Soundings, choose **Dry Circuit** for drums, **Glass Current** for struck tones or **Night Air** for sustained sounds. Start the transport. Each set supplies three voices without loading a file. Change a single lane with its source menu, or choose **Pads 1–3** to return to the rack sounds. Switching sources leaves the pattern and wash intact.
 
-Select a channel and add an installed device from the rack. Choose a program to replace its settings, or Reset to restore its starting values. Programs belong to that channel. Some panels let you draw a sequence or store a memory directly. Open **Advanced values** to inspect their encoded numbers.
+Select a channel and add an installed device from the rack. Choose a program to replace its settings, or Reset to restore its starting values. Programs belong to that channel. Some panels let you draw a sequence or store a memory directly.
 
 The channel score collects notes after track effects. MIDI processors see that score in rack order. Instruments receive the final score. Their audio joins any local receiver on the same channel. An audio processor acts on the sound accumulated above it. Put a sound source above an audio processor. While the pattern repeats, a ringing instrument carries the end of each pass into the next. The first pass after Play starts clean. A free-running sampler can follow the transport with no MIDI notes. Use Bypass or channel mute to silence it.
 
