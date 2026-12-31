@@ -4,7 +4,6 @@ import type { Attack, NoteGrid } from '@waterfallmusic/sdk/constellation/types'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import { stripReaches, type Bus } from '@waterfallsim/studio/scene/mixer'
-import { inMood } from '@waterfallsim/studio/scene/mood-design'
 
 type Source = Slot['source']
 type Reader = { node: GainNode; close(): void }
@@ -255,7 +254,7 @@ export function startRack(
     const length = score.length * score.bars
     const position =
       lap * length + (score.barNumber(elapsed) - 1) * score.length + score.generatorPosition(elapsed)
-    const root = inMood(song.live).audioRoot * (song.receiver.tuning / standardA)
+    const root = song.live.audioRoot * (song.receiver.tuning / standardA)
     const tick = 15 / score.tempo
     const swing = song.settings.audioSwing / 100
     const due = (step: number) => origin + (step + ((step % score.length) % 2) * swing) * tick

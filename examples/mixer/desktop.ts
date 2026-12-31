@@ -57,24 +57,24 @@ export class DuetDesktop extends LitElement {
       :host([data-music]) nav > button:is([data-id=wf33],[data-id=mixer]) { display:none; }
     }
     :host([data-music]) nav { max-width:calc(100% - 28px);z-index:3 }
-    :host([data-music]) desktop-window:not([floating]) {left:max(8px,(100% - var(--window-width))/2);--window-height:calc(100dvh - var(--music-top, 86px) - var(--input-status-height,0px) - 28px)}
+    :host([data-music]) desktop-window:not([floating]) {left:max(8px,(100% - var(--window-width))/2);--window-height:calc(100dvh - var(--music-top, 86px) - var(--dock-height,0px) - 28px)}
     :host([data-music]) desktop-window:not([sized],[floating]) {width:min(var(--desktop-width), 100% - 18px)}
-    :host([data-music]) desktop-window {max-height:calc(100dvh - var(--music-top,86px) - var(--input-status-height,0px) - 28px)}
+    :host([data-music]) desktop-window {max-height:calc(100dvh - var(--music-top,86px) - var(--dock-height,0px) - 28px)}
     /* A generator follows the clock without exposing the mixer behind it. */
     :host([data-music]) nav:has(~ [id^="desktop-generate-"][front]:not([folded])) ~ #desktop-midi {display:none}
     :host([data-embedded]) desktop-window {
       position:absolute;
-      --window-height:calc(100cqh - 64px - var(--input-status-height,0px) - 28px);
+      --window-height:calc(100cqh - 64px - var(--dock-height,0px) - 28px);
       max-width:calc(100% - 16px); max-height:var(--window-height);
     }
     :host([data-embedded]) desktop-window:not([floating]) {
-      --window-height:calc(100cqh - var(--music-top,86px) - var(--input-status-height,0px) - 28px);
+      --window-height:calc(100cqh - var(--music-top,86px) - var(--dock-height,0px) - 28px);
     }
     :host([data-embedded]) #desktop-history:not([floating]) {top:var(--music-top,86px)}
     /* Studio remembers an explicitly resized window across sessions. A
        saved full-page height still needs to fit in this desk's free space. */
     :host([data-embedded]) desktop-window[sized] {
-      --window-height:calc(100cqh - var(--music-top,86px) - var(--input-status-height,0px) - 28px) !important;
+      --window-height:calc(100cqh - var(--music-top,86px) - var(--dock-height,0px) - 28px) !important;
     }
     @container desk (width < 1680px) {
       nav button:is([data-id=octopus],[data-id=notes],[data-id=lfo],[data-id=bindings]) span {display:none}
@@ -203,8 +203,8 @@ export class DuetDesktop extends LitElement {
 
   constructor() {
     super()
-    this.addEventListener('input-status-height', e =>
-      this.style.setProperty('--input-status-height', (e as CustomEvent<number>).detail + 'px'),
+    this.addEventListener('dock-height', e =>
+      this.style.setProperty('--dock-height', (e as CustomEvent<number>).detail + 'px'),
     )
     // A desk that only uses its own sounds must not open a dropped file, or
     // let the browser leave the page to show it.

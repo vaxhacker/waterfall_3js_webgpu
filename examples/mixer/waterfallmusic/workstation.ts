@@ -56,8 +56,12 @@ import { audioStripRouting, audioStripActions } from '@waterfallmusic/sdk/audio-
 import glass from './music.svg' with { type: 'text' }
 import tile from './music-tile.svg' with { type: 'text' }
 
+// These rewrite a whole WaterfallSim scene. A desk with tracks has no place for them.
+const sceneOnly: readonly InstrumentId[] = ['puremoods', 'beatdevil']
 export const musicInstruments = instrumentIds.filter(
-  id => instruments[id].group === 'Sound' || ['lfo', 'octopus', 'sensor'].includes(id),
+  id =>
+    (instruments[id].group === 'Sound' || ['lfo', 'octopus', 'sensor'].includes(id)) &&
+    !sceneOnly.includes(id),
 )
 const image = (source: string) => 'data:image/svg+xml,' + encodeURIComponent(source)
 export const musicOrb = { glass: image(glass), tile: image(tile) }
@@ -159,7 +163,10 @@ export function createWorkstation(
     @open-mixer=${(e: CustomEvent<Field | null>) => openMixer(e.detail)}
     @open-extension=${(e: CustomEvent<string>) => launch(e.detail)}></instrument-menu>`
   shell.toolbar = () =>
-    html`<music-input-status .transport=${transport}></music-input-status>${mapping.render()}${appearance.tips()}`
+    html`<music-dock>
+      <music-input-status .transport=${transport}></music-input-status>
+      <music-toolbar .transport=${transport} .encode=${encode} .save=${save}></music-toolbar>
+    </music-dock>${mapping.render()}${appearance.tips()}`
   let scopeSettings: SpectraSettings | undefined
   const scopeView = (projection: boolean) => html`<spectra-scope .configuration=${scopeSettings}
     ?projection=${projection} class=${projection ? 'backdrop' : ''} ?inert=${projection}
@@ -202,9 +209,7 @@ export function createWorkstation(
       icon: 'sliders',
       width: 1530,
       view: () =>
-        html`<midi-channel-mixer @open-audio-strip=${(event: CustomEvent<Bus>) => openMixer(mixKey(event.detail, 'Dry'))} .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .output=${transport.midi}>
-          <music-toolbar slot="transport" .transport=${transport} .encode=${encode} .save=${save}></music-toolbar>
-        </midi-channel-mixer>`,
+        html`<midi-channel-mixer @open-audio-strip=${(event: CustomEvent<Bus>) => openMixer(mixKey(event.detail, 'Dry'))} .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .output=${transport.midi}></midi-channel-mixer>`,
     },
     {
       id: 'steps',
@@ -265,6 +270,7 @@ export function createWorkstation(
             () => {
               if (bus) project.removeAudioTrack(bus)
             },
+            { label: project.removedTrack, run: () => project.undoRemoveTrack() },
           )
         }} .channelNames=${project.audioNames}
         @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
@@ -310,9 +316,7 @@ export function createWorkstation(
       view: () => panel(id),
     })
   }
-  const controls = createMusicControllers(mixer, launch, sequence, project, desktop.apps, () =>
-    shell.isActive('midi'),
-  )
+  const controls = createMusicControllers(mixer, launch, sequence, project, desktop.apps)
   desktop.install(controllerApp(controls.devices, useDefault => choosePlayback(audio.context, useDefault)))
   commands.push(...musicCommands(project, transport, controls, mixer, desktop, launch))
   const automation = musicAutomation(script)

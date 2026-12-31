@@ -9,13 +9,16 @@ export type ChannelRename = { channel: number; name: string }
 export function trackControls(
   kind: 'audio' | 'MIDI', count: number, capacity: number, selected: string | undefined,
   add: () => void, remove: () => void,
+  undo?: { label: string | undefined; run: () => void },
 ) {
   return html`<button type="button" aria-label=${'Add ' + kind + ' track'} title=${'Add ' + kind + ' track'}
       ?disabled=${count >= capacity} @click=${add}>+</button>
     <span aria-live="polite" aria-label=${kind + ' tracks'}>${count}/${capacity}</span>
     <button type="button" aria-label=${'Remove ' + kind + ' track'}
       title=${selected ? 'Remove ' + selected : 'Select a ' + kind + ' track to remove'}
-      ?disabled=${!selected} @click=${remove}>−</button>`
+      ?disabled=${!selected} @click=${remove}>−</button>
+    ${undo?.label ? html`<button type="button" class="undo-remove" title=${'Bring back ' + undo.label + ' with its settings and connections'}
+      @click=${undo.run}>Undo remove ${undo.label}</button>` : null}`
 }
 
 /** Preserve the draft during meter and transport updates. Commit on blur or Enter. */

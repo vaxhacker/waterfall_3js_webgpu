@@ -21,6 +21,7 @@ import {
   type MusicTracks,
   readTrackLayout,
 } from '@waterfallmusic/sdk/project'
+import { withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
 import {
   type MidiChain,
   emptyMidiChain,
@@ -127,8 +128,10 @@ function readLegacyGates(inputs: SongData['inputs']) {
 }
 
 // The sequencer owns both clocks, including the tempos outside Studio's dial range.
-const patchKeys = settingNames.filter(key => key !== 'tempo' && key !== 'audioTempo')
-const allowed = new Set<string>(patchKeys)
+// A file from 1.28 or earlier may hold a scene effect this desk no longer has.
+// Read it, so that the song opens, and leave the effect out.
+const allowed = new Set<string>(settingNames.filter(key => key !== 'tempo' && key !== 'audioTempo'))
+const patchKeys = settingNames.filter(key => allowed.has(key) && !Object.hasOwn(withoutSceneEffects, key))
 
 function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object'

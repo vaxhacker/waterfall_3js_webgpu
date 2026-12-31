@@ -65,8 +65,7 @@ async function rebindChecks(page) {
 }
 
 export async function toolbarChecks(page) {
-  const mixer = page.locator('midi-channel-mixer')
-  const toolbar = mixer.locator('music-toolbar[slot=transport]')
+  const toolbar = page.locator('music-dock > music-toolbar')
   const input = page.locator('music-input-status')
   const openMixer = () => page.evaluate(() => window.waterfallMusic.desktop.open('midi'))
   const closeMixer = () => page.evaluate(() => window.waterfallMusic.desktop.close('midi'))
@@ -89,16 +88,20 @@ export async function toolbarChecks(page) {
   await panel.waitFor()
   assert.equal(await panel.locator('.ruler strong').textContent(),'Lanes off')
   await rebindChecks(page)
-  await closeMixer()
-  await toolbar.waitFor({state:'detached'})
-  assert.equal(await transport.count(),0)
-  assert.equal(await page.locator('music-toolbar').count(),0)
-  assert.equal(await steps.getByRole('button',{name:/^(Play|Pause|Stop)$/}).count(),0)
-  await page.keyboard.press('Space')
-  assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.describe().state),'stopped')
   await openMixer()
+  assert.equal(await page.locator('midi-channel-mixer music-toolbar').count(),0)
+  await closeMixer()
   await toolbar.waitFor()
   assert.equal(await transport.count(),1)
+  assert.equal(await page.locator('music-toolbar').count(),1)
+  assert.equal(await steps.getByRole('button',{name:/^(Play|Pause|Stop)$/}).count(),0)
+  // Shortcuts belong to the song, whichever window is in front.
+  await page.evaluate(()=>document.activeElement?.blur?.())
+  await page.keyboard.press('Space')
+  await page.waitForFunction(()=>window.waterfallMusic.transport.playing)
+  await page.keyboard.press('s')
+  await page.waitForFunction(()=>window.waterfallMusic.transport.describe().state==='stopped')
+  assert.equal(await value('Vol').count(),0,'Master in Audio Mixer owns the level')
   assert.equal(await value('Concert A').inputValue(),'440')
   await enter('Concert A',432.5)
   await enter('Root Hz',196)
@@ -128,12 +131,11 @@ export async function toolbarChecks(page) {
   const version = await page.evaluate(() => window.waterfallMusic.sequence.version)
   await button(toolbar,'Play mix').click()
   await page.waitForFunction(() => window.waterfallMusic.transport.playing)
+  await openMixer()
   await closeMixer()
-  await toolbar.waitFor({state:'detached'})
-  assert.equal(await transport.count(),0)
-  assert.equal(await page.locator('music-toolbar').count(),0)
-  await page.keyboard.press('s')
+  assert.equal(await transport.count(),1)
   assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.playing),true)
+  await button(toolbar,'Pause mix').waitFor()
   await panel.locator('.ruler strong').filter({hasText:'Lanes on'}).waitFor({state:'attached'})
   assert.equal(await panel.evaluate(view => view.running),true)
   await meter.locator('[data-head]').waitFor({state:'attached'})
@@ -149,9 +151,7 @@ export async function toolbarChecks(page) {
   const disconnect = button(input,'Disconnect sidechain')
   await disconnect.waitFor()
   assert.match(await input.locator('.source').innerText(),/Mixer output/)
-  assert.equal(await transport.count(),0)
-  assert.equal(await page.locator('music-toolbar').count(),0)
-  await openMixer()
+  assert.equal(await transport.count(),1)
   await button(toolbar,'Pause mix').click()
   await button(toolbar,'Play mix').waitFor()
   assert.equal(await panel.evaluate(view=>view.running),false)
@@ -182,13 +182,17 @@ export async function toolbarChecks(page) {
         const dimensions = await toolbar.evaluate(async element => {
           await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
           const box = element.getBoundingClientRect()
-          const mixer = element.closest('midi-channel-mixer').getBoundingClientRect()
+          const notice = element.getRootNode().querySelector('music-input-status').getBoundingClientRect()
+          const windows = [...element.getRootNode().querySelectorAll('desktop-window')]
+            .map(panel => panel.getBoundingClientRect()).filter(panel => panel.height)
           return {
-            horizontal: element.scrollWidth <= element.clientWidth + 1 && box.left >= mixer.left && box.right <= mixer.right && box.right <= innerWidth,
-            vertical: box.top >= mixer.top && box.bottom <= innerHeight && box.bottom <= mixer.bottom,
+            horizontal: element.scrollWidth <= element.clientWidth + 1 && box.left >= 0 && box.right <= innerWidth,
+            vertical: box.top >= 0 && box.bottom <= innerHeight,
+            notice: notice.height > 0 && notice.bottom <= box.top,
+            windows: windows.length > 0 && windows.every(panel => panel.bottom <= notice.top + 1),
           }
         })
-        assert.deepEqual(dimensions,{horizontal:true,vertical:true},'Transport inside MIDI Mixer at ' + width)
+        assert.deepEqual(dimensions,{horizontal:true,vertical:true,notice:true,windows:true},'Transport clear of every window at ' + width)
       }
       await enter('Concert A',440)
       assert.equal(await page.evaluate(()=>window.waterfallMusic.project.receiver.tuning),440)

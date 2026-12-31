@@ -306,24 +306,20 @@ export class MidiMonitor extends ClockPanel {
 }
 customElements.define('midi-note-monitor', MidiMonitor)
 
-/** Keep a capture visible and revocable even with MIDI Mixer and Input closed. */
-class MusicInputStatus extends ClockPanel {
-  static override styles = [
-    ...foundation,
-    css`
- :host{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);z-index:10}
- button{height:40px;padding-inline:10px;font:600 13px system-ui}
- .source{display:flex;align-items:center;background:#10262bf5;color:#ecfff9;justify-content:space-between;gap:8px;max-width:100%;width:max-content;margin:0 auto 5px;border:1px solid #80d6c6;border-radius:9px;padding:4px 5px 4px 10px;font:600 12px/1.3 system-ui}
- .source span::before{content:'●';color:#ffbc84;margin-right:6px}
- .source button{flex:none;background:#ffddbc;color:#392818}
- .source button:hover{background:#fff3de}
- `,
-  ]
-  // A wrapped input notice may occupy several rows. Reserve exactly its measured
-  // space so the lowest control in a floating editor remains accessible.
+/** The bottom edge of the desk. Its children stay ordinary blocks, so a host
+ * can also place the toolbar in its own layout without this element. */
+class MusicDock extends LitElement {
+  static override styles = css`
+ :host{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(1240px,calc(100% - 24px));z-index:10;display:grid;gap:5px;pointer-events:none}
+ ::slotted(*){pointer-events:auto;min-width:0}
+ ::slotted(music-input-status){justify-self:center}
+ @media (max-width:600px){:host{bottom:max(6px,env(safe-area-inset-bottom));width:calc(100% - 12px)}}
+ `
+  // The bar wraps on a phone and an input notice can appear above it.
+  // Reserve the measured height so windows never slide underneath.
   private readonly size = new ResizeObserver(() => {
     this.dispatchEvent(
-      new CustomEvent('input-status-height', { detail: this.offsetHeight, bubbles: true, composed: true }),
+      new CustomEvent('dock-height', { detail: this.offsetHeight, bubbles: true, composed: true }),
     )
   })
   override connectedCallback() {
@@ -334,6 +330,25 @@ class MusicInputStatus extends ClockPanel {
     this.size.disconnect()
     super.disconnectedCallback()
   }
+  protected override render() {
+    return html`<slot></slot>`
+  }
+}
+customElements.define('music-dock', MusicDock)
+
+/** Keep a capture visible and revocable with every window closed. */
+class MusicInputStatus extends ClockPanel {
+  static override styles = [
+    ...foundation,
+    css`
+ :host{display:block;width:max-content;max-width:100%}
+ button{height:40px;padding-inline:10px;font:600 13px system-ui}
+ .source{display:flex;align-items:center;background:#10262bf5;color:#ecfff9;justify-content:space-between;gap:8px;max-width:100%;width:max-content;border:1px solid #80d6c6;border-radius:9px;padding:4px 5px 4px 10px;font:600 12px/1.3 system-ui}
+ .source span::before{content:'●';color:#ffbc84;margin-right:6px}
+ .source button{flex:none;background:#ffddbc;color:#392818}
+ .source button:hover{background:#fff3de}
+ `,
+  ]
   protected paint() {}
   protected override render() {
     const chain = this.transport.project.chain
@@ -368,8 +383,8 @@ export class MusicToolbar extends ClockPanel {
   static override styles = [
     ...foundation,
     css`
- :host{display:block;min-width:0;margin-bottom:10px;container-type:inline-size}
- section{display:grid;align-items:center;gap:8px;padding:8px;border:1px solid #50636d;border-radius:6px;background:#152329;grid-template-areas:"keys read seek fields export";grid-template-columns:auto auto minmax(70px,1fr) auto auto}
+ :host{display:block;min-width:0;container-type:inline-size}
+ section{box-shadow:0 6px 22px #0009;display:grid;align-items:center;gap:8px;padding:8px;border:1px solid #50636d;border-radius:6px;background:#152329;grid-template-areas:"keys read seek fields export";grid-template-columns:auto auto minmax(70px,1fr) auto auto}
  .keys,.fields,label{display:flex;align-items:center;gap:5px}
  .keys{grid-area:keys}
  .fields{grid-area:fields;gap:10px}
@@ -391,7 +406,7 @@ export class MusicToolbar extends ClockPanel {
    .fields{justify-content:space-between}
  }
  @container(max-width:850px){
-   .fields{gap:5px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+   .fields{gap:5px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
    label{display:grid;gap:2px;text-align:center;grid-template-columns:minmax(0,1fr)}
    input[type=number],input[type=number][min="400"]{width:100%;min-width:0}
  }
@@ -486,7 +501,6 @@ export class MusicToolbar extends ClockPanel {
        'Reference pitch for A4 in hertz',
        hz => t.project.receiver.tuneA(hz),
      )}
-     ${numberField('Vol', t.project.settings.audioLevel, 0, 100, 'Master volume in percent', n => t.project.tune({ audioLevel: n }), true)}
    </div>
    <button class="export" ?disabled=${this.busy} @click=${this.bounce}>${this.busy ? 'Rendering…' : 'Export WAV'}</button>
    </section>`

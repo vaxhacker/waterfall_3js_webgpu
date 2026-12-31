@@ -122,7 +122,7 @@ export async function musicSessionChecks(page) {
     return {peak,loaded:h.mixer.tracks[0].loaded,doubled:!!h.project.clips.clipBuffer(0)}
   })
   assert.deepEqual(print,{peak:0,loaded:true,doubled:false})
-  await page.locator('midi-channel-mixer music-toolbar[slot=transport]').waitFor()
+  await page.locator('music-dock > music-toolbar').waitFor()
   assert.equal(await page.locator('#play,#stop,#seek,[slot=audition],input[type=file][accept*=audio]').count(),0)
   assert.equal(await page.getByRole('button',{name:/Preview clips|Stop clip preview/i}).count(),0)
   // An SDK client can still play an internal take. Global Stop releases
@@ -158,7 +158,7 @@ async function printPanelChecks(page) {
   assert.equal(await panel.getByLabel('Print to',{exact:true}).count(),0)
   assert.equal(await panel.getByLabel(/^Clip [12] output$/).count(),0)
   assert.equal(await panel.getByText(/Track [12]|Clip [12]/).count(),0)
-  assert.equal(await page.locator('music-toolbar').count(),0)
+  assert.equal(await page.locator('music-toolbar').count(),1)
   await page.evaluate(()=>window.waterfallMusic.desktop.close('mixer'))
 }
 

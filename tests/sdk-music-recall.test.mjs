@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { MusicDocuments, MusicProject, MusicTransport } from './midi/workstation.mjs'
+import { MusicDocuments, MusicProject, MusicTransport, createMusicControllers } from './midi/workstation.mjs'
 
 function desk(t) {
   const project = new MusicProject()
@@ -295,4 +295,140 @@ test('track limits and malformed layouts are checked before replacing live state
   assert.equal(p.tracks.audio.length,31)
   assert.throws(() => p.addAudioTrack(), RangeError)
   assert.throws(() => p.addMidiTrack(), RangeError)
+})
+
+test('undo brings a removed MIDI track back with its notes, devices and connections', t => {
+  const docs = desk(t)
+  const { project: p } = docs
+  const s = p.sequence
+  p.addAudioTrack()
+  for (let i = 0; i < 3; i++) p.addMidiTrack()
+  s.renameChannel(2, 'Bass')
+  s.setStep(2, 1, { note: 41, velocity: 99 })
+  s.setChannel(2, { volume: 73, pan: 20 })
+  s.editChain(2, { add: 'timing' })
+  s.setRouting(1, { to: 2 })
+  s.setRouting(3, { feed: { source: 2, stage: 'post', monitor: 'in', armed: false } })
+  p.receive('Wf33', 2)
+  p.sampler.route({ channel: 2 })
+  p.receiveConstellation(p.constellationReceivers()[0].id, 2)
+  p.routeTrigger(p.constellationTriggers()[0].id, 2)
+  p.routeAudio(2, p.tracks.audio[0], false)
+  const before = docs.save()
+  assert.equal(p.removedTrack, undefined)
+  p.removeMidiTrack(2)
+  assert.equal(p.removedTrack, 'MIDI 02 · Bass')
+  assert.notEqual(docs.save(), before)
+  p.undoRemoveTrack()
+  assert.equal(docs.save(), before)
+  assert.equal(s.selectedChannel, 2)
+  assert.equal(p.removedTrack, undefined)
+  // Nothing is left to bring back, so a second press is harmless.
+  p.undoRemoveTrack()
+  assert.equal(docs.save(), before)
+})
+
+test('undo brings a removed audio track back with its mix, name and connections', t => {
+  const docs = desk(t)
+  const { project: p } = docs
+  const [a, b, c] = [p.addAudioTrack(), p.addAudioTrack(), p.addAudioTrack()]
+  p.addMidiTrack()
+  p.renameAudio(2, 'Drum bus')
+  p.tune({ [`audioMix${b}Dry`]: -12, [`audioMix${b}Pan`]: 30, [`audioMix${b}TapeA`]: -20 })
+  p.routeStrip(a, b)
+  p.listenTo(c, b)
+  p.routeAudio(1, b)
+  const before = docs.save()
+  p.removeAudioTrack(b)
+  assert.equal(p.removedTrack, 'Audio 02 · Drum bus')
+  p.undoRemoveTrack()
+  assert.equal(docs.save(), before)
+})
+
+test('undo steps back through several removals and never touches a reused slot', t => {
+  const docs = desk(t)
+  const { project: p } = docs
+  const s = p.sequence
+  const bus = p.addAudioTrack()
+  p.tune({ audioMixFallsPan: 10 })
+  for (let i = 0; i < 3; i++) p.addMidiTrack()
+  for (const n of [1, 2, 3]) {
+    s.setStep(n, 1, { note: 40 + n, velocity: 90 })
+    p.routeAudio(n, bus, false)
+  }
+  const before = docs.save()
+  p.removeMidiTrack(1)
+  p.removeAudioTrack(bus)
+  p.removeMidiTrack(3)
+  for (let i = 0; i < 3; i++) p.undoRemoveTrack()
+  assert.equal(docs.save(), before)
+
+  p.removeMidiTrack(1)
+  p.removeMidiTrack(2)
+  assert.equal(p.addMidiTrack(), 1)
+  s.setStep(1, 1, { note: 77, velocity: 50 })
+  p.undoRemoveTrack()
+  assert.equal(s.steps(2)[0].note, 42)
+  assert.equal(p.removedTrack, undefined, 'The first removal lost its slot to a new track')
+  assert.equal(s.steps(1)[0].note, 77)
+  p.removeMidiTrack(3)
+  docs.load(before)
+  assert.equal(p.removedTrack, undefined, 'Another song never offers tracks from the last one')
+})
+
+test('undo keeps an edit that would otherwise turn a restored connection into a loop', t => {
+  const { project: p } = desk(t)
+  const s = p.sequence
+  for (let i = 0; i < 3; i++) p.addMidiTrack()
+  s.setStep(2, 1, { note: 50, velocity: 80 })
+  s.setRouting(1, { to: 2 })
+  s.setRouting(2, { to: 3 })
+  p.removeMidiTrack(2)
+  s.setRouting(3, { to: 1 })
+  p.undoRemoveTrack()
+  assert.deepEqual(p.tracks.midi, [1, 2, 3])
+  assert.equal(s.steps(2)[0].note, 50)
+  assert.deepEqual(s.routing(3), { to: 1 })
+  assert.doesNotThrow(() => s.messages())
+})
+
+test('mapped keys and sticks work existing tracks and never add one', t => {
+  const { project: p } = desk(t)
+  const s = p.sequence
+  const mix = { togglePlayback() {}, stop() {}, seek() {}, position: 0 }
+  const controls = createMusicControllers(mix, () => {}, s, p)
+  const empty = JSON.stringify(s.describe())
+  controls.invoke('@midi1.mute')
+  controls.invoke('@midi2.solo')
+  controls.set('@midi1.volume', 12)
+  assert.deepEqual(p.tracks.midi, [])
+  assert.equal(JSON.stringify(s.describe()), empty)
+  p.addMidiTrack()
+  controls.invoke('@midi1.mute')
+  controls.set('@midi1.volume', 12)
+  assert.equal(s.channel(1).mute, true)
+  assert.equal(s.channel(1).volume, 12)
+})
+
+test('PUREMOODS and BEAT DEVIL are gone from the desk, and an old song that used them opens without them', t => {
+  const docs = desk(t)
+  const { project: p } = docs
+  const clean = docs.save()
+  const song = JSON.parse(clean)
+  song.settings = { ...song.settings, audioMood: 5, audioBeatDevil: 2 }
+  docs.load(JSON.stringify(song))
+  assert.equal(p.settings.audioMood, 0)
+  assert.equal(p.settings.audioBeatDevil, 0)
+  assert.equal(p.frame(0).audioMood, 0)
+  assert.equal(docs.save(), clean)
+  assert.throws(() => p.tune({ audioMood: 3 }), /audioMood is a WaterfallSim scene effect/)
+  assert.throws(() => p.hold({ audioBeatDevil: 1 }), /audioBeatDevil is a WaterfallSim scene effect/)
+  // An SDK host can hand back every sound setting that it read, both still Off.
+  const sound = Object.fromEntries(Object.entries(p.settings).filter(([key]) => key.startsWith('audio')))
+  assert.equal(sound.audioMood, 0)
+  assert.doesNotThrow(() => p.tune(sound))
+  const mix = { togglePlayback() {}, stop() {}, seek() {}, position: 0 }
+  const controls = createMusicControllers(mix, () => {}, p.sequence, p)
+  for (const key of ['audioMood', 'audioBeatDevil'])
+    assert.throws(() => controls.set('@studio.' + key, 1))
 })

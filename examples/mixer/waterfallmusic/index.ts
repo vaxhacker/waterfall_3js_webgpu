@@ -13,6 +13,7 @@ import {
   type StepSequence,
 } from '@waterfallmusic/sdk/sequence'
 export { StepSequence } from '@waterfallmusic/sdk/sequence'
+import { withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
 import {
   hostTarget,
   route,
@@ -48,7 +49,9 @@ type Action = () => void
 // The two former clip strips exposed these commands, 21 indexed EQ
 // programs and the Studio output EQ dials. Keep unfamiliar IDs intact.
 function retired(id: string) {
-  if (/^@open\.(?:clips|eq|history)$/.test(id)) return true
+  if (/^@open\.(?:clips|eq|history|puremoods|beatdevil)$/.test(id)) return true
+  if (id.startsWith('@studio.') && Object.hasOwn(withoutSceneEffects, id.slice('@studio.'.length)))
+    return true
   const field = /^@track[12]\.(.+)$/.exec(id)?.[1]
   if (!field) return false
   return (
@@ -121,6 +124,7 @@ export const musicParameters = Object.freeze(
   (Object.keys(parameters) as Parameter[]).filter(key => {
     if (!key.startsWith('audio') && !key.startsWith('chain') && key !== 'octopusInput' && !banks.has(key))
       return false
+    if (Object.hasOwn(withoutSceneEffects, key)) return false
     const [title, min, max, step] = parameters[key]
     return !!title && min < max && step > 0 && /^[a-z0-9]+$/i.test(key)
   }),
@@ -154,6 +158,8 @@ export function createMusicControllers<App extends string = MusicWindow>(
     add(`@open.${id}`, 'Open ' + title, () => open(id))
   }
   const midi = new Map<HostKey, { channel: number; field: MidiDial }>()
+  // A mapped key or stick works the tracks on the desk. It never adds one.
+  const exists = (channel: number) => !project || project.tracks.midi.includes(channel)
   if (song) {
     for (const name of [
       'steps',
@@ -194,9 +200,9 @@ export function createMusicControllers<App extends string = MusicWindow>(
         dials[key] = { title: label + midiDials[field][0], min: 0, max: 127, step: 1, unit: '' }
       }
       for (const field of ['mute', 'solo'] as const)
-        add(`@midi${channel}.${field}`, label + field, () =>
-          song.setChannel(channel, { [field]: !song.channel(channel)[field] }),
-        )
+        add(`@midi${channel}.${field}`, label + field, () => {
+          if (exists(channel)) song.setChannel(channel, { [field]: !song.channel(channel)[field] })
+        })
     }
   }
   const desk = new Map<HostKey, Parameter>()
@@ -226,7 +232,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
     if (song) {
       for (const [id, value] of changes) {
         const part = midi.get(id)
-        if (part) song.setChannel(part.channel, { [part.field]: value })
+        if (part && exists(part.channel)) song.setChannel(part.channel, { [part.field]: value })
       }
       const held = []
       for (const [id, amount] of offsets) {

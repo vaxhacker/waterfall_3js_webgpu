@@ -610,9 +610,22 @@ export class StepSequence extends EventTarget {
     this.revision++
     this.dispatchEvent(new Event('change'))
   }
-  /** Free a numbered slot without ever renumbering its neighbours or replaying a saved route. */
-  clearChannel(n: number) {
+  /** Free a numbered slot without ever renumbering its neighbours or replaying a saved route.
+   * The result puts the part back. It leaves any connection made since then alone. */
+  clearChannel(n: number): () => void {
     const i = address(n)
+    const saved = {
+      name: this.names[i]!,
+      part: this.parts[i]!,
+      output: this.outputs[i]!,
+      bank: this.banks[i]!,
+      rack: this.racks[i]!,
+      source: this.sources[i]!,
+      chain: this.chains[i]!,
+      routes: this.routes,
+      layers: this.layers,
+      channels: this.outputs.map(t => t.channel),
+    }
     const empty = new StepSequence()
     this.names[i] = ''
     this.parts[i] = empty.parts[i]!
@@ -642,6 +655,66 @@ export class StepSequence extends EventTarget {
     })
     this.passes = this.cycle(this.span)
     this.changed()
+    return () => {
+      this.names[i] = saved.name
+      this.parts[i] = saved.part
+      this.banks[i] = saved.bank
+      this.racks[i] = saved.rack
+      this.sources[i] = saved.source
+      this.chains[i] = saved.chain
+      // Try every former connection, then the track alone. An edit made since
+      // the removal could turn a restored connection into a feedback path.
+      const own = saved.routes[i]!
+      const neighbours = this.routes.map((route, index) => {
+        if (index === i) return own
+        const { to, feed } = saved.routes[index]!
+        const next = { ...route }
+        if (to === n && !next.to) next.to = n
+        if (feed?.source === n && !next.feed) next.feed = feed
+        return next
+      })
+      const channels = this.outputs.map((t, index) =>
+        index === i || (saved.channels[index] === n && t.channel === index + 1)
+          ? saved.channels[index]!
+          : t.channel,
+      )
+      const layers = this.layers.map((list, index) =>
+        index === i
+          ? saved.layers[i]!
+          : saved.layers[index]!.includes(n) && !list.includes(n) && channels[index] !== n
+            ? [...list, n]
+            : list,
+      )
+      const alone = <T>(list: readonly T[], mine: T) => list.map((x, index) => (index === i ? mine : x))
+      const present = this.outputs.map(t => t.channel)
+      const { take } = own
+      const candidates = [
+        [neighbours, channels, layers],
+        [alone(this.routes, own), alone(present, saved.output.channel), alone(this.layers, saved.layers[i]!)],
+        [alone(this.routes, take ? { take } : {}), alone(present, n), alone(this.layers, [])],
+      ] as const
+      for (const [routes, targets, sends] of candidates) {
+        let checked: TrackRouting[]
+        try {
+          checked = validateRouting(routes, targets, sends)
+        } catch {
+          continue
+        }
+        this.routes = checked
+        this.layers = sends.slice()
+        this.outputs = this.outputs.map((t, index) => ({
+          ...(index === i ? saved.output : t),
+          channel: targets[index]!,
+        }))
+        break
+      }
+      this.previousRoutes = undefined
+      this.beforeRecall = undefined
+      this.delayed = undefined
+      for (const slots of [...this.feedSlots, ...this.sendSlots]) slots.clear()
+      this.passes = this.cycle(this.span)
+      this.changed()
+    }
   }
 
   /** Publish the validated score once, without bringing across transient holds. */

@@ -456,7 +456,6 @@ export class MidiChannelMixer extends SequencePanel {
     const project = this.transport?.project
     const attached = project && this.channels.length ? listeners(project, n).join(' + ') : ''
     return html`<article style=${scenes}>
-      <slot name="transport"></slot>
       <header><strong>WM<span>16</span></strong>
         <slot name="audition"></slot>
         ${
@@ -474,6 +473,7 @@ export class MidiChannelMixer extends SequencePanel {
                     [this.channels.indexOf(id)]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
                 },
                 () => project.removeMidiTrack(n),
+                { label: project.removedTrack, run: () => project.undoRemoveTrack() },
               )}</div>`
             : nothing
         }

@@ -533,7 +533,7 @@ export async function musicInstruments(page, mobile) {
   await search.press('Enter')
   await page.locator('px24-studio .matrix').waitFor({state:'attached'})
   await page.locator('px24-studio').getByText('MIDI CH 16',{exact:true}).waitFor()
-  assert.equal(await page.locator('music-toolbar').count(),0)
+  assert.equal(await page.locator('music-toolbar').count(),1)
   assert.equal(await page.locator('midi-step-editor').getByLabel(/Sequencer track|Send channel|WF-33 input|MIDI To|Audio To/).count(),0)
   await button('Add note').click()
   assert.equal(await page.locator('midi-step-editor').getByRole('button',{name:/Print WF-33/}).count(),0)
@@ -542,7 +542,7 @@ export async function musicInstruments(page, mobile) {
   // A print, file input or second device here would conceal broken live playback.
   assert.ok(await page.evaluate(()=>window.waterfallMusic.mixer.tracks.every(track=>!track.loaded)))
   await page.evaluate(()=>window.waterfallMusic.desktop.open('midi'))
-  await midi.getByRole('button',{name:'Play mix',exact:true}).click()
+  await page.locator('music-toolbar').getByRole('button',{name:'Play mix',exact:true}).click()
   await page.waitForFunction(()=>{
     const {project,transport}=window.waterfallMusic
     return transport.playing && project.audio.meterLevels(project.destination(16,'Wf33')).some(x=>x>.0001) &&
@@ -675,7 +675,7 @@ export async function channelTwoChecks(page,mobile) {
   await close('midi')
   await open('steps')
   await px.getByText('MIDI CH 02 · Keys',{exact:true}).waitFor()
-  assert.equal(await desk.count(),0)
+  assert.equal(await desk.count(),1)
   const add=px.getByRole('button',{name:'Add note',exact:true})
   if(mobile)await add.tap()
   else await add.click()
@@ -704,14 +704,14 @@ export async function channelTwoChecks(page,mobile) {
   assert.deepEqual(await read(),expected)
   await open('midi')
   assert.equal(await name.inputValue(),'Keys')
-  await mixer.getByRole('button',{name:'Play mix',exact:true}).click()
+  await desk.getByRole('button',{name:'Play mix',exact:true}).click()
   await page.waitForFunction(()=>window.waterfallMusic.transport.playing)
   await close('midi')
   await px.getByRole('button',{name:'Enable automation lanes'}).click()
-  assert.equal(await desk.count(),0)
+  assert.equal(await desk.count(),1)
   assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.playing),true)
   await open('midi')
-  await mixer.getByRole('button',{name:'Stop mix',exact:true}).click()
+  await desk.getByRole('button',{name:'Stop mix',exact:true}).click()
   assert.deepEqual(await read(),expected)
   console.log('Passed mixer-only playback, channel 2 processing, channel 1 isolation, routing and reload')
 }
@@ -1232,7 +1232,7 @@ export async function checkStudioBrowser(folder) {
     console.log('Passed installed simulator orb customization, fallback and reset')
     const tools = [
       ['duet', '#play'], ['phosphor', '#stage'], ['webcam', '#start'], ['gamepad', '#connect'], ['notes', '#editor'],
-      ['waterfallmusic', 'midi-channel-mixer music-toolbar[slot=transport]'], ['mapsimulator', 'map-desktop [data-sample=hex][data-painted]'],
+      ['waterfallmusic', 'music-dock > music-toolbar'], ['mapsimulator', 'map-desktop [data-sample=hex][data-painted]'],
       ['fourxsimulator', 'four-x-desktop canvas#wallpaper'],
     ]
     assert.deepEqual(await lab.evaluate(host => host.desktop.apps.map(app => app.id)), tools.map(([id]) => id))
@@ -1506,7 +1506,7 @@ export async function checkHostedMusic(browser, folder) {
     await page.getByLabel('Track 1 Level', { exact: true }).waitFor({ state: 'attached' })
     assert.deepEqual(assets, [], 'The galaxy, map and clip editors must be self-contained')
     await page.goto(host + '/examples/waterfallmusic/')
-    await page.locator('midi-channel-mixer music-toolbar[slot=transport]').waitFor({ state: 'attached' })
+    await page.locator('music-dock > music-toolbar').waitFor({ state: 'attached' })
     assert.equal(await page.evaluate(() => document.baseURI), host + '/')
     assert.ok(assets.includes('/preview.webp'))
     const fullSize = () => assets.filter(name => name.startsWith('/wallpapers/') && !name.endsWith('-small.webp'))

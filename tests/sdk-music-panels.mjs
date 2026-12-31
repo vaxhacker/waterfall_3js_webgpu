@@ -30,7 +30,7 @@ export async function musicPanelChecks(page) {
     const { width, height } = await panel.boundingBox()
     assert.ok(width >= 120 && height > 25, app + ' has no usable face')
     assert.equal(await panel.locator('music-toolbar, input[type=file], [aria-label="Sequence input"], [aria-label="Trigger source"]').count(), 0, id)
-    assert.equal(await page.locator('music-toolbar').count(), 0, app)
+    assert.equal(await page.locator('music-toolbar').count(), 1, app)
     await page.evaluate(id => window.waterfallMusic.desktop.close(id), app)
     await panel.waitFor({ state: 'detached' })
   }

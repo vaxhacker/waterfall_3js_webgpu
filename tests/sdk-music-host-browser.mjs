@@ -178,10 +178,10 @@ export async function hostChecks(page) {
     assert.equal(values[1][2], values[2][2])
     assert.notEqual(values[1][2], 39)
 
-    // Only the desk with MIDI Mixer open may render a transport.
+    // Each embedded desk keeps its own transport inside its own frame.
     for (const root of [left, right]) {
       const parent = await root.boundingBox()
-      assert.equal(await root.locator('music-toolbar').count(), 0)
+      assert.equal(await root.locator('music-toolbar').count(), 1)
       assert.equal(await root.locator('#desktop-clips,#desktop-eq,#desktop-history,.desk').count(), 0)
       for (const selector of ['nav', 'desktop-window']) {
         const box = await root.locator(selector).first().boundingBox()
@@ -196,12 +196,13 @@ export async function hostChecks(page) {
     const search = left.getByRole('combobox', { name: 'Find an app' })
     await search.fill('MIDI Mixer')
     await search.press('Enter')
-    await left.locator('midi-channel-mixer music-toolbar[slot=transport]').waitFor()
-    assert.equal(await left.locator('music-toolbar').count(), 1)
-    assert.equal(await right.locator('music-toolbar').count(), 0)
-    const bar = await left.locator('music-toolbar').boundingBox()
-    const desk = await left.boundingBox()
-    assert.ok(bar.x >= desk.x && bar.y >= desk.y && bar.x+bar.width <= desk.x+desk.width && bar.y+bar.height <= desk.y+desk.height)
+    await left.locator('midi-channel-mixer').waitFor()
+    for (const root of [left, right]) {
+      assert.equal(await root.locator('music-toolbar').count(), 1)
+      const bar = await root.locator('music-toolbar').boundingBox()
+      const desk = await root.boundingBox()
+      assert.ok(bar.x >= desk.x && bar.y >= desk.y && bar.x+bar.width <= desk.x+desk.width && bar.y+bar.height <= desk.y+desk.height)
+    }
     await button(left, 'Close MIDI Mixer').focus()
     await page.keyboard.press('Escape')
     assert.deepEqual(await page.evaluate(({a,b,original}) =>

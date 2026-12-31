@@ -98,6 +98,10 @@ export function applyExpression(buffer: AudioBuffer, initial: number, changes: r
   }
 }
 
+/** WaterfallSim scene effects that this desk does not have. PUREMOODS and
+ * BEAT DEVIL rewrite the notes and levels of the whole mix, behind the tracks. */
+export const withoutSceneEffects = Object.freeze({ audioMood: 0, audioBeatDevil: 0 })
+
 /** One WF-33 MIDI input. Program 0–3 selects its four sounds. Unknown programs
  * leave it on the local patch. CCs scale the voice before it enters Mixer. */
 export class Wf33Receiver extends EventTarget {
@@ -137,7 +141,7 @@ export class Wf33Receiver extends EventTarget {
   /** Share the full routing matrix with a desk. Individual edit methods
    * still validate incoming patch and channel data for standalone use. */
   setScene(settings: Settings) {
-    this.patch = structuredClone(settings)
+    this.patch = { ...structuredClone(settings), ...withoutSceneEffects }
     this.changed()
   }
   private changed() {
