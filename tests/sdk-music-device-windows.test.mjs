@@ -1106,21 +1106,22 @@ test('a new name for the track does not end a drawing', async t => {
   assert.deepEqual(Array.from(sequence.written(2).notes, n => n.note), [60, 62])
 })
 
-test('nothing past sixteen bars is cut by making the roll or a note longer', async t => {
-  const long = [four(0, 60), { ...four(191, 60), length: 3 }, four(247, 62), { ...four(255, 64), length: 1 }]
+for (const bar of [12, 16]) test(`the last note survives lengthening a full sixteen bars of ${bar} steps`, async t => {
+  const end = bar * 16
+  const long = [four(0, 60), { ...four(end - 65, 60), length: 3 }, four(end - 9, 62), { ...four(end - 1, 64), length: 1 }]
   const { grid, sequence, settle, drag, key, roll } = await rolling(t)
-  // The time signature comes first, because it cannot leave drawn notes without room.
-  sequence.clock(120, 12)
-  sequence.setNotes(1, { length: 256, notes: long })
+  sequence.clock(120, bar)
+  sequence.setNotes(1, { length: end, notes: long })
   await settle()
   const before = roll()
-  const marker = { clientX: 48 + grid.x(256), clientY: 12 }
+  const marker = { clientX: 48 + grid.x(end), clientY: 12 }
   await drag(marker, { ...marker, clientX: marker.clientX + 50 })
-  assert.deepEqual([sequence.written(1).length, roll()], [256, before])
+  assert.deepEqual([sequence.written(1).length, roll()], [end, before])
   await key('a', { ctrlKey: true })
   await key('ArrowRight', { shiftKey: true })
+  assert.deepEqual(roll().map(([at, note]) => [at, note]), before.map(([at, note]) => [at, note]))
   for (const [i, note] of roll().entries()) assert.ok(note[2] >= before[i][2], `Note ${i}`)
-  assert.equal(sequence.written(1).length, 256)
+  assert.equal(sequence.written(1).length, end)
 })
 
 test('the end marker keeps the notes until it goes over a bar line', async t => {
