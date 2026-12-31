@@ -1,0 +1,233 @@
+// A file of chosen bars, when a key from the bar before is still down at its start, or goes
+// on past its end. It must have the sound that Play has in those bars.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { bundle, desk as soundDesk, rate, Sound, Device } from './transport/sound-desk.mjs'
+
+const api = await bundle(`
+  export { MusicProject } from '@waterfallmusic/sdk/project'
+  export { MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
+  export { StepSequence } from '@waterfallmusic/sdk/sequence'
+  export { deviceBank } from '@waterfallmusic/sdk/devices/bank'
+`)
+/** Two bars of 4/4 at 120 BPM: a sixteenth lasts 0.125 s and a bar 2 s. */
+const sixteenth = 0.125
+const bar = 2
+const key = (at, length, note = 60, velocity = 100) => ({ at, length, note, velocity })
+/** A song of `bars` bars with these keys on track 1 and a chain of devices, each with its patch. */
+function songOf(keys, chain = [], { bars = 2, set } = {}) {
+  const s = new api.StepSequence()
+  s.clock(120, 16)
+  s.setNotes(1, { length: 16 * bars, notes: keys })
+  for (const [id, patch] of chain) {
+    s.editChain(1, { add: id })
+    if (patch) s.editChain(1, { configure: id, patch })
+  }
+  if (set) s.editChain(1, { set })
+  assert.equal(s.bars, bars)
+  return s
+}
+// To the microsecond. The little that is added keeps a value that ends in a half, such as
+// 0.0759375, on one side, whatever dust the clock of the file leaves on it.
+const tidy = x => Math.round(x * 1e6 + 1e-3) / 1e6
+/** What track 1 plays between two times, cut at both, in seconds from the first. */
+const between = (s, from, to) => s.tap(1, 'channel')
+  .filter(({ start, end }) => start < to - 1e-7 && end > from + 1e-7)
+  .map(({ start, end, note, velocity }) => [tidy(Math.max(start, from) - from), tidy(Math.min(end, to) - from), note, velocity])
+  .sort((a, b) => a[0] - b[0] || a[2] - b[2] || a[1] - b[1])
+/** Bars of Play against a file of the same bars, for a song that make() builds anew. */
+function sameBars(make, first, count = 1, label = '') {
+  const due = between(make(), first * bar, (first + count) * bar)
+  const cut = make()
+  assert.equal(cut.loopBars(first * bar, count * bar), 0)
+  assert.deepEqual(between(cut, 0, count * bar), due, `${label} bar ${first + 1}, ${count} long`)
+  return due
+}
+
+/** A song on a desk that plays into memory, and one bar of it in Play and in a file. */
+function desk(t) {
+  const all = soundDesk(t, api)
+  const { s, song, ctx, transport } = all
+  // The mixer is plain wires here and reads no faders.
+  t.mock.method(api.MusicProject.prototype, 'frame', () => ({}))
+  const files = []
+  globalThis.OfflineAudioContext = class extends Device {
+    constructor(_channels, length) {
+      super()
+      this.length = length
+      this.output = this.destination
+      files.push(this)
+    }
+    createChannelSplitter() { return this.node() }
+    createAnalyser() { return this.node({ fftSize: 2048, getFloatTimeDomainData: samples => samples.fill(0) }) }
+    schedule() {}
+    async suspend(at) { this.currentTime = at }
+    async startRendering() { return new Sound({ length: this.length }) }
+  }
+  s.clock(120, 16)
+  return {
+    ...all,
+    async both(bus, first) {
+      await transport.play()
+      const live = ctx.listen(bus, transport.start + first * bar, transport.start + (first + 1) * bar)[0]
+      transport.stop()
+      await api.renderSong(song, bar, undefined, { start: first * bar, wrap: true })
+      return [live, files.at(-1).listen(bus, 0, bar)[0]]
+    },
+  }
+}
+/** The level between two times in seconds. */
+const level = (samples, from, to) =>
+  Math.sqrt(samples.slice(from * rate, to * rate).reduce((sum, x) => sum + x * x, 0) / ((to - from) * rate))
+const near = (value, due, share, label) =>
+  assert.ok(Math.abs(value - due) <= share * Math.abs(due), `${label}: ${value} instead of ${due}`)
+
+test('Sky Ladder goes on climbing for a key that is held into the chosen bars', async t => {
+  // One attack on each sixteenth of the second bar.
+  const plain = sameBars(() => songOf([key(14, 18)], [['skyladder']]), 1)
+  assert.equal(plain.length, 16)
+  // The second key comes while the first is down and stays after it, so neither the order
+  // nor the pulse begins with the keys that are down at the bar line.
+  const keys = [key(3, 9, 60), key(7, 20, 64), key(9, 21, 67), key(24, 4, 71)]
+  for (const patch of [
+    { division: 4, climbs: 2 }, { style: 2, division: 2 }, { style: 15 }, { style: 16 }, { style: 17, offset: 3 },
+    { restart: 1 }, { restart: 2, beats: 4 }, { hold: 1 }, { hold: 1, division: 4 }, { ramp: 1 }, { ramp: 2, restart: 2 },
+    { repeats: 3 }, { clock: 1, time: 333 }, { key: 12, mode: 1, climbs: 3, distance: 3 }, { gate: 200, division: 6 },
+  ])
+    for (const [first, count] of [[1, 1], [0, 1], [2, 2]])
+      sameBars(() => songOf(keys.flatMap(k => [k, { ...k, at: k.at + 30 }]), [['skyladder', patch]], { bars: 4 }),
+        first, count, JSON.stringify(patch))
+
+  const { s, song, both } = desk(t)
+  s.setNotes(2, { length: 32, notes: [key(14, 18)] })
+  s.editChain(2, { add: 'skyladder' })
+  s.editChain(2, { add: 'chalkline' })
+  const [live, file] = await both(song.destination(2, 'Synth'), 1)
+  // Leave the first quarter of a second out: in Play the attack of the bar before still rings there.
+  assert.ok(level(live, 0.25, 1.875) > 0.01)
+  near(level(file, 0.25, 1.875), level(live, 0.25, 1.875), 0.01, 'the attacks of the second bar')
+})
+
+test('a held key has the pitch that the devices before gave it', () => {
+  const loom = { follow: 1, repeats: 2 }
+  for (const [chain, set] of [
+    [[['pitch'], ['orbitloom', loom]], { semitones: 3 }],
+    [[['orbitloom', loom]], undefined],
+  ]) {
+    const make = () => songOf([key(14, 18, 62)], chain, { bars: 4, set })
+    const cut = make()
+    assert.equal(cut.loopBars(bar, bar), 0)
+    assert.deepEqual(cut.score(1, 'orbitloom').held.map(({ note }) => note), [set ? 65 : 62])
+  }
+  // The attacks inside the bar. A path that comes round at the bar line belongs to the next pass.
+  const attacks = (s, from) => s.tap(1, 'channel')
+    .filter(({ start }) => start > from + 0.05 && start < from + bar - 0.05)
+    .map(({ start, note }) => [tidy(start - from), note])
+  const make = () => songOf([key(14, 18, 62), key(63, 1, 62)], [['pitch'], ['orbitloom', loom]], { bars: 4, set: { semitones: 3 } })
+  const due = attacks(make(), bar)
+  assert.ok(due.length > 8)
+  const cut = make()
+  cut.loopBars(bar, bar)
+  assert.deepEqual(attacks(cut, 0), due)
+})
+
+test('a device shortens a whole key, not the part of it that the file has room for', () => {
+  // The key is down for twelve sixteenths from the fourteenth. Half of that ends at 2.5 s, in
+  // the second bar, so in a file of the first bar it sounds to the very end.
+  const half = () => songOf([key(14, 12)], [['length']], { set: { gateScale: 50 } })
+  assert.deepEqual(sameBars(half, 0), [[14 * sixteenth, bar, 60, 100]])
+  assert.deepEqual(sameBars(half, 1), [[0, 0.5, 60, 100]])
+  // The same dial in the effects of the track, which come before the channel.
+  const track = () => {
+    const s = songOf([key(14, 12)])
+    s.setEffects(1, { gateScale: 50 })
+    return s
+  }
+  assert.deepEqual(sameBars(track, 0), [[14 * sixteenth, bar, 60, 100]])
+  // Through a channel that sends its notes on to another one.
+  const sent = () => {
+    const s = new api.StepSequence()
+    s.clock(120, 16)
+    s.setNotes(2, { length: 32, notes: [key(14, 12)] })
+    s.setRouting(2, { ...s.routing(2), to: 1 })
+    s.editChain(1, { add: 'length' })
+    s.editChain(1, { set: { gateScale: 50 } })
+    return s
+  }
+  assert.deepEqual(sameBars(sent, 0), [[14 * sixteenth, bar, 60, 100]])
+  // The steps of a pattern can be longer than a bar as well.
+  const steps = () => {
+    const s = new api.StepSequence()
+    s.clock(120, 16)
+    s.setStep(1, 15, { velocity: 100, gate: 100, time: 12, bar: 2 })
+    s.setStep(1, 1, { velocity: 90, bar: 2, shift: 1 })
+    s.editChain(1, { add: 'length' })
+    s.editChain(1, { set: { gateScale: 50 } })
+    assert.equal(s.bars, 2)
+    return s
+  }
+  assert.deepEqual(sameBars(steps, 0).at(-1), [14 * sixteenth, bar, 60, 100])
+})
+
+test('every device that changes notes does in a file what it does in Play', () => {
+  // Held over each bar line, one by one and together, with an attack right after two of them.
+  const keys = [key(1, 7, 52, 70), key(9, 14, 60), key(14, 20, 64, 90), key(17, 3, 67, 60), key(30, 19, 55),
+    key(33, 6, 71, 80), key(46, 11, 62), key(50, 3, 69, 110), key(58, 5, 48)]
+  let compared = 0
+  for (const d of api.deviceBank.values()) {
+    if (d.kind !== 'transform') continue
+    for (const { patch } of [{ patch: {} }, ...d.presets.slice(0, 4)]) {
+      const full = { ...Object.fromEntries(d.dials.map(dial => [dial.key, dial.value])), ...patch }
+      // An echo that goes round does so in the file and not in the song. Leave that out here.
+      if ('wrap' in full) full.wrap = 0
+      if (d.wraps?.(full)) continue
+      // Transposed before and shortened after it, so that it needs the right pitch and the whole length.
+      const make = () => songOf(keys, [['pitch'], [d.id, full], ['length']], { bars: 4, set: { semitones: 3, gateScale: 50 } })
+      for (const [first, count] of [[1, 1], [0, 1], [1, 2]]) sameBars(make, first, count, d.id)
+      compared++
+    }
+  }
+  assert.ok(compared > 60, compared + ' patches')
+})
+
+test('chains of devices keep to the song in any bars, also in those that run on into its start', () => {
+  // The same notes and dials on every run.
+  let seed = 20261231
+  const random = n => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+    return Math.floor((seed / 2 ** 32) * n)
+  }
+  for (const chain of [['length', 'pitch', 'skyladder'], ['pitch', 'orbitloom', 'length'], ['length', 'pitch', 'orbitloom', 'skyladder']])
+    for (let n = 0; n < 6; n++) {
+      const bars = 4, first = 1 + random(bars - 1)
+      const keys = Array.from({ length: 8 }, () => {
+        const at = random(bars * 64) / 4
+        return key(at, Math.min(bars * 16 - at, (1 + random(92)) / 4), 47 + random(23), 40 + random(86))
+      })
+      // One key is down over the first chosen bar line, whatever the others do.
+      keys.push(key(first * 16 - 2.5, 13, 62, 110))
+      const patches = { skyladder: { gate: 50 + random(151), division: 1 + random(6), hold: random(2) }, orbitloom: { follow: 1 + random(2) } }
+      const set = { semitones: random(15) - 7, gateScale: 25 + random(176) }
+      const make = () => songOf(keys, chain.map(id => [id, patches[id]]), { bars, set })
+      sameBars(make, first, 1 + random(bars - first), chain.join())
+      // Up to the end of the song and on through its first bar.
+      const song = make(), file = make(), rest = (bars - first) * bar
+      file.loopBars(first * bar, rest + bar)
+      assert.deepEqual(between(file, 0, rest), between(song, first * bar, bars * bar))
+      assert.deepEqual(between(file, rest, rest + bar), between(song, 0, bar))
+    }
+})
+
+test('an early note is not struck again beside the one that is down already', () => {
+  // The note on the second bar line plays 50 ms early, so a file of that bar begins inside it.
+  const early = () => songOf([key(16, 4), key(24, 4)], [['timing']], { set: { offsetMs: -50 } })
+  assert.deepEqual(sameBars(early, 1), [[0, 0.45, 60, 100], [0.95, 1.45, 60, 100]])
+  const track = () => {
+    const s = songOf([key(16, 4), key(24, 4)])
+    s.setEffects(1, { offsetMs: -50 })
+    return s
+  }
+  assert.deepEqual(sameBars(track, 1), [[0, 0.45, 60, 100], [0.95, 1.45, 60, 100]])
+  // Nothing is earlier than the song, so there it waits for the first bar line.
+  assert.deepEqual(sameBars(() => songOf([key(0, 4)], [['timing']], { set: { offsetMs: -50 } }), 0), [[0, 0.5, 60, 100]])
+})

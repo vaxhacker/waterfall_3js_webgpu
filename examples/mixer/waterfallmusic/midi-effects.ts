@@ -306,6 +306,30 @@ export function midiProcessor(chain: MidiChain, seconds: number) {
   }
 }
 
+/** Change the notes of a score one by one, on the clock of the song. In a file of chosen
+ * bars a key can go on after the last of them, and only the end of the song cuts it here.
+ * `make` gets the length of the song in seconds. */
+export function onSong(
+  { part, length, bars = 1, tempo }: Pick<Score, 'part' | 'length' | 'bars' | 'tempo'>,
+  make: (seconds: number) => (hit: MidiHit) => MidiHit | undefined,
+) {
+  const seconds = (length * 15) / tempo
+  if (!part) return make(seconds)
+  const song = (seconds / bars) * part.cycle
+  const first = (seconds / bars) * part.first
+  const process = make(song)
+  return (hit: MidiHit) => {
+    // Where the round of the song that has this note begins, in seconds of the file.
+    const from = Math.floor((first + hit.start + 1e-9) / song) * song - first
+    const out = process({ ...hit, start: Math.max(0, hit.start - from), end: hit.end - from })
+    if (!out) return
+    const start = from + out.start
+    // One that is early for the first bar is down already when that begins, see Score.held.
+    if (start < -1e-9 || start >= seconds) return
+    return { ...out, start: Math.max(0, start), end: from + out.end }
+  }
+}
+
 /** The bars that each playing device of a chain wants before it repeats. */
 export const chainCycles = (chain: MidiChain, steps = 16) =>
   chain.order.flatMap(id => {
@@ -318,34 +342,35 @@ export const chainWraps = (chain: MidiChain) =>
     const d = chain.bypassed.includes(id) ? undefined : deviceBank.get(id)
     return !!d?.wraps?.(chain.patches?.[id] ?? defaultsFor(d))
   })
-/** For each device that counts notes over several bars: how many it has had when a bar of
- * the song begins, since it last began again. */
-export function chainCounts(chain: MidiChain, song: Score, bar: number) {
-  const step = song.length / (song.bars ?? 1)
-  const counts: Record<string, number> = {}
-  for (const id of chain.order) {
-    const d = chain.bypassed.includes(id) ? undefined : deviceBank.get(id)
-    if (d?.kind !== 'transform') continue
-    const from = bar - (bar % cycleOf(d, chain.patches?.[id] ?? defaultsFor(d)))
-    if (from === bar) continue
-    // Steps of a triplet do not add up to the bar line exactly.
-    counts[id] = processChain(chain, song, id).notes.filter(
-      ({ at }) => at >= from * step - 1e-9 && at < bar * step - 1e-9,
-    ).length
-  }
-  return counts
+/** The notes that reach each device of a chain, at the pitch and length that the devices
+ * before it made of them. */
+export function chainInputs(chain: MidiChain, song: Score) {
+  const inputs: Record<string, readonly Hit[]> = {}
+  for (const id of chain.order)
+    if (!chain.bypassed.includes(id)) inputs[id] = processChain(chain, song, id).notes
+  return inputs
 }
 
 /** Channel stages see all tracks together. Never let events spill into
- * another channel, cycle, or an unbounded fan-out of subsequent stages. */
+ * another channel, cycle, or an unbounded fan-out of subsequent stages. Notes
+ * of chosen bars can end after the file here. Cut them once the chain is done,
+ * or a device that shortens a key would shorten what the file left of it. */
 export function processChain(chain: MidiChain, source: Score, before?: string): Score {
   const tick = 15 / source.tempo
+  const { part } = source
   let score = { ...source, notes: [...source.notes].sort((a, b) => a.at - b.at) } as Score
   for (const id of chain.order) {
+    // The keys that are down when the chosen bars begin, as this device has them in the song.
+    const inputs = part?.song?.[id]
+    if (part && inputs) {
+      const from = (part.first * source.length) / (source.bars ?? 1)
+      const held = inputs.map(h => ({ ...h, at: h.at - from }))
+      score = { ...score, held: held.filter(h => h.at < -1e-9 && h.at + h.length > 1e-9) }
+    }
     if (id === before) break
     if (chain.bypassed.includes(id)) continue
     if (isBasic(id)) {
-      const run = midiProcessor({ ...chain, order: [id] }, source.length * tick)
+      const run = onSong(source, seconds => midiProcessor({ ...chain, order: [id] }, seconds))
       const next: Hit[] = []
       for (const h of score.notes) {
         const hit = run({

@@ -163,7 +163,8 @@ function process(values: Patch, s: Score) {
     const duration = (p.loop ? note.length : period + hold) + tail * p.spacing!
     // Only a held key can resume in the next slice. End the other
     // contours here so a trailing echo cannot leave its CC hanging.
-    const continues = until > s.length && note.at + note.length > s.length
+    // The end of a file lets the key go, and the next pass begins without it.
+    const continues = Math.min(until, s.cut ?? until) > s.length && note.at + note.length > s.length
     const reset = !continues && i === onsets.length - 1 ? (limit - note.at) * 0.99999 : Infinity
     const stop = Math.min(duration, limit - note.at, reset)
     if (note.at + stop < 0) continue
