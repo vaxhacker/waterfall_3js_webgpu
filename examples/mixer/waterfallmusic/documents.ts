@@ -323,6 +323,8 @@ function checkOwners(song: MusicSong) {
   checkTracks(song)
   const settings = { ...defaults, ...song.settings }
   checkMixer(song, strips, settings)
+  for (const strip of Object.keys(settings.avenue ?? {}))
+    if (!strips.has(strip)) throw TypeError('Avenue belongs to a missing strip.')
   const positions = new Map<TrackId, Set<number>>()
   const channels = instrumentChannels(
     [...buses.map(id => song.inputs[id]), song.samplerChannel],

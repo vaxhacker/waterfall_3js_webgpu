@@ -68,17 +68,21 @@ export class MusicAvenue extends LitElement {
   protected override willUpdate() {
     if (this.device?.settings) this.patch = this.device.settings.read() as AvenuePatch
   }
-  private readonly change = (key: string, value: number, group = '') => {
-    if (!this.device || !Number.isFinite(value)) return
-    this.patch = avenueEdit(this.patch, key, value, !!this.patch[group + 'Link'])
-    this.device.settings?.write(this.patch)
+  private readonly change = (key: string, value: number | 'toggle', group = '') => {
+    const settings = this.device?.settings
+    if (!settings) return
+    // The strip can change again before this face has drawn its last edit.
+    const patch = settings.read() as AvenuePatch
+    const next = value === 'toggle' ? Number(!patch[key]) : value
+    if (!Number.isFinite(next)) return
+    settings.write(avenueEdit(patch, key, next, !!patch[group + 'Link']))
     this.requestUpdate()
   }
   private button(key: string, text: string, group = '') {
     const pressed = !!this.patch[key]
     const side = /^[LR][a-z]/.test(key) && !key.startsWith('Limiter') ? key[0] + ' ' : ''
     return toggleButton({ text, label: side + avenueDials[key]!.label, pressed }, () =>
-      this.change(key, Number(!pressed), group),
+      this.change(key, 'toggle', group),
     )
   }
   private module(stage: Stage) {

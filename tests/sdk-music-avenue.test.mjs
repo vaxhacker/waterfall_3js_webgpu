@@ -123,6 +123,21 @@ test('A song with missing or unknown Avenue fields is refused', t => {
   }
 })
 
+test('Avenue cannot be parked on a missing strip when a song opens', t => {
+  const { project, docs, row } = desk(t)
+  const bus = project.addAudioTrack()
+  addStripDevice(project, bus, key)
+  row(bus).settings.write({ Lfader: -24 })
+  const file = JSON.parse(docs.save())
+  file.trackLayout.audio = []
+  const broken = JSON.stringify(file)
+  const opened = desk(t)
+  const before = opened.docs.save()
+  assert.throws(() => opened.docs.inspect(broken), /Avenue belongs to a missing strip/)
+  assert.throws(() => opened.docs.load(broken), /Avenue belongs to a missing strip/)
+  assert.equal(opened.docs.save(), before)
+})
+
 test('Avenue survives save, reopen and track undo, and its offline frame drives the Studio kernel', t => {
   const { project, docs, row } = desk(t)
   const bus = project.addAudioTrack()
@@ -350,7 +365,12 @@ test('Every Avenue rotary control, both sidechain banks and both output faders r
   assert.match(clear.textContent, /SC Listen L/)
   assert.match(clear.textContent, /SC Listen R/)
   const previous = read()
+  const rounded = root.querySelector('button[aria-label="Rounded Tone"]')
   clear.click()
+  // Neither click waits for the clear or the preceding button press to paint.
+  rounded.click()
+  assert.deepEqual({ ...read() }, { ...previous, rounded: 1, Lsolo0: 0, Rsolo2: 0, Llisten: 0, Rlisten: 0 })
+  rounded.click()
   await ready()
   assert.deepEqual({ ...read() }, { ...previous, Lsolo0: 0, Rsolo2: 0, Llisten: 0, Rlisten: 0 })
   assert.equal(root.querySelector('button.auditions'), null)
