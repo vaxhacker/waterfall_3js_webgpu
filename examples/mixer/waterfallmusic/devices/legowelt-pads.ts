@@ -13,8 +13,8 @@ import {
 
 // Fourteen kits, 224 pads and 224 different recordings by Legowelt. `recording`
 // is one of the rack's sixteen takes, by its permanent number. `hit` is one of
-// DRUMWELT's own, by its place in pad-recordings.ts. Songs store the kit by its
-// place here, so new kits go at the end.
+// DRUMWELT's own, by its place in pad-recordings.ts. Songs and presets name a kit
+// by its place here.
 const hits: Source[] = []
 const hit = (index: number) => (hits[index] ??= unpack('hit-' + index, padTakes[index]!))
 type Slot = [name: string, from: (take: number) => Source, take: number, settings?: Patch]

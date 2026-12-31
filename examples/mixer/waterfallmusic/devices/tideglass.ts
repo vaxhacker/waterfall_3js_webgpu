@@ -31,7 +31,7 @@ const dials: Dial[] = [
   field('decaySlope', 'Fall shape', 0, -100, 100, '%'),
   field('releaseSlope', 'Release shape', 0, -100, 100, '%'),
   field('stretch', 'Time', 1, 0.25, 4, '×', 0.25),
-  { ...menu('wrap', 'Loop end', ['Cut', 'Carry']), added: true },
+  menu('wrap', 'Loop end', ['Cut', 'Carry'], 1),
   field('amount', 'Amount', 82, 0, 100, '%'),
   menu('mode', 'Travel', ['Above base', 'Around base', 'Set range']),
   field('base', 'Resting value', 18, 0, 127),
@@ -430,7 +430,6 @@ export const device: Device = {
   face,
   process,
   wraps: p => !!p.wrap,
-  start: { wrap: 1 },
   presets: [
     { name: 'Glint', patch: { wrap: 1 } },
     {

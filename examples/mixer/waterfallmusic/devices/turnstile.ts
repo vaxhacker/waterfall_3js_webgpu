@@ -1,4 +1,3 @@
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import type { AudioFrame, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
@@ -230,8 +229,9 @@ function render(p: Patch, frame: AudioFrame) {
   const samples = (rate * 15) / frame.tempo
   const smooth = Math.round(rate * p.seam! * 0.001)
   const delay = Math.max(1, Math.round(samples * widths[Math.round(p.window!)]!))
-  // A splice can skip a quarter window. Scrub can travel over four samples per tick.
-  const jump = p.soundVersion ? Math.max(4, delay / 8) : 4
+  // How many samples the read head may leap before the seam is faded again. A splice
+  // can skip a quarter of the window, and a fast Scrub travels over four samples per tick.
+  const jump = Math.max(4, delay / 8)
   const feedback = p.returnLevel! / 100
   const hop = Math.round(rate * p.grain! * 0.0005)
   const pitch = 2 ** (p.grainTune! / 12)
@@ -572,7 +572,6 @@ export const device: Device = {
     { key: 'grain', label: 'Grain size', min: 0, max: 120, step: 1, value: 0, unit: 'ms' },
     { key: 'grainTune', label: 'Grain pitch', min: -24, max: 24, step: 1, value: 0, unit: 'st' },
     ...laneDials,
-    soundVersion,
   ],
   presets: [
     { name: 'Half ticket', patch: { cellA: 3, cellB: 2, cellC: 4, cellD: 1 } },
