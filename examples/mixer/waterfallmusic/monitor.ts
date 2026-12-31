@@ -477,7 +477,7 @@ export class MusicToolbar extends ClockPanel {
   private get rate() {
     return this.transport.project.sequence.tempo / 60
   }
-  private part<T extends Element>(name: string) {
+  private piece<T extends Element>(name: string) {
     return this.renderRoot.querySelector<T>(name)!
   }
   /** Bar, beat and sixteenth, each from 1. */
@@ -491,17 +491,17 @@ export class MusicToolbar extends ClockPanel {
   /** Runs on every tick. The cap and the digits slide. Nothing is laid out again. */
   protected paint() {
     const { transport: t, rate } = this
-    const slider = this.part<SongSlider>('song-slider')
+    const slider = this.piece<SongSlider>('song-slider')
     if (!slider) return
     slider.position = t.position * rate
     // While a hand moves the cap, read out where it would land.
     const seconds = this.scrubbed === undefined ? t.position : this.scrubbed / rate
     const [bar, beat, sixteenth] = this.place(seconds)
     const width = String(Math.ceil(slider.bars)).length
-    this.part<SlideDigits>('.place').value = `${String(bar).padStart(width, '0')}.${beat}.${sixteenth}`
+    this.piece<SlideDigits>('.place').value = `${String(bar).padStart(width, '0')}.${beat}.${sixteenth}`
     // Beat 9 at 50 BPM is at 10.799999999999999 seconds, which should read 10.8.
     const tenths = Math.floor(seconds * 10 + 1e-6)
-    this.part<SlideDigits>('.time').value =
+    this.piece<SlideDigits>('.time').value =
       `${Math.floor(tenths / 600)}:${((tenths % 600) / 10).toFixed(1).padStart(4, '0')}`
   }
   /** Light the orb and the groove of the volume from the sound itself. */
@@ -519,8 +519,8 @@ export class MusicToolbar extends ClockPanel {
       return Math.max((loud * settings.audioLevel) / 100, this.levels[i] - down, 0)
     }
     this.levels = [side(0), side(1)]
-    const orb = this.part<WaterOrb>('water-orb')
-    orb.level = this.part<StreamFader>('stream-fader').levels = this.levels
+    const orb = this.piece<WaterOrb>('water-orb')
+    orb.level = this.piece<StreamFader>('stream-fader').levels = this.levels
     if (t.playing) orb.pulse = (t.position * this.rate) % 1
     // Dark and silent: update once more, which stops this clock.
     if (!this.alive) this.requestUpdate()
