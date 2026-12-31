@@ -1297,10 +1297,13 @@ export const device: Device = {
     {
       name: 'Geyser field',
       patch: {
-        ...initial(designs[0]!),
+        ...initial(designs[3]!),
         ...kit(5119),
         ...alive,
         drums: 1,
+        sens: 90,
+        wrapX: 248,
+        wrapY: 511,
         // Two bars of these drums take twice as long to work out as of the others.
         length: 16,
         repeats: 1,
