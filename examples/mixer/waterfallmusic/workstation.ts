@@ -1,66 +1,65 @@
 import '@waterfallsim/studio/ui/face-picker'
-import { removalUndo, trackControls, type ChannelRename } from '@waterfallsim/studio/ui/channel-controls'
-import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
-import { devices, ids as constellationIds, type Rack } from '@waterfallmusic/sdk/constellation/bank'
+import { type DesktopPictures, installAppearance } from '@waterfallmusic/sdk/appearance'
+import { musicAutomation, musicCommands } from '@waterfallmusic/sdk/automation'
+import { mainName } from '@waterfallmusic/sdk/chain-place'
+import { ids as constellationIds, devices, type Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { devicePanel } from '@waterfallmusic/sdk/constellation/faces/host'
-import { installAppearance, type DesktopPictures } from '@waterfallmusic/sdk/appearance'
-import { musicCommands, musicAutomation } from '@waterfallmusic/sdk/automation'
-import { offerPage, type AppCommand } from '@waterfallsim/sdk/automation'
-import { launcherOnly } from '@waterfallsim/studio/ui/events'
-import { omitParameters, omitSimulationSources } from '@waterfallsim/studio/ui/input-routing'
-import { MusicDocuments, documentsApp } from '@waterfallmusic/sdk/documents'
+import { documentsApp, MusicDocuments } from '@waterfallmusic/sdk/documents'
 import { exportApp } from '@waterfallmusic/sdk/export-window'
 import { holdPattern, releasePatterns } from '@waterfallmusic/sdk/pattern-slot'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
+import { type AppCommand, offerPage } from '@waterfallsim/sdk/automation'
+import { type ChannelRename, removalUndo, trackControls } from '@waterfallsim/studio/ui/channel-controls'
+import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
+import { launcherOnly } from '@waterfallsim/studio/ui/events'
+import { omitParameters, omitSimulationSources } from '@waterfallsim/studio/ui/input-routing'
 import { html } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
-import { mainName } from '@waterfallmusic/sdk/chain-place'
 import '@waterfallsim/studio/ui/instrument-menu'
 import '@waterfallsim/studio/ui/instrument-view'
 import '@waterfallsim/studio/ui/mixer'
 import '@waterfallsim/studio/ui/sensor-studio'
 import '@waterfallsim/studio/ui/sidechain'
 import '@waterfallsim/studio/ui/spectra-scope'
-import type { InstrumentView } from '@waterfallsim/studio/ui/instrument-view'
+import { stripTitles } from '@waterfallmusic/sdk/channel-title'
+import { createMusicControllers, type MusicMixer, type PlayOn } from '@waterfallmusic/sdk/controllers'
+import type { DuetDesktop } from '@waterfallmusic/sdk/desktop'
+import { rememberMetronome } from '@waterfallmusic/sdk/metronome'
+import { audioTrackLimit, MusicProject } from '@waterfallmusic/sdk/project'
+import { decodePart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
+import { exportSong, MusicTransport } from '@waterfallmusic/sdk/transport'
+import { choosePlayback } from '@waterfallsim/studio/scene/audio-output'
+import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
+import type { MappingEdit } from '@waterfallsim/studio/scene/modulation'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import type { VoiceId } from '@waterfallsim/studio/scene/voice'
+import { appIcon } from '@waterfallsim/studio/ui/app-activity'
+import { type AppId, appDirectory } from '@waterfallsim/studio/ui/app-directory'
+import { ClickMapping } from '@waterfallsim/studio/ui/click-mapping'
+import { controllerApp } from '@waterfallsim/studio/ui/controller-studio'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import {
+  type InstrumentId,
+  instrumentFor,
+  instrumentIds,
+  instruments,
+} from '@waterfallsim/studio/ui/instrument-catalog'
 import { revealInstrument } from '@waterfallsim/studio/ui/instrument-jump'
+import type { InstrumentView } from '@waterfallsim/studio/ui/instrument-view'
+import type { SoundMixer, StripRack } from '@waterfallsim/studio/ui/mixer'
 import type { SensorStudio } from '@waterfallsim/studio/ui/sensor-studio'
 import type { InstrumentJump } from '@waterfallsim/studio/ui/setting-place'
 import type { InputDestination, SideChain } from '@waterfallsim/studio/ui/sidechain'
 import type { SpectraSettings } from '@waterfallsim/studio/ui/spectra-scope'
-import type { SoundMixer, StripRack } from '@waterfallsim/studio/ui/mixer'
-import type { Field } from '@waterfallsim/studio/ui/fields'
-import {
-  instrumentFor,
-  instrumentIds,
-  instruments,
-  type InstrumentId,
-} from '@waterfallsim/studio/ui/instrument-catalog'
-import { appIcon } from '@waterfallsim/studio/ui/app-activity'
-import { appDirectory, type AppId } from '@waterfallsim/studio/ui/app-directory'
-import { controllerApp } from '@waterfallsim/studio/ui/controller-studio'
-import { choosePlayback } from '@waterfallsim/studio/scene/audio-output'
-import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
-import { ClickMapping } from '@waterfallsim/studio/ui/click-mapping'
-import type { MappingEdit } from '@waterfallsim/studio/scene/modulation'
-import type { VoiceId } from '@waterfallsim/studio/scene/voice'
-import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
-import type { DuetDesktop } from '@waterfallmusic/sdk/desktop'
-import { decodePart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
-import { stripTitles } from '@waterfallmusic/sdk/channel-title'
-import { audioTrackLimit, MusicProject } from '@waterfallmusic/sdk/project'
-import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
-import { rememberMetronome } from '@waterfallmusic/sdk/metronome'
-import { createMusicControllers, type MusicMixer, type PlayOn } from '@waterfallmusic/sdk/controllers'
+import { RouteView } from '@waterfallsim/studio/ui/used-routes'
 import '@waterfallmusic/sdk/monitor'
 import type { MidiChannelMixer } from '@waterfallmusic/sdk/midi-mixer'
 import '@waterfallmusic/sdk/midi-mixer'
+import { audioStripActions, audioStripRouting } from '@waterfallmusic/sdk/audio-print'
 import type { NoteSource } from '@waterfallmusic/sdk/chain-signal'
 import { DeviceLauncher, deviceNames } from '@waterfallmusic/sdk/device-launcher'
 import { forgetRemoval } from '@waterfallmusic/sdk/device-removal'
 import { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
-import type { MusicTrackChain } from '@waterfallmusic/sdk/track-chain'
-import type { DeviceContext } from '@waterfallmusic/sdk/track-device-view'
-import { audioStripRouting, audioStripActions } from '@waterfallmusic/sdk/audio-print'
 import {
   resetSends,
   returnControls,
@@ -68,9 +67,11 @@ import {
   sendsOf,
   stripState,
 } from '@waterfallmusic/sdk/return-strips'
+import type { MusicTrackChain } from '@waterfallmusic/sdk/track-chain'
+import type { DeviceContext } from '@waterfallmusic/sdk/track-device-view'
+import falls from './mixer-falls.webp'
 import glass from './music.svg' with { type: 'text' }
 import tile from './music-tile.svg' with { type: 'text' }
-import falls from './mixer-falls.webp'
 
 // Strips are installed over the falls, as in MIDI Mixer.
 const bay = `box-sizing:border-box;padding:9px;--mixer-bay:#17302f url("${falls}") 62% 24% / cover;--mixer-bay-label:#0c1a1acc`
@@ -99,6 +100,8 @@ export function createWorkstation(
 ) {
   if (project.clips !== clips.deck) throw Error('The print deck must belong to this project')
   const { sequence, receiver, audio, chain, scene } = project
+  // A face has more room for its own controls without the rows nobody uses.
+  new RouteView(shell, undefined, true)
   const mapping = new ClickMapping(
     shell,
     () => scene,
