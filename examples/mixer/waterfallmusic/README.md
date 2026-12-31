@@ -478,23 +478,23 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 
 Open **Apps → WaterfallScript**. Run `help()` to list commands or `help("set_channel", "volume")` for a field and its range. Use `find("wf33")` to find settings and `describe("audioWf33X")` to read the current value and limits.
 
-| Key | At the prompt |
-| --- | --- |
-| Enter | Run, or continue an open group on an indented line |
-| Shift+Enter | Insert a line break. Touch screens also have **New line** |
-| Ctrl+Enter or ⌘+Enter | Run the text as written |
-| Tab and Shift+Tab | Complete a name, field or argument. Cycle through matches. Enter accepts a match and Escape cancels it |
-| ↑ or ↓ | Recall at the first or last line. Down past the newest command restores your draft |
-| Ctrl+C | Cancel the input when nothing is selected |
+| Key                   | At the prompt                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------ |
+| Enter                 | Run, or continue an open group on an indented line                                                     |
+| Shift+Enter           | Insert a line break. Touch screens also have **New line**                                              |
+| Ctrl+Enter or ⌘+Enter | Run the text as written                                                                                |
+| Tab and Shift+Tab     | Complete a name, field or argument. Cycle through matches. Enter accepts a match and Escape cancels it |
+| ↑ or ↓                | Recall at the first or last line. Down past the newest command restores your draft                     |
+| Ctrl+C                | Cancel the input when nothing is selected                                                              |
 
 Click an earlier command to edit it. A failed submission stays in the prompt at the error. A submission can stage several score, mixer and routing changes with one transport command. If validation or evaluation fails, the changes and the command are discarded.
 
 ```js
-const initial = clock().tempo
-clock(120, 16, 25)
-channel(1, {pan: 64})
-print("Previous tempo", initial)
-clock()
+const initial = clock().tempo;
+clock(120, 16, 25);
+channel(1, { pan: 64 });
+print("Previous tempo", initial);
+clock();
 ```
 
 Open up to eight terminals with **+**. They edit one song. Each has its own draft, variables, last result (`_`), colors, 200 recent inputs and 200 transcript entries. Drag tabs or use Shift with the arrow keys to move them. The docking arrow moves the row to the bottom or top. Use **−** to close a tab and **↶** to reopen the last one. Closing the window keeps the tabs until the desk closes. Reloading the page discards them.
@@ -505,19 +505,19 @@ The `tabs()` function groups controls **inside one answer**. These controls foll
 
 ```js
 tabs(
-  slider("audioWf33X"),
-  select("audioWf33Sound"),
-  button("Center", () => channel(1, {pan:64}))
-)
+	slider("audioWf33X"),
+	select("audioWf33Sound"),
+	button("Center", () => channel(1, { pan: 64 })),
+);
 ```
 
 Use `tracks()` to see the available MIDI channels and audio buses. On an empty desk, run these commands **one submission at a time**. A device marked as song-wide moves from its current track.
 
 ```js
-add_track({kind:"midi"})
-find_devices({search:"Glassfin"})
-add_device({channel:1, key:"chain:glassfin"})
-devices({channel:1})
+add_track({ kind: "midi" });
+find_devices({ search: "Glassfin" });
+add_device({ channel: 1, key: "chain:glassfin" });
+devices({ channel: 1 });
 ```
 
 External callers can use `desk.script.run(source)` or construct `new MusicScript(project, transport)` for score operations. The interpreter sees named operations and ordinary data. It has no DOM, file, network or device handles.
@@ -557,17 +557,17 @@ const edit = await api.call("music_run_script", {
 if (edit.error) throw Error(edit.error);
 ```
 
-| Area           | Tools following `music_`                                               |
-| -------------- | ---------------------------------------------------------------------- |
-| Clock          | `get_status`, `set_clock`, `transport`, `cue`, `repeat`, `set_tuning`  |
-| Score          | `get_track`, `set_track`, `set_step`, `set_lane`, `set_effects`        |
-| Patterns       | `set_pattern`, `launch_pattern`                                        |
-| MIDI and audio | `get_channels`, `set_channel`, `get_inputs`, `set_input`, `modulate`   |
+| Area           | Tools following `music_`                                                        |
+| -------------- | ------------------------------------------------------------------------------- |
+| Clock          | `get_status`, `set_clock`, `transport`, `cue`, `repeat`, `set_tuning`           |
+| Score          | `get_track`, `set_track`, `set_step`, `set_lane`, `set_effects`                 |
+| Patterns       | `set_pattern`, `launch_pattern`                                                 |
+| MIDI and audio | `get_channels`, `set_channel`, `get_inputs`, `set_input`, `modulate`            |
 | Tracks         | `tracks`, `add_track`, `devices`, `find_devices`, `add_device`, `bypass_device` |
-| History        | `undo`, `redo` |
-| KEYBINDINGZ    | `find_dials`, `set_dial`, `find_commands`, `bindings`, `edit_bindings` |
-| Pads           | `sampler_bank`, `route_sampler`, `pad_source`, `edit_pad`              |
-| Desk           | `list_apps`, `set_app`, `script_reference`, `run_script`               |
+| History        | `undo`, `redo`                                                                  |
+| KEYBINDINGZ    | `find_dials`, `set_dial`, `find_commands`, `bindings`, `edit_bindings`          |
+| Pads           | `sampler_bank`, `route_sampler`, `pad_source`, `edit_pad`                       |
+| Desk           | `list_apps`, `set_app`, `script_reference`, `run_script`                        |
 
 The device and controller searches and `bindings` page through 24 results at a time. Read the
 binding revision before sending a batch. Use unsigned command IDs and signed
