@@ -139,6 +139,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 export const device: Module = {
   id: 'rifflelive',
   title: 'Riffle',
+  viewKeys: ['lane', 'rules', 'scope', 'palette', 'copyFrom'],
   kind: 'effect',
   accent: '#56e6db',
   help: 'Records this strip continuously. The first pass plays through. Draw a new order, reverse a slice or freeze the sound while the other lanes run.',

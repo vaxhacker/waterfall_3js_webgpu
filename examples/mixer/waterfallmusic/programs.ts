@@ -63,7 +63,7 @@ interface Shape {
   /** For a factory list without a Default. */
   readonly defaults?: Values
   /** The page on screen, or the power switch. Neither belongs to a program. */
-  readonly skip?: string | undefined
+  readonly skip?: string | readonly string[] | undefined
   /** Returns what a program keeps, or throws. */
   check(values: Values): Values
   readonly user: UserBank
@@ -209,7 +209,7 @@ function shapeFor({ entry, settings, bus = channelIds[0]! }: ProgramOwner): Shap
     // Use the same missing-key values as a song, before matching or loading.
     // The host omits routing fields from a modulator's portable settings.
     const dials = spec.dials.filter(d => fields.includes(d.key))
-    return music({ check: patch => readDevicePatch({ ...spec, dials }, patch) })
+    return music({ skip: spec.viewKeys, check: patch => readDevicePatch({ ...spec, dials }, patch) })
   }
   if (bank === 'strip') {
     if (entry.key === avenue.key) return music({ check: avenuePreset })
@@ -311,6 +311,7 @@ export function programSource(device: ProgramOwner): ProgramSource | undefined {
   if (!settings) return
   const shape = shapeOf(device)
   const { skip, check, user } = shape
+  const omitted = (field: string) => (typeof skip === 'string' ? field === skip : skip?.includes(field))
   const bank = bankOf(device.entry.key, settings.factory, shape)
   const at = () => uid + '#' + (settings.part ?? '')
   const rows = (): readonly Row[] => {
@@ -376,10 +377,10 @@ export function programSource(device: ProgramOwner): ProgramSource | undefined {
       const last = lastOf(device)
       const now: Values = settings.read()
       const fits = ({ patch }: Row) =>
-        Object.keys(patch).every(field => field === skip || same(patch[field], now[field]))
+        Object.keys(patch).every(field => omitted(field) || same(patch[field], now[field]))
       // A program that sets only some dials cannot tell where the others came from.
       const exact = (row: Row) =>
-        fits(row) && Object.keys(now).every(field => field === skip || same(row.patch[field], now[field]))
+        fits(row) && Object.keys(now).every(field => omitted(field) || same(row.patch[field], now[field]))
       const chosen = list.find(({ id }) => id === last.get(at()))
       // Two programs can hold the same settings. Prefer the one that was chosen, then a name of the user's own.
       const match =
