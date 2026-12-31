@@ -42,10 +42,18 @@ test('level and harmonics follow the algebra', () => {
 })
 
 test('a tone folded at half the rate is found at its new pitch', () => {
-  const [, , top] = measure('fold', cubic)
+  const top = measure('fold13000', cubic)
   close(top.at, 48000 - 3 * 13000, 6, 'folded pitch')
   close(top.worst, 20 * Math.log10(0.729 / 12 / 0.9), 0.1, 'folded level')
-  assert.ok(measure('fold', same).every(({ worst }) => worst < -120))
+  for (const hz of [5000, 9000, 13000]) {
+    assert.ok(measure('fold' + hz, same).worst < -120)
+    // One second of echo carries over from note to note. It is not a false tone.
+    const echo = x => {
+      const late = v => v.map((s, i) => 0.6 * s + 0.4 * (i >= rate ? v[i - rate] : 0))
+      return { l: late(x.l), r: late(x.r), stop: x.stop }
+    }
+    assert.ok(measure('fold' + hz, echo).worst < -80, `an echo at ${hz} Hz`)
+  }
 })
 
 test('the comb reads a one-pole filter to within 0.05 dB', () => {

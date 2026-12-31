@@ -1,6 +1,7 @@
 // The deep test: exact readings and every sound we have through each device.
 //   node tests/the-squirts/deep.mjs --out .cache/deep-devices [--only limiter] [--rate 48000] [--jobs 3]
-// --flips runs only the rapid switching between sounds, --tour only the tour.
+// --flips runs only the rapid switching between sounds, --tour only the tour,
+// --tones only the exact readings.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -22,26 +23,27 @@ const share = x => {
   return { l: copy(x.l), r: copy(x.r), stop: x.stop }
 }
 const shareAll = set => Object.fromEntries(Object.entries(set).map(([name, x]) => [name, share(x)]))
-// Everything that gets played. With --flips or --tour the rest stays empty.
-function stimuli(rate, { flips, tour }) {
-  const all = !flips && !tour,
-    every = everySound(rate),
-    // Real recordings and music flip. Test signals do not.
-    flipped = flipping(
-      rate,
-      1973,
-      every.filter(s => s.family !== 'test').map(s => s.x),
-    ),
-    paired = pairing(rate)
+// Everything that gets played. With --flips, --tour or --tones the rest stays empty.
+function stimuli(rate, { flips, tour, tones }) {
+  const all = !flips && !tour && !tones,
+    // The tones need no recordings, and so no ffmpeg.
+    every = all || flips || tour ? everySound(rate) : []
   return {
-    tones: all ? shareAll(signals(rate)) : {},
+    tones: all || tones ? shareAll(signals(rate)) : {},
     sounds: all ? every.map(({ name, family, x }) => ({ name, family, x: share(x) })) : [],
     // The track is already in shared memory. See layout().
     track: all || tour ? layout(every, rate) : null,
-    patterns: (all || flips) && {
-      flipped: { ...flipped, x: share(flipped.x), still: share(flipped.still) },
-      paired: { ...paired, x: share(paired.x) },
-    },
+    patterns: all || flips ? switching(rate, every) : null,
+  }
+}
+function switching(rate, every) {
+  // Real recordings and music flip. Test signals do not.
+  const music = every.filter(s => s.family !== 'test').map(s => s.x),
+    flipped = flipping(rate, 1973, music),
+    paired = pairing(rate)
+  return {
+    flipped: { ...flipped, x: share(flipped.x), still: share(flipped.still) },
+    paired: { ...paired, x: share(paired.x) },
   }
 }
 
@@ -110,6 +112,7 @@ if (!isMainThread && workerData?.squirts) {
       jobs: { type: 'string', default: '3' },
       flips: { type: 'boolean', default: false },
       tour: { type: 'boolean', default: false },
+      tones: { type: 'boolean', default: false },
     },
   })
   const rate = Number(values.rate),
@@ -166,7 +169,7 @@ if (!isMainThread && workerData?.squirts) {
   for (const f of found) console.log(`${f.id.padEnd(12)} ${f.name}: ${f.text}`)
   for (const r of failed) console.error(`${r.id} did not run: ${r.failure}`)
   console.log(
-    `${results.length - failed.length} devices, ${[values.flips && 'flips only', values.tour && 'tour only'].filter(Boolean).join(' and ') || `${shared.stimuli.sounds.length} sounds each`}, ${found.length} findings, ${failed.length} failures`,
+    `${results.length - failed.length} devices, ${[values.flips && 'flips only', values.tour && 'tour only', values.tones && 'tones only'].filter(Boolean).join(' and ') || `${shared.stimuli.sounds.length} sounds each`}, ${found.length} findings, ${failed.length} failures`,
   )
   if (failed.length) process.exitCode = 1
 }

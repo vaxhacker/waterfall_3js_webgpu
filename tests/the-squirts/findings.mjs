@@ -7,7 +7,10 @@ export function findings(device, exact, sounds, flips, tour) {
   // `size` is how bad it is in the unit of that finding, for sorting.
   const out = [],
     say = (kind, size, text) => out.push({ id: device.id, name: device.name, kind, size, text })
-  const { jump, fold, quarter, hush, left } = exact // empty when only the flips ran
+  const { jump, quarter, hush, left } = exact // empty when only the flips ran
+  const folds = Object.keys(exact)
+    .filter(name => name.startsWith('fold'))
+    .map(name => exact[name])
   if (jump?.dip > dips[device.family]) {
     say('dip', jump.dip, `cuts ${jump.dip.toFixed(1)} dB too far after a loud hit before it settles`)
   }
@@ -26,7 +29,7 @@ export function findings(device, exact, sounds, flips, tour) {
       third = loud?.harmonics[1]
     if (third > -60) say('bass', third, `adds a third harmonic at ${third.toFixed(0)} dB to a loud 100 Hz tone`)
   }
-  const worst = fold?.reduce((a, b) => (b.worst > a.worst ? b : a))
+  const worst = folds.length ? folds.reduce((a, b) => (b.worst > a.worst ? b : a)) : null
   // Old samplers fold on purpose. That is most of their sound.
   if (worst?.worst > -40 && device.family !== 'converter')
     say(

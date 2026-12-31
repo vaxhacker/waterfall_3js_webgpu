@@ -148,14 +148,17 @@ export function signals(rate) {
   // Shared parts of the signals below.
   const low = tone(60),
     high = tone(7000),
-    folds = foldTones.map(tone),
     hit = tone(997),
     carrier = tone(3000)
   // A loud bass note with a quiet treble note on top, 12 dB apart. A device that
   // bends puts copies of the bass around the treble.
   out.pair = make(1.2, t => 0.4 * low(t) + 0.1 * high(t))
-  // Three high notes in turn, 1.2 s each.
-  out.fold = make(foldTones.length * 1.2, t => 0.9 * folds[min(foldTones.length - 1, floor(t / 1.2))](t))
+  // Three high notes. Each is a signal of its own, so each gets a fresh device.
+  // In one signal, an echo of the 5 kHz note counts as a false tone of the next.
+  for (const hz of foldTones) {
+    const x = tone(hz)
+    out['fold' + hz] = make(1.2, t => 0.9 * x(t))
+  }
   // Quiet, one loud second, quiet again. 0.8 against 0.03 is a step of 28.5 dB.
   out.jump = make(4, t => (t >= 1 && t < 2 ? 0.8 : 0.03) * hit(t))
   // Quiet tone with loud bursts of rising length, one every 1.2 s.
@@ -206,21 +209,18 @@ const readers = {
   // Anything between the harmonics came back down from above half the rate.
   // Within 175 Hz of one it is wobble, as from a chorus or a tape. Levels are
   // against the tone that went in, since a filter may remove the tone itself.
-  fold(_x, y, rate) {
-    const m = mid(y)
-    return foldTones.map((hz, j) => {
-      const s = spectrum(m, round((j * 1.2 + 0.4) * rate), size),
-        k = round((hz * size) / rate),
-        clear = round((175 * size) / rate)
-      let worst = 0,
-        at = 0
-      for (let i = 20; i < s.length - 8; i++)
-        if (i % k > clear && k - (i % k) > clear && s[i] > worst) {
-          worst = s[i]
-          at = i
-        }
-      return { hz, worst: tidy(db(worst) - db(0.9)), at: tidy((at * rate) / size) }
-    })
+  fold(_x, y, rate, hz) {
+    const s = spectrum(mid(y), round(0.4 * rate), size),
+      k = round((hz * size) / rate),
+      clear = round((175 * size) / rate)
+    let worst = 0,
+      at = 0
+    for (let i = 20; i < s.length - 8; i++)
+      if (i % k > clear && k - (i % k) > clear && s[i] > worst) {
+        worst = s[i]
+        at = i
+      }
+    return { hz, worst: tidy(db(worst) - db(0.9)), at: tidy((at * rate) / size) }
   },
   // Gain against the input before, during and after one second of a loud tone.
   jump(x, y, rate) {
@@ -310,9 +310,10 @@ const readers = {
     noise: tidy(level(max(power(y.l, round(0.4 * rate), y.l.length), power(y.r, round(0.4 * rate), y.r.length)))),
   }),
 }
-// Pick the reader by signal name. The three ladders share one.
+// Pick the reader by signal name. Ladders and folds end in their pitch.
 export function read(name, x, y, rate) {
-  return name.startsWith('ladder') ? readers.ladder(x, y, rate, Number(name.slice(6))) : readers[name](x, y, rate)
+  const [, kind, hz] = name.match(/^([a-z]+)(\d*)$/)
+  return readers[kind](x, y, rate, Number(hz))
 }
 
 /** One sound through a device: what it did to level, width, tone and tail. */
