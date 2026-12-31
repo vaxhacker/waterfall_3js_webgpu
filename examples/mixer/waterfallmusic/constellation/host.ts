@@ -111,6 +111,8 @@ export function createRack(
   ownerOf?: (id: Id) => number,
   inserts?: InsertClock,
   song?: object,
+  /** When the first sound can come, in seconds of the context. */
+  start = 0,
 ) {
   type Voice = {
     id: Id
@@ -479,9 +481,14 @@ export function createRack(
         retire(voice)
         voice = undefined
       }
+      // Note velocity already includes the receiving channel's CC7 and CC11.
+      const scale = !slot.channel && track ? track.gain : 1
+      const level = (slot.level / 100) * scale
       if (!voice) {
         const output = ctx.createGain()
-        output.gain.value = 0
+        // One that comes in while the song plays fades in. Before that nothing can
+        // click, and an export has no time ahead of its first attack for a fade.
+        output.gain.value = !ctx.currentTime || ctx.currentTime < start ? level : 0
         const envelope = ctx.createGain()
         envelope.connect(output)
         const unit = spec.create(follows || withdrawable(spec) ? noteContext : ctx, envelope)
@@ -535,9 +542,7 @@ export function createRack(
         voice.balance.pan.setTargetAtTime(pan, ctx.currentTime, 0.012)
         voice.pan = pan
       }
-      // Note velocity already includes the receiving channel's CC7 and CC11.
-      const scale = !slot.channel && track ? track.gain : 1
-      voice.output.gain.setTargetAtTime((slot.level / 100) * scale, ctx.currentTime, 0.012)
+      voice.output.gain.setTargetAtTime(level, ctx.currentTime, 0.012)
       if (voice.unit.stream) followStream(voice, slot, rack, !!patches[id], tick, tempo, positionAt)
       voice.unit.update(patches[id] ?? slot.patch, root, tempo)
     }

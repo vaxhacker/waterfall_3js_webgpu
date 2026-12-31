@@ -1396,6 +1396,38 @@ test('Glacier Mill keeps a swung key to the MIDI note-off at the new tempo', asy
   assert.ok(Math.abs(held.at(-1).end - off.at - .6) < 1e-6)
 })
 
+test('an instrument has its full level at the first attack, live and in an export', t => {
+  const song = millSong(t)
+  const slot = { ...fresh('stackshack'), on: true, level: 60 }
+  /** The gain of the instrument `time` seconds in. It glides with a time constant of 12 ms. */
+  const levelAt = ({ first, events }, time) => {
+    let level = first, last = 0, target = first
+    const glide = at => target + (level - target) * Math.exp(-(at - last) / .012)
+    for (const e of events.filter(e => e.time <= time)) [level, last, target] = [glide(e.time), e.time, e.n]
+    return glide(time)
+  }
+  const play = (offline, start, power = 0) => {
+    const { ctx, nodes, advance } = millGraph(offline)
+    song.setConstellation({ stackshack: { ...slot, on: !power } })
+    const rack = music.startRack(song, ctx, ctx, start, start, start + 4)
+    if (power) {
+      advance(power)
+      song.setConstellation({ stackshack: slot })
+      rack.pump(power)
+    }
+    const gate = nodes.find(n => n.outputs.has(ctx.input('Synth')))
+    const { gain } = nodes.find(n => n.kind === 'Gain' && n.outputs.has(gate))
+    rack.close()
+    return time => +levelAt(gain, time).toFixed(3)
+  }
+  const exported = play(true, 0), live = play(false, .055)
+  assert.equal(exported(0), .6)
+  assert.equal(live(.055), .6)
+  // One that comes in later still fades in.
+  const added = play(false, .055, 1)
+  assert.deepEqual([added(1), added(1.2)], [0, .6])
+})
+
 test('Glacier Mill does not pick a released key back up on the next tempo change', async t => {
   const { ctx } = await changeMillTempo(t, true)
   const held = ctx.players.filter(n => n.loop && n.buffer?.length === 128)
