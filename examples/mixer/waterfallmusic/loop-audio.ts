@@ -1,19 +1,36 @@
 // Play a part of a rendered sound over and over, without a click at the seam.
 //
-// Devices and recordings are rendered for the whole song, so every place in the
-// song sounds the same with and without a loop range. A loop is a cut out of
+// Devices are rendered for the whole song, so every place in the song sounds the
+// same with and without a loop range. A loop is a cut out of
 // that render. The audio device repeats the cut itself, so it stays in time in
 // a background tab too. Where the sound at the end of the cut does not meet the
 // sound at its start, a crossfade over the last milliseconds joins them. It ends
 // on the loop start, so an attack on the first beat keeps its full edge.
 
-import type { LoopTake } from '@waterfallmusic/sdk/clip-transport'
 import type { PerformanceClock } from '@waterfallmusic/sdk/loop-clock'
 
-export { type LoopTake, playTake } from '@waterfallmusic/sdk/clip-transport'
+/** One player to start. Times are absolute, offsets are seconds in the buffer. */
+export interface LoopTake {
+  readonly buffer: AudioBuffer
+  readonly at: number
+  readonly offset: number
+  readonly loop?: { readonly from: number; readonly to: number }
+  readonly until?: number
+}
+/** Start one of them. The caller connects it and closes it. */
+export function playTake(source: AudioBufferSourceNode, take: LoopTake) {
+  source.buffer = take.buffer
+  if (take.loop) {
+    source.loop = true
+    source.loopStart = take.loop.from
+    source.loopEnd = take.loop.to
+  }
+  source.start(take.at, take.offset)
+  if (take.until !== undefined) source.stop(take.until)
+}
 
-/** A render of the song from its start, in seconds. A recording is silent past
- * its end. A pattern goes on by repeating `repeat`. */
+/** A render of the song from its start, in seconds. It is silent past its end,
+ * unless it goes on by repeating `repeat`. */
 export interface Timeline {
   readonly buffer: AudioBuffer
   readonly repeat?: { readonly from: number; readonly to: number } | undefined

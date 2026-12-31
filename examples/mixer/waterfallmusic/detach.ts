@@ -1,5 +1,5 @@
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
-import { devices, type Slot } from '@waterfallmusic/sdk/constellation/bank'
+import { devices, inputChannel, type Slot } from '@waterfallmusic/sdk/constellation/bank'
 import type { Placement } from '@waterfallmusic/sdk/owners'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 
@@ -9,11 +9,9 @@ import type { MusicProject } from '@waterfallmusic/sdk/project'
 /** The Constellation devices on a track. An instrument that is switched off
  * is still there. A modulator is there while it listens to the notes. */
 export function constellationOn(project: MusicProject, channel: number): readonly string[] {
-  return Object.entries(devices).flatMap(([id, { kind, midi }]) => {
+  return Object.keys(devices).filter(id => {
     const slot = project.constellation[id]
-    if (!slot || !midi) return []
-    const at = kind === 'instrument' ? slot.channel : slot.patch.noteSource ? (slot.channel ?? 1) : 0
-    return at === channel ? [id] : []
+    return slot && inputChannel(id, slot) === channel
   })
 }
 

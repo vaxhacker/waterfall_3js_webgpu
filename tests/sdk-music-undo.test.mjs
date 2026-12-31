@@ -185,15 +185,14 @@ test('listeners hear about a restored track once, with its connections in place'
   assert.ok(!seen.includes(true), 'The send is parked from the first event')
 
   for (const n of [1, 2, 3]) p.routeAudio(n, a, false)
-  for (const slot of [0, 1]) p.routeClip(slot, a)
   history.look()
   p.removeAudioTrack(a)
   const events = []
-  for (const type of ['clip-route', 'audio-route', 'gate-change', 'tracks', 'change'])
-    p.addEventListener(type, () => events.push([type, p.audioTo(1), p.audioTo(3), p.clipTo(1)]))
+  for (const type of ['audio-route', 'gate-change', 'tracks', 'change'])
+    p.addEventListener(type, () => events.push([type, p.audioTo(1), p.audioTo(3)]))
   history.undo()
-  assert.deepEqual(events.map(([type]) => type).sort(), ['audio-route', 'change', 'clip-route', 'gate-change', 'tracks'])
-  for (const [type, ...routes] of events) assert.deepEqual(routes, [a, a, a], type)
+  assert.deepEqual(events.map(([type]) => type).sort(), ['audio-route', 'change', 'gate-change', 'tracks'])
+  for (const [type, ...routes] of events) assert.deepEqual(routes, [a, a], type)
 })
 
 test('an invalid Octopus link leaves every arm alone', t => {
@@ -320,7 +319,6 @@ function scramble({ p, s }, { below, pick }) {
     () => p.routeStrip(bus, pick([...audio, 'main', 'sends'])),
     () => p.listenTo(bus, pick(audio), pick(['pre', 'post', 'mixer']), 'in'),
     () => p.routeAudio(n, pick([...audio, 'off'])),
-    () => p.routeClip(below(2), pick([...audio, 'off'])),
     () => p.tune({ [`audioMix${bus}Pan`]: below(100) - 50, [`audioMix${bus}TapeA`]: -below(40) }),
     () => p.receive('Wf33', n),
     () => p.sampler.route({ channel: n }),

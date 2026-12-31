@@ -284,13 +284,37 @@ function lowpass(filter, src) {
   })
 }
 
+// Powers and logarithms round the last bits of a double differently from one release of Node to the next. These
+// reference numbers have six decimals, so 0.000001 Hz or dB is as close as they can be compared.
+const written = 1e-6
+// The cutoff in Hz, Q, resonance in dB and gain of each of the 16 steps.
+const wheel = [
+  [5125.409674, 0.956401, -0.387196, 1],
+  [376.036869, 2.134869, 6.587425, 0.684407],
+  [854.501141, 1.374459, 2.762633, 0.852971],
+  [234.243576, 4.2964, 12.662094, 0.482445],
+  [1828.83391, 1.875531, 5.462486, 0.730193],
+  [510.429173, 3.231182, 10.187229, 0.556313],
+  [2900.900849, 1.564511, 3.887572, 0.799486],
+  [7255.177863, 1.033685, 0.287768, 0.983571],
+  [907.263098, 5.150512, 14.237008, 0.440631],
+  [220.621122, 2.559275, 8.162339, 0.625089],
+  [1641.864021, 1.605565, 4.112559, 0.789198],
+  [394.49991, 3.774485, 11.537155, 0.51472],
+  [3708.662772, 1.117214, 0.962731, 0.946088],
+  [303.079295, 1.875531, 5.462486, 0.730193],
+  [849.396734, 4.186541, 12.437106, 0.488734],
+  [2149.957553, 2.695353, 8.612314, 0.609105],
+]
 test('Millwheel keeps both channels, cascades low passes and reaches Q 100 on the band pass', () => {
   const m = modules.millwheel
   const p = old('millwheel')
-  assert.equal(
-    digest(sample(i => [m.target(p, i % 16, rate), m.steps({ ...p, division: i % 20 }, i)])),
-    'b0c154ff44abbc9a059fc63d',
-  )
+  for (const [i, row] of wheel.entries()) {
+    const { hz, q, db, compensation } = m.target(p, i, rate)
+    for (const [k, value] of [hz, q, db, compensation].entries()) near(value, row[k], written)
+  }
+  // Whole steps and their fractions need no powers, so they are the same bits everywhere.
+  assert.equal(digest(sample(i => m.steps({ ...p, division: i % 20 }, i))), '794fdb42aad43abc745d1a36')
   const base = { ...fresh('millwheel').patch, cut0: 500, res0: 0 }
   const first = graph('millwheel', { ...base, ...versions.millwheel[0] })
   const next = graph('millwheel', base)
@@ -589,10 +613,23 @@ test('Eight Springs keeps the last held key when switching to Shared', () => {
   unit.close()
 })
 
+// The pitch in Hz on 64 half steps of the flight at 220 Hz.
+const flight = [
+  538.461093, 554.869765, 571.778463, 589.202424, 607.157351, 625.659422, 644.725312, 664.372203,
+  684.617798, 676.261988, 668.008161, 659.855073, 651.801493, 643.846209, 635.988019, 628.225738,
+  620.558197, 598.112517, 576.4787, 555.627381, 535.530258, 516.16005, 497.490466, 479.496163,
+  462.152717, 452.790003, 443.616968, 434.629768, 425.824639, 417.197893, 408.745915, 400.465165,
+  392.352174, 389.684534, 387.035031, 384.403543, 381.789947, 379.19412, 376.615943, 374.055295,
+  371.512058, 378.160738, 384.928406, 391.817189, 398.829256, 405.966812, 413.232104, 420.627418,
+  428.155081, 429.32508, 430.498276, 431.674679, 432.854296, 434.037136, 435.223209, 436.412523,
+  437.605087, 449.098245, 460.893256, 472.998049, 485.420759, 498.169737, 511.25355, 524.680994,
+]
 test('Breezy Boardwalk snaps all 121 pitches before glide and preserves both hand axes', () => {
   const m = modules.windover
   const continuous = old('windover')
-  assert.equal(digest(sample(i => m.target(continuous, i / 2, 220, rate))), '1a8bc38aa70e577d09315b82')
+  const path = sample(i => m.target(continuous, i / 2, 220, rate))
+  for (const [i, { frequency }] of path.entries()) near(frequency, flight[i], written)
+  assert.equal(digest(path.map(({ gain }) => gain)), 'd14e9a49a1b49606a71889b0')
   const p = { ...fresh('windover').patch, loop: 0, cc1: 90, cc6: 32, scale: 0 }
   const set = new Set()
   for (let y = 0; y <= 127; y++) {

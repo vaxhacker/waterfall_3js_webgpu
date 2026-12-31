@@ -211,7 +211,6 @@ test('one history step covers a route, layer, channel or removal and redo return
   check(() => p.routeAudio(1, b))
   check(() => p.routeStrip(a, b))
   check(() => p.listenTo(b, a))
-  check(() => p.routeClip(0, b))
   check(() => takeOff(p, trackDevices(p, 1).find(d => d.entry.key === 'chain:pitch')))
   check(() => p.removeMidiTrack(2))
   check(() => p.removeAudioTrack(b))
