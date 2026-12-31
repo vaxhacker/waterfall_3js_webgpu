@@ -245,15 +245,15 @@ const sensorBank = {
   },
   defaults: { audioHammerStrike, audioMacawStrike, audioDiveInput, audioWaterInput, stoppedVoices: null },
 }
-// Moving EQ bands, on Master, every strip and both returns. The cliffs were
-// the last group before them. Future groups follow both.
+// Moving EQ bands, on Master, every strip and both returns. They follow Avenue,
+// the tone controls and the Gate's expander. Future groups follow them.
 const afterCliffs = settingGroups.indexOf(cliffSurfaceSettings) + 1
 const audioTable = { ...audio, ...insertDefaults }, dialTable = { ...dials, ...insertControls }
 const movingBank = {
   controls: Object.fromEntries(Array.from(movingKeys).map(key => [key, Reflect.get(dialTable, key)])) as Pick<typeof dialTable, MovingKey>,
   defaults: Object.fromEntries(Array.from(movingKeys).map(key => [key, Reflect.get(audioTable, key)])) as Pick<typeof audioTable, MovingKey>,
 }
-// Avenue follows them, ahead of any later group.
+// Avenue follows the cliffs, the last group of 1.28.
 const avenueBank = { controls: {}, defaults: { avenue: null } }
 const storedGroups = [
   ...settingGroups.slice(0, afterOctopus),
@@ -271,13 +271,13 @@ const storedGroups = [
   ...settingGroups.slice(afterHorses, afterCoast),
   sensorBank,
   ...settingGroups.slice(afterCoast, afterCliffs),
-  movingBank,
   avenueBank,
   towToneBank,
   {
     controls: Object.fromEntries(Object.entries(insertControls).filter(([key]) => expansionKeys.has(key))),
     defaults: Object.fromEntries(Object.entries(insertDefaults).filter(([key]) => expansionKeys.has(key))),
   },
+  movingBank,
   ...settingGroups.slice(afterCliffs),
 ]
 const audioGroups = withStudioEffects(storedGroups, studioDefaults, {
