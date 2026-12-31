@@ -51,6 +51,7 @@ the individual part share one implementation. For example, importing
 | `audio/mastering` | `audio/fourier`, `audio/mastering-worklet`, `audio/module` |
 | `audio/eq-match` | Average a playing channel, compare two averages and fit EQ bands |
 | `audio/eq-collision` | Regions where two playing channels hide each other |
+| `audio/spectral-eq` | Bands that move only the frequencies over a threshold, and their processor |
 | `presets` | Named snapshots, JSON storage and change notifications |
 | `search` | Studio catalog search, diacritic folding and exact hashtag matches |
 | `dom` | Single module |

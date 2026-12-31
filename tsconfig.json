@@ -54,6 +54,9 @@
       "@waterfallsim/sdk/audio/nodes": [
         "./src/sim/audio-nodes.ts"
       ],
+      "@waterfallsim/sdk/audio/spectral-eq": [
+        "./src/audio/spectral-eq.ts"
+      ],
       "@waterfallsim/sdk/audio/spectrum": [
         "./src/audio/spectrum.ts"
       ],

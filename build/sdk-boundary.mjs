@@ -19,6 +19,7 @@ const entries = {
   'audio/eq-match': ['src/audio/eq-match.ts', ...sdk('audio/decibels'), ...sdk('audio/mastering')],
   'audio/eq-collision': ['src/audio/eq-collision.ts', ...sdk('audio/decibels')],
   'audio/stereo-stats': ['src/audio/stereo-stats.ts'],
+  'audio/spectral-eq': ['src/audio/spectral-eq.ts', ...sdk('audio/fourier')],
   'audio/spectrum': ['src/audio/spectrum.ts', ...sdk('audio/decibels'), ...sdk('audio/fourier')],
   'audio/fourier': ['src/audio/fourier.ts'],
   'audio/envelope': ['src/audio/envelope.ts'],
