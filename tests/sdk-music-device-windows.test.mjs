@@ -222,6 +222,28 @@ test('for a device on no track the picker opens at it and the song stays as it i
   assert.deepEqual(uids(), [])
 })
 
+test('the picker shows the row of the device it opens at', async t => {
+  const all = await desk(t)
+  const { music: { launcher }, window, deep, settle } = all
+  // A closed popover has no size. In an open one the list is 100 px high and
+  // the chosen row lies 400 px down.
+  let open = false
+  const { showPopover } = window.HTMLElement.prototype
+  window.HTMLElement.prototype.showPopover = function () {
+    open = true
+    showPopover.call(this)
+  }
+  window.Element.prototype.getBoundingClientRect = function () {
+    const [top, bottom] = !open ? [0, 0] : this.matches('[role=listbox]') ? [0, 100] : this.matches('[aria-selected=true]') ? [400, 420] : [0, 0]
+    return { x: 0, y: top, left: 0, right: 0, width: 0, top, bottom, height: bottom - top }
+  }
+  await launcher.open('agate')
+  await settle()
+  assert.equal(picker(all).chosen, 'studio:agate')
+  const [browser] = deep('music-device-browser')
+  assert.equal(browser.shadowRoot.querySelector('[role=listbox]').scrollTop, 320)
+})
+
 test('the picker waits when several other tracks have the device', async t => {
   const all = await desk(t, 3)
   const { music: { launcher }, api, project, sequence, settle, uids } = all

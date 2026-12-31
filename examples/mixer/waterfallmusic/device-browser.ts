@@ -220,7 +220,8 @@ export class MusicDeviceBrowser extends LitElement {
     }
     if (changes.has('step') && changes.get('step')) this.follow()
   }
-  private reveal() {
+  /** Bring the chosen row into view. A picker that is still closed has no size. */
+  reveal() {
     const list = this.renderRoot.querySelector<HTMLElement>('[role=listbox]')
     const row = list?.querySelector<HTMLElement>('[aria-selected=true]')
     if (!list || !row) return
@@ -585,7 +586,9 @@ export class MusicAddDevice extends LitElement {
       { signal },
     )
     await this.browser?.updateComplete
-    if (!signal.aborted) this.browser?.focus({ preventScroll: true })
+    if (signal.aborted) return
+    this.browser?.reveal()
+    this.browser?.focus({ preventScroll: true })
   }
   private get browser() {
     return this.renderRoot.querySelector<MusicDeviceBrowser>('music-device-browser')
