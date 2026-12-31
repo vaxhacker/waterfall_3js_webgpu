@@ -190,7 +190,7 @@ function settles(p: Patch) {
 }
 
 const render: NonNullable<Device['render']> = (p, f) => {
-  display.record(p, f, settles(p))
+  display.record(p, f)
   const { left, right, rate } = f
   const n = Math.min(left.length, right.length)
   if (n < 2) {
@@ -200,7 +200,7 @@ const render: NonNullable<Device['render']> = (p, f) => {
   }
   const step = (15 * rate) / f.tempo
   // Capture ends once. Later passes keep the same frozen piece.
-  const latch = p.freeze ? Math.max(1, Math.round(p.capture! * 0.01 * passFrames(f, p, settles(p)))) : n
+  const latch = p.freeze ? Math.max(1, Math.round(p.capture! * 0.01 * passFrames(f))) : n
   const { at, bank, travel } = cycle(p)
   const walk = travel(f.length, f.tempo, f.notes)
   const a = channel(p, rate, step, n)

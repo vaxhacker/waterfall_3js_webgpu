@@ -281,7 +281,7 @@ function settles(p: Patch) {
 }
 
 function render(p: Patch, frame: AudioFrame) {
-  display.record(p, frame, settles(p))
+  display.record(p, frame)
   const { rate, left, right, root } = frame
   left.fill(0)
   right.fill(0)
@@ -327,7 +327,7 @@ function render(p: Patch, frame: AudioFrame) {
   const pitchRatio = (source.rate / rate) * (root / 440)
   const tune = p.intune ? (flat[source.id] ?? 0) : 0
   // Latch holds to the end of each pass, including any unheard passes.
-  const pass = p.gate === 1 ? passFrames(frame, p, settles(p)) : length
+  const pass = p.gate === 1 ? passFrames(frame) : length
   const shortest = Math.max(2, Math.round(2 * ms))
   function amp(t: number) {
     return t < attack ? t / attack : 1 - (1 - sustain) * Math.min(1, (t - attack) / decay)

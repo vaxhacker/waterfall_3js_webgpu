@@ -117,33 +117,8 @@ export function releaseEnd({ left, right, rate, open }: AudioFrame) {
   }
 }
 
-/** A percentage capture or a note latched to the end counts just one pass.
- * In an open render bars counts every pass, including the unheard ones.
- * Only the last pass can be one frame longer. */
-export function passFrames(f: AudioFrame, patch: Patch, wait: number) {
-  const n = f.left.length
-  if (!f.open) return n
-  // renderOn repeats the score and advances each copy by exactly the
-  // rounded duration. Use that spacing when a track has events. With no
-  // events, exclude runs shorter than the requested cycle unless the
-  // 16-bar song limit could have cut the cycle short.
-  const events = f.notes.length ? f.notes : f.controls
-  const wanted = soundBars(patch)
-  for (let count = 9; count >= 2; count--) {
-    if (f.bars) {
-      const bars = f.bars / count
-      if (!Number.isInteger(bars) || bars > 16 || (bars <= 8 && bars % wanted)) continue
-    }
-    const size = Math.floor(n / count)
-    if (!size || n - count * size > 1 || events.length % count) continue
-    if (Math.min(8, Math.max(1, Math.ceil((wait * f.rate) / size))) !== count - 1) continue
-    const later = (size * f.tempo) / (15 * f.rate)
-    if (events.length && Math.abs(events[events.length / count]!.at - events[0]!.at - later) > 1e-6) continue
-    const steps = f.length - (count - 1) * later
-    if (Math.abs(steps - Math.round(steps)) < 1e-6) return size
-  }
-  return Math.floor(n / 2)
-}
+/** A percentage capture or a note latched to the end counts just one pass. */
+export const passFrames = (f: AudioFrame) => (f.open && f.pass) || f.left.length
 
 /** The host can tile one track over a longer song, even on export. Remember
  * the scheduled score (never the audio) so the lamp can use the same clock
@@ -158,10 +133,10 @@ export function sceneClock() {
   }
   const tracks = new Map<number, Run>()
   const clocks = new WeakMap<Face['change'], { run: Run; tick: number; repeated: boolean }>()
-  function record(patch: Patch, f: AudioFrame, wait: number) {
+  function record(patch: Patch, f: AudioFrame) {
     if (!f.scheduled) return
     const { channel, notes, controls, tempo, length, bars = 1 } = f
-    const steps = Math.round((passFrames(f, patch, wait) * tempo) / (15 * f.rate))
+    const steps = Math.round((passFrames(f) * tempo) / (15 * f.rate))
     tracks.set(channel, { patch, notes, controls, tempo, length, bars, steps, offset: length - steps })
   }
   function view(state: Face) {
@@ -859,7 +834,7 @@ const clock = sceneClock()
 const settles = (p: Patch) =>
   Math.max(tail(slowStep * p.low!, p.lowReturn!, p.mix!), tail(slowStep * p.high!, p.highReturn!, p.mix!))
 function render(p: Patch, f: AudioFrame) {
-  clock.record(p, f, settles(p))
+  clock.record(p, f)
   f.left.fill(0)
   f.right.fill(0)
   const notes = playNotes(f.notes, f.length, noteLimit(f))

@@ -8,6 +8,7 @@ import {
   MusicDocuments,
   renderDevices,
   blendSeam,
+  renderOn,
   deviceBank,
   fresh,
 } from './midi/workstation.mjs'
@@ -387,4 +388,30 @@ test('a device can read the whole song without making it longer', () => {
   } finally {
     canon.cycle = cycle
   }
+})
+
+test('a short pass gets as many unheard passes as a late sound needs', () => {
+  // A click that arrives two seconds after its note, in passes of a tenth of a second.
+  const rate = 1000
+  const seen = []
+  const late = {
+    settles: () => 2,
+    render(_, f) {
+      seen.push([f.pass, f.left.length])
+      for (const hit of f.notes) {
+        const i = Math.round((hit.at * 15 * f.rate) / f.tempo) + 2 * f.rate
+        if (i < f.left.length) f.left[i] = f.right[i] = 0.5
+      }
+    },
+  }
+  const silent = () => ({ left: new Float32Array(100), right: new Float32Array(100) })
+  const frame = {
+    ...silent(), rate, root: 440, tempo: 150, length: 1, bars: 1, channel: 1,
+    controls: [], sources: [], notes: [{ at: 0, length: 1, note: 60, velocity: 100 }],
+  }
+  const first = silent()
+  renderOn(late, {}, frame, first, 0)
+  assert.deepEqual(seen, [[100, 2100]])
+  assert.equal(frame.left[0], 0.5)
+  assert.ok(first.left.every(x => x === 0))
 })

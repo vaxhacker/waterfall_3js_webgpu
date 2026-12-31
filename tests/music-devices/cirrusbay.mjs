@@ -281,11 +281,27 @@ for (const d of device.dials) {
 	// Several bars in one score are the host's business. A single render of
 	// one bar is the same for every choice.
 	if (d.label === "Repeats") continue;
-	const region = d.key.match(/^(?:start|size|pitch|gain|dust|smear)([A-H])$/);
+	const region = d.key.match(/^(?:start|size|pitch|gain|dust|smear|drift|bend)([A-H])$/);
 	const tune = { source: 2 };
 	const input = { notes: [hit(60, 4)], length: 8 };
 	if (region)
 		Object.assign(tune, { route: 2, focus: 1 + "ABCDEFGH".indexOf(region[1]) });
+	// A region's own glides act on the way to it, with Travel. Come from another one.
+	if (region && /^(?:drift|bend)/.test(d.key)) {
+		const here = region[1];
+		const there = here === "A" ? "B" : "A";
+		Object.assign(tune, {
+			route: 0,
+			count: 8,
+			travel: 1,
+			["start" + there]: 0,
+			["pitch" + there]: 0,
+			["start" + here]: 90,
+			["pitch" + here]: 12,
+			...Object.fromEntries([..."ABCDEFGH"].map((k) => ["stay" + k, 1])),
+		});
+		Object.assign(input, { length: 12, notes: [hit(60, 12)] });
+	}
 	if (d.key.startsWith("stay"))
 		Object.assign(input, { length: 12, notes: [hit(60, 12)] });
 	if (d.key.startsWith("stay"))

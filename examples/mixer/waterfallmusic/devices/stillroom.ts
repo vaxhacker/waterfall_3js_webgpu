@@ -333,7 +333,7 @@ function settles(p: Patch) {
 }
 
 function render(p: Patch, frame: AudioFrame) {
-  panelClock.record(p, frame, settles(p))
+  panelClock.record(p, frame)
   const { rate, tempo, left, right } = frame
   const length = left.length
   if (!length || !p.mix) return

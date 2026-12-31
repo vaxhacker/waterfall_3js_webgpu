@@ -119,6 +119,9 @@ export interface AudioFrame extends Score {
   loop?: boolean
   /** The host joins the ends of this buffer. Leave them uncut, without a fade. */
   open?: boolean
+  /** Frames of one pass in an open buffer, which holds two or more of them. The
+   * last one repeats. It can be one frame longer than the others. */
+  pass?: number
   rate: number
   root: number
   left: Float32Array

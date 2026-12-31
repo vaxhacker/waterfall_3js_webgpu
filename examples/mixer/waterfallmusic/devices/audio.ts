@@ -125,7 +125,8 @@ export function renderOn(d: Device, patch: Patch, frame: AudioFrame, first: Ster
   const size = first.left.length
   const later = (size * frame.tempo) / (15 * frame.rate)
   const wait = d.settles?.(patch) ?? 0
-  const passes = Math.max(1, Math.min(mostPasses, Math.ceil((wait * frame.rate) / size)))
+  const most = Math.max(mostPasses, Math.ceil((longestWait * frame.rate) / size))
+  const passes = Math.max(1, Math.min(most, Math.ceil((wait * frame.rate) / size)))
   const each = <T extends { at: number }>(events: readonly T[]) =>
     Array.from({ length: passes + 1 }, (_, n) =>
       n ? events.map(e => ({ ...e, at: e.at + n * later })) : events,
@@ -142,6 +143,7 @@ export function renderOn(d: Device, patch: Patch, frame: AudioFrame, first: Ster
     ...frame,
     ...run,
     open: true,
+    pass: size,
     length: passes * later + frame.length,
     bars: bars * (passes + 1),
     notes: each(notes),
@@ -163,8 +165,11 @@ export function renderOn(d: Device, patch: Patch, frame: AudioFrame, first: Ster
   blendSeam(before, frame, count)
   if (before !== first) blendSeam(before, first, count)
 }
-/** 2.2 s, the longest delay of Phase Well, takes three bars at 300 BPM. */
+/** The unheard sound has a limit, as it costs as much as the rest: eight passes,
+ * or eight seconds if the passes are shorter than one. A bar of one sixteenth at
+ * 300 BPM lasts 50 ms, and the longest delay of Phase Well 2.2 s. */
 const mostPasses = 8
+const longestWait = 8
 
 /** The bars after which a channel itself repeats. A device on another track can
  * make the song's cycle longer. This channel then keeps its own, so it sounds
