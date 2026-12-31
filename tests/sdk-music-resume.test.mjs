@@ -157,6 +157,21 @@ test('a tempo change keeps the round', async t => {
   assert.deepEqual(pings(1), [300])
 })
 
+test('a faster tempo after a loop range keeps the round', async t => {
+  const { s, transport, run, pings } = canon(t)
+  transport.setLoopRange({ start: 0, length: 12 })
+  await transport.play()
+  // Just past the first jump back, so the song is in its second round.
+  run(transport.start + 1.55)
+  transport.setLoopRange(undefined)
+  await settle()
+  run(transport.start + 1.6)
+  s.clock(240, 16)
+  await settle()
+  // Step 3 has the echo of the round before. The song stands 50 ms in, at twice the speed.
+  assert.deepEqual(pings(0.6), [75])
+})
+
 test('an edit after a pause plays on in the same round', async t => {
   const { s, transport, run, pings } = canon(t)
   await transport.play()

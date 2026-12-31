@@ -79,7 +79,7 @@ export const withdrawable = (spec: RackDevice) => !!spec.oneShots || (!!spec.mid
 
 export const devices: Record<string, RackDevice> = {
   foreverfalls,
-  glaciermill,
+  glaciermill: streams(glaciermill),
   glasslake,
   floodbell: strikes(floodbell),
   eightings: streams(eightings),

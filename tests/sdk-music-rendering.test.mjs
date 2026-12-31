@@ -83,7 +83,8 @@ function buffer(channels, length, sampleRate) {
 
 // Track signal paths separately from control connections. Native Web Audio
 // nodes record scheduling here. The browser lab renders their actual output.
-function graph() {
+// `ends` tells a rack when a source is over, so that it can let one ring out.
+function graph(ends = false) {
   const nodes = []
   function node(kind, fields = {}) {
     const n = {
@@ -107,6 +108,8 @@ function graph() {
         return Math.min(this.stopTime ?? Infinity, own)
       },
       setPeriodicWave(wave) { this.wave = wave },
+      // The rack waits for the end of its sources this way, always once.
+      ...ends && { addEventListener(type, done) { if (type === 'ended') this.waiting = [...this.waiting ?? [], done] } },
       ...fields,
     }
     nodes.push(n)
@@ -138,7 +141,10 @@ function graph() {
     ctx.currentTime = time
     const over = nodes.filter(n => n.started && !n.ended && n.endTime <= time)
     for (const n of over) n.ended = true
-    for (const n of over) n.onended?.()
+    for (const n of over) {
+      n.onended?.()
+      for (const done of n.waiting ?? []) done()
+    }
   }
   return { ctx, nodes, advance }
 }
@@ -527,9 +533,13 @@ test('Music Constellation mouthriver sings the word of the step on the pitch of 
   assert.notEqual(next.buffer, first.buffer)
   assert.equal(next.buffer.duration.toFixed(3), first.buffer.duration.toFixed(3), 'on the same pitch')
 
-  // At its full length a consonant fills a short key. A longer key still gets the vowel.
+  // A consonant sounds at its full length. The vowel has the tune, so it comes by the middle of the key.
   const sung = duration => follow('mouthriver', { channel: 3, patch: words }, [{ at: 4, note: 57, velocity: 100, duration }]).started
-  assert.deepEqual(sung(.1).map(n => n.loop), [false])
+  for (const short of [.05, .1, .25]) {
+    const [word, vowel] = sung(short)
+    assert.deepEqual([word.loop, vowel?.loop], [false, true], short + ' s')
+    assert.ok(vowel.startTime - word.startTime <= short / 2 + 1e-9, short + ' s')
+  }
   const [word, vowel, ...rest] = sung(.9)
   assert.deepEqual([word.loop, vowel.loop, rest.length], [false, true, 0])
   assert.ok(vowel.startTime > word.startTime && vowel.startTime < word.startTime + word.buffer.duration)
@@ -660,8 +670,9 @@ for (const id of players) {
 // Glacier Mill 77 plays a key as a stream of short grains, which it hands to the
 // graph little by little. So it needs a clock, and tests of its own.
 /** Play hits of [time, note, velocity, duration] for some seconds. `every` is
- * how often the host calls. `act` runs once at its time. */
-function grind(hits, { seconds = 3, every = .016, patch = {}, act, offline } = {}) {
+ * how often the host calls. `act` runs once at its time. The page can `stall` from
+ * one time to another. */
+function grind(hits, { seconds = 3, every = .016, patch = {}, act, offline, stall } = {}) {
   const own = solo('glaciermill', patch, offline)
   const settings = { ...fresh('glaciermill').patch, ...patch }
   let sent = 0, acted = false
@@ -669,7 +680,7 @@ function grind(hits, { seconds = 3, every = .016, patch = {}, act, offline } = {
   const paths = new Map()
   const trace = () => {
     for (let n of own.voices) {
-      if (n.kind !== 'BufferSource' || paths.has(n)) continue
+      if (n.kind !== 'BufferSource' || n.loop || paths.has(n)) continue
       const gains = [], grain = n
       for (; n && n.kind !== 'WaveShaper'; [n] = n.outputs) if (n.kind === 'Gain') gains.push(n)
       // A key that was taken back at once never reached the output.
@@ -679,6 +690,7 @@ function grind(hits, { seconds = 3, every = .016, patch = {}, act, offline } = {
     }
   }
   for (let now = 0; now < seconds; now += every) {
+    if (stall && now > stall[0] && now < stall[1]) continue
     own.advance(now)
     own.unit.update(settings, 110, 120)
     for (; hits[sent]?.[0] < now + .08; sent++) own.press(...hits[sent])
@@ -763,6 +775,59 @@ test('Glacier Mill plays the same in an export as live', () => {
   const file = heard(grind(hits, { seconds: 3.2, every: 1024 / rate, offline: true }))
   assert.ok(live.length > 100)
   assert.deepEqual(file.sort(), live.sort())
+})
+
+test('Glacier Mill plays every grain of a dense chord live, and none late', () => {
+  // More than 128 at once, which is where its pattern stops when the page is busy.
+  const patch = { ...even, rate: 64, size: 1, stereo: 80 }
+  const hits = Array.from({ length: 64 }, (_, i) => [.1 + Math.floor(i / 8) * .25, 60 + (i % 8) * 3, 100, .24])
+  const audible = own => own.grains.filter(n => own.path(n)[1].gain.at(n.startTime + .001)).map(n => n.startTime.toFixed(6)).sort()
+  const live = grind(hits, { patch }), file = grind(hits, { patch, every: 1024 / rate, offline: true })
+  assert.deepEqual(audible(live), audible(file))
+  // From the first moment of an export too.
+  const [, ...opening] = grind([[0, 69, 100, 1]], { patch, every: 1024 / rate, offline: true }).grains.map(n => n.startTime)
+  const hops = opening.slice(1, 9).map((t, i) => t - opening[i])
+  assert.equal(opening[0], 0)
+  assert.ok(hops.every(hop => hop > 0 && Math.abs(hop - hops[7]) < 1e-9), 'a grain waited for the host: ' + hops)
+  // A page that stood still does not send all it missed at once.
+  const { grains } = grind([[.05, 57, 100, 3]], { patch, stall: [1, 1.6] })
+  const late = grains.map(n => n.startTime).filter(t => t > 1.55 && t < 1.7)
+  assert.ok(late.length > 4 && late.length < 12, late.length + ' grains')
+  assert.equal(new Set(late.map(t => t.toFixed(4))).size, late.length)
+})
+
+test('Glacier Mill keeps its stream, its take and its last note through edits', () => {
+  /** The device in a rack, with an analyser that hears a new pitch for every take. */
+  const run = (moves, seconds, notes = []) => {
+    const { ctx, nodes, advance } = graph(true)
+    const buses = Object.fromEntries([...sources, 'Grains'].map(name => [name, ctx.createGain()]))
+    const rack = createRack(ctx, buses)
+    let slot = { ...fresh('glaciermill'), on: true }, sent = 0, step = 0
+    const grid = { length: 16, channels: new Map([[3, notes]]) }
+    for (let now = 0; now < seconds; now += .016) {
+      advance(now)
+      for (; moves[sent]?.[0] <= now; sent++) {
+        const { patch, ...rest } = moves[sent][1]
+        slot = { ...slot, ...rest, patch: { ...slot.patch, ...patch } }
+      }
+      rack.update({ glaciermill: slot }, now * 8, 110, 120, grid)
+      const pulse = n => ({ step: n, time: n / 8, seconds: .125, root: 110, barSteps: 16, notes: grid })
+      const ahead = Array.from({ length: Math.max(0, step - Math.ceil(now * 8)) }, (_, i) => pulse(Math.ceil(now * 8) + i))
+      if (!rack.settled(now, ahead)) rack.refill(now, ahead)
+      for (; step / 8 < now + .08; step++) rack.pulse(step, step / 8, .125, 110, { barSteps: 16, notes: grid })
+    }
+    return nodes.filter(n => n.kind === 'BufferSource' && n.started && !n.loop)
+  }
+  const starts = grains => grains.filter(n => n.startTime < 3.5).map(n => +n.startTime.toFixed(6))
+  // A turned dial leaves the clock of the pattern alone.
+  const turning = Array.from({ length: 40 }, (_, i) => [1 + i * .05, { patch: { spray: i % 2 } }])
+  assert.deepEqual(starts(run(turning, 4)), starts(run([], 4)))
+
+  // Off during a held key: the grains that began may finish.
+  const key = [{ at: 0, note: 57, velocity: 100, duration: 1.9 }]
+  const played = run([[0, { channel: 3 }], [1, { on: false }]], 1.6, key).filter(n => n.startTime < 1)
+  assert.ok(played.length > 8)
+  for (const n of played) assert.ok(n.endTime >= n.startTime + n.buffer.duration - (n.skip ?? 0) - 1e-6, 'a grain was cut at ' + n.endTime)
 })
 
 test('Glacier Mill keeps a chord of loud keys below full scale', () => {

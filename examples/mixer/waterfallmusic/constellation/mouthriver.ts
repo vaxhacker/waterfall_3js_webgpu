@@ -424,8 +424,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       const { sound: word, tone } = syllable(p, step)
       say(word, 0)
       if (word === tone) return
-      // The vowel opens while the consonant fades.
-      const wait = (spoken(p, word) * 0.0007) / Math.max(0.1, Math.abs(p.bend!))
+      // The vowel opens while the consonant fades. It carries the tune, so on a
+      // short note it does not wait past the middle.
+      const wait = Math.min(gate / 2, (spoken(p, word) * 0.0007) / Math.max(0.1, Math.abs(p.bend!)))
       if (gate > wait + 0.02) say(tone, wait)
     },
     recall: notes.recall,

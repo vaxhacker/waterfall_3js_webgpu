@@ -837,9 +837,11 @@ export class MusicTransport extends EventTarget {
     if (this.tempo !== tempo || this.barLength !== length) {
       this.span = sequence.seconds
       const cue = (this.position * this.tempo) / tempo
+      // Count the rounds while the clock still has the tempo they were played in.
+      const { played } = this
       this.tempo = tempo
       this.rebar(length)
-      this.recue(cue)
+      this.recue(cue, played)
       return
     }
     if (this.span !== sequence.seconds) {
@@ -1184,25 +1186,41 @@ export function onlyStrip(song: MusicProject, bus: Bus) {
 }
 
 const block = 1024
+/** Seconds until the last audible moment of tails that are rendered already. */
+export function tailSeconds(tails: readonly { buffer: AudioBuffer }[]) {
+  let end = 0
+  for (const { buffer } of tails)
+    for (let side = 0; side < buffer.numberOfChannels; side++) {
+      const samples = buffer.getChannelData(side)
+      let i = samples.length
+      while (i > end && Math.abs(samples[i - 1]!) < silence) i--
+      end = i
+    }
+  return end / rate
+}
 /** Follow the level after the last note, one block at a time, until it is
- * known how much belongs to the song. */
-export function followTail() {
+ * known how much belongs to the song. `sure` is how many seconds belong to it in
+ * any case. A device that runs on can need its whole pass, and an even pass
+ * would look like a sound that never ends. */
+export function followTail(sure = 0) {
   // The longest echo on the desk waits six seconds. Silence has to outlast it.
   const wait = Math.ceil((7 * rate) / block)
+  const due = Math.ceil((sure * rate) / block)
   const peaks: number[] = []
   const at = (blocks: number) => (blocks * block) / rate
   return {
     /** Returns the seconds to keep and the length of the fade at their end. */
     read(peak: number, last = false) {
       peaks.push(peak)
+      if (peaks.length < due && !last) return
       const recent = Math.max(...peaks.slice(-wait))
       if (peaks.length >= wait && recent < silence)
         return { seconds: at(peaks.findLastIndex(p => p >= silence) + 1), fade: 0, audible: false }
       const earlier = Math.max(...peaks.slice(-2 * wait, -wait))
       // A level that stopped falling is a steady sound, such as hiss or an
       // endless echo. Keep what came before it and fade from there.
-      if (peaks.length >= 2 * wait && recent > earlier * 0.9) {
-        const steady = peaks.findLastIndex(p => p > recent * 2) + 1
+      if (peaks.length >= due + 2 * wait && recent > earlier * 0.9) {
+        const steady = Math.max(due, peaks.findLastIndex(p => p > recent * 2) + 1)
         return { seconds: at(steady) + 0.5, fade: 0.5, audible: recent > 1e-3 }
       }
       return last ? { seconds: at(peaks.length), fade: 0.5, audible: recent > 1e-3 } : undefined
@@ -1262,7 +1280,6 @@ async function render(
   // Bars rarely add up to an exact number of seconds. Do not let the rounding
   // add a frame. Calls without options keep the length they always had.
   const frames = Math.ceil(seconds * rate - (options ? 1e-6 : 0))
-  const length = frames + (wrap ? longestTail * rate : 0)
   const song = snapshot(project)
   const { sequence } = song
   startGenerators(sequence, start, seconds)
@@ -1278,6 +1295,9 @@ async function render(
   const report = (now = 0) => progress?.(Math.min(1, (done + now) / total))
 
   async function mixPass(parts: ReturnType<typeof renderParts>, { taps, only }: Pass, pass: number) {
+    // After what is sure to sound, leave time to hear whether anything goes on.
+    const sure = wrap ? tailSeconds(parts.tails) : 0
+    const length = frames + (wrap ? Math.ceil(Math.max(longestTail, sure + 15) * rate) : 0)
     const ctx = new OfflineAudioContext(2 * Math.max(1, taps.length), length, rate)
     const mix = new SoundMixer(
       ctx,
@@ -1347,7 +1367,7 @@ async function render(
       recordings = clips(mix, ctx, song, 0, start, false, cycle, wrap ? seconds : Infinity)
       releases.push(recordings.close)
       await mix.ready
-      const following = followTail()
+      const following = followTail(sure)
       let tail: Tail | undefined
       // Install the next boundary while still suspended. Offline rendering can
       // outrun an awaited resume and pass the next boundary in a single callback.

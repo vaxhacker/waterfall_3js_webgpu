@@ -1170,7 +1170,7 @@ function face(state: Face) {
     color:#001630;text-shadow:none;background:linear-gradient(#eafbff,#7aeeff 45%,#51c4f9 51%,#86f8ff);
     box-shadow:0 0 6px #3bdafa70,inset 0 -2px #1299c3,inset 0 1px white
   }
-  .cellarium .cm-top{display:grid;align-items:center;gap:var(--gap);grid-template-columns:minmax(0,1fr) clamp(156px,22cqi,226px) minmax(0,1fr)}
+  .cellarium .cm-top{display:grid;align-items:center;gap:var(--gap);grid-template-columns:minmax(0,1fr) clamp(186px,22cqi,226px) minmax(0,1fr)}
   .cellarium .cm-panel{display:grid;gap:6px}
   .cellarium .cm-screen,.cellarium .cm-bank,.cellarium .cm-sync,.cellarium .cm-map{
     border:1px solid #060b1a;border-radius:6px;

@@ -186,10 +186,17 @@ const show = value => {
 /** Fields added after 1.28 whose value here means "as it was in 1.28". An old
  * song gets them when it is opened. Any other value is still a difference. */
 const oldSound = { soundVersion: 0, voiceKit: 0 }
-/** The same for the dials that this build says it added, by their path. */
+const marksOldSound = (key, was, now) => was === undefined && Object.hasOwn(oldSound, key) && now === oldSound[key]
+
+/** The dials that this build says it added, by their path. An open song has them
+ * at their old value. Its file must not, so only the open song is read this way. */
 let added = {}
-const marksOldSound = (key, was, now, path) => was === undefined &&
-  (Object.hasOwn(oldSound, key) ? now === oldSound[key] : Object.hasOwn(added, path) && now === added[path])
+const asBefore = (was = {}, now = {}) => Object.fromEntries(Object.entries(now).map(([id, slot]) => [id, slot?.patch
+  ? { ...slot, patch: Object.fromEntries(Object.entries(slot.patch).filter(([key, value]) => {
+    const path = `constellation.${id}.patch.${key}`
+    return Object.hasOwn(was[id]?.patch ?? {}, key) || !Object.hasOwn(added, path) || value !== added[path]
+  })) }
+  : slot]))
 
 function differences(expected, actual, path = '', found = []) {
   if (found.length > 4 || same(expected, actual)) return found
@@ -199,7 +206,7 @@ function differences(expected, actual, path = '', found = []) {
   else
     for (const key of new Set([...Object.keys(expected), ...Object.keys(actual)])) {
       const place = Array.isArray(expected) ? `${path}[${key}]` : path ? path + '.' + key : key
-      if (!marksOldSound(key, expected[key], actual[key], place)) differences(expected[key], actual[key], place, found)
+      if (!marksOldSound(key, expected[key], actual[key])) differences(expected[key], actual[key], place, found)
     }
   return found
 }
@@ -233,7 +240,8 @@ const questions = {
   file: (want, { facts }) => differences(JSON.parse(want.saved), JSON.parse(facts.saved))
     .concat(facts.saved !== want.saved && same(JSON.parse(want.saved), JSON.parse(facts.saved)) ? ['same values in a different order'] : [])
     .concat(facts.problem ?? []).map(text => 'saved file: ' + text),
-  routing: (want, { facts }) => differences(want.routing, Object.fromEntries(Object.keys(want.routing).map(key => [key, facts.routing[key]]))),
+  routing: (want, { facts }) => differences(want.routing, Object.fromEntries(Object.keys(want.routing).map(key =>
+    [key, key === 'constellation' && facts.routing[key] ? asBefore(want.routing[key], facts.routing[key]) : facts.routing[key]]))),
   automation(want, { facts }, { defaults }) {
     const settings = { ...defaults, ...want.settings }
     const found = Object.keys(settings).filter(key => !same(settings[key], facts.settings[key]))

@@ -341,9 +341,10 @@ export function readHopper(patch: Patch) {
   return request.possible.length === 1 ? request.possible[0] : undefined
 }
 
-// Pausing and powering off close the processor. Hand an unkept take to the next
-// one in this context, so the patch that still names it can go on playing it.
-// The host can wrap the context, but its destination stays the same object.
+// Pausing and powering off end the processor, at once or after its last key.
+// Leave an unkept take here for the next one in this context, so the patch that
+// still names it can go on playing it. The host can wrap the context, but its
+// destination stays the same object.
 const parked = new WeakMap<object, { take: number; ice: Ice }>()
 
 // Played from notes, as the original is. Its level envelope starts at 10 ms of
@@ -460,6 +461,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         pending = 0
       } else wait = frame + ctx.sampleRate / 2
     }
+    if (!p.take || p.kept) parked.delete(ctx.destination)
+    else if (frozen) parked.set(ctx.destination, { take: p.take, ice: frozen })
     // Held keys go on with the settings of this moment.
     if (tempo) sixteenth = 15 / tempo
     for (const voice of notes.voices) voice.feed(p, ctx.currentTime + ahead)
@@ -475,7 +478,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     level = p.velocity! / 127,
     skip = 0,
   ) {
-    if (!g.level || (live.size >= 128 && !('startRendering' in ctx))) return
+    if (!g.level) return
+    // The pattern can fall behind a busy page. A key gives up its own late grains.
+    if (out === limiter && live.size >= 128 && !('startRendering' in ctx)) return
     const rate = Math.min(48000, ctx.sampleRate)
     const duration = Math.max(g.left, g.right)
     const buffer = ctx.createBuffer(2, Math.ceil(duration * rate), rate)
@@ -514,16 +519,36 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     amp.gain.setValueAtTime(level, off)
     amp.gain.linearRampToValueAtTime(0, end)
     amp.connect(trim).connect(guard.input())
+    // The host ends a device after the sources it saw at the start of a key. The
+    // later grains are news to it, so this silent one lasts as long as the key.
+    const hold = ctx.createBufferSource()
+    hold.buffer = ctx.createBuffer(1, 128, ctx.sampleRate)
+    hold.loop = true
+    hold.connect(amp)
+    hold.start(at)
+    hold.stop(end)
+    hold.onended = () => hold.disconnect()
     const grains = new Set<AudioBufferSourceNode>()
     let next = at
     let count = 0
     // Where a key that gave way falls silent, and when it did.
     let until = end
     let gave = 0
+    function silence() {
+      for (const source of grains) {
+        const finish = live.get(source)
+        if (!finish) continue
+        source.stop()
+        finish()
+      }
+      grains.clear()
+    }
     return {
       at,
       end,
       feed(p, to) {
+        // Nobody hears the rest of a key that gave way.
+        if (ctx.currentTime >= until) return silence()
         // The dial is the level of the device. The key adds its own velocity,
         // and drives the scan with it.
         const own = { ...p, key: p.key! + note - ownKey, velocity }
@@ -534,8 +559,11 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
           // A grain fades in. The first one is half over when the key goes down,
           // so the note starts at once.
           const early = !count++
-          const source = play(own, f.root, g, next, amp, p.velocity! / 127, early ? g.hop : 0)
-          if (source) grains.add(source)
+          // After a hold-up of the page all missed grains would start at once.
+          if (next >= ctx.currentTime) {
+            const source = play(own, f.root, g, next, amp, p.velocity! / 127, early ? g.hop : 0)
+            if (source) grains.add(source)
+          }
           if (!early) next += g.hop
         }
         for (const source of grains) if (!live.has(source)) grains.delete(source)
@@ -552,13 +580,10 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         until = end
       },
       close() {
-        for (const source of grains) {
-          const finish = live.get(source)
-          if (!finish) continue
-          source.stop()
-          finish()
-        }
-        grains.clear()
+        silence()
+        hold.onended = null
+        hold.stop()
+        hold.disconnect()
         trim.disconnect()
       },
     }
@@ -574,8 +599,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       if (!current) update(p, f.root, 15 / f.seconds)
       const voice = strike(f, note, velocity, duration)
       notes.room(voice.at)
-      // Just the first two grains now. A chord would hold up the page with more.
-      notes.add(voice).feed(p, voice.at + 0.001)
+      // At least the first two grains, and the others that are due before long.
+      notes.add(voice).feed(p, Math.max(voice.at + 0.001, ctx.currentTime + ahead))
     },
     recall: notes.recall,
     pulse(p, f) {
@@ -603,9 +628,6 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       input.disconnect()
       for (const tap of taps) tap.disconnect()
       limiter.disconnect()
-      if (frozen && current?.take && !current.kept)
-        parked.set(ctx.destination, { take: current.take, ice: frozen })
-      else parked.delete(ctx.destination)
       frozen = view = current = undefined
     },
   }
