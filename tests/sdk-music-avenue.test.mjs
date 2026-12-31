@@ -243,3 +243,67 @@ test('the picker and the fixed device show the Avenue console inside one titleba
     assert.equal(input.value, '0', 'the panel follows its device')
   }
 })
+
+test('Every Avenue rotary control, both sidechain banks and both output faders reach their own setting', async t => {
+  const { panel } = await import('./midi/device-panel.mjs')
+  const { window, rack, chain, row } = await panel(t, 'Master', key)
+  const face = rack.querySelector('music-avenue')
+  const ready = async () => {
+    await chain.updateComplete
+    await face.updateComplete
+  }
+  await ready()
+  const root = face.shadowRoot
+  const click = async label => {
+    const button = root.querySelector('button[aria-label="' + label + '"]')
+    assert.ok(button, label)
+    button.click()
+    await ready()
+  }
+  const read = () => row().settings.read()
+  const seen = new Set()
+  const check = async (name, selector) => {
+    const element = root.querySelector(selector)
+    assert.ok(element, name)
+    const start = read()
+    const field = element.closest('.knob')?.querySelector('select, input') ?? element
+    const options = field.tagName === 'SELECT'
+    const max = options ? field.options.length - 1 : Number(field.max)
+    const min = options ? 0 : Number(field.min)
+    const send = async value => {
+      field.value = String(value)
+      field.dispatchEvent(new window.Event(field.type === 'range' ? 'input' : 'change'))
+      await ready()
+      const actual = read()
+      assert.equal(actual[name], value, name)
+      assert.deepEqual({ ...actual }, { ...start, [name]: value }, name + ' moved another control')
+      if (field !== element) assert.equal(Number(element.getAttribute('aria-valuenow')), value, name)
+    }
+    await send(max)
+    await send(min)
+    await send(start[name])
+    seen.add(name)
+  }
+  row().settings.write({ InputLink: 0, ToneLink: 0, LimiterLink: 0, FilterLink: 0, outLink: 0, LimiterMode: 1 })
+  await ready()
+  const knob = (name, label) => check(name, '[role="slider"][aria-label="' + label + '"]')
+  for (const [name, label] of Object.entries({ balance: 'Balance', phase: 'Phase', style: 'Type', spread: 'Spreader' }))
+    await knob(name, label)
+  for (const side of ['L', 'R']) {
+    for (const stage of ['Input', 'Tone', 'Limiter', 'Filter']) await click(stage + ' ' + side)
+    const one = (name, label) => knob(side + name, side + ' ' + label)
+    const controls = { trim: 'Input', tape: 'Tape EQ', recovery: 'Recovery', make: 'Make up', ratio: 'Ratio',
+      mix: 'Mix', lowPass: 'Low pass', highPass: 'High pass', presence: 'Presence', lift: 'Presence gain' }
+    for (const [name, label] of Object.entries(controls)) await one(name, label)
+    for (let i = 0; i < 4; i++) {
+      for (const [name, label] of [['hz', 'frequency'], ['gain', 'gain'], ['shape', 'shape']])
+        await one(name + i, 'Band ' + (i + 1) + ' ' + label)
+    }
+    await click('Sidechain')
+    for (const [name, label] of Object.entries({ hp: 'high pass', lp: 'low pass', bell: 'centre', boost: 'gain' }))
+      await one(name, 'SC ' + label)
+    await click('Sidechain')
+    await check(side + 'fader', 'input[aria-label="' + side + ' output"]')
+  }
+  assert.equal(seen.size, 58)
+})
