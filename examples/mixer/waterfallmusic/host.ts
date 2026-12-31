@@ -2,6 +2,7 @@ import type { DesktopPictures } from '@waterfallmusic/sdk/appearance'
 import { mountClips } from '@waterfallmusic/sdk/clips'
 import { download } from '@waterfallmusic/sdk/wave'
 import { DuetDesktop } from '@waterfallmusic/sdk/desktop'
+import { deviceNames } from '@waterfallmusic/sdk/device-launcher'
 import { MusicProject } from '@waterfallmusic/sdk/project'
 import { createWorkstation, type WaterfallMusic } from '@waterfallmusic/sdk/ui'
 
@@ -60,7 +61,7 @@ export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOp
     clips.close()
     throw error
   }
-  const { desktop } = studio
+  const { desktop, launcher } = studio
   ownedProjects.add(studio.project)
   if (page) pageAttached = true
   const close = () => {
@@ -82,9 +83,10 @@ export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOp
   }
   try {
     const initial = options.initialApp ?? (page ? shell.initialApp : false)
-    if (initial !== false && !desktop.apps.some(app => app.id === initial))
+    if (initial !== false && !launcher.apps.some(app => app.id === initial))
       throw RangeError('Unknown desktop app: ' + initial)
-    shell.initialApp = initial || ''
+    const device = initial && deviceNames.has(initial) ? initial : undefined
+    shell.initialApp = device ? '' : initial || ''
     // Let frameworks move a live desk within a document in one synchronous
     // operation. Removing its enclosing view permanently releases the desk.
     shell.addController({
@@ -96,6 +98,11 @@ export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOp
     })
     window.addEventListener('pagehide', hide)
     container.append(frame)
+    // A device opens where it plays, once the desk is drawn.
+    if (device)
+      void shell.updateComplete.then(() => {
+        if (!closed && !desktop.active) return launcher.open(device)
+      })
     return {
       ...studio,
       shell,

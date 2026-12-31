@@ -26,6 +26,7 @@ import type { TrackDevice } from '@waterfallmusic/sdk/track-devices'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import '@waterfallmusic/sdk/editors'
 import '@waterfallmusic/sdk/generators/panel'
+import '@waterfallmusic/sdk/midi-effects-panel'
 import '@waterfallmusic/sdk/sampler'
 import dusk from './cascade-dusk.webp'
 import firelight from './cascade-firelight.webp'
@@ -36,9 +37,9 @@ import amber from './cascade-amber.webp'
 /** What only the desk around a track can supply. A device that needs a part
  * its host leaves out keeps its place in the chain and shows no panel. */
 export interface DeviceContext {
-  /** The panel of a Studio instrument, such as `wf33`. */
-  /** With a project it is a picture of the window as that song has it. */
-  studio?(id: string, project?: MusicProject): TemplateResult
+  /** The panel of a Studio instrument, such as `wf33`. With a project it is a
+   * picture of it as that song has it, beside the one on the track. */
+  studio?(id: string, picture?: MusicProject): TemplateResult
   /** Record the current WF-33 pattern, for the sampler. */
   capture?(): AudioBuffer
 }
@@ -142,6 +143,8 @@ const views: Record<string, View> = {
   generator: (id, { project, transport, device }) =>
     html`<music-generator titled .model=${id as GeneratorId} .sequence=${project.sequence} .transport=${transport}
       .channel=${device.channel} .track=${laneOf(device)}></music-generator>`,
+  'midi-effects': (_, { project, device }) =>
+    html`<midi-effects-panel titled .sequence=${project.sequence} .track=${laneOf(device)}></midi-effects-panel>`,
   constellation: (id, { project, transport, device }) =>
     html`<div @tune=${(event: CustomEvent<{ constellation: Rack }>) => {
       // Rack edits belong to the song, outside the Studio settings listener.
@@ -194,6 +197,7 @@ const widths: Record<string, number> = {
   strip: 890,
   chain: 760,
   px: 1034,
+  'midi-effects': 820,
   constellation: 890,
   sampler: 820,
   studio: 890,

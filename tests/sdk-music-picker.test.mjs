@@ -400,10 +400,11 @@ test('the search finds presets too, after names and tags', async t => {
   // The banks are read a little later, while the picker is in use already.
   await type('suspended rain')
   await settle(400)
-  assert.deepEqual(rows(), [drift.key])
+  // Mistbank has one of that name in preset-tags.ts.
+  assert.deepEqual(rows(), [drift.key, 'strip:MISTBANK'])
   assert.equal(row(drift.key).querySelector('.count').textContent, String(bank.length))
   assert.equal(active(), drift.key)
-  assert.equal(status(), '1 device')
+  assert.equal(status(), '2 devices')
   assert.equal(tree().shadowRoot.getElementById(row(drift.key).getAttribute('aria-describedby')).textContent, 'Suspended rain')
   await settle(140)
   assert.equal(preset('Suspended rain').getAttribute('aria-pressed'), 'true')
@@ -472,6 +473,32 @@ test('devices that do not fit are greyed out, say why and stay in reach', async 
   assert.deepEqual(added, [])
   await type('')
   assert.deepEqual(rows(), order, 'nothing is hidden or moved')
+})
+
+test('a preset that the search finds is named in the row, chosen and added', async t => {
+  const { find, type, settle, key, added, rows, row } = await mount(t, {
+    programs: () => ['Default', 'Vapor', 'Chimes'].map(name => ({ id: 'factory:' + name, name, bank: 'Factory' })),
+  })
+  const about = () => row('wf33').querySelector('.preset')?.textContent
+  const chosen = () => find('.choice[aria-pressed=true]')?.textContent.trim()
+  // The tags of the presets come from preset-tags.ts.
+  await type('bells pluck')
+  assert.deepEqual(rows(), ['wf33'])
+  assert.equal(about(), 'Chimes')
+  await settle(140)
+  assert.equal(chosen(), 'Chimes')
+  await key(find('input'), 'Enter')
+  // The next search on the same device asks for another preset, or for none.
+  await type('slow voice')
+  await settle(140)
+  assert.equal(about(), 'Vapor')
+  assert.equal(chosen(), 'Vapor')
+  await type('wf33')
+  await settle(140)
+  assert.equal(about(), undefined)
+  assert.equal(chosen(), undefined)
+  await key(find('input'), 'Enter')
+  assert.deepEqual(added, [{ key: 'wf33', program: 'factory:Chimes' }, { key: 'wf33' }])
 })
 
 test('the story comes after the picture and the presets, and only where there is one', async t => {

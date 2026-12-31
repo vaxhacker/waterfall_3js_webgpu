@@ -136,11 +136,21 @@ export function withoutEffects(settings: Settings): Settings {
   }
 }
 
+/** What a new song starts with. The LFO goes further than in WaterfallSim. */
+export const songStart: Settings = {
+  ...defaults,
+  audioWf33: 64,
+  depthA: 35,
+  depthB: 35,
+  depthC: 35,
+  depthD: 35,
+}
+
 /** One WF-33 MIDI input. Program 0–3 selects its four sounds. Unknown programs
  * leave it on the local patch. CCs scale the voice before it enters Mixer. */
 export class Wf33Receiver extends EventTarget {
   private concert = standardA
-  private patch: Settings = { ...defaults, audioWf33: 64, depthA: 35, depthB: 35, depthC: 35, depthD: 35 }
+  private patch = songStart
   constructor(
     readonly sequence: StepSequence & {
       readonly hasAutomation?: boolean

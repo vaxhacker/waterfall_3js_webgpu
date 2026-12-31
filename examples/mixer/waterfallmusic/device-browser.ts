@@ -88,6 +88,7 @@ const everything: DeviceLook = { query: '', tags: new Set(), place: 'all' }
 export class MusicDeviceBrowser extends LitElement {
   static override properties = {
     ...inputs,
+    at: { attribute: false },
     look: { state: true },
     active: { state: true },
     program: { state: true },
@@ -115,6 +116,8 @@ export class MusicDeviceBrowser extends LitElement {
   declare fit?: DeviceFitting
   /** What devices need and give. The measured table when absent. */
   declare facts?: FactSource
+  /** Start at a device by its key, or at a folder such as `midi/Melodies`. */
+  declare at?: string | undefined
   declare private look: DeviceLook
   /** The selected row: a device key, after `favorites|` or `recent|` there. */
   declare private active: string
@@ -208,6 +211,12 @@ export class MusicDeviceBrowser extends LitElement {
       this.readBanks()
       this.tags = tagList(entries)
     }
+    const aimed = changes.has('at') ? this.at : undefined
+    const wanted = this.devices.find(({ entry }) => entry.key === aimed)?.entry
+    if (aimed) {
+      this.look = everything
+      this.step = wanted ? 'device' : 'tree'
+    }
     const asked = changes.has('look')
     if (asked) this.closed.clear()
     this.found = findDevices(this.devices, this.look, shelf, this.presets)
@@ -215,9 +224,10 @@ export class MusicDeviceBrowser extends LitElement {
     const { rows } = this.found
     // Start from the best answer, or from the first device that can be added.
     // Otherwise stay on the row.
-    if (asked || !this.walk().includes(this.active)) {
-      const free = this.asking ? undefined : rows.find(row => !this.blocked(row.key))
-      this.active = (free ?? rows[0])?.key ?? ''
+    if (asked || aimed || !this.walk().includes(this.active)) {
+      const inside = aimed && !wanted ? rows.filter(row => folderPlace(row) === aimed) : rows
+      const free = this.asking ? undefined : inside.find(row => !this.blocked(row.key))
+      this.active = (wanted ?? free ?? inside[0] ?? rows[0])?.key ?? ''
       if (this.active) this.unfold(this.active)
     }
     // Other words can lead to the same device by another preset, or by its name.
@@ -605,7 +615,7 @@ customElements.define('music-device-browser', MusicDeviceBrowser)
  * @fires add-device {@link DeviceChoice}, after the picker has closed
  */
 export class MusicAddDevice extends LitElement {
-  static override properties = { ...inputs, label: {}, open: { state: true } }
+  static override properties = { ...inputs, label: {}, open: { state: true }, at: { state: true } }
   static override styles = [...foundation, styles]
   declare entries: readonly CatalogEntry[]
   declare kinds?: readonly DeviceKind[]
@@ -619,6 +629,7 @@ export class MusicAddDevice extends LitElement {
   /** What the key says. */
   declare label: string
   declare private open: boolean
+  declare private at: string | undefined
   private watching: AbortController | undefined
 
   constructor() {
@@ -646,7 +657,10 @@ export class MusicAddDevice extends LitElement {
     this.key.focus(options)
   }
 
-  async show() {
+  /** Open the picker, at a device by its key or at a folder such as
+   * `midi/Melodies`. */
+  async show(at?: string) {
+    this.at = at
     if (this.open) return
     this.open = true
     this.watching = new AbortController()
@@ -660,7 +674,7 @@ export class MusicAddDevice extends LitElement {
     await this.browser?.updateComplete
     if (!signal.aborted) this.browser?.focus({ preventScroll: true })
   }
-  private close() {
+  close() {
     if (this.panel.open) this.panel.close()
     this.closed()
     this.key.focus({ preventScroll: true })
@@ -686,7 +700,7 @@ export class MusicAddDevice extends LitElement {
         }}>${
           this.open
             ? html`<music-device-browser .entries=${this.entries} .kinds=${this.kinds} .target=${this.target} .present=${this.present}
-              .preview=${this.preview} .programs=${this.programs} .elsewhere=${this.elsewhere} .fit=${this.fit} .facts=${this.facts}
+              .preview=${this.preview} .programs=${this.programs} .elsewhere=${this.elsewhere} .fit=${this.fit} .facts=${this.facts} .at=${this.at}
               @dismiss=${this.close} @add-device=${this.close}></music-device-browser>`
             : nothing
         }</dialog>`

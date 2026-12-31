@@ -2117,6 +2117,7 @@
     "./ui/response-plot": "./ui/response-plot.ts",
     "./ui/return-status": "./ui/return-status.ts",
     "./ui/reveal": "./ui/reveal.ts",
+    "./ui/reveal-effect": "./ui/reveal-effect.ts",
     "./ui/reverb-device": "./ui/reverb-device.ts",
     "./ui/reverb-profiles": "./ui/reverb-profiles.ts",
     "./ui/reverb-scope": "./ui/reverb-scope.ts",

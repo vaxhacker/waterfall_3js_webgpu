@@ -27,6 +27,7 @@ import {
   midiDevices,
   type BasicDevice,
 } from '@waterfallmusic/sdk/midi-effects'
+import { presetTags } from '@waterfallmusic/sdk/preset-tags'
 import { MusicProject } from '@waterfallmusic/sdk/project'
 import type { DeviceSettings, Program, ProgramSource, TrackDevice } from '@waterfallmusic/sdk/track-devices'
 
@@ -213,21 +214,31 @@ function bankOf({ entry, settings }: TrackDevice, { defaults, check }: Shape): B
   if (known) return known
   const authored: DeviceSettings['factory'] = settings!.factory
   const named = authored.some(({ name }) => clean(name) === 'default')
+  const tags = presetTags(entry.key)
   const factory = [...(defaults && !named ? [{ name: 'Default', patch: defaults }] : []), ...authored].map(
-    ({ name, patch }) => ({ id: 'factory:' + name, name, bank: 'Factory' as const, patch: check(patch) }),
+    ({ name, patch }) => ({
+      id: 'factory:' + name,
+      name,
+      bank: 'Factory' as const,
+      tags: tags.get(name) ?? [],
+      patch: check(patch),
+    }),
   )
   const bank: Bank = { factory, rows: factory }
   banks.set(entry.key, bank)
   return bank
 }
 
-/** The last program on each device, by entry key and then uid. Turning a knob edits that one. */
+/** The last program on each device, by entry key and then uid with the pattern
+ * it went to. Turning a knob edits that one. */
 const loaded = new Map<string, Map<string, string>>()
 /** For another song, or for one device that leaves its track. What comes next
  * has its own settings, which are no edit of the last program here. */
 export function forgetPrograms(uid?: string) {
   if (uid === undefined) loaded.clear()
-  else for (const last of loaded.values()) last.delete(uid)
+  else
+    for (const last of loaded.values())
+      for (const at of [...last.keys()]) if (at.startsWith(uid + '#')) last.delete(at)
 }
 
 /** The presets of one device: a locked Factory bank and a User bank that every
@@ -243,6 +254,7 @@ export function programSource(device: TrackDevice): ProgramSource | undefined {
   const bank = bankOf(device, shape)
   const last = loaded.get(entry.key) ?? new Map<string, string>()
   loaded.set(entry.key, last)
+  const at = () => uid + '#' + (settings.part ?? '')
   const rows = (): readonly Row[] => {
     let text: string | null = null
     try {
@@ -305,7 +317,7 @@ export function programSource(device: TrackDevice): ProgramSource | undefined {
       // A program that sets only some dials cannot tell where the others came from.
       const exact = (row: Row) =>
         fits(row) && Object.keys(now).every(field => field === skip || same(row.patch[field], now[field]))
-      const chosen = list.find(({ id }) => id === last.get(uid))
+      const chosen = list.find(({ id }) => id === last.get(at()))
       // Two programs can hold the same settings. Prefer the one that was chosen, then a name of the user's own.
       const match =
         chosen && fits(chosen)
@@ -313,7 +325,7 @@ export function programSource(device: TrackDevice): ProgramSource | undefined {
           : (list.find(row => row.bank === 'User' && exact(row)) ??
             list.find(exact) ??
             (chosen ? undefined : list.find(fits)))
-      if (match) last.set(uid, match.id)
+      if (match) last.set(at(), match.id)
       const row = match ?? chosen
       return row ? { id: row.id, edited: !match } : { edited: false }
     },
@@ -321,13 +333,13 @@ export function programSource(device: TrackDevice): ProgramSource | undefined {
       const row = rows().find(row => row.id === id)
       if (!row) throw Error('This preset is gone.')
       settings.write(structuredClone(row.patch) as Patch)
-      last.set(uid, id)
+      last.set(at(), id)
     },
     /** A name in the User bank is replaced. */
     save(name) {
       const values = check(settings.read())
       const row = named(name, () => user.save(name, values, twin(name)?.name))
-      last.set(uid, row.id)
+      last.set(at(), row.id)
       return row
     },
     rename(id, name) {

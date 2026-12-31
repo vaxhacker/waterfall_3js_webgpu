@@ -6,12 +6,14 @@ import '@waterfallsim/studio/ui/column-splitter'
 const storageKey = 'waterfallmusic.chain-size.v1'
 const narrowest = 320
 const lowest = 150
+// The least of the chain that a drag leaves. The same number is in the CSS.
+const lowestChain = 200
 
 interface Size {
   /** The chain, in pixels. Without a width it fills the mixer. */
   readonly width?: number
-  /** The channel strips above it. Without a height the two take what they
-   * need and the window scrolls. With one, each scrolls by itself. */
+  /** The channel strips above it. Without a height the chain keeps room for a
+   * device and the strips take the rest. */
   readonly strips?: number
 }
 const usable = (value: unknown, least: number): value is number =>
@@ -62,10 +64,9 @@ export class ChainSize implements ReactiveController {
     const { value: bay } = this.bay
     if (!strips || !chain || !main || !bay) return
     strips.value = main.offsetHeight
-    // Once split, CSS keeps room for the chain. A drag counts from where it
-    // began, so its limit waits for the end.
-    const most = parseFloat(getComputedStyle(main).maxHeight) || innerHeight
-    if (!strips.hasAttribute('dragging')) strips.max = Math.max(most, main.offsetHeight)
+    // A drag counts from where it began, so its limit waits for the end.
+    if (!strips.hasAttribute('dragging'))
+      strips.max = main.offsetHeight + Math.max(0, bay.offsetHeight - lowestChain)
     chain.max = Math.max(narrowest, bay.clientWidth - chain.offsetWidth)
     chain.value = Math.min(this.size.width ?? Infinity, chain.max)
   }

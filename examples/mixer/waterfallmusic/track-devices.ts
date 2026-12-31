@@ -8,7 +8,7 @@ import {
 import { rackKey, type Placement } from '@waterfallmusic/sdk/owners'
 import type { Slot } from '@waterfallmusic/sdk/constellation/bank'
 import { addAvenue, avenue, avenueRow } from '@waterfallmusic/sdk/avenue'
-import { audioTrackLimit, type MusicProject } from '@waterfallmusic/sdk/project'
+import { audioTrackLimit, type MusicProject, type MusicTracks } from '@waterfallmusic/sdk/project'
 import type { Device, Patch } from '@waterfallmusic/sdk/devices/types'
 import { devices as constellation, fresh, ownerRole } from '@waterfallmusic/sdk/constellation/bank'
 import {
@@ -21,7 +21,16 @@ import { inOrder, tagged } from '@waterfallmusic/sdk/device-tags'
 import { constellationOn, detachConstellation, detachStudio, detachPlaced } from '@waterfallmusic/sdk/detach'
 import { defaultsFor, deviceBank, patchFor, startFor } from '@waterfallmusic/sdk/devices/bank'
 import { generators } from '@waterfallmusic/sdk/generators/bank'
-import { isBasic, midiDevices, type BasicDevice } from '@waterfallmusic/sdk/midi-effects'
+import { songStart } from '@waterfallmusic/sdk/receiver'
+import {
+  defaultMidiEffects,
+  isBasic,
+  midiDevices,
+  midiEffectFields,
+  type BasicDevice,
+  type MidiEffectField,
+} from '@waterfallmusic/sdk/midi-effects'
+import { editedPattern } from '@waterfallmusic/sdk/pattern-slot'
 import { channelNumbers, patternSlots, type NotePattern } from '@waterfallmusic/sdk/sequence'
 import {
   addEffect,
@@ -41,7 +50,7 @@ import type { RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import { isReturn, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { busAudible, stripReaches } from '@waterfallsim/studio/scene/mixer'
 import { editRack, rackOrder } from '@waterfallsim/studio/scene/rack-edit'
-import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { mixerBuses, type Bus, type Strip } from '@waterfallsim/studio/scene/strip-catalog'
 import { vintageUnits } from '@waterfallsim/studio/scene/vintage-design'
 import { switchedVoice } from '@waterfallsim/studio/scene/voice-power'
@@ -90,6 +99,8 @@ export interface Program {
   readonly name: string
   /** Factory programs are locked. User programs can be renamed and deleted. */
   readonly bank: 'Factory' | 'User'
+  /** What a factory preset sounds like, from preset-tags.ts. The user's own have none. */
+  readonly tags?: readonly string[]
 }
 
 /** Every device has the same presets: one factory bank, one user bank. */
@@ -109,6 +120,8 @@ export type DevicePatch = Readonly<Record<string, unknown>>
 export interface DeviceSettings<P extends DevicePatch = DevicePatch> {
   read(): P
   write(patch: P): void
+  /** Which of its patterns this is, for a device that holds more than one. */
+  readonly part?: number
   readonly factory: readonly { readonly name: string; readonly patch: P }[]
 }
 
@@ -299,6 +312,18 @@ const sampler = tagged<CatalogEntry>({
   scope: 'song',
 })
 
+// The rack that every track had before its parts became devices. Songs still
+// play through it. The catalog leaves it out, because the note tools replace it.
+const noteRack: CatalogEntry = {
+  key: 'midi-effects',
+  title: 'MIDI Effects',
+  help: 'Filter the notes and change their velocity, length and timing, ahead of the chain.',
+  kind: 'midi',
+  folder: 'Velocity and expression',
+  tags: ['range', 'velocity', 'length', 'timing'],
+  scope: 'track',
+}
+
 function everyEntry() {
   const each = (list: readonly CatalogEntry[]) => list.map(tagged)
   const all = inOrder([
@@ -464,7 +489,7 @@ const stepFields = Object.keys(plainStep) as (keyof typeof plainStep)[]
 const isPlain = (step: Partial<typeof plainStep>) =>
   stepFields.every(field => (step[field] ?? plainStep[field]) === plainStep[field])
 const emptySteps = (count: number) => Array.from({ length: count }, () => ({ ...plainStep }))
-/** The pattern that plays, as flat numbers: `note1` to `note24` and so on. */
+/** A pattern as flat numbers: `note1` to `note24` and so on. */
 function flatPattern({
   baseNote,
   durationMs,
@@ -476,13 +501,14 @@ function flatPattern({
   })
   return patch
 }
+/** The pattern on the desk, which is not always the one that plays. */
 function pxSettings({ sequence }: MusicProject, lane: number): DeviceSettings {
   const { steps } = sequence.notePattern(lane)
-  return settingsOf(
+  const settings = settingsOf(
     px,
-    () => flatPattern(sequence.notePattern(lane)),
+    () => flatPattern(sequence.notePattern(lane, editedPattern(sequence, lane))),
     patch => {
-      const slot = sequence.playingSlot(lane)
+      const slot = editedPattern(sequence, lane)
       const now = { ...flatPattern(sequence.notePattern(lane, slot)), ...patch }
       sequence.setNotePattern(lane, slot, {
         baseNote: now.baseNote!,
@@ -497,6 +523,7 @@ function pxSettings({ sequence }: MusicProject, lane: number): DeviceSettings {
     () => flatPattern({ baseNote: 60, durationMs: 0, steps: emptySteps(steps.length) }),
     () => [],
   )
+  return Object.defineProperty(settings, 'part', { get: () => editedPattern(sequence, lane) })
 }
 
 function rackSettings(project: MusicProject, id: string): DeviceSettings {
@@ -541,7 +568,7 @@ function studioSettings(project: MusicProject, id: InstrumentId): DeviceSettings
     patch => project.tune(kept(patch, keys) as Partial<Settings>),
     () =>
       kept(
-        defaults,
+        songStart,
         keys.filter(key => !levels.includes(key)),
       ),
     () => [
@@ -693,6 +720,53 @@ function pxRow(project: MusicProject, channel: number, lane: number): TrackDevic
     },
     lane,
   )
+}
+
+const rackFields = Object.keys(midiEffectFields)
+const rackDefaults = own({ ...defaultMidiEffects() }, rackFields)
+/** The racks that were in use since the tracks last changed. One that comes back
+ * to neutral stays there, so a dial can pass its middle. */
+const racksInUse = new WeakMap<MusicTracks, Set<number>>()
+function noteRackRows(project: MusicProject, channel: number, lane: number): TrackDevice[] {
+  const { sequence, tracks } = project
+  const inUse = racksInUse.get(tracks) ?? new Set<number>()
+  racksInUse.set(tracks, inUse)
+  const read = () => own({ ...sequence.effects(lane) }, rackFields)
+  const now = read()
+  if (rackFields.some(key => now[key] !== rackDefaults[key])) inUse.add(lane)
+  if (!inUse.has(lane)) return []
+  const rack = row(
+    channel,
+    noteRack,
+    {
+      bypassed: sequence.effects(lane).bypass,
+      settings: settingsOf(
+        noteRack,
+        read,
+        patch => sequence.setEffects(lane, own(patch, rackFields)),
+        () => rackDefaults,
+        () => [],
+      ),
+      setBypassed: bypass => sequence.setEffects(lane, { bypass }),
+      remove() {
+        const before = sequence.effects(lane)
+        racksInUse.get(project.tracks)?.delete(lane)
+        return undoable(
+          project,
+          [channel, lane],
+          () => sequence.setEffects(lane, defaultMidiEffects()),
+          () => {
+            const now = sequence.effects(lane)
+            if (rackFields.some(key => now[key as MidiEffectField] !== rackDefaults[key])) return
+            racksInUse.get(project.tracks)?.add(lane)
+            sequence.setEffects(lane, before)
+          },
+        )
+      },
+    },
+    lane,
+  )
+  return [rack]
 }
 
 function generatorRow(project: MusicProject, channel: number, lane: number, id: string): TrackDevice {
@@ -1052,12 +1126,13 @@ export function stripDevices(project: MusicProject, bus: TrackId): readonly Trac
  *    everything above, and on the other tracks in `shared`.
  * 5. Modulators that watch the notes and add no sound.
  * An instrument stays an instrument here while it is bypassed.
- * The MIDI Effects window works between 1 and 2. It belongs to the track. */
+ * The old MIDI Effects rack works between 1 and 2, in the songs that use it. */
 export function trackDevices(project: MusicProject, channel: number): readonly TrackDevice[] {
   if (!project.tracks.midi.includes(channel)) return []
   const sources = sourcesOn(project, channel).flatMap(({ lane, px, generator }) => [
     ...(px ? [pxRow(project, channel, lane)] : []),
     ...(generator ? [generatorRow(project, channel, lane, idOf(generator))] : []),
+    ...noteRackRows(project, channel, lane),
   ])
   const chain = chainRows(project, channel)
   const effect = chain.findIndex(({ entry }) => entry.kind === 'effect')
