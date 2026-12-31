@@ -183,6 +183,20 @@ Three entries overlap. **Rain Radar**, **Jungle Gym** and **Note Water Motel** e
 
 Try **Rill Tide** on a channel with a pattern. It replaces the steps. Press **Layer steps** to play both, or × to return to the steps. For a chord or bass part, try [Millrace](#write-a-part-in-millrace).
 
+### Waterfall Avenue
+
+Choose **Effects → Dynamics → Waterfall Avenue** on a track, return or Master. Avenue always runs last on its strip. Tracks routed to that strip share one console. Choose **Cobalt lacquer** in the titlebar to hear all four stages, or start flat and switch them on individually. The order menu moves Tone, Limiter and Filter inside the console.
+
+Use **Link** to turn paired knobs together. Switch a stage to **M/S** for separate Mid and Side controls. **Undo** and **Redo** cover the console edits. Bypass keeps the patch. Song Files and WAV export use the same strip settings.
+
+### DRUMWELT
+
+Choose **Instruments → Drums → DRUMWELT** on a MIDI track. Pick **Ruby Dub**, **Miami Laser** or **FM Arcade** in the titlebar. The sixteen pads start on notes 36–51, from the bottom left. Press a pad near the top for a harder strike. A press gives a dry preview. Play the track to hear its effects.
+
+Set two pads to the same **Note** to layer them. Set them to the same **Choke** group to cut one off with the other, as the hats do. Drag the waveform edges to trim a hit. **Loop**, **Chop** and **Warp** work on the selected pad. The six Stretch styles use the same reader as One Wave. Save a User preset to keep the kit and all sixteen sets of edits together.
+
+The kits reuse the rack’s sixteen [Legowelt takes](devices/recordings.ts). Each kit has its own assignments, tuning and processing. The 32 kHz mono, 16-bit PCM occupies 1,186,544 bytes before Base64 encoding. Songs store settings only.
+
 ### Connect two Constellation slots
 
 1. Open **Falls Forever** in **Apps** and turn it on.

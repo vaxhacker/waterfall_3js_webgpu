@@ -23,7 +23,7 @@ const notes = (sequence, track, slot = sequence.playingSlot(track)) =>
   sequence.setNotePattern(track, slot, {
     steps: Array.from({ length: 24 }, (_, i) => ({ note: 60 + (i % 5), velocity: i % 3 ? 0 : 90, gate: 70 })),
   })
-const effects = availableEffects('Master')
+const effects = [...availableEffects('Master'), 'Avenue']
 const listening = ['trailglass', 'gritmill', 'stackshack', 'tinharp', 'darwin']
 const studio = [
   'drums', 'infinity', 'agate', 'tekher', 'synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku', 'chant',
@@ -204,7 +204,7 @@ test('a chain lists the order the signal takes, and a move never changes the sou
 
 test('every device that fits a track goes there, is heard, comes off without a trace and comes back', t => {
   const fits = catalog().filter(row => !row.offTrack && row.key !== 'px')
-  assert.equal(fits.length, 5 + deviceBank.size + 32 + 2 + 6 + 30 + 23 + 15)
+  assert.equal(fits.length, 5 + deviceBank.size + 32 + 2 + 6 + 30 + effects.length + 15)
   for (const { key, kind, scope } of fits) {
     const { project, docs } = desk(t)
     const n = project.addMidiTrack()
@@ -567,7 +567,7 @@ test('a picker is offered exactly what a track or a strip takes', t => {
 })
 
 test('every effect of a WaterfallSim strip is here under the name from its menu', () => {
-  assert.equal(effects.length, 23)
+  assert.equal(effects.length, 24)
   const menu = readFileSync('src/ui/rack-add.ts', 'utf8')
   for (const id of effects) {
     const { kind, title, scope, tags } = entry('strip:' + id)
@@ -577,7 +577,9 @@ test('every effect of a WaterfallSim strip is here under the name from its menu'
     assert.ok(tags.length, id)
   }
   // What people know the circuits by finds the effect that holds them.
-  const holds = (id, ...tags) => { for (const tag of tags) assert.ok(entry('strip:' + id).tags.includes(tag), tag) }
+  const holds = (id, ...tags) => {
+    for (const tag of tags) assert.ok(entry('strip:' + id).tags.includes(tag), tag)
+  }
   holds('Glue', 'opto', 'fet', 'vari-mu', '1176')
   holds('SPACEDUB', 're-201', 'dimension-d', 'ce-2')
   holds('Reverb', 'reverb', 'steel-plate', 'three-springs')
@@ -775,7 +777,7 @@ test('every WaterfallSim app that makes, shapes or moves sound is a device, or i
   const apps = Object.entries(appDirectory).filter(([, { group }]) => ['Sound', 'Modulation'].includes(group))
   const missing = apps.map(([id]) => id).filter(id => !entry('studio:' + id) && id !== 'wf33')
   assert.deepEqual(missing.sort(), [
-    'avenue', // An insert of every strip. It becomes an effect, never an instrument.
+    'avenue', // A fixed insert on the audio strip.
     'beatdevil', // Shane took both of these out of Music.
     'puremoods',
     'input', // Chooses what the sensor hears.

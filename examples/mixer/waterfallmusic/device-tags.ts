@@ -53,6 +53,7 @@ export const chainShelves: Shelves = {
     lightlog: 'notes controllers log',
   },
   Drums: {
+    legowelt: 'drums pads sampler legowelt',
     pulseforge: 'drums rhythm techno',
     etchbox: 'drums bass acid',
     rushcut: 'drums breaks',
@@ -147,6 +148,7 @@ export const stripShelves: Shelves = {
     'EQ+': 'eq equalizer vintage',
   },
   Dynamics: {
+    Avenue: 'mastering stereo tape equalizer limiter compressor filter mid-side',
     Glue: 'compressor sidechain mastering',
     Gate: 'gate noise drums',
     Peak: 'limiter mastering',
