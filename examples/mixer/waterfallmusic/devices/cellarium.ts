@@ -1298,8 +1298,8 @@ function face(state: Face) {
     .cellarium .cm-river{grid-column:1/-1;grid-row:auto}
     .cellarium .cm-tabs{grid-template-columns:repeat(3,1fr)}
     .cellarium .cm-lfo{gap:5px;grid-template-columns:minmax(0,1.35fr) repeat(3,minmax(0,1fr))}
-    .cellarium :is(.cm-map,.cm-lfo) :is(select, music-dropdown){font-size:11px}
-    .cellarium .cm-map{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr)}
+    .cellarium .cm-lfo :is(select, music-dropdown){font-size:11px}
+    .cellarium .cm-map{grid-template-columns:1fr 1fr}
     .cellarium .cm-lfo span{display:grid;justify-content:center;text-align:center}
     .cellarium .cm-mutes :is(button, music-key){min-height:36px}
   }
