@@ -15,6 +15,7 @@ import {
   midiInput,
   routingStyles,
 } from '@waterfallmusic/sdk/midi-routing'
+import { midiPlate } from '@waterfallmusic/sdk/mixer-plate'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import type { AudioDestination, MusicProject } from '@waterfallmusic/sdk/project'
 import { channelNumbers, type MidiDial, midiDials, midiFields } from '@waterfallmusic/sdk/sequence'
@@ -32,7 +33,6 @@ import { html, nothing, type PropertyValues } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { repeat } from 'lit/directives/repeat.js'
 import styles from './midi-mixer.css'
-import falls from './mixer-falls.webp'
 
 const digits = (n: number, width = 2) => String(n).padStart(width, '0')
 const name = (n: number) => 'MIDI channel ' + n
@@ -311,7 +311,7 @@ export class MidiChannelMixer extends SequencePanel {
     const strip = output === title || output === attached ? '' : output + ' · '
     // WaterfallMusic keeps its transport on the desktop. The transport slot
     // is for SDK hosts that place their own in the mixer.
-    return html`<article style=${`--falls:url("${falls}")`}>
+    return html`<article style=${midiPlate}>
       <header><strong>WM<span>16</span></strong>
         <slot name="audition"></slot>
         <slot name="transport"></slot>
@@ -357,7 +357,7 @@ export class MidiChannelMixer extends SequencePanel {
       ${this.routeError || this.output?.error ? html`<div role="alert">${this.routeError || this.output?.error}</div>` : nothing}
       <main ${ref(this.chainSize.strips)}>${
         this.channels.length
-          ? html`<div role="grid" aria-label="MIDI tracks"><div class="strips" role="row">${repeat(
+          ? html`<div role="grid" aria-label="MIDI tracks"><div class="strips" role="row" style=${`--used:${this.channels.length}`}>${repeat(
               this.channels,
               i => i + '/' + project?.trackId(i),
               i => this.strip(i),
@@ -369,7 +369,7 @@ export class MidiChannelMixer extends SequencePanel {
       ${
         project && this.channels.length
           ? html`${this.chainSize.stripsLine()}<div class="bay" ${ref(this.chainSize.bay)}><div class="pane"><music-track-chain ${ref(this.chain)} .project=${project} .transport=${this.transport} .channel=${n}
-        .windows=${this.windows} .context=${this.context} .input=${this.input} .apart=${this.chainSize.roomy}
+        .windows=${this.windows} .context=${this.context} .input=${this.input}
         @open-note-source=${this.openSource}></music-track-chain></div>${this.chainSize.chainLine()}</div>`
           : nothing
       }

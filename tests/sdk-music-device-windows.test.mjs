@@ -1311,7 +1311,7 @@ test('Audio FX shows the strip in the chain and opens no other app', async t => 
   assert.deepEqual(shown, [])
 })
 
-test('what follows the first open device stands in the second column', async t => {
+test('one stack keeps the audio divider, device title bars and independent windows in signal order', async t => {
   const { project, api, desktop, settle, deep, click } = await desk(t)
   const strip = project.addAudioTrack()
   project.routeAudio(1, strip)
@@ -1319,57 +1319,55 @@ test('what follows the first open device stands in the second column', async t =
   await desktop.open('midi')
   await settle()
   const [chain] = deep('music-track-chain', deep('midi-channel-mixer')[0])
-  const row = name => deep('rack-device', chain).find(el => el.getAttribute('aria-label').includes(name))
-  const side = () => deep('rack-device', chain).filter(el => el.slot === 'side').length
-  // jsdom has no layout, so the test says itself whether there is room.
-  chain.apart = false
-  await settle()
-  assert.equal(side(), 0, 'One column without room')
-  assert.ok(!chain.hasAttribute('beside'))
-  chain.apart = true
-  await settle()
   const [stack] = deep('column-stack', chain)
-  const all = deep('rack-device', chain).length
-  assert.ok(stack.split && stack.apart && chain.hasAttribute('beside'))
-  assert.equal(side(), all - 1, 'Only the first device stays under the mixer')
-  // A device that changes its column is not mounted again.
-  const eq = row('Equalizer')
-  assert.equal(eq.slot, 'side')
-  chain.apart = false
-  await settle()
-  assert.ok(eq.isConnected && row('Equalizer') === eq && eq.slot === '')
-  chain.apart = true
-  // A folded device takes no column for itself.
-  const [first, second] = deep('rack-device', chain)
-  await click(first, 'Fold ' + first.getAttribute('aria-label').split(' · ')[1])
-  assert.equal(first.slot, '')
-  assert.equal(second.slot, '')
-  assert.equal(side(), all - 2)
-  // With room for both, a new device folds none of the others.
-  const open = () => deep('rack-device', chain).filter(el => !el.folded).length
-  const before = open()
-  api.addDevice(project, 1, 'strip:Glue')
-  await settle()
-  assert.equal(open(), before + 1)
+  const rows = () => [...stack.children].filter(el => el.matches('rack-device'))
+  const order = () => [...stack.children].map(el => el.dataset.device ?? 'audio')
+  const devices = ['px', 'wf33', 'audio', 'EQ']
+  assert.deepEqual(order(), devices)
+  assert.ok(!stack.split && !stack.apart && [...stack.children].every(el => !el.slot))
+  for (const row of rows()) {
+    assert.equal(row.shadowRoot.querySelectorAll('header.bar button.out').length, 1, 'One breakout per device')
+    assert.ok(!row.folded, row.heading)
+  }
+  const [first, instrument, eq] = rows()
+  await click(first, 'Fold ' + first.heading)
+  assert.ok(first.folded && !instrument.folded && !eq.folded)
+  await click(eq, 'Open ' + eq.heading + ' in its own window')
+  assert.ok(eq.brokenOut && eq.folded)
+  assert.ok(first.folded && !instrument.folded)
+  assert.deepEqual(order(), devices)
+  assert.ok(rows().every((row, i) => row === [first, instrument, eq][i]), 'Title bars remain mounted')
+  await click(first, 'Expand ' + first.heading)
+  assert.ok(!first.folded && eq.brokenOut)
 })
 
-test('the second column stays while another track needs it, so the strips hold still', async t => {
-  const { project, sequence, api, desktop, settle, deep } = await desk(t, 2)
+test('switching tracks keeps one strip per track and restores the folded device', async t => {
+  const { project, sequence, api, desktop, settle, deep, click } = await desk(t, 2)
   api.addDevice(project, 1, 'wf33')
+  sequence.selectChannel(1)
   await desktop.open('midi')
   await settle()
-  const [chain] = deep('music-track-chain', deep('midi-channel-mixer')[0])
-  chain.apart = true
-  await settle()
-  assert.ok(chain.hasAttribute('beside'))
+  const [mixer] = deep('midi-channel-mixer')
+  const [chain] = deep('music-track-chain', mixer)
+  const rows = () => deep('column-stack > rack-device', chain)
+  const strips = () => [...mixer.shadowRoot.querySelectorAll('.strips > .strip')]
+  const before = strips()
+  assert.equal(before.length, 2)
+  const first = rows()[0]
+  await click(first, 'Fold ' + first.heading)
   sequence.selectChannel(2)
   await settle()
-  assert.equal(deep('rack-device', chain).filter(el => el.slot === 'side').length, 0)
-  assert.ok(chain.hasAttribute('beside'), 'Selecting an empty track moved every strip')
-  sequence.selectChannel(2)
+  assert.deepEqual(rows().map(el => el.dataset.uid), ['2:px'])
+  assert.ok(!rows()[0].folded)
+  assert.ok(!chain.hasAttribute('beside'))
+  sequence.selectChannel(1)
+  await settle()
+  assert.deepEqual(rows().map(el => [el.dataset.uid, el.folded]), [['1:px', true], ['1:wf33', false]])
+  assert.ok(strips().length === 2 && strips().every((el, i) => el === before[i]))
   project.removeMidiTrack(1)
   await settle()
-  assert.ok(!chain.hasAttribute('beside'), 'Nothing needs the column any more')
+  assert.equal(strips().length, 1)
+  assert.deepEqual(rows().map(el => el.dataset.uid), ['2:px'])
 })
 
 test('faces start with the connected modulation keys only', async t => {

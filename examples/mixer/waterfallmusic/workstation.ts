@@ -81,10 +81,13 @@ import {
 } from '@waterfallmusic/sdk/return-strips'
 import glass from './music.svg' with { type: 'text' }
 import tile from './music-tile.svg' with { type: 'text' }
-import falls from './mixer-falls.webp'
+import { audioPlate } from '@waterfallmusic/sdk/mixer-plate'
 
-// Strips are installed over the falls, as in MIDI Mixer.
-const bay = `box-sizing:border-box;padding:9px;--rack-containers:rack-titlebar device-column;--mixer-bay:#17302f url("${falls}") 62% 24% / cover;--mixer-bay-label:#0c1a1acc`
+// A perforated grille under the strips and the maker's plate over unused inputs.
+const bay = `box-sizing:border-box;padding:9px;--rack-containers:rack-titlebar device-column;
+  ${audioPlate};
+  --mixer-bay:var(--grille);
+  --mixer-bay-label:var(--first-track),var(--enamel)`
 
 // Music shows what plays on a strip, what moves a setting, and the picture of the sound.
 // Two processors have a strip but need the scene of the simulator.

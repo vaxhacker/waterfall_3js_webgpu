@@ -142,7 +142,8 @@ export class PanFordStudio extends InstrumentPanel {
           <precise-value .scene=${this.sliderVisit} .param=${key} .label=${label} .value=${stored[key]} .text=${text}></precise-value></div>
       </div>`
     }
-    return html`<div class="cell choice" data-cell=${key} ?data-off=${off} ?data-rest=${off} ?inert=${off}><span class="tag">${label}</span>
+    return html`<div class="cell choice" data-cell=${key} ?data-off=${off} ?data-rest=${off} ?inert=${off}>
+      ${this.titled.on ? nothing : html`<span class="tag">${label}</span>`}
       ${cell.kind === 'step' ? html`<choice-wheel .options=${cell.options} .value=${at} .label=${label} .hint=${advice[key]} .setting=${key} ?picked=${picked === key}
           @choose=${(e: CustomEvent<number>) => this.choose(key, e.detail)}></choice-wheel>`
         : html`<key-rack .keys=${cell.options.map((name, i) => ({ id: String(i), label: name, hint: advice[key], ...(i === at ? { setting: key } : {}) }))}
@@ -154,7 +155,7 @@ export class PanFordStudio extends InstrumentPanel {
       'key' in cell ? [[cell.key, nameOf(cell.key)] as const] : []))
     // Old scenes may already have a note trigger. Keep it available for removal.
     if (s.routes.audioPanFordStrike || this.picked === 'audioPanFordStrike') routes.push(['audioPanFordStrike', 'Note trigger'])
-    return this.faces(appTitles.panford, html`<article aria-label="${appTitles.panford} bass and drone generator"
+    const face = this.faces(appTitles.panford, html`<article aria-label="${appTitles.panford} bass and drone generator"
       style=${plateStyle}>
       <header>
         <div class="name"><h2>${wordmark}</h2><p>Bass &amp; drone<span> generator</span></p></div>
@@ -167,6 +168,9 @@ export class PanFordStudio extends InstrumentPanel {
       <div class="groups">${groups.map(({ name, cells }) => html`<section class=${name.toLowerCase() + ' dial-bank'} aria-label=${name}><h3>${name}</h3>
         <div class="cells">${cells.map(cell => this.cell(cell))}</div></section>`)}</div>
     </article>`, routes, this.picked)
+    // A window can have its own titlebar without the chain's column around it.
+    // Measure this face in both places, keeping the controls mounted during resize.
+    return this.titled.on ? html`<div class="rack">${face}</div>` : face
   }
 }
 customElements.define('pan-ford-studio', PanFordStudio)

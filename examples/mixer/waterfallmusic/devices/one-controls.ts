@@ -86,6 +86,7 @@ export function waveControls(
   routing: boolean,
   setRouting: (active: boolean) => void,
   rotary = new RotaryDrag(),
+  tempo?: number,
 ): TemplateResult {
   const display = (key: 'zoom' | 'height' | 'channel', title: string, options: string[]) =>
     choiceMenu(
@@ -209,7 +210,7 @@ export function waveControls(
         ${toggle('retrigger', 'Retrigger', 'Replace a previous strike of the same note')}
       </div>
     </div>
-    ${hold ? nothing : timeControls(patch, audio?.[0]?.length ?? 0, onChange, audio ? waveform(audio, 0).values : undefined)}
+    ${hold ? nothing : timeControls(patch, audio?.[0]?.length ?? 0, onChange, audio ? waveform(audio, 0).values : undefined, tempo)}
     ${
       loop
         ? html`<div class="ow-switches ow-repeat">
@@ -244,7 +245,8 @@ export function waveControls(
               : nothing
           }
           ${hold ? marker('position', x(patch.position!), 'Position') : nothing}
-          ${marker('start', start, 'Start')}${marker('end', end, 'End')}`
+          ${marker('start', start, 'Start')}${marker('end', end, 'End')}
+          <i class="ow-head" aria-hidden="true"></i>`
               : html`<span class="ow-empty">No waveform</span>`
           }
         </div></div>
@@ -429,6 +431,11 @@ export const waveStyles = css`
   .ow-screen .ow-caption {align-items:center;min-height:28px;flex-wrap:wrap}
   @container wave (max-width:480px){.ow-zoom{order:3;flex:1 0 100%;margin:0 0 4px}.ow-zoom :is(select, music-dropdown){flex:1}}
   .ow-wave { touch-action: none; cursor: ew-resize }
+  .ow-head { display:none }
+  [data-playing] .ow-head {
+    display:block;position:absolute;pointer-events:none;inset-block:0;left:var(--ow-head);width:2px;
+    background:#fff;box-shadow:0 0 4px #aff,0 0 9px #83fbff;transform:translateX(-1px)
+  }
   .ow-controls svg { display: block; width: 100%; height: 100%; pointer-events: none }
   .ow-empty { display: grid; place-content: center; height: 100%; font-size: 11px; color: #b4cecb; text-align: center }
   .ow-dim, .ow-loop, .ow-marker { position: absolute; inset-block: 0 }

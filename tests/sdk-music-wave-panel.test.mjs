@@ -47,14 +47,14 @@ function fixture(t) {
   assert.equal(document.body.innerHTML, '<main></main><aside></aside>')
   assert.deepEqual(listeners, [])
 
-  const mount = async (selector, patch) => {
+  const mount = async (selector, patch, tempo) => {
     const host = document.querySelector(selector)
     const edits = []
     const change = values => {
       edits.push({ ...values })
       panel.patch = Object.freeze({ ...panel.patch, ...values })
     }
-    api.render(api.oneWave.face({ html: api.html, patch, change }), host)
+    api.render(api.oneWave.face({ html: api.html, patch, change, tempo }), host)
     const panel = host.querySelector(tag)
     await panel.updateComplete
     const root = panel.shadowRoot
@@ -165,6 +165,81 @@ test('Warp, sample loop, envelopes and modulation edit only numeric voice parame
     assert.ok(Number.isFinite(value), key)
   }
   view.dispose()
+})
+
+test('One Wave fits the trim to the host clock without saving or changing tempo', async t => {
+  const { api, mount } = fixture(t)
+  // Half of a four-second tone at 120 BPM.
+  const patch = { ...api.oneWave.presets[1].patch, start: 25, end: 75, warp: 0 }
+  const { panel, click, find, set, root, edits, dispose } = await mount('main', patch, 120)
+  const status = () => find('.wt-status').textContent
+  const fit = '[aria-label="Fit to tempo"]'
+  await click(fit)
+  assert.deepEqual(edits, [{ warp: 2, warpBeats: 4 }])
+  assert.match(status(), /Out 2\.00 s/)
+  await set('Source BPM', 60)
+  assert.deepEqual(edits.at(-1), { warpBeats: 2 })
+  assert.equal(panel.tempo, 120)
+  await set('Warp mode', 3)
+  assert.match(status(), /Shift \+12\.0 st/)
+  const count = edits.length
+  panel.tempo = 60
+  await panel.updateComplete
+  assert.equal(edits.length, count)
+  assert.match(status(), /Nominal 2\.00 s/)
+  assert.match(status(), /Shift 0\.0 st/)
+  await click(fit)
+  assert.deepEqual(edits.at(-1), { warp: 3, warpBeats: 2 })
+  panel.tempo = 0
+  await panel.updateComplete
+  assert.equal(root.querySelector(fit), null)
+  assert.match(status(), /Nominal 2 beats/)
+  dispose()
+})
+
+test('One Wave follows the latest sounding note in the rendered pass, including reverse and warp', async t => {
+  const { api, window } = fixture(t)
+  const host = window.document.querySelector('main')
+  const player = new window.EventTarget()
+  const patch = { ...api.oneWave.presets[0].patch, mode: 0, reverse: 1, start: 10, end: 20, warp: 4,
+    warpRatio: 100, warpAnchor: 25, warpTarget: 50, gate: 1, release: 5 }
+  const note = { at: 0, note: 48, velocity: 110, length: 3 }
+  const score = { tempo: 120, channel: 1, length: 4, notes: [note, { ...note, at: 0.8, length: 0.4 }], controls: [] }
+  const render = (owner, notes = score.notes) => api.oneWave.render(patch, {
+    ...score, player: owner, notes, scheduled: true, root: 440, rate: 24000, sources: [],
+    left: new Float32Array(12000), right: new Float32Array(12000),
+  })
+  const show = async (tick, changes) => {
+    api.render(api.oneWave.face({
+      ...score, patch, player, html: api.html, change: () => assert.fail('playback edited the patch'),
+      audition: { events: player, root: 440 }, now: () => tick, ...changes,
+    }), host)
+    const panel = host.querySelector(tag)
+    await panel.updateComplete
+    const section = panel.shadowRoot.querySelector('.instrument')
+    assert.ok(section.querySelector('.ow-wave .ow-head') && section.querySelector('.wt-trace .wt-head'))
+    if (!section.hasAttribute('data-playing')) return
+    return ['--ow-head', '--wt-source', '--wt-output'].map(key => parseFloat(section.style.getPropertyValue(key)))
+  }
+  const near = (values, expected) => {
+    for (const [i, v] of expected.entries()) assert.ok(Math.abs(values[i] - v) < 0.01, values)
+  }
+  assert.equal(await show(0), undefined)
+  render(player)
+  near(await show(0.8), [20, 0, 0]) // A second strike starts 100 ms into the first.
+  near(await show(1.6), [17.5, 25, 50]) // Its release is over, revealing the first strike again.
+  render(new window.EventTarget(), [])
+  near(await show(5.6, { length: 8 }), [17.5, 25, 50]) // A short channel tiles.
+  near(await show(0), [20, 0, 0]) // Seek back.
+  assert.equal(await show(-1), undefined)
+  assert.equal(await show(0, { channel: 2 }), undefined)
+  assert.equal(await show(0, { audition: undefined }), undefined)
+  assert.equal(await show(0, { notes: [{ ...note, note: 72 }] }), undefined)
+  assert.equal(await show(0, { patch: { ...patch, reverse: 0 } }), undefined)
+  assert.equal(await show(3.2), undefined)
+  render(player, [])
+  assert.equal(await show(0), undefined)
+  api.render(api.nothing, host)
 })
 
 test('the panel rejects foreign or unavailable tone identifiers without changing the patch', async t => {

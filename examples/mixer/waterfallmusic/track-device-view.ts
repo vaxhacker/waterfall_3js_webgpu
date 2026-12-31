@@ -224,6 +224,9 @@ const widths: Record<string, number> = {
 /** How wide a window for this device opens. */
 export function deviceWidth(key: string) {
   if (key === avenue.key) return 1100
+  if (key === 'studio:panford' || key === 'strip:Glue') return 960
+  if (key === 'strip:EQ' || key === 'strip:EQ+' || key === 'chain:onewave') return 1080
+  if (key === 'strip:AUDIOWARMER') return 1040
   if (key === 'chain:legowelt') return 1080
   const { bank, id } = parseKey(key)
   if (bank === 'generator') return generators[id as GeneratorId]?.width ?? 690
