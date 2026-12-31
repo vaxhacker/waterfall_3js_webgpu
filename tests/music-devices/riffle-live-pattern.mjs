@@ -25,9 +25,10 @@ function stream(p) {
   set(p)
   return {
     set,
-    play(from = 0) {
+    play(from = 0, late = 0) {
       for (let i = 0; i < 16; i++)
         kernel.command({ at: at + i * step, step: from + i, seconds: step / rate })
+      at += late
     },
     stop: () => kernel.command({ reset: true }),
     get trace() { return trace },
@@ -92,8 +93,27 @@ test('Riffle waits for a full pass when the song starts inside one', () => {
     deck.play(2)
     assert.deepEqual(deck.pass(half)[0], half)
     assert.deepEqual(deck.pass(first)[0], first)
+    assert.equal(deck.trace.count, 0, 'still filling the first complete pass')
     assert.deepEqual(read(deck.pass(later)[0]), expected)
+    assert.equal(deck.trace.count, 1)
     assert.deepEqual(read(deck.pass(later)[0]), next)
+  }
+})
+
+test('a late first callback cannot freeze a missing attack on a short grid cell', () => {
+  const slice = beat / 32
+  for (const late of [slice, 1, 256, step / 2]) {
+    const deck = stream(patch({ steps: 32, freeze: 1 }))
+    deck.play(0, late)
+    const partial = markers().subarray(late)
+    const full = markers(4)
+    assert.deepEqual(deck.pass(partial)[0], partial)
+    const [left, right] = deck.pass(full)
+    assert.deepEqual(left, full, 'first full pass stays dry')
+    assert.deepEqual(right, full.map(x => -.5 - x))
+    const held = deck.pass(markers(8))
+    assert.ok(held[0].every(v => v === full[0]))
+    assert.ok(held[1].every(v => v === -.5 - full[0]))
   }
 })
 

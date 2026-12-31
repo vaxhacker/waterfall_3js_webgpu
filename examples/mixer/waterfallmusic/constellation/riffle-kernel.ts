@@ -45,7 +45,7 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
     frames = 0,
     lastFrames = 0,
     size = 0
-  // The pass being written began in its middle, so its head is silence.
+  // A partial first pass must never become a playback source.
   let headless = false
   let at = 0,
     exact = 1,
@@ -226,7 +226,6 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
     slot = -1
   }
   function complete(plan: Plan) {
-    count++
     if (reading < 0 && headless) {
       // Playing it would leave a gap, and Hold or Freeze would keep that gap for
       // good. The input goes on sounding until the next pass is there in full.
@@ -248,6 +247,9 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
     slot = -1
     segment = -1
     nextLength()
+    // The display and Auto both advance only after a complete pass.
+    if (reading < 0) return
+    count++
     // Keep the order and direction that actually ran in each column.
     // Editing a finished column must not retroactively change its tail.
     const spare = prior
@@ -432,6 +434,9 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
         // An initial scheduled pulse follows any preroll silence. Start a full
         // capture on that sample. Later pulses interpolate the host's swing.
         const newRun = clock === -Infinity
+        // An insert can be connected after several cues were scheduled.
+        // Anchor its first sample to the most recent cue already due.
+        if (newRun && events.length && events[0]!.at <= frame) continue
         // A delayed host callback is not a transport restart. Keep writing
         // and reading the existing pages. The sample clock can run on its
         // own until another pulse arrives on the grid.
@@ -446,13 +451,13 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
           // preserving the future pulses already scheduled by the host.
           reset(false)
           // A seek, a mid-step insert or a late worklet can start us inside a
-          // take. The page still begins on the host grid. Silence its missing head.
+          // take. Keep the page on the host grid, even when monitoring dry.
           clockStep = ((cue.step % pulses) + pulses) % pulses
           const boundary = Math.round(((clockStep + (cue.offset ?? 0)) * size) / pulses)
           at = (boundary + frame - cue.at) % size
-          if (at) for (const channel of pages[writing]!) channel.fill(0, 0, at)
-          // A worklet that is some samples late misses nothing that counts.
-          headless = at * pulses * 2 > size
+          // Even half a pulse can contain several slices. Discard this partial
+          // page at the boundary instead of clearing or replaying the missing audio.
+          headless = at !== 0
         }
         // The song can wrap a short loop inside a longer capture. Follow
         // consecutive pulses, keeping the recording and playback in phase.
