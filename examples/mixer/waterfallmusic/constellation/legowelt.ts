@@ -1,5 +1,5 @@
 import { kitTitles, padLabel, padSound } from '@waterfallmusic/sdk/devices/legowelt-pads'
-import { breakLoop, breakNames, breakRate } from '@waterfallmusic/sdk/devices/breaks'
+import { breakLoop, breakNames, breakRate, loopNames } from '@waterfallmusic/sdk/devices/breaks'
 import { heldTakes } from '@waterfallmusic/sdk/devices/pad-recordings'
 import { unpack } from '@waterfallmusic/sdk/devices/tape'
 
@@ -85,6 +85,8 @@ export const held = (note: number) => voices.length + note
 export const padCard = (index: number) => voices.length + heldNotes.length + index
 /** Menu place of a one-bar drum break, after every kit. */
 export const breakCard = (index: number) => padCard(16 * kitNames.length + index)
+/** Menu place of a repeating sequence, after every break. */
+export const loopCard = (index: number) => breakCard(breakNames.length + index)
 /** Everything with a pitch: the voices and the held notes, without the drums. */
 export const tunedCount = voices.length + heldNotes.length
 export const sampleNames = [
@@ -94,6 +96,7 @@ export const sampleNames = [
     Array.from({ length: 16 }, (_, pad) => name + ' · ' + padLabel(kit, pad)),
   ),
   ...breakNames.map(name => 'Break · ' + name),
+  ...loopNames.map(name => 'Loop · ' + name),
 ]
 export function sampleDial(key = 'sourceCard', label = 'Source', value = held(0)) {
   return {

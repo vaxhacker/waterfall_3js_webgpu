@@ -77,6 +77,8 @@ export function startRack(
   start: number,
   origin: number,
   stop: number,
+  // How long an effect may ring. A render for a loop keeps it past `stop`.
+  ring = stop,
 ) {
   const score = song.sequence
   const readers = new Map<string, Reader>()
@@ -125,7 +127,7 @@ export function startRack(
   function windowGain(node: GainNode) {
     const now = ctx.currentTime
     const begin = Math.max(start, now)
-    const end = Math.min(mute, stop)
+    const end = Math.min(mute, ring)
     node.gain.cancelScheduledValues(now)
     node.gain.setValueAtTime(0, now)
     if (begin >= end) return
@@ -139,6 +141,8 @@ export function startRack(
     if (!output) {
       const gate = ctx.createGain()
       windowGain(gate)
+      // An instrument may hold a note forever. Let go of it when the song ends.
+      if (ring > stop && channel !== 'Grains') gate.gain.setTargetAtTime(0, stop, 0.5)
       // Mute the track as a whole, including tails of removed receivers.
       // The transport window on the next gain must still end sample-exactly.
       const port = channel && channel !== 'Grains' ? ctx.createGain() : gate
@@ -234,7 +238,7 @@ export function startRack(
    * within the current step. Keep the calls that still match. */
   function pump(now: number, edited = false) {
     if (closed) return
-    if (now >= stop) return close()
+    if (now >= ring) return close()
     const rack: Rack = song.constellation ?? {}
     const slots = Object.entries(rack)
     if (!slots.length && !outputs.size) return

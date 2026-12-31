@@ -136,6 +136,15 @@ export class MidiSampler extends EventTarget {
     return { channel: track === this.trackOn(channel) ? channel : 0, baseNote, keyPad }
   }
 
+  /** Take over another sampler's bank and input. Its sounds are shared, since
+   * no edit changes a loaded sound. */
+  replaceFrom(other: MidiSampler) {
+    const { channel } = other.routing
+    const track = this.trackOn(channel)
+    this.history = new DocumentHistory<Bank>({ ...other.history.value, channel, track })
+    this.changed()
+  }
+
   private slot(pad: number) {
     return this.history.value.pads[integer('Pad', pad, 1, 16) - 1]
   }
@@ -290,11 +299,12 @@ export class MidiSampler extends EventTarget {
     this.replace(pad, { ...slot, settings: s }, group && `${pad}/${group}`)
   }
 
-  render(sequence: StepSequence): AudioBuffer | undefined {
+  /** `version` is the sound version of the song, which decides how it pans. */
+  render(sequence: StepSequence, version?: number): AudioBuffer | undefined {
     const bank = this.history.value
     const { channel } = this.routing
     if (!channel || !bank.pads.some(Boolean)) return
-    return this.renderPart(decodePart(channel, sequence.messages()), sequence.seconds)
+    return this.renderPart(decodePart(channel, sequence.messages()), sequence.seconds, undefined, version)
   }
 
   /** Audition an edited pad at its root without writing notes or changing mixer settings. */
@@ -357,6 +367,7 @@ export class MidiSampler extends EventTarget {
     { notes, volume, expression, expressionChanges, pan }: ReturnType<typeof decodePart>,
     seconds: number,
     preview?: number,
+    version?: number,
   ) {
     const bank = this.history.value
     if (!volume || (!expression && !expressionChanges)) return
@@ -394,10 +405,13 @@ export class MidiSampler extends EventTarget {
     if (output && expressionChanges) applyExpression(output, expression, expressionChanges)
     // Clip once, after summing overlapping voices, so voice order doesn't change the mix.
     // Pan afterwards, so moving a loud pad to one side never distorts it.
+    // Older songs were turned down first, so overlapping pads clipped less.
     if (output) {
       const sides = [output.getChannelData(0), output.getChannelData(1)] as const
+      const place = () => pan !== 64 && placeStereo(...sides, midiPan(pan, version))
+      if (version === 0) place()
       for (const data of sides) for (let i = 0; i < data.length; i++) data[i] = clamp(data[i]!, -1, 1)
-      if (pan !== 64) placeStereo(...sides, midiPan(pan))
+      if (version !== 0) place()
     }
     return output
   }

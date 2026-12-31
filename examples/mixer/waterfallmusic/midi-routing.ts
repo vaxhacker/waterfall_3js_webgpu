@@ -13,7 +13,8 @@ import { peakDb } from '@waterfallsim/studio/ui/visible-meter'
 import { audioTrackLimit, type AudioDestination, type MusicProject } from '@waterfallmusic/sdk/project'
 import { channelNumbers, type MidiFeed } from '@waterfallmusic/sdk/sequence'
 import { TrackLevels, type MidiLevels } from '@waterfallmusic/sdk/midi-meter'
-import type { RouteChoice, RouteLevel, RouteRow } from '@waterfallmusic/sdk/route-menu'
+import type { DropLevel, DropRow } from '@waterfallmusic/sdk/dropdown'
+import type { RouteChoice } from '@waterfallmusic/sdk/route-menu'
 import '@waterfallmusic/sdk/route-menu'
 
 /** What a view can measure for its menus. Without a reading a row has no meter. */
@@ -23,7 +24,7 @@ export interface MidiReadings {
   readonly position?: number | undefined
 }
 const velocity =
-  (read: () => number | undefined): RouteLevel =>
+  (read: () => number | undefined): DropLevel =>
   () => {
     const value = read()
     return value === undefined ? undefined : [value / 127]
@@ -40,7 +41,7 @@ export function audioLabel(project: MusicProject, n: number) {
 }
 
 /** The peak of an audio strip on the same scale as its meter. */
-export function audioLevel(project: MusicProject, bus: MeterId, stage?: MeterStage): RouteLevel {
+export function audioLevel(project: MusicProject, bus: MeterId, stage?: MeterStage): DropLevel {
   return () =>
     project.audio.enabled
       ? project.audio.meterLevels(bus, stage).map(peak => (peakDb(peak) + 60) / 66)
@@ -50,18 +51,12 @@ export function audioLevel(project: MusicProject, bus: MeterId, stage?: MeterSta
 const loop = (stops: readonly number[] | undefined) =>
   stops && 'Makes a loop · ' + stops.map(n => 'CH ' + String(n).padStart(2, '0')).join(' → ')
 
-// The name on the strip comes first. Its number tells two alike apart.
-const named = <T>(row: T, title: string, place: string) => ({
-  ...row,
-  label: title,
-  detail: /^(MIDI|Audio) \d+$/.test(title) ? undefined : place,
-})
-const channelRow = (i: number, titles: ReadonlyMap<number, string>) =>
-  named({}, titles.get(i)!, 'CH ' + String(i).padStart(2, '0'))
+// The strip's number tells two of the same name apart. MIDI 3 already has it.
+const numbered = (i: number, title: string) => (/^(MIDI|Audio) \d+$/.test(title) ? title : i + '-' + title)
 const px = (i: number) => 'PX ' + String(i).padStart(2, '0')
 
 /** MIDI From: a channel or a PX track, then before or after its effects.
- * PX tracks layered onto this channel are listed under it and can be unplugged. */
+ * PX tracks layered onto this channel are on in the list. Picking one unplugs it. */
 export function midiInput(
   project: MusicProject,
   n: number,
@@ -77,10 +72,24 @@ export function midiInput(
     const { active } = sequence.generator(i)
     return active ? generators[active]?.title : undefined
   }
-  const rows = (): RouteRow[] => {
+  const layers = channelNumbers.filter(i => sequence.layerChannels(i).includes(n))
+  const tracks = new TrackLevels(sequence)
+  const level = (kind: string | undefined, i: number, stage: 'pre' | 'post') =>
+    velocity(() =>
+      kind === 'track'
+        ? tracks.read(i, stage, readings().position)
+        : readings().levels?.[i - 1]?.[stage === 'pre' ? 'input' : 'output'],
+    )
+  const points = (): DropRow[] => {
+    const [kind, source] = value.split(':')
+    return [
+      { id: 'pre', label: 'Pre FX', level: level(kind, Number(source), 'pre') },
+      { id: 'post', label: 'Post FX', level: level(kind, Number(source), 'post') },
+    ]
+  }
+  const rows = (): DropRow[] => {
     const route = sequence.routing(n)
     delete route.take
-    const tracks = new TrackLevels(sequence)
     const input = (source: number, stage: MidiFeed['stage']) =>
       loop(
         sequence.routeLoop(n, {
@@ -88,38 +97,29 @@ export function midiInput(
           feed: { source, stage, monitor: 'auto', armed: false, onStrip: true },
         }),
       )
-    const points = (before: RouteLevel, after: RouteLevel) => [
-      { id: 'pre', label: 'Pre FX', level: before },
-      { id: 'post', label: 'Post FX', level: after },
-    ]
     const others = project.tracks.midi.filter(i => i !== n)
     const titles = channelTitles(project)
     return [
       { id: '', label: 'No Input' },
+      ...others.map(i => ({
+        id: 'channel:' + i,
+        group: 'MIDI channels',
+        label: numbered(i, titles.get(i)!),
+        blocked: value === 'channel:' + i ? undefined : input(i, 'channel'),
+        level: level('channel', i, 'post'),
+      })),
       ...others.map(i => {
-        const after = velocity(() => readings().levels?.[i - 1]?.output)
+        const id = 'track:' + i
+        const layered = value !== id && layers.includes(i)
         return {
-          id: 'channel:' + i,
-          group: 'MIDI channels',
-          ...channelRow(i, titles),
-          blocked: value === 'channel:' + i ? undefined : input(i, 'channel'),
-          level: after,
-          points: points(
-            velocity(() => readings().levels?.[i - 1]?.input),
-            after,
-          ),
-        }
-      }),
-      ...others.map(i => {
-        const read = (stage: 'pre' | 'post') => velocity(() => tracks.read(i, stage, readings().position))
-        return {
-          id: 'track:' + i,
+          id,
           group: 'PX tracks',
           label: px(i),
           detail: pattern(i),
-          blocked: value === 'track:' + i ? undefined : input(i, 'post'),
-          level: read('post'),
-          points: points(read('pre'), read('post')),
+          on: layered || undefined,
+          empty: !pattern(i) && !sequence.steps(i).some(step => step.velocity),
+          blocked: value === id || layered ? undefined : input(i, 'post'),
+          level: level('track', i, 'post'),
         }
       }),
     ]
@@ -129,6 +129,13 @@ export function midiInput(
       const route = sequence.routing(n)
       const [kind, source] = id.split(':')
       const pre = point === 'pre'
+      if (kind === 'track' && id !== value && layers.includes(Number(source))) {
+        const track = Number(source)
+        return sequence.setLayers(
+          track,
+          sequence.layerChannels(track).filter(i => i !== n),
+        )
+      }
       if (!source) delete route.feed
       else {
         const stage = kind === 'channel' ? (pre ? 'channel-pre' : 'channel') : pre ? 'pre' : 'post'
@@ -146,26 +153,12 @@ export function midiInput(
       sequence.setRouting(n, route)
     })
   const titles = channelTitles(project)
-  const layers = channelNumbers.filter(i => sequence.layerChannels(i).includes(n))
   return html`<music-route-menu class="midi-from" ?data-tap=${!!feed} caption="MIDI From" .label=${label + ' MIDI From'}
     .text=${!feed ? 'No Input' : channel ? titles.get(feed.source)! : px(feed.source)}
-    .hint=${feed && channel ? channelHeading(project, feed.source, titles.get(feed.source)) : undefined}
-    .value=${value} .rows=${rows} usual="post" .pointLabel=${label + ' MIDI tap'}
+    .hint=${[feed && channel && channelHeading(project, feed.source, titles.get(feed.source)), ...layers.map(px)].filter(Boolean).join(' + ')}
+    .value=${value} .rows=${rows} .more=${layers.length} .points=${points} .pointLabel=${label + ' MIDI tap'}
     .point=${feed && (feed.stage === 'pre' || feed.stage === 'channel-pre' ? 'pre' : 'post')}
-    .pointText=${feed && (feed.stage === 'pre' || feed.stage === 'channel-pre' ? 'Pre FX' : 'Post FX')}
-    .links=${layers.map(i => ({
-      id: String(i),
-      label: px(i),
-      hint: `Remove layer ${px(i)}${pattern(i) ? ' · ' + pattern(i) : ''} from ${label}`,
-    }))}
-    @route-choose=${choose}
-    @route-unplug=${({ detail }: CustomEvent<string>) =>
-      edit(() =>
-        sequence.setLayers(
-          Number(detail),
-          sequence.layerChannels(Number(detail)).filter(i => i !== n),
-        ),
-      )}></music-route-menu>`
+    @route-choose=${choose}></music-route-menu>`
 }
 
 // A channel can feed several instruments. Moving a receiver never clears its
@@ -212,7 +205,7 @@ function midiOutput(
   const { sequence } = project
   const { to } = sequence.routing(n)
   const titles = channelTitles(project)
-  const rows = (): RouteRow[] => {
+  const rows = (): DropRow[] => {
     const titles = channelTitles(project)
     const route = sequence.routing(n)
     delete route.take
@@ -223,7 +216,7 @@ function midiOutput(
         .map(i => ({
           id: String(i),
           group: 'MIDI channels',
-          ...channelRow(i, titles),
+          label: numbered(i, titles.get(i)!),
           blocked: i === to ? undefined : loop(sequence.routeLoop(n, { ...route, to: i })),
           level: velocity(() => readings().levels?.[i - 1]?.input),
         })),
@@ -246,7 +239,7 @@ const add = '+'
 function audioOutput(project: MusicProject, n: number, label: string, passing?: number) {
   const target = project.audioTo(n)
   const bus = target === 'source' || target === 'off' ? undefined : target
-  const rows = (): RouteRow[] => {
+  const rows = (): DropRow[] => {
     const { audio } = project.tracks
     return [
       ...(target === 'source' ? [{ id: 'source', label: 'Legacy output' }] : []),
@@ -254,7 +247,8 @@ function audioOutput(project: MusicProject, n: number, label: string, passing?: 
       ...audioRows(project).map(row => ({ ...row, level: audioLevel(project, row.id) })),
       {
         id: add,
-        label: '+ Add audio track',
+        group: 'New',
+        label: 'New audio track',
         blocked:
           audio.length < audioTrackLimit
             ? undefined
@@ -272,14 +266,14 @@ function audioOutput(project: MusicProject, n: number, label: string, passing?: 
       )}></music-route-menu>`
 }
 
-const stripNumber = (id: Bus) =>
-  'Audio ' + String(mixerBuses.findIndex(b => b.id === id) + 1).padStart(2, '0')
 /** Every audio track as a menu row, under the name its strip shows. */
 export function audioRows(project: MusicProject) {
   const titles = stripTitles(project)
-  return project.tracks.audio.map(id =>
-    named({ id, group: 'Audio tracks' }, titles.get(id)!, stripNumber(id)),
-  )
+  return project.tracks.audio.map(id => ({
+    id,
+    group: 'Audio tracks',
+    label: numbered(mixerBuses.findIndex(b => b.id === id) + 1, titles.get(id)!),
+  }))
 }
 
 export const routingStyles = css`
@@ -287,18 +281,18 @@ export const routingStyles = css`
     display: block;
     width: 100%;
     min-width: 0;
-    min-height: 26px;
-    padding: 2px 5px;
+    min-height: 24px;
+    padding: 1px 5px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     text-align: start;
-    color: var(--route-ink, #e0e8ef);
-    background: var(--route-field, #122027);
-    border: 1px solid var(--route-line, #4b5c65);
-    border-radius: 3px;
+    color: var(--drop-ink, #e2e9ea);
+    background: var(--drop-field, #1b2124);
+    border: 1px solid var(--drop-line, #0c1012);
+    border-radius: 2px;
     box-shadow: none;
-    font: 700 11px var(--route-font, system-ui, sans-serif);
+    font: 600 12px system-ui, sans-serif;
   }
   .plays[data-off] { font-weight: 400; }
   @media (pointer: coarse) {

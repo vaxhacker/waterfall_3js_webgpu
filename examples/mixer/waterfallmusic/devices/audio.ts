@@ -79,7 +79,7 @@ export function renderDevices(
     if (!processors.length) continue
     const score = sequence.score(channel)
     const gain = (part.expression * part.volume) / (127 * 127)
-    const placed = midiPan(part.pan)
+    const placed = midiPan(part.pan, song.soundVersion)
     rackSounds ??= Object.freeze(Array.from({ length: 16 }, (_, i) => recording(i + 1)))
     const length = Math.ceil(rate * sequence.seconds)
     // Only Synth has instruments that can carry tails into the next lap.

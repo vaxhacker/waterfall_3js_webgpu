@@ -467,7 +467,7 @@ export async function channelNameChecks(page) {
   await field.press('Escape')
   assert.equal(await field.inputValue(), 'Bass line')
   assert.equal(await button('Routing').count(),0)
-  assert.equal((await routeMenu(mixer,'MIDI channel 2 MIDI From').row('channel:1')).name, 'Bass line · CH 01')
+  assert.equal((await routeMenu(mixer,'MIDI channel 2 MIDI From').row('channel:1')).name, '1-Bass line')
   await page.evaluate(async () => {
     const { desktop } = window.waterfallMusic
     desktop.close('midi')
@@ -550,7 +550,7 @@ export async function networkChecks(page) {
   assert.deepEqual(await page.evaluate(()=>window.waterfallMusic.sequence.layerChannels(1)),[5])
   const snapshot = await page.evaluate(() => window.waterfallMusic.documents.save())
   await input(5).field.click()
-  await input(5).menu.getByRole('button',{name:/^Remove layer PX 01/}).click()
+  await input(5).menu.locator('[role=option][data-id="track:1"][aria-selected=true]').click()
   assert.deepEqual(await page.evaluate(()=>window.waterfallMusic.sequence.layerChannels(1)),[])
   await desk.getByRole('button',{name:'Play mix',exact:true}).click()
   await page.waitForFunction(()=>window.waterfallMusic.transport.playing)

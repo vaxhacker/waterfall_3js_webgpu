@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict'
 
 /** Drive a <music-route-menu> as a person does: open it, pick a source or a
- * destination, then its point when it has one. `name` is the accessible name of
+ * destination, then its tap when one is asked for. `name` is the accessible name of
  * the first field, such as MIDI channel 1 Audio To. Rows are found by id. */
 export function routeMenu(scope, name) {
   const page = scope.page()
   // By attribute, so a strip under another window is still found.
   const button = `button[aria-label="${name}"]`
   const menu = scope.locator('music-route-menu').filter({ has: page.locator(button) })
-  const option = (list, id) => menu.locator(`#${list} [role=option][data-id="${id}"]`)
+  const drops = menu.locator('music-dropdown')
+  const option = id => drops.first().locator(`[role=option][data-id="${id}"]`)
   return {
     field: menu.locator(button),
     menu,
@@ -16,22 +17,21 @@ export function routeMenu(scope, name) {
     value: () => menu.evaluate(el => el.value),
     text: () => menu.evaluate(el => el.text),
     point: () => menu.evaluate(el => el.point),
-    /** Leave out the point to keep the one the menu suggests. */
+    /** Leave out the point to keep the one a new source starts on. */
     async choose(id, point) {
       await menu.getByRole('combobox').first().click()
-      const row = option('rows', id)
-      await row.click()
-      if (await menu.locator('#menu').evaluate(el => el.matches(':popover-open'))) {
-        const usual = menu.locator('#points [data-start=true]')
-        await (point === undefined ? usual : option('points', point)).click()
-      }
-      assert.equal(await menu.locator('#menu').evaluate(el => el.matches(':popover-open')), false, 'The menu stayed open')
+      await option(id).click()
+      assert.equal(await drops.first().locator('#menu').evaluate(el => el.matches(':popover-open')), false, 'The menu stayed open')
+      if (!point) return
+      const tap = drops.nth(1)
+      await tap.getByRole('combobox').click()
+      await tap.locator(`[role=option][data-id="${point}"]`).click()
     },
     /** What a row says while the menu is open, and why it cannot be chosen. */
     async row(id) {
       const opener = menu.getByRole('combobox').first()
       await opener.click()
-      const row = option('rows', id)
+      const row = option(id)
       const found = await row.evaluate(el => ({
         name: el.getAttribute('aria-label'),
         blocked: el.getAttribute('aria-disabled') === 'true' && el.querySelector('em').textContent,
@@ -85,7 +85,7 @@ export async function routeMenuChecks(page) {
   const focused = () => page.evaluate(() => {
     let el = document.activeElement
     while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement
-    return { label: el?.getAttribute('aria-label'), id: el?.dataset?.id, list: el?.parentElement?.id }
+    return { label: el?.getAttribute('aria-label'), id: el?.dataset?.id, list: el?.closest('[role=listbox]')?.getAttribute('aria-label') }
   })
   const selected = () => page.evaluate(() => window.waterfallMusic.sequence.selectedChannel)
   const key = name => page.keyboard.press(name)
@@ -108,12 +108,12 @@ export async function routeMenuChecks(page) {
   assert.deepEqual(reachable.slice(0, 3), [0, 0, 0], 'Tab must pass the strips that are not selected')
   assert.ok(reachable[3] > 4)
 
-  // Keyboard only: open, find by typing, look at a loop, choose a point.
+  // Keyboard only: open, find by typing, choose, change the tap, look at a loop.
   await mixer.getByRole('button', { name: 'Select MIDI channel 2', exact: true }).click()
   const from = routeMenu(mixer, 'MIDI channel 2 MIDI From')
   await from.field.focus()
   await key('Enter')
-  assert.deepEqual(await focused(), { label: 'No Input', id: '', list: 'rows' })
+  assert.deepEqual(await focused(), { label: 'No Input', id: '', list: 'MIDI channel 2 MIDI From' })
   assert.equal(await from.field.getAttribute('aria-expanded'), 'true')
   await page.keyboard.type('ba')
   assert.equal((await focused()).id, 'channel:1')
@@ -122,12 +122,17 @@ export async function routeMenuChecks(page) {
   assert.equal(await from.value(), '')
   await key('ArrowDown')
   await page.keyboard.type('ba')
-  await key('ArrowRight')
-  assert.deepEqual(await focused(), { label: 'Post FX', id: 'post', list: 'points' })
+  await key('Enter')
+  assert.deepEqual([await from.value(), await from.point()], ['channel:1', 'post'])
+  assert.equal((await focused()).label, 'MIDI channel 2 MIDI From')
+  await key('Tab')
+  assert.equal((await focused()).label, 'MIDI channel 2 MIDI tap')
+  await key('Enter')
+  assert.deepEqual(await focused(), { label: 'Post FX', id: 'post', list: 'MIDI channel 2 MIDI tap' })
   await key('ArrowUp')
   await key('Enter')
   assert.deepEqual([await from.value(), await from.point()], ['channel:1', 'pre'])
-  assert.equal((await focused()).label, 'MIDI channel 2 MIDI From')
+  assert.equal((await focused()).label, 'MIDI channel 2 MIDI tap')
   const back = routeMenu(mixer, 'MIDI channel 2 MIDI To')
   assert.match((await back.row('1')).blocked, /Makes a loop · CH 01 → CH 02/)
 
@@ -138,7 +143,7 @@ export async function routeMenuChecks(page) {
   await four.field.scrollIntoViewIfNeeded()
   await four.field.click()
   const open = await four.menu.evaluate(async el => {
-    const menu = el.shadowRoot.querySelector('#menu')
+    const menu = el.shadowRoot.querySelector('music-dropdown').shadowRoot.querySelector('#menu')
     const row = menu.querySelector('[data-id="channel:1"]')
     const quiet = menu.querySelector('[data-id="channel:3"] .meter')
     const live = row.querySelector('.meter')

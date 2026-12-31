@@ -412,22 +412,13 @@ article > [role="alert"] {
   padding: 6px;
   color: #ffbdac;
 }
-/* Menus open as the same pale LCD, with the cursor in reverse video. */
 .strip {
   gap: 4px;
   container-type: inline-size;
-  --route-font: monospace;
-  --route-field: var(--lcd);
-  --route-ink: var(--lcd-ink);
-  --route-line: #15181a;
-  --route-menu: var(--lcd);
-  --route-menu-ink: var(--lcd-ink);
-  --route-cursor: var(--lcd-ink);
-  --route-cursor-ink: var(--lcd);
 }
 /* One strip's tap must not push its knobs out of line with the others. */
 .strips:has([data-tap]) .midi-from {
-  min-height: 68px;
+  min-height: 64px;
   align-content: start;
 }
 @media (pointer: coarse) {
@@ -739,7 +730,12 @@ column-splitter {
     --device: min(300px, var(--room) * 0.45);
     flex: 1 1000 auto;
     min-height: var(--device);
-    min-height: calc-size(max-content, min(size, var(--device)));
+  }
+  /* A chain that needs less takes less, where the browser can work that out. */
+  @supports (min-height: calc-size(max-content, size)) {
+    .bay {
+      min-height: calc-size(max-content, min(size, var(--device)));
+    }
   }
   :host([data-split]) .bay {
     min-height: 200px;

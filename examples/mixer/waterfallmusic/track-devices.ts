@@ -8,7 +8,7 @@ import {
 import { rackKey, type Placement } from '@waterfallmusic/sdk/owners'
 import type { Slot } from '@waterfallmusic/sdk/constellation/bank'
 import { addAvenue, avenue, avenueRow } from '@waterfallmusic/sdk/avenue'
-import { audioTrackLimit, type MusicProject, type MusicTracks } from '@waterfallmusic/sdk/project'
+import { audioTrackLimit, MusicProject, type MusicTracks } from '@waterfallmusic/sdk/project'
 import type { Device, Patch } from '@waterfallmusic/sdk/devices/types'
 import { devices as constellation, fresh, ownerRole } from '@waterfallmusic/sdk/constellation/bank'
 import {
@@ -26,7 +26,7 @@ import {
 } from '@waterfallmusic/sdk/device-tags'
 import { deviceStories } from '@waterfallmusic/sdk/device-stories'
 import { constellationOn, detachConstellation, detachStudio, detachPlaced } from '@waterfallmusic/sdk/detach'
-import { defaultsFor, deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'
+import { defaultsFor, deviceBank, patchFor, startFor } from '@waterfallmusic/sdk/devices/bank'
 import { generators } from '@waterfallmusic/sdk/generators/bank'
 import { guitarPower } from '@waterfallmusic/sdk/guitar/devices'
 import {
@@ -57,7 +57,7 @@ import type { RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import { isReturn, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { busAudible, stripReaches } from '@waterfallsim/studio/scene/mixer'
 import { editRack, rackOrder } from '@waterfallsim/studio/scene/rack-edit'
-import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { mixerBuses, type Bus, type Strip } from '@waterfallsim/studio/scene/strip-catalog'
 import { vintageUnits } from '@waterfallsim/studio/scene/vintage-design'
 import { switchedVoice } from '@waterfallsim/studio/scene/voice-power'
@@ -506,7 +506,7 @@ function chainSettings({ sequence }: MusicProject, channel: number, id: string):
     entry,
     () => ({ ...initial, ...sequence.chain(channel).patches?.[id] }),
     patch => sequence.editChain(channel, { configure: id, patch }),
-    () => initial,
+    () => startFor(device),
     // A guitar program leaves out the mix and the stereo routing, so they stay as they are.
     () =>
       device.presets.map(({ name, patch }) => ({
@@ -610,6 +610,10 @@ const stripOf = (id: InstrumentId): Strip | undefined => {
 }
 // The programs of the sensor also shape how fast it follows a sound.
 const follower = ['chainAttack', 'chainHold', 'chainRelease', 'chainDepth', 'chainAdsr']
+// A new song does not start on every default of Studio. Its LFOs are deeper, for
+// one. Read the values from a song that never plays.
+let blank: Settings | undefined
+const songStart = () => (blank ??= new MusicProject().settings)
 function studioSettings(project: MusicProject, id: InstrumentId): DeviceSettings {
   const { keys: all }: InstrumentSpec = instruments[id]
   const keys = [...all, ...(id === 'sensor' ? follower : [])].filter(key => !clocks.has(key))
@@ -621,7 +625,7 @@ function studioSettings(project: MusicProject, id: InstrumentId): DeviceSettings
     patch => project.tune(kept(patch, keys) as Partial<Settings>),
     () =>
       kept(
-        defaults,
+        songStart(),
         keys.filter(key => !levels.includes(key)),
       ),
     () => [

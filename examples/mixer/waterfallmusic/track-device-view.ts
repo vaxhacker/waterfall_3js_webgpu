@@ -8,7 +8,7 @@ import { avenue } from '@waterfallmusic/sdk/avenue'
 import '@waterfallmusic/sdk/avenue-panel'
 import { devicePanel as constellationPanel } from '@waterfallmusic/sdk/constellation/faces/host'
 import { deviceOutput } from '@waterfallmusic/sdk/channel-title'
-import { defaultsFor, deviceBank } from '@waterfallmusic/sdk/devices/bank'
+import { deviceBank, startFor } from '@waterfallmusic/sdk/devices/bank'
 import { rackPanel } from '@waterfallmusic/sdk/devices/panel'
 import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
 import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
@@ -158,10 +158,11 @@ const views: Record<string, View> = {
     }}>${constellationPanel(id as Id, {
       settings: { ...project.settings, constellation: project.constellation },
       output: deviceOutput(project, device.channel),
-      titled: true,
       editor: true,
       running: transport.playing,
       readTick: () => project.sequence.generatorPosition(transport.position),
+      titled: true,
+      scene: project.scene,
     })}</div>`,
   strip(id, { project, transport, device }) {
     const track = stripOf(device)
@@ -264,5 +265,5 @@ export function previewDevice(
   const d = deviceBank.get(id)
   if (!d) return nothing
   const score = { notes: [], controls: [], channel, length, tempo }
-  return html`<style>${rackStyles}</style><div style=${scenes}>${rackPanel(d, score, defaultsFor(d), still, { titled: d.id === 'legowelt' })}</div>`
+  return html`<style>${rackStyles}</style><div style=${scenes}>${rackPanel(d, score, startFor(d), still, { titled: d.id === 'legowelt' })}</div>`
 }

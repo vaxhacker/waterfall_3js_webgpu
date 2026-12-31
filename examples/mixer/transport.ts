@@ -17,10 +17,12 @@ interface Strip {
 
 const newStrip = (): Strip => ({ load: 0, settings: outputEQDefaults, volume: 0.5, pan: 0 })
 /** Independent playback, EQ and buffers for one project. */
-export function createClipDeck({ allowFileImport = true } = {}) {
+export function createClipDeck({
+  allowFileImport = true,
+  strips = [newStrip(), newStrip()] as readonly [Strip, Strip],
+} = {}) {
   let filesAllowed = allowFileImport
   const events = new EventTarget()
-  const strips = [newStrip(), newStrip()] as const
   let device: AudioContext | undefined
   function playbackContext() {
     return device
@@ -182,6 +184,12 @@ export function createClipDeck({ allowFileImport = true } = {}) {
     return strips[track].printed ? undefined : strips[track].buffer
   }
 
+  /** The clips and their channel settings as they are now. Another deck can
+   * play them without following later edits here. */
+  function takes(): readonly [Strip, Strip] {
+    return [{ ...strips[0] }, { ...strips[1] }]
+  }
+
   function loadBuffer(track: 0 | 1, buffer: AudioBuffer, printed = false) {
     const strip = strips[track]
     strip.load++
@@ -285,6 +293,7 @@ export function createClipDeck({ allowFileImport = true } = {}) {
     refuseFiles,
     loadBuffer,
     clipBuffer,
+    takes,
     clearClip,
     elapsed,
     stop,
