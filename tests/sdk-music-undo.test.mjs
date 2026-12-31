@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { MusicDocuments, MusicProject, MusicScript, MusicTransport } from './midi/workstation.mjs'
+import { constellation, mixerBuses, MusicDocuments, MusicProject, MusicScript, MusicTransport } from './midi/workstation.mjs'
 
 // Bringing a removed track back must never cost anything done since.
 function desk(t, midi = 0, audio = 0) {
@@ -235,4 +235,152 @@ test('an Octopus link to a removed scene effect is dropped, and its other arms s
   song.settings.octopus = { source: 'audioBeatDevil', targets: [kept] }
   docs.load(JSON.stringify(song))
   assert.deepEqual(p.settings.octopus, { source: 'octopusInput', targets: [] })
+})
+
+const feed = (source, stage = 'channel') => ({ source, stage, monitor: 'in', armed: false })
+/** What a song holds has to open on a new desk and save the same bytes there. */
+function reopens(t, text) {
+  const { docs, s } = desk(t)
+  docs.load(text)
+  assert.equal(docs.save(), text)
+  s.messages()
+}
+
+test('removing a track never leaves a loop behind', t => {
+  const { p, s, docs } = desk(t, 3)
+  s.setStep(1, 1, { note: 60, velocity: 90 })
+  s.setTrack(1, { channel: 2 })
+  s.setRouting(1, { to: 3, feed: feed(3) })
+  const before = docs.save()
+  p.removeMidiTrack(2)
+  // Track 1 plays on its own channel again. That channel feeds the one it listened to.
+  assert.equal(s.track(1).channel, 1)
+  assert.deepEqual(s.routing(1), { to: 3 })
+  assert.ok(s.messages().length)
+  reopens(t, docs.save())
+  assert.equal(p.undoRemoveTrack(), true)
+  assert.equal(docs.save(), before)
+})
+
+test('a removal cuts only the input that would feed back', t => {
+  const { p, s, docs } = desk(t, 5)
+  s.setTrack(1, { channel: 2 })
+  s.setTrack(4, { channel: 2 })
+  s.setRouting(1, { to: 3, feed: feed(3) })
+  s.setRouting(4, { feed: feed(5) })
+  p.removeMidiTrack(2)
+  assert.equal(s.routing(1).feed, undefined)
+  assert.deepEqual(s.routing(4), { feed: feed(5) })
+  s.setRouting(1, { to: 3, feed: feed(5) })
+  p.undoRemoveTrack()
+  assert.deepEqual(s.routing(1), { to: 3, feed: feed(5) }, 'A later choice of input stays')
+  assert.deepEqual([s.track(1).channel, s.track(4).channel], [2, 2])
+  reopens(t, docs.save())
+})
+
+test('undo restores inputs that only fit once the outputs are back', t => {
+  const { p, s, docs } = desk(t, 5)
+  s.setTrack(1, { channel: 2 })
+  s.setTrack(2, { channel: 3 })
+  s.setRouting(2, { to: 5, feed: feed(1) })
+  s.setRouting(1, { feed: feed(3) })
+  s.setRouting(4, { to: 2 })
+  const before = docs.save()
+  p.removeMidiTrack(2)
+  assert.equal(p.undoRemoveTrack(), true)
+  assert.equal(docs.save(), before)
+  p.removeMidiTrack(2)
+  // Now the send from 4 would feed back. The input still fits, once track 1 has left its own channel.
+  s.setRouting(5, { to: 4 })
+  p.undoRemoveTrack()
+  assert.deepEqual(s.routing(4), {})
+  assert.deepEqual(s.routing(2), { to: 5, feed: feed(1) })
+  assert.equal(s.track(1).channel, 2)
+  reopens(t, docs.save())
+})
+
+/** The same numbers on every run, so a failure names a network to look at. */
+function dice(seed) {
+  let a = seed
+  const roll = () => {
+    a = (a + 0x6d2b79f5) | 0
+    let v = Math.imul(a ^ (a >>> 15), 1 | a)
+    v = (v + Math.imul(v ^ (v >>> 7), 61 | v)) ^ v
+    return ((v ^ (v >>> 14)) >>> 0) / 4294967296
+  }
+  const below = n => Math.floor(roll() * n)
+  return { below, pick: list => list[below(list.length)] }
+}
+const [trigger] = Object.keys(constellation).filter(id => constellation[id].kind === 'modulator' && constellation[id].midi)
+/** One random edit. A loop or a repeated destination is refused, which leaves the song alone. */
+function scramble({ p, s }, { below, pick }) {
+  const { midi, audio } = p.tracks
+  const n = pick(midi)
+  const bus = pick(audio)
+  const edits = [
+    () => s.setTrack(n, { channel: pick(midi) }),
+    () => s.setLayers(n, midi.filter(() => !below(3))),
+    () => s.setRouting(n, { ...s.routing(n), to: pick(midi) }),
+    () => s.setRouting(n, { ...s.routing(n), feed: feed(pick(midi), pick(['pre', 'post', 'channel', 'channel-pre'])) }),
+    () => s.setRouting(n, { ...s.routing(n), feed: { ...feed(pick(midi)), onStrip: true } }),
+    () => p.routeStrip(bus, pick([...audio, 'main', 'sends'])),
+    () => p.listenTo(bus, pick(audio), pick(['pre', 'post', 'mixer']), 'in'),
+    () => p.routeAudio(n, pick([...audio, 'off'])),
+    () => p.routeClip(below(2), pick([...audio, 'off'])),
+    () => p.tune({ [`audioMix${bus}Pan`]: below(100) - 50, [`audioMix${bus}TapeA`]: -below(40) }),
+    () => p.receive('Wf33', n),
+    () => p.sampler.route({ channel: n }),
+    () => p.routeTrigger(trigger, n),
+    () => s.setStep(n, 1 + below(16), { note: 40 + below(40), velocity: 90 }),
+    () => s.renameChannel(n, 'Name ' + below(9)),
+  ]
+  try {
+    pick(edits)()
+  } catch (error) {
+    assert.ok(error instanceof RangeError || error instanceof TypeError, error.stack)
+  }
+}
+
+test('random networks survive removal, saving, reopening and undo', t => {
+  // MUSIC_NETWORKS=1000 looks further. MUSIC_SEED starts at another network.
+  const { MUSIC_NETWORKS: count = 24, MUSIC_SEED: from = 1 } = process.env
+  for (let seed = +from; seed < +from + +count; seed++) {
+    const random = dice(seed)
+    const project = desk(t, 5, 2)
+    const { p, s, docs } = project
+    for (let i = 0; i < 2; i++) p.renameAudio(3 + random.below(mixerBuses.length - 2), 'Far')
+    const check = when => {
+      try {
+        s.messages()
+        docs.inspect(docs.save())
+      } catch (error) {
+        error.message = 'Network ' + seed + ' ' + when + ' · ' + error.message
+        throw error
+      }
+    }
+    for (let i = 0; i < 24; i++) scramble(project, random)
+    const songs = []
+    for (let i = 0; i < 3; i++) {
+      songs.push(docs.save())
+      if (random.below(2)) p.removeMidiTrack(random.pick(p.tracks.midi))
+      else p.removeAudioTrack(random.pick(p.tracks.audio))
+      check('after removal ' + (i + 1))
+    }
+    for (const song of songs.toReversed()) {
+      assert.equal(p.undoRemoveTrack(), true, 'Network ' + seed)
+      assert.equal(docs.save(), song, 'Network ' + seed)
+    }
+    // With edits in between, a track can return without some of its links, but always to a song that opens.
+    const n = random.pick(p.tracks.midi)
+    p.removeMidiTrack(n)
+    for (let i = 0; i < 6; i++) scramble(project, random)
+    const kept = p.tracks.midi.map(id => [id, s.routing(id)])
+    p.undoRemoveTrack()
+    check('after edits and undo')
+    if (seed % 10 === 0) reopens(t, docs.save())
+    for (const [id, { to, feed }] of kept) {
+      if (to) assert.equal(s.routing(id).to, to, 'Network ' + seed)
+      if (feed) assert.deepEqual(s.routing(id).feed, feed, 'Network ' + seed)
+    }
+  }
 })

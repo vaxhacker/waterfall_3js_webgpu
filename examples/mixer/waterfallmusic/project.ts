@@ -272,6 +272,12 @@ function reconnected(now: Rack[string], after: Rack[string], was: NonNullable<Ra
   }
 }
 
+/** Keep the order of the saved strips, so an undone removal saves the same file. */
+function inOrder<T extends Submix | StripFeeds>(now: T, was: T): T {
+  const ids = new Set([...Object.keys(was), ...Object.keys(now)] as Bus[])
+  return Object.freeze(Object.fromEntries([...ids].filter(id => now[id]).map(id => [id, now[id]]))) as T
+}
+
 type StripLinks = { paths: Submix; feeds: StripFeeds }
 /** Connect a returning strip link by link, by the same rules as a MIDI track. */
 function rejoined(now: StripLinks, was: StripLinks, bus: Bus, same: (slot: Slot) => boolean): StripLinks {
@@ -294,7 +300,7 @@ function rejoined(now: StripLinks, was: StripLinks, bus: Bus, same: (slot: Slot)
     const input = was.feeds[id]
     if (input?.bus === bus && !now.feeds[id]) attempt({}, { [id]: input })
   }
-  return next
+  return { paths: inOrder(next.paths, was.paths), feeds: inOrder(next.feeds, was.feeds) }
 }
 
 /** The settings that give a strip its sound back. Three of them hold an entry
@@ -483,8 +489,10 @@ export class MusicProject extends EventTarget {
     const senders = channelNumbers.filter(n => this.audioTo(n) === bus)
     const takes = ([0, 1] as const).filter(slot => this.clipTo(slot) === bus && !this.instruments.legacy)
     const before = this.settings
+    const scene = this.receiver.authored
     const blank = { ...resetChannels(before, bus), [mixKey(bus, 'TapeB')]: -60 }
     let after: Settings
+    let cleared: Settings
     this.remove(
       bus,
       stripHeading(this, bus),
@@ -502,6 +510,7 @@ export class MusicProject extends EventTarget {
         this.renameAudio(index, '')
         this.tune(blank)
         after = this.settings
+        cleared = this.receiver.authored
         this.setTracks({ midi: this.layout.midi, audio: this.layout.audio.filter(id => id !== bus) })
       },
       same => () => {
@@ -517,7 +526,9 @@ export class MusicProject extends EventTarget {
         for (const slot of takes) if (this.clipOutputs[slot] === 'off') this.clipOutputs[slot] = bus
         this.refreshInputs()
         this.renameAudio(index, name)
-        this.tune(stripReturn(this.settings, before, after, blank, bus))
+        // Every edit sets the LFO clock again. With none since, return to the scene itself.
+        if (alike(this.receiver.authored, cleared)) this.receiver.setScene(scene)
+        else this.tune(stripReturn(this.settings, before, after, blank, bus))
         this.announceRoutes('clip-route', 'audio-route', 'gate-change')
       },
     )
