@@ -816,9 +816,10 @@ column-splitter {
   .strips {
     min-height: calc-size(max-content, size - var(--spare));
   }
-  /* The height of a device that can be used. */
+  /* The height of a device that can be used. The strips with their header show
+   * every key in 330 px, so the chain takes what is above that. */
   .bay {
-    --device: min(300px, var(--room) * 0.45);
+    --device: min(300px, max(var(--room) * 0.45, var(--room) - 330px));
     flex: 1 1000 auto;
     min-height: var(--device);
   }

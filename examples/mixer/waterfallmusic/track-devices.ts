@@ -999,9 +999,9 @@ function samplerRow(project: MusicProject, channel: number): TrackDevice {
       undoable(
         project,
         [channel],
-        () => bank.route({ channel: 0 }),
+        () => bank.place(0),
         () => {
-          if (!bank.routing.channel) bank.route({ channel })
+          if (!bank.routing.channel) bank.place(channel)
         },
       ),
   })
@@ -1249,7 +1249,7 @@ function install(project: MusicProject, channel: number, entry: CatalogEntry) {
   const id = idOf(entry)
   if (entry === px) setLayer(project, writer(project, channel), true)
   else if (entry === wf33) placeWf33(project, channel)
-  else if (entry === sampler) project.sampler.route({ channel })
+  else if (entry === sampler) project.sampler.place(channel)
   else if (entry.key === chainKey(id)) addToChain(project, channel, id)
   else if (entry.key === generatorKey(id)) {
     // One generator plays on a track. The one before it keeps its settings.

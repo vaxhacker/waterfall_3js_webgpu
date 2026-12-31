@@ -126,6 +126,17 @@ export class MidiSampler extends EventTarget {
     this.setTrack(channel, ++this.trackCount)
     return () => this.setTrack(channel, track)
   }
+  /** Put the Sampler on a track, or on none with 0. The chain has its own undo
+   * for this, so every step of the pads moves along. */
+  place(channel: number) {
+    const track = this.trackOn(integer('Channel', channel, 0, 16))
+    this.history = DocumentHistory.restore(this.history.snapshot(), bank => ({
+      ...(bank as Bank),
+      channel,
+      track,
+    }))
+    this.changed()
+  }
   /** Take the input of another song. The pads stay, and earlier steps no
    * longer name a track, because the tracks they named belong to the last song. */
   install(channel: number) {
