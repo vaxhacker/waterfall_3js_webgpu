@@ -22,9 +22,12 @@ export function placeExists(project: MusicProject, place: ChainPlace) {
   return typeof place === 'number' ? project.tracks.midi.includes(place) : stripThere(project, place)
 }
 
+/** What Music calls the last strip, as Live does. Songs store it as Master. */
+export const mainName = 'Main'
+
 export function placeLabel(project: MusicProject, place: ChainPlace) {
   if (typeof place === 'number') return channelHeading(project, place)
-  if (place === 'Master') return trackName(place)
+  if (place === 'Master') return mainName
   const id = project.returns.find(id => project.returnChannel(id) === place)
   if (id) return project.returnLabel(id)
   return isReturn(place) ? trackName(place) : stripHeading(project, place)

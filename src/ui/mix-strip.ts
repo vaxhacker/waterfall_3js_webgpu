@@ -72,7 +72,7 @@ const returnFields = [...returns, 'Level', 'Solo', 'Mute'] as const
  * the same return. */
 export class MixStrip extends SettingsPanel {
   static override properties = {
-    channelNumber: {attribute:false}, channelName:{attribute:false},
+    channelNumber: {attribute:false}, channelName:{attribute:false}, mainName: {attribute:false},
     // The host refreshes its routing map on meter ticks. The slotted menus
     // update in the host. Only a different label needs to repaint this strip.
     audioStrip: { attribute: false, hasChanged: (a?: AudioStripLabel, b?: AudioStripLabel) => shown(a) !== shown(b) },
@@ -86,6 +86,8 @@ export class MixStrip extends SettingsPanel {
   declare horizontal?:boolean
   declare channelNumber?: number
   declare channelName?: string
+  /** Another word for Master, on a desk that has one. */
+  declare mainName?: string | undefined
   declare audioStrip?: AudioStripLabel
   /** Strips with an input on a patched desk. A return reads its sends from these. */
   declare fed?: readonly Bus[] | undefined
@@ -151,7 +153,7 @@ export class MixStrip extends SettingsPanel {
     const field=id==='Master'?'audioLevel':isReturn(id)?
       auxKey(id,mode==='Pan'?mode:'Level'):mixKey(id,mode)
     const saved = id === 'Master' ? this.settings[field] : (this.base ?? this.settings)[field]
-    return keyed(field, html`<audio-fader .channelName=${this.audioStrip?.name} .horizontal=${!!this.horizontal} mode=${mode} .master=${id==='Master'}
+    return keyed(field, html`<audio-fader .channelName=${this.audioStrip?.name ?? (id==='Master' ? this.mainName : undefined)} .horizontal=${!!this.horizontal} mode=${mode} .master=${id==='Master'}
       .wet=${!!this.audioStrip?.letter} .caption=${caption}
       .scene=${id === 'Master' ? undefined : this.visit}
       .strip=${this.strip} .returnId=${isReturn(id)?id:undefined} .saved=${saved} .value=${this.settings[field]}
@@ -252,7 +254,8 @@ export class MixStrip extends SettingsPanel {
         </button>` : nothing
   }
   protected override render(){
-    const id=this.track, name=this.audioStrip?.name ?? trackName(id), strip=this.strip
+    const id=this.track, strip=this.strip
+    const name=this.audioStrip?.name ?? (id==='Master' ? this.mainName : undefined) ?? trackName(id)
     const s = this.settings
     const tone = this.horizontal ? analogKeys(id) : undefined
     const base = this.base ?? this.settings

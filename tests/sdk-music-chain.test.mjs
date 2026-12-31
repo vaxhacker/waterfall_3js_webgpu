@@ -145,7 +145,7 @@ test('a chain belongs to a MIDI track or to an audio strip', t => {
   sequence.renameChannel(1, 'Bass')
   assert.equal(placeLabel(project, 1), 'CH 01 · Bass')
   assert.equal(placeLabel(project, bus), 'Audio 1')
-  assert.equal(placeLabel(project, 'Master'), 'Master')
+  assert.equal(placeLabel(project, 'Master'), 'Main')
   assert.ok(placeExists(project, bus) && placeExists(project, 'TapeA') && !placeExists(project, 2))
   project.removeAudioTrack(bus)
   assert.equal(placeExists(project, bus), false)

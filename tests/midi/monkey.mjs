@@ -15,7 +15,7 @@ const letters = ['A', 'B', 'C', 'D']
 const channels = Array.from({ length: 16 }, (_, i) => i + 1)
 const sends = { A: 'TapeA', B: 'TapeB' }
 /** The strips that returns C and D borrow. */
-const lent = p => Object.values(p.lentReturns).map(lane => lane.strip)
+const lent = p => Object.values(p.returnLanes).flatMap(lane => lane?.strip ?? [])
 /** Everything that has a device chain. */
 const places = p => [...slots(p), ...p.returns.map(id => p.returnChannel(id)), 'Master']
 
@@ -102,7 +102,8 @@ function opening(seed, roll) {
     }
     case 2: {
       const [a, b, c] = buses
-      const key = pick(inserts.filter(d => !d.key.startsWith('strip:EQ'))).key
+      // Avenue always sits last on its strip, so it has no other place to go.
+      const key = pick(inserts.filter(d => !d.key.startsWith('strip:EQ') && d.key !== 'strip:Avenue')).key
       const uid = 'strip:' + a + ':' + key.slice(6)
       return [
         ['midi'], ['audio'], ['audio'], ['audio'], ['audioTo', 1, a], ['rename', b, pick(names)],
@@ -451,8 +452,11 @@ function inventory(p, rows, song) {
     for (const id of order) wanted.add('strip:' + bus + ':' + id)
   // Avenue has a bank of its own, behind the other effects of a strip.
   for (const bus of Object.keys(song.settings.avenue ?? {})) wanted.add('strip:' + bus + ':Avenue')
+  const desk = places(p)
   for (const uid of wanted) {
     const [place, bus] = uid.split(':')
+    // An old song can leave effects on a strip that is not on the desk and that no track plays into.
+    if (place === 'strip' && !desk.includes(bus) && !p.tracks.midi.some(n => p.audioTo(n) === bus)) continue
     if (owners.get(uid) !== (place === 'strip' ? bus : Number(place))) throw Error('Missing owner of ' + uid)
   }
   for (const [uid, place] of owners) {
@@ -507,7 +511,7 @@ function sounds(rows) {
 const mix = (song, bus, fields) => [
   ...fields.map(field => song.settings[mixKey(bus, field)]),
   // Only the open sends. An untouched return is not in the file.
-  ...Object.entries(song.returns ?? {}).filter(([, lane]) => bus in lane.sends).map(([id, lane]) => [id, lane.sends[bus]]),
+  ...Object.entries(song.returns ?? {}).filter(([, lane]) => lane && bus in lane.sends).map(([id, lane]) => [id, lane.sends[bus]]),
 ]
 function untouched(before, after, [op, at, key], device, oldSounds, newSounds) {
   if (['open', 'load', 'swap', 'reopen'].includes(op)) return
@@ -597,7 +601,9 @@ function samePlan(p, { song, paths, closed, returns }, only) {
       return false
     }
     if (joined(bus, only) || joined(only, bus) || lent(p).includes(bus)) continue
-    if (heard || closed[mixKey(bus, 'TapeA')] !== -60 || Object.values(returns).some(lane => lane.sends[bus] !== undefined))
+    // A send to a return that is not on the desk goes nowhere.
+    const open = p.returns.includes('A') && closed[mixKey(bus, 'TapeA')] !== -60
+    if (heard || open || Object.values(returns).some(lane => lane?.sends[bus] !== undefined))
       throw Error('Export lets ' + bus + ' through beside ' + only)
   }
 }

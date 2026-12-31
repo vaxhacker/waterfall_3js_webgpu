@@ -448,8 +448,10 @@ article > [role="alert"] {
   align-content: start;
 }
 @media (pointer: coarse) {
-  /* Mute, Solo and Arm stay wide enough for a finger in every strip. */
+  /* Mute, Solo and Arm stay wide enough for a finger in every strip, and the
+   * travel of the fader stays 44 px long without its number and its edges. */
   .strips {
+    --fader-least: 78px;
     grid-auto-columns: max(106px, calc((100% + var(--gap)) / var(--visible) - var(--gap)));
   }
   .switches {

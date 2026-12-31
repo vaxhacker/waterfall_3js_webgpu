@@ -114,7 +114,7 @@ test('an audio strip and Master can have their chain in a window as well', t => 
   const bus = project.addAudioTrack()
   windows.open(bus)
   windows.open('Master')
-  assert.deepEqual(titles(), ['Device chain · Audio 1', 'Device chain · Master'])
+  assert.deepEqual(titles(), ['Device chain · Audio 1', 'Device chain · Main'])
   project.removeAudioTrack(bus)
   assert.deepEqual([...open.keys()], ['chain-master'])
   assert.throws(() => windows.open(bus), /No such track/)

@@ -336,7 +336,7 @@ async function audioSide() {
   assert.equal(await tab.evaluate(() => window.find('master-compressor').length), 1)
   await tab.evaluate(() => window.waterfallMusic.windows.open('Master'))
   await settle(tab)
-  assert.deepEqual((await guests()).sort(), ['Device chain · CH 01 · Bass', 'Device chain · Master'])
+  assert.deepEqual((await guests()).sort(), ['Device chain · CH 01 · Bass', 'Device chain · Main'])
   await tab.context().close()
 }
 
