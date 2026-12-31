@@ -1215,7 +1215,7 @@ test('a new length for a queued note reaches only a device that sustains', async
   }
 })
 
-test('a seek or a late start plays the next held note for its whole length', t => {
+test('a seek restores the rest of a held note and plays the next one for its whole length', t => {
   sustain(t)
   const { song, s, play, notes } = fixture(t)
   s.clock(120, 16)
@@ -1224,9 +1224,11 @@ test('a seek or a late start plays the next held note for its whole length', t =
   song.setConstellation({ darwin: slot('darwin', { channel: 1 }) })
   const rack = play(.1, -.3, 10)
   for (let now = 0; now < .5; now += .016) rack.at(now)
-  assert.deepEqual(notes.map(n => n.note), [62])
-  near(notes[0].time, .2)
-  near(notes[0].duration, 1)
+  assert.deepEqual(notes.map(n => n.note), [60, 62])
+  near(notes[0].time, .1)
+  near(notes[0].duration, .6)
+  near(notes[1].time, .2)
+  near(notes[1].duration, 1)
 })
 
 test('a new level reaches a queued note and spares the one that sounds', async t => {
