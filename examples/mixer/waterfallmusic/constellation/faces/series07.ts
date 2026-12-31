@@ -70,6 +70,7 @@ export const series: Record<string, Surface> = {
       ${p.dials('bend range wheel depth', 'dial')}
       ${p.programs}
       ${p.dials('pulse gate velocity')}
+      ${p.dials('touch poly')}
       <section aria-label="Amplitude envelope" style="--hull:#2a2033">
         <div style="display:flex;gap:10px;align-items:center;color:#ffcfa8;
           font:700 11px/1.3 var(--letter);letter-spacing:.16em;margin:0 3px 6px">

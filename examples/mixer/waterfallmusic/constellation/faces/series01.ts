@@ -114,6 +114,7 @@ export const series: Record<string, Surface> = {
         ${p.dials('resonance $level', 'dial')}
       </div>
       <div role="group" aria-label="Syllable envelope" style="padding:4px 0;border-bottom:3px double #efa970">
+        ${p.dials('length slide', 'dial')}
         ${p.dials('attack release')}
       </div>
       ${p.performance}
