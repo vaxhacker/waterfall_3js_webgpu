@@ -110,6 +110,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     pulse(_p, frame) {
       send({ at: Math.round(frame.time * ctx.sampleRate), step: frame.step, seconds: frame.seconds })
     },
+    cancelPulses(from) {
+      if (!closed) send({ cancelFrom: Math.round(from * ctx.sampleRate) })
+    },
     close() {
       closed = true
       if (traces.get(ctx) === meter) traces.delete(ctx)

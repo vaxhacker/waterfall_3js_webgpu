@@ -2020,7 +2020,7 @@ test('every strip effect that is told of a step ahead of time can give it back',
     }
     unit.close()
   }
-  assert.equal(told, 13)
+  assert.equal(told, 14)
 })
 
 test('Cavern does not play a knock that a loop or a new tempo took out of the song', async t => {

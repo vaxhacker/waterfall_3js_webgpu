@@ -3,6 +3,7 @@ import type { Plan, roll } from '@waterfallmusic/sdk/constellation/riffle-map'
 export type Command =
   | { plan: Plan; tempo: number }
   | { at: number; step: number; seconds: number }
+  | { cancelFrom: number }
   | { reset: true; keepHeld?: boolean }
 export type Trace = {
   input: Float32Array
@@ -172,10 +173,11 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
       reset()
       return
     }
-    if ('at' in m) {
-      if (events.length && m.at <= events[events.length - 1]!.at)
-        while (events.length && events[events.length - 1]!.at >= m.at) events.pop()
-      events.push(m)
+    if ('at' in m || 'cancelFrom' in m) {
+      // Both commands use absolute sample frames. Keep earlier cues and the take in progress.
+      const from = 'at' in m ? m.at : m.cancelFrom
+      while (events.length && events[events.length - 1]!.at >= from) events.pop()
+      if ('at' in m) events.push(m)
       return
     }
     const after = m.plan

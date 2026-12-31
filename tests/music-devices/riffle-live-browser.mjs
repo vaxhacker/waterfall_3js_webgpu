@@ -119,6 +119,31 @@ function rack(t, { fallback = false, offline = false, fail = false } = {}) {
   }
 }
 
+for (const fallback of [false, true]) {
+  test(`Riffle moves a pending capture to the new downbeat (${fallback ? 'fallback' : 'worklet'})`, async t => {
+    const r = rack(t, { fallback })
+    const stage = r.mount()
+    t.after(() => stage.close())
+    r.cue(73)
+    r.cue(197)
+    // The host replaces both waiting cues before the processor has started.
+    const offset = 365
+    r.clock.refill(0, [{
+      frame: { step: 0, time: offset / rate, seconds: 1 / 8, root: 110 }, patches: {},
+    }])
+    r.release()
+    await stage.ready
+    const first = pair(1), second = pair(2)
+    assert.deepEqual(r.run(first), first)
+    const result = r.run(second)
+    for (const [side, channel] of result.entries()) {
+      const expected = first[side].slice()
+      expected.set(second[side].subarray(0, offset))
+      assert.equal(channel.findIndex((x, i) => x !== expected[i]), -1, 'first incorrect frame')
+    }
+  })
+}
+
 test('a late Riffle worklet only attaches to the surviving insert and replays its queued clock', async t => {
   // Exercise the standalone Music file's data URL as well as hosted blob URLs.
   browserGlobal(t, 'origin', 'null')
