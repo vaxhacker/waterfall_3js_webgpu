@@ -112,7 +112,7 @@ For a custom transport, create `MidiQueue(destination, sequence, clock, channels
 
 ## History and Explorer
 
-Use the two arrows on the bottom toolbar to undo and redo. Ctrl or Cmd + Z goes back, Shift with the same keys goes forward, and Ctrl + Y also goes forward. A text field keeps its own shortcuts. One drag, held key or committed track name makes one step.
+Use the two arrows in the toolbar at the top to undo and redo. Ctrl or Cmd + Z goes back, Shift with the same keys goes forward, and Ctrl + Y also goes forward. A text field keeps its own shortcuts. One drag, held key or committed track name makes one step.
 
 **Apps → History** opens `music-history`. Search by track or edit and click a row or a dot on the timeline. Edit anywhere on the timeline to start a branch. Click the old branch to return to it. A jump releases held notes and keeps playback and surviving device windows open. Opening a file still stops playback.
 
