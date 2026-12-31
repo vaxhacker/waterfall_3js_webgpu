@@ -127,7 +127,7 @@ export class SquirtsResults extends LitElement {
   private groups: readonly string[] = []
   private findings: readonly Finding[] = []
   private readonly phone = matchMedia('(max-width: 600px)')
-  private readonly finger = matchMedia('(pointer: coarse), (max-width: 600px)')
+  private readonly finger = matchMedia('(any-pointer: coarse), (max-width: 600px)')
 
   constructor() {
     super()
@@ -155,12 +155,16 @@ export class SquirtsResults extends LitElement {
   }
   private readonly follow = () => {
     const id = decodeURIComponent(location.hash.slice(1))
-    if (id !== this.open) this.go(id)
+    if (id !== this.open) this.turn(id)
   }
   // The address is the record of the device, so Back works. What led to it, a finding
   // or a sound, belongs to this one visit only.
-  private go(id: string, { finding = '', sound = -1 } = {}) {
+  private go(id: string, more?: { finding?: string; sound?: number }) {
     location.hash = id
+    this.turn(id, more)
+  }
+  // Without a word to the address, which Back and Forward have changed already.
+  private turn(id: string, { finding = '', sound = -1 } = {}) {
     this.open = id
     this.finding = finding
     this.sound = sound

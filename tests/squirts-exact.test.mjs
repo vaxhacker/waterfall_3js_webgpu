@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { reference } from './limiter-reference.mjs'
 import { bend, bendNames } from './the-squirts/bends.mjs'
 import { examine } from './the-squirts/deep.mjs'
-import { hear, ladder, read, signals, truePeak } from './the-squirts/exact.mjs'
+import { hear, ladder, others, quarters, read, signals, truePeak } from './the-squirts/exact.mjs'
 import { findings } from './the-squirts/findings.mjs'
 import { flip, flipping, pairing } from './the-squirts/flips.mjs'
 import { delay, play } from './the-squirts/gear.mjs'
@@ -289,6 +289,46 @@ test('peaks between samples are found', () => {
       x.map((v, i) => v / 2 + ((x[i - 1] ?? 0) + (x[i + 1] ?? 0)) / 4),
       `noise ${k}`,
     )
+  }
+})
+
+test('nothing between the quarters can hide a peak from them', () => {
+  // truePeak looks at both samples and the three quarters between them. It leaves out
+  // the other twelve places when all five are below 0.9 of the peak. That is safe if
+  // each of the twelve filters is close to a mix of those five readings. The mix can
+  // give 0.9 for each unit of weight, and what is left over 1 for each unit of taps.
+  // Any mix proves a limit. This looks for a good one: least squares, repeated with
+  // more weight on what is small already, which leads to the smallest sum of sizes.
+  const spot = at => Float64Array.from({ length: 64 }, (_, i) => Number(i === at)),
+    known = [spot(31), spot(32), ...quarters]
+  for (const [n, taps] of others.entries()) {
+    let least = Number.POSITIVE_INFINITY,
+      mix = known.map(() => 1),
+      rest = [...taps]
+    for (let turn = 0; turn < 60; turn++) {
+      const heavy = v => 1 / Math.max(1e-6, Math.abs(v)),
+        rows = known.map((a, j) => [
+          ...known.map(
+            (b, k) => a.reduce((sum, v, i) => sum + v * b[i] * heavy(rest[i]), 0) + (j === k ? 0.9 * heavy(mix[j]) : 0),
+          ),
+          a.reduce((sum, v, i) => sum + v * taps[i] * heavy(rest[i]), 0),
+        ])
+      // Gauss and Jordan. The added diagonal keeps every pivot above 0.
+      for (const [j, row] of rows.entries()) {
+        const pivot = row[j]
+        for (let k = 0; k <= known.length; k++) row[k] /= pivot
+        for (const other of rows)
+          if (other !== row) {
+            const times = other[j]
+            for (let k = 0; k <= known.length; k++) other[k] -= times * row[k]
+          }
+      }
+      mix = rows.map(row => row.at(-1))
+      rest = [...taps].map((v, i) => v - known.reduce((sum, a, j) => sum + a[i] * mix[j], 0))
+      const size = list => list.reduce((sum, v) => sum + Math.abs(v), 0)
+      least = Math.min(least, 0.9 * size(mix) + size(rest))
+    }
+    assert.ok(least < 1, `filter ${n} can reach ${least}`)
   }
 })
 
@@ -667,6 +707,8 @@ test('the tour names the right sound, leaves a wire alone and catches a device t
     [lost('undertow', clear('intersample, raw')), lost('vent', clear('intersample, raw'))],
     [['tour-silent'], []],
   )
+  // Crushed to 4 kHz, the same tone is nearly a constant. A filter passes that.
+  assert.deepEqual(lost('vent', clear('intersample, crush')), ['tour-silent'])
   assert.deepEqual(lost('vent', clear('whitenoise, backwards')), ['tour-silent'])
   // A bad sample hides in the rest after the tour. It still has to be found.
   const last = track.stops.at(-1)

@@ -95,8 +95,9 @@ export class GraphPlot extends LitElement {
     this.table = false
   }
   private x(value: number) {
-    const on = this.log && this.xs.every((at) => at > 0) ? Math.log : Number, from = on(this.xs[0]!)
-    return box.left + ((on(value) - from) / (on(this.xs.at(-1)!) - from || 1)) * (box.width - box.left - box.right)
+    const { xs } = this, on = this.log && xs.every((at) => at > 0) ? Math.log : Number
+    const low = Math.min(...xs), high = Math.max(...xs), [from, to] = xs[0]! > xs.at(-1)! ? [high, low] : [low, high]
+    return box.left + ((on(value) - on(from)) / (on(to) - on(from) || 1)) * (box.width - box.left - box.right)
   }
   private y(value: number) {
     const { top, bottom } = this
@@ -170,7 +171,7 @@ export class GraphPlot extends LitElement {
         >
           <rect x=${box.left} y=${box.top} width=${right - box.left} height=${foot - box.top} class="area" />
           ${this.yMarks.map(({ at, label }) => svg`<path class="grid" d=${`M${box.left} ${this.y(at)}H${right}`} /><text class="left" x=${box.left - 5} y=${this.y(at) + 4}>${label}</text>`)}
-          ${this.xMarks.map(({ at, label }) => svg`<path class="tick" d=${`M${this.x(at)} ${foot}v4`} /><text x=${this.x(at)} y=${foot + 15}>${label}</text>`)}
+          ${this.xMarks.filter(({ at }) => Number.isFinite(this.x(at))).map(({ at, label }) => svg`<path class="tick" d=${`M${this.x(at)} ${foot}v4`} /><text x=${this.x(at)} y=${foot + 15}>${label}</text>`)}
           <path class="axis" d=${`M${box.left} ${box.top}V${foot}H${right}${this.bottom < 0 && this.top > 0 ? `M${box.left} ${this.y(0)}H${right}` : ''}`} />
           <text x=${(box.left + right) / 2} y=${box.height - 3}>${this.xName}</text>
           <path class="now" d=${`M${line} ${box.top}V${foot}`} />

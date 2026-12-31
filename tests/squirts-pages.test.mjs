@@ -128,9 +128,18 @@ test('the results page opens the device in its address and follows a choice', as
   assert.match(find('.heard')[0].textContent, /owl \+3\.0 dB/)
   assert.deepEqual({ ...find('heat-map')[1].chosen }, { row: 0, column: 1 })
   assert.equal(find('heat-map')[0].value, every.value, 'the big map keeps its function, so it is not drawn again')
-  window.history.back()
-  await settle()
-  assert.deepEqual([window.location.hash, find('row-table')[0].selected, find('.heard').length], ['#warm/2', '', 0])
+  // Back and Forward only change the device, and neither loses the way of the other.
+  for (const [way, hash] of [
+    ['back', '#warm/2'],
+    ['forward', '#warm/1'],
+    ['back', '#warm/2'],
+  ]) {
+    const { length } = window.history
+    window.history[way]()
+    await settle()
+    assert.deepEqual([window.location.hash, find('row-table')[0].selected, find('.heard').length], [hash, '', 0])
+    assert.equal(window.history.length, length)
+  }
   find('choice-keys')[0].dispatchEvent(new window.CustomEvent('choice', { detail: 'First' }))
   await settle()
   assert.equal(window.location.hash, '#warm/1')

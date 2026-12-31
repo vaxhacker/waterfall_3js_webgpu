@@ -90,7 +90,7 @@ const phases = Array.from({ length: 15 }, (_, q) => {
     sum = taps.reduce((a, b) => a + b)
   return Float64Array.from(taps, v => v / sum)
 })
-const quarters = [3, 7, 11].map(q => phases[q]),
+export const quarters = [3, 7, 11].map(q => phases[q]),
   others = phases.filter(taps => !quarters.includes(taps))
 // The most that a filter can raise its loudest sample: all taps pulling one way.
 const reach = max(...phases.map(taps => taps.reduce((sum, v) => sum + abs(v), 0)))
@@ -121,9 +121,9 @@ export function truePeak({ l, r }) {
       for (let i = from; i < to; i++) {
         const here = max(abs(x[i + 31]), abs(x[i + 32]), loudest(quarters, x, i))
         top = max(top, here)
-        // A curve without anything above half the rate cannot fall faster from its
-        // highest point than a tone at half the rate does. So the quarter next to
-        // it, an eighth of a sample away at most, still has cos(180° / 8) = 0.924 of it.
+        // If the two samples and the three quarters all stay below 0.9 of the peak, the
+        // filters in between cannot reach it either. squirts-exact.test.mjs proves that
+        // from their taps.
         if (here > top * 0.9) places.push({ x, i, here })
       }
     }

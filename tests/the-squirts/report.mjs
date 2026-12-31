@@ -11,12 +11,14 @@ if (!from || !out || existsSync(out))
 const lines = name => readFileSync(join(from, name), 'utf8').trim().split('\n')
 const devices = lines('devices.jsonl').map(line => JSON.parse(line))
 // A page that leaves a device out would look like a clean result. Say which and why.
+// An error counts because it is there. Old runs can have one without any text.
+const why = error => (error === undefined ? undefined : error || 'it failed without a message')
 for (const { id, failure, exact, sounds, flips, tour } of devices) {
   const wrong =
-    (failure === undefined ? undefined : failure || 'it did not run') ??
-    flips?.error ??
-    tour?.error ??
-    sounds?.find(s => s.error)?.error ??
+    why(failure) ??
+    why(flips?.error) ??
+    why(tour?.error) ??
+    why(sounds?.find(s => s.error !== undefined)?.error) ??
     (sounds?.length && exact.jump?.curve?.length && flips?.speeds && tour?.shift
       ? undefined
       : 'needs a full run of this version, without --flips, --tour or --tones')

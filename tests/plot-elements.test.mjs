@@ -172,9 +172,15 @@ test('a line chart keeps its place when its line gets shorter, and lets go of th
     [10, -1, 20, 30, 40],
     [3, 3, 3, 3, 3],
   ]) {
-    Object.assign(plot, { log: true, xs })
+    Object.assign(plot, { log: true, xs, xMarks: [{ at: 0, label: '0' }] })
     await plot.updateComplete
     assert.doesNotMatch(plot.shadowRoot.innerHTML, /NaN|Infinity/, `${xs}`)
+    const places = [
+      ...all(plot, 'figure > svg .trace')[0]
+        .getAttribute('d')
+        .matchAll(/[ML]([-\d.]+)/g),
+    ].map(m => Number(m[1]))
+    assert.ok(places.length === 5 && places.every(x => x >= 38 && x <= 408), `${xs}: ${places}`)
   }
 })
 

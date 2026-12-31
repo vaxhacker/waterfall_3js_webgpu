@@ -7,9 +7,10 @@ const dips = { limiter: 2, glue: 6, warm: 6 }
 // not clear it. So they may be up to 3 dB off when a sound returns after the tour,
 // but like everything else they have to be right again after a few seconds of it.
 const memory = { glue: 3, warm: 3 }
-// A steady 12 kHz tone and its bends. A filter set to a few hundred Hz takes out all
-// of it, and that is its job. No other sound of ours is that high and that pure.
-const tooHigh = /^intersample, /
+// A steady 12 kHz tone, and the bends that leave it that high. A filter set to a few
+// hundred Hz takes out all of it, and that is its job. The other bends bring it down
+// to where a filter has to let something through.
+const tooHigh = /^intersample, (raw|backwards|sweep|tremolo|spin|surge)$/
 export function findings(device, exact, sounds, flips, tour) {
   // `size` is how bad it is in the unit of that finding, for sorting.
   const out = [],
