@@ -31,6 +31,7 @@ const dials: Dial[] = [
   field('decaySlope', 'Fall shape', 0, -100, 100, '%'),
   field('releaseSlope', 'Release shape', 0, -100, 100, '%'),
   field('stretch', 'Time', 1, 0.25, 4, '×', 0.25),
+  { ...menu('wrap', 'Loop end', ['Cut', 'Carry']), added: true },
   field('amount', 'Amount', 82, 0, 100, '%'),
   menu('mode', 'Travel', ['Above base', 'Around base', 'Set range']),
   field('base', 'Resting value', 18, 0, 127),
@@ -79,7 +80,9 @@ function data(p: Patch, score: Score) {
   // A chord with one length is a single envelope at its strongest velocity.
   const chords = new Map<string, { start: number; length: number; hold: number; velocity: number }>()
   for (const h of inputNotes(score)) {
-    const start = aligned(p, h.at)
+    let start = aligned(p, h.at)
+    // The next grid line can be the start of the next pass.
+    if (p.wrap && start >= score.length) start -= score.length
     if (!(start >= 0 && start < score.length)) continue
     const velocity = p.velocity ? h.velocity / 127 : 1
     const id = start + '/' + h.length
@@ -87,12 +90,23 @@ function data(p: Patch, score: Score) {
     if (chord) chord.velocity = Math.max(chord.velocity, velocity)
     else chords.set(id, { start, length: h.length, hold: p.gate ? h.length : env.a + env.d, velocity })
   }
-  const notes = [...chords.values()].sort((a, b) => a.start - b.start)
+  // How long after its strike a note can still be heard, with all its echoes.
+  const ring = (h: { length: number; hold: number }) =>
+    (p.repeat === 2 ? 8 * interval : p.repeat === 1 && !p.gate ? h.length : 0) + h.hold + env.r
+  // What still sounds from the passes before this one.
+  const earlier = [...chords.values()].flatMap(h =>
+    Array.from({ length: p.wrap ? Math.ceil((h.start + ring(h)) / score.length) - 1 : 0 }, (_, i) => ({
+      ...h,
+      start: h.start - (i + 1) * score.length,
+    })),
+  )
+  const notes = [...chords.values(), ...earlier].sort((a, b) => a.start - b.start)
   // Ordered note and stage landmarks survive fractional start times, even between regular samples.
   const marks = new Set<number>()
   const put = (at: number) => {
     if (at >= 0 && at < score.length) marks.add(at)
   }
+  if (p.wrap) put(0)
   for (const h of notes) {
     const count = p.repeat === 1 ? Math.ceil(h.length / interval) : p.repeat === 2 ? 9 : 1
     for (let n = 0; n < count && n < 96; n++) {
@@ -155,7 +169,8 @@ function process(p: Patch, score: Score) {
   if (!map.size || !notes.length) return { notes, controls: original }
   const env = data(p, score)
   if (!env.notes.length) return { notes, controls: original }
-  const begin = Math.min(...env.notes.map(n => n.start))
+  // Carried tails own their controllers from the start of the pass.
+  const begin = p.wrap ? 0 : Math.min(...env.notes.map(n => n.start))
   const pass = original.filter(c => !map.has(c.cc) || c.at < begin)
   // Reserve the last controller event of each route for its resting value.
   const limit = Math.floor((most - pass.length) / map.size) - 1
@@ -176,14 +191,14 @@ function process(p: Patch, score: Score) {
   const rest = score.length - Math.min(1 / 64, (score.length - end) / 2)
   // Resolve the final resting level through the same range, polarity and
   // upstream CC path as all earlier points. Repeated values are coalesced.
-  if (rest < score.length) {
+  if (rest < score.length && !p.wrap) {
     points.push(rest)
     values.push(0)
   }
   const controls: Control[] = [...pass]
   for (const [cc, gain] of map) {
     const prior = original.filter(e => e.cc === cc).sort((a, b) => a.at - b.at)
-    let current = p.base!,
+    let current = (p.wrap ? prior.at(-1)?.value : undefined) ?? p.base!,
       index = 0,
       last = -1
 
@@ -390,11 +405,13 @@ export const device: Device = {
   dials,
   face,
   process,
+  start: { wrap: 1 },
   presets: [
-    { name: 'Glint', patch: {} },
+    { name: 'Glint', patch: { wrap: 1 } },
     {
       name: 'Low tide',
       patch: {
+        wrap: 1,
         attack: 1.5,
         attackSlope: 45,
         release: 2,
@@ -408,6 +425,7 @@ export const device: Device = {
     {
       name: 'Harbor bells',
       patch: {
+        wrap: 1,
         repeat: 2,
         gate: 0,
         feedback: 68,
@@ -422,7 +440,16 @@ export const device: Device = {
     },
     {
       name: 'Beacon',
-      patch: { align: 1, repeat: 1, interval: 0.5, velocity: 0, attack: 0, decay: 0.375, release: 0.125 },
+      patch: {
+        wrap: 1,
+        align: 1,
+        repeat: 1,
+        interval: 0.5,
+        velocity: 0,
+        attack: 0,
+        decay: 0.375,
+        release: 0.125,
+      },
     },
   ],
 }

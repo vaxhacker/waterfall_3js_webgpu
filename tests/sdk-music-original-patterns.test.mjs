@@ -28,7 +28,6 @@ const was = {
   cellarium: { step: 5, length: 64, offset: 63, heldAge: 126, wrapX: 100, wrapY: 100 },
   orbitloom: { objects: 12, cycle: 6, grid: 11, curve: 2, scale: 13, span: 36 },
   rockecho: { repeats: 12, expression: 1 },
-  windsock: { glide: 1 },
 }
 /** A repeatable number from 0 to 1 for one dial of one patch. */
 function draw(key, seed) {
@@ -382,4 +381,79 @@ test('Orbit programs run over their bars and draw the bar that plays', () => {
   const dials = panel(deviceBank.get('orbitloom'), { ...startFor(deviceBank.get('orbitloom')), ladder: 1 }, 0)
   assert.match(dials, /Pitch step of all/)
   assert.doesNotMatch(dials, /aria-label=Pitch step type/)
+})
+
+// Windsock and Tide Glass
+/** The value a controller holds at a time. */
+const held = (controls, cc, at) => controls.filter(c => c.cc === cc && c.at <= at + 1e-9).at(-1)?.value
+/** Bar 11 of 12 equal ones, worked out without any loop. */
+const settled = (id, patch, notes) => {
+  const d = deviceBank.get(id)
+  const all = Array.from({ length: 12 }, (_, bar) => notes.map(h => ({ ...h, at: h.at + 16 * bar }))).flat()
+  const { controls } = d.process({ ...defaultsFor(d), ...patch }, { length: 192, bars: 12, tempo: 120, channel: 1, notes: all, controls: [] })
+  return at => held(controls, patch.cc, 160 + at)
+}
+
+test('Windsock and Tide Glass in a saved song send what they sent', () => {
+  assert.equal(before('windsock'), golden.windsock)
+  assert.equal(before('tideglass'), golden.tideglass)
+})
+test('Windsock follows pressure, bend and slide while a key is down', () => {
+  const straight = { inCurve: 0, outCurve: 0, linked: 0 }
+  // Pressure swells from 0 to 127 over the bar. The note itself stores a 40.
+  const swell = [{ at: 0, length: 16, note: 60, velocity: 100, pressure: 40, curves: { pressure: Array.from({ length: 128 }, (_, i) => i) } }]
+  const send = (extra, notes = swell) => one('windsock', { ...straight, input1: 3, ...extra }, notes).controls
+  assert.deepEqual(send({}).map(c => c.value), [40])
+  const moves = send({ moves: 1 })
+  assert.deepEqual([0, 4, 8, 12, 15.9].map(at => held(moves, 21, at)), [0, 32, 64, 96, 127])
+  // The newest key has the say until it is let go.
+  const both = [...swell, { at: 4, length: 4, note: 64, velocity: 100, pressure: 5 }]
+  const shared = send({ moves: 1 }, both)
+  assert.deepEqual([3.9, 5, 7.9, 8.2].map(at => held(shared, 21, at)), [31, 5, 5, 65])
+  // 24 semitones over a span of 12 leave the range at its end.
+  const bend = [{ at: 0, length: 16, note: 60, velocity: 100, curves: { bend: [-24, -6, 0, 6, 24] } }]
+  assert.deepEqual(send({ moves: 1, input1: 2 }, bend).map(c => c.value), [0, 32, 64, 95, 127])
+})
+test('Windsock goes on across the loop', () => {
+  const notes = [{ at: 2, length: 1, note: 60, velocity: 20 }, { at: 14, length: 1, note: 60, velocity: 120 }]
+  const patch = { inCurve: 0, outCurve: 0, linked: 0, rise: 4, fall: 4 }
+  // Before, every pass started again from the bottom of the range.
+  assert.equal(held(one('windsock', patch, notes).controls, 21, 2), 0)
+  for (const mode1 of [0, 1, 2]) {
+    const { controls } = one('windsock', { ...patch, mode1, repeats: 1 }, notes)
+    const long = settled('windsock', { ...patch, mode1, cc: 21 }, notes)
+    for (let at = 0; at < 16; at += 0.5) {
+      const value = held(controls, 21, at)
+      assert.ok(Math.abs(value - long(at)) <= 1, [mode1, at, value, long(at)].join(' '))
+    }
+  }
+})
+test('Tide Glass carries a release and its echoes over the loop', () => {
+  const key = [{ at: 12, length: 3, note: 60, velocity: 100 }]
+  const patch = { velocity: 0, attack: 0, decay: 0, sustain: 100, release: 8, base: 0, amount: 100 }
+  // Let go at step 15 of 16 with 8 steps of release. It fell to 0 at the loop.
+  const cut = one('tideglass', patch, key).controls
+  assert.deepEqual([held(cut, 20, 15.94), cut.at(-1).value], [112, 0])
+  for (const extra of [{}, { repeat: 2, interval: 4 }, { repeat: 1, interval: 2 }, { repeat: 1, interval: 2, gate: 0 }]) {
+    const { controls } = one('tideglass', { ...patch, ...extra, wrap: 1 }, key)
+    const long = settled('tideglass', { ...patch, ...extra, cc: 20 }, key)
+    for (let at = 0; at < 15.9; at += 0.25) assert.equal(held(controls, 20, at), long(at), JSON.stringify(extra) + ' ' + at)
+  }
+  // A start that waits for the next grid line can wait for the loop.
+  const late = { ...patch, align: 1, interval: 16 }
+  assert.equal(one('tideglass', late, key).controls.length, 0)
+  assert.equal(held(one('tideglass', { ...late, wrap: 1 }, key).controls, 20, 0), 127)
+})
+test('Every new setting can be left out of a saved song', () => {
+  const since = {
+    cellarium: 8, orbitloom: 10, orbitrain: 1, rockecho: 1, ribbonbend: 1, foamcurve: 1, windsock: 2, tideglass: 1,
+  }
+  for (const [id, count] of Object.entries(since)) {
+    const d = deviceBank.get(id)
+    const added = d.dials.filter(field => field.added)
+    assert.equal(added.length, count, id)
+    // A program names every one of them that differs from an older song.
+    for (const { patch } of [{ patch: d.start }, ...d.presets])
+      assert.ok(added.some(field => patch[field.key] !== undefined && patch[field.key] !== field.value), id)
+  }
 })
