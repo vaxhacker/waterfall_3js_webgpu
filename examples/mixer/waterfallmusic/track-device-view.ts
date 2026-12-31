@@ -5,10 +5,11 @@ import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { effectFace, vintageFace, type EffectFace } from '@waterfallsim/studio/ui/effect-face'
 import type { Id, Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { devicePanel as constellationPanel } from '@waterfallmusic/sdk/constellation/faces/host'
+import { deviceOutput } from '@waterfallmusic/sdk/channel-title'
 import { defaultsFor, deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { rackPanel } from '@waterfallmusic/sdk/devices/panel'
 import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
-import type { Face } from '@waterfallmusic/sdk/devices/types'
+import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
 import { generators, type GeneratorId } from '@waterfallmusic/sdk/generators/bank'
 import {
   isBasic,
@@ -69,7 +70,8 @@ function editor(project: MusicProject, { uid, channel }: TrackDevice): Face['cha
 }
 
 function basicView(id: BasicDevice, { channel, settings }: TrackDevice) {
-  const values = settings?.read() ?? {}
+  // The devices of this kind keep numbers only.
+  const values = (settings?.read() ?? {}) as Partial<Record<MidiControl, number>>
   const control = (key: MidiControl) => {
     const field = midiControls[key]
     const value = values[key]!
@@ -118,7 +120,7 @@ const views: Record<string, View> = {
     return rackPanel(
       model,
       sequence.score(device.channel, id),
-      device.settings.read(),
+      device.settings.read() as Patch,
       editor(project, device),
       { tick: Math.max(0, now()), now, titled: true },
     )
@@ -129,13 +131,14 @@ const views: Record<string, View> = {
   generator: (id, { project, transport, device }) =>
     html`<music-generator titled .model=${id as GeneratorId} .sequence=${project.sequence} .transport=${transport}
       .channel=${device.channel} .track=${laneOf(device)}></music-generator>`,
-  constellation: (id, { project, transport }) =>
+  constellation: (id, { project, transport, device }) =>
     html`<div @tune=${(event: CustomEvent<{ constellation: Rack }>) => {
       // Rack edits belong to the song, outside the Studio settings listener.
       event.stopPropagation()
       project.setConstellation(event.detail.constellation)
     }}>${constellationPanel(id as Id, {
       settings: { ...project.settings, constellation: project.constellation },
+      output: deviceOutput(project, device.channel),
       editor: true,
       running: transport.playing,
       readTick: () => project.sequence.generatorPosition(transport.position),

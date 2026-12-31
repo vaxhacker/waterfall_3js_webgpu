@@ -29,9 +29,10 @@ const brief = sources => sources.map(({ kind, title, empty = false }) => [kind, 
 
 test('a track names what plays its notes', t => {
   const { project, sequence, write } = desk(t)
-  assert.deepEqual(noteSources(project, 1), [{ kind: 'px', title: 'PX 01', channel: 1, key: 'px', empty: true }])
+  const steps = { kind: 'px', title: 'PX 01', channel: 1, key: 'px', uid: '1:px' }
+  assert.deepEqual(noteSources(project, 1), [{ ...steps, empty: true }])
   write(1)
-  assert.deepEqual(noteSources(project, 1), [{ kind: 'px', title: 'PX 01', channel: 1, key: 'px' }])
+  assert.deepEqual(noteSources(project, 1), [steps])
   sequence.setGenerator(1, { active: 'millrace', patches: {} })
   assert.deepEqual(brief(noteSources(project, 1)), [['generator', 'Millrace', false]], 'The steps are replaced')
   sequence.setGenerator(1, { active: 'millrace', layer: true, patches: {} })
@@ -55,7 +56,7 @@ test('a device that makes its own notes is a source, and stops being one while b
   const { project, sequence } = desk(t)
   sequence.editChain(1, { add: 'orbitloom' })
   assert.deepEqual(noteSources(project, 1), [
-    { kind: 'device', title: 'Orbit Loom', channel: 1, key: 'chain:orbitloom' },
+    { kind: 'device', title: 'Orbit Loom', channel: 1, key: 'chain:orbitloom', uid: '1:chain:orbitloom' },
   ])
   sequence.editChain(1, { bypass: 'orbitloom', off: true })
   assert.deepEqual(brief(noteSources(project, 1)), [['px', 'PX 01', true]])

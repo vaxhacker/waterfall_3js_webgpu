@@ -254,47 +254,40 @@ interface Wiring {
 export type TakenChannel = ReturnType<StepSequence['takeChannel']>
 const alike = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
-/** Connect a returning track link by link. An edit made since it left always
- * wins. Leave out a link that would now feed back, or whose other end is a new
- * track in a reused slot. */
+const rewire = ({ routes, channels, layers }: Wiring): Wiring => ({
+  routes: routes.map(route => ({ ...route })),
+  channels: channels.slice(),
+  layers: layers.map(list => list.slice()),
+})
+
+/** Connect a returning track. An edit made since it left always wins. Leave out
+ * a link that would now feed back, or whose other end is a new track in a
+ * reused slot. */
 function relink(now: Wiring, taken: TakenChannel, same: (channel: number) => boolean): Wiring {
   const { channel: n, was, gone } = taken
   const i = n - 1
   const known = (channel: number) => channel === n || same(channel)
-  let next = now
-  function attempt(change: (draft: Wiring) => void) {
-    const draft = {
-      routes: next.routes.map(route => ({ ...route })),
-      channels: next.channels.slice(),
-      layers: next.layers.map(list => list.slice()),
-    }
-    change(draft)
-    try {
-      next = { ...draft, routes: validateRouting(draft.routes, draft.channels, draft.layers) }
-    } catch {
-      // This link alone stays open. The next one is tried on its own.
-    }
-  }
+  const links: ((draft: Wiring) => void)[] = []
   const own = was.routes[i]!
   if (own.take)
-    attempt(({ routes }) => {
+    links.push(({ routes }) => {
       routes[i]!.take = own.take!
     })
   if (known(was.channels[i]!))
-    attempt(({ channels }) => {
+    links.push(({ channels }) => {
       channels[i] = was.channels[i]!
     })
   for (const layer of was.layers[i]!)
     if (known(layer))
-      attempt(({ channels, layers }) => {
+      links.push(({ channels, layers }) => {
         if (channels[i] !== layer) layers[i]!.push(layer)
       })
   if (own.to && known(own.to))
-    attempt(({ routes }) => {
+    links.push(({ routes }) => {
       routes[i]!.to = own.to!
     })
   if (own.feed && known(own.feed.source))
-    attempt(({ routes }) => {
+    links.push(({ routes }) => {
       routes[i]!.feed = own.feed!
     })
   for (const [index, { to, feed }] of was.routes.entries()) {
@@ -303,7 +296,7 @@ function relink(now: Wiring, taken: TakenChannel, same: (channel: number) => boo
     if (targets.includes(n)) {
       const untouched =
         now.channels[index] === gone.channels[index] && alike(now.layers[index], gone.layers[index])
-      attempt(({ channels, layers }) => {
+      links.push(({ channels, layers }) => {
         if (untouched && targets.every(known)) {
           channels[index] = was.channels[index]!
           layers[index] = was.layers[index]!.slice()
@@ -312,14 +305,39 @@ function relink(now: Wiring, taken: TakenChannel, same: (channel: number) => boo
       })
     }
     if (to === n && !now.routes[index]!.to)
-      attempt(({ routes }) => {
+      links.push(({ routes }) => {
         routes[index]!.to = n
       })
-    if (feed?.source === n && !now.routes[index]!.feed)
-      attempt(({ routes }) => {
+    // The removal also cuts an input that would have fed back without this track.
+    if (feed && known(feed.source) && !gone.routes[index]!.feed && !now.routes[index]!.feed)
+      links.push(({ routes }) => {
         routes[index]!.feed = feed
       })
   }
+  function connect(from: Wiring, added: typeof links): Wiring | undefined {
+    const draft = rewire(from)
+    for (const link of added) link(draft)
+    try {
+      return { ...draft, routes: validateRouting(draft.routes, draft.channels, draft.layers) }
+    } catch {
+      return
+    }
+  }
+  // Together they are the network the user built. One by one, a link can look
+  // like a loop only because an output that leads elsewhere is not back yet.
+  const whole = connect(now, links)
+  if (whole) return whole
+  let next = now
+  let open = links
+  let tried: number
+  do {
+    tried = open.length
+    open = open.filter(link => {
+      const joined = connect(next, [link])
+      if (joined) next = joined
+      return !joined
+    })
+  } while (open.length < tried)
   return next
 }
 
@@ -784,8 +802,13 @@ export class StepSequence extends EventTarget {
     this.revision++
     this.dispatchEvent(new Event('change'))
   }
-  /** Free a numbered slot without ever renumbering its neighbours or replaying a saved route. */
-  clearChannel(n: number) {
+  /** Free a numbered slot. Call the result to undo it. */
+  clearChannel(n: number): () => void {
+    const taken = this.takeChannel(n)
+    return () => this.prepareChannel(taken)()
+  }
+  /** Never renumber the neighbours or replay a saved route. */
+  protected emptyChannel(n: number) {
     const i = address(n)
     const empty = new StepSequence()
     this.names[i] = ''
@@ -808,17 +831,40 @@ export class StepSequence extends EventTarget {
       if (next.feed?.source === n) delete next.feed
       return next
     })
+    const moved: number[] = []
     this.layers = this.layers.map((list, index) => {
       if (index === i) return []
       const out = this.outputs[index]!
-      if (out.channel === n) this.outputs[index] = { ...out, channel: index + 1 }
+      if (out.channel === n) {
+        this.outputs[index] = { ...out, channel: index + 1 }
+        moved.push(index)
+      }
       return list.filter(ch => ch !== n && ch !== this.outputs[index]!.channel)
     })
+    this.openLoops(moved)
     this.passes = this.cycle(this.span)
     this.changed()
   }
+  /** A track that lost its channel plays on its own one again. Where that
+   * leads back to the track, it stops listening: its input is the only way in. */
+  private openLoops(moved: readonly number[]) {
+    for (;;)
+      try {
+        const { routes, channels, layers } = this.wiring()
+        validateRouting(routes, channels, layers)
+        return
+      } catch (error) {
+        const at =
+          error instanceof RoutingCycle
+            ? moved.find(i => this.routes[i]!.feed && error.path.includes('Track ' + (i + 1)))
+            : undefined
+        if (at === undefined) throw error
+        const { feed: _, ...route } = this.routes[at]!
+        this.routes = this.routes.with(at, route)
+      }
+  }
   private wiring(): Wiring {
-    return { routes: this.routes, channels: this.outputs.map(t => t.channel), layers: this.layers }
+    return rewire({ routes: this.routes, channels: this.outputs.map(t => t.channel), layers: this.layers })
   }
   /** Clear a channel and keep what it held, so prepareChannel can bring it back. */
   takeChannel(n: number) {
@@ -834,7 +880,7 @@ export class StepSequence extends EventTarget {
       chain: this.chains[i]!,
       instrument: this.instrumentChannels.has(n),
     }
-    this.clearChannel(n)
+    this.emptyChannel(n)
     return { channel: n, ...held, was, gone: this.wiring() }
   }
   /** Check that a taken channel can return, without changing anything. The

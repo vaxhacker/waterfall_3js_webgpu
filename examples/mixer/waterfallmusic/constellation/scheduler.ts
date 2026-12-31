@@ -1,4 +1,10 @@
-import { devices, type Rack, type Slot } from '@waterfallmusic/sdk/constellation/bank'
+import {
+  destinations,
+  devices,
+  outputChannel,
+  type Rack,
+  type Slot,
+} from '@waterfallmusic/sdk/constellation/bank'
 import { createRack, type Pulse } from '@waterfallmusic/sdk/constellation/host'
 import type { Attack, NoteGrid } from '@waterfallmusic/sdk/constellation/types'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -76,7 +82,12 @@ export function startRack(
 ) {
   const score = song.sequence
   const readers = new Map<string, Reader>()
-  const hosts = new Map<number, ReturnType<typeof open>>()
+  // One host shares modulation and sensing across all its output groups.
+  type Output = { port: GainNode; gate: GainNode; audible: boolean; target?: GainNode }
+  const outputs = new Map<number | 'Grains', Output>()
+  let previous: Rack | undefined
+  let next = 0
+  let sent = 0
   let notes: ReturnType<typeof readScore> | undefined
   let closed = false
   let mute = Infinity
@@ -121,128 +132,169 @@ export function startRack(
     node.gain.setValueAtTime(1, begin)
     if (Number.isFinite(end)) node.gain.setValueAtTime(0, end)
   }
-  function open(channel: number) {
-    const voice = ctx.createGain()
-    const wet = ctx.createGain()
-    windowGain(voice)
-    windowGain(wet)
-    // An instrument may hold a note forever. Let go of it when the song ends.
-    if (ring > stop) voice.gain.setTargetAtTime(0, stop, 0.5)
-    if (!channel) wet.connect(input('Grains'))
-    const host = createRack(
-      ctx,
-      {
-        Synth: voice,
-        Grains: wet,
-        get Falls() {
-          return fromStrip('Falls')
-        },
-        get Wf33() {
-          return fromStrip('Wf33')
-        },
-        get Drums() {
-          return fromStrip('Drums')
-        },
-        get Field() {
-          return fromStrip('Field')
-        },
-        get Drone() {
-          return fromStrip('Drone')
-        },
-        get Bells() {
-          return fromStrip('Bells')
-        },
+  const audible = (channel: number | 'Grains') =>
+    channel === 'Grains' || !channel || score.channelAudible(channel)
+  function group(channel: number | 'Grains') {
+    let output = outputs.get(channel)
+    if (!output) {
+      const gate = ctx.createGain()
+      windowGain(gate)
+      // An instrument may hold a note forever. Let go of it when the song ends.
+      if (ring > stop && channel !== 'Grains') gate.gain.setTargetAtTime(0, stop, 0.5)
+      // Mute the track as a whole, including tails of removed receivers.
+      // The transport window on the next gain must still end sample-exactly.
+      const port = channel && channel !== 'Grains' ? ctx.createGain() : gate
+      output = { port, gate, audible: audible(channel) }
+      if (port !== gate) {
+        port.gain.value = Number(output.audible)
+        port.connect(gate)
+      }
+      outputs.set(channel, output)
+    }
+    return output.port
+  }
+  const destination = (channel: number) => (channel ? song.destination(channel, 'Synth') : 'Synth')
+  const host = createRack(
+    ctx,
+    {
+      get Synth() {
+        return group(0)
       },
-      fromStrip,
-    )
-    let target: GainNode | undefined
-    return {
-      host,
-      // The first pulse not yet sent, and the time up to which they went out.
-      next: 0,
-      sent: 0,
-      route() {
-        const bus = channel ? song.destination(channel, 'Synth') : 'Synth'
-        const destination = bus && input(bus)
-        if (target === destination) return
-        if (target) voice.disconnect(target)
-        if (destination) voice.connect(destination)
-        target = destination
+      get Grains() {
+        return group('Grains')
       },
-      window() {
-        windowGain(voice)
-        windowGain(wet)
+      get Falls() {
+        return fromStrip('Falls')
       },
-      close() {
-        voice.disconnect()
-        wet.disconnect()
-        host.stop()
+      get Wf33() {
+        return fromStrip('Wf33')
       },
+      get Drums() {
+        return fromStrip('Drums')
+      },
+      get Field() {
+        return fromStrip('Field')
+      },
+      get Drone() {
+        return fromStrip('Drone')
+      },
+      get Bells() {
+        return fromStrip('Bells')
+      },
+    },
+    fromStrip,
+    channel => {
+      const { volume, expression, pan } = score.channel(channel)
+      return {
+        node: group(channel),
+        gain: (volume * expression) / 127 ** 2,
+        pan: (pan - 64) / (pan < 64 ? 64 : 63),
+      }
+    },
+  )
+
+  function route() {
+    for (const [channel, output] of outputs) {
+      const { port, gate, target } = output
+      if (!host.feeds(port)) {
+        if (port !== gate) port.disconnect()
+        gate.disconnect()
+        outputs.delete(channel)
+        continue
+      }
+      const on = audible(channel)
+      if (on !== output.audible) {
+        port.gain.setTargetAtTime(Number(on), ctx.currentTime, 0.004)
+        output.audible = on
+      }
+      const bus = channel === 'Grains' ? 'Grains' : destination(channel)
+      const node = bus && input(bus)
+      if (target === node) continue
+      if (target) gate.disconnect(target)
+      if (node) {
+        gate.connect(node)
+        output.target = node
+      } else delete output.target
     }
   }
 
   function close() {
     if (closed) return
     closed = true
-    for (const group of hosts.values()) group.close()
-    hosts.clear()
+    host.stop()
+    for (const { port, gate } of outputs.values()) {
+      if (port !== gate) port.disconnect()
+      gate.disconnect()
+    }
+    outputs.clear()
     retireReaders()
     notes = undefined
   }
 
-  /** Send the pulses of the next moments. After an edit, a channel whose
-   * queued notes no longer match starts over and the others play on. */
+  /** Revisit the outstanding pulses on edits, including delayed attacks
+   * within the current step. Keep the calls that still match. */
   function pump(now: number, edited = false) {
     if (closed) return
     if (now >= ring) return close()
     const rack: Rack = song.constellation ?? {}
     const slots = Object.entries(rack)
-    if (!slots.length && !hosts.size) return
+    if (!slots.length && !outputs.size) return
+    edited ||= rack !== previous || (notes !== undefined && notes.version !== score.scheduleVersion)
+    previous = rack
+    const active: Rack = {}
     const needed = new Set<string>()
-    const groups = new Map<number, Rack>()
-    const modulators: Rack = {}
-    let needsNotes = false
     const feeds = song.activeStripFeeds()
     const reaches = (from: Bus, to: Bus) => stripReaches(song.submix, feeds, from, to)
-    const capture = slots.some(([id, s]) => s?.on && devices[id]?.capture?.(s.patch))
+    // A wet return can also feed Falls through a strip group or monitor.
+    // Check every armed capture's actual output, regardless of slot order.
+    const captures = new Set<Bus>()
+    const blocked = new Set<string>()
     for (const [id, slot] of slots) {
-      if (!slot?.on) continue
+      if (!slot?.on || !devices[id]?.capture?.(slot.patch)) continue
+      const bus = destination(outputChannel(id, slot))
+      if (bus && reaches(bus, 'Falls')) blocked.add(id)
+      else {
+        if (bus) captures.add(bus)
+        needed.add('Falls/mixer')
+      }
+    }
+    let needsNotes = false
+    let playing = false
+    for (const [id, slot] of slots) {
+      if (!slot?.on || blocked.has(id)) continue
       const device = devices[id]!
       if (device.kind === 'modulator') {
         if (device.sense) needed.add(slot.source + (slot.patch.beforeDry ? '/post' : '/mixer'))
-        modulators[id] = slot
         needsNotes ||= !!slot.patch.noteSource
-        continue
-      }
-      // A user's group or monitor can route the return back to its own
-      // source. Reject only that rack edge, leaving the saved mixer untouched.
-      if (device.kind === 'effect') {
+      } else if (device.kind === 'effect') {
         if (reaches('Grains', slot.source)) continue
-        if (capture && reaches('Grains', 'Falls') && reaches('Synth', slot.source)) continue
+        if (reaches('Grains', 'Falls') && [...captures].some(bus => reaches(bus, slot.source))) continue
         needed.add(slot.source + '/mixer')
-      } else if (device.capture?.(slot.patch)) {
-        if (reaches('Synth', 'Falls')) continue
-        needed.add('Falls/mixer')
+      } else if (device.midi && slot.channel) {
+        if (!score.channelAudible(slot.channel)) continue
+        needsNotes = true
       }
-      const channel = device.midi ? (slot.channel ?? 0) : 0
-      if (channel && !score.channelAudible(channel)) continue
-      needsNotes ||= !!channel
-      const group: Rack = groups.get(channel) ?? {}
-      group[id] = slot
-      groups.set(channel, group)
+      // Before placement, hybrid instruments could only write within the
+      // shared rack. Keep old songs from acquiring new MIDI dial changes.
+      if (device.kind === 'instrument' && device.modulate && !slot.owner) {
+        const outputs = slot.destinations.map(name => {
+          const target = destinations.get(name)
+          return target && rack[target.id]?.channel ? '' : name
+        })
+        active[id] = { ...slot, destinations: outputs }
+      } else active[id] = slot
+      playing ||= device.kind !== 'modulator'
     }
-    for (const [channel, group] of hosts) {
-      if (groups.has(channel)) continue
-      group.close()
-      hosts.delete(channel)
-    }
-    if (!groups.size) {
+    if (!playing) {
+      host.update(null, 0, 0, score.tempo)
+      route()
       retireReaders()
       notes = undefined
+      next = sent = 0
       return
     }
-    if (needsNotes && notes?.version !== score.scheduleVersion)
-      notes = readScore(score, Math.max(0, now - origin))
+    if (!needsNotes) notes = undefined
+    else if (notes?.version !== score.scheduleVersion) notes = readScore(score, Math.max(0, now - origin))
     const clock = Math.max(now, start)
     const elapsed = Math.max(0, clock - origin)
     const lap = score.lapNumber(elapsed)
@@ -266,34 +318,21 @@ export function startRack(
       from: Math.max(due(step), clock),
       to: end,
     })
-    for (const [channel, group] of groups) {
-      Object.assign(group, modulators)
-      const ready = (graph: ReturnType<typeof open>) => {
-        hosts.set(channel, graph)
-        graph.route()
-        graph.host.update(group, position, root, score.tempo, grid)
-        return graph
-      }
-      let graph = ready(hosts.get(channel) ?? open(channel))
-      if (edited && graph.next) {
-        const pulses: Pulse[] = []
-        let step = beat
-        for (; due(step) < graph.sent - 1e-9; step++) pulses.push(pulse(step))
-        if (graph.host.settled(clock, pulses)) graph.next = step
-        else {
-          graph.close()
-          graph = ready(open(channel))
-        }
-      }
-      // Skip missed steps after a suspended tab. Repeated refills never queue
-      // the same pulse twice, even when a very short pattern wraps mid-refill.
-      graph.next = Math.max(graph.next, beat)
-      for (; due(graph.next) < until - 1e-9; graph.next++) {
-        const { step, time, seconds, ...rest } = pulse(graph.next)
-        graph.host.pulse(step, time, seconds, root, rest)
-      }
-      graph.sent = Math.max(graph.sent, until)
+    host.update(active, position, root, score.tempo, grid)
+    route()
+    if (edited && next) {
+      const pulses: Pulse[] = []
+      next = beat
+      for (; due(next) < sent - 1e-9; next++) pulses.push(pulse(next))
+      host.refill(clock, pulses)
     }
+    // Skip missed steps after a suspended tab, never sending a pulse twice.
+    next = Math.max(next, beat)
+    for (; due(next) < until - 1e-9; next++) {
+      const { step, time, seconds, ...rest } = pulse(next)
+      host.pulse(step, time, seconds, root, rest)
+    }
+    sent = Math.max(sent, until)
     retireReaders(needed)
   }
 
@@ -308,7 +347,7 @@ export function startRack(
     close,
     muteAt(time = Infinity) {
       mute = time
-      for (const group of hosts.values()) group.window()
+      for (const { gate } of outputs.values()) windowGain(gate)
     },
   }
 }

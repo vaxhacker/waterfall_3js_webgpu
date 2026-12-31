@@ -169,6 +169,10 @@ export class FallsAudio {
     if (this.state !== 'running') return
     return id === 'Master' ? this.studio?.warmth : this.studio?.insert(id)?.warmth
   }
+  readonly avenueMeter = (id: TrackId) => {
+    if (this.state !== 'running') return
+    return (id === 'Master' ? this.studio?.avenue : this.studio?.insert(id)?.avenue)?.read()
+  }
   gate(id: TrackId) {
     if (this.state !== 'running') return
     return id === 'Master' ? this.studio?.gate : this.studio?.insert(id)?.gate

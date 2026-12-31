@@ -159,8 +159,9 @@ test('a chain lists the order the signal takes, and a move never changes the sou
   const { sequence } = project
   const n = project.addMidiTrack()
   notes(sequence, n)
+  // In the order of a song from before the picker.
   for (const id of ['spectraveil', 'pitch', 'amp', 'pulseforge', 'timing', 'cabinet', 'length'])
-    addDevice(project, n, 'chain:' + id)
+    sequence.editChain(n, { add: id })
   addDevice(project, n, 'wf33')
   addDevice(project, n, 'sampler')
   addDevice(project, n, 'constellation:cascade8')
@@ -476,7 +477,7 @@ test('a song that uses every bank opens and saves byte for byte, whatever reads 
   const played = JSON.stringify(project.sequence.messages())
   const read = target => {
     catalog()
-    songDevices(target).forEach(d => d.settings?.read())
+    for (const d of songDevices(target)) d.settings?.read()
     return target.tracks.midi.map(n => trackDevices(target, n).map(d => (d.settings?.read(), d.uid)))
   }
   const listed = read(project)
@@ -558,7 +559,7 @@ test('a picker is offered exactly what a track or a strip takes', t => {
   const effects = addableDevices('strip')
   assert.ok(effects.every(e => e.kind === 'effect' && offered.includes(e)))
   for (const entry of catalog()) {
-    if (effects.includes(entry)) stripDevices(project, 'Master').forEach(d => d.remove())
+    if (effects.includes(entry)) for (const d of stripDevices(project, 'Master')) d.remove()
     const add = () => addStripDevice(project, 'Master', entry.key)
     if (effects.includes(entry)) add()
     else assert.throws(add, RangeError, entry.key)
@@ -576,7 +577,7 @@ test('every effect of a WaterfallSim strip is here under the name from its menu'
     assert.ok(tags.length, id)
   }
   // What people know the circuits by finds the effect that holds them.
-  const holds = (id, ...tags) => tags.forEach(tag => assert.ok(entry('strip:' + id).tags.includes(tag), tag))
+  const holds = (id, ...tags) => { for (const tag of tags) assert.ok(entry('strip:' + id).tags.includes(tag), tag) }
   holds('Glue', 'opto', 'fet', 'vari-mu', '1176')
   holds('SPACEDUB', 're-201', 'dimension-d', 'ce-2')
   holds('Reverb', 'reverb', 'steel-plate', 'three-springs')
@@ -774,6 +775,7 @@ test('every WaterfallSim app that makes, shapes or moves sound is a device, or i
   const apps = Object.entries(appDirectory).filter(([, { group }]) => ['Sound', 'Modulation'].includes(group))
   const missing = apps.map(([id]) => id).filter(id => !entry('studio:' + id) && id !== 'wf33')
   assert.deepEqual(missing.sort(), [
+    'avenue', // An insert of every strip. It becomes an effect, never an instrument.
     'beatdevil', // Shane took both of these out of Music.
     'puremoods',
     'input', // Chooses what the sensor hears.

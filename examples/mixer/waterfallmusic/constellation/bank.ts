@@ -68,18 +68,23 @@ import { device as spincycle } from '@waterfallmusic/sdk/constellation/spincycle
 import { device as cascade8 } from '@waterfallmusic/sdk/constellation/cascade8'
 import type { Attack, Dial, Module, NoteGrid, Patch } from '@waterfallmusic/sdk/constellation/types'
 
-export const devices: Record<string, Module> = {
+// A pulse on these instruments creates independent, withdrawable sources.
+// Streaming processors keep their clock and receive edits through update().
+type RackDevice = Module & { oneShots?: boolean }
+const strikes = (device: Module): RackDevice => ({ ...device, oneShots: true })
+
+export const devices: Record<string, RackDevice> = {
   foreverfalls,
   glaciermill,
   glasslake,
-  floodbell,
+  floodbell: strikes(floodbell),
   eightings,
   foldwater,
-  beaconrock,
-  slatequarry,
+  beaconrock: strikes(beaconrock),
+  slatequarry: strikes(slatequarry),
   facets,
   windover,
-  mouthriver,
+  mouthriver: strikes(mouthriver),
   mangrove,
   cavern,
   threeweirs,
@@ -108,16 +113,16 @@ export const devices: Record<string, Module> = {
   prismist,
   cairn,
   bendbank,
-  murmur,
+  murmur: strikes(murmur),
   bloomtap,
   gyre,
   frosthold,
   spawning,
-  confluence,
-  ripplewell,
+  confluence: strikes(confluence),
+  ripplewell: strikes(ripplewell),
   sluice,
-  undertide,
-  watershed,
+  undertide: strikes(undertide),
+  watershed: strikes(watershed),
   cinderpool,
   trailglass: { ...trailglass, midi: true },
   gritmill: { ...gritmill, midi: true },
@@ -129,11 +134,11 @@ export const devices: Record<string, Module> = {
   knobcreek,
   spincycle,
   cascade8: { ...cascade8, midi: true },
-  rainradarbox: pulseInstrument(rainradar, 'drums', 16),
-  junglegymbox: pulseInstrument(junglegym, 'drums', 64),
-  notemotelbox: pulseInstrument(notemotel, 'keys', 16),
+  rainradarbox: strikes(pulseInstrument(rainradar, 'drums', 16)),
+  junglegymbox: strikes(pulseInstrument(junglegym, 'drums', 64)),
+  notemotelbox: strikes(pulseInstrument(notemotel, 'keys', 16)),
   darwin,
-  chopmarina,
+  chopmarina: strikes(chopmarina),
   wetheaven,
 }
 
@@ -161,6 +166,8 @@ export const rhythms = [
   { name: 'Mist', line: '9632211153211111' },
 ] as const
 export interface Slot {
+  /** Track placement (1–16), independent of the optional MIDI input below. */
+  owner?: number
   channel?: number
   rhythm?: number
   on: boolean
@@ -170,6 +177,37 @@ export interface Slot {
   destinations: string[]
 }
 export type Rack = Partial<Record<Id, Slot>>
+export type OwnerRole = 'autonomous' | 'modulator'
+
+/** The two kinds of placement that do not claim a MIDI receiver. */
+export function ownerRole(id: Id): OwnerRole | undefined {
+  const spec = devices[id]
+  if (!spec || !Object.hasOwn(devices, id)) throw RangeError('Unknown Constellation device')
+  if (spec.kind === 'modulator') return 'modulator'
+  if (spec.kind === 'instrument' && !spec.midi) return 'autonomous'
+}
+
+function validOwner(id: Id, owner: unknown): owner is number {
+  return !!ownerRole(id) && valid(owner, 1, 16) && Number.isInteger(owner)
+}
+
+/** Place or unplace a slot without changing power, sensing, triggers or targets. */
+export function withOwner(id: Id, slot: Slot, owner?: number): Slot {
+  if (owner !== undefined && !validOwner(id, owner)) throw RangeError('Invalid Constellation owner')
+  const next = { ...slot }
+  if (owner === undefined) delete next.owner
+  else next.owner = owner
+  return next
+}
+
+/** The audio group of an instrument, with zero for the shared song rack.
+ * Modulators have no audio output, even when they have a trigger channel. */
+export function outputChannel(id: Id, slot: Slot): number {
+  const spec = devices[id]
+  if (spec?.kind !== 'instrument') return 0
+  return (spec.midi ? slot.channel : slot.owner) ?? 0
+}
+
 export const defaultsFor = deviceDefaults
 export function rhythmLevel(slot: Slot, tick: number) {
   const beat = ((Math.floor(tick) % 16) + 16) % 16
@@ -258,10 +296,12 @@ export function readRack(value: unknown): Rack | null {
     if (!Object.hasOwn(devices, id)) throw TypeError('Unknown Constellation device ' + id)
     const spec = devices[id]!
     const slot = fields(entry)
-    const { on, level, channel, rhythm } = slot
+    const { on, level, channel, rhythm, owner } = slot
     const source = sources.find(bus => bus === slot.source)
     if (
-      Object.keys(slot).length !== 5 + Number('rhythm' in slot) + Number('channel' in slot) ||
+      Object.keys(slot).length !==
+        5 + Number('rhythm' in slot) + Number('channel' in slot) + Number('owner' in slot) ||
+      ('owner' in slot && !validOwner(id, owner)) ||
       ('channel' in slot && (!spec.midi || !valid(channel, 0, 16) || !Number.isInteger(channel))) ||
       ('rhythm' in slot && (!valid(rhythm, 0, rhythms.length - 1) || !Number.isInteger(rhythm))) ||
       typeof on !== 'boolean' ||
@@ -270,6 +310,7 @@ export function readRack(value: unknown): Rack | null {
     )
       throw TypeError('Invalid Constellation device ' + id)
     result[id] = {
+      ...(typeof owner === 'number' ? { owner } : {}),
       ...(typeof channel === 'number' ? { channel } : {}),
       ...(typeof rhythm === 'number' ? { rhythm } : {}),
       on,

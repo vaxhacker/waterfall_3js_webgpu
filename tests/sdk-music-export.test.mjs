@@ -1,156 +1,163 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
+// Exercise the real export snapshot, score rendering and playback clock.
+// The device and offline mixer share an in-memory patch bay.
 const studio = createRequire(resolve('src/package.json'))
 const { outputFiles } = await build({
   stdin: {
-    resolveDir: resolve('examples/mixer'),
     contents: `
-      export { wave, peakLevel } from '@waterfallmusic/sdk/wave'
-      export { zip } from '@waterfallmusic/sdk/zip'
-      export { StepSequence } from '@waterfallmusic/sdk/sequence'
+      export { MusicProject } from '@waterfallmusic/sdk/project'
+      export { MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
       export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
-      export { followTail } from '@waterfallmusic/sdk/transport'
+      export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
     `,
+    resolveDir: resolve('examples/mixer'),
   },
-  define: { WATERFALL_KIT_NAMES: JSON.stringify(['Kit A', 'Kit B', 'Kit C']) },
   plugins: [{
-    name: 'studio-exports',
+    name: 'test-mixer',
     setup(builder) {
+      builder.onResolve({ filter: /^@waterfallsim\/studio\/scene\/sound-morph$/ }, ({ path }) =>
+        ({ path, namespace: 'mixer' }))
+      builder.onLoad({ filter: /.*/, namespace: 'mixer' }, () => ({
+        contents: 'export class SoundMixer { constructor(ctx) { return ctx } }',
+      }))
       builder.onResolve({ filter: /^@waterfallsim\/studio\// }, ({ path }) => ({ path: studio.resolve(path) }))
     },
   }],
   loader: { '.css': 'text', '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
   bundle: true, write: false, platform: 'node', format: 'esm',
+  footer: { js: '//# sourceURL=music-export.js' },
 })
-// MIDI and element modules read these names while loading.
-globalThis.HTMLElement ??= class {}
-globalThis.customElements ??= { define() {}, get() {} }
-const { wave, peakLevel, zip, StepSequence, generators, generatorDefaults, followTail } =
-  await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const { MusicProject, MusicTransport, renderSong, generators, generatorDefaults, devices, fresh } = await import(
+  `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
+)
 
-const sound = (left, right = left) => ({
-  length: left.length, sampleRate: 48000, numberOfChannels: 2,
-  getChannelData: side => Float32Array.from(side ? right : left),
-})
-const bytes = async blob => Buffer.from(await blob.arrayBuffer())
-
-test('wave writes 16 bit by default, 24 bit whole numbers and 32 bit float', async () => {
-  const buffer = sound([0, 0.5, -0.5, 1], [0.25, -0.25, 1.5, -1.5])
-  const short = wave(buffer, 0), file = await bytes(short.blob)
-  assert.ok(short.clipped)
-  assert.equal(file.length, 44 + 16)
-  assert.equal(file.toString('latin1', 0, 4) + file.toString('latin1', 8, 16), 'RIFFWAVEfmt ')
-  assert.deepEqual([4, 40].map(at => file.readUInt32LE(at)), [file.length - 8, 16])
-  assert.deepEqual([20, 22, 32, 34].map(at => file.readUInt16LE(at)), [1, 2, 4, 16])
-  assert.deepEqual(Array.from({ length: 8 }, (_, i) => file.readInt16LE(44 + 2 * i)),
-    [0, 8192, 16384, -8192, -16384, 32767, 32767, -32768])
-  assert.equal((await bytes(wave(buffer, 3).blob)).length, 44 + 4, 'the lead is left out')
-
-  const deep = await bytes(wave(buffer, 0, { bits: 24 }).blob)
-  assert.deepEqual([20, 22, 32, 34].map(at => deep.readUInt16LE(at)), [1, 2, 6, 24])
-  assert.deepEqual(Array.from({ length: 8 }, (_, i) => deep.readIntLE(44 + 3 * i, 3)),
-    [0, 2097152, 4194304, -2097152, -4194304, 8388607, 8388607, -8388608])
-
-  const real = wave(buffer, 0, { bits: 32 }), float = await bytes(real.blob)
-  assert.equal(real.clipped, false, 'floating point has no ceiling')
-  assert.deepEqual([20, 22, 32, 34].map(at => float.readUInt16LE(at)), [3, 2, 8, 32])
-  assert.equal(float.toString('latin1', 38, 42) + float.toString('latin1', 50, 54), 'factdata')
-  assert.equal(float.readUInt32LE(46), 4)
-  assert.deepEqual(Array.from({ length: 8 }, (_, i) => float.readFloatLE(58 + 4 * i)),
-    [0, 0.25, 0.5, -0.25, -0.5, 1.5, 1, -1.5])
-  assert.equal(float.length, float.readUInt32LE(4) + 8)
-
-  assert.equal(peakLevel(buffer), 1.5)
-  const loud = wave(buffer, 0, { full: peakLevel(buffer) }), level = await bytes(loud.blob)
-  assert.equal(loud.clipped, false)
-  assert.equal(level.readInt16LE(44 + 10), 32767)
-  assert.equal(level.readInt16LE(44 + 14), -32768)
-})
-
-test('an archive of tracks opens with the system unzip', async t => {
-  const folder = await mkdtemp(join(tmpdir(), 'export-'))
-  t.after(() => rm(folder, { recursive: true }))
-  const entries = [
-    { name: 'Audio 01 - Bass.wav', blob: wave(sound([0, 0.5, 1]), 0).blob },
-    { name: 'Audio 02 - Ünïcode ♪.wav', blob: wave(sound([0.1, 0.2]), 0, { bits: 24 }).blob },
-    { name: 'empty.wav', blob: new Blob([]) },
-  ]
-  const file = join(folder, 'tracks.zip')
-  await writeFile(file, await bytes(await zip(entries, new Date(2026, 11, 30, 18, 25, 40))))
-  assert.match(execFileSync('unzip', ['-t', file], { encoding: 'utf8' }), /No errors detected/)
-  const listing = execFileSync('unzip', ['-Z', '-T', file], { encoding: 'utf8' })
-  assert.match(listing, /stor 20261230\.182540 Audio 01 - Bass\.wav/)
-  for (const { name, blob } of entries)
-    assert.deepEqual(execFileSync('unzip', ['-p', file, name.replace(/[^ -~]+/g, '*')]), await bytes(blob), name)
-})
-
-test('a render that starts inside the song turns pages from the bar it starts in', () => {
-  const page = { ...generatorDefaults(generators.roadbook), auto: 1 }
-  const score = () => {
-    const s = new StepSequence()
-    s.clock(120, 16)
-    s.setGenerator(1, { ...s.generator(1), active: 'roadbook', patches: { roadbook: page } })
-    return s
-  }
-  const notes = s => JSON.stringify(s.messages().map(m => [m.seconds, ...m.bytes]))
-  const read = (seconds, start) => {
-    const s = score()
-    s.turnAhead(seconds, start)
-    return s.laps(() => notes(s))
-  }
-  const fromZero = read(8)
-  assert.equal(fromZero.length, 4)
-  assert.equal(new Set(fromZero).size, 4, 'every bar has its own page')
-  // The page in view stays until the first bar line after the start.
-  assert.deepEqual(read(8, 6).slice(3), fromZero)
-  assert.deepEqual(read(7, 7).slice(3), fromZero)
-  assert.equal(read(2, 6).length, 1, 'one bar needs no other page')
-  assert.equal(read(2).length, 1)
-
-  // Reading in pauses gives the same laps, and leaves the score as it was between them.
-  const s = score()
-  s.turnAhead(8)
-  const whole = notes(s), laps = []
-  for (const { lap, left } of s.eachLap(() => notes(s))) {
-    laps.push(lap)
-    assert.equal(left, 4 - laps.length)
-    assert.equal(notes(s), whole)
-  }
-  assert.deepEqual(laps, fromZero)
-})
-
-test('the tail after a loop ends with the sound, not after a fixed time', () => {
-  const block = 1024 / 48000
-  const follow = level => {
-    const tail = followTail()
-    for (let i = 0; i * block < 60; i++) {
-      const end = tail.read(level(i * block), (i + 1) * block >= 60)
-      if (end) return { ...end, at: i * block }
+class Clock {
+  currentTime = 0
+  constructor(_channels, length, sampleRate) { Object.assign(this, { length, sampleRate }) }
+  createGain() {
+    return {
+      context: this,
+      gain: {
+        value: 1, cancelScheduledValues() {}, setValueAtTime() {},
+        setTargetAtTime(value) { this.value = value },
+      },
+      connect(node) { this.to = node; return node },
+      disconnect() { delete this.to },
     }
   }
-  const near = (a, b, by) => assert.ok(Math.abs(a - b) < by, a + ' is not ' + b)
-  // Down 60 dB in 12 seconds reaches −100 dB after 20.
-  const reverb = follow(t => 10 ** (-t / 4))
-  near(reverb.seconds, 20, 0.05)
-  near(reverb.at, 27, 0.05)
-  assert.equal(reverb.audible, false)
-  // Echoes six seconds apart are one tail.
-  near(follow(t => (t % 6 < 0.1 && t < 31 ? 0.5 ** (t / 6) : 0)).seconds, 30.1, 0.05)
-  near(follow(() => 0).seconds, 0, 1e-9)
-  // Hiss under a decaying note is left out without a word. An endless note is reported.
-  const hiss = follow(t => Math.max(10 ** (-t), 1e-4))
-  assert.ok(hiss.seconds > 3 && hiss.seconds < 5 && !hiss.audible, JSON.stringify(hiss))
-  const drone = follow(() => 0.3)
-  assert.deepEqual([drone.seconds, drone.fade, drone.audible], [0.5, 0.5, true])
-  // A very long hall reaches the cap and fades there.
-  const hall = follow(t => 10 ** (-t / 40))
-  near(hall.seconds, 60, 0.05)
-  assert.deepEqual([hall.fade, hall.audible], [0.5, true])
+  createStereoPanner() { return { ...this.createGain(), pan: this.createGain().gain } }
+  inputs = new Map()
+  input(bus) {
+    if (!this.inputs.has(bus)) this.inputs.set(bus, { bus })
+    return this.inputs.get(bus)
+  }
+  submix() {}
+  updateScene() {}
+  playbackWindow() {}
+  schedule() {}
+  close() {}
+  async resume() {}
+  async suspend(time) { this.currentTime = time }
+  async startRendering() {}
+}
+
+test('export and Play use the same owner mix and never send MIDI to the autonomous voice', async t => {
+  const { song, transport } = desk(t)
+  const heard = []
+  t.mock.method(devices.foreverfalls, 'create', (_, outlet) => ({
+    update() {}, close() {},
+    trigger() { assert.fail('owner is not a note subscription') },
+    pulse(_patch, frame) {
+      let node = outlet, level = 1, pan = 0
+      while (node.to) {
+        level *= node.gain.value
+        if (node.pan) pan = node.pan.value
+        node = node.to
+      }
+      heard.push({ bus: node.bus, level, pan, step: frame.step })
+    },
+  }))
+  song.sequence.setStep(16, 1, { note: 70, velocity: 127 })
+  song.sequence.setChannel(16, { pan: 0, expression: 64 })
+  song.sequence.hold([{ channel: 16, field: 'volume', value: 40 }])
+  song.routeAudio(16, 'Bells')
+  song.setConstellation({ foreverfalls: { ...fresh('foreverfalls'), on: true, owner: 16, level: 100 } })
+  await renderSong(song, .1)
+  assert.deepEqual(heard, [{ bus: 'Bells', level: 40 * 64 / 127 ** 2, pan: -1, step: 0 }])
+  const bounce = heard.splice(0)
+  await transport.play()
+  assert.equal(transport.error, '')
+  assert.deepEqual(heard, bounce)
+})
+
+function desk(t) {
+  const { window, OfflineAudioContext } = globalThis
+  globalThis.window = globalThis
+  globalThis.OfflineAudioContext = Clock
+  t.after(() => {
+    if (window) globalThis.window = window
+    else delete globalThis.window
+    if (OfflineAudioContext) globalThis.OfflineAudioContext = OfflineAudioContext
+    else delete globalThis.OfflineAudioContext
+  })
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  const song = new MusicProject()
+  const ctx = new Clock()
+  ctx.context = ctx
+  song.audio = ctx
+  const transport = new MusicTransport(song)
+  t.after(() => { transport.close(); song.close() })
+  return { song, transport, ctx }
+}
+
+test('export opens on the next Play downbeat after Stop, then turns only later pages', async t => {
+  const { song, transport, ctx } = desk(t)
+  const s = song.sequence
+  s.clock(120, 16)
+  const set = (n, id, patch) => s.setGenerator(n, {
+    active: id, patches: { [id]: { ...generatorDefaults(generators[id]), ...patch } },
+  })
+  set(1, 'roadbook', { auto: 1, lock: 0, density: 80 })
+  set(2, 'onedrop', {})
+  set(3, 'roadbook', { auto: 0 })
+  await transport.play()
+  assert.equal(transport.error, '')
+  ctx.currentTime = .2
+  t.mock.timers.tick(16)
+  assert.equal(s.generator(1).patches.roadbook.armed, 1)
+  set(2, 'onedrop', { cue: 2, armed: 1, boundary: 16 })
+  transport.stop()
+
+  const attacks = score => score.messages().filter(e => e.bytes[0] >> 4 === 9)
+    .map(e => [e.seconds, ...e.bytes])
+  const saved = s.describe()
+  const shown = attacks(s)
+  const laps = []
+  // An export plays a sampler of its own. Listen to that one and to the desk's.
+  t.mock.method(Object.getPrototypeOf(song.sampler), 'render', score => { laps.push(attacks(score)) })
+  await renderSong(song, s.seconds * 3)
+  assert.deepEqual(s.describe(), saved)
+  assert.deepEqual(attacks(s), shown)
+  const bounce = laps.splice(0)
+  assert.equal(bounce.length, 3)
+  await transport.play()
+  assert.equal(transport.error, '')
+  assert.equal(s.generator(2).patches.onedrop.cue, 0)
+  const [opening] = laps
+  for (const channel of [1, 2, 3]) {
+    const part = list => list.filter(([, status]) => status === 143 + channel)
+    assert.ok(part(opening).length)
+    if (channel === 3) assert.deepEqual(part(opening), part(shown))
+    else assert.notDeepEqual(part(opening), part(shown))
+  }
+  for (const page of bounce) {
+    assert.deepEqual(page, attacks(s))
+    s.advanceGenerators(.2)
+    s.advanceGenerators(0)
+  }
 })
