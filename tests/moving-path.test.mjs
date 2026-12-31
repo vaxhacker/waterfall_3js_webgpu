@@ -744,8 +744,9 @@ test('nothing that turns with a band, or has yet to build up, leaves it too loud
   // Settings, then edits that each hold for so many steps of 16 ms. All of them add up.
   const drag = Array.from({ length: 20 }, (_, i) => [{ audioEqFGain: 1 + i / 20 }, i < 19 ? 1 : 40])
   const later = { ...slow, ...shut, audioEqBType: notch, audioEqBHz: 70, audioEqFGain: 1 }, lowCut = filterChoices.findIndex(([name]) => name === 'Low cut · 48 dB/oct')
-  // A new path takes a moment to build these up.
-  const bass = { audioEqAType: lowCut, audioEqAHz: 25, audioEqAQ: 1, audioEqBType: 1, audioEqBHz: 100, audioEqBQ: .71, audioEqBGain: 4 }
+  // A new path takes about a tenth of a second to build these up.
+  const bass = { audioEqAType: lowCut, audioEqAHz: 80, audioEqAQ: 3, audioEqBHz: 90, audioEqBQ: 2, audioEqBGain: 9 }
+  const ringing = { ...bass, audioEqDHz: 1000, audioEqDRange: -6, audioEqDThreshold: 0 }
   const cases = [
     // The new path knew the Trim, but was still to come in at the old level.
     ['Trim while a new path is on its way, then a band', { audioEqEngine: 1, ...later }, [[{ audioEqFGain: 5 }, 4], [{ audioEqTrim: -18 }, 4], [{ audioEqDRange: 24 }, 40]]],
@@ -763,6 +764,10 @@ test('nothing that turns with a band, or has yet to build up, leaves it too loud
     // The path on its way out never got the first Trim, and the band opened there.
     ['Trim that turns twice while a new path is on its way', { audioEqEngine: 1, ...bass, audioEqCHz: 1000, audioEqCRange: 6, audioEqCThreshold: 0, audioEqCAttack: 0, audioEqFGain: 1 },
       [[{ audioEqFGain: 1.2, audioEqTrim: -2.9 }, 2], [{ audioEqCThreshold: -80, audioEqTrim: -5.7 }, 40]]],
+    // Empty filters of a resonant cut overshoot, and the bell beside it lifts that.
+    ['a resonant low cut beside a boost', { audioEqEngine: 1, ...ringing, audioEqFGain: 1 }, [[{ audioEqFGain: 1.5 }, 70]], { hz: 70 }],
+    ['the same when the last moving band stops', { audioEqEngine: 1, ...ringing }, [[{ audioEqDRange: 0 }, 70]], { hz: 70 }],
+    ['the same in a bounce with Natural phase', { audioEqEngine: 9, ...ringing, audioEqFGain: 1 }, [[{ audioEqFGain: 1.5 }, 70]], { hz: 70, bounce: true }],
     // Scale turns the cut around, so it opens as a boost below the low cut.
     ['a low cut and a band with Scale below zero', { audioEqEngine: 5, audioEqAType: lowCut, audioEqAHz: 60, audioEqAQ: 1, audioEqScale: -100, audioEqDHz: 50, audioEqDQ: 1, audioEqDRange: -12, audioEqDThreshold: -72, audioEqFGain: 1 }, [[{ audioEqFGain: 1.5 }, 60]], { hz: 50 }],
     ['a still cut in the bass while another dial is dragged', { audioEqEngine: 1, ...shut, ...room, audioEqFGain: 1 }, drag, { hz: 50 }],
@@ -829,8 +834,8 @@ test('the last moving band lets go at once, also with a gain of its own', async 
   for (const audioEqCGain of [0, 1]) {
     const settings = {
       ...outputEQDefaults, audioEqEngine: 1, audioEqCGain,
-      audioEqAType: filterChoices.findIndex(([name]) => name === 'Low cut · 48 dB/oct'), audioEqAHz: 25, audioEqAQ: 1,
-      audioEqBType: 1, audioEqBHz: 100, audioEqBQ: .71, audioEqBGain: 4,
+      // Such a cut takes a quarter of a second to build up.
+      audioEqBHz: 50, audioEqBQ: 20, audioEqBGain: -24,
       audioEqCHz: 1000, audioEqCQ: 1, audioEqCRange: -12, audioEqCThreshold: -72, audioEqCAttack: 0, audioEqCRelease: 0, audioEqFGain: 1,
     }
     const desk = studio(rate, biquad)
