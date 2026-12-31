@@ -1,5 +1,5 @@
 import type { Slot } from '@waterfallmusic/sdk/constellation/bank'
-import type { MusicProject } from '@waterfallmusic/sdk/project'
+import { audioTrackLimit, type MusicProject } from '@waterfallmusic/sdk/project'
 import type { Device, Patch } from '@waterfallmusic/sdk/devices/types'
 import { devices as constellation, fresh } from '@waterfallmusic/sdk/constellation/bank'
 import {
@@ -35,7 +35,7 @@ import {
 import { silent, sourceOn, sourcePower } from '@waterfallsim/studio/scene/arrival'
 import type { RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import { isReturn, type TrackId } from '@waterfallsim/studio/scene/insert-design'
-import { stripReaches } from '@waterfallsim/studio/scene/mixer'
+import { busAudible, stripReaches } from '@waterfallsim/studio/scene/mixer'
 import { editRack, rackOrder } from '@waterfallsim/studio/scene/rack-edit'
 import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
 import { mixerBuses, type Bus, type Strip } from '@waterfallsim/studio/scene/strip-catalog'
@@ -1000,17 +1000,29 @@ export function trackDevices(project: MusicProject, channel: number): readonly T
 
 /** Nobody should have to pick an output to hear a new instrument. A track that
  * goes nowhere gets the strip with its own number if nothing else uses it,
- * else a new audio track. The mix itself stays as it is. */
-function giveOutput(project: MusicProject, channel: number) {
-  if (stripsOf(project, channel).length) return
+ * else a new audio track. When there can be no more of them, sharing one that
+ * is not muted still beats silence. Decide this before anything moves. */
+function findOutput(project: MusicProject, channel: number): { to: Bus | 'new'; shared: boolean } {
   const { midi, audio } = project.tracks
+  const inputs = project.audioInputSources()
+  const users = (bus: Bus) =>
+    (inputs.get(bus)?.length ?? 0) + midi.filter(n => project.audioTo(n) === bus).length
+  const muted = (bus: Bus) => !busAudible(project.settings, bus, false)
   const own = mixerBuses[channel - 1]!.id
-  const taken =
-    audio.includes(own) &&
-    (!!project.audioInputSources().get(own)?.length || midi.some(n => project.audioTo(n) === own))
-  // With every strip in use, sharing one still beats silence.
-  const free = taken && mixerBuses.some(({ id }) => !audio.includes(id))
-  project.routeAudio(channel, free ? project.addAudioTrack() : own)
+  if (audio.length < audioTrackLimit) {
+    const free = !audio.includes(own) || (!users(own) && !muted(own))
+    return { to: free ? own : 'new', shared: false }
+  }
+  const [to = own] = audio.toSorted(
+    (a, b) =>
+      Number(muted(a)) - Number(muted(b)) || users(a) - users(b) || Number(b === own) - Number(a === own),
+  )
+  return { to, shared: users(to) > 0 }
+}
+/** The mix itself stays as it is. */
+function giveOutput(project: MusicProject, channel: number, { to }: ReturnType<typeof findOutput>) {
+  if (stripsOf(project, channel).length) return
+  project.routeAudio(channel, to === 'new' ? project.addAudioTrack() : to)
   project.clearInputUndo()
 }
 
@@ -1092,9 +1104,13 @@ export function addDevice(project: MusicProject, channel: number, key: string): 
     // Try it first. A refused effect must not leave a new route behind.
     const [strip] = stripsOf(project, channel)
     if (strip) return installEffect(project, strip, entry)
+    const output = findOutput(project, channel)
+    // Nobody asked to change the sound of another track.
+    if (output.shared)
+      throw RangeError(`${project.tracks.audio.length}/${audioTrackLimit} audio tracks are in use`)
     let uid = ''
     project.batch(() => {
-      giveOutput(project, channel)
+      giveOutput(project, channel, output)
       const bus = stripsOf(project, channel)[0]!
       const effect = idOf(entry).split(':')[0] as RackEffect
       // An unused strip can still hold this effect from before.
@@ -1108,9 +1124,10 @@ export function addDevice(project: MusicProject, channel: number, key: string): 
   // Adding steps that a generator had replaced brings them back.
   if (present && !(entry === px && present.bypassed))
     throw RangeError(entry.title + ' is already on this track')
+  const output = findOutput(project, channel)
   project.batch(() => {
     install(project, channel, entry)
-    if (entry.kind === 'instrument') giveOutput(project, channel)
+    if (entry.kind === 'instrument') giveOutput(project, channel, output)
   })
   return find()!.uid
 }

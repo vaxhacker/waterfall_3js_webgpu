@@ -16,7 +16,7 @@ const { outputFiles } = await build({
         "export { deviceBank } from '@waterfallmusic/sdk/devices/bank'",
         "export { generators } from '@waterfallmusic/sdk/generators/bank'",
         "export { devices as constellation, fresh } from '@waterfallmusic/sdk/constellation/bank'",
-        "export { mixerBuses } from '@waterfallsim/studio/scene/mixer'",
+        "export { busAudible, mixerBuses } from '@waterfallsim/studio/scene/mixer'",
         "export { findDevices, indexDevices, synonyms } from '@waterfallmusic/sdk/device-finder'",
         "export { availableEffects } from '@waterfallsim/studio/scene/effect-chains'",
         "export { vintageUnits } from '@waterfallsim/studio/scene/vintage-design'",
@@ -36,6 +36,6 @@ export const {
   renderDevices, catalog, trackDevices, addDevice, noteSources, silence, ChainLevels, deviceApp, devicesOn, placeExists,
   placeLabel, laneOf, stripOf, songDevices, stripDevices, addStripDevice, addableDevices, deviceBank,
   generators, constellation, fresh, mixerBuses, availableEffects, vintageUnits, appDirectory, findDevices,
-  indexDevices, synonyms,
+  indexDevices, synonyms, busAudible, canBypass, canMoveTo,
   channelTitle, channelHeading, stripTitle, stripHeading, players, TrackLevels, audioTrackLimit,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
