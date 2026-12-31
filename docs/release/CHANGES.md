@@ -9,7 +9,7 @@
 - In WaterfallMusic, open DSP Lab from Apps to measure a device or the main mix. One Wave produces fewer stray tones on high notes, overlapping strikes on the same MIDI key release separately, and the Studio limiter recovers faster between hits. Quiet sends reach the vintage rooms, and High Mist keeps the first hit when you freeze it.
 - In TIDEGLASS, turn Range away from zero and a band moves with the sound. Cuts go up to 96 dB per octave. Compare shows where two channels cover each other, and Match copies the tone of the other one. AUDIOWARMER has a new Original HD model with less digital harshness.
 - In UNDERTOW, use Tone and Strike to shape each band. Expand lets the Gate fade down instead of shutting. Achievements has 32 new challenges for the audio studio.
-- In WaterfallMusic, put Riffle after your drums to cut them into slices and draw a new order while they play. Open History to return to an earlier edit. Export WAV renders as many bars as you type.
+- In WaterfallMusic, put Riffle after your drums to cut them into slices and draw a new order while they play. Open History to return to an earlier edit. Export WAV renders as many bars as you type. Choose Render as loop under Options to repeat them without cutting off the tail.
 - Open WaterfallScript in WaterfallMusic to try ideas in up to eight tabs. Each keeps its own variables and command history while editing the same song. From the repository, run npm run music:script to edit a song offline.
 - In Audio Settings, choose a smaller buffer for a quicker response or a larger one to reduce dropouts. You can also set the sample rate and choose a speaker in browsers that support it.
 - WaterfallMusic uses a new song format. Songs saved in 1.28.0 and earlier cannot open in this version.
