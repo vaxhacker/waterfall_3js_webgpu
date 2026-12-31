@@ -67,7 +67,7 @@ const fullLength = [
 /** How long a consonant lasts, in ms. A vowel loops and has no length. */
 function spoken(p: Patch, note: number) {
   const short = shape(note)![5]
-  return short && short + ((fullLength[note - 46]! - short) * (p.length ?? 0)) / 100
+  return short && short + ((fullLength[note - 46]! - short) * p.length!) / 100
 }
 const vowel = (note: number) => shape(note)?.[5] === 0
 
@@ -105,13 +105,13 @@ function resonator(hz: number, width: number, neutral: number) {
 
 /** Synthesize the excitation and mouth cavity together. A loop contains an
  * integral number of glottal cycles, with one warm-up pass before its seam. */
-export function articulate(note: number, root: number, p: Patch = {}) {
+export function articulate(note: number, root: number, p: Patch) {
   const [, first, second, third, air] = shape(note)!
   const ms = spoken(p, note)
   const loop = !ms
   // A lead-in at both ends lets forward and reverse voices start with a
   // slide. Allow 50 ms for the poles to settle before entering the loop.
-  const slide = loop ? Math.round((rate * (p.slide ?? 0)) / 1000) : 0
+  const slide = loop ? Math.round((rate * p.slide!) / 1000) : 0
   const lead = slide ? slide + 0.05 * rate : 0
   const pitch = Math.max(20, Math.min(1200, root))
   const cycles = Math.round(pitch / 5)
@@ -509,8 +509,6 @@ export const device: Module = {
       max: 100,
       step: 1,
       value: initial.length!,
-      legacyValue: 0,
-      added: true,
       unit: '%',
     },
     {
@@ -520,8 +518,6 @@ export const device: Module = {
       max: 150,
       step: 1,
       value: initial.slide!,
-      legacyValue: 0,
-      added: true,
       unit: ' ms',
     },
     hidden('cursor', 'Selected step', 0, 7),

@@ -26,18 +26,12 @@ test('Prismist contains invalid input before it reaches the FFT or delay history
 
 test('Ice Sieve neutral reconstructs bass, DC and Nyquist in both ears', t => {
   const l = tone(30), r = l.map((_, i) => 0.25 + 0.1 * (-1) ** i)
-  function play(values) {
-    const p = ice.icePlan({ ...defaults(ice.device), ...values, trim: 0, drive: 0, amount: 0 })
-    const engine = ice.iceKernel(rate, p, fft.fourier, fft.separate, ice.opening)
-    const a = l.slice(), b = r.slice()
-    engine.process(l, r, a, b)
-    return [a, b].map(x => x.subarray(p.size))
-  }
-  const gain = a => db(rms(a, 1600, 41600) / rms(l, 1600, 41600))
-  const [before] = play({ soundVersion: 0 })
-  const [a, b] = play({})
-  t.diagnostic(`Ice Sieve 30 Hz dB ${gain(before)} ${gain(a)}`)
-  assert.ok(gain(before) < -4)
+  const p = ice.icePlan({ ...defaults(ice.device), trim: 0, drive: 0, amount: 0 })
+  const engine = ice.iceKernel(rate, p, fft.fourier, fft.separate, ice.opening)
+  const sides = [l.slice(), r.slice()]
+  engine.process(l, r, ...sides)
+  const [a, b] = sides.map(x => x.subarray(p.size))
+  t.diagnostic(`Ice Sieve 30 Hz dB ${db(rms(a, 1600, 41600) / rms(l, 1600, 41600))}`)
   for (const [y, x] of [[a, l], [b, r]]) assert.ok(rms(y.map((v, i) => v - x[i])) < 1e-7)
 })
 
@@ -45,20 +39,15 @@ test('Trailglass keeps neighbouring bins together through a twofold stretched sw
   const n = 10240
   const input = Float32Array.from({ length: n }, (_, i) =>
     Math.sin(2 * Math.PI * (30 + 5 * i / n) * i / 512))
-  function floor(version) {
-    const out = new Float32Array(n * 2)
-    trail.vocode(input, out, x => x, 1, version)
-    let low = 1
-    for (let i = 2048; i < out.length - 2048; i += 64) low = Math.min(low, Math.SQRT2 * rms(out, i, i + 128))
-    return low
-  }
-  const before = floor(false)
-  const after = floor(!!defaults(trail.device).soundVersion)
-  t.diagnostic(`Trailglass minimum level ${before} ${after}`)
-  assert.ok(after > 0.9 && before < 0.8)
+  const out = new Float32Array(n * 2)
+  trail.vocode(input, out, x => x, 1)
+  let low = 1
+  for (let i = 2048; i < out.length - 2048; i += 64) low = Math.min(low, Math.SQRT2 * rms(out, i, i + 128))
+  t.diagnostic(`Trailglass minimum level ${low}`)
+  assert.ok(low > 0.9)
 })
 
-test('Trailglass answers every key, and the songs of 1.28 stay as silent as they were', () => {
+test('Trailglass answers every key', () => {
   // The passes that it starts, and nothing of the sound after them.
   function strike(key, patch = {}) {
     const passes = []
@@ -87,25 +76,18 @@ test('Trailglass answers every key, and the songs of 1.28 stay as silent as they
   assert.deepEqual(strike(73, { mute1: 1 })[0], strike(61, { mute1: 1, pitch2: 19 })[0])
   for (const key of [0, 36, 127]) assert.equal(strike(key).length, 1, 'Key ' + key)
   assert.equal(strike(72, { mute1: 1, mute2: 1 }).length, 0)
-  assert.equal(strike(72, { soundVersion: 0 }).length, 0)
-  assert.deepEqual(strike(60, { soundVersion: 0 })[0], first)
 })
 
 test('Opal Falls Doppler tracks the requested octave', t => {
-  function shifted(patch) {
-    const engine = opal.opalKernel(rate, fft.fourier, opal.opalBoard())
-    engine.configure({ ...defaults(opal.device), ...patch, notes: 1, walk: 0, feedback: 0,
-      pitch0_0: 12, algorithm: 0 }, 440, 120)
-    const x = tone(220)
-    const l = x.slice()
-    engine.process(x, x, l, new Float32Array(rate), 0)
-    return peakHz(l, 395, 475, 14000)
-  }
-  const before = shifted({ soundVersion: 0 })
-  const after = shifted({})
-  t.diagnostic(`Opal Falls Hz ${before} ${after}`)
-  assert.equal(before, 455)
-  assert.equal(after, 440)
+  const engine = opal.opalKernel(rate, fft.fourier, opal.opalBoard())
+  engine.configure({ ...defaults(opal.device), notes: 1, walk: 0, feedback: 0,
+    pitch0_0: 12, algorithm: 0 }, 440, 120)
+  const x = tone(220)
+  const l = x.slice()
+  engine.process(x, x, l, new Float32Array(rate), 0)
+  const hz = peakHz(l, 395, 475, 14000)
+  t.diagnostic(`Opal Falls Hz ${hz}`)
+  assert.equal(hz, 440)
 })
 
 test('Highmist shifts a 440 Hz input to an octave in the room feedback', t => {

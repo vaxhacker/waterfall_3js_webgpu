@@ -1,6 +1,5 @@
 import { effectInput, fadePair, stereoDial } from '@waterfallmusic/sdk/constellation/bentreed'
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
-import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 // Integer units keep all the dotted and triplet divisions exact across bar lines.
 const units = 24
@@ -57,8 +56,8 @@ function program(
   return { name, patch }
 }
 
-// Band-pass programs retain the old bandwidths to the nearest whole Q.
-// On the wide scale the second lane is the Q itself, in place of a percentage.
+// The band-pass programs use the wide range. There the second lane is the Q
+// itself, in whole steps, in place of a percentage.
 const presets = [
   program(
     'Hot rivets',
@@ -127,7 +126,7 @@ export function target(p: Patch, index: number, rate: number) {
   const low = resonance(res)
   // Tune both paths even while muted. Split low-pass resonance in dB
   // across the cascade, keeping the total peak compensation unchanged.
-  const db = (20 * Math.log10(low)) / (p.stages ?? 1)
+  const db = (20 * Math.log10(low)) / p.stages!
   return { hz, q: resonance(res, !!p.bandRange), db, compensation: 1 / Math.sqrt(Math.max(1, low)) }
 }
 
@@ -259,9 +258,6 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   function prune(now: number) {
     while (queued.length > 1 && queued[1]!.time <= now) queued.shift()
   }
-  // Only for songs from before soundVersion.
-  let even: Frame | undefined
-  let skew = 0
   return {
     input: channels.input,
     update(p) {
@@ -289,17 +285,11 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     },
     pulse(p, frame) {
       const { time, step, seconds } = frame
-      // Every pulse brings its own swung length. Older songs swing it a second
-      // time, from the distance between the two pulses of a pair.
-      if (step % 2 === 0) even = frame
-      else if (even && even.step + 1 === step)
-        skew = Math.max(0, Math.min(0.5, (time - even.time) / seconds - 1))
-      const span =
-        p.soundVersion || p.division === barDivision ? seconds : seconds * (step % 2 ? 1 - skew : 1 + skew)
+      // Every pulse brings its own swung length, so its steps need no swing of their own.
       const now = ctx.currentTime
       prune(now)
       for (const { index, offset } of steps(p, step, frame.barSteps)) {
-        const at = Math.max(now, time + offset * span)
+        const at = Math.max(now, time + offset * seconds)
         queued.push({ time: at, index })
         tune(p, index, at, now)
       }
@@ -320,15 +310,11 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 // The face shows just the controls that apply to the current mode.
 export const slopeDial: Dial = {
   ...dial('stages', 'Low-pass slope', 1, 2),
-  legacyValue: 1,
-  added: true,
   hidden: true,
   choices: ['1 stage', '2 stages'],
 }
 export const rangeDial: Dial = {
   ...dial('bandRange', 'Band-pass Q', 0, 1),
-  legacyValue: 0,
-  added: true,
   hidden: true,
   choices: ['Up to 8', 'Up to 100'],
 }
@@ -352,7 +338,6 @@ export const device: Module = {
   help: 'Draw cutoff and resonance across the two tracks. Tap a number between them to set the last step. The wheel follows the host clock.',
   presets,
   dials: [
-    soundVersion,
     { ...dial('mode', 'Filter', 0, 1), choices: ['Low pass', 'Band pass'], hidden: true },
     { ...dial('length', 'Steps', 1, 16), hidden: true },
     { ...dial('division', 'Step time', 0, divisions.length - 1), choices: divisions.map(d => d[0]) },

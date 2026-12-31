@@ -342,20 +342,19 @@ test('a song from before a new dial opens, and is saved as it was', () => {
   assert.doesNotThrow(() => documents.inspect(JSON.stringify(changed)))
 })
 
-test('a song leaves out the newer controls of a Constellation device while they keep the older sound', () => {
+test('a song keeps a Constellation setting that is not the default', () => {
   const start = () => {
     const project = new MusicProject()
     return { project, documents: new MusicDocuments(project, new MusicTransport(project)) }
   }
   const { project, documents } = start()
   const slot = fresh('windover')
-  const sound = quantize =>
-    project.setConstellation({ windover: { ...slot, patch: { ...slot.patch, quantize } } })
-  sound(0)
+  assert.equal(slot.patch.quantize, 1)
+  project.setConstellation({ windover: { ...slot, patch: { ...slot.patch, quantize: 0 } } })
   const saved = documents.save()
-  assert.equal('quantize' in JSON.parse(saved).constellation.windover.patch, false)
+  assert.equal(JSON.parse(saved).constellation.windover.patch.quantize, 0)
 
-  // It opens with the older sound filled in, and saves the same file again.
+  // It opens with the same setting, and saves the same file again.
   const next = start()
   next.documents.load(saved)
   assert.equal(next.project.constellation.windover.patch.quantize, 0)
@@ -366,9 +365,6 @@ test('a song leaves out the newer controls of a Constellation device while they 
   next.documents.addEventListener('change', () => changes++)
   next.documents.load(saved)
   assert.equal(changes, 0)
-
-  sound(1)
-  assert.equal(JSON.parse(documents.save()).constellation.windover.patch.quantize, 1)
 })
 
 test('what a device moves over the loop point is missing from the first pass only', () => {

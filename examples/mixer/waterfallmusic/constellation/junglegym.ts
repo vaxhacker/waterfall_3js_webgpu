@@ -1,4 +1,3 @@
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import type {
   Pulse,
   DeviceDial as Dial,
@@ -47,7 +46,6 @@ function percent(key: keyof Settings, label: string, min = 0): Dial {
 }
 
 const dials: Dial[] = [
-  soundVersion,
   { key: 'voices', label: 'Voices', min: 2, max: voices.length, value: initial.voices, step: 1 },
   percent('anchors', 'Anchors'),
   percent('density', 'Density'),
@@ -240,7 +238,7 @@ function playBar(p: Patch, start: number, length: number, notes: Pulse[]) {
 /** Straight sixteenths. Swing and channel routing belong to the host. */
 export function generate(p: Patch, length: number, _input?: readonly Pulse[], bar = 0): Pulse[] {
   if (!Number.isSafeInteger(length) || length < 1) return []
-  if (p.soundVersion && length < phrase) {
+  if (length < phrase) {
     const from = (bar * length) % phrase
     return generate(p, phrase)
       .map(hit => ({ ...hit, at: (hit.at + phrase - from) % phrase }))
