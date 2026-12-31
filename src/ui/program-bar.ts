@@ -105,7 +105,7 @@ export class ProgramBar extends LitElement {
     return options[at < 0 && by < 0 ? options.length - 1 : (at + by + options.length) % options.length]
   }
 
-  private readonly along = inputDispatcher.focused((event: KeyboardEvent) => {
+  private readonly along = (event: KeyboardEvent) => {
     const keys = [...this.renderRoot.querySelectorAll<HTMLButtonElement>('.choice')]
     const at = keys.indexOf(event.target as HTMLButtonElement)
     const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: keys.length - 1 }[event.key]
@@ -114,7 +114,7 @@ export class ProgramBar extends LitElement {
     const next = keys[(to + keys.length) % keys.length]
     this.stop = next?.value
     next?.focus()
-  })
+  }
   private everyKey() {
     const { options, value, label } = this
     const groups = new Map<string, ProgramChoice[]>()
@@ -125,7 +125,7 @@ export class ProgramBar extends LitElement {
       @click=${() => { this.stop = id; emit(this, 'choose', id) }}><span>${name}</span>${mark
         ? html`<i role="img" aria-label=${mark.label} title=${mark.label}>${mark.icon}</i>` : nothing}</button>`
     return html`<h4>${label} · ${options.length}</h4>${Array.from(groups, ([group, list]) => html`
-      <div class="choices" role="group" aria-label=${group ? `${group} ${label.toLowerCase()}` : label} @keydown=${this.along}>
+      <div class="choices" role="group" aria-label=${group ? `${group} ${label.toLowerCase()}` : label} @keydown=${inputDispatcher.focused(this.along)}>
         ${groups.size > 1 ? html`<h5>${group} · ${list.length}</h5>` : nothing}${list.map(key)}</div>`)}`
   }
 

@@ -53,7 +53,7 @@ export class TagChips extends LitElement {
     this.all = false
     this.stop = ''
   }
-  private readonly along = inputDispatcher.focused((event: KeyboardEvent) => {
+  private readonly along = (event: KeyboardEvent) => {
     const keys = [...this.renderRoot.querySelectorAll<HTMLButtonElement>('button:enabled')]
     const at = keys.indexOf(event.target as HTMLButtonElement)
     const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: keys.length - 1 }[event.key]
@@ -62,14 +62,14 @@ export class TagChips extends LitElement {
     const next = keys[(to + keys.length) % keys.length]
     this.stop = next?.value ?? ''
     next?.focus()
-  })
+  }
   private switches(chosen: ReadonlySet<string>) {
     const { tags, counts, few = tags.length, named = String } = this
     const useful = (tag: string) => chosen.has(tag) || !counts || !!counts.get(tag)
     const first = tags.filter((tag, i) => i < few || chosen.has(tag))
     const shown = this.all ? tags : first
     const stop = shown.includes(this.stop) && useful(this.stop) ? this.stop : shown.find(useful)
-    return html`<div role="toolbar" aria-label=${this.label} @keydown=${this.along}>${repeat(shown, (tag) => tag, (tag) => html`<button
+    return html`<div role="toolbar" aria-label=${this.label} @keydown=${inputDispatcher.focused(this.along)}>${repeat(shown, (tag) => tag, (tag) => html`<button
       type="button" part=${chosen.has(tag) ? 'chip chosen' : 'chip'} value=${tag} aria-pressed=${chosen.has(tag)} ?disabled=${!useful(tag)}
       tabindex=${tag === stop ? 0 : -1} @click=${() => { this.stop = tag; emit(this, 'pick-tag', tag) }}><span>${named(tag)}</span></button>`)}${
       first.length < tags.length ? html`<button type="button" part="chip more" class="more" aria-expanded=${this.all} tabindex=${stop ? -1 : 0}
