@@ -34,6 +34,8 @@ export function decodePart(channel: number, events: readonly MidiEvent[], atSeco
   const notes: Note[] = []
   const expressionChanges: ExpressionChange[] = []
   const down = new Map<number, Note>()
+  // MIDI bytes supplied without a voice id release the oldest held strike of that key.
+  const keys = new Map<number, Note[]>()
   for (const {
     seconds,
     bytes: [status, key, value],
@@ -45,7 +47,8 @@ export function decodePart(channel: number, events: readonly MidiEvent[], atSeco
     // Only CC11 has a timed gain envelope. A later controller message must
     // never rewrite the static volume or pan of an earlier note.
     if (automation && !(status >> 4 === 11 && key === 11)) continue
-    switch (status >> 4) {
+    const type = status >> 4
+    switch (type === 9 && value === 0 ? 8 : type) {
       case 12:
         program = key
         break
@@ -59,14 +62,18 @@ export function decodePart(channel: number, events: readonly MidiEvent[], atSeco
         break
       case 9: {
         const hit = { start: seconds, note: key, velocity: value!, duration: 0, ...(age && { age }) }
-        down.set(voice!, hit)
+        if (voice === undefined) {
+          const held = keys.get(key) ?? []
+          held.push(hit)
+          keys.set(key, held)
+        } else down.set(voice, hit)
         notes.push(hit)
         break
       }
       case 8: {
-        const hit = down.get(voice!)
+        const hit = voice === undefined ? keys.get(key)?.shift() : down.get(voice)
         if (hit) hit.duration = seconds - hit.start
-        down.delete(voice!)
+        if (voice !== undefined) down.delete(voice)
       }
     }
   }
