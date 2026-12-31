@@ -744,6 +744,8 @@ test('nothing that turns with a band, or has yet to build up, leaves it too loud
   // Settings, then edits that each hold for so many steps of 16 ms. All of them add up.
   const drag = Array.from({ length: 20 }, (_, i) => [{ audioEqFGain: 1 + i / 20 }, i < 19 ? 1 : 40])
   const later = { ...slow, ...shut, audioEqBType: notch, audioEqBHz: 70, audioEqFGain: 1 }, lowCut = filterChoices.findIndex(([name]) => name === 'Low cut · 48 dB/oct')
+  // A new path takes a moment to build these up.
+  const bass = { audioEqAType: lowCut, audioEqAHz: 25, audioEqAQ: 1, audioEqBType: 1, audioEqBHz: 100, audioEqBQ: .71, audioEqBGain: 4 }
   const cases = [
     // The new path knew the Trim, but was still to come in at the old level.
     ['Trim while a new path is on its way, then a band', { audioEqEngine: 1, ...later }, [[{ audioEqFGain: 5 }, 4], [{ audioEqTrim: -18 }, 4], [{ audioEqDRange: 24 }, 40]]],
@@ -756,6 +758,13 @@ test('nothing that turns with a band, or has yet to build up, leaves it too loud
     ['a filter that leaves while a spectral band holds the sound back', { audioEqEngine: 0, ...shut, audioEqDRange: 24, audioEqCHz: 1000, audioEqCGain: -18, audioEqHOn: 1, audioEqHType: 0, audioEqHHz: 6000, audioEqHSpectral: 1, audioEqHRange: -3, audioEqHThreshold: 0 },
       // Glides land at once here. D closes in 32 ms, but is only heard to 43 ms later.
       [[{ audioEqDRange: .1 }, 2], [{ audioEqCGain: -.1 }, 30]]],
+    ['a boost that is taken back before it is heard', { audioEqEngine: 1, ...bass, audioEqCHz: 1000, audioEqCRange: -6, audioEqCThreshold: 0 }, [[{ audioEqCGain: 9 }, 1], [{ audioEqCGain: 0 }, 40]]],
+    ['the same in a bounce', { audioEqEngine: 5, ...bass, audioEqCHz: 1000, audioEqCRange: -6, audioEqCThreshold: 0 }, [[{ audioEqCGain: 9 }, 1], [{ audioEqCGain: 0 }, 40]], { bounce: true }],
+    // The path on its way out never got the first Trim, and the band opened there.
+    ['Trim that turns twice while a new path is on its way', { audioEqEngine: 1, ...bass, audioEqCHz: 1000, audioEqCRange: 6, audioEqCThreshold: 0, audioEqCAttack: 0, audioEqFGain: 1 },
+      [[{ audioEqFGain: 1.2, audioEqTrim: -2.9 }, 2], [{ audioEqCThreshold: -80, audioEqTrim: -5.7 }, 40]]],
+    // Scale turns the cut around, so it opens as a boost below the low cut.
+    ['a low cut and a band with Scale below zero', { audioEqEngine: 5, audioEqAType: lowCut, audioEqAHz: 60, audioEqAQ: 1, audioEqScale: -100, audioEqDHz: 50, audioEqDQ: 1, audioEqDRange: -12, audioEqDThreshold: -72, audioEqFGain: 1 }, [[{ audioEqFGain: 1.5 }, 60]], { hz: 50 }],
     ['a still cut in the bass while another dial is dragged', { audioEqEngine: 1, ...shut, ...room, audioEqFGain: 1 }, drag, { hz: 50 }],
     ['the same in a bounce', { audioEqEngine: 1, ...shut, ...room, audioEqFGain: 1 }, drag, { hz: 50, bounce: true }],
   ]
@@ -811,6 +820,35 @@ test('a dial beside a low cut is heard at once', async () => {
     }
     const heard = level(Float32Array.from(out), 1000, .992, .2) - db(.01), due = 12 * (1.092 - .192)
     assert.ok(due - heard < 1.2, filterChoices[audioEqAType][0] + ' is ' + (due - heard) + ' dB behind')
+    eq.disconnect()
+  }
+})
+
+test('the last moving band lets go at once, also with a gain of its own', async () => {
+  // While another dial turned, its Range at 0 waited for a new path. A short step was over by then.
+  for (const audioEqCGain of [0, 1]) {
+    const settings = {
+      ...outputEQDefaults, audioEqEngine: 1, audioEqCGain,
+      audioEqAType: filterChoices.findIndex(([name]) => name === 'Low cut · 48 dB/oct'), audioEqAHz: 25, audioEqAQ: 1,
+      audioEqBType: 1, audioEqBHz: 100, audioEqBQ: .71, audioEqBGain: 4,
+      audioEqCHz: 1000, audioEqCQ: 1, audioEqCRange: -12, audioEqCThreshold: -72, audioEqCAttack: 0, audioEqCRelease: 0, audioEqFGain: 1,
+    }
+    const desk = studio(rate, biquad)
+    delete desk.ctx.startRendering
+    desk.ctx.currentTime = 1
+    designMoving(eqPlan('audio', settings), rate)
+    const eq = createEqualizer(desk.ctx, 'audio')
+    eq.update(settings)
+    await eq.ready
+    const x = sine(.016, .1, 1000), hear = () => desk.play(eq.input, eq.output, [x, x])[0]
+    for (let i = 0; i < 40; i++) hear()
+    const held = level(hear(), 1000, 0, .016)
+    let most = -Infinity
+    for (let i = 0; i < 8; i++) {
+      eq.update({ ...settings, audioEqFGain: 1.2 + i / 10, audioEqCRange: i > 0 && i < 5 ? 0 : -12 })
+      most = Math.max(most, level(hear(), 1000, 0, .016))
+    }
+    assert.ok(most - held > 9, 'with a gain of ' + audioEqCGain + ' dB it let go by ' + (most - held) + ' dB')
     eq.disconnect()
   }
 })
