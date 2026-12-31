@@ -13,19 +13,25 @@ import { litStyles } from '../build/styles.mjs'
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const music = manifest('examples/mixer')
-const { outputFiles } = await build({
-  stdin: {
-    contents: ['controllers', 'documents', 'history', 'monitor', 'project', 'transport'].map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n'),
-    resolveDir: resolve('examples/mixer'),
-  },
-  alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])
-    .concat(Object.entries(music.exports).map(([id, file]) => ['@waterfallmusic/sdk' + id.slice(1), resolve('examples/mixer', file)]))),
-  plugins: [litStyles], bundle: true, write: false, platform: 'browser', format: 'iife', globalName: 'sdk', outdir: 'out',
-  loader: { '.svg': 'text', '.webp': 'dataurl', '.wgsl': 'text', '.bin': 'dataurl' },
-})
-const source = outputFiles.find(file => file.path.endsWith('.js')).text
+// The number and slider tests need only the controls. Loading every instrument
+// and recording into those windows exhausted the worker shared with track tests.
+async function compile(modules) {
+  const { outputFiles } = await build({
+    stdin: {
+      contents: modules.map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n'),
+      resolveDir: resolve('examples/mixer'),
+    },
+    alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])
+      .concat(Object.entries(music.exports).map(([id, file]) => ['@waterfallmusic/sdk' + id.slice(1), resolve('examples/mixer', file)]))),
+    plugins: [litStyles], bundle: true, write: false, platform: 'browser', format: 'iife', globalName: 'sdk', outdir: 'out',
+    loader: { '.svg': 'text', '.webp': 'dataurl', '.wgsl': 'text', '.bin': 'dataurl' },
+  })
+  return new Script(outputFiles.find(file => file.path.endsWith('.js')).text + '\nsdk')
+}
+const controlsScript = await compile(['drag-number', 'slide-digits', 'soft-key', 'song-slider', 'water-orb'])
+const deskScript = await compile(['controllers', 'documents', 'history', 'monitor', 'project', 'transport'])
 
-function page(t) {
+function page(t, script = controlsScript) {
   const dom = new JSDOM('<!doctype html><body></body>', { runScripts: 'outside-only', pretendToBeVisual: true, url: 'http://localhost/' })
   const { window } = dom
   t.after(() => window.close())
@@ -53,7 +59,7 @@ function page(t) {
     for (const size of sizes) if (size.seen.has(el)) size.run([], size)
     await el.updateComplete
   }
-  const sdk = new Script(source + '\nsdk').runInContext(dom.getInternalVMContext())
+  const sdk = script.runInContext(dom.getInternalVMContext())
   const mount = async (tag, props = {}) => {
     const el = Object.assign(window.document.createElement(tag), props)
     window.document.body.append(el)
@@ -80,7 +86,7 @@ const hand = ({ window }, target) => {
 const tempo = { label: 'BPM', value: 120, min: 30, max: 300, reset: 120 }
 
 test('Shift+Space respects a host popup and blocked controls', t => {
-  const tab = page(t)
+  const tab = page(t, deskScript)
   let plays = 0, toggles = 0, popup = null, blocked = false
   const controls = tab.sdk.createMusicControllers({ playOn: () => plays++, togglePlayback: () => toggles++ }, () => {})
   const disconnect = controls.connect({ popup: () => popup, blocked: () => blocked })
@@ -105,7 +111,7 @@ test('Shift+Space respects a host popup and blocked controls', t => {
 })
 
 test('Home, L and S work the transport, and a field keeps its own keys', t => {
-  const tab = page(t)
+  const tab = page(t, deskScript)
   const heard = []
   const tell = name => () => heard.push(name)
   const controls = tab.sdk.createMusicControllers({
@@ -516,7 +522,7 @@ test('every element takes its look from its own variables alone', () => {
 })
 
 async function desk(t) {
-  const tab = page(t)
+  const tab = page(t, deskScript)
   // jsdom has no popovers.
   tab.window.HTMLElement.prototype.hidePopover = () => {}
   const project = new tab.sdk.MusicProject()
