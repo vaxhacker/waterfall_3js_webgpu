@@ -477,6 +477,8 @@ export class MusicToolbar extends ClockPanel {
   private more = false
   declare save: (blob: Blob) => void
   declare encode: () => Promise<{ blob: Blob; clipped: boolean }>
+  /** Opens the host's export window. Without one, the button saves the whole song. */
+  declare openExport?: () => void
   protected paint() {
     const t = this.transport
     const cursor = this.renderRoot.querySelector<HTMLInputElement>('.seek')
@@ -556,7 +558,7 @@ export class MusicToolbar extends ClockPanel {
        hz => t.project.receiver.tuneA(hz),
      )}
    </div>
-   <button class="export" ?disabled=${this.busy} @click=${this.bounce}>${this.busy ? 'Rendering…' : 'Export WAV'}</button>
+   <button class="export" ?disabled=${this.busy} @click=${() => (this.openExport ? this.openExport() : void this.bounce())}>${this.busy ? 'Rendering…' : 'Export WAV'}</button>
    </section>`
   }
 }

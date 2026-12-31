@@ -27,6 +27,7 @@ const studies = [
   'donut-compatibility', // Compares an installed example with a local math-donuts checkout.
   'sdk-music-titlebar', // Real devices in muted Chrome, with optional review pictures.
   'sdk-music-chain-browser', // The device chain and its windows on a real desk, with optional pictures.
+  'sdk-music-export-browser', // The Export window: files, progress, cancel and what the exported audio holds.
   'sdk-phosphor-bench', 'sdk-phosphor-orbits', 'sdk-phosphor-timing',
   'audio-rack-stress', 'audio-slider-travel', 'vintage-controls',
   'bells-master', 'dial-response', 'insert-response',

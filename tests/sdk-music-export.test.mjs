@@ -141,7 +141,8 @@ test('export opens on the next Play downbeat after Stop, then turns only later p
   const saved = s.describe()
   const shown = attacks(s)
   const laps = []
-  song.sampler.render = score => { laps.push(attacks(score)) }
+  // An export plays a sampler of its own. Listen to that one and to the desk's.
+  t.mock.method(Object.getPrototypeOf(song.sampler), 'render', score => { laps.push(attacks(score)) })
   await renderSong(song, s.seconds * 3)
   assert.deepEqual(s.describe(), saved)
   assert.deepEqual(attacks(s), shown)

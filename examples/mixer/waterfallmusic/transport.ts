@@ -3,8 +3,10 @@ import { renderDevices, type RenderedPart } from '@waterfallmusic/sdk/devices/au
 import { MidiOutput, type MidiClock } from '@waterfallmusic/sdk/midi-output'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
 import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
-import type { Bus } from '@waterfallsim/studio/scene/mixer'
-import type { ClipDeck } from '@waterfallmusic/sdk/clip-transport'
+import { mixerBuses, mixKey, stripReaches, type Bus, type Submix } from '@waterfallsim/studio/scene/mixer'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { peakReader } from '@waterfallsim/sdk/audio/nodes'
+import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
 import { wave } from '@waterfallmusic/sdk/wave'
 import { AudioRoutingChange, everyTrack, MusicProject } from '@waterfallmusic/sdk/project'
 
@@ -68,14 +70,19 @@ function clips(
   mix: PatchBay,
   ctx: BaseAudioContext,
   song: MusicProject,
-  deck: ClipDeck,
   start: number,
   offset: number,
   live: boolean,
   cycle = 0,
+  // Where the sound ends when the mixer keeps running after it.
+  stop = Infinity,
 ) {
   if (song.instruments.legacy) {
-    return deck.patchClips(
+    // These strips also carry sources that no note ever stops.
+    if (Number.isFinite(stop))
+      for (const { id } of mixerBuses)
+        if (song.channel(id) === 0) fadeOut(song.instruments.source(input(mix, id)).gain, stop)
+    return song.clips.patchClips(
       ctx,
       [song.instruments.source(input(mix, 'Field')), song.instruments.source(input(mix, 'Grains'))],
       start,
@@ -85,6 +92,7 @@ function clips(
     )
   }
   const sends: [GainNode, GainNode] = [ctx.createGain(), ctx.createGain()]
+  if (Number.isFinite(stop)) for (const send of sends) fadeOut(send.gain, stop)
   const target = (index: 0 | 1) => {
     const bus = song.clipTo(index)
     if (bus === 'off') return undefined
@@ -95,7 +103,7 @@ function clips(
   const route = () => {
     for (const index of [0, 1] as const) outputs[index]!.move(target(index))
   }
-  const voices = deck.patchClips(ctx, sends, start, offset, live, cycle)
+  const voices = song.clips.patchClips(ctx, sends, start, offset, live, cycle)
   if (live) song.addEventListener('clip-route', route)
   return {
     schedule: voices.schedule,
@@ -106,27 +114,32 @@ function clips(
     },
   }
 }
+// Long enough to avoid a click, too short to hear as a fade.
+const declick = 0.002
+function fadeOut(gain: AudioParam, at: number) {
+  gain.setValueAtTime(1, at)
+  gain.linearRampToValueAtTime(0, at + declick)
+}
 /** A stopped generator can still be armed. Resolve its first tick before
  * planning any later pages on the export copy. */
 function startGenerators(sequence: MusicProject['sequence'], offset: number, bounce?: number) {
   sequence.advanceGenerators(offset)
-  if (bounce !== undefined) sequence.turnAhead(bounce)
+  if (bounce !== undefined) sequence.turnAhead(bounce, offset)
 }
-
 /** Render the two note receivers before reading the start clock. An expensive
  * patch must not consume the preroll or move a resumed part out of sync. */
-function renderLap(song: MusicProject, sources: MusicProject, loop: boolean) {
+function renderLap(song: MusicProject, loop: boolean) {
   const rendered: RenderedPart[] = []
   if (song.receiver.channel) {
     rendered.push({
       source: 'Wf33',
       channel: song.receiver.channel,
-      buffer: song.receiver.render(sources.clips.clipBuffer(1), song.performance, true),
+      buffer: song.receiver.render(song.clips.clipBuffer(1), song.performance, true),
     })
   }
-  const sampler = sources.sampler.render(song.sequence)
-  if (sampler) rendered.push({ source: 'Grains', channel: sources.sampler.routing.channel, buffer: sampler })
-  return renderDevices(song, sources, rendered, loop)
+  const sampler = song.sampler.render(song.sequence)
+  if (sampler) rendered.push({ source: 'Grains', channel: song.sampler.routing.channel, buffer: sampler })
+  return renderDevices(song, song, rendered, loop)
 }
 const rate = 48000
 const lapFrame = (lap: number, seconds: number) => Math.round(lap * seconds * rate)
@@ -173,11 +186,39 @@ function joinLaps(laps: RenderedPart[][], seconds: number): RenderedPart[] {
   })
   return [...joined.values()]
 }
-/** Render from one lap on. `to` is the last lap that can sound. */
-function renderParts(song: MusicProject, sources: MusicProject, loop: boolean, from = 0, to = Infinity) {
+/** What a pass still sounds after its last moment, such as a release. A ringing
+ * device already holds it: its repeating pass is the first one plus this. */
+function lapTail({ source, channel, buffer, opening }: RenderedPart, seconds: number) {
+  const lead = Math.round((opening ?? seconds) * rate)
+  const length = Math.min(lead, buffer.length - lead)
+  if (length <= 0) return []
+  const tail = new AudioBuffer({ numberOfChannels: 2, length, sampleRate: rate })
+  for (const side of [0, 1]) {
+    const from = buffer.getChannelData(side)
+    const to = tail.getChannelData(side)
+    for (let i = 0; i < length; i++) to[i] = from[lead + i]! - (opening ? from[i]! : 0)
+  }
+  return [{ source, channel, buffer: tail }]
+}
+function gatherParts(song: MusicProject, laps: RenderedPart[][], from: number, ring = false) {
   const { sequence } = song
-  const laps = sequence.laps(() => renderLap(song, sources, loop), from, to)
-  return { song, score: sequence, from, last: laps.length - 1, voices: joinLaps(laps, sequence.seconds) }
+  return {
+    song,
+    score: sequence,
+    from,
+    last: laps.length - 1,
+    voices: joinLaps(laps, sequence.seconds),
+    // The last pass read is also the last one to sound.
+    tails: ring ? laps.at(-1)!.flatMap(part => lapTail(part, sequence.seconds)) : [],
+  }
+}
+/** Render from one lap on. `to` is the last lap that can sound. */
+function renderParts(song: MusicProject, loop: boolean, from = 0, to = Infinity) {
+  return gatherParts(
+    song,
+    song.sequence.laps(() => renderLap(song, loop), from, to),
+    from,
+  )
 }
 type PartRoute = {
   gate: GainNode
@@ -209,6 +250,8 @@ function startParts(
   origin: number,
   stop: number,
   running?: PlayingParts,
+  // Let releases and effects sound past the stop, for a file that repeats.
+  ring = false,
 ) {
   const { song, score, from, last } = parts
   const routes = new Set<PartRoute>()
@@ -221,6 +264,9 @@ function startParts(
     routes.clear()
   }
   try {
+    // Notes cut in the middle of a pass have no release of their own.
+    const cut = ring && score.patternTime(stop - origin) > 1e-6
+    const tails = ring && !cut ? parts.tails : []
     const keep: PartRoute[] = []
     // Only rack sessions need to compare the other receivers' buffers.
     // Include the edit that removes the last active slot.
@@ -249,10 +295,14 @@ function startParts(
       voice.loopEnd = voice.loopStart + score.seconds
       const when = Math.max(start, ctx.currentTime)
       const gate = ctx.createGain()
-      if (opening && Number.isFinite(stop)) {
+      if (cut) {
+        const fade = ctx.createGain()
+        fadeOut(fade.gain, stop)
+        voice.connect(fade).connect(gate)
+      } else if (opening && !ring && Number.isFinite(stop)) {
         // A ringing pass has no quiet end of its own.
         const fade = ctx.createGain()
-        fade.gain.setValueAtTime(1, Math.max(when, stop - 0.002))
+        fade.gain.setValueAtTime(1, Math.max(when, stop - declick))
         fade.gain.linearRampToValueAtTime(0, stop)
         voice.connect(fade).connect(gate)
       } else voice.connect(gate)
@@ -264,17 +314,28 @@ function startParts(
       const lap = Math.max(0, score.lapNumber(when - origin) - from)
       const offset = lap > last ? voice.loopStart : lapFrame(lap, score.seconds) / rate
       voice.start(when, offset + score.patternTime(when - origin))
+      const sources = [voice]
+      if (Number.isFinite(stop)) voice.stop(cut ? stop + declick : stop)
+      for (const tail of tails) {
+        if (tail.source !== id || tail.channel !== channel) continue
+        const rest = ctx.createBufferSource()
+        rest.buffer = tail.buffer
+        rest.connect(gate)
+        rest.start(stop)
+        sources.push(rest)
+      }
       routes.add({
         gate,
         part,
         update: () => output.move(target()),
         close() {
           output.close()
-          voice.stop()
-          voice.disconnect()
+          for (const source of sources) {
+            source.stop()
+            source.disconnect()
+          }
         },
       })
-      if (Number.isFinite(stop)) voice.stop(stop)
     }
     for (const path of keep) {
       running?.routes.delete(path)
@@ -350,7 +411,7 @@ export class MusicTransport extends EventTarget {
   private renderFrom(lap: number) {
     const { sequence } = this.project
     const to = this.repeat ? Infinity : Math.ceil(this.duration / sequence.seconds - 1e-9) - 1
-    return renderParts(this.project, this.project, this.repeat || this.duration > this.span, lap, to)
+    return renderParts(this.project, this.repeat || this.duration > this.span, lap, to)
   }
   private prepareRecall() {
     const { audio, sequence } = this.project
@@ -414,14 +475,7 @@ export class MusicTransport extends EventTarget {
     this.seek(this.repeat ? position % duration : Math.min(position, duration))
   }
   get duration() {
-    const { clips, sequence } = this.project
-    const length = Math.max(
-      sequence.seconds,
-      clips.clipBuffer(0)?.duration ?? 0,
-      clips.clipBuffer(1)?.duration ?? 0,
-    )
-    // A full number of patterns keeps the waveform and MIDI downbeat aligned.
-    return this.repeat ? Math.ceil(length / sequence.seconds - 1e-9) * sequence.seconds : length
+    return songLength(this.project, this.repeat)
   }
   get position() {
     const ctx = this.project.audio.context
@@ -559,7 +613,6 @@ export class MusicTransport extends EventTarget {
         audio,
         ctx,
         this.project,
-        this.project.clips,
         this.start,
         this.offset,
         true,
@@ -630,125 +683,345 @@ export class MusicTransport extends EventTarget {
   }
 }
 
+/** The length of the song in seconds, with room for its longest recording.
+ * Played as a loop, it lasts a full number of patterns. */
+export function songLength({ clips, sequence }: MusicProject, loop = true) {
+  const length = Math.max(
+    sequence.seconds,
+    clips.clipBuffer(0)?.duration ?? 0,
+    clips.clipBuffer(1)?.duration ?? 0,
+  )
+  // A full number of patterns keeps the waveform and MIDI downbeat aligned.
+  return loop ? Math.ceil(length / sequence.seconds - 1e-9) * sequence.seconds : length
+}
+
 export interface AudioTap {
   bus: Bus
   stage: 'pre' | 'post' | 'mixer'
 }
+
+export interface RenderOptions {
+  /** Where the file begins, in seconds. It sounds as if Play were pressed there. */
+  start?: number
+  /** Add what still rings after the end to the beginning. The file repeats
+   * without a gap and keeps its length. */
+  wrap?: boolean
+  /** Aborting stops the render, which then rejects with the signal's reason. */
+  signal?: AbortSignal
+  /** Receives the part that is done, up to one. */
+  progress?: (done: number) => void
+  /** Called when a sound after the end never died away and had to be faded. */
+  faded?: () => void
+}
+
+/** The longest render in seconds. */
+export const renderLimit = 600
 
 /** One pattern, without opening an output device or touching live playback. */
 export function renderTap(project: MusicProject, source?: AudioTap) {
   return renderSong(project, project.sequence.seconds, source)
 }
 
-/** Snapshot the song before awaiting any audio modules. Drive the same mixer
- * at offline render boundaries, not with wall-clock timers. */
-export async function renderSong(
-  project: MusicProject,
-  seconds = project.sequence.seconds,
-  source?: AudioTap,
-) {
-  if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 600) throw RangeError('Export up to ten minutes')
-  const ctx = new OfflineAudioContext(2, Math.ceil(seconds * 48000), 48000)
-  const song = new MusicProject()
+/** Copy everything that sounds, so later edits cannot reach a render. */
+function snapshot(project: MusicProject) {
+  const song = new MusicProject(createClipDeck({ allowFileImport: false, strips: project.clips.takes() }))
   // Older songs can hold more strips than a new song may open.
   song.restoreTracks(everyTrack)
   song.instruments.legacy = project.instruments.legacy
   song.soundVersion = project.soundVersion
   for (const slot of [0, 1] as const) song.routeClip(slot, project.clipTo(slot))
-  const mix = new SoundMixer(
-    ctx,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    song.instruments.patch,
-  )
   const { sequence, receiver } = song
   const data = project.describe()
-  song.constellation = data.constellation
+  song.constellation = structuredClone(data.constellation)
   song.placements.restore(data.devices)
-  // The clip deck stays on the live project. Freeze its monitor choices
-  // once for both the mixer and the rack's feedback checks.
-  const feeds = project.activeStripFeeds()
-  song.replaceSubmix(data.submix, false, data.sendModes, feeds)
-  mix.submix(data.submix, data.sendModes, feeds)
+  // Freeze the monitor choices once for both the mixer and the rack's feedback checks.
+  song.replaceSubmix(data.submix, false, data.sendModes, project.activeStripFeeds())
   sequence.replaceFrom(project.sequence)
-  // Samples stay in the live bank. Its input still consumes the MIDI send
-  // in the snapshot, just as any other instrument on that strip does.
-  song.sampler.route(project.sampler.routing)
+  song.sampler.replaceFrom(project.sampler)
   // A bounce includes held controller values. Saved projects omit them.
   for (const [i, part] of data.sequence.channels.entries()) sequence.setChannel(i + 1, part)
   for (const [i, bus] of data.audioTo.entries()) song.routeAudio(i + 1, bus)
   for (const port of data.inputs) song.receive(port.id, port.channel)
   receiver.tuneA(project.receiver.tuning)
   receiver.setScene(project.performance)
-  startGenerators(sequence, 0, seconds)
-  const update = () => {
-    mix.updateScene(song.frame(ctx.currentTime, true, true), ctx.currentTime, undefined, undefined, false, 0)
-    gates?.schedule()
-    mix.schedule(ctx.currentTime)
-    rack?.pump(ctx.currentTime)
+  return song
+}
+
+/** Close every way to Main but that of one strip and the strips mixed into
+ * it. The others keep playing, so whatever follows their level still does. */
+function onlyStrip(song: MusicProject, bus: Bus) {
+  const paths: { [id in Bus]?: Submix[id] } = { ...song.submix }
+  const closed: Partial<Settings> = {}
+  for (const { id } of mixerBuses) {
+    if (stripReaches(song.submix, {}, id, bus) || stripReaches(song.submix, {}, bus, id)) continue
+    paths[id] = 'sends'
+    closed[mixKey(id, 'TapeA')] = -60
+    closed[mixKey(id, 'TapeB')] = -60
   }
-  let gates: MidiGates | undefined
-  let rack: ReturnType<typeof startRack> | undefined
-  let tap: { node: GainNode; close(): void } | undefined
-  let releaseParts: ReturnType<typeof startParts> | undefined
-  let release: ReturnType<typeof clips> | undefined
-  try {
-    update()
-    if (source) {
-      tap = mix.tap(source.bus, source.stage)
-      if (!tap) throw RangeError('Unavailable audio tap')
-      // Replace the default destination edge only inside this offline graph.
-      mix.output.disconnect(ctx.destination)
-      tap.node.connect(ctx.destination)
-    }
-    gates = new MidiGates(song, mix, ctx, 0, 0, seconds)
-    releaseParts = startParts(
-      mix,
-      ctx,
-      renderParts(
-        song,
-        project,
-        seconds > sequence.seconds,
-        0,
-        Math.ceil(seconds / sequence.seconds - 1e-9) - 1,
-      ),
-      0,
-      0,
-      seconds,
-    )
-    rack = startRack(song, mix, ctx, 0, 0, seconds)
-    release = clips(mix, ctx, song, project.clips, 0, 0, false)
-    await mix.ready
-    // Install the next boundary while still suspended. Offline rendering can
-    // outrun an awaited resume and pass the next boundary in a single callback.
-    const drive = async () => {
-      let frame = 1024
-      if (frame >= ctx.length) return
-      let next = ctx.suspend(frame / ctx.sampleRate)
-      while (frame < ctx.length) {
-        await next
-        update()
-        frame += 1024
-        if (frame < ctx.length) next = ctx.suspend(frame / ctx.sampleRate)
-        await ctx.resume()
+  return { paths, closed }
+}
+
+const block = 1024
+/** Follow the level after the last note, one block at a time, until it is
+ * known how much belongs to the song. */
+export function followTail() {
+  // The longest echo on the desk waits six seconds. Silence has to outlast it.
+  const wait = Math.ceil((7 * rate) / block)
+  const silence = 1e-5
+  const peaks: number[] = []
+  const at = (blocks: number) => (blocks * block) / rate
+  return {
+    /** Returns the seconds to keep and the length of the fade at their end. */
+    read(peak: number, last = false) {
+      peaks.push(peak)
+      const recent = Math.max(...peaks.slice(-wait))
+      if (peaks.length >= wait && recent < silence)
+        return { seconds: at(peaks.findLastIndex(p => p >= silence) + 1), fade: 0, audible: false }
+      const earlier = Math.max(...peaks.slice(-2 * wait, -wait))
+      // A level that stopped falling is a steady sound, such as hiss or an
+      // endless echo. Keep what came before it and fade from there.
+      if (peaks.length >= 2 * wait && recent > earlier * 0.9) {
+        const steady = peaks.findLastIndex(p => p > recent * 2) + 1
+        return { seconds: at(steady) + 0.5, fade: 0.5, audible: recent > 1e-3 }
       }
+      return last ? { seconds: at(peaks.length), fade: 0.5, audible: recent > 1e-3 } : undefined
+    },
+  }
+}
+type Tail = NonNullable<ReturnType<ReturnType<typeof followTail>['read']>>
+const longestTail = 60
+
+/** Take one stereo pair, with the sound after its end added to its start. */
+function takePair(raw: AudioBuffer, pair: number, frames: number, tail: Tail | undefined) {
+  const buffer = new AudioBuffer({ numberOfChannels: 2, length: frames, sampleRate: rate })
+  const end = tail ? Math.min(raw.length, frames + Math.round(tail.seconds * rate)) : frames
+  const fade = Math.max(1, (tail?.fade ?? 0) * rate)
+  for (const side of [0, 1]) {
+    const from = raw.getChannelData(pair * 2 + side)
+    const to = buffer.getChannelData(side)
+    to.set(from.subarray(0, frames))
+    for (let i = frames; i < end; i++)
+      to[i % frames] = to[i % frames]! + from[i]! * Math.min(1, (end - i) / fade)
+  }
+  return buffer
+}
+
+interface Pass {
+  /** Strips to read, each into its own pair. None reads Main. */
+  taps: readonly AudioTap[]
+  /** Let only this strip reach the returns and Main. */
+  only?: Bus
+}
+
+/** Let the page draw and take input between two stretches of work. */
+function breathe() {
+  return new Promise<void>(resolve => {
+    const { port1, port2 } = new MessageChannel()
+    port1.onmessage = () => {
+      port1.close()
+      resolve()
     }
-    const pumping = drive()
-    const [buffer] = await Promise.all([ctx.startRendering(), pumping])
-    return buffer
+    port2.postMessage(null)
+  })
+}
+
+/** Snapshot the song before awaiting any audio modules. Drive the same mixer
+ * at offline render boundaries, not with wall-clock timers. */
+async function render(
+  project: MusicProject,
+  seconds: number,
+  passes: readonly Pass[],
+  options: RenderOptions | undefined,
+  each: (buffer: AudioBuffer, pass: number, pair: number) => void,
+) {
+  if (!Number.isFinite(seconds) || seconds <= 0 || seconds > renderLimit)
+    throw RangeError('Export up to ten minutes')
+  const { start = 0, wrap = false, signal, progress, faded } = options ?? {}
+  if (!Number.isFinite(start) || start < 0) throw RangeError('Start inside the song')
+  signal?.throwIfAborted()
+  // Bars rarely add up to an exact number of seconds. Do not let the rounding
+  // add a frame. Calls without options keep the length they always had.
+  const frames = Math.ceil(seconds * rate - (options ? 1e-6 : 0))
+  const length = frames + (wrap ? longestTail * rate : 0)
+  const song = snapshot(project)
+  const { sequence } = song
+  startGenerators(sequence, start, seconds)
+  // Only a render that names its span repeats a recording along with the song.
+  const cycle = options ? songLength(song) : 0
+  const from = sequence.lapNumber(start)
+  const to = Math.ceil((start + seconds) / sequence.seconds - 1e-9) - 1
+  const loop = wrap || start + seconds > sequence.seconds
+  let endless = false
+  // Count the work in seconds of sound, for the passes read and those mixed.
+  let done = 0
+  let total = 1
+  const report = (now = 0) => progress?.(Math.min(1, (done + now) / total))
+
+  async function mixPass(parts: ReturnType<typeof renderParts>, { taps, only }: Pass, pass: number) {
+    const ctx = new OfflineAudioContext(2 * Math.max(1, taps.length), length, rate)
+    const mix = new SoundMixer(
+      ctx,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      song.instruments.patch,
+    )
+    const alone = only && onlyStrip(song, only)
+    mix.submix(alone?.paths ?? song.submix, song.sendModes, song.activeStripFeeds())
+    const origin = 0 - start
+    const releases: (() => void)[] = []
+    let open = true
+    const close = () => {
+      if (!open) return
+      open = false
+      for (const release of releases) release()
+      mix.close()
+    }
+    let gates: MidiGates | undefined
+    let rack: ReturnType<typeof startRack> | undefined
+    let recordings: ReturnType<typeof clips> | undefined
+    const update = () => {
+      const now = ctx.currentTime
+      const at = start + now
+      const frame = song.frame(at, true, true)
+      mix.updateScene(alone ? { ...frame, ...alone.closed } : frame, at, undefined, undefined, false, origin)
+      gates?.schedule()
+      mix.schedule(now)
+      rack?.pump(now)
+      recordings?.schedule()
+    }
+    try {
+      update()
+      const outlets = taps.map(({ bus, stage }) => {
+        const tap = mix.tap(bus, stage)
+        if (!tap) throw RangeError('Unavailable audio tap')
+        releases.push(tap.close)
+        return tap.node
+      })
+      if (outlets.length) {
+        // Replace the default destination edge only inside this offline graph.
+        mix.output.disconnect(ctx.destination)
+        if (outlets.length === 1) outlets[0]!.connect(ctx.destination)
+        else {
+          const pairs = ctx.createChannelMerger(ctx.destination.channelCount)
+          outlets.forEach((node, i) => {
+            node.channelCount = 2
+            node.channelCountMode = 'explicit'
+            const ears = ctx.createChannelSplitter(2)
+            node.connect(ears)
+            for (const ear of [0, 1]) ears.connect(pairs, ear, 2 * i + ear)
+          })
+          pairs.connect(ctx.destination)
+        }
+      }
+      const meters = wrap ? (outlets.length ? outlets : [mix.output]).map(node => peakReader(ctx, node)) : []
+      for (const meter of meters) releases.push(meter.disconnect)
+      gates = new MidiGates(song, mix, ctx, origin, 0, seconds)
+      releases.push(() => gates!.close())
+      releases.push(startParts(mix, ctx, parts, 0, origin, seconds, undefined, wrap))
+      rack = startRack(song, mix, ctx, 0, origin, seconds, wrap ? Infinity : seconds)
+      releases.push(rack.close)
+      recordings = clips(mix, ctx, song, 0, start, false, cycle, wrap ? seconds : Infinity)
+      releases.push(recordings.close)
+      await mix.ready
+      const following = followTail()
+      let tail: Tail | undefined
+      // Install the next boundary while still suspended. Offline rendering can
+      // outrun an awaited resume and pass the next boundary in a single callback.
+      const drive = async () => {
+        let frame = block
+        if (frame >= ctx.length) return
+        let next = ctx.suspend(frame / ctx.sampleRate)
+        while (frame < ctx.length) {
+          await next
+          if (wrap && frame >= frames) {
+            const level = Math.max(...meters.flatMap(meter => [...meter.peaks()]))
+            tail = following.read(level, frame + block >= ctx.length)
+          }
+          if (signal?.aborted || tail) {
+            // An offline context cannot end early. Without sources it takes no time.
+            close()
+            await ctx.resume()
+            signal?.throwIfAborted()
+            return
+          }
+          update()
+          report(Math.min(frame, frames) / rate)
+          frame += block
+          if (frame < ctx.length) next = ctx.suspend(frame / ctx.sampleRate)
+          await ctx.resume()
+        }
+      }
+      const pumping = drive()
+      const [raw] = await Promise.all([ctx.startRendering(), pumping])
+      signal?.throwIfAborted()
+      endless ||= !!tail?.audible
+      done += seconds
+      report()
+      for (let pair = 0; pair < Math.max(1, taps.length); pair++)
+        each(wrap || taps.length > 1 ? takePair(raw, pair, frames, tail) : raw, pass, pair)
+    } finally {
+      close()
+    }
+  }
+
+  try {
+    const laps: RenderedPart[][] = []
+    for (const { lap, left } of sequence.eachLap(() => renderLap(song, loop), from, to)) {
+      laps.push(lap)
+      done += sequence.seconds
+      total = done + left * sequence.seconds + passes.length * seconds
+      report()
+      await breathe()
+      signal?.throwIfAborted()
+    }
+    const parts = gatherParts(song, laps, from, wrap)
+    for (const [i, pass] of passes.entries()) await mixPass(parts, pass, i)
+    if (endless) faded?.()
   } finally {
-    tap?.close()
-    release?.close()
-    gates?.close()
-    rack?.close()
-    releaseParts?.()
-    mix.close()
     song.close()
   }
 }
+
+/** Render from one point of the song on. Edits made meanwhile are left out. */
+export async function renderSong(
+  project: MusicProject,
+  seconds = project.sequence.seconds,
+  source?: AudioTap,
+  options?: RenderOptions,
+) {
+  let result!: AudioBuffer
+  await render(project, seconds, [{ taps: source ? [source] : [] }], options, buffer => {
+    result = buffer
+  })
+  return result
+}
+
+/** Render several strips over the same span, each after its fader. `mixed`
+ * plays each one alone through the returns and the main effects. Every strip
+ * goes to `each` once it is ready, so that a host need not hold them all. */
+export async function renderStrips(
+  project: MusicProject,
+  strips: readonly Bus[],
+  seconds: number,
+  { mixed = false, ...options }: RenderOptions & { mixed?: boolean },
+  each: (bus: Bus, buffer: AudioBuffer) => void,
+) {
+  // A context holds 32 channels. Keep a long render under half a gigabyte.
+  const frames = (seconds + (options.wrap ? longestTail : 0)) * rate
+  const fit = Math.min(16, Math.max(1, Math.floor(2 ** 29 / (frames * 8))))
+  const size = mixed ? 1 : fit
+  const groups: Bus[][] = []
+  for (let i = 0; i < strips.length; i += size) groups.push(strips.slice(i, i + size))
+  const passes = groups.map(
+    (group): Pass =>
+      mixed ? { taps: [], only: group[0]! } : { taps: group.map(bus => ({ bus, stage: 'mixer' as const })) },
+  )
+  await render(project, seconds, passes, options, (buffer, pass, pair) => each(groups[pass]![pair]!, buffer))
+}
+
 export async function exportSong(project: MusicProject, seconds?: number) {
   return wave(await renderSong(project, seconds), 0)
 }
