@@ -127,7 +127,9 @@ flow-slider::part(value) { font-family: var(--desk-font); font-variant-numeric: 
 .modes { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .modes button { padding: 7px 14px; color: #d2e8de; background: #233b34; border: 1px solid #5b8373; border-radius: 4px; font: bold 14px/1.2 system-ui; cursor: pointer; }
 .modes button[aria-pressed=true] { background: #96ebbf; color: #09251b; border-color: #cbfce2; box-shadow: 0 2px 3px #071c15; }
-.modes button:focus-visible { outline: 2px solid #ffca71; outline-offset: 2px; }
+/* The focus shows as a colour. A pressed key turns yellow, the other one keeps its dark face. */
+.modes button:focus-visible { background: #3c5c50; color: #ffdb85; }
+.modes button[aria-pressed=true]:focus-visible { background: #ffdb85; color: #241d1c; }
 .key { font: 12px/1.4 ui-monospace, monospace; color: #ffcd78; }
 .shaping flow-slider:first-child { --cap: #67d9af; --rim: #125548; }
 @container (width < 480px) {
