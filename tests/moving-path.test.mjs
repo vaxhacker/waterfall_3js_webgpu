@@ -343,6 +343,26 @@ test('many steep bands are designed bit by bit before they replace what plays', 
   second.disconnect()
 })
 
+test('turning another dial reuses the design of a steep moving bell', async t => {
+  // Fitting the same sections again for every turn took most of a frame with sixteen bells.
+  const settings = { ...outputEQDefaults, ...moving, audioEqEngine: 5, audioEqCType: 23, audioEqCHz: 1370, audioEqCQ: 1.13, audioEqCGain: 3 }
+  const { eq, ctx, hear } = await opened({ ...settings, audioEqCGain: 0 })
+  designMoving(eqPlan('audio', settings), rate)
+  ctx.currentTime = 1
+  // Count the points sampled on the curve so the speed of the machine makes no difference.
+  const sin = t.mock.method(Math, 'sin')
+  const turn = audioEqFGain => {
+    sin.mock.resetCalls()
+    eq.update({ ...settings, audioEqFGain })
+    return sin.mock.callCount()
+  }
+  const first = turn(0), quiet = new Float32Array(.096 * rate)
+  hear([quiet, quiet])
+  const again = turn(1)
+  assert.ok(again > 0 && again < first * .75, [first, again].join(' then '))
+  eq.disconnect()
+})
+
 test('readings arrive only while a view is open', async () => {
   const { eq, hear } = await opened({ ...base, audioEqEngine: 5, audioEqCRange: -12, audioEqCThreshold: -50 })
   const x = sine(.3, .2, 1000)
@@ -747,6 +767,9 @@ test('nothing that turns with a band, or has yet to build up, leaves it too loud
   // A new path takes about a tenth of a second to build these up.
   const bass = { audioEqAType: lowCut, audioEqAHz: 80, audioEqAQ: 3, audioEqBHz: 90, audioEqBQ: 2, audioEqBGain: 9 }
   const ringing = { ...bass, audioEqDHz: 1000, audioEqDRange: -6, audioEqDThreshold: 0 }
+  const bell = { audioEqEngine: 1, ...bass, audioEqCHz: 1000, audioEqCRange: -6, audioEqCThreshold: 0 }
+  const rises = { ...bell, audioEqCRange: 3, audioEqCAttack: 0, audioEqFGain: 1 }
+  const turn = { audioEqCThreshold: -72, audioEqTrim: -2.9 }
   const cases = [
     // The new path knew the Trim, but was still to come in at the old level.
     ['Trim while a new path is on its way, then a band', { audioEqEngine: 1, ...later }, [[{ audioEqFGain: 5 }, 4], [{ audioEqTrim: -18 }, 4], [{ audioEqDRange: 24 }, 40]]],
@@ -759,8 +782,25 @@ test('nothing that turns with a band, or has yet to build up, leaves it too loud
     ['a filter that leaves while a spectral band holds the sound back', { audioEqEngine: 0, ...shut, audioEqDRange: 24, audioEqCHz: 1000, audioEqCGain: -18, audioEqHOn: 1, audioEqHType: 0, audioEqHHz: 6000, audioEqHSpectral: 1, audioEqHRange: -3, audioEqHThreshold: 0 },
       // Glides land at once here. D closes in 32 ms, but is only heard to 43 ms later.
       [[{ audioEqDRange: .1 }, 2], [{ audioEqCGain: -.1 }, 30]]],
-    ['a boost that is taken back before it is heard', { audioEqEngine: 1, ...bass, audioEqCHz: 1000, audioEqCRange: -6, audioEqCThreshold: 0 }, [[{ audioEqCGain: 9 }, 1], [{ audioEqCGain: 0 }, 40]]],
-    ['the same in a bounce', { audioEqEngine: 5, ...bass, audioEqCHz: 1000, audioEqCRange: -6, audioEqCThreshold: 0 }, [[{ audioEqCGain: 9 }, 1], [{ audioEqCGain: 0 }, 40]], { bounce: true }],
+    ['a boost that is taken back before it is heard', bell, [[{ audioEqCGain: 9 }, 1], [{ audioEqCGain: 0 }, 40]]],
+    ['the same in a bounce', { ...bell, audioEqEngine: 5 }, [[{ audioEqCGain: 9 }, 1], [{ audioEqCGain: 0 }, 40]], { bounce: true }],
+    // Stopping the last moving band used to let its cancelled boost play.
+    ['a boost taken back as the last moving band stops', bell, [[{ audioEqCGain: 9 }, 1], [{ audioEqCGain: 0, audioEqCRange: 0 }, 24]]],
+    // With both lanes flat there is no old path to take the boost back.
+    ['a boost taken back to flat Mid and Side', { audioEqEngine: 1, audioEqMode: 1, ...moving, audioEqCHz: 60, audioEqCQ: 3 },
+      [[{ audioEqCOn: 0 }, 6], [{ audioEqCOn: 1, audioEqCGain: 9 }, 1], [{ audioEqCOn: 0 }, 16]], { hz: 60 }],
+    // A tenth of a decibel left on the dial kept the whole boost.
+    ['a boost taken almost all the way back', bell, [[{ audioEqCGain: 9 }, 1], [{ audioEqCGain: .1 }, 24]]],
+    // The path on its way out shared the band and played it at the old Trim.
+    ['a band shared across a change of Trim', rises, [[{ audioEqFGain: 1.2 }, 1], [turn, 24]]],
+    // The band could open before the Trim that was meant to make room for it.
+    ['a band and its Trim turned together', rises, [[turn, 24]], { ahead: true }],
+    // Counting the resting cut twice hid how much the band could lift the bass.
+    ['a cut that opens beside a low cut', { audioEqEngine: 1, audioEqAType: lowCut, audioEqAHz: 70, audioEqAQ: 1.4, audioEqBHz: 81, audioEqBQ: 2, audioEqBGain: 6,
+      audioEqDHz: 62, audioEqDQ: 3, audioEqDGain: -9, audioEqDRange: 12, audioEqDThreshold: -72, audioEqDAttack: 0, audioEqFGain: 1 }, [[{ audioEqFGain: 1.5 }, 24]], { hz: 62 }],
+    // The last sample of the trial still rang louder than the steady tone.
+    ['two bells still ringing beside a low cut', { audioEqEngine: 1, ...ringing, audioEqAHz: 70, audioEqAQ: 1, audioEqBHz: 70, audioEqBQ: 4,
+      audioEqCHz: 86, audioEqCQ: 2, audioEqCGain: 6, audioEqFGain: 1 }, [[{ audioEqFGain: 1.5 }, 24]], { hz: 62 }],
     // The path on its way out never got the first Trim, and the band opened there.
     ['Trim that turns twice while a new path is on its way', { audioEqEngine: 1, ...bass, audioEqCHz: 1000, audioEqCRange: 6, audioEqCThreshold: 0, audioEqCAttack: 0, audioEqFGain: 1 },
       [[{ audioEqFGain: 1.2, audioEqTrim: -2.9 }, 2], [{ audioEqCThreshold: -80, audioEqTrim: -5.7 }, 40]]],
@@ -827,6 +867,24 @@ test('a dial beside a low cut is heard at once', async () => {
     assert.ok(due - heard < 1.2, filterChoices[audioEqAType][0] + ' is ' + (due - heard) + ' dB behind')
     eq.disconnect()
   }
+})
+
+test('a short step at zero Range lets the last moving band go', async () => {
+  // The cut held through the whole step while the still path built up.
+  const settings = {
+    ...outputEQDefaults, audioEqEngine: 1, audioEqBHz: 50, audioEqBQ: 20, audioEqBGain: -24,
+    audioEqCHz: 1000, audioEqCQ: 1, audioEqCRange: -12, audioEqCThreshold: -72, audioEqCAttack: 0, audioEqCRelease: 0,
+  }
+  const { eq, hear } = await opened(settings)
+  const x = sine(.032, .1, 1000), listen = () => level(hear([x, x])[0], 1000, .016, .016)
+  for (let i = 0; i < 10; i++) listen()
+  const held = listen()
+  eq.update({ ...settings, audioEqCRange: 0 })
+  assert.ok(listen() - held > 7, 'the cut stayed')
+  eq.update(settings)
+  for (let i = 0; i < 10; i++) listen()
+  assert.ok(Math.abs(listen() - held) < .1, 'the cut never came back')
+  eq.disconnect()
 })
 
 test('the last moving band lets go at once, also with a gain of its own', async () => {
