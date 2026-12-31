@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, audioNodes, checkedMixRouting, checkedReturns, createMixer, createMusicControllers,
+  exportPlan, songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, audioNodes, checkedMixRouting, checkedReturns, createMixer, createMusicControllers,
   mixerGraph as graph, defaults, mixKey, mixTiming,
   loopCeiling, loopGrowth, loopKnee, loopLimit, mixerBuses, onlyStrip, resetSends, returnSendTop, returnState, returnStrips,
   sendsOf, signalPaths, spareStrips, stripState,
@@ -626,6 +626,40 @@ test('a mixed stem keeps the input to a monitored group only while listening', t
     assert.equal(alone.paths[a], selected ? group : 'sends')
     assert.equal(alone.paths[group], 'sends')
   }
+})
+
+for (const [title, build, names] of [
+  ['a group', (p, a, b) => { p.routeStrip(a, b) }, 'ab'],
+  ['a group with sends', (p, a, b) => { p.routeStrip(a, b); p.setSend(a, 'A', -6); p.setSend(b, 'B', -3) }, 'ab'],
+  ['a group in a group', (p, a, b, c) => { p.routeStrip(a, b); p.routeStrip(b, c); p.setSend(a, 'A', 0) }, 'abc'],
+  ['a group without a file', (p, a, b, c) => { p.routeStrip(a, b); p.routeStrip(b, c) }, 'ac'],
+  ['a feeder without a file', (p, a, b, c) => { p.routeStrip(a, b); p.routeStrip(b, c); p.setSend(a, 'A', -6) }, 'bc'],
+  ['a group behind a return', (p, a, b, c) => { p.routeStrip(a, b); p.setSend(b, 'A', 0); p.routeReturn('A', c) }, 'abc'],
+  ['a feeder and a return', (p, a, b, c) => { p.routeStrip(a, b); p.setSend(a, 'A', 0); p.routeReturn('A', c) }, 'bc'],
+  ['a track that listens to a group', (p, a, b, c) => { p.routeStrip(a, b); p.listenTo(c, b, 'post') }, 'abc'],
+  ['a track that listens to a return', (p, a, b, c) => { p.setSend(a, 'A', -6); p.routeReturn('A', b); p.listenTo(c, b, 'post') }, 'abc'],
+]) test('mixed files of a set add up to the mix: ' + title, t => {
+  const { p, strips } = desk(t)
+  build(p, ...strips)
+  // The level of every track at Main. An export leaves out the sources of the strips that one file only passes through.
+  const levels = (only, set) => {
+    const { downstream = [], closed, routing, frame } = exportPlan(p, only, true, set)
+    const { mixer, main, tape } = graph()
+    for (const unit of [tape.a, tape.b]) unit.input.connect(unit.post)
+    mixer.submix(...routing)
+    mixer.update({ ...frame, ...closed })
+    const out = strips.map(bus => downstream.includes(bus) ? 0 : transfer(mixer.inputs[bus], main))
+    mixer.close()
+    return out
+  }
+  const printed = strips.filter((_, i) => names.includes('abc'[i]))
+  const files = printed.map(bus => levels(bus, new Set(printed)))
+  // A track outside the set and its groups has no file.
+  const lost = bus => !printed.some(to => p.reaches(bus, to))
+  for (const [i, whole] of levels().entries())
+    near(files.reduce((sum, file) => sum + file[i], 0), lost(strips[i]) ? 0 : whole, strips[i])
+  if (names !== 'ab') return
+  assert.ok(levels(strips[1])[0] >= 1, 'a group alone still includes its tracks')
 })
 
 test('History closes the newer send before restoring a route that would feed back', t => {

@@ -48,10 +48,10 @@ const { outputFiles } = await build({
       onLoad({ filter: /waterfallmusic[\\/]transport\.ts$/ }, ({ path }) => ({
         loader: 'ts',
         contents: readFileSync(path, 'utf8') + `
-export function exportPlan(project: MusicProject, only?: Bus, trace = false) {
+export function exportPlan(project: MusicProject, only?: Bus, trace = false, printed?: ReadonlySet<Bus>) {
   const song = snapshot(project)
   try {
-    const { alone, routing } = exportRouting(song, only)
+    const { alone, routing } = exportRouting(song, only, printed)
     return { song: song.describe(), ...alone, routing, ...(trace && { frame: song.frame(0, true, true) }) }
   } finally {
     song.close()
