@@ -46,6 +46,8 @@ import {
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { resetChannels } from '@waterfallsim/studio/scene/strip-reset'
 import { withoutAvenue } from '@waterfallmusic/sdk/avenue'
+import { readMacros } from '@waterfallsim/studio/scene/macros'
+import type { MacroTarget } from '@waterfallsim/studio/scene/macro-dials'
 import { anchorReset } from '@waterfallsim/studio/scene/octopus'
 import { FallsAudio } from '@waterfallsim/studio/scene/sound'
 import { Sidechain } from '@waterfallsim/studio/scene/sidechain'
@@ -307,6 +309,27 @@ function rejoined(now: StripLinks, was: StripLinks, bus: Bus, same: (slot: Slot)
   return { paths: inOrder(next.paths, was.paths), feeds: inOrder(next.feeds, was.feeds) }
 }
 
+type Dials = Settings['macroMap']
+/** Give each macro target back as it was. One that was edited since stays. */
+function returnedDials(now: Dials, before: Dials, after: Dials): Dials {
+  if (alike(now, after)) return before
+  const dials = now.map((dial, i) => {
+    const [was, left, current] = [before, after, now].map(
+      bank => new Map(bank[i]?.targets.map(target => [target.key, target])),
+    ) as [Map<Parameter, MacroTarget>, Map<Parameter, MacroTarget>, Map<Parameter, MacroTarget>]
+    const targets = [...new Set([...was.keys(), ...current.keys()])].flatMap(
+      key => (alike(current.get(key), left.get(key)) ? was : current).get(key) ?? [],
+    )
+    return { ...dial, targets }
+  })
+  try {
+    return readMacros(dials)
+  } catch {
+    // The dial is full by now, or another one took the target.
+    return now
+  }
+}
+
 /** The settings that give a strip its sound back. Four of them hold an entry
  * for every strip, and the Octopus belongs to the whole desk. */
 function stripReturn(now: Settings, before: Settings, after: Settings, blank: Partial<Settings>, bus: Bus) {
@@ -324,6 +347,9 @@ function stripReturn(now: Settings, before: Settings, after: Settings, blank: Pa
   delete patch.octopus
   if (alike(now.octopus, after.octopus)) patch.octopus = before.octopus
   else anchorReset(now, patch)
+  // Moving a fader also moves the rest point of the macro dial on it.
+  if (!alike(before.macroMap, after.macroMap))
+    patch.macroMap = returnedDials(now.macroMap, before.macroMap, after.macroMap)
   return patch
 }
 

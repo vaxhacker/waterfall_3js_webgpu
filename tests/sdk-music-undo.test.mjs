@@ -473,3 +473,32 @@ test('random networks survive removal, saving, reopening and undo', t => {
     }
   }
 })
+
+// Eight dials. Each argument lists the targets of one of them.
+const dials = (...targets) => Array.from({ length: 8 }, (_, i) => ({ label: 'Dial ' + (i + 1), targets: targets[i] ?? [] }))
+
+test('a macro dial rests where it did when a strip comes back', t => {
+  const { p, docs, strips: [a, b] } = desk(t, 0, 2)
+  const [mine, other] = [a, b].map(id => `audioMix${id}Dry`)
+  p.tune({ macroMap: dials(
+    [{ key: mine, low: -40, home: 0, high: 3, at: 50, curve: 1 }],
+    [{ key: other, low: -40, home: 0, high: 3, at: 50, curve: 1 }],
+  ) })
+  // The dials now stand away from their rest points.
+  p.tune({ macro1: 40, macro2: 20 })
+  const before = docs.save()
+  const level = p.settings[mine]
+  assert.ok(level < -5)
+  p.removeAudioTrack(a)
+  p.undoRemoveTrack()
+  assert.equal(docs.save(), before)
+
+  p.removeAudioTrack(a)
+  p.tune({ [other]: -30 })
+  const edited = p.settings.macroMap[1]
+  p.undoRemoveTrack()
+  assert.deepEqual(p.settings.macroMap[0], JSON.parse(before).settings.macroMap[0])
+  assert.deepEqual(p.settings.macroMap[1], edited, 'A later edit keeps its own rest point')
+  assert.equal(p.settings[mine], level)
+  assert.equal(p.settings[other], -30)
+})
