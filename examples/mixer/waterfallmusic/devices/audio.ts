@@ -1,3 +1,4 @@
+import { midiPan } from '@waterfallmusic/sdk/devices/stereo-pan'
 import { guitarBypassed } from '@waterfallmusic/sdk/guitar/devices'
 import { recording } from '@waterfallmusic/sdk/devices/tape'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -78,7 +79,7 @@ export function renderDevices(
     if (!processors.length) continue
     const score = sequence.score(channel)
     const gain = (part.expression * part.volume) / (127 * 127)
-    const pan = (part.pan - 64) / (part.pan < 64 ? 64 : 63)
+    const placed = midiPan(part.pan)
     rackSounds ??= Object.freeze(Array.from({ length: 16 }, (_, i) => recording(i + 1)))
     const length = Math.ceil(rate * sequence.seconds)
     // Only Synth has instruments that can carry tails into the next lap.
@@ -145,8 +146,10 @@ export function renderDevices(
       for (const [n, { left, right }] of signal('Synth').passes.entries()) {
         const input = dry.passes[n] ?? dry.passes[0]!
         for (let i = 0; i < left.length; i++) {
-          left[i] = left[i]! + input.left[i]! * gain * Math.min(1, 1 - pan)
-          right[i] = right[i]! + input.right[i]! * gain * Math.min(1, 1 + pan)
+          const l = input.left[i]! * gain
+          const r = input.right[i]! * gain
+          left[i] = left[i]! + l * placed.left[0] + r * placed.right[0]
+          right[i] = right[i]! + l * placed.left[1] + r * placed.right[1]
         }
       }
     }

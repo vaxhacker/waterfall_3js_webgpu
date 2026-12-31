@@ -1,3 +1,4 @@
+import { panGains } from '@waterfallmusic/sdk/devices/stereo-pan'
 import { VoiceFilter } from '@waterfallmusic/sdk/devices/one-filter'
 import { curve, VoiceMod } from '@waterfallmusic/sdk/devices/one-mod'
 import { normalizeWave, stretchDials, type WaveAudio } from '@waterfallmusic/sdk/devices/one-model'
@@ -629,18 +630,14 @@ export function protectStereo(left: Float32Array, right: Float32Array) {
   }
 }
 
-// Center is transparent. As pan moves toward one side, rotate only the
-// opposite channel into that speaker.
 function mix(left: Float32Array, right: Float32Array, s: WaveSettings) {
   const gain = s.level / 100
-  const angle = (Math.abs(s.pan) * Math.PI) / 200
-  const kept = Math.abs(s.pan) === 100 ? 0 : Math.cos(angle)
-  const moved = Math.sin(angle)
+  const placed = panGains(s.pan / 100)
   for (let i = 0; i < left.length; i++) {
     const l = left[i]!,
       r = right[i]!
-    left[i] = gain * (s.pan > 0 ? l * kept : l + r * moved)
-    right[i] = gain * (s.pan > 0 ? r + l * moved : r * kept)
+    left[i] = gain * (l * placed.left[0] + r * placed.right[0])
+    right[i] = gain * (l * placed.left[1] + r * placed.right[1])
   }
 }
 
