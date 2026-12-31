@@ -503,6 +503,40 @@ test('a macro dial rests where it did when a strip comes back', t => {
   assert.equal(p.settings[other], -30)
 })
 
+test('a PX-24 lane lets go of a removed strip or return, and Undo gives it back', t => {
+  const { p, docs, strips: [a, b] } = desk(t, 2, 2)
+  const s = p.sequence, c = p.addReturn()
+  const aim = (n, ...keys) => {
+    const pattern = s.pattern(n)
+    pattern.on = true
+    // The levels are in dB.
+    keys.forEach((key, i) => Object.assign(pattern.lanes[i], { key, low: key === 'mist' ? 0 : -20, high: key === 'mist' ? 100 : 0 }))
+    s.setPattern(n, pattern)
+  }
+  const muted = n => s.pattern(n).lanes.map(lane => lane.muted)
+  const level = id => `audioMix${id}Dry`
+  for (const [key, remove] of [
+    [level(a), () => p.removeAudioTrack(a)],
+    ['audioTapeALevel', () => p.removeReturn('A')],
+    [level(p.returnChannel(c)), () => p.removeReturn(c)],
+  ]) {
+    aim(1, key, level(b))
+    aim(2, 'mist', key)
+    const before = docs.save()
+    remove()
+    assert.deepEqual([muted(1), muted(2)], [[true, false], [false, true]], key)
+    assert.ok(p.undoRemoveTrack())
+    assert.equal(docs.save(), before, key)
+    // A lane that got another target since stays as it is.
+    remove()
+    aim(1, level(b), 'mist')
+    const { lanes } = s.pattern(1)
+    p.undoRemoveTrack()
+    assert.deepEqual(s.pattern(1).lanes, lanes, key)
+    assert.deepEqual(muted(2), [false, false], key)
+  }
+})
+
 test('modulation, macros and the Octopus let go of a removed strip', t => {
   const { p, docs, strips: [a, b] } = desk(t, 0, 2)
   const [mine, other] = [a, b].map(id => `audioMix${id}Dry`)

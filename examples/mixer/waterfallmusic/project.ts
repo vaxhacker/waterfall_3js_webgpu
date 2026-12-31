@@ -540,6 +540,7 @@ export class MusicProject extends EventTarget {
     const blank = { ...strip, ...unlinkStrip(before, strip) }
     let after: Settings
     let cleared: Settings
+    let unmute = () => {}
     this.remove(
       bus,
       stripHeading(this, bus),
@@ -558,6 +559,7 @@ export class MusicProject extends EventTarget {
         this.replaceSubmix(paths, false, this.modes, feeds)
         this.renameAudio(index, '')
         this.tune(blank, { keepClock: true })
+        unmute = this.muteLanes(blank)
         after = this.settings
         cleared = this.receiver.authored
         this.setTracks({ midi: this.layout.midi, audio: this.layout.audio.filter(id => id !== bus) })
@@ -602,6 +604,7 @@ export class MusicProject extends EventTarget {
               },
               { keepClock: true },
             )
+          unmute()
           this.announceRoutes('clip-route', 'audio-route', 'gate-change')
         }
       },
@@ -742,6 +745,28 @@ export class MusicProject extends EventTarget {
     }
     return { ...strip, ...unlinkStrip(this.settings, strip) }
   }
+  /** Mute the PX-24 lanes that move one of these settings. The strip they belong
+   * to is going, and the next one in its place has the same names. Returns the
+   * way back, which leaves a lane alone that was edited since. */
+  private muteLanes(patch: Partial<Settings>) {
+    const { sequence } = this
+    const aimed = this.layout.midi.flatMap(n =>
+      sequence
+        .pattern(n)
+        .lanes.flatMap(({ key, muted }, i) => (!muted && Object.hasOwn(patch, key) ? [{ n, i, key, owner: this.trackId(n) }] : [])),
+    )
+    const mute = (muted: boolean) => {
+      for (const { n, i, key, owner } of aimed) {
+        const pattern = this.trackId(n) === owner && this.layout.midi.includes(n) && sequence.pattern(n)
+        const lane = pattern && pattern.lanes[i]
+        if (!lane || lane.key !== key || lane.muted === muted) continue
+        lane.muted = muted
+        sequence.setPattern(n, pattern)
+      }
+    }
+    mute(true)
+    return () => mute(false)
+  }
   private holds(patch: Partial<Settings>) {
     return (Object.keys(patch) as (keyof Settings)[]).every(key => alike(this.settings[key], patch[key]))
   }
@@ -835,6 +860,7 @@ export class MusicProject extends EventTarget {
     const sends = audioSlots.map(bus => ({ bus, key: mixKey(bus, channel) }))
     const blank = this.clean(channel, Object.fromEntries(sends.map(({ key }) => [key, -60])))
     let after: Settings
+    let unmute = () => {}
     this.remove(
       id,
       this.returnLabel(id),
@@ -842,6 +868,7 @@ export class MusicProject extends EventTarget {
         const without = this.withoutReturn(id)
         this.replaceSubmix(this.paths, false, { ...this.modes, [channel]: 'legacy' }, this.feeds, without)
         this.settle(blank)
+        unmute = this.muteLanes(blank)
         after = this.settings
         this.tracksChanged()
       },
@@ -854,6 +881,7 @@ export class MusicProject extends EventTarget {
         for (const { bus, key } of sends)
           if (!same(bus) || this.settings[key] !== after[key]) delete patch[key]
         this.settle(patch)
+        unmute()
         this.rejoinOutput(id, lanes, same)
         this.returnsChanged()
       },
@@ -867,6 +895,7 @@ export class MusicProject extends EventTarget {
     const before = this.settings
     const blank = this.clean(strip)
     let after: Settings
+    let unmute = () => {}
     this.remove(
       id,
       this.returnLabel(id),
@@ -874,6 +903,7 @@ export class MusicProject extends EventTarget {
         this.renameAudio(index, '')
         this.lanes = this.withoutReturn(id)
         this.settle(blank)
+        unmute = this.muteLanes(blank)
         after = this.settings
         this.returnsChanged()
       },
@@ -884,6 +914,7 @@ export class MusicProject extends EventTarget {
           this.rejoin(id, lanes, same)
           this.renameAudio(index, name)
           this.settle(stripReturn(this.settings, before, after, blank, strip))
+          unmute()
           this.rejoinOutput(id, lanes, same)
           this.returnsChanged()
         }
