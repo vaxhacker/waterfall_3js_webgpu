@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {
   MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, addable, avenueKernel, canMoveTo, createInsert,
-  catalog, deviceApp, devicesOn, stripDevices, trackDevices,
+  catalog, deviceNames, devicesOn, stripDevices, trackDevices,
   programSource, programsFor,
   test,
 } from './midi/programs.mjs'
@@ -21,7 +21,7 @@ test('Avenue is one effect in the picker, fixed after the movable rack on every 
   const { project, row } = desk(t)
   const found = catalog().filter(d => d.title === 'Waterfall Avenue')
   assert.deepEqual(found.map(d => [d.key, d.kind]), [[key, 'effect']])
-  assert.equal(deviceApp(key), 'avenue')
+  assert.equal(deviceNames.get('avenue').at, key)
   assert.ok(found[0].tags.includes('mastering'))
   const one = project.addMidiTrack()
   const uid = addDevice(project, one, key)

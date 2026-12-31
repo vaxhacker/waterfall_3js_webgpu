@@ -20,7 +20,8 @@ import { PinController } from '@waterfallsim/studio/ui/pins'
 import { settingLabel } from '@waterfallsim/studio/ui/catalog'
 import { overtaken } from '@waterfallsim/studio/ui/jump-line'
 import { effectNames } from '@waterfallsim/studio/ui/rack-add'
-import { revealSetting } from '@waterfallsim/studio/ui/reveal'
+import type { Landing } from '@waterfallsim/studio/ui/reveal'
+import { revealEffect } from '@waterfallsim/studio/ui/reveal-effect'
 import { spotlight } from '@waterfallsim/studio/ui/setting-spotlight'
 import { mixerAddress, type Editor } from '@waterfallsim/studio/ui/mixer-address'
 import { EffectRack } from '@waterfallsim/studio/ui/effect-rack'
@@ -59,6 +60,15 @@ const sourceIds = mixerBuses.map(({ id }) => id)
 const sourceIndex = new Map(sourceIds.map((id, i) => [id, i]))
 const sourceHint = 'Active shows sources above zero and keeps any you select, edit or turn off until you close the mixer. All shows every source.'
 
+/** A host can show the inserts of a strip its own way, with its own picker and
+ * windows. Without one the mixer shows its own rack. */
+export interface StripRack {
+  /** The inserts of this strip, in place of the rack and of Add effect. */
+  render(track: TrackId): TemplateResult
+  /** Bring a setting of one insert into view. Offer the insert if it is missing. */
+  reveal(track: TrackId, effect: RackEffect, field: Field): Promise<Landing>
+}
+
 /** The patch as the host applied it, with its equal copies in place of the originals. */
 const accepted = (patch: Partial<Settings>, now: Settings): Partial<Settings> =>
   Object.fromEntries(Object.entries(patch).map(([key, value]) => {
@@ -91,6 +101,7 @@ export class SoundMixer extends AudioPanel {
   private stripTitle(id: TrackId) {
     return this.stripInfo(id)?.title ?? this.channelName(id)
   }
+  declare stripRack?: StripRack
   /** The embedding host owns playback and its controls. */
   declare externalTransport?: boolean
   /** Set false for a host without a haptic output, independently of its routing labels. */
@@ -102,7 +113,7 @@ export class SoundMixer extends AudioPanel {
     scene: {attribute:false}, base:{attribute:false},
     haptics: { attribute: false }, haptic: { state: true }, showAll: { state: true },
     preview: { type: Boolean },
-    channelNames: {attribute: false}, audioStrips: {attribute: false}, trackActions: {attribute: false}, routedSources: {attribute: false}, externalTransport: {type: Boolean},
+    channelNames: {attribute: false}, audioStrips: {attribute: false}, trackActions: {attribute: false}, stripRack: {attribute: false}, routedSources: {attribute: false}, externalTransport: {type: Boolean},
     short: {type: Boolean, reflect: true}, track: {state:true}, mapping:{state:true}, restore:{state:true},
   }
   static override styles = [...super.styles, mixerSkin, rackStyles]
@@ -386,6 +397,7 @@ export class SoundMixer extends AudioPanel {
     // Searching a missing insert opens its silent preview. Only choosing
     // it from Add effect can change the saved order or the signal path.
     const effect = availableEffects(hit.track).find(device => device === hit.device)
+    if (effect && this.stripRack) return this.stripRack.reveal(hit.track, effect, field)
     if (effect && !this.renderRoot.querySelector(`rack-device[data-device="${effect}"]`)) {
       const picker = this.renderRoot.querySelector('rack-add')?.shadowRoot
         ?.querySelector<import('@waterfallsim/studio/ui/face-picker').FacePicker<RackEffect>>('face-picker')
@@ -399,21 +411,8 @@ export class SoundMixer extends AudioPanel {
       const source = this.renderRoot.querySelector<import('@waterfallsim/studio/ui/audio').SoundStudio>('sound-studio')
       await source?.updateComplete
     }
-    const eq=this.renderRoot.querySelector<import('@waterfallsim/studio/ui/equalizer').Equalizer>('eq-studio')
-    if(eq){await eq.updateComplete;eq.selectBand(field)}
-    if (hit.device === 'Reverb' || hit.device === 'ReturnReverb') {
-      const room = this.renderRoot.querySelector<import('@waterfallsim/studio/ui/reverb-device').ReverbDevice>(
-        `rack-device[data-device="${hit.device}"] reverb-device`,
-      )
-      if (!room) return false
-      await room.updateComplete
-      room.inspect(field)
-    }
-    const echo=this.renderRoot.querySelector<import('@waterfallsim/studio/ui/echo-device').EchoDevice>('echo-device')
-    if(echo){await echo.updateComplete;echo.inspect(field)}
-    const found = await revealSetting(this,field)
-    const gate = found ? undefined : eq?.gate(field)
-    return gate && await revealSetting(this,gate.focus) ? gate.hint : found
+    const reverb = hit.device === 'Reverb' || hit.device === 'ReturnReverb'
+    return revealEffect(this, field, reverb ? `rack-device[data-device="${hit.device}"] reverb-device` : undefined)
   }
 
   private resetSwitches(field:'Solo'|'Mute'){
@@ -526,8 +525,10 @@ export class SoundMixer extends AudioPanel {
     const name=this.channelName(this.track)
     const title=device==='Source'?name:titles[device]
     const folded=this.folded.has(this.track+device)
-    return html`<rack-device role="region" data-device=${device}
-      aria-label=${name+' · '+titles[device]} .heading=${title} .number=${number} .folded=${folded}
+    // Beside the devices of the host it gets the same bar. Its place is fixed.
+    const hosted=!!this.stripRack
+    return html`<rack-device role="region" data-device=${device} .windowed=${hosted} .removable=${hosted ? false : undefined}
+      aria-label=${name+' · '+titles[device]} .heading=${title} .number=${hosted ? undefined : number} .folded=${folded}
       .track=${this.track} .stage=${isOutputStage(device) ? device : 'Source'}
       .reader=${this.audioState === 'running' && !this.paused ? this.channelReader : undefined}
       @fold-device=${(e:CustomEvent<boolean>)=>this.fold(device,e.detail)}>
@@ -543,8 +544,9 @@ export class SoundMixer extends AudioPanel {
       ${this.effects.channel(id, {
         haptics: this.haptics, scene: this.scene, sampleRate: this.sampleRate, reader: this.channelReader,
         enabled: this.audioState === 'running', paused: !!this.paused, fed: isReturn(id) ? this.fed : undefined,
+        bare: !!this.stripRack,
       })}
-      ${this.effects.render(id, this.audioState==='running', this.sampleRate, this.paused, this.channelReader)}
+      ${this.stripRack?.render(id) ?? this.effects.render(id, this.audioState==='running', this.sampleRate, this.paused, this.channelReader)}
       ${id==='Master' ? outputStages.map((device, index) => this.fixed(device, afterInserts + index)) : nothing}`
   }
   protected override render(){

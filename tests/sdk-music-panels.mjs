@@ -1,5 +1,5 @@
 import { play, routeMenu } from './sdk-music-routes.mjs'
-import { fillTracks } from './sdk-music-tracks.mjs'
+import { closeDevice, deviceWindow, fillTracks, openDevice } from './sdk-music-tracks.mjs'
 import assert from 'node:assert/strict'
 
 // Presets are chosen in the device's titlebar, the same one for every device.
@@ -18,10 +18,11 @@ export async function musicPanelChecks(page) {
   await illustratedRigChecks(page)
   await triggerChecks(page)
   const baseline = await page.evaluate(async () => {
-    const { desktop, project, transport } = window.waterfallMusic
+    const { desktop, launcher, project, transport } = window.waterfallMusic
     desktop.close('midi')
     return {
-      ids: desktop.apps.map(app => app.id).filter(id => id.startsWith('constellation-')),
+      song: window.waterfallMusic.documents.save(),
+      ids: launcher.apps.map(app => app.id).filter(id => id.startsWith('constellation-')),
       rack: JSON.stringify(project.constellation),
       playing: transport.playing,
       context: !!project.audio.context,
@@ -32,15 +33,18 @@ export async function musicPanelChecks(page) {
   assert.equal(baseline.playing || baseline.context, false)
   for (const app of baseline.ids) {
     const id = app.slice('constellation-'.length)
-    await page.evaluate(id => window.waterfallMusic.desktop.open(id), app)
-    const panel = page.locator('[data-instrument="' + id + '"]')
+    await openDevice(page, app)
+    await page.evaluate(() => window.waterfallMusic.desktop.close('midi'))
+    const panel = page.locator('desktop-window [data-instrument="' + id + '"]')
     await panel.waitFor({ state: 'visible' })
     const { width, height } = await panel.boundingBox()
     assert.ok(width >= 120 && height > 25, app + ' has no usable face')
     assert.equal(await panel.locator('music-toolbar, input[type=file], [aria-label="Sequence input"], [aria-label="Trigger source"]').count(), 0, id)
     assert.equal(await page.locator('music-toolbar').count(), 1, app)
-    await page.evaluate(id => window.waterfallMusic.desktop.close(id), app)
+    await closeDevice(page, app)
     await panel.waitFor({ state: 'detached' })
+    // A device that went on a track to be seen comes off again.
+    await page.evaluate(song => window.waterfallMusic.documents.load(song), baseline.song)
   }
   const result = await page.evaluate(() => {
     const { project, transport } = window.waterfallMusic
