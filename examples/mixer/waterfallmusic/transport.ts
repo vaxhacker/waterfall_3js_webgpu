@@ -789,7 +789,7 @@ export class MusicTransport extends EventTarget {
     // reached. It goes on in its next round, as it does while it plays.
     if (this.repeat && this.reopening && !this.playing) rounds += Math.floor(position / duration)
     const ctx = this.project.audio.context
-    if (!this.playing || !ctx) return this.moveTo(offset, rounds)
+    if (!this.playing || !ctx) return this.moveTo(offset, rounds, this.openingLap, this.reopening)
     this.retime(ctx, offset, rounds, oldTempo)
     this.notify()
   }
@@ -945,7 +945,7 @@ export class MusicTransport extends EventTarget {
     const rounds = played + Math.floor(cue / this.duration)
     if (!this.playing || !ctx) {
       // A song that is about to sound starts over on its new clock.
-      if (changed && this.starting) this.moveTo(rest, rounds)
+      if (changed && this.starting) this.moveTo(rest, rounds, this.openingLap, this.reopening)
       else if (changed) this.offset = loop ? rest : Math.min(cue, this.duration)
     } else if (changed) this.retime(ctx, rest, rounds, oldTempo)
     else {
@@ -1301,12 +1301,14 @@ export class MusicTransport extends EventTarget {
   }
   /** Go to a place in the song. It plays from there like a song that starts there. */
   seek = (seconds: number) => this.moveTo(seconds, 0, this.project.sequence.lapNumber(seconds))
-  private moveTo(seconds: number, rounds = 0, opening = this.openingLap) {
+  // A clock edit during an output change continues the same performance.
+  // A seek or a new Play forgets the generator pages that played earlier.
+  private moveTo(seconds: number, rounds = 0, opening = this.openingLap, reopening = false) {
     if (!Number.isFinite(seconds)) throw RangeError('Invalid position')
     const playing = this.playing || this.starting
     const resuming = this.playing || this.resuming
     this.openingLap = opening
-    this.halt(Math.max(0, Math.min(this.duration, seconds)), true, rounds)
+    this.halt(Math.max(0, Math.min(this.duration, seconds)), true, rounds, reopening)
     this.resuming = resuming
     if (playing) void this.play()
   }

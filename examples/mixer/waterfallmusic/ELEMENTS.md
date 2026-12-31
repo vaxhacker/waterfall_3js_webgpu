@@ -265,7 +265,7 @@ const panel = (cutoff: number, set: (value: number) => void) => html`
 | `program-bar`  | Preset picker, arrows and bank actions. LFO Studio, Octopus and Sens0R pair it with a `soft-key` for power in the window titlebar.                                                                    |
 | `soft-key`     | An icon key. Sends a plain `click`. `pressed` is for a key that stays on, `busy` for one that waits, `opens` for one with a popover                                                                   |
 | `still-glass`  | Frosted glass over the picture behind the page                                                                                                                                                        |
-| `column-stack` | Things one under the other, and with `split` a second column for those with `slot="side"`. With `apart` it stands beside an outer element                                                             |
+| `column-stack` | Devices in one column, in signal order                                                                                                                                                                |
 | `orb-bar`      | The layout of the bar, with a slot for each part. What does not fit moves into a panel                                                                                                                |
 
 `level`, `pulse`, `levels`, `position` and the `value` of `slide-digits`

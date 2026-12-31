@@ -61,9 +61,12 @@ export class DuetDesktop extends LitElement {
       :host([data-music]) nav > button:is([data-id=notes],[data-id=lfo],[data-id=octopus],[data-id=bindings]) { display:none; }
     }
     :host([data-music]) nav { max-width:calc(100% - 28px);z-index:3 }
-    :host([data-music]) desktop-window:not([floating]) {left:max(8px,(100% - var(--window-width))/2);--window-height:calc(100dvh - var(--music-top, 86px) - var(--dock-height,0px) - 28px)}
+    :host([data-music]) desktop-window:not([floating]) {left:max(8px,(100% - var(--window-width))/2)}
     :host([data-music]) desktop-window:not([sized],[floating]) {width:min(var(--desktop-width), 100% - 18px)}
-    :host([data-music]) desktop-window {max-height:calc(100dvh - var(--music-top,86px) - var(--dock-height,0px) - 28px)}
+    :host([data-music]) desktop-window {
+      --window-height:calc(100dvh - var(--music-top,86px) - var(--dock-height,0px) - 28px);
+      max-height:var(--window-height);
+    }
     /* A window keeps the size it was dragged to. Hold that to the free space too. */
     :host([data-music]:not([data-embedded])) desktop-window[sized] {
       --window-height:calc(100dvh - var(--music-top,86px) - var(--step,0px) - var(--dock-height,0px) - 28px) !important;
