@@ -94,7 +94,8 @@ test('a timing shift preserves release-before-retrigger order on adjacent steps'
 })
 
 test('an instrument that can play by itself does so when it is added, and older songs keep theirs', () => {
-  const starters = [...deviceBank.values()].filter(d => d.start)
+  // Others have a start patch too, for new settings that older songs leave alone.
+  const starters = [...deviceBank.values()].filter(d => d.start && d.continuous)
   assert.deepEqual(starters.map(d => d.id).sort(), ['brackish', 'cirrusbay', 'driftbank'])
   // The app hands every instrument its sixteen built-in sounds.
   const tone = Float32Array.from({ length: 12000 }, (_, i) => Math.sin(i / 9) * 0.5)
@@ -292,8 +293,12 @@ test('every device plays through the last bar of a sixteen-bar cycle',()=>{
     for(const e of on)bars[Math.floor(e.seconds/2+1e-9)]++
     if(!d.process)assert.deepEqual(bars,[48,...Array(15).fill(47)],id)
     else if(id==='rainweir')assert.ok(bars.every(n=>n>=11),id)
-    // Rain Weir varies with each bar. Every other default pattern settles by bar two.
-    else assert.ok(bars[1]>0 && bars.slice(1).every(n=>n===bars[1]),id+' '+bars)
+    // Rain Weir varies with each bar. Every other default pattern settles after
+    // one run, and a run is as many bars as the device asks for.
+    else {
+      const run=d.cycle?.(startFor(d))??1, settled=bars.slice(run)
+      assert.ok(settled.some(n=>n>0) && settled.every((n,i)=>n===settled[i%run]),id+' '+bars)
+    }
     assert.equal(new Set(on.map(e=>e.voice)).size,on.length,id)
     assert.equal(off.length,on.length,id)
     assert.deepEqual(new Set(off.map(e=>e.voice)),new Set(on.map(e=>e.voice)),id)

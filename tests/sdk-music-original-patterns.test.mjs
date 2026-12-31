@@ -1,0 +1,219 @@
+// Pattern makers and MIDI devices that follow the devices they are based on.
+// Each keeps its old result for a saved song, and does the new thing when added.
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+import { policy } from '../build/sdk-check.mjs'
+
+const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
+const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+const { outputFiles } = await build({
+  stdin: {
+    contents: `export * from '@waterfallmusic/sdk/devices/bank'
+      export { renderOn } from '@waterfallmusic/sdk/devices/audio'`,
+    resolveDir: resolve('examples/mixer'),
+  },
+  alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
+  bundle: true, write: false, platform: 'node', format: 'esm', loader: { '.css': 'text' },
+})
+const { deviceBank, defaultsFor, startFor, patchFor, processDevice, renderOn } = await import(
+  'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
+)
+
+/** What a dial could hold before it grew, by device. Older songs stay inside. */
+const was = {
+  cellarium: { step: 5, length: 64, offset: 63, heldAge: 126, wrapX: 100, wrapY: 100 },
+  orbitloom: { objects: 12, cycle: 6, grid: 11, curve: 2, scale: 13, span: 36 },
+  rockecho: { repeats: 12, expression: 1 },
+  windsock: { glide: 1 },
+}
+/** Settings that did not exist. A song from before them has no such key. */
+const added = {
+  cellarium: ['bars', 'edge', 'strike', 'transpose', 'toneSpeed', 'toneSpread', 'echoSpeed', 'echoSpread'],
+}
+/** A repeatable number from 0 to 1 for one dial of one patch. */
+function draw(key, seed) {
+  const bytes = createHash('sha256').update(key + '/' + seed).digest()
+  return bytes.readUInt32LE(0) / 2 ** 32
+}
+/** A patch as an older song stores it, without the settings it never knew. */
+function older(d, seed) {
+  const patch = {}
+  for (const { key, min, max, step } of d.dials) {
+    if (added[d.id]?.includes(key)) continue
+    const top = was[d.id]?.[key] ?? max
+    if (seed) patch[key] = Number((min + Math.floor(draw(key, seed) * ((top - min) / step + 1)) * step).toFixed(6))
+  }
+  return patchFor(d, patch)
+}
+const digest = value => createHash('sha256').update(value).digest('hex').slice(0, 16)
+/** The last bits of a sine differ between engines. Twelve digits do not. */
+const rounded = value => JSON.stringify(value, (_, v) => (typeof v === 'number' ? Number(v.toPrecision(12)) : v))
+/** Six struck notes, two of them together, with a held bend and a swell. */
+const phrase = [
+  { at: 0, length: 3.5, note: 60, velocity: 100, curves: { pressure: Array.from({ length: 65 }, (_, i) => i) } },
+  { at: 2.25, length: 1, note: 64, velocity: 71, pressure: 40, timbre: 90, bend: 1.5 },
+  { at: 6, length: 4, note: 60, velocity: 33, lane: 3 },
+  { at: 6, length: 2, note: 67, velocity: 120, curves: { bend: Array.from({ length: 128 }, (_, i) => Math.sin(i / 9)) } },
+  { at: 11.3, length: 0.4, note: 48, velocity: 90 },
+  { at: 14.5, length: 1.5, note: 72, velocity: 64, timbre: 12 },
+]
+const automation = [
+  { at: 0.5, cc: 1, value: 20 },
+  { at: 7, cc: 1, value: 100 },
+  { at: 9, cc: 64, value: 127 },
+  { at: 13, cc: 11, value: 80 },
+]
+const score = (bars = 1, notes = phrase, controls = automation, length = 16) => ({
+  length: length * bars,
+  bars,
+  tempo: 120,
+  channel: 1,
+  notes: Array.from({ length: bars }, (_, bar) => notes.map(n => ({ ...n, at: n.at + bar * length }))).flat(),
+  controls: Array.from({ length: bars }, (_, bar) => controls.map(c => ({ ...c, at: c.at + bar * length }))).flat(),
+})
+/** The digest of 24 older songs, played for one bar and for two. */
+function before(id, controls, fixed = {}) {
+  const d = deviceBank.get(id)
+  const all = Array.from({ length: 24 }, (_, seed) => {
+    const patch = { ...older(d, seed), ...fixed }
+    return [1, 2].map(bars => {
+      const { notes, controls: cc } = processDevice(d, patch, score(bars, phrase, controls))
+      return [notes, cc]
+    })
+  })
+  return digest(rounded(all))
+}
+
+/** Digests of the code before any of this, commit 9988cde201. */
+const golden = {
+  cellarium: 'bdd53d8609dc91fc',
+  orbitloom: 'd62370799943e662',
+  orbitrain: '24927249710bce33',
+  rockecho: '0e988a3d5c1a52be',
+  ribbonbend: '7915bc5ee2ce31e1',
+  foamcurve: 'e75cedc17d4bebaf',
+  windsock: '1067d4d2221b1041',
+  tideglass: '4799447511fe39e4',
+}
+const rate = 12000
+/** One pass of a device that makes sound, rendered the way the host does it. */
+function sound(d, patch, hz = rate, tempo = 120) {
+  const bars = d.cycle?.(patch) ?? 1
+  const data = processDevice(d, patch, { ...score(bars, [], []), tempo })
+  const blank = () => ({ left: new Float32Array(hz * 2 * bars), right: new Float32Array(hz * 2 * bars) })
+  const frame = { ...data, scheduled: true, loop: true, rate: hz, root: 440, sources: [], ...blank() }
+  const first = blank()
+  const seam = d.carries?.(patch) ?? 0
+  if (seam) renderOn(d, patch, frame, first, seam)
+  else d.render(patch, frame)
+  return { first: seam ? first : frame, left: frame.left, right: frame.right, bars, notes: data.notes }
+}
+const peak = side => side.reduce((most, x) => Math.max(most, Math.abs(x)), 0)
+
+// Cellarium
+const cellarium = deviceBank.get('cellarium')
+/** A drawing for both boards. A row is a line of text, x for a living cell. */
+function cells(size, rows) {
+  const patch = { seedSize: size, liveSize: size }
+  for (let y = 0; y < 31; y++) {
+    const bits = [...(rows[y] ?? '')].reduce((sum, c, x) => sum + (c === 'x' ? 2 ** x : 0), 0)
+    patch['seed' + y] = patch['live' + y] = bits
+  }
+  return patch
+}
+/** Steps on which each of the eight drums strikes. */
+const rhythm = (patch, bars = 1) => {
+  const lanes = Array.from({ length: 8 }, () => [])
+  for (const hit of processDevice(cellarium, { ...defaultsFor(cellarium), ...patch }, score(bars, [], [])).notes)
+    lanes[hit.lane].push(Math.round(hit.at))
+  return lanes
+}
+const count = lanes => lanes.flat().length
+/** Five cells that grow for over a thousand generations, on the largest board. */
+const five = cells(31, [...Array(15).fill(''), ' '.repeat(15) + 'x', ' '.repeat(14) + 'xxx', ' '.repeat(14) + 'x'])
+const born = { strike: 1, edge: 1, sens: 100, offset: 1 }
+
+test('Cellarium in a saved song keeps its rhythm and its sound', () => {
+  assert.equal(before('cellarium', undefined, { run: 1, mute: 0 }), golden.cellarium)
+  const hash = createHash('sha256')
+  for (let seed = 0; seed < 4; seed++) {
+    const patch = { ...older(cellarium, seed), run: 1, mute: 0, level: 80 }
+    assert.equal(cellarium.cycle(patch), 1)
+    assert.equal(cellarium.carries(patch), 0)
+    const { left, right } = sound(cellarium, patch)
+    for (const side of [left, right]) hash.update(Array.from(side, x => Math.round(x * 1e5)).join())
+  }
+  assert.equal(hash.digest('hex').slice(0, 16), 'b3b10a88a8845420')
+})
+test('Cellarium strikes where cells are born, as the original does', () => {
+  // Five cells on a joined board of 31, 16 steps, sensitivity 0 on
+  // the original's scale: 20 hits at our wraps and 22 at the original's.
+  assert.equal(count(rhythm({ ...born, ...five })), 20)
+  assert.equal(count(rhythm({ ...born, ...five, wrapX: 397, wrapY: 422 })), 22)
+  // -3 on that scale asks for three more births and leaves 2.
+  assert.equal(count(rhythm({ ...born, ...five, wrapX: 397, wrapY: 422, sens: 70 })), 2)
+  // A square of four never changes, so nothing is born. Chance still plays it.
+  const still = cells(9, ['', '', ' xx', ' xx'])
+  assert.equal(count(rhythm({ ...born, ...still })), 0)
+  assert.ok(count(rhythm(still)) > 0)
+})
+test('Cellarium plays the drawing and not the dice', () => {
+  // Overlap of the hits of two unlike drawings, 1 when they are the same.
+  const likeness = extra => {
+    const [a, b] = [five, defaultsFor(cellarium)].map(p => new Set(
+      rhythm({ ...cells(31, []), ...Object.fromEntries(Object.entries(p).filter(([k]) => /^(seed|live)/.test(k))), ...extra })
+        .flatMap((steps, lane) => steps.map(step => lane + ':' + step)),
+    ))
+    const both = [...a].filter(x => b.has(x)).length
+    return both / (a.size + b.size - both)
+  }
+  assert.ok(likeness({ ...born, wrapX: 397, wrapY: 422 }) < 0.35, String(likeness({ ...born, wrapX: 397, wrapY: 422 })))
+})
+test('Cellarium grows on past the bar and joins its edges', () => {
+  // A glider needs 4 generations for one cell. On a joined board of 8 it is
+  // home after 32, on an open one it is stuck in the corner long before.
+  const glider = cells(8, [' x', '  x', 'xxx'])
+  const all = { ...born, ...glider, length: 128, copy: 1, bars: 4, wrapX: 100, wrapY: 0 }
+  const joined = rhythm(all, 8)
+  const half = joined.map(steps => steps.filter(step => step >= 4 && step < 60))
+  assert.ok(count(half) > 20)
+  // Columns repeat after 32 steps, so every drum plays the same 32 again.
+  for (const steps of joined)
+    assert.deepEqual(steps.filter(s => s >= 36 && s < 64).map(s => s - 32), steps.filter(s => s >= 4 && s < 32))
+  const open = rhythm({ ...all, edge: 0 }, 8)
+  assert.ok(open.every(steps => steps.every(step => step < 32)))
+  // Two bars of a cycle of 32 are not one bar twice.
+  const added = startFor(cellarium)
+  assert.equal(cellarium.cycle(added), 2)
+  const [one, two] = [0, 16].map(from =>
+    rhythm(added, 2).map(steps => steps.filter(s => s >= from && s < from + 16).map(s => s - from)))
+  assert.notDeepEqual(one, two)
+})
+test('Cellarium programs sound, stay below full scale and loop without a click', () => {
+  for (const patch of [startFor(cellarium), ...cellarium.presets.map(p => patchFor(cellarium, p.patch))]) {
+    assert.equal(patch.strike, 1)
+    const { first, left, right, notes, bars } = sound(cellarium, patch)
+    assert.ok(notes.length >= 16 * bars * 0.9, String(notes.length))
+    assert.ok(new Set(notes.map(hit => hit.lane)).size >= 6)
+    for (const side of [left, right]) {
+      assert.ok(side.every(Number.isFinite))
+      assert.ok(peak(side) < 1 && peak(side) > 0.05)
+    }
+    // Where a pass meets the next one the wave is as smooth as inside it.
+    const inside = side => side.reduce((most, x, i) => Math.max(most, Math.abs(x - (side[i - 1] ?? x))), 0)
+    assert.ok(Math.abs(left[0] - left.at(-1)) <= inside(left))
+    assert.ok(Math.abs(left[0] - first.left.at(-1)) <= inside(left))
+  }
+})
+test('Cellarium moves every drum with its own LFO', () => {
+  const flat = { ...startFor(cellarium), toneDepth: 0, echoDepth: 0, bars: 0 }
+  const moving = extra => sound(cellarium, { ...flat, toneSpeed: 5, toneDepth: 80, ...extra }).left
+  const [together, apart] = [moving({ toneSpread: 0 }), moving({ toneSpread: 45 })]
+  assert.ok(together.some((x, i) => Math.abs(x - apart[i]) > 0.01))
+  // The pitch dial moves all eight, and an octave up is another sound.
+  assert.notDeepEqual(sound(cellarium, { ...flat, transpose: 12 }).left, sound(cellarium, flat).left)
+})

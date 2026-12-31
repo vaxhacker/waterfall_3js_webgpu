@@ -1,5 +1,6 @@
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { noteLimit, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 
 type Grid = { size: number; rows: number[] }
 type Bank = 'tone' | 'echo'
@@ -9,8 +10,18 @@ const indices = (count: number) => Array.from({ length: count }, (_, i) => i)
 const lanes = indices(8)
 const lines = indices(31)
 const colors = ['#72faff', '#569bff', '#b699ff', '#fb91d6', '#ffaf7a', '#ffeb77', '#95f484', '#35e5bd']
-const pulses = [4, 2, 1.5, 1, 2 / 3, 0.5]
-const steps = ['1/4', '1/8', '1/16 ·', '1/16', '1/16 T', '1/32']
+// The length of one step in sixteenths. Songs store the place in this list.
+const pulses = [4, 2, 1.5, 1, 2 / 3, 0.5, 16, 32 / 3, 8, 16 / 3, 8 / 3, 4 / 3, 1 / 3, 1 / 6]
+const steps = [
+  ...['1/4', '1/8', '1/16 ·', '1/16', '1/16 T', '1/32'],
+  ...['1/1', '1/1 T', '1/2', '1/2 T', '1/4 T', '1/8 T', '1/32 T', '1/64 T'],
+]
+// Turns of an LFO in a bar of 16 sixteenths. The first choice counts steps instead.
+const turns = [0, 1 / 16, 1 / 8, 1 / 4, 1 / 2, 1, 2, 3, 4, 6, 8, 12, 16]
+const speeds = [
+  ...['Steps', '16 bars', '8 bars', '4 bars', '2 bars', '1 bar'],
+  ...['1/2', '1/2 T', '1/4', '1/4 T', '1/8', '1/8 T', '1/16'],
+]
 const tau = 2 * Math.PI
 const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(max, x))
 function random(seed: number) {
@@ -124,13 +135,19 @@ for (const key of ['seed', 'live']) {
 }
 menu('copy', 'Copy seed', ['Manual', 'Start', 'Loop'], 2)
 menu('step', 'Step', steps, 3)
-field('length', 'Cycle', 1, 64, 16, 'steps')
-field('offset', 'Step offset', 0, 63, 0, 'steps')
-// Manual hold stores only an age (up to 63 steps plus 63 offset).
-field('heldAge', 'Held generation', 0, 126, 0)
-field('wrapX', 'Wrap X', 0, 100, 48, '%')
-field('wrapY', 'Wrap Y', 0, 100, 27, '%')
+field('length', 'Cycle', 1, 128, 16, 'steps')
+field('offset', 'Step offset', 0, 127, 0, 'steps')
+// 'run' was already the name of the on switch.
+dials.push({ ...soundRun, key: 'bars', advanced: true })
+// Manual hold stores only an age. The longest run is 16 bars of 24 sixteenths
+// in steps of 1/64 T, so 2304 steps, and the offset comes on top.
+field('heldAge', 'Held generation', 0, 2431, 0)
+menu('edge', 'Edge', ['Open', 'Joined'])
+// In percent of a voice per column or row. 800% would be a full turn.
+field('wrapX', 'Wrap X', 0, 797, 48, '%')
+field('wrapY', 'Wrap Y', 0, 797, 27, '%')
 field('rotate', 'Voice offset', 0, 7, 0)
+menu('strike', 'Hits', ['Chance', 'New cells'])
 field('sens', 'Sensitivity', 0, 100, 45, '%')
 field('boardDice', 'Drawing seed', 1, 65535, 373)
 field('soundDice', 'Kit seed', 1, 65535, 2457)
@@ -144,15 +161,19 @@ for (const key of ['tone', 'echo'] as const) {
     banks[key].map(f => f[1]),
     key === 'tone' ? 5 : 2,
   )
+  menu(key + 'Speed', label + ' rate', speeds)
   field(key + 'Rate', label + ' period', 1, 64, key === 'tone' ? 8 : 13, 'steps')
   field(key + 'Depth', label + ' depth', 0, 100, key === 'tone' ? 13 : 22, '%')
   field(key + 'Phase', label + ' phase', 0, 359, key === 'tone' ? 0 : 90, '°')
+  // From one drum to the next. 45° puts the eight evenly around the circle.
+  field(key + 'Spread', label + ' spread', 0, 180, 45, '°')
   for (const i of lanes) switcher(key + 'Mute' + i, label + ' ' + (i + 1) + ' mute')
   for (const [name, title, min, max, values, unit] of banks[key]) {
     switcher(name + 'Mod', label + ' ' + title + ' modulation', Number(name === 'fm' || name === 'filter'))
     for (const i of lanes) field(name + i, label + ' ' + (i + 1) + ' ' + title, min, max, values[i]!, unit)
   }
 }
+field('transpose', 'Pitch', -24, 24, 0, 'st', false)
 field('pitchSpan', 'Pitch motion', -200, 200, 100, '%', false)
 field('fmScale', 'FM scale', 0, 200, 100, '%', false)
 field('decayScale', 'Decay scale', 10, 200, 100, '%', false)
@@ -176,52 +197,80 @@ function kit(seed: number) {
   return patch
 }
 
-// The rim is open. Every neighbour is read from the previous generation.
-function evolve({ size, rows }: Grid): Grid {
+// Nothing lives beyond an open rim. Joined edges make the board a ring both
+// ways. A whole row is counted at once, one bit per cell, because a drawing can
+// grow for hundreds of generations. Three bits per cell hold the count of its
+// eight neighbours. A count of eight reads as zero, and both leave a cell dead.
+function evolve({ size, rows }: Grid, joined: boolean): Grid {
   const next = lines.map(() => 0)
+  const mask = 2 ** size - 1
+  const row = (y: number) => (joined ? rows[(y + size) % size]! : (rows[y] ?? 0))
+  const east = (r: number) => ((r << 1) | (joined ? r >>> (size - 1) : 0)) & mask
+  const west = (r: number) => (r >>> 1) | (joined ? (r & 1) << (size - 1) : 0)
   for (let y = 0; y < size; y++) {
-    const a = rows[y - 1] ?? 0,
-      b = rows[y]!,
-      c = rows[y + 1] ?? 0
-    for (let x = 0; x < size; x++) {
-      const bit = 1 << x
-      const sides = (bit >>> 1) | (bit << 1)
-      const before = a & sides
-      const after = c & sides
-      const count =
-        Number(!!(a & bit)) +
-        Number(!!(c & bit)) +
-        Number(!!before) +
-        Number(!!(before & (before - 1))) +
-        Number(!!after) +
-        Number(!!(after & (after - 1))) +
-        Number(!!(b & sides)) +
-        Number(!!(b & sides & ((b & sides) - 1)))
-      if (count === 3 || (count === 2 && b & bit)) next[y] = next[y]! | bit
+    const above = row(y - 1)
+    const here = rows[y]!
+    const below = row(y + 1)
+    let one = 0
+    let two = 0
+    let four = 0
+    for (const r of [
+      above,
+      below,
+      east(above),
+      east(here),
+      east(below),
+      west(above),
+      west(here),
+      west(below),
+    ]) {
+      const pair = one & r
+      one ^= r
+      four ^= two & pair
+      two ^= pair
     }
+    next[y] = two & ~four & (one | here) & mask
   }
   return { size, rows: next }
 }
 function voice(p: Patch, x: number, y: number) {
   return (Math.floor((x * p.wrapX! + y * p.wrapY!) / 100) + p.rotate!) % 8
 }
-function generation(p: Patch, index: number) {
-  return (p.copy === 2 ? index % p.length! : index) + p.offset!
+const stepsIn = (p: Patch, length: number) => Math.max(1, Math.ceil(length / pulses[p.step!]! - 1e-9))
+/** How far the drawing has grown at a step, in a pass of `count` steps. New
+ * cells make no sound in the drawing itself, so there the first generation is
+ * the first one heard. The offset is then the step that copies the drawing, and
+ * Next adds its generations by hand. */
+function generation(p: Patch, index: number, count: number) {
+  if (!p.strike) return (p.copy === 2 ? index % p.length! : index) + p.offset!
+  const round = p.copy === 2 ? p.length! : count
+  return ((((index - p.offset!) % round) + round) % round) + 1 + p.heldAge!
 }
-function advance(grid: Grid, age: number) {
-  for (let j = 0; j < age; j++) grid = evolve(grid)
-  return grid
-}
-function atStep(p: Patch, index: number) {
-  return advance(read(p, p.copy === 0 ? 'live' : 'seed'), generation(p, index))
+/** The board after any number of generations. */
+type Growth = (age: number) => Grid
+// The panel asks again on every frame, so the last few drawings are kept.
+const grown = new Map<string, Growth>()
+function growth(p: Patch, from: 'seed' | 'live' = p.copy === 0 ? 'live' : 'seed') {
+  const first = read(p, from)
+  const key = [p.edge, first.size, ...first.rows].join()
+  const boards = [first]
+  const board =
+    grown.get(key) ??
+    ((age: number) => {
+      while (boards.length <= age) boards.push(evolve(boards.at(-1)!, !!p.edge))
+      return boards[age]!
+    })
+  grown.delete(key)
+  grown.set(key, board)
+  if (grown.size > 8) grown.delete(grown.keys().next().value!)
+  return board
 }
 
-// Collapse simultaneous strikes of a drum into a single velocity. The gate
-// is deterministic for a generation, so increasing sensitivity only adds hits.
-function strikes(p: Patch, grid: Grid, age: number) {
+/** Cells per drum. Give the board of the step before to count only new ones. */
+function census(p: Patch, grid: Grid, before?: Grid) {
   const weights = lanes.map(() => 0)
   for (let y = 0; y < grid.size; y++) {
-    let row = grid.rows[y]!
+    let row = grid.rows[y]! & ~(before?.rows[y] ?? 0)
     while (row) {
       const x = 31 - Math.clz32(row & -row)
       const lane = voice(p, x, y)
@@ -229,7 +278,24 @@ function strikes(p: Patch, grid: Grid, age: number) {
       row &= row - 1
     }
   }
-  return weights.map((count, i) => {
+  return weights
+}
+/** A drum strikes when more of its cells are born than one step earlier. Still
+ * shapes stay silent and a burst of growth is heard. Full sensitivity asks for
+ * one more birth, none for eleven. The first step follows the last one, because
+ * the pass repeats. Every hit is as strong as the next. */
+function births(p: Patch, board: Growth, index: number, count: number) {
+  const at = (step: number) => board(generation(p, (step + 2 * count) % count, count))
+  const now = census(p, at(index), at(index - 1))
+  const last = census(p, at(index - 1), at(index - 2))
+  const more = (100 - p.sens!) / 10
+  return now.map((born, i) => (born > last[i]! + more ? 100 : 0))
+}
+
+// Collapse simultaneous strikes of a drum into a single velocity. The gate
+// is deterministic for a generation, so increasing sensitivity only adds hits.
+function strikes(p: Patch, grid: Grid, age: number) {
+  return census(p, grid).map((count, i) => {
     if (!count) return 0
     const dice = random(((age + 7) * (19777 + i * 13121 + age * 637)) ^ ((i + 5) * 29357))
     const accent = age % 4 === 0 ? 1 : age % 2 === 0 ? 0.75 : 0.52
@@ -247,23 +313,35 @@ function process(p: Patch, score: Score) {
   const notes: Hit[] = []
   if (!p.run || p.mute) return { notes }
   const step = pulses[p.step!]!
-  const start = atStep(p, 0)
-  let grid = start
-  for (let index = 0; index * step < score.length && index < 64; index++) {
-    if (index) grid = p.copy === 2 && index % p.length! === 0 ? start : evolve(grid)
+  const count = stepsIn(p, score.length)
+  const board = growth(p)
+  for (let index = 0; index < count; index++) {
     const at = index * step
-    const hits = strikes(p, grid, generation(p, index))
+    const age = generation(p, index, count)
+    const hits = p.strike ? births(p, board, index, count) : strikes(p, board(age), age)
     for (const i of lanes) {
       const velocity = hits[i]!
       if (!velocity || (p['toneMute' + i] && p['echoMute' + i])) continue
       notes.push({ at, note: 36 + i, lane: i, velocity, length: Math.min(score.length - at, step * 0.62) })
     }
   }
-  return { notes }
+  // Steps of 1/64 T on a full board can pass the room of a bar. Drop the softest.
+  const most = noteLimit(score)
+  if (notes.length <= most) return { notes }
+  const kept = new Set([...notes].sort((a, b) => b.velocity - a.velocity).slice(0, most))
+  return { notes: notes.filter(hit => kept.has(hit)) }
 }
 
-function wave(p: Patch, key: Bank, step: number) {
-  return (Math.sin(tau * (step / p[key + 'Rate']! + p[key + 'Phase']! / 360)) * p[key + 'Depth']!) / 100
+/** The LFO of one drum at a step, from -1 to 1 times its depth. At a rate in
+ * bars it is a triangle, and the spread moves each drum on from the one before. */
+function wave(p: Patch, key: Bank, step: number, i: number) {
+  const speed = turns[p[key + 'Speed']!]!
+  if (!speed)
+    return (Math.sin(tau * (step / p[key + 'Rate']! + p[key + 'Phase']! / 360)) * p[key + 'Depth']!) / 100
+  const bars = (step * pulses[p.step!]!) / 16
+  // The first drum already stands eight spreads on, as in the original.
+  const turn = speed * bars + (p[key + 'Phase']! + (8 + i) * p[key + 'Spread']!) / 360 + 0.25
+  return ((1 - 4 * Math.abs(turn - Math.floor(turn) - 0.5)) * p[key + 'Depth']!) / 100
 }
 function setting(p: Patch, i: number, field: Field, motion: number) {
   const [name, , min, max] = field
@@ -276,11 +354,11 @@ function setting(p: Patch, i: number, field: Field, motion: number) {
 // The bend and modulator fall away faster than the carrier. A short, high
 // passed noise burst at the head of the strike gives the ring a harder edge.
 function excite(p: Patch, f: AudioFrame, i: number, hit: Hit, dry: Float32Array) {
-  const motion = wave(p, 'tone', hit.at / pulses[p.step!]!)
+  const motion = wave(p, 'tone', hit.at / pulses[p.step!]!, i)
   const value = (n: number) => setting(p, i, banks.tone[n]!, motion)
   const rate = f.rate
   const duration = (0.001 * value(4) * p.decayScale!) / 100
-  const pitch = value(0) + hit.note - (36 + i) + (hit.bend ?? 0)
+  const pitch = value(0) + hit.note - (36 + i) + (hit.bend ?? 0) + p.transpose!
   const frequency = f.root * 2 ** ((pitch - 69) / 12)
   const gain = (value(5) * hit.velocity) / 12700
   const start = Math.round((hit.at * rate * 15) / f.tempo)
@@ -333,7 +411,7 @@ function send(p: Patch, f: AudioFrame, i: number, dry: Float32Array, wet: Float3
   const step = tick * pulses[p.step!]!
   const line = new Float32Array(Math.ceil(tick * 8 + f.rate * 0.12) + 5)
   const params = (sample: number) => {
-    const motion = wave(p, 'echo', sample / step)
+    const motion = wave(p, 'echo', sample / step, i)
     const value = (n: number) => setting(p, i, banks.echo[n]!, motion)
     const size = (value(1) * f.rate) / 1000
     const speed = (1 - 2 ** (value(0) / 12)) / size
@@ -406,7 +484,7 @@ function render(p: Patch, f: AudioFrame) {
   }
   const fade = Math.max(1, Math.round(f.rate * 0.0025))
   for (let n = 0; n < left.length; n++) {
-    const level = p.level! * 0.01 * Math.min(1, (left.length - 1 - n) / fade)
+    const level = p.level! * 0.01 * (f.open ? 1 : Math.min(1, (left.length - 1 - n) / fade))
     left[n] = level * Math.tanh(left[n]! * 0.63)
     right[n] = level * Math.tanh(right[n]! * 0.63)
   }
@@ -623,7 +701,9 @@ function bank(state: Face, key: Bank, hits: number[]) {
       return html`<button type="button" aria-label=${label} title=${label} aria-pressed=${!!p[name]}
         style=${'--hue:' + colors[i]} @click=${() => change({ [name]: 1 - p[name]! })}><i ?data-lit=${!!hits[i] && !p[name]}></i>${i + 1}</button>`
     })}</div>
-    <div class="cm-trio">${fader(state, key + 'Rate', 'Steps')}${fader(state, key + 'Depth', 'Depth')}${fader(state, key + 'Phase', 'Phase')}</div>
+    <div class="cm-lfo">${choose(state, key + 'Speed', 'Rate')}
+      ${p[key + 'Speed'] ? fader(state, key + 'Spread', 'Spread') : fader(state, key + 'Rate', 'Steps')}
+      ${fader(state, key + 'Depth', 'Depth')}${fader(state, key + 'Phase', 'Phase')}</div>
   </div>`
 }
 
@@ -631,17 +711,22 @@ function face(state: Face) {
   const { patch: p, html, change } = state
   const editor = read(p, 'seed')
   const pulse = pulses[p.step!]!
+  const count = stepsIn(p, state.length)
+  const board = growth(p)
   const current = (tick: number) => {
-    if (tick < 0 || !p.run) {
+    const playing = tick >= 0 && !!p.run
+    if (!playing) {
       const age = p.run ? 0 : (p.heldAge ?? 0)
-      return { grid: advance(read(p, 'live'), age), age, index: 0 }
+      return { grid: growth(p, 'live')(age), age, index: 0, playing }
     }
-    const index = clamp(Math.floor(tick / pulse), 0, 63)
-    return { grid: atStep(p, index), age: generation(p, index), index }
+    const index = clamp(Math.floor(tick / pulse + 1e-9), 0, count - 1)
+    const age = generation(p, index, count)
+    return { grid: board(age), age, index, playing }
   }
   const snap = () => current(state.now?.() ?? state.tick)
-  const { grid, age, index } = snap()
-  const hits = p.run && !p.mute ? strikes(p, grid, age) : lanes.map(() => 0)
+  const { grid, age, index, playing } = snap()
+  const silent = !p.run || p.mute || (p.strike && !playing)
+  const hits = silent ? lanes.map(() => 0) : p.strike ? births(p, board, index, count) : strikes(p, grid, age)
   const throwSeed = () => {
     const seed = ((p.boardDice! + 1016) % 65535) + 1
     const rng = random(seed)
@@ -660,13 +745,19 @@ function face(state: Face) {
     // Manual playback always starts from live. Baking the visible grid into
     // that origin would apply the transport time and offset twice on rearm.
     if (p.copy === 0) {
-      const origin = step ? store(evolve(read(p, 'live')), 'live') : {}
+      const origin = step ? store(growth(p, 'live')(1), 'live') : {}
       change({ ...origin, heldAge: age, run: 0 })
     } else {
-      change({ ...store(step ? evolve(grid) : grid, 'live'), heldAge: 0, run: 0 })
+      change({ ...store(step ? evolve(grid, !!p.edge) : grid, 'live'), heldAge: 0, run: 0 })
     }
   }
-  const next = () => park(true)
+  // While the song plays, every step from here on is one generation further.
+  const next = () => {
+    if (!snap().playing) park(true)
+    else if (p.copy === 0) change(store(growth(p, 'live')(1), 'live'))
+    else if (p.strike) change({ heldAge: Math.min(2431, p.heldAge! + 1) })
+    else change({ offset: Math.min(127, p.offset! + 1) })
+  }
   const play = () => {
     if (p.run) park(false)
     else change({ ...(p.copy === 0 ? {} : store(editor, 'live')), heldAge: 0, run: 1 })
@@ -731,7 +822,7 @@ function face(state: Face) {
   .cellarium .cm-trim span{display:flex;gap:2px;justify-content:space-between;align-items:center}
   .cellarium .cm-trim output{font:700 12px/1.2 monospace;color:var(--ion)}
   .cellarium .cm-trim input{width:100%;margin:0;height:23px;cursor:ew-resize;accent-color:#82ebff}
-  .cellarium .cm-map{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(64px,.92fr) minmax(61px,.9fr);gap:var(--gap);align-items:center}
+  .cellarium .cm-map{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) minmax(64px,.92fr) minmax(61px,.9fr);gap:var(--gap);align-items:center}
   .cellarium .cm-banks{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
   .cellarium .cm-bank{display:grid;gap:6px}
   .cellarium .cm-bank .cm-caption button{padding-inline:9px}
@@ -754,11 +845,10 @@ function face(state: Face) {
   .cellarium .cm-mutes i[data-lit]{background:var(--hue);box-shadow:0 0 6px var(--hue)}
   .cellarium .cm-mutes button[aria-pressed=true],.cellarium .cm-map button[aria-pressed=true]{
     background:linear-gradient(#ffbf9d,#ef6a65 60%,#ff9483);border-color:#671919;color:#3f0616;box-shadow:inset 0 1px #fff6,0 0 5px #ff6d5866}
-  .cellarium .cm-trio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .cellarium .cm-lfo{display:grid;align-items:center;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
   @container (width < 805px){
     .cellarium .cm-tabs{grid-template-columns:repeat(3,1fr)}
     .cellarium .cm-map{grid-template-columns:repeat(4,1fr)}
-    .cellarium .cm-map .cm-trim:first-child{grid-column:span 2}
   }
   @container (width < 622px){
     .cellarium .cm-top{grid-template-columns:1fr 1fr}
@@ -773,8 +863,8 @@ function face(state: Face) {
     .cellarium .cm-river{grid-column:1/-1;grid-row:auto}
     .cellarium .cm-map{grid-template-columns:1fr 1fr}
     .cellarium .cm-tabs{grid-template-columns:repeat(3,1fr)}
-    .cellarium .cm-trio{gap:5px}
-    .cellarium .cm-trio span{display:grid;justify-content:center;text-align:center}
+    .cellarium .cm-lfo{gap:5px}
+    .cellarium .cm-lfo span{display:grid;justify-content:center;text-align:center}
     .cellarium .cm-mutes button{min-height:36px}
   }
   </style>
@@ -796,6 +886,7 @@ function face(state: Face) {
         </div>
         ${choose(state, 'copy', 'Copy')}${choose(state, 'step', 'Step')}
         ${fader(state, 'length', 'Cycle')}${fader(state, 'offset', 'Offset')}
+        ${choose(state, 'bars', 'Repeats')}${choose(state, 'edge', 'Edge')}
         <button type="button" @click=${copy}>Load</button>
         <button type="button" @click=${capture}>Capture</button>
       </div>
@@ -809,7 +900,7 @@ function face(state: Face) {
     </div>
     <div class="cm-map">
       ${fader(state, 'seedSize', 'Grid')}${fader(state, 'wrapX', 'Wrap X')}${fader(state, 'wrapY', 'Wrap Y')}
-      ${fader(state, 'rotate', 'Voice shift')}${fader(state, 'sens', 'Sensitivity')}
+      ${fader(state, 'rotate', 'Voice shift')}${choose(state, 'strike', 'Hits')}${fader(state, 'sens', 'Sensitivity')}
       <button type="button" @click=${() => change(kit(((p.soundDice! + 721) % 65535) + 1))}>New kit</button>
       <button type="button" aria-pressed=${!!p.mute} @click=${() => change({ mute: 1 - p.mute! })}>Mute</button>
     </div>
@@ -817,6 +908,19 @@ function face(state: Face) {
   </section>`
 }
 
+/** What the programs share: births make the hits on a board without a rim, the
+ * colours turn four voices per cell, and the drawing grows on over two bars. */
+const alive: Patch = {
+  strike: 1,
+  sens: 100,
+  edge: 1,
+  wrapX: 397,
+  wrapY: 422,
+  length: 32,
+  bars: 2,
+  toneSpeed: 5,
+  echoSpeed: 4,
+}
 export const device: Device = {
   id: 'cellarium',
   title: 'Cellarium',
@@ -826,17 +930,19 @@ export const device: Device = {
   surface: '#15263d',
   dials,
   presets: [
-    { name: 'Ice current', patch: {} },
+    { name: 'Ice current', patch: { ...alive, level: 96 } },
     {
       name: 'Tin switches',
       patch: {
         ...initial(designs[1]!),
         ...kit(2861),
-        length: 8,
+        ...alive,
+        length: 24,
         step: 5,
-        sens: 47,
-        wrapX: 35,
-        wrapY: 59,
+        sens: 90,
+        wrapX: 335,
+        wrapY: 559,
+        level: 90,
         rotate: 2,
         drive: 52,
         mix: 14,
@@ -852,11 +958,9 @@ export const device: Device = {
       patch: {
         ...initial(designs[2]!),
         ...kit(9328),
+        ...alive,
         step: 2,
-        sens: 43,
         copy: 1,
-        wrapX: 18,
-        wrapY: 72,
         mix: 57,
         decayScale: 158,
         feedback: 83,
@@ -875,10 +979,11 @@ export const device: Device = {
       patch: {
         ...initial(designs[3]!),
         ...kit(8767),
+        ...alive,
         length: 12,
-        sens: 36,
-        wrapX: 17,
-        wrapY: 46,
+        sens: 90,
+        wrapX: 217,
+        wrapY: 346,
         drive: 64,
         mix: 32,
         cutoff: -19,
@@ -893,6 +998,9 @@ export const device: Device = {
       },
     },
   ],
+  start: { ...alive, level: 96 },
+  cycle: p => soundBars({ run: p.bars! }),
+  carries: p => (p.bars ? 0.05 : 0),
   process,
   render,
   face,
