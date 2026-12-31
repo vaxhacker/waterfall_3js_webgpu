@@ -300,6 +300,9 @@ export const face: Draw = state => {
         ${toggle(state, 'reverse', 'Reverse reader')}
         ${toggle(state, 'upstream', 'Reverse waves')}
         ${toggle(state, 'linked', 'Lock span', 'Lock span between buoys')}
+        ${select(state, 'leftWave', 'Left waveform', shapes)}
+        ${select(state, 'rightWave', 'Right waveform', ['Follow left', ...shapes])}
+        <span>Shape L · R</span>
       </div>
       <div style="display:flex;align-items:center;gap:5px;margin-top:7px">
         <span style=${caption}>Waves</span>

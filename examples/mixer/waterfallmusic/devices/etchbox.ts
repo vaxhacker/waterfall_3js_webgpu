@@ -135,7 +135,7 @@ function schedule(p: Patch, s: Score) {
   const clock: ClockEdge[] = p.clock
     ? s.notes
         .slice(0, 512)
-        .sort((a, b) => a.at - b.at)
+        .sort((a, b) => a.at - b.at || b.length - a.length)
         .filter((h, i, all) => h.at < s.length && (!i || h.at !== all[i - 1]!.at))
     : Array.from({ length: Math.min(512, Math.ceil(s.length)) }, (_, at) => ({ at, length: 0.01 / unit }))
   const pulses: Pulse[] = []

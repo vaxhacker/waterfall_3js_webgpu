@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import './music-devices/riffle.mjs'
 import { db, defaults, hit, modules, peakHz, render, rms, step, tone } from './music-dsp.mjs'
 
 const { bank, tape } = await modules({ bank: 'devices/bank', tape: 'devices/tape' })
@@ -94,4 +95,25 @@ test('Strata Forge pad map wraps the eight banks onto the sixteen rack pads', t 
   t.diagnostic(`Pads 1 and 17 RMS ${rms(first)} ${rms(next)}`)
   assert.ok(rms(first) > 0)
   assert.deepEqual(next, first)
+})
+
+test('Overtone Mill builds independent sine partials without a source and keeps pad mode as the default', () => {
+  const d = device('overtonemill')
+  const levels = Object.fromEntries(Array.from({length:24},(_,i)=>['b'+i,0]))
+  const patch = {...levels,engine:1,b2:100,motion:0,width:0,phase:0}
+  const options = {notes:[hit(45,4)],sources:[]}
+  assert.equal(defaults(d).engine,0)
+  const dry = render(d, {...patch, engine:0}, options)
+  assert.equal(rms(dry.left),0)
+  const one = render(d,patch,options)
+  assert.ok(rms(one.left) > .0001)
+  assert.equal(peakHz(one.left,310,350,512,22400),330)
+  assert.deepEqual(one.left,one.right)
+  assert.deepEqual(render(d,patch,{...options,sources}).left,one.left)
+  const moved = render(d,patch,{notes:[{...hit(45,4),curves:{bend:[0,12,12]}}]})
+  assert.equal(peakHz(moved.left,650,670,13200,22000),660)
+  const upper = render(d,{...patch,b2:0,tail:95},options)
+  assert.ok(rms(upper.left)>0 && upper.left.every(Number.isFinite))
+  const quiet = render(d,{...patch,b2:0},options)
+  assert.equal(rms(quiet.left),0)
 })

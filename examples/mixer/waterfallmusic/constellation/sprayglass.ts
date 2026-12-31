@@ -101,7 +101,10 @@ export function sprayTools() {
     const b = x < 1 ? p.rise! : x < 2 ? p.body! : x < 3 ? p.fall! : 0
     return (a + (b - a) * u * u * (3 - 2 * u)) / 100
   }
-  return { wave, motion, settings, windowAt }
+  function wait(delay: number, size: number, ms: number) {
+    return Math.max(delay * ms, (size * ms) / 2 + 2)
+  }
+  return { wave, motion, settings, windowAt, wait }
 }
 
 type Grain = {
@@ -164,7 +167,7 @@ export function sprayKernel(
     const span = size * ms
     const speed = (p.reverse ? -1 : 1) * 2 ** (pitch / 12)
     const half = Math.max(1, Math.round(span / (2 * Math.abs(speed))))
-    const wait = Math.max(delay * ms, span / 2 + 2)
+    const wait = tools.wait(delay, size, ms)
     for (let i = 0; i < (generation ? 1 : 3) && grains.length < 48; i++) {
       grains.push({
         center: count + Math.round(i * span * 0.14),

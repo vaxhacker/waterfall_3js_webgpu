@@ -110,7 +110,7 @@ function cooker({ patch: p, change, tick }: Face, windowMs: number) {
     </svg>
     <span style="${cap};display:block;background:linear-gradient(${hold ? '#b7fbff,#65cbd9' : '#fff3c3,#ffc46e'});
       font:bold 13px/1.25 system-ui;color:#422920;padding:7px 9px;min-width:90%">${action} · ${windowMs} ms</span>`,
-    () => change({ freeze: hold ? 0 : 1 }),
+    () => change({ freeze: hold ? 0 : 2 }),
   )
 }
 
@@ -243,6 +243,14 @@ export const face: Draw = state => {
     <div style="flex:1.9 1 228px;min-width:0;background:linear-gradient(165deg,#fff1be,#d69863);
       padding:9px 10px 13px;border-radius:13px;box-shadow:inset 0 2px #fff9,0 4px #593a2e,0 6px 6px #0005;
       color:${ink};font:bold 12px/1.3 system-ui">
+      ${
+        p.frozen
+          ? html`<button type="button" aria-pressed=${p.firstSound}
+        style="${cap};background:#fff4d6;color:${ink};font:inherit;padding:6px;margin-bottom:8px"
+        @click=${() => state.change({ freeze: p.firstSound ? 1 : 2 })}>
+        On reload · 18 ms from ${p.firstSound ? 'first sound' : 'song start'}</button>`
+          : null
+      }
       ${
         mess
           ? html`<div style="display:flex;flex-wrap:wrap;gap:3px;justify-content:space-between;margin:0 0 6px">

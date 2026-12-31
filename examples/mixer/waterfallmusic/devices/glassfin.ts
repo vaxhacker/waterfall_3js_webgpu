@@ -95,8 +95,10 @@ function strand(
   seed: number,
   table: ReturnType<typeof bank>,
   ring: number,
+  minimumHz: number,
+  factor: number,
 ) {
-  const count = Math.ceil(rate / Math.min(hz, startHz)) + 4
+  const count = Math.ceil(rate / Math.min(minimumHz, startHz)) + 4
   const line = new Float32Array(count)
   let state = seed || 1
   let mean = 0
@@ -114,7 +116,6 @@ function strand(
     previous = 0,
     phase = 0
   const loss = Math.exp(-1 / (ring * hz))
-  const slope = glide ? (hz - startHz) / glide : 0
   let string = 0,
     body = 0
   return {
@@ -124,8 +125,9 @@ function strand(
     get body() {
       return body
     },
-    step(age: number, wave: number, fm: number) {
-      const f = age < glide ? startHz + age * slope : hz
+    step(age: number, wave: number, fm: number, pitchHz: number) {
+      const target = limit(pitchHz * factor, 4, rate * 0.43)
+      const f = age < glide ? startHz + age * ((target - startHz) / glide) : target
       // Subtract the loop filter's group delay before fractional interpolation.
       let read = head - rate / f + 0.32
       if (read < 0) read += count
@@ -169,7 +171,14 @@ interface Strike {
   hit: Hit
   from: number
 }
-const pitch = (n: Hit) => n.note + limit(n.bend ?? 0, -24, 24)
+const bend = (n: Hit, v = n.bend ?? 0) => limit(Number.isFinite(v) ? v : 0, -24, 24)
+function pitch(n: Hit, phase = 0) {
+  const curve = n.curves?.bend
+  if (!curve?.length) return n.note + bend(n)
+  const at = limit(phase) * (curve.length - 1)
+  const lo = Math.floor(at)
+  return n.note + mix(bend(n, curve[lo]), bend(n, curve[Math.ceil(at)]), at - lo)
+}
 function schedule(frame: AudioFrame, p: Patch) {
   const scale = (frame.rate * 15) / frame.tempo
   const tail = Math.round((p.release! * frame.rate) / 1000)
@@ -205,13 +214,23 @@ function schedule(frame: AudioFrame, p: Patch) {
         last.end = at
         last.stop = at + Math.round(0.003 * frame.rate)
       }
-      played.push({ ...best, at, stop: best.end + tail, from: linked ? pitch(last.hit) : pitch(best.hit) })
+      played.push({
+        ...best,
+        at,
+        stop: best.end + tail,
+        from: linked
+          ? pitch(last.hit, (at / scale - last.hit.at) / last.hit.length)
+          : pitch(best.hit, (at / scale - best.hit.at) / best.hit.length),
+      })
     }
   } else {
     const voices: Strike[] = []
     for (const n of notes) {
       const last = played.at(-1)
-      const from = last && last.at < n.at && last.end > n.at ? pitch(last.hit) : pitch(n.hit)
+      const from =
+        last && last.at < n.at && last.end > n.at
+          ? pitch(last.hit, (n.hit.at - last.hit.at) / last.hit.length)
+          : pitch(n.hit)
       const next = { ...n, stop: n.end + tail, from }
       if (voices.length === 6) {
         voices.sort((a, b) => a.stop - b.stop || a.at - b.at)
@@ -244,13 +263,24 @@ function play(p: Patch, f: AudioFrame, events: Strike[]) {
     const stop = Math.min(e.stop, left.length)
     if (stop <= e.at || e.end <= e.at) continue
     const hit = e.hit
-    const hz = root * 2 ** ((pitch(hit) - 69) / 12)
+    // Size both delay lines for the lowest bend and band-limit for the highest.
+    // A key returning after a higher key releases resumes its original gesture.
+    const moving = (hit.curves?.bend?.length ?? 0) > 1
+    const hz = root * 2 ** ((pitch(hit, (e.at * tick - hit.at) / hit.length) - 69) / 12)
+    let minHz = hz,
+      maxHz = hz
+    if (moving)
+      for (const point of hit.curves!.bend!) {
+        const value = root * 2 ** ((hit.note + bend(hit, point) - 69) / 12)
+        minHz = Math.min(minHz, value)
+        maxHz = Math.max(maxHz, value)
+      }
     const from = root * 2 ** ((e.from - 69) / 12)
     const seed = Math.imul(p.seed! + hit.note * 131 + Math.floor(hit.at * 4096), 0x9e3779b1)
     const make = (factor: number, index: number) => {
       const to = limit(hz * factor, 4, rate * 0.43)
       const start = p.glide ? limit(from * factor, 4, rate * 0.43) : to
-      const limitHz = Math.max(to, start)
+      const limitHz = Math.max(limit(maxHz * factor, 4, rate * 0.43), start)
       const harmonics = limit(Math.floor((rate * 0.45) / limitHz), 1, 12)
       const key = 13 * ((Math.round(p.material!) + index) % 3) + harmonics
       const table = tables.get(key) ?? bank(Math.floor(key / 13), harmonics)
@@ -263,6 +293,8 @@ function play(p: Patch, f: AudioFrame, events: Strike[]) {
         seed ^ (index * 0x7fa37c53),
         table,
         ring,
+        limit(minHz * factor, 4, rate * 0.43),
+        factor,
       )
     }
     const a = make(1, 0),
@@ -271,7 +303,8 @@ function play(p: Patch, f: AudioFrame, events: Strike[]) {
     const cut = limit(hz * (1.4 + 28 * (0.01 * p.light!) ** 2), 110, rate * 0.42)
     const lowA = filter(rate, cut, 0.01 * p.peak!),
       lowB = filter(rate, cut, 0.01 * p.peak!)
-    const fm = 0.00092 * p.couple! * limit(((0.44 * rate) / Math.max(hz, from) / Math.max(1, ratio) - 1) / 5)
+    const fm =
+      0.00092 * p.couple! * limit(((0.44 * rate) / Math.max(maxHz, from) / Math.max(1, ratio) - 1) / 5)
     const follow = 1 - Math.exp(-1 / (0.009 * rate))
     const fade = 1 / Math.max(1, e.stop - e.end)
     const pick = 0.01 * p.strike!,
@@ -284,8 +317,9 @@ function play(p: Patch, f: AudioFrame, events: Strike[]) {
       const age = i - e.at
       if ((age & 31) === 0) delta = (scan(p, (i + 32) * tick) - wave) / 32
       const old = a.body
-      a.step(age, wave, b.body * fm)
-      b.step(age, 1 - wave, -old * fm)
+      const pitchHz = moving ? root * 2 ** ((pitch(hit, (i * tick - hit.at) / hit.length) - 69) / 12) : hz
+      a.step(age, wave, b.body * fm, pitchHz)
+      b.step(age, 1 - wave, -old * fm, pitchHz)
       wave += delta
       power += follow * (0.5 * (a.string * a.string + b.string * b.string) - power)
       crest = Math.max(crest, power)

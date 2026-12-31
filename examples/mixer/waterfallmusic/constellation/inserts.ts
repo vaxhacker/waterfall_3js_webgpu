@@ -293,10 +293,14 @@ function mount(
       if (closed) return
       envelope.gain.cancelScheduledValues(ctx.currentTime)
       unit.cancelPulses?.(ctx.currentTime)
+      unit.transportStopped?.()
     },
   }
   clock.listeners.add(listener)
 
+  function replayPulses() {
+    for (const beat of clock.beats) if (ends(beat) > ctx.currentTime) listener.pulse(beat)
+  }
   function update(enabled: boolean) {
     open = enabled
     const slot = read()
@@ -306,10 +310,13 @@ function mount(
         const { root, tempo } = monitor()
         tune(slot, slot.patch, root, tempo)
       } else if (!feeding && clock.tempo) {
-        // A strip that was silent can still have some of these steps.
-        listener.stop()
+        // A resumed recording can keep a pinned page. A real stop clears it.
+        if (!unit.inputResumed) listener.stop()
         listener.update()
-        for (const beat of clock.beats) if (ends(beat) > ctx.currentTime) listener.pulse(beat)
+      }
+      if (!feeding) {
+        if (audible && amount >= 0) unit.inputResumed?.()
+        if (clock.tempo) replayPulses()
       }
     }
     blend()
@@ -348,6 +355,10 @@ function mount(
     route(pass) {
       if (pass === audible) return
       audible = pass
+      if (pass && feeding && unit.inputResumed) {
+        unit.inputResumed()
+        if (clock.tempo) replayPulses()
+      }
       set(dry.gain, audible ? 1 - amount : 0)
     },
     silence() {

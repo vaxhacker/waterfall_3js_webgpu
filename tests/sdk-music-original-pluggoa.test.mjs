@@ -832,3 +832,25 @@ test('Falls keeps the ten-voice zero-span pitch inside the sample-rate taper', (
     assert.ok(samples.some(x => Math.abs(x) > 0.005))
   }
 })
+
+test('Ding Dong Dam remembers the wheel of each ringing bell when Spread moves', () => {
+  const p = { ...fresh('floodbell').patch, harmonic: 2, wheel: 0, depth: 100, spread: 0, decay: 4000 }
+  const { unit, ctx, oscillators } = strike(p, false)
+  for (const wheel of [127, 0])
+    unit.trigger(p, { time: 0, root: 110, step: 0, seconds: .125,
+      gesture: { cc: { 1: wheel }, controls: [{ at: 1, cc: 1, value: 127 - wheel }] } }, 45, 100)
+  const check = (time, spread, wheels) => {
+    ctx.currentTime = time
+    const patch = { ...p, spread }
+    unit.update(patch, 110, 120)
+    for (const [i, wheel] of wheels.entries()) {
+      const tuned = floodbell.bellControls(patch, { 1: wheel })
+      const voice = floodbell.bellVoices(tuned, 110, rate)[1]
+      const moves = oscillators[8 * i + 3].frequency.events
+      assert.deepEqual(moves.findLast(e => e[2] <= time), ['target', voice.modulator, time])
+    }
+  }
+  check(.5, 1, [127, 0])
+  check(1.5, 2, [0, 127])
+  unit.close()
+})

@@ -3,7 +3,6 @@
 // CHECKS=recordings runs only the parts with that word in their name.
 import assert from 'node:assert/strict'
 import { picked, pickOption } from './music-dropdown.mjs'
-import { execFileSync } from 'node:child_process'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -162,7 +161,7 @@ try {
     await file.saveAs(path)
     return { name: file.suggestedFilename(), path, data: await readFile(path) }
   }
-  const mixed = panel.getByLabel('Include returns and main effects')
+  const count = panel.getByRole('spinbutton', { name: 'Bars' })
   const cancel = panel.getByRole('button', { name: 'Cancel', exact: true })
   let downloads = 0
 
@@ -319,7 +318,7 @@ try {
     assert.ok(Math.abs(middle.Wf33.file[1] - middle.Bells.file[1]) < 2, 'strips start together')
   })
 
-  await check('the nineteen real bypass paths null against a shifted stereo impulse', async () => {
+  await check('the twenty real bypass paths null against a shifted stereo impulse', async () => {
     const measured = await page.evaluate(async () => {
       const { rate } = test
       const effects = Object.values(kit.devices).filter(d => d.kind === 'effect')
@@ -368,7 +367,7 @@ try {
       }
       return rows
     })
-    assert.equal(measured.length, 19)
+    assert.equal(measured.length, 20)
     for (const row of measured) assert.ok(row.peak < 1e-5, JSON.stringify(row))
   })
 
@@ -555,11 +554,11 @@ try {
     // Everything is copied before the first wait, including sounds loaded on pads.
     const edits = await page.evaluate(async () => {
       const { song, strips, apart, peak, seeded } = test
-      const p = strips(song()), choices = { track: 'main', bits: 32, normalize: false, loop: false, mixed: false }
+      const p = strips(song(120, 24)), choices = { bits: 32, normalize: false, loop: false }
       const pcm = async result => new Float32Array(await result.blob.slice(58).arrayBuffer())
-      const before = await pcm(await seeded(() => kit.exportAudio(p, choices, { seconds: 3 })))
+      const before = await pcm(await seeded(() => kit.exportAudio(p, choices, 1)))
       let steps = 0
-      const pending = seeded(() => kit.exportAudio(p, choices, { seconds: 3 }, { progress: () => {
+      const pending = seeded(() => kit.exportAudio(p, choices, 1, { progress: () => {
         if (steps++) return
         p.sequence.clock(90)
         p.sequence.setStep(1, 1, { note: 70 })
@@ -569,12 +568,13 @@ try {
       } }))
       p.sequence.setStep(1, 5, { note: 40 })
       const after = await pcm(await pending)
-      const changed = await pcm(await kit.exportAudio(p, choices, { seconds: 3 }))
+      const changed = await pcm(await kit.exportAudio(p, choices, 1))
       // A cancelled render rejects before it is done.
       const abort = new AbortController()
       let last = 0
       const began = performance.now()
-      const reason = await kit.exportAudio(p, { ...choices, track: 'all' }, { seconds: 600 }, {
+      p.sequence.setStep(1, 1, { bar: 8 })
+      const reason = await kit.exportAudio(p, choices, 8, {
         signal: abort.signal, progress: done => { last = done; if (done > 0.002) abort.abort() },
       }).then(() => 'finished', error => error.name)
       return { peak: peak(before), same: apart(before, after), changed: apart(before, changed), steps, reason, last, waited: performance.now() - began }
@@ -585,7 +585,7 @@ try {
     assert.ok(edits.reason === 'AbortError' && edits.last < 0.5)
   })
 
-  await check('Enter in the window saves the whole song', async () => {
+  await check('Enter saves the default bar count', async () => {
     // The window itself, from the bottom bar.
     await page.evaluate(() => {
       const { project: p } = window.waterfallMusic
@@ -605,11 +605,12 @@ try {
       p.renameAudio(1, 'Bass / low')
       p.renameAudio(3, 'Empty')
     })
+    await page.evaluate(() => localStorage.setItem('waterfallmusic.export.v1', JSON.stringify({ track: 'all', mixed: true })))
     await toolbar.focus()
     await page.keyboard.press('Enter')
     await panel.waitFor()
     // The shared key puts the label on the focused button and the text in its slot.
-    await start.and(page.locator(':focus')).waitFor()
+    await count.and(page.locator(':focus')).waitFor()
     if (shots) await page.screenshot({ path: join(shots, '1440-export.png') })
     const main = await saved(() => page.keyboard.press('Enter'))
     assert.equal(main.name, 'waterfallmusic.wav')
@@ -620,40 +621,41 @@ try {
     const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', main.data))]
     assert.deepEqual(digest, encoded, 'Enter saves the same file as before')
     await status.getByText('Exported waterfallmusic.wav.').waitFor()
-    assert.ok(await focused(start), 'the keyboard returns to Export')
+    assert.ok(await focused(count), 'the keyboard returns to Bars')
   })
 
-  await check('all tracks in one archive', async () => {
-    assert.equal(await mixed.count(), 0)
-    await pickOption(field('Track'), 'All individual tracks')
-    assert.ok(await mixed.isEnabled())
-    assert.equal(await mixed.isChecked(), false)
-    await panel.getByLabel('Length in bars').fill('2')
-    await panel.getByLabel('Length in bars').press('Tab')
+  await check('the entered bar count overrides stale strip and range selections', async () => {
+    assert.equal(await field('Track').count(), 0)
+    if (!(await panel.locator('details').evaluate(el => el.open))) await panel.locator('summary').click()
+    assert.equal(await picked(field('File')), 'WAV')
+    assert.equal(await panel.getByLabel('Start bar').count(), 0)
+    for (const bad of ['', '0', '1.5', '301']) {
+      await count.fill(bad)
+      assert.ok(await start.isDisabled())
+    }
+    await count.fill('2')
     await pickOption(field('Bit depth'), '24 bit')
     await panel.getByLabel('Normalize').check()
     assert.match(await panel.getByLabel('Length in seconds').innerText(), /4\.00 s/)
-    const zip = await saved(() => start.click())
-    assert.equal(zip.name, 'waterfallmusic-tracks.zip')
-    assert.match(execFileSync('unzip', ['-t', zip.path], { encoding: 'utf8' }), /No errors detected/)
-    const names = execFileSync('unzip', ['-Z1', zip.path], { encoding: 'utf8' }).trim().split('\n')
-    assert.deepEqual(names, ['Audio 01 - Bass _ low.wav', 'Audio 02.wav'])
-    for (const name of names) {
-      const file = execFileSync('unzip', ['-p', zip.path, name], { maxBuffer: 2 ** 26 })
-      assert.deepEqual([file.readUInt16LE(20), file.readUInt16LE(34), file.length], [1, 24, 44 + 4 * 48000 * 6])
-      let top = 0
-      for (let i = 44; i < file.length; i += 3) top = Math.max(top, Math.abs(file.readIntLE(i, 3)))
-      assert.ok(top >= 8388607, name + ' is normalized')
-    }
-    await status.getByText('Silent: Audio 03 · Empty.').waitFor()
-    if (shots) await page.screenshot({ path: join(shots, '1440-tracks.png') })
+    const { name, data } = await saved(() => start.click())
+    assert.equal(name, 'waterfallmusic.wav')
+    assert.deepEqual([data.readUInt16LE(20), data.readUInt16LE(34), data.length], [1, 24, 44 + 4 * 48000 * 6])
+    let top = 0
+    for (let i = 44; i < data.length; i += 3) top = Math.max(top, Math.abs(data.readIntLE(i, 3)))
+    assert.ok(top >= 8388607, 'the mix is normalized')
+    const format = await page.evaluate(() => JSON.parse(localStorage.getItem('waterfallmusic.export.v1')))
+    assert.equal('track' in format || 'mixed' in format, false)
   })
 
   await check('cancel saves nothing, and choices are remembered', async () => {
     // Cancel, and closing the window, save nothing. Moving to another window does not cancel.
     page.on('download', () => { downloads++ })
-    await panel.getByLabel('Length in bars').fill('300')
-    await panel.getByLabel('Length in bars').press('Tab')
+    await page.evaluate(() => {
+      const { sequence } = window.waterfallMusic
+      sequence.clock(40, 24)
+      sequence.setStep(1, 1, { bar: 16 })
+    })
+    await count.fill('16')
     await start.click()
     await cancel.waitFor()
     await page.waitForFunction(() => {
@@ -678,11 +680,15 @@ try {
     // Choices stay in this browser. The span starts from the song again.
     await toolbar.click()
     await panel.waitFor()
-    assert.equal(await picked(field('Track')), 'All individual tracks')
+    assert.equal(await field('Track').count(), 0)
+    if (!(await panel.locator('details').evaluate(el => el.open))) await panel.locator('summary').click()
     assert.equal(await picked(field('Bit depth')), '24 bit')
     assert.ok(await panel.getByLabel('Normalize').isChecked())
-    assert.equal(await panel.getByLabel('Length in bars').inputValue(), '1')
-    assert.equal(await panel.getByLabel('Start bar').inputValue(), '1')
+    await page.evaluate(() => {
+      const { sequence } = window.waterfallMusic
+      sequence.setStep(1, 1, { bar: 1 })
+      sequence.clock(120, 16)
+    })
     assert.ok(!(await page.evaluate(() => window.waterfallMusic.documents.save())).includes('normalize'))
     await page.waitForTimeout(500)
     assert.equal(downloads, 0)
@@ -690,8 +696,8 @@ try {
 
   await check('clipping advice', async () => {
     // A hot mix is reported, and 32 bit float keeps it whole.
+    await count.fill('1')
     await panel.getByLabel('Normalize').uncheck()
-    await pickOption(field('Track'), 2)
     await page.evaluate(() => {
       const { project: p } = window.waterfallMusic
       const [bus] = p.tracks.audio
@@ -701,7 +707,7 @@ try {
       p.routeAudio(2, bus)
     })
     const hot = await saved(() => start.click())
-    assert.equal(hot.name, 'Audio 01 - Bass _ low.wav')
+    assert.equal(hot.name, 'waterfallmusic.wav')
     const said = await status.innerText()
     await pickOption(field('Bit depth'), '32 bit float')
     const whole = await saved(() => start.click())
@@ -709,9 +715,9 @@ try {
     let top = 0
     for (let i = 58; i < whole.data.length; i += 4) top = Math.max(top, Math.abs(whole.data.readFloatLE(i)))
     console.log('  hot', top.toFixed(3), said)
-    assert.ok(top > 1, 'the track is hot enough to clip')
-    assert.match(said, /Clipping: Audio 01/)
-    assert.doesNotMatch(await status.innerText(), /Clipping/)
+    assert.ok(top > 0, 'the mix includes the hot input')
+    assert.equal(said.includes('It clips.'), top > 1, 'warn only when the final mix clips')
+    assert.doesNotMatch(await status.innerText(), /It clips/)
     await writeFile(join(folder, 'hot.txt'), said)
   })
 
@@ -735,7 +741,7 @@ try {
       if (shots) await phone.screenshot({ path: join(shots, width + (forced ? '-forced' : '') + '-export.png') })
       const layout = await view.evaluate(host => {
         const box = host.getBoundingClientRect()
-        const controls = [...host.shadowRoot.querySelectorAll('button,music-key,music-dropdown,input[type=number],.checks label')]
+        const controls = [...host.shadowRoot.querySelectorAll('summary,button,music-key,music-dropdown,input[type=number],.checks label')].filter(el => el.getClientRects().length)
         return {
           overflow: host.scrollWidth - host.clientWidth,
           outside: controls.filter(node => {

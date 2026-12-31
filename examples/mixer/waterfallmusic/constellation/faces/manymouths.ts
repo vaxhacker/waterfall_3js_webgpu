@@ -92,7 +92,7 @@ function singer(i: number, value: number, selected: boolean, tick: number) {
   </svg>`
 }
 
-function mouths({ patch: p, change, tick, targets }: Face, bank: readonly number[]) {
+function mouths({ patch: p, change, tick, targets, barSteps }: Face, bank: readonly number[]) {
   const local = p.reader! >= 4
   const mapped = locals.filter(i => p['map' + i]).length
   return html`<div style="display:flex;gap:6px;justify-content:center;align-items:center">
@@ -106,7 +106,7 @@ function mouths({ patch: p, change, tick, targets }: Face, bank: readonly number
   </div>
   <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px">
     ${bank.map((i, k) => {
-      const head = reading(p, tick, i)
+      const head = reading(p, tick, i, barSteps)
       const selected = p.reader === i
       const accent = lights[k]!
       const target = local ? localTargets[p['map' + i]!]! : (targets[i]?.name ?? 'Unassigned')
@@ -157,11 +157,11 @@ function sliderKey(event: KeyboardEvent, n: number, max: number, move: (to: numb
   move(clamp(next, max))
 }
 
-function strip({ patch: p, change, tick }: Face, i: number) {
-  const { length, start, position, slot } = reading(p, tick, i)
+function strip({ patch: p, change, tick, barSteps }: Face, i: number) {
+  const { length, start, position, slot } = reading(p, tick, i, barSteps)
   const accent = lights[i % 4]!
   const count = p.steps!
-  const seek = (n: number) => change({ ...jump(p, tick, i, n), reader: i })
+  const seek = (n: number) => change({ ...jump(p, tick, i, n, barSteps), reader: i })
   const scrub = (event: PointerEvent) => {
     const bar = event.currentTarget as HTMLElement
     if (event.type === 'pointerdown') {
@@ -196,11 +196,11 @@ function strip({ patch: p, change, tick }: Face, i: number) {
   </div>`
 }
 
-function readerPanel({ patch: p, tick, change, targets }: Face) {
+function readerPanel({ patch: p, tick, change, targets, barSteps }: Face) {
   const i = p.reader!
   const accent = lights[i % 4]!
   const name = badge(i)
-  const { step } = clockAt(p, tick)
+  const { step } = clockAt(p, tick, barSteps)
   const settings = i < 4 ? patternAt(p, step) : p
   const live = readerAt(settings, step, i)
   const base = readerAt(p, step, i)
@@ -329,8 +329,8 @@ function drawing({ patch: p, change }: Face, live: Patch) {
 }
 
 function sequence(state: Face) {
-  const { patch: p, change, tick } = state
-  const live = patternAt(p, clockAt(p, tick).step)
+  const { patch: p, change, tick, barSteps } = state
+  const live = patternAt(p, clockAt(p, tick, barSteps).step)
   const count = p.steps!
   const cell = Math.min(p.cell!, count - 1)
   const options = (key: 'steps' | 'grid', label: string) => html`
@@ -374,9 +374,9 @@ function sequence(state: Face) {
 }
 
 export const face: Draw = state => {
-  const { patch: p, tick, change } = state
+  const { patch: p, tick, change, barSteps } = state
   const bank = p.reader! >= 4 ? locals : outputs
-  const fixed = [...locals, ...outputs].every(i => reading(p, tick, i).length === 1)
+  const fixed = [...locals, ...outputs].every(i => reading(p, tick, i, barSteps).length === 1)
   return html`<div style="display:grid;gap:8px;min-width:0;padding:8px 6px;border-radius:13px;
     background:radial-gradient(ellipse at 30% 0%,#2b6669,transparent 58%),linear-gradient(120deg,#14373e,#0c222b);
     color:#fff1da;border:2px solid #c6cfba;box-shadow:inset 0 0 0 2px #547271,inset 0 2px 6px #030811">
@@ -393,7 +393,7 @@ export const face: Draw = state => {
                 ? 'Shuffle all playheads'
                 : 'Return all playheads to their loop starts'
           }
-          @click=${() => change(moveHeads(p, tick, !!i))}>${action}</button>`,
+          @click=${() => change(moveHeads(p, tick, !!i, barSteps))}>${action}</button>`,
         )}
       </div>
     </div>

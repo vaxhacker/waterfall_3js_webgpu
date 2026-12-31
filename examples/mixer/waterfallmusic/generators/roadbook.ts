@@ -651,6 +651,12 @@ export const generator: Generator = {
     },
   ],
   generate,
+  parts: (p, length) =>
+    roadbookTracks(
+      p,
+      length,
+      voices.map(v => 1 << v),
+    ),
   advance,
   turn: nextPage,
   face,

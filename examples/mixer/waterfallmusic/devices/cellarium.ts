@@ -3,13 +3,15 @@ import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { inputNotes, noteLimit, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 
-type Grid = { size: number; rows: number[] }
+// A height of zero follows the width, including on older square drawings.
+type Grid = { size: number; height: number; rows: number[] }
+const gridHeight = (grid: Grid) => grid.height || grid.size
 type Bank = 'tone' | 'echo'
 type Field = [key: string, label: string, min: number, max: number, values: number[], unit: string]
 
 const indices = (count: number) => Array.from({ length: count }, (_, i) => i)
 const lanes = indices(8)
-const lines = indices(31)
+const lines = indices(32)
 const colors = ['#72faff', '#569bff', '#b699ff', '#fb91d6', '#ffaf7a', '#ffeb77', '#95f484', '#35e5bd']
 // The length of one step in sixteenths. Songs store the place in this list.
 const pulses = [4, 2, 1.5, 1, 2 / 3, 0.5, 16, 32 / 3, 8, 16 / 3, 8 / 3, 4 / 3, 1 / 3, 1 / 6]
@@ -67,11 +69,12 @@ const drumkit: Record<string, number[]> = {
 function read(p: Patch, key: string): Grid {
   const size = p[key + 'Size']!
   const mask = 2 ** size - 1
-  return { size, rows: lines.map(y => (y < size ? p[key + y]! & mask : 0)) }
+  const height = p[key + 'Height'] ?? 0
+  return { size, height, rows: lines.map(y => (y < (height || size) ? p[key + y]! & mask : 0)) }
 }
 function store(grid: Grid, key: string): Patch {
-  const values: Patch = { [key + 'Size']: grid.size }
-  for (const y of lines) values[key + y] = grid.rows[y] ?? 0
+  const values: Patch = { [key + 'Size']: grid.size, [key + 'Height']: grid.height }
+  for (const y of lines) values[key + y] = (grid.rows[y] ?? 0) >>> 0
   return values
 }
 function draw(size: number, shapes: [number, number, string][]): Grid {
@@ -83,7 +86,7 @@ function draw(size: number, shapes: [number, number, string][]): Grid {
       }
     }
   }
-  return { size, rows }
+  return { size, height: 0, rows }
 }
 
 const drift = '.x./..x/xxx'
@@ -146,8 +149,10 @@ function menu(key: string, label: string, choices: string[], value = 0) {
 const switcher = (key: string, label: string, value = 0) => menu(key, label, ['Off', 'On'], value)
 for (const key of ['seed', 'live']) {
   const label = key === 'seed' ? 'Drawing' : 'Player'
-  field(key + 'Size', label + ' width', 5, 31, defaults[key + 'Size']!)
-  for (const y of lines) field(key + y, label + ' row ' + (y + 1), 0, 2147483647, defaults[key + y]!)
+  field(key + 'Size', label + ' width', 3, 32, defaults[key + 'Size']!)
+  menu(key + 'Height', label + ' height', ['Square', ...lines.map(y => String(y + 1))])
+  dials.at(-1)!.reserved = [1, 2]
+  for (const y of lines) field(key + y, label + ' row ' + (y + 1), 0, 4294967295, defaults[key + y]!)
 }
 menu('copy', 'Copy seed', ['Manual', 'Start', 'Loop'], 2)
 menu('step', 'Step', steps, 3)
@@ -235,7 +240,9 @@ function kit(seed: number) {
     for (const i of lanes) {
       const v = values[i]!
       const span = name === 'pitch' ? 22 : name === 'decay' ? 330 : max - min
-      patch[name + i] = Math.round(clamp(v + (rng() - 0.5) * span, name === 'gain' ? 24 : min, max))
+      const rounded = Math.round(clamp(v + (rng() - 0.5) * span, name === 'gain' ? 24 : min, max))
+      // A small negative shift rounds to -0, which cannot survive a JSON save.
+      patch[name + i] = rounded === 0 ? 0 : rounded
     }
   }
   return patch
@@ -245,13 +252,15 @@ function kit(seed: number) {
 // ways. A whole row is counted at once, one bit per cell, because a drawing can
 // grow for hundreds of generations. Three bits per cell hold the count of its
 // eight neighbours. A count of eight reads as zero, and both leave a cell dead.
-function evolve({ size, rows }: Grid, joined: boolean): Grid {
+function evolve(grid: Grid, joined: boolean): Grid {
+  const { size, rows } = grid
+  const height = gridHeight(grid)
   const next = lines.map(() => 0)
   const mask = 2 ** size - 1
-  const row = (y: number) => (joined ? rows[(y + size) % size]! : (rows[y] ?? 0))
+  const row = (y: number) => (joined ? rows[(y + height) % height]! : (rows[y] ?? 0))
   const east = (r: number) => ((r << 1) | (joined ? r >>> (size - 1) : 0)) & mask
   const west = (r: number) => (r >>> 1) | (joined ? (r & 1) << (size - 1) : 0)
-  for (let y = 0; y < size; y++) {
+  for (let y = 0; y < height; y++) {
     const above = row(y - 1)
     const here = rows[y]!
     const below = row(y + 1)
@@ -275,7 +284,7 @@ function evolve({ size, rows }: Grid, joined: boolean): Grid {
     }
     next[y] = two & ~four & (one | here) & mask
   }
-  return { size, rows: next }
+  return { ...grid, rows: next }
 }
 function voice(p: Patch, x: number, y: number) {
   const lane = (x * p.wrapX! + y * p.wrapY!) / 100
@@ -298,7 +307,7 @@ type Growth = (age: number) => Grid
 const grown = new Map<string, Growth>()
 function growth(p: Patch, from: 'seed' | 'live' = p.copy === 0 ? 'live' : 'seed') {
   const first = read(p, from)
-  const key = [p.edge, first.size, ...first.rows].join()
+  const key = [p.edge, first.size, first.height, ...first.rows].join()
   const boards = [first]
   const board =
     grown.get(key) ??
@@ -315,7 +324,7 @@ function growth(p: Patch, from: 'seed' | 'live' = p.copy === 0 ? 'live' : 'seed'
 /** Cells per drum. Give the board of the step before to count only new ones. */
 function census(p: Patch, grid: Grid, before?: Grid) {
   const weights = lanes.map(() => 0)
-  for (let y = 0; y < grid.size; y++) {
+  for (let y = 0; y < gridHeight(grid); y++) {
     let row = grid.rows[y]! & ~(before?.rows[y] ?? 0)
     while (row) {
       const x = 31 - Math.clz32(row & -row)
@@ -907,7 +916,7 @@ function tile(x: number, y: number) {
   return 'M' + (x + 0.19) + ' ' + (y + 0.11) + 'h.62l.08 .08v.62l-.08 .08h-.62l-.08-.08v-.62Z'
 }
 function paintBoard(e: PointerEvent, grid: Grid, state: Face) {
-  const expected: Patch = { seedSize: grid.size }
+  const expected: Patch = { seedSize: grid.size, seedHeight: grid.height }
   for (const y of lines) expected['seed' + y] = state.patch['seed' + y]!
   const preview = (e.currentTarget as Element).querySelector('.cm-stroke')!
   const rows = grid.rows.slice()
@@ -918,7 +927,7 @@ function paintBoard(e: PointerEvent, grid: Grid, state: Face) {
     e,
     (u, v) => {
       const x = Math.floor(grid.size * u),
-        y = Math.floor(grid.size * v)
+        y = Math.floor(gridHeight(grid) * v)
       if (!previous) {
         erase = !!(rows[y]! & (1 << x))
         preview.setAttribute('fill', erase ? '#0b1f3d' : '#d8ffff')
@@ -939,19 +948,19 @@ function paintBoard(e: PointerEvent, grid: Grid, state: Face) {
     },
     commit => {
       preview.removeAttribute('d')
-      if (commit) state.change(store({ size: grid.size, rows }, 'seed'), expected)
+      if (commit) state.change(store({ ...grid, rows }, 'seed'), expected)
     },
   )
 }
 function keyBoard(e: KeyboardEvent, grid: Grid, change: Face['change']) {
   const cursor = (e.currentTarget as Element).querySelector('.cm-cursor')!
   const x = clamp(Number(cursor.getAttribute('x')), 0, grid.size - 1)
-  const y = clamp(Number(cursor.getAttribute('y')), 0, grid.size - 1)
-  if (e.key === ' ' || e.key === 'Enter') change({ ['seed' + y]: grid.rows[y]! ^ (1 << x) })
+  const y = clamp(Number(cursor.getAttribute('y')), 0, gridHeight(grid) - 1)
+  if (e.key === ' ' || e.key === 'Enter') change({ ['seed' + y]: (grid.rows[y]! ^ (1 << x)) >>> 0 })
   else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft')
     cursor.setAttribute('x', String(clamp(x + (e.key === 'ArrowRight' ? 1 : -1), 0, grid.size - 1)))
   else if (e.key === 'ArrowUp' || e.key === 'ArrowDown')
-    cursor.setAttribute('y', String(clamp(y + (e.key === 'ArrowDown' ? 1 : -1), 0, grid.size - 1)))
+    cursor.setAttribute('y', String(clamp(y + (e.key === 'ArrowDown' ? 1 : -1), 0, gridHeight(grid) - 1)))
   else return
   e.preventDefault()
   e.stopPropagation()
@@ -962,7 +971,7 @@ function matrix(state: Face, grid: Grid, isSeed: boolean) {
   const off = lanes.map(() => ''),
     on = lanes.map(() => '')
   let count = 0
-  for (let y = 0; y < grid.size; y++)
+  for (let y = 0; y < gridHeight(grid); y++)
     for (let x = 0; x < grid.size; x++) {
       const lane = isSeed ? 0 : voice(p, x, y)
       const active = grid.rows[y]! & (1 << x)
@@ -970,7 +979,10 @@ function matrix(state: Face, grid: Grid, isSeed: boolean) {
       const layer = active ? on : off
       layer[lane] = layer[lane]! + tile(x, y)
     }
-  const view = '0 0 ' + grid.size + ' ' + grid.size
+  const height = gridHeight(grid)
+  const view = '0 0 ' + grid.size + ' ' + height
+  const dimensions =
+    'aspect-ratio:' + grid.size + '/' + height + ';max-width:' + 353 * Math.min(1, grid.size / height) + 'px'
   const lights = html`<span class="cm-count">${count} CELLS</span>`
   const art = svg`<g opacity=${isSeed ? '.125' : '.24'}>${off.map((d, i) => svg`<path fill=${colors[i]} d=${d}/>`)}</g>
     <g class="cm-luma">${on.map((d, i) => svg`<path fill=${colors[i]} d=${d}/>`)}</g>`
@@ -978,11 +990,11 @@ function matrix(state: Face, grid: Grid, isSeed: boolean) {
     <div class="cm-caption"><strong>${isSeed ? 'SEED' : 'PLAYER'}</strong>${lights}</div>
     ${
       isSeed
-        ? html`<svg class="cm-grid cm-pen" role="application" aria-label="Seed drawing. Arrows move, space toggles a cell." tabindex="0" viewBox=${view}
+        ? html`<svg class="cm-grid cm-pen" role="application" aria-label="Seed drawing. Arrows move, space toggles a cell." tabindex="0" viewBox=${view} style=${dimensions}
       @pointerdown=${(e: PointerEvent) => paintBoard(e, grid, state)} @keydown=${(e: KeyboardEvent) => keyBoard(e, grid, change)}>
       ${art}<path class="cm-stroke"/><rect class="cm-cursor" x="0" y="0" width="1" height="1" fill="none" stroke="#ffffbb" stroke-width=".14"/>
       </svg>`
-        : html`<svg class="cm-grid" role="img" aria-label=${'Player, ' + grid.size + ' by ' + grid.size + ', ' + count + ' cells'} viewBox=${view}>${art}</svg>`
+        : html`<svg class="cm-grid" role="img" aria-label=${'Player, ' + grid.size + ' by ' + height + ', ' + count + ' cells'} viewBox=${view} style=${dimensions}>${art}</svg>`
     }
   </div>`
 }
@@ -1155,10 +1167,10 @@ function face(state: Face) {
     const size = editor.size
     const rows = lines.map(y => {
       let row = 0
-      if (y < size) for (let x = 0; x < size; x++) if (rng() < 0.24) row |= 1 << x
+      if (y < gridHeight(editor)) for (let x = 0; x < size; x++) if (rng() < 0.24) row |= 1 << x
       return row
     })
-    change({ ...store({ size, rows }, 'seed'), boardDice: seed })
+    change({ ...store({ ...editor, rows }, 'seed'), boardDice: seed })
   }
   const copy = () => change({ ...store(editor, 'live'), heldAge: 0 })
   const capture = () => change(store(snap().grid, 'seed'))
@@ -1220,7 +1232,7 @@ function face(state: Face) {
   .cellarium .cm-caption{display:flex;align-items:center;gap:6px;justify-content:space-between;
     font:700 12px/1.3 monospace;color:var(--ion);text-shadow:0 0 5px #58cfff60}
   .cellarium .cm-caption strong{letter-spacing:.14em;color:#ebfbff;font:900 italic 14px Arial,sans-serif}
-  .cellarium .cm-grid{display:block;width:100%;max-width:353px;aspect-ratio:1;margin:7px auto 0}
+  .cellarium .cm-grid{display:block;width:100%;margin:7px auto 0}
   .cellarium .cm-pen,.cellarium .cm-bars{touch-action:none;cursor:crosshair;user-select:none}
   .cellarium .cm-pen:not(:focus-visible) .cm-cursor{display:none}
   .cellarium .cm-luma{filter:drop-shadow(0 0 2px #65baff)}
@@ -1245,7 +1257,7 @@ function face(state: Face) {
   .cellarium .cm-trim span{display:flex;gap:2px;justify-content:space-between;align-items:center}
   .cellarium .cm-trim output{font:700 12px/1.2 monospace;color:var(--ion)}
   .cellarium .cm-trim input{width:100%;margin:0;height:23px;cursor:ew-resize;accent-color:#82ebff}
-  .cellarium .cm-map{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(64px,.92fr) minmax(61px,.9fr);gap:var(--gap);align-items:center}
+  .cellarium .cm-map{display:grid;grid-template-columns:repeat(8,minmax(0,1fr)) minmax(64px,.92fr) minmax(61px,.9fr);gap:var(--gap);align-items:center}
   .cellarium .cm-banks{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
   .cellarium .cm-bank{display:grid;gap:6px}
   .cellarium .cm-bank .cm-caption :is(button, music-key){padding-inline:9px}
@@ -1297,7 +1309,7 @@ function face(state: Face) {
       <div class="cm-panel">
         ${matrix(state, editor, true)}
         <div class="cm-buttons">
-          ${keyButton(html, { label: 'Clear' }, 'Clear', () => change(store(draw(editor.size, []), 'seed')))}
+          ${keyButton(html, { label: 'Clear' }, 'Clear', () => change(store({ ...editor, rows: [] }, 'seed')))}
           ${keyButton(html, { label: 'New seed' }, 'New seed', throwSeed)}
         </div>
       </div>
@@ -1323,7 +1335,8 @@ function face(state: Face) {
       </div>
     </div>
     <div class="cm-map">
-      ${fader(state, 'seedSize', 'Grid')}${fader(state, 'wrapX', 'Wrap X')}${fader(state, 'wrapY', 'Wrap Y')}
+      ${fader(state, 'seedSize', 'Width')}${choose(state, 'seedHeight', 'Height')}
+      ${fader(state, 'wrapX', 'Wrap X')}${fader(state, 'wrapY', 'Wrap Y')}
       ${fader(state, 'rotate', 'Voice shift')}${choose(state, 'strike', 'Hits')}${fader(state, 'sens', 'Sensitivity')}
       ${choose(state, 'drums', 'Drums')}
       ${keyButton(html, { label: 'New kit' }, 'New kit', () => change(kit(((p.soundDice! + 721) % 65535) + 1)))}

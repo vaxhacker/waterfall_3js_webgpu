@@ -1,3 +1,4 @@
+import { pulseSpan } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import { addDrum, kitNames } from '@waterfallmusic/sdk/constellation/legowelt'
 import { kitDials, kitPrograms } from '@waterfallmusic/sdk/constellation/parameters'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
@@ -225,9 +226,16 @@ export function response(p: Patch, m: Mark, root: number, rate: number) {
 
 /** One bounded, deterministic mono buffer per onset. Both live and offline
  * contexts render the same material. A long mark holds one continuous carrier. */
-export function renderMark(p: Patch, m: Mark, root: number, seconds: number, rate: number) {
+export function renderMark(
+  p: Patch,
+  m: Mark,
+  root: number,
+  seconds: number,
+  rate: number,
+  duration = (seconds * m.length) / 100,
+) {
   const { model, hz, level, mod, cutoff, release, drive } = response(p, m, root, rate)
-  const gate = Math.round((rate * seconds * m.length) / 100)
+  const gate = Math.round(rate * duration)
   const buffer = new Float32Array(gate + Math.ceil(release * rate))
   const filter = 1 - Math.exp((-tau * cutoff) / rate)
   const dc = 1 - Math.exp((-tau * 18) / rate)
@@ -325,9 +333,16 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
   let lastStep = 0
   let closed = false
 
-  function play(p: Patch, m: Mark, time: number, root: number, seconds: number) {
+  function play(
+    p: Patch,
+    m: Mark,
+    time: number,
+    root: number,
+    seconds: number,
+    duration = (seconds * m.length) / 100,
+  ) {
     if (!p[m.voice + 'Gain']) return
-    const data = renderMark(p, m, root, seconds, context.sampleRate)
+    const data = renderMark(p, m, root, seconds, context.sampleRate, duration)
     if (p.voiceKit) {
       const voice = response(p, m, root, context.sampleRate)
       const pad = (m.voice === 'a' ? [0, 8, 12, 10] : [1, 4, 2, 13])[voice.model % 4]!
@@ -350,7 +365,9 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
       if (closed) return
       lastStep = wrap(frame.step, steps)
       for (const m of transmission(p)) {
-        if (m.step === lastStep) play(p, m, frame.time, frame.root, frame.seconds)
+        if (m.step !== lastStep) continue
+        const duration = pulseSpan(frame, (m.late + m.length) / 100) - pulseSpan(frame, m.late / 100)
+        play(p, m, frame.time, frame.root, frame.seconds, duration)
       }
     },
     update(p, root, tempo) {

@@ -241,7 +241,8 @@ export function plan(p: Patch, score: Score) {
               ? false
               : p.data === 3
                 ? true
-                : score.notes.some(h => h.at <= at && h.at + h.length > at)
+                : score.notes.some(h => h.at <= at && h.at + h.length > at) ||
+                  !!score.held?.some(h => h.at + h.length > at)
     }
     const gateEdge = !p.hold || route !== held?.route
     if (gateEdge && held) held.gateEnd = at

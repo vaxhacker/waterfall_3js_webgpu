@@ -1,4 +1,5 @@
-import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { bendKey, pulseSpan } from '@waterfallmusic/sdk/constellation/pulse-queue'
+import type { Dial, Gesture, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 import { chordGuard } from '@waterfallmusic/sdk/constellation/voices'
 
 export const springs = [1, 2, 3, 4, 5, 6, 7, 8] as const
@@ -200,9 +201,18 @@ function pipes(ctx: BaseAudioContext, output: AudioNode, start = 0) {
 // Seconds to silence the previous attack without a step in the waveform.
 const damping = 0.003
 
-function springVoice(ctx: BaseAudioContext, output: AudioNode, at?: number, interval = 1, velocity?: number) {
+function springVoice(
+  ctx: BaseAudioContext,
+  output: AudioNode,
+  at?: number,
+  interval = 1,
+  velocity?: number,
+  gesture?: Gesture,
+) {
   const { bank, amp, tune, close } = pipes(ctx, output, at)
   const keyed = velocity !== undefined
+  const wheel = gesture?.cc?.[1]
+  let pitch = 0
   // The shared engine keeps its free-running phase and retriggers this
   // contour. Polyphonic oscillators instead live for exactly one envelope.
   const scheduled: { time: number; points: Point[] }[] = []
@@ -226,7 +236,10 @@ function springVoice(ctx: BaseAudioContext, output: AudioNode, at?: number, inte
     keyed,
     // The outgoing key may still be fading, but its place is already taken.
     ringing: (time: number) => stolen === undefined && stop > time + (keyed ? damping : 0),
-    update: (p: Patch, root: number) => tune(p, root * interval),
+    update(p: Patch, root: number) {
+      pitch = root * interval
+      tune(wheel === undefined ? p : { ...p, wheel: (100 * wheel) / 127 }, pitch)
+    },
     get start() {
       return at ?? -Infinity
     },
@@ -238,6 +251,16 @@ function springVoice(ctx: BaseAudioContext, output: AudioNode, at?: number, inte
       if (end() > time - damping) fade(time)
       else amp.setValueAtTime(0, time)
       const points = envelope(p, time, seconds, duration)
+      if (gesture) {
+        for (const { tone } of bank) bendKey(tone.detune, gesture, time, duration ?? seconds)
+        for (const move of gesture.controls ?? []) {
+          if (move.cc !== 1) continue
+          const shifted = tuning({ ...p, wheel: (100 * move.value) / 127 }, 2, pitch, ctx.sampleRate)
+          const partial = bank[1]!
+          partial.tone.frequency.setTargetAtTime(shifted.frequency, time + move.at, 0.008)
+          partial.level.gain.setTargetAtTime(shifted.gain, time + move.at, 0.008)
+        }
+      }
       // Channel notes enter the chord guard at a quarter of their velocity.
       if (velocity !== undefined) for (const point of points) point.value *= velocity / 508
       scheduled.push({ time, points })
@@ -369,29 +392,31 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       }
     },
     /** Note 45 is the shared root. The key sets how long the note is held. */
-    trigger(p, { time, seconds, root }, note, velocity, duration) {
+    trigger(p, { time, seconds, root, gesture }, note, velocity, duration) {
       if (closed) return
       if (!Number.isInteger(note) || note < 0 || note > 127) return
       if (!Number.isInteger(velocity) || velocity < 1 || velocity > 127) return
       const start = Math.max(time, ctx.currentTime)
       room(start, !!p.poly)
       const interval = 2 ** ((note - 45) / 12)
-      const voice = springVoice(ctx, guard.input(), start, interval, velocity)
+      const voice = springVoice(ctx, guard.input(), start, interval, velocity, gesture)
       voice.update(p, root)
       voice.strike(p, start, seconds, duration)
       voices.add(voice)
       voice.ended(() => release(voice))
     },
     recall,
-    pulse(p, { time, seconds, step, root }) {
+    pulse(p, frame) {
+      const { time, seconds, step, root } = frame
       if (closed || step % period(p)) return
       pattern = true
+      const duration = pulseSpan(frame, (period(p) * p.gate!) / 100)
       if (!p.poly) {
         if (!shared) {
           shared = springVoice(ctx, output)
           shared.update(p, root)
         }
-        shared.strike(p, time, seconds)
+        shared.strike(p, time, seconds, duration)
         return
       }
       room(time, !!p.poly)
@@ -399,7 +424,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       const base = reference || root
       const voice = springVoice(ctx, mix.sum, time, base ? root / base : 1)
       voice.update(p, base)
-      voice.strike(p, time, seconds)
+      voice.strike(p, time, seconds, duration)
       voices.add(voice)
     },
     cancelPulses(from) {
