@@ -26,20 +26,41 @@ function capture(left, right) {
 test('Riffle preserves stereo pan power and row direction on every grid size', () => {
   // Unequal, opposite-polarity inputs reveal accidental crossfeed.
   const play = capture(blank().fill(0.25), blank().fill(-0.125))
-  for (const [panMin, panMax] of [[-50, 50], [31, -17]]) {
+  for (const [panMin, panMax] of [[-50, 50], [31, -17], [-12, 42], [6, 27]]) {
     for (let steps = 2; steps <= 21; steps++) {
       const p = { ...straight, lock: 1, steps, rows8: steps, panMin, panMax }
       const rows = Array.from({ length: steps }, (_, i) => i)
       const [l, r] = play({ ...p, ...map.writeRows(p, 8, rows) })
+      const linear = rows.map(row => panMax + (panMin - panMax) * row / (steps - 1))
+      // Only the closest interior point can move. For a tie use the higher row.
+      const interior = rows.slice(1, -1)
+      const center = panMin * panMax < 0 && interior.length
+        ? interior.reduce((a, b) => Math.abs(linear[a]) + 1e-9 < Math.abs(linear[b]) ? a : b)
+        : -1
       for (const row of rows) {
         const mid = Math.floor((row + 0.5) * frames / steps)
         const x = l[mid] / 0.25, y = r[mid] / -0.125
-        const expected = panMax + (panMin - panMax) * row / (steps - 1)
+        const expected = row === center ? 0 : linear[row]
         const label = `row ${row} of ${steps}, endpoints ${panMin}, ${panMax}`
         assert.ok(Math.abs(Math.hypot(x, y) - Math.SQRT2) < 1e-6, label)
         assert.ok(Math.abs(Math.atan2(y, x) * 200 / Math.PI - 50 - expected) < 1e-5, label)
       }
     }
+  }
+})
+
+test('Pan stays centered in all 32 steps when the grid and its end stops change', () => {
+  const p = { ...straight, steps: 4, lock: 1 }
+  const play = capture(blank().fill(.25), blank().fill(-.125))
+  for (const [key, value] of [['rows8', 8], ['rows8', 20], ['panMax', 9], ['panMin', -13], ['rows8', 2]]) {
+    Object.assign(p, map.resizeLane(p, 8, key, value))
+    const all = { ...p, steps: 32 }
+    const { row, scale } = map.livePlan(all).lines[8]
+    assert.equal(row.length, 32)
+    assert.ok(row.every(r => p.panMin + p.panMax - scale[r] === 0), key + ' ' + value)
+    const [left, right] = play(all)
+    assert.ok(left.every(v => v === .25))
+    assert.ok(right.every(v => v === -.125))
   }
 })
 
