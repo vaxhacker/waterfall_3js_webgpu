@@ -1522,6 +1522,8 @@ async function studio(t){
     const audio={context,resume:async()=>{},input:id=>strips[id]}
     Object.defineProperty(project,'audio',{value:new Proxy(audio,{get:(a,key)=>key in a||key==='lost'?a[key]:()=>{}})})
     const transport=new sdk.MusicTransport(project)
+    // Every transport listens to the one set of audio preferences on the page.
+    t.after(()=>transport.close())
     transport.loop=loop
     edit(project.sequence)
     return {

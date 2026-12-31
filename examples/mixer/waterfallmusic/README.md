@@ -24,6 +24,8 @@ The page remembers these preferences in browser storage when available. They sta
 4. In **Song Files**, choose **Save song** to keep the arrangement. Use **Choose file** and **Load song** to open a saved song. **Swap back** exchanges the current and previous songs.
 5. To keep the sound, choose **Export WAV** in MIDI Mixer for the whole song. For a single pattern, use [Print audio](#print-a-pattern).
 
+**Audio Settings** sets the buffer size and sample rate. A smaller buffer answers live keys sooner. A larger one can reduce dropouts on a busy computer. The browser can round a size up, so the window shows the latency in use. The song carries on from the same place after a change. **Output** appears when the browser can move the sound and either shares the names of your speakers or has a list of its own. The system default plays while a speaker is missing. It is tried again when playback starts or when you choose it again. These choices stay in this browser and are never saved in a song.
+
 New songs start with zero MIDI and audio tracks. Use **+** in either mixer to add a track and **−** to remove the selected track and disconnect its routes. Master and the two returns stay available. Removing a track leaves the other channel numbers unchanged. Save a copy before deleting a track you may need again.
 
 SDK hosts can read `project.tracks.midi` and `project.tracks.audio` and listen for `tracks` events. `project.addMidiTrack()` and `project.addAudioTrack()` return stable channel and bus IDs. Pass those IDs to `project.routeAudio(channel, bus)`, `project.removeMidiTrack(channel)` or `project.removeAudioTrack(bus)`. The limits are 16 MIDI and 31 audio tracks. Songs saved before track membership was recorded reopen with all strips available.
@@ -298,6 +300,10 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/controllers`                                  | `createMusicControllers(mix, open, song?, project?, apps?, transportActive?)`, catalog, read, set, invoke and connect      |
 | `@waterfallmusic/sdk/sequence`                                     | `clock`, `setTrack`, `setStep`, `setChannel`, `messages`, `describe`, `change` events                                      |
 | `@waterfallmusic/sdk/midi-output`                                  | `MidiOutput`, `MidiQueue`, `MidiDestination` and `MidiClock`                                                               |
+| `@waterfallmusic/sdk/output`                                       | `musicOutput`, the saved buffer size, sample rate and speaker, and `openPreview`. A new size or rate ends a live capture   |
+| `@waterfallmusic/sdk/dropdown`                                     | `<music-dropdown>`, the shared list for mixers and panels. `drop-choose` brings the id of the row                          |
+| `@waterfallmusic/sdk/choice`                                       | `rowMenu`, `choiceMenu` and `keptMenu`, which put that list in a panel                                                     |
+| `@waterfallmusic/sdk/audio-settings`                               | `AudioSettings` and `audioSettingsApp(preferences, audio)`                                                                 |
 | `@waterfallmusic/sdk/receiver`                                     | `receive`, `tuneA`, `tune`, `connect`, `route`, `describe`, `render(sidechain?)`                                           |
 | `@waterfallmusic/sdk/studio`                                       | `createWorkstation`, component exports, MIDI and project APIs                                                              |
 | `@waterfallmusic/sdk/project`                                      | `MusicProject`, `Px24XXL`, `setConstellation`, `tune`, `receive`, `frame`, `describe`                                      |

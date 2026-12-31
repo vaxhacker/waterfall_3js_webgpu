@@ -450,6 +450,7 @@
     "./scene/audio-lifecycle": "./sim/audio-lifecycle.ts",
     "./scene/audio-output": "./sim/audio-output.ts",
     "./scene/audio-playback": "./sim/audio-playback.ts",
+    "./scene/audio-preferences": "./sim/audio-preferences.ts",
     "./scene/audio-timing": "./sim/audio-timing.ts",
     "./scene/audio-water": "./sim/audio-water.ts",
     "./scene/audiowarmer": "./sim/audiowarmer.ts",

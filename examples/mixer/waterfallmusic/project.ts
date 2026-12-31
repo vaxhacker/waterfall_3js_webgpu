@@ -7,6 +7,8 @@ import {
 } from '@waterfallmusic/sdk/constellation/bank'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { MidiSampler } from '@waterfallmusic/sdk/sampler'
+import { musicOutput, openPreview } from '@waterfallmusic/sdk/output'
+import { openOutput } from '@waterfallsim/studio/scene/audio-output'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
 import {
   initialPattern,
@@ -624,6 +626,7 @@ export class MusicProject extends EventTarget {
     undefined,
     {
       haptics: false,
+      output: () => musicOutput.value,
     },
   )
   readonly chain: Sidechain = new Sidechain(
@@ -649,7 +652,13 @@ export class MusicProject extends EventTarget {
     this.offsets = { ...offsets }
     this.changed()
   }
-  constructor(readonly clips = createClipDeck({ allowFileImport: false })) {
+  constructor(
+    readonly clips = createClipDeck({
+      allowFileImport: false,
+      open: () => openPreview({ sampleRate: 48000 }),
+      resume: openOutput,
+    }),
+  ) {
     super()
     // Music plays its own sounds only, whichever deck the host passes in.
     this.clips.refuseFiles()

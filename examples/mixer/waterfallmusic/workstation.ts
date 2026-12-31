@@ -12,6 +12,8 @@ import { omitSimulationSources } from '@waterfallsim/studio/ui/input-routing'
 import { midiEffectsApp } from '@waterfallmusic/sdk/midi-effects-panel'
 import { samplerApp } from '@waterfallmusic/sdk/sampler'
 import { MusicDocuments, documentsApp } from '@waterfallmusic/sdk/documents'
+import { audioSettingsApp } from '@waterfallmusic/sdk/audio-settings'
+import { musicOutput } from '@waterfallmusic/sdk/output'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
 import { html } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
@@ -195,6 +197,7 @@ export function createWorkstation(
     midiEffectsApp(sequence),
     ...generatorApps(sequence, transport),
     documentsApp(documents),
+    audioSettingsApp(musicOutput, audio),
     musicScriptApp(script, () => shell.requestUpdate()),
     {
       id: 'midi',
@@ -313,7 +316,12 @@ export function createWorkstation(
   const controls = createMusicControllers(mixer, launch, sequence, project, desktop.apps, () =>
     shell.isActive('midi'),
   )
-  desktop.install(controllerApp(controls.devices, useDefault => choosePlayback(audio.context, useDefault)))
+  desktop.install(
+    controllerApp(controls.devices, useDefault =>
+      // The same choice as Output in Audio Settings, so it has to be saved there.
+      choosePlayback(audio.context, useDefault, musicOutput, () => audio.context),
+    ),
+  )
   commands.push(...musicCommands(project, transport, controls, mixer, desktop, launch))
   const automation = musicAutomation(script)
   const refresh = () => shell.requestUpdate()

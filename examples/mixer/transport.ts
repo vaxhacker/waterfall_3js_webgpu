@@ -16,8 +16,14 @@ interface Strip {
 }
 
 const newStrip = (): Strip => ({ load: 0, settings: outputEQDefaults, volume: 0.5, pan: 0 })
-/** Independent playback, EQ and buffers for one project. */
-export function createClipDeck({ allowFileImport = true } = {}) {
+/** Independent playback, EQ and buffers for one project. A host with its own
+ * audio settings supplies `open` and `resume`, so clips play through the same
+ * output. `active` turns false once this playback has been replaced. */
+export function createClipDeck({
+  allowFileImport = true,
+  open = () => new AudioContext({ sampleRate: 48000 }),
+  resume = (ctx: AudioContext, _active: () => boolean) => ctx.resume(),
+} = {}) {
   let filesAllowed = allowFileImport
   const events = new EventTarget()
   const strips = [newStrip(), newStrip()] as const
@@ -225,10 +231,10 @@ export function createClipDeck({ allowFileImport = true } = {}) {
       throw Error('No audio after the cursor')
     events.dispatchEvent(new Event('preview'))
     const request = revision
-    const ctx = new AudioContext({ sampleRate: 48000 })
+    const ctx = open()
     device = ctx
     try {
-      await ctx.resume()
+      await resume(ctx, () => revision === request)
       if (revision !== request) return
       for (const strip of strips) {
         if (!strip.buffer || strip.buffer.duration <= offset) continue
