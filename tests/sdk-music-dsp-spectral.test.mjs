@@ -118,11 +118,9 @@ test('Highmist shifts a 440 Hz input to an octave in the room feedback', t => {
     engine.process(x, x, l, new Float32Array(x.length))
     return peakHz(l, 840, 910, rate)
   }
-  const before = shifted({ soundVersion: 0 })
-  const after = shifted({})
-  t.diagnostic(`Highmist Hz ${before} ${after}`)
-  assert.ok(Math.abs(before - 880) > 5)
-  assert.ok(Math.abs(after - 880) <= 1)
+  const hz = shifted({})
+  t.diagnostic(`Highmist Hz ${hz}`)
+  assert.ok(Math.abs(hz - 880) <= 1)
 })
 
 test('both pitch shifters run as isolated serialized audio processors', () => {

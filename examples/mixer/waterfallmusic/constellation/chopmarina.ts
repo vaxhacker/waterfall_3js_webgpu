@@ -1,4 +1,3 @@
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 import {
   breakCard,
@@ -42,7 +41,6 @@ function sequence(pattern: Pattern) {
 
 const initial = sequence(opening)
 const dials: Dial[] = [
-  soundVersion,
   ...['A', 'B', 'C', 'D'].map((label, i) => sampleDial('card' + i, 'Loop ' + label, held(i))),
   { key: 'slices', label: 'Slices', min: 2, max: 16, step: 1, value: 8 },
   { key: 'rate', label: 'Step rate', min: 0, max: 2, step: 1, value: 0, choices: ['1/16', '1/8', '1/4'] },
@@ -368,9 +366,9 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
       const period = 2 ** p.rate!
       if (step % period) return
       // The song gives every step its swung length, and swing only moves the odd
-      // ones. Longer steps last a straight number of sixteenths. Songs from
-      // before soundVersion measured both by the swung length.
-      const sixteenth = p.soundVersion && straight ? straight : seconds
+      // ones. Longer steps last a straight number of sixteenths. A host that has
+      // not given a tempo yet leaves only the length of this step.
+      const sixteenth = straight || seconds
       let span = period > 1 ? sixteenth * period : seconds
       // The host has already swung the odd attack. Shorten the remaining
       // ratchets so they never spill past the next straight downbeat.

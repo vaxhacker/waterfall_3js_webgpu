@@ -3,8 +3,8 @@ import { toneNames, legoweltCycle } from '@waterfallmusic/sdk/constellation/lego
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import type { Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
-// Routed values are quantized by their destination dial. Retain both the
-// old keys and their integer steps so recorded modulation stays identical.
+// The pair and the bank of ten each have an interval and a dropoff of their own.
+// The pair moves in whole steps, the bank in tenths.
 export function liftShape(p: Patch) {
   return {
     interval: p.voices ? p.toneInterval! : p.interval!,
@@ -56,46 +56,16 @@ export const device: Module = {
             max: toneNames.length,
             step: 1,
             value: 0,
-            legacyValue: 0,
             choices: ['Sine', ...toneNames],
           },
         ]
       : []),
-    {
-      key: 'voices',
-      label: 'Voices',
-      min: 0,
-      max: 1,
-      step: 1,
-      value: 1,
-      legacyValue: 0,
-      added: true,
-      choices: ['2', '10'],
-    },
+    { key: 'voices', label: 'Voices', min: 0, max: 1, step: 1, value: 1, choices: ['2', '10'] },
     { key: 'rate', label: 'Rate', min: -20, max: 20, step: 0.1, value: 3, unit: ' st/s' },
-    {
-      key: 'toneDropoff',
-      label: 'Dropoff',
-      min: 0,
-      max: 127,
-      step: 0.1,
-      value: 32,
-      legacyValue: 32,
-      added: true,
-    },
+    { key: 'toneDropoff', label: 'Dropoff', min: 0, max: 127, step: 0.1, value: 32 },
     { key: 'dropoff', label: 'Pair dropoff', min: 0, max: 127, step: 1, value: 32 },
     { key: 'pitch', label: 'Pitch', min: 0, max: 127, step: 1, value: 60 },
-    {
-      key: 'toneInterval',
-      label: 'Interval',
-      min: 0,
-      max: 127,
-      step: 0.1,
-      value: 12,
-      legacyValue: 12,
-      added: true,
-      unit: ' st',
-    },
+    { key: 'toneInterval', label: 'Interval', min: 0, max: 127, step: 0.1, value: 12, unit: ' st' },
     { key: 'interval', label: 'Pair interval', min: 0, max: 127, step: 1, value: 12, unit: ' st' },
     { key: 'gain', label: 'Gain', min: 0, max: 5, step: 0.01, value: 0.3 },
   ],

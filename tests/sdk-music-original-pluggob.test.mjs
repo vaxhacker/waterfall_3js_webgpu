@@ -18,6 +18,7 @@ import {
   constellation,
 } from './midi/workstation.mjs'
 
+// Settings that a new device does not start with, and what it starts with.
 const versions = {
   loadeddice: [{ drawing: 0 }, { drawing: 1 }],
   threeweirs: [
@@ -52,7 +53,6 @@ const { outputFiles } = await build({
         "export { startRack } from '@waterfallmusic/sdk/constellation/scheduler'",
         "export { createRack } from '@waterfallmusic/sdk/constellation/host'",
         "export { programSource } from '@waterfallmusic/sdk/programs'",
-        "export { readDevicePatch } from '@waterfallmusic/sdk/constellation/parameters'",
       )
       .join('\n'),
   },
@@ -69,14 +69,14 @@ const modules = await import(
 )
 const rate = 48000
 const old = id => ({ ...fresh(id).patch, ...versions[id][0] })
-// Reference values and Float32 samples from 9988cde201, before these dials existed.
+// Reference values and Float32 samples recorded at 9988cde201 with those settings.
 const hash = data => createHash('sha256').update(data).digest('hex').slice(0, 24)
 const digest = values => hash(JSON.stringify(values))
 const sample = fn => Array.from({ length: 64 }, (_, i) => fn(i))
 const near = (n, expected, tolerance = 1e-9) =>
   assert.ok(Math.abs(n - expected) <= tolerance, n + ' vs ' + expected)
 
-test('old rack objects and song files restore the old sound, new slots and factory patches opt in', t => {
+test('rack objects and song files keep every setting, new slots and factory patches have the start', t => {
   const project = new MusicProject()
   const transport = new MusicTransport(project)
   const docs = new MusicDocuments(project, transport)
@@ -92,8 +92,8 @@ test('old rack objects and song files restore the old sound, new slots and facto
       assert.equal(slot.patch[key], start[key], id + '/' + key)
       for (const { name, patch } of modules[id].device.presets)
         assert.equal(patch[key], start[key], id + '/' + name + '/' + key)
-      delete slot.patch[key]
     }
+    Object.assign(slot.patch, before)
     rack[id] = slot
   }
   rack.bentreed.patch.drive = 15
@@ -101,23 +101,22 @@ test('old rack objects and song files restore the old sound, new slots and facto
   rack.threeweirs.patch.clock = 2
   const file = JSON.stringify({ ...JSON.parse(docs.save()), constellation: rack })
   project.setConstellation(rack)
-  const upgraded = project.constellation
+  const given = project.constellation
   project.setConstellation({})
   assert.doesNotThrow(() => docs.inspect(file))
   docs.load(file)
   for (const id of ids) {
-    const expected = { ...rack[id].patch, ...versions[id][0] }
-    assert.deepEqual(upgraded[id].patch, expected)
-    assert.deepEqual(project.constellation[id].patch, expected)
+    assert.deepEqual(given[id].patch, rack[id].patch)
+    assert.deepEqual(project.constellation[id].patch, rack[id].patch)
   }
   const saved = docs.save()
-  assert.deepEqual(JSON.parse(saved).constellation, rack)
   project.setConstellation(Object.fromEntries(ids.map(id => [id, fresh(id)])))
-  const modern = docs.save()
+  const initial = docs.save()
   docs.load(saved)
   assert.equal(docs.save(), saved)
-  docs.load(modern)
-  assert.equal(docs.save(), modern)
+  for (const id of ids) assert.deepEqual(project.constellation[id].patch, rack[id].patch)
+  docs.load(initial)
+  assert.equal(docs.save(), initial)
   docs.revert()
   assert.equal(docs.save(), saved)
 })
@@ -242,11 +241,12 @@ function assertStereo(legacy, unit, ctx, patch) {
   assert.ok(a.tau >= 0.003 && a.tau === b.tau && a.v + b.v === 1)
 }
 
-test('Bent Reed preserves separate channels through a flat curve and restores the mono return exactly', () => {
+test('Bent Reed preserves separate channels through a flat curve and returns mono at its own level', () => {
   const m = modules.bentreed
   const p = old('bentreed')
-  const legacy = graph('bentreed', p)
-  const level = legacy.out.inputs[0].gain.value
+  const mono = graph('bentreed', p)
+  // The last node rounds peaks. The output level is before it.
+  const level = mono.out.inputs[0].inputs[0].gain.value
   assert.equal(
     digest([m.table(p), sample(i => m.transfer(p, (i - 32) / 32) * level)]),
     '0128ec0e8b1399f35b28b75b',
@@ -262,9 +262,9 @@ test('Bent Reed preserves separate channels through a flat curve and restores th
   const signal = wave.map(x => m.transfer(flat, x) * trim)
   assert.ok(signal.every((s, i) => Math.abs(s - wave[i]) < 1e-12))
   near(clean(signal, 440), 0.5)
-  assertStereo(legacy, unit, ctx, flat)
+  assertStereo(mono, unit, ctx, flat)
   unit.close()
-  legacy.unit.close()
+  mono.unit.close()
 })
 
 // Static Web Audio low-pass response with the actual frequency and Q events.
@@ -647,39 +647,42 @@ test('Lucky Spill integrates line segments, including flat tops, zero gaps and f
 
 const reviewed = [...ids, 'fourotters', 'foreverfalls', 'floodbell', 'eddyfield', 'wildrice']
 
-function earlier(id, slot) {
-  for (const d of constellation[id].dials) if (d.added) delete slot.patch[d.key]
-  if (id === 'foreverfalls') slot.patch.gain = 0.8
-  if (id === 'millwheel') slot.patch.division = 12
-  if (id === 'floodbell') slot.patch.harmonic = 2
+/** Turn dials of a slot away from where a new device starts. */
+function edited(id, slot) {
+  Object.assign(slot.patch, versions[id]?.[0], {
+    fourotters: { bend: 0 },
+    foreverfalls: { voices: 0, gain: 0.8 },
+    floodbell: { harmonic: 2 },
+    eddyfield: { engine: 0 },
+    wildrice: { engine: 0 },
+    millwheel: { division: 12 },
+  }[id])
   return slot
 }
 
-browserTest(() => {})('shared programs decode old Constellation values before matching and recall', t => {
+browserTest(() => {})('shared programs keep every Constellation value for matching and recall', t => {
   const song = new MusicProject()
   t.after(() => song.close())
   song.addMidiTrack()
   for (const id of reviewed) {
-    const data = earlier(id, fresh(id)).patch
+    const { patch } = fresh(id)
+    const data = edited(id, fresh(id)).patch
     const key = 'constellation:' + id
     // An effect of the rack belongs to the song, the others go on a track.
     if (constellation[id].kind !== 'effect') addDevice(song, 1, key)
     const row = [...songDevices(song), ...devicesOn(song, 1)].find(d => d.entry.key === key)
     const source = modules.programSource(row)
     localStorage.setItem('waterfallmusic.presets.v1.' + key, JSON.stringify([{ name: 'Before', data }]))
-    const expected = modules.readDevicePatch(constellation[id], data)
     assert.ok(
       source.list().some(item => item.id === 'user:Before'),
       id,
     )
     source.load('user:Before')
-    assert.deepEqual(row.settings.read(), expected, id)
+    assert.deepEqual(row.settings.read(), data, id)
     assert.deepEqual(source.current(), { id: 'user:Before', edited: false })
-    const changed = constellation[id].dials.find(d => d.added && d.legacyValue !== d.value)
-    if (changed) {
-      row.settings.write({ [changed.key]: changed.value })
-      assert.notEqual(source.current().id === 'user:Before' && !source.current().edited, true)
-    }
+    const dial = Object.keys(data).find(k => data[k] !== patch[k])
+    row.settings.write({ [dial]: patch[dial] })
+    assert.notEqual(source.current().id === 'user:Before' && !source.current().edited, true, id)
   }
 })
 
@@ -1188,10 +1191,10 @@ test('Eight Springs releases silent banks without close or another attack', () =
   assert.equal(nodes.filter(n => n.kind === 'oscillator' && n.outputs.length).length, 0)
 })
 
-test('raw older slots mount with their own defaults and untouched data', async t => {
+test('raw slots mount with their own settings and untouched data', async t => {
   const { api, root, key } = await panels(t)
   for (const id of reviewed) {
-    let rack = { [id]: earlier(id, api.fresh(id)) }
+    let rack = { [id]: edited(id, api.fresh(id)) }
     rack[id].level = 0
     rack[id].on = true
     const saved = JSON.stringify(rack)
@@ -1212,10 +1215,9 @@ test('raw older slots mount with their own defaults and untouched data', async t
   }
 })
 
-test('Linear explicitly restores unity on an older Bent Reed', async t => {
+test('Linear brings a turned down Bent Reed back to unity and leaves it mono', async t => {
   const { api, root, key, press } = await panels(t)
-  const old = earlier('bentreed', api.fresh('bentreed'))
-  let rack = api.readRack({ bentreed: old })
+  let rack = api.readRack({ bentreed: edited('bentreed', api.fresh('bentreed')) })
   api.render(
     api.devicePanel(rack, 'bentreed', next => {
       rack = next

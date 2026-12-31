@@ -54,14 +54,9 @@ const dials: Dial[] = [
   },
   dial('gate', 'Gate', 5, 100, '%'),
   dial('velocity', 'Velocity', 1, 127),
-  {
-    ...dial('touch', 'Velocity response', 0, 1),
-    choices: ['Sustain', 'Peak and sustain'],
-    legacyValue: 0,
-    added: true,
-  },
-  { ...dial('poly', 'Envelopes', 0, 1), choices: ['Shared', '16 voices'], legacyValue: 0, added: true },
-  { ...dial('curve', 'Curve', -0.9, 0.9, '', false, 0.01), legacyValue: 0, added: true },
+  { ...dial('touch', 'Velocity response', 0, 1), choices: ['Sustain', 'Peak and sustain'] },
+  { ...dial('poly', 'Envelopes', 0, 1), choices: ['Shared', '16 voices'] },
+  dial('curve', 'Curve', -0.9, 0.9, '', false, 0.01),
   dial('attack', 'Attack', 2, 8002, ' ms'),
   dial('decay', 'Decay', 2, 6002, ' ms'),
   dial('sustain', 'Sustain', 0, 127),
@@ -232,7 +227,7 @@ function springVoice(ctx: BaseAudioContext, output: AudioNode, at?: number, inte
       return stop
     },
     strike(p: Patch, time: number, seconds: number) {
-      // The 1.28 shared contour damps its previous note over 3 ms.
+      // A strike damps the one before it over 3 ms.
       if (end() > time - 0.003) fade(time)
       else amp.setValueAtTime(0, time)
       const points = envelope(p, time, seconds)

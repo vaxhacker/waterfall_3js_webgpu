@@ -112,7 +112,7 @@ function ring(
   const gain = 0.106 * level
   envelope.setValueAtTime(0, start)
   envelope.linearRampToValueAtTime(gain, peak)
-  // Use straight ramps for the new pairs. The patch gives the peak and
+  // Use straight ramps for the single pairs. The patch gives the peak and
   // end times, but its curve shape is unknown. Both ramps reach zero.
   if (!single) envelope.exponentialRampToValueAtTime(gain * 0.001, end - 0.004)
   envelope.linearRampToValueAtTime(0, end)
@@ -268,7 +268,6 @@ export const device: Module = {
       max: colors.length - 1,
       step: 1,
       value: 5,
-      legacyValue: 2,
       hidden: true,
     },
     {

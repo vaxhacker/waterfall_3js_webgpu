@@ -23,7 +23,7 @@ function draw(seed: number, index: number, lane: number) {
 export function palette(p: Patch, turn: number) {
   const deck = [p.sourceCard!]
   // The rest of the deck comes from the same family: the eight synthesized
-  // voices, as in older songs, or the recorded notes. Drums stay out of it.
+  // voices or the recorded notes. Drums stay out of it.
   const recorded = p.sourceCard! >= held(0)
   const pool = sampleNames
     .map((_, i) => i)

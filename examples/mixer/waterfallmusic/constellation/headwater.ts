@@ -1,4 +1,4 @@
-import { inputLevel, soundVersion } from '@waterfallmusic/sdk/devices/types'
+import { inputLevel } from '@waterfallmusic/sdk/devices/types'
 import type { Dial, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
 
 export const waves = ['Sine', 'Rise', 'Fall', 'Square', 'Random steps', 'Random drift', 'Random bits']
@@ -125,7 +125,7 @@ export function mixSample(p: Patch, tick: number, sample: number) {
 }
 
 export function modulate(p: Patch, tick: number, _index: number, samples?: Float32Array, target = 0.5) {
-  const delta = mixSample(p, tick, p.sum && p.soundVersion ? inputLevel(samples) : (samples?.at(-1) ?? 0))
+  const delta = mixSample(p, tick, p.sum ? inputLevel(samples) : 0)
   return Math.max(0, Math.min(1, target + p.bias! / 100 + delta / 2))
 }
 
@@ -138,7 +138,6 @@ function choice(key: string, label: string, value: number, choices: string[]): D
 }
 
 const dials: Dial[] = [
-  soundVersion,
   choice('trigger', 'Trigger', 0, [
     'Off',
     '¼ beat',

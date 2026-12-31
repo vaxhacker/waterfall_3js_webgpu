@@ -61,9 +61,7 @@ for (const { device, modulate } of [sounding, headwater]) {
     const p = { ...defaults(device), source: 0, mode0: 0, low0: 0, high0: 1, invert0: 0, sum: 1, tape: 1 }
     const read = (patch, x) => modulate(patch, 0, 0, new Float32Array(2048).fill(x))
     const spread = patch => Math.abs(read(patch, 0.5) - read(patch, -0.5))
-    const before = spread({ ...p, soundVersion: 0 })
-    t.diagnostic(`${device.id} spread ${before} ${spread(p)}`)
-    assert.equal(before, 0.5)
+    t.diagnostic(`${device.id} spread ${spread(p)}`)
     assert.equal(spread(p), 0)
     assert.ok(read(p, 0.5) > read(p, 0))
   })
