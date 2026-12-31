@@ -56,7 +56,7 @@ export class SliceScope extends LitElement {
   div{display:grid;grid-template-columns:60px 1fr;align-items:center}
   div+div{color:var(--hot,#ffb471)}
   span{font:700 11px ui-monospace,monospace;letter-spacing:.05em;text-transform:uppercase;text-align:center}
-  svg{display:block;width:100%;height:36px}
+  svg{display:block;width:100%;height:var(--trace-height,36px)}
  `
 }
 export function registerSliceScope() {

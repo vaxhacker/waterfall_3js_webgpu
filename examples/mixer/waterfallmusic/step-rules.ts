@@ -9,12 +9,14 @@ export class StepRules extends LitElement {
     },
     rows: { type: Number },
     label: {},
+    readMasks: { attribute: false, hasChanged: () => false },
     commit: { attribute: false, hasChanged: () => false },
     selected: { state: true },
   }
   declare masks: number[]
   declare rows: number
   declare label: string
+  declare readMasks?: () => number[]
   declare commit: (a: number[]) => void
   declare private selected: number
   private edit?: { id: number; mask: number[]; remove: boolean; col: number; row: number } | undefined
@@ -51,8 +53,10 @@ export class StepRules extends LitElement {
     const bit = 1 << row
     if (e.type === 'pointerdown') {
       if (e.button || this.edit) return
+      const mask = (this.readMasks?.() ?? this.masks).slice()
+      if (mask.length !== this.masks.length) return
       node.setPointerCapture(e.pointerId)
-      this.edit = { id: e.pointerId, mask: this.masks.slice(), remove: !(this.masks[col]! & bit), col, row }
+      this.edit = { id: e.pointerId, mask, remove: !(mask[col]! & bit), col, row }
     }
     if (!this.edit || e.pointerId !== this.edit.id) return
     e.preventDefault()
@@ -111,8 +115,9 @@ export class StepRules extends LitElement {
         aria-label=${'Allow step ' + (col + 1) + ' row ' + (row + 1)} tabindex=${i === this.selected ? 0 : -1}
         @click=${(e: MouseEvent) => {
           if (!e.detail) {
-            const next = a.slice()
-            this.toggle(next, col, bit, included)
+            const next = (this.readMasks?.() ?? this.masks).slice()
+            if (next.length !== this.masks.length) return
+            this.toggle(next, col, bit, !(next[col]! & bit))
             this.commit(next)
           }
         }}></button>`

@@ -245,6 +245,7 @@ const panel = directive(
         level: { dial: levelDial(spec), value: slot.level, change: level => this.edit(() => ({ level })) },
         art: faces[id]!({
           patch,
+          readPatch: () => transport.readRack?.()[id]?.patch ?? patch,
           context: transport.context,
           targets,
           running: !!running && slot.on,

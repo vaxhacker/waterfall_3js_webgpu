@@ -7,6 +7,8 @@ export interface Face {
   length?: number
   notes?: readonly import('@waterfallmusic/sdk/constellation/parameters').Pulse[]
   patch: Patch
+  /** Read edits made since this face was drawn, including changes from other views. */
+  readPatch?: (() => Patch) | undefined
   change: (values: Patch) => void
   /** Fractional sixteenth note. */
   tick: number

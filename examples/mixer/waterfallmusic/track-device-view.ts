@@ -144,7 +144,8 @@ const views: Record<string, View> = {
   chain(id, { project, transport, device }) {
     if (isBasic(id)) return basicView(id, device)
     const model = deviceBank.get(id)
-    if (!model || !device.settings) return nothing
+    const settings = device.settings
+    if (!model || !settings) return nothing
     const { sequence } = project
     const now = () =>
       transport.playing ? (sequence.patternTime(transport.position) * sequence.tempo) / 15 : -1
@@ -153,10 +154,11 @@ const views: Record<string, View> = {
       // An instrument without a MIDI stage plays the final notes, even when
       // Transpose was appended after it in the saved device order.
       sequence.score(device.channel, model.kind === 'instrument' && !model.process ? undefined : id),
-      device.settings.read() as Patch,
+      settings.read() as Patch,
       editor(project, device),
       {
         tick: Math.max(0, now()),
+        readPatch: () => settings.read() as Patch,
         now,
         titled: true,
         player: project.clips.events,

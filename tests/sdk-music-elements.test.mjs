@@ -714,6 +714,8 @@ test('the Riffle insert edits the host rack through reusable Lit controls, witho
   }
   assert.equal(panel.querySelector('input[type=file],audio,video'),null)
   assert.equal(panel.querySelector('.rf-status').textContent,'Stopped')
+  assert.ok(panel.querySelector('.rf-name img').getAttribute('src'))
+  assert.equal(panel.querySelector('.rf-name small').textContent, 'Waterfall Co.')
   const scope = panel.querySelector('music-slice-scope')
   await scope.updateComplete
   assert.deepEqual(Array.from(scope.shadowRoot.querySelectorAll('svg'), svg => svg.getAttribute('aria-label')),
@@ -737,6 +739,28 @@ test('the Riffle insert edits the host rack through reusable Lit controls, witho
   await lane.updateComplete
   assert.equal(lane.matrix,true)
   assert.equal(lane.values.length,8)
+  const checkMarkers = async (count, first) => {
+    await lane.updateComplete
+    const icons = lane.shadowRoot.querySelectorAll('[role=slider] b .marker path')
+    const directions = panel.querySelectorAll('.rf-dir button svg path')
+    assert.equal(icons.length, count)
+    assert.equal(directions.length, count)
+    for (let i = 0; i < count; i++) {
+      assert.equal(icons[i].getAttribute('d'), directions[i].getAttribute('d'))
+    }
+    if (first) assert.ok(lane.shadowRoot.querySelector('[role=slider]').getAttribute('aria-valuetext').endsWith(first))
+  }
+  await checkMarkers(8, 'Forward')
+  const adjust = label => lane.shadowRoot.querySelector('button[aria-label="' + label + ' value"]').click()
+  const initialSlice = lane.values[0]
+  adjust('Increase')
+  adjust('Increase')
+  await lane.updateComplete
+  assert.equal(lane.values[0], initialSlice + 2)
+  adjust('Decrease')
+  adjust('Decrease')
+  await lane.updateComplete
+  assert.equal(lane.values[0], initialSlice)
   lane.waveform = Float32Array.of(1, 0, .5)
   await lane.updateComplete
   const grid = lane.shadowRoot.querySelector('.grid')
@@ -746,10 +770,14 @@ test('the Riffle insert edits the host rack through reusable Lit controls, witho
   await lane.updateComplete
   assert.equal(grid.querySelector('.waveform'), null)
   press('Step 1 Forward')
+  await checkMarkers(8, 'Reverse')
   press('Step 1 Reverse')
+  await checkMarkers(8, 'Mute')
   assert.ok(panel.querySelector('[aria-label="Step 1 Mute"]'))
   press('32 steps')
+  await checkMarkers(32)
   press('Shift')
+  await checkMarkers(0)
   press('Rules')
   const rules=panel.querySelector('music-step-rules')
   await rules.updateComplete

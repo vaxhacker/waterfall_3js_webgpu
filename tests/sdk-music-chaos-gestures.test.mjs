@@ -225,3 +225,101 @@ test('Forklight Fiesta keeps new events, rotation and both Jam limits when the c
   const global = await bank({ tab: 2 }, ['transpose', 'seed', 'window'])
   global.sweep()
 })
+
+for (const live of [false, true]) {
+  const key = live ? 'constellation:rifflelive' : 'chain:riffle'
+  test(`${key} keeps button bursts, packed steps and slider edits between paints`, async t => {
+    const { project, rack, chain, row, window } = await panel(t, 1, key)
+    const face = live ? rack.querySelector('music-rifflelive-studio') : rack
+    const paint = async () => { await chain.updateComplete; await face.updateComplete }
+    await paint()
+    const root = live ? face.shadowRoot : rack.querySelector('.riffle')
+    const read = () => row().settings.read()
+    const button = title => [...root.querySelectorAll('button')].find(el => el.textContent.trim() === title)
+    const twice = el => { el.click(); el.click() }
+    const before = read()
+    twice(button('Freeze'))
+    twice(button(live ? 'FX' : 'Freeze FX'))
+    twice(root.querySelector(live ? '.rf-link' : '.rf-grid button'))
+    twice(root.querySelector('.rf-roll'))
+    if (live) {
+      twice(button('Hold'))
+      button('Scope').click()
+      button('Waveform').click()
+    }
+    await paint()
+    for (const field of ['freeze', 'freezeFx', 'link', ...(live ? ['lock'] : [])])
+      assert.equal(read()[field], before[field], field)
+    assert.equal(read().seed, (before.seed + 2) % 1024)
+
+    if (live) {
+      assert.equal(read().scope, before.scope ^ 3)
+      // Both direction cells are stored in the same number.
+      const cells = () => [...root.querySelectorAll('.rf-dir button')].slice(0, 2)
+      const expected = cells().map(el => (+el.dataset.dir + 1) % 3)
+      assert.equal(expected.length, 2)
+      for (const el of cells()) el.click()
+      await paint()
+      assert.deepEqual(cells().map(el => +el.dataset.dir), expected)
+
+      // A fader in another view can write just before a pattern change.
+      row().settings.write({ gain: -11 })
+      root.querySelector('[aria-label="Pattern 2"]').click()
+      await paint()
+      root.querySelector('[aria-label="Pattern 1"]').click()
+      await paint()
+      assert.equal(read().gain, -11)
+    }
+
+    // Two keys on one cell, followed by another cell in the same turn.
+    const lane = root.querySelector('music-step-lane')
+    await lane.updateComplete
+    const grid = lane.shadowRoot.querySelector('[role=group]')
+    for (const key of ['Home', 'ArrowUp', 'ArrowUp', 'ArrowRight', 'End'])
+      grid.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    await paint()
+    await lane.updateComplete
+    assert.deepEqual([...lane.values.slice(0, 2)], [lane.min + 2 * lane.step, lane.max])
+
+    if (live) {
+      button('Rules').click()
+      await paint()
+      const rules = root.querySelector('music-step-rules')
+      await rules.updateComplete
+      const choices = rules.shadowRoot.querySelectorAll('button')
+      choices[0].click()
+      choices[1].click()
+      await paint()
+      await rules.updateComplete
+      assert.deepEqual([...rules.masks.slice(0, 2)], Array(2).fill(2 ** (rules.rows - 1)))
+      button('Rules').click()
+      await paint()
+    }
+
+    const rng = random('gestures/' + key)
+    const seen = new Set()
+    for (const tab of live ? root.querySelectorAll('.rf-pick') : [null]) {
+      tab?.click()
+      await paint()
+      const ranges = [...root.querySelectorAll('input[type=range]')]
+      for (let pass = 0; pass < 2 + rounds; pass++) {
+        const expected = new Map()
+        for (const [i, slider] of ranges.entries()) {
+          const field = live ? slider.closest('[data-key]').dataset.key : ['smooth', 'wet', 'gain'][i]
+          const lo = +slider.min, hi = +slider.max, step = +slider.step
+          const tick = Math.floor(rng() * (1 + Math.round((hi - lo) / step)))
+          const value = pass === 0 ? lo : pass === 1 ? hi : Number((lo + step * tick).toFixed(8))
+          input(slider, value)
+          seen.add(field)
+          expected.set(field, value)
+        }
+        const actual = read()
+        for (const [field, value] of expected)
+          assert.equal(field === 'level' ? project.constellation.rifflelive.level : actual[field], value,
+            `${key}, seed ${seed}, pass ${pass}, ${field}`)
+        await paint()
+      }
+    }
+    assert.equal(seen.size, live ? 20 : 3)
+  })
+}

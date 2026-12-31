@@ -56,6 +56,7 @@ export function devicePanel(
     sequence.editChain(n, { configure: d.id, patch: values })
   }
   return drawPanel(d, sequence.score(n, d.id), patch, change, tick, now, sequence, false, {
+    readPatch: () => sequence.chain(n).patches?.[d.id] ?? patch,
     outputMessages: () => monitorOutput(sequence),
   })
 }
@@ -75,12 +76,13 @@ export function rackPanel(
     audition,
     player,
     outputMessages,
+    readPatch,
   }: { tick?: number; now?: () => number; titled?: boolean } & Pick<
     Face,
-    'audition' | 'player' | 'outputMessages'
+    'audition' | 'player' | 'outputMessages' | 'readPatch'
   > = {},
 ) {
-  const own = { audition, player, outputMessages }
+  const own = { audition, player, outputMessages, readPatch }
   return drawPanel(device, score, patchFor(device, patch), change, tick, now, change, titled, own)
 }
 
@@ -94,7 +96,7 @@ function drawPanel(
   owner: object,
   /** The titlebar around it shows the name and the presets. */
   titled = false,
-  desk: Pick<Face, 'audition' | 'player' | 'outputMessages'> = {},
+  desk: Pick<Face, 'audition' | 'player' | 'outputMessages' | 'readPatch'> = {},
 ) {
   const n = score.channel
   // The guitar face owns its power and program selector where no titlebar has them.
