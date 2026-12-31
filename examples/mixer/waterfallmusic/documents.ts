@@ -11,6 +11,7 @@ import {
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { restoreVersions, soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { classicWaveKeys, initialWave } from '@waterfallmusic/sdk/devices/one-model'
+import { readDevices, type DeviceList } from '@waterfallmusic/sdk/owners'
 import { readRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { generate, generators, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
 import {
@@ -87,8 +88,7 @@ interface SongData {
 type SongVersion =
   | { version: 1; routing?: never; submix?: never; sendModes?: never }
   | { version: 2; routing: TrackRouting[]; submix?: Submix; sendModes?: SendModes }
-  | {
-      version: 3
+  | (({ version: 3; devices?: never } | { version: 4; devices: DeviceList }) & {
       routing: TrackRouting[]
       submix?: Submix
       sendModes?: SendModes
@@ -96,10 +96,10 @@ type SongVersion =
       constellation?: Rack
       clipOutputs: [ClipDestination, ClipDestination]
       legacySources: boolean
-    }
+    })
 
 export type MusicSong = SongData & SongVersion
-type LoadedSong = Extract<MusicSong, { version: 3 }>
+type LoadedSong = Extract<MusicSong, { version: 3 | 4 }>
 
 const limit = 8 * 1024 * 1024
 const buses = musicInputs.map(strip => strip.id)
@@ -165,7 +165,11 @@ function savedGenerator(generator: GeneratorState) {
   return generator.active || generator.layer || Object.keys(generator.patches).length ? { generator } : {}
 }
 
-function savedRouting(sequence: Px24XXL, submix: Submix = {}, sendModes = legacySends): SongVersion {
+function savedRouting(
+  sequence: Px24XXL,
+  submix: Submix = {},
+  sendModes = legacySends,
+): Extract<SongVersion, { version: 1 | 2 }> {
   const routing = channelNumbers.map(n => sequence.routing(n))
   if (!same(sendModes, legacySends))
     return { version: 2, routing, sendModes, ...(Object.keys(submix).length ? { submix } : {}) }
@@ -236,8 +240,9 @@ function readSong(text: string) {
       throw TypeError('Invalid song data.')
     return value
   })
-  if (!object(song) || (song.version !== 1 && song.version !== 2 && song.version !== 3))
-    throw TypeError('Choose a WaterfallMusic version 1, 2 or 3 song.')
+  if (!object(song) || (song.version !== 1 && song.version !== 2 && song.version !== 3 && song.version !== 4))
+    throw TypeError('Choose a WaterfallMusic version 1, 2, 3 or 4 song.')
+  const modern = song.version === 3 || song.version === 4
   // Older files mixed each receiver on its instrument strip.
   if (song.version === 1) {
     if (!Object.hasOwn(song, 'chains')) song.chains = channelNumbers.map(() => emptyMidiChain())
@@ -248,9 +253,10 @@ function readSong(text: string) {
       ...(Object.hasOwn(song, soundVersion.key) ? [soundVersion.key] : []),
       ...(Object.hasOwn(song, 'trackLayout') ? ['trackLayout'] : []),
       ...(Object.hasOwn(song, 'mixer') ? ['mixer'] : []),
-      ...(song.version === 3 ? ['clipOutputs', 'legacySources'] : []),
-      ...(song.version === 3 && Object.hasOwn(song, 'stripFeeds') ? ['stripFeeds'] : []),
-      ...(song.version === 3 && Object.hasOwn(song, 'constellation') ? ['constellation'] : []),
+      ...(modern ? ['clipOutputs', 'legacySources'] : []),
+      ...(song.version === 4 ? ['devices'] : []),
+      ...(modern && Object.hasOwn(song, 'stripFeeds') ? ['stripFeeds'] : []),
+      ...(modern && Object.hasOwn(song, 'constellation') ? ['constellation'] : []),
       ...(song.version !== 1 ? ['routing'] : []),
       ...(song.version !== 1 && Object.hasOwn(song, 'sendModes') ? ['sendModes'] : []),
       ...(song.version !== 1 && Object.hasOwn(song, 'submix') ? ['submix'] : []),
@@ -316,12 +322,16 @@ function readSong(text: string) {
     for (const [i, name] of layout.midiNames.entries()) sequence.renameChannel(i + 1, name)
     if (!layout.names.some(Boolean) && !layout.midiNames.some(Boolean)) delete song.mixer
   }
-  if (song.version === 3) {
+  if (modern) {
     if (song.constellation !== undefined) {
       const rack = readRack(song.constellation)
       if (!rack) throw TypeError('Invalid Constellation rack.')
       if (Object.keys(rack).length) song.constellation = rack
       else delete song.constellation
+    }
+    if (song.version === 4) {
+      if (!song.trackLayout) throw TypeError('Missing device tracks.')
+      song.devices = readDevices(song.devices, song.trackLayout.midi, song.constellation ?? {})
     }
     if (
       typeof song.legacySources !== 'boolean' ||
@@ -333,12 +343,12 @@ function readSong(text: string) {
     if (song.legacySources && !same(song.clipOutputs, legacyClipOutputs))
       throw TypeError('Legacy clip outputs must match the original patch.')
   }
-  if (song.samplerChannel !== undefined && (song.samplerChannel !== 0 || song.version !== 3))
+  if (song.samplerChannel !== undefined && (song.samplerChannel !== 0 || !modern))
     sequence.channel(song.samplerChannel)
   sequence.clock(song.tempo, song.length)
   for (const id of buses) {
     const channel = inputChannel(song, id)
-    if (channel !== 0 || (song.version !== 3 && id === 'Wf33')) sequence.channel(channel)
+    if (channel !== 0 || (!modern && id === 'Wf33')) sequence.channel(channel)
   }
   for (const n of channelNumbers) {
     sequence.setChannel(n, song.channels[n - 1]!)
@@ -403,7 +413,7 @@ function readSong(text: string) {
       song.submix = checkedSubmix(song.submix)
       if (!Object.keys(song.submix).length) throw TypeError('Expected nonempty audio routes.')
     }
-    if (song.version === 3 && song.stripFeeds !== undefined) {
+    if (modern && song.stripFeeds !== undefined) {
       song.stripFeeds = checkedStripFeeds(song.stripFeeds, song.submix ?? {})
       if (!Object.keys(song.stripFeeds).length) throw TypeError('Expected nonempty strip inputs.')
     }
@@ -413,9 +423,7 @@ function readSong(text: string) {
     }
     const normalized = savedRouting(sequence, song.submix, song.sendModes)
     const expected =
-      song.version === 3 && !normalized.routing
-        ? channelNumbers.map(n => sequence.routing(n))
-        : normalized.routing
+      modern && !normalized.routing ? channelNumbers.map(n => sequence.routing(n)) : normalized.routing
     if (!same(expected, song.routing)) throw TypeError('Expected nonempty MIDI routing or takes.')
   }
   // The desk drops links to effects it does not have. Drop them here too, so an
@@ -528,12 +536,13 @@ export class MusicDocuments extends EventTarget {
       song.inputs.Wf33,
       song.submix,
       song.sendModes,
-      song.version === 3 ? song.stripFeeds : undefined,
+      song.version === 3 || song.version === 4 ? song.stripFeeds : undefined,
     )
   }
 
   private snapshot(): MusicSong {
-    const { sequence, receiver, constellation } = this.project
+    const { sequence, receiver, constellation, placements } = this.project
+    const devices = placements.saved
     const midiNames = channelNumbers.map(n => sequence.channelName(n))
     const names = this.project.audioNames
     // Keep the reserved 32nd audio name empty for the expandable mixer.
@@ -548,7 +557,7 @@ export class MusicDocuments extends EventTarget {
       trackLayout: this.project.tracks,
       ...(mixer ? { mixer } : {}),
       ...routes,
-      version: 3,
+      ...(devices ? { version: 4 as const, devices } : { version: 3 as const }),
       legacySources: this.project.instruments.legacy,
       ...(Object.keys(constellation).length ? { constellation } : {}),
       ...(Object.keys(this.project.stripFeeds).length ? { stripFeeds: this.project.stripFeeds } : {}),
@@ -580,7 +589,7 @@ export class MusicDocuments extends EventTarget {
     // A v1 file without a sampler input inherits the local channel or defaults to 10.
     const samplerChannel = file.samplerChannel ?? (project.sampler.routing.channel || 10)
     const song: LoadedSong =
-      file.version === 3
+      file.version === 3 || file.version === 4
         ? file
         : {
             ...file,
@@ -590,7 +599,7 @@ export class MusicDocuments extends EventTarget {
             routing: file.routing ?? channelNumbers.map(n => sequence.routing(n)),
             samplerChannel,
           }
-    if (file.version !== 3 || !song.trackLayout) song.trackLayout = everyTrack
+    if (file.version === 1 || file.version === 2 || !song.trackLayout) song.trackLayout = everyTrack
     const tracks = withPlayers(song)
     song.trackLayout = tracks
     const current = this.snapshot()
@@ -607,6 +616,7 @@ export class MusicDocuments extends EventTarget {
       project.soundVersion = song.soundVersion ?? soundVersion.legacyValue
       for (const slot of [0, 1] as const) project.routeClip(slot, song.clipOutputs[slot])
       project.setConstellation(song.constellation ?? {})
+      project.placements.restore(song.devices)
       project.receiver.setScene({ ...defaults, ...song.settings, tempo: song.tempo, audioTempo: song.tempo })
       project.receiver.tuneA(song.concertA)
       for (const bus of buses) {
@@ -753,7 +763,7 @@ export class SongFiles extends LitElement {
       this.requestUpdate()
     } catch {
       if (!signal.aborted)
-        this.reset('Could not open this file. Choose a WaterfallMusic v1, v2 or v3 song up to 8 MB.')
+        this.reset('Could not open this file. Choose a WaterfallMusic v1, v2, v3 or v4 song up to 8 MB.')
     }
   }
 

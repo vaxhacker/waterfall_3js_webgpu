@@ -319,8 +319,8 @@ test('no drag leaves an effect without a sound to work on', t => {
 })
 
 test('a bypassed instrument keeps its name and its strip, whichever bank it is from', t => {
-  for (const [id, { midi, kind, title }] of Object.entries(constellation)) {
-    if (!midi || kind !== 'instrument') continue
+  for (const [id, { kind, title }] of Object.entries(constellation)) {
+    if (kind !== 'instrument') continue
     const { project, s } = desk(t, 2)
     addDevice(project, 1, 'constellation:' + id)
     const bus = project.audioTo(1)

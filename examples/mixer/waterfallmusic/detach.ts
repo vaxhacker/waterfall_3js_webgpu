@@ -3,6 +3,8 @@ import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import type { Strip } from '@waterfallsim/studio/scene/strip-catalog'
 import { devices, type Slot } from '@waterfallmusic/sdk/constellation/bank'
+import { detachRoutes, studioModulator } from '@waterfallmusic/sdk/studio-routes'
+import type { Placement } from '@waterfallmusic/sdk/owners'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 
 // A device leaves its track the same way whether it goes alone or with the
@@ -18,6 +20,26 @@ export function constellationOn(project: MusicProject, channel: number): readonl
     const at = kind === 'instrument' ? slot.channel : slot.patch.noteSource ? (slot.channel ?? 1) : 0
     return at === channel ? [id] : []
   })
+}
+
+/** A device leaves its patch at rest. Undo only reclaims a
+ * model that has not been installed on another track since. */
+export function detachPlaced(project: MusicProject, row: Placement): () => void {
+  const restore = project.placements.take(row)
+  if (studioModulator(row.key)) {
+    const reconnect = detachRoutes(project, row.key)
+    return () => {
+      if (restore()) reconnect()
+    }
+  }
+  const id = row.key.slice('constellation:'.length)
+  const was = project.constellation[id]!
+  const set = (slot: Slot) => project.setConstellation({ ...project.constellation, [id]: slot })
+  set({ ...was, on: false })
+  return () => {
+    const now = project.constellation[id]
+    if (now && restore() && was.on && !now.on) set({ ...now, on: true })
+  }
 }
 
 /** Switched off as well, or it would go on with its own pattern or clock. */

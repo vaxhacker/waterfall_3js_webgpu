@@ -163,3 +163,19 @@ test('no two views draw the same effect', t => {
   assert.equal(chain, undefined, 'A window of its own goes first')
   assert.deepEqual(elsewhere(1, true), elsewhere(2, true))
 })
+
+test('a window follows a placed pattern instrument between tracks and closes on removal', t => {
+  const { project, windows, open, titles } = desk(t)
+  const key = 'constellation:foreverfalls'
+  const uid = addDevice(project, 1, key)
+  windows.open(1, uid)
+  const [window] = open.values()
+  const moved = addDevice(project, 2, key)
+  assert.ok(!windows.isOut(1, uid))
+  assert.ok(windows.isOut(2, moved))
+  windows.open(2, moved)
+  assert.deepEqual([...open.values()], [window])
+  assert.match(titles()[0], /CH 02/)
+  find(project, 2, moved).remove()
+  assert.equal(open.size, 0)
+})

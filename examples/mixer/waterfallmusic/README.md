@@ -140,6 +140,8 @@ A host that passes its own clip deck to `<music-audio-print>` also gets clip out
 
 Version 3 songs preserve patterns, MIDI takes, channel names, instrument assignments, device chains, generators, Constellation slots, routes, monitoring taps, send modes, tuning and loop settings. Sampler audio, controller bindings and hardware permissions stay local.
 
+Placing a pattern instrument or a modulator without a MIDI input saves the song as version 4. Its `devices` list records the order, track and permanent number of each placement. The patch, power, level and connections stay in `constellation`. Studio keeps its routes in `settings` and saves bypass as `off` on the placement. Removing the last placement returns the song to version 3. Earlier builds cannot open version 4.
+
 Loading a version 1 or 2 song retains its original source connections. Older builds cannot read version 3. Save a separate copy if you still need the original.
 
 ## Write a part in Millrace
@@ -161,11 +163,13 @@ Choose a key, mode and octave. Close folds triads into a common register, Root u
 | Kind           | What it does                                                                                             |
 | -------------- | -------------------------------------------------------------------------------------------------------- |
 | **MIDI**       | Writes or changes notes. PX-24XXL, 32 generators such as **Millrace**, and tools such as **Transpose**.  |
-| **Instrument** | Turns the notes of the track into sound. Try **One Wave**, **WF-33** or **Sampler**.                     |
+| **Instrument** | Plays the track’s notes or its own pattern. Try **One Wave**, **WF-33** or **Falls Forever**.            |
 | **Effect**     | Changes the sound on the audio strip that the track plays into. EQs, reverbs, delays, compressors, tape. |
 | **Modulator**  | Moves the controls of other devices.                                                                     |
 
 Every device opens in a window of its own with the button in its titlebar, and so does the whole chain. **Apps** holds the mixers and tools, and the Constellation devices that play for the whole song instead of a track.
+
+An instrument with its own pattern starts with Play, even on a track with no notes. Its sound follows the track’s volume, pan, mute, solo and **Audio To**. The track can still send its notes elsewhere. Pick the same instrument on another track to move it there. A pattern in an older song keeps its original output until you put it on a track.
 
 Three entries overlap. **Rain Radar**, **Jungle Gym** and **Note Water Motel** each have a track generator and a Constellation **Mini** with a built-in voice. Choose the generator to drive your own instrument or the Mini to hear its own sound. The 66 slots also include 14 Pluggo adaptations, among them **Falls Forever**, **Otter Space** and **Eddy Spaghetti**.
 
@@ -191,9 +195,13 @@ Break Deck has sixteen recorded drum breaks. Set **Reels** to **Breaks** or pick
 
 ### Connect two Constellation slots
 
-1. Open **Falls Forever** in **Apps** and turn it on.
-2. Open **Cascade Eight**, turn it on and set **Output 1** to **Falls Forever · Rate**.
+1. Choose **Add device** on a track and select **Falls Forever**.
+2. Add **Cascade Eight** and set **Output 1** to **Falls Forever · Rate**.
 3. Press Play. In Cascade Eight, select **Unassigned** on the same output to remove the modulation.
+
+A Constellation modulator can move knobs on other tracks. Muting its own track leaves those connections running. Bypass stops the modulation and keeps the connections. Moving **Headwater Hi-Fi**, **Sounding Line Bait Co.** or **Fossil Record Co.** leaves its input strip in place.
+
+**LFO Studio**, **Sens0R** and **Octopus** each have one place in the song. Choose the same device on another track to move it. Bypass rests its routes. Removing the device disconnects them. Undo restores the connections you left unchanged.
 
 On panels with **Notes**, choose **Internal** or a MIDI channel from **CH 1** through **CH 16**. To play a compatible instrument from a strip, press **Add device** on its track in MIDI Mixer. The instrument follows the channel’s **Audio To** destination. A modulator listening to that channel can follow the notes without becoming its instrument.
 
