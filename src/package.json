@@ -2189,6 +2189,7 @@
     "./ui/script-prompt": "./ui/script-prompt.ts",
     "./ui/script-shown": "./ui/script-shown.ts",
     "./ui/script-studio": "./ui/script-studio.ts",
+    "./ui/script-syntax": "./ui/script-syntax.ts",
     "./ui/script-terminals": "./ui/script-terminals.ts",
     "./ui/script-things": "./ui/script-things.ts",
     "./ui/scripture-bars": "./ui/scripture-bars.ts",

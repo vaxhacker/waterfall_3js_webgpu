@@ -43,7 +43,7 @@ export function nativeApp(name: string, exact = false) {
   return found[0]!
 }
 
-export function makePanel(root: Part): Panel {
+export function makePanel(root: Part, canSelect: (key: Field) => boolean = isChoice): Panel {
   let count = 0
   function build(value: Part, depth: number): Panel {
     if (++count > 48 || depth > 10) throw Error('A panel can have 48 parts and 10 levels.')
@@ -72,7 +72,7 @@ export function makePanel(root: Part): Panel {
     const field = fieldNamed(title)
     if (field && (kind === 'meter' || kind === 'plot') && isNumber(field)) return { kind, title, field }
     if (field && (kind === 'slider' && isNumber(field) && !isToggle(field)
-      || kind === 'toggle' && isToggle(field) || kind === 'select' && isChoice(field)))
+      || kind === 'toggle' && isToggle(field) || kind === 'select' && canSelect(field)))
       return { kind: 'control', shown: { kind: 'setting', field }, title }
     throw Error(`Check ${kind}(${JSON.stringify(title)}) with help("layouts").`)
   }

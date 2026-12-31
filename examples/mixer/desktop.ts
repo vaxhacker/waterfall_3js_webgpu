@@ -130,18 +130,6 @@ export class DuetDesktop extends LitElement {
       :host([data-music]) nav button:not(.trigger) {padding-inline:4px}
     }
     :host([data-music]) .patch { display:flex;flex-wrap:wrap;gap:10px;align-items:center; padding:9px 14px; color:#f3fbfc; background:#16272be8; border-bottom:1px solid #ffffff21 }
-    .music-script {color:#f3fbfc;display:grid;min-width:0;grid-template-columns:minmax(0,1fr);gap:12px;padding:14px;background:#102226}
-    .music-script .examples,.music-script .prompt {display:flex;gap:6px}
-    .music-script .examples {flex-wrap:wrap}
-    .music-script button{background:#224248;padding:7px;border-radius:7px;font:13px monospace}
-    .music-script button:not(.run):hover{color:var(--aqua)}
-    .music-script .run:hover{background:#c7ffea;color:#0d2825}
-    .music-script textarea {flex:auto;min-width:0;resize:vertical;font:15px/1.4 monospace;background:#07161a;color:#c0ffe4;border:1px solid #548687;border-radius:7px;padding:10px}
-    .music-script .run {background:#9fead6;color:#152824;padding-inline:12px;font:bold 14px system-ui}
-    .music-script article {padding:8px 0;border-top:1px solid #ffffff25}
-    .music-script :is(pre,code) {margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.45 monospace}
-    .music-script pre {color:var(--aqua)}
-    .music-script pre[data-error] {color:#ffb697}
     .patch select {background:#0a1619;color:var(--aqua);border:1px solid #ffffff38;border-radius:5px;padding:4px}
     .backdrop {position:fixed;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
     .pictures {container-type:inline-size;color:var(--desk-face,#f3fbfc)}
