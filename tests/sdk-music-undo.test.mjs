@@ -138,6 +138,63 @@ test('removing a track is not a step in the sampler history', t => {
   assert.equal(s.steps(1)[0].note, 40)
 })
 
+test('the sampler never moves to a new track that took an old number', t => {
+  const { p, docs } = desk(t, 1)
+  const { sampler } = p
+  sampler.route({ channel: 1 })
+  p.removeMidiTrack(1)
+  assert.equal(p.addMidiTrack(), 1)
+  assert.equal(sampler.routing.channel, 0)
+  p.removeMidiTrack(1)
+  p.undoRemoveTrack()
+  assert.equal(sampler.routing.channel, 0, 'The track that returned never had the sampler')
+  sampler.route({ channel: 1 })
+  sampler.undo()
+  assert.equal(sampler.routing.channel, 0, 'An older step names the first track')
+  sampler.redo()
+  assert.equal(sampler.routing.channel, 1)
+  const before = docs.save()
+  p.removeMidiTrack(1)
+  p.undoRemoveTrack()
+  assert.equal(docs.save(), before)
+})
+
+test('a song brings its own sampler input and leaves the pads alone', t => {
+  const { p, docs } = desk(t, 1)
+  const { sampler } = p
+  sampler.loadBuffer(1, { length: 4, sampleRate: 48000, numberOfChannels: 1, getChannelData: () => new Float32Array(4) })
+  sampler.route({ channel: 1, baseNote: 48 })
+  const other = desk(t, 2)
+  other.s.setStep(1, 1, { note: 50, velocity: 90 })
+  const mine = docs.save()
+  p.removeMidiTrack(1)
+  docs.load(other.docs.save())
+  p.removeMidiTrack(1)
+  p.undoRemoveTrack()
+  assert.equal(sampler.routing.channel, 0)
+  assert.equal(docs.save(), other.docs.save())
+  sampler.undo()
+  assert.equal(sampler.routing.channel, 0, 'A step from the last song does not reach into this one')
+  assert.ok(sampler.pad(1))
+  docs.load(mine)
+  assert.deepEqual({ ...sampler.routing }, { channel: 1, baseNote: 48, keyPad: 0 })
+  // A song that uses the same input adds no step.
+  sampler.route({ keyPad: 3 })
+  other.p.sampler.route({ channel: 1 })
+  docs.load(other.docs.save())
+  sampler.undo()
+  assert.deepEqual({ ...sampler.routing }, { channel: 1, baseNote: 48, keyPad: 0 })
+})
+
+test('a sampler switched off after its track was removed stays off', t => {
+  const { p } = desk(t, 1)
+  p.sampler.route({ channel: 1 })
+  p.removeMidiTrack(1)
+  p.sampler.route({ channel: 0 })
+  p.undoRemoveTrack()
+  assert.equal(p.sampler.routing.channel, 0)
+})
+
 test('a device switched off after the removal stays off', t => {
   const { p } = desk(t, 1)
   const [{ id }] = p.constellationTriggers()

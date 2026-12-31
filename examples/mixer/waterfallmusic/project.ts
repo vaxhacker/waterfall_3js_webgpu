@@ -461,13 +461,14 @@ export class MusicProject extends EventTarget {
       .map(({ id }) => ({ id, was: this.rack[id]! }))
       .concat(idle)
     let taken: ReturnType<Px24XXL['takeChannel']>
+    let returnSampler: () => void
     let rack: Rack
     this.remove(
       n,
       label,
       () => {
         for (const { id } of receivers) this.receive(id, 0)
-        this.sampler.setPresent(n, false)
+        returnSampler = this.sampler.release(n)
         for (const slot of this.constellationReceivers())
           if (slot.channel === n) this.receiveConstellation(slot.id, 0)
         for (const slot of this.constellationTriggers()) if (slot.channel === n) this.routeTrigger(slot.id, 0)
@@ -488,7 +489,7 @@ export class MusicProject extends EventTarget {
             to === 'source' || to === 'off' || (same(to) && this.layout.audio.includes(to)) ? to : 'off'
           restore()
           for (const { id } of receivers) if (!this.channel(id)) this.receive(id, n)
-          this.sampler.setPresent(n, true)
+          returnSampler()
           const returned = { ...this.rack }
           for (const { id, was } of devices) returned[id] = reconnected(this.rack[id], rack[id], was)
           this.setConstellation(returned)

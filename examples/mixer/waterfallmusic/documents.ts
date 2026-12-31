@@ -597,7 +597,7 @@ export class MusicDocuments extends EventTarget {
         const channel = inputChannel(song, bus)
         if (project.channel(bus) !== channel) project.receive(bus, channel)
       }
-      project.sampler.route({ channel: samplerChannel })
+      project.sampler.install(samplerChannel)
       for (const n of channelNumbers) project.routeAudio(n, song.audioTo![n - 1]!, false)
       project.clearInputUndo()
       project.replaceSubmix(song.submix ?? {}, false, song.sendModes ?? legacySends, song.stripFeeds ?? {})
