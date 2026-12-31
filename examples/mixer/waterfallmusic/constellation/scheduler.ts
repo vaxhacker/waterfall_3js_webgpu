@@ -268,6 +268,7 @@ const later: Allowance = { take: () => false }
 export function prepareRack(
   song: MusicProject,
   ctx: BaseAudioContext,
+  // The seconds that the song has run, as on its clock.
   offset: number,
   going: () => boolean,
   loop?: LoopClock,
@@ -280,7 +281,7 @@ export function prepareRack(
   if (!Object.entries(rack).some(([id, slot]) => slot?.channel && devices[id]!.prepare)) return take
   const timing = { origin: 0, loop }
   const { at, pulse } = clockOf(song, timing)
-  const notes = readScore(score, offset, soundingLap(timing, score, offset).id)
+  const notes = readScore(score, songTime(timing, score, offset), soundingLap(timing, score, offset).id)
   let next = at(offset).beat
   const end = next + horizon
   /** Whether everything is ready. */
