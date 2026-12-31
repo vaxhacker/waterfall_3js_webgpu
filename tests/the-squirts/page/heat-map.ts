@@ -1,4 +1,5 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { Density } from '@waterfallsim/studio/ui/hardware/density'
 import focus from '../../../src/ui/styles/focus.css'
@@ -173,7 +174,7 @@ export class HeatMap extends LitElement {
     const ends = groups.flatMap((name, i) => (name === groups[i + 1] ? [] : [i + 1]))
     // For a screen reader this is a grid with the one cell that is being read.
     return html`<div class="map" tabindex="0" role="grid" aria-label=${this.label} aria-rowcount=${rows.length} aria-colcount=${columns.length}
-        aria-activedescendant=${probe ? 'cell' : nothing} @focus=${this.enter} @blur=${() => (this.probe = undefined)} @keydown=${this.key}>
+        aria-activedescendant=${probe ? 'cell' : nothing} @focus=${this.enter} @blur=${() => (this.probe = undefined)} @keydown=${inputDispatcher.focused(this.key)}>
         <div class="names" aria-hidden="true" style=${`font-size:${Math.min(12, tall - 1)}px;line-height:${tall}px`}>${rows.map(name => html`<span>${name}</span>`)}</div>
         <div class="cells" style=${`min-width:${this.wide * columns.length}px`}>
           ${this.heads ? html`<div class="heads" aria-hidden="true">${columns.map(name => html`<span style=${`width:${share}%`}>${name}</span>`)}</div>` : nothing}
