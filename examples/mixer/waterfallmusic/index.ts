@@ -259,7 +259,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
       const held = []
       for (const [id, amount] of offsets) {
         const part = midi.get(id)
-        if (part)
+        if (part && onDesk(id))
           held.push({ ...part, value: Math.max(0, Math.min(127, Math.round(read(id) + 127 * amount))) })
       }
       song.hold(held)

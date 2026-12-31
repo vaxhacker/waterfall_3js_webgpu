@@ -940,7 +940,10 @@ const wf33Sound = (project: MusicProject) => {
   return followsProgram ? programOf(project, channel) : authoredSound
 }
 /** The track WF-33 is on, with the program that was there before it. */
-const found = new WeakMap<MusicProject, { readonly track: string; readonly program: number }>()
+const found = new WeakMap<
+  MusicProject,
+  { readonly channel: number; readonly track: string; readonly program: number }
+>()
 
 /** WF-33 keeps its sound and the track keeps its program. Programs 1–3 are
  * the exception: they pick the sound. Every channel starts at program 0, so
@@ -950,7 +953,7 @@ function placeWf33(project: MusicProject, channel: number, sound = wf33Sound(pro
   project.receive('Wf33', channel)
   const program = programOf(project, channel)
   const { followsProgram } = project.receiver
-  if (followsProgram) found.set(project, { track: project.trackId(channel), program })
+  if (followsProgram) found.set(project, { channel, track: project.trackId(channel), program })
   if (wf33Sound(project) !== sound && (!program || !followsProgram)) project.tune({ audioWf33Sound: sound })
 }
 function takeWf33(project: MusicProject) {
@@ -959,7 +962,12 @@ function takeWf33(project: MusicProject) {
   found.delete(project)
   project.receive('Wf33', 0)
   // Only WF-33 writes the same number here and in its own settings.
-  if (!channel || before?.track !== project.trackId(channel) || programOf(project, channel) !== authoredSound)
+  if (
+    !channel ||
+    before?.channel !== channel ||
+    before.track !== project.trackId(channel) ||
+    programOf(project, channel) !== authoredSound
+  )
     return
   if (before.program !== authoredSound) project.sequence.setChannel(channel, { program: before.program })
 }

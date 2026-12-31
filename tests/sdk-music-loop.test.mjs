@@ -6,7 +6,7 @@ import { bundle, desk as open, Device, rate, Sound } from './transport/sound-des
 
 const api = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
-  export { MusicTransport, renderSong, songLength } from '@waterfallmusic/sdk/transport'
+  export { MusicTransport, renderSong, renderStrips, songLength } from '@waterfallmusic/sdk/transport'
   export { StepSequence } from '@waterfallmusic/sdk/sequence'
   export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
   export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
@@ -420,6 +420,25 @@ test('a recording follows the range and comes back with the whole song', async t
   assert.ok(slope < 3 / rate, 'a step of ' + slope)
 })
 
+test('moving a loop again before the handover never doubles a recording', async t => {
+  const { song, transport, run, ctx } = desk(t)
+  const take = new Sound({ length: 3 * rate })
+  for (const side of take.sides) side.fill(1)
+  song.clips.loadBuffer(0, take)
+  song.routeClip(0, 'Bells')
+  await transport.play()
+  const now = transport.start + .2
+  run(now)
+  transport.setLoopRange({ start: 1, length: 7 })
+  transport.setLoopRange({ start: 2, length: 6 })
+  run(now + .016)
+  transport.setLoopRange({ start: 3, length: 5 })
+  run(now + .05)
+  const [levels] = ctx.listen('Bells', now, now + .05)
+  near(Math.max(...levels), .5, 1e-6)
+  near(Math.min(...levels), .5, 1e-6)
+})
+
 test('the rack reads the same place, with swing and a loop of two steps', async t => {
   const { s, song, transport, run } = desk(t)
   s.clock(120, 16)
@@ -469,6 +488,51 @@ test('the rack reads the same place, with swing and a loop of two steps', async 
   )
 })
 
+test('a sustaining rack releases at a jump and picks up the keys held at the loop start', async t => {
+  const { s, song, transport, run } = desk(t)
+  s.clock(120, 16)
+  s.setStep(1, 1, { note: 60, velocity: 90, gate: 100, time: 2 })
+  s.setStep(1, 3, { note: 64, velocity: 90, gate: 100, time: 4 })
+  const heard = []
+  t.mock.method(api.devices.eightings, 'create', () => ({
+    update() {}, close() {}, pulse() {},
+    trigger(_patch, { time }, note, _velocity, duration) {
+      heard.push([note, Math.round((time - transport.start) * 8), Math.round(duration * 8)])
+    },
+  }))
+  song.setConstellation({ eightings: { ...api.fresh('eightings'), on: true, channel: 1 } })
+  transport.setLoopRange({ start: 1, length: 2 })
+  await transport.play()
+  run(transport.start + .8)
+  assert.deepEqual(heard.slice(0, 6), [
+    [60, 0, 2], [64, 2, 1], [60, 3, 1], [64, 4, 1], [60, 5, 1], [64, 6, 1],
+  ])
+})
+
+for (const [start, delayMs] of [[0, 60], [0, 150], [1, 150]]) {
+  test(`rack and MIDI keep the same ${delayMs} ms delay around step ${start} of a swung loop`, async t => {
+    const { s, song, transport, run, struck } = desk(t)
+    s.clock(120, 16)
+    s.setStep(1, 1, { velocity: 90, delayMs, gate: 10 })
+    song.tune({ audioSwing: 50 })
+    const heard = []
+    t.mock.method(api.devices.darwin, 'create', () => ({
+      update() {},
+      close() {},
+      pulse() {},
+      trigger(_patch, { time }) {
+        heard.push(Math.round((time - transport.start) * 1000))
+      },
+    }))
+    song.setConstellation({ darwin: { ...api.fresh('darwin'), on: true, channel: 1 } })
+    transport.setLoopRange({ start, length: 1 })
+    await transport.play()
+    run(transport.start + 0.51)
+    const due = struck().map(([time]) => Math.round(time * 1000)).filter(ms => ms < 500)
+    assert.deepEqual(heard.filter(ms => ms < 500), due)
+  })
+}
+
 test('strip gates open and close with the loop', async t => {
   const { s, song, ctx } = desk(t)
   s.clock(120, 16)
@@ -505,6 +569,34 @@ test('strip gates open and close with the loop', async t => {
     [39, 100],
   ])
   gates.close()
+})
+
+test('exporting one track through a group leaves out the recording on the group itself', async t => {
+  const { song } = desk(t)
+  song.receive('Wf33', 0)
+  const a = song.addAudioTrack(), group = song.addAudioTrack()
+  song.routeStrip(a, group)
+  for (const [i, bus] of [a, group].entries()) {
+    const take = new Sound({ length: rate })
+    for (const side of take.sides) side.fill(i ? .8 : .2)
+    song.clips.loadBuffer(i, take)
+    song.routeClip(i, bus)
+  }
+  const direct = []
+  globalThis.OfflineAudioContext = class extends Device {
+    constructor(channels, length) {
+      super()
+      this.length = length
+    }
+    schedule() {}
+    async startRendering() {
+      // Both inputs feed Main through the group. Measure them before summing.
+      const read = bus => Math.round(100 * this.listen(bus, .005, .005 + 1 / rate)[0][0])
+      direct.push([read(a), read(group)])
+    }
+  }
+  await api.renderStrips(song, [a, group], .01, { mixed: true }, () => {})
+  assert.deepEqual(direct, [[10, 0], [10, 40]])
 })
 
 test('an export is the same whatever loops, ticks and plays on the desk', async t => {

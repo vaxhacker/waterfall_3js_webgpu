@@ -1,5 +1,7 @@
+import { channelIds } from '@waterfallsim/studio/scene/insert-design'
 import { octopusLimit } from '@waterfallsim/studio/scene/octopus'
 import { emptyOctopus } from '@waterfallsim/studio/scene/octopus-design'
+import { resetChannels } from '@waterfallsim/studio/scene/strip-reset'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import {
   contributing,
@@ -105,11 +107,24 @@ function returningMix(before: SignalMix, resting: SignalMix, now: SignalMix): Si
   return { ...now, sources, solo }
 }
 
-function returningRoutes(before: Settings, now: Settings, mask: number) {
+// A new strip can have the same parameter names and default amounts as the old one.
+function watchStrips(project: MusicProject) {
+  const strips = channelIds.map(id => [id, project.trackId(id), project.hasStrip(id)] as const)
+  return () => {
+    const changed = new Set<string>()
+    for (const [id, owner, there] of strips) {
+      if (project.trackId(id) === owner && project.hasStrip(id) === there) continue
+      for (const key of Object.keys(resetChannels(project.settings, id))) changed.add(key)
+    }
+    return changed
+  }
+}
+
+function returningRoutes(before: Settings, now: Settings, mask: number, changed: ReadonlySet<string>) {
   const routes: Settings['routes'] = {}
   for (const key of new Set([...destinations(before.routes), ...destinations(now.routes)])) {
     let active = now.routes[key] ?? 0
-    const removed = (before.routes[key] ?? 0) & mask
+    const removed = changed.has(key) ? 0 : (before.routes[key] ?? 0) & mask
     for (const bit of bits) if (removed & bit && unchanged(before, now, key, bit)) active |= bit
     if (active) routes[key] = active
   }
@@ -120,14 +135,18 @@ function returningRoutes(before: Settings, now: Settings, mask: number) {
  * have the same input and a free socket at the destination. */
 function detachArms(project: MusicProject) {
   const { octopus: before } = project.settings
+  const changedStrips = watchStrips(project)
   const tune = (octopus: Settings['octopus']) => project.tune({ octopus }, { keepClock: true })
   if (before.targets.length) tune({ ...before, targets: [] })
   return () => {
     const now = project.settings.octopus
     if (!before.targets.length || now.source !== before.source || !same(before.mix, now.mix)) return
+    const changed = changedStrips()
+    if (changed.has(before.source)) return
     const targets = [...now.targets]
     for (const [index, arm] of before.targets.entries()) {
       if (targets.length >= octopusLimit) break
+      if (changed.has(arm.key)) continue
       if (!targets.some(other => other.key === arm.key)) targets.splice(index, 0, arm)
     }
     tune({ ...now, targets })
@@ -144,13 +163,14 @@ export function detachRoutes(project: MusicProject, key: string) {
   const resting = mix && restMix(mix, mask)
   const routes = without(before.routes, mask)
   if (same(routes, before.routes) && same(resting, mix)) return () => {}
+  const changedStrips = watchStrips(project)
   project.tune(
     { routes, ...(resting && { octopus: { ...before.octopus, mix: resting } }) },
     { keepClock: true },
   )
   return () => {
     const now = project.settings
-    const patch: Partial<Settings> = { routes: returningRoutes(before, now, mask) }
+    const patch: Partial<Settings> = { routes: returningRoutes(before, now, mask, changedStrips()) }
     if (mix && resting && now.octopus.mix && now.octopus.source === before.octopus.source)
       patch.octopus = { ...now.octopus, mix: returningMix(mix, resting, now.octopus.mix) }
     project.tune(patch, { keepClock: true })

@@ -69,12 +69,17 @@ export class MidiQueue {
       throw RangeError('Invalid MIDI clock')
     for (const channel of channels) score.channel(channel)
   }
+  private delivered(message: Packet) {
+    apply(this.heard, message)
+    // Until delivery a queued release can still be cancelled by an edit.
+    if (message.bytes[0] >> 4 === 8) this.struck.delete(message.key)
+  }
   private settle(now: number) {
     let count = 0
     for (const event of this.future) {
       if (event.at > now) break
       if (!this.port.clear) this.port.send(event.message.bytes)
-      apply(this.heard, event.message)
+      this.delivered(event.message)
       count++
     }
     if (count) this.future.splice(0, count)
@@ -130,6 +135,7 @@ export class MidiQueue {
     for (const bytes of this.heard.values()) this.silence(bytes)
     this.heard.clear()
     this.planned.clear()
+    this.struck.clear()
     this.through = -Infinity
   }
   invalidate() {
@@ -141,7 +147,11 @@ export class MidiQueue {
   disarm(channel: number, now = performance.now()) {
     const matches = (bytes: Bytes) => (bytes[0] & 15) + 1 === channel
     if (this.port.clear) this.settle(now)
-    const keep = this.future.filter(({ message }) => !matches(message.bytes))
+    const keep = this.future.filter(({ message }) => {
+      if (!matches(message.bytes)) return true
+      this.struck.delete(message.key)
+      return false
+    })
     if (this.port.clear && keep.length !== this.future.length) {
       this.port.clear()
       for (const { message, at } of keep) this.port.send(message.bytes, at)
@@ -152,6 +162,7 @@ export class MidiQueue {
       if (!matches(bytes)) continue
       this.silence(bytes)
       this.heard.delete(key)
+      this.struck.delete(key)
     }
     for (const [key, bytes] of this.planned) if (matches(bytes)) this.planned.delete(key)
   }
@@ -188,7 +199,7 @@ export class MidiQueue {
       else if (at <= now) this.port.send(message.bytes)
       this.lastTime = at
       apply(this.planned, message)
-      if (at <= now) apply(this.heard, message)
+      if (at <= now) this.delivered(message)
       else this.future.push({ at, message })
     }
     // Bring the port to the state that the score has at this moment. Seek into

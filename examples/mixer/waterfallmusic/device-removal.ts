@@ -41,13 +41,15 @@ export function takeOff(
   const { uid, entry, bus, channel } = device
   // An effect belongs to its strip, wherever the track goes meanwhile.
   const place = bus ?? channel
+  const there = placeExists(project, place)
   const out = !!windows?.isOut(place, uid)
   const track = project.trackId(place)
   const restore = device.remove()
   forgetPrograms(device)
   forgetRemoval(project)
   const stop = new AbortController()
-  const back = () => devicesOn(project, place).some(device => device.uid === uid)
+  // A legacy strip may only be visible through the MIDI track that plays it.
+  const back = () => devicesOn(project, there ? place : channel).some(device => device.uid === uid)
   removals.set(project, {
     title: entry.title,
     stop,
@@ -67,7 +69,7 @@ export function takeOff(
   })
   // It returns to this track only. The others can come and go.
   const check = () => {
-    if (!placeExists(project, place) || project.trackId(place) !== track) forgetRemoval(project)
+    if (placeExists(project, place) !== there || project.trackId(place) !== track) forgetRemoval(project)
   }
   project.addEventListener('tracks', check, { signal: stop.signal })
 }

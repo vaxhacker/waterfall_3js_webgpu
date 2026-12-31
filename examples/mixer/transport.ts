@@ -106,7 +106,10 @@ export function createClipDeck({
   ) {
     // Every player that is running or booked. Live ones have a gain of their own,
     // so that one can hand over to the next without a click.
-    const pending = new Map<AudioBufferSourceNode, GainNode | undefined>()
+    const pending = new Map<
+      AudioBufferSourceNode,
+      { edge: GainNode | undefined; at: number; leaving: boolean }
+    >()
     const ports = strips.flatMap((strip, i) => {
       const buffer = strip.buffer
       if (!buffer || strip.printed) return []
@@ -127,11 +130,12 @@ export function createClipDeck({
         source.disconnect()
         source.connect(edge).connect(input)
         if (at === joined) {
+          edge.gain.value = 0
           edge.gain.setValueAtTime(0, at)
           edge.gain.linearRampToValueAtTime(1, at + joinSeconds)
         }
       } else source.connect(input)
-      pending.set(source, edge)
+      pending.set(source, { edge, at, leaving: false })
       source.onended = () => {
         pending.delete(source)
         source.disconnect()
@@ -170,7 +174,16 @@ export function createClipDeck({
       /** Go on from this moment with a part of the song, or with whole laps of
        * `cycle` seconds that count from `origin`. */
       follow(at: number, next: { cut: NonNullable<typeof cut> } | { origin: number; cycle: number }) {
-        for (const [node, edge] of pending) {
+        // A drag can replace the next player before its fade has even begun.
+        if (at < joined + joinSeconds) at = joined > ctx.currentTime ? joined : joined + joinSeconds
+        for (const [node, player] of pending) {
+          if (player.leaving) continue
+          player.leaving = true
+          const { edge } = player
+          if (player.at >= at) {
+            node.stop()
+            continue
+          }
           edge?.gain.setValueAtTime(1, at)
           edge?.gain.linearRampToValueAtTime(0, at + joinSeconds)
           node.stop(at + joinSeconds)
@@ -189,7 +202,7 @@ export function createClipDeck({
         schedule()
       },
       close() {
-        for (const [node, edge] of pending) {
+        for (const [node, { edge }] of pending) {
           node.onended = null
           node.stop()
           node.disconnect()

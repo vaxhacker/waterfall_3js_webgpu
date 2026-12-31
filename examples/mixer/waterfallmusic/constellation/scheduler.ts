@@ -99,14 +99,50 @@ function clockOf(song: MusicProject, timing: PerformanceClock) {
     const lap = Math.floor(count / length)
     return { step: count, lap, id: lap }
   }
-  const due = (count: number) => origin + (count + ((read(count).step % score.length) % 2) * swing) * tick
+  const swung = (count: number) => origin + (count + ((read(count).step % score.length) % 2) * swing) * tick
+  const jump = (count: number) => swing && loop?.jumps && read(count - 1).step + 1 !== read(count).step
+  // A delayed note can land between the straight jump and the first swung pulse.
+  const due = (count: number) => (jump(count) ? origin + count * tick : swung(count))
   return {
     root,
     due,
-    pulse(count: number, notes: ReturnType<typeof readScore> | undefined) {
+    pulse(count: number, notes: ReturnType<typeof readScore> | undefined): Pulse {
       const { step, lap, id } = read(count)
-      const time = due(count)
-      return { step, count, time, seconds: due(count + 1) - time, root, notes: notes?.lap(lap, id) }
+      const time = swung(count)
+      const pulse: Pulse = {
+        step,
+        count,
+        time,
+        seconds: swung(count + 1) - time,
+        root,
+        notes: notes?.lap(lap, id),
+      }
+      if (!loop?.jumps) return pulse
+      const run = loop.stretch(loop.passAt(count))
+      pulse.release = origin + (run.shift + run.to) * tick
+      const phase = step % length
+      if (read(count - 1).step + 1 !== step) {
+        const entry = origin + count * tick
+        pulse.chase = ({ at, duration }) => {
+          if (!duration || at >= phase) return
+          const age = phase * tick - score.stepTime(at)
+          if (age > 1e-9 && duration > age + 1e-9) return { time: entry, duration: duration - age }
+        }
+      }
+      if (jump(count) || jump(count + 1)) {
+        // Cut the original score at the jump. Stretching it to the next pulse
+        // can pull an attack from beyond the loop into its last step.
+        const from = due(count),
+          to = due(count + 1)
+        const base = origin + (count - phase) * tick
+        pulse.from = from
+        pulse.attack = at => {
+          if (at < phase - 1 || at >= phase + 1) return
+          const hit = base + score.stepTime(at)
+          if (hit >= from - 1e-9 && hit < to - 1e-9) return hit
+        }
+      }
+      return pulse
     },
     /** The step of the song at this time, with its fraction, and its pulse. */
     at(now: number) {
@@ -217,6 +253,7 @@ export function startRack(
   let loopVersion = 0
   let closed = false
   let mute = Infinity
+  let ready: Promise<void> | undefined
 
   function input(id: Bus) {
     const node = mix.input(id)
@@ -345,9 +382,15 @@ export function startRack(
     }
   }
 
+  const removed = (event: Event) => {
+    const output = outputs.get((event as CustomEvent<number>).detail)
+    if (output) host.drop(output.port)
+  }
+  song.addEventListener('midi-track-removed', removed)
   function close() {
     if (closed) return
     closed = true
+    song.removeEventListener('midi-track-removed', removed)
     host.stop()
     for (const { port, gate } of outputs.values()) {
       if (port !== gate) port.disconnect()
@@ -433,10 +476,18 @@ export function startRack(
     const until = Math.min(end, now + 0.08)
     const pulse = (count: number): Pulse => {
       const played = pulseAt(count, notes)
-      return { ...played, from: Math.max(played.time, clock), to: end }
+      return { ...played, from: Math.max(played.from ?? played.time, clock), to: end }
     }
     host.update(active, position, root, score.tempo, grid)
     route()
+    // Glacier Mill renders each grain when its pulse is booked.
+    if ('startRendering' in ctx && !next && !ready) {
+      const loading = host.loading()
+      if (loading) {
+        ready = loading.then(() => pump(now))
+        return
+      }
+    }
     // Nothing was missed before the first pulse.
     const missed = next || Infinity
     if (edited && next) {
@@ -470,6 +521,7 @@ export function startRack(
   }
   return {
     pump,
+    ready,
     close,
     muteAt(time = Infinity) {
       mute = time

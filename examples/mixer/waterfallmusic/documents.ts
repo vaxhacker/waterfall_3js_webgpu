@@ -691,8 +691,7 @@ export class MusicDocuments extends EventTarget {
       project.restoreTracks(tracks)
     })
     // The transport has heard of the new bars by now, so they do not stretch it.
-    transport.setLoopRange(song.loopRange)
-    transport.stopPoint = undefined
+    transport.restorePosition(song.loopRange)
     this.previous = previous
     this.dispatchEvent(new Event('change'))
   }

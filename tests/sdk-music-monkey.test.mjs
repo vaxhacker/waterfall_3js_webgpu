@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { play } from './midi/monkey.mjs'
 import {
-  MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, stripDevices, trackDevices, vintageUnits,
+  MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, removedDevice, stripDevices, takeOff, trackDevices, vintageUnits,
 } from './midi/workstation.mjs'
 
 function desk(t) {
@@ -71,6 +71,26 @@ test('undo brings back an effect on a strip that an older song keeps off the des
   }
 })
 
+test('Undo remove stays available on a hidden strip when another MIDI track joins', t => {
+  const docs = olderSong(t), p = docs.project
+  addDevice(p, 1, 'chain:onewave')
+  const song = JSON.parse(docs.save())
+  song.audioTo[0] = 'source'
+  song.trackLayout.audio = []
+  docs.load(JSON.stringify(song))
+  const uid = addDevice(p, 1, 'strip:EQ')
+  const eq = () => trackDevices(p, 1).find(d => d.uid === uid)
+  takeOff(p, eq())
+  assert.ok(removedDevice(p))
+  p.addMidiTrack()
+  assert.ok(removedDevice(p))
+  removedDevice(p).undo()
+  assert.ok(eq())
+  takeOff(p, eq())
+  addDevice(p, 1, 'strip:EQ')
+  assert.equal(removedDevice(p), undefined)
+})
+
 test('choosing an EQ+ circuit cannot silently attach an existing different circuit', t => {
   // The track is there before the strips, so it has no output yet.
   const start = strips => {
@@ -111,6 +131,17 @@ test('WF-33 removal undo leaves the modulation clock, local sound and MIDI progr
     p.sequence.setChannel(n, { program })
     sameSong(docs, () => trackDevices(p, n).find(d => d.uid === uid).remove()())
   }
+})
+
+test('removing WF-33 after a scripted move preserves the receiving track’s program', t => {
+  const docs = desk(t), p = docs.project
+  const one = p.addMidiTrack(), two = p.addMidiTrack()
+  p.tune({ audioWf33Sound: 2 })
+  p.sequence.setChannel(two, { program: 2 })
+  addDevice(p, one, 'wf33')
+  p.receive('Wf33', two)
+  trackDevices(p, two).find(d => d.entry.key === 'wf33').remove()
+  assert.equal(p.sequence.channel(two).program, 2)
 })
 
 test('undo restores the saved order of audio sends and monitored inputs', t => {

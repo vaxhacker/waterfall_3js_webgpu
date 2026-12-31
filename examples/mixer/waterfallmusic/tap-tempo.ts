@@ -23,6 +23,7 @@ const middle = (values: readonly number[]) => values.toSorted((a, b) => a - b)[v
 export class TapTempo {
   private last: number | undefined
   private gaps: number[] = []
+  private quarters = 1
   /** The number of taps so far in this go. */
   get taps() {
     return this.last === undefined ? 0 : this.gaps.length + 1
@@ -35,6 +36,10 @@ export class TapTempo {
    * notes. Returns a whole tempo once the taps are steady, and again whenever
    * later taps have made it more exact. */
   tap(at: number, quarters = 1): number | undefined {
+    if (quarters !== this.quarters) {
+      this.reset()
+      this.quarters = quarters
+    }
     const gap = this.last === undefined ? Infinity : at - this.last
     if (gap > pause * Math.max(1, quarters) || gap <= 0) {
       this.last = at
@@ -42,7 +47,7 @@ export class TapTempo {
       return
     }
     // A finger that bounces is no beat.
-    if (gap < 60000 / fastest / 2) return
+    if (gap < (60000 * quarters) / fastest / 2) return
     this.last = at
     this.gaps = [...this.gaps, gap].slice(-most)
     const usual = middle(this.gaps)

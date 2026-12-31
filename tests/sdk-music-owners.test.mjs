@@ -348,6 +348,28 @@ test('LFO Studio and Sens0R rest just their own edges, including an Octopus mix'
   for (const key of [lfo, sensor, octopus]) assert.ok(songDevices(p).find(d => d.uid === key).on)
 })
 
+for (const key of [lfo, sensor, octopus]) {
+  test(`undoing removal of ${key} leaves a replacement strip alone`, t => {
+    const { p, row } = desk(t)
+    const strip = p.addAudioTrack()
+    const target = 'audioMix' + strip + 'Pan'
+    addDevice(p, 1, key)
+    if (key === octopus) p.tune({ octopus: { source: 'octopusInput', targets: [arm(target)] } })
+    else p.connect(target, key === sensor ? 16 : 1, true)
+    const linked = () => key === octopus
+      ? p.settings.octopus.targets.some(arm => arm.key === target)
+      : !!p.settings.routes[target]
+    assert.ok(linked())
+    const undo = row(key).remove()
+    assert.ok(!linked())
+    p.removeAudioTrack(strip)
+    assert.equal(p.addAudioTrack(), strip)
+    undo()
+    assert.ok(row(key))
+    assert.ok(!linked())
+  })
+}
+
 test('route undo keeps newer amount, lane, range and mask edits on the same destination', t => {
   const { p, docs, row } = desk(t)
   for (const key of [sensor, lfo]) addDevice(p, 1, key)
