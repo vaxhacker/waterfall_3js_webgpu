@@ -109,7 +109,7 @@ class TitlebarDesk extends LitElement {
           d.remove()
           forgetPrograms(d)
         }}
-        @move-device=${(e: CustomEvent<number>) => d.moveTo?.(e.detail)}
+        @move-device=${(e: CustomEvent<number>) => d.canMoveTo?.(e.detail) && d.moveTo?.(e.detail)}
         @step-program=${(e: CustomEvent<1 | -1>) => view?.step(e.detail)}
         @choose-program=${(e: CustomEvent<string>) => view?.load(e.detail)}
         @program-action=${(e: CustomEvent<string>) => view?.act(e.detail, e.currentTarget as RackDevice)}>
