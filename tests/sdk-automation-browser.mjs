@@ -57,7 +57,8 @@ async function withRegistry(browser, folder, checks) {
     assert.ok(verbs.length > 0)
     assert.equal(new Set(verbs).size, verbs.length)
     for (const verb of verbs) {
-      assert.match(verb,/^[a-z][a-z0-9_]*$/)
+      // Commands are add_device, layouts are splitView, as in WaterfallSim.
+      assert.match(verb,/^[a-z][a-zA-Z0-9_]*$/)
       assert.ok((await script('help("' + verb + '")')).length > 8, name + ' · ' + verb)
     }
     for (const title of titles) {
