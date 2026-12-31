@@ -461,7 +461,7 @@ export async function channelNameChecks(page) {
   await field.press('Escape')
   assert.equal(await field.inputValue(), 'Bass line')
   assert.equal(await button('Routing').count(),0)
-  assert.equal((await routeMenu(mixer,'MIDI channel 2 MIDI From').row('channel:1')).name, 'Bass line · CH 01')
+  assert.equal((await routeMenu(mixer,'MIDI channel 2 MIDI From').row('channel:1')).name, '1-Bass line')
   await page.evaluate(async () => {
     const { desktop } = window.waterfallMusic
     desktop.close('midi')
