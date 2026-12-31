@@ -221,13 +221,13 @@ Try **Rill Tide** on a channel with a pattern. It replaces the steps. Press **La
 
 Choose **Add device → Audio effects** on an audio strip, a return, Main or a MIDI track with an instrument. On MIDI the effect goes on the instrument’s audio strip. Each effect processes the sound just above it. Drag it to change the order. **Mix** blends the processed sound with the time-aligned original. Returns start fully wet. The picker shows where each effect lives. Choosing it elsewhere moves it with its patch.
 
-| Folder            | Devices                                                                                                    |
-| ----------------- | ---------------------------------------------------------------------------------------------------------- |
-| Filter            | Ice Sieve Fizz, Shoal Patrol, Millwheel Meltdown                                                           |
-| Distortion        | Bent Reed Saloon                                                                                           |
-| Modulation        | Ferry-Go-Round, Chop House Special                                                                         |
-| Delay             | Opal Falls Arcade, Bloomtap, Spillway Drive-In, Prismist                                                   |
-| Reverb            | Cavern Clubhouse, High Mist Inn                                                                            |
+| Folder            | Devices                                                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Filter            | Ice Sieve Fizz, Shoal Patrol, Millwheel Meltdown                                                                   |
+| Distortion        | Bent Reed Saloon                                                                                                   |
+| Modulation        | Ferry-Go-Round, Chop House Special                                                                                 |
+| Delay             | Opal Falls Arcade, Bloomtap, Spillway Drive-In, Prismist                                                           |
+| Reverb            | Cavern Clubhouse, High Mist Inn                                                                                    |
 | Grains and slices | Frosthold, Wild Rice Cooker, Spray Glass Disco, Mangrove Jamboree, Otter Space, Sluice, Three Weirs Circus, Riffle |
 
 Bent Reed Saloon takes 16 sample frames for 2× processing. Ice Sieve Fizz and Prismist each take one FFT window, initially 1024 frames. The mixer compensates these delays even on bypass. Echo times, grain positions and reverb onset stay part of the sound.
