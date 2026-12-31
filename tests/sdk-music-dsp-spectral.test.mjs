@@ -58,6 +58,39 @@ test('Trailglass keeps neighbouring bins together through a twofold stretched sw
   assert.ok(after > 0.9 && before < 0.8)
 })
 
+test('Trailglass answers every key, and the songs of 1.28 stay as silent as they were', () => {
+  // The passes that it starts, and nothing of the sound after them.
+  function strike(key, patch = {}) {
+    const passes = []
+    const param = { setValueAtTime() {}, setValueCurveAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {} }
+    const node = extra => ({ connect: next => next, disconnect() {}, ...extra })
+    const ctx = {
+      sampleRate: 48000, currentTime: 0,
+      createBuffer: (_, length) => { const data = new Float32Array(length); return { getChannelData: () => data } },
+      createBufferSource: () => node({ start() { passes.push(this.buffer.getChannelData(0)) }, stop() {} }),
+      createBiquadFilter: () => node({ frequency: param, Q: {} }),
+      createStereoPanner: () => node({ pan: param }),
+      createGain: () => node({ gain: param }),
+    }
+    const p = { ...defaults(trail.device), ...patch }
+    trail.createTrailGlass(ctx, node()).noteOn(p, key, 100, { step: 0, time: 0, seconds: 0.125, root: 165 })
+    return passes
+  }
+  const [first] = strike(60), [second] = strike(61)
+  assert.ok(rms(first) > 0.001 && rms(second) > 0.001)
+  assert.notDeepEqual(second, first, 'Its own key plays the second path')
+  // C5 is the first path an octave up, as its Transpose would make it.
+  const [octave] = strike(72)
+  assert.deepEqual(octave, strike(60, { pitch1: 12 })[0])
+  assert.notDeepEqual(octave, first)
+  // With the first path muted, the next one that sounds takes over.
+  assert.deepEqual(strike(73, { mute1: 1 })[0], strike(61, { mute1: 1, pitch2: 19 })[0])
+  for (const key of [0, 36, 127]) assert.equal(strike(key).length, 1, 'Key ' + key)
+  assert.equal(strike(72, { mute1: 1, mute2: 1 }).length, 0)
+  assert.equal(strike(72, { soundVersion: 0 }).length, 0)
+  assert.deepEqual(strike(60, { soundVersion: 0 })[0], first)
+})
+
 test('Opal Falls Doppler tracks the requested octave', t => {
   function shifted(patch) {
     const engine = opal.opalKernel(rate, fft.fourier, opal.opalBoard())

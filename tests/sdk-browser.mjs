@@ -942,15 +942,25 @@ async function studioMusic(page) {
   assert.ok(count>=31)
   for(const id of ['synth','sankyoku','didgeridoo','infinity','apollo','scripture','field','sensor','tekher','spectra','drums'])
     assert.ok(apps.includes(id),id)
-  for(const [name,selector] of [['Octopus','octopus-studio'],['LFO Studio','lfo-rack'],['Audio Mixer','sound-mixer']]){
-    await page.getByRole('button',{name:'Apps',exact:true}).click()
-    const field=page.getByRole('combobox',{name:'Find an app'})
-    await field.fill(name)
-    await field.press('Enter')
+  await page.getByRole('button',{name:'Apps',exact:true}).click()
+  const field=page.getByRole('combobox',{name:'Find an app'})
+  await field.fill('Audio Mixer')
+  await field.press('Enter')
+  await page.locator('sound-mixer').first().waitFor()
+  await page.getByRole('button',{name:'Close Audio Mixer',exact:true}).click()
+  // The modulators are devices, so they open on a track.
+  const song=await page.evaluate(()=>{
+    const {documents,project}=window.waterfallMusic,before=documents.save()
+    project.addMidiTrack()
+    return before
+  })
+  for(const [name,selector] of [['octopus','octopus-studio'],['lfo','lfo-rack']]){
+    await openDevice(page,name)
     await page.locator(selector).first().waitFor()
-    if(name==='LFO Studio')assert.deepEqual(await page.locator('lfo-rack [data-voice]').evaluateAll(nodes=>nodes.map(node=>node.dataset.voice)),['A','B','C','D'])
-    await page.getByRole('button',{name:'Close '+name,exact:true}).click()
+    if(name==='lfo')assert.deepEqual(await page.locator('lfo-rack [data-voice]').evaluateAll(nodes=>nodes.map(node=>node.dataset.voice)),['A','B','C','D'])
+    await closeDevice(page,name)
   }
+  await page.evaluate(song=>window.waterfallMusic.documents.load(song),song)
   const proof=await page.evaluate(async()=>{
     const {sequence,project,encode}=window.waterfallMusic
     sequence.setStep(1,1,{velocity:95})
@@ -982,7 +992,7 @@ async function studioMusic(page) {
   assert.ok(proof.independent&&proof.wf>0&&proof.agate>0)
   assert.equal(proof.muted,0)
   assert.equal(proof.gated,0)
-  console.log('Passed PX-24XXL, original Apps and mixer, live routing and WAV checks',proof)
+  console.log('Passed PX-24XXL, original instruments, mixer and modulators, live routing and WAV checks',proof)
 }
 async function midiBindings(page) {
   await fillTracks(page)

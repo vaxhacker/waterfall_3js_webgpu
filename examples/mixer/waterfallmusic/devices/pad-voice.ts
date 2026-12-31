@@ -63,10 +63,18 @@ export const fieldFor = (name: string) => controls.get(name)!
 export function padNote(patch: Patch, pad: number) {
   return patch['note' + pad] ?? 36 + pad
 }
+/** The pads that a note strikes. One without a pad of its own strikes the pad 16, 32 or
+ * more notes away, like the banks of a pad controller. A pattern starts at note 60,
+ * above the last pad, and is heard as well. */
 export function padsFor(patch: Patch, note: number) {
-  const matches: number[] = []
-  for (let i = 0; i < 16; i++) if (padNote(patch, i) === note) matches.push(i)
-  return matches
+  const own: number[] = []
+  const banked: number[] = []
+  for (let i = 0; i < 16; i++) {
+    const away = padNote(patch, i) - note
+    if (!away) own.push(i)
+    else if (away % 16 === 0) banked.push(i)
+  }
+  return own.length ? own : banked
 }
 export const padDials: Dial[] = Array.from({ length: 16 }, (_, pad) => {
   const label = 'Pad ' + (pad + 1) + ' '
