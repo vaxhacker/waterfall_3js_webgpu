@@ -147,3 +147,26 @@ test('an echo that crosses the loop point leaves a device at its place in the so
   const live = barsOf(make())
   for (const bar of [0, 2, 3]) agree(live, fileOf(make(), bar), bar, 'late echoes')
 })
+
+test('Windsock goes on counting the notes in a file of a few bars', () => {
+  // Three notes a bar, each with one echo in the same bar from the device before, which
+  // Windsock counts too. It counts to eight, so the next bar has other values.
+  const notes = Array.from({ length: 12 }, (_, i) => ({ at: 16 * Math.floor(i / 3) + 4 * (i % 3), length: 2, note: 60 + i, velocity: 90 }))
+  const lines = { input1: 7, target1: 22, steps: 8, input2: 6, target2: 23, knee: 0, inCurve: 0 }
+  const values = (s, from) => s.score(1).controls
+    .filter(c => c.at >= from && c.at < from + 16)
+    .map(c => [c.at - from, c.cc, Math.round(c.value)])
+  // Repeats is 2 bars, then 4.
+  for (const repeats of [2, 3]) {
+    const make = () => songWith(['rockecho', 'windsock'], { rockecho: { repeats: 1 }, windsock: { ...lines, repeats } }, { notes }).sequence
+    const live = [0, 1, 2, 3].map(bar => values(make(), 16 * bar))
+    assert.notDeepEqual(live[1], live[0])
+    for (const [first, count] of [[0, 1], [1, 1], [2, 1], [3, 1], [1, 3], [3, 2]]) {
+      const cut = make()
+      assert.equal(cut.loopBars(first, count), 0)
+      assert.equal(values(cut, 0).length, 12)
+      for (let n = 0; n < count; n++)
+        assert.deepEqual(values(cut, 16 * n), live[(first + n) % 4], `Repeats ${repeats}: bar ${first + n + 1} of a file from bar ${first + 1}`)
+    }
+  }
+})

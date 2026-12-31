@@ -147,16 +147,25 @@ function readings(p: Patch, score: Score, line: number): Point[] {
   const n = Math.round(p.steps!)
   // Smoothing may need to read several runs at once. Keep the
   // counter and random sequence local to the chosen repeat period.
-  const period = p.repeats ? (soundBars(p) * score.length) / (score.bars ?? 1) : Infinity
-  let run = 0,
-    origin = 0
+  const { part, bars = 1 } = score
+  const bar = score.length / bars
+  const period = p.repeats ? soundBars(p) * bar : Infinity
+  // Bars chosen for a file can begin within a run. The end of the song ends a run too,
+  // and a song has 16 at most.
+  const runAt = (at: number) => {
+    const place = at + (part?.first ?? 0) * bar
+    const song = (part?.cycle ?? Infinity) * bar
+    return 16 * Math.floor(place / song) + Math.floor((place % song) / period)
+  }
+  let run = runAt(0),
+    origin = p.repeats ? -(part?.counted?.windsock ?? 0) : 0
   const cents = (bend: number) => 63.5 * (1 + bend / p.bendRange!)
   return score.notes
     .slice(0, noteLimit(score))
     .sort((a, b) => a.at - b.at)
     .flatMap((h, index) => {
-      if (Math.floor(h.at / period) !== run) {
-        run = Math.floor(h.at / period)
+      if (runAt(h.at) !== run) {
+        run = runAt(h.at)
         origin = index
       }
       const i = index - origin
