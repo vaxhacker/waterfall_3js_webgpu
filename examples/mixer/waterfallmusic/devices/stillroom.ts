@@ -885,7 +885,8 @@ const everywhere = (patch: Patch): Patch =>
 const today: Patch = {
   travel: 1,
   centre: 61,
-  [soundRun.key]: 3,
+  // Two bars. Four take up to half a second to render, which is felt on an edit.
+  [soundRun.key]: 2,
   ...everywhere({ spread: 20, drift: 44 }),
 }
 // A new device. The delays are 3, 8, 6, 12, 4, 16, 24 and 10 sixteenths at 120
