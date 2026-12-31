@@ -264,7 +264,8 @@ export class MusicHistory extends EventTarget {
     for (const { at, turns } of pending) {
       for (const child of children.get(at) ?? []) {
         if (updates.has(child.id)) continue
-        const { own, other } = splitTurns(child.change, turns)
+        // Another song starts at an Open, and nothing played before it belongs there.
+        const { own, other } = child.opened ? { own: turns } : splitTurns(child.change, turns)
         if (other) pending.push({ at: child.id, turns: other })
         if (own) {
           const reverse = difference(song, changed(song, own, 'before'))

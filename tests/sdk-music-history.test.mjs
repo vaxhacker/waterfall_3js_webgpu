@@ -183,6 +183,24 @@ test('Redo of a cancelled One Drop recall restores the cancellation after the pa
   assert.ok(docs.save() === original, 'the undone cue stays off')
 })
 
+test('Redo of Open brings back the other song as it was saved, whatever the first one played since', async t => {
+  const { docs, h, s, choose, page } = await oneDrop(t)
+  choose()
+  h.look()
+  // The same queued page in both songs, so that only the tempo tells them apart.
+  docs.load(JSON.stringify({ ...JSON.parse(docs.save()), tempo: 107 }))
+  const other = docs.save()
+  assert.ok(h.undo())
+  s.advanceGenerators(2, true)
+  assert.deepEqual(page(), [2, 0])
+  const played = docs.save()
+  assert.ok(h.redo())
+  assert.deepEqual(page(), [1, 2])
+  assert.ok(docs.save() === other)
+  assert.ok(h.undo())
+  assert.ok(docs.save() === played)
+})
+
 test('Undo of a pan drag across a One Drop recall keeps the page that played', async t => {
   const { h, s, until, choose, page } = await oneDrop(t)
   choose()
