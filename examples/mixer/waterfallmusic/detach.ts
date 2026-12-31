@@ -24,7 +24,7 @@ export function constellationOn(project: MusicProject, channel: number): readonl
 export function detachConstellation(project: MusicProject, id: string): () => void {
   const was = project.constellation[id]!
   const set = (slot: Slot) => project.setConstellation({ ...project.constellation, [id]: slot })
-  const listening = devices[id]!.kind === 'modulator' ? { noteSource: 0, manual: 0 } : {}
+  const listening: Slot['patch'] = devices[id]!.kind === 'modulator' ? { noteSource: 0, manual: 0 } : {}
   set({ ...was, on: false, channel: 0, patch: { ...was.patch, ...listening } })
   const gone = project.constellation[id]!
   return () => {
