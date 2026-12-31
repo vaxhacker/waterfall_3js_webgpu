@@ -1,10 +1,10 @@
-// Use the installed desk's Px24M, including the same position reader used by
+// Use the installed desk's Px24XXL, including the same position reader used by
 // the generator panel and queued recalls. Leave the open song untouched.
 export async function generatorTimingChecks(page) {
   await page.evaluate(() => {
-    const Px24M = window.waterfallMusic.sequence.constructor
+    const Px24XXL = window.waterfallMusic.sequence.constructor
     for (const swing of [0, 25, 50]) {
-      const sequence = new Px24M(() => swing)
+      const sequence = new Px24XXL(() => swing)
       for (const tempo of [30, 120, 300]) {
         const tick = 15 / tempo
         for (let length = 1; length <= 24; length++) {
@@ -29,7 +29,7 @@ export async function generatorTimingChecks(page) {
 
     // In an odd pattern the fast PX row keeps splitting the swung sixteenth.
     // Only the generator uses a straight final half-step at 2.5.
-    const sequence = new Px24M(() => 50)
+    const sequence = new Px24XXL(() => 50)
     sequence.clock(120, 3)
     sequence.setPattern(1, { ...sequence.pattern(1), division: 8 })
     sequence.setStep(1, 3, { velocity: 90 })
