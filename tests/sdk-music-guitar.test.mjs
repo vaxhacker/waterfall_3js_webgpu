@@ -347,6 +347,26 @@ test('eight stands preserve block timing, solo, mute, position and channel patch
     assert.deepEqual(play('Cabinet', { ...moved, ...dry }), pair(1537))
 })
 
+test('the guitar rack keeps repeated switch and trim edits before its next redraw', async t => {
+  const { panel } = await import('./midi/device-panel.mjs')
+  const { rack, row, window } = await panel(t, 1, 'chain:pedal')
+  const face = rack.querySelector('music-guitar')
+  await face.updateComplete
+  const sub = face.shadowRoot.querySelector('[data-setting="audioPedalSub"]')
+  const trim = face.shadowRoot.querySelector('[data-setting="audioPedalTrim"] input[type=number]')
+  const read = () => row().settings.read()
+  const original = read().audioPedalTrim
+  sub.click()
+  assert.equal(read().audioPedalSub, 1)
+  sub.click()
+  assert.equal(read().audioPedalSub, 0)
+  for (const value of [-5, original]) {
+    trim.value = String(value)
+    trim.dispatchEvent(new window.Event('change', { bubbles: true }))
+    assert.equal(read().audioPedalTrim, value)
+  }
+})
+
 test('the cabinet editor registers on demand and keeps two microphone layouts separate', async t => {
   const { JSDOM } = await import('jsdom')
   const { Script } = await import('node:vm')

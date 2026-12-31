@@ -104,7 +104,7 @@ function drawPanel(
     registerGuitar()
     const before = deviceView(d, score, tick, now, patch)
     return html`<div class="unit" data-model=${d.id} data-kind=${d.kind}>
-      ${d.face({ ...before, html, svg, illustratedDial, patch, change, titled })}
+      ${d.face({ ...before, html, svg, illustratedDial, patch, change, titled, ...desk })}
     </div>`
   }
   // Custom faces can own all edits while the host supplies program recall.
