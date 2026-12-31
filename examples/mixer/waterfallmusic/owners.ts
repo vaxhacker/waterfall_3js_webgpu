@@ -17,10 +17,26 @@ export interface DeviceList {
 
 export const rackKey = (id: string) => `constellation:${id}`
 
+// These sat on a track as pattern instruments before they had a channel. A song
+// from then still opens with its patterns. No new one is placed this way.
+const formerPatterns = new Set([
+  'floodbell',
+  'eightings',
+  'foldwater',
+  'facets',
+  'mouthriver',
+  'confluence',
+  'ripplewell',
+  'watershed',
+  'rainradarbox',
+  'junglegymbox',
+  'notemotelbox',
+])
+
 // Only devices without an existing channel field need a saved identity.
 const models = new Map(
   Object.entries(devices)
-    .filter(([id]) => ownerRole(id))
+    .filter(([id]) => ownerRole(id) || formerPatterns.has(id))
     .map(([id, { kind }]) => [rackKey(id), { id, kind }]),
 )
 
@@ -40,6 +56,9 @@ function record(value: unknown, keys: readonly string[]): value is Record<string
     })
   )
 }
+
+/** A channel says where an instrument is, so a placement cannot say it too. */
+const placeable = (rack: Rack, id: string) => !!rack[id] && !rack[id].channel
 
 const positive = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0
 
@@ -69,7 +88,7 @@ export function readDevices(value: unknown, tracks: readonly number[], rack: Rac
       !positive(id) ||
       id >= next ||
       ids.has(id) ||
-      (!studio && (!model || !rack[model.id])) ||
+      (!studio && (!model || !placeable(rack, model.id))) ||
       (Object.hasOwn(item, 'off') && (!studio || off !== true)) ||
       keys.has(key) ||
       typeof track !== 'number' ||
@@ -141,11 +160,12 @@ export class DeviceOwners {
     this.change()
   }
 
-  /** Replacing the entire rack can remove a patch along with its device. */
+  /** Replacing the entire rack can remove a patch along with its device, or
+   * give a former pattern instrument a channel. */
   retain(rack: Rack) {
     const keep = this.placed.filter(({ key }) => {
       const model = models.get(key)
-      return !model || rack[model.id]
+      return !model || placeable(rack, model.id)
     })
     if (keep.length !== this.placed.length) this.write(keep)
   }
@@ -189,7 +209,8 @@ export class DeviceOwners {
     if (!row || row.key !== placement.key) throw RangeError('No such placement')
     this.write(this.placed.toSpliced(index, 1))
     return () => {
-      if (this.find(row.key)) return false
+      const model = models.get(row.key)
+      if (this.find(row.key) || (model && !placeable(this.project.constellation, model.id))) return false
       this.write(this.placed.toSpliced(index, 0, row))
       return true
     }

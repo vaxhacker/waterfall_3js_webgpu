@@ -194,7 +194,7 @@ export function ownerRole(id: Id): OwnerRole | undefined {
 export function outputChannel(id: Id, slot: Slot, owner = 0): number {
   const spec = devices[id]
   if (spec?.kind !== 'instrument') return 0
-  return (spec.midi ? slot.channel : owner) ?? 0
+  return slot.channel || owner
 }
 
 export const defaultsFor = deviceDefaults

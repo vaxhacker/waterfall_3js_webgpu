@@ -239,6 +239,32 @@ test('every autonomous instrument follows its owner without hearing or consuming
   assert.ok(parts.every(part => part.calls.at(-1).step === 4))
 })
 
+test('a pattern on a track from an older song plays itself through the track and leaves its notes alone', t => {
+  const f = fixture(t)
+  const { song, s, play } = f
+  // Ding Dong Dam sat on a track in version 4 songs before it had a channel.
+  const part = observe(t, f, 'floodbell')
+  s.setStep(4, 1, { note: 64, velocity: 127 })
+  s.setChannel(4, { volume: 64, expression: 32, pan: 0 })
+  song.routeAudio(4, 'Bells')
+  song.setConstellation({ floodbell: slot('floodbell', { level: 80 }) })
+  song.placements.restore({ next: 2, placed: [{ id: 1, key: 'constellation:floodbell', track: 4 }] })
+  assert.deepEqual(listeners(song, 4), [])
+  const running = play(.055, .055, 1)
+  assert.ok(part.calls.length)
+  assert.ok(part.calls.every(c => !c.notes))
+  const { bus, pan, level } = part.path()
+  assert.deepEqual([bus, pan], ['Bells', -1])
+  near(level, .8 * 64 * 32 / 127 ** 2)
+
+  // On another track it takes the notes. Their velocity has the fader in it.
+  s.setChannel(2, { volume: 64 })
+  place(song, 'floodbell', 2)
+  running.at(.1)
+  assert.equal(song.placements.saved, undefined)
+  near(part.path().level, .8)
+})
+
 test('a MIDI receiver and an autonomous layer share mute and apply the fader only once', t => {
   const f = fixture(t)
   const { song, s, play, players } = f
