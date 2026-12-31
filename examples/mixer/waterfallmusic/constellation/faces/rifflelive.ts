@@ -78,7 +78,7 @@ function sequencePeaks({ input, rows, hold }: Trace, lane: number) {
   return peaks
 }
 
-export const face: Draw = ({ patch: p, change, context, running }) => {
+export const face: Draw = ({ patch: p, readPatch = () => p, change, context, running }) => {
   if (typeof customElements !== 'undefined') {
     registerSliceScope()
     registerStepLane()
@@ -93,9 +93,14 @@ export const face: Draw = ({ patch: p, change, context, running }) => {
   const n = rowCount(p, i),
     auto = 'auto' + i,
     mode = 'mode' + i
-  const values = (j: number) => {
-    const live = t?.pattern === slot && p['auto' + j] ? t.rows[j] : undefined
-    return live?.length === steps && live.every(v => v < rowCount(p, j)) ? live : rowsFor(p, j)
+  const values = (j: number, current = p) => {
+    const live = t && t.pattern === current.slot && current['auto' + j] ? t.rows[j] : undefined
+    const authored = rowsFor(current, j)
+    if (!live || live.length !== current.steps || !live.every(v => v < rowCount(current, j))) return authored
+    // A second tap can arrive before the processor reports the first one.
+    if (current !== p && (current.seed !== p.seed || rowsFor(p, j).some((v, k) => v !== authored[k])))
+      return authored
+    return live
   }
   const side = chosen % 2
   // Modulation can play a different memory from the one being edited.
@@ -133,12 +138,12 @@ export const face: Draw = ({ patch: p, change, context, running }) => {
     return value + (i === 4 ? '×' : i === 6 ? ' st' : i === 7 ? ' Hz' : '%')
   }
   const button = (key: string, title: string, hint: string) =>
-    html`<button type="button" aria-pressed=${!!p[key]} title=${hint} @click=${() => change({ [key]: +!p[key] })}>${title}</button>`
+    html`<button type="button" aria-pressed=${!!p[key]} title=${hint} @click=${() => change({ [key]: +!readPatch()[key] })}>${title}</button>`
   const view = (flag: number, title: string, hint: string) =>
-    html`<button type="button" aria-pressed=${!!(p.scope! & flag)} title=${hint} @click=${() => change({ scope: p.scope! ^ flag })}>${title}</button>`
+    html`<button type="button" aria-pressed=${!!(p.scope! & flag)} title=${hint} @click=${() => change({ scope: readPatch().scope! ^ flag })}>${title}</button>`
   const menu = (key: string, label: string, choices: string[], min = 0) =>
     choiceMenu(html, { label, choices, min, setting: key }, p[key]!, v =>
-      change(key === 'rows' + i ? resizeLane(p, i, key, v) : { [key]: v }),
+      change(key === 'rows' + i ? resizeLane(readPatch(), i, key, v) : { [key]: v }),
     )
   const count = (key: string, label: string) => {
     const d = fields.get(key)!
@@ -156,19 +161,43 @@ export const face: Draw = ({ patch: p, change, context, running }) => {
   }
   const enable = i < 4 ? {} : { [id + 'On']: 1 }
   const rules = (next: number[]) => change(Object.fromEntries(next.map((v, j) => [maskKey(i, j), v])))
-  const reset = () => {
-    if (p.rules) return rules(Array(steps).fill(0))
-    if (id === 'shift' || id === 'pitch' || id === 'pan') {
-      const row = nearestRow(scale, id === 'pan' ? lo + hi : 0)
-      return change(writeRows({ ...p, steps: 32 }, i, Array(32).fill(row)))
+  const beginEdit = () => {
+    const current = readPatch()
+    return {
+      values: values(i, current),
+      commit: (row: number[]) => {
+        const latest = readPatch()
+        if (latest.slot !== current.slot || latest.link !== current.link || latest.steps !== current.steps)
+          return
+        change({ ...enable, ...writeRows(current, i, row) })
+      },
     }
-    change(resetLane(p, id))
+  }
+  const reset = () => {
+    const current = readPatch()
+    if (current.rules) return rules(Array(current.steps!).fill(0))
+    if (id === 'shift' || id === 'pitch' || id === 'pan') {
+      const zero = id === 'pan' ? current.panMin! + current.panMax! : 0
+      const row = nearestRow(laneScale(current, i), zero)
+      return change(writeRows({ ...current, steps: 32 }, i, Array(32).fill(row)))
+    }
+    change(resetLane(current, id))
   }
   const toggleDir = (j: number, muted = false) => {
-    const lane = laneIndex(p, 2 + side),
-      row = values(lane).slice()
+    const current = readPatch()
+    const lane = laneIndex(current, 2 + side)
+    const row = values(lane, current).slice()
+    if (j >= row.length) return
     row[j] = muted ? (row[j] === 2 ? 0 : 2) : (row[j]! + 1) % 3
-    change(writeRows(p, lane, row))
+    change(writeRows(current, lane, row))
+  }
+  const roll = (m?: number) => {
+    const current = readPatch()
+    change({ ...enable, ...rollEdit(current, i, m ?? current[mode], values(i, current)) })
+  }
+  const link = () => {
+    const current = readPatch()
+    change(setLink(current, !current.link))
   }
   const directions = values(laneIndex(p, 2 + side))
   return html`${finish}
@@ -180,7 +209,7 @@ export const face: Draw = ({ patch: p, change, context, running }) => {
     <div class="rf-row">
      ${button('lock', 'Hold', 'Keep playing this entire buffer while new sound passes through the strip')}
      <button type="button" aria-pressed=${!!p.freeze} title="Repeat the current step until released"
-      @click=${() => change({ freeze: p.freeze ? 0 : Math.max(1, step + 1) })}>Freeze</button>
+      @click=${() => change({ freeze: readPatch().freeze ? 0 : Math.max(1, step + 1) })}>Freeze</button>
      ${button('freezeFx', 'FX', 'Freeze the effect lanes with the step')}
     </div>
     <div class="rf-row">${view(stereoScope, 'Scope', 'Show the stereo buffer and processed output')}${view(gridWaveform, 'Waveform', 'Show the sequenced slice peaks on the step grid')}</div>
@@ -194,7 +223,7 @@ export const face: Draw = ({ patch: p, change, context, running }) => {
   <div class="rf-work">
    <div class="rf-lanes">
     <button type="button" class="rf-link" aria-pressed=${!!p.link} title="Mirror left order and direction to the right"
-     @click=${() => change(setLink(p, !p.link))}>${p.link ? '⇆ Linked' : '⇄ Split'}</button>
+     @click=${link}>${p.link ? '⇆ Linked' : '⇄ Split'}</button>
     ${[0, 1, 4, 5, 6, 7, 8, 9].map(j => {
       const key = lanes[j]!,
         on = key + 'On'
@@ -203,7 +232,7 @@ export const face: Draw = ({ patch: p, change, context, running }) => {
           j < 2
             ? null
             : html`<button type="button" class="rf-led" aria-pressed=${!!p[on]} aria-label=${laneNames[key] + ' enabled'}
-         title=${'Enable ' + laneNames[key]} @click=${() => change({ [on]: +!p[on] })}></button>`
+         title=${'Enable ' + laneNames[key]} @click=${() => change({ [on]: +!readPatch()[on] })}></button>`
         }
         <button class="rf-pick" type="button" aria-pressed=${chosen === j} @click=${() => change({ lane: j })}>${laneTitles[j]}</button>
        </div>`
@@ -212,14 +241,14 @@ export const face: Draw = ({ patch: p, change, context, running }) => {
    <div class="rf-editor">
     <div class="rf-line">
      <span class="rf-label">${laneNames[lanes[chosen]!]}</span>
-     ${i < 4 ? html`<button type="button" aria-pressed=${i >= 2} @click=${() => change({ lane: i >= 2 ? side : side + 2 })}>Direction</button>` : count('rows' + i, 'Rows')}
+     ${i < 4 ? html`<button type="button" aria-pressed=${i >= 2} @click=${() => change({ lane: readPatch().lane! >= 2 ? side : side + 2 })}>Direction</button>` : count('rows' + i, 'Rows')}
      ${button('rules', 'Rules', 'Set which cells may be chosen by dice')}
      <button type="button" title="Restore this lane or clear its dice rules" @click=${reset}>${p.rules ? 'Allow all' : 'Reset lane'}</button>
     </div>
     ${
       p.rules
-        ? html`<music-step-rules .label=${laneNames[id] + ' rules'} .rows=${n} .masks=${masks(p, i)} .commit=${rules}></music-step-rules>`
-        : html`<music-step-lane .matrix=${true} .label=${laneNames[lanes[chosen]!]} .values=${values(i)} .min=${0} .max=${n - 1} .step=${1}
+        ? html`<music-step-rules .label=${laneNames[id] + ' rules'} .rows=${n} .masks=${masks(p, i)} .readMasks=${() => masks(readPatch(), i)} .commit=${rules}></music-step-rules>`
+        : html`<music-step-lane .beginEdit=${beginEdit} .matrix=${true} .label=${laneNames[lanes[chosen]!]} .values=${values(i)} .min=${0} .max=${n - 1} .step=${1}
        .owner=${[slot, chosen, p.link, p[auto], ...rowsFor(p, i)].join('-')} .rolling=${!!p[auto]} .position=${step} .format=${format}
        .waveform=${p.scope! & gridWaveform && t ? sequencePeaks(t, chosen) : undefined}
        .commit=${(row: number[]) => change({ ...enable, ...writeRows(p, i, row) })}></music-step-lane>`
@@ -237,17 +266,17 @@ export const face: Draw = ({ patch: p, change, context, running }) => {
        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="currentColor" d=${v === 0 ? 'M3 1v14l11-7Z' : v === 1 ? 'M13 1v14L2 8Z' : 'M2 4l2-2 4 4 4-4 2 2-4 4 4 4-2 2-4-4-4 4-2-2 4-4Z'}/></svg>
       </button>`,
           )}</div>`
-        : html`<div class="rf-options">${laneTools[id]!.map(k => control(fields.get(k)!, p[k]!, v => change(/(Min|Max)$/.test(k) ? resizeLane(p, i, k, v) : { [k]: v })))}</div>`
+        : html`<div class="rf-options">${laneTools[id]!.map(k => control(fields.get(k)!, p[k]!, v => change(/(Min|Max)$/.test(k) ? resizeLane(readPatch(), i, k, v) : { [k]: v })))}</div>`
     }
     <div class="rf-dice">
-     <button type="button" class="rf-roll" @click=${() => change({ ...enable, ...rollEdit(p, i, p[mode], values(i)) })}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="3" fill="none" stroke="currentColor"/><path d="M4 4h.01M8 8h.01M12 12h.01" stroke="currentColor" stroke-linecap="round" stroke-width="2.6"/></svg>Roll</button>
+     <button type="button" class="rf-roll" @click=${() => roll()}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="3" fill="none" stroke="currentColor"/><path d="M4 4h.01M8 8h.01M12 12h.01" stroke="currentColor" stroke-linecap="round" stroke-width="2.6"/></svg>Roll</button>
      ${menu(mode, 'Dice mode', diceModes)}${button(auto, 'Auto', 'Roll this lane at every buffer boundary')}
      <span class="rf-nudge">${[5, 6, 7, 8].map(
        (
          m,
          k,
        ) => html`<button type="button" title=${'Shift ' + diceModes[m]} aria-label=${'Shift ' + diceModes[m]}
-      @click=${() => change({ ...enable, ...rollEdit(p, i, m, values(i)) })}>${'←↑↓→'[k]}</button>`,
+      @click=${() => roll(m)}>${'←↑↓→'[k]}</button>`,
      )}</span>
     </div>
    </div>
@@ -255,11 +284,11 @@ export const face: Draw = ({ patch: p, change, context, running }) => {
     <div class="rf-label">Patterns</div>
     <div class="rf-keys">${indices(10).map(
       j => html`<button type="button" aria-pressed=${j + 1 === slot} ?data-playing=${t?.pattern === j + 1} aria-label=${'Pattern ' + (j + 1)}
-       @click=${() => change({ ...selectPattern(p, j + 1), recall: 0 })}>${pad(j + 1)}</button>`,
+       @click=${() => change({ ...selectPattern(readPatch(), j + 1), recall: 0 })}>${pad(j + 1)}</button>`,
     )}</div>
     <div class="rf-clipboard">
-     <button type="button" title="Copy from this pattern" @click=${() => change(copyPattern(p))}>Copy</button>
-     <button type="button" ?disabled=${!p.copyFrom || p.copyFrom === slot} title=${p.copyFrom ? 'Paste pattern ' + p.copyFrom : 'Copy a pattern first'} @click=${() => change(pastePattern(p))}>Paste</button>
+     <button type="button" title="Copy from this pattern" @click=${() => change(copyPattern(readPatch()))}>Copy</button>
+     <button type="button" ?disabled=${!p.copyFrom || p.copyFrom === slot} title=${p.copyFrom ? 'Paste pattern ' + p.copyFrom : 'Copy a pattern first'} @click=${() => change(pastePattern(readPatch()))}>Paste</button>
     </div>
     <button type="button" title="Reset this pattern to a straight pass" @click=${() => change(resetLive())}>Init pattern</button>
     <div class="rf-shortcuts" title="Steps">${[8, 16, 32].map(v => html`<button type="button" aria-label=${v + ' steps'} aria-pressed=${steps === v} @click=${() => change({ steps: v })}>${v}</button>`)}</div>

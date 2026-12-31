@@ -219,6 +219,8 @@ export interface Face extends Score {
   html: typeof html
   svg: typeof svg
   patch: Patch
+  /** Read edits made since this face was drawn, including changes from other views. */
+  readPatch?: (() => Patch) | undefined
   change: (values: Patch, expected?: Patch) => void
   /** A playable face may audition notes at concert pitch until stop-preview. */
   audition?: { root: number; events: EventTarget } | undefined

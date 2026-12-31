@@ -65,7 +65,7 @@ function miniature(values: number[], min: number, max: number) {
 }
 
 export function face(state: Face) {
-  const { html, patch: p, change } = state
+  const { html, patch: p, change, readPatch = () => p } = state
   const { lane: index = 0, slot = 1, dice = 2, division = 0, freeze = 0, copyFrom: copied = 0 } = p
   const lane = lanes[index] ?? 'left'
   const row = readLane(p, lane)
@@ -85,6 +85,21 @@ export function face(state: Face) {
     choiceMenu(html, { label, choices, min }, value, choose)
   const toggle = (label: string, active: boolean, edit: () => Patch, hint: string) =>
     html`<button type="button" title=${hint} aria-pressed=${active} @click=${() => change(edit())}>${label}</button>`
+  const beginEdit = () => {
+    const current = readPatch()
+    return {
+      values: readLane(current, lane),
+      commit: (values: number[]) => change(editLane(current, lane, values), current),
+    }
+  }
+  const link = () => {
+    const current = readPatch()
+    return setLink(current, !current.link)
+  }
+  const roll = () => {
+    const current = readPatch()
+    change(rollLane(current, lane, current.dice ?? dice))
+  }
   const key = (id: Lane, i: number) => {
     const range = laneRange(id, row.length)
     const values = lane === id ? row : readLane(p, id)
@@ -230,21 +245,21 @@ export function face(state: Face) {
     <section class="riffle" aria-label="Slice Print">
       <div class="rf-row">
         <div class="rf-grid">
-          <label>Steps${menu('Steps', row.length, steps, n => change({ steps: n, freeze: Math.min(held, n) }), 2)}</label>
+          <label>Steps${menu('Steps', row.length, steps, n => change({ steps: n, freeze: Math.min(readPatch().freeze ?? 0, n) }), 2)}</label>
           <label>Length${menu('Length', division, lengths, n => change({ division: n }))}</label>
-          ${toggle('Link', !!p.link, () => setLink(p, !p.link), 'Link order and direction · copy left to right')}
+          ${toggle('Link', !!p.link, link, 'Link order and direction · copy left to right')}
         </div>
         <div>
-          ${toggle('Freeze', !!held, () => ({ freeze: held ? 0 : Math.max(1, column() + 1) }), 'Hold the current step')}
+          ${toggle('Freeze', !!held, () => ({ freeze: readPatch().freeze ? 0 : Math.max(1, column() + 1) }), 'Hold the current step')}
           ${menu('Freeze step', held, ['Off', ...Array.from({ length: row.length }, (_, i) => `Step ${i + 1}`)], n => change({ freeze: n }))}
-          ${toggle('Freeze FX', !!p.freezeFx, () => ({ freezeFx: p.freezeFx ? 0 : 1 }), 'Hold effects with the frozen step')}
+          ${toggle('Freeze FX', !!p.freezeFx, () => ({ freezeFx: readPatch().freezeFx ? 0 : 1 }), 'Hold effects with the frozen step')}
         </div>
       </div>
       <div class="rf-keys" role="group" aria-label="Lanes">${lanes.map(key)}</div>
       <div class="rf-edit">
         <div role="group" aria-label=${laneNames[lane]}>
           <strong>${laneNames[lane]}</strong>
-          ${fx ? toggle(p[on] ? 'On' : 'Off', !!p[on], () => ({ [on]: p[on] ? 0 : 1 }), `${laneNames[lane]} enabled`) : null}
+          ${fx ? toggle(p[on] ? 'On' : 'Off', !!p[on], () => ({ [on]: readPatch()[on] ? 0 : 1 }), `${laneNames[lane]} enabled`) : null}
           ${
             lane === 'stutter'
               ? ['Attack', 'Tail'].map((name, i) =>
@@ -260,27 +275,28 @@ export function face(state: Face) {
         </div>
         <div>
           ${menu('Dice mode', dice, diceModes, n => change({ dice: n }))}
-          <button type="button" class="rf-roll" title=${`${diceModes[dice]} · ${laneNames[lane]}`} @click=${() => change(rollLane(p, lane, dice))}>
+          <button type="button" class="rf-roll" title=${`${diceModes[dice]} · ${laneNames[lane]}`} @click=${roll}>
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
               <rect x="1" y="1" width="14" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/>
               <path stroke="currentColor" stroke-width="2.5" stroke-linecap="round" d="M4.5 4.5h0M11.5 4.5h0M8 8h0M4.5 11.5h0M11.5 11.5h0"/>
             </svg>Roll
           </button>
-          <button type="button" @click=${() => change(resetLane(p, lane))}>Reset lane</button>
+          <button type="button" @click=${() => change(resetLane(readPatch(), lane))}>Reset lane</button>
         </div>
       </div>
       <music-step-lane .label=${laneNames[lane]} .owner=${`${state.channel}/${slot}/${p.link}`}
         .values=${row} .min=${min} .max=${max} .step=${step}
         .position=${playhead} .format=${formats.get(lane)}
+        .beginEdit=${beginEdit}
         .commit=${(values: number[]) => change(editLane(p, lane, values), p)}></music-step-lane>
       <div class="rf-sliders">${faders.map(fader)}</div>
       <div class="rf-bank">
-        <label>Pattern${menu('Pattern', slot, patterns, n => change(switchSlot(p, n)), 1)}</label>
-        <button type="button" @click=${() => change({ copyFrom: slot })}>Copy</button>
+        <label>Pattern${menu('Pattern', slot, patterns, n => change(switchSlot(readPatch(), n)), 1)}</label>
+        <button type="button" @click=${() => change({ copyFrom: readPatch().slot ?? slot })}>Copy</button>
         <button type="button" ?disabled=${!copied || copied === slot}
           title=${!copied ? 'No pattern copied' : copied === slot ? 'Source pattern selected' : `Paste from pattern ${copied}`}
-          @click=${() => change(pasteSlot(p))}>Paste${copied ? ` ${copied}` : ''}</button>
-        <button type="button" @click=${() => change(resetPattern(p))}>Reset pattern</button>
+          @click=${() => change(pasteSlot(readPatch()))}>Paste${copied ? ` ${copied}` : ''}</button>
+        <button type="button" @click=${() => change(resetPattern(readPatch()))}>Reset pattern</button>
       </div>
     </section>
   `

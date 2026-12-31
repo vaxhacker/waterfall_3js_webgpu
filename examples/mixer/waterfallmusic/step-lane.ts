@@ -4,6 +4,8 @@ function different(a: readonly number[], b?: readonly number[]) {
   return !b || a.length !== b.length || a.some((v, i) => v !== b[i])
 }
 
+type LaneEdit = { values: readonly number[]; commit: (values: number[]) => void }
+
 /** One stroke edits a row of quantized values. The owner supplies a new
  * snapshot after commit. Playback moves independently of the selected step. */
 export class StepLane extends LitElement {
@@ -17,6 +19,7 @@ export class StepLane extends LitElement {
     step: { type: Number },
     position: { type: Number },
     format: { attribute: false },
+    beginEdit: { attribute: false, hasChanged: () => false },
     commit: { attribute: false, hasChanged: () => false },
     owner: { attribute: false },
     rolling: { type: Boolean },
@@ -31,12 +34,14 @@ export class StepLane extends LitElement {
   declare step: number
   declare position: number
   declare format: (value: number) => string
-  declare commit: (values: number[]) => void
+  /** A key or stroke may start before the host has redrawn the previous edit. */
+  declare beginEdit?: () => LaneEdit
+  declare commit: LaneEdit['commit']
   /** Changing the owner ends a stroke even when two patterns look alike. */
   declare owner: unknown
   declare rolling: boolean
   declare private selected: number
-  private stroke: { id: number; last: number; row: number[] } | undefined
+  private stroke: { id: number; last: number; row: number[]; edit: LaneEdit } | undefined
 
   constructor() {
     super()
@@ -72,12 +77,12 @@ export class StepLane extends LitElement {
     return Math.min(this.max, Math.max(this.min, Number((this.min + whole * this.step).toPrecision(12))))
   }
 
-  private setValue(value: number) {
-    const row = [...this.values]
+  private setValue(edit: LaneEdit, value: number) {
+    const row = [...edit.values]
     const next = this.snap(value)
     if (!this.isConnected || this.stroke || next === row[this.selected]) return
     row[this.selected] = next
-    this.commit(row)
+    edit.commit(row)
   }
 
   private select(by: number, focus = false) {
@@ -90,14 +95,15 @@ export class StepLane extends LitElement {
   private key(e: KeyboardEvent) {
     if (e.defaultPrevented || e.isComposing || e.altKey || e.metaKey || e.ctrlKey) return
     const jump = (e.shiftKey || e.key.startsWith('Page') ? 10 : 1) * this.step
-    const value = this.values[this.selected]
+    const edit = this.beginEdit?.() ?? this
+    const value = edit.values[this.selected]
     if (value === undefined) return
     if (e.key === 'ArrowLeft') this.select(-1, true)
     else if (e.key === 'ArrowRight') this.select(1, true)
-    else if (e.key === 'ArrowUp' || e.key === 'PageUp') this.setValue(value + jump)
-    else if (e.key === 'ArrowDown' || e.key === 'PageDown') this.setValue(value - jump)
-    else if (e.key === 'Home') this.setValue(this.min)
-    else if (e.key === 'End') this.setValue(this.max)
+    else if (e.key === 'ArrowUp' || e.key === 'PageUp') this.setValue(edit, value + jump)
+    else if (e.key === 'ArrowDown' || e.key === 'PageDown') this.setValue(edit, value - jump)
+    else if (e.key === 'Home') this.setValue(edit, this.min)
+    else if (e.key === 'End') this.setValue(edit, this.max)
     else if (e.key === 'Escape' && this.stroke) {
       this.stroke = undefined
       this.requestUpdate()
@@ -115,9 +121,11 @@ export class StepLane extends LitElement {
     if (!width || !height || !count) return
     const index = Math.min(count - 1, Math.max(0, Math.floor(((e.clientX - left) * count) / width)))
     if (start) {
+      const edit = this.beginEdit?.() ?? { values: this.values, commit: this.commit }
+      if (edit.values.length !== count) return
       e.preventDefault()
       grid.setPointerCapture(e.pointerId)
-      this.stroke = { id: e.pointerId, last: index, row: [...this.values] }
+      this.stroke = { id: e.pointerId, last: index, row: [...edit.values], edit }
     }
     const stroke = this.stroke
     if (!stroke) return
@@ -137,7 +145,7 @@ export class StepLane extends LitElement {
     this.requestUpdate()
     if (e.type === 'pointerup') {
       this.stroke = undefined
-      if (this.isConnected && different(row, this.values)) this.commit(row)
+      if (this.isConnected && different(row, stroke.edit.values)) stroke.edit.commit(row)
     }
   }
 
