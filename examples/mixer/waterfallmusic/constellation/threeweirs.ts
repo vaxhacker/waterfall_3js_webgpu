@@ -13,10 +13,38 @@ export const controls = [
 ] as const
 export const globalControls = [
   { key: 'limit', label: 'Tape cap', min: 1, max: 20000, unit: ' ms', value: 4000 },
-  { key: 'dry', label: 'Original', min: 0, max: 100, unit: '%', value: 0 },
+  { key: 'dry', label: 'Take', min: 0, max: 100, unit: '%', value: 0 },
   { key: 'wet', label: 'Treated', min: 0, max: 100, unit: '%', value: 90 },
 ] as const
+// The free grid is local to the reels. Earlier free takes counted host
+// sixteenths from punch-in, independent of the host's bar position.
+export const freeRate: Dial = {
+  key: 'freeRate',
+  label: 'Tape rate',
+  min: 0,
+  max: 1,
+  step: 1,
+  value: 1,
+  legacyValue: 0,
+  added: true,
+  choices: ['Song', 'Free'],
+  hidden: true,
+}
+export const freeTempo = {
+  key: 'freeTempo',
+  label: 'Free tempo',
+  min: 5,
+  max: 500,
+  step: 1,
+  unit: ' BPM',
+  value: 120,
+  legacyValue: 120,
+  added: true,
+  hidden: true,
+}
 const dials: Dial[] = [
+  freeRate,
+  freeTempo,
   {
     key: 'clock',
     label: 'Launch grid',
@@ -58,7 +86,8 @@ type Command =
 
 /** Self-contained for the worklet. Each reel has a playing take and a
  * separate punch buffer. A boundary exchanges them in constant time.
- * Free tape runs its grid from punch-in and leaves held takes unquantized. */
+ * The free grid starts at punch-in. In the original song-rate mode
+ * held takes keep running without a grid. */
 export function threeWeirs(rate: number) {
   const mod = (n: number, size: number) => n - Math.floor(n / size) * size
   const samples = (ms: number) => Math.round((ms * rate) / 1000)
@@ -123,7 +152,8 @@ export function threeWeirs(rate: number) {
       joinR = 0,
       join = true
     let clipRate = rate,
-      freeStep = 0
+      freeStep = 0,
+      freeFrames = 0
     function rewind() {
       if (!count) return
       const position = (start * clipRate) / rate
@@ -144,6 +174,14 @@ export function threeWeirs(rate: number) {
     }
     function set(p: Patch) {
       const value = (field: string) => p[field + index]!
+      // A sixteenth lasts 15/BPM seconds. Keep fractional frames and
+      // preserve progress through the step across a live tape-rate edit.
+      const framesPerStep = mode === 2 && p.freeRate ? (15 * rate) / p.freeTempo! : 0
+      if (framesPerStep !== freeFrames) {
+        if (framesPerStep && freeFrames) free *= framesPerStep / freeFrames
+        else free = freeStep = 0
+        freeFrames = framesPerStep
+      }
       reserve(limit)
       recorded = Math.min(recorded, limit)
       length = value('length')
@@ -177,6 +215,7 @@ export function threeWeirs(rate: number) {
     function restore(take: Take) {
       recorded = 0
       locked = true
+      if (freeFrames) free = freeStep = 0
       clipRate = take.rate
       count = Math.min(take.left.length, take.right.length, rate * 20)
       reserve(count)
@@ -188,15 +227,17 @@ export function threeWeirs(rate: number) {
       if ((unit - offset) % length === 0) launch()
     }
     function run(inputL: number, inputR: number) {
-      if (arm && !locked) {
-        if (mode === 2) {
-          if (free >= stepFrames) {
-            free -= stepFrames
-            freeStep++
-            trigger(freeStep)
-          }
-          free++
+      const recording = arm && !locked
+      if (mode === 2 && (recording || freeFrames)) {
+        const span = freeFrames || stepFrames
+        if (free >= span) {
+          free -= span
+          freeStep++
+          trigger(freeStep)
         }
+        free++
+      }
+      if (recording) {
         if (recorded >= limit) launch()
         punch.left[recorded] = inputL
         punch.right[recorded++] = inputR
@@ -673,7 +714,7 @@ export const device: Module = {
   patterns: true,
   create,
   dials,
-  help: 'Select a reel to tune it. Punch out to loop its take, or keep recording to replace it each pass. Original replays the take at normal speed. Treated follows the reel settings.',
+  help: 'Select a reel to tune it. Punch out to loop its take, or keep recording to replace it each pass. Take replays the recording at normal speed. Treated follows the reel settings.',
   presets: [
     { name: 'Trapeze', patch: initial },
     {

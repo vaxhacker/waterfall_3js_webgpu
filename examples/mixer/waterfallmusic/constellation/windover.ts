@@ -81,7 +81,11 @@ export function pin(index: number, point: Point): Patch {
 }
 
 export function interval(p: Patch, y: number) {
-  return 12 * (1 + (y / 127 - 0.5) * octaves[p.scale!]!)
+  const span = octaves[p.scale!]!
+  // The patch truncates the scaled note before frequency conversion.
+  // Count up from the lower rail so negative root offsets snap the same way.
+  if (p.quantize) return 12 - 6 * span + Math.floor((y * 12 * span) / 127)
+  return 12 * (1 + (y / 127 - 0.5) * span)
 }
 
 export function target(p: Patch, tick: number, root: number, sampleRate: number) {
@@ -285,7 +289,18 @@ function program(
   volume: number,
   points: number[][],
 ) {
-  const p: Patch = { wave, scale, length, glide, volume, loop: 1, slot: 0, cc1: middle, cc6: middle }
+  const p: Patch = {
+    wave,
+    scale,
+    length,
+    glide,
+    volume,
+    quantize: 1,
+    loop: 1,
+    slot: 0,
+    cc1: middle,
+    cc6: middle,
+  }
   points.forEach((pair, i) => {
     p['x' + i] = pair[0]!
     p['y' + i] = pair[1]!
@@ -309,7 +324,7 @@ function dial(key: string, label: string, min: number, max: number, step: number
 }
 
 export const device: Module = {
-  tone: ['volume', 'glide', 'wave'],
+  tone: ['volume', 'glide', 'wave', 'quantize'],
   id: 'windover',
   title: 'Breezy Boardwalk',
   accent: '#ffbc83',
@@ -319,6 +334,12 @@ export const device: Module = {
     {
       ...dial('scale', 'Scale', 0, 4, 1),
       choices: octaves.map(n => (n === 1 ? '1 octave' : n + ' octaves')),
+    },
+    {
+      ...dial('quantize', 'Pitch snap', 0, 1, 1),
+      legacyValue: 0,
+      added: true,
+      choices: ['Continuous', 'Semitones'],
     },
     dial('volume', 'Volume', 0, 127, 1),
     dial('cc6', 'Pitch · CC6', 0, 127, 0.01),

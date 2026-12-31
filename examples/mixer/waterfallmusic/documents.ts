@@ -9,7 +9,7 @@ import {
   type Submix,
 } from '@waterfallsim/studio/scene/mixer'
 import { classicWaveKeys, initialWave } from '@waterfallmusic/sdk/devices/one-model'
-import { readRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
+import { readRack, storedRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { generate, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
 import {
   checkDestination,
@@ -29,6 +29,7 @@ import {
   emptyMidiChain,
   type MidiEffects,
   defaultMidiEffects,
+  storedChain,
 } from '@waterfallmusic/sdk/midi-effects'
 import { css, html, LitElement, type PropertyValues } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
@@ -182,7 +183,7 @@ function score(sequence: Px24XXL) {
     tempo: sequence.tempo,
     length: sequence.length,
     channels: channelNumbers.map(n => sequence.channel(n, false)),
-    chains: channelNumbers.map(n => sequence.chain(n)),
+    chains: channelNumbers.map(n => storedChain(sequence.chain(n))),
     // A fresh pattern and a reloaded one have different property order.
     // Emit both through Studio's reader to keep repeated saves byte-stable.
     tracks: channelNumbers.map(n => ({
@@ -538,7 +539,7 @@ export class MusicDocuments extends EventTarget {
       ...routes,
       version: 3,
       legacySources: this.project.instruments.legacy,
-      ...(Object.keys(constellation).length ? { constellation } : {}),
+      ...(Object.keys(constellation).length ? { constellation: storedRack(constellation) } : {}),
       ...(Object.keys(this.project.stripFeeds).length ? { stripFeeds: this.project.stripFeeds } : {}),
       clipOutputs: [this.project.clipTo(0), this.project.clipTo(1)],
       routing: routes.routing ?? channelNumbers.map(n => sequence.routing(n)),
@@ -582,7 +583,9 @@ export class MusicDocuments extends EventTarget {
     const tracks = withPlayers(song)
     song.trackLayout = tracks
     const current = this.snapshot()
-    if (same(current, song)) return
+    // Compare both as they would be saved. The checked song has its newer controls filled in.
+    const saved = song.constellation ? { ...song, constellation: storedRack(song.constellation) } : song
+    if (same(current, saved)) return
     const previous = JSON.stringify(current)
     checkSize(previous)
     transport.stop()

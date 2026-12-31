@@ -3,6 +3,8 @@ import { html, svg } from 'lit'
 import type { Patch } from '@waterfallmusic/sdk/constellation/types'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import {
+  flat,
+  height,
   histogram,
   historySize,
   points,
@@ -132,8 +134,8 @@ function key(e: KeyboardEvent, i: number, value: number, change: Face['change'])
 function editor({ patch, change }: Face, state: Spill) {
   const bars = points.map(p => patch[p]!)
   const coords = bars.map((v, i) => 20 + i * 40 + ',' + (110 - v)).join(' ')
-  const x = 20 + 320 * state.roll
-  const y = 110 - state.draw * 100
+  const x = 20 + 320 * (patch.drawing ? state.draw : state.roll)
+  const y = 110 - 100 * (patch.drawing ? height(patch, state.draw) : state.draw)
   const brush = (e: PointerEvent) => paint(e, change)
   return html`<div role="group" aria-label="Distribution curve"
     style="position:relative;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));cursor:crosshair;
@@ -178,7 +180,8 @@ function editor({ patch, change }: Face, state: Spill) {
     ${bars.map(
       (v, i) => html`<div role="slider" tabindex="0" aria-orientation="vertical"
       aria-label=${'Curve at ' + i * 12.5 + '%'} aria-valuemin="0" aria-valuemax="100" aria-valuenow=${v}
-      aria-valuetext=${v + '%'} title=${i * 12.5 + '% roll · ' + v + '% draw'}
+      aria-valuetext=${v + (patch.drawing ? '% weight' : '% draw')}
+      title=${patch.drawing ? `${i * 12.5}% draw · ${v}% weight` : `${i * 12.5}% roll · ${v}% draw`}
       style="position:relative;border-radius:4px;outline-offset:-2px;outline-color:${jade}"
       @keydown=${focusedKey((e: KeyboardEvent) => key(e, i, v, change))}></div>`,
     )}
@@ -240,7 +243,7 @@ export const face: Draw = state => {
         <span style="letter-spacing:.04em">Curve</span>
         <button type="button" style="color:#472916;border-color:#fff5b7;font-size:12px;font-weight:700;
           border-radius:5px;background:linear-gradient(#fff0b8,#ecb659);box-shadow:0 2px #764027"
-          @click=${() => change(uniform)}>Set uniform</button>
+          @click=${() => change(patch.drawing ? flat : uniform)}>Set uniform</button>
       </div>
       ${editor(state, spill)}
       ${history(patch, spill)}

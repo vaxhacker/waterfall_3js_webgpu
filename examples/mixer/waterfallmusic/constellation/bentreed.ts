@@ -74,6 +74,8 @@ export function nullCurve() {
 
 const program = (drive: number, sample: (x: number) => number): Patch => ({
   drive,
+  stereo: 1,
+  output: 1,
   seed: 0,
   cursor: 40,
   ...curve(sample),
@@ -85,7 +87,70 @@ const brass = program(6, x =>
     : 0.38 * Math.tanh(6 * x) + 0.285 * (Math.tanh(8 * (x - 0.58)) + Math.tanh(4.64)),
 )
 
+// Both the shaper and the step filter used a one-channel speaker downmix.
+// Crossfade *before* processing, so a live edit never switches the signal
+// abruptly or collapses a filter's stereo history.
+export const stereoDial: Dial = {
+  key: 'stereo',
+  label: 'Channels',
+  min: 0,
+  max: 1,
+  step: 1,
+  choices: ['Mono', 'Stereo'],
+  value: 1,
+  legacyValue: 0,
+  added: true,
+}
+
+/** Start on the selected path. Subsequent changes fade with complementary gains. */
+export function fadePair(context: BaseAudioContext, a: GainNode, b: GainNode, seconds = 0.008) {
+  let previous: number | undefined
+  return (mix: number) => {
+    if (mix === previous) return
+    if (previous === undefined) {
+      a.gain.value = 1 - mix
+      b.gain.value = mix
+    } else {
+      a.gain.setTargetAtTime(1 - mix, context.currentTime, seconds)
+      b.gain.setTargetAtTime(mix, context.currentTime, seconds)
+    }
+    previous = mix
+  }
+}
+
+export function effectInput(context: BaseAudioContext, destination: AudioNode) {
+  const input = context.createGain()
+  const mono = context.createGain()
+  const stereo = context.createGain()
+  mono.channelCount = 1
+  mono.channelCountMode = 'explicit'
+  input.connect(mono).connect(destination)
+  input.connect(stereo).connect(destination)
+  const width = fadePair(context, mono, stereo)
+  return {
+    input,
+    update: (p: Patch) => width(p.stereo ?? 0),
+    close() {
+      input.disconnect()
+      mono.disconnect()
+      stereo.disconnect()
+    },
+  }
+}
+
 const dials: Dial[] = [
+  { ...stereoDial },
+  {
+    key: 'output',
+    label: 'Output',
+    min: 0,
+    max: 1,
+    step: 0.01,
+    value: 1,
+    legacyValue: 0.48,
+    added: true,
+    unit: '×',
+  },
   { key: 'drive', label: 'Drive', min: 0, max: 24, step: 0.5, value: brass.drive!, unit: ' dB' },
   { key: 'cursor', label: 'Input point', min: 0, max: last, step: 1, value: brass.cursor!, hidden: true },
   { key: 'seed', label: 'Random seed', min: 0, max: 65535, step: 1, value: 0, hidden: true },
@@ -102,14 +167,13 @@ const dials: Dial[] = [
 
 function create(context: BaseAudioContext, output: AudioNode): Processor {
   const input = context.createGain()
-  input.channelCount = 1
-  input.channelCountMode = 'explicit'
+  const channels = effectInput(context, input)
   const blockDC = context.createBiquadFilter()
   blockDC.type = 'highpass'
   blockDC.frequency.value = 14
   blockDC.Q.value = -3
   const headroom = context.createGain()
-  headroom.gain.value = 0.48
+  let level: number | undefined
   blockDC.connect(headroom).connect(output)
 
   function branch() {
@@ -127,9 +191,16 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
   let drive = -1
   let ready = 0
   return {
-    input,
+    input: channels.input,
     update(patch) {
+      channels.update(patch)
       const now = context.currentTime
+      const nextLevel = patch.output ?? 0.48
+      if (nextLevel !== level) {
+        if (level === undefined) headroom.gain.value = nextLevel
+        else headroom.gain.setTargetAtTime(nextLevel, now, 0.008)
+        level = nextLevel
+      }
       if (drive !== patch.drive) {
         drive = patch.drive!
         const gain = 10 ** (drive / 20)
@@ -159,6 +230,7 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
     },
     pulse() {},
     close() {
+      channels.close()
       for (const node of [input, live.shaper, live.mix, idle.shaper, idle.mix, blockDC, headroom])
         node.disconnect()
     },

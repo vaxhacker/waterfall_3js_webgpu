@@ -7,6 +7,12 @@ export const colors = [
   { name: 'Bronze', ratio: 2.756 },
   { name: 'Crystal', ratio: 3.59 },
   { name: 'Iron', ratio: 5.43 },
+  // Single-pair bells follow the five ratios in the patch's selector order.
+  { name: 'Brass', ratio: 3.14 },
+  { name: 'Copper', ratio: 2.22222 },
+  { name: 'Porcelain', ratio: 6.666667 },
+  { name: 'Steel', ratio: 1.44 },
+  { name: 'Glass', ratio: 1.732 },
 ] as const
 
 export const patterns = [
@@ -23,8 +29,11 @@ export function strikeLevel(pattern: number, step: number) {
   return beat === 0 ? 1 : beat === 8 ? 0.85 : 0.64
 }
 
+const singlePair = (p: Patch) => p.harmonic! >= 5
+
 export function harmonics(p: Patch) {
   const base = p.harmonic!
+  if (singlePair(p)) return { first: colors[base]!.ratio, second: undefined }
   // Interpolate on a log-frequency scale so the second voice glides
   // through the same five stops in either direction.
   const position = Math.max(0, Math.min(4, base + (4 * p.wheel! * p.depth!) / 10000))
@@ -39,6 +48,22 @@ export function bellVoices(p: Patch, root: number, rate: number) {
   const bend = (p.bend! * p.span!) / 100
   const pitch = root * 2 ** ((p.transpose! + bend) / 12)
   const ceiling = rate * 0.45
+  if (second === undefined) {
+    // Only the left carrier moves. The two phase-locked modulators share
+    // the same frequency and deviation in Hz (peak index 1). Back off
+    // together when the upper carrier runs out of room for sidebands.
+    const left = pitch * (1 + 5 * (p.spread! / 100) ** 2)
+    const modulator = Math.min(ceiling, pitch * first)
+    const room = Math.max(0, (ceiling - left) / modulator - 1)
+    const deviation = modulator * Math.min(1, 0.1 * room ** 2)
+    return [left, pitch].map((carrier, channel) => ({
+      channel,
+      carrier: Math.min(ceiling, carrier),
+      modulator,
+      deviation,
+      weight: 1,
+    }))
+  }
   return [0, 1].flatMap(channel =>
     [first, second].map((ratio, part) => {
       const carrier = Math.min(ceiling * 0.85, pitch * (part + 1))
@@ -61,7 +86,8 @@ export function bellVoices(p: Patch, root: number, rate: number) {
 export function contour(p: Patch, start: number) {
   const peak = start + p.attack! / 1000
   const decay = p.decay! / 1000
-  return { peak, fade: peak + Math.min(0.68, decay * 0.42), end: peak + decay }
+  const end = peak + decay
+  return { peak, fade: singlePair(p) ? end : peak + Math.min(0.68, decay * 0.42), end }
 }
 
 const polyphony = 8
@@ -75,6 +101,7 @@ function ring(
   level: number,
 ) {
   const { peak, fade, end } = contour(p, start)
+  const single = singlePair(p)
   const stereo = ctx.createChannelMerger(2)
   const amplitude = ctx.createGain()
   const gate = ctx.createGain()
@@ -84,7 +111,9 @@ function ring(
   const gain = 0.106 * level
   envelope.setValueAtTime(0, start)
   envelope.linearRampToValueAtTime(gain, peak)
-  envelope.exponentialRampToValueAtTime(gain * 0.001, end - 0.004)
+  // Use straight ramps for the new pairs. The patch gives the peak and
+  // end times, but its curve shape is unknown. Both ramps reach zero.
+  if (!single) envelope.exponentialRampToValueAtTime(gain * 0.001, end - 0.004)
   envelope.linearRampToValueAtTime(0, end)
   stereo.connect(amplitude).connect(gate).connect(output)
 
@@ -97,8 +126,14 @@ function ring(
     carrier.frequency.value = voice.carrier
     modulator.frequency.value = voice.modulator
     depth.gain.value = voice.deviation
-    brightness.gain.setValueAtTime(1, peak)
-    brightness.gain.exponentialRampToValueAtTime(0.23, fade)
+    if (single) {
+      brightness.gain.setValueAtTime(0, start)
+      brightness.gain.linearRampToValueAtTime(1, peak)
+      brightness.gain.linearRampToValueAtTime(0, end)
+    } else {
+      brightness.gain.setValueAtTime(1, peak)
+      brightness.gain.exponentialRampToValueAtTime(0.23, fade)
+    }
     mix.gain.value = voice.weight
     modulator.connect(depth).connect(brightness).connect(carrier.frequency)
     carrier.connect(mix).connect(stereo, 0, voice.channel)
@@ -121,7 +156,10 @@ function ring(
     end,
     tune(patch: Patch, now: number) {
       // A ringing bell retains the root of its strike across bar changes.
-      const voices = bellVoices(patch, root, ctx.sampleRate)
+      // Changing the number of pairs applies to the next strike. Keep
+      // pitch and spread live on the tails of the previous bell.
+      const tuning = singlePair(patch) === single ? patch : { ...patch, harmonic: p.harmonic! }
+      const voices = bellVoices(tuning, root, ctx.sampleRate)
       const when = Math.max(now, start)
       pairs.forEach(({ carrier, modulator, depth }, i) => {
         const v = voices[i]!
@@ -198,9 +236,18 @@ export const device: Module = {
   title: 'Ding Dong Dam',
   kind: 'instrument',
   accent: '#ffd480',
-  help: 'Tap the clock during playback to strike the bell. Spread shifts the left FM tone. The wheel moves the second voice through the five harmonics.',
+  help: 'Tap the clock during playback to strike the bell. Harmonics 1–5 use two FM pairs and a wheel. In 6–10 Spread raises the left carrier.',
   dials: [
-    { key: 'harmonic', label: 'Harmonic', min: 0, max: 4, step: 1, value: 2, hidden: true },
+    {
+      key: 'harmonic',
+      label: 'Harmonic',
+      min: 0,
+      max: colors.length - 1,
+      step: 1,
+      value: 5,
+      legacyValue: 2,
+      hidden: true,
+    },
     {
       key: 'pattern',
       label: 'Pattern',
@@ -212,7 +259,7 @@ export const device: Module = {
       choices: patterns.map(v => v.name),
     },
     { key: 'tap', label: 'Strike', min: 0, max: 65535, step: 1, value: 0, hidden: true },
-    { key: 'spread', label: 'Spread', min: 0, max: 100, step: 1, value: 18, unit: '%' },
+    { key: 'spread', label: 'Spread', min: 0, max: 100, step: 1, value: 50, unit: '%' },
     { key: 'attack', label: 'Attack', min: 2, max: 10002, step: 1, value: 5, unit: ' ms' },
     { key: 'decay', label: 'Decay', min: 100, max: 10100, step: 1, value: 3150, unit: ' ms' },
     { key: 'wheel', label: 'Wheel', min: 0, max: 100, step: 1, value: 27, unit: '%' },
@@ -225,7 +272,7 @@ export const device: Module = {
     {
       name: 'Lock keeper',
       patch: {
-        harmonic: 2,
+        harmonic: 5,
         pattern: 1,
         spread: 18,
         attack: 5,
@@ -240,7 +287,7 @@ export const device: Module = {
     {
       name: 'Cut crystal',
       patch: {
-        harmonic: 3,
+        harmonic: 6,
         pattern: 2,
         spread: 11,
         attack: 2,
@@ -255,7 +302,7 @@ export const device: Module = {
     {
       name: 'Fog choir',
       patch: {
-        harmonic: 0,
+        harmonic: 8,
         pattern: 0,
         spread: 44,
         attack: 960,
@@ -270,7 +317,7 @@ export const device: Module = {
     {
       name: 'Old foundry',
       patch: {
-        harmonic: 4,
+        harmonic: 7,
         pattern: 0,
         spread: 6,
         attack: 15,

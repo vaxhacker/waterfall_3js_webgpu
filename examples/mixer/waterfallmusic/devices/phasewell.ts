@@ -1,10 +1,14 @@
+import { soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 import type { AudioFrame, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
-const circuits = ['Loop', 'Intake', 'Arc']
+const circuits = ['Loop', 'Intake', 'Arc', 'Cavity', 'Morph', 'Sum']
 const paths = [
   'Pulse · filters and gain control in the return',
   'Pulse · filters before the delay',
   'Parabolic wave · unfiltered delay',
+  'Twin pulses · resonant return',
+  'Twin pulses · variable filter before the delay',
+  'Twin parabolas · seven voices modulate each one',
 ]
 const rows = [
   ['pitch', 'Pitch'],
@@ -178,6 +182,75 @@ const programs = [
   },
 ]
 
+// A low register of parabolas with short tuned reflections. Keep these
+// drawings separate from the original six, which also supply the values
+// for settings omitted from older songs.
+const deepCurrent: Patch = {
+  engine: 5,
+  repeats: 1,
+  contour: 50,
+  span: 50,
+  flow: 66,
+  volume: 70,
+  ...matrix(
+    [61, 65, 68, 72, 75, 79, 54, 47],
+    [69, 51, 36, 25, 21, 16, 42, 29],
+    [5, 9, 12, 7, 16, 8, 11, 6],
+    [12, 19, 14, 6, 11, 20, 8, 18],
+    [61, 51, 57, 45, 58, 60, 48, 52],
+    [38, 42, 51, 28, 45, 12, 35, 22],
+    [36, 45, 57, 30, 61, 48, 68, 22],
+    [64, 52, 41, 58, 69, 55, 35, 60],
+  ),
+}
+const twinPrograms = [
+  {
+    name: 'Hollow stone',
+    patch: {
+      engine: 3,
+      repeats: 1,
+      contour: 46,
+      aperture: 54,
+      span: 47,
+      flow: 39,
+      volume: 74,
+      ...matrix(
+        [45, 61, 72, 43, 51, 28, 67, 77],
+        [50, 62, 26, 71, 39, 22, 46, 11],
+        [31, 15, 6, 48, 73, 34, 84, 94],
+        [76, 50, 13, 92, 69, 35, 25, 16],
+        [32, 29, 45, 58, 28, 56, 19, 71],
+        [51, 59, 54, 49, 63, 57, 71, 60],
+        [42, 53, 12, 57, 69, 34, 42, 78],
+        [76, 83, 43, 77, 82, 69, 58, 86],
+      ),
+    },
+  },
+  {
+    name: 'Copper mesh',
+    patch: {
+      engine: 4,
+      repeats: 1,
+      contour: 47,
+      aperture: 53,
+      span: 44,
+      flow: 42,
+      volume: 70,
+      ...matrix(
+        [60, 43, 38, 69, 57, 76, 45, 55],
+        [74, 35, 69, 57, 49, 38, 21, 61],
+        [25, 0, 88, 63, 38, 13, 50, 75],
+        [50, 38, 75, 13, 88, 25, 0, 63],
+        [62, 50, 41, 52, 44, 61, 54, 49],
+        [12, 36, 24, 6, 28, 31, 50, 31],
+        [44, 25, 37, 64, 58, 79, 21, 48],
+        [83, 64, 62, 76, 45, 78, 84, 63],
+      ),
+    },
+  },
+  { name: 'Deep current', patch: deepCurrent },
+]
+
 const initial: Patch = programs[0]!.patch
 const macros = [
   ['contour', 'Pitch curve'],
@@ -210,6 +283,7 @@ const choice = (key: string, label: string, choices: string[], value = 0): Dial 
   advanced: true,
 })
 const dials: Dial[] = [
+  soundRun,
   ...macros.map(([key, label]) => percent(key, label, key === 'aperture' || key === 'volume')),
   choice('engine', 'Circuit', circuits),
   choice(
@@ -226,13 +300,25 @@ const dials: Dial[] = [
   ...rows.flatMap(([key, label]) => voices.map(v => percent(key + v, label + ' ' + v, true))),
 ]
 
+// The centre of each curve is linear. The two ends bend the drawing
+// towards zero or one without shifting the limits of its range.
+function shape(x: number, knob: number) {
+  const t = (knob - 50) / 50
+  return x + Math.abs(t) * ((t < 0 ? x ** 4 : x ** 0.25) - x)
+}
+const tuning = (note: number) => 2 ** ((note - 69) / 12)
+
 function ratio(p: Patch, v: number) {
+  if (p.engine! >= 3) return tuning(-60 + 172 * shape(p['pitch' + v]! / 100, p.contour!))
   const curve = 2 ** ((50 - p.contour!) / 28)
   return 2 ** (7 * (p['pitch' + v]! / 100) ** curve - 6)
 }
 
-function tapTime(p: Patch, v: number) {
+// The panel can preview a delay at concert A before its first render.
+// The audio path always receives the song's tuning from the host.
+function tapTime(p: Patch, v: number, root = 440) {
   const x = p['time' + v]! / 100
+  if (p.engine! >= 3) return Math.min(3, 1 / (root * tuning(136 - 186 * shape(x, p.span!))))
   return 0.00035 * 2 ** (2.4 + 5.1 * x + (p.span! - 50) * (0.04 + x * 0.011))
 }
 
@@ -255,6 +341,10 @@ function wave(arc: boolean, phase: number, step: number, duty: number) {
 }
 
 function emitter(p: Patch, v: number) {
+  if (p.engine! >= 3) {
+    // An unmodulated pair starts in unison, with no pan or width control.
+    return { phase: 0, duty: 0.5, left: 1, right: 1, amp: p['amp' + v]! * 0.01 }
+  }
   const angle = ((1 + (pan[v - 1]! * p.width!) / 100) * Math.PI) / 4
   return {
     phase: (v * 0.381966) % 1,
@@ -271,11 +361,18 @@ function makeVoice(p: Patch, v: number, frame: AudioFrame) {
   const curve = 2 ** ((50 - p.aperture!) / 45)
   const flow = p.flow! / 100
   const depth = flow * p.drift! * 0.0016
-  const time = Math.max(2, tapTime(p, v) * rate)
+  const time = Math.max(2, tapTime(p, v, root) * rate)
   const seed = (v * 0.731) % 1
   const chaos = 3.873 + 0.015 * v
+  // Keep a fixed field layout for the inner loop. Spreading the emitter
+  // here can push the per-sample voice updates onto slow property lookups.
+  const { phase, duty, left, right, amp } = emitter(p, v)
   return {
-    ...emitter(p, v),
+    phase,
+    duty,
+    left,
+    right,
+    amp,
     speed: (root * ratio(p, v)) / rate,
     fm: ((p.engine === 2 ? 2.1 : p.engine === 1 ? 0.94 : 1.47) * flow * p['fm' + v]!) / 100,
     am: ((p.engine === 1 ? 1 - (1 - flow) ** 2 : flow) * p['am' + v]!) / 100,
@@ -299,15 +396,200 @@ function makeVoice(p: Patch, v: number, frame: AudioFrame) {
   }
 }
 
-function render(p: Patch, frame: AudioFrame) {
+// The twin circuits have eight independent loops on each side. Flow moves
+// all five settings together, including the floor of the level detector.
+function dynamics(mode: number, flow: number) {
+  const between = (a: number, b: number) => a + flow * (b - a)
+  if (mode === 3)
+    return {
+      fm: between(2.06, 12.22),
+      am: between(2.01, 4.02),
+      resonance: between(0.8, 0.33),
+      smooth: between(1, 10.13),
+      floor: between(0.49, 1),
+    }
+  if (mode === 4)
+    return {
+      fm: between(2.18, 12.1),
+      am: between(2.05, 4.09),
+      resonance: between(0.66, 0.5),
+      smooth: between(1, 20),
+      floor: between(1, 0.49),
+    }
+  return {
+    fm: between(1.35, 4.07),
+    am: between(0.24, 2.01),
+    resonance: 0,
+    smooth: between(1, 20),
+    floor: between(1, 0.05),
+  }
+}
+
+// Two integrators with trapezoidal feedback. Mix the three outputs of one
+// resonator, from low (0) through band (1) to high (2). Q = 1 / (2 - 2R).
+function resonator(hz: number, rate: number, resonance: number, type: number) {
+  const g = Math.tan(Math.PI * Math.min(0.49, hz / rate))
+  const damping = 2 - 2 * resonance
+  const scale = 1 / (1 + g * (g + damping))
+  const high = Math.max(0, type - 1)
+  const band = 1 - Math.abs(type - 1) - high * damping
+  const low = 1 - type
+  return { g, scale, high, band, low, a: 0, b: 0 }
+}
+
+function filtered(s: ReturnType<typeof resonator>, x: number) {
+  const bp = s.scale * (s.a + s.g * (x - s.b))
+  const lp = s.b + s.g * bp
+  s.a = 2 * bp - s.a
+  s.b = 2 * lp - s.b
+  return s.high * x + s.band * bp + s.low * lp
+}
+
+function twin(p: Patch, v: number, frame: AudioFrame, settings: ReturnType<typeof dynamics>) {
+  const { rate, root } = frame
+  const { smooth, floor, resonance } = settings
+  const high = shape(p['high' + v]! / 100, p.aperture!)
+  const low = shape(p['low' + v]! / 100, p.aperture!)
+  // In the return path the high-pass corner follows the low-pass corner.
+  const lp = low + (1 - low) * 0.5 * high
+  const filter = (note: number, type: number) => resonator(root * tuning(note), rate, resonance, type)
+  // Pitch and delay have one fixed target for the whole score. A fractional
+  // delay only needs ceil(T * rate) samples, up to the three-second cap.
+  const time = tapTime(p, v, root)
+  const samples = Math.max(1, time * rate)
+  const size = Math.ceil(samples)
+  const release = time * smooth
+  return {
+    phase: 0,
+    speed: (root * ratio(p, v)) / rate,
+    level: p['amp' + v]! / 100,
+    frequencyMod: p['fm' + v]! / 100,
+    amplitudeMod: p['am' + v]! / 100,
+    feedback: p['back' + v]! / 100,
+    hp: p.engine === 3 ? filter(-60 + 170 * lp * high, 2) : undefined,
+    color:
+      p.engine === 3
+        ? filter(-40 + 176 * lp, 0)
+        : p.engine === 4
+          ? filter(-40 + 176 * high, 2 * low)
+          : undefined,
+    line: new Float64Array(size),
+    head: 0,
+    fraction: size - samples,
+    decay: Math.exp(-1 / (rate * release)),
+    follow: 1 - Math.exp(-tau * Math.min(0.45, 1 / (rate * release))),
+    peak: 0,
+    envelope: floor,
+    output: 0,
+  }
+}
+
+type Twin = ReturnType<typeof twin>
+
+// A complete score holds a single drawing. Move the selectors from the
+// first voice to their wrapped positions once, over the first 200 ms.
+function pick(side: Twin[], row: number, glide: number, nearest: boolean) {
+  const x = row === 1 ? 0 : 8 * row * glide
+  if (nearest) return side[Math.round(x) & 7]!.output
+  const k = Math.floor(x)
+  const a = side[k]!.output
+  return a + (x - k) * (side[(k + 1) & 7]!.output - a)
+}
+
+function delayed(s: Twin, input: number, floor: number) {
+  // After the write, the two oldest samples bracket the tap. Feedback
+  // supplies the last sample of the round trip, even for a one-sample line.
+  const line = s.line
+  line[s.head] = input
+  if (++s.head === line.length) s.head = 0
+  const a = line[s.head]!
+  const tap = a + s.fraction * (line[s.head + 1 === line.length ? 0 : s.head + 1]! - a)
+  // Only the meter is clipped. Its instantaneous attack, exponential decay
+  // and final one-pole all follow the selected delay. Quiet loop gain is
+  // feedback / floor, so a return can sustain even at very low drive.
+  s.peak = Math.max(Math.abs(tap), s.peak * s.decay)
+  s.envelope += s.follow * (clip(s.peak, floor, 300) - s.envelope)
+  s.output = tap / s.envelope
+  return s.output
+}
+
+// Leave normal levels linear. Round only the last quarter of full scale,
+// outside the feedback path, to catch peaks from several coincident taps.
+function guard(x: number) {
+  const excess = Math.abs(x) - 0.75
+  return excess <= 0 ? x : Math.sign(x) * (1 - 0.25 / (1 + 4 * excess))
+}
+
+// Keep the original 7 ms edges for stand-alone passes. The host blends
+// an open render itself, with no dips between the two passes.
+function outputLevel({ left, rate, open }: AudioFrame, gain: number) {
+  const fade = Math.max(1, Math.min(rate / 140, left.length / 4))
+  return (i: number) => (open ? gain : gain * Math.min(1, i / fade, (left.length - 1 - i) / fade))
+}
+
+function renderTwins(p: Patch, frame: AudioFrame) {
   const { left, right, rate } = frame
+  const mode = p.engine!
+  const settings = dynamics(mode, p.flow! / 100)
+  const logDepth = Math.log(settings.fm)
+  const side = () => voices.map(v => twin(p, v, frame, settings))
+  const l = side()
+  const r = side()
+  // Mix the mean of the eight normalized taps on either side.
+  const levelAt = outputLevel(frame, p.mute ? 0 : p.volume! / 800)
+
+  function advance(bank: Twin[], other: Twin[], sum: number, glide: number) {
+    let out = 0
+    for (let k = 0; k < bank.length; k++) {
+      const s = bank[k]!
+      let fm: number, am: number
+      if (mode === 5) {
+        const others = sum - other[k]!.output
+        fm = s.frequencyMod * others
+        am = s.amplitudeMod * others
+      } else {
+        fm = pick(other, s.frequencyMod, glide, mode === 4)
+        am = pick(other, s.amplitudeMod, glide, mode === 4)
+      }
+      // Exponential pitch modulation spans reciprocal ratios. Amplitude
+      // modulation can invert the carrier. A half-width pulse is bipolar.
+      const step = Math.min(0.49, s.speed * Math.exp(logDepth * clip(fm, -1, 1)))
+      s.phase += step
+      if (s.phase >= 1) s.phase -= 1
+      const carrier = wave(mode === 5, s.phase, step, 0.5) * (mode === 5 ? 1 : 2)
+      const source = carrier * s.level * (1 + settings.am * am)
+      const echo = s.output * s.feedback
+      // Cavity filters each return. Morph colors only the new pulse.
+      let input = source + echo
+      if (s.color) {
+        input = s.hp ? filtered(s.color, filtered(s.hp, input)) : filtered(s.color, source) + echo
+      }
+      out += delayed(s, input, settings.floor)
+    }
+    return out
+  }
+  let rightSum = 0
+  for (let i = 0; i < left.length; i++) {
+    const glide = Math.min(1, (i + 1) / (rate * 0.2))
+    // Only the left side sees a one-sample-old modulator. Both sides use
+    // complete eight-voice banks, independent of iteration order within one.
+    const leftSum = advance(l, r, rightSum, glide)
+    rightSum = advance(r, l, leftSum, glide)
+    const level = levelAt(i)
+    left[i] = guard(level * leftSum)
+    right[i] = guard(level * rightSum)
+  }
+}
+
+function renderClassic(p: Patch, frame: AudioFrame) {
+  const { left, right, rate } = frame
+  const mode = p.engine
   const sections = voices.map(v => makeVoice(p, v, frame))
   const trim = 1 - Math.exp(-75 / rate)
   const reject = 1 - Math.exp((-tau * 12) / rate)
   const slew = 1 - Math.exp((-tau * 1400) / rate)
   const cross = 0.01 * p.coupling!
-  const gain = p.mute ? 0 : 0.01 * p.volume!
-  const fade = Math.max(1, Math.min(rate / 140, left.length / 4))
+  const levelAt = outputLevel(frame, p.mute ? 0 : 0.01 * p.volume!)
   let dcL = 0,
     dcR = 0,
     bus = 0
@@ -326,7 +608,7 @@ function render(p: Patch, frame: AudioFrame) {
       }
 
       const step = clip(s.speed * (1 + s.fm * (motion + 1.8 * bus)), 0.000001, 0.32)
-      const carrier = wave(p.engine === 2, s.phase, step, s.duty)
+      const carrier = wave(mode === 2, s.phase, step, s.duty)
       s.phase += step
       if (s.phase >= 1) s.phase -= 1
       const gate = 1 - s.am * clip((1 - motion) * 0.59 + bus * 0.6)
@@ -339,13 +621,13 @@ function render(p: Patch, frame: AudioFrame) {
       const b = a + 1 === line.length ? 0 : a + 1
       const tap = line[a]! + (line[b]! - line[a]!) * (pos - a)
       const echo = tap * s.back
-      let input = p.engine === 0 ? source + echo : source
-      if (p.engine !== 2) {
+      let input = mode === 0 ? source + echo : source
+      if (mode !== 2) {
         s.high += (input - s.high) * s.hp
         s.low += (input - s.high - s.low) * s.lp
         input = s.low
       }
-      if (p.engine === 0) {
+      if (mode === 0) {
         // Power follower in the loop limits sustained resonance, leaving
         // quiet returns at unity so the filter shapes each circulation.
         s.power += (input * input - s.power) * trim
@@ -365,41 +647,51 @@ function render(p: Patch, frame: AudioFrame) {
     dcR += (r - dcR) * reject
     l -= dcL
     r -= dcR
-    const level = gain * Math.min(1, i / fade, (left.length - 1 - i) / fade)
+    const level = levelAt(i)
     left[i] = (level * l) / (1 + Math.abs(l))
     right[i] = (level * r) / (1 + Math.abs(r))
   }
+}
+
+function render(p: Patch, frame: AudioFrame) {
+  if (p.engine! >= 3) renderTwins(p, frame)
+  else renderClassic(p, frame)
   rememberTrace(p, frame)
 }
 
 // The host renders a complete pass and supplies a fresh patch copy on
 // each paint. Keep only short stereo strips, never a reference to audio
 // buffers. This display cache is write-only to the synthesizer.
-const scopes = new Map<number, { stamp: string; strips: Float32Array[] }>()
+const scopes = new Map<number, { stamp: string; root: number; strips: Float32Array[] }>()
 const displayOnly = new Set(['scale', 'row', 'tool', 'seed', 'scatter'])
 const signalKeys = dials.filter(d => !displayOnly.has(d.key)).map(d => d.key)
 const points = 224
 
-function stamp(p: Patch, s: Score) {
-  return [s.length, s.tempo, ...signalKeys.map(k => p[k])].join('/')
+function stamp(p: Patch, s: Score, passes = 1) {
+  return [s.length / passes, s.tempo, ...signalKeys.map(k => p[k])].join('/')
 }
 
 function rememberTrace(p: Patch, frame: AudioFrame) {
   const { left, right, rate, channel } = frame
   if (channel < 1 || channel > 16 || !left.length) return
-  const count = Math.max(1, Math.min(128, Math.ceil((20 * left.length) / rate)))
+  // An open frame contains the first pass followed by the repeating one.
+  // The panel receives just one score, so keep the second half for its trace.
+  const passes = frame.open ? 2 : 1
+  const length = Math.floor(left.length / passes)
+  if (!length) return
+  const count = Math.max(1, Math.min(128, Math.ceil((20 * length) / rate)))
   const stride = Math.max(1, Math.round(rate / 12000))
   const strips = Array.from({ length: count }, (_, index) => {
-    const start = Math.floor(((index + 0.5) * left.length) / count)
+    const start = Math.floor(((index + 0.5) * length) / count)
     const strip = new Float32Array(points * 2)
     for (let i = 0; i < points; i++) {
-      const n = (start + i * stride) % left.length
+      const n = left.length - length + ((start + i * stride) % length)
       strip[i * 2] = left[n]!
       strip[i * 2 + 1] = right[n]!
     }
     return strip
   })
-  scopes.set(channel, { stamp: stamp(p, frame), strips })
+  scopes.set(channel, { stamp: stamp(p, frame, passes), root: frame.root, strips })
 }
 
 // Before the first pass, plot the unprocessed carriers against a common
@@ -409,9 +701,11 @@ function portrait(p: Patch) {
   if (p.mute) return strip
   for (const v of voices) {
     const s = emitter(p, v)
-    const speed = 0.114 * ratio(p, v)
+    const speed = (p.engine! >= 3 ? 1 / 32 : 0.114) * ratio(p, v)
     for (let j = 0; j < points; j++) {
-      const x = (wave(p.engine === 2, s.phase, speed, s.duty) * s.amp * p.volume!) / 300
+      const x =
+        (wave(p.engine === 2 || p.engine === 5, s.phase, speed, s.duty) * s.amp * p.volume!) /
+        (p.engine! >= 3 ? 800 : 300)
       strip[2 * j] = strip[2 * j]! + s.left * x
       strip[2 * j + 1] = strip[2 * j + 1]! + s.right * x
       s.phase = (s.phase + speed) % 1
@@ -465,12 +759,12 @@ function scope(f: Face) {
   </div>`
 }
 
-function rail(f: Face, key: string, label: string, min = 0, max = 100, unit = '%', off = false) {
+function rail(f: Face, key: string, label: string, min = 0, max = 100, unit = '%') {
   const value = f.patch[key]!
   return f.html`<label class="pwRail">
-    <span>${label}<output>${off ? 'Off' : value + unit}</output></span>
+    <span>${label}<output>${value + unit}</output></span>
     <input type="range" aria-label=${'Phase Well ' + label} aria-valuetext=${value + unit}
-      min=${min} max=${max} step="1" .value=${String(value)} ?disabled=${off}
+      min=${min} max=${max} step="1" .value=${String(value)}
       @input=${(e: Event) => f.change({ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
   </label>`
 }
@@ -568,16 +862,23 @@ function draw(f: Face, key: string, start: PointerEvent) {
 
 function editor(f: Face) {
   const { patch: p, html, change } = f
-  const off = p.engine === 2
+  const off = p.engine === 2 || p.engine === 5
+  const root = scopes.get(f.channel)?.root
+  const title = (i: number) => {
+    if (p.engine === 4 && i === 4) return 'Cutoff'
+    if (p.engine === 4 && i === 5) return 'Low-band-high'
+    return rows[i]![1]
+  }
   const row = off && (p.row === 4 || p.row === 5) ? 6 : p.row!
-  const [key, label] = rows[row]!
+  const [key] = rows[row]!
+  const label = title(row)
   return html`<div class="pwEdit">
     <div class="pwRows" role="group" aria-label="Function matrix" data-short=${String(off)}>
-      ${rows.map(([k, title], i) =>
+      ${rows.map(([k], i) =>
         off && (i === 4 || i === 5)
           ? null
           : html`<button type="button" aria-pressed=${String(i === row)} @click=${() => change({ row: i })}>
-          ${title}
+          ${title(i)}
           <span aria-hidden="true">${voices.map(v => html`<i style=${'height:' + (1 + p[k + v]! * 0.085) + 'px'}></i>`)}</span>
         </button>`,
       )}
@@ -587,7 +888,7 @@ function editor(f: Face) {
       <div class="pwFaders" @pointerdown=${(e: PointerEvent) => draw(f, key, e)}>
         ${voices.map(v => {
           const value = p[key + v]!
-          const unit = key === 'time' ? ' · ' + (1000 * tapTime(p, v)).toFixed(2) + ' ms' : ''
+          const unit = key === 'time' ? ' · ' + (1000 * tapTime(p, v, root)).toFixed(2) + ' ms' : ''
           return html`<div tabindex="0" role="slider" aria-orientation="vertical"
             aria-label=${'Phase Well ' + label + ' ' + v} title=${label + ' ' + v + ' · ' + value + '%' + unit}
             aria-valuemin="0" aria-valuemax="100" aria-valuenow=${value} aria-valuetext=${value + '%' + unit}
@@ -604,12 +905,14 @@ function editor(f: Face) {
       <button type="button" title=${'Randomize ' + label} @click=${() => change(mutate(p, row, false))}>Stir row</button>
       <button type="button" title="Randomize all eight rows" @click=${() => change(mutate(p, row, true))}>Stir all</button>
     </div>
-    <div class="pwTwin">${rail(f, 'aperture', 'Cutoff', 0, 100, '%', off)}${rail(f, 'scatter', 'Mutation', 1)}</div>
+    <div class="pwTwin">${rail(f, 'scatter', 'Mutation', 1)}${rail(f, 'seed', 'Seed', 1, 65535, '')}</div>
   </div>`
 }
 
 function face(f: Face) {
   const { patch: p, html, change } = f
+  const paired = p.engine! >= 3
+  const filters = p.engine !== 2 && p.engine !== 5
   return html`<style>
     .pwDeck {
       padding:clamp(8px,1.65cqi,17px); border-radius:16px; border:1px solid #6c624f;
@@ -621,6 +924,11 @@ function face(f: Face) {
     }
     .pwDeck .pwHeader { display:flex; gap:11px; flex-wrap:wrap; align-items:center; padding-bottom:12px }
     .pwDeck .pwMode { flex:1 1 275px; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px }
+    .pwDeck .pwRun { display:grid; gap:3px; align-items:center; grid-template-columns:auto minmax(84px,1fr) }
+    .pwDeck .pwRun select {
+      min-width:0; min-height:35px; font:inherit; color:inherit; padding:4px; background:#fff9e8;
+      border:1px solid #877959; border-radius:5px;
+    }
     .pwDeck .pwPath {
       display:flex; align-items:center; gap:8px; flex:1 1 238px; color:#4d4535; font-size:12px;
     }
@@ -645,7 +953,7 @@ function face(f: Face) {
     .pwDeck .pwMode button[aria-pressed="true"]:before {
       background:#cdff9f; box-shadow:0 0 6px 2px #acfc70aa;
     }
-    .pwDeck .pwMode .pwMute { color:#862e12 }
+    .pwDeck .pwMode .pwMute { grid-area:1 / 4 / 3 / 5; color:#862e12 }
     .pwDeck .pwMode .pwMute[aria-pressed="true"] {
       background:#722809; border-color:#431400; color:#ffe9b3; box-shadow:inset 0 3px 4px #351300;
     }
@@ -681,6 +989,9 @@ function face(f: Face) {
       background:#343b2c; box-shadow:inset 0 1px 2px #111b0c,0 1px #fff8d8;
     }
     .pwDeck .pwMeter i { display:block; height:100%; background:repeating-linear-gradient(90deg,#beee76 0 5px,transparent 5px 7px) }
+    .pwDeck .pwMacros { display:grid; gap:5px 12px; grid-template-columns:repeat(4,minmax(0,1fr)); margin-top:10px }
+    .pwDeck .pwMacros.pwTrio { grid-template-columns:repeat(3,minmax(0,1fr)) }
+    .pwDeck .pwRail > span { flex-wrap:wrap }
     .pwDeck .pwRail { display:block; min-width:0; font-size:12px }
     .pwDeck .pwRail output { color:#534727; font:bold 12px ui-monospace,monospace }
     .pwDeck .pwRail input {
@@ -732,14 +1043,15 @@ function face(f: Face) {
       content:""; position:absolute; height:5px; top:-2px; left:-5%; right:-5%; border-radius:2px;
       background:linear-gradient(#fff9dd,#f7c580); box-shadow:0 0 5px #ffe187,0 2px #1a3c1c;
     }
-    .pwDeck :is(button,input):focus-visible { outline:3px solid #175e59; outline-offset:1px }
+    .pwDeck :is(button,input,select):focus-visible { outline:3px solid #175e59; outline-offset:1px }
     .pwDeck [role="slider"]:focus-visible { outline:2px solid #fff4bc; outline-offset:-2px }
     @container (width < 550px) {
       .pwDeck .pwMain { grid-template-columns:minmax(0,1fr) }
       .pwDeck .pwProbe { grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:center }
       .pwDeck .pwRim { max-width:158px; padding:4px }
       .pwDeck .pwHeader { gap:7px; padding-bottom:7px }
-      .pwDeck .pwPath { font-size:11px }
+      .pwDeck .pwPath { font-size:11px; flex-basis:128px }
+      .pwDeck .pwMacros:not(.pwTrio) { grid-template-columns:repeat(2,minmax(0,1fr)) }
       .pwDeck .pwRows,.pwDeck .pwTools { gap:3px }
     }
     @container (width < 313px) {
@@ -765,8 +1077,29 @@ function face(f: Face) {
         </svg>
         ${paths[p.engine!]}
       </div>
+      <label class="pwRun">${soundRun.label}
+        <select aria-label="Phase Well Repeats"
+          @change=${(e: Event) => change({ repeats: Number((e.currentTarget as HTMLSelectElement).value) })}>
+          ${soundRun.choices!.map((name, i) => html`<option value=${i} .selected=${p.repeats === i}>${name}</option>`)}
+        </select>
+      </label>
     </div>
     <div class="pwMain">${scope(f)}${editor(f)}</div>
+    <div class=${filters ? 'pwMacros' : 'pwMacros pwTrio'}>
+      ${rail(f, 'contour', 'Pitch curve')}
+      ${filters ? rail(f, 'aperture', paired ? 'Filter curve' : 'Cutoff') : null}
+      ${rail(f, 'span', paired ? 'Delay curve' : 'Delay span')}
+      ${rail(f, 'flow', 'Flow')}
+    </div>
+    ${
+      paired
+        ? null
+        : html`<div class="pwMacros pwTrio">
+      ${rail(f, 'coupling', 'Cross feed')}
+      ${rail(f, 'drift', 'Tape drift')}
+      ${rail(f, 'width', 'Stereo width')}
+    </div>`
+    }
   </div>`
 }
 
@@ -775,11 +1108,17 @@ export const device: Device = {
   title: 'Phase Well',
   kind: 'instrument',
   continuous: () => true,
-  help: 'Eight self-running oscillators share a modulation signal. Draw one row or reflect it as a group. Flow adds motion to the pitch, levels and delay taps.',
+  help: 'Draw eight voices. Cavity and Morph pick modulators from the opposite side. Sum takes the other seven voices together. Flow shapes their motion and feedback.',
   accent: '#d8f69d',
   surface: '#29362c',
   dials,
-  presets: programs,
+  start: deepCurrent,
+  cycle: soundBars,
+  // A fifth of a second gives the slower loops room to overlap.
+  carries: p => (p.repeats ? 0.2 : 0),
+  presets: [...programs.map(({ name, patch }) => ({ name, patch: { ...patch, repeats: 1 } })), ...twinPrograms],
+  // The generic parameter grid cannot hide rows when the circuit changes.
+  panelOnly: true,
   render,
   face,
 }
