@@ -245,8 +245,8 @@ export function nearestRow(scale: number[], value: number) {
 export function resizeLane(p: Patch, i: number, key: string, value: number) {
   const edit = { [key]: value }
   if (i !== 6 && i !== 7) return edit
-  const old = { ...p, steps: 32 }
-  const next = { ...old, ...edit }
+  const old: Patch = { ...p, steps: 32 }
+  const next: Patch = { ...old, ...edit }
   const [lo, hi] = rangeFor(next, lanes[i]!)
   if (lo * hi < 0 && rowCount(next, i) === 2) {
     next['rows' + i] = edit['rows' + i] = 3
