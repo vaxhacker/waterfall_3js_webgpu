@@ -1079,6 +1079,11 @@ export class MusicTransport extends EventTarget {
     this.bounce = pingPong
     if (opened || !loop || !pingPong) this.returning = false
     this.wish = range
+    // A single take that now ends before its cursor is over, as it is after a direct edit.
+    if (!loop && cue >= this.duration && (going || this.playing || this.starting)) {
+      this.stop()
+      return true
+    }
     const ctx = audio.context
     // A shorter song wraps the cue even on a fresh Play or seek. Only a
     // running performance or a replacement output has played the skipped bars.

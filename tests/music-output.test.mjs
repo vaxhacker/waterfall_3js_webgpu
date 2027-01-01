@@ -851,29 +851,34 @@ for (const edited of [false, true]) test(`Shift+Space goes on from a pause while
   assert.ok(Math.abs(transport.position - place) < 1e-9, `${transport.position} instead of ${place}`)
 })
 
-test('an undo that makes the song shorter plays on while the output starts', async t => {
-  for (const first of [true, false]) {
+test('an undo that makes the song shorter plays on while the output starts, or ends it past the new end', async t => {
+  for (const place of [1.35, 2.35]) for (const first of [true, false]) {
     const w = world(t), { transport } = w, { sequence } = w.project
     sequence.clock(120, 24)
     transport.loop = false
     let open
-    if (first) transport.seek(2.35)
+    if (first) transport.seek(place)
     else {
       await transport.play()
-      w.at(2.35)
+      w.at(place)
     }
     w.page.starting = new Promise(done => { open = done })
     if (first) void transport.play()
     else w.musicOutput.set({ buffer: 512 })
     await settle()
     assert.ok(transport.starting)
-    // Three seconds become two. A running song goes on at 0.35 s as well.
+    // Three seconds become two.
     assert.ok(transport.revise(false, undefined, false, () => { sequence.clock(120, 16); return true }))
     open()
     await settle()
+    if (place > 2) {
+      // Without Loop nothing comes after the end, as in a song that already sounds.
+      assert.deepEqual([transport.describe().state, transport.position, transport.error], ['stopped', 0, ''])
+      continue
+    }
     assert.deepEqual([transport.playing, transport.error], [true, ''])
-    assert.ok(Math.abs(transport.position - 0.35) < 1e-9, String(transport.position))
-    assert.ok(Math.abs(w.ctx.end - w.ctx.start - 1.65) < 1e-9, 'it ends with the song')
+    assert.ok(Math.abs(transport.position - 1.35) < 1e-9, String(transport.position))
+    assert.ok(Math.abs(w.ctx.end - w.ctx.start - 0.65) < 1e-9, 'it ends with the song')
     transport.stop()
   }
 })
