@@ -231,7 +231,7 @@ export function createWorkstation(
   shell.toolbar = () =>
     html`<music-dock>
       <four-status .project=${project}></four-status>
-      ${keyed(project.scene, html`<music-toolbar .transport=${transport} .picture=${appearance.picture()} .openExport=${() => shell.launch('export', exporter.focus)}></music-toolbar>`)}
+      ${keyed(project.scene, html`<music-toolbar .transport=${transport} .saveWarning=${documents.saveWarning} .picture=${appearance.picture()} .openExport=${() => shell.launch('export', exporter.focus)}></music-toolbar>`)}
     </music-dock>${mapping.render()}${appearance.tips()}`
   let scopeSettings: SpectraSettings | undefined
   const scopeView = (projection: boolean) => html`<spectra-scope .configuration=${scopeSettings}
@@ -522,6 +522,7 @@ export function createWorkstation(
   omitSimulationSources(shell, scope.signal)
   omitParameters(shell, Object.keys(withoutSceneEffects), scope.signal)
   // Another song has patterns of its own.
+  documents.addEventListener('save-warning', refresh, { signal: scope.signal })
   documents.addEventListener('change', () => releasePatterns(sequence), { signal: scope.signal })
   project.addEventListener(
     'midi-track-removed',

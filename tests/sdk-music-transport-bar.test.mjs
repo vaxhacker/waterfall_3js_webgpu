@@ -546,6 +546,18 @@ async function desk(t) {
   }
 }
 
+test('a failed save remains visible until recovery without changing the transport error', async t => {
+  const { bar, root, settle, transport } = await desk(t)
+  const before = transport.error
+  bar.saveWarning = 'Some recordings could not be saved. Keep this tab open.'
+  await settle()
+  assert.equal(root.querySelector('[role=alert]').textContent, bar.saveWarning)
+  assert.equal(transport.error, before)
+  bar.saveWarning = ''
+  await settle()
+  assert.equal(root.querySelector('[role=alert]'), null)
+})
+
 test('every control of the bar edits the song, and shows edits made elsewhere', async t => {
   const tab = await desk(t)
   const { project, number, key, settle, transport, bounced, root, fader } = tab

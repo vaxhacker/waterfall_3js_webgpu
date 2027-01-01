@@ -139,7 +139,8 @@ const counts = Array.from({ length: 16 }, (_, i) => i + 1)
 /** The transport of the song, along the bottom of the desk. It only connects:
  * the elements in it know nothing of a song, and the transport nothing of them. */
 export class MusicToolbar extends ClockPanel {
-  static override properties = { ...ClockPanel.properties, picture: {} }
+  static override properties = { ...ClockPanel.properties, picture: {}, saveWarning: {} }
+  declare saveWarning?: string
   static override styles = css`
  :host{display:block;font:500 14px/1.3 Inter,'Segoe UI',Arial,sans-serif;color:#f1fffb;--bar-foot:env(safe-area-inset-bottom,0px)}
  .clock{display:flex;align-items:center;gap:var(--clock-gap,10px);font-variant-numeric:tabular-nums}
@@ -391,7 +392,8 @@ export class MusicToolbar extends ClockPanel {
     const bars = Number(((t.duration / s.seconds) * s.bars).toFixed(6))
     const volume = Math.round(settings.audioLevel)
     const setVolume = (e: CustomEvent<number>) => project.tune({ audioLevel: e.detail })
-    return html`${this.status || t.error ? html`<p role="alert">${t.error || this.status}</p>` : null}
+    const warning = t.error || this.saveWarning || this.status
+    return html`${warning ? html`<p role="alert">${warning}</p>` : null}
    <orb-bar .label=${'Transport'} .more=${'More'} .picture=${picture}>
      <water-orb slot="orb" .on=${running} .label=${running ? 'Pause mix' : 'Play mix'} .picture=${picture}
        @orb-toggle=${t.togglePlayback}>${mark('play', 'off')}${mark('pause', 'on')}</water-orb>

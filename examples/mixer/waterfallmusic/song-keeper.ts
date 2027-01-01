@@ -107,6 +107,8 @@ export class SongKeeper {
   private found: Found[] = []
   private started = false
   private temporary: Kept | undefined
+  private draftWarning = ''
+  private retried = false
   /** A visibility save already records the visit if no edit follows it. */
   private savedWhileHidden = false
   /** The name of this song on the disk. This tab holds the lock on it. */
@@ -379,6 +381,7 @@ export class SongKeeper {
   private readonly changed = () => {
     this.savedWhileHidden = false
     if (this.advancing) return
+    this.retried = false
     this.dirty = true
     this.plan()
   }
@@ -402,7 +405,8 @@ export class SongKeeper {
   /** A tab's own copy also works when presets have filled shared storage.
    * Bound the emergency encoding so a long recording cannot stall shutdown. */
   private carry(kept: Kept, shared = true) {
-    if (this.temporary === kept) return
+    // An older transaction can abort after a newer one failed to start.
+    if (this.temporary?.id === kept.id && this.temporary.used >= kept.used) return
     const began = performance.now()
     const { id, used, song, other, held, otherHeld } = kept
     const previous = this.saved
@@ -420,20 +424,48 @@ export class SongKeeper {
       try {
         this.page[storage].setItem(name, text)
         this.temporary = kept
+        return !bytes || audio || (soundsAt !== undefined && !this.lost)
       } catch {
         if (!audio) return
         try {
           this.page[storage].setItem(name, JSON.stringify(plain))
           this.temporary = kept
+          return soundsAt !== undefined && !this.lost
         } catch {
           // A full or disabled store leaves the other one available.
         }
       }
     }
     this.remember(id)
-    put('sessionStorage', pending)
-    if (shared) put('localStorage', pending + '.' + id)
+    const tab = put('sessionStorage', pending)
+    const saved = shared && put('localStorage', pending + '.' + id)
+    this.draftWarning = saved
+      ? ''
+      : tab
+        ? 'Only this tab has the latest song. Keep it open.'
+        : this.temporary === kept
+          ? 'Some recordings could not be saved. Keep this tab open.'
+          : 'Changes could not be saved. Keep this tab open.'
     this.cost += performance.now() - began
+  }
+
+  private warn(message: string) {
+    const documents = this.desk?.documents
+    if (!documents || documents.saveWarning === message) return
+    documents.saveWarning = message
+    documents.dispatchEvent(new Event('save-warning'))
+  }
+
+  private failed(snapshot?: Kept) {
+    if (snapshot) this.carry(snapshot)
+    if (this.desk?.closed) return
+    this.warn(snapshot ? this.draftWarning : 'Changes could not be saved. Keep this tab open.')
+    // One automatic retry per edit. A persistent quota error must not keep
+    // cloning the same recording in an idle tab.
+    if (!this.retried && !this.page.document.hidden) {
+      this.retried = true
+      this.plan()
+    }
   }
 
   private retire(keepTab = false) {
@@ -474,6 +506,7 @@ export class SongKeeper {
       this.cost = performance.now() - began
       if (!this.saved && !this.writing && !this.proven && !other && !held && song === emptySong()) {
         this.dirty = false
+        this.warn('')
         this.retire()
         return
       }
@@ -499,14 +532,17 @@ export class SongKeeper {
         held === latest.held &&
         otherHeld === latest.otherHeld
       if (!db) {
-        if (!same) this.carry(kept)
+        if (!same) this.failed(kept)
         // The browser can give the database back at any time.
         if (!this.opening) void this.settle().catch(() => undefined)
         return
       }
       const stored = same && !this.lost
       // Undo can return to the committed song after a failed write.
-      if (stored && !this.writing && this.temporary) this.retire()
+      if (stored && !this.writing) {
+        this.warn('')
+        if (this.temporary) this.retire()
+      }
       if (stored && (!leaving || this.writing)) {
         this.dirty = false
         if (urgent && this.writing) this.carry(this.writing)
@@ -528,7 +564,7 @@ export class SongKeeper {
         this.writing = undefined
         this.dirty = true
         // A full disk, for instance. The tab may still have room.
-        if (snapshot) this.carry(snapshot)
+        this.failed(snapshot)
       }
       write.oncomplete = () => {
         this.saved = kept
@@ -536,6 +572,7 @@ export class SongKeeper {
         if (this.writing !== kept) return
         this.writing = undefined
         this.lost = false
+        if (!this.dirty && !desk.closed) this.warn('')
         if (this.temporary && this.temporary.used <= kept.used) {
           // Keep the tab copy for a slow reload until the new desk verifies it.
           this.retire(desk.closed)
@@ -558,7 +595,7 @@ export class SongKeeper {
       }
     } catch {
       // Even an open connection can reject new transactions during shutdown.
-      if (snapshot) this.carry(snapshot)
+      this.failed(snapshot)
     }
   }
   private remember(id: string) {

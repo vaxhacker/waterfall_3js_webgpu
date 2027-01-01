@@ -780,6 +780,8 @@ function recoverRecordings(scene: object, sounds?: HeldSounds) {
 /** Explicit, local song exchange. A swap keeps just one prior song in memory.
  * Neither a script calling save() nor an inspector needs any file permission. */
 export class MusicDocuments extends EventTarget {
+  /** Browser recovery is separate from the portable song and its edit history. */
+  saveWarning = ''
   /** The other song of Swap back, and the object that its recordings are kept under. */
   private previous: { text: string; scene: object } | undefined
 
