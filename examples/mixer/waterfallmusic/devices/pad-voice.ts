@@ -59,9 +59,31 @@ const base: Patch = {
   gate: 0,
 }
 export const fieldFor = (name: string) => controls.get(name)!
+// Build these names once for the dials, worker signatures and live strikes.
+// Even a single note needs every mapping, but only the pads it plays need settings.
+const fields = [...controls.keys()]
+const columns = Array.from({ length: 16 }, (_, pad) => ({
+  note: 'note' + pad,
+  keys: fields.map(key => 'p' + pad + '.' + key),
+}))
+export function audibleSettings(patch: Patch, pads: ReadonlySet<number>) {
+  const heard: Patch = {}
+  if (patch.preset !== undefined) heard.preset = patch.preset
+  for (let pad = 0; pad < columns.length; pad++) {
+    const { note, keys } = columns[pad]!
+    const mapping = patch[note]
+    if (mapping !== undefined) heard[note] = mapping
+    if (!pads.has(pad)) continue
+    for (const key of keys) {
+      const value = patch[key]
+      if (value !== undefined) heard[key] = value
+    }
+  }
+  return heard
+}
 // Incoming notes belong to the sixteen physical pads across all presets.
 export function padNote(patch: Patch, pad: number) {
-  return patch['note' + pad] ?? 36 + pad
+  return patch[columns[pad]?.note ?? 'note' + pad] ?? 36 + pad
 }
 /** The pads that a note strikes. One without a pad of its own strikes the pad 16, 32 or
  * more notes away, like the banks of a pad controller. A pattern starts at note 60,
@@ -76,22 +98,26 @@ export function padsFor(patch: Patch, note: number) {
   }
   return own.length ? own : banked
 }
-export const padDials: Dial[] = Array.from({ length: 16 }, (_, pad) => {
+export const padDials: Dial[] = columns.flatMap(({ note, keys }, pad) => {
   const label = 'Pad ' + (pad + 1) + ' '
   return [
-    { key: 'note' + pad, min: 0, max: 127, step: 1, value: 36 + pad, label: label + 'note' },
-    ...Array.from(controls, ([key, d]) => ({
+    { key: note, min: 0, max: 127, step: 1, value: 36 + pad, label: label + 'note' },
+    ...Array.from(controls, ([key, d], i) => ({
       ...d,
-      key: 'p' + pad + '.' + key,
+      key: keys[i]!,
       label: label + d.label,
       value: key === 'group' && (pad === 4 || pad === 5) ? 1 : base[key]!,
     })),
   ]
-}).flat()
+})
 export function padSettings(patch: Patch, pad: number): Patch {
   const p: Patch = { ...base }
-  const prefix = 'p' + pad + '.'
-  for (const key of controls.keys()) p[key] = patch[prefix + key] ?? p[key]!
+  const keys = columns[pad]?.keys
+  if (keys)
+    for (let i = 0; i < keys.length; i++) {
+      const value = patch[keys[i]!]
+      if (value != null) p[fields[i]!] = value
+    }
   p.end = Math.max(p.start! + 1, p.end!)
   p.loopEnd = Math.max(p.loopStart! + 2, p.loopEnd!)
   p.slice = Math.min(p.slice!, p.chop!)

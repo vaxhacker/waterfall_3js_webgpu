@@ -64,6 +64,25 @@ async function preview(rate, turns = new Uint32Array(16), gain = 1) {
   return { replies, post, read }
 }
 
+test('a layered strike and a held banked key only read the settings of sounding pads', () => {
+  const drum = model()
+  const full = Object.freeze(patchFor(drum, { preset: 1, note1: 36, 'p1.level': 37, 'p3.pan': -25 }))
+  const selected = new Set([0, 1, 3])
+  const relevant = key => !key.includes('.') || selected.has(Number(key.slice(1, key.indexOf('.'))))
+  const patch = new Proxy(full, {
+    ownKeys() { throw Error('scanned the entire kit') },
+    get(target, key) {
+      assert.ok(relevant(key), 'unrelated setting ' + key)
+      return target[key]
+    },
+  })
+  const heard = drum.audiblePatch(patch, [{ notes: [hit(36)], held: [hit(55)] }])
+  assert.deepEqual(heard, Object.fromEntries(Object.entries(full).filter(([key]) => relevant(key))))
+  for (const pad of selected) assert.deepEqual(padVoice.padSettings(heard, pad), padVoice.padSettings(full, pad))
+  assert.deepEqual(drum.audiblePatch({ note1: 36, 'p1.level': 0, 'p2.pan': 42 }, [{ notes: [hit(36)] }]),
+    { note1: 36, 'p1.level': 0 })
+})
+
 test('the bundled pad worklet plays each hit at its audio frame while the page is stalled', async () => {
   for (const rate of [32000, 44100, 48000, 88200, 96000]) {
     const { replies, post, read } = await preview(rate)

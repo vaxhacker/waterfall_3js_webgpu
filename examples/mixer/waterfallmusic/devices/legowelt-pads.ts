@@ -1,5 +1,5 @@
 import { PadEngine } from '@waterfallmusic/sdk/devices/pad-player'
-import { padDials, padsFor } from '@waterfallmusic/sdk/devices/pad-voice'
+import { audibleSettings, padDials, padsFor } from '@waterfallmusic/sdk/devices/pad-voice'
 import { padTakes } from '@waterfallmusic/sdk/devices/pad-recordings'
 import { recording, unpack } from '@waterfallmusic/sdk/devices/tape'
 import {
@@ -347,15 +347,6 @@ export function padSoundsFor(patch: Patch, note: number, sent: Set<number>) {
     sent.add(index)
   }
   return sounds
-}
-
-function audibleSettings(patch: Patch, pads: Set<number>) {
-  const heard: Patch = {}
-  for (const key of Object.keys(patch)) {
-    const dot = key.indexOf('.')
-    if (dot < 0 || pads.has(Number(key.slice(1, dot)))) heard[key] = patch[key]!
-  }
-  return heard
 }
 
 export function padStrikePatch(patch: Patch, note: number) {

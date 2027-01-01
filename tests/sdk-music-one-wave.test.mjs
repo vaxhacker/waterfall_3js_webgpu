@@ -105,6 +105,20 @@ test('factory programs cover every playback mode and repeat on either output rat
   }
 })
 
+test('integer and fractional controls retain their four-place rounding, including negative zero', () => {
+  for (const offset of [-1.5, -.5, -.01, 0, .5, 1.01, 2.5]) {
+    const patch = {}, expected = {}
+    for (const { key, value, min, max, step } of oneWave.dials) {
+      const v = key === 'tone' ? value : value + offset * step
+      patch[key] = v
+      expected[key] = Math.min(max, Math.max(min, Number((Math.round(v / step) * step).toFixed(4))))
+    }
+    expected.start = Math.min(expected.start, Number((expected.end - 1).toFixed(1)))
+    expected.loopStart = Math.min(expected.loopStart, expected.loopEnd - 2)
+    assert.deepEqual(normalizeWave(patch), expected)
+  }
+})
+
 test('unknown tones and foreign fields fail before replacing a valid saved patch', () => {
   const sequence = new StepSequence()
   sequence.editChain(1, { add: 'onewave' })
