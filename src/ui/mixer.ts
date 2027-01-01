@@ -553,7 +553,8 @@ export class SoundMixer extends AudioPanel {
       .reader=${this.channelReader} .sampleRate=${this.sampleRate} .settings=${this.settings} .base=${this.base} .scene=${this.scene}
       .paused=${this.paused} .playback=${this.audioState==='running'}>
         ${info?.io?.()}
-        ${id==='Master'&&!this.externalTransport?this.transport():nothing}
+        ${id!=='Master' ? nothing : !this.externalTransport ? this.transport() :
+          html`<div class="audio-routing" slot="transport"><slot name="main-routing"></slot></div>`}
     </mix-strip>`
   }
   private editor(device:Exclude<Editor,RackEffect>){

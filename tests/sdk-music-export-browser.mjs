@@ -19,7 +19,7 @@ const { outputFiles } = await build({
     resolveDir: resolve('examples/mixer'),
     contents: `
       import * as transport from '@waterfallmusic/sdk/transport'
-      import { routeFour } from '@waterfallmusic/sdk/four-routing'
+      import { routeFour, fourRoutes, startFour } from '@waterfallmusic/sdk/four-routing'
       import { exportAudio } from '@waterfallmusic/sdk/export-window'
       import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
       import { MusicProject } from '@waterfallmusic/sdk/project'
@@ -28,7 +28,7 @@ const { outputFiles } = await build({
       import { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
       import { addDevice, addStripDevice, stripDevices } from '@waterfallmusic/sdk/track-devices'
       import './waterfallmusic/main'
-      window.kit = { ...transport, routeFour, deviceBank, devices, addDevice, addStripDevice, stripDevices, exportAudio, MusicProject, musicOutput, fresh, page: generatorDefaults(generators.roadbook) }
+      window.kit = { ...transport, routeFour, fourRoutes, startFour, deviceBank, devices, addDevice, addStripDevice, stripDevices, exportAudio, MusicProject, musicOutput, fresh, page: generatorDefaults(generators.roadbook) }
     `,
   },
   alias: deskAlias,
@@ -686,35 +686,293 @@ try {
     assert.ok(edits.reason === 'AbortError' && edits.last < 0.5)
   })
 
+  await check('Four takes every input permutation on a single live audio clock', async () => {
+    const results = await page.evaluate(async () => {
+      const { routeFour, startFour, fourRoutes } = kit
+      const list = ['a','b','c','d']
+      const values = [.125,.25,.375,.5]
+      const permute = arr => !arr.length ? [[]] :
+        arr.flatMap(x => permute(arr.filter(y => x !== y)).map(next => [x, ...next]))
+      const cases = permute(list)
+      const report = []
+      for (const rate of [48000, 44100]) {
+        const ctx = new AudioContext({ sampleRate: rate })
+        try {
+          await ctx.resume()
+          // Independent constant inputs make a swap, a sum or a bleed visible
+          // in every frame. The input merger, worklet and sample conversion are real.
+          let open = 0
+          const outlet = levels => {
+            const node = ctx.createChannelMerger(levels.length)
+            const signals = levels.map((level,i) => {
+              const s = ctx.createConstantSource()
+              s.offset.value = level
+              s.connect(node,0,i)
+              s.start()
+              return s
+            })
+            open++
+            return {node, close() {
+              for (const s of signals) { s.stop(); s.disconnect() }
+              node.disconnect()
+              open--
+            }}
+          }
+          const project = Object.assign(new EventTarget(), {tracks: {audio:list},trackId:b=>b,
+            audio: {context:ctx, tap:bus=>outlet([values[list.indexOf(bus)]]), masterTap:()=>outlet([-.25,.75])}})
+          const reset = () => {for (const bus of [...list,'Master']) routeFour(project,bus,0)}
+          let count = 0
+          const verify = async (routes, expected) => {
+            const recording = await startFour(project, routes, .08, new AbortController().signal, ()=>{})
+            const tracks = await recording.done
+            if (open || tracks.length !== 4) throw Error('Four did not release its input taps')
+            for (const [i, lane] of tracks.entries()) {
+              if (lane.length !== 3840) throw Error('Mismatched take length ' + lane.length)
+              // Omit the filter edges of the native 44.1 to 48 kHz conversion.
+              for (let n=1024; n<lane.length-256; n++) {
+                if (!(Math.abs(lane[n]-expected[i]) < .001))
+                  throw Error(JSON.stringify({rate,case:count,routes:[...routes],i,n,expected,actual:lane[n]}))
+              }
+            }
+            count++
+          }
+          for (const order of cases) {
+            reset()
+            order.forEach((bus,i)=>{ routeFour(project,bus,i+1) })
+            await verify(fourRoutes(project),order.map(bus=>values[list.indexOf(bus)]))
+          }
+          for (let mask=1;mask<16;mask++) {
+            const inputs = new Map([...fourRoutes(project)].reverse().filter(([, lane])=>mask & (1 << (lane-1))))
+            const expected = [0,0,0,0]
+            for (const [bus,lane] of inputs) expected[lane-1]=values[list.indexOf(bus)]
+            await verify(inputs, expected)
+          }
+          reset()
+          routeFour(project,'d',3)
+          routeFour(project,'a',4)
+          routeFour(project,'Master',1)
+          for (const order of permute([...fourRoutes(project)])) {
+            await verify(new Map(order),[-.25,.75,.5,.125])
+          }
+          const next = await startFour(project, fourRoutes(project), 10, new AbortController().signal, () => {})
+          await new Promise(resolve=>setTimeout(resolve,85))
+          await ctx.close()
+          const partial = await next.done
+          if (open || !partial[0].length || partial.some(l=>l.length!==partial[0].length)) throw Error('Device loss dropped a take')
+          report.push({rate,count})
+        } finally {
+          if (ctx.state!=='closed') await ctx.close()
+        }
+      }
+      return report
+    })
+    assert.deepEqual(results, [{rate:48000,count:45},{rate:44100,count:45}])
+  })
+
+  async function prepareFour(desk) {
+    await desk.locator('music-opening').waitFor({ state: 'hidden' })
+    return desk.evaluate(async () => {
+      const { project: p, desktop } = window.waterfallMusic
+      await desktop.close('midi')
+      p.sequence.clock(120, 16)
+      p.sequence.setBars(1)
+      const buses = []
+      for (let lane = 1; lane <= 4; lane++) {
+        const bus = p.addAudioTrack()
+        const channel = p.addMidiTrack()
+        p.sequence.editChain(channel, { add: 'rainweir' })
+        p.routeAudio(channel, bus)
+        p.sequence.setStep(channel, lane, { note: 52 + lane, velocity: 105, gate: 22 })
+        kit.routeFour(p, bus, lane)
+        buses.push(bus)
+      }
+      await desktop.open('four')
+      return buses[0]
+    })
+  }
+
+  await check('Four records stereo Main behind Tape-only listening and leaves 3 and 4 free', async () => {
+    const desk = await open({ viewport: { width: 1440, height: 1050 } })
+    try {
+      await prepareFour(desk)
+      const deck = desk.locator('music-four')
+      const state = text => deck.locator('#captureState').filter({ hasText: text }).waitFor()
+      await desk.evaluate(() => {
+        const { project: p } = window.waterfallMusic
+        const buses = [...kit.fourRoutes(p).keys()]
+        for (const bus of buses.slice(0, 2)) kit.routeFour(p, bus, 0)
+        if (!kit.routeFour(p, 'Master', 1)) throw Error('Could not patch the stereo pair')
+        p.tune(Object.fromEntries(buses.map(bus => ['audioMix' + bus + 'Pan', -100])))
+      })
+      await deck.locator('[data-listen=tape]').click()
+      await deck.locator('#arm1').click()
+      await deck.locator('#arm3').click()
+      assert.deepEqual(await deck.locator('.arm').evaluateAll(keys => keys.map(key => key.ariaPressed)),
+        ['true', 'true', 'false', 'true'])
+      await deck.locator('#capture').click()
+      await desk.evaluate(() => window.waterfallMusic.transport.play())
+      await state(/Recording · [1-9]/)
+      await desk.evaluate(() => {
+        const { project: p } = window.waterfallMusic
+        p.tune(Object.fromEntries(p.tracks.audio.map(bus => ['audioMix' + bus + 'Pan', 100])))
+      })
+      await desk.waitForTimeout(1500)
+      await deck.locator('#stop').click()
+      await state('Recorded')
+      await desk.evaluate(() => window.waterfallMusic.transport.stop())
+      const result = await deck.evaluate(host => {
+        const peak = segment => segment.reduce((a, x) => Math.max(a, Math.abs(x)), 0)
+        const bounds = lane => [peak(lane.subarray(4800, 43200)), peak(lane.subarray(-43200))]
+        return { levels: host.tape.data.map(bounds), pan: host.bank.slice(0, 2).map(strip => strip.pan) }
+      })
+      assert.deepEqual(result.pan, [-1, 1])
+      const [[left, spillL], [spillR, right], unarmed, last] = result.levels
+      assert.ok(left > 1e-4 && right > 1e-4 && left > spillR * 2 && right > spillL * 2, JSON.stringify(result))
+      assert.deepEqual(unarmed, [0, 0])
+      assert.ok(last.every(x => x > 1e-4))
+    } finally {
+      await desk.context().close()
+    }
+  })
+
+
+  await check('Four survives fader reversals, competing patches and an unplug in the middle of a take', async () => {
+    const desk = await open({ viewport: { width: 1440, height: 1050 } })
+    try {
+      await prepareFour(desk)
+      const deck = desk.locator('music-four')
+      const state = text => deck.locator('#captureState').filter({ hasText: text }).waitFor()
+      for (let i = 0; i < 4; i++) await deck.locator('#arm' + i).click()
+      await deck.locator('#capture').click()
+      await desk.evaluate(() => window.waterfallMusic.transport.play())
+      await state(/Recording · [1-9]/)
+      await desk.evaluate(() => window.waterfallMusic.desktop.open('mixer'))
+      const levels = desk.locator('sound-mixer .generators mix-strip .level audio-fader input[type=range]')
+      await levels.first().waitFor()
+      assert.equal(await levels.count(), 4)
+      // Drive an actual captured pointer across both bounds before the event storm.
+      const slide = levels.first()
+      const bounds = await slide.boundingBox()
+      const x = bounds.x + bounds.width / 2
+      const drag = dy => desk.mouse.move(x, bounds.y + dy, { steps: 8 })
+      await drag(bounds.height / 2)
+      await desk.mouse.down()
+      await drag(-24)
+      const high = await slide.inputValue()
+      await drag(bounds.height + 24)
+      const low = await slide.inputValue()
+      await drag(-24)
+      await desk.mouse.up()
+      assert.ok(Number(high) > Number(low))
+      assert.equal(await slide.inputValue(), high)
+      await slide.dblclick()
+      const stress = await deck.evaluate(async (host, sliders) => {
+        const { project } = window.waterfallMusic
+        const { routeFour, fourRoutes } = kit
+        const get = id => host.shadowRoot.getElementById(id)
+        const routes = [...fourRoutes(project)]
+        const tracks = routes.map(([bus]) => bus)
+        const faders = [...sliders, ...host.shadowRoot.querySelectorAll('#strips input[type=range]')]
+        const originals = faders.map(el => el.value)
+        const change = (el, value) => {
+          if (!el.isConnected || el.disabled) throw Error('Fader lost during drag')
+          el.value = value
+          el.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+        }
+        const listen = name => host.shadowRoot.querySelector('[data-listen=' + name + ']').click()
+        let collisions = 0, moves = 0
+        for (let cycle = 0; cycle < 24; cycle++) {
+          listen(['song', 'tape', 'both'][cycle % 3])
+          for (let tick = 0; tick < 16; tick++) {
+            for (const [index, el] of faders.entries()) {
+              const step = (cycle + index) % 2 ? 15 - tick : tick
+              change(el, String(+el.min + (el.max - el.min) * step / 15))
+              moves++
+            }
+            for (let i = 0; i < 4; i++) {
+              const occupied = 1 + (i + 1 + tick % 3) % 4
+              if (routeFour(project, tracks[i], occupied)) throw Error('Strip stole input ' + occupied)
+              collisions++
+            }
+            if (routeFour(project, 'Master', 1)) throw Error('Main stole a strip')
+            collisions++
+          }
+          await new Promise(done => requestAnimationFrame(done))
+          if (!host.pending || !window.waterfallMusic.transport.playing) throw Error('Fader cut off capture')
+          for (let i = 0; i < 7; i++) {
+            if (get('f' + i).valueAsNumber !== host.bank[i].level) throw Error('Tape control drift')
+          }
+        }
+        for (const [i, el] of faders.entries()) change(el, originals[i])
+        return { moves, collisions, unchanged: JSON.stringify(routes) === JSON.stringify([...fourRoutes(project)]) }
+      }, await levels.elementHandles())
+      assert.deepEqual(stress, { moves: 4224, collisions: 1920, unchanged: true })
+      await desk.evaluate(() => window.waterfallMusic.desktop.close('mixer'))
+      await deck.locator('#stop').click()
+      await state('Recorded')
+      const take = await deck.evaluateHandle(host => host.tape.data.map(a => a.slice()))
+      assert.ok(await take.evaluate(data => data.length === 4 && data.every(lane =>
+        lane.length === data[0].length && lane.every(Number.isFinite) && lane.some(x => Math.abs(x) > 1e-6))))
+      await deck.locator('#play').click()
+      await desk.waitForFunction(host => host.playing, await deck.elementHandle())
+      const heads = await deck.evaluate(async host => {
+        const get = i => host.shadowRoot.getElementById('jog' + i)
+        const nodes = [0, 1, 2, 3].map(get)
+        for (let n = 0; n < 32; n++) {
+          for (const [i, node] of nodes.entries()) {
+            for (const key of (n + i) % 2 ? ['End', 'ArrowLeft', 'Home'] : ['Home', 'ArrowRight', 'End'])
+              node.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+          }
+          await new Promise(done => requestAnimationFrame(done))
+        }
+        return nodes.every((node, i) => node === get(i) && Number.isFinite(host.cfg.delay[i]))
+      })
+      assert.ok(heads)
+      await deck.locator('#stop').click()
+      await deck.locator('#capture').click()
+      await state(/Recording · [0-9]+\.[1-9]/)
+      await desk.evaluate(() => {
+        const { project: p } = window.waterfallMusic
+        const all = [...kit.fourRoutes(p).keys()]
+        for (const bus of all) kit.routeFour(p, bus, 0)
+        for (const [i, bus] of all.reverse().entries()) kit.routeFour(p, bus, i + 1)
+      })
+      await state('Cancelled')
+      assert.ok(await deck.locator('#capture').isDisabled())
+      assert.ok(await deck.evaluate((host, original) => host.tape.data.every((lane, i) =>
+        lane.length === original[i].length && lane.every((x, n) => Object.is(x, original[i][n]))), take))
+      await take.dispose()
+      await desk.evaluate(() => window.waterfallMusic.transport.stop())
+    } finally {
+      await desk.context().close()
+    }
+  })
+
+
   await check('Four punches one track, restores the take and exports the tape', async () => {
     // A separate desk keeps this runnable alone and leaves the song export tests untouched.
     const desk = await open({ viewport: { width: 1440, height: 1050 } })
     try {
-      await desk.locator('music-opening').waitFor({ state: 'hidden' })
-      const second = await desk.evaluate(async () => {
-        const { project: p, desktop } = window.waterfallMusic
-        await desktop.close('midi')
-        p.sequence.clock(120, 16)
-        p.sequence.setBars(1)
-        const buses = []
-        for (let lane = 1; lane <= 4; lane++) {
-          const bus = p.addAudioTrack()
-          const channel = p.addMidiTrack()
-          p.sequence.editChain(channel, { add: 'rainweir' })
-          p.routeAudio(channel, bus)
-          kit.routeFour(p, bus, lane)
-          buses.push(bus)
-        }
-        await desktop.open('four')
-        return buses[1]
-      })
+      const first = await prepareFour(desk)
       const deck = desk.locator('music-four')
       const edits = deck.locator('#edits')
       const recorded = deck.locator('#captureState')
       await deck.locator('#tapeName').fill('Night Ferry')
-      await deck.locator('#capture').click()
+      const arm = i => deck.locator('#arm' + i)
+      const capture = deck.locator('#capture')
+      assert.ok(await capture.isDisabled(), 'routing alone never arms a take')
+      for (let i = 0; i < 4; i++) await arm(i).click()
+      await capture.click()
+      await recorded.filter({ hasText: 'Waiting for mixer Play' }).waitFor()
+      assert.equal(await desk.evaluate(() => window.waterfallMusic.transport.playing), false)
+      await desk.evaluate(() => window.waterfallMusic.transport.play())
+      await recorded.filter({ hasText: /Recording · [1-9]/ }).waitFor()
+      await deck.locator('#stop').click()
       await recorded.filter({ hasText: 'Recorded' }).waitFor()
+      assert.equal(await desk.evaluate(() => window.waterfallMusic.transport.playing), true)
       const before = await deck.evaluateHandle(host => host.tape.data.map(lane => lane.slice()))
+      const frames = await before.evaluate(take => take[0].length)
+      assert.ok(frames > 33600, 'the live take must include audio past the marked range')
       assert.deepEqual(await before.evaluate(take => take.map(lane => lane.some(x => Math.abs(x) > 1e-5))), [true, true, true, true])
 
       await edits.locator('#select').click()
@@ -725,10 +983,12 @@ try {
         await input.press('Enter')
       }
       assert.deepEqual(await deck.evaluate(host => [host.mark.lane, host.mark.start, host.mark.end]), [0, 3840, 33600])
-      // Rain Weir replaces step notes. Sum a second real strip into T1 to change its audio.
-      await desk.evaluate(bus => kit.routeFour(window.waterfallMusic.project, bus, 1), second)
+      // Change the running source at the fader. All other inputs stay live.
+      await desk.evaluate(bus => window.waterfallMusic.project.tune({ ['audioMix' + bus + 'Dry']: -18 }), first)
+      if (await arm(0).getAttribute('aria-pressed') !== 'true') await arm(0).click()
       await edits.locator('#punch').click()
       await recorded.filter({ hasText: 'Punched · T1' }).waitFor()
+      await desk.evaluate(() => window.waterfallMusic.transport.stop())
       const differences = () => deck.evaluate((host, original) => host.tape.data.map((lane, i) => {
         let inside = 0, outside = 0
         for (let n = 0; n < lane.length; n++) {
@@ -738,9 +998,9 @@ try {
         }
         return { inside, outside, length: lane.length }
       }), before)
-      const unchanged = { inside: 0, outside: 0, length: 96000 }
+      const unchanged = { inside: 0, outside: 0, length: frames }
       const punched = await differences()
-      assert.ok(punched[0].inside > 0, 'the routed second strip must change the selected sound')
+      assert.ok(punched[0].inside > 0, 'the live fader change must reach the marked input')
       assert.deepEqual(punched, [{ ...unchanged, inside: punched[0].inside }, unchanged, unchanged, unchanged])
       await edits.locator('#undo').click()
       assert.deepEqual(await differences(), Array(4).fill(unchanged))
@@ -761,7 +1021,7 @@ try {
       assert.equal(name, 'Night Ferry.wav')
       assert.equal(data.toString('ascii', 0, 4), 'RIFF')
       assert.deepEqual([data.readUInt16LE(22), data.readUInt32LE(24), data.readUInt16LE(34)], [2, 48000, 16])
-      assert.ok(data.length >= 44 + 96000 * 4)
+      assert.ok(data.length >= 44 + frames * 4)
       await pickOption(format('Dither'), 'Off')
       const { data: clean } = await downloadTape()
       assert.equal(clean.length, data.length)

@@ -9,9 +9,10 @@ const manifest = (dir) => JSON.parse(readFileSync(resolve(dir, 'package.json'), 
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const { outputFiles } = await build({
   stdin: {
-    contents: ['model', 'engine', 'strip']
+    contents: ['model', 'engine', 'strip', 'routing']
       .map((name) => "export * from '@waterfallmusic/sdk/four-" + name + "'")
       .concat("export { stereoMeters } from '@waterfallmusic/sdk/tape-meters'")
+      .concat("export { mixerBuses } from '@waterfallsim/studio/scene/strip-catalog'")
       .join('\n'),
     resolveDir: resolve('examples/mixer'),
   },
@@ -24,6 +25,7 @@ const { outputFiles } = await build({
 const {
   stereoMeters, writeTape, previousTape, overdub, paste, punch, FourEngine, renderFour, Strip, studioStock, warmStock,
   makeBank, makeConfig, RATE, BLOCK, Mods,
+  mixerBuses, fourRoutes, routeFour, fourOccupant, onFourRoutes,
 } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
@@ -44,6 +46,114 @@ function setup(messages = []) {
     r = side()
   return { engine, cfg, bank, l, r, block: () => engine.process(l, r) }
 }
+
+function tapeProject(count) {
+  const audio = mixerBuses.slice(0, count).map(bus => bus.id)
+  const owners = new Map([...audio, 'Master'].map(bus => [bus, bus]))
+  return Object.assign(new EventTarget(), { tracks: { audio }, owners, trackId: bus => owners.get(bus) })
+}
+
+test('Four Tape To checks every socket layout, including Main on 1/2 and a fifth strip competing for a full deck', () => {
+  // Model the four physical sockets independently of the SDK's strip-to-track map.
+  // Five strips cover all role permutations. Also visit every named assignment
+  // on a full 16-strip mixer. FOUR_STRESS=1 tries every action in each layout.
+  const exhaustive = process.env.FOUR_STRESS === '1'
+  for (const count of [5, 16]) {
+    const project = tapeProject(count)
+    const strips = project.tracks.audio
+    const choices = strips.flatMap(bus => [0, 1, 2, 3, 4].map(lane => [bus, lane]))
+    choices.push(['Master', 0], ['Master', 1])
+    const sockets = Array(4).fill(null)
+    let changes = 0, states = 0, actions = 0, seed = 0x4f5552
+    const release = onFourRoutes(project, () => changes++)
+    function verify() {
+      const actual = fourRoutes(project)
+      const expected = new Map()
+      for (let i = 0; i < 4; i++) {
+        const owner = sockets[i]
+        if (owner && !expected.has(owner)) expected.set(owner, i + 1)
+      }
+      assert.deepEqual(actual, expected)
+      return actual
+    }
+    function attempt(routes, [bus, lane]) {
+      actions++
+      const old = sockets.indexOf(bus) + 1
+      const targets = lane === 0 ? [] : bus === 'Master' ? [0, 1] : [lane - 1]
+      const busy = targets.map(i => sockets[i]).filter(source => source && source !== bus)
+      if (lane) {
+        const owner = fourOccupant(routes, bus, lane)
+        assert.ok(busy.length ? busy.includes(owner) : owner === undefined, 'menu must identify a real blocker')
+      }
+      const before = changes
+      assert.equal(routeFour(project, bus, lane), !busy.length)
+      const changed = !busy.length && old !== lane
+      assert.equal(changes - before, Number(changed))
+      if (!changed) return assert.deepEqual(fourRoutes(project), routes)
+      const saved = sockets.slice()
+      for (let i = 0; i < 4; i++) if (sockets[i] === bus) sockets[i] = null
+      for (const i of targets) sockets[i] = bus
+      verify()
+      assert.equal(routeFour(project, bus, old), true)
+      sockets.splice(0, 4, ...saved)
+      assert.deepEqual(fourRoutes(project), routes)
+    }
+    function visit(index) {
+      if (index === 4) {
+        states++
+        const routes = verify()
+        if (count === 5 || exhaustive) for (const choice of choices) attempt(routes, choice)
+        else {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+          attempt(routes, choices[seed % choices.length])
+        }
+        return
+      }
+      visit(index + 1) // An empty input is a valid choice.
+      for (const bus of strips) {
+        if (sockets.includes(bus)) continue
+        sockets[index] = bus
+        assert.equal(routeFour(project, bus, index + 1), true)
+        visit(index + 1)
+        assert.equal(routeFour(project, bus, 0), true)
+        sockets[index] = null
+      }
+    }
+    visit(0)
+    sockets[0] = sockets[1] = 'Master'
+    assert.equal(routeFour(project, 'Master', 1), true)
+    visit(2)
+    release()
+    assert.equal(states, count === 5 ? 532 : 58898)
+    assert.equal(actions, states * (count === 5 || exhaustive ? choices.length : 1))
+  }
+})
+
+test('Four ignores stale occupants on slot reuse, rejects invalid patches and clears Main with the song', () => {
+  const project = tapeProject(2)
+  const [a, b] = project.tracks.audio
+  routeFour(project, 'Master', 1)
+  routeFour(project, a, 3)
+  const open = fourRoutes(project)
+  assert.equal(fourOccupant(open, a, 4), undefined)
+  routeFour(project, b, 4)
+  assert.equal(routeFour(project, a, 4), false, 'a menu opened before another patch cannot steal it')
+  for (const lane of [-1, 0.5, 5, NaN, Infinity, '1', undefined])
+    assert.throws(() => routeFour(project, b, lane), RangeError)
+  assert.throws(() => routeFour(project, 'Master', 2), RangeError)
+  project.tracks.audio.pop()
+  project.dispatchEvent(new Event('tracks'))
+  assert.throws(() => routeFour(project, b, 3), RangeError)
+  project.tracks.audio.push(b)
+  project.owners.set(a, 'replacement')
+  project.dispatchEvent(new Event('audio-name'))
+  assert.deepEqual([...fourRoutes(project)], [['Master', 1]])
+  assert.deepEqual([...open], [[a, 3], ['Master', 1]])
+  routeFour(project, b, 3)
+  for (const bus of project.owners.keys()) project.owners.set(bus, 'next song ' + bus)
+  project.dispatchEvent(new Event('tracks'))
+  assert.equal(fourRoutes(project).size, 0)
+})
 
 test('Four single-strip messages preserve the sound of a whole bank without rebuilding other strips', () => {
   const target = setup(), reference = setup()

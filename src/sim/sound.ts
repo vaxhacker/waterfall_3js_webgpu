@@ -226,6 +226,9 @@ export class FallsAudio {
   manualMix(key: string, value: number) {
     return this.enabled && this.studio?.manualMix(key, value) === true
   }
+  masterTap() {
+    return this.enabled ? this.studio?.masterTap() : undefined
+  }
   tap(bus: Bus, stage: StripTapStage) {
     return this.enabled ? this.studio?.tap(bus, stage) : undefined
   }

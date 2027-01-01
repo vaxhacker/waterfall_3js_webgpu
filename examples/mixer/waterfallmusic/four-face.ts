@@ -255,14 +255,22 @@ export const fourFace = `
   @media (pointer:coarse) { .send { grid-template-rows:38px auto } .audition button { min-height:38px } }
 
   /* The four hit areas share a canvas. Keep its edges aligned with the jog targets. */
-  #scrub { --ht: 52px; --begin: 26px; --end: 118px; position: relative; margin-top: 4px }
+  #scrub { --ht: 52px; --begin: 50px; --end: 118px; position: relative; margin-top: 4px }
   #scrub #waves { width: calc(100% - var(--end) - var(--begin)); height: calc(var(--ht)*4); left: var(--begin);
     position: absolute; top: 0; pointer-events: none }
   #syncAll, .readhead button { border: 1px solid #4e6f7d; border-radius: 3px; color: #e6f3f6; box-shadow: none;
     background: #20313e; font-size: 10px; letter-spacing: 0; padding: 4px 5px }
   .readhead { display: grid; grid-template-columns: var(--begin) minmax(0,1fr) 76px 42px; height: var(--ht);
     align-items: center; font: 11px monospace }
-  .readhead b { color: #b6d3dd }
+  /* Keep each arm key in the same grid as its hit area and read head. */
+  .readhead .arm { width:44px; height:40px; padding:7px 0 2px; color:#f3ede3; border-color:#111920;
+    background:linear-gradient(#556779,#273440); font:bold 13px/1.1 monospace; --lamp:#ff7159 }
+  .readhead .arm:before { content:'ARM'; display:block; font:800 9px/1.25 Arial; letter-spacing:.9px }
+  .readhead .arm[aria-pressed=true] { background:linear-gradient(#ffb29b,#ff746f); color:#401827;
+    --lamp:#fffac8; opacity:1 }
+  .readhead .arm:disabled:not([aria-pressed=true]) { opacity:.72; background:#20313e }
+  .readhead .arm:focus-visible { outline-offset:0 }
+  @media (pointer:coarse) { .readhead .arm { height:44px } }
   .readhead label { display: flex; align-items: center; justify-content: center; gap: 2px; font: 10px monospace;
     text-transform: none; color: #8699a8; letter-spacing: 0 }
   .readhead input { min-width: 0; width: 52px; padding: 4px 2px; color: #c6d6db; background: #16242d;
@@ -276,7 +284,7 @@ export const fourFace = `
   .jog:after { content: ''; position: absolute; width: 6px; left: calc(var(--mark) - 3px); top: 0;
     border-top: 4px solid #ffd073; border-inline: 3px solid transparent; box-sizing: border-box }
   .mainhead { margin-top: 2px; height:32px }
-  .mainhead b { color: #ffbd66 }
+  .mainhead b { color: #ffbd66; width:44px; text-align:center }
   .mainhead .jog { height: 89%; color: #dde1de; border-block: 1px solid #47535b;
     background: repeating-linear-gradient(90deg,#0e1920 0 3px,#26343e 3px 5px); box-shadow: inset 0 3px 6px #000 }
   .mainhead .jog strong { font: bold 10px monospace; letter-spacing: 1.2px; text-shadow: 0 1px 2px #000 }
@@ -434,7 +442,7 @@ export const fourFace = `
   }
 
   @container four (max-width: 600px) {
-    #scrub { --ht: 44px; --begin: 21px; --end: 114px }
+    #scrub { --ht: 44px; --end: 114px }
     .readhead { grid-template-columns: var(--begin) minmax(0,1fr) 70px 44px }
     .readhead button, .readhead input { height: 37px }
     #syncAll { padding: 7px }
@@ -448,9 +456,9 @@ export const fourFace = `
     .readhead button, .readhead input { height: 37px }
   }
 
-  /* The recording strip sits above both the tape deck and the mixing console. */
+  /* Input routing belongs to Audio Mixer. This panel shows what reaches the armed tracks. */
   .capture {
-    display:grid; grid-template-columns:minmax(115px,1fr) minmax(165px,2fr) 57px auto minmax(215px,1.24fr);
+    display:grid; grid-template-columns:minmax(112px,1fr) minmax(0,1.6fr) 96px minmax(195px,1.45fr);
     align-items:center; gap:6px; padding:6px; border-radius:5px;
     background:linear-gradient(#263d52,#1a2a38);
     box-shadow:inset 0 1px 3px #0f1a2780,0 1px #cfe2e850; border:1px solid #102230
@@ -465,29 +473,29 @@ export const fourFace = `
   .monitorRow button { min-height:31px }
   @media (pointer:coarse) { .monitorRow .listen button { min-height:44px } }
 
-  .capture .source-panel strong { text-transform:uppercase; font:bold 10px Arial; letter-spacing:.85px; color:#b9c8d0 }
   .capture label { display: grid; gap: 3px; min-width: 0; color: #c9d8e2; letter-spacing: 1.1px }
-  .capture input { width: 100%; min-width: 0; height: 30px; padding: 4px 6px; cursor: text; border-radius: 3px;
-    color: #ffc776; background: #0e1922; border: 1px solid #0b161f; font: 15px monospace; box-shadow: 0 1px #fff3 }
-  #tapeName { border-left: 6px solid #ff3186; background: #f7ebd1; color: #202332; font: bold italic 16px Georgia,serif;
+  #tapeName { width:100%; min-width:0; height:32px; padding:4px 6px; cursor:text; border-radius:3px;
+    border:1px solid #0b161f; box-shadow:0 1px #fff3;
+    border-left: 6px solid #ff3186; background: #f7ebd1; color: #202332; font: bold italic 16px Georgia,serif;
     text-transform: none; letter-spacing: normal }
   .source-panel { display: grid; gap: 2px; align-content: center; min-width: 0; align-self: stretch; padding: 5px 9px;
     border: 1px solid #132331; border-radius: 4px; background: #0b141c; box-shadow: inset 0 2px 5px #0008, 0 1px #fff2 }
-  #source, #captureState { overflow-wrap: anywhere; line-height: 1.35 }
-  #source { color: #91e4cb; font: bold 12px monospace }
-  #captureState { font-size: 11px; color: #f3d59a }
+  #source, #captureState { overflow-wrap:anywhere }
+  #source { min-width:0; color:#91e4cb; font:bold 12px/1.35 monospace }
+  .patch { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px 5px }
+  .patch span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+  .patch b { display:inline-block; min-width:13px; text-align:center; color:#ffce87; background:#273640 }
+  #captureState { font:11px/1.35 Arial; color:#f3d59a; font-variant-numeric:tabular-nums }
   #captureState:empty { display: none }
-  .capture-keys { display: flex; align-items: center; justify-content: center; gap: 6px }
-  .capture-keys button { min-height: 40px; padding: 9px 12px; font-size: 12px }
-  /* A replacement always keeps its Cancel key in reach, including in a
-     resized window. Preserve the other controls' columns while confirming. */
-  .capture-keys:has(#cancelCapture:not([hidden])) { flex-direction:column; gap:4px }
-  .capture-keys:has(#cancelCapture:not([hidden])) button { width:100%; min-height:32px; padding:5px 6px }
-  #capture { color: #3c0e19; background: linear-gradient(#ff9d92,#f67670 78%,#bd5852);
-    box-shadow: inset 0 1px #ffd2b4, 0 3px 0 #091520; font-weight: 900 }
-  #capture:before { content: ''; display: inline-block; width: 8px; height: 8px; background: #761325; border-radius: 50%;
-    margin-right: 6px; box-shadow: inset 0 1px 2px #430720 }
-  #capture:active { transform: translateY(2px); box-shadow: inset 0 2px #8a353a }
+  .capture-keys { display:grid; align-content:center; gap:5px }
+  .capture-keys button { min-height:34px; padding:6px 3px; font-size:12px }
+  #capture { min-height:44px; color:#3c0e19; background:linear-gradient(#ffac91,#f67670 78%,#bd5852);
+    font-weight:900; --lamp:#fff0ba }
+  #capture:before { content:''; display:inline-block; width:9px; height:9px; background:#761325;
+    border-radius:50%; margin-right:6px; box-shadow:inset 0 1px 2px #430720 }
+  #capture[aria-pressed=true] { color:#fff7df; background:#b61a35; opacity:1 }
+  #capture[aria-pressed=true]:before { background:#fff7cd; box-shadow:0 0 7px #ffcf67 }
+  @media (pointer:coarse) { #cancelCapture { min-height:44px } }
   @container four (max-width:924px) {
     .crown { display:block; padding-bottom:10px }
     .brand { min-height:84px }
@@ -504,23 +512,16 @@ export const fourFace = `
     .word { font-size:17px }
     .mainhead { height:44px }
   }
-  @container four (min-width:761px) and (max-width:1090px) {
-    .capture { gap:6px; grid-template-columns:minmax(96px,1fr) minmax(141px,1.5fr) 46px auto 190px; padding-inline:6px }
-    .capture-keys button { padding-inline:6px }
-  }
-  @container four (max-width: 760px) {
-    .capture { grid-template-columns:minmax(0,1fr) 54px auto; gap:6px; padding:5px }
+  @container four (max-width: 680px) {
+    .capture { grid-template-columns:minmax(0,1fr) 96px; padding:5px }
     .monitorRow { grid-column:1/-1; display:flex; gap:6px }
-    .monitorRow header { flex:1; display:grid }
+    .monitorRow header { flex:1; min-width:0; display:grid }
+    #outLevel { overflow-wrap:anywhere }
     #listenKeys { flex:2; min-width:150px }
     .monitorRow button { min-height:36px }
-    .source-panel { grid-row: 2; grid-column: 1 / -1; padding: 4px 7px }
-    .capture-keys { gap: 4px; align-self: end }
-    .capture-keys button { min-height: 35px; padding: 4px 7px; font-size: 11px }
-    .capture-keys:has(#cancelCapture:not([hidden])) #capture:disabled { display: none }
-    #source { font-size: 11px }
-    .capture input { font-size: 16px }
-    #bars { padding-inline: 3px }
+    .source-panel { grid-row:2; grid-column:1/-1; padding:4px 7px }
+    .capture-keys { align-self:end }
+    #source { font-size:11px }
   }
   #rate { min-width:98px }
   @container four (max-width: 355px) {
@@ -532,7 +533,6 @@ export const fourFace = `
     #lcdpos { font-size: 12px }
     #syncAll { padding-inline: 3px }
     .mainhead .jog strong { font-size: 8px }
-    .capture { grid-template-columns: minmax(0, 1fr) 51px auto }
     .unit>span { font-size: 8px }
   }
   #syncKey { display:contents }
@@ -580,16 +580,11 @@ export const fourFace = `
         <input id="tapeName" type="text" maxlength="18" autocomplete="off" spellcheck="false" value="Tape 1" />
       </label>
       <div class="source-panel">
-        <strong>Record from</strong>
-        <span id="source">Main stereo · 1 + 2</span>
+        <span id="source"></span>
         <span id="captureState" role="status"></span>
       </div>
-      <label>
-        Bars
-        <input id="bars" type="number" min="1" max="64" step="1" value="1" required />
-      </label>
       <div class="capture-keys">
-        <button type="button" id="capture">Record song</button>
+        <button type="button" id="capture" aria-pressed="false">Record</button>
         <button type="button" id="cancelCapture" hidden>Cancel</button>
       </div>
       <div class="monitorRow">

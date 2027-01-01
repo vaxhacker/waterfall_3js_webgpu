@@ -21,6 +21,7 @@ export class TapeEdits extends LitElement {
     busy: { type: Boolean },
     empty: { type: Boolean },
     canUndo: { type: Boolean },
+    canLayer: { type: Boolean },
     mark: { attribute: false },
     clipFrames: { type: Number },
     notice: { attribute: false },
@@ -31,6 +32,7 @@ export class TapeEdits extends LitElement {
   declare busy: boolean
   declare empty: boolean
   declare canUndo: boolean
+  declare canLayer: boolean
   declare mark: TapeMark | undefined
   declare clipFrames: number
   declare notice: string
@@ -62,6 +64,7 @@ export class TapeEdits extends LitElement {
       (id === 'copy' && (!mark || mark.start === mark.end)) ||
       (id === 'paste' && (!mark || !this.clipFrames)) ||
       (id === 'punch' && (!mark || mark.start === mark.end || !this.source)) ||
+      (id === 'overdub' && !this.canLayer) ||
       (id === 'undo' && !this.canUndo)
     const title = id.charAt(0).toUpperCase() + id.slice(1)
     return guard(
@@ -71,9 +74,9 @@ export class TapeEdits extends LitElement {
         .pressed=${id === 'select' ? !!selecting : undefined}
         .hint=${
           id === 'punch'
-            ? 'Replace the selected audio with the same part of the routed song'
+            ? 'Record the armed input over the marked range'
             : id === 'overdub'
-              ? 'Layer the routed song onto tape'
+              ? 'Layer the armed inputs onto tape'
               : undefined
         }
         @click=${() => this.dispatchEvent(new CustomEvent<TapeAction>('tape-edit', { detail: id, bubbles: true, composed: true }))}>${title}</music-key>`,
@@ -90,7 +93,7 @@ export class TapeEdits extends LitElement {
           ? 'Set OUT to punch'
           : this.source
             ? this.source + ' · Punch replaces · Overdub adds'
-            : 'Choose this track in Tape To')
+            : 'Route with Tape To and arm this track')
     return html`<div role="group" aria-label="Tape edits">${repeat(
       this.selecting ? selectionKeys : keys,
       id => id,
@@ -132,7 +135,12 @@ export function tapeReadHead(
       value === 0 ? 'In sync' : Math.abs(value) + ' milliseconds ' + (value < 0 ? 'early' : 'late')
     const range = mark ? 'In ' + seconds(mark.start) + ' s. Out ' + seconds(mark.end) + ' s.' : 'No selection'
     return html`<div class=${all ? 'readhead mainhead' : 'readhead'}>
-      <b>${all ? 'ALL' : '0' + (i + 1)}</b>
+      ${
+        all
+          ? html`<b>ALL</b>`
+          : html`<button type="button" class="arm" id=${'arm' + i}
+        aria-label=${'Arm track ' + (i + 1)} aria-pressed="false">0${i + 1}</button>`
+      }
       <div class="jog" id=${'jog' + i} title=${hint} role="slider" tabindex="0"
         style=${'--mark:' + clamp(50 - (50 * value) / 6000, 0, 100) + '%'}
         aria-label=${name + (select ? ' selection' : ' scrub')} aria-valuemin=${select ? 0 : -6000}
