@@ -184,6 +184,41 @@ test("burst halfway readings track a known change and leave a flat path blank", 
 	}
 });
 
+test("level steps time a boost in both directions, including lookahead and long recovery", async () => {
+	const path = (db, advance = 0, recovery = 11) => async (s) => {
+		const frames = advance * 48;
+		const gained = new Float32Array(s.left.length);
+		for (let i = 0; i + frames < gained.length; i++) {
+			const ms = i / 48;
+			const active = (ms >= 503 - advance && ms < 510 + recovery)
+				|| (ms >= 1503 - advance && ms < 1800 + recovery);
+			gained[i + frames] = s.left[i] * (active ? 10 ** (db / 20) : 1);
+		}
+		return { ...stereo(gained), latencyFrames: frames };
+	};
+	for (const gain of [6, -6]) {
+		const hit = await p.bursts(path(gain, 5));
+		for (const c of hit.changes) {
+			near(c.cut, -gain);
+			assert.equal(c.attack, -2);
+			assert.equal(c.recovery, 11);
+			assert.equal(c.unfinished, false);
+		}
+	}
+	const slow = await p.bursts(path(3, 0, 912));
+	for (const c of slow.changes) {
+		assert.equal(c.attack, 3);
+		assert.equal(c.recovery, null);
+		assert.equal(c.unfinished, true);
+	}
+	const quiet = await p.bursts(path(0.2));
+	for (const c of quiet.changes) {
+		assert.equal(c.attack, null);
+		assert.equal(c.recovery, null);
+		assert.equal(c.unfinished, false);
+	}
+});
+
 test("declared processing delay leaves a unity burst flat", async () => {
 	const delayed = (latencyFrames) => async (signal) => {
 		const shift = (x) => {
