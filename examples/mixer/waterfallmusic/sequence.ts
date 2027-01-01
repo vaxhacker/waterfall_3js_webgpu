@@ -336,7 +336,7 @@ function cutHit<T extends Hit>(hit: T, end: number): T {
 
 // Curves have evenly spaced points, including the end. Interpolate the cut
 // even when it lands between the first two points of a long ramp.
-function cutCurves(hit: Gesture, share: number): Gesture {
+export function cutCurves(hit: Gesture, share: number): Gesture {
   if (!hit.curves || share >= 1) return {}
   const curves: NonNullable<Hit['curves']> = {}
   for (const axis of ['bend', 'pressure', 'timbre'] as const) {

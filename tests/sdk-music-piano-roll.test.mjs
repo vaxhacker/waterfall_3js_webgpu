@@ -82,6 +82,25 @@ test('moving a selection preserves list order and resolves near unisons by sourc
   assert.deepEqual([...edit.chosen], [0, 1, 2])
 })
 
+test('a note that is cut short keeps the pace of its bend, and a stretched one spreads it', () => {
+  // Two semitones up over sixteen steps, and a pressure that goes up and down again.
+  const bent = { ...n(0, 60, 16), curves: { bend: [0, .5, 1, 1.5, 2], pressure: [0, 64, 0] } }
+  const bendAt = (notes, sixteenth) => {
+    const s = new StepSequence()
+    s.setNotes(1, { length: 16, notes })
+    const wheel = s.messages().filter(e => e.bytes[0] === 0xe0 && e.seconds <= sixteenth * .125 + 1e-9).at(-1)
+    return wheel ? (wheel.bytes[1] + 128 * wheel.bytes[2] - 8192) / 4096 : 0
+  }
+  const { notes } = add([bent], [n(4, 60)])
+  assert.deepEqual(notes, [{ ...n(0, 60, 4), curves: { bend: [0, .5], pressure: [0, 32] } }, n(4, 60)])
+  for (const at of [1, 2, 3, 3.9])
+    assert.ok(Math.abs(bendAt(notes, at) - bendAt([bent], at)) < .03, `step ${at}: ${bendAt(notes, at)}, before ${bendAt([bent], at)}`)
+  const moved = move({ notes: [bent, n(6, 61)], chosen: new Set([1]) }, 0, -1, 16)
+  assert.deepEqual(moved.notes[0].curves, { bend: [0, .375, .75], pressure: [0, 48] }, 'A note moved onto it cuts it as well')
+  const longer = stretch(all([bent]), 8, 32).notes[0]
+  assert.deepEqual([longer.length, longer.curves], [24, bent.curves])
+})
+
 test('length and velocity keep to what a note can be', () => {
   const one = all([n(2, 60, 2)])
   assert.deepEqual(stretch(one, 1, 16).notes, [n(2, 60, 3)])

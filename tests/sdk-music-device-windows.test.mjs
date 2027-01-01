@@ -1998,6 +1998,33 @@ test('the end marker keeps the notes until it goes over a bar line', async t => 
   assert.deepEqual([sequence.written(1).length, roll().length], [24, 2], 'On to the next bar line')
 })
 
+test('a bent note cut in the Piano Roll stops where it is heard, also with swing', async t => {
+  const { project, window, sequence, grid, at, drag, settle } = await rolling(t)
+  const bent = { at: 0, length: 32, note: 60, velocity: 100, curves: { bend: [0, 2] } }
+  const write = async swing => {
+    project.tune({ audioSwing: swing })
+    sequence.setNotes(1, window.JSON.parse(JSON.stringify({ length: 32, notes: [bent] })))
+    await settle()
+  }
+  const end = () => sequence.written(1).notes[0].curves.bend.at(-1)
+  for (const swing of [0, 50]) {
+    await write(swing)
+    // A swung step sounds late, and the bend has gone on until then.
+    const heard = sequence.stepTime(3) / sequence.stepTime(32)
+    assert.equal(heard > 3 / 32, swing > 0)
+    grid.choose(new Set())
+    await drag(at(3.2, 61), at(3.2, 61))
+    await drag(at(3.5, 61), at(3.5, 60))
+    assert.deepEqual(Array.from(sequence.written(1).notes, n => [n.at, n.note]), [[0, 60], [3, 60]])
+    assert.ok(Math.abs(end() - 2 * heard) < 1e-9, `${end()} semitones, ${2 * heard} are heard at step 4`)
+  }
+  await write(0)
+  // Half of the roll, so half of the bend.
+  const marker = { clientX: 48 + grid.x(32), clientY: 12 }
+  await drag(marker, { ...marker, clientX: marker.clientX - 120 })
+  assert.deepEqual([sequence.written(1).length, sequence.written(1).notes[0].length, end()], [16, 16, 1])
+})
+
 test('a full track takes a chord over its own notes, and never half of one', async t => {
   // One less than it holds, and two of them are under the chord.
   const full = Array.from({ length: 4093 }, (_, i) => ({ at: 16 + (i % 512) * 0.125, length: 0.125, note: 20 + Math.floor(i / 512), velocity: 100 }))

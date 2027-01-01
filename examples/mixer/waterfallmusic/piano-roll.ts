@@ -76,6 +76,8 @@ export class PianoRoll extends SequencePanel {
     super.willUpdate(changed)
     if (changed.has('track') || changed.has('sequence')) this.chord = undefined
   }
+  /** When a sixteenth sounds. Swing moves the place where a bend is cut. */
+  private readonly clock = (at: number) => this.sequence.stepTime(at)
   private installed(channel: number, track: number) {
     const { sequence: s } = this
     return s.hasTrack(channel) && s.hasTrack(track) && s.hasRoll(track) && s.primary(track) === channel
@@ -126,7 +128,7 @@ export class PianoRoll extends SequencePanel {
     const source = owner()
     return html`<roll-grid ${ref(this.editor)} .label=${`Piano roll ${track}, ${title}`} .track=${track} .source=${source}
       .notes=${notes} .length=${length} .bar=${s.length} .beat=${beatSteps(s.signature.unit)}
-      .most=${Math.min(mostSteps, mostBars * s.length)} .songKey=${s.key} .chord=${chord}
+      .most=${Math.min(mostSteps, mostBars * s.length)} .songKey=${s.key} .chord=${chord} .clock=${this.clock}
       @roll-change=${({ detail, currentTarget }: CustomEvent<RollEdit>) => {
         // A release may race removal, rerouting, undo or another editor's write.
         if (!this.isConnected || currentTarget !== this.renderRoot.querySelector('roll-grid')) return
