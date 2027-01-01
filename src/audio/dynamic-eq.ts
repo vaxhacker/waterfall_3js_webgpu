@@ -253,7 +253,16 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicS
       },
       slide(next: DynamicTable) {
         if (next === table) return
+        // Extending the same curve after a Range edit needs no new blend.
+        // Blending it would mask the current glide from adopt() on a rebuild.
+        const old = table
         table = next
+        if (next.low <= old.low && next.high >= old.high && (next.low < old.low || next.high > old.high)) {
+          // Unfilled rows are zero. Only compare the part heard so far.
+          let i = 0
+          while (i < old.rows.length && (!old.rows[i] || old.rows[i] === next.rows[i])) i++
+          if (i === old.rows.length) return
+        }
         from.set(terms)
         stillFrom.set(still)
         blend = blendFrames

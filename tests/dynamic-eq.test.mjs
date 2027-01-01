@@ -919,3 +919,24 @@ test('a shrinking or reversed Range keeps gliding across a processor handoff', (
     assert.deepEqual(render(next, input, 31), render(live, input))
   }
 })
+
+test('extending a moving band’s table keeps its Range glide through a rapid graph rebuild', () => {
+  for (const fs of [44100, 48000, 96000]) {
+    const x = Float32Array.from({ length: Math.round(.32 * fs) }, (_, i) => .025 * Math.sin(2 * Math.PI * 1000 * i / fs))
+    const settings = { shape: shapeOf('Bell'), hz: 1000, q: 1, gain: 0, threshold: -80 }
+    const start = band(fs, { ...settings, range: -24 }), edit = band(fs, { ...settings, range: 3 })
+    // On the first reversal the cache adds the boost side of the same curve.
+    edit.lanes[0][0].table = bandTable({ ...settings, type: 'peaking', mastering: true, adaptive: true }, { engine: 5 }, fs, -24, 3)
+    for (const delay of [128, Math.round(.016 * fs)]) {
+      const live = dynamicKernel(fs, start)
+      render(live, [x, x])
+      live.update(edit)
+      const initial = x.subarray(0, delay), next = x.subarray(delay, delay + 1024)
+      render(live, [initial, initial])
+      // Changing a still band hands the moving band to a fresh processor.
+      const rebuilt = dynamicKernel(fs, edit, live.state())
+      assert.equal(rebuilt.read()[0][0], live.read()[0][0], [fs, delay].join(' '))
+      assert.deepEqual(render(rebuilt, [next, next]), render(live, [next, next]))
+    }
+  }
+})
