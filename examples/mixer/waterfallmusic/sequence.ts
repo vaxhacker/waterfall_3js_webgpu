@@ -1300,6 +1300,17 @@ export class StepSequence extends EventTarget {
   private turns({ length }: MidiTake) {
     return Math.ceil(((this.selection?.cycle ?? this.bars) * this.length) / length)
   }
+  /** The ordered phrases a first roll edit captures. A follower that transforms
+   * another source contributes no extra notes, unless it supplies its own pulse. */
+  phraseSources(track: number) {
+    const source = this.playingSource(address(track))
+    return (source.stages ?? [])
+      .filter(
+        s =>
+          !s.bypass && s.id !== 'px' && (!source.patches[s.id]?.stepSource || this.emptyPulse(track, s.id)),
+      )
+      .map(s => s.id)
+  }
   /** Give a track notes of its own. They play in place of its pattern, generator
    * and input. Without any it plays those again. An empty list is silence. */
   setNotes(track: number, written: WrittenNotes | undefined) {
@@ -1308,17 +1319,7 @@ export class StepSequence extends EventTarget {
     const { take, ...route } = this.routes[i]!
     // The first roll edit copies what was playing. Keep those patterns out
     // of the way until the roll is cleared. New devices can still layer on it.
-    const source = this.playingSource(i)
-    const captured = take?.active
-      ? take.captured
-      : source.stages
-          ?.filter(
-            s =>
-              !s.bypass &&
-              s.id !== 'px' &&
-              (!source.patches[s.id]?.stepSource || this.emptyPulse(track, s.id)),
-          )
-          .map(s => s.id)
+    const captured = take?.active ? take.captured : this.phraseSources(track)
     // A note drawn among those that enter at the front of the chain joins them.
     const front = take?.active && !!take.notes.length && take.notes.every(hit => hit.source === rollInput)
     this.connect(
@@ -2724,10 +2725,7 @@ export class StepSequence extends EventTarget {
       mode === 'raw' ? { transpose: 0, velocityScale: 100 } : this.outputs[i]!
     const notes: Hit[] = stage.layer ? [...score.notes] : []
     const current = this.sources[i]!
-    if (
-      this.printedSources(lane).includes(id) &&
-      (!current.patches[id]?.stepSource || id === 'notemotel')
-    )
+    if (this.printedSources(lane).includes(id) && (!current.patches[id]?.stepSource || id === 'notemotel'))
       return score
     const input = generators[id]!.keys && score.held ? [...score.held, ...score.notes] : score.notes
     // PX, monitored notes and preceding stages already passed the track

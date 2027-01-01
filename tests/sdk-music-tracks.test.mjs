@@ -617,6 +617,51 @@ test('a song counts each written note once, with a phrase beside a roll and with
   assert.deepEqual(count(), [1, 1])
 })
 
+test('a one-bar 6/8 song keeps its last bar and PX automation through recovery and Undo', t => {
+  const { s, docs } = chainDesk(t)
+  s.clock(120, 12)
+  for (const n of [1, 2]) {
+    s.setStep(n, 1, { note: 60, velocity: 90 })
+    s.setStep(n, 2, { note: 67, velocity: 90, bar: 16, shift: 15 })
+  }
+  // A track with an explicit source order must count the same as a plain PX.
+  s.setGenerator(1, { active: null, patches: {}, stages: [{ id: 'px', after: 0 }] })
+  const pattern = s.pattern(1)
+  pattern.on = true
+  pattern.lanes[0].values[23] = 7
+  s.setPattern(1, pattern)
+  s.setNotes(3, { length: 192, notes: [strike(0), strike(191)] })
+  const old = docs.save()
+  assert.equal(JSON.parse(old).bars, undefined)
+  assert.equal(JSON.parse(old).beatUnit, undefined)
+  s.clock(120, 12, 8)
+  s.setBars(1)
+  const short = docs.save()
+  assert.deepEqual(docs.inspect(short).hits.slice(0, 3), [1, 1, 1])
+  const history = songHistory(t, docs)
+  s.setBars(16)
+  history.look()
+  assert.deepEqual(s.score(1).notes.map(h => h.note), [...Array(16).fill(60), 67])
+  assert.deepEqual(docs.describe().hits.slice(0, 3), [2, 2, 2])
+  assert.ok(history.undo())
+  assert.equal(docs.save(), short)
+  assert.ok(history.redo())
+  assert.deepEqual(docs.inspect(docs.save()).hits.slice(0, 3), [2, 2, 2])
+
+  const recovered = desk(t).docs
+  const copy = recovered.project.sequence
+  recovered.recover(short, old)
+  assert.equal(recovered.save(), short)
+  assert.deepEqual(copy.signature, { beats: 6, unit: 8 })
+  assert.equal(copy.bars, 1)
+  assert.equal(copy.pattern(1).lanes[0].values[23], 7)
+  assert.deepEqual(copy.written(3).notes.map(h => h.at), [0, 191])
+  recovered.revert()
+  assert.equal(recovered.save(), old)
+  assert.deepEqual(copy.signature, { beats: 3, unit: 4 })
+  assert.equal(copy.bars, 16)
+})
+
 test('ordered PX lands on the bar at 122 BPM after bypass and restore', t => {
   const { p, s, toggle } = chainDesk(t)
   s.clock(122, 16)
@@ -914,7 +959,7 @@ test('ordered roll edits the input of a legacy Spin Rack only once', t => {
 })
 
 test('ordered empty Note Water Motel keeps its pulse through power and respects an empty take', t => {
-  const { p, s, toggle } = chainDesk(t)
+  const { p, s, docs, toggle } = chainDesk(t)
   addDevice(p, 1, 'generator:notemotel')
   const state = s.generator(1)
   state.patches.notemotel.stepSource = 1
@@ -922,7 +967,10 @@ test('ordered empty Note Water Motel keeps its pulse through power and respects 
   const heard = () => s.score(1).notes.map(h => h.note)
   const before = heard()
   assert.ok(before.length)
+  const count = docs.describe().hits[0]
+  assert.ok(count > 0)
   toggle('generator:notemotel')
+  assert.equal(docs.describe().hits[0], count)
   assert.deepEqual(heard(), before)
   s.setNotes(1, s.written(1))
   assert.deepEqual(heard(), before)

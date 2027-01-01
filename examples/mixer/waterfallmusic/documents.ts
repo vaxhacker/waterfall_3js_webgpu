@@ -527,34 +527,33 @@ function summary(
   // Count each authored source once under its assigned channel. Sending it
   // to a second instrument or monitoring it must not multiply its note count.
   const hits = channelNumbers.map(() => 0)
+  const bars = sequence.bars
+  // A conditional step first sounds on its shift within the period. A fixed
+  // playback length can end before then without erasing the step.
+  const cells = (n: number) =>
+    sequence
+      .steps(n)
+      .slice(0, sequence.length)
+      .filter(({ velocity, shift = 0, bar = 1 }) => velocity > 0 && shift % bar < bars).length
   for (const n of channelNumbers) {
     const index = sequence.primary(n) - 1
     let count = hits[index] ?? 0
     const { take, feed } = routing[n - 1] ?? {}
     const source = sequence.generator(n)
-    if (take?.active || feed) {
-      // The notes that this track listens to count on the one they come from.
-      // Its own are the drawn ones or its steps, and each phrase beside them.
-      const own = take?.active ? take.notes : sequence.pxEnabled(n) ? sequence.steps(n) : []
-      const last = take?.active ? sequence.length * sequence.bars : sequence.length
-      count += own.filter((note, i) => note.velocity > 0 && ('at' in note ? note.at : i) < last).length
+    if (take?.active || feed || source.stages) {
+      // A tap would include the notes this track listens to and all repeats of
+      // its own pattern. Count each written step, roll note and phrase once.
+      if (take?.active)
+        count += take.notes.filter(note => note.velocity > 0 && note.at < sequence.length * bars).length
+      else if (sequence.pxEnabled(n)) count += cells(n)
       const printed = sequence.printedSources(n)
-      for (const { id, bypass } of sequence.sourceStages(n))
-        if (id !== 'px' && !bypass && !source.patches[id]?.stepSource && !printed.includes(id))
+      for (const id of sequence.phraseSources(n))
+        if (!printed.includes(id))
           count += generatorPreview(sequence, n, { active: id, patches: source.patches }).notes.length
-      hits[index] = count
-      continue
+    } else {
+      if (source.active) count += generatorPreview(sequence, n, source).notes.length
+      if (!source.active || source.layer) count += cells(n)
     }
-    if (source.stages) {
-      hits[index] = count + sequence.tap(n, 'pre').length
-      continue
-    }
-    if (source.active) count += generatorPreview(sequence, n, source).notes.length
-    if (!source.active || source.layer)
-      count += sequence
-        .steps(n)
-        .slice(0, sequence.length)
-        .filter(s => s.velocity > 0).length
     hits[index] = count
   }
   const routed = routing.some(route => route.feed || route.take || route.to) && {
