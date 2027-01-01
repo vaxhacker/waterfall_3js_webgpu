@@ -3,6 +3,7 @@
 type Render = {
   pending: Map<() => void, string>
   failure?: string
+  output?: AudioNode
   sink?: GainNode
   wake: Set<() => void>
 }
@@ -18,6 +19,12 @@ function renderFor(ctx: BaseAudioContext): Render {
 
 export function renderEnd(ctx: BaseAudioContext): number {
   return 'startRendering' in ctx ? (ctx as OfflineAudioContext).length ?? 0 : 0
+}
+
+/** Register the complete mix before its first update. For stems, the
+ * disconnected Main output still has to run through the final sample. */
+export function trackMixRender(ctx: OfflineAudioContext, output: AudioNode = ctx.destination) {
+  renderFor(ctx).output = output
 }
 
 /** Loads and constructors can fail before there is even a port to listen to. */
@@ -61,14 +68,19 @@ export function listenWorklet<T extends object>(
     if (!retired) fail()
   }
   if (render) {
-    // A stem export can leave Master outside the audible graph. Browsers
-    // need not process disconnected paths, so pull them through silence.
-    if (!render.sink) {
-      render.sink = ctx.createGain()
-      render.sink.gain.value = 0
-      render.sink.connect(ctx.destination)
+    // A second destination edge inside a feedback loop can change where
+    // Chrome breaks that loop, moving the first attack by one block.
+    // Pull a whole desk from its output. Only isolated processors without
+    // a registered mix need individual connections to keep them running.
+    if (!render.output || render.output !== ctx.destination) {
+      if (!render.sink) {
+        render.sink = ctx.createGain()
+        render.sink.gain.value = 0
+        render.sink.connect(ctx.destination)
+        render.output?.connect(render.sink)
+      }
+      if (!render.output) node.connect(render.sink)
     }
-    node.connect(render.sink)
     render.pending.set(release, device)
   }
   node.onprocessorerror = error

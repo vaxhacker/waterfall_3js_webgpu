@@ -5,7 +5,8 @@ import { bundle } from './transport/sound-desk.mjs'
 
 // Use the real file export, Master insert and serialized processors. Only the
 // Web Audio device and the rest of the mixer are replaced by the patch bay.
-const { MusicProject, exportAudio, createInsert, Tape, Glue, EQ } = await bundle(`
+const { MusicProject, exportAudio, createInsert, Tape, Glue, EQ, trackMixRender, listenWorklet, finishAudioRender } = await bundle(`
+  export { trackMixRender, listenWorklet, finishAudioRender } from '@waterfallsim/sdk/audio/render'
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { exportAudio } from '@waterfallmusic/sdk/export-window'
   export { createInsert } from '@waterfallsim/studio/scene/insert'
@@ -13,6 +14,34 @@ const { MusicProject, exportAudio, createInsert, Tape, Glue, EQ } = await bundle
   export { processorName as Glue } from '@waterfallsim/studio/scene/glue-processor'
   export { dynamicProcessor as EQ } from '@waterfallsim/sdk/audio/dynamic-eq'`)
 const processors = { Tape, Glue, EQ }
+
+test('export pulls the mix once without introducing another edge into a feedback return', async () => {
+  for (const stem of [false, true]) {
+    let pulls = 0, released = 0
+    const ctx = {
+      length: 48000, startRendering() {}, destination: {},
+      createGain: () => ({
+        gain: { value: 1 },
+        connect(to) { assert.equal(to, ctx.destination); assert.equal(this.gain.value, 0) },
+        disconnect() { released++ },
+      }),
+    }
+    const main = { connect() { pulls++ } }
+    trackMixRender(ctx, stem ? main : undefined)
+    const units = ['Tape', 'Glue'].map(name => {
+      const node = { port: {}, connect: () => assert.fail('unexpected tap inside the loop') }
+      listenWorklet(ctx, node, name, assert.fail, assert.fail)
+      return node
+    })
+    assert.equal(pulls, Number(stem))
+    units[0].port.onmessage({ data: 'finished' })
+    assert.equal(released, 0)
+    const settled = finishAudioRender(ctx)
+    units[1].port.onmessage({ data: 'finished' })
+    await settled
+    assert.equal(released, Number(stem))
+  }
+})
 
 function offline(chain, probe) {
   // renderDelay probes AudioWorkletNode before constructing the offline

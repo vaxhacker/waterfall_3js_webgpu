@@ -312,6 +312,52 @@ async function lap() {
   })
 }
 
+/** The first trip through C must arrive on the same sample with and
+ * without a send back into C. Use a fresh offline graph on each pass. */
+async function firstReturn({ effect, feedback }) {
+  const { MusicProject, SoundMixer, OfflineAudioContext, renderSong, mixKey } = window
+  const p = new MusicProject()
+  const bus = p.addAudioTrack()
+  p.addReturn()
+  p.addReturn()
+  const values = effect === 'Glue'
+    ? { GlueMix: 100, GlueBypass: 0, GlueLookahead: 2, GlueThreshold: 0, GlueColor: 0 }
+    : { TapeMix: 50, TapeBypass: 0, TapeHiss: 0 }
+  window.desk.load(p, 'C', [effect], values, 0)
+  p.setReturnMode('C', 'pre')
+  p.setSend(bus, 'C', 0)
+  if (feedback) p.setSend('C', 'C', -6)
+  p.tune({ [mixKey(bus, 'Dry')]: -60 })
+  const { submix } = SoundMixer.prototype
+  const { startRendering } = OfflineAudioContext.prototype
+  let mix
+  try {
+    SoundMixer.prototype.submix = function (...args) {
+      mix = this
+      return submix.apply(this, args)
+    }
+    OfflineAudioContext.prototype.startRendering = function () {
+      const click = this.createBufferSource()
+      click.buffer = this.createBuffer(1, 1, this.sampleRate)
+      click.buffer.getChannelData(0)[0] = .1
+      click.connect(mix.input(bus))
+      click.start(.25)
+      return startRendering.call(this)
+    }
+    const pcm = await renderSong(p, .5)
+    const samples = pcm.getChannelData(0)
+    let peak = 0
+    for (let i = 1; i < samples.length; i++)
+      if (Math.abs(samples[i]) > Math.abs(samples[peak])) peak = i
+    if (Math.abs(samples[peak]) < 1e-5) throw Error(effect + ' return is silent')
+    return peak
+  } finally {
+    SoundMixer.prototype.submix = submix
+    OfflineAudioContext.prototype.startRendering = startRendering
+    p.close()
+  }
+}
+
 /** All four returns into all four, every send at the top, with effects that add as much level as they can. */
 async function runaway({ seconds }) {
   const { song, load } = window.desk
@@ -439,8 +485,17 @@ try {
     import { mixKey } from '@waterfallsim/studio/scene/mixer'
     import { returnLoop } from '@waterfallsim/studio/scene/return-loop'
     import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
+    import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
+    window.SoundMixer = SoundMixer
     Object.assign(window, { aheadSeconds, MusicHistory, MusicDocuments, MusicProject, MusicTransport, renderSong, renderStrips, renderTap, mixKey, returnLoop, audioNodes })`))
   await page.evaluate(setup)
+  for (const effect of ['Glue', 'Tape']) {
+    const frame = await page.evaluate(firstReturn, { effect, feedback: false })
+    for (let n = 0; n < 8; n++) {
+      const at = await page.evaluate(firstReturn, { effect, feedback: true })
+      assert.equal(at, frame, effect + ' feedback moved the attack on pass ' + n)
+    }
+  }
   const [click, across] = await page.evaluate(lap)
   console.log('one lap', JSON.stringify(click.slice(0, 4)), 'to another return', JSON.stringify(across.slice(0, 2)))
   const solo = await page.evaluate(solos, { eq })

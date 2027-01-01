@@ -23,7 +23,7 @@ import { MidiGates } from '@waterfallmusic/sdk/gates'
 import { prepareFourier } from '@waterfallsim/sdk/audio/fourier'
 import { watchAvenue } from '@waterfallsim/studio/scene/insert'
 import { isMovingPlan, isSpectralPlan, readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
-import { finishAudioRender } from '@waterfallsim/sdk/audio/render'
+import { finishAudioRender, trackMixRender } from '@waterfallsim/sdk/audio/render'
 import { movingEQCandidates } from '@waterfallsim/studio/scene/insert-path'
 import { chooseSpeaker, speakerReady } from '@waterfallsim/studio/scene/audio-output'
 import { copyHeldSounds, finishHeldCopy, ownSounds } from '@waterfallsim/studio/scene/held-sound'
@@ -2336,6 +2336,7 @@ async function render(
     const mix = new SoundMixer(ctx, undefined, undefined, undefined, undefined, undefined, inputs =>
       song.instruments.patch({ ...inputs, ...isolated }),
     )
+    trackMixRender(ctx, taps.length ? mix.output : undefined)
     const sources = {
       offlineRoot: whole.audioRoot,
       input: (id: Bus) => isolated[id] ?? mix.input(id),
