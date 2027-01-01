@@ -748,7 +748,7 @@ export class MusicDocuments extends EventTarget {
                 if (project.channel(bus) !== channel) project.receive(bus, channel)
               }
               if (scoreChanged) project.sequence.replaceFrom(sequence)
-              else project.sequence.hold([])
+              else project.sequence.releaseHolds()
               // Swing is a setting of the studio, but it moves every note.
               if (swing && !scoreChanged) project.sequence.timingChanged()
               // The key only helps to draw, so it alone never plans the notes again.

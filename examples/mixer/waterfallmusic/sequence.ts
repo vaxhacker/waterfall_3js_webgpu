@@ -1770,6 +1770,15 @@ export class StepSequence extends EventTarget {
     this.holds++
     this.dispatchEvent(new Event('change'))
   }
+  /** Let go of every held dial and generator button at once. Undo needs it where the
+   * score stays as it is, because a hold belongs to the song that was played. */
+  releaseHolds() {
+    if (!this.held.size && !this.generatorHolds.size) return
+    this.held = new Map()
+    this.generatorHolds.clear()
+    this.holds++
+    this.dispatchEvent(new Event('change'))
+  }
   chain(n: number): MidiChain {
     return structuredClone(this.chains[address(n)]!)
   }
