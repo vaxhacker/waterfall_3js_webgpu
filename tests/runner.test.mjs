@@ -30,6 +30,7 @@ const studies = [
   'donut-compatibility', // Compares an installed example with a local math-donuts checkout.
   'sdk-music-explorer-browser', // Desktop panes, owner jumps, folder gestures and touch layouts.
   'music-slider-storm', // Exhaustive Lit range inputs, including every pad and pattern cell.
+  'music-pad-worklet-browser', // Sample comparisons during busy layouts and queued pad edits.
   'music-stress/run', // Seeded real-browser playback and profiling on an isolated desk.
   'sdk-music-titlebar', // Real devices in muted Chrome, with optional review pictures.
   'music-webmcp-browser', // Chrome's native WebMCP registry and tools on a built Music page.
