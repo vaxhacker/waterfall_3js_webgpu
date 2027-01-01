@@ -150,7 +150,7 @@ test("stepped gain rejects out-of-band harmonics and reveals known quadratic pro
 });
 
 test("stereo impulses subtract baseline, identify crossfeed and mark truncated tails", async () => {
-	const { paths } = await p.impulses(async (s) => {
+	const { paths, decays } = await p.impulses(async (s) => {
 		const right = new Float32Array(s.left.length).fill(0.125);
 		for (let i = 0; i + 94080 < right.length; i++) {
 			right[i + 4800] += s.left[i] / 2;
@@ -164,6 +164,89 @@ test("stereo impulses subtract baseline, identify crossfeed and mark truncated t
 	near(lr.latePercent, 100);
 	assert.ok(lr.scaleError < -120 && lr.unfinished);
 	assert.ok(paths.filter((x) => x !== lr).every((x) => x.peakMs === null));
+	near(decays[0].arrivalMs, 100);
+	near(decays[0].centerMs, (1960 - 100) / 5);
+	assert.equal(decays[0].t20Seconds, null);
+	assert.deepEqual(decays[1], {
+		source: "right",
+		arrivalMs: null,
+		centerMs: null,
+		t20Seconds: null,
+	});
+});
+
+test("a tail triggered only by the louder impulse still warns at the cutoff", async () => {
+	const { paths } = await p.impulses(async (s) => {
+		const right = new Float32Array(s.left.length);
+		const hit = s.left[rate / 4];
+		if (hit > 0.1) right[right.length - 1] = hit;
+		return stereo(s.left, right);
+	});
+	const truncated = paths.filter((row) => row.unfinished);
+	assert.equal(truncated.length, 1);
+	assert.equal(truncated[0].source, "left");
+	assert.equal(truncated[0].dest, "right");
+	assert.equal(truncated[0].peakMs, null);
+	assert.equal(truncated[0].latePercent, null);
+});
+
+test("stereo decay keeps opposite-polarity arrivals and rejects sparse echoes", async () => {
+	const { decays } = await p.impulses(async (s) => {
+		const left = new Float32Array(s.left.length);
+		const right = new Float32Array(left.length);
+		const pre = rate / 4;
+		const at = pre + 120 * 48;
+		const a = s.left[pre];
+		left[pre] = a / 8192;
+		left[at] = a / 2;
+		right[at] = -a / 2;
+		left[at + 80 * 48] = a;
+		// Two long plateaus span the fit range but do not form a steady decay.
+		const b = s.right[pre];
+		right[pre] = b * Math.sqrt(0.7);
+		right[pre + 24000] = b * Math.sqrt(0.296);
+		right[pre + 48000] = b * Math.sqrt(0.004);
+		return stereo(left, right);
+	});
+	near(decays[0].arrivalMs, 120);
+	near(decays[0].centerMs, 80 / 1.5);
+	assert.equal(decays[0].t20Seconds, null);
+	assert.equal(decays[1].arrivalMs, 0);
+	assert.equal(decays[1].t20Seconds, null);
+});
+
+test("T30 measures the physical clock and separates pre-delay from energy distribution", () => {
+	for (const hz of [44100, 48000, 96000, 192000]) {
+		const start = Math.round(hz * 0.31);
+		const power = new Float64Array(hz * 3);
+		for (let i = start; i < power.length; i++) power[i] = 10 ** ((-6 * (i - start)) / (2 * hz));
+		const result = a.impulseDecay(power, hz, 30);
+		near(result.arrivalMs, 310);
+		near(result.seconds, 2);
+		near(result.medianMs, (1000 * Math.log10(2)) / 3, 1000 / hz);
+		near(result.earlyPercent, 100 * (1 - 10 ** (-0.24)));
+		assert.equal(a.impulseDecay(power.subarray(0, hz), hz, 30).seconds, null);
+	}
+	assert.throws(() => a.impulseDecay(Float64Array.of(1, NaN), rate), /power/);
+	assert.throws(() => a.impulseDecay(Float64Array.of(1), 0), /rate/);
+});
+
+test("T20 recovers a delayed exponential and leaves a clipped decay unmeasured", async () => {
+	const delay = 7201;
+	const { paths, decays } = await p.impulses(async (s) => {
+		const pre = rate / 4;
+		const hit = s.left[pre] || s.right[pre];
+		const seconds = s.left[pre] ? 1.2 : 12;
+		const out = new Float32Array(s.left.length);
+		for (let i = pre + delay; i < out.length; i++)
+			out[i] = hit * 10 ** ((-3 * (i - pre - delay)) / (seconds * rate));
+		return stereo(out);
+	});
+	near(decays[0].arrivalMs, (1000 * delay) / rate);
+	near(decays[0].centerMs, 1000 / rate / (10 ** (6 / (1.2 * rate)) - 1));
+	near(decays[0].t20Seconds, 1.2);
+	assert.equal(decays[1].t20Seconds, null);
+	for (const row of paths) assert.equal(row.unfinished, row.source === "right");
 });
 
 test("burst halfway readings track a known change and leave a flat path blank", async () => {
@@ -689,6 +772,15 @@ test("the desktop lab compares offline probes without touching the project or st
 	assert.match(readout(), /Window RMS/);
 	await click("Clear reference");
 	assert.ok(!readout().includes("Ref ·"));
+	const signal = [...root.querySelectorAll("music-dropdown")].find((menu) => menu.label === "Signal");
+	const choices = await openMenu(signal);
+	choices.find((row) => row.dataset.id === "impulses").click();
+	await host.updateComplete;
+	await measure();
+	assert.match(readout(), /Arrival ms/);
+	assert.match(readout(), /Center ms/);
+	assert.match(readout(), /T20 s/);
+	assert.equal(root.querySelectorAll(".screen table tbody tr").length, 6);
 	assert.equal(desk.transport.playing, false);
 	assert.equal(desk.documents.save(), before);
 	// An unavailable moving band must not turn into a static EQ reading.

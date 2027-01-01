@@ -102,17 +102,19 @@ test('a long room keeps each transform in its own callback even across a slice b
   }
 })
 
-test('a bad sample does not stay in the room, and a silent room is exactly silent', () => {
+test('a bad sample leaves its neighbours and the other ear intact, and the room drains to silence', () => {
   const room = ears(head + 5 * slice, () => noise() * 0.1), dsp = player(room)
   const sound = ears(4000, noise)
   sound[0][300] = NaN
   sound[1][700] = Infinity
+  sound[1][1023] = -1e20
+  sound[0][1024] = -Infinity
   const [left, right] = play(dsp, sound, [32])
   assert.ok([...left, ...right].every(Number.isFinite))
-  // Later sound comes out as if nothing had happened.
-  const clean = sound.map(ear => ear.map(v => (Number.isFinite(v) ? v : 0)))
+  const clean = sound.map(ear => ear.slice())
+  clean[0][300] = clean[1][700] = clean[1][1023] = clean[0][1024] = 0
   const expected = direct(clean, room)
-  assert.ok(worst([left.subarray(1600), right.subarray(1600)], expected.map(ear => ear.subarray(1600))) < 1e-5)
+  assert.ok(worst([left, right], expected) < 1e-5)
   const quiet = play(dsp, ears(2000, () => 0), [32])
   assert.ok(quiet.every(ear => ear.subarray(1000).every(v => v === 0)))
 })
@@ -441,7 +443,9 @@ function renderRoom(name, rate, seconds, patch = {}, edit) {
 }
 const energy = x => x.reduce((s, v) => s + v*v, 0)
 test('six live rooms run as standalone worklets with distinct decaying stereo fields', () => {
-  assert.equal(networks.length, 6)
+  // Multiple presets can use the same room. Keep all six processors
+  // covered and check that every voicing still produces a distinct field.
+  assert.equal(new Set(networks.map(([, patch]) => net.rooms[patch.audioRoom].program)).size, 6)
   for (const rate of [32000, 48000, 96000]) {
     const distinct = new Set()
     for (const [name] of networks) {
@@ -451,7 +455,7 @@ test('six live rooms run as standalone worklets with distinct decaying stereo fi
       assert.ok(energy(r) > .0001 && energy(r) < .5 && worst([l], [r]) > .001, name)
       distinct.add(first)
     }
-    assert.equal(distinct.size, 6)
+    assert.equal(distinct.size, networks.length)
   }
 })
 

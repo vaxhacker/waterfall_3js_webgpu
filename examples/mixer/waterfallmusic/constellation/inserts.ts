@@ -53,7 +53,7 @@ export class StripProcessors extends RackProcessors {
       index,
       frames,
       ...(effect === 'EQ' ? { equalizer: initial } : {}),
-      ...(effect === 'MISTBANK' || effect === 'BLKH0LE'
+      ...(effect === 'Reverb' || effect === 'MISTBANK' || effect === 'BLKH0LE'
         ? {
             roomWait: (audioTempo: number) =>
               roomWait(Object.assign(frameFor(copy), { audioTempo }), strip, keys),
