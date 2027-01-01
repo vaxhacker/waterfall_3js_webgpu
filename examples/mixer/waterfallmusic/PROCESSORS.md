@@ -109,12 +109,16 @@ voice.update({
 	gain: 0.8,
 	root: 110,
 });
-const pedal = createGuitarProcessor("Pedal", {
-	audioPedalValve: 1,
-	audioPedalRecovery: 50,
-	audioPedalQuality: 0,
-	audioPedalMix: 60,
-}, rate);
+const pedal = createGuitarProcessor(
+	"Pedal",
+	{
+		audioPedalValve: 1,
+		audioPedalRecovery: 50,
+		audioPedalQuality: 0,
+		audioPedalMix: 60,
+	},
+	rate,
+);
 const left = new Float32Array(128);
 const right = new Float32Array(128);
 
@@ -137,11 +141,11 @@ The stages are `Pedal`, `Amp` and `Cabinet`.
 Set `audioAmpQuality` or `audioPedalQuality` on the corresponding processor.
 Amp and Pedal start at **Matched**. The SDK uses the same default.
 
-| Quality | What happens at partial Mix | Internal rate at 48 / 96 kHz |
-| --- | --- | --- |
-| 0 · Matched | The two signals share the converter before they return to the host. | 192 / 192 kHz |
-| 1 · High | The shared converter uses a steeper first filter and extra oversampling. Allow more rendering time. | 384 / 384 kHz |
-| 2 · Linear | A linear-phase filter processes the wet path. The dry samples receive the same fixed delay. | 384 / 384 kHz |
+| Quality     | What happens at partial Mix                                                                         | Internal rate at 48 / 96 kHz |
+| ----------- | --------------------------------------------------------------------------------------------------- | ---------------------------- |
+| 0 · Matched | The two signals share the converter before they return to the host.                                 | 192 / 192 kHz                |
+| 1 · High    | The shared converter uses a steeper first filter and extra oversampling. Allow more rendering time. | 384 / 384 kHz                |
+| 2 · Linear  | A linear-phase filter processes the wet path. The dry samples receive the same fixed delay.         | 384 / 384 kHz                |
 
 Bypass and 0% Mix pass
 the exact input. Use Matched for a blend inside one insert. Choose Linear
