@@ -161,6 +161,34 @@ test('cassette preparation waits for the frame and never rewinds the playing dec
   assert.deepEqual(built, [false, true])
 })
 
+// The fresh kernel is silent for 512 frames. At 44.1 and 48 kHz that is longer
+// than the 8 ms handover, so its first sound must fade in on its own.
+test('a rate or format change in the middle of a tone never clicks', () => {
+  const still = { ...flat, Machine: 8, Mix: 100, ShellBed: 0, ShellModNoise: 0 }
+  for (const host of [44100, 48000, 96000]) for (const mode of ['insert', 'wet'])
+    for (const [before, after] of [[{}, { ShellRate: 1 }], [{ ShellRate: 1 }, {}], [{ Machine: 0 }, {}]]) {
+      const length = 128 * Math.round(host * .4 / 128), change = 128 * Math.round(host * .3 / 128)
+      const tone = Float32Array.from({ length }, (_, i) => .3 * Math.sin(2 * Math.PI * 110 * i / host))
+      const out = new Float32Array(length), other = out.slice()
+      const deck = m.createTapeDeck(host, { mode })
+      for (let i = 0; i < length; i += 128) {
+        const x = tone.subarray(i, i + 128)
+        deck.process({ ...still, ...(i < change ? before : after) }, x, x, out.subarray(i, i + 128), other.subarray(i, i + 128))
+      }
+      // The largest move from one frame to the next. An insert adds the direct tone.
+      const step = (from, to) => {
+        let most = 0
+        for (let i = from; i < to; i++) {
+          const direct = mode === 'insert' ? tone[i] - tone[i - 1] : 0
+          most = Math.max(most, Math.abs(out[i] - out[i - 1] + direct))
+        }
+        return most
+      }
+      const usual = step(change - 1024, change), most = step(change, length)
+      assert.ok(most < 3 * usual, [host, mode, JSON.stringify(after), most / usual].join(' '))
+    }
+})
+
 test('Source stays sample exact through cold and primed rate switches, including mid-fade', () => {
   const serialized = runInNewContext(m.tapeDeckSource())
   for (const options of [{}, { mode: 'insert' }]) {
