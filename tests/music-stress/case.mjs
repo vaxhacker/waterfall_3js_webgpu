@@ -69,6 +69,11 @@ export function validate({ config, metrics, gestures, position, error, pageError
         !(plan.rackSeconds > 0) || !(plan.reversibleSeconds >= plan.rackSeconds) || !(plan.scheduledUntil > 0))
       throw Error('No active Wasm rack schedule · ' + JSON.stringify(plan))
   }
+  if (config.minClockPercent) {
+    if (!Number.isFinite(audio.clockPercent)) throw Error('Audio clock percentage unavailable')
+    if (audio.clockPercent < config.minClockPercent)
+      throw Error('Audio clock at ' + audio.clockPercent.toFixed(1) + '% of wall time, below ' + config.minClockPercent + '%')
+  }
   if (config.maxUnderruns !== null) {
     if (!Number.isFinite(audio.underruns)) throw Error('Audio underrun count unavailable')
     if (audio.underruns > config.maxUnderruns)

@@ -85,6 +85,21 @@ measurement ends. Each defaults to zero and accepts up to 60000 ms. These
 waits count toward the case timeout and the measured window. Inspect
 `metrics.frames.max` for an isolated stall that can fall outside p95.
 
+## Check audio progress
+
+Use `--min-clock-percent 80` to require the audio clock to advance by at
+least 80% of elapsed wall time. Allow several seconds with `--drain-ms`
+for this check. A short burst can span only a few audio blocks. A slow
+clock may indicate an overloaded graph or a slow virtual sink. Compare
+the same desk playing without edits and a small desk on the same sink.
+
+`metrics.audio.rawCounters` preserves monotonic native deltas. Loss totals
+and `--max-underruns` exclude counters covering less than 80% or more than
+120% of wall time, or reporting loss longer than either interval.
+`counterMismatch` marks these cases. The native estimates do not measure
+physical output. For live racks, `metrics.lateRefills` counts new late
+refills during measurement. The buffering snapshot also includes startup.
+
 ## Read the measurements
 
 The worker waits for a nonzero master signal and moving transport before

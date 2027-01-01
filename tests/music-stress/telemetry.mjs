@@ -73,21 +73,32 @@ export function startTelemetry(config = {}) {
     const { context } = after
     const same = !!context && context === before.context
     const coverageMs = (after.duration - before.duration) * 1000
-    const valid = same && Number.isFinite(coverageMs) && coverageMs > 0 && coverageMs >= elapsedMs * .8 &&
+    const clockMs = same ? (after.time - before.time) * 1000 : null
+    const counters = same && Number.isFinite(coverageMs) && coverageMs > 0 &&
       after.count >= before.count && after.loss >= before.loss
+    // Some sinks report more lost time than the whole observation.
+    // Keep those deltas for diagnosis but exclude them from loss budgets.
+    const rawCounters = counters ? {
+      underruns: after.count - before.count,
+      lossMs: (after.loss - before.loss) * 1000,
+    } : null
+    const valid = rawCounters && coverageMs >= elapsedMs * .8 && coverageMs <= elapsedMs * 1.2 &&
+      rawCounters.lossMs <= elapsedMs && rawCounters.lossMs <= coverageMs
     return {
       playing: transport.playing, error: transport.error || null, state: audio.state,
       sampleRate: context?.sampleRate ?? null, worklets: context ? !!context.audioWorklet : null,
-      clockMs: same ? (after.time - before.time) * 1000 : null,
+      clockMs, clockPercent: Number.isFinite(clockMs) && elapsedMs > 0 ? 100 * clockMs / elapsedMs : null,
+      rawCounters, counterMismatch: !!rawCounters && !valid,
       coverageMs: same && Number.isFinite(coverageMs) && coverageMs >= 0 ? coverageMs : null,
-      underruns: valid ? after.count - before.count : null,
-      lossMs: valid ? (after.loss - before.loss) * 1000 : null,
+      underruns: valid ? rawCounters.underruns : null,
+      lossMs: valid ? rawCounters.lossMs : null,
       // The desk does not expose per-note scheduling counters.
       skipped: null,
     }
   }
 
   const before = snapshot()
+  const initialLate = config.liveRack ? transport.buffering?.lateRefills : undefined
   const heap = () => performance.memory?.usedJSHeapSize ?? null
   const startBytes = heap()
   let peakBytes = startBytes
@@ -148,7 +159,10 @@ export function startTelemetry(config = {}) {
     // Count a final overdue timer even when the last burst monopolized the thread.
     if (end - lastTick > period) loopLag.add(end - lastTick - period, end)
     const endBytes = heap()
+    const finalLate = config.liveRack ? transport.buffering?.lateRefills : undefined
     return {
+      ...(config.liveRack && { lateRefills: Number.isSafeInteger(initialLate) && Number.isSafeInteger(finalLate) &&
+        finalLate >= initialLate ? finalLate - initialLate : null }),
       elapsedMs, audio: playback(elapsedMs), firstFrameMs, frames: frames.summary(),
       loopLag: loopLag.summary(), longTasks: observer ? longTasks.summary() : null,
       heap: startBytes === null ? null : { startBytes, endBytes, peakBytes: Math.max(peakBytes, endBytes) },

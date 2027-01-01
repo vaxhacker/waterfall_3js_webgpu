@@ -221,7 +221,7 @@ test('native ResizeObserver deferrals are counted without hiding thrown errors o
 })
 
 test('measure the running mixer without asking the audio device for output latency', () => {
-  function measure(update) {
+  function measure(update, final = {}) {
     const context = { currentTime: 2, audioWorklet: {} }
     const audio = { context, get timing() { return assert.fail('unneeded latency query') } }
     const window = { waterfallMusic: { project: { audio }, transport: { playing: true } } }
@@ -232,13 +232,21 @@ test('measure the running mixer without asking the audio device for output laten
       requestAnimationFrame() {}, cancelAnimationFrame() {}, setInterval() {}, clearInterval() {},
     })
     context.currentTime++
-    Object.assign(stats, { totalDuration: 3, underrunEvents: 10, underrunDuration: .25 })
+    Object.assign(stats, { totalDuration: 3, underrunEvents: 10, underrunDuration: .25 }, final)
     return window.__stressFinish().audio
   }
   const sample = measure((ctx, stats) => { ctx.playbackStats = stats })
   assert.equal(sample.underruns, 2)
   assert.equal(sample.lossMs, 125)
   assert.equal(sample.clockMs, 1000)
+  assert.equal(sample.clockPercent, 100)
+  for (const final of [{ totalDuration: 4 }, { totalDuration: 2.4 }, { underrunDuration: 1.5 }]) {
+    const mismatch = measure((ctx, stats) => { ctx.playbackStats = stats }, final)
+    assert.equal(mismatch.rawCounters.underruns, 2)
+    assert.equal(mismatch.counterMismatch, true)
+    assert.equal(mismatch.underruns, null)
+    assert.equal(mismatch.lossMs, null)
+  }
   assert.equal(sample.worklets, true)
   assert.equal(measure(() => {}).underruns, null)
   assert.equal(measure(ctx => Object.defineProperty(ctx, 'playbackStats', {
@@ -248,4 +256,17 @@ test('measure the running mixer without asking the audio device for output laten
     assert.equal(measure((ctx, stats) => {
       ctx.playbackStats = Object.assign(stats, { underrunEvents })
     }).underruns, null)
+})
+
+test('a moving but slow audio clock can fail the replay budget', () => {
+  const [item] = plan(['--min-clock-percent', '80']).cases
+  assert.deepEqual(plan(item.replay.split(' ').slice(2)).cases, [item])
+  for (const value of ['0', '101', '1.2']) assert.throws(() => plan(['--min-clock-percent', value]))
+  const sample = measured()
+  const check = () => validate({ ...item, ...sample })
+  assert.throws(check, /percentage unavailable/)
+  sample.metrics.audio.clockPercent = 25
+  assert.throws(check, /below 80%/)
+  sample.metrics.audio.clockPercent = 80
+  check()
 })

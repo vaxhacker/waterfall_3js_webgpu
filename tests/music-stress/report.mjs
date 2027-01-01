@@ -16,6 +16,8 @@ function rank(cases) {
   const stalls = []
   let resizeDeferrals = 0
   const audio = []
+  const clocks = []
+  let counterMismatches = 0
   const operations = new Map()
   const hotspots = new Map()
   for (const { id, metrics, profile, replay, config } of cases) {
@@ -27,6 +29,8 @@ function rank(cases) {
     const lag = metrics?.loopLag
     if (lag?.count > 0 && Number.isFinite(lag.max)) stalls.push({ ...ref, max: lag.max })
     const sound = metrics?.audio
+    if (Number.isFinite(sound?.clockPercent)) clocks.push({ ...ref, percent: sound.clockPercent })
+    if (sound?.counterMismatch) counterMismatches++
     if (Number.isFinite(sound?.lossMs) && Number.isFinite(sound.underruns))
       audio.push({ ...ref, lossMs: sound.lossMs, underruns: sound.underruns })
     for (const [name, op] of Object.entries(metrics?.operations ?? {})) {
@@ -46,6 +50,7 @@ function rank(cases) {
     }
   }
   return {
+    counterMismatches, slowClocks: clocks.sort((a, b) => a.percent - b.percent).slice(0, 5),
     measured: elapsed.length, slowest: top(elapsed, 'elapsedMs'), frameGaps: top(frames, 'p95'),
     resizeDeferrals, stalls: top(stalls, 'max'), audioMeasured: audio.length, withUnderruns: audio.filter(a => a.underruns > 0).length, audioLoss: top(audio, 'lossMs'),
     operations: top(operations.values(), 'p95'), hotspots: top(hotspots.values(), 'samples'),
@@ -95,9 +100,12 @@ export function formatSummary({ total, duplicates, failures, browsers }) {
     if (group.resizeDeferrals) lines.push('  Deferred ResizeObserver notifications · ' + group.resizeDeferrals)
     const stall = group.stalls[0]
     if (stall) lines.push(`  Longest timer delay ${stall.max.toFixed(1)} ms · ${stall.id}`)
+    const clock = group.slowClocks[0]
+    if (clock) lines.push(`  Slowest audio clock ${clock.percent.toFixed(1)}% of wall time · ${clock.id}`)
+    if (group.counterMismatches) lines.push(`  Excluded inconsistent audio counters · ${group.counterMismatches}`)
     const sound = group.audioLoss[0]
     if (sound) lines.push(
-      `  Worst audio loss ${sound.lossMs.toFixed(2)} ms · ${sound.underruns} underruns · ${sound.id}` +
+      `  Largest reported audio loss ${sound.lossMs.toFixed(2)} ms · ${sound.underruns} underruns · ${sound.id}` +
       ` · ${group.audioMeasured} measured · ${group.withUnderruns} cases with underruns`,
     )
     else lines.push('  Audio loss unavailable')

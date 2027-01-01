@@ -26,6 +26,7 @@ export const usage = `npm run test:music-stress -- [options]
   --timeout 120                     per-case deadline in seconds
   --max-p95 50                      fail if frame gap p95 exceeds this many ms
   --max-gap-ms 150                  fail if any measured frame gap exceeds this many ms
+  --min-clock-percent 80            require at least this much audio clock progress vs wall time
   --max-underruns 0                 require measured underruns at or below this limit
   --profile                         CPU profiles on supported engines
   --debug                           readable app bundle and source map
@@ -44,7 +45,7 @@ function integer(name, value, low, high) {
 }
 
 export function plan(args) {
-  const strings = 'browsers preset count seed shard family mode channel midi-step instruments depth rounds burst viewport timeout max-p95 max-gap-ms max-underruns settle-ms gap-ms drain-ms out'
+  const strings = 'browsers preset count seed shard family mode channel midi-step instruments depth rounds burst viewport timeout max-p95 max-gap-ms min-clock-percent max-underruns settle-ms gap-ms drain-ms out'
   const flags = 'debug profile list resume help live-rack'
   const { values: v } = parseArgs({ args, options: Object.fromEntries([
     ...strings.split(' ').map(key => [key, { type: 'string' }]),
@@ -71,6 +72,7 @@ export function plan(args) {
   const gapMs = integer('gap-ms', v['gap-ms'] ?? 0, 0, 60000)
   const drainMs = integer('drain-ms', v['drain-ms'] ?? 0, 0, 60000)
   const maxGapMs = v['max-gap-ms'] === undefined ? undefined : integer('max-gap-ms', v['max-gap-ms'], 1, 60000)
+  const minClockPercent = v['min-clock-percent'] === undefined ? undefined : integer('min-clock-percent', v['min-clock-percent'], 1, 100)
   const cases = []
   // Enumerate every family × edit pattern twice per 40 cases, at opposite sizes.
   // Derive everything from the global index so retries never depend on shard count.
@@ -103,6 +105,7 @@ export function plan(args) {
     if (settleMs) config.settleMs = settleMs
     if (gapMs) config.gapMs = gapMs
     if (drainMs) config.drainMs = drainMs
+    if (minClockPercent) config.minClockPercent = minClockPercent
     if (maxGapMs) config.maxGapMs = maxGapMs
     for (const browser of browsers) {
       const id = [browser, config.seed, family, mode, viewport].join('-') +
@@ -111,6 +114,7 @@ export function plan(args) {
         'node tests/music-stress/run.mjs', '--browsers', browser, '--seed', config.seed, '--family', family,
         '--mode', mode, '--viewport', viewport, '--instruments', instruments, '--depth', depth, '--rounds', rounds,
         '--burst', burst, '--timeout', timeout, ...(maxP95 ? ['--max-p95', maxP95] : []),
+        ...(minClockPercent ? ['--min-clock-percent', minClockPercent] : []),
         ...(maxGapMs ? ['--max-gap-ms', maxGapMs] : []),
         ...(channel ? ['--channel', channel] : []), ...(midiStep ? ['--midi-step', midiStep] : []),
         ...(settleMs ? ['--settle-ms', settleMs] : []), ...(gapMs ? ['--gap-ms', gapMs] : []),
