@@ -725,6 +725,17 @@ export class MusicTransport extends EventTarget {
         loop: boolean
       }
     | undefined
+  /** Booked parts sound from their time on, even when the page is too busy for a
+   * tick. From then on they are the ones that play, and can't be taken back. */
+  private takeBooked(now: number) {
+    const booked = this.upcoming
+    if (!booked || booked.at > now) return false
+    this.upcoming = undefined
+    this.stopVoice?.()
+    this.stopVoice = booked.release
+    this.keepRender(booked.parts)
+    return true
+  }
   private cancelRecall(loop = false) {
     if (!this.upcoming || (this.upcoming.loop && !loop)) return
     this.upcoming.release()
@@ -781,7 +792,12 @@ export class MusicTransport extends EventTarget {
     const played = jumps ? 0 : sequence.barNumber(place) - 1
     const lap = clock.loop?.jumps ? 0 : played ? this.firstLap(at) : sequence.lapNumber(place)
     const parts = sequence.nextLap(() => this.renderFrom(lap), played)
-    if (parts) this.takeOver(parts, at, false)
+    if (!parts) return
+    if (at > ctx.currentTime) return this.takeOver(parts, at, false)
+    // The render outlasted the bar, and the page before it still sounds. Turn
+    // now and cross over like an edit, instead of cutting one into the other.
+    this.turnPages(ctx.currentTime)
+    this.installEdit(ctx, parts)
   }
   private takeOver(parts: ReturnType<typeof renderParts>, at: number, loop: boolean) {
     const { audio } = this.project
@@ -1229,7 +1245,6 @@ export class MusicTransport extends EventTarget {
       else if (changed) this.offset = loop ? rest : Math.min(cue, this.duration)
     } else if (changed) this.retime(ctx, rest, rounds, oldTempo)
     else {
-      this.cancelRecall(true)
       this.edited(new Event('change'))
       if (loop && (previous?.start !== range?.start || previous?.length !== range?.length)) this.moveLoop()
     }
@@ -1285,16 +1300,27 @@ export class MusicTransport extends EventTarget {
     const notes = this.playingVersion !== sequence.performanceVersion
     if (context && !notes) this.rack?.pump(context.currentTime, true)
     if (this.pending !== undefined || this.renderingEdit) return
-    this.cancelRecall()
     // Fader sweeps still coalesce over two ticks. A note edit uses the
-    // second tick to book its handover on the audio device.
-    this.pending = window.setTimeout(
-      () => {
-        this.pending = undefined
-        this.renderEdit()
-      },
-      (notes ? 1 : 2) * swapLead * 1000,
-    )
+    // second tick to book its handover on the audio device. A page that is
+    // booked for the next bar stays so until this edit can take its place.
+    this.pending = window.setTimeout(this.applyEdit, (notes ? 1 : 2) * swapLead * 1000)
+  }
+  private readonly applyEdit = () => {
+    const ctx = this.project.audio.context
+    if (this.playing && ctx) {
+      const now = ctx.currentTime
+      this.takeBooked(now)
+      // Too late to take over before that bar. Let the page turn first.
+      const wait = this.upcoming ? this.upcoming.at - now : Infinity
+      if (wait < swapLead + crossing) {
+        this.pending = window.setTimeout(this.applyEdit, Math.ceil(wait * 1000))
+        return
+      }
+      // No tick turns a page while a note edit waits. Read the one that is due.
+      if (!this.upcoming?.loop) this.turnPages(Math.max(now, this.start))
+    }
+    this.pending = undefined
+    this.renderEdit()
   }
   private renderEdit(ready?: { input: ReceiverInput; sound: EditedSound }, channels: RenderedPart[] = []) {
     const { sequence, audio, receiver } = this.project
@@ -1374,7 +1400,12 @@ export class MusicTransport extends EventTarget {
     // Workers supply audio only. One handover books the matching
     // voices, gates and rack on the transport's audio clock.
     const lap = this.firstLap(Math.max(ctx.currentTime, clock.start))
-    this.installEdit(ctx, this.renderFrom(lap, voice ? [voice, ...channels] : channels))
+    const parts = this.renderFrom(lap, voice ? [voice, ...channels] : channels)
+    if (!this.takeBooked(ctx.currentTime)) return this.installEdit(ctx, parts)
+    // The page turned during a slow render, and these parts still have the
+    // one before. Put the edit on the page that plays now.
+    this.activePatch = undefined
+    this.edited(new Event('change'))
   }
   private installEdit(ctx: AudioContext, parts: ReturnType<typeof renderParts>) {
     const { audio } = this.project
@@ -1468,13 +1499,7 @@ export class MusicTransport extends EventTarget {
       this.stop()
       return
     }
-    const recall = this.upcoming
-    if (recall && recall.at <= audio.context.currentTime) {
-      this.upcoming = undefined
-      this.stopVoice?.()
-      this.stopVoice = recall.release
-      this.keepRender(recall.parts)
-    }
+    this.takeBooked(audio.context.currentTime)
     // Do not publish edited notes to any one queue ahead of the others.
     // A continuous fader move must still let every queue refill.
     if (this.renderingEdit && this.editingNotes) {
