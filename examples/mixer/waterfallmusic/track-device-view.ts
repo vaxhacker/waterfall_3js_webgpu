@@ -291,6 +291,7 @@ const views: Record<string, View> = {
       readTick: () => {
         const { sequence } = project
         const time = transport.elapsed
+        if (time === undefined) return undefined
         const bar = sequence.lapNumber(time) * sequence.bars + sequence.barNumber(time) - 1
         return bar * sequence.length + sequence.generatorPosition(time)
       },
