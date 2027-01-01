@@ -2027,22 +2027,50 @@ test('an opened song connects only what never had an instrument', t => {
   assert.equal(p.audioTo(n), slots[n - 1])
 })
 
-test('No Output is kept in a saved song while the instrument is switched off', t => {
-  // A chain instrument, a receiver of the rack, and one of the rack that plays by itself.
-  for (const key of ['chain:glassfin', 'constellation:tinharp', 'constellation:fogparlor']) {
-    const { project, docs } = desk(t)
-    const n = project.addMidiTrack()
-    addDevice(project, n, key)
-    project.routeAudio(n, 'off')
-    on(project, n, key).setBypassed(true)
-    const { project: opened, docs: other } = desk(t)
-    other.load(docs.save())
-    on(opened, n, key).setBypassed(false)
-    assert.equal(opened.audioTo(n), 'off', key)
-    // The next instrument finds the same refusal as it does before saving.
-    addDevice(opened, n, 'chain:driftbank')
-    assert.equal(opened.audioTo(n), 'off', key)
-  }
+test('a saved song keeps No Output, whatever became of the instrument it was chosen for', t => {
+  // A chain instrument, a receiver of the rack, one of the rack that plays by itself, and a Studio sound.
+  for (const key of ['chain:glassfin', 'constellation:tinharp', 'constellation:fogparlor', 'studio:choir', ''])
+    for (const fate of key ? ['plays', 'off', 'gone'] : ['never there']) {
+      const { project, docs } = desk(t)
+      const n = project.addMidiTrack()
+      const untouched = project.addMidiTrack()
+      if (key) addDevice(project, n, key)
+      project.routeAudio(n, 'off')
+      const device = key && on(project, n, key)
+      if (fate === 'off' && device.canBypass !== false) device.setBypassed(true)
+      if (fate === 'gone') device.remove()
+      const { project: opened, docs: other } = desk(t)
+      const file = docs.save()
+      other.load(file)
+      assert.equal(other.save(), file)
+      if (fate === 'off' && device.canBypass !== false) on(opened, n, key).setBypassed(false)
+      // The next instrument meets the same choice as it does before saving.
+      for (const p of [project, opened]) {
+        addDevice(p, n, 'chain:driftbank')
+        assert.equal(p.audioTo(n), 'off', key + ' ' + fate)
+        addDevice(p, untouched, 'chain:driftbank')
+        assert.notEqual(p.audioTo(untouched), 'off', key + ' ' + fate)
+      }
+    }
+})
+
+test('Swap back keeps No Output on a track that never had an instrument', t => {
+  const { project, docs } = desk(t)
+  const n = project.addMidiTrack()
+  project.routeAudio(n, 'off')
+  docs.clear()
+  docs.revert()
+  addDevice(project, n, 'chain:driftbank')
+  assert.equal(project.audioTo(n), 'off')
+})
+
+test('a song file cannot refuse an output to a track that has one', t => {
+  const { project, docs } = desk(t)
+  const n = project.addMidiTrack()
+  addDevice(project, n, 'chain:driftbank')
+  const song = JSON.parse(docs.save())
+  for (const noOutput of [[n], [], [n + 1], {}])
+    assert.throws(() => docs.load(JSON.stringify({ ...song, noOutput })), /without an output/)
 })
 
 test('no song grows past 16 audio channels by itself', t => {

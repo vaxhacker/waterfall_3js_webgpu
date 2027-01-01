@@ -93,6 +93,9 @@ export interface MusicSong {
   channels: MidiChannel[]
   chains: MidiChain[]
   audioTo: AudioDestination[]
+  /** The MIDI tracks that stay without an output. Any other one without an output
+   * gets it with its first instrument. */
+  noOutput?: readonly number[]
   trackLayout: MusicTracks
   /** The names somebody gave to audio and MIDI tracks. */
   mixer?: { names: readonly string[]; midiNames: string[] }
@@ -149,6 +152,7 @@ const needed = [
   'settings',
 ] as const satisfies readonly (keyof MusicSong)[]
 const optional = [
+  'noOutput',
   'mixer',
   'submix',
   'stripFeeds',
@@ -305,6 +309,12 @@ function checkTracks(song: MusicSong) {
     const row = { channel: song.channels[i], chain: song.chains[i], routing, track }
     if (song.mixer?.midiNames[i] || !same(row, blankRows[i])) throw TypeError('Missing MIDI track ' + n)
   }
+  const { audioTo, noOutput } = song
+  if (noOutput === undefined) return
+  const silent = Array.isArray(noOutput)
+    ? midi.filter(n => audioTo[n - 1] === 'off' && noOutput.includes(n))
+    : []
+  if (!silent.length || !same(noOutput, silent)) throw TypeError('Invalid list of tracks without an output.')
 }
 
 /** Each link in the mixer needs both of its ends. A solo without a strip would
@@ -855,6 +865,8 @@ export class MusicDocuments extends EventTarget {
     const settings = receiver.songPatch()
     if (history) delete settings.audioLevel
     const returns = this.project.returnLanes
+    // History keeps this with the rest of the desk, in editState().
+    const noOutput = history ? [] : this.project.noOutput
     return {
       format: 'WaterfallMusic',
       version: songVersion,
@@ -873,6 +885,7 @@ export class MusicDocuments extends EventTarget {
       ...(this.transport.pingPong ? { pingPong: true as const } : {}),
       ...this.written.score,
       audioTo: channelNumbers.map(n => this.project.audioTo(n)),
+      ...(noOutput.length ? { noOutput } : {}),
       loop: this.transport.loop,
       concertA: receiver.tuning,
       inputs: Object.fromEntries(buses.map(id => [id, this.project.channel(id)])) as MusicSong['inputs'],
@@ -1004,7 +1017,7 @@ export class MusicDocuments extends EventTarget {
       transport.loop = song.loop
       project.restoreScore(sequence)
       project.restoreReturns(song.returns)
-      project.restoreTracks(song.trackLayout, scene)
+      project.restoreTracks(song.trackLayout, scene, song.noOutput)
     })
     // The transport has heard of the new bars by now, so they do not stretch it.
     transport.restorePosition(song.loopRange, song.pingPong)
