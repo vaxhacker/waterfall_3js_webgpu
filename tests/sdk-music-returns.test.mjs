@@ -4,7 +4,7 @@ import {
   exportPlan, songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, audioNodes, checkedMixRouting, checkedReturns, createMixer, createMusicControllers,
   constellation, mixerGraph as graph, defaults, renderStrips, mixKey, mixTiming,
   loopCeiling, loopGrowth, loopKnee, loopLimit, mixerBuses, onlyStrip, resetSends, returnSendTop, returnState, returnStrips,
-  sendsOf, signalPaths, spareStrips, stemPlans, stripState, freezeName, holeName, ownSounds, soundShelf,
+  sendsOf, signalPaths, spareStrips, stemPlans, stripState, freezeName, holeName, ownSounds, soundShelf, trackDevices,
 } from './midi/workstation.mjs'
 
 function desk(t, audio = 3) {
@@ -585,6 +585,35 @@ test('a mixed stem keeps a return that reaches its track through another return'
   assert.equal(alone.closed[mixKey(a, 'TapeA')], undefined)
   assert.equal(alone.closed[mixKey(a, 'TapeB')], -60)
   assert.equal(onlyStrip(p, a).paths[b], undefined, 'the returns still reach Main through b')
+})
+
+test('the automation of a removed PX neither holds a strip nor opens a send in a stem', t => {
+  const { p, strips: [a, b] } = desk(t)
+  const s = p.sequence
+  const free = mixerBuses.map(({ id }) => id).find(id => p.tracks.audio.includes(id) && id !== a && id !== b && p.canMatchOutput(id))
+  assert.ok(free, 'A strip that nothing uses yet')
+  p.addReturn()
+  p.routeReturn('A', b)
+  const [first, second] = [p.addMidiTrack(), p.addMidiTrack()]
+  const lane = key => ({ key, low: -60, high: 0, glide: 0, length: 24, muted: false, values: Array(24).fill(50) })
+  // PX has two automation lanes.
+  const automate = (track, ...keys) => s.setPattern(track, { ...s.pattern(track), on: true, lanes: keys.map(lane) })
+  addDevice(p, first, 'px')
+  addDevice(p, second, 'px')
+  automate(first, mixKey(free, 'Dry'), mixKey(a, 'TapeA'))
+  // Automation of its own on another track, which has nothing to do with these.
+  s.setPattern(second, { ...s.pattern(second), on: true })
+  const px = () => trackDevices(p, first).find(d => d.entry.key === 'px')
+  // The file of strip a keeps the way through b only while a can play into it.
+  const read = () => [p.canMatchOutput(free), onlyStrip(p, a).paths[b]]
+  const moving = [false, undefined], quiet = [true, 'sends']
+  assert.deepEqual(read(), moving, 'PX moves the level of one strip and the send of another')
+  px().setBypassed(true)
+  assert.deepEqual(read(), quiet)
+  px().remove()
+  assert.deepEqual(read(), quiet)
+  addDevice(p, first, 'px')
+  assert.deepEqual(read(), moving)
 })
 
 test('a mixed stem keeps the group feeding its return and closes the other sends', t => {
