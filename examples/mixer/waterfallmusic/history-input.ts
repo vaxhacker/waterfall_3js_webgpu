@@ -72,7 +72,7 @@ export function historyInput(shell: HTMLElement, history: MusicHistory, page: bo
     // Slotted dials still edit the song and need its key grouping and Undo.
     if (
       path[0] instanceof HTMLElement &&
-      path[0].matches('[role=treeitem], .control[data-id], .control > button.address') &&
+      path[0].matches('[role=treeitem], .control[data-id], .control > button.address, .folder-bar button') &&
       path.some(el => el instanceof HTMLElement && el.localName === 'music-explorer') &&
       path.some(
         el =>
