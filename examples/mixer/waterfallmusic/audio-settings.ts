@@ -9,7 +9,7 @@ import {
   type Speaker,
 } from '@waterfallsim/studio/scene/audio-preferences'
 import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
-import { canChooseSpeaker } from '@waterfallsim/studio/scene/audio-output'
+import { canChooseBuffer, canChooseSpeaker } from '@waterfallsim/studio/scene/audio-output'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
@@ -29,6 +29,7 @@ export class AudioSettings extends LitElement {
   declare audio: FallsAudio
   private speakers: readonly Speaker[] = []
   private scope: AbortController | undefined
+  private readonly buffers = canChooseBuffer()
   /** Counts device lists. A slow answer must not replace a newer one. */
   private turn = 0
 
@@ -145,19 +146,23 @@ export class AudioSettings extends LitElement {
             )
           : nothing
       }
-      ${this.field(
-        'Buffer size',
-        [
-          auto,
-          ...bufferSizes.map(n => ({
-            id: String(n),
-            label: n + ' samples',
-            detail: ((n / hz) * 1000).toFixed(1) + ' ms',
-          })),
-        ],
-        String(buffer ?? ''),
-        id => this.preferences.set({ buffer: number(id) }),
-      )}
+      ${
+        this.buffers
+          ? this.field(
+              'Buffer size',
+              [
+                auto,
+                ...bufferSizes.map(n => ({
+                  id: String(n),
+                  label: n + ' samples',
+                  detail: ((n / hz) * 1000).toFixed(1) + ' ms',
+                })),
+              ],
+              String(buffer ?? ''),
+              id => this.preferences.set({ buffer: number(id) }),
+            )
+          : nothing
+      }
       ${this.field(
         'Sample rate',
         [auto, ...sampleRates.map(n => ({ id: String(n), label: n / 1000 + ' kHz' }))],

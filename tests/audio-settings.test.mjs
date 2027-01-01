@@ -23,8 +23,9 @@ const { outputFiles } = await build({
 const settle = async () => { for (let i = 0; i < 6; i++) await new Promise(done => setImmediate(done)) }
 const speaker = id => ({ kind: 'audiooutput', deviceId: id, label: id + ' speaker' })
 
-/** `routes` is whether this browser can send Web Audio to a chosen speaker. */
-function world(t, { devices = [], routes = true, timing } = {}) {
+/** `routes` is whether this browser can send Web Audio to a chosen speaker, `buffers`
+ * whether its audio context knows the option for the buffer. */
+function world(t, { devices = [], routes = true, buffers = true, timing } = {}) {
   const dom = new JSDOM('<!doctype html><body></body>', { url: 'https://music.test', runScripts: 'outside-only' })
   const { window } = dom, page = { devices, asked: 0, answer: undefined }
   const media = Object.assign(new window.EventTarget(), {
@@ -33,7 +34,9 @@ function world(t, { devices = [], routes = true, timing } = {}) {
   Object.defineProperty(window.navigator, 'mediaDevices', { value: media })
   window.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }
   popovers(window)
-  window.AudioContext = class {}
+  page.opened = 0
+  // A browser reads the options that it knows, in alphabetical order.
+  window.AudioContext = class { constructor(options) { if (buffers) void options?.latencyHint; void options?.sampleRate; page.opened++ } }
   if (routes) window.AudioContext.prototype.setSinkId = () => {}
   const app = window.eval(`${outputFiles[0].text}\napp`)
   const preferences = new app.AudioPreferences('test')
@@ -74,6 +77,16 @@ test('the menus start on Auto, save each choice and follow changes made elsewher
   assert.deepEqual([select(panel, 'Buffer size').text, select(panel, 'Sample rate').text], ['2048 samples · 42.7 ms', 'Auto'])
   await w.choose(panel, 'Buffer size', '')
   assert.equal(w.preferences.value.buffer, undefined)
+})
+
+test('Buffer size is left out where the browser has no such option', async t => {
+  const w = world(t, { buffers: false }), panel = await w.open()
+  assert.equal(select(panel, 'Buffer size'), undefined)
+  await w.choose(panel, 'Sample rate', '44100')
+  assert.equal(w.preferences.value.rate, 44100)
+  const other = world(t)
+  assert.ok(select(await other.open(), 'Buffer size'))
+  assert.deepEqual([w.page.opened, other.page.opened], [0, 0], 'asking opens no output')
 })
 
 test('Output appears only while there is a choice that works', async t => {
