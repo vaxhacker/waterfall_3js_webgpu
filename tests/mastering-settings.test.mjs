@@ -438,3 +438,37 @@ test('new slopes keep whole curves when copied and hide dials that do nothing', 
     assert.deepEqual(narrow, wide, choice.label)
   }
 })
+
+test('each Firm switch reaches its own band after a round trip through every strip and engine', () => {
+  const switches = new Set()
+  for (const track of tracks) for (const side of ['', 'Side']) for (const band of 'ABCDEFGH') {
+    const key = 'audioEq' + side + band
+    const address = m.deviceKeys(track)[key + 'Firm']
+    assert.ok(address && !switches.has(address), address)
+    switches.add(address)
+    const preset = {
+      ...m.outputEQDefaults, audioEqMode: 2,
+      [key + 'On']: 1, [key + 'Type']: 0, [key + 'Hz']: 1000, [key + 'Q']: 1,
+      [key + 'Range']: -12, [key + 'Threshold']: -30, [key + 'Firm']: 1,
+    }
+    const local = m.insertPatch(m.eqFields, 'Master', track, preset)
+    assert.equal(local[address], 1, address)
+    const recalled = m.insertPatch(m.eqFields, track, 'Master', local)
+    assert.deepEqual(recalled, preset, address)
+    assert.deepEqual(m.readEQCurve(m.writeEQCurve(recalled)), preset, address)
+    // Test the plan before filter design. Building 27,200 sets of filters
+    // here would repeat the audio tests and obscure a routing error.
+    for (let engine = 0; engine <= m.controls.audioEqEngine[2]; engine++) {
+      const lane = patch => m.eqPlan('audio', { ...recalled, audioEqEngine: engine, ...patch }).lanes[side ? 1 : 0]
+      const manual = lane({}).moving
+      assert.equal(manual.length, 1, address)
+      assert.equal(manual[0].id, side + band, address)
+      assert.equal(manual[0].firm, true, address)
+      assert.equal(lane({ [key + 'Threshold']: .1 }).moving[0].firm, false, address)
+      assert.equal(lane({ [key + 'Spectral']: 1 }).spectral[0].firm, false, address)
+      assert.equal(lane({ [key + 'Range']: 0 }).moving.length, 0, address)
+      assert.equal(lane({ [key + 'Firm']: 0 }).moving[0].firm, false, address)
+    }
+  }
+  assert.equal(switches.size, tracks.length * 16)
+})
