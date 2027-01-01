@@ -264,7 +264,12 @@ function bankKey(s: WaveSettings) {
 
 // One extraction per immutable tone, shared by voices and pass renders.
 // A caller's decoded PCM can change between renders, so never cache it.
-const banks = new WeakMap<WaveAudio, { key: string; bank: WaveBank }>()
+interface ToneBank {
+  key: string
+  bank: WaveBank
+  attack?: Pick<Attack, 'lo' | 'hi' | 'left' | 'right'>
+}
+const banks = new WeakMap<WaveAudio, ToneBank>()
 function bankFor(audio: WaveAudio, s: WaveSettings) {
   if (audio !== toneAudio(s.patch.tone!)) return buildTable(audio, sourceRate, s)
   const key = bankKey(s)
@@ -701,9 +706,22 @@ export class Reader {
     const seam = Math.min((this.sourceRate * s.seam) / 1000, (loopEnd - loopStart) * 0.45)
     // Share one bank per trim. Held notes keep their original boundaries.
     if (mode === 'wave' && (this.onset?.lo !== lo || this.onset.hi !== hi)) {
-      const left = attackLevels(this.audio[0]!, lo, hi)
-      const right = this.audio[1] ? attackLevels(this.audio[1], lo, hi) : left
-      this.onset = { lo, hi, left, right, a: 0, b: 0 }
+      // A fresh transport pass has a fresh Reader, even for the same
+      // built-in tone. Its half-rate levels depend on the source trim,
+      // not the key, the output rate or the direction of travel. Keep one
+      // trim alongside the matching bank. A held voice keeps its old one.
+      // Externally supplied banks and editable PCM always build their own.
+      const entry = banks.get(this.audio)
+      const tone = entry?.bank.table === this.table ? entry : undefined
+      let levels = tone?.attack
+      if (!levels || levels.lo !== lo || levels.hi !== hi) {
+        const left = attackLevels(this.audio[0]!, lo, hi)
+        const right = this.audio[1] ? attackLevels(this.audio[1], lo, hi) : left
+        levels = { lo, hi, left, right }
+        if (tone) tone.attack = levels
+      }
+      // The interpolation result belongs to this reader, never to the bank.
+      this.onset = { ...levels, a: 0, b: 0 }
     }
     const voice: Voice = {
       table: this.table,
