@@ -169,6 +169,7 @@ test('The running clock recalls a queued generator before scheduling gates with 
   clock.gates = { schedule: () => scheduled.push(sequence.generator(1).patches[id].cue) }
   // Drive the actual timer callback without opening a sound card or MIDI port.
   clock.activeDuration = sequence.seconds
+  clock.clock = { start: 0, origin: 0, end: Infinity }
   clock.state = 'playing'
   clock.tick()
   context.currentTime = 30 / sequence.tempo
