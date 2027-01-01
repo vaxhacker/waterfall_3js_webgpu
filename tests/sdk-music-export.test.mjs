@@ -635,8 +635,15 @@ test('solo prints and paired stems fold the tail after their own compensated bar
 
 test('a file fails when an EQ of the song cannot move, also one that a lane opens later', async t => {
   // It played at rest, up to 17 dB louder than the song, and nobody was told.
-  const before = globalThis.OfflineAudioContext, length = 8192
-  t.after(() => { globalThis.OfflineAudioContext = before })
+  const length = 8192
+  // studio() also installs a worklet constructor for each offline graph.
+  const before = ['AudioWorkletNode', 'OfflineAudioContext'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)])
+  t.after(() => {
+    for (const [key, was] of before) {
+      if (was) Object.defineProperty(globalThis, key, was)
+      else delete globalThis[key]
+    }
+  })
   let broken = false
   const { studio } = await import('./moving-graph.mjs'), nothing = () => {}
   const moving = await bundle(`
