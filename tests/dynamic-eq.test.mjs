@@ -316,7 +316,10 @@ test('the worklet runs from its own source and reports only while watched', asyn
   }
   runInNewContext(dynamicSource(), scope)
   const patch = { audioEqCThreshold: -30 }, eqModule = await prepareEQ()
+  const missing = () => new Processor({ processorOptions: { setup: setup(patch) } })
+  assert.throws(missing, /Dynamic EQ WebAssembly module missing/)
   const node = new Processor({ processorOptions: { setup: setup(patch), eqModule } })
+  assert.throws(missing, /Dynamic EQ WebAssembly module missing/, 'a warmed scope still requires the module')
   const kernel = dynamicKernel(rate, setup(patch)), x = sine(.1, 1000, () => .4)
   const [expected] = render(kernel, [x, x]), y = [new Float32Array(x.length), new Float32Array(x.length)]
   for (let i = 0; i < x.length; i += 128) {

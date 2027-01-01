@@ -365,15 +365,13 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicS
         // loop. Ordinary detector motion and gain/scale glides use SIMD.
         if (accelerate && !blend && share === 1 && toShare === 1) {
           const end = accelerate(table, frames, moves, sound, gain, scale, toGain, toScale, glide, still, terms, state)
-          if (end) {
-            gain = end[0]!
-            scale = end[1]!
-            db = end[2]!
-            // The JS coefficient cache predates this block. Rebuild it
-            // on the first scalar sample, even at a stationary gain.
-            tuned = rested = NaN
-            return
-          }
+          gain = end[0]!
+          scale = end[1]!
+          db = end[2]!
+          // Rebuild the transition coefficients after a Wasm block,
+          // even at a stationary gain.
+          tuned = rested = NaN
+          return
         }
         for (let n = 0; n < frames; n++) {
           gain += glide * (toGain - gain)
@@ -749,12 +747,15 @@ export function dynamicSource() {
   registerProcessor('${dynamicProcessor}', class extends AudioWorkletProcessor {
     constructor({processorOptions}) {
       super()
-      const { setup, id, after } = processorOptions
+      const { setup, id, after, eqModule } = processorOptions
+      // Every node must receive its module, even if another node has
+      // already initialized the shared scratch in this worklet scope.
+      if (!eqModule) throw new Error('Dynamic EQ WebAssembly module missing')
+      block ??= makeBlock(eqModule)
       this.midSide = setup.mode === 1
       this.failed = false
       this.renderEnd = processorOptions.renderEnd
-      if (processorOptions.eqModule && block === undefined) block = makeBlock(processorOptions.eqModule)
-      this.kernel = kernel(sampleRate, setup, kernels.get(after)?.state(), processorOptions.eqModule && block)
+      this.kernel = kernel(sampleRate, setup, kernels.get(after)?.state(), block)
       if (id) kernels.set(id, this.kernel)
       this.open = true
       this.watched = false
