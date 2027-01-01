@@ -690,9 +690,10 @@ export function startRack(
     // from the handover on, even if that splits a step in two.
     reserve = until => {
       const from = Math.max(start, ctx.currentTime)
-      // Extend only through the normal prepared steps. The number of
-      // speculative pulses stays bounded regardless of tempo or swing.
-      const to = Math.min(stop, mute, until ?? due(at(from).beat + horizon))
+      // Eight steps last only half a second at 240 BPM. Cover two seconds
+      // of a blocking render on retractable racks, retaining the longer
+      // prepared window at slow tempos. An explicit handover always wins.
+      const to = Math.min(stop, mute, until ?? Math.max(from + 2, due(at(from).beat + horizon)))
       if (from >= to || sent >= to || loopVersion !== (loop?.version ?? 0)) return
       // Skipping over an expired queue would bypass recovery of late keys.
       if (next < at(from).beat) return

@@ -1392,10 +1392,10 @@ for (const next of ['route', 'recall', 'recall and route']) {
   })
 }
 
-for (const ms of [72, 116, 210, 550]) {
-  test(`a ${ms} ms edit preserves the other rack attacks across the handover`, async t => {
+for (const [ms, bpm] of [[72, 120], [116, 120], [210, 120], [550, 120], [1150, 120], [550, 240]]) {
+  test(`a ${ms} ms edit at ${bpm} BPM preserves the other rack attacks across the handover`, async t => {
     const { song, s, ctx, start, until, heard } = live(t)
-    s.clock(120, 16)
+    s.clock(bpm, 16)
     song.receive('Wf33', 2)
     let cost = 0
     song.receiver.render = () => {
@@ -1405,6 +1405,8 @@ for (const ms of [72, 116, 210, 550]) {
     }
     s.setStep(1, 2, { note: 64, velocity: 100 })
     s.setStep(1, 3, { note: 65, velocity: 100 })
+    s.setStep(1, 9, { note: 67, velocity: 100 })
+    s.setStep(1, 13, { note: 68, velocity: 100 })
     s.setTrack(3, { channel: 1 })
     s.setStep(3, 2, { note: 66, velocity: 100, delayMs: 70 })
     song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
@@ -1415,15 +1417,17 @@ for (const ms of [72, 116, 210, 550]) {
     s.setChannel(1, { volume: 20 })
     until(96)
     near(ctx.currentTime, .096 + cost)
-    while (ctx.currentTime < .75) {
+    while (ctx.currentTime < .055 + 13 * 15 / bpm) {
       ctx.currentTime += .016
       t.mock.timers.tick(16)
     }
     // All notes preceding the handover, including delayed attacks, must
     // retain their original velocity. Later attacks hear the new level.
     const velocity = ms >= 210 ? 79 : 16
-    assert.deepEqual(heard().map(n => [n.note, Math.round(n.time * 1000), n.velocity]),
-      [[64, 180, 79], [66, 250, velocity], [65, 305, velocity]])
+    const ninth = ms >= 1150 ? 79 : 16
+    assert.deepEqual(heard().map(n => [n.note, Math.round(n.time * 1000), n.velocity]), bpm === 240
+      ? [[64, 118, 79], [65, 180, 79], [66, 188, 79], [67, 555, 79], [68, 805, 16]]
+      : [[64, 180, 79], [66, 250, velocity], [65, 305, velocity], [67, 1055, ninth], [68, 1555, 16]])
   })
 }
 
