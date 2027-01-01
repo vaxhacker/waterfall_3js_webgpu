@@ -57,7 +57,7 @@ async function soundPage(t) {
   await page.route('https://cascade.test/**', async (route) => {
     const file = new URL(route.request().url()).pathname
     if (file === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Sound</title>' })
-    return route.fulfill({ contentType: 'audio/wav', body: await readFile(`public${file}`) })
+    return route.fulfill({ contentType: 'audio/wav', body: await readFile(`packages/waterfall-core/public${file}`) })
   })
   await page.goto('https://cascade.test/')
   return { page, source }

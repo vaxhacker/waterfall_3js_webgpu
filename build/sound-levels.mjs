@@ -29,7 +29,7 @@ export async function soundPage(browser, contents) {
     body: '<!doctype html><script type="application/json" id="cascade-audio"></script>',
   }))
   await page.route(/^https:\/\/cascade\.test\/audio\/(?:apollo|aviary|scripture|field)\/[a-z0-9-]+\.(?:mp3|ogg)$/, (route) =>
-    route.fulfill({ path: `public${new URL(route.request().url()).pathname}`, contentType: route.request().url().endsWith('.ogg') ? 'audio/ogg' : 'audio/mpeg' }))
+    route.fulfill({ path: `packages/waterfall-core/public${new URL(route.request().url()).pathname}`, contentType: route.request().url().endsWith('.ogg') ? 'audio/ogg' : 'audio/mpeg' }))
   await page.goto('https://cascade.test/')
   const files = {}
   for (const name of await readdir('packages/waterfall-core/public/audio'))

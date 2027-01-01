@@ -67,7 +67,7 @@ export async function checkBalance() {
     // The normal fallback (water or radio hiss) can hide a missing fixture.
     await page.route(/^https:\/\/cascade\.test\/audio\/(?:apollo|scripture|field)\/[a-z0-9-]+\.(?:mp3|ogg)$/, route => {
       const file = new URL(route.request().url()).pathname
-      return route.fulfill({ path: `public${file}`, contentType: file.endsWith('.ogg') ? 'audio/ogg' : 'audio/mpeg' })
+      return route.fulfill({ path: `packages/waterfall-core/public${file}`, contentType: file.endsWith('.ogg') ? 'audio/ogg' : 'audio/mpeg' })
     })
     await page.goto('https://cascade.test/')
     const files = {}

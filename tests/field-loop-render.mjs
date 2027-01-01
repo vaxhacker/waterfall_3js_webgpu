@@ -22,7 +22,7 @@ export async function checkFieldLoops(page, host, source) {
   const route = r => {
     const file = new URL(r.request().url()).pathname
     requests.push(file.split('/').at(-1))
-    return r.fulfill({ path: `public${file}`, contentType: file.endsWith('.ogg') ? 'audio/ogg' : 'audio/mpeg' })
+    return r.fulfill({ path: `packages/waterfall-core/public${file}`, contentType: file.endsWith('.ogg') ? 'audio/ogg' : 'audio/mpeg' })
   }
   await page.route(glob, route)
   try {
