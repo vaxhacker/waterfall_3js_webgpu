@@ -40,6 +40,7 @@ A conflict returns status 1. Review automatic file moves as well as conflict mes
 | `src/main.ts` | Port shell changes to `packages/waterfall-core/src/launch.ts`. The old entry now only starts the default shell for compatibility. |
 | `packages/sdk/`, `packages/studio/` | Move to `packages/waterfall-core/sdk/` and `packages/waterfall-core/studio/`. Preserve imported package names. |
 | `examples/mixer/waterfallmusic/` | Move to `packages/waterfall-core/music/waterfallmusic/`. Keep the small mixer and Duet hosts in examples. |
+| `packages/donut/` | Keep the optional SDK with its example in `examples/donut/sdk/`. Its public import name stays `@waterfallsim/donut`. |
 | Music page, styles, icons or worklet setup | Change Core page assembly once. Include new resources in the packed SDK and verify both inline and hosted editions. |
 | New tests, tooling or CI | Check source imports and paths embedded in strings. An automatic Git merge can leave a test pointing at a removed location. |
 

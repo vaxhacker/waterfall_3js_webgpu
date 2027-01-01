@@ -164,7 +164,7 @@ components. The headless build checks the preset bank and mathematics without St
 development project use `npm run sdk:donut -- --keep`. Inside that project run `node build.mjs`
 and `node headless.mjs`. Run `node --test tests/sdk-donut.test.mjs` in the checkout for the numerical
 regressions, `npm run check:sdk` for the import audit and `npm run sdk:donut -- --browser` for
-the two screen sizes. See [the SDK](../../packages/donut/README.md) and [research notes](RESEARCH.md).
+the two screen sizes. See [the SDK](sdk/README.md) and [research notes](RESEARCH.md).
 
 ## Compare with the original
 

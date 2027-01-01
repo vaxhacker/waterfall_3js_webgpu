@@ -12,7 +12,7 @@ const api = new API()
 after(() => api.close())
 const read = path => JSON.parse(readFileSync(path + '/package.json', 'utf8'))
 const musicManifest = read(music.root)
-const rules = policy(read('packages/waterfall-core/sdk'), read('packages/waterfall-core/src'), read('packages/donut'), [musicManifest, read(libraries.phosphor.root)])
+const rules = policy(read('packages/waterfall-core/sdk'), read('packages/waterfall-core/src'), read('examples/donut/sdk'), [musicManifest, read(libraries.phosphor.root)])
 const editor = 'packages/waterfall-core/src/ui/new-editor.ts'
 const parse = (code, file = editor) => importsOf(api, file, code)
 const compare = next => next.map(edge => classify(edge, rules)).filter(Boolean)
@@ -191,12 +191,13 @@ test('hosts, implementations and examples cannot bypass public names', () => {
     ['packages/waterfall-core/src/ui/designer-worker.ts', "import './designer-paint'"],
     [editor, "export * from './range-field.js'"],
     [editor, "import '@waterfallsim/donut/math'"],
-    ['packages/donut/scene.ts', "import '@waterfallsim/donut/desktop'"],
-    ['packages/donut/math/sum.ts', "import '@waterfallsim/studio/ui/icons'"],
+    ['examples/donut/sdk/scene.ts', "import '@waterfallsim/donut/desktop'"],
+    ['examples/donut/sdk/scene.ts', "import '@waterfallmusic/sdk/host'"],
+    ['examples/donut/sdk/math/sum.ts', "import '@waterfallsim/studio/ui/icons'"],
     ['examples/donut/main.ts', "import '@waterfallsim/donut/src/scene'"],
-    ['packages/donut/apps.ts', "import './scene'"],
-    ['packages/donut/apps.ts', "import '../../packages/waterfall-core/src/ui/styles/encascada-book.css'"],
-    ['packages/donut/internal.ts', "import '@waterfallsim/donut/math'"],
+    ['examples/donut/sdk/apps.ts', "import './scene'"],
+    ['examples/donut/sdk/apps.ts', "import '../../../packages/waterfall-core/src/ui/styles/encascada-book.css'"],
+    ['examples/donut/sdk/internal.ts', "import '@waterfallsim/donut/math'"],
     [editor, "import type { X } from '@waterfallsim/sdk/internal'"],
     [editor, "import '@waterfallsim/studio/src/lab'"],
     [editor, "import '../main'"],
@@ -231,7 +232,7 @@ test('hosts, implementations and examples cannot bypass public names', () => {
 
 test('public calls, static resources and example-owned code pass', () => {
   const result = compare([
-    ...parse("import '@waterfallsim/donut/math/sum'", 'packages/donut/scene.ts'),
+    ...parse("import '@waterfallsim/donut/math/sum'", 'examples/donut/sdk/scene.ts'),
     ...parse("import '@waterfallsim/donut/desktop'", 'examples/donut/main.ts'),
     ...parse("import type { Settings } from '@waterfallsim/studio/scene/settings'"),
     ...parse("import './editor.css'"),
@@ -253,13 +254,13 @@ test('the default CLI rejects existing and unused code without Git or a baseline
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
   const write = (file, contents) => writeFileSync(join(cwd, file), contents)
   const run = (...args) => spawnSync(process.execPath, [resolve('build/sdk-check.mjs'), ...args], { cwd, encoding: 'utf8' })
-  const dirs = ['packages/waterfall-core/src/sim', 'packages/waterfall-core/src/ui', 'packages/waterfall-core/sdk', 'packages/donut', music.root, libraries.phosphor.root, 'examples/mixer']
+  const dirs = ['packages/waterfall-core/src/sim', 'packages/waterfall-core/src/ui', 'packages/waterfall-core/sdk', 'examples/donut/sdk', music.root, libraries.phosphor.root, 'examples/mixer']
   for (const dir of dirs) mkdirSync(join(cwd, dir), { recursive: true })
   write(libraries.phosphor.root + '/package.json', JSON.stringify({ name: '@phosphor/sdk', exports: { './model': './model.ts' } }))
   write(libraries.phosphor.root + '/model.ts', 'export const model = 1')
   write(music.root + '/package.json', JSON.stringify({ name: music.name, exports: { './host': './host.ts' } }))
   write(music.root + '/host.ts', 'export const host = 1')
-  write('packages/donut/package.json', JSON.stringify({ name: '@waterfallsim/donut', exports: {} }))
+  write('examples/donut/sdk/package.json', JSON.stringify({ name: '@waterfallsim/donut', exports: {} }))
   write('packages/waterfall-core/sdk/package.json', JSON.stringify({ name: '@waterfallsim/sdk', exports: {} }))
   write('packages/waterfall-core/src/package.json', JSON.stringify({ name: '@waterfallsim/studio', exports: { './scene/settings': './sim/settings.ts' } }))
   write('tsconfig.json', JSON.stringify({ compilerOptions: { paths: {} } }))

@@ -15,7 +15,7 @@ const output = '.cache/sdk'
 // Reuse the same Core and Studio archives as the other hosted examples.
 // The Donut launcher still builds in its own clean installation.
 export async function buildDonut(core, studio, { keep = false, browser = false } = {}) {
-  const manifest = JSON.parse(await readFile('packages/donut/package.json', 'utf8'))
+  const manifest = JSON.parse(await readFile('examples/donut/sdk/package.json', 'utf8'))
   const folder = await mkdtemp(join(await realpath(tmpdir()), 'donut-'))
   try {
     assert.ok(relative(process.cwd(), folder).startsWith('..' + sep), 'Set TMPDIR outside the checkout')
@@ -23,7 +23,7 @@ export async function buildDonut(core, studio, { keep = false, browser = false }
     for (const file of ['package.json', 'README.md', ...Object.values(manifest.exports)]) {
       const target = join(source, file)
       await mkdir(join(target, '..'), { recursive: true })
-      await copyFile(join('packages/donut', file), target)
+      await copyFile(join('examples/donut/sdk', file), target)
     }
     await copyFile('LICENSE', join(source, 'LICENSE'))
     const [packed] = JSON.parse(execFileSync('npm', ['pack', '--ignore-scripts', '--json', '--pack-destination',

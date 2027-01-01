@@ -16,6 +16,10 @@
           "arrowParentheses": "asNeeded"
         }
       }
+    },
+    {
+      "includes": ["examples/donut/sdk/**"],
+      "formatter": { "enabled": false }
     }
   ]
 }

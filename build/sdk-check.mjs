@@ -21,7 +21,7 @@ const exampleExports = new Set([...examples.values()].flatMap(item => [...item.n
 const code = /\.[cm]?[jt]sx?$/
 const engines = [music, libraries.phosphor]
 const suiteRoot = 'packages/waterfall-core'
-const roots = ['packages/donut', suiteRoot, 'examples']
+const roots = [suiteRoot, 'examples']
 const sdkFiles = new Set(['index', 'manifest', 'build', 'audio'].flatMap(name =>
   [suiteRoot + '/' + name + '.mjs', suiteRoot + '/' + name + '.d.mts']))
 sdkFiles.add(suiteRoot + '/styles.mjs')
@@ -139,7 +139,7 @@ export function policy(sdk, studio, donut, manifests = []) {
     for (const id of publicNames(donut)) {
       const key = '.' + id.slice(donut.name.length)
       if (donut.exports[key] !== key + '.ts') throw Error('Invalid Donut export ' + id)
-      extension.set(id, 'packages/donut/' + key.slice(2) + '.ts')
+      extension.set(id, 'examples/donut/sdk/' + key.slice(2) + '.ts')
     }
   }
   // Keep the engine maps separate from Studio. Its public surface must not
@@ -169,7 +169,8 @@ export function classify(edge, rules) {
   if (edge.error) return edge
   const fail = error => ({ ...edge, error })
   const path = relative.test(id) ? posix.join(posix.dirname(file), id) : undefined
-  const example = file.startsWith('examples/')
+  const donut = file.startsWith('examples/donut/sdk/')
+  const example = !donut && file.startsWith('examples/')
   const engine = engineFor(file)
   if (isSuite(file) && !engine) {
     // The parser has no dependencies. The browser entry may select an installed
@@ -210,13 +211,12 @@ export function classify(edge, rules) {
   }
   // Optional SDK packages may consume Studio. Neither Studio nor Core
   // may acquire a dependency on an optional package through an example.
-  const donut = file.startsWith('packages/donut/')
   if (donut && !rules.extensionsByFile.has(file)) {
     return fail('Unregistered Donut implementation')
   }
-  if (donut && /^packages\/donut\/(math[./]|scene\.)/.test(file) &&
-    !(file === 'packages/donut/math/projection.ts' && id === '@waterfallsim/sdk/geometry') &&
-    !(file === 'packages/donut/math/fft.ts' && id === '@waterfallsim/sdk/audio/fourier') &&
+  if (donut && /^examples\/donut\/sdk\/(math[./]|scene\.)/.test(file) &&
+    !(file === 'examples/donut/sdk/math/projection.ts' && id === '@waterfallsim/sdk/geometry') &&
+    !(file === 'examples/donut/sdk/math/fft.ts' && id === '@waterfallsim/sdk/audio/fourier') &&
     !/^@waterfallsim\/(donut\/math(?:\/|$)|sdk\/(?:history|parameters|sweep)$)/.test(id))
     return fail('Donut math and scene data must be independent of rendering')
   if ((donut || example) && rules.extension.has(id)) return
@@ -251,7 +251,7 @@ export function diagnostic(item) {
 export function audit() {
   const read = path => JSON.parse(readFileSync(path, 'utf8'))
   const rules = policy(read('packages/waterfall-core/sdk/package.json'), read('packages/waterfall-core/src/package.json'),
-    read('packages/donut/package.json'), engines.map(engine => read(engine.root + '/package.json')))
+    read('examples/donut/sdk/package.json'), engines.map(engine => read(engine.root + '/package.json')))
   const { paths } = read('tsconfig.json').compilerOptions
   if (Object.keys(paths).length !== rules.core.size) throw Error('Only exact Core aliases are permitted')
   for (const id of rules.core) {
@@ -270,7 +270,7 @@ export function audit() {
         throw Error('Missing WaterfallCore module ' + file)
   }
   for (const file of files) {
-    if (file.startsWith('packages/donut/') && !rules.extensionsByFile.has(file)) throw Error('Unregistered Donut implementation ' + file)
+    if (file.startsWith('examples/donut/sdk/') && !rules.extensionsByFile.has(file)) throw Error('Unregistered Donut implementation ' + file)
     if (isSuite(file) && !sdkFiles.has(file) && !rules.engineFiles.has(file))
       throw Error('Unregistered WaterfallCore implementation ' + file)
     if (file.startsWith('examples/mixer/') && !mixerHosts.includes(file.slice('examples/mixer/'.length)))
