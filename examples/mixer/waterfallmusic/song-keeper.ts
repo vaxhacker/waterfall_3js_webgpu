@@ -1,3 +1,4 @@
+import { heldSounds, watchHeldSounds, type HeldSounds } from '@waterfallsim/studio/scene/held-sound'
 import { emptySong, type MusicDocuments } from '@waterfallmusic/sdk/documents'
 import { drawn } from '@waterfallmusic/sdk/opening'
 import { idle } from '@waterfallsim/studio/ui/spare-moments'
@@ -22,6 +23,8 @@ interface Kept {
   readonly used: number
   readonly song: string
   readonly other: string | undefined
+  readonly held?: HeldSounds | undefined
+  readonly otherHeld?: HeldSounds | undefined
 }
 /** A song that this page may open. Without a lock it belongs to another tab. */
 interface Found {
@@ -138,7 +141,7 @@ export class SongKeeper {
         continue
       }
       try {
-        documents.recover(copy.song, copy.other)
+        documents.recover(copy.song, copy.other, copy.held, copy.otherHeld)
       } catch {
         continue
       }
@@ -204,6 +207,9 @@ export class SongKeeper {
     })
     watch(transport, 'change')
     watch(documents, 'change')
+    const listen = () => watchHeldSounds(project.scene, this.changed)
+    listen()
+    documents.addEventListener('change', listen)
     void this.settle().catch(() => undefined)
   }
   /** Get a place for a new song. It stays empty until there is something to keep. */
@@ -248,11 +254,25 @@ export class SongKeeper {
     try {
       const { documents } = desk
       const began = performance.now()
-      const kept: Kept = { id, used: Date.now(), song: documents.save(), other: documents.other }
+      const held = heldSounds(documents.project.scene)
+      const otherHeld = documents.otherSounds
+      const kept: Kept = {
+        id,
+        used: Date.now(),
+        song: documents.save(),
+        other: documents.other,
+        held,
+        otherHeld,
+      }
       this.cost = performance.now() - began
       const { song, other } = kept
-      const same = this.saved && song === this.saved.song && other === this.saved.other
-      if (this.saved ? same && !leaving : !other && song === emptySong()) return
+      const same =
+        this.saved &&
+        song === this.saved.song &&
+        other === this.saved.other &&
+        held === this.saved.held &&
+        otherHeld === this.saved.otherHeld
+      if (this.saved ? same && !leaving : !other && !held && song === emptySong()) return
       const write = db.transaction(stores, 'readwrite')
       write.objectStore('songs').put(kept)
       // Without an edit the proven state is this very song. Stored now, it would push out

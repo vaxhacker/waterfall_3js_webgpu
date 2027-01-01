@@ -1,3 +1,4 @@
+import { heldSounds, restoreHeldSounds, type HeldSounds } from '@waterfallsim/studio/scene/held-sound'
 import {
   mixerBuses,
   checkedReturns,
@@ -767,14 +768,22 @@ export class MusicDocuments extends EventTarget {
     return this.previous?.text
   }
 
+  /** Local recordings of the other song. Never part of its portable file. */
+  get otherSounds() {
+    return this.previous && heldSounds(this.previous.scene)
+  }
+
   /** Start over. Swap back returns to the song that was here. */
   clear(): void {
     this.open(emptySong())
   }
   /** Open the song of an earlier visit, along with the one that it could swap back to. */
-  recover(json: string, other?: string): void {
-    this.open(json)
+  recover(json: string, other?: string, held?: HeldSounds, otherHeld?: HeldSounds): void {
+    const scene = {}
+    restoreHeldSounds(scene, held)
+    this.open(json, scene)
     this.previous = other === undefined ? undefined : { text: other, scene: {} }
+    if (this.previous) restoreHeldSounds(this.previous.scene, otherHeld)
   }
 }
 
