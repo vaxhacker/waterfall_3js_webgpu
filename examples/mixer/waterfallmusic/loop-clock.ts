@@ -182,6 +182,21 @@ export class LoopClock {
     const back = Math.max(0, Math.floor(offset - cycle * period) - this.range.length + 1)
     return this.nextForwardPass + cycle * (1 + this.backSteps) + back
   }
+  /** A page lasts through all the returning steps of a round trip. */
+  forwardPassAt(elapsed: number) {
+    const pass = this.passAt(elapsed)
+    if (pass < this.nextForwardPass) return this.pass
+    return pass - ((pass - this.nextForwardPass) % (1 + this.backSteps))
+  }
+  /** The next opening of the range, strictly after the current trip. */
+  nextForwardRun(elapsed: number): Stretch {
+    if (!this.range) {
+      const pass = Math.floor((elapsed + epsilon) / this.song) + 1
+      return { pass, shift: pass * this.song, since: 0, from: 0, to: this.song }
+    }
+    const now = this.forwardPassAt(elapsed)
+    return this.stretch(now === this.pass ? this.nextForwardPass : now + 1 + this.backSteps)
+  }
   /** The place in the song. */
   at(elapsed: number) {
     if (!this.range) return elapsed
@@ -317,4 +332,13 @@ export function soundingLap(clock: PerformanceClock, score: Timed, now: number):
   for (const lap of soundingLaps(clock, score, now, now)) last = lap
   if (!last) throw RangeError('No song at this time')
   return last
+}
+
+/** Last piece before a queued page may take over. A reversing clock
+ * makes a new piece at every step, but only the next forward trip opens
+ * another page. Score laps and ordinary loops keep their usual rule. */
+export function recallAfter({ origin, loop }: PerformanceClock, score: Timed, now: number, heard: number) {
+  if (!loop?.bounce) return heard
+  const next = loop.nextForwardRun(((now - origin) * score.tempo) / 15)
+  return loop.read(next.shift + next.from, score.length * score.bars).id - 1
 }

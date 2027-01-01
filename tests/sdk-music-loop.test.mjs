@@ -1394,6 +1394,37 @@ test('Ping-Pong turns once at each end of the range, including the whole song', 
   }
 })
 
+test('A Ping-Pong page waits through the return, including after a resize', () => {
+  const range = { start: 12, length: 12 }
+  const loop = new api.LoopClock(range, 36, 12, true)
+  const score = { tempo: 120, length: 12, bars: 3, seconds: 4.5 }
+  const page = at => api.recallAfter({ origin: 1, loop }, score, 1 + at / 8, loop.passAt(at))
+  for (const at of [12, 23.5, 24, 29.5, 33.5]) {
+    assert.equal(loop.forwardPassAt(at), 0)
+    assert.equal(page(at), 10)
+    assert.equal(loop.nextForwardRun(at).shift + range.start, 34)
+  }
+  assert.equal(loop.forwardPassAt(34), 11)
+  assert.equal(page(34), 21)
+  loop.change(range, 29.5, 24)
+  score.bars = 2
+  assert.equal(loop.forwardPassAt(33.5), loop.passAt(29.5))
+  assert.equal(page(33.5), 10)
+  assert.equal(loop.nextForwardRun(33.5).shift + range.start, 34)
+  assert.equal(loop.forwardPassAt(34), 11)
+})
+
+test('A cue within rounding distance of the loop end plays the song out before Ping-Pong', () => {
+  const at = 4 - 1e-9
+  const loop = new api.LoopClock({ start: 0, length: 4 }, 8, at, true)
+  const buffer = new Sound({ numberOfChannels: 1, length: 8 * 8000, sampleRate: 8000 })
+  const [lead, trip] = api.loopTakes({ buffer }, { origin: 0, loop }, 1, at)
+  assert.equal(lead.until, 8)
+  assert.equal(trip.at, 8)
+  assert.equal(trip.offset, 0)
+  assert.equal(loop.at(trip.at), 0)
+})
+
 test('A 6/8 resize on the return edge keeps the rendered player on the same step as the rack', () => {
   const tick = 15 / 130
   const range = { start: 12, length: 12 }
