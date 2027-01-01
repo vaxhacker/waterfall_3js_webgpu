@@ -207,7 +207,7 @@ export class MusicExplorer extends LitElement {
   private behind = false
   private compared: object | undefined
   private song: object | undefined
-  private detector = ''
+  private detector: string | undefined
   private readonly edits = new Map<string, () => void>()
   private readonly library = new ExplorerCollections()
   private filing = ''

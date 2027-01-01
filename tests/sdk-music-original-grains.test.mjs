@@ -1159,15 +1159,19 @@ test('Glacier Mill offers Grain length beside Grains and Size offset, starting a
   function visit(t) {
     if (Array.isArray(t)) return t.forEach(visit)
     if (!t?.strings) return
-    if (t.strings[0].includes('type="range"')) fields.set(t.values[0], t.values)
+    if (t.strings[0].includes('type="range"')) {
+      // The keyboard and drag settings can precede the accessible label.
+      const binding = name => t.values[t.strings.findIndex(text => text.endsWith(name + '='))]
+      fields.set(binding('aria-label'), { text: binding('aria-valuetext'), change: binding('@input') })
+    }
     t.values.forEach(visit)
   }
   visit(panel)
   assert.ok(fields.has('Grains') && fields.has('Size offset'))
   assert.ok(fields.has('Grain length'), 'Grain length is on the panel')
   const length = fields.get('Grain length')
-  assert.ok(length.includes('2×'))
-  length.at(-1)({ currentTarget: { valueAsNumber: 1.25 } })
+  assert.equal(length.text, '2×')
+  length.change({ currentTarget: { valueAsNumber: 1.25 } })
   assert.deepEqual(edits, [{ size: 1.25 }])
 })
 
