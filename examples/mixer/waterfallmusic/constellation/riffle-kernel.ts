@@ -184,12 +184,30 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
     size = Math.max(32, Math.min(capacity, Math.round(exact + carry)))
     carry += exact - size
   }
-  /** Go on with a page that an earlier processor held. Another tempo asks for another
-   * length. Then a new pass is recorded, as after a change of tempo while it plays. */
+  // A page that comes back while another one plays starts at the level of the last
+  // sample. The difference then fades with a time constant of 4 ms.
+  const seam = new Float64Array(2),
+    heard = new Float64Array(2)
+  const closing = Math.exp(-1 / (0.004 * rate))
+  let running = false,
+    joining = false
+  /** Go on with a page that an earlier processor held, or that Undo brings back. Another
+   * tempo asks for another length. Then a new pass is recorded, as after a change of tempo
+   * while it plays. */
   function load({ parts, offsets: marks }: Page) {
     const length = parts[0]!.length
     if (!p || length > capacity || Math.abs(length - exact) > 2) return
+    // Stay at this place in the bar. The pass that is being recorded has a gap, so skip it.
+    const place = { clock, clockSpan, clockStep, at }
     reset(false)
+    if (place.clock !== -Infinity) {
+      clock = place.clock
+      clockSpan = place.clockSpan
+      clockStep = place.clockStep
+      at = Math.min(place.at, size - 1)
+      headless = at !== 0
+    }
+    joining = running
     for (let c = 0; c < 2; c++) pages[0]![c]!.set(parts[c]!)
     offsets[0]!.set(marks)
     const peaks = traces[0]!
@@ -571,6 +589,16 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
         sides[0].last = foldTail ? a : x
         sides[1].last = foldTail ? b : y
       }
+      if (joining) {
+        joining = false
+        seam[0] = heard[0]! - x
+        seam[1] = heard[1]! - y
+      }
+      if (seam[0] || seam[1]) {
+        x += seam[0]!
+        y += seam[1]!
+        for (let c = 0; c < 2; c++) seam[c] = Math.abs(seam[c]!) < 1e-6 ? 0 : seam[c]! * closing
+      }
       left[i] = x
       right[i] = y
       if (!at || Math.floor(((at - 1) * bins) / size) !== bin) {
@@ -580,6 +608,11 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
       result[bin] = Math.max(result[bin]!, Math.abs(x))
       result[bins + bin] = Math.max(result[bins + bin]!, Math.abs(y))
       at++
+    }
+    if (left.length) {
+      running = true
+      heard[0] = left[left.length - 1]!
+      heard[1] = right[right.length - 1]!
     }
     if (report && start >= until) {
       until = start + Math.round(rate / 25)

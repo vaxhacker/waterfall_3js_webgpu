@@ -2,7 +2,7 @@ import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
 import { holeFields, type HoleFrame } from '@waterfallsim/studio/scene/blkhole-design'
-import { holeProcessor, holeSource } from '@waterfallsim/studio/scene/blkhole-processor'
+import { type HoleRecall, holeProcessor, holeSource } from '@waterfallsim/studio/scene/blkhole-processor'
 import { atRate, hasSong, soundShelf, type HeldSound } from '@waterfallsim/studio/scene/held-sound'
 
 const install = audioModule(holeSource)
@@ -18,6 +18,7 @@ function freezeShelf(ctx: BaseAudioContext, strip: string) {
   let held = shared.read()
   return {
     read: () => held,
+    restored: () => false,
     keep(sound: Omit<HeldSound, 'rate'>) {
       held = { ...sound, rate: ctx.sampleRate }
     },
@@ -173,8 +174,14 @@ export function blkholeInsert(destination: AudioNode, strip?: string) {
       changed = true
     }
     mix = frame.audioHoleMix / 100
+    // Undo puts an earlier tail on the shelf. Take that one instead of a new copy.
+    const sound = node && latched && shelf?.restored() ? shelf.read() : undefined
     if (meters.state === 'idle' || (meters.state === 'unavailable' && !failure.lasts)) ready = load(++generation)
-    else if (node && changed) {
+    else if (node && sound) {
+      tail = undefined
+      const recall: HoleRecall = { settings: current, held: atRate(sound, ctx.sampleRate) }
+      node.port.postMessage(recall)
+    } else if (node && changed) {
       publish()
       store()
     }
