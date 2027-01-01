@@ -8,7 +8,8 @@ import { bundle, Sound } from './transport/sound-desk.mjs'
 // there. It runs in steps of 512 frames. What the page does to the graph, and what it
 // posts, gets through between two steps. Nothing gets through during one, so a processor
 // that sleeps holds up all of the render. The processor itself is the real one.
-const { MusicProject, RenderPace, renderPauses, RenderSlip, renderSong, audioModule } = await bundle(`
+const { MusicProject, RenderPace, renderPauses, RenderSlip, renderSong, audioModule, addDevice } = await bundle(`
+  export { addDevice } from '@waterfallmusic/sdk/track-devices'
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { renderSong } from '@waterfallmusic/sdk/transport'
   export { RenderPace, renderPauses, RenderSlip } from '@waterfallmusic/sdk/render-pauses'
@@ -34,11 +35,12 @@ class Firefox {
       const source = await (await fetch(url)).text()
       this.modules.push(source)
       // Names that a processor finds in its own world. Its sleep adds to this step.
-      new Function('registerProcessor', 'AudioWorkletProcessor', 'Atomics', 'currentFrame', source.replaceAll('currentFrame', 'currentFrame()'))(
+      new Function('registerProcessor', 'AudioWorkletProcessor', 'Atomics', 'currentFrame', 'sampleRate', source.replaceAll('currentFrame', 'currentFrame()'))(
         (name, processor) => this.processors.set(name, processor),
         class { constructor() { this.port = Firefox.port } },
         { wait: (_, __, ___, ms) => { this.slept += ms } },
-        () => this.frame,
+        () => this.frame ?? 0,
+        rate,
       )
     } }
   }
@@ -46,7 +48,10 @@ class Firefox {
   addEventListener(_, listener) { this.listeners.push(listener) }
   take() {
     for (const change of this.changes.splice(0)) change()
-    for (const node of this.nodes) for (const data of node.posted.splice(0)) node.inner.onmessage({ data })
+    for (const node of this.nodes) for (const data of node.posted.splice(0)) {
+      node.taken.push({ data, frame: this.frame ?? 0 })
+      node.inner.onmessage({ data })
+    }
   }
   async startRendering() {
     const sound = new Float32Array(this.length)
@@ -56,8 +61,11 @@ class Firefox {
       for (const end = this.frame + step; this.frame < end; this.frame += 128) {
         sound.fill(this.level, this.frame, this.frame + 128)
         const ear = new Float32Array(128).fill(this.level)
-        for (const node of this.nodes)
-          node.processor.process(node.taps.map(on => on ? [ear, ear.map(x => x / 2)] : []), [], { count: Float32Array.of(node.count) })
+        for (const node of this.nodes) {
+          const sides = [new Float32Array(128), new Float32Array(128)]
+          node.processor.process(node.taps.map(on => on ? [ear, ear.map(x => x / 2)] : []), [sides], { count: Float32Array.of(node.count) })
+          node.heard.push(...sides[0])
+        }
       }
       if (this.slept) await later(this.slept)
       else await soon()
@@ -68,10 +76,14 @@ class Firefox {
 }
 class WorkletNode {
   posted = []
+  /** What the processor got, with the frame where the render was, and its left side. */
+  taken = []
+  heard = []
   count = 0
-  constructor(ctx, name, { numberOfInputs }) {
+  constructor(ctx, name, { numberOfInputs = 1 }) {
+    this.name = name
     this.taps = Array(numberOfInputs).fill(false)
-    const page = { postMessage: data => { this.posted.push(structuredClone(data)) } }
+    const page = { close() {}, postMessage: data => { this.posted.push(structuredClone(data)) } }
     this.port = page
     this.inner = { postMessage: data => { const copy = structuredClone(data); setImmediate(() => page.onmessage({ data: copy })) } }
     Firefox.port = this.inner
@@ -84,6 +96,7 @@ class WorkletNode {
     page.postMessage = data => { post(data); if (ctx.frame === undefined) setImmediate(() => ctx.take()) }
   }
   connect() {}
+  disconnect() {}
 }
 /** Milliseconds pass with the turns of the event loop, so a busy machine can't make a render slip. */
 function firefox(t) {
@@ -222,6 +235,32 @@ test('a song renders in a browser without suspend(), and starts over after a sli
   const sound = await renderSong(song, length / rate)
   assert.equal(renders.length, 2)
   assert.deepEqual(sound.getChannelData(0), Float32Array.from({ length }, (_, i) => Math.floor(i / 1024)))
+})
+
+test('Loop Tavern and a controller that moves it arrive on time in Firefox', async t => {
+  const { song, renders } = songDesk(t), length = 16384
+  // Tide Glass turns the speed of the tape by CC 16 in the second sixteenth, 125 ms in.
+  song.sequence.setStep(1, 1, { note: 60, velocity: 100 })
+  song.sequence.editChain(1, { add: 'tideglass' })
+  song.sequence.editChain(1, { configure: 'tideglass', patch: { route1: 17, base: 64, attack: 0, decay: 8, sustain: 0 } })
+  addDevice(song, 1, 'constellation:looptavern')
+  await renderSong(song, length / rate)
+  // The mixer of this desk makes the first try slip, and the song starts over.
+  assert.equal(renders.length, 2)
+  const tape = renders[1].nodes.filter(node => node.name === 'wf-loop-tavern')
+  assert.equal(tape.length, 1)
+  const [{ taken, heard }] = tape
+  // It starts at the first frame, without waiting for a stop.
+  assert.deepEqual(taken.filter(({ data }) => typeof data === 'number'), [{ data: 0, frame: 0 }])
+  assert.ok(heard.slice(0, 128).some(x => Math.abs(x) > 1e-5))
+  // Every controller comes once, and ahead of its frame.
+  const moves = taken.filter(({ data }) => data?.controls && 'frame' in data)
+  assert.ok(moves.length > 10)
+  for (const { data, frame } of moves) assert.ok(data.frame >= frame, `${data.frame} arrived at ${frame}`)
+  assert.equal(new Set(moves.map(({ data }) => data.frame)).size, moves.length)
+  // The page tells it the dials once, before the start.
+  const dials = taken.filter(({ data }) => data?.patch)
+  assert.deepEqual(dials.map(({ frame }) => frame), [0])
 })
 
 for (const native of [true, false]) {
