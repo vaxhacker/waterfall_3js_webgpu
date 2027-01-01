@@ -513,6 +513,126 @@ test('ordered sources reject a sparse list before touching the song', t => {
   docs.load(file)
 })
 
+test('ordered roll enters where PX was moved, including after save and reload', t => {
+  const { p, s, docs } = chainDesk(t)
+  s.setStep(1, 1, { note: 60, velocity: 90 })
+  addDevice(p, 1, 'chain:range')
+  s.editChain(1, { set: { lowNote: 70 } })
+  on(p, 1, 'px').moveTo(1)
+  const heard = () => s.score(1).notes.map(h => h.note)
+  assert.deepEqual(heard(), [60])
+  s.setNotes(1, s.written(1))
+  assert.deepEqual(heard(), [60])
+  docs.load(docs.save())
+  assert.deepEqual(heard(), [60])
+  on(p, 1, 'px').moveTo(0)
+  assert.deepEqual(heard(), [])
+})
+
+test('ordered roll edits the strikes going into a follower', t => {
+  const { p, s } = chainDesk(t)
+  for (const i of [1, 2, 3]) s.setStep(1, i, { note: 36, velocity: 90 })
+  addDevice(p, 1, 'generator:spinrack')
+  const heard = () => s.score(1).notes.map(h => h.note)
+  assert.deepEqual(heard(), [36, 48, 36])
+  assert.deepEqual(s.written(1).notes.map(h => h.note), [36, 36, 36])
+  s.setNotes(1, s.written(1))
+  assert.deepEqual(heard(), [36, 48, 36])
+})
+
+test('ordered implicit part stays captured when bypass makes it movable', t => {
+  const { p, s, docs, toggle } = chainDesk(t)
+  addDevice(p, 1, 'generator:millrace')
+  const heard = () => s.score(1).notes.map(h => h.note)
+  const original = heard()
+  assert.equal(original.length, 24)
+  s.setNotes(1, s.written(1))
+  toggle('generator:millrace')
+  assert.deepEqual(heard(), original)
+  docs.load(docs.save())
+  assert.deepEqual(heard(), original)
+  s.setNotes(1, undefined)
+  assert.deepEqual(heard(), original)
+})
+
+test('ordered gate handling leaves the original implicit PX follower unchanged', t => {
+  const { p, s } = chainDesk(t)
+  s.setStep(1, 16, { note: 36, velocity: 90, bar: 2, gate: 100, time: 4 })
+  addDevice(p, 2, 'generator:spinrack')
+  const ready = s.generator(2).patches.spinrack
+  s.setGenerator(1, { active: 'spinrack', patches: { spinrack: { ...ready, stepSource: 1 } } })
+  addDevice(p, 1, 'chain:length')
+  s.editChain(1, { set: { gateScale: 50 } })
+  s.loopBars(0, 2)
+  assert.deepEqual(s.score(1).notes.map(h => [h.at, h.length]), [[15, 0.5]])
+})
+
+test('ordered layers and taps filter input before the rotor on every destination', t => {
+  const { p, s } = chainDesk(t)
+  for (const step of [1, 2]) s.setStep(1, step, { note: 36, velocity: 90 })
+  addDevice(p, 1, 'generator:spinrack')
+  s.setLayers(1, [2])
+  s.setRouting(3, { feed: { source: 1, stage: 'post' } })
+  s.setEffects(1, { highNote: 40 })
+  for (const n of [1, 2, 3]) assert.deepEqual(s.score(n).notes.map(h => h.note), [36, 48])
+  assert.deepEqual(s.tap(1, 'post').map(h => h.note), [36, 48])
+})
+
+test('ordered timing includes attacks pulled in from the next bar on every destination', t => {
+  const { p, s, toggle } = chainDesk(t)
+  addDevice(p, 1, 'generator:millrace')
+  toggle('generator:millrace')
+  s.setLayers(1, [2])
+  s.setNotes(2, { length: 32, notes: [] })
+  s.setEffects(1, { offsetMs: -100 })
+  const first = n => s.score(n).notes.filter(h => h.at < 16).map(h => [h.note, h.at])
+  const full = first(1)
+  assert.equal(full.length, 27)
+  s.loopBars(0, 2)
+  for (const n of [1, 2]) assert.deepEqual(first(n), full)
+})
+
+test('ordered lanes keep a second pattern upstream of the follower through bypass', t => {
+  const { p, s } = chainDesk(t)
+  for (const step of [1, 2]) s.setStep(2, step, { note: 36, velocity: 90 })
+  s.setTrack(2, { channel: 1 })
+  addDevice(p, 1, 'generator:spinrack')
+  const heard = () => s.score(1).notes.map(h => h.note)
+  assert.deepEqual(heard(), [36, 48])
+  const other = () => trackDevices(p, 1).find(d => d.uid === '1:px@2')
+  other().setBypassed(true)
+  assert.deepEqual(heard(), [])
+  other().setBypassed(false)
+  assert.deepEqual(heard(), [36, 48])
+})
+
+test('ordered rotor keeps pressure, key-up velocity and expressive curves', t => {
+  const { p, s } = chainDesk(t)
+  const curves = { bend: [0, 1, 0] }
+  s.setNotes(1, { length: 16, notes: [{ ...strike(0), pressure: 74, releaseVelocity: 100, curves }] })
+  addDevice(p, 1, 'generator:spinrack')
+  const [out] = s.score(1).notes
+  assert.equal(out.pressure, 74)
+  assert.equal(out.releaseVelocity, 100)
+  assert.deepEqual(out.curves, curves)
+})
+
+test('ordered follower divides the line once while another device turns its pages', t => {
+  const { p, s } = chainDesk(t)
+  s.setStep(1, 1, { note: 36, velocity: 90 })
+  addDevice(p, 1, 'generator:roadbook')
+  const state = s.generator(1)
+  state.patches.roadbook.auto = 1
+  s.setGenerator(1, state)
+  addDevice(p, 1, 'generator:spinrack')
+  s.turnAhead(128)
+  s.loopBars(0, 128)
+  const count = t.mock.method(generators.spinrack, 'generate')
+  assert.ok(s.score(1).notes.length)
+  assert.equal(s.bars, 64)
+  assert.equal(count.mock.callCount(), 64)
+})
+
 test('an invalid source order cannot overwrite a playing song', t => {
   const { project, docs } = desk(t)
   const n = project.addMidiTrack()

@@ -644,7 +644,7 @@ function sourceStages(project: MusicProject, lane: number, main: boolean): Gener
   const replaced = !!active && !layer && !patches[active]?.stepSource
   const used = sequence.pattern(lane).on || patternSlots.some(slot => sequence.occupied(lane, slot))
   const list: GeneratorStage[] = []
-  if (used || (main && !replaced)) list.push({ id: 'px', after: 0, bypass: replaced })
+  if (used || (main && !replaced)) list.push({ id: 'px', after: 0, rank: 0, bypass: replaced })
   if (active) list.push({ id: active, after: 0, layer: !!layer || replaced })
   return list
 }
