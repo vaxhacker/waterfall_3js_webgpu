@@ -1,0 +1,26 @@
+# Audio WebAssembly release checks
+
+Run these from the repository root. The first checks the inline modules with Node alone. The second also reassembles the text sources with WABT 1.0.39 and compares the result with the player. Put wat2wasm on PATH or set WAT2WASM to its executable. Neither command updates the sources.
+
+```sh
+node tools/release/wasm.mjs
+node tools/release/wasm.mjs --check-source
+node --test --test-concurrency=1 tests/audio-wasm.test.mjs tests/field-studio.test.mjs tests/sdk-music-warp-simd.test.mjs
+```
+
+The inventory checks import and export names, function arity and fixed scratch pages. The audio tests cover numerical behavior and fallback. Confirm real-time behavior separately in the hosted and offline apps. No compiler or network fetch belongs in the player.
+
+| Source | Entry point and consumers | Memory and fallback |
+| --- | --- | --- |
+| tools/audio-wasm/kernels.wat | src/audio/fourier.ts. Spectral effects call fft, long rooms call mac, Opal calls advance. | The host imports fixed memory. Share FFT scratch only across synchronous transforms in the same scope. Keep room history and each voice's phase separate. Use the JavaScript implementation when SIMD, compilation or module transfer fails. |
+| tools/mic-wasm/kernel.wat | src/audio/field/block.ts. Studio microphones call run for a full 128-frame block. | One private 64 KiB page per instance. JavaScript and the kernel see the same filter state. Head shadow, removal fades and other block lengths take the JavaScript path. |
+| tools/warp-wasm/kernel.wat | examples/mixer/waterfallmusic/devices/warp-simd.ts. One Wave and Drumwelt call score through the same Warp reader. | One private 64 KiB page. Consume results synchronously before reusing the scratch. The scalar reader handles unsupported searches, odd tails and the first notes while compilation is pending. |
+
+The shared memory in render-pauses.ts carries offline scheduling data. It has no executable DSP module.
+
+## Changing a kernel
+
+1. Name the host, reference implementation and owner of the source. Extend the inventory for any new module. Keep a single generator per binary. Document units, buffer regions, lane order, numerical precision, tails and state lifetime in the readable source.
+2. Run that module's generate.mjs once to refresh its embedded bytes, then run both checks above. Commit the source, generator changes, host bytes and tests together. Compare live edits, resets, silence, interrupted renders and state isolation against the reference.
+3. Report cold setup, steady processing and worst block time separately. Test the first switch during playback and export with and without acceleration. A faster mean can hide a missed audio deadline. Record sample rate, block size, hardware, browser, graph and concurrent UI load.
+4. Compare the same busy project with both mixers, LFO Studio and the SPECTRASCOPE background open. Record UI frame delays separately from audio deadline misses and machine memory pressure. Keep loading, validation and unbounded allocation out of the sample loop.
