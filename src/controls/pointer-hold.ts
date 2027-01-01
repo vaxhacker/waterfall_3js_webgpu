@@ -56,11 +56,18 @@ export function dragPoint(
 /** Whichever comes first. A lost capture also follows the other two. */
 const endings = ['pointerup', 'pointercancel', 'lostpointercapture'] as const
 
+/** Before any control gets the event. */
+const early = { capture: true }
+
+/** What ends the stroke that each control follows. */
+const strokes = new WeakMap<Element, (last: PointerEvent, done: boolean) => void>()
+
 /** Holds the pointer of a press and passes on its moves until it lets go, for a stroke that
  * keeps something from its start. False if the press was not for it.
  *
- * `end` hears exactly once how it went. `done` is false if the browser took the pointer away,
- * which a control that only previews its stroke takes as a cancel. */
+ * `end` hears exactly once how it went. `done` is false if the stroke was cut short, which a
+ * control that only previews it takes as a cancel. A mouse and a finger can both press the same
+ * control. What the first stroke remembers would then undo the second, so the second ends it. */
 export function followPointer(
   event: PointerEvent,
   move: (event: PointerEvent) => void,
@@ -68,20 +75,38 @@ export function followPointer(
 ): boolean {
   if (!holdPointer(event)) return false
   const control = event.currentTarget as HTMLElement
-  // A control that has left the page can't hear that it lost the pointer. The document does.
-  const page = control.ownerDocument
+  strokes.get(control)?.(event, false)
+  const { pointerId } = event
   const drag = (next: PointerEvent) => {
-    if (next.pointerId === event.pointerId) move(next)
+    if (next.pointerId !== pointerId) return
+    if (control.hasPointerCapture(pointerId)) move(next)
+    else finish(next, false)
   }
   const stop = (last: PointerEvent) => {
-    if (last.pointerId !== event.pointerId) return
-    control.removeEventListener('pointermove', drag)
-    for (const type of endings) control.removeEventListener(type, stop)
-    page.removeEventListener('lostpointercapture', stop)
-    end?.(last, last.type === 'pointerup')
+    if (last.pointerId === pointerId) finish(last, last.type === 'pointerup')
   }
+  // A control that has left the page hears nothing more. The document gets the lost capture or
+  // the release. If it gets neither, the next press of the same pointer tells that this one is over.
+  const page = control.ownerDocument
+  const stray = (last: PointerEvent) => {
+    if (last.pointerId === pointerId) finish(last, false)
+  }
+  const finish = (last: PointerEvent, done: boolean) => {
+    strokes.delete(control)
+    control.removeEventListener('pointermove', drag)
+    page.removeEventListener('pointerdown', stray, early)
+    for (const type of endings) {
+      control.removeEventListener(type, stop)
+      page.removeEventListener(type, stray)
+    }
+    end?.(last, done)
+  }
+  strokes.set(control, finish)
   control.addEventListener('pointermove', drag)
-  for (const type of endings) control.addEventListener(type, stop)
-  page.addEventListener('lostpointercapture', stop)
+  page.addEventListener('pointerdown', stray, early)
+  for (const type of endings) {
+    control.addEventListener(type, stop)
+    page.addEventListener(type, stray)
+  }
   return true
 }

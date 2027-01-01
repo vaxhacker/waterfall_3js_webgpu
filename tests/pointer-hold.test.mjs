@@ -110,19 +110,45 @@ test('a stroke hears its own pointer and ends once', () => {
 })
 
 test('a control that leaves the page during a stroke ends it once, as cancelled', () => {
+  // The document hears of it in one of these ways. The last one is the next press, if the browser
+  // dropped a capture that had not begun.
+  for (const type of ['lostpointercapture', 'pointerup', 'pointercancel', 'pointerdown']) {
+    const pad = new Control(), seen = []
+    const start = name => followPointer(pad.send('pointerdown'), e => seen.push(name + e.clientX), (_, done) => seen.push(name + done))
+    const page = pointerId => pad.ownerDocument.dispatchEvent(Object.assign(new Event(type), { pointerId }))
+    start('first ')
+    page(2)
+    pad.send('pointermove', { clientX: 70 })
+    page(1)
+    page(1)
+    pad.send('pointermove', { clientX: 80 })
+    start('second ')
+    pad.send('pointermove', { clientX: 90 })
+    pad.send('pointerup')
+    page(1)
+    assert.deepEqual(seen, ['first 70', 'first false', 'second 90', 'second true'], type)
+  }
+})
+
+test('a pointer that passes over a control without its capture ends the old stroke', () => {
   const pad = new Control(), seen = []
-  const start = name => followPointer(pad.send('pointerdown'), e => seen.push(name + e.clientX), (_, done) => seen.push(name + done))
-  // Only the document hears then that the capture is gone.
-  const lost = pointerId => pad.ownerDocument.dispatchEvent(Object.assign(new Event('lostpointercapture'), { pointerId }))
-  start('first ')
-  lost(2)
+  followPointer(pad.send('pointerdown'), e => seen.push(e.clientX), (_, done) => seen.push(done))
+  pad.captured.clear()
+  for (const clientX of [70, 80]) pad.send('pointermove', { clientX })
+  assert.deepEqual(seen, [false])
+})
+
+test('a finger takes over the stroke of a mouse, and two controls keep one each', () => {
+  const pad = new Control(), other = new Control(), seen = [], finger = { pointerId: 7 }
+  const start = (control, name, values) => followPointer(control.send('pointerdown', values), e => seen.push(name + e.clientX), (_, done) => seen.push(name + done))
+  start(other, 'other ', finger)
+  start(pad, 'mouse ')
+  start(pad, 'finger ', finger)
   pad.send('pointermove', { clientX: 70 })
-  lost(1)
-  lost(1)
-  pad.send('pointermove', { clientX: 80 })
-  start('second ')
-  pad.send('pointermove', { clientX: 90 })
+  pad.send('pointermove', { ...finger, clientX: 80 })
+  other.send('pointermove', { ...finger, clientX: 90 })
   pad.send('pointerup')
-  lost(1)
-  assert.deepEqual(seen, ['first 70', 'first false', 'second 90', 'second true'])
+  pad.send('pointerup', finger)
+  other.send('pointerup', finger)
+  assert.deepEqual(seen, ['mouse false', 'finger 80', 'other 90', 'finger true', 'other true'])
 })
