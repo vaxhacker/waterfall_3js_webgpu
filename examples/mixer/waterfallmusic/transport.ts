@@ -1906,11 +1906,16 @@ async function render(
     }
     let gates: MidiGates | undefined
     let rack: ReturnType<typeof startRack> | undefined
+    // A song that nothing moves has one frame for the whole export.
+    let last: ReturnType<typeof song.frame> | undefined
+    let heard = first
     const update = () => {
       const now = ctx.currentTime
       const at = songPosition(start + now, sequence.seconds)
-      const frame = song.frame(at, true, true)
-      mix.updateScene(alone ? { ...frame, ...alone.closed } : frame, at, undefined, undefined, false, -start)
+      const frame = song.playbackFrame(at, true)
+      if (frame !== last) heard = alone ? { ...frame, ...alone.closed } : frame
+      last = frame
+      mix.updateScene(heard, at, undefined, undefined, false, -start)
       gates?.schedule()
       mix.schedule(now)
       rack?.pump(now)
