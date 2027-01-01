@@ -1181,6 +1181,34 @@ test('a round dial goes on from where it is when Shift goes down or up in a drag
   assert.equal(root.querySelector('.rotor input[aria-label="Pan spread"]'), dial)
 })
 
+test('a dial of an instrument stays under the hand while the one before it comes and goes', t => {
+  const { api, window, roots: [root] } = fixture(t)
+  // An Interval of 0 leaves nothing for Rate to move. A Crossfade of 250 ms or more leaves
+  // Grain size no room, because a grain is at least two fades long and at most 500 ms.
+  for (const [id, key, neighbour, turn] of [
+    ['foreverfalls', 'toneInterval', 'rate', [4, 0, 6]],
+    ['wildrice', 'fade', 'size', [240, 300, 200]],
+  ]) {
+    let rack = { [id]: api.fresh(id) }
+    const draw = () => api.render(api.devicePanel(rack, id, next => { rack = next; draw() }, { readRack: () => rack }), root)
+    draw()
+    const find = name => root.querySelector(`[data-key="${name}"] input`)
+    const dial = find(key)
+    const wanted = { ...rack[id].patch }
+    const shown = turn.map(value => {
+      dial.value = String(value)
+      dial.dispatchEvent(new window.Event('input', { bubbles: true }))
+      wanted[key] = value
+      // No other control of the patch moves with it.
+      assert.deepEqual({ ...rack[id].patch }, wanted, `${id} ${key} at ${value}`)
+      assert.equal(find(key), dial, `${id} ${key} at ${value}`)
+      return !!find(neighbour)
+    })
+    assert.deepEqual(shown, [true, false, true], `${id} ${neighbour}`)
+    api.render(api.nothing, root)
+  }
+})
+
 test('two panels cannot claim the same modulation target before repaint', t => {
   const { api, roots, window } = fixture(t)
   const ids = ['bendbank', 'cascade8']

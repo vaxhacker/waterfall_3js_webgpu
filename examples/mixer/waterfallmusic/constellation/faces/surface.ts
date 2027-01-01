@@ -121,16 +121,18 @@ export function instrumentSurface(s: SurfaceState) {
     outlets: s.outlets ?? null,
     performance: s.performance ?? null,
     dials(keys, mode = 'slide') {
+      // A dial that is not in use leaves its place empty. Lit tells the dials apart by their
+      // place, and would otherwise hand the one under the pointer to its neighbour.
       const items = keys
         .trim()
         .split(/\s+/)
-        .flatMap(key => {
+        .map(key => {
           if (key === '$level' && level)
-            return [control(level.dial, level.value, level.change, wiring, true, mode)]
+            return control(level.dial, level.value, level.change, wiring, true, mode)
           const d = dials.get(key)
-          return d && !menus.has(key) ? [make(d, mode)] : []
+          return d && !menus.has(key) ? make(d, mode) : null
         })
-      return items.length ? html`<div class="cluster" data-style=${mode}>${items}</div>` : null
+      return items.some(Boolean) ? html`<div class="cluster" data-style=${mode}>${items}</div>` : null
     },
   })
   return html`<article data-instrument=${spec.id} aria-label=${spec.title} style=${deviceFinish(spec)}>${face}<div class="casting" aria-hidden="true">${waterfallMark}</div></article>`
