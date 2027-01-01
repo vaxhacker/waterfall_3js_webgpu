@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import './music-devices/riffle-track.mjs'
 import {
-  songHistory, undoOf, MusicDocuments, MusicProject, MusicTransport, addDevice, audioTrackLimit, busAudible, canBypass, canMoveTo,
+  songHistory, undoOf, MusicDocuments, MusicProject, MusicTransport, addable, addDevice, audioTrackLimit, busAudible, canBypass, canMoveTo,
   catalog, constellation, deviceBank, devicesOn, laneOf, mixerBuses, noteSources, players,
   stripTitle, trackDevices,
 } from './midi/workstation.mjs'
@@ -77,6 +77,9 @@ test('an effect that finds no strip of its own is refused and changes nothing', 
   fill(project, strips)
   project.routeAudio(project.addMidiTrack(), strips[0])
   const before = docs.save()
+  const choices = addable(1, project).map(entry => entry.key)
+  assert.ok(!choices.includes('strip:Reverb'))
+  assert.ok(choices.includes('chain:glassfin'), 'a new instrument can still share a strip')
   assert.throws(() => addDevice(project, 1, 'strip:Reverb'), /16\/16 audio tracks are in use/)
   assert.equal(docs.save(), before)
 })

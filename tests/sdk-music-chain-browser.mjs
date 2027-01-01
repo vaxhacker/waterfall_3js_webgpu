@@ -1032,6 +1032,47 @@ async function resizing() {
   await tab.context().close()
 }
 
+/** Moving the note source changes the signal, with the instrument fixed below it. */
+async function sourceDrag() {
+  const { tab, chain, add, row, shot } = await open(1440, 960)
+  await add('chain:jetsteps', 'chain:glassfin')
+  await chain.evaluate(async el => {
+    for (const device of el.renderRoot.querySelectorAll('rack-device'))
+      device.dispatchEvent(new CustomEvent('fold-device', { detail: true }))
+    await el.updateComplete
+  })
+  const order = () => chain.locator('rack-device').evaluateAll(rows => rows.map(d => d.dataset.device))
+  const input = () => tab.evaluate(() => window.waterfallMusic.sequence.score(1, 'jetsteps').notes.length)
+  const first = ['px', 'jetsteps', 'glassfin']
+  const second = ['jetsteps', 'px', 'glassfin']
+  const dragUp = async (id, target) => {
+    await row(id).evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await settle(tab)
+    const a = await row(id).locator('.grip').boundingBox()
+    const b = await row(target).boundingBox()
+    await tab.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
+    await tab.mouse.down()
+    await tab.mouse.move(b.x + b.width / 3, b.y + b.height / 4, { steps: 10 })
+    await tab.mouse.up()
+    await settle(tab)
+  }
+  await settle(tab)
+  assert.deepEqual(await order(), first)
+  assert.equal(await input(), 4)
+  assert.equal(await row('glassfin').locator('.grip').count(), 0)
+  await dragUp('jetsteps', 'px')
+  assert.deepEqual(await order(), second)
+  assert.equal(await input(), 0)
+  await shot('steps-before-px')
+  await dragUp('px', 'jetsteps')
+  assert.deepEqual(await order(), first)
+  assert.equal(await input(), 4)
+  await row('px').locator('.grip').press('End')
+  await settle(tab)
+  assert.deepEqual(await order(), second)
+  await tab.context().close()
+}
+
 /** Drag a folded device past a neighbour without leaving the stack. */
 async function dragAcross() {
   const { tab, chain, add } = await open(1440, 960)
@@ -1094,7 +1135,7 @@ async function reenableControls() {
 const only = process.env.CHECKS?.split(',')
 let failed = 0
 try {
-  for (const check of [reenableControls, emptyChain, addByHand, pictures, foldOnAdd, everyFace, pxControls, pxStroke, pxTouch, pxCycleWarning, pxLaneWindow, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, addedInView, roomForDevice, resizing, dragAcross, floatingRoom, smallScreens]) {
+  for (const check of [reenableControls, emptyChain, addByHand, pictures, foldOnAdd, everyFace, pxControls, pxStroke, pxTouch, pxCycleWarning, pxLaneWindow, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, addedInView, roomForDevice, resizing, sourceDrag, dragAcross, floatingRoom, smallScreens]) {
     if (only && !only.includes(check.name)) continue
     try {
       await check()

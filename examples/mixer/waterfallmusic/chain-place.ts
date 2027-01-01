@@ -9,6 +9,7 @@ import {
   addStripDevice,
   stripDevices,
   stripThere,
+  trackChoices,
   trackDevices,
   type CatalogEntry,
   type TrackDevice,
@@ -71,13 +72,31 @@ export function effectLocations(project: MusicProject, others?: ReadonlyMap<stri
   return places
 }
 
-/** A strip takes audio effects. Some Studio effects are available only on Main. */
-export function addable(place: ChainPlace): readonly CatalogEntry[] {
-  if (typeof place === 'number') return addableDevices('track')
-  const fits: readonly string[] = availableEffects(place)
-  return addableDevices('strip').filter(
-    ({ key }) => key === avenue.key || key.startsWith('constellation:') || fits.includes(key.split(':')[1]!),
+/** Without a project this is the catalog for the kind of place. In a
+ * picker, offer only entries the selected track or strip can take now. */
+export function addable(place: ChainPlace, project?: MusicProject): readonly CatalogEntry[] {
+  const fits: readonly string[] = typeof place === 'number' ? [] : availableEffects(place)
+  const entries =
+    typeof place === 'number'
+      ? addableDevices('track')
+      : addableDevices('strip').filter(
+          ({ key }) =>
+            key === avenue.key || key.startsWith('constellation:') || fits.includes(key.split(':')[1]!),
+        )
+  if (!project) return entries
+  if (!placeExists(project, place)) return []
+  const present = new Set(
+    devicesOn(project, place)
+      .filter(({ entry, bypassed }) => entry.key !== 'px' || !bypassed)
+      .map(device => device.entry.key),
   )
+  const allowed = typeof place === 'number' ? trackChoices(project, place) : undefined
+  return entries.filter(entry => {
+    const { key } = entry
+    // The EQ+ models are alternative circuits inside one effect.
+    const device = key.startsWith('strip:') ? key.split(':', 2).join(':') : key
+    return !present.has(device) && (!allowed || allowed(entry))
+  })
 }
 
 /** The devices in one place, in the order the signal passes them. What only

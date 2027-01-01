@@ -1223,6 +1223,25 @@ export function addStripDevice(project: MusicProject, bus: TrackId, key: string)
   return installEffect(project, bus, entry)
 }
 
+/** Check the same routing limits as addDevice once for a whole menu. A
+ * processor can be installed before a track has any notes or sound. */
+export function trackChoices(project: MusicProject, channel: number) {
+  const writerHere = lanes(project, channel).length > 0
+  // Below the limit a new strip is always possible. At capacity findOutput
+  // must reuse a strip, regardless of the circuit that was requested.
+  const output =
+    !project.destination(channel) && project.tracks.audio.length >= audioTrackLimit
+      ? findOutput(project, channel)
+      : undefined
+  return (entry: CatalogEntry) => {
+    if (entry === px || entry.key === generatorKey(idOf(entry))) return writerHere
+    if (!output || !stripEntry(entry)) return true
+    return (
+      !output.shared && (output.to === 'new' || !otherCircuit(project, output.to, idOf(entry).split(':')[1]))
+    )
+  }
+}
+
 /** Put a device on a track and return its uid. One that plays once per song
  * moves here from the track it was on. An instrument is heard right away. An
  * effect from the mixer goes on the audio strip that the track plays into. */

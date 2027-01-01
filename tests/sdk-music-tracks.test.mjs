@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import {
-  songHistory, undoOf, MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, addableDevices, appDirectory, availableEffects, catalog,
+  addable, songHistory, undoOf, MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, addableDevices, appDirectory, availableEffects, catalog,
   constellation, deviceBank, findDevices, fresh, generators, indexDevices, mixerBuses, stripDevices,
   studioApp, synonyms, trackDevices, vintageUnits,
 } from './midi/workstation.mjs'
@@ -29,6 +29,35 @@ const studio = [
   'choir', 'drone', 'brin', 'city', 'carrier', 'wf2080', 'panford', 'leakypipe', 'falls', 'noisemachine', 'fire',
   'birds', 'crickets', 'field', 'apollo', 'scripture', 'grains', 'metal', 'spirit',
 ]
+
+test('Add Device lists only available sources and effects for the current destination', t => {
+  const { project: p } = desk(t)
+  p.addMidiTrack()
+  p.addMidiTrack()
+  const offered = (place, key) => addable(place, p).some(d => d.key === key)
+  assert.equal(offered(1, 'px'), false)
+  assert.equal(offered(1, 'chain:jetsteps'), true)
+  addDevice(p, 1, 'chain:jetsteps')
+  assert.equal(offered(1, 'chain:jetsteps'), false)
+  assert.equal(offered(2, 'chain:jetsteps'), true)
+  on(p, 1, 'chain:jetsteps').remove()
+  assert.equal(offered(1, 'chain:jetsteps'), true)
+  p.sequence.setTrack(2, { channel: 1 })
+  assert.equal(offered(2, 'generator:millrace'), false)
+  assert.equal(offered(2, 'chain:pitch'), true)
+  p.sequence.setTrack(2, { channel: 2 })
+  assert.equal(offered(2, 'generator:millrace'), true)
+  addDevice(p, 1, 'chain:glassfin')
+  const bus = p.destination(1)
+  assert.ok(bus)
+  assert.ok(offered(bus, 'strip:EQ+'))
+  addStripDevice(p, bus, 'strip:EQ+')
+  for (const place of [bus, 1]) {
+    assert.ok(!addable(place, p).some(({ key }) => key.startsWith('strip:EQ+')))
+    assert.ok(offered(place, 'strip:Reverb'))
+  }
+  assert.ok(!addable(bus, p).some(({ kind }) => kind !== 'effect'))
+})
 
 test('the catalog describes every device of every bank once', () => {
   const rows = catalog()
