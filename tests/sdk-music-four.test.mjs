@@ -281,6 +281,13 @@ test('Stutter goes over to a new slice length without a click', () => {
   assert.ok(bend(turn(300, -9)) < 0.02)
 })
 
+test('the reverb goes over to a new decay and tone without a click', () => {
+  const wet = makeBank(false).map(strip => ({ ...strip, a: strip.a && 1 }))
+  const room = { strip: { index: 4, settings: { ...wet[4], decay: 0.25, tone: 0.9 } } }
+  const long = wet.map((strip, i) => (i === 4 ? { ...strip, decay: 0.93, tone: 0.2 } : strip))
+  assert.ok(bend({ 300: [room] }, { bank: long }) < 0.002)
+})
+
 test('a silent EQ stays silent, in whatever rhythm its knobs move', () => {
   // With the coefficients of a biquad on a straight line, both of these grow until they overflow.
   for (const rhythm of [

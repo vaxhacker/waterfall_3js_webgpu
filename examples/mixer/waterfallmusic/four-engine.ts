@@ -9,6 +9,7 @@ import {
   makeConfig,
   RATE,
 } from '@waterfallmusic/sdk/four-model'
+import { Glide } from '@waterfallmusic/sdk/four-socket'
 import { Mods, Strip } from '@waterfallmusic/sdk/four-strip'
 import { yieldToPage } from '@waterfallmusic/sdk/wave'
 import { createPeakLimiter, type PeakSettings } from '@waterfallsim/studio/audio/peak-limiter'
@@ -123,6 +124,9 @@ export class FourEngine {
     line: new Float32Array(Math.round((RATE * ms) / 1000)),
     filtered: 0,
   }))
+  /** What each reflection keeps of itself, and how bright it stays. A step here clicks on every trip. */
+  private readonly decay = new Glide()
+  private readonly tone = new Glide()
   private frame = 0
   private dryGain = 1
   private roomGain = 1
@@ -180,6 +184,11 @@ export class FourEngine {
 
   private configure(index: number, settings: FourStrip) {
     this.tr[index]!.set(settings, !this.frame)
+    if (index === 4) {
+      const go = this.frame ? 'move' : 'jump'
+      this.decay[go](settings.decay)
+      this.tone[go](settings.tone)
+    }
     if (index !== 5) return
     this.crush = {
       ...protection,
@@ -306,8 +315,9 @@ export class FourEngine {
   }
 
   private returns(reverb: Strip, parallel: Strip) {
-    const { tone, decay } = reverb.c!
     for (let n = 0; n < BLOCK; n++) {
+      const tone = this.tone.next()
+      const decay = this.decay.next()
       let l = 0,
         r = 0
       for (let d = 0; d < this.room.length; d++) {
