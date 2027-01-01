@@ -305,14 +305,23 @@ function turnDial(event: PointerEvent) {
   input.setPointerCapture(event.pointerId)
   const abort = new AbortController()
   const { signal } = abort
-  const start = input.valueAsNumber
+  // The reading before the input rounds it, and the pointer at the last move. Every move
+  // counts at its own rate, so Shift can go down or up in the middle of a drag.
+  let value = input.valueAsNumber
+  let { clientX: x, clientY: y } = event
   input.addEventListener(
     'pointermove',
     move => {
       if (move.pointerId !== event.pointerId) return
-      const motion = event.clientY - move.clientY + move.clientX - event.clientX
-      input.valueAsNumber =
-        start + (motion * (Number(input.max) - Number(input.min))) / (move.shiftKey ? 1300 : 130)
+      const min = Number(input.min)
+      const max = Number(input.max)
+      const motion = move.clientX - x - (move.clientY - y)
+      x = move.clientX
+      y = move.clientY
+      // In pixels for the whole range.
+      const travel = move.shiftKey ? 1300 : 130
+      value = Math.max(min, Math.min(max, value + (motion * (max - min)) / travel))
+      input.valueAsNumber = value
       input.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
     },
     { signal },
