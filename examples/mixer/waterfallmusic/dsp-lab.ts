@@ -1,3 +1,4 @@
+import { finishAudioRender } from '@waterfallsim/sdk/audio/render'
 import { LitElement, css, html, svg, nothing } from 'lit'
 import mixerStyles from './midi-mixer.css'
 import { effectOrder } from '@waterfallsim/studio/scene/effect-chains'
@@ -316,6 +317,7 @@ function snapshot(
         spaces?.check()
         checkInsertWorklets(rack)
         checkEffects()
+        await finishAudioRender(ctx, cancel)
         return { ...stereo(result), latencyFrames: Math.round(rack.seconds * rate) }
       } finally {
         rack.close()

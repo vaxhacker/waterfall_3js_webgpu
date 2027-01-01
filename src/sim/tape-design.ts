@@ -1,3 +1,4 @@
+import { cassetteDials, cassettePresets } from '@waterfallsim/studio/scene/cassette-design'
 import { serviceDials } from '@waterfallsim/studio/scene/tape-service-design'
 import { tapeSaturation, tapeBias, tapeStock } from '@waterfallsim/studio/scene/coating-design'
 import { machine } from '@waterfallsim/studio/scene/hardware'
@@ -121,6 +122,7 @@ const head = {
   ...serviceDials,
   Machine: machine('audioTapeMachine', 'Recorder', 'Select the record head, coating response and playback electronics. PCM-R500 replaces the analog path with a digital converter.'),
   Digital: [0, 'DAT clock', 0, 2, 1, '', 'Choose the digital recording rate for PCM-R500. The 32 kHz mode uses a companded word.'],
+  ...cassetteDials,
 } as const
 
 const insert = {
@@ -334,6 +336,7 @@ export const tapePresets = [
     name, description: 'Load the transport, recording curve and playback head together.',
     patch: { Machine: i + 1, Speed, Saturation, Bump, Stock, Wow, Flutter, TubePre: 0, TubePost: 0, Warble: 0, Wear: 0, Hiss: 0 },
   })),
+  ...cassettePresets,
 ] satisfies { name: string; description: string; patch: Partial<TapeHead> }[]
 
 export function tapePatch(id: TapeId, values: Partial<TapeHead>) {

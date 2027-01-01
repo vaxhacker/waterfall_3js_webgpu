@@ -16,6 +16,10 @@ const kernels = [
     functions: { fft: 5, mac: 3, advance: 3 }, ownedPages: 0 },
   { dir: 'dither-wasm', host: 'examples/mixer/dither.ts', literal: 'encoded', encoding: 'base64',
     functions: { channel: 14 }, ownedPages: 11 },
+  ...[4, 8].map(factor => ({
+    dir: 'cassette-wasm', host: 'src/audio/cassette-block.ts', literal: 'packet' + factor + 'Bytes',
+    encoding: 'base64', functions: { run: 5 }, ownedPages: 1,
+  })),
   { dir: 'mic-wasm', host: 'src/audio/field/block.ts', literal: 'encoded', encoding: 'base64',
     functions: { run: 1 }, ownedPages: 1 },
   { dir: 'peak-wasm', host: 'examples/mixer/waterfallmusic/four-engine.ts', literal: 'peakBytes',
@@ -32,7 +36,7 @@ const kernels = [
 const found = readdirSync(root + 'tools', { withFileTypes: true })
   .filter(entry => entry.isDirectory() && entry.name.endsWith('-wasm'))
   .map(entry => entry.name).sort()
-assert.deepEqual(found, kernels.map(k => k.dir).sort(), 'Update the audio kernel inventory')
+assert.deepEqual(found, [...new Set(kernels.map(k => k.dir))].sort(), 'Update the audio kernel inventory')
 
 for (const { dir, host, literal, encoding, functions, ownedPages } of kernels) {
   const importsMemory = ownedPages === 0
@@ -61,7 +65,11 @@ for (const { dir, host, literal, encoding, functions, ownedPages } of kernels) {
     assert.equal(typeof exports[name], 'function', dir + '/' + name)
     assert.equal(exports[name].length, count, dir + '/' + name + ' argument count')
   }
-  console.log(dir, bytes.length, 'bytes', names.join(', '))
-  if (source) execFileSync(process.execPath, ['tools/' + dir + '/generate.mjs', '--check'],
+  console.log(dir, literal, bytes.length, 'bytes', names.join(', '))
+}
+
+// A single generator can own multiple quality levels.
+if (source) for (const dir of found) {
+  execFileSync(process.execPath, ['tools/' + dir + '/generate.mjs', '--check'],
     { cwd: root, stdio: 'inherit' })
 }

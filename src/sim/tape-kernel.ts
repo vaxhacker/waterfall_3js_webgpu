@@ -1,5 +1,6 @@
+import { cassetteModel } from '@waterfallsim/studio/audio/cassette-model'
 import { workletBindings } from '@waterfallsim/studio/scene/worklet-bindings'
-import { createTapeDeck, shareDigitalFilters, tapeCore, tapeParts } from '@waterfallsim/studio/audio/tape-deck'
+import { createTapeDeck, shareCassetteModel, shareDigitalFilters, tapeCore, tapeParts } from '@waterfallsim/studio/audio/tape-deck'
 import { digitalTape } from '@waterfallsim/studio/audio/digital-tape'
 
 export { createTapeDeck, neutralTape, type TapeFrame, type TapeMeter } from '@waterfallsim/studio/audio/tape-deck'
@@ -19,6 +20,7 @@ export function tapeKernel(rate: number, insert: boolean, seed: number,
 // tone, block or track. Only trusted local functions enter this string.
 export function tapeDeckSource(loop = false) {
   const service = loop ? 'null' : workletBindings(tapeParts, {
+    cassetteModel: `(${shareCassetteModel.toString()})(${cassetteModel.toString()})`,
     digitalTape: `(${shareDigitalFilters.toString()})(${digitalTape.toString()})`,
   })
   return `((make, core, service) => (rate, options) => make(rate, options, core, service))(

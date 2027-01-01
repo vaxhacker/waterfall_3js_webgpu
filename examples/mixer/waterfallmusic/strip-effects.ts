@@ -75,7 +75,10 @@ export const effectInfo: Readonly<Record<RackEffect, readonly [title: string, he
     'Glue compressor',
     'Hold loud and quiet parts together. Choose a clean, opto, FET, VCA or valve circuit.',
   ],
-  Tape: ['Tape', 'Record the sound on tape and play it back, with saturation, wow, flutter and hiss.'],
+  Tape: [
+    'Tape',
+    'Record to reel or cassette. Choose the machine, tape, bias, noise reduction and transport wear.',
+  ],
   Reverb: ['Reverb', 'Put the sound in a hall, a canyon, a plate, a set of springs or a 1980s digital room.'],
   BLKH0LE: ['BLKH0LE', 'A vast reverb. Let its tail swell backwards, tune it to a note or hold it forever.'],
   MISTBANK: ['MISTBANK', 'Build a room from early and late echoes, each with its own size, tone and motion.'],

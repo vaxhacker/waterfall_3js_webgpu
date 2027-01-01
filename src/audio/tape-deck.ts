@@ -1,3 +1,5 @@
+import { cassetteKernel } from '@waterfallsim/studio/audio/cassette'
+import { cassetteModel } from '@waterfallsim/studio/audio/cassette-model'
 import { digitalTape } from '@waterfallsim/studio/audio/digital-tape'
 import { recorderProfiles } from '@waterfallsim/studio/audio/recorder'
 import { tapeRate } from '@waterfallsim/studio/audio/tape-rate'
@@ -30,7 +32,18 @@ export function shareDigitalFilters(make: typeof digitalTape) {
   }
 }
 
+// Build the fixed tables on the first cassette in this context. Each
+// strip keeps its own contact target even when two heads move together.
+export function shareCassetteModel(design: typeof cassetteModel) {
+  let shared: ReturnType<typeof design> | undefined
+  return () => {
+    shared ??= design()
+    return { ...shared, alignment: shared.newAligner() }
+  }
+}
+
 export const tapeParts = {
+  cassetteKernel, cassetteModel:shareCassetteModel(cassetteModel),
   resampler: tapeRate, compander: tapeCompander, head: tapeHead,
   electronics: tapeElectronics, flange: tapeFlange, digitalTape: shareDigitalFilters(digitalTape),
 } as const
@@ -55,6 +68,10 @@ export interface TapeOptions {
   differentialCrosstalk?: boolean
   /** Optional interleaved field/flux pairs for one block on the bench. */
   trace?: Float32Array
+  /** Precompiled cassette oversampling kernels for the two quality modes. */
+  cassetteModules?: { packet4: WebAssembly.Module; packet8: WebAssembly.Module }
+  /** Prepare shared tables and private print-through storage before the first block. */
+  prepareCassette?: boolean
 }
 
 export interface TapeMeter {
@@ -65,6 +82,7 @@ export interface TapeMeter {
   peakL: number
   peakR: number
   cents: number
+  winding?: number | undefined
   valves?: Float32Array | undefined
 }
 
@@ -80,7 +98,7 @@ export interface TapeMeter {
  */
 export function createTapeDeck(rate: number, options: TapeOptions = {},
   core = tapeCore, service: typeof tapeParts | null = tapeParts) {
-  const { mode = 'wet', seed = 10493, stripSeed = seed, trace, extraOversampling } = options
+  const { mode = 'wet', seed = 10493, stripSeed = seed, trace, extraOversampling, cassetteModules } = options
   const { valve, coating } = core
   const insert = mode === 'insert', inLoop = mode === 'loop'
   const parts = inLoop ? null : service
@@ -594,14 +612,14 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
   const panel = new Float32Array(8)
   const meter: TapeMeter = {
     inputL: 0, inputR: 0, outputL: 0, outputR: 0, peakL: 0, peakR: 0, cents: 0,
+    get winding() { return shell?.winding },
     get valves() {
-      if (first || machine === 6 || !(left.inputValve.active || left.outputValve.active)) return undefined
+      if (first || machine >= 6 || !(left.inputValve.active || left.outputValve.active)) return undefined
       left.inputValve.probe(right.inputValve.meter, panel)
       return left.outputValve.probe(right.outputValve.meter, panel, 4)
     },
   }
-  function process(s: TapeFrame, l: Float32Array, r: Float32Array, outL: Float32Array, outR: Float32Array) {
-    machine = parts ? Math.round(s.Machine ?? 0) : 0
+  function reel(s: TapeFrame,l:Float32Array,r:Float32Array,outL:Float32Array,outR:Float32Array) {
     profile = profiles[machine] ?? profiles[0]!
     const wanted = locked || multiple(s.Quality)
     // Never run two high-rate DSP paths during a quality change.
@@ -622,11 +640,6 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       changing = false
     }
     advance(s, l.length)
-    let { inputL, inputR, outputL, outputR, peakL, peakR } = meter
-    for (let i = 0; i < l.length; i++) {
-      inputL += vu * (l[i]! * l[i]! - inputL)
-      inputR += vu * (r[i]! * r[i]! - inputR)
-    }
     left.process(s, l, outL, starting)
     right.process(s, r, outR, starting)
     // Bleed belongs to the wet side only. Crossfeeding the worklet
@@ -669,6 +682,66 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       }
     } else bleedL = bleedR = 0
     pos = (pos + l.length) & mask
+  }
+
+  // Keep one pair of wrap rings for the lifetime of a deck that uses
+  // cassette. A replacement kernel tracks its own valid range from zero.
+  function prepareShell(service: typeof tapeParts) {
+    const model = service.cassetteModel()
+    model.curves()
+    const size = Math.ceil(rate * 6.61) + 2
+    const print: [Float32Array, Float32Array] = [new Float32Array(size), new Float32Array(size)]
+    return { model, print }
+  }
+  let prepared = parts && options.prepareCassette ? prepareShell(parts) : undefined
+  let shell: ReturnType<typeof cassetteKernel> | undefined
+  let standby: ReturnType<typeof cassetteKernel> | undefined
+  // Preparation is a hint. AudioParams still decide the activation frame.
+  // The standby borrows the rings, but cannot write them until it takes over.
+  function primeCassette(mastering: boolean) {
+    if (!parts || shell?.mastering === mastering || standby?.mastering === mastering) return
+    prepared ??= prepareShell(parts)
+    const { model, print } = prepared
+    standby = parts.cassetteKernel(rate, model, insert, stripSeed, mastering, trace, cassetteModules, print)
+  }
+  let lastL=0,lastR=0,fromL=0,fromR=0,cross=0
+  function process(s:TapeFrame,l:Float32Array,r:Float32Array,outL:Float32Array,outR:Float32Array) {
+    machine=parts?Math.round(s.Machine??0):0
+    let { inputL, inputR, outputL, outputR, peakL, peakR } = meter
+    for (let i = 0; i < l.length; i++) {
+      inputL += vu * (l[i]! * l[i]! - inputL)
+      inputR += vu * (r[i]! * r[i]! - inputR)
+    }
+    // The echo recorder never creates a cassette. Switching formats clears
+    // the old history so a previous recording cannot bleed into the next.
+    if(parts && machine>=7 && machine<=12){
+      const mastering=s.ShellRate>=.5
+      if(!shell || shell.mastering!==mastering) {
+        if(shell || !first)cross=1
+        // Direct renders and an edit that beats its message use the same factory.
+        primeCassette(mastering)
+        shell = standby!
+        standby = undefined
+      }
+      shell.process(s,l,r,outL,outR)
+    }else{
+      if(shell) {
+        shell=undefined
+        left.clear()
+        right.clear()
+        first=true
+        level.fade=sideDepth=sideState=bleedL=bleedR=0
+        cross=1
+      }
+      reel(s,l,r,outL,outR)
+    }
+    if(cross===1){fromL=lastL;fromR=lastR}
+    for(let i=0;cross>0 && i<l.length;i++){
+      outL[i]!+=cross*(fromL-outL[i]!)
+      outR[i]!+=cross*(fromR-outR[i]!)
+      cross=Math.max(0,cross-recorderStep)
+    }
+    if(l.length){lastL=outL[l.length-1]!;lastR=outR[l.length-1]!}
     for (let i = 0; i < l.length; i++) {
       const u = insert ? l[i]! + outL[i]! : outL[i]!, v = insert ? r[i]! + outR[i]! : outR[i]!
       outputL += vu * (u * u - outputL)
@@ -683,7 +756,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
     meter.peakL = peakL
     meter.peakR = peakR
     // The read position is n − delay[n], so the playback rate is 1 − lag.
-    meter.cents = machine === 6 ? 0 : 1200 * Math.log2(1 - motor.lag)
+    meter.cents = machine === 6 ? 0 : 1200 * Math.log2(Math.max(.01,1 - (shell?.lag ?? motor.lag)))
   }
   // Only the stationary heads in a tape delay can park during playback.
   // They have no independent drift, dropouts, wear, hiss or trim automation.
@@ -695,5 +768,5 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
     right.clear()
     meter.inputL = meter.inputR = meter.outputL = meter.outputR = meter.peakL = meter.peakR = 0
   }
-  return { process, meter, park, get faults() { return left.faults() + right.faults() } }
+  return { process, meter, park, primeCassette, get faults() { return left.faults() + right.faults() } }
 }

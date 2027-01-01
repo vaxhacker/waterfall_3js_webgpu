@@ -29,10 +29,15 @@
 - Press K in WaterfallMusic and choose Play notes. Use the face buttons and D-pad for notes, triggers for chords and shoulder buttons for octaves. Choose Bass and chords on a second controller to play together.
 - In DualSense settings, connect the controller and choose Center gyro. Tilt to bend a held note and twist for vibrato, or choose Tone to change its brightness. Buttons work with motion off.
 - Plug a DualSense into USB and press a button. In Audio Mixer, choose Link speaker and select its audio output. Send Pad notes or the Main mix to it and use its own fader and mute. This needs a browser that offers the USB output.
+- In WaterfallMusic, open Tape and switch from Reel to Cassette. Pick one of six decks and seven tape formulations. The picture follows the tape you choose.
+- Try Side A for a fresh recording, Fast four for a double-speed bounce or Left in the sun for a worn copy. Adjust the heads, motor, hiss and dropouts, then open Calibrate to measure the result.
 - Open Waterfall Four from the pink cassette. Use Tape To on Audio Mixer strips to send several parts to one track, or leave every tap off to record Main in stereo. Choose Mute song to hear the tape alone.
 - Drag one waveform to shift that track, or use Master Scrub to move all four. Mixer Sync follows the song. Press Stop once to park the tape and again to rewind.
 - Choose Select and mark part of one waveform. Punch replaces that section with the same part of the song. Overdub adds a layer. Undo restores the previous audio.
 - Each cassette holds up to two minutes and lasts for this session. Choose Export WAV in Four to keep the stereo mix. Auto dither applies to 16-bit and 24-bit WAVs. Choose 32-bit float for further editing.
+- Tape can use WebAssembly for 4× and 8× cassette recording. Waterfall Four can use it to check peaks between samples. Both keep playing in JavaScript if the browser blocks WebAssembly.
+- If Tape, Glue or a moving EQ stops during export, WaterfallMusic reports the failure before saving the file.
+- When you edit a playing WF-33 part with a fixed sound and no inserts, WaterfallMusic can prepare the new notes in the background. The current part plays until the replacement is ready.
 - Opal Falls Arcade keeps playing after an invalid input sample and uses less processing time between notes without cutting off echoes.
 - One Wave moves its playhead without rebuilding the controls. Drumwelt refills the pad preview after a delayed audio callback.
 - WaterfallMusic uses less processing time for long reverb tails, spectral EQ, Ice Sieve, Prismist, Opal Falls Arcade, Frosthold and Fog Parlor on browsers with WebAssembly SIMD.

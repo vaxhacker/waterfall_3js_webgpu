@@ -477,7 +477,7 @@ const help: Record<string, string> = {
   'strip:Avenue': 'Tape EQ, four tone bands, a limiter and filters for a whole mix.',
   'strip:FUMAR0LE': 'Two filters, in a row or side by side, moved by hits and by a sweep in time.',
   'strip:Comb': 'Rings a sound at one pitch or as a metallic chord.',
-  'strip:Tape': 'A tape machine with saturation, wow, flutter and hiss.',
+  'strip:Tape': 'Reel machines and compact cassettes with bias, noise reduction, wow, flutter and wear.',
   'strip:AUDIOWARMER': 'Presses and warms a sound in a tape, valve, transformer or mixing desk stage.',
   'strip:Drive': 'Warm saturation with a low pass filter behind it.',
   'strip:Wavefolder': 'Folds a wave back on itself, more or less for louder notes.',
@@ -686,7 +686,8 @@ const words: Record<string, string> = {
   'strip:FUMAR0LE': 'sweep resonance',
   'strip:Comb': 'metallic resonator',
   'constellation:shoal': 'spectral',
-  'strip:Tape': 'tape saturation flutter flanger cassette',
+  'strip:Tape':
+    'tape saturation flutter flanger cassette deck ferric chrome cobalt metal azimuth bias wow hiss reel lo-fi',
   'strip:AUDIOWARMER': 'saturation compressor preamp console',
   'strip:Drive': 'saturation',
   'strip:Wavefolder': 'wavefolder',

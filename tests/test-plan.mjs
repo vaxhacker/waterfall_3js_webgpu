@@ -53,8 +53,8 @@ const apart = [
   // Its tests replace parts of the page with their own, each for one device.
   'sdk-music-devices.test.mjs',
   // These play a desk into memory and put its audio classes in the global scope.
-  'sdk-music-loop.test.mjs', 'sdk-music-running-edit.test.mjs', 'sdk-music-song-time.test.mjs',
-  'sdk-music-held-sound.test.mjs', 'sdk-music-export.test.mjs', 'sdk-music-rendering.test.mjs',
+  'sdk-music-loop.test.mjs', 'sdk-music-running-edit.test.mjs', 'sdk-music-edit-worker.test.mjs', 'sdk-music-song-time.test.mjs',
+  'sdk-music-held-sound.test.mjs', 'sdk-music-export.test.mjs', 'sdk-music-render-completion.test.mjs', 'sdk-music-rendering.test.mjs',
   // These still hold 0.9 to 2.5 GB when they are done, windows and songs that Node keeps until
   // the process ends. Two of them in one process passed the 4 GB that it may use on GitHub.
   'sdk-music-transport-bar.test.mjs', 'sdk-music-tracks.test.mjs', 'sdk-music-device-facts.test.mjs',

@@ -136,6 +136,7 @@ const entry = new Set<Port>([
   'terrainSeed', 'citySeed', 'tubeSeed', 'pondSeed', 'patternSeed', 'orbSeed', 'moteSeed', 'toastSeed',
   'pineSeed', 'palmSeed', 'redwoodSeed', 'glitchSeed', 'rackSeed', 'audioNatureSeed', 'audioCricketSeed', 'audioTekherSeed',
   'audioSankyokuSeed', 'audioBrinSeed', 'audioSynthSeed', 'audioBreakSeed',
+  'audioTapeShellSeed', 'audioTapeAShellSeed', 'audioTapeBShellSeed',
 ])
 
 export function numberEditor(key: Parameter) {

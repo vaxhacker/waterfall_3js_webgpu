@@ -1,4 +1,4 @@
-import { eqRenderEnd, watchEQProcessor } from '@waterfallsim/sdk/audio/eq/moving-path'
+import { renderEnd as eqRenderEnd, listenWorklet } from '@waterfallsim/sdk/audio/render'
 import {
   doubleRateOutput, doubleRateSection, isLinearPhase, masterCorrection, masterKernel, naturalEngine,
   sectionCoefficients, type MasterSection,
@@ -104,7 +104,7 @@ export function masteringLane(
     const direct = taps ? convolve(even, taps.even) : processor && live ? connect(processor, ctx.createGain()) : even
     const crossed = taps && odd ? convolve(odd, taps.odd, processor ? 1 : 0) : undefined
     if (processor) {
-      stop = watchEQProcessor(ctx, processor, () => {
+      stop = listenWorklet(ctx, processor, 'An EQ', () => {}, () => {
         if (!live) return
         // A processorerror leaves every output silent. Replace only this
         // fixed cascade, preserving the upstream Mid/Side or L/R encoding.
@@ -124,12 +124,6 @@ export function masteringLane(
         stop?.()
       })
       connect(source, processor)
-      if (renderEnd) {
-        // A disconnected Master during stem export still owes a report.
-        const sink = ctx.createGain()
-        sink.gain.value = 0
-        connect(processor, sink).connect(ctx.destination)
-      }
     }
     return crossed ? combine(direct, crossed) : direct
   }

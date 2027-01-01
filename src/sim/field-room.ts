@@ -1,3 +1,4 @@
+import { kernelNode } from '@waterfallsim/sdk/audio/kernel'
 import { watchMeter } from '@waterfallsim/studio/scene/worklet-meter'
 import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { afterFade } from '@waterfallsim/sdk/audio/nodes'
@@ -95,19 +96,11 @@ export function createFieldRoom(nodes: VoiceNodes, target: GainNode) {
     ready = Promise.all([load(ctx), prepareStudioBlock()]).then(([, module]) => {
       if (closed || !on || ctx.state === 'closed') return
       const frame = fieldFrame(settings, space)
-      const create = (block?: WebAssembly.Module) => new AudioWorkletNode(ctx, fieldRoomProcessor, {
+      const node = kernelNode(ctx, fieldRoomProcessor, {
         numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2],
         channelCountMode: 'max', channelInterpretation: 'discrete',
-        processorOptions: { ...frame, live: !('startRendering' in ctx), block },
-      })
-      let node: AudioWorkletNode
-      try {
-        node = create(module)
-      } catch (error) {
-        // Some hosts can compile a module but cannot clone it into a worklet.
-        if (!module) throw error
-        node = create()
-      }
+        processorOptions: { ...frame, live: !('startRendering' in ctx) },
+      }, module ? { block: module } : undefined)
       node.onprocessorerror = unavailable
       node.port.onmessage = ({ data }: MessageEvent<Float32Array>) => {
         levels.set(data)

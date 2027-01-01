@@ -92,7 +92,7 @@ test('minified tape worklet swaps between DAT formats without passing a noisy an
 
 for (const lockControls of [false, true]) {
   const profile = lockControls ? 'identical controls' : 'individual presets'
-  test(`TheSquirts measures six responses in each bank with ${profile}`, async () => {
+  test(`TheSquirts measures distinct responses in every bank with ${profile}`, async () => {
     const bench = await prepare({ lockControls }), signatures = new Map()
     for (const trial of plan(bench.banks, 'quick', 1973)) {
       if (trial.chain.length !== 1) continue
@@ -105,7 +105,11 @@ for (const lockControls of [false, true]) {
       signatures.get(family).add(row.slice(0, 4).join())
     }
     assert.equal(signatures.size, 7)
-    for (const [family, set] of signatures) assert.equal(set.size, 6, family)
+    for (const [family, set] of signatures) {
+      const expected = family === 'tape' ? 12 : 6
+      assert.equal(bench.banks[family].length, expected)
+      assert.equal(set.size, expected, family)
+    }
   })
 }
 
@@ -123,7 +127,7 @@ test('TheSquirts compares both device orders with matching signals', async () =>
     if (chain.some(([name]) => name === 'echo')) assert.ok(signal.seconds > .5)
   }
   for (const pair of pairs.values()) assert.equal(pair.size, 7)
-  assert.equal(pairs.size, 42 ** 2)
+  assert.equal(pairs.size, 48 ** 2)
 })
 
 // Steady-state sweeps won't visit the sample at which processor memory is

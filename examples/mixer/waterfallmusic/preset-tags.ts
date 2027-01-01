@@ -560,7 +560,14 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Valve reel, 911 · 15, 38 · Eight track: dirty warm; Headroom: clean warm;
     Skewed cassette: dark dirty noise; Reel crossing: slow strange; A800 · Weight: deep punch warm;
     A80 · Round: soft warm; ATR-102 · Print: clean glue; 424 · Cassette: dirty warm wobble;
-    PCM-R500 · DAT: bright clean`,
+    PCM-R500 · DAT: bright clean;
+    Cassette · Side A: warm glue; Cassette · Chrome air: clean soft; Cassette · Metal master: clean wide;
+    Cassette · Cobalt drums: drums punch; Cassette · Studio second gen: warm clean; Cassette · Fast four: clean punch;
+    Cassette · Garage bounce: dirty glue; Cassette · Ferric velvet: dark warm; Cassette · Bright copy: bright noise;
+    Cassette · Wrong button: dark soft; Cassette · Late drive: slow wobble; Cassette · Home movies: noise wobble;
+    Cassette · Pocket diary: thin dark; Cassette · Double dub: dirty noise; Cassette · Left in the sun: wild wobble;
+    Cassette · Loose belt: fast wobble; Cassette · Edge damage: strange random; Cassette · Ghost print: echo soft;
+    Cassette · After the flood: dirty wild noise`,
   'strip:Converter': `
     Default, Glass cartridge: bright crush; Studio 24: clean crush; Velvet 11: dark soft;
     Porcelain: clean dark; Eight-bit tails: crush dirty; Broken pocket: crush dirty noise wild;

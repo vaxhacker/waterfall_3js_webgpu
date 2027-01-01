@@ -29,9 +29,9 @@ const { api: studio } = await bundle({
 
 test('the EQ entry imports only public nodes, the processor and pure plot geometry', () => {
   assert.deepEqual(inputs.sort(), [
-    entry, 'src/audio/decibels.ts', 'src/audio/dynamic-eq.ts', 'src/audio/envelope.ts', 'src/audio/fourier.ts',
+    entry, 'src/audio/decibels.ts', 'src/audio/dynamic-eq.ts', 'src/audio/envelope.ts', 'src/audio/fourier.ts', 'src/audio/kernel.ts',
     'src/audio/mastering-worklet.ts', 'src/audio/mastering.ts', 'src/audio/section-fit.ts', 'src/audio/spectral-eq.ts', 'src/audio/spectrum.ts',
-    'src/audio/stereo-stats.ts', 'src/sim/audio-module.ts', 'src/sim/audio-nodes.ts',
+    'src/audio/stereo-stats.ts', 'src/sim/audio-module.ts', 'src/sim/audio-nodes.ts', 'src/sim/audio-render.ts',
     'src/sim/eq-graph.ts', 'src/sim/eq-plot.ts', 'src/sim/eq-presets.ts',
     'src/sim/equalizer.ts', 'src/sim/mastering-path.ts', 'src/sim/moving-path.ts',
   ])
