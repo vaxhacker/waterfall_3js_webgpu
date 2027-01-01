@@ -734,6 +734,16 @@ export class StepSequence extends EventTarget {
     )
       this.generatorHolds.delete(track)
     const take = this.routes[i]!.take
+    const steps = (state: GeneratorState) => this.sourceStages(track, state).some(s => s.id === 'px')
+    // Notes that were drawn before PX came are not its steps. They keep
+    // their place in the chain, ahead of the devices that PX comes after.
+    if (take && steps(next) && !steps(before)) {
+      const drawn = this.printedSources(track)
+      const first = this.sourceStages(track, before)
+        .sort(sourceOrder)
+        .find(s => drawn.includes(s.id))
+      for (const hit of take.notes) hit.source ??= first?.id ?? rollInput
+    }
     // A single implicit generator already printed into the roll. Turning
     // it into a movable row must not add a second copy of the part.
     if (take && (take.captured || (before.active && next.stages))) {
@@ -1300,6 +1310,8 @@ export class StepSequence extends EventTarget {
               (!source.patches[s.id]?.stepSource || this.emptyPulse(track, s.id)),
           )
           .map(s => s.id)
+    // A note drawn among those that enter at the front of the chain joins them.
+    const front = take?.active && !!take.notes.length && take.notes.every(hit => hit.source === rollInput)
     this.connect(
       this.routes.with(
         i,
@@ -1308,7 +1320,7 @@ export class StepSequence extends EventTarget {
               ...route,
               take: {
                 length: written.length,
-                notes: written.notes.map(hit => ({ ...hit })),
+                notes: written.notes.map(hit => ({ ...(front && { source: rollInput }), ...hit })),
                 active: true,
                 ...(captured?.length && { captured }),
               },

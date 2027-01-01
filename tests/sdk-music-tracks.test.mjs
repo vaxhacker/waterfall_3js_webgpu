@@ -530,6 +530,31 @@ test('a power cycle, a new PX or a move never changes how a generator meets othe
       }
 })
 
+test('notes drawn before PX came keep their place ahead of Transpose', t => {
+  for (const from of ['drawn', 'monitored']) {
+    const { p, s } = chainDesk(t)
+    const line = () => s.score(1).notes.map(h => h.note)
+    if (from === 'drawn') s.setNotes(1, { length: 16, notes: [strike(0, 2)] })
+    else {
+      // The first edit in the piano roll copies what the track hears.
+      s.setStep(2, 1, { note: 36, velocity: 90 })
+      s.setRouting(1, { feed: { source: 2, stage: 'channel' } })
+      s.setNotes(1, s.written(1))
+    }
+    addDevice(p, 1, 'chain:pitch')
+    on(p, 1, 'chain:pitch').settings.write({ semitones: 7 })
+    assert.deepEqual(line(), [43], from)
+    addDevice(p, 1, 'px')
+    assert.deepEqual(line(), [43], from + ', with PX behind Transpose')
+    // A note drawn now sounds like its neighbours.
+    const { length, notes } = s.written(1)
+    s.setNotes(1, { length, notes: [...notes, strike(8)] })
+    assert.deepEqual(line(), [43, 43], from + ', with one more note')
+    on(p, 1, 'px').remove()
+    assert.deepEqual(line(), [43, 43], from + ', without PX')
+  }
+})
+
 test('ordered PX lands on the bar at 122 BPM after bypass and restore', t => {
   const { p, s, toggle } = chainDesk(t)
   s.clock(122, 16)
