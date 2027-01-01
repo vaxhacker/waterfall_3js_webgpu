@@ -1022,9 +1022,15 @@ test('Music Constellation lets go of its pattern when a slot starts to follow a 
     const run = (from, to, channel, grid) => {
       for (let step = from; step < to; step++) {
         advance(step / 10)
-        rack.update({ [id]: { ...fresh(id), on: true, patch, channel } }, step, 110, 150, grid)
+        update({ [id]: { ...fresh(id), on: true, patch, channel } }, step, grid)
         rack.pulse(step, step / 10 + .05, .1, 110)
       }
+    }
+    // A device fades out, and the next tick closes it.
+    const update = (state, step, grid) => {
+      rack.update(state, step, 110, 150, grid)
+      advance(ctx.currentTime + .02)
+      rack.update(state, step, 110, 150, grid)
     }
     const left = () => nodes.filter(n => n.started && !n.ended && reaches(n, buses.Synth))
     // Sources report no end in this graph, so the host closes a device at once. Only
@@ -1034,7 +1040,7 @@ test('Music Constellation lets go of its pattern when a slot starts to follow a 
     run(0, 8, 0, silence)
     const pattern = left()
     run(8, 9, 3, silence)
-    assert.deepEqual(stays(pattern, .8), [], id + ' still runs its pattern')
+    assert.deepEqual(stays(pattern, .8 + .02), [], id + ' still runs its pattern')
     // Its oscillators run until it is closed, after the key. The test below hears that.
     if (id === 'facets') {
       rack.stop()
@@ -1044,13 +1050,13 @@ test('Music Constellation lets go of its pattern when a slot starts to follow a 
     const held = left()
     assert.ok(held.length, id + ' plays the channel')
     run(16, 17, 0, notes)
-    assert.deepEqual(stays(held, 1.6), [], id + ' still holds a key')
+    assert.deepEqual(stays(held, 1.6 + .02), [], id + ' still holds a key')
     // Without its device, what a pattern or a key left behind has to end by itself.
     run(17, 20, 0, silence)
-    rack.update({}, 20, 110, 150)
+    update({}, 20)
     assert.ok(left().every(n => n.endTime < 9), id + ' drones on without its device')
     run(20, 32, 3, notes)
-    rack.update({}, 32, 110, 150)
+    update({}, 32)
     assert.ok(left().every(n => n.endTime < 13), id + ' holds a key without its device')
     rack.stop()
   }
@@ -1077,6 +1083,40 @@ test('Faucet Facets plays its key to the end of the release after it is switched
   advance(end + .01)
   rack.update({}, 0, 110, 120, notes)
   assert.ok(!sounds() && !rack.feeds(out))
+})
+
+// These play a drone or a pattern of their own, which the rack does not know of. It took
+// them for silent and cut them off between two samples.
+test('an instrument that plays by itself fades when it is switched off', () => {
+  for (const id of ['foreverfalls', 'glaciermill', 'glasslake', 'eightings', 'foldwater', 'facets', 'windover',
+    'cinderpool', 'sluicebox', 'looptavern', 'fogparlor']) {
+    const { ctx, nodes, advance } = graph(true)
+    const out = ctx.createGain()
+    const rack = createRack(ctx, Object.fromEntries(sources.map(name => [name, name === 'Synth' ? out : ctx.createGain()])))
+    const slot = { ...fresh(id), on: true }
+    const step = n => {
+      advance(n / 8)
+      rack.update({ [id]: slot }, n, 110, 120)
+      rack.pulse(n, n / 8 + .05, .125, 110)
+    }
+    for (let n = 0; n < 8; n++) step(n)
+    const [{ gain }, ...others] = nodes.filter(n => n.outputs.has(out))
+    assert.deepEqual([gain.at(.875), others.length], [slot.level / 100, 0], id)
+    advance(.9)
+    rack.update({}, 7.2, 110, 120)
+    // The test graph reads a glide as its target. It lasts 16 ms.
+    assert.equal(gain.events.at(-1).n, 0, id + ' goes to zero')
+    for (const time of [.904, .912]) {
+      advance(time)
+      rack.update({}, 7.3, 110, 120)
+      assert.ok(rack.feeds(out), id + ' is cut off after ' + (time - .9) + ' s')
+    }
+    advance(.917)
+    rack.update({}, 7.35, 110, 120)
+    assert.ok(!rack.feeds(out), id + ' stays connected')
+    assert.ok(!nodes.some(n => n.started && !n.ended && reaches(n, out)), id + ' goes on')
+    rack.stop()
+  }
 })
 
 test('Music Constellation renders a strike once, before its note or with it', () => {
