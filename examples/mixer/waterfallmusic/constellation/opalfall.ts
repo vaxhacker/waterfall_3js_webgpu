@@ -193,7 +193,9 @@ export function opalKernel(
   // In samples. The longest spacing is a quarter note at 30 BPM, the slowest song.
   const maxPeriod = Math.ceil(rate * 2)
   const loop = new Float32Array(maxPeriod)
-  const capacity = 9 * maxPeriod + 1
+  // Only taps 1, 3, 5 and 7 swing, by at most half a period. Tap 8
+  // and the longest feedback cycle both fit with one guard frame.
+  const capacity = 8 * maxPeriod + 1
   const source = new Float32Array(2 * size)
   const pulses = makeQueue<{ step: number; time: number; swing: number }>()
   const limit = (v: number) => Math.max(-1, Math.min(1, v))
@@ -602,8 +604,7 @@ export function opalKernel(
         v.right += (v.toRight - v.right) * fade
         a += echo * v.left
         b += echo * v.right
-        // At most eight periods plus half a period of swing fit inside
-        // the nine-period wheel. Both writes can wrap only once.
+        // Both writes can wrap only once.
         let at = head + v.delay
         if (at >= capacity) at -= capacity
         let voice: number
@@ -718,14 +719,14 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     queue.length = 0
   }
   const ready = Promise.all([install(ctx), prepareFourier()]).then(() => {
-      if (closed) return
-      // Apply queued settings and cues in order before the first audio block.
-      const live = fourierNode(ctx, 'wf-opalfall', {
-        outputChannelCount: [2],
-        processorOptions: { initial: queue.splice(0) },
-      })
-      start(live, m => live.port.postMessage(m))
+    if (closed) return
+    // Apply queued settings and cues in order before the first audio block.
+    const live = fourierNode(ctx, 'wf-opalfall', {
+      outputChannelCount: [2],
+      processorOptions: { initial: queue.splice(0) },
     })
+    start(live, m => live.port.postMessage(m))
+  })
   return {
     input,
     ready,

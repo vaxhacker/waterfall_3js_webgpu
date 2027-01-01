@@ -359,6 +359,33 @@ test('Opal allocates only new delay lines together and keeps earlier echoes in p
     assert.equal(line[0], 0)
     line[0] = i + 1
     assert.equal(line.byteLength, lines[0].byteLength)
+    assert.equal(line.length, 16 * hz + 1)
   }
   assert.deepEqual(lines.map(x => x[0]), [1, 2, 3, 4, 5, 6, 7, 8])
+})
+
+test('Opal keeps the last swung tap and full-length feedback across two wheel wraps', () => {
+  const hz = 32000, attack = 512
+  const p = { ...defaults(opal.device), notes: 8, algorithm: 0, division: 6, width: 0,
+    feedback: 50, shift: 0, walk: 0, glide: 0, trigger: 0, latch: 0 }
+  for (let i = 0; i < 8; i++) {
+    p['chance' + i] = i >= 6 ? 100 : 0
+    p['pitch0_' + i] = 0
+  }
+  const k = opal.opalKernel(hz, fft.fourier, opal.opalBoard())
+  k.configure(p, 440, 30)
+  k.pulse(0, 0, .5, 0, .5)
+  const x = new Float32Array(128), a = x.slice(), b = x.slice(), hits = []
+  for (let frame = 0; frame <= attack + 32 * hz; frame += 128) {
+    x[0] = frame === attack ? .8 : 0
+    k.process(x, x, a, b, frame / hz)
+    for (let i = 0; i < a.length; i++) if (a[i] || b[i]) hits.push([frame + i, a[i], b[i]])
+  }
+  assert.deepEqual(hits.map(([t]) => (t - attack) / hz), [15, 16, 31, 32])
+  const first = hits[0][1]
+  assert.ok(first > .1)
+  for (const [i, [, left, right]] of hits.entries()) {
+    assert.equal(left, right)
+    assert.equal(left, i < 2 ? first : first / 2)
+  }
 })
