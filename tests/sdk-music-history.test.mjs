@@ -575,6 +575,38 @@ test('transport position, user level and temporary controls stay outside the tre
   assert.equal(p.settings.audioLevel, 37)
 })
 
+test('Undo lets go of a held Pitch Pool button, in the same song and past Open', t => {
+  const { h, s, p, docs, edit } = desk(t)
+  edit(() => p.addMidiTrack())
+  // The pan below turns this track. A strip without one ignores it.
+  edit(() => p.addAudioTrack())
+  edit(() => s.setGenerator(1, { active: 'pitchpool', patches: {} }))
+  const notes = () => s.score(1).notes.length
+  const all = notes()
+  assert.ok(all)
+  const pan = value => p.tune({ audioMixFallsPan: value })
+  // Neither step changes the score, so its notes are not written anew.
+  const steps = {
+    'the same song': () => edit(() => pan(45)),
+    'another song': () => {
+      const file = JSON.parse(docs.save())
+      docs.load(JSON.stringify({ ...file, settings: { ...file.settings, audioMixFallsPan: -45 } }))
+    },
+  }
+  for (const [song, step] of Object.entries(steps)) {
+    step()
+    const release = s.holdGenerator(1, 'pitchpool', { hush: 1 })
+    assert.equal(notes(), 0)
+    const edits = s.performanceVersion
+    assert.ok(h.undo())
+    assert.equal(notes(), all, song)
+    assert.equal(s.performanceVersion, edits + 1, 'the notes are planned once')
+    // The finger leaves the button later, and nothing is left to do.
+    release()
+    assert.deepEqual([notes(), s.performanceVersion], [all, edits + 1])
+  }
+})
+
 test('one history step covers a route, layer, channel or removal and redo returns its branch', t => {
   const { p, s, h, docs, edit } = desk(t)
   for (let i = 0; i < 3; i++) p.addMidiTrack()

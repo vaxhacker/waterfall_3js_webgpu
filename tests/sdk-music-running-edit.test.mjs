@@ -1263,6 +1263,82 @@ test('Undo past Open starts the other song with its first round', async t => {
   assert.deepEqual(attacks(0.3), { clicks: [], sent: [] })
 })
 
+// When the first Undo comes, in seconds after Play. One way takes 2 s, so 2.56 is on the way back.
+for (const [way, pingPong, at] of [['', false, 0.145], [' with Ping-Pong', true, 0.145], [' on the way back', true, 2.56]]) {
+  test('two quick Undos leave sound and MIDI on the same loop' + way, async t => {
+    const { s, song, ctx, transport, run, struck, clicks, history } = revisable(t)
+    s.setStep(1, 1, { velocity: 100 })
+    s.setStep(1, 7, { velocity: 72 })
+    transport.pingPong = pingPong
+    transport.setLoopRange({ start: 0, length: 4 })
+    history.look()
+    song.tune({ audioMixFallsPan: 45 })
+    history.look()
+    transport.setLoopRange()
+    history.look()
+    await transport.play()
+    const { start } = transport
+    run(start + at)
+    assert.ok(history.undo())
+    // The player of the short loop is booked 16 ms ahead. The second Undo comes 8 ms
+    // after the first, while that player still waits. It only turns the pan back.
+    ctx.currentTime += 0.008
+    t.mock.timers.tick(8)
+    const renders = song.receiver.render.mock.callCount()
+    assert.ok(history.undo())
+    assert.equal(song.settings.audioMixFallsPan, 0)
+    run(start + at + 3)
+    assert.equal(song.receiver.render.mock.callCount(), renders, 'the pan needs no new sound')
+    const due = struck().filter(([time]) => time < at + 2.95)
+    agree(clicks(at + 2.95), due, 'sound')
+    // Four sixteenths last 0.5 s. With Ping-Pong a round trip has six, 0.75 s.
+    const last = due.slice(-3)
+    assert.deepEqual(last.map(([, level]) => level), [100, 100, 100])
+    for (const i of [1, 2]) near(last[i][0] - last[i - 1][0], pingPong ? 0.75 : 0.5, 1e-6, 'a round')
+  })
+
+  test('quick Undos let go of a held Pitch Pool button and keep the same loop' + way, async t => {
+    const { s, song, ctx, transport, run, history, attacks } = revisable(t)
+    // Without joined repeats every note lies within its own sixteenth, also on the way back.
+    s.setGenerator(1, { active: 'pitchpool', patches: { pitchpool: { ...api.generatorDefaults(api.generators.pitchpool), tie: 0 } } })
+    transport.pingPong = pingPong
+    transport.setLoopRange({ start: 0, length: 8 })
+    history.look()
+    song.tune({ audioMixFallsPan: 45 })
+    history.look()
+    transport.setLoopRange()
+    history.look()
+    await transport.play()
+    const again = () => {
+      // The next players take over within 60 ms, also between dense notes.
+      run(ctx.currentTime + 0.06)
+      const heard = attacks(3)
+      const [clicks, sent] = [heard.clicks, heard.sent].map(list => list.filter(time => time < 2.99))
+      assert.equal(clicks.length, sent.length)
+      // Both are rounded to a millisecond.
+      for (const [i, time] of sent.entries()) near(clicks[i], time, 0.0011)
+      return sent.length
+    }
+    run(transport.start + at)
+    // The button is down before the first Undo, and then only between the two.
+    const release = s.holdGenerator(1, 'pitchpool', { hush: 1 })
+    run(ctx.currentTime + 0.05)
+    assert.ok(history.undo())
+    ctx.currentTime += 0.008
+    t.mock.timers.tick(8)
+    assert.ok(history.undo())
+    assert.ok(again() > 3)
+    release()
+    assert.ok(history.redo())
+    assert.ok(history.redo())
+    ctx.currentTime += 0.008
+    t.mock.timers.tick(8)
+    s.holdGenerator(1, 'pitchpool', { hush: 1 })
+    assert.ok(history.undo())
+    assert.ok(again() > 3)
+  })
+}
+
 for (const pingPong of [false, true])
   test('an instrument that Undo brings back is silent until its first note' + (pingPong ? ' with Ping-Pong' : ''), async t => {
     const { s, song, ctx, transport, run, history } = revisable(t)
