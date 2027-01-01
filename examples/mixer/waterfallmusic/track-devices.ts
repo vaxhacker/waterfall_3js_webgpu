@@ -635,8 +635,8 @@ function lanes({ sequence }: MusicProject, channel: number) {
     .filter(track => sequence.track(track).channel === channel)
     .sort((a, b) => Number(b === main) - Number(a === main))
 }
-/** Old songs have one optional generator and an implicit step lane. Only
- * materialize their order when someone edits the sources or moves across one. */
+/** A single generator can share an implicit step lane. Store explicit order
+ * when someone edits the sources or moves across one. */
 function sourceStages(project: MusicProject, lane: number, main: boolean): GeneratorStage[] {
   const { sequence } = project
   const { stages, active, layer, patches } = sequence.generator(lane)
@@ -772,7 +772,7 @@ function addToChain(project: MusicProject, channel: number, id: string) {
     reorder(project, channel, order.toSpliced(effect, 0, id))
 }
 
-function chainRows(project: MusicProject, channel: number): TrackDevice[] {
+function chainLayout(project: MusicProject, channel: number) {
   const { sequence } = project
   const chain = sequence.chain(channel)
   const sources = sourcesOn(project, channel)
@@ -809,6 +809,11 @@ function chainRows(project: MusicProject, channel: number): TrackDevice[] {
       }
       reorder(project, channel, native)
     })
+  return { chain, order, byKey, arranged, save }
+}
+function chainRows(project: MusicProject, channel: number): TrackDevice[] {
+  const { sequence } = project
+  const { chain, order, byKey, arranged } = chainLayout(project, channel)
   return order.map((id, index) => {
     const movement = {
       index,
@@ -817,10 +822,13 @@ function chainRows(project: MusicProject, channel: number): TrackDevice[] {
         return !!next && signalOrder(next)[to] === id
       },
       moveTo: (to: number) => {
-        if (!Number.isInteger(to) || to < 0 || to >= order.length) throw RangeError('No such place')
-        const next = arranged(id, to)
+        // The rack can change between pointer down and drop.
+        const current = chainLayout(project, channel)
+        if (!current.order.includes(id) || !Number.isInteger(to) || to < 0 || to >= current.order.length)
+          throw RangeError('No such place')
+        const next = current.arranged(id, to)
         if (!next) throw RangeError('An effect only works behind an instrument.')
-        save(signalOrder(next))
+        current.save(signalOrder(next))
       },
     }
     const source = byKey.get(id)

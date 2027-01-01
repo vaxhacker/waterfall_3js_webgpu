@@ -464,7 +464,10 @@ export function processChain(chain: MidiChain, source: Score, before?: string, s
     if (chain.bypassed.includes(id)) continue
     const stage = stages?.get(id)
     if (stage) {
-      score = stage(score)
+      const placed = stage(score)
+      // A positioned source enters from the same seconds clock as the
+      // initial notes. Snap it before the next device divides the bars.
+      score = { ...placed, notes: placed.notes.map(hit => ({ ...hit, at: onLine(hit.at) })) }
       continue
     }
     if (isBasic(id)) {

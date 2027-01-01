@@ -34,6 +34,8 @@ export interface MidiTake {
   length: number
   notes: TakeNote[]
   active: boolean
+  /** Free-running sources whose notes were copied into this roll on its first edit. */
+  captured?: string[]
 }
 export interface TrackRouting {
   /** Post-device MIDI to another channel before its instrument. */
@@ -83,8 +85,16 @@ export const mostNotes = 16 * 256
 export const latestTurn = 256
 
 function readTake(take: MidiTake): MidiTake {
-  if (!fields(take, ['length', 'notes', 'active'])) throw TypeError('Invalid track notes')
-  const { length, notes, active } = take
+  if (!fields(take, ['length', 'notes', 'active', 'captured'], true)) throw TypeError('Invalid track notes')
+  const { length, notes, active, captured } = take
+  if (
+    Object.hasOwn(take, 'captured') &&
+    (!captured ||
+      !list(captured, 64) ||
+      new Set(captured).size !== captured.length ||
+      !captured.every(id => typeof id === 'string' && /^[a-z][a-z0-9]{0,63}$/.test(id)))
+  )
+    throw TypeError('Invalid captured MIDI sources')
   // A cycle can span 16 bars of 24 steps each.
   if (!integer(length, 1, 24 * 16)) throw RangeError('Invalid length of the track notes')
   if (typeof active !== 'boolean') throw TypeError('Invalid switch of the track notes')
@@ -133,7 +143,7 @@ function readTake(take: MidiTake): MidiTake {
       throw RangeError('A note must start and end inside its loop')
     return { ...hit, length: Math.min(duration, length - at), ...(hit.curves && { curves }) }
   })
-  return { length, notes: copy, active }
+  return { length, notes: copy, active, ...(captured && { captured: [...captured] }) }
 }
 
 /** A route that would play into itself. The path starts and ends at the same place. */

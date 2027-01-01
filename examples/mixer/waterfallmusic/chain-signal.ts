@@ -41,9 +41,10 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
   for (const t of channelNumbers) {
     const { feed, take } = sequence.routing(t)
     if (!sequence.playsInto(t, n)) continue
-    const { active, layer, stages } = sequence.generator(t)
+    const { active, layer, stages, patches } = sequence.generator(t)
     for (const stage of stages ?? []) {
       if (stage.bypass || stage.id === 'px') continue
+      if (take?.active && take.captured?.includes(stage.id) && !patches[stage.id]?.stepSource) continue
       const name = generators[stage.id]!.title
       const title = found.has('generator' + name) ? name + ' · ' + px(t) : name
       const maker: NoteSource = { kind: 'generator', title, ...sourceDevice(project, t, stage.id) }

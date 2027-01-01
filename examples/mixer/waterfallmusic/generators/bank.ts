@@ -220,7 +220,7 @@ export type GeneratorId = string
  * Rank breaks ties when several lanes contribute sources at the same point. */
 export type GeneratorStage = { id: string; after: number; rank?: number; layer?: boolean; bypass?: boolean }
 export type GeneratorState = {
-  /** Absent in songs with the original single source. An empty list parks PX. */
+  /** Omitted for a single source with implicit position. An empty list parks PX. */
   stages?: GeneratorStage[]
   active: GeneratorId | null
   layer?: boolean
@@ -232,8 +232,8 @@ export function playingIds(state: GeneratorState) {
     (state.active ? [state.active] : [])
   )
 }
-export function phraseLength(state: GeneratorState) {
-  return playingIds(state).includes('junglegym') ? junglegym.phrase : 0
+export function phraseLength(state: GeneratorState, captured?: readonly string[]) {
+  return playingIds(state).includes('junglegym') && !captured?.includes('junglegym') ? junglegym.phrase : 0
 }
 /** A generator's individual outputs, including rest lanes so part identities are stable. */
 export function generatorParts(state: GeneratorState, length: number) {
@@ -269,7 +269,7 @@ export function checkedGenerator(state: GeneratorState): GeneratorState {
     if (!Array.isArray(state.stages) || state.active !== null || state.layer !== undefined)
       throw TypeError('Invalid MIDI sources')
     const seen = new Set<string>()
-    const stages = state.stages.map(stage => {
+    const stages = Array.from(state.stages, stage => {
       if (
         !stage ||
         (stage.id !== 'px' && !generatorIds.includes(stage.id)) ||
