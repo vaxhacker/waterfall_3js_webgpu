@@ -3,3 +3,20 @@
 export const startEmpty = page => page.addInitScript(() => {
   try { localStorage.removeItem('waterfallmusic.songs') } catch { /* A page without storage keeps nothing. */ }
 })
+
+/** Loading the HTML, registering tools, and mounting the toolbar can all happen
+ * before the kept song has passed its first drawing. Bound the wait as for a locator. */
+export async function waitForDesk(page) {
+  await page.waitForFunction(async () => {
+    if (!window.waterfallMusicReady) return false
+    const desk = await window.waterfallMusicReady
+    if (!desk || desk.closed || desk !== window.waterfallMusic || document.querySelector('music-opening'))
+      throw Error('WaterfallMusic failed to open the desk')
+    return true
+  })
+}
+
+export async function reloadDesk(page) {
+  await page.reload()
+  await waitForDesk(page)
+}

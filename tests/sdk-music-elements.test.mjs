@@ -142,6 +142,7 @@ test('the Music page paints before the catalog and waits for the desktop and its
     assert.equal(pictures.id, 'desktop-pictures')
     assert.ok(entry.textContent.length < 32 * 1024, 'Keep instruments out of the opening script')
     new Script(entry.textContent).runInContext(dom.getInternalVMContext())
+    assert.equal(typeof window.waterfallMusicReady?.then, 'function')
     const screen = document.querySelector('music-opening')
     assert.ok(screen.compareDocumentPosition(entry) & window.Node.DOCUMENT_POSITION_FOLLOWING)
     window.waterfallMusic = desk
@@ -155,6 +156,9 @@ test('the Music page paints before the catalog and waits for the desktop and its
   const updateComplete = new Promise(resolve => { ready = resolve })
   const shell = { updateComplete }
   const opening = await start({ shell })
+  const page = opening.ownerDocument.defaultView
+  let settled = false
+  page.waterfallMusicReady.then(() => { settled = true })
   assert.ok(opening.isConnected)
   assert.equal(opening.shadowRoot.querySelector('h1').textContent, 'WaterfallMusic')
   let finish
@@ -162,8 +166,9 @@ test('the Music page paints before the catalog and waits for the desktop and its
   ready(false) // The shell has rendered and queued the update that opens MIDI Mixer.
   await new Promise(resolve => setImmediate(resolve))
   assert.ok(opening.isConnected)
+  assert.equal(settled, false)
   finish(true)
-  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(await page.waterfallMusicReady, page.waterfallMusic)
   assert.ok(!opening.isConnected)
   assert.ok(opening.ownerDocument.querySelector('.backdrop'))
   assert.match((await start()).textContent, /Reload/)
@@ -175,11 +180,22 @@ test('the Music page paints before the catalog and waits for the desktop and its
     assert.ok(waiting.isConnected)
     assert.doesNotMatch(waiting.textContent, /Reload/)
     if (found) waiting.ownerDocument.defaultView.waterfallMusic = { shell: { updateComplete: Promise.resolve(true) } }
+    const tab = waiting.ownerDocument.defaultView
     arrive()
-    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(await tab.waterfallMusicReady, tab.waterfallMusic)
     assert.equal(waiting.isConnected, !found)
     if (!found) assert.match(waiting.textContent, /Reload/)
   }
+
+  let rejectSong
+  const refused = await start(undefined, new Promise((_, reject) => { rejectSong = reject }))
+  rejectSong(Error('Opening failed'))
+  assert.equal(await refused.ownerDocument.defaultView.waterfallMusicReady, undefined)
+  assert.match(refused.textContent, /Reload/)
+
+  const closedDesk = await start({ closed: true, shell })
+  assert.equal(await closedDesk.ownerDocument.defaultView.waterfallMusicReady, undefined)
+  assert.match(closedDesk.textContent, /Reload/)
 
   for (const queued of [false, true]) {
     let done, fail, closed = 0
@@ -199,6 +215,7 @@ test('the Music page paints before the catalog and waits for the desktop and its
       assert.ok(failed.isConnected)
     }
     fail(Error('Desktop render failed'))
+    assert.equal(await failed.ownerDocument.defaultView.waterfallMusicReady, undefined)
     await new Promise(resolve => setImmediate(resolve))
     assert.equal(closed, 1)
     assert.ok(failed.isConnected)
