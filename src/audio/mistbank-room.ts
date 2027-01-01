@@ -5,14 +5,33 @@ import type { delayLine } from '@waterfallsim/studio/audio/delay-line'
  * processor opts into shared write heads for its fixed delays. */
 export function mistbankRoom(
   rate: number, latency: number, line: typeof delayLine, music = false, sharedHeads = false,
+  module?: WebAssembly.Module,
 ) {
   const slew = -Math.expm1(-1 / (.009 * rate))
   const fade = Math.round(.032 * rate)
   const pair = { l: 0, r: 0 }
 
+  const mask = 2 ** Math.ceil(Math.log2(.014 * rate + 4)) - 1
+
+  // The host compiles tools/audio-wasm/kernels.wat once. Each Music tail
+  // owns one fixed memory. Its first 768 bytes hold f64 controls, filter
+  // state, matrix scratch and stereo output. Then come eight f32 delay
+  // lines of 'size' frames and eight f32 moving rings of 'mask + 1' frames.
+  // No recovery copies. A trap can leave the rings half written, which
+  // retires the entire instance. Only a fresh room can safely play again.
+  if (module !== undefined && (!music || !sharedHeads))
+    throw Error('MISTBANK WebAssembly requires cubic diffusion and shared write heads')
+  function lateProgram(code: WebAssembly.Module, size: number) {
+    const bytes = 768 + 8 * Float32Array.BYTES_PER_ELEMENT * (size + mask + 1)
+    const pages = Math.ceil(bytes / 65536)
+    const memory = new WebAssembly.Memory({ initial: pages, maximum: pages })
+    const { mistLate } = new WebAssembly.Instance(code, { env: { memory } }).exports
+    if (typeof mistLate !== 'function') throw Error('MISTBANK WebAssembly module has no mistLate export')
+    return { mistLate, buffer: memory.buffer, out: new Float64Array(memory.buffer, 0, 2) }
+  }
+
   // Repeated linear reads darken the tail even with both tone filters open.
   // Four-point Catmull–Rom interpolation on the moving Music feedback paths.
-  const mask = 2 ** Math.ceil(Math.log2(.014 * rate + 4)) - 1
   function movingTap(data: Float32Array, head: number, delay: number) {
     const age = Math.max(1, Math.floor(delay)), i = head - age, t = Math.max(0, delay - age)
     const b = data[i & mask]!, c = data[(i - 1) & mask]!
@@ -35,9 +54,15 @@ export function mistbankRoom(
     // whole frames here. Keep one write position per bank and
     // leave the modulation on the moving diffusers in scatter().
     const size = Math.ceil(frames) + 2
+    // Only the stock Music late bank has integral fixed taps and cubic
+    // diffusion. Custom delay providers continue to own every read/write.
+    const program = cubic && module !== undefined ? lateProgram(module, size) : undefined
+    function state(offset: number, count = 8) {
+      return program ? new Float64Array(program.buffer, offset, count) : new Float64Array(count)
+    }
     let head = -1
     let target = 0, from = 0, to = 0, remaining = 0
-    const taps = new Float64Array(16), old = new Float64Array(16)
+    const taps = state(16, 16), old = state(144, 16)
     if (sharedHeads) taps.fill(1, 0, 8)
     let blend = 0, low = 1, high = 0, diffusion = 0, motion = 0
     let nextLow = 1, nextHigh = 0, nextDiffusion = 0, nextMotion = 0
@@ -52,7 +77,7 @@ export function mistbankRoom(
         // A moving linear tap with fractional part u loses power in
         // proportion to u(1-u), averaging 1/6. Four wall diffusers per
         // ear, one per late path. Static and cubic reads need no allowance.
-        const loss = cubic || !depth ? 0 : (stages) / 6
+        const loss = cubic || !depth ? 0 : stages / 6
         const strength = ratio * p / (1 - p) ** 2 + loss * (ratio - 1)
         // Domine, serva resonantiam. APL  2÷1+(1+4×strength)*0.5
         // Take the positive root in a form that stays exact at zero loss.
@@ -71,7 +96,7 @@ export function mistbankRoom(
     }
     // A one-pole high pass built from a normalized all-pass lattice has unit
     // Nyquist gain. Zero Hz leaves the bass alone, even after an edit.
-    const bass = new Float64Array(8), treble = new Float64Array(8)
+    const bass = state(272), treble = state(336)
     let sine = 0
     function loss(k: number, x: number) {
       const h = .5 * ((1 + low) * x - sine * bass[k]!)
@@ -89,6 +114,9 @@ export function mistbankRoom(
           const offset = i < 8 ? compensation : 0
           const age = Math.max(1, Math.round(.001 * rate * lengths[i]! * to) - offset)
           taps[i] = sharedHeads && i < 8 ? Math.min(frames, age) : age
+          // A custom size can clamp a fixed age to a fractional frame.
+          if (program && i < 8 && !Number.isInteger(taps[i]))
+            throw RangeError('MISTBANK mistLate needs whole-frame delay taps')
         }
         if (from) remaining = fade
       }
@@ -135,8 +163,8 @@ export function mistbankRoom(
     // Energy-preserving two-port scattering at each delay. The moving
     // read interpolates adjacent samples. At rest every read is integral.
     const rings = Array.from({ length: cubic ? 0 : 8 }, () => line(.014 * rate, 1))
-    const curves = Array.from({ length: cubic ? 8 : 0 }, () => new Float32Array(mask + 1))
-    const phase = new Float64Array(8), delta = new Float64Array(8)
+    const curves = Array.from({ length: cubic && !program ? 8 : 0 }, () => new Float32Array(mask + 1))
+    const phase = state(400), delta = state(464)
     let time = 0, through = 1
     function move(speed: number) {
       through = Math.sqrt(1 - diffusion * diffusion)
@@ -166,11 +194,25 @@ export function mistbankRoom(
       ring.push(through * x - g * delayed)
       return g * x + through * delayed
     }
-    return { advance, tune, paths, loss, move, scatter }
+    function compiled({ mistLate, out }: NonNullable<typeof program>) {
+      return (x: number, y: number, drive: number) => {
+        // The eight feedback writes precede the final stereo stores.
+        // Poison both outputs so a missing store cannot replay stale audio.
+        out[0] = out[1] = NaN
+        // move() already advanced the LFO. Use the preceding moving head.
+        mistLate(x, y, head, size, time - 1, mask, blend, motion, diffusion, through, low, sine, high, slew, drive)
+        if (!Number.isFinite(out[0]) || !Number.isFinite(out[1]))
+          throw Error('MISTBANK mistLate produced incomplete or non-finite audio')
+        pair.l = out[0]!
+        pair.r = out[1]!
+        return pair
+      }
+    }
+    return { advance, tune, paths, loss, move, scatter, state, renderLate: program && compiled(program) }
   }
 
   const near = bank(.086 * rate, 4), far = bank(.112 * rate, 1, music)
-  const walls = near.paths(2), paths = far.paths(8)
+  const walls = near.paths(2)
   // Four local walls and four later paths from across the room. The upper
   // eight entries address the left and right chains of all-pass sections.
   const earlyLengths = [8.7, 14.3, 22.7, 34.1, 11.6, 18.9, 29.8, 43,
@@ -211,9 +253,7 @@ export function mistbankRoom(
 
   const lateLengths = [19.13, 22.79, 26.51, 31.07, 35.83, 39.59, 46.31, 53.17,
     1.91, 2.83, 3.43, 2.29, 4.73, 3.89, 5.47, 5.99]
-  const values = new Float64Array(8), gains = new Float64Array(8), targets = new Float64Array(8)
-  const left = [1, -1, -1, 1, 1, -1, 1, -1], right = [1, 1, -1, -1, -1, -1, 1, 1]
-  const norm = Math.SQRT1_2 / 2
+  const gains = far.state(528), targets = far.state(592)
   let first = true, drive = 0, nextDrive = 0
   function tuneLate(size: number, cut: number, light: number, scatter: number, depth: number, decay: number, match = 0) {
     far.tune(size, cut, light, scatter, depth, match)
@@ -234,46 +274,58 @@ export function mistbankRoom(
       first = false
     }
   }
+  // Allocate the ordinary lines only for Sim and offline comparisons.
+  // Choosing once keeps the hot loop and its history on the same engine.
+  function ordinaryLate() {
+    const paths = far.paths(8), values = new Float64Array(8)
+    const left = [1, -1, -1, 1, 1, -1, 1, -1], right = [1, 1, -1, -1, -1, -1, 1, 1]
+    const norm = Math.SQRT1_2 / 2
+    return (x: number, y: number, drive: number) => {
+      let l = 0, r = 0
+      for (let k = 0; k < 8; k++) {
+        const v = far.loss(k, far.scatter(k, paths.read(k, k)))
+        l += left[k]! * v
+        r += right[k]! * v
+        gains[k] = gains[k]! + slew * (targets[k]! - gains[k]!)
+        values[k] = v * gains[k]!
+      }
+      // Orthogonal feedback. Permute paths between passes so no path
+      // repeatedly hears its own unscattered output.
+      for (let half = 1; half <= 4; half *= 2) {
+        for (let j = 0; j < 8; j += 2 * half) for (let k = j; k < j + half; k++) {
+          const a = values[k]!, b = values[k + half]!
+          values[k] = a + b
+          values[k + half] = a - b
+        }
+      }
+      for (let k = 0; k < 8; k++) {
+        const feed = (k & 1 ? y : x) * (k & 2 ? drive : -drive)
+        paths.write(k, values[(k + 3) & 7]! * norm + feed)
+      }
+      pair.l = norm * l
+      pair.r = norm * r
+      return pair
+    }
+  }
+  const renderLate = far.renderLate ?? ordinaryLate()
   function late(x: number, y: number) {
     far.advance(lateLengths, 0)
     far.move(.137)
     drive += slew * (nextDrive - drive)
-    let l = 0, r = 0
-    for (let k = 0; k < 8; k++) {
-      const v = far.loss(k, far.scatter(k, paths.read(k, k)))
-      l += left[k]! * v
-      r += right[k]! * v
-      gains[k] = gains[k]! + slew * (targets[k]! - gains[k]!)
-      values[k] = v * gains[k]!
-    }
-    // Orthogonal feedback. Permute paths between passes so no path
-    // repeatedly hears its own unscattered output.
-    for (let half = 1; half <= 4; half *= 2) {
-      for (let j = 0; j < 8; j += 2 * half) for (let k = j; k < j + half; k++) {
-        const a = values[k]!, b = values[k + half]!
-        values[k] = a + b
-        values[k + half] = a - b
-      }
-    }
-    for (let k = 0; k < 8; k++) {
-      const feed = (k & 1 ? y : x) * (k & 2 ? drive : -drive)
-      paths.write(k, values[(k + 3) & 7]! * norm + feed)
-    }
-    pair.l = norm * l
-    pair.r = norm * r
-    return pair
+    return renderLate(x, y, drive)
   }
   return { tuneEarly, tuneLate, early, late }
 }
 
 /** Spread both returns in time without crossfeeding the channels. Every
  * stage still passes part of the first reflection at its original time. */
-export function mistbankBuildup(rate: number, line: typeof delayLine) {
+export function mistbankBuildup(rate: number, line: typeof delayLine, module?: WebAssembly.Module) {
   const fade = Math.max(1, Math.round(rate * .018))
   const out = { l: 0, r: 0 }
+  const shares = [.169, .213, .291, .327], gains = [.54, -.61, .57, -.64]
+  const samples = (share: number, ms: number) => Math.round(.001 * rate * share * ms) | 1
   function stage(share: number, gain: number) {
-    const samples = (ms: number) => Math.round(.001 * rate * share * ms) | 1
-    const l = line(samples(700), fade), r = line(samples(700), fade)
+    const l = line(samples(share, 700), fade), r = line(samples(share, 700), fade)
     let delay = 1
     function scatter() {
       // H(z) = (z^-d - gain) / (1 - gain z^-d). Read the old state
@@ -287,11 +339,48 @@ export function mistbankBuildup(rate: number, line: typeof delayLine) {
     }
     return {
       scatter,
-      tune(ms: number) { delay = samples(ms) },
+      tune(ms: number) { delay = samples(share, ms) },
       clear() { l.clear(); r.clear() },
     }
   }
-  const sections = [stage(.169, .54), stage(.213, -.61), stage(.291, .57), stage(.327, -.64)]
+  // The four all-passes advance together. One call processes both ears
+  // through all four, retaining f64 until a value enters a delay ring.
+  function stereo(code: WebAssembly.Module) {
+    // The longest section takes 32.7% of 700 ms. Leave at least one
+    // spare frame so no tap can read the cell being written right now.
+    const size = 2 ** Math.ceil(Math.log2(samples(.327, 700) + 1)), mask = size - 1
+    const pages = Math.ceil((128 + 4 * size * 8) / 65536)
+    const memory = new WebAssembly.Memory({ initial: pages, maximum: pages })
+    const { spread } = new WebAssembly.Instance(code, { env: { memory } }).exports
+    if (typeof spread !== 'function') throw Error('MISTBANK WebAssembly module has no spread export')
+    const render = spread
+
+    // Byte 0 holds the f64 stereo result. From byte 16 each stage has
+    // four i32 frame counts (request, new tap, old tap, fade remaining).
+    // Byte 128 begins four private rings of interleaved f32 L/R pairs.
+    const pair = new Float64Array(memory.buffer, 0, 2)
+    const taps = new Int32Array(memory.buffer, 16, 16)
+    const rings = new Float32Array(memory.buffer, 128, 8 * size)
+    return {
+      scatter() {
+        pair[0] = pair[1] = NaN
+        render(out.l, out.r, mask, fade)
+        if (!Number.isFinite(pair[0]) || !Number.isFinite(pair[1]))
+          throw Error('MISTBANK spread produced incomplete or non-finite audio')
+        out.l = pair[0]!
+        out.r = pair[1]!
+      },
+      tune(ms: number) {
+        for (let i = 0; i < 4; i++) taps[i * 4] = samples(shares[i]!, Math.min(700, ms))
+      },
+      clear() {
+        // Silence is independent of the private WebAssembly write cursor.
+        taps.fill(0)
+        rings.fill(0)
+      },
+    }
+  }
+  const sections = module === undefined ? shares.map((share, i) => stage(share, gains[i]!)) : [stereo(module)]
   const bank = { set, tick, active: false }
   let amount = 0, target = 0
   function set(ms: number, initial: boolean) {

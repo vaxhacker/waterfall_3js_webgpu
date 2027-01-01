@@ -616,7 +616,7 @@ export function insertPath(
           if (closed) return
           if (waits && stage.unit.unavailable && id !== 'Master') align(stageWait, prime)
           if (direct) route()
-        })
+        }, () => {}) // The rack's ready promise and audio error surface own failures.
       }
     }
     if (door && readGate) {

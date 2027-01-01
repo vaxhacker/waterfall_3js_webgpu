@@ -12,18 +12,22 @@ import { volumeStripProcessor } from '@waterfallsim/studio/scene/strip-worklet'
  * model, grid current (mA), supply (V) and drop from idle (V). */
 export const mistbankReadings = 6
 
-type InitialFrame = MistbankFrame & { cubicRoomModulation?: boolean }
+// Music worklets require compiled code alongside the initial settings.
+// Updates carry just the controls. All delay history stays in this insert.
+type InitialFrame = MistbankFrame & { cubicRoomModulation?: boolean; fourierModule?: WebAssembly.Module }
 
 function mistbankKernel(
   rate: number, first: InitialFrame, table: Float64Array,
   line: typeof delayLine, valve: typeof quadValve, circuit: typeof triode, room: typeof mistbankRoom,
   equalizer: typeof mistbankEQ, times: typeof mistbankTimes, protect: typeof softRail,
-  buildup: typeof mistbankBuildup, readings: number,
+  buildup: typeof mistbankBuildup, readings: number, worklet = false,
 ) {
+  if (worklet && first.cubicRoomModulation && !first.fourierModule)
+    throw Error('MISTBANK Music requires a WebAssembly module')
   const l = valve(rate, table, circuit), r = valve(rate, table, circuit)
-  const tank = room(rate, table.length / 3, line, !!first.cubicRoomModulation, true)
+  const tank = room(rate, table.length / 3, line, !!first.cubicRoomModulation, true, first.fourierModule)
   const near = equalizer(rate), far = equalizer(rate)
-  const spread = buildup(rate, line)
+  const spread = buildup(rate, line, first.fourierModule)
   const fade = Math.round(.018 * rate)
   // A dotted bar lasts six beats, or 12 seconds at Music's 30 BPM minimum.
   // Keep that history even before a tempo drop. Tap 1 is zero delay.
@@ -101,8 +105,8 @@ function mistbankKernel(
     }
   }
 
-  function process(
-    _time: number, left: Float32Array | undefined, right: Float32Array | undefined,
+  function render(
+    left: Float32Array | undefined, right: Float32Array | undefined,
     outL: Float32Array, outR: Float32Array,
   ) {
     const second = right ?? left
@@ -152,6 +156,23 @@ function mistbankKernel(
     meter[4] = duck * envelope / (.085 + envelope)
     meter[5] = l.meter.faults + r.meter.faults
   }
+  // A trap can strike after a partial write. Scuttle the entire quantum
+  // and latch the failure so direct callers cannot advance a damaged tank.
+  let failed: Error | undefined
+  function process(
+    _time: number, left: Float32Array | undefined, right: Float32Array | undefined,
+    outL: Float32Array, outR: Float32Array,
+  ) {
+    if (failed) throw failed
+    try {
+      render(left, right, outL, outR)
+    } catch (cause) {
+      outL.fill(0)
+      outR.fill(0)
+      failed = new Error('MISTBANK render failed · ' + String(cause), { cause })
+      throw failed
+    }
+  }
   update(first)
   return { process, update, meter, get valves() { return l.active ? l.probe(r.meter, panel) : undefined } }
 }
@@ -166,5 +187,5 @@ export function mistbankSource(name: string) {
   const table = `((${valveDelay.name}) => (${valveTable.toString()})(sampleRate))(${valveDelay.toString()})`
   const factories = parts.map(fn => fn.toString()).join(',')
   return volumeStripProcessor(name, `((...parts) => (rate, first) => (${mistbankKernel.toString()})(rate, first, ...parts))(
-    ${table}, ${factories}, ${mistbankReadings})`)
+    ${table}, ${factories}, ${mistbankReadings}, true)`)
 }

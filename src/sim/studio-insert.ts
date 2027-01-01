@@ -21,6 +21,7 @@ function wire<K extends LocalKey>(
     processor, source: () => source(processor), readings,
     heard: s => s[bypass] < .5 && s[mix] > 0,
     bypassHold: () => tail ? 2 : 0,
+    compiledRoom: s => !!movingTaps && !!s.cubicRoomModulation,
   })
   return (id: TrackId, output: AudioNode) => {
     const unit = create(output), ports = deviceKeys(id)

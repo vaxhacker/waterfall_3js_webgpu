@@ -15,6 +15,7 @@ import './rotor.test.mjs'
 import './turbulence.test.mjs'
 import './riptide.test.mjs'
 import './mistbank.test.mjs'
+import './mistbank-wasm.test.mjs'
 import './undertow.test.mjs'
 import './studio-inserts.test.mjs'
 

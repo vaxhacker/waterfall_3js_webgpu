@@ -12,7 +12,7 @@ The inventory checks import and export names, function arity and fixed scratch p
 
 | Source | Entry point and consumers | Memory and fallback |
 | --- | --- | --- |
-| tools/audio-wasm/kernels.wat | src/audio/fourier.ts. Spectral effects, sample preparation and frozen-window conversion call fft, long rooms call mac, Opal calls advance. | The host imports fixed memory. Share FFT scratch only across synchronous transforms in the same scope. Keep room history and each voice's phase separate. Use the JavaScript implementation when SIMD, compilation or module transfer fails. |
+| tools/audio-wasm/kernels.wat | src/audio/fourier.ts. Spectral effects, sample preparation and frozen-window conversion call fft, long rooms call mac, Opal calls advance. MISTBANK uses mistLate for eight feedback paths and spread for Buildup. | Each instance imports fixed memory. Share FFT scratch only across synchronous transforms in the same scope. Keep voice phase and room history separate. MISTBANK uses two private buffers per accelerated insert. Reject a failed kernel and retire its state. |
 | [tools/dither-wasm/kernel.wat](../dither-wasm/README.md) | examples/mixer/dither.ts. The shared Song and Four WAV worker calls channel once per channel and block. | Eleven private 64 KiB pages. Reuse within one job. JavaScript resumes at the last completed block if needed. |
 | tools/cassette-wasm/packet4.wat and packet8.wat | src/audio/cassette-block.ts prepares both qualities. src/audio/cassette.ts calls run on 1 to 128 stereo frames. | One fixed 64 KiB page per active kernel. Only immutable programs and design tables are shared. A trap, incomplete write or invalid residual after the checkpoint replays the encoded fields from the saved history in JavaScript. |
 | tools/eq-wasm/kernel.wat | src/audio/dynamic-eq.ts. WaterfallMusic and SDK moving bands call run once per band per block of up to 128 frames. | Two fixed 64 KiB pages per worklet scope. Each band retains its own filter history in JavaScript. The scalar shaper handles curve transitions, unavailable SIMD, blocked compilation or transfer and traps before output is committed. |
@@ -25,6 +25,13 @@ The inventory checks import and export names, function arity and fixed scratch p
 Run `node --test tests/sdk-music-export-files.test.mjs` for WAV parity and worker recovery.
 
 The shared memory in render-pauses.ts carries offline scheduling data. It has no executable DSP module.
+
+## MISTBANK room memory
+
+Both exports process one stereo frame per call. They share compiled code and keep separate histories in fixed, imported memories. The host rounds each allocation up to a whole 64 KiB page. The first 16 bytes of each layout hold two f64 outputs. The host rejects an incomplete or nonfinite result. A trap may leave partially written history, so the affected insert must stop and discard the instance.
+
+* `spread(l, r, mask, fade)` runs four stereo all-pass sections with left and right in the two SIMD lanes. The host supplies four sets of delay and crossfade counters starting at byte 16. The four interleaved f32 rings start at byte 128. Together they occupy `32 × (mask + 1)` bytes. A completed fade to zero clears the counters and rings.
+* `mistLate` takes 15 arguments. Bytes 16 through 719 hold tap delays, filter states, modulation, gains and transform scratch. At byte 768 the eight f32 fixed rings occupy `32 × size` bytes, followed by eight moving rings occupying `32 × (mask + 1)` bytes. Keep the fixed head below size, bound fixed delays to the ring and use a power of two for each masked ring length.
 
 ## Measuring Equalizer
 

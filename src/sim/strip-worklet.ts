@@ -2,8 +2,12 @@
  * What the newer strip effects share: one audio worklet beside a dry wire. The
  * worklet loads only when the effect is on, and blends dry and wet itself, so
  * both arrive together. Until it runs, and where worklets are missing, the dry
- * sound passes. BLKH0LE has its own wiring, because its tail outlives a move.
+ * sound passes on conventional strips. A selected compiled room stays
+ * silent until wired and stops on failure. BLKH0LE has its own wiring, because its tail outlives a move.
  */
+import { prepareFourier } from '@waterfallsim/sdk/audio/fourier'
+import { audioKernelFailure, kernelNode } from '@waterfallsim/sdk/audio/kernel'
+import { failRender, listenWorklet, renderEnd } from '@waterfallsim/sdk/audio/render'
 import { workletInput } from '@waterfallsim/studio/scene/worklet-input'
 import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { afterFade, audioNodes, peakReader } from '@waterfallsim/sdk/audio/nodes'
@@ -50,6 +54,7 @@ export function meterReader(port: MessagePort, reading: Pick<StripReading, 'valu
 // AudioWorkletGlobalScope has its own globals outside the DOM library.
 declare const sampleRate: number
 declare const currentTime: number
+declare const currentFrame: number
 declare class AudioWorkletProcessor { readonly port: MessagePort }
 declare function registerProcessor(name: string, processor: new (options: { processorOptions: object }) => AudioWorkletProcessor): void
 
@@ -59,16 +64,32 @@ function register(name: string, channel: typeof workletInput, make: (rate: numbe
     private readonly left = channel()
     private readonly right = channel()
     private open = true
+    private end = 0
     constructor({ processorOptions }: { processorOptions: object }) {
       super()
       this.dsp = make(sampleRate, processorOptions)
+      if ('roomReport' in processorOptions) {
+        this.end = Number(processorOptions.roomReport)
+        this.port.postMessage({ roomReady: true })
+      }
       this.port.onmessage = ({ data }: MessageEvent<'close' | 'read' | 'retire' | object>) => {
-        if (data === 'close') this.open = false
+        if (data === 'close') {
+          this.open = false
+          if (this.end) this.port.postMessage('finished')
+          this.end = 0
+        }
         else if (data === 'retire') this.dsp.retire?.()
         else if (data === 'read') {
           const valves = this.dsp.valves
           this.port.postMessage(valves ? { values: this.dsp.meter, valves } : this.dsp.meter)
-        } else this.dsp.update(data as object)
+        } else {
+          try { this.dsp.update(data as object) }
+          catch (cause) {
+            this.open = false
+            this.port.postMessage('failed')
+            throw cause
+          }
+        }
       }
     }
     process([input]: Float32Array[][], [output]: [[Float32Array, Float32Array]]) {
@@ -78,6 +99,10 @@ function register(name: string, channel: typeof workletInput, make: (rate: numbe
       // bad sample before it can reach either the dry tap or a loop.
       const l = input?.[0], r = input?.[1]
       this.dsp.process(currentTime, l && this.left(l), r && this.right(r), output[0], output[1])
+      if (this.end && currentFrame + output[0].length >= this.end) {
+        this.end = 0
+        this.port.postMessage('finished')
+      }
       return true
     }
   }
@@ -154,6 +179,7 @@ interface StripEffect<Frame extends object> {
   lasts?: boolean
   /** Seconds of history to keep for a brief bypass on an open strip. */
   bypassHold?(frame: Frame): number
+  compiledRoom?(frame: Frame): boolean
 }
 
 /** Get the wiring for one kind of effect. The module loads once per audio context. */
@@ -181,6 +207,10 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
     let on = false, open = true, leaving = false
     let measure: ReturnType<typeof meterReader> | undefined
     let installing = false
+    let compiled = false
+    let stopped: Error | undefined
+    let closeReport: (() => void) | undefined
+    let settle: (() => void) | undefined
     let cancelRelease: (() => void) | undefined
     let scope: { reader: ReturnType<typeof peakReader>; before?: ReturnType<typeof peakReader>; until: number } | undefined
 
@@ -192,7 +222,8 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
     // start dry and only need the audio clock when their targets change.
     let path: 'dry' | 'wet' | 'muted' = 'dry'
     function sync() {
-      const next = node && (on || leaving) ? 'wet' : open ? 'dry' : 'muted'
+      const muted = !open || (compiled && on)
+      const next = node && (on || leaving) ? 'wet' : muted ? 'muted' : 'dry'
       if (next === path) return
       path = next
       adjust(wet.gain, +(next === 'wet'))
@@ -210,10 +241,16 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
       if (node) {
         input.disconnect(node)
         node.disconnect()
-        node.onprocessorerror = null
-        node.port.onmessage = null
-        node.port.postMessage('close')
-        node.port.close()
+        settle?.()
+        if (closeReport) {
+          closeReport()
+          closeReport = undefined
+        } else {
+          node.onprocessorerror = null
+          node.port.onmessage = null
+          node.port.postMessage('close')
+          node.port.close()
+        }
         node = undefined
       }
       measure = undefined
@@ -222,31 +259,87 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
       reading.values.fill(0)
       reading.state = 'idle'
     }
-    function failed() {
+    function failed(cause?: unknown) {
+      if (stopped) return
+      if (compiled) {
+        failRender(ctx, 'MISTBANK')
+        stopped = audioKernelFailure('MISTBANK', node ? 'processor stopped' : 'setup failed', cause)
+      }
       release()
       failure.note()
       reading.state = 'unavailable'
       sync()
+      if (stopped) {
+        ready = Promise.reject(stopped)
+        void ready.catch(() => {})
+      }
+    }
+    function connectRoom(room: AudioWorkletNode) {
+      // Offline worklets can be constructed only once rendering starts.
+      // Wire the graph now and require its last successful quantum before
+      // exporting. Waiting for the constructor here can strand the ship.
+      let confirm: (() => void) | undefined
+      const started = ctx.state === 'running' && !('startRendering' in ctx)
+        ? new Promise<void>(resolve => { confirm = resolve }) : undefined
+      const timeout = started && setTimeout(() => failed(Error('MISTBANK startup timed out')), 5000)
+      settle = () => {
+        if (timeout) clearTimeout(timeout)
+        settle = undefined
+        confirm?.()
+      }
+      let asked = false
+      closeReport = listenWorklet<{ values: Float32Array; valves?: Float32Array } | Float32Array | { roomReady: true }>(
+        ctx, room, 'MISTBANK', data => {
+          if ('roomReady' in data) {
+            settle?.()
+            reading.state = 'active'
+          } else {
+            reading.values.set(data instanceof Float32Array ? data : data.values)
+            reading.valves = data instanceof Float32Array ? undefined : data.valves
+            asked = false
+          }
+        }, failed)
+      measure = () => {
+        if (!asked) {
+          asked = true
+          room.port.postMessage('read')
+        }
+        return reading.valves
+      }
+      return started
     }
     async function load() {
       installing = true
       try {
-        await install(ctx)
+        let program: WebAssembly.Module | undefined
+        if (compiled) [program] = await Promise.all([prepareFourier(), install(ctx)])
+        else await install(ctx)
         if (reading.state !== 'loading' || ctx.state === 'closed') return
-        node = new AudioWorkletNode(ctx, effect.processor, {
+        const options: AudioWorkletNodeOptions = {
           channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2], processorOptions: sent,
-        })
-        node.onprocessorerror = failed
-        measure = meterReader(node.port, reading)
+        }
+        let started: Promise<void> | undefined
+        if (compiled) {
+          if (!program) throw Error('MISTBANK module missing')
+          options.processorOptions = { ...sent, roomReport: renderEnd(ctx) }
+          node = kernelNode(ctx, effect.processor, options, { fourierModule: program })
+          started = connectRoom(node)
+        } else {
+          node = new AudioWorkletNode(ctx, effect.processor, options)
+          node.onprocessorerror = failed
+          measure = meterReader(node.port, reading)
+          reading.state = 'active'
+        }
         input.connect(node).connect(wet)
-        reading.state = 'active'
         sync()
-      } catch {
-        if (reading.state !== 'idle') failed()
+        if (started) await started
+      } catch (cause) {
+        if (reading.state !== 'idle') failed(cause)
       } finally {
         installing = false
-        if (!node) ready = undefined
+        if (!node && !stopped) ready = undefined
       }
+      if (stopped) throw stopped
     }
     function finish() {
       release()
@@ -258,7 +351,7 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
       leaving = !!effect.lasts && fading && (on || leaving)
       on = false
       sync()
-      if (reading.state === 'idle' || !ready || cancelRelease) return
+      if (stopped || reading.state === 'idle' || !ready || cancelRelease) return
       // A pending processor has no tail. Retire this activation before the
       // shared install completes, without scheduling a silent fade marker.
       if (!node || ctx.currentTime === 0) finish()
@@ -277,6 +370,13 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
         cancelRelease = undefined
         on = true
         leaving = false
+        if (stopped) return sync()
+        const required = !!effect.compiledRoom?.(frame)
+        if ((node || installing) && required !== compiled) {
+          compiled = true
+          return failed(Error('MISTBANK engine changed during playback'))
+        }
+        compiled = required
         let message: Partial<Frame> | undefined
         let changed = false
         for (const key in frame) {
@@ -290,8 +390,14 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
           // Automation can cross bypass many times before one module arrives.
           // Keep one waiter per strip, using the latest active frame.
           reading.state = 'loading'
-          if (!installing) ready = load()
-        } else if (node && changed) node.port.postMessage(message ?? sent)
+          if (!installing) {
+            ready = load()
+            void ready.catch(() => {})
+          }
+        } else if (node && changed) {
+          try { node.port.postMessage(message ?? sent) }
+          catch (cause) { failed(cause) }
+        }
         sync()
       },
       /** A parallel return is fed past its effects. It must not get a second dry copy here. */
@@ -299,7 +405,7 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
         open = audible
         sync()
       },
-      get ready() { return reading.state === 'loading' || reading.state === 'active' ? ready : undefined },
+      get ready() { return stopped || reading.state === 'loading' || reading.state === 'active' ? ready : undefined },
       // A brief bypass can leave a delay line running behind the dry wire.
       get running() { return !!node },
       get unavailable() { return reading.state === 'unavailable' },

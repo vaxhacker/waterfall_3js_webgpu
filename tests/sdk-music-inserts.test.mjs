@@ -547,7 +547,9 @@ test('Music selects its room processing when the strip worklets open and Sim kee
   })
   globalThis.AudioWorkletNode = function Worklet(context, name, { processorOptions }) {
     opened.set(name, processorOptions)
-    return Object.assign(context.createGain(), { port: { postMessage() {}, close() {} } })
+    const port = { postMessage() {}, close() {} }
+    if (processorOptions.fourierModule) queueMicrotask(() => port.onmessage?.({ data: { roomReady: true } }))
+    return Object.assign(context.createGain(), { port })
   }
   const frame = project.frame(0)
   const options = {
@@ -572,6 +574,7 @@ test('Music selects its room processing when the strip worklets open and Sim kee
     try {
       rack.update(state, 0, true)
       await rack.ready
+      assert.equal(opened.get('cascade-mistbank')?.fourierModule instanceof WebAssembly.Module, music)
       for (const [key, field] of Object.entries(options))
         assert.equal(opened.get(key)?.[field], music, key)
     } finally {
@@ -724,8 +727,12 @@ test('MISTBANK holds pending reflections across an unrelated rack edit during a 
   ctx.audioWorklet = { async addModule() {} }
   let opens = 0
   globalThis.AudioWorkletNode = function Worklet(context, name) {
-    if (name === 'cascade-mistbank') opens++
-    return Object.assign(context.createGain(), { port: { postMessage() {}, close() {} } })
+    const port = { postMessage() {}, close() {} }
+    if (name === 'cascade-mistbank') {
+      opens++
+      queueMicrotask(() => port.onmessage?.({ data: { roomReady: true } }))
+    }
+    return Object.assign(context.createGain(), { port })
   }
   const base = { ...project.frame(0), audioFxBirdsMistMix: 100, audioFxBirdsMistBypass: 0,
     audioFxBirdsMistPre: 500, audioFxBirdsGateBypass: 1 }
