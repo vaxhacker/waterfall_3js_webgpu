@@ -7,6 +7,8 @@ WaterfallSim and WaterfallMusic are two products built on **WaterfallCore**, the
 | [WaterfallSim](WATERFALLSIM.md) | Sculpt a waterfall, explore scenes and play instruments in a WebGPU landscape | [product.json](products/waterfallsim/product.json) | `npm run play:sim` |
 | [WaterfallMusic](packages/waterfall-core/music/waterfallmusic/README.md) | Sequence patterns, route instruments through effects and export a mix | [product.json](products/waterfallmusic/product.json) | `npm run play:music` |
 
+[Repository map, desktop layouts and screenshots](docs/architecture/waterfallsuite/PICTURES.md)
+
 ## Run both products
 
 A product is a complete experience. An app is a tool inside its desktop, such as MIDI Mixer or Waterfall Designer.

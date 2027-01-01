@@ -1,5 +1,7 @@
 # WaterfallSuite walkthrough
 
+See the [repository map and screenshot gallery](PICTURES.md) for the before-and-after paths, desktop layouts and examples.
+
 A product starts with `product.json`. The document chooses a desktop and its starting state. WaterfallCore supplies the code. An app, such as MIDI Mixer, runs inside that desktop.
 
 ![Both manifests select a runtime and share the desktop, controls, history, scripting and DSP](architecture.png)
