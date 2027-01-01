@@ -13,9 +13,12 @@ The inventory checks import and export names, function arity and fixed scratch p
 | Source | Entry point and consumers | Memory and fallback |
 | --- | --- | --- |
 | tools/audio-wasm/kernels.wat | src/audio/fourier.ts. Spectral effects call fft, long rooms call mac, Opal calls advance. | The host imports fixed memory. Share FFT scratch only across synchronous transforms in the same scope. Keep room history and each voice's phase separate. Use the JavaScript implementation when SIMD, compilation or module transfer fails. |
+| [tools/dither-wasm/kernel.wat](../dither-wasm/README.md) | examples/mixer/dither.ts. The shared Song and Four WAV worker calls channel once per channel and block. | Eleven private 64 KiB pages. Reuse within one job. JavaScript resumes at the last completed block if needed. |
 | tools/mic-wasm/kernel.wat | src/audio/field/block.ts. Studio microphones call run for a full 128-frame block. | One private 64 KiB page per instance. JavaScript and the kernel see the same filter state. Head shadow, removal fades and other block lengths take the JavaScript path. |
 | tools/tube-wasm/generate.mjs | examples/mixer/waterfallmusic/guitar/tubes.ts. Amp calls cascade or triode, Pedal calls triode, for blocks of any length. | One 64 KiB page for all devices. The host puts a circuit in before each block and takes its state out after it. A device keeps the solver it started with. JavaScript plays until the module is ready, where SIMD is missing, and for a rig with the same signal on both sides. |
 | tools/warp-wasm/kernel.wat | examples/mixer/waterfallmusic/devices/warp-simd.ts. One Wave and Drumwelt call score through the same Warp reader. | One private 64 KiB page. Consume results synchronously before reusing the scratch. The scalar reader handles unsupported searches, odd tails and the first notes while compilation is pending. |
+
+Run `node --test tests/sdk-music-export-files.test.mjs` for WAV parity and worker recovery.
 
 The shared memory in render-pauses.ts carries offline scheduling data. It has no executable DSP module.
 

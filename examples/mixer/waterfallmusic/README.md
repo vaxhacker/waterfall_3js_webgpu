@@ -148,7 +148,17 @@ Each of the four tapes holds up to two minutes. Tapes last for this session. Cho
 
 Choose **Export WAV** on the bottom bar to export the whole mix, even when an instrument window is open. Type a whole number in **Bars** and press Enter or **Export**. One stereo WAV starts at the first bar and includes the mix, returns and main effects. For example, eight bars of 4/4 at 120 BPM take 16 seconds. The duration beside the field follows the tempo and bar length. A longer render keeps the pattern running for the requested number of bars, up to ten minutes. Firefox takes two to three times as long as Chrome.
 
-Open **Options** for bit depth, dither, normalization and looping. Both song and tape exports use **Auto** to add triangular dither once when writing 16-bit or 24-bit audio. Choose **Off** if you already added dither. Choose **32-bit float** to keep headroom for further editing. Float exports skip dither. **Render as loop** folds the mix’s tail into the beginning without changing the file length. The **Loop** controls in One Wave and DRUMWELT only change how their samples play. **Normalize** raises the highest peak of the mix to full scale. If the file clips, lower the level, normalize or choose 32-bit float.
+Open **Options** for bit depth, dither, normalization and looping. Both song and tape exports use **Auto** to add triangular dither once when writing 16-bit or 24-bit audio. Choose **Off** if you already added dither. Choose **32-bit float** to keep headroom for further editing. Float exports skip dither. **Render as loop** folds the mix’s tail into the beginning without changing the file length. The **Loop** controls in One Wave and DRUMWELT only change how their samples play. **Normalize** adjusts the gain from the highest peak. Custom dither leaves a little room for the added noise. If the file clips, lower the level, normalize or choose 32-bit float.
+
+### Custom dither
+
+Four and Song share the same **Export** window and format settings. Choose **Custom** in **Dither** to keep two profiles, A and B. Copy one to the other before editing, or undo and redo changes. The selected profile applies to the next export. To compare files fairly, keep source, gain and bit depth fixed.
+
+- Use **Triangular**, **Flat**, **Optimum** for a general master. **Rectangular** uses less noise, which can vary with the signal. **Round** and **Truncate** are undithered comparisons.
+- **Dither shape** changes the color of the added noise. **Dither level** changes its amount. Low can distort quiet signals. High increases noise.
+- **Noise shaping** moves error toward higher frequencies. **Tilt** progressively reduces low-frequency noise. **Focus** reduces it most around 3.5 kHz. A through C increase the effect. Strong curves and High settings together can add considerable treble noise. Use shaping only for final delivery at 44.1 kHz or above.
+- **Precision** follows the file depth unless you select fewer bits. For example, compare 12-bit sound in a 16-bit WAV. Switch back to **Match file** for delivery.
+- **Auto Black** keeps empty channels silent and stops noise after 100 ms of exact silence. Leave **Clip peaks** on to limit out-of-range samples. Turn it off to stop the export on overload. Use 32-bit float when you need to retain overs.
 
 ## History and Explorer
 
@@ -553,7 +563,8 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/transport`                                    | `MusicTransport`, `renderSong(project, seconds, tap?, options?)`, `renderStrips`, `exportSong`                             |
 | `@waterfallmusic/sdk/render-pauses`                                | `renderPauses(ctx, taps, pace)` stops an offline render at exact frames, also in Firefox, which has no `suspend()` for it  |
 | `@waterfallmusic/sdk/export-window`                                | `exportAudio(project, choices, bars, { signal, progress })`, the `<music-export>` element and `exportApp`                  |
-| `@waterfallmusic/sdk/wave`, `/zip`                                 | `wave(buffer, lead, { bits, full })`, `peakLevel`, `download` and `zip(entries)` without compression                       |
+| `@waterfallmusic/sdk/wave-format`, `/dither`                        | Shared `<music-wave-format>`, `standard`, `readDither`, `DitherSettings` and `WaveDither`                                      |
+| `@waterfallmusic/sdk/wave`, `/zip`                                 | `wave(buffer, lead, { bits, full, dither })`, `peakLevel`, `download` and `zip(entries)` without compression                       |
 | `@waterfallmusic/sdk/appearance`                                   | `DesktopPictures` and `installAppearance` for the desktop host                                                             |
 | `@waterfallmusic/sdk/desktop`                                      | `DuetDesktop`, the window host shared by the two examples                                                                  |
 | `@waterfallmusic/sdk/ui`                                           | Workstation windows, orb and channel controls                                                                              |

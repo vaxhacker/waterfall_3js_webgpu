@@ -14,6 +14,8 @@ assert.ok(!args.length || source, 'Usage: node tools/release/wasm.mjs [--check-s
 const kernels = [
   { dir: 'audio-wasm', host: 'src/audio/fourier.ts', literal: 'fourierBytes', encoding: 'base64',
     functions: { fft: 5, mac: 3, advance: 3 }, ownedPages: 0 },
+  { dir: 'dither-wasm', host: 'examples/mixer/dither.ts', literal: 'encoded', encoding: 'base64',
+    functions: { channel: 14 }, ownedPages: 11 },
   { dir: 'mic-wasm', host: 'src/audio/field/block.ts', literal: 'encoded', encoding: 'base64',
     functions: { run: 1 }, ownedPages: 1 },
   { dir: 'tube-wasm', host: 'examples/mixer/waterfallmusic/guitar/tubes.ts', literal: 'tubeBytes',

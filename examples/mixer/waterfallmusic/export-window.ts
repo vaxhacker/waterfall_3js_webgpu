@@ -3,7 +3,8 @@ import { createRef, ref } from 'lit/directives/ref.js'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { checkField } from '@waterfallsim/studio/ui/preference-fields'
-import { waveDepths, type WaveFormat } from '@waterfallmusic/sdk/wave-format'
+import { readDither } from '@waterfallmusic/sdk/dither'
+import { readProfiles, waveDepths, type WaveFormat } from '@waterfallmusic/sdk/wave-format'
 import type { MusicKey } from '@waterfallmusic/sdk/key'
 import '@waterfallmusic/sdk/key'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -32,7 +33,7 @@ export function exportStereo(
   const { blob, clipped, silent } = wave(buffer, 0, {
     bits,
     dither,
-    full: peak >= normalizationFloor ? peak : 1,
+    ...(peak >= normalizationFloor && { full: peak }),
   })
   return { name, blob, silent, clipped }
 }
@@ -99,10 +100,11 @@ const memory = 'waterfallmusic.export.v1'
 /** Read only format preferences. Old sessions could remember a strip selection. */
 function recall(): ExportChoices {
   try {
-    const { bits, dither, normalize, loop } = JSON.parse(localStorage.getItem(memory) ?? '{}')
+    const { bits, dither, profiles, normalize, loop } = JSON.parse(localStorage.getItem(memory) ?? '{}')
     return {
       bits: waveDepths.includes(bits) ? bits : 16,
-      dither: dither === 'off' ? 'off' : 'auto',
+      dither: readDither(dither),
+      profiles: readProfiles(profiles),
       normalize: normalize === true,
       loop: loop === true,
     }
@@ -258,6 +260,13 @@ export class MusicExport extends LitElement {
         result.name +
         '.' +
         (result.silent ? ' It is silent.' : result.clipped ? ' It clips.' : '')
+      if (typeof choices.dither === 'object' && choices.bits !== 32) {
+        const channels =
+          result.left && result.right ? 'L + R' : result.left ? 'L only' : result.right ? 'R only' : 'Silent'
+        this.notice += ' ' + channels + ' input.'
+        if (result.blacked && choices.dither.autoBlack) this.notice += ' Auto Black engaged.'
+        if (result.saturated) this.notice += ' PCM peaks limited.'
+      }
     } catch (error) {
       if (this.project.scene === scene) {
         this.failed = !job.signal.aborted
@@ -310,7 +319,7 @@ export class MusicExport extends LitElement {
       <details>
         <summary>Options</summary>
         <div class="fields options">
-          <music-wave-format .bits=${this.choices.bits} .dither=${this.choices.dither}
+          <music-wave-format .bits=${this.choices.bits} .dither=${this.choices.dither} .profiles=${this.choices.profiles}
             @format-change=${(event: CustomEvent<Partial<WaveFormat>>) => this.choose(event.detail)}></music-wave-format>
           <div class="checks">
             ${this.tape ? null : this.check('Render as loop', 'loop')}
