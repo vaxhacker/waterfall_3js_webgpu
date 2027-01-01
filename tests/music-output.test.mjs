@@ -956,6 +956,32 @@ test('bars played before a page turned keep their notes in a new output', async 
   assert.notEqual(notes(), before)
 })
 
+for (const rate of [32000, 44100, 48000, 88200, 96000]) test('visible rack survives a 4096-frame output clock at ' + rate, async t => {
+  const w = world(t)
+  w.musicOutput.set({ rate, buffer: 4096 })
+  const hits = []
+  w.devices.stackshack.create = () => ({
+    update() {}, close() {}, pulse() {},
+    trigger(_patch, frame) {
+      assert.ok(frame.time >= w.ctx.currentTime - 1e-9)
+      hits.push(frame.time)
+    },
+  })
+  const s = w.project.sequence
+  s.clock(240, 16)
+  for (let step = 1; step <= 16; step++) s.setStep(1, step, { velocity: 100 })
+  w.project.setConstellation({ stackshack: { ...w.fresh('stackshack'), on: true, channel: 1 } })
+  await w.transport.play()
+  assert.equal(w.transport.error, '')
+  const { ctx } = w
+  const batch = 4096 / rate
+  const ticks = Math.ceil((ctx.start + 4) / batch)
+  for (let k = 1; k <= ticks; k++) tick(w, k * batch - ctx.start)
+  const booked = hits.filter(time => time < ctx.start + 4 - 1e-8)
+  assert.equal(booked.length, 64)
+  for (let i = 0; i < booked.length; i++) assert.ok(Math.abs(booked[i] - ctx.start - i / 16) < 1e-8)
+})
+
 test('a modulated rack can refill between paints without asking for a whole panel', async t => {
   const w = world(t)
   const { project, transport } = w
