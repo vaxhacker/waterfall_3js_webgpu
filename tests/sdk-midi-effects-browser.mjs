@@ -1,7 +1,7 @@
 import { picked } from './music-dropdown.mjs'
 import { play, plays, routeMenu } from './sdk-music-routes.mjs'
 import { closeDevice, deviceWindow, emptyTrackChecks, fillTracks, openDevice } from './sdk-music-tracks.mjs'
-import { returnChecks } from './sdk-music-returns-ui.mjs'
+import { checkTapeRow, returnChecks } from './sdk-music-returns-ui.mjs'
 import assert from 'node:assert/strict'
 
 /** Run against a freshly opened installed WaterfallMusic workstation. */
@@ -233,6 +233,7 @@ export async function stripRoutingChecks(page) {
   const tape = routeMenu(outputs, 'Main Tape To')
   assert.equal(await tape.value(), '0')
   assert.equal(await strips.getByRole('combobox', { name: / Tape To$/ }).count(), 16)
+  await checkTapeRow(outputs)
   const first = strips.first()
   const mono = routeMenu(first, await first.locator('music-route-menu[caption="Tape To"]').evaluate(el => el.label))
   await tape.choose('1')
@@ -289,6 +290,7 @@ export async function stripRoutingChecks(page) {
   assert.equal(await routeMenu(outputs,'Audio 02 Audio To').value(),'main')
   const stage = outputs.getByRole('combobox',{name:'Audio 12 tap',exact:true})
   assert.equal((await stage.innerText()).trim(),'Post FX')
+  await checkTapeRow(outputs)
   await incoming.choose('Field','pre')
   assert.match(await strips.nth(11).evaluate(el=>el.audioStrip.input),/Audio 2 · Pre FX/)
   assert.equal((await incoming.row('')).name, 'No Input')

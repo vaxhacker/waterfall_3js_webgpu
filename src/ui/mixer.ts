@@ -542,7 +542,8 @@ export class SoundMixer extends AudioPanel {
   private strip(id:TrackId,index=0){
     const info = this.stripInfo(id)
     const channelName=id==='Master'||isReturn(id)||info?.letter?undefined:this.channelNames?.[index]
-    return html`<mix-strip .haptics=${this.haptics} ?data-io=${!!info?.io} .channelNumber=${channelName===undefined?undefined:index+1}
+    const mainRouting = id === 'Master' && this.externalTransport && !!this.audioStrips
+    return html`<mix-strip .haptics=${this.haptics} ?data-io=${!!info?.io || mainRouting} .channelNumber=${channelName===undefined?undefined:index+1}
       .channelName=${channelName} .audioStrip=${info} .fed=${isReturn(id) ? this.fed : undefined} .mainName=${this.mainName} role="group" aria-label=${this.channelName(id)+' channel'}
       data-channel=${info?.letter ?? (id==='Master'?'L · R':isReturn(id)?id.slice(-1):String(index+1).padStart(2,'0'))}
       data-return=${info?.letter ?? nothing}
