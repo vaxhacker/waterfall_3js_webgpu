@@ -1,6 +1,7 @@
 import { formatDb } from '@waterfallsim/studio/ui/level-reading'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { sampleTogether } from '@waterfallsim/studio/ui/visible-meter'
 import { watchMeter } from '@waterfallsim/studio/ui/window-stack'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { mixerBuses, type MeterId } from '@waterfallsim/studio/scene/mixer'
@@ -89,7 +90,8 @@ export class SpectraScope extends LitElement {
   private reader: ReturnType<typeof openSpectra> | undefined
   private frame: SpectraFrame | undefined
   private probe: Probe | undefined
-  private timer = 0
+  private timer: (() => void) | undefined
+  private cadence = 0
   private analysisFailed = false
   private sourceMenuOpen() {
     return CSS.supports('appearance', 'base-select') && CSS.supports('selector(select:open)') &&
@@ -196,8 +198,8 @@ export class SpectraScope extends LitElement {
   private stop() {
     if (this.repaint !== undefined) cancelAnimationFrame(this.repaint)
     this.repaint = undefined
-    window.clearTimeout(this.timer)
-    this.timer = 0
+    this.timer?.()
+    this.timer = undefined
     this.release()
     if (!this.held) {
       this.frozen = undefined
@@ -223,8 +225,8 @@ export class SpectraScope extends LitElement {
     }
   }
   private readonly reset = () => {
-    window.clearTimeout(this.timer)
-    this.timer = 0
+    this.timer?.()
+    this.timer = undefined
     this.sync()
   }
   private readonly sync = () => {
@@ -250,7 +252,14 @@ export class SpectraScope extends LitElement {
   private readonly tick = () => {
     // The query can change while the browser is still painting the trace.
     // Read it on each pass in case that change event never reached this scope.
-    this.timer = window.setTimeout(this.tick, this.reduced.matches ? 250 : 50)
+    const cadence = this.reduced.matches ? 250 : 50
+    // Align the projection and window so their shared tap can reuse one
+    // FFT per audio timestamp. A failed first read must cancel its own tick.
+    if (!this.timer || cadence !== this.cadence) {
+      this.timer?.()
+      this.cadence = cadence
+      this.timer = sampleTogether(this.tick, cadence)
+    }
     const tap = this.audio?.state === 'running' ? this.audio.scopeTap(this.source) : undefined
     if (tap !== this.reader?.tap || (!tap && this.frame)) {
       this.release()
