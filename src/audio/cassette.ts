@@ -107,12 +107,18 @@ export function cassetteKernel(
     if (packet && stock !== next.stock && next.stock !== target?.stock) packet.destination.set(curves[next.stock]!)
     target = next
   }
+  // The record gain moves by the same number of dB in every frame. In even steps of the gain
+  // itself, a fall from +24 to −24 dB would go its last 21 dB within one millisecond. Wow and
+  // the low cut at replay keep the tape slightly apart from the linked gain that undoes this,
+  // and at such a pace that is enough for a click. The packets need the very same numbers.
+  const toward = (now: number, drive: number, share: number) => now * (drive / now) ** share
   function glide() {
     if (!ramp) return
     const u = 1 / ramp--
     for (let i = 0; i < keys.length; i++) {
       const key = keys[i]!
-      p[key] += (target.values[key] - p[key]) * u
+      const to = target.values[key]
+      p[key] = key === 'drive' ? toward(p.drive, to, u) : p[key] + (to - p[key]) * u
     }
     if (adjustingHead) for (let i = 0; i < 17; i++) contact[i] = contact[i]! + (target.contact[i]! - contact[i]!) * u
     // Change the transfer by crossfading its two evaluations. Copy the full
@@ -344,7 +350,7 @@ export function cassetteKernel(
         if (steps) {
           const u = 1 / steps--
           v.mono += (to.mono - v.mono) * u
-          v.drive += (to.drive - v.drive) * u
+          v.drive = toward(v.drive, to.drive, u)
           v.reference += (to.reference - v.reference) * u
           v.rec1 += (to.rec1 - v.rec1) * u
           v.rec2 += (to.rec2 - v.rec2) * u

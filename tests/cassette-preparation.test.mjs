@@ -243,6 +243,33 @@ test('a change of recorder or magnetic rate during a note goes through silence w
   }
 })
 
+test('the record gain of a cassette goes over its whole range without a click', () => {
+  const size = 128, change = 120
+  const settings = { ...frame, ShellBed: 0, ShellModNoise: 0, ShellMemory: 0 }
+  for (const [from, to] of [[24, -24], [-24, 24]]) {
+    let usual = 0, most = 0
+    // A change that hits a zero of the wave hides the jump.
+    for (let phase = 0; phase < 4; phase++) {
+      const deck = m.createTapeDeck(rate)
+      const l = new Float32Array(size), x = l.slice(), y = l.slice()
+      let last = 0
+      for (let block = 0; block < 180; block++) {
+        // Below the knee of the tape with 24 dB more as well. Bass stays longest in the low cut.
+        for (let i = 0; i < size; i++)
+          l[i] = .003 * Math.sin(2 * Math.PI * (100 * (block * size + i) / rate + phase / 4))
+        deck.process({ ...settings, Record: block < change ? from : to }, l, l, x, y)
+        for (const v of x) {
+          const step = Math.abs(v - last)
+          if (block >= change) most = Math.max(most, step)
+          else if (block >= change - 8) usual = Math.max(usual, step)
+          last = v
+        }
+      }
+    }
+    assert.ok(usual > 0 && most < 2 * usual, from + ' to ' + to + ' dB: ' + most / usual + ' times the usual step')
+  }
+})
+
 test('a linked record gain changes on the tape and at replay for the same moment of the music', () => {
   const size = 128, change = 120
   // Well below the knee, so that the tape itself hardly changes the level.
