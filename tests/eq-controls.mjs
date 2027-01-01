@@ -159,6 +159,19 @@ test('the movement dials lead to the dial that wakes them', () => {
   assert.match(m.displayValue(at('CThreshold'), -30), /^.30(\.0)? ?dB/)
 })
 
+test('jumping to a hidden EQ knee lands quietly on its prerequisite', () => {
+  const { panel, saved, at } = editor('Master')
+  panel.lane = 0
+  panel.selected = 2
+  saved[at('CType')] = m.filterChoices.findIndex(([, type]) => type === 'peaking')
+  saved[at('CRange')] = -6
+  saved[at('CThreshold')] = .1
+  saved[at('CSpectral')] = 0
+  assert.deepEqual(panel.gate(at('CFirm')), { focus: at('CThreshold') })
+  saved[at('CSpectral')] = 1
+  assert.deepEqual(panel.gate(at('CFirm')), { focus: at('CSpectral') })
+})
+
 test('a comparison ends with its channel and offers a match only after it has listened', t => {
   // Both channels hold a steady hiss, and the second one has a little less on top.
   let now = 0

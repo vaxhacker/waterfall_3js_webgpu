@@ -512,9 +512,9 @@ export class Equalizer extends SettingsPanel {
       const still = !hasGain(filterChoices[Math.round(this.base[at(`${id}Type`)])]![1])
       if (!still && this.base[at(`${id}Range`)] && field === at(`${id}Firm`)) {
         if (this.base[at(`${id}Spectral`)] >= .5)
-          return { focus: at(`${id}Spectral`), hint: 'Turn off Spectral to choose the knee.' }
+          return { focus: at(`${id}Spectral`) }
         if (this.base[at(`${id}Threshold`)] > 0)
-          return { focus: at(`${id}Threshold`), hint: 'Set a manual threshold to choose the knee.' }
+          return { focus: at(`${id}Threshold`) }
       }
       return still || field === at(`${id}Range`)
         ? { focus: at(`${id}Type`), hint: 'Only a bell or a shelf can move with the level.' }

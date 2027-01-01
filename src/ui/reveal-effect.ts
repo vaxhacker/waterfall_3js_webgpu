@@ -28,5 +28,5 @@ export async function revealEffect(rack: LitElement, field: Field, reverb?: stri
   }
   const found = await revealSetting(rack, field)
   const gate = found ? undefined : eq?.gate(field)
-  return gate && await revealSetting(rack, gate.focus) ? gate.hint : found
+  return gate && await revealSetting(rack, gate.focus) ? gate.hint ?? true : found
 }
