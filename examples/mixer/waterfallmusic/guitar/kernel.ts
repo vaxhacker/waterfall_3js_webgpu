@@ -56,10 +56,24 @@ export function sameSides(left: Float32Array, right: Float32Array) {
   return true
 }
 
+// Partial overlap can erase a later input block. Check the entire phrase
+// as well as calls from streaming hosts that supply their own slices.
+function cabinetMonoOutput(a: Float32Array, b: Float32Array) {
+  if (a.buffer !== b.buffer) return false
+  if (a.byteOffset === b.byteOffset && a.byteLength === b.byteLength) return true
+  if (a.byteOffset < b.byteOffset + b.byteLength && b.byteOffset < a.byteOffset + a.byteLength)
+    throw new RangeError('Overlapping Cabinet channels')
+  return false
+}
+
 /** Stream blocks in place. Delay parallel sources by the returned latency
  * in host frames. Process that many final zero frames to recover the end
  * of a finite phrase. Use renderEffect for an already aligned buffer.
- * Set twins only if the entire signal is identical on both sides. */
+ * Set twins only if the entire signal is identical on both sides.
+ * Cabinet accepts disjoint outputs or views of the same mono frames made
+ * from one buffer object. Keep stereo ranges disjoint across calls too.
+ * Use beginPhrase to reject partial overlap before slicing a whole buffer.
+ * A mono destination gets the mean of both ears after the wet/dry mix. */
 export function createProcessor(
   effect: RigEffect,
   patch: Record<string, number>,
@@ -119,7 +133,12 @@ export function createProcessor(
     const dry = separateDry ? new Float32Array(capacity + latency) : undefined
     function up(input: Float32Array, at: number, n: number) {
       if (cab) {
-        for (let j = 0; j < n; j++) work[j] = input[at + j]!
+        // Sanitize before speaker motion and the linked mic detector can
+        // carry a bad source sample into both ears and subsequent blocks.
+        for (let j = 0; j < n; j++) {
+          const x = input[at + j]!
+          work[j] = Number.isFinite(x) ? x : 0
+        }
       } else {
         // Prevent a malformed frame from poisoning the recursive filters.
         for (let j = at; j < at + n; j++) if (!Number.isFinite(input[j])) input[j] = 0
@@ -157,6 +176,7 @@ export function createProcessor(
   function process(a: Float32Array, b: Float32Array) {
     if (a.length !== b.length) throw new RangeError('Mismatched channel lengths')
     if (!left || !right) return
+    const monoOut = cab && cabinetMonoOutput(a, b)
     for (let at = 0; at < a.length; at += capacity) {
       const n = Math.min(capacity, a.length - at)
       left.up(a, at, n)
@@ -194,8 +214,14 @@ export function createProcessor(
         left.work[j] = x + balance * (gain * (desk ? desk.left : l) - x)
         right.work[j] = y + balance * (gain * (desk ? desk.right : r) - y)
       }
-      left.down(a, at, n)
-      right.down(b, at, n)
+      if (monoOut) {
+        // A centered input can still feed a hard-panned mic. Fold before
+        // writing the shared buffer so the second ear cannot erase the first.
+        for (let j = 0; j < n; j++) a[at + j] = 0.5 * (left.work[j]! + right.work[j]!)
+      } else {
+        left.down(a, at, n)
+        right.down(b, at, n)
+      }
     }
     if (duplicate && a !== b) b.set(a)
   }
@@ -206,6 +232,7 @@ export function createProcessor(
  * needed, then finish once before exposing any of the result. */
 export function beginPhrase(effect: RigEffect, patch: Record<string, number>, frame: StereoFrame) {
   const { left, right } = frame
+  if (effect === 'Cabinet' && !dryStage(effect, patch)) cabinetMonoOutput(left, right)
   const { process, latency } = createProcessor(effect, patch, frame.rate, sameSides(left, right))
   const size = left.length
   if (!latency || !size) return { process }

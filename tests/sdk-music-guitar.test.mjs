@@ -321,6 +321,98 @@ test('all 13 capsule models work on each of the eight independent stands', () =>
   }
 })
 
+test('Cabinet cleans malformed input before both speaker and microphone histories', () => {
+  const input = pair(513)
+  input[0][127] = NaN
+  input[1][128] = Infinity
+  input[0][234] = -Infinity
+  const clean = input.map(line => line.map(x => Number.isFinite(x) ? x : 0))
+  function process(patch, source, size) {
+    const channels = source.map(line => line.slice())
+    const cabinet = createProcessor('Cabinet', patch, 48000)
+    for (let i = 0; i < channels[0].length; i += size)
+      cabinet.process(...channels.map(line => line.subarray(i, i + size)))
+    return channels
+  }
+  for (const audioCabCapture of [0, 1, sdk.fieldCapture]) {
+    for (const audioCabResponse of [0, 1]) {
+      for (const audioCabMotion of [0, 55]) {
+        for (const audioCabMix of [50, 100]) {
+          const patch = { audioCabCapture, audioCabResponse, audioCabMotion, audioCabMix }
+          const expected = process(patch, clean, 513)
+          assert.ok(expected.every(line => line.every(Number.isFinite)))
+          for (const size of [117, 513]) assert.deepEqual(process(patch, input, size), expected)
+        }
+      }
+    }
+  }
+  for (const dry of [{ audioCabBypass: 1 }, { audioCabMix: 0 }])
+    assert.deepEqual(process({ ...dry, audioCabCapture: sdk.fieldCapture }, input, 117), input)
+})
+
+test('Cabinet writes a shared mono destination once, after pan and dry blend', () => {
+  const input = signal(513, 0.07)
+  const frame = (patch, left, right) => sdk.renderEffect('Cabinet', patch, { left, right, rate: 48000 })
+  const desk = { audioCabCapture: sdk.fieldCapture, audioCabSolo: 1, audioCabMic1Model: 5, audioCabRoom: 0 }
+  for (const audioCabMic1Pan of [-100, 0, 100]) {
+    for (const audioCabMix of [50, 100]) {
+      for (const audioCabResponse of [0, 1]) {
+        const patch = { ...desk, audioCabMic1Pan, audioCabMix, audioCabResponse }
+        // Two adjacent channels in one allocation still count as stereo.
+        const storage = new Float32Array(2 * input.length)
+        const left = storage.subarray(0, input.length)
+        const right = storage.subarray(input.length)
+        left.set(input)
+        right.set(input)
+        frame(patch, left, right)
+        if (audioCabMic1Pan) assert.notDeepEqual(left, right)
+        const mono = left.map((x, i) => (x + right[i]) * 0.5)
+        assert.ok(mono.some(x => Math.abs(x) > 1e-6))
+        for (const view of [false, true]) {
+          const output = new Float32Array(input.length + 8).fill(1)
+          const shared = output.subarray(4, -4)
+          shared.set(input)
+          frame(patch, shared, view ? shared.subarray() : shared)
+          // Stereo rounds each ear separately. Mono rounds the sum once.
+          for (let i = 0; i < input.length; i++) assert.ok(Math.abs(shared[i] - mono[i]) < 1e-7)
+          assert.equal(output[3], 1)
+          assert.equal(output.at(-4), 1)
+        }
+      }
+    }
+  }
+  const before = input.slice()
+  const processor = createProcessor('Cabinet', desk, 48000)
+  const a = input.subarray(0, -1)
+  const b = input.subarray(1)
+  assert.throws(() => processor.process(a, b), /Overlapping Cabinet/)
+  assert.throws(() => processor.process(b, a), /Overlapping Cabinet/)
+  // A short chunk can look disjoint while the full phrase overlaps.
+  const phrase = { left: input.subarray(0, 300), right: input.subarray(200, 500), rate: 48000 }
+  assert.throws(() => sdk.beginPhrase('Cabinet', desk, phrase), /Overlapping Cabinet/)
+  sdk.renderEffect('Cabinet', { ...desk, audioCabBypass: 1 }, phrase)
+  assert.deepEqual(input, before)
+})
+
+test('a rejected Cabinet overlap leaves streaming mono and its filter history untouched', () => {
+  const patch = {
+    audioCabCapture: sdk.fieldCapture, audioCabSolo: 1, audioCabMic1Model: 5,
+    audioCabMic1Pan: -100, audioCabResponse: 1, audioCabRoom: 0, audioCabMix: 100,
+  }
+  const mono = signal(513, 0.07)
+  const a = mono.slice(), b = mono.slice()
+  const stream = createProcessor('Cabinet', patch, 48000)
+  assert.throws(() => stream.process(mono.subarray(1), mono.subarray(0, -1)), /Overlapping Cabinet/)
+  const reference = createProcessor('Cabinet', patch, 48000)
+  reference.process(a, b)
+  assert.ok(a.some(x => Math.abs(x) > 1e-6))
+  for (let i = 0; i < mono.length; i += 117) {
+    const chunk = mono.subarray(i, i + 117)
+    stream.process(chunk, chunk.subarray())
+  }
+  for (let i = 0; i < mono.length; i++) assert.ok(Math.abs(mono[i] - 0.5 * (a[i] + b[i])) < 1e-7)
+})
+
 test('eight stands preserve block timing, solo, mute, position and channel patch recall', () => {
   const { standKey, deskPatch, deskMix, arrange, fieldCapture, stands, fitMic, nudgeMic } = sdk
   const patch = { ...deskPatch(arrange(5)), audioCabCapture: fieldCapture }
