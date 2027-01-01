@@ -1721,3 +1721,39 @@ test('a Warp failure during a drum worker handover pauses both channels', async 
   assert.match(transport.error, /Warp .* SIMD search failed/)
   assert.equal(transport.rendered, undefined)
 })
+
+test('carried laps reuse only matching instrument takes across live edits', async t => {
+  const { s, song, ctx, transport, run } = desk(t)
+  s.clock(180, 8)
+  for (const channel of [2, 3]) {
+    s.editChain(channel, { add: 'legowelt' })
+    s.editChain(channel, { add: 'bufferbend' })
+    s.editChain(channel, { configure: 'bufferbend', patch: { amount: 55 } })
+    s.setStep(channel, 1, { note: 36, velocity: 97 })
+    s.setStep(channel, 8, { note: 37, velocity: 88, delayMs: 180 })
+  }
+  await transport.play()
+  run(transport.start + .1)
+  const voice = (n, parts = transport.rendered) =>
+    parts.voices.find(p => p.channel === n && p.source === 'Synth')
+  assert.ok(transport.rendered.last > 0, 'the delayed attacks require another lap')
+  const edit = (change, changed) => {
+    const old = [voice(2), voice(3)]
+    change()
+    run(ctx.currentTime + .09)
+    const cold = api.renderParts(song, true)
+    for (const n of [2, 3]) {
+      const played = voice(n), expected = voice(n, cold)
+      assert.equal(played.buffer === old[n - 2].buffer, n !== changed, 'reuse MIDI ' + n)
+      assert.notEqual(expected.buffer, played.buffer)
+      assert.equal(played.prefix, expected.prefix)
+      assert.equal(played.opening, expected.opening)
+      sameBuffer(played.buffer, expected.buffer)
+    }
+  }
+  edit(() => s.setChannel(2, { pan: 34 }), 2)
+  edit(() => s.setStep(3, 8, { velocity: 50 }), 3)
+  edit(() => s.setStep(3, 8, { velocity: 88 }), 3)
+  edit(() => s.editChain(2, { configure: 'bufferbend', patch: { amount: 60 } }), 2)
+  edit(() => s.setStep(4, 1, { note: 61, velocity: 81 }), 0)
+})

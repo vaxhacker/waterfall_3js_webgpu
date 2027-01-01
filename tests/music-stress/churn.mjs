@@ -95,6 +95,7 @@ export async function churn(config, rack) {
     return id
   }
 
+  let lastMidi
   const edits = {
     device, route, toggle,
     fader(n) {
@@ -103,6 +104,24 @@ export async function churn(config, rack) {
       sequence.setChannel(n, { pan, volume })
       const row = sequence.channel(n, false)
       check(row.pan === pan && row.volume === volume, 'faders ' + n)
+    },
+    midiStep(n) {
+      const field = config.midiStep === 'repeat' ? 'volume' : config.midiStep
+      const old = sequence.channel(n, false)[field]
+      const next = config.midiStep === 'repeat' ? old : old === 127 ? 126 : old + 1
+      const revision = sequence.performanceVersion
+      sequence.setChannel(n, { [field]: next })
+      lastMidi = { channel: n, field, old, next, revision, after: sequence.performanceVersion }
+      check(sequence.channel(n, false)[field] === next, field + ' ' + n)
+    },
+    audio(n) {
+      const bus = project.audioTo(n)
+      check(bus !== 'off', 'audio output ' + n)
+      const key = 'audioMix' + bus + 'Dry'
+      const level = draw(48) - 48
+      draw(78) // Consume the second MIDI fader draw so both probes pick the same channels.
+      project.tune({ [key]: level })
+      check(project.settings[key] === level, key)
     },
     step(n) {
       const i = draw(sequence.length)
@@ -120,6 +139,9 @@ export async function churn(config, rack) {
   }
   const cycle = {
     baseline: [],
+    midi: [config.midiStep ? 'midiStep' : 'fader'],
+    audio: ['audio'],
+    route: ['route'],
     mix: ['fader', 'device', 'route', 'fader'],
     score: ['step', 'timing', 'step'],
     windows: ['toggle'],
@@ -128,12 +150,16 @@ export async function churn(config, rack) {
   if (!Array.isArray(cycle)) throw Error('Unknown gesture mode ' + mode)
   const byKind = {}
   let actions = 0
+  if (config.settleMs) {
+    await new Promise(resolve => setTimeout(resolve, config.settleMs))
+    if (!desk.transport.playing || desk.closed) throw Error('Playback lost before edits')
+  }
   for (let round = 0; round < rounds; round++) {
     if (config.debug) console.debug('music-stress burst ' + (round + 1) + ' after ' + actions + ' edits')
     const start = performance.now()
     for (let i = 0; cycle.length && i < burst; i++) {
       const kind = cycle[actions % cycle.length]
-      const channel = pick(channels)
+      const channel = config.channel ?? pick(channels)
       if (config.debug && actions < 1000) performance.mark('gesture-' + (actions + 1) + '-' + kind)
       const before = performance.now()
       let label = kind
@@ -150,8 +176,17 @@ export async function churn(config, rack) {
     if (cycle.length) window.__stressMeasure('burst', performance.now() - start)
     // Resume in a task after the frame, so Lit and the transport timer get
     // a turn even when all the gestures in a burst are synchronous.
-    await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)))
+    await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, config.gapMs ?? 0)))
     if (!desk.transport.playing || desk.closed) throw Error('Playback lost in round ' + (round + 1))
+  }
+  if (config.drainMs) {
+    await new Promise(resolve => setTimeout(resolve, config.drainMs))
+    if (!desk.transport.playing || desk.closed) throw Error('Playback lost after edits')
+  }
+  if (lastMidi) {
+    const { channel, field, next } = lastMidi
+    check(sequence.channel(channel, false)[field] === next, field + ' after edits')
+    return { actions, byKind, lastMidi }
   }
   return { actions, byKind }
 }

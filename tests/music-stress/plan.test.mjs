@@ -2,12 +2,14 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { startTelemetry, watchErrors } from './telemetry.mjs'
+import { churn } from './churn.mjs'
 import { plan } from './plan.mjs'
 import { runCase, validate } from './case.mjs'
 
-test('the stress matrix covers every family, gesture mode and viewport on all three engines', () => {
+test('the stress matrix covers every family, preset gesture mode and viewport on all three engines', () => {
   const { cases } = plan(['--browsers', 'chrome,firefox,opera', '--preset', 'stress'])
   assert.equal(cases.length, 120)
+  assert.deepEqual([...new Set(cases.map(item => item.config.mode))], ['storm', 'windows', 'score', 'mix', 'baseline'])
   assert.equal(new Set(cases.map(item => item.id)).size, 120)
   for (let i = 0; i < cases.length; i += 3) {
     assert.deepEqual(cases[i].config, cases[i + 1].config)
@@ -37,6 +39,75 @@ test('bad inputs cannot silently skip cases or start an unbounded run', () => {
   assert.throws(() => plan(['--resume']))
 })
 
+test('mixer probes require valid channels, waits and modes', () => {
+  for (const args of [
+    '--mode midi --channel 3', '--mode midi --midi-step unknown', '--mode audio --channel 1',
+    '--midi-step pan', '--mode route --instruments 1', '--settle-ms 1.2', '--gap-ms 60001',
+    '--timeout 1 --rounds 2 --gap-ms 450 --drain-ms 100', '--max-gap-ms 0',
+  ]) assert.throws(() => plan(args.split(' ')))
+})
+
+async function probe(mode, step) {
+  const args = step ? ['--channel', '2', '--midi-step', step, '--rounds', '1', '--burst', '1']
+    : ['--rounds', '2', '--burst', '3']
+  const [item] = plan(['--mode', mode, '--seed', '0',
+    '--settle-ms', '340', '--gap-ms', '100', '--drain-ms', '1500', '--max-gap-ms', '200', ...args]).cases
+  assert.deepEqual(plan(item.replay.split(' ').slice(2)).cases, [item])
+  const channels = [1, 2]
+  const rows = channels.map(() => ({ pan: 127, volume: 82 }))
+  const outputs = ['Falls', 'Field']
+  const calls = { midi: [], audio: [], route: [], waits: [] }
+  const sequence = {
+    hasTrack: n => channels.includes(n),
+    channel: n => rows[n - 1],
+    setChannel(n, patch) {
+      calls.midi.push(outputs[n - 1])
+      Object.assign(rows[n - 1], patch)
+    },
+  }
+  const project = {
+    settings: {}, audioTo: n => outputs[n - 1],
+    routeAudio(n, to) { calls.route.push(to); outputs[n - 1] = to },
+    tune(patch) {
+      const [key] = Object.keys(patch)
+      assert.match(key, /^audioMix(Falls|Field)Dry$/)
+      calls.audio.push(key.slice(8, -3))
+      Object.assign(this.settings, patch)
+    },
+  }
+  const waterfallMusic = { shell: { isConnected: true }, transport: { playing: true }, project, sequence }
+  const run = runInNewContext('(' + churn + ')', {
+    window: { waterfallMusic, __stressMeasure() {} },
+    performance: { now: () => 0 }, requestAnimationFrame: fn => fn(),
+    setTimeout(fn, ms) { calls.waits.push(ms); fn() },
+  })
+  const gestures = await run(item.config, { channels })
+  return { calls, gestures }
+}
+
+test('focused mixer runs isolate writes while matching MIDI and strip picks and baseline timing', async () => {
+  const picks = []
+  for (const mode of ['midi', 'audio', 'route', 'baseline']) {
+    const { calls, gestures } = await probe(mode)
+    assert.equal(gestures.actions, mode === 'baseline' ? 0 : 6)
+    assert.deepEqual(calls.waits, [340, 100, 100, 1500])
+    assert.equal(calls.midi.length, mode === 'midi' ? 6 : 0)
+    assert.equal(calls.audio.length, mode === 'audio' ? 6 : 0)
+    assert.equal(calls.route.length, mode === 'route' ? 12 : 0)
+    if (mode === 'midi') picks.push(...calls.midi)
+    if (mode === 'audio') assert.deepEqual(calls.audio, picks)
+  }
+})
+
+test('the selected channel advances one MIDI unit or repeats its volume', async () => {
+  for (const [step, old, next] of [['pan', 127, 126], ['volume', 82, 83], ['repeat', 82, 82]]) {
+    const { calls, gestures } = await probe('midi', step)
+    assert.deepEqual(calls.midi, ['Field'])
+    assert.equal(gestures.lastMidi.old, old)
+    assert.equal(gestures.lastMidi.next, next)
+  }
+})
+
 function measured() {
   return {
     gestures: { actions: 16 }, position: 0.5, pageErrors: [],
@@ -59,6 +130,16 @@ test('missing measurements, JS errors, interrupted playback, lost edits and exce
   const result = measured()
   result.metrics.frames.count = 0
   assert.throws(() => validate({ config, ...result }), /frame/)
+})
+
+test('one deferred stall can fail the maximum frame budget even when p95 passes', () => {
+  const config = plan(['--max-p95', '20', '--max-gap-ms', '150']).cases[0].config
+  const sample = measured()
+  assert.throws(() => validate({ config, ...sample }), /Maximum frame gap/)
+  sample.metrics.frames.max = 150
+  validate({ config, ...sample })
+  sample.metrics.frames.max = 151
+  assert.throws(() => validate({ config, ...sample }), /Maximum frame gap/)
 })
 
 test('live rack cases replay with both MIDI windows and require an active Wasm schedule', () => {
@@ -140,7 +221,7 @@ test('native ResizeObserver deferrals are counted without hiding thrown errors o
 })
 
 test('measure the running mixer without asking the audio device for output latency', () => {
-  function measure(update) {
+  function measure(update, final = {}) {
     const context = { currentTime: 2, audioWorklet: {} }
     const audio = { context, get timing() { return assert.fail('unneeded latency query') } }
     const window = { waterfallMusic: { project: { audio }, transport: { playing: true } } }
@@ -151,13 +232,21 @@ test('measure the running mixer without asking the audio device for output laten
       requestAnimationFrame() {}, cancelAnimationFrame() {}, setInterval() {}, clearInterval() {},
     })
     context.currentTime++
-    Object.assign(stats, { totalDuration: 3, underrunEvents: 10, underrunDuration: .25 })
+    Object.assign(stats, { totalDuration: 3, underrunEvents: 10, underrunDuration: .25 }, final)
     return window.__stressFinish().audio
   }
   const sample = measure((ctx, stats) => { ctx.playbackStats = stats })
   assert.equal(sample.underruns, 2)
   assert.equal(sample.lossMs, 125)
   assert.equal(sample.clockMs, 1000)
+  assert.equal(sample.clockPercent, 100)
+  for (const final of [{ totalDuration: 4 }, { totalDuration: 2.4 }, { underrunDuration: 1.5 }]) {
+    const mismatch = measure((ctx, stats) => { ctx.playbackStats = stats }, final)
+    assert.equal(mismatch.rawCounters.underruns, 2)
+    assert.equal(mismatch.counterMismatch, true)
+    assert.equal(mismatch.underruns, null)
+    assert.equal(mismatch.lossMs, null)
+  }
   assert.equal(sample.worklets, true)
   assert.equal(measure(() => {}).underruns, null)
   assert.equal(measure(ctx => Object.defineProperty(ctx, 'playbackStats', {
@@ -167,4 +256,17 @@ test('measure the running mixer without asking the audio device for output laten
     assert.equal(measure((ctx, stats) => {
       ctx.playbackStats = Object.assign(stats, { underrunEvents })
     }).underruns, null)
+})
+
+test('a moving but slow audio clock can fail the replay budget', () => {
+  const [item] = plan(['--min-clock-percent', '80']).cases
+  assert.deepEqual(plan(item.replay.split(' ').slice(2)).cases, [item])
+  for (const value of ['0', '101', '1.2']) assert.throws(() => plan(['--min-clock-percent', value]))
+  const sample = measured()
+  const check = () => validate({ ...item, ...sample })
+  assert.throws(check, /percentage unavailable/)
+  sample.metrics.audio.clockPercent = 25
+  assert.throws(check, /below 80%/)
+  sample.metrics.audio.clockPercent = 80
+  check()
 })

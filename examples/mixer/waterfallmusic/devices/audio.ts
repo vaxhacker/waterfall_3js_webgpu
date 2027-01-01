@@ -590,12 +590,16 @@ function sameTake(a: Take, b: Take) {
 
 /** Play each channel up to its own repeating take. Extra laps belonging
  * to another channel must neither stretch this one's cycle nor delay its seam. */
-export function renderLaps(song: MusicProject, laps: readonly Lap['takes'][]): RenderedPart[] {
+export function renderLaps(
+  song: MusicProject,
+  laps: readonly Lap['takes'][],
+  previous?: readonly RenderedPart[],
+): RenderedPart[] {
   return [...laps[0]!.keys()].flatMap(channel => {
     const takes = laps.map(lap => lap.get(channel)!)
     while (takes.length > 1 && sameTake(takes.at(-2)!, takes.at(-1)!)) takes.pop()
     const chain = song.sequence.chain(channel)
-    return renderChannel(song, channel, chain, processorsOf(chain), takes, true, takes[0]!.fed)
+    return renderChannel(song, channel, chain, processorsOf(chain), takes, true, takes[0]!.fed, undefined, previous)
   })
 }
 
@@ -800,7 +804,10 @@ function renderChannel(
   )
   const cache = cacheOf(song)
   let signature: string | undefined
-  if (previous && !fed && !lap && takes.length === 1 && !plan.scores[0]!.part) {
+  // Only whole voices can be reused. An individual lap is joined later.
+  // For a carried voice the signature includes every ordered take, from
+  // its first attack through the repeating pass. External PCM isn't keyed.
+  if (previous && !lap && takes.every(t => !t.fed && !t.inputs.length && !t.score.part)) {
     signature = identity(plan)
     const old = reuse(previous, channel, signature)
     if (old) {
@@ -816,6 +823,23 @@ function renderChannel(
   if (signature)
     for (const part of parts) if (part.source === 'Synth') playbackKeys.set(part.buffer, signature)
   return parts
+}
+
+// Keep the hot sample loop independent of the renderer, which also manages
+// the score, cache and effects. Pan and limit each voice before summing it.
+function addVoice(output: Stereo, input: Stereo, gain: number, placed: ReturnType<typeof midiPan>, moved: boolean) {
+  const { left, right } = output
+  const { left: inL, right: inR } = input
+  const [ll, lr] = placed.left
+  const [rl, rr] = placed.right
+  for (let i = 0; i < left.length; i++) {
+    const l = inL[i]! * gain
+    const r = inR[i]! * gain
+    const toLeft = l * ll + r * rl
+    const toRight = l * lr + r * rr
+    left[i] = left[i]! + (moved ? belowFullScale(toLeft) : toLeft)
+    right[i] = right[i]! + (moved ? belowFullScale(toRight) : toRight)
+  }
 }
 
 function mixChannel<B extends Channels>(
@@ -1032,16 +1056,8 @@ function mixChannel<B extends Channels>(
       dry = { key, passes, bytes, used: true }
       remember(cache, slot, dry)
     }
-    for (const [n, { left, right }] of signal('Synth').passes.entries()) {
-      const input = dry.passes[Math.min(n, dry.passes.length - 1)]!
-      for (let i = 0; i < left.length; i++) {
-        const l = input.left[i]! * gain
-        const r = input.right[i]! * gain
-        const toLeft = l * placed.left[0] + r * placed.right[0]
-        const toRight = l * placed.left[1] + r * placed.right[1]
-        left[i] = left[i]! + (moved ? belowFullScale(toLeft) : toLeft)
-        right[i] = right[i]! + (moved ? belowFullScale(toRight) : toRight)
-      }
+    for (const [n, output] of signal('Synth').passes.entries()) {
+      addVoice(output, dry.passes[Math.min(n, dry.passes.length - 1)]!, gain, placed, moved)
     }
   }
   return Array.from(signals, ([source, signal]) => {

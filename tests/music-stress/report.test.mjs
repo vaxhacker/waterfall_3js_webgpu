@@ -111,3 +111,12 @@ test('Gecko samples exclude startup, native leaves and other tabs outside the ma
     { name: 'sweep', url: 'http://127.0.0.1:4188/main.js', line: 120, column: 22, samples: 2 },
   ])
 })
+
+test('surface mismatched counters and slow clocks independently', () => {
+  const row = result('chrome-slow', 1000, 17)
+  row.metrics.audio = { counterMismatch: true, rawCounters: { underruns: 1, lossMs: 1300 }, clockPercent: 24 }
+  const report = summarize([row])
+  assert.equal(report.browsers.chrome.audioMeasured, 0)
+  assert.match(formatSummary(report), /24.0% of wall time/)
+  assert.match(formatSummary(report), /inconsistent audio counters · 1/)
+})

@@ -345,11 +345,12 @@ function gatherParts(
   plan: Lap['takes'][],
   from: number,
   ring = false,
+  previous?: readonly RenderedPart[],
 ) {
   const { sequence } = song
   const { seconds } = sequence
   const last = laps.length - 1
-  const carried = last ? renderLaps(song, plan) : []
+  const carried = last ? renderLaps(song, plan, previous) : []
   return {
     song,
     score: sequence,
@@ -379,6 +380,8 @@ function prepareParts(
     Array.from(laps, ({ lap }) => lap),
     plan,
     from,
+    false,
+    previous,
   )
   const { tempo, length, bars, seconds } = song.sequence
   const score = { tempo, length, bars, seconds }
