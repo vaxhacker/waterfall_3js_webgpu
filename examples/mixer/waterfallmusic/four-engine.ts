@@ -242,22 +242,21 @@ export class FourEngine {
     for (let i = 0; i < 4; i++) {
       const source = this.tr[i]!
       source.run()
-      for (let k = 0; k < 2; k++) {
-        const a = reverb.x[k]!,
-          b = parallel.x[k]!,
-          dry = out.x[k]!
-        for (let n = 0; n < BLOCK; n++) {
+      for (let n = 0; n < BLOCK; n++) {
+        const a = source.a.next()
+        const b = source.b.next()
+        for (let k = 0; k < 2; k++) {
           const sample = source.x[k]![n]!
-          a[n] = a[n]! + source.c.a * sample
-          b[n] = b[n]! + source.c.b * sample
-          dry[n] = dry[n]! + sample
+          reverb.x[k]![n]! += a * sample
+          parallel.x[k]![n]! += b * sample
+          out.x[k]![n]! += sample
         }
       }
     }
   }
 
   private returns(reverb: Strip, parallel: Strip) {
-    const { tone, decay } = reverb.c
+    const { tone, decay } = reverb.c!
     for (let n = 0; n < BLOCK; n++) {
       let l = 0,
         r = 0
@@ -341,7 +340,7 @@ export class FourEngine {
       peak: this.peaks.slice(),
       tp: Math.max(meter.left, meter.right),
       bar: this.tr.map((s, i) => (i < 4 ? Math.sqrt(Math.max(0, s.energy) / s.hist.length) : s.max)),
-      gr: this.tr.map(s => (s.c.sq && s.c.comp ? s.cell.reduction : 0)),
+      gr: this.tr.map(s => s.reduction),
       limit: meter.reduction,
       parallel: this.parallel.meter.reduction,
     })

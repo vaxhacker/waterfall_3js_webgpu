@@ -9,17 +9,13 @@ import {
   studioStock,
   warmStock,
 } from '@waterfallmusic/sdk/four-model'
+import { type Circuit, Glide, pair, Socket, type Stereo } from '@waterfallmusic/sdk/four-socket'
 import { filterCircuit } from '@waterfallsim/studio/audio/filter-circuit'
 import { neutralTape, type TapeFrame } from '@waterfallsim/studio/audio/tape-deck'
 import { triode } from '@waterfallsim/studio/audio/triode'
 import { glueCell } from '@waterfallsim/studio/scene/glue-cell'
 import { glue } from '@waterfallsim/studio/scene/glue-design'
 import { glueAttack, glueRelease } from '@waterfallsim/studio/scene/glue-models'
-
-const stockFade = Math.round(RATE * 0.012)
-type Deck = ReturnType<typeof fourDeck>
-type Stereo = [Float32Array, Float32Array]
-const pair = (frames: number): Stereo => [new Float32Array(frames), new Float32Array(frames)]
 
 // Speed (ips), saturation (%), head bump (dB), stock, wow and flutter (%).
 // The last machine uses the DAT path. Zero bypasses the whole recorder.
@@ -33,103 +29,19 @@ const programs = [
   [15, 0, 0, 0, 0, 0],
 ] as const
 
-/** Four mono tape strips, two stereo returns, then the stereo output. */
-export class Strip {
-  readonly x = pair(BLOCK)
-  readonly tmp = pair(BLOCK)
-  readonly tube = [triode(RATE), triode(RATE)]
-  readonly cell = glueCell(RATE, glueAttack, glueRelease)
-  readonly z = Array.from({ length: 6 }, (): [number, number] => [0, 0])
-  readonly hist = new Float32Array(Math.round(RATE * 0.3))
-  readonly g: [number, number] = [0, 0]
-  max = 0
-  energy = 0
-  hp = 0
-  c!: FourStrip
-  k: number[][] = []
-  program: TapeFrame = neutralTape
-  deck: Deck | undefined
-  private aligned = false
-  private previous: { deck: Deck; program: TapeFrame; age: number } | undefined
-
-  readonly i: number
-  private eq = 0
-
-  constructor(i: number) {
-    this.i = i
-  }
+class Equalizer implements Circuit {
+  private bands: number[][] = []
+  private readonly z = Array.from({ length: 6 }, (): [number, number] => [0, 0])
 
   set(c: FourStrip) {
-    if (this.eq !== c.eq) {
-      for (const state of this.z) state.fill(0)
-      this.eq = c.eq
-    }
-    this.c = c
-    this.k = coefs(c)
-    const angle = ((c.pan + 1) * Math.PI) / 4
-    const gain = c.mute ? 0 : c.level
-    this.g[0] = gain * (this.i < 4 ? Math.cos(angle) : Math.min(1, 1 - c.pan))
-    this.g[1] = gain * (this.i < 4 ? Math.sin(angle) : Math.min(1, 1 + c.pan))
-    const machine = programs[c.tape]
-    if (machine) {
-      const [speed, saturation, bump, stock, wow, flutter] = machine
-      const aligned = (c.stock === studioStock || c.stock === warmStock) && c.tape !== 6
-      if (!this.deck || this.program.Machine !== c.tape) {
-        this.previous = undefined
-        this.deck = fourDeck(speed, aligned)
-      } else if (this.aligned !== aligned) {
-        // A quick second switch reverses the fade using both running decks.
-        const back = this.previous
-        const age = back ? BLOCK + stockFade - Math.max(0, back.age - BLOCK) : 0
-        this.previous = age >= BLOCK + stockFade ? undefined : { deck: this.deck, program: this.program, age }
-        this.deck = back?.deck ?? fourDeck(speed, aligned)
-      }
-      this.aligned = aligned
-      const cassette = aligned && speed === 3.75
-      this.program = {
-        ...neutralTape,
-        Machine: c.tape,
-        Speed: speed,
-        Saturation: Math.min(100, (aligned ? 50 : saturation) * c.drive),
-        Record: cassette ? cassettePad : 0,
-        Makeup: cassette ? 1 : 0,
-        Bump: cassette ? 0.6 : bump,
-        Stock: aligned ? Number(c.stock === warmStock) : c.stock === 0 || c.tape === 6 ? stock : c.stock - 1,
-        Bias: c.bias,
-        Wear: c.wear,
-        Wow: wow * c.wow,
-        Flutter: flutter * c.wow,
-      }
-    } else {
-      this.previous = undefined
-      this.deck = undefined
-      this.program = neutralTape
-    }
-    if (this.cell.model !== c.comp - 1) this.cell.reset(c.comp - 1, 0)
-    this.cell.configure({
-      ...glue.defaults,
-      audioGlueThreshold: -6 - c.sq * 52,
-      audioGlueAttack: c.attack,
-      audioGlueRelease: 150,
-      audioGlueRatio: c.ratio,
-      audioGlueKnee: 5,
-      audioGlueAuto: 65,
-    })
-    for (const valve of this.tube) valve.set(c.tube, c.heat, c.cathode / 100, c.sag / 100)
+    this.bands = coefs(c)
   }
-
-  run() {
-    const [left, right] = this.x
-    const { c, cell } = this
+  run(left: Float32Array, right: Float32Array) {
     for (let side = 0; side < 2; side++) {
-      const samples = this.x[side]!
-      const valve = this.tube[side]!
-      if (this.i !== 6 && valve.active) {
-        for (let n = 0; n < BLOCK; n++) samples[n] = valve.tick(samples[n]!)
-      }
+      const samples = side ? right : left
       // Each channel keeps its own state across blocks and frequency sweeps.
-      for (let band = 0; band < this.k.length; band++) {
-        const b = this.k[band]!
+      for (let band = 0; band < this.bands.length; band++) {
+        const b = this.bands[band]!
         const state = this.z[side * 3 + band]!
         let [u, w] = state
         for (let n = 0; n < BLOCK; n++) {
@@ -143,32 +55,134 @@ export class Strip {
         state[1] = w
       }
     }
-    if (c.comp && c.sq > 0) {
-      for (let n = 0; n < BLOCK; n++) {
-        const l = left[n]!
-        const r = right[n]!
-        cell.process(l, r, Math.max(Math.abs(l), Math.abs(r)), true, 24, 0.5)
-        left[n] = cell.left
-        right[n] = cell.right
-      }
+  }
+}
+
+class Compressor implements Circuit {
+  readonly cell = glueCell(RATE, glueAttack, glueRelease)
+
+  /** A new type takes over with the gain reduction of the old one. */
+  constructor(type: number, reduction: number) {
+    this.cell.reset(type - 1, reduction)
+  }
+  set(c: FourStrip) {
+    this.cell.configure({
+      ...glue.defaults,
+      audioGlueThreshold: -6 - c.sq * 52,
+      audioGlueAttack: c.attack,
+      audioGlueRelease: 150,
+      audioGlueRatio: c.ratio,
+      audioGlueKnee: 5,
+      audioGlueAuto: 65,
+    })
+  }
+  run(left: Float32Array, right: Float32Array) {
+    const { cell } = this
+    for (let n = 0; n < BLOCK; n++) {
+      const l = left[n]!
+      const r = right[n]!
+      cell.process(l, r, Math.max(Math.abs(l), Math.abs(r)), true, 24, 0.5)
+      left[n] = cell.left
+      right[n] = cell.right
     }
-    if (this.deck) {
-      this.deck.process(this.program, left, right, this.tmp[0], this.tmp[1])
-      const old = this.previous
-      if (old) {
-        // Keep playing the outgoing head while the incoming one fills.
-        old.deck.process(old.program, left, right, left, right)
-        for (let n = 0; n < BLOCK; n++) {
-          const gain = clamp((old.age++ - BLOCK) / stockFade, 0, 1)
-          left[n]! += gain * (this.tmp[0][n]! - left[n]!)
-          right[n]! += gain * (this.tmp[1][n]! - right[n]!)
-        }
-        if (old.age >= BLOCK + stockFade) this.previous = undefined
-      } else {
-        left.set(this.tmp[0])
-        right.set(this.tmp[1])
-      }
+  }
+}
+
+const alignedStock = (c: FourStrip) => (c.stock === studioStock || c.stock === warmStock) && c.tape !== 6
+
+class Recorder implements Circuit {
+  readonly deck: ReturnType<typeof fourDeck>
+  private program: TapeFrame = neutralTape
+
+  constructor(c: FourStrip) {
+    this.deck = fourDeck(programs[c.tape]![0], alignedStock(c))
+  }
+  set(c: FourStrip) {
+    const [speed, saturation, bump, stock, wow, flutter] = programs[c.tape]!
+    const aligned = alignedStock(c)
+    const cassette = aligned && speed === 3.75
+    this.program = {
+      ...neutralTape,
+      Machine: c.tape,
+      Speed: speed,
+      Saturation: Math.min(100, (aligned ? 50 : saturation) * c.drive),
+      Record: cassette ? cassettePad : 0,
+      Makeup: cassette ? 1 : 0,
+      Bump: cassette ? 0.6 : bump,
+      Stock: aligned ? Number(c.stock === warmStock) : c.stock === 0 || c.tape === 6 ? stock : c.stock - 1,
+      Bias: c.bias,
+      Wear: c.wear,
+      Wow: wow * c.wow,
+      Flutter: flutter * c.wow,
     }
+  }
+  run(left: Float32Array, right: Float32Array) {
+    this.deck.process(this.program, left, right, left, right)
+  }
+}
+
+/** Four mono tape strips, two stereo returns, then the stereo output. */
+export class Strip {
+  readonly x = pair(BLOCK)
+  readonly tmp = pair(BLOCK)
+  readonly tube = [triode(RATE), triode(RATE)]
+  private readonly equalizer = new Socket<Equalizer>()
+  private readonly compressor = new Socket<Compressor>()
+  private readonly tape = new Socket<Recorder>()
+  readonly hist = new Float32Array(Math.round(RATE * 0.3))
+  readonly gains = [new Glide(), new Glide()] as const
+  /** The two sends. */
+  readonly a = new Glide()
+  readonly b = new Glide()
+  max = 0
+  energy = 0
+  hp = 0
+  c: FourStrip | undefined
+
+  readonly i: number
+
+  constructor(i: number) {
+    this.i = i
+  }
+
+  get deck() {
+    return this.tape.now?.deck
+  }
+  /** Gain reduction in dB. */
+  get reduction() {
+    return this.compressor.now?.cell.reduction ?? 0
+  }
+
+  set(c: FourStrip) {
+    const go = this.c ? 'move' : 'jump'
+    this.c = c
+    const angle = ((c.pan + 1) * Math.PI) / 4
+    const gain = c.mute ? 0 : c.level
+    this.gains[0][go](gain * (this.i < 4 ? Math.cos(angle) : Math.min(1, 1 - c.pan)))
+    this.gains[1][go](gain * (this.i < 4 ? Math.sin(angle) : Math.min(1, 1 + c.pan)))
+    this.a[go](c.a)
+    this.b[go](c.b)
+    this.equalizer.plug(c.eq ? String(c.eq) : '', c, () => new Equalizer())
+    this.compressor.plug(
+      c.comp && c.sq > 0 ? String(c.comp) : '',
+      c,
+      old => new Compressor(c.comp, old?.cell.reduction ?? 0),
+    )
+    this.tape.plug(
+      programs[c.tape] ? c.tape + (alignedStock(c) ? ' aligned' : '') : '',
+      c,
+      () => new Recorder(c),
+    )
+    for (const valve of this.tube) valve.set(c.tube, c.heat, c.cathode / 100, c.sag / 100)
+  }
+
+  run() {
+    const [left, right] = this.x
+    const c = this.c!
+    if (this.i !== 6) this.heat()
+    this.equalizer.run(left, right)
+    this.compressor.run(left, right)
+    this.tape.run(left, right)
     // Meter mono tracks after the fader, before the pan law splits their energy.
     if (this.i < 4) {
       for (let n = 0; n < BLOCK; n++) {
@@ -179,18 +193,23 @@ export class Strip {
         this.hp = (this.hp + 1) % this.hist.length
       }
     }
+    // The stereo bus puts its valve after the tape stage.
+    if (this.i === 6) this.heat()
+    for (let side = 0; side < 2; side++) {
+      const samples = this.x[side]!
+      const gain = this.gains[side]!
+      for (let n = 0; n < BLOCK; n++) {
+        samples[n] = samples[n]! * gain.next()
+        this.max = Math.max(this.max, Math.abs(samples[n]!))
+      }
+    }
+  }
+
+  private heat() {
     for (let side = 0; side < 2; side++) {
       const samples = this.x[side]!
       const valve = this.tube[side]!
-      const gain = this.g[side]!
-      // The stereo bus puts its valve after the tape stage.
-      if (this.i === 6 && valve.active) {
-        for (let n = 0; n < BLOCK; n++) samples[n] = valve.tick(samples[n]!)
-      }
-      for (let n = 0; n < BLOCK; n++) {
-        samples[n] = samples[n]! * gain
-        this.max = Math.max(this.max, Math.abs(samples[n]!))
-      }
+      if (valve.active) for (let n = 0; n < BLOCK; n++) samples[n] = valve.tick(samples[n]!)
     }
   }
 }
