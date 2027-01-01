@@ -139,8 +139,8 @@ export function insertPath(
   readKey?: KeyReader, parallelInput?: AudioNode, library?: SpaceLibrary,
   room?: ReturnType<typeof reverbInsert>, cloud?: ReturnType<typeof blkholeInsert>, keep?: readonly ColorRoute[], layout?: Boards,
   hosted: readonly HostedInsert[] = [], retained?: readonly HostedRoute[], single = false,
-  /** Hear of a worklet that failed, once the strip has taken over its delay. */
-  lost?: () => void,
+  /** Hear of an effect that has loaded or failed, which can change `seconds`. */
+  retimed?: () => void,
 ) {
   const ctx = source.context
   const nodes = audioNodes(ctx)
@@ -467,27 +467,30 @@ export function insertPath(
   const intrinsic = () => extra + (sampler?.ready ? clock : sampler?.seconds ?? 0) + (eq?.seconds ?? 0) + filterDelay()
   const remainder = (seconds: number) => Math.max(0, seconds - intrinsic())
   let stageWait = 0
+  // Without a wait from the host Glue has only its own lookahead. Aligning to 0 would drop it.
+  let waits = false
   function align(wait: number, prime = false) {
     stageWait = wait
+    waits = true
     wait = remainder(wait)
     alignment?.move(wait, stageWait, prime)
     compressor?.align(wait, stageWait, prime)
   }
-  /** The worklet of an effect failed. It leaves only its dry wire, which has no delay. The
-   * strip then waits that time by itself. */
-  function lose(prime = false) {
+  /** The worklet of an effect has loaded, or it failed. A failed one leaves only its dry
+   * wire, which has no delay. The strip then waits that time by itself. */
+  function retime(prime = false) {
     if (closed) return
-    if (id !== 'Master') align(stageWait, prime)
-    if (direct) route()
-    lost?.()
+    if (waits && id !== 'Master') align(stageWait, prime)
+    if (direct || bypass) route()
+    retimed?.()
   }
-  for (const unit of [tow?.unit, burn?.unit, rip?.unit, warmth, vent, deck, sampler]) unit?.whenLost(() => lose())
+  for (const unit of [tow?.unit, burn?.unit, rip?.unit, warmth, vent, deck, sampler]) unit?.whenLost(() => retime())
   /** Act once the worklet of an effect has loaded or failed. `seconds` is its delay. */
   function settle(unit: { ready: Promise<void> | undefined; unavailable: boolean }, seconds: number) {
     if (!unit.ready || !(direct || seconds)) return
     const prime = first
     void unit.ready.then(() => {
-      if (seconds && unit.unavailable) lose(prime)
+      if (seconds && unit.unavailable) retime(prime)
       else if (direct) route()
     })
   }
@@ -521,11 +524,7 @@ export function insertPath(
       if (wasOn && !sampler.meter) release = true
       // Reconcile a failed module with the dry fallback.
       // Offline renders may never receive another control tick.
-      if (!wasOn && sampler.ready) void sampler.ready.then(() => {
-        if (closed) return
-        if (id !== 'Master') align(stageWait, prime)
-        if (direct) route()
-      })
+      if (!wasOn && sampler.ready) void sampler.ready.then(() => retime(prime))
     }
     const vintageReady = tone?.ready
     tone?.update(s)
@@ -545,6 +544,7 @@ export function insertPath(
     warmClock = open && ctx.audioWorklet && warmth ? warmSeconds(s, keys, ctx.sampleRate) : 0
     ventClock = open && ctx.audioWorklet && vent ? ventSeconds(s, keys, ctx.sampleRate) : 0
     stageWait = wait ?? 0
+    waits = wait !== undefined
     if (wait !== undefined) wait = remainder(wait)
     alignment?.move(wait ?? 0, stageWait)
     if (hole && readHole) {
@@ -630,9 +630,8 @@ export function insertPath(
         if (!tapeOn && wet && deck.ready && (bypass || tapeClock)) {
           const prime = first
           void deck.ready.then(() => {
-            if (closed) return
-            if (deck?.unavailable && tapeClock && id !== 'Master') align(stageWait, prime)
-            if (bypass) route()
+            if (deck?.unavailable && tapeClock) retime(prime)
+            else if (bypass) route()
           })
         }
         tapeOn = wet > 0

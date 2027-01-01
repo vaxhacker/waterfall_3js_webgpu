@@ -786,12 +786,54 @@ test('a strip waits by itself as soon as the worklet of an effect stops, without
       advance(1)
       ramps.length = 0
       let told = 0
-      rack.whenLost(() => told++)
+      rack.whenRetimed(() => told++)
       work.onprocessorerror()
       assert.equal(line(), wait, name + ' gives it back')
       assert.equal(Math.round(rack.seconds * rate), wait, name)
       assert.deepEqual(ramps.map(ramp => ramp.value), [0, 1], name + ' fades to the longer wait')
       assert.equal(told, 1, name + ' tells its host')
+      rack.close()
+    }
+  } finally {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+  }
+})
+
+// A return in a feedback loop waits outside its rack. The mixer asks the rack for its own delay.
+test('a rack without a wait keeps the lookahead of Glue and tells its host when an effect loads or fails', async () => {
+  const previous = globalThis.AudioWorkletNode
+  try {
+    const rate = 48000, glue = { audioGlueBypass: 0, audioGlueMix: 1, audioGlueLookahead: 2 }, lookahead = 480 // the longer of its two, 10 ms
+    for (const [name, patch, breaks, left] of [
+      ['Converter', { audioConverterBypass: 0, audioConverterMix: 100, audioConverterRate: 12000, audioConverterClock: 0 }, '', undefined],
+      ['Tape', { audioTapeBypass: 0, audioTapeMix: 100 }, 'loading', lookahead],
+      ['AUDIOWARMER', { audioWarmBypass: 0, audioWarmMix: 50 }, 'loading', lookahead],
+      ['AUDIOWARMER', { audioWarmBypass: 0, audioWarmMix: 50 }, 'playing', lookahead],
+    ]) {
+      const { ctx, node, param } = graph(rate)
+      ctx.audioWorklet = { async addModule() {} }
+      const made = []
+      globalThis.AudioWorkletNode = class extends workletStub(node, param) {
+        constructor(_ctx, processor) {
+          super()
+          if (/glue/i.test(processor)) return
+          if (breaks === 'loading') throw Error('No processor')
+          made.push(this)
+        }
+      }
+      const rack = createInsert('Drone', node(), ctx.destination)
+      const frame = { ...localPatch('Drone', { ...patch, ...glue }), alignTapeAndUndertow: true, extraOversampling: true, effectChains: { Drone: [name, 'Glue'] } }
+      const own = Math.round(rate * mixTiming(frame, immediate, rate).sources)
+      assert.ok(own > lookahead, `${name} adds to the lookahead: ${own}`)
+      let told = 0
+      rack.whenRetimed(() => told++)
+      rack.update(frame)
+      await rack.ready
+      await new Promise(setImmediate)
+      if (breaks === 'playing') made.at(-1).onprocessorerror()
+      assert.equal(Math.round(rack.seconds * rate), left ?? own, `${name} ${breaks}`)
+      assert.equal(told, 1, `${name} ${breaks} tells its host`)
       rack.close()
     }
   } finally {

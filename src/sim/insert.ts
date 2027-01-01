@@ -191,7 +191,7 @@ export function createInsert(
   let pending: Fade | undefined
   let solo: EQSolo | undefined
   let closed = false
-  let lost: (() => void) | undefined
+  let retimed: (() => void) | undefined
   const isFlat = id !== 'Master' && !isReturn(id) && !parallelInput ? flatSource(id) : undefined
   let wire: GainNode | undefined
   let latestFlat: InsertFrame | undefined
@@ -207,7 +207,7 @@ export function createInsert(
   function expand(inspect = false) {
     if (latestFlat && wire) {
       const next = insertPath(id, channelEffects, source, destination, key, undefined, library,
-        undefined, undefined, undefined, undefined, undefined, undefined, () => lost?.())
+        undefined, undefined, undefined, undefined, undefined, undefined, undefined, () => retimed?.())
       // Start flat so the first live edit gets its usual gain smoothing
       // and sibling lookahead still waits for its delay line to fill.
       next.update({}, 0, true, false)
@@ -301,7 +301,7 @@ export function createInsert(
     const retained = active && hosted.length && keep ? retainHosts(active, order, hosted,
       ['BLKH0LE', ...(restartRoom ? [] : ['Reverb'] as const), ...keep.map(stage => stage.name)]) : undefined
     const next = insertPath(id, order, source, destination, key, parallelInput, library,
-      restartRoom ? undefined : active?.reverb, active?.hole, keep, s.vintageFX?.[id], hosted, retained, single, () => lost?.())
+      restartRoom ? undefined : active?.reverb, active?.hole, keep, s.vintageFX?.[id], hosted, retained, single, () => retimed?.())
     next.eq?.scope.monitor(solo)
     const now = ctx.currentTime
     if (!active || now === 0) {
@@ -459,8 +459,8 @@ export function createInsert(
   }
   return {
     scope, silence, clear,
-    /** Act when an effect fails, which changes `seconds`. */
-    whenLost(act: () => void) { lost = act },
+    /** Act when an effect has loaded or failed, which can change `seconds`. */
+    whenRetimed(act: () => void) { retimed = act },
     // Resolve on every read so an edit follows the replacement graph.
     tap(stage: InsertStage, release: (node: AudioNode) => void) {
       // An untouched source is already stereo and its tone stage is unity.
