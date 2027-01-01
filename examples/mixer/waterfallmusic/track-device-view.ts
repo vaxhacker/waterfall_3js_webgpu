@@ -16,7 +16,7 @@ import {
 import { deviceStrips } from '@waterfallmusic/sdk/channel-title'
 import { keyButton } from '@waterfallmusic/sdk/choice'
 import { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
-import { monitorOutput, rackPanel } from '@waterfallmusic/sdk/devices/panel'
+import { monitorOutput, preparePanel, rackPanel } from '@waterfallmusic/sdk/devices/panel'
 import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
 import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
 import { generators, type GeneratorId } from '@waterfallmusic/sdk/generators/bank'
@@ -65,10 +65,13 @@ export const scenes = [dusk, firelight, ice, storm, amber]
   .map((url, i) => `--cascade-${i}:url("${url}")`)
   .join(';')
 
-type View = (
-  id: string,
-  host: { project: MusicProject; transport: MusicTransport; device: TrackDevice; context: DeviceContext },
-) => TemplateResult | typeof nothing
+type Host = {
+  project: MusicProject
+  transport: MusicTransport
+  device: TrackDevice
+  context: DeviceContext
+}
+type View = (id: string, host: Host) => TemplateResult | typeof nothing
 
 // A face compares its callback to know when to draw again, and a long gesture
 // can outlive the device. Keep one per device and look the device up on use.
@@ -88,8 +91,10 @@ function editor(project: MusicProject, { uid, channel }: TrackDevice): Face['cha
     if (project.trackId(channel) !== owner) return
     const settings = devicesOn(project, channel).find(device => device.uid === uid)?.settings
     if (!settings) return
-    const now = settings.read()
-    if (expected && Object.entries(expected).some(([key, value]) => now[key] !== value)) return
+    if (expected) {
+      const now = settings.read()
+      if (Object.entries(expected).some(([key, value]) => now[key] !== value)) return
+    }
     settings.write(values)
   }
   saved.set(uid, { owner, change })
@@ -199,46 +204,47 @@ function studioView(id: string, { studio }: DeviceContext, picture?: MusicProjec
   return studio ? html`<div data-titled>${studio(id, picture)}</div>` : nothing
 }
 
+/** A device on a channel. Its notes and settings are copied once, and the
+ * playhead then moves over that copy. Every edit draws the chain again and
+ * with it a new one of these. */
+function chainView(id: string, { project, transport, device }: Host): () => TemplateResult | typeof nothing {
+  if (isBasic(id)) return () => basicView(id, device, project)
+  const model = deviceBank.get(id)
+  const instance = device.chainId ?? id
+  const { channel, settings } = device
+  if (!model || !settings) return () => nothing
+  const { sequence } = project
+  const now = () =>
+    transport.playing ? (sequence.patternTime(transport.position) * sequence.tempo) / 15 : -1
+  const draw = preparePanel(
+    model,
+    // An instrument without a MIDI stage plays the final notes, even when
+    // Transpose was appended after it in the saved device order.
+    sequence.score(channel, model.kind === 'instrument' && !model.process ? undefined : instance),
+    settings.read() as Patch,
+    editor(project, device),
+    {
+      readPatch: () => settings.read() as Patch,
+      now,
+      titled: true,
+      player: project.clips.events,
+      outputMessages: () => monitorOutput(sequence, transport.playing ? transport.elapsed : undefined),
+      audition:
+        !device.bypassed && sequence.channelAudible(channel)
+          ? { root: project.receiver.tuning, events: project.clips.events }
+          : undefined,
+    },
+  )
+  const panel = () => draw(Math.max(0, now()))
+  if (!phraseSources.includes(id)) return panel
+  const pressed = !!sequence.chain(channel).layered?.includes(instance)
+  const toggle = () => sequence.editChain(channel, { layer: instance, on: !pressed })
+  return () => html`<div><div class="layer-input">
+    ${keyButton(html, { label: 'Layer input', pressed }, 'Layer input', toggle)}
+  </div>${panel()}</div>`
+}
+
 const views: Record<string, View> = {
-  chain(id, { project, transport, device }) {
-    if (isBasic(id)) return basicView(id, device, project)
-    const model = deviceBank.get(id)
-    const instance = device.chainId ?? id
-    const settings = device.settings
-    if (!model || !settings) return nothing
-    const { sequence } = project
-    const now = () =>
-      transport.playing ? (sequence.patternTime(transport.position) * sequence.tempo) / 15 : -1
-    const panel = rackPanel(
-      model,
-      // An instrument without a MIDI stage plays the final notes, even when
-      // Transpose was appended after it in the saved device order.
-      sequence.score(device.channel, model.kind === 'instrument' && !model.process ? undefined : instance),
-      settings.read() as Patch,
-      editor(project, device),
-      {
-        tick: Math.max(0, now()),
-        readPatch: () => settings.read() as Patch,
-        now,
-        titled: true,
-        player: project.clips.events,
-        outputMessages: () => monitorOutput(sequence, transport.playing ? transport.elapsed : undefined),
-        audition:
-          !device.bypassed && sequence.channelAudible(device.channel)
-            ? { root: project.receiver.tuning, events: project.clips.events }
-            : undefined,
-      },
-    )
-    const { channel } = device
-    if (phraseSources.includes(id)) {
-      const pressed = !!sequence.chain(channel).layered?.includes(instance)
-      const toggle = () => sequence.editChain(channel, { layer: instance, on: !pressed })
-      return html`<div><div class="layer-input">
-        ${keyButton(html, { label: 'Layer input', pressed }, 'Layer input', toggle)}
-      </div>${panel}</div>`
-    }
-    return panel
-  },
   roll: (_, { project, transport, device }) =>
     html`<piano-roll .sequence=${project.sequence} .transport=${transport}
       .channel=${device.channel} .track=${laneOf(device)}></piano-roll>`,
@@ -341,15 +347,24 @@ const views: Record<string, View> = {
   studio: (id, { context }) => studioView(id, context),
 }
 
-/** The face of any device on a track. The same one goes into a chain and a window. */
-export function deviceView(
+/** The face of any device on a track. The same one goes into a chain and a window.
+ * Call it again for each place of the playhead, and prepare another after an edit. */
+export function prepareDeviceView(
   project: MusicProject,
   transport: MusicTransport,
   device: TrackDevice,
   context: DeviceContext = {},
-): TemplateResult | typeof nothing {
+): () => TemplateResult | typeof nothing {
   const { bank, id } = parseKey(device.entry.key)
-  return Object.hasOwn(views, bank) ? views[bank]!(id, { project, transport, device, context }) : nothing
+  const host = { project, transport, device, context }
+  if (bank === 'chain') return chainView(id, host)
+  if (!Object.hasOwn(views, bank)) return () => nothing
+  // Avenue reuses its meter buffer, so its face needs a new device each time.
+  return () => views[bank]!(id, { ...host, device: { ...device } })
+}
+/** The same face once, as it is now. */
+export function deviceView(...device: Parameters<typeof prepareDeviceView>) {
+  return prepareDeviceView(...device)()
 }
 
 const widths: Record<string, number> = {

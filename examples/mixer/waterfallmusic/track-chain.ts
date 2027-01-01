@@ -53,7 +53,7 @@ import { trackFit } from '@waterfallmusic/sdk/device-fit'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import { DevicePrograms, programNames, programsFor, takeOff } from '@waterfallmusic/sdk/programs'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import { type DeviceContext, deviceView, scenes } from '@waterfallmusic/sdk/track-device-view'
+import { type DeviceContext, prepareDeviceView, scenes } from '@waterfallmusic/sdk/track-device-view'
 import { trackDevices, type DeviceKind, type TrackDevice } from '@waterfallmusic/sdk/track-devices'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import mixerStyles from './midi-mixer.css'
@@ -69,9 +69,9 @@ const effects: readonly DeviceKind[] = ['effect']
 const liveFace = directive(
   class extends AsyncDirective {
     private faces: Set<() => void> | undefined
-    private draw!: () => ReturnType<typeof deviceView>
+    private draw!: ReturnType<typeof prepareDeviceView>
     private readonly refresh = () => this.setValue(this.draw())
-    render(faces: Set<() => void> | undefined, draw: () => ReturnType<typeof deviceView>) {
+    render(faces: Set<() => void> | undefined, draw: ReturnType<typeof prepareDeviceView>) {
       this.draw = draw
       if (faces !== this.faces) {
         this.faces?.delete(this.refresh)
@@ -613,9 +613,9 @@ export class MusicTrackChain extends SequencePanel {
         out
           ? nothing
           : html`<div class="face" ?data-off=${bypassed}>${guard(folded ? [uid] : [{}], () =>
-              // Avenue reuses its meter buffer. Its face still needs a fresh device input.
-              liveFace(folded || !refresh ? undefined : this.faces, () =>
-                deviceView(this.project, this.transport, { ...device }, this.context),
+              liveFace(
+                folded || !refresh ? undefined : this.faces,
+                prepareDeviceView(this.project, this.transport, device, this.context),
               ),
             )}</div>`
       }

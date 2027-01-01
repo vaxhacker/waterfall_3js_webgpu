@@ -1,5 +1,6 @@
 import { LitElement, html, svg, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
+import { Fast } from '@waterfallmusic/sdk/fast-draw'
 import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import { rowMenu } from '@waterfallmusic/sdk/choice'
 import { padLabel, padSound } from '@waterfallmusic/sdk/devices/legowelt-pads'
@@ -58,10 +59,32 @@ function waveform(s: Float32Array, count: number) {
 }
 class LegoweltDrum extends LitElement {
   static override properties = {
-    face: { attribute: false },
+    face: { attribute: false, noAccessor: true },
   }
   static override styles = [timeStyles, padStyle]
-  declare face: Face
+  private snapshot!: Face
+  private lit = 0
+  private readonly lights = new Fast(this, () => this.drawHits())
+  get face() {
+    return this.snapshot
+  }
+  set face(next: Face) {
+    const previous = this.snapshot
+    this.snapshot = next
+    // A meter tick from the same reader only moves the lights. Keep the
+    // gesture, waveform, typed values and the live preview's warp intact.
+    if (
+      previous &&
+      previous.patch === next.patch &&
+      previous.notes === next.notes &&
+      previous.channel === next.channel &&
+      previous.tempo === next.tempo &&
+      previous.audition === next.audition &&
+      previous.change === next.change
+    )
+      this.lights.mark()
+    else this.requestUpdate('face', previous)
+  }
   private readonly input = new PadInput()
   private settings: Patch = {}
   private pad = 0
@@ -254,24 +277,31 @@ class LegoweltDrum extends LitElement {
       toggleButton({ text, label: 'Play ' + text, pressed: this.p.play === i }, () => change({ play: i })),
     )}</div>`
   }
-  private pads() {
+  private drawHits() {
     const time = this.face.now?.() ?? -1
-    const lit = new Set<number>()
+    let lit = 0
     if (time >= 0)
       for (const hit of this.face.notes) {
         if (hit.at > time || hit.at + 0.65 <= time) continue
         for (const i of padsFor(this.face.patch, hit.note)) {
-          if (!lit.has(i) && response(padSettings(this.face.patch, i), hit.velocity)) lit.add(i)
+          if (!(lit & (1 << i)) && response(padSettings(this.face.patch, i), hit.velocity)) lit |= 1 << i
         }
       }
+    const changed = this.lit ^ lit
+    this.lit = lit
+    if (!changed) return
+    for (const i of rows)
+      if (changed & (1 << i))
+        this.renderRoot.querySelector(`[data-pad="${i}"]`)?.toggleAttribute('data-hit', !!(lit & (1 << i)))
+  }
+  private pads() {
     return html`<div class="rubber">${rows.map(i => {
       const n = padNote(this.face.patch, i),
         name = padLabel(this.kit, i)
-      const pressed = lit.has(i)
       const key = 'k' + i
       const tap = 'tap' + i
       return html`<button type="button" style=${'--cap:' + colors[i >> 2]} aria-label=${name + ', note ' + n} data-pad=${i} data-note=${n}
-        aria-pressed=${String(i === this.pad)} ?data-hit=${pressed}
+        aria-pressed=${String(i === this.pad)}
         @pointerdown=${(e: PointerEvent) => {
           if (e.button !== 0) return
           const target = e.currentTarget as HTMLElement

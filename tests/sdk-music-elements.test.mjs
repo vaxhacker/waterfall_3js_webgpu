@@ -1186,6 +1186,81 @@ test('Murmuration accumulates new formations, nest moves and phase switches betw
   assert.equal(patch().revert, revert)
 })
 
+test('playback only advances the chain clock and pad lights until an edit replaces the score', async t => {
+  const { outputFiles: [code] } = await bundle(`import '@waterfallmusic/sdk/track-chain'
+    export { addTo } from '@waterfallmusic/sdk/chain-place'
+    export { MusicProject } from '@waterfallmusic/sdk/project'`)
+  const { api, window } = fixture(t, code.text)
+  window.ResizeObserver = window.IntersectionObserver
+  const project = new api.MusicProject()
+  t.after(() => project.close())
+  const channel = project.addMidiTrack()
+  const { sequence } = project
+  const transport = Object.assign(new window.EventTarget(), { project, playing: true, position: .01 })
+  const ids = ['legowelt', 'bufferbend'].map(id => api.addTo(project, channel, 'chain:' + id))
+  sequence.clock(120, 16)
+  sequence.setStep(channel, 1, { note: 36, velocity: 104 })
+  sequence.setStep(channel, 2, { note: 37, velocity: 104 })
+  const views = ids.map(only => {
+    const view = Object.assign(window.document.createElement('music-track-chain'), { project, transport, channel, only })
+    window.document.body.append(view)
+    return view
+  })
+  const drawn = async () => { for (const view of views) await view.updateComplete }
+  await drawn()
+  const drum = views[0].shadowRoot.querySelector('legowelt-drum')
+  await drum.updateComplete
+  const lit = () => [...drum.shadowRoot.querySelectorAll('[data-hit]')].map(node => Number(node.dataset.pad))
+  const gate = () => views[1].shadowRoot.querySelector('.bb-beats [data-now]').textContent.trim()
+  const score = t.mock.method(sequence, 'score')
+  const chain = t.mock.method(sequence, 'chain')
+  const panel = t.mock.method(drum, 'render')
+  const warp = t.mock.method(drum.input, 'warp')
+  const tick = async time => {
+    transport.position = time
+    for (const view of views) {
+      view.drawn = -Infinity
+      view.tick()
+    }
+    await drum.updateComplete
+  }
+  const note = drum.shadowRoot.querySelector('[aria-label="Incoming note"]')
+  note.focus()
+  note.value = '52'
+  assert.deepEqual(lit(), [0])
+  assert.equal(gate(), '1')
+  await tick(.135)
+  assert.deepEqual(lit(), [1])
+  assert.equal(gate(), '2')
+  await tick(.24)
+  assert.deepEqual(lit(), [])
+  await tick(.01)
+  assert.deepEqual(lit(), [0])
+  assert.deepEqual([score, chain, panel, warp].map(call => call.mock.callCount()), [0, 0, 0, 0])
+  assert.equal(gate(), '1')
+  assert.equal(drum.shadowRoot.activeElement, note)
+  assert.equal(note.value, '52', 'light updates preserve the draft')
+  note.value = '36'
+  note.blur()
+
+  // A real edit, including one between paints, still reaches the open editor.
+  sequence.editChain(channel, { configure: 'legowelt', patch: { note1: 36 } })
+  sequence.setStep(channel, 2, { note: 36, velocity: 104 })
+  await drawn()
+  await drum.updateComplete
+  assert.deepEqual(lit(), [0, 1])
+  assert.ok(score.mock.callCount() > 0)
+  assert.ok(panel.mock.callCount() > 0)
+  await tick(.135)
+  assert.deepEqual(lit(), [0, 1])
+  transport.playing = false
+  transport.dispatchEvent(new window.Event('change'))
+  await drawn()
+  await drum.updateComplete
+  assert.deepEqual(lit(), [])
+  for (const view of views) view.remove()
+})
+
 test('Constellation faces share one score per lap and read live tuning on their own clock', async t => {
   const { outputFiles: [code] } = await bundle(`import '@waterfallmusic/sdk/track-chain'
     export { panelSettings } from '@waterfallmusic/sdk/constellation/faces/host'

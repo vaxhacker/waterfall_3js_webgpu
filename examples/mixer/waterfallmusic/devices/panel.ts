@@ -61,6 +61,8 @@ export function devicePanel(
   })
 }
 
+type PanelOptions = Pick<Face, 'audition' | 'player' | 'outputMessages' | 'readPatch' | 'titled' | 'now'>
+
 /** Mount a channel device in an independent host. The supplied snapshot
  * stays read-only. An edit is a partial patch and may carry preconditions
  * for a long gesture whose starting patch could have changed. */
@@ -69,21 +71,23 @@ export function rackPanel(
   score: Score,
   patch: Patch,
   change: Face['change'],
-  {
-    tick = 0,
-    now = () => -1,
-    titled,
-    audition,
-    player,
-    outputMessages,
-    readPatch,
-  }: { tick?: number; now?: () => number; titled?: boolean } & Pick<
-    Face,
-    'audition' | 'player' | 'outputMessages' | 'readPatch'
-  > = {},
+  options: PanelOptions & { tick?: number } = {},
+) {
+  return preparePanel(device, score, patch, change, options)(options.tick ?? 0)
+}
+
+/** A visible chain can draw many playhead positions from one validated
+ * snapshot. The next edit replaces this reader and its private patch. */
+export function preparePanel(
+  device: Device,
+  score: Score,
+  patch: Patch,
+  change: Face['change'],
+  { now = () => -1, titled, audition, player, outputMessages, readPatch }: PanelOptions,
 ) {
   const own = { audition, player, outputMessages, readPatch }
-  return drawPanel(device, score, patchFor(device, patch), change, tick, now, change, titled, own)
+  const values = patchFor(device, patch)
+  return (tick: number) => drawPanel(device, score, values, change, tick, now, change, titled, own)
 }
 
 function drawPanel(
