@@ -384,6 +384,30 @@ test('the catalog preview names the live input strips and leaves the song untouc
   assert.equal(music.documents.save(), before)
 })
 
+test('only the global toolbar offers WAV export with One Wave and DRUMWELT open', async t => {
+  const { api, project, desktop, windows, guests, deep, settle, click } = await desk(t, 2)
+  desktop.close('midi')
+  for (const [track, id] of [[1, 'onewave'], [2, 'legowelt']]) {
+    const uid = api.addDevice(project, track, 'chain:' + id)
+    await windows.open(track, uid)
+  }
+  await settle()
+  assert.equal(guests().length, 2)
+  assert.equal(deep('music-one-wave').length, 1)
+  assert.equal(deep('legowelt-drum').length, 1)
+  for (const view of guests()) {
+    assert.equal(deep('music-export, [download]', view).length, 0)
+    for (const el of deep('button, [role=menuitem], [role=button]', view))
+      assert.doesNotMatch(el.getAttribute('aria-label') ?? el.textContent, /export|download/i)
+  }
+  assert.equal(deep('button[aria-label="Export WAV"]').length, 1)
+  await click(deep('music-dock > music-toolbar')[0], 'Export WAV')
+  const panels = deep('music-export')
+  assert.equal(panels.length, 1)
+  assert.equal(panels[0].project, project)
+  assert.match(panels[0].shadowRoot.textContent, /Render as loop/)
+})
+
 test('an open dropdown drops its desktop minimum width on a phone', async t => {
   const { project, desktop, deep, window, settle } = await desk(t)
   project.addAudioTrack()

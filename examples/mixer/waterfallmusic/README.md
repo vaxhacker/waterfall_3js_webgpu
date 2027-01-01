@@ -121,9 +121,9 @@ Swing, transpose, velocity and every device still apply to these notes. A track 
 
 ## Export bars
 
-Choose **Export WAV** on the bottom bar. Type a whole number in **Bars** and press Enter or **Export**. One stereo WAV starts at the first bar and includes the mix, returns and main effects. For example, eight bars of 4/4 at 120 BPM take 16 seconds. The duration beside the field follows the tempo and bar length. A longer render keeps the pattern running for the requested number of bars, up to ten minutes.
+Choose **Export WAV** on the bottom bar to export the whole mix, even when an instrument window is open. Type a whole number in **Bars** and press Enter or **Export**. One stereo WAV starts at the first bar and includes the mix, returns and main effects. For example, eight bars of 4/4 at 120 BPM take 16 seconds. The duration beside the field follows the tempo and bar length. A longer render keeps the pattern running for the requested number of bars, up to ten minutes.
 
-Open **Options** for bit depth, normalization and looping. **Render as loop** folds the tail into the beginning without changing the file length. **Normalize** raises the highest peak of the mix to full scale. If the file clips, lower the level, normalize or choose 32-bit float.
+Open **Options** for bit depth, normalization and looping. **Render as loop** folds the mix’s tail into the beginning without changing the file length. The **Loop** controls in One Wave and DRUMWELT only change how their samples play. **Normalize** raises the highest peak of the mix to full scale. If the file clips, lower the level, normalize or choose 32-bit float.
 
 ## History and Explorer
 
