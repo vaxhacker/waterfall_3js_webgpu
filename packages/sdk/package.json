@@ -139,6 +139,14 @@
       "types": "./types/input/focus.d.ts",
       "import": "./input/focus.js"
     },
+    "./input/pointer": {
+      "types": "./types/input/pointer.d.ts",
+      "import": "./input/pointer.js"
+    },
+    "./input/slider": {
+      "types": "./types/input/slider.d.ts",
+      "import": "./input/slider.js"
+    },
     "./input/gamepads": {
       "types": "./types/input/gamepads.d.ts",
       "import": "./input/gamepads.js"

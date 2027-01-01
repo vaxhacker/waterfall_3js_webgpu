@@ -1,6 +1,7 @@
 import { keyButton } from '@waterfallmusic/sdk/choice'
 import type { Device, Dial, Hit, Patch } from '@waterfallmusic/sdk/devices/types'
 import { patternBars, patternRun } from '@waterfallmusic/sdk/devices/types'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
 
 // Use binary fractions of a sixteenth. An exact boundary stays put after pulling,
 // and a shortened release lands exactly on the next attack of the same note.
@@ -257,14 +258,8 @@ export const device: Device = {
       target.style.setProperty('--preview', spacing * 45 + 'deg')
       target.dataset.spacing = String(spacing)
     }
-    function touch(e: PointerEvent) {
-      if (e.button !== 0 || !e.isPrimary) return
-      const target = e.currentTarget as HTMLElement
-      target.setPointerCapture(e.pointerId)
-      aim(e)
-    }
-    function move(e: PointerEvent) {
-      if ((e.currentTarget as HTMLElement).hasPointerCapture(e.pointerId)) aim(e)
+    function drag(e: PointerEvent) {
+      if (holdPointer(e)) aim(e)
     }
     function release(e: PointerEvent) {
       const target = e.currentTarget as HTMLElement
@@ -368,7 +363,7 @@ export const device: Device = {
           <div class="orbitWheel" tabindex="0" role="slider" aria-label="Entry spacing" aria-valuemin="0" aria-valuemax="7"
             aria-valuenow=${p.spacing} aria-valuetext=${p.spacing + ' eighths of an orbit'}
             style=${'--entry:' + p.spacing! * 45 + 'deg'}
-            @pointerdown=${touch} @pointermove=${move} @pointerup=${release} @lostpointercapture=${release} @keydown=${nudge}>
+            @pointerdown=${drag} @pointermove=${drag} @pointerup=${release} @lostpointercapture=${release} @keydown=${nudge}>
         <svg class="orbitrain-orbits" viewBox="-110 -110 220 220" role="img" aria-label=${`${lanes.length} drops crossing the gold line. ${notes.length} MIDI notes per loop.`}>
           <circle r="96" fill="none" stroke="#060e21" stroke-width="1.5"/>
           <circle r="92" fill="none" stroke="#a1c9ec" stroke-dasharray="1 8.03" stroke-width="3"/>

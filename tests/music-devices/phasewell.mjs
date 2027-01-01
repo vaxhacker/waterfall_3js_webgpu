@@ -1,5 +1,6 @@
+import './core-sdk.mjs'
 import assert from 'node:assert/strict'
-import { device } from '../../examples/mixer/waterfallmusic/devices/phasewell.ts'
+const { device } = await import('../../examples/mixer/waterfallmusic/devices/phasewell.ts')
 
 // The first program, started from silence on every pass.
 const defaults = {
@@ -185,20 +186,20 @@ function gesture(ui, x, y) {
     getBoundingClientRect: () => ({ left: 10, width: 160, bottom: 114, height: 100 }),
     setPointerCapture: id => { captured = id },
     hasPointerCapture: id => captured === id,
-    releasePointerCapture: () => { captured = undefined },
     addEventListener: (key, listener) => listeners.set(key, listener),
     removeEventListener: key => listeners.delete(key),
   }
-  const event = (clientX, clientY) => ({
-    isPrimary: true, button: 0, pointerId: 2, currentTarget: pad, clientX, clientY,
+  const event = (type, clientX, clientY) => ({
+    type, isPrimary: true, button: 0, pointerId: 2, currentTarget: pad, clientX, clientY,
   })
-  ui.down(event(x, y))
+  ui.down(event('pointerdown', x, y))
   return {
-    move: (a, b) => listeners.get('pointermove')(event(a, b)),
+    move: (a, b) => listeners.get('pointermove')(event('pointermove', a, b)),
     end(name = 'pointerup') {
-      listeners.get(name)(event(x, y))
+      // The browser lets go of the pointer before it says so.
+      captured = undefined
+      listeners.get(name)(event(name, x, y))
       assert.equal(listeners.size, 0)
-      assert.equal(captured, undefined)
     },
   }
 }

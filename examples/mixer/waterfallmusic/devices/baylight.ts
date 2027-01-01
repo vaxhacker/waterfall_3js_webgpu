@@ -1,6 +1,7 @@
 import type { Control, Device, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
 import { controlLimit, inputNotes, noteLimit } from '@waterfallmusic/sdk/devices/types'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
 
 const axes = ['bend', 'timbre', 'pressure'] as const
 const labels = ['Pitch', 'Slide', 'Pressure']
@@ -290,10 +291,7 @@ export const device: Device = {
     }
     const edit = (e: PointerEvent) => {
       const node = e.currentTarget as HTMLElement
-      if (e.type === 'pointerdown') {
-        if (!e.isPrimary || e.button !== 0) return
-        node.setPointerCapture(e.pointerId)
-      } else if (!node.hasPointerCapture(e.pointerId)) return
+      if (!holdPointer(e)) return
       const box = node.getBoundingClientRect()
       const x = (360 * (e.clientX - box.left)) / box.width
       const v = (130 * (e.clientY - box.top)) / box.height

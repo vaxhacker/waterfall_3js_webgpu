@@ -46,11 +46,13 @@ const prefixes = { pedal: 'audioPedal', amp: 'audioAmp', cabinet: 'audioCab' }
 const signal = (n, phase) => Float32Array.from({ length: n }, (_, i) => 0.14 * Math.sin(i * phase))
 const pair = (n = 1031) => [signal(n, 0.07), signal(n, 0.21)]
 
+// Their faces take drags and arrow keys through two parts of the core SDK.
+const hands = ['src/controls/pointer-hold.ts', 'src/controls/slide-key.ts']
 test('Music registers three independent guitar stages with no editor, Studio or audio loader', async () => {
   const files = Object.keys(result.metafile.inputs).map(path => path.replaceAll('\\', '/'))
   assert.ok(files.some(path => path.endsWith('/guitar/devices.ts')))
   for (const path of files) {
-    if (path === '<stdin>') continue
+    if (path === '<stdin>' || hands.includes(path)) continue
     assert.match(path, /^examples\/mixer\/waterfallmusic\//)
     assert.doesNotMatch(path, /\/guitar\/(?:face|placement|mic-drawings)\.ts$|\/faces\//)
     if (path.includes('/guitar/')) {

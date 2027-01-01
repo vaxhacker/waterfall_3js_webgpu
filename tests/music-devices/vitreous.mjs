@@ -1,13 +1,14 @@
+import "./core-sdk.mjs";
 import assert from "node:assert/strict";
-import {
+const {
 	library,
 	device,
-} from "../../examples/mixer/waterfallmusic/devices/vitreous.ts";
-import {
+} = await import("../../examples/mixer/waterfallmusic/devices/vitreous.ts");
+const {
 	loadSounds,
 	loadPattern,
 	loadSnapshot,
-} from "../../examples/mixer/waterfallmusic/devices/octaslice.ts";
+} = await import("../../examples/mixer/waterfallmusic/devices/octaslice.ts");
 
 const patch = Object.freeze(
 	Object.fromEntries(device.dials.map((d) => [d.key, d.value])),

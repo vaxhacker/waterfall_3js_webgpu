@@ -14,6 +14,7 @@ import {
   transfer,
 } from '@waterfallmusic/sdk/constellation/bentreed'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
 
 const jade = '#69f9d8'
 const honey = '#ffbc69'
@@ -100,13 +101,7 @@ function pane({ patch: p, change }: Face) {
   const input = inputAt(cursor)
   const draw = (e: PointerEvent) => {
     const node = e.currentTarget as SVGSVGElement
-    if (!e.isPrimary) return
-    if (e.type === 'pointerdown') {
-      if (e.button !== 0) return
-      node.focus({ preventScroll: true })
-      node.setPointerCapture(e.pointerId)
-      node.dataset.pointer = String(e.pointerId)
-    } else if (node.dataset.pointer !== String(e.pointerId) || !node.hasPointerCapture(e.pointerId)) return
+    if (!holdPointer(e, { focus: true })) return
     const box = node.getBoundingClientRect()
     if (!box.width || !box.height) return
     const index = limit(Math.round(((((e.clientX - box.left) * span) / box.width - edge) * last) / size))

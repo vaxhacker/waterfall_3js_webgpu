@@ -1,5 +1,6 @@
+import './core-sdk.mjs'
 import assert from 'node:assert/strict'
-import { device } from '../../examples/mixer/waterfallmusic/devices/ionbath.ts'
+const { device } = await import('../../examples/mixer/waterfallmusic/devices/ionbath.ts')
 
 const defaults = Object.fromEntries(device.dials.map(d=>[d.key,d.value]))
 const base = Object.freeze({ tempo:120, length:16, channel:10, notes:[], controls:[] })

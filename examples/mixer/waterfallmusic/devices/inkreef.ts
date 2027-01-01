@@ -1,4 +1,5 @@
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
+import { pressMomentary, releaseMomentary } from '@waterfallmusic/sdk/devices/momentary'
 import type { AudioFrame, Device, Dial, Face, Patch, Source } from '@waterfallmusic/sdk/devices/types'
 
 function dial(key: string, label: string, value: number, min: number, max: number, unit = ''): Dial {
@@ -221,8 +222,6 @@ function choosePage(p: Patch, step: number, selection: number): Patch {
   return next
 }
 
-// Keep the return action on the captured key across live face updates.
-const held = new WeakMap<EventTarget, { id: string | number; restore: () => void }>()
 function memoryPanel({ html, change, patch: p }: Face, step: number) {
   const slot = val(p, 'memory') ? 'B' : 'A'
   const keys = [...rows.map(row => pages[val(p, 'bank')]! + row), ...settings]
@@ -235,52 +234,14 @@ function memoryPanel({ html, change, patch: p }: Face, step: number) {
     recall[key] = p[saved]!
   }
   const matches = Object.keys(store).every(key => p[key] === store[key])
-  const begin = (event: PointerEvent | KeyboardEvent) => {
-    const button = event.currentTarget as HTMLButtonElement
-    const pointer = 'pointerId' in event
-    if (pointer ? event.button !== 0 : (event.key !== ' ' && event.key !== 'Enter') || event.repeat) return
-    event.preventDefault()
-    if (held.has(button)) return
-    if (pointer) button.setPointerCapture(event.pointerId)
-    const preview: Patch = { ...recall, pathMode: 0, switchAt: 0 }
-    const previous: Patch = {}
-    for (const key of Object.keys(preview)) previous[key] = p[key]!
-    // If the panel closes mid-gesture, release may land outside the original button.
-    const view = button.ownerDocument?.defaultView
-    const id = pointer ? event.pointerId : event.key
-    const release = (e: PointerEvent | KeyboardEvent | FocusEvent) => {
-      if (('pointerId' in e && e.pointerId !== id) || ('key' in e && e.key !== id)) return
-      held.get(button)?.restore()
-    }
-    const restore = () => {
-      held.delete(button)
-      view?.removeEventListener('pointerup', release, true)
-      view?.removeEventListener('pointercancel', release, true)
-      view?.removeEventListener('keyup', release, true)
-      view?.removeEventListener('blur', release)
-      button.setAttribute('aria-pressed', 'false')
-      change(previous, preview)
-    }
-    held.set(button, { id, restore })
-    if (pointer) {
-      view?.addEventListener('pointerup', release, true)
-      view?.addEventListener('pointercancel', release, true)
-    } else view?.addEventListener('keyup', release, true)
-    view?.addEventListener('blur', release)
-    button.setAttribute('aria-pressed', 'true')
-    change(preview)
-  }
-  const end = (event: PointerEvent | KeyboardEvent | FocusEvent) => {
-    const button = event.currentTarget as HTMLButtonElement
-    const audition = held.get(button)
-    if (
-      !audition ||
-      ('pointerId' in event && audition.id !== event.pointerId) ||
-      ('key' in event && audition.id !== event.key)
-    )
-      return
-    audition.restore()
-  }
+  const audition = (event: PointerEvent | KeyboardEvent) =>
+    pressMomentary(event, () => {
+      const preview: Patch = { ...recall, pathMode: 0, switchAt: 0 }
+      const previous: Patch = {}
+      for (const key of Object.keys(preview)) previous[key] = p[key]!
+      change(preview)
+      return () => change(previous, preview)
+    })
   const span = val(p, 'pathSpan')
   const bits = val(p, 'pathBits')
   const mode = val(p, 'pathMode')
@@ -291,8 +252,8 @@ function memoryPanel({ html, change, patch: p }: Face, step: number) {
       ${['A', 'B'].map((label, i) => html`<button type="button" class="irSlot" aria-label=${'Memory ' + label} aria-pressed=${slot === label} @click=${() => change({ memory: i })}>${label}</button>`)}
       <button type="button" @click=${() => change(store)}>Store ${slot}</button>
       <button type="button" class="irHold" aria-label=${'Hold to preview ' + slot} aria-pressed="false"
-        @pointerdown=${begin} @pointerup=${end} @pointercancel=${end} @lostpointercapture=${end}
-        @keydown=${begin} @keyup=${end} @blur=${end} @contextmenu=${(e: Event) => e.preventDefault()}>Hold ${slot}</button>
+        @pointerdown=${audition} @pointerup=${releaseMomentary} @pointercancel=${releaseMomentary} @lostpointercapture=${releaseMomentary}
+        @keydown=${audition} @keyup=${releaseMomentary} @blur=${releaseMomentary} @contextmenu=${(e: Event) => e.preventDefault()}>Hold ${slot}</button>
       <button type="button" @click=${() => change(recall)}>Recall ${slot}</button>
     </div>
     <div class="irTransport" role="group" aria-label="Page sequence">

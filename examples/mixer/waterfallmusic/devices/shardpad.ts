@@ -11,6 +11,7 @@ import type {
   Score,
   Source,
 } from '@waterfallmusic/sdk/devices/types'
+import { followPointer } from '@waterfallsim/sdk/input/pointer'
 
 const slots = Array.from({ length: 8 }, (_, i) => i)
 const pins = ['A', 'B', 'C', 'D']
@@ -571,12 +572,10 @@ function face(state: Face) {
   const toggle = (key: string, label: string, text: string) =>
     press(label, text, () => change({ [key]: 1 - p[key]! }), !!p[key])
   const editPoint = (event: PointerEvent) => {
-    if (!event.isPrimary || event.button !== 0) return
     const node = event.currentTarget as HTMLElement
     const rect = node.getBoundingClientRect()
     const trace: Point[] = []
     const move = (e: PointerEvent) => {
-      if (e.pointerId !== event.pointerId) return
       const x = Math.round(clamp((100 * (e.clientX - rect.left)) / rect.width))
       const y = Math.round(clamp((100 * (rect.bottom - e.clientY)) / rect.height))
       node.style.setProperty('--sx', x + '%')
@@ -585,23 +584,13 @@ function face(state: Face) {
       if (trace.length < 2048) trace.push(next)
       else trace[2047] = next
     }
-    const finish = (e: PointerEvent) => {
-      if (e.pointerId !== event.pointerId) return
-      node.removeEventListener('pointermove', move)
-      node.removeEventListener('pointerup', finish)
-      node.removeEventListener('lostpointercapture', finish)
-      node.removeEventListener('pointercancel', finish)
-      if (e.type === 'pointerup') move(e)
+    const finish = (e: PointerEvent, done: boolean) => {
+      if (done) move(e)
       node.style.removeProperty('--sx')
       node.style.removeProperty('--sy')
-      if (e.type === 'pointerup') change(gesture(state, trace), p)
+      if (done) change(gesture(state, trace), p)
     }
-    node.setPointerCapture(event.pointerId)
-    node.addEventListener('pointermove', move)
-    node.addEventListener('pointerup', finish)
-    node.addEventListener('pointercancel', finish)
-    node.addEventListener('lostpointercapture', finish)
-    move(event)
+    if (followPointer(event, move, finish)) move(event)
   }
   const arrow = (e: KeyboardEvent) => {
     const step = e.shiftKey ? 1 : 5

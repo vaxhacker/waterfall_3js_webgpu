@@ -3,6 +3,8 @@ import { buildTable, settingsFor, wavePeriod } from '@waterfallmusic/sdk/devices
 import { toneRate } from '@waterfallmusic/sdk/devices/one-tones'
 import type { WaveAudio } from '@waterfallmusic/sdk/devices/one-model'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
+import { slideKey } from '@waterfallsim/sdk/input/slider'
 
 // Use the same full-band cycles and interpolation as the reader. Changing
 // Position, a performance control or the display perspective never resamples.
@@ -46,11 +48,7 @@ export function tableDisplay(
       ))
   const drag = (e: PointerEvent) => {
     const el = e.currentTarget as HTMLElement
-    if (e.type === 'pointerdown' && e.button === 0) {
-      el.setPointerCapture(e.pointerId)
-      el.focus({ preventScroll: true })
-    }
-    if (!el.hasPointerCapture(e.pointerId)) return
+    if (!holdPointer(e, { anyFinger: true, focus: true })) return
     const r = el.getBoundingClientRect()
     if (!r.width || !r.height) return
     set(
@@ -58,21 +56,8 @@ export function tableDisplay(
     )
   }
   const move = (event: KeyboardEvent) => {
-    const v = (
-      {
-        ArrowUp: at + 1,
-        ArrowRight: at + 1,
-        ArrowLeft: at - 1,
-        ArrowDown: at - 1,
-        Home: 0,
-        End: 31,
-      } as Record<string, number>
-    )[event.key]
-    if (v !== undefined) {
-      event.preventDefault()
-      event.stopPropagation()
-      set((v * 100) / 31)
-    }
+    const to = slideKey(event, at, 0, 31, { shift: 1 })
+    if (to !== undefined) set((to * 100) / 31)
   }
   return html`<div class="ow-screen ow-cycle">
     <div class="ow-caption">

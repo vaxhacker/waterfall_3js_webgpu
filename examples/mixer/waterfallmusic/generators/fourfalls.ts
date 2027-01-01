@@ -1,5 +1,6 @@
 import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
 
 const inks = ['#ff8957', '#ffbf83', '#c697f0', '#89b6ff']
 const tracks = ['Pitch', 'Velocity', 'Chance']
@@ -196,8 +197,7 @@ function face(state: Face) {
   const select = (step: number) => change({ focus: (step + size) % size })
   const edit = (event: PointerEvent) => {
     const el = event.currentTarget as SVGSVGElement
-    if (event.type === 'pointerdown') el.setPointerCapture(event.pointerId)
-    else if (!el.hasPointerCapture(event.pointerId)) return
+    if (!holdPointer(event, { anyFinger: true })) return
     const rect = el.getBoundingClientRect()
     const index = limit(Math.floor((size * (event.clientX - rect.left)) / rect.width), 0, size - 1)
     if ((event.clientY - rect.top) / rect.height > 123 / 152) {

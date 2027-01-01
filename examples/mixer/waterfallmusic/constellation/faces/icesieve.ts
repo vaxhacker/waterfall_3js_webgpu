@@ -12,6 +12,8 @@ import {
   windows,
 } from '@waterfallmusic/sdk/constellation/icesieve'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
+import { dragShare } from '@waterfallsim/sdk/input/pointer'
+import { slideKey } from '@waterfallsim/sdk/input/slider'
 
 const ink = '#072f53',
   cream = '#fff8df',
@@ -148,32 +150,12 @@ function glass(state: Face) {
   const last = windows[p.size!]! / 2 - 1
   const set = (n: number) => change({ threshold: Math.round(Math.max(-96, Math.min(0, n))) })
   function drag(e: PointerEvent) {
-    const target = e.currentTarget as SVGSVGElement
-    if (e.type === 'pointerdown') {
-      if (!e.isPrimary || e.button !== 0) return
-      target.setPointerCapture(e.pointerId)
-      target.focus()
-    }
-    if (!target.hasPointerCapture(e.pointerId)) return
-    const { top, height } = target.getBoundingClientRect()
-    if (height) set(((12 - ((e.clientY - top) / height) * 190) * 96) / (floor - 12))
+    const at = dragShare(e, { focus: true })
+    if (at) set(((12 - at.y * 190) * 96) / (floor - 12))
   }
   function adjust(e: KeyboardEvent) {
-    const n = p.threshold!
-    const values: Record<string, number> = {
-      ArrowLeft: n - 1,
-      ArrowRight: n + 1,
-      ArrowUp: n + 1,
-      ArrowDown: n - 1,
-      PageUp: n + 6,
-      PageDown: n - 6,
-      Home: -96,
-      End: 0,
-    }
-    if (!Object.hasOwn(values, e.key)) return
-    e.preventDefault()
-    e.stopPropagation()
-    set(values[e.key]!)
+    const to = slideKey(e, p.threshold!, -96, 0, { shift: 1, page: 6 })
+    if (to !== undefined) set(to)
   }
   return html`<div style="padding:7px 4px 2px;border:2px solid #153d68;border-radius:14px;
     background:radial-gradient(ellipse at 82% 32%,#1c658d,#0e395f 39%,#081c42 90%);

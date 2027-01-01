@@ -1,6 +1,7 @@
+import './core-sdk.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { device } from '../../examples/mixer/waterfallmusic/devices/abyssal.ts'
+const { device } = await import('../../examples/mixer/waterfallmusic/devices/abyssal.ts')
 import { still } from './abyssal-still.mjs'
 
 const defaults = Object.fromEntries(device.dials.map((d) => [d.key, d.value]))

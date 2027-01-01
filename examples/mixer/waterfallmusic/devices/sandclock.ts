@@ -1,4 +1,5 @@
 import type { Device, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const nearest = (n: number) => Math.round(n * 100) / 100
@@ -141,7 +142,7 @@ export const device: Device = {
       .join(' ')
     const move = (e: PointerEvent) => {
       const panel = e.currentTarget as HTMLElement
-      if (!panel.hasPointerCapture(e.pointerId)) return
+      if (!holdPointer(e)) return
       const box = panel.getBoundingClientRect()
       if (!box.width || !box.height) return
       const x = ((e.clientX - box.left) * 360) / box.width
@@ -161,12 +162,6 @@ export const device: Device = {
       const speed = Math.round(100 * 2 ** clamp((60 - y) / 23, -2, 2))
       if (p['time' + name] !== time || p['speed' + name] !== speed)
         change({ ['time' + name]: time, ['speed' + name]: speed })
-    }
-    const grab = (e: PointerEvent) => {
-      if (!e.isPrimary || e.button !== 0) return
-      const panel = e.currentTarget as HTMLElement
-      panel.setPointerCapture(e.pointerId)
-      move(e)
     }
     const marks = Array.from({ length: 17 }, (_, i) => {
       const t = lane.start + (lane.span * i) / 16
@@ -305,7 +300,7 @@ export const device: Device = {
    </div>
    <div class="sc-plot">
     <div class="sc-strip"><b>Speed ×</b><span>${drift ? 'Tail clipped' : nearest(lane.start) + '–' + nearest(lane.end) + ' steps'}</span></div>
-    <div class="sandclock-curve" role="group" aria-label="Position and speed" @pointerdown=${grab} @pointermove=${move}>
+    <div class="sandclock-curve" role="group" aria-label="Position and speed" @pointerdown=${move} @pointermove=${move}>
      <svg viewBox="0 0 360 122" preserveAspectRatio="none" aria-hidden="true">
        ${[14, 37, 60, 83, 106].map(y => svg`<path d=${`M14 ${y}H346`} stroke=${y === 60 ? '#d6fcf0' : '#65918c'} stroke-dasharray=${y === 60 ? '5 4' : '1 2'}/>`)}
        ${Array.from({ length: 33 }, (_, i) => svg`<path d=${`M${plotX(i / 32)} 14v92`} stroke="#d4fbeb" opacity=${i % 8 === 0 ? 0.34 : 0.1}/>`)}
