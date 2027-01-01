@@ -17,6 +17,7 @@ import meterStyles from './styles/menu-meters.css'
 import styles from './styles/spectra-scope.css'
 import rotary from './styles/rotary.css'
 import { emit } from '@waterfallsim/studio/ui/events'
+import { meterLayouts, olderPicker } from '@waterfallsim/studio/ui/older-layouts'
 import { SpectraDisplay, type Display } from '@waterfallsim/studio/ui/spectra-display'
 import { measureSpectra, type SpectraReading } from '@waterfallsim/studio/scene/meter-tap'
 
@@ -79,6 +80,7 @@ export class SpectraScope extends LitElement {
   declare private held: boolean
   private readonly plot = new SpectraPlot()
   private readonly display = new SpectraDisplay()
+  private readonly older = meterLayouts()
   private measure: ReturnType<typeof measureSpectra> | undefined
   private frozen: SpectraReading | undefined
   private trace?: HTMLCanvasElement
@@ -410,6 +412,17 @@ export class SpectraScope extends LitElement {
             <div data-tip=${help}><dt>${name}</dt><dd><b>—</b>${unit}</dd></div>`)}
         </dl>
       </footer>
+      ${olderPicker('Meters', 'Opens the matching view with the scale, history, hold and brightness you saved in Meters.',
+        this.older, ({ view, display }) => {
+          this.display.recall(display)
+          // A new view announces itself once it has been drawn.
+          if (view !== this.view) this.view = view
+          else {
+            // By name, so new scene settings in the same update cannot hide it.
+            this.requestUpdate('display', undefined)
+            emit(this, 'spectra-change', this.configuration)
+          }
+        })}
     </article>`
   }
 }

@@ -203,6 +203,20 @@ footer { height: 39px; margin: 0 17px; display: flex; align-items: center; justi
 .shared em { font: italic bold 16px var(--serif); color: #8d301e; }
 footer b { margin-left: 2px; color: var(--ink); }
 
+.older { display: flex; align-items: center; gap: 10px; margin: 0 17px; padding: 7px 0; border-top: 1px solid #687880; }
+.older select {
+  flex: 1;
+  min-width: 0;
+  height: 31px;
+  padding: 0 8px;
+  border: 1px solid #887d60;
+  border-radius: 2px;
+  color: var(--ink);
+  background: #fffcf1;
+  font: 700 14px var(--serif);
+}
+.older select:focus-visible { color: var(--sheet); background: var(--ink); }
+
 @container (width < 590px) {
   h1 { font-size: 28px; }
   .modes > div { gap: 13px; }
