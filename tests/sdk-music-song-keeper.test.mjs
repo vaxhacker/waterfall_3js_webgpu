@@ -189,6 +189,32 @@ test('a copy that cannot be read gives way to the earlier one, and then to an em
   assert.equal(tab.song(), fresh)
 })
 
+test('reloads without an edit leave the earlier copy alone', async t => {
+  const { open, disk } = browser(t)
+  let tab = await open()
+  tab.note(1)
+  const first = tab.song()
+  tab = await tab.reload()
+  tab.note(2)
+  const second = tab.song()
+  const copies = () => ['songs', 'earlier'].map(store => disk.rows(store).map(row => row.song))
+  for (let n = 0; n < 3; n++) {
+    tab = await tab.reload()
+    assert.equal(tab.song(), second)
+    assert.deepEqual(copies(), [[second], [first]])
+  }
+  // The visit is noted all the same, as a new tab goes on with the last song in use.
+  const { used } = tab.stored
+  await new Promise(resolve => setTimeout(resolve, 2))
+  await tab.leave()
+  assert.ok(tab.stored.used > used)
+  tab = await open(tab.memory)
+  // The next edit makes the song that came back the earlier one.
+  tab.note(3)
+  await tab.second()
+  assert.deepEqual(copies(), [[tab.song()], [second]])
+})
+
 test('a song that stops the desk from starting gives way as well', async t => {
   const { open } = browser(t)
   let tab = await open()

@@ -228,16 +228,16 @@ export class SongKeeper {
       const kept: Kept = { id, used: Date.now(), song: documents.save(), other: documents.other }
       this.cost = performance.now() - began
       const { song, other } = kept
-      if (
-        this.saved
-          ? !leaving && song === this.saved.song && other === this.saved.other
-          : !other && song === emptySong()
-      )
-        return
+      const same = this.saved && song === this.saved.song && other === this.saved.other
+      if (this.saved ? same && !leaving : !other && song === emptySong()) return
       const write = db.transaction(stores, 'readwrite')
       write.objectStore('songs').put(kept)
-      if (this.proven) write.objectStore('earlier').put(this.proven)
-      this.proven = undefined
+      // Without an edit the proven state is this very song. Stored now, it would push out
+      // the one before it, and a single damaged song would leave nothing to go back to.
+      if (this.proven && !same) {
+        write.objectStore('earlier').put(this.proven)
+        this.proven = undefined
+      }
       // Without room, the songs on the disk stay as they were. The next edit tries again.
       write.onabort = () => {
         if (this.saved === kept) this.saved = undefined
