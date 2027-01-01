@@ -37,7 +37,8 @@ export async function musicPanelChecks(page) {
     const id = app.slice('constellation-'.length)
     await openDevice(page, app)
     await page.evaluate(() => window.waterfallMusic.desktop.close('midi'))
-    const panel = page.locator('desktop-window [data-instrument="' + id + '"]')
+    // Closing a detached effect puts its editor back in the open Audio Mixer.
+    const panel = deviceWindow(page).locator('[data-instrument="' + id + '"]')
     await panel.waitFor({ state: 'visible' })
     const { width, height } = await panel.boundingBox()
     assert.ok(width >= 120 && height > 25, app + ' has no usable face')
@@ -47,6 +48,7 @@ export async function musicPanelChecks(page) {
     if (id === 'foldwater') await foldwaterChecks(panel)
     await closeDevice(page, app)
     await panel.waitFor({ state: 'detached' })
+    assert.equal(await page.evaluate(id => window.waterfallMusic.launcher.isOpen(id), app), false, app)
     // A device that went on a track to be seen comes off again.
     await page.evaluate(song => window.waterfallMusic.documents.load(song), baseline.song)
   }
