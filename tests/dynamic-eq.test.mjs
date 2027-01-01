@@ -828,3 +828,21 @@ test('a band that stops keeps its place among the others until it has faded', ()
   // The first sample of a click of 1.7 before, next to a sound of .05.
   assert.ok(Math.abs(stops[0] - stays[0]) < .003, stays[0] + ' to ' + stops[0])
 })
+
+test('detector history, readings and both ears agree across block sizes during an edit', () => {
+  const held = setup({ audioEqCThreshold: -42 })
+  const changed = setup({ audioEqCHz: 1020, audioEqCRange: 8 })
+  const left = sine(.08, 980, t => t < .04 ? .13 : .028)
+  const right = sine(.08, 1180, () => .08)
+  const run = block => {
+    const kernel = dynamicKernel(rate, held)
+    const before = render(kernel, [left, right], block)
+    kernel.update(changed)
+    const onset = render(kernel, [right.subarray(0, 173), left.subarray(0, 173)], block)
+    const during = structuredClone({ read: kernel.read(), state: kernel.state() })
+    const after = render(kernel, [right.subarray(173), left.subarray(173)], block)
+    return { before, onset, during, after, read: kernel.read(), state: kernel.state() }
+  }
+  const reference = run(128)
+  for (const block of [1, 31, 129, 1024]) assert.deepEqual(run(block), reference)
+})
