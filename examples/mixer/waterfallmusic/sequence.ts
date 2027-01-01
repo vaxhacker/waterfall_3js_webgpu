@@ -415,6 +415,9 @@ function integer(n: number, lo: number, hi: number) {
     throw RangeError('Expected an integer from ' + lo + ' to ' + hi)
   return n
 }
+/** On Track keys or Track steps a generator takes its notes from the roll or the MIDI input. */
+const readsRoll = ({ active, patches }: GeneratorState) =>
+  !!active && !!patches[active]?.stepSource && (!!generators[active]!.keys || active === 'spinrack')
 const address = (n: number) => integer(n, 1, channelNumbers.length) - 1
 function merge<T extends object>(current: T, patch: Partial<T>) {
   for (const key of Object.keys(patch))
@@ -600,13 +603,7 @@ export class StepSequence extends EventTarget {
       if (!input.length && this.emptyPulse(track, id)) return
       return this.stageInput(state, input)
     }
-    if (
-      (!take?.active && !feed) ||
-      !id ||
-      !state.patches[id]?.stepSource ||
-      !(generators[id]!.keys || id === 'spinrack')
-    )
-      return
+    if ((!take?.active && !feed) || !readsRoll(state)) return
     // Reading only attacks inside the cut loses the chord held at its start.
     // Choose rows made on the uncut clock, including repeated turns.
     const full = this.sustained?.[i]?.driven
@@ -1079,7 +1076,7 @@ export class StepSequence extends EventTarget {
   }
   /** The notes a track plays now, before its transpose, velocity and devices.
    * Its own notes when it has some, otherwise what its pattern, its generator or
-   * its MIDI input plays. Times are straight sixteenths, without swing. A muted
+   * its MIDI input plays. For a generator that reads the roll, what goes into it. Times are straight sixteenths, without swing. A muted
    * track still shows its notes. */
   written(track: number): WrittenNotes {
     const own = this.routes[address(track)]!.take
@@ -2015,7 +2012,8 @@ export class StepSequence extends EventTarget {
       }),
     )
   }
-  /** `raw` reads the notes as written: also while muted, before transpose and velocity. */
+  /** `raw` reads the notes as written: also while muted, before transpose and velocity.
+   * `bypass` leaves the generator out. */
   private prepared(i: number, plan: EventPlan, raw = false, bypass = false): Voiced[] {
     if (!raw && !this.enabled(i + 1, true)) return []
     const track = raw ? { transpose: 0, velocityScale: 100 } : this.outputs[i]!
@@ -2328,12 +2326,10 @@ export class StepSequence extends EventTarget {
   }
   private writtenLane(track: number, plan: EventPlan) {
     const i = track - 1
-    const { active, patches, stages } = this.sources[i]!
-    // Older songs store one follower directly on the lane. Edit its
-    // incoming strikes too, so a rotor never rotates its own output.
-    const follower =
-      !!active && !!patches[active]?.stepSource && (!!generators[active]!.keys || active === 'spinrack')
-    const pre = this.prepared(i, plan, true, follower || this.followsPattern(track))
+    const { stages } = this.sources[i]!
+    // A single follower can sit directly on the lane. Edit its incoming
+    // strikes too, so it never plays its own output a second time.
+    const pre = this.prepared(i, plan, true, readsRoll(this.sources[i]!) || this.followsPattern(track))
     const strikes = this.sourceNotes(track, plan, pre, 'raw')
     if (stages?.length && this.routes[i]!.feed) for (const hit of strikes) hit[printed] ??= rollInput
     return strikes

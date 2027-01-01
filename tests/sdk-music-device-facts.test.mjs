@@ -132,7 +132,12 @@ test('what is greyed out does nothing there, and what is not works', t => {
       const known = facts.factsOf(key)
       const idle = fit?.state === 'idle'
       seen[idle ? 'idle' : 'free']++
-      if (known.includes('processesAudio')) {
+      if (key === 'px') {
+        // An explicitly added empty pattern waits for the player to write notes.
+        assert.equal(idle, false)
+        assert.deepEqual(after.notes, before.notes)
+        assert.ok(api.trackDevices(project, 1).some(d => d.entry.key === 'px'))
+      } else if (known.includes('processesAudio')) {
         const changed = after.sides.some((part, i) => part.some((side, j) => side.some((x, k) => Math.abs(x - before.sides[i][j][k]) > 1e-4)))
         assert.equal(changed, !idle, label)
       } else if (known.includes('makesSound')) {

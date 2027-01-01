@@ -214,7 +214,8 @@ export class SongSlider extends LitElement {
     const edge = held === 'both' ? held : event.clientX < middle ? 'start' : 'end'
     this.pull = { edge, id: event.pointerId, x: event.clientX, from }
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-    if (edge !== 'both') this.renderRoot.querySelector<HTMLElement>('.' + edge)!.focus()
+    // The arrow keys go on with what the hand took.
+    this.renderRoot.querySelector<HTMLElement>(edge === 'both' ? '.line' : '.' + edge)!.focus()
   }
   private readonly drag = (event: PointerEvent) => {
     const { pull, width, length } = this

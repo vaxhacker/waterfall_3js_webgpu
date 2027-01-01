@@ -448,6 +448,26 @@ test('the search finds presets too, after names and tags', async t => {
   assert.ok(!rows().includes('wf33'), 'every device has a Default')
 })
 
+test('a better answer that arrives late is chosen, unless somebody has chosen already', async t => {
+  const entries = [drift, device('chain:other', 'Other', 'instrument', 'Synths', { help: 'Made for suspended rain.' })]
+  const late = async () => {
+    const tab = await mount(t, { entries, programs: id => id === drift.key ? bank : [] })
+    // Only the help text answers until the banks are read.
+    await tab.type('suspended rain')
+    assert.equal(tab.active(), 'chain:other')
+    return tab
+  }
+  const waits = await late()
+  await waits.settle(400)
+  assert.deepEqual([waits.rows()[0], waits.active()], [drift.key, drift.key])
+  await waits.key(waits.find('input'), 'Enter')
+  assert.deepEqual(waits.added, [{ key: drift.key, program: 'f1' }])
+  const chosen = await late()
+  await chosen.key(chosen.find('input'), 'ArrowDown')
+  await chosen.settle(400)
+  assert.equal(chosen.active(), 'chain:other')
+})
+
 test('the search finds presets by their tags, and the device can answer a part', async t => {
   const tagged = (name, ...tags) => ({ id: 'factory:' + name, name, bank: 'Factory', tags })
   const { type, rows, settle, preset, key, find, added } = await mount(t, {

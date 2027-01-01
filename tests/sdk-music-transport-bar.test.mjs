@@ -856,6 +856,7 @@ test('two marks under the song set the part that repeats', async t => {
   assert.ok(line())
   await pull(line(), 200, 239)
   assert.deepEqual(events.at(-1), { start: 5, length: 4.25 }, 'The line moves both')
+  assert.equal(slider.shadowRoot.activeElement, line(), 'The arrow keys go on with the line, not with the mark before it')
   await pull(line(), 200, 2000)
   assert.deepEqual(events.at(-1), { start: 11.75, length: 4.25 }, 'It stays in the song')
   // The two marks never pass each other.

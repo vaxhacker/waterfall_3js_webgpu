@@ -5,15 +5,19 @@ import { play, routeMenu } from './sdk-music-routes.mjs'
 // a full desk should explicitly create it, independently of factory defaults.
 // Sixteen of each is the limit. The audio tracks come first, so that every
 // MIDI track finds its own and plays into it.
-export async function fillTracks(page) {
-  await page.evaluate(() => {
+// A blank track has no PX. Install it on the tracks the test will edit so
+// the launcher cannot fall back to the only sequencer on a different track.
+export async function fillTracks(page, sequencers = []) {
+  await page.evaluate(channels => {
     const { project, sequence } = window.waterfallMusic
     project.batch(() => {
       while (project.tracks.audio.length < 16) project.addAudioTrack()
       while (project.tracks.midi.length < 16) project.addMidiTrack()
     })
+    for (const channel of channels)
+      window.waterfallMusic.script.run('add_device({channel:' + channel + ',key:"px"})')
     sequence.selectChannel(1)
-  })
+  }, sequencers)
 }
 
 /** The windows that hold one device or a whole chain. */
@@ -28,7 +32,7 @@ export async function openDevice(page, name) {
     return launcher.isOpen(name)
   }, name)
   if (await open()) return
-  await page.locator('music-device-browser button.add').click()
+  await page.locator('music-device-browser .case > footer > button.add').click()
   assert.ok(await open(), name + ' did not open on its track')
 }
 export const closeDevice = (page, name) => page.evaluate(name => window.waterfallMusic.launcher.close(name), name)

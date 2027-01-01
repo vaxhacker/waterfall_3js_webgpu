@@ -64,7 +64,11 @@ test('with 16 audio tracks a new instrument shares a strip and is heard', t => {
 
 test('a strip outside the first 16 never makes a seventeenth audio track', t => {
   const { project } = desk(t, 1)
-  for (const { id } of mixerBuses.slice(1, 1 + audioTrackLimit)) project.routeStrip(id, 'sends')
+  // Open exactly these addresses, then leave a real path to Main.
+  for (const { id } of mixerBuses.slice(1, 1 + audioTrackLimit)) {
+    project.routeStrip(id, 'sends')
+    project.routeStrip(id, 'main')
+  }
   assert.equal(project.audioTo(1), 'off')
   assert.ok(!project.tracks.audio.includes(mixerBuses[0].id))
   addDevice(project, 1, 'studio:bells')
@@ -229,7 +233,7 @@ test('a new instrument goes ahead of the effects that work on it', t => {
     const { project } = desk(t, 1)
     for (const id of ['amp', 'timing', 'cabinet']) addDevice(project, 1, 'chain:' + id)
     addDevice(project, 1, key)
-    assert.deepEqual(keys(project, 1), ['px', 'chain:timing', key, 'chain:amp', 'chain:cabinet'], key)
+    assert.deepEqual(keys(project, 1), ['chain:timing', key, 'chain:amp', 'chain:cabinet'], key)
   }
 })
 
@@ -237,7 +241,7 @@ test('no drag leaves an effect without a sound to work on', t => {
   const { project, s } = desk(t, 1)
   for (const id of ['pitch', 'glassfin', 'spectraveil', 'amp', 'cabinet']) addDevice(project, 1, 'chain:' + id)
   const rows = () => trackDevices(project, 1).filter(d => d.index !== undefined)
-  const places = key => rows().slice(1).map((_, to) => to).filter(to => canMoveTo(on(project, 1, 'chain:' + key), to + 1))
+  const places = key => rows().map((_, to) => to).filter(to => canMoveTo(on(project, 1, 'chain:' + key), to))
   assert.deepEqual(places('amp'), [2, 4])
   assert.deepEqual(places('cabinet'), [2, 3])
   assert.deepEqual(places('glassfin'), [2, 3, 4], 'The other one still plays into both')
@@ -245,15 +249,15 @@ test('no drag leaves an effect without a sound to work on', t => {
   on(project, 1, 'chain:spectraveil').remove()
   assert.deepEqual(places('glassfin'), [])
   assert.deepEqual(places('amp'), [3])
-  assert.throws(() => on(project, 1, 'chain:glassfin').moveTo(4), RangeError)
-  assert.deepEqual(keys(project, 1), ['px', 'chain:pitch', 'chain:glassfin', 'chain:amp', 'chain:cabinet'])
+  assert.throws(() => on(project, 1, 'chain:glassfin').moveTo(3), RangeError)
+  assert.deepEqual(keys(project, 1), ['chain:pitch', 'chain:glassfin', 'chain:amp', 'chain:cabinet'])
   // WF-33 and the Sampler always join ahead of the first effect.
   addDevice(project, 1, 'sampler')
   assert.deepEqual(places('amp'), [1, 3])
   on(project, 1, 'sampler').remove()
   // A song that has them the other way round can put them right, never worse.
   s.setChain(1, { ...s.chain(1), order: ['amp', 'cabinet', 'glassfin'], bypassed: [] })
-  assert.deepEqual(keys(project, 1), ['px', 'chain:amp', 'chain:cabinet', 'chain:glassfin'])
+  assert.deepEqual(keys(project, 1), ['chain:amp', 'chain:cabinet', 'chain:glassfin'])
   assert.deepEqual(places('amp'), [2])
   assert.deepEqual(places('glassfin'), [0, 1])
 })
@@ -280,10 +284,12 @@ test('one rule says whose steps a track shows, takes and opens', t => {
   const { project, s, docs } = desk(t, 3)
   s.setTrack(2, { channel: 3 })
   s.setTrack(1, { channel: 2 })
-  assert.deepEqual(trackDevices(project, 2).map(d => d.uid), ['2:px@1'], 'The steps that its editor opens')
+  assert.deepEqual(trackDevices(project, 2), [])
+  assert.equal(addDevice(project, 2, 'px'), '2:px@1')
   const before = docs.save()
   assert.throws(() => addDevice(project, 2, 'px'), /already on this track/)
   assert.equal(docs.save(), before)
+  on(project, 2, 'px').remove()
   assert.equal(addDevice(project, 2, 'generator:rill'), '2:generator:rill@1')
   assert.equal(addDevice(project, 2, 'px'), '2:px@1')
   assert.deepEqual(s.generator(1).stages.map(stage => stage.id), ['rill', 'px'])
@@ -304,7 +310,7 @@ test('one rule says whose steps a track shows, takes and opens', t => {
 test('PX has a switch even on an empty lane or beside another source', t => {
   const { project, s } = desk(t, 1)
   const px = () => on(project, 1, 'px')
-  assert.equal(canBypass(px()), true)
+  assert.equal(px(), undefined)
   s.setStep(1, 1, { velocity: 90 })
   addDevice(project, 1, 'generator:rill')
   assert.deepEqual(devicesOn(project, 1).map(d => d.bypassed), [false, false])

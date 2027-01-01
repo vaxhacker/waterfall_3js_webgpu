@@ -7,7 +7,7 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: ['scales', 'roll-notes', 'sequence'].map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n'),
+    contents: ['scales', 'roll-notes', 'sequence', 'generators/bank'].map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n'),
     resolveDir: resolve('examples/mixer'),
   },
   bundle: true, write: false, platform: 'node', format: 'esm',
@@ -100,6 +100,27 @@ test('the roll shows what the track plays and the first edit changes nothing tha
   s.setNotes(1, shown)
   const heard = events => events.map(({ voice, ...event }) => event)
   assert.deepEqual(heard(s.messages()), heard(before))
+})
+
+test('a generator that reads the roll does not play its own notes a second time', () => {
+  // Spin Rack moves the second of two equal notes an octave up. Edited from what it
+  // plays, it would take 36 and 48 as input and drop the 48, which has no row.
+  const heard = s => s.messages().filter(event => event.channel === 1).map(({ voice, ...event }) => event)
+  const spin = s => s.setGenerator(1, { active: 'spinrack', patches: { spinrack: { ...sdk.generatorDefaults(sdk.generators.spinrack), stepSource: 1, pass: 0 } } })
+  for (const input of ['steps', 'another track']) {
+    const s = new StepSequence()
+    const from = input === 'steps' ? 1 : 2
+    for (const at of [1, 9]) s.setStep(from, at, { note: 36, velocity: 80, gate: 100 })
+    if (from === 2) s.setRouting(1, { feed: { source: 2, stage: 'pre' } })
+    spin(s)
+    const before = heard(s)
+    assert.deepEqual(s.score(1).notes.map(hit => hit.note), [36, 48], input)
+    const shown = s.written(1)
+    assert.deepEqual(shown.notes.map(hit => hit.note), [36, 36], 'The roll shows what goes in')
+    s.setNotes(1, shown)
+    assert.deepEqual(heard(s), before, 'The first edit changes no sound: ' + input)
+    assert.deepEqual(s.written(1).notes, shown.notes)
+  }
 })
 
 test('a longer roll repeats at its own length and every repeat has its own voice', () => {

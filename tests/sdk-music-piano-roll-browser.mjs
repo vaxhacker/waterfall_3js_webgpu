@@ -78,6 +78,71 @@ export async function pianoRollChecks(page, mobile, picture = async () => {}) {
   await page.keyboard.press('Delete')
   assert.deepEqual(await notes(), [[0, 60, 1, 100]])
 
+  // Edits that once took a neighbour along. Each starts from notes of its own.
+  const put = async (list, length = 16) => {
+    await page.evaluate(([list, length]) => window.waterfallMusic.sequence.setNotes(1, { length, notes: list.map(([at, note, length]) => ({ at, note, length, velocity: 100 })) }), [list, length])
+    await settle()
+    // Two clicks in a row on one note would delete it.
+    await page.waitForTimeout(420)
+  }
+  const plain = async () => (await notes()).map(([at, note, length]) => [+at.toFixed(3), note, +length.toFixed(3)]).sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  const chosen = () => roll.locator('roll-grid').evaluate(grid => [...grid.chosen].map(i => grid.notes[i].note).sort())
+  const click = async p => { await page.mouse.click(p.x, p.y); await settle() }
+  const two = [[4, 60, 2], [4, 62, 2]]
+  await put(two)
+  await click(await spot(5, 60))
+  await page.keyboard.down('Shift')
+  await click(await spot(5, 62))
+  assert.deepEqual(await chosen(), [60, 62], 'Shift and a click adds a note')
+  await drag(await spot(5, 62), await spot(5, 64))
+  assert.deepEqual(await plain(), two, 'Shift and a drag only selects')
+  await click(await spot(5, 62))
+  assert.deepEqual(await chosen(), [60], 'and a click takes it out again')
+  await page.keyboard.up('Shift')
+  // The end is off the grid. A small pull to the left must not reach the line on its right.
+  const tight = [[0, 60, 1.75], [1.8, 60, 1]]
+  await put(tight)
+  const edge = await spot(1.75, 60)
+  await drag({ ...edge, x: edge.x - 3 }, { ...edge, x: edge.x - 3 - 0.1 * await roll.locator('roll-grid').evaluate(grid => grid.cell) - 1 })
+  assert.deepEqual(await plain(), tight)
+  await drag({ ...edge, x: edge.x - 3 }, await spot(1, 60))
+  assert.deepEqual(await plain(), [[0, 60, 1], [1.8, 60, 1]], 'It still gets shorter')
+  // Two quick clicks on a stem are no double tap on its note.
+  await put([[4, 60, 2]])
+  const cap = await roll.locator('roll-grid').evaluate(grid => {
+    const { left, top } = grid.getBoundingClientRect()
+    return { x: left + grid.keys + grid.x(4) + 1, y: top + grid.ruler + grid.stem(100) }
+  })
+  await page.mouse.dblclick(cap.x, cap.y)
+  await settle()
+  await click(await spot(5, 60))
+  await click(cap)
+  assert.deepEqual(await plain(), [[4, 60, 2]])
+  // Behind the last bar that a roll can have there is nothing to draw on.
+  await put([[255, 60, 1]], 256)
+  await click(await spot(262, 60))
+  assert.deepEqual(await plain(), [[255, 60, 1]])
+  // Enter holds on to a note that is where it would draw one, also from a row outside the key.
+  await put([[0, 60, 4]])
+  await page.evaluate(() => window.waterfallMusic.sequence.setKey({ root: 0, scale: 'Major' }))
+  await settle()
+  await surface.focus()
+  await roll.locator('roll-grid').evaluate(grid => { grid.cursor = { at: 0, note: 60 } })
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Enter')
+  await settle()
+  assert.deepEqual([await plain(), await chosen()], [[[0, 60, 4]], [60]])
+  await page.evaluate(() => window.waterfallMusic.sequence.setKey(undefined))
+  // The cursor was in bar eight. In a roll of one bar it starts over.
+  await put([[0, 60, 1]], 128)
+  await surface.focus()
+  await roll.locator('roll-grid').evaluate(grid => { grid.cursor = { at: 112, note: 62 } })
+  await put([[0, 60, 1]], 16)
+  await page.keyboard.press('Enter')
+  await settle()
+  assert.equal(await page.evaluate(() => window.waterfallMusic.sequence.written(1).length), 16)
+  await put([[0, 60, 1]])
+
   // Chords come out of the key, and move in it.
   await choose('Key', 'D')
   await choose('Scale', 'Minor')
@@ -117,6 +182,16 @@ export async function pianoRollChecks(page, mobile, picture = async () => {}) {
     await tap(p)
     await settle()
     assert.deepEqual(await notes(), drawn)
+    // A finger reaches both ends of a wide note, and the other end stays.
+    await put([[4, 65, 8]])
+    const begin = await spot(4, 65)
+    await touch('touchStart', { x: begin.x + 5, y: begin.y })
+    for (const to of [5, 6]) await touch('touchMove', { ...await spot(to, 65), x: (await spot(to, 65)).x + 5 })
+    await touch('touchEnd')
+    await settle()
+    assert.deepEqual(await plain(), [[6, 65, 6]])
+    await page.evaluate(([list, length]) => window.waterfallMusic.sequence.setNotes(1, { length, notes: list.map(([at, note, length, velocity]) => ({ at, note, length, velocity })) }), [drawn, 16])
+    await settle()
     const steps = () => roll.locator('roll-grid').evaluate(grid => grid.steps)
     const wide = await steps()
     const [a, b] = [await spot(7, 65), await spot(9, 65)]

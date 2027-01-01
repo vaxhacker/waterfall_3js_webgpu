@@ -461,15 +461,12 @@ function inventory(p, rows, song) {
   }
   for (const [i, { channel, steps, bank, generator, pattern }] of song.tracks.entries()) {
     const n = i + 1
-    // The first of the tracks that play on a channel shows PX even when it is empty.
-    const main = p.sequence.sourceOn(channel)
-    const own = song.tracks[main - 1]?.channel === channel ? main : song.tracks.findIndex(t => t.channel === channel) + 1
-    const present = p.tracks.midi.includes(channel) && own === n
+    // PX is there once somebody added it, or when it holds something. A new track is empty.
+    const added = p.tracks.midi.includes(channel) && (generator?.px || generator?.layer)
     const written = list => list.some(cell => cell.velocity)
     const used = pattern.on || written(steps) || bank?.other.some(slot => written(slot.steps))
     const active = generator?.active
-    if (used || (present && (!active || generator.layer || generator.patches[active]?.stepSource)))
-      need(channel, 'px', n)
+    if (used || added) need(channel, 'px', n)
     if (active) need(channel, 'generator:' + active, n)
     for (const id of song.chains[n - 1].order) need(n, 'chain:' + id)
   }

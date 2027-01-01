@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { addDevice, constellation, mixerBuses, songHistory, trackDevices, MusicDocuments, MusicProject, MusicScript, MusicTransport, StepSequence } from './midi/workstation.mjs'
+import { addDevice, addStripDevice, constellation, mixerBuses, songHistory, stripDevices, trackDevices, MusicDocuments, MusicProject, MusicScript, MusicTransport, StepSequence } from './midi/workstation.mjs'
 
 // Each step restores the complete song, including its links.
 function desk(t, midi = 0, audio = 0) {
@@ -89,6 +89,264 @@ test('Undo of a WF-33 move restores the program it replaced on the first track',
   assert.equal(s.channel(1).program, 2)
   remove()
   assert.equal(s.channel(1).program, 0)
+})
+
+test('reusing a MIDI number leaves the old strip and its inserts with their other players', t => {
+  const { p, s, docs, strips: [a] } = desk(t, 2, 1)
+  p.routeAudio(2, a)
+  for (const key of ['wf33', 'generator:rill', 'chain:pitch', 'strip:Reverb']) addDevice(p, 1, key)
+  s.setStep(2, 1, { note: 40, velocity: 90 })
+  const before = docs.save()
+  const history = songHistory(t, docs)
+  p.removeMidiTrack(1)
+  history.look()
+  assert.equal(p.addMidiTrack(), 1)
+  history.look()
+  assert.equal(p.audioTo(1), 'off')
+  assert.equal(p.receiver.channel, 0)
+  assert.deepEqual(trackDevices(p, 1).map(d => d.entry.key), [])
+  assert.equal(p.audioTo(2), a)
+  assert.equal(s.steps(2)[0].note, 40)
+  assert.ok(trackDevices(p, 2).some(d => d.entry.key === 'strip:Reverb'))
+  addDevice(p, 1, 'chain:glassfin')
+  assert.ok(p.destination(1) && p.destination(1) !== a)
+  assert.ok(history.undo())
+  assert.ok(history.undo())
+  assert.ok(history.undo())
+  assert.equal(docs.save(), before)
+})
+
+test('an idle strip with inserts stays separate until explicitly routed', t => {
+  for (const key of ['strip:Reverb', 'constellation:icesieve', 'strip:Avenue']) {
+    const { p, s, strips: [a] } = desk(t, 1, 1)
+    addStripDevice(p, a, key)
+    p.removeMidiTrack(1)
+    p.addMidiTrack()
+    assert.equal(p.audioTo(1), 'off')
+    if (key === 'strip:Reverb') s.editChain(1, { add: 'glassfin' })
+    else addDevice(p, 1, 'chain:glassfin')
+    assert.ok(p.destination(1) && p.destination(1) !== a)
+    assert.deepEqual(stripDevices(p, a).map(d => d.entry.key), [key])
+    p.routeAudio(1, a)
+    assert.ok(trackDevices(p, 1).some(d => d.entry.key === key))
+  }
+})
+
+test('an effect added first on a reused MIDI number leaves the old strip alone', t => {
+  const { p, strips: [a] } = desk(t, 1, 1)
+  addStripDevice(p, a, 'strip:Avenue')
+  p.removeMidiTrack(1)
+  p.addMidiTrack()
+  addDevice(p, 1, 'strip:Gate')
+  assert.notEqual(p.audioTo(1), a)
+  assert.deepEqual(trackDevices(p, 1).map(d => d.entry.key), ['strip:Gate'])
+  assert.deepEqual(stripDevices(p, a).map(d => d.entry.key), ['strip:Avenue'])
+})
+
+test('at the audio track limit a recycled MIDI slot avoids old inserts on every add path', t => {
+  for (const count of [8, 16]) {
+    for (const kind of ['instrument', 'direct', 'insert']) {
+      const { p, s, strips, docs } = desk(t, count, 16)
+      const old = strips[7]
+      addStripDevice(p, old, 'strip:Reverb')
+      p.removeMidiTrack(8)
+      assert.equal(p.addMidiTrack(), 8)
+      assert.equal(p.audioTo(8), 'off')
+      const before = docs.save()
+      const history = songHistory(t, docs)
+      const effect = kind === 'insert'
+      if (effect && count === 16) {
+        assert.throws(() => addDevice(p, 8, 'strip:Gate'), /16\/16/)
+        assert.equal(docs.save(), before)
+        continue
+      }
+      const key = effect ? 'strip:Gate' : 'chain:glassfin'
+      if (kind === 'direct') s.editChain(8, { add: 'glassfin' })
+      else addDevice(p, 8, key)
+      assert.equal(p.tracks.audio.length, 16)
+      assert.deepEqual(trackDevices(p, 8).map(d => d.entry.key), [key])
+      assert.deepEqual(stripDevices(p, old).map(d => d.entry.key), ['strip:Reverb'])
+      const to = p.audioTo(8)
+      assert.ok(to !== 'off' && to !== old)
+      if (count === 8) assert.ok(strips.indexOf(to) >= 8, 'Prefer a free clean strip')
+      assert.ok(history.undo())
+      assert.equal(docs.save(), before)
+    }
+  }
+})
+
+test('automatic routing leaves a customized manual strip alone, even without reopening', t => {
+  for (const mode of ['instrument', 'edit', 'insert']) {
+    const { p, s } = desk(t)
+    addDevice(p, p.addMidiTrack(), 'chain:onewave')
+    const saved = p.addAudioTrack()
+    p.renameAudio(2, 'Keep me')
+    p.tune({ ['audioMix' + saved + 'Mute']: 1, ['audioMix' + saved + 'Dry']: -23 })
+    const n = p.addMidiTrack()
+    assert.equal(p.audioTo(n), 'off')
+    if (mode === 'edit') s.editChain(n, { add: 'glassfin' })
+    else addDevice(p, n, mode === 'insert' ? 'strip:Gate' : 'chain:glassfin')
+    assert.equal(p.audioTo(n), p.tracks.audio[2], mode)
+    assert.equal(p.settings['audioMix' + saved + 'Dry'], -23)
+    assert.equal(p.settings['audioMix' + saved + 'Mute'], 1)
+    assert.deepEqual(stripDevices(p, saved), [])
+  }
+})
+
+test('a reopened full desk lends an unused default strip without giving up ownership', t => {
+  for (const key of ['chain:legowelt', 'strip:Reverb', 'edit']) {
+    const { docs, strips } = desk(t, 0, 16)
+    const { p, s, docs: other } = desk(t)
+    other.load(docs.save())
+    const n = p.addMidiTrack()
+    if (key === 'edit') s.editChain(n, { add: 'glassfin' })
+    else addDevice(p, n, key)
+    assert.equal(p.audioTo(n), strips[0], key)
+    p.removeMidiTrack(n)
+    assert.deepEqual(p.tracks.audio, strips)
+  }
+})
+
+test('free outputs beat sharing, mute, altered levels, names, sends and taps on a full desk', t => {
+  const { p, docs, strips } = desk(t, 1, 16)
+  addDevice(p, 1, 'chain:onewave')
+  const [a, b, c, d, e, f, g, h, automated, free] = strips
+  p.tune({ ['audioMix' + a + 'Mute']: 1, ['audioMix' + b + 'Dry']: -23, ['audioMix' + c + 'Mute']: 1 })
+  p.renameAudio(4, 'Do not use')
+  p.listenTo(f, e)
+  p.setSend(g, 'A', -12)
+  addStripDevice(p, h, 'strip:Reverb')
+  const pattern = p.sequence.pattern(1)
+  pattern.on = true
+  Object.assign(pattern.lanes[0], { key: 'audioMix' + automated + 'Dry', low: -20, high: 0, muted: false })
+  p.sequence.setPattern(1, pattern)
+  const { p: opened, docs: other } = desk(t)
+  other.load(docs.save())
+  const n = opened.addMidiTrack()
+  addDevice(opened, n, 'chain:glassfin')
+  assert.equal(opened.audioTo(n), free)
+  assert.equal(opened.audioTo(1), a)
+  assert.equal(opened.audioName(4), 'Do not use')
+  assert.equal(opened.settings['audioMix' + d + 'Mute'], 0)
+})
+
+test('a tap on the last free strip prevents an insert from changing its listener', t => {
+  const { p, docs, strips } = desk(t, 15, 16)
+  p.listenTo(strips[1], strips[15])
+  const n = p.addMidiTrack()
+  const before = docs.save()
+  assert.throws(() => addDevice(p, n, 'strip:Gate'), /16\/16/)
+  assert.equal(docs.save(), before)
+  assert.equal(p.audioTo(n), 'off')
+  assert.deepEqual(stripDevices(p, strips[15]), [])
+})
+
+test('a full mixer with inserts everywhere waits for an explicit output', t => {
+  const { p, strips } = desk(t, 1, 16)
+  for (const strip of strips) addStripDevice(p, strip, 'strip:EQ')
+  p.removeMidiTrack(1)
+  p.addMidiTrack()
+  addDevice(p, 1, 'chain:glassfin')
+  assert.equal(p.audioTo(1), 'off')
+  assert.deepEqual(trackDevices(p, 1).map(d => d.entry.key), ['chain:glassfin'])
+  assert.throws(() => addDevice(p, 1, 'strip:Gate'), /16\/16/)
+  p.routeAudio(1, strips[0])
+  assert.deepEqual(trackDevices(p, 1).map(d => d.entry.key), ['chain:glassfin', 'strip:EQ'])
+})
+
+test('a deleted track frees only the private output created for it, including after Undo', t => {
+  const { p, docs } = desk(t)
+  const n = p.addMidiTrack()
+  addDevice(p, n, 'chain:legowelt')
+  const bus = p.audioTo(n)
+  addDevice(p, n, 'strip:Avenue')
+  p.renameAudio(1, 'Old mix')
+  p.tune({ ['audioMix' + bus + 'Mute']: 1, ['audioMix' + bus + 'Dry']: -20 })
+  const history = songHistory(t, docs)
+  const saved = docs.save()
+  p.removeMidiTrack(n)
+  assert.deepEqual(p.tracks.audio, [])
+  assert.ok(history.undo())
+  assert.equal(docs.save(), saved)
+  p.removeMidiTrack(n)
+  assert.deepEqual(p.tracks.audio, [])
+  assert.equal(p.addMidiTrack(), n)
+  addDevice(p, n, 'chain:glassfin')
+  assert.equal(p.settings['audioMix' + bus + 'Mute'], 0)
+  assert.notEqual(p.settings['audioMix' + bus + 'Dry'], -20)
+  assert.notEqual(p.audioName(1), 'Old mix')
+  assert.deepEqual(trackDevices(p, n).map(d => d.entry.key), ['chain:glassfin'])
+})
+
+test('repeated insert-first creation and deletion never exhaust the mixer', t => {
+  const { p } = desk(t)
+  for (let i = 0; i < 18; i++) {
+    const n = p.addMidiTrack()
+    addDevice(p, n, 'strip:EQ+')
+    assert.equal(p.tracks.audio.length, 1)
+    p.removeMidiTrack(n)
+    assert.deepEqual(p.tracks.audio, [])
+  }
+})
+
+test('manual, shared, tapped and return strips survive without joining a recycled MIDI channel', t => {
+  for (const mode of ['manual', 'shared', 'tap', 'input', 'return']) {
+    const { p, docs } = desk(t)
+    if (mode === 'manual') p.addAudioTrack()
+    const n = p.addMidiTrack()
+    addDevice(p, n, 'chain:glassfin')
+    const bus = p.audioTo(n)
+    if (mode === 'shared') p.routeAudio(p.addMidiTrack(), bus)
+    if (mode === 'tap') p.listenTo(p.addAudioTrack(), bus)
+    if (mode === 'input') p.listenTo(bus, p.addAudioTrack())
+    if (mode === 'return') p.routeReturn(p.addReturn(), bus)
+    const before = docs.save()
+    const history = songHistory(t, docs)
+    p.removeMidiTrack(n)
+    history.look()
+    assert.ok(p.tracks.audio.includes(bus), mode)
+    assert.equal(p.addMidiTrack(), n)
+    assert.equal(p.audioTo(n), 'off')
+    addDevice(p, n, 'strip:Gate')
+    assert.notEqual(p.audioTo(n), bus)
+    assert.deepEqual(stripDevices(p, bus), [])
+    history.look()
+    assert.ok(history.undo())
+    assert.ok(history.undo())
+    assert.equal(docs.save(), before)
+  }
+})
+
+test('a reused audio strip starts empty without disturbing its neighbour or undo', t => {
+  const { p, docs, strips: [a, b] } = desk(t, 2, 2)
+  addStripDevice(p, a, 'strip:Reverb')
+  addStripDevice(p, a, 'constellation:icesieve')
+  addStripDevice(p, b, 'strip:Gate')
+  const before = docs.save()
+  const history = songHistory(t, docs)
+  p.removeAudioTrack(a)
+  history.look()
+  assert.equal(p.addAudioTrack(), a)
+  assert.equal(p.audioTo(1), 'off')
+  assert.equal(p.audioTo(2), b)
+  assert.deepEqual(stripDevices(p, a), [])
+  assert.deepEqual(stripDevices(p, b).map(d => d.entry.key), ['strip:Gate'])
+  assert.ok(history.undo())
+  assert.ok(history.undo())
+  assert.equal(docs.save(), before)
+})
+
+test('deleting a MIDI track drops its WF-33 program ownership until undo', t => {
+  const { p, docs } = desk(t, 1)
+  addDevice(p, 1, 'wf33')
+  p.tune({ audioWf33Sound: 2 })
+  const program = p.wf33Program
+  assert.equal(program.channel, 1)
+  const history = songHistory(t, docs)
+  p.removeMidiTrack(1)
+  assert.equal(p.wf33Program, undefined)
+  assert.ok(history.undo())
+  assert.deepEqual(p.wf33Program, program)
 })
 
 test('the sampler leaves with its track and comes back with it', t => {
@@ -485,4 +743,49 @@ test('modulation, macros and the Octopus let go of a removed strip', t => {
   assert.equal(p.settings[other], -40, 'The other strip still follows the dial')
   const live = [.1, .3, .6].map(at => p.frame(at)[mine])
   assert.deepEqual(live, [0, 0, 0], 'No oscillator moves the new fader')
+})
+
+test('opening a song with a surviving audio strip keeps it separate from a new MIDI track', t => {
+  for (const manual of [true, false]) {
+    const { p, docs } = desk(t)
+    if (manual) p.addAudioTrack()
+    const n = p.addMidiTrack()
+    addDevice(p, n, 'chain:onewave')
+    const old = p.audioTo(n)
+    p.renameAudio(1, 'Earlier')
+    p.tune({ ['audioMix' + old + 'Mute']: 1, ['audioMix' + old + 'Dry']: -23 })
+    const work = manual ? { p, docs } : desk(t)
+    if (!manual) work.docs.load(docs.save())
+    work.p.removeMidiTrack(n)
+    const { p: opened, docs: reload } = desk(t)
+    reload.load(work.docs.save())
+    assert.equal(opened.addMidiTrack(), n)
+    assert.equal(opened.audioTo(n), 'off')
+    addDevice(opened, n, 'chain:glassfin')
+    const fresh = opened.audioTo(n)
+    assert.notEqual(fresh, 'off')
+    assert.notEqual(fresh, old)
+    assert.equal(opened.settings['audioMix' + fresh + 'Mute'], 0)
+    assert.equal(opened.settings['audioMix' + old + 'Dry'], -23)
+    assert.equal(opened.audioName(1), 'Earlier')
+  }
+})
+
+test('a full reopened desk can still use an untouched strip for a new instrument', t => {
+  const { p, docs, strips } = desk(t, 0, 16)
+  for (const mode of ['blank', 'configured', 'full']) {
+    if (mode === 'configured') {
+      p.renameAudio(1, 'Earlier')
+      p.tune({ ['audioMix' + strips[1] + 'Mute']: 1, ['audioMix' + strips[2] + 'Dry']: -23 })
+      addStripDevice(p, strips[3], 'strip:Reverb')
+    }
+    if (mode === 'full') for (let n = 5; n <= 16; n++) p.renameAudio(n, 'Reserved ' + n)
+    const { p: opened, docs: other } = desk(t)
+    other.load(docs.save())
+    const n = opened.addMidiTrack()
+    addDevice(opened, n, 'chain:legowelt')
+    assert.equal(opened.audioTo(n), mode === 'blank' ? strips[0] : mode === 'configured' ? strips[4] : 'off')
+    opened.removeMidiTrack(n)
+    assert.equal(opened.tracks.audio.length, 16)
+  }
 })

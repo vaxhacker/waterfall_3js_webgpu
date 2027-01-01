@@ -259,6 +259,7 @@ export async function toolbarChecks(page) {
     const { launcher,project,sequence } = window.waterfallMusic
     project.addMidiTrack()
     sequence.clock(120,16)
+    window.waterfallMusic.script.run('add_device({channel:1,key:"px"})')
     await launcher.open('steps')
   })
   await panel.waitFor()

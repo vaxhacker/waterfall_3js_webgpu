@@ -432,7 +432,8 @@ test('an open dropdown drops its desktop minimum width on a phone', async t => {
 const hits = (sequence, lane, slot) => sequence.steps(lane, slot).filter(step => step.velocity).length
 
 test('the presets in the PX titlebar work on the pattern that is edited', async t => {
-  const { sequence, windows, guests, deep, click, settle } = await desk(t)
+  const { api, project, sequence, windows, guests, deep, click, settle } = await desk(t)
+  api.addDevice(project, 1, 'px')
   sequence.setStep(1, 1, { note: 60, velocity: 100 }, 1)
   sequence.setStep(1, 3, { note: 64, velocity: 90 }, 2)
   void windows.open(1, '1:px')
@@ -449,8 +450,8 @@ test('the presets in the PX titlebar work on the pattern that is edited', async 
 })
 
 test('PX keeps a pending number edit only while its pattern stays selected', async t => {
-  const { sequence, windows, guests, deep, click, settle, window } = await desk(t)
-  void windows.open(1, '1:px')
+  const { api, project, sequence, windows, guests, deep, click, settle, window } = await desk(t)
+  void windows.open(1, api.addDevice(project, 1, 'px'))
   await settle()
   const [view] = guests()
   const field = name => deep('midi-step-editor', view)[0].shadowRoot.querySelector('input[aria-label="' + name + '"]')
@@ -474,7 +475,8 @@ test('PX keeps a pending number edit only while its pattern stays selected', asy
 })
 
 test('the PX editor of a window names its own track', async t => {
-  const { sequence, windows, guests, deep, settle } = await desk(t, 2)
+  const { api, project, sequence, windows, guests, deep, settle } = await desk(t, 2)
+  api.addDevice(project, 1, 'px')
   sequence.renameChannel(1, 'Bass')
   sequence.renameChannel(2, 'Lead')
   sequence.selectChannel(2)
@@ -519,7 +521,7 @@ const pointer = (window, type, y) => Object.assign(new window.MouseEvent(type, {
 
 test('dragging the last MIDI effect past the instruments cannot send it back to first', async t => {
   const { project, api, desktop, deep, window, settle } = await desk(t)
-  for (const key of ['chain:pitch', 'chain:timing', 'constellation:foreverfalls'])
+  for (const key of ['px', 'chain:pitch', 'chain:timing', 'constellation:foreverfalls'])
     api.addDevice(project, 1, key)
   await desktop.open('midi')
   await settle()
@@ -974,10 +976,11 @@ test('without a track a name leaves you in the MIDI Mixer', async t => {
   assert.equal(desktop.active, 'midi')
 })
 
-test('mapped keys, set_app, list_apps and openInstrument keep working', async t => {
+test('mapped steps, set_app, list_apps and openInstrument keep working', async t => {
   const all = await desk(t)
   const { music, api, project, settle, uids } = all
   const run = command(all)
+  api.addDevice(project, 1, 'px')
   api.addDevice(project, 1, 'studio:agate')
   music.controls.invoke('@open.steps')
   await settle()
@@ -1009,10 +1012,11 @@ test('a setting of a device opens in the window on its track', async t => {
   assert.deepEqual(errors, [])
 })
 
-test('a desk can start with a device', async t => {
-  const { settle, uids } = await desk(t, 0, ({ MusicProject }) => {
+test('a desk can start with an installed PX device', async t => {
+  const { settle, uids } = await desk(t, 0, ({ MusicProject, addDevice }) => {
     const project = new MusicProject()
     project.addMidiTrack()
+    addDevice(project, 1, 'px')
     return { project, initialApp: 'steps' }
   })
   await settle()
@@ -1072,6 +1076,7 @@ test('sequence.setEffects puts the MIDI Effects rack at the start of the chain',
   const all = await desk(t)
   const { music: { launcher }, api, project, sequence, desktop, settle, deep, click, uids } = all
   const keys = () => plain(api.trackDevices(project, 1).map(({ entry }) => entry.key))
+  api.addDevice(project, 1, 'px')
   api.addDevice(project, 1, 'chain:glassfin')
   assert.deepEqual(keys(), ['px', 'chain:glassfin'], 'A neutral rack takes no place')
   assert.ok(!api.catalog().some(({ key }) => key === 'midi-effects'), 'Nobody can add one')
@@ -1103,6 +1108,7 @@ test('sequence.setEffects puts the MIDI Effects rack at the start of the chain',
 
 test('MIDI Effects belong to the pattern they change', async t => {
   const { api, project, sequence, settle } = await desk(t, 2)
+  api.addDevice(project, 1, 'px')
   sequence.setStep(2, 1, { note: 60, velocity: 100 })
   sequence.setTrack(2, { channel: 1 })
   sequence.setEffects(2, { lowNote: 40 })
@@ -1407,8 +1413,8 @@ test('a full track takes a chord over its own notes, and never half of one', asy
 })
 
 test('a queued visibility report must not close a new preset action menu', async t => {
-  const { windows, deep, window, settle } = await desk(t)
-  await windows.open(1, '1:px')
+  const { api, project, windows, deep, window, settle } = await desk(t)
+  await windows.open(1, api.addDevice(project, 1, 'px'))
   await settle()
   const menu = deep('action-menu', deep('program-bar')[0])[0]
   const key = menu.shadowRoot.querySelector('button')
@@ -1429,7 +1435,8 @@ test('a queued visibility report must not close a new preset action menu', async
 })
 
 test('only the latest request reveals its note source', async t => {
-  const { desktop, settle, deep } = await desk(t, 2)
+  const { api, project, desktop, settle, deep } = await desk(t, 2)
+  for (const channel of [1, 2]) api.addDevice(project, channel, 'px')
   await desktop.open('midi')
   await settle()
   const [mixer] = deep('midi-channel-mixer')
@@ -1443,7 +1450,8 @@ test('only the latest request reveals its note source', async t => {
 })
 
 test('a source removed during selection does not send the mixer back to itself', async t => {
-  const { desktop, sequence, settle, deep } = await desk(t, 2)
+  const { api, project, desktop, sequence, settle, deep } = await desk(t, 2)
+  api.addDevice(project, 1, 'px')
   await desktop.open('midi')
   await settle()
   const [mixer] = deep('midi-channel-mixer')
@@ -1566,7 +1574,7 @@ test('one stack keeps the audio divider, device title bars and independent windo
   const { project, api, desktop, settle, deep, click } = await desk(t)
   const strip = project.addAudioTrack()
   project.routeAudio(1, strip)
-  for (const key of ['wf33', 'strip:EQ']) api.addDevice(project, 1, key)
+  for (const key of ['px', 'wf33', 'strip:EQ']) api.addDevice(project, 1, key)
   await desktop.open('midi')
   await settle()
   const [chain] = deep('music-track-chain', deep('midi-channel-mixer')[0])
@@ -1595,6 +1603,7 @@ test('one stack keeps the audio divider, device title bars and independent windo
 
 test('switching tracks keeps one strip per track and restores the folded device', async t => {
   const { project, sequence, api, desktop, settle, deep, click } = await desk(t, 2)
+  for (const channel of [1, 2]) api.addDevice(project, channel, 'px')
   api.addDevice(project, 1, 'wf33')
   sequence.selectChannel(1)
   await desktop.open('midi')
@@ -2174,6 +2183,7 @@ test('Export keeps only WAV options with MIDI and audio tracks present', async t
 
 test('a song load retires the previous song’s device windows and folds', async t => {
   const { project, music, api, windows, desktop, settle, uids, deep, window } = await desk(t)
+  api.addDevice(project, 1, 'px')
   api.addDevice(project, 1, 'chain:pitch')
   const before = music.documents.save()
   project.sequence.renameChannel(1, 'Lead')
@@ -2190,8 +2200,8 @@ test('a song load retires the previous song’s device windows and folds', async
 })
 
 test('closing and reopening a window keeps only the latest request for a preset name', async t => {
-  const { window, desktop, windows, deep, settle } = await desk(t)
-  await windows.open(1, '1:px')
+  const { api, project, window, desktop, windows, deep, settle } = await desk(t)
+  await windows.open(1, api.addDevice(project, 1, 'px'))
   await settle()
   const bar = () => deep('program-bar')[0]
   bar().dispatchEvent(new window.CustomEvent('act', { detail: 'save' }))
@@ -2255,18 +2265,28 @@ test('no device has an Undo of its own', async t => {
   assert.ok(!desktop.isOpen('midi'))
 })
 
-test('a new track in the same slot starts with its own PX unfolded', async t => {
-  const { project, desktop, deep, settle, window } = await desk(t)
+test('a reused track starts empty and its new PX opens unfolded and can be removed', async t => {
+  const { api, project, desktop, deep, settle, click } = await desk(t)
   await desktop.open('midi')
   await settle()
-  const row = () => deep('rack-device[data-uid="1:px"]')[0]
-  row().dispatchEvent(new window.CustomEvent('fold-device', { detail: true }))
+  const [mixer] = deep('midi-channel-mixer')
+  const rows = () => deep('rack-device', mixer)
+  assert.deepEqual(rows(), [])
+  api.addDevice(project, 1, 'px')
   await settle()
-  assert.ok(row().folded)
+  await click(rows()[0], 'Fold PX-24XXL')
+  assert.ok(rows()[0].folded)
   project.removeMidiTrack(1)
-  project.addMidiTrack()
+  assert.equal(project.addMidiTrack(), 1)
   await settle()
-  assert.equal(row().folded, false)
+  assert.deepEqual(rows(), [])
+  assert.deepEqual(plain(api.trackDevices(project, 1)), [])
+  api.addDevice(project, 1, 'px')
+  await settle()
+  assert.deepEqual(rows().map(row => [row.dataset.uid, row.folded]), [['1:px', false]])
+  await click(rows()[0], 'Remove PX-24XXL')
+  assert.deepEqual(rows(), [])
+  assert.deepEqual(plain(api.trackDevices(project, 1)), [])
 })
 
 test('a replaced track has its own strip, chain and picker', async t => {
@@ -2385,7 +2405,8 @@ test('a queued redraw cannot subscribe a detached mixer or Export window', async
 })
 
 test('Modulation exposes both PX lanes without starting or rebuilding the pattern', async t => {
-  const { sequence, windows, guests, deep, settle, window } = await desk(t)
+  const { api, project, sequence, windows, guests, deep, settle, window } = await desk(t)
+  api.addDevice(project, 1, 'px')
   sequence.setStep(1, 1, { note: 60, velocity: 100 })
   await windows.open(1, '1:px')
   await settle()

@@ -161,9 +161,8 @@ function fields(value: unknown, keys: readonly string[]) {
 }
 
 function savedGenerator(generator: GeneratorState) {
-  return generator.stages || generator.active || generator.layer || Object.keys(generator.patches).length
-    ? { generator }
-    : {}
+  const { stages, active, px, layer, patches } = generator
+  return stages || active || px || layer || Object.keys(patches).length ? { generator } : {}
 }
 
 /** The apps of a list, each once and in the order in which a song keeps them. */

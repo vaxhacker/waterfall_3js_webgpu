@@ -636,21 +636,22 @@ function lanes({ sequence }: MusicProject, channel: number) {
     .sort((a, b) => Number(b === main) - Number(a === main))
 }
 /** A single generator can share an implicit step lane. Store explicit order
- * when someone edits the sources or moves across one. */
-function sourceStages(project: MusicProject, lane: number, main: boolean): GeneratorStage[] {
+ * when someone edits the sources or moves across one. A blank lane by itself is
+ * never a device: PX shows once it was added or has steps. */
+function sourceStages(project: MusicProject, lane: number): GeneratorStage[] {
   const { sequence } = project
-  const { stages, active, layer, patches } = sequence.generator(lane)
+  const { stages, active, layer, patches, px: added } = sequence.generator(lane)
   if (stages) return stages
   const replaced = !!active && !layer && !patches[active]?.stepSource
   const used = sequence.pattern(lane).on || patternSlots.some(slot => sequence.occupied(lane, slot))
   const list: GeneratorStage[] = []
-  if (used || (main && !replaced)) list.push({ id: 'px', after: 0, rank: 0, bypass: replaced })
+  if (added || layer || used) list.push({ id: 'px', after: 0, rank: 0, bypass: replaced })
   if (active) list.push({ id: active, after: 0, layer: !!layer || replaced })
   return list
 }
 function sourcesOn(project: MusicProject, channel: number) {
   if (!project.tracks.midi.includes(channel)) return []
-  return lanes(project, channel).map((lane, i) => ({ lane, stages: sourceStages(project, lane, !i) }))
+  return lanes(project, channel).map(lane => ({ lane, stages: sourceStages(project, lane) }))
 }
 export function sourceDevice(project: MusicProject, lane: number, generator: boolean | string = false) {
   const channel = project.sequence.primary(lane)
@@ -666,7 +667,7 @@ function sourceRow(project: MusicProject, channel: number, lane: number, stage: 
   const { id } = stage
   const entry = id === 'px' ? px : entries.get(generatorKey(id))!
   const edit = (change: (items: GeneratorStage[]) => GeneratorStage[]) => {
-    const stages = sourceStages(project, lane, sequence.sourceOn(channel) === lane)
+    const stages = sourceStages(project, lane)
     sequence.setGenerator(lane, {
       active: null,
       patches: sequence.generator(lane).patches,
@@ -1090,26 +1091,26 @@ function findOutput(
   circuit?: string,
 ): { to: Bus | 'new'; shared: boolean } {
   const { midi, audio } = project.tracks
-  const inputs = project.audioInputSources()
-  const users = (bus: Bus) =>
-    (inputs.get(bus)?.length ?? 0) + midi.filter(n => project.audioTo(n) === bus).length
-  const muted = (bus: Bus) => !busAudible(project.settings, bus, false)
+  if (audio.length >= audioTrackLimit) return project.cleanOutput(channel) ?? { to: 'new', shared: true }
   const own = mixerBuses[channel - 1]!.id
-  if (audio.length < audioTrackLimit) {
-    // An unused strip can already hold an EQ+ with another circuit. That one stays as it is.
-    const free = !audio.includes(own) || (!users(own) && !muted(own) && !otherCircuit(project, own, circuit))
-    return { to: free ? own : 'new', shared: false }
-  }
-  const [to = own] = audio.toSorted(
-    (a, b) =>
-      Number(muted(a)) - Number(muted(b)) || users(a) - users(b) || Number(b === own) - Number(a === own),
-  )
-  return { to, shared: users(to) > 0 }
+  if (!audio.includes(own)) return { to: own, shared: false }
+  if (project.independentOutput(own)) return { to: 'new', shared: false }
+  // A strip can outlive a deleted MIDI track. Reuse only a clean one,
+  // or the single, exact EQ circuit the player explicitly asked for.
+  const inserts = stripOrder(project, own)
+  const same = circuit && inserts.length === 1 && inserts[0] === 'EQ+' && !otherCircuit(project, own, circuit)
+  const used = project.audioInputSources().get(own)?.length || midi.some(n => project.audioTo(n) === own)
+  const free =
+    !used &&
+    busAudible(project.settings, own, false) &&
+    !project.settings.avenue?.[own] &&
+    (same || project.canMatchOutput(own))
+  return { to: free ? own : 'new', shared: false }
 }
 /** The mix itself stays as it is. */
 function giveOutput(project: MusicProject, channel: number, { to }: ReturnType<typeof findOutput>) {
   if (project.destination(channel)) return
-  project.routeAudio(channel, to === 'new' ? project.addAudioTrack() : to)
+  project.connectDeviceOutput(channel, to)
 }
 
 /** A Studio sound that nobody turned up yet would play notes in silence. Bring
@@ -1135,24 +1136,31 @@ function install(project: MusicProject, channel: number, entry: CatalogEntry) {
   const id = idOf(entry)
   if (entry === px) {
     const lane = writer(project, channel)
-    const stages = sourceStages(project, lane, true)
+    const state = sequence.generator(lane)
+    const after = sequence.chain(channel).order.filter(processesMidi).length
+    // First on its track, PX needs no stored position.
+    if (!state.stages && !state.active && !after) {
+      sequence.setGenerator(lane, { ...state, px: true })
+      return
+    }
+    const stages = sourceStages(project, lane)
     const present = stages.find(stage => stage.id === 'px')
     if (present) present.bypass = false
-    else stages.push({ id: 'px', after: sequence.chain(channel).order.filter(processesMidi).length })
-    sequence.setGenerator(lane, { active: null, patches: sequence.generator(lane).patches, stages })
+    else stages.push({ id: 'px', after })
+    sequence.setGenerator(lane, { active: null, patches: state.patches, stages })
   } else if (entry === wf33) placeWf33(project, channel)
   else if (entry === sampler) project.sampler.place(channel)
   else if (entry.key === chainKey(id)) addToChain(project, channel, id)
   else if (entry.key === generatorKey(id)) {
     const lane = writer(project, channel)
     const state = sequence.generator(lane)
-    const stages = sourceStages(project, lane, true)
+    const stages = sourceStages(project, lane)
     const after = sequence.chain(channel).order.filter(processesMidi).length
     const patch = state.patches[id] ?? deviceDefaults(generators[id]!)
     const route = sequence.routing(lane)
     const written = sequence.pattern(lane).on || patternSlots.some(slot => sequence.occupied(lane, slot))
     const incoming = !!route.feed || !!route.take?.active || sequence.score(channel).notes.length > 0
-    if (!state.stages && !state.active && !written && !incoming && !after) {
+    if (!state.stages && !state.active && !state.px && !written && !incoming && !after) {
       sequence.setGenerator(lane, { ...state, active: id, patches: { ...state.patches, [id]: patch } })
       return
     }
@@ -1272,6 +1280,13 @@ export function addDevice(project: MusicProject, channel: number, key: string): 
     const [effect, circuit] = idOf(entry).split(':') as [RackEffect, string?]
     const output = findOutput(project, channel, circuit)
     // Nobody asked to change the sound of another track.
+    if (
+      output.to === 'new' &&
+      output.shared &&
+      circuit &&
+      project.tracks.audio.every(bus => otherCircuit(project, bus, circuit))
+    )
+      throw RangeError('EQ+ is already on every audio strip. Switch its circuit there.')
     if (output.shared)
       throw RangeError(`${project.tracks.audio.length}/${audioTrackLimit} audio tracks are in use`)
     if (output.to !== 'new' && otherCircuit(project, output.to, circuit))

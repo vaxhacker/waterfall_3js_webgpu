@@ -223,6 +223,8 @@ export type GeneratorState = {
   /** Omitted for a single source with implicit position. An empty list parks PX. */
   stages?: GeneratorStage[]
   active: GeneratorId | null
+  /** An explicitly installed PX stays on the track even with no written steps. */
+  px?: true
   layer?: boolean
   patches: Partial<Record<GeneratorId, Patch>>
 }
@@ -247,6 +249,7 @@ export const generatorDefaults = (g: Generator): Patch => deviceDefaults(g)
 export function checkedGenerator(state: GeneratorState): GeneratorState {
   if (
     !state ||
+    (state.px !== undefined && state.px !== true) ||
     (state.layer !== undefined && typeof state.layer !== 'boolean') ||
     (state.active !== null && !generatorIds.includes(state.active)) ||
     typeof state.patches !== 'object' ||
@@ -297,7 +300,12 @@ export function checkedGenerator(state: GeneratorState): GeneratorState {
     return { active: null, patches, stages }
   }
   if (state.active) patches[state.active] ??= generatorDefaults(generators[state.active]!)
-  return { active: state.active, patches, ...(state.layer === undefined ? {} : { layer: state.layer }) }
+  return {
+    active: state.active,
+    patches,
+    ...(state.px ? { px: true } : {}),
+    ...(state.layer === undefined ? {} : { layer: state.layer }),
+  }
 }
 
 // Exactly one immutable event list is used by piano roll, mixer, synth and ports.

@@ -148,7 +148,7 @@ test('a preset chosen in the picker is the one on the track, folded or open', as
   bar().dispatchEvent(new window.CustomEvent('choose-program', { detail: 'factory:Default' }))
   await settle(20)
   assert.equal(bar().program.name, 'Default')
-  assert.ok(adder().present.has(reed.key))
+  assert.ok(!adder().entries.some(({ key }) => key === reed.key), 'A device on the track is no longer offered')
 })
 
 test('the picture of a device leaves its presets to the picker, as the chain leaves them to the titlebar', async t => {
@@ -209,7 +209,7 @@ test('the picker stays open when the first device arrives, and when the last one
     assert.equal(chain.shadowRoot.querySelector('.empty'), null)
     assert.equal(adder(), first)
     assert.equal(first.shadowRoot.querySelector('music-device-browser'), browser)
-    assert.ok(browser.isConnected && first.present.has(key))
+    assert.ok(browser.isConnected && !first.entries.some(entry => entry.key === key))
     for (const device of api.devicesOn(project, place)) if (api.canRemove(device)) device.remove()
     await settle(20)
     assert.ok(chain.shadowRoot.querySelector('.empty'))

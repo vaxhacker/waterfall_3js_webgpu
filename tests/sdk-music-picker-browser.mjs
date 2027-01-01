@@ -75,7 +75,7 @@ async function open(width, height, touch = false, more = {}) {
     tab, chain, opener, picker, search, settle,
     preset: name => picker.locator('program-bar').getByRole('button', { name }),
     item: name => picker.getByRole('treeitem', { name, exact: true }),
-    add: picker.locator('.add'),
+    add: picker.locator('.case > footer > button.add'),
     notes: () => tab.evaluate(() => { for (const step of [1, 5, 9, 13]) window.waterfallMusic.sequence.setStep(1, step, { note: 48, velocity: 100 }) }),
     show: async (text) => {
       if (!(await picker.isVisible())) await opener.click()

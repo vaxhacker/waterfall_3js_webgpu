@@ -353,7 +353,7 @@ test('modulators and pattern instruments have separate positions on the same tra
   row(a).moveTo(1)
   row(second).moveTo(0)
   assert.deepEqual(song().devices.placed.map(d => d.key), [b, second, a, first])
-  assert.deepEqual(devicesOn(p, 1).map(d => d.entry.key), ['px', second, first, b, a])
+  assert.deepEqual(devicesOn(p, 1).map(d => d.entry.key), [second, first, b, a])
   assert.equal(row(b).canMoveTo(2), false)
   const file = docs.save()
   const other = desk(t)
