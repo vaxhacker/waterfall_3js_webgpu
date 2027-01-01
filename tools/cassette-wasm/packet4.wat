@@ -15,11 +15,23 @@
 ;; Each level interpolates, processes twice at double rate, then decimates.
 ;; The deepest level tracks the magnetic pin and returns only the difference.
 ;; The host accounts for the delay and adds back the linear signal once.
+;;
+;; At each reversal, the oxide keeps a little of the way it came.
+;;
+;; $s0 and $s1 are independent scalar channels. Interleaving shortens
+;; the host transfer without requiring SIMD. A full frame occupies 16
+;; bytes in each stereo plane. The last frame can be the only frame.
+;; run checks n before touching history. No padding, imports or growth.
+;; Keep binary64 accumulation in tap order. Reassociating the sums can
+;; change which side of a magnetic reversal the next sample sees.
 (module
   (memory (export "memory") 1 1)
   (global $memory (mut f64) (f64.const 0))
   (global $under (mut f64) (f64.const 0))
   (global $blend (mut f64) (f64.const 0))
+  ;; Promote the two neighboring f32 values before interpolating in f64.
+  ;; The nonnegative lookup coordinate has 256 steps per knee unit.
+  ;; Capping below 4096 keeps index + 1 inside the 4097-point curve.
   ;; Negative blend selects current stock, 2 selects the exact endpoint.
   (func $lookup (param $f f64) (result f64)
     (local $index i32) (local $u f64) (local $v f64) (local $a f64)
@@ -41,6 +53,10 @@
     ))
     (local.get $v))
 
+  ;; The pin remains at its last position until the normalized input
+  ;; field x moves more than 0.11 times the positive knee k. Memory
+  ;; weights this lag before the symmetric underbias threshold. Removing
+  ;; x here lets the host delay the clean component without filtering it.
   (global $s0pin (mut f64) (f64.const 0))
   (func $s0_2 (param $x f64) (param $k f64) (result f64)
     (local $d f64) (local $f f64) (local $band f64)
@@ -54,6 +70,10 @@
       (local.get $k))))
     (f64.sub (f64.mul (f64.mul (f64.copysign (f64.const 1) (local.get $d)) (local.get $k)) (call $lookup (local.get $f))) (local.get $x)))
 
+  ;; At each rate the byte cursor steps back by 8 modulo 256. Mirror
+  ;; every write at +256 so symmetric pairs read consecutive history even
+  ;; across a wrap. The three 512-byte rings hold input, then even and odd
+  ;; residuals. The 0.5 factor restores the gain after recombination.
   (global $s0at1 (mut i32) (i32.const 0))
   (func $s0_1 (param $x f64) (param $k f64) (result f64)
     (local $a i32) (local $h f64) (local $e f64) (local $o f64)
