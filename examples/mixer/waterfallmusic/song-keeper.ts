@@ -1,4 +1,4 @@
-import { watchHeldSounds, type HeldSounds } from '@waterfallsim/studio/scene/held-sound'
+import { watchHeldSounds, type HeldSound, type HeldSounds } from '@waterfallsim/studio/scene/held-sound'
 import { emptySong, type MusicDocuments } from '@waterfallmusic/sdk/documents'
 import { drawn } from '@waterfallmusic/sdk/opening'
 import { idle } from '@waterfallsim/studio/ui/spare-moments'
@@ -29,16 +29,48 @@ interface Kept {
   readonly held?: HeldSounds | undefined
   readonly otherHeld?: HeldSounds | undefined
 }
-/** If only the scores fit, the same recording maps may already be on disk. */
+/** The song on this desk, and the other one of Swap back. */
+const sides = ['held', 'otherHeld'] as const
+type Side = (typeof sides)[number]
+/** A recording of a draft by side and name, and then the side and name it has on the disk. */
+type Place = readonly [side: Side, name: string, from: Side, stored: string]
+/** Long recordings do not fit in a draft, but most of them are already on the disk. */
 interface Draft extends Kept {
-  readonly soundsAt?: number
+  /** Where to find them in the record that was written at `used`. */
+  readonly stored?: readonly { readonly used: number; readonly sounds: readonly Place[] }[]
 }
+
+/** New, Open and Swap back move a recording to the other side, so look on both. */
+function places(song: Kept, disk: Kept) {
+  const found: Place[] = []
+  for (const side of sides)
+    for (const [name, sound] of song[side] ?? [])
+      for (const from of sides)
+        for (const [stored, other] of disk[from] ?? [])
+          if (other === sound) found.push([side, name, from, stored])
+  return found
+}
+/** A draft along with the recordings that it left on the disk. */
+function complete(draft: Draft, disk: Kept): Draft {
+  const whole = { held: new Map(draft.held), otherHeld: new Map(draft.otherHeld) }
+  for (const [side, name, from, stored] of draft.stored?.find(({ used }) => used === disk.used)?.sounds ??
+    []) {
+    const sound = disk[from]?.get(stored)
+    if (sound && !whole[side].has(name)) whole[side].set(name, sound)
+  }
+  const { held, otherHeld } = whole
+  return { ...draft, held: held.size ? held : undefined, otherHeld: otherHeld.size ? otherHeld : undefined }
+}
+const has = (disk: Kept, sound: HeldSound) =>
+  sides.some(side => [...(disk[side]?.values() ?? [])].includes(sound))
+const recorded = ({ held, otherHeld }: Kept) => (held?.size ?? 0) + (otherHeld?.size ?? 0)
 
 /** A page leaving before IndexedDB confirms a write needs text copies of
  * recordings. Keep the original bytes and the device-specific metadata. */
-function pack(sounds?: HeldSounds) {
-  if (!sounds) return
-  return Array.from(sounds, ([name, sound]) => [
+function pack(sounds: HeldSounds | undefined, packed: readonly HeldSound[]) {
+  const rows = [...(sounds ?? [])].filter(([, sound]) => packed.includes(sound))
+  if (!rows.length) return
+  return rows.map(([name, sound]) => [
     name,
     {
       ...sound,
@@ -117,6 +149,8 @@ export class SongKeeper {
   private saved: Kept | undefined
   /** The latest submitted write. It may still abort. */
   private writing: Kept | undefined
+  /** Every write without an answer yet. Any of them can be what the next page finds. */
+  private readonly queue = new Set<Kept>()
   /** The connection closed since the last write, and the disk may have lost the song. */
   private lost = false
   /** An earlier state to be stored with the next save. */
@@ -178,19 +212,19 @@ export class SongKeeper {
       if (!text) return
       try {
         // Older temporary copies in session storage had no id or timestamp.
-        const { id = songId(), used = 0, song, other, held, otherHeld, soundsAt } = JSON.parse(text)
+        const { id = songId(), used = 0, song, other, held, otherHeld, stored } = JSON.parse(text)
         if (typeof id !== 'string' || !id || (expected && id !== expected) || !Number.isFinite(used)) return
         if (typeof song !== 'string' || (other !== undefined && typeof other !== 'string')) return
         const existing = copies.get(id)
+        const draft = { id, used, song, other, stored, held: unpack(held), otherHeld: unpack(otherHeld) }
         // One store might have room for only the scores. At equal timestamps,
-        // prefer the copy with the recordings, whichever store it came from.
+        // prefer the copy with more recordings, whichever store it came from.
         if (
           existing &&
-          (existing.used > used ||
-            (existing.used === used && (existing.held || existing.otherHeld || !(held || otherHeld))))
+          (existing.used > used || (existing.used === used && recorded(existing) >= recorded(draft)))
         )
           return
-        copies.set(id, { id, used, song, other, soundsAt, held: unpack(held), otherHeld: unpack(otherHeld) })
+        copies.set(id, draft)
         if (!expected && !mine) mine = id
       } catch {
         // A broken temporary copy must not hide a good one on disk.
@@ -243,8 +277,7 @@ export class SongKeeper {
       const newest = records[0]
       const copies = records.filter(copy => copy !== undefined)
       let draft = found?.draft
-      if (draft && newest && draft.soundsAt === newest.used && !draft.held && !draft.otherHeld)
-        draft = { ...draft, held: newest.held, otherHeld: newest.otherHeld }
+      if (draft && newest) draft = complete(draft, newest)
       // A page can disappear after a commit but before its completion callback.
       if (draft && (!newest || draft.used > newest.used)) copies.unshift(draft)
       const candidate = { release, newest, copies, draft, checkedDisk: true }
@@ -411,32 +444,40 @@ export class SongKeeper {
     if (this.temporary?.id === kept.id && this.temporary.used >= kept.used) return
     const began = performance.now()
     const { id, used, song, other, held, otherHeld } = kept
-    const previous = this.saved
-    const soundsAt =
-      previous && (held || otherHeld) && held === previous.held && otherHeld === previous.otherHeld
-        ? previous.used
-        : undefined
-    const plain = { id, used, song, other, soundsAt }
-    let bytes = 0
-    for (const shelf of [held, otherHeld])
-      for (const sound of shelf?.values() ?? []) for (const part of sound.parts) bytes += part.byteLength
-    const audio = bytes > 0 && bytes <= 4_000_000
-    const text = JSON.stringify(audio ? { ...plain, held: pack(held), otherHeld: pack(otherHeld) } : plain)
+    // A write that is still under way can win or fail, so a draft fits all these records.
+    const queued = [...this.queue].filter(write => write !== kept)
+    const disks = this.saved ? [this.saved, ...queued] : queued
+    const stored = disks.map(disk => ({ used: disk.used, sounds: places(kept, disk) }))
+    const sounds = [held, otherHeld].flatMap(shelf => [...(shelf?.values() ?? [])])
+    const fresh = sounds.filter(sound => !this.saved || !disks.every(disk => has(disk, sound)))
+    const fits = (packed: readonly HeldSound[]) =>
+      packed.flatMap(({ parts }) => parts).reduce((sum, part) => sum + part.byteLength, 0) <= 4_000_000
+    // All recordings, or else those that the disk does not have, or else the scores alone.
+    const copies = [sounds, fresh, []]
+      .filter((packed, n, all) => fits(packed) && packed.length !== all[n - 1]?.length)
+      .map(packed => ({ packed, text: '' }))
     const put = (storage: 'sessionStorage' | 'localStorage', name: string) => {
-      try {
-        this.page[storage].setItem(name, text)
-        this.temporary = kept
-        return !bytes || audio || (soundsAt !== undefined && !this.lost)
-      } catch {
-        if (!audio) return
+      for (const copy of copies) {
+        const { packed } = copy
+        copy.text ||= JSON.stringify({
+          id,
+          used,
+          song,
+          other,
+          stored,
+          held: pack(held, packed),
+          otherHeld: pack(otherHeld, packed),
+        })
         try {
-          this.page[storage].setItem(name, JSON.stringify(plain))
+          this.page[storage].setItem(name, copy.text)
           this.temporary = kept
-          return soundsAt !== undefined && !this.lost
+          // Whether nothing at all is missing from this copy.
+          return packed === sounds || (!this.lost && packed.length >= fresh.length)
         } catch {
-          // A full or disabled store leaves the other one available.
+          // A full store may still take less, and a disabled one leaves the other.
         }
       }
+      return false
     }
     this.remember(id)
     const tab = put('sessionStorage', pending)
@@ -549,6 +590,7 @@ export class SongKeeper {
       if (earlier) write.objectStore('earlier').put(earlier)
       // Keep the last committed record, including its backup, until both puts succeed.
       write.onabort = () => {
+        this.queue.delete(kept)
         if (this.writing !== kept) return
         this.writing = undefined
         this.dirty = true
@@ -556,6 +598,7 @@ export class SongKeeper {
         this.failed(snapshot)
       }
       write.oncomplete = () => {
+        this.queue.delete(kept)
         this.saved = kept
         if (earlier && this.proven === earlier) this.proven = undefined
         if (this.writing !== kept) return
@@ -574,6 +617,7 @@ export class SongKeeper {
       // By now the disk has copied every held recording, on this thread.
       this.cost = performance.now() - began
       this.writing = kept
+      this.queue.add(kept)
       this.dirty = false
       this.savedWhileHidden = this.page.document.hidden
       if (!this.temporary) this.remember(id)
@@ -636,6 +680,7 @@ export class SongKeeper {
   private reopen(closed: IDBDatabase) {
     if (this.db !== closed) return
     this.db = this.opening = this.writing = undefined
+    this.queue.clear()
     this.lost = true
     if (!this.desk) return
     this.dirty = true
