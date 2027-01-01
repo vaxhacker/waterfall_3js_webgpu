@@ -2669,7 +2669,10 @@ test('Four retains the Lit keys and read heads through selection, paste, undo an
   assert.equal(tape.mark.start, 480)
   assert.equal(tape.mark.end, 1440)
   assert.equal(tape.tape.data[2][479], 3/8)
-  assert.equal(tape.tape.data[2][480], 1/8)
+  // The clip blends into the take on both sides, and is all there in between.
+  assert.equal(tape.tape.data[2][480], 3/8)
+  assert.equal(tape.tape.data[2][720], 1/8)
+  assert.equal(tape.tape.data[2][959], 3/8)
   assert.equal(tape.tape.data[2][960], 3/8)
   await press('undo')
   assert.ok(tape.tape.data[2].every(x => x === 3/8))
