@@ -202,6 +202,7 @@ const small = () => matchMedia('(max-width:810px), (max-height:550px)').matches
 const cameBack = () => performance.getEntriesByType('navigation').some((entry) =>
   entry instanceof PerformanceNavigationTiming && (entry.type === 'reload' || entry.type === 'back_forward'))
 type Popup = 'tours' | 'presets' | 'help' | null
+type QueuedScene = { index: number; background: boolean }
 /** What is built once for a whole scene. */
 const rock = (Object.keys(controls) as Parameter[]).filter((key) => !assignable(key) && !framingKeys.some((framing) => framing === key))
 /** Whether this chooses something that stays in its scene with all it brings. */
@@ -1620,7 +1621,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       data-tip=${this.devices.hint('random', 'Go to a random scene') + '.'}
       @click=${() => this.randomScene()}>${icon('die', 17)}</button>`
   }
-  private afterMorph: { index: number; background: boolean } | undefined
+  private afterMorph: QueuedScene | undefined
   private manualOptions: SlideOptions | undefined
   private waitingForMorph: (() => boolean) | undefined
   private pendingShot: { cue: Cue; target: Settings; offset: number } | undefined
@@ -2107,7 +2108,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
         landscapes.request(this.tourSound(passed))
       }
     }
-    let onward: typeof this.afterMorph
+    let onward: QueuedScene | undefined
     if (frame.complete) {
       this.skipped = 0
       this.newScene()
