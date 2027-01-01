@@ -101,6 +101,52 @@ test('two Warp markers retime a held pad locally and make one song edit on relea
   window.dispatchEvent(new window.Event('blur'))
 })
 
+test('tapping the same pad during Warp uses the draft and keeps the original finger in charge', async t => {
+  const { row, root, field, set, read, pointer, pad, nav, flush, project } = await pads(t)
+  row().settings.write({ 'p0.warp': 2 })
+  await flush()
+  await nav('Warp')
+  const marker = field('Source marker')
+  const edits = project.sequence.version
+  const heard = []
+  root.host.input.down = face => heard.push(face.patch['p0.warpAnchor'])
+  await pointer(marker, 2)
+  await set(marker, 30)
+  await pointer(pad(0), 3)
+  await pointer(pad(0), 3, 20, 'pointerup')
+  await set(marker, 10)
+  await pointer(pad(0), 4)
+  assert.deepEqual(heard, [30, 10])
+  assert.equal(project.sequence.version, edits)
+  await pointer(marker, 2, 20, 'pointerup')
+  assert.equal(project.sequence.version, edits + 1)
+  assert.equal(read('p0.warpAnchor'), 10)
+})
+
+test('a new strike keeps the committed Warp even before the host redraws', async t => {
+  const { row, root, pad, pointer, field, set, nav, flush } = await pads(t)
+  row().settings.write({ 'p0.warp': 2 })
+  await flush()
+  await nav('Warp')
+  const drum = root.host
+  let latest = drum.face.patch
+  drum.face = { ...drum.face, readPatch: () => latest, change: values => { latest = { ...latest, ...values } } }
+  await flush()
+  const heard = [], timings = []
+  drum.input.down = face => heard.push(face.patch['p0.warpAnchor'])
+  drum.input.warp = (_, p) => timings.push(p.warpAnchor)
+  const marker = field('Source marker')
+  await pointer(marker, 2)
+  await set(marker, 13)
+  await pointer(marker, 2, 20, 'pointerup')
+  await pointer(pad(0), 3)
+  await pointer(pad(0), 3, 20, 'pointerup')
+  await pointer(pad(0), 4)
+  assert.deepEqual(heard, [13, 13])
+  assert.deepEqual(timings, [13])
+  assert.equal(+field('Source marker').value, 13)
+})
+
 test('Chop uses the pad amp controls, and an external marker change supersedes an unfinished drag', async t => {
   const { row, root, field, set, read, pointer, nav, flush } = await pads(t)
   row().settings.write({ 'p0.chop': 4, 'p0.warp': 1 })
@@ -119,6 +165,8 @@ test('Chop uses the pad amp controls, and an external marker change supersedes a
   await set(marker, 89)
   row().settings.write({ 'p0.warpTarget': 42 })
   await flush()
+  // The same pointer is still down when another window recalls the patch.
+  await set(marker, 94)
   await pointer(marker, 4, 20, 'pointercancel')
   assert.equal(read('p0.warpTarget'), 42)
   assert.equal(root.querySelector('[aria-label="Output marker"]').value, '42')

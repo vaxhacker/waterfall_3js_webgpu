@@ -1,12 +1,12 @@
 import { PadPlayer } from '@waterfallmusic/sdk/devices/legowelt-pads'
 import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
-import { musicOutput, openPreview } from '@waterfallmusic/sdk/output'
+import { musicOutput, openPreview, previewBlocks } from '@waterfallmusic/sdk/output'
 import { openOutput } from '@waterfallsim/studio/scene/audio-output'
 
-// Refill earlier in the same 32 ms window. When a block ends, the next
-// 24 ms are already scheduled, enough to cover a missed 60 Hz frame.
+// Keep the first strike immediate. Allow a busy frame to delay its refill
+// by up to 45 ms, including time spent painting the pad.
 const blockLength = 0.008
-const bufferCount = 4
+const refillDelay = 0.045
 // A missing speaker can leave resume() pending indefinitely.
 const startupTimeout = 5000
 const queueLimit = 128
@@ -22,8 +22,7 @@ export class PadInput {
   // each sound finishes and gives back its audio context between strikes.
   private readonly turns = new Uint32Array(16)
   private next = 0
-  private queued = 0
-  private generation = 0
+  private readonly queued = new Map<AudioBufferSourceNode, number>()
   // Until the output has the chosen speaker, strikes wait here with the time they
   // were played, in milliseconds. Then they follow in the same rhythm, each held as
   // long as it was. Whatever is struck after that, or on the system default, is
@@ -59,7 +58,9 @@ export class PadInput {
       this.deadline = window.setTimeout(this.stop, startupTimeout)
       this.events = face.audition.events
       this.events.addEventListener('stop-preview', this.stop)
-      this.player = new PadPlayer(ctx.sampleRate, face.audition.root, this.turns)
+      // Leave 6 dB before the stereo limiter for two full-strength strikes
+      // or a hard pan. The song and export retain their own mix levels.
+      this.player = new PadPlayer(ctx.sampleRate, face.audition.root, this.turns, 0.5)
       this.next = ctx.currentTime
       this.opening = !!musicOutput.value.speaker
       void openOutput(ctx, active)
@@ -129,20 +130,15 @@ export class PadInput {
 
   private fill() {
     const ctx = this.context!
-    // The audio clock can drain the whole queue during a long paint. The
-    // ended callbacks for those blocks can arrive much later, one at a time.
-    // Schedule a full queue now. A stale callback may disconnect its own
-    // source but must never decrement the replacement queue.
-    if (this.queued && this.next <= ctx.currentTime) {
-      this.queued = 0
-      this.generation++
-    }
-    const generation = this.generation
-    while (this.queued < bufferCount) {
+    const frames = Math.round(ctx.sampleRate * blockLength)
+    const seconds = frames / ctx.sampleRate
+    const blocks = previewBlocks(ctx, seconds, refillDelay, this.queued)
+    const ready: AudioBufferSourceNode[] = []
+    while (ready.length < blocks) {
       // Between two strikes that wait there can be silence.
       const more = [...this.waiting].some(({ strike }) => strike)
       this.replay()
-      this.replayed += blockLength * 1000
+      this.replayed += seconds * 1000
       const player = this.player
       if (this.context !== ctx || !player) return
       if (!player.sounding && !more) break
@@ -150,7 +146,7 @@ export class PadInput {
       // waiting for its speaker should also hear the most recent edit.
       for (const [pad, { settings, tempo }] of this.timing) player.warp(pad, settings, tempo)
       if (!more) this.timing.clear()
-      const block = ctx.createBuffer(2, Math.round(ctx.sampleRate * blockLength), ctx.sampleRate)
+      const block = ctx.createBuffer(2, frames, ctx.sampleRate)
       player.render(block.getChannelData(0), block.getChannelData(1))
       this.fresh.clear()
       const source = ctx.createBufferSource()
@@ -158,16 +154,20 @@ export class PadInput {
       source.connect(ctx.destination)
       source.onended = () => {
         source.disconnect()
-        if (this.context !== ctx || generation !== this.generation) return
-        this.queued--
+        if (this.context !== ctx || !this.queued.delete(source)) return
         this.fill()
       }
-      this.next = Math.max(ctx.currentTime, this.next)
-      source.start(this.next)
-      this.next += block.duration
-      this.queued++
+      ready.push(source)
     }
-    if (!this.queued) this.close()
+    // The second render of a cold instrument can take longer than the
+    // first block lasts. Schedule from one clock reading after rendering.
+    this.next = Math.max(ctx.currentTime, this.next)
+    for (const source of ready) {
+      source.start(this.next)
+      this.next += seconds
+      this.queued.set(source, this.next)
+    }
+    if (!this.queued.size) this.close()
   }
 
   readonly stop = () => {
@@ -184,7 +184,7 @@ export class PadInput {
       ctx.removeEventListener('statechange', this.stateChanged)
       if (ctx.state !== 'closed') void ctx.close().catch(() => {})
     }
-    this.queued = 0
+    this.queued.clear()
     this.opening = false
     this.waiting.clear()
     this.timing.clear()

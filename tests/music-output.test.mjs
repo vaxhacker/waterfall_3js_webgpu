@@ -27,11 +27,12 @@ const { outputFiles } = await build({
     export { MusicProject } from '@waterfallmusic/sdk/project'
     export { musicOutput } from '@waterfallmusic/sdk/output'
     export { playbackContext } from '@waterfallsim/studio/scene/audio-playback'
+    export { bufferSizes, sampleRates } from '@waterfallsim/studio/scene/audio-preferences'
     export { choosePlayback } from '@waterfallsim/studio/scene/audio-output'
     export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
     export { PadInput } from '@waterfallmusic/sdk/devices/pad-input'
     export { pads } from '@waterfallmusic/sdk/devices/legowelt-pads'
-    export { padNote } from '@waterfallmusic/sdk/devices/pad-voice'
+    export { padNote, padSettings } from '@waterfallmusic/sdk/devices/pad-voice'
     export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
   ` },
   bundle: true, write: false, platform: 'node', format: 'iife', globalName: 'app', target: 'es2022', logLevel: 'error',
@@ -984,6 +985,142 @@ test('a modulated rack can refill between paints without asking for a whole pane
   transport.stop()
 })
 
+test('a slow second render cannot split the first pad hit, and hard pans have headroom', async t => {
+  const w = world(t)
+  const dials = Object.fromEntries(w.pads.dials.map(({ key, value }) => [key, value]))
+  const patch = { ...dials, ...w.pads.presets[0].patch, 'p0.pan': -100 }
+  const face = { patch, tempo: 120, channel: 1, audition: { events: new EventTarget(), root: 440 } }
+  const input = new w.PadInput()
+  w.musicOutput.set({ speaker: headphones })
+  let open
+  w.page.gate = new Promise(done => { open = done })
+  input.down(face, w.padNote(patch, 0), 127, 'kick', () => {})
+  const ctx = w.made.at(-1)
+  const create = ctx.createBuffer.bind(ctx)
+  ctx.createBuffer = (...args) => {
+    if (ctx.sources.length === 1) ctx.currentTime += 0.013
+    return create(...args)
+  }
+  open()
+  await settle()
+  assert.ok(ctx.sources.length > 1)
+  assert.equal(ctx.sources[0].when, 0.013)
+  let peak = 0, next = ctx.sources[0].when
+  for (const { buffer, when } of ctx.sources) {
+    assert.equal(when, next)
+    next += buffer.duration
+    for (const x of buffer.getChannelData(0)) peak = Math.max(peak, Math.abs(x))
+  }
+  assert.ok(peak > 0.8 && peak < 0.95, 'dry preview should stay below the limiter knee')
+  input.stop()
+})
+
+test('pad previews stay contiguous through busy frames and batched callbacks', async t => {
+  const w = world(t)
+  const dials = Object.fromEntries(w.pads.dials.map(({ key, value }) => [key, value]))
+  const patch = { ...dials, ...w.pads.presets[0].patch, 'p1.play': 2, 'p1.sensitivity': 1 }
+  const face = { patch, tempo: 120, channel: 1, audition: { events: new EventTarget(), root: 440 } }
+  for (const rate of w.sampleRates) for (const size of w.bufferSizes) {
+    w.musicOutput.set({ rate, buffer: size })
+    const input = new w.PadInput()
+    input.down(face, w.padNote(patch, 1), 100, 'held', () => {})
+    await settle()
+    const ctx = w.made.at(-1)
+    assert.equal(ctx.sampleRate, rate)
+    const frames = Math.round(rate * 0.008)
+    assert.equal(ctx.sources[0].buffer.length, frames)
+    assert.equal(ctx.sources[0].when, 0, 'no startup delay')
+    assert.ok(ctx.sources.length * frames <= Math.max(size, .09 * rate) + 2 * frames, 'bounded queue')
+    // A callback waits through a 43 ms paint as the audio clock advances
+    // in complete batches. Also check regular delivery after each stall.
+    const delayed = 1 + Math.floor(.043 * rate / size)
+    let next = 0
+    for (let i = 1; i <= 6; i++) {
+      ctx.currentTime += (i % 2 ? delayed : 1) * size / rate
+      while (next < ctx.sources.length) {
+        const { buffer, when, onended } = ctx.sources[next]
+        if (when + buffer.duration > ctx.currentTime) break
+        next++
+        onended()
+      }
+      const block = ctx.sources[next]
+      assert.ok(block && block.when <= ctx.currentTime, 'no gap at ' + rate + ' Hz, ' + size + ' frames')
+      assert.equal(Math.round(block.when * rate), next * block.buffer.length)
+    }
+    input.stop()
+  }
+})
+
+test('repeated pad taps during a two-marker Warp edit survive paints out of phase with the audio clock', async t => {
+  const w = world(t)
+  const rate = 44100, size = 1024
+  w.musicOutput.set({ rate, buffer: size })
+  const patch = { preset: 0, 'p0.play': 2, 'p0.chop': 4, 'p0.voices': 8, 'p0.warp': 2, 'p0.warpBeats': 1,
+    'p0.warpStyle': 2, 'p0.warpAnchor': 50, 'p0.warpTarget': 50, 'p0.crush': 60, 'p0.holdFrames': 4 }
+  const face = { patch, tempo: 120, channel: 1, audition: { events: new EventTarget(), root: 440 } }
+  const note = w.padNote(patch, 0), input = new w.PadInput()
+  let hits = 0, edit = 0, next = 0
+  const press = key => input.down(face, note, 127, key, () => hits++)
+  press('held')
+  await settle()
+  const ctx = w.made.at(-1)
+  for (let i = 1; i * size < rate * .58; i++) {
+    ctx.currentTime = i * size / rate
+    while (edit < 25 && edit / 60 <= ctx.currentTime) {
+      const distance = 40 * edit++ / 24
+      face.patch = { ...patch, 'p0.warpAnchor': 50 - distance, 'p0.warpTarget': 50 + distance }
+      input.warp(0, w.padSettings(face.patch, 0), 120)
+    }
+    if (hits < 6 && ctx.currentTime >= (hits - 1) * .095) {
+      press('tap')
+      input.up('tap')
+    }
+    // A 35 ms paint can cover two successive callbacks at this rate.
+    if (ctx.currentTime % .1 < .035) continue
+    while (next < ctx.sources.length) {
+      const { when, buffer, onended } = ctx.sources[next]
+      if (when + buffer.duration > ctx.currentTime + 1e-9) break
+      next++
+      onended()
+    }
+  }
+  assert.equal(hits, 6)
+  assert.equal(edit, 25)
+  let end = 0
+  for (const { when, buffer } of ctx.sources) {
+    assert.equal(when, end, 'no missing samples between consecutive blocks')
+    end += buffer.duration
+  }
+  assert.ok(end >= ctx.currentTime)
+  input.stop()
+})
+
+test('a single late end notification refills a partly drained pad queue', async t => {
+  const w = world(t)
+  const dials = Object.fromEntries(w.pads.dials.map(({ key, value }) => [key, value]))
+  const patch = { ...dials, ...w.pads.presets[0].patch, 'p1.play': 2, 'p1.sensitivity': 1 }
+  const face = { patch, tempo: 120, channel: 1, audition: { events: new EventTarget(), root: 440 } }
+  w.musicOutput.set({ rate: 48000, buffer: 128 })
+  const input = new w.PadInput()
+  input.down(face, w.padNote(patch, 1), 100, 'held', () => {})
+  await settle()
+  const ctx = w.made.at(-1)
+  const n = ctx.sources.length
+  const duration = ctx.sources[0].buffer.duration
+  const end = () => ctx.sources.at(-1).when + duration
+  ctx.currentTime = 19 * 128 / 48000
+  assert.ok(ctx.currentTime < end())
+  ctx.sources[0].onended()
+  ctx.currentTime = 25 * 128 / 48000
+  assert.ok(end() >= ctx.currentTime, 'the surviving block must be followed by a full refill')
+  assert.equal(ctx.sources.length, n + 6)
+  ctx.sources[1].onended()
+  assert.equal(ctx.sources.length, n + 6, 'the late callback was already accounted for')
+  for (let i = 1; i < ctx.sources.length; i++)
+    assert.equal(ctx.sources[i].when, ctx.sources[i - 1].when + duration)
+  input.stop()
+})
+
 test('a late pad callback refills every expired block without waiting for the other callbacks', async t => {
   const w = world(t)
   const dials = Object.fromEntries(w.pads.dials.map(({ key, value }) => [key, value]))
@@ -1006,7 +1143,7 @@ test('a late pad callback refills every expired block without waiting for the ot
   assert.equal(ctx.sources.length, n * 2, 'old notifications do not extend the queue')
   for (let i = 0; i < n; i++) assert.ok(Math.abs(ctx.sources[n + i].when - (start + i * block)) < 1e-9)
   ctx.sources[n].onended()
-  assert.equal(ctx.sources.length, n * 2 + 1, 'the new callbacks still replenish it')
+  assert.equal(ctx.sources.length, n * 2 + 2, 'the new callback replenishes both expired blocks')
   input.stop()
 })
 
@@ -1058,7 +1195,8 @@ test('the pads of a device play through the chosen speaker', async t => {
   // Taps begin on the first block at or after the recorded time. Use the
   // rendered duration so a change in block size never changes the rhythm.
   const blockMs = replay.sources[0].buffer.duration * 1000
-  const begins = peaks.flatMap((peak, i) => (peak > 0.6 && !(peaks[i - 1] > 0.6) ? [i] : []))
+  // Dry previews leave 6 dB for overlapping hits.
+  const begins = peaks.flatMap((peak, i) => (peak > 0.3 && !(peaks[i - 1] > 0.3) ? [i] : []))
   assert.deepEqual(begins, [100, 200, 300].map(ms => Math.ceil(ms / blockMs)))
   assert.equal(replay.state, 'closed')
 

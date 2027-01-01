@@ -13,6 +13,7 @@ import {
   padNote,
   padsFor,
   padSettings,
+  sameWarp,
   cuts,
   moveCut,
   cutBounds,
@@ -21,7 +22,7 @@ import {
   response,
 } from '@waterfallmusic/sdk/devices/pad-voice'
 import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
-import { timeControls, timeStyles } from '@waterfallmusic/sdk/devices/one-time'
+import { timeControls, timeStyles, WarpGesture } from '@waterfallmusic/sdk/devices/one-time'
 import { waterfallMark } from '@waterfallsim/studio/ui/waterfall-mark'
 import { padStyle } from '@waterfallmusic/sdk/devices/pad-style'
 
@@ -73,7 +74,21 @@ class LegoweltDrum extends LitElement {
   private readonly keys = new Set<string>()
   private readonly releases = new Map<string, number>()
   private marker: { id: number; index: number } | undefined
-  private warpDrag?: { pointers: Set<number>; start: Patch; edit: Patch }
+  private readonly warpDrag = new WarpGesture(
+    () => this.requestUpdate(),
+    (values, expected) => {
+      this.face.change(this.fields(values), { preset: this.kit, ...this.fields(expected) })
+      this.readAfterWarp = this.face
+    },
+  )
+  private readAfterWarp?: Face
+  private currentFace() {
+    const face = this.face
+    return this.readAfterWarp === face && face.readPatch ? { ...face, patch: face.readPatch() } : face
+  }
+  private fields(p: Patch): Patch {
+    return Object.fromEntries(Object.entries(p).map(([key, value]) => [`p${this.pad}.${key}`, value]))
+  }
   private trace?: { source: Float32Array; from: number; to: number; peaks: Float32Array }
   private get kit() {
     return this.face.patch.preset!
@@ -100,26 +115,21 @@ class LegoweltDrum extends LitElement {
       this.last = ''
       this.playedSlice = undefined
     }
-    const settings = padSettings(this.face.patch, this.pad)
-    const drag = this.warpDrag
-    if (drag) {
-      // An external edit or recall can replace the value under the pointer.
-      if (Object.keys(drag.edit).some(key => settings[key] !== drag.start[key])) delete this.warpDrag
-      else Object.assign(settings, drag.edit)
-    }
+    // A second strike can beat the rack's redraw after a marker edit.
+    if (this.readAfterWarp !== this.face) delete this.readAfterWarp
+    const settings = padSettings(this.currentFace().patch, this.pad)
+    this.warpDrag.preview(settings)
     if (settings.chop !== this.p.chop || settings.pick !== this.p.pick || settings.slice !== this.p.slice) {
       this.marker = undefined
       this.playedSlice = undefined
     }
+    if (!sameWarp(this.p, settings) || (before && before.tempo !== this.face.tempo))
+      this.input.warp(this.pad, settings, this.face.tempo)
     this.settings = settings
-    this.input.warp(this.pad, settings, this.face.tempo)
   }
   override connectedCallback() {
     super.connectedCallback()
     this.lamp = new AbortController()
-    const options = { signal: this.lamp.signal, capture: true }
-    window.addEventListener('pointerup', this.finishWarp, options)
-    window.addEventListener('pointercancel', this.finishWarp, options)
     window.addEventListener('blur', this.blurWindow, { signal: this.lamp.signal })
   }
   override disconnectedCallback() {
@@ -129,44 +139,21 @@ class LegoweltDrum extends LitElement {
   }
   private silence = () => {
     this.marker = undefined
-    delete this.warpDrag
+    this.warpDrag.cancel()
     for (const timer of this.releases.values()) window.clearTimeout(timer)
     this.releases.clear()
     this.keys.clear()
     this.input.stop()
   }
   private blurWindow = () => {
-    this.finishWarp()
+    this.warpDrag.finish()
     this.silence()
-  }
-  // Moving either marker can otherwise rebuild both passes of the entire
-  // drum part on every pointer move. Let the trace and pad preview follow
-  // the gesture locally and publish a single edit when both fingers lift.
-  private beginWarp(e: PointerEvent) {
-    if (e.button !== 0 || !(e.target instanceof HTMLInputElement) || e.target.type !== 'range') return
-    this.warpDrag ??= { pointers: new Set(), start: this.p, edit: {} }
-    this.warpDrag.pointers.add(e.pointerId)
-  }
-  private finishWarp = (e?: PointerEvent) => {
-    const drag = this.warpDrag
-    if (!drag || (e && (!drag.pointers.delete(e.pointerId) || drag.pointers.size))) return
-    delete this.warpDrag
-    const expected: Patch = { preset: this.kit }
-    const values: Patch = {}
-    for (const [key, value] of Object.entries(drag.edit)) {
-      if (drag.start[key] === value) continue
-      const field = `p${this.pad}.${key}`
-      expected[field] = drag.start[key] ?? fieldFor(key).value
-      values[field] = value
-    }
-    if (Object.keys(values).length) this.face.change(values, expected)
-    this.requestUpdate()
   }
   private down(i: number, key: string, velocity: number) {
     if (this.keys.has(key)) return
-    let face = this.face
-    if (this.warpDrag) {
-      this.finishWarp()
+    let face = this.currentFace()
+    if (this.warpDrag.active && this.pad !== i) {
+      this.warpDrag.finish()
       if (face.readPatch) face = { ...face, patch: face.readPatch() }
     }
     // A pointer press precedes the browser's usual blur. Finish any typed
@@ -181,6 +168,13 @@ class LegoweltDrum extends LitElement {
       else if (field.closest('.note') && field.valueAsNumber !== padNote(face.patch, this.pad)) {
         face = { ...face, patch: { ...face.patch, ['note' + this.pad]: field.valueAsNumber } }
       }
+    }
+    // A second finger can strike the selected pad repeatedly without
+    // lifting the one dragging Warp. Audition the draft without saving it.
+    if (this.warpDrag.active) {
+      const patch = face.readPatch?.() ?? face.patch
+      const draft = this.warpDrag.preview(padSettings(patch, i))
+      face = { ...face, patch: draft ? { ...patch, ...this.fields(draft) } : patch }
     }
     if (this.pad !== i) {
       this.playedSlice = undefined
@@ -519,13 +513,12 @@ class LegoweltDrum extends LitElement {
       { ...p, start: 0, end: 100, mode: p.play === 2 ? 1 : 0 },
       Math.max(1, Math.round(((to - from) * toneRate) / rate)),
       edit => {
-        if (!this.warpDrag) return change(edit)
         if (this.p !== p || !this.isConnected) return
-        Object.assign(this.warpDrag.edit, edit)
-        this.requestUpdate()
+        change(edit)
       },
       this.trace.peaks,
       this.face.tempo,
+      this.warpDrag.bind(p),
     )
   }
   private controls() {
@@ -533,7 +526,7 @@ class LegoweltDrum extends LitElement {
     const change = this.edits()
     switch (this.tab) {
       case 'Warp': {
-        return html`<div class="ow-controls" @pointerdown=${this.beginWarp}>${this.warp(p)}</div>`
+        return html`<div class="ow-controls">${this.warp(p)}</div>`
       }
       case 'Loop': {
         const { ms } = this.time(p)
@@ -641,7 +634,7 @@ class LegoweltDrum extends LitElement {
      <nav>${tabs.map(
        tab =>
          html`<button aria-pressed=${String(this.tab === tab)} @click=${() => {
-           this.finishWarp()
+           this.warpDrag.finish()
            this.marker = undefined
            this.tab = tab
            this.requestUpdate()

@@ -5,7 +5,7 @@ import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
 import { waveControls, waveStyles } from '@waterfallmusic/sdk/devices/one-controls'
 import type { WavePosition } from '@waterfallmusic/sdk/devices/one-engine'
 import { faceStyles } from '@waterfallmusic/sdk/devices/one-face'
-import { mapTime } from '@waterfallmusic/sdk/devices/one-time'
+import { mapTime, WarpGesture } from '@waterfallmusic/sdk/devices/one-time'
 import { waveEdit } from '@waterfallmusic/sdk/devices/sample-edits'
 import { normalizeWave } from '@waterfallmusic/sdk/devices/one-model'
 import { toneAudio, waveTones } from '@waterfallmusic/sdk/devices/one-tones'
@@ -48,12 +48,20 @@ export class OneWavePanel extends LitElement {
 
   /** Optional host clock for displaying the duration of beat-synced playback. */
   declare tempo?: number
-  declare change: (values: Patch) => void
+  declare change: (values: Patch, expected?: Patch) => void
   declare readPatch?: () => Patch
 
   private scope = { zoom: 1, height: 1, channel: 0 }
   private routing = false
   private readonly rotary = new RotaryDrag()
+  private readAfterWarp?: Patch
+  private readonly warp = new WarpGesture(
+    () => this.requestUpdate(),
+    (values, expected) => {
+      this.readAfterWarp = this.patch
+      this.change?.(values, expected)
+    },
+  )
 
   // A position update changes three CSS coordinates. Keep the dials,
   // waveform paths and event handlers intact while the transport runs.
@@ -87,6 +95,7 @@ export class OneWavePanel extends LitElement {
   }
 
   override disconnectedCallback() {
+    this.warp.cancel()
     this.rotary.end()
     super.disconnectedCallback()
   }
@@ -96,11 +105,14 @@ export class OneWavePanel extends LitElement {
     if (!input) return nothing
     let patch: Patch
     try {
-      patch = normalizeWave(input)
+      if (input !== this.readAfterWarp) delete this.readAfterWarp
+      patch = normalizeWave(this.readAfterWarp && this.readPatch ? this.readPatch() : input)
     } catch (error) {
+      this.warp.cancel()
       if (!(error instanceof RangeError)) throw error
       return html`<p class="error" role="alert">Unsupported One Wave patch</p>`
     }
+    this.warp.preview(patch)
     const tone = patch.tone!
     const edit = (values: Patch) => {
       if (this.isConnected && this.patch === input) this.change?.(values)
@@ -135,6 +147,7 @@ export class OneWavePanel extends LitElement {
           this.rotary,
           this.tempo,
           current,
+          this.warp,
         )}
       </div>
     </section>`

@@ -146,6 +146,86 @@ test('every chop opens and closes at zero, including the held samples of a crush
   assert.ok(long[5500] < short[5500] * 0.6)
 })
 
+test('a marker edit and Play tail ease into the remaining chop without moving the cut', () => {
+  const { PadVoice, padSettings } = padVoice
+  const sound = { rate: 48000, left: new Float32Array(19200).fill(0.8) }
+  function check(edit, frames, change, end) {
+    const patch = { ...padSettings({}, 0), chop: 2, release: 75, warp: 1, snap: 0, ...edit }
+    const voice = new PadVoice(48000, { sound, patch, note: 36, velocity: 127, turn: 0, tempo: 120, root: 440 })
+    const before = new Float32Array(frames)
+    voice.render(before, new Float32Array(frames))
+    if (change) voice.warp({ ...patch, ...change }, 120)
+    else voice.up()
+    const tail = new Float32Array(4800)
+    voice.render(tail, new Float32Array(tail.length))
+    assert.ok(before.at(-1) > 0.1)
+    assert.ok(tail.every((v, i) => Math.abs(v - (i ? tail[i - 1] : before.at(-1))) < 0.02))
+    if (end) {
+      assert.ok(tail[end - 2] > 0)
+      assert.equal(tail[end - 1], 0)
+    }
+    assert.equal(tail.at(-1), 0)
+    assert.equal(voice.active, false)
+  }
+  check({}, 5760, { warpTarget: 90 }, 768)
+  check({ warpTarget: 90 }, 8832, { warpTarget: 50 }, 3840)
+  for (const warp of [0, 1, 2, 3, 4])
+    check({ play: 2, playTail: 1, loopStart: 80, loopEnd: 98, warp, warpBeats: 0.375 }, 24000)
+})
+
+test('a marker edit during Play tail keeps the outgoing loop audible until the fade completes', () => {
+  const { PadVoice, padSettings } = padVoice
+  const sound = { rate: 48000, left: Float32Array.from({ length: 19200 }, (_, i) => 0.8 * Math.sin(i * 2 * Math.PI * 220 / 48000)) }
+  for (const warpStyle of [0, 1, 2, 3, 4, 5]) for (const [gap, grainMs, upFirst] of [
+    [0, 30, true], [64, 30, true], [128, 30, true], [0, 32, true], [64, 32, false], [128, 32, true],
+  ]) {
+    const patch = { ...padSettings({}, 0), chop: 2, release: 40, play: 2, playTail: 1, loopStart: 20, loopEnd: 80,
+      warp: 1, warpStyle, warpAnchor: 25, warpTarget: 75, grainMs: 30, snap: 0 }
+    const voice = new PadVoice(48000, { sound, patch, note: 36, velocity: 127, turn: 0, tempo: 120, root: 440 })
+    const block = n => {
+      const l = new Float32Array(n)
+      voice.render(l, new Float32Array(n))
+      return l
+    }
+    let last = block(14207).at(-1)
+    const move = () => voice.warp({ ...patch, warpTarget: 55, grainMs }, 120)
+    if (upFirst) voice.up()
+    else move()
+    if (gap) last = block(gap).at(-1)
+    if (upFirst) move()
+    else voice.up()
+    for (const sample of block(360)) {
+      assert.ok(Math.abs(sample - last) < 0.1, `style ${warpStyle} at ${gap}`)
+      last = sample
+    }
+  }
+})
+
+test('switching between the Warp and direct readers crossfades both ways', () => {
+  const { PadVoice, padSettings } = padVoice
+  const sound = { rate: 48000, left: Float32Array.from({ length: 19200 }, (_, i) => 0.8 * Math.sin(i * 2 * Math.PI * 220 / 48000)) }
+  for (const [from, to] of [[1, 0], [1, 3], [0, 1], [0, 4], [2, 0], [4, 3]]) {
+    for (const warpStyle of [0, 1, 2, 3, 4, 5]) {
+      const patch = { ...padSettings({}, 0), chop: 2, release: 10, warp: from, warpStyle, snap: 0,
+        warpAnchor: 25, warpTarget: 75, warpBeats: 0.5, grainMs: 30 }
+      const voice = new PadVoice(48000, { sound, patch, note: 36, velocity: 127, turn: 0, tempo: 120, root: 440 })
+      const before = new Float32Array(3246)
+      voice.render(before, new Float32Array(before.length))
+      voice.warp({ ...patch, warp: to }, 120)
+      let last = before.at(-1)
+      for (const size of [33, 64, 128, 67]) {
+        const block = new Float32Array(size)
+        voice.render(block, new Float32Array(size))
+        for (const v of block) {
+          assert.ok(Math.abs(v - last) < 0.1, `style ${warpStyle}, ${from} → ${to}, jump ${v - last}`)
+          last = v
+        }
+      }
+      assert.equal(voice.active, true)
+    }
+  }
+})
+
 test('interleaved Warp searches keep the pitch of forward and reversed chops independent', () => {
   const { PadVoice, padSettings } = padVoice
   const sound = {
@@ -220,11 +300,12 @@ test('One Wave reads the native rate, preserves timing and keeps a single sample
     voice.render(left, new Float32Array(length))
     return left
   }
-  const crush = { bits: 6, holdFrames: 11, crush: 100 }
+  const crush = { bits: 6, holdFrames: 11, crush: 100, attack: 1, sustain: 100 }
   const split = make(crush)
   const whole = read(make(crush), 1024)
   assert.deepEqual([...read(split, 128), ...read(split, 896)], [...whole])
-  assert.ok(whole.every((v, i) => i % 11 === 0 || v === whole[i - 1]))
+  // During sustain only the shared hold clock can change the value.
+  assert.ok(whole.every((v, i) => i <= 48 || i % 11 === 0 || v === whole[i - 1]))
   const normal = 48000 * sound.left.length / sound.rate
   for (const [warp, transpose, expected] of [
     [0, 12, normal / 2], [0, -12, normal * 2], [1, 12, normal], [2, 12, 24000], [3, 12, 12000],
@@ -271,12 +352,30 @@ test('free pad LFOs follow song time across silence and retriggered LFOs follow 
   }
 })
 
+test('whole pads keep the amp moving through Lo-fi Hold on attack, release and natural end', () => {
+  const { PadVoice, padSettings } = padVoice
+  const sound = { rate: 48000, left: new Float32Array(4800).fill(0.8) }
+  for (const play of [0, 1]) {
+    const patch = { ...padSettings({}, 0), play, attack: 1, release: 1, crush: 100, holdFrames: 48 }
+    const voice = new PadVoice(48000, { sound, patch, note: 36, velocity: 127, turn: 0, tempo: 120, root: 440 })
+    const l = new Float32Array(5000), r = new Float32Array(5000)
+    voice.render(l.subarray(0, 960), r.subarray(0, 960))
+    if (play) voice.up()
+    voice.render(l.subarray(960), r.subarray(960))
+    assert.ok(l[480] > 0.75)
+    assert.equal(l[0], 0)
+    assert.ok(l.every((x, i) => !i || Math.abs(x - l[i - 1]) < 0.02))
+    assert.equal(l[play ? 1008 : 4800], 0)
+  }
+})
+
 test('a silent event during the last lo-fi hold cannot shorten a hit', () => {
   const note = hit(36, 0, 0.25, 127)
   const patch = { 'p0.play': 1, 'p0.release': 1, 'p0.crush': 100, 'p0.holdFrames': 48, 'p1.sensitivity': 80 }
   const reference = play([note], patch, [], 48000)
-  assert.ok(sounds(reference.subarray(1550, 1584)))
-  for (const frame of [1549, 1550, 1567, 1583]) {
+  assert.ok(sounds(reference.subarray(1536, 1547)))
+  assert.ok(!sounds(reference.subarray(1548, 1584)))
+  for (const frame of [1537, 1546, 1549, 1550, 1567, 1583]) {
     const at = frame / 6000
     assert.deepEqual(play([note], patch, [{ at, cc: 1, value: 0 }], 48000), reference)
     assert.deepEqual(play([note, hit(37, at, 1, 20)], patch, [], 48000), reference)

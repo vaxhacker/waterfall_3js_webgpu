@@ -231,7 +231,7 @@ test('the live preview renders a tap during startup and cancels a pending output
       const channels = Array.from({ length: count }, () => new Float32Array(length))
       return { duration: length / rate, getChannelData: n => channels[n] }
     }
-    createBufferSource() { return { connect() {}, disconnect() {}, start() { started.push(this) } } }
+    createBufferSource() { return { connect() {}, disconnect() {}, start(at) { this.at = at; started.push(this) } } }
   }
   const { project, devices, keys, poll } = playable(t)
   t.after(() => {
@@ -248,9 +248,19 @@ test('the live preview renders a tap during startup and cancels a pending output
   assert.equal(started.length, 0)
   outputs[0].ready.resolve()
   await new Promise(resolve => setImmediate(resolve))
-  assert.equal(started.length, 2)
+  // A delayed notification should leave enough audio to bridge one busy display frame.
+  const last = started.at(-1)
+  const end = last.at + last.buffer.duration
+  assert.ok(end <= 0.0321)
   for (const channel of [0, 1]) assert.ok(started[0].buffer.getChannelData(channel).some(x => x !== 0))
-  for (let i = 0; i < 150 && started.length; i++) started.shift().onended()
+  const initial = started.splice(0)
+  const first = initial.shift()
+  outputs[0].currentTime = first.at + first.buffer.duration + 0.020
+  first.onended()
+  assert.equal(started[0].at, end)
+  assert.equal(started.length, 3, 'three blocks have played even if only one end arrived')
+  for (const block of initial) block.onended()
+  for (let i = 0; i < 300 && started.length; i++) started.shift().onended()
   assert.equal(outputs[0].state, 'closed')
   poll([0, 0, 1], [1, 0, 1])
   assert.equal(keys.held.size, 2)
@@ -264,6 +274,27 @@ test('the live preview renders a tap during startup and cancels a pending output
   assert.equal(started.length, 0)
   assert.equal(outputs[1].state, 'closed')
   assert.equal(outputs[2].state, 'closed')
+  const release = keys.press('note:60', 100)
+  const ctx = outputs[3]
+  ctx.baseLatency = 1024 / ctx.sampleRate
+  ctx.ready.resolve()
+  await new Promise(resolve => setImmediate(resolve))
+  const queued = started.at(-1)
+  ctx.currentTime = 2 * ctx.baseLatency
+  assert.ok(queued.at + queued.buffer.duration >= ctx.currentTime)
+  const batch = started.splice(0)
+  batch.shift().onended()
+  assert.equal(started[0].at, queued.at + queued.buffer.duration)
+  assert.equal(started.length, 5)
+  const expired = [...batch.filter(s => s.at + s.buffer.duration > ctx.currentTime), ...started.splice(0)]
+  ctx.currentTime = expired.at(-1).at + 0.05
+  expired.shift().onended()
+  assert.equal(started[0].at, ctx.currentTime)
+  assert.equal(started.length, expired.length + 1)
+  for (const old of expired) old.onended()
+  assert.equal(started.length, expired.length + 1)
+  release()
+  project.clips.events.dispatchEvent(new Event('stop-preview'))
 })
 
 test('retiring old commands keeps notes on the same key, slot and saved preset', t => {

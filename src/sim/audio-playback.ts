@@ -19,7 +19,18 @@ export function playbackLatency(processors?: number, dropouts = false): number {
 /** Hz. The highest rate the mixer runs at. */
 const topRate = 48000
 // Outputs with a buffer size someone picked. Their dropouts don't change Auto.
-const picked = new WeakSet<BaseAudioContext>()
+const picked = new WeakMap<BaseAudioContext, number>()
+
+/** Reserve for one advance of a live output clock, in seconds. The browser
+ * can round a buffer up. Speaker travel time does not affect scheduling. */
+export function playbackBatch(ctx: BaseAudioContext) {
+  if ('startRendering' in ctx) return 0
+  const latency = 'baseLatency' in ctx ? ctx.baseLatency : undefined
+  const batch = typeof latency === 'number' && Number.isFinite(latency) && latency > 0
+    ? latency
+    : (picked.get(ctx) ?? 0) / ctx.sampleRate
+  return Number.isFinite(batch) && batch > 0 ? Math.min(0.2, batch) : 0
+}
 
 /** Open the output of a mixer. A host with audio settings passes what the
  * listener chose. Anything they left on Auto is decided here. */
@@ -39,7 +50,7 @@ function openChosen(choice: AudioChoice, own: AudioContextOptions, auto: () => A
   if (choice.buffer || choice.rate) {
     try {
       ctx = openCapped(choice, own, options => new AudioContext(options))
-      if (choice.buffer) picked.add(ctx)
+      if (choice.buffer) picked.set(ctx, choice.buffer)
     } catch {
       // A saved setting must never be the reason that nothing plays.
       log.info('The browser refused the chosen buffer size or sample rate. Playing with automatic settings')

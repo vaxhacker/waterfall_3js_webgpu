@@ -299,7 +299,11 @@ Choose **Instruments → Drums and percussion → DRUMWELT** on a MIDI track. Pi
 
 Set two pads to the same **Note** to layer them. Set them to the same **Choke** group to cut one off with the other, as the hats do. Drag the waveform edges to trim a hit. **Loop**, **Chop** and **Warp** work on the selected pad. The six Stretch styles use the same reader as One Wave. Save a User preset to keep the kit and all sixteen sets of edits together.
 
-In **Warp**, hold a pad and drag **Source** and **Output** apart to hear the timing change. The waveform and pad preview follow the drag. The running song takes the edit when you let go.
+In **Warp**, drag **Source** and **Output** apart. Hold the selected pad or tap it repeatedly to hear the timing change as you drag. In both DRUMWELT and One Wave the map follows your fingers. The song takes one edit when you lift the last finger.
+
+The dry pad preview leaves 6 dB of headroom for overlapping hits. This leaves the song and WAV export levels unchanged. With **Lo-fi Hold**, the pad’s amp envelope keeps moving between held samples, including on whole pads.
+
+Warp uses the same two searches in both instruments to match pitch and join grains. When the browser supports WebAssembly SIMD, they compare two candidates at a time. Playback can start immediately with the JavaScript reader.
 
 In **Chop**, set **Slices** to two or more. Tab to a boundary and use the arrow keys to move it by 1% of the trimmed sound. Hold Shift for 0.01% steps. Home and End move it as far as its neighbors allow. Changing the slice count replaces manual cuts with evenly spaced ones.
 

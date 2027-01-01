@@ -2,7 +2,7 @@ import { ControllerSpeaker } from '@waterfallmusic/sdk/controller-speaker'
 import type { ControllerPorts } from '@waterfallsim/studio/controls/controllers/ports'
 import type { SenseInput, SenseOptions } from '@waterfallsim/studio/controls/sense-types'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import { openPreview } from '@waterfallmusic/sdk/output'
+import { openPreview, previewBlocks } from '@waterfallmusic/sdk/output'
 import { pitchName } from '@waterfallmusic/sdk/scales'
 import { openOutput } from '@waterfallsim/studio/scene/audio-output'
 import { wf33Kernel, wf33Frame, wf33Rows, wf33Shape } from '@waterfallsim/studio/scene/wf33-kernel'
@@ -30,7 +30,7 @@ type Run = ReturnType<typeof instrument> & {
   ctx: AudioContext
   destination: AudioNode
   own: boolean
-  queued: Set<AudioBufferSourceNode>
+  queued: Map<AudioBufferSourceNode, number>
   next: number
   opening: boolean
   deadline: number
@@ -40,7 +40,7 @@ type Run = ReturnType<typeof instrument> & {
 
 const silent = () => {}
 /** An audition of the desk's WF-33 patch, independent of the song and its
- * routes. Keep a short pair of stereo buffers queued, like the drum pads.
+ * routes. Keep at least four short stereo buffers queued, like the drum pads.
  * Key-up releases only that strike, even when several keys play one pitch. */
 export class Wf33Keys extends EventTarget {
   readonly speakers = new Map<number, ControllerSpeaker>()
@@ -157,7 +157,7 @@ export class Wf33Keys extends EventTarget {
         port,
         destination: speaker?.input ?? ctx.destination,
         own: !speaker,
-        queued: new Set(),
+        queued: new Map(),
         next: ctx.currentTime,
         opening: true,
         deadline: 0,
@@ -238,8 +238,14 @@ export class Wf33Keys extends EventTarget {
   private fill(run: Run) {
     if (run.opening) return
     const { ctx, synth, port } = run
-    while (run.queued.size < 2 && !synth.idle) {
-      const buffer = ctx.createBuffer(2, 32 * Math.ceil(ctx.sampleRate / 2000), ctx.sampleRate)
+    // Refill after 8 ms, with about 24 ms still queued. Split the original
+    // 32 ms window at kernel boundaries, including at 44.1 kHz.
+    const frames = 32 * Math.round(ctx.sampleRate / 4000)
+    const seconds = frames / ctx.sampleRate
+    const blocks = previewBlocks(ctx, seconds, seconds * 3, run.queued)
+    const ready: AudioBufferSourceNode[] = []
+    while (ready.length < blocks && !synth.idle) {
+      const buffer = ctx.createBuffer(2, frames, ctx.sampleRate)
       const left = buffer.getChannelData(0)
       const right = buffer.getChannelData(1)
       synth.process(left, right)
@@ -257,18 +263,20 @@ export class Wf33Keys extends EventTarget {
       source.connect(run.destination)
       source.onended = () => {
         source.disconnect()
-        if (this.runs.get(port) !== run) return
-        run.queued.delete(source)
+        if (this.runs.get(port) !== run || !run.queued.delete(source)) return
         try {
           this.fill(run)
         } catch {
           this.failed(port)
         }
       }
-      run.next = Math.max(ctx.currentTime, run.next)
+      ready.push(source)
+    }
+    run.next = Math.max(ctx.currentTime, run.next)
+    for (const source of ready) {
       source.start(run.next)
-      run.next += buffer.duration
-      run.queued.add(source)
+      run.next += seconds
+      run.queued.set(source, run.next)
     }
     if (!run.queued.size) this.end(port)
   }
@@ -285,7 +293,7 @@ export class Wf33Keys extends EventTarget {
     this.runs.delete(port)
     if (!this.runs.size) this.project.clips.events.removeEventListener('stop-preview', this.stop)
     window.clearTimeout(run.deadline)
-    for (const source of run.queued) {
+    for (const source of run.queued.keys()) {
       source.onended = null
       source.disconnect()
     }

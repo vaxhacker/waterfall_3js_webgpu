@@ -1,4 +1,10 @@
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
+import { prepareWarpSearch } from '@waterfallmusic/sdk/devices/warp-simd'
+
+let search: Awaited<ReturnType<typeof prepareWarpSearch>>
+void prepareWarpSearch().then(ready => {
+  search = ready
+})
 
 // All positions below are measured from the first playable frame. Both
 // channels take the same path through the recording, including during a splice.
@@ -238,9 +244,7 @@ export class WarpReader {
     // On Play tail, begin at the folded playhead. Let the old loop finish
     // its splice and phase out its still-running grains in loop coordinates.
     if (previous?.looping && !this.looping) {
-      previous.previous = undefined
-      this.previous = previous
-      this.fade = this.fadeLength
+      this.fadeFrom(previous)
       return
     }
     if (previous && this.looping === previous.looping && this.ping === previous.ping) {
@@ -259,13 +263,15 @@ export class WarpReader {
       // Crossfade engine changes and fresh window schedules at the same
       // source position. Never retain an unbounded chain on a slider drag.
       if (this.windows || previous.windows) {
-        previous.previous = undefined
-        this.previous = previous
-        this.fade = this.fadeLength
+        this.fadeFrom(previous)
         return
       }
       this.a = previous.a
       this.b = previous.b
+      // If a marker moves in the same block as key-up, the previous
+      // loop is still audible. Finish that fade on the retimed head.
+      this.previous = previous.previous
+      this.fade = previous.fade
       this.age = previous.age
       this.hop = previous.hop
       this.period = previous.period
@@ -274,6 +280,16 @@ export class WarpReader {
       this.floor = this.guard ? previous.floor : 0
       if (this.hop > 0) this.detect(this.hop * v.speed)
     }
+  }
+
+  private fadeFrom(previous: WarpReader) {
+    // A new grain schedule and Play tail can arrive in either order.
+    // Skip an unheard intermediate head, otherwise let the in-progress
+    // fade finish. Bound a rapid series of edits to three readers.
+    if (previous.previous && previous.fade === previous.fadeLength) previous = previous.previous
+    if (previous.previous) previous.previous.previous = undefined
+    this.previous = previous
+    this.fade = this.fadeLength
   }
 
   // A single interior marker gives two linear segments with a common endpoint.
@@ -407,12 +423,14 @@ export class WarpReader {
       const n = start + Math.floor((i + ((i * 13) % 19) / 19) * step)
       probeFrames[i] = this.origin + n * this.direction
     }
+    const distances = search?.pitch(this.l, this.r, this.origin, this.direction, start, width, probeFrames)
+    const paired = maxLag - (maxLag % 8)
     let prior = 0,
-      mid = this.lagDistance(4)
+      mid = distances ? distances(4) : this.lagDistance(4)
     let lag = 0,
       best = 0.18
     for (let i = 8; i <= maxLag; i += 4) {
-      const next = this.lagDistance(i)
+      const next = distances && i <= paired ? distances(i) : this.lagDistance(i)
       if (mid < prior && mid <= next && mid < best) {
         best = mid
         lag = i - 4
@@ -462,8 +480,11 @@ export class WarpReader {
     if (score < 0.002) return best
     const probes = this.quality === 2 ? 128 : 48
     const stride = Math.max(1, Math.floor((hi - lo) / probes))
-    for (let pos = lo; pos <= hi; pos += stride) {
-      const value = this.difference(a, pos, step) + 0.003 * ((pos - exact) / radius) ** 2
+    const pairs = Math.floor((Math.floor((hi - lo) / stride) + 1) / 2)
+    const scores = search?.splice(this.l, this.r, this.origin, this.direction, a, step, lo, stride, pairs)
+    for (let pos = lo, index = 0; pos <= hi; pos += stride, index++) {
+      const difference = scores && index < pairs * 2 ? scores[index]! : this.difference(a, pos, step)
+      const value = difference + 0.003 * ((pos - exact) / radius) ** 2
       if (value < score) {
         score = value
         best = pos
@@ -669,20 +690,24 @@ export class WarpReader {
     return this.frames - this.time
   }
 
+  private mixHeads(speed: number) {
+    this.tick(speed)
+    if (this.previous) {
+      this.previous.mixHeads(speed)
+      const mix = this.fade / this.fadeLength
+      this.left += (this.previous.left - this.left) * mix
+      this.right += (this.previous.right - this.right) * mix
+      if (!--this.fade) this.previous = undefined
+    }
+  }
+
   // A voice with a filter applies the trim fade after the filter instead.
   process(v: Cursor, deferEdge = false) {
     if (this.looping && v.mode !== 'loop') {
       this.looping = false
       this.seek(v)
     }
-    this.tick(v.speed)
-    if (this.previous) {
-      this.previous.tick(v.speed)
-      const mix = this.fade / this.fadeLength
-      this.left += (this.previous.left - this.left) * mix
-      this.right += (this.previous.right - this.right) * mix
-      if (!--this.fade) this.previous = undefined
-    }
+    this.mixHeads(v.speed)
     if (!deferEdge) {
       this.left *= this.edge
       this.right *= this.edge

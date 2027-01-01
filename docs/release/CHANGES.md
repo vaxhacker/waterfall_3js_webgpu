@@ -18,7 +18,9 @@
 - In WaterfallMusic, try eleven new Waterfall Avenue presets. Turn up Bend to fold the peaks, sweep a resonant filter with Acid or switch on Turbo for a rougher attack. Two meters show the input and output levels.
 - New Avenue strips open with Input, Tone and Filter on. Older songs keep their settings and the new controls start at zero.
 - In Ion Bath, filter sweeps sound smoother at high resonance with the compressor on. Editing a playing instrument no longer lets a brief spike through before the new sound fades in.
-- In Drumwelt, hold a pad and drag the Source and Output markers in Warp. The pad follows your movements without restarting. The song takes the edit when you let go.
+- In Drumwelt, hold or tap a pad while you drag the Source and Output markers apart in Warp. You can hear each move. Both Drumwelt and One Wave save the edit when you lift the last finger.
+- Drumwelt and One Wave use WebAssembly where available to find matching sounds for smoother joins in Warp. The same controls work in other browsers.
+- Drumwelt leaves 6 dB more room for overlapping pad previews and keeps playing through longer gaps between audio callbacks. Lo-fi Hold lets the volume fade smoothly on whole pads as well as slices.
 - In Chop, set Slices to two or more to see Slice amp. Adjust Attack and Release to soften the edges of every slice on that pad. Chops in saved songs also fade at the cut, even with Lo-fi Hold on.
 - In MISTBANK, turn up Buildup to let the room fill gradually while the first reflection stays in place. Try Piano alcove on a short note or Snare gallery on a drum hit.
 - On Return A, choose Multitap and open Edit taps. Set Tap pan to Balance to pan wide sounds without folding the two sides together. Older songs keep Fold. Try Split current or Glass steps.

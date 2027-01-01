@@ -361,6 +361,7 @@ export class PadPlayer {
     private rate: number,
     private root: number,
     private turns = new Uint32Array(16),
+    private gain = 1,
   ) {
     this.fadeFrames = Math.max(1, Math.round(rate * 0.002))
   }
@@ -481,7 +482,7 @@ export class PadPlayer {
         v.started = true
         // Cut after the filter and lo-fi stage so the last held sample fades too.
         for (let j = 0; j < count; j++) {
-          const gain = v.fade === Infinity ? 1 : (v.fade - j) / this.fadeFrames
+          const gain = this.gain * (v.fade === Infinity ? 1 : (v.fade - j) / this.fadeFrames)
           const l = a[j]! * gain,
             r = b[j]! * gain
           left[i + j] = left[i + j]! + l

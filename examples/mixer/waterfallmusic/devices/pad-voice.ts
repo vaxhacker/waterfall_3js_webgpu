@@ -227,11 +227,14 @@ function padPlayback(voice: Patch, tempo: number) {
   }
 }
 const warpDials = waveDials.filter(d => d.key === 'grainMs' || d.key.startsWith('warp'))
+export function sameWarp(a: Patch, b: Patch) {
+  return warpDials.every(d => a[d.key] === b[d.key])
+}
 
 export class PadVoice {
   private readonly reader: Reader
   readonly slice: number
-  private sliceAmp?: Float32Array
+  private amp?: Float32Array
   private remaining = 0
   private heldLeft = 0
   private heldRight = 0
@@ -241,7 +244,8 @@ export class PadVoice {
   ) {
     const a = strike(args.patch, args.velocity, args.turn)
     this.slice = a.slice
-    if ((args.patch.chop ?? 1) > 1) this.sliceAmp = new Float32Array(512)
+    // Hold should freeze the recording, never the attack or release.
+    if ((args.patch.chop ?? 1) > 1 || args.patch.crush) this.amp = new Float32Array(512)
     const r = new Reader(rate, args.root, args.sound.rate)
     this.reader = r
     r.receive({
@@ -264,10 +268,7 @@ export class PadVoice {
     })
   }
   get active() {
-    if (this.sliceAmp) return this.reader.voices.length > 0
-    // A held value can outlast the reader by a few frames. Finish that hold
-    // even if an unrelated event splits the block right after the release.
-    return this.reader.voices.length > 0 || (this.remaining > 0 && !!(this.heldLeft || this.heldRight))
+    return this.reader.voices.length > 0
   }
   get released() {
     return this.reader.voices[0]?.rest !== Infinity
@@ -285,15 +286,15 @@ export class PadVoice {
   // The shared reader can retime an active voice without a new note-on.
   warp(settings: Patch, tempo: number) {
     const s = this.reader.s
-    if (s.tempo === tempo && warpDials.every(d => s.patch[d.key] === settings[d.key])) return
+    if (s.tempo === tempo && sameWarp(s.patch, settings)) return
     const patch = { ...s.patch }
     for (const { key, value } of warpDials) patch[key] = settings[key] ?? value
     this.reader.receive({ type: 'set', s: { ...s, patch: normalizeWave(patch), tempo } })
   }
   render(l: Float32Array, r: Float32Array) {
-    if (this.sliceAmp && this.sliceAmp.length < l.length) this.sliceAmp = new Float32Array(l.length)
-    const amp = this.sliceAmp
-    this.reader.renderBlock(l, r, false, amp)
+    if (this.amp && this.amp.length < l.length) this.amp = new Float32Array(l.length)
+    const amp = this.amp
+    this.reader.renderBlock(l, r, false, amp, (this.args.patch.chop ?? 1) > 1)
     const s = this.reader.s
     const pan = panGains(s.pan / 100),
       gain = s.level / 100

@@ -88,7 +88,7 @@ function touchControl(window, control, pointerId = 1) {
   control.hasPointerCapture = id => capture === id
   return (type, x, target = control) => {
     if (type === 'pointerdown') capture = pointerId
-    const event = new window.MouseEvent(type, { bubbles: true, clientX: x, cancelable: true })
+    const event = new window.MouseEvent(type, { bubbles: true, composed: true, clientX: x, cancelable: true })
     Object.assign(event, { pointerType: 'touch', pointerId, isPrimary: true })
     target.dispatchEvent(event)
     if (type === 'pointerup') capture = undefined
@@ -182,6 +182,74 @@ test('Warp, sample loop, envelopes and modulation edit only numeric voice parame
     assert.ok(api.oneWave.dials.some(dial => dial.key === key), key)
     assert.ok(Number.isFinite(value), key)
   }
+  view.dispose()
+})
+
+test('One Wave previews two Warp drags, then saves once unless a recall wins', async t => {
+  const { api, mount, window } = fixture(t)
+  const view = await mount('main', { ...api.oneWave.presets[1].patch, mode: 0, warp: 2 }, 120)
+  const { panel, find, set, edits } = view
+  const source = touchControl(window, find('[aria-label="Source marker"]'), 3)
+  const output = touchControl(window, find('[aria-label="Output marker"]'), 4)
+  const path = () => find('.wt-trace path:last-of-type').getAttribute('d')
+  const first = path()
+  source('pointerdown', 50)
+  output('pointerdown', 50)
+  for (const value of [40, 25, 10]) {
+    await set('Source marker', value)
+    await set('Output marker', 100 - value)
+  }
+  assert.notEqual(path(), first)
+  assert.deepEqual(edits, [])
+  source('pointerup', 10)
+  assert.deepEqual(edits, [])
+  output('pointerup', 90)
+  await panel.updateComplete
+  assert.deepEqual(edits, [{ warpAnchor: 10, warpTarget: 90 }])
+  source('pointerdown', 10)
+  await set('Source marker', 20)
+  panel.patch = { ...panel.patch, warpAnchor: 60 }
+  await panel.updateComplete
+  await set('Source marker', 35)
+  source('pointerup', 35)
+  await panel.updateComplete
+  assert.equal(edits.length, 1)
+  assert.equal(find('[aria-label="Source marker"]').valueAsNumber, 60)
+  await set('Source marker', 61)
+  assert.equal(panel.patch.warpAnchor, 61)
+  view.dispose()
+})
+
+test('a second Warp gesture sees the accepted edit and reset beats a held marker', async t => {
+  const { api, mount, window } = fixture(t)
+  const view = await mount('main', { ...api.oneWave.presets[1].patch, mode: 0, warp: 2, warpAnchor: 50, warpTarget: 50 }, 120)
+  const { panel, find, set, click } = view
+  let latest = panel.patch
+  const originals = []
+  panel.readPatch = () => latest
+  panel.change = (edit, expected) => {
+    if (expected) originals.push(expected.warpAnchor)
+    latest = { ...latest, ...edit }
+  }
+  const source = touchControl(window, find('[aria-label="Source marker"]'), 3)
+  for (const value of [13, 32]) {
+    source('pointerdown', 50)
+    await set('Source marker', value)
+    source('pointerup', value)
+    await panel.updateComplete
+    assert.equal(find('[aria-label="Source marker"]').valueAsNumber, value)
+  }
+  assert.deepEqual(originals, [50, 13])
+  panel.patch = latest = { ...latest, warpAnchor: 50 }
+  await panel.updateComplete
+  source('pointerdown', 50)
+  await set('Source marker', 10)
+  await click('[aria-label="Reset markers"]')
+  await set('Source marker', 22)
+  source('pointerup', 22)
+  await panel.updateComplete
+  assert.equal(latest.warpAnchor, 50)
+  assert.equal(find('[aria-label="Source marker"]').valueAsNumber, 50)
   view.dispose()
 })
 

@@ -1,6 +1,6 @@
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
-import { timeControls, timeStyles } from '@waterfallmusic/sdk/devices/one-time'
+import { timeControls, timeStyles, type WarpGesture } from '@waterfallmusic/sdk/devices/one-time'
 import { envelopes, envelopeStyles } from '@waterfallmusic/sdk/devices/one-envelopes'
 import { modulationPanel, modulationStyles } from '@waterfallmusic/sdk/devices/one-matrix'
 import { css, html, nothing, type TemplateResult } from 'lit'
@@ -117,6 +117,7 @@ export function waveControls(
   rotary = new RotaryDrag(),
   tempo?: number,
   current = () => patch,
+  warp?: WarpGesture,
 ): TemplateResult {
   const display = (key: 'zoom' | 'height' | 'channel', title: string, options: string[]) =>
     choiceMenu(
@@ -251,7 +252,18 @@ export function waveControls(
         ${toggle('retrigger', 'Retrigger', 'Replace a previous strike of the same note')}
       </div>
     </div>
-    ${hold ? nothing : timeControls(timing, audio?.[0]?.length ?? 0, onChange, audio ? waveform(audio, 0).values : undefined, tempo)}
+    ${
+      hold
+        ? nothing
+        : timeControls(
+            timing,
+            audio?.[0]?.length ?? 0,
+            onChange,
+            audio ? waveform(audio, 0).values : undefined,
+            tempo,
+            warp?.bind(patch),
+          )
+    }
     ${
       loop
         ? html`<div class="ow-switches ow-repeat">
