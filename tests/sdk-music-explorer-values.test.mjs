@@ -29,7 +29,7 @@ function mounted(t) {
       [],
     )
   }
-  return { p, s, desk, add, mount, window, settle }
+  return { api, p, s, desk, add, mount, window, settle }
 }
 
 test('Explorer stores the authored WF-33 sound separately from a held program and restores one setting', async t => {
@@ -192,6 +192,33 @@ test('RIFFLE edits only the addressed decoded cells and guards pattern changes',
     unit.field('slot').restore(1)
     assert.equal(unit.field('pitch-step-1').value, 5)
     assert.equal(unit.field('pitch-step-2').value, -3)
+  }
+  await settle()
+})
+
+test('Every control in a device has a name of its own', async t => {
+  const { api, p, add, settle } = mounted(t)
+  const n = p.addMidiTrack()
+  const devices = ['generator:hexaflow', 'generator:sunbreak', 'chain:abyssal', 'chain:frostmill', 'constellation:mangrove']
+    .map(key => [key, add(n, key)])
+  devices.push(...['strip:EQ', 'strip:Avenue', 'strip:EQ+'].map(key => [key, add('Master', key)]))
+  const names = (key, device) => {
+    const labels = device.fields().map(c => c.label)
+    assert.equal(labels.filter((label, i) => labels.indexOf(label) !== i).join(), '', key)
+    return labels
+  }
+  for (const [key, device] of devices) names(key, device)
+  const find = key => devices.find(row => row[0] === key)[1]
+  const eq = names('strip:EQ', find('strip:EQ'))
+  assert.ok(eq.includes('Bass gain') && eq.includes('Side · Bass gain'))
+  assert.equal(find('generator:hexaflow').field('rate0').label, 'Division · 1')
+  const vintage = find('strip:EQ+')
+  const models = api.catalog().flatMap(({ key }) => (key.startsWith('strip:EQ+:') ? [key.slice(10)] : []))
+  assert.ok(models.length > 5)
+  for (const model of models) {
+    vintage.field('model').restore(model)
+    assert.equal(vintage.field('model').value, model)
+    names('EQ+ ' + model, vintage)
   }
   await settle()
 })
