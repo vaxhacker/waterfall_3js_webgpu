@@ -71,6 +71,7 @@ export async function openingPlayer(
   bytes: ArrayBuffer,
   signal: AbortSignal,
   release: () => void,
+  stop: () => void,
 ): Promise<void> {
   signal.throwIfAborted()
   const [bank, count, water, version] = new Uint32Array(bytes, 0, 4)
@@ -135,11 +136,9 @@ export async function openingPlayer(
       if (signal.aborted) return
       void draw(now).catch(error => {
         if (signal.aborted) return
-        // The first frame has resolved the caller's promise. A later failure
-        // must retire the visible preview and unblock the editor here.
-        canvas.remove()
-        if (frames < 4) release()
-        close()
+        // The first frame already resolved the caller's promise. Retire
+        // the canvas, release the editor and abort the draw loop together.
+        stop()
         console.warn('The opening preview stopped drawing.', error)
       })
     }
@@ -198,6 +197,9 @@ export async function openingPlayer(
       signal.throwIfAborted()
       canvas.dataset.time = String(u[19])
       canvas.dataset.frame = String(++frames)
+      // A single completed still can be the last thing the GPU manages
+      // before a long compile. Keep the poster until water actually moves.
+      if (frames === 2) canvas.hidden = false
       if (frames === 4) release()
       request = requestAnimationFrame(tick)
     }

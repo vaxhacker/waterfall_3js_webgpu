@@ -33,14 +33,16 @@ export class LaunchStatus extends LitElement {
   }
 
   /** Called only after the GPU has finished the first frame. */
-  async reveal(animate = true) {
+  async reveal(animate = true, quick = false) {
+    // Close admission before the asynchronous bootstrap can add another layer.
+    this.setAttribute('revealing', '')
     this.phase = 'ready'
     this.label = 'Ready'
     let fade: Animation | undefined
     if (animate && !document.hidden && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
       fade = this.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: 360,
-        easing: 'ease-out',
+        duration: quick ? 280 : 380,
+        easing: 'cubic-bezier(.35, 0, .2, 1)',
         fill: 'forwards',
       })
       await fade.finished.catch(() => {})
@@ -48,6 +50,7 @@ export class LaunchStatus extends LitElement {
     this.phase = 'hidden'
     await this.updateComplete
     fade?.cancel()
+    this.removeAttribute('revealing')
   }
 
   protected override updated() {

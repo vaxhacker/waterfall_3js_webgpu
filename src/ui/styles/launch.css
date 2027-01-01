@@ -2,6 +2,14 @@
   --aqua: #75f8df;
   --ui-radius: 9px;
 }
+/* Intro footage belongs to the poster alone. Do not ghost a second
+   waterfall over the moving preview or bring it back during reveal. */
+waterfall-spinner {
+  opacity: var(--intro-opacity, 1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  waterfall-spinner { transition: opacity 180ms ease; }
+}
 .progress,
 [role=alert] {
   width: 100%;

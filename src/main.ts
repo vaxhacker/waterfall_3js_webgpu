@@ -1805,6 +1805,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
   /** Put a state from the history on screen. */
   arrive({ index, settings, loaded, start, shared, edited, given, sameVisit, otherLevel }: Arrival, bank?: SceneSlot, background = false) {
     const { lab, achievements } = this
+    if (!lab.ready && !bank) this.querySelector?.('launch-status')?.setAttribute('retargeted', '')
     const mix = lab.crossfader
     if (bank && (!mix || (bank !== mix.slot('A') && bank !== mix.slot('B')))) return
     const deck = bank ?? mix?.active
@@ -2420,6 +2421,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     this.pictures.start(this.lab.drawPicture, this.lab.canDrawPicture)
     this.canvas = this.renderRoot.querySelector('canvas')!
     const resumed = this.resumeScene()
+    if (resumed) this.querySelector('launch-status')?.setAttribute('retargeted', '')
     // Keep the restore notice behind the opening artwork until the first frame.
     const openingNotice = this.message
     if (openingNotice) clearTimeout(this.timer)
@@ -2493,6 +2495,10 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       this.lab.invalidate()
     })
     const launch = this.querySelector<LaunchStatus>('launch-status')
+    // Keep the detailed matching artwork and footage for a plain visit.
+    // Scene links, restores and cuts need their own terrain instead.
+    this.lab.preferCover = () => !!launch && !location.hash && !location.search &&
+      !launch.hidden && !launch.hasAttribute('retargeted')
     let revealed = 0
     this.lab.onStats = () => {
       if (this.tour && !this.broadcast.active) this.keepScene()
@@ -2501,7 +2507,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
         report('ready', revealed)
         // Phones and tablets keep the opening's memory for the first picture.
         if (handheldScreen()) prepareBehindOpening()
-        const shown = launch?.reveal(!this.lab.pacer.software && !this.lab.quickRendering)
+        const shown = launch?.reveal(!this.lab.pacer.software, this.lab.quickRendering)
         if (openingNotice) void Promise.resolve(shown).then(() => {
           // A newer warning takes precedence. The restore was already logged.
           if (this.isConnected && this.message === openingNotice) this.hint(openingNotice, null)

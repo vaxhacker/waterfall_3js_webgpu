@@ -63,7 +63,8 @@ fn shade(v: Point) -> @location(0) vec4f {
   let day = view.sun.w;
   let sky = mix(vec3f(.11, .19, .25), vec3f(.67, .83, .87), day);
   if (v.surface == 3u) {
-    return vec4f(sky * (.88 - .22 * v.p.y), 1.);
+    let glow = max(0., 1. - length(v.p.xy - vec2f(.44, .78)));
+    return vec4f(sky * (1. - .16 * v.p.y) + vec3f(.42, .31, .16) * day * glow * glow, 1.);
   }
   let p = v.p;
   let toEye = normalize(view.eye.xyz - p);
@@ -82,8 +83,11 @@ fn shade(v: Point) -> @location(0) vec4f {
     if (abs(u) + .09 * (1. - jet) + .035 * f * lines > 1.) {
       discard;
     }
-    let foam = clamp(.28 + lines * .46 + .33 * jet + .16 * f, 0., 1.);
-    rgb = mix(water, vec3f(.93, .98, .99), foam) * (.55 + .45 * day);
+    // Break the straight, uniformly lit curtain into shaded folds.
+    let fold = noise(vec2f(lane * .08 + .7 * f, along * 1.4));
+    let foam = clamp(.04 + lines * .39 + .34 * jet + .34 * fold + .16 * f, 0., 1.);
+    rgb = mix(water, vec3f(.93, .98, .99), foam) * (.48 + .52 * day);
+    rgb *= .73 + .22 * fold + .16 * u;
   } else if (v.surface == 1u) {
     let relative = p.xz - view.impact.xz;
     let radius = length(relative * vec2f(.53, 1.));
@@ -99,7 +103,9 @@ fn shade(v: Point) -> @location(0) vec4f {
     let reflected = sky * (.52 + .3 * surge + .18 * jitter);
     rgb = mix(water * (.6 + .4 * day), reflected, .1 + .7 * fresnel);
     rgb += vec3f(.11, .17, .17) * pow(jitter, 3.) * view.detail.z + mix(.012, .025, view.detail.x) * wave;
-    let foam = (1. - smoothstep(.4, 2.3, radius + .4 * wave + surge)) * view.impact.w;
+    let foam = (1. - smoothstep(.85, 3., radius + .32 * wave + .65 * surge)) * view.impact.w;
+    let trail = 1. - smoothstep(.3, 3.2, abs(relative.x + jitter - .5));
+    rgb += sky * trail * (.06 + .34 * jitter * jitter) * view.impact.w;
     rgb = mix(rgb, vec3f(.78, .92, .93), foam * (.4 + .6 * jitter) * mix(.42, 1., view.detail.x));
   } else {
     let n = v.n / max(.001, length(v.n));
@@ -120,7 +126,13 @@ fn shade(v: Point) -> @location(0) vec4f {
     }
     let rim = pow(1. - min(1., abs(dot(n, toEye))), 3.);
     rgb = base * (.46 + (.38 + .75 * day) * facing) + sky * rim * .10 * view.detail.z;
-    rgb *= mix(.64, 1., smoothstep(.0, 1.4, p.y));
+    rgb *= mix(.56, 1., smoothstep(.0, 1.4, p.y)) * (.48 + .94 * mottling);
   }
-  return vec4f(mix(rgb, sky, haze), 1.);
+  // Distance from the camera ray to the landing. Veil both sides of
+  // the waterline so the sheet meets spray instead of a hard seam.
+  let delta = view.impact.xyz - p;
+  let spray = delta - toEye * clamp(dot(delta, toEye), 0., distance(p, view.eye.xyz));
+  let mist = view.impact.w * (1. - smoothstep(.15, 2.6, length(spray * vec3f(.54, 1.3, 1.))));
+  let air = mix(rgb, sky, haze * .65);
+  return vec4f(mix(air, sky + .21 * day, mist * .58), 1.);
 }
