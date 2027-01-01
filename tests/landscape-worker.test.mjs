@@ -145,6 +145,35 @@ test('a failed or endless download gives the landscape back, and a later one sti
   other.release()
 })
 
+test('a late watchdog lets an already queued bank through once and still retires a hung worker', async t => {
+  const { Worker, workers } = browser(t, async () => landed())
+  const { LandscapeWorker, loadScans, preset } = await page()
+  await loadScans()
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const jobs = []
+  Worker.prototype.postMessage = data => { if (data.id) jobs.push(data.id) }
+  const worker = new LandscapeWorker()
+  const scene = preset(0)
+  const queued = worker.build(scene, false)
+  now += 15_000
+  t.mock.timers.tick(10_000)
+  workers[0].onmessage({ data: { id: jobs[0], heights, branches: [] } })
+  assert.ok(await queued)
+  const stuck = worker.build(scene, false)
+  now += 15_000
+  t.mock.timers.tick(10_000)
+  t.mock.timers.tick(100)
+  assert.equal(await stuck, undefined)
+  const onTime = worker.build(scene, false)
+  now += 10_000
+  t.mock.timers.tick(10_000)
+  assert.equal(await onTime, undefined)
+  assert.equal(workers.length, 2)
+  worker.release()
+})
+
 test('a page that closes while the scans load starts no worker', async (t) => {
   let arrive
   const { workers } = browser(t, () => new Promise((resolve) => { arrive = () => resolve(landed()) }))
