@@ -51,8 +51,15 @@ export function dryStage(effect: RigEffect, patch: Readonly<Record<string, numbe
 /** Both sides carry the same signal, as a mono instrument gives it. */
 export function sameSides(left: Float32Array, right: Float32Array) {
   if (left.length !== right.length) return false
+  if (left.buffer === right.buffer && left.byteOffset === right.byteOffset) return true
   // A plain loop, as this reads whole songs. With `every` it takes seven times as long.
-  for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) return false
+  for (let i = 0; i < left.length; i++) {
+    const a = left[i]!,
+      b = right[i]!
+    // Match the input repair in up(). A damaged mono sample must not
+    // accidentally ask the host to construct a stereo SIMD circuit.
+    if (a !== b && (Number.isFinite(a) ? a : 0) !== (Number.isFinite(b) ? b : 0)) return false
+  }
   return true
 }
 

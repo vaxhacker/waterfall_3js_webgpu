@@ -57,7 +57,10 @@ A compile error stays cached in that worker. After correcting the cause and rece
 
 For direct SDK use, `tubeStage(left, right?)(a, b, length)` processes a prefix
 of each active buffer in place. Supply a nonnegative integer sample count
-that fits both active channels. The unused buffer can be empty for mono.
+that fits both active channels. The active stereo prefixes must be disjoint.
+Views into the same buffer are fine when those prefixes do not overlap.
+The unused buffer can be empty for mono. Discard an in-place processor
+render if it fails. Earlier blocks may already have been written.
 A bad count throws `RangeError` before writing output or moving either
 circuit forward. A damaged sample (non-finite when converted to Float32)
 acts like a zero input for one sample, so an existing tail can continue.
