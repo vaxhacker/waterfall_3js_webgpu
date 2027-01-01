@@ -781,7 +781,15 @@ function recoverRecordings(scene: object, sounds?: HeldSounds) {
  * Neither a script calling save() nor an inspector needs any file permission. */
 export class MusicDocuments extends EventTarget {
   /** Browser recovery is separate from the portable song and its edit history. */
-  saveWarning = ''
+  private recovery: '' | 'This tab only' | 'Score only' | 'Unsaved' = ''
+  get saveState() {
+    return this.recovery
+  }
+  set saveState(value: MusicDocuments['recovery']) {
+    if (this.recovery === value) return
+    this.recovery = value
+    this.dispatchEvent(new Event('save-state'))
+  }
   /** The other song of Swap back, and the object that its recordings are kept under. */
   private previous: { text: string; scene: object } | undefined
 
@@ -1075,7 +1083,8 @@ export class SongFiles extends LitElement {
   private listen() {
     this.scope?.abort()
     this.scope = new AbortController()
-    this.documents.addEventListener('change', () => this.requestUpdate(), { signal: this.scope.signal })
+    for (const event of ['change', 'save-state'])
+      this.documents.addEventListener(event, () => this.requestUpdate(), { signal: this.scope.signal })
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -1152,11 +1161,11 @@ export class SongFiles extends LitElement {
       <input type="file" hidden accept=".json,application/json" ${ref(this.picker)} @change=${this.open}>
       <div class="actions">
         ${keyButton(html, { label: 'New' }, html`${icon('plus', 16)}New`, this.clear)}
-        ${keyButton(html, { label: 'Save', hint: 'Save the song without device recordings' }, html`${icon('share', 16)}Save`, this.save)}
+        ${keyButton(html, { label: 'Save score' }, html`${icon('share', 16)}Save score`, this.save)}
         ${keyButton(html, { label: 'Open' }, html`${icon('folder', 16)}Open`, () => this.picker.value?.click())}
         ${keyButton(html, { label: 'Swap back', disabled: !this.documents.canRevert }, html`${icon('swap', 16)}Swap back`, this.swap)}
       </div>
-      ${this.documents.sounds?.size ? html`<span>Device recordings stay in this browser. Save omits them.</span>` : null}
+      ${this.documents.saveState ? html`<span role="status">Browser copy · ${this.documents.saveState}</span>` : null}
       ${this.problem ? html`<p role="alert">${this.problem}</p>` : null}
     `
   }

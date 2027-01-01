@@ -107,7 +107,7 @@ export class SongKeeper {
   private found: Found[] = []
   private started = false
   private temporary: Kept | undefined
-  private draftWarning = ''
+  private draftState: MusicDocuments['saveState'] = ''
   private retried = false
   /** A visibility save already records the visit if no edit follows it. */
   private savedWhileHidden = false
@@ -439,27 +439,14 @@ export class SongKeeper {
     this.remember(id)
     const tab = put('sessionStorage', pending)
     const saved = shared && put('localStorage', pending + '.' + id)
-    this.draftWarning = saved
-      ? ''
-      : tab
-        ? 'Only this tab has the latest song. Keep it open.'
-        : this.temporary === kept
-          ? 'Some recordings could not be saved. Keep this tab open.'
-          : 'Changes could not be saved. Keep this tab open.'
+    this.draftState = saved ? '' : tab ? 'This tab only' : this.temporary === kept ? 'Score only' : 'Unsaved'
     this.cost += performance.now() - began
-  }
-
-  private warn(message: string) {
-    const documents = this.desk?.documents
-    if (!documents || documents.saveWarning === message) return
-    documents.saveWarning = message
-    documents.dispatchEvent(new Event('save-warning'))
   }
 
   private failed(snapshot?: Kept) {
     if (snapshot) this.carry(snapshot)
     if (this.desk?.closed) return
-    this.warn(snapshot ? this.draftWarning : 'Changes could not be saved. Keep this tab open.')
+    if (this.desk) this.desk.documents.saveState = snapshot ? this.draftState : 'Unsaved'
     // One automatic retry per edit. A persistent quota error must not keep
     // cloning the same recording in an idle tab.
     if (!this.retried && !this.page.document.hidden) {
@@ -506,7 +493,7 @@ export class SongKeeper {
       this.cost = performance.now() - began
       if (!this.saved && !this.writing && !this.proven && !other && !held && song === emptySong()) {
         this.dirty = false
-        this.warn('')
+        documents.saveState = ''
         this.retire()
         return
       }
@@ -540,7 +527,7 @@ export class SongKeeper {
       const stored = same && !this.lost
       // Undo can return to the committed song after a failed write.
       if (stored && !this.writing) {
-        this.warn('')
+        documents.saveState = ''
         if (this.temporary) this.retire()
       }
       if (stored && (!leaving || this.writing)) {
@@ -572,7 +559,7 @@ export class SongKeeper {
         if (this.writing !== kept) return
         this.writing = undefined
         this.lost = false
-        if (!this.dirty && !desk.closed) this.warn('')
+        if (!this.dirty && !desk.closed) documents.saveState = ''
         if (this.temporary && this.temporary.used <= kept.used) {
           // Keep the tab copy for a slow reload until the new desk verifies it.
           this.retire(desk.closed)

@@ -546,16 +546,18 @@ async function desk(t) {
   }
 }
 
-test('a failed save remains visible until recovery without changing the transport error', async t => {
-  const { bar, root, settle, transport } = await desk(t)
-  const before = transport.error
-  bar.saveWarning = 'Some recordings could not be saved. Keep this tab open.'
-  await settle()
-  assert.equal(root.querySelector('[role=alert]').textContent, bar.saveWarning)
-  assert.equal(transport.error, before)
-  bar.saveWarning = ''
-  await settle()
+test('Song Files distinguishes a score download from the browser copy without a transport alert', async t => {
+  const { mount, root, project, transport, sdk } = await desk(t)
+  const documents = new sdk.MusicDocuments(project, transport)
+  const files = await mount('music-song-files', { documents })
+  assert.match(files.shadowRoot.textContent, /Save score/)
+  documents.saveState = 'Score only'
+  await files.updateComplete
+  assert.equal(files.shadowRoot.querySelector('[role=status]').textContent, 'Browser copy · Score only')
   assert.equal(root.querySelector('[role=alert]'), null)
+  documents.saveState = ''
+  await files.updateComplete
+  assert.equal(files.shadowRoot.querySelector('[role=status]'), null)
 })
 
 test('every control of the bar edits the song, and shows edits made elsewhere', async t => {

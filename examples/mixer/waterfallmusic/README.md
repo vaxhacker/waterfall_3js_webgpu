@@ -228,7 +228,7 @@ A return has already waited for the mix. A flat strip adds no delay to it. Looka
 
 ### What a song keeps
 
-**Save** writes notes and settings. It leaves out device recordings. The page keeps held sounds, Glacier Mill grabs and Three Weirs reels with the song in this browser when storage allows. An emergency copy has room for up to 4 MB of audio, subject to browser limits. Export WAV to keep a playable mix. A WAV cannot restore editable takes.
+**Save score** writes notes and settings. It leaves out device recordings. The page keeps held sounds, Glacier Mill grabs and Three Weirs reels with the song in this browser when storage allows. An emergency copy has room for up to 4 MB of audio, subject to browser limits. Export WAV to keep a playable mix. A WAV cannot restore editable takes.
 
 A song file holds the tempo, bar count, time signature, tuning, loop range and loop mode. It keeps every pattern slot, automation, piano roll notes and their key, and channel assignments. It also holds track order and names, instrument inputs, device chains, generators, Constellation slots, mixer settings, monitoring taps, send modes, returns and sends. Controller bindings and hardware permissions stay local. Older songs keep the MIDI notes of retired instruments. Song Files lists the affected tracks when you open a file. Choose a new instrument on each of those tracks to hear the parts again. Instruments that used Sampler pads play their built-in sounds. Keep the original file if you still use 1.30.0 or earlier. Those versions require the old Sampler routing field.
 

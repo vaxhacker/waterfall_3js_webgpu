@@ -686,40 +686,40 @@ test('an edit that the disk has no room for stays in its tab', async t => {
   assert.equal(c.stored.song, song)
 })
 
-test('if all three stores fail, warn once and retry once without needing another edit', async t => {
+test('if all three stores fail, update the save state and retry once without needing another edit', async t => {
   const { open, disk } = browser(t)
   const blocked = { getItem: () => null, setItem() { throw Error('full') }, removeItem() {} }
   const tab = await open(new Map(), { page: { localStorage: blocked, sessionStorage: blocked } })
-  const warnings = []
-  tab.documents.addEventListener('save-warning', () => warnings.push(tab.documents.saveWarning))
+  const states = []
+  tab.documents.addEventListener('save-state', () => states.push(tab.documents.saveState))
   disk.size = 0
   tab.note(1)
   await tab.second()
-  assert.match(tab.documents.saveWarning, /could not be saved/)
+  assert.equal(tab.documents.saveState, 'Unsaved')
   assert.equal(tab.timers.size, 1)
   await tab.second()
   assert.equal(tab.timers.size, 0)
-  assert.equal(warnings.length, 1)
+  assert.deepEqual(states, ['Unsaved'])
   tab.note(2)
   await tab.second()
   disk.size = Infinity
   await tab.second()
   assert.equal(disk.rows('songs')[0].song, tab.song())
-  assert.equal(tab.documents.saveWarning, '')
-  assert.equal(warnings.length, 2)
+  assert.equal(tab.documents.saveState, '')
+  assert.deepEqual(states, ['Unsaved', ''])
 })
 
-test('a score-only draft warns when it cannot recover new recordings', async t => {
+test('a score-only draft reports when it cannot recover new recordings', async t => {
   const { open, disk } = browser(t)
   const tab = await open()
   disk.size = 0
   tab.note(1)
   shelfOf(tab).keep({ parts: [new Float32Array(1_000_001)] })
   await tab.second()
-  assert.match(tab.documents.saveWarning, /recordings/)
+  assert.equal(tab.documents.saveState, 'Score only')
   disk.size = Infinity
   await tab.second()
-  assert.equal(tab.documents.saveWarning, '')
+  assert.equal(tab.documents.saveState, '')
   assert.equal(tab.stored.held.get('highmist').parts[0].length, 1_000_001)
 })
 
