@@ -50,11 +50,38 @@ export async function checkTapeFormats(desk) {
     return [s.audioTapeMachine, s.audioTapeMix, s.audioTapeBypass, s.audioTapeShellStock]
   })
   const before = await read()
+  const clock = desk.getByRole('combobox', { name:'DAT clock' })
+  await format('DAT')
+  await clock.waitFor()
+  await format('Reel')
+  await clock.waitFor({state:'detached'})
   await format('Cassette')
+  assert.equal(await desk.locator('.deck footer b').textContent(), 'TAPELORD')
   const picture = desk.locator('svg.cassette')
   await picture.waitFor()
   assert.equal(await desk.locator('.reel').count(), 0)
   assert.equal(await picture.locator('.sprocket').count(), 2)
+  const glass = desk.locator('tape-meters')
+  const bars = glass.locator('.channel[role=meter]')
+  await bars.first().waitFor()
+  assert.equal(await bars.count(), 2)
+  assert.equal(await bars.locator('.segments i').count(), 48)
+  assert.equal(await glass.locator('.ruler span').count(), 24)
+  const changeDisplay = glass.getByRole('button', {name:'Use needle meters'})
+  await changeDisplay.click()
+  await glass.locator('needle-gauge').first().waitFor()
+  await changeDisplay.click()
+  await bars.first().waitFor()
+  const monitor = desk.getByRole('group', {name:'Monitor',exact:true})
+  const initial = await desk.evaluate(el => el.settings.audioTapeShellMonitor)
+  const modes = ['Tape', 'Mono', 'Source']
+  for (const mode of [2,1,0,initial]) {
+    const key = monitor.getByRole('button', {name:modes[mode],exact:true})
+    await key.click()
+    await monitor.getByRole('button', {name:modes[mode],exact:true,pressed:true}).waitFor()
+    assert.equal(await desk.evaluate(el => el.settings.audioTapeShellMonitor),mode)
+    assert.equal(await monitor.getByRole('button',{pressed:true}).count(),1)
+  }
   const stock = desk.getByRole('combobox', { name: 'Formulation' })
   await stock.selectOption('4')
   await desk.locator('svg.cassette[aria-label*="Metal"]').waitFor()
@@ -66,7 +93,7 @@ export async function checkTapeFormats(desk) {
     for (const width of [890,390,278,238]) {
       const wide = await desk.evaluate((el, width) => {
         el.style.width = width + 'px'
-        const nodes = el.shadowRoot.querySelectorAll('.deck,.formats,.recorder,.service-grid,.compact nav,.service button,.device-choice')
+        const nodes = el.shadowRoot.querySelectorAll('.deck,.formats,.recorder,.listen,.blend,.keys,.bank,.pair,.service-grid,.compact nav,.service button,.device-choice')
         return [...nodes].filter(n => n.scrollWidth > n.clientWidth + 1)
           .map(n => [n.className, n.scrollWidth, n.clientWidth])
       }, width)

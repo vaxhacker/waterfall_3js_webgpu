@@ -93,7 +93,7 @@ export function sensePanel(d: Devices, changed: () => void, repaint: () => void,
         ${select('gyroEffect', 'Gyro effect', ['Off', 'Filter', 'Distortion', 'Reverb'])}
         <small>${s.gyroEffect === 'Off' ? 'Tilt can also control a mixer dial.' :
           s.gyroEffect === 'Filter' ? 'Tilt right to boost the Master high shelf. Tilt left to cut it.' :
-          s.gyroEffect === 'Distortion' ? 'Add Tape to Master and tilt right to raise saturation.' :
+          s.gyroEffect === 'Distortion' ? 'Add TAPELORD to Master and tilt right to raise saturation.' :
           'Send sound to Return B and tilt right to raise its level.'}</small>`}
       </section>
       <section>

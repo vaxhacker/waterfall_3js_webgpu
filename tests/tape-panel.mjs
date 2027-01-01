@@ -73,7 +73,7 @@ export async function checkTapePanel(page) {
     await track(prior).locator('.owner').click()
   }
   const preset=label=>use(desk,label,'Master tape preset')
-  const power=()=>desk.getByRole('switch',{name:'Tape'}).click()
+  const power=()=>desk.getByRole('switch',{name:'TAPELORD'}).click()
   const knob = (name) => desk.getByRole('slider', { name, exact: true })
   await openTape('Master')
   assert.equal(await read('audioTapeBypass'),1)
