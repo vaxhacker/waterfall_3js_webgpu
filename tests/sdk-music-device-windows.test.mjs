@@ -4162,12 +4162,23 @@ test('Four appends at the end without wrapping, leaving an unmarked overdub park
     await settle()
     const lane = deck.tape.data[0]
     assert.equal(lane.length, 52800)
-    assert.ok(lane.subarray(0, 48000).every(sample => sample === .25))
+    // The old end is now an interior splice. Only the final 5 ms of
+    // each old lane may change. The armed lane fades in on the other side.
+    for (const [i, track] of deck.tape.data.entries()) {
+      assert.ok(track.subarray(0, 48000 - 240).every(sample => sample === .25))
+      assert.equal(track[47999], 0)
+      assert.equal(track[48000], 0)
+      for (let j = 48000 - 240; j <= 48000 + 240; j++)
+        assert.ok(Math.abs(track[j] - track[j - 1]) < .004, 'discontinuity on lane ' + (i + 1))
+      assert.ok(track.subarray(48000 + 240).every(sample => sample === (i ? 0 : .5)))
+    }
     assert.equal(lane[50400], .5)
     el('edits').shadowRoot.getElementById('undo').click()
     await settle()
-    assert.equal(deck.tape.data[0].length, 48000)
-    assert.ok(deck.tape.data[0].every(sample => sample === .25))
+    for (const track of deck.tape.data) {
+      assert.equal(track.length, 48000)
+      assert.ok(track.every(sample => sample === .25))
+    }
   }
 })
 
