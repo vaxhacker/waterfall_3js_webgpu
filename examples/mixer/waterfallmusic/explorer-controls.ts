@@ -36,6 +36,7 @@ import type { DevicePatch, TrackDevice } from '@waterfallmusic/sdk/track-devices
 
 export interface SongControl {
   readonly studioKey?: Field
+  readonly reveal?: Field
   readonly value?: number | string | boolean
   key: string
   label: string
@@ -72,7 +73,6 @@ function rename(label: string, value: string, write: (name: string) => void): So
     value,
     view: () => html`<mixer-channel-name .label=${label} .value=${value} .placeholder=${label}
       @channel-name-change=${(event: CustomEvent<ChannelRename>) => {
-        event.stopPropagation()
         write(event.detail.name)
       }}></mixer-channel-name>`,
   }

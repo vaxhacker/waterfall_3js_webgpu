@@ -15,10 +15,10 @@ export function original(node: SongNode) {
     : node.id
 }
 
-function read() {
+function read(text: string | null) {
   const lists = new Map<string, string[]>()
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(storage) ?? '[]')
+    const saved: unknown = JSON.parse(text ?? '[]')
     if (Array.isArray(saved)) {
       for (const entry of saved) {
         if (!Array.isArray(entry)) continue
@@ -31,7 +31,7 @@ function read() {
       }
     }
   } catch {
-    // Storage can be unavailable in embedded desks.
+    // Ignore a malformed collection.
   }
   return lists
 }
@@ -49,7 +49,25 @@ function reading(control: SongControl, settings: Settings) {
 }
 
 export class ExplorerCollections {
-  private lists = read()
+  private lists = new Map<string, string[]>()
+  private loaded: string | null = null
+  constructor() {
+    this.refresh()
+  }
+  // Another desk can save between the last storage event and our next edit.
+  // Leave in-memory changes alone when a blocked write left storage unchanged.
+  refresh(key: string | null = storage) {
+    if (key !== storage && key !== null) return false
+    try {
+      const text = localStorage.getItem(storage)
+      if (text === this.loaded) return false
+      this.lists = read(text)
+      this.loaded = text
+      return true
+    } catch {
+      return false
+    }
+  }
   names(kind: 'tag' | 'folder') {
     const prefix = kind + '/'
     return [...this.lists.keys()]
@@ -63,14 +81,19 @@ export class ExplorerCollections {
     if (ids.length) this.lists.set(name, ids)
     else this.lists.delete(name)
     try {
-      localStorage.setItem(storage, JSON.stringify([...this.lists]))
+      const text = JSON.stringify([...this.lists])
+      localStorage.setItem(storage, text)
+      this.loaded = text
     } catch {
       // Keep the change for the lifetime of this Explorer.
     }
   }
   toggle(id: string, name = favorites) {
+    const pinned = this.has(id, name)
+    this.refresh()
+    if (pinned !== this.has(id, name)) return
     const list = this.lists.get(name) ?? []
-    this.put(name, list.includes(id) ? list.filter(other => other !== id) : [...list, id])
+    this.put(name, pinned ? list.filter(other => other !== id) : [...list, id])
   }
   edited(
     scene: object,
@@ -85,6 +108,8 @@ export class ExplorerCollections {
     const baseline = changes.get(scene) ?? new Map<string, unknown>()
     if (!baseline.has(id)) baseline.set(id, start)
     changes.set(scene, baseline)
+    if (this.lists.get(recent)?.[0] === id) return
+    this.refresh()
     const list = this.lists.get(recent) ?? []
     if (list[0] !== id) this.put(recent, [id, ...list.filter(other => other !== id)].slice(0, 20))
   }

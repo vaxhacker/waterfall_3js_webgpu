@@ -135,6 +135,14 @@ export class MusicExplorer extends LitElement {
       this.dirty = true
       this.requestUpdate()
     }
+    this.library.refresh()
+    window.addEventListener(
+      'storage',
+      event => {
+        if (this.library.refresh(event.key)) this.requestUpdate()
+      },
+      { signal },
+    )
     for (const event of ['change', 'tracks', 'audio-name'])
       this.project.addEventListener(event, refresh, { signal })
     for (const event of ['channel-name', 'generator-patch', 'pattern-edit', 'pattern-select'])
@@ -247,10 +255,11 @@ export class MusicExplorer extends LitElement {
     const owner = row.app
       ? { lfo: 'LFO Studio', sensor: 'Sens0R', octopus: 'Octopus' }[row.app]
       : (row.device?.entry.title ?? (typeof row.place === 'number' ? 'MIDI Mixer' : 'Audio Mixer'))
-    const label = 'Open ' + row.label + ' in ' + owner
+    const target = row.field.reveal ? 'LFO ' + row.field.reveal.slice(-1) : row.label
+    const label = 'Open ' + target + ' in ' + owner
     return html`<button type="button" tabindex="-1" aria-label=${label} title=${label}
       style="display:grid;place-items:center;width:28px;height:28px;padding:0"
-      @click=${() => this.visit(row.place, row.device?.uid, row.field?.studioKey, row.app)}>${icon('open', 15)}</button>`
+      @click=${() => this.visit(row.place, row.device?.uid, row.field?.reveal ?? row.field?.studioKey, row.app)}>${icon('open', 15)}</button>`
   }
 
   private inspector(nodes: readonly SongNode[], chosen: SongNode) {
@@ -303,7 +312,10 @@ export class MusicExplorer extends LitElement {
         c => {
           const changed = () => edit(c)
           return html`<div class="control" @input=${changed} @tune=${changed} @click=${changed} @drop-choose=${changed}
-          @route-amount=${changed} @map-lfo=${changed}>${c.view()}</div>`
+          @channel-name-change=${(event: Event) => {
+            event.stopPropagation()
+            changed()
+          }} @route-amount=${changed} @map-lfo=${changed}>${c.view()}</div>`
         },
       )}</div>
       ${field ? explorerDetails(this.project, field) : nothing}
@@ -335,7 +347,7 @@ export class MusicExplorer extends LitElement {
       if (!row.field && (row.place === undefined || row.id.endsWith('/controls'))) {
         this.unfold(row.id, !expanded.has(row.id))
         this.requestUpdate()
-      } else this.visit(row.place, row.device?.uid, row.field?.studioKey, row.app)
+      } else this.visit(row.place, row.device?.uid, row.field?.reveal ?? row.field?.studioKey, row.app)
     }
     const fold = (open: boolean) => {
       const visit = (row: SongNode) => {

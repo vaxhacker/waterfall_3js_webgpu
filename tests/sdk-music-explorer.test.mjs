@@ -479,6 +479,7 @@ test('Explorer edits the playing track and its effect, searches dials, opens dev
   await settle()
   assert.equal(h.size, prior + 1)
   assert.equal(s.channelName(1), 'Bass')
+  assert.ok(view.host.library.has('1#name', '~recent'))
   view.querySelector('[aria-label=Mute]').click()
   await settle()
   assert.ok(s.channel(1).mute)
@@ -1213,4 +1214,44 @@ test('The selected setting has one owner link, and the modulation apps work with
   assert.ok(desk.desktop.isOpen('lfo'))
   assert.ok(!desk.desktop.isOpen('midi'))
   assert.equal(desk.documents.save(), saved)
+})
+
+test('a second Explorer merges recent edits and pins with the first desk', async t => {
+  const { app, window, settle } = mounted(t)
+  const a = (await app('explorer')).host.library
+  const Library = a.constructor
+  const b = new Library()
+  const pin = 'modulation/lfo/C#depthC'
+  const other = 'modulation/lfo/D#depthD'
+  a.toggle(pin)
+  a.toggle(pin, 'folder/My set')
+  b.edited({}, other, { value: 0 }, {}, {}, { value: 34 })
+  b.toggle(other)
+  const saved = new Library()
+  assert.ok(saved.has(pin) && saved.has(other))
+  assert.ok(saved.has(pin, 'folder/My set'))
+  assert.ok(saved.has(other, '~recent'))
+  window.dispatchEvent(new window.StorageEvent('storage', { key: 'waterfallmusic.explorer.v1' }))
+  await settle()
+  assert.ok(a.has(other))
+})
+
+test('the destination arrow on LFO A opens A even for a send to B', async t => {
+  const { p, app, search, settle, shell } = mounted(t)
+  p.addAudioTrack()
+  const send = 'audioMixFallsTapeB'
+  p.route({ key: send, bit: 1, lane: 0, amount: 0.4 })
+  const view = await app('explorer')
+  await search(view, 'LFO A ' + send)
+  const row = await view.querySelector('tree-view').showNode('modulation/lfo/A/destinations#' + send)
+  row.querySelector('.action button').click()
+  await settle()
+  const find = el => {
+    if (el.matches('lfo-rack')) return el
+    for (const child of [...el.children, ...(el.shadowRoot?.children ?? [])]) {
+      const found = find(child)
+      if (found) return found
+    }
+  }
+  assert.equal(find(shell).channel, 'A')
 })

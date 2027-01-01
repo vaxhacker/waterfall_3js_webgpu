@@ -46,9 +46,17 @@ export function studioFolders(project: MusicProject): StudioFolder[] {
   // disconnected socket can still remember its last amount and range.
   const connected = (Object.keys(routes) as Parameter[]).filter(musicTarget)
   const from = (bit: number) => connected.filter(key => (routes[key] ?? 0) & bit)
-  const destinations = (app: StudioModulator, keys: Parameter[]): StudioFolder[] => {
+  const destinations = (
+    app: StudioModulator,
+    keys: Parameter[],
+    reveal?: SongControl['studioKey'],
+  ): StudioFolder[] => {
     if (!keys.length) return []
-    const controls = keys.map(key => studio(project, key, targetLabel(settings, key)))
+    // Edit the routed parameter here, but open the voice that sends to it.
+    const controls = keys.map(key => ({
+      ...studio(project, key, targetLabel(settings, key)),
+      ...(reveal && { reveal }),
+    }))
     return [{ id: 'destinations', label: 'Destinations', app, controls }]
   }
 
@@ -68,7 +76,7 @@ export function studioFolders(project: MusicProject): StudioFolder[] {
         label,
         app: 'lfo',
         controls: keys.map(key => studio(project, key, settingLabel(key).replace(label + ' · ', ''))),
-        children: destinations('lfo', from(1 << i)),
+        children: destinations('lfo', from(1 << i), `sync${id}`),
       })),
     },
     {
