@@ -1,5 +1,5 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
-import { atRate, devicesOf } from '@waterfallsim/studio/scene/held-sound'
+import { atRate, devicesOf, type Devices } from '@waterfallsim/studio/scene/held-sound'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Frame, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
 import type { StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
@@ -566,12 +566,12 @@ export function tapePanel(patch: Patch): Panel | undefined {
 type Held = { take: Take; record: number; returned?: boolean }
 // Pause, Stop and power off close the processor, and an export has one of its own.
 // Keep what the reels of a device hold for the next one, with the tape set it was on.
-// `kept` is the copy that History took last.
-type Shelf = { slot: number; reels: (Held | undefined)[]; kept?: Shelf | undefined }
+// `step` is what History remembered last of the whole song.
+type Shelf = { slot: number; reels: (Held | undefined)[]; step?: Map<string, Shelf> }
 /** All of a song, by the name that each device has in it. */
 export type Reels = ReadonlyMap<string, Shelf>
 const shelves = new WeakMap<object, Map<string, Shelf>>()
-const copied = (all: Reels) =>
+const copied = (all: Reels = new Map()) =>
   new Map(
     Array.from(all, ([name, { slot, reels }]): [string, Shelf] => [
       name,
@@ -586,45 +586,62 @@ export function copyReels(from: object, to: object) {
   if (all) shelves.set(to, copied(all))
 }
 
-/** History keeps the reels of each step. A song file has only the tape set. A device that
- * goes after this hands its last takes over to what is returned here. */
-export function rememberReels(song: object): Reels | undefined {
+/** History keeps the reels of each step. A song file has only the tape set. */
+export function rememberReels(song: object): Reels {
   const all = shelves.get(song)
-  if (!all) return
-  const kept = copied(all)
-  for (const [name, shelf] of all) shelf.kept = kept.get(name)
-  return kept
+  const step = copied(all)
+  for (const shelf of all?.values() ?? []) shelf.step = step
+  return step
 }
 /** The devices of these names have gone, so the song lets go of their reels. Only History
- * keeps them, as long as it has room. One that still records hands over its takes when it
- * closes, about 0.1 s from now. They go there too. */
+ * keeps them, as long as it has room. The step that they leave gets the shelf itself. One
+ * that still records puts its last takes there when it closes, about 0.1 s from now. */
 export function releaseReels(song: object, names: readonly string[]) {
   const all = shelves.get(song)
   for (const name of names) {
     const shelf = all?.get(name)
-    if (shelf?.kept) shelf.reels = shelf.kept.reels
+    shelf?.step?.set(name, shelf)
     all?.delete(name)
   }
 }
 const erased: Take = { left: new Float32Array(), right: new Float32Array(), rate: 48000 }
-/** A reel that already holds its take keeps turning. One that was empty then loses
+/** The song is at another step of History, and has the devices of that one. `then` is what
+ * their reels held there, or nothing if History had no room for it. `steps` is all that it
+ * has, the latest first. One that comes back goes on from there as if it had never left.
+ *
+ * A reel that already holds its take keeps turning. One that was empty then loses
  * what a tape set brought in since, and keeps what it recorded itself. */
-export function restoreReels(song: object, then: Reels = new Map()) {
+export function restoreReels(
+  song: object,
+  then: Reels | undefined,
+  steps: readonly { song: object; devices: Devices; reels: Reels }[],
+) {
   const all = shelves.get(song) ?? new Map<string, Shelf>()
-  for (const name of new Set([...all.keys(), ...then.keys()])) {
-    const now: Shelf = all.get(name) ?? { slot: 0, reels: [] }
-    const { slot, reels: before }: Shelf = then.get(name) ?? { slot: 0, reels: [] }
-    now.reels = reels.map((_, i) => {
-      const held = before[i],
-        current = now.reels[i]
-      if (held) {
-        const same = held.take === current?.take && held.record === current.record
-        return same ? current : { ...held, returned: true }
-      }
-      return current && now.slot !== slot ? { take: erased, record: 0, returned: true } : current
+  const own = steps.filter(step => step.song === song)
+  const device = devicesOf(song)
+  for (const name of new Set([all, ...own.map(step => step.reels)].flatMap(reels => [...reels.keys()]))) {
+    const live = all.get(name)
+    if (live && !then) continue
+    // What the reels held last. Of one that was gone, any step can have a take.
+    const last = live
+      ? [live]
+      : own.flatMap(step => (step.devices[name] === device[name] && step.reels.get(name)) || [])
+    const before = then?.get(name)
+    if (!before && !last.length) continue
+    const slot = then ? (before?.slot ?? 0) : last[0]!.slot
+    // Its last takes can still be on their way to the shelf that it left at this step.
+    const shelf: Shelf = live ?? before ?? { slot, reels: [] }
+    shelf.reels = reels.map((_, i) => {
+      const held = before?.reels[i],
+        from = last.find(shelf => shelf.reels[i]),
+        current = from?.reels[i]
+      if (held && (held.take !== current?.take || held.record !== current.record))
+        return { ...held, returned: true }
+      if (!held && current && from?.slot !== slot) return { take: erased, record: 0, returned: true }
+      return current && { ...current }
     })
-    now.slot = slot
-    all.set(name, now)
+    shelf.slot = slot
+    all.set(name, shelf)
   }
   if (all.size) shelves.set(song, all)
 }
@@ -662,8 +679,11 @@ export function create(
   // song, and a later device can have one there.
   let device: number | undefined
   let mine: Shelf = { slot: 0, reels: [] }
+  const inSong = () => devicesOf(owner)[name] === device
+  // Only an update asks for it. A processor that has closed stays with the last one, so its
+  // takes find their place wherever History is when they arrive.
   function ownShelf() {
-    if (devicesOf(owner)[name] !== device) return mine
+    if (!inSong()) return mine
     const all = shelves.get(owner) ?? new Map<string, Shelf>()
     mine = all.get(name) ?? mine
     shelves.set(owner, all.set(name, mine))
@@ -678,13 +698,17 @@ export function create(
   let tapeSet = 0
   function belongTo(slot: number) {
     tapeSet = slot
-    if (!offline) ownShelf().slot = slot
+    if (!offline) mine.slot = slot
   }
   function keep(i: number, take: Take) {
     if (offline || !take.left.length) return
-    const shelf = ownShelf()
-    const old = shelf.reels[i]?.take
-    shelf.reels[i] = { take: old && sameTake(old, take) ? old : take, record: locks[i]! }
+    const old = mine.reels[i]?.take
+    const held: Held = { take: old && sameTake(old, take) ? old : take, record: locks[i]! }
+    mine.reels[i] = held
+    // History can have brought the device back at another step. If the reel is still empty
+    // there, this is its take as well.
+    const now = inSong() ? shelves.get(owner)?.get(name) : undefined
+    if (now && !now.reels[i]) now.reels[i] = { ...held }
   }
   /** What the reels get from the shelf. An armed reel starts over, a held one goes
    * on looping its take. */

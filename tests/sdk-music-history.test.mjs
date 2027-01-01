@@ -1062,6 +1062,98 @@ test('a Three Weirs that goes while it records leaves its last take to History',
   assert.equal(tape(name), -.5)
 })
 
+// The last takes come about 0.1 s after a device goes. History can be anywhere by then.
+const arrivals = {
+  'before the removal': ({ stop, remove }) => { stop(); remove() },
+  'after the removal': ({ stop, remove }) => { remove(); stop() },
+  'after Undo': ({ h, stop, remove }) => { remove(); h.undo(); stop() },
+  'after Undo and Redo': ({ h, stop, remove }) => { remove(); h.undo(); h.redo(); stop() },
+  'after another one took the name': ({ stop, remove, follow }) => { remove(); follow(stop) },
+  'after a jump to the addition': ({ h, stop, remove, added }) => { remove(); h.go(added); stop() },
+  'after a jump there and back': ({ h, stop, remove, added }) => {
+    remove()
+    const gone = h.line.at
+    h.go(added)
+    h.go(gone)
+    stop()
+  },
+}
+/** All ways back to the step before the removal and to the one that added the device. */
+const ways = {
+  'single Undos': ({ h, added, last, tape }) => {
+    if (h.line.at === added) h.redo()
+    while (h.line.at !== last) assert.ok(h.undo())
+    const before = tape()
+    assert.ok(h.undo())
+    return [before, tape()]
+  },
+  'straight to the addition': ({ h, added, last, tape }) => {
+    h.go(added)
+    const first = tape()
+    h.go(last)
+    return [tape(), first]
+  },
+  'straight to the step before the removal, and forward again': ({ h, added, last, tape }) => {
+    h.go(last)
+    const before = tape()
+    h.go(added)
+    const first = tape()
+    assert.ok(h.redo())
+    assert.equal(tape(), before)
+    return [before, first]
+  },
+}
+
+for (const copy of [false, true])
+  test(`the last take of a removed ${copy ? 'copy of ' : ''}Three Weirs is there on every way back`, t => {
+    // 1.30 plays the same for one Three Weirs whose takes come before the removal. Later ones
+    // it lost if the reel had an older take, and it played those of another device.
+    for (const older of ['none', 'of the same step', 'of the step that added it'])
+      for (const [when, arrive] of Object.entries(arrivals))
+        for (const [way, back] of Object.entries(ways)) {
+          const { song, h, strips, add, remove, play, tape } = weirs(t)
+          const nameOf = uid => uid.replace('constellation:', '')
+          // The first one stays and has a take of its own. What is added next is a copy.
+          if (copy) play(nameOf(add(strips[0])), -1)()
+          const uid = add(strips[0]), name = nameOf(uid), added = h.line.at
+          if (older === 'of the step that added it') play(name, .125)()
+          song.sequence.clock(136)
+          h.look()
+          const last = h.line.at
+          if (older === 'of the same step') play(name, .125)()
+          const stop = play(name, .5)
+          arrive({
+            h, stop, added,
+            remove: () => remove(strips[0], uid),
+            follow: stop => { const next = nameOf(add(strips[1])); stop(); play(next, -.25)() },
+          })
+          const first = older === 'of the step that added it'
+            // The older one stays at this step if History is there before the last take.
+            || (older === 'of the same step' && when.includes('jump')) ? .125 : .5
+          assert.deepEqual(back({ h, added, last, tape: () => tape(name) }), [.5, first], [older, when, way].join(', '))
+          if (copy) assert.equal(tape('threeweirs'), -1)
+          h.close()
+        }
+  })
+
+test('History brings no reels of one song into another', t => {
+  const { song, h, strips, add, play, tape } = weirs(t)
+  const name = 'threeweirs'
+  add(strips[0])
+  const files = [125, 130].map(tempo => { song.sequence.clock(tempo); return h.documents.save() })
+  // The song itself is all that tells the devices of two opened files apart.
+  h.documents.load(files[0])
+  const first = h.line.at
+  play(name, .25)()
+  h.documents.load(files[1])
+  song.sequence.clock(136)
+  h.look()
+  assert.ok(h.undo())
+  assert.equal(tape(name), 0)
+  assert.ok(h.go(first))
+  assert.equal(tape(name), .25)
+})
+
 test('only History keeps the reels of a removed Three Weirs, as long as it has room', t => {
   // Ten blocks of 512 samples on two sides of three reels are 245760 bytes, as 32-bit
   // floats in rings of 2048. Room for the takes of about two devices.

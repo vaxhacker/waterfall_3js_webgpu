@@ -1,4 +1,4 @@
-import { heldSounds, restoreHeldSounds } from '@waterfallsim/studio/scene/held-sound'
+import { devicesOf, heldSounds, restoreHeldSounds } from '@waterfallsim/studio/scene/held-sound'
 // One branching history per desk. The project events only tell us *when*
 // to look. The file writer decides *what* was edited, including edits from
 // scripts and controller bindings.
@@ -31,6 +31,8 @@ type Local = ReturnType<typeof localState>
 /** What devices recorded from the playing song. It can arrive long after the edit
  * that asked for it, so each step keeps what was there when the song left it. */
 const recorded = (song: object) => ({
+  song,
+  devices: devicesOf(song),
   grab: rememberGrab(song),
   reels: rememberReels(song),
   held: heldSounds(song),
@@ -41,7 +43,7 @@ function recordedBytes(steps: Iterable<Recorded>) {
   const sounds = new Set<Float32Array>()
   for (const { grab, reels, held } of steps) {
     if (grab?.ice) sounds.add(grab.ice.left).add(grab.ice.right)
-    for (const shelf of reels?.values() ?? [])
+    for (const shelf of reels.values())
       for (const reel of shelf.reels) if (reel) sounds.add(reel.take.left).add(reel.take.right)
     if (held) for (const sound of held.values()) for (const part of sound.parts) sounds.add(part)
   }
@@ -468,6 +470,7 @@ export class MusicHistory extends EventTarget {
     }
     // Leaving this step can push the oldest ones out.
     const sounds = this.recordings.get(id)
+    const kept = [...this.recordings.values()].reverse()
     let apply: () => boolean
     try {
       for (const at of from) cross(at, 'before')
@@ -476,9 +479,9 @@ export class MusicHistory extends EventTarget {
         restorePrograms(local.state.scene, programs)
         if (sounds) {
           restoreGrab(local.state.scene, sounds.grab)
-          restoreReels(local.state.scene, sounds.reels)
           restoreHeldSounds(local.state.scene, sounds.held)
         }
+        restoreReels(local.state.scene, sounds?.reels, kept)
         if (local.pads !== this.local.pads) local.pads.restore()
         for (const [i, take] of local.prints.entries())
           if (take.buffer !== this.local.prints[i]?.buffer) take.restore()
