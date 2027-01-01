@@ -212,16 +212,21 @@ function sample(data: Float32Array, x: number) {
   return data[n]! + (data[Math.min(data.length - 1, n + 1)]! - data[n]!) * (pos - n)
 }
 
-function render(p: Patch, frame: AudioFrame) {
-  const { rate, left, right } = frame
-  const count = Math.min(left.length, right.length)
-  if (!count) return
-  if (
+// The loop planner and the renderer must agree on transparency.
+// Gated output suppresses the dry signal. Either motion lane can bring
+// wet audio back even when the Wet level dial reads zero.
+export function turnstileDry(p: Patch) {
+  return (
     !p.mix &&
     !p.gate &&
     !((p.laneATarget === 2 && p.laneAAmount) || (p.laneBTarget === 2 && p.laneBAmount))
   )
-    return
+}
+
+function render(p: Patch, frame: AudioFrame) {
+  const { rate, left, right } = frame
+  const count = Math.min(left.length, right.length)
+  if (!count || turnstileDry(p)) return
   const sourceL = left.slice(0, count)
   const sourceR = right.slice(0, count)
   const spans = schedule(p, frame)
