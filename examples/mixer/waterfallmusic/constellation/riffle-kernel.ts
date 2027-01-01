@@ -4,12 +4,13 @@ type Cue = { at: number; step: number; seconds: number; offset?: number }
 /** One recorded pass. The offsets are the frames by which each sixteenth came late. */
 export type Page = { parts: readonly Float32Array[]; offsets: Float64Array }
 export type Command =
-  | { plan: Plan; tempo: number }
+  /** With the page that a Hold brings back. In a message of its own it could come after a
+   * block that had already reported the page heard now, and the host would keep that one. */
+  | { plan: Plan; tempo: number; held?: Page | undefined }
   | Cue
   | { cancelFrom: number }
   | { foldTail: true }
   | { reset: true; keepHeld?: boolean }
-  | { held: Page }
 export type Trace = {
   input: Float32Array
   output: Float32Array
@@ -234,10 +235,6 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
       foldTail = true
       return
     }
-    if ('held' in m) {
-      load(m.held)
-      return
-    }
     if ('reset' in m) {
       if (m.keepHeld && reading >= 0 && p && (p.lock || p.hold >= 0)) return
       reset()
@@ -282,6 +279,7 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
     if (timing) reset()
     else if (changed) resetHistory()
     slot = -1
+    if (m.held) load(m.held)
   }
   function complete(plan: Plan) {
     if (headless) {

@@ -168,7 +168,7 @@ test('both pitch shifters run as isolated serialized audio processors', () => {
   for (const [source, data] of [
     [opal.opalSource(), { patch: { ...defaults(opal.device), notes: 1, algorithm: 0,
       pitch0_0: 12 }, root: 440, tempo: 120 }],
-    [mist.mistSource(), mist.roomPlan({ ...defaults(mist.device), pitch: 12, shimmer: 100 }, rate)],
+    [mist.mistSource(), { room: mist.roomPlan({ ...defaults(mist.device), pitch: 12, shimmer: 100 }, rate) }],
   ]) {
     let Processor
     runInNewContext(source, {

@@ -118,17 +118,16 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, addres
       tempo = bpm
       previous = p
       const plan = livePlan(p)
-      send({ plan, tempo: bpm })
+      let held: Page | undefined
       if (!plan.lock && plan.hold < 0) shelf.drop()
       else if (first || restored) {
         // The last output closed with its processor. Its page plays on.
         const sound = shelf.read()
         const scale = ctx.sampleRate / (sound?.rate ?? 1)
         if (sound && sound.strip === strip)
-          send({
-            held: { parts: atRate(sound, ctx.sampleRate), offsets: sound.offsets.map(n => n * scale) },
-          })
+          held = { parts: atRate(sound, ctx.sampleRate), offsets: sound.offsets.map(n => n * scale) }
       }
+      send({ plan, tempo: bpm, held })
     },
     foldTail() {
       send({ foldTail: true })

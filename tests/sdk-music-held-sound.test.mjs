@@ -26,7 +26,13 @@ globalThis.origin = 'null'
 globalThis.AudioWorkletNode = class {
   constructor(ctx, name, options = {}) {
     const inside = { postMessage: data => outside.onmessage?.({ data: structuredClone(data) }) }
-    const outside = { close() {}, postMessage: data => inside.onmessage?.({ data: structuredClone(data) }) }
+    const outside = {
+      close() {},
+      postMessage(data) {
+        inside.onmessage?.({ data: structuredClone(data) })
+        ctx.received?.()
+      },
+    }
     ctx.nextPort = inside
     ctx.enter()
     ctx.unit = new (ctx.processors.get(name))(structuredClone(options))
@@ -222,7 +228,7 @@ for (const [name, open] of Object.entries(devices)) {
   // Undo puts the recording back on the shelf while the same processor plays on. It has to
   // take that one, not hold what it hears at this moment.
   test(name + ' plays its held sound again when Undo brings it back', async () => {
-    const song = {}, unit = await open(openOutput(song, 48000), false, 'Wf33')
+    const song = {}, ctx = openOutput(song, 48000), unit = await open(ctx, false, 'Wf33')
     unit.play(4.5, 440)
     unit.hold(true)
     unit.play(1.5)
@@ -232,9 +238,13 @@ for (const [name, open] of Object.entries(devices)) {
     unit.hold(false)
     const live = unit.play(4.5, 470)
     m.shelf.restoreHeldSounds(song, original)
+    // The audio thread does not wait for the host. A block runs after each message.
+    const between = []
+    ctx.received = () => between.push(...ctx.play(128 / 48000, 470))
     // The transport updates a device on every tick. A captured room can wait for the next one.
     unit.hold(true)
-    const seam = unit.play(.5, 470)
+    ctx.received = undefined
+    const seam = [...between, ...unit.play(.5, 470)]
     unit.hold(true)
     unit.play(1)
     const again = unit.play(2)
@@ -310,6 +320,31 @@ test('Spectral freeze is kept again after a release that was still fading', asyn
   unit.close()
   const next = await open(openOutput(song, 48000), true, 'Wf33')
   assert.ok(Math.abs(level((next.play(.5), next.play(2))) - before) < 1.5)
+})
+
+test('a live room that arrives after Undo does not replace the restored one', async () => {
+  const song = {}, ctx = openOutput(song, 48000), unit = await devices['Hold capture'](ctx, false, 'Wf33')
+  const { postMessage } = ctx.nextPort
+  let late
+  ctx.nextPort.postMessage = data => { late = structuredClone(data); postMessage(data) }
+  unit.play(4.5, 440)
+  unit.hold(true)
+  const before = pitch((unit.play(1.5), unit.play(2)), 48000)
+  const original = m.shelf.heldSounds(song)
+  unit.hold(false)
+  unit.play(4.5, 470)
+  m.shelf.restoreHeldSounds(song, original)
+  unit.hold(true)
+  postMessage(late)
+  // The transport updates a device on every tick, and the room waits for the next one.
+  unit.play(.5, 470)
+  unit.hold(true)
+  assert.ok(Math.abs(pitch((unit.play(1.5), unit.play(2)), 48000) - before) <= 3)
+  assert.equal(m.shelf.heldSounds(song), original)
+  // The next release captures live rooms again.
+  unit.hold(false)
+  assert.ok(Math.abs(pitch((unit.play(4.5, 470), unit.play(2, 470)), 48000) - 470) <= 3)
+  unit.close()
 })
 
 test('the Reverb keeps and sends nothing without a song, as in the simulator', async () => {
