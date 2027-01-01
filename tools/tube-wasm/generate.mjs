@@ -18,16 +18,14 @@
 // may have any length from one sample. The ears need different numbers of Newton
 // steps. The one that is done keeps its value while the other one goes on.
 //
-// The circuits are the ones of guitar/preamp.ts and guitar/triode.ts, which play
-// where WebAssembly is missing. Change a circuit there, then here. The test
-// tests/guitar-tubes.test.mjs compares both. They differ by less than -140 dB,
-// below the last bit of a 24-bit file, because exp and log round differently.
+// Keep guitar/preamp.ts and guitar/triode.ts in sync with these circuits.
+// tests/guitar-tubes.test.mjs compares both implementations, allowing for
+// rounding differences in exp and log.
 //
-// The host is guitar/tubes.ts. It compiles once per page, on the page or in a
-// worker, never in an audio callback. A device that has started in JavaScript
-// stays there, so no sound changes its solver in the middle. A rig that gets the
-// same signal on both sides solves one ear, in JavaScript. That is faster than a
-// kernel with half of every vector empty.
+// The host in guitar/tubes.ts requires SIMD when constructing a matched
+// stereo pair. Compilation happens before processing, once per realm.
+// Mono solves one ear in JavaScript. A refused stereo compile stops setup
+// and never changes the selected solver.
 //
 // Only this generator needs WABT. Run from the project root with Node 20+
 //   npm exec --package=wabt@1.0.39 -- node tools/tube-wasm/generate.mjs --check
