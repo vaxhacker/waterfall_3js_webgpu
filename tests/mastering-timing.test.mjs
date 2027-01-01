@@ -812,6 +812,8 @@ test('a strip hands the choices of its host to every worklet that reads them, an
           const history = [processorOptions[options[name]]]
           seen.set(name, history)
           this.port.postMessage = frame => history.push(frame[options[name]])
+          // A live strip waits for its selected kernel to confirm activation.
+          if (processorOptions.confirm) queueMicrotask(() => this.port.onmessage?.({ data: { activated: true } }))
         }
       }
       const rack = createInsert('Drone', node(), ctx.destination)
