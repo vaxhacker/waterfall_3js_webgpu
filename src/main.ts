@@ -171,7 +171,6 @@ import type { SentSurge } from '@waterfallsim/studio/ui/lip-launcher'
 import type { PoolTap } from '@waterfallsim/studio/ui/pool-basin'
 import { prepareBehindOpening } from '@waterfallsim/studio/ui/behind-opening'
 import { warmFonts } from '@waterfallsim/studio/ui/warm-fonts'
-import { handheldScreen } from '@waterfallsim/studio/graphics/first-device'
 import type { InstrumentMenu } from '@waterfallsim/studio/ui/instrument-menu'
 import '@waterfallsim/studio/ui/instrument-menu'
 import type { AppPreset, AppPresetLibrary, Snapshot } from '@waterfallsim/studio/ui/app-presets'
@@ -2505,9 +2504,8 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       if (!revealed && this.lab.ready) {
         revealed = performance.now()
         report('ready', revealed)
-        // Phones and tablets keep the opening's memory for the first picture.
-        if (handheldScreen()) prepareBehindOpening()
         const shown = launch?.reveal(!this.lab.pacer.software, this.lab.quickRendering)
+        prepareBehindOpening()
         if (openingNotice) void Promise.resolve(shown).then(() => {
           // A newer warning takes precedence. The restore was already logged.
           if (this.isConnected && this.message === openingNotice) this.hint(openingNotice, null)
@@ -2592,7 +2590,6 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       if (this.isConnected) await this.lab.start(this.canvas)
     }
     void startup().catch((error) => this.lab.onError(String(error), error))
-    if (!handheldScreen()) prepareBehindOpening()
     this.connectInputs()
     window.addEventListener('resize', this.updateLayout)
     document.addEventListener('fullscreenchange', this.updateLayout)

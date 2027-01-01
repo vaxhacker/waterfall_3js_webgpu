@@ -11,6 +11,8 @@ const index = new Map<string, string>()
 for (const [path, keys] of Object.entries(settingLocations)) {
   for (const key of keys.split(' ')) index.set(key, path)
 }
+// Explorer and breadcrumbs share the same generated location index.
+export const settingLocation = (key: Field) => index.get(key)
 // Give controls with several homes a single memorable route. Describe
 // prerequisites for controls available only with a particular material.
 const primary: Partial<Record<Field, string>> = {
