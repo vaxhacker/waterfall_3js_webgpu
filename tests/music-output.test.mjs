@@ -1429,8 +1429,9 @@ test('the pads of a device play through the chosen speaker', async t => {
   assert.deepEqual([...new Set(w.from(ctx))], ['headphones'])
   input.stop()
   assert.equal(ctx.state, 'closed')
-  // What was played while it opened keeps its rhythm: one strike below the pad's
-  // threshold, then three taps, 100 ms apart, that hold their pad for a moment only.
+  // What was played while it opened keeps its rhythm: three taps, 100 ms apart, that hold
+  // their pad for a moment only. The strike before them is below the pad's threshold, so it
+  // neither sounds nor opens the speaker.
   w.page.gate = new Promise(done => { open = done })
   let now = 1000
   const clock = t.mock.method(performance, 'now', () => now)
@@ -1459,7 +1460,7 @@ test('the pads of a device play through the chosen speaker', async t => {
   const blockMs = replay.sources[0].buffer.duration * 1000
   // Dry previews leave 6 dB for overlapping hits.
   const begins = peaks.flatMap((peak, i) => (peak > 0.3 && !(peaks[i - 1] > 0.3) ? [i] : []))
-  assert.deepEqual(begins, [100, 200, 300].map(ms => Math.ceil(ms / blockMs)))
+  assert.deepEqual(begins, [0, 100, 200].map(ms => Math.ceil(ms / blockMs)))
   assert.equal(replay.state, 'closed')
 
   // A pad that is held through it sounds as long as it was held, whenever it is let go.
