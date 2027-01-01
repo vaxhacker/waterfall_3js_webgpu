@@ -84,13 +84,14 @@ async function identify(page, browser, version) {
   throw Error(`Expected ${browser}, got ${agent} (${brands.join(', ')})`)
 }
 
-async function chromium({ browser, width, height, profile, dir }) {
+async function chromium({ browser, width, height, profile, dir, onConsole }) {
   const engine = await launchChrome({
     ...executable(browser), headless: true,
     args: ['--disable-gpu', '--disable-webgl', '--mute-audio', '--autoplay-policy=no-user-gesture-required'],
   })
   try {
     const page = await engine.newPage({ viewport: { width, height }, serviceWorkers: 'block' })
+    if (onConsole) page.on('console', entry => onConsole(entry.text()))
     return {
       version: await identify(page, browser, engine.version()),
       addInitScript: content => page.addInitScript({ content }),
@@ -110,7 +111,7 @@ export async function openBrowser(options) {
   const profilePath = browser === 'firefox' && options.profile ? join(options.dir, 'firefox.json') : undefined
   const tab = browser === 'firefox'
     ? await launchFirefox({ executable: process.env.FIREFOX_BIN, width, height, autoplay: true,
-      profilePath, evaluationTimeout: options.timeout * 1000 })
+      profilePath, onConsole: options.onConsole, evaluationTimeout: options.timeout * 1000 })
     : await chromium(options)
   try {
     if (browser === 'firefox' && !/\bFirefox\//.test(await tab.evaluate('navigator.userAgent')))

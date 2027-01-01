@@ -37,6 +37,7 @@ export async function launchFirefox({
   readback = false,
   autoplay = false,
   profilePath,
+  onConsole,
   evaluationTimeout = 120_000,
 } = {}) {
   if (typeof WebSocket !== 'function')
@@ -146,6 +147,7 @@ export async function launchFirefox({
             fail(error)
             return
           }
+          if (onConsole && message.method === 'log.entryAdded') onConsole(message.params.text)
           const request = pending.get(message.id)
           if (!request) return
           pending.delete(message.id)
@@ -165,6 +167,7 @@ export async function launchFirefox({
     const { contexts } = await command('browsingContext.getTree', { maxDepth: 0 })
     if (!contexts.length) throw new Error('Firefox opened without a tab')
     const { context } = contexts[0]
+    if (onConsole) await command('session.subscribe', { events: ['log.entryAdded'], contexts: [context] })
     await command('browsingContext.setViewport', { context, viewport: { width, height } })
     return {
       version: capabilities.browserVersion,

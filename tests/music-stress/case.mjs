@@ -40,6 +40,7 @@ async function measure(config, rack, start, edit) {
   } catch (e) {
     error = [String(e), e.stack].filter(Boolean).join('\n')
   }
+  if (config.debug) console.debug('music-stress finishing')
   const metrics = window.__stressFinish()
   performance.mark('music-stress-end')
   const { transport } = window.waterfallMusic
@@ -95,7 +96,15 @@ export async function runCase(item, url, dir, launch, signal) {
   }
   deadline.addEventListener('abort', abort, { once: true })
   try {
-    tab = await time('launch', () => launch({ ...config, browser, dir }))
+    // The final evaluate can be lost to an engine hang. Keep a bounded trail
+    // outside the page, including the last burst the browser started.
+    function onConsole(text) {
+      if (!text?.startsWith('music-stress ')) return
+      result.progress ??= []
+      result.progress.push(text.slice(13, 200))
+      if (result.progress.length > 20) result.progress.shift()
+    }
+    tab = await time('launch', () => launch({ ...config, browser, dir, onConsole: config.debug ? onConsole : undefined }))
     result.version = tab.version
     await time('open', () => tab.goto(url))
     result.rack = await time('rack', () => tab.evaluate(`(${loadRack})(${params})`))

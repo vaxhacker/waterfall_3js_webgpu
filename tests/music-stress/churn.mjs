@@ -129,6 +129,7 @@ export async function churn(config, rack) {
   const byKind = {}
   let actions = 0
   for (let round = 0; round < rounds; round++) {
+    if (config.debug) console.debug('music-stress burst ' + (round + 1) + ' after ' + actions + ' edits')
     const start = performance.now()
     for (let i = 0; cycle.length && i < burst; i++) {
       const kind = cycle[actions % cycle.length]
