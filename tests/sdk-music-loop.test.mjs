@@ -1760,6 +1760,8 @@ test('a running Bars edit keeps the beat reached on a later lap', async t => {
   near(transport.elapsed, 20.1, 0.001)
   s.setBars(2)
   near(transport.position, 0.1, 0.001)
+  s.setBars()
+  near(transport.position, 0.1, 0.001)
 })
 
 test('whole-song Ping-Pong plays a late last step only from the next forward lap', async t => {

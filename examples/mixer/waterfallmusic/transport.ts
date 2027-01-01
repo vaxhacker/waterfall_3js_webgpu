@@ -808,6 +808,7 @@ export class MusicTransport extends EventTarget {
   // be shorter at the moment. Undefined is the whole song, however long it is.
   private wish: StepRange | undefined
   private barLength: number
+  private chosenBars: number | undefined
   private pass: number | undefined
   /** The sixteenth where playback last stopped. Shift+Space goes on from there. */
   stopPoint: number | undefined
@@ -819,6 +820,7 @@ export class MusicTransport extends EventTarget {
     this.tempo = project.sequence.tempo
     this.span = project.sequence.seconds
     this.barLength = project.sequence.length
+    this.chosenBars = project.sequence.chosenBars
     musicOutput.addEventListener('change', this.outputChanged)
     musicOutput.addEventListener('speaker', this.speakerChosen)
     project.sequence.addEventListener('change', this.invalidateNotes)
@@ -1136,6 +1138,7 @@ export class MusicTransport extends EventTarget {
     this.tempo = sequence.tempo
     this.span = sequence.seconds
     this.barLength = sequence.length
+    this.chosenBars = sequence.chosenBars
     this.repeat = loop
     this.bounce = pingPong
     if (opened || !loop || !pingPong) this.returning = false
@@ -1170,7 +1173,9 @@ export class MusicTransport extends EventTarget {
       return
     }
     const { sequence } = this.project
-    const { tempo, length } = sequence
+    const { tempo, length, chosenBars } = sequence
+    const changedBars = this.chosenBars !== chosenBars
+    this.chosenBars = chosenBars
     if (this.tempo !== tempo || this.barLength !== length) {
       this.span = sequence.seconds
       const oldTempo = this.tempo
@@ -1187,9 +1192,10 @@ export class MusicTransport extends EventTarget {
       const { place: cue, rounds } = this.cursor
       this.span = sequence.seconds
       if (!this.playing || !this.repeat) return this.recue(cue, rounds)
-      // Elapsed seconds include the old duration of every completed lap.
-      // Rebase those laps before the new duration can move the playhead.
-      if (rounds && !this.clock?.loop?.jumps) return this.recue(cue, rounds + Math.floor(cue / this.span))
+      // A Bars choice keeps the playhead. A pattern growing in Auto keeps
+      // the clock so sounding notes and scheduled releases stay continuous.
+      if (changedBars && rounds && !this.clock?.loop?.jumps)
+        return this.recue(cue, rounds + Math.floor(cue / this.span))
       this.updateClock(Math.max(this.start, this.project.audio.context!.currentTime))
       this.notify()
     }
