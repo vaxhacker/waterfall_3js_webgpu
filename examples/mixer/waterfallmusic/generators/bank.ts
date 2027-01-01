@@ -345,11 +345,13 @@ export function generate(
 // Read the active PX row directly. Reading the track output here would feed
 // the generator back into itself and apply channel effects a second time.
 type Grid = Pick<StepSequence, 'notePattern' | 'length' | 'tempo' | 'trackDelay'> & {
+  /** With `unswung`, for a grid with swing. */
+  stepSpan?: StepSequence['stepSpan']
+  unswung?: StepSequence['unswung']
+  /** For a grid without `stepSpan`. `division` is how many steps make a beat, 4 if it is not there. */
   pattern?: (track: number) => { division: number }
   generatorRoute?: StepSequence['generatorRoute']
   generatorSpan?: StepSequence['generatorSpan']
-  stepTime?: StepSequence['stepTime']
-  unswung?: StepSequence['unswung']
   hasPx?: (track: number) => boolean
   pxEnabled?: (track: number) => boolean
 }
@@ -366,29 +368,30 @@ export function generatorInput(
   if (sequence.pxEnabled?.(track) === false) return []
   const { steps, baseNote, durationMs } = sequence.notePattern(track)
   const { length, tempo } = sequence
-  const spacing = 4 / (sequence.pattern?.(track).division ?? 4)
   const delayMs = sequence.trackDelay(track)
   // Milliseconds in a sixteenth.
   const ms = 15000 / tempo
-  // Where a moment of a late step is on the straight grid. A delay is real time, so the
-  // step swings first. The swing that comes after generation then takes it back there.
-  const delayed = (at: number, by: number) =>
-    by && sequence.stepTime && sequence.unswung
-      ? sequence.unswung((sequence.stepTime(at) * 1000 + by) / ms)
-      : at + by / ms
+  const straight = (at: number) => sequence.unswung?.(at) ?? at
+  // Sixteenths in a step of a straight grid.
+  const spacing = 4 / (sequence.pattern?.(track).division ?? 4)
   const hits: Hit[] = []
-  for (let i = 0; i < length * 2 && i * spacing < length; i++) {
+  for (let i = 0; i < length * 2; i++) {
+    const { start, end } = sequence.stepSpan?.(track, i) ?? { start: i * spacing, end: (i + 1) * spacing }
+    if (start >= length) break
     const cell = steps[i % length]!
     if (!cell.velocity) continue
-    const delay = delayMs + (cell.delayMs ?? 0)
-    const due = delayed(i * spacing, delay)
+    // A delay and a fixed gate are real time, whatever the swing is. So find when the
+    // note sounds and stops, as PX alone plays it, and then where both are on the
+    // straight grid. The swing that comes after generation takes them back there.
+    const sounds = start + (delayMs + (cell.delayMs ?? 0)) / ms
+    const held = (durationMs ? durationMs / ms : ((end - start) * cell.gate) / 100) * (cell.time ?? 1)
+    const due = straight(sounds)
+    const gate = straight(sounds + held) - due
     // The swing can leave a step a hair before the bar line that it is on.
     const late = Math.floor((due + 1e-9) / length)
     const period = cell.bar ?? 1
     const phase = bar - late - (cell.shift ?? 0)
     const at = Math.max(0, due - late * length)
-    const held = (durationMs ? durationMs / ms : (spacing * cell.gate) / 100) * (cell.time ?? 1)
-    const gate = delay ? delayed(i * spacing + held, delay) - due : held
     if (includeHeld && bar > 0) {
       // Only the latest earlier strike of this cell can outlast the current
       // one. A negative start distinguishes sustain from a new attack.
