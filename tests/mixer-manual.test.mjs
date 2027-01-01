@@ -5,6 +5,11 @@ import { defaults, mixerGraph, mixKey, MusicProject, signalPaths } from './midi/
 const dry = mixKey('Falls', 'Dry'), pan = mixKey('Falls', 'Pan')
 const post = { TapeA: 'post', TapeB: 'post' }
 
+function running(p) {
+  p.audio.enabled = true
+  Object.defineProperty(p.audio, 'state', { value: 'running', writable: true })
+}
+
 test('repeated MIDI controls keep the queued performance and still claim an empty track', t => {
   const p = new MusicProject()
   t.after(() => p.close())
@@ -32,11 +37,14 @@ test('after a gesture the clock reuses private changes and still gives public re
   t.after(() => p.close())
   const key = mixKey(p.addAudioTrack(), 'Dry')
   let heard
-  p.audio.enabled = true
+  running(p)
   p.audio.manualMix = () => true
   p.audio.updateScene = (_paused, design) => { heard = design }
   p.update(0, 0)
   p.tune({ [key]: -13 })
+  const immediate = p.live
+  immediate[key] = 1
+  assert.equal(p.settings[key], -13, 'an early panel snapshot cannot edit the song')
   p.update(.02, .02)
   const first = heard
   assert.ok(p.pendingLive, 'no full panel copy on the audio clock')
@@ -63,7 +71,7 @@ test('a loop wrap resamples the clock without stalling an unmodulated fader', t 
   const p = new MusicProject()
   t.after(() => p.close())
   const key = mixKey(p.addAudioTrack(), 'Dry')
-  p.audio.enabled = true
+  running(p)
   const calls = []
   p.audio.manualMix = (_, value) => { calls.push(value); return true }
   p.update(1.98, .02)
@@ -90,7 +98,7 @@ test('only consecutive single hand edits on a steady running desk reach native c
   const id = p.addAudioTrack()
   const dry = mixKey(id, 'Dry'), pan = mixKey(id, 'Pan'), mute = mixKey(id, 'Mute')
   const calls = []
-  p.audio.enabled = true
+  running(p)
   p.audio.manualMix = (key, value) => { calls.push([key, value]); return true }
   p.tune({ [dry]: -10 })
   assert.deepEqual(calls, [], 'no live frame')
@@ -118,6 +126,51 @@ test('only consecutive single hand edits on a steady running desk reach native c
   p.update(.064, .016)
   p.tune({ [pan]: 56 })
   assert.deepEqual(calls, [], 'mute, grouped edits, listener replacement and modulation wait for the full frame')
+})
+
+test('a suspended tick cannot grant early writes to the old unmuted graph on resume', t => {
+  const p = new MusicProject()
+  t.after(() => p.close())
+  const id = p.addAudioTrack(), key = mixKey(id, 'Dry'), mute = mixKey(id, 'Mute')
+  running(p)
+  const calls = []
+  p.audio.manualMix = (_, value) => { calls.push(value); return true }
+  p.update(0, 0)
+  p.tune({ [key]: -60 })
+  p.audio.state = 'suspended'
+  p.tune({ [mute]: 1 })
+  assert.equal(p.live[mute], 0, 'the muted frame has not played yet')
+  p.update(.01, .01)
+  p.audio.state = 'running'
+  p.tune({ [key]: 0 })
+  assert.deepEqual(calls, [-60])
+  p.tune({ [mute]: 0 })
+  p.update(.02, .01)
+  p.tune({ [key]: -6 })
+  assert.deepEqual(calls, [-60, -6])
+})
+
+test('rerouting and monitoring retain both hand targets until a new frame takes over', t => {
+  const { mixer, a } = mixerGraph()
+  t.after(() => mixer.close())
+  mixer.submix({}, { ...post, TapeA: 'pre' })
+  const sending = Object.freeze({ ...frame, audioMixFallsTapeA: -6 })
+  mixer.update(sending)
+  const strip = mixer.strip('Falls')
+  assert.ok(mixer.manual(dry, -9))
+  assert.ok(mixer.manual(pan, -75))
+  assert.ok(mixer.manual(dry, -60))
+  assert.deepEqual(signalPaths(strip.post, a), [[0, 10 ** (-6 / 20)]])
+  mixer.submix({}, post)
+  mixer.monitor('Falls')
+  mixer.monitor()
+  assert.equal(strip.dry.value, 0)
+  assert.equal(strip.pan.value, -.75)
+  assert.deepEqual(signalPaths(strip.post, a), [])
+  mixer.update(sending)
+  assert.equal(strip.dry.value, 1)
+  assert.equal(strip.pan.value, 0)
+  assert.deepEqual(signalPaths(strip.post, a), [[0, 10 ** (-6 / 20)]])
 })
 
 test('manual moves use the running strip immediately and a matching tick leaves the glide alone', t => {

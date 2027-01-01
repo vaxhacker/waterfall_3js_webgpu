@@ -1382,6 +1382,7 @@ export class MusicProject extends EventTarget {
   private offsets: Partial<Record<Parameter, number>> = {}
   private liveFrame: Settings | undefined
   private pendingLive: { base: Settings; changes: Settings; authored: Settings } | undefined
+  private handPanel: MusicProject['pendingLive']
   /** Read a single control without building a whole panel snapshot. The
    * rack needs the current tuning on every refill, including between paints.
    * A pending frame inherits unchanged controls from this tick's base. */
@@ -1603,8 +1604,13 @@ export class MusicProject extends EventTarget {
       this.audio.manualMix(key, next[key as Parameter])
     ) {
       this.manualVersion = this.version
-      // A panel reading the live value before the next tick sees the edit.
-      this.liveFrame = this.pendingLive = undefined
+      // The first move starts on the last tick's cached, stable settings.
+      // Keep a private delta across reads and reversals. A panel must
+      // never get a writable reference to the song between ticks.
+      this.handPanel ??= this.pendingLive ?? { base: s, changes: draftFrame(s), authored: s }
+      Object.assign(this.handPanel.changes, { [key]: next[key as Parameter] })
+      this.pendingLive = this.handPanel
+      this.liveFrame = undefined
     }
   }
   connect(key: Parameter, bit: number, on: boolean) {
@@ -1728,9 +1734,11 @@ export class MusicProject extends EventTarget {
     // gates. Only the running desk can publish its controls to the panels.
     if (internal) {
       this.steady = undefined
+      this.handPanel = undefined
       this.pendingLive = { base: s, changes: out, authored: this.settings }
     } else if (!offline && scheduled) {
       this.steady = undefined
+      this.handPanel = undefined
       this.pendingLive = undefined
       this.liveFrame =
         s.routes === this.settings.routes && s.octopus === this.settings.octopus
@@ -1803,7 +1811,7 @@ export class MusicProject extends EventTarget {
     // On the first tick after wrapping a loop the clock must be resampled.
     // With no modulation or automation this still leaves the fader in charge.
     this.manualVersion =
-      this.audio.enabled &&
+      this.audio.state === 'running' &&
       !this.resting.length &&
       (this.steady?.design === design || !this.movingControls(this.playing))
         ? version
