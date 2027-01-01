@@ -475,6 +475,8 @@ test('transport position, user level and temporary controls stay outside the tre
 test('Undo lets go of a held Pitch Pool button, in the same song and past Open', t => {
   const { h, s, p, docs, edit } = desk(t)
   edit(() => p.addMidiTrack())
+  // The pan below turns this track. A strip without one ignores it.
+  edit(() => p.addAudioTrack())
   edit(() => s.setGenerator(1, { active: 'pitchpool', patches: {} }))
   const notes = () => s.score(1).notes.length
   const all = notes()
