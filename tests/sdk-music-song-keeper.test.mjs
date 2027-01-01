@@ -1308,6 +1308,28 @@ test('a save that failed in a hidden tab is tried again as soon as the tab is ba
 })
 
 
+test('a recording that no draft has room for goes to the disk at once, and a short one waits', async t => {
+  const { open, disk } = browser(t)
+  const tab = await open()
+  tab.note(1)
+  shelfOf(tab, 'freeze').keep({ parts: [Float32Array.of(.125)] })
+  await settled(disk)
+  assert.equal(tab.stored, undefined)
+  // 13 seconds in stereo at 48 kHz are 5 MB. The tab takes up to 4.
+  shelfOf(tab).keep({ parts: [.5, -.25].map(x => new Float32Array(13 * 48000).fill(x)) })
+  await settled(disk)
+  tab.note(2)
+  const song = tab.song()
+  // The page reloads before the second is over in which other edits wait for their save.
+  tab.keeper.db.transaction = () => { throw new DOMException('closing', 'InvalidStateError') }
+  const next = await tab.reload()
+  assert.equal(next.song(), song)
+  // A failed comparison of all samples would print them.
+  const ends = shelfOf(next).read()?.parts.map(part => [part.length, part[0], part.at(-1)])
+  assert.deepEqual(ends, [[624000, .5, .5], [624000, -.25, -.25]])
+  assert.equal(shelfOf(next, 'freeze').read()?.parts[0][0], .125)
+})
+
 test('long recordings survive a reload right after New, Swap back or one more short recording', async t => {
   const { open } = browser(t)
   // Three reels of four seconds. Together they are too long for a draft.
