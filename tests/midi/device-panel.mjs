@@ -30,12 +30,23 @@ export async function panel(t, place, key) {
   }
   const dom = new JSDOM('<!doctype html><main></main>', { runScripts: 'outside-only', pretendToBeVisual: true })
   const { window } = dom
+  // A failed custom element upgrade can leave the rest of the panel usable.
+  // Surface the exception even when the test only touches a sibling control.
+  const errors = []
+  window.addEventListener('error', event => errors.push(event.error ?? new Error(event.message)))
+  window.matchMedia = media => Object.assign(new window.EventTarget(), { matches: false, media })
   const idle = class { observe() {} unobserve() {} disconnect() {} }
   Object.assign(window, { IntersectionObserver: idle, ResizeObserver: idle, structuredClone, TextEncoder, TextDecoder })
   const api = script.runInContext(dom.getInternalVMContext())
   const project = new api.MusicProject()
   const transport = new api.MusicTransport(project)
-  t.after(() => { window.document.body.replaceChildren(); transport.close(); project.close(); window.close() })
+  t.after(() => {
+    window.document.body.replaceChildren()
+    transport.close()
+    project.close()
+    window.close()
+    if (errors.length) throw errors[0]
+  })
   if (typeof place === 'number') project.addMidiTrack()
   const preview = window.document.querySelector('main')
   api.render(api.previewDevice(project, transport, place, key), preview)
