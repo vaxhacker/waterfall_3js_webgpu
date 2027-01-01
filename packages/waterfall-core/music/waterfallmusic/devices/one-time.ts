@@ -196,7 +196,7 @@ function timeTrace(p: Patch, peaks: Float32Array | undefined, anchor: number, ta
       <path d=${mesh} stroke="#95c7ed" opacity=".36" stroke-width=".7"/>
       <path d=${`M${anchor * 3.84} 17L${target * 3.84} 63`} stroke="#fbfcff" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
     </svg>
-    <i class="wt-head"></i>
+    <i class="wt-head" aria-hidden="true"><span></span><span></span></i>
   </div>`
 }
 
@@ -496,11 +496,20 @@ export const timeStyles = css`
    linear-gradient(90deg,#5b768e77 1px,transparent 1px) 0 0 / 25% 100%,
    linear-gradient(#143144,#07131f 46%,#07131f 55%,#302a21)}
  .wt-trace svg{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:.88}
- [data-playing] .wt-head:before,[data-playing] .wt-head:after{
-  content:'';position:absolute;pointer-events:none;top:0;left:var(--wt-source);height:42%;width:2px;
-  transform:translateX(-1px);background:#fff;box-shadow:0 0 5px #aff,0 0 11px 2px #83fbff
+ /* Keep the source and output on separate transforms. Their carriers
+    span the plot, so the percentages still follow its width after a resize. */
+ .wt-head{display:none}
+ [data-playing] .wt-head{display:contents}
+ [data-playing] .wt-head span{
+  position:absolute;pointer-events:none;inset:0 0 auto;height:42%;
+  transform:translateX(var(--wt-source));will-change:transform
  }
- [data-playing] .wt-head:after{top:auto;bottom:0;left:var(--wt-output);box-shadow:0 0 5px #ffb,0 0 12px 2px #ffbb5a}
+ [data-playing] .wt-head span:last-child{top:auto;bottom:0;transform:translateX(var(--wt-output))}
+ [data-playing] .wt-head span::before{
+  content:'';position:absolute;inset-block:0;left:-1px;width:2px;
+  background:#fff;box-shadow:0 0 5px #aff,0 0 11px 2px #83fbff
+ }
+ [data-playing] .wt-head span:last-child::before{box-shadow:0 0 5px #ffb,0 0 12px 2px #ffbb5a}
  .ow-time input[type=range]{
   position:relative;appearance:none;color:var(--pin,var(--wt-amber));width:100%;height:20px;
   padding:0;margin:0;min-width:0;background:linear-gradient(#7a8c9f,#304052) center/100% 2px no-repeat;

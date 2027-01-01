@@ -406,3 +406,20 @@ test('MIDI meters share a playing score but keep independent controller and hold
   assert.equal(strip.read(2.12, 520)[15].output, 0)
   assert.equal(reads, 4)
 })
+
+test('MIDI meter lookback at a wrap belongs to the lap that just finished', () => {
+  const s = new api.StepSequence()
+  s.clock(120, 16)
+  s.setNotes(1, { length: 16, notes: [{ at: 15.5, length: 0.25, note: 60, velocity: 120, late: 1 }] })
+  const view = new api.MidiLevels(s)
+  const pair = (position, now) => {
+    const { input, output } = view.read(position, now)[0]
+    return [input, output]
+  }
+  assert.deepEqual(pair(1.90, 0), [0, 0])
+  assert.deepEqual(pair(2.01, 110), [0, 0], 'the delayed attack is still almost one lap away')
+  assert.deepEqual(pair(4.01, 2110), [120, 120], 'the lookback sees the attack on the second pass')
+  const skipped = new api.MidiLevels(s)
+  skipped.read(1.9, 0)
+  assert.equal(skipped.read(4.01, 2110)[0].output, 120, 'a skipped lap still uses the right tail')
+})

@@ -235,7 +235,11 @@ export function playingIds(state: GeneratorState) {
   )
 }
 export function phraseLength(state: GeneratorState, captured?: readonly string[]) {
-  return playingIds(state).includes('junglegym') && !captured?.includes('junglegym') ? junglegym.phrase : 0
+  // The duration query needs only the presence of the multi-bar phrase.
+  const plays = state.stages
+    ? state.stages.some(stage => stage.id === 'junglegym' && !stage.bypass)
+    : state.active === 'junglegym'
+  return plays && !captured?.includes('junglegym') ? junglegym.phrase : 0
 }
 /** A generator's individual outputs, including rest lanes so part identities are stable. */
 export function generatorParts(state: GeneratorState, length: number) {

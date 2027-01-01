@@ -495,10 +495,16 @@ export const waveStyles = css`
   @container wave (max-width:480px){.ow-zoom{order:3;flex:1 0 100%;margin:0 0 4px}.ow-zoom :is(select, music-dropdown){flex:1}}
   .ow-wave { touch-action: none; cursor: ew-resize }
   .ow-wave[data-zoomed] { touch-action: auto }
+  /* The carrier spans the waveform, so a percentage translation uses
+     the full, zoomed time axis. Only its two-pixel line needs paint. */
   .ow-head { display:none }
   [data-playing] .ow-head {
-    display:block;position:absolute;pointer-events:none;inset-block:0;left:var(--ow-head);width:2px;
-    background:#fff;box-shadow:0 0 4px #aff,0 0 9px #83fbff;transform:translateX(-1px)
+    display:block;position:absolute;pointer-events:none;inset:0;
+    transform:translateX(var(--ow-head));will-change:transform
+  }
+  [data-playing] .ow-head::before {
+    content:'';position:absolute;inset-block:0;left:-1px;width:2px;
+    background:#fff;box-shadow:0 0 4px #aff,0 0 9px #83fbff
   }
   .ow-controls svg { display: block; width: 100%; height: 100%; pointer-events: none }
   .ow-empty { display: grid; place-content: center; height: 100%; font-size: 11px; color: #b4cecb; text-align: center }
