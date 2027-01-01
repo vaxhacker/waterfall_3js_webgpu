@@ -54,6 +54,13 @@ export function retireHeldSounds(song: object, names: readonly string[]) {
   if (shelf.size !== (heldSounds(song)?.size ?? 0)) publish(song, shelf)
 }
 
+/** History brings these devices back, also to a recording that is still on its way. Only for
+ * names that no other device can have had in between, so not for those of a strip. */
+export function returnHeldSounds(song: object, names: readonly string[]) {
+  const versions = lifetimes.get(song)
+  for (const name of names) versions?.delete(name)
+}
+
 /** A recording can arrive after the edit that asked for it was saved. */
 export function watchHeldSounds(song: object, changed: () => void) {
   listeners.set(song, changed)

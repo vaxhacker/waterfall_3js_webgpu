@@ -971,7 +971,7 @@ export class MusicDocuments extends EventTarget {
             song.returns ?? {},
             state,
             () => {
-              if (!same(current.copies, song.copies)) project.restoreCopies(song.copies ?? {})
+              if (!same(current.copies, song.copies)) project.revisitCopies(song.copies ?? {})
               if (!same(current.constellation, song.constellation) || !same(current.devices, song.devices)) {
                 project.placements.restore(undefined, true)
                 project.setConstellation(song.constellation ?? {})

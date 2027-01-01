@@ -1,5 +1,5 @@
 import { holeName } from '@waterfallsim/studio/scene/blkhole'
-import { holdsSound, retireHeldSounds } from '@waterfallsim/studio/scene/held-sound'
+import { holdsSound, retireHeldSounds, returnHeldSounds } from '@waterfallsim/studio/scene/held-sound'
 import { captureName, freezeName } from '@waterfallsim/studio/scene/ir-lab'
 import { InstrumentInputs, musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
 import {
@@ -362,6 +362,12 @@ export const withoutStudioReturn = (settings: Settings, id: StudioReturnId) =>
 export const holds = (settings: Settings, patch: Partial<Settings>) =>
   (Object.keys(patch) as (keyof Settings)[]).every(key => alike(settings[key], patch[key]))
 
+/** The names under which a Reverb and a BLKH0LE keep what they hold. The place is their
+ * strip, or the name of a further copy. */
+const studioHolds = (place: string) => [holeName(place), freezeName(place), captureName(place)]
+/** Those of a further copy, whichever effect it is. */
+const copyHolds = (uid: string) => [uid, ...studioHolds(uid)]
+
 export class MusicProject extends EventTarget {
   private layout = readTrackLayout({ midi: [], audio: [] })
   /** Stable addresses. A hole after deletion never changes another channel's routes. */
@@ -668,7 +674,7 @@ export class MusicProject extends EventTarget {
   }
   /** A removed strip takes its inserts with it. History brings both back. */
   private releaseStrip(strip: TrackId) {
-    const names = [holeName(strip), freezeName(strip), captureName(strip)]
+    const names = studioHolds(strip)
     for (const [id, slot] of Object.entries(this.rack)) if (slot?.strip === strip) names.push(id)
     if (names.some(name => holdsSound(this.scene, name))) this.dispatchEvent(new Event('before-change'))
     retireHeldSounds(this.scene, names)
@@ -711,11 +717,22 @@ export class MusicProject extends EventTarget {
     const removed = Object.keys(this.copiesById).filter(key => !next[key])
     if (retireRemoved && removed.length) {
       this.dispatchEvent(new Event('before-change'))
-      retireHeldSounds(this.scene, removed)
+      retireHeldSounds(this.scene, removed.flatMap(copyHolds))
       retireReels(this.scene, removed)
     }
     this.copiesById = next
     this.changed()
+  }
+  /** History goes to other copies of a song. One that comes back is the same device as before,
+   * also for a frozen sound or a take that is still on its way. */
+  revisitCopies(value: Copies) {
+    const now = this.copiesById
+    const gone = Object.keys(now).filter(uid => !value[uid])
+    const back = Object.keys(value).filter(uid => !now[uid])
+    retireHeldSounds(this.scene, gone.flatMap(copyHolds))
+    retireReels(this.scene, gone)
+    returnHeldSounds(this.scene, back.flatMap(copyHolds))
+    this.restoreCopies(value)
   }
   /** A new branch must never recycle an address from an opened score. */
   restoreScore(score: Px24XXL) {
@@ -1336,15 +1353,16 @@ export class MusicProject extends EventTarget {
   /** A knock, a reel or a frozen sound can play even without an incoming route.
    * On a return, it belongs in one of the files of the tracks that feed it. */
   playsAlone(strip: ChannelId) {
+    const frozen = (place: string) =>
+      holdsSound(this.scene, holeName(place)) || holdsSound(this.scene, freezeName(place))
     return (
-      holdsSound(this.scene, holeName(strip)) ||
-      holdsSound(this.scene, freezeName(strip)) ||
+      frozen(strip) ||
       Object.entries(this.copies).some(
         ([key, copy]) =>
-          'module' in copy &&
           copy.strip === strip &&
-          copy.on &&
-          (constellationDevices[copy.module]?.playsAlone || holdsSound(this.scene, key)),
+          ('module' in copy
+            ? copy.on && (constellationDevices[copy.module]?.playsAlone || holdsSound(this.scene, key))
+            : frozen(key)),
       ) ||
       Object.entries(this.rack).some(
         ([id, slot]) =>
