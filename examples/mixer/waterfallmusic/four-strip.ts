@@ -164,6 +164,10 @@ export class Strip {
   readonly b = new Glide()
   /** What a mono track's meter shows, the fader before the pan law. */
   private readonly fader = new Glide()
+  private readonly pan = new Glide()
+  private lastPan = NaN
+  private leftScale = 1
+  private rightScale = 1
   max = 0
   energy = 0
   hp = 0
@@ -188,10 +192,8 @@ export class Strip {
   mix(c: FourStrip, initial = false) {
     const go = initial || !this.c ? 'jump' : 'move'
     this.c = c
-    const angle = ((c.pan + 1) * Math.PI) / 4
-    const gain = c.mute ? 0 : c.level
-    this.gains[0][go](gain * (this.i < 4 ? Math.cos(angle) : Math.min(1, 1 - c.pan)))
-    this.gains[1][go](gain * (this.i < 4 ? Math.sin(angle) : Math.min(1, 1 + c.pan)))
+    this.fader[go](c.mute ? 0 : c.level)
+    this.pan[go](c.pan)
     this.a[go](c.a)
     this.b[go](c.b)
   }
@@ -214,32 +216,41 @@ export class Strip {
 
   run() {
     const [left, right] = this.x
-    const c = this.c!
     if (this.i !== 6) this.heat()
     this.equalizer.run(left, right)
     this.compressor.run(left, right)
     this.tape.run(left, right)
-    // Meter mono tracks after the fader, before the pan law splits their energy.
-    if (this.i < 4) {
-      this.fader.move(c.mute ? 0 : c.level)
-      for (let n = 0; n < BLOCK; n++) {
-        const x = left[n]! * this.fader.next()
+    // The stereo bus puts its valve after the tape stage.
+    if (this.i === 6) this.heat()
+    const mono = this.i < 4
+    let l = 0
+    let r = 0
+    for (let n = 0; n < BLOCK; n++) {
+      // Glide the knob itself. Interpolating the two channel gains
+      // independently loses power halfway across a quick pan.
+      const pan = this.pan.next()
+      if (pan !== this.lastPan) {
+        this.lastPan = pan
+        const angle = ((pan + 1) * Math.PI) / 4
+        this.leftScale = mono ? Math.cos(angle) : Math.min(1, 1 - pan)
+        this.rightScale = mono ? Math.sin(angle) : Math.min(1, 1 + pan)
+      }
+      const gain = this.fader.next()
+      if (mono) {
+        const x = left[n]! * gain
         this.energy -= this.hist[this.hp]!
         this.hist[this.hp] = x * x
         this.energy += this.hist[this.hp]!
         this.hp = (this.hp + 1) % this.hist.length
       }
+      l = gain * this.leftScale
+      r = gain * this.rightScale
+      left[n] = left[n]! * l
+      right[n] = right[n]! * r
+      this.max = Math.max(this.max, Math.abs(left[n]!), Math.abs(right[n]!))
     }
-    // The stereo bus puts its valve after the tape stage.
-    if (this.i === 6) this.heat()
-    for (let side = 0; side < 2; side++) {
-      const samples = this.x[side]!
-      const gain = this.gains[side]!
-      for (let n = 0; n < BLOCK; n++) {
-        samples[n] = samples[n]! * gain.next()
-        this.max = Math.max(this.max, Math.abs(samples[n]!))
-      }
-    }
+    this.gains[0].jump(l)
+    this.gains[1].jump(r)
   }
 
   private heat() {

@@ -136,6 +136,8 @@ export class FourEngine {
   private dryGain = 1
   private roomGain = 1
   private parallelGain = 1
+  private readonly masterGate = new Glide()
+  private parked = false
 
   private readonly levels = stereo(rmsFrames)
   private readonly peaks = [0, 0]
@@ -178,6 +180,7 @@ export class FourEngine {
     const frames = data[0]?.length ?? 0
     this.data = frames && data.length === 4 && data.every(lane => lane.length === frames) ? data : []
     this.frame = this.t = this.motor = this.metered = 0
+    this.parked = false
     this.dryGain = this.roomGain = this.parallelGain = 1
     this.running = false
     for (const h of this.heads) h.fade = 0
@@ -388,6 +391,17 @@ export class FourEngine {
     }
     out.run()
     w.process(c, out.x)
+    // Stutter can replay a slice recorded before Master was closed.
+    // Gate after Mods while retaining the drive into every circuit.
+    const master = out.c!
+    const target = master.mute || master.level === 0 ? 0 : 1
+    if (!this.frame || this.parked) this.masterGate.jump(target)
+    else this.masterGate.move(target)
+    for (let n = 0; n < BLOCK; n++) {
+      const gain = this.masterGate.next()
+      out.x[0][n]! *= gain
+      out.x[1][n]! *= gain
+    }
   }
 
   private measure(left: Float32Array, right: Float32Array) {
@@ -444,6 +458,7 @@ export class FourEngine {
     if (this.running || this.cfg.hand !== null) this.resting = 0
     else this.resting += BLOCK
     if (!this.data.length || !this.bank || this.resting > RATE * 10) {
+      this.parked = true
       left.fill(0)
       right.fill(0)
       this.land(left, right)
@@ -452,10 +467,24 @@ export class FourEngine {
     const reverb = this.tr[4]!,
       parallel = this.tr[5]!,
       out = this.tr[6]!
+    // Nothing advanced the glides while the desk slept. Start directly
+    // at the parked controls without replaying the previous mix.
+    if (this.parked) {
+      for (let i = 0; i < this.tr.length; i++) this.tr[i]!.mix(this.bank[i]!, true)
+      this.decay.jump(this.bank[4]!.decay)
+      this.tone.jump(this.bank[4]!.tone)
+    }
+    if (!this.frame || this.parked) {
+      const mode = this.cfg.solo
+      this.dryGain = Number(mode === 0 || mode === 3)
+      this.roomGain = Number(mode === 0 || mode === 1)
+      this.parallelGain = Number(mode === 0 || mode === 2)
+    }
     this.play()
     this.sends(reverb, parallel, out)
     this.returns(reverb, parallel)
     this.sum(reverb, parallel, out)
+    this.parked = false
     this.limiter.process(protection, out.x[0], out.x[1], left, right)
     this.land(left, right)
     this.measure(left, right)

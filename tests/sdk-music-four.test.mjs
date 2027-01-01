@@ -187,6 +187,69 @@ test('Four keeps a parked cassette asleep during fader bursts until Play', () =>
   assert.equal(engine.tr[0].c.level, .99)
 })
 
+test('Four resumes a parked tape at the new mute, send and solo targets', () => {
+  const { engine, cfg, block } = setup()
+  for (let i = 0; i < 10; i++) block()
+  assert.ok(engine.tr[0].x[0].some(Boolean))
+  engine.command({ run: false, seek: 1 })
+  engine.resting = RATE * 10
+  block()
+  engine.command({ strip: { index: 0, settings: { level: 1, a: .35, b: .6, pan: 0, mute: true } } })
+  engine.command({ cfg: { ...cfg, solo: 1 } })
+  engine.command({ run: true })
+  block()
+  for (const side of engine.tr[0].x) assert.ok(!side.some(Boolean))
+  assert.equal(engine.tr[0].a.value, .35)
+  assert.equal(engine.tr[0].b.value, .6)
+  assert.equal(engine.dryGain, 0)
+  assert.equal(engine.parallelGain, 0)
+})
+
+test('Four starts with the selected return solo and no dry attack', () => {
+  const { cfg, engine, block, l, r } = setup()
+  engine.command({ cfg: { ...cfg, solo: 1 } })
+  for (let i = 0; i < 32; i++) {
+    block()
+    assert.ok(!l.some(Boolean) && !r.some(Boolean))
+  }
+})
+
+test('Four Master silences a held Stutter and opens it smoothly again', () => {
+  for (const mute of [true, false]) {
+    const { cfg, engine, block, l, r } = setup()
+    for (let i = 0; i < 60; i++) block()
+    engine.command({ cfg: { ...cfg, mods: true, rep: true, repeat: 40 } })
+    for (let i = 0; i < 30; i++) block()
+    assert.ok(engine.mods.once && l.some(Boolean) && r.some(Boolean))
+    const master = (level, mute) => engine.command({ strip: { index: 6, settings: { level, pan: 0, a: 0, b: 0, mute } } })
+    master(mute ? .75 : 0, mute)
+    for (let i = 0; i < 36; i++) block()
+    assert.ok(!l.some(Boolean) && !r.some(Boolean), 'the held slice must follow Master')
+    master(.75, false)
+    for (let i = 0; i < 36; i++) block()
+    assert.ok(engine.mods.once && l.some(Boolean) && r.some(Boolean))
+  }
+})
+
+test('Four follows its mono equal-power and stereo balance laws throughout a fast pan', () => {
+  for (const index of [0, 4, 6]) {
+    const strip = new Strip(index)
+    const c = { ...makeBank(false)[index], eq: 0, comp: 0, tape: 0, tube: 0, level: 1, pan: -1 }
+    strip.set(c)
+    const run = () => { for (const side of strip.x) side.fill(.5); strip.run() }
+    run()
+    strip.mix({ ...c, pan: 1 })
+    for (let i = 0; i < 8; i++) {
+      run()
+      for (let n = 0; n < BLOCK; n++) {
+        const l = strip.x[0][n], r = strip.x[1][n]
+        if (index < 4) assert.ok(Math.abs(l*l + r*r - .25) < 1e-6)
+        else assert.equal(Math.max(l, r), .5)
+      }
+    }
+  }
+})
+
 test('Four single-strip messages preserve the sound of a whole bank without rebuilding other strips', () => {
   const target = setup(), reference = setup()
   const configured = []
