@@ -133,8 +133,10 @@ export class SongKeeper {
   constructor(private readonly page: Window & typeof globalThis = window) {
     page.addEventListener('pagehide', () => this.save(true))
     page.document.addEventListener('visibilitychange', () => {
-      if (page.document.hidden) this.save()
-      else this.savedWhileHidden = false
+      if (page.document.hidden) return this.save()
+      this.savedWhileHidden = false
+      // A hidden tab does not repeat a failed write, see `failed`.
+      if (this.dirty) this.plan()
     })
     // Nobody hears or sees a save, but in the middle of a drag it could drop a frame.
     page.addEventListener('pointerdown', () => this.press(true), { capture: true })

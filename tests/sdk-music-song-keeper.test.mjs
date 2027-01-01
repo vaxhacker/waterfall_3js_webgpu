@@ -1202,6 +1202,27 @@ test('a slow disk still opens the song on reload and cannot replace later edits'
   assert.equal(disk.rows('songs').find(row => row.id === id).song, first)
 })
 
+test('a save that failed in a hidden tab is tried again as soon as the tab is back', async t => {
+  const { open, disk } = browser(t)
+  const tab = await open(), { document } = tab.page
+  const show = hidden => {
+    document.hidden = hidden
+    document.dispatchEvent(new Event('visibilitychange'))
+  }
+  tab.note(1)
+  disk.size = 0
+  show(true)
+  await tab.second()
+  assert.equal(tab.stored, undefined)
+  // Somebody made room in the meantime. Nobody edits the song again.
+  disk.size = Infinity
+  show(false)
+  await tab.second()
+  assert.equal(tab.stored?.song, tab.song())
+  assert.equal(tab.documents.saveState, '')
+})
+
+
 test('a score-only draft reuses unchanged recordings from the matching committed song', async t => {
   const { open, disk } = browser(t)
   const memory = new Map()
