@@ -21,7 +21,7 @@ import {
 import { MidiGates } from '@waterfallmusic/sdk/gates'
 import { prepareFourier } from '@waterfallsim/sdk/audio/fourier'
 import { watchAvenue } from '@waterfallsim/studio/scene/insert'
-import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
+import { isMovingPlan, isSpectralPlan, readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { finishAudioRender } from '@waterfallsim/sdk/audio/render'
 import { movingEQCandidates } from '@waterfallsim/studio/scene/insert-path'
 import { chooseSpeaker, speakerReady } from '@waterfallsim/studio/scene/audio-output'
@@ -627,6 +627,31 @@ function startParts(
   } catch (error) {
     release()
     throw error
+  }
+}
+
+type EQPlans = Parameters<typeof readyToMove>[1]
+/** How many processors the moving bands of these EQs need. Spectral bands have one of
+ * their own, beside the one for whole bands. */
+const processors = (plans: ReturnType<EQPlans>) =>
+  plans.some(isSpectralPlan) ? 2 : plans.some(isMovingPlan) ? 1 : 0
+/** Wait for the processors of the moving bands, and say whether that took any time. An EQ
+ * or a band can go meanwhile, and then nothing needs its processor any more. What the
+ * song still needs has to load, or Play ends with the error. */
+async function bandsReady(ctx: BaseAudioContext, read: EQPlans) {
+  let needed = 0
+  const plans = () => {
+    const now = read()
+    needed = processors(now)
+    return now
+  }
+  for (let waited = false; ; waited = true) {
+    try {
+      return (await readyToMove(ctx, plans)) || waited
+    } catch (error) {
+      // Ask again only for less than before, so this ends after two more rounds at most.
+      if (processors(read()) >= needed) throw error
+    }
   }
 }
 
@@ -1586,9 +1611,9 @@ export class MusicTransport extends EventTarget {
       const ctx = audio.context!
       // On the very first Play the processors still have to load, for the
       // settings that a route or lane has at this place in the song.
-      const loadedEQ = await readyToMove(ctx, () =>
-        movingEQCandidates(this.project.frame(this.offset, false, true)),
-      )
+      const plans = () => movingEQCandidates(this.project.frame(this.offset, false, true))
+      const eqs = () => processors(plans()) > 0 && bandsReady(ctx, plans)
+      const loadedEQ = await eqs()
       if (ticket !== this.ticket) return
       const { sequence } = this.project
       const { reopening } = this
@@ -1638,10 +1663,7 @@ export class MusicTransport extends EventTarget {
           do {
             if (ticket !== this.ticket) return
             await speakerReady(ctx)
-          } while (
-            ticket === this.ticket &&
-            (await readyToMove(ctx, () => movingEQCandidates(this.project.frame(this.offset, false, true))))
-          )
+          } while (ticket === this.ticket && (await eqs()))
         }
         if (ticket !== this.ticket) return
       } while (wish !== this.wish || bounce !== this.bounce)
