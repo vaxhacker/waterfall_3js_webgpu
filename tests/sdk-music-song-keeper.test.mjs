@@ -1416,7 +1416,7 @@ test('a score-only draft keeps its recording when the preceding save lands durin
 
 for (const changed of ['before', 'during', 'after']) {
   test('a large Freeze changed ' + changed + ' the pending save stays with its own score', async t => {
-    const { open } = browser(t)
+    const { open, disk } = browser(t)
     const a = await open()
     const hold = value => {
       const samples = new Float32Array(1_000_001)
@@ -1434,6 +1434,7 @@ for (const changed of ['before', 'during', 'after']) {
     a.note(3)
     if (changed === 'after') hold(.75)
     const edited = a.song()
+    const original = a.stored.id
     const b = await a.reload()
     assert.equal(a.stored.song, submitted)
     assert.equal(b.song(), edited)
@@ -1442,6 +1443,46 @@ for (const changed of ['before', 'during', 'after']) {
     assert.equal(shelfOf(b).read()?.parts[0][0], expected)
     await b.second()
     assert.equal(b.stored.held?.get('highmist')?.parts[0][0], expected)
+    if (changed === 'after') {
+      const previous = () => disk.rows('songs').find(row => row.id === original)
+      assert.equal(previous()?.held?.get('highmist')?.parts[0][0], .25, 'do not replace the last good recording')
+      assert.notEqual(b.stored.id, original)
+      assert.equal((await b.reload()).song(), edited)
+      assert.equal(previous()?.song, submitted)
+    } else assert.equal(b.stored.id, original)
+  })
+}
+
+for (const choice of ['copy', 'score']) {
+  test('incomplete Swap back recovery offers separate copies · ' + choice, async t => {
+    const { open, disk } = browser(t)
+    const a = await open()
+    a.note(1)
+    shelfOf(a).keep({ parts: [Float32Array.of(.125)], size: 512 })
+    await a.second()
+    const saved = a.stored
+    a.keeper.db.transaction = () => { throw new DOMException('closing', 'InvalidStateError') }
+    a.note(2)
+    shelfOf(a).keep({ parts: [new Float32Array(1_000_001).fill(.5)], size: 512 })
+    a.documents.clear()
+    a.note(3)
+    const edited = a.song()
+    await a.leave()
+    const choices = []
+    const b = await open(a.memory, { choose: async (reason, stamp) => {
+      choices.push([reason, stamp])
+      return choice
+    } })
+    assert.deepEqual(choices, [['recordings', saved.used]])
+    assert.equal(b.song(), choice === 'score' ? edited : saved.song)
+    if (choice === 'score') {
+      assert.equal(b.documents.saveState, 'Score only')
+      assert.equal(b.documents.otherSounds?.get('highmist'), undefined)
+    } else assert.equal(shelfOf(b).read()?.parts[0][0], .125)
+    b.note(4)
+    await b.second()
+    assert.notEqual(b.stored.id, saved.id)
+    assert.equal(disk.rows('songs').find(row => row.id === saved.id)?.held?.get('highmist')?.parts[0][0], .125)
   })
 }
 

@@ -38,6 +38,8 @@ type Side = (typeof sides)[number]
 type Place = readonly [side: Side, name: string, from: Side, stored: string]
 /** Long recordings do not fit in a draft, but most of them are already on the disk. */
 interface Draft extends Kept {
+  /** Includes both sides of Swap back, even when no samples fit in storage. */
+  readonly expectedRecordings?: number
   /** Older drafts named one disk version for the entire pair of maps. */
   readonly soundsAt?: number
   /** Where to find them in the record that was written at `used`. */
@@ -78,6 +80,13 @@ function complete(draft: Draft, disk: Kept): Draft {
 const has = (disk: Kept, sound: HeldSound) =>
   sides.some(side => [...(disk[side]?.values() ?? [])].includes(sound))
 const recorded = ({ held, otherHeld }: Kept) => (held?.size ?? 0) + (otherHeld?.size ?? 0)
+
+// Compare after exact disk matches have been restored. Legacy drafts never
+// carried this count, so an intentionally empty score is not a missing take.
+function incomplete(draft: Draft) {
+  const expected = draft.expectedRecordings
+  return expected !== undefined && Number.isSafeInteger(expected) && expected > recorded(draft)
+}
 
 /** A page leaving before IndexedDB confirms a write needs text copies of
  * recordings. Keep the original bytes and the device-specific metadata. */
@@ -227,7 +236,8 @@ export class SongKeeper {
       if (!text) return
       try {
         // Older temporary copies in session storage had no id or timestamp.
-        const { id = songId(), used = 0, song, other, held, otherHeld, stored, soundsAt } = JSON.parse(text)
+        const { id = songId(), used = 0, song, other, held, otherHeld, stored, soundsAt, expectedRecordings } =
+          JSON.parse(text)
         if (typeof id !== 'string' || !id || (expected && id !== expected) || !Number.isFinite(used)) return
         if (typeof song !== 'string' || (other !== undefined && typeof other !== 'string')) return
         const existing = copies.get(id)
@@ -238,6 +248,7 @@ export class SongKeeper {
           other,
           stored,
           soundsAt,
+          expectedRecordings,
           held: unpack(held),
           otherHeld: unpack(otherHeld),
         }
@@ -341,6 +352,14 @@ export class SongKeeper {
     const copy = found.copies.shift()!
     documents.recover(copy.song, copy.other, copy.held, copy.otherHeld)
     this.reading = false
+    if (copy === found.draft && incomplete(found.draft)) {
+      // Never let the first autosave replace a good take with a score-only
+      // draft. Keep the original and its draft together under their old ID.
+      found.release?.()
+      documents.saveState = 'Score only'
+      this.dirty = true
+      return
+    }
     // An explicitly recovered copy starts a new song on its first edit. Never
     // promote it over the failed record on an idle save or when leaving the page.
     if (copy !== found.newest && copy !== found.draft) {
@@ -370,8 +389,21 @@ export class SongKeeper {
    * Only offer another version of this song, never a different closed tab. */
   async first<D extends { readonly shell: Parameters<typeof drawn>[0]; close(): void }>(
     mount: () => D,
-    choose?: (failure: 'read' | 'open', earlier?: number) => Promise<'copy' | 'new'>,
+    choose?: (failure: 'read' | 'open' | 'recordings', earlier?: number) => Promise<'copy' | 'score' | 'new'>,
   ) {
+    const first = this.found.find(item => item.copies.length)
+    if (choose && first?.draft && first.copies[0] === first.draft && incomplete(first.draft)) {
+      // A late database read must not change the choices under the musician.
+      this.started = true
+      const choice = await choose('recordings', first.newest?.used)
+      if (choice !== 'score') {
+        for (const song of this.found.splice(0)) song.release?.()
+        if (choice === 'copy' && first.newest) {
+          // Open the committed score with its own audio as a detached copy.
+          this.found.push({ copies: first.copies.slice(1), newest: undefined, checkedDisk: false, release: undefined })
+        }
+      }
+    }
     for (;;) {
       const candidate = this.found[0]
       const remaining = candidate?.copies.length
@@ -499,6 +531,7 @@ export class SongKeeper {
           song,
           other,
           stored,
+          expectedRecordings: sounds.length,
           held: pack(held, packed),
           otherHeld: pack(otherHeld, packed),
         })

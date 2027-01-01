@@ -33,16 +33,17 @@ function open(desk: MusicHost) {
 }
 // Leave the cover up until the musician chooses what to open. Reload retries
 // the original even if the failure was in the desk's first drawing.
-function recover(failure: 'read' | 'open', earlier?: number) {
+function recover(failure: 'read' | 'open' | 'recordings', earlier?: number) {
   const element = requiredElements(document)
   const cover = element('music-opening')
   const status = element('[data-status]', cover)
   cover.setAttribute('failure', '')
-  status.textContent =
-    failure === 'read'
-      ? 'The saved song could not be read. Your saved versions are unchanged.'
-      : 'The studio could not open this song. Your saved versions are unchanged.'
-  return new Promise<'copy' | 'new'>(resolve => {
+  status.textContent = {
+    recordings: 'Some recordings are missing from the latest score. Opening a copy keeps saved versions unchanged.',
+    read: 'The saved song could not be read. Your saved versions are unchanged.',
+    open: 'The studio could not open this song. Your saved versions are unchanged.',
+  }[failure]
+  return new Promise<'copy' | 'score' | 'new'>(resolve => {
     const actions: HTMLButtonElement[] = []
     function action(label: string, run: () => void) {
       const button = document.createElement('button')
@@ -51,13 +52,15 @@ function recover(failure: 'read' | 'open', earlier?: number) {
       actions.push(button)
       cover.append(button)
     }
-    function openVersion(choice: 'copy' | 'new') {
+    function openVersion(choice: 'copy' | 'score' | 'new') {
       for (const button of actions) button.remove()
       status.textContent = 'Opening studio…'
       cover.removeAttribute('failure')
       resolve(choice)
     }
     action('Reload', () => location.reload())
+    if (failure === 'recordings')
+      action('Open latest score with missing audio as a copy', () => openVersion('score'))
     if (earlier !== undefined) {
       const date = earlier ? ` from ${new Date(earlier).toLocaleString()}` : ''
       action(`Open a copy${date}`, () => openVersion('copy'))
