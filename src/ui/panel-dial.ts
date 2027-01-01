@@ -1,3 +1,4 @@
+import { rangeKey } from '@waterfallsim/studio/ui/knob-response'
 import { html, LitElement, svg } from 'lit'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
@@ -46,7 +47,7 @@ export class PanelDial extends LitElement {
   protected override render() {
     const share = this.max > this.min ? (this.value - this.min) / (this.max - this.min) : 0
     return html`${scale}<div class="dial-face" style=${'--angle:' + (share - .5) * 280 + 'deg'}></div>
-      <input type="range" aria-label=${this.label + ' dial'} min=${this.min} max=${this.max}
+      <input type="range" @keydown=${rangeKey} aria-label=${this.label + ' dial'} min=${this.min} max=${this.max}
         step=${this.step} .value=${String(this.value)}
         @pointerdown=${(e: PointerEvent) => this.drag.start(e, this.value)}
         @pointermove=${(e: PointerEvent) => this.drag.move(e)}

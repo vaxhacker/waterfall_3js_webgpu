@@ -1,3 +1,4 @@
+import { rangeKey } from '@waterfallsim/studio/ui/knob-response'
 import { css, html, nothing, type PropertyValues } from 'lit'
 import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
@@ -29,7 +30,7 @@ export function channelKnob(
   const formatted = reading(value, k)
   return html`<label class="knob" data-control=${k} title=${title + ' · ' + (cc === null ? 'Program change' : 'CC ' + cc) + ' · Double-click to reset'}>
     <i style=${'--turn:' + (value - 64) * 2.1 + 'deg'}></i>
-    <input type="range" min="0" max="127" step="1" aria-label=${label}
+    <input type="range" @keydown=${rangeKey} data-knob-center=${k === 'pan' ? 64 : nothing} min="0" max="127" step="1" aria-label=${label}
       aria-valuetext=${formatted} .value=${String(value)}
       @pointerdown=${(e: PointerEvent) => rotary.start(e, value)}
       @pointermove=${(e: PointerEvent) => rotary.move(e)}
@@ -125,6 +126,7 @@ export class MusicChannelStrip extends SequencePanel {
         )}</div>
       </div>
       <label class="volume">VOL${rangeInput({
+        response: 'slider',
         label: label + ' volume',
         value: part.volume,
         min: 0,

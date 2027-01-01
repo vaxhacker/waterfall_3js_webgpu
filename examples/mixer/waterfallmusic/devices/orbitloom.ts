@@ -1089,7 +1089,7 @@ function face(f: Face) {
       <span>${label}</span>
       <i style=${'--ol-angle:' + (-142 + ((v - field.min) * 284) / (field.max - field.min)) + 'deg'}></i>
       <b>${v > 0 && field.min < 0 ? '+' : ''}${v}${unit}</b>
-      <input ?disabled=${field.shown?.(p) === false} aria-label=${field.label} type="range" min=${field.min} max=${field.max} step=${field.step} .value=${String(v)}
+      <input ?disabled=${field.shown?.(p) === false} aria-label=${field.label} type="range" min=${field.min} max=${field.max} data-response="dial" data-knob-unit=${field.unit ?? ''} step=${field.step} .value=${String(v)}
         @input=${(event: Event) => put(key, (event.target as HTMLInputElement).valueAsNumber)}>
     </label>`
   }

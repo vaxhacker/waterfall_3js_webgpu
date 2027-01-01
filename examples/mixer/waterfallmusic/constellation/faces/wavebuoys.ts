@@ -183,6 +183,7 @@ function slider({ patch: p, change }: Face, key: string, label: string, name: st
     </span>
     <span style="display:grid;grid-template-columns:minmax(0,1fr);align-items:center;min-height:24px">
       ${rangeInput({
+        response: 'slider',
         label,
         name,
         value,

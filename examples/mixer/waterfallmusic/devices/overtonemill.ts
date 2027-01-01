@@ -912,7 +912,7 @@ function millFace(state: Face): ReturnType<Face['html']> {
       <span>${name}</span>
       <i aria-hidden="true"><b></b></i>
       <output>${text}</output>
-      <input type="range" min=${min} max=${max} step="1" .value=${String(v)}
+      <input type="range" min=${min} max=${max} step="1" .value=${String(v)} data-response="dial"
         aria-label=${name} aria-valuetext=${text} @input=${edit(key)} />
     </label>`
   }
