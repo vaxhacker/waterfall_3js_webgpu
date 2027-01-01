@@ -1,4 +1,5 @@
 import { heldSounds, watchHeldSounds, type HeldSounds } from '@waterfallsim/studio/scene/held-sound'
+import { rememberReels, sameReels, type Reels } from '@waterfallmusic/sdk/constellation/threeweirs'
 import { emptySong, type MusicDocuments } from '@waterfallmusic/sdk/documents'
 import { drawn } from '@waterfallmusic/sdk/opening'
 import { idle } from '@waterfallsim/studio/ui/spare-moments'
@@ -26,6 +27,9 @@ interface Kept {
   readonly other: string | undefined
   readonly held?: HeldSounds | undefined
   readonly otherHeld?: HeldSounds | undefined
+  /** What every Three Weirs recorded, up to 20 s on each of its three reels. */
+  readonly reels?: Reels | undefined
+  readonly otherReels?: Reels | undefined
 }
 /** Only a page leaving before IndexedDB is available needs text copies of
  * recordings. Keep the original bytes and the device-specific metadata. */
@@ -254,7 +258,8 @@ export class SongKeeper {
         continue
       }
       try {
-        documents.recover(copy.song, copy.other, copy.held, copy.otherHeld)
+        const { song, other, held, otherHeld, reels, otherReels } = copy
+        documents.recover(song, other, held, otherHeld, reels, otherReels)
       } catch {
         continue
       }
@@ -421,6 +426,10 @@ export class SongKeeper {
       const other = documents.other
       const held = heldSounds(documents.project.scene)
       const otherHeld = documents.otherSounds
+      // Those of a device that has gone wait for an Undo, which ends with the page.
+      const { scene, constellation, copies } = documents.project
+      const reels = rememberReels(scene, name => !!(constellation[name] ?? copies[name]))
+      const { otherReels } = documents
       this.cost = performance.now() - began
       if (!this.saved && !this.writing && !this.proven && !other && !held && song === emptySong()) {
         this.dirty = false
@@ -434,6 +443,8 @@ export class SongKeeper {
         other,
         held,
         otherHeld,
+        reels,
+        otherReels,
       }
       const latest = db ? (this.writing ?? this.saved) : this.temporary
       const same =
@@ -441,7 +452,9 @@ export class SongKeeper {
         song === latest.song &&
         other === latest.other &&
         held === latest.held &&
-        otherHeld === latest.otherHeld
+        otherHeld === latest.otherHeld &&
+        sameReels(reels, latest.reels) &&
+        sameReels(otherReels, latest.otherReels)
       if (!db) {
         if (!same) this.carry(kept)
         this.cost = performance.now() - began

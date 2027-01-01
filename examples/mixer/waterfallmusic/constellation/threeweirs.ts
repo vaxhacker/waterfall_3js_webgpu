@@ -586,10 +586,18 @@ export function copyReels(from: object, to: object) {
   if (all) shelves.set(to, copied(all))
 }
 
-/** History keeps the reels of each step. A song file has only the tape set. */
-export function rememberReels(song: object): Reels | undefined {
+/** History keeps the reels of each step, and the browser those of its own copy of the
+ * song. A song file has only the tape set. `wanted` picks some of the devices. */
+export function rememberReels(song: object, wanted = (_name: string) => true): Reels | undefined {
   const all = shelves.get(song)
-  return all && copied(all)
+  return all && copied(new Map([...all].filter(([name]) => wanted(name))))
+}
+/** Whether both hold the same takes. Each call above makes new objects around them. */
+export function sameReels(a: Reels = new Map(), b: Reels = new Map()) {
+  const same = (x: Shelf, y?: Shelf) =>
+    x.slot === y?.slot &&
+    reels.every((_, i) => x.reels[i]?.take === y.reels[i]?.take && x.reels[i]?.record === y.reels[i]?.record)
+  return a.size === b.size && [...a].every(([name, shelf]) => same(shelf, b.get(name)))
 }
 const erased: Take = { left: new Float32Array(), right: new Float32Array(), rate: 48000 }
 /** A device that is added begins with empty reels, also under the name of one that has

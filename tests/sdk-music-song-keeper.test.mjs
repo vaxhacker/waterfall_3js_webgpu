@@ -12,6 +12,8 @@ const api = await bundle(`
   export { MusicHistory } from '@waterfallmusic/sdk/history'
   export { ownSounds, soundShelf } from '@waterfallsim/studio/scene/held-sound'
   export { addStripDevice, stripDevices } from '@waterfallmusic/sdk/track-devices'
+  export { devices } from '@waterfallmusic/sdk/constellation/bank'
+  export { rememberReels } from '@waterfallmusic/sdk/constellation/threeweirs'
   export { SongKeeper } from '@waterfallmusic/sdk/song-keeper'
 `)
 const empty = api.emptySong()
@@ -566,6 +568,65 @@ test('a reload brings back what every copy of an effect holds, and a new copy ta
   assert.deepEqual(heard(), [.25, .5, undefined])
   api.stripDevices(tab.project, strip).find(({ uid }) => uid === 'constellation:highmist').remove()
   assert.deepEqual(heard(), [undefined, .5, undefined])
+})
+
+test('a reload and Swap back bring back what every Three Weirs recorded', async t => {
+  const { open, disk } = browser(t)
+  let tab = await open()
+  /** Record this level on all reels of one of them, from Play to Stop. */
+  const record = (name, level) => {
+    let script
+    const node = () => ({ connect: to => to, disconnect() {} })
+    const ctx = { sampleRate: 48000, currentTime: 0, createGain: node, createScriptProcessor: () => script = node() }
+    const unit = api.devices.threeweirs.create(ctx, node(), undefined, name)
+    const { patch } = tab.project.copies[name] ?? tab.project.constellation.threeweirs
+    unit.stream(tab.project.scene, patch)
+    unit.update({ ...patch, record1: 1, record2: 1, record3: 1 }, 48, 120)
+    for (let i = 0; i < 20; i++) script.onaudioprocess({
+      inputBuffer: { length: 512, getChannelData: () => new Float32Array(512).fill(level) },
+      outputBuffer: { getChannelData: () => new Float32Array(512) },
+    })
+    unit.close()
+    // Stop is an edit for the page.
+    tab.transport.dispatchEvent(new Event('change'))
+  }
+  // The number of a further copy is never used twice before a reload.
+  const names = () => ['threeweirs', ...Object.keys(tab.project.copies)]
+  const heard = () => names().map(name => api.rememberReels(tab.project.scene)?.get(name)?.reels[0]?.take.left[0] ?? 0)
+  const start = (tempo, levels) => {
+    const strip = tab.project.addAudioTrack()
+    for (const _ of levels) api.addStripDevice(tab.project, strip, 'constellation:threeweirs')
+    tab.project.sequence.clock(tempo)
+    for (const [i, name] of names().entries()) record(name, levels[i])
+    return strip
+  }
+  start(96, [.25, .5])
+  tab.documents.clear()
+  const strip = start(132, [-.25, -.5])
+  await tab.second()
+  // No goodbye from the page.
+  tab.crash()
+  tab = await open(tab.memory)
+  assert.deepEqual(heard(), [-.25, -.5], 'after a crash')
+  tab.documents.revert()
+  assert.deepEqual(heard(), [.25, .5], 'Swap back')
+  tab.documents.revert()
+  // A new take alone is a reason to save, and the same ones are none.
+  await tab.second()
+  const { used } = tab.stored
+  tab.transport.dispatchEvent(new Event('change'))
+  await tab.second()
+  assert.equal(tab.stored.used, used)
+  const copy = names()[1]
+  record(copy, .75)
+  await tab.second()
+  assert.deepEqual([...disk.rows('songs')[0].reels].map(([name, { reels }]) => [name, reels[0].take.left[0]]), [['threeweirs', -.25], [copy, .75]])
+  // What a removed one recorded is only for Undo.
+  api.stripDevices(tab.project, strip).find(({ uid }) => uid === copy).remove()
+  tab = await tab.reload()
+  assert.deepEqual(heard(), [-.25])
+  assert.deepEqual([...disk.rows('songs')[0].reels.keys()], ['threeweirs'])
+  assert.equal(tab.project.sequence.tempo, 132)
 })
 
 test('a fault before a desk even asks for a song cannot spin in the recovery loop', async t => {

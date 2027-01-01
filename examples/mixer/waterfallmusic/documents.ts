@@ -1,5 +1,6 @@
 import { readCopies, type Copies } from '@waterfallmusic/sdk/effect-copies'
 import { heldSounds, restoreHeldSounds, type HeldSounds } from '@waterfallsim/studio/scene/held-sound'
+import { rememberReels, restoreReels, type Reels } from '@waterfallmusic/sdk/constellation/threeweirs'
 import {
   mixerBuses,
   checkedReturns,
@@ -871,17 +872,32 @@ export class MusicDocuments extends EventTarget {
     return this.previous && heldSounds(this.previous.scene)
   }
 
+  /** What its Three Weirs recorded, which is not in the file either. */
+  get otherReels() {
+    return this.previous && rememberReels(this.previous.scene)
+  }
+
   /** Start over. Swap back returns to the song that was here. */
   clear(): void {
     this.open(emptySong())
   }
   /** Open the song of an earlier visit, along with the one that it could swap back to. */
-  recover(json: string, other?: string, held?: HeldSounds, otherHeld?: HeldSounds): void {
+  recover(
+    json: string,
+    other?: string,
+    held?: HeldSounds,
+    otherHeld?: HeldSounds,
+    reels?: Reels,
+    otherReels?: Reels,
+  ): void {
     const scene = {}
     restoreHeldSounds(scene, held)
+    restoreReels(scene, reels)
     this.open(json, scene)
     this.previous = other === undefined ? undefined : { text: other, scene: {} }
-    if (this.previous) restoreHeldSounds(this.previous.scene, otherHeld)
+    if (!this.previous) return
+    restoreHeldSounds(this.previous.scene, otherHeld)
+    restoreReels(this.previous.scene, otherReels)
   }
 }
 
