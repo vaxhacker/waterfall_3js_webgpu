@@ -369,7 +369,9 @@ test('modulators and pattern instruments have separate positions on the same tra
 
 const apps = ['lfo', 'sensor', 'octopus']
 const arm = key => ({ key, low: -50, high: 50, at: 50, home: 0, curve: 1 })
-const pan = 'audioMixFallsPan', otherPan = 'audioMixBellsPan'
+// The first two audio tracks. Without them there is nothing to link to.
+const pan = 'audioMixFallsPan', otherPan = 'audioMixFieldPan'
+const twoStrips = p => { p.addAudioTrack(); p.addAudioTrack() }
 const mixed = (...lanes) => ({
   mode: 'Mix', bypass: false, solo: -1,
   sources: lanes.map(lane => ({ lane, weight: 100, attack: 0, release: 0, manual: 70, mute: false })),
@@ -448,6 +450,7 @@ test('an app can rest on an empty desk and survive the last track going away', t
 
 test('routes work immediately and each app rests only its own edges, including an Octopus mix', t => {
   const { p, docs, song } = desk(t)
+  twoStrips(p)
   p.tune({ octopus: { source: 'octopusInput', targets: [arm(pan)], mix: mixed('A', 0, 'Manual') } })
   for (const bit of [1, 2, 4, 8, 16]) p.route({ key: 'audioBells', bit, amount: bit / 16 })
   p.connect(otherPan, 1, true)
@@ -480,6 +483,7 @@ test('routes work immediately and each app rests only its own edges, including a
 
 test('Octopus bypass covers hand edits and playback without changing the arms', t => {
   const { p } = desk(t)
+  twoStrips(p)
   const original = { source: 'octopusInput', targets: [arm(pan), arm(otherPan)] }
   p.tune({ octopus: original })
   p.connect('octopusInput', 1, true)

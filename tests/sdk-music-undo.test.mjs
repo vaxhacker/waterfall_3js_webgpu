@@ -410,7 +410,7 @@ test('listeners hear about a restored track once, with its connections in place'
 })
 
 test('an invalid Octopus link leaves every arm alone', t => {
-  const { p, docs } = desk(t)
+  const { p, docs } = desk(t, 0, 1)
   const key = 'audioMixFallsPan'
   p.tune({ octopus: { source: 'octopusInput', targets: [{ key, low: -50, high: 50, at: 50, home: 0, curve: 1 }] } })
   const song = JSON.parse(docs.save())
