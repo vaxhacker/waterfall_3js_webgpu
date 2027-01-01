@@ -146,10 +146,22 @@ const longestTail = 60
 /** The longest delay on the desk, in seconds, next to the pre-delay of its rooms. */
 const longestEcho = 6
 /** How long a tail can be silent and still go on. A sound can pass a strip, a
- * group and a return before Master, so the waits of their rooms can add up. */
+ * group and a return before Master. Their rooms and tape heads add in series. */
 export function longestGap(settings: Settings) {
-  const rooms = channelIds.map(id => roomWait(settings, id)).sort((a, b) => b - a)
-  return rooms.slice(0, 3).reduce((sum, seconds) => sum + seconds, longestEcho + roomWait(settings, 'Master'))
+  const wait = (id: TrackId) => {
+    const key = deviceKeys(id)
+    const room = roomWait(settings, id, key)
+    // Each ME-201 can add a third head three beats away at 40 BPM (4.5 s).
+    // Bound all head selections, including independent physical heads (up to 4.4 s).
+    const tape =
+      effectOrder(settings, id).includes('SPACEDUB') &&
+      Math.round(settings[key.audioDubModel]) === 2 &&
+      settings[key.audioDubBypass] < 0.5 &&
+      settings[key.audioDubMix] > 0
+    return room + (tape ? 4.5 : 0)
+  }
+  const waits = channelIds.map(wait).sort((a, b) => b - a)
+  return waits.slice(0, 3).reduce((sum, seconds) => sum + seconds, longestEcho + wait('Master'))
 }
 /** WF-33 with its release. A loop keeps that for as long as it can be heard. */
 function renderSynth(song: MusicProject, ring: boolean) {
@@ -1876,6 +1888,7 @@ async function render(
       song.instruments.patch({ ...inputs, ...isolated }),
     )
     const sources = {
+      offlineRoot: whole.audioRoot,
       input: (id: Bus) => isolated[id] ?? mix.input(id),
       tap: mix.tap?.bind(mix),
     }
@@ -1910,6 +1923,7 @@ async function render(
       const now = ctx.currentTime
       const at = songPosition(start + now, sequence.seconds)
       const frame = song.frame(at, true, true)
+      sources.offlineRoot = frame.audioRoot
       mix.updateScene(alone ? { ...frame, ...alone.closed } : frame, at, undefined, undefined, false, -start)
       gates?.schedule()
       mix.schedule(now)

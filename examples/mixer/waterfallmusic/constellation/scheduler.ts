@@ -22,6 +22,8 @@ import {
 type Source = NonNullable<Slot['source']>
 type Reader = { node: GainNode; close(): void }
 type Mixer = {
+  /** The render resolves modulation without publishing it to song.live. */
+  offlineRoot?: number
   input(bus: Bus): GainNode | undefined
   tap?(bus: Bus, stage: 'post' | 'mixer'): Reader | undefined
 }
@@ -197,12 +199,17 @@ export function readScore(score: Score, seconds: number, heard: number) {
 /** When each pulse of a performance falls and which step of the song it plays.
  * The pulses count on from the start of the performance. After a jump of the
  * loop they read the song from the new place on. */
-function clockOf(song: MusicProject, timing: PerformanceClock, triggered = true) {
+function clockOf(
+  song: MusicProject,
+  timing: PerformanceClock,
+  triggered = true,
+  audioRoot = song.live.audioRoot,
+) {
   const { origin, loop } = timing
   const score = song.sequence
   const tick = 15 / score.tempo
   const swing = song.settings.audioSwing / 100
-  const root = song.live.audioRoot * (song.receiver.tuning / standardA)
+  const root = audioRoot * (song.receiver.tuning / standardA)
   const length = score.length * score.bars
   // The range is straight. The notes a modulator sees are on the swung grid.
   const positionAt = (seconds: number) =>
@@ -603,7 +610,7 @@ export function startRack(
         Math.max(0, songTime(timing, score, clock)),
         recallAfter(timing, score, clock, sounding.id),
       )
-    const { root, due, at, pulse: pulseAt } = clockOf(song, timing, triggered)
+    const { root, due, at, pulse: pulseAt } = clockOf(song, timing, triggered, mix.offlineRoot)
     edited ||= root !== lastRoot
     lastRoot = root
     const { position, beat, triggerFrom } = at(clock)

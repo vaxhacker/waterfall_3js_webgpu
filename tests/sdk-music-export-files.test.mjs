@@ -168,6 +168,35 @@ test('a loop export waits for the pre-delay of every room in the way', t => {
   near(18, 'a room that is off adds nothing')
 })
 
+test('a loop export waits for serial SPACEDUB heads on the strip and Master', t => {
+  const song = new MusicProject()
+  t.after(() => song.close())
+  song.tune({ audioTempo: 40 })
+  const bus = song.addAudioTrack()
+  const [track, master] = [bus, 'Master'].map(id => {
+    addStripDevice(song, id, 'strip:SPACEDUB')
+    const dub = stripDevices(song, id).find(d => d.entry.key === 'strip:SPACEDUB')
+    dub.settings.write({
+      audioDubModel: 2, audioDubMix: 100, audioEchoClock: 5, audioEchoMode: 2,
+      audioEchoFeedback: 0, audioEchoAge: 0, audioEchoDuck: 0,
+    })
+    return dub
+  })
+  // A hit on the last sixteenth at 40 BPM arrives 9 seconds later, 8.625 s past the bar.
+  const gap = longestGap(song.settings)
+  const tail = followTail(0, 0, gap)
+  for (let frame = 1024; frame < 8.625 * 48000; frame += 1024) assert.equal(tail.read(0), undefined)
+  assert.equal(tail.read(.0559), undefined)
+  assert.ok(tail.read(0, true).seconds >= 8.625)
+  track.setBypassed(true)
+  const single = longestGap(song.settings)
+  assert.ok(single < gap)
+  master.settings.write({ audioDubMix: 0 })
+  assert.equal(longestGap(song.settings), 6)
+  track.setBypassed(false)
+  assert.equal(longestGap(song.settings), single)
+})
+
 test('the tail after a loop ends with the sound, not after a fixed time', () => {
   const block = 1024 / 48000
   const follow = (level, sure) => {
