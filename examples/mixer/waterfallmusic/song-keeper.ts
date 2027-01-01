@@ -4,6 +4,7 @@ import { drawn } from '@waterfallmusic/sdk/opening'
 import { idle } from '@waterfallsim/studio/ui/spare-moments'
 
 const key = 'waterfallmusic.songs'
+const pending = key + '.pending'
 // The song as it is now, and an earlier state of it that was read back without a fault.
 const stores = ['songs', 'earlier'] as const
 /** Milliseconds from an edit to its save. A large song waits longer, see `plan`. */
@@ -61,6 +62,7 @@ export class SongKeeper {
   private desk: Desk | undefined
   private found: Found[] = []
   private started = false
+  private temporary: string | null = null
   /** The name of this song on the disk. This tab holds the lock on it. */
   private id: string | undefined
   /** What is on the disk under this name. */
@@ -90,7 +92,9 @@ export class SongKeeper {
   /** Whether an earlier visit left a song. Without one the page does not wait for the disk. */
   get waiting() {
     try {
-      return this.page.localStorage.getItem(key) !== null
+      return (
+        this.page.sessionStorage.getItem(pending) !== null || this.page.localStorage.getItem(key) !== null
+      )
     } catch {
       return false
     }
@@ -99,6 +103,22 @@ export class SongKeeper {
   /** Look for the song of this tab, or else for those of closed ones. A browser that
    * keeps nothing, or does not answer, opens the page as on a first visit. */
   async find() {
+    // A first visit can end before IndexedDB opens. Try this tab's file first.
+    // Like a duplicated tab it gets a new name once the disk is ready.
+    try {
+      this.temporary = this.page.sessionStorage.getItem(pending)
+      if (this.temporary) {
+        const { song, other } = JSON.parse(this.temporary)
+        if (typeof song === 'string' && (other === undefined || typeof other === 'string'))
+          this.found.push({
+            copies: [{ id: '', used: 0, song, other }],
+            newest: undefined,
+            release: undefined,
+          })
+      }
+    } catch {
+      // A broken or inaccessible temporary copy must not hide a good one on disk.
+    }
     await Promise.race([
       this.search().catch(() => undefined),
       new Promise(resolve => this.page.setTimeout(resolve, patience)),
@@ -249,34 +269,59 @@ export class SongKeeper {
     )
   }
 
+  /** The reload copy lives only in this tab, until a normal save replaces it. */
+  private carry(text: string | null) {
+    if (text === this.temporary) return
+    try {
+      if (text === null) this.page.sessionStorage.removeItem(pending)
+      else this.page.sessionStorage.setItem(pending, text)
+      this.temporary = text
+    } catch {
+      // Session storage can be disabled or too small for a large file.
+    }
+  }
+
   /** A page that goes away also notes that its song was the last one in use. */
   private save(leaving = false) {
     const { db, id, desk } = this
-    if (!db || id === undefined || !desk || desk.closed) return
+    if (!desk || desk.closed) return
     if (!this.dirty && !(leaving && this.saved)) return
-    this.dirty = false
+    if (!leaving && (!db || id === undefined)) return
     try {
       const { documents } = desk
       const began = performance.now()
+      const song = documents.save()
+      const other = documents.other
       const held = heldSounds(documents.project.scene)
       const otherHeld = documents.otherSounds
+      this.cost = performance.now() - began
+      if (!this.saved && !other && !held && song === emptySong()) {
+        this.dirty = false
+        this.carry(null)
+        return
+      }
+      if (!db || id === undefined) {
+        // Pagehide cannot await the opening or the lock. Keep the portable files
+        // for this tab and leave the edit due if the browser brings the page back.
+        this.carry(JSON.stringify({ song, other }))
+        return
+      }
+      this.dirty = false
       const kept: Kept = {
         id,
         used: Date.now(),
-        song: documents.save(),
-        other: documents.other,
+        song,
+        other,
         held,
         otherHeld,
       }
-      this.cost = performance.now() - began
-      const { song, other } = kept
       const same =
         this.saved &&
         song === this.saved.song &&
         other === this.saved.other &&
         held === this.saved.held &&
         otherHeld === this.saved.otherHeld
-      if (this.saved ? same && !leaving : !other && !held && song === emptySong()) return
+      if (same && !leaving) return
       const write = db.transaction(stores, 'readwrite')
       write.objectStore('songs').put(kept)
       // Without an edit the proven state is this very song. Stored now, it would push out
@@ -286,15 +331,19 @@ export class SongKeeper {
         this.proven = undefined
       }
       // Without room, the songs on the disk stay as they were. The next edit tries again.
+      const temporary = this.temporary
       write.onabort = () => {
-        if (this.saved === kept) this.saved = undefined
         this.dirty = true
+        if (this.saved !== kept) return
+        this.saved = undefined
+        if (temporary) this.carry(temporary)
       }
       // The page can be gone before the browser would end the write by itself.
       write.commit()
       this.saved = kept
       this.page.sessionStorage.setItem(key, id)
       this.page.localStorage.setItem(key, '1')
+      this.carry(null)
       if (!leaving) this.prove(kept, documents)
     } catch {
       // The last good copy stays.

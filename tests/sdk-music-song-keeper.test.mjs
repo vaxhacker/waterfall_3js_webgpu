@@ -102,6 +102,52 @@ test('a first visit starts at once, and a desk that nobody touched is not kept',
   assert.equal(b.song(), empty)
 })
 
+test('an immediate first reload keeps the meter, loop and Swap back before the disk opens', async t => {
+  const { open } = browser(t)
+  const a = await open(new Map(), { impatient: true })
+  const { sequence } = a.project
+  sequence.clock(133, 14)
+  const odd = a.song()
+  a.documents.clear()
+  sequence.clock(141, 12, 8)
+  sequence.setBars(5)
+  a.transport.setLoopRange({ start: 12, length: 24 })
+  a.transport.pingPong = true
+  const six = a.song()
+  // No timer or disk request has had a turn since mount.
+  const b = await a.reload()
+  assert.equal(b.song(), six)
+  assert.equal(b.documents.other, odd)
+  assert.equal(b.history.canUndo, false)
+  b.documents.revert()
+  assert.deepEqual(b.project.sequence.signature, { beats: 7, unit: 8 })
+  b.history.undo()
+  assert.equal(b.song(), six)
+  await b.second()
+  assert.equal(b.stored.song, six)
+  assert.equal(b.stored.other, odd)
+  assert.equal(b.memory.has('waterfallmusic.songs.pending'), false)
+  assert.equal((await b.reload()).song(), six)
+})
+
+test('a failed first write keeps the temporary file and a cleared edit cannot return', async t => {
+  const { open, disk } = browser(t)
+  const a = await open(new Map(), { impatient: true })
+  a.project.sequence.clock(137)
+  const song = a.song()
+  const b = await a.reload()
+  disk.size = 0
+  await b.second()
+  assert.equal(b.stored, undefined)
+  const c = await b.reload()
+  assert.equal(c.song(), song)
+  c.project.sequence.clock(120)
+  assert.equal(c.song(), empty)
+  await c.second()
+  assert.equal(c.memory.has('waterfallmusic.songs.pending'), false)
+  assert.equal((await c.reload()).song(), empty)
+})
+
 test('a reload brings the same song back, stopped and with nothing to undo', async t => {
   const a = await browser(t).open()
   a.project.addMidiTrack()
