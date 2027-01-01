@@ -13,7 +13,7 @@ const { outputFiles } = await build({
   },
   bundle: true, format: 'esm', write: false,
 })
-const { CoveragePipelines, pipelineCache, orderedPasses, RenderQueue, PreviewDetail } = await import(
+const { CoveragePipelines, pipelineCache, orderedPasses, RenderQueue, PreviewDetail, SurfaceRefinement } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 const turn = () => new Promise(resolve => setImmediate(resolve))
@@ -129,4 +129,48 @@ test('a replacement starts fresh and a paused or reduced-motion view needs only 
   const still = new PreviewDetail(light)
   assert.deepEqual(still.frame(0, true), [1, 1, 1])
   assert.deepEqual(still.frame(80, false), [1, 1, 1])
+})
+
+test('quick surfaces need steady completions, serialize upgrades and stop after a stall', async () => {
+  const gate = new SurfaceRefinement(4)
+  const started = []
+  let finish
+  const start = index => {
+    started.push(index)
+    return new Promise(resolve => { finish = resolve })
+  }
+  let time = performance.now()
+  const frames = (count, gap = 33, active = true) => {
+    for (let i = 0; i < count; i++) {
+      time += gap
+      gate.frame(time, active, start)
+    }
+  }
+  frames(60)
+  frames(4, 0) // Several callbacks that arrived in a batch
+  frames(59)
+  frames(1, 33, false)
+  frames(59)
+  assert.deepEqual(started, [])
+  frames(100)
+  assert.deepEqual(started, [0])
+  finish(true)
+  await turn()
+  frames(60)
+  assert.deepEqual(started, [0, 1])
+  frames(1, 250)
+  finish(true)
+  await turn()
+  frames(200)
+  assert.deepEqual(started, [0, 1])
+})
+
+test('a failed quick surface leaves subsequent shaders alone', async () => {
+  const gate = new SurfaceRefinement(3)
+  let calls = 0
+  for (let i = 0; i < 220; i++) {
+    gate.frame(i * 30 + performance.now(), true, async () => { calls++; return false })
+    await Promise.resolve()
+  }
+  assert.equal(calls, 1)
 })

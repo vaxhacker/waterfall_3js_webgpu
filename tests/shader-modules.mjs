@@ -54,6 +54,10 @@ function collect(expanded) {
     for (const boiling of [false, true]) library.mistLayer(boiling)
     for (const step of mistSteps) library.mist('clear', true).step(step)
 
+    // Include the experimental low-cost fragments in Firefox and Dawn validation.
+    const quick = m.pipelinePlan(audit, 'bgra8unorm', true, 'Real', true).now()
+    quick.falls('Glisten', 'clear', 'Real')
+
     // The first visit trims a different set of functions.
     const first = m.pipelinePlan(audit, 'bgra8unorm', true).now()
     for (const look of ['', 'Real', 'Surge', 'Kinds']) for (const part of ['Curtain', 'Glisten'])

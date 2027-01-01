@@ -29,7 +29,12 @@ import { LocalReflection } from '@waterfallsim/studio/graphics/local-reflection'
 import type { Looks } from '@waterfallsim/studio/graphics/looks'
 import { farbankActive, mistActive } from '@waterfallsim/studio/graphics/mist'
 import { coatPlants, coatSupports, strandsGrow } from '@waterfallsim/studio/graphics/moss-coat'
-import { openingDetails, photographic, sheetLook } from '@waterfallsim/studio/graphics/opening'
+import {
+  openingDetails,
+  photographic,
+  sheetLook,
+  sharedGradeNeeded,
+} from '@waterfallsim/studio/graphics/opening'
 import {
   fallsPass,
   type LandPass,
@@ -148,6 +153,19 @@ function warmTerrain(s: Settings, view: SceneView, plan: HintPlan) {
   if (s.hardFloor && plain) p.warm('floor', shaped)
 }
 
+// These jobs depend only on the initial settings. Queue them behind the
+// atlas request, while the worker prepares the landscape. The regular warm
+// pass will join the same jobs and recheck the actual view before drawing.
+export function warmOpeningEffects(p: ScenePipelines, s: Settings) {
+  if (s.shadows) {
+    p.warm('shadow')
+    p.warm('scanShadow')
+  }
+  warmRays(p, s)
+  warmWeather(p, s)
+  warmGlow(p, s)
+}
+
 function warmLighting(s: Settings, view: SceneView, { edit, roots }: HintPlan) {
   const { pipelines: p } = view
   if (!edit && s.shadows) {
@@ -165,20 +183,33 @@ function warmLighting(s: Settings, view: SceneView, { edit, roots }: HintPlan) {
     p.warm('reflectedColumns')
     p.warm('addColumns')
   }
-  if (edit) return
+  if (!edit) warmRays(p, s)
+}
+
+function warmRays(p: ScenePipelines, s: Settings) {
   if (s.rayFocus) {
     p.warmRayGrid()
     p.warm('rayLight')
   }
 }
 
-function warmFinish(s: Settings, view: SceneView, { edit, morph = false }: HintPlan) {
-  const { device, pipelines: p } = view
-  if (edit) return
+function warmWeather(p: ScenePipelines, s: Settings, shaped?: boolean) {
+  const precipitation = s.weather !== 'Clear' && s.rain
+  if (precipitation || (s.foliage && s.leafFall))
+    p.warm(p.quick && !precipitation ? 'leafWeather' : 'weather', shaped)
+}
+
+function warmGlow(p: ScenePipelines, s: Settings) {
   if (s.bloom || (s.halation && !s.filmBypass && s.filmWet)) {
     p.warm('highlights')
     p.warm('horizontalGlow')
   }
+}
+
+function warmFinish(s: Settings, view: SceneView, { edit, morph = false }: HintPlan) {
+  const { device, pipelines: p } = view
+  if (edit) return
+  warmGlow(p, s)
   if (s.shutter) p.warm('shutter')
   if (s.patternMix) p.warmOwn('wet patterns', inTurn => warmPatterns(device, inTurn))
   warmPost(p, s, morph)
@@ -263,7 +294,7 @@ function warmEffects(s: Settings, view: SceneView, plan: HintPlan) {
   if (lavaBurning(s)) void p.warmFire(shaped)
   if (moteBatches(s).length) p.warm(hasGorge(s) ? 'coursesMotes' : 'motes', shaped)
   if (s.lightning && s.boltType !== 'Sheet') p.warm('bolt', shaped)
-  if ((s.weather !== 'Clear' && s.rain) || (s.foliage && s.leafFall)) p.warm('weather', shaped)
+  warmWeather(p, s, shaped)
   if (!miniature && rainOnWater(s)) p.warm('rainContacts', shaped)
   if (rocksPlaced(s)) p.warm(flooded ? 'floodPlacedStone' : 'placedStone', shaped)
   if (slides(s)) {
@@ -297,7 +328,7 @@ function warmWater(s: Settings, view: SceneView, plan: HintPlan) {
   if (p.plain) {
     // A stained surface or a different bank already has its own full
     // program. Warm only the opening passes this scene can still draw.
-    const details = openingDetails(s)
+    const details = openingDetails(s, s.diveEnabled, p.quick && sharedGradeNeeded(s), p.quick)
     details.rocks &&= plain
     details.pool &&= !lake && !(target && stain)
     details.curtain &&= sheets.has('')
