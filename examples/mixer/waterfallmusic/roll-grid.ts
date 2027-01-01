@@ -591,10 +591,17 @@ export class RollGrid extends LitElement {
     this.pointers.clear()
     this.drag = this.draft = this.box = undefined
   }
-  private readonly cancel = () => {
+  private cancel() {
     if (!this.pointers.size) return
     this.stop()
     this.requestUpdate()
+  }
+  /** A finger went without a release. After every lift the browser says so too, and then
+   * it is no longer in the list. The other finger of a pinch stays and waits for a new one. */
+  private readonly lost = (e: PointerEvent) => {
+    if (!this.pointers.delete(e.pointerId)) return
+    this.giveUp()
+    this.drop()
   }
 
   /** Bring what is at `from` to `to`, larger or smaller. */
@@ -873,7 +880,7 @@ export class RollGrid extends LitElement {
         : `${pitchName(note)}, step ${+(at + 1).toFixed(2)}`
     return html`<svg class="surface" role="application" tabindex="0" aria-label=${ifDefined(this.label)}
       viewBox="0 0 ${width} ${height}" @pointerdown=${this.down} @pointermove=${this.moved} @pointerup=${this.up}
-      @pointercancel=${this.cancel} @lostpointercapture=${this.cancel} @contextmenu=${(e: Event) => e.preventDefault()}
+      @pointercancel=${this.lost} @lostpointercapture=${this.lost} @contextmenu=${(e: Event) => e.preventDefault()}
       @keydown=${inputDispatcher.focused(this.key)} @wheel=${this.wheel}>
       <rect width="100%" height="100%" fill="#12191e"/>
       <rect width="100%" height=${ruler} fill="#202a32"/>

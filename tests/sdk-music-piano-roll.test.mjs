@@ -684,6 +684,44 @@ test('a quick drag commits its final sample once and a cancelled preview never r
   grid.remove()
 })
 
+test('a pinch goes on when one finger lifts and comes back, and never draws a note', async t => {
+  const { window, errors } = (await import('./midi/desk-page.mjs')).musicDesk(t)
+  const grid = window.document.createElement('roll-grid')
+  window.document.body.append(grid)
+  await grid.updateComplete
+  const surface = grid.shadowRoot.querySelector('svg[role="application"]')
+  surface.setPointerCapture = () => {}
+  const edits = []
+  grid.addEventListener('roll-change', e => edits.push(e.detail))
+  const touch = (type, pointerId, x, y = 120) => surface.dispatchEvent(Object.assign(new window.MouseEvent(type, {
+    clientX: grid.keys + x, clientY: grid.ruler + y,
+  }), { pointerId, pointerType: 'touch' }))
+  // A browser captures every finger by itself and tells of the end of it after the lift.
+  const lift = (id, x) => { touch('pointerup', id, x); touch('lostpointercapture', id, x) }
+  touch('pointerdown', 1, 100)
+  touch('pointerdown', 2, 200)
+  const wide = grid.steps
+  // A palm beside the two fingers comes and goes without a say.
+  touch('pointerdown', 3, 400)
+  lift(3, 400)
+  touch('pointermove', 2, 300)
+  assert.ok(grid.steps < wide, 'The pinch survives the palm')
+  lift(2, 300)
+  const before = grid.steps
+  touch('pointerdown', 2, 200)
+  touch('pointermove', 2, 300)
+  lift(2, 300)
+  lift(1, 100)
+  assert.deepEqual(edits, [])
+  assert.ok(grid.steps < before, 'The finger that came back zooms again')
+  // With all fingers gone, the next one draws.
+  touch('pointerdown', 4, 100)
+  lift(4, 100)
+  assert.equal(edits.length, 1)
+  assert.deepEqual(errors, [])
+  grid.remove()
+})
+
 test('a grid needs the address of an installed device, even with a selected track and notes', async t => {
   const { api, desk, window } = (await import('./midi/desk-page.mjs')).musicDesk(t)
   const { project, sequence, transport, documents } = desk
