@@ -33,10 +33,9 @@ async function studioSlider({ window, api }, row, field) {
   }
 }
 
-async function sliders(page, project, device, mount) {
+async function sliders(page, project, device, mount, include = () => true) {
   const { window, api } = page
   const rows = []
-  mount.addEventListener('tune', e => project.tune(e.detail))
   const strip = device.entry.key.startsWith('strip:') && api.deviceKeys(device.bus)
   const names = new Map(Object.entries(strip || {}).map(([name, key]) => [key, name]))
   const list = []
@@ -44,6 +43,7 @@ async function sliders(page, project, device, mount) {
   const model = device.entry.key.startsWith('chain:') && api.deviceBank.get(id)
   const reserved = new Map((model?.dials ?? []).filter(d => d.reserved).map(d => [d.key, d.reserved]))
   for (const control of api.deviceControls(project, device)) {
+    if (!include(control.key)) continue
     // A separate Lit root keeps the original handler alive for every
     // finger. No layout or redraw between the events in a burst.
     const host = window.document.createElement('div')
@@ -72,6 +72,82 @@ async function sliders(page, project, device, mount) {
   return list.concat((await Promise.all(rows)).filter(Boolean))
 }
 
+// Each pad starts with a single slice. Render again with all the boundaries
+// exposed and leave the slice counts alone for the whole burst.
+async function sweepMarkers(page, project, device, mount, send) {
+  const rng = random('slider/chain:legowelt/markers')
+  const pads = Array.from({ length: 16 }, (_, i) => `p${i}.`)
+  device.settings.write(Object.fromEntries(pads.flatMap(p => [[p + 'chop', 16], [p + 'pick', 0]])))
+  const list = await sliders(page, project, device, mount, key => /\.(slice|cut\d+)$/.test(key))
+  const fields = new Map(list.map(s => [s.key, s]))
+  assert.equal(list.length, 16 * 16, 'expected 16 slice ranges and 240 markers')
+  const expected = { ...device.settings.read() }
+  for (const p of pads) {
+    const slice = fields.get(p + 'slice')
+    assert.ok(slice, p + 'slice')
+    assert.deepEqual([slice.min, slice.max, slice.step], [1, 16, 1], slice.key)
+    for (let i = 1; i < 16; i++) {
+      const cut = fields.get(p + 'cut' + i)
+      assert.ok(cut, p + 'cut' + i)
+      assert.deepEqual([cut.min, cut.max, cut.step], [(i - 1) * 6.25 + 1, (i + 1) * 6.25 - 1, 0.01], cut.key)
+    }
+  }
+  for (let pass = 0; pass < rounds + 2; pass++) {
+    for (const p of pads) {
+      const slice = fields.get(p + 'slice')
+      expected[slice.key] = send(slice, pass === 0 ? 1 : pass === 1 ? 16 : 2 + Math.floor(rng() * 15), pass)
+      // Move the leading edge first to reach both displayed limits. Random
+      // moves must also fit between the latest positions of both neighbors.
+      for (let j = 1; j < 16; j++) {
+        const i = pass === 1 ? 16 - j : j
+        const cut = fields.get(p + 'cut' + i)
+        let value = pass === 0 ? cut.min : cut.max
+        if (pass >= 2) {
+          const lo = Math.max(cut.min, (expected[p + 'cut' + (i - 1)] ?? 0) + 1)
+          const hi = Math.min(cut.max, (expected[p + 'cut' + (i + 1)] ?? 100) - 1)
+          value = Number((lo + rng() * (hi - lo)).toFixed(2))
+        }
+        expected[cut.key] = send(cut, value, pass)
+      }
+    }
+    const read = device.settings.read()
+    for (const [field, value] of Object.entries(expected))
+      assert.equal(read[field], value, `${field} marker pass ${pass}, expected ${value}, got ${read[field]}`)
+  }
+}
+
+// A dead handler can hide behind its partner when both target the same value.
+// Check each input before the next one, then run the main sweep unlinked.
+function avenuePairs(device, list, send) {
+  const pairs = list.filter(s => s.key.startsWith('L'))
+  assert.ok(pairs.length >= 15, 'missing Avenue pairs')
+  // In stereo, ratio and recovery would move together even with a broken Link.
+  device.settings.write({ LimiterMode: 1 })
+  for (const linked of [true, false]) {
+    if (!linked) device.settings.write({
+      InputLink: 0, ToneLink: 0, FilterLink: 0, LimiterLink: 0, outLink: 0,
+    })
+    for (const left of pairs) {
+      const right = list.find(s => s.key === 'R' + left.key.slice(1))
+      assert.ok(right, left.key)
+      const { min, max, step } = left
+      const read = () => {
+        const patch = device.settings.read()
+        return [patch[left.key], patch[right.key]]
+      }
+      const [start, other] = read()
+      const first = start === min ? max : min
+      const middle = Number((min + Math.round((max - min) / (2 * step)) * step).toFixed(4))
+      const second = linked ? (first === min ? max : min) : middle
+      const mode = linked ? 'linked' : 'independent'
+      send(left, first, mode)
+      assert.deepEqual(read(), [first, linked ? first : other], `${left.key} ${mode}`)
+      send(right, second, mode)
+      assert.deepEqual(read(), [linked ? second : first, second], `${right.key} ${mode}`)
+    }
+  }
+}
+
 // The same burst can narrow a sample and move both loop endpoints.
 // Pick valid intervals and move the leading edge first, preserving the
 // random order of unrelated fields. Pick and Link override manual edits.
@@ -95,16 +171,29 @@ function sampleOrder(list, expected, before) {
   list.sort((a, b) => (order.get(a.key) ?? 0) - (order.get(b.key) ?? 0))
 }
 
-async function storm(page, project, key, mount) {
+async function storm(page, project, key, mount, coverage) {
   const { api, errors } = page
   const rng = random(`slider/${key}`)
   const n = project.addMidiTrack()
   const devices = () => api.trackDevices(project, n)
   const uid = devices().find(d => d.entry.key === key)?.uid ?? api.addDevice(project, n, key)
   const find = () => devices().find(d => d.uid === uid)
-  const list = await sliders(page, project, find(), mount)
-  if (!list.length) return 0
+  const device = find()
+  const circuit = key.startsWith('strip:EQ+:')
+  assert.equal(device.entry.key, circuit ? 'strip:EQ+' : key)
+  if (circuit) assert.equal(device.settings.read().model, key.slice('strip:EQ+:'.length), key)
+  mount.addEventListener('tune', e => project.tune(e.detail))
+  const list = await sliders(page, project, device, mount)
+  function send(slider, target, pass) {
+    const value = slider.set(target)
+    coverage.fields.add(slider.key)
+    coverage.events++
+    if (errors.length) throw Error(`${key}/${slider.key} pass ${pass}: ${errors[0].message}`)
+    return value
+  }
+  if (!list.length) return
   assert.equal(new Set(list.map(s => s.key)).size, list.length, `${key} repeated a range key`)
+  if (key === 'strip:Avenue') avenuePairs(device, list, send)
   const initial = find().settings.read()
   for (let pass = 0; pass < rounds + 2; pass++) {
     const expected = new Map()
@@ -112,13 +201,6 @@ async function storm(page, project, key, mount) {
       const tick = Math.round(rng() * (max - min) / step)
       const value = pass === 0 ? min : pass === 1 ? max : Math.min(max, Number((min + tick * step).toFixed(9)))
       expected.set(field, key === 'px' && pass >= 2 && /^bar\d+$/.test(field) ? period(rng) : value)
-    }
-    // Linked left and right faders move as a pair from their factory position.
-    if (key === 'strip:Avenue') {
-      for (const field of expected.keys()) {
-        const left = `L${field.slice(1)}`
-        if (field.startsWith('R') && expected.has(left)) expected.set(field, expected.get(left))
-      }
     }
     if (key === 'chain:range') {
       // Collapse to a single key. Expand the leading edge before the other
@@ -137,10 +219,8 @@ async function storm(page, project, key, mount) {
     }
     if (key === 'chain:onewave' || key === 'chain:legowelt')
       sampleOrder(list, expected, find().settings.read())
-    for (const slider of list) {
-      expected.set(slider.key, slider.set(expected.get(slider.key)))
-      if (errors.length) throw Error(`${key}/${slider.key} pass ${pass}: ${errors[0].message}`)
-    }
+    for (const slider of list)
+      expected.set(slider.key, send(slider, expected.get(slider.key), pass))
     const read = find().settings.read()
     for (const [field, value] of expected) {
       const actual = field === 'slot-level' ? project.constellation[key.split(':')[1]].level : read[field]
@@ -149,7 +229,7 @@ async function storm(page, project, key, mount) {
     for (const [field, value] of Object.entries(initial))
       if (!expected.has(field)) assert.deepEqual(read[field], value, `${key} changed ${field}`)
   }
-  return list.length
+  if (key === 'chain:legowelt') await sweepMarkers(page, project, find(), mount, send)
 }
 
 test(`Explorer accepts every range input before the next paint · seed ${seed}, rounds ${rounds}`, async t => {
@@ -158,31 +238,33 @@ test(`Explorer accepts every range input before the next paint · seed ${seed}, 
   const rows = page.api.catalog().filter(row => !only || row.key === only)
   if (only) assert.equal(rows.length, 1, `Unknown picker key ${only}`)
   const failures = []
-  let inputs = 0, devices = 0
+  let inputs = 0, devices = 0, events = 0
   for (const { key } of rows) {
     const project = new page.api.MusicProject()
     const mount = page.window.document.createElement('div')
+    const coverage = { fields: new Set(), events: 0 }
     page.window.document.body.append(mount)
     try {
-      const count = await storm(page, project, key, mount)
+      await storm(page, project, key, mount, coverage)
       assert.deepEqual(page.errors.map(e => e.message), [])
-      if (count) devices++
-      inputs += count
     } catch (error) {
       failures.push(`${key} · ${error.message}`)
       page.errors.length = 0
     } finally {
+      if (coverage.fields.size) devices++
+      inputs += coverage.fields.size
+      events += coverage.events
       mount.remove()
       project.close()
     }
   }
-  t.diagnostic(`${rows.length} entries, ${devices} with range inputs, ${inputs} sliders, ${inputs * (rounds + 2)} events`)
+  t.diagnostic(`${rows.length} entries, ${devices} with range inputs, ${inputs} distinct sliders, ${events} events`)
   assert.deepEqual(failures, [])
   if (only) assert.ok(inputs, `${only} has no native range inputs in Explorer`)
   else {
     // Four generators use instrument-only sliders. Their custom panels
     // run in sdk-music-chaos-gestures alongside the track gestures.
     assert.ok(devices >= 245, 'missing devices with sliders')
-    assert.ok(inputs >= 10667, 'missing Explorer sliders')
+    assert.ok(inputs >= 10731 + 240, 'missing Explorer sliders')
   }
 })

@@ -115,5 +115,6 @@ export const oneWave: Device = {
     endLoop(frame)
   },
   face: face =>
-    face.html`<music-one-wave .patch=${face.patch} .change=${face.change} .tempo=${face.tempo} .playhead=${playhead(face)}></music-one-wave>`,
+    face.html`<music-one-wave .patch=${face.patch} .readPatch=${face.readPatch} .change=${face.change}
+      .tempo=${face.tempo} .playhead=${playhead(face)}></music-one-wave>`,
 }

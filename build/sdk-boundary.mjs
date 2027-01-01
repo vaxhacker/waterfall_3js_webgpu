@@ -42,7 +42,7 @@ const entries = {
   'input/gamepads': ['src/controls/gamepads.ts', ...sdk('input/names')],
   'input/focus': ['src/controls/focused-key.ts'],
   controls: ['packages/sdk/controls.ts', ...sdk('controls/range', 'controls/select', 'controls/toggle', 'controls/color', 'controls/duration')],
-  'controls/range': ['src/ui/range-field.ts', 'lit'],
+  'controls/range': ['src/ui/range-field.ts', 'lit', 'lit/directives/live.js'],
   'controls/select': ['src/ui/select-field.ts', 'lit', 'lit/directives/live.js'],
   'controls/toggle': ['src/ui/toggle-button.ts', 'lit'],
   'controls/color': ['src/ui/color-picker.ts', 'lit'],

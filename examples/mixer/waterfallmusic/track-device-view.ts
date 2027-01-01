@@ -19,6 +19,7 @@ import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
 import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
 import { generators, type GeneratorId } from '@waterfallmusic/sdk/generators/bank'
 import {
+  crossesNoteRange,
   isBasic,
   midiControls,
   padReaders,
@@ -29,6 +30,7 @@ import {
 } from '@waterfallmusic/sdk/midi-effects'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import {
+  deviceReader,
   devicesOn,
   laneOf,
   parseKey,
@@ -95,7 +97,8 @@ function editor(project: MusicProject, { uid, channel }: TrackDevice): Face['cha
   return change
 }
 
-function basicView(id: BasicDevice, { channel, settings }: TrackDevice) {
+function basicView(id: BasicDevice, { channel, settings }: TrackDevice, project: MusicProject) {
+  const owner = project.trackId(channel)
   // The devices of this kind keep numbers only.
   const values = (settings?.read() ?? {}) as Partial<Record<MidiControl, number>>
   const control = (key: MidiControl) => {
@@ -108,7 +111,12 @@ function basicView(id: BasicDevice, { channel, settings }: TrackDevice) {
       step: 1,
       min: key === 'highNote' ? values.lowNote! : field.min,
       max: key === 'lowNote' ? values.highNote! : field.max,
-      change: v => settings?.write({ [key]: v }),
+      change: v => {
+        if (owner !== project.trackId(channel)) return
+        const current = project.sequence.chain(channel)
+        if (!current.order.includes(id) || crossesNoteRange(key, v, current.values)) return
+        settings?.write({ [key]: v })
+      },
     })}
       <output>${value} ${field.unit}</output></label>`
   }
@@ -143,7 +151,7 @@ function studioView(id: string, { studio }: DeviceContext, picture?: MusicProjec
 
 const views: Record<string, View> = {
   chain(id, { project, transport, device }) {
-    if (isBasic(id)) return basicView(id, device)
+    if (isBasic(id)) return basicView(id, device, project)
     const model = deviceBank.get(id)
     const settings = device.settings
     if (!model || !settings) return nothing
@@ -201,11 +209,13 @@ const views: Record<string, View> = {
       .channel=${device.channel} .track=${laneOf(device)}></music-generator>`,
   'midi-effects': (_, { project, device }) =>
     html`<midi-effects-panel titled .sequence=${project.sequence} .track=${laneOf(device)}></midi-effects-panel>`,
-  constellation: (id, { project, transport }) =>
-    html`<div @tune=${(event: CustomEvent<{ constellation: Rack }>) => {
+  constellation(id, { project, transport, device }) {
+    const current = deviceReader(project, device)
+    return html`<div @tune=${(event: CustomEvent<{ constellation: Rack }>) => {
       // Rack edits belong to the song, outside the Studio settings listener.
       event.stopPropagation()
-      project.setConstellation(event.detail.constellation)
+      // Removing a device keeps its patch. Only the row that still owns it can edit it.
+      if (current()) project.setConstellation(event.detail.constellation)
     }}>${constellationPanel(id as Id, {
       settings: panelSettings(project),
       ...deviceStrips(project, id as Id),
@@ -219,7 +229,8 @@ const views: Record<string, View> = {
         return bar * sequence.length + sequence.generatorPosition(time)
       },
       titled: true,
-    })}</div>`,
+    })}</div>`
+  },
   strip(id, { project, transport, device }) {
     const track = stripOf(device)
     if (track && device.entry.key === avenue.key) {

@@ -175,6 +175,15 @@ export type BasicDevice = keyof typeof midiDevices
 export type MidiDevice = string
 export const isBasic = (id: string): id is BasicDevice => Object.hasOwn(midiDevices, id)
 export type MidiControl = MidiEffectField | 'semitones'
+/** Two input events can arrive while both controls still have their old bounds. */
+export function crossesNoteRange(
+  key: MidiControl,
+  note: number,
+  current: Pick<MidiEffects, 'lowNote' | 'highNote'>,
+) {
+  return (key === 'lowNote' && note > current.highNote) || (key === 'highNote' && note < current.lowNote)
+}
+
 export const midiControls = {
   ...midiEffectFields,
   semitones: {

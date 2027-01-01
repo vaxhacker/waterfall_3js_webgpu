@@ -116,6 +116,7 @@ export function waveControls(
   setRouting: (active: boolean) => void,
   rotary = new RotaryDrag(),
   tempo?: number,
+  current = () => patch,
 ): TemplateResult {
   const display = (key: 'zoom' | 'height' | 'channel', title: string, options: string[]) =>
     choiceMenu(
@@ -142,19 +143,20 @@ export function waveControls(
   const a = x(loopStart)
   const b = x(patch.loopEnd!)
   const seconds = (audio?.[0]?.length ?? 0) / toneRate
-  const bounds = (key: string) => sampleBounds(patch, key, fields.get(key)!)
   const change = (key: string, value: number) => {
     const d = fields.get(key)!
-    const { min, max } = bounds(key)
+    // Another thumb or Explorer can move the opposite edge before the next draw.
+    const now = current()
+    const { min, max } = sampleBounds(now, key, d)
     const snapped = d.min + Math.round((value - d.min) / d.step) * d.step
     const next = Math.max(min, Math.min(max, +snapped.toFixed(4)))
-    if (!Number.isFinite(next) || next === (key === 'loopStart' ? loopStart : patch[key])) return
-    onChange(waveEdit(patch, key, next))
+    if (!Number.isFinite(next) || next === (key === 'loopStart' && now.linkStart ? 0 : now[key])) return
+    onChange(waveEdit(now, key, next))
   }
   const slider = (key: string, label: string, tip = label) => {
     const d = fields.get(key)!
     const value = patch[key]!
-    const { min, max } = bounds(key)
+    const { min, max } = sampleBounds(patch, key, d)
     const progress = max > min ? (100 * (value - min)) / (max - min) : 0
     const unit = d.unit ?? unitFor(key)
     return html`<label class="ow-slider" data-field=${key} title=${tip} style=${'--progress:' + progress + '%'}>

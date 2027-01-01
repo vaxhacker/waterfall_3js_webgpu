@@ -10,6 +10,7 @@ import {
 import '@waterfallmusic/sdk/dropdown'
 import '@waterfallmusic/sdk/key'
 import { css, html, svg, unsafeCSS } from 'lit'
+import { live } from 'lit/directives/live.js'
 import { dialField } from '@waterfallsim/studio/ui/panel-dial'
 import millraceStyles from './millrace.css'
 import valley from './millrace.svg' with { type: 'text' }
@@ -185,6 +186,7 @@ export class GeneratorPanel extends SequencePanel {
       const face = spec.face({
         html,
         svg,
+        live,
         illustratedDial,
         patch,
         readPatch,
@@ -219,6 +221,7 @@ export class GeneratorPanel extends SequencePanel {
       const art = spec.face({
         html,
         svg,
+        live,
         illustratedDial,
         patch,
         readPatch,
@@ -258,6 +261,7 @@ export class GeneratorPanel extends SequencePanel {
       <div class="scope">${spec.face({
         html,
         svg,
+        live,
         illustratedDial,
         patch,
         readPatch,

@@ -171,8 +171,9 @@ test('Drift Bank scene keys select the same stereo grains as manual recall acros
 test('Buffer Bend routes six simultaneous triggers in the same order as six separate inserts', () => {
   const d = bank.deviceBank.get('bufferbend')
   const draw = random(d.id)
+  const triggers = [60, 62, 64, 65, 67, 69]
   for (let round = 0; round < rounds; round++) {
-    const keys = [60, 62, 64, 65, 67, 69]
+    const keys = triggers.slice()
     for (let i = keys.length - 1; i > 0; i--) {
       const j = Math.floor(draw() * (i + 1))
       const key = keys[i]
@@ -188,7 +189,19 @@ test('Buffer Bend routes six simultaneous triggers in the same order as six sepa
       length: 2, left: left.slice(), right: right.slice(), notes: order.map(key => hit(key, 2)),
     })
     const combined = play(keys, input)
-    const series = keys.reduce((signal, key) => play([key], signal), input)
+    // Arm each block directly, independently of the MIDI note lookup. A
+    // missing key must fail even if two other blocks still care about order.
+    const series = keys.reduce((signal, key) => {
+      const block = triggers.indexOf(key)
+      const held = render(d, { ...patch, [`hold${block}`]: 1, midi: 0 }, {
+        length: 2, left: signal.left.slice(), right: signal.right.slice(), notes: [],
+      })
+      for (const side of ['left', 'right']) {
+        assert.ok(held[side].some((x, i) => Math.abs(x - signal[side][i]) > 1e-6),
+          `seed ${seed} round ${round} key ${key} did not affect ${side}`)
+      }
+      return held
+    }, input)
     const reversed = play(keys.toReversed(), input)
     for (const side of ['left', 'right']) {
       const label = `seed ${seed} round ${round} order ${keys} ${side}`

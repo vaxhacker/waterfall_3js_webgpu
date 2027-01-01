@@ -11,7 +11,7 @@ const routes = [
   ['accent', 'Emphasis'],
 ] as const
 
-export const face: Draw = ({ patch: p, tick, change }) => {
+export const face: Draw = ({ patch: p, readPatch = () => p, tick, change }) => {
   const position = Math.max(0, tick)
   const birds = flock(p, position)
   const fraction = position % 1
@@ -35,14 +35,15 @@ export const face: Draw = ({ patch: p, tick, change }) => {
     if (!dx && !dy) return
     e.preventDefault()
     e.stopPropagation()
-    change({ homeX: bound(p.homeX! + dx * 5), homeY: bound(p.homeY! + dy * 5) })
+    const now = readPatch()
+    change({ homeX: bound(now.homeX! + dx * 5), homeY: bound(now.homeY! + dy * 5) })
   }
   return html`<section style="background:#20262d;border:1px solid #465259;border-radius:9px;overflow:hidden;color:#f2f3f4">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:5px;padding:6px 9px;flex-wrap:wrap">
       <span style="font:600 11px monospace;letter-spacing:1px;color:#ffb08d">FLOCK · ${birds.length}</span>
       <span style="font:11px monospace">${calls.filter(Boolean).length} calling</span>
       <button type="button" style="min-height:32px" title="Next formation"
-        @click=${() => change({ seed: (p.seed! + 1) % 1000 })}>New flock · ${p.seed}</button>
+        @click=${() => change({ seed: (readPatch().seed! + 1) % 1000 })}>New flock · ${p.seed}</button>
     </div>
     <button type="button" aria-label="Nest position. Across ${p.homeX} percent, height ${p.homeY} percent"
       aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter"
@@ -102,7 +103,7 @@ export const face: Draw = ({ patch: p, tick, change }) => {
         )}
         <button type="button" style="min-height:32px;color:${p.revert ? '#271610' : 'inherit'}" aria-pressed=${!!p.revert}
           title="Phase reset per syllable"
-          @click=${() => change({ revert: p.revert ? 0 : 1 })}>Reset phase</button>
+          @click=${() => change({ revert: readPatch().revert ? 0 : 1 })}>Reset phase</button>
       </div>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;padding:0 8px 8px">

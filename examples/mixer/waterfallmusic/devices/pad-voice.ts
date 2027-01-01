@@ -121,6 +121,15 @@ export function moveCut(p: Patch, index: number, value: number): Patch | undefin
   }
   return edit
 }
+/** Both editors use the audible neighbors, including evenly spaced defaults. */
+export function cutBounds(edges: readonly number[], i: number) {
+  if (i < 1 || i >= edges.length - 1) return
+  return {
+    min: Number((edges[i - 1]! + 1).toFixed(2)),
+    max: Number((edges[i + 1]! - 1).toFixed(2)),
+    value: Number(edges[i]!.toFixed(2)),
+  }
+}
 // Partition the trimmed region by short-time energy rises. Keep a minimum
 // distance between attacks and split the widest gap when there are too few.
 export function detectCuts(data: Float32Array, p: Patch) {

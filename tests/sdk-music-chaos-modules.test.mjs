@@ -130,19 +130,32 @@ test('Cascade Eight rotates snapped curves without redrawing, then scales them a
     const label = `seed ${seed}, round ${round}`
     const lanes = Array.from({ length: 8 }, (_, i) => i)
     for (const i of lanes) patch[`roll${i}`] = Math.floor(next() * 65536)
-    const originals = lanes.map(i => lanes.map(cell =>
-      mod({ ...patch, rotate: i < 4 ? 0 : 4, scan: cell * 125 }, 0, i % 4),
-    ))
-    for (const curve of originals) {
+    const read = (values, lane) => lanes.map(cell =>
+      mod({ ...values, rotate: lane < 4 ? 0 : 4, scan: cell * 125 }, 0, lane % 4),
+    )
+    const originals = lanes.map(lane => read(patch, lane))
+    for (const [lane, curve] of originals.entries()) {
       assert.equal(Math.min(...curve), 0, label)
       assert.equal(Math.max(...curve), 1, label)
+      const key = `roll${lane}`
+      const rerolled = { ...patch, [key]: (patch[key] + 1) % 65536 }
+      assert.notDeepEqual(read(rerolled, lane), curve, `${label}, seed ignored on lane ${lane}`)
     }
+    // Pin one known height in each lane. Rotation and bank selection
+    // must still work if all the other points happen to look alike.
+    const pinned = { ...patch, scan: 0 }
+    for (const lane of lanes) pinned[`point${lane}_0`] = 10 * (lane + 1)
     for (const rotate of lanes) {
       for (let outlet = 0; outlet < 4; outlet++) {
         const cell = Math.floor(next() * 8)
         const index = (rotate + outlet) % 8
         const a = originals[index][cell], b = originals[(index + 4) % 8][cell]
         const context = `${label}, rotation ${rotate}, outlet ${outlet}, step ${cell}`
+        for (const mix of [0, 100]) {
+          const lane = mix ? (index + 4) % 8 : index
+          const actual = mod({ ...pinned, rotate, mix }, 0, outlet)
+          assert.ok(Math.abs(actual - (lane + 1) / 10) < 1e-12, `${context}, pinned lane ${lane}`)
+        }
         const manual = { ...patch, rotate, scan: cell * 125 }
         assert.equal(mod(manual, 123.5, outlet), a, context)
         assert.ok(Math.abs(mod({ ...manual, mix: 100 }, 0, outlet) - b) < 1e-12, context)
@@ -231,12 +244,22 @@ test(`Gyre keeps three oscillators in phase through speed edits and holds the sa
     const time = i + draw()
     const paths = [0, 1, 2]
     const before = paths.map(path => signal(path, time))
+    // Read phase before the edit. Advance from there using the requested
+    // half or double speed, independently of Gyre's new stored correction.
+    const turns = paths.map(path => patch[`phase${path}`] / 360 + patch[`anchor${path}`] / 1e6 +
+      time * 2 ** ((patch.y - 50) / 50) / patch[`cycle${path}`])
     const change = { y: i % 2 ? 0 : 100, [`cycle${i % 3}`]: 2 + Math.floor(draw() * 63) }
     Object.assign(patch, gyre.move(patch, time, change))
-    assert.equal(patch.y, change.y)
+    for (const [key, value] of Object.entries(change)) assert.equal(patch[key], value)
     const after = paths.map(path => signal(path, time))
     // Gyre saves phase to one millionth of a turn.
-    for (const path of paths) assert.ok(Math.abs(after[path] - before[path]) < 2e-6, `phase jump at ${time}`)
+    for (const path of paths) {
+      assert.ok(Math.abs(after[path] - before[path]) < 2e-6, `phase jump at ${time}`)
+      const dt = 0.375
+      const phase = turns[path] + dt * (change.y === 0 ? 0.5 : 2) / patch[`cycle${path}`]
+      const expected = 0.5 + Math.sin(2 * Math.PI * phase) * patch[`radius${path}`] / 200
+      assert.ok(Math.abs(signal(path, time + dt) - expected) < 2e-6, `path ${path} at ${time + dt}`)
+    }
     assert.equal(signal(4, time), Math.min(...after))
     assert.equal(signal(5, time), Math.max(...after))
     const edge = Math.floor(time / patch.interval) * patch.interval

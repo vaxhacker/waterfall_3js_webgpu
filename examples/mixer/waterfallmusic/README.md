@@ -19,9 +19,11 @@ npm run test:music-sliders
 
 The first command installs every picker entry on a track in turn. It sends all the controls to minimum, then to maximum, varies them independently and restores the patch. It checks the shared clock, main level and output route after each change. The same suite exercises overlapping gestures, MIDI routing, signal processing, presets, undo branches and song recall. It runs with the regular CPU, SDK and MIDI tests.
 
-The second command is a longer UI check. It sends input events to every native range input rendered by Explorer’s device controls, in shuffled bursts before the next draw. It follows Studio sliders into their shadow roots, checks logarithmic scales and verifies each value on the installed device. Use `MUSIC_CHAOS_DEVICE` to select one picker key with Explorer sliders. Four generators keep all their sliders on the instrument. The first command exercises those controls directly on Fish Ladder Express, Forklight Fiesta, Millrace and Barbershop Bay. The DOM tests run in jsdom. They cannot measure physical touch behavior, loudspeaker output or real-time dropouts.
+The second command sends shuffled bursts of input events to Explorer’s range controls before the next draw. It follows Studio sliders into their shadow roots, checks logarithmic scales and verifies the values saved by each device. It also opens all 16 slices on each DRUMWELT pad to reach 240 extra markers, and moves both sides of Avenue separately with stereo linking on and off. Use `MUSIC_CHAOS_DEVICE` to select one picker key with Explorer sliders.
 
-The instrument and module studies use synthetic inputs and check behaviors such as quantization, freeze and release, the order of effects, modulation polarity and phase continuity. They need no external plug-ins or recordings. They do not test sonic equivalence.
+Four generators keep all their sliders on the instrument. The first command exercises those controls directly on Fish Ladder Express, Forklight Fiesta, Millrace and Barbershop Bay. The DOM tests run in jsdom. They cannot measure physical touch behavior, loudspeaker output or real-time dropouts.
+
+The audio checks measure each stereo channel and compare moving insert controls with a second instance held steady. Delays and rooms are measured wet so a dry signal cannot hide a silent return. The MIDI checks compare queued notes with expected times, pitches and releases, and run the strip gate scheduler on a simulated clock. The instrument and module studies cover quantization, freeze and release, the order of effects, modulation polarity and phase continuity. They need no external plug-ins or recordings. They do not test sonic equivalence.
 
 For a longer run, choose a decimal seed from 0 through 4294967295 and a round count from 1 through 1000. The defaults are 314159 and one round. Each round adds another set of seeded edits. To reproduce a failure, use the same settings and revision. You can rerun just the failing test file.
 
@@ -29,6 +31,7 @@ For a longer run, choose a decimal seed from 0 through 4294967295 and a round co
 MUSIC_CHAOS_SEED=20261231 MUSIC_CHAOS_ROUNDS=3 npm run test:music-chaos
 MUSIC_CHAOS_SEED=20261231 MUSIC_CHAOS_ROUNDS=3 node tests/sdk-music-chaos-midi.test.mjs
 MUSIC_CHAOS_DEVICE=chain:onewave MUSIC_CHAOS_ROUNDS=50 npm run test:music-sliders
+MUSIC_CHAOS_DEVICE=chain:legowelt npm run test:music-sliders
 ```
 
 ## Set up the desktop

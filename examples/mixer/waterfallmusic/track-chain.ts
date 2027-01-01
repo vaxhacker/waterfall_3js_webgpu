@@ -21,6 +21,7 @@ import {
   canBypass,
   canMoveTo,
   canRemove,
+  deviceReader,
   devicesOn,
   isSource,
   laneOf,
@@ -459,6 +460,13 @@ export class MusicTrackChain extends SequencePanel {
             .filter(d => d.index !== undefined && d.moveGroup === device.moveGroup)
             .findLastIndex((_, i) => i !== device.index && canMoveTo(device, i))
     const offset = last < 0 ? undefined : device.index
+    // A second click, a move or even a replacement track can precede the next render.
+    const { project, place } = this
+    const read = deviceReader(project, device)
+    const current = (event: Event) => {
+      if (!(event.currentTarget as RackDevice).isConnected || this.project !== project) return
+      if (this.place === place) return read()
+    }
     return html`<rack-device role="region" data-group=${stripOf(device) ?? 'notes'} data-uid=${uid} data-device=${key.slice(key.indexOf(':') + 1)}
       aria-label=${`${this.name} · ${title}`} .heading=${title} .number=${index + 1}
       .moveGroup=${device.moveGroup} .offset=${offset} .canMoveTo=${device.canMoveTo}
@@ -472,12 +480,21 @@ export class MusicTrackChain extends SequencePanel {
         else if (alone) this.shut = e.detail
         else this.fold(device, e.detail)
       }}
-      @remove-device=${() => removable && takeOff(device)}
-      @move-device=${(e: CustomEvent<number>) => canMoveTo(device, e.detail) && device.moveTo?.(e.detail)}
-      @power-device=${(e: CustomEvent<boolean>) => device.setBypassed(!e.detail)}
-      @step-program=${(e: CustomEvent<1 | -1>) => presets?.step(e.detail)}
-      @choose-program=${(e: CustomEvent<string>) => presets?.load(e.detail)}
-      @program-action=${(e: CustomEvent<string>) => presets?.act(e.detail, e.currentTarget as RackDevice)}
+      @remove-device=${(e: Event) => {
+        const row = current(e)
+        if (removable && row && canRemove(row)) takeOff(row)
+      }}
+      @move-device=${(e: CustomEvent<number>) => {
+        const row = current(e)
+        if (row && canMoveTo(row, e.detail)) row.moveTo?.(e.detail)
+      }}
+      @power-device=${(e: Event) => {
+        const row = current(e)
+        if (row && canBypass(row)) row.setBypassed(!row.bypassed)
+      }}
+      @step-program=${(e: CustomEvent<1 | -1>) => current(e) && presets?.step(e.detail)}
+      @choose-program=${(e: CustomEvent<string>) => current(e) && presets?.load(e.detail)}
+      @program-action=${(e: CustomEvent<string>) => current(e) && presets?.act(e.detail, e.currentTarget as RackDevice)}
       @break-out=${() => this.breakOut(uid)}>
       <div slot="status" class="state">${
         drawn

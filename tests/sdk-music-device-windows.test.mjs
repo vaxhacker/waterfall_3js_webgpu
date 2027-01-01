@@ -1019,6 +1019,50 @@ test('a desk refuses to start with a name nobody knows', t => {
 
 // ── The MIDI Effects rack ────────────────────────────────────────────
 
+test('Note range and MIDI Effects reject crossing thumbs before the next draw', async t => {
+  const { api, project, sequence, windows, desktop, deep, settle, window, errors } = await desk(t)
+  const uid = api.addDevice(project, 1, 'chain:range')
+  sequence.setEffects(1, { curve: 17 })
+  await windows.open(1, uid)
+  await windows.open(1, '1:midi-effects')
+  await settle()
+  assert.ok(!desktop.isOpen('midi'))
+  const input = (el, value) => {
+    el.valueAsNumber = value
+    el.dispatchEvent(new window.Event('input', { bubbles: true, composed: true }))
+  }
+  for (const [id, read] of [
+    [uid, () => sequence.chain(1).values],
+    ['1:midi-effects', () => sequence.effects(1)],
+  ]) {
+    const chain = deep('music-track-chain').find(el => el.only === id)
+    assert.ok(chain, id)
+    const [low] = deep('input[type=range][aria-label$="Low note"]', chain)
+    const [high] = deep('input[type=range][aria-label$="High note"]', chain)
+    const check = async (lo, hi) => {
+      await settle()
+      assert.deepEqual(errors.map(e => e.message), [])
+      assert.ok(low.isConnected && high.isConnected)
+      const { lowNote, highNote } = read()
+      assert.deepEqual([lowNote, highNote, low.valueAsNumber, high.valueAsNumber, +low.max, +high.min],
+        [lo, hi, lo, hi, hi, lo], id)
+    }
+    input(high, 32)
+    input(low, 72)
+    await check(0, 32)
+    input(high, 127)
+    await check(0, 127)
+    input(low, 96)
+    input(high, 95)
+    await check(96, 127)
+    input(low, 0)
+    input(high, 96)
+    await check(0, 96)
+    input(high, 127)
+    await check(0, 127)
+  }
+})
+
 test('sequence.setEffects puts the MIDI Effects rack at the start of the chain', async t => {
   const all = await desk(t)
   const { music: { launcher }, api, project, sequence, desktop, settle, deep, click, uids } = all

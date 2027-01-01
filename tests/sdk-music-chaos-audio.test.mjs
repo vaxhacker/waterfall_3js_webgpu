@@ -29,16 +29,29 @@ function* changes(device, base, label) {
 }
 
 // Same raw peak limit as TheSquirts. Never normalize before measuring.
-function peak(sides, label) {
-  let top = 0
+function checkSamples(sides, label) {
   for (const [channel, samples] of sides.entries()) {
     for (let i = 0; i < samples.length; i++) {
       const value = Math.abs(samples[i])
       if (!(value <= 16)) assert.fail(`${label} channel ${channel} sample ${i} is ${samples[i]}`)
-      top = Math.max(top, value)
     }
   }
-  return top
+}
+
+// Keep the loudest block RMS on each output. With a reference, measure
+// only the difference so an unchanged dry path cannot supply the energy.
+function measure(levels, sides, reference) {
+  for (const [channel, samples] of sides.entries()) {
+    const other = reference?.[channel]
+    let energy = 0
+    for (let i = 0; i < samples.length; i++) energy += (samples[i] - (other ? other[i] : 0)) ** 2
+    levels[channel] = Math.max(levels[channel], Math.sqrt(energy / samples.length))
+  }
+}
+
+function audible(levels, label) {
+  for (const [channel, level] of levels.entries())
+    assert.ok(level > 1e-7, `${label} channel ${channel} RMS ${level}`)
 }
 
 // Hear the signal inside the probe even on the two long-delay defaults.
@@ -60,14 +73,18 @@ for (const device of api.deviceBank.values()) {
     }
     const base = api.patchFor(device, immediate[id] ?? {})
     const before = play(base)
-    assert.ok(peak(before, 'initial') > 1e-7, 'silent reference')
-    let edit = 0, changed = false
+    checkSamples(before, 'initial')
+    const initial = [0, 0], changed = [0, 0]
+    measure(initial, before)
+    audible(initial, 'reference')
+    let edit = 0
     for (const patch of changes(device, base, `render/${id}`)) {
       const after = play(patch)
-      peak(after, `edit ${++edit}`)
-      changed ||= after.some((side, i) => side.some((value, j) => Math.abs(value - before[i][j]) > 1e-7))
+      checkSamples(after, `edit ${++edit}`)
+      measure(changed, after, before)
     }
-    assert.ok(changed, 'the controls never affected the signal')
+    audible(changed, 'effect of edits')
+    // Equality with the sounding reference proves both channels recover.
     assert.deepEqual(play(base), before)
   })
 }
@@ -102,7 +119,7 @@ function context() {
     },
     createPeriodicWave: (real, imag) => ({ real, imag }),
     createScriptProcessor(size, inputs, outputs) {
-      const script = node({ size, inputs, outputs })
+      const script = node({ size, inputs, outputs, levels: new Float64Array(outputs) })
       ctx.scripts.push(script)
       return script
     },
@@ -138,8 +155,11 @@ function callbacks(ctx, time) {
       ctx.currentTime = time + at / rate
       const inputBuffer = new Sound({ numberOfChannels: inputs, length: size })
       for (const [i, side] of inputBuffer.sides.entries()) side.set(probes[i].subarray(at, at + size))
-      const outputBuffer = ctx.createBuffer(outputs, size, rate)
+      // Never count a device's scratch buffers as its output.
+      const outputBuffer = new Sound({ numberOfChannels: outputs, length: size })
       script.onaudioprocess({ inputBuffer, outputBuffer, playbackTime: ctx.currentTime + size / rate })
+      checkSamples(outputBuffer.sides, `callback at ${ctx.currentTime}`)
+      measure(script.levels, outputBuffer.sides)
     }
   }
 }
@@ -168,15 +188,24 @@ for (const [id, device] of Object.entries(api.constellationDevices)) {
         else if (unit.noteOn) unit.noteOn(patch, 60, 120, frame, seconds)
         else unit.pulse(patch, frame)
         callbacks(ctx, frame.time)
-        for (const buffer of ctx.buffers.splice(0)) peak(buffer.sides, `step ${step}`)
+        for (const buffer of ctx.buffers.splice(0)) checkSamples(buffer.sides, `step ${step}`)
       }
       step++
     }
+    function reference(label) {
+      for (const script of ctx.scripts) script.levels.fill(0)
+      play(base)
+      // Some streaming effects need a few steps to record the first slice.
+      if (ctx.scripts.length) {
+        for (let i = 1; i < 6; i++) play(base)
+        for (const script of ctx.scripts) audible(script.levels, label)
+      }
+    }
     try {
       assert.ok(unit || device.modulate)
-      play(base)
+      reference('reference')
       for (const patch of changes(device, base, `rack/${id}`)) play(patch)
-      play(base)
+      reference('recovery')
     } finally {
       unit?.close()
     }
@@ -186,29 +215,60 @@ for (const [id, device] of Object.entries(api.constellationDevices)) {
 
 // The inserts keep filter, tape and delay history across 128-frame blocks.
 // Use the real paired moves for each circuit from the rack measurements.
+function exerciseInsert(stage, family, id, label) {
+  const draw = random(`insert/${label}`)
+  // Request wet-only returns for delays and rooms. The converter, tape
+  // and glue processors add a correction to dry, measured below.
+  const live = stage(family, id, rate, seed, true)
+  const control = stage(family, id, rate, seed, true)
+  const output = probes.map(() => new Float32Array(128))
+  const stationary = probes.map(() => new Float32Array(128))
+  const changed = [0, 0]
+  let frame = 0
+  function play(position, length, phase) {
+    live.move(position)
+    control.move(0.5)
+    const signal = [0, 0], residual = [0, 0]
+    for (let i = 0; i < length; i += 128) {
+      const at = frame % span
+      const input = probes.map(x => x.subarray(at, at + 128))
+      for (const side of output) side.fill(0)
+      for (const side of stationary) side.fill(0)
+      live.process(...input, ...output, frame)
+      control.process(...input, ...stationary, frame)
+      checkSamples(output, `${label} frame ${frame}`)
+      checkSamples(stationary, `${label} control frame ${frame}`)
+      if (phase && i >= length / 2) {
+        measure(signal, output)
+        measure(residual, output, input)
+      }
+      measure(changed, output, stationary)
+      frame += 128
+    }
+    if (phase) {
+      audible(signal, phase)
+      audible(residual, `${phase} difference from dry`)
+    }
+  }
+  // At the midpoint the standard free delay is 200 ms. Allow three head
+  // intervals before the end of the window, on both sides of the edits.
+  const window = family === 'echo' ? 8 * span : span
+  play(0.5, window, 'reference')
+  assert.deepEqual(changed, [0, 0], 'matched inserts diverged before the first edit')
+  play(1, 512)
+  play(0, 512)
+  for (let i = 0; i < rounds * 4; i++) play(draw(), 512)
+  play(0.5, window, 'recovery')
+  audible(changed, 'difference from stationary controls')
+}
+
 test(`Audio chaos • moving the shared inserts under load • seed ${seed}`, async t => {
   const { banks, stage } = await prepare()
   let machines = 0
   for (const [family, models] of Object.entries(banks)) {
     for (const [index, model] of models.entries()) {
       const label = `${family}/${model}`
-      const draw = random(`insert/${label}`)
-      const live = stage(family, index + 1, rate, seed)
-      const output = [new Float32Array(128), new Float32Array(128)]
-      const positions = [0.5, 1, 0, ...Array.from({ length: rounds * 4 }, draw), 0.5]
-      let frame = 0, level = 0
-      for (const position of positions) {
-        live.move(position)
-        level = 0
-        for (let i = 0; i < 512; i += 128) {
-          const [left, right] = probes.map(x => x.subarray(i, i + 128))
-          for (const side of output) side.fill(0)
-          live.process(left, right, output[0], output[1], frame)
-          level = Math.max(level, peak(output, `${label} frame ${frame}`))
-          frame += 128
-        }
-      }
-      assert.ok(level > 1e-7, `${label} stayed silent on recovery`)
+      await t.test(label, () => exerciseInsert(stage, family, index + 1, label))
       machines++
     }
   }

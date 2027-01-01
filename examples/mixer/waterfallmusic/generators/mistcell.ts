@@ -134,7 +134,7 @@ function stack(patch: Patch, length: number, played?: readonly number[]) {
   return { rows, hits, cycle, p }
 }
 
-function face({ html, svg, patch, tick, length, notes, change }: Face) {
+function face({ html, svg, patch, tick, length, notes, change, readPatch = () => patch }: Face) {
   const { rows, cycle, p } = stack(patch, length)
   const write = (p.pass - 1) % rows.length
   const position = tick < 0 ? -1 : tick % length
@@ -157,7 +157,7 @@ function face({ html, svg, patch, tick, length, notes, change }: Face) {
           return html`
             <button type="button" title=${action} aria-label=${action} aria-pressed=${muted}
               style="padding:0;min-width:0;min-height:32px;border:1px solid ${active ? '#fff' : '#428398'};background:${muted ? '#142e3b' : active ? '#caeeee' : '#11667a'};color:${active && !muted ? '#112c34' : '#fff'};border-radius:4px"
-              @click=${() => change({ muted: p.muted ^ (1 << lane) })}>${muted ? '× ' : ''}${lane + 1}</button>
+              @click=${() => change({ muted: readPatch().muted! ^ (1 << lane) })}>${muted ? '× ' : ''}${lane + 1}</button>
             <svg viewBox="0 0 480 32" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true"
               style="display:block;border-radius:3px;overflow:hidden;background:${active ? '#20859a' : '#073247'}">
               ${Array.from(
@@ -187,9 +187,9 @@ function face({ html, svg, patch, tick, length, notes, change }: Face) {
       </div>
       <div style="display:grid;grid-template-columns:minmax(max-content,1fr) 2fr minmax(max-content,1fr);gap:5px">
         <button type="button" style="min-height:36px;padding:4px;opacity:${p.pass === 1 ? 0.55 : 1}" ?disabled=${p.pass === 1}
-          @click=${() => change({ pass: p.pass - 1 })}>Previous</button>
+          @click=${() => change({ pass: Math.max(1, readPatch().pass! - 1) })}>Previous</button>
         <button type="button" style="min-height:36px;padding:4px;color:#102e34;background:#92f3de"
-          @click=${() => change({ pass: p.pass === 64 ? 1 : p.pass + 1 })}>${p.pass === 64 ? 'Restart' : `Write layer ${(p.pass % rows.length) + 1}`}</button>
+          @click=${() => change({ pass: (readPatch().pass! % 64) + 1 })}>${p.pass === 64 ? 'Restart' : `Write layer ${(p.pass % rows.length) + 1}`}</button>
         <button type="button" style="min-height:36px;padding:4px;opacity:${p.muted ? 1 : 0.55}" ?disabled=${p.muted === 0}
           @click=${() => change({ muted: 0 })}>Unmute all</button>
       </div>

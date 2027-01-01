@@ -48,6 +48,19 @@ async function sampler(t, id) {
     await search(view, device().entry.title + ' ' + query)
     return view.querySelector('.controls input, .controls music-dropdown')
   }
+  const move = (input, value) => {
+    input.valueAsNumber = value
+    event('input', input)
+    return input.valueAsNumber
+  }
+  const panel = async () => {
+    await desk.windows.open(1, uid)
+    await settle()
+    const chain = [...desk.shell.shadowRoot.querySelectorAll('music-track-chain')].find(el => el.only === uid)
+    const face = chain.shadowRoot.querySelector(id === 'onewave' ? 'music-one-wave' : 'legowelt-drum')
+    await face.updateComplete
+    return face.shadowRoot
+  }
   const edit = async (query, value) => {
     const input = await find(query)
     assert.ok(input, query)
@@ -55,15 +68,117 @@ async function sampler(t, id) {
       input.shadowRoot.querySelector('.field').click()
       await settle()
       input.shadowRoot.querySelector('[data-id="' + value + '"]').click()
-    } else {
-      input.value = String(value)
-      event('input', input)
-    }
+    } else move(input, value)
     await settle()
   }
   assert.ok(!desk.desktop.isOpen('midi'))
-  return { ...all, device, find, read, edit }
+  return { ...all, device, find, read, edit, panel, move, view }
 }
+
+test('Explorer restores a clamped One Wave thumb and ignores the last input after removal', async t => {
+  const { view, device, read, move, settle, p, api } = await sampler(t, 'onewave')
+  view.querySelector('tree-view').shadowRoot.querySelector(`[data-id="1/${device().uid}"] .row`).click()
+  await settle()
+  const start = view.querySelector('input[aria-label="Start"]')
+  const end = view.querySelector('input[aria-label="End"]')
+  move(start, 99)
+  assert.equal(move(end, 50), 100)
+  move(start, 0)
+  await settle()
+  assert.ok(end.isConnected)
+  assert.deepEqual([read().start, read().end, start.valueAsNumber, end.valueAsNumber], [0, 100, 0, 100])
+  assert.equal(end.closest('label').querySelector('output').textContent, '100')
+  assert.equal(end.getAttribute('aria-valuetext').trim(), '100')
+  device().remove()
+  assert.ok(start.isConnected)
+  move(start, 30)
+  await settle()
+  assert.equal(device(), undefined)
+  assert.equal(start.isConnected, false)
+  p.removeMidiTrack(1)
+  const track = p.addMidiTrack()
+  assert.equal(track, 1)
+  api.addDevice(p, track, 'chain:onewave')
+  move(start, 45)
+  await settle()
+  assert.equal(read().start, 0)
+})
+
+for (const [id, name] of [['onewave', 'One Wave'], ['legowelt', 'DRUMWELT']]) {
+  test(`${name} window keeps paired edits from its own sliders and Explorer before redraw`, async t => {
+    const { panel, move, read, find, settle, desk, device } = await sampler(t, id)
+    const wave = id === 'onewave'
+    if (wave) device().settings.write({ mode: 1, root: 51, tune: 23, bendRange: 24 })
+    const root = await panel()
+    const field = label => root.querySelector(`input[aria-label="${label}"]`)
+    const patch = read()
+    const pair = (a, b, lo, hi) => {
+      // One Wave resolves crossed pairs by moving Start, DRUMWELT by moving End.
+      if (wave) {
+        move(a, lo)
+        move(b, hi)
+      } else {
+        move(b, hi)
+        move(a, lo)
+      }
+    }
+    const start = field('Start'), end = field('End')
+    pair(start, end, 20, 70)
+    await settle()
+    assert.deepEqual([start.valueAsNumber, end.valueAsNumber, +start.max, +end.min], [20, 70, 69, 21])
+    const other = await find(wave ? 'Start' : 'p0.end')
+    pair(wave ? other : start, wave ? end : other, 25, 60)
+    await settle()
+    assert.deepEqual([start.valueAsNumber, end.valueAsNumber], [25, 60])
+    if (!wave) {
+      Array.from(root.querySelectorAll('nav button')).find(b => b.textContent.startsWith('Loop')).click()
+      await settle()
+    }
+    pair(field('Loop start'), field('Loop end'), 15, 45)
+    await settle()
+    const prefix = wave ? '' : 'p0.'
+    assert.deepEqual({ ...read() }, {
+      ...patch, [prefix + 'start']: 25, [prefix + 'end']: 60,
+      [prefix + 'loopStart']: 15, [prefix + 'loopEnd']: 45,
+    })
+    assert.ok(!desk.desktop.isOpen('midi'))
+  })
+}
+
+test('DRUMWELT marker edits respect adjacent moves and a reduced slice count before redraw', async t => {
+  const { api, p, window, device, panel, move, key, read, settle, desk } = await sampler(t, 'legowelt')
+  device().settings.write({ 'p0.chop': 4, 'p0.slice': 3, 'p0.pick': 2 })
+  const root = await panel()
+  Array.from(root.querySelectorAll('nav button')).find(b => b.textContent.startsWith('Chop')).click()
+  await settle()
+  const controls = api.deviceControls(p, device())
+  const slider = field => {
+    const host = window.document.createElement('div')
+    api.render(controls.find(c => c.key === 'p0.' + field).view(), host)
+    return host.querySelector('input')
+  }
+  const marker = n => root.querySelector(`[aria-label="Slice boundary ${n}"]`)
+  const cuts = () => [read()['p0.cut1'], read()['p0.cut2'], read()['p0.cut3']]
+  move(slider('cut2'), 30)
+  assert.equal(move(slider('cut1'), 45), 29)
+  assert.deepEqual(cuts(), [29, 30, 0])
+  key(marker(2), 'ArrowRight')
+  key(marker(2), 'ArrowRight')
+  key(marker(1), 'End')
+  await settle()
+  assert.deepEqual(cuts(), [31, 32, 0])
+  assert.equal(marker(1).getAttribute('aria-valuemax'), '31')
+  const file = desk.documents.save()
+  move(slider('chop'), 2)
+  move(slider('cut3'), 77)
+  key(marker(3), 'End')
+  move(slider('slice'), 4)
+  await settle()
+  assert.deepEqual(cuts(), [0, 0, 0])
+  assert.deepEqual([read()['p0.chop'], read()['p0.slice'], read()['p0.pick']], [2, 2, 0])
+  desk.documents.load(file)
+  assert.deepEqual(cuts(), [31, 32, 0])
+})
 
 test('Explorer recalibrates a One Wave tone in one edit and keeps paired edges in range', async t => {
   const { p, s, h, api, desk, edit, find, read, settle } = await sampler(t, 'onewave')
@@ -596,6 +711,37 @@ test('Explorer lists an effect once, on the strip that holds it', async t => {
   await settle()
   assert.deepEqual(places(), ['Master/' + uid])
   assert.ok(!desk.desktop.isOpen('midi'))
+})
+
+test('Explorer toggles the current rack and drops input after a move', async t => {
+  const { api, p, window, event, settle } = mounted(t)
+  const first = p.addMidiTrack(), next = p.addMidiTrack()
+  const key = 'constellation:cascade8'
+  const uid = api.addTo(p, first, key)
+  const device = api.devicesOn(p, first).find(row => row.uid === uid)
+  const controls = api.deviceControls(p, device)
+  const field = name => {
+    const host = window.document.createElement('div')
+    api.render(controls.find(c => c.key === name).view(), host)
+    window.document.body.append(host)
+    return host.querySelector('button, input')
+  }
+  const power = field('power'), amount = field('amount'), level = field('slot-level')
+  const read = () => p.constellation.cascade8
+  power.click()
+  assert.equal(read().on, false)
+  power.click()
+  assert.equal(read().on, true)
+  api.addTo(p, next, key)
+  const moved = structuredClone(read())
+  assert.equal(moved.channel, next)
+  for (const el of [amount, level]) {
+    el.value = el.min
+    event('input', el)
+  }
+  power.click()
+  await settle()
+  assert.deepEqual(structuredClone(read()), moved)
 })
 
 test('Explorer restores a refused PX period or velocity to the last value accepted in this burst', async t => {

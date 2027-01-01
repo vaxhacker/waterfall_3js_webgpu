@@ -222,7 +222,7 @@ function meter({ svg, tick, patch: p }: Face, event: Candidate | undefined) {
 }
 
 function kick(state: Face, current: Candidate | undefined) {
-  const { html, svg, patch: p, tick, change } = state
+  const { html, svg, patch: p, tick, change, readPatch = () => p } = state
   const phase = Math.floor(tick) % 4
   return html`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(198px,100%),1fr));gap:7px 13px;align-items:center">
     <div style="border-radius:9px;background:radial-gradient(ellipse,#4c1f3a,#0b0810 84%);box-shadow:0 1px #755470,inset 0 2px 3px #000">
@@ -240,7 +240,7 @@ function kick(state: Face, current: Candidate | undefined) {
           const action = `${on ? 'Release' : 'Duck'} sixteenth ${i + 1} of each beat`
           const live = phase === i
           return html`<button type="button" aria-pressed=${on} aria-label=${action} title=${action}
-            @click=${() => change({ mask: p.mask! ^ (1 << i) })}
+            @click=${() => change({ mask: readPatch().mask! ^ (1 << i) })}
             style=${`${keycap};padding:5px 1px 4px;background:${on ? '#40132c' : '#161421'};border-color:${live ? '#ffeef6' : on ? '#b74a7c' : '#534361'};color:${on ? '#ffb5d2' : '#c1ffea'};box-shadow:inset 0 -3px #08050d6b,inset 0 2px #ffffff20,0 2px 2px #08030e`}>
             <svg viewBox="0 0 42 39" width="100%" height="39" aria-hidden="true" style="display:block">
               ${Array.from(
@@ -260,25 +260,27 @@ function kick(state: Face, current: Candidate | undefined) {
 
 // Pointer capture keeps a stroke on the panel while crossing the gaps between
 // keys. Each stroke uses one brush and, in automatic mode, one new seed.
-function drawKeys(e: PointerEvent, { change, patch }: Face) {
+function drawKeys(e: PointerEvent, { change, patch, readPatch }: Face) {
   if (!e.isPrimary || e.button !== 0) return
   const row = e.currentTarget as HTMLElement
   const keys = Array.from(row.querySelectorAll('button'))
   const first = keys.findIndex(key => key.contains(e.target as Node))
   if (first < 0) return
   row.setPointerCapture(e.pointerId)
-  const erase = !!(patch.pool! & (1 << first))
-  let pool = patch.pool!
+  const start = readPatch?.() ?? patch
+  const erase = !!(start.pool! & (1 << first))
+  let pool = start.pool!
   let last = first
   function paint(index: number) {
     const a = keys[index]!.offsetTop === keys[last]!.offsetTop ? last : index
     const low = Math.min(a, index)
     const brush = ((1 << (1 + Math.abs(index - a))) - 1) << low
+    pool = readPatch?.().pool ?? pool
     const next = erase ? pool & ~brush : pool | brush
     last = index
     if (next === pool) return
     pool = next
-    change(editPool(patch, pool))
+    change(editPool(start, pool))
   }
   const move = (pos: PointerEvent) => {
     if (pos.pointerId !== e.pointerId) return
@@ -296,7 +298,7 @@ function drawKeys(e: PointerEvent, { change, patch }: Face) {
 }
 
 function keyboard(state: Face) {
-  const { html, patch: p, change, notes, tick } = state
+  const { html, patch: p, change, notes, tick, readPatch = () => p } = state
   const auto = !!p.auto
   const count = pitchPool(p.pool!).length
   return html`<div style="display:grid;gap:7px">
@@ -305,11 +307,11 @@ function keyboard(state: Face) {
       <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
         <span style="font:11px monospace;color:#d9b6f6">#${p.seed}</span>
         <button type="button" aria-pressed=${auto} title="Shuffle once per pitch stroke"
-          @click=${() => change({ auto: Number(!auto) })}
+          @click=${() => change({ auto: Number(!readPatch().auto) })}
           style=${`${keycap};background:${auto ? '#ccadff' : '#2d233d'};color:${auto ? '#21132e' : text};border-color:#725888`}>
           Auto on draw</button>
         <button type="button" title="Shuffle notes · Gates preserved"
-          @click=${() => change(shuffle(p))}
+          @click=${() => change(shuffle(readPatch()))}
           style=${keycap + ';color:#271737;background:linear-gradient(#f2d8ff,#cf9aff);border-color:#f3cbff;box-shadow:inset 0 -3px #8247af4d,0 1px 3px #0b0516'}>
           <svg width="15" height="12" viewBox="0 0 15 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="vertical-align:-1px">
             <path d="M1 10h2C7 10 7 3 11 3h3M11 1l3 2-3 2M1 3h2q1 0 2 1M8 9q1 1 3 1h3m-3-2 3 2-3 2"/>
@@ -334,7 +336,9 @@ function keyboard(state: Face) {
           const lamp = live ? mint : selected ? '#6d2ba3' : '#625070'
           return html`<button type="button" title=${action} aria-label=${action} aria-pressed=${selected}
             @click=${(e: MouseEvent) => {
-              if (!e.detail) change(editPool(p, p.pool! ^ (1 << n)))
+              if (e.detail) return
+              const current = readPatch()
+              change(editPool(current, current.pool! ^ (1 << n)))
             }}
             style=${`display:grid;justify-items:center;gap:4px;align-content:center;touch-action:none;height:46px;padding:2px 0 6px;color:${color};background:linear-gradient(160deg,${top},${base});border:1px solid ${live ? mint : selected ? '#e9bcff' : '#554365'};font:bold 14px/1 system-ui;border-radius:7px;box-shadow:inset 0 -4px #16052455,inset 0 2px #ffffff21,0 1px 3px #000,0 0 9px ${selected ? '#b255ef50' : 'transparent'}`}>
             <span aria-hidden="true" style=${`border-radius:3px;height:4px;width:14px;background:${lamp};box-shadow:${live ? '0 0 5px #72ffdb,0 0 0 1px #321c44' : '0 1px #fff2'}`}></span>
@@ -347,7 +351,7 @@ function keyboard(state: Face) {
   </div>`
 }
 
-function gate({ html, svg, tick, patch: p, change }: Face, n: Candidate) {
+function gate({ html, svg, tick, patch: p, change, readPatch = () => p, length }: Face, n: Candidate) {
   const pinned = !!((p.open! | p.closed!) & (1 << n.at))
   const head = Math.floor(tick) === n.at
   const color = n.active ? mint : '#aca0bc'
@@ -355,7 +359,11 @@ function gate({ html, svg, tick, patch: p, change }: Face, n: Candidate) {
   const label = `${n.active ? 'Mute' : 'Play'} step ${n.at + 1}, ${note}, velocity ${n.velocity}, ${+n.length.toFixed(2)} sixteenths`
   const top = 29 - (n.velocity / 127) * 27
   return html`<button type="button" aria-label=${label} title=${label} aria-pressed=${n.active}
-    @click=${() => change(toggleGate(p, n))}
+    @click=${() => {
+      const current = readPatch()
+      const slot = candidates(current, length)[n.at]
+      if (slot) change(toggleGate(current, slot))
+    }}
     style=${`display:grid;gap:3px;justify-items:center;padding:4px 0;min-height:69px;border-radius:5px;line-height:1;touch-action:manipulation;font:700 10px/1.1 ui-monospace,monospace;color:${color};background:${n.active ? 'linear-gradient(#192734,#14212c)' : '#171321'};border:1px solid ${head ? '#fff' : n.active ? '#296059' : '#443250'};box-shadow:inset 0 -3px ${head ? rose : '#0c0911'}`}>
     <span style=${`color:${pinned ? rose : head ? '#fff' : '#c6bcd3'}`}>${pinned ? '•' : ''}${n.at + 1}</span>
     <svg width="100%" height="30" viewBox="0 0 20 30" aria-hidden="true" style="display:block">

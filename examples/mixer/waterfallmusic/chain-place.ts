@@ -107,6 +107,18 @@ export function devicesOn(project: MusicProject, place: ChainPlace): readonly Tr
   const devices = trackDevices(project, place)
   return [...devices.filter(device => !onStrip(device)), ...devices.filter(onStrip)]
 }
+
+/** Look up the same device at gesture time. A moved instrument can keep its
+ * rack slot, and a replacement track can reuse the old channel number. */
+export function deviceReader(project: MusicProject, { channel, bus, uid, id }: TrackDevice) {
+  const place = channel || bus!
+  const owner = project.trackId(place)
+  return () => {
+    if (project.trackId(place) !== owner) return
+    return devicesOn(project, place).find(row => row.uid === uid && row.id === id && row.bus === bus)
+  }
+}
+
 /** Put a device in a place and return its uid. */
 export function addTo(project: MusicProject, place: ChainPlace, key: string) {
   return typeof place === 'number' ? addDevice(project, place, key) : addStripDevice(project, place, key)

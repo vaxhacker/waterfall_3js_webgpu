@@ -573,7 +573,7 @@ const legend = 'display:grid;gap:2px;font:600 11px system-ui;min-width:0;flex:1 
 const eight = 'display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;flex:1 1 215px;'
 
 // Each eight-step bank can drop to a separate line on a narrow panel.
-function editSteps({ html, patch: p, change }: Face, now: Reading) {
+function editSteps({ html, patch: p, change, readPatch = () => p }: Face, now: Reading) {
   const i = p.row!
   const tint = rowColor(i)
   return html`<div style="${strip}background:${navy};border-radius:6px;padding:5px">
@@ -587,7 +587,7 @@ function editSteps({ html, patch: p, change }: Face, now: Reading) {
           const key = `bits${i}`
           const on = setBit(p[key]!, s)
           return html`<button type="button" style="${frame}display:grid;justify-items:center;padding:2px 0;font:bold 12px monospace;background:${on ? tint : '#315367'};color:${on ? navy : ivory}"
-            aria-label=${label} aria-pressed=${on} @click=${() => change({ [key]: p[key]! ^ (1 << s) })}>
+            aria-label=${label} aria-pressed=${on} @click=${() => change({ [key]: readPatch()[key]! ^ (1 << s) })}>
             <svg aria-hidden="true" width="24" height="25" viewBox="0 0 24 25">
               <rect x="9" y="2" width="6" height="21" rx="3" fill="#102433"/>
               <g transform="translate(12 ${on ? 8 : 17})">
@@ -628,7 +628,7 @@ function editSteps({ html, patch: p, change }: Face, now: Reading) {
 }
 
 export function face(state: Face) {
-  const { html, patch: p, change, tick, length, notes } = state
+  const { html, patch: p, change, tick, length, notes, readPatch = () => p } = state
   const now = runJunction(p, length, Math.max(0, tick))
   const button = (label: string, edits: Patch, selected: boolean, color = honey) => html`
     <button type="button" aria-pressed=${selected} @click=${() => change(edits)}
@@ -668,7 +668,10 @@ export function face(state: Face) {
         return html`<button type="button" aria-label="${owner} ${name}" aria-pressed=${on} ?disabled=${last}
           title=${last ? 'One pitch required' : `${on ? 'Remove' : 'Add'} ${name}`}
           style="${brass}color:${on || !black ? navy : ivory};background:${on ? honey : black ? navy : '#faf8e9'};border-bottom:4px solid ${on ? '#cc442e' : black ? '#0a1a28' : '#ad966a'};height:${black ? 36 : 44}px"
-          @click=${() => change({ [key]: mask ^ (1 << i) })}>${name}</button>`
+          @click=${() => {
+            const next = readPatch()[key]! ^ (1 << i)
+            if (next) change({ [key]: next })
+          }}>${name}</button>`
       })}
     </div>`,
     )}

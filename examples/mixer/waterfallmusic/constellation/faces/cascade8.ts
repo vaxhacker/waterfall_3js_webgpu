@@ -1,6 +1,7 @@
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
+import { live } from 'lit/directives/live.js'
 import {
   curve,
   grid,
@@ -70,29 +71,37 @@ function triggerStrip({ patch: p, change, sockets }: Face) {
       <span>Velocity depth <output style="color:${cyan}">${depth}%</output></span>
       <input type="range" min="0" max="100" step="1" aria-label="Velocity depth"
         aria-valuetext=${depth + ' percent'} style="width:100%;height:32px;margin:0"
-        .value=${String(depth)} @input=${(e: Event) => change({ velocityDepth: value(e) })}>
+        .value=${live(String(depth))} @input=${(e: Event) => change({ velocityDepth: value(e) })}>
     </label>${sockets?.('velocityDepth')}`
         : null
     }
   </div>`
 }
 
+// The last knot closes the loop and belongs to the first editable point.
+function selection(p: Face['patch'], nodes = curve(p, p.selected!)) {
+  const last = nodes.length - 2
+  const index = Math.min(last, p.node!)
+  return { nodes, last, index, chosen: nodes[index]!, edit: pointKey(p.selected!, index) }
+}
+
 export const face: Draw = state => {
-  const { patch: p, tick, change, targets, noteEvent } = state
+  const { patch: p, readPatch = () => p, tick, change, targets, noteEvent } = state
   const trigger = triggerAt(p, tick, noteEvent)
   const preview = !!p.noteSource && !p.manual && !trigger
   const shapes = lanes.map(lane => curve(p, lane))
   const selected = p.selected!
-  const nodes = shapes[selected]!
-  const last = nodes.length - 2
-  const index = Math.min(last, p.node!)
-  const chosen = nodes[index]!
-  const edit = pointKey(selected, index)
+  const { nodes, index, chosen, edit } = selection(p, shapes[selected]!)
   const pos = phase(p, tick, trigger)
   const head = readCurve(nodes, pos, p.smooth!)
   const trace = plot(nodes, p.smooth!, 14)
   const divisions = grid(p) || 4
   const ink = selected < 4 ? amber : cyan
+  const reset = () => change({ [selection(readPatch()).edit]: -1 })
+  const redraw = () => {
+    const now = readPatch()
+    change(reroll(now, [now.selected!]))
+  }
   const move = (e: PointerEvent) => {
     const panel = e.currentTarget as HTMLButtonElement
     if (!e.isPrimary) return
@@ -101,16 +110,18 @@ export const face: Draw = state => {
     const rect = panel.getBoundingClientRect()
     const x = (((e.clientX - rect.left) / rect.width) * 412 - 6) / 400
     const y = bound((112 * (rect.bottom - e.clientY)) / rect.height - 6)
+    const now = readPatch()
+    const { nodes, last, index } = selection(now)
     let nearest = 0
     for (let i = 1; i < nodes.length; i++) {
       if (Math.abs(nodes[i]!.x - x) < Math.abs(nodes[nearest]!.x - x)) nearest = i
     }
     if (nearest > last) nearest = 0
-    if (nearest !== index || p[pointKey(selected, nearest)] !== y) {
-      change({ node: nearest, [pointKey(selected, nearest)]: y })
-    }
+    const key = pointKey(now.selected!, nearest)
+    if (nearest !== index || now[key] !== y) change({ node: nearest, [key]: y })
   }
   const keys = (e: KeyboardEvent) => {
+    const { index, last, chosen, edit } = selection(readPatch())
     const delta = e.shiftKey ? 10 : 1
     switch (e.key) {
       case 'ArrowLeft':
@@ -165,7 +176,7 @@ export const face: Draw = state => {
       </div>
       <button type="button" @pointerdown=${move} @pointermove=${move} @keydown=${focusedKey(keys)}
         @click=${(e: MouseEvent) => {
-          if (!e.detail) change({ [edit]: -1 })
+          if (!e.detail) reset()
         }}
         aria-label="Curve ${selected + 1}, point ${index + 1} at ${bound(chosen.y * 100)} percent."
         aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter"
@@ -191,23 +202,27 @@ export const face: Draw = state => {
         </svg>
       </button>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(47%,124px),1fr));gap:5px">
-        <button type="button" style="${button};color:${ink}" @click=${() => change(reroll(p, [selected]))}>Redraw ${selected + 1}</button>
-        <button type="button" style=${button} @click=${() => change(reroll(p, lanes))}>Redraw all</button>
-        <button type="button" style=${button} @click=${() => change({ rotate: (p.rotate! + 1) % 8 })}>Rotate</button>
-        <button type="button" style=${button} ?disabled=${p[edit]! < 0} @click=${() => change({ [edit]: -1 })}>Reset point</button>
+        <button type="button" style="${button};color:${ink}" @click=${redraw}>Redraw ${selected + 1}</button>
+        <button type="button" style=${button} @click=${() => change(reroll(readPatch(), lanes))}>Redraw all</button>
+        <button type="button" style=${button} @click=${() => change({ rotate: (readPatch().rotate! + 1) % 8 })}>Rotate</button>
+        <button type="button" style=${button} ?disabled=${p[edit]! < 0} @click=${reset}>Reset point</button>
       </div>
       ${triggerStrip(state)}
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;${digits}">
         <label style="display:flex;align-items:center;gap:4px;min-height:32px;cursor:pointer">
-          <input type="checkbox" style="accent-color:${amber};width:18px;height:18px;margin:0" .checked=${!!p.manual}
-            @change=${(e: Event) => change({ manual: Number((e.target as HTMLInputElement).checked), scan: Math.round(pos * 1000) })}>
+          <input type="checkbox" style="accent-color:${amber};width:18px;height:18px;margin:0" .checked=${live(!!p.manual)}
+            @change=${(e: Event) =>
+              change({
+                manual: Number((e.target as HTMLInputElement).checked),
+                scan: Math.round(phase(readPatch(), tick, noteEvent) * 1000),
+              })}>
           Manual
         </label>
         ${
           p.manual
             ? html`
           <input type="range" min="0" max="1000" aria-label="Scan all curves" style="width:0;flex:1;accent-color:${ink}"
-            .value=${String(p.scan)} @input=${(e: Event) => change({ scan: (e.target as HTMLInputElement).valueAsNumber })}>
+            .value=${live(String(p.scan))} @input=${(e: Event) => change({ scan: (e.target as HTMLInputElement).valueAsNumber })}>
           ${(pos * 100).toFixed(1)}%
         `
             : html`<span style="color:#bcc6cf">${

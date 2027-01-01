@@ -342,7 +342,7 @@ function matrix({ html, patch: p, change, readPatch = () => p }: Face) {
 }
 
 function bank(state: Face, index: number) {
-  const { html, patch: p, change, readPatch = () => p } = state
+  const { html, patch: p, change, readPatch = () => p, live = String } = state
   const part = p.wheel!
   const color = index === 8 ? '#ffe399' : colors[part]!
   const steps = p['steps' + part]!
@@ -387,7 +387,7 @@ function bank(state: Face, index: number) {
         <b style="color:${color}">${display}</b>
       </span>
       <input type="range" style="width:100%;min-width:0;height:28px;margin:0;accent-color:${color};cursor:pointer"
-        min=${d.min} max=${cap} step="1" .value=${String(value)} ?disabled=${cap === d.min}
+        min=${d.min} max=${cap} step="1" .value=${live(String(value))} ?disabled=${cap === d.min}
         aria-label=${d.label} aria-valuetext=${display}
         @input=${(e: Event) => write(Number((e.currentTarget as HTMLInputElement).value))}>
     </label>`

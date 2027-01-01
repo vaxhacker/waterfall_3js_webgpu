@@ -1,4 +1,5 @@
 import { html, type HTMLTemplateResult } from 'lit'
+import { live } from 'lit/directives/live.js'
 
 interface RangeField {
   label: string
@@ -22,7 +23,7 @@ export function rangeInput({ label, name, valueText, value, min, max, step, unit
     min=${min}
     max=${max}
     step=${step}
-    .value=${String(value)}
+    .value=${live(String(value))}
     @input=${(e: Event) => change((e.currentTarget as HTMLInputElement).valueAsNumber)}
   />`
 }
