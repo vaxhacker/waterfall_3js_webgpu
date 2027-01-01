@@ -169,9 +169,15 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
   assert.ok(pages, 'Identify the Pages test entry point')
   const donut = scripts['sdk:donut'].match(/^node (build\/[-\w./]+\.mjs)$/)?.[1]
   assert.ok(donut, 'Identify the Donut example builder and its browser checks')
+  const products = scripts['test:products'].match(/^node (tests\/[-\w./]+\.mjs)$/)?.[1]
+  assert.ok(products, 'Identify the isolated product build')
+  // The host copies this consumer to another directory and runs it with Node.
+  // It has no import edge back to this checkout.
+  const consumer = 'tests/installed-products.mjs'
+  assert.ok((await readFile(products, 'utf8')).includes(`copyFile('${consumer}'`))
   // The launcher imports this hook from the worker's generated entry.
   const hook = 'tests/worker-ready.mjs'
-  const entryPoints = [...entries, browser, pages, donut, hook, ...studies]
+  const entryPoints = [...entries, browser, pages, donut, products, consumer, hook, ...studies]
   const { metafile } = await build({
     entryPoints, bundle: true, platform: 'node', format: 'esm',
     packages: 'external', write: false, metafile: true, outdir: 'out',
