@@ -12,7 +12,7 @@
 - In WaterfallMusic, put Riffle after your drums to cut them into slices and draw a new order while they play. Open History to return to an earlier edit. Export WAV renders as many bars as you type. Choose Render as loop under Options to repeat them without cutting off the tail.
 - Open WaterfallScript in WaterfallMusic to try ideas in up to eight tabs. Each keeps its own variables and command history while editing the same song. From the repository, run npm run music:script to edit a song offline.
 - In Audio Settings, choose a smaller buffer for a quicker response or a larger one to reduce dropouts. You can also set the sample rate and choose a speaker in browsers that support it.
-- In Waterfall Avenue, switch on Rounded Tone for gentler shelves. To go further, open DSP Lab, choose Waterfall Avenue and change the numbers behind its sound under Tuning.
+- In Waterfall Avenue, switch on Rounded Tone for gentler shelves. To go further, open DSP Lab, choose Waterfall Avenue and compare Stock with Next, or change the numbers behind its sound under Tuning.
 - WaterfallMusic keeps MIDI inside. Play with a keyboard, turn the dials with a controller and send notes from track to track. Saving MIDI files and sending notes to outside hardware are gone.
 - WaterfallMusic uses a new song format. Songs saved in 1.28.0 and earlier cannot open in this version.
 - In Cala, press Escape to cancel a slider drag. Phosphor keeps your pins when you open a second tab. Donut handles morphs that could freeze the page.
