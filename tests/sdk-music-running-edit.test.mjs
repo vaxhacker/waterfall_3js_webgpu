@@ -351,6 +351,57 @@ test('an edit just after moving the loop waits for its own player', async t => {
   assert.equal(struck().at(-1)[1], 110)
 })
 
+test('moving the loop during a pending crossfade cannot double a sustained tone', async t => {
+  const { s, song, ctx, transport, run } = desk(t)
+  s.clock(120, 16)
+  let render = 0
+  t.mock.method(song.receiver, 'render', () => {
+    const sound = new Sound({ length: rate * 2 })
+    for (const side of sound.sides) side.fill(.25)
+    sound.sides[0][rate] = ++render // a change elsewhere needs a new player
+    return sound
+  })
+  await transport.play()
+  run(.25)
+  s.setStep(1, 9, { velocity: 80 })
+  run(.266)
+  assert.equal(ctx.players.length, 2)
+  const change = ctx.players[1].begin
+  run(change - .01)
+  transport.setLoopRange({ start: 0, length: 8 })
+  const [tone] = ctx.listen(song.destination(1), change - .001, change + .01)
+  near(Math.max(...tone), .25, 1e-6)
+  near(Math.min(...tone), .25, 1e-6)
+})
+
+test('sweeping Ion Bath never lets a replacement player through at full gain before its fade', async t => {
+  const { s, song, ctx, transport, run } = desk(t)
+  s.clock(120, 4)
+  s.setChannel(2, { volume: 127, expression: 127 })
+  s.editChain(2, { add: 'ionbath' })
+  const set = (cut, peak) => s.editChain(2, {
+    configure: 'ionbath',
+    patch: { mode: 0, steps: 1, gate0: 3, filter: 1, cut, peak, effect: 0, space: 0, compress: 0 },
+  })
+  set(18, 100)
+  await transport.play()
+  const { start, clock } = transport
+  const players = ctx.players.length
+  for (let i = 0; i < 16; i++) {
+    run(start + 0.05 + i * 0.016)
+    set(8 + (i % 13), 80 + i)
+  }
+  run(start + 0.4)
+  assert.equal(transport.clock, clock)
+  assert.ok(ctx.players.length > players, 'the sweep replaced the playing sound')
+  const [left] = ctx.listen(song.destination(2), start, start + 0.4)
+  // With the low pass below 200 Hz even a loud strike moves slowly at 48 kHz.
+  let step = 0
+  for (let i = 1; i < left.length; i++) step = Math.max(step, Math.abs(left[i] - left[i - 1]))
+  assert.ok(left.some(x => Math.abs(x) > 0.1))
+  assert.ok(step < 0.04, 'largest sample step ' + step)
+})
+
 test('a velocity edit cannot crossfade through the downbeat', async t => {
   const { s, transport, run, struck, clicks } = desk(t)
   s.clock(120, 16)

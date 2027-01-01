@@ -467,9 +467,15 @@ function startParts(
       }
       const when = Math.max(start, change)
       const gate = ctx.createGain()
-      if (options.fade || (running && when > start)) {
-        gate.gain.setValueAtTime(0, when)
-        gate.gain.linearRampToValueAtTime(1, when + cross)
+      // A queued recall can be revoked while an edit is still fading in.
+      // Its mute must never cancel the ramp or jump the new player to unity.
+      const entry = options.fade || (running && when > start) ? ctx.createGain() : gate
+      if (entry !== gate) {
+        // A fractional start can render one frame before its timed gain.
+        entry.gain.value = 0
+        entry.gain.setValueAtTime(0, when)
+        entry.gain.linearRampToValueAtTime(1, when + cross)
+        entry.connect(gate)
       }
       const sources: AudioBufferSourceNode[] = []
       if (loop?.jumps) {
@@ -477,7 +483,7 @@ function startParts(
         for (const take of loopTakes(timeline, clock, sixteenth(score), when, trips)) {
           const voice = ctx.createBufferSource()
           sources.push(voice)
-          voice.connect(gate)
+          voice.connect(entry)
           playTake(voice, take)
         }
       } else {
@@ -491,14 +497,14 @@ function startParts(
         if (cut) {
           const fade = ctx.createGain()
           fadeOut(fade.gain, stop)
-          voice.connect(fade).connect(gate)
+          voice.connect(fade).connect(entry)
         } else if (opening && !ring && Number.isFinite(stop)) {
           // A ringing pass has no quiet end of its own.
           const fade = ctx.createGain()
           fade.gain.setValueAtTime(1, Math.max(when, stop - declick))
           fade.gain.linearRampToValueAtTime(0, stop)
-          voice.connect(fade).connect(gate)
-        } else voice.connect(gate)
+          voice.connect(fade).connect(entry)
+        } else voice.connect(entry)
         const lap = Math.max(0, score.lapNumber(when - origin) - from)
         const offset = settled || lap > prefix ? loopStart : lapFrame(lap, score.seconds) / rate
         voice.start(when, offset + score.patternTime(when - origin))
@@ -515,7 +521,7 @@ function startParts(
         if (tail.source !== id || tail.channel !== channel) continue
         const rest = ctx.createBufferSource()
         rest.buffer = tail.buffer
-        rest.connect(gate)
+        rest.connect(entry)
         rest.start(stop)
         sources.push(rest)
       }
@@ -527,6 +533,7 @@ function startParts(
         close(fade = 0, at = ctx.currentTime) {
           const drop = () => {
             output.close()
+            if (entry !== gate) entry.disconnect()
             for (const source of sources) source.disconnect()
           }
           const now = ctx.currentTime
