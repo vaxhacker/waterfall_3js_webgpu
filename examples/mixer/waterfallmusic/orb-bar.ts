@@ -52,7 +52,7 @@ export class OrbBar extends LitElement {
   /** A clock supplied by the host can open this panel too. */
   showSettings() {
     this.panel.value?.showPopover()
-    this.querySelector<HTMLElement>('[slot="timing"] select')?.focus({ preventScroll: true })
+    this.querySelector<HTMLElement>('[slot="timing"] :is(select,music-dropdown)')?.focus({ preventScroll: true })
   }
   /** Close the panel, so that what is behind it can be read. */
   close() {

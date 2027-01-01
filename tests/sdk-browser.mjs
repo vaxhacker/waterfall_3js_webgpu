@@ -1,3 +1,4 @@
+import { pickOption } from './music-dropdown.mjs'
 import { play, plays, routeMenu, routeMenuChecks } from './sdk-music-routes.mjs'
 import { stripKeyChecks, stripTouchChecks } from './sdk-music-strips.mjs'
 import { closeDevice, deviceWindow, fillTracks, openDevice } from './sdk-music-tracks.mjs'
@@ -793,7 +794,7 @@ export async function checkXXL(page, mobile) {
   const clock = toolbar.getByRole('button', { name: 'Bars, time signature and loop' })
   if (mobile) await clock.tap()
   else await clock.click()
-  await toolbar.getByRole('combobox', { name: 'Time signature' }).selectOption('6/4')
+  await pickOption(toolbar.getByRole('combobox', { name: 'Time signature' }), '6/4')
   await page.keyboard.press('Escape')
   assert.equal(await face.locator('.row .measure').innerText(), '24 steps · 6/4')
   await enter('Vel step 24',74)

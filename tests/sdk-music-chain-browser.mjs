@@ -1,5 +1,6 @@
 // The chain of a track and its windows, in a real browser with a real desk.
 // Give a folder to keep the pictures: node tests/sdk-music-chain-browser.mjs [folder]
+import { pickOption } from './music-dropdown.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -226,7 +227,7 @@ async function pxControls() {
     assert.equal(await editor.locator('.row').getByLabel('Length', { exact: true }).count(), 0)
     const toolbar = tab.locator('music-toolbar')
     await press(button(toolbar, 'Bars, time signature and loop'))
-    await toolbar.getByRole('combobox', { name: 'Time signature' }).selectOption('6/4')
+    await pickOption(toolbar.getByRole('combobox', { name: 'Time signature' }), '6/4')
     await tab.keyboard.press('Escape')
     assert.equal(await editor.locator('.row .measure').innerText(), '24 steps · 6/4')
     const velocity = editor.getByRole('slider', { name: 'Velocity step 1', exact: true })
