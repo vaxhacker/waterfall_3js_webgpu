@@ -36,6 +36,21 @@ Amp is the default. Each run covers 44.1, 48 and 96 kHz unless narrowed with `--
 
 **CPU.** A fresh stereo streaming instance processes 128-frame blocks of a 0.3-peak sine for roughly 100 ms of audio per pass. One warm-up pass precedes three timed passes. `medianCpuMsPerStereoSecond` normalizes their median to one second of stereo input, excluding initialization and preparation. `cpuScope` is the current thread where Node supports that counter and the whole process otherwise. Repeat runs before interpreting small differences. Browser deadlines require a separate real-time test.
 
+## Timing a change
+
+From the repository root, use a trusted local Git revision for the baseline. Use `HEAD` to test uncommitted changes or `HEAD^` to check the latest commit. The comparison builds both versions in memory and executes code from both.
+
+```sh
+npm run --silent test:valves:performance -- --baseline HEAD^ --quality 0
+npm run --silent test:valves:performance -- --baseline HEAD^ --quality 2 --rate 48000 --pairs 9 --blocks 32
+```
+
+The test alternates the order of two processors on 128-frame blocks of generated stereo input. It measures JavaScript streaming CPU time for the Original and US narrow Reactive amps, tube and plain pedals, and a measured cabinet. Each processor keeps its history across passes. The timer excludes setup, input copies and comparison. Two warm-up pairs precede the timed pairs.
+
+Read `medianPairedSavingsPercent` as the median percentage of baseline CPU time saved **within each pair**. A negative value means the candidate used more CPU. Check `fasterPairs`, repeat on a quiet machine and keep the Node version fixed. Node 24 supports the per-thread timer. Every output sample, including warm-up, must match exactly and be finite. The command exits with an error if any sample fails. Timing alone never determines success.
+
+Use `--mono` for identical inputs across the entire stream. Use `--wasm` to prepare the WebAssembly tube solvers in both versions and check that SIMD dispatch works. Both options require a baseline with the corresponding feature. Omit `--wasm` to time the JavaScript fallback. Plain pedal and cabinet use no tube solver and act as controls.
+
 ## Comparing circuit changes
 
 At 48 kHz, a 1% Amp blend mixed equally with a separate dry track measured

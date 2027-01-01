@@ -5,7 +5,7 @@ Run these from the repository root. The first checks the inline modules with Nod
 ```sh
 node tools/release/wasm.mjs
 node tools/release/wasm.mjs --check-source
-node --test --test-concurrency=1 tests/audio-wasm.test.mjs tests/field-studio.test.mjs tests/sdk-music-warp-simd.test.mjs
+node --test --test-concurrency=1 tests/audio-wasm.test.mjs tests/field-studio.test.mjs tests/guitar-tubes.test.mjs tests/sdk-music-warp-simd.test.mjs
 ```
 
 The inventory checks import and export names, function arity and fixed scratch pages. The audio tests cover numerical behavior and fallback. Confirm real-time behavior separately in the hosted and offline apps. No compiler or network fetch belongs in the player.
@@ -14,6 +14,7 @@ The inventory checks import and export names, function arity and fixed scratch p
 | --- | --- | --- |
 | tools/audio-wasm/kernels.wat | src/audio/fourier.ts. Spectral effects call fft, long rooms call mac, Opal calls advance. | The host imports fixed memory. Share FFT scratch only across synchronous transforms in the same scope. Keep room history and each voice's phase separate. Use the JavaScript implementation when SIMD, compilation or module transfer fails. |
 | tools/mic-wasm/kernel.wat | src/audio/field/block.ts. Studio microphones call run for a full 128-frame block. | One private 64 KiB page per instance. JavaScript and the kernel see the same filter state. Head shadow, removal fades and other block lengths take the JavaScript path. |
+| tools/tube-wasm/generate.mjs | examples/mixer/waterfallmusic/guitar/tubes.ts. Amp calls cascade or triode, Pedal calls triode, for blocks of any length. | One 64 KiB page for all devices. The host puts a circuit in before each block and takes its state out after it. A device keeps the solver it started with. JavaScript plays until the module is ready, where SIMD is missing, and for a rig with the same signal on both sides. |
 | tools/warp-wasm/kernel.wat | examples/mixer/waterfallmusic/devices/warp-simd.ts. One Wave and Drumwelt call score through the same Warp reader. | One private 64 KiB page. Consume results synchronously before reusing the scratch. The scalar reader handles unsupported searches, odd tails and the first notes while compilation is pending. |
 
 The shared memory in render-pauses.ts carries offline scheduling data. It has no executable DSP module.

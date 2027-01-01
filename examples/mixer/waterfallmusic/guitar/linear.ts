@@ -36,18 +36,56 @@ export function linearLatency(times: number) {
 export function linearBand(capacity: number, base: boolean) {
   const taps = base ? first : upper
   const m = taps.length
-  const input = new Float64Array(2 * m + capacity)
+  // Four adjacent outputs share the inner samples of each symmetric pair.
+  // Leave room for up to three unused outputs at the end of a short block.
+  const input = new Float64Array(2 * m + capacity + 3)
   const even = new Float64Array(m + capacity)
-  const odd = new Float64Array(2 * m + capacity)
+  const odd = new Float64Array(2 * m + capacity + 3)
+  const half = new Float64Array(capacity + 3)
+
+  function interpolate(x: Float64Array, frames: number, offset: number) {
+    for (let i = 0; i < frames; i += 4) {
+      const centre = offset + i
+      let a = 0,
+        b = 0,
+        c = 0,
+        d = 0
+      let l1 = x[centre + 1]!,
+        l2 = x[centre + 2]!,
+        l3 = x[centre + 3]!
+      let r1 = l1,
+        r2 = l2,
+        r3 = l3
+      // As the pairs move outwards, only the two outer samples are new.
+      // Each sum still accumulates taps in the original order.
+      for (let j = 0; j < m; j++) {
+        const w = taps[j]!,
+          left = x[centre - j]!,
+          right = x[centre + 4 + j]!
+        a += w * (left + r1)
+        b += w * (l1 + r2)
+        c += w * (l2 + r3)
+        d += w * (l3 + right)
+        l3 = l2
+        l2 = l1
+        l1 = left
+        r1 = r2
+        r2 = r3
+        r3 = right
+      }
+      half[i] = a
+      half[i + 1] = b
+      half[i + 2] = c
+      half[i + 3] = d
+    }
+  }
 
   function up(from: Float32Array | Float64Array, start: number, frames: number, to: Float64Array) {
     for (let i = 0; i < frames; i++) input[2 * m + i] = from[start + i]!
+    interpolate(input, frames, m)
     for (let i = 0; i < frames; i++) {
-      const centre = m + i
-      let half = 0
-      for (let j = 0; j < m; j++) half += taps[j]! * (input[centre - j]! + input[centre + 1 + j]!)
-      to[2 * i] = input[centre]!
-      to[2 * i + 1] = half
+      to[2 * i] = input[m + i]!
+      to[2 * i + 1] = half[i]!
     }
     input.copyWithin(0, frames, frames + 2 * m)
   }
@@ -57,12 +95,8 @@ export function linearBand(capacity: number, base: boolean) {
       even[m + i] = from[2 * i]!
       odd[2 * m + i] = from[2 * i + 1]!
     }
-    for (let i = 0; i < frames; i++) {
-      const centre = m + i
-      let half = 0
-      for (let j = 0; j < m; j++) half += taps[j]! * (odd[centre - 1 - j]! + odd[centre + j]!)
-      to[start + i] = 0.5 * (even[i]! + half)
-    }
+    interpolate(odd, frames, m - 1)
+    for (let i = 0; i < frames; i++) to[start + i] = 0.5 * (even[i]! + half[i]!)
     even.copyWithin(0, frames, frames + m)
     odd.copyWithin(0, frames, frames + 2 * m)
   }

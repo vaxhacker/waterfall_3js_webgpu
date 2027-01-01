@@ -736,3 +736,18 @@ test('the Amp applies the speaker impedance once with either power stage', () =>
     }
   }
 })
+
+test('a mono source still reaches both pans on the Field Recorder', () => {
+  const { deskPatch, arrange, fieldCapture, standKey } = sdk
+  const patch = {
+    ...deskPatch(arrange(5)), audioCabCapture: fieldCapture,
+    audioCabSolo: 1, [standKey(1, 'Pan')]: 80, audioCabRoom: 0,
+  }
+  const input = signal(2049, 0.1)
+  const expected = [input.slice(), input.slice()]
+  createProcessor('Cabinet', patch, 48000).process(...expected)
+  assert.notDeepEqual(expected[0], expected[1])
+  const frame = { rate: 48000, left: input.slice(), right: input.slice() }
+  sdk.renderEffect('Cabinet', patch, frame)
+  assert.deepEqual([frame.left, frame.right], expected)
+})

@@ -17,6 +17,9 @@ export function rigFilter(rate: number) {
         current += slew * (target - current)
         return current
       },
+      get settled() {
+        return current === target
+      },
     }
   }
   function section(kind: 'low' | 'high' | 'band' | 'peak' | 'bass' | 'treble') {
@@ -25,18 +28,30 @@ export function rigFilter(rate: number) {
     const freq = smooth(),
       damp = smooth(),
       amplitude = smooth()
+    // A rendered patch never moves. Its coefficients are worked out once.
+    let moving = true,
+      g = 0,
+      k = 0,
+      a = 0,
+      divisor = 1
+    function move() {
+      g = freq.tick()
+      k = damp.tick()
+      a = amplitude.tick()
+      divisor = 1 + g * (g + k)
+      moving = !(freq.settled && damp.settled && amplitude.settled)
+    }
     function set(hz: number, q = Math.SQRT1_2, gain = 1) {
       const a = Math.sqrt(gain)
       const shift = kind === 'treble' ? Math.sqrt(a) : kind === 'bass' ? 1 / Math.sqrt(a) : 1
       freq.set(shift * Math.tan(Math.PI * Math.min(0.43, hz / rate)))
       damp.set(1 / (kind === 'peak' ? q * a : q))
       amplitude.set(a)
+      moving = true
     }
     function tick(x: number) {
-      const g = freq.tick(),
-        k = damp.tick(),
-        a = amplitude.tick()
-      const v = (s1 + g * (x - s2)) / (1 + g * (g + k)),
+      if (moving) move()
+      const v = (s1 + g * (x - s2)) / divisor,
         low = s2 + g * v
       s1 = 2 * v - s1
       s2 = 2 * low - s2

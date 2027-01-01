@@ -16,6 +16,8 @@ const kernels = [
     functions: { fft: 5, mac: 3, advance: 3 }, ownedPages: 0 },
   { dir: 'mic-wasm', host: 'src/audio/field/block.ts', literal: 'encoded', encoding: 'base64',
     functions: { run: 1 }, ownedPages: 1 },
+  { dir: 'tube-wasm', host: 'examples/mixer/waterfallmusic/guitar/tubes.ts', literal: 'tubeBytes',
+    encoding: 'base64', functions: { cascade: 2, triode: 2 }, ownedPages: 1 },
   { dir: 'warp-wasm', host: 'examples/mixer/waterfallmusic/devices/warp-simd.ts', literal: 'encoded',
     encoding: 'hex', functions: { score: 5 }, ownedPages: 1 },
 ]

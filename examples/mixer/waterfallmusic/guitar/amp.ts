@@ -96,24 +96,26 @@ export function ampStage(rate: number, f: RigFilter, s: RigFrame) {
     mid = s.audioAmpMid,
     treble = s.audioAmpTreble
   const recovery = (s.audioAmpRecovery ?? 0) / 100
-  const pre =
+  const tubes =
     profile && !s.audioAmpPreamp
-      ? cascade(
-          rate,
-          family,
-          s.audioAmpValve,
-          s.audioAmpGrid,
-          s.audioAmpCathode / 100,
-          s.audioAmpSag / 100,
-          s.audioAmpCascade / 100,
-          recovery,
-          s.audioAmpInput === 1,
-        )
+      ? [
+          cascade(
+            rate,
+            family,
+            s.audioAmpValve,
+            s.audioAmpGrid,
+            s.audioAmpCathode / 100,
+            s.audioAmpSag / 100,
+            s.audioAmpCascade / 100,
+            recovery,
+            s.audioAmpInput === 1,
+          ),
+        ]
       : originalPreamp()
   function originalPreamp() {
     const valve = triode(rate, recovery)
     valve.set(1 + s.audioAmpValve, s.audioAmpGrid, s.audioAmpCathode / 100, s.audioAmpSag / 100)
-    if (s.audioAmpPreamp !== 2) return valve
+    if (s.audioAmpPreamp !== 2) return [valve]
     // The triode solver owns the coupling and load of each independent
     // socket. Cascade sets the drive into V2. Only Stock shares a supply.
     const second = triode(rate, recovery)
@@ -123,7 +125,7 @@ export function ampStage(rate: number, f: RigFilter, s: RigFrame) {
       s.audioAmpCathode / 100,
       s.audioAmpSag / 100,
     )
-    return { tick: (x: number) => second.tick(valve.tick(x)) }
+    return [valve, second]
   }
   const tone = profile
     ? vintageTone(rate, family, bass / 100, mid / 100, treble / 100)
@@ -167,15 +169,17 @@ export function ampStage(rate: number, f: RigFilter, s: RigFrame) {
     return (x: number) => speaker.tick(drive(x), s.audioAmpLoad, stiffness)
   }
   const output = outputStage()
-  function tick(x: number) {
+  // Nothing behind the preamp feeds back into it, so each of the three
+  // parts can take a whole block before the next one starts.
+  function before(x: number) {
     // Reject malformed frames before the input filter stores them.
     if (!Number.isFinite(Math.fround(x))) return 0
     const v = input.tick(x),
       level = Math.abs(v)
     envelope += (level > envelope ? attack : release) * (level - envelope)
     const depth = s.audioAmpFollow * 0.01 * Math.min(1, 3 * envelope)
-    const y = pre.tick(v * (1 + 0.86 * depth))
-    return output(master * presence.tick(tone.tick(y)))
+    return v * (1 + 0.86 * depth)
   }
-  return { tick }
+  const after = (x: number) => output(master * presence.tick(tone.tick(x)))
+  return { before, tubes, after }
 }

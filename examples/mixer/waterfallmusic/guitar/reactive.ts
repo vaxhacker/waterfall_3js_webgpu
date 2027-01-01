@@ -99,12 +99,25 @@ export function reactiveOutput(
     // capacitor, inductor or minor loop on a rejected Newton iteration.
     for (let pass = 1; pass <= 32; pass++) {
       const grid = command - beta * u
-      const overA = Math.max(0, grid - onset)
-      const overB = Math.max(0, -grid - onset)
-      const slopeA = 2 / (2 + overA)
-      const slopeB = 2 / (2 + overB)
-      const a = Math.max(0, 1 + (Math.min(grid, onset) + overA * slopeA - shift) / overdrive)
-      const c = Math.max(0, 1 + (Math.min(-grid, onset) + overB * slopeB - shift) / overdrive)
+      // Cathode bias keeps onset positive. Both grids have unit slope
+      // until one crosses it, and only that side needs limiting.
+      let gridA = grid,
+        gridB = -grid,
+        slopeA = 1,
+        slopeB = 1
+      if (Math.abs(grid) > onset) {
+        const over = Math.abs(grid) - onset
+        const slope = 2 / (2 + over)
+        if (grid > 0) {
+          gridA = onset + over * slope
+          slopeA = slope
+        } else {
+          gridB = onset + over * slope
+          slopeB = slope
+        }
+      }
+      const a = Math.max(0, 1 + (gridA - shift) / overdrive)
+      const c = Math.max(0, 1 + (gridB - shift) / overdrive)
       const sa = Math.sqrt(a)
       const sc = Math.sqrt(c)
       const potentialA = ia * a * sa
