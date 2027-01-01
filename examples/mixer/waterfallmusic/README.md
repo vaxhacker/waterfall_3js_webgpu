@@ -103,9 +103,9 @@ In the SDK use `sequence.setBars(n)` for a fixed length and `sequence.setBars()`
 
 ## PX-24XXL
 
-In the chain, select a step to edit its eight values. Lift sets key-up velocity. Use −1 for the device default or 0 for a soft release. Reset changes only the selected step. Scroll down the same page to copy, rotate or launch patterns, set length, base note, duration, delay, transpose and velocity scale, or edit both automation lanes. The arrow in the title bar opens the full table at the selected step. Here reset acts on a whole row. Scroll the grid horizontally on a narrow screen. The row labels stay visible.
+In the chain, select a step to edit its eight values. Lift sets key-up velocity. Use −1 for the device default or 0 for a soft release. Reset changes only the selected step. Scroll down the same page to copy, rotate or launch patterns, set the base note, duration, delay, transpose and velocity scale, or edit both automation lanes. The arrow in the title bar opens the full table at the selected step. Here reset acts on a whole row. Scroll the grid horizontally on a narrow screen. The row labels stay visible.
 
-Each MIDI channel has 17 note patterns, numbered 00–16. Songs start on 01. Leave 00 blank for a quick rest or write notes into it. The song’s time signature sets the number of steps per bar, from 1 to 24. Shortening the bar preserves the hidden steps.
+Each MIDI channel has 17 note patterns, numbered 00–16. Songs start on 01. Leave 00 blank for a quick rest or write notes into it. Click the bar count on the bottom toolbar and choose **Time signature** to set the number of steps per bar, from 1 to 24. Shortening the bar preserves the hidden steps.
 
 - **Follow** keeps the editor on the active pattern. Select a slot to switch patterns. The mint key marks the active slot. Underlines mark stored edits. Changing slots leaves the transport alone.
 - **Prepare a variation**. Select a destination and press Copy. The editor moves to the copy and turns Follow off. You can now edit the amber pattern while the mint pattern keeps playing. Press Launch to switch this channel at the current transport position. Turn Follow back on to see the running pattern again. Overwrite replaces the destination.
@@ -208,7 +208,9 @@ A return has already waited for the mix. A flat strip adds no delay to it. Looka
 
 ### What a song keeps
 
-A song file holds the tempo, bar length, tuning and loop, every pattern slot, automation, piano roll notes and their key, and channel assignments. It also holds track order and names, instrument inputs, device chains, generators, Constellation slots, mixer settings, monitoring taps, send modes, returns and sends. Sampler audio, controller bindings and hardware permissions stay local.
+A song file holds the tempo, bar count, time signature, tuning, loop range and loop mode. It keeps every pattern slot, automation, piano roll notes and their key, and channel assignments. It also holds track order and names, instrument inputs, device chains, generators, Constellation slots, mixer settings, monitoring taps, send modes, returns and sends. Sampler audio, controller bindings and hardware permissions stay local.
+
+Songs from 1.29.0 open with **Bars** on **Auto**. Their bar length determines the meter. For example, 12 sixteenths count as 3/4. A song saved with a fixed bar count, an alternate meter such as 6/8, or Ping-Pong requires 1.30.0 or later.
 
 Constellation effects store their strip, position, patch, power, rhythm and mix. Modulators keep their input and destinations. MIDI devices keep their channels. Instruments and modulators without a MIDI input keep their track, order and device number. LFO Studio, Sens0R and Octopus keep their routes and power independently of any track.
 
