@@ -1,8 +1,8 @@
-import '../../src/ui/field-stand-map'
-import '../../src/ui/field-stand-controls'
-import '../../src/ui/field-pickup'
-import { fieldMics, standMic, tracks, placement, capsules } from '../../src/sim/field-mic-design'
-import { pickupWeights } from '../../src/audio/field/pickup'
+import '../../packages/waterfall-core/src/ui/field-stand-map'
+import '../../packages/waterfall-core/src/ui/field-stand-controls'
+import '../../packages/waterfall-core/src/ui/field-pickup'
+import { fieldMics, standMic, tracks, placement, capsules } from '../../packages/waterfall-core/src/sim/field-mic-design'
+import { pickupWeights } from '../../packages/waterfall-core/src/audio/field/pickup'
 
 const $ = (id) => document.getElementById(id)
 const map = $('stand'),

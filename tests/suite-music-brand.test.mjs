@@ -13,7 +13,7 @@ import { musicWindow } from './midi/desk-dom.mjs'
 
 test('a custom product title stays plain text on the opening screen and its own desktop', async t => {
   const title = 'Mist <b> & "Rain" Music'
-  const options = { ...music.options, initialApp: false, restore: false, wallpapers: {} }
+  const options = { ...music.options, initialApp: false, restore: false, wallpapers: {}, shortcuts: ['lfo', 'mixer'] }
   const product = { ...music, slug: 'mist', title, options }
   const folder = await mkdtemp(join(tmpdir(), 'suite-music-'))
   t.after(() => rm(folder, { recursive: true, force: true }))
@@ -44,6 +44,7 @@ test('a custom product title stays plain text on the opening screen and its own 
   const label = root.querySelector('nav b')
   assert.equal(label.textContent, title)
   assert.equal(label.childElementCount, 0)
+  assert.deepEqual([...root.querySelectorAll('nav > button[data-id]')].map(button => button.dataset.id), options.shortcuts)
   assert.equal(root.querySelectorAll('music-dock > music-toolbar').length, 1)
   assert.ok(!host.desktop.isOpen('midi'))
 

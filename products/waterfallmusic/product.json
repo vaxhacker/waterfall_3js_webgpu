@@ -9,6 +9,7 @@
     "target": "waterfallmusic",
     "restore": true,
     "initialApp": "midi",
+    "shortcuts": ["history", "explorer", "interface", "midi", "mixer", "lfo", "octopus", "bindings", "wallpaper"],
     "pictures": "desktop-pictures",
     "wallpapers": {
       "Waterfall": "hidden-sanctuary",

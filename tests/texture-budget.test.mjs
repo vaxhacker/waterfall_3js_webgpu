@@ -578,7 +578,7 @@ test('mineral layers have safe photo crops, credited sources and bounded downloa
       if (i < 2) {
         assert.ok(patch.x >= 0 && patch.x + patch.side <= width, file)
         assert.ok(patch.y >= 0 && patch.y + patch.side <= height, file)
-        assert.ok(credits.includes(file.split('/').at(-1)), file)
+        assert.ok(credits.includes(file.split('/')[1]), file)
       } else assert.deepEqual([width, height], [1024, 1024], file)
     }
     assert.ok(bytes < 3 * 1024 * 1024)

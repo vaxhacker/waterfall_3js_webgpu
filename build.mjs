@@ -3,16 +3,16 @@ import { isAsset, assetsIn, startupScripts } from './build/assets.mjs'
 import { checkConfig } from './build/check-config.mjs'
 import { communityPages } from './build/community.mjs'
 import { designerWorker } from './build/designer-worker.mjs'
-import { development, pageWithStyles, publicImports } from './build/host.mjs'
-import { productPlugin } from '@waterfallsuite/core/build'
-import { previewManifest, simulationEntry, simulation, music } from './build/suite.mjs'
+import { pageWithStyles, publicImports } from './build/host.mjs'
+import { productPlugin, watchProduct } from '@waterfallsuite/core/build'
+import { previewManifest, simulationEntry, simulation, music, musicEntry } from './build/suite.mjs'
 import { workspace } from './build/workspace.mjs'
-import { watchMusic, buildMusic } from './build/music.mjs'
-import { litStyles, stylesForEditions } from './build/styles.mjs'
+import { buildMusic } from './build/music.mjs'
+import { stylesForEditions } from './build/styles.mjs'
 import { recordStyles } from './build/style-report.mjs'
 import { beforeBuild, packageMode, recordPackage, verifyPackage } from './build/test-package.mjs'
 import { checkTestSelection } from './build/test-selection.mjs'
-import { build, context } from 'esbuild'
+import { build } from 'esbuild'
 import { createHash } from 'node:crypto'
 import { availableParallelism } from 'node:os'
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -40,10 +40,10 @@ const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 if (!test && !develop) process.env.GOMAXPROCS ??= String(Math.min(16, availableParallelism()))
 // Loading the WGSL helper starts esbuild, so import it after setting the CPU budget.
 const { shaderText } = await import('./build/shader-text.mjs')
-const { html: pageHTML, cover } = musicOnly ? { html: '', cover: '' } : await pageWithStyles(version, develop, preview?.product)
+const { html: pageHTML, cover } = develop || musicOnly ? { html: '', cover: '' } : await pageWithStyles(version, develop, preview?.product)
 const destination = develop ? '.cache/dev' + (selected ? '-' + selected : '') : balanceTest ? '.cache/balance' : 'dist'
 // Validate hosted settings before copying shared assets.
-const { hostedHTML, standaloneHTML } = musicOnly ? {} : communityPages(pageHTML, destination === 'dist' && !verified ? process.env : {})
+const { hostedHTML, standaloneHTML } = develop || musicOnly ? {} : communityPages(pageHTML, destination === 'dist' && !verified ? process.env : {})
 if (!verified) {
   if (!musicOnly) await checkConfig([], (preview?.product ?? simulation).options.scene)
   await mkdir(destination, { recursive: true })
@@ -71,18 +71,10 @@ if (verified) {
 } else if (balanceTest) {
   await (await import('./tests/environmental-balance.mjs')).checkBalance()
 } else if (develop) {
-  const desk = selected === simulation.engine ? undefined : await watchMusic(destination, musicOnly, preview)
-  let ctx = desk
-  if (!musicOnly) {
-    await writeFile(destination + '/index.html', pageHTML)
-    ctx = await context({
-      ...development(destination, litStyles, preview?.entry),
-      sourcemap: true,
-      logLevel: 'warning',
-      logLimit: 4,
-    })
-    await ctx.watch()
-  }
+  const profile = { outdir: destination, alias: workspace, plugins: [publicImports], version, shared: true }
+  const desk = selected === simulation.engine ? undefined :
+    await watchProduct(preview?.entry ?? musicEntry, { ...profile, nested: !musicOnly })
+  const ctx = musicOnly ? desk : await watchProduct(preview?.entry ?? simulationEntry, profile)
   const { port } = await ctx.serve({ servedir: destination, host: '127.0.0.1', port: 5173 })
   const root = 'http://127.0.0.1:' + port + '/'
   if (!musicOnly) console.log(preview?.product.title ?? simulation.title, root)

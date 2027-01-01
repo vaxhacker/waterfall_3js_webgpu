@@ -39,6 +39,7 @@ test('the public simulator validates launch options before registering the page 
   for (const scene of [-1, 1.25, '1', null, presets.length]) assert.throws(() => launch({ scene }), RangeError)
   assert.throws(() => launch({ target: 'other-lab' }), TypeError)
   assert.throws(() => launch({ paused: 'false' }), TypeError)
+  assert.throws(() => launch({ initialApp: 'unknown-app' }), RangeError)
   assert.ok(!registry.has('cascade-lab'))
   assert.ok(!registry.has('other-lab'))
 })

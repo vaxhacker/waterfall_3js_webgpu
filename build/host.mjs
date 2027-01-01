@@ -1,11 +1,9 @@
 // The development server and the standalone SDK consumer use the same host.
 import { readFile } from 'node:fs/promises'
 import { relative } from 'node:path'
-import { transform } from 'esbuild'
 import { existsSync } from 'node:fs'
-import { productPlugin, musicPage, simulationPage } from '@waterfallsuite/core/build'
+import { productPlugin, musicPage, simulationCover } from '@waterfallsuite/core/build'
 import { simulationEntry, music, simulation } from './suite.mjs'
-import { brand } from './identity.mjs'
 
 const alias = existsSync(new URL('./workspace.mjs', import.meta.url)) ? (await import('./workspace.mjs')).workspace : {}
 
@@ -49,13 +47,8 @@ export function development(outdir, litStyles, entry = simulationEntry) {
   }
 }
 
-// Inline the opening artwork before Lit takes over the status.
-export async function pageWithStyles(version, develop, app = simulation) {
-  const cover = await transform(await readFile('packages/waterfall-core/src/ui/styles/cover.css', 'utf8'), { loader: 'css', minify: true })
-  const html = await simulationPage(app, {
-    brand, version, develop, styles: cover.code, waterfall: await readFile('packages/waterfall-core/src/ui/waterfall.svg', 'utf8'),
-  })
-  return { html, cover: cover.code }
+export function pageWithStyles(version, develop, product = simulation) {
+  return simulationCover(product, version, develop)
 }
 
 export async function page(version, develop) {

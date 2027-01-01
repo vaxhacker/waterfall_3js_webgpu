@@ -48,18 +48,19 @@ test('new product names and changed startup choices reach the same engine withou
     runInNewContext(outputFiles[0].text, { require(name) {
       return { launch(value) { calls.push([name, structuredClone(value)]) } }
     } })
-    assert.deepEqual(calls, [[id, product.engine === 'music' ? { ...options, title: 'Custom title' } : options]])
+    assert.deepEqual(calls, [[id, { ...options, title: 'Custom title', ...(product.engine === 'music' && { slug: 'sample' }) }]])
   }
 })
 
 test('page metadata, mount IDs and desktop artwork come from data and are escaped', async () => {
-  const title = 'Mist </title><script>bad()</script>'
+  const title = 'Mist </title><script>bad()</script> {{description}}'
   const options = { ...music.options, target: 'new-desk', pictures: 'new-art', wallpapers: { '</script>': 'jade-monsoon' } }
   const workstation = await musicPage({ ...music, title, options }, { alias: workspace })
   const simulator = await simulationPage({ ...simulation, title }, { brand, version: '1', waterfall: '', styles: '' })
   for (const html of [workstation, simulator]) {
     assert.ok(html.includes('Mist &lt;/title&gt;'))
     assert.ok(!html.includes('<script>bad()'))
+    assert.ok(html.includes('{{description}}'))
   }
   assert.ok(workstation.includes('id="new-desk"'))
   assert.ok(workstation.includes('id="new-art"'))
@@ -69,6 +70,11 @@ test('page metadata, mount IDs and desktop artwork come from data and are escape
   assert.ok(!preview.includes('cover.styles'))
   assert.ok(preview.includes('.boot{'))
   assert.match(preview, /<title>WaterfallSim — Waterfall Simulator<\/title>/)
+})
+
+test('the hosted Music page checks the same catalog assets as the offline edition', async () => {
+  const options = { ...music.options, wallpapers: { Dusk: 'missing-artwork' } }
+  await assert.rejects(musicPage({ ...music, options }, { alias: workspace }), /missing-artwork\.webp/)
 })
 
 for (const entry of [musicEntry, simulationEntry]) {
@@ -124,3 +130,16 @@ for (const entry of [musicEntry, simulationEntry]) {
     })
   })
 }
+
+test('an imported product.json stays data when it is not a bundle entry', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'read-product-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  await writeFile(join(dir, 'product.json'), JSON.stringify(music))
+  const { outputFiles } = await build({
+    stdin: { contents: "import product from './product.json'; globalThis.title = product.title", resolveDir: dir },
+    bundle: true, write: false, plugins: [productPlugin()],
+  })
+  const page = {}
+  runInNewContext(outputFiles[0].text, page)
+  assert.equal(page.title, music.title)
+})

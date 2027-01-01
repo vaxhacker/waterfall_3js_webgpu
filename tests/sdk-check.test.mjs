@@ -53,7 +53,7 @@ test('WaterfallCore keeps browser, build and manifest dependencies separate', ()
     [browser, ['./manifest.mjs', '@waterfallmusic/sdk/launch', '@waterfallsim/studio/app/launch']],
     [build, ['./manifest.mjs', 'esbuild', 'node:fs/promises']],
     [host, ['./build/host.mjs', './build/suite.mjs', '@waterfallsuite/core/build']],
-    ['examples/fresh/main.ts', ['@waterfallsuite/core']],
+    ['examples/fresh/main.ts', ['@waterfallsuite/core', '@waterfallsuite/core/manifest']],
   ]) for (const id of imports) assert.deepEqual(compare(parse('import ' + JSON.stringify(id), file)), [])
   for (const [file, imports] of [
     [browser, ['esbuild', 'node:fs/promises', './build.mjs', './music/waterfallmusic/main.ts', '@waterfallmusic/sdk/host']],

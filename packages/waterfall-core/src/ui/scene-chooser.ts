@@ -9,7 +9,7 @@ import { sequenceSteps } from '@waterfallsim/studio/ui/sequence-controls'
 import { action } from '@waterfallsim/studio/ui/shared'
 import { cueChooser, tourHold } from '@waterfallsim/studio/ui/tours'
 
-export function toolbarBrand(openHelp: () => void) {
+export function toolbarBrand(openHelp: () => void, title = brand.name, wordmark = brand.wordmark) {
   return html`
     <a
       class="brand"
@@ -17,8 +17,8 @@ export function toolbarBrand(openHelp: () => void) {
       target="_blank"
       rel="noopener noreferrer"
       title="View source on GitHub"
-      aria-label=${`${brand.name} source on GitHub`}
-      >${logo}${brand.wordmark}</a
+      aria-label=${`${title} source on GitHub`}
+      >${logo}${wordmark}</a
     >
     <button class="mobile-help" aria-label="Open controls" @click=${openHelp}>
       ${logo}

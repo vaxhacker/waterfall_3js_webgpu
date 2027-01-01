@@ -26,6 +26,7 @@
       "additionalProperties": false,
       "properties": {
         "target": { "const": "cascade-lab" },
+        "initialApp": { "oneOf": [{ "const": false }, { "$ref": "#/$defs/slug" }] },
         "wordmark": { "$ref": "#/$defs/text", "description": "Text on the opening screen. Defaults to the product title." },
         "scene": {
           "description": "Zero-based starting scene index.",
@@ -48,6 +49,12 @@
         "initialApp": {
           "description": "A registered window ID to open or false for an empty desktop.",
           "oneOf": [{ "const": false }, { "$ref": "#/$defs/slug" }]
+        },
+        "shortcuts": {
+          "description": "App buttons on the desktop in order. The launcher remains available.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/slug" },
+          "uniqueItems": true
         },
         "wallpapers": {
           "description": "Map display names to wallpaper filenames without the .webp extension.",

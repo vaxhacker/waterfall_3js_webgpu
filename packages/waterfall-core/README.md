@@ -1,61 +1,72 @@
 # WaterfallCore
 
-WaterfallCore is the application SDK for WaterfallSuite. Its public npm entry is `@waterfallsuite/core`. Both suite products use the same JSON loader, build plugin and package exports available to other hosts.
+WaterfallCore is the public engine for WaterfallSuite. A product is one file named `product.json`. An app is a window on a product's desktop, such as Audio Mixer. Both [WaterfallSim](../../products/waterfallsim/product.json) and [WaterfallMusic](../../products/waterfallmusic/product.json) use this contract.
 
-## Configure a new host
+## Build a product
 
-Copy one of the two manifests into your own project as `product.json`. This example starts a fresh simulator visit paused at the second catalog entry.
+From a checkout with dependencies installed, copy one manifest or save the following as `.cache/preview/product.json`. This example opens the second scene paused, with the mixer visible on a fresh visit.
 
 ```json
 {
   "version": 1,
   "slug": "river-study",
   "title": "River study",
-  "description": "A paused view of the river.",
+  "description": "Inspect a paused river and adjust the mix.",
   "engine": "simulation",
-  "options": { "target": "cascade-lab", "scene": 1, "paused": true }
+  "options": {
+    "target": "cascade-lab",
+    "scene": 1,
+    "paused": true,
+    "initialApp": "mixer"
+  }
 }
 ```
 
-The schema lives at `@waterfallsuite/core/product.schema.json`. The optional `$schema` in the repository points at the local copy. Omit that field in an external project. The engine accepts a slug made of lowercase letters and numbers with single hyphens. The slug and display name never determine behavior.
-
-| Engine | Options and behavior |
-| --- | --- |
-| `simulation` | The cover and renderer share the `cascade-lab` tag. `scene` is a zero-based catalog index. `paused` sets the initial clock. A scene link or restored session overrides these defaults. |
-| `music` | `target` and `pictures` identify separate elements by ID. `restore` controls song recovery and persistence. Set `initialApp` to `"midi"` for MIDI Mixer, `"mixer"` for Audio Mixer, or `false` for the desktop with the transport visible. `wallpapers` maps names to WebP filenames without extensions. Supply a matching `-small.webp` preview for each image under `packages/waterfall-core/public/wallpapers/`. |
-
-## Build from JSON
-
-Run `npm run core:pack` in WaterfallSuite. Install the five archives in `.cache/sdk/` for Core, SDK, Studio, Music and Phosphor into a separate project with esbuild, Lit and Three.js. The repository uses Lit 3.3.3 and Three.js 0.187.0. These are local development packages. The [isolated build](../../build/sdk-waterfallsim.mjs) installs exact versions and verifies package exports.
-
-To bundle a workstation, use the [Music manifest](../../products/waterfallmusic/product.json) with this Node script. Serve its HTML and JavaScript next to the shared assets from `packages/waterfall-core/public/`.
-
-```js
-import { readFile, writeFile } from 'node:fs/promises'
-import { build } from 'esbuild'
-import { parseProduct } from '@waterfallsuite/core'
-import { productPlugin, musicOptions, musicPage } from '@waterfallsuite/core/build'
-import { litStyles } from '@waterfallsim/studio/styles'
-
-const app = parseProduct(JSON.parse(await readFile('product.json', 'utf8')))
-await build({
-  ...musicOptions(),
-  entryPoints: ['product.json'],
-  plugins: [productPlugin(), litStyles],
-  bundle: true,
-  target: 'es2022',
-  outfile: 'main.js',
-})
-await writeFile('index.html', await musicPage(app))
+```sh
+npm run build:product -- .cache/preview/product.json .cache/river
+npm run play -- --manifest=.cache/preview/product.json
 ```
 
-The plugin validates the document, selects one public launch module and passes it the options. The other engine stays out of the bundle. `simulationPage` builds the simulator page from the same contract and trusted cover artwork. The simulator also uses a terrain worker, a designer worker and a shader bootstrap. [The host builder](../../build/host.mjs) shows the development setup and [the site build](../../build.mjs) creates its offline edition.
+Serve the output directory over HTTPS or localhost. It includes the page, runtime, workers required by that engine, browser assets and notices. Give each product its own output directory. The preview command watches engine code. Restart it after changing the manifest so the page, catalog and launch code all use the same configuration.
 
-For a host that already owns the page and has both runtime packages installed, call `await launchProduct(documentData)` from `@waterfallsuite/core` once after setting up the page elements. This API loads the selected runtime on demand. For an embedded instrument, use the [Music host API](music/waterfallmusic/README.md#use-from-another-application) to control its lifetime.
+## Use the installed SDK
 
-## Package boundaries
+Run `npm run core:pack` in WaterfallSuite. This creates five local development archives in `.cache/sdk/`. The public entry point is `@waterfallsuite/core`. The other archives retain the package names used by existing consumers. In an independent npm project containing your own `product.json`, set `SUITE` to the absolute path of the checkout and run
 
-- [WaterfallCore](package.json) exports validation, runtime launch, the build plugin and the schema. Manifests cannot specify executable code or import paths.
-- [Studio](packages/waterfall-core/src/package.json) provides the simulator shell through `@waterfallsim/studio/app/launch`, along with the desktop, graphics, audio, scene and device APIs. [Shared SDK modules](sdk/README.md) keep their existing `@waterfallsim/sdk` imports.
-- [Music](music/package.json) provides `@waterfallmusic/sdk/launch`, the [workstation](music/waterfallmusic/README.md), [processors](music/waterfallmusic/PROCESSORS.md) and [Lit elements](music/waterfallmusic/ELEMENTS.md). It uses the signal and visualization modules of [Phosphor](phosphor/package.json).
-- Run `npm run test:suite` to verify that both manifests build without example sources. `npm run check:sdk` also checks type-only, lazy and unused module imports.
+```sh
+npm install "$SUITE"/.cache/sdk/{waterfallsuite-core,waterfallsim-sdk,waterfallsim-studio,waterfallmusic-sdk,phosphor-sdk}-*.tgz esbuild lit@3.3.3 three@0.187.0
+./node_modules/.bin/waterfall-core product.json site
+```
+
+The equivalent Node API is
+
+```js
+import { buildProduct } from '@waterfallsuite/core/build'
+
+const { product, index } = await buildProduct('product.json', { outdir: 'site' })
+console.log(product.title, index)
+```
+
+The build selects one launch entry. The workstation can start without loading the simulator or a WebGPU scene. To produce a portable workstation instead, call `musicDocument('product.json', { offline: true })` and write the returned HTML to a file.
+
+## Configuration
+
+Use the [JSON schema](product.schema.json) for editor completion. Set the optional `$schema` to `./node_modules/@waterfallsuite/core/product.schema.json` in an external project or omit it. WaterfallCore never fetches this reference. Version 1 accepts lowercase letters, digits and single separating hyphens in a slug. The engine controls behavior. The slug gives a product a stable identity.
+
+| Engine | Options |
+| --- | --- |
+| `simulation` | The cover and renderer share the `cascade-lab` target. `wordmark` defaults to the title. `scene` is a zero-based catalog index. `paused` sets the initial clock. Optional `initialApp` selects a window on a fresh visit. Links and restored sessions keep their state. |
+| `music` | `target` and `pictures` are distinct element IDs. `restore` controls song recovery and persistence under the product slug. Use a new slug for a separate song library. Set `initialApp` to `"midi"`, `"mixer"` or `false` to start on the desktop. Optional `shortcuts` lists app IDs in display order. `wallpapers` maps display names to [bundled images](public/wallpapers/) with the extension omitted. The builder checks both the full image and its `-small.webp` preview. |
+
+## Public APIs
+
+- `parseProduct(value)` from `@waterfallsuite/core/manifest` validates a decoded document and returns an immutable snapshot. This module has no runtime or bundler dependencies. The engine checks scene and app IDs against its own catalog at launch.
+- `buildProduct`, `watchProduct`, `readProduct`, `musicDocument` and the lower-level esbuild `productPlugin` come from `@waterfallsuite/core/build`. The plugin turns only explicit product entries into launchers. Ordinary JSON imports remain data.
+- `launchProduct(value)` from `@waterfallsuite/core` starts an engine in a browser host with both runtimes available. It supplies missing mount elements. The host provides any workers and shared assets. Use the [Music host API](music/waterfallmusic/README.md#use-from-another-application) for an embedded instrument with an independent lifetime.
+- `audioAssets()` and `studioAudio()` from `@waterfallsuite/core/audio` enumerate the hosted recordings and assemble the offline audio archive from the same catalogs.
+
+## Engine modules
+
+[Studio](src/package.json) provides the simulator, desktop, graphics, audio, scene and device APIs. [Shared SDK modules](sdk/README.md) keep their existing `@waterfallsim/sdk` imports. [Music](music/package.json) provides the [workstation](music/waterfallmusic/README.md), [processors](music/waterfallmusic/PROCESSORS.md) and [Lit elements](music/waterfallmusic/ELEMENTS.md). It uses the signal and visualization modules of [Phosphor](phosphor/package.json).
+
+Run `npm run test:suite` for launch and configuration checks, `npm run check:sdk` for import boundaries and `npm run test:products` for the [isolated installation](../../tests/check-products.mjs). The latter copies just the two product manifests into a temporary consumer and checks the resulting sites.

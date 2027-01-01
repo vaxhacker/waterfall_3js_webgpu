@@ -14,6 +14,8 @@ export interface MusicHostOptions {
   page?: boolean
   /** Embedded desks leave focus where it was. Page mode starts with MIDI Mixer. */
   initialApp?: string | false
+  /** Ordered desktop shortcuts. The launcher still lists every app. */
+  shortcuts?: readonly string[]
   /** Picture names and URLs, optionally with lightweight thumbnails. */
   pictures?: DesktopPictures
   /** Open a song before the desk appears and its history starts. */
@@ -93,6 +95,11 @@ export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOp
     if (!event.persisted) close()
   }
   try {
+    if (options.shortcuts) {
+      for (const id of options.shortcuts)
+        if (!desktop.apps.some(app => app.id === id)) throw RangeError('Unknown desktop shortcut: ' + id)
+      shell.shortcuts = [...options.shortcuts]
+    }
     const initial = options.initialApp ?? (page ? shell.initialApp : false)
     if (initial !== false && !launcher.apps.some(app => app.id === initial))
       throw RangeError('Unknown desktop app: ' + initial)

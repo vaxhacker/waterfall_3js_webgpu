@@ -8,6 +8,7 @@
   "options": {
     "target": "cascade-lab",
     "wordmark": "WɐtérfɐllSim",
+    "initialApp": false,
     "scene": 0,
     "paused": false
   }

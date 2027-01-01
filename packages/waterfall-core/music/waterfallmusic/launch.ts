@@ -2,9 +2,11 @@ import type { DesktopPictures } from '@waterfallmusic/sdk/appearance'
 import { mountWaterfallMusic, type MusicHost, type MusicHostOptions } from '@waterfallmusic/sdk/host'
 import { SongKeeper } from '@waterfallmusic/sdk/song-keeper'
 
-export interface MusicPageOptions extends Readonly<Pick<MusicHostOptions, 'title' | 'initialApp'>> {
+export interface MusicPageOptions extends Readonly<Pick<MusicHostOptions, 'title' | 'initialApp' | 'shortcuts'>> {
   /** ID of the element that receives the workstation. */
   readonly target: string
+  /** Stable namespace for song storage on a shared origin. */
+  readonly slug?: string
   /** ID of the inline JSON catalog of desktop pictures. */
   readonly pictures: string
   /** Reopen and keep the song across visits. False leaves stored songs untouched. */
@@ -13,6 +15,8 @@ export interface MusicPageOptions extends Readonly<Pick<MusicHostOptions, 'title
 
 /** Start one full-page workstation. Use mountWaterfallMusic for embedded desks. */
 export function launch(options: MusicPageOptions) {
+  if (Object.hasOwn(window, 'waterfallMusic') || Object.hasOwn(window, 'waterfallMusicOpening'))
+    throw Error('A workstation already owns this page')
   const opening = document.querySelector('music-opening')
   if (opening) {
     opening.dataset.target = options.target
@@ -25,10 +29,11 @@ export function launch(options: MusicPageOptions) {
   const pictures: DesktopPictures = JSON.parse(catalog?.textContent || '{}')
   catalog?.remove()
 
-  const keeper = options.restore ? new SongKeeper() : undefined
+  const keeper = options.restore ? new SongKeeper(window, options.slug) : undefined
   const mount = () =>
     mountWaterfallMusic(container, {
       page: true,
+      ...(options.shortcuts && { shortcuts: options.shortcuts }),
       ...(options.title !== undefined && { title: options.title }),
       ...(options.initialApp !== undefined && { initialApp: options.initialApp }),
       pictures,

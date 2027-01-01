@@ -8,8 +8,10 @@
   "scripts": {
     "play:sim": "node build.mjs --serve --product=simulation",
     "play:music": "node build.mjs --serve --product=music",
+    "build:product": "node build/product.mjs",
     "build:products": "node build.mjs --products-only",
     "build:music": "node build/music.mjs --offline",
+    "test:products": "node tests/check-products.mjs",
     "test:suite": "node --test --test-concurrency=1 tests/suite-*.test.mjs tests/example-pages.test.mjs",
     "core:pack": "node build/core.mjs",
     "music:script": "node tools/waterfallmusic.mjs",

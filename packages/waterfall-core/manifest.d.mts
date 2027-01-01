@@ -8,6 +8,7 @@ interface ProductMetadata {
 
 export interface SimulationOptions {
   readonly target: 'cascade-lab'
+  readonly initialApp?: string | false
   readonly wordmark?: string
   readonly scene: number
   readonly paused: boolean
@@ -18,6 +19,7 @@ export interface MusicOptions {
   readonly pictures: string
   readonly restore: boolean
   readonly initialApp: string | false
+  readonly shortcuts?: readonly string[]
   readonly wallpapers: Readonly<Record<string, string>>
 }
 

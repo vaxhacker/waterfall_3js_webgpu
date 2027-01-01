@@ -112,3 +112,19 @@ test('URL and wallpaper paths stay inside one safe segment', () => {
   for (const name of ['__proto__', 'prototype', 'constructor', '  '])
     assert.throws(() => withPictures({ [name]: 'first-snow' }), /options\.wallpapers/)
 })
+
+test('the product owns initial windows and a stable order of Music shortcuts', () => {
+  for (const product of [simulation, music]) {
+    const options = { ...product.options, initialApp: 'mixer' }
+    assert.equal(parseProduct({ ...product, options }).options.initialApp, 'mixer')
+    assert.throws(() => parseProduct({ ...product, options: { ...options, initialApp: true } }), /initialApp/)
+  }
+  const options = { ...music.options, shortcuts: ['lfo', 'midi'] }
+  const { shortcuts } = parseProduct({ ...music, options }).options
+  options.shortcuts.reverse()
+  assert.deepEqual(shortcuts, ['lfo', 'midi'])
+  assert.ok(Object.isFrozen(shortcuts))
+  for (const shortcuts of [null, 'lfo', ['midi', 'midi'], ['../app'], [false]]) {
+    assert.throws(() => parseProduct({ ...music, options: { ...options, shortcuts } }), /shortcuts/)
+  }
+})

@@ -20,10 +20,10 @@ test('startup uses the main and first-pipelines modules even when lazy chunks sh
   assert.deepEqual(startupScripts(outputs, 'dist'), expected)
   assert.deepEqual(startupScripts(Object.fromEntries(Object.entries(outputs).reverse()), 'dist'), expected)
   outputs['dist/other.js'] = { entryPoint: 'products/waterfallsim/product.json' }
-  assert.throws(() => startupScripts(outputs, 'dist'), /app\.json, found 2/)
+  assert.throws(() => startupScripts(outputs, 'dist'), /product\.json, found 2/)
   delete outputs['dist/other.js']
   delete outputs['dist/app-DDD.js']
-  assert.throws(() => startupScripts(outputs, 'dist'), /app\.json, found 0/)
+  assert.throws(() => startupScripts(outputs, 'dist'), /product\.json, found 0/)
 })
 
 async function scratch(t) {

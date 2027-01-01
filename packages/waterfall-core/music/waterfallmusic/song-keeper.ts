@@ -3,8 +3,6 @@ import { emptySong, type MusicDocuments } from '@waterfallmusic/sdk/documents'
 import { drawn } from '@waterfallmusic/sdk/opening'
 import { idle } from '@waterfallsim/studio/ui/spare-moments'
 
-const key = 'waterfallmusic.songs'
-const pending = key + '.pending'
 // The song as it is now, and an earlier state of it that was read back without a fault.
 const stores = ['songs', 'earlier'] as const
 /** Milliseconds from an edit to its save. A large song waits longer, see `plan`. */
@@ -117,8 +115,13 @@ export class SongKeeper {
   /** Milliseconds that the last save took. */
   private cost = 0
 
+  private readonly key: string
+  private readonly pending: string
+
   /** Listens before the desk is there, because a desk closes itself when the page goes. */
-  constructor(private readonly page: Window & typeof globalThis = window) {
+  constructor(private readonly page: Window & typeof globalThis = window, slug = 'waterfallmusic') {
+    this.key = slug + '.songs'
+    this.pending = this.key + '.pending'
     page.addEventListener('pagehide', () => this.save(true))
     page.document.addEventListener('visibilitychange', () => {
       if (page.document.hidden) this.save()
@@ -141,7 +144,7 @@ export class SongKeeper {
   /** Only an explicit empty tab requests a blank desk. Presets can fill local
    * storage before a song gets its marker, even with room left on the disk. */
   get waiting() {
-    return this.tabValue(key) !== ''
+    return this.tabValue(this.key) !== ''
   }
 
   /** Look for the song of this tab, or else for those of closed ones. A browser that
@@ -158,7 +161,7 @@ export class SongKeeper {
   /** A closing tab might never get a database connection. Give every such tab
    * its own name so that it cannot replace another tab's unsaved song. */
   private drafts() {
-    let mine = this.tabValue(key)
+    let mine = this.tabValue(this.key)
     const copies = new Map<string, Kept>()
     const read = (text: string | null, expected?: string) => {
       if (!text) return
@@ -182,10 +185,10 @@ export class SongKeeper {
         // A broken temporary copy must not hide a good one on disk.
       }
     }
-    read(this.tabValue(pending))
+    read(this.tabValue(this.pending))
     try {
       const store = this.page.localStorage
-      const prefix = pending + '.'
+      const prefix = this.pending + '.'
       for (let i = 0; i < store.length; i++) {
         const name = store.key(i)
         if (name?.startsWith(prefix)) read(store.getItem(name), name.slice(prefix.length))
@@ -389,19 +392,19 @@ export class SongKeeper {
       }
     }
     this.remember(id)
-    put('sessionStorage', pending)
-    put('localStorage', pending + '.' + id)
+    put('sessionStorage', this.pending)
+    put('localStorage', this.pending + '.' + id)
   }
 
   private retire() {
     if (!this.temporary) return
     try {
-      this.page.sessionStorage.removeItem(pending)
+      this.page.sessionStorage.removeItem(this.pending)
     } catch {
       // Tab storage can be disabled independently.
     }
     try {
-      this.page.localStorage.removeItem(pending + '.' + this.id)
+      this.page.localStorage.removeItem(this.pending + '.' + this.id)
     } catch {
       // A committed song also wins by timestamp on the next launch.
     }
@@ -481,7 +484,7 @@ export class SongKeeper {
       this.savedWhileHidden = this.page.document.hidden
       if (!this.temporary) this.remember(id)
       try {
-        this.page.localStorage.setItem(key, '1')
+        this.page.localStorage.setItem(this.key, '1')
       } catch {
         // The tab still knows its own ID if presets have filled local storage.
       }
@@ -491,7 +494,7 @@ export class SongKeeper {
   }
   private remember(id: string) {
     try {
-      this.page.sessionStorage.setItem(key, id)
+      this.page.sessionStorage.setItem(this.key, id)
     } catch {
       // The next tab can also find the newest closed song on disk.
     }
@@ -514,7 +517,7 @@ export class SongKeeper {
     return this.opening
   }
   private async open() {
-    const request = this.page.indexedDB.open(key, 1)
+    const request = this.page.indexedDB.open(this.key, 1)
     request.onupgradeneeded = () => {
       for (const name of stores) request.result.createObjectStore(name, { keyPath: 'id' })
     }
@@ -531,7 +534,7 @@ export class SongKeeper {
       const hold = (lock: Lock | null) =>
         lock ? new Promise<void>(release => resolve(release)) : resolve(undefined)
       if (!this.page.navigator.locks) return resolve(undefined)
-      this.page.navigator.locks.request(`${key}:${id}`, options, hold).catch(() => resolve(undefined))
+      this.page.navigator.locks.request(`${this.key}:${id}`, options, hold).catch(() => resolve(undefined))
     })
   }
 }

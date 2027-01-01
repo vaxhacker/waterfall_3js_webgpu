@@ -62,10 +62,16 @@ export async function packStudio() {
   await mkdir(output, { recursive: true })
   const work = await mkdtemp(join(output, 'studio-'))
   try {
-    for (const file of [...files, 'build/styles.mjs', 'build/studio-audio.mjs', 'LICENSE', 'packages/waterfall-core/public/THIRD-PARTY-NOTICES.txt']) {
+    for (const file of [...files, 'LICENSE', 'packages/waterfall-core/public/THIRD-PARTY-NOTICES.txt']) {
       await mkdir(dirname(join(work, installed(file))), { recursive: true })
       await copyFile(join(root, file), join(work, installed(file)))
     }
+    // Keep the existing Studio package paths for consumers that install Studio alone.
+    await mkdir(join(work, 'build'), { recursive: true })
+    await copyFile(join(root, 'packages/waterfall-core/styles.mjs'), join(work, 'build/styles.mjs'))
+    await copyFile(join(root, 'packages/waterfall-core/audio.mjs'), join(work, 'audio.mjs'))
+    await writeFile(join(work, 'build/studio-audio.mjs'),
+      "import { studioAudio } from '../audio.mjs'\nexport { audioAssets } from '../audio.mjs'\nexport { archive as studioAudio }\nfunction archive(root = 'public') { return studioAudio(root) }\n")
     await copyFile(join(root, 'packages/waterfall-core/studio/README.md'), join(work, 'README.md'))
     await writeFile(join(work, 'package.json'), JSON.stringify(manifest, null, 2) + '\n')
     const [packed] = JSON.parse(execFileSync('npm',

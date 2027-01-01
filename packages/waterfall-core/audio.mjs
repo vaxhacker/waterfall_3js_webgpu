@@ -2,6 +2,7 @@
 // Keep the browser's lookup keys, catalog order and script IDs stable.
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const waves = ['water', 'church', 'hall', 'reactor', 'forest', 'rivet-kits'].map(name => `audio/${name}.wav`)
 const catalogs = [
@@ -13,13 +14,7 @@ const catalogs = [
 
 async function readCatalog(name) {
   const file = new URL(`./src/sim/${name}`, import.meta.url)
-  try {
-    return JSON.parse(await readFile(file, 'utf8'))
-  } catch (error) {
-    // A source checkout shares Studio's catalogs. The package ships its own copy.
-    if (error.code !== 'ENOENT' || !import.meta.url.endsWith('/packages/waterfall-core/audio.mjs')) throw error
-    return JSON.parse(await readFile(new URL(`../../src/sim/${name}`, import.meta.url), 'utf8'))
-  }
+  return JSON.parse(await readFile(file, 'utf8'))
 }
 
 async function recordings() {
@@ -43,7 +38,7 @@ export async function audioAssets() {
 }
 
 /** Embed the same assets for file URLs. Each recording decodes only on request. */
-export async function studioAudio(root = 'public') {
+export async function studioAudio(root = fileURLToPath(new URL('./public/', import.meta.url))) {
   const encode = path => readFile(join(root, path), 'base64')
   const audio = Object.fromEntries(await Promise.all(waves.map(async path =>
     [path, 'data:audio/wav;base64,' + await encode(path)])))

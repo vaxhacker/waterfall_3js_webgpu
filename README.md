@@ -33,7 +33,7 @@ products/
   waterfallsim/product.json
   waterfallmusic/product.json
 packages/
-  waterfall-core/       Application SDK, simulator and workstation hosts
+  waterfall-core/       Public SDK, simulator and workstation engines
     simulation/         WebGPU page
     music/              Workstation, instruments and processors
     phosphor/           Visualization engine
@@ -48,10 +48,12 @@ examples/               Smaller SDK consumers
 
 | Command | Result |
 | --- | --- |
-| `npm run build:products` | Both hosted applications in `dist/` and the standalone simulator in `dist/offline.html` |
+| `npm run build:product -- .cache/preview/product.json site` | A ready-to-serve site for one JSON configuration |
+| `npm run build:products` | Both hosted products in `dist/` and the standalone simulator in `dist/offline.html` |
 | `npm run build:music` | Portable workstation in `.cache/products/waterfallmusic-offline.html` |
-| `npm run build` | Type checks, both applications and the optional [examples](examples/README.md) |
+| `npm run build` | Type checks, both products and the optional [examples](examples/README.md) |
 | `npm run core:pack` | Local SDK archives for an independent project |
+| `npm run test:products` | Build both products in an isolated installation of the five SDK packages |
 | `npm run test:suite` | Configuration, real app bundles, startup and hosted paths |
 | `npm run check:sdk` | Public import and dependency checks |
 | `npm run test:sdk:studio -- --check` | Build and check both products from installed packages in a separate project |

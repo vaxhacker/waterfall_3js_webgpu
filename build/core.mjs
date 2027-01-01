@@ -16,7 +16,7 @@ export async function packCore() {
   const [packed] = JSON.parse(execFileSync('npm',
     ['pack', '--ignore-scripts', '--json', '--pack-destination', output], { cwd, encoding: 'utf8' }))
   const files = new Set(packed.files.map(file => file.path))
-  for (const file of manifest.files) if (!files.has(file)) throw Error('Missing WaterfallCore file ' + file)
+  for (const file of manifest.files) if (!files.has(file) && ![...files].some(path => path.startsWith(file + '/'))) throw Error('Missing WaterfallCore file ' + file)
   console.log('Packed', manifest.name, packed.filename)
   return { manifest, archive: join(output, packed.filename) }
 }

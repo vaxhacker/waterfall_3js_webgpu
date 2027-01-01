@@ -218,6 +218,8 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       this.menu(null)
     },
   })
+  protected readonly product: SimulatorOptions = {}
+
   protected createLab() {
     return new Lab()
   }
@@ -2584,6 +2586,8 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
         this.edits.recovered()
       })
       if (this.isConnected) await this.lab.start(this.canvas)
+      if (this.isConnected && !resumed && !hash && !location.hash && this.product.initialApp && !this.readOpenApps().size)
+        this.openApp(new CustomEvent('open-app', { detail: this.product.initialApp }))
     }
     void startup().catch((error) => this.lab.onError(String(error), error))
     if (!handheldScreen()) prepareBehindOpening()
@@ -3686,7 +3690,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     const tour = this.tour
     return html`<header class=${this.presenting ? 'top presenting' : 'top'}
       @pointermove=${this.magnifying ? this.aimThroughToolbar : nothing}>
-      ${toolbarBrand(() => this.menu('help'))}
+      ${toolbarBrand(() => this.menu('help'), this.product.title, this.product.wordmark ?? this.product.title)}
       ${sceneChooser({
         grip: this.presenting ? nothing : this.toolbars.grip('scene'),
         icons: this.presenting ? undefined : this.toolbars.icons.scene,
@@ -4295,6 +4299,9 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
 }
 
 export interface SimulatorOptions {
+  readonly title?: string
+  readonly wordmark?: string
+  readonly initialApp?: AppId | false
   /** The page cover, graphics bootstrap and gesture recorder share this tag. */
   readonly target?: 'cascade-lab'
   /** Zero-based index in the installed catalog, for a fresh visit. */
@@ -4303,13 +4310,18 @@ export interface SimulatorOptions {
 }
 
 /** Register the page shell once. Importing the SDK leaves the choice of when to start to the host. */
-export function launch({ target = 'cascade-lab', scene = 0, paused = false }: SimulatorOptions = {}) {
+export function launch(options: SimulatorOptions = {}) {
+  const { target = 'cascade-lab', scene = 0, paused = false, initialApp = false } = options
+  if (initialApp !== false && !Object.hasOwn(appDirectory, initialApp))
+    throw new RangeError('Unknown simulator app: ' + initialApp)
   if (target !== 'cascade-lab') throw new TypeError('WaterfallSim requires a cascade-lab element')
   if (!Number.isInteger(scene) || scene < 0 || scene >= presets.length)
     throw new RangeError('Unknown initial WaterfallSim scene')
   if (typeof paused !== 'boolean') throw new TypeError('WaterfallSim paused must be a boolean')
 
+  const product = Object.freeze({ ...options })
   class Simulator extends CascadeLab {
+    protected override readonly product = product
     protected override createLab() {
       // Links use the original neutral starting state. Session recovery in
       // firstUpdated can still replace the complete scene before Lab.start.

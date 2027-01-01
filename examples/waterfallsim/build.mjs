@@ -2,9 +2,8 @@
 import assert from 'node:assert/strict'
 import { cp, readFile, writeFile } from 'node:fs/promises'
 import { build } from 'esbuild'
-import { studioAudio } from '@waterfallsim/studio/audio-archive'
 import { litStyles } from '@waterfallsim/studio/styles'
-import { musicOptions, musicPage } from '@waterfallsuite/core/build'
+import { musicOptions, inlineMusic } from '@waterfallsuite/core/build'
 import { simulationEntry, musicEntry, music as workstation } from './build/suite.mjs'
 import { development, entries, startup, page, mixerPage } from './build/host.mjs'
 
@@ -225,14 +224,23 @@ for (const name of [
     continue
   }
   if (write && name !== 'tools') {
+    if (music) {
+      const script = outputFiles[0].text
+      await writeFile(outdir + '/waterfallmusic-hosted.html', await inlineMusic(workstation, script))
+      await writeFile(
+        outdir + '/waterfallmusic.html',
+        await inlineMusic(workstation, script, { offline: true }),
+      )
+      console.log('Built', workstation.title, 'with', Object.keys(demo.inputs).length, 'inputs')
+      continue
+    }
     const source = desktop && !phosphor ? 'mixer' : name
     const poster =
       source === 'mixer' && desktop
         ? 'data:image/webp;base64,' + (await readFile('public/preview.webp', 'base64'))
         : undefined
-    let page = music
-      ? await musicPage(workstation, { poster })
-      : source === 'mixer'
+    let page =
+      source === 'mixer'
         ? await mixerPage(name, poster)
         : await readFile('examples/' + source + '/index.html', 'utf8')
     if (desktop) {
@@ -242,18 +250,6 @@ for (const name of [
           '<script type="module"',
           () => '<script id="afterglow" type="audio/mpeg">' + track + '</script><script type="module"',
         )
-      }
-      if (music) {
-        // The /products/waterfallmusic/ page shares the site's recording library.
-        // Resolve against the site root, including on project Pages sites.
-        // The offline edition below still works without a server.
-        const js = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
-        const hosted = (await musicPage(workstation))
-          .replace('<head>', '<head><base href="../../">')
-          .replace('<script type="module" src="./main.js"></script>', () => `<script>${js}</script>`)
-        await writeFile(outdir + '/waterfallmusic-hosted.html', hosted)
-        const { tag, recordings } = await studioAudio()
-        page = page.replace('<script type="module"', () => recordings + tag + '<script type="module"')
       }
       const js = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
       page = page.replace('<script type="module" src="./main.js"></script>', () => `<script>${js}</script>`)

@@ -30,7 +30,7 @@ function text(value, path, pattern = /\S/) {
 }
 
 function music(options) {
-  object(options, 'product.options', ['target', 'pictures', 'restore', 'initialApp', 'wallpapers'])
+  object(options, 'product.options', ['target', 'pictures', 'restore', 'initialApp', 'wallpapers'], ['shortcuts'])
   const { target, pictures, restore, initialApp, wallpapers } = options
   text(target, 'product.options.target', elementId)
   text(pictures, 'product.options.pictures', elementId)
@@ -44,15 +44,25 @@ function music(options) {
       invalid('product.options.wallpapers', 'Reserved picture name')
     text(file, `product.options.wallpapers.${name}`, slug)
   }
-  return { target, pictures, restore, initialApp, wallpapers: Object.freeze({ ...wallpapers }) }
+  const result = { target, pictures, restore, initialApp, wallpapers: Object.freeze({ ...wallpapers }) }
+  if (Object.hasOwn(options, 'shortcuts')) {
+    const ids = options.shortcuts
+    if (!Array.isArray(ids)) invalid('product.options.shortcuts', 'Expected a list of app IDs')
+    for (const id of ids) text(id, 'product.options.shortcuts', slug)
+    if (new Set(ids).size !== ids.length) invalid('product.options.shortcuts', 'Duplicate app ID')
+    result.shortcuts = Object.freeze([...ids])
+  }
+  return result
 }
 
 function simulation(options) {
-  object(options, 'product.options', ['target', 'scene', 'paused'], ['wordmark'])
+  object(options, 'product.options', ['target', 'scene', 'paused'], ['wordmark', 'initialApp'])
   const { target, scene, paused } = options
   if (target !== 'cascade-lab') invalid('product.options.target', 'Expected cascade-lab')
   if (!Number.isSafeInteger(scene) || scene < 0) invalid('product.options.scene', 'Expected a nonnegative scene index')
   if (typeof paused !== 'boolean') invalid('product.options.paused', 'Expected a boolean')
+  if (Object.hasOwn(options, 'initialApp') && options.initialApp !== false)
+    text(options.initialApp, 'product.options.initialApp', slug)
   if (Object.hasOwn(options, 'wordmark')) text(options.wordmark, 'product.options.wordmark')
   return { ...options }
 }
@@ -74,7 +84,6 @@ export function parseProduct(value) {
 
 // The generated bundle and the runtime loader use the same typed projection.
 export function launchOptions(product) {
-  if (product.engine === 'music') return { ...product.options, title: product.title }
-  const { target, scene, paused } = product.options
-  return { target, scene, paused }
+  const common = { ...product.options, title: product.title }
+  return product.engine === 'music' ? { ...common, slug: product.slug } : common
 }

@@ -810,3 +810,18 @@ test('a session-only draft from the previous release takes precedence over a dif
   await restored.second()
   assert.equal(restored.stored.song, restored.song())
 })
+
+test('a product uses its own song database and leaves the original session alone', async t => {
+  const { open } = browser(t)
+  const memory = new Map([['waterfallmusic.songs', '']])
+  const { page } = await open(memory, { bare: true })
+  const names = []
+  const { indexedDB } = page
+  page.indexedDB = { open(...args) { names.push(args[0]); return indexedDB.open(...args) } }
+  const keeper = new api.SongKeeper(page, 'river-studio')
+  assert.ok(keeper.waiting)
+  await keeper.find()
+  assert.deepEqual(names, ['river-studio.songs'])
+  assert.equal(memory.get('waterfallmusic.songs'), '')
+  page.close()
+})

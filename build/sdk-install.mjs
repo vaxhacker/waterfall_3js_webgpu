@@ -17,7 +17,7 @@ export async function install(folder, archives, peers, options = {}) {
     const resolved = 'file:' + filename
     dependencies[name] = resolved
     packages['node_modules/' + name] = {
-      version, resolved, peerDependencies, peerDependenciesMeta, dependencies: manifest.dependencies,
+      version, resolved, bin: manifest.bin, peerDependencies, peerDependenciesMeta, dependencies: manifest.dependencies,
       integrity: 'sha512-' + createHash('sha512').update(await readFile(archive)).digest('base64'),
     }
   }

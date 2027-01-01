@@ -78,7 +78,7 @@ test('Core keeps public siblings external and reports lazy edges and emitted ass
 
 test('even a former entry implementation must be reached through its public name', async () => {
   const graph = await fixture(eq, {
-    [eq]: 'export * from "../../../packages/waterfall-core/src/sim/equalizer"',
+    [eq]: 'export * from "../../src/sim/equalizer"',
     [equalizer]: 'export const gain = 1',
   })
   assert.throws(() => checkEntry('audio/eq', graph), /audio\/eq.*equalizer\.ts/)
@@ -97,7 +97,7 @@ test('SDK rejects private code even when tree shaking removes every byte', async
 
 test('SDK controls reject lazy audio imports', async () => {
   const graph = await fixture(controls, {
-    [controls]: 'export const load = () => import("../../packages/waterfall-core/src/sim/equalizer")',
+    [controls]: 'export const load = () => import("../src/sim/equalizer")',
     [equalizer]: 'export const gain = 1',
   })
   assert.throws(() => checkEntry('controls', graph), /controls.*dynamic-import.*equalizer\.ts/)
