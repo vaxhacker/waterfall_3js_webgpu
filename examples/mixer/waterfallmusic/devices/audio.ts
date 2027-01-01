@@ -731,6 +731,20 @@ export function channelRenderer() {
   }
 }
 
+/** A matching job ID alone cannot prove that the worker sent a whole pass.
+ * Round the lead and the repeating cycle separately, just as tile() does. */
+export function matchesChannel(job: ChannelJob, part?: ChannelResult) {
+  if (!part || part.channel !== job.channel || part.signature !== job.signature) return false
+  const { prefix = 0, opening = 0 } = part
+  if (!Number.isSafeInteger(prefix) || prefix < 0 || (!opening && prefix)) return false
+  const { rounds, seconds } = job
+  const before = Math.round(prefix * rounds * seconds * rate)
+  const start = opening ? Math.round((prefix + 1) * rounds * seconds * rate) : 0
+  return (
+    opening === (start - before) / rate && part.left?.length === start + Math.ceil(rounds * seconds * rate)
+  )
+}
+
 /** Submit the result to the same signature check as a previous live voice.
  * It can never displace an edit made while this sound was being rendered. */
 export function acceptChannel(result: ChannelResult): RenderedPart {

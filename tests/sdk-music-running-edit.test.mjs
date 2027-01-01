@@ -494,6 +494,25 @@ test('undoing a patch while its worker is busy retains the original playing buff
   verify()
 })
 
+for (const fault of ['truncated stereo', 'wrong opening', 'negative prefix']) {
+  test('a matching worker signature with ' + fault + ' falls back to local audio', async t => {
+    const { play, change, advance, verify } = backgroundDesk(t)
+    const worker = await play()
+    const render = worker.render
+    worker.render = job => {
+      const part = render(job)
+      if (fault === 'truncated stereo') return { ...part, left: new Float32Array(1), right: new Float32Array(1) }
+      if (fault === 'wrong opening') return { ...part, opening: .01 }
+      return { ...part, prefix: -1 }
+    }
+    change(64)
+    advance()
+    worker.complete()
+    assert.equal(worker.closed, true)
+    verify()
+  })
+}
+
 test('a worker that never replies falls back without losing the final turn', async t => {
   const { play, change, advance, transport, verify } = backgroundDesk(t)
   const worker = await play()

@@ -1,5 +1,6 @@
 import {
   acceptChannel,
+  matchesChannel,
   type ChannelJob,
   type ChannelResult,
   type RenderedPart,
@@ -23,9 +24,7 @@ export class BackgroundChannels extends RenderWorker<Request, Reply, RenderedPar
     if (
       !Array.isArray(parts) ||
       parts.length !== jobs.length ||
-      !jobs.every(
-        (job, index) => parts[index]?.channel === job.channel && parts[index]?.signature === job.signature,
-      )
+      !jobs.every((job, index) => matchesChannel(job, parts[index]))
     )
       throw RangeError('Invalid channel render')
     return parts.map(acceptChannel)
