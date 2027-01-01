@@ -25,7 +25,7 @@ const { outputFiles } = await build({
 const {
   stereoMeters, writeTape, previousTape, overdub, paste, punch, FourEngine, renderFour, Strip, studioStock, warmStock,
   makeBank, makeConfig, RATE, BLOCK, Mods,
-  mixerBuses, fourRoutes, routeFour, fourOccupant, onFourRoutes,
+  mixerBuses, fourRoutes, routeFour, fourOccupant, onFourRoutes, liveTapeEdit,
 } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
@@ -794,6 +794,26 @@ test('PHATCAMP rolls off at 50 Hz and the fully closed filter silences both side
   assert.ok(Math.abs(measure(50, { sub: true }) + 3) < 0.22)
   assert.ok(Math.abs(measure(1000, { sub: true })) < 0.1)
   assert.equal(measure(200, { od: true, ladder: true, freq: 0 }), -Infinity)
+})
+
+test('Four consumes private capture pages without mutating borrowed clips or the tape before commit', () => {
+  for (const layer of [true, false]) {
+    const take = [new Float32Array(4096).fill(.25)]
+    const input = new Float32Array(2048).fill(.5)
+    const borrowed = liveTapeEdit(0, 800, input, take[0], layer)
+    assert.ok(input.every(x => x === .5))
+    const owned = liveTapeEdit(0, 800, input, take[0], layer, true)
+    assert.equal(owned.samples.buffer, input.buffer)
+    assert.deepEqual(owned.samples, borrowed.samples)
+    const alias = liveTapeEdit(0, 800, take[0].subarray(0, 2048), take[0], layer, true)
+    assert.notEqual(alias.samples.buffer, take[0].buffer)
+    assert.ok(take[0].every(x => x === .25))
+    const undo = previousTape(take, [owned])
+    writeTape(take, [owned])
+    assert.equal(take[0][1800], layer ? .75 : .5)
+    writeTape(take, undo)
+    assert.ok(take[0].every(x => x === .25))
+  }
 })
 
 test('tape edits isolate lanes, retain headroom and undo against the samples that were replaced', () => {

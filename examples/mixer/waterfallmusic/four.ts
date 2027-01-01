@@ -47,6 +47,7 @@ function cassette(i: number) {
     banks: [makeBank(false), makeBank(true)],
     vintage: true,
     data: [] as Float32Array[],
+    panBefore: undefined as { left: number; right: number }[] | undefined,
     shorter: undefined as Float32Array[] | undefined,
     undo: [] as TapeEdit[],
     config: makeConfig(),
@@ -341,6 +342,20 @@ export class MusicFour extends HTMLElement {
       this.el('captureState').textContent = 'Pasted on T' + (lane + 1)
     }
     if (action === 'undo') {
+      if (this.tape.panBefore) {
+        this.tape.panBefore.forEach(({ left, right }, i) => {
+          const bank = this.tape.banks[i]!
+          // A pan moved by hand after recording takes precedence.
+          if (bank[0]!.pan === -1) bank[0]!.pan = left
+          if (bank[1]!.pan === 1) bank[1]!.pan = right
+        })
+        this.tape.panBefore = undefined
+        if (!this.tape.shorter) {
+          this.controls.render()
+          this.push(0, true)
+          this.push(1, true)
+        }
+      }
       if (this.tape.shorter) {
         this.stop()
         this.tape.data = this.tape.shorter
@@ -357,6 +372,7 @@ export class MusicFour extends HTMLElement {
     const tape = this.tape
     const previous = undo ? [] : previousTape(tape.data, edits)
     writeTape(tape.data, edits)
+    tape.panBefore = undefined
     tape.shorter = undefined
     tape.undo = previous
     this.motion.redraw(tape.data, edits)
@@ -588,9 +604,12 @@ export class MusicFour extends HTMLElement {
     const status = this.el('captureState')
     const length = tape.data[0]?.length ?? 0
     const head = Math.round(tape.head * RATE)
-    const start = mark?.start ?? (head >= length - 1 ? 0 : Math.max(0, head))
+    const start = mark?.start ?? (head >= length - 1 ? length : Math.max(0, head))
     const end = mark && mark.end > start ? mark.end : mode === 'take' ? 120 * RATE : length
-    if (end <= start) return
+    if (end <= start) {
+      status.textContent = 'End of tape · rewind to record'
+      return
+    }
     const controller = new AbortController()
     const { signal } = controller
     this.recordingInputs = routes
@@ -632,7 +651,10 @@ export class MusicFour extends HTMLElement {
               padded.set(old)
               return padded
             })
-      if (routes.has('Master') && !mark && mode === 'take') {
+      const stereo = routes.has('Master') && !mark && mode === 'take'
+      const panBefore =
+        stereo && length ? tape.banks.map(bank => ({ left: bank[0]!.pan, right: bank[1]!.pan })) : undefined
+      if (stereo) {
         for (const bank of tape.banks) {
           bank[0]!.pan = -1
           bank[1]!.pan = 1
@@ -649,7 +671,7 @@ export class MusicFour extends HTMLElement {
         this.reloadAudio()
       } else {
         const edits = lanes.map(lane =>
-          liveTapeEdit(lane, start, data[lane]!.subarray(0, frames), target[lane]!, mode === 'overdub'),
+          liveTapeEdit(lane, start, data[lane]!.subarray(0, frames), target[lane]!, mode === 'overdub', true),
         )
         if (expanded) {
           writeTape(target, edits)
@@ -659,6 +681,7 @@ export class MusicFour extends HTMLElement {
           this.reloadAudio()
         } else this.edit(edits)
       }
+      tape.panBefore = panBefore
       const action = mode === 'take' ? 'Recorded' : mode === 'punch' ? 'Punched' : 'Overdubbed'
       status.textContent =
         action + ' · ' + lanes.map(i => 'T' + (i + 1)).join(' + ') + ' · ' + (frames / RATE).toFixed(2) + ' s'
