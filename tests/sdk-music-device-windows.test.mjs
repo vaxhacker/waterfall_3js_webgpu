@@ -2826,7 +2826,11 @@ test('a Constellation effect window follows its effect from an audio strip to a 
   assert.ok(open)
   assert.equal(chain().bus, strip)
   for (const bus of ['TapeA', 'Master']) {
-    assert.equal(api.addTo(project, bus, uid), uid)
+    // Reassign the open slot. Adding by model would create a second insert.
+    project.setConstellation({
+      ...project.constellation,
+      bentreed: { ...project.constellation.bentreed, strip: bus, index: 0 },
+    })
     await settle()
     assert.deepEqual(uids(), [uid])
     assert.equal(windows.idOf(bus, uid), open)

@@ -819,7 +819,13 @@ test('Explorer and History follow a Constellation effect from the instrument to 
   const places = () => [...tree.shadowRoot.querySelectorAll('[role=treeitem]')]
     .map(r => r.dataset.id).filter(id => id.endsWith('/' + key))
   assert.deepEqual(places(), [bus + '/' + key])
-  api.addStripDevice(p, 'TapeA', key)
+  // Adding another Bent Reed now makes an independent insert. Move this
+  // slot explicitly to check that History and its edits follow it.
+  const move = strip => p.setConstellation({
+    ...p.constellation,
+    bentreed: { ...p.constellation.bentreed, strip, index: 0 },
+  })
+  move('TapeA')
   await settle()
   assert.match(row().name, /Move Bent Reed Saloon/)
   assert.equal(row().track, 'Return A')
@@ -831,7 +837,7 @@ test('Explorer and History follow a Constellation effect from the instrument to 
   assert.equal(p.constellation.bentreed.patch.drive, 13)
   assert.equal(row().track, 'Return A')
   assert.match(row().name, /Drive/)
-  api.addStripDevice(p, 'Master', key)
+  move('Master')
   await settle()
   assert.equal(row().track, 'Main')
   assert.equal(p.constellation.bentreed.patch.drive, 13)
@@ -845,7 +851,7 @@ test('Explorer and History follow a Constellation effect from the instrument to 
   assert.ok(!desk.desktop.apps.some(a => a.id.startsWith('constellation-')))
 })
 
-test('Explorer lists an effect once, on the strip that holds it', async t => {
+test('Explorer lists each copy of an effect once on its own strip', async t => {
   const { api, desk, p, h, app, settle, search } = mounted(t)
   const view = await app('explorer')
   const uid = 'constellation:bentreed'
@@ -857,12 +863,13 @@ test('Explorer lists an effect once, on the strip that holds it', async t => {
   const strip = p.audioTo(1)
   await search(view, 'Bent Reed Saloon')
   const places = () => [...view.querySelector('tree-view').shadowRoot.querySelectorAll('[role=treeitem]')]
-    .map(row => row.dataset.id).filter(id => id.endsWith('/' + uid))
+    .map(row => row.dataset.id).filter(id => /\/(constellation|copy):[^#]+$/.test(id))
   assert.deepEqual(places(), [strip + '/' + uid])
   assert.equal(h.step(h.line.at).name, 'Add Bent Reed Saloon')
-  api.addStripDevice(p, 'Master', uid)
+  const second = api.addStripDevice(p, 'Master', uid)
   await settle()
-  assert.deepEqual(places(), ['Master/' + uid])
+  assert.notEqual(second, uid)
+  assert.deepEqual(places(), [strip + '/' + uid, 'Master/' + second])
   assert.ok(!desk.desktop.isOpen('midi'))
 })
 
