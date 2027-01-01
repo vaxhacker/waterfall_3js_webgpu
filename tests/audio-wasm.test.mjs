@@ -886,6 +886,8 @@ test('a timeout stays failed until explicit retry, even if the old compile finis
   await assert.rejects(first, /timed out/)
   assert.equal(host.prepareAudioKernel(key), first)
   assert.throws(() => host.requiredAudioKernel(key), /timed out/)
+  host.resetFailedAudioKernels('another program')
+  assert.equal(host.prepareAudioKernel(key), first, 'another processor cannot retry this program')
   host.resetFailedAudioKernels()
   const retry = host.prepareAudioKernel(key)
   pending[0](compiled)

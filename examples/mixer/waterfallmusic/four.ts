@@ -25,7 +25,7 @@ import {
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { TapeSource } from '@waterfallmusic/sdk/export-window'
-import { renderFour } from '@waterfallmusic/sdk/four-engine'
+import { renderFour, resetFourPeakFailure } from '@waterfallmusic/sdk/four-engine'
 
 const quiet = (): FourMeter => ({
   t: 0,
@@ -86,6 +86,10 @@ export class MusicFour extends HTMLElement {
   private playing = false
   private starting = false
   private songPlaying = false
+  private fault = ''
+  get playbackError() {
+    return this.fault
+  }
   // One-way start/stop coupling, never a second controller for the song.
   // Ignore unrelated clock edits so a scrub or a local stop stays put.
   private readonly follow = () => {
@@ -93,7 +97,7 @@ export class MusicFour extends HTMLElement {
     this.songPlaying = this.transport.playing
     if (!this.tape.data.length) return
     if (!this.songPlaying) this.stop()
-    else if (!this.playing && !this.pending) void this.play()
+    else if (!this.fault && !this.playing && !this.pending) void this.play()
   }
   private meter = quiet()
   private animation = 0
@@ -107,7 +111,9 @@ export class MusicFour extends HTMLElement {
   private readonly input = (id: string) => this.el(id) as HTMLInputElement
   private readonly button = (id: string) => this.el(id) as HTMLButtonElement
   tell(text: string) {
-    this.el('msg').textContent = text
+    // A strip command can fail synchronously inside its own input event.
+    // Keep the error visible even when that handler publishes a reading.
+    this.el('msg').textContent = this.fault || text
   }
   sync() {
     this.requestPaint()
@@ -353,7 +359,7 @@ export class MusicFour extends HTMLElement {
     )
   }
   private readonly tapeActions = {
-    play: () => void this.play(),
+    play: () => void this.play(true),
     stop: () => this.setRunning(false, this.parked),
     save: () => {
       const tape = this.tape
@@ -399,6 +405,8 @@ export class MusicFour extends HTMLElement {
     this.monitor.peaks = m.peak
   }
   private failed(reason: string) {
+    this.turn++
+    this.fault = reason + ' · Press Four Play to retry.'
     this.playing = this.starting = false
     this.opening = undefined
     this.audio?.dispose()
@@ -406,7 +414,7 @@ export class MusicFour extends HTMLElement {
     this.meter = quiet()
     this.monitor.peaks = [0, 0]
     if (this.cfg.hand !== null || this.cfg.tension !== 1) this.motion.release()
-    this.tell(reason)
+    this.tell('')
     this.buttons()
   }
   private async start() {
@@ -436,10 +444,14 @@ export class MusicFour extends HTMLElement {
     }
   }
   wake() {
-    void this.start()
+    if (!this.fault) void this.start()
   }
-  private async play() {
+  private async play(local = false) {
     if (this.starting || this.playing) return
+    if (this.fault) {
+      if (!local || !this.tape.data.length || this.pending || this.disposed) return
+      resetFourPeakFailure()
+    }
     this.starting = true
     this.transportKeys()
     const turn = this.turn
@@ -454,6 +466,12 @@ export class MusicFour extends HTMLElement {
     const last = this.tape.data[0]!.length - 1
     const restart = Math.round(this.tape.head * RATE) === last
     this.setRunning(true, restart)
+    // Sending Run itself may have failed. Only a successful local retry
+    // returns control to Mixer Sync and the ordinary display.
+    if (this.fault && local && this.playing) {
+      this.fault = ''
+      this.tell('')
+    }
   }
   // A falling mixer edge, page hide or cassette change may stop an already
   // parked tape. Only the local key is allowed to ask for a rewind.

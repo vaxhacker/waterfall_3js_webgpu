@@ -79,6 +79,22 @@ test('Four waits for one shared module and rejects a missing or blocked SIMD com
   assert.throws(() => new host.FourEngine(() => {}), /SIMD limiter/)
 })
 
+test('Four can explicitly retry a failed compile without replacing a healthy module', async () => {
+  let attempts = 0
+  const api = load({ compile: async () => {
+    if (++attempts === 1) throw Error('temporarily blocked')
+    return compiled
+  } })
+  const failed = api.fourPeakModule()
+  await assert.rejects(failed, /compilation failed/)
+  assert.equal(api.fourPeakModule(), failed)
+  api.resetFourPeakFailure()
+  assert.equal(await api.fourPeakModule(), compiled)
+  api.resetFourPeakFailure()
+  assert.equal(await api.fourPeakModule(), compiled)
+  assert.equal(attempts, 2)
+})
+
 function opening(mode, backend = WebAssembly) {
   const attempts = [], faults = []
   let node, closed = 0
@@ -139,6 +155,20 @@ test('Four waits for a ready worklet, then closes and reports a runtime fault ex
   assert.equal(trial.closed, 1)
   assert.equal(node.onprocessorerror, null)
   assert.equal(node.port.onmessage, null)
+})
+
+test('Four stops on a refused strip command without silently opening another processor', async () => {
+  const trial = opening('ok')
+  await trial.ready
+  const stale = trial.node.port.onmessage
+  trial.node.port.postMessage = () => { throw new DOMException('refused', 'DataCloneError') }
+  trial.audio.send({ strip: { index: 0, settings: host.makeBank(false)[0] } })
+  trial.audio.send({ run: true })
+  stale({ data: 'ready' })
+  assert.equal(trial.closed, 1)
+  assert.equal(trial.attempts.length, 1)
+  assert.equal(trial.faults.length, 1)
+  assert.match(trial.faults[0], /send the tape command.*DataCloneError/)
 })
 
 test('Four rejects a stalled worklet before accepting any command', async t => {

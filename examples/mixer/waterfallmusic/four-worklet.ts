@@ -19,13 +19,13 @@ class TapeProcessor extends AudioWorkletProcessor {
         try {
           this.tape?.command(data)
         } catch (error) {
-          this.stop(error)
+          this.stop('Four tape command failed · ' + String(error))
         }
       }
       // The host can send a tape only once both detectors exist here.
       this.port.postMessage('ready')
     } catch (error) {
-      this.stop(error)
+      this.stop('Four processor setup failed · ' + String(error))
     }
   }
   private stop(error: unknown) {
@@ -43,7 +43,7 @@ class TapeProcessor extends AudioWorkletProcessor {
     } catch (error) {
       // Discard both ears even when the exception came after a partial write.
       for (const channel of pair) channel.fill(0)
-      this.stop(error)
+      this.stop('Four audio render failed · ' + String(error))
       return false
     }
   }

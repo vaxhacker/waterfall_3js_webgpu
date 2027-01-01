@@ -3481,6 +3481,45 @@ async function fourDesk(t) {
   return { deck, el, sequence, window, click, fill, settle }
 }
 
+test('Four keeps a failed fader command visible until local Play succeeds', async t => {
+  const { deck, el, window, fill, settle } = await fourDesk(t)
+  fill()
+  const data = deck.tape.data
+  const clock = Object.assign(new window.EventTarget(), { starting: false, playing: false })
+  deck.transport = clock
+  el('link').click()
+  let disposed = 0, starts = 0
+  deck.audio = {
+    send() { deck.failed('Four could not send the tape command. DataCloneError') },
+    dispose() { disposed++ },
+  }
+  deck.playing = true
+  const send = value => el('kna0').dispatchEvent(new window.CustomEvent('lcd-input', { detail: value }))
+  send(35)
+  assert.equal(disposed, 1)
+  assert.equal(deck.playing, false)
+  assert.match(deck.playbackError, /DataCloneError.*Play/)
+  send(57)
+  deck.start = async () => { starts++; return starts === 2 }
+  deck.wake()
+  clock.playing = true
+  clock.dispatchEvent(new window.Event('change'))
+  await settle()
+  assert.equal(starts, 0)
+  assert.equal(deck.tape.data, data)
+  assert.equal(deck.bank[0].a, .57)
+  assert.equal(el('msg').textContent, deck.playbackError)
+  el('play').click()
+  await settle()
+  assert.equal(starts, 1)
+  assert.match(el('msg').textContent, /DataCloneError/)
+  el('play').click()
+  await settle()
+  assert.equal(starts, 2)
+  assert.equal(deck.playbackError, '')
+  assert.equal(deck.playing, true)
+})
+
 test('Four sleeps when parked and scrubbing a track clears just that waveform', async t => {
   const { deck, el, window, fill } = await fourDesk(t)
   const frame = () => new Promise(done => window.requestAnimationFrame(done))
