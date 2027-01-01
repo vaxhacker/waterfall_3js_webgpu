@@ -107,7 +107,8 @@ export function blkholeInsert(destination: AudioNode, strip?: string, name = str
     try {
       await install(ctx)
       if (token !== generation || ctx.state === 'closed') return
-      if (name && hasSong(ctx)) shelf ??= soundShelf(ctx, holeName(name), strip)
+      // Each processor belongs to the device that the strip has as it starts.
+      if (name && hasSong(ctx)) shelf = soundShelf(ctx, holeName(name), strip)
       const held = current.audioHoleHold >= .5
       // Freeze can have been released while nothing played.
       if (!held) shelf?.drop()

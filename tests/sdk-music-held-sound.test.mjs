@@ -442,6 +442,33 @@ test('Riffle goes on at the same place in the bar', async () => {
   assert.equal(places[1], places[0])
 })
 
+test('BLKH0LE starts again with the sound of the one that History brought back', async () => {
+  const song = {}, name = 'BLKH0LE Wf33'
+  const frame = on => ({ ...m.design.blkhole.defaults, audioHoleBypass: 0, audioHoleMix: 100, audioHolePre: 0, audioHoleHold: +on })
+  const { before } = await holdTone(hole, song)
+  const devices = m.shelf.devicesOf(song), sounds = m.shelf.heldSounds(song)
+  // Another one on this strip, which freezes as History goes back to the first.
+  m.shelf.retireHeldSounds(song, [name])
+  const ctx = openOutput(song, 48000), unit = m.hole.blkholeInsert(ctx.createGain(), 'Wf33')
+  unit.update(frame(false), true)
+  await unit.ready
+  ctx.play(2, 400)
+  unit.update(frame(true), true)
+  m.shelf.restoreDevices(song, devices)
+  m.shelf.restoreHeldSounds(song, sounds)
+  ctx.play(1)
+  assert.equal(m.shelf.heldSounds(song), sounds, 'its own freeze comes too late')
+  // The start of an output needs no fade, so this mutes and opens the strip at once.
+  ctx.currentTime = 0
+  unit.silence()
+  unit.update(frame(true), true)
+  await unit.ready
+  const heard = ctx.play(2)
+  assert.ok(Math.abs(pitch(heard, 48000) - 440) < 3, 'not the 400 Hz of the other one')
+  assert.ok(Math.abs(level(heard) - before) < 3)
+  unit.close()
+})
+
 test('BLKH0LE keeps a quick Freeze through shutdown and replaces the early copy once settled', async () => {
   for (const rate of [44100, 48000, 96000]) for (const stop of [0, .12, .32]) {
     const song = {}, ctx = openOutput(song, rate), unit = await hole(ctx, false, 'Wf33')
