@@ -2,7 +2,7 @@ import { streamOutput } from '@waterfallmusic/sdk/constellation/fourotters'
 import { toneNames, legoweltCycle } from '@waterfallmusic/sdk/constellation/legowelt'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import type { Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
-import { received } from '@waterfallmusic/sdk/constellation/voices'
+import { processorPort } from '@waterfallmusic/sdk/constellation/voices'
 
 // The pair and the bank of ten each have an interval and a dropoff of their own.
 // The pair moves in whole steps, the bank in tenths.
@@ -248,12 +248,12 @@ const voices = toneNames.map((_, i) => [48, 24, 12, 6, 3, 1].map(n => legoweltCy
 
 export function createLift(ctx: BaseAudioContext, output: AudioNode): Processor {
   let closed = false
-  let processor: AudioWorkletNode | undefined, fallback: ScriptProcessorNode | undefined
+  let processor: ReturnType<typeof processorPort> | undefined, fallback: ScriptProcessorNode | undefined
   let kernel: ReturnType<typeof liftKernel> | undefined
   let motion: Motion | undefined
   function tune() {
     if (!motion) return
-    if (processor) processor.port.postMessage(motion)
+    if (processor) processor.send(motion)
     else kernel?.update(motion)
   }
   function buffered() {
@@ -271,19 +271,20 @@ export function createLift(ctx: BaseAudioContext, output: AudioNode): Processor 
   else {
     loading = install(ctx).then(() => {
       if (closed) return
-      processor = new AudioWorkletNode(ctx, 'wf-forever-falls', {
+      const node = new AudioWorkletNode(ctx, 'wf-forever-falls', {
         numberOfInputs: 0,
         outputChannelCount: [1],
       })
+      processor = processorPort(ctx, node)
       tune()
-      processor.connect(output)
+      node.connect(output)
     })
     if (!('startRendering' in ctx)) loading = loading.catch(buffered)
   }
 
   return {
     get ready() {
-      return processor ? received(ctx, processor) : loading
+      return processor ? processor.ready : loading
     },
     pulse() {},
     update(p: Patch, root) {
@@ -317,9 +318,7 @@ export function createLift(ctx: BaseAudioContext, output: AudioNode): Processor 
     },
     close() {
       closed = true
-      processor?.port.postMessage(null)
-      processor?.port.close()
-      processor?.disconnect()
+      processor?.close()
       if (fallback) fallback.onaudioprocess = null
       fallback?.disconnect()
     },

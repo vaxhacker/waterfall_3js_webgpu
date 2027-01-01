@@ -7,7 +7,7 @@ import {
   sampleDial,
 } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
-import { received } from '@waterfallmusic/sdk/constellation/voices'
+import { processorPort } from '@waterfallmusic/sdk/constellation/voices'
 
 const dials: Dial[] = [
   sampleDial('sourceCard', 'Tape', held(0)),
@@ -291,7 +291,8 @@ registerProcessor('wf-loop-tavern', class extends AudioWorkletProcessor {
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const input = ctx.createGain()
   const rate = ctx.sampleRate
-  let script: ScriptProcessorNode | undefined, live: AudioWorkletNode | undefined
+  let script: ScriptProcessorNode | undefined
+  let live: ReturnType<typeof processorPort> | undefined
   let loading: Promise<void> | undefined
   let deck: ReturnType<typeof tavernDeck> | undefined
   let controls: TapeControls | undefined,
@@ -311,7 +312,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   }
   const waiting: TapeEvent[] = []
   function queue(event: TapeEvent) {
-    if (live) live.port.postMessage(event)
+    if (live) live.send(event)
     else if (deck) deck.queue(event)
     else waiting.push(event)
   }
@@ -325,12 +326,11 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     }
   }
   function launch(frame: number) {
-    if (live) live.port.postMessage(frame)
+    if (live) live.send(frame)
     else deck?.launch(frame)
   }
   function refresh() {
-    if (controls)
-      live!.port.postMessage({ ...controls, signal: preparedSample(controls.patch.sourceCard!).signal })
+    if (controls) live!.send({ ...controls, signal: preparedSample(controls.patch.sourceCard!).signal })
     if (first !== undefined) launch(first)
     waiting.splice(0).forEach(queue)
   }
@@ -360,12 +360,13 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   else {
     loading = install(ctx).then(() => {
       if (closed) return
-      live = new AudioWorkletNode(ctx, 'wf-loop-tavern', {
+      const node = new AudioWorkletNode(ctx, 'wf-loop-tavern', {
         outputChannelCount: [2],
         channelCount: 2,
         channelCountMode: 'explicit',
       })
-      input.connect(live).connect(output)
+      live = processorPort(ctx, node)
+      input.connect(node).connect(output)
       refresh()
     })
     if (!('startRendering' in ctx)) loading = loading.catch(buffered)
@@ -373,7 +374,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   return {
     input,
     get ready() {
-      return live ? received(ctx, live) : loading
+      return live ? live.ready : loading
     },
     update(p, root, bpm) {
       if (closed) return
@@ -394,7 +395,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         return
       const swap = before?.patch.sourceCard !== p.sourceCard
       const message = swap ? { ...controls, signal: preparedSample(p.sourceCard!).signal } : controls
-      if (live) live.port.postMessage(message)
+      if (live) live.send(message)
       else deck?.update(message)
     },
     pulse(p, { time, root, gesture }) {
@@ -432,9 +433,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     close() {
       closed = true
       input.disconnect()
-      live?.port.postMessage(null)
-      live?.port.close()
-      live?.disconnect()
+      live?.close()
       if (script) script.onaudioprocess = null
       script?.disconnect()
       controls = panel = deck = undefined

@@ -8,7 +8,8 @@ import { bundle, Sound } from './transport/sound-desk.mjs'
 // there. It runs in steps of 512 frames. What the page does to the graph, and what it
 // posts, gets through between two steps. Nothing gets through during one, so a processor
 // that sleeps holds up all of the render. The processor itself is the real one.
-const { MusicProject, RenderPace, renderPauses, RenderSlip, renderSong, audioModule, addDevice } = await bundle(`
+const { MusicProject, RenderPace, renderPauses, RenderSlip, renderSong, audioModule, addDevice, fresh } = await bundle(`
+  export { fresh } from '@waterfallmusic/sdk/constellation/bank'
   export { addDevice } from '@waterfallmusic/sdk/track-devices'
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { renderSong } from '@waterfallmusic/sdk/transport'
@@ -48,8 +49,9 @@ class Firefox {
   addEventListener(_, listener) { this.listeners.push(listener) }
   take() {
     for (const change of this.changes.splice(0)) change()
-    for (const node of this.nodes) for (const data of node.posted.splice(0)) {
-      node.taken.push({ data, frame: this.frame ?? 0 })
+    for (const node of this.nodes) for (const { data, sent } of node.posted.splice(0)) {
+      if (data === 'received' && this.silent) continue
+      node.taken.push({ data, sent, frame: this.frame ?? 0 })
       node.inner.onmessage({ data })
     }
   }
@@ -76,14 +78,15 @@ class Firefox {
 }
 class WorkletNode {
   posted = []
-  /** What the processor got, with the frame where the render was, and its left side. */
+  /** What the processor got, with the frames where it was sent and where it came, and its
+   * left side. */
   taken = []
   heard = []
   count = 0
   constructor(ctx, name, { numberOfInputs = 1 }) {
     this.name = name
     this.taps = Array(numberOfInputs).fill(false)
-    const page = { close() {}, postMessage: data => { this.posted.push(structuredClone(data)) } }
+    const page = { close() {}, postMessage: data => { this.posted.push({ data: structuredClone(data), sent: ctx.frame ?? 0 }) } }
     this.port = page
     this.inner = { postMessage: data => { const copy = structuredClone(data); setImmediate(() => page.onmessage({ data: copy })) } }
     Firefox.port = this.inner
@@ -91,9 +94,10 @@ class WorkletNode {
     const node = this
     this.parameters = new Map([['count', { set value(value) { ctx.changes.push(() => { node.count = value }) } }]])
     ctx.nodes.push(this)
-    // Before the start the processors get their messages at once.
+    // Before the start the processors get their messages at once, and in Chrome whenever
+    // the render stands.
     const post = page.postMessage
-    page.postMessage = data => { post(data); if (ctx.frame === undefined) setImmediate(() => ctx.take()) }
+    page.postMessage = data => { post(data); if (ctx.frame === undefined || ctx.suspend) setImmediate(() => ctx.take()) }
   }
   connect() {}
   disconnect() {}
@@ -251,7 +255,7 @@ test('Loop Tavern and a controller that moves it arrive on time in Firefox', asy
   assert.equal(tape.length, 1)
   const [{ taken, heard }] = tape
   // It starts at the first frame, without waiting for a stop.
-  assert.deepEqual(taken.filter(({ data }) => typeof data === 'number'), [{ data: 0, frame: 0 }])
+  assert.deepEqual(taken.filter(({ data }) => typeof data === 'number'), [{ data: 0, sent: 0, frame: 0 }])
   assert.ok(heard.slice(0, 128).some(x => Math.abs(x) > 1e-5))
   // Every controller comes once, and ahead of its frame.
   const moves = taken.filter(({ data }) => data?.controls && 'frame' in data)
@@ -262,6 +266,71 @@ test('Loop Tavern and a controller that moves it arrive on time in Firefox', asy
   const dials = taken.filter(({ data }) => data?.patch)
   assert.deepEqual(dials.map(({ frame }) => frame), [0])
 })
+
+/** Chrome stops a render by itself. A message takes a turn of the event loop, and gets
+ * there only while the render stands. What the page does not wait for comes a stop late. */
+const chrome = Context => class extends Context {
+  stops = new Map()
+  suspend(time) { return new Promise(there => this.stops.set(Math.round(time * rate), there)) }
+  async resume() { this.go() }
+  async startRendering() {
+    for (this.frame = 0; this.frame < this.length; this.frame += 128) {
+      this.currentTime = this.frame / rate
+      const there = this.stops.get(this.frame)
+      if (there) await new Promise(go => { this.go = go; there() })
+      for (const node of this.nodes) {
+        const sides = [new Float32Array(128), new Float32Array(128)]
+        node.processor.process([[new Float32Array(128)]], [sides], {})
+        node.heard.push(...sides[0])
+      }
+    }
+    return new Sound({ length: this.length })
+  }
+}
+/** A song in which an LFO turns the speed of Loop Tavern. */
+function driven(t) {
+  const desk = songDesk(t), { song } = desk
+  globalThis.OfflineAudioContext = chrome(globalThis.OfflineAudioContext)
+  const on = id => ({ ...fresh(id), on: true, level: 100 })
+  song.setConstellation({ looptavern: on('looptavern'), eddyfield: { ...on('eddyfield'), destinations: ['looptavern/speed', '', '', ''] } })
+  return desk
+}
+
+test('a setting that an LFO moves arrives before the render goes on', async t => {
+  const { song, renders } = driven(t), length = 32768
+  await renderSong(song, length / rate)
+  assert.equal(renders.length, 1)
+  const [{ taken }] = renders[0].nodes
+  const moves = taken.filter(({ data, sent }) => data?.patch && sent)
+  assert.ok(moves.length > 2)
+  for (const { sent, frame } of moves) assert.equal(frame, sent)
+  // With nothing new to send there is no question either.
+  const asked = taken.filter(({ data, sent }) => data === 'received' && sent)
+  const stops = new Set(taken.filter(({ data, sent }) => data !== 'received' && sent).map(({ sent }) => sent))
+  assert.deepEqual(asked.map(({ sent }) => sent), [...stops])
+  assert.ok(stops.size < length / 1024 - 1)
+})
+
+for (const reason of ['cancel', 'timeout'])
+  test('an export ends on ' + reason + ' when an instrument stops answering on the way', async t => {
+    const { song, renders } = driven(t), ctrl = new AbortController(), length = 16384
+    globalThis.OfflineAudioContext = class extends globalThis.OfflineAudioContext {
+      updateScene() {
+        super.updateScene()
+        if (this.scenes === 4) this.silent = true
+      }
+    }
+    const done = renderSong(song, length / rate, undefined, { signal: ctrl.signal })
+    done.catch(() => {})
+    while (!renders[0]?.silent) await soon()
+    for (let i = 0; i < 50; i++) await soon()
+    if (reason === 'cancel') ctrl.abort()
+    else t.mock.timers.tick(30_000)
+    await assert.rejects(Promise.race([done, later(100)]), reason === 'cancel' ? { name: 'AbortError' } : /does not answer/)
+    // The next export need not wait for this one.
+    globalThis.OfflineAudioContext = Object.getPrototypeOf(globalThis.OfflineAudioContext)
+    assert.equal((await renderSong(song, length / rate)).length, length)
+  })
 
 for (const native of [true, false]) {
   test('cancel lets the old render finish before the retry allocates ' + (native ? 'with suspend()' : 'in Firefox'), async t => {

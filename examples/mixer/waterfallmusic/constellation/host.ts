@@ -665,8 +665,12 @@ export function createRack(
     },
     loading() {
       const pending: Promise<void>[] = []
-      for (const { unit } of live.values()) if (unit.ready) pending.push(unit.ready)
-      if (pending.length) return Promise.all(pending)
+      for (const { unit } of live.values()) {
+        // Every reading can put a question to the processor.
+        const { ready } = unit
+        if (ready) pending.push(ready)
+      }
+      if (pending.length) return Promise.all(pending).then(() => {})
     },
     /** A removed track has no output for its tails. Its number may be reused. */
     drop(node: AudioNode) {

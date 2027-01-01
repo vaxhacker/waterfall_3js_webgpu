@@ -29,19 +29,54 @@ export function panGuard(ctx: BaseAudioContext) {
   return guard
 }
 
-/** An export renders ahead of the page. A message still on its way when it starts is
- * heard late, and with it the first beat. This asks the processor of a device to send
- * 'received' back, and resolves when it has done so. Then it has all that was sent
- * before. Later pulses leave at least 58 ms ahead and the render stops every 21 ms for
- * messages, so they need no answer. Ask again only after the last answer.
- * Playback has nothing to wait for. */
-export function received(ctx: BaseAudioContext, node: AudioWorkletNode) {
-  if (!confirms(ctx)) return
-  return new Promise<void>((resolve, reject) => {
-    node.port.onmessage = () => resolve()
-    node.onprocessorerror = () => reject(Error('An instrument could not start'))
-    node.port.postMessage('received')
-  })
+/** How long an export waits for an answer, in ms. The start of a render has the same limit. */
+const patience = 30_000
+
+/** The way to the audio processor of an instrument. An export renders ahead of the page.
+ * A message still on its way when the render goes on is heard late, and with it the first
+ * beat or a setting that an LFO moves. `ready` asks the processor to send 'received' back
+ * and resolves when it has done so. Then it has all that was sent before. There is nothing
+ * to wait for when all has arrived, in playback, or while Firefox renders. */
+export function processorPort(ctx: BaseAudioContext, node: AudioWorkletNode) {
+  let sent = 0,
+    arrived = 0
+  let failure: Error | undefined
+  /** Ends each wait, in the order of the questions. */
+  const waits: ((error?: Error) => void)[] = []
+  node.port.onmessage = () => waits.shift()?.()
+  node.onprocessorerror = () => {
+    failure = Error('An instrument stopped')
+    for (const end of waits.splice(0)) end(failure)
+  }
+  return {
+    send(data: unknown) {
+      sent++
+      node.port.postMessage(data)
+    },
+    get ready(): Promise<void> | undefined {
+      if (!confirms(ctx) || ctx.state === 'closed') return undefined
+      if (failure) return Promise.reject(failure)
+      if (arrived === sent) return undefined
+      const last = sent
+      return new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(Error('An instrument does not answer')), patience)
+        waits.push(error => {
+          clearTimeout(timer)
+          if (error) return reject(error)
+          arrived = last
+          resolve()
+        })
+        node.port.postMessage('received')
+      })
+    },
+    close() {
+      node.port.postMessage(null)
+      node.port.close()
+      node.disconnect()
+      // No answer comes any more.
+      for (const end of waits.splice(0)) end()
+    },
+  }
 }
 
 /** One note of a channel while it sounds or waits to sound. */

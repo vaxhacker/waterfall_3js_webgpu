@@ -2,7 +2,7 @@ import { fourier } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { held, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
-import { received } from '@waterfallmusic/sdk/constellation/voices'
+import { processorPort } from '@waterfallmusic/sdk/constellation/voices'
 
 export const colors = ['White', 'Pink', 'Brown']
 const dials: Dial[] = [
@@ -387,25 +387,25 @@ registerProcessor('wf-fog-parlor', class extends AudioWorkletProcessor {
 const install = audioModule(fogSource)
 
 export function createFog(ctx: BaseAudioContext, output: AudioNode): Processor {
-  let node: AudioWorkletNode | ScriptProcessorNode | undefined
+  let script: ScriptProcessorNode | undefined
+  let processor: ReturnType<typeof processorPort> | undefined
   let kernel: ReturnType<typeof fogKernel> | undefined
   let closed = false,
     last: Settings | undefined
   let card = -1
   function send() {
-    if (closed || !node || !last) return
+    if (closed || !(processor ?? kernel) || !last) return
     const index = last.patch.sourceCard!
     const data = index === card ? last : { ...last, card: preparedSample(index) }
     card = index
-    if ('port' in node) node.port.postMessage(data)
+    if (processor) processor.send(data)
     else kernel?.update(data)
   }
   function buffered() {
     if (closed) return
     const engine = fogKernel(ctx.sampleRate, fourier)
     kernel = engine
-    const script = ctx.createScriptProcessor(512, 0, 2)
-    node = script
+    script = ctx.createScriptProcessor(512, 0, 2)
     script.onaudioprocess = ({ outputBuffer: b }) => engine.process(b.getChannelData(0), b.getChannelData(1))
     send()
     script.connect(output)
@@ -417,7 +417,8 @@ export function createFog(ctx: BaseAudioContext, output: AudioNode): Processor {
   else {
     loading = install(ctx).then(() => {
       if (closed) return
-      node = new AudioWorkletNode(ctx, 'wf-fog-parlor', { numberOfInputs: 0, outputChannelCount: [2] })
+      const node = new AudioWorkletNode(ctx, 'wf-fog-parlor', { numberOfInputs: 0, outputChannelCount: [2] })
+      processor = processorPort(ctx, node)
       send()
       node.connect(output)
     })
@@ -425,7 +426,7 @@ export function createFog(ctx: BaseAudioContext, output: AudioNode): Processor {
   }
   return {
     get ready() {
-      return node && 'port' in node ? received(ctx, node) : loading
+      return processor ? processor.ready : loading
     },
     update(patch, root, tempo) {
       if (
@@ -442,12 +443,10 @@ export function createFog(ctx: BaseAudioContext, output: AudioNode): Processor {
     pulse() {},
     close() {
       closed = true
-      if (node && 'port' in node) {
-        node.port.postMessage(null)
-        node.port.close()
-      } else if (node) node.onaudioprocess = null
-      node?.disconnect()
-      node = undefined
+      processor?.close()
+      if (script) script.onaudioprocess = null
+      script?.disconnect()
+      processor = undefined
       kernel = undefined
       last = undefined
     },

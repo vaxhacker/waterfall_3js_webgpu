@@ -393,7 +393,9 @@ export function startRack(
   let loopVersion = 0
   let closed = false
   let mute = Infinity
-  let ready: Promise<void> | undefined
+  /** Until the opening pulses of an export have arrived. */
+  let opening: Promise<void> | undefined
+  let opened = false
 
   function input(id: Bus) {
     const node = mix.input(id)
@@ -648,16 +650,19 @@ export function startRack(
     host.update(active, position, root, score.tempo, grid, triggerFrom, positionAt, score.length)
     route()
     // Glacier Mill renders each grain when its pulse is booked.
-    if ('startRendering' in ctx && !next && !ready) {
+    if ('startRendering' in ctx && !next && !opened) {
       const loading = host.loading()
       if (loading) {
+        opened = true
         // The first pulses go to processors that are open now. Wait until they arrived.
-        ready = loading
+        opening = loading
           .then(() => {
             pump(now)
             return host.loading()
           })
-          .then(() => {})
+          .then(() => {
+            opening = undefined
+          })
         return
       }
     }
@@ -695,7 +700,11 @@ export function startRack(
   }
   return {
     pump,
-    ready,
+    /** What an export has to wait for before it starts, and after each pump before it goes
+     * on: recordings, and settings on their way to a processor. */
+    get ready() {
+      return opening ?? host.loading()
+    },
     close,
     muteAt(time = Infinity) {
       mute = time

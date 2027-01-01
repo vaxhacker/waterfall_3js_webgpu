@@ -2547,34 +2547,41 @@ test('all buffered inserts boot as worklets on an offline clock and pass sound',
 // A script processor sounds up to two of its buffers late. An export that used one for
 // these four played their loops behind the drums.
 test('an instrument with its own processor sounds on the same frame in an export as in playback', async t => {
-  for (const [id, moving] of [['looptavern'], ['looptavern', true], ['sluicebox'], ['foreverfalls'], ['fogparlor']]) {
+  for (const [id, moving, target] of [
+    ['looptavern'], ['sluicebox'], ['foreverfalls'], ['fogparlor'], ['looptavern', 'CC 16'],
+    ['looptavern', 'an LFO', 'speed'], ['foreverfalls', 'an LFO', 'pitch'], ['fogparlor', 'an LFO', 'filter'],
+  ]) {
     const play = async offline => {
       const { ctx, nodes } = graph(true)
       ctx.input = () => ctx.createGain()
-      if (offline) ctx.startRendering = () => {}
+      if (offline) ctx.startRendering = ctx.suspend = () => {}
       const run = runWorklets(t, ctx, true)
       const song = new music.MusicProject()
-      if (moving) {
+      if (moving === 'CC 16') {
         // Tide Glass turns the speed of the tape by CC 16, some hundred times a second.
         const { sequence } = song
         sequence.setStep(1, 1, { note: 60, velocity: 100 })
         sequence.editChain(1, { add: 'tideglass' })
         sequence.editChain(1, { configure: 'tideglass', patch: { route1: 17, base: 64, attack: 0, decay: 8, sustain: 0 } })
         music.addDevice(song, 1, 'constellation:' + id)
-      } else song.setConstellation({ [id]: { ...fresh(id), on: true } })
+      } else song.setConstellation({
+        [id]: { ...fresh(id), on: true },
+        ...(target && { eddyfield: { ...fresh('eddyfield'), on: true, level: 100, destinations: [id + '/' + target, '', '', ''] } }),
+      })
       const rack = music.startRack(song, ctx, ctx, 0, 0, 1)
       // An export starts as soon as the rack is ready. Playback just goes on.
       const turn = () => new Promise(setImmediate)
       if (offline) await rack.ready
       else for (let i = 0; i < 20; i++) await turn()
       assert.ok(!nodes.some(n => n.kind === 'ScriptProcessor'), id)
-      // Almost three steps of 125 ms, with a stop every 1024 frames. Let what the page
-      // sends at a stop of the export arrive only at the next one.
+      // Almost three steps of 125 ms, with a stop every 1024 frames. What the page sends
+      // at a stop of the export arrives at the next one, unless the page waits for it.
       const stop = 1024, heard = new Float32Array(16 * stop)
       for (let frame = 0; frame < heard.length; frame += stop) {
         ctx.currentTime = frame / rate
         if (frame) rack.pump(ctx.currentTime)
-        if (!offline) await turn()
+        if (offline) await rack.ready
+        else await turn()
         heard.set(run(frame, new Float32Array(stop)), frame)
         await turn()
       }
@@ -2588,12 +2595,59 @@ test('an instrument with its own processor sounds on the same frame in an export
     const live = await play(false), file = await play(true)
     assert.ok(live.heard.some(x => Math.abs(x) > .001), id + ' is silent')
     const off = live.heard.reduce((most, x, i) => Math.max(most, Math.abs(x - file.heard[i])), 0)
-    assert.equal(off, 0, `${id}${moving ? ' with CC 16' : ''} is off by ${off}`)
+    assert.equal(off, 0, `${id} with ${moving} is off by ${off}`)
     // Nothing is lost at a stop, and nothing comes twice.
     assert.deepEqual(file.frames, live.frames)
     assert.equal(new Set(file.frames).size, file.frames.length)
-    if (moving) assert.ok(file.frames.filter(frame => frame > 1024).length > 10)
+    if (moving === 'CC 16') assert.ok(file.frames.filter(frame => frame > 1024).length > 10)
   }
+})
+
+test('an export never waits for ever for an instrument', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const turns = async () => { for (let i = 0; i < 10; i++) await new Promise(setImmediate) }
+  for (const id of ['looptavern', 'sluicebox', 'foreverfalls', 'fogparlor'])
+    for (const how of ['no answer', 'the rack closes', 'the processor fails']) {
+      const { ctx } = graph(true)
+      ctx.input = () => ctx.createGain()
+      ctx.startRendering = ctx.suspend = () => {}
+      runWorklets(t, ctx, true)
+      const nodes = []
+      globalThis.AudioWorkletNode = class extends globalThis.AudioWorkletNode {
+        constructor(...args) {
+          super(...args)
+          nodes.push(this)
+          const { postMessage } = this.port
+          this.port.postMessage = data => { if (data !== 'received') postMessage(data) }
+        }
+      }
+      const song = new music.MusicProject()
+      song.setConstellation({ [id]: { ...fresh(id), on: true } })
+      const rack = music.startRack(song, ctx, ctx, 0, 0, 1)
+      if (how === 'the context closes') ctx.state = 'closed'
+      let end
+      rack.ready.then(() => { end = 'ready' }, error => { end = error.message })
+      await turns()
+      const text = id + ', ' + how
+      if (how === 'the context closes') {
+        assert.equal(nodes.length, 0, text)
+        assert.equal(end, 'ready', text)
+      } else {
+        assert.equal(nodes.length, 1, text)
+        assert.equal(end, undefined, text)
+        if (how === 'no answer') {
+          t.mock.timers.tick(29_999)
+          await turns()
+          assert.equal(end, undefined, text)
+          t.mock.timers.tick(1)
+        } else if (how === 'the rack closes') rack.close()
+        else nodes[0].onprocessorerror()
+        await turns()
+        assert.equal(end, { 'no answer': 'An instrument does not answer', 'the rack closes': 'ready', 'the processor fails': 'An instrument stopped' }[how], text)
+      }
+      rack.close()
+      song.close()
+    }
 })
 
 test('an export fails when the processor of an instrument can not load', async t => {
