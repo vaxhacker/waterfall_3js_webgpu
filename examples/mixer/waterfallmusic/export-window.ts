@@ -202,7 +202,10 @@ export class MusicExport extends LitElement {
     if (changed.has('project') && this.isConnected) this.listen()
     const { project } = this
     if (this.song !== project.scene) {
-      if (this.song) this.tape = undefined
+      if (this.song) {
+        this.cancel()
+        this.tape = undefined
+      }
       this.song = project.scene
       this.count = undefined
       this.notice = ''
@@ -226,6 +229,7 @@ export class MusicExport extends LitElement {
     const tape = this.tape
     if (!tape && !input?.reportValidity()) return
     const bars = input?.valueAsNumber ?? 0
+    const scene = this.project.scene
     const job = new AbortController()
     this.job = job
     this.done = 0
@@ -245,6 +249,8 @@ export class MusicExport extends LitElement {
       const result = tape
         ? await encodeMix(tape.name, report => tape.render(job.signal, report), choices, job.signal, progress)
         : await exportAudio(this.project, choices, bars, { signal: job.signal, progress })
+      // The render can finish before a queued Lit update reports a song change.
+      if (this.project.scene !== scene) job.abort()
       job.signal.throwIfAborted()
       this.save(result.blob, result.name)
       this.notice =
@@ -253,8 +259,10 @@ export class MusicExport extends LitElement {
         '.' +
         (result.silent ? ' It is silent.' : result.clipped ? ' It clips.' : '')
     } catch (error) {
-      this.failed = !job.signal.aborted
-      this.notice = this.failed ? (error as Error).message : 'Cancelled. No file was saved.'
+      if (this.project.scene === scene) {
+        this.failed = !job.signal.aborted
+        this.notice = this.failed ? (error as Error).message : 'Cancelled. No file was saved.'
+      }
     }
     const waiting = this.stopper.value?.matches(':focus')
     this.job = undefined

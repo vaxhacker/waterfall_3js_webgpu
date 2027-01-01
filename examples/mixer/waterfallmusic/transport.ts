@@ -40,7 +40,7 @@ import { auxKey } from '@waterfallsim/studio/scene/tape-design'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { openRenderStops } from '@waterfallsim/sdk/audio/nodes'
 import { RenderPace, renderPauses, RenderSlip, waitForRender } from '@waterfallmusic/sdk/render-pauses'
-import { wave } from '@waterfallmusic/sdk/wave'
+import { waveAsync } from '@waterfallmusic/sdk/wave'
 import { AudioRoutingChange, MusicProject } from '@waterfallmusic/sdk/project'
 import {
   isReturnId,
@@ -2211,5 +2211,6 @@ export async function renderStrips(
 }
 
 export async function exportSong(project: MusicProject, seconds?: number) {
-  return wave(await renderSong(project, seconds), 0, { dither: 'auto' })
+  const buffer = await renderSong(project, seconds)
+  return waveAsync(buffer, 16, undefined, undefined, undefined, 'auto')
 }

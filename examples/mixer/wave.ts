@@ -112,6 +112,8 @@ export function wave(
   lead: number,
   { bits = 16, full = 1, dither = 'off' }: WaveOptions = {},
 ) {
+  if (!Number.isSafeInteger(lead) || lead < 0 || lead > buffer.length)
+    throw new RangeError('The WAV lead must be a whole number of frames inside the buffer.')
   const head = header(buffer.length - lead, buffer.sampleRate, bits)
   const channels = [0, 1].map(side => buffer.getChannelData(side).subarray(lead))
   const { blob, clipped, silent } = encode(channels, bits, full === 0 ? 1 : full, dither, 0)

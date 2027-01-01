@@ -55,6 +55,9 @@ test('wave writes 16 bit by default, 24 bit whole numbers and 32 bit float', asy
     [0, 8192, 16384, -8192, -16384, 32767, 32767, -32768])
   assert.equal((await bytes(wave(buffer, 3).blob)).length, 44 + 4, 'the lead is left out')
 
+  for (const lead of [-1, .5, 5, Infinity, NaN])
+    assert.throws(() => wave(buffer, lead), RangeError)
+  assert.equal(wave(buffer, buffer.length).blob.size, 44)
   const deep = await bytes(wave(buffer, 0, { bits: 24 }).blob)
   assert.deepEqual([20, 22, 32, 34].map(at => deep.readUInt16LE(at)), [1, 2, 6, 24])
   assert.deepEqual(Array.from({ length: 8 }, (_, i) => deep.readIntLE(44 + 3 * i, 3)),

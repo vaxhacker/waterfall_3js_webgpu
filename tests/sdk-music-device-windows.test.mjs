@@ -3646,3 +3646,38 @@ test('duplicate generators tap their own outputs and link to their own editors',
   await settle()
   check(second, first)
 })
+
+test('changing songs cancels a Four export while the worker is encoding', async t => {
+  const saved = []
+  const { window, music, project, sequence, settle, deep } = await desk(t, 1, () => ({
+    save: (_, name) => saved.push(name),
+  }))
+  const before = music.documents.save()
+  sequence.renameChannel(1, 'New take')
+  const origin = project.scene
+  await music.desktop.open('export')
+  await settle()
+  const [panel] = deep('music-export')
+  window.URL.createObjectURL = () => 'blob:test'
+  window.URL.revokeObjectURL = () => {}
+  const pending = Promise.withResolvers()
+  let terminated = 0
+  window.Worker = class {
+    postMessage() { pending.resolve() }
+    terminate() { terminated++ }
+  }
+  const audio = new window.Float32Array(100).fill(.25)
+  await panel.source({
+    name: 'Old song tape.wav',
+    render: async () => ({ length: audio.length, sampleRate: 48000, getChannelData: () => audio }),
+  })
+  panel.shadowRoot.querySelector('music-key.export').click()
+  await pending.promise
+  await music.documents.load(before)
+  await settle()
+  assert.notEqual(project.scene, origin)
+  assert.equal(terminated, 1)
+  assert.deepEqual(saved, [])
+  assert.ok(panel.shadowRoot.querySelector('input[type=number]'))
+  assert.equal(panel.shadowRoot.querySelector('p').textContent.trim(), '')
+})

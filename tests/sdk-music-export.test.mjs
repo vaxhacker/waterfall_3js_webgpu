@@ -16,7 +16,7 @@ const { outputFiles } = await build({
     contents: `
       export { addDevice, addStripDevice, stripDevices, studioApp } from '@waterfallmusic/sdk/track-devices'
       export { MusicProject } from '@waterfallmusic/sdk/project'
-      export { MusicTransport, renderSong, renderStrips } from '@waterfallmusic/sdk/transport'
+      export { MusicTransport, renderSong, renderStrips, exportSong } from '@waterfallmusic/sdk/transport'
       export * as four from '@waterfallmusic/sdk/four-routing'
       export { exportAudio } from '@waterfallmusic/sdk/export-window'
       export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
@@ -39,7 +39,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
   footer: { js: '//# sourceURL=music-export.js' },
 })
-const { four, addDevice, addStripDevice, stripDevices, studioApp, trackDevices, MusicProject, MusicTransport, renderSong, renderStrips, exportAudio, generators, generatorDefaults, devices, fresh } = await import(
+const { four, addDevice, addStripDevice, stripDevices, studioApp, trackDevices, MusicProject, MusicTransport, renderSong, renderStrips, exportSong, exportAudio, generators, generatorDefaults, devices, fresh } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -270,6 +270,15 @@ test('mixed files include each instrument once when a return plays through anoth
   pattern.lanes[0].values.fill(100)
   song.sequence.setPattern(1, pattern)
   assert.deepEqual(await mix([a, b]), separate)
+})
+
+test('the SDK mix and the export window agree on 16-bit dither', async t => {
+  const { song } = twoStems(t)
+  const sdk = await exportSong(song, song.sequence.seconds)
+  const desk = await exportAudio(song, { bits: 16, normalize: false, loop: false }, song.sequence.bars)
+  assert.equal(sdk.silent, desk.silent)
+  assert.equal(sdk.clipped, desk.clipped)
+  assert.deepEqual(await sdk.blob.arrayBuffer(), await desk.blob.arrayBuffer())
 })
 
 test('cancelling the mix stops before encoding', async t => {
