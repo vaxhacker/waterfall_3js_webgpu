@@ -214,3 +214,25 @@ test('a change of recorder or magnetic rate during a note goes through silence w
     }
   }
 })
+
+test('a linked record gain changes on the tape and at replay for the same moment of the music', () => {
+  const size = 128, change = 120
+  // Well below the knee, so that the tape itself hardly changes the level.
+  const settings = { ...frame, ShellBed: 0, ShellModNoise: 0, ShellMemory: 0 }
+  for (const [from, to] of [[13, 0], [0, 13], [6, -6]]) {
+    const deck = m.createTapeDeck(rate)
+    const l = new Float32Array(size), x = l.slice(), y = l.slice()
+    let steady = 0, loud = 0, low = Infinity
+    for (let block = 0; block < 180; block++) {
+      for (let i = 0; i < size; i++) l[i] = .01 * Math.sin(2 * Math.PI * 1000 * (block * size + i) / rate)
+      deck.process({ ...settings, Record: block < change ? from : to }, l, l, x, y)
+      const level = Math.max(...x.map(Math.abs))
+      if (block === change - 1) steady = level
+      if (block >= change) {
+        loud = Math.max(loud, level)
+        low = Math.min(low, level)
+      }
+    }
+    assert.ok(loud < steady * 1.12 && low > steady / 1.12, from + ' to ' + to + ' dB: ' + [low / steady, loud / steady])
+  }
+})
