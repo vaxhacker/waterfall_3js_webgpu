@@ -17,6 +17,7 @@ const { outputFiles } = await build({
       export { addDevice, addStripDevice, stripDevices, studioApp } from '@waterfallmusic/sdk/track-devices'
       export { MusicProject } from '@waterfallmusic/sdk/project'
       export { MusicTransport, renderSong, renderStrips, exportSong } from '@waterfallmusic/sdk/transport'
+      export { ownSounds, soundShelf } from '@waterfallsim/studio/scene/held-sound'
       export { createInsert } from '@waterfallsim/studio/scene/insert'
       export * as four from '@waterfallmusic/sdk/four-routing'
       export { exportAudio } from '@waterfallmusic/sdk/export-window'
@@ -40,7 +41,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
   footer: { js: '//# sourceURL=music-export.js' },
 })
-const { four, addDevice, addStripDevice, stripDevices, studioApp, trackDevices, MusicProject, MusicTransport, renderSong, renderStrips, exportSong, exportAudio, generators, generatorDefaults, devices, fresh, createInsert } = await import(
+const { ownSounds, soundShelf, four, addDevice, addStripDevice, stripDevices, studioApp, trackDevices, MusicProject, MusicTransport, renderSong, renderStrips, exportSong, exportAudio, generators, generatorDefaults, devices, fresh, createInsert } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -137,6 +138,54 @@ function desk(t) {
   t.after(() => { transport.close(); song.close() })
   return { song, transport, ctx }
 }
+
+function pendingFreeze(t) {
+  const { song } = desk(t)
+  const live = { sampleRate: 48000 }
+  ownSounds(live, () => song.scene)
+  const shelf = soundShelf(live, 'prismist')
+  const request = shelf.capture(() => {})
+  const rendered = []
+  globalThis.OfflineAudioContext = class extends Clock {
+    async startRendering() {
+      rendered.push(soundShelf(this, 'prismist').read())
+      return { length: 1, sampleRate: this.sampleRate, getChannelData: () => Float32Array.of(.5) }
+    }
+  }
+  return { song, request, shelf, rendered }
+}
+
+test('export keeps the recording requested at Freeze even after an immediate thaw', async t => {
+  const { song, request, shelf, rendered } = pendingFreeze(t)
+  const bounce = renderSong(song, .1)
+  await setImmediate()
+  assert.equal(rendered.length, 0)
+  const sound = request.finish({ parts: [Float32Array.of(.125)] })
+  assert.ok(sound)
+  shelf.drop()
+  await bounce
+  assert.deepEqual(rendered, [sound])
+  assert.equal(shelf.read(), undefined)
+})
+
+test('thaw, cancellation and a missing Freeze reply cannot deliver silence or block a retry', async t => {
+  const { song, request, shelf, rendered } = pendingFreeze(t)
+  const controller = new AbortController()
+  const cancelled = renderSong(song, .1, undefined, { signal: controller.signal })
+  controller.abort()
+  await assert.rejects(cancelled, { name: 'AbortError' })
+  const expired = renderSong(song, .1)
+  t.mock.timers.tick(2001)
+  await assert.rejects(expired, /Freeze/)
+  const stale = renderSong(song, .1)
+  shelf.drop()
+  await assert.rejects(stale, /Freeze/)
+  assert.equal(rendered.length, 0)
+  request.finish({ parts: [Float32Array.of(.5)] })
+  assert.equal(shelf.read(), undefined)
+  await renderSong(song, .1)
+  assert.deepEqual(rendered, [undefined])
+})
 
 function twoStems(t, level = .25) {
   const { song } = desk(t)

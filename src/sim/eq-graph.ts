@@ -368,15 +368,14 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
   }
   const start = source()
   const common = cascade(start, plan.engine ? [] : plan.common)
-  function split() {
-    if (!plan.mode) return [common.end]
+  function split(signal: AudioNode, encoded: boolean) {
     const split = ctx.createChannelSplitter(2)
-    // The moving bands have already split Mid from Side.
-    const ms = plan.mode === 1 && !moving
+    // The moving bands have already split Mid from Side. The dry tap has not.
+    const ms = plan.mode === 1 && !encoded
     const primary = gain(ms ? 0.5 : 1)
     const secondary = gain(ms ? 0.5 : 1)
     nodes.push(split, primary, secondary)
-    common.end.connect(split)
+    signal.connect(split)
     split.connect(primary, 0)
     if (ms) {
       // M = (L + R) / 2 and S = (L - R) / 2. Duplicate mono before
@@ -389,7 +388,8 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
     } else split.connect(secondary, 1)
     return [primary, secondary]
   }
-  const paths = split().map((source, i) => {
+  const lanes = plan.mode ? split(common.end, !!moving) : undefined
+  const paths = (lanes ?? [common.end]).map((source, i) => {
     const filters = plan.lanes[i]!.filters
     const channels = plan.mode ? 1 : 2
     const bank = plan.engine
@@ -397,16 +397,27 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
       : cascade(source, filters, channels)
     const fader = gain(plan.lanes[i]!.level)
     nodes.push(fader)
-    bank.end.connect(fader)
-    return { bank, fader }
+    // A stopped processor must fade out before Width and lane solo. Reuse
+    // the split gain when nothing follows it. Stereo has a unity fader.
+    let gate = fader
+    if (moving && lanes) {
+      gate = lanes[i]!
+      if (bank.end !== source) {
+        gate = track(gain(1))
+        bank.end.connect(gate)
+      }
+      gate.connect(fader)
+    } else bank.end.connect(fader)
+    return { bank, fader, gate }
   })
   // Keep the delayed dry signal inside its owning path so an engine
   // transition never mixes the new response with the previous dry tap.
   const frames = eqDelay(plan, ctx.sampleRate)
   const wet = frames ? gain(plan.wet) : level
   const dry = frames ? gain(plan.dry) : undefined
+  const aligned = frames ? entry.connect(track(holding(frames))) : entry
   if (dry) {
-    entry.connect(track(holding(frames))).connect(dry).connect(level)
+    aligned.connect(dry).connect(level)
     wet.connect(level)
     nodes.push(dry, wet)
   }
@@ -427,27 +438,20 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
     merge.connect(wet)
   } else paths[0]!.fader.connect(wet)
   const unwatch = moving?.onFailure(() => {
-    // A stopped processor emits silence forever. Keep the existing clock
-    // and outer path fades, even if this path is still warming up.
+    // Replace just the filtered signal. Mix, Trim and the lane levels can
+    // already have edits booked for sound still in the delay. Keep those
+    // glides and the outer fades intact, even on a path still warming up.
+    const bypass = track(gain(0))
+    aligned.connect(bypass)
+    if (lanes) split(bypass, false).forEach((node, i) => node.connect(paths[i]!.fader))
+    else bypass.connect(wet)
+    // A caught fault may still emit sound, as can the other ear.
     const now = ctx.currentTime
-    if (dry) {
-      hold(dry.gain, now)
-      hold(wet.gain, now)
-      // Preserve Trim on the wet share, including when fully wet.
-      dry.gain.setTargetAtTime(plan.dry + plan.wet, now, .002)
-      wet.gain.setTargetAtTime(0, now, .002)
-    } else {
-      // At zero latency the direct wire already carries the dry share.
-      // Replace only the wet share, without duplicating the surviving ear.
-      // A caught fault still supplies sound, so fade that out as well.
-      for (const { fader } of paths) {
-        hold(fader.gain, now)
-        fader.gain.setTargetAtTime(0, now, .002)
-      }
-      const bypass = track(gain(0))
-      entry.connect(bypass).connect(wet)
-      bypass.gain.setTargetAtTime(1, now, .002)
+    for (const { gate } of paths) {
+      hold(gate.gain, now)
+      gate.gain.setTargetAtTime(0, now, .002)
     }
+    bypass.gain.setTargetAtTime(1, now, .002)
   })
 
   // All that one lane goes through. A shelf of Web Audio has one width, whatever its Q says.

@@ -177,7 +177,8 @@ export function opalKernel(
     try {
       const memory = new WebAssembly.Memory({ initial: pages, maximum: pages })
       const { advance } = new WebAssembly.Instance(module, { env: { memory } }).exports
-      if (typeof advance === 'function') return { memory, advance }
+      if (typeof advance === 'function')
+        return { memory, advance, saved: new Float64Array(half + 1), failed: false }
     } catch {
       // A restricted worklet can still use the scalar phase loop below.
     }
@@ -489,11 +490,18 @@ export function opalKernel(
   }
   function synthesize(v: (typeof voices)[number], ratio: number) {
     v.overlap.copyWithin(0, hop).fill(0, size - hop)
-    if (bank) {
-      // Two bins per step. The module reduces by split 2π to match the
-      // signed remainder below, including after many downward shifts.
-      bank.advance(v.phase.byteOffset, half * Float64Array.BYTES_PER_ELEMENT, ratio - 1)
-    } else {
+    if (bank && !bank.failed) {
+      // The two-lane advance changes phases in place. Keep one scratch
+      // plane for all voices so a partial write is never advanced twice.
+      bank.saved.set(v.phase)
+      try {
+        bank.advance(v.phase.byteOffset, half * Float64Array.BYTES_PER_ELEMENT, ratio - 1)
+      } catch {
+        v.phase.set(bank.saved)
+        bank.failed = true
+      }
+    }
+    if (!bank || bank.failed) {
       for (let k = 1; k < half; k++) {
         const d = frequency[k]! * (ratio - 1)
         v.phase[k] = (v.phase[k]! + (d * tau) / 4) % tau

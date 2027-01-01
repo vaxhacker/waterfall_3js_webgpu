@@ -357,3 +357,188 @@ test('BLKH0LE keeps a quick Freeze through shutdown and replaces the early copy 
     again.close()
   }
 })
+
+// Keep the transfer and its message order, but choose when the host sees it.
+function delayPrism(ctx) {
+  const port = ctx.nextPort, send = port.postMessage, queued = []
+  port.postMessage = (data, transfer = []) => queued.push(structuredClone(data, { transfer }))
+  return () => {
+    assert.ok(queued.length > 0)
+    send(queued.shift())
+  }
+}
+
+function copyFreeze(song, signal) {
+  const copy = {}
+  m.shelf.copyHeldSounds(song, copy)
+  return { copy, ready: m.shelf.finishHeldCopy(song, copy, signal) }
+}
+
+const prismSound = song => m.shelf.heldSounds(song)?.get('prismist')
+const largePrism = device('prismist', [{ size: 3 }, { freeze: 1 }, { freeze: 0 }])
+
+test('Prismist hands an early Freeze to both orders of replacement and to exports during the move', async () => {
+  for (const first of ['open', 'close', 'two replacements']) {
+    const song = {}, ctx = openOutput(song, 48000)
+    const old = await devices.prismist(ctx, false, 'Wf33')
+    old.play(1.6, 440)
+    const deliver = delayPrism(ctx)
+    old.hold(true)
+    if (first !== 'close') old.play(512 / 48000)
+    const early = copyFreeze(song)
+    assert.ok(early.ready)
+    let next
+    if (first !== 'close') next = await largePrism(openOutput(song, 48000), true, 'Wf33')
+    old.close()
+    if (first === 'two replacements') {
+      next.close()
+      next = undefined
+    }
+    const retiring = copyFreeze(song)
+    assert.ok(retiring.ready)
+    const opening = next ?? largePrism(openOutput(song, 48000), true, 'Wf33')
+    assert.equal(prismSound(song), undefined)
+    deliver()
+    await Promise.all([early.ready, retiring.ready])
+    const restored = await opening
+    restored.play(.5)
+    assert.ok(rms(restored.play(.6)) > .01, first)
+    restored.close()
+    const original = prismSound(song)
+    assert.equal(original.size, 1024)
+    for (const { copy } of [early, retiring]) {
+      assert.equal(prismSound(copy), original)
+      const file = await devices.prismist(openOutput(copy, 48000, { offline: true }), true, 'Wf33')
+      file.play(.5)
+      assert.ok(rms(file.play(.6)) > .01)
+      file.close()
+    }
+  }
+})
+
+test('Prismist refits the same recording during and after capture without recapturing silence', async () => {
+  for (const rate of [48000, 96000]) for (const immediate of [false, true]) {
+    const song = {}, ctx = openOutput(song, rate)
+    const { device } = m.prismist
+    const unit = device.create(ctx, ctx.createGain(), 'Wf33')
+    const change = (freeze, size) => unit.update({ ...defaults(device), freeze, size }, 110, tempo)
+    change(0, 2)
+    await unit.ready
+    ctx.play(1.6, 440)
+    change(1, 2)
+    ctx.play(immediate ? 512 / rate : .2)
+    assert.equal(!!prismSound(song), !immediate)
+    change(1, 3)
+    const original = prismSound(song)
+    assert.equal(original.size, 1024)
+    ctx.play(.5)
+    assert.ok(rms(ctx.play(.6)) > .01)
+    assert.equal(prismSound(song), original)
+    unit.close()
+  }
+})
+
+test('Undo keeps its recording through both live and retiring Prismist replies', async () => {
+  for (const retire of [false, true]) {
+    const song = {}, ctx = openOutput(song, 48000)
+    const unit = await devices.prismist(ctx, false, 'Wf33')
+    unit.play(1.6, 440)
+    unit.hold(true)
+    unit.play(.2)
+    const original = m.shelf.heldSounds(song)
+    assert.ok(original)
+    const before = pitch(unit.play(1), 48000)
+    unit.hold(false)
+    unit.play(1.6, 660)
+    const deliver = delayPrism(ctx)
+    unit.hold(true)
+    unit.play(retire ? 512 / 48000 : .2)
+    if (retire) unit.close()
+    const pending = copyFreeze(song)
+    m.shelf.restoreHeldSounds(song, original)
+    deliver()
+    await assert.rejects(pending.ready, /Freeze changed/)
+    if (!retire) {
+      unit.hold(true)
+      unit.play(.5)
+      assert.ok(Math.abs(pitch(unit.play(1), 48000) - before) < 5)
+      unit.close()
+    }
+    assert.equal(m.shelf.heldSounds(song), original)
+    assert.equal(prismSound(pending.copy), undefined)
+  }
+})
+
+test('a slow Prismist port cannot replace a newer window or a second Freeze', async () => {
+  const song = {}, ctx = openOutput(song, 48000)
+  const old = await devices.prismist(ctx, false, 'Wf33')
+  old.play(1.6, 440)
+  const deliver = delayPrism(ctx)
+  old.hold(true)
+  old.play(.2)
+  old.hold(false)
+  old.play(1.6, 660)
+  old.hold(true)
+  deliver()
+  assert.equal(prismSound(song), undefined)
+  const next = await largePrism(openOutput(song, 48000), true, 'Wf33')
+  old.close()
+  next.play(1.6, 470)
+  const latest = prismSound(song)
+  assert.equal(latest.size, 2048)
+  deliver()
+  assert.equal(prismSound(song), latest)
+  next.close()
+})
+
+test('Freeze copies are atomic, cancellable and isolated from unrelated recordings', async () => {
+  const song = {}, ctx = openOutput(song, 48000)
+  const shelf = id => m.shelf.soundShelf(ctx, id)
+  const pcm = value => ({ parts: [Float32Array.of(value)] })
+  const record = id => shelf(id).capture(() => assert.fail('only one output'))
+  const a = record('prismist'), b = record('copy-1')
+  shelf('other').keep(pcm(3))
+  const abort = new AbortController()
+  const canceled = copyFreeze(song, abort.signal), saved = copyFreeze(song)
+  abort.abort()
+  await assert.rejects(canceled.ready, { name: 'AbortError' })
+  shelf('other').keep(pcm(4))
+  b.finish(pcm(2))
+  assert.equal(m.shelf.heldSounds(saved.copy).size, 1)
+  a.finish(pcm(1))
+  await saved.ready
+  const read = (copy, name) => m.shelf.heldSounds(copy).get(name).parts[0][0]
+  assert.deepEqual(['prismist', 'copy-1', 'other'].map(id => read(saved.copy, id)), [1, 2, 3])
+  assert.equal(m.shelf.heldSounds(canceled.copy).size, 1)
+  for (const reset of [
+    () => shelf('again').drop(),
+    () => m.shelf.restoreHeldSounds(song),
+    () => m.shelf.retireHeldSounds(song, ['again']),
+  ]) {
+    const late = record('again'), waiting = copyFreeze(song)
+    reset()
+    late.finish(pcm(5))
+    await assert.rejects(waiting.ready, /Freeze changed/)
+    assert.equal(shelf('again').read(), undefined)
+  }
+})
+
+test('Prismist settles a failed install, a close before launch and a dead retiring port', { timeout: 3000 }, async () => {
+  for (const failure of ['install', 'close', 'port']) {
+    const song = {}, ctx = openOutput(song, 48000)
+    if (failure === 'install') ctx.audioWorklet.addModule = async () => { throw Error('install failure') }
+    const { device } = m.prismist
+    const unit = device.create(ctx, ctx.createGain(), 'Wf33')
+    unit.update({ ...defaults(device), freeze: 1 }, 110, tempo)
+    const rejected = assert.rejects(copyFreeze(song).ready, /Freeze changed/)
+    if (failure === 'install') await assert.rejects(unit.ready, /install failure/)
+    if (failure === 'port') {
+      await unit.ready
+      ctx.nextPort.postMessage = () => {}
+    }
+    unit.close()
+    if (failure === 'close') await unit.ready
+    await rejected
+    assert.equal(copyFreeze(song).ready, undefined)
+  }
+})

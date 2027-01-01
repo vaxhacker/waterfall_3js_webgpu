@@ -63,8 +63,42 @@ test('missing Wasm and rejected compilation leave the JavaScript transform avail
   }
 })
 
+test('one optional compile deadline lets cold attacks proceed and late plans accelerate', async () => {
+  const backend = Object.create(WebAssembly)
+  let release, timeout, count = 0
+  const host = load({ WebAssembly: backend, setTimeout(fn, ms) {
+    assert.equal(ms, 50)
+    timeout = fn
+  } })
+  // Tape and Warp start their own compiles during bundle initialization.
+  // Stall only the optional transform requested by this test.
+  backend.compile = () => {
+    count++
+    return new Promise(resolve => { release = resolve })
+  }
+  const first = host.hostFourier(512)
+  const a = host.prepareFourier(), b = host.prepareFourier()
+  assert.equal(count, 1)
+  timeout()
+  assert.deepEqual(await Promise.all([a, b]), [undefined, undefined])
+  assert.equal(host.hostFourier(512), first)
+  release(compiled)
+  await new Promise(setImmediate)
+  assert.equal(await host.prepareFourier(), compiled)
+  const next = host.hostFourier(512)
+  assert.notEqual(first, next)
+  assert.equal(host.hostFourier(512), next)
+  const x = Float64Array.from({ length: 512 }, (_, i) => Math.sin(i)), y = x.map(Math.cos)
+  const u = x.slice(), v = y.slice()
+  first(x, y)
+  next(u, v)
+  assert.deepEqual(u, x)
+  assert.deepEqual(v, y)
+  assert.equal(count, 1)
+})
+
 test('the accelerated FFT preserves every bit across sizes, repeated calls and inverse swaps', () => {
-  const fast = audio.workletFourier(() => assert.fail('unexpected JS fallback'))(compiled)
+  const fast = audio.workletFourier(() => () => assert.fail('unexpected JS fallback'))(compiled)
   for (let n = 4; n <= 8192; n *= 2) {
     const reference = audio.fourier(n), transform = fast(n)
     const x = Float64Array.from({ length: n }, (_, i) => Math.sin(i * .087))
@@ -106,11 +140,11 @@ function processor(source, options, mode) {
       calls.instances++
       if (mode === 'refused') throw new WebAssembly.LinkError('disabled')
       const { exports } = new WebAssembly.Instance(module, imports)
-      this.exports = {
-        fft(...args) { calls.fft++; return exports.fft(...args) },
-        advance(...args) { calls.advance++; return exports.advance(...args) },
-        mac(...args) { calls.mac++; return exports.mac(...args) },
-      }
+      this.exports = Object.fromEntries(['fft', 'advance', 'mac'].map(key => [key, (...args) => {
+        const result = exports[key](...args)
+        if (++calls[key] === 3 && mode === 'trap') throw new WebAssembly.RuntimeError(key)
+        return result
+      }]))
     }
   }
   let Processor
@@ -127,6 +161,7 @@ function processor(source, options, mode) {
 function compare(source, options, frames, changes, close = 'close') {
   const modes = ['js', 'fast', 'refused']
   if (options.slices) modes.push('limited')
+  modes.push('trap')
   const players = modes.map(mode => processor(source, options, mode))
   const send = data => {
     for (const { node } of players) node.port.onmessage({ data: structuredClone(data) })
@@ -159,6 +194,14 @@ function compare(source, options, frames, changes, close = 'close') {
     assert.equal(players[3].calls.fft, players[1].calls.fft)
     assert.equal(players[3].calls.mac, 0)
   }
+  // Trap after the export changed scratch, room sum or voice phase. A
+  // healthy call must never visit the same failed kernel again. Multi-size
+  // FFT devices can own several independent plans.
+  const failed = players.at(-1).calls
+  for (const key of ['mac', 'advance']) {
+    if (players[1].calls[key] >= 3) assert.equal(failed[key], 3)
+  }
+  if (options.slices) assert.equal(failed.fft, 3)
   send(close)
   for (const { node } of players) assert.equal(node.process([[]], [[]]), false)
   return players[1].calls

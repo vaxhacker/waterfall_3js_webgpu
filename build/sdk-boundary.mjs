@@ -13,7 +13,7 @@ const entries = {
   webmcp: ['packages/sdk/webmcp.ts'],
   'script/runtime': ['src/sim/waterfall-script.ts', '@babel/parser', '@babel/types'],
   'audio/module': ['src/sim/audio-module.ts'],
-  'audio/eq/mastering-path': ['src/sim/mastering-path.ts', ...sdk('audio/mastering'), ...sdk('audio/mastering-worklet'), ...sdk('audio/module')],
+  'audio/eq/mastering-path': ['src/sim/mastering-path.ts', ...sdk('audio/eq/moving-path'), ...sdk('audio/mastering'), ...sdk('audio/mastering-worklet'), ...sdk('audio/module')],
   'audio/eq/moving-path': ['src/sim/moving-path.ts', ...sdk('audio/dynamic-eq'), ...sdk('audio/eq/bands'), ...sdk('audio/mastering'), ...sdk('audio/module'), ...sdk('audio/section-fit'), ...sdk('audio/spectral-eq'), ...sdk('audio/fourier')],
   'audio/dynamic-eq': ['src/audio/dynamic-eq.ts'],
   'audio/mastering-worklet': ['src/audio/mastering-worklet.ts'],

@@ -1,5 +1,5 @@
 import { strikeCapacity } from '@waterfallmusic/sdk/constellation/voices'
-import { fourier } from '@waterfallsim/sdk/audio/fourier'
+import { hostFourier } from '@waterfallsim/sdk/audio/fourier'
 import { padCard, preparedSample, sampleDial, sampleNames } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
@@ -300,10 +300,10 @@ function slice(plan: ReturnType<typeof playback>, length: number) {
 // Warp the smooth spectral envelope while preserving bin phases. The
 // square-root Hann analysis and synthesis windows sum to unity in pairs.
 const size = 512
-const fft = fourier(size)
 const taper = Float64Array.from({ length: size }, (_, i) => Math.sin((Math.PI * i) / size))
 export function shiftFormants(input: Float32Array, semitones: number) {
   if (!semitones) return input
+  const fft = hostFourier(size)
   const scale = ratio(-semitones)
   const out = new Float32Array(input.length)
   const re = new Float64Array(size),
@@ -339,9 +339,12 @@ export function shiftFormants(input: Float32Array, semitones: number) {
   return out
 }
 
-export function renderLayer(p: Patch, i: number, root: number, length: number) {
+function prepareLayer(p: Patch, i: number, root: number, length: number) {
   const source = slice(playback(p, i, root), length)
-  const data = shiftFormants(source, p['formant' + i]!)
+  return shiftFormants(source, p['formant' + i]!)
+}
+
+function filterLayer(p: Patch, i: number, data: Float32Array) {
   const mode = p['filter' + i]!
   const g = Math.tan((Math.PI * cutoffHz(p['cutoff' + i]!)) / rate),
     k = 1 / p['q' + i]!
@@ -360,6 +363,10 @@ export function renderLayer(p: Patch, i: number, root: number, length: number) {
   return data
 }
 
+export function renderLayer(p: Patch, i: number, root: number, length: number) {
+  return filterLayer(p, i, prepareLayer(p, i, root, length))
+}
+
 /** Gate is the note-off time. Release always starts at the instantaneous
  * current level, even when a short gate interrupts the attack or decay. */
 export function gainAt(p: Patch, ms: number) {
@@ -370,20 +377,29 @@ export function gainAt(p: Patch, ms: number) {
   return value * (1 - clamp((ms - p.gate!) / p.release!, 0, 1)) ** 2
 }
 
-type LayerCache = { signature: string; data: Float32Array }
-const soundFields = [
-  'sample',
-  'start',
-  'speed',
-  'pitch',
-  'formant',
-  'reverse',
-  'stretch',
-  'filter',
-  'cutoff',
-  'q',
-]
-export function renderStack(p: Patch, root = 110, cache: LayerCache[] = []) {
+// One unfiltered pass per layer, at most 48,001 samples each. Filter edits
+// always start from that pass so they never stack up or rerun the FFT.
+type LayerCache = {
+  signature: string
+  data: Float32Array
+  prepared?: { key: string; source: Float32Array }
+}
+const sourceFields = ['sample', 'start', 'speed', 'pitch', 'formant', 'reverse', 'stretch']
+function cachedLayer(p: Patch, i: number, root: number, length: number, cache: LayerCache[]) {
+  const sourceKey = [root, length, ...sourceFields.map(key => p[key + i]!)].join('/')
+  const signature = [sourceKey, p['filter' + i], p['cutoff' + i], p['q' + i]].join('/')
+  const saved = cache[i]
+  if (saved?.signature === signature) return saved.data
+  const prepared =
+    saved?.prepared?.key === sourceKey
+      ? saved.prepared
+      : { key: sourceKey, source: prepareLayer(p, i, root, length) }
+  const data = filterLayer(p, i, prepared.source.slice())
+  cache[i] = { signature, data, prepared }
+  return data
+}
+
+export function renderStack(p: Patch, root = 110, cache?: LayerCache[]) {
   const count = frames(p.gate! + p.release!) + 1
   const left = new Float32Array(count),
     right = new Float32Array(count)
@@ -391,10 +407,8 @@ export function renderStack(p: Patch, root = 110, cache: LayerCache[] = []) {
     if (!audible(p, i)) continue
     const offset = frames(p['delay' + i]!)
     if (offset >= count) continue
-    const signature = [root, count - offset, ...soundFields.map(key => p[key + i]!)].join('/')
-    if (cache[i]?.signature !== signature)
-      cache[i] = { signature, data: renderLayer(p, i, root, count - offset) }
-    const data = cache[i]!.data
+    const length = count - offset
+    const data = cache ? cachedLayer(p, i, root, length, cache) : renderLayer(p, i, root, length)
     const angle = ((p['pan' + i]! + 100) * Math.PI) / 400
     const level = (0.51 * p['balance' + i]!) / 100
     const l = (p['pan' + i] === 100 ? 0 : Math.cos(angle)) * level * (p['left' + i] ? -1 : 1)

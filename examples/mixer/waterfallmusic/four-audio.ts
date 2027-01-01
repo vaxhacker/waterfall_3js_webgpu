@@ -2,8 +2,21 @@ import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { chooseSpeaker, speakerReady } from '@waterfallsim/studio/scene/audio-output'
 import { musicOutput } from '@waterfallmusic/sdk/output'
 import type { TapeMonitor } from '@waterfallmusic/sdk/four-output'
-import { FourEngine } from '@waterfallmusic/sdk/four-engine'
+import { FourEngine, fourPeakModule } from '@waterfallmusic/sdk/four-engine'
 import { BLOCK, RATE, type FourCommand, type FourMessage } from '@waterfallmusic/sdk/four-model'
+
+function tapeNode(ctx: AudioContext) {
+  const options = { numberOfInputs: 0, outputChannelCount: [2] }
+  const peakModule = fourPeakModule()
+  if (peakModule) {
+    try {
+      return new AudioWorkletNode(ctx, 'waterfall-four', { ...options, processorOptions: { peakModule } })
+    } catch {
+      // Some hosts can compile a module but cannot clone it into a worklet.
+    }
+  }
+  return new AudioWorkletNode(ctx, 'waterfall-four', options)
+}
 
 /** Tape playback and WAV export use the same sample rate. */
 export class FourAudio {
@@ -23,11 +36,12 @@ export class FourAudio {
   }
   async open(receive: (m: FourMessage) => void, fault: () => void) {
     const ctx = this.ctx
+    fourPeakModule()
     await Promise.all([ctx.resume(), speakerReady(ctx)])
     const source = document.getElementById('four-processor')?.textContent
     if (source && ctx.audioWorklet) {
       await audioModule(() => source)(ctx)
-      const node = new AudioWorkletNode(ctx, 'waterfall-four', { numberOfInputs: 0, outputChannelCount: [2] })
+      const node = tapeNode(ctx)
       node.port.onmessage = ({ data }: MessageEvent<FourMessage>) => receive(data)
       node.onprocessorerror = fault
       this.sendCommand = m => node.port.postMessage(m)
@@ -39,7 +53,7 @@ export class FourAudio {
     } else {
       // Embedded SDK hosts without the inline worklet can still use the
       // exact same engine. Copy command state at the same boundary.
-      const engine = new FourEngine(receive)
+      const engine = new FourEngine(receive, fourPeakModule())
       const node = ctx.createScriptProcessor(2048, 0, 2)
       this.sendCommand = m => engine.command(structuredClone(m))
       node.onaudioprocess = ({ outputBuffer }) => {
