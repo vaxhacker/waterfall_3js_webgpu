@@ -564,8 +564,15 @@ test('Apps favorites keep catalog order, ignore invalid ids, and narrow every ke
 
 test('favorites and pinned settings from another tab are kept', (t) => {
   const stored = new Map()
-  globalThis.localStorage = { getItem: (key) => stored.get(key) ?? null, setItem: (key, text) => stored.set(key, text) }
-  t.after(() => delete globalThis.localStorage)
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: { getItem: (key) => stored.get(key) ?? null, setItem: (key, text) => stored.set(key, text) },
+  })
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
+    else delete globalThis.localStorage
+  })
   const list = (key) => JSON.parse(stored.get(key))
   for (const [key, decode, [ours, theirs]] of [
     ['waterfallsim.app-stars.v1', savedApps, ['agate', 'skip']],
@@ -578,8 +585,14 @@ test('favorites and pinned settings from another tab are kept', (t) => {
     toggleStar(key, saved, ours, decode)
     assert.deepEqual(list(key), [theirs])
   }
-  const panel = { addController() {}, addEventListener(_, toggle) { this.pin = (detail) => toggle({ detail, stopPropagation() {} }) } }
-  new PinController(panel).hostConnected()
+  const panel = Object.assign(new EventTarget(), {
+    addController() {},
+    hasAttribute: () => false,
+    pin(detail) { this.dispatchEvent(new CustomEvent('pin-setting', { detail })) },
+  })
+  const pins = new PinController(panel)
+  pins.hostConnected()
+  t.after(() => pins.hostDisconnected())
   stored.set('cascade.pins.v1', '["flow"]')
   panel.pin('gravity')
   assert.deepEqual(list('cascade.pins.v1'), ['flow', 'gravity'])
