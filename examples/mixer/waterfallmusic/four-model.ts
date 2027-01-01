@@ -213,8 +213,12 @@ export function liveTapeEdit(
   source: Float32Array,
   target: Float32Array,
   layer: boolean,
+  consume = false,
 ): TapeEdit {
-  const samples = source.slice(0, target.length - start)
+  // Once the worklet hands off the capture we can blend in that storage.
+  // A borrowed clip or a view into the destination must stay intact.
+  const range = source.subarray(0, target.length - start)
+  const samples = consume && source.buffer !== target.buffer ? range : range.slice()
   spliceEdges(samples, start, target.length, layer ? undefined : target)
   if (layer) {
     for (let i = 0; i < samples.length; i++) samples[i] = samples[i]! + target[start + i]!

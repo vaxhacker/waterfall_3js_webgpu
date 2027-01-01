@@ -3629,6 +3629,66 @@ test('Four Stop writes a partial take at the parked head on only the armed input
   assert.ok(lane.subarray(16800).every(x => x === .25))
 })
 
+test('Four appends at the end without wrapping, leaving an unmarked overdub parked', async t => {
+  const host = await fourDesk(t)
+  const { deck, el, project, window, fill, settle } = host
+  const bus = project.addAudioTrack()
+  const { choose } = await tapeInputs(host)
+  fill()
+  await choose(bus, 1)
+  el('arm0').click()
+  deck.transport = Object.assign(new window.EventTarget(), { starting: false, playing: true })
+  for (const position of [47999 / 48000, 1.25]) {
+    deck.tape.head = position
+    const taps = captureSession(deck, 0, .5)
+    await settle()
+    el('edits').shadowRoot.getElementById('overdub').click()
+    await settle()
+    assert.deepEqual(taps, [], 'an overdub must never wrap to the beginning')
+    assert.match(el('captureState').textContent, /end of tape/i)
+    el('capture').click()
+    await settle()
+    el('stop').click()
+    await settle()
+    const lane = deck.tape.data[0]
+    assert.equal(lane.length, 52800)
+    assert.ok(lane.subarray(0, 48000).every(sample => sample === .25))
+    assert.equal(lane[50400], .5)
+    el('edits').shadowRoot.getElementById('undo').click()
+    await settle()
+    assert.equal(deck.tape.data[0].length, 48000)
+    assert.ok(deck.tape.data[0].every(sample => sample === .25))
+  }
+})
+
+test('Four Undo restores both pan banks when a stereo take replaces or extends the tape', async t => {
+  const host = await fourDesk(t)
+  const { deck, el, window, fill, settle } = host
+  const { choose } = await tapeInputs(host)
+  fill()
+  await choose('Master', 1)
+  el('arm0').click()
+  deck.transport = Object.assign(new window.EventTarget(), { starting: false, playing: true })
+  const banks = Array.from(deck.tape.banks)
+  const pan = () => banks.map(bank => [bank[0].pan, bank[1].pan])
+  const initial = [[-.45, .6], [.15, -.2]]
+  banks.forEach((bank, i) => { [bank[0].pan, bank[1].pan] = initial[i] })
+  for (const at of [.1, .95]) {
+    deck.tape.head = at
+    captureSession(deck, 0, .5)
+    el('capture').click()
+    await settle()
+    el('stop').click()
+    await settle()
+    assert.deepEqual(pan(), [[-1, 1], [-1, 1]])
+    el('edits').shadowRoot.getElementById('undo').click()
+    await settle()
+    assert.deepEqual(pan(), initial)
+    assert.ok(deck.tape.data.every(lane => lane.length === 48000 && lane.every(x => x === .25)))
+  }
+})
+
+
 test('Four keeps the stopped take if routes change during conversion', async t => {
   const host = await fourDesk(t)
   const { deck, project, el, window, settle, fill } = host

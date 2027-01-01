@@ -840,6 +840,50 @@ try {
   })
 
 
+  if (process.env.FOUR_STRESS === '1') {
+    await check('Four fills a two-minute cassette while the monitor switches', async () => {
+      const desk = await open({ viewport: { width: 1440, height: 1050 } })
+      try {
+        await prepareFour(desk)
+        await desk.evaluate(() => {
+          const p = window.waterfallMusic.project
+          for (const bus of [...kit.fourRoutes(p).keys()].slice(0, 2)) kit.routeFour(p, bus, 0)
+          if (!kit.routeFour(p, 'Master', 1)) throw Error('Could not patch the stereo pair')
+        })
+        const deck = desk.locator('music-four')
+        const state = deck.locator('#captureState')
+        for (const key of ['arm0', 'arm2', 'arm3', 'capture']) await deck.locator('#' + key).click()
+        await desk.evaluate(() => window.waterfallMusic.transport.play())
+        await state.filter({ hasText: /Recording · [1-9]/ }).waitFor()
+        for (let i = 0; i < 24; i++) {
+          assert.match(await state.innerText(), /Recording/)
+          await deck.locator('[data-listen=' + ['tape', 'song', 'both'][i % 3] + ']').click()
+          await desk.waitForTimeout(4000)
+        }
+        await state.filter({ hasText: /Recorded|failed|No signal|Cancelled/ }).waitFor({ timeout: 65000 })
+        assert.match(await state.innerText(), /Recorded .*120[.]00 s/)
+        await desk.evaluate(() => window.waterfallMusic.transport.stop())
+        const tracks = await deck.evaluate(host => host.tape.data.map(samples => {
+          const peaks = []
+          for (let pos = 0; pos < samples.length; pos += 480000) {
+            let peak = 0
+            for (const sample of samples.subarray(pos, pos + 480000)) peak = Math.max(peak, Math.abs(sample))
+            peaks.push(peak)
+          }
+          return { frames: samples.length, peaks }
+        }))
+        assert.equal(tracks.length, 4)
+        for (const { frames, peaks } of tracks) {
+          assert.equal(frames, 5760000)
+          assert.equal(peaks.length, 12)
+          assert.ok(peaks.every(x => Number.isFinite(x) && x > 1e-6), JSON.stringify(peaks))
+        }
+      } finally {
+        await desk.context().close()
+      }
+    })
+  }
+
   await check('Four survives fader reversals, competing patches and an unplug in the middle of a take', async () => {
     const desk = await open({ viewport: { width: 1440, height: 1050 } })
     try {
