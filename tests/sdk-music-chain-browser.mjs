@@ -549,11 +549,21 @@ async function oneWaveCursor() {
         await new Promise(done => requestAnimationFrame(done))
         const pane = face.shadowRoot.querySelector('[data-playing]')
         if (!pane) continue
-        const wave = pane.querySelector('.ow-head').style
-        const warp = pane.querySelector('.wt-head').style
-        for (const [style, key] of [[wave, '--ow-head'], [warp, '--wt-source'], [warp, '--wt-output']])
-          if (!Number.isFinite(parseFloat(style.getPropertyValue(key)))) throw Error(key)
-        values.add(wave.getPropertyValue('--ow-head'))
+        const wave = pane.querySelector('.ow-head')
+        const warp = pane.querySelector('.wt-head')
+        const verify = (marker, style, key) => {
+          const percentage = parseFloat(style.getPropertyValue(key))
+          if (!Number.isFinite(percentage)) throw Error(key)
+          const { width } = marker.getBoundingClientRect()
+          const offset = new DOMMatrixReadOnly(getComputedStyle(marker).transform).m41
+          if (!width || Math.abs(offset - width * percentage / 100) > 1)
+            throw Error(key + ' lost its place on the waveform')
+          if (getComputedStyle(marker, '::before').width !== '2px') throw Error(key + ' lost its line')
+        }
+        verify(wave, wave.style, '--ow-head')
+        verify(warp.firstElementChild, warp.style, '--wt-source')
+        verify(warp.lastElementChild, warp.style, '--wt-output')
+        values.add(wave.style.getPropertyValue('--ow-head'))
       }
       return values.size
     })
