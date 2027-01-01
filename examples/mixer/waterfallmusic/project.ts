@@ -517,15 +517,32 @@ export class MusicProject extends EventTarget {
       rackOrder(this.settings, bus).length
     )
   }
+  /** An empty input list alone does not make a hand-mixed strip available. */
+  private defaultMix(bus: Bus) {
+    if (
+      this.names[audioSlots.indexOf(bus)] ||
+      this.paths[bus] ||
+      this.hasInserts(bus) ||
+      this.returns.some(id => this.sendLevel(bus, id) > -60)
+    )
+      return false
+    const initial = this.clean(bus)
+    if (this.sequence.hasAutomation)
+      for (const n of this.layout.midi) {
+        const pattern = this.sequence.pattern(n)
+        if (pattern.on && pattern.lanes.some(lane => !lane.muted && Object.hasOwn(initial, lane.key)))
+          return false
+      }
+    return holds(this.settings, initial)
+  }
+  canMatchOutput(bus: Bus) {
+    return !this.independentOutput(bus) && !this.inUse(bus) && this.defaultMix(bus)
+  }
   addMidiTrack() {
     const n = channelNumbers.find(id => !this.layout.midi.includes(id))
     if (n === undefined) throw RangeError('All MIDI channels are in use')
     const matching = audioSlots[n - 1]!
-    const ready =
-      this.layout.audio.includes(matching) &&
-      !this.independentOutput(matching) &&
-      !this.hasInserts(matching) &&
-      !this.inUse(matching)
+    const ready = this.layout.audio.includes(matching) && this.canMatchOutput(matching)
     this.destinations[n - 1] = ready ? matching : 'off'
     this.unrouted[ready ? 'delete' : 'add'](n)
     this.registerMidi(n)
@@ -1074,25 +1091,21 @@ export class MusicProject extends EventTarget {
     const { midi, audio } = this.layout
     const own = audioSlots[n - 1]
     const inputs = this.audioInputSources()
+    // An instrument can share a route at capacity. An insert would also
+    // change the sound of a downstream tap, even on a strip without inputs.
+    const taps = new Set(Object.values(this.feeds).map(feed => feed?.bus))
     const users = (bus: Bus) =>
-      (inputs.get(bus)?.length ?? 0) + midi.filter(id => this.audioTo(id) === bus).length
-    const muted = (bus: Bus) => !busAudible(this.settings, bus, false)
-    // A full reopened desk may have sixteen blank strips. Borrow one only
-    // when it is unused and still at its defaults. It stays independent.
-    const untouched = (bus: Bus) =>
-      !this.names[audioSlots.indexOf(bus)] &&
-      !this.paths[bus] &&
-      !muted(bus) &&
-      !this.inUse(bus) &&
-      this.returns.every(id => this.sendLevel(bus, id) <= -60) &&
-      holds(this.settings, this.clean(bus))
-    const [to] = audio
-      .filter(bus => !this.hasInserts(bus) && (!this.independentOutput(bus) || untouched(bus)))
-      .sort(
-        (a, b) =>
-          Number(muted(a)) - Number(muted(b)) || users(a) - users(b) || Number(b === own) - Number(a === own),
-      )
-    return to && { to, shared: users(to) > 0 }
+      (inputs.get(bus)?.length ?? 0) +
+      midi.filter(id => this.audioTo(id) === bus).length +
+      Number(taps.has(bus))
+    // At capacity an unused default strip can also be borrowed from a
+    // reopened song. Leave its ownership alone. Prefer it to sharing.
+    const match = audio
+      .map(bus => ({ bus, count: users(bus) }))
+      .filter(({ bus, count }) => !count || !this.independentOutput(bus))
+      .sort((a, b) => a.count - b.count || Number(b.bus === own) - Number(a.bus === own))
+      .find(({ bus }) => this.defaultMix(bus))
+    return match && { to: match.bus, shared: match.count > 0 }
   }
   /** Connect a new MIDI channel to the audio channel with its number, or to a
    * new one when something else plays there, or as the picker decided. It works once, for the first instrument, and never for an
@@ -1100,18 +1113,15 @@ export class MusicProject extends EventTarget {
   connectFirstOutput(n: number, to?: Bus | 'new') {
     if (!this.unrouted.delete(n) || this.audioTo(n) !== 'off') return
     const own = audioSlots[n - 1]!
-    const { midi, audio } = this.layout
+    const { audio } = this.layout
     const full = audio.length >= audioTrackLimit
-    if ((!to || to === own) && audio.includes(own) && (this.independentOutput(own) || this.hasInserts(own))) {
-      to = full ? (this.cleanOutput(n)?.to ?? 'new') : 'new'
+    // A direct chain edit has no picker result. Use the same choice in both paths.
+    if (!to) {
+      if (full) to = this.cleanOutput(n)?.to ?? 'new'
+      else to = !audio.includes(own) || this.canMatchOutput(own) ? own : 'new'
     }
     if (to === 'new' && full) return
-    const taken = this.audioInputs().get(own)?.length || midi.some(other => this.audioTo(other) === own)
-    const free = (to ? to === 'new' : taken) && !full && audioSlots.find(id => !audio.includes(id))
-    const bus = free || (to === 'new' ? undefined : to) || own
-    const added = audio.includes(bus) ? undefined : bus
-    if (added && full) return
-    this.connectDeviceOutput(n, bus)
+    this.connectDeviceOutput(n, to)
   }
   private destinations: AudioDestination[] = channelNumbers.map(n => mixerBuses[n - 1]!.id)
   audioTo(n: number) {
