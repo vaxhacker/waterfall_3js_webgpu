@@ -9,7 +9,7 @@ export async function mixerScrollBarChecks(url) {
     args: ['--mute-audio', '--disable-gpu', '--disable-webgl'],
   })
   try {
-    for (const [width, height] of [[1440, 960], [360, 780]]) {
+    for (const [width, height] of [[1440, 960], [1440, 780], [360, 780]]) {
       const page = await browser.newPage({ viewport: { width, height }, serviceWorkers: 'block' })
       await page.goto(url)
       await page.waitForFunction(() => window.waterfallMusic)
@@ -34,10 +34,10 @@ export async function mixerScrollBarChecks(url) {
       }
       for (const [count, scrolls] of [[9, true], [1, width < 500], [9, true]]) {
         const { bar, tops } = await rows(count)
-        assert.equal(bar > 0, scrolls, count + ' strips at ' + width + ' px have a ' + bar + ' px scroll bar')
+        assert.equal(bar > 0, scrolls, count + ' strips at ' + width + ' × ' + height + ' px have a ' + bar + ' px scroll bar')
         assert.equal(tops.length, count + 3)
         const spread = Math.max(...tops) - Math.min(...tops)
-        assert.ok(spread < 1, 'Faders are ' + spread + ' px apart with ' + count + ' strips at ' + width + ' px')
+        assert.ok(spread < 1, 'Faders are ' + spread + ' px apart with ' + count + ' strips at ' + width + ' × ' + height + ' px')
       }
       await page.close()
     }

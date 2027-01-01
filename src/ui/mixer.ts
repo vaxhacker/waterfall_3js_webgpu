@@ -238,7 +238,9 @@ export class SoundMixer extends AudioPanel {
 
   private observeBank() {
     this.bankSize.observe(this)
-    for (const part of this.renderRoot.querySelectorAll('header, .console')) this.bankSize.observe(part)
+    // A tall monitor can keep the console the same size when a scroll bar
+    // appears. Observe the scrolling rows' content boxes as well.
+    for (const part of this.renderRoot.querySelectorAll('header, .console, .channels, .generators')) this.bankSize.observe(part)
   }
 
   protected override firstUpdated() {
