@@ -531,6 +531,29 @@ test('aborting from the final progress callback still cancels the render', async
   }), { name: 'AbortError' })
 })
 
+test('a bounce keeps Pitch Pool Mute as heard when the export began', async t => {
+  const { song } = desk(t)
+  audioBuffer(t)
+  const s = song.sequence
+  s.clock(120, 16)
+  s.setGenerator(1, { active: 'pitchpool', patches: { pitchpool: generatorDefaults(generators.pitchpool) } })
+  song.receive('Wf33', 1)
+  const saved = s.score(1).notes
+  assert.ok(saved.length)
+  const heard = []
+  t.mock.method(Object.getPrototypeOf(song.receiver), 'render', function () {
+    heard.push(this.sequence.score(1).notes)
+    return new Sound({ length: this.sequence.seconds * 48000 })
+  })
+  const release = s.holdGenerator(1, 'pitchpool', { hush: 1 })
+  assert.deepEqual(s.score(1).notes, [])
+  const file = renderSong(song, s.seconds)
+  release()
+  await file
+  assert.deepEqual(heard, [[]])
+  assert.deepEqual(s.score(1).notes, saved)
+})
+
 test('export opens on the next Play downbeat after Stop, then turns only later pages', async t => {
   const { song, transport, ctx } = desk(t)
   const s = song.sequence

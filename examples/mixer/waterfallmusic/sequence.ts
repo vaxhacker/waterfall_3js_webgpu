@@ -1881,9 +1881,9 @@ export class StepSequence extends EventTarget {
       }
   }
 
-  /** Publish the validated score once, without bringing across transient holds.
-   * Name the tracks it edited, so the host can show them. */
-  replaceFrom(source: StepSequence, edited: Iterable<number> = []) {
+  /** Publish the validated score once. Only an audio snapshot includes
+   * momentary controls. Document and script edits use the stored values. */
+  replaceFrom(source: StepSequence, edited: Iterable<number> = [], live = false) {
     if (!(source instanceof StepSequence)) throw TypeError('Expected a step sequence')
     for (const n of edited) this.useTrack(n)
     this.parts = structuredClone(source.parts)
@@ -1894,6 +1894,9 @@ export class StepSequence extends EventTarget {
     this.racks = structuredClone(source.racks)
     this.sources = structuredClone(source.sources)
     this.generatorHolds.clear()
+    if (live)
+      for (const [track, presses] of source.generatorHolds)
+        this.generatorHolds.set(track, structuredClone(presses))
     this.chains = structuredClone(source.chains)
     this.banks = structuredClone(source.banks)
     this.passes = source.passes
@@ -1903,7 +1906,8 @@ export class StepSequence extends EventTarget {
     this.unit = source.unit
     this.fixedBars = source.fixedBars
     this.songKey = source.songKey
-    this.held.clear()
+    if (live) this.held = structuredClone(source.held)
+    else this.held.clear()
     this.pages = undefined
     delete this.selection
     delete this.sustained

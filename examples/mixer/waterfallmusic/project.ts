@@ -163,10 +163,10 @@ export class Px24XXL extends StepSequence {
   protected override rowParts(i: number) {
     return [...super.rowParts(i), this.patterns[i]]
   }
-  override replaceFrom(source: StepSequence, edited?: Iterable<number>) {
+  override replaceFrom(source: StepSequence, edited?: Iterable<number>, live = false) {
     if (!(source instanceof Px24XXL)) throw TypeError('Expected a PX-24XXL score')
     this.patterns = structuredClone(source.patterns)
-    super.replaceFrom(source, edited)
+    super.replaceFrom(source, edited, live)
   }
   pattern(track: number) {
     this.track(track)
@@ -198,11 +198,11 @@ export class Px24XXL extends StepSequence {
       ) % this.length
     )
   }
-  override generatorPosition(seconds: number) {
+  override generatorPosition(seconds: number, percent = this.readSwing()) {
     const t = this.barTime(seconds)
     const tick = (t * this.tempo) / 15
     // Match generatorOnset's straight final sixteenth without changing the PX step clock.
-    const swing = this.length % 2 && tick >= this.length - 1 ? 0 : this.readSwing()
+    const swing = this.length % 2 && tick >= this.length - 1 ? 0 : percent
     return position(this.transportGrid, this.tempo, t, tick, swing) % this.length
   }
   protected override generatorOnset(t: number) {
