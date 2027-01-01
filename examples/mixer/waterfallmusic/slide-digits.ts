@@ -35,7 +35,11 @@ export class SlideDigits extends LitElement {
   private text = ''
   private shape = ''
   private readonly shown: string[] = []
-  private readonly fast = new Fast(this, () => this.draw())
+  private readonly fast = Fast.parts(
+    this,
+    root => ({ row: root.querySelector('.row'), strips: root.querySelectorAll<HTMLElement>('.strip') }),
+    ({ row, strips }) => this.draw(row, strips),
+  )
 
   constructor() {
     super()
@@ -52,13 +56,11 @@ export class SlideDigits extends LitElement {
     if (value.replace(digit, '0') !== this.shape) this.requestUpdate()
     else this.fast.mark()
   }
-  private draw() {
+  private draw(row: Element | null, strips: NodeListOf<HTMLElement>) {
     // The strips hold every digit from 0 to 9, so the row says which ones show.
-    const row = this.renderRoot.querySelector('.row')
     if (this.label) row?.setAttribute('aria-label', `${this.label} ${this.text}`)
     else row?.removeAttribute('aria-label')
     const digits = this.text.match(digit) ?? []
-    const strips = this.renderRoot.querySelectorAll<HTMLElement>('.strip')
     if (strips.length !== digits.length) return
     digits.forEach((d, i) => {
       if (this.shown[i] === d) return

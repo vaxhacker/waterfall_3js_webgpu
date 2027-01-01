@@ -367,3 +367,33 @@ test('pad lights follow final transposition and each layer’s velocity gate', a
   await nav('Chop')
   assert.ok(field('Velocity gate'))
 })
+
+test('pad flashes seek within a long score without rescanning it or moving the buttons', async t => {
+  const { root, pad } = await pads(t)
+  const drum = root.host
+  const button = pad(0)
+  let time = 0
+  let reads = 0
+  const notes = Object.freeze(Array.from({ length: 4096 }, (_, i) => ({
+    get at() { reads++; return 4095 - i },
+    note: 36 + (i % 2), velocity: 105, length: 1,
+  })))
+  drum.face = { ...drum.face, notes, now: () => time }
+  await drum.updateComplete
+  const lit = () => [...root.querySelectorAll('[data-hit]')].map(node => Number(node.dataset.pad))
+  const seek = async value => {
+    time = value
+    drum.face = { ...drum.face, tick: value }
+    await 0
+    return lit()
+  }
+  assert.deepEqual(lit(), [1])
+  reads = 0
+  assert.deepEqual(await seek(4095), [0])
+  assert.deepEqual(await seek(0.65), [])
+  assert.deepEqual(await seek(1), [0])
+  assert.deepEqual(await seek(-1), [])
+  assert.ok(reads < 64, 'a seek only reads a binary search path and nearby hits')
+  assert.equal(pad(0), button)
+  assert.equal(notes[0].at, 4095)
+})

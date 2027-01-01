@@ -1,4 +1,5 @@
 import { LitElement, html, svg, nothing, type PropertyValues } from 'lit'
+import { createRef, ref } from 'lit/directives/ref.js'
 import { keyed } from 'lit/directives/keyed.js'
 import { Fast } from '@waterfallmusic/sdk/fast-draw'
 import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
@@ -57,12 +58,56 @@ function waveform(s: Float32Array, count: number) {
   cache.set(count, d)
   return d
 }
+// A score usually arrives in time order. An SDK caller can also supply an
+// unordered or frozen list. Never reorder the caller's notes.
+function byTime(notes: Face['notes']) {
+  return notes.some((hit, i) => i > 0 && hit.at < notes[i - 1]!.at)
+    ? [...notes].sort((a, b) => a.at - b.at)
+    : notes
+}
+
+// Seek directly to the first flash that hasn't expired. This works for a
+// loop or a backwards seek as well as a clock moving forwards.
+function hitLights(patch: Patch) {
+  const mapping = new Map<number, number[]>()
+  const settings: Patch[] = []
+  return (notes: Face['notes'], time: number) => {
+    if (!(time >= 0)) return 0
+    let start = 0
+    let end = notes.length
+    while (start < end) {
+      const mid = (start + end) >>> 1
+      if (notes[mid]!.at + 0.65 <= time) start = mid + 1
+      else end = mid
+    }
+    let lit = 0
+    for (let j = start; j < notes.length; j++) {
+      const hit = notes[j]!
+      if (hit.at > time) break
+      let pads = mapping.get(hit.note)
+      if (!pads) {
+        pads = padsFor(patch, hit.note)
+        mapping.set(hit.note, pads)
+      }
+      for (const i of pads) {
+        if (lit & (1 << i)) continue
+        settings[i] ??= padSettings(patch, i)
+        if (response(settings[i]!, hit.velocity)) lit |= 1 << i
+      }
+    }
+    return lit
+  }
+}
+
 class LegoweltDrum extends LitElement {
   static override properties = {
     face: { attribute: false, noAccessor: true },
   }
   static override styles = [timeStyles, padStyle]
   private snapshot!: Face
+  private readonly buttons = Array.from({ length: 16 }, () => createRef<HTMLButtonElement>())
+  private hits!: ReturnType<typeof hitLights>
+  private ordered!: Face['notes']
   private lit = 0
   private readonly lights = new Fast(this, () => this.drawHits())
   get face() {
@@ -70,6 +115,8 @@ class LegoweltDrum extends LitElement {
   }
   set face(next: Face) {
     const previous = this.snapshot
+    if (previous?.notes !== next.notes) this.ordered = byTime(next.notes)
+    if (previous?.patch !== next.patch) this.hits = hitLights(next.patch)
     this.snapshot = next
     // A meter tick from the same reader only moves the lights. Keep the
     // gesture, waveform, typed values and the live preview's warp intact.
@@ -212,11 +259,10 @@ class LegoweltDrum extends LitElement {
     const struck = 'NOTE ' + note + '  ·  VEL ' + velocity
     this.last = struck
     this.input.down(face, note, velocity, key, (pad, slice) => {
-      this.renderRoot
-        .querySelector<HTMLElement>('[data-pad="' + pad + '"]')
-        ?.animate?.([{ filter: 'brightness(1.9)', transform: 'translateY(2px)' }, { filter: 'none' }], {
-          duration: 170,
-        })
+      this.buttons[pad]?.value?.animate?.(
+        [{ filter: 'brightness(1.9)', transform: 'translateY(2px)' }, { filter: 'none' }],
+        { duration: 170 },
+      )
       if (pad === this.pad) {
         this.playedSlice = slice
         if (this.tab === 'Chop') this.last = struck + '  ·  SLICE ' + (slice + 1)
@@ -278,21 +324,12 @@ class LegoweltDrum extends LitElement {
     )}</div>`
   }
   private drawHits() {
-    const time = this.face.now?.() ?? -1
-    let lit = 0
-    if (time >= 0)
-      for (const hit of this.face.notes) {
-        if (hit.at > time || hit.at + 0.65 <= time) continue
-        for (const i of padsFor(this.face.patch, hit.note)) {
-          if (!(lit & (1 << i)) && response(padSettings(this.face.patch, i), hit.velocity)) lit |= 1 << i
-        }
-      }
+    const lit = this.hits(this.ordered, this.face.now?.() ?? -1)
     const changed = this.lit ^ lit
     this.lit = lit
     if (!changed) return
     for (const i of rows)
-      if (changed & (1 << i))
-        this.renderRoot.querySelector(`[data-pad="${i}"]`)?.toggleAttribute('data-hit', !!(lit & (1 << i)))
+      if (changed & (1 << i)) this.buttons[i]!.value?.toggleAttribute('data-hit', !!(lit & (1 << i)))
   }
   private pads() {
     return html`<div class="rubber">${rows.map(i => {
@@ -300,7 +337,7 @@ class LegoweltDrum extends LitElement {
         name = padLabel(this.kit, i)
       const key = 'k' + i
       const tap = 'tap' + i
-      return html`<button type="button" style=${'--cap:' + colors[i >> 2]} aria-label=${name + ', note ' + n} data-pad=${i} data-note=${n}
+      return html`<button ${ref(this.buttons[i]!)} type="button" style=${'--cap:' + colors[i >> 2]} aria-label=${name + ', note ' + n} data-pad=${i} data-note=${n}
         aria-pressed=${String(i === this.pad)}
         @pointerdown=${(e: PointerEvent) => {
           if (e.button !== 0) return

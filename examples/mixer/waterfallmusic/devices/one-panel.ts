@@ -66,7 +66,11 @@ export class OneWavePanel extends LitElement {
   // A position update changes three CSS coordinates. Keep the dials,
   // waveform paths and event handlers intact while the transport runs.
   // Fast also redraws the current position after a patch or view change.
-  private readonly cursor = new Fast(this, () => this.drawCursor())
+  private readonly cursor = Fast.parts(
+    this,
+    root => root.querySelector<HTMLElement>('.instrument'),
+    panel => this.drawCursor(panel),
+  )
   private position: WavePosition | undefined
   private anchor = 0
   private target = 0
@@ -78,8 +82,7 @@ export class OneWavePanel extends LitElement {
     this.position = value
     this.cursor.mark()
   }
-  private drawCursor() {
-    const panel = this.renderRoot.querySelector<HTMLElement>('.instrument')
+  private drawCursor(panel: HTMLElement | null) {
     if (!panel) return
     const head = this.position
     panel.toggleAttribute('data-playing', !!head)
