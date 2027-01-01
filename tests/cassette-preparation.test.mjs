@@ -186,3 +186,31 @@ test('Source stays sample exact through cold and primed rate switches, including
     }
   }
 })
+
+test('a change of recorder or magnetic rate during a note goes through silence without a jump', () => {
+  const size = 128, blocks = 120, change = 60
+  // A 100 Hz tone at 0.4 moves by 0.0052 from one frame to the next. The machines keep their own gain and
+  // time, and no more than that may be added when one takes over from the other.
+  for (const mode of ['insert', 'wet']) for (const [from, to] of [
+    [{ Machine: 0 }, { Machine: 8 }], [{ Machine: 6 }, { Machine: 8 }], [{ Machine: 8 }, { Machine: 0 }],
+    [{ ShellRate: 0 }, { ShellRate: 1 }], [{ ShellRate: 1 }, { ShellRate: 0 }],
+  ]) {
+    // A change that hits a zero of the wave hides the jump.
+    for (let phase = 0; phase < 4; phase++) {
+      const deck = m.createTapeDeck(rate, { mode })
+      const l = new Float32Array(size), x = l.slice(), y = l.slice()
+      let last = 0, jump = 0
+      for (let block = 0; block < blocks; block++) {
+        for (let i = 0; i < size; i++)
+          l[i] = .4 * Math.sin(2 * Math.PI * (100 * (block * size + i) / rate + phase / 4))
+        deck.process({ ...frame, ShellBed: 0, ...from, ...block >= change && to }, l, l, x, y)
+        for (let i = 0; i < size; i++) {
+          const out = x[i] + (mode === 'insert' ? l[i] : 0)
+          if (block >= change - 10) jump = Math.max(jump, Math.abs(out - last))
+          last = out
+        }
+      }
+      assert.ok(jump < .0105, mode + ' ' + JSON.stringify(to) + ' jumps by ' + jump)
+    }
+  }
+})

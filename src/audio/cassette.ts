@@ -22,7 +22,8 @@ export function cassetteKernel(
   // Host frame delay is the sum of the halfband lengths at their own rates.
   const magneticDelay = mastering ? 36 : 20
   let blend = 0,
-    fade = 0
+    fade = 0,
+    filling = 0 // Frames before the fade may begin, see enter().
   const pi = Math.PI,
     tau = 2 * pi
   const pole = (hz: number) => 1 - Math.exp((-tau * hz) / rate)
@@ -464,7 +465,8 @@ export function cassetteKernel(
         dr0 = dryR[index]!
       dryL[index] = L
       dryR[index] = R
-      fade += smooth * (+(mix > 0) - fade)
+      if (filling) filling--
+      else fade += smooth * (+(mix > 0) - fade)
       if (mix <= 0 && fade < 1e-6) fade = 0
       if (mix > 0) blend += smooth * (mix - blend)
       const mono = Math.max(p.mono, p.check) * 0.5
@@ -476,24 +478,31 @@ export function cassetteKernel(
       write++
     }
   }
+  /** Starts from silence in the middle of the music. The first sound is out after the whole
+   * delay, 512 frames. A fade that ran before that would be half open when the sound jumps in. */
+  function enter() {
+    filling = latency
+  }
   // Source has the same latency at both magnetic rates. Rotate its small
   // delay into the fresh kernel only at activation, never at preparation.
   // The recorded signal, print layer, and filter histories stay private.
-  function receiveSource(l: Float32Array, r: Float32Array, start: number, level: number) {
+  function receiveSource(l: Float32Array, r: Float32Array, start: number, level: number, wait: number) {
     for (let i = 0; i < latency; i++) {
       const at = (start + i) % latency
       dryL[i] = l[at]!
       dryR[i] = r[at]!
     }
     fade = level
+    filling = wait
   }
   function passSource(receive: typeof receiveSource) {
     if (p?.source !== 1) return false
-    receive(dryL, dryR, write % latency, fade)
+    receive(dryL, dryR, write % latency, fade, filling)
     return true
   }
   return {
     process,
+    enter,
     receiveSource,
     passSource,
     mastering,
