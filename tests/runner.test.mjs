@@ -36,6 +36,7 @@ const studies = [
   'sdk-phosphor-bench', 'sdk-phosphor-orbits', 'sdk-phosphor-timing',
   'audio-rack-stress', 'audio-slider-travel', 'vintage-controls', 'vintage-room-bench',
   'bells-master', 'dial-response', 'insert-response',
+  'audio-lab/limiter/trace', // Print gain reduction as a numeric trace.
   'limiter-device', 'limiter-stress', 'mixer-combinations', 'night-glass',
   ...(existsSync('src/audio/mastering.ts') ? ['mastering-delivery', 'mastering-rates'] : []),
   'audio-layout', 'check-link-release', 'dive-coverage', 'fader-study', 'field-delivery', 'field-desk-live', 'frame-cpu', 'gallery-native', 'loading-priority-native', 'loupe-gpu',
