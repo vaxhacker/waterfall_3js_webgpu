@@ -27,7 +27,7 @@ const { outputFiles } = await build({
 })
 const settle = async () => { for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve)) }
 
-function world(rate = 48000) {
+function world(rate = 48000, userAgent = '') {
   const device = { there: true }, timers = new Set(), made = []
   const win = new EventTarget(), doc = new EventTarget()
   doc.hidden = false
@@ -84,7 +84,7 @@ function world(rate = 48000) {
   }
   const { FallsAudio } = runInNewContext(`${outputFiles[0].text}\napp`, {
     window: win, document: doc, AbortController, AudioContext, EventTarget, Event,
-    navigator: { hardwareConcurrency: 8 }, clearInterval: id => timers.delete(id), clearTimeout,
+    navigator: { hardwareConcurrency: 8, userAgent }, clearInterval: id => timers.delete(id), clearTimeout,
   })
   const audio = new FallsAudio(), frame = paused => audio.update(1, 1, !!paused)
   const ctx = () => made.find(c => c.state !== 'closed')
@@ -109,6 +109,31 @@ function world(rate = 48000) {
     },
   }
 }
+
+test('audio status never queries blocking Linux Firefox output latency during playback', async () => {
+  for (const [agent, blocked] of [
+    ['Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0', true],
+    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:153.0) Gecko/20100101 Firefox/153.0', false],
+    ['Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/159.0.0.0 Safari/537.36', false],
+  ]) {
+    const w = world(48000, agent)
+    assert.equal(w.audio.timing, undefined)
+    assert.equal(w.made.length, 0)
+    await w.audio.resume()
+    const ctx = w.ctx()
+    w.audio.studio.timing = { sources: .01, returns: .02, master: .03 }
+    ctx.baseLatency = .004
+    ctx.playbackStats = { totalDuration: 5, underrunEvents: 2, underrunDuration: .08 }
+    let reads = 0
+    Object.defineProperty(ctx, 'outputLatency', { get() { reads++; return .012 } })
+    const timing = w.audio.timing
+    assert.equal(reads, blocked ? 0 : 1, agent)
+    assert.equal(timing.output, blocked ? undefined : .012, agent)
+    assert.deepEqual([timing.rate, timing.base, timing.underruns, timing.underrunDuration], [48000, .004, 2, .08])
+    assert.deepEqual([timing.sources, timing.returns, timing.master], [.01, .02, .03])
+    assert.equal(w.audio.state, 'running')
+  }
+})
 
 test('a cold start requests the output before building the mixer in the same gesture', async () => {
   const w = world()

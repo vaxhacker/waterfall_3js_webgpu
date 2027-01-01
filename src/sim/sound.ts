@@ -196,10 +196,13 @@ export class FallsAudio {
     if (!this.enabled || !this.studio) return undefined
     const { ctx, timing } = this.studio
     const stats = playbackStats(ctx)
+    // On Linux Firefox, reading outputLatency during playback can block
+    // the main thread indefinitely. Even a probe would make that same call.
+    const linuxFirefox = /\bLinux\b.*\bFirefox\//.test(globalThis.navigator?.userAgent ?? '')
     return {
       rate: ctx.sampleRate,
       base: ctx.baseLatency,
-      output: ctx.outputLatency,
+      output: linuxFirefox ? undefined : ctx.outputLatency,
       underruns: stats?.underrunEvents,
       underrunDuration: stats?.underrunDuration,
       worklets: !!ctx.audioWorklet,
