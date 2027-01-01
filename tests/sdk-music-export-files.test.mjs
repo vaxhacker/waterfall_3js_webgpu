@@ -248,6 +248,40 @@ test('a loop export waits for the slow echoes of the rack, and for every copy of
   }
 })
 
+test('a loop export through many slow echoes stays under half a gigabyte and still ends', async t => {
+  const song = new MusicProject()
+  t.after(() => song.close())
+  song.sequence.clock(30, 24)
+  const bus = song.addAudioTrack()
+  const { OfflineAudioContext } = globalThis
+  t.after(() => { if (OfflineAudioContext) globalThis.OfflineAudioContext = OfflineAudioContext; else delete globalThis.OfflineAudioContext })
+  let bytes, frames
+  globalThis.OfflineAudioContext = class {
+    constructor(channels, length) { bytes = 4 * channels * length; frames = length; throw Error('seen') }
+  }
+  for (let count = 1; count <= 50; count++) {
+    // Two pages of 24 beats at 30 BPM hold a sound back for up to 60 s.
+    const uid = addStripDevice(song, bus, 'constellation:rifflelive')
+    stripDevices(song, bus).find(d => d.uid === uid).settings.write({ beats: 24 })
+    if (![1, 10, 12, 50].includes(count)) continue
+    const gap = longestGap(song.settings, song.inserts.order)
+    assert.equal(gap, 6 + 60 * count)
+    // A short file and the longest one.
+    for (const seconds of [12, 600]) {
+      const text = count + ' Riffles and ' + seconds + ' s'
+      await assert.rejects(renderSong(song, seconds, undefined, { wrap: true }), /seen/, text)
+      assert.ok(bytes <= 2 ** 29, text + ' ask for ' + bytes + ' bytes')
+      const room = seconds + 2 * gap + 3
+      assert.ok(frames >= Math.min(room, 2 ** 26 / 48000 - 2) * 48000, text + ' have ' + frames / 48000 + ' s')
+    }
+    // Far more blocks than a call takes as arguments.
+    const tail = followTail(0, 0, gap)
+    let end
+    for (let i = 0; !end && i * 1024 < (gap + 2) * 48000; i++) end = tail.read(0)
+    assert.deepEqual(end, { seconds: 0, fade: 0, audible: false })
+  }
+})
+
 test('the tail after a loop ends with the sound, not after a fixed time', () => {
   const block = 1024 / 48000
   const follow = (level, sure) => {

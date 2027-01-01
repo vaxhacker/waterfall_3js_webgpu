@@ -1776,6 +1776,14 @@ export function followTail(sure = 0, before = 0, gap = longestEcho) {
   // before that cut count neither as a release nor as time spent waiting.
   const due = Math.ceil((sure * rate + before) / block)
   const peaks: number[] = []
+  /** The loudest of `wait` blocks, `skip` blocks before the newest one. A long gap has more
+   * of them than a call can take as arguments. */
+  const loudest = (skip: number) => {
+    const end = peaks.length - skip
+    let top = 0
+    for (let i = Math.max(0, end - wait); i < end; i++) top = Math.max(top, peaks[i]!)
+    return top
+  }
   const at = (blocks: number) => Math.max(0, blocks * block - before) / rate
   return {
     /** Returns the seconds to keep and the length of the fade at their end. */
@@ -1783,10 +1791,10 @@ export function followTail(sure = 0, before = 0, gap = longestEcho) {
       peaks.push(peak)
       // Even the very last guaranteed sample can feed the longest echo.
       if (peaks.length < due + wait && !last) return
-      const recent = Math.max(...peaks.slice(-wait))
+      const recent = loudest(0)
       if (peaks.length >= wait && recent < silence)
         return { seconds: at(peaks.findLastIndex(p => p >= silence) + 1), fade: 0, audible: false }
-      const earlier = Math.max(...peaks.slice(-2 * wait, -wait))
+      const earlier = loudest(wait)
       // A level that stopped falling is a steady sound, such as hiss or an
       // endless echo. Keep what came before it and fade from there.
       if (peaks.length >= due + 2 * wait && recent > earlier * 0.9) {
@@ -1944,9 +1952,14 @@ async function render(
   // Reserve two listening windows, each a second longer than the longest gap,
   // and the fade after the longest known release. Use that same allocation to
   // size the stem batches.
-  const gap = longestGap(song.settings, song.inserts.order)
+  // Many slow echoes in a row could ask for hours. One pass, at eight bytes per stereo
+  // frame, stays under half a gigabyte, with a second to spare for the delay of the mixer.
+  // An echo behind a longer silence than fits is not in the file.
+  const longest = longestGap(song.settings, song.inserts.order)
+  const most = 2 ** 29 / (8 * rate) - seconds - 4
+  const gap = (sure: number) => Math.min(longest, (most - sure) / 2)
   const allocation = (sure: number) =>
-    frames + (wrap ? Math.ceil(Math.max(longestTail, sure + 2 * gap + 3) * rate) : 0)
+    frames + (wrap ? Math.ceil(Math.max(longestTail, sure + 2 * gap(sure) + 3) * rate) : 0)
   async function mixPass(
     parts: ReturnType<typeof gatherParts>,
     pass: Pass,
@@ -2080,7 +2093,7 @@ async function render(
         : [timing ? Math.round((timing.sources + timing.returns + timing.master) * rate) : 0]
       // A short echo on an early outlet can already be over by the time
       // the last outlet reaches its downbeat. Follow each stereo pair.
-      const following = meters.map((_, pair) => followTail(sure, (frames + skips[pair]!) % block, gap))
+      const following = meters.map((_, pair) => followTail(sure, (frames + skips[pair]!) % block, gap(sure)))
       const tails: (Tail | undefined)[] = meters.map(() => undefined)
       // Install the next boundary while still suspended. Offline rendering can
       // outrun an awaited resume and pass the next boundary in a single callback.
