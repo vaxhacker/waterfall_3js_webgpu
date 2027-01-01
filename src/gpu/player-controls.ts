@@ -1,5 +1,7 @@
-// This surface owns the controls for the lifetime of its page. No document
-// shortcuts, saved settings or simulator input dispatch are needed.
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
+
+// Only the focused canvas takes keys. Share the dispatcher's event guard
+// without starting document shortcuts or controller polling on this page.
 export function playerControls(
   canvas: HTMLCanvasElement,
   pause: HTMLButtonElement,
@@ -35,7 +37,7 @@ export function playerControls(
     'aria-description',
     'Arrow keys rotate, plus and minus zoom, Home resets the view, Space plays or pauses.',
   )
-  canvas.addEventListener('keydown', event => {
+  function navigate(event: KeyboardEvent) {
     if (event.ctrlKey || event.metaKey || event.altKey) return
     const { yaw, pitch } = state
     switch (event.key) {
@@ -68,7 +70,8 @@ export function playerControls(
         return
     }
     event.preventDefault()
-  })
+  }
+  canvas.addEventListener('keydown', focusedKey(navigate))
 
   canvas.addEventListener(
     'wheel',
