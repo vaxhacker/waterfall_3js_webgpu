@@ -9,7 +9,7 @@ import type { AnalogState } from '@waterfallsim/studio/scene/analog-design'
 import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { blkholeInsert } from '@waterfallsim/studio/scene/blkhole'
 import { blkhole, holeFields, type HoleKey } from '@waterfallsim/studio/scene/blkhole-design'
-import { afterFade, converterSeconds, delayBank, driveSeconds, eqSeconds, tapeSeconds, undertowSeconds } from '@waterfallsim/studio/scene/audio-timing'
+import { afterFade, converterSeconds, delayBank, driveSeconds, eqSeconds, riptideSeconds, tapeSeconds, undertowSeconds, ventSeconds, warmSeconds } from '@waterfallsim/studio/scene/audio-timing'
 import { glueInsert, type KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import { masterConverter } from '@waterfallsim/studio/scene/converter'
 import { converter, converterKeys, type ConverterDesign } from '@waterfallsim/studio/scene/converter-design'
@@ -62,7 +62,8 @@ export type InsertFrame = Partial<Record<Port, number> & AnalogState & VintageBa
   audioClockRooms?: boolean
   /** Use four samples for moving MISTBANK taps. */
   cubicRoomModulation?: boolean
-  /** The other strips wait for the few frames that Tape, UNDERTOW and Drive take. */
+  /** The other strips wait for the few frames that Tape, UNDERTOW, Drive, AUDIOWARMER,
+   * RIPTIDE and FUMAR0LE take. */
   alignTapeAndUndertow?: boolean
   /** AUDIOWARMER matches its loudness within milliseconds of a sudden step in level. */
   warmthFollowsSteps?: boolean
@@ -456,9 +457,11 @@ export function insertPath(
   // path starts with the final residual tap. Fall back if loading fails.
   const tow = colors.find(stage => stage.name === 'UNDERTOW')
   const burn = colors.find(stage => stage.name === 'Drive')
-  let clock = 0, towClock = 0, burnClock = 0, tapeClock = 0
+  const rip = colors.find(stage => stage.name === 'RIPTIDE')
+  let clock = 0, towClock = 0, burnClock = 0, tapeClock = 0, ripClock = 0, warmClock = 0, ventClock = 0
   const filterDelay = () => (tow?.unit.unavailable ? 0 : towClock) + (burn?.unit.unavailable ? 0 : burnClock) +
-    (deck?.unavailable ? 0 : tapeClock)
+    (deck?.unavailable ? 0 : tapeClock) + (rip?.unit.unavailable ? 0 : ripClock) +
+    (warmth?.unavailable ? 0 : warmClock) + (vent?.unavailable ? 0 : ventClock)
   const intrinsic = () => extra + (sampler?.ready ? clock : sampler?.seconds ?? 0) + (eq?.seconds ?? 0) + filterDelay()
   const remainder = (seconds: number) => Math.max(0, seconds - intrinsic())
   let stageWait = 0
@@ -467,6 +470,17 @@ export function insertPath(
     wait = remainder(wait)
     alignment?.move(wait, stageWait, prime)
     compressor?.align(wait, stageWait, prime)
+  }
+  /** Act once the worklet of an effect has loaded or failed. A failed one leaves only its
+   * dry wire, which has no delay. The strip then waits those `seconds` by itself. */
+  function settle(unit: { ready: Promise<void> | undefined; unavailable: boolean }, seconds: number) {
+    if (!unit.ready || !(direct || seconds)) return
+    const prime = first
+    void unit.ready.then(() => {
+      if (closed) return
+      if (seconds && unit.unavailable && id !== 'Master') align(stageWait, prime)
+      if (direct) route()
+    })
   }
   /** `loudness` is what the volume in front of Master does to its sound, beside a volume of 55. */
   function update(
@@ -518,6 +532,9 @@ export function insertPath(
     towClock = open && ctx.audioWorklet && tow ? undertowSeconds(s, keys, ctx.sampleRate) : 0
     burnClock = open && ctx.audioWorklet && burn ? driveSeconds(s, keys, ctx.sampleRate) : 0
     tapeClock = open && ctx.audioWorklet && deck ? tapeSeconds(s, keys, ctx.sampleRate) : 0
+    ripClock = open && ctx.audioWorklet && rip ? riptideSeconds(s, keys, ctx.sampleRate) : 0
+    warmClock = open && ctx.audioWorklet && warmth ? warmSeconds(s, keys, ctx.sampleRate) : 0
+    ventClock = open && ctx.audioWorklet && vent ? ventSeconds(s, keys, ctx.sampleRate) : 0
     stageWait = wait ?? 0
     if (wait !== undefined) wait = remainder(wait)
     alignment?.move(wait ?? 0, stageWait)
@@ -550,27 +567,20 @@ export function insertPath(
       frame.audioTempo = s.audioTempo ?? 96
       frame.ladderBendsEveryStage = !!s.ladderBendsEveryStage
       vent.update(frame, open)
-      if (direct && !before && vent.ready) void vent.ready.then(route)
+      if (!before && vent.ready) settle(vent, ventClock)
     }
     if (warmth && readWarmth) {
       const before = warmth.ready, frame = readWarmth(s)
       frame.loudness = stepped(loudness)
       frame.followSteps = !!s.warmthFollowsSteps
       warmth.update(frame, open)
-      if (direct && !before && warmth.ready) void warmth.ready.then(route)
+      if (!before && warmth.ready) settle(warmth, warmClock)
     }
     for (const stage of colors) {
       const before = stage.unit.ready
-      const waits = stage === tow && towClock || stage === burn && burnClock
+      const waits = stage === tow && towClock || stage === burn && burnClock || stage === rip && ripClock || 0
       stage.update(s, open, stepped(loudness))
-      if (!before && stage.unit.ready && (direct || waits)) {
-        const prime = first
-        void stage.unit.ready.then(() => {
-          if (closed) return
-          if (waits && stage.unit.unavailable && id !== 'Master') align(stageWait, prime)
-          if (direct) route()
-        })
-      }
+      if (!before && stage.unit.ready) settle(stage.unit, waits)
     }
     if (door && readGate) {
       const before = door.ready, frame = readGate(s)
@@ -674,12 +684,14 @@ export function insertPath(
       if (!closed) plain ??= plainScope(source, output)
       return plain
     },
-    get requestedClock() { return clock + towClock + burnClock + tapeClock },
+    get requestedClock() { return clock + towClock + burnClock + tapeClock + ripClock + warmClock + ventClock },
     get clockReady() {
       const a = sampler?.ready, b = towClock ? tow?.unit.ready : undefined
       const c = tapeClock ? deck?.ready : undefined, d = burnClock ? burn?.unit.ready : undefined
-      if (extensions.length) return Promise.all([a, b, c, d, ...extensions.map(e => e.unit.ready)])
-      return b || c || d ? Promise.all([a, b, c, d]) : a
+      const e = ripClock ? rip?.unit.ready : undefined, f = warmClock ? warmth?.ready : undefined
+      const g = ventClock ? vent?.ready : undefined
+      if (extensions.length) return Promise.all([a, b, c, d, e, f, g, ...extensions.map(stage => stage.unit.ready)])
+      return b || c || d || e || f || g ? Promise.all([a, b, c, d, e, f, g]) : a
     },
     get stageWait() { return stageWait },
     holdAlignment() {
