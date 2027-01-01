@@ -2902,6 +2902,12 @@ test('Piano monitors the notes at its slot and independently holds pointer and k
   pointer('pointerdown', 9)
   window.dispatchEvent(new window.Event('blur'))
   assert.equal(piano.active, false)
+  pointer('pointerdown', 10)
+  assert.ok(piano.active)
+  Object.defineProperty(window.document, 'hidden', { configurable: true, value: true })
+  window.document.dispatchEvent(new window.Event('visibilitychange'))
+  assert.equal(piano.active, false)
+  delete window.document.hidden
   sequence.setStep(1, 1, window.structuredClone({ note: 60, velocity: 80, gate: 50 }))
   let position = 0
   Object.defineProperties(transport, { playing: { configurable: true, get: () => true },

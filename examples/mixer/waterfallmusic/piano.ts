@@ -1,8 +1,8 @@
-import { css, html, LitElement, type PropertyValues } from 'lit'
+import type { Hit } from '@waterfallmusic/sdk/devices/types'
 import { bindTransportDisplay } from '@waterfallmusic/sdk/monitor'
 import { pitchName } from '@waterfallmusic/sdk/scales'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
-import type { Hit } from '@waterfallmusic/sdk/devices/types'
+import { css, html, LitElement, type PropertyValues } from 'lit'
 
 const black = new Set([1, 3, 6, 8, 10])
 const names = (notes: Set<number>) =>
@@ -41,13 +41,13 @@ export class MusicPiano extends LitElement {
   override connectedCallback() {
     super.connectedCallback()
     window.addEventListener('blur', this.releaseAll)
-    document.addEventListener('visibilitychange', this.hidden)
+    document.addEventListener('visibilitychange', this.onVisibilityChange)
   }
   override disconnectedCallback() {
     this.player?.removeEventListener('change', this.paint)
     this.player = undefined
     window.removeEventListener('blur', this.releaseAll)
-    document.removeEventListener('visibilitychange', this.hidden)
+    document.removeEventListener('visibilitychange', this.onVisibilityChange)
     this.releaseAll()
     if (this.frame !== undefined) cancelAnimationFrame(this.frame)
     this.frame = undefined
@@ -64,7 +64,7 @@ export class MusicPiano extends LitElement {
       this.player?.addEventListener('change', this.paint)
     }
   }
-  private readonly hidden = () => {
+  private readonly onVisibilityChange = () => {
     if (document.hidden) this.releaseAll()
   }
   private readonly releaseAll = () => {
