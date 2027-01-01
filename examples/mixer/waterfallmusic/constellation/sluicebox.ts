@@ -523,7 +523,7 @@ export function createSluicebox(ctx: BaseAudioContext, output: AudioNode): Proce
   if (!ctx.audioWorklet) buffered()
   else {
     loading = load(ctx).then(() => {
-      if (closed) return
+      if (closed || ctx.state === 'closed') return
       const node = new AudioWorkletNode(ctx, 'wf-sluicebox', { outputChannelCount: [2] })
       worklet = processorPort(ctx, node)
       attach(node, worklet.send)

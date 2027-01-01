@@ -359,7 +359,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   if (!ctx.audioWorklet) buffered()
   else {
     loading = install(ctx).then(() => {
-      if (closed) return
+      if (closed || ctx.state === 'closed') return
       const node = new AudioWorkletNode(ctx, 'wf-loop-tavern', {
         outputChannelCount: [2],
         channelCount: 2,

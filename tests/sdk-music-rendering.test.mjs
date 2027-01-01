@@ -2607,7 +2607,7 @@ test('an export never waits for ever for an instrument', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const turns = async () => { for (let i = 0; i < 10; i++) await new Promise(setImmediate) }
   for (const id of ['looptavern', 'sluicebox', 'foreverfalls', 'fogparlor'])
-    for (const how of ['no answer', 'the rack closes', 'the processor fails']) {
+    for (const how of ['the context closes', 'no answer', 'the rack closes', 'the processor fails']) {
       const { ctx } = graph(true)
       ctx.input = () => ctx.createGain()
       ctx.startRendering = ctx.suspend = () => {}

@@ -270,7 +270,7 @@ export function createLift(ctx: BaseAudioContext, output: AudioNode): Processor 
   if (!ctx.audioWorklet) buffered()
   else {
     loading = install(ctx).then(() => {
-      if (closed) return
+      if (closed || ctx.state === 'closed') return
       const node = new AudioWorkletNode(ctx, 'wf-forever-falls', {
         numberOfInputs: 0,
         outputChannelCount: [1],
