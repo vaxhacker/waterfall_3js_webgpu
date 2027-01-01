@@ -1,3 +1,4 @@
+import { stripControl } from '@waterfallmusic/sdk/explorer-jump'
 import { canShowSource, type NoteSource, ownSound } from '@waterfallmusic/sdk/chain-signal'
 import { ChainSize } from '@waterfallmusic/sdk/chain-size'
 import { channelKnob } from '@waterfallmusic/sdk/channel-strip'
@@ -172,6 +173,18 @@ export class MidiChannelMixer extends SequencePanel {
     this.field = field
     this.requestUpdate()
   }
+  /** Selecting an Explorer result must not turn, toggle or audition it. */
+  async revealControl(n: number, key: string, current: () => boolean) {
+    if (!this.channels.includes(n) || !current()) return false
+    this.select(
+      n,
+      midiFields.find(id => key === id),
+    )
+    await this.updateComplete
+    const strip = this.renderRoot.querySelector<HTMLElement>('.strip[data-selected]')
+    if (!strip || this.selected !== n || !current()) return false
+    return stripControl(strip, key, current)
+  }
   private knob(n: number, k: MidiDial) {
     return channelKnob(k, {
       label: name(n) + ' ' + midiDials[k][0],
@@ -191,7 +204,9 @@ export class MidiChannelMixer extends SequencePanel {
     const row = project?.sequence === this.sequence ? bank?.read(n) : undefined
     const chain = row?.chain ?? this.sequence.chainLayout(n)
     const fx = project ? effectCount(project, n) : chain.order.length
-    const program = project?.receiver.channel === n
+    // A channel retains its own program even when WF-33 is elsewhere.
+    // Show the requested dial without moving the receiver to this strip.
+    const program = project?.receiver.channel === n || (active && this.field === 'program')
     const attached = row?.attached ?? (project ? players(project, n, chain) : [])
     const routes = [
       this.sequence,
@@ -247,7 +262,7 @@ export class MidiChannelMixer extends SequencePanel {
         <div class="meter" ${ref(refs.meter)} role="meter" aria-label=${name(n) + ' input velocity'} aria-valuemin="0" aria-valuemax="127" aria-valuenow="0">
           <div><i></i><i></i></div><b ${ref(refs.before)}>000</b><span ${ref(refs.after)}>000</span>
         </div>
-        <label>${rangeInput({
+        <label data-control="volume">${rangeInput({
           label: name(n) + ' Volume',
           value: p.volume,
           min: 0,
@@ -261,7 +276,7 @@ export class MidiChannelMixer extends SequencePanel {
           },
         })}<b>${digits(p.volume, 3)}</b></label>
       </div>
-      <div class="switches">${(['mute', 'solo'] as const).map(key => toggleButton({ text: key === 'mute' ? 'M' : 'S', label: name(n) + ' ' + key, pressed: p[key] }, () => this.sequence.setChannel(n, { [key]: !p[key] })))}
+      <div class="switches">${(['mute', 'solo'] as const).map(key => toggleButton({ text: key === 'mute' ? 'M' : 'S', label: name(n) + ' ' + key, setting: key, pressed: p[key] }, () => this.sequence.setChannel(n, { [key]: !p[key] })))}
       </div>
     </div>`,
     )

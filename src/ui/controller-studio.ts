@@ -547,7 +547,7 @@ export class ControllerStudio extends LitElement {
       <div class="workspace">${this.devicesList()}<div class="panel">
       ${this.senseOpen ? sensePanel(d, () => this.changed(), () => this.requestUpdate(), this.chooseSpeaker, this.speaker,
         this.hardware?.model.hid ? this.port : undefined) :
-        html`${this.midi ? nothing : this.keyboard ? d.host ? nothing : html`<shortcut-editor scope="Explorer" .commands=${explorerCommands} .layout=${d.explorer.layout}
+        html`${this.midi ? nothing : this.keyboard ? d.host && !d.host.explorerShortcuts ? nothing : html`<shortcut-editor scope="Explorer" .commands=${explorerCommands} .layout=${d.explorer.layout}
         .chord=${explorerChord} .assign=${this.assignExplorer} @learn-shortcut=${this.cancel}
         @reset-shortcuts=${() => { d.explorer.reset(); this.saveExplorer() }}>
         <p>For Explorer and its panels. Use Command for Ctrl on a Mac.</p>

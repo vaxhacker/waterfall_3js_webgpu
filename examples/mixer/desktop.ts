@@ -5,6 +5,9 @@ import { icon } from '@waterfallsim/studio/ui/icons'
 import { requiredElements } from '@waterfallsim/sdk/dom'
 
 export class DuetDesktop extends LitElement {
+  powerKey(app: string) {
+    return this.renderRoot.querySelector('#desktop-' + CSS.escape(app) + ' soft-key[data-power]')
+  }
   static override styles = [
     ...foundation,
     appsButtonStyles,

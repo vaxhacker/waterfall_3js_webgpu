@@ -462,7 +462,9 @@ test('Explorer edits the playing track and its effect, searches dials, opens dev
     await settle()
   }
   const heading = () => view.querySelector('h3')?.textContent
-  assert.deepEqual(rows().slice(0, 4).map(r => r.dataset.id), ['1', '1/1:px', '1/' + pitch, '1/1:wf33'])
+  assert.deepEqual(rows().slice(0, 7).map(r => r.dataset.id),
+    ['~song', '~changed', '~favorites', '~tags', '~recent', '~mine', '~shared'])
+  assert.deepEqual(rows().slice(7, 11).map(r => r.dataset.id), ['1', '1/1:px', '1/' + pitch, '1/1:wf33'])
   assert.equal(rows().filter(r => r.dataset.id.endsWith(':EQ')).length, 1)
   assert.ok(row('TapeA') && row('TapeB') && row('Master'))
   await click('1')
@@ -1225,7 +1227,7 @@ test('a second Explorer merges recent edits and pins with the first desk', async
   const other = 'modulation/lfo/D#depthD'
   a.toggle(pin)
   a.toggle(pin, 'folder/My set')
-  b.edited({}, other, { value: 0 }, {}, {}, { value: 34 })
+  b.edited(other, { value: 0 }, {}, {}, { value: 34 })
   b.toggle(other)
   const saved = new Library()
   assert.ok(saved.has(pin) && saved.has(other))

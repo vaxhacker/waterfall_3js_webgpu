@@ -194,6 +194,14 @@ class PX24Studio extends LitElement {
     if (!this.mapping) void this.map(i)
   }
 
+  /** Select the lane and step for inspection, including stored steps beyond
+   * a shortened loop. Neither the parameter values nor the clock change. */
+  async inspectLane(index: number, step?: number) {
+    if (index !== 0 && index !== 1) return
+    this.selectLane(index)
+    if (step !== undefined && Number.isInteger(step) && step >= 0 && step < steps) this.step = step
+    await this.updateComplete
+  }
   private selectLane(i: number) {
     if (this.mapping && this.mapping.index !== i) this.mapping.cancel()
     this.selected = i

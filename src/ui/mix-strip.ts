@@ -143,6 +143,12 @@ export class MixStrip extends SettingsPanel {
     this.toggleAttribute('data-many', (this.audioStrip?.sends?.length ?? 0) > 2)
   }
   protected override get sliderVisit() { return this.visit }
+  controlFor(key: string) {
+    if (key === 'name') return this.renderRoot.querySelector('mixer-channel-name')
+    if (key.startsWith('send-')) return this.renderRoot.querySelector('.send-' + CSS.escape(key.split('-').at(-1)!))
+    const id = CSS.escape(key)
+    return this.renderRoot.querySelector(`[data-control="${id}"], [data-setting="${id}"]`)
+  }
   private get strip(){
     return this.track==='Master'||isReturn(this.track)?undefined:strips.get(this.track)
   }

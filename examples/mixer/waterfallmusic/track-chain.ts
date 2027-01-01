@@ -1,3 +1,6 @@
+import { isField } from '@waterfallsim/studio/ui/catalog'
+import { deviceControl, landOn } from '@waterfallmusic/sdk/explorer-jump'
+import { deviceControls } from '@waterfallmusic/sdk/explorer-controls'
 import { sourceKey } from '@waterfallmusic/sdk/sequence'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import { emit } from '@waterfallsim/studio/ui/events'
@@ -190,6 +193,7 @@ export class MusicTrackChain extends SequencePanel {
     windowed: { type: Boolean, reflect: true },
     only: { attribute: false },
     shut: { state: true },
+    inspected: { state: true },
     refusal: { state: true },
   }
   static override styles = [mixerStyles, rackStyles, styles]
@@ -209,6 +213,7 @@ export class MusicTrackChain extends SequencePanel {
   declare only?: string | undefined
   /** The device in this window shows its bar only. The chain has its own state. */
   declare private shut?: boolean
+  declare private inspected: { uid: string; key: string; scene: MusicProject['scene'] } | undefined
   /** Why the last device could not be added. */
   declare private refusal?: string
   private readonly presets = new DevicePrograms(this)
@@ -467,10 +472,51 @@ export class MusicTrackChain extends SequencePanel {
     line?.scrollIntoView({ block: 'start', inline: 'nearest' })
     line?.focus({ preventScroll: true })
   }
+  /** Native Music controls have local names, scoped by the window's UID. */
+  async revealDeviceControl(key: string, label: string, current: () => boolean) {
+    if (!this.only || !current()) return false
+    this.shut = false
+    this.inspected = undefined
+    await this.updateComplete
+    const row = this.row(this.only)
+    if (!row || !current()) return false
+    // Effect copies share the dial names but own their own editable frame.
+    const slot = this.project.copies[this.only]
+    if (slot && 'effect' in slot && isField(key)) {
+      const found = await this.revealDeviceField(key, current)
+      if (found || !current()) return found
+    }
+    if (await deviceControl(row, key, label, current)) return true
+    if (!current() || !row.isConnected) return false
+    // Some graphical faces only expose an edit by changing the saved mode
+    // or lane first. Keep that state intact and show its exact editor here.
+    this.inspected = { uid: this.only, key, scene: this.project.scene }
+    await this.updateComplete
+    return landOn(row.querySelector('.inspected .field'), current)
+  }
+  private inspect(device: TrackDevice) {
+    const { inspected } = this
+    if (!inspected || inspected.uid !== device.uid || inspected.scene !== this.project.scene) return nothing
+    const field = deviceControls(this.project, device).find(c => c.key === inspected.key)
+    if (!field) return nothing
+    return html`<div class="inspected">
+      <div class="field" data-control=${field.key}>${field.view()}</div>
+      <button
+        type="button"
+        aria-label="Close parameter"
+        @click=${() => {
+          this.inspected = undefined
+        }}
+      >
+        ${icon('close', 16)}
+      </button>
+    </div>`
+  }
   /** Explorer opens one device by uid. Unfold its face even if its window was already open. */
   async revealDeviceField(field: Field, current: () => boolean) {
     if (this.only === undefined) return
     this.shut = false
+    this.inspected = undefined
     await this.updateComplete
     if (!current()) return
     const view = this.renderRoot.querySelector<InstrumentView>('instrument-view')
@@ -626,11 +672,13 @@ export class MusicTrackChain extends SequencePanel {
       ${
         out
           ? nothing
-          : html`<div class="face" ?data-off=${bypassed}>${guard(folded ? [uid] : [{}], () =>
-              liveFace(
-                folded || !refresh ? undefined : this.faces,
-                prepareDeviceView(this.project, this.transport, device, this.context),
-              ),
+          : html`<div class="face" ?data-off=${bypassed}>${alone ? this.inspect(device) : nothing}${guard(
+              folded ? [uid] : [{}],
+              () =>
+                liveFace(
+                  folded || !refresh ? undefined : this.faces,
+                  prepareDeviceView(this.project, this.transport, device, this.context),
+                ),
             )}</div>`
       }
     </rack-device>`
