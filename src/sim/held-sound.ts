@@ -36,13 +36,18 @@ export function watchHeldSounds(song: object, changed: () => void) {
   listeners.set(song, changed)
 }
 
+// A device with its own recording store can finish between song edits too.
+export function recordingChanged(song: object) {
+  listeners.get(song)?.()
+}
+
 /** A snapshot shares immutable recordings. Only a new recording replaces the map. */
 export const heldSounds = (song: object) => shelves.get(song)
 
 export function restoreHeldSounds(song: object, sounds?: HeldSounds) {
   if (sounds?.size) shelves.set(song, sounds)
   else shelves.delete(song)
-  listeners.get(song)?.()
+  recordingChanged(song)
 }
 type Owner = { song: () => object, passing?: ((strip: string) => boolean) | undefined }
 const owners = new WeakMap<BaseAudioContext, Owner>()

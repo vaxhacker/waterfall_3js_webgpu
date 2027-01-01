@@ -12,6 +12,9 @@ const api = await bundle(`
   export { MusicHistory } from '@waterfallmusic/sdk/history'
   export { ownSounds, soundShelf } from '@waterfallsim/studio/scene/held-sound'
   export { SongKeeper } from '@waterfallmusic/sdk/song-keeper'
+  export { rememberGrab, restoreGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
+  export { rememberReels, restoreReels } from '@waterfallmusic/sdk/constellation/threeweirs'
+  export { recordingChanged } from '@waterfallsim/studio/scene/held-sound'
 `)
 const empty = api.emptySong()
 /** Wait until the disk has nothing left to do. */
@@ -101,6 +104,45 @@ function browser(t) {
     return tab
   }
   return { disk, local, open }
+}
+
+for (const impatient of [false, true]) {
+  test('local stereo takes survive reload and Swap back via ' + (impatient ? 'draft' : 'disk'), async t => {
+    const { open } = browser(t)
+    const first = await open(new Map(), { impatient })
+    first.note(3)
+    const score = first.song()
+    await first.second()
+    const ice = { left: Float32Array.of(.5), right: Float32Array.of(-.25), rate: 44100, seamless: true }
+    api.restoreGrab(first.project.scene, { take: 1, seconds: 2, ice })
+    api.recordingChanged(first.project.scene)
+    await first.second()
+    assert.equal(first.song(), score)
+    const loaded = await first.reload()
+    assert.deepEqual(api.rememberGrab(loaded.project.scene)?.ice, ice)
+    loaded.documents.clear()
+    assert.equal(api.rememberGrab(loaded.project.scene), undefined)
+    const take = { left: Float32Array.of(.125), right: Float32Array.of(.25), rate: 48000 }
+    const copy = { ...take, right: Float32Array.of(-.5) }
+    api.restoreReels(loaded.project.scene, {
+      slot: 0, reels: [{ record: 0, take }],
+      copies: new Map([['copy-2', { slot: 3, reels: [undefined, { record: 2, take: copy }] }]]),
+    })
+    api.recordingChanged(loaded.project.scene)
+    const snapshot = loaded.documents.sounds
+    assert.equal(loaded.documents.sounds, snapshot)
+    await loaded.second()
+    const back = await loaded.reload()
+    const tapes = api.rememberReels(back.project.scene)
+    assert.deepEqual(tapes.reels[0].take, take)
+    assert.equal(tapes.copies.get('copy-2').slot, 3)
+    assert.deepEqual(tapes.copies.get('copy-2').reels[1].take, copy)
+    assert.equal(api.rememberGrab(back.project.scene), undefined)
+    back.documents.revert()
+    assert.equal(back.song(), score)
+    assert.deepEqual(api.rememberGrab(back.project.scene)?.ice, ice)
+    assert.equal(api.rememberReels(back.project.scene), undefined)
+  })
 }
 
 test('a first visit checks the disk, and a desk that nobody touched is not kept', async t => {

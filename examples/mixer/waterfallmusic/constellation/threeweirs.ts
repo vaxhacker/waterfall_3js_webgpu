@@ -1,5 +1,5 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
-import { atRate } from '@waterfallsim/studio/scene/held-sound'
+import { atRate, recordingChanged } from '@waterfallsim/studio/scene/held-sound'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Frame, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
 import type { StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
@@ -670,6 +670,7 @@ export function create(
     replace = 0,
     generation = 0
   // The song, or the audio graph for a host without songs.
+  let scene: object = ctx
   let owner: object = ctx
   // The setting of Record at which a set holds an armed reel. 0 for all others.
   const locks = reels.map(() => 0)
@@ -686,9 +687,12 @@ export function create(
   function keep(i: number, take: Take) {
     if (offline || !take.left.length) return
     const shelf = shelves.get(owner) ?? { slot: tapeSet, reels: [] }
-    const old = shelf.reels[i]?.take
-    shelf.reels[i] = { take: old && sameTake(old, take) ? old : take, record: locks[i]! }
+    const old = shelf.reels[i]
+    const saved = old && sameTake(old.take, take) ? old.take : take
+    if (old && saved === old.take && old.record === locks[i]) return
+    shelf.reels[i] = { take: saved, record: locks[i]! }
     shelves.set(owner, shelf)
+    recordingChanged(scene)
   }
   /** What the reels get from the shelf. An armed reel starts over, a held one goes
    * on looping its take. */
@@ -871,7 +875,10 @@ export function create(
     },
     stream(song, device) {
       own = device
-      if (!patch) owner = reelOwner(song, address)
+      if (!patch) {
+        scene = song
+        owner = reelOwner(song, address)
+      }
     },
     update(p, _root, tempo) {
       if (closed) return

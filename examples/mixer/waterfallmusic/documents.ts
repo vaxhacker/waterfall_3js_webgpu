@@ -1,5 +1,12 @@
 import { readCopies, type Copies } from '@waterfallmusic/sdk/effect-copies'
-import { heldSounds, restoreHeldSounds, type HeldSounds } from '@waterfallsim/studio/scene/held-sound'
+import {
+  heldSounds,
+  restoreHeldSounds,
+  type HeldSound,
+  type HeldSounds,
+} from '@waterfallsim/studio/scene/held-sound'
+import { rememberGrab, restoreGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
+import { rememberReels, restoreReels, type Shelf } from '@waterfallmusic/sdk/constellation/threeweirs'
 import {
   mixerBuses,
   checkedReturns,
@@ -660,6 +667,104 @@ function summary(
   }
 }
 
+// The browser stores stereo takes beside the other held sounds. Expose
+// their samples as parts so the emergency copy counts and encodes them too.
+type LocalTake = HeldSound &
+  (
+    | { kind: 'grab'; take: number; seconds: number; seamless: boolean }
+    | { kind: 'reel'; address: string; index: number; slot: number; record: number }
+  )
+const snapshots = new WeakMap<object, HeldSounds>()
+
+function recordings(scene: object) {
+  const held = heldSounds(scene)
+  const grab = rememberGrab(scene)
+  const tapes = rememberReels(scene)
+  if (!grab?.ice && !tapes) {
+    snapshots.delete(scene)
+    return held
+  }
+  const before = snapshots.get(scene)
+  const sounds = new Map(held)
+  // Preserve snapshot identity for unchanged takes. A score-only draft can
+  // then use the recordings of the last committed database transaction.
+  function add(key: string, sound: LocalTake) {
+    const last = before?.get(key) as LocalTake | undefined
+    if (
+      last &&
+      last.rate === sound.rate &&
+      last.parts[0] === sound.parts[0] &&
+      last.parts[1] === sound.parts[1] &&
+      (last.kind === 'grab' && sound.kind === 'grab'
+        ? last.take === sound.take && last.seconds === sound.seconds && last.seamless === sound.seamless
+        : last.kind === 'reel' &&
+          sound.kind === 'reel' &&
+          last.slot === sound.slot &&
+          last.record === sound.record)
+    ) {
+      sounds.set(key, last)
+    } else sounds.set(key, sound)
+  }
+  if (grab?.ice) {
+    const { left, right, rate, seamless } = grab.ice
+    add('Glacier Mill', {
+      kind: 'grab', take: grab.take, seconds: grab.seconds, seamless: !!seamless, rate, parts: [left, right],
+    })
+  }
+  function reels(address: string, shelf: Shelf) {
+    shelf.reels.forEach((reel, index) => {
+      if (!reel?.take.left.length) return
+      const { left, right, rate } = reel.take
+      add('Three Weirs ' + address + '/' + index, {
+        kind: 'reel', address, index, slot: shelf.slot, record: reel.record, rate, parts: [left, right],
+      })
+    })
+  }
+  if (tapes) reels('threeweirs', tapes)
+  for (const [address, shelf] of tapes?.copies ?? []) reels(address, shelf)
+  if (!sounds.size) {
+    snapshots.delete(scene)
+    return
+  }
+  if (before?.size === sounds.size && [...sounds].every(([key, sound]) => sound === before.get(key)))
+    return before
+  snapshots.set(scene, sounds)
+  return sounds
+}
+
+function recoverRecordings(scene: object, sounds?: HeldSounds) {
+  if (!sounds) return
+  const held = new Map(sounds)
+  const tapes = new Map<string, Shelf>()
+  for (const [key, sound] of sounds) {
+    const local = sound as LocalTake
+    if (
+      !(key === 'Glacier Mill' && local.kind === 'grab') &&
+      !(key.startsWith('Three Weirs ') && local.kind === 'reel')
+    ) continue
+    held.delete(key)
+    const { rate, parts } = local
+    const [left, right] = parts
+    if (!left?.length || !right || left.length !== right.length) continue
+    if (local.kind === 'grab') {
+      const { take, seconds, seamless } = local
+      restoreGrab(scene, { take, seconds, ice: { left, right, rate, seamless } })
+    } else {
+      const { address, index, slot, record } = local
+      const shelf: Shelf = tapes.get(address) ?? { slot, reels: [] }
+      shelf.reels[index] = { take: { left, right, rate }, record }
+      tapes.set(address, shelf)
+    }
+  }
+  if (tapes.size) {
+    const first = tapes.get('threeweirs') ?? { slot: 0, reels: [] }
+    tapes.delete('threeweirs')
+    restoreReels(scene, { ...first, copies: tapes })
+  }
+  restoreHeldSounds(scene, held.size === sounds.size ? sounds : held)
+  snapshots.set(scene, sounds)
+}
+
 /** Explicit, local song exchange. A swap keeps just one prior song in memory.
  * Neither a script calling save() nor an inspector needs any file permission. */
 export class MusicDocuments extends EventTarget {
@@ -891,9 +996,13 @@ export class MusicDocuments extends EventTarget {
     return this.previous?.text
   }
 
+  /** Local audio of the current song, for browser recovery only. */
+  get sounds() {
+    return recordings(this.project.scene)
+  }
   /** Local recordings of the other song. Never part of its portable file. */
   get otherSounds() {
-    return this.previous && heldSounds(this.previous.scene)
+    return this.previous && recordings(this.previous.scene)
   }
 
   /** Start over. Swap back returns to the song that was here. */
@@ -903,10 +1012,10 @@ export class MusicDocuments extends EventTarget {
   /** Open the song of an earlier visit, along with the one that it could swap back to. */
   recover(json: string, other?: string, held?: HeldSounds, otherHeld?: HeldSounds): void {
     const scene = {}
-    restoreHeldSounds(scene, held)
+    recoverRecordings(scene, held)
     this.open(json, scene)
     this.previous = other === undefined ? undefined : { text: other, scene: {} }
-    if (this.previous) restoreHeldSounds(this.previous.scene, otherHeld)
+    if (this.previous) recoverRecordings(this.previous.scene, otherHeld)
   }
 }
 
@@ -1029,10 +1138,11 @@ export class SongFiles extends LitElement {
       <input type="file" hidden accept=".json,application/json" ${ref(this.picker)} @change=${this.open}>
       <div class="actions">
         ${keyButton(html, { label: 'New' }, html`${icon('plus', 16)}New`, this.clear)}
-        ${keyButton(html, { label: 'Save' }, html`${icon('share', 16)}Save`, this.save)}
+        ${keyButton(html, { label: 'Save', hint: 'Save the song without device recordings' }, html`${icon('share', 16)}Save`, this.save)}
         ${keyButton(html, { label: 'Open' }, html`${icon('folder', 16)}Open`, () => this.picker.value?.click())}
         ${keyButton(html, { label: 'Swap back', disabled: !this.documents.canRevert }, html`${icon('swap', 16)}Swap back`, this.swap)}
       </div>
+      ${this.documents.sounds?.size ? html`<span>Device recordings stay in this browser. Save omits them.</span>` : null}
       ${this.problem ? html`<p role="alert">${this.problem}</p>` : null}
     `
   }

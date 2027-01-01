@@ -653,6 +653,7 @@ const recorders = await bundle(`
   export { MusicHistory } from '@waterfallmusic/sdk/history'
   export { addDevice, addStripDevice } from '@waterfallmusic/sdk/track-devices'
   export { devices } from '@waterfallmusic/sdk/constellation/bank'
+  export { watchHeldSounds } from '@waterfallsim/studio/scene/held-sound'
   export { readHopper, copyGrab, rememberGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
   export { copyReels, rememberReels, tapePanel } from '@waterfallmusic/sdk/constellation/threeweirs'
 `)
@@ -707,6 +708,28 @@ function recorder(t, id, patch, limit) {
   const step = (p, values) => { change(values); h.look(); p?.update() }
   return { song, h, now, change, step, player, input }
 }
+
+test('a finished grab or tape notifies recovery even if the edit was already saved', t => {
+  for (const id of ['glaciermill', 'threeweirs']) {
+    const glacier = id === 'glaciermill'
+    const { song, player, step, input } = recorder(t, id, glacier ? { seconds: 2 } : { slot: 0, delay1: 0 })
+    input.value = .25
+    const p = player()
+    step(p, glacier ? { take: 1, kept: 0 } : { record1: 2 })
+    let saved = false
+    recorders.watchHeldSounds(song.scene, () => {
+      saved ||= glacier ? !!recorders.rememberGrab(song.scene)?.ice : !!recorders.rememberReels(song.scene)?.reels[0]
+    })
+    if (glacier) p.update(145)
+    else {
+      for (let i = 0; i < 22; i++) p.block()
+      step(p, { record1: 0 })
+      p.block()
+    }
+    p.close()
+    assert.ok(saved, id)
+  }
+})
 
 test('Undo and Redo bring back the grab that Glacier Mill had at that step', t => {
   const { song, h, now, step, player, input } = recorder(t, 'glaciermill', { seconds: 2 })

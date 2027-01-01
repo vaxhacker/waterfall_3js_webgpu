@@ -1,4 +1,4 @@
-import { heldSounds, watchHeldSounds, type HeldSounds } from '@waterfallsim/studio/scene/held-sound'
+import { watchHeldSounds, type HeldSounds } from '@waterfallsim/studio/scene/held-sound'
 import { emptySong, type MusicDocuments } from '@waterfallmusic/sdk/documents'
 import { drawn } from '@waterfallmusic/sdk/opening'
 import { idle } from '@waterfallsim/studio/ui/spare-moments'
@@ -465,7 +465,7 @@ export class SongKeeper {
       const began = performance.now()
       const song = documents.save()
       const other = documents.other
-      const held = heldSounds(documents.project.scene)
+      const held = documents.sounds
       const otherHeld = documents.otherSounds
       this.cost = performance.now() - began
       if (!this.saved && !this.writing && !this.proven && !other && !held && song === emptySong()) {

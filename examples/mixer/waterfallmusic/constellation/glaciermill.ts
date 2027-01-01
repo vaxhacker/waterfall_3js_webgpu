@@ -1,3 +1,4 @@
+import { recordingChanged } from '@waterfallsim/studio/scene/held-sound'
 import { gestureAt } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Frame, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
 import {
@@ -556,7 +557,10 @@ function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
       frozen = held!.ice ?? history.grab(pending)
       if (frozen) {
         view = reading(frozen, true)
-        held!.ice = frozen
+        if (!held!.ice) {
+          held!.ice = frozen
+          if (owner && parked.get(owner) === held) recordingChanged(owner)
+        }
         pending = 0
       } else wait = frame + ctx.sampleRate / 2
     }
