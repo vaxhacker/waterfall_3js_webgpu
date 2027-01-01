@@ -689,6 +689,28 @@ test('an older GPU completion cannot dismiss a newer scene preview', async () =>
   assert.deepEqual(closed, [true])
 })
 
+test('only the current Quick renderer earns a completed playback frame', async () => {
+  const frames = []
+  const fences = []
+  const device = { queue: { onSubmittedWorkDone: () => new Promise(resolve => fences.push(resolve)) } }
+  const make = name => ({ quick: true, refineFrame: () => frames.push(name) })
+  const old = make('old'), current = make('current')
+  const lab = Object.assign(Object.create(m.Lab.prototype), {
+    device, ready: true, stage: { renderer: old },
+    pacer: { submit: () => 0, complete() {} },
+    graphics: { completed() {} },
+  })
+  Object.defineProperty(lab, 'measuringFrame', { value: false })
+  const submit = renderer => lab.submitted(device, 0, undefined, undefined, undefined, renderer)
+  submit(old)
+  lab.stage.renderer = current
+  submit()
+  submit(current)
+  for (const finish of fences) finish()
+  await Promise.resolve()
+  assert.deepEqual(frames, ['current'])
+})
+
 test('choosing a different material before the first full frame waits for its own pipelines', async () => {
   const scene = m.preset(0)
   const calls = []

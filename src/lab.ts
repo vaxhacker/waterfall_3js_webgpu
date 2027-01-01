@@ -1851,7 +1851,7 @@ export class Lab {
     this.waitShown = shown
     this.onWait(shown)
   }
-  private submitted(device: GPUDevice, now: number, sample?: FrameSample, loading?: LoadingView, load?: SceneLoad) {
+  private submitted(device: GPUDevice, now: number, sample?: FrameSample, loading?: LoadingView, load?: SceneLoad, frameRenderer?: Renderer) {
     const submitted = this.pacer.submit(now)
     const beside = this.ahead?.job
     const ready = this.scrubReady
@@ -1876,7 +1876,8 @@ export class Lab {
       }
       this.pacer.complete(submitted, completed)
       this.graphics.completed(completed)
-      if (this.renderer?.quick) this.renderer.refineFrame(completed,
+      // A preview, scrub or replaced scene cannot establish smooth playback for this renderer.
+      if (frameRenderer?.quick && frameRenderer === this.renderer) frameRenderer.refineFrame(completed,
         this.drawing && !this.stage.preparing && !this.pacer.software && !this.handheld)
       if (sample) sample.completionMs = completed - sample.atMs
       if (!this.ready) {
@@ -2222,7 +2223,7 @@ export class Lab {
           this.lastMotion = now
           this.onStats()
         }
-        this.submitted(device, now, sample, this.loadingView, this.sceneLoad)
+        this.submitted(device, now, sample, this.loadingView, this.sceneLoad, renderer)
         this.sceneLoad = undefined
         if (growing) this.invalidate()
         if (this.capture) {
