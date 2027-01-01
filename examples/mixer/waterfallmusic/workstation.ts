@@ -71,11 +71,15 @@ import type { MappingEdit } from '@waterfallsim/studio/scene/modulation'
 import type { VoiceId } from '@waterfallsim/studio/scene/voice'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import type { DuetDesktop } from '@waterfallmusic/sdk/desktop'
-import { withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
 import { stripTitles } from '@waterfallmusic/sdk/channel-title'
 import { audioTrackLimit, type MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
-import { createMusicControllers, type MusicMixer, type DeskTransport } from '@waterfallmusic/sdk/controllers'
+import {
+  absentParameters,
+  createMusicControllers,
+  type MusicMixer,
+  type DeskTransport,
+} from '@waterfallmusic/sdk/controllers'
 import '@waterfallmusic/sdk/monitor'
 import '@waterfallmusic/sdk/piano-keys'
 import '@waterfallmusic/sdk/speaker-strip'
@@ -647,7 +651,7 @@ export function createWorkstation(
   // from another app, but it cannot pull focus out of the current window.
   launcherOnly(shell, scope.signal)
   omitSimulationSources(shell, scope.signal)
-  omitParameters(shell, Object.keys(withoutSceneEffects), scope.signal)
+  omitParameters(shell, absentParameters, scope.signal)
   // Another song has patterns of its own.
   documents.addEventListener('change', () => releasePatterns(sequence), { signal: scope.signal })
   project.addEventListener(
