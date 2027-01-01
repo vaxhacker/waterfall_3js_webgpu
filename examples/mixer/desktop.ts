@@ -10,7 +10,12 @@ interface Typed {
   before: string
   /** An input event followed. Enter alone announces a change that never comes. */
   changed: boolean
+  /** What the last key left in the field, unless the field is still taking it in. */
+  left: string | undefined
 }
+/** A controller, Undo or a script has set the field since the last key. Nothing that
+ * was typed is left in it, so there is nothing to give up either. */
+const replaced = ({ field, left }: Typed) => left !== undefined && field.value !== left
 
 export class DuetDesktop extends LitElement {
   static override styles = [
@@ -277,8 +282,8 @@ export class DuetDesktop extends LitElement {
       'beforeinput',
       event => {
         const field = event.composedPath()[0]
-        if (!(field instanceof HTMLInputElement) || typed?.field === field) return
-        const edit: Typed = { field, before: field.value, changed: false }
+        if (!(field instanceof HTMLInputElement) || (typed?.field === field && !replaced(typed))) return
+        const edit: Typed = { field, before: field.value, changed: false, left: field.value }
         typed = edit
         // Enter and leaving the field both end the edit. These two events
         // can stay inside the shadow root of the field, so listen right there.
@@ -295,7 +300,15 @@ export class DuetDesktop extends LitElement {
     this.addEventListener(
       'input',
       event => {
-        if (typed && typed.field === event.composedPath()[0]) typed.changed = true
+        const edit = typed
+        if (!edit || edit.field !== event.composedPath()[0]) return
+        edit.changed = true
+        // Some fields edit the song with every digit, and then write their number in
+        // their own way, 7 for 07. That is done by the next task.
+        edit.left = undefined
+        window.setTimeout(() => {
+          edit.left = edit.field.value
+        }, 0)
       },
       true,
     )
@@ -305,7 +318,8 @@ export class DuetDesktop extends LitElement {
       'keydown',
       event => {
         if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return
-        givenUp = typed?.changed && typed.field === event.composedPath()[0] ? typed : undefined
+        givenUp =
+          typed?.changed && typed.field === event.composedPath()[0] && !replaced(typed) ? typed : undefined
         typed = undefined
       },
       true,
