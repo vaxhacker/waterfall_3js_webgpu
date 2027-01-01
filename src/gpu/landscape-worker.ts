@@ -131,9 +131,18 @@ export class LandscapeWorker {
       // Failed workers report an error. A hung job must also yield to the
       // normal CPU fallback, including in the single-file edition. One slow
       // job ends only this worker. The next landscape starts another.
-      const timeout = setTimeout(() => {
+      const expire = () => {
+        if (!this.pending || this.worker !== worker || this.sequence !== id) return
         logger('Performance').warn('A landscape took more than 10 seconds, so it is built without the helper')
         this.release()
+      }
+      // After a driver stall, the overdue timer can run before a reply
+      // already queued by the worker. Give the page one short opportunity
+      // to deliver it. A genuinely hung worker still has a bounded exit.
+      const deadline = performance.now() + patience
+      let timeout = setTimeout(() => {
+        if (performance.now() > deadline + 250) timeout = setTimeout(expire, 100)
+        else expire()
       }, patience)
       return reply.finally(() => clearTimeout(timeout))
     } catch (error) {
