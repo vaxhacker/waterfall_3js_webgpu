@@ -98,6 +98,7 @@ function plan(slot, mic, headroom, first) {
 // once per 16 samples skips chunks of a reflection while dragging a stand.
 const roomSlew = 1-Math.exp(-1/(sampleRate*.012))
 const roomSettle = Math.ceil(sampleRate*.012*24)
+const preFrames = Math.ceil(sampleRate*.016)
 class WaterRoom {
   constructor() {
     this.pos = 0
@@ -113,6 +114,8 @@ class WaterRoom {
     this.t = new Float64Array(27)
     this.p = new Float64Array(27)
     this.reflections = false
+    this.preFade = 0
+    this.preNext = 0
     this.left = 0
     this.right = 0
   }
@@ -138,6 +141,7 @@ class WaterRoom {
     }
     if (paths) this.reflections=true
     if (first) this.p.set(t)
+    if (!this.preFade) this.movePre()
     // A Room drag usually moves just the dry/wet pair. Compare against
     // the current state so a new edit never cuts a moving reflection short.
     this.settling=0
@@ -150,6 +154,15 @@ class WaterRoom {
       }
     }
   }
+  movePre() {
+    // Slewing a large delay increase can move the read head backwards.
+    // Keep short edits continuous, limiting their initial speed change
+    // to half a sample per frame. Crossfade larger jumps at fixed offsets.
+    if (Math.abs(this.t[6]-this.p[6])*roomSlew>.5) {
+      this.preNext=this.t[6]
+      this.preFade=preFrames
+    }
+  }
   read(buf,offset) {
     let i = this.pos - offset
     if (i < 0) i += this.size
@@ -160,7 +173,7 @@ class WaterRoom {
     return buf[a] + (buf[a+1===this.size ? 0 : a+1] - buf[a]) * (i-a)
   }
   step(l,r) {
-    const p=this.p, v=this.v
+    const p=this.p, v=this.v, pre=this.p[6]
     // After 24 time constants even the longest delay is within 2 millionths
     // of a sample at 96 kHz. Skip the smoothing loop when the room is still.
     if (this.settling) {
@@ -170,11 +183,29 @@ class WaterRoom {
       } else smooth(p,this.t,roomSlew)
       if (!--this.settling) p.set(this.t)
     }
+    if (this.preFade) p[6]=pre
     this.l[this.pos]=l
     this.r[this.pos]=r
-    const a=this.read(this.l,p[6]), b=this.read(this.r,p[6])
-    const left = a + .36*this.read(this.r,p[6]+sampleRate*.011)
-    const right = b + .36*this.read(this.l,p[6]+sampleRate*.017)
+    let left = this.read(this.l,p[6]) + .36*this.read(this.r,p[6]+sampleRate*.011)
+    let right = this.read(this.r,p[6]) + .36*this.read(this.l,p[6]+sampleRate*.017)
+    if (this.preFade) {
+      // Complementary gains keep a constant input level unchanged. Apply
+      // the same curve to both ears before driving the feedback network.
+      const next=this.preNext
+      const x=1-(--this.preFade)/preFrames, mix=x*x*(3-2*x)
+      left+=mix*(this.read(this.l,next)+.36*this.read(this.r,next+sampleRate*.011)-left)
+      right+=mix*(this.read(this.r,next)+.36*this.read(this.l,next+sampleRate*.017)-right)
+      if (!this.preFade) {
+        p[6]=next
+        // A rapid edit can replace the destination while both taps play.
+        // Finish the current fade, then take only the latest request.
+        if (next!==this.t[6]) {
+          this.movePre()
+          this.mixOnly=false
+          this.settling=roomSettle
+        }
+      }
+    }
     let earlyL=0,earlyR=0
     if (this.reflections) {
       // Convolve the room send with the six arrivals directly. Delay

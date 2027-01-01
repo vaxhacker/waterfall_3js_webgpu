@@ -372,6 +372,37 @@ for (const rate of [32000, 44100, 48000, 96000]) {
   })
 }
 
+test('switching from Open river to Gorge never sweeps backwards through an earlier pulse', () => {
+  for (const rate of [44100, 48000, 96000]) {
+    const frames = ms => Math.round(rate * ms / 1000)
+    const space = id => fieldFrame({ ...clean, audioFieldRigSpace: id, audioFieldRigWet: 100 }).space
+    const room = processor(rate, { ...clean, audioFieldRigSpace: 1, audioFieldRigWet: 100 }).work.room
+    // The 9 and 26 ms arrivals have passed. No feedback can arrive before
+    // 38.7 ms, and the new direct arrival is due at 93 ms.
+    let first = 0
+    for (let i = 0; i < frames(30); i++) {
+      room.step(i < frames(1) ? .1 : 0, 0)
+      first = Math.max(first, Math.abs(room.left))
+    }
+    assert.ok(first > .04)
+    room.configure(space(2), false)
+    for (let i = 0; i < frames(7); i++) {
+      room.step(0, 0)
+      assert.equal(Math.abs(room.left) + Math.abs(room.right), 0, rate + ' Hz, frame ' + i)
+    }
+    // Change our minds twice before the first fade completes.
+    room.configure(space(3), false)
+    for (let i = 0; i < frames(2); i++) room.step(0, 0)
+    room.configure(space(1), false)
+    for (let i = 0; i < frames(40); i++) {
+      room.step(0, 0)
+      assert.ok(Number.isFinite(room.left + room.right))
+    }
+    assert.equal(room.p[6], space(1).pre * rate)
+    assert.equal(room.preFade, 0)
+  }
+})
+
 test('Room drags preserve the full smoothing path through interrupted reflection edits', () => {
   for (const rate of [48000, 96000]) {
     const base = { ...clean, audioFieldRigSpace: api.sceneIR, audioFieldRigResponse: 1 }
