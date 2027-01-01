@@ -523,8 +523,10 @@ test('dragging the last MIDI effect past the instruments cannot send it back to 
     api.addDevice(project, 1, key)
   await desktop.open('midi')
   await settle()
-  const rows = deep('rack-device').filter(row => row.offset !== undefined)
-  assert.deepEqual(rows.map(row => row.offset), [0, 1, 2, 0])
+  const rows = deep('rack-device', deep('midi-channel-mixer')[0])
+  assert.deepEqual(rows.map(row => row.dataset.device), ['px', 'pitch', 'timing', 'foreverfalls'])
+  assert.deepEqual(rows.map(row => row.offset), [0, 1, 2, undefined])
+  assert.equal(rows[3].shadowRoot.querySelector('.grip'), null)
   rows.forEach((row, i) => {
     row.getBoundingClientRect = () => ({ top: 40 * i, bottom: 40 * (i + 1), left: 0, right: 100 })
   })
@@ -534,6 +536,9 @@ test('dragging the last MIDI effect past the instruments cannot send it back to 
   head.dispatchEvent(pointer(window, 'pointerdown', 100))
   head.dispatchEvent(pointer(window, 'pointermove', 140))
   head.dispatchEvent(pointer(window, 'pointerup', 140))
+  await settle()
+  assert.deepEqual(deep('rack-device', deep('midi-channel-mixer')[0]).map(row => row.dataset.device),
+    ['px', 'pitch', 'timing', 'foreverfalls'])
   assert.deepEqual([...project.sequence.chain(1).order], ['pitch', 'timing'])
 })
 
