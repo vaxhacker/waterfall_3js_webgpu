@@ -1061,6 +1061,92 @@ test('a recall in the middle of a longer cycle keeps the bars that were played',
   for (const at of [8.1, 10.1, 12.1]) assert.deepEqual(heard(at), [fresh, fresh], 'at ' + at)
 })
 
+/** A song whose page turns on the bar line at 4 s, with a steady tone at the lowest
+ * note of each bar. page(from, to) lists the tones of that time, in order. */
+async function turning(t) {
+  const view = desk(t)
+  const { s, song, transport, run, ctx } = view
+  s.clock(120, 16)
+  const use = pages(s)
+  let cost = 0
+  t.mock.method(song.receiver, 'render', () => {
+    const sound = new Sound({ length: Math.ceil(s.seconds * rate) })
+    for (let bar = 0; bar < s.bars; bar++) {
+      const notes = s.messages().filter(e => e.bytes[0] === 0x90 && Math.floor(e.seconds / 2 + 1e-9) === bar)
+      const low = Math.min(...notes.map(e => e.bytes[1]))
+      for (const side of sound.sides) side.fill(low, bar * 2 * rate, (bar + 1) * 2 * rate)
+    }
+    ctx.currentTime += cost
+    return sound
+  })
+  await transport.play()
+  const { start } = transport
+  run(start + 3)
+  use({ cue: 2, armed: 8, boundary: 16 })
+  return {
+    ...view,
+    /** Seconds that every further render blocks the page. */
+    block: seconds => { cost = seconds },
+    page(from, to) {
+      const [tone] = ctx.listen(song.destination(1, 'Wf33'), start + from, start + to)
+      return [...new Set(tone.map(Math.round))]
+    },
+  }
+}
+
+test('a fader that moves across the bar line leaves the recalled page alone', async t => {
+  const { song, transport, run, ctx, page } = await turning(t)
+  const { start } = transport
+  run(start + 3.97)
+  for (let i = 1; i < 10; i++) {
+    // Move the fader between two ticks of the transport.
+    ctx.currentTime += 0.008
+    song.tune({ audioMixFallsDry: -i })
+    ctx.currentTime += 0.008
+    t.mock.timers.tick(16)
+  }
+  run(start + 5)
+  const old = page(3.9, 3.999)
+  const fresh = page(4.001, 4.9)
+  assert.equal(old.length, 1)
+  assert.equal(fresh.length, 1)
+  assert.notEqual(fresh[0], old[0])
+})
+
+for (const [when, seconds] of [[-0.1, 0], [-0.02, 0], [-0.01, 0], [0.004, 0], [-0.1, 0.3]]) {
+  test(`an edit ${when * 1000} ms from the bar line keeps the recalled page, with a render of ${seconds * 1000} ms`, async t => {
+    const { s, transport, run, block, page } = await turning(t)
+    const { start } = transport
+    run(start + 4 + when)
+    block(seconds)
+    s.setChannel(1, { volume: 90 })
+    run(start + 4.9)
+    const [old] = page(3.7, 3.8)
+    const fresh = page(4.001, 4.9)
+    assert.equal(fresh.length, 1)
+    assert.notEqual(fresh[0], old)
+    assert.equal(transport.playingVersion, s.performanceVersion, 'the edit has arrived')
+  })
+}
+
+test('a page that is rendered too late crosses over once, without a click', async t => {
+  const { song, transport, run, ctx, block, page } = await turning(t)
+  const { start } = transport
+  run(start + 3.58)
+  block(0.5)
+  run(start + 6)
+  const [old] = page(3.7, 3.8)
+  const [fresh] = page(5.8, 5.9)
+  assert.notEqual(fresh, old)
+  const [tone] = ctx.listen(song.destination(1, 'Wf33'), start + 3.9, start + 5.9)
+  let changes = 0
+  for (let i = 1; i < tone.length; i++) {
+    assert.ok(Math.abs(tone[i] - tone[i - 1]) < 0.1, `${tone[i - 1]} to ${tone[i]} at ${3.9 + i / rate} s`)
+    if (Math.round(tone[i]) === fresh && Math.round(tone[i - 1]) !== fresh) changes++
+  }
+  assert.equal(changes, 1)
+})
+
 test('a recall inside a loop range turns on the jump, and old bars do not come back', async t => {
   const { s, song, transport, run, midi } = desk(t)
   s.clock(120, 16)
