@@ -176,6 +176,7 @@ export class DuetDesktop extends LitElement {
     .pictures p button {text-decoration:underline;min-height:36px}
     .patch [aria-pressed=true] {background:#95f0cf;color:#102a27}
     .patch input[type=number]{max-width:64px}
+    @media(max-width:479px){nav button[data-id=explorer] span {display:none}}
     @media(max-width:424px){nav:has(history-buttons) button[data-id=wallpaper] {display:none}}
     @media(max-width:840px){nav button[data-id=octopus], nav button[data-id=lfo],nav button[data-id=notes]{display:none}}
     @media(max-width:650px){nav b{display:none}}
