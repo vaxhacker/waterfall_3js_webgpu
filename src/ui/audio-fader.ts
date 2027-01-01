@@ -101,10 +101,10 @@ export class AudioFader extends LitElement {
     const input = (e: Event) => {
       const next = Number((e.currentTarget as HTMLInputElement).valueAsNumber.toFixed(1))
       this.hand.move(next)
-      // Draw the held readout, rotation and accessible value in this Lit
-      // batch, even when no live mixer snapshot is due yet.
-      if (this.hand.value !== undefined) this.requestUpdate()
       this.tune(next)
+      // An edit from the other fader can restore the original level in
+      // this same turn. Lit sees no change, but the native thumb moved.
+      this.requestUpdate()
     }
     const press = (e: PointerEvent) => {
       const relative = mode === 'Dry' && !!knobHost(this)?.response?.slider

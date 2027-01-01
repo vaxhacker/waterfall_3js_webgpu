@@ -314,3 +314,32 @@ test('a MIDI meter resolves its output only on demand and forgets the last route
   assert.equal(sample(), false)
   mixer.remove()
 })
+
+test('the bank and editor agree after opposite fader moves in one turn', async t => {
+  const { desk: { project, desktop, shell }, window } = musicDesk(t)
+  const id = project.addAudioTrack()
+  const key = 'audioMix' + id + 'Dry'
+  project.tune({ [key]: 0 })
+  await desktop.open('mixer')
+  const mixer = shell.shadowRoot.querySelector('sound-mixer')
+  await mixer.updateComplete
+  await mixer.selectSource(id)
+  const fader = section => mixer.shadowRoot.querySelector(section + ' mix-strip[track="' + id + '"]')
+    .shadowRoot.querySelector('audio-fader[mode=Dry]')
+  const bank = fader('.generators'), editor = fader('.editor')
+  const input = fader => fader.shadowRoot.querySelector('input[type=range]')
+  const set = (fader, value) => {
+    const range = input(fader)
+    range.valueAsNumber = value
+    range.dispatchEvent(new window.Event('input', { bubbles: true, composed: true }))
+    assert.equal(project.settings[key], value)
+  }
+  for (const [first, last] of [[editor, bank], [bank, editor]]) {
+    set(first, -44)
+    set(last, 0)
+    await mixer.updateComplete
+    await Promise.all([editor.updateComplete, bank.updateComplete])
+    assert.equal(input(first).valueAsNumber, 0)
+    assert.equal(input(last).valueAsNumber, 0)
+  }
+})
