@@ -115,14 +115,20 @@ export function tapeSeconds(s: TimingState, key: KeyMap, rate: number) {
   return (deck + head + magnet) / rate
 }
 
+/** Effects that take up to five frames while they are on, and none on bypass or at Mix 0. */
+export const lightWaits: ReadonlySet<string> = new Set<string>(['AUDIOWARMER', 'RIPTIDE', 'FUMAR0LE'] satisfies RackEffect[])
+export function lightSeconds(s: TimingState, key: KeyMap, order: readonly RackEffect[], rate: number) {
+  return (order.includes('AUDIOWARMER') ? warmSeconds(s, key, rate) : 0) +
+    (order.includes('RIPTIDE') ? riptideSeconds(s, key, rate) : 0) +
+    (order.includes('FUMAR0LE') ? ventSeconds(s, key, rate) : 0)
+}
+
 export function workletSeconds(s: TimingState, key: KeyMap, order: readonly RackEffect[], rate: number) {
   return (order.includes('Converter') ? converterSeconds(s, key, rate) : 0) +
     (order.includes('Tape') ? tapeSeconds(s, key, rate) : 0) +
     (order.includes('UNDERTOW') ? undertowSeconds(s, key, rate) : 0) +
     (order.includes('Drive') ? driveSeconds(s, key, rate) : 0) +
-    (order.includes('AUDIOWARMER') ? warmSeconds(s, key, rate) : 0) +
-    (order.includes('RIPTIDE') ? riptideSeconds(s, key, rate) : 0) +
-    (order.includes('FUMAR0LE') ? ventSeconds(s, key, rate) : 0)
+    lightSeconds(s, key, order, rate)
 }
 
 /** The common Master is behind the two parallel stages but it must also

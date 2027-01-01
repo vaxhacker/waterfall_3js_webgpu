@@ -249,7 +249,7 @@ export function insertPath(
   let warmth: ReturnType<typeof audiowarmerInsert> | undefined
   const colors: ColorRoute[] = []
   const extensions: HostedRoute[] = []
-  const extra = hosted.reduce((n, effect) => n + effect.frames(ctx.sampleRate, !!ctx.audioWorklet), 0) / ctx.sampleRate
+  let extra = hosted.reduce((n, effect) => n + effect.frames(ctx.sampleRate, !!ctx.audioWorklet), 0) / ctx.sampleRate
   // Make only the requested ports. A new location needs a rack crossfade,
   // while a knob move or bypass changes the existing processor in place.
   const boards: {
@@ -730,7 +730,11 @@ export function insertPath(
     output.disconnect()
   }
   return {
-    hosted, extensions, extra,
+    hosted, extensions,
+    /** Seconds that the hosted effects take. A further copy of AUDIOWARMER, RIPTIDE or
+     * FUMAR0LE changes it with its bypass. Set it ahead of the `update` with that bypass. */
+    get extra() { return extra },
+    set extra(seconds) { extra = seconds },
     get order() { return order },
     get eq() { return eq },
     /** What goes into this rack and what comes out, for a view without an EQ. */
@@ -739,6 +743,8 @@ export function insertPath(
       return plain
     },
     get requestedClock() { return clock + towClock + burnClock + tapeClock + ripClock + warmClock + ventClock },
+    /** The part of it that `lightSeconds` counts. */
+    get lightClock() { return ripClock + warmClock + ventClock },
     get clockReady() {
       const a = sampler?.ready, b = towClock ? tow?.unit.ready : undefined
       const c = tapeClock ? deck?.ready : undefined, d = burnClock ? burn?.unit.ready : undefined
