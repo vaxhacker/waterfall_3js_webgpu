@@ -197,11 +197,15 @@ test('generated and layered notes share the receiving channel rack and input met
   sequence.editChain(3, { add: 'pitch' })
   sequence.editChain(3, { set: { semitones: 5 } })
   assert.deepEqual(wire('input'), input)
-  assert.deepEqual(wire('output'), input.map(e => ({
+  // The chain gives its notes numbers of their own. Each needs one start and one end.
+  const heard = events => events.map(({ voice, ...e }) => e)
+  const played = wire('output')
+  assert.deepEqual(heard(played), heard(input.map(e => ({
     ...e, bytes: [e.bytes[0], e.bytes[1] + 5, e.bytes[2]],
-  })))
+  }))))
+  assert.equal(new Set(played.map(e => e.voice)).size, on.length)
   sequence.editChain(3, { bypass: 'pitch', off: true })
-  assert.deepEqual(wire('output'), input)
+  assert.deepEqual(heard(wire('output')), heard(input))
   sequence.setChannel(3, {mute:true})
   assert.deepEqual(wire('input'), input)
   assert.deepEqual(wire('output'), [])

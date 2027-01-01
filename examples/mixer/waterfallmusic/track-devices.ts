@@ -27,7 +27,6 @@ import {
 import { editedPattern } from '@waterfallmusic/sdk/pattern-slot'
 import {
   channelNumbers,
-  patternSlots,
   sourceKey,
   processesMidi,
   type NotePattern,
@@ -645,23 +644,9 @@ function lanes({ sequence }: MusicProject, channel: number) {
     .filter(track => sequence.primary(track) === channel)
     .sort((a, b) => Number(b === main) - Number(a === main))
 }
-/** A single generator can share an implicit step lane. Store explicit order
- * when someone edits the sources or moves across one. A blank lane by itself is
- * never a device: PX shows once it was added or has steps. */
-function sourceStages(project: MusicProject, lane: number): GeneratorStage[] {
-  const { sequence } = project
-  const { stages, active, layer, patches, px: added } = sequence.generator(lane)
-  if (stages) return stages
-  const replaced = !!active && !layer && !patches[active]?.stepSource
-  const used = sequence.pattern(lane).on || patternSlots.some(slot => sequence.occupied(lane, slot))
-  const list: GeneratorStage[] = []
-  if (added || layer || used) list.push({ id: 'px', after: 0, rank: 0, bypass: replaced })
-  if (active) list.push({ id: active, after: 0, layer: !!layer || replaced })
-  return list
-}
 function sourcesOn(project: MusicProject, channel: number) {
   if (!project.tracks.midi.includes(channel)) return []
-  return lanes(project, channel).map(lane => ({ lane, stages: sourceStages(project, lane) }))
+  return lanes(project, channel).map(lane => ({ lane, stages: project.sequence.sourceStages(lane) }))
 }
 export function sourceDevice(project: MusicProject, lane: number, generator: boolean | string = false) {
   const channel = project.sequence.primary(lane)
@@ -677,7 +662,7 @@ function sourceRow(project: MusicProject, channel: number, lane: number, stage: 
   const { id } = stage
   const entry = id === 'px' ? px : entries.get(generatorKey(id))!
   const edit = (change: (items: GeneratorStage[]) => GeneratorStage[]) => {
-    const stages = sourceStages(project, lane)
+    const stages = sequence.sourceStages(lane)
     sequence.setGenerator(lane, {
       active: null,
       patches: sequence.generator(lane).patches,
@@ -1176,7 +1161,7 @@ function install(project: MusicProject, channel: number, entry: CatalogEntry) {
       sequence.setGenerator(lane, { ...state, px: true })
       return
     }
-    const stages = sourceStages(project, lane)
+    const stages = sequence.sourceStages(lane)
     const present = stages.find(stage => stage.id === 'px')
     if (present) present.bypass = false
     else stages.push({ id: 'px', after })
@@ -1195,11 +1180,11 @@ function install(project: MusicProject, channel: number, entry: CatalogEntry) {
   else if (entry.key === generatorKey(id)) {
     const lane = writer(project, channel)
     const state = sequence.generator(lane)
-    const stages = sourceStages(project, lane)
+    const stages = sequence.sourceStages(lane)
     const after = sequence.chain(channel).order.filter(processesMidi).length
     const patch = state.patches[id] ?? deviceDefaults(generators[id]!)
     const route = sequence.routing(lane)
-    const written = sequence.pattern(lane).on || patternSlots.some(slot => sequence.occupied(lane, slot))
+    const written = sequence.usesPx(lane)
     const incoming = !!route.feed || !!route.take?.active || sequence.score(channel).notes.length > 0
     if (!state.stages && !state.active && !state.px && !written && !incoming && !after) {
       sequence.setGenerator(lane, { ...state, active: id, patches: { ...state.patches, [id]: patch } })
