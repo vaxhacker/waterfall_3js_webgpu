@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { sameSamples } from './transport/pcm.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -30,7 +31,7 @@ test('a refused module or a browser without SIMD retains the original Warp reade
   assert.equal(await slow.prepareWarpSearch(), undefined)
   const blocked = load({ compile: async () => { throw new Error('disabled') } })
   assert.equal(await blocked.prepareWarpSearch(), undefined)
-  assert.deepEqual(render(blocked, true, 2), render(slow, true, 2))
+  sameSamples(render(blocked, true, 2), render(slow, true, 2))
 })
 
 test('paired pitch and splice scores keep each stereo sum in the original order', () => {
@@ -43,39 +44,55 @@ test('paired pitch and splice scores keep each stereo sum in the original order'
     const positions = Float64Array.from({ length: 48 }, (_, i) =>
       sample(start + (i + i * 13 % 19 / 19) * (width - mid - 1) / 48))
     const distance = simd.pitch(l, r, origin, dir, start, width, positions)
-    for (let lag = 4; lag <= mid - mid % 8; lag += 4) {
+    const lagScore = lag => {
       let power = 0, error = 0
       for (const i of positions) {
         const j = i + dir * lag
         power += l[i] * l[i] + r[i] * r[i] + l[j] * l[j] + r[j] * r[j]
         error += (l[i] - l[j]) ** 2 + (r[i] - r[j]) ** 2
       }
-      assert.equal(distance(lag), power < 1e-8 ? 1 : error / power)
+      return power < 1e-8 ? 1 : error / power
     }
+    for (let lag = 4; lag <= mid - mid % 8; lag += 4) assert.equal(distance(lag), lagScore(lag))
+    for (const start of [4, 129, mid - 7]) {
+      const fine = simd.refine(start, 4)
+      for (let n = 0; n < 8; n++) assert.equal(fine[n], lagScore(start + n))
+    }
+    assert.equal(simd.refine(mid - 6, 4), undefined)
     for (const step of [1.5, 7.12, 10 - 1e-13]) {
       const a = 45.13, first = 2019, stride = 7
       const scores = simd.splice(l, r, origin, dir, a, step, first, stride, 77)
-      for (let n = 0; n < 154; n++) {
+      const spliceScore = pos => {
         let power = 0, error = 0
         for (let k = 0; k < 16; k++) {
-          const i = sample(a + k * step), j = sample(first + n * stride + k * step)
+          const i = sample(a + k * step), j = sample(pos + k * step)
           power += l[i] * l[i] + r[i] * r[i] + l[j] * l[j] + r[j] * r[j]
           error += (l[i] - l[j]) ** 2 + (r[i] - r[j]) ** 2
         }
-        assert.equal(scores[n], error / (power + 1e-12))
+        return error / (power + 1e-12)
       }
+      for (let n = 0; n < 154; n++) assert.equal(scores[n], spliceScore(first + n * stride))
+      const last = first + 153 * stride
+      for (const start of [first, first + 73, last - 13]) {
+        const fine = simd.refine(start, 7)
+        for (let n = 0; n < 14; n++) assert.equal(fine[n], spliceScore(start + n))
+      }
+      for (const [pos, pairs] of [[first - 1, 2], [first + .5, 2], [last, 1], [first, 0], [first, 513]])
+        assert.equal(simd.refine(pos, pairs), undefined)
+      assert.equal(simd.splice(l, r, origin, dir, a, step, first, stride, 1), undefined)
+      assert.equal(simd.refine(first, 1), undefined, 'a rejected search discards the old window')
     }
   }
 })
 
-function render(engine, reverse, quality, length = 32768, loop = false) {
+function render(engine, reverse, quality, length = 32768, loop = false, l = left, r = right) {
   const cursor = {
     lo: 19, hi: length + 19, len: length, reverse, mode: loop ? 'loop' : 'sample',
     loopStart: 7, loopEnd: length - 4, seam: 0, pos: 0, speed: .92,
   }
   const patch = { warp: 4, warpStyle: 0, warpRatio: 217, warpAnchor: 33, warpTarget: 49,
     warpQuality: quality, warpProtect: 50, grainMs: 12, pingPong: 1 }
-  const reader = new engine.WarpReader(cursor, left, right, patch, 48000, 44100, 123, 164.81)
+  const reader = new engine.WarpReader(cursor, l, r, patch, 48000, 44100, 123, 164.81)
   const out = new Float64Array(2 * length)
   for (let i = 0; i < length; i++) {
     reader.process(cursor)
@@ -108,18 +125,23 @@ test('spreading two markers in all six Warp styles keeps the same stereo samples
   for (let style = 0; style < 6; style++) {
     const actual = drag(fast, style)
     assert.ok(actual.every(Number.isFinite) && actual.some(x => x !== 0))
-    assert.deepEqual(actual, drag(slow, style), 'Warp style ' + style)
+    sameSamples(actual, drag(slow, style), 'Warp style ' + style)
   }
 })
 
 test('Warp preserves both channels across trims, reverse, reflection and successive voices', async () => {
   const calls = new Set()
+  let finePitch = 0
   const checked = load({
     ...WebAssembly, compile: WebAssembly.compile, Memory: WebAssembly.Memory,
     Instance: class {
       constructor(module) {
         const { memory, score } = new WebAssembly.Instance(module).exports
-        this.exports = { memory, score(...args) { calls.add(args[3]); score(...args) } }
+        this.exports = { memory, score(...args) {
+          calls.add(args[3])
+          if (args[1] === 1 && args[3] === 48) finePitch++
+          score(...args)
+        } }
       }
     },
   })
@@ -127,9 +149,17 @@ test('Warp preserves both channels across trims, reverse, reflection and success
   for (const length of [189, 339, 4089, 32768]) for (const reverse of [false, true]) {
     for (const quality of [1, 2]) {
       const args = [reverse, quality, length, length <= 4089]
-      assert.deepEqual(render(checked, ...args), render(slow, ...args))
+      sameSamples(render(checked, ...args), render(slow, ...args))
     }
   }
+  // Random noise can leave the prior pitch unchanged. Give both channels
+  // the same pitched recording to exercise the fine scan in a real voice.
+  const note = Float32Array.from({ length: 32768 }, (_, i) => Math.sin(2 * Math.PI * i / 81))
+  for (const reverse of [true, false]) for (const quality of [1, 2]) {
+    const args = [reverse, quality, 16384, false, note, note]
+    sameSamples(render(checked, ...args), render(slow, ...args))
+  }
+  assert.ok(finePitch > 0)
   assert.deepEqual(calls, new Set([16, 48]))
 })
 

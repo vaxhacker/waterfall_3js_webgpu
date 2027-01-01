@@ -15,6 +15,14 @@ function kernel(
   const scores = new Float64Array(bytes, 34304, 1024)
 
   function copy(left: Float32Array, right: Float32Array, first: number, direction: number, size: number) {
+    if (left === right) {
+      for (let i = 0, frame = first; i < size; i++, frame += direction) {
+        const value = left[frame]!
+        l[i] = value
+        r[i] = value
+      }
+      return
+    }
     for (let i = 0, frame = first; i < size; i++, frame += direction) {
       l[i] = left[frame]!
       r[i] = right[frame]!
@@ -41,6 +49,26 @@ function kernel(
     }
     return scores[((lag - 4) / 4) % 32]!
   }
+  // Once the coarse scan has picked a neighborhood, the exact same
+  // samples and probes can score adjacent frames. Consume the returned
+  // lanes synchronously. Any new search overwrites this one private page.
+  let staged = 0
+  let lastCandidate = 0
+  function refine(start: number, pairs: number) {
+    if (
+      !staged ||
+      !Number.isInteger(start) ||
+      !Number.isInteger(pairs) ||
+      pairs < 1 ||
+      pairs > scores.length / 2 ||
+      start < (staged === 48 ? 0 : base) ||
+      start + pairs * 2 - 1 > lastCandidate
+    )
+      return
+    score(start, 1, base, staged, pairs)
+    return scores
+  }
+
   function pitch(
     left: Float32Array,
     right: Float32Array,
@@ -50,6 +78,7 @@ function kernel(
     width: number,
     probes: Float64Array,
   ) {
+    staged = 0
     if (
       width < 256 ||
       width > l.length ||
@@ -65,6 +94,8 @@ function kernel(
       point(i, (x - origin) * direction, left[x]!, right[x]!)
     }
     base = start
+    staged = 48
+    lastCandidate = Math.floor(width / 2)
     through = 0
     limit = Math.floor(width / 16) * 8
     return distance
@@ -81,6 +112,7 @@ function kernel(
     stride: number,
     pairs: number,
   ) {
+    staged = 0
     if (pairs < 8 || pairs > 512 || !Number.isInteger(lo)) return
     const last = lo + (2 * pairs - 1) * stride
     const end = Math.floor(last + 15 * step) + 1
@@ -90,10 +122,13 @@ function kernel(
       const x = origin + Math.floor(a + i * step) * direction
       point(i, i * step, left[x]!, right[x]!)
     }
+    base = lo
+    staged = 16
+    lastCandidate = last
     score(lo, stride, lo, 16, pairs)
     return scores
   }
-  return { pitch, splice }
+  return { pitch, splice, refine }
 }
 
 let compiled: Promise<WebAssembly.Module> | undefined

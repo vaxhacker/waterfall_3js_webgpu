@@ -441,15 +441,19 @@ export class WarpReader {
     }
     if (!lag) return
     const center = lag
+    // Four SIMD pairs cover the seven trial lags and the left neighbor
+    // for interpolation. Only a winner at the far right needs one more read.
+    const fine = distances && search?.refine(center - 4, 4)
     for (let i = Math.max(3, center - 3); i <= center + 3; i++) {
-      const score = this.lagDistance(i)
+      const score = fine ? fine[i - center + 4]! : this.lagDistance(i)
       if (score < best) {
         best = score
         lag = i
       }
     }
-    const l = this.lagDistance(lag - 1),
-      r = this.lagDistance(lag + 1)
+    const index = lag - center + 4
+    const l = fine ? fine[index - 1]! : this.lagDistance(lag - 1)
+    const r = fine && index < 7 ? fine[index + 1]! : this.lagDistance(lag + 1)
     const curvature = l + r - 2 * best
     if (curvature <= 1e-10) return
     const measured = lag + clamp((0.5 * (l - r)) / curvature, -0.5, 0.5)
@@ -490,9 +494,16 @@ export class WarpReader {
         best = pos
       }
     }
-    const near = best
-    for (let pos = Math.max(lo, near - stride); pos <= Math.min(hi, near + stride); pos++) {
-      const value = this.difference(a, pos, step) + 0.003 * ((pos - exact) / radius) ** 2
+    // At unit stride the coarse scan already visited every integral
+    // candidate. A fractional period match still needs its own grid.
+    if (stride === 1 && Number.isInteger(lo) && Number.isInteger(best)) return best
+    const from = Math.max(lo, best - stride)
+    const to = Math.min(hi, best + stride)
+    const finePairs = Math.floor((Math.floor(to - from) + 1) / 2)
+    const fine = scores && search?.refine(from, finePairs)
+    for (let pos = from, index = 0; pos <= to; pos++, index++) {
+      const difference = fine && index < finePairs * 2 ? fine[index]! : this.difference(a, pos, step)
+      const value = difference + 0.003 * ((pos - exact) / radius) ** 2
       if (value < score) {
         score = value
         best = pos
