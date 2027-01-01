@@ -1,5 +1,6 @@
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 const parts = [0, 1, 2, 3]
 const letters = ['A', 'B', 'C', 'D']
@@ -244,15 +245,14 @@ function wheel({ html, svg, patch: p, change, readPatch = () => p }: Face, i: nu
   }
   const tune = (value: number) => change({ ...next(), ['wander' + i]: 0, ['note' + i]: clamp(value, 0, 127) })
   const start = (e: PointerEvent) => {
-    if (!e.isPrimary || e.button !== 0) return
+    if (!holdPointer(e)) return
     const el = e.currentTarget as HTMLButtonElement
-    el.setPointerCapture(e.pointerId)
     el.dataset.start = String(e.clientY)
     el.dataset.pitch = String(readPatch()['note' + i])
   }
   const drag = (e: PointerEvent) => {
     const el = e.currentTarget as HTMLButtonElement
-    if (!el.hasPointerCapture(e.pointerId)) return
+    if (!holdPointer(e)) return
     const pitch = clamp(
       Number(el.dataset.pitch) + Math.trunc((Number(el.dataset.start) - e.clientY) / 6),
       0,

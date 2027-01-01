@@ -2,6 +2,7 @@ import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { inputNotes, noteLimit, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
+import { followPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 // A height of zero follows the width, including on older square drawings.
 type Grid = { size: number; height: number; rows: number[] }
@@ -884,31 +885,14 @@ function render(p: Patch, f: AudioFrame) {
 // One drag is one edit. Keep the preview on the captured surface until
 // release, so crossing several cells or faders never loses a partial stroke.
 function drag(event: PointerEvent, paint: (x: number, y: number) => void, finish: (commit: boolean) => void) {
-  if (event.button !== 0 || !event.isPrimary) return
+  const box = (event.currentTarget as Element).getBoundingClientRect()
+  const move = (e: PointerEvent) =>
+    paint(
+      clamp((e.clientX - box.left) / box.width, 0, 0.99999),
+      clamp((e.clientY - box.top) / box.height, 0, 0.99999),
+    )
+  if (!followPointer(event, move, (_, done) => finish(done))) return
   event.preventDefault()
-  const target = event.currentTarget as Element
-  const box = target.getBoundingClientRect()
-  const move = (e: Event) => {
-    const point = e as PointerEvent
-    if (point.pointerId === event.pointerId)
-      paint(
-        clamp((point.clientX - box.left) / box.width, 0, 0.99999),
-        clamp((point.clientY - box.top) / box.height, 0, 0.99999),
-      )
-  }
-  const end = (e: Event) => {
-    if ((e as PointerEvent).pointerId !== event.pointerId) return
-    target.removeEventListener('pointermove', move)
-    target.removeEventListener('pointerup', end)
-    target.removeEventListener('lostpointercapture', end)
-    target.removeEventListener('pointercancel', end)
-    finish(e.type === 'pointerup')
-  }
-  target.setPointerCapture(event.pointerId)
-  target.addEventListener('pointermove', move)
-  target.addEventListener('pointerup', end)
-  target.addEventListener('lostpointercapture', end)
-  target.addEventListener('pointercancel', end)
   move(event)
 }
 

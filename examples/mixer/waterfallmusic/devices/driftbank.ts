@@ -11,6 +11,7 @@ import type {
   Score,
   Source,
 } from '@waterfallmusic/sdk/devices/types'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 const slots = Array.from({ length: 8 }, (_, i) => i + 1)
 const reels = ['Tide glass', 'Silver reed', 'Clay rim', 'Arc wire', 'Rain veil']
@@ -917,15 +918,13 @@ function face(input: Face) {
     return { [gx]: Math.round(1000 * x) / 10, [gy]: Math.round(420 - 412 * y) }
   }
   function down(e: PointerEvent) {
-    if (e.button !== 0 || !e.isPrimary) return
+    if (!holdPointer(e)) return
     const target = e.currentTarget as HTMLElement
-    target.setPointerCapture(e.pointerId)
     target.dataset.scanning = String(edit)
     position(e)
   }
   function drag(e: PointerEvent) {
-    const target = e.currentTarget as HTMLElement
-    if (target.hasPointerCapture(e.pointerId)) position(e)
+    if (holdPointer(e)) position(e)
   }
   function end(e: PointerEvent) {
     const target = e.currentTarget as HTMLElement

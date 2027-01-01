@@ -15,6 +15,7 @@ import {
 } from '@waterfallmusic/sdk/constellation/wetheaven'
 import type { Surface } from '@waterfallmusic/sdk/constellation/faces/surface'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 const colors = ['#89e0ff', '#ffbd99', '#bdf5c8']
 const letter = (i: number) => 'ABC'[i]!
@@ -111,13 +112,13 @@ function fader({ patch, change }: Face, key: string, label: string, min: number,
 // A captured stroke stays within its own lane, even above or below the bars.
 function paint(e: PointerEvent) {
   const strip = e.currentTarget as HTMLElement
-  if (!e.isPrimary) return
-  if (e.type === 'pointerdown') {
-    if (e.button !== 0 || !(e.target instanceof HTMLInputElement)) return
+  const press = e.type === 'pointerdown'
+  if (press && !(e.target instanceof HTMLInputElement)) return
+  if (!holdPointer(e)) return
+  if (press) {
     e.preventDefault()
-    e.target.focus({ preventScroll: true })
-    strip.setPointerCapture(e.pointerId)
-  } else if (!strip.hasPointerCapture(e.pointerId)) return
+    ;(e.target as HTMLInputElement).focus({ preventScroll: true })
+  }
   const inputs = strip.querySelectorAll<HTMLInputElement>('input')
   if (!inputs.length) return
   const { left, bottom, height } = inputs[0]!.getBoundingClientRect()

@@ -1,5 +1,6 @@
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 const indices = (n: number) => Array.from({ length: n }, (_, i) => i)
 const steps = indices(16)
@@ -346,7 +347,7 @@ function drop({ html, svg, change, patch: p }: Face, i: number, head: number, pl
   }
   const move = (event: PointerEvent) => {
     const button = event.currentTarget as HTMLButtonElement
-    if (!button.hasPointerCapture(event.pointerId)) return
+    if (!holdPointer(event)) return
     const delta = Number(button.dataset.y) - event.clientY
     const movement = Math.abs(delta) <= 3 ? 0 : delta
     adjust(Number(button.dataset.start) + (movement * (bounds[1]! - bounds[0]!)) / 85)
@@ -359,11 +360,10 @@ function drop({ html, svg, change, patch: p }: Face, i: number, head: number, pl
       border-radius:7px;outline-offset:-3px;min-width:0"
     @click=${() => change({ selected: i })}
     @pointerdown=${(e: PointerEvent) => {
-      if (e.button !== 0 || !e.isPrimary) return
+      if (!holdPointer(e)) return
       const button = e.currentTarget as HTMLButtonElement
       button.dataset.y = String(e.clientY)
       button.dataset.start = String(p[key])
-      button.setPointerCapture(e.pointerId)
     }}
     @pointermove=${move}
     @keydown=${(e: KeyboardEvent) => {

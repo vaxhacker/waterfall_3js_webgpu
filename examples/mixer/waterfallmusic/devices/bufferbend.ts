@@ -1,6 +1,7 @@
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 const blocks = ['Stretch', 'Brake', 'Stutter', 'Fracture', 'Scrub', 'Grain loop']
 const keys = [60, 62, 64, 65, 67, 69]
@@ -617,13 +618,12 @@ function face({ patch, html, svg, tick, now, change, ...score }: Face) {
       d.key === 'grain' && p.grainSync ? marks[Math.round(((value - 8) * 5) / 242)] : value + ' ' + d.unit
     function rotate(e: PointerEvent) {
       const cap = e.currentTarget as HTMLElement
+      if (!holdPointer(e)) return
       if (e.type === 'pointerdown') {
-        if (e.button !== 0) return
-        cap.setPointerCapture(e.pointerId)
         cap.dataset.start = String(e.clientY - e.clientX)
         cap.dataset.value = String(value)
         change({ lane: index })
-      } else if (cap.hasPointerCapture(e.pointerId)) {
+      } else {
         const distance = Number(cap.dataset.start) - e.clientY + e.clientX
         record(d, Number(cap.dataset.value) + (distance * (d.max - d.min)) / 155)
       }
@@ -658,10 +658,7 @@ function face({ patch, html, svg, tick, now, change, ...score }: Face) {
   }
   function paint(e: PointerEvent) {
     const canvas = e.currentTarget as HTMLElement
-    if (e.type === 'pointerdown') {
-      if (e.button !== 0) return
-      canvas.setPointerCapture(e.pointerId)
-    } else if (!canvas.hasPointerCapture(e.pointerId)) return
+    if (!holdPointer(e)) return
     const rect = canvas.getBoundingClientRect()
     const i = clamp(Math.floor((cells * (e.clientX - rect.left)) / rect.width), 0, cells - 1)
     editCell(i, (60 * (rect.bottom - e.clientY)) / rect.height)

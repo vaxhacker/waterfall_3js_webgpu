@@ -1,6 +1,7 @@
 import { html, svg } from 'lit'
 import { delaySteps } from '@waterfallmusic/sdk/constellation/prismist'
 import type { Draw } from '@waterfallmusic/sdk/constellation/faces/types'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 export const face: Draw = ({ patch: p, change, tick }) => {
   const blue = '#61dafa',
@@ -17,8 +18,7 @@ export const face: Draw = ({ patch: p, change, tick }) => {
   })
   function move(event: PointerEvent) {
     const pad = event.currentTarget as HTMLElement
-    if (event.type === 'pointerdown') pad.setPointerCapture(event.pointerId)
-    if (!pad.hasPointerCapture(event.pointerId)) return
+    if (!holdPointer(event)) return
     const rect = pad.getBoundingClientRect()
     const a = Math.round((100 * (event.clientX - rect.left)) / rect.width)
     const b = Math.round(100 - (200 * (event.clientY - rect.top)) / rect.height)

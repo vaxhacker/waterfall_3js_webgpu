@@ -1,6 +1,7 @@
 import { keyButton } from '@waterfallmusic/sdk/choice'
 import type { Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { stripControllers } from '@waterfallmusic/sdk/devices/types'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 const slots = Array.from({ length: 8 }, (_, i) => i + 1)
 const anchors = [0, ...slots]
@@ -265,11 +266,7 @@ function face(state: Face) {
   const draw = (event: PointerEvent) => {
     if (event.type === 'pointermove' && !event.buttons) return
     const element = event.currentTarget as SVGSVGElement
-    if (event.type === 'pointerdown') {
-      if (event.button > 0) return
-      element.setPointerCapture(event.pointerId)
-    }
-    if (!element.hasPointerCapture(event.pointerId)) return
+    if (!holdPointer(event)) return
     const box = element.getBoundingClientRect()
     if (box.width <= 0 || box.height <= 0) return
     const x = clamp((((event.clientX - box.left) * 276) / box.width - 10) / 256)

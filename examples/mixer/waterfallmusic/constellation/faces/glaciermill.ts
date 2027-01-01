@@ -3,6 +3,7 @@ import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import { contour, head, peaks, readHopper, snow } from '@waterfallmusic/sdk/constellation/glaciermill'
+import { dragShare } from '@waterfallsim/studio/controls/pointer-hold'
 
 const trace = Object.freeze(peaks(snow()))
 const mint = '#8af3df',
@@ -22,15 +23,8 @@ function bolt(x: number, y: number, rotation: number) {
 function hopper({ patch: p, change, tick }: Face, points: readonly number[], length: number, name: string) {
   const set = (x: number) => change({ position: Math.min(999, Math.max(0, Math.round(x))) })
   function slide(e: PointerEvent) {
-    const screen = e.currentTarget as SVGSVGElement
-    if (e.type === 'pointerdown') {
-      if (!e.isPrimary || e.button !== 0) return
-      screen.focus()
-      screen.setPointerCapture(e.pointerId)
-    }
-    if (!screen.hasPointerCapture(e.pointerId)) return
-    const rect = screen.getBoundingClientRect()
-    if (rect.width) set((((e.clientX - rect.left) / rect.width) * 400 - 22) / 0.356)
+    const at = dragShare(e)
+    if (at) set((at.x * 400 - 22) / 0.356)
   }
   function keypress(e: KeyboardEvent) {
     const n = p.position!,

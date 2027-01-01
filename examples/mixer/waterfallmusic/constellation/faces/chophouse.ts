@@ -17,6 +17,7 @@ import {
   roll,
   selection,
 } from '@waterfallmusic/sdk/constellation/chophouse'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 const ink = '#163b3e'
 const red = '#ae302a'
@@ -145,11 +146,7 @@ function board(state: Face) {
   function draw(e: PointerEvent) {
     const node = e.currentTarget as HTMLDivElement
     const start = e.type === 'pointerdown'
-    if (start) {
-      if (!e.isPrimary || e.button !== 0) return
-      node.focus({ preventScroll: true })
-      node.setPointerCapture(e.pointerId)
-    } else if (!node.hasPointerCapture(e.pointerId)) return
+    if (!holdPointer(e)) return
     const box = node.getBoundingClientRect()
     const perRow = pair && box.width >= 2 * minStrip ? 2 * group : group
     const rows = Math.ceil(count / perRow)

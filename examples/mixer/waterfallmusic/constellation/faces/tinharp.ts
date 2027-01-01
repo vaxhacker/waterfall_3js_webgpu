@@ -2,6 +2,7 @@ import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import { pads, scales, stroke, strokeAt, voicingSeed } from '@waterfallmusic/sdk/constellation/tinharp'
+import { dragShare } from '@waterfallsim/studio/controls/pointer-hold'
 
 const gold = '#ffd48d'
 const mint = '#82e2cb'
@@ -111,15 +112,8 @@ function plate(state: Face, right: boolean) {
     change({ ...freeze(state), [x]: clamp(ax), [y]: clamp(by) })
   }
   function move(e: PointerEvent) {
-    const button = e.currentTarget as HTMLButtonElement
-    if (!e.isPrimary) return
-    if (e.type === 'pointerdown' && e.button === 0) button.setPointerCapture(e.pointerId)
-    if (!button.hasPointerCapture(e.pointerId)) return
-    const box = button.getBoundingClientRect()
-    set(
-      ((e.clientX - box.left) / box.width) * 120 - 10,
-      (((e.clientY - box.top) / box.height) * 86 - 7) / 0.72,
-    )
+    const at = dragShare(e)
+    if (at) set(at.x * 120 - 10, (at.y * 86 - 7) / 0.72)
   }
   function steer(e: KeyboardEvent) {
     const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft')

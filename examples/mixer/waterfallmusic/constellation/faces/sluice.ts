@@ -10,6 +10,7 @@ import {
   sliceAt,
 } from '@waterfallmusic/sdk/constellation/sluice'
 import type { Draw } from '@waterfallmusic/sdk/constellation/faces/types'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 const blue = '#49c9ff'
 const colors = [blue, '#85d8f6', '#64aedb', '#68ded0', '#c5b1f2', '#98afff', '#a9dfed']
@@ -47,8 +48,7 @@ export const face: Draw = ({ patch: p, tick, change }) => {
   const setColumn = (i: number) => change({ focus: (i + n) % n })
   const paint = (event: PointerEvent, target: number) => {
     const el = event.currentTarget as SVGSVGElement
-    if (event.type === 'pointerdown') el.setPointerCapture(event.pointerId)
-    else if (!el.hasPointerCapture(event.pointerId)) return
+    if (!holdPointer(event)) return
     const rect = el.getBoundingClientRect()
     const i = clamp(Math.floor((n * (event.clientX - rect.left)) / rect.width), n - 1)
     const y = 1 - (event.clientY - rect.top) / rect.height

@@ -264,8 +264,10 @@ const svg = Object.assign(new EventTarget(), {
 	querySelector: () => ({ setAttribute() {}, removeAttribute() {} }),
 	getBoundingClientRect: () => ({ width: 256, height: 104, left: 0, top: 0 }),
 	setPointerCapture() {},
+	hasPointerCapture: () => true,
 });
 const point = {
+	type: "pointerdown",
 	button: 0,
 	isPrimary: true,
 	pointerId: 3,

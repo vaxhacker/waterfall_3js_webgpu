@@ -108,6 +108,7 @@
     "./controls/midi-input": "./controls/midi-input.ts",
     "./controls/navigation": "./controls/navigation.ts",
     "./controls/pilot": "./controls/pilot.ts",
+    "./controls/pointer-hold": "./controls/pointer-hold.ts",
     "./controls/profiles": "./controls/profiles.ts",
     "./controls/sense-controller": "./controls/sense-controller.ts",
     "./controls/sense-effects": "./controls/sense-effects.ts",

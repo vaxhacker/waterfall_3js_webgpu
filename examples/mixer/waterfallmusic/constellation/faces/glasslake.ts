@@ -12,6 +12,7 @@ import {
   noteToHz,
   tuneHz,
 } from '@waterfallmusic/sdk/constellation/glasslake'
+import { followPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 const bound = (v: number) => Math.max(0, Math.min(1, v))
 const amplitude = (v: number) => Number(bound(v).toFixed(3))
@@ -84,23 +85,16 @@ function drawing({ patch: p, tick, change }: Face, pitch: boolean, selected: num
     height: bound((118 - (128 * (event.clientY - box.top)) / box.height) / 108),
   })
   const start = (event: PointerEvent) => {
-    if (!event.isPrimary || event.button !== 0) return
-    event.preventDefault()
     const panel = event.currentTarget as HTMLElement
-    panel.focus({ preventScroll: true })
-    panel.setPointerCapture(event.pointerId)
     const box = panel.getBoundingClientRect()
     let previous = at(event, box)
     const draw = (move: PointerEvent) => {
-      if (move.pointerId !== event.pointerId) return
       const point = at(move, box)
       change(stroke(pitch, previous, point))
       previous = point
     }
-    panel.addEventListener('pointermove', draw)
-    panel.addEventListener('lostpointercapture', () => panel.removeEventListener('pointermove', draw), {
-      once: true,
-    })
+    if (!followPointer(event, draw)) return
+    event.preventDefault()
     draw(event)
   }
   const current = values[selected - 1]!

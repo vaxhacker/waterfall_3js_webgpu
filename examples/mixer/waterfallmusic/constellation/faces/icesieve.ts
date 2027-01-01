@@ -12,6 +12,7 @@ import {
   windows,
 } from '@waterfallmusic/sdk/constellation/icesieve'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
+import { dragShare } from '@waterfallsim/studio/controls/pointer-hold'
 
 const ink = '#072f53',
   cream = '#fff8df',
@@ -148,15 +149,8 @@ function glass(state: Face) {
   const last = windows[p.size!]! / 2 - 1
   const set = (n: number) => change({ threshold: Math.round(Math.max(-96, Math.min(0, n))) })
   function drag(e: PointerEvent) {
-    const target = e.currentTarget as SVGSVGElement
-    if (e.type === 'pointerdown') {
-      if (!e.isPrimary || e.button !== 0) return
-      target.setPointerCapture(e.pointerId)
-      target.focus()
-    }
-    if (!target.hasPointerCapture(e.pointerId)) return
-    const { top, height } = target.getBoundingClientRect()
-    if (height) set(((12 - ((e.clientY - top) / height) * 190) * 96) / (floor - 12))
+    const at = dragShare(e)
+    if (at) set(((12 - at.y * 190) * 96) / (floor - 12))
   }
   function adjust(e: KeyboardEvent) {
     const n = p.threshold!

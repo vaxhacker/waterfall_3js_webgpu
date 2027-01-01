@@ -16,6 +16,7 @@ import {
   type Bank,
   type Pattern,
 } from '@waterfallmusic/sdk/constellation/longrapids'
+import { dragShare } from '@waterfallsim/studio/controls/pointer-hold'
 
 const paints = ['#ff7653', '#f7b137', '#39b7a1', '#7bb9de', '#ef7190', '#a6c953', '#ef9860', '#ad95de']
 const ink = '#162d31'
@@ -75,10 +76,8 @@ function levelPad({ change }: Face, line: Pattern, i: number, active: boolean) {
   const value = Math.round(100 * b.level)
   const set = (v: number) => change({ [line.bank + 'level' + i]: Math.min(100, Math.max(0, Math.round(v))) })
   const drag = (e: PointerEvent) => {
-    const pad = e.currentTarget as HTMLElement
-    if (!pad.hasPointerCapture(e.pointerId)) return
-    const rect = pad.getBoundingClientRect()
-    set((1 - (e.clientY - rect.top) / rect.height) * 100)
+    const at = dragShare(e)
+    if (at) set((1 - at.y) * 100)
   }
   const nudge = (e: KeyboardEvent) => {
     const delta = e.shiftKey ? 10 : 1
@@ -111,13 +110,7 @@ function levelPad({ change }: Face, line: Pattern, i: number, active: boolean) {
       (b.end - b.start) * 100 +
       '%'
     }
-    @keydown=${focusedKey(nudge)} @pointerdown=${(e: PointerEvent) => {
-      if (e.button !== 0) return
-      const pad = e.currentTarget as HTMLElement
-      pad.focus({ preventScroll: true })
-      pad.setPointerCapture(e.pointerId)
-      drag(e)
-    }} @pointermove=${drag}>
+    @keydown=${focusedKey(nudge)} @pointerdown=${drag} @pointermove=${drag}>
       <span class="rapids-block" aria-hidden="true" style="position:absolute;inset:calc(100% + 1px) min(1px,10%) auto;
         height:calc(16.6667% - 2px);pointer-events:none;border-radius:2px;display:grid;place-items:center;
         font:bold 12px/1 monospace;color:${active ? '#fff4cb' : ink};background:${active ? ink : paint(i)}">

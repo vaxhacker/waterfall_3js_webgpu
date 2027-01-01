@@ -21,6 +21,7 @@ import {
   stepValue,
   type Edit,
 } from '@waterfallmusic/sdk/constellation/manymouths'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 const lights = ['#7af2d2', '#ffcc6a', '#ff92ad', '#8dc7ff'] as const
 const enamel = ['#f73856', '#ff663b', '#ff498a', '#e73567'] as const
@@ -164,10 +165,7 @@ function strip({ patch: p, change, tick, barSteps }: Face, i: number) {
   const seek = (n: number) => change({ ...jump(p, tick, i, n, barSteps), reader: i })
   const scrub = (event: PointerEvent) => {
     const bar = event.currentTarget as HTMLElement
-    if (event.type === 'pointerdown') {
-      if (event.button !== 0) return
-      bar.setPointerCapture(event.pointerId)
-    } else if (!bar.hasPointerCapture(event.pointerId)) return
+    if (!holdPointer(event)) return
     const { left, width } = bar.getBoundingClientRect()
     const x = clamp(Math.floor(((event.clientX - left) * count) / width), count - 1)
     const rel = (x - start + count) % count
@@ -260,11 +258,7 @@ function drawing({ patch: p, change }: Face, live: Patch) {
   const chunk = p.steps! <= 16 ? p.steps! : Math.ceil(p.steps! / 2)
   const draw = (event: PointerEvent) => {
     const surface = event.currentTarget as HTMLElement
-    if (!event.isPrimary) return
-    if (event.type === 'pointerdown') {
-      if (event.button !== 0) return
-      surface.setPointerCapture(event.pointerId)
-    } else if (!surface.hasPointerCapture(event.pointerId)) return
+    if (!holdPointer(event)) return
     const a = surface.children[0]!.getBoundingClientRect()
     const b = surface.children[1]?.getBoundingClientRect()
     const second = b && (b.top > a.top ? event.clientY >= b.top : event.clientX >= b.left)

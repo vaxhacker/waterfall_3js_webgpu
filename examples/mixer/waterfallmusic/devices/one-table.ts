@@ -3,6 +3,7 @@ import { buildTable, settingsFor, wavePeriod } from '@waterfallmusic/sdk/devices
 import { toneRate } from '@waterfallmusic/sdk/devices/one-tones'
 import type { WaveAudio } from '@waterfallmusic/sdk/devices/one-model'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 // Use the same full-band cycles and interpolation as the reader. Changing
 // Position, a performance control or the display perspective never resamples.
@@ -46,11 +47,7 @@ export function tableDisplay(
       ))
   const drag = (e: PointerEvent) => {
     const el = e.currentTarget as HTMLElement
-    if (e.type === 'pointerdown' && e.button === 0) {
-      el.setPointerCapture(e.pointerId)
-      el.focus({ preventScroll: true })
-    }
-    if (!el.hasPointerCapture(e.pointerId)) return
+    if (!holdPointer(e)) return
     const r = el.getBoundingClientRect()
     if (!r.width || !r.height) return
     set(

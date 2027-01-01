@@ -15,6 +15,7 @@ import {
   triggerAt,
 } from '@waterfallmusic/sdk/constellation/cascade8'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 const amber = '#ffc155'
 const cyan = '#5de7ef'
@@ -104,9 +105,7 @@ export const face: Draw = state => {
   }
   const move = (e: PointerEvent) => {
     const panel = e.currentTarget as HTMLButtonElement
-    if (!e.isPrimary) return
-    if (e.type === 'pointerdown' && e.button === 0) panel.setPointerCapture(e.pointerId)
-    if (!panel.hasPointerCapture(e.pointerId)) return
+    if (!holdPointer(e)) return
     const rect = panel.getBoundingClientRect()
     const x = (((e.clientX - rect.left) / rect.width) * 412 - 6) / 400
     const y = bound((112 * (rect.bottom - e.clientY)) / rect.height - 6)

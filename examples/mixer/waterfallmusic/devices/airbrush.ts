@@ -1,4 +1,5 @@
 import type { Device, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
 
 type Dot = { id: string; x: number; y: number }
 const slots = ['A', 'B', 'C', 'D']
@@ -150,11 +151,7 @@ export const device: Device = {
     }
     const paint = (event: PointerEvent) => {
       const pad = event.currentTarget as HTMLElement
-      if (event.type === 'pointerdown') {
-        if (!event.isPrimary || event.button !== 0) return
-        pad.setPointerCapture(event.pointerId)
-      }
-      if (!pad.hasPointerCapture(event.pointerId)) return
+      if (!holdPointer(event)) return
       const rect = pad.getBoundingClientRect()
       if (!rect.width || !rect.height) return
       const x = (360 * (event.clientX - rect.left)) / rect.width

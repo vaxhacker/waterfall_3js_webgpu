@@ -20,6 +20,7 @@ import {
   stereo,
 } from '@waterfallmusic/sdk/constellation/shoal'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
+import { dragShare } from '@waterfallsim/studio/controls/pointer-hold'
 
 const aqua = '#75ffdc'
 const gold = '#ffaf66'
@@ -115,15 +116,8 @@ function scope({ patch: p, change, tick }: Face, seconds: number) {
   const { position } = motion(p, tick, seconds)
   const scan = (n: number) => change({ offset: Math.max(0, Math.min(100, Math.round(n))) })
   const drag = (e: PointerEvent) => {
-    const glass = e.currentTarget as SVGSVGElement
-    if (e.type === 'pointerdown') {
-      if (e.button !== 0 || !e.isPrimary) return
-      glass.setPointerCapture(e.pointerId)
-      glass.focus()
-    }
-    if (!glass.hasPointerCapture(e.pointerId)) return
-    const rect = glass.getBoundingClientRect()
-    if (rect.width) scan(((((e.clientX - rect.left) / rect.width) * 448 - 16) * 100) / 416)
+    const at = dragShare(e)
+    if (at) scan(((at.x * 448 - 16) * 100) / 416)
   }
   const move = (e: KeyboardEvent) => {
     const value = p.offset!
