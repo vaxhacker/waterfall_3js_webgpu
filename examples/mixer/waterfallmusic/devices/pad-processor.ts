@@ -1,4 +1,5 @@
 import { PadEngine, type Playing } from '@waterfallmusic/sdk/devices/pad-player'
+import { retainPadLevels } from '@waterfallmusic/sdk/devices/one-warp'
 import type { Patch, Source } from '@waterfallmusic/sdk/devices/types'
 
 declare const sampleRate: number
@@ -79,7 +80,12 @@ class PadProcessor extends AudioWorkletProcessor {
     while (index && queue[index - 1]!.frame > frame) index--
     if (event.type === 'down') {
       const { patch, note, velocity, tempo, key, rev } = event
-      for (const [pad, sound] of event.sounds) this.sounds.set(patch.preset! * 16 + pad, sound)
+      for (const [pad, sound] of event.sounds) {
+        // PadVoice reads the mono left channel. Its first fast strike
+        // builds only the levels it needs. Later hits reuse that work.
+        retainPadLevels(sound.left)
+        this.sounds.set(patch.preset! * 16 + pad, sound)
+      }
       // Build readers on message delivery. Only strikes which precede
       // this one on the audio clock count towards its slice number.
       this.projected.set(this.turns)
