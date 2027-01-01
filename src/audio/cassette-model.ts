@@ -128,7 +128,7 @@ export function cassetteModel() {
   // need the preceding target, so never refill its coefficients in place.
   function newAligner() {
     let hz: number, speed: number, angle: number, clearance: number, trackWidth: number, aperture: number
-    let last: Float64Array | undefined
+    let last: ReturnType<typeof headLoss> | undefined
     const contact: typeof headLoss = (rate, v, slope, lift, width, gap) => {
       if (
         last && hz === rate && speed === v && angle === slope &&
