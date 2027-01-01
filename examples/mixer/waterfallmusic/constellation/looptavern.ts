@@ -7,6 +7,7 @@ import {
   sampleDial,
 } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { received } from '@waterfallmusic/sdk/constellation/voices'
 
 const dials: Dial[] = [
   sampleDial('sourceCard', 'Tape', held(0)),
@@ -272,6 +273,7 @@ registerProcessor('wf-loop-tavern', class extends AudioWorkletProcessor {
     this.deck = deck(sampleRate)
     this.port.onmessage = ({ data }) => {
       if (data === null) this.live = false
+      else if (data === 'received') this.port.postMessage(data)
       else if (typeof data === 'number') this.deck.launch(data)
       else if ('frame' in data) this.deck.queue(data)
       else this.deck.update(data)
@@ -289,7 +291,8 @@ registerProcessor('wf-loop-tavern', class extends AudioWorkletProcessor {
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const input = ctx.createGain()
   const rate = ctx.sampleRate
-  let offline: ScriptProcessorNode | undefined, live: AudioWorkletNode | undefined
+  let script: ScriptProcessorNode | undefined, live: AudioWorkletNode | undefined
+  let loading: Promise<void> | undefined
   let deck: ReturnType<typeof tavernDeck> | undefined
   let controls: TapeControls | undefined,
     first: number | undefined,
@@ -335,9 +338,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     if (controls) deck.update({ ...controls, signal: preparedSample(controls.patch.sourceCard!).signal })
     if (first !== undefined) deck.launch(first)
     waiting.splice(0).forEach(queue)
-    offline = ctx.createScriptProcessor(512, 2, 2)
+    script = ctx.createScriptProcessor(512, 2, 2)
     let frame = Math.round(ctx.currentTime * rate)
-    offline.onaudioprocess = ({ inputBuffer: from, outputBuffer: to }) => {
+    script.onaudioprocess = ({ inputBuffer: from, outputBuffer: to }) => {
       deck?.render(
         frame,
         from.getChannelData(0),
@@ -347,24 +350,29 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       )
       frame += to.length
     }
-    input.connect(offline).connect(output)
+    input.connect(script).connect(output)
   }
-  if ('startRendering' in ctx || !ctx.audioWorklet) buffered()
-  else
-    void install(ctx)
-      .then(() => {
-        if (closed) return
-        live = new AudioWorkletNode(ctx, 'wf-loop-tavern', {
-          outputChannelCount: [2],
-          channelCount: 2,
-          channelCountMode: 'explicit',
-        })
-        input.connect(live).connect(output)
-        refresh()
+  // A script processor sounds up to two of its buffers late, which is 21 ms. An export
+  // would play this loop behind the drums, so there only the worklet will do.
+  if (!ctx.audioWorklet) buffered()
+  else {
+    loading = install(ctx).then(() => {
+      if (closed) return
+      live = new AudioWorkletNode(ctx, 'wf-loop-tavern', {
+        outputChannelCount: [2],
+        channelCount: 2,
+        channelCountMode: 'explicit',
       })
-      .catch(buffered)
+      input.connect(live).connect(output)
+      refresh()
+    })
+    if (!('startRendering' in ctx)) loading = loading.catch(buffered)
+  }
   return {
     input,
+    get ready() {
+      return live ? received(ctx, live) : loading
+    },
     update(p, root, bpm) {
       if (closed) return
       tempo = bpm
@@ -423,8 +431,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       live?.port.postMessage(null)
       live?.port.close()
       live?.disconnect()
-      if (offline) offline.onaudioprocess = null
-      offline?.disconnect()
+      if (script) script.onaudioprocess = null
+      script?.disconnect()
       controls = deck = undefined
     },
   }

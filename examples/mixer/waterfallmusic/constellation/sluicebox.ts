@@ -1,6 +1,7 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { held, loopCard, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { received } from '@waterfallmusic/sdk/constellation/voices'
 
 export const lanes = ['Start', 'Size', 'Pitch', 'Drive', 'Cutoff', 'Resonance', 'Delay', 'Pan']
 export const operations = ['Pass', 'Add', 'Subtract', 'Multiply', 'Divide', 'Average', 'Sine sum', 'Copy']
@@ -461,6 +462,7 @@ const load = audioModule(
       this.machine = create(sampleRate)
       this.port.onmessage = ({ data }) => {
         if (!data) this.machine = null
+        else if (data === 'received') this.port.postMessage(data)
         else this.machine.push(data)
       }
     }
@@ -504,7 +506,7 @@ export function createSluicebox(ctx: BaseAudioContext, output: AudioNode): Proce
     for (const batch of pending) send(batch)
     pending.length = 0
   }
-  function offline() {
+  function buffered() {
     if (closed) return
     const kernel = sluiceKernel(ctx.sampleRate)
     const script = ctx.createScriptProcessor(512, 1, 2)
@@ -515,17 +517,23 @@ export function createSluicebox(ctx: BaseAudioContext, output: AudioNode): Proce
     }
     attach(script, kernel.push)
   }
-  if ('startRendering' in ctx || !ctx.audioWorklet) offline()
-  else
-    void load(ctx)
-      .then(() => {
-        if (closed) return
-        const worklet = new AudioWorkletNode(ctx, 'wf-sluicebox', { outputChannelCount: [2] })
-        attach(worklet, batch => worklet.port.postMessage(batch))
-      })
-      .catch(offline)
+  // A script processor sounds up to two of its buffers late, which is 21 ms. An export
+  // would play these slices behind the drums, so there only the worklet will do.
+  let loading: Promise<void> | undefined
+  if (!ctx.audioWorklet) buffered()
+  else {
+    loading = load(ctx).then(() => {
+      if (closed) return
+      const worklet = new AudioWorkletNode(ctx, 'wf-sluicebox', { outputChannelCount: [2] })
+      attach(worklet, batch => worklet.port.postMessage(batch))
+    })
+    if (!('startRendering' in ctx)) loading = loading.catch(buffered)
+  }
   return {
     input,
+    get ready() {
+      return node && 'port' in node ? received(ctx, node) : loading
+    },
     update(p, _root, _tempo, original = p) {
       if (!closed) owner = original
     },

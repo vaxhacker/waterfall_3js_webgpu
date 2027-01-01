@@ -651,7 +651,13 @@ export function startRack(
     if ('startRendering' in ctx && !next && !ready) {
       const loading = host.loading()
       if (loading) {
-        ready = loading.then(() => pump(now))
+        // The first pulses go to processors that are open now. Wait until they arrived.
+        ready = loading
+          .then(() => {
+            pump(now)
+            return host.loading()
+          })
+          .then(() => {})
         return
       }
     }

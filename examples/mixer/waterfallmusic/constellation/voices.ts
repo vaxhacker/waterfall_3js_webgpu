@@ -1,3 +1,4 @@
+import { confirms } from '@waterfallsim/sdk/audio/nodes'
 import type { Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 /** Some instruments keep making sound for a key on each tick of the host.
@@ -26,6 +27,21 @@ export function panGuard(ctx: BaseAudioContext) {
     return x - (Math.sign(x) * over * over) / (2 * 0.06)
   })
   return guard
+}
+
+/** An export renders ahead of the page. A message still on its way when it starts is
+ * heard late, and with it the first beat. This asks the processor of a device to send
+ * 'received' back, and resolves when it has done so. Then it has all that was sent
+ * before. Later pulses leave at least 58 ms ahead and the render stops every 21 ms for
+ * messages, so they need no answer. Ask again only after the last answer.
+ * Playback has nothing to wait for. */
+export function received(ctx: BaseAudioContext, node: AudioWorkletNode) {
+  if (!confirms(ctx)) return
+  return new Promise<void>((resolve, reject) => {
+    node.port.onmessage = () => resolve()
+    node.onprocessorerror = () => reject(Error('An instrument could not start'))
+    node.port.postMessage('received')
+  })
 }
 
 /** One note of a channel while it sounds or waits to sound. */

@@ -1899,8 +1899,10 @@ function workletPage(t) {
 /** Runs the worklet of the next strip effect in `ctx` here, in the blocks and with
  * the copied messages of a browser. The result plays samples through both sides from
  * a frame on and gives the left one. `before` comes ahead of each block. The messages
- * to the processor are kept in `sent`. */
-function runWorklets(t, ctx) {
+ * to the processor are kept in `sent`. With `late` each message takes a turn of the
+ * event loop, as between two threads. */
+function runWorklets(t, ctx, late = false) {
+  const post = late ? setImmediate : run => run()
   workletPage(t)
   const processors = new Map(), sent = []
   let unit, port
@@ -1914,10 +1916,10 @@ function runWorklets(t, ctx) {
   }
   globalThis.AudioWorkletNode = class {
     constructor(context, name, options) {
-      const inside = { postMessage(data) { outside.onmessage?.({ data: structuredClone(data) }) } }
+      const inside = { postMessage(data) { post(() => outside.onmessage?.({ data: structuredClone(data) })) } }
       const outside = { close() {}, postMessage(data) {
         sent.push(data)
-        inside.onmessage?.({ data: structuredClone(data) })
+        post(() => inside.onmessage?.({ data: structuredClone(data) }))
       } }
       port = inside
       unit = new (processors.get(name))(structuredClone(options))
@@ -2467,6 +2469,57 @@ test('all buffered inserts boot as worklets on an offline clock and pass sound',
     stage.close()
     assert.equal(clock.listeners.size, 0)
   }
+})
+
+// A script processor sounds up to two of its buffers late. An export that used one for
+// these four played their loops behind the drums.
+test('an instrument with its own processor sounds on the same frame in an export as in playback', async t => {
+  for (const id of ['looptavern', 'sluicebox', 'foreverfalls', 'fogparlor']) {
+    const play = async offline => {
+      const { ctx, nodes } = graph(true)
+      ctx.input = () => ctx.createGain()
+      if (offline) ctx.startRendering = () => {}
+      const run = runWorklets(t, ctx, true)
+      const song = new music.MusicProject()
+      song.setConstellation({ [id]: { ...fresh(id), on: true } })
+      const rack = music.startRack(song, ctx, ctx, 0, 0, 1)
+      // An export starts as soon as the rack is ready. Playback just goes on.
+      const turn = () => new Promise(setImmediate)
+      if (offline) await rack.ready
+      else for (let i = 0; i < 20; i++) await turn()
+      assert.ok(!nodes.some(n => n.kind === 'ScriptProcessor'), id)
+      // Almost three steps of 125 ms, with a stop every 1024 frames. Let what the page
+      // sends at a stop of the export arrive only at the next one.
+      const stop = 1024, heard = new Float32Array(16 * stop)
+      for (let frame = 0; frame < heard.length; frame += stop) {
+        ctx.currentTime = frame / rate
+        if (frame) rack.pump(ctx.currentTime)
+        if (!offline) await turn()
+        heard.set(run(frame, new Float32Array(stop)), frame)
+        await turn()
+      }
+      rack.close()
+      song.close()
+      return heard
+    }
+    const live = await play(false), file = await play(true)
+    assert.ok(live.some(x => Math.abs(x) > .001), id + ' is silent')
+    assert.deepEqual(file, live, id)
+  }
+})
+
+test('an export fails when the processor of an instrument can not load', async t => {
+  const { ctx } = graph(true)
+  runWorklets(t, ctx)
+  ctx.input = () => ctx.createGain()
+  ctx.startRendering = () => {}
+  ctx.audioWorklet.addModule = async () => { throw Error('refused') }
+  const song = new music.MusicProject()
+  song.setConstellation({ looptavern: { ...fresh('looptavern'), on: true } })
+  const rack = music.startRack(song, ctx, ctx, 0, 0, 1)
+  await assert.rejects(rack.ready, /refused/)
+  rack.close()
+  song.close()
 })
 
 // Exercise the live host as well as the component functions. Both the note

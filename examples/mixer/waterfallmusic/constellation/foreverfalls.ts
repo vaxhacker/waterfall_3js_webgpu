@@ -2,6 +2,7 @@ import { streamOutput } from '@waterfallmusic/sdk/constellation/fourotters'
 import { toneNames, legoweltCycle } from '@waterfallmusic/sdk/constellation/legowelt'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import type { Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { received } from '@waterfallmusic/sdk/constellation/voices'
 
 // The pair and the bank of ten each have an interval and a dropoff of their own.
 // The pair moves in whole steps, the bank in tenths.
@@ -231,6 +232,7 @@ registerProcessor('wf-forever-falls', class extends AudioWorkletProcessor {
     this.live = true
     this.port.onmessage = ({data}) => {
       if (!data) this.live = false
+      else if (data === 'received') this.port.postMessage(data)
       else this.engine.update(data)
     }
   }
@@ -254,7 +256,7 @@ export function createLift(ctx: BaseAudioContext, output: AudioNode): Processor 
     if (processor) processor.port.postMessage(motion)
     else kernel?.update(motion)
   }
-  function offline() {
+  function buffered() {
     if (closed) return
     kernel = liftKernel(ctx.sampleRate)
     fallback = ctx.createScriptProcessor(512, 0, 1)
@@ -262,21 +264,27 @@ export function createLift(ctx: BaseAudioContext, output: AudioNode): Processor 
     tune()
     fallback.connect(output)
   }
-  if ('startRendering' in ctx || !ctx.audioWorklet) offline()
-  else
-    void install(ctx)
-      .then(() => {
-        if (closed) return
-        processor = new AudioWorkletNode(ctx, 'wf-forever-falls', {
-          numberOfInputs: 0,
-          outputChannelCount: [1],
-        })
-        tune()
-        processor.connect(output)
+  // A script processor sounds up to two of its buffers late, which is 21 ms. An export
+  // would differ from playback by that, so there only the worklet will do.
+  let loading: Promise<void> | undefined
+  if (!ctx.audioWorklet) buffered()
+  else {
+    loading = install(ctx).then(() => {
+      if (closed) return
+      processor = new AudioWorkletNode(ctx, 'wf-forever-falls', {
+        numberOfInputs: 0,
+        outputChannelCount: [1],
       })
-      .catch(offline)
+      tune()
+      processor.connect(output)
+    })
+    if (!('startRendering' in ctx)) loading = loading.catch(buffered)
+  }
 
   return {
+    get ready() {
+      return processor ? received(ctx, processor) : loading
+    },
     pulse() {},
     update(p: Patch, root) {
       if (closed) return
