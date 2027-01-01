@@ -665,6 +665,9 @@ export class MusicTransport extends EventTarget {
   }
   private state: 'stopped' | 'starting' | 'playing' | 'paused' = 'stopped'
   private repeat = true
+  private bounce = false
+  private returning = false
+  private stopReturning = false
   // The loop range somebody asked for, in sixteenths of the song. The song can
   // be shorter at the moment. Undefined is the whole song, however long it is.
   private wish: StepRange | undefined
@@ -702,7 +705,21 @@ export class MusicTransport extends EventTarget {
     const t = this.position
     const { played } = this
     this.repeat = value
+    if (!value) this.returning = false
     this.recue(t, played)
+  }
+  /** Reverse the order of the interior sixteenths on the return trip.
+   * The mode stays selected while Loop is off. */
+  get pingPong() {
+    return this.bounce
+  }
+  set pingPong(value: boolean) {
+    this.chooseRange(this.wish, value)
+  }
+  private onReturn(run = this.run, tempo = this.tempo) {
+    const loop = this.clock?.loop
+    if (!loop || run === undefined) return this.returning
+    return !!loop.stretch(loop.passAt((run * tempo) / 15)).returning
   }
   /** The part of the song that repeats, in sixteenths. The whole song at first. */
   get loopRange(): StepRange {
@@ -721,17 +738,22 @@ export class MusicTransport extends EventTarget {
     this.chooseRange(next)
   }
   /** A saved range may cover the whole song only because it got shorter. */
-  restorePosition(range?: StepRange) {
+  restorePosition(range?: StepRange, pingPong = false) {
     const next = range && checkedRange(range)
+    this.returning = false
     this.stopPoint = undefined
-    this.chooseRange(next)
+    this.chooseRange(next, pingPong)
   }
-  private chooseRange(next?: StepRange) {
-    if (next?.start === this.wish?.start && next?.length === this.wish?.length) return
+  private chooseRange(next?: StepRange, pingPong = this.bounce) {
+    const changed = pingPong !== this.bounce
+    if (!changed && next?.start === this.wish?.start && next?.length === this.wish?.length) return
+    if (changed) this.returning = false
+    this.bounce = pingPong
     const before = this.loopRange
     this.wish = next
     const { start, length } = this.loopRange
-    if (this.playing && this.repeat && (start !== before.start || length !== before.length)) this.moveLoop()
+    if (this.playing && this.repeat && (changed || start !== before.start || length !== before.length))
+      this.moveLoop()
     this.notify()
   }
   private get fitted() {
@@ -749,7 +771,7 @@ export class MusicTransport extends EventTarget {
     if (!this.repeat) return
     const from = run / sixteenth(this.project.sequence)
     const loop = new LoopClock(undefined, this.songSteps, from)
-    loop.change(this.fitted, from)
+    loop.change(this.fitted, from, this.songSteps, this.bounce, this.returning)
     return loop
   }
   /** Bring the running clock to the present range and song length. The clock and
@@ -772,7 +794,7 @@ export class MusicTransport extends EventTarget {
     // interval needs the place reached by the outgoing player at handover.
     const jump =
       loop.passAt(now) !== loop.passAt(handover) || (place < end ? end : song) - place <= handover - now
-    loop.change(range, jump ? handover : now, song)
+    loop.change(range, jump ? handover : now, song, this.bounce)
     this.activeDuration = this.duration
   }
   private moveLoop() {
@@ -822,7 +844,8 @@ export class MusicTransport extends EventTarget {
     // reached. It goes on in its next round, as it does while it plays.
     if (this.repeat && this.reopening && !this.playing) rounds += Math.floor(position / duration)
     const ctx = this.project.audio.context
-    if (!this.playing || !ctx) return this.moveTo(offset, rounds, this.openingLap, this.reopening)
+    if (!this.playing || !ctx)
+      return this.moveTo(offset, rounds, this.openingLap, this.reopening, this.returning)
     this.retime(ctx, offset, rounds, oldTempo)
     this.notify()
   }
@@ -836,21 +859,22 @@ export class MusicTransport extends EventTarget {
     clearTimeout(this.pending)
     this.pending = undefined
     this.cancelRecall(true)
-    this.rounds = this.repeat && this.fitted ? 0 : rounds
+    const jumping = this.repeat && (this.fitted || this.bounce)
+    this.rounds = jumping ? 0 : rounds
     this.earlier = this.rounds * sequence.seconds
-    this.openingLap =
-      this.repeat && this.fitted ? 0 : Math.min(this.openingLap, sequence.lapNumber(this.earlier + offset))
+    this.openingLap = jumping ? 0 : Math.min(this.openingLap, sequence.lapNumber(this.earlier + offset))
     this.activePatch = project.receiver.staticPatch(project.performance)
     const parts = this.renderFrom(this.openingLap)
     this.keepRender(parts)
     // The old performance played throughout the render. Count those beats,
     // including a possible jump, on its clock before converting to seconds.
     this.start = Math.max(before, ctx.currentTime)
+    this.returning = this.repeat && this.bounce && this.onReturn(this.start - clock.origin, oldTempo)
     const place = (at: number) => songTime(clock, { tempo: oldTempo }, at)
     const next = offset + ((place(this.start) - place(before)) * oldTempo) / this.tempo
     const duration = this.duration
     if (!this.repeat && next >= duration) return this.stop()
-    if (this.repeat && !this.fitted && next >= duration) {
+    if (this.repeat && !jumping && next >= duration) {
       this.rounds += Math.floor(next / duration)
       this.earlier = this.rounds * duration
     }
@@ -939,7 +963,13 @@ export class MusicTransport extends EventTarget {
    * device, meters and running timer. A normal seek would close all three.
    * `opened` says that another song takes the place of this one. It has recordings
    * of its own, so it plays on from the same beat with devices of its own. */
-  revise(loop: boolean, range: StepRange | undefined, opened: boolean, apply: () => boolean) {
+  revise(
+    loop: boolean,
+    range: StepRange | undefined,
+    opened: boolean,
+    apply: () => boolean,
+    pingPong = false,
+  ) {
     const { project } = this
     const duration = this.duration
     const previous = this.wish
@@ -956,6 +986,7 @@ export class MusicTransport extends EventTarget {
     const { sequence, audio } = project
     const changed =
       this.repeat !== loop ||
+      (loop && this.bounce !== pingPong) ||
       this.tempo !== sequence.tempo ||
       this.barLength !== sequence.length ||
       duration !== this.duration
@@ -968,6 +999,8 @@ export class MusicTransport extends EventTarget {
     this.span = sequence.seconds
     this.barLength = sequence.length
     this.repeat = loop
+    this.bounce = pingPong
+    if (opened || !loop || !pingPong) this.returning = false
     this.wish = range
     const ctx = audio.context
     // A shorter song wraps the cue even on a fresh Play or seek. Only a
@@ -976,7 +1009,7 @@ export class MusicTransport extends EventTarget {
     const rounds = played + (this.playing || this.reopening ? Math.floor(cue / this.duration) : 0)
     if (!this.playing || !ctx) {
       // A song that is about to sound starts over on its new clock.
-      if (changed && this.starting) this.moveTo(rest, rounds, this.openingLap, this.reopening)
+      if (changed && this.starting) this.moveTo(rest, rounds, this.openingLap, this.reopening, this.returning)
       else if (changed) this.offset = loop ? rest : Math.min(cue, this.duration)
     } else if (changed) this.retime(ctx, rest, rounds, oldTempo)
     else {
@@ -1197,9 +1230,11 @@ export class MusicTransport extends EventTarget {
       let loop: LoopClock | undefined
       let place = run
       let wish: StepRange | undefined
+      let bounce: boolean
       // The loop can move while the notes are made ready. Then others are next.
       do {
         wish = this.wish
+        bounce = this.bounce
         loop = this.loopFrom(run)
         place = songTime({ origin: 0, loop }, sequence, run)
         sequence.advanceGenerators(place, reopening)
@@ -1220,7 +1255,7 @@ export class MusicTransport extends EventTarget {
           )
         }
         if (ticket !== this.ticket) return
-      } while (wish !== this.wish)
+      } while (wish !== this.wish || bounce !== this.bounce)
       this.activePatch = this.project.receiver.staticPatch(this.project.performance)
       const lap = sequence.lapNumber(place)
       this.openingLap = loop?.jumps ? 0 : Math.min(this.openingLap, lap)
@@ -1285,7 +1320,13 @@ export class MusicTransport extends EventTarget {
   playOn = () => {
     if (this.playing || this.starting) return this.pause()
     if (this.stopPoint !== undefined)
-      this.moveTo(this.stopPoint * sixteenth(this.project.sequence), this.stopRounds, this.stopLap)
+      this.moveTo(
+        this.stopPoint * sixteenth(this.project.sequence),
+        this.stopRounds,
+        this.stopLap,
+        false,
+        this.stopReturning,
+      )
     void this.play()
   }
   private markStop() {
@@ -1293,9 +1334,11 @@ export class MusicTransport extends EventTarget {
     this.stopPoint = this.position / sixteenth(this.project.sequence)
     this.stopRounds = this.played
     this.stopLap = this.openingLap
+    this.stopReturning = this.onReturn()
   }
   /** `reopening` says that only the output is replaced and the song goes on. */
-  private halt(offset: number, paused: boolean, rounds = 0, reopening = false) {
+  private halt(offset: number, paused: boolean, rounds = 0, reopening = false, returning = this.onReturn()) {
+    this.returning = paused && this.repeat && this.bounce && returning
     this.ticket++
     clearInterval(this.timer)
     clearTimeout(this.pending)
@@ -1339,12 +1382,18 @@ export class MusicTransport extends EventTarget {
   seek = (seconds: number) => this.moveTo(seconds, 0, this.project.sequence.lapNumber(seconds))
   // A clock edit during an output change continues the same performance.
   // A seek or a new Play forgets the generator pages that played earlier.
-  private moveTo(seconds: number, rounds = 0, opening = this.openingLap, reopening = false) {
+  private moveTo(
+    seconds: number,
+    rounds = 0,
+    opening = this.openingLap,
+    reopening = false,
+    returning = false,
+  ) {
     if (!Number.isFinite(seconds)) throw RangeError('Invalid position')
     const playing = this.playing || this.starting
     const resuming = this.playing || this.resuming
     this.openingLap = opening
-    this.halt(Math.max(0, Math.min(this.duration, seconds)), true, rounds, reopening)
+    this.halt(Math.max(0, Math.min(this.duration, seconds)), true, rounds, reopening, returning)
     this.resuming = resuming
     if (playing) void this.play()
   }

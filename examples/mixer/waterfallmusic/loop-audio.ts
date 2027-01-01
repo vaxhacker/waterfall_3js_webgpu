@@ -7,7 +7,7 @@
 // sound at its start, a crossfade over the last milliseconds joins them. It ends
 // on the loop start, so an attack on the first beat keeps its full edge.
 
-import type { PerformanceClock } from '@waterfallmusic/sdk/loop-clock'
+import type { PerformanceClock, StepRange } from '@waterfallmusic/sdk/loop-clock'
 
 /** One player to start. Times are absolute, offsets are seconds in the buffer. */
 export interface LoopTake {
@@ -65,6 +65,29 @@ function copySong(
   }
 }
 
+// Join one forward slice to the next. Take the lead-in to an attack
+// from the incoming slice, so its first sample is never faded out.
+function splice(
+  source: Float32Array,
+  repeat: Timeline['repeat'],
+  rate: number,
+  first: number,
+  result: Float32Array,
+  next: number,
+  ahead: Float32Array,
+) {
+  copySong(source, repeat, rate, first, result)
+  const fade = Math.min(ahead.length - 2, result.length >> 1)
+  ahead.fill(0)
+  copySong(source, repeat, rate, next - fade, ahead)
+  for (let i = 0; i < fade; i++) {
+    const at = result.length - fade + i
+    const mix = (i + 1) / fade
+    result[at] = result[at]! * (1 - mix) + ahead[i]! * mix
+  }
+  return ahead.subarray(fade, fade + 2)
+}
+
 /** Copy the song from `from` to `to` and lead its end over to what comes just
  * before `next`, the place where the song goes on. All in seconds. */
 export function cutLoop({ buffer, repeat }: Timeline, from: number, to: number, next: number) {
@@ -79,17 +102,50 @@ export function cutLoop({ buffer, repeat }: Timeline, from: number, to: number, 
   for (let side = 0; side < numberOfChannels; side++) {
     const source = buffer.getChannelData(side)
     const result = cut.getChannelData(side)
-    ahead.fill(0)
-    copySong(source, repeat, rate, first, result.subarray(0, frames))
-    copySong(source, repeat, rate, Math.round(next * rate) - fade, ahead)
-    for (let i = 0; i < fade; i++) {
-      const at = frames - fade + i
-      const mix = (i + 1) / fade
-      result[at] = result[at]! * (1 - mix) + ahead[i]! * mix
-    }
-    result.set(ahead.subarray(fade), frames)
+    const tail = splice(
+      source,
+      repeat,
+      rate,
+      first,
+      result.subarray(0, frames),
+      Math.round(next * rate),
+      ahead,
+    )
+    result.set(tail, frames)
   }
   return { buffer: cut, base: first / rate }
+}
+
+/** Assemble a single cycle on the audio device. Play each returning
+ * sixteenth in its original direction, including its swing and attacks.
+ * Round absolute frame positions only, so a non-integer tick never drifts. */
+function roundTrip({ buffer, repeat }: Timeline, { start, length }: StepRange, tick: number) {
+  const { sampleRate: rate, numberOfChannels } = buffer
+  const frame = (step: number) => Math.round(step * tick * rate)
+  const period = 2 * (length - 1)
+  const cut = new AudioBuffer({ numberOfChannels, length: frame(period) + 2, sampleRate: rate })
+  const ahead = new Float32Array(Math.round(fadeSeconds * rate) + 2)
+  for (let side = 0; side < numberOfChannels; side++) {
+    const source = buffer.getChannelData(side)
+    const result = cut.getChannelData(side)
+    // The forward leg is continuous, with no edits between its notes.
+    splice(
+      source,
+      repeat,
+      rate,
+      frame(start),
+      result.subarray(0, frame(length)),
+      frame(start + length - 2),
+      ahead,
+    )
+    for (let i = length; i < period; i++) {
+      const step = start + period - i
+      const slice = result.subarray(frame(i), frame(i + 1))
+      const tail = splice(source, repeat, rate, frame(step), slice, frame(step - 1), ahead)
+      if (i === period - 1) result.set(tail, frame(period))
+    }
+  }
+  return { buffer: cut, loop: { from: 0, to: period * tick } }
 }
 
 /** The players for one sound, from `at` on. `tick` is a sixteenth in seconds. */
@@ -102,11 +158,28 @@ export function loopTakes(
   if (!loop?.jumps) throw RangeError('This song does not jump')
   const elapsed = (at - origin) / tick
   const run = loop.stretch(loop.passAt(elapsed))
+  const place = Math.max(0, loop.at(elapsed) * tick)
+  if (loop.bounce) {
+    const { start, length } = loop.bounce
+    const trip = roundTrip(timeline, loop.bounce, tick)
+    const phase = loop.at(elapsed) - start
+    if (phase < 0 || phase >= length) {
+      // A cue outside the range plays through to its start or the song end.
+      const end = phase < 0 ? start : run.to
+      const jump = origin + (run.shift + end) * tick
+      const lead = cutLoop(timeline, place, end * tick, start * tick)
+      return [
+        { buffer: lead.buffer, at, offset: place - lead.base, until: jump },
+        { ...trip, at: jump, offset: 0 },
+      ]
+    }
+    const offset = run.returning ? phase + 2 * (length - 1 - Math.floor(phase)) : phase
+    return [{ ...trip, at, offset: offset * tick }]
+  }
   // Every later run is the range itself.
   const { from, to } = loop.stretch(run.pass + 1)
   const start = from * tick
   const end = to * tick
-  const place = Math.max(0, loop.at(elapsed) * tick)
   if (run.to === to) {
     // The song reaches the loop end from here, perhaps from before its start.
     const { buffer, base } = cutLoop(timeline, Math.min(place, start), end, start)
