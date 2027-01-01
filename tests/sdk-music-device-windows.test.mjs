@@ -4224,6 +4224,14 @@ test('Four follows Mixer Sync stop during an overdub without losing the recordin
   assert.deepEqual(taps, [])
   overdub.click()
   await settle()
+  // Rewind halts a start and begins the next one at once. The take goes on waiting for it.
+  for (const starting of [true, false, true]) {
+    clock.starting = starting
+    clock.dispatchEvent(new window.Event('change'))
+  }
+  await settle()
+  assert.match(el('captureState').textContent, /Waiting for mixer Play/)
+  clock.starting = false
   clock.playing = true
   clock.dispatchEvent(new window.Event('change'))
   await settle()
