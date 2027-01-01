@@ -1,7 +1,10 @@
-import { html, render as draw } from 'lit'
+import type { TapeEffects } from '@waterfallmusic/sdk/tape-panel'
+import { html, svg, render as draw } from 'lit'
 import { ref } from 'lit/directives/ref.js'
+import { guard } from 'lit/directives/guard.js'
 import { live } from 'lit/directives/live.js'
 import '@waterfallmusic/sdk/dropdown'
+import '@waterfallmusic/sdk/lcd-range'
 import {
   RATE,
   makeBank,
@@ -13,6 +16,8 @@ import {
   eqNames,
   compNames,
   tapes,
+  tapeStocks,
+  studioStock,
   valves,
   type FourStrip,
   type FourConfig,
@@ -22,8 +27,6 @@ interface FourHost {
   readonly root: ShadowRoot
   readonly cfg: FourConfig
   readonly bank: FourStrip[]
-  readonly printing: boolean
-  readonly needed: boolean
   tell(text: string): void
   sync(): void
   push(): void
@@ -56,7 +59,7 @@ const options = {
     'Bypass the complete tape stage',
     '15 ips • thick low end',
     '15 ips • rounder attacks',
-    '30 ips • gentle stereo print',
+    '30 ips • gentle saturation',
     '15 ips • narrow-track color',
     '3¾ ips • four-track cassette',
     'Digital tape • 48 kHz DAT',
@@ -66,6 +69,8 @@ const options = {
     'Soft saturation curve',
     'Earlier saturation • dense mids',
     'More headroom • clearer hits',
+    'Clear detail • rounded peaks',
+    'More harmonics • softer highs',
   ],
 }
 const namesByKey = {
@@ -73,7 +78,7 @@ const namesByKey = {
   comp: compNames,
   tube: valves,
   tape: tapes,
-  stock: ['Machine default', 'Original', 'Ferric', 'High output'],
+  stock: tapeStocks,
 }
 const verbs = [
   ['Short room', 'Tight space • keeps attacks clear', 0.72, 0.42],
@@ -106,17 +111,74 @@ const arrow = (e: KeyboardEvent, action: (direction: number) => void) => {
   action(e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 1 : -1)
 }
 
+// The closed selector draws just the current sound. The list creates the other pictures on demand.
+function soundPicture(model: Model | 'space' | 'parallel', i: number) {
+  const body = () => {
+    if (model === 'space' || model === 'parallel') {
+      const reverb = model === 'space'
+      const decay = reverb ? verbs[i]![2] : 1 - parallels[i]![3] / 32
+      return svg`<path d="M2 20H38" stroke="#586d7b"/>
+        ${Array.from(
+          { length: 9 },
+          (
+            _,
+            j,
+          ) => svg`<path d="M${4 + 4 * j} 20v${-Math.round(16 * (reverb ? decay ** j : Math.min(decay, 0.5 + 0.5 * Math.cos(j * 3.25))))}"
+        stroke=${reverb ? '#8edbca' : '#ffbc75'} stroke-width="2.6"/>`,
+        )}`
+    }
+    if (
+      (!i && model !== 'stock') ||
+      (model === 'stock' && i === tapeStocks.length) ||
+      (model === 'tape' && i === 7)
+    )
+      return svg`<path d="M4 12H36m-6 -5 6 5-6 5" stroke="#99b1bf" fill="none" stroke-width="1.7"/>`
+    if (model === 'eq')
+      return svg`<path d="M3 12H37" stroke="#506372"/>
+        <path d=${['', 'M3 6H9Q12 6 13 12Q19 23 25 12Q27 7 31 7H37', 'M3 6H9Q13 6 15 12H25Q27 18 31 18H37', 'M3 13Q7 3 11 11T20 11T29 10T37 13'][i]}
+          stroke="#f6bc75" stroke-width="2" fill="none"/>`
+    if (model === 'tube')
+      return svg`<rect x="13" y="3" width="14" height="16" rx="5" fill="#253c49" stroke="#c4d6d9"/>
+        <path d="M16 19V22M20 19V22M24 19V22" stroke="#f4dfaf"/><path d="M16 15L18 8L22 15L24 8" stroke=${i === 1 ? '#ff835e' : '#ffd280'} stroke-width="2" fill="none"/>`
+    if (model === 'comp')
+      return svg`<path d="M5 3V20H36" stroke="#526875" fill="none"/><path d="M6 20L33 3" stroke="#476074" stroke-dasharray="2 2"/>
+        <path d="M6 20L19 12Q23 10 34 9" stroke="#8bd8cc" stroke-width="2" fill="none"/>`
+    if (model === 'tape' && i < 5)
+      return svg`<rect x="2" y="2" width="36" height="20" rx="2" fill=${['', '#75787a', '#476975', '#6b5745', '#454e61'][i]}/>
+        <path d="M5 10L12 20H28L35 10" fill="none" stroke="#201b18" stroke-width="2"/>
+        ${[12, 28].map(
+          x => svg`<circle cx=${x} cy="10" r="7" fill="#d7d6c9" stroke="#19232c"/>
+          <circle cx=${x} cy="10" r="3" fill="#22333f" stroke="#656560"/>`,
+        )}`
+    const digital = model === 'tape' ? i === 6 : i === tapeStocks.length + 1
+    return svg`<rect x="3" y="2" width="34" height="20" rx="3" fill=${digital ? '#9cb5c8' : model === 'tape' ? '#fc4986' : ['#cfccb3', '#93dcbd', '#d6986c', '#e8bf64', '#77d6df', '#f38459'][i]}/>
+      <rect x="7" y="6" width="26" height="9" rx="4" fill="#191b22"/>
+      <path d="M9 22L12 18H28L31 22" fill="#303541"/>
+      <circle cx="12" cy="10.5" r="2.6" fill="#ece2c7"/><circle cx="28" cy="10.5" r="2.6" fill="#ece2c7"/>`
+  }
+  return html`<svg viewBox="0 0 40 24" width="40" height="24" aria-hidden="true">
+    <rect width="40" height="24" rx="3" fill="#0c1721"/>${body()}</svg>`
+}
+
 function dropdown(
   id: string,
   label: string,
   items: Item[],
   choice: number,
+  model: Model | 'space' | 'parallel',
   pick: (n: number) => void,
   locked = false,
 ) {
   const [text, detail] = items[choice]!
   const rows = () =>
-    items.map(([label, detail, group], i) => ({ id: String(i), label, detail, group, reselect: true }))
+    items.map(([label, detail, group], i) => ({
+      id: String(i),
+      label,
+      detail,
+      group,
+      preview: soundPicture(model, i),
+      reselect: true,
+    }))
   return html`<music-dropdown data-tape id=${id} .label=${label} .rows=${rows}
     .value=${String(choice)} .text=${text} .disabled=${locked}
     .hint=${locked ? 'Parallel tape bypassed to keep the dry path aligned' : label + ' · ' + detail}
@@ -124,7 +186,9 @@ function dropdown(
       event.stopPropagation()
       const id = Number(event.detail)
       if (!locked && items[id]) pick(id)
-    }}></music-dropdown>`
+    }}>
+    ${guard([model, choice], () => html`<i slot="icon" aria-hidden="true">${soundPicture(model, choice)}</i>`)}
+  </music-dropdown>`
 }
 function group(key: Model, n: number) {
   if (!n && key !== 'stock') return 'Bypass'
@@ -136,7 +200,7 @@ function group(key: Model, n: number) {
     case 'eq':
       return n === 3 ? 'Waterfall' : 'Portastudio'
     case 'stock':
-      return 'Coating'
+      return n >= studioStock ? 'Calibrated' : 'Coating'
     case 'tube':
       return 'Valves'
   }
@@ -158,35 +222,21 @@ const sendRows = [
   ['a', 'Reverb', 'saveda', 0.45],
   ['b', 'Parallel', 'savedb', 0.85],
 ] as const
+const decayTime = (percent: number) => (-0.135 / Math.log10(percent / 100)).toFixed(1)
+const driveDb = (db: number) => '+' + db
 const monitors = [
   'Full mix · four tracks plus both returns.',
   'Reverb only · room without the dry tracks.',
   'Parallel only · limited copy.',
   'Dry tracks · both effects removed from monitoring.',
 ]
-const switches = {
-  motor: 'Motor sag · uneven tape speed',
-  rep: 'Repeat · loops a tiny slice until switched off',
-  selector: 'Selector · one filtered track at a time',
-  od: 'Overdrive · pushes the whole mix into the filter',
-  ladder: 'Four-pole ladder · closed at zero',
-  sub: 'PHATCAMP · 50 Hz low cut before overdrive',
-  mods: 'Bypass retains the switch and dial positions',
-}
-const dials = [
-  ['sag', 'Depth', 0, 1, 0.01],
-  ['rate', 'Rate', 0.5, 20, 0.5],
-  ['repeat', 'Length', 20, 320, 1],
-  ['grind', 'Drive', 0, 30, 0.5],
-  ['res', 'Resonance', 0, 1, 0.01],
-] as const
 const knobs = [
-  ['hi', 'HIGH', -10, 10, '#97c0dc'],
-  ['mf', 'FREQ', 250, 5000, '#b99ece'],
-  ['mid', 'MID', -12, 12, '#94bedb'],
-  ['lo', 'LOW', -10, 10, '#93bad6'],
-  ['sq', 'COMP', 0, 1, '#f3ba77'],
-  ['pan', 'PAN', -1, 1, '#e0e1d8'],
+  ['hi', 'HIGH', -10, 10, '#eda75e'],
+  ['mf', 'FREQ', 250, 5000, '#e48961'],
+  ['mid', 'MID', -12, 12, '#efab60'],
+  ['lo', 'LOW', -10, 10, '#efad65'],
+  ['sq', 'COMP', 0, 1, '#8ec7d5'],
+  ['pan', 'PAN', -1, 1, '#82c7a6'],
 ] as const
 const gainKeys = ['lo', 'mid', 'hi'] as const
 const frequencyKeys = ['lf', 'mf', 'hf'] as const
@@ -224,7 +274,7 @@ export function gesture(
 export function fourControls(host: FourHost) {
   const { root } = host
   const el = (id: string) => root.getElementById(id) as HTMLElement
-  const input = (id: string) => el(id) as HTMLInputElement
+  const editor = el('channel') as HTMLDetailsElement
   const savedEQ = new WeakMap<FourStrip, Map<number, EqMemory>>()
   const lastAnalog = new WeakMap<FourStrip, number>()
   let active = 6
@@ -244,7 +294,7 @@ export function fourControls(host: FourHost) {
     if (i === 6 && key === 'tape' && n === tapes.length) {
       for (const channel of host.bank) channel.tape = 0
       host.tell('Tape stages bypassed on all seven channels.')
-    } else if (key === 'stock' && n === 4) {
+    } else if (key === 'stock' && n === tapeStocks.length) {
       s.tape = 0
       host.tell(parts[i] + ' · Tape bypassed')
     } else {
@@ -265,9 +315,9 @@ export function fourControls(host: FourHost) {
     let value = s[key]
     if (key === 'stock') {
       items.push(['None', 'Bypass the complete tape stage', 'Clean'])
-      if (!s.tape) value = 4
+      if (!s.tape) value = tapeStocks.length
       else if (s.tape === 6) {
-        value = 5
+        value = tapeStocks.length + 1
         items.push(['Digital', 'Switch stock to return to analog', 'DAT'])
       } else items[0]![0] = 'Auto · ' + ([1, 3].includes(s.tape) ? 'High output' : 'Ferric')
     }
@@ -277,8 +327,9 @@ export function fourControls(host: FourHost) {
       parts[i] + ' ' + title,
       items,
       value,
+      key,
       n => {
-        if (n !== 5 || key !== 'stock') setSound(i, key, n)
+        if (n !== tapeStocks.length + 1 || key !== 'stock') setSound(i, key, n)
       },
       locked,
     )
@@ -291,14 +342,17 @@ export function fourControls(host: FourHost) {
       ${unit(6, 'tube', 'Post valve', 'mainTube')}`,
       el('post'),
     )
+    el('channelName').textContent =
+      (active < 4 ? parts[active] : active === 6 ? 'Stereo mix' : labels[active] + ' return') + ' sound'
+    const channel = host.bank[active]!
+    canvas.hidden = !channel.eq
     draw(
-      html`<b>${labels[active]} · ${parts[active]}</b>
+      html`
       ${unit(active, 'tube', active === 6 ? 'Post valve' : 'Pre valve', 'seltube')}
       ${unit(active, 'eq', 'EQ model', 'seleq')}${unit(active, 'comp', 'Compressor', 'selcomp')}
       ${unit(active, 'tape', 'Tape machine', 'seltape')}${unit(active, 'stock', 'Tape type', 'selstock')}`,
       el('settings'),
     )
-    const channel = host.bank[active]!
     draw(
       parameters.map(([key, label, min, max, step, model]) => {
         const disabled =
@@ -307,8 +361,9 @@ export function fourControls(host: FourHost) {
             : model === 'tape'
               ? !channel.tape || channel.tape === 6
               : !channel[model]
+        if (disabled) return null
         return html`<label><span>${label} · <output>${channel[key]}</output></span>
-        <input type="range" min=${min} max=${max} step=${step} ?disabled=${disabled} .value=${String(channel[key])}
+        <input type="range" min=${min} max=${max} step=${step} .value=${String(channel[key])}
           @input=${(e: Event) => {
             channel[key] = (e.currentTarget as HTMLInputElement).valueAsNumber
             host.push()
@@ -325,16 +380,14 @@ export function fourControls(host: FourHost) {
       const on = Number(key.dataset.solo) === host.cfg.solo
       key.classList.toggle('on', on)
       key.setAttribute('aria-pressed', String(on))
-      key.disabled = host.printing || host.needed
     }
   }
 
   function monitor(n: number) {
-    if (host.printing || host.needed) return
     const mode = host.cfg.solo === n ? 0 : n
     host.cfg.solo = mode
     host.sync()
-    refreshSends()
+    updateMonitor()
     host.tell(monitors[mode]!)
   }
 
@@ -357,7 +410,7 @@ export function fourControls(host: FourHost) {
       detail,
       b ? (j < 3 ? 'Parallel limiter' : 'Heavy limiting') : j < 3 ? 'Small spaces' : 'Long tails',
     ])
-    const menu = dropdown('fxmenu' + key, title + ' preset', items, s.fx, n => {
+    const menu = dropdown('fxmenu' + key, title + ' preset', items, s.fx, b ? 'parallel' : 'space', n => {
       s.fx = n
       if (b) {
         const [, , algo, push, release, ceiling] = parallels[n]!
@@ -370,16 +423,24 @@ export function fourControls(host: FourHost) {
       refreshSends()
       host.tell(title + ' · ' + presets[n]![1])
     })
-    const solo = host.cfg.solo === b + 1
-    return html`<div class="sendbox fx${key}">
-      <div class="bushead"><strong>${title}</strong>${menu}</div>
+    const trim = (event: CustomEvent<number>) => {
+      if (b) s.push = event.detail
+      else s.decay = event.detail / 100
+      host.push()
+    }
+    return html`<div class="sendbox fx${key}" role="group" aria-label=${b ? 'B · Parallel limiter' : 'A · Reverb'}>
+      <div class="bushead"><strong>${b ? 'Parallel limiter' : title}</strong>${menu}
+        <output id="wet${key}">Return · ${state}</output>
+      </div>
       ${sources.map((u, i) => {
         const val = u[key]
         const change = (v: number) => {
-          if (u[key]) u[saved] = u[key]
+          if (u[key] === v) return
+          const enabled = !!u[key]
           u[key] = v
           host.push()
-          refreshSends()
+          // The fader owns its moving readout. Update the matrix when routing changes.
+          if (enabled !== !!v) refreshSends()
           const status = s.mute
             ? ' · Return muted'
             : !s.level
@@ -391,48 +452,38 @@ export function fourControls(host: FourHost) {
         }
         return html`<div class="send">
           <button id="add${key}${i}" aria-label="${parts[i]} send to ${title}"
-            class=${val ? 'used' : ''} aria-pressed=${val > 0}
-            title=${val ? 'Remove this send' : 'Send ' + parts[i] + ' to ' + title}
-            @click=${() => change(val ? 0 : u[saved] || initial)}>
-            <span>${parts[i]}</span><output>${val ? amount(val) : '+ Add'}</output>
-          </button>
-          <input type="range" min="0" max="100" id="kn${key}${i}" aria-label="${parts[i]} ${title} amount"
-            .value=${String(Math.round(val * 100))}
-            @input=${(e: Event) => change((e.currentTarget as HTMLInputElement).valueAsNumber / 100)}>
+            aria-pressed=${val > 0} title=${val ? 'Turn off this send' : 'Send ' + parts[i] + ' to ' + title}
+            @click=${() => {
+              if (u[key]) u[saved] = u[key]
+              change(u[key] ? 0 : u[saved] || initial)
+            }}>${parts[i]}</button>
+          <music-lcd-range id="kn${key}${i}" label="${parts[i]} ${title} amount"
+            .value=${live(Math.round(val * 100))}
+            @lcd-input=${(e: CustomEvent<number>) => change(e.detail / 100)}></music-lcd-range>
         </div>`
       })}
-      <div class="sendend">
-        <button data-solo=${b + 1} id="solo${key}" @click=${() => monitor(b + 1)}
-          aria-label=${solo ? 'Return to full mix' : 'Solo ' + title}
-          title=${solo ? 'Return to full mix' : 'Hear only ' + title}>${solo ? 'Full mix' : 'Solo'}</button>
-        <output id="wet${key}">${state}</output>
+      <div class="trim">
+        <b>${b ? 'Limiter drive' : 'Reverb decay'}</b>
+        <music-lcd-range id=${b ? 'push' : 'decay'} label=${b ? 'Parallel drive' : 'Reverb decay'}
+          .min=${b ? 0 : 25} .max=${b ? 24 : 93} .step=${0.5} .unit=${b ? 'dB' : 's'}
+          .value=${live(b ? s.push : s.decay * 100)} .format=${b ? driveDb : decayTime}
+          @lcd-input=${trim}></music-lcd-range>
       </div>
     </div>`
   }
 
   function refreshSends() {
-    const decay = host.bank[4]!.decay
-    const push = host.bank[5]!.push
-    function trim(e: Event) {
-      const field = e.currentTarget as HTMLInputElement
-      if (field.id === 'decay') host.bank[4]!.decay = field.valueAsNumber / 100
-      else host.bank[5]!.push = field.valueAsNumber
-      refreshSends()
-      host.push()
-    }
     draw(
-      html`<div class="fxhead"><strong>Effects sends</strong><span>Monitor</span>
-      <button data-solo="0" @click=${() => monitor(0)}>Full mix</button>
-      <button data-solo="3" @click=${() => monitor(3)}>Dry</button></div>
-      ${sends(0)}${sends(1)}
-      <div class="effectTrim">
-        <label>Decay <input id="decay" type="range" min="25" max="93" step=".5"
-          .value=${String(decay * 100)} @input=${trim}>
-          <output id="tailval">${(-0.135 / Math.log10(decay)).toFixed(1)} s</output></label>
-        <label>Parallel drive <input type="range" id="push" min="0" max="24" step=".5"
-          .value=${String(push)} @input=${trim}>
-          <output id="dBval">+${push} dB</output></label>
-      </div>`,
+      html`<div class="fxhead"><strong>Effect sends</strong>
+        <div class="audition" role="group" aria-label="Monitor effects">
+          <span>Listen</span>
+          <button data-solo="0" @click=${() => monitor(0)}>Full mix</button>
+          <button data-solo="3" @click=${() => monitor(3)}>Dry</button>
+          <button data-solo="1" id="soloa" aria-label="Reverb only" @click=${() => monitor(1)}>A only</button>
+          <button data-solo="2" id="solob" aria-label="Parallel limiter only" @click=${() => monitor(2)}>B only</button>
+        </div>
+      </div>
+      ${sends(0)}${sends(1)}`,
       el('fx'),
     )
     updateMonitor()
@@ -444,97 +495,11 @@ export function fourControls(host: FourHost) {
     paintMods()
     host.sync()
   }
-  const switchesOnBoard = Array.from(el('retro').querySelectorAll<HTMLButtonElement>('[data-switch]'))
+  const effects = el('retro') as TapeEffects
+  effects.addEventListener('tape-effects-change', () => host.sync())
   function paintMods() {
-    const { cfg } = host
-    el('retro').classList.toggle('bypassed', !cfg.mods)
-    for (const button of switchesOnBoard) {
-      const key = button.dataset.switch as keyof typeof switches
-      button.setAttribute('aria-pressed', String(cfg[key]))
-      button.classList.toggle('lit', cfg[key])
-      if (key === 'mods') button.textContent = cfg.mods ? 'Mods on' : 'Bypassed'
-    }
-    for (const [key, , min, max] of dials) {
-      const knob = el('pot' + key)
-      const value = cfg[key]
-      knob.style.setProperty('--turn', ((value - min) / (max - min)) * 276 - 138 + 'deg')
-      knob.ariaValueNow = String(value)
-      const out =
-        key === 'repeat'
-          ? value + ' ms'
-          : key === 'rate'
-            ? value + ' Hz'
-            : key === 'grind'
-              ? '+' + value + ' dB'
-              : Math.round(value * 100) + '%'
-      knob.querySelector('output')!.textContent = out
-      knob.setAttribute('aria-valuetext', out)
-    }
-    const f = Math.round(32 * (18000 / 32) ** cfg.freq)
-    const text = !cfg.mods
-      ? 'Bypassed'
-      : !cfg.ladder
-        ? 'Off'
-        : !cfg.freq
-          ? 'MUTED'
-          : f >= 1000
-            ? (f / 1000).toFixed(2) + ' kHz'
-            : f + ' Hz'
-    el('hz').textContent = text
-    input('sweep').value = String(cfg.freq * 1000)
-    input('sweep').setAttribute('aria-valuetext', text)
-  }
-
-  function installMods() {
-    for (const button of switchesOnBoard) {
-      const key = button.dataset.switch as keyof typeof switches
-      button.title = switches[key]
-      button.onclick = () => {
-        const { cfg } = host
-        cfg[key] = !cfg[key]
-        if (key !== 'mods' && cfg[key]) cfg.mods = true
-        paintMods()
-        host.sync()
-        host.tell(switches[key] + ' · ' + (cfg[key] ? 'On' : 'Off'))
-      }
-    }
-    const slider = input('sweep')
-    slider.oninput = () => {
-      host.cfg.freq = slider.valueAsNumber / 1000
-      host.cfg.ladder = true
-      host.cfg.mods = true
-      paintMods()
-      host.sync()
-    }
-    for (const [key, label, min, max, step] of dials) {
-      const knob = el('pot' + key)
-      draw(html`<i class="dial"></i><span>${label}</span><output></output>`, knob)
-      knob.setAttribute('role', 'slider')
-      knob.setAttribute('aria-label', label)
-      knob.ariaValueMin = String(min)
-      knob.ariaValueMax = String(max)
-      knob.dataset.dial = key
-      knob.tabIndex = 0
-      const initial = host.cfg[key]
-      const turn = (v: number) => {
-        host.cfg[key] = Number(clamp(Math.round(v / step) * step, min, max).toFixed(2))
-        paintMods()
-        host.sync()
-      }
-      let y = 0,
-        base = 0
-      gesture(
-        knob,
-        e => {
-          y = e.clientY
-          base = host.cfg[key]
-        },
-        e => turn(base + ((y - e.clientY) * (max - min)) / 132),
-      )
-      knob.onkeydown = e => arrow(e, direction => turn(host.cfg[key] + direction * step))
-      knob.ondblclick = () => turn(initial)
-    }
-    paintMods()
+    effects.cfg = host.cfg
+    effects.requestUpdate()
   }
 
   function select(i: number) {
@@ -623,22 +588,24 @@ export function fourControls(host: FourHost) {
           host.push()
         }
         const fader = (e: Event) => {
+          const raised = !!s.level
           s.level = (e.currentTarget as HTMLInputElement).valueAsNumber
-          refreshSends()
+          if ((i < 4 && raised !== !!s.level) || i === 4 || i === 5) refreshSends()
           host.tell(labels[i] + ' level · ' + level(s.level))
           host.push()
         }
         return html`<div class=${live('strip' + (i >= 4 ? ' ret' : '') + (active === i ? ' sel' : ''))} style="--mark:${mark}">
         <button class="tag" data-i=${i} aria-pressed=${live(String(active === i))} @click=${() => {
           select(i)
-          el('settings').scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+          editor.open = true
+          editor.scrollIntoView({ block: 'nearest' })
         }}>${labels[i]}</button>
         <div class="group">${knobs.slice(0, 4).map(k => rotary(i, k))}</div>
         ${rotary(i, knobs[4])}<div class="lamp"><i id="gr${i}"></i></div>${rotary(i, knobs[5])}
         <button data-i=${i} class=${live(s.mute ? 'mute on' : 'mute')} aria-pressed=${live(String(s.mute))}
           aria-label="Mute ${parts[i]}" @click=${mute}>MUTE</button>
         <div class="fader"><input id="f${i}" aria-label="${labels[i]} level" type="range" min="0" max="1.4"
-          step=".01" .value=${String(s.level)} @input=${fader}><div class="bar"><i id="m${i}"></i></div></div>
+          step=".01" .value=${live(String(s.level))} @input=${fader}><div class="bar"><i id="m${i}"></i></div></div>
         <div class="name">${parts[i]}</div>
       </div>`
       }),
@@ -694,6 +661,7 @@ export function fourControls(host: FourHost) {
   // The curve needs a fresh frequency response only when the EQ or the plot size changes.
   let previous = ''
   function graph() {
+    if (!editor.open || canvas.hidden) return
     const s = host.bank[active]!
     const w = canvas.clientWidth,
       h = canvas.clientHeight
@@ -753,5 +721,5 @@ export function fourControls(host: FourHost) {
     g.fillText(s.eq ? 'DRAG  /  Hz × dB' : 'BYPASS', 7, 13)
   }
 
-  return { render, installMods, graph, refreshSends, updateMonitor, clearRepeat, paintMods }
+  return { render, graph, refreshSends, updateMonitor, clearRepeat, paintMods }
 }

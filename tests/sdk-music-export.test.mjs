@@ -167,7 +167,7 @@ test('Stale strip and range choices still produce one WAV for the requested bars
 test('silence describes the saved samples at the chosen bit depth', async t => {
   const { song } = twoStems(t, .000012)
   for (const [bits, normalize, silent] of [[16, false, true], [16, true, false], [24, false, false], [32, false, false]]) {
-    const file = await exportAudio(song, { bits, normalize, loop: false }, 1)
+    const file = await exportAudio(song, { bits, normalize, loop: false, dither: 'off' }, 1)
     const samples = new Uint8Array(await file.blob.arrayBuffer(), bits === 32 ? 58 : 44)
     assert.equal(samples.every(x => !x), silent)
     assert.equal(file.silent, silent)
@@ -278,6 +278,28 @@ test('cancelling the mix stops before encoding', async t => {
   abort.abort()
   await assert.rejects(exportAudio(song, { bits: 16 }, 1, { signal: abort.signal }), { name: 'AbortError' })
   assert.equal(passes.length, 0)
+})
+
+test('the progress bar leaves time to cancel WAV encoding after the render', async t => {
+  const { song } = desk(t)
+  audioBuffer(t)
+  globalThis.OfflineAudioContext = class extends Clock {
+    async startRendering() {
+      return new AudioBuffer({ length: this.length, sampleRate: this.sampleRate, numberOfChannels: 2 })
+    }
+  }
+  song.addAudioTrack()
+  const job = new AbortController()
+  let last = 0
+  await assert.rejects(exportAudio(song, { bits: 24, normalize: true }, 2, {
+    signal: job.signal,
+    progress(done) {
+      assert.ok(done >= last)
+      last = done
+      if (done > 0.951) job.abort()
+    },
+  }), { name: 'AbortError' })
+  assert.ok(last > 0.95 && last < 1)
 })
 
 function recordingStore(t, result) {

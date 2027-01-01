@@ -1,4 +1,5 @@
 import {
+  writeTape,
   BLOCK,
   clamp,
   type FourCommand,
@@ -9,6 +10,7 @@ import {
   RATE,
 } from '@waterfallmusic/sdk/four-model'
 import { Mods, Strip } from '@waterfallmusic/sdk/four-strip'
+import { yieldToPage } from '@waterfallmusic/sdk/wave'
 import { createPeakLimiter, type PeakSettings } from '@waterfallsim/studio/audio/peak-limiter'
 
 const protection: PeakSettings = {
@@ -24,23 +26,13 @@ const protection: PeakSettings = {
 const stereo = (size: number) => [new Float32Array(size), new Float32Array(size)] as const
 const rmsFrames = Math.round(RATE * 0.3)
 
-function wrap(frame: number, a: number, b: number) {
-  const span = b - a
-  const position = a + ((((frame - a) % span) + span) % span)
-  // Fractional reverse playback can round back up to the exclusive boundary.
-  return position < b ? position : a
-}
-
-// Fade across the tape splice and down to silence when the head comes to rest.
-function read(x: Float32Array, at: number, speed: number, a: number, b: number, loop: boolean) {
-  if (at < a || at >= b) {
-    if (!loop) return 0
-    at = wrap(at, a, b)
-  }
+// Fade at the physical ends of the tape and as the motor comes to rest.
+function read(x: Float32Array, at: number, speed: number) {
+  if (at < 0 || at >= x.length) return 0
   const i = Math.floor(at)
   const sample = x[i]!
-  const next = i + 1 < b ? x[i + 1]! : sample
-  const edge = Math.min(1, Math.abs(speed) * 14, (at - a) / 125, (b - at) / 125)
+  const next = i + 1 < x.length ? x[i + 1]! : sample
+  const edge = Math.min(1, Math.abs(speed) * 14, at / 125, (x.length - at) / 125)
   return (sample + (next - sample) * (at - i)) * edge
 }
 
@@ -67,16 +59,16 @@ class Head extends Offset {
   private old = 0
   fade = 0
 
-  sample(x: Float32Array, at: number, speed: number, master: Offset, a: number, b: number, loop: boolean) {
+  sample(x: Float32Array, at: number, speed: number, master: Offset) {
     this.advance()
     if (master.jump || this.jump) {
       // Crossfade a seek over six milliseconds instead of traversing every intervening frame.
       this.old = master.previous + this.previous
       this.fade = 1
     }
-    const value = read(x, at - this.frames - master.frames, speed - this.step - master.step, a, b, loop)
+    const value = read(x, at - this.frames - master.frames, speed - this.step - master.step)
     if (!this.fade) return value
-    const previous = read(x, at - this.old, speed, a, b, loop)
+    const previous = read(x, at - this.old, speed)
     const mixed = value + (previous - value) * this.fade
     this.fade = Math.max(0, this.fade - 1 / 288)
     return mixed
@@ -89,6 +81,7 @@ export class FourEngine {
   t = 0
   motor = 0
   private running = false
+  private turn = 0
   private cfg: FourConfig = makeConfig()
   private data: Float32Array[] = []
   private bank?: FourStrip[]
@@ -114,18 +107,12 @@ export class FourEngine {
   private readonly peaks = [0, 0]
   private readonly power = [0, 0]
   private metered = 0
-  private printing = false
-  private tail = false
-  private written = 0
-  private quiet = 0
-  private decay = 0
   private resting = 0
 
   constructor(private readonly post: (message: FourMessage) => void) {}
 
   private load(data: Float32Array[]) {
     // No feedback, limiter history, stopped position or meter from the previous cassette.
-    this.finish()
     if (this.data.length) {
       this.mods = new Mods()
       this.limiter = createPeakLimiter(RATE)
@@ -148,8 +135,6 @@ export class FourEngine {
     for (const h of this.heads) h.fade = 0
     this.cfg = {
       ...this.cfg,
-      a: 0,
-      b: frames / RATE,
       hand: null,
       rep: false,
       delay: [0, 0, 0, 0, 0],
@@ -158,7 +143,9 @@ export class FourEngine {
 
   command(d: FourCommand) {
     this.resting = 0
+    if (d.turn !== undefined) this.turn = d.turn
     if (d.data) this.load(d.data)
+    if (d.edits) writeTape(this.data, d.edits)
     if (d.bank?.length === this.tr.length) this.bank = d.bank
     if ((d.bank || d.data) && this.bank) {
       const bank = this.bank
@@ -183,35 +170,38 @@ export class FourEngine {
     }
     if (d.seek !== undefined) this.t = d.seek * RATE
     if (d.run !== undefined) this.running = d.run
-    if (d.print) {
-      this.printing = true
-      this.tail = false
-      this.written = this.quiet = this.decay = 0
+    if (d.run === false) {
+      this.stop()
+      // A normal stop coasts. A stopped seek must stay exactly where it lands,
+      // even if the motor and individual heads were still moving.
+      if (d.seek !== undefined) {
+        this.motor = 0
+        for (const h of this.heads) h.fade = 0
+        for (const offset of this.offsets) offset.frames = offset.target
+      }
     }
-    if (d.print === false) this.finish()
-    if (d.run === false || d.tail) this.stop(!!d.tail)
   }
 
-  private stop(tail: boolean) {
+  private stop() {
     this.running = false
     this.mods.filled = 0
     if (this.cfg.rep) this.cfg = { ...this.cfg, rep: false }
-    if (tail && this.printing) this.tail = true
   }
 
-  private finish() {
-    if (!this.printing) return
-    this.printing = this.tail = false
-    this.post({ done: true })
+  // A delayed head can still be reading tape after the motor crosses its end.
+  get endFrame() {
+    const length = this.data[0]?.length ?? 0
+    let end = length
+    for (const head of this.heads) end = Math.max(end, length + this.master.target + head.target)
+    return end
   }
 
   private play() {
     const c = this.cfg
     const length = this.data[0]!.length
-    const a = c.loop ? clamp(Math.round(c.a * RATE), 0, length - 1) : 0
-    const b = c.loop ? clamp(Math.round(c.b * RATE), a + 1, length) : length
+    const end = this.running || c.hand === null ? this.endFrame : length
     for (let n = 0; n < BLOCK; n++) {
-      let speed = c.hand ?? (this.running ? c.speed * c.dir * c.tension : 0)
+      let speed = c.hand ?? (this.running ? c.speed * c.tension : 0)
       if (c.mods && c.motor) {
         const sag =
           0.53 +
@@ -221,21 +211,26 @@ export class FourEngine {
       }
       this.motor += (speed - this.motor) * (c.hand === null ? 0.00079 : 0.003)
       if (!speed && Math.abs(this.motor) < 1e-7) this.motor = 0
-      if (this.t >= b || this.t < a) {
-        if (c.loop) this.t = wrap(this.t, a, b)
-        else {
-          this.t = clamp(this.t, a, b - 1)
-          this.motor = 0
-          if (this.running) {
-            this.stop(true)
-            this.post({ end: true })
-          }
+      // Spin-up leaves a fractional frame. At steady 1×, interpolating that
+      // fraction forever dulls the highs. Ease onto the nearest source sample.
+      if (c.hand === null && speed === 1 && Math.abs(this.motor - 1) < 1e-5) {
+        this.motor = 1
+        const nearest = Math.round(this.t)
+        const error = nearest - this.t
+        this.t = Math.abs(error) < 1e-6 ? nearest : this.t + error * 0.002
+      }
+      if (this.t >= end || this.t < 0) {
+        this.t = clamp(this.t, 0, length - 1)
+        this.motor = 0
+        if (this.running) {
+          this.stop()
+          this.post({ end: true, turn: this.turn })
         }
       }
       this.master.advance()
       for (let i = 0; i < 4; i++) {
         const x = this.tr[i]!.x
-        const sample = this.heads[i]!.sample(this.data[i]!, this.t, this.motor, this.master, a, b, c.loop)
+        const sample = this.heads[i]!.sample(this.data[i]!, this.t, this.motor, this.master)
         x[0][n] = x[1][n] = sample
       }
       this.t += this.motor
@@ -288,7 +283,7 @@ export class FourEngine {
 
   private sum(reverb: Strip, parallel: Strip, out: Strip) {
     const c = this.cfg
-    const mode = this.printing ? 0 : c.solo
+    const mode = c.solo
     const w = this.mods
     for (let n = 0; n < BLOCK; n++) {
       w.v += (this.motor * c.rate) / RATE
@@ -314,19 +309,6 @@ export class FourEngine {
     w.process(c, out.x)
   }
 
-  private record(left: Float32Array, right: Float32Array) {
-    this.post({ pcm: [left.slice(), right.slice()] })
-    this.written += BLOCK
-    if (this.tail) {
-      this.decay += BLOCK
-      for (let i = 0; i < BLOCK; i++) {
-        const level = Math.max(Math.abs(left[i]!), Math.abs(right[i]!))
-        this.quiet = level < 0.0001 ? this.quiet + 1 : 0
-      }
-    }
-    if (this.written >= RATE * 120 || this.quiet >= RATE / 2 || this.decay >= RATE * 10) this.finish()
-  }
-
   private measure(left: Float32Array, right: Float32Array) {
     for (let k = 0; k < 2; k++) {
       const samples = k ? right : left
@@ -350,6 +332,7 @@ export class FourEngine {
     this.metered = 0
     const meter = this.limiter.meter
     this.post({
+      turn: this.turn,
       t: this.t / RATE,
       v: this.motor,
       lag: this.offsets.map(h => (h.frames * 1000) / RATE),
@@ -369,7 +352,7 @@ export class FourEngine {
   process(left: Float32Array, right: Float32Array) {
     // Let the motor, room and limiter decay through the maximum tail.
     // An idle desk should not keep running seven strips on the audio thread.
-    if (this.running || this.printing || this.cfg.hand !== null) this.resting = 0
+    if (this.running || this.cfg.hand !== null) this.resting = 0
     else this.resting += BLOCK
     if (!this.data.length || !this.bank || this.resting > RATE * 10) {
       left.fill(0)
@@ -384,8 +367,75 @@ export class FourEngine {
     this.returns(reverb, parallel)
     this.sum(reverb, parallel, out)
     this.limiter.process(protection, out.x[0], out.x[1], left, right)
-    if (this.printing) this.record(left, right)
     this.measure(left, right)
     this.frame += BLOCK
   }
+}
+
+/** Run the playback engine from the start, without touching the live transport.
+ * The export window owns cancellation and discards the samples after encoding. */
+export async function renderFour(
+  data: Float32Array[],
+  bank: FourStrip[],
+  cfg: FourConfig,
+  signal: AbortSignal,
+  progress: (fraction: number) => void,
+) {
+  signal.throwIfAborted()
+  const length = data[0]?.length
+  if (!length || data.length !== 4 || data.some(track => track.length !== length))
+    throw new Error('No tape to export.')
+  if (!Number.isFinite(cfg.speed) || cfg.speed < 0.25 || cfg.speed > 2)
+    throw new RangeError('Invalid tape speed.')
+  let ended = false
+  const engine = new FourEngine(message => {
+    if ('end' in message) ended = true
+  })
+  // A tape edit or fader move during export belongs to the next file.
+  engine.command(
+    structuredClone({
+      data,
+      bank,
+      cfg: { ...cfg, hand: null, tension: 1, solo: 0 },
+      run: true,
+    }),
+  )
+  const pages = []
+  const pageFrames = BLOCK * 512
+  let frames = 0,
+    quiet = 0,
+    tail = 0
+  let yieldAt = performance.now() + 12
+  // Let limiters and room reflections decay after the last tape frame.
+  while (!ended || (quiet < RATE / 2 && tail < RATE * 10)) {
+    const offset = frames % pageFrames
+    if (!offset) pages.push(stereo(pageFrames))
+    const page = pages[pages.length - 1]!
+    const left = page[0].subarray(offset, offset + BLOCK)
+    const right = page[1].subarray(offset, offset + BLOCK)
+    engine.process(left, right)
+    frames += BLOCK
+    if (ended) {
+      tail += BLOCK
+      for (let i = 0; i < BLOCK; i++)
+        quiet = Math.max(Math.abs(left[i]!), Math.abs(right[i]!)) < 0.0001 ? quiet + 1 : 0
+    }
+    if (performance.now() >= yieldAt) {
+      progress(ended ? 1 : Math.min(1, engine.t / engine.endFrame))
+      await yieldToPage()
+      signal.throwIfAborted()
+      yieldAt = performance.now() + 12
+    }
+  }
+  const buffer = new AudioBuffer({
+    numberOfChannels: 2,
+    sampleRate: RATE,
+    length: Math.max(frames - tail + BLOCK, frames - quiet),
+  })
+  for (let k = 0; k < 2; k++) {
+    const out = buffer.getChannelData(k)
+    for (let i = 0; i * pageFrames < out.length; i++)
+      out.set(pages[i]![k]!.subarray(0, out.length - i * pageFrames), i * pageFrames)
+  }
+  return buffer
 }

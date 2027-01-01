@@ -1,11 +1,23 @@
-import { BLOCK, type FourConfig, type FourStrip, RATE, clamp, coefs } from '@waterfallmusic/sdk/four-model'
+import { cassettePad, fourDeck } from '@waterfallmusic/sdk/four-coating'
+import {
+  BLOCK,
+  type FourConfig,
+  type FourStrip,
+  RATE,
+  clamp,
+  coefs,
+  studioStock,
+  warmStock,
+} from '@waterfallmusic/sdk/four-model'
 import { filterCircuit } from '@waterfallsim/studio/audio/filter-circuit'
-import { createTapeDeck, neutralTape, type TapeFrame } from '@waterfallsim/studio/audio/tape-deck'
+import { neutralTape, type TapeFrame } from '@waterfallsim/studio/audio/tape-deck'
 import { triode } from '@waterfallsim/studio/audio/triode'
 import { glueCell } from '@waterfallsim/studio/scene/glue-cell'
 import { glue } from '@waterfallsim/studio/scene/glue-design'
 import { glueAttack, glueRelease } from '@waterfallsim/studio/scene/glue-models'
 
+const stockFade = Math.round(RATE * 0.012)
+type Deck = ReturnType<typeof fourDeck>
 type Stereo = [Float32Array, Float32Array]
 const pair = (frames: number): Stereo => [new Float32Array(frames), new Float32Array(frames)]
 
@@ -21,7 +33,7 @@ const programs = [
   [15, 0, 0, 0, 0, 0],
 ] as const
 
-/** Four mono tape strips, two stereo returns, then the stereo print bus. */
+/** Four mono tape strips, two stereo returns, then the stereo output. */
 export class Strip {
   readonly x = pair(BLOCK)
   readonly tmp = pair(BLOCK)
@@ -36,7 +48,9 @@ export class Strip {
   c!: FourStrip
   k: number[][] = []
   program: TapeFrame = neutralTape
-  deck: ReturnType<typeof createTapeDeck> | undefined
+  deck: Deck | undefined
+  private aligned = false
+  private previous: { deck: Deck; program: TapeFrame; age: number } | undefined
 
   readonly i: number
   private eq = 0
@@ -58,21 +72,36 @@ export class Strip {
     this.g[1] = gain * (this.i < 4 ? Math.sin(angle) : Math.min(1, 1 + c.pan))
     const machine = programs[c.tape]
     if (machine) {
-      if (this.program.Machine !== c.tape) this.deck = createTapeDeck(RATE, { fixedQuality: 0 })
       const [speed, saturation, bump, stock, wow, flutter] = machine
+      const aligned = (c.stock === studioStock || c.stock === warmStock) && c.tape !== 6
+      if (!this.deck || this.program.Machine !== c.tape) {
+        this.previous = undefined
+        this.deck = fourDeck(speed, aligned)
+      } else if (this.aligned !== aligned) {
+        // A quick second switch reverses the fade using both running decks.
+        const back = this.previous
+        const age = back ? BLOCK + stockFade - Math.max(0, back.age - BLOCK) : 0
+        this.previous = age >= BLOCK + stockFade ? undefined : { deck: this.deck, program: this.program, age }
+        this.deck = back?.deck ?? fourDeck(speed, aligned)
+      }
+      this.aligned = aligned
+      const cassette = aligned && speed === 3.75
       this.program = {
         ...neutralTape,
         Machine: c.tape,
         Speed: speed,
-        Saturation: Math.min(100, saturation * c.drive),
-        Bump: bump,
-        Stock: c.stock === 0 ? stock : c.stock - 1,
+        Saturation: Math.min(100, (aligned ? 50 : saturation) * c.drive),
+        Record: cassette ? cassettePad : 0,
+        Makeup: cassette ? 1 : 0,
+        Bump: cassette ? 0.6 : bump,
+        Stock: aligned ? Number(c.stock === warmStock) : c.stock === 0 || c.tape === 6 ? stock : c.stock - 1,
         Bias: c.bias,
         Wear: c.wear,
         Wow: wow * c.wow,
         Flutter: flutter * c.wow,
       }
     } else {
+      this.previous = undefined
       this.deck = undefined
       this.program = neutralTape
     }
@@ -125,8 +154,20 @@ export class Strip {
     }
     if (this.deck) {
       this.deck.process(this.program, left, right, this.tmp[0], this.tmp[1])
-      left.set(this.tmp[0])
-      right.set(this.tmp[1])
+      const old = this.previous
+      if (old) {
+        // Keep playing the outgoing head while the incoming one fills.
+        old.deck.process(old.program, left, right, left, right)
+        for (let n = 0; n < BLOCK; n++) {
+          const gain = clamp((old.age++ - BLOCK) / stockFade, 0, 1)
+          left[n]! += gain * (this.tmp[0][n]! - left[n]!)
+          right[n]! += gain * (this.tmp[1][n]! - right[n]!)
+        }
+        if (old.age >= BLOCK + stockFade) this.previous = undefined
+      } else {
+        left.set(this.tmp[0])
+        right.set(this.tmp[1])
+      }
     }
     // Meter mono tracks after the fader, before the pan law splits their energy.
     if (this.i < 4) {
@@ -164,7 +205,7 @@ const a1 = -2 * Math.cos(wc) * inv
 const a2 = (1 - alpha) * inv
 const memory = 16384 // Fits the longest 320 ms repeat at 48 kHz.
 
-/** The selector taps the individual tracks. All other modifications act on the stereo print. */
+/** The selector taps the individual tracks. All other modifications act on the stereo output. */
 export class Mods {
   phase = 0
   pick = 0

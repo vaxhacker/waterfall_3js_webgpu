@@ -23,15 +23,16 @@ export const compNames = [
   'Distressor',
 ]
 export const tapes = ['None', 'A800', 'A80', 'ATR-102', '38', '424', 'PCM-R500']
+// The first four stock IDs retain the original deck and oxide response.
+export const tapeStocks = ['Machine default', 'Original', 'Ferric', 'High output', 'Studio', 'Warm']
+export const studioStock = 4
+export const warmStock = 5
+export const nominalDrive = 0.58
 export const valves = ['Off', '12AX7', '12AU7']
 export function makeConfig() {
   return {
     delay: [0, 0, 0, 0, 0],
-    a: 0,
-    b: 1,
-    loop: true,
     speed: 1,
-    dir: 1,
     hand: null as number | null,
     tension: 1,
     solo: 0,
@@ -66,11 +67,11 @@ function preset(i: number, v: boolean) {
     ratio: 3,
     attack: 12,
     tape: i === 6 && v ? 5 : 0,
-    drive: 0.58,
+    drive: nominalDrive,
     wow: 0.22,
     tube: 0,
     heat: 8,
-    stock: 0,
+    stock: studioStock,
     bias: 0,
     wear: 0,
     sag: 35,
@@ -108,15 +109,100 @@ export interface FourMeter {
   parallel: number
 }
 export interface FourCommand {
+  /** Echoed on readings so a late worklet block cannot undo a transport change. */
+  turn?: number
   data?: Float32Array[]
+  edits?: TapeEdit[]
   bank?: FourStrip[]
   cfg?: FourConfig
   seek?: number
   run?: boolean
-  print?: boolean
-  tail?: boolean
 }
-export type FourMessage = FourMeter | { pcm: Float32Array[] } | { end: true } | { done: true }
+
+/** Frame indices, inclusive start and exclusive end, in the original recording. */
+export interface TapeMark {
+  lane: number
+  start: number
+  end: number
+}
+export interface TapeEdit {
+  lane: number
+  start: number
+  samples: Float32Array
+}
+
+// Keep the strip clocks and effects running. Only send the edited ranges to the
+// worklet. Check every range before touching any channel, including on Undo.
+export function writeTape(data: Float32Array[], edits: TapeEdit[]) {
+  for (const { lane, start, samples } of edits)
+    if (!data[lane] || !Number.isInteger(start) || start < 0 || start + samples.length > data[lane]!.length)
+      throw RangeError('The clip extends past the end of this tape.')
+  for (const { lane, start, samples } of edits) data[lane]!.set(samples, start)
+}
+
+export function previousTape(data: Float32Array[], edits: TapeEdit[]) {
+  return edits.map(({ lane, start, samples }) => ({
+    lane,
+    start,
+    samples: data[lane]!.slice(start, start + samples.length),
+  }))
+}
+
+// Fade the new sound inside each cut. Punch blends into the old take.
+// Overdub blends the added layer into silence before summing.
+function spliceEdges(samples: Float32Array, start: number, length: number, background?: Float32Array) {
+  const fade = Math.min(Math.round(RATE * 0.005), Math.floor((samples.length - 1) / 2))
+  for (let i = 0; i < fade; i++) {
+    const wet = (1 - Math.cos((Math.PI * i) / fade)) / 2
+    const j = samples.length - i - 1
+    if (start > 0) samples[i] = samples[i]! * wet + (background?.[start + i] ?? 0) * (1 - wet)
+    if (start + samples.length < length)
+      samples[j] = samples[j]! * wet + (background?.[start + j] ?? 0) * (1 - wet)
+  }
+}
+
+/** Match song and tape time. A mark isolates one lane. With no marks use
+ * the full take on every routed lane. Keep floating point mix headroom. */
+export function overdub(data: Float32Array[], input: Float32Array[], mark?: TapeMark) {
+  const edits: TapeEdit[] = []
+  for (const [lane, source] of input.entries()) {
+    if (mark && mark.lane !== lane) continue
+    const target = data[lane]!
+    const start = mark?.start ?? 0
+    const end = Math.min(mark && mark.end > start ? mark.end : target.length, source.length)
+    const range = source.subarray(start, end)
+    if (!range.some(x => Math.abs(x) > 1e-7)) continue
+    const samples = range.slice()
+    if (mark) spliceEdges(samples, start, target.length)
+    for (let j = 0; j < samples.length; j++) samples[j] = samples[j]! + target[start + j]!
+    edits.push({ lane, start, samples })
+  }
+  return edits
+}
+/** Replace only the selected source-time span. Crossfades live inside the
+ * mark, so Undo and all samples outside it stay bit-exact. */
+export function punch(data: Float32Array[], input: Float32Array[], mark: TapeMark): TapeEdit[] {
+  const { lane, start, end } = mark
+  const source = input[lane]
+  const target = data[lane]
+  if (
+    !source ||
+    !target ||
+    !Number.isInteger(start) ||
+    !Number.isInteger(end) ||
+    start < 0 ||
+    end <= start ||
+    end > source.length ||
+    end > target.length
+  )
+    return []
+  const samples = source.slice(start, end)
+  if (!samples.some(x => Math.abs(x) > 1e-7) || !samples.every(Number.isFinite)) return []
+  spliceEdges(samples, start, target.length, target)
+  return [{ lane, start, samples }]
+}
+
+export type FourMessage = (FourMeter | { end: true }) & { turn: number }
 
 // Low and high shelves with an optional swept bell. The plot and the
 // processing strip use the same normalized coefficients.

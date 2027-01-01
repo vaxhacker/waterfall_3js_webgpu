@@ -1,3 +1,7 @@
+import { mixerSyncStyle } from '@waterfallmusic/sdk/four-output'
+import { tapeDials, tapeKeys } from '@waterfallmusic/sdk/tape-panel'
+import { meterPair } from '@waterfallmusic/sdk/tape-meters'
+
 /** Static shadow DOM. Tape labels and recording status are set as text by the controller. */
 export const fourFace = `
 <style>
@@ -15,7 +19,7 @@ export const fourFace = `
   main { width: min(1240px,100%); min-width: 0; margin: 0 auto; padding: 4px 4px 8px }
   [hidden] { display: none !important }
   * { box-sizing: border-box }
-  .row, .lcd, .keys, .shelf { display: flex; align-items: center; justify-content: space-between; gap: 6px }
+  .row, .lcd, .keys { display: flex; align-items: center; justify-content: space-between; gap: 6px }
   small, label { font: bold 10px/1.3 Arial; letter-spacing: .9px; text-transform: uppercase }
   button, input { font: inherit; color: inherit; cursor: pointer }
   button { border: 1px solid #151c22; border-radius: 4px; padding: 7px; background: linear-gradient(#485662,#273440);
@@ -27,10 +31,28 @@ export const fourFace = `
     outline-offset: 2px }
   input[type=range] { accent-color: #e1b45e; min-width: 0; width: 100%; margin: 0 }
 
+  /* Detail faders use the marked caps from the channel strips. */
+  @media (forced-colors:none) {
+    .detail input[type=range] {
+      appearance:none; height:20px; border:0; border-radius:0; color:inherit;
+      background:linear-gradient(#050b10 0 4px,#ffffff45 4px 5px) center / 100% 5px no-repeat,
+        repeating-linear-gradient(90deg,#eee9d482 0 1px,transparent 1px 10%) center / calc(100% - 16px) 11px no-repeat;
+      --cap:var(--ac,#eee9d4);
+      --ribs:linear-gradient(90deg,#fff6,transparent 36%,#1c2024 37% 62%,transparent 63%,#0004),
+        repeating-linear-gradient(90deg,transparent 0 2px,#0002 2px 3px),var(--cap)
+    }
+    .detail input[type=range]::-webkit-slider-thumb {
+      appearance:none; width:16px; height:18px; border:1px solid #0b1016; border-radius:2px;
+      background:var(--ribs); box-shadow:0 2px 2px #000a,inset 0 1px #fff8 }
+    .detail input[type=range]::-moz-range-thumb {
+      width:14px; height:16px; border:1px solid #0b1016; border-radius:2px;
+      background:var(--ribs); box-shadow:0 2px 2px #000a,inset 0 1px #fff8 }
+  }
+
   /* Brushed panel and stereo bridge. */
   .machine { border: 1px solid #637284; border-top: 5px solid #63778b; border-bottom: 9px solid #101b26;
     border-radius: 15px;
-    background: radial-gradient(ellipse at 70% 20%,#b2c8d415,transparent 50%),repeating-linear-gradient(111deg,transparent 0 3px,#161e2410 3.2px 4px),linear-gradient(144deg,#577894,#3a536d 38%,#2e455c 64%,#243649);
+    background: radial-gradient(ellipse at 70% 20%,#b2c8d415,transparent 50%),repeating-linear-gradient(111deg,transparent 0 3px,#161e2410 3.2px 4px),linear-gradient(144deg,#515e6b,#394957 38%,#334353 64%,#293541);
     box-shadow: inset 2px 0 #91a8b3,inset 0 1px #dde3da,0 24px 50px #000b,0 4px #030608; padding: 14px 17px 16px }
   .top { display: grid; grid-template-columns: minmax(0,1.45fr) minmax(0,1fr); gap: 16px }
   .brand { color: #eef1e6; display: flex; align-items: center; justify-content: space-between; position: relative;
@@ -40,18 +62,29 @@ export const fourFace = `
   .model { font: italic 1000 30px/.95 Arial; color: #e9eff5; letter-spacing: -1px; font-size: clamp(19px,2.1cqi,25px);
     white-space: nowrap }
   .model span { color: #f4b45f }
-  .brand small { display: block; margin-top: 6px; font-size: 8px; letter-spacing: 1.9px }
   .meter { box-shadow: inset 0 4px 10px #000,0 1px #7c8d99; border: 3px solid #13202c; border-radius: 6px;
     background: linear-gradient(174deg,#101b23,#0c1117); padding: 6px 10px }
   .lcd { color: #f6cb82; font: 12px monospace; letter-spacing: 1px }
   .lcd b { color: #ffc269 }
+  #scrub.selecting .readhead:not(.mainhead) .jog { cursor:crosshair }
+  #scrub.selecting .readhead:not(.mainhead) .jog:after { display:none }
   canvas { display: block; width: 100%; contain: inline-size }
-  #vu { height: 45px }
+  #vu { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-block:6px }
+  .dialMeter { min-width:0; overflow:hidden; border-radius:3px; border:2px solid #080f15;
+    box-shadow:0 1px #596471; background:radial-gradient(ellipse at 50% 90%,#fff8db 20%,#f8e3b9 68%,#c4aa81) }
+  .dialMeter svg { display:block; width:100%; max-height:100px; box-shadow:inset 0 3px 6px #4e341c55 }
+  .peakLine { background:linear-gradient(90deg,#75d4af 0 50%,#ffc06c 50% 75%,#fa6a5b 75%); position:relative;
+    height:7px; border-top:2px solid #0e1925 }
+  .peakLine:after { content:""; position:absolute; inset:0; background:repeating-linear-gradient(90deg,#0c1722 0 2px,transparent 2px 3.125%) }
+  .peakLine i { position:absolute; inset:0; background:#263741; transform-origin:right }
+  .peakLine b { position:absolute; z-index:1; width:2px; height:100%; background:#fff4c9; transform:translateX(-100%) }
+  .face .lcd { font:11px monospace; letter-spacing:.3px }
+  #level { color:#ffdc9e }
   #waves { touch-action: none }
 
   /* Console. On a phone the seven tags pick a single full-width strip. */
   .strips { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); border: 1px solid #162332;
-    border-radius: 4px; overflow: hidden; margin-top: 0; background: #2c4359; box-shadow: 0 1px #abc9da55; flex: 1 }
+    border-radius: 4px; overflow: hidden; margin-top: 0; background: var(--panel); --panel:#303c47; box-shadow: 0 1px #abc9da55; flex: 1 }
   .strip { display: flex; align-items: center; flex-direction: column; border-right: 1px solid #14212f;
     box-shadow: inset 1px 0 #ffffff19; background: #16212e23; padding: 7px 4px 8px; justify-content: space-evenly;
     min-width: 0 }
@@ -63,23 +96,15 @@ export const fourFace = `
   .rot { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; position: relative;
     min-height: 42px; cursor: ns-resize; user-select: none; touch-action: none }
   .rot span { font: bold 9px Arial; width: 26px; letter-spacing: 0; color: #dde6ed }
-  .dial { position: relative; width: 32px; height: 32px; border-radius: 50%;
-    background: repeating-conic-gradient(from 0deg,#c8d2d8 0 2deg,transparent 2deg 30deg); display: inline-block;
-    flex-shrink: 0 }
-  .dial:before { content: ""; position: absolute; inset: 3px;
-    background: radial-gradient(ellipse at 40% 20%,#596775,#15212c 70%); border: 2px solid #18222b;
-    box-shadow: inset 1px 2px 1px #fff3,1px 3px 3px #000b; border-radius: 50% }
-  .dial:after { content: ""; position: absolute; inset: 5px 5px; border-radius: 50%; transform: rotate(var(--turn));
-    box-shadow: inset 0 0 4px #fff6;
-    background: linear-gradient(90deg,transparent 43%,#21262d 44% 56%,transparent 57%) top center/100% 47% no-repeat,radial-gradient(circle at 36% 23%,#ffffff45,#0000 65%),var(--ink) }
+  ${tapeDials.cssText}
   .rot:focus, .rot:hover { background: #1c2c3b }
   .rot:hover span, .rot:focus span { color: #ffe2a8 }
   .group { display: grid; width: 100%; border-bottom: 1px solid #192632; border-top: 1px solid #ffffff22; padding: 0 }
   .lamp { height: 5px; background: #111b27; width: 80%; margin: 1px auto 6px; border-radius: 2px;
     box-shadow: inset 0 0 3px #000 }
-  .lamp i { display: block; height: 100%; background: #ffb44d; width: 0; box-shadow: 0 0 4px #f79439 }
+  .lamp i { display: block; height: 100%; background: #ffb44d; transform:scaleX(0); transform-origin:left; box-shadow: 0 0 4px #f79439 }
   .mute { font-size: 9px; letter-spacing: 1px; margin: 3px 0; height: 24px; padding: 3px 9px; white-space: nowrap }
-  .mute.on, #print.on { background: #ff705f; color: #151b20 }
+  .mute.on { background: #ff705f; color: #151b20 }
   .fader { display: flex; justify-content: center; align-items: center; width: 100%; gap: 5px;
     background: repeating-linear-gradient(#c2d4de82 0 1px,transparent 1px 12.5px) left center/8px 100% no-repeat;
     height: 139px; margin: 6px 0 }
@@ -91,53 +116,67 @@ export const fourFace = `
     border-radius: 3px; box-shadow: 0 4px 4px #000a;
     background: linear-gradient(#fff9,transparent 22%,transparent 42%,#28354a 43% 55%,transparent 56%,transparent 80%,#9c998c 95%),repeating-linear-gradient(#eeeada 0 2px,#c5c4b7 2px 3px) }
   .fader input::-moz-range-thumb { background: var(--mark); width: 28px; height: 25px }
-  .bar { height: 100%; width: 6px;
-    background: repeating-linear-gradient(#09111c 0 1px,transparent 1px 5px),linear-gradient(#ee6d56 10%,#eebb55 10% 28%,#6bdfbe 28%);
-    position: relative }
-  .bar i { display: block; height: 100%; background: #102432 }
+  .bar { height:100%; width:9px; overflow:hidden; border-radius:2px; box-shadow:0 0 0 2px #0c1722,0 1px 0 2px #8296a1;
+    background:linear-gradient(#f06451 11%,#f1bb5d 11% 30%,#6bdfbe 30%); position:relative }
+  .bar:after { content:""; position:absolute; inset:0; background:repeating-linear-gradient(#0e1a23 0 1px,transparent 1px 5%) }
+  .bar i { display:block; height:100%; background:#23343d; transform-origin:top }
   .name { color: #dce2dd; margin: 0 auto; text-align: center; font: bold 11px Arial; letter-spacing: .5px }
 
-  .detail { background: #1525339e; border: 1px solid #152231; border-top-color: #657888; padding: 12px;
-    border-radius: 5px; margin-top: 8px }
-  .detail label { display: grid; gap: 4px; font-size: 9px; color: #b9cbd4 }
-  .detail b { color: #ffbe69; font-size: 13px }
-  .tune { display: grid; gap: 14px; margin-top: 10px; grid-template-columns: 1fr 1.3fr; align-items: center }
+  .detail { border:1px solid #142434; border-top:2px solid #eeb578; background:#243b4d;
+    padding:0 10px; border-radius:0 0 4px 4px; margin-top:-7px }
+  .detail summary { cursor:pointer; line-height:36px; color:#ffcd83 }
+  .detail summary span { float:right; font-size:11px; color:#d7e3ea }
+  .detail[open] { padding-bottom:10px }
+  .detail label { display:grid; gap:4px; font-size:9px; color:#cfdee4; letter-spacing:.4px }
+  .detail output { color:#ffce80 }
+  .tune { display:grid; gap:12px; margin-top:10px; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); align-items:center }
+  .tune:has(#graph[hidden]), .tune:not(:has(label)) { grid-template-columns:1fr }
+  #params:not(:has(label)) { display:none }
   #graph { touch-action: none; background: #0a141a; cursor: move; border-radius: 4px; height: 132px }
   #params { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px 14px }
-  .face { min-width: 0; display: flex; flex-direction: column; gap: 8px }
-  .bed { background: linear-gradient(140deg,#0b0e15,#172331); border-radius: 10px;
-    box-shadow: inset 0 6px 9px #000c,0 2px #718293; border: 3px solid #172634; margin: 0 0 11px; position: relative;
-    margin-bottom: 8px }
-  .bed svg { width: 100%; display: block; user-select: none; overflow: visible; touch-action: pan-y }
+  .face { grid-area: 1 / 1; min-width: 0; display: flex; flex-direction: column; gap: 8px }
+  .library { display:grid; grid-template-columns:minmax(0,1fr) minmax(90px,31%); gap:9px;
+    align-items:center; margin-bottom:10px; min-width:0 }
+  .bed { background:#0c1622; border-radius:6px; box-shadow:inset 0 2px 4px #02080e,0 1px #98a9b5;
+    border:1px solid #12202c; position:relative }
+  .bed svg { width: 100%; display: block; user-select: none; touch-action: pan-y }
   .grab { cursor: grab; touch-action: none }
   .grab:active { cursor: grabbing }
-  .keys button { flex: 1; color: #142432; border-radius: 4px; font-weight: 900;
-    background: linear-gradient(#e5e4d7 60%,#a5a99e 97%); box-shadow: 0 4px 0 #0e1722,0 6px 5px #09141d77;
-    padding: 12px 0 10px; white-space: nowrap; min-width: 0 }
-  .keys button.on { background: #78dbbd; transform: translateY(2px) }
-  .keys #print { color: #610d24; background: #f27770 }
-  .keys #print.on { background: #ff3355; color: white }
-  .keys { margin: 10px 0 }
-  .shelf { margin-top: 8px; min-width: 0 }
-  .shelf button { flex: 1; border-radius: 2px; text-align: left; font: italic bold 12px Georgia,serif; color: #1c252d;
-    background: #dbd9cb; border-left: 7px solid #babcb1; padding: 7px 4px; border-block: 2px solid #1c2631;
-    min-width: 0; white-space: nowrap; text-overflow: ellipsis; overflow: hidden }
-  .shelf button.on { background: #fff2d3; border-left-color: #ff3684 }
-  .status { display: flex; gap: 8px; align-items: center; margin-top: 7px; flex-wrap: wrap }
-  .status label { font-size: 9px; flex: 1; min-width: 0 }
-  .status button { white-space: nowrap; padding: 6px 8px }
-  #marks { margin-top: 10px }
+  .keys { padding:3px 3px 5px; gap:3px; border-radius:4px;
+    background:#10171c; box-shadow:inset 0 2px 2px #000b,0 1px #ffffff45 }
+  .keys music-key { cursor:pointer; flex:1; min-width:0; border-radius:2px; padding:11px 0 12px; white-space:nowrap;
+    font:900 11px Arial; color:#1a232d; --cap:#eee9d7;
+    background:linear-gradient(#fff7,transparent 12% 72%,#fff4 74%,#0002 76%,#0003),var(--cap) }
+  .keys music-key[disabled] { cursor:default; opacity:.48 }
+  .keys music-key:hover:not([disabled]) { filter:brightness(1.18) }
+  .keys #play { --cap:#b9dcd0 }
+  .keys #play[aria-pressed=true] { --cap:#86d4b2 }
+  .keys #save { --cap:#f0c57c; color:#281e12; flex:1.35 }
+  .keys music-key[aria-pressed=true] { background:linear-gradient(#0002,transparent 28% 80%,#0002),var(--cap) }
+  .shelf { display:grid; gap:6px; min-width:0; align-self:stretch; grid-template-rows:auto repeat(4,minmax(0,1fr)) }
+  .shelf:before { content:"Cassettes"; font:800 10px/1 Arial; letter-spacing:1.4px; text-transform:uppercase }
+  .shelf button { min-width:0; grid-template-columns:minmax(0,1fr); color:#edeee3; text-align:left; padding:4px 6px 4px 12px; display:grid;
+    align-content:center; gap:1px; min-height:33px; border-left:4px solid #132636; background:linear-gradient(#475c6b,#324656) }
+  .shelf button.on { background:linear-gradient(#ffefcc,#ead4af); color:#18232d; border-left-color:#ff3984; --lamp:#ff5b91 }
+  .shelf button span { font:bold 13px Arial; text-overflow:ellipsis; overflow:hidden; white-space:nowrap }
+  .shelf small { font:11px monospace; text-transform:none; letter-spacing:0; opacity:.88 }
+  #shelf button:after { left:3px; top:calc(50% - 6px); height:12px; width:3px }
+  .transport { margin-top:10px }
+  .status { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:7px }
+  .status #link { min-width:76px; min-height:40px }
+  .status #bank { padding:8px 4px 5px; min-height:35px }
   #msg { color: #d0e2e4; font: 11px/1.45 monospace; margin-top: 6px;
     min-height: 16px; overflow-wrap: anywhere }
   #lcdpos { font-size: 16px }
-  #master { margin-top: 8px; flex-wrap: wrap }
-  .side { display: flex; flex-direction: column; min-width: 0; justify-content: start }
+  #retro { margin-top:11px }
+  .mute, #muteTape { --lamp:#ff9072 }
+  #bank, #link { --lamp:#ffd565 }
+  .side { grid-area: 1 / 2; display: flex; flex-direction: column; min-width: 0; justify-content: start }
   .side>div:first-child { flex: 1; min-width: 0 }
   .meter, .tune>*, .top>* { min-width: 0 }
   .strip .fader { position: relative }
   .fader:before { content: "0"; position: absolute; left: 5%; color: #e2e5da; font: 10px monospace; top: 40px }
   #readouts { margin-top: 3px; font: 11px monospace; display: flex; justify-content: space-between; color: #d8e5e6 }
-  #master button { font-size: 10px; min-height: 30px; white-space: nowrap }
   .bed:after { content: ''; pointer-events: none; position: absolute; inset: 0;
     box-shadow: inset 0 -2px 8px #0c1826cb; border-radius: 8px;
     background: linear-gradient(114deg,transparent 8%,#efffff0a 8.1%,transparent 8.35%,transparent 83%,#eef2dd14 83.4%,transparent 84%) }
@@ -154,118 +193,59 @@ export const fourFace = `
     font: 700 10px/1.6 Arial }
   .unit music-dropdown { margin-top: 2px }
   music-dropdown { --drop-line: #0d1823; --drop-lit: #84e0c5; --drop-field: #0f1b29; --drop-field-over: #223a51;
-    --drop-menu: #202d3c; --drop-menu-ink: #f1efe3; min-width: 0; display: block }
-  music-dropdown::part(field) { box-shadow: inset 0 1px 3px #0005,0 1px #f2f2ff29 }
-  #settings { display: grid; grid-template-columns: 1fr repeat(5,minmax(0,1fr)); gap: 12px }
-  #settings b { align-self: center; line-height: 1.45 }
-  #params label:has(input:disabled) { opacity: .5 }
+    --drop-menu:#202d3c; --drop-menu-ink:#f1efe3; min-width:0; display:block;
+    --drop-ink:var(--ac,#ffda99); container:selector / inline-size }
+  music-dropdown i { display:flex; flex:none; pointer-events:none }
+  music-dropdown i svg { width:29px; height:18px }
+  @container selector (max-width:136px) { music-dropdown i { display:none } }
+  music-dropdown::part(field) { box-shadow:inset 0 1px 4px #0009,0 1px #f2f2ff29 }
+  #settings { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px }
 
-  #fx { box-shadow: inset 0 2px 5px #0006,0 1px #abc9da58; background: #152838; border: 1px solid #0d2031;
-    border-radius: 5px; padding: 6px }
-  .fxhead { display: flex; gap: 6px; align-items: center; min-height: 25px; padding: 0 3px 5px }
-  .fxhead strong { font: 800 11px Arial; letter-spacing: 1.65px; text-transform: uppercase; margin-right: auto }
-  .fxhead span { color: #acbfd2; margin-right: 4px; font: 11px Arial }
-  .fxhead button, .sendend button { border-radius: 3px; min-width: 58px; padding: 4px 10px; font-size: 10px }
-  .sendbox { --ac: #7fe2c6; display: grid;
-    grid-template-columns: minmax(115px,1.65fr) repeat(4,minmax(0,1fr)) minmax(65px,1fr); align-items: center;
-    padding: 6px 7px; gap: 8px; border-left: 3px solid var(--ac); background: linear-gradient(90deg,#203e44,#163036);
-    border-radius: 2px }
-  .fxb { --ac: #ffbd70; background: linear-gradient(90deg,#44372c,#2b2a2b); margin-top: 4px }
-  .sendbox music-dropdown { --drop-lit: var(--ac) }
-  .bushead { display: grid; gap: 4px; min-width: 0 }
-  .bushead strong { font: 800 13px Arial; color: var(--ac); letter-spacing: .3px }
-  .bushead strong:before { content: "A"; display: inline-block; width: 16px; background: var(--ac); color: #14202c;
-    text-align: center; border-radius: 2px; font-size: 11px; line-height: 16px; margin-right: 6px }
-  .fxb .bushead strong:before { content: "B" }
-  .send { display: grid; gap: 3px; min-width: 0; align-items: center }
-  .send button { display: flex; flex-wrap: wrap; justify-content: space-evenly; align-items: center; gap: 3px;
-    background: #0e1a25aa; box-shadow: inset 0 1px 2px #0005; border: 1px solid #58636a; font-size: 11px;
-    font-weight: 600; min-height: 32px; padding: 4px 2px; font-variant-numeric: tabular-nums; line-height: 1.15 }
-  .send button.used { background: var(--ac); color: #132530; border-color: #0005;
-    box-shadow: inset 0 1px #fff7,0 2px 3px #0a0b0d99 }
-  .send button output { font: bold 11px monospace }
-  .send button:not(.used) output { color: var(--ac) }
-  .send input[type=range] { accent-color: var(--ac); height: 15px }
-  .sendend { display: grid; gap: 5px; text-align: center; color: var(--ac); font: 11px monospace }
-  .sendend button { font-weight: bold; font-family: Arial; color: white; padding: 7px 0 }
-  .sendend button.on { background: var(--ac); color: #18242b }
-  #fx[data-monitor="1"] .fxa, #fx[data-monitor="2"] .fxb { outline: 1px solid var(--ac) }
-  #fx[data-monitor="3"] .sendbox { filter: saturate(.45) }
-  .effectTrim { display: flex; gap: 4px; margin-top: 5px; align-items: center; padding: 0 2px }
-  .effectTrim label { flex: 1; display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 10px;
-    color: #89e0c4; min-width: 0 }
-  .effectTrim label+label { padding-left: 15px; color: #ffbd70 }
-  .effectTrim input { max-width: 150px; accent-color: currentColor }
-  .effectTrim output { width: 64px; letter-spacing: 0; font: 11px monospace }
-
-  /* Exposed wiring, switches and the PHATCAMP latch. */
-  #retro { position: relative; isolation: isolate; display: grid; margin-top: 10px; gap: 4px;
-    background: repeating-linear-gradient(11deg,#0000 0 5px,#807d6e13 5.5px 6px),linear-gradient(160deg,#25352e 0%,#28372b 47%,#191c19 48%,#2a2d2e 67%,#172026);
-    padding: 11px 16px 12px; box-shadow: inset 0 0 0 1px #a39b75,0 3px 5px #0d1418; border: 2px solid #141b1a;
-    border-radius: 5px 12px 6px 4px; transform: rotate(-.28deg); min-width: 0 }
-  .wire { position: absolute; inset: -5px -4px; width: calc(100% + 8px); height: calc(100% + 8px); z-index: -1;
-    overflow: visible; pointer-events: none }
-  .patch, .filterbank, .contacts, .gatestrip { display: flex; justify-content: space-between; align-items: center;
-    gap: 5px }
-  .patch { padding: 3px 3px 1px }
-  .bender { display: flex; justify-content: space-evenly; align-items: center; flex: 1; min-width: 0 }
-  .patch .bender:nth-child(2) { transform: rotate(2deg) }
-  .patch .bender:nth-child(3) { transform: rotate(-1.5deg) }
-  .patch .toggle { min-width: 56px; min-height: 60px; background: none; border: 0; box-shadow: none;
-    text-shadow: 1px 2px 1px #090909; position: relative; color: #f4edcc; padding: 37px 1px 0;
-    font: bold 10px monospace; letter-spacing: .03em; text-transform: uppercase }
-  .toggle:before, .toggle:after { content: ""; position: absolute; left: 50% }
-  .toggle:before { width: 24px; height: 24px; top: 5px; transform: translateX(-50%); border: 3px solid #1d1c1a;
-    background: radial-gradient(#151411 0 35%,#e0ddca 37% 42%,#54575a 45%,#eeecda 69%,#202322 72%);
-    border-radius: 50%; box-shadow: 2px 4px 3px #0c0e12 }
-  .toggle:after { width: 9px; top: 18px; margin-left: -4px; height: 19px;
-    background: linear-gradient(90deg,#434446,#fcffff 42%,#bcb9ab 67%,#64625d); border: 1px solid #2d2f30;
-    border-radius: 5px; box-shadow: 1px 3px 3px #0009; transition: transform 90ms }
-  .toggle.lit:after { transform: translate(0,-16px) }
-  .toggle.lit { color: #ffd779; text-shadow: 0 0 8px #ef9b5d }
-  .contacts { gap: 8px; min-height: 28px; padding: 0 8px }
-  .contacts #work { font: bold 9px monospace; letter-spacing: 1px; background: #1c201d; color: #d3d4b7;
-    padding: 2px 4px }
-  .contacts #pins { display: flex; gap: 7px; align-items: center; background: #25241c; padding: 5px }
-  #pins i { width: 6px; height: 6px; border-radius: 50%; background: #682b16; box-shadow: 0 1px 2px #110f06 }
-  #pins i.lampOn { background: #ffcd6c; box-shadow: 0 0 7px #ffab34 }
-  .patchkey, #phat { min-height: 35px; background: linear-gradient(#585b55,#252520); border: 1px solid #0b0e11;
-    border-bottom: 3px solid #0a0b0a; border-radius: 3px; box-shadow: inset 0 1px #fffa,1px 2px 2px #000b;
-    text-transform: uppercase; letter-spacing: .4px; font-size: 10px; padding: 7px }
-  .contacts .patchkey { padding: 3px 6px; min-height: 22px; min-width: 78px; background: #282e2c; color: #d5dbd2 }
-  .patchkey:before, #phat small:before { content: ""; background: #210f0b; display: inline-block; width: 6px;
-    height: 6px; border-radius: 50%; margin-right: 5px; box-shadow: 0 -1px #121516; vertical-align: middle }
-  .patchkey.lit:before, #phat.lit small:before { background: #ff9b4d; box-shadow: 0 0 5px #ff6427 }
-  .patchkey.lit { background: linear-gradient(#403a31,#2b2420); color: #ffda8b; border-bottom-width: 1px;
-    box-shadow: inset 2px 1px 4px #090a09 }
-  .filterbank { padding-top: 5px; gap: 2px }
-  .filterbank #phat { background: linear-gradient(#676458,#59584d); padding: 4px 3px; transform: rotate(-2deg);
-    min-height: 45px }
-  .filterbank #phat span { display: block; background: #131514; font: bold 11px monospace; color: #fff9ef;
-    text-shadow: 1px 1px #000,-1px -1px #73726a; letter-spacing: 1px; padding: 3px 4px;
-    box-shadow: 0 1px #111,inset 0 1px #464941; transform: rotate(-2deg) }
-  #phat small { display: block; font: 700 9px monospace; margin-top: 5px }
-  .filterbank #phat.lit { color: #fff6a4; box-shadow: inset 2px 3px 4px #241d13 }
-  [data-dial] { position: relative; display: grid; justify-items: center; min-width: 48px; cursor: ns-resize;
-    touch-action: none; user-select: none; color: #fff1cc; text-shadow: 1px 1px 1px #111; gap: 1px }
-  [data-dial] span { font: bold 9px Arial; text-transform: uppercase }
-  [data-dial] output { font: 11px monospace; color: #f3c581; background: #1b1e19b0; padding-inline: 3px }
-  [data-dial] .dial { --ink: #e2dac2; width: 34px; height: 34px }
-  #potgrind .dial { --ink: #ee784f }
-  #potrate .dial { --ink: #75bcb7 }
-  #potres .dial { --ink: #d7b678 }
-  .gatestrip { gap: 9px; padding: 5px 10px 0; font: bold 10px monospace }
-  .gatestrip output { color: #ffc977; min-width: 68px; font: bold 11px monospace; text-align: right;
-    letter-spacing: 0; text-transform: none }
-  .gatestrip input#sweep { appearance: none; height: 26px;
-    background: linear-gradient(transparent 9px,#070a0c 10px 15px,#69655d 16px,transparent 17px),repeating-linear-gradient(90deg,#afa995 0 1px,transparent 1px 11px) left 1px/100% 6px no-repeat;
-    border-radius: 2px; min-width: 0 }
-  .gatestrip input::-webkit-slider-thumb { appearance: none; width: 22px; height: 27px; border-radius: 3px;
-    border: 1px solid #171816;
-    background: linear-gradient(90deg,#5c271e,#d84e31 35%,#fff2c9 42% 58%,#cc5338 62%,#6f2822);
-    box-shadow: 2px 2px 3px #000a }
-  #retro.bypassed :is(.patch, #potres, #potgrind, [data-switch=ladder], [data-switch=od], .gatestrip) { opacity: .65;
-    filter: grayscale(.85) }
+  /* Each row is one effect. Its trim changes the return shared by all four tracks. */
+  #fx { container:sends / inline-size; min-width:0; background:#162737; border:1px solid #0e1d29;
+    box-shadow:inset 0 2px 5px #0006,0 1px #abc9da58; border-radius:5px; padding:6px }
+  .fxhead,.audition { display:flex; align-items:center; gap:5px }
+  .fxhead { justify-content:space-between; padding:0 2px 7px }
+  .fxhead strong { text-transform:uppercase; font:800 11px Arial; letter-spacing:1.2px }
+  .audition span { color:#cedade; font-size:11px; margin-right:4px }
+  .audition button { min-height:30px; padding:6px 11px 4px; font-size:11px }
+  .sendbox { --ac:#8de3cb; display:grid; gap:6px; min-width:0;
+    grid-template-columns:minmax(120px,1.75fr) repeat(4,minmax(0,1fr)) minmax(90px,1.25fr);
+    align-items:stretch; padding:6px; background:linear-gradient(110deg,#27474a,#192f35);
+    border-left:3px solid var(--ac); border-radius:3px }
+  .fxb { --ac:#ffc079; background:linear-gradient(110deg,#4d3f34,#302e2b); margin-top:5px }
+  .bushead { display:grid; align-content:space-evenly; gap:4px; min-width:0 }
+  .bushead music-dropdown { --drop-lit:var(--ac) }
+  .bushead strong { font:800 12px Arial; color:var(--ac) }
+  .bushead strong:before { content:"A"; display:inline-block; background:var(--ac); color:#14202c;
+    text-align:center; width:16px; border-radius:2px; font:bold 11px/16px Arial; margin-right:5px }
+  .fxb .bushead strong:before { content:"B" }
+  .bushead output { font:10px/1.2 ui-monospace,monospace; color:var(--ac) }
+  .send,.trim { display:grid; min-width:0; gap:4px; grid-template-rows:29px auto }
+  .send button { --lamp:var(--ac); padding:6px 1px 3px; font-size:11px; background:linear-gradient(#435366,#26303a) }
+  .send button[aria-pressed=true] { background:var(--ac); color:#101d28 }
+  .trim { border-left:1px solid #ffffff36; padding-left:6px }
+  .trim b { align-self:center; text-align:center; text-transform:uppercase; color:var(--ac);
+    font:800 10px/1.25 Arial; letter-spacing:.55px }
+  .audition #soloa.on { background:#8de3cb }
+  .audition #solob.on { background:#ffc079 }
+  #fx[data-monitor="1"] .fxa, #fx[data-monitor="2"] .fxb { outline:1px solid var(--ac) }
+  @container sends (max-width:535px) {
+    .sendbox { grid-template-columns:repeat(4,minmax(0,1fr)); padding:5px; gap:5px }
+    .bushead { grid-column:1/3; grid-row:1; padding-right:3px }
+    .trim { grid-column:3/5; grid-row:1; gap:0; grid-template-rows:20px auto; align-content:center }
+    .send { grid-template-rows:34px auto }
+    .fxhead { flex-wrap:wrap }
+    .audition { flex:1; justify-content:end }
+    .audition button { min-height:34px; padding-inline:7px }
+  }
+  @container sends (max-width:400px) {
+    .fxhead strong { letter-spacing:.6px }
+    .audition { flex-basis:100% }
+    .audition button { flex:1; padding-inline:1px; min-width:0 }
+    .audition span { font-size:10px; margin:0 }
+  }
+  @media (pointer:coarse) { .send { grid-template-rows:38px auto } .audition button { min-height:38px } }
 
   /* The four hit areas share a canvas. Keep its edges aligned with the jog targets. */
   #scrub { --ht: 30px; --begin: 26px; --end: 118px; position: relative; margin-top: 4px }
@@ -295,24 +275,16 @@ export const fourFace = `
   .mainhead .jog strong { font: bold 10px monospace; letter-spacing: 1.2px; text-shadow: 0 1px 2px #000 }
   .mainhead .jog.grabbing { color: #ffce7a }
   .mainhead .jog:after { border-block: 0; background: #f9ba68; width: 2px; height: 100%; opacity: .7 }
-  #fx .sendend output { font-variant-numeric: tabular-nums }
   #scrub .jog:focus-visible { outline-offset: -2px }
-  .send button span { white-space: nowrap }
-  #marks .row label { flex: 1; min-width: 0 }
   .brand > div:first-child { min-width: 0 }
-  .bender .toggle { flex: 0 1 auto; padding-inline: 0 }
 
   /* Follow the desktop window as it resizes, even on wide displays. */
   @container four (max-width: 1090px) {
+    #settings { grid-template-columns:repeat(3,minmax(0,1fr)) }
     .top { gap: 10px }
     .machine { padding-inline: 10px }
-    .sendbox { gap: 4px; padding: 5px 4px }
     .tag { font-size: 9px; letter-spacing: 0 }
     .strip .rot span { font-size: 9px }
-    .effectTrim label { gap: 4px }
-    .filterbank .patchkey { font-size: 9px; padding: 4px }
-    .contacts #work { font-size: 8px }
-    #retro { padding-inline: 8px }
     .strip .rot { gap: 1px }
     .word { font-size: 16px }
     .model { font-size: 19px }
@@ -321,7 +293,6 @@ export const fourFace = `
   @container four (max-width: 1020px) {
     .lcd { letter-spacing: 0 }
     .tag { font-size: 9px }
-    .status button { padding: 6px 4px }
     .lcd, .lcd b, #readouts { font-size: 10px }
   }
 
@@ -330,7 +301,6 @@ export const fourFace = `
     .rot span { width: auto }
     .dial { width: 27px; height: 27px }
     .tag { font-size: 9px }
-    .status { flex-wrap: wrap }
     .machine { padding: 10px }
   }
 
@@ -338,15 +308,9 @@ export const fourFace = `
     @container four (min-width: 826px) {
       .machine { padding: 9px 12px }
       .face { gap: 6px }
-      .bed { width: min(100%,386px); margin: 0 auto 6px }
       .brand { padding-bottom: 7px }
       .meter { padding: 4px 8px }
-      .status { margin-top: 4px }
-      .status button { padding: 5px 7px }
-      #vu { height: 45px }
-      .keys { margin: 7px 0 }
-      .keys button { padding: 10px 0 }
-      .shelf { margin-top: 6px }
+      .keys music-key { padding: 10px 0 }
       #stereo { padding: 4px 8px }
       .strip { padding-block: 6px }
       .strip .rot { min-height: 32px }
@@ -355,9 +319,6 @@ export const fourFace = `
       .fader:before { top: 34px }
       .group { padding: 0 }
       #fx { padding: 5px }
-      .fxhead { padding-bottom: 3px }
-      .sendbox { padding-top: 4px; padding-bottom: 4px }
-      .send button { min-height: 29px }
       .strip .group:first-of-type { margin-top: 2px }
     }
   }
@@ -365,12 +326,7 @@ export const fourFace = `
   @container four (min-width: 826px) and (max-width: 960px) {
     .strip .rot { flex-direction: column; min-height: 41px }
     .top { grid-template-columns: 1.25fr 1fr }
-    .filterbank .patchkey { letter-spacing: 0 }
     #post { gap: 4px }
-    .sendbox { grid-template-columns: 106px repeat(4,minmax(0,1fr)) 54px }
-    .send input[type=range] { min-width: 0 }
-    .send button { font-size: 10px; min-height: 34px }
-    .sendend button { min-width: 0 }
     .unit>span { font-size: 9px }
     .strip .mute { padding-inline: 4px }
     .word { font-size: 15px }
@@ -381,42 +337,38 @@ export const fourFace = `
     .rot { flex-direction: column; gap: 1px; height: 49px }
     .dial { width: 32px; height: 32px }
     .rot span { font-size: 9px }
-    .shelf button { font-size: 11px }
     .machine { padding: 10px 7px }
-    .keys button { font-size: 10px }
-    .keys { gap: 3px; grid-row: 4; margin: 0 }
+    .keys music-key { font-size: 10px }
     .tune { grid-template-columns: 1fr }
     .strip { padding: 6px 1px }
     .tag { letter-spacing: 0 }
     .mute { padding: 6px 2px }
     .fader { background: none; gap: 2px }
-    .bar { width: 4px }
+    .bar { width: 6px }
     .name { font-size: 9px }
-    #vu { height: 45px }
     .face, .side, .side>div:first-child { display: contents }
     .brand { grid-row: 1; padding: 2px 0 }
-    .bed { grid-row: 2; width: min(100%,382px); margin: 0 auto }
+    .library { grid-row:2; width:min(100%,480px); margin:auto }
+    #channel { grid-row:10 }
+    .face .lcd { letter-spacing:0 }
+    .timebase { display:none }
+    #readouts { flex-wrap:wrap; gap:2px 4px }
     .side .meter { grid-row: 3 }
-    .status { grid-row: 5; margin: 0; gap: 4px }
-    #stereo { grid-row: 7 }
-    #fx { grid-row: 8 }
-    #retro { grid-row: 9 }
-    .face .meter { grid-row: 10; min-height: 91px }
-    .strips { grid-row: 11 }
-    #marks { grid-row: 6; margin-top: 0 }
-    .shelf { grid-row: 12 }
-    #master { grid-row: 13 }
-    #msg { grid-row: 14 }
-    .status button { padding: 6px }
+    .transport { grid-row:4; margin:0 }
+    #stereo { grid-row:7 }
+    #fx { grid-row:8 }
+    #retro { grid-row:5; margin-top:0 }
+    .face .meter { grid-row:6 }
+    .strips { grid-row: 9 }
+    #msg { grid-row: 11 }
     .model { font-size: 18px }
-    .effectTrim label { white-space: normal }
     #settings { grid-template-columns: repeat(3,minmax(0,1fr)) }
     .strip .rot { min-height: 45px; height: 49px }
     #stereo>b { display: none }
-    .brand small { font-size: 7px }
     .word { font-size: clamp(12px,4cqi,18px) }
   }
 
+  @container four (max-width: 430px) { .dialMeter .minor { display:none } }
   @container four (max-width: 590px) {
     .strips { grid-template-rows: 46px auto; gap: 2px; padding: 3px }
     .strip { display: contents }
@@ -435,66 +387,38 @@ export const fourFace = `
     .fader:before, .strip.sel .bar { display: none }
     .strip.sel .group .rot { width: 25%; flex: 1 }
     .strip.sel .name { display: block; align-self: center; font-size: 12px; grid-row: 4; grid-column: 5/-1 }
-    .status { display: grid; grid-template-columns: auto 1fr auto auto }
-    .detail { padding: 8px }
-    #settings { gap: 12px }
-    #settings b { width: 100% }
-    .shelf button { padding: 8px 2px; font-size: 10px }
-    #master { font-size: 10px }
+    .detail { padding-inline:6px }
+    .detail summary span { font-size:10px }
+    .library { gap:6px; grid-template-columns:minmax(0,1fr) minmax(85px,29%) }
+    .shelf { gap:5px }
+    .shelf button { min-height:38px; padding:3px 2px 3px 10px }
+    .shelf button span { font-size:11px }
+    .shelf small { font-size:10px }
+    .face .lcd { font-size:10px }
+    #settings { gap:8px }
     #readouts { font-size: 9px }
     .meter { padding: 5px 6px }
     .lcd { font-size: 9px }
     .machine { padding: 7px 6px }
-    .sendbox { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; padding: 5px; row-gap: 3px }
-    .bushead { grid-column: 1/4; display: flex; gap: 8px; align-items: center }
-    .bushead strong { font-size: 12px; white-space: nowrap }
-    .bushead music-dropdown { flex: 1 }
-    .sendend { grid-row: 1; grid-column: 4; justify-content: center; display: grid; gap: 2px }
-    .sendend button { min-width: 60px; padding: 5px 2px }
-    .send button { min-height: 42px; font-size: 10px; line-height: 1; align-content: center }
-    .send input[type=range] { height: 22px }
-    .fxhead strong { font-size: 10px; letter-spacing: .5px }
     #stereo { padding: 5px 7px; gap: 4px }
-    .effectTrim label { font-size: 9px; flex-wrap: wrap; gap: 3px }
-    .effectTrim input { max-width: 74px; width: 62px }
-    .gatestrip { gap: 5px; padding-inline: 7px }
-    .bender .toggle { min-width: 48px; font-size: 9px }
     .unit>span { letter-spacing: .3px; font-size: 9px }
-    .filterbank .patchkey { padding: 4px; font-size: 9px; letter-spacing: 0 }
-    .filterbank #phat span { font-size: 9px }
-    .keys button { font-size: 10px }
+    .keys music-key { font-size: 10px }
     #params { grid-template-columns: repeat(2,minmax(0,1fr)) }
     #post { gap: 4px }
-    .filterbank .patchkey:before { display: block; margin: 0 auto 5px }
-    .contacts #work { font-size: 8px; letter-spacing: 0 }
-    #retro { margin-top: 2px }
-    [data-dial] span { font-size: 8px }
-    [data-dial] { min-width: 43px }
     .word { font-size: clamp(12px,4cqi,16px) }
-    .status label { font-size: 8px; min-width: 0 }
-    .fxhead span { font-size: 10px }
     .brand { padding-inline: 3px }
-    #work { padding: 1px }
     .strip.sel .fader input::-webkit-slider-thumb {
       background: linear-gradient(90deg,#fff8,transparent 42%,#19212d 43% 55%,transparent 56%,#5555),repeating-linear-gradient(90deg,#eeeada 0 2px,#c5c4b7 2px 3px) }
-    .sendend output { display: block; font-size: 10px }
-    .effectTrim output { width: 43px }
-    .status button { min-height: 34px }
     .mainhead .jog strong { white-space: nowrap; letter-spacing: 0; text-align: center }
     .side .meter { min-width: 0 }
-    .effectTrim label+label { padding-left: 4px }
   }
 
   @media (max-height: 860px) {
     @container four (min-width: 826px) {
       #scrub { --ht: 26px }
-      .bed { width: min(100%,346px) }
-      .patch .toggle { min-height: 55px }
-      .brand small { margin-top: 4px }
       .strip .fader { height: 100px }
       .strip .fader:before { top: 30px }
       .strip .rot { min-height: 30px }
-      .shelf { margin: 6px 0 0 }
       .side .meter { padding-block: 4px }
       .strip .mute { margin: 0 }
       .group .rot .dial { width: 28px; height: 28px }
@@ -512,25 +436,26 @@ export const fourFace = `
   }
   @media (pointer: coarse) {
     #scrub { --ht: 44px }
+    .keys music-key { min-height:42px }
     .readhead button, .readhead input { height: 37px }
   }
 
   /* The recording strip sits above both the tape deck and the mixing console. */
   .capture {
-    display: grid;
-    grid-template-columns: minmax(140px, 210px) minmax(0, 1fr) 64px auto;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 8px;
-    padding: 6px 10px;
-    border-radius: 5px;
-    background: linear-gradient(#263d52,#1a2a38);
-    box-shadow: inset 0 1px 3px #0f1a2780, 0 1px #cfe2e850;
-    border: 1px solid #102230;
+    display:grid; grid-template-columns:minmax(115px,1fr) minmax(165px,2fr) 57px auto minmax(215px,1.24fr);
+    align-items:center; gap:10px; margin-bottom:8px; padding:7px 10px; border-radius:5px;
+    background:linear-gradient(#263d52,#1a2a38);
+    box-shadow:inset 0 1px 3px #0f1a2780,0 1px #cfe2e850; border:1px solid #102230
   }
-  .monitorRow { display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;color:#ffa8c9 }
-  .monitorRow button { padding:4px 8px;min-height:26px }
-  .monitorRow button.on {background:#ff90b8}
+  .monitorRow { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:center; gap:4px 6px;
+    padding:4px 6px 6px; border-radius:4px; background:#152533; box-shadow:inset 0 1px 3px #0008,0 1px #fff2 }
+  .monitorRow header { display:flex; grid-column:1/-1; align-items:center; justify-content:space-between; gap:3px;
+    flex-wrap:wrap; font:bold 10px Arial; text-transform:uppercase; letter-spacing:.55px; color:#d8e0e4 }
+  #outLevel { font:11px monospace; text-transform:none; letter-spacing:0; color:#99e4cc }
+  #outLevel.silent { color:#ffae87 }
+  .monitorRow button { --lamp:#ffb598; padding:7px 1px 4px; min-height:31px }
+  .monitorRow button.on { background:#ff917d; color:#241a14 }
+  .capture .source-panel strong { text-transform:uppercase; font:bold 10px Arial; letter-spacing:.85px; color:#b9c8d0 }
   .capture label { display: grid; gap: 3px; min-width: 0; color: #c9d8e2; letter-spacing: 1.1px }
   .capture input { width: 100%; min-width: 0; height: 30px; padding: 4px 6px; cursor: text; border-radius: 3px;
     color: #ffc776; background: #0e1922; border: 1px solid #0b161f; font: 15px monospace; box-shadow: 0 1px #fff3 }
@@ -549,8 +474,15 @@ export const fourFace = `
   #capture:before { content: ''; display: inline-block; width: 8px; height: 8px; background: #761325; border-radius: 50%;
     margin-right: 6px; box-shadow: inset 0 1px 2px #430720 }
   #capture:active { transform: translateY(2px); box-shadow: inset 0 2px #8a353a }
+  @container four (min-width:761px) and (max-width:950px) {
+    .capture { gap:6px; grid-template-columns:minmax(96px,1fr) minmax(141px,1.5fr) 46px auto 208px; padding-inline:6px }
+    .capture-keys button { padding-inline:6px }
+  }
   @container four (max-width: 760px) {
-    .capture { grid-template-columns: minmax(0,1fr) 54px auto; gap: 6px; padding: 5px }
+    .capture { grid-template-columns:minmax(0,1fr) 54px auto; gap:6px; padding:5px }
+    .monitorRow { grid-column:1/-1; display:flex; gap:6px }
+    .monitorRow header { flex:1; display:grid }
+    .monitorRow button { min-width:77px; min-height:36px }
     .source-panel { grid-row: 2; grid-column: 1 / -1; padding: 4px 7px }
     .capture-keys { gap: 4px; align-self: end }
     .capture-keys button { min-height: 35px; padding: 4px 7px; font-size: 11px }
@@ -559,35 +491,23 @@ export const fourFace = `
     .capture input { font-size: 16px }
     #bars { padding-inline: 3px }
   }
+  #rate { min-width:98px }
   @container four (max-width: 355px) {
     main { padding-inline: 1px }
-    .brand { gap: 5px }
-    .brand small { letter-spacing: 1px }
+    .brand { gap:5px }
+    .detail summary span { display:none }
     .word { letter-spacing: -0.8px }
     .model { font-size: 16px }
     .meter { padding-inline: 4px }
-    .fxhead span { display: none }
-    .fxhead { gap: 3px }
-    .fxhead button { min-width: 44px; padding-inline: 6px }
     #lcdpos { font-size: 12px }
     #syncAll { padding-inline: 3px }
     .mainhead .jog strong { font-size: 8px }
-    .patch .toggle { min-width: 40px; letter-spacing: 0; font-size: 8px }
-    .filterbank .patchkey { padding-inline: 2px; font-size: 8px }
-    .filterbank #phat span { padding-inline: 2px; letter-spacing: 0 }
-    .patch, .contacts, .gatestrip { padding-inline: 1px; gap: 2px }
-    #work { font-size: 7px }
-    #retro { padding-inline: 5px }
-    [data-dial] { min-width: 38px }
-    [data-dial] span { font-size: 7px }
-    [data-dial] output { font-size: 9px; padding-inline: 1px }
     .capture { grid-template-columns: minmax(0, 1fr) 51px auto }
-    .status button { padding-inline: 3px }
     .unit>span { font-size: 8px }
   }
-  @media (prefers-reduced-motion: reduce) {
-    .toggle:after { transition: none }
-  }
+  #syncKey { display:contents }
+  ${tapeKeys.cssText}
+  ${mixerSyncStyle.cssText}
 </style>
 <main aria-label="Waterfall Four">
   <div class="machine">
@@ -597,9 +517,7 @@ export const fourFace = `
         <input id="tapeName" type="text" maxlength="18" autocomplete="off" spellcheck="false" value="Tape 1" />
       </label>
       <div class="source-panel">
-        <div class="monitorRow"><strong>Tape Out</strong><output id="outLevel"></output><button type="button" id="only" title="Silence song monitoring while leaving capture unchanged">Tape Only</button><button type="button" id="muteTape" title="Mute the cassette at the speakers">Mute</button>
-          <button type="button" id="link" title="Follow song play and stop. Tape speed and loop stay independent.">Link Play</button>
-        </div>
+        <strong>Record from</strong>
         <span id="source">Main stereo · 1 + 2</span>
         <span id="captureState" role="status"></span>
       </div>
@@ -611,48 +529,28 @@ export const fourFace = `
         <button type="button" id="capture">Record song</button>
         <button type="button" id="cancelCapture" hidden>Cancel</button>
       </div>
+      <div class="monitorRow" role="group" aria-label="Speaker monitoring">
+        <header>Speakers <output id="outLevel" aria-live="polite"></output></header>
+        <button type="button" id="only" title="Mute the song at the speakers. Recording continues.">Mute song</button>
+        <button type="button" id="muteTape" title="Mute tape playback at the speakers. WAV export is unchanged.">Mute tape</button>
+      </div>
     </section>
     <div class="top">
-      <div class="face">
-        <div class="meter">
-          <div class="lcd">
-            <b>STEREO OUT</b>
-            <span>300 ms • dBFS</span>
-            <span id="level">−∞ dBFS</span>
-          </div>
-          <canvas id="vu" aria-label="Stereo RMS and peak meters"></canvas>
-          <div id="readouts">
-            <span id="bp">PARALLEL GR 0.0</span>
-            <span id="sp">LIMIT GR 0.0</span>
-            <span id="tp">TP −∞</span>
-          </div>
-        </div>
-        <div id="stereo">
-          <b>
-            Stereo
-            <br />
-            output
-          </b>
-          <div id="post"></div>
-        </div>
-        <section id="fx" aria-label="Effects sends"></section>
-        <div class="strips" id="strips"></div>
-      </div>
       <div class="side">
         <div>
           <div class="brand">
             <div>
-              <div class="word">WATERFALL PORTABLE AUDIO CO.</div>
-              <small>SUBSIDIARY OF WATERFALL CO.</small>
+              <div class="word">WATERFALL PORTABLE AUDIO</div>
             </div>
             <div class="model">
               FOUR
               <span>/</span>
             </div>
           </div>
+          <div class="library">
           <div class="bed">
             <svg
-              viewBox="0 0 460 278"
+              viewBox="39 8 382 264"
               aria-label="Pink cassette with two exposed reels and a loose ribbon"
               xmlns="http://www.w3.org/2000/svg"
             >
@@ -696,13 +594,6 @@ export const fourFace = `
                 <clipPath id="labelArea"><rect x="104" y="34" width="226" height="31" /></clipPath>
                 <clipPath id="window"><rect x="100" y="81" width="260" height="86" rx="41" /></clipPath>
               </defs>
-              <path
-                d="M21 52H9V17H37L33 27L38 33L27 37L32 45Z M431 47L423 36L435 31L429 15H451V51Z"
-                fill="#6a7380"
-                stroke="#111924"
-                stroke-width="4"
-              />
-              <path d="M32 22H10M434 21H453" stroke="url(#metal)" stroke-width="7" />
               <rect x="46" y="21" width="368" height="222" rx="14" fill="#0009" />
               <rect x="46" y="15" width="368" height="219" rx="12" fill="url(#shell)" stroke="#ac124f" stroke-width="3" />
               <rect
@@ -815,147 +706,62 @@ export const fourFace = `
               <path d="M224 268L230 261L236 268" fill="none" stroke="#ff4c96" stroke-width="2" />
             </svg>
           </div>
+          <div class="shelf" id="shelf" role="group" aria-label="Cassettes"></div>
+          </div>
           <div class="meter">
             <div class="lcd">
               <b id="state">STOP</b>
-              <span>SCRUB &nbsp; / &nbsp; DELAY</span>
+              <span id="waveMode">SCRUB / DELAY</span>
               <button type="button" id="syncAll">Sync all</button>
               <span id="lcdpos">00.00</span>
             </div>
             <div id="scrub"><canvas id="waves" aria-hidden="true"></canvas></div>
+            <music-tape-edits id="edits"></music-tape-edits>
           </div>
-          <div class="keys" role="group" aria-label="Cassette controls">
-            <button type="button" id="back" title="Cue cassette">I◀ CUE</button>
-            <button type="button" id="reverse" title="Reverse cassette">◀ REV</button>
-            <button type="button" id="stop" title="Stop cassette">■ STOP</button>
-            <button type="button" id="play" title="Play cassette">▶ PLAY</button>
-            <button type="button" id="print" title="Print a stereo mix">● PRINT</button>
-          </div>
-          <div class="status">
-            <button type="button" id="loop" title="Loop cassette between A and B" class="on">A ↔ B</button>
-            <label>
-              Speed &nbsp;
-              <output id="rateVal">1.00×</output>
-              <input id="rate" aria-label="Tape speed" type="range" min=".25" max="2" step=".01" value="1" />
-            </label>
-            <button type="button" id="player" title="Player loop controls">Player</button>
-            <button type="button" id="bank" class="on">424 sound</button>
-          </div>
-          <div id="marks" hidden>
-            <div class="row">
-              <label>
-                A
-                <output id="va"></output>
-                <input type="range" id="a" aria-label="Cassette loop start" min="0" max=".9" value="0" step=".01" />
-              </label>
-              <label>
-                B
-                <output id="vb"></output>
-                <input type="range" id="b" aria-label="Cassette loop end" min=".1" max="1" value="1" step=".01" />
-              </label>
-              <button type="button" id="reset">Full loop</button>
+          <div class="transport">
+            <div class="status">
+              <div id="syncKey"></div>
+              <div id="tapeKeys" class="keys" role="group" aria-label="Cassette controls"></div>
+              <button type="button" id="bank" class="on">424 sound</button>
+              <music-lcd-range id="rate" label="Tape speed" caption="Speed" unit="×" min=".25" max="2" step=".01" value="1"></music-lcd-range>
             </div>
           </div>
-          <section id="retro" aria-label="Circuit modifications">
-            <svg class="wire" viewBox="0 0 450 214" preserveAspectRatio="none" aria-hidden="true">
-              <defs>
-                <pattern id="holes" width="9" height="9" patternUnits="userSpaceOnUse">
-                  <circle cx="2" cy="2" r="1" fill="#0b100f" stroke="#a69770" stroke-width=".45" opacity=".55" />
-                </pattern>
-                <filter id="shade" width="150%" height="150%">
-                  <feDropShadow dx="1.2" dy="2.2" stdDeviation=".65" flood-opacity=".84" />
-                </filter>
-                <linearGradient id="lead" x2=".23" y2="1">
-                  <stop stop-color="#faffff" />
-                  <stop offset=".47" stop-color="#545861" />
-                  <stop offset=".7" stop-color="#dedcd8" />
-                  <stop offset="1" stop-color="#343742" />
-                </linearGradient>
-                <g id="stud" filter="url(#shade)">
-                  <circle r="5" fill="url(#lead)" />
-                  <path d="M-3 1L3 -1" stroke="#1c1c1d" stroke-width="1.5" />
-                </g>
-              </defs>
-              <path fill="url(#holes)" stroke="#b19a61" d="M14 5L438 8 444 110 408 118 12 110Z" />
-              <g fill="none" stroke="#c9ad60" opacity=".65">
-                <path d="M19 80H34L58 56H319L354 23H408M14 83H35L59 59H328L360 27H409M14 88H35L60 63H330L365 31H408" />
-              </g>
-              <g stroke-width="4.2" fill="none" filter="url(#shade)" stroke-linecap="round">
-                <path d="M16 14C-8 63 3 125 100 117S170 125 184 93" stroke="#981e24" />
-                <path d="M209 92Q223 135 293 109C372 82 469 154 432 21" stroke="#cf9324" />
-                <path d="M102 105C164 143 247 92 273 113S469 152 438 17" stroke="#101516" />
-                <path d="M17 20C166 -9 299 30 339 12S462 -1 430 89" stroke="#146e70" />
-              </g>
-              <g stroke-width="1.1" fill="none" stroke-linecap="round">
-                <path d="M15 13C-9 62 2 124 99 116S169 124 183 92" stroke="#f26b5d" />
-                <path d="M208 91Q222 134 292 108C371 81 468 153 431 20" stroke="#ffe09a" />
-                <path d="M102 104C164 142 247 91 273 112S469 151 438 16" stroke="#687373" />
-              </g>
-              <use href="#stud" x="16" y="15" />
-              <use href="#stud" x="432" y="20" />
-              <use href="#stud" x="102" y="105" />
-              <use href="#stud" x="183" y="94" />
-              <use href="#stud" x="208" y="92" />
-              <use href="#stud" x="12" y="200" />
-              <use href="#stud" x="438" y="202" />
-            </svg>
-            <div class="patch">
-              <div class="bender">
-                <button type="button" data-switch="motor" class="toggle">Motor</button>
-                <div id="potsag"></div>
-              </div>
-              <div class="bender">
-                <button type="button" data-switch="selector" class="toggle">Selector</button>
-                <div id="potrate"></div>
-              </div>
-              <div class="bender">
-                <button type="button" data-switch="rep" class="toggle">Repeat</button>
-                <div id="potrepeat"></div>
-              </div>
-            </div>
-            <div class="contacts">
-              <button type="button" data-switch="mods" class="patchkey">Mods on</button>
-              <span id="pins">
-                <i></i>
-                <i></i>
-                <i></i>
-                <i></i>
-              </span>
-              <span id="work">STEREO &nbsp; / &nbsp; PRE-PRINT</span>
-            </div>
-            <div class="filterbank">
-              <button type="button" data-switch="sub" id="phat">
-                <span>PHATCAMP</span>
-                <small>50 Hz CUT</small>
-              </button>
-              <button type="button" class="patchkey" data-switch="od">Overdrive</button>
-              <div id="potgrind"></div>
-              <button type="button" class="patchkey" data-switch="ladder">Ladder</button>
-              <div id="potres"></div>
-            </div>
-            <label class="gatestrip">
-              <span>Shut</span>
-              <input type="range" id="sweep" min="0" max="1000" value="710" aria-label="Stereo ladder cutoff and gate" />
-              <span>Open</span>
-              <output id="hz">Off</output>
-            </label>
-          </section>
-
-          <div class="shelf" id="shelf" role="group" aria-label="Cassettes"></div>
-          <div class="row" id="master">
-            <span id="info">Blank tape</span>
-            <button type="button" id="listen" disabled>Listen to print</button>
-            <button type="button" id="save" disabled>Export cassette WAV</button>
-          </div>
+          <music-tape-effects id="retro" role="group" aria-label="Tape effects"></music-tape-effects>
           <div id="msg" aria-live="polite"></div>
         </div>
       </div>
-    </div>
-    <div class="detail">
-      <div id="settings" class="row"></div>
-      <div class="tune">
-        <div><canvas id="graph" aria-label="EQ curve. Drag points to set gain and frequency."></canvas></div>
-        <div id="params"></div>
+      <div class="face">
+        <div class="meter">
+          <div class="lcd">
+            <b>STEREO OUT</b>
+            <span class="timebase">300 ms · dBFS</span>
+            <span id="level">−∞ dBFS</span>
+          </div>
+          <div id="vu">${meterPair}</div>
+          <div id="readouts">
+            <span id="bp">Parallel 0 dB</span>
+            <span id="sp">Limiter 0 dB</span>
+            <span id="tp">True peak −∞</span>
+          </div>
+        </div>
+        <div id="stereo">
+          <b>
+            Stereo
+            <br />
+            output
+          </b>
+          <div id="post"></div>
+        </div>
+        <section id="fx" aria-label="Effects sends"></section>
+        <div class="strips" id="strips"></div>
+        <details class="detail" id="channel">
+          <summary><b id="channelName"></b><span>EQ · Compression · Tape</span></summary>
+          <div id="settings" class="row"></div>
+          <div class="tune">
+            <canvas id="graph" aria-label="EQ curve. Drag points to set gain and frequency."></canvas>
+            <div id="params"></div>
+          </div>
+        </details>
       </div>
     </div>
   </div>

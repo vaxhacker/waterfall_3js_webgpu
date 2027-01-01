@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
+import { resolveObjectURL } from 'node:buffer'
 import { execFileSync } from 'node:child_process'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
+import { Worker as Thread } from 'node:worker_threads'
 import { build } from 'esbuild'
 import { ownElements } from './midi/shared-process.mjs'
 
@@ -13,7 +15,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: resolve('examples/mixer'),
     contents: `
-      export { wave, peakLevel } from '@waterfallmusic/sdk/wave'
+      export { wave, waveAsync, peakLevel } from '@waterfallmusic/sdk/wave'
       export { zip } from '@waterfallmusic/sdk/zip'
       export { StepSequence } from '@waterfallmusic/sdk/sequence'
       export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
@@ -32,7 +34,7 @@ const { outputFiles } = await build({
   loader: { '.css': 'text', '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
 })
-const { wave, peakLevel, zip, StepSequence, generators, generatorDefaults, followTail, longestGap, tailSeconds, MusicProject, addStripDevice, stripDevices } =
+const { wave, waveAsync, peakLevel, zip, StepSequence, generators, generatorDefaults, followTail, longestGap, tailSeconds, MusicProject, addStripDevice, stripDevices } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 const sound = (left, right = left) => ({
@@ -78,6 +80,139 @@ test('normalizing silence keeps the floating point samples at zero', async () =>
   const silent = sound([0])
   const file = await bytes(wave(silent, 0, { bits: 32, full: peakLevel(silent) }).blob)
   assert.deepEqual([file.readFloatLE(58), file.readFloatLE(62)], [0, 0])
+})
+
+function replaceWorker(t) {
+  const prior = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
+  t.after(() => {
+    if (prior) Object.defineProperty(globalThis, 'Worker', prior)
+    else delete globalThis.Worker
+  })
+  return value => Object.defineProperty(globalThis, 'Worker', { value, configurable: true })
+}
+
+function stereo() {
+  const length = 2 * 65536 + 3
+  const left = new Float32Array(length), right = new Float32Array(length)
+  left.set([NaN, 0.25, -0.5, 1.1], 65534)
+  right.set([Infinity, -2, -Infinity], length - 3)
+  return { length, sampleRate: 44100, getChannelData: side => side ? right : left }
+}
+
+async function sameWave(actual, expected) {
+  assert.equal(actual.blob.type, 'audio/wav')
+  assert.equal(actual.clipped, expected.clipped)
+  assert.equal(actual.silent, expected.silent)
+  assert.deepEqual(await bytes(actual.blob), await bytes(expected.blob))
+}
+
+test('the bundled worker measures the entire mix before writing one WAV in bounded transfers', async t => {
+  const buffer = stereo()
+  const original = [0, 1].map(side => buffer.getChannelData(side).slice())
+  let pending = 0, replies = 0, stopped = 0
+  const transfers = [], urls = []
+  const worker = replaceWorker(t)
+  worker(class {
+    constructor(url) {
+      urls.push(url)
+      // Run the actual worker source with real transferable buffers and structured-cloned Blobs.
+      this.thread = new Thread(`
+        const { parentPort, workerData } = require('node:worker_threads')
+        globalThis.postMessage = data => parentPort.postMessage(data)
+        workerData.text().then(source => {
+          require('node:vm').runInThisContext(source)
+          parentPort.on('message', data => onmessage({ data }))
+        })
+      `, { eval: true, workerData: resolveObjectURL(url) })
+      this.thread.on('message', data => {
+        replies++
+        pending--
+        this.onmessage({ data })
+      })
+      this.thread.on('error', () => this.onerror(new Event('error')))
+    }
+    postMessage(data, transfer) {
+      transfers.push({ pending: ++pending, bytes: transfer.reduce((n, b) => n + b.byteLength, 0) })
+      this.thread.postMessage(data, transfer)
+    }
+    terminate() { stopped++; void this.thread.terminate() }
+  })
+  for (const bits of [16, 24, 32]) {
+    for (const normalize of [false, true]) {
+      const progress = []
+      const actual = await waveAsync(buffer, bits, normalize ? 1e-5 : undefined, undefined, n => progress.push(n))
+      await sameWave(actual, wave(buffer, 0, { bits, full: normalize ? 2 : 1 }))
+      assert.equal(progress.at(-1), 1)
+      assert.ok(progress.every((v, i) => v > (progress[i - 1] ?? 0)))
+    }
+  }
+  assert.equal(replies, 27, 'three blocks, three depths, one plain pass and two normalized passes')
+  const low = sound(new Float32Array(131072).fill(0.25/32768))
+  await sameWave(await waveAsync(low, 16, undefined, undefined, undefined, 'auto'),
+    wave(low, 0, {bits:16, dither:'auto'}))
+  await sameWave(await waveAsync(buffer, 24, 1e-5, undefined, undefined, 'auto'),
+    wave(buffer, 0, { bits:24, full:2, dither:'auto' }))
+  assert.equal(replies, 35)
+  assert.equal(stopped, 8)
+  assert.ok(urls.every(url => !resolveObjectURL(url)))
+  assert.ok(transfers.every(t => t.pending === 1 && t.bytes > 0 && t.bytes <= 512 * 1024))
+  for (const side of [0, 1]) assert.deepEqual(buffer.getChannelData(side), original[side])
+})
+
+test('WAV export yields without a worker and recovers the same block after a worker failure', async t => {
+  const buffer = stereo()
+  const worker = replaceWorker(t)
+  worker(undefined)
+  await sameWave(await waveAsync(buffer, 32, 1e-5), wave(buffer, 0, { bits: 32, full: 2 }))
+  worker(class { constructor() { throw new DOMException('Blocked', 'SecurityError') } })
+  for (const level of [0, 1e-6]) {
+    const quiet = sound([level])
+    await sameWave(await waveAsync(quiet, 32, 1e-5), wave(quiet, 0, { bits: 32 }))
+  }
+  for (const failAt of [2, 5]) {
+    let calls = 0, stopped = 0
+    worker(class {
+      postMessage(data, transfer) {
+        const { channels, bits, full } = structuredClone(data, { transfer })
+        if (++calls === failAt) return queueMicrotask(() => this.onerror(new Event('error')))
+        const block = { ...buffer, length: channels[0].length, getChannelData: i => channels[i] }
+        const encoded = () => {
+          const chunk = wave(block, 0, { bits, full })
+          return { ...chunk, blob: chunk.blob.slice(44) }
+        }
+        queueMicrotask(() => this.onmessage({ data: full === undefined ? peakLevel(block) : encoded() }))
+      }
+      terminate() { stopped++ }
+    })
+    await sameWave(await waveAsync(buffer, 24, 1e-5), wave(buffer, 0, { bits: 24, full: 2 }))
+    assert.equal(calls, failAt)
+    assert.equal(stopped, 1)
+  }
+})
+
+test('cancellation interrupts a pending WAV worker and either pass of a local encode', async t => {
+  const buffer = stereo()
+  let stopped = 0
+  const worker = replaceWorker(t)
+  worker(class {
+    postMessage() {}
+    terminate() { stopped++ }
+  })
+  const job = new AbortController()
+  const pending = waveAsync(buffer, 16, 1e-5, job.signal)
+  job.abort()
+  await assert.rejects(pending, { name: 'AbortError' })
+  assert.equal(stopped, 1)
+  worker(undefined)
+  for (const after of [0, 0.5]) {
+    const local = new AbortController()
+    let last = 0
+    await assert.rejects(waveAsync(buffer, 16, 1e-5, local.signal, done => {
+      last = done
+      if (done > after) local.abort()
+    }), { name: 'AbortError' })
+    assert.ok(last > after && last < after + 0.5)
+  }
 })
 
 test('a plain archive checks the encoded name and file count before writing 16-bit fields', async () => {
@@ -244,4 +379,41 @@ test('the tail after a loop ends with the sound, not after a fixed time', () => 
   const hall = follow(t => 10 ** (-t / 40))
   near(hall.seconds, 60, 0.05)
   assert.deepEqual([hall.fade, hall.audible], [0.5, true])
+})
+
+test('Auto dither preserves sub-LSB levels with independent channels, silence, headroom and block parity', async t => {
+  replaceWorker(t)(undefined)
+  for (const bits of [16, 24]) {
+    const width = bits / 8
+    const samples = new Float32Array(131072).fill(.25 / 2 ** (bits - 1))
+    const buffer = sound(samples)
+    assert.ok(wave(buffer, 0, { bits, dither: 'off' }).silent)
+    const encoded = wave(buffer, 0, { bits, dither: 'auto' })
+    assert.equal(encoded.silent, false)
+    assert.equal(encoded.clipped, false)
+    const file = await bytes(encoded.blob)
+    let left = 0, right = 0, energy = 0, cross = 0
+    for (let i = 44; i < file.length; i += 2 * width) {
+      const l = file.readIntLE(i, width), r = file.readIntLE(i + width, width)
+      assert.ok(Math.abs(l) <= 1 && Math.abs(r) <= 1)
+      left += l
+      right += r
+      energy += (l - .25) ** 2
+      cross += (l - .25) * (r - .25)
+    }
+    const n = samples.length
+    for (const sum of [left, right]) assert.ok(Math.abs(sum/n - .25) < .006)
+    assert.ok(Math.abs(energy/n - .25) < .006)
+    assert.ok(Math.abs(cross/n) < .006)
+    const half = (file.length - 44) / 2
+    assert.ok(!file.subarray(44,44+half).equals(file.subarray(44+half)))
+    await sameWave(await waveAsync(buffer, bits, undefined, undefined, undefined, 'auto'), encoded)
+    const blank = wave(sound([0, -0, NaN, Infinity]), 0, { bits, dither: 'auto' })
+    assert.ok(blank.silent && !blank.clipped)
+    assert.ok((await bytes(blank.blob)).subarray(44).every(x => !x))
+    assert.equal(wave(sound([-1,1]), 0, { bits, dither: 'auto' }).clipped, false)
+    assert.equal(wave(sound([1.2]), 0, { bits, dither: 'auto' }).clipped, true)
+  }
+  const floating = sound([0, 1e-8, 1.25, -1.75])
+  await sameWave(wave(floating, 0, { bits: 32, dither: 'auto' }), wave(floating, 0, { bits: 32 }))
 })

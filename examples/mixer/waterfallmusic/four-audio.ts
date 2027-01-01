@@ -5,13 +5,10 @@ import type { TapeMonitor } from '@waterfallmusic/sdk/four-output'
 import { FourEngine } from '@waterfallmusic/sdk/four-engine'
 import { BLOCK, RATE, type FourCommand, type FourMessage } from '@waterfallmusic/sdk/four-model'
 
-/** Every cassette and print uses the renderer's sample rate. Hardware resampling
- * happens at the speaker, outside the signal that is printed. */
+/** Tape playback and WAV export use the same sample rate. */
 export class FourAudio {
   readonly ctx = new AudioContext({ sampleRate: RATE })
   private node?: AudioNode
-  private timer = 0
-  private player: AudioBufferSourceNode | undefined
   private sendCommand?: (command: FourCommand) => void
   private release?: () => void
   private readonly speaker = () => chooseSpeaker(this.ctx, musicOutput.value.speaker?.id)
@@ -61,52 +58,10 @@ export class FourAudio {
   send(command: FourCommand) {
     this.sendCommand?.(command)
   }
-  get listening() {
-    return !!this.player
-  }
-  listen(buffer: AudioBuffer, done: () => void) {
-    this.stopListening()
-    const source = this.ctx.createBufferSource()
-    this.node?.disconnect()
-    source.buffer = buffer
-    source.connect(this.out)
-    this.player = source
-    source.onended = () => {
-      if (this.player === source) {
-        this.stopListening()
-        done()
-      }
-    }
-    const start = this.ctx.currentTime
-    // The source is a saved print. Its levels can be read directly without
-    // touching the live deck, including while its processor is disconnected.
-    this.timer = window.setInterval(() => {
-      const first = Math.max(0, Math.floor((this.ctx.currentTime - start) * RATE))
-      for (let ear = 0; ear < 2; ear++) {
-        const samples = buffer.getChannelData(ear)
-        let peak = 0
-        for (let i = first; i < Math.min(first + 1600, samples.length); i++)
-          peak = Math.max(peak, Math.abs(samples[i]!))
-        this.monitor.peaks[ear] = peak
-      }
-    }, 33)
-    source.start()
-  }
-  stopListening() {
-    if (!this.player) return
-    clearInterval(this.timer)
-    this.monitor.peaks = [0, 0]
-    this.player.onended = null
-    this.player.stop()
-    this.player.disconnect()
-    this.player = undefined
-    this.node?.connect(this.out)
-  }
   dispose() {
     this.monitor.removeEventListener('change', this.level)
     this.out.disconnect()
     musicOutput.removeEventListener('speaker', this.speaker)
-    this.stopListening()
     this.release?.()
     this.node?.disconnect()
     void this.ctx.close()

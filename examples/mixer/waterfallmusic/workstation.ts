@@ -315,7 +315,7 @@ export function createWorkstation(
     {
       id: 'four',
       title: 'Waterfall Four',
-      description: 'Four-track cassette recorder · Tape mixdown, scrub and stereo print',
+      description: 'Four-track cassette recorder · Scrub, overdub and export WAV',
       icon: 'cassette',
       width: 1270,
       view: () => {
@@ -323,7 +323,7 @@ export function createWorkstation(
           four = new MusicFour()
           four.project = project
           four.transport = transport
-          four.save = save
+          four.openExport = tape => void shell.launch('export', current => exporter.focus(current, tape))
         }
         return html`${four}`
       },
@@ -663,6 +663,7 @@ export function createWorkstation(
       if (!e.persisted) close()
       else {
         transport.pause()
+        four?.stop()
         disconnect()
       }
     },

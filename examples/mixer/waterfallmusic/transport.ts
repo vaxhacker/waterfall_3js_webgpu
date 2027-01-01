@@ -2211,5 +2211,5 @@ export async function renderStrips(
 }
 
 export async function exportSong(project: MusicProject, seconds?: number) {
-  return wave(await renderSong(project, seconds), 0)
+  return wave(await renderSong(project, seconds), 0, { dither: 'auto' })
 }

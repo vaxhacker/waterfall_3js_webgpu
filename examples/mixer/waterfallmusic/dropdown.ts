@@ -1,4 +1,4 @@
-import { css, html, LitElement, nothing } from 'lit'
+import { css, html, LitElement, nothing, type TemplateResult } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { emit, watchScroll } from '@waterfallsim/studio/ui/events'
@@ -12,6 +12,8 @@ export interface DropRow {
   readonly label: string
   /** Rows of one group stand together. A thin line parts it from the next. */
   readonly group?: string | undefined
+  /** Decorative picture. The label and detail describe the choice to screen readers. */
+  readonly preview?: TemplateResult | undefined
   /** Dimmer text after the label. */
   readonly detail?: string | undefined
   /** Marked as chosen apart from `value`, for a list with several connections.
@@ -49,7 +51,9 @@ function dockTop(from: Element) {
 
 /** A flat, compact drop-down for the mixers and device panels. Rows can carry a
  * live meter. It holds no state of its own: `drop-choose` brings the id of the
- * picked row. Colours come from --drop-* variables. */
+ * picked row. Colours come from --drop-* variables.
+ * @slot icon A picture of the current choice on the closed button.
+ */
 export class MusicDropdown extends LitElement {
   // A label around it names it to a pointer, and :disabled applies.
   static readonly formAssociated = true
@@ -113,8 +117,14 @@ export class MusicDropdown extends LitElement {
       :host([data-tape]) [role=option][aria-selected=true]:after { content:"✓"; font-size:15px }
       :host([data-tape]) [role=group][aria-label]::before { content:attr(aria-label); display:block; padding:5px 9px 3px;
         font:700 10px monospace; color:#b6c8d6; letter-spacing:1px; text-transform:uppercase }
-      :host([data-tape]) .field { padding:4px 7px; font-weight:620; border-radius:3px; min-height:28px }
+      :host([data-tape]) .field { padding:3px 4px 3px 6px; gap:5px; font:700 12px/1.2 monospace; border-radius:3px; min-height:28px }
       :host([data-tape]) .field:disabled { opacity:.48 }
+      :host([data-tape]) .field span { white-space:normal; text-wrap:balance }
+      @container selector (max-width:184px) {
+        :host([data-tape]) .field { font:700 11px/1.15 Arial; min-height:34px; padding-inline:4px; gap:3px }
+      }
+      :host([data-tape]) .field svg { background:linear-gradient(#f2ebd7,#b4b09f); border-radius:2px;
+        color:#1b2328; padding:6px 4px; opacity:1; box-shadow:0 1px 1px #0009 }
       @media(max-width:600px) { :host([data-tape]) [role=option] { min-height:46px } }
 
     :host { display: block; min-width: 0; font: 500 12px/1.2 system-ui, sans-serif; }
@@ -246,6 +256,7 @@ export class MusicDropdown extends LitElement {
       padding: 2px 8px 2px 10px;
       cursor: default;
     }
+    .preview { display:flex; flex:none; margin-inline-end:7px }
     [role='option'] > span { flex: 1; overflow-wrap: anywhere; }
     [role='option'] small { margin-inline-start: 6px; font: inherit; opacity: .65; }
     [data-empty] > span { opacity: .6; }
@@ -489,7 +500,8 @@ export class MusicDropdown extends LitElement {
       @pointermove=${(event: PointerEvent) => {
         const option = event.currentTarget as HTMLElement
         if (event.pointerType === 'mouse' && !option.matches(':focus')) option.focus({ preventScroll: true })
-      }}><span>${label}${detail ? html`<small>${detail}</small>` : nothing}</span>
+      }}>${row.preview ? html`<i class="preview" aria-hidden="true">${row.preview}</i>` : nothing}
+      <span>${label}${detail ? html`<small>${detail}</small>` : nothing}</span>
       ${on ? html`<svg viewBox="0 0 8 8" aria-hidden="true"><path d="m1 1 6 6m0-6-6 6"/></svg>` : nothing}
       ${why ? html`<em id=${'why-' + id}>${why}</em>` : nothing}
       ${level ? html`<i class="meter" hidden aria-hidden="true" .read=${level}></i>` : nothing}
@@ -513,7 +525,7 @@ export class MusicDropdown extends LitElement {
           event.preventDefault()
           if (this.open) this.close()
           else void this.show()
-        }}><span>${text}</span>${more ? html`<small>+${more}</small>` : nothing}
+        }}><slot name="icon"></slot><span>${text}</span>${more ? html`<small>+${more}</small>` : nothing}
         <svg viewBox="0 0 8 5" aria-hidden="true"><path d="M0 0h8L4 5z"/></svg></button>
       <div id="menu" popover="auto" role="listbox" aria-label=${this.open ? label : nothing} title="" @keydown=${focusedKey(this.menuKey)}
         @click=${this.keep} @dblclick=${this.keep} @pointerdown=${this.keep} @pointermove=${this.keep} @pointerup=${this.keep} @wheel=${this.keep}

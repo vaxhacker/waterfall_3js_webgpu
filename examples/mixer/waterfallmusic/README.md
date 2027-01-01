@@ -132,11 +132,21 @@ Select a track in **MIDI Mixer** and choose **Add device → MIDI → Piano Roll
 
 Swing, transpose, velocity and every device still apply to these notes. A track holds up to 4,096 of them and up to 16,384 expression points.
 
+## Waterfall Four
+
+Choose the pink cassette and press **Record song**. With no **Tape To** sends, Main records in stereo on tracks 1 and 2. To separate parts, choose **Tape To** on Audio Mixer strips. Several strips can feed one tape track. A strip with no send still plays in the song. **Mute song** lets you hear the deck alone. **Tape Out** changes what you hear without changing the exported file.
+
+Drag a waveform to move one track while the other three keep playing. **Master Scrub** shifts all four. **Mixer Sync** follows the song’s play and stop commands. Press the deck’s **Stop** once to park the tape. Press **Stop → 0** to rewind.
+
+To replace a mistake, correct it in the song and route the part to the same track. Choose **Select**, drag across one waveform and adjust **IN** and **OUT** in seconds. **Punch** replaces just that range from the same point in the song. **Overdub** adds the new sound to the old one. **Undo** restores the last edit. With no selection, Overdub layers the full take on every track with input.
+
+Each of the four tapes holds up to two minutes. Tapes last for this session. Choose **Export WAV** in Four before closing the page to save a stereo mix with the current effects and head offsets.
+
 ## Export bars
 
 Choose **Export WAV** on the bottom bar to export the whole mix, even when an instrument window is open. Type a whole number in **Bars** and press Enter or **Export**. One stereo WAV starts at the first bar and includes the mix, returns and main effects. For example, eight bars of 4/4 at 120 BPM take 16 seconds. The duration beside the field follows the tempo and bar length. A longer render keeps the pattern running for the requested number of bars, up to ten minutes. Firefox takes two to three times as long as Chrome.
 
-Open **Options** for bit depth, normalization and looping. **Render as loop** folds the mix’s tail into the beginning without changing the file length. The **Loop** controls in One Wave and DRUMWELT only change how their samples play. **Normalize** raises the highest peak of the mix to full scale. If the file clips, lower the level, normalize or choose 32-bit float.
+Open **Options** for bit depth, dither, normalization and looping. Both song and tape exports use **Auto** to add triangular dither once when writing 16-bit or 24-bit audio. Choose **Off** if you already added dither. Choose **32-bit float** to keep headroom for further editing. Float exports skip dither. **Render as loop** folds the mix’s tail into the beginning without changing the file length. The **Loop** controls in One Wave and DRUMWELT only change how their samples play. **Normalize** raises the highest peak of the mix to full scale. If the file clips, lower the level, normalize or choose 32-bit float.
 
 ## History and Explorer
 

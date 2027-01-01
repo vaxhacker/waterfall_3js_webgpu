@@ -2435,6 +2435,182 @@ test('Clear solos and Clear mutes only appear for active switches in Audio Mixer
   assert.deepEqual(shown(), [])
 })
 
+test('Four keeps six tape dials live and restores the switches and settings with each cassette', async t => {
+  const { desktop, settle, deep, window } = await desk(t, 0)
+  await desktop.open('four')
+  await settle()
+  const [tape] = deep('music-four')
+  const el = id => tape.shadowRoot.getElementById(id)
+  const effects = el('retro')
+  const fx = selector => effects.shadowRoot.querySelector(selector)
+  const motor = fx('[data-switch=motor]')
+  assert.equal(fx('music-dropdown'), null)
+  const machine = el('mainTape')
+  const picture = () => machine.querySelector('[slot=icon] svg')
+  const cassette = picture().innerHTML
+  assert.ok(machine.read().every(row => row.preview))
+  machine.dispatchEvent(new window.CustomEvent('drop-choose', { detail: '1' }))
+  assert.notEqual(picture().innerHTML, cassette)
+  machine.dispatchEvent(new window.CustomEvent('drop-choose', { detail: '5' }))
+  assert.equal(picture().innerHTML, cassette)
+  const stock = el('mainStock')
+  const choose = (menu, id) => menu.dispatchEvent(new window.CustomEvent('drop-choose', { detail: String(id) }))
+  assert.equal(stock.text, 'Studio')
+  assert.ok(stock.read().every(row => row.preview))
+  choose(stock, 5)
+  assert.equal(stock.text, 'Warm')
+  choose(machine, 6)
+  assert.equal(stock.text, 'Digital')
+  choose(stock, 7)
+  assert.equal(tape.bank[6].tape, 6)
+  choose(stock, 6)
+  assert.equal(stock.text, 'None')
+  assert.equal(tape.bank[6].tape, 0)
+  choose(stock, 5)
+  assert.equal(tape.bank[6].tape, 5)
+  assert.equal(el('selstock').text, 'Warm')
+  const dials = [...effects.shadowRoot.querySelectorAll('input[type=range]')]
+  assert.deepEqual(dials.map(dial => dial.dataset.dial), ['sag', 'rate', 'repeat', 'grind', 'freq', 'res'])
+  const [depth, rate, slice, drive, cutoff, resonance] = dials
+  const turn = (dial, value) => {
+    dial.value = String(value)
+    dial.dispatchEvent(new window.Event('input'))
+  }
+  assert.equal(fx('[data-switch=od]').pressed, false)
+  motor.click()
+  fx('[data-switch=od]').click()
+  await effects.updateComplete
+  assert.ok(tape.cfg.od && tape.cfg.motor && motor.pressed)
+  depth.focus()
+  turn(depth, .2)
+  turn(drive, 9.5)
+  turn(slice, 120)
+  turn(rate, 7.5)
+  turn(resonance, .8)
+  await effects.updateComplete
+  assert.equal(effects.shadowRoot.activeElement, depth)
+  assert.deepEqual([tape.cfg.sag, tape.cfg.rate, tape.cfg.repeat, tape.cfg.grind, tape.cfg.res], [.2, 7.5, 120, 9.5, .8])
+  assert.deepEqual([depth, rate, slice, drive, resonance].map(n => n.getAttribute('aria-valuetext')),
+    ['20%', '7.5 Hz', '120 ms', '+9.5 dB', '80%'])
+  assert.ok(!tape.cfg.selector && !tape.cfg.rep && !tape.cfg.ladder)
+  slice.dispatchEvent(new window.Event('dblclick'))
+  turn(cutoff, 0)
+  await effects.updateComplete
+  assert.equal(tape.cfg.repeat, 95)
+  assert.ok(tape.cfg.motor && tape.cfg.od && tape.cfg.ladder && !tape.cfg.freq)
+  assert.equal(fx('output').textContent, 'Muted')
+  fx('#bypass').click()
+  await effects.updateComplete
+  assert.ok(!tape.cfg.mods && tape.cfg.od && tape.cfg.motor)
+  assert.equal(fx('output').textContent, 'Bypassed')
+  turn(cutoff, .5)
+  await effects.updateComplete
+  assert.ok(!tape.cfg.mods && tape.cfg.freq === .5)
+  turn(cutoff, 0)
+  await effects.updateComplete
+  assert.equal(fx('[data-switch=motor]'), motor)
+  for (const dial of dials) assert.equal(fx('[data-dial=' + dial.dataset.dial + ']'), dial)
+  const [one,two] = el('shelf').querySelectorAll('button')
+  const levels = () => tape.bank.map((_, i) => el('f' + i).valueAsNumber)
+  const defaults = levels()
+  for (const i of tape.bank.keys()) turn(el('f' + i), (i + 1) / 10)
+  const moved = tape.bank.map(strip => strip.level)
+  assert.notDeepEqual(moved, defaults)
+  two.click()
+  await effects.updateComplete
+  assert.deepEqual(levels(), defaults)
+  assert.ok(!tape.cfg.motor && !tape.cfg.od && !motor.pressed)
+  assert.equal(depth.value, '0.58')
+  assert.equal(drive.value, '16')
+  tape.receive({ ...tape.meter, t: 1.56, peak: [.6, .5] })
+  assert.equal(tape.tape.head, 0, 'a queued reading cannot advance a blank cassette')
+  assert.deepEqual([...tape.meter.peak], [0, 0])
+  one.click()
+  await effects.updateComplete
+  assert.deepEqual(levels(), moved)
+  assert.equal(el('mainStock').text, 'Warm')
+  assert.ok(motor.pressed && !tape.cfg.mods && !tape.cfg.freq)
+  assert.equal(depth.value, '0.2')
+  assert.equal(drive.value, '9.5')
+  fx('[data-switch=rep]').click()
+  assert.ok(tape.cfg.rep && tape.cfg.mods)
+  el('stop').click()
+  await effects.updateComplete
+  assert.ok(!tape.cfg.rep && tape.cfg.motor && tape.cfg.od)
+  window.Element.prototype.scrollIntoView = () => {}
+  assert.equal(el('channel').open,false)
+  el('strips').querySelector('.tag').click()
+  assert.ok(el('channel').open)
+  assert.match(el('channelName').textContent,/Track 1/)
+  assert.equal(el('params').querySelectorAll('input:disabled').length,0)
+})
+
+test('Four retains the Lit keys and read heads through selection, paste, undo and stereo export', async t => {
+  const { desktop, settle, deep, window } = await desk(t, 0)
+  await desktop.open('four')
+  await settle()
+  const [tape] = deep('music-four')
+  const el = id => tape.shadowRoot.getElementById(id)
+  const toolbar = el('edits')
+  const key = id => toolbar.shadowRoot.getElementById(id)
+  const press = async id => {
+    assert.ok(!key(id).disabled, id + ' is enabled')
+    key(id).click()
+    await toolbar.updateComplete
+  }
+  const lane = el('jog0')
+  const canvas = el('waves')
+  const copy = key('copy')
+  tape.tape.data = Array.from({ length: 4 }, (_, i) => new Float32Array(48000).fill((i+1) / 8))
+  tape.load()
+  await toolbar.updateComplete
+  await press('select')
+  lane.focus()
+  lane.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true }))
+  await toolbar.updateComplete
+  assert.ok(el('jog0') === lane && tape.shadowRoot.activeElement === lane)
+  assert.equal(tape.mark.end, 480)
+  await press('copy')
+  el('jog2').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight' }))
+  await toolbar.updateComplete
+  await press('paste')
+  el('jog2').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true }))
+  assert.equal(tape.mark.start, 480)
+  assert.equal(tape.mark.end, 1440)
+  assert.equal(tape.tape.data[2][479], 3/8)
+  assert.equal(tape.tape.data[2][480], 1/8)
+  assert.equal(tape.tape.data[2][960], 3/8)
+  await press('undo')
+  assert.ok(tape.tape.data[2].every(x => x === 3/8))
+  assert.ok(key('copy') === copy && el('waves') === canvas && el('jog0') === lane)
+  for (const id of ['back','reverse','print','listen','loop','marks','player','reset']) assert.equal(el(id), null)
+  assert.equal(el('save').disabled, false)
+  el('save').click()
+  await settle()
+  const [panel] = deep('music-export')
+  assert.equal(panel.shadowRoot.querySelector('input[type=number]'), null)
+  assert.match(panel.shadowRoot.textContent, /Four · Tape 1.wav/)
+  assert.doesNotMatch(panel.shadowRoot.textContent, /Render as loop/)
+  window.AudioBuffer = class {
+    constructor(options) {
+      Object.assign(this, options)
+      this.channels = [new Float32Array(this.length), new Float32Array(this.length)]
+    }
+    getChannelData(i) { return this.channels[i] }
+  }
+  const head = tape.tape.head
+  const saved = new Promise(resolve => { panel.save = (blob, name) => resolve({ name, size: blob.size }) })
+  panel.shadowRoot.querySelector('music-key.export').click()
+  const file = await saved
+  assert.equal(file.name, 'Tape 1.wav')
+  assert.ok(file.size >= 44 + 48000*4)
+  assert.equal(tape.tape.head, head)
+  await settle()
+  panel.shadowRoot.querySelector('[label="Switch to song"]').click()
+  await settle()
+  assert.ok(panel.shadowRoot.querySelector('input[type=number]'))
+})
+
 test('Export takes one bar count and refreshes the duration when the clock changes', async t => {
   const { project, desktop, music, deep, window, settle } = await desk(t)
   project.addAudioTrack()
@@ -2465,14 +2641,31 @@ test('Export takes one bar count and refreshes the duration when the clock chang
 })
 
 test('Export keeps only WAV options with MIDI and audio tracks present', async t => {
-  const { project, desktop, deep, settle } = await desk(t)
+  const { project, desktop, deep, settle, window } = await desk(t)
   project.addAudioTrack()
   await desktop.open('export')
   await settle()
   const [panel] = deep('music-export')
   deep('summary', panel)[0].click()
   await settle()
-  assert.deepEqual(deep('music-dropdown', panel).map(el => el.label), ['Bit depth'])
+  const fields = deep('music-dropdown', panel)
+  assert.deepEqual(fields.map(el => el.label), ['Bit depth', 'Dither'])
+  const [depth, dither] = fields
+  const choose = async (menu, id) => {
+    menu.dispatchEvent(new window.CustomEvent('drop-choose', { detail: String(id) }))
+    await settle()
+  }
+  assert.equal(dither.text, 'Auto')
+  await choose(depth, 2)
+  assert.equal(dither.text, 'Off')
+  assert.equal(dither.disabled, true)
+  await choose(depth, 1)
+  assert.equal(dither.disabled, false)
+  assert.equal(dither.text, 'Auto')
+  await choose(dither, 1)
+  await choose(depth, 0)
+  assert.equal(dither.text, 'Off')
+  assert.ok(dither === deep('music-dropdown', panel)[1])
   assert.equal(deep('input[type=number]', panel).length, 1)
   assert.doesNotMatch(panel.shadowRoot.textContent, /MIDI/i)
 })
@@ -3024,6 +3217,379 @@ test('a generator beside a monitored input keeps its label and meter through its
   await settle()
   assert.deepEqual(sources(), before)
   assert.ok(meter())
+})
+
+test('Four and Tape Out share a Mixer Sync latch across window changes', async t => {
+  const { desktop, settle, deep, window } = await desk(t, 0)
+  await desktop.open('mixer')
+  await settle()
+  const key = node => node.shadowRoot.getElementById('link')
+  const mixer = key(deep('four-output')[0])
+  const pressed = button => button.getAttribute('aria-pressed')
+  assert.equal(pressed(mixer), 'false')
+  mixer.click()
+  await desktop.open('four')
+  await settle()
+  const [tape] = deep('music-four')
+  assert.equal(pressed(key(tape)), 'true')
+  key(tape).click()
+  await settle()
+  assert.equal(pressed(mixer), 'false')
+
+  const clock = Object.assign(new window.EventTarget(), { starting: true, playing: true })
+  tape.transport = clock
+  tape.tape.data = Array.from({ length: 4 }, () => new Float32Array(480))
+  tape.cfg.speed = 1.25
+  const commands = []
+  tape.play = () => { commands.push('play'); tape.playing = true }
+  tape.stop = () => { commands.push('stop'); tape.playing = false }
+  const tick = () => clock.dispatchEvent(new window.Event('change'))
+  desktop.close('four')
+  mixer.click()
+  tick()
+  assert.deepEqual(commands, [])
+  clock.starting = false
+  tick()
+  tick()
+  clock.playing = false
+  tick()
+  tick()
+  clock.playing = true
+  tick()
+  assert.deepEqual(commands, ['play', 'stop', 'play'])
+  mixer.click()
+  clock.playing = false
+  tick()
+  await desktop.open('four')
+  await settle()
+  assert.equal(pressed(key(tape)), 'false')
+  assert.equal(tape.cfg.speed, 1.25)
+  assert.deepEqual(commands, ['play', 'stop', 'play'], 'unlink leaves running tape alone')
+})
+
+test('Four LCD faders retain send amounts and expose their calibrated values', async t => {
+  const { desktop, settle, deep, window } = await desk(t, 0)
+  await desktop.open('four')
+  await settle()
+  const [tape] = deep('music-four')
+  const el = id => tape.shadowRoot.getElementById(id)
+  const input = id => el(id).shadowRoot.querySelector('input')
+  const set = (id, value) => {
+    const slider = input(id)
+    slider.value = String(value)
+    slider.dispatchEvent(new window.Event('input'))
+  }
+  const first = input('knb0')
+  el('addb0').click()
+  await settle()
+  assert.equal(first.value, '85')
+  set('knb0', 29)
+  set('rate', 1.25)
+  set('push', 6.5)
+  set('decay', 52)
+  await settle()
+  assert.equal(first.getAttribute('aria-valuetext'), '29%')
+  assert.equal(tape.cfg.speed, 1.25)
+  assert.equal(tape.bank[5].push, 6.5)
+  assert.equal(tape.bank[4].decay, .52)
+  el('addb0').click()
+  await settle()
+  assert.equal(first.value, '0')
+  assert.equal(tape.bank[0].b, 0)
+  el('addb0').click()
+  await settle()
+  assert.equal(tape.bank[0].b, .29)
+  assert.equal(first, input('knb0'))
+  assert.equal(first.value, '29')
+})
+
+test('Tape Out repaints only changed bars and sleeps between stereo readings', async t => {
+  const { desktop, settle, deep, window } = await desk(t, 0)
+  await desktop.open('mixer')
+  await desktop.open('four')
+  await settle()
+  const [out] = deep('four-output')
+  const [tape] = deep('music-four')
+  const bars = deep('i', out)
+  const levels = () => bars.map(bar => bar.style.getPropertyValue('--empty'))
+  const frame = () => new Promise(done => window.requestAnimationFrame(done))
+  await frame()
+  assert.deepEqual(levels(), ['100%', '100%'])
+  assert.equal(out.frame, 0)
+  tape.monitor.peaks = [1, 0.1]
+  await frame()
+  assert.deepEqual(levels(), ['0%', '37%'])
+  tape.monitor.peaks = [1, 0.1]
+  assert.equal(out.frame, 0, 'a duplicate reading does not wake the meter')
+  tape.monitor.set({ muted: true })
+  await frame()
+  assert.deepEqual(levels(), ['100%', '100%'])
+  tape.monitor.set({ muted: false })
+  await frame()
+  assert.deepEqual(levels(), ['0%', '37%'])
+  desktop.close('mixer')
+  await settle()
+  tape.monitor.peaks = [0, 0]
+  assert.equal(out.frame, 0, 'closed mixer releases its meter subscription')
+})
+
+async function fourDesk(t) {
+  const { desktop, settle, deep, sequence, window } = await desk(t, 0)
+  await desktop.open('four')
+  await settle()
+  const [deck] = deep('music-four')
+  const el = id => deck.shadowRoot.getElementById(id)
+  const click = (id, detail = 1) => el(id).dispatchEvent(new window.MouseEvent('click', { detail }))
+  const fill = () => {
+    deck.tape.data = Array.from({ length: 4 }, () => new Float32Array(48000).fill(.25))
+    deck.load()
+  }
+  return { deck, el, sequence, window, click, fill, settle }
+}
+
+test('Four Punch reuses seconds fields, keeps focus targets and blocks unrouted tracks', async t => {
+  const { deck, el, window, fill, settle } = await fourDesk(t)
+  fill()
+  const toolbar = el('edits')
+  const key = id => toolbar.shadowRoot.getElementById(id)
+  const press = async id => {
+    assert.equal(key(id).disabled, false)
+    key(id).click()
+    await settle()
+  }
+  const modes = []
+  deck.record = mode => modes.push(mode)
+  await settle()
+  assert.equal(key('punch'), null)
+  await press('select')
+  const button = key('punch')
+  assert.equal(deck.selecting, true)
+  assert.equal(button.disabled, true)
+  const extend = i => el('jog' + i).dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true }))
+  extend(2)
+  await settle()
+  assert.equal(button.disabled, true)
+  assert.match(toolbar.shadowRoot.textContent, /Tape To/)
+  extend(0)
+  await settle()
+  const range = toolbar.shadowRoot.querySelector('music-frame-range')
+  const [start,end] = range.shadowRoot.querySelectorAll('input')
+  const change = async (input, value) => {
+    input.value = value
+    input.dispatchEvent(new window.Event('change'))
+    await settle()
+  }
+  await change(end, '.25')
+  await change(start, '.5')
+  assert.equal(end.value, '0.5')
+  assert.equal(button.disabled, true)
+  await change(end, '.3')
+  assert.equal(start.value, '0.3')
+  assert.equal(button.disabled, true)
+  await change(end, '.75')
+  await change(start, '.123456')
+  assert.equal(deck.mark.start, 5926)
+  assert.equal(deck.mark.end, 36000)
+  await change(end, '1.1')
+  assert.equal(deck.mark.end, 36000)
+  assert.equal(end.value, '0.75')
+  assert.ok(button === key('punch') && start === range.shadowRoot.querySelector('input'))
+  await press('punch')
+  await press('overdub')
+  assert.deepEqual(modes, ['punch', 'overdub'])
+  await press('select')
+  assert.equal(key('punch'), null)
+  assert.equal(toolbar.shadowRoot.querySelector('music-frame-range'), null)
+})
+
+test('Four ignores a double-click on a recorded tape and cancels without writing', async t => {
+  const { deck, el, click, fill, window } = await fourDesk(t)
+  fill()
+  const old = deck.tape.data
+  click('capture')
+  click('capture', 2)
+  const enter = repeat => new window.KeyboardEvent('keydown', {key:'Enter', repeat, cancelable:true})
+  assert.equal(el('capture').dispatchEvent(enter(true)), false)
+  assert.equal(el('capture').dispatchEvent(enter(false)), true)
+  assert.equal(deck.pending, undefined)
+  assert.equal(el('capture').textContent, 'Replace take')
+  click('cancelCapture')
+  assert.equal(deck.tape.data, old)
+  assert.equal(el('capture').textContent, 'Record song')
+})
+
+test('Four follows song length until Bars is set by hand', async t => {
+  const { sequence, el, window, settle } = await fourDesk(t)
+  sequence.setBars(8)
+  await settle()
+  assert.equal(el('bars').value, '8')
+  el('bars').value = '2'
+  el('bars').dispatchEvent(new window.Event('input'))
+  sequence.setBars(4)
+  await settle()
+  assert.equal(el('bars').value, '2')
+})
+
+test('Four ignores late readings on a blank tape and leaves circuit bypass latched', async t => {
+  const { deck, el, window } = await fourDesk(t)
+  deck.receive({ ...deck.meter, turn: deck.turn, t: 5, peak: [.8, .4] })
+  assert.equal(deck.tape.head, 0)
+  assert.deepEqual([...deck.monitor.peaks], [0, 0])
+  deck.cfg.mods = false
+  deck.cfg.ladder = false
+  el('retro').turn('freq', .7)
+  assert.equal(deck.cfg.mods, false)
+  assert.equal(deck.cfg.ladder, false)
+})
+
+test('Four restores a removed send without treating the last slider step as its level', async t => {
+  const { deck, el, window, click } = await fourDesk(t)
+  const send = n => {
+    el('kna0').dispatchEvent(new window.CustomEvent('lcd-input', {detail: n}))
+  }
+  send(45)
+  send(1)
+  send(0)
+  click('adda0')
+  assert.equal(deck.bank[0].a, .45)
+  send(60)
+  click('adda0')
+  click('adda0')
+  assert.equal(deck.bank[0].a, .60)
+})
+
+test('Four stops free playback when the page is cached', async t => {
+  const { deck, el, window, fill } = await fourDesk(t)
+  fill()
+  deck.playing = true
+  deck.buttons()
+  window.dispatchEvent(new window.PageTransitionEvent('pagehide', { persisted: true }))
+  window.dispatchEvent(new window.PageTransitionEvent('pageshow', { persisted: true }))
+  assert.equal(el('play').getAttribute('aria-pressed'), 'false')
+})
+
+test('Four preserves strip pans across a stereo Main retake in both banks', async t => {
+  const { deck } = await fourDesk(t)
+  const pans = () => Array.from(deck.tape.banks, bank => [bank[0].pan, bank[1].pan])
+  deck.tape.banks[0][0].pan = .21
+  const routed = pans()
+  deck.preparePans(true)
+  assert.deepEqual(pans(), [[-1, 1], [-1, 1]])
+  deck.bank[0].pan = -.83
+  deck.preparePans(true)
+  assert.equal(deck.bank[0].pan, -.83)
+  deck.preparePans(false)
+  assert.deepEqual(pans(), routed)
+})
+
+test('Four follows Mixer Sync stop during an overdub without losing the recording', async t => {
+  const { deck, window, fill } = await fourDesk(t)
+  fill()
+  deck.monitor.toggleSync()
+  const song = playing => {
+    Object.defineProperty(deck.transport, 'playing', { value: playing, configurable: true })
+    deck.follow()
+  }
+  deck.pending = new window.AbortController()
+  deck.playing = true
+  song(true)
+  song(false)
+  assert.equal(deck.playing, false)
+  assert.equal(deck.pending.signal.aborted, false)
+  deck.pending = undefined
+  deck.monitor.toggleSync()
+})
+
+test('Four parks on Stop and only the local stopped key rewinds, even with Mixer Sync', async t => {
+  const { deck, el, window, click, fill } = await fourDesk(t)
+  fill()
+  const clock = Object.assign(new window.EventTarget(), { starting: false, playing: true })
+  deck.transport = clock
+  const commands = []
+  deck.audio = { send: m => commands.push(m), dispose() {} }
+  deck.start = async () => true
+  deck.tape.head = .625
+  deck.cfg.delay[2] = 140
+  deck.selecting = true
+  deck.selectRange({ lane: 2, start: 1200, end: 6000 })
+  const mark = deck.mark
+  await deck.play()
+  deck.monitor.toggleSync()
+  const key = el('stop')
+  const native = key.shadowRoot.querySelector('button')
+  const play = el('play')
+  const save = el('save')
+  native.focus()
+  click('stop')
+  assert.equal(clock.playing, true)
+  assert.equal(deck.playing, false)
+  assert.equal(commands.at(-1).run, false)
+  assert.equal(commands.at(-1).seek, undefined)
+  assert.equal(deck.tape.head, .625)
+  assert.match(key.textContent, /→ 0/)
+  await deck.play()
+  assert.equal(commands.at(-1).seek, undefined)
+  assert.ok(!key.textContent.includes('→'))
+  clock.playing = false
+  clock.dispatchEvent(new window.Event('change'))
+  assert.equal(deck.playing, false)
+  window.dispatchEvent(new window.PageTransitionEvent('pagehide', { persisted: true }))
+  assert.ok(commands.every(m => !('seek' in m)))
+  assert.equal(deck.tape.head, .625)
+  const parked = commands.at(-1)
+  click('stop')
+  assert.equal(commands.at(-1).seek, 0)
+  assert.equal(commands.at(-1).run, false)
+  deck.receive({ ...deck.meter, t: .65, turn: parked.turn })
+  deck.receive({ end: true, turn: parked.turn })
+  assert.equal(deck.tape.head, 0)
+  assert.equal(deck.cfg.delay[2], 140)
+  assert.equal(deck.mark, mark)
+  assert.equal(deck.monitor.synced, true)
+  assert.equal(clock.playing, false)
+  assert.ok(key === el('stop') && !key.textContent.includes('→'))
+  assert.ok(native === key.shadowRoot.querySelector('button'))
+  assert.ok(play === el('play') && save === el('save'))
+  deck.monitor.toggleSync()
+})
+
+test('Four Stop cancels a pending Play before it can rewind or restart the tape', async t => {
+  const { deck, click, fill } = await fourDesk(t)
+  fill()
+  const commands = []
+  deck.audio = { send: m => commands.push(m), dispose() {} }
+  deck.tape.head = .3
+  deck.start = async () => true
+  const starting = deck.play()
+  click('stop')
+  await starting
+  assert.equal(deck.tape.head, .3)
+  assert.equal(deck.playing, false)
+  assert.ok(commands.every(m => m.seek === undefined && !m.run))
+  click('stop')
+  assert.equal(deck.tape.head, 0)
+  assert.equal(commands.at(-1).seek, 0)
+  const { turn } = commands.at(-1)
+  fill()
+  deck.receive({ ...deck.meter, turn, t: .6 })
+  assert.equal(deck.tape.head, 0, 'an old reading must not land on a newly recorded tape')
+})
+
+test('Four restarts Play on the last frame even at fractional durations', async t => {
+  const { deck, fill } = await fourDesk(t)
+  fill()
+  deck.start = async () => true
+  const commands = []
+  deck.audio = { send: m => commands.push(m), stopListening() {}, dispose() {} }
+  for (const frames of [160000, 104728, 100174]) {
+    deck.tape.data = Array.from({ length: 4 }, () => new Float32Array(frames))
+    deck.tape.head = (frames - 1) / 48000
+    commands.length = 0
+    await deck.play()
+    assert.equal(commands[0].seek, 0)
+    assert.equal(commands.at(-1).run, true)
+    deck.stop()
+  }
 })
 
 test('Tape Out monitors cassette playback independently of the song faders', async t => {
