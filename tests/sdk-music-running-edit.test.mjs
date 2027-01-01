@@ -37,7 +37,9 @@ for (const rateKey of [undefined, 'rateA', 'rateB']) {
     t.after(() => song.close())
     song.sequence.clock(120, 16)
     song.sequence.setBars(16)
-    const pan = 'audioMixFallsPan'
+    // A strip without a track would ignore the LFO, and then nothing moves.
+    song.addAudioTrack()
+    const pan = 'audioMixFallsPan', pans = new Set()
     const index = rateKey === 'rateB' ? 1 : 0
     song.connect(pan, 1 << index, true)
     if (rateKey) song.connect(rateKey, 1, true)
@@ -52,11 +54,13 @@ for (const rateKey of [undefined, 'rateA', 'rateB']) {
       const offline = song.frame(at, true, true)
       for (const frame of [live, offline]) {
         assert.equal(frame[pan], expected[pan])
+        pans.add(frame[pan])
         near(frame.lfoClock.cycles[index], expected.lfoClock.cycles[index], 1e-8)
       }
       // Reading another part of the score must not rewind either clock.
       song.frame(0)
     }
+    assert.ok(pans.size > 1, 'the LFO moves the pan')
     // A bounce can rewind without resetting a playing desk.
     song.frame(0, true, true)
     song.update(31 + tick, tick)
@@ -93,6 +97,7 @@ test('Ping-Pong returns to the same feedback phase on either side of 30 seconds'
   t.after(() => song.close())
   song.sequence.clock(120, 16)
   song.sequence.setBars(16)
+  song.addAudioTrack()
   const pan = 'audioMixFallsPan'
   song.connect(pan, 1, true)
   song.connect('rateA', 1, true)
@@ -114,6 +119,7 @@ test('Ping-Pong returns to the same feedback phase on either side of 30 seconds'
       outward.set(frame.time.toFixed(6), frame)
     }
   }
+  assert.ok(new Set([...outward.values()].map(frame => frame.pan)).size > 1, 'the LFO moves the pan')
   song.frame(0, true, true)
   song.frame(0)
   for (let step = steps; step < steps + 19; step++) {
