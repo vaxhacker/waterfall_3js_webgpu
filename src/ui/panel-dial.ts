@@ -1,5 +1,5 @@
-import { focusedKey } from @waterfallsim/sdk/input/focus
 import { rangeKey } from '@waterfallsim/studio/ui/knob-response'
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, LitElement, svg } from 'lit'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
