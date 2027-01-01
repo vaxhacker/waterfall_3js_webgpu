@@ -4,7 +4,7 @@ import { runInNewContext } from 'node:vm'
 import { startTelemetry, watchErrors } from './telemetry.mjs'
 import { churn } from './churn.mjs'
 import { plan } from './plan.mjs'
-import { runCase, validate } from './case.mjs'
+import { finishEdit, runCase, validate } from './case.mjs'
 
 test('the stress matrix covers every family, preset gesture mode and viewport on all three engines', () => {
   const { cases } = plan(['--browsers', 'chrome,firefox,opera', '--preset', 'stress'])
@@ -110,6 +110,8 @@ test('the selected channel advances one MIDI unit or repeats its volume', async 
 
 function measured() {
   return {
+    editAtEnd: { target: 17, playing: 16, pending: true, rendering: false },
+    commit: { target: 17, playing: 17, change: .5, now: .51, scheduledUntil: .58 },
     gestures: { actions: 16 }, position: 0.5, pageErrors: [],
     metrics: { frames: { count: 5, p95: 20 }, audio: { playing: true, state: 'running', clockMs: 90 } },
   }
@@ -160,6 +162,75 @@ test('live rack cases replay with both MIDI windows and require an active Wasm s
     result.metrics.buffering = { ...planData, [field]: 0 }
     assert.throws(() => validate(result), /Wasm/)
   }
+})
+
+test('a pending edit, active render and booked fade each defer Stop beyond the timed window', async () => {
+  const context = { currentTime: 1 }
+  const audio = { context, state: 'running' }
+  const sequence = { performanceVersion: 17 }
+  const stopped = []
+  const transport = {
+    playing: true, pending: 0, renderingEdit: false, playingVersion: 16, stopVoice: { change: .8 },
+    buffering: { scheduledUntil: 1.01 }, stop() { stopped.push(context.currentTime) },
+  }
+  const window = { waterfallMusic: { sequence, project: { audio }, transport }, __stressErrors: [] }
+  const events = [
+    () => Object.assign(transport, { pending: undefined, renderingEdit: true }),
+    () => Object.assign(transport, { renderingEdit: false, playingVersion: 17, stopVoice: { change: 1.02 } }),
+    () => { context.currentTime = 1.024 },
+    () => { context.currentTime = 1.03 },
+    () => { transport.buffering.scheduledUntil = 1.11 },
+  ]
+  let now = 0
+  const finish = runInNewContext('(' + finishEdit + ')', {
+    window, performance: { now: () => now },
+    setTimeout(resolve, ms) {
+      now += ms
+      if (ms) events.shift()()
+      resolve()
+    },
+  })
+  const { commit } = await finish(true, { target: 17 })
+  assert.equal(commit.error, undefined)
+  assert.equal(commit.waitMs, 80)
+  assert.equal(commit.playing, 17)
+  assert.deepEqual(stopped, [1.03])
+  transport.error = 'late worker failure'
+  assert.match((await finish(true, { target: 17 })).commit.error, /late worker failure/)
+})
+
+test('a missing, older, still fading or uncovered final revision fails an edit run', () => {
+  const { config } = plan(['--live-rack']).cases[0]
+  const result = { ...measured(), config, rack: { inventory: {
+    'constellation:trailglass': 1, 'constellation:facets': 1,
+  } } }
+  result.metrics.buffering = { backend: 'wasm', workspaceBytes: 65536, rackSeconds: .08,
+    reversibleSeconds: .08, scheduledUntil: 1 }
+  for (const change of [{ playing: 16 }, { target: 16, playing: 16 }, { now: .504 }, { scheduledUntil: .5 }])
+    assert.throws(() => validate({ ...result, commit: { ...result.commit, ...change } }), /Final edit/)
+  assert.throws(() => validate({ ...result, commit: undefined }), /Final edit/)
+  validate({ ...result, commit: undefined, config: { ...config, mode: 'windows' } })
+})
+
+test('a failed commit retains the original measurements and Chromium profile', async () => {
+  const [item] = plan(['--profile']).cases
+  const timed = measured()
+  delete timed.commit
+  const answers = [{ channels: [1] }, { peak: 1 }, timed]
+  const launch = async () => ({
+    version: 'test', goto() {}, startProfile() {}, stopProfile() { return { file: 'test' } },
+    evaluate() {
+      if (answers.length) return answers.shift()
+      throw Error('lost page')
+    },
+    async close() {},
+  })
+  const result = await runCase(item, '', '', launch, new AbortController().signal)
+  assert.equal(result.ok, false)
+  assert.match(result.error, /commit.*lost page/)
+  assert.equal(result.metrics.frames.count, 5)
+  assert.equal(result.editAtEnd.pending, true)
+  assert.equal(result.profile.file, 'test')
 })
 
 test('a failed edit still saves the profile and cleans up the browser', async () => {
