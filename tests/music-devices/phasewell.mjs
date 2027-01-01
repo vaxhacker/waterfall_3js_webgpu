@@ -182,6 +182,7 @@ function gesture(ui, x, y) {
   const listeners = new Map()
   let captured
   const pad = {
+    ownerDocument: new EventTarget(),
     children: [],
     getBoundingClientRect: () => ({ left: 10, width: 160, bottom: 114, height: 100 }),
     setPointerCapture: id => { captured = id },
