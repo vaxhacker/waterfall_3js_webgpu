@@ -566,7 +566,11 @@ export class StepSequence extends EventTarget {
     return (
       !!this.routes[track - 1]!.feed ||
       channelNumbers.some(
-        n => n !== track && (this.playsInto(n, channel) || this.routes[n - 1]!.to === channel),
+        // An instrument turns its strip into audio and only parks the MIDI destination.
+        n =>
+          n !== track &&
+          (this.playsInto(n, channel) ||
+            (this.routes[n - 1]!.to === channel && !this.instrumentChannels.has(n))),
       )
     )
   }
@@ -1307,7 +1311,10 @@ export class StepSequence extends EventTarget {
    * another source contributes no extra notes, unless it supplies its own pulse. */
   phraseSources(track: number) {
     const source = this.playingSource(address(track))
-    return (source.stages ?? [])
+    // A generator without a stored order counts as printed by itself. Only the pulse
+    // that Note Water Motel plays on an empty track has to be written down.
+    const stages = source.stages ?? this.sourceStages(track).filter(s => this.emptyPulse(track, s.id))
+    return stages
       .filter(
         s =>
           !s.bypass && s.id !== 'px' && (!source.patches[s.id]?.stepSource || this.emptyPulse(track, s.id)),
@@ -1325,22 +1332,22 @@ export class StepSequence extends EventTarget {
     const captured = take?.active ? take.captured : this.phraseSources(track)
     // A note drawn among those that enter at the front of the chain joins them.
     const front = take?.active && !!take.notes.length && take.notes.every(hit => hit.source === rollInput)
-    this.connect(
-      this.routes.with(
-        i,
-        written
-          ? {
-              ...route,
-              take: {
-                length: written.length,
-                notes: written.notes.map(hit => ({ ...(front && { source: rollInput }), ...hit })),
-                active: true,
-                ...(captured?.length && { captured }),
-              },
-            }
-          : route,
-      ),
+    const routes = this.routes.with(
+      i,
+      written
+        ? {
+            ...route,
+            take: {
+              length: written.length,
+              notes: written.notes.map(hit => ({ ...(front && { source: rollInput }), ...hit })),
+              active: true,
+              ...(captured?.length && { captured }),
+            },
+          }
+        : route,
     )
+    if (!written) this.parkSteps(track, routes)
+    this.connect(routes)
     if (written && !take?.active && this.followsPattern(track)) {
       const source = this.playingSource(i)
       this.sources[i] = {
@@ -2047,6 +2054,18 @@ export class StepSequence extends EventTarget {
     const { feed, take } = this.routes[address(track)]!
     return !!feed && !take?.active
   }
+  /** While a roll covers the steps of a track, other tracks can take Bar values that no
+   * longer fit with them. The steps come back switched off then, so the roll can always go. */
+  private parkSteps(track: number, routes: readonly TrackRouting[]) {
+    if (!this.pxEnabled(track)) return
+    try {
+      this.stepCycle(this.span, { routes })
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error
+      const stages = this.sourceStages(track).map(s => (s.id === 'px' ? { ...s, bypass: true } : s))
+      this.sources[track - 1] = { active: null, patches: this.sources[track - 1]!.patches, stages }
+    }
+  }
   /** Adding parked steps must obey the same cycle limit as their first edit. */
   canEnablePx(track: number) {
     if (this.pxEnabled(track)) return true
@@ -2595,11 +2614,10 @@ export class StepSequence extends EventTarget {
   private emptyPulse(lane: number, id: string) {
     if (id !== 'notemotel') return false
     const { take } = this.routes[lane - 1]!
-    const { stages } = this.playingSource(lane - 1)
+    const stages = this.playingSource(lane - 1).stages ?? this.sourceStages(lane)
     return (
       !take?.active &&
       !this.reached(lane) &&
-      !!stages &&
       stages.every(s => s.id === 'px' || (s.id === id && !s.after)) &&
       !(
         stages.some(s => s.id === 'px') &&
