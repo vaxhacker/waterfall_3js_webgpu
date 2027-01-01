@@ -895,6 +895,7 @@
     "./scene/places": "./sim/places.ts",
     "./scene/plain-text": "./sim/plain-text.ts",
     "./scene/planetarium": "./sim/planetarium.ts",
+    "./scene/playback-batch": "./sim/playback-batch.ts",
     "./scene/png": "./sim/png.ts",
     "./scene/pond": "./sim/pond.ts",
     "./scene/pool-flow": "./sim/pool-flow.ts",

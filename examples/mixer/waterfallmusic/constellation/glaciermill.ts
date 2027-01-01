@@ -1,5 +1,5 @@
 import { recordingChanged } from '@waterfallsim/studio/scene/held-sound'
-import { playbackBatch } from '@waterfallsim/studio/scene/audio-playback'
+import { playbackBatch } from '@waterfallsim/studio/scene/playback-batch'
 import { gestureAt } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Frame, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
 import {

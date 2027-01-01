@@ -1,6 +1,8 @@
 import { chooseSpeaker, noticeFailure } from '@waterfallsim/studio/scene/audio-output'
 import { type AudioChoice, sampleRates } from '@waterfallsim/studio/scene/audio-preferences'
 import { logger } from '@waterfallsim/studio/scene/event-log'
+import { picked } from '@waterfallsim/studio/scene/playback-batch'
+export { playbackBatch } from '@waterfallsim/studio/scene/playback-batch'
 
 const log = logger('Sound')
 
@@ -18,21 +20,6 @@ export function playbackLatency(processors?: number, dropouts = false): number {
 
 /** Highest automatic mixer rate, in Hz. */
 const topRate = 48000
-// Manual buffers and high-rate overrides don't train Auto. Keep the requested
-// frame count in case the browser exposes no usable base latency.
-const picked = new WeakMap<BaseAudioContext, number>()
-
-/** Reserve for one advance of a live output clock, in seconds. The browser
- * can round a buffer up. Speaker travel time does not affect scheduling. */
-export function playbackBatch(ctx: BaseAudioContext) {
-  if ('startRendering' in ctx) return 0
-  const latency = 'baseLatency' in ctx ? ctx.baseLatency : undefined
-  const batch = typeof latency === 'number' && Number.isFinite(latency) && latency > 0
-    ? latency
-    : (picked.get(ctx) ?? 0) / ctx.sampleRate
-  return Number.isFinite(batch) && batch > 0 ? Math.min(0.2, batch) : 0
-}
-
 /** Open the output of a mixer. A host with audio settings passes what the
  * listener chose. Anything they left on Auto is decided here. */
 export function playbackContext(choice: AudioChoice = {}) {
