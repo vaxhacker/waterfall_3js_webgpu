@@ -538,6 +538,36 @@ test('sixteen full tracks still fit in a song file', async t => {
   assert.ok(file.length > 8e6 && file.length < 13e6, file.length + ' bytes, and 16 MB is the limit')
 })
 
+test('a late step plays as late through a generator as without one, whatever the swing', async t => {
+  const { desk } = (await import('./midi/desk-page.mjs')).musicDesk(t)
+  const { project } = desk
+  const s = project.sequence
+  project.addMidiTrack()
+  s.clock(120, 16)
+  const played = () => s.laps(() => s.tap(1, 'pre').map(hit => [hit.start, hit.end]))
+  // Step 3 is late by 100 ms. Step 16 lands on the next bar line with swing 20, and past it with 50.
+  for (const swing of [0, 20, 50]) for (const step of [3, 16]) {
+    project.tune({ audioSwing: swing })
+    for (const i of [3, 16]) s.setStep(1, i, { note: 60, velocity: i === step ? 100 : 0, gate: 50, delayMs: 100 })
+    s.setNotes(1, undefined)
+    s.setGenerator(1, { active: null, patches: {} })
+    const alone = played()
+    for (const id of ['mistcell', 'acidrain', 'notemotel']) {
+      s.setNotes(1, undefined)
+      s.setGenerator(1, { active: id, patches: { [id]: { ...sdk.generatorDefaults(sdk.generators[id]), stepSource: 1 } } })
+      const name = `${id}, step ${step}, swing ${swing}`
+      const through = played()
+      assert.equal(through.length, alone.length, name)
+      alone.forEach((lap, i) => {
+        assert.equal(!!through[i].length, !!lap.length, name)
+        if (lap.length) assert.ok(Math.abs(through[i][0][0] - lap[0][0]) < 1e-6, `${name}: ${through[i][0][0]} s, alone ${lap[0][0]} s`)
+      })
+      s.setNotes(1, s.written(1))
+      for (const [i, [start]] of played().at(-1).entries()) assert.ok(Math.abs(start - through.at(-1)[i][0]) < 1e-6, name + ', after an edit')
+    }
+  }
+})
+
 test('swing stays out of the roll, and the first edit keeps it to the millisecond', async t => {
   const { desk } = (await import('./midi/desk-page.mjs')).musicDesk(t)
   const { project } = desk
