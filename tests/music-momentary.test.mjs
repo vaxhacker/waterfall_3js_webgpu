@@ -1,7 +1,9 @@
 // The held button that Crossferry, Inkreef and Soundings share, with a stand-in for the button and its window.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { pressMomentary, releaseMomentary } from '../examples/mixer/waterfallmusic/devices/momentary.ts'
+import './music-devices/core-sdk.mjs'
+const { pressMomentary, releaseMomentary } = await import('../examples/mixer/waterfallmusic/devices/momentary.ts')
+const { memoryActions } = await import('../examples/mixer/waterfallmusic/devices/memory-keys.ts')
 
 const pointer = (type, pointerId, button = 0) => Object.assign(new Event(type, { cancelable: true }), { pointerId, button })
 const key = (type, key, repeat = false) => Object.assign(new Event(type, { cancelable: true }), { key, repeat })
@@ -82,4 +84,26 @@ test('an action that lets go of the button, or fails, still ends the press', () 
   assert.equal(button['aria-pressed'], 'false')
   press(() => () => log.push('again'))
   assert.equal(button['aria-pressed'], 'true', 'the next press works')
+})
+
+test('a memory stores a page, recalls all but its locked rows, and gives back what a preview replaced', () => {
+  const edits = [], keys = ['one', 'two', 'three']
+  const patch = { memory: 1, one: 1, two: 2, three: 3, play: 1, memoryA0: 9, memoryA1: 9, memoryA2: 9, memoryB0: 4, memoryB1: 5, memoryB2: 6 }
+  const open = (values = {}, locked = 0) => memoryActions({ ...patch, ...values }, (...edit) => edits.push(edit), keys, { play: 0 }, locked)
+  const last = act => { act(); return edits.pop() }
+  const b = open()
+  assert.deepEqual([b.slot, b.matches, open({ memory: 0 }).slot], ['B', false, 'A'])
+  assert.deepEqual(last(b.store), [{ memoryB0: 1, memoryB1: 2, memoryB2: 3 }])
+  assert.deepEqual(last(b.recall), [{ one: 4, two: 5, three: 6 }])
+  assert.deepEqual(last(() => b.select(0)), [{ memory: 0 }])
+  // A locked row stays as it is, but the readout still says that it differs.
+  const locked = open({ one: 4, three: 6 }, 0b010)
+  assert.equal(locked.matches, false)
+  assert.deepEqual(last(locked.recall), [{ one: 4, three: 6 }])
+  assert.equal(open({ one: 4, two: 5, three: 6 }, 0b010).matches, true)
+  // The second argument is what the panel must still hold, so that an edit made meanwhile stays.
+  let stop
+  const during = { one: 4, three: 6, play: 0 }
+  assert.deepEqual(last(() => { stop = open({}, 0b010).preview() }), [during])
+  assert.deepEqual(last(stop), [{ one: 1, three: 3, play: 1 }, during])
 })
