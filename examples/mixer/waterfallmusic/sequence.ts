@@ -1732,7 +1732,8 @@ export class StepSequence extends EventTarget {
   private get patternBars() {
     // Fit the whole generator phrase when it can share the bounded PX cycle.
     let steps = 0
-    for (const [i, state] of this.sources.entries()) {
+    for (let i = 0; i < this.sources.length; i++) {
+      const state = this.sources[i]!
       const take = this.routes[i]!.take
       if (replaces(take) && !state.stages) continue
       steps = phraseLength(state, take?.active ? take.captured : undefined)
@@ -1762,13 +1763,20 @@ export class StepSequence extends EventTarget {
   }
   private get automaticBars() {
     const pattern = this.patternBars
-    const rolls = this.routes.flatMap(({ take }) => (take && sounding(take) ? [take.length] : []))
-    // A track's own notes repeat at their own length. Go on until all of them meet.
-    const met = rolls.reduce((bars, length) => (bars * length) / gcd(bars * this.span, length), pattern)
+    // The toolbar and meters ask for this on each tick. Accumulate the
+    // common repeat and the longest active roll without building arrays.
+    let met = pattern
+    let longest = pattern
+    for (const { take } of this.routes) {
+      if (!take || !sounding(take)) continue
+      longest = Math.max(longest, Math.ceil(take.length / this.span))
+      // Each new common repeat is a multiple of the previous one. Once
+      // over 16, only the longest roll can affect the bounded result.
+      if (met <= 16) met = (met * take.length) / gcd(met * this.span, take.length)
+    }
     if (met <= 16) return met
-    // They meet too late. The longest still plays to its end, and the patterns stay
-    // whole where 16 bars have room for that.
-    const longest = Math.min(16, Math.max(pattern, ...rolls.map(length => Math.ceil(length / this.span))))
+    // They meet too late. Keep the patterns whole where 16 bars have room.
+    longest = Math.min(16, longest)
     const whole = Math.ceil(longest / pattern) * pattern
     return whole <= 16 ? whole : longest
   }
