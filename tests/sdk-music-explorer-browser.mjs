@@ -18,12 +18,13 @@ const { outputFiles } = await build({
   outdir: 'out', loader: { '.wgsl':'text', '.webp':'dataurl', '.bin':'dataurl', '.svg':'text' },
 })
 const script = outputFiles.find(file => file.path.endsWith('.js')).contents
-const picture = 'wallpapers/hidden-sanctuary-small.webp'
+const picture = 'wallpapers/hidden-sanctuary.webp'
 const page = (await mixerPage('waterfallmusic', picture)).replace('<script type="module"', '<script defer')
 const server = createServer((request, response) => {
   const [type, body] = request.url === '/' ? ['text/html', page]
     : request.url === '/main.js' ? ['text/javascript', script]
-      : request.url.endsWith('.webp') ? ['image/webp', readFileSync('public/' + picture)] : ['text/plain', '']
+      : request.url === '/' + picture || request.url === '/wallpapers/hidden-sanctuary-small.webp'
+      ? ['image/webp', readFileSync('public' + request.url)] : ['text/plain', '']
   response.writeHead(200, { 'content-type': type })
   response.end(body)
 })
