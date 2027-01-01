@@ -197,7 +197,9 @@ test('the rest of the catalog follows what the track and its strip carry', t => 
   assert.equal(now('strip:Reverb'), undefined, 'the strip carries the bells')
   assert.equal(now('chain:pedal').state, 'idle', 'which skip the effects of the chain')
   api.addDevice(project, 1, 'strip:EQ+:tilt')
-  for (const key of ['strip:EQ+', 'strip:EQ+:classic']) assert.equal(now(key).reason, 'On this track', key)
+  for (const key of ['strip:EQ+', 'strip:EQ+:classic']) assert.equal(now(key), undefined, key + ' can be added again')
+  api.addDevice(project, 1, 'strip:EQ+:classic')
+  assert.equal(api.trackDevices(project, 1).filter(d => d.entry.key === 'strip:EQ+').length, 2)
 })
 
 test('the answers follow the song and stay the same function in between', t => {
