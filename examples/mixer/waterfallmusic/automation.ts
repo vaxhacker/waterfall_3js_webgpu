@@ -592,15 +592,7 @@ export function musicSongCommands(
       'Put a catalog device on a MIDI track. Song-wide devices move from their previous track.',
       { channel, key: text },
       ['channel', 'key'],
-      ({ channel, key }) => {
-        try {
-          return { uid: addDevice(project, Number(channel), String(key)) }
-        } catch (error) {
-          // WaterfallScript reserves RangeError for excessive nesting.
-          if (error instanceof RangeError) throw Error(error.message, { cause: error })
-          throw error
-        }
-      },
+      ({ channel, key }) => ({ uid: addDevice(project, Number(channel), String(key)) }),
     ),
     command(
       'bypass_device',

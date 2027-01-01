@@ -109,6 +109,8 @@ for (const [code, why] of [
   ['let a = [1]; while(true) a = a.concat(a)', /too large/],
   ['let x = []; for (let i=0; i<30; i++) x = [x,x]; x', /too large/],
   ['['.repeat(80) + '0' + ']'.repeat(80), /deeply/],
+  // So deep that the parser itself runs out of stack.
+  ['('.repeat(4000) + '0' + ')'.repeat(4000), /deeply/],
   ['1'.repeat(8193), /8192/],
   [Array.from({ length: 257 }, (_, i) => `let n${i} = 1`).join(';'), /bindings/],
 ]) test(`Resource limit for ${code.slice(0, 50)}`, () => {
@@ -127,6 +129,18 @@ test('Babel and runtime diagnostics both identify the editable source position',
       return true
     })
   }
+})
+
+test('a value out of range is refused with the reason of the host', () => {
+  const host = {
+    knows: name => name === 'clock',
+    call: () => { throw RangeError('Expected an integer from 30 to 300') },
+  }
+  assert.throws(() => new WaterfallScript().run('1;\nclock(400)', host), error => {
+    assert.ok(error instanceof Diagnostic)
+    assert.equal(error.message, 'Line 2, column 1 · Expected an integer from 30 to 300')
+    return true
+  })
 })
 
 test('a mounted callback still observes session limits after another result replaces it', () => {

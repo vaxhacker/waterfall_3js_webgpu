@@ -36,6 +36,21 @@ test('WaterfallMusic CLI exchanges real song files, preserves per-tab names and 
   assert.equal(JSON.parse(await readFile(song, 'utf8')).tempo, 146)
 })
 
+test('WaterfallMusic says what is wrong with a value out of range', () => {
+  const track = 'add_track({kind: "midi"})'
+  for (const [reason, ...lines] of [
+    ['Expected an integer from 30 to 300', 'clock(400)'],
+    ['Expected an integer from 0 to 127', 'channel(1, {pan: 200})'],
+    ['Expected an integer from 1 to 16', 'track(17)'],
+    ['Unknown device', track, 'add_device({channel: 1, key: "chain:nothing"})'],
+    ['All MIDI channels are in use', ...Array(17).fill(track)],
+  ]) {
+    const { status, stderr } = cli(lines.flatMap(line => ['-e', line]))
+    assert.equal(status, 1, reason)
+    assert.ok(stderr.includes('· ' + reason), reason + ' expected, but it says: ' + stderr)
+  }
+})
+
 test('WaterfallMusic refuses an unusable output before reading the first prompt line', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'music-script-out-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
