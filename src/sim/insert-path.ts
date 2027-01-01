@@ -290,7 +290,7 @@ export function insertPath(
         bypass.connect(next)
       } else connect(end, next)
     } else if (name === 'BLKH0LE') {
-      hole = cloud?.attach(next) ?? blkholeInsert(next)
+      hole = cloud?.attach(next) ?? blkholeInsert(next, id)
       connect(end, hole.input)
     } else if (name === 'Reverb') {
       reverb = room?.attach(next) ?? reverbInsert(next, library)

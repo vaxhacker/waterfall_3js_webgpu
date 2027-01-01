@@ -1259,6 +1259,7 @@ export class MusicProject extends EventTarget {
     {
       haptics: false,
       output: () => musicOutput.value,
+      song: () => this.scene,
     },
   )
   readonly chain: Sidechain = new Sidechain(

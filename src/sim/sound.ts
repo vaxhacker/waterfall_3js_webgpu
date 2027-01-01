@@ -15,6 +15,7 @@ import { checkedMixRouting, legacySends, noReturns, type StripFeeds, type Submix
 import type { SoundScene } from '@waterfallsim/studio/scene/soundscape'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
 import { SoundMixer, type Listen } from '@waterfallsim/studio/scene/sound-morph'
+import { ownSounds } from '@waterfallsim/studio/scene/held-sound'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import type { SlideFrame } from '@waterfallsim/studio/scene/slides'
 import type { Crossfader, SceneSlot, Side } from '@waterfallsim/studio/scene/crossfader'
@@ -44,7 +45,12 @@ export class FallsAudio {
     private readonly edge?: EdgeReader,
     private readonly editing?: () => SceneSlot | undefined,
     /** Read on resume, including when a host already has an output. Default is Auto. */
-    private readonly options?: { haptics?: boolean, output?: () => AudioChoice },
+    private readonly options?: {
+      haptics?: boolean
+      output?: () => AudioChoice
+      /** The song that plays. Sounds that its devices hold are kept under it. */
+      song?: () => object
+    },
   ) {
     // Only a host with a haptic output may read the listener's stored sends.
     if (options?.haptics !== false) this.haptics = new HapticMix()
@@ -302,6 +308,7 @@ export class FallsAudio {
     }
     const ctx = playbackContext(choice)
     this.openedWith = { rate: choice?.rate, buffer: choice?.buffer }
+    if (this.options?.song) ownSounds(ctx, this.options.song)
     let opening: Promise<void> | undefined
     try {
       prepareRooms(ctx)

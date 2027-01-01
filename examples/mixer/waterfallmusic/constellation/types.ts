@@ -134,8 +134,9 @@ export interface Module {
   playsAlone?: boolean
   /** Additional callback buffer in contexts without AudioWorklet. */
   bufferFrames?: number
-  /** Connect the processor's final signal to output. Effects supply wet signal only. */
-  create?: (context: BaseAudioContext, output: AudioNode) => Processor
+  /** Connect the processor's final signal to output. Effects supply wet signal only.
+   * `strip` names the strip that an effect is on. */
+  create?: (context: BaseAudioContext, output: AudioNode, strip?: string) => Processor
   /** Normalized 0..1 values indexed by the destination dial, clock in sixteenths. */
   /** Read a rolling mono window from the selected strip. */
   sense?: boolean

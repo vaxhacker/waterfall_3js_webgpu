@@ -3,12 +3,17 @@ import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
 import { holeFields, type HoleFrame } from '@waterfallsim/studio/scene/blkhole-design'
 import { holeProcessor, holeSource } from '@waterfallsim/studio/scene/blkhole-processor'
+import { atRate, hasSong, soundShelf } from '@waterfallsim/studio/scene/held-sound'
 
 const install = audioModule(holeSource)
 
+/** The name of a strip's tank among the held sounds of a song. */
+export const holeName = (strip: string) => 'BLKH0LE ' + strip
+
 /** Load only when inserted and wet. The dry route remains available on
- * failure. A moving rack crossfades sends into one shared, persistent tank. */
-export function blkholeInsert(destination: AudioNode) {
+ * failure. A moving rack crossfades sends into one shared, persistent tank.
+ * With a strip, a frozen tail is kept in the song and outlives this output. */
+export function blkholeInsert(destination: AudioNode, strip?: string) {
   const ctx = destination.context
   const nodes = audioNodes(ctx)
   const inlet = nodes.gain(1), outlet = nodes.gain(0)
@@ -22,7 +27,15 @@ export function blkholeInsert(destination: AudioNode) {
   let retire: (() => void) | undefined
   // The live pedal never changes the stored Freeze bit or the undo history.
   let pedal = false
+  // The tank closes with its output, and when Mix or Bypass rests it.
+  let shelf: ReturnType<typeof soundShelf> | undefined
+  // What the tank held when its input closed. The pedal closes it too.
+  let tail: Float32Array[] | undefined
+  function store() {
+    if (tail && current.audioHoleHold >= .5) shelf?.keep({ parts: tail })
+  }
   function publish() {
+    if (!pedal && current.audioHoleHold < .5) tail = undefined
     node?.port.postMessage(pedal ? { ...current, audioHoleHold: 1 } : current)
   }
   function hold(down: boolean) {
@@ -53,6 +66,7 @@ export function blkholeInsert(destination: AudioNode) {
       node.port.close()
       node = undefined
     }
+    tail = undefined
     pending = false
     ready = undefined
     meters.values.fill(0)
@@ -69,12 +83,23 @@ export function blkholeInsert(destination: AudioNode) {
     try {
       await install(ctx)
       if (token !== generation || ctx.state === 'closed') return
+      if (strip && hasSong(ctx)) shelf ??= soundShelf(ctx, holeName(strip), strip)
+      const held = current.audioHoleHold >= .5
+      // Freeze can have been released while nothing played.
+      if (!held) shelf?.drop()
+      const sound = held ? shelf?.read() : undefined
       node = new AudioWorkletNode(ctx, holeProcessor, {
-        channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2], processorOptions: current,
+        channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2],
+        processorOptions: { settings: current, held: sound && atRate(sound, ctx.sampleRate) },
       })
       node.onprocessorerror = failed
-      node.port.onmessage = (event: MessageEvent<Float32Array>) => {
-        meters.values.set(event.data)
+      node.port.onmessage = ({ data }: MessageEvent<Float32Array | Float32Array[]>) => {
+        if (Array.isArray(data)) {
+          tail = data
+          store()
+          return
+        }
+        meters.values.set(data)
         pending = false
       }
       inlet.connect(node).connect(outlet)
@@ -95,6 +120,7 @@ export function blkholeInsert(destination: AudioNode) {
     else retire = afterFade(ctx, 0.22, release)
   }
   function update(frame: HoleFrame, enabled: boolean) {
+    if (frame.audioHoleHold < .5) shelf?.drop()
     if (!enabled || frame.audioHoleBypass >= .5 || !frame.audioHoleMix) return silence()
     retire?.()
     retire = undefined
@@ -106,7 +132,10 @@ export function blkholeInsert(destination: AudioNode) {
     }
     mix = frame.audioHoleMix / 100
     if (meters.state === 'idle' || (meters.state === 'unavailable' && !failure.lasts)) ready = load(++generation)
-    else if (node && changed) publish()
+    else if (node && changed) {
+      publish()
+      store()
+    }
     sync()
   }
   function read() {

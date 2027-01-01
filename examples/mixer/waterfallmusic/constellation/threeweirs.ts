@@ -1,4 +1,5 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { atRate } from '@waterfallsim/studio/scene/held-sound'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Frame, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
 import type { StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
@@ -428,16 +429,9 @@ export function threeWeirs(rate: number, makeQueue: typeof pulseQueue = pulseQue
 
 /** Convert a take to another sample rate, in Hz. */
 function convertTake(take: Take, rate: number): Take {
-  const { left, right, rate: from } = take
-  if (rate === from) return take
-  const length = Math.max(1, Math.round((left.length * rate) / from))
-  const convert = (data: Float32Array) =>
-    Float32Array.from({ length }, (_, i) => {
-      const pos = (i * from) / rate
-      const k = Math.floor(pos)
-      return data[k]! + (data[Math.min(k + 1, data.length - 1)]! - data[k]!) * (pos - k)
-    })
-  return { rate, left: convert(left), right: convert(right) }
+  if (rate === take.rate) return take
+  const [left, right] = atRate({ rate: take.rate, parts: [take.left, take.right] }, rate)
+  return { rate, left: left!, right: right! }
 }
 
 /** As long as this take, so that a reel holds and turns as before, but without sound. */

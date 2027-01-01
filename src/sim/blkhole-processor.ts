@@ -2,11 +2,13 @@ import type { HoleFrame } from '@waterfallsim/studio/scene/blkhole-design'
 
 import { createAttack } from '@waterfallsim/studio/scene/blkhole-attack'
 import { createTail, holeNetworks } from '@waterfallsim/studio/scene/blkhole-tail'
+import { unroll } from '@waterfallsim/studio/scene/held-sound'
 
 /** Keep the worklet and direct DSP tests on the same implementation.
  * Factories are explicit parameters because the worklet loads from a blob. */
-function processor(attackStage: typeof createAttack, tailStage: typeof createTail, networks: typeof holeNetworks) {
-  return function kernel(rate: number, initial: HoleFrame) {
+function processor(attackStage: typeof createAttack, tailStage: typeof createTail, networks: typeof holeNetworks,
+  inOrder: typeof unroll) {
+  return function kernel(rate: number, initial: HoleFrame, held?: readonly Float32Array[]) {
     const size = Math.ceil(rate * 16) + 1
     const preL = new Float32Array(size), preR = new Float32Array(size)
     const tuneL = new Float32Array(Math.ceil(rate / 30)), tuneR = new Float32Array(tuneL.length)
@@ -29,12 +31,19 @@ function processor(attackStage: typeof createAttack, tailStage: typeof createTai
     }
     const bloom = attackStage(rate, initial)
     const tank = tailStage(rate, initial, limit, networks)
+    if (held) tank.load(held)
+    // Frames until the tank of a closed input is at rest. All its gains glide to their
+    // final value with a time constant of 22 ms, and a move between two sizes takes 90.
+    // Below zero the host has its copy.
+    const settling = Math.ceil(.25 * rate)
+    let rest = held ? -1 : settling
 
     function update(s: HoleFrame) {
       settings = s
       requested = samples(s)
       desired = rate / root(s.audioHoleRoot)
       closed = s.audioHoleHold >= .5
+      if (!closed) rest = settling
       cutoff = 1 - Math.exp(-2 * Math.PI * s.audioHoleCut / rate)
       bloom.update(s)
       tank.update(s)
@@ -134,20 +143,27 @@ function processor(attackStage: typeof createAttack, tailStage: typeof createTai
         sine = c * db + sine * da
       }
       angle = (angle + speed * outL.length) % (2 * Math.PI)
+      if (closed && rest >= 0) rest = Math.max(0, rest - outL.length)
       meter[0] = Math.max(peakL, meter[0]! * .98)
       meter[1] = Math.max(peakR, meter[1]! * .98)
       meter[2] = reduction
       meter[3] = angle
     }
-    return { process, update, meter }
+    /** What goes round in the tank of a closed input, once each time it closes. */
+    function frozen() {
+      if (rest) return
+      rest = -1
+      return tank.save(inOrder)
+    }
+    return { process, update, meter, frozen }
   }
 }
 
-export const holeKernel = processor(createAttack, createTail, holeNetworks)
+export const holeKernel = processor(createAttack, createTail, holeNetworks, unroll)
 
 declare const sampleRate: number
 declare class AudioWorkletProcessor { readonly port: MessagePort }
-type Options = { processorOptions: HoleFrame }
+type Options = { processorOptions: { settings: HoleFrame, held?: readonly Float32Array[] } }
 declare function registerProcessor(name: string, processor: new (options: Options) => AudioWorkletProcessor): void
 function register(kernel: typeof holeKernel, name: string) {
   class Horizon extends AudioWorkletProcessor {
@@ -155,7 +171,7 @@ function register(kernel: typeof holeKernel, name: string) {
     private active = true
     constructor({ processorOptions }: Options) {
       super()
-      this.dsp = kernel(sampleRate, processorOptions)
+      this.dsp = kernel(sampleRate, processorOptions.settings, processorOptions.held)
       this.port.onmessage = (e: MessageEvent<'close' | 'read' | HoleFrame>) => {
         if (e.data === 'close') this.active = false
         else if (e.data === 'read') this.port.postMessage(this.dsp.meter)
@@ -165,6 +181,8 @@ function register(kernel: typeof holeKernel, name: string) {
     process(input: Float32Array[][], output: [[Float32Array, Float32Array]]) {
       if (!this.active) return false
       this.dsp.process(input[0]?.[0], input[0]?.[1], output[0][0], output[0][1])
+      const held = this.dsp.frozen()
+      if (held) this.port.postMessage(held, held.map(line => line.buffer))
       return true
     }
   }
@@ -172,6 +190,6 @@ function register(kernel: typeof holeKernel, name: string) {
 }
 export const holeProcessor = 'cascade-blkh0le'
 export function holeSource() {
-  const kernel = `(${processor.toString()})(${createAttack.toString()}, ${createTail.toString()}, ${JSON.stringify(holeNetworks)})`
+  const kernel = `(${processor.toString()})(${createAttack.toString()}, ${createTail.toString()}, ${JSON.stringify(holeNetworks)}, ${unroll.toString()})`
   return `(${register.toString()})(${kernel}, '${holeProcessor}')`
 }

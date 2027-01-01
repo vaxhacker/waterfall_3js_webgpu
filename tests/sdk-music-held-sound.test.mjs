@@ -1,0 +1,228 @@
+// A held, frozen or locked sound belongs to its song. It has to outlive the output, as
+// every Play opens a new one and so does another sample rate or buffer size. The worklets
+// run here from their real source, in blocks of 128 frames and with copied messages.
+import assert from 'node:assert/strict'
+import { after, test } from 'node:test'
+import { db, defaults, modules, rms } from './music-dsp.mjs'
+
+const m = await modules({
+  shelf: '@waterfallsim/studio/scene/held-sound',
+  hole: '@waterfallsim/studio/scene/blkhole',
+  design: '@waterfallsim/studio/scene/blkhole-design',
+  sluice: 'constellation/sluice', rifflelive: 'constellation/rifflelive', prismist: 'constellation/prismist',
+  highmist: 'constellation/highmist', frosthold: 'constellation/frosthold',
+})
+const tempo = 120, sixteenth = 15 / tempo // seconds
+
+// Other test files can share this process, so leave its globals as they were.
+const names = ['origin', 'AudioWorkletNode', 'AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'currentTime', 'currentFrame']
+const before = names.map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)])
+after(() => {
+  for (const [name, was] of before) if (was) Object.defineProperty(globalThis, name, was); else delete globalThis[name]
+})
+globalThis.origin = 'null'
+globalThis.AudioWorkletNode = class {
+  constructor(ctx, name, options = {}) {
+    const inside = { postMessage: data => outside.onmessage?.({ data: structuredClone(data) }) }
+    const outside = { close() {}, postMessage: data => inside.onmessage?.({ data: structuredClone(data) }) }
+    ctx.nextPort = inside
+    ctx.enter()
+    ctx.unit = new (ctx.processors.get(name))(structuredClone(options))
+    Object.assign(this, ctx.createGain(), { port: outside })
+  }
+}
+
+/** An output at this sample rate that plays the song, or one file of its export. */
+function openOutput(song, rate, { offline = false, passing } = {}) {
+  const param = () => ({ value: 1, setTargetAtTime() {}, cancelScheduledValues() {}, setValueAtTime() {} })
+  const ctx = {
+    sampleRate: rate, currentTime: 0, state: 'running', processors: new Map(),
+    createGain: () => ({ gain: param(), connect: to => to, disconnect() {} }),
+    createConstantSource: () => ({ offset: param(), connect: to => to, disconnect() {}, start() {}, stop() {} }),
+    ...(offline && { startRendering() {} }),
+  }
+  // The globals of an audio thread. In a realm of their own the reverbs run ten times slower.
+  ctx.enter = () => Object.assign(globalThis, {
+    sampleRate: rate, currentTime: ctx.currentTime, currentFrame: frame,
+    AudioWorkletProcessor: class { port = ctx.nextPort },
+    registerProcessor: (name, processor) => ctx.processors.set(name, processor),
+  })
+  ctx.audioWorklet = {
+    async addModule(url) {
+      ctx.enter()
+      new Function(decodeURIComponent(url.slice(url.indexOf(',') + 1)))()
+    },
+  }
+  m.shelf.ownSounds(ctx, () => song, passing)
+  let frame = 0
+  /** Play a tone of `hz`, or silence, and return what the left side gives. */
+  ctx.play = (seconds, hz = 0, before) => {
+    const heard = new Float32Array(128 * Math.round(seconds * rate / 128))
+    ctx.enter()
+    for (let i = 0; i < heard.length; i += 128, frame += 128) {
+      globalThis.currentFrame = frame
+      globalThis.currentTime = ctx.currentTime = frame / rate
+      before?.(ctx.currentTime)
+      const input = Float32Array.from({ length: 128 }, (_, k) => .3 * Math.sin(2 * Math.PI * hz * (frame + k) / rate))
+      ctx.unit.process([[input, input]], [[heard.subarray(i, i + 128), new Float32Array(128)]], {})
+    }
+    return heard
+  }
+  return ctx
+}
+
+/** A device of the music desk, with the steps of a song that starts at once. */
+function device(id, patch) {
+  return async (ctx, held, strip) => {
+    const { device } = m[id], values = on => ({ ...defaults(device), ...patch[0], ...(on ? patch[1] : patch[2]) })
+    let now = values(held), step = 0
+    const unit = device.create(ctx, ctx.createGain(), strip)
+    unit.update(now, 110, tempo)
+    await unit.ready
+    return {
+      play: (seconds, hz) => ctx.play(seconds, hz, time => {
+        for (; step * sixteenth < time + .1; step++)
+          unit.pulse(now, { step, time: step * sixteenth, seconds: sixteenth, barSteps: 16, swing: 0, root: 110 })
+      }),
+      hold(on) { unit.update(now = values(on), 110, tempo) },
+      close: () => unit.close(),
+    }
+  }
+}
+async function hole(ctx, held, strip) {
+  const frame = on => ({ ...m.design.blkhole.defaults, audioHoleBypass: 0, audioHoleMix: 100, audioHolePre: 0, audioHoleHold: +on })
+  const unit = m.hole.blkholeInsert(Object.assign(ctx.createGain(), { context: ctx }), strip)
+  unit.update(frame(held), true)
+  await unit.ready
+  return { play: ctx.play, hold: on => unit.update(frame(on), true), close: () => unit.close() }
+}
+// Each with its settings, and what switches its hold on and off.
+const devices = {
+  sluice: device('sluice', [{ chance: 0 }, { lock: 1 }, { lock: 0 }]),
+  pin: device('sluice', [{ chance: 0 }, { pin: 3 }, { pin: 0 }]),
+  riffle: device('rifflelive', [{}, { lock: 1 }, { lock: 0 }]),
+  'riffle step': device('rifflelive', [{}, { freeze: 3 }, { freeze: 0 }]),
+  prismist: device('prismist', [{}, { freeze: 1 }, { freeze: 0 }]),
+  highmist: device('highmist', [{ limit: 0 }, { freeze: 1 }, { freeze: 0 }]),
+  frosthold: device('frosthold', [{}, { auto: 0 }, { auto: 1 }]),
+  BLKH0LE: hole,
+}
+const level = x => db(rms(x))
+
+/** The loudest whole frequency near 440 Hz. */
+function pitch(x, rate) {
+  let best = 0, found = 0
+  for (let hz = 395; hz <= 485; hz++) {
+    let a = 0, b = 0
+    for (let i = 0; i < rate; i++) {
+      const weight = x[i] * (1 - Math.cos(2 * Math.PI * i / rate))
+      a += weight * Math.cos(2 * Math.PI * hz * i / rate)
+      b += weight * Math.sin(2 * Math.PI * hz * i / rate)
+    }
+    if (a * a + b * b > best) [best, found] = [a * a + b * b, hz]
+  }
+  return found
+}
+
+/** Play a tone, hold it and let the song go on in silence. */
+async function holdTone(open, song, rate = 48000) {
+  const ctx = openOutput(song, rate), unit = await open(ctx, false, 'Wf33')
+  unit.play(4.5, 440)
+  unit.hold(true)
+  unit.play(1.5)
+  const heard = unit.play(2)
+  unit.close()
+  return { heard, before: level(heard) }
+}
+
+for (const [name, open] of Object.entries(devices)) {
+  test(name + ' goes on with the same held sound in the next output', async () => {
+    const song = {}, { heard, before } = await holdTone(open, song)
+    assert.ok(before > -45, 'held ' + before)
+    const own = pitch(heard, 48000)
+    // The same rate again, as for Pause or another buffer size, and then other rates.
+    for (const rate of [48000, 44100, 96000, 48000]) {
+      const unit = await open(openOutput(song, rate), true, 'Wf33')
+      const now = (unit.play(.5), unit.play(2)), later = unit.play(2)
+      unit.close()
+      assert.ok(Math.abs(level(now) - before) < 1.5, `${rate} Hz: ${level(now)} dB, was ${before}`)
+      assert.ok(Math.abs(level(later) - before) < 1.5, `${rate} Hz later: ${level(later)} dB, was ${before}`)
+      assert.ok(Math.abs(pitch(now, rate) - own) <= 3, `${rate} Hz: ${pitch(now, rate)}, was ${own}`)
+    }
+    // Two songs never share a sound.
+    const other = await open(openOutput({}, 48000), true, 'Wf33')
+    assert.ok(level(other.play(2)) < -90)
+  })
+
+  test(name + ' forgets its sound once the hold is off', async () => {
+    const song = {}
+    await holdTone(open, song)
+    const released = await open(openOutput(song, 48000), false, 'Wf33')
+    released.play(.5)
+    released.close()
+    const again = await open(openOutput(song, 48000), true, 'Wf33')
+    assert.ok(level(again.play(3)) < -90)
+  })
+
+  test(name + ' begins an export with what it holds, in one file only', async () => {
+    const song = {}, copy = {}, { before } = await holdTone(open, song)
+    m.shelf.copyHeldSounds(song, copy)
+    const file = async passing => {
+      const unit = await open(openOutput(copy, 48000, { offline: true, passing }), true, 'Wf33')
+      unit.play(.5, 440)
+      return level(unit.play(2, 440))
+    }
+    assert.ok(Math.abs(await file() - before) < 1.5)
+    // The file of another strip. What passes through has to stay out of a closed device.
+    assert.ok(await file(strip => strip === 'Wf33') < -90)
+    // No file changes what the next one begins with.
+    assert.ok(Math.abs(await file() - before) < 1.5)
+    // The hold can be released while nothing plays. An export then begins like a new song.
+    const plain = await open(openOutput(copy, 48000, { offline: true }), false, 'Wf33')
+    const fresh = await open(openOutput({}, 48000, { offline: true }), false, 'Wf33')
+    assert.deepEqual(plain.play(1), fresh.play(1))
+  })
+}
+
+test('a held sound keeps its high end at another sample rate', () => {
+  const sine = (hz, rate) => Float32Array.from({ length: rate }, (_, i) => Math.sin(2 * Math.PI * hz * i / rate))
+  for (const [from, to] of [[48000, 44100], [44100, 48000], [48000, 96000], [96000, 44100]])
+    for (const hz of [100, 5000, 15000, 18000]) {
+      const [part] = m.shelf.atRate({ rate: from, parts: [sine(hz, from)] }, to), exact = sine(hz, to)
+      assert.equal(part.length, to)
+      // Both ends lack neighbours, so leave out a millisecond there.
+      const edge = to / 1000, error = part.map((x, i) => x - exact[i]).subarray(edge, -edge)
+      assert.ok(level(error) < -55, `${hz} Hz from ${from} to ${to}: ${level(error)}`)
+    }
+  // What the lower rate has no room for must not fold back into the sound.
+  const [low] = m.shelf.atRate({ rate: 96000, parts: [sine(30000, 96000)] }, 44100)
+  assert.ok(level(low.subarray(44, -44)) < -50)
+  const own = [new Float32Array(8)]
+  assert.equal(m.shelf.atRate({ rate: 48000, parts: own }, 48000), own)
+})
+
+test('Riffle goes on at the same place in the bar', async () => {
+  // A burst on the first sixteenth of the page. It has to come back on that step, also
+  // if the song resumes in the middle of the bar.
+  const song = {}, open = devices.riffle, ctx = openOutput(song, 48000), unit = await open(ctx, false, 'Wf33')
+  for (let beat = 0; beat < 8; beat++) { unit.play(sixteenth, 440); unit.play(2 - sixteenth) }
+  unit.hold(true)
+  unit.play(2)
+  unit.close()
+  const { device: riffle } = m.rifflelive, places = []
+  for (const first of [0, 5]) {
+    const ctx = openOutput(song, 48000), patch = { ...defaults(riffle), lock: 1 }
+    const unit = riffle.create(ctx, ctx.createGain(), 'Wf33')
+    unit.update(patch, 110, tempo)
+    await unit.ready
+    let step = first
+    const heard = ctx.play(4, 0, time => {
+      for (; (step - first) * sixteenth < time + .1; step++)
+        unit.pulse(patch, { step, time: (step - first) * sixteenth, seconds: sixteenth, barSteps: 16, swing: 0, root: 110 })
+    })
+    const loud = Array.from({ length: 32 }, (_, i) => level(heard.subarray(6000 * i + 600, 6000 * i + 5400)))
+    places.push(loud.flatMap((x, i) => x > -30 ? (i + first) % 16 : []).sort((a, b) => a - b).join())
+  }
+  assert.equal(places[0].split(',')[0], '0')
+  assert.equal(places[1], places[0])
+})
