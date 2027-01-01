@@ -1306,15 +1306,13 @@ export class MusicProject extends EventTarget {
   /** A knock, a reel or a frozen sound can play even without an incoming route.
    * On a return, it belongs in one of the files of the tracks that feed it. */
   playsAlone(strip: ChannelId) {
+    const sounds = (id: string, slot: Rack[string]) =>
+      slot?.on && slot.strip === strip && (constellationDevices[id]?.playsAlone || holdsSound(this.scene, id))
     return (
       holdsSound(this.scene, holeName(strip)) ||
       holdsSound(this.scene, freezeName(strip)) ||
-      Object.entries(this.rack).some(
-        ([id, slot]) =>
-          slot?.on &&
-          slot.strip === strip &&
-          (constellationDevices[id]?.playsAlone || holdsSound(this.scene, id)),
-      )
+      Object.entries(this.rack).some(([id, slot]) => sounds(id, slot)) ||
+      Object.values(this.copies).some(copy => 'module' in copy && sounds(copy.module, copy))
     )
   }
   routedStrips(): Bus[] {

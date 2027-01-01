@@ -907,6 +907,17 @@ function recordReel(p, patch) {
   unit.close()
 }
 
+/** One effect on a strip, as the first of its kind or as a copy whose first one is gone. */
+function soleEffect(p, strip, id, patch, copied = false) {
+  addStripDevice(p, strip, 'constellation:' + id)
+  const slot = p.constellation[id]
+  const set = { ...slot, level: 100, patch: { ...slot.patch, ...patch } }
+  p.setConstellation(copied ? {} : { [id]: set })
+  const uid = copied && p.addCopy({ module: id, ...set })
+  if (id === 'threeweirs') recordReel(p, set.patch)
+  return () => copied ? p.editCopy(uid, copy => ({ ...copy, on: false })) : p.setConstellation({ [id]: { ...set, on: false } })
+}
+
 for (const [id, patch] of [
   ['cavern', { knocks: 1, strength: 100, feedback: 0 }],
   // Reel 1 holds the take. Reel 2 records what comes in and plays it from the next step on.
@@ -934,14 +945,11 @@ for (const [id, patch] of [
       return 'TapeA'
     }],
     ['on Main', 0, () => 'Master'],
-  ]) {
+  ]) for (const copied of title === 'on a return' ? [false, true] : [false]) {
     const p = new MusicProject()
     t.after(() => p.close())
     const strips = [0, 1, 2].map(() => p.addAudioTrack())
-    addStripDevice(p, build(p, ...strips), 'constellation:' + id)
-    const slot = p.constellation[id]
-    p.setConstellation({ [id]: { ...slot, level: 100, patch: { ...slot.patch, ...patch } } })
-    if (id === 'threeweirs') recordReel(p, p.constellation[id].patch)
+    soleEffect(p, build(p, ...strips), id, patch, copied)
     const alone = await effectInFiles(p, strips, 0)
     assert.deepEqual(alone.map(peak => peak > .01), strips.map((_, i) => i === home), title + ' ' + alone)
     assert.deepEqual(alone.filter(peak => peak > 0).length, 1, title + ' ' + alone)
@@ -1869,23 +1877,20 @@ test('an effect can supply a track file without an incoming route', async t => {
     ['cavern', { knocks: 1, strength: 100, feedback: 0 }],
     ['threeweirs', { clock: 0, record1: 0, level1: 127, output: 1 }],
     ['fourotters', { tone: 1 }],
-  ]) {
+  ]) for (const copied of [false, true]) {
     const { p, strips: [a, b, c] } = desk(t)
     p.receive('Wf33', 1)
     p.routeAudio(1, a)
     p.routeStrip(a, b)
-    addStripDevice(p, c, 'constellation:' + id)
-    const slot = p.constellation[id]
-    p.setConstellation({ [id]: { ...slot, level: 100, patch: { ...slot.patch, ...patch } } })
-    if (id === 'threeweirs') recordReel(p, p.constellation[id].patch)
+    const bypass = soleEffect(p, c, id, patch, copied)
     const files = p.routedStrips()
-    assert.deepEqual(files.slice().sort(), [a, b, c].sort(), id)
+    assert.deepEqual(files.slice().sort(), [a, b, c].sort(), id + (copied ? ' copy' : ''))
     const peaks = await effectInFiles(p, files, 0)
     assert.deepEqual(peaks.map(v => v > .01), files.map(bus => bus === c), id + ' ' + peaks)
     p.routeStrip(c, b)
     assert.equal(p.routedStrips().filter(bus => bus === c).length, 1)
     p.routeStrip(c, 'main')
-    p.setConstellation({ [id]: { ...slot, on: false } })
+    bypass()
     assert.deepEqual(p.routedStrips().sort(), [a, b].sort(), 'bypass')
   }
 })
@@ -1913,6 +1918,11 @@ test('a held effect on an ordinary strip can be its only source for an export', 
   high.keep({ parts: [Float32Array.of(.125)] })
   assert.deepEqual(p.routedStrips(), [strip])
   p.setConstellation({ highmist: { ...p.constellation.highmist, on: false } })
+  assert.deepEqual(p.routedStrips(), [])
+  // A copy goes on with the same sound.
+  const uid = p.addCopy({ module: 'highmist', ...slot, strip: second })
+  assert.deepEqual(p.routedStrips(), [second])
+  p.editCopy(uid, copy => ({ ...copy, on: false }))
   assert.deepEqual(p.routedStrips(), [])
   for (const name of [holeName, freezeName]) {
     const held = soundShelf(output, name(second), second)
