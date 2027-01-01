@@ -397,6 +397,10 @@ export class MusicProject extends EventTarget {
       this.opened = ++this.nextOwner
       this.wf33Program = undefined
       this.outputOwners.clear()
+      // A file has no ownership history. Keep its unclaimed audio strips
+      // separate even when their old MIDI channel number becomes available.
+      for (const bus of tracks.audio)
+        if (!tracks.midi.some(n => this.audioTo(n) === bus)) this.outputOwners.set(bus, null)
       // An instrumentless track can still connect its first instrument automatically.
       const playing = this.withInstrument()
       this.unrouted.clear()
