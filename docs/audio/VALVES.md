@@ -35,6 +35,78 @@ Try a short hot note over a quiet held tone. In the reference a 1 kHz pilot at 7
 
 The automated checks in `tests/tape.test.mjs` use reference values from ngspice 42 and run without a SPICE installation. To reproduce them, run `ngspice -n -b /path/to/tests/fixtures/valves.cir` in an empty scratch directory. Files ending in 0 measure 12AX7 and those ending in 1 measure 12AU7. Subtract the 1 kHz reading from the other `response-` values. In the `recovery-` data take the mean and twice the magnitude of the mean complex 1 kHz Fourier coefficient of the plate voltage in each test window. Include the first sample and exclude the endpoint.
 
+## Overload recovery in WaterfallMusic
+
+[Music Amp and Pedal](../../examples/mixer/waterfallmusic/PROCESSORS.md#recovering-from-overload)
+can change the input capacitor. Each Studio socket uses
+`Cin = 22 nF × (4.7 / 22)^(Recovery / 100)`. With the 10 kΩ source and
+1 MΩ return, the nominal input time constant ranges from 22.22 ms to
+4.75 ms. The low-frequency corner rises from about 7 to 34 Hz. At full
+Recovery a Studio pair lost about 6.6 dB at 30 Hz relative to its original
+small-signal response. The vintage preamp applies this change to the first
+grid alone. A second overloaded grid can dominate recovery in that circuit.
+
+**Separate the quiet tone from the burst tail.** Make two passes of the
+1 kHz burst above with the same initial state. Silence the pilot at 41 ms
+in the second pass. Measure the 1 kHz amplitude of the difference in plate
+voltage over 41–61 ms and compare it with the first pass over 1–5 ms.
+This measures the incremental response to the continuing tone. The earlier
+40–60 ms measurement includes the release ramp and the remaining burst.
+
+| Recovery | Input capacitor | 12AX7 loss | 12AU7 loss |
+| --- | ---: | ---: | ---: |
+| 0% | 22 nF | 16.359 dB | 0.297 dB |
+| 50% | 10.169 nF | 5.463 dB | 0.137 dB |
+| 100% | 4.7 nF | 1.558 dB | 0.005 dB |
+
+These losses are from ngspice 42 at 60% Sag and 100% Cathode. In a scratch
+copy of the fixture, set `Cin` to 22n, 10.16857905510893n or 4.7n.
+Use `tran 5.208333333333333u 95m 0 0.651041666666667u` for a 192 kHz
+output grid. Keep the first pass. In the second, replace the final
+`160m .075` on the Vburst line with `41m .075 41.00001m 0 160m 0`.
+Use separate output folders. The [recovery test](../../tests/guitar-recovery.test.mjs)
+checks the audio solver against these values and independently checks
+stored charge, channel separation and the reactive speaker load.
+Agreement checks the numerical implementation of this circuit. Hardware
+fidelity and listener preference need separate comparisons.
+
+The optional second argument of `triode(rate, recovery)` is a fraction
+from 0 to 1, with 0 as the original circuit. Call `inspect()` outside the
+sample loop for the most recent accepted state. Voltages are in volts,
+grid current is instantaneous in amperes, charge is in coulombs and
+capacitance is in farads. The iteration count includes the first evaluation.
+An inactive socket returns `undefined`. The existing display still uses
+a decaying grid peak and its original metering units.
+
+## Input coupling and the power stage
+
+The vintage Stock preamp can bypass its first series capacitor with **Direct**.
+It retains the 34 kΩ source and 1 MΩ grid return. The grid can still conduct
+and the second stage can still block. At the socket a DC offset now changes
+bias. The full Amp keeps its input high-pass filter. See the
+[12AX7 grid comparison](GRID-STUDY.md) for a separate experiment with
+three published current laws. Those fits run only in the lab.
+
+The vintage **Reactive** output uses an effective feedback coefficient
+derived from the Source Ω control and the idle plate slopes. At each
+internal sample it solves for the signed secondary voltage. The current
+through the winding plus the magnetizing current must equal the transformed
+difference of the two plate currents. The speaker can return energy.
+Supply sag follows electrode currents. A rail clamp takes the residual
+when flyback would put a plate below its cathode. The solver advances the
+electrical and mechanical histories only after accepting a solution.
+
+This is a model of a specific speaker port. Selecting a different Cabinet
+changes the subsequent acoustic response. It cannot change the electrical
+load upstream. The estimated transformer and feedback parameters affect
+bass response, clipping and transient recovery. The power ratings set
+normalization levels. The [tube fits and held-out checks](POWER-TUBES.md)
+show how much accuracy varies with the operating point.
+
+Use the [tube lab](TUBE-LAB.md) for repeatable measurements and listening
+trials. The [processor guide](../../examples/mixer/waterfallmusic/PROCESSORS.md#vintage-amp-circuits)
+covers the rack controls and converter latency.
+
 ## Reading a valve
 
 Stopped audio shows **Idle**, the calculated plate voltage and current. A live socket shows **B+**, the mean supply voltage of its left and right stages, and **Grid**, the higher of the two grid current peaks in milliamps with a 120 ms exponential release. Point at the socket to check the supply change relative to its DC level. Plate and supply are different voltages.

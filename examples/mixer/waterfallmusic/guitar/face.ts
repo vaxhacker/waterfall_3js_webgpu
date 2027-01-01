@@ -170,6 +170,18 @@ const styles = html`<style>
     outline: 2px solid #fff; outline-offset: 2px;
   }
   p { margin: 0; font-size: 12px; font-weight: 450; color: #f5e4ce; text-align: center; text-wrap: balance; }
+  @container (400px <= width < 780px) {
+    .models.paired { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  }
+  @container (400px <= width < 580px) {
+    .models.vintage { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .models.vintage > :last-child { grid-column: 1/-1; }
+  }
+  @container (width >= 580px) {
+    .models.vintage { grid-template-columns: repeat(6, minmax(0,1fr)); }
+    .models.vintage > * { grid-column: span 2; }
+    .models.vintage > :nth-last-child(-n+2) { grid-column: span 3; }
+  }
   @container (width < 760px) {
     .pair { grid-template-columns: 1fr; }
     .picker{grid-template-columns:1fr;gap:4px;}
@@ -188,6 +200,10 @@ const styles = html`<style>
     .value { font-size: 11px; }
     .four { grid-template-columns: repeat(2, minmax(0,1fr)); }
     .four .dial:nth-child(odd) { border: 0; }
+    .five { grid-template-columns: repeat(6, minmax(0,1fr)); }
+    .five .dial { grid-column: span 2; }
+    .five .dial:nth-child(n+4) { grid-column: span 3; }
+    .five .dial:nth-child(4) { border: 0; }
   }
   @container (width < 340px) {
     .plate, .row { grid-template-columns: 1fr; }
@@ -471,7 +487,10 @@ export function guitarFace(
   // Public template users can render the Cabinet without installing the full rack.
   if (field && typeof customElements !== 'undefined') registerPlacement(customElements)
   const pair = index('audioAmpPreamp') === 2
-  const stages = pair || (circuit && !index('audioAmpPreamp'))
+  const stock = !!circuit && !index('audioAmpPreamp')
+  const direct = stock && index('audioAmpInput') === 1
+  const stages = pair || stock
+  const models = circuit && stages ? 'models vintage' : pair || circuit ? 'models paired' : 'models'
   const primary = captures[index('audioCabCapture') - 1]
   const programs: Record<string, Patch> = rigPrograms[effect]
   const names = Object.keys(programs)
@@ -588,17 +607,28 @@ export function guitarFace(
   }
 
   function group(title: string, ...keys: RigKey[]) {
+    const bank = keys.length === 5 ? 'bank five' : keys.length === 4 ? 'bank four' : 'bank'
     return html`<div class=${title === 'Output' ? 'output' : nothing}><h4>${title}</h4>
-      <div class=${keys.length === 4 ? 'bank four' : 'bank'} style=${'--n:' + keys.length}>${keys.map(k => keyed(k, knob(k)))}</div></div>`
+      <div class=${bank} style=${`--n:${keys.length}`}>${keys.map(k => keyed(k, knob(k)))}</div></div>`
   }
 
   function banks() {
     if (amp)
       return html`
       <div class="row">${picker('audioAmpCircuit')}${circuit ? picker('audioAmpPower') : picker('audioAmpVoice')}${toggle('audioAmpMono')}</div>
-      <div class="models">${picker('audioAmpPreamp')}${picker('audioAmpValve')}${pair ? picker('audioAmpValve2') : nothing}</div>
+      <div class=${models}>
+        ${picker('audioAmpPreamp')}${picker('audioAmpValve')}${pair ? picker('audioAmpValve2') : nothing}
+        ${stock ? picker('audioAmpInput') : nothing}${circuit ? picker('audioAmpOutputModel') : nothing}${picker('audioAmpQuality')}
+      </div>
       <div class="pair">
-        ${group('Preamp', 'audioAmpGrid', 'audioAmpCathode', 'audioAmpSag', 'audioAmpFollow')}
+        ${group(
+          'Preamp',
+          'audioAmpGrid',
+          'audioAmpCathode',
+          'audioAmpSag',
+          'audioAmpFollow',
+          ...(direct ? [] : ['audioAmpRecovery' as const]),
+        )}
         ${group('Tone', 'audioAmpBass', 'audioAmpMid', 'audioAmpTreble', 'audioAmpPresence')}
       </div>
       <div class="tail">
@@ -629,8 +659,16 @@ export function guitarFace(
         ${group('Output', 'audioCabTrim', 'audioCabMix')}
       </div>`
     return html`
-      <div class="models">${picker('audioPedalType')}${picker('audioPedalValve')}${picker('audioPedalFreq')}${toggle('audioPedalSub')}</div>
-      ${group('Input', 'audioPedalGain', 'audioPedalFocus', 'audioPedalWidth', 'audioPedalDynamics')}
+      <div class="row">${picker('audioPedalType')}${picker('audioPedalFreq')}${toggle('audioPedalSub')}</div>
+      <div class="models">${picker('audioPedalValve')}${picker('audioPedalQuality')}</div>
+      ${group(
+        'Input',
+        'audioPedalGain',
+        'audioPedalFocus',
+        'audioPedalWidth',
+        'audioPedalDynamics',
+        ...(index('audioPedalValve') ? ['audioPedalRecovery' as const] : []),
+      )}
       <div class="tail">
         ${group('Tone', 'audioPedalBass', 'audioPedalMid', 'audioPedalTreble')}
         ${group('Output', 'audioPedalTrim', 'audioPedalMix')}

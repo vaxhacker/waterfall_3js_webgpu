@@ -13,6 +13,8 @@ export function cascade(
   cathode: number,
   sag: number,
   amount: number,
+  recovery = 0,
+  direct = false,
 ) {
   const au = valve === 1
   const mu = au ? 21.5 : 100,
@@ -73,8 +75,13 @@ export function cascade(
   const miller = (gain: number) => rate * (2.3e-12 + (1 + gain) * (au ? 2.2e-12 : 2.4e-12))
   const ma = miller(gainA),
     mb = miller(gainB)
+  // Direct shorts only the series input capacitor. Its zero companion
+  // resistance also keeps the stored drop at zero, so Recovery has no
+  // effect. The 34 kΩ source, grid leak, Miller shunt and V2 link remain.
+  const normalized = Number.isFinite(recovery) ? Math.max(0, Math.min(1, recovery)) : 0
+  const inputC = 22e-9 * (4.7 / 22) ** normalized
   const source = 34000,
-    inputZ = 1 / (22e-9 * rate),
+    inputZ = direct ? 0 : 1 / (inputC * rate),
     inputR = source + inputZ
   const firstR = 1 / (1 / inputR + 1 / 1e6 + ma)
   const couplingZ = 1 / (rate * [100e-9, 47e-9, 2.2e-9, 2.2e-9][family]!)
@@ -118,7 +125,8 @@ export function cascade(
   }
 
   function tick(x: number) {
-    if (quiet && !x) return 0
+    // The cascade can also be driven directly, outside the Amp filter.
+    if (!Number.isFinite(Math.fround(x)) || (quiet && !x)) return 0
     quiet = false
     const sourceV = drive * x - input
     const first = firstR * (sourceV / inputR + ma * gridA)

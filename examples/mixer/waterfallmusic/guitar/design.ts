@@ -31,6 +31,25 @@ const valveSag = [
   '%',
   'Raise the supply resistance. A strong transient changes the voltage available to the next note.',
 ] as const
+const recovery = [
+  0,
+  'Recovery',
+  0,
+  100,
+  1,
+  '%',
+  'Turn up for faster recovery after overload and less deep bass. Input coupling falls from 22 nF to 4.7 nF.',
+] as const
+const qualityModes = ['Matched', 'High', 'Linear'] as const
+const quality = [
+  0,
+  'Quality',
+  0,
+  qualityModes.length - 1,
+  1,
+  '',
+  'Matched keeps dry and wet in phase through the converter. High uses extra oversampling. Linear aligns the converter with parallel tracks and takes more processing time.',
+] as const
 
 export const fieldCapture = captures.length + 1
 export const cabinetRails = tracks
@@ -52,6 +71,10 @@ export const rigOptions = {
   audioCabSpeaker: ['Open 1×10', 'Studio 1×12', 'Twin 2×12', 'Stack 4×12', 'Bass 4×10'],
   audioCabMic: ['Dynamic', 'Condenser'],
   audioCabPosition: ['On axis', 'Off axis', 'Far'],
+  audioPedalQuality: qualityModes,
+  audioAmpQuality: qualityModes,
+  audioAmpInput: ['Coupled', 'Direct'],
+  audioAmpOutputModel: ['Standard', 'Reactive'],
 } as const
 
 const mix = [
@@ -395,12 +418,41 @@ const cabinet = {
   audioCabBypass: bypass,
 } as const
 
-export const rigDials = { ...pedal, ...amp, ...cabinet }
+// Append in both the shared catalog and each device. Factory programs leave
+// input coupling, recovery, speaker load and conversion choices in place.
+const pedalExtras = { audioPedalRecovery: recovery, audioPedalQuality: quality }
+const ampExtras = {
+  audioAmpRecovery: recovery,
+  audioAmpQuality: quality,
+  audioAmpInput: [
+    0,
+    'Grid input',
+    0,
+    1,
+    1,
+    '',
+    'Direct removes the first coupling capacitor from the Stock preamp. The second grid still stores charge.',
+  ],
+  audioAmpOutputModel: [
+    0,
+    'Speaker load',
+    0,
+    1,
+    1,
+    '',
+    'Standard uses the nominal eight-ohm load line. Reactive lets the moving speaker change the power tube currents.',
+  ],
+} as const
+export const rigDials = { ...pedal, ...amp, ...cabinet, ...pedalExtras, ...ampExtras }
 export const rigDesign = defineDials(rigDials)
 export type RigKey = keyof typeof rigDials
 export type RigFrame = Record<RigKey, number>
 const fields = <T extends object>(dials: T) => Object.keys(dials) as (keyof T)[]
-export const rigFields = { Pedal: fields(pedal), Amp: fields(amp), Cabinet: fields(cabinet) }
+export const rigFields = {
+  Pedal: fields({ ...pedal, ...pedalExtras }),
+  Amp: fields({ ...amp, ...ampExtras }),
+  Cabinet: fields(cabinet),
+}
 export type RigEffect = keyof typeof rigFields
 export const rigOutput = {
   Pedal: { mix: 'audioPedalMix', bypass: 'audioPedalBypass' },

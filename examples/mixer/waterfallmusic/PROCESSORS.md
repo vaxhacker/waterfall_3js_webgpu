@@ -109,7 +109,12 @@ voice.update({
 	gain: 0.8,
 	root: 110,
 });
-const pedal = createGuitarProcessor("Pedal", { audioPedalMix: 60 }, rate);
+const pedal = createGuitarProcessor("Pedal", {
+	audioPedalValve: 1,
+	audioPedalRecovery: 50,
+	audioPedalQuality: 0,
+	audioPedalMix: 60,
+}, rate);
 const left = new Float32Array(128);
 const right = new Float32Array(128);
 
@@ -126,6 +131,76 @@ filter history. Copy the results before reusing the arrays. A separate call
 to either factory creates independent state. For a single stereo phrase,
 `renderGuitarEffect(stage, patch, { rate, left, right })` starts from rest.
 The stages are `Pedal`, `Amp` and `Cabinet`.
+
+### Matching the two sides of a blend
+
+Set `audioAmpQuality` or `audioPedalQuality` on the corresponding processor.
+Amp and Pedal start at **Matched**. The SDK uses the same default.
+
+| Quality | What happens at partial Mix | Internal rate at 48 / 96 kHz |
+| --- | --- | --- |
+| 0 · Matched | The two signals share the converter before they return to the host. | 192 / 192 kHz |
+| 1 · High | The shared converter uses a steeper first filter and extra oversampling. Allow more rendering time. | 384 / 384 kHz |
+| 2 · Linear | A linear-phase filter processes the wet path. The dry samples receive the same fixed delay. | 384 / 384 kHz |
+
+Bypass and 0% Mix pass
+the exact input. Use Matched for a blend inside one insert. Choose Linear
+for a send or a parallel track when the converter shifts the two tracks
+out of phase. The circuit itself can still change phase, and a linear-phase
+filter can ring before sharp attacks. High and Linear double the normal
+processing rate through a host rate of 192 kHz. The normal multiplier is
+4 below 80 kHz and 2 otherwise.
+
+**Whole phrases.** WaterfallMusic and `renderGuitarEffect` remove the Linear
+converter delay automatically. They preserve the buffer length and flush
+the final samples. Use `loop: true` to supply the filter with audio from the
+opposite edge of a closed loop. Use `open: true` for a continuous run that
+already contains adjacent passes. The extra history covers the converter.
+It does not bring slow circuit states to equilibrium.
+
+**Streams.** Read `processor.latency` in host frames after creating a
+processor. Delay any parallel branch by that many frames. For serial
+processors, sum their delays. At 44.1 and 48 kHz an active Linear stage
+delays the stream by 108 frames, at 96 and 192 kHz by 104 frames, and above
+192 kHz by 96 frames. All other modes report zero fixed delay. To recover
+the end of a finite stream, process that many additional silent frames
+and discard the same number of leading frames. Apply this only when
+using the streaming API.
+
+### Recovering from overload
+
+If a hard attack swallows a quiet note, raise `audioAmpRecovery` or
+`audioPedalRecovery` from 0 toward 50%. The latter is active only with an
+input tube. Each integer percent reduces the input capacitor along a
+logarithmic curve from 22 nF to 4.7 nF. This shortens grid blocking and
+can thin out the bass, especially through a Studio pair. Try a lower value
+for low bass. The vintage preamp keeps its interstage network. **Sag** still
+controls supply resistance. It can change the resting voltage even at silence.
+
+### Vintage Amp circuits
+
+Select US narrow, US black, Top boost or British lead in **Circuit**.
+The two choices below default to zero. Older songs retain their input and
+output circuits.
+
+- **Grid input** (`audioAmpInput`) is available with the Stock preamp.
+  Coupled (0) uses the adjustable capacitor. Direct (1) removes it, leaving
+  the source resistance, grid return and the coupling between stages intact.
+  The Amp still filters the incoming signal. Try Direct if a loud attack
+  dulls the next note. Switching back to Coupled restores the Recovery knob.
+- **Speaker load** (`audioAmpOutputModel`) works with all three preamps in
+  a vintage circuit. Standard (0) retains the original nominal load line.
+  Reactive (1) solves both power tubes, the transformer and the moving
+  speaker together. Start with Iron at zero to compare the tube stages,
+  then bring it up to hear the winding losses and core response. Source Ω
+  sets the effective small-signal source resistance ahead of the winding.
+  The Cabinet insert remains a separate acoustic effect.
+
+Changing the circuit program preserves these choices, Recovery, Quality
+and Mix. Default resets them. An inactive choice stays in the song so that
+switching circuits is reversible.
+
+### Web Audio hosts
 
 Hosts with Web Audio can call `createRack(context, strips)` with a node
 for each name in `rackSources`. Unassigned instruments feed Synth.

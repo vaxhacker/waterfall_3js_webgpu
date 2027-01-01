@@ -6,13 +6,16 @@
  * bypass, interelectrode capacitances, coupling networks and a resistive
  * supply with a reservoir. Circuit values and tests in docs/audio/VALVES.md.
  */
-export function triode(rate: number) {
+export function triode(rate: number, recovery = 0) {
+  // Shorten the grid return time by reducing the input coupling capacitance.
+  // Recovery is a fraction. Zero keeps the original 22 nF circuit exactly.
+  const fraction = Number.isFinite(recovery) ? Math.max(0, Math.min(1, recovery)) : 0
+  const ci = 22e-9 * (4.7 / 22) ** fraction
   const B = 275,
     rs = 10000,
     rg = 1e6,
     rl = 470000
-  const ci = 22e-9,
-    co = 33e-9,
+  const co = 33e-9,
     ck = 10e-6,
     cgk = 2.3e-12
   const slew = -Math.expm1(-1 / (0.008 * rate))
@@ -76,7 +79,9 @@ export function triode(rate: number) {
   let heldGr = 0,
     heldGm = 0,
     heldGa = 0
-  let last = 0
+  let last = 0,
+    previousInput = 0,
+    evaluations = 0
   const meter = { plate: 0, current: 0, grid: 0, supply: B, residual: 0, iterations: 0, faults: 0 }
   const leak = Math.exp(-1 / (0.12 * rate))
   function matrix(f: number) {
@@ -179,6 +184,7 @@ export function triode(rate: number) {
         meter.plate = plate
         meter.supply = rail
         meter.current = ip
+        heldGrid = ig
         if (!f) {
           cathode = k
           supply = rail
@@ -186,7 +192,7 @@ export function triode(rate: number) {
           return 0
         }
         valid = true
-        heldGrid = ig
+        evaluations = i + 1
         heldGr = gr
         heldPlate = ip
         heldGm = gm
@@ -200,6 +206,7 @@ export function triode(rate: number) {
         chargeV += step * (v - chargeV)
         cathode += step * (k - cathode)
         supply = bTap ? supply + step * (rail - supply) : B
+        previousInput = inputCap
         inputCap += (step * (x - grid - inputCap)) / (1 + rs * ci * f)
         const out = rl * go * (plate - outputCap)
         outputCap += (step * (plate - outputCap)) / (1 + rl * co * f)
@@ -261,12 +268,21 @@ export function triode(rate: number) {
     bias = newBias
     sag = newSag
     quiet = true
+    evaluations = 0
     meter.grid = last = until = 0
     if (kind) tune(true)
   }
   /** 0 returns the caller's reference. 1 is 12AX7, 2 is 12AU7.
    * Bias is a multiplier of the cathode resistor. Sag is a fraction. */
   function set(model: number, driveDb: number, resistance: number, reservoir: number) {
+    // Ignore a malformed edit as a unit, before changing any ramp targets.
+    if (
+      !Number.isFinite(model) ||
+      !Number.isFinite(driveDb) ||
+      !Number.isFinite(resistance) ||
+      !Number.isFinite(reservoir)
+    )
+      return
     wanted = model >= 1.5 ? 2 : model >= 0.5 ? 1 : 0
     newBias = Math.min(2, Math.max(0.5, resistance))
     newSag = Math.min(1, Math.max(0, reservoir))
@@ -278,7 +294,13 @@ export function triode(rate: number) {
     first = false
   }
   function tick(x: number, reference = x) {
-    if (!kind) return reference
+    if (!kind) return Number.isFinite(reference) ? reference : 0
+    if (!Number.isFinite(x)) {
+      meter.faults++
+      const wet = pad * last
+      return amount < 1 && Number.isFinite(reference) ? reference + amount * (wet - reference) : wet
+    }
+    if (!Number.isFinite(reference)) reference = x
     if (wanted !== kind) {
       amount = Math.max(0, amount - ramp)
       if (!amount) {
@@ -306,6 +328,23 @@ export function triode(rate: number) {
     switchTo()
     amount = kind ? 1 : 0
   }
+  // Last accepted socket state, in SI units. The integration history is a
+  // prediction. Interpolate the two histories to recover the actual capacitor
+  // voltage. At idle there is no extrapolation or audio iteration.
+  function inspect() {
+    if (!kind) return
+    const inputVoltage = evaluations ? previousInput + (inputCap - previousInput) / step : inputCap
+    return {
+      gridCathode: u,
+      plateCathode: v,
+      cathode: meter.plate - v,
+      gridCurrent: heldGrid,
+      inputVoltage,
+      inputCharge: ci * inputVoltage,
+      inputCapacitance: ci,
+      iterations: evaluations,
+    }
+  }
   // Inspect only on request, outside the sample loop. A stereo socket
   // reports its louder grid peak (mA), mean B+ (V) and drop from bias (V).
   function probe(other: typeof meter, row: Float32Array, offset = 0) {
@@ -323,6 +362,7 @@ export function triode(rate: number) {
     clear,
     meter,
     probe,
+    inspect,
     get active() {
       return !!kind
     },

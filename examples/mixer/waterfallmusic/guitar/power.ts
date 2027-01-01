@@ -1,30 +1,85 @@
+// 6V6GT/G, 6L6-GC, EL84 and EL34. Electrode voltages and idle
+// currents are per tube. The primary impedance and power are for a pair.
+// See docs/audio/POWER-TUBES.md for the fits. Only the reactive circuit
+// uses the last two columns (effective gm in siemens and screen capture).
+const operatingPoints = [
+  [285, 285, 19, 0.035, 0.002, 8000, 14, 0.0036, 21, 470, 0.00396, 0.963],
+  [450, 400, 37, 0.058, 0.0028, 5600, 55, 0.0057, 16, 470, 0.00526, 0.738],
+  [300, 300, 10.4, 0.036, 0.004, 8000, 17, 0.01, 13, 330, 0.01059, 0.819],
+  // biome-ignore lint/suspicious/noApproximativeNumericConstant: 0.434 is the fitted EL34 capture fraction.
+  [420, 416.2, 38, 0.03, 0.0044, 3400, 55, 0.0075, 29, 1000, 0.00698, 0.434],
+] as const
+const points = operatingPoints.map(
+  ([plate, screen, bias, ia, ig, raa, watts, referenceGm, knee, rg, gm, capture]) => {
+    const base = (ig / ia) * (1 + knee / screen)
+    return Object.freeze({
+      plate,
+      screen,
+      bias,
+      ia,
+      ig,
+      raa,
+      watts,
+      referenceGm,
+      knee,
+      rg,
+      gm,
+      capture,
+      base,
+    })
+  },
+)
+
+export function powerSpec(tube: number) {
+  const point = points[tube]
+  if (!point) throw new RangeError('Unknown output tube')
+  return point
+}
+
+// Family-specific supply impedance, reservoir and cathode bypass capacitance.
+// The selected output tubes can change without changing the rest of the amp.
+const supplies = [
+  Object.freeze({ rs: 270, reservoir: 16e-6, bypass: 25e-6 }),
+  Object.freeze({ rs: 85, reservoir: 70e-6, bypass: 0 }),
+  Object.freeze({ rs: 180, reservoir: 32e-6, bypass: 220e-6 }),
+  Object.freeze({ rs: 95, reservoir: 50e-6, bypass: 0 }),
+]
+
+export function supplySpec(family: number) {
+  const supply = supplies[family]
+  if (!supply) throw new RangeError('Unknown output supply')
+  return supply
+}
+
+/** Screen current in amperes for one output tube in the reactive circuit.
+ * Potential is the grid-driven current before the plate knee. Actual is
+ * the solved plate current. Voltages are relative to the cathode.
+ */
+export function screenCurrent(
+  tube: number,
+  potential: number,
+  actual: number,
+  plateVoltage: number,
+  screenVoltage: number,
+): number {
+  if (!(potential > 0 && screenVoltage > 0)) return 0
+  const { base, knee, capture } = powerSpec(tube)
+  // Normalize the screen branch to the idle current. As the plate falls
+  // below the knee, g2 collects part of the missing plate current. The
+  // fraction stays bounded even when flyback pins a plate to zero volts.
+  const normal = base * potential * (screenVoltage / (screenVoltage + knee))
+  const diverted = Math.max(0, potential - Math.max(0, actual))
+  const share = screenVoltage / (screenVoltage + Math.max(0, plateVoltage) + knee)
+  return normal + capture * share * diverted
+}
+
 /** Matched push-pull output pair, one instance per channel at the internal rate.
  * The transformer and speaker follow this stage. A tube change selects a
  * corresponding bias point, supply and primary tap, independent of the preamp.
  */
 export function powerPair(rate: number, family: number, tube: number) {
-  // Push-pull operating points from 6V6GT/G (285 V), RCA 6L6-GC (450 V),
-  // Philips EL84 (300 V, 130 ohms shared) and Philips EL34 (425 V supply).
-  // Per tube in V and A, plate-to-plate ohms and nominal pair watts.
-  // Last three columns are model estimates for gm (S), plate knee (V)
-  // and effective screen feed (ohms). The EL34 screen starts after its 1k drop.
-  const [plate, screen, bias, ia, ig, raa, watts, gm, knee, rg] = (
-    [
-      [285, 285, 19, 0.035, 0.002, 8000, 14, 0.0036, 21, 470],
-      [450, 400, 37, 0.058, 0.0028, 5600, 55, 0.0057, 16, 470],
-      [300, 300, 10.4, 0.036, 0.004, 8000, 17, 0.01, 13, 330],
-      [420, 416.2, 38, 0.03, 0.0044, 3400, 55, 0.0075, 29, 1000],
-    ] as const
-  )[tube]!
-  // Family-specific supply impedance, reservoir and cathode bypass capacitors.
-  const [rs, reservoir, bypass] = (
-    [
-      [270, 16e-6, 25e-6],
-      [85, 70e-6, 0],
-      [180, 32e-6, 220e-6],
-      [95, 50e-6, 0],
-    ] as const
-  )[family]!
+  const { plate, screen, bias, ia, ig, raa, watts, referenceGm: gm, knee, rg } = powerSpec(tube)
+  const { rs, reservoir, bypass } = supplySpec(family)
   const idle = 2 * (ia + ig)
   const rk = bypass ? bias / idle : 0
   const charge = -Math.expm1(-1 / (rate * rs * reservoir))

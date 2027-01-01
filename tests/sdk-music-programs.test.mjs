@@ -712,3 +712,32 @@ test('Save as can replace a user program even when the factory later adds its na
   host.controller.hostDisconnected()
   assert.deepEqual(row.settings.read(), changed)
 })
+
+test('guitar user programs recall the full tube settings and factory presets keep them in place', () => {
+  for (const title of ['Amp', 'Pedal']) {
+    const key = `chain:${title.toLowerCase()}`
+    const d = device(key)
+    const quality = `audio${title}Quality`
+    const recovery = `audio${title}Recovery`
+    const mix = `audio${title}Mix`
+    assert.equal(d.read()[quality], 0)
+    const models = title === 'Amp' ? { audioAmpInput: 1, audioAmpOutputModel: 1 } : {}
+    d.write({ [quality]: 2, [recovery]: 73, [mix]: 29, ...models })
+    d.source().save('Driven')
+    const levels = () => [d.read()[quality], d.read()[recovery], d.read()[mix]]
+    const modes = value => {
+      for (const field of Object.keys(models)) assert.equal(d.read()[field], value, field)
+    }
+    d.source().load(d.source().list()[1].id)
+    assert.deepEqual(levels(), [2, 73, 29])
+    modes(1)
+    d.write({ [quality]: 1, [recovery]: 35, [mix]: 50 })
+    assert.deepEqual(levels(), [1, 35, 50])
+    d.source().load('user:Driven')
+    assert.deepEqual(levels(), [2, 73, 29])
+    modes(1)
+    d.source().load('factory:Default')
+    assert.deepEqual(levels(), [0, 0, 100])
+    modes(0)
+  }
+})
