@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import {
   addable, songHistory, undoOf, MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, addableDevices, appDirectory, availableEffects, catalog,
   constellation, deviceBank, findDevices, fresh, generators, indexDevices, mixerBuses, stripDevices,
-  studioApp, synonyms, trackDevices, vintageUnits,
+  studioApp, synonyms, trackDevices, vintageUnits, generatorInput,
 } from './midi/workstation.mjs'
 
 function desk(t) {
@@ -554,6 +554,46 @@ test('notes drawn before PX came keep their place ahead of Transpose', t => {
     on(p, 1, 'px').remove()
     assert.deepEqual(line(), [43, 43], from + ', without PX')
   }
+})
+
+test('steps of a removed PX neither silence Note Water Motel nor reach a device that reads the track', t => {
+  const { p, s } = chainDesk(t)
+  const line = (track = 1) => s.score(track).notes.length
+  addDevice(p, 2, 'generator:notemotel')
+  const pulse = line(2)
+  assert.ok(pulse > 1, 'The Motel has a pulse of its own on an empty track')
+  s.setStep(1, 1, { note: 60, velocity: 73 })
+  addDevice(p, 1, 'generator:notemotel')
+  assert.equal(generatorInput(s, 1).length, 1)
+  // Switched off, PX is still there: its steps rest.
+  on(p, 1, 'px').setBypassed(true)
+  assert.equal(line(), 0)
+  assert.deepEqual(generatorInput(s, 1), [])
+  on(p, 1, 'px').remove()
+  assert.equal(line(), pulse, 'Nothing is left on the track but the Motel')
+  assert.deepEqual(generatorInput(s, 1), [])
+  addDevice(p, 1, 'px')
+  assert.equal(generatorInput(s, 1)[0].velocity, 73, 'The steps come back with PX')
+})
+
+test('a track is as empty after its last generator left as a new one', t => {
+  const { p, s } = chainDesk(t)
+  addDevice(p, 1, 'generator:millrace')
+  on(p, 1, 'generator:millrace').remove()
+  // Track 2 never had a device.
+  for (const track of [1, 2]) {
+    assert.deepEqual(trackDevices(p, track), [])
+    s.setStep(track, 1, { note: 64, velocity: 90 }, 2)
+    s.launch(track, 2)
+    assert.deepEqual(trackDevices(p, track).map(d => d.entry.key), ['px'])
+    assert.deepEqual(s.score(track).notes.map(h => h.note), [64])
+  }
+  // Steps that were there stay parked when PX is taken away.
+  on(p, 1, 'px').remove()
+  assert.deepEqual(trackDevices(p, 1), [])
+  assert.deepEqual(s.score(1).notes, [])
+  addDevice(p, 1, 'px')
+  assert.deepEqual(s.score(1).notes.map(h => h.note), [64])
 })
 
 test('ordered PX lands on the bar at 122 BPM after bypass and restore', t => {
