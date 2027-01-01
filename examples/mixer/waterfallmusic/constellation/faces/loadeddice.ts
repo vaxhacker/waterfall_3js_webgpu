@@ -13,6 +13,7 @@ import {
   uniform,
 } from '@waterfallmusic/sdk/constellation/loadeddice'
 import { dragShare } from '@waterfallsim/studio/controls/pointer-hold'
+import { slideKey } from '@waterfallsim/studio/controls/range-step'
 
 type Spill = ReturnType<typeof spillAt>
 const gold = '#ffd787'
@@ -111,21 +112,8 @@ function paint(e: PointerEvent, change: Face['change']) {
 }
 
 function key(e: KeyboardEvent, i: number, value: number, change: Face['change']) {
-  const delta = e.shiftKey ? 5 : 0.5
-  const values: Patch = {
-    Home: 0,
-    End: 100,
-    ArrowUp: value + delta,
-    ArrowDown: value - delta,
-    ArrowRight: value + delta,
-    ArrowLeft: value - delta,
-    PageUp: value + 10,
-    PageDown: value - 10,
-  }
-  if (!Object.hasOwn(values, e.key)) return
-  e.preventDefault()
-  e.stopPropagation()
-  change({ [points[i]!]: clamp(values[e.key]!, 100) })
+  const to = slideKey(e, value, 0, 100, 0.5)
+  if (to !== undefined) change({ [points[i]!]: to })
 }
 
 function editor({ patch, change }: Face, state: Spill) {

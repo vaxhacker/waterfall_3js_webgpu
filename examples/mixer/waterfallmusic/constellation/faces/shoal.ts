@@ -21,6 +21,7 @@ import {
 } from '@waterfallmusic/sdk/constellation/shoal'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import { dragShare } from '@waterfallsim/studio/controls/pointer-hold'
+import { slideKey } from '@waterfallsim/studio/controls/range-step'
 
 const aqua = '#75ffdc'
 const gold = '#ffaf66'
@@ -120,21 +121,8 @@ function scope({ patch: p, change, tick }: Face, seconds: number) {
     if (at) scan(((at.x * 448 - 16) * 100) / 416)
   }
   const move = (e: KeyboardEvent) => {
-    const value = p.offset!
-    const keys: Record<string, number> = {
-      ArrowLeft: value - 1,
-      ArrowDown: value - 1,
-      ArrowRight: value + 1,
-      ArrowUp: value + 1,
-      PageUp: value + 10,
-      PageDown: value - 10,
-      Home: 0,
-      End: 100,
-    }
-    if (!Object.hasOwn(keys, e.key)) return
-    e.preventDefault()
-    e.stopPropagation()
-    scan(keys[e.key]!)
+    const to = slideKey(e, p.offset!, 0, 100, 1, { shift: 1 })
+    if (to !== undefined) scan(to)
   }
   return html`<div style="background:#091f2b;padding:6px 6px 0;border:1px solid #243e42;border-radius:12px;box-shadow:0 1px #fffdcf88,inset 0 2px 3px #0008">
     <div style=${board + 'display:flex;justify-content:space-between;align-items:center;padding:2px 4px 3px;gap:4px'}>

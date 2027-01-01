@@ -11,6 +11,7 @@ import {
   windowGain,
 } from '@waterfallmusic/sdk/constellation/gritmill'
 import { dragShare } from '@waterfallsim/studio/controls/pointer-hold'
+import { slideKey } from '@waterfallsim/studio/controls/range-step'
 
 const cream = '#fff2c9'
 const orange = '#ffb44a'
@@ -60,19 +61,8 @@ function roller({ patch: p, change, tick }: Face) {
     if (at) set((380 * at.x - 18) / 0.344)
   }
   function key(e: KeyboardEvent) {
-    const step = e.shiftKey ? 1 : 10
-    const next: Record<string, number> = {
-      Home: 0,
-      End: 999,
-      ArrowUp: p.position! + step,
-      ArrowRight: p.position! + step,
-      ArrowDown: p.position! - step,
-      ArrowLeft: p.position! - step,
-    }
-    if (!Object.hasOwn(next, e.key)) return
-    e.preventDefault()
-    e.stopPropagation()
-    set(next[e.key]!)
+    const to = slideKey(e, p.position!, 0, 999, 1, { arrow: 10, shift: 1, page: 100 })
+    if (to !== undefined) set(to)
   }
   const marks = peaks
     .map((v, i) => {

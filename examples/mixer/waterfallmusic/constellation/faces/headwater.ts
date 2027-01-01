@@ -18,6 +18,7 @@ import {
 } from '@waterfallmusic/sdk/constellation/headwater'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import { dragShare, holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
+import { slideKey } from '@waterfallsim/studio/controls/range-step'
 
 // Use a fixed phase window of the modulation function for each trace.
 const waveOptions = waves.map((label, i) => {
@@ -56,21 +57,8 @@ function tuner({ patch: p, tick, change }: Face) {
     if (at) tune(at.x * scale)
   }
   const key = (e: KeyboardEvent) => {
-    const step = e.shiftKey ? 16 : 1
-    const steps: Record<string, number> = {
-      ArrowLeft: -step,
-      ArrowDown: -step,
-      ArrowRight: step,
-      ArrowUp: step,
-      Home: -scale,
-      End: scale,
-      PageUp: 16,
-      PageDown: -16,
-    }
-    if (!Object.hasOwn(steps, e.key)) return
-    e.preventDefault()
-    e.stopPropagation()
-    tune(p.tune! + steps[e.key]!)
+    const to = slideKey(e, p.tune!, 0, scale, 1, { shift: 16, page: 16 })
+    if (to !== undefined) tune(to)
   }
   return html`
     <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">

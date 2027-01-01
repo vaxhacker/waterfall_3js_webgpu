@@ -1,6 +1,6 @@
 import { controls, lfoDials, type Parameter } from '@waterfallsim/studio/scene/settings'
 
-import { moveBy, rangeKey } from '@waterfallsim/studio/ui/controls/range-step'
+import { moveBy, rangeKey } from '@waterfallsim/studio/controls/range-step'
 
 /** Move from the stored value by a distance, to the control's own step. A
  * small move leaves a typed value between two steps alone. */

@@ -6,6 +6,7 @@ import { rangeInput } from '@waterfallsim/sdk/controls'
 import { lanes, sprayTools } from '@waterfallmusic/sdk/constellation/sprayglass'
 import type { Draw } from '@waterfallmusic/sdk/constellation/faces/types'
 import { dragPoint } from '@waterfallsim/studio/controls/pointer-hold'
+import { slideKey } from '@waterfallsim/studio/controls/range-step'
 
 const waveNames = ['Sine', 'Triangle', 'Ramp', 'Square']
 
@@ -124,22 +125,8 @@ export const face: Draw = ({ patch: p, tick, change, sampleRate = 44100 }) => {
       if (at) set((158 - at.y) / 1.2)
     }
     function adjust(e: KeyboardEvent) {
-      const amount = e.shiftKey ? 10 : 1
-      const steps: Record<string, number> = {
-        ArrowLeft: -amount,
-        ArrowDown: -amount,
-        ArrowRight: amount,
-        ArrowUp: amount,
-        Home: -100,
-        End: 100,
-        PageUp: 10,
-        PageDown: -10,
-      }
-      const delta = steps[e.key]
-      if (typeof delta !== 'number') return
-      e.preventDefault()
-      e.stopPropagation()
-      set(p[key]! + delta)
+      const to = slideKey(e, p[key]!, min, 100, 1, { page: 10 })
+      if (to !== undefined) set(to)
     }
     return svg`<g role="slider" tabindex="0" aria-label=${'Grain ' + key}
       aria-valuemin=${min} aria-valuemax="100" aria-valuenow=${p[key]} aria-valuetext=${p[key]! + '%'}

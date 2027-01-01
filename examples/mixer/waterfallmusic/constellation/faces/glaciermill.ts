@@ -4,6 +4,7 @@ import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import { contour, head, peaks, readHopper, snow } from '@waterfallmusic/sdk/constellation/glaciermill'
 import { dragShare } from '@waterfallsim/studio/controls/pointer-hold'
+import { slideKey } from '@waterfallsim/studio/controls/range-step'
 
 const trace = Object.freeze(peaks(snow()))
 const mint = '#8af3df',
@@ -27,22 +28,8 @@ function hopper({ patch: p, change, tick }: Face, points: readonly number[], len
     if (at) set((at.x * 400 - 22) / 0.356)
   }
   function keypress(e: KeyboardEvent) {
-    const n = p.position!,
-      d = e.shiftKey ? 1 : 10
-    const to: Record<string, number> = {
-      ArrowLeft: n - d,
-      ArrowRight: n + d,
-      ArrowUp: n + d,
-      ArrowDown: n - d,
-      Home: 0,
-      End: 999,
-      PageUp: n + 100,
-      PageDown: n - 100,
-    }
-    if (!Object.hasOwn(to, e.key)) return
-    e.preventDefault()
-    e.stopPropagation()
-    set(to[e.key]!)
+    const to = slideKey(e, p.position!, 0, 999, 1, { arrow: 10, shift: 1, page: 100 })
+    if (to !== undefined) set(to)
   }
   const center = 22 + 356 * head(p, tick),
     mark = 22 + 0.356 * p.position!
