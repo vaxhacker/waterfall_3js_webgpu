@@ -1312,6 +1312,35 @@ for (const pingPong of [false, true])
     assert.ok(held.every(x => x === held[0] && x > 0), 'the note that is held meanwhile')
   })
 
+for (const way of ['Undo', 'Undo with Ping-Pong chosen', 'Undo past Open', 'the same edit'])
+  test(way + ' ends a song without Loop that had already passed its new end', async t => {
+    const { s, ctx, transport, run, documents, history, attacks } = revisable(t)
+    transport.loop = false
+    // The choice stays while Loop is off, and then has no say.
+    transport.pingPong = way.includes('Ping-Pong')
+    const write = length =>
+      s.setNotes(1, { length, notes: [0, 8].map(at => ({ at, length: 1, velocity: 90, note: 60 })) })
+    write(16)
+    history.look()
+    if (way === 'Undo past Open') {
+      const file = documents.save()
+      write(32)
+      const longer = documents.save()
+      documents.load(file)
+      documents.load(longer)
+    } else write(32)
+    history.look()
+    await transport.play()
+    // One bar lasts 2 s. This is half a second into the second one.
+    run(transport.start + 2.495)
+    if (way === 'the same edit') write(16)
+    else assert.ok(history.undo())
+    await settle()
+    const { state, position } = transport.describe()
+    assert.deepEqual([state, position], ['stopped', 0])
+    assert.deepEqual(attacks(1), { clicks: [], sent: [] })
+  })
+
 // An edit takes a few milliseconds to cross from the old sound to the new one. An
 // attack in there would sound in part from both, while MIDI sends one of them.
 for (const place of ['between two sixteenths', 'delayed', 'with swing', 'in a strum'])
