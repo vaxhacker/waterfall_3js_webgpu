@@ -40,6 +40,19 @@ export function prepareTubes() {
   return preparing
 }
 
+// Check the count before touching either history. Reading past a typed array
+// otherwise feeds NaN into the feedback path. The unused mono buffer may be empty.
+function checkBlock(length: number, left: Float64Array, right?: Float64Array) {
+  if (!Number.isInteger(length) || length < 0 || length > left.length || (right && length > right.length))
+    throw new RangeError('Invalid tube block length')
+}
+
+// These doubles carry oversampled audio. Match the Amp input guard without
+// rounding valid samples. A damaged frame still takes one sample of time.
+function sample(x: number) {
+  return Number.isFinite(Math.fround(x)) ? x : 0
+}
+
 /** Play a block of each ear through its tube, in place. Without a right tube only the left
  * ear plays, and in JavaScript: with half of each vector empty the kernel takes up to a third longer. */
 export function tubeStage(left: Tube, right?: Tube) {
@@ -49,8 +62,9 @@ export function tubeStage(left: Tube, right?: Tube) {
     if (a && b && a.kernel === b.kernel) return pair(kernels, a, b)
   }
   return (l: Float64Array, r: Float64Array, length: number) => {
-    for (let i = 0; i < length; i++) l[i] = left.tick(l[i]!)
-    if (right) for (let i = 0; i < length; i++) r[i] = right.tick(r[i]!)
+    checkBlock(length, l, right ? r : undefined)
+    for (let i = 0; i < length; i++) l[i] = left.tick(sample(l[i]!))
+    if (right) for (let i = 0; i < length; i++) r[i] = right.tick(sample(r[i]!))
   }
 }
 
@@ -66,13 +80,14 @@ function pair({ memory, ...run }: NonNullable<typeof kernels>, left: TubeCircuit
   // SDK calls to fit the fixed memory page and leave empty blocks alone.
   const capacity = (memory.length - SOUND) / 2
   return (a: Float64Array, b: Float64Array, length: number) => {
-    if (length <= 0) return
+    checkBlock(length, a, b)
+    if (!length) return
     memory.set(circuit)
     for (let start = 0; start < length; start += capacity) {
       const end = Math.min(start + capacity, length)
       for (let i = start, at = SOUND; i < end; i++) {
-        memory[at++] = a[i]!
-        memory[at++] = b[i]!
+        memory[at++] = sample(a[i]!)
+        memory[at++] = sample(b[i]!)
       }
       run[left.kernel](SOUND * BYTES, (SOUND + 2 * (end - start)) * BYTES)
       for (let i = start, at = SOUND; i < end; i++) {

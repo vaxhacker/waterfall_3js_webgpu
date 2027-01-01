@@ -215,3 +215,62 @@ test('an empty SIMD block leaves tube history alone and a long SDK block fits in
   assert.deepEqual(render(128, true), expected)
   assert.deepEqual(render(Infinity, false), expected)
 })
+
+test('a rejected SDK block changes neither channel nor the next valid tube block', () => {
+  for (const engine of [script, simd]) {
+    for (const stereo of [false, true]) {
+      const make = () => engine.cascade(192000, 0, 0, 18, 1, 0.6, 0.6)
+      const fresh = () => engine.tubeStage(make(), stereo ? make() : undefined)
+      const play = fresh(), reference = fresh()
+      const signal = () => [Float64Array.of(0.7, -0.2, 0.4), Float64Array.of(-0.3, 0.5, 0.1)]
+      play(...signal(), 3)
+      reference(...signal(), 3)
+      for (const length of [-1, 0.5, NaN, 4]) {
+        const sound = signal()
+        assert.throws(() => play(...sound, length), RangeError)
+        assert.deepEqual(sound, signal())
+      }
+      const [a, b] = signal()
+      if (stereo) {
+        assert.throws(() => play(a, b.subarray(0, 2), 3), RangeError)
+        assert.deepEqual([a, b], signal())
+      }
+      play(a, stereo ? b : new Float64Array(0), 2)
+      const expected = signal()
+      reference(...expected, 2)
+      assert.deepEqual([a, b], expected)
+    }
+  }
+})
+
+test('raw tube blocks replace damaged frames with silence without losing the tail', () => {
+  for (const engine of [script, simd]) {
+    const vintage = () => engine.cascade(192000, 0, 0, 18, 1, 0.6, 0.6)
+    const studio = () => {
+      const tube = engine.triode(192000)
+      tube.set(1, 12, 1, 0.6)
+      return tube
+    }
+    for (const make of [vintage, studio]) {
+      const run = damaged => {
+        const play = engine.tubeStage(make(), make())
+        const left = new Float64Array(3990), right = new Float64Array(3990)
+        left[0] = 0.4
+        right[3] = -0.5
+        if (damaged) {
+          left[1] = NaN
+          right[7] = Infinity
+          left[3967] = -Infinity
+          right[3968] = Number.MAX_VALUE
+        }
+        play(left, right, left.length)
+        const tail = [new Float64Array(64), new Float64Array(64)]
+        play(...tail, 64)
+        return [left, right, ...tail]
+      }
+      const clean = run(false)
+      assert.ok(clean.every(channel => channel.every(Number.isFinite)))
+      assert.deepEqual(run(true), clean)
+    }
+  }
+})

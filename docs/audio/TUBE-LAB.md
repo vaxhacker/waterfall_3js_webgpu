@@ -53,6 +53,14 @@ Use `--mono` for identical inputs across the entire stream. With `--wasm`, both 
 
 The Music device registry starts preparation on import. An SDK client using `guitar/kernel` directly can await `prepareTubes()` from `@waterfallmusic/sdk/guitar/tubes` in each worker before creating stereo processors. A processor keeps its initial solver for its lifetime. The scalar `ampStage(...).tick(sample)` entry point uses JavaScript.
 
+For direct SDK use, `tubeStage(left, right?)(a, b, length)` processes a prefix
+of each active buffer in place. Supply a nonnegative integer sample count
+that fits both active channels. The unused buffer can be empty for mono.
+A bad count throws `RangeError` before writing output or moving either
+circuit forward. A damaged sample (non-finite when converted to Float32)
+acts like a zero input for one sample, so an existing tail can continue.
+Valid samples retain their double precision.
+
 ## Comparing circuit changes
 
 At 48 kHz, a 1% Amp blend mixed equally with a separate dry track measured
