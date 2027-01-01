@@ -475,13 +475,16 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, addres
     input,
     ready,
     update(p) {
-      if (closed || (last && device.dials.every(d => d.key === 'spectrum' || p[d.key] === last?.[d.key])))
+      if (closed) return
+      // Undo can bring back other exposures without moving a dial.
+      const restored = keeps(p) && shelf.restored()
+      if (last && !restored && device.dials.every(d => d.key === 'spectrum' || p[d.key] === last?.[d.key]))
         return
       const first = !last
       last = { ...p }
       send({ patch: last })
       if (!keeps(p)) shelf.drop()
-      else if (first) {
+      else if (first || restored) {
         const sound = shelf.read()
         // Another number asks for a new Capture.
         if (sound?.take === p.take)

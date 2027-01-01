@@ -37,8 +37,12 @@ function processor(attackStage: typeof createAttack, tailStage: typeof createTai
     // Below zero the host has its copy.
     const settling = Math.ceil(.25 * rate)
     let rest = held ? -1 : settling
+    // A tail that Undo brings back starts at the level of the last sample. The difference
+    // then fades with a time constant of 4 ms.
+    const seam = Math.exp(-1 / (.004 * rate))
+    let joining = false, lastL = 0, lastR = 0, seamL = 0, seamR = 0
 
-    function update(s: HoleFrame) {
+    function update(s: HoleFrame, recalled?: readonly Float32Array[]) {
       settings = s
       requested = samples(s)
       desired = rate / root(s.audioHoleRoot)
@@ -60,6 +64,13 @@ function processor(attackStage: typeof createAttack, tailStage: typeof createTai
       // a sustained 0.1 envelope costs ~0.5 dB. Full Duck still ducks
       // a loud (0.5) foreground by >24 dB with the specified recovery.
       duck = Math.expm1(3.5 * (s.audioHoleDuck / 100) ** 2)
+      // The host has this tail already, so there is nothing to send.
+      if (recalled) {
+        tank.load(recalled)
+        rest = -1
+        joining = true
+        return
+      }
       // Pause can close the output before the next render quantum. The
       // settled copy below replaces this one if the tank keeps running.
       if (closing) return tank.save(inOrder)
@@ -136,8 +147,19 @@ function processor(attackStage: typeof createAttack, tailStage: typeof createTai
         const side = (tail[1]! * lateGain + early * (field[0]! - field[1]!) * .5) * width
         currentBalance += slew * (balance - currentBalance)
         const gain = currentBalance * attenuate
-        const outputL = limit((mid + side) * gain)
-        const outputR = limit((mid - side) * gain)
+        let outputL = limit((mid + side) * gain)
+        let outputR = limit((mid - side) * gain)
+        if (joining) {
+          joining = false
+          seamL = lastL - outputL
+          seamR = lastR - outputR
+        }
+        if (seamL || seamR) {
+          outputL += seamL
+          outputR += seamR
+          seamL = Math.abs(seamL) < 1e-6 ? 0 : seamL * seam
+          seamR = Math.abs(seamR) < 1e-6 ? 0 : seamR * seam
+        }
         outL[i] = outputL
         outR[i] = outputR
         peakL = Math.max(peakL, Math.abs(outputL))
@@ -145,6 +167,10 @@ function processor(attackStage: typeof createAttack, tailStage: typeof createTai
         const c = cosine
         cosine = c * da - sine * db
         sine = c * db + sine * da
+      }
+      if (outL.length) {
+        lastL = outL[outL.length - 1]!
+        lastR = outR[outR.length - 1]!
       }
       angle = (angle + speed * outL.length) % (2 * Math.PI)
       if (closed && rest >= 0) rest = Math.max(0, rest - outL.length)
@@ -167,6 +193,8 @@ export const holeKernel = processor(createAttack, createTail, holeNetworks, unro
 
 declare const sampleRate: number
 declare class AudioWorkletProcessor { readonly port: MessagePort }
+/** Settings along with the tail that the song has for them. */
+export type HoleRecall = { settings: HoleFrame, held: readonly Float32Array[] }
 type Options = { processorOptions: { settings: HoleFrame, held?: readonly Float32Array[] } }
 declare function registerProcessor(name: string, processor: new (options: Options) => AudioWorkletProcessor): void
 function register(kernel: typeof holeKernel, name: string) {
@@ -176,11 +204,12 @@ function register(kernel: typeof holeKernel, name: string) {
     constructor({ processorOptions }: Options) {
       super()
       this.dsp = kernel(sampleRate, processorOptions.settings, processorOptions.held)
-      this.port.onmessage = (e: MessageEvent<'close' | 'read' | HoleFrame>) => {
+      this.port.onmessage = (e: MessageEvent<'close' | 'read' | HoleFrame | HoleRecall>) => {
         if (e.data === 'close') {
           this.active = false
           this.port.postMessage('closed')
         } else if (e.data === 'read') this.port.postMessage(this.dsp.meter)
+        else if ('held' in e.data) this.dsp.update(e.data.settings, e.data.held)
         else {
           const held = this.dsp.update(e.data)
           if (held) this.port.postMessage(held, held.map(line => line.buffer))
