@@ -160,7 +160,8 @@ export function opalKernel(
   const angle = new Float64Array(half + 1),
     previous = new Float64Array(half + 1)
   const peaks = new Uint16Array(half + 1)
-  const maxPeriod = Math.ceil(rate * 1.5)
+  // In samples. The longest spacing is a quarter note at 30 BPM, the slowest song.
+  const maxPeriod = Math.ceil(rate * 2)
   const loop = new Float32Array(maxPeriod)
   const capacity = 9 * maxPeriod + 1
   const source = new Float32Array(2 * size)
