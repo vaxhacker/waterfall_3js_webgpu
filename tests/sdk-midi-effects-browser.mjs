@@ -226,8 +226,13 @@ export async function stripRoutingChecks(page) {
   const returns = outputs.locator('.console > .channels')
   const returnB = await returns.locator('mix-strip[track="TapeB"]').boundingBox()
   const master = await outputs.locator('.console > mix-strip[track="Master"]').boundingBox()
-  if (await returns.evaluate(el => getComputedStyle(el).display === 'grid'))
-    assert.ok(Math.abs(master.x - returnB.x - returnB.width) < 2, 'Return B sits next to Master')
+  assert.equal(await outputs.locator('four-output').count(),1)
+  const tapeOut = await outputs.locator('four-output').boundingBox()
+  assert.ok(tapeOut?.width > 0)
+  if (await returns.evaluate(el => getComputedStyle(el).display === 'grid')) {
+    assert.ok(Math.abs(tapeOut.x - returnB.x - returnB.width) < 2, 'Return B sits next to Tape Out')
+    assert.ok(Math.abs(master.x - tapeOut.x - tapeOut.width) < 2, 'Tape Out sits next to Master')
+  }
   assert.equal(await strips.locator('mixer-channel-name').count(),16)
   assert.equal(await strips.locator('mixer-channel-monitor').count(), 0)
   assert.equal(await strips.getByRole('combobox',{name:/ Audio From$/}).count(),16)

@@ -1,0 +1,391 @@
+import {
+  BLOCK,
+  clamp,
+  type FourCommand,
+  type FourConfig,
+  type FourMessage,
+  type FourStrip,
+  makeConfig,
+  RATE,
+} from '@waterfallmusic/sdk/four-model'
+import { Mods, Strip } from '@waterfallmusic/sdk/four-strip'
+import { createPeakLimiter, type PeakSettings } from '@waterfallsim/studio/audio/peak-limiter'
+
+const protection: PeakSettings = {
+  algorithm: 'Adaptive',
+  factor: 4,
+  gainDb: 0,
+  ceilingDb: -1,
+  kneeDb: 0,
+  releaseMs: 160,
+  holdMs: 13,
+  bypass: false,
+}
+const stereo = (size: number) => [new Float32Array(size), new Float32Array(size)] as const
+const rmsFrames = Math.round(RATE * 0.3)
+
+function wrap(frame: number, a: number, b: number) {
+  const span = b - a
+  const position = a + ((((frame - a) % span) + span) % span)
+  // Fractional reverse playback can round back up to the exclusive boundary.
+  return position < b ? position : a
+}
+
+// Fade across the tape splice and down to silence when the head comes to rest.
+function read(x: Float32Array, at: number, speed: number, a: number, b: number, loop: boolean) {
+  if (at < a || at >= b) {
+    if (!loop) return 0
+    at = wrap(at, a, b)
+  }
+  const i = Math.floor(at)
+  const sample = x[i]!
+  const next = i + 1 < b ? x[i + 1]! : sample
+  const edge = Math.min(1, Math.abs(speed) * 14, (at - a) / 125, (b - at) / 125)
+  return (sample + (next - sample) * (at - i)) * edge
+}
+
+// A delay is a distance along the tape. One motor advances all four tracks.
+// Moving a head changes the local read speed until it settles at the new offset.
+class Offset {
+  target = 0
+  frames = 0
+  previous = 0
+  step = 0
+  jump = false
+
+  advance() {
+    const delta = this.target - this.frames
+    this.previous = this.frames
+    this.jump = Math.abs(delta) > RATE / 4
+    this.frames =
+      this.jump || Math.abs(delta) < 0.001 ? this.target : this.frames + clamp(delta * 0.007, -3, 3)
+    this.step = this.jump ? 0 : this.frames - this.previous
+  }
+}
+
+class Head extends Offset {
+  private old = 0
+  fade = 0
+
+  sample(x: Float32Array, at: number, speed: number, master: Offset, a: number, b: number, loop: boolean) {
+    this.advance()
+    if (master.jump || this.jump) {
+      // Crossfade a seek over six milliseconds instead of traversing every intervening frame.
+      this.old = master.previous + this.previous
+      this.fade = 1
+    }
+    const value = read(x, at - this.frames - master.frames, speed - this.step - master.step, a, b, loop)
+    if (!this.fade) return value
+    const previous = read(x, at - this.old, speed, a, b, loop)
+    const mixed = value + (previous - value) * this.fade
+    this.fade = Math.max(0, this.fade - 1 / 288)
+    return mixed
+  }
+}
+
+/** One cassette deck. Each call renders one stereo quantum at RATE. */
+export class FourEngine {
+  readonly tr = Array.from({ length: 7 }, (_, i) => new Strip(i))
+  t = 0
+  motor = 0
+  private running = false
+  private cfg: FourConfig = makeConfig()
+  private data: Float32Array[] = []
+  private bank?: FourStrip[]
+  private readonly master = new Offset()
+  private readonly heads = Array.from({ length: 4 }, () => new Head())
+  private readonly offsets = [...this.heads, this.master]
+
+  private mods = new Mods()
+  private limiter = createPeakLimiter(RATE)
+  private parallel = createPeakLimiter(RATE)
+  private crush: PeakSettings = protection
+  private readonly align = stereo(this.parallel.latencyFrames)
+  private readonly room = [31, 39, 43, 47, 53, 61].map(ms => ({
+    line: new Float32Array(Math.round((RATE * ms) / 1000)),
+    filtered: 0,
+  }))
+  private frame = 0
+  private dryGain = 1
+  private roomGain = 1
+  private parallelGain = 1
+
+  private readonly levels = stereo(rmsFrames)
+  private readonly peaks = [0, 0]
+  private readonly power = [0, 0]
+  private metered = 0
+  private printing = false
+  private tail = false
+  private written = 0
+  private quiet = 0
+  private decay = 0
+  private resting = 0
+
+  constructor(private readonly post: (message: FourMessage) => void) {}
+
+  private load(data: Float32Array[]) {
+    // No feedback, limiter history, stopped position or meter from the previous cassette.
+    this.finish()
+    if (this.data.length) {
+      this.mods = new Mods()
+      this.limiter = createPeakLimiter(RATE)
+      this.parallel = createPeakLimiter(RATE)
+      for (let i = 0; i < this.tr.length; i++) this.tr[i] = new Strip(i)
+      for (const tap of this.room) {
+        tap.line.fill(0)
+        tap.filtered = 0
+      }
+      for (const line of this.align) line.fill(0)
+      for (const ring of this.levels) ring.fill(0)
+      this.peaks.fill(0)
+      this.power.fill(0)
+    }
+    const frames = data[0]?.length ?? 0
+    this.data = frames && data.length === 4 && data.every(lane => lane.length === frames) ? data : []
+    this.frame = this.t = this.motor = this.metered = 0
+    this.dryGain = this.roomGain = this.parallelGain = 1
+    this.running = false
+    for (const h of this.heads) h.fade = 0
+    this.cfg = {
+      ...this.cfg,
+      a: 0,
+      b: frames / RATE,
+      hand: null,
+      rep: false,
+      delay: [0, 0, 0, 0, 0],
+    }
+  }
+
+  command(d: FourCommand) {
+    this.resting = 0
+    if (d.data) this.load(d.data)
+    if (d.bank?.length === this.tr.length) this.bank = d.bank
+    if ((d.bank || d.data) && this.bank) {
+      const bank = this.bank
+      for (let i = 0; i < this.tr.length; i++) this.tr[i]!.set(bank[i]!)
+      const { algo, push, ceiling, release } = bank[5]!
+      this.crush = {
+        ...protection,
+        algorithm: algo,
+        gainDb: push,
+        ceilingDb: ceiling,
+        kneeDb: 1,
+        releaseMs: release,
+        holdMs: 4,
+      }
+    }
+    if (d.cfg) this.cfg = d.cfg
+    if (d.data || d.cfg) {
+      this.offsets.forEach((offset, i) => {
+        offset.target = Math.round(((this.cfg.delay[i] ?? 0) * RATE) / 1000)
+        if (!this.running && !this.motor) offset.frames = offset.target
+      })
+    }
+    if (d.seek !== undefined) this.t = d.seek * RATE
+    if (d.run !== undefined) this.running = d.run
+    if (d.print) {
+      this.printing = true
+      this.tail = false
+      this.written = this.quiet = this.decay = 0
+    }
+    if (d.print === false) this.finish()
+    if (d.run === false || d.tail) this.stop(!!d.tail)
+  }
+
+  private stop(tail: boolean) {
+    this.running = false
+    this.mods.filled = 0
+    if (this.cfg.rep) this.cfg = { ...this.cfg, rep: false }
+    if (tail && this.printing) this.tail = true
+  }
+
+  private finish() {
+    if (!this.printing) return
+    this.printing = this.tail = false
+    this.post({ done: true })
+  }
+
+  private play() {
+    const c = this.cfg
+    const length = this.data[0]!.length
+    const a = c.loop ? clamp(Math.round(c.a * RATE), 0, length - 1) : 0
+    const b = c.loop ? clamp(Math.round(c.b * RATE), a + 1, length) : length
+    for (let n = 0; n < BLOCK; n++) {
+      let speed = c.hand ?? (this.running ? c.speed * c.dir * c.tension : 0)
+      if (c.mods && c.motor) {
+        const sag =
+          0.53 +
+          0.31 * Math.sin((this.frame * 11 + this.t * 1.7) / RATE) +
+          0.16 * Math.sin((this.t * 67) / RATE)
+        speed *= 1 - 0.68 * c.sag * sag
+      }
+      this.motor += (speed - this.motor) * (c.hand === null ? 0.00079 : 0.003)
+      if (!speed && Math.abs(this.motor) < 1e-7) this.motor = 0
+      if (this.t >= b || this.t < a) {
+        if (c.loop) this.t = wrap(this.t, a, b)
+        else {
+          this.t = clamp(this.t, a, b - 1)
+          this.motor = 0
+          if (this.running) {
+            this.stop(true)
+            this.post({ end: true })
+          }
+        }
+      }
+      this.master.advance()
+      for (let i = 0; i < 4; i++) {
+        const x = this.tr[i]!.x
+        const sample = this.heads[i]!.sample(this.data[i]!, this.t, this.motor, this.master, a, b, c.loop)
+        x[0][n] = x[1][n] = sample
+      }
+      this.t += this.motor
+    }
+  }
+
+  private sends(reverb: Strip, parallel: Strip, out: Strip) {
+    for (let i = 4; i < 7; i++) for (const channel of this.tr[i]!.x) channel.fill(0)
+    for (let i = 0; i < 4; i++) {
+      const source = this.tr[i]!
+      source.run()
+      for (let k = 0; k < 2; k++) {
+        const a = reverb.x[k]!,
+          b = parallel.x[k]!,
+          dry = out.x[k]!
+        for (let n = 0; n < BLOCK; n++) {
+          const sample = source.x[k]![n]!
+          a[n] = a[n]! + source.c.a * sample
+          b[n] = b[n]! + source.c.b * sample
+          dry[n] = dry[n]! + sample
+        }
+      }
+    }
+  }
+
+  private returns(reverb: Strip, parallel: Strip) {
+    const { tone, decay } = reverb.c
+    for (let n = 0; n < BLOCK; n++) {
+      let l = 0,
+        r = 0
+      for (let d = 0; d < this.room.length; d++) {
+        const tap = this.room[d]!
+        const i = (this.frame + n) % tap.line.length
+        const sample = tap.line[i]!
+        tap.filtered += tone * (sample - tap.filtered)
+        const side = d % 2
+        tap.line[i] = reverb.x[side]![n]! + 0.28 * reverb.x[1 - side]![n]! + tap.filtered * decay
+        l += sample * (side ? -0.13 : 0.38)
+        r += sample * (side ? 0.38 : 0.11)
+      }
+      reverb.x[0][n] = l
+      reverb.x[1][n] = r
+    }
+    reverb.run()
+    this.parallel.process(this.crush, parallel.x[0], parallel.x[1], parallel.tmp[0], parallel.tmp[1])
+    parallel.x[0].set(parallel.tmp[0])
+    parallel.x[1].set(parallel.tmp[1])
+    parallel.run()
+  }
+
+  private sum(reverb: Strip, parallel: Strip, out: Strip) {
+    const c = this.cfg
+    const mode = this.printing ? 0 : c.solo
+    const w = this.mods
+    for (let n = 0; n < BLOCK; n++) {
+      w.v += (this.motor * c.rate) / RATE
+      const step = Math.floor(w.v)
+      w.pick = ((step % 4) + 4) % 4
+      w.phase = w.v - step
+      w.choose += 0.005 * ((c.mods && c.selector && mode !== 1 && mode !== 2 ? 0.93 : 0) - w.choose)
+      this.dryGain += 0.006 * ((mode === 0 || mode === 3 ? 1 : 0) - this.dryGain)
+      this.roomGain += 0.006 * ((mode === 0 || mode === 1 ? 1 : 0) - this.roomGain)
+      this.parallelGain += 0.006 * ((mode === 0 || mode === 2 ? 1 : 0) - this.parallelGain)
+      // Match the parallel limiter's lookahead on both other paths.
+      for (let k = 0; k < 2; k++) {
+        const line = this.align[k]!
+        const i = (this.frame + n) % line.length
+        const delayed = line[i]!
+        const dry = out.x[k]![n]!
+        const selected = w.choose > 1e-7 ? w.add(this.tr, k, n, dry) : dry
+        line[i] = selected * this.dryGain + reverb.x[k]![n]! * this.roomGain
+        out.x[k]![n] = delayed + parallel.x[k]![n]! * this.parallelGain
+      }
+    }
+    out.run()
+    w.process(c, out.x)
+  }
+
+  private record(left: Float32Array, right: Float32Array) {
+    this.post({ pcm: [left.slice(), right.slice()] })
+    this.written += BLOCK
+    if (this.tail) {
+      this.decay += BLOCK
+      for (let i = 0; i < BLOCK; i++) {
+        const level = Math.max(Math.abs(left[i]!), Math.abs(right[i]!))
+        this.quiet = level < 0.0001 ? this.quiet + 1 : 0
+      }
+    }
+    if (this.written >= RATE * 120 || this.quiet >= RATE / 2 || this.decay >= RATE * 10) this.finish()
+  }
+
+  private measure(left: Float32Array, right: Float32Array) {
+    for (let k = 0; k < 2; k++) {
+      const samples = k ? right : left
+      const ring = this.levels[k]!
+      let power = this.power[k]!,
+        peak = this.peaks[k]!,
+        i = this.frame % rmsFrames
+      for (let n = 0; n < BLOCK; n++) {
+        const value = samples[n]!
+        peak = Math.max(peak, Math.abs(value))
+        power -= ring[i]!
+        ring[i] = value * value
+        power += ring[i]!
+        if (++i === rmsFrames) i = 0
+      }
+      this.power[k] = power
+      this.peaks[k] = peak
+    }
+    this.metered += BLOCK
+    if (this.metered < RATE / 35) return
+    this.metered = 0
+    const meter = this.limiter.meter
+    this.post({
+      t: this.t / RATE,
+      v: this.motor,
+      lag: this.offsets.map(h => (h.frames * 1000) / RATE),
+      picked: this.mods.pick,
+      rms: this.power.map(x => Math.sqrt(Math.max(0, x) / rmsFrames)),
+      peak: this.peaks.slice(),
+      tp: Math.max(meter.left, meter.right),
+      bar: this.tr.map((s, i) => (i < 4 ? Math.sqrt(Math.max(0, s.energy) / s.hist.length) : s.max)),
+      gr: this.tr.map(s => (s.c.sq && s.c.comp ? s.cell.reduction : 0)),
+      limit: meter.reduction,
+      parallel: this.parallel.meter.reduction,
+    })
+    this.peaks.fill(0)
+    for (const strip of this.tr) strip.max = 0
+  }
+
+  process(left: Float32Array, right: Float32Array) {
+    // Let the motor, room and limiter decay through the maximum tail.
+    // An idle desk should not keep running seven strips on the audio thread.
+    if (this.running || this.printing || this.cfg.hand !== null) this.resting = 0
+    else this.resting += BLOCK
+    if (!this.data.length || !this.bank || this.resting > RATE * 10) {
+      left.fill(0)
+      right.fill(0)
+      return
+    }
+    const reverb = this.tr[4]!,
+      parallel = this.tr[5]!,
+      out = this.tr[6]!
+    this.play()
+    this.sends(reverb, parallel, out)
+    this.returns(reverb, parallel)
+    this.sum(reverb, parallel, out)
+    this.limiter.process(protection, out.x[0], out.x[1], left, right)
+    if (this.printing) this.record(left, right)
+    this.measure(left, right)
+    this.frame += BLOCK
+  }
+}

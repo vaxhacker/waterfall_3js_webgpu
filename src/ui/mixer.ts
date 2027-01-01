@@ -609,6 +609,7 @@ export class SoundMixer extends AudioPanel {
           ${this.haptics === false ? nothing : html`<haptic-strip data-channel="H" role="group" aria-label="Haptics channel"
             .mix=${this.audio?.haptics} .paused=${this.paused} .selected=${!!this.haptic}
             @select-haptics=${this.showHaptics}></haptic-strip>`}
+          ${this.audioStrips ? html`<slot name="monitor"></slot>` : nothing}
         </div>
         ${this.strip('Master')}
       </div>

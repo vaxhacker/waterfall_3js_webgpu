@@ -18,6 +18,8 @@ import { historyApp, historyKeys } from '@waterfallmusic/sdk/history-window'
 import { historyInput } from '@waterfallmusic/sdk/history-input'
 import { explorerApp } from '@waterfallmusic/sdk/explorer'
 import { exportApp } from '@waterfallmusic/sdk/export-window'
+import '@waterfallmusic/sdk/four-output'
+import { MusicFour } from '@waterfallmusic/sdk/four'
 import { holdPattern, releasePatterns } from '@waterfallmusic/sdk/pattern-slot'
 import { dspLabApp } from '@waterfallmusic/sdk/dsp-lab'
 import { audioSettingsApp } from '@waterfallmusic/sdk/audio-settings'
@@ -160,6 +162,8 @@ export function createWorkstation(
   const script = new MusicScript(project, transport, commands)
   const encode = () => exportSong(project, transport.duration)
   const exporter = exportApp(project, save)
+  // The window can close between passes. Keep the tape on this desk until the host closes it.
+  let four: MusicFour | undefined
   const mixer = {
     ...clips,
     get selectedTrack() {
@@ -213,6 +217,7 @@ export function createWorkstation(
     'interface',
     'midi',
     'mixer',
+    'four',
     'lfo',
     'octopus',
     'bindings',
@@ -233,6 +238,7 @@ export function createWorkstation(
     @open-extension=${(e: CustomEvent<string>) => launcher.open(e.detail)}></instrument-menu>${historyKeys(history)}`
   shell.toolbar = () =>
     html`<music-dock>
+      <four-status .project=${project}></four-status>
       ${keyed(project.scene, html`<music-toolbar .transport=${transport} .picture=${appearance.picture()} .openExport=${() => shell.launch('export', exporter.focus)}></music-toolbar>`)}
     </music-dock>${mapping.render()}${appearance.tips()}`
   let scopeSettings: SpectraSettings | undefined
@@ -315,6 +321,22 @@ export function createWorkstation(
         })
       }
     }),
+    {
+      id: 'four',
+      title: 'Waterfall Four',
+      description: 'Four-track cassette recorder · Tape mixdown, scrub and stereo print',
+      icon: 'cassette',
+      width: 1270,
+      view: () => {
+        if (!four) {
+          four = new MusicFour()
+          four.project = project
+          four.transport = transport
+          four.save = save
+        }
+        return html`${four}`
+      },
+    },
     exporter.app,
     audioSettingsApp(musicOutput, audio),
     dspLabApp(project),
@@ -400,7 +422,7 @@ export function createWorkstation(
           })}`
         }} .channelNames=${project.audioNames} @add-track=${addAudioTrack}
         @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${project.scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
-        .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}></sound-mixer>`
+        .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}><four-output slot="monitor" .project=${project}></four-output></sound-mixer>`
       },
     },
   )
@@ -607,6 +629,7 @@ export function createWorkstation(
     automation.close()
     history.close()
     windows.close()
+    four?.dispose()
     disconnect()
     controls.devices.midi.disconnect()
     controls.devices.clear()

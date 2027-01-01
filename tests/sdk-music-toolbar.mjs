@@ -255,6 +255,55 @@ async function songChecks(page,toolbar,drawer) {
   })
 }
 
+// Tape controls belong to the cassette. Reopening its window recovers the same
+// deck while the song stays where the toolbar left it.
+export async function cassetteChecks(page,toolbar = page.locator('music-dock > music-toolbar')) {
+  const song = () => page.evaluate(() => {
+    const { transport, documents } = window.waterfallMusic
+    return [transport.describe(),documents.save()]
+  })
+  const before = await song()
+  const deck = page.locator('#desktop-four music-four')
+  const close = page.getByRole('button',{name:'Close Waterfall Four',exact:true})
+  const viewport = page.viewportSize()
+  await page.locator('nav button[data-id=four]').click()
+  await deck.waitFor()
+  const first = await deck.elementHandle()
+  try {
+    assert.equal(await page.locator('music-toolbar').count(),1)
+    assert.equal(await page.locator('midi-channel-mixer').count(),0)
+    assert.equal(await deck.locator('#link').getAttribute('aria-pressed'),'false')
+    await deck.locator('#link').click()
+    await deck.locator('#only').click()
+    await close.click()
+    await deck.waitFor({state:'detached'})
+    // Leave Tape Only without reopening the deck or mixer.
+    const restore = page.getByRole('button',{name:/Restore song audio/})
+    await restore.click()
+    await restore.waitFor({state:'hidden'})
+    if (viewport) await page.setViewportSize({width:390,height:844})
+    await page.getByRole('button',{name:'Apps',exact:true}).click()
+    const search = page.getByRole('combobox',{name:'Find an app'})
+    await search.fill('Waterfall Four')
+    await search.press('Enter')
+    await deck.waitFor()
+    assert.ok(await deck.evaluate((el,first) => el === first,first))
+    assert.equal(await deck.locator('#only').getAttribute('aria-pressed'),'false')
+    assert.equal(await deck.locator('#link').getAttribute('aria-pressed'),'true')
+    await deck.locator('#link').click()
+    assert.ok(await page.locator('nav button[data-id=four]').isVisible())
+    const windowBox = await page.locator('#desktop-four').boundingBox()
+    const dock = await toolbar.boundingBox()
+    assert.ok(windowBox.y + windowBox.height <= dock.y + 1)
+    await close.click()
+    await deck.waitFor({state:'detached'})
+    assert.deepEqual(await song(),before)
+  } finally {
+    await first.dispose()
+    if (viewport) await page.setViewportSize(viewport)
+  }
+}
+
 export async function toolbarChecks(page) {
   const toolbar = page.locator('music-dock > music-toolbar')
   const openMixer = () => page.evaluate(() => window.waterfallMusic.desktop.open('midi'))
@@ -313,7 +362,9 @@ export async function toolbarChecks(page) {
   // The bar is all there is on an empty desk, and still does everything.
   await page.evaluate(()=>window.waterfallMusic.launcher.close('steps'))
   assert.equal(await page.locator('desktop-window').count(),0)
+  // Do the coordinate-based drags before the cassette check changes the viewport.
   await handChecks(page,toolbar,drawer)
+  await cassetteChecks(page,toolbar)
   await page.evaluate(()=>window.waterfallMusic.launcher.open('steps'))
   await panel.waitFor()
   assert.equal(await (await field('Concert A')).inputValue(),'440')
