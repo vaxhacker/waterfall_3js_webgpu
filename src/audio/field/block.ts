@@ -27,6 +27,8 @@ export function studioBlock(module: WebAssembly.Module | undefined, rate: number
   try {
     const { memory, run } = new WebAssembly.Instance(module).exports
     if (!(memory instanceof WebAssembly.Memory) || typeof run !== 'function') return
+    // Capture the checked export for the worklet's process callback.
+    const renderBlock = run
     const bytes = memory.buffer
     const input = Array.from({ length: 6 }, (_, j) => new Float32Array(bytes, j * 512, 128))
     const mix = new Float64Array(bytes, 3072, 512)
@@ -62,7 +64,7 @@ export function studioBlock(module: WebAssembly.Module | undefined, rate: number
         else if (channel.length !== 128) return false
         else input[j]!.set(channel)
       }
-      run(end)
+      renderBlock(end)
       if (peaks) for (let j = 0; j < 8; j++) peaks[j] = Math.max(peaks[j]!, slots[j]![51]!)
       return true
     }
