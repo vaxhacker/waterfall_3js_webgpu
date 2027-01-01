@@ -243,7 +243,10 @@ export class RollGrid extends LitElement {
       const widest = this.most * 1.05
       this.steps = Math.min(this.steps, widest)
       this.left = Math.min(this.left, widest - this.steps)
-      if (this.cursor.at >= this.most) this.cursor = { ...this.cursor, at: this.left }
+      // The first step on show. The left edge itself can lie between two steps.
+      const first = Math.ceil(this.left / this.grid) * this.grid
+      if (this.cursor.at >= this.most)
+        this.cursor = { ...this.cursor, at: Math.min(first, this.most - this.grid) }
     }
     if (!other && !changed.has('notes') && !changed.has('length')) return
     // A song, an undo or another view changed the notes under the finger.

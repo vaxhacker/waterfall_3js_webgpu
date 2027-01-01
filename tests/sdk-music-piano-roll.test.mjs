@@ -968,3 +968,21 @@ test('shorter bars cancel a drag beyond the new end even if the notes have not c
   assert.ok(grid.left + grid.steps <= grid.most * 1.05)
   grid.remove()
 })
+
+test('Enter after the bars became shorter writes on the grid', async t => {
+  const { window } = (await import('./midi/desk-page.mjs')).musicDesk(t)
+  const grid = window.document.createElement('roll-grid')
+  window.document.body.append(grid)
+  await grid.updateComplete
+  const edits = []
+  grid.addEventListener('roll-change', e => edits.push(e.detail))
+  // The cursor stands in a bar that goes away, and the view ends between two steps.
+  Object.assign(grid, { fitted: false, left: 160, cursor: { at: 168, note: 60 }, bar: 8, most: 128 })
+  await grid.updateComplete
+  assert.notEqual(grid.left % grid.grid, 0)
+  grid.shadowRoot.querySelector('svg[role="application"]').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  const { at } = edits.at(-1).notes[0]
+  assert.equal(at % grid.grid, 0)
+  assert.ok(at >= grid.left && at < grid.most, String(at))
+  grid.remove()
+})
