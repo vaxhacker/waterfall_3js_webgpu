@@ -178,6 +178,51 @@ try {
     for (const [frames, expected, channels] of lengths) assert.deepEqual([frames, channels], [expected, 2])
   })
 
+  await check('Avenue in the exported mix follows the strip and the Main controls exactly once', async () => {
+    // A wire can pass the neutral check even if the plug-in never loaded.
+    // Invert just one ear, cut the other and bypass with both edits still
+    // set. A parallel dry copy or a lost edit then fails a different check.
+    for (const bus of ['Grains', 'Master']) {
+      const result = await page.evaluate(async bus => {
+        const { seeded, peak, apart } = test
+        const p = new kit.MusicProject()
+        try {
+          p.sequence.clock(120, 16)
+          p.tune({ audioLevel: 55, audioLimiterBypass: 1 })
+          // Stay well below the deck's soft peak guard. It follows a track
+          // insert but precedes Main, so hot tones give different ratios.
+          p.sequence.editChain(2, { add: 'onewave' })
+          p.sequence.setChannel(2, { volume: 30, expression: 100, pan: 64 })
+          p.routeAudio(2, 'Grains')
+          p.sequence.setStep(2, 1, { note: 60, velocity: 96, gate: 100, time: 8 })
+          const read = async () => {
+            const file = await seeded(() => kit.renderSong(p, .2))
+            return [file.getChannelData(0), file.getChannelData(1)]
+          }
+          const [l, r] = await read()
+          const uid = kit.addStripDevice(p, bus, 'strip:Avenue')
+          const device = () => kit.stripDevices(p, bus).find(row => row.uid === uid)
+          const error = ([a, b]) => Math.max(apart(a, l), apart(b, r))
+          const clean = error(await read())
+          device().settings.write({ InputOn: 1, InputLink: 0, Lpole: 1, outLink: 0, Rfader: -12 })
+          const [left, right] = await read()
+          device().setBypassed(true)
+          const bypass = error(await read())
+          return {
+            level: Math.min(peak(l), peak(r)), clean, bypass,
+            inversion: apart(left, l.map(x => -x)), gain: 20 * Math.log10(peak(right) / peak(r)),
+          }
+        } finally {
+          p.close()
+        }
+      }, bus)
+      assert.ok(result.level > .001, bus + ' needs a non-silent reference in both ears')
+      assert.ok(result.clean < 1e-6 && result.bypass < 1e-6, bus + ' changed neutral or bypassed audio')
+      assert.ok(result.inversion < 1e-6, bus + ' missed or doubled the polarity edit')
+      assert.ok(Math.abs(result.gain + 12) < .05, bus + ' measured ' + result.gain + ' dB')
+    }
+  })
+
   await check('waits for recordings that load along the way', async () => {
     for (const device of ['studio:scripture', 'studio:apollo']) {
       const began = Date.now()
