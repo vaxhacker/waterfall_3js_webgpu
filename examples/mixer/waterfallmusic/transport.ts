@@ -1090,7 +1090,8 @@ export class MusicTransport extends EventTarget {
       else if (changed) this.offset = loop ? rest : Math.min(cue, this.duration)
     } else if (changed) this.retime(ctx, rest, rounds, oldTempo)
     else {
-      this.cancelRecall(true)
+      // A player with another loop can still wait for its turn, 16 ms at most. The clock and
+      // MIDI follow that loop already, so it has to come. New notes or a new range replace it.
       this.edited(new Event('change'))
       if (loop && (previous?.start !== range?.start || previous?.length !== range?.length)) this.moveLoop()
     }
