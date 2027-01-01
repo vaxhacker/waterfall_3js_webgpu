@@ -431,7 +431,10 @@ for (const id of ['glaciermill', 'sluicebox', 'looptavern']) {
     assert.equal(taps[0].bus, 'Falls')
     song.routeStrip('Bells', 'Falls')
     rack.at(.08)
+    // Its input is gone at once. The output fades for 16 ms.
     assert.ok(taps[0].closed)
+    assert.ok(!part.units[0].closed)
+    rack.at(.097)
     assert.ok(part.units[0].closed)
     song.routeStrip('Bells', 'main')
     song.listenTo('Falls', 'Bells', 'post')
