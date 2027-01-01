@@ -2,10 +2,12 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
-## 1.31.0 · A quicker start for the waterfall in Firefox
+## 1.31.0 · A quicker Firefox start and new sounds for Waterfall Avenue
 
 - Firefox starts drawing the current waterfall before preparing effects for the next scene.
 - For a lighter picture on desktop, open the simulator with ?lite=quick at the end of the home address. Quick uses less detail and runs at up to 30 frames per second. Remove ?lite=quick to return to your usual settings.
+- In WaterfallMusic, try eleven new Waterfall Avenue presets. Turn up Bend to fold the peaks, sweep a resonant filter with Acid or switch on Turbo for a rougher attack. Two meters show the input and output levels.
+- New Avenue strips open with Input, Tone and Filter on. Older songs keep their settings and the new controls start at zero.
 
 ## 1.30.0 · Set the length, meter and loop in WaterfallMusic
 
