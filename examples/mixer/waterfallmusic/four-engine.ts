@@ -7,9 +7,10 @@ import {
   type FourMessage,
   type FourStrip,
   makeConfig,
+  type TapeEdit,
   RATE,
 } from '@waterfallmusic/sdk/four-model'
-import { Glide } from '@waterfallmusic/sdk/four-socket'
+import { Glide, Join } from '@waterfallmusic/sdk/four-socket'
 import { Mods, Strip } from '@waterfallmusic/sdk/four-strip'
 import { yieldToPage } from '@waterfallmusic/sdk/wave'
 import { createPeakLimiter, type PeakSettings } from '@waterfallsim/studio/audio/peak-limiter'
@@ -84,20 +85,24 @@ class Offset {
 class Head extends Offset {
   private old = 0
   fade = 0
+  /** For what a fade between two places on the tape cannot cover. */
+  readonly join = new Join()
 
   sample(x: Float32Array, at: number, speed: number, master: Offset) {
     this.advance()
     if (master.jump || this.jump) {
       // Crossfade a seek over six milliseconds instead of traversing every intervening frame.
+      // A second seek inside that time leaves the first fade half way.
+      if (this.fade) this.join.cut()
       this.old = master.previous + this.previous
       this.fade = 1
     }
     const value = read(x, at - this.frames - master.frames, speed - this.step - master.step)
-    if (!this.fade) return value
+    if (!this.fade) return this.join.next(value)
     const previous = read(x, at - this.old, speed)
     const mixed = value + (previous - value) * this.fade
     this.fade = Math.max(0, this.fade - 1 / 288)
-    return mixed
+    return this.join.next(mixed)
   }
 }
 
@@ -137,6 +142,8 @@ export class FourEngine {
   private readonly power = [0, 0]
   private metered = 0
   private resting = 0
+  /** Both speakers, for a cassette that is taken out while it plays. */
+  private readonly outlets = [new Join(), new Join()] as const
 
   constructor(
     private readonly post: (message: FourMessage) => void,
@@ -174,6 +181,7 @@ export class FourEngine {
     this.dryGain = this.roomGain = this.parallelGain = 1
     this.running = false
     for (const h of this.heads) h.fade = 0
+    for (const outlet of this.outlets) outlet.cut()
     this.cfg = {
       ...this.cfg,
       hand: null,
@@ -205,7 +213,7 @@ export class FourEngine {
     this.resting = 0
     if (d.turn !== undefined) this.turn = d.turn
     if (d.data) this.load(d.data)
-    if (d.edits) writeTape(this.data, d.edits)
+    if (d.edits) this.edit(d.edits)
     if (d.bank?.length === this.tr.length) this.bank = d.bank
     if ((d.bank || d.data) && this.bank) {
       for (let i = 0; i < this.tr.length; i++) this.configure(i, this.bank[i]!)
@@ -234,10 +242,22 @@ export class FourEngine {
       // A normal stop coasts. A stopped seek must stay exactly where it lands,
       // even if the motor and individual heads were still moving.
       if (d.seek !== undefined) {
+        // The heads let go of the tape within a few milliseconds.
+        if (this.motor) for (const h of this.heads) h.join.cut()
         this.motor = 0
         for (const h of this.heads) h.fade = 0
         for (const offset of this.offsets) offset.frames = offset.target
       }
+    }
+  }
+
+  /** A head can stand in the middle of the span that changes. */
+  private edit(edits: TapeEdit[]) {
+    writeTape(this.data, edits)
+    for (const { lane, start, samples } of edits) {
+      const head = this.heads[lane]!
+      const at = this.t - head.frames - this.master.frames
+      if (at > start - 1 && at < start + samples.length) head.join.cut()
     }
   }
 
@@ -408,6 +428,14 @@ export class FourEngine {
     for (const strip of this.tr) strip.max = 0
   }
 
+  private land(left: Float32Array, right: Float32Array) {
+    const [l, r] = this.outlets
+    for (let n = 0; n < BLOCK; n++) {
+      left[n] = l.next(left[n]!)
+      right[n] = r.next(right[n]!)
+    }
+  }
+
   process(left: Float32Array, right: Float32Array) {
     // Let the motor, room and limiter decay through the maximum tail.
     // An idle desk should not keep running seven strips on the audio thread.
@@ -416,6 +444,7 @@ export class FourEngine {
     if (!this.data.length || !this.bank || this.resting > RATE * 10) {
       left.fill(0)
       right.fill(0)
+      this.land(left, right)
       return
     }
     const reverb = this.tr[4]!,
@@ -426,6 +455,7 @@ export class FourEngine {
     this.returns(reverb, parallel)
     this.sum(reverb, parallel, out)
     this.limiter.process(protection, out.x[0], out.x[1], left, right)
+    this.land(left, right)
     this.measure(left, right)
     this.frame += BLOCK
   }
