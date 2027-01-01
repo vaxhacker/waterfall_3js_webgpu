@@ -584,6 +584,14 @@ const stripOf = (id: InstrumentId): Strip | undefined => {
   const { bus }: InstrumentSpec = instruments[id]
   return mixerBuses.find(strip => strip.id === bus)
 }
+/** The Grains presets of WaterfallSim cut up its live waterfall, which a song
+ * does not have. Here they cut up the recorded water that Default plays. That
+ * is louder. Half the level puts all four within 4.5 dB of Default, both by
+ * loudness (BS.1770) and by peak, over 24 s at 120 BPM. */
+const recordedWater = (patch: DevicePatch): DevicePatch =>
+  patch.audioGrainLive === undefined
+    ? patch
+    : { ...patch, audioGrainLive: 0, audioGrains: Math.round(Number(patch.audioGrains) / 2) }
 // The programs of the sensor also shape how fast it follows a sound.
 const follower = ['chainAttack', 'chainHold', 'chainRelease', 'chainDepth', 'chainAdsr']
 function studioSettings(project: MusicProject, id: InstrumentId): DeviceSettings {
@@ -607,7 +615,7 @@ function studioSettings(project: MusicProject, id: InstrumentId): DeviceSettings
       ...banksFor(id).flatMap(bank =>
         asList(bank.recipes).map(recipe => ({
           name: recipe.name,
-          patch: kept(prepareRecipe(recipe, bank.base, preservedKeys(bank)).patch, keys),
+          patch: recordedWater(kept(prepareRecipe(recipe, bank.base, preservedKeys(bank)).patch, keys)),
         })),
       ),
     ],
