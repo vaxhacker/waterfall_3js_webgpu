@@ -1,4 +1,4 @@
-import { generators, playingIds } from '@waterfallmusic/sdk/generators/bank'
+import { generators } from '@waterfallmusic/sdk/generators/bank'
 import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
 import { devices, outputChannel, type Id } from '@waterfallmusic/sdk/constellation/bank'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
@@ -21,7 +21,7 @@ export function patterns(project: MusicProject, n: number) {
 export function players(
   project: MusicProject,
   n: number,
-  chain = project.sequence.chain(n),
+  chain = project.sequence.chainLayout(n),
   notesOnly = false,
 ) {
   const on = (title: string) => ({ title, bypassed: false })
@@ -47,24 +47,22 @@ export function players(
 /** What a track plays: its first instrument, else what makes its notes. */
 function plays(project: MusicProject, n: number) {
   const { sequence } = project
-  const chain = sequence.chain(n)
+  const chain = sequence.chainLayout(n)
   const [instrument] = players(project, n, chain)
   if (instrument) return instrument.title
   const maker = chain.order.map(id => deviceBank.get(id)).find(d => d?.kind === 'generator')
   if (maker) return maker.title
   for (const lane of channelNumbers) {
     if (sequence.track(lane).channel !== n) continue
-    const source = sequence.generator(lane)
-    const id = source.stages && playingIds(source)[0]
+    const id = sequence.sourceSummary(lane).placed?.[0]
     if (id) return generators[id]!.title
   }
-  const steps = channelNumbers.some(
-    i =>
-      sequence.track(i).channel === n &&
-      (sequence.generator(i).active ||
-        (sequence.pxEnabled(i) && patternSlots.some(slot => sequence.occupied(i, slot)))),
-  )
-  return steps ? 'PX-24XXL' : undefined
+  const plays = channelNumbers.some(i => {
+    if (sequence.track(i).channel !== n) return false
+    const { active, steps } = sequence.sourceSummary(i)
+    return active || (steps && patternSlots.some(slot => sequence.occupied(i, slot)))
+  })
+  return plays ? 'PX-24XXL' : undefined
 }
 
 /** Keep typed names as they are. Number a default that is already taken. */

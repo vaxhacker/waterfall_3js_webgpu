@@ -136,9 +136,8 @@ test('a chain belongs to a MIDI track or to an audio strip', t => {
   assert.equal(stripOf(project, { channel: 1 }), undefined)
 })
 
-test('the FX number of a track counts the effects in its chain and on its audio strip', () => {
-  const project = new MusicProject()
-  project.addMidiTrack()
+test('the FX number of a track counts the effects in its chain and on its audio strip', t => {
+  const { project, sequence } = desk(t)
   addDevice(project, 1, 'chain:pitch')
   addDevice(project, 1, 'wf33')
   assert.equal(effectCount(project, 1), 0, 'A note tool and an instrument are no effects')
@@ -149,4 +148,40 @@ test('the FX number of a track counts the effects in its chain and on its audio 
   assert.equal(effectCount(project, 1), 3)
   devicesOn(project, 1).find(d => d.uid.endsWith(':Reverb')).remove()
   assert.equal(effectCount(project, 1), 2)
+  sequence.editChain(1, { bypass: 'cabinet', off: true })
+  addDevice(project, 1, 'constellation:bentreed')
+  project.routeAudio(2, project.audioTo(1))
+  const check = (channel, count) => {
+    assert.equal(effectCount(project, channel), count)
+    assert.equal(trackDevices(project, channel).filter(d => d.entry.kind === 'effect').length, count)
+  }
+  check(1, 3)
+  check(2, 2)
+  check(3, 0)
+  project.routeAudio(1, 'off')
+  check(1, 1)
+})
+
+test('reading strip connections and device switches leaves the editable song alone', t => {
+  const { sequence } = desk(t)
+  sequence.setStep(1, 12, { note: 60, velocity: 80 })
+  assert.equal(sequence.sourceSummary(1).written, true)
+  assert.equal(sequence.sourceSummary(1, 8).written, false, 'the shorter loop omits step 12')
+  sequence.setRouting(2, {
+    feed: { source: 1, stage: 'channel-pre', onStrip: true },
+    take: { active: true, length: 16, notes: [{ at: 1, length: 1, note: 60, velocity: 90 }] },
+  })
+  sequence.editChain(2, { add: 'pitch' })
+  sequence.editChain(2, { bypass: 'pitch', off: true })
+  const route = sequence.routing(2)
+  const chain = sequence.chain(2)
+  const summary = sequence.routeSummary(2)
+  const layout = sequence.chainLayout(2)
+  assert.deepEqual(summary, { feed: route.feed, to: route.to, pianoRoll: true })
+  assert.deepEqual(layout, { order: chain.order, bypassed: chain.bypassed })
+  summary.feed.source = 4
+  layout.bypassed.pop()
+  layout.order.pop()
+  assert.deepEqual(sequence.routing(2), route)
+  assert.deepEqual(sequence.chain(2), chain)
 })

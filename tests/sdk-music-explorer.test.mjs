@@ -877,3 +877,68 @@ test('Explorer bounds each slice edit against live markers and preserves the cut
   await settle()
   assert.deepEqual(markers(), [10, 50])
 })
+
+test('playback updates live mixer controls without rebuilding the desk or its routes', async t => {
+  const { window, desk, p, shell, settle } = mounted(t)
+  const { desktop, transport } = desk
+  const bus = p.addAudioTrack()
+  await desktop.open('history')
+  await desktop.open('interface')
+  await settle()
+  assert.equal(desktop.isOpen('midi'), false)
+  let renders = 0
+  const render = shell.render.bind(shell)
+  shell.render = () => { renders++; return render() }
+
+  // Deliver one live frame per display interval, without opening a sound device.
+  let now = window.performance.now()
+  window.performance.now = () => now
+  let frame
+  Object.defineProperty(p, 'live', { get: () => frame ?? p.settings })
+  const tick = async level => {
+    frame = { ...p.settings, audioLevel: level }
+    now += 110
+    transport.dispatchEvent(new window.Event('tick'))
+    await settle()
+  }
+  await tick(42)
+  assert.equal(renders, 0, 'static windows do not need transport frames')
+
+  await desktop.open('mixer')
+  await settle()
+  const mixer = shell.shadowRoot.querySelector('sound-mixer')
+  const panel = mixer.parentElement
+  const master = () => mixer.shadowRoot.querySelector('.console mix-strip[track=Master]')
+    .shadowRoot.querySelector('audio-fader')
+  const strips = mixer.audioStrips
+  assert.equal(master().value, 42)
+  renders = 0
+  await tick(35)
+  assert.equal(master().value, 35)
+  assert.equal(mixer.audioStrips, strips)
+  assert.equal(renders, 0)
+
+  panel.folded = true
+  await panel.updateComplete
+  await tick(19)
+  assert.equal(master().value, 35, 'a folded window does not paint')
+  panel.folded = false
+  await settle()
+  assert.equal(master().value, 19, 'unfolding catches up without another tick')
+  Object.defineProperty(window.document, 'hidden', { configurable: true, value: true })
+  await tick(28)
+  assert.equal(master().value, 19)
+  delete window.document.hidden
+  window.document.dispatchEvent(new window.Event('visibilitychange'))
+  await settle()
+  assert.equal(master().value, 28)
+  assert.equal(renders, 0)
+
+  p.renameAudio(1, 'Echoes')
+  await settle()
+  assert.equal(mixer.audioStrips.get(bus).title, 'Echoes')
+  frame = undefined
+  transport.dispatchEvent(new window.Event('change'))
+  await settle()
+  assert.equal(master().value, p.settings.audioLevel, 'transport changes bypass the display gate')
+})

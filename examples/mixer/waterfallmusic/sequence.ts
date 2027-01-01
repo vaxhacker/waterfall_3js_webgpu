@@ -535,6 +535,25 @@ export class StepSequence extends EventTarget {
     const state = this.sources[address(track)]!
     return structuredClone(live ? this.playingGenerator(track, state) : state)
   }
+  /** What a source row shows, without cloning generator patches or step cells. */
+  sourceSummary(track: number, through = voiceCount) {
+    const i = address(track)
+    const state = this.sources[i]!
+    const { active, layer, patches } = state
+    const { take } = this.routes[i]!
+    const pattern = this.row(track, this.playingSlot(track))
+    const written = pattern !== silent && pattern.steps.some((step, i) => i < through && step.velocity)
+    return {
+      active,
+      layer,
+      written,
+      steps: this.pxEnabled(track),
+      /** The generators that have a place of their own in the order, if it is stored. */
+      placed: state.stages && playingIds(state),
+      /** Those among them that are drawn into the piano roll and no longer play themselves. */
+      drawn: take?.active ? (take.captured?.filter(id => !patches[id]?.stepSource) ?? []) : [],
+    }
+  }
   /** Presses belong to this track, not to the program, history or saved pattern. */
   holdGenerator(track: number, id: string, edit: Record<string, number>) {
     const state = this.sources[address(track)]!
@@ -1030,6 +1049,11 @@ export class StepSequence extends EventTarget {
   private routes: TrackRouting[] = channelNumbers.map(() => ({}))
   routing(track: number): TrackRouting {
     return structuredClone(this.routes[address(track)]!)
+  }
+  /** A mixer needs the connections and source, without copying a piano roll. */
+  routeSummary(track: number) {
+    const { feed, to, take } = this.routes[address(track)]!
+    return { feed: feed && { ...feed }, to, pianoRoll: !!take?.active }
   }
   replaceRouting(routes: readonly TrackRouting[]) {
     this.connect(routes)
@@ -1649,6 +1673,11 @@ export class StepSequence extends EventTarget {
   chain(n: number): MidiChain {
     return structuredClone(this.chains[address(n)]!)
   }
+  /** Device names and switches for strip labels. Leave patches with the editor. */
+  chainLayout(n: number) {
+    const { order, bypassed } = this.chains[address(n)]!
+    return { order: order.slice(), bypassed: bypassed.slice() }
+  }
   setChain(n: number, chain: MidiChain) {
     this.chains[address(n)] = readMidiChain(chain)
     this.passes = this.cycle(this.span)
@@ -1737,6 +1766,7 @@ export class StepSequence extends EventTarget {
   }
   occupied(track: number, slot: number) {
     const p = this.row(track, slot)
+    if (p === silent) return false
     return (
       p.baseNote !== 60 ||
       p.durationMs !== 0 ||

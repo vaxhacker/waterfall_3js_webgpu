@@ -101,7 +101,12 @@ export function stripState(project: MusicProject, bus: Bus, s: Settings) {
 }
 
 /** Why nothing comes out of a return, or that only its effects do. */
-export function returnState(project: MusicProject, id: ReturnId, s: Settings) {
+export function returnState(
+  project: MusicProject,
+  id: ReturnId,
+  s: Settings,
+  sources?: ReadonlyMap<Bus, unknown>,
+) {
   // A meter can still ask once after the return has gone.
   if (!project.returns.includes(id)) return ''
   const channel = project.returnChannel(id)
@@ -136,13 +141,12 @@ export function returnState(project: MusicProject, id: ReturnId, s: Settings) {
     ).has(channel)
   }
   if (!fed(selected)) return 'No open sends'
-  const inputs = project.audioInputSources()
+  const inputs = sources ?? project.audioInputSources()
   return fed(selected.filter(bus => inputs.has(bus))) ? 'Wet only' : 'No input'
 }
 
 /** Pre or Post for everything that is sent here, and where the return plays. */
-function returnRouting(project: MusicProject) {
-  const titles = stripTitles(project)
+function returnRouting(project: MusicProject, titles: ReadonlyMap<Bus, string>) {
   const controls = (id: ReturnId) => {
     const here = 'Return ' + id
     const current = project.returnOutput(id)
@@ -179,8 +183,12 @@ function returnActions(project: MusicProject, id: ReturnId) {
 }
 
 /** The returns for `sound-mixer`, by the channel that carries their effects. */
-export function returnStrips(project: MusicProject): Map<TrackId, PatchedStrip> {
-  const routing = returnRouting(project)
+export function returnStrips(
+  project: MusicProject,
+  inputs = project.audioInputSources(),
+  titles = stripTitles(project, inputs),
+): Map<TrackId, PatchedStrip> {
+  const routing = returnRouting(project, titles)
   return new Map(
     project.returns.map(id => {
       const senders = [...project.tracks.audio, ...project.returns]
@@ -191,12 +199,12 @@ export function returnStrips(project: MusicProject): Map<TrackId, PatchedStrip> 
         title: project.returnLabel(id),
         input: project.returnLabel(id),
         // The status also depends on routes, which no setting shows.
-        summary: returnState(project, id, project.settings),
+        summary: returnState(project, id, project.settings, inputs),
         letter: id,
         ownName: project.returnName(id),
         rename: name => project.renameReturn(id, name),
         sends: sendsOf(project, id),
-        status: s => returnState(project, id, s),
+        status: s => returnState(project, id, s, inputs),
         // A strip can draw once more after its return has gone.
         io: () => (project.returns.includes(id) ? routing(id) : nothing),
         routing: () => (project.returns.includes(id) ? returnActions(project, id) : nothing),

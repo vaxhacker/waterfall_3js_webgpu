@@ -2346,10 +2346,90 @@ test('meter samples do not read layout on every tick of the three MIDI views', a
     const [view] = deep(tag)
     Object.defineProperty(view, 'offsetWidth', { get() { reads.push(tag); return 100 } })
     view[sample]()
+    const root = view.shadowRoot
+    const query = root.querySelectorAll
+    root.querySelectorAll = function(selector) {
+      if (selector === '.meter' || selector === '[data-tap]') reads.push(selector)
+      return query.call(this, selector)
+    }
     view[sample]()
+    root.querySelectorAll = query
   }
   assert.deepEqual(reads, [])
   assert.ok(deep('.meter[data-reading]').length)
+})
+
+test('device taps follow the song and clear on pause without rebuilding the rack on each sample', async t => {
+  const { project, api, music, sequence, desktop, settle, deep, window } = await desk(t)
+  const { transport } = music
+  api.addDevice(project, 1, 'px')
+  sequence.setStep(1, 1, { note: 60, velocity: 96 })
+  sequence.setStep(1, 9, { note: 62, velocity: 78 })
+  let playing = true, position = 0.001
+  Object.defineProperties(transport, {
+    playing: { configurable: true, get: () => playing },
+    elapsed: { configurable: true, get: () => playing ? position : undefined },
+  })
+  await desktop.open('midi')
+  await settle()
+  const [chain] = deep('music-track-chain')
+  const [meter] = deep('[data-tap]', chain)
+  const draw = chain.render.bind(chain)
+  let renders = 0
+  chain.render = () => { renders++; return draw() }
+  for (const [at, expected] of [[0.001, 96], [sequence.seconds / 2 + 0.001, 78], [0.001, 96]]) {
+    position = at
+    chain.drawn = -Infinity
+    chain.tick()
+    await chain.updateComplete
+    assert.equal(meter.value, expected)
+  }
+  assert.equal(renders, 0)
+  for (playing of [false, true, false]) {
+    transport.dispatchEvent(new window.Event('change'))
+    await settle()
+    if (playing) chain.tick()
+    assert.equal(meter.value, playing ? 96 : 0)
+  }
+})
+
+test('only the open Avenue face follows its reused meter buffer during playback', async t => {
+  const { project, api, music, windows, settle, deep, window } = await desk(t, 0)
+  const uid = api.addTo(project, 'Master', 'strip:Avenue')
+  Object.defineProperty(music.transport, 'playing', { value: true, configurable: true })
+  const values = new Float32Array(12)
+  let reads = 0
+  project.audio.avenueMeter = () => { reads++; return { state: 'active', values } }
+  await windows.open('Master', uid)
+  await settle()
+  const [chain] = deep('desktop-window[data-guest] music-track-chain')
+  const [row] = deep('rack-device', chain)
+  const [face] = deep('music-avenue', row)
+  const peak = () => face.shadowRoot.querySelector('.peak span').textContent
+  const sample = async value => {
+    values[10] = value
+    reads = 0
+    chain.drawn = -Infinity
+    chain.tick()
+    await face.updateComplete
+    return reads
+  }
+  assert.equal(await sample(1), 1)
+  assert.equal(peak(), '0.0')
+  assert.equal(await sample(0.5), 1)
+  assert.equal(peak(), '-6.0')
+  row.dispatchEvent(new window.CustomEvent('fold-device', { detail: true }))
+  await settle()
+  assert.equal(await sample(1), 0)
+  row.dispatchEvent(new window.CustomEvent('fold-device', { detail: false }))
+  await settle()
+  assert.equal(deep('music-avenue', row)[0], face)
+  assert.equal(await sample(0.25), 1)
+  assert.equal(peak(), '-12.0')
+  windows.close()
+  await settle()
+  assert.ok(!chain.isConnected)
+  assert.equal(await sample(1), 0)
 })
 
 test('changing transport and detaching in the same turn releases the old project', async t => {

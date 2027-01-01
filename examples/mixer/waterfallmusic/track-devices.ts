@@ -1075,9 +1075,14 @@ export function trackDevices(project: MusicProject, channel: number): readonly T
   ].map(d => identified(project, d))
 }
 
-/** How many audio effects a track goes through, in its chain and on its audio strip. */
-export const effectCount = (project: MusicProject, channel: number) =>
-  trackDevices(project, channel).filter(({ entry }) => entry.kind === 'effect').length
+/** The FX badge counts bypassed effects too. Reading it for every strip
+ * should not construct device editors or trace every other track's output. */
+export function effectCount(project: MusicProject, channel: number) {
+  if (!project.tracks.midi.includes(channel)) return 0
+  const count = project.sequence.chainLayout(channel).order.filter(isProcessor).length
+  const bus = project.destination(channel)
+  return bus ? count + stripOrder(project, bus).length + Number(!!project.settings.avenue?.[bus]) : count
+}
 
 // ── Adding ──────────────────────────────────────────────────────────────
 

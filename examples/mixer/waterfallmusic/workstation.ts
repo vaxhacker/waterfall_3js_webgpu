@@ -24,6 +24,7 @@ import { audioSettingsApp } from '@waterfallmusic/sdk/audio-settings'
 import { musicOutput } from '@waterfallmusic/sdk/output'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
 import { html } from 'lit'
+import { guard } from 'lit/directives/guard.js'
 import { keyed } from 'lit/directives/keyed.js'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { mainName } from '@waterfallmusic/sdk/chain-place'
@@ -268,8 +269,12 @@ export function createWorkstation(
   const mixerApp = { id: 'mixer', title: appTitles.mixer } as const
   const stripRack: StripRack = {
     reset: track => ({ avenue: withoutAvenue(project.settings.avenue, track) }),
+    // Edits replace the strip map. A live level sample leaves the picker,
+    // device locations and preview callbacks alone.
     tools: track =>
-      stripTools(transport, track, context, windows, choice => void stripChain.value?.add(choice)),
+      html`${guard([track, sound.value?.audioStrips, windows.isOut(track)], () =>
+        stripTools(transport, track, context, windows, choice => void stripChain.value?.add(choice)),
+      )}`,
     render: (track: TrackId) =>
       html`<music-track-chain ${ref(stripChain)} style="margin-block-start:10px" .project=${project} .transport=${transport} .bus=${track}
         .windows=${windows} .app=${mixerApp} .context=${context}></music-track-chain>`,
@@ -325,7 +330,7 @@ export function createWorkstation(
         const s = project.settings
         const inputs = project.audioInputSources()
         const titles = stripTitles(project, inputs)
-        const io = audioStripRouting(project)
+        const io = audioStripRouting(project, titles)
         const strips = new Map(
           project.tracks.audio.map(id => {
             const sources = (inputs.get(id) ?? []).map(source => {
@@ -353,7 +358,7 @@ export function createWorkstation(
                 name: project.audioLabel(id),
                 title: titles.get(id),
                 io: () => io(id, own ? own.label + (more.length ? ' +' + more.length : '') : false),
-                routing: () => audioStripActions(project, id),
+                routing: () => audioStripActions(project, id, titles),
                 dryStart: true,
                 input: sources.map(source => source.title).join(' + '),
                 summary,
@@ -369,7 +374,7 @@ export function createWorkstation(
           void sound.value?.selectSource(id)
         }
         return html`<sound-mixer data-engraved style=${bay + ';--used:' + strips.size} ${ref(sound)} externalTransport .stripRack=${stripRack} .haptics=${!!project.audio.haptics} .audioStrips=${strips}
-        .mainName=${mainName} .returnStrips=${returnsShown ? returnStrips(project) : new Map()}
+        .mainName=${mainName} .returnStrips=${returnsShown ? returnStrips(project, inputs, titles) : new Map()}
         .stripOwner=${(id: TrackId) => (project.hasStrip(id) ? id + '/' + project.trackId(id) : undefined)}
         .trackActions=${(track: TrackId) => {
           const bus = project.tracks.audio.find(id => id === track)
@@ -431,7 +436,11 @@ export function createWorkstation(
     ...musicCommands(project, transport, controls, mixer, launcher, id => launcher.open(id), history),
   )
   const automation = musicAutomation(script)
-  const refresh = () => shell.requestUpdate()
+  let outputState = audio.state
+  const refresh = () => {
+    outputState = audio.state
+    shell.requestUpdate()
+  }
   const scope = new AbortController()
   historyInput(shell, history, attachControllers, scope.signal)
   windows.addEventListener('change', () => sound.value?.requestUpdate(), { signal: scope.signal })
@@ -462,17 +471,29 @@ export function createWorkstation(
   const listen = <T>(name: string, fn: (value: T) => void) => {
     shell.addEventListener(name, e => fn((e as CustomEvent<T>).detail), { signal: scope.signal })
   }
-  let nextMeter = 0
+  // Only these panels take live settings from the desktop. The toolbar,
+  // scopes and MIDI meters follow their own clocks. Keep the strip routing,
+  // device pickers, menu and history on the normal edit and transport events.
+  const livePanels = [sound, sensor, ...ownWindow.map(id => editors.get(id)!)]
+  let nextFrame = 0
+  const paintLive = () => {
+    if (document.hidden) return
+    if (outputState !== audio.state) return refresh()
+    for (const panel of livePanels) {
+      if (panel.value) panel.value.settings = project.live
+    }
+  }
   transport.addEventListener(
     'tick',
     () => {
       const now = performance.now()
-      if (now < nextMeter) return
-      nextMeter = now + 100
-      if ([...available].some(id => desktop.isOpen(id))) refresh()
+      if (now < nextFrame) return
+      nextFrame = now + 100
+      paintLive()
     },
     { signal: scope.signal },
   )
+  document.addEventListener('visibilitychange', paintLive, { signal: scope.signal })
   project.addEventListener('change', refresh, { signal: scope.signal })
   sequence.addEventListener('channel-name', refresh, { signal: scope.signal })
   project.addEventListener('audio-name', refresh, { signal: scope.signal })

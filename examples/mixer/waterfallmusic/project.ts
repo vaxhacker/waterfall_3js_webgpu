@@ -263,7 +263,11 @@ const constellationInstruments = Object.entries(constellationDevices).filter(
 )
 
 /** The channels an instrument listens to. Each one is a track, whatever a song's layout says. */
-export function instrumentChannels(inputs: Iterable<number>, chains: Iterable<MidiChain>, rack: Rack) {
+export function instrumentChannels(
+  inputs: Iterable<number>,
+  chains: Iterable<Pick<MidiChain, 'order' | 'bypassed'>>,
+  rack: Rack,
+) {
   const assigned = new Set(inputs)
   for (const [index, chain] of [...chains].entries())
     if (
@@ -1206,7 +1210,7 @@ export class MusicProject extends EventTarget {
       if (ch) add(ch, name)
     }
     for (const ch of channelNumbers) {
-      const chain = this.sequence.chain(ch)
+      const chain = this.sequence.chainLayout(ch)
       for (const id of chain.order) {
         const device = deviceBank.get(id)
         if (device?.render && device.kind !== 'effect' && !chain.bypassed.includes(id)) add(ch, device.title)
@@ -1353,7 +1357,7 @@ export class MusicProject extends EventTarget {
   private withInstrument() {
     return instrumentChannels(
       [this.receiver.channel, this.sampler.routing.channel, ...this.inputs.values()],
-      channelNumbers.map(n => this.sequence.chain(n)),
+      channelNumbers.map(n => this.sequence.chainLayout(n)),
       this.rack,
     )
   }
