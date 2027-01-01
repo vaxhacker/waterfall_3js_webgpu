@@ -708,13 +708,7 @@ function renderChannel(
     for (const { passes } of signals.values())
       for (const { left, right } of passes) for (const side of [left, right]) settleReceiver(side)
   /** Render one device on, through its passes and into the one that repeats. */
-  const runOn = (
-    d: Device,
-    params: Patch,
-    passes: readonly Stereo[],
-    seam: number,
-    since = 0,
-  ) => {
+  const runOn = (d: Device, params: Patch, passes: readonly Stereo[], seam: number, since = 0) => {
     const own = takes.length - 1
     const first = passes.length - 2
     const earlier = pressed.slice(0, own).map((lap, i) => ({ ...lap, ...passes[i]! }))
