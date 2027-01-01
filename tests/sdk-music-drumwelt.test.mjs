@@ -109,6 +109,74 @@ test('Chop finds attacks inside trim and picks slices by cycle, velocity or a re
   assert.ok(response({ ...p, curve: -50 }, 60) < 60)
 })
 
+test('every chop opens and closes at zero, including the held samples of a crushed slice', () => {
+  const { PadVoice, padSettings } = padVoice
+  // Cut through a loud, flat signal so neither the waveform nor the filter
+  // can hide an edge. At 48 kHz each of these four slices lasts 125 ms.
+  const sound = { left: new Float32Array(24000).fill(0.72), rate: 48000 }
+  const playSlice = (edit, length, split = length) => {
+    const voice = new PadVoice(48000, {
+      sound, patch: { ...padSettings({}, 0), chop: 4, slice: 2, ...edit },
+      note: 36, velocity: 127, turn: 0, tempo: 120, root: 440,
+    })
+    const left = new Float32Array(length + 60)
+    for (let i = 0; i < left.length; i += split) {
+      const part = left.subarray(i, i + split)
+      voice.render(part, new Float32Array(part.length))
+    }
+    assert.equal(left[0], 0)
+    assert.ok(sounds(left.subarray(length / 3, 2 * length / 3)))
+    assert.ok(left.subarray(length - 1).every(v => v === 0))
+    assert.equal(voice.active, false)
+    return left
+  }
+  for (const [edit, length] of [
+    [{}, 6000], [{ reverse: 1, transpose: 12 }, 3000],
+    [{ warp: 4, warpRatio: 150, warpAnchor: 5, warpTarget: 95 }, 9000],
+    [{ warp: 2, warpBeats: 0.25, warpAnchor: 95, warpTarget: 5 }, 6000],
+    [{ warp: 3, warpBeats: 0.125 }, 3000],
+  ]) {
+    const patch = { ...edit, crush: 100, holdFrames: 47 }
+    const data = playSlice(patch, length)
+    assert.deepEqual(playSlice(patch, length, 113), data)
+    assert.ok(data.every((v, i) => !i || Math.abs(v - data[i - 1]) < 0.04))
+  }
+  const short = playSlice({ release: 2 }, 6000)
+  const long = playSlice({ release: 24 }, 6000)
+  assert.ok(long[5500] < short[5500] * 0.6)
+})
+
+test('sweeping both markers across a held chop keeps the waveform continuous in every stretch style', () => {
+  const { PadVoice, padSettings } = padVoice
+  const rate = 32000
+  const sound = {
+    rate, left: Float32Array.from({ length: 16000 }, (_, i) => 0.66 * Math.sin(i * 2 * Math.PI * 70 / rate)),
+  }
+  for (const warpStyle of [0, 1, 2, 3, 4, 5]) {
+    const patch = { ...padSettings({}, 0), play: 2, warp: 2, warpStyle, grainMs: 16, warpBeats: 0.5,
+      chop: 4, pick: 1, loopStart: 10, loopEnd: 93, seam: 8, release: 3 }
+    const voice = new PadVoice(48000, { sound, patch, note: 36, velocity: 127, turn: 1, tempo: 120, root: 440 })
+    const l = new Float32Array(384), r = new Float32Array(384)
+    let last = 0, jump = 0, peak = 0
+    for (let i = 0; i <= 40; i++) {
+      const marker = 5 + Math.abs(i % 20 - 10) * 9
+      voice.warp({ ...patch, warpAnchor: marker, warpTarget: 100 - marker }, 120)
+      voice.render(l, r)
+      for (const sample of l) {
+        jump = Math.max(jump, Math.abs(sample - last))
+        peak = Math.max(peak, Math.abs(sample))
+        last = sample
+      }
+    }
+    assert.ok(peak > 0.1 && jump < 0.1, `style ${warpStyle}, peak ${peak}, step ${jump}`)
+    assert.equal(voice.slice, 1)
+    voice.up()
+    voice.render(l, r)
+    assert.equal(voice.active, false)
+    assert.equal(l.at(-1), 0)
+  }
+})
+
 test('One Wave reads the native rate, preserves timing and keeps a single sample-and-hold clock', () => {
   const { PadVoice, padSettings } = padVoice
   const sound = padSound(0, 0)

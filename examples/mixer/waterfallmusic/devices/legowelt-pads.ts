@@ -394,6 +394,9 @@ export class PadPlayer {
     this.slide = value
     for (const { voice } of this.active) voice.slide(value)
   }
+  warp(pad: number, settings: Patch, tempo: number) {
+    for (const v of this.active) if (v.pad === pad) v.voice.warp(settings, tempo)
+  }
   private makeRoom(pad: number, group: number, voices: number) {
     if (group)
       for (let i = this.active.length - 1; i >= 0; i--) if (this.active[i]!.group === group) this.retire(i)

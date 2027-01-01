@@ -1,5 +1,5 @@
 import { Reader, settingsFor } from '@waterfallmusic/sdk/devices/one-engine'
-import { waveDials } from '@waterfallmusic/sdk/devices/one-model'
+import { normalizeWave, waveDials } from '@waterfallmusic/sdk/devices/one-model'
 import { panGains } from '@waterfallmusic/sdk/devices/stereo-pan'
 import type { Dial, Hit, Patch, Source } from '@waterfallmusic/sdk/devices/types'
 
@@ -226,9 +226,12 @@ function padPlayback(voice: Patch, tempo: number) {
     loopEnd: voice.loopEnd!,
   }
 }
+const warpDials = waveDials.filter(d => d.key === 'grainMs' || d.key.startsWith('warp'))
+
 export class PadVoice {
   private readonly reader: Reader
   readonly slice: number
+  private sliceAmp?: Float32Array
   private remaining = 0
   private heldLeft = 0
   private heldRight = 0
@@ -238,6 +241,7 @@ export class PadVoice {
   ) {
     const a = strike(args.patch, args.velocity, args.turn)
     this.slice = a.slice
+    if ((args.patch.chop ?? 1) > 1) this.sliceAmp = new Float32Array(512)
     const r = new Reader(rate, args.root, args.sound.rate)
     this.reader = r
     r.receive({
@@ -260,6 +264,7 @@ export class PadVoice {
     })
   }
   get active() {
+    if (this.sliceAmp) return this.reader.voices.length > 0
     // A held value can outlast the reader by a few frames. Finish that hold
     // even if an unrelated event splits the block right after the release.
     return this.reader.voices.length > 0 || (this.remaining > 0 && !!(this.heldLeft || this.heldRight))
@@ -276,8 +281,19 @@ export class PadVoice {
   slide(value: number) {
     this.reader.receive({ type: 'slide', value })
   }
+  // Keep the strike's exact slice, scattered pitch, envelope and read heads.
+  // The shared reader can retime an active voice without a new note-on.
+  warp(settings: Patch, tempo: number) {
+    const s = this.reader.s
+    if (s.tempo === tempo && warpDials.every(d => s.patch[d.key] === settings[d.key])) return
+    const patch = { ...s.patch }
+    for (const { key, value } of warpDials) patch[key] = settings[key] ?? value
+    this.reader.receive({ type: 'set', s: { ...s, patch: normalizeWave(patch), tempo } })
+  }
   render(l: Float32Array, r: Float32Array) {
-    this.reader.render(l, r)
+    if (this.sliceAmp && this.sliceAmp.length < l.length) this.sliceAmp = new Float32Array(l.length)
+    const amp = this.sliceAmp
+    this.reader.renderBlock(l, r, false, amp)
     const s = this.reader.s
     const pan = panGains(s.pan / 100),
       gain = s.level / 100
@@ -299,8 +315,9 @@ export class PadVoice {
         a += (this.heldLeft - a) * wet
         b += (this.heldRight - b) * wet
       }
-      l[j] = gain * (a * pan.left[0] + b * pan.right[0])
-      r[j] = gain * (a * pan.left[1] + b * pan.right[1])
+      const level = gain * (amp?.[j] ?? 1)
+      l[j] = level * (a * pan.left[0] + b * pan.right[0])
+      r[j] = level * (a * pan.left[1] + b * pan.right[1])
     }
   }
 }

@@ -780,9 +780,12 @@ export class Reader {
   }
   // Voices run newest first. When tracing, stop the other voices on the
   // same frame as the displayed key, even if pitch or warp changes its end.
-  renderBlock(l: Float32Array, r: Float32Array, stopAtEdge: boolean) {
+  // A single chopped voice can take its amp envelope separately so that
+  // sample-and-hold never freezes the attack or the release.
+  renderBlock(l: Float32Array, r: Float32Array, stopAtEdge: boolean, sliceAmp?: Float32Array) {
     l.fill(0)
     r.fill(0)
+    sliceAmp?.fill(0, 0, l.length)
     if (!this.audio || !l.length) return l.length
     let frames = l.length
     const follow = stopAtEdge ? this.voices.at(-1) : undefined
@@ -790,6 +793,7 @@ export class Reader {
       left = this.audio[0]!,
       right = this.audio[1] ?? left
     const p = s.patch
+    const ampCurve = p.ampCurve ?? 0
     const offset = p.transpose! + p.fine! / 100 + 12 * p.octave! + (this.bend * p.bendRange!) / 100
     const fine = 2 ** (p.fmFine! / 1200)
     for (let group = 0; group < 2; group++) {
@@ -834,9 +838,10 @@ export class Reader {
           }
           if (released) {
             v.rest--
-            v.env = v.releaseStart * (1 - curve(1 - v.rest / v.releaseFrames, p.ampCurve!))
-          } else if (v.time < v.attack) v.env = curve(Math.min(1, (v.time + 1) / v.attack), p.ampCurve!)
-          else v.env = 1 - (1 - v.sustain) * curve(Math.min(1, (v.time - v.attack) / v.decay), p.ampCurve!)
+            v.env = v.releaseStart * (1 - curve(1 - v.rest / v.releaseFrames, ampCurve))
+          } else if (v.time < v.attack)
+            v.env = curve(Math.min(1, (v.time + (sliceAmp ? 0 : 1)) / v.attack), ampCurve)
+          else v.env = 1 - (1 - v.sustain) * curve(Math.min(1, (v.time - v.attack) / v.decay), ampCurve)
           let a = 0,
             b = 0,
             edge = 1
@@ -963,7 +968,20 @@ export class Reader {
           }
           // Fade the filtered output. A resonant filter can still ring at
           // full level after its input has faded out at the trim boundary.
-          const gain = velocity * v.env * mod.volume * edge
+          let gain = velocity * v.env * mod.volume * edge
+          if (sliceAmp) {
+            // A one-shot has no key-up. Close it at the actual cut, allowing
+            // at most the last 30% for release so short chops keep their hit.
+            // Both readers have already advanced past the current frame.
+            if (v.mode === 'sample') {
+              const remaining = v.warp ? v.warp.remaining : (v.len - v.pos) / v.speed
+              const release = Math.max(1, Math.min(s.release * 0.001 * sr, 0.3 * (v.time + remaining)))
+              const u = 1 - curve(limit(1 - remaining / release, 0, 1), ampCurve)
+              edge = u * u * (3 - 2 * u)
+            }
+            sliceAmp[i] = v.env * edge
+            gain = velocity * mod.volume
+          }
           l[i] = l[i]! + a * gain
           r[i] = r[i]! + b * gain
           v.time++

@@ -263,6 +263,8 @@ export class WarpReader {
       this.age = previous.age
       this.hop = previous.hop
       this.period = previous.period
+      // Moving a marker should not start a new pitch search on every edit.
+      this.analyseAt = this.time + Math.max(0, previous.analyseAt - previous.time)
       this.floor = this.guard ? previous.floor : 0
       if (this.hop > 0) this.detect(this.hop * v.speed)
     }
@@ -646,6 +648,12 @@ export class WarpReader {
     if (!this.looping && this.time > this.frames - this.ramp)
       this.edge = Math.max(0, (this.frames - this.time) / this.ramp)
     this.time++
+  }
+
+  // Measured on the output clock. A marker can change the rate of travel
+  // through the last part of a slice without changing its end time.
+  get remaining() {
+    return this.frames - this.time
   }
 
   // A voice with a filter applies the trim fade after the filter instead.

@@ -2,12 +2,14 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
-## 1.31.0 · A quicker Firefox start and new sounds for Waterfall Avenue
+## 1.31.0 · Faster Firefox startup and smoother Drumwelt pads
 
 - Firefox starts drawing the current waterfall before preparing effects for the next scene.
 - For a lighter picture on desktop, open the simulator with ?lite=quick at the end of the home address. Quick uses less detail and runs at up to 30 frames per second. Remove ?lite=quick to return to your usual settings.
 - In WaterfallMusic, try eleven new Waterfall Avenue presets. Turn up Bend to fold the peaks, sweep a resonant filter with Acid or switch on Turbo for a rougher attack. Two meters show the input and output levels.
 - New Avenue strips open with Input, Tone and Filter on. Older songs keep their settings and the new controls start at zero.
+- In Drumwelt, hold a pad and drag the Source and Output markers in Warp. The pad follows your movements without restarting. The song takes the edit when you let go.
+- In Chop, set Slices to two or more to see Slice amp. Adjust Attack and Release to soften the edges of every slice on that pad. Chops in saved songs also fade at the cut, even with Lo-fi Hold on.
 
 ## 1.30.0 · Set the length, meter and loop in WaterfallMusic
 

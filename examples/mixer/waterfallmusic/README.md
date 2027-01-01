@@ -301,7 +301,11 @@ Choose **Instruments → Drums and percussion → DRUMWELT** on a MIDI track. Pi
 
 Set two pads to the same **Note** to layer them. Set them to the same **Choke** group to cut one off with the other, as the hats do. Drag the waveform edges to trim a hit. **Loop**, **Chop** and **Warp** work on the selected pad. The six Stretch styles use the same reader as One Wave. Save a User preset to keep the kit and all sixteen sets of edits together.
 
+In **Warp**, hold a pad and drag **Source** and **Output** apart to hear the timing change. The waveform and pad preview follow the drag. The running song takes the edit when you let go.
+
 In **Chop**, set **Slices** to two or more. Tab to a boundary and use the arrow keys to move it by 1% of the trimmed sound. Hold Shift for 0.01% steps. Home and End move it as far as its neighbors allow. Changing the slice count replaces manual cuts with evenly spaced ones.
+
+**Slice amp** uses the pad’s amp settings for every slice. Raise **Attack** to soften the start or **Release** to fade the end. A one-shot fades over at most the last 30% of the slice. The envelope follows the warped duration and smooths the edges even with Lo-fi Hold on.
 
 Every pad has its own recording, 224 in all, from [Legowelt’s sample packs](https://www.legowelt.org/samples/). Sixteen come from the [rack](devices/recordings.ts) and [the rest](devices/pad-recordings.ts) are made by `build/legowelt-pads.mjs`. They are 32 kHz mono, 16-bit, and packed without loss. Songs store settings only.
 

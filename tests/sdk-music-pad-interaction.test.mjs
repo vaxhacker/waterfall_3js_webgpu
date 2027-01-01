@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { panel } from './midi/device-panel.mjs'
 
-async function pads(t) {
+async function pads(t, preview = false) {
   const desk = await panel(t, 1, 'chain:legowelt')
   const { window, chain, rack, row } = desk
   const face = rack.querySelector('legowelt-drum')
@@ -31,17 +31,98 @@ async function pads(t) {
     node.hasPointerCapture = () => true
     node.getBoundingClientRect = () => ({ top: 0, height: 100, left: 0, width: 100 })
     node.dispatchEvent(Object.assign(new window.MouseEvent(type, {
-      clientX: x, clientY: 5, button: 0, bubbles: true, cancelable: true,
+      clientX: x, clientY: 5, button: 0, bubbles: true, cancelable: true, composed: true,
     }), { pointerType: 'touch', pointerId: id }))
     await flush()
   }
   const key = (node, key, options = {}, type = 'keydown') =>
     node.dispatchEvent(new window.KeyboardEvent(type, { key, cancelable: true, bubbles: true, ...options }))
   const events = []
-  face.input.down = (_, note, velocity, id) => events.push(['down', id, note, velocity])
-  face.input.up = id => events.push(['up', id])
+  if (!preview) {
+    face.input.down = (_, note, velocity, id) => events.push(['down', id, note, velocity])
+    face.input.up = id => events.push(['up', id])
+  }
   return { ...desk, root, flush, pad, field, read, set, nav, pointer, key, events }
 }
+
+test('two Warp markers retime a held pad locally and make one song edit on release', async t => {
+  const { window, row, root, field, set, read, pointer, pad, nav, flush, project } = await pads(t, true)
+  const blocks = []
+  window.AudioContext = class extends window.EventTarget {
+    currentTime = 0
+    sampleRate = 48000
+    resume = async () => {}
+    close = async () => {}
+    createBuffer(n, length, rate) {
+      const data = Array.from({ length: n }, () => new Float32Array(length))
+      return { duration: length / rate, getChannelData: i => data[i] }
+    }
+    createBufferSource() {
+      return { connect() {}, disconnect() {}, start(at) { blocks.push({ at, source: this }) } }
+    }
+  }
+  row().settings.write({ 'p0.play': 2, 'p0.warp': 2, 'p0.warpBeats': 1, 'p0.chop': 3, 'p0.pick': 1 })
+  await flush()
+  await nav('Warp')
+  await pointer(pad(0), 1)
+  const input = root.host.input
+  const held = input.player.active[0].voice
+  const voice = held.reader.voices[0]
+  const time = voice.time
+  const revision = project.sequence.version
+  const path = () => root.querySelector('.wt-trace path:last-of-type').getAttribute('d')
+  const first = path()
+  const source = field('Source marker'), target = field('Output marker')
+  await pointer(source, 2)
+  await pointer(target, 3)
+  for (const n of [40, 30, 20, 10, 5]) {
+    await set(source, n)
+    await set(target, 100 - n)
+  }
+  assert.notEqual(path(), first)
+  assert.equal(project.sequence.version, revision)
+  assert.equal(held.reader.s.patch.warpAnchor, 50)
+  // A delayed end event arrives more than a display frame late.
+  const block = blocks.shift()
+  input.context.currentTime = block.at + block.source.buffer.duration + 0.02
+  block.source.onended()
+  assert.equal(blocks.at(-1).at, blocks.at(-2).at + blocks.at(-2).source.buffer.duration)
+  assert.equal(held.reader.s.patch.warpAnchor, 5)
+  assert.equal(held.reader.s.patch.warpTarget, 95)
+  assert.equal(held.reader.voices[0], voice)
+  assert.ok(voice.time > time)
+  assert.equal(input.turns[0], 1)
+  await pointer(source, 2, 20, 'pointerup')
+  assert.equal(project.sequence.version, revision)
+  await pointer(target, 3, 20, 'pointerup')
+  assert.equal(project.sequence.version, revision + 1)
+  assert.deepEqual([read('p0.warpAnchor'), read('p0.warpTarget'), read('p1.warpTarget')], [5, 95, 50])
+  await pointer(pad(0), 1, 20, 'pointerup')
+  window.dispatchEvent(new window.Event('blur'))
+})
+
+test('Chop uses the pad amp controls, and an external marker change supersedes an unfinished drag', async t => {
+  const { row, root, field, set, read, pointer, nav, flush } = await pads(t)
+  row().settings.write({ 'p0.chop': 4, 'p0.warp': 1 })
+  await flush()
+  await nav('Chop')
+  const amp = field('Slice amp envelope')
+  assert.ok(amp.querySelector('.envelope'))
+  for (const name of ['Attack', 'Decay', 'Sustain', 'Release']) {
+    await set(amp.querySelector(`[aria-label="${name}"]`), 20)
+    assert.equal(read(`p0.${name.toLowerCase()}`), 20)
+  }
+  assert.equal(read('p1.attack'), 1)
+  await nav('Warp')
+  const marker = field('Output marker')
+  await pointer(marker, 4)
+  await set(marker, 89)
+  row().settings.write({ 'p0.warpTarget': 42 })
+  await flush()
+  await pointer(marker, 4, 20, 'pointercancel')
+  assert.equal(read('p0.warpTarget'), 42)
+  assert.equal(root.querySelector('[aria-label="Output marker"]').value, '42')
+})
 
 test('a second touch finishes the original note draft and cancels the old pad sliders', async t => {
   const { window, row, pad, field, set, read, pointer, nav, flush } = await pads(t)
