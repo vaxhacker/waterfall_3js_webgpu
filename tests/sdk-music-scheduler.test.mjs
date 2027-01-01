@@ -2531,3 +2531,39 @@ for (const editing of [false, true]) {
     assert.deepEqual(heard().filter(n => n.step <= 3).map(n => n.note), [51, 52, 53, editing ? 91 : 54])
   })
 }
+
+for (const [agent, rate, measured, guard] of [
+  ['Linux Firefox/153', 48000, 0, true],
+  ['Linux Firefox/153', 44100, 0, true],
+  ['Linux Firefox/153', 96000, 0, true],
+  ['Linux Firefox/153', 48000, 512 / 48000, false],
+  ['Linux Chrome/156', 48000, 0, false],
+  ['Windows Firefox/153', 48000, 0, false],
+]) {
+  test(`score handover on ${agent}, ${rate} Hz with ${measured} s base latency`, async t => {
+    const saved = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: agent } })
+    t.after(() => {
+      if (saved) Object.defineProperty(globalThis, 'navigator', saved)
+      else delete globalThis.navigator
+    })
+    const { song, s, ctx, start, until, transport, heard } = live(t)
+    ctx.sampleRate = rate
+    ctx.baseLatency = measured
+    Object.defineProperty(ctx, 'outputLatency', { get() { throw Error('unsafe latency query') } })
+    s.clock(120, 16)
+    s.setStep(1, 2, { note: 61, velocity: 100 })
+    song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+    await start()
+    until(80)
+    s.setStep(1, 2, { note: 62 })
+    until(82)
+    s.setStep(1, 2, { note: 63 })
+    const prepared = measured ? 84 : 96
+    until(prepared)
+    near(transport.stopVoice.change, prepared / 1000 + .016 + (guard ? 256 / rate : 0))
+    until(200)
+    assert.deepEqual(heard().map(n => n.note), [63])
+    transport.stop()
+  })
+}

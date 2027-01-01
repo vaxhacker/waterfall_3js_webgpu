@@ -407,6 +407,14 @@ type PlayingParts = {
 /** One transport tick in seconds. Prepare an edit on one tick, then book
  * all outputs a tick ahead, after the slow instrument renders have finished. */
 const swapLead = 0.016
+// Linux Firefox can report zero base latency while its rendered sample
+// already leads currentTime. Leave two additional render quanta for the
+// shared edit boundary, including when checking a pending page turn.
+function editLead(ctx: AudioContext) {
+  return ctx.baseLatency === 0 && /\bLinux\b.*\bFirefox\//.test(globalThis.navigator?.userAgent ?? '')
+    ? swapLead + 256 / ctx.sampleRate
+    : swapLead
+}
 /** A sixteenth of the straight grid, in seconds. */
 const sixteenth = ({ tempo }: { tempo: number }) => 15 / tempo
 /** Mixer modulation follows the song cursor. Notes and echoes keep counting
@@ -1426,7 +1434,7 @@ export class MusicTransport extends EventTarget {
       this.takeBooked(now)
       // Too late to take over before that bar. Let the page turn first.
       const wait = this.upcoming ? this.upcoming.at - now : Infinity
-      if (wait < swapLead + crossing) {
+      if (wait < editLead(ctx) + crossing) {
         this.pending = window.setTimeout(this.applyEdit, Math.ceil(wait * 1000))
         return
       }
@@ -1538,7 +1546,7 @@ export class MusicTransport extends EventTarget {
     const clock = this.clock!
     this.cancelRecall(true)
     const playing = this.stopVoice
-    const { at, cross } = this.handover(ctx.currentTime + swapLead, parts.attacks)
+    const { at, cross } = this.handover(ctx.currentTime + editLead(ctx), parts.attacks)
     const refresh = startParts(audio, ctx, parts, clock.start, clock, { running: playing, change: at, cross })
     playing?.(cross, at, this.retiring)
     this.stopVoice = refresh
