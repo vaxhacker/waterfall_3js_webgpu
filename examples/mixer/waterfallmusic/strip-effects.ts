@@ -31,7 +31,7 @@ import {
 import { mistbankFields, mistbankPresets } from '@waterfallsim/studio/scene/mistbank-design'
 import { deviceControls } from '@waterfallsim/studio/scene/processor-routing'
 import { arrangeRack, editRack, rackOrder } from '@waterfallsim/studio/scene/rack-edit'
-import { reverbPresets } from '@waterfallsim/studio/scene/reverb-design'
+import { reverbPresets, rooms } from '@waterfallsim/studio/scene/reverb-design'
 import { riptideFields, riptidePresets } from '@waterfallsim/studio/scene/riptide-design'
 import { rotorPresets } from '@waterfallsim/studio/scene/rotor-design'
 import { controls, defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
@@ -108,11 +108,11 @@ export const effectInfo: Readonly<Record<RackEffect, readonly [title: string, he
 }
 export const stripEffects = availableEffects(channelIds[0]!)
 
-/** The circuits to choose from inside an effect, without its own plain one. */
+/** Circuit and space names that find their effect in the picker. */
 export const effectModels: Partial<Record<RackEffect, readonly string[]>> = {
   Glue: glueVoices.slice(1),
   Tape: hardware.audioTapeMachine.slice(1),
-  Reverb: tankNames.slice(1),
+  Reverb: [...tankNames, ...rooms.map(room => room.name)],
   BLKH0LE: holeModels.slice(1),
   SPACEDUB: [...dubModels, ...echoModels, ...hardware.audioEchoMachine.slice(1)],
   AUDIOWARMER: [...warmModels.slice(1), ...hardware.audioWarmMachine.slice(1)],

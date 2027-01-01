@@ -34,6 +34,14 @@ const devices = [
   ['UNDERTOW', m.undertow, m.undertowPresets, m.undertowOptions],
 ]
 
+test('the Add effect list keeps all three reverbs together on channels, returns and Main', () => {
+  for (const track of tracks) {
+    const choices = m.availableEffects(track)
+    const first = choices.indexOf('Reverb')
+    assert.deepEqual(choices.slice(first, first + 3), ['Reverb', 'BLKH0LE', 'MISTBANK'], track)
+  }
+})
+
 test('MISTBANK puts Free first, then longer delays, keeping the saved index on every strip', () => {
   const { names, position } = m.mistScale
   assert.deepEqual(names, m.mistbankOptions.audioMistClock)
