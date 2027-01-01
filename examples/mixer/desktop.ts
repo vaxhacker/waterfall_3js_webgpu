@@ -47,7 +47,7 @@ export class DuetDesktop extends LitElement {
     :host([data-music]) nav button[data-open] {box-shadow:inset 0 -2px var(--aqua)}
     :host([data-music]) nav button[data-active] {background:color-mix(in srgb,var(--aqua) 13%,transparent)}
     :host([data-music]) nav .line {background:currentColor;opacity:.28}
-    :host([data-music]) nav :is(instrument-menu,history-buttons,button[data-id=history]) {order:-1}
+    :host([data-music]) nav :is(instrument-menu,history-buttons,button[data-id=history],button[data-id=explorer]) {order:-1}
     @media (max-width: 1679px) {
       :host([data-music]) nav button:is([data-id=octopus],[data-id=notes],[data-id=lfo],[data-id=bindings]) span {display:none}
     }
@@ -110,6 +110,10 @@ export class DuetDesktop extends LitElement {
     }
     @container desk (width < 1040px) {
       nav button:not(.trigger) span {display:none}
+    }
+    /* The song tree has its own labeled shortcut even on tablet desks. */
+    @container desk (width >= 480px) {
+      :host([data-music]) nav button[data-id=explorer]:not(.trigger) span {display:inline}
     }
     @container desk (width < 841px) {
       nav {top:9px;left:8px;padding:4px}

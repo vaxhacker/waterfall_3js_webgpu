@@ -36,6 +36,24 @@ function mounted(t) {
   return { window, desk, p, s, shell, h, api, settle, event, key, app, search }
 }
 
+test('Explorer opens directly beside History and remains searchable in Apps', async t => {
+  const { desk, shell, settle, window } = mounted(t)
+  await settle()
+  const root = shell.shadowRoot
+  const folder = root.querySelector('nav button[data-id=explorer]')
+  assert.equal(folder.getAttribute('aria-label'), 'Explorer')
+  assert.equal(folder.querySelector('span').textContent, 'Explorer')
+  assert.equal(folder.previousElementSibling.dataset.id, 'history')
+  folder.click()
+  await settle()
+  assert.equal(desk.desktop.active, 'explorer')
+  assert.ok(root.querySelector('music-explorer'))
+  const menu = root.querySelector('instrument-menu')
+  window.HTMLElement.prototype.scrollTo = () => {}
+  menu.filter('explorer')
+  assert.deepEqual(Array.from(menu.extraApps, item => item.id), ['explorer'])
+})
+
 async function sampler(t, id) {
   const all = mounted(t)
   const { desk, p, s, api, app, search, event, settle } = all

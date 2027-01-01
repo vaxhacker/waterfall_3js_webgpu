@@ -207,7 +207,17 @@ export function createWorkstation(
   const editors = new Map(musicInstruments.map(id => [id, createRef<InstrumentView>()] as const))
   desktop.artwork = musicOrb
   shell.initialApp = 'midi'
-  shell.shortcuts = ['history', 'interface', 'midi', 'mixer', 'lfo', 'octopus', 'bindings', 'wallpaper']
+  shell.shortcuts = [
+    'history',
+    'explorer',
+    'interface',
+    'midi',
+    'mixer',
+    'lfo',
+    'octopus',
+    'bindings',
+    'wallpaper',
+  ]
   // Use Studio's search terms (undo, branches, UX, themes) for both desk tools.
   const available = new Set<AppId>(['mixer', 'bindings', 'history', 'interface', ...ownWindow])
   const appTitles = { mixer: 'Audio Mixer' }
