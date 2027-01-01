@@ -61,6 +61,26 @@ test('missing measurements, JS errors, interrupted playback, lost edits and exce
   assert.throws(() => validate({ config, ...result }), /frame/)
 })
 
+test('live rack cases replay with both MIDI windows and require an active Wasm schedule', () => {
+  const [item] = plan(['--live-rack']).cases
+  assert.equal(item.config.instruments, 32)
+  assert.notEqual(item.id, plan(['--instruments', '32']).cases[0].id)
+  assert.deepEqual(plan(item.replay.split(' ').slice(2)).cases, [item])
+  assert.throws(() => plan(['--live-rack', '--instruments', '17']), /18\.\.32/)
+  assert.equal(plan(['--live-rack', '--instruments', '18']).cases[0].config.instruments, 18)
+  const result = { ...item, ...measured() }
+  assert.throws(() => validate(result), /voices/)
+  result.rack = { inventory: { 'constellation:trailglass': 1, 'constellation:facets': 1 } }
+  assert.throws(() => validate(result), /Wasm/)
+  const planData = { backend: 'wasm', workspaceBytes: 65536, rackSeconds: 0.08, reversibleSeconds: 0.08, scheduledUntil: 1 }
+  result.metrics.buffering = planData
+  validate(result)
+  for (const field of Object.keys(planData)) {
+    result.metrics.buffering = { ...planData, [field]: 0 }
+    assert.throws(() => validate(result), /Wasm/)
+  }
+})
+
 test('a failed edit still saves the profile and cleans up the browser', async () => {
   const [item] = plan(['--profile']).cases
   const calls = []
