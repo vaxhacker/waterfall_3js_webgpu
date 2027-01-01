@@ -570,16 +570,26 @@ test('invalid links and absent instrument tracks leave Swap back untouched', t =
 })
 
 function fakeContext() {
-  const node = () =>
-    new Proxy(function () {}, {
-      get: (_, key) =>
-        key === Symbol.toPrimitive ? () => 0 : key === 'then' ? undefined : key === Symbol.iterator ? undefined : node(),
-      set: () => true,
-      apply: () => node(),
-      construct: () => node(),
-    })
   return function (_channels, length, sampleRate) {
-    const own = { length, sampleRate, currentTime: 0, suspend: () => new Promise(() => {}), startRendering: () => Promise.reject(Error('The render starts here')) }
-    return new Proxy(own, { get: (_, key) => (key in own ? own[key] : node()), set: () => true })
+    // The master insert reads its rate from source.context. Give each node
+    // its own desk's clock, with no worklets in this offline fixture.
+    const node = () =>
+      new Proxy(function () {}, {
+        get(_, key) {
+          if (key === 'context') return context
+          if (key === Symbol.toPrimitive) return () => 0
+          if (key !== 'then' && key !== Symbol.iterator) return node()
+        },
+        set: () => true,
+        apply: () => node(),
+        construct: () => node(),
+      })
+    const own = {
+      length, sampleRate, audioWorklet: undefined, currentTime: 0,
+      suspend: () => new Promise(() => {}),
+      startRendering: () => Promise.reject(Error('The render starts here')),
+    }
+    const context = new Proxy(own, { get: (_, key) => (key in own ? own[key] : node()), set: () => true })
+    return context
   }
 }
