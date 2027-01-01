@@ -80,7 +80,7 @@ async function split(
 
 /** The native head and the worklet tail form one response. If either fails,
  * release both. No part of a transferred buffer is safe to replay. */
-export function roomTail(ctx: BaseAudioContext, { slices, spectra }: Parts) {
+export function roomTail(ctx: BaseAudioContext, { slices, spectra }: Parts, stopped: (cause: unknown) => void) {
   const node = fourierNode(ctx, roomName, {
     numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
     channelCount: 2, channelCountMode: 'explicit', processorOptions: { slices },
@@ -88,7 +88,17 @@ export function roomTail(ctx: BaseAudioContext, { slices, spectra }: Parts) {
   let finish!: () => void
   const loaded = new Promise<void>(resolve => { finish = resolve })
   let timer: ReturnType<typeof setTimeout> | undefined
+  // Pause the live acknowledgement deadline while the browser has
+  // suspended the whole graph. Offline exports instead await this reply
+  // during their own scheduled suspensions, so keep their deadline active.
+  const offline = 'startRendering' in ctx
+  function watch() {
+    clearTimeout(timer)
+    if (offline || ctx.state === 'running')
+      timer = setTimeout(() => stopped(Error('Room processor did not acknowledge spectra')), 5000)
+  }
   function settle() {
+    if (!offline) ctx.removeEventListener?.('statechange', watch)
     clearTimeout(timer)
     finish()
   }
@@ -108,13 +118,15 @@ export function roomTail(ctx: BaseAudioContext, { slices, spectra }: Parts) {
   try {
     // Keep cached spectra intact. Only transfer this node's own copy.
     const own = spectra.slice()
+    node.onprocessorerror = stopped
     node.port.onmessage = ({ data }) => {
       if (data === 'loaded') settle()
-      else node.onprocessorerror?.(new Event('processorerror'))
+      else stopped(Error('Room processor refused spectra', { cause: data }))
     }
-    node.port.onmessageerror = () => node.onprocessorerror?.(new Event('processorerror'))
+    node.port.onmessageerror = stopped
+    if (!offline) ctx.addEventListener?.('statechange', watch)
+    watch()
     node.port.postMessage(own, [own.buffer])
-    timer = setTimeout(() => node.onprocessorerror?.(new Event('processorerror')), 5000)
   } catch (cause) {
     close()
     throw cause

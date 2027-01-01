@@ -229,7 +229,10 @@ function spaces(
     if (current?.room === room || signal.aborted) return
     const convolver = ctx.createConvolver()
     const level = gain(0)
-    const tail = parts && roomTail(ctx, parts)
+    const tail: Voice['tail'] = parts && roomTail(ctx, parts, cause => {
+      if (current?.tail !== tail || signal.aborted) return
+      failed('room processor stopped', cause)
+    })
     let headLinked = false, tailLinked = false
     try {
       convolver.normalize = normalize && !parts
@@ -241,10 +244,6 @@ function spaces(
         source.connect(tail.node)
         tailLinked = true
         tail.node.connect(level)
-        tail.node.onprocessorerror = event => {
-          if (current?.tail !== tail || signal.aborted) return
-          failed('room processor stopped', event)
-        }
       }
     } catch (error) {
       if (headLinked) source.disconnect(convolver)
@@ -481,16 +480,20 @@ export function createReverb(
   // same envelope and abort signal, including offline startup.
   let frame: Mix
   const chooseRoom = roomResponses(nodes, damping, room, signal, (output, life) => {
-    const fallback = gain(1)
-    fallback.connect(output)
-    life.addEventListener('abort', () => fallback.disconnect(), { once: true })
-    const impulse = spaces(nodes, damping, fallback, gorge, library, life,
+    const response = gain(1)
+    response.connect(output)
+    life.addEventListener('abort', () => response.disconnect(), { once: true })
+    const impulse = spaces(nodes, damping, response, gorge, library, life,
       !!frame.audioClockRooms, onProcessorFailure)
     let network: ReturnType<typeof movingRoom> | undefined
     return (index, size) => {
       const program = liveProgram(frame)
       const roomReady = impulse(program ? undefined : index, size)
-      if (program) network ??= movingRoom(nodes, damping, output, fallback, life, onProcessorFailure)
+      if (program) network ??= movingRoom(nodes, damping, output, response, life, () => {
+        failRender(ctx, 'Reverb')
+        onProcessorFailure?.()
+        audioKernelFailure('Reverb', 'moving room processor stopped')
+      })
       const live = network?.(frame, program, frame.audioTail || rooms[index]?.seconds || 1, 1)
       return roomReady && live ? Promise.all([roomReady, live]).then(() => undefined) : roomReady ?? live
     }
@@ -560,7 +563,7 @@ export function createReverb(
     return { buffer, normalize, volume }
   }
   let evolve: ReturnType<typeof evolvingIR> | undefined
-  let failedSecondary: unknown
+  let failedSecondary: { cause: unknown } | undefined
   let first = true
   function play(s: Mix, area?: AreaResponse) {
     const blend = area ? s.audioArea / 100 : 0
@@ -577,9 +580,11 @@ export function createReverb(
     shelves?.release(s)
     if (amount && Math.round(s.audioIRMode))
       evolve ??= evolvingIR(nodes, damping, primary, moving, paths, stereo, direct, wet, secondRoom, signal, onProcessorFailure, shelves)
+    const target = s.audioIRTarget, mode = s.audioIRMode
     const second = evolve?.(s, amount)?.catch(error => {
-      if (signal.aborted || failedSecondary === error) return
-      failedSecondary = error
+      if (signal.aborted || target !== frame.audioIRTarget || mode !== frame.audioIRMode) return
+      if (failedSecondary && failedSecondary.cause === error) return
+      failedSecondary = { cause: error }
       failRender(ctx, 'Reverb')
       onProcessorFailure?.()
       audioKernelFailure('Reverb', 'second response failed', error)

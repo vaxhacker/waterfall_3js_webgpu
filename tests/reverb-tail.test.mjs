@@ -301,6 +301,26 @@ test('long room failures never substitute a native room or the gorge', async t =
   })
 })
 
+test('a missing recording releases the previous selection and reports once', async t => {
+  const graph = roomGraph(t, 'missing')
+  await graph.select({ audioRoom: 0 })
+  assert.equal(graph.branches[0].ir, graph.gorge)
+  await graph.select({ audioRoom: 1 })
+  await graph.select({ audioRoom: 1 })
+  assert.ok(graph.branches[0].branch.released)
+  assert.equal(graph.branches.length, 1)
+  assert.equal(graph.failures, 1)
+  assert.throws(() => net.checkAudioRender(graph.ctx), /Reverb stopped during export/)
+})
+
+test('moving-room startup failure never connects the gorge', async t => {
+  const graph = roomGraph(t, 'load')
+  await graph.select({ audioRoom: net.reverbPresets['Wandering hall'].audioRoom })
+  assert.equal(graph.branches.length, 0)
+  assert.equal(graph.failures, 1)
+  assert.throws(() => net.checkAudioRender(graph.ctx), /Reverb stopped during export/)
+})
+
 test('a room that a render opens on its way waits for the audio thread only where that can answer', async t => {
   for (const stops of [true, false]) await t.test(stops ? 'with suspend()' : 'without', async sub => {
     const graph = roomGraph(sub, 'silent')
