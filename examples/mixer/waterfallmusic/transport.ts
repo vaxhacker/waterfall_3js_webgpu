@@ -11,7 +11,7 @@ import {
 import { musicOutput } from '@waterfallmusic/sdk/output'
 import { decodePart } from '@waterfallmusic/sdk/receiver'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
-import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
+import { isMovingPlan, isSpectralPlan, readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { rackEQs } from '@waterfallsim/studio/scene/insert-path'
 import { chooseSpeaker, speakerReady } from '@waterfallsim/studio/scene/audio-output'
 import { copyHeldSounds, ownSounds } from '@waterfallsim/studio/scene/held-sound'
@@ -563,6 +563,30 @@ function startParts(
   } catch (error) {
     release()
     throw error
+  }
+}
+
+type EQPlans = Parameters<typeof readyToMove>[1]
+/** How many processors the moving bands of these EQs need. Spectral bands have one of
+ * their own, beside the one for whole bands. */
+const processors = (plans: ReturnType<EQPlans>) =>
+  plans.some(isSpectralPlan) ? 2 : plans.some(isMovingPlan) ? 1 : 0
+/** Wait for the processors of the moving bands, and say whether that took any time. An EQ
+ * or a band can go meanwhile. What only it needed may then fail, and the song still plays. */
+async function bandsReady(ctx: BaseAudioContext, read: EQPlans) {
+  let needed = 0
+  const plans = () => {
+    const now = read()
+    needed = processors(now)
+    return now
+  }
+  for (let waited = false; ; waited = true) {
+    try {
+      return (await readyToMove(ctx, plans)) || waited
+    } catch (error) {
+      // Ask again only for less than before, so this ends after two more rounds at most.
+      if (processors(read()) >= needed) throw error
+    }
   }
 }
 
@@ -1311,7 +1335,8 @@ export class MusicTransport extends EventTarget {
       const ctx = audio.context!
       // On the very first Play the processors still have to load, for the
       // settings that a route or lane has at this place in the song.
-      const eqs = () => readyToMove(ctx, () => rackEQs(this.project.frame(this.offset, false, true)))
+      const plans = () => rackEQs(this.project.frame(this.offset, false, true))
+      const eqs = () => processors(plans()) > 0 && bandsReady(ctx, plans)
       let waited = await eqs()
       if (ticket !== this.ticket) return
       const { sequence } = this.project

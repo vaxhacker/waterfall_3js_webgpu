@@ -230,6 +230,27 @@ test('Play waits for a speaker that changes while the EQ loads', async t => {
   assert.deepEqual([seen, transport.playing, transport.error], [['sound'], true, ''])
 })
 
+for (const [what, edit, kept] of [
+  ['the EQ', { effectChains: { Master: [], TapeA: [], TapeB: [] } }, []],
+  ['its spectral band', { audioEqCSpectral: 0 }, ['whole']],
+  ['nothing', {}, undefined],
+]) test('a processor that fails after ' + what + ' was removed ' + (kept ? 'lets the song play' : 'is reported'), async t => {
+  const { song, transport, seen, loads, turn } = starting(t, { audioEqCSpectral: 1 })
+  const playing = transport.play()
+  await turn()
+  assert.deepEqual(loads.map(load => load.spectral), [false, true])
+  song.tune(edit)
+  const [whole, spectral] = loads
+  spectral.go(false)
+  await turn()
+  // What is still needed can load longer than the other one took to fail.
+  if (kept?.length) assert.deepEqual([transport.starting, seen], [true, []])
+  whole.go(!kept || kept.length > 0)
+  await playing
+  assert.deepEqual([seen, transport.playing, transport.error],
+    kept ? [['sound'], true, ''] : [[], false, 'The EQ could not load'])
+})
+
 test('Play waits for a band that opens while the speaker changes', async t => {
   // The EQ was looked at before the speaker, and not again. This cut then
   // missed the first notes, or all of them when its processor could not load.
