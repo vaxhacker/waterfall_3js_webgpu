@@ -171,6 +171,8 @@ test('scheduled changes agree with full frames and never leak through a retained
     t.after(() => desk.close())
     desk.audio.enabled = true
     desk.addMidiTrack()
+    // The LFO below turns the pan of this track. A strip without one ignores it.
+    desk.addAudioTrack()
     desk.connect('audioMixFallsPan', 1, true)
     desk.tune({ audioWf33X: 13 })
   }
@@ -226,6 +228,8 @@ test('scheduled changes agree with full frames and never leak through a retained
 test('tuning and single dial reads leave the full live panel snapshot deferred', t => {
   const song = new api.MusicProject()
   t.after(() => song.close())
+  // A strip without a track would ignore the LFO, and then nothing moves.
+  song.addAudioTrack()
   song.connect('audioMixFallsPan', 1, true)
   song.audio.enabled = true
   let heard
