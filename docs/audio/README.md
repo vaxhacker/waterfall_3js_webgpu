@@ -52,6 +52,10 @@ Start with **M** for Mixer. Keep Master low, enable **Audio**, then open **Apps*
 
 Start a [Rivet beat](RIVET.md). In [Octopus](../GUIDE.md#move-several-controls-with-octopus), give the input dial control of mist and wind. Turn the dial by hand, then try a **Kick** source under **SC**. Each kick now has a weather forecast.
 
+## Make a four-track tape
+
+Patch a strip in **Audio Mixer → Tape To**, then arm its waveform in [Waterfall Four](WATERFALL-FOUR.md). Try the stereo Main pair with two parts on their own tracks, punch in a correction and save a WAV.
+
 ## One last round
 
 | **BLKH0LE** | **Brïn Éo** |
