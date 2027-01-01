@@ -2721,6 +2721,26 @@ test('Four keeps six tape dials live and restores the switches and settings with
   assert.equal(el('params').querySelectorAll('input:disabled').length,0)
 })
 
+function installWaveWorker(window) {
+  // jsdom has no worker or Blob URL registry. Run the packed encoder on
+  // a real thread and deliver the history in the window's typed-array realm.
+  window.Blob = Blob
+  window.URL.createObjectURL = URL.createObjectURL
+  window.URL.revokeObjectURL = URL.revokeObjectURL
+  window.Worker = class {
+    constructor(url) {
+      this.thread = waveThread(url)
+      this.thread.on('message', data => {
+        if (data?.result?.state) data.result.state = new window.Float64Array(data.result.state)
+        this.onmessage({ data })
+      })
+      this.thread.on('error', () => this.onerror(new window.Event('error')))
+    }
+    postMessage(data, transfer) { this.thread.postMessage(data, transfer) }
+    terminate() { void this.thread.terminate() }
+  }
+}
+
 test('Four retains the Lit keys and read heads through selection, paste, undo and stereo export', async t => {
   const { desktop, settle, deep, window } = await desk(t, 0)
   await desktop.open('four')
@@ -2777,6 +2797,7 @@ test('Four retains the Lit keys and read heads through selection, paste, undo an
     }
     getChannelData(i) { return this.channels[i] }
   }
+  installWaveWorker(window)
   const head = tape.tape.head
   const saved = new Promise(resolve => { panel.save = (blob, name) => resolve({ name, size: blob.size }) })
   panel.shadowRoot.querySelector('music-key.export').click()
@@ -4243,23 +4264,7 @@ test('Four and Song share custom dither profiles, controls, float bypass and sav
   assert.equal(next.autoBlack, false)
   assert.equal(next.clip, false)
   assert.equal(menu('Preset').text, 'Gentle tilt')
-  // jsdom has no worker or Blob URL registry. Run the packed encoder on
-  // a real thread and deliver the history in the window's typed-array realm.
-  window.Blob = Blob
-  window.URL.createObjectURL = URL.createObjectURL
-  window.URL.revokeObjectURL = URL.revokeObjectURL
-  window.Worker = class {
-    constructor(url) {
-      this.thread = waveThread(url)
-      this.thread.on('message', data => {
-        if (data?.result?.state) data.result.state = new window.Float64Array(data.result.state)
-        this.onmessage({ data })
-      })
-      this.thread.on('error', () => this.onerror(new window.Event('error')))
-    }
-    postMessage(data, transfer) { this.thread.postMessage(data, transfer) }
-    terminate() { void this.thread.terminate() }
-  }
+  installWaveWorker(window)
   const audio = new window.Float32Array([.5, NaN, -.25])
   await panel.source({
     name: 'Stereo.wav',

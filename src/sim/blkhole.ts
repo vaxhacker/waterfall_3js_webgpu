@@ -1,3 +1,5 @@
+import { audioProcessorFailure } from '@waterfallsim/sdk/audio/kernel'
+import { failRender } from '@waterfallsim/sdk/audio/render'
 import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
@@ -30,8 +32,9 @@ function freezeShelf(ctx: BaseAudioContext, strip: string) {
   }
 }
 
-/** Load only when inserted and wet. The dry route remains available on
- * failure. A moving rack crossfades sends into one shared, persistent tank.
+/** A selected wet insert owns its entire blend. Only Mix at zero or
+ * explicit bypass can open the dry wire while the tank is unavailable.
+ * A moving rack crossfades sends into one shared, persistent tank.
  * With a strip, a frozen tail is kept in the song and outlives this output. */
 export function blkholeInsert(destination: AudioNode, strip?: string) {
   const ctx = destination.context
@@ -42,6 +45,7 @@ export function blkholeInsert(destination: AudioNode, strip?: string) {
   const paths = new Set<() => void>()
   const failure = sceneFailure(ctx)
   let node: AudioWorkletNode | undefined
+  let connected = false
   let ready: Promise<void> | undefined
   let mix = 0, pending = false, generation = 0
   let retire: (() => void) | undefined
@@ -91,19 +95,27 @@ export function blkholeInsert(destination: AudioNode, strip?: string) {
     adjust(outlet.gain, node ? mix : 0)
     for (const route of paths) route()
   }
-  function release() {
+  function release(broken = false) {
     pedal = false
     generation++
     retire?.()
     retire = undefined
     if (node) {
-      inlet.disconnect(node)
+      if (connected) inlet.disconnect(node)
+      connected = false
       node.disconnect()
       node.onprocessorerror = null
       const port = node.port
+      port.onmessageerror = null
       // A Freeze message can already be on its way from this output. Drain
       // the port through the close acknowledgement, even after disconnect.
-      if (latched && shelf && !tail && !shelf.restored() && !shelf.read()) {
+      if (broken) {
+        // A dead processor cannot return a final Freeze. Settle any export
+        // waiting on this take and never post another request on its port.
+        capture?.finish()
+        port.onmessage = null
+        port.close()
+      } else if (latched && shelf && !tail && !shelf.restored() && !shelf.read()) {
         const target = shelf, token = generation, request = capture, closing = take
         request?.retire()
         let last: Float32Array[] | undefined
@@ -142,11 +154,15 @@ export function blkholeInsert(destination: AudioNode, strip?: string) {
     meters.values.fill(0)
     meters.state = 'idle'
   }
-  function failed() {
-    release()
+  function failed(cause: unknown) {
+    const stage = meters.state === 'active' ? 'processing failed' : 'startup failed'
+    const label = strip ? holeName(strip) : 'BLKH0LE'
+    failRender(ctx, label)
+    release(true)
     failure.note()
     meters.state = 'unavailable'
     sync()
+    audioProcessorFailure(label, stage, cause)
   }
   async function load(token: number) {
     const expired = () => token !== generation || ctx.state === 'closed'
@@ -169,7 +185,10 @@ export function blkholeInsert(destination: AudioNode, strip?: string) {
         channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2],
         processorOptions: { settings: current, held: sound && atRate(sound, ctx.sampleRate) },
       })
-      node.onprocessorerror = failed
+      // Ignore events from a tank retired by a scene change or Undo.
+      node.onprocessorerror = node.port.onmessageerror = (event: Event) => {
+        if (!expired()) failed(event)
+      }
       node.port.onmessage = ({ data }: MessageEvent<Float32Array | Recording>) => {
         if ('parts' in data) {
           if (!take || data.take !== take || (!pedal && !latched) || shelf?.restored()) return
@@ -180,11 +199,13 @@ export function blkholeInsert(destination: AudioNode, strip?: string) {
         meters.values.set(data)
         pending = false
       }
-      inlet.connect(node).connect(outlet)
+      inlet.connect(node)
+      connected = true
+      node.connect(outlet)
       meters.state = 'active'
       sync()
-    } catch {
-      if (token === generation) failed()
+    } catch (cause) {
+      if (!expired()) failed(cause)
     }
   }
   function silence() {
@@ -242,7 +263,8 @@ export function blkholeInsert(destination: AudioNode, strip?: string) {
     input.connect(send).connect(inlet)
     outlet.connect(target)
     let audible = true
-    const route = () => adjust(dry.gain, audible ? 1 - (node ? mix : 0) : 0)
+    const route = () => adjust(dry.gain, audible && (!mix || node) ? 1 - mix : 0)
+    route()
     paths.add(route)
     return {
       input, feed: send.gain, attach, update, silence, read, hold,
