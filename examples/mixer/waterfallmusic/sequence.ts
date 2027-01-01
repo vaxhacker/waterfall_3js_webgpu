@@ -47,7 +47,12 @@ import {
   type MidiEffects,
 } from '@waterfallmusic/sdk/midi-effects'
 import { checkedKey, type SongKey } from '@waterfallmusic/sdk/scales'
-import { impliedSignature, type TimeSignature } from '@waterfallmusic/sdk/time-signature'
+import {
+  countBeats,
+  impliedSignature,
+  type BeatUnit,
+  type TimeSignature,
+} from '@waterfallmusic/sdk/time-signature'
 /** Public editor and wire format. All track, channel and step numbers start at 1. */
 export const midiDials = {
   volume: ['Volume', 7, 100],
@@ -1290,6 +1295,8 @@ export class StepSequence extends EventTarget {
   private held = new Map<number, Partial<Record<MidiDial, number>>>()
   private bpm = 120
   private span = 16
+  private unit: BeatUnit = 4
+  private fixedBars: number | undefined
   private songKey: SongKey | undefined
   private revision = 0
   private previewEdits = 0
@@ -1489,8 +1496,19 @@ export class StepSequence extends EventTarget {
     const needed = Math.ceil(steps / (this.passes * this.span))
     return this.passes * Math.min(needed, Math.floor(16 / this.passes))
   }
+  /** The playback length a player chose. Without one, follow the patterns and rolls. */
+  get chosenBars() {
+    return this.fixedBars
+  }
+  setBars(bars?: number) {
+    if (bars !== undefined) integer(bars, 1, 16)
+    if (this.fixedBars === bars) return
+    this.fixedBars = bars
+    this.changed()
+  }
   get bars() {
     if (this.selection) return this.selection.bars
+    if (this.fixedBars !== undefined) return this.fixedBars
     const pattern = this.patternBars
     const rolls = this.routes.flatMap(({ take }) => (take?.active ? [take.length] : []))
     // A track's own notes repeat at their own length. Go on until all of them meet.
@@ -1502,9 +1520,9 @@ export class StepSequence extends EventTarget {
     const whole = Math.ceil(longest / pattern) * pattern
     return whole <= 16 ? whole : longest
   }
-  /** How the bar is counted. Its length decides: 16 is 4/4. */
+  /** The selected beat count. BPM always measures quarters. */
   get signature(): TimeSignature {
-    return impliedSignature(this.span)
+    return countBeats(this.span, this.unit)
   }
   /** The key that the piano roll draws in. It never changes a note by itself. */
   get key(): SongKey | undefined {
@@ -1630,6 +1648,8 @@ export class StepSequence extends EventTarget {
     this.names = source.names.slice()
     this.bpm = source.bpm
     this.span = source.span
+    this.unit = source.unit
+    this.fixedBars = source.fixedBars
     this.songKey = source.songKey
     this.held.clear()
     this.pages = undefined
@@ -1638,13 +1658,19 @@ export class StepSequence extends EventTarget {
     this.played = undefined
     this.changed()
   }
-  /** The tempo, and the length of a bar in sixteenths. */
-  clock(tempo: number, length = this.span) {
+  /** A tempo edit keeps the meter. For a new bar length the caller may name its beat. */
+  clock(
+    tempo: number,
+    length = this.span,
+    unit = length === this.span ? this.unit : impliedSignature(length).unit,
+  ) {
     integer(tempo, 30, 300)
     integer(length, 1, voiceCount)
+    countBeats(length, unit)
     checkRolls(this.routes, length)
     this.passes = this.cycle(length)
     this.span = length
+    this.unit = unit
     this.bpm = tempo
     this.changed()
   }

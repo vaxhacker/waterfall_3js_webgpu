@@ -280,13 +280,9 @@ export function songTitle(
     }
     return named(label, 'Main')
   }
-  return named(
-    group === 'concertA'
-      ? 'Concert A'
-      : group === 'length'
-        ? 'Bar length'
-        : group === 'key'
-          ? 'Piano Roll · Key'
-          : words(group!),
-  )
+  if (group === 'concertA') return named('Concert A')
+  if (group === 'bars') return named('Song bars')
+  if (group === 'beatUnit' || group === 'length') return named('Time signature')
+  if (group === 'pingPong') return named('Ping-Pong loop')
+  return named(group === 'key' ? 'Piano Roll · Key' : words(group!))
 }

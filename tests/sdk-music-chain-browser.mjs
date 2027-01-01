@@ -171,7 +171,7 @@ async function everyFace() {
       // One page: the notes, then the patterns, the track and the clock of the lanes.
       const parts = [
         editor.locator('article[slot=performance] .steps'), button(editor, 'Follow'), editor.getByLabel('Note patterns'),
-        editor.locator('.row').getByLabel('Length', { exact: true }), button(editor, 'Enable automation lanes'),
+        editor.locator('.row .measure'), button(editor, 'Enable automation lanes'),
         editor.getByLabel('Pattern presets'),
       ]
       let above = 0
@@ -222,8 +222,13 @@ async function pxControls() {
       assert.equal(await field.inputValue(), String(value))
     }
     const fields = editor.locator('.row input:visible')
-    assert.equal(await fields.count(), 6)
-    await edit(editor.locator('.row').getByLabel('Length', { exact: true }), 24)
+    assert.equal(await fields.count(), 5)
+    assert.equal(await editor.locator('.row').getByLabel('Length', { exact: true }).count(), 0)
+    const toolbar = tab.locator('music-toolbar')
+    await press(button(toolbar, 'Bars, time signature and loop'))
+    await toolbar.getByRole('combobox', { name: 'Time signature' }).selectOption('6/4')
+    await tab.keyboard.press('Escape')
+    assert.equal(await editor.locator('.row .measure').innerText(), '24 steps · 6/4')
     const velocity = editor.getByRole('slider', { name: 'Velocity step 1', exact: true })
     await velocity.press('ArrowLeft')
     assert.equal(await button(editor, 'Step 24').getAttribute('aria-pressed'), 'true')

@@ -95,7 +95,17 @@ test('a wrong field is refused before the song on the desk is touched', t => {
   s.clock(133, 12)
   const before = docs.save()
   for (const wrong of [
-    { beatUnit: 8 },
+    { beatUnit: 3 },
+    { beatUnit: 4 }, // redundant for twelve sixteenths
+    { beatUnit: '8' },
+    { bars: 0 },
+    { bars: -1 },
+    { bars: 1.5 },
+    { bars: 17 },
+    { bars: '2' },
+    { bars: null },
+    { pingPong: false },
+    { pingPong: 1 },
     { loopRange: { start: -1, length: 4 } },
     { loopRange: { start: 0, length: 0 } },
     { loopRange: { start: 0.5, length: 4 } },
@@ -110,4 +120,72 @@ test('a wrong field is refused before the song on the desk is touched', t => {
     assert.equal(docs.save(), before)
     assert.equal(transport.chosenRange, undefined)
   }
+})
+
+test('a fixed bar count repeats a short part and hides longer material without erasing any of it', t => {
+  const { s, docs, transport } = desk(t)
+  s.setStep(1, 1, { note: 60, velocity: 90 })
+  s.setStep(1, 2, { note: 65, velocity: 92, bar: 3, shift: 2 })
+  const before = docs.save()
+  assert.equal(s.bars, 3)
+  const pitches = () => s.score(1).notes.map(n => n.note)
+  s.setBars(2)
+  assert.deepEqual([s.bars, transport.duration, pitches()], [2, 4, [60,60]])
+  s.setBars(7)
+  assert.deepEqual([s.bars, transport.duration, pitches()], [7, 14, [60,60,60,65,60,60,60,65,60]])
+  const extended = docs.save()
+  docs.load(before)
+  assert.equal(s.chosenBars, undefined)
+  docs.load(extended)
+  assert.equal(s.chosenBars, 7)
+  assert.equal(docs.save(), extended)
+  s.setBars()
+  assert.equal(docs.save(), before)
+  assert.deepEqual(pitches(), [60,60,60,65])
+})
+
+test('the time signature counts six eighths or three quarters over the same music', t => {
+  const { s, docs, transport } = desk(t)
+  s.setBars(4)
+  s.clock(120, 12)
+  const plain = docs.save()
+  const duration = transport.duration
+  s.clock(120, 12, 8)
+  assert.deepEqual(s.signature, { beats: 6, unit: 8 })
+  assert.equal(transport.duration, duration)
+  const six = docs.save()
+  s.clock(100)
+  assert.deepEqual(s.signature, { beats: 6, unit: 8 })
+  s.clock(120, 13)
+  assert.deepEqual(s.signature, { beats: 13, unit: 16 })
+  const odd = docs.save()
+  assert.throws(() => s.clock(120, 13, 8))
+  assert.throws(() => docs.load(JSON.stringify({...JSON.parse(odd), beatUnit: 8})))
+  assert.equal(docs.save(), odd)
+  docs.load(six)
+  assert.deepEqual(s.signature, { beats: 6, unit: 8 })
+  assert.equal(docs.save(), six)
+  docs.load(plain)
+  assert.deepEqual(s.signature, { beats: 3, unit: 4 })
+  assert.equal(docs.save(), plain)
+})
+
+test('a loop keeps its direction and bars when a different song is opened', t => {
+  const { s, docs, transport } = desk(t)
+  const original = docs.save()
+  s.setBars(8)
+  transport.setLoopRange({start:16, length:32})
+  s.clock(120, 12, 8)
+  transport.pingPong = true
+  transport.loop = false
+  const changed = docs.save()
+  assert.equal(JSON.parse(changed).pingPong, true)
+  docs.load(original)
+  assert.equal(transport.pingPong, false)
+  assert.equal(docs.save(), original)
+  docs.load(changed)
+  assert.deepEqual(transport.loopRange, {start:12, length:24})
+  assert.equal(transport.pingPong, true)
+  assert.equal(transport.loop, false)
+  assert.equal(docs.save(), changed)
 })
