@@ -20,7 +20,7 @@ function mistbankKernel(
   equalizer: typeof mistbankEQ, times: typeof mistbankTimes, protect: typeof softRail, readings: number,
 ) {
   const l = valve(rate, table, circuit), r = valve(rate, table, circuit)
-  const tank = room(rate, table.length / 3, line, !!first.cubicRoomModulation)
+  const tank = room(rate, table.length / 3, line, !!first.cubicRoomModulation, true)
   const near = equalizer(rate), far = equalizer(rate)
   const fade = Math.round(.018 * rate)
   const preL = line(9 * rate + 1, fade), preR = line(9 * rate + 1, fade)
