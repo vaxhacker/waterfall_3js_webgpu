@@ -757,8 +757,8 @@ test('an export refuses a failed Avenue only if the file uses that insert', asyn
   let strip = bus, broken = true, later = false, crash = false, renders = 0
   globalThis.AudioWorkletNode = class {
     constructor(ctx) {
-      ctx.processor = Object.assign(ctx.createGain(), { port: { postMessage() {}, close() {} } })
-      return ctx.processor
+      Object.assign(this, ctx.createGain(), { port: { postMessage() {}, close() {} } })
+      ctx.processor = this
     }
   }
   // Keep the real insert, its dry fallback and its ready promise in the test mixer.
