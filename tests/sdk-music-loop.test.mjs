@@ -1499,6 +1499,35 @@ test('Ping-Pong keeps the rack, MIDI, strip gate, cursor and rendered player in 
   }
 })
 
+test('Ping-Pong holds a pad through the turn and waits for the shorter note on the way back', t => {
+  const { s, song, ctx } = desk(t)
+  const notes = []
+  song.setConstellation({ eightings: listen(t, 'eightings', notes) })
+  song.receive('Drums', 1)
+  const gain = ctx.createGain().gain
+  t.mock.method(song.instruments, 'connect', () => gain)
+  s.clock(120, 16)
+  s.setStep(1, 1, { note: 60, velocity: 40, gate: 100, time: 16 })
+  s.setStep(1, 2, { note: 64, velocity: 90, gate: 100, time: 2 })
+  const tick = 15 / s.tempo
+  const loop = new api.LoopClock(undefined, 16, 0, true)
+  const end = 31 * tick
+  const gates = new api.MidiGates(song, ctx, ctx, 0, 0, end, loop)
+  const rack = api.startRack(song, ctx, ctx, 0, 0, end, end, loop)
+  for (; ctx.currentTime < end; ctx.currentTime += .05) {
+    rack.pump(ctx.currentTime)
+    gates.schedule()
+  }
+  assert.deepEqual(
+    notes.map(([time, velocity, duration]) => [time / tick, velocity, duration / tick]),
+    [[0, 40, 30], [1, 90, 2], [29, 90, 1], [30, 40, 30]],
+  )
+  const level = step => gain.steps.filter(e => e.time <= (step + .5) * tick).at(-1).value * 127
+  assert.deepEqual([1, 2, 16, 28, 29, 30].map(level).map(Math.round), [90, 90, 40, 40, 90, 40])
+  rack.close()
+  gates.close()
+})
+
 test('Ping-Pong continues the return trip after Pause and changes direction live', async t => {
   const { s, transport, run } = desk(t)
   s.clock(120, 8)

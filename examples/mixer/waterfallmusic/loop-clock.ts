@@ -31,6 +31,7 @@ export interface Stretch {
 /** The part of a run that lies in one lap of the score. Its places count from
  * the start of that lap. */
 export interface Piece {
+  readonly returning?: true
   /** Names the notes of this piece. No other piece has the same number. */
   readonly id: number
   readonly shift: number
@@ -253,6 +254,7 @@ export class LoopClock {
       const base = lap * score
       yield {
         id: run.pass * laps + lap,
+        ...(run.returning && { returning: true }),
         shift: run.shift + base,
         from: Math.max(0, run.from - base),
         to: Math.min(score, run.to - base),
@@ -321,7 +323,16 @@ export function* soundingLaps(
       if (base + to < from - edge) continue
       if (base + piece.from * tick > until + edge) return
       const { id, lap, opens, ends } = piece
-      yield { id, lap, base, from: piece.from * tick, to, opens, ends }
+      yield {
+        id,
+        lap,
+        base,
+        from: piece.from * tick,
+        to,
+        opens,
+        ends,
+        ...(piece.returning && { returning: true }),
+      }
     }
 }
 
