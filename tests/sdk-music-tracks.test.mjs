@@ -79,6 +79,7 @@ test('devices on a track can be added, bypassed, moved and removed through one i
   assert.deepEqual(project.tracks.midi, [], 'A failed add must not create a track')
   assert.deepEqual(trackDevices(project, 1), [])
   const n = project.addMidiTrack()
+  addDevice(project, n, 'px')
   const first = addDevice(project, n, 'chain:pitch')
   addDevice(project, n, 'chain:timing')
   assert.throws(() => addDevice(project, n, 'chain:nothing'), /Unknown device/)
@@ -105,18 +106,42 @@ test('devices on a track can be added, bypassed, moved and removed through one i
   assert.deepEqual(on(project, n, 'chain:pitch').settings.read(), { semitones: 7 })
 })
 
-test('PX-24XXL is there unless a generator plays in its place and it holds nothing', t => {
+test('a MIDI track starts empty and an explicitly added PX survives save, removal and Undo', t => {
+  const { project, docs } = desk(t)
+  const n = project.addMidiTrack()
+  assert.deepEqual(keys(project, n), [])
+  assert.equal(addDevice(project, n, 'px'), n + ':px')
+  assert.notEqual(on(project, n, 'px').canRemove, false)
+  const saved = docs.save()
+  docs.load(saved)
+  assert.deepEqual(keys(project, n), ['px'])
+  const restore = undoOf(t, docs, () => on(project, n, 'px').remove())
+  assert.deepEqual(keys(project, n), [])
+  restore()
+  assert.equal(docs.save(), saved)
+  notes(project.sequence, n, 3)
+  addDevice(project, n, 'chain:onewave')
+  const bus = project.audioTo(n)
+  const before = docs.save()
+  const undo = undoOf(t, docs, () => on(project, n, 'px').remove())
+  assert.deepEqual(keys(project, n), ['chain:onewave'])
+  assert.equal(project.sequence.occupied(n, 3), false)
+  assert.equal(project.audioTo(n), bus)
+  undo()
+  assert.equal(docs.save(), before)
+})
+
+test('PX works beside a generator and never has to stay on the track', t => {
   const { project, docs } = desk(t)
   const { sequence } = project
   const n = project.addMidiTrack()
-  assert.deepEqual(keys(project, n), ['px'])
-  assert.equal(on(project, n, 'px').canRemove, false)
-  assert.throws(() => on(project, n, 'px').remove(), /stays until a generator/)
+  addDevice(project, n, 'px')
   assert.throws(() => on(project, n, 'px').setBypassed(true), /no bypass/)
   assert.throws(() => addDevice(project, n, 'px'), /already on this track/)
 
+  on(project, n, 'px').remove()
   addDevice(project, n, 'generator:acidrain')
-  assert.deepEqual(keys(project, n), ['generator:acidrain'], 'An empty PX gives way')
+  assert.deepEqual(keys(project, n), ['generator:acidrain'], 'A generator can play alone')
   addDevice(project, n, 'px')
   assert.deepEqual(keys(project, n), ['px', 'generator:acidrain'])
   assert.equal(sequence.generator(n).layer, true)
@@ -304,10 +329,10 @@ test('a bypassed instrument is still an instrument on its track', t => {
     assert.throws(() => on(project, n, key).setBypassed(true), /no bypass/)
     on(project, n, key).setBypassed(false)
   }
-  // A track that goes takes its bypassed devices along, and brings them back.
+  // Reusing the number never restores deleted devices.
   project.removeMidiTrack(n)
   assert.equal(project.addMidiTrack(), n)
-  assert.deepEqual(keys(project, n), ['px'])
+  assert.deepEqual(keys(project, n), [])
 })
 
 test('every device with numbers takes its factory programs and reads them back', t => {
@@ -333,11 +358,11 @@ test('every device with numbers takes its factory programs and reads them back',
   const { tempo } = project.sequence
   let programs = 0
   for (const row of catalog()) {
-    const uid = row.key === 'px' ? n + ':px' : addDevice(project, n, row.key)
+    const uid = addDevice(project, n, row.key)
     const device = trackDevices(project, n).find(d => d.uid === uid)
     check(device.entry, device.settings)
     programs += device.settings.factory.length
-    if (row.key !== 'px') device.remove()
+    device.remove()
   }
   assert.ok(programs > 1200, programs + ' programs')
   assert.equal(project.sequence.tempo, tempo)
@@ -365,6 +390,7 @@ test('steps that play on another channel are shown where they are heard', t => {
   const { project } = desk(t)
   const { sequence } = project
   const [one, two] = [project.addMidiTrack(), project.addMidiTrack()]
+  addDevice(project, one, 'px')
   notes(sequence, two)
   sequence.setTrack(two, { channel: one })
   assert.deepEqual(trackDevices(project, one).map(d => d.uid), ['1:px', '1:px@2'])
@@ -535,12 +561,12 @@ test('effects from the mixer sit on the strip the track plays into, in the order
   addDevice(project, one, 'strip:EQ')
   assert.deepEqual(project.settings.effectChains[bus], ['Reverb', 'Gate', 'EQ'], 'It is the rack of the Mixer')
   const strip = ['strip:Reverb', 'strip:Gate', 'strip:EQ']
-  assert.deepEqual(keys(project, one), ['px', 'studio:bells', ...strip, 'constellation:cascade8'])
+  assert.deepEqual(keys(project, one), ['studio:bells', ...strip, 'constellation:cascade8'])
   assert.deepEqual(stripDevices(project, bus).map(d => [d.uid, d.channel, d.bus]), [
     ['strip:' + bus + ':Reverb', 0, bus], ['strip:' + bus + ':Gate', 0, bus], ['strip:' + bus + ':EQ', 0, bus],
   ])
   assert.equal(uid, 'strip:' + bus + ':Reverb')
-  assert.deepEqual(keys(project, two), ['px'])
+  assert.deepEqual(keys(project, two), [])
 
   const reverb = () => on(project, one, 'strip:Reverb')
   assert.equal(reverb().index, 0)
@@ -661,16 +687,16 @@ test('a rack that nobody has arranged stays as it is until somebody edits it', t
   project.tune({ ['audioMix' + bus + 'Bass']: 4 })
   assert.equal(project.settings.effectChains[bus], undefined)
   const before = docs.save()
-  assert.deepEqual(keys(project, n), ['px', 'strip:EQ'])
+  assert.deepEqual(keys(project, n), ['strip:EQ'])
   assert.equal(docs.save(), before)
   const undo = undoOf(t, docs, () => on(project, n, 'strip:EQ').remove())
-  assert.deepEqual(keys(project, n), ['px'])
+  assert.deepEqual(keys(project, n), [])
   undo()
   assert.equal(docs.save(), before)
   // A flat EQ would drop out of an unsaved rack.
   const eq = on(project, n, 'strip:EQ')
   eq.settings.write(eq.settings.factory.find(p => p.name === 'Default').patch)
-  assert.deepEqual(keys(project, n), ['px', 'strip:EQ'])
+  assert.deepEqual(keys(project, n), ['strip:EQ'])
 })
 
 test('LFO Studio, Octopus, TEKHER and SCRIPTURE keep their shapes, lists and words', t => {

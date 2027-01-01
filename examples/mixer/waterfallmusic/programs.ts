@@ -456,7 +456,6 @@ export class DeviceStage {
           if (canRemove(device)) device.remove()
           return !canRemove(device)
         })
-        // Steps are on every track already.
         uid = fixed.find(({ entry }) => entry.key === key)?.uid ?? addTo(project, on, key)
       })
     } catch (error) {

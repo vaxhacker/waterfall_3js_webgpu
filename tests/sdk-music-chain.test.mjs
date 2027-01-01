@@ -28,6 +28,8 @@ const brief = sources => sources.map(({ kind, title, empty = false }) => [kind, 
 
 test('a track names what plays its notes', t => {
   const { project, sequence, write } = desk(t)
+  assert.deepEqual(noteSources(project, 1), [])
+  addDevice(project, 1, 'px')
   const steps = { kind: 'px', title: 'PX 01', channel: 1, key: 'px', uid: '1:px' }
   assert.deepEqual(noteSources(project, 1), [{ ...steps, empty: true }])
   write(1)
@@ -57,7 +59,7 @@ test('a track that another one plays into names it, even when its own steps are 
   sequence.setRouting(1, { ...sequence.routing(1), to: 2 })
   assert.deepEqual(brief(noteSources(project, 2)), [['track', 'CH 01 · Bass', false]])
   sequence.setChannel(1, { ...sequence.channel(1), mute: true })
-  assert.deepEqual(brief(noteSources(project, 2)), [['px', 'PX 02', true]])
+  assert.deepEqual(brief(noteSources(project, 2)), [])
 })
 
 test('a device that makes its own notes is a source, and stops being one while bypassed', t => {
@@ -67,7 +69,7 @@ test('a device that makes its own notes is a source, and stops being one while b
     { kind: 'device', title: 'Orbit Loom', channel: 1, key: 'chain:orbitloom', uid: '1:chain:orbitloom' },
   ])
   sequence.editChain(1, { bypass: 'orbitloom', off: true })
-  assert.deepEqual(brief(noteSources(project, 1)), [['px', 'PX 01', true]])
+  assert.deepEqual(brief(noteSources(project, 1)), [])
 })
 
 test('a track that sounds without notes is measured at its own strip', t => {

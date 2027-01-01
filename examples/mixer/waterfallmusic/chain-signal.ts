@@ -23,8 +23,7 @@ export interface NoteSource {
 
 const px = (n: number) => 'PX ' + String(n).padStart(2, '0')
 
-/** Where the notes on a track come from, in the order they arrive. A track
- * without any gets its own empty pattern, which is the place to write some. */
+/** Where the notes on a track come from, in the order they arrive. */
 export function noteSources(project: MusicProject, n: number): readonly NoteSource[] {
   const { sequence } = project
   const found = new Map<string, NoteSource>()
@@ -59,7 +58,7 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
         .slice(0, sequence.length)
         .some(step => step.velocity)
       if (written) add(source)
-      else if (!active) idle.push({ ...source, empty: true })
+      else if (!active && source.uid) idle.push({ ...source, empty: true })
     }
   }
   for (const s of project.tracks.midi) {

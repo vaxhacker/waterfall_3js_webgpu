@@ -629,14 +629,14 @@ function lanes({ sequence }: MusicProject, channel: number) {
     .filter(track => sequence.track(track).channel === channel)
     .sort((a, b) => Number(b === main) - Number(a === main))
 }
-/** What a channel shows of each of them. An empty PX is in sight only where an
- * editor opens it. Placing, showing and finding a source all go by this. */
+/* Old songs and SDK edits may have steps without an explicit installation.
+ * A blank lane by itself is never a device. */
 function sourcesOn(project: MusicProject, channel: number) {
   if (!project.tracks.midi.includes(channel)) return []
-  return lanes(project, channel).map((lane, i) => {
-    const { state, replaced, used } = pxState(project, lane)
+  return lanes(project, channel).map(lane => {
+    const { state, used } = pxState(project, lane)
     const generator = state.active ? entries.get(generatorKey(state.active)) : undefined
-    return { lane, px: used || (!i && !replaced), generator }
+    return { lane, px: !!state.px || !!state.layer || used, generator }
   })
 }
 /** Where to find the device that shows what a PX track plays: its steps, or
@@ -648,19 +648,14 @@ export function sourceDevice(project: MusicProject, lane: number, generator = fa
   return entry && { channel, key: entry.key, uid: uidOf(channel, entry, lane) }
 }
 
-/** The steps of a track and what a generator does with them.
- * One rule decides if PX-24XXL is there, and the song needs no new field for
- * it: PX is on the track unless a generator plays in its place and PX holds
- * nothing. Somebody who adds PX beside a generator sets the generator to
- * `layer`. Steps that a generator replaced
- * stay in the song, so PX then shows as bypassed.
- * A take or a selected input can play in place of both. That belongs to the track. */
+/** A generator can read the steps, play beside them, or replace them.
+ * Replaced patterns stay in the song and show as bypassed. */
 function pxState({ sequence }: MusicProject, lane: number) {
   const state = sequence.generator(lane)
   const { active, layer, patches } = state
   // This generator reads the steps, so they are not idle.
   const feeds = !!active && !!patches[active]?.stepSource
-  const written = patternSlots.filter(slot => sequence.steps(lane, slot).some(step => step.velocity > 0))
+  const written = patternSlots.filter(slot => sequence.occupied(lane, slot))
   return {
     state,
     feeds,
@@ -685,21 +680,20 @@ function pxRow(project: MusicProject, channel: number, lane: number): TrackDevic
       // Without a note in it, PX would leave the chain instead of going dark.
       ...(beside && used ? {} : { canBypass: false }),
       bypassed: replaced,
-      ...(beside ? {} : { canRemove: false }),
       settings: pxSettings(project, lane),
       setBypassed: off => {
         if (beside) setLayer(project, lane, !off)
         else alwaysOn(px).setBypassed(off)
       },
       remove() {
-        if (!beside) throw RangeError('PX-24XXL stays until a generator plays in its place.')
-        const { written } = pxState(project, lane)
+        const { written, state: current } = pxState(project, lane)
         const automation = sequence.pattern(lane)
         const blank = { baseNote: 60, durationMs: 0, steps: emptySteps(sequence.steps(lane).length) }
         project.batch(() => {
           for (const slot of written) sequence.setNotePattern(lane, slot, blank)
           if (automation.on) sequence.setPattern(lane, { ...automation, on: false })
-          if (state.layer) setLayer(project, lane, false)
+          const { px: _px, layer: _layer, ...remaining } = current
+          sequence.setGenerator(lane, remaining)
         })
       },
     },
@@ -752,7 +746,10 @@ function generatorRow(project: MusicProject, channel: number, lane: number, id: 
     {
       ...alwaysOn(entry),
       settings: generatorSettings(project, lane, id),
-      remove: () => sequence.setGenerator(lane, { active: null, patches: sequence.generator(lane).patches }),
+      remove() {
+        const { layer: _, ...state } = sequence.generator(lane)
+        sequence.setGenerator(lane, { ...state, active: null })
+      },
     },
     lane,
   )
@@ -1129,8 +1126,11 @@ function writer(project: MusicProject, channel: number) {
 function install(project: MusicProject, channel: number, entry: CatalogEntry) {
   const { sequence } = project
   const id = idOf(entry)
-  if (entry === px) setLayer(project, writer(project, channel), true)
-  else if (entry === wf33) placeWf33(project, channel)
+  if (entry === px) {
+    const lane = writer(project, channel)
+    const state = sequence.generator(lane)
+    sequence.setGenerator(lane, { ...state, px: true, ...(state.active ? { layer: true } : {}) })
+  } else if (entry === wf33) placeWf33(project, channel)
   else if (entry === sampler) project.sampler.place(channel)
   else if (entry.key === chainKey(id)) addToChain(project, channel, id)
   else if (entry.key === generatorKey(id)) {
