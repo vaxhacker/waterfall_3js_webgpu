@@ -931,6 +931,9 @@ export function createEqualizer<B extends EQBus>(
     // Build the silent replacement before scheduling the old path out.
     // Kernel design and connecting two lanes can span an output callback.
     // A start measured before construction can mute the only ready path.
+    // A preloaded module can still fail to clone into this worklet. The
+    // initial unity route is for a flat graph only. Never leak it on setup.
+    if (first && !active && replace && isMovingPlan(plan)) initialize(direct.gain, 0)
     const replacement = replace ? create(plan) : undefined
     // Live devices pull several quanta at once. When the delay stays the
     // same, allow a whole callback for the new graph to begin rendering

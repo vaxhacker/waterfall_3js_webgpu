@@ -1145,6 +1145,49 @@ test('spectral EQ needs a compiled Fourier module before processing', async () =
   eq.disconnect()
 })
 
+test('a refused worklet load leaves no static substitute and reports the cause', async t => {
+  const faults = []
+  t.after(onAudioKernelFailure(error => faults.push(error)))
+  const { ctx, play, created } = studio(rate, biquad)
+  delete ctx.startRendering
+  const blocked = Error('blocked worklet')
+  ctx.audioWorklet.addModule = async () => { throw blocked }
+  const eq = createEqualizer(ctx, 'audio')
+  eq.update({ ...base, ...moving, audioEqEngine: 0, audioEqCSpectral: 1 })
+  const delay = eq.seconds
+  await eq.ready
+  assert.ok(delay > 0)
+  assert.equal(eq.seconds, delay)
+  assert.equal(created.length, 0)
+  assert.equal(faults.length, 1)
+  assert.equal(faults[0].cause, blocked)
+  const x = new Float32Array(8192).fill(.125)
+  assert.ok(play(eq.input, eq.output, [x, x]).every(channel => channel.every(v => v === 0)))
+  eq.disconnect()
+})
+
+test('a refused spectral module clone retires the whole bank without opening the initial unity path', async t => {
+  const { ctx, play, created } = studio(rate, biquad)
+  const settings = { ...base, ...moving, audioEqEngine: 0, audioEqCSpectral: 1 }
+  await readyToMove(ctx, () => [eqPlan('audio', settings)])
+  const Node = globalThis.AudioWorkletNode
+  t.after(() => { globalThis.AudioWorkletNode = Node })
+  globalThis.AudioWorkletNode = class extends Node {
+    constructor(context, name, options) {
+      if (name === spectralProcessor) throw Error('clone refused')
+      super(context, name, options)
+    }
+  }
+  const eq = createEqualizer(ctx, 'audio')
+  assert.throws(() => eq.update(settings), /worklet setup failed/)
+  assert.throws(() => checkMovingRender(ctx), /EQ stopped/)
+  assert.equal(created.length, 1)
+  assert.ok(created[0].sent.includes('close'))
+  const x = new Float32Array(128).fill(.125)
+  assert.ok(play(eq.input, eq.output, [x, x]).every(channel => channel.every(v => v === 0)))
+  eq.disconnect()
+})
+
 test('the failed wet EQ vanishes from both ears and leaves the exact dry share at its own delay', async t => {
   const faults = []
   t.after(onAudioKernelFailure(error => faults.push(error)))

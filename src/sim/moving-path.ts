@@ -242,6 +242,9 @@ export function movingPath(
     // A retiring filter and its successor may still share these processors.
     for (const mute of listeners) mute()
     listeners.clear()
+    // The other lane may still be a live source even with its fader gone.
+    // Retiring a port twice is safe when the owning graph later closes.
+    for (const close of retire) close()
     audioKernelFailure(kind === 'spectral' ? 'Spectral EQ' : 'Dynamic EQ', 'processor stopped')
   }
   function forget(next: Plan) {

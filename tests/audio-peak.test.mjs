@@ -82,7 +82,7 @@ test('Four waits for one shared module and rejects a missing or blocked SIMD com
 function opening(mode, backend = WebAssembly) {
   const attempts = [], faults = []
   let node, closed = 0
-  class AudioContext {
+  class AudioContext extends EventTarget {
     audioWorklet = mode === 'missing' ? undefined : { addModule() {} }
     createGain() { return { gain: {}, connect() {}, disconnect() {} } }
     async resume() {}
