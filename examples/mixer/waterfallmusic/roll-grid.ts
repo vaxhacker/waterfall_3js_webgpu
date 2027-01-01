@@ -4,13 +4,13 @@ import {
   alike,
   type Clock,
   climbTo,
-  cutShort,
   type Edit,
   gridFor,
   louder,
   move,
   type RollNote,
   remove,
+  shortener,
   snapTo,
   stretch,
 } from '@waterfallmusic/sdk/roll-notes'
@@ -482,9 +482,10 @@ export class RollGrid extends LitElement {
       const next = clamp(to, 1, Math.max(1, Math.floor(this.most / this.bar))) * this.bar
       // It can be past the longest roll already. Only a drag back cuts that off.
       const length = !bars ? this.length : bars > 0 ? Math.max(this.length, next) : next
+      const shorten = shortener(this.notes, this.clock)
       const inside = this.notes.flatMap((n, i) => {
         if (n.at >= length) return []
-        return { i, note: n.at + n.length > length ? cutShort(n, length - n.at, this.clock) : n }
+        return { i, note: n.at + n.length > length ? shorten(n, length - n.at) : n }
       })
       const chosen = new Set(inside.flatMap(({ i }, place) => (this.chosen.has(i) ? [place] : [])))
       show({ notes: inside.map(n => n.note), chosen }, length)

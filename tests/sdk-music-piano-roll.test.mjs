@@ -101,6 +101,45 @@ test('a note that is cut short keeps the pace of its bend, and a stretched one s
   assert.deepEqual([longer.length, longer.curves], [24, bent.curves])
 })
 
+test('a bend that is cut short keeps its peaks, wherever the cut lands', () => {
+  const value = (line, x) => {
+    const at = Math.min(line.length - 1, x)
+    return line[Math.floor(at)] + (line[Math.ceil(at)] - line[Math.floor(at)]) * (at % 1)
+  }
+  // How far the kept part is off at any point that the line had before the cut.
+  const miss = (line, kept, length, end) => Math.max(...line.flatMap((v, i) => {
+    const at = i * length / (line.length - 1)
+    return at <= end ? [Math.abs(v - value(kept, at / end * (kept.length - 1)))] : []
+  }))
+  const cut = (curves, end, more = []) => add([{ ...n(0, 60, 16), curves }, ...more], [n(end, 60)]).notes[0].curves
+  // Up two semitones by the middle and back. Three quarters of it hold the peak and half of the way down.
+  const bend = [0, 2, 0]
+  assert.deepEqual(cut({ bend }, 12), { bend: [0, 1, 2, 1] })
+  // No even spacing meets both the peak and these ends, so it is as close as a cent.
+  for (const end of [8.1, 9.7, 11.3, 4 * Math.E, 5 * Math.PI]) {
+    const { bend: kept } = cut({ bend }, end)
+    assert.ok(miss(bend, kept, 16, end) <= .01, `cut at ${end}: ${miss(bend, kept, 16, end)} semitones off`)
+    assert.ok(Math.abs(kept.at(-1) - value(bend, end / 8)) < 1e-9, 'It ends with the value at the cut')
+  }
+  // All three lines of a wild gesture, each on its own points.
+  const wild = { bend: [0, 2, -1, 1, 0, 2, 0], pressure: [0, 127, 0, 90, 10], timbre: [64, 0, 127, 64] }
+  const kept = cut(wild, 11.3)
+  for (const [axis, close] of [['bend', .01], ['pressure', .5], ['timbre', .5]])
+    assert.ok(miss(wild[axis], kept[axis], 16, 11.3) <= close, `${axis}: ${miss(wild[axis], kept[axis], 16, 11.3)}`)
+  // A roll with no room for more points still takes the edit.
+  const s = new StepSequence()
+  const line = Array.from({ length: 1024 }, (_, i) => i % 2)
+  const full = Array.from({ length: 16 }, (_, i) => ({ ...n(0, 60 + i, 16), curves: { bend: line } }))
+  const { notes } = add(full, full.map(({ note }) => n(11.3, note)))
+  s.setNotes(1, { length: 16, notes })
+  assert.equal(s.written(1).notes.length, 32)
+  // The end of a file cuts a note as well, here the first of its two bars.
+  s.setNotes(1, { length: 32, notes: [{ ...n(0, 60, 32), curves: { bend: [0, 2, 0, 2] } }] })
+  assert.equal(s.loopBars(0, 2), 0)
+  const wheel = s.messages().filter(({ bytes }) => bytes[0] === 0xe0).map(({ bytes }) => (bytes[1] + 128 * bytes[2] - 8192) / 4096)
+  assert.ok(Math.max(...wheel) > 1.99, `${Math.max(...wheel)} semitones at the peak`)
+})
+
 test('length and velocity keep to what a note can be', () => {
   const one = all([n(2, 60, 2)])
   assert.deepEqual(stretch(one, 1, 16).notes, [n(2, 60, 3)])

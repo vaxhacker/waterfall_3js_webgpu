@@ -1,4 +1,4 @@
-import type { MidiTake } from '@waterfallmusic/sdk/routing'
+import { mostPoints, type MidiTake } from '@waterfallmusic/sdk/routing'
 import { nearest, type SongKey, step, stepsBetween } from '@waterfallmusic/sdk/scales'
 import { cutCurves } from '@waterfallmusic/sdk/sequence'
 
@@ -64,12 +64,22 @@ function after(notes: readonly RollNote[], at: number) {
   return low
 }
 
-/** End a note earlier. What bends it keeps its pace, so the rest of that goes too.
- * A bend is spread over the time the note sounds, which swing changes. */
-export function cutShort(note: RollNote, length: number, clock = straight): RollNote {
-  const start = clock(note.at)
-  const share = (clock(note.at + length) - start) / (clock(note.at + note.length) - start)
-  return { ...note, length, ...cutCurves(note, share) }
+const points = (note: RollNote) =>
+  Object.values(note.curves ?? {}).reduce((sum, line) => sum + line.length, 0)
+
+/** Ends notes of this roll earlier. What bends a note keeps its pace, so the rest of that goes
+ * too. A bend is spread over the time the note sounds, which swing changes. Its shape
+ * can take more points, and all notes share the ones that the roll has left. */
+export function shortener(notes: readonly RollNote[], clock = straight) {
+  let room = mostPoints - notes.reduce((sum, note) => sum + points(note), 0)
+  return (note: RollNote, length: number): RollNote => {
+    if (note.length === length) return note
+    const start = clock(note.at)
+    const share = (clock(note.at + length) - start) / (clock(note.at + note.length) - start)
+    const cut = { ...note, length, ...cutCurves(note, share, room) }
+    room += points(note) - points(cut)
+    return cut
+  }
 }
 
 /** A key plays one note at a time. A changed note cuts off the one it lands
@@ -77,11 +87,12 @@ export function cutShort(note: RollNote, length: number, clock = straight): Roll
  * one after the other, and of two in one place the first stays. */
 export function settle({ notes, chosen }: Edit, clock = straight): Edit {
   const together = (a: RollNote, b: RollNote) => Math.abs(a.at - b.at) < dust
-  // End a note where the first of these begins.
-  const cut = (note: RollNote, by: readonly RollNote[]) => {
+  // How long a note is when the first of these ends it.
+  const until = (note: RollNote, by: readonly RollNote[]) => {
     const next = by[after(by, note.at + dust)]?.at ?? Infinity
-    return note.at + note.length > next ? cutShort(note, next - note.at, clock) : note
+    return note.at + note.length > next ? next - note.at : note.length
   }
+  const shorten = shortener(notes, clock)
   // The changed notes first, among themselves. Only what is left of them counts for the others.
   // A unison from another source can reach different downstream devices.
   const key = (note: RollNote) => (note.source ? note.source + '/' + note.note : note.note)
@@ -104,7 +115,7 @@ export function settle({ notes, chosen }: Edit, clock = straight): Edit {
   for (const [note, same] of front)
     front.set(
       note,
-      same.map(n => cut(n, same)),
+      same.map(n => ({ ...n, length: until(n, same) })),
     )
   const kept: RollNote[] = []
   const places = new Set<number>()
@@ -118,7 +129,7 @@ export function settle({ notes, chosen }: Edit, clock = straight): Edit {
       if (!first.has(i)) return
       places.add(kept.length)
     } else if (over.some(n => note.at > n.at - dust && note.at < n.at + n.length - dust)) return
-    kept.push(cut(note, over))
+    kept.push(shorten(note, until(note, over)))
   })
   return { notes: kept, chosen: places }
 }

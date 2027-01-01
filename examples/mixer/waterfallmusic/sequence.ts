@@ -1,5 +1,6 @@
 import {
   latestTurn,
+  mostCurve,
   rollInput,
   RoutingCycle,
   validateRouting,
@@ -334,21 +335,48 @@ function cutHit<T extends Hit>(hit: T, end: number): T {
   return { ...hit, length, ...cutCurves(hit, length / hit.length) }
 }
 
-// Curves have evenly spaced points, including the end. Interpolate the cut
-// even when it lands between the first two points of a long ramp.
-export function cutCurves(hit: Gesture, share: number): Gesture {
+/** How far a cut may move a point of a curve: a cent of a bend, half a step of a controller. */
+const cutMiss = { bend: 0.01, pressure: 0.5, timbre: 0.5 }
+
+/** A line up to `end`, which counts in its own points. The points of a line are evenly
+ * spaced, so most ends move them, and a peak between two new ones is lost. Take the
+ * fewest that pass every old one within `close`, or the best that `most` allows. */
+function cutLine(line: readonly number[], end: number, close: number, most: number) {
+  const value = (i: number, spans: number) => {
+    const x = i >= spans ? end : (i * end) / spans
+    const j = Math.floor(x)
+    return line[j]! + (line[Math.ceil(x)]! - line[j]!) * (x - j)
+  }
+  let best = Math.ceil(end)
+  let least = Infinity
+  for (let spans = best; least > close && (least === Infinity || spans < most); spans++) {
+    let miss = 0
+    for (let j = 1; j < end && miss < least; j++) {
+      const x = (j * spans) / end
+      const i = Math.floor(x)
+      const from = value(i, spans)
+      miss = Math.max(miss, Math.abs(from + (value(i + 1, spans) - from) * (x - i) - line[j]!))
+    }
+    if (miss < least) {
+      least = miss
+      best = spans
+    }
+  }
+  return Array.from({ length: best + 1 }, (_, i) => value(i, best))
+}
+
+/** What is left of the curves after a share of the note, at the pace they had. Keeping their
+ * shape can take more points than before, up to `room` of them for all three. */
+export function cutCurves(hit: Gesture, share: number, room = Infinity): Gesture {
   if (!hit.curves || share >= 1) return {}
   const curves: NonNullable<Hit['curves']> = {}
   for (const axis of ['bend', 'pressure', 'timbre'] as const) {
     const line = hit.curves[axis]
     if (!line?.length) continue
     const end = (line.length - 1) * Math.max(0, share)
-    const spans = Math.ceil(end)
-    curves[axis] = Array.from({ length: spans + 1 }, (_, i) => {
-      const x = i === spans ? end : (i * end) / spans
-      const j = Math.floor(x)
-      return line[j]! + (line[Math.ceil(x)]! - line[j]!) * (x - j)
-    })
+    const cut = cutLine(line, end, cutMiss[axis], Math.min(mostCurve, line.length + room))
+    room -= cut.length - line.length
+    curves[axis] = cut
   }
   return { curves }
 }

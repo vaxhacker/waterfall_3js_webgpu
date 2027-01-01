@@ -135,7 +135,7 @@ const songVersion = 4
 /** The largest song file, in bytes, which is 33.5 MB. A desk filled to the last note fits.
  * The longest way to write a number takes 25 characters, its minus sign among them.
  * - A note takes 299 at most, with all its fields. `mostNotes` on 16 tracks are 19.6 MB.
- * - A point takes 26 at most, with its comma. 16,384 on each of 16 tracks are 6.8 MB.
+ * - A point takes 26 at most, with its comma. `mostPoints` on 16 tracks are 6.8 MB.
  * - The other 7.1 MB are for the rest. Two of every device on all 16 tracks and every
  *   step of every pattern take 3.9 MB, and all settings of the studio 0.9 MB. */
 export const songByteLimit = 32 * 1024 * 1024

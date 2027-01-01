@@ -84,9 +84,12 @@ function readFeed(feed: MidiFeed, count: number): MidiFeed {
 }
 
 /** The most notes one track can hold, 256 in each of 16 bars. All 16 tracks full, with the
- * 16,384 points below, fit in a song file. `songByteLimit` in documents.ts has the sum, so
+ * points below, fit in a song file. `songByteLimit` in documents.ts has the sum, so
  * count again there before raising one of them. */
 export const mostNotes = 16 * 256
+/** The most points in all curves of one track, and in one curve. */
+export const mostPoints = 16384
+export const mostCurve = 1025
 /** The latest first turn of a note. Sixteen tracks that listen to each other and
  * delay by the most, 626 ms each, are late by 200 of the shortest bars, 50 ms. */
 export const latestTurn = 256
@@ -148,10 +151,10 @@ function readTake(take: MidiTake): MidiTake {
       for (const axis of axes) {
         if (!Object.hasOwn(hit.curves!, axis)) continue
         const line = hit.curves![axis]!
-        if (!list(line, 1025) || !line.length || !line.every(v => valid(axis, v)))
+        if (!list(line, mostCurve) || !line.length || !line.every(v => valid(axis, v)))
           throw RangeError('Invalid expression curve')
         points += line.length
-        if (points > 16384) throw RangeError('A roll holds up to 16384 expression points')
+        if (points > mostPoints) throw RangeError(`A roll holds up to ${mostPoints} expression points`)
         curves[axis] = [...line]
       }
     }
