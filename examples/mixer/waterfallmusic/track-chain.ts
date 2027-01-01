@@ -3,6 +3,8 @@ import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import { emit } from '@waterfallsim/studio/ui/events'
 import type { Field } from '@waterfallsim/studio/ui/fields'
 import { icon } from '@waterfallsim/studio/ui/icons'
+import { revealInstrument } from '@waterfallsim/studio/ui/instrument-jump'
+import type { InstrumentView } from '@waterfallsim/studio/ui/instrument-view'
 import type { RackDevice } from '@waterfallsim/studio/ui/rack-device'
 import { revealEffect } from '@waterfallsim/studio/ui/reveal-effect'
 import { html, noChange, nothing, type PropertyValues } from 'lit'
@@ -431,6 +433,17 @@ export class MusicTrackChain extends SequencePanel {
     const line = this.renderRoot.querySelector<HTMLElement>('.divider')
     line?.scrollIntoView({ block: 'start', inline: 'nearest' })
     line?.focus({ preventScroll: true })
+  }
+  /** Explorer opens one device by uid. Unfold its face even if its window was already open. */
+  async revealDeviceField(field: Field, current: () => boolean) {
+    if (this.only === undefined) return
+    this.shut = false
+    await this.updateComplete
+    if (!current()) return
+    const view = this.renderRoot.querySelector<InstrumentView>('instrument-view')
+    if (view) return revealInstrument(view, view.app, field, () => this.project.settings, current)
+    const reverb = this.renderRoot.querySelector('reverb-device')
+    return revealEffect(this, field, reverb ? 'reverb-device' : undefined)
   }
   /** Bring a setting of an effect into view. An effect that is not here is
    * offered in the picker. */

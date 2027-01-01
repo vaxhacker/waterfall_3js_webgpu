@@ -140,7 +140,11 @@ Open **History** beside the undo arrows or find it in **Apps** by searching for 
 
 History lasts for this desk session. The desk keeps differences between songs and shares internal audio takes. There is no step count limit. Near the 64 MiB budget the oldest runs of edits combine into larger steps. If only forks remain, older inactive tips can expire. Main volume, desktop and picker state and changes to the user preset library stay out of History.
 
-**Apps → Explorer** opens `music-explorer`. Expand a track to see its devices in signal order. Select a row to edit it. Search by track, device or control name. Enter or a double click brings up the mixer track or device window. A shared effect appears once on the audio strip that owns it.
+**Apps → Explorer** opens the song tree. Expand a track for its devices in signal order and its **Controls** folder. A shared effect appears on the strip that owns it. Select an individual setting to edit it. The path above the editor takes you back up the tree. Enter, a double click or the selected setting’s arrow opens the device or mixer. Where the owner supports it, the setting comes into view.
+
+**Modulation** is available even in an empty song. Open **LFO Studio** for A–D, **Sens0R · Sidechain** for the detector and input EQ, or **Octopus** for its input and connections. **Destinations** lists controls connected to that source, including connections on a bypassed app. On supported controls, A–D and SC edit the assignment, amount and range. Search across folders with terms such as `LFO C depth`, `SC pan` or `MIDI 2 volume`.
+
+Pin a setting to **Favorites**, add a tag or use the folder button to group controls in **My folders**. These shortcuts and the last 20 **Recent edits** stay in this browser. A shortcut follows its address in the current song and disappears while the track or device is missing. **Changed** compares settings edited in Explorer with their values before the first Explorer edit in this song session. Undoing that edit removes the setting from Changed.
 
 Hosts get the same tree through `desk.history`. Use `undo()`, `redo()` and `go(id)` to travel, `line.at` to read the current step and `children()` to list versions. Synchronous changes in one turn form one edit. Call `look()` between separate commands in a turn or use `begin()` and `end()` around a longer gesture.
 

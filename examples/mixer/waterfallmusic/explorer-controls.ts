@@ -34,22 +34,30 @@ import { midiDials, midiFields } from '@waterfallmusic/sdk/sequence'
 import type { DevicePatch, TrackDevice } from '@waterfallmusic/sdk/track-devices'
 
 export interface SongControl {
+  readonly studioKey?: Field
+  readonly value?: number | string | boolean
   key: string
   label: string
   view(): unknown
 }
 
-function toggle(key: string, label: string, on: boolean, set: (next: boolean) => void): SongControl {
-  return { key, label, view: () => toggleButton({ label, text: label, pressed: on }, () => set(!on)) }
+export function toggle(key: string, label: string, on: boolean, set: (next: boolean) => void): SongControl {
+  return {
+    key,
+    label,
+    value: on,
+    view: () => toggleButton({ label, text: label, pressed: on }, () => set(!on)),
+  }
 }
 
 function dial(d: DeviceDial, value: number, set: (v: number) => void): SongControl {
-  return { key: d.key, label: d.label, view: () => control(d, value, set) }
+  return { key: d.key, label: d.label, value, view: () => control(d, value, set) }
 }
 
-function studio(project: MusicProject, key: Field, label: string): SongControl {
+export function studio(project: MusicProject, key: Field, label: string): SongControl {
   return {
     key,
+    studioKey: key,
     label,
     view: () => html`<setting-row located .field=${key} .alias=${label}
       .settings=${project.settings} .editVisit=${project.scene}></setting-row>`,
@@ -60,6 +68,7 @@ function rename(label: string, value: string, write: (name: string) => void): So
   return {
     key: 'name',
     label: 'Name',
+    value,
     view: () => html`<mixer-channel-name .label=${label} .value=${value} .placeholder=${label}
       @channel-name-change=${(event: CustomEvent<ChannelRename>) => {
         event.stopPropagation()
@@ -179,7 +188,7 @@ function boundedDial(d: DeviceDial, value: number, edit: (next: number) => numbe
     const input = row.value?.querySelector('input')
     if (input) input.valueAsNumber = accepted
   }
-  return { key, label, view: () => html`<div ${ref(row)}>${control(d, value, set)}</div>` }
+  return { key, label, value, view: () => html`<div ${ref(row)}>${control(d, value, set)}</div>` }
 }
 
 function constrainedDial(d: DeviceDial, value: number, resolve: () => TrackDevice | undefined): SongControl {
@@ -263,6 +272,7 @@ function effectControls(project: MusicProject, device: TrackDevice, patch: Devic
     return [
       {
         key,
+        studioKey: key,
         label,
         view: () => html`<setting-row located .field=${key} .alias=${label} .settings=${project.settings}
         .editVisit=${project.scene} @tune=${(e: CustomEvent<Partial<Settings>>) => {
@@ -285,6 +295,7 @@ function sampleMenu(
   return {
     key,
     label,
+    value,
     view: () =>
       html`<label><span>${label}</span>${rowMenu(html, { label, placeholder }, rows, String(value), choose)}</label>`,
   }

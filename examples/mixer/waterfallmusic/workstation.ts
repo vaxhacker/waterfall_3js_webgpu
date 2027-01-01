@@ -11,7 +11,7 @@ import { installAppearance, type DesktopPictures } from '@waterfallmusic/sdk/app
 import { musicCommands, musicAutomation } from '@waterfallmusic/sdk/automation'
 import { offerPage, type AppCommand } from '@waterfallsim/sdk/automation'
 import { launcherOnly } from '@waterfallsim/studio/ui/events'
-import { omitParameters, omitSimulationSources } from '@waterfallsim/studio/ui/input-routing'
+import { omitParameters, omitSimulationSources, routeKeys } from '@waterfallsim/studio/ui/input-routing'
 import { MusicDocuments, documentsApp } from '@waterfallmusic/sdk/documents'
 import { MusicHistory } from '@waterfallmusic/sdk/history'
 import { historyApp, historyKeys } from '@waterfallmusic/sdk/history-window'
@@ -296,13 +296,25 @@ export function createWorkstation(
   desktop.install(
     documentsApp(documents),
     historyApp(history),
-    explorerApp(project, (place, uid) => {
-      if (uid) void windows.open(place, uid)
-      else if (typeof place === 'number') void shell.launch('midi', () => midi.value?.select(place))
+    explorerApp(project, (place, uid, field, app) => {
+      if (app === 'sensor') {
+        const target = routeKeys(project.settings).find(key => key === field)
+        return void openInput(target ? { target } : { matrix: true })
+      }
+      if (app) return void openInstrument(field ? { app, field } : app)
+      if (place === undefined) return
+      if (uid) {
+        void windows.open(
+          place,
+          uid,
+          field ? (chain, current) => chain.revealDeviceField(field, current) : undefined,
+        )
+      } else if (typeof place === 'number') void shell.launch('midi', () => midi.value?.select(place))
       else {
         if (project.returns.some(id => project.returnChannel(id) === place)) showReturns(true)
-        void shell.launch('mixer', async () => {
-          await sound.value?.selectSource(place)
+        void shell.launch('mixer', async current => {
+          if (field && (await sound.value?.reveal(field))) return
+          if (current()) await sound.value?.selectSource(place)
         })
       }
     }),
