@@ -876,6 +876,50 @@ test('a control leaves the panel while its mode does not use it, and keeps its v
   assert.equal(patch.free, 7)
 })
 
+test('a dragged slider stays under the hand while other controls come and go', async t => {
+  const { api, window, roots: [root] } = fixture(t)
+  const score = { notes: [], controls: [], length: 16, tempo: 120, channel: 1 }
+  // Each drag crosses the value that brings or hides another control, and ends on its far side.
+  for (const [id, label, drag, program] of [
+    ['windsock', 'Fall', [0.0625, 1, 4]],
+    ['windsock', 'Rise', [0.0625, 0, 4]],
+    ['stillroom', '1 · Smear', [5, 0, 5, 30, 0]],
+    ['rockecho', 'Echo limit', [3, 1, 4, 1]],
+    ['orbitloom', 'A · path', [2, 12, 3, 12], 'Opal Transit'],
+  ]) {
+    const device = api.deviceBank.get(id)
+    const { key } = device.dials.find(d => d.label === label)
+    let patch = { ...api.defaultsFor(device), ...device.presets.find(p => p.name === program)?.patch }
+    // Start where the other control is on the near side.
+    if (id === 'windsock') patch.rise = patch.fall = 0
+    const draw = () => api.render(api.rackPanel(device, score, patch, change), root)
+    function change(values) { patch = { ...patch, ...values }; draw() }
+    draw()
+    const labels = () => [...root.querySelectorAll('.deviceControls label')].map(el => el.title)
+    const name = device.title + ' ' + label
+    const slider = [...root.querySelectorAll('.deviceControls input')].find(el => el.getAttribute('aria-label') === name)
+    const before = labels(), wanted = { ...patch }
+    const point = (el, type) => el.dispatchEvent(Object.assign(
+      new window.MouseEvent(type, { bubbles: true, composed: true }), { pointerId: 1 }))
+    point(slider, 'pointerdown')
+    for (const value of drag) {
+      slider.value = String(value)
+      slider.dispatchEvent(new window.Event('input', { bubbles: true }))
+      wanted[key] = value
+      assert.deepEqual(patch, wanted, name + ' at ' + value)
+      assert.ok(slider.isConnected, name + ' at ' + value)
+      assert.equal(slider.getAttribute('aria-label'), name)
+      // A control that came or went before the slider would move it away from the pointer.
+      assert.deepEqual(labels(), before, name + ' at ' + value)
+    }
+    point(window, 'pointerup')
+    await new Promise(done => window.setTimeout(done, 5))
+    assert.notDeepEqual(labels(), before, name + ' let go')
+    assert.ok(slider.isConnected)
+    api.render(api.nothing, root)
+  }
+})
+
 test('Cascade Eight shows a supplied MIDI attack', t => {
   const { api, roots: [root] } = fixture(t)
   const slot = { ...api.fresh('cascade8'), channel: 3, on: true }
