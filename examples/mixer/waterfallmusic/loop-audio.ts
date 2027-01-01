@@ -33,6 +33,9 @@ export function playTake(source: AudioBufferSourceNode, take: LoopTake) {
  * unless it goes on by repeating `repeat`. */
 export interface Timeline {
   readonly buffer: AudioBuffer
+  /** First attack in each returning step, in seconds. A held pad opens
+   * the whole step, including its lead-in. Infinity leaves a rest. */
+  readonly returning?: readonly number[] | undefined
   readonly repeat?: { readonly from: number; readonly to: number } | undefined
 }
 
@@ -75,11 +78,14 @@ function splice(
   result: Float32Array,
   next: number,
   ahead: Float32Array,
+  opens = 0,
+  quietLead = false,
 ) {
-  copySong(source, repeat, rate, first, result)
+  const skip = Math.max(0, Math.round(opens * rate) - first)
+  if (skip < result.length) copySong(source, repeat, rate, first + skip, result.subarray(skip))
   const fade = Math.min(ahead.length - 2, result.length >> 1)
   ahead.fill(0)
-  copySong(source, repeat, rate, next - fade, ahead)
+  if (!quietLead) copySong(source, repeat, rate, next - fade, ahead)
   for (let i = 0; i < fade; i++) {
     const at = result.length - fade + i
     const mix = (i + 1) / fade
@@ -119,7 +125,7 @@ export function cutLoop({ buffer, repeat }: Timeline, from: number, to: number, 
 /** Assemble a single cycle on the audio device. Play each returning
  * sixteenth in its original direction, including its swing and attacks.
  * Round absolute frame positions only, so a non-integer tick never drifts. */
-function roundTrip({ buffer, repeat }: Timeline, { start, length }: StepRange, tick: number) {
+function roundTrip({ buffer, repeat, returning }: Timeline, { start, length }: StepRange, tick: number) {
   const { sampleRate: rate, numberOfChannels } = buffer
   const frame = (step: number) => Math.round(step * tick * rate)
   const period = 2 * (length - 1)
@@ -137,11 +143,23 @@ function roundTrip({ buffer, repeat }: Timeline, { start, length }: StepRange, t
       result.subarray(0, frame(length)),
       frame(start + length - 2),
       ahead,
+      0,
+      !!returning?.[start + length - 2],
     )
     for (let i = length; i < period; i++) {
       const step = start + period - i
       const slice = result.subarray(frame(i), frame(i + 1))
-      const tail = splice(source, repeat, rate, frame(step), slice, frame(step - 1), ahead)
+      const tail = splice(
+        source,
+        repeat,
+        rate,
+        frame(step),
+        slice,
+        frame(step - 1),
+        ahead,
+        returning?.[step],
+        step > start + 1 && !!returning?.[step - 1],
+      )
       if (i === period - 1) result.set(tail, frame(period))
     }
   }
@@ -155,7 +173,9 @@ export class RoundTrips {
   private readonly cuts = new WeakMap<AudioBuffer, { key: string; trip: ReturnType<typeof roundTrip> }>()
   get(timeline: Timeline, range: StepRange, tick: number) {
     const { buffer, repeat } = timeline
-    const key = [range.start, range.length, tick, repeat?.from, repeat?.to].join(',')
+    const key = [range.start, range.length, tick, repeat?.from, repeat?.to, timeline.returning?.join()].join(
+      ',',
+    )
     const previous = this.cuts.get(buffer)
     if (previous?.key === key) return previous.trip
     const trip = roundTrip(timeline, range, tick)

@@ -1402,6 +1402,24 @@ test('Ping-Pong reuses only an identical render, range, repeat and tempo', () =>
   }
 })
 
+test('Ping-Pong cuts the return before a swung attack and refreshes the cut for a held note', () => {
+  const buffer = new Sound({ numberOfChannels: 1, length: rate })
+  buffer.getChannelData(0).fill(.5)
+  const trips = new api.RoundTrips()
+  const range = { start: 1, length: 4 }
+  const tick = 1 / 8
+  const take = returning => trips.get({ buffer, returning }, range, tick).buffer
+  const start = [0, 0, 2.25 * tick, Infinity, Infinity]
+  const silent = take(start)
+  assert.equal(take([...start]), silent)
+  const data = silent.getChannelData(0)
+  assert.equal(peak(data.subarray(4 * rate * tick, 5.25 * rate * tick)), 0)
+  assert.equal(data[5.25 * rate * tick], .5)
+  const held = take([0, 0, 2.25 * tick, 0, 0])
+  assert.notEqual(silent, held)
+  assert.equal(held.getChannelData(0)[4.5 * rate * tick], .5)
+})
+
 test('Ping-Pong cues outside the range play the original lead and only copy the seam', () => {
   const tick = 0.125
   const buffer = new Sound({ numberOfChannels: 1, length: rate })
@@ -1653,3 +1671,38 @@ for (const track of [1, 2]) {
     agree(since(notes, transport.start), [[0, 62], [0, 78], [1.5 * tick, 90]], 'resumed attacks')
   })
 }
+
+test('Ping-Pong does not play the body of a rendered WF-33 note before its return attack', async t => {
+  const { s, song, transport, ctx } = desk(t)
+  song.receiver.render.mock.restore()
+  s.clock(120, 8)
+  s.setStep(1, 2, { note: 52, velocity: 90, gate: 100, time: 3 })
+  transport.pingPong = true
+  await transport.play()
+  const tick = 15 / s.tempo
+  const level = step => {
+    const at = transport.start + step * tick
+    const [samples] = ctx.listen(song.destination(1, 'Wf33'), at, at + .02, 1)
+    return peak(samples)
+  }
+  assert.ok(level(3.5) > .001, 'the forward sustain plays')
+  assert.equal(level(11.5), 0, 'the earlier sustain must not play on the way back')
+  assert.ok(level(13.25) > .001, 'the return attack plays')
+})
+
+test('Ping-Pong keeps a rendered pad through the turn when the loop ends on its release', async t => {
+  const { s, song, transport, ctx } = desk(t)
+  song.receiver.render.mock.restore()
+  s.clock(120, 8)
+  s.setStep(1, 2, { note: 52, velocity: 90, gate: 100, time: 4 })
+  transport.pingPong = true
+  await transport.play()
+  const samples = () => ctx.players.filter(player => player.loop).at(-1).buffer.getChannelData(0)
+  const tick = rate / 8
+  // Step 4 on the way back is a rest until the range ends on the release.
+  assert.equal(peak(samples().subarray(11 * tick, 12 * tick)), 0)
+  transport.setLoopRange({ start: 1, length: 4 })
+  assert.ok(peak(samples().subarray(4 * tick, 5 * tick)) > .001)
+  transport.setLoopRange()
+  assert.equal(peak(samples().subarray(11 * tick, 12 * tick)), 0)
+})

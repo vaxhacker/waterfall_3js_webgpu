@@ -9,6 +9,7 @@ import {
   type RenderedPart,
 } from '@waterfallmusic/sdk/devices/audio'
 import { musicOutput } from '@waterfallmusic/sdk/output'
+import { decodePart } from '@waterfallmusic/sdk/receiver'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
 import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { rackEQs } from '@waterfallsim/studio/scene/insert-path'
@@ -309,6 +310,7 @@ function gatherParts(
     revision: sequence.performanceVersion,
     from,
     last,
+    returning: new Map<number, number[]>(),
     voices: [...joinLaps(laps, seconds), ...carried],
     tails: ring ? laps[last]!.flatMap(part => lapTail(part, seconds)) : [],
   }
@@ -337,6 +339,7 @@ function prepareParts(
 type PartRoute = {
   gate: GainNode
   part: RenderedPart
+  returning: readonly number[] | undefined
   update(): void
   /** After an edit it fades this many seconds, to the sound that takes its place. */
   close(fade?: number, at?: number): void
@@ -366,14 +369,41 @@ const lapOrigin = ({ origin, loop }: PlaybackClock, score: { tempo: number }) =>
 // Only the transport can share a render across edits. Weak keys let a
 // discarded sound take its cut with it, even when a loop keeps playing.
 const trips = new RoundTrips()
-function timelineFor({ buffer, prefix = 0, opening = 0 }: RenderedPart, seconds: number) {
+function timelineFor(
+  { buffer, prefix = 0, opening = 0 }: RenderedPart,
+  seconds: number,
+  returning?: readonly number[],
+) {
   const from = lapFrame(prefix, seconds) / rate + opening
-  return { buffer, repeat: { from, to: from + seconds } }
+  return { buffer, returning, repeat: { from, to: from + seconds } }
 }
 function prepareTrips(parts: ReturnType<typeof gatherParts>, range: StepRange) {
-  if (range.length <= 2) return
-  const tick = sixteenth(parts.score)
-  for (const part of parts.voices) trips.get(timelineFor(part, parts.score.seconds), range, tick)
+  const { returning, voices, score, from } = parts
+  returning.clear()
+  if (range.length <= 2 || !voices.length) return
+  const tick = sixteenth(score)
+  const turn = range.start + range.length
+  // The cut reads the first rendered lap. Read the same notes, including
+  // MIDI From, swing and any generators that changed the later laps.
+  const [messages] = score.laps(() => score.messages(), from, from)
+  for (const channel of new Set(voices.map(part => part.channel))) {
+    const { notes } = decodePart(channel, messages!)
+    if (!notes.length) continue
+    const opens = Array<number>(turn).fill(Infinity)
+    let pad = turn
+    for (const { start, duration } of notes) {
+      const step = Math.floor((start + 1e-9) / tick)
+      if (step >= turn) continue
+      opens[step] = Math.min(opens[step]!, start)
+      // As in gateEnvelope, only a key held through the turn may play
+      // in a step after its attack. Other keys wait for their own step.
+      if (start + duration >= turn * tick - 1e-9) pad = Math.min(pad, step + 1)
+    }
+    opens.fill(0, pad)
+    returning.set(channel, opens)
+  }
+  for (const part of voices)
+    trips.get(timelineFor(part, score.seconds, returning.get(part.channel)), range, tick)
 }
 
 function startParts(
@@ -420,9 +450,11 @@ function startParts(
         : []
     for (const part of parts.voices) {
       const { source: id, channel, buffer, prefix = 0, opening = 0 } = part
+      const returning = loop?.bounce ? parts.returning.get(channel) : undefined
       const match = previous.find(
-        ({ part: old }) =>
+        ({ part: old, returning: prior }) =>
           old.channel === channel &&
+          prior?.join() === returning?.join() &&
           old.source === id &&
           old.prefix === part.prefix &&
           old.opening === part.opening &&
@@ -440,7 +472,7 @@ function startParts(
       }
       const sources: AudioBufferSourceNode[] = []
       if (loop?.jumps) {
-        const timeline = timelineFor(part, score.seconds)
+        const timeline = timelineFor(part, score.seconds, returning)
         for (const take of loopTakes(timeline, clock, sixteenth(score), when, trips)) {
           const voice = ctx.createBufferSource()
           sources.push(voice)
@@ -489,6 +521,7 @@ function startParts(
       routes.add({
         gate,
         part,
+        returning,
         update: () => output.move(target()),
         close(fade = 0, at = ctx.currentTime) {
           const drop = () => {
