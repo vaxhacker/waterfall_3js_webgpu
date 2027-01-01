@@ -238,12 +238,12 @@ Choose a key, mode and octave. Close folds triads into a common register, Root u
 
 **Add device** in the chain of a track offers everything that can go on it: note devices and generators, instruments, effects and modulators. Search by name or by what you want, or walk the folders. The devices belong to Music and do not change WaterfallSim settings.
 
-| Kind           | What it does                                                                                             |
-| -------------- | -------------------------------------------------------------------------------------------------------- |
-| **MIDI**       | Writes or changes notes. PX-24XXL, 32 generators such as **Millrace**, and tools such as **Transpose**.  |
-| **Instrument** | Plays the track’s notes or its own pattern. Try **One Wave**, **WF-33** or **Falls Forever**.            |
-| **Effect**     | Processes one track’s sound or all the sound routed to an audio strip.                                   |
-| **Modulator**  | Moves the controls of other devices.                                                                     |
+| Kind           | What it does                                                                                            |
+| -------------- | ------------------------------------------------------------------------------------------------------- |
+| **MIDI**       | Writes or changes notes. PX-24XXL, 32 generators such as **Millrace**, and tools such as **Transpose**. |
+| **Instrument** | Plays the track’s notes or its own pattern. Try **One Wave**, **WF-33** or **Falls Forever**.           |
+| **Effect**     | Processes one track’s sound or all the sound routed to an audio strip.                                  |
+| **Modulator**  | Moves the controls of other devices.                                                                    |
 
 Every device opens in a window of its own with the button in its titlebar, and so does the whole chain. MIDI Mixer shows the note devices, instruments and track effects. Audio Mixer shows each strip’s effects. A device is open in one place at a time. **Apps** holds the mixers, song-wide modulation apps and tools.
 
