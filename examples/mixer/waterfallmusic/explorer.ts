@@ -192,6 +192,8 @@ export class MusicExplorer extends LitElement {
   private readonly place = readPlace()
   private readonly expanded = new Set<string>(this.place?.open)
   private readonly searchFolds = new Map<string, boolean>()
+  /** How far the tree is scrolled, in CSS pixels. */
+  private top = this.place?.top ?? 0
   private columns = { tree: this.place?.tree ?? 0, about: this.place?.about ?? 0 }
   private lastSearch: { at: string; top: number } | undefined
   private listening?: AbortController
@@ -369,12 +371,16 @@ export class MusicExplorer extends LitElement {
     refresh()
   }
 
+  // A closed window has no layout, and its tree reads 0. Note it while it moves.
+  private readonly scrolled = (e: Event) => {
+    if (this.isConnected && !this.searching) this.top = (e.currentTarget as HTMLElement).scrollTop
+  }
   private remember() {
     if (this.searching) return
     writePlace({
       at: this.selected,
       open: [...this.expanded],
-      top: this.tree?.scrollTop ?? 0,
+      top: this.top,
       ...this.columns,
     })
   }
@@ -951,7 +957,8 @@ export class MusicExplorer extends LitElement {
         ${inline && !body ? html`<div class="inline-head">${this.message ? html`<p role="status" class="warning">${this.message}</p>` : nothing}${this.marks.header(chosen, this.all)}${chosen ? html`${this.organizing.header(chosen)}${this.actions(chosen)}` : nothing}</div>` : nothing}
         <tree-view style="flex:1" label="Song" ?picks=${!inline} activates .nodes=${navigation} .selected=${this.listing && chosen?.field ? songTrail(nodes, chosen.id).at(-2)?.id : (chosen?.id ?? '')}
           .expanded=${expanded} .symbol=${symbol} .action=${this.one ? undefined : this.jump} .detail=${this.brief} .decorate=${this.organizing.decorate}
-          @toggle-node=${this.toggle} @choose-node=${select} @focus-node=${select} @activate-node=${open}>
+          @toggle-node=${this.toggle} @choose-node=${select} @focus-node=${select} @activate-node=${open}
+          @scroll=${this.scrolled}>
           ${body ? html`<div slot=${chosen.id} class="inline-editor">${center}</div>` : nothing}
           ${inline && !this.searching ? this.inlineShortcuts(nodes, expanded, chosen?.id) : nothing}
         </tree-view>

@@ -375,3 +375,19 @@ test('A lone space in the search field keeps the selected setting', async t => {
     assert.equal(tree.selected, '1#pan', JSON.stringify(text))
   }
 })
+
+test('A reopened Explorer is scrolled to where it was closed', async t => {
+  const { tree, window, desktop, open, go, settle } = await page(t)
+  await go('1#pan')
+  // A browser reports 0 for an element that has left the page.
+  let top = 0
+  Object.defineProperty(tree, 'scrollTop', { get: () => (tree.isConnected ? top : 0), set: n => { top = n } })
+  tree.scrollTop = 240
+  tree.dispatchEvent(new window.Event('scroll'))
+  desktop.close('explorer')
+  await settle()
+  const again = (await open()).shadowRoot.querySelector('tree-view')
+  await settle()
+  assert.notEqual(again, tree)
+  assert.equal(again.scrollTop, 240)
+})
