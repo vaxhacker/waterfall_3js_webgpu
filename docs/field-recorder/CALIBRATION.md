@@ -2,7 +2,7 @@
 
 A mic can reject a sound behind it, soften that sound, or reverse its polarity. Measure those effects separately. In particular, equal side levels can hide a large difference at the rear.
 
-[Studio pickup measurements](STUDIO.md) · [Blind listening sheet](LISTENING.md)
+[Studio pickup measurements](STUDIO.md) · [Measured AKG comparisons](REFERENCES.md) · [Blind listening sheet](LISTENING.md)
 
 ## What the published references tell us
 
