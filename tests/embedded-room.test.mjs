@@ -51,6 +51,21 @@ test('Silo reverb leaves the other Bedrock Beat voices untouched', () => {
   }
 })
 
+test('a rack strip name is not a collection of Quarry output taps', () => {
+  const connections = []
+  const node = () => ({ connect(to) { connections.push(to) }, disconnect() {} })
+  const ctx = { sampleRate: 48000, createWaveShaper: node, createGain: node }
+  const output = node(), tap = node()
+  const rack = quarry.device.create(ctx, output, 'Master')
+  assert.ok(connections.includes(output))
+  assert.ok(connections.every(to => typeof to === 'object'))
+  rack.close()
+  connections.length = 0
+  const embedded = quarry.createQuarry(ctx, output, [tap])
+  assert.equal(connections.filter(to => to === tap).length, 1)
+  embedded.close()
+})
+
 test('direct Quarry withdrawals stop future sources and restore the tape before live or offline replay', () => {
   function render(offline, edit, lane) {
     const sources = []

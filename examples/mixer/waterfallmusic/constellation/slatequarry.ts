@@ -661,5 +661,5 @@ export const device: Module = {
   help: 'Pick a pad, then tap a step to add or inspect a hit. Tap the selected hit again to remove it. Silo samples the preceding drum mix. Each cam feeds its numbered output, even on rests.',
   dials: [...kitDials('Synthesis', kitNames), ...dials],
   presets: kitPrograms(presets, kitNames),
-  create: createQuarry,
+  create: (context, output) => createQuarry(context, output),
 }
