@@ -14,6 +14,7 @@ import {
   tide,
 } from '@waterfallmusic/sdk/constellation/ferry'
 import { dragPoint } from '@waterfallsim/studio/controls/pointer-hold'
+import { slideKey } from '@waterfallsim/studio/controls/range-step'
 
 const coral = '#ff896e'
 const mint = '#6de4c2'
@@ -106,21 +107,8 @@ function buoy({ patch: p, change }: Face, key: 'start' | 'end') {
   const x = chartX(value / 100)
   const edit = (n: number) => change(moveBuoy(p, key, n))
   const keyboard = (event: KeyboardEvent) => {
-    const step = event.shiftKey ? 5 : 1
-    const positions: Record<string, number> = {
-      ArrowLeft: value - step,
-      ArrowDown: value - step,
-      ArrowRight: value + step,
-      ArrowUp: value + step,
-      Home: lo,
-      End: hi,
-      PageDown: value - 10,
-      PageUp: value + 10,
-    }
-    if (!Object.hasOwn(positions, event.key)) return
-    event.preventDefault()
-    event.stopPropagation()
-    edit(positions[event.key]!)
+    const to = slideKey(event, value, lo, hi, 1, { shift: 5, page: 10 })
+    if (to !== undefined) edit(to)
   }
   const drag = (event: PointerEvent) => {
     const at = dragPoint(event)

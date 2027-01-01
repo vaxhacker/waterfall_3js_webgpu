@@ -8,7 +8,7 @@
 
 Try an arrow, then Shift plus the same arrow. The latter travels ten steps. Home and End go to the limits. A tiny drag under half a step leaves a typed value alone.
 
-[range-step.ts](range-step.ts) · [fields.ts](../fields.ts)
+[range-step.ts](../../controls/range-step.ts) · [fields.ts](../fields.ts)
 
 ## Look for the fine adjustments
 

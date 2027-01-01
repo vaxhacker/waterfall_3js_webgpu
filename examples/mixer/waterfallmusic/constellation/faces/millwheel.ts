@@ -18,6 +18,7 @@ import {
   type Lane,
 } from '@waterfallmusic/sdk/constellation/millwheel'
 import { followPointer, holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
+import { slideKey } from '@waterfallsim/studio/controls/range-step'
 
 const number = (i: number) => String(i + 1).padStart(2, '0')
 const clamp = (v: number, max: number) => Math.min(max, Math.max(0, v))
@@ -151,21 +152,8 @@ function lengthStrip({ patch: p, change }: Face, index: number) {
     if (length !== p.length) change({ length })
   }
   const key = (e: KeyboardEvent) => {
-    const value = p.length!
-    const next: Record<string, number> = {
-      ArrowRight: value + 1,
-      ArrowLeft: value - 1,
-      ArrowUp: value + 1,
-      ArrowDown: value - 1,
-      Home: 1,
-      End: 16,
-      PageUp: value + 4,
-      PageDown: value - 4,
-    }
-    if (!Object.hasOwn(next, e.key)) return
-    e.preventDefault()
-    e.stopPropagation()
-    change({ length: 1 + clamp(next[e.key]! - 1, 15) })
+    const length = slideKey(e, p.length!, 1, 16, 1, { shift: 1, page: 4 })
+    if (length !== undefined) change({ length })
   }
   return html`<div role="slider" tabindex="0" aria-label="Last step" title=${'Loop end · ' + p.length}
     aria-valuemin="1" aria-valuemax="16" aria-valuenow=${p.length}

@@ -17,6 +17,7 @@ import {
   type Pattern,
 } from '@waterfallmusic/sdk/constellation/longrapids'
 import { dragShare } from '@waterfallsim/studio/controls/pointer-hold'
+import { slideKey } from '@waterfallsim/studio/controls/range-step'
 
 const paints = ['#ff7653', '#f7b137', '#39b7a1', '#7bb9de', '#ef7190', '#a6c953', '#ef9860', '#ad95de']
 const ink = '#162d31'
@@ -80,22 +81,8 @@ function levelPad({ change }: Face, line: Pattern, i: number, active: boolean) {
     if (at) set((1 - at.y) * 100)
   }
   const nudge = (e: KeyboardEvent) => {
-    const delta = e.shiftKey ? 10 : 1
-    const keys: Record<string, number> = {
-      ArrowUp: value + delta,
-      ArrowRight: value + delta,
-      ArrowLeft: value - delta,
-      ArrowDown: value - delta,
-      PageUp: value + 10,
-      PageDown: value - 10,
-      Home: 0,
-      End: 100,
-    }
-    if (Object.hasOwn(keys, e.key)) {
-      e.preventDefault()
-      e.stopPropagation()
-      set(keys[e.key]!)
-    }
+    const to = slideKey(e, value, 0, 100, 1)
+    if (to !== undefined) set(to)
   }
   return html`<div role="slider" tabindex="0" aria-label=${'Step ' + (i + 1) + ' level'}
     title=${'Step ' + (i + 1) + ' · ' + value + '%'}

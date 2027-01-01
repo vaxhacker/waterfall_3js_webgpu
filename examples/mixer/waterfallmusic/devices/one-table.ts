@@ -4,6 +4,7 @@ import { toneRate } from '@waterfallmusic/sdk/devices/one-tones'
 import type { WaveAudio } from '@waterfallmusic/sdk/devices/one-model'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
 import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
+import { slideKey } from '@waterfallsim/studio/controls/range-step'
 
 // Use the same full-band cycles and interpolation as the reader. Changing
 // Position, a performance control or the display perspective never resamples.
@@ -55,21 +56,8 @@ export function tableDisplay(
     )
   }
   const move = (event: KeyboardEvent) => {
-    const v = (
-      {
-        ArrowUp: at + 1,
-        ArrowRight: at + 1,
-        ArrowLeft: at - 1,
-        ArrowDown: at - 1,
-        Home: 0,
-        End: 31,
-      } as Record<string, number>
-    )[event.key]
-    if (v !== undefined) {
-      event.preventDefault()
-      event.stopPropagation()
-      set((v * 100) / 31)
-    }
+    const to = slideKey(event, at, 0, 31, 1, { shift: 1, page: 4 })
+    if (to !== undefined) set((to * 100) / 31)
   }
   return html`<div class="ow-screen ow-cycle">
     <div class="ow-caption">

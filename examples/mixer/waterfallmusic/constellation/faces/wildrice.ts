@@ -4,6 +4,7 @@ import { html, svg } from 'lit'
 import { ricePlan, ricePoints } from '@waterfallmusic/sdk/constellation/wildrice'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
+import { slideKey } from '@waterfallsim/studio/controls/range-step'
 
 const ink = '#392727',
   butter = '#fff1c8'
@@ -149,22 +150,8 @@ function graph({ patch: p, change }: Face) {
   }
 
   function keydown(event: KeyboardEvent, i: number) {
-    const v = points[i]!,
-      step = event.shiftKey ? 8 : 1
-    const keys: Record<string, number> = {
-      ArrowUp: v + step,
-      ArrowDown: v - step,
-      ArrowLeft: v - step,
-      ArrowRight: v + step,
-      PageUp: v + 16,
-      PageDown: v - 16,
-      Home: 0,
-      End: 127,
-    }
-    if (!Object.hasOwn(keys, event.key)) return
-    event.preventDefault()
-    event.stopPropagation()
-    change({ [ricePoints[i]!]: bounded(keys[event.key]!) })
+    const to = slideKey(event, points[i]!, 0, 127, 1, { shift: 8, page: 16 })
+    if (to !== undefined) change({ [ricePoints[i]!]: to })
   }
 
   return html`<svg viewBox="0 0 324 146" width="100%" role="group" aria-label=${p.engine ? 'Draw the shared delay wave' : 'Draw the grain pitch envelope'}

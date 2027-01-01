@@ -10,6 +10,7 @@ import {
   type Lane,
 } from '@waterfallmusic/sdk/constellation/spillway'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
+import { slideKey } from '@waterfallsim/studio/controls/range-step'
 
 const amber = '#ffbd74',
   aqua = '#78edd4',
@@ -229,22 +230,8 @@ function paint(event: PointerEvent, state: Face, lane: Lane) {
 }
 
 function gateKey(event: KeyboardEvent, state: Face, lane: Lane, i: number) {
-  const value = state.patch[lane + i]!
-  const step = event.shiftKey ? 10 : 1
-  const levels: Record<string, number> = {
-    ArrowUp: value + step,
-    ArrowDown: value - step,
-    ArrowRight: value + step,
-    ArrowLeft: value - step,
-    Home: 0,
-    End: 100,
-    PageUp: value + 10,
-    PageDown: value - 10,
-  }
-  if (!Object.hasOwn(levels, event.key)) return
-  event.preventDefault()
-  event.stopPropagation()
-  state.change({ edit: indexOf(lane, i), [lane + i]: clamp(levels[event.key]!) })
+  const level = slideKey(event, state.patch[lane + i]!, 0, 100, 1)
+  if (level !== undefined) state.change({ edit: indexOf(lane, i), [lane + i]: level })
 }
 
 function ticket(state: Face, lane: Lane, i: number, position: number) {

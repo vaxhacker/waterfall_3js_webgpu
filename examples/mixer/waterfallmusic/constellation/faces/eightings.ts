@@ -4,6 +4,7 @@ import { partial, period, ratio, springs } from '@waterfallmusic/sdk/constellati
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import { keyButton } from '@waterfallmusic/sdk/choice'
 import { holdPointer } from '@waterfallsim/studio/controls/pointer-hold'
+import { slideKey } from '@waterfallsim/studio/controls/range-step'
 
 const colors = ['#ff8577', '#ffb275', '#f7df75', '#9cdda1', '#58d9cd', '#78bcfc', '#b3a2ff', '#ff9ac2']
 const digits = 'font:600 12px/1.2 ui-monospace,monospace;font-variant-numeric:tabular-nums'
@@ -93,21 +94,8 @@ function drawbar({ patch: p, change }: Face, n: number) {
     set(127 * (1 - (((e.clientY - box.top) * 151) / box.height - 12) / 127))
   }
   const press = (e: KeyboardEvent) => {
-    const step = e.shiftKey ? 10 : 1
-    const keys: Record<string, number> = {
-      ArrowUp: value + step,
-      ArrowRight: value + step,
-      ArrowDown: value - step,
-      ArrowLeft: value - step,
-      PageUp: value + 10,
-      PageDown: value - 10,
-      Home: 0,
-      End: 127,
-    }
-    if (!Object.hasOwn(keys, e.key)) return
-    e.preventDefault()
-    e.stopPropagation()
-    set(keys[e.key]!)
+    const to = slideKey(e, value, 0, 127, 1, { page: 10 })
+    if (to !== undefined) set(to)
   }
   const pan = p['pan' + n]!
   return html`<div style="display:grid;gap:5px;min-width:0;background:${chosen ? tint + '1e' : '#131927'};
