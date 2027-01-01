@@ -376,12 +376,11 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicS
     if (!playing) opening = 0
     if (before?.filters) voice.adopt(before.filters, rise - fall)
 
-    function trigger(x: number, j: number) {
+    function trigger(x: number, j: number, g: number, divisor: number, direct: number, middle: number, bottom: number) {
       // The same section as the bands, or a dragged frequency would leave the
       // energy of the old filter ringing in the new one.
-      const [g, k, direct, middle, bottom] = band.trigger
       const a = memory[j]!, b = memory[j + 1]!
-      const mid = (a + g * (x - b)) / (1 + g * (g + k)), low = b + g * mid
+      const mid = (a + g * (x - b)) / divisor, low = b + g * mid
       memory[j] = 2 * mid - a
       memory[j + 1] = 2 * low - b
       const y = direct * x + middle * mid + bottom * low
@@ -392,42 +391,68 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicS
 
     /** Where a level this far over the threshold takes a band with this range. */
     const reached = (range: number, excess: number) => range && -range * Math.expm1(-2 * excess / (3 * Math.abs(range)))
-    function movement(left: number, right: number) {
-      if (opening) opening = opening > 1e-6 ? opening * (1 - glide) : 0
-      power = trigger(left, 0)
-      if (ears > 1) power = Math.max(power, trigger(right, 3))
-      // A full-scale sine has a mean square of one half.
-      level = 10 * Math.log10(Math.max(1e-30, 2 * power))
-      const audible = level > -90
-      // A narrow band rings on after its sound has ended. That is not a new level
-      // to learn, and it shows as a band louder than everything it hears.
-      loud = Math.max(Math.abs(left), Math.abs(right), loud * fade)
-      if (audible && loud * loud >= power) {
-        if (seed < seedFrames) {
-          baseline = Math.max(level, baseline)
-          seed++
-        } else baseline += follow * (level - baseline)
+    // Hold the detector in local numbers while the block runs. Only the
+    // last sample needs to leave its history for a reading or the next block.
+    function detect(one: Float64Array, two: Float64Array, frames: number) {
+      const [g, k, direct, middle, bottom] = band.trigger
+      const divisor = 1 + g * (g + k)
+      const fixed = band.threshold, auto = fixed === undefined
+      let powerNow = power, levelNow = level, loudNow = loud, learnedFrames = seed
+      let learnedDb = baseline, thresholdNow = threshold, openingNow = opening, priorNow = prior
+      let boostPeak = up, cutPeak = down, boostNow = rise, cutNow = fall
+      let remaining = excess
+      for (let n = 0; n < frames; n++) {
+        if (remaining) remaining = Math.abs(remaining) > 1e-6 ? remaining * (1 - glide) : 0
+        const left = one[n]!, right = two[n]!
+        if (openingNow) openingNow = openingNow > 1e-6 ? openingNow * (1 - glide) : 0
+        powerNow = trigger(left, 0, g, divisor, direct, middle, bottom)
+        if (ears > 1) powerNow = Math.max(powerNow, trigger(right, 3, g, divisor, direct, middle, bottom))
+        // A full-scale sine has a mean square of one half.
+        levelNow = 10 * Math.log10(Math.max(1e-30, 2 * powerNow))
+        const audible = levelNow > -90
+        // A narrow band rings on after its sound has ended. That is not a new level
+        // to learn, and it shows as a band louder than everything it hears.
+        loudNow = Math.max(Math.abs(left), Math.abs(right), loudNow * fade)
+        if (audible && loudNow * loudNow >= powerNow) {
+          if (learnedFrames < seedFrames) {
+            learnedDb = Math.max(levelNow, learnedDb)
+            learnedFrames++
+          } else learnedDb += follow * (levelNow - learnedDb)
+        }
+        thresholdNow = auto ? learnedDb + 3 : fixed
+        const over = levelNow - thresholdNow
+        // A 6 dB knee into 3:1, easing into the full range.
+        const excess = over < 3 ? (over + 3) * (over + 3) / 12 : over
+        const open = over > -3 && (!auto || (learnedFrames && audible))
+        const target = open ? reached(span, excess) : 0
+        // Boost and cut have their own memory. A range that changes sign while
+        // the band is out cannot jump straight to the other side.
+        const boost = Math.max(0, target), cut = Math.max(0, -target)
+        boostPeak = Math.max(boost, boostPeak + release * (boost - boostPeak))
+        cutPeak = Math.max(cut, cutPeak + release * (cut - cutPeak))
+        if (openingNow) {
+          const old = open ? reached(was, excess) : 0
+          priorNow = Math.abs(old) >= Math.abs(priorNow) ? old : priorNow + release * (old - priorNow)
+        }
+        const high = boostPeak + openingNow * (Math.max(0, priorNow) - boostPeak)
+        const low = cutPeak + openingNow * (Math.max(0, -priorNow) - cutPeak)
+        boostNow = Math.min(boostNow + attack * (boostPeak - boostNow), Math.max(boostNow, high))
+        cutNow = Math.min(cutNow + attack * (cutPeak - cutNow), Math.max(cutNow, low))
+        moves[n] = boostNow - cutNow + remaining
       }
-      const auto = band.threshold === undefined
-      threshold = auto ? baseline + 3 : band.threshold!
-      const over = level - threshold
-      // A 6 dB knee into 3:1, easing into the full range.
-      const excess = over < 3 ? (over + 3) * (over + 3) / 12 : over
-      const open = over > -3 && (!auto || (seed && audible))
-      const target = open ? reached(span, excess) : 0
-      // Boost and cut have their own memory. A range that changes sign while
-      // the band is out cannot jump straight to the other side.
-      const boost = Math.max(0, target), cut = Math.max(0, -target)
-      up = Math.max(boost, up + release * (boost - up))
-      down = Math.max(cut, down + release * (cut - down))
-      if (opening) {
-        const old = open ? reached(was, excess) : 0
-        prior = Math.abs(old) >= Math.abs(prior) ? old : prior + release * (old - prior)
-      }
-      const high = up + opening * (Math.max(0, prior) - up), low = down + opening * (Math.max(0, -prior) - down)
-      rise = Math.min(rise + attack * (up - rise), Math.max(rise, high))
-      fall = Math.min(fall + attack * (down - fall), Math.max(fall, low))
-      return rise - fall
+      power = powerNow
+      level = levelNow
+      loud = loudNow
+      seed = learnedFrames
+      baseline = learnedDb
+      threshold = thresholdNow
+      opening = openingNow
+      prior = priorNow
+      up = boostPeak
+      down = cutPeak
+      rise = boostNow
+      fall = cutNow
+      excess = remaining
     }
 
     /** The filters give up their movement right where they are. */
@@ -479,11 +504,7 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicS
       },
       /** `heard` is the untouched lane, `sound` the output of the band before. */
       run(heard: readonly Float64Array[], sound: readonly Float64Array[], frames: number) {
-        const one = heard[0]!, two = heard[ears - 1]!
-        for (let n = 0; n < frames; n++) {
-          if (excess) excess = Math.abs(excess) > 1e-6 ? excess * (1 - glide) : 0
-          moves[n] = movement(one[n]!, two[n]!) + excess
-        }
+        detect(heard[0]!, heard[ears - 1]!, frames)
         voice?.run(moves, sound, frames)
         if (!leaving.length) return
         for (const old of leaving) old.run(moves, sound, frames)
