@@ -217,9 +217,7 @@ function sample(data: Float32Array, x: number) {
 // wet audio back even when the Wet level dial reads zero.
 export function turnstileDry(p: Patch) {
   return (
-    !p.mix &&
-    !p.gate &&
-    !((p.laneATarget === 2 && p.laneAAmount) || (p.laneBTarget === 2 && p.laneBAmount))
+    !p.mix && !p.gate && !((p.laneATarget === 2 && p.laneAAmount) || (p.laneBTarget === 2 && p.laneBAmount))
   )
 }
 
