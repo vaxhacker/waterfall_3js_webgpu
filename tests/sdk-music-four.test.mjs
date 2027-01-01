@@ -273,6 +273,23 @@ function bend(steps, { blocks = 420, from = 300, bank = makeBank(false) } = {}) 
   return most
 }
 
+test('Four changes cassettes, returns to the start and edits under a head without a click', () => {
+  // Several places in the wave, since a cut that happens to hit a zero makes no click.
+  for (const at of [300, 301, 302, 303]) {
+    for (const data of [lows, []])
+      assert.ok(bend({ [at]: [{ run: false }, { data, cfg: makeConfig(), bank: makeBank(false), seek: 0 }] }) < 0.01)
+    // A second press of Stop rewinds while the motor still turns.
+    for (const gap of [1, 8, 15, 30])
+      assert.ok(bend({ [at]: [{ run: false }], [at + gap]: [{ run: false, seek: 0 }] }) < 0.01, gap + ' blocks')
+    const start = Math.round(1.5 * RATE) + (at - 20) * BLOCK
+    for (let lane = 0; lane < 4; lane++)
+      assert.ok(bend({ [at]: [{ edits: paste(lows, new Float32Array(9000), lane, start) }] }) < 0.01, 'paste on ' + lane)
+    // Two long jumps of a head, the second in the middle of the first.
+    const jump = ms => [{ cfg: { ...makeConfig(), delay: [ms, 0, 0, 0, 0] } }]
+    assert.ok(bend({ [at]: jump(500), [at + 1]: jump(1000) }) < 0.01)
+  }
+})
+
 test('Stutter goes over to a new slice length without a click', () => {
   const stutter = repeat => [{ cfg: { ...makeConfig(), rep: true, repeat } }]
   const turn = (from, by) => Object.fromEntries(Array.from({ length: 20 }, (_, i) => [300 + 5 * i, stutter(from + by * i)]))
