@@ -1033,6 +1033,25 @@ export class MusicTransport extends EventTarget {
   get position() {
     return this.cursor.place
   }
+  private display: { start: number; frame: number; time: number } | undefined
+  /** For moving playheads only. Some devices publish currentTime in blocks
+   * several display frames apart. Advance through the last block at screen
+   * speed, never ahead of audio or more than 50 ms behind it. Apply loops
+   * and direction changes after interpolation, just as on the audio clock. */
+  get displayPosition() {
+    const ctx = this.project.audio.context
+    if (!this.playing || !ctx) return this.position
+    const frame = performance.now() / 1000
+    const now = Math.max(this.start, ctx.currentTime)
+    const last = this.display
+    const elapsed = last ? frame - last.frame : 0
+    const time =
+      last && last.start === this.start && elapsed < 0.1
+        ? Math.min(now, Math.max(now - 0.05, last.time + elapsed))
+        : now
+    this.display = { start: this.start, frame, time }
+    return this.cursorAt(this.runAt(time)).place
+  }
   /** The place in the song and the rounds of all of it before that, from one look at
    * the clock. A loop range has no rounds, because it starts over each time. */
   private get cursor() {

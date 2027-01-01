@@ -244,7 +244,7 @@ async function checkRollDisplay(roll) {
     const block = pixel(grid.keys + grid.x(.7), grid.ruler + grid.y(60) + grid.row / 2)
     const stem = pixel(grid.keys + 1, grid.ruler + grid.stem(100))
     const original = panel.transport
-    const clock = Object.assign(new EventTarget(), { project: original.project, playing: true, position: .25 })
+    const clock = Object.assign(new EventTarget(), { project: original.project, playing: true, displayPosition: .25 })
     const head = grid.shadowRoot.querySelector('.head')
     const waitFor = async condition => {
       for (let i = 0; i < 15 && !condition(); i++) await new Promise(requestAnimationFrame)
@@ -255,7 +255,7 @@ async function checkRollDisplay(roll) {
       await panel.updateComplete
       const started = await waitFor(() => !head.hidden)
       const first = head.style.transform
-      clock.position = .5
+      clock.displayPosition = .5
       const moved = await waitFor(() => head.style.transform !== first)
       panel.style.display = 'none'
       const hidden = await waitFor(() => head.hidden)

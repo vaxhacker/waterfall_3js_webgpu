@@ -94,7 +94,7 @@ export class PianoRoll extends SequencePanel {
     if (!grid) return
     const { sequence: s } = this
     // Sample the audio clock once, including on a frame that crosses a loop boundary.
-    const time = this.transport.position
+    const time = this.transport.displayPosition
     // The song can loop later than the notes do. generatorPosition takes the swing out.
     const at = (s.barNumber(time) - 1) * s.length + s.generatorPosition(time)
     grid.position = at % grid.length

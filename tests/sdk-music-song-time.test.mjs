@@ -19,6 +19,31 @@ const fields = text => {
   return { loopRange }
 }
 
+test('display frames fill a coarse audio block without advancing playback or running past a stall', async t => {
+  const { s, ctx, transport, run } = desk(t)
+  s.clock(120, 16)
+  await transport.play()
+  assert.ok(transport.playing, transport.error)
+  run(transport.start + .25)
+  let frame = 1000
+  performance.now.mock.mockImplementation(() => frame)
+  const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-7, actual + ' vs ' + expected)
+  near(transport.displayPosition, .25)
+  ctx.currentTime += .048
+  for (let i = 1; i <= 4; i++) {
+    frame += 16
+    near(transport.displayPosition, Math.min(.298, .25 + i * .016))
+    near(transport.position, .298)
+  }
+  ctx.currentTime += .2
+  frame += 16
+  near(transport.displayPosition, .448)
+  frame += 300
+  near(transport.displayPosition, transport.position)
+  transport.stop()
+  near(transport.displayPosition, transport.position)
+})
+
 test('an untouched song has no loop range and counts as its bar length implies', t => {
   const { s, docs, transport } = desk(t)
   for (const [length, beats, unit] of [
