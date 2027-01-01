@@ -51,33 +51,37 @@ export function startTelemetry(config = {}) {
     }
   }
 
-  // FallsAudio validates the optional playback counters. A frozen device
-  // counter or a replacement context cannot establish glitch-free playback.
+  // Read just the device counters. FallsAudio.timing also asks for
+  // outputLatency, which can block Firefox with a live virtual sink.
+  // Snapshot the numbers because the same stats object can change in place.
   function snapshot() {
     const context = audio.context
-    const timing = audio.timing
-    let duration
+    const sample = { context, time: context?.currentTime }
     try {
-      duration = context?.playbackStats?.totalDuration
+      const stats = context?.playbackStats
+      if (!stats) return sample
+      const { totalDuration: duration, underrunEvents: count, underrunDuration: loss } = stats
+      if (Number.isFinite(duration) && duration > 0 && Number.isSafeInteger(count) && count >= 0 &&
+          Number.isFinite(loss) && loss >= 0) return { ...sample, duration, count, loss }
     } catch {
-      // Some browsers withhold device statistics.
+      // The browser may withhold playback statistics.
     }
-    return { context, time: context?.currentTime, timing, duration }
+    return sample
   }
   function playback(elapsedMs) {
     const after = snapshot()
-    const { context, timing } = after
+    const { context } = after
     const same = !!context && context === before.context
     const coverageMs = (after.duration - before.duration) * 1000
     const valid = same && Number.isFinite(coverageMs) && coverageMs > 0 && coverageMs >= elapsedMs * .8 &&
-      timing?.underruns >= before.timing?.underruns && timing?.underrunDuration >= before.timing?.underrunDuration
+      after.count >= before.count && after.loss >= before.loss
     return {
       playing: transport.playing, error: transport.error || null, state: audio.state,
-      sampleRate: context?.sampleRate ?? null, worklets: timing?.worklets ?? null,
+      sampleRate: context?.sampleRate ?? null, worklets: context ? !!context.audioWorklet : null,
       clockMs: same ? (after.time - before.time) * 1000 : null,
       coverageMs: same && Number.isFinite(coverageMs) && coverageMs >= 0 ? coverageMs : null,
-      underruns: valid ? timing.underruns - before.timing.underruns : null,
-      lossMs: valid ? (timing.underrunDuration - before.timing.underrunDuration) * 1000 : null,
+      underruns: valid ? after.count - before.count : null,
+      lossMs: valid ? (after.loss - before.loss) * 1000 : null,
       // The desk does not expose per-note scheduling counters.
       skipped: null,
     }

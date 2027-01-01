@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
-import { watchErrors } from './telemetry.mjs'
+import { startTelemetry, watchErrors } from './telemetry.mjs'
 import { plan } from './plan.mjs'
 import { runCase, validate } from './case.mjs'
 
@@ -137,4 +137,34 @@ test('native ResizeObserver deferrals are counted without hiding thrown errors o
   assert.equal(window.__stressDeferred, 1)
   assert.equal(window.__stressErrors.length, 3)
   assert.match(window.__stressErrors[2], /Unexpected rejection/)
+})
+
+test('measure the running mixer without asking the audio device for output latency', () => {
+  function measure(update) {
+    const context = { currentTime: 2, audioWorklet: {} }
+    const audio = { context, get timing() { return assert.fail('unneeded latency query') } }
+    const window = { waterfallMusic: { project: { audio }, transport: { playing: true } } }
+    const stats = { totalDuration: 2, underrunEvents: 8, underrunDuration: .125 }
+    update(context, stats)
+    runInNewContext('(' + startTelemetry + ')()', {
+      window, performance: { now: () => context.currentTime * 1000 },
+      requestAnimationFrame() {}, cancelAnimationFrame() {}, setInterval() {}, clearInterval() {},
+    })
+    context.currentTime++
+    Object.assign(stats, { totalDuration: 3, underrunEvents: 10, underrunDuration: .25 })
+    return window.__stressFinish().audio
+  }
+  const sample = measure((ctx, stats) => { ctx.playbackStats = stats })
+  assert.equal(sample.underruns, 2)
+  assert.equal(sample.lossMs, 125)
+  assert.equal(sample.clockMs, 1000)
+  assert.equal(sample.worklets, true)
+  assert.equal(measure(() => {}).underruns, null)
+  assert.equal(measure(ctx => Object.defineProperty(ctx, 'playbackStats', {
+    get() { throw Error('Not available') },
+  })).lossMs, null)
+  for (const underrunEvents of [NaN, -1, 8.5, 12])
+    assert.equal(measure((ctx, stats) => {
+      ctx.playbackStats = Object.assign(stats, { underrunEvents })
+    }).underruns, null)
 })
