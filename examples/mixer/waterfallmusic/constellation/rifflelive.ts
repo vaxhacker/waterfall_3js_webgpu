@@ -37,7 +37,12 @@ const install = audioModule(workletSource)
 /** What was recorded from one strip is not for another one. */
 type Held = HeldSound & Page & { strip?: string | undefined }
 
-function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, address = 'rifflelive'): StreamPlayer {
+function create(
+  ctx: BaseAudioContext,
+  output: AudioNode,
+  strip?: string,
+  address = 'rifflelive',
+): StreamPlayer {
   const input = ctx.createGain()
   input.channelCount = 2
   input.channelCountMode = 'explicit'

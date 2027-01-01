@@ -336,7 +336,8 @@ test('an export without audio worklets ends instead of playing an instrument lat
   globalThis.OfflineAudioContext = class extends globalThis.OfflineAudioContext {
     audioWorklet = undefined
   }
-  await assert.rejects(renderSong(song, 4096 / rate), TypeError)
+  // It asks for the worklet and nothing else. A ScriptProcessor would fail here as well.
+  await assert.rejects(renderSong(song, 4096 / rate), /addModule/)
 })
 
 for (const reason of ['cancel', 'timeout'])
