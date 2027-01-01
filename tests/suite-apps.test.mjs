@@ -3,7 +3,7 @@ import { readdir, readFile, mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { runInNewContext } from 'node:vm'
+import { runInNewContext, Script } from 'node:vm'
 import { build } from 'esbuild'
 import { launchApp, parseApp } from '@waterfallsuite/core'
 import { appPlugin, musicOptions, musicPage, simulationPage } from '@waterfallsuite/core/build'
@@ -12,13 +12,14 @@ import { development, page } from '../build/host.mjs'
 import { litStyles } from '../build/styles.mjs'
 import { previewManifest, simulationEntry, simulation, musicEntry, music } from '../build/suite.mjs'
 import { workspace } from '../build/workspace.mjs'
+import { musicWindow } from './midi/desk-dom.mjs'
 
 test('each product contains only its manifest and ships with the public SDK schema', async () => {
   assert.deepEqual((await readdir('apps')).sort(), [music.slug, simulation.slug])
   const schema = JSON.parse(await readFile(new URL(import.meta.resolve('@waterfallsuite/core/app.schema.json')), 'utf8'))
   assert.equal(schema.title, 'WaterfallCore application')
   for (const app of [simulation, music]) {
-    assert.deepEqual(await readdir('apps/' + app.slug), ['app.json'])
+    assert.deepEqual(await readdir(`apps/${app.slug}`), ['app.json'])
     assert.deepEqual(parseApp(app), app)
   }
   await assert.rejects(launchApp({ ...simulation, engine: '../private' }), /engine/)
@@ -70,9 +71,9 @@ test('page metadata, mount IDs and desktop artwork come from data and are escape
 })
 
 for (const entry of [musicEntry, simulationEntry]) {
-  test(entry + ' builds with the public engine and no example or sibling desktop', async () => {
+  test(`${entry} builds with the public engine and no example or sibling desktop`, async t => {
     const desk = entry === musicEntry
-    const { metafile } = await build({
+    const { metafile, outputFiles } = await build({
       ...development('.cache/suite-check', litStyles),
       ...(desk && musicOptions(workspace)),
       entryPoints: { app: entry }, write: false, metafile: true,
@@ -86,5 +87,39 @@ for (const entry of [musicEntry, simulationEntry]) {
       else assert.ok(!path.startsWith('packages/waterfall-core/music/'), path)
     }
     assert.equal(metafile.outputs['.cache/suite-check/app.js'].entryPoint, entry)
+    if (desk) await t.test('the manifest opens Music and keeps one transport with MIDI Mixer closed', async () => {
+      const page = await musicPage(music, { alias: workspace })
+      const { dom, window, errors } = musicWindow(page)
+      const { document } = window
+      try {
+        // Run the opening script and the real app bundle before DOMContentLoaded.
+        window.eval(document.querySelector('script:not([type])').textContent)
+        new Script(outputFiles[0].text).runInContext(dom.getInternalVMContext())
+        const host = await window.waterfallMusicReady
+        assert.ok(host)
+        assert.equal(host, window.waterfallMusic)
+        assert.equal(document.querySelector('music-opening'), null)
+        assert.equal(document.getElementById(music.options.pictures), null)
+        const { initialApp, target } = music.options
+        assert.ok(document.getElementById(target).contains(host.shell.getRootNode().host))
+        if (initialApp === false) assert.ok(!host.desktop.active)
+        else if (host.desktop.apps.some(app => app.id === initialApp)) assert.ok(host.desktop.isOpen(initialApp))
+        const channel = host.project.addMidiTrack()
+        host.desktop.close('midi')
+        await host.windows.open(channel)
+        assert.equal(host.desktop.active, host.windows.idOf(channel))
+        await host.shell.updateComplete
+        assert.ok(!host.desktop.isOpen('midi'))
+        const root = host.shell.shadowRoot
+        assert.ok(root.querySelector('desktop-window[data-guest]'))
+        const bars = root.querySelectorAll('music-dock > music-toolbar')
+        assert.equal(bars.length, 1)
+        assert.equal(bars[0].transport, host.transport)
+        assert.equal(host.transport.playing, false)
+        assert.deepEqual(errors, [])
+      } finally {
+        try { window.waterfallMusic?.close() } finally { window.close() }
+      }
+    })
   })
 }

@@ -1,9 +1,9 @@
 import { resolve } from 'node:path'
 import { Script } from 'node:vm'
 import { build } from 'esbuild'
-import { JSDOM, VirtualConsole } from 'jsdom'
 import { litStyles } from '../../build/styles.mjs'
 import { deskAlias } from './desk-alias.mjs'
+import { musicWindow } from './desk-dom.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -29,41 +29,7 @@ const { outputFiles } = await build({
   loader: { '.svg': 'text', '.webp': 'empty', '.bin': 'dataurl', '.wgsl': 'text' },
   platform: 'browser', format: 'iife', globalName: 'music', bundle: true, write: false,
 })
-const code = new Script(outputFiles[0].text + '\nmusic')
-
-// What a browser has and jsdom leaves out. Copies belong to the page's own realm.
-const missing = `{
-  const copy = (value, seen = new Map()) => {
-    if (typeof value !== 'object' || !value) return value
-    if (seen.has(value)) return seen.get(value)
-    const same = Array.isArray(value) ? [] : value instanceof Map ? new Map() : value instanceof Set ? new Set() : {}
-    seen.set(value, same)
-    if (value instanceof Map) for (const [k, v] of value) same.set(copy(k, seen), copy(v, seen))
-    else if (value instanceof Set) for (const v of value) same.add(copy(v, seen))
-    else if (ArrayBuffer.isView(value)) return value.slice()
-    else for (const k of Object.keys(value)) same[k] = copy(value[k], seen)
-    return same
-  }
-  globalThis.structuredClone = value => copy(value)
-  globalThis.PointerEvent ??= class extends MouseEvent {
-    constructor(type, init = {}) {
-      super(type, init)
-      Object.assign(this, { pointerId: 1, pointerType: 'mouse', isPrimary: true, ...init })
-    }
-  }
-  const popovers = new WeakSet()
-  const toggle = (el, open) => {
-    if (popovers.has(el) === open) return
-    const event = Object.assign(new Event('beforetoggle'), { oldState: open ? 'closed' : 'open', newState: open ? 'open' : 'closed' })
-    popovers[open ? 'add' : 'delete'](el)
-    el.dispatchEvent(event)
-  }
-  HTMLElement.prototype.showPopover = function () { toggle(this, true) }
-  HTMLElement.prototype.hidePopover = function () { toggle(this, false) }
-  HTMLCanvasElement.prototype.getContext = () => null
-  Element.prototype.scrollIntoView = () => {}
-  Element.prototype.getAnimations = () => []
-}`
+const code = new Script(`${outputFiles[0].text}\nmusic`)
 
 /** The runner keeps every hook until the file ends, and a hook keeps its page:
  * about 110 MB each, and Node stops at 4 GB. This one lets go after it ran. */
@@ -77,21 +43,7 @@ function once(run) {
 
 /** The whole desk in a page that has no layout, no pictures and no sound. */
 export function musicDesk(t, options = () => ({})) {
-  const errors = []
-  const virtualConsole = new VirtualConsole()
-  virtualConsole.on('jsdomError', error => errors.push(error))
-  const dom = new JSDOM('<!doctype html><main></main>', {
-    runScripts: 'outside-only', url: 'https://music.test/', pretendToBeVisual: true, virtualConsole,
-  })
-  const { window } = dom
-  // JSDOM has the element and none of its methods.
-  const dialog = window.HTMLDialogElement.prototype
-  dialog.show = dialog.showModal = function () { this.open = true }
-  dialog.close = function () { this.open = false; this.dispatchEvent(new window.Event('close')) }
-  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
-  window.CSS = { supports: () => false, escape: text => text.replace(/[^\w-]/g, '\\$&') }
-  window.ResizeObserver = window.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }
-  window.eval(missing)
+  const { dom, window, errors } = musicWindow('<!doctype html><main></main>')
   const api = code.runInContext(dom.getInternalVMContext())
   const desk = api.mountWaterfallMusic(window.document.querySelector('main'), options(api))
   t.after(once(() => {
