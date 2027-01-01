@@ -76,12 +76,12 @@ export function dubKernel(rate: number, initial: SpaceFrame, cloud: typeof cloud
   return { process, update, meter, get valves() { return target ? tape.valves : undefined } }
 }
 const dubName = 'cascade-spacedub', combName = 'cascade-comb'
-export const dubSource = () => volumeStripProcessor(dubName, `(r,s)=>(${dubKernel.toString()})(r,s,
+export const dubSource = (required = false) => volumeStripProcessor(dubName, `(r,s)=>(${dubKernel.toString()})(r,s,
   ${cloudKernel.toString()},${echoKernel.toString()},${echoTime.toString()},(${echoTransport.toString()})(),
-  ${echoPartsSource()})`)
+  ${echoPartsSource()})`, required ? 'SPACEDUB' : '')
 export const combSource = () => volumeStripProcessor(combName, `(r,s)=>(${combKernel.toString()})(r,s,${JSON.stringify(combChords)})`)
 export const dubInsert = stripWorklet<SpaceFrame>({
-  processor: dubName, source: dubSource, readings: 1,
+  processor: dubName, source: () => dubSource(true), readings: 1, fourier: 'SPACEDUB',
   heard: s => s.audioDubBypass < .5 && s.audioDubMix > 0,
 })
 export const combInsert = stripWorklet<Parameters<typeof combKernel>[1]>({
