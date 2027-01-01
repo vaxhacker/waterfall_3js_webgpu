@@ -265,22 +265,27 @@ const constellationInstruments = Object.entries(constellationDevices).filter(
   ([, device]) => device.kind === 'instrument' && device.midi,
 )
 
-/** The channels an instrument listens to. Each one is a track, whatever a song's layout says. */
+/** The channels an instrument listens to. Each one is a track, whatever a song's layout says.
+ * With `resting`, an instrument that is switched off counts as well. */
 export function instrumentChannels(
   inputs: Iterable<number>,
   chains: Iterable<Pick<MidiChain, 'order' | 'bypassed'>>,
   rack: Rack,
+  resting = false,
 ) {
   const assigned = new Set(inputs)
   for (const [index, chain] of [...chains].entries())
     if (
       chain.order.some(id => {
         const d = chainDevice(id)
-        return d?.render && d.kind !== 'effect' && !chain.bypassed.includes(id)
+        return d?.render && d.kind !== 'effect' && (resting || !chain.bypassed.includes(id))
       })
     )
       assigned.add(index + 1)
-  for (const [id] of constellationInstruments) if (rack[id]?.on) assigned.add(rack[id].channel ?? 0)
+  for (const [id] of constellationInstruments) {
+    const slot = rack[id]
+    if (slot && (slot.on || resting)) assigned.add(slot.channel ?? 0)
+  }
   assigned.delete(0)
   return assigned
 }
@@ -411,9 +416,11 @@ export class MusicProject extends EventTarget {
       for (const bus of tracks.audio)
         if (!tracks.midi.some(n => this.audioTo(n) === bus)) this.outputOwners.set(bus, null)
       // An instrumentless track can still connect its first instrument automatically.
-      const playing = this.withInstrument()
+      // With an instrument on the track, even one that is switched off, somebody chose No Output.
+      const settled = this.withInstrument(true)
+      for (const n of tracks.midi) if (this.placements.on(n, 'instrument').length) settled.add(n)
       this.unrouted.clear()
-      for (const n of tracks.midi) if (this.audioTo(n) === 'off' && !playing.has(n)) this.unrouted.add(n)
+      for (const n of tracks.midi) if (this.audioTo(n) === 'off' && !settled.has(n)) this.unrouted.add(n)
     }
     if (!this.layout.midi.includes(this.sequence.selectedChannel))
       this.sequence.selectChannel(this.layout.midi[0] ?? 1)
@@ -1506,12 +1513,13 @@ export class MusicProject extends EventTarget {
     if (this.depth) this.pendingChange = true
     else this.dispatchEvent(new AudioRoutingChange())
   }
-  /** The MIDI channels that have an instrument. */
-  private withInstrument() {
+  /** The MIDI channels that have an instrument. `resting` counts those that are switched off too. */
+  private withInstrument(resting = false) {
     return instrumentChannels(
       [this.receiver.channel, ...this.inputs.values()],
       channelNumbers.map(n => this.sequence.chainLayout(n)),
       this.rack,
+      resting,
     )
   }
   private changed = (event?: Event) => {

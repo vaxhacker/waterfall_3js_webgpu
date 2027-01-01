@@ -2027,6 +2027,24 @@ test('an opened song connects only what never had an instrument', t => {
   assert.equal(p.audioTo(n), slots[n - 1])
 })
 
+test('No Output is kept in a saved song while the instrument is switched off', t => {
+  // A chain instrument, a receiver of the rack, and one of the rack that plays by itself.
+  for (const key of ['chain:glassfin', 'constellation:tinharp', 'constellation:fogparlor']) {
+    const { project, docs } = desk(t)
+    const n = project.addMidiTrack()
+    addDevice(project, n, key)
+    project.routeAudio(n, 'off')
+    on(project, n, key).setBypassed(true)
+    const { project: opened, docs: other } = desk(t)
+    other.load(docs.save())
+    on(opened, n, key).setBypassed(false)
+    assert.equal(opened.audioTo(n), 'off', key)
+    // The next instrument finds the same refusal as it does before saving.
+    addDevice(opened, n, 'chain:driftbank')
+    assert.equal(opened.audioTo(n), 'off', key)
+  }
+})
+
 test('no song grows past 16 audio channels by itself', t => {
   const p = empty(t)
   // Another strip holds the place of the matching one.
