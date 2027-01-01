@@ -581,7 +581,9 @@ test('Music selects its room processing when the strip worklets open and Sim kee
   })
   globalThis.AudioWorkletNode = function Worklet(context, name, { processorOptions }) {
     opened.set(name, processorOptions)
-    return Object.assign(context.createGain(), { port: { postMessage() {}, close() {} } })
+    const port = { postMessage() {}, close() {} }
+    if (processorOptions?.confirm) queueMicrotask(() => port.onmessage?.({ data: { activated: true } }))
+    return Object.assign(context.createGain(), { port })
   }
   const frame = project.frame(0)
   const options = {
@@ -606,6 +608,9 @@ test('Music selects its room processing when the strip worklets open and Sim kee
     try {
       rack.update(state, 0, true)
       await rack.ready
+      const room = opened.get('cascade-mistbank')
+      assert.ok(room.fourierModule instanceof WebAssembly.Module)
+      assert.equal(room.confirm, true)
       for (const [key, field] of Object.entries(options))
         assert.equal(opened.get(key)?.[field], music, key)
     } finally {
@@ -744,4 +749,50 @@ test('two amps on a MIDI track retain separate controls, order and bypass across
   pair[1].remove()
   assert.deepEqual(rows(next.project).map(d => d.uid), [pedal])
   desk(t).docs.load(next.docs.save())
+})
+
+test('MISTBANK holds pending reflections across an unrelated rack edit during a brief bypass', async t => {
+  const { project } = desk(t)
+  const { ctx, mixer } = mixerGraph()
+  const old = globalThis.AudioWorkletNode
+  t.after(() => {
+    mixer.close()
+    if (old === undefined) delete globalThis.AudioWorkletNode
+    else globalThis.AudioWorkletNode = old
+  })
+  ctx.audioWorklet = { async addModule() {} }
+  let opens = 0
+  globalThis.AudioWorkletNode = function Worklet(context, name, { processorOptions }) {
+    const port = { postMessage() {}, close() {} }
+    if (name === 'cascade-mistbank') {
+      opens++
+      assert.ok(processorOptions.fourierModule instanceof WebAssembly.Module)
+      queueMicrotask(() => port.onmessage?.({ data: { activated: true } }))
+    }
+    return Object.assign(context.createGain(), { port })
+  }
+  const base = { ...project.frame(0), audioFxBirdsMistMix: 100, audioFxBirdsMistBypass: 0,
+    audioFxBirdsMistPre: 500, audioFxBirdsGateBypass: 1 }
+  for (const off of [{ audioFxBirdsMistBypass: 1 }, { audioFxBirdsMistMix: 0 }]) {
+    const rack = createInsert('Birds', ctx.createGain(), ctx.createGain())
+    const update = async (gate, changes) => {
+      const Birds = gate ? ['MISTBANK', 'Gate'] : ['MISTBANK']
+      rack.update({ ...base, ...changes, effectChains: { Birds } }, 0, true)
+      await rack.ready
+      ctx.currentTime += .1
+    }
+    try {
+      const before = opens
+      await update(false, {})
+      const held = rack.studioEffect('MISTBANK')
+      assert.ok(held.processing)
+      await update(false, off)
+      assert.ok(held.running && !held.processing)
+      await update(true, off)
+      assert.equal(rack.studioEffect('MISTBANK'), held)
+      await update(true, {})
+      assert.ok(held.processing)
+      assert.equal(opens - before, 1)
+    } finally { rack.close() }
+  }
 })
