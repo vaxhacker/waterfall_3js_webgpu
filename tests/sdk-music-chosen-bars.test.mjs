@@ -207,3 +207,47 @@ test('a late note of Orbit Loom comes into a file of a few bars as soon as into 
   for (const count of [2, 3, 4])
     assert.deepEqual(attacks(16, 6, { ...slow, depth: 0 }, 1, count), plain.filter(at => at < 16 * count), `${count} bars of 6`)
 })
+
+test('a step begins and ends as long after the beat through a generator, in the song and in a file of one bar', () => {
+  // Attacks and releases on track 1 in bar 1, in milliseconds.
+  const heard = s => s.tap(1, 'pre').filter(hit => hit.start < 2).map(({ start, end }) => [start, end].map(time => Math.round(time * 1e4) / 10))
+  // Two bars of two seconds. Step 4 sits on an offbeat, or on the last third of a beat.
+  const songOf = ({ swing, division, durationMs, ...cell }, id) => {
+    const song = new MusicProject()
+    const s = song.sequence
+    song.tune({ audioSwing: swing })
+    s.clock(120, 16)
+    s.setPattern(1, { ...s.pattern(1), division })
+    s.setNotes(3, { length: 32, notes: [{ at: 0, length: 1, note: 60, velocity: 90 }] })
+    s.setNotePattern(1, 1, { ...s.notePattern(1), durationMs })
+    s.setStep(1, 4, { note: 60, velocity: 100, gate: 50, ...cell })
+    if (id) {
+      s.setGenerator(1, { active: id, patches: {} })
+      const patch = { ...s.generator(1).patches[id], stepSource: 1 }
+      s.setGenerator(1, { active: id, patches: { [id]: patch } })
+    }
+    assert.equal(s.bars, 2)
+    return s
+  }
+  const gates = [{ durationMs: 0 }, { durationMs: 50 }]
+  const steps = gates.flatMap(gate => [3, 4].flatMap(division =>
+    [{}, { delayMs: 100 }, { delayMs: 100, time: 3 }].map(cell => ({ ...gate, division, ...cell }))))
+  for (const swing of [0, 50]) for (const step of steps) {
+    const name = JSON.stringify({ swing, ...step })
+    const alone = heard(songOf({ swing, ...step }))
+    assert.equal(alone.length, 1, name)
+    if (step.durationMs) assert.ok(Math.abs(alone[0][1] - alone[0][0] - 50 * (step.time ?? 1)) < .2, name)
+    // The first two play while its key is down. The last two play the step itself.
+    for (const id of ['acidrain', 'mistcell', 'spinrack', 'notemotel']) {
+      const s = songOf({ swing, ...step }, id)
+      const song = heard(s)
+      assert.equal(s.loopBars(0, 2), 0)
+      assert.deepEqual(heard(s), song, `${id} ${name}: a file, and the song`)
+      if (id === 'spinrack' || id === 'notemotel') assert.deepEqual(song, alone, `${id} ${name}: with it, and PX alone`)
+      else {
+        assert.equal(song[0][0], alone[0][0], `${id} ${name}: the attack`)
+        assert.ok(song.at(-1)[1] <= alone[0][1] + .1, `${id} ${name}: ${song.at(-1)[1]} ms, and the key is up at ${alone[0][1]}`)
+      }
+    }
+  }
+})

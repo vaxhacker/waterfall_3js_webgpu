@@ -352,11 +352,6 @@ interface EventPlan {
   written: Map<number, WrittenNotes>
 }
 
-// Four sixteenths to a beat, with a plain step sequence playing one per cell.
-function gridSpacing(px: Parameters<typeof generatorInput>[0], track: number) {
-  return 4 / (px.pattern?.(track).division ?? 4)
-}
-
 /** The input of a wrapping transform can itself change on a later lap.
  * Store one run of equal notes, from its first lap up to (but excluding)
  * its replacement. A delayed attack moves both boundaries by its age. */
@@ -715,12 +710,10 @@ export class StepSequence extends EventTarget {
       const tick = 15 / this.tempo
       const input = this.grid(track, true)
         .filter(hit => hit.late <= this.lap)
-        .map(({ start, end, note, step }) => ({
-          at: start / tick,
-          note,
-          velocity: step.velocity,
-          length: (end - start) / tick,
-        }))
+        .map(({ start, end, note, step }) => {
+          const at = this.unswung(start / tick)
+          return { at, note, velocity: step.velocity, length: this.unswung(end / tick) - at }
+        })
       return this.drivenBars(state, input).map(row => row.notes)
     }
     return Array.from({ length }, (_, bar) =>
@@ -2057,6 +2050,11 @@ export class StepSequence extends EventTarget {
   protected onset(_track: number, step: number) {
     return step
   }
+  /** When a step of the pattern sounds and when the next one does, in sixteenths with
+   * swing from the bar line. Delays are not in it. */
+  stepSpan(track: number, step: number) {
+    return { start: this.onset(track, step), end: Math.min(this.length, this.onset(track, step + 1)) }
+  }
   /** Whether the notes of a routed input play. Notes drawn on the track are in
    * their place. */
   hearsInput(track: number) {
@@ -2097,18 +2095,16 @@ export class StepSequence extends EventTarget {
   /** The sounding cells of one track over the whole cycle. A delay past the end
    * lands `late` laps on, at that lap's own time. Chosen bars have the cells that
    * land in them in the song, so a delay can bring one in from the bar before. */
-  private grid(track: number, straight = false, bypass = false) {
+  private grid(track: number, bypass = false) {
     const i = track - 1
     const source = this.playingSource(i)
     if (
       !this.pxEnabled(track, source) ||
-      (!straight && !bypass && source.active && !source.layer) ||
+      (!bypass && source.active && !source.layer) ||
       this.routes[i]!.take?.active ||
       this.routes[i]!.feed
     )
       return []
-    // Generator inputs use straight sixteenths. Swing comes after generation.
-    const spacing = straight ? gridSpacing(this, track) : 0
     const tick = 15 / this.tempo
     const bank = this.banks[i]!
     const { steps, durationMs, baseNote } = this.row(track, bank.playing)
@@ -2123,10 +2119,9 @@ export class StepSequence extends EventTarget {
       const offset = bar * this.length
       for (let j = 0; j < this.length * 2; j++) {
         const step = steps[j % this.length]!
-        const onset = straight ? j * spacing : this.onset(track, j)
+        const { start: onset, end: next } = this.stepSpan(track, j)
         if (onset >= this.length) break
         if (!step.velocity || (pass - (step.shift ?? 0)) % (step.bar ?? 1)) continue
-        const next = straight ? onset + spacing : Math.min(this.length, this.onset(track, j + 1))
         const delay = (bank.delayMs + (step.delayMs ?? 0)) / 1000
         const due = (offset + onset) * tick + delay
         const late = Math.floor((due + 1e-9) / seconds)
@@ -2284,7 +2279,7 @@ export class StepSequence extends EventTarget {
         }
       }
     }
-    for (const { voice, late, step, note, start, end } of this.grid(i + 1, false, bypass)) {
+    for (const { voice, late, step, note, start, end } of this.grid(i + 1, bypass)) {
       if (late <= this.lap)
         add(
           voice,

@@ -532,8 +532,10 @@ test('a late step plays as late through a generator as without one, whatever the
   s.clock(120, 16)
   const played = () => s.laps(() => s.tap(1, 'pre').map(hit => [hit.start, hit.end]))
   // Step 3 is late by 100 ms. Step 16 lands on the next bar line with swing 20, and past it with 50.
-  for (const swing of [0, 20, 50]) for (const step of [3, 16]) {
+  // It lasts half of a step, and then 50 ms whatever the swing is.
+  for (const durationMs of [0, 50]) for (const swing of [0, 20, 50]) for (const step of [3, 16]) {
     project.tune({ audioSwing: swing })
+    s.setNotePattern(1, 1, { ...s.notePattern(1), durationMs })
     for (const i of [3, 16]) s.setStep(1, i, { note: 60, velocity: i === step ? 100 : 0, gate: 50, delayMs: 100 })
     s.setNotes(1, undefined)
     s.setGenerator(1, { active: null, patches: {} })
@@ -546,10 +548,14 @@ test('a late step plays as late through a generator as without one, whatever the
       assert.equal(through.length, alone.length, name)
       alone.forEach((lap, i) => {
         assert.equal(!!through[i].length, !!lap.length, name)
-        if (lap.length) assert.ok(Math.abs(through[i][0][0] - lap[0][0]) < 1e-6, `${name}: ${through[i][0][0]} s, alone ${lap[0][0]} s`)
+        if (!lap.length) return
+        assert.ok(Math.abs(through[i][0][0] - lap[0][0]) < 1e-6, `${name}: ${through[i][0][0]} s, alone ${lap[0][0]} s`)
+        const [end, up] = [through[i].at(-1)[1], lap[0][1]]
+        assert.ok(end < up + 1e-6, `${name}: until ${end} s, alone ${up} s`)
       })
       s.setNotes(1, s.written(1))
-      for (const [i, [start]] of played().at(-1).entries()) assert.ok(Math.abs(start - through.at(-1)[i][0]) < 1e-6, name + ', after an edit')
+      for (const [i, times] of played().at(-1).entries()) for (const [edge, time] of times.entries())
+        assert.ok(Math.abs(time - through.at(-1)[i][edge]) < 1e-6, name + ', after an edit')
     }
   }
 })
