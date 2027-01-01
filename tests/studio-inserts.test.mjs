@@ -101,7 +101,8 @@ test('RIPTIDE, MISTBANK and UNDERTOW preserve the released banks and the later N
   // Noise Machine arrived with its complete rack. Inserting each device
   // among the earlier strips would renumber every subsequent saved key.
   const buildup = tracks.map(id => m.deviceKeys(id).audioMistBuildup)
-  const original = ports.filter(key => !m.towToneFields.has(m.insertOwners.get(key).key) && !buildup.includes(key))
+  const voicing = tracks.flatMap(id => [m.deviceKeys(id).audioMistFocus, m.deviceKeys(id).audioMistMatch])
+  const original = ports.filter(key => !m.towToneFields.has(m.insertOwners.get(key).key) && !buildup.includes(key) && !voicing.includes(key))
   const machine = original.filter(key => m.insertOwners.get(key).id === 'NoiseMachine')
   const released = original.filter(key => m.insertOwners.get(key).id !== 'NoiseMachine')
   const tone = tracks.flatMap(id => [...m.towToneFields].map(key => m.deviceKeys(id)[key]))
@@ -123,6 +124,9 @@ test('RIPTIDE, MISTBANK and UNDERTOW preserve the released banks and the later N
     const end = list.indexOf('audioEqSideHFirm') + 1
     assert.ok(end > after)
     assert.deepEqual(list.slice(end, end + tracks.length + 1), [...buildup, 'audioReturnEchoStereo'])
+    const voiceStart = list.indexOf(voicing[0])
+    assert.ok(voiceStart > end + tracks.length)
+    assert.deepEqual(list.slice(voiceStart, voiceStart + voicing.length), voicing)
     assert.equal(expander.length, m.expansionKeys.size)
     assert.deepEqual(list.slice(after + tone.length, after + tone.length + expander.length), expander)
   }

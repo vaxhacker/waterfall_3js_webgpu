@@ -177,3 +177,82 @@ export function analyzeSignal(signal: StereoSignal) {
   })
   return { stats, envelope, spectrum: spectrum(signal) }
 }
+
+// Fit the reverse-integrated energy at 1 ms intervals from −5 dB down.
+// Skip short or stepped responses that cannot support a 60 dB extrapolation.
+function fitDecay(curve: Float64Array, start: number, total: number, hz: number, range: number) {
+  let count = 0,
+    x = 0,
+    y = 0,
+    xx = 0,
+    xy = 0,
+    yy = 0,
+    rangeDb = 0,
+    first = 0
+  for (let ms = 0; ; ms++) {
+    // Round each timestamp separately. Rounding the step loses 100 frames
+    // per second at 44.1 kHz.
+    const i = start + Math.round((ms * hz) / 1000)
+    if (i >= curve.length) break
+    const energy = sampleAt(curve, i)
+    if (!energy) break
+    const db = 10 * Math.log10(energy / total)
+    if (db > -5) continue
+    if (db < -5 - range) break
+    if (!count) first = db
+    rangeDb = first - db
+    const seconds = (i - start) / hz
+    count++
+    x += seconds
+    y += db
+    xx += seconds * seconds
+    xy += seconds * db
+    yy += db * db
+  }
+  if (count < 10 || rangeDb < range - 2) return null
+  const covariance = count * xy - x * y
+  const variance = count * xx - x * x
+  const r2 = covariance ** 2 / (variance * (count * yy - y * y))
+  return covariance < 0 && r2 >= 0.98 ? (-60 * variance) / covariance : null
+}
+
+/** Power per frame, summed across ears before integration. T20 and T30
+ * estimate seconds for a 60 dB decay from 20 or 30 dB of observed fall.
+ * Arrival is measured from the hit. The remaining times start at arrival.
+ * An incomplete or uneven fade still has a measurable centre of energy. */
+export function impulseDecay(power: Float64Array, hz: number, range: 20 | 30 = 20) {
+  if (!Number.isFinite(hz) || hz < 1000) throw RangeError('Invalid impulse rate.')
+  let peak = 0
+  for (const value of power) {
+    if (value < 0 || !Number.isFinite(value)) throw RangeError('Invalid impulse power.')
+    peak = Math.max(peak, value)
+  }
+  const threshold = Math.max(1e-12, peak * 1e-6)
+  const start = power.findIndex(value => value > threshold)
+  if (start < 0) return { arrivalMs: null, centerMs: null, medianMs: null, earlyPercent: null, seconds: null }
+  const curve = new Float64Array(power.length)
+  let total = 0,
+    moment = 0
+  // Domine, serva caudam. Amen.   ⌽+\⌽ power
+  // Sum backwards from the stern. Subtracting the loud first reflections
+  // from the total would lose precision in the last few quiet frames.
+  for (let i = power.length - 1; i >= start; i--) {
+    const value = sampleAt(power, i)
+    moment += (i - start) * value
+    total += value
+    curve[i] = total
+  }
+  const late = curve[start + Math.round(0.08 * hz)] ?? 0
+  let half = start
+  while ((curve[half + 1] ?? 0) > total / 2) half++
+  // A hard cut can masquerade as a fast decay. Leave 15 dB below the
+  // bottom of the fit in the final 100 ms before trusting the slope.
+  const tail = sampleAt(curve, Math.max(start, curve.length - Math.round(0.1 * hz)))
+  return {
+    arrivalMs: (start * 1000) / hz,
+    centerMs: (moment * 1000) / (hz * total),
+    medianMs: ((half - start) * 1000) / hz,
+    earlyPercent: 100 * (1 - late / total),
+    seconds: tail > total * 10 ** (-(range + 20) / 10) ? null : fitDecay(curve, start, total, hz, range),
+  }
+}

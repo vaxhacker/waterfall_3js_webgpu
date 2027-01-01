@@ -32,6 +32,26 @@ function render({ program, name, seconds }, rate, music, amplitude = .5) {
   return [left, right]
 }
 
+test('Tiled landing brings the chamber forward while keeping a longer tail', () => {
+  const rate = 48000
+  const early = name => {
+    const patch = reverbPresets[name]
+    const { program } = rooms[patch.audioRoom]
+    assert.equal(program, 'chamber')
+    const signal = render({ program, name, seconds: patch.audioTail }, rate, true)
+    let total = 0, first = 0
+    for (const side of signal) for (let i = 0; i < side.length; i++) {
+      const energy = side[i] ** 2
+      total += energy
+      if (i < .08 * rate) first += energy
+    }
+    return first / total
+  }
+  const tiled = reverbPresets['Tiled landing']
+  assert.ok(tiled.audioTail > reverbPresets['Glass chamber'].audioTail)
+  assert.ok(early('Tiled landing') > early('Glass chamber') + .08)
+})
+
 test('the room bench follows the host at either rack seed', async () => {
   const rate = 48000, size = 8192
   const impulse = new Float32Array(size)
@@ -219,6 +239,24 @@ const musicRoom = {
   audioClockRooms: true, audioRoom: 1,
 }
 
+test('both Music pre-delay lines fit a full beat at 30 BPM with stereo offset and wander', async t => {
+  for (const offset of [-120, 120]) await t.test(String(offset), async sub => {
+    const { unit, ctx, node } = insertGraph(sub)
+    const lines = []
+    ctx.createDelay = limit => {
+      const delay = node()
+      if (limit >= 1) lines.push({ limit, time: delay.delayTime })
+      return delay
+    }
+    unit.update({ ...musicRoom, audioTempo: 30, audioDelayBeats: 8, audioPredelay: 1000,
+      audioStereoOffset: offset, audioWander: 12 }, true)
+    await unit.ready
+    assert.deepEqual(lines.map(line => Math.round(line.time.value * 1000)),
+      offset < 0 ? [3132, 3012] : [3012, 3132])
+    for (const { limit, time } of lines) assert.ok(time.value + .012 <= limit)
+  })
+})
+
 test('a Size pulse reaches the exact 320 ms suspension at each Music export phase', async t => {
   for (const start of [6144, 7168, 8192]) await t.test(String(start), async sub => {
     const { ctx, unit, installed } = insertGraph(sub)
@@ -241,8 +279,7 @@ test('a Size pulse reaches the exact 320 ms suspension at each Music export phas
   })
 })
 
-test('a live burst bounds fading rooms and installs the last request when space opens', async t => {
-  const { ctx, unit, installed } = insertGraph(t)
+function roomFades(ctx) {
   const markers = []
   const create = ctx.createConstantSource
   ctx.createConstantSource = () => {
@@ -250,6 +287,16 @@ test('a live burst bounds fading rooms and installs the last request when space 
     marker.stop = at => { if (at) markers.push({ marker, at }) }
     return marker
   }
+  return async time => {
+    ctx.currentTime = time
+    for (const { marker, at } of markers) if (at <= time) marker.onended?.()
+    await new Promise(done => setImmediate(done))
+  }
+}
+
+test('a live burst bounds fading rooms and installs the last request when space opens', async t => {
+  const { ctx, unit, installed } = insertGraph(t)
+  const advance = roomFades(ctx)
   for (let i = 0; i < 14; i++) {
     ctx.currentTime = i * .015
     unit.update({ ...musicRoom, audioRoom: 1 + i % 2 }, true)
@@ -258,11 +305,46 @@ test('a live burst bounds fading rooms and installs the last request when space 
   assert.ok(!installed.includes('gorge'))
   assert.equal(installed.length, 5)
   assert.equal(installed.at(-1), 'audio/forest.wav')
-  ctx.currentTime = .25
-  for (const { marker, at } of markers) if (at <= ctx.currentTime) marker.onended?.()
-  await new Promise(done => setImmediate(done))
+  await advance(.25)
   assert.equal(installed.length, 6)
   assert.equal(installed.at(-1), 'audio/hall.wav')
+})
+
+test('a live room slot freed during bypass stays available for the next audible choice', async t => {
+  for (const fixed of [undefined, 'TapeB']) await t.test(fixed ?? 'insert', async sub => {
+    const { ctx, unit, installed } = insertGraph(sub, undefined, fixed)
+    const advance = roomFades(ctx)
+    async function set(time, audioRoom, bypass = 0) {
+      ctx.currentTime = time
+      unit.update({ ...musicRoom, audioRoom, audioReverbBypass: bypass,
+        audioReturnEchoBypass: 0, audioReturnReverbBypass: bypass }, true)
+      await unit.ready
+    }
+    for (let i = 0; i < 6; i++) await set(i * .04, 1 + i % 2)
+    assert.equal(installed.length, 5)
+    await set(.21, 1, 1)
+    // Only the first of four fades has ended. The queued hall would
+    // use its slot and delay the church until the next fade at .31 s.
+    await advance(.28)
+    assert.equal(installed.length, 5)
+    await set(.29, 4)
+    assert.equal(installed.at(-1), 'audio/church.wav')
+  })
+})
+
+test('a decode completed during bypass can serve the same room on resume', async t => {
+  const { ctx, unit, installed } = insertGraph(t)
+  ctx.currentTime = .01
+  unit.update(musicRoom, true)
+  const loading = unit.ready
+  ctx.currentTime = .02
+  unit.update({ ...musicRoom, audioReverbBypass: 1 }, true)
+  await loading
+  assert.deepEqual(installed, [])
+  ctx.currentTime = .03
+  unit.update(musicRoom, true)
+  await unit.ready
+  assert.deepEqual(installed, ['audio/forest.wav'])
 })
 
 test('live Music changes room immediately and coalesces Size on the new timer', async t => {
