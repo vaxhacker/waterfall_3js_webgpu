@@ -460,6 +460,17 @@
 		"lit": "^3"
 	},
 	"files": [
+		"waterfallmusic/four-output.ts",
+		"waterfallmusic/four.ts",
+		"waterfallmusic/four-model.ts",
+		"waterfallmusic/four-engine.ts",
+		"waterfallmusic/four-strip.ts",
+		"waterfallmusic/four-face.ts",
+		"waterfallmusic/four-controls.ts",
+		"waterfallmusic/four-routing.ts",
+		"waterfallmusic/four-motion.ts",
+		"waterfallmusic/four-audio.ts",
+		"waterfallmusic/four-worklet.ts",
 		"waterfallmusic/sdk.ts",
 		"waterfallmusic/project.ts",
 		"waterfallmusic/sequence.ts",
