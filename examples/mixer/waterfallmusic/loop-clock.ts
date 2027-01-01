@@ -232,6 +232,12 @@ export class LoopClock {
       to: range.start + range.length,
     }
   }
+  /** The return steps still belong to the forward lap just heard. Only
+   * crossing the whole song's start advances the delayed-note schedule. */
+  tripAt(pass: number) {
+    if (this.range?.length !== this.song || !this.backSteps || pass < this.nextForwardPass) return 0
+    return 1 + Math.floor((pass - this.nextForwardPass) / (1 + this.backSteps))
+  }
   /** What a whole step of the performance reads: the step of the song, the lap
    * of the score and the name of that lap, as in a piece. */
   read(count: number, score: number) {
@@ -243,7 +249,8 @@ export class LoopClock {
     const { pass, shift } = this.stretch(this.passAt(count))
     const step = count - shift
     const lap = Math.floor(step / score)
-    return { step, lap, id: pass * Math.round(this.song / score) + lap }
+    const laps = Math.round(this.song / score)
+    return { step, lap: this.tripAt(pass) * laps + lap, id: pass * laps + lap }
   }
   /** The same run, cut at the laps of a score that is shorter than the song. */
   *pieces(pass: number, score: number): Generator<Piece> {
@@ -260,7 +267,7 @@ export class LoopClock {
         to: Math.min(score, run.to - base),
         // A song that repeats as a whole passes its own end, and picks up the
         // notes that were delayed past it. A range starts over each time.
-        lap: this.whole ? run.pass * laps + lap : lap,
+        lap: (this.whole ? run.pass : this.tripAt(run.pass)) * laps + lap,
         opens: !this.whole && lap === first,
         ends: !this.whole && base + score > run.to - epsilon,
       }

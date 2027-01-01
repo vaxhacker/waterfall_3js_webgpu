@@ -1761,3 +1761,27 @@ test('a running Bars edit keeps the beat reached on a later lap', async t => {
   s.setBars(2)
   near(transport.position, 0.1, 0.001)
 })
+
+test('whole-song Ping-Pong plays a late last step only from the next forward lap', async t => {
+  const { s, song, ctx, transport } = desk(t)
+  s.setStep(2, 16, { velocity: 110, note: 60, delayMs: 200 })
+  s.editChain(2, { add: 'glassfin' })
+  s.clock(120, 16)
+  transport.pingPong = true
+  await transport.play()
+  assert.ok(transport.playing, transport.error)
+  const bus = song.destination(2, 'Synth')
+  const heard = (a, b) => peak(ctx.listen(bus, transport.start + a, transport.start + b)[0])
+  const trip = 30 / 8
+  assert.equal(heard(0, trip), 0)
+  assert.ok(heard(trip, trip + 1) > 0.01)
+  assert.ok(heard(2 * trip, 2 * trip + 1) > 0.01)
+  const clock = new api.LoopClock(undefined, 16, 0, true)
+  for (const count of [0, 16, 29, 30, 46, 60]) {
+    const lap = Math.floor(count / 30)
+    assert.equal(clock.read(count, 16).lap, lap)
+    assert.equal([...clock.pieces(clock.passAt(count), 16)][0].lap, lap)
+  }
+  const cut = new api.LoopClock({ start: 0, length: 8 }, 16, 0, true)
+  assert.equal(cut.read(14, 16).lap, 0)
+})

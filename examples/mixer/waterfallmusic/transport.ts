@@ -419,24 +419,29 @@ function prepareTrips(parts: ReturnType<typeof gatherParts>, range: StepRange) {
   if (range.length <= 2 || !voices.length) return
   const tick = sixteenth(score)
   const turn = range.start + range.length
-  // The cut reads the first rendered lap. Read the same notes, including
-  // MIDI From, swing and any generators that changed the later laps.
-  const [schedule] = score.laps(() => score.midiSchedule(), from, from)
+  // A selected range replays the same cut. Across the whole song, read
+  // the opening laps too, until all delayed attacks have arrived.
+  const last = !range.start && turn === score.length * score.bars ? parts.last : 0
+  const schedules = score.laps(() => score.midiSchedule(), from, from + last)
   for (const channel of new Set(voices.map(part => part.channel))) {
-    const { notes } = decodePart(channel, schedule!.channel(channel))
-    if (!notes.length) continue
-    const opens = Array<number>(turn).fill(Infinity)
-    let pad = turn
-    for (const { start, duration } of notes) {
-      const step = Math.floor((start + 1e-9) / tick)
-      if (step >= turn) continue
-      opens[step] = Math.min(opens[step]!, start)
-      // As in gateEnvelope, only a key held through the turn may play
-      // in a step after its attack. Other keys wait for their own step.
-      if (start + duration >= turn * tick - 1e-9) pad = Math.min(pad, step + 1)
+    const opens = Array<number>(turn * schedules.length).fill(Infinity)
+    let keyed = false
+    for (const [lap, schedule] of schedules.entries()) {
+      const { notes } = decodePart(channel, schedule.channel(channel))
+      if (!notes.length) continue
+      keyed = true
+      const base = lap * turn
+      let pad = turn
+      for (const { start, duration } of notes) {
+        const step = Math.floor((start + 1e-9) / tick)
+        if (step >= turn) continue
+        opens[base + step] = Math.min(opens[base + step]!, lap * score.seconds + start)
+        // As in gateEnvelope, only keys held through the turn open later steps.
+        if (start + duration >= turn * tick - 1e-9) pad = Math.min(pad, step + 1)
+      }
+      opens.fill(0, base + pad, base + turn)
     }
-    opens.fill(0, pad)
-    returning.set(channel, opens)
+    if (keyed) returning.set(channel, opens)
   }
   for (const part of voices)
     trips.get(timelineFor(part, score.seconds, returning.get(part.channel)), range, tick)

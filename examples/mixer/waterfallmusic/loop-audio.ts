@@ -34,7 +34,8 @@ export function playTake(source: AudioBufferSourceNode, take: LoopTake) {
 export interface Timeline {
   readonly buffer: AudioBuffer
   /** First attack in each returning step, in seconds. A held pad opens
-   * the whole step, including its lead-in. Infinity leaves a rest. */
+   * the whole step, including its lead-in. Infinity leaves a rest.
+   * For a whole-song trip each additional lap appends its own steps. */
   readonly returning?: readonly number[] | undefined
   readonly repeat?: { readonly from: number; readonly to: number } | undefined
 }
@@ -129,41 +130,50 @@ function roundTrip({ buffer, repeat, returning }: Timeline, { start, length }: S
   const { sampleRate: rate, numberOfChannels } = buffer
   const frame = (step: number) => Math.round(step * tick * rate)
   const period = 2 * (length - 1)
-  const cut = new AudioBuffer({ numberOfChannels, length: frame(period) + 2, sampleRate: rate })
+  const whole = !start && repeat && Math.abs(repeat.to - repeat.from - length * tick) < 1e-9
+  const prefix = whole && returning?.length ? Math.floor((returning.length - 1) / length) : 0
+  const end = (prefix + 1) * period
+  const cut = new AudioBuffer({ numberOfChannels, length: frame(end) + 2, sampleRate: rate })
   const ahead = new Float32Array(Math.round(fadeSeconds * rate) + 2)
   for (let side = 0; side < numberOfChannels; side++) {
     const source = buffer.getChannelData(side)
     const result = cut.getChannelData(side)
-    // The forward leg is continuous, with no edits between its notes.
-    splice(
-      source,
-      repeat,
-      rate,
-      frame(start),
-      result.subarray(0, frame(length)),
-      frame(start + length - 2),
-      ahead,
-      0,
-      !!returning?.[start + length - 2],
-    )
-    for (let i = length; i < period; i++) {
-      const step = start + period - i
-      const slice = result.subarray(frame(i), frame(i + 1))
-      const tail = splice(
+    for (let lap = 0; lap <= prefix; lap++) {
+      const base = start + lap * length
+      const at = lap * period
+      const turn = base + length - 2
+      // Preserve the forward leg intact, then copy each returning step.
+      splice(
         source,
         repeat,
         rate,
-        frame(step),
-        slice,
-        frame(step - 1),
+        frame(base),
+        result.subarray(frame(at), frame(at + length)),
+        frame(turn),
         ahead,
-        returning?.[step],
-        step > start + 1 && !!returning?.[step - 1],
+        0,
+        !!returning?.[turn],
       )
-      if (i === period - 1) result.set(tail, frame(period))
+      for (let i = length; i < period; i++) {
+        const step = base + period - i
+        const last = i === period - 1
+        const next = last && lap < prefix ? base + length : step - 1
+        const tail = splice(
+          source,
+          repeat,
+          rate,
+          frame(step),
+          result.subarray(frame(at + i), frame(at + i + 1)),
+          frame(next),
+          ahead,
+          returning?.[step],
+          !last && !!returning?.[next],
+        )
+        if (last && lap === prefix) result.set(tail, frame(end))
+      }
     }
   }
-  return { buffer: cut, loop: { from: 0, to: period * tick } }
+  return { buffer: cut, loop: { from: prefix * period * tick, to: end * tick } }
 }
 
 /** Keep at most the most recent cut of each immutable playback buffer. A
@@ -221,7 +231,8 @@ export function loopTakes(
       return [{ buffer, at, offset: place, until: enter }, tail, turn]
     }
     const offset = run.returning ? phase + 2 * (start + length - run.to) : phase
-    return [{ ...trip, at, offset: offset * tick }]
+    const lead = Math.min(trip.loop.from, loop.tripAt(run.pass) * (trip.loop.to - trip.loop.from))
+    return [{ ...trip, at, offset: lead + offset * tick }]
   }
   // Every later run is the range itself.
   const { from, to } = loop.stretch(run.pass + 1)
