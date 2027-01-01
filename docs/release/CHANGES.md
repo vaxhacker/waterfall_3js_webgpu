@@ -4,47 +4,51 @@
 
 ## 1.31.0 · Faster Firefox startup and smoother Drumwelt pads
 
-- WaterfallMusic refreshes fewer controls while you move a fader with both mixers and LFO Studio open. SPECTRASCOPE reuses the colors of past rows as the display scrolls.
+- WaterfallMusic does less work while you move a fader with both mixers and LFO Studio open, while modulation or PX automation plays and while SPECTRASCOPE scrolls.
 - Switch on Studio response in Field Recorder or in Cabinet’s Field Recorder setup. Aim a directional mic away to soften the treble, or move a ribbon closer for more bass. Existing scenes and songs keep their original sound.
-- During playback with modulation or PX automation, the effects rack now reads tuning without copying the whole mixer on every update.
-- On Amp and Pedal, use Matched to blend the dry signal with the effect. Choose High for less aliasing under heavy drive, or Linear when you mix in a separate dry track.
+- On Amp and Pedal, set Quality to Matched to blend the dry signal with the effect. Choose High for fewer false tones under heavy drive, or Linear when you mix in a separate dry track.
 - Turn up Recovery on a tube stage to hear the next note come through sooner after a loud attack. On Pedal, choose a tube first.
 - On Amp, try US narrow with the Stock preamp. Switch Grid input from Coupled to Direct and set Speaker load to Reactive to hear how the speaker changes the response of the power tubes.
 - In WaterfallMusic, ask a WebMCP agent to edit a Piano Roll, route an instrument to a mixer strip or restore a step from History. The 94 tools work even with MIDI Mixer closed.
-- In WaterfallMusic, add the same audio effect, MIDI processor or track instrument more than once. Try an Equalizer before and after Glue, or two Transpose devices on one track. Each copy keeps its own settings, bypass switch and position when you save the song.
+- In WaterfallMusic, add the same audio effect, MIDI processor or track instrument more than once. Try an Equalizer before and after Glue, or two Transpose devices on one track. Each copy keeps its own settings, bypass switch and position when you save the song. Undo brings one back with what it last recorded or froze.
 - In Song Files, Save score downloads notes and settings. Device recordings stay in the browser. When storage allows, reload and Swap back now restore Three Weirs reels and Glacier Mill grabs. Song Files shows when the browser saved only the score or couldn’t save your changes.
 - Increasing Bars on a later loop keeps the playhead on the same beat. In whole-song Ping-Pong, a note delayed past the last bar plays on a later forward pass.
+- In WaterfallMusic, Explorer shows the song, its controls and their details side by side. Keep controls in My folders, or in Song folders to save them with the song. Choose Panel to show just that folder. Changed lists what differs from the song you opened.
 - Editing a control in a second WaterfallMusic tab keeps your Explorer pins and folders. From an LFO destination, the arrow opens the LFO that controls it.
+- Open Knob Settings from the top bar or Apps to choose how far knobs and sliders travel and how big a step of the wheel or an arrow key is. Try Quick, Long or Rotary, or save your own.
+- In WaterfallMusic’s Audio Settings, choose a sample rate from 32 to 96 kHz. Higher rates ask more of the computer. Exported songs stay at 48 kHz.
 - Look for the waveform icon on WaterfallMusic tabs and home screens. The illustrated opening shows the version and what’s loading. If the studio can’t start, choose Reload to try again.
 - Firefox starts drawing the current waterfall before preparing effects for the next scene.
 - For a lighter picture on desktop, open the simulator with ?lite=quick at the end of the home address. Quick uses less detail and runs at up to 30 frames per second. Remove ?lite=quick to return to your usual settings.
 - In WaterfallMusic, try eleven new Waterfall Avenue presets. Turn up Bend to fold the peaks, sweep a resonant filter with Acid or switch on Turbo for a rougher attack. Two meters show the input and output levels.
-- New Avenue strips open with Input, Tone and Filter on. Older songs keep their settings and the new controls start at zero.
+- In WaterfallMusic, new Avenue strips open with Input, Tone and Filter on. Older songs keep their settings and the new controls start at zero.
 - In Ion Bath, filter sweeps sound smoother at high resonance with the compressor on. Editing a playing instrument no longer lets a brief spike through before the new sound fades in.
 - In Drumwelt, hold or tap a pad while you drag the Source and Output markers apart in Warp. You can hear each move. Both Drumwelt and One Wave save the edit when you lift the last finger.
-- Drumwelt and One Wave use WebAssembly where available to find matching sounds for smoother joins in Warp. The same controls work in other browsers.
-- Drumwelt leaves 6 dB more room for overlapping pad previews and keeps playing through longer gaps between audio callbacks. Lo-fi Hold lets the volume fade smoothly on whole pads as well as slices.
-- In Chop, set Slices to two or more to see Slice amp. Adjust Attack and Release to soften the edges of every slice on that pad. Chops in saved songs also fade at the cut, even with Lo-fi Hold on.
+- Drumwelt leaves 6 dB more room for overlapping pad previews and keeps playing when the browser is briefly busy. With Lo-fi mix and Hold turned up in Filter, the volume fades smoothly on whole pads as well as slices.
+- In Chop, set Slices to two or more to see Slice amp. Adjust Attack and Release to soften the edges of every slice on that pad. Chops in saved songs also fade at the cut, even with Lo-fi mix and Hold turned up.
 - In MISTBANK, turn up Buildup to let the room fill gradually while the first reflection stays in place. Try Piano alcove on a short note or Snare gallery on a drum hit.
-- On Return A, choose Multitap and open Edit taps. Set Tap pan to Balance to pan wide sounds without folding the two sides together. Older songs keep Fold. Try Split current or Glass steps.
+- In the Echo on Return A, set Echo mode to Multitap and open Edit taps. Set Tap pan to Balance to pan wide sounds without folding the two sides together. Older songs keep Fold. Try Split current or Glass steps.
 - In SPACEDUB, choose Phaser · Slow crossing for a stereo sweep or Phaser · Lockstep to follow the song. Ribbon pair adds a short stereo chorus.
 - Explore 21 new presets across nine devices. Try Packed gravel in Bitcrusher, Narrow spark in RIPTIDE, Copper bend in UNDERTOW, Unbroken taps in Spectrum, Close fence in Peak and Backbeat lift in the Master limiter.
 - Press K in WaterfallMusic and choose Play notes. Use the face buttons and D-pad for notes, triggers for chords and shoulder buttons for octaves. Choose Bass and chords on a second controller to play together.
-- In DualSense settings, connect the controller and choose Center gyro. Tilt to bend a held note and twist for vibrato, or choose Tone to change its brightness. Buttons work with motion off.
+- In KEYBINDINGZ, open DualSense, connect the controller and choose Center gyro. Tilt to bend a held note and twist for vibrato, or set Gyro to Tone to change its brightness. Buttons still play with Gyro off.
 - Plug a DualSense into USB and press a button. In Audio Mixer, choose Link speaker and select its audio output. Send Pad notes or the Main mix to it and use its own fader and mute. This needs a browser that offers the USB output.
 - In WaterfallMusic, open Tape and switch from Reel to Cassette. Pick one of six decks and seven tape formulations. The picture follows the tape you choose.
 - Try Side A for a fresh recording, Fast four for a double-speed bounce or Left in the sun for a worn copy. Adjust the heads, motor, hiss and dropouts, then open Calibrate to measure the result.
-- In Audio Mixer, choose a free Tape To input on each strip. Main can take 1/2 in stereo. Open Four, arm the tracks and press Record. Start mixer playback if stopped. Stop on Four keeps the take. Use Listen on Four to switch between Song, Both and Tape.
+- In Audio Mixer, set Tape To on up to four strips, one for each tape track, or choose Tracks 1/2 on Main for stereo. Open Waterfall Four, arm the tracks and press Record. If the mixer is stopped, press Play. Stop on Four keeps the take and Cancel discards it. Listen switches between Song, Both and Tape.
 - Drag one waveform to shift that track, or use Master Scrub to move all four. Mixer Sync follows the song. Press Stop once to park the tape and again to rewind.
 - Choose Select and mark part of one waveform. Punch replaces that section with the armed input. Overdub adds a layer. Undo restores the previous audio.
-- Each cassette holds up to two minutes and lasts for this session. Choose Export WAV in Four to keep the stereo mix. Auto dither applies to 16-bit and 24-bit WAVs. Choose 32-bit float for further editing.
-- Tape can use WebAssembly for 4× and 8× cassette recording. Waterfall Four can use it to check peaks between samples. Both keep playing in JavaScript if the browser blocks WebAssembly.
-- If Tape, Glue or a moving EQ stops during export, WaterfallMusic reports the failure before saving the file.
-- When you edit a playing WF-33 part with a fixed sound and no inserts, WaterfallMusic can prepare the new notes in the background. The current part plays until the replacement is ready.
-- Opal Falls Arcade keeps playing after an invalid input sample and uses less processing time between notes without cutting off echoes.
-- One Wave moves its playhead without rebuilding the controls. Drumwelt refills the pad preview after a delayed audio callback.
-- WaterfallMusic uses less processing time for long reverb tails, spectral EQ, Ice Sieve, Prismist, Opal Falls Arcade, Frosthold and Fog Parlor on browsers with WebAssembly SIMD.
-- Play and export skip extra setup for static equalizers. Opal Falls Arcade, Prismist and Frosthold start with the settings you chose for the first audio block.
+- Each cassette holds up to two minutes and lasts for this session. Choose Export WAV in Four to keep the stereo mix. Auto dither applies to 16-bit and 24-bit WAVs. Choose 32-bit float for further editing. Song exports have the same choices under Options.
+- Loop Tavern, Sluicebox Arithmetic, Falls Forever and Fog Parlor start on the beat in exported files. If one of them, Tape, Glue or a moving EQ fails during an export, WaterfallMusic names it and saves no file.
+- When you edit a WF-33 part with a fixed sound and no inserts while it plays, the old notes can go on until the new ones are ready.
+- WaterfallMusic uses less processing time for long reverb tails, spectral EQ, Warp, Ice Sieve, Prismist, Opal Falls Arcade, Frosthold and Fog Parlor.
+- Opal Falls Arcade, Prismist and Frosthold start with the settings you chose from the first moment.
+- Slow echoes of Spillway Drive-In, Opal Falls Arcade, Riffle and Sluice ring on into the start of an exported loop. Tracks with AUDIOWARMER, RIPTIDE, FUMAR0LE or Glue stay in time with the others.
+- Press Undo or Redo as quickly as you like while a song plays. Sound, notes and held buttons stay together, and an instrument that comes back waits for its next note.
+- Change a filter in High Mist Inn, a microphone in Cavern Clubhouse or a program in Spray Glass Disco during a note without a click. An instrument that plays by itself fades when you turn it off.
+- Every Grains preset plays in a song without Falls. Default also brings back the level a sound such as Grains or Bells started with. No Output stays chosen when you open the song again.
+- In History, steps show your track and device names. Escape takes back a typed number, one turn of the wheel is one Undo, and a slider you drag stays under your hand.
+- When a new note cuts off a bent one in the Piano Roll, the part that is left keeps its bend. Steps through generators with swing start and stop on time, in files too. SCRIPTURE also speaks in short loops.
 - Sampler and its WF-33 recording controls are gone. Instruments that used Sampler pads now play their built-in sounds.
 - Rain Radar and Jungle Gym remain available as pattern generators. We removed their Mini versions, Foldwater Taffy, Darwin’s Aquarium and Eight Springs Resort.
 - Older songs keep their MIDI notes. Song Files lists the tracks that need a new instrument when you open a song. Keep your original files if you still use version 1.30.0 or earlier.

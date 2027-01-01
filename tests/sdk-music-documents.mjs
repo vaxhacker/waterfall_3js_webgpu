@@ -37,7 +37,9 @@ async function roundTrip(page) {
     project.receive('Drums', 10)
     receiver.tuneA(432.5)
     project.tune({
-      audioSwing: 25, audioRoot: 196, audioWf33X: -37, audioMixWf33Pan: -22, audioMixDrumsMute: 1,
+      audioSwing: 25, audioRoot: 196, audioWf33X: -37,
+      // Both strips have a track by now. One without a track ignores its controls.
+      audioMixSteelPan: -22, audioMixDrumsMute: 1,
       effectChains: { Wf33: ['Gate', 'EQ', 'Tape'], Master: ['Glue', 'EQ+'] },
     })
     for (const bit of [1, 2, 4, 8]) project.connect('audioWf33X', bit, true)
@@ -108,7 +110,7 @@ async function roundTrip(page) {
   assert.equal(Object.hasOwn(data.tracks[0].pattern,'swing'),false)
   assert.equal(data.settings.audioWf33Sound, 3)
   assert.equal(data.settings.audioMixDrumsMute, 1)
-  assert.equal(data.settings.audioMixWf33Pan, -22)
+  assert.equal(data.settings.audioMixSteelPan, -22)
   assert.equal(data.settings.routes.audioWf33X, 31)
   assert.equal(data.settings.chainLanes.audioWf33X, 1)
   assert.equal(data.settings.routeAmounts.audioWf33X[16], -.625)
