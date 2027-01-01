@@ -65,8 +65,9 @@ export class InsertClock {
   /** When the song started on this audio clock, in seconds. */
   start: number | undefined
   /** Seconds that the mixer adds ahead of a place in the chain of a strip. The other
-   * effects of this rack there are not in it. */
-  wait: (strip: TrackId, index: number) => number = () => 0
+   * effects of this rack there are not in it. `waits` tells whether the strip waits for
+   * its neighbours inside its chain. */
+  wait: (strip: TrackId, index: number, waits: boolean) => number = () => 0
   /** Whether this file of an export only takes what passes through a strip. The sound
    * that the effects there make by themselves is in another file. */
   passes: (strip: TrackId) => boolean = () => false
@@ -249,14 +250,14 @@ export class StripProcessors {
             frames(ctx.sampleRate, !!ctx.audioWorklet),
             this.clock(ctx),
             this.song,
-            () => {
+            waits => {
               const { strip, index = 0 } = current() ?? slot
               const ahead = (this.order[strip!] ?? []).filter(effect => effect.index < index)
               const taken = ahead.reduce(
                 (n, effect) => n + effect.frames(ctx.sampleRate, !!ctx.audioWorklet),
                 0,
               )
-              return taken / ctx.sampleRate + this.clock(ctx).wait(strip!, index)
+              return taken / ctx.sampleRate + this.clock(ctx).wait(strip!, index, waits)
             },
             this.monitor,
             key === 'constellation:' + id ? id : key,
@@ -293,7 +294,7 @@ function mount(
   clock: InsertClock,
   song: () => object,
   /** Seconds that the sound of the song takes to get here. */
-  delayed: () => number,
+  delayed: (waits: boolean) => number,
   monitor: Monitor | undefined,
   address: string,
 ): HostedProcessor {
@@ -360,12 +361,13 @@ function mount(
   // When the song reached the effect, as it was last told, in seconds. It is told
   // once each time it goes on.
   let heard: number | undefined
+  let waiting = true
   function listen() {
     if (!unit.hear) return
     const { start } = clock
     const away = !feeding || start === undefined
     if (heard !== undefined && away === (heard === Infinity)) return
-    heard = away ? Infinity : Math.max(ctx.currentTime, start + delayed())
+    heard = away ? Infinity : Math.max(ctx.currentTime, start + delayed(waiting))
     unit.hear(heard)
   }
   function tune(slot: Slot, patch: Patch, root: number, tempo: number) {
@@ -447,8 +449,9 @@ function mount(
   function replayPulses() {
     for (const beat of clock.beats) if (ends(beat) > ctx.currentTime) listener.pulse(beat)
   }
-  function update(enabled: boolean) {
+  function update(enabled: boolean, _frame?: InsertFrame, _area?: unknown, _loudness?: number, waits = true) {
     open = enabled
+    waiting = waits
     const slot = read()
     if (open && slot?.on) {
       if (!clock.tempo && monitor && !('startRendering' in ctx)) {

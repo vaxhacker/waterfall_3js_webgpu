@@ -405,7 +405,17 @@ test('an effect that keeps the start of the song starts on time on a return that
       p.tune({ [mixKey(track, 'Mute')]: 1 })
     }],
   }
-  for (const [way, [frames, connect]] of Object.entries(ways)) {
+  // Solo and Mute on each strip of the longest loop. They decide which sends the mixer connects.
+  // One that it has connected stays when Solo or Mute shuts it, and so does the loop.
+  const loop = ways['by way of D and a track'][1], ids = ['', 'source', 'track', 'C', 'D']
+  for (const played of [false, true]) for (const solo of ids) for (const mute of ids) {
+    // Nothing of the first track reaches C then.
+    if (solo === 'track' || mute === 'source' || mute === 'C') continue
+    const broken = !played && (mute === 'track' || (solo === 'source' && mute === 'D'))
+    const way = `solo ${solo || 'off'}, mute ${mute || 'off'}${played ? ', after the whole loop' : ''}`
+    ways[way] = [broken ? 960 : 480, loop, solo, mute, played]
+  }
+  for (const [way, [frames, connect, solo, mute, played]] of Object.entries(ways)) {
     const { project } = desk(t)
     const { ctx, mixer } = mixerGraph()
     ctx.audioWorklet = { async addModule() {} }
@@ -427,13 +437,17 @@ test('an effect that keeps the start of the song starts on time on a return that
     const c = project.returnChannel('C')
     addStripDevice(project, c, 'constellation:wildrice')
     connect(project, track)
+    const open = project.frame(0, false, true), strips = { source, track, C: c, D: project.returnChannel('D') }
+    if (solo) project.tune({ [mixKey(strips[solo], 'Solo')]: 1 })
+    if (mute) project.tune({ [mixKey(strips[mute], 'Mute')]: 1 })
     const frame = project.frame(0, false, true)
     const routing = [project.submix, project.sendModes, project.stripFeeds, returnGraph(project.returnLanes)]
     const clock = project.inserts.clock(ctx)
-    clock.wait = (strip, index) => mixWait(frame, routing, strip, index, ctx.sampleRate, true)
-    clock.begin(0)
+    clock.wait = (strip, index, waits) => mixWait(frame, routing, strip, index, ctx.sampleRate, true, waits)
     mixer.submix(...routing)
+    if (played) mixer.update(open)
     mixer.update(frame)
+    clock.begin(0)
     await mixer.ready
     // Once around at most. The first sound takes the shortest way.
     const arrivals = []

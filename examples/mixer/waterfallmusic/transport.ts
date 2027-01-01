@@ -20,7 +20,6 @@ import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
 import {
   directOutputs,
   mixerBuses,
-  feedsItself,
   groupTiming,
   mixKey,
   type Bus,
@@ -1414,7 +1413,7 @@ export class MusicTransport extends EventTarget {
     audio.playbackWindow(this.start, end)
     // Worked out only for an effect that asks for it.
     const from = this.offset
-    this.project.inserts.clock(ctx).wait = (strip, index) =>
+    this.project.inserts.clock(ctx).wait = (strip, index, waits) =>
       mixWait(
         this.project.frame(from, false, true),
         songRouting(this.project),
@@ -1422,6 +1421,7 @@ export class MusicTransport extends EventTarget {
         index,
         ctx.sampleRate,
         !!ctx.audioWorklet,
+        waits,
       )
     this.project.update(this.offset, 0, origin)
     if (ticket !== this.ticket) return
@@ -1840,6 +1840,9 @@ export function mixWait(
   index: number,
   hz: number,
   worklets: boolean,
+  /** Whether the strip waits for its neighbours in there. The mixer lets a return that feeds
+   * itself wait behind its sends. Glue then has only its own lookahead. */
+  waits = true,
 ) {
   const { group, stage } = stageTiming(frame, routing, hz, worklets)
   const chain = insertOrder(effectOrder(frame, id), hostedOrder(frame, id))
@@ -1848,10 +1851,7 @@ export function mixWait(
   if (id === 'Master') return stage.sources + stage.returns + devices
   const returning = isReturn(id) || !!routing[3][id]
   const before = group ? group.pre(id) : returning ? stage.sources : 0
-  if (!ahead.includes('Glue')) return before + devices
-  // A return that feeds itself waits behind its sends. Glue then has only its own lookahead.
-  const [paths, modes, feeds, returns] = routing
-  if (returning && feedsItself(frame, id, paths, modes, feeds, returns)) return before + devices
+  if (!waits || !ahead.includes('Glue')) return before + devices
   // Strips wait for the slowest one beside them. Glue holds what is left of that wait.
   const whole = returning
     ? (group?.wait(id) ?? stage.returns)
@@ -1968,7 +1968,8 @@ async function render(
     )
     const pauses = await renderPauses(ctx, wrap ? Math.max(1, taps.length) : 0, pace, signal)
     const clock = song.inserts.clock(ctx)
-    clock.wait = (strip, index) => mixWait(first, routing, strip, index, rate, !!ctx.audioWorklet)
+    clock.wait = (strip, index, waits) =>
+      mixWait(first, routing, strip, index, rate, !!ctx.audioWorklet, waits)
     clock.foldTail = wrap
     clock.passes = strip => !!alone?.passing.includes(strip)
     // The group must process the track, without adding its own instruments.

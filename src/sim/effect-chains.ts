@@ -15,7 +15,9 @@ export interface HostedProcessor {
   readonly missing?: number
   /** Act when `missing` has changed by itself. */
   whenRetimed?(act: () => void): void
-  update(open: boolean, frame?: InsertFrame, area?: AreaResponse, loudness?: number): void
+  /** `waits` is false when the strip does not wait for its neighbours inside its rack, as on a
+   * return that feeds itself. */
+  update(open: boolean, frame?: InsertFrame, area?: AreaResponse, loudness?: number, waits?: boolean): void
   /** Suppress a dry copy when the last effect on a parallel input goes off. */
   route?(audible: boolean): void
   silence(): void
