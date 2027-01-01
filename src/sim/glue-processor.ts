@@ -151,6 +151,7 @@ function register(make: typeof stereoGlue, create: typeof glueCell, rise: typeof
     }
     private readonly dsp = make(sampleRate, create, rise, fall, voice)
     private readonly settings = {} as GlueDesign
+    private silence?: Float32Array
     private readonly meter: ReturnType<typeof feed>
     constructor(options?: { processorOptions?: { live: boolean } }) {
       super()
@@ -158,15 +159,21 @@ function register(make: typeof stereoGlue, create: typeof glueCell, rise: typeof
     }
     process(input: Float32Array[][], output: Float32Array[][], params: Record<string, Float32Array>) {
       if (this.meter.closed) return false
-      const l = input[0]?.[0], r = input[0]?.[1]
-      if (!l) return true
+      const key = input[1]
+      const size = output[0]![0]!.length
+      // The detector must follow hits and release even between program notes.
+      if ((!input[0]?.[0] || (key && !key[0])) && this.silence?.length !== size)
+        this.silence = new Float32Array(size)
+      const l = input[0]?.[0] ?? this.silence!, r = input[0]?.[1]
       for (let i = 0; i < descriptors.length - 1; i++) {
         const key = descriptors[i]!.name as keyof GlueDesign
         this.settings[key] = params[key]![0]!
       }
-      const key = input[1]
+      // A connected strip can have no active sources between hits. Web Audio
+      // then sends zero channels. Only a one-input processor follows program.
+      const a = key ? key[0] ?? this.silence! : l
       this.dsp.process(this.settings, params.detector![0]!, l, r ?? l, output[0]![0]!, output[0]![1]!,
-        key?.[0] ?? l, key?.[1] ?? key?.[0] ?? r ?? l)
+        a, key ? key[1] ?? a : r ?? l)
       this.meter.update(l.length, this.dsp.meter)
       return true
     }

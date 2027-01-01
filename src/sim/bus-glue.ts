@@ -152,6 +152,15 @@ export function glueInsert(source: AudioNode, destination: AudioNode, read?: Key
   // Every strip must honor its siblings' lookahead. Only a strip that
   // actually engages Glue needs a separate detector tap.
   let key: ReturnType<typeof delayBank> | undefined
+  let inlet: GainNode | undefined
+  let listening: AudioNode | undefined
+  let upstream = 0
+  function listen(next?: AudioNode) {
+    if (listening === next) return
+    listening?.disconnect(inlet!)
+    next?.connect(inlet!)
+    listening = next
+  }
   let compressor: ReturnType<typeof busGlue> | undefined
   let closed = false
   let lookahead: number | undefined
@@ -165,17 +174,22 @@ export function glueInsert(source: AudioNode, destination: AudioNode, read?: Key
       // (22 frames) early, the key must wait 221 − 22 = 199 frames. Rounding 9 ms
       // just once gives 198 and buys a spurious frame of lookahead.
       const excess = Math.round(total * ctx.sampleRate) - Math.round(lookahead * ctx.sampleRate)
-      key?.move(Math.max(0, excess) / ctx.sampleRate, stageSeconds, prime)
+      key?.move(upstream + Math.max(0, excess) / ctx.sampleRate, stageSeconds, prime)
     }
   }
   return {
     align,
-    update(s: GlueDesign, wait?: number, stageSeconds?: number) {
+    update(s: GlueDesign, wait?: number, stageSeconds?: number, sidechain?: { node: AudioNode; seconds: number }) {
       if (closed) return
       const on = s.audioGlueMix > 0 && s.audioGlueBypass < 0.5
       if (on && !compressor) {
-        key = delayBank(source)
+        inlet = ctx.createGain()
+        key = delayBank(inlet)
         compressor = busGlue(program.output, destination, read, key.output)
+      }
+      if (on) {
+        listen(sidechain?.node ?? source)
+        upstream = sidechain?.seconds ?? 0
       }
       lookahead = ctx.audioWorklet && on ? aheadSeconds(s.audioGlueLookahead) : undefined
       align(wait ?? lookahead ?? 0, stageSeconds)
@@ -188,10 +202,12 @@ export function glueInsert(source: AudioNode, destination: AudioNode, read?: Key
     get ready(){return compressor?.ready},
     retire() {
       lookahead = undefined
+      listen()
       compressor?.retire()
     },
     close(){
       closed = true
+      listen()
       compressor?.close()
       program.close()
       key?.close()

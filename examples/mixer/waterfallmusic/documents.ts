@@ -22,6 +22,8 @@ import {
   type AudioDestination,
   type MusicProject,
   type MusicTracks,
+  type Sidechains,
+  keyDevices,
   readTrackLayout,
   withoutStudioReturn,
 } from '@waterfallmusic/sdk/project'
@@ -95,6 +97,7 @@ export interface MusicSong {
   submix?: Submix
   sendModes: StudioModes
   stripFeeds?: StripFeeds
+  sidechains?: Sidechains
   constellation?: Rack
   /** Devices that have a track of their own. */
   devices?: DeviceList
@@ -137,6 +140,7 @@ const optional = [
   'mixer',
   'submix',
   'stripFeeds',
+  'sidechains',
   'constellation',
   'devices',
   'returns',
@@ -286,6 +290,31 @@ function checkMixer(song: MusicSong, strips: ReadonlySet<string>, settings: Sett
   ]
   if (linked.some(id => id !== 'sends' && !audio.some(bus => bus === id)))
     throw TypeError('A strip has a link to a missing strip.')
+  if (song.sidechains !== undefined) {
+    const keys = song.sidechains
+    if (!object(keys) || Array.isArray(keys) || !Object.keys(keys).length)
+      throw TypeError('Invalid sidechains')
+    const sources = new Set<string>([
+      ...audio,
+      ...keyDevices(
+        id => song.inputs[id],
+        song.samplerChannel,
+        n => song.chains[n - 1]!,
+        song.constellation ?? {},
+        id => song.devices?.placed.find(row => row.key === rackKey(id))?.track ?? 0,
+      ).map(row => row.id),
+    ])
+    for (const [to, from] of Object.entries(keys)) {
+      if (
+        typeof from !== 'string' ||
+        !sources.has(from) ||
+        to === from ||
+        !strips.has(to) ||
+        !rackOrder(settings, to as TrackId).includes('Glue')
+      )
+        throw TypeError('Invalid Glue sidechain')
+    }
+  }
   const absent = mixerBuses.filter(({ id }) => !strips.has(id))
   if (absent.some(({ id }) => mixer?.names[mixerBuses.findIndex(bus => bus.id === id)]))
     throw TypeError('A missing strip has a name.')
@@ -615,6 +644,7 @@ export class MusicDocuments extends EventTarget {
       bypassedApps,
       ...(Object.keys(constellation).length ? { constellation } : {}),
       ...(Object.keys(stripFeeds).length ? { stripFeeds } : {}),
+      ...(Object.keys(this.project.sidechains).length ? { sidechains: this.project.sidechains } : {}),
       ...(Object.keys(returns).length ? { returns } : {}),
       ...(sequence.key ? { key: sequence.key } : {}),
       ...(this.transport.chosenRange ? { loopRange: this.transport.chosenRange } : {}),
@@ -674,6 +704,7 @@ export class MusicDocuments extends EventTarget {
           song.returns ?? {},
           state,
           () => {
+            project.restoreSidechains(song.sidechains)
             if (!same(current.constellation, song.constellation) || !same(current.devices, song.devices)) {
               project.placements.restore(undefined, true)
               project.setConstellation(song.constellation ?? {})
@@ -744,6 +775,7 @@ export class MusicDocuments extends EventTarget {
       project.sequence.replaceFrom(sequence)
       project.restoreReturns(song.returns)
       project.restoreTracks(song.trackLayout, scene)
+      project.restoreSidechains(song.sidechains)
     })
     // The transport has heard of the new bars by now, so they do not stretch it.
     transport.restorePosition(song.loopRange)

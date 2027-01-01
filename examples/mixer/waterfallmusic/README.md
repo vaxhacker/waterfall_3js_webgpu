@@ -232,6 +232,14 @@ Three entries overlap. **Rain Radar**, **Jungle Gym** and **Note Water Motel** e
 
 Try **Rill Tide** on a channel with a pattern. It replaces the steps. Press **Layer steps** to play both, or × to return to the steps. For a chord or bass part, try [Millrace](#write-a-part-in-millrace).
 
+### Sidechain compression
+
+Put **Glue compressor** on the strip you want to turn down, for example a bass line. In **Sidechain**, choose the kick instrument under **Devices**. Only that instrument drives the compressor, even if several instruments share its track. Lower **Threshold** until the reduction meter moves on each kick. Try a 3 ms **Attack**, a 200 ms **Release** and a 4:1 **Ratio**. **Limit** caps the dip. Set **Key low cut** to 0 Hz to let the deepest notes trigger it.
+
+Choose **Self** to follow the sound entering Glue, including earlier effects in its chain. Choose **Audio tracks · direct input** to follow all the instruments routed directly to one other strip, before strip effects, mute and fader. Group inputs, returns and **Audio From** taps stay out of the detector. Mute the kick’s audio strip to keep the pulse without hearing the kick. Muting its MIDI track stops the notes too.
+
+The same selector appears in **Explorer**. Bypassing Glue keeps the connection. Removing Glue or its chosen source clears it. Songs, undo and audio exports keep the routing, including when Glue is on a return or Main.
+
 ### Constellation audio effects
 
 Choose **Add device → Audio effects** on an audio strip, a return, Main or a MIDI track with an instrument. On MIDI the effect goes on the instrument’s audio strip. Each effect processes the sound just above it. Drag it to change the order. **Mix** blends the processed sound with the time-aligned original. Returns start fully wet. The picker shows where each effect lives. Choosing it elsewhere moves it with its patch.

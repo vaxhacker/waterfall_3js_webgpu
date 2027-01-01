@@ -24,13 +24,20 @@ const water = [
   ['Spray', 'Airborne strands and returning drops. Adjust Falling sheet and Plunge line.'],
 ] as const
 
+export interface StripKeys {
+  choices: readonly { id: string; label: string; device?: boolean }[]
+  selected: string | undefined
+  choose: (source: string | number) => void
+}
+
 /** Mixer Glue listens to a detector directly, outside parameter mapping. */
 class LaneSelector extends LitElement {
   private readonly simulation = simulationSources(this)
   static override properties = {
-    field: {}, lane: { type: Number },
+    field: {}, lane: { type: Number }, stripKeys: { attribute: false },
   }
   declare field?: Parameter
+  declare stripKeys?: StripKeys
   declare lane?: ChainLane | -1
   private chain?: Sidechain
   private refresh = () => this.requestUpdate()
@@ -84,24 +91,41 @@ class LaneSelector extends LitElement {
     const lane = this.lane ?? 0
     const [title, help] = choices[lane] ?? combined
     const paired = this.simulation() && !mode && water[lane - 1]
-    const hint = lane === -1 ? 'Self · Listen to the stereo mix before gain reduction.'
+    const strip = this.stripKeys?.selected
+    const devices = this.stripKeys?.choices.filter(row => row.device)
+    const tracks = this.stripKeys?.choices.filter(row => !row.device)
+    const selected = this.stripKeys?.choices.find(row => row.id === strip)
+    const hint = selected ? selected.label + (selected.device
+      ? ' · Only this instrument drives the detector, even on a shared strip.'
+      : ' · Direct instruments before strip effects, mute and fader. Groups and returns are excluded.')
+      : lane === -1 ? 'Self · Listen to the stereo mix before gain reduction.'
       : !this.simulation() && lane >= firstSceneLane ? 'Saved scene source unavailable. Choose Self or an input band.'
       : lane >= firstSceneLane ? sensorLabel(lane) + ' · ' + sceneSensors[sensorIndex(lane)]!.tip +
         (isTrigger(lane) ? ' Trigger a fresh pulse with retrigger delay.' : ' Follow the continuous level.')
       : paired ? `${title} / ${paired[0]} · ${help} ${paired[1]}` : `${title} · ${help}`
-    const option = (id: number, name: string) => html`<option value=${id}
-      .selected=${live(lane === id)}>${name}</option>`
-    return html`<label>Key
-      <select data-setting=${this.field??nothing} class=${this.lane ? 'split' : ''} aria-label="Bus glue key"
+    const option = (id: number | string, name: string) => html`<option value=${id}
+      .selected=${live((strip ?? lane) === id)}>${name}</option>`
+    return html`<label>${this.stripKeys ? 'Sidechain' : 'Key'}
+      <select data-setting=${this.field??nothing} class=${strip || this.lane ? 'split' : ''}
+        aria-label=${this.stripKeys ? 'Glue sidechain' : 'Bus glue key'}
         aria-description=${hint} data-tip=${hint}
         @keydown=${inputDispatcher.focused((e: KeyboardEvent) => { if (e.key !== 'Escape') e.stopPropagation() })}
         @change=${(e: Event) => {
-          this.dispatchEvent(new CustomEvent('lane-change', {
-            detail: Number((e.currentTarget as HTMLSelectElement).value),
-          }))
+          const value = (e.currentTarget as HTMLSelectElement).value
+          if (this.stripKeys) {
+            const row = this.stripKeys.choices.find(item => item.id === value)
+            this.stripKeys.choose(row?.id ?? Number(value))
+          } else this.dispatchEvent(new CustomEvent('lane-change', { detail: Number(value) }))
         }}
       >
         ${option(-1, 'Self')}
+        ${devices?.length ? html`<optgroup label="Devices">
+          ${devices.map(row => option(row.id, row.label))}
+        </optgroup>` : nothing}
+        ${tracks ? html`<optgroup label="Audio tracks · direct input">
+          ${tracks.map(row => option(row.id, row.label))}
+          ${tracks.length ? nothing : html`<option disabled>No other audio tracks</option>`}
+        </optgroup>` : nothing}
         <optgroup label=${mode ? mode + ' input' : 'Selected input'}>
           ${choices.map(([name], i) => option(i, i && !mode && this.simulation() ? name + ' / ' + water[i - 1]![0] : name))}
         </optgroup>
@@ -118,7 +142,7 @@ class LaneSelector extends LitElement {
         <optgroup label="Synesthesia · trigger">
           ${pictureSensors.map(({ trigger }) => option(trigger, sensorLabel(trigger)))}
         </optgroup>
-        ` : lane >= firstSceneLane ? html`<option disabled .selected=${live(true)} value=${lane}>Saved source unavailable</option>` : nothing}
+        ` : lane >= firstSceneLane ? html`<option disabled .selected=${live(!strip)} value=${lane}>Saved source unavailable</option>` : nothing}
       </select>
     </label>`
   }

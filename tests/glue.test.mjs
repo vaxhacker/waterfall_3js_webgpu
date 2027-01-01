@@ -134,6 +134,12 @@ test('shipped Bus glue links both lookahead channels, follows external keys and 
       near(db((0.25 + output[0][127]) / 0.25), gain)
       near(db((-0.125 + output[1][127]) / -0.125), gain)
     }
+    render([], 0, 0) // An idle strip supplies no channels. It must not switch to Self.
+    const resting = new Processor()
+    const pulse = [block(1)]
+    for (let i = 0; i < rate * .12; i += 128) resting.process([[], pulse], [output], params)
+    near(meters.at(-1).reduction, 22.5) // Keep following a hit during a rest.
+    assert.ok(output.every(ear => ear.every(sample => sample === 0)))
     render([block(), block()], 0, 0)
     render([block(0.5), block()], (db(0.5) + 30) * 0.75, -(db(0.5) + 30) * 0.75)
     render([block(), block(-1)], 22.5, -22.5)

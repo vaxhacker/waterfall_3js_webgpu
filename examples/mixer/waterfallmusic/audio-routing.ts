@@ -2,6 +2,9 @@ import type { DropRow } from '@waterfallmusic/sdk/dropdown'
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { mixerBuses, type Bus, type StripTapStage } from '@waterfallsim/studio/scene/mixer'
+import { deviceKeys, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { detectorLanes } from '@waterfallsim/studio/scene/scene-detectors'
+import type { StripKeys } from '@waterfallsim/studio/ui/chain-lane'
 import { players, stripHeading, stripTitles } from '@waterfallmusic/sdk/channel-title'
 import { audioLevel, audioPaths, audioRows } from '@waterfallmusic/sdk/midi-routing'
 import type { RouteChoice } from '@waterfallmusic/sdk/route-menu'
@@ -12,6 +15,46 @@ const stages = ['pre', 'post', 'mixer'] as const
 const taps = ['Pre FX', 'Post FX', 'Post Mixer']
 // Where each tap is measured. The last one is the strip's own meter.
 const probes = { pre: 'Source', post: 'Channel', mixer: undefined } as const
+
+// Share the same choices and write path across the device, window and Explorer.
+export function glueKeys(project: MusicProject, track: TrackId): StripKeys {
+  const titles = stripTitles(project)
+  const choices = [
+    ...project.keyDevices().map(({ id, title, channel, active }) => ({
+      id,
+      device: true,
+      label:
+        title +
+        (channel ? ' · ' + project.sequence.channelLabel(channel).replace(/^CH /, 'MIDI ') : '') +
+        (active ? '' : ' · bypassed'),
+    })),
+    ...project.tracks.audio
+      .filter(id => id !== track)
+      .map(id => ({ id, label: stripHeading(project, id, titles.get(id)) })),
+  ]
+  const field = deviceKeys(track).audioGlueSource
+  return {
+    choices,
+    selected: project.sidechains[track],
+    choose(source) {
+      if (typeof source !== 'number') {
+        const key = choices.find(row => row.id === source)
+        if (key)
+          project.batch(() => {
+            if (project.settings[field] !== 0) project.tune({ [field]: 0 })
+            project.setSidechain(track, key.id)
+          })
+        return
+      }
+      const step = detectorLanes.indexOf(source)
+      if (step < 0) return
+      project.batch(() => {
+        project.setSidechain(track)
+        if (project.settings[field] !== step) project.tune({ [field]: step })
+      })
+    },
+  }
+}
 
 // Input is a tap. Redirecting a source is always done at its own output.
 // Pass the name of what already plays into the strip, so an input without a tap can show it.

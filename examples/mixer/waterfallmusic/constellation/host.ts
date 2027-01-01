@@ -129,7 +129,7 @@ export function createRack(
   strips: Record<Source, AudioNode>,
   // Sensors and armed recording instruments use independent mixer taps.
   fromStrip: (id: Source, beforeDry?: boolean) => AudioNode = id => strips[id],
-  trackOutput?: (channel: number) => RackOutput,
+  trackOutput?: (channel: number, id: Id) => RackOutput,
   ownerOf?: (id: Id) => number,
   inserts?: InsertClock,
   song?: object,
@@ -562,7 +562,7 @@ export function createRack(
       const slot = rack[id]
       if (!slot?.on || spec.kind === 'effect' || !spec.create) continue
       const channel = outputChannel(id, slot, ownerOf?.(id))
-      const track = channel ? trackOutput?.(channel) : undefined
+      const track = channel ? trackOutput?.(channel, id) : undefined
       const target = track?.node ?? strips.Synth
       let voice = live.get(id)
       // Notes that ring belong to the strip they were played on. A drone of the

@@ -11,6 +11,7 @@ import {
   devicePanel as constellationPanel,
   panelSettings,
 } from '@waterfallmusic/sdk/constellation/faces/host'
+import { glueKeys } from '@waterfallmusic/sdk/audio-routing'
 import { deviceStrips } from '@waterfallmusic/sdk/channel-title'
 import { keyButton } from '@waterfallmusic/sdk/choice'
 import { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
@@ -224,6 +225,7 @@ const views: Record<string, View> = {
     const view = effectView(project, project.audio.enabled, !transport.playing)
     if (track !== 'Master' && !isReturn(track)) view.stripName = project.audioLabel(track)
     if (effect === 'EQ') view.peers = stripPlaces(project)
+    if (effect === 'Glue') view.stripKeys = glueKeys(project, track)
     return html`<div data-titled @tune=${(event: CustomEvent<Partial<Settings>>) => {
       event.stopPropagation()
       project.tune(event.detail)
@@ -293,7 +295,10 @@ export function previewDevice(
     const track = to === 'off' ? 'Master' : to
     // A circuit inside an effect shows the effect.
     const [effect] = id.split(':') as [RackEffect]
-    return html`<div data-titled>${effectFace(track, effect, effectView(project, 'preview', true))}</div>`
+    return html`<div data-titled>${effectFace(track, effect, {
+      ...effectView(project, 'preview', true),
+      ...(effect === 'Glue' && { stripKeys: glueKeys(project, track) }),
+    })}</div>`
   }
   if (bank === 'constellation')
     return html`${constellationPanel(id as Id, {

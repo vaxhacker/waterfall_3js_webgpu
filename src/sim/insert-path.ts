@@ -70,6 +70,8 @@ export type InsertFrame = Partial<Record<Port, number> & AnalogState & VintageBa
   ladderBendsEveryStage?: boolean
   effectChains?: EffectChains
   hostedChains?: HostedChains
+  /** A host can feed Glue a stereo key, with the program's upstream latency. */
+  glueSidechain?: (id: TrackId, ctx: BaseAudioContext) => { node: AudioNode; seconds: number } | undefined
   avenue?: import('@waterfallsim/studio/scene/avenue').AvenueRack | null
   /** A host offering Avenue as a return effect can feed it even with the rack empty. */
   feedAvenue?: boolean
@@ -592,7 +594,11 @@ export function insertPath(
         if (!on) release = true
         const frame = readGlue(s)
         if (!open) frame.audioGlueMix = 0
-        compressor.update(frame, wait, stageWait)
+        const key = on ? s.glueSidechain?.(id, ctx) : undefined
+        // The stereo detector uses the same low cut and peak follower as Self.
+        // Only the local DSP frame changes; the underlying choice stays saved.
+        if (key) frame.audioGlueSource = 0
+        compressor.update(frame, wait, stageWait, key)
         if (direct && !glueOn && on) void compressor.ready?.then(route)
         glueOn = on
       } else compressor.align(wait ?? 0, stageWait)

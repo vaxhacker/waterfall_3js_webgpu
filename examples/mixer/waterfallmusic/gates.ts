@@ -52,7 +52,7 @@ export function gateEnvelope(channel: number, messages: readonly MidiEvent[]): E
 export class InstrumentInputs {
   private paths = new WeakMap<
     GainNode,
-    { source: GainNode; destination?: GainNode; pan?: StereoPannerNode }
+    { source: GainNode; destination?: GainNode; pan?: StereoPannerNode; key?: GainNode }
   >()
   /** Every source stays silent until a MIDI channel connects it. */
   readonly patch = (strips: Record<Bus, GainNode>) => {
@@ -66,20 +66,28 @@ export class InstrumentInputs {
   }
   /** Send the source of a strip to a strip, placed by a MIDI pan from 0 to 127
    * where 64 is the center. Without a destination it is disconnected. */
-  connect(strip: GainNode, destination?: GainNode, pan = 64) {
+  connect(strip: GainNode, destination?: GainNode, pan = 64, key?: GainNode) {
     const path = this.paths.get(strip)
     if (!path) throw Error('Missing instrument input')
-    if (path.destination !== destination) {
+    if (path.destination !== destination || path.key !== key) {
       path.source.disconnect()
       path.pan?.disconnect()
       delete path.pan
       delete path.destination
-      if (destination) {
-        path.destination = destination
+      delete path.key
+      if (destination || key) {
         path.pan = strip.context.createStereoPanner()
         // A mono instrument fills both ears before its pan, like every other one.
         path.pan.channelCountMode = 'explicit'
-        path.source.connect(path.pan).connect(destination)
+        path.source.connect(path.pan)
+        if (key) {
+          path.key = key
+          path.pan.connect(key)
+        }
+        if (destination) {
+          path.destination = destination
+          path.pan.connect(destination)
+        }
       }
     }
     if (path.pan) path.pan.pan.value = (pan - 64) / (pan < 64 ? 64 : 63)
@@ -151,7 +159,8 @@ export class MidiGates {
         const destination = bus && this.mixer.input(bus)
         if (!strip || (bus && !destination)) throw Error('No input on ' + id)
         const { pan } = sequence.channel(ch)
-        const gain = this.project.instruments.connect(strip, destination, pan)
+        const key = this.project.inserts.clock(this.context).keyInput(this.context, `device:input:${id}`)
+        const gain = this.project.instruments.connect(strip, destination, pan, key)
         const edges = cache.get(ch) ?? {
           current: laps.map(messages => gateEnvelope(ch, messages)),
           next: upcoming?.map(messages => gateEnvelope(ch, messages)),

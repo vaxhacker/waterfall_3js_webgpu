@@ -33,7 +33,7 @@ import { auxKey } from '@waterfallsim/studio/scene/tape-design'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { openRenderStops, peakReader } from '@waterfallsim/sdk/audio/nodes'
 import { wave } from '@waterfallmusic/sdk/wave'
-import { AudioRoutingChange, MusicProject } from '@waterfallmusic/sdk/project'
+import { AudioRoutingChange, MusicProject, isDeviceKey, type KeySource } from '@waterfallmusic/sdk/project'
 import {
   isReturnId,
   isStudioReturn,
@@ -184,11 +184,12 @@ function joinLaps(laps: RenderedPart[][], seconds: number): RenderedPart[] {
   laps.forEach((parts, lap) => {
     const at = lapFrame(lap, seconds)
     const frames = (lap < last ? lapFrame(lap + 1, seconds) : length) - at
-    for (const { source, channel, buffer, opening } of parts) {
-      const id = channel + '/' + source
+    for (const { source, channel, buffer, opening, detector } of parts) {
+      const id = channel + '/' + (detector ?? source)
       const lead = Math.round((opening ?? 0) * rate)
       const part = joined.get(id) ?? {
         source,
+        ...(detector && { detector }),
         channel,
         prefix: last,
         buffer: new AudioBuffer({ numberOfChannels: 2, length: length + lead, sampleRate: rate }),
@@ -219,14 +220,14 @@ function joinLaps(laps: RenderedPart[][], seconds: number): RenderedPart[] {
 }
 /** A receiver can render a separate release after its last note. A part
  * with an opening already includes that sound in its repeating pass. */
-function lapTail({ source, channel, buffer, opening }: RenderedPart, seconds: number) {
+function lapTail({ source, channel, buffer, opening, detector }: RenderedPart, seconds: number) {
   if (opening) return []
   const lead = Math.ceil(seconds * rate)
   const length = buffer.length - lead
   if (length <= 0) return []
   const tail = new AudioBuffer({ numberOfChannels: 2, length, sampleRate: rate })
   for (const side of [0, 1]) tail.getChannelData(side).set(buffer.getChannelData(side).subarray(lead))
-  return [{ source, channel, buffer: tail }]
+  return [{ source, channel, buffer: tail, detector }]
 }
 /** Read the song pass by pass. Most songs have just one, which repeats. A device
  * that carries its sound from one pass into the next leaves its notes in `plan`
@@ -280,6 +281,7 @@ function gatherParts(
     score: sequence,
     // The song can change again between booking a player and hearing it.
     revision: sequence.performanceVersion,
+    chainKeys: song.chainKeys,
     from,
     last,
     voices: [...joinLaps(laps, seconds), ...carried],
@@ -384,6 +386,7 @@ function startParts(
         ({ part: old }) =>
           old.channel === channel &&
           old.source === id &&
+          old.detector === part.detector &&
           old.prefix === part.prefix &&
           old.opening === part.opening &&
           sameAudio(old.buffer, buffer),
@@ -431,7 +434,12 @@ function startParts(
         voice.start(when, offset + score.patternTime(when - origin))
         if (Number.isFinite(stop)) voice.stop(cut ? stop + declick : stop)
       }
+      const key =
+        part.detector ?? (id === 'Wf33' ? 'device:wf33' : id === 'Grains' ? 'device:sampler' : undefined)
+      const port = key && song.inserts.clock(ctx).keyInput(ctx, key)
+      if (port) gate.connect(port)
       const target = () => {
+        if (part.detector) return
         const bus = song.destination(channel)
         return bus && input(mix, bus)
       }
@@ -439,7 +447,7 @@ function startParts(
       // The last one sounds the longest. Tails only join it in a file.
       const main = sources.at(-1)!
       for (const tail of tails) {
-        if (tail.source !== id || tail.channel !== channel) continue
+        if (tail.source !== id || tail.channel !== channel || tail.detector !== part.detector) continue
         const rest = ctx.createBufferSource()
         rest.buffer = tail.buffer
         rest.connect(gate)
@@ -453,6 +461,7 @@ function startParts(
         close(fade = 0, at = ctx.currentTime) {
           const drop = () => {
             output.close()
+            if (port) gate.disconnect(port)
             for (const source of sources) source.disconnect()
           }
           const now = ctx.currentTime
@@ -525,6 +534,7 @@ export class MusicTransport extends EventTarget {
   private activeDuration = 0
   private activePatch: string | undefined
   private playingVersion = -1
+  private playingKeys = ''
   private readonly invalidateNotes = () => {
     this.activePatch = undefined
   }
@@ -774,6 +784,7 @@ export class MusicTransport extends EventTarget {
       patch !== undefined &&
       patch === this.activePatch &&
       this.rendered?.from === 0 &&
+      this.playingKeys === this.project.chainKeys &&
       this.playingVersion === this.project.sequence.performanceVersion
     if (!fresh) this.rendered = this.renderFrom(0)
     this.activePatch = patch
@@ -977,7 +988,7 @@ export class MusicTransport extends EventTarget {
   }
   private edited = (event: Event) => {
     if (this.revising) return
-    if (event instanceof AudioRoutingChange) {
+    if (event instanceof AudioRoutingChange && this.playingKeys === this.project.chainKeys) {
       // A mixer edge can make an armed capture feed its own input.
       const ctx = this.project.audio.context
       if (ctx) this.rack?.pump(ctx.currentTime, true)
@@ -1025,6 +1036,7 @@ export class MusicTransport extends EventTarget {
         if (
           patch !== undefined &&
           this.activePatch === patch &&
+          this.playingKeys === this.project.chainKeys &&
           this.playingVersion === sequence.performanceVersion
         )
           return
@@ -1100,6 +1112,7 @@ export class MusicTransport extends EventTarget {
   }
   private keepRender(parts: ReturnType<typeof renderParts>) {
     this.playingVersion = parts.revision
+    this.playingKeys = parts.chainKeys
     this.attacks = parts.attacks
     this.rendered = this.project.sequence.hasPlayedBars() ? undefined : parts
   }
@@ -1246,7 +1259,9 @@ export class MusicTransport extends EventTarget {
     audio.playbackWindow(this.start, end)
     // Worked out only for an effect that asks for it.
     const from = this.offset
-    this.project.inserts.clock(ctx).wait = (strip, index) =>
+    const inserts = this.project.inserts.clock(ctx)
+    inserts.sidechain = sidechainReader(this.project, ctx, audio, () => songRouting(this.project))
+    inserts.wait = (strip, index) =>
       mixWait(
         this.project.frame(from, false, true),
         songRouting(this.project),
@@ -1395,6 +1410,7 @@ function snapshot(project: MusicProject) {
   for (const port of data.inputs) song.receive(port.id, port.channel)
   receiver.tuneA(project.receiver.tuning)
   receiver.setScene(project.performance)
+  song.restoreSidechains(data.sidechains)
   return song
 }
 
@@ -1636,7 +1652,7 @@ type Frame = ReturnType<MusicProject['frame']>
 type Routing = ReturnType<typeof songRouting>
 /** The waits of the two stages in front of the main strip, in seconds. The strips of
  * a group have waits of their own. */
-function stageTiming(frame: Frame, [paths, , feeds, returns]: Routing, hz: number, worklets: boolean) {
+function stageTiming(frame: Settings, [paths, , feeds, returns]: Routing, hz: number, worklets: boolean) {
   const base = mixTiming(frame, undefined, hz, worklets, returns)
   const group = groupTiming(frame, base, hz, worklets, paths, feeds, returns)
   return { group, stage: group?.timing ?? base }
@@ -1646,14 +1662,15 @@ function stageTiming(frame: Frame, [paths, , feeds, returns]: Routing, hz: numbe
  * These are the stages in front of the strip and the Studio effects before that place.
  * The Constellation effects before it are not in here. */
 export function mixWait(
-  frame: Frame,
+  frame: Settings,
   routing: Routing,
   id: TrackId,
   index: number,
   hz: number,
   worklets: boolean,
+  timing = stageTiming(frame, routing, hz, worklets),
 ) {
-  const { group, stage } = stageTiming(frame, routing, hz, worklets)
+  const { group, stage } = timing
   const chain = insertOrder(effectOrder(frame, id), hostedOrder(frame, id))
   const ahead = chain.slice(0, index).filter(effect => typeof effect === 'string')
   const devices = rackSeconds(frame, deviceKeys(id), ahead, hz, worklets)
@@ -1668,6 +1685,33 @@ export function mixWait(
       ? group.post(id) - group.pre(id)
       : stage.sources
   return before + devices + Math.max(0, whole - channelSeconds(frame, id, hz, worklets))
+}
+
+// Read the local instruments before group joins, effects, mute and fader.
+// Even a stem that suppresses another strip's output still plays its key.
+// Match the delay to the program at Glue; Glue adds its own lookahead.
+function sidechainReader(
+  song: MusicProject,
+  ctx: BaseAudioContext,
+  sources: PatchBay,
+  routing: () => Routing,
+) {
+  const hz = ctx.sampleRate
+  const worklets = !!ctx.audioWorklet
+  const clock = song.inserts.clock(ctx)
+  let last: { frame: Settings; paths: Routing; timing: ReturnType<typeof stageTiming> } | undefined
+  return (frame: Settings, id: TrackId, from: KeySource) => {
+    if (last?.frame !== frame) {
+      const paths = routing()
+      last = { frame, paths, timing: stageTiming(frame, paths, hz, worklets) }
+    }
+    const hosted = hostedOrder(frame, id)
+    const index = insertOrder(effectOrder(frame, id), hosted).indexOf('Glue')
+    const before = mixWait(frame, last.paths, id, index, hz, worklets, last.timing)
+    const extra = hosted.reduce((n, fx) => n + (fx.index < index ? fx.frames(hz, worklets) : 0), 0)
+    const node = isDeviceKey(from) ? clock.keyInput(ctx, from) : input(sources, from)
+    return { node, seconds: before + extra / hz }
+  }
 }
 
 /** OfflineAudioContext needs its size before we can build the graph. Reserve
@@ -1765,6 +1809,7 @@ async function render(
       input: (id: Bus) => isolated[id] ?? mix.input(id),
       tap: mix.tap?.bind(mix),
     }
+    clock.sidechain = sidechainReader(song, ctx, sources, () => routing)
     mix.submix(...routing)
     // Notes, gates and the rack all enter the same pass. The mixer keeps
     // its position in the original song.

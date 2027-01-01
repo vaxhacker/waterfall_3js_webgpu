@@ -5,6 +5,8 @@ import { createRef, ref } from 'lit/directives/ref.js'
 import { toggleButton } from '@waterfallsim/sdk/controls/toggle'
 import { avenueControl, avenueDials, avenueEdit, type AvenuePatch } from '@waterfallsim/studio/scene/avenue'
 import { deviceKeys, isReturn, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { detectorLanes } from '@waterfallsim/studio/scene/scene-detectors'
+import { glueKeys } from '@waterfallmusic/sdk/audio-routing'
 import { mixerBuses, mixKey } from '@waterfallsim/studio/scene/mixer'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import { auxKey } from '@waterfallsim/studio/scene/tape-design'
@@ -247,6 +249,16 @@ function effectControls(project: MusicProject, device: TrackDevice, patch: Devic
   return Object.keys(patch).flatMap(name => {
     const key = keys[name]
     if (!key || !isField(key)) return []
+    if (name === 'audioGlueSource')
+      return [
+        {
+          key,
+          label: 'Glue sidechain',
+          view: () => html`<chain-lane detector .field=${key}
+        .lane=${detectorLanes[Math.round(project.settings[key])] ?? -1}
+        .stripKeys=${glueKeys(project, device.bus!)}></chain-lane>`,
+        },
+      ]
     const label = settingLabel(isField(name) ? name : key)
       .split(' · ')
       .at(-1)!

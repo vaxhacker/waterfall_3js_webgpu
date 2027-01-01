@@ -68,10 +68,11 @@ const programs=(track:TrackId)=>gluePresets.map(({patch,...info})=>({...info,pat
 /** Master, instruments and returns use the same knobs. The detector only
  * supplies an envelope, never the raw input track. */
 export class MasterCompressor extends SettingsPanel {
-  static override properties={track:{},running:{type:Boolean},base:{attribute:false}}
+  static override properties={track:{},running:{type:Boolean},base:{attribute:false},stripKeys:{attribute:false}}
   static override styles=[...super.styles,styles,column]
   private readonly titled = new TitledFace(this)
   declare base?: Settings
+  declare stripKeys?: import('@waterfallsim/studio/ui/chain-lane').StripKeys
   protected override get writtenDials() { return this.base ?? super.writtenDials }
   declare track:TrackId
   declare running?:boolean
@@ -179,6 +180,8 @@ export class MasterCompressor extends SettingsPanel {
     `
   }
   private describe(key:number){
+    const strip = this.stripKeys?.choices.find(row => row.id === this.stripKeys?.selected)
+    if (strip) return strip.label + (strip.device ? ' alone drives reduction, even on a shared track.' : ' drives reduction before strip effects, mute and fader.') + ' Low cut filters the key only.'
     const mode=this.chain?.mode
     if(key===-1)return 'Self listens to this strip before compression. Low cut filters the detector only.'
     if(key>=firstSceneLane)return sensorLabel(key)+' drives reduction from the simulation, even with no audio input.'
@@ -199,7 +202,7 @@ export class MasterCompressor extends SettingsPanel {
         .settings=${this.writtenDials} .recipes=${this.presets}>
         <div slot="modulation">${this.routing(k.audioGlueBypass,'Glue bypass')}</div>
         <div class="sidechain">
-          <chain-lane .field=${k.audioGlueSource} detector .lane=${savedSource}
+          <chain-lane .stripKeys=${this.stripKeys} .field=${k.audioGlueSource} detector .lane=${savedSource}
             @lane-change=${(e:CustomEvent<number>)=>{
               const step=detectorLanes.indexOf(e.detail)
               if(step>=0)this.tune({[k.audioGlueSource]:step})
@@ -228,7 +231,7 @@ export class MasterCompressor extends SettingsPanel {
             ${this.dial(k.audioGlueAttack,'Attack')}
             ${this.dial(k.audioGlueRelease,'Release')}
             ${this.dial(k.audioGlueAuto,'Auto release')}
-            ${source===-1?this.dial(k.audioGlueHPF,'Key low cut'):nothing}
+            ${source===-1 || this.stripKeys?.selected ? this.dial(k.audioGlueHPF,'Key low cut'):nothing}
             ${this.indexed(k.audioGlueLookahead, 'Lookahead')}
           </div>
         </div>

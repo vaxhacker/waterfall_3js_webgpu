@@ -476,7 +476,7 @@ const help: Record<string, string> = {
   'strip:EQ+:master': 'Five overlapping bands with steep cuts at the ends and one scale for all of them.',
   'strip:EQ+:programEx': 'Spillway with a high pass, a middle band and a choice of valves.',
   'strip:EQ+:classicEx': 'Albion with a line amplifier and a transformer that saturates.',
-  'strip:Glue': 'A compressor with clean, opto, FET, VCA and valve circuits.',
+  'strip:Glue': 'Sidechain a compressor to itself, an instrument or another audio track.',
   'strip:Gate': 'Closes when the sound gets quiet.',
   'strip:Peak': 'Keeps every peak under a ceiling.',
   'strip:Avenue': 'Tape EQ, four tone bands, a limiter and filters for a whole mix.',

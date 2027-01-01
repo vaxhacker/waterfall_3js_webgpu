@@ -1,7 +1,7 @@
 import { belowFullScale, midiPan } from '@waterfallmusic/sdk/devices/stereo-pan'
 import { guitarBypassed } from '@waterfallmusic/sdk/guitar/devices'
 import { recording } from '@waterfallmusic/sdk/devices/tape'
-import type { MusicProject } from '@waterfallmusic/sdk/project'
+import type { DeviceKey, MusicProject } from '@waterfallmusic/sdk/project'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import { channelNumbers } from '@waterfallmusic/sdk/sequence'
 import { defaultsFor, deviceBank } from '@waterfallmusic/sdk/devices/bank'
@@ -20,6 +20,8 @@ import type {
 export interface RenderedPart {
   channel: number
   source: Bus
+  /** A dry instrument copy that only feeds a detector, never the mix. */
+  detector?: DeviceKey
   buffer: AudioBuffer
   /** Laps that play once before the opening: with notes of their own, or while
    * the first return of a long delay is still to come. */
@@ -692,18 +694,22 @@ function renderChannel(
   const starts = Array.from({ length: once + 1 }, (_, i) => Math.round(i * seconds * rate))
   const signals = new Map<Bus, { buffer: AudioBuffer; passes: Stereo[]; lead: number }>()
   // One pass for each lap that is heard once, and then the one that repeats.
+  const makeSignal = (source: Bus) => {
+    const lead = several || (rings && (flows || source === 'Synth')) ? starts.at(-1)! : 0
+    const buffer = new AudioBuffer({ length: lead + length, numberOfChannels: 2, sampleRate: rate })
+    const span = (from: number, to: number): Stereo => ({
+      left: buffer.getChannelData(0).subarray(from, to),
+      right: buffer.getChannelData(1).subarray(from, to),
+    })
+    const passes = lead ? starts.slice(1).map((end, i) => span(starts[i]!, end)) : []
+    passes.push(span(lead, lead + length))
+    return { buffer, passes, lead }
+  }
+  const keys = new Map<DeviceKey, ReturnType<typeof makeSignal>>()
   const signal = (source: Bus) => {
     let output = signals.get(source)
     if (!output) {
-      const lead = several || (rings && (flows || source === 'Synth')) ? starts.at(-1)! : 0
-      const buffer = new AudioBuffer({ length: lead + length, numberOfChannels: 2, sampleRate: rate })
-      const span = (from: number, to: number): Stereo => ({
-        left: buffer.getChannelData(0).subarray(from, to),
-        right: buffer.getChannelData(1).subarray(from, to),
-      })
-      const passes = lead ? starts.slice(1).map((end, i) => span(starts[i]!, end)) : []
-      passes.push(span(lead, lead + length))
-      output = { buffer, passes, lead }
+      output = makeSignal(source)
       signals.set(source, output)
     }
     return output
@@ -784,6 +790,7 @@ function renderChannel(
     // the exact duration and the channel's gain and stereo placement.
     if (
       previous &&
+      !song.chainKeys &&
       processors.length === 1 &&
       d.kind === 'instrument' &&
       !fed &&
@@ -795,7 +802,7 @@ function renderChannel(
       rounds === 1
     ) {
       const signature = JSON.stringify([id, length, gain, part.pan, key])
-      const old = previous.find(p => p.channel === channel && p.source === 'Synth')
+      const old = previous.find(p => p.channel === channel && p.source === 'Synth' && !p.detector)
       if (old && playbackKeys.get(old.buffer) === signature) return [old]
       playbackKeys.set(signal('Synth').buffer, signature)
     }
@@ -836,19 +843,30 @@ function renderChannel(
       dry = { key, passes, bytes, used: true, ...(bank && { pads: bank.version }) }
       remember(cache, slot, dry)
     }
+    // Copy only selected voices, before this channel's instruments are summed.
+    const address: DeviceKey = `device:chain:${channel}:${id}`
+    const tap = Object.values(song.sidechains).includes(address) ? makeSignal('Synth') : undefined
+    if (tap) keys.set(address, tap)
     for (const [n, { left, right }] of signal('Synth').passes.entries()) {
+      const copy = tap?.passes[n]
       const input = dry.passes[Math.min(n, dry.passes.length - 1)]!
       for (let i = 0; i < left.length; i++) {
         const l = input.left[i]! * gain
         const r = input.right[i]! * gain
         const toLeft = l * placed.left[0] + r * placed.right[0]
         const toRight = l * placed.left[1] + r * placed.right[1]
-        left[i] = left[i]! + (moved ? belowFullScale(toLeft) : toLeft)
-        right[i] = right[i]! + (moved ? belowFullScale(toRight) : toRight)
+        const a = moved ? belowFullScale(toLeft) : toLeft
+        const b = moved ? belowFullScale(toRight) : toRight
+        left[i] = left[i]! + a
+        right[i] = right[i]! + b
+        if (copy) {
+          copy.left[i] = a
+          copy.right[i] = b
+        }
       }
     }
   }
-  return Array.from(signals, ([source, signal]) => {
+  function finish(source: Bus, signal: ReturnType<typeof makeSignal>, detector?: DeviceKey): RenderedPart {
     const own = signal.lead ? starts : [0]
     const { buffer, starts: laps } =
       rounds > 1 ? tile(signal.buffer, own, seconds, rounds, loop) : { buffer: signal.buffer, starts: own }
@@ -862,11 +880,16 @@ function renderChannel(
     return {
       channel,
       source,
+      ...(detector && { detector }),
       buffer,
       ...(laps.length > 2 && { prefix: laps.length - 2 }),
       ...(opening ? { opening: opening / rate } : {}),
     }
-  })
+  }
+  return [
+    ...Array.from(signals, ([source, signal]) => finish(source, signal)),
+    ...Array.from(keys, ([id, signal]) => finish('Synth', signal, id)),
+  ]
 }
 /** Render one pass from rest. Chosen bars are where they are in Play, after the bars
  * before them, so every LFO has its place and a note from before keeps its age. Only

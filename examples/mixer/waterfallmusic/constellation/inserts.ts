@@ -6,6 +6,8 @@ import type { Frame, Patch } from '@waterfallmusic/sdk/constellation/types'
 import type { StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 import type { HostedChains, HostedInsert, HostedProcessor } from '@waterfallsim/studio/scene/effect-chains'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
+import type { DeviceKey, KeySource } from '@waterfallmusic/sdk/project'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 type Monitor = () => { root: number; tempo: number }
 type Patches = Partial<Record<string, Patch>>
@@ -37,6 +39,18 @@ export class InsertClock {
   /** Seconds that the mixer adds ahead of a place in the chain of a strip. The other
    * effects of this rack there are not in it. */
   wait: (strip: TrackId, index: number) => number = () => 0
+  /** Each render pass has its own instrument inputs and mixer delays. */
+  sidechain?: (frame: Settings, strip: TrackId, from: KeySource) => { node: AudioNode; seconds: number }
+  private readonly ports = new Map<DeviceKey, GainNode>()
+  /** Players may overlap during a handover. The detector keeps the same input. */
+  keyInput(ctx: BaseAudioContext, id: DeviceKey) {
+    let port = this.ports.get(id)
+    if (!port) {
+      port = ctx.createGain()
+      this.ports.set(id, port)
+    }
+    return port
+  }
   /** Whether this file of an export only takes what passes through a strip. The sound
    * that the effects there make by themselves is in another file. */
   passes: (strip: TrackId) => boolean = () => false

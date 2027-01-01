@@ -244,6 +244,55 @@ export const audioStripName = (id: Bus) =>
   'Audio ' + String(mixerBuses.findIndex(bus => bus.id === id) + 1).padStart(2, '0')
 /** Where a MIDI channel plays. */
 export type AudioDestination = Bus | 'off'
+/** Glue strip → direct instrument input. A key never sends audio to the strip. */
+export type DeviceKey = `device:${string}`
+export type KeySource = Bus | DeviceKey
+export type Sidechains = Readonly<Partial<Record<TrackId, KeySource>>>
+export const isDeviceKey = (id: string): id is DeviceKey => id.startsWith('device:')
+const noSidechains: Sidechains = Object.freeze({})
+
+/** Device addresses match the players, independent of their mix destination or name.
+ * A bypassed instrument still owns its key, but sends silence. */
+export function keyDevices(
+  input: (id: Bus) => number,
+  sampler: number,
+  chain: (channel: number) => MidiChain,
+  rack: Rack,
+  owner: (id: string) => number,
+) {
+  const rows: { id: DeviceKey; channel: number; title: string; active: boolean }[] = []
+  for (const { id, name } of musicInputs) {
+    const channel = input(id)
+    if (channel)
+      rows.push({
+        id: id === 'Wf33' ? 'device:wf33' : `device:input:${id}`,
+        channel,
+        title: id === 'Wf33' ? 'WF-33' : name,
+        active: true,
+      })
+  }
+  if (sampler) rows.push({ id: 'device:sampler', channel: sampler, title: 'Sampler', active: true })
+  for (const channel of channelNumbers) {
+    const row = chain(channel)
+    for (const id of row.order) {
+      const d = deviceBank.get(id)
+      if (d?.render && d.kind !== 'effect')
+        rows.push({
+          id: `device:chain:${channel}:${id}`,
+          channel,
+          title: d.title,
+          active: !row.bypassed.includes(id),
+        })
+    }
+  }
+  for (const [id, slot] of Object.entries(rack)) {
+    const d = constellationDevices[id]!
+    if (!slot || d.kind !== 'instrument') continue
+    const channel = outputChannel(id, slot, owner(id))
+    if (channel) rows.push({ id: `device:constellation:${id}`, channel, title: d.title, active: !!slot.on })
+  }
+  return rows
+}
 export const audioDestinations: readonly AudioDestination[] = [...mixerBuses.map(b => b.id), 'off']
 export function checkDestination(id: AudioDestination) {
   if (!audioDestinations.includes(id)) throw RangeError('Invalid audio destination')
@@ -498,6 +547,7 @@ export class MusicProject extends EventTarget {
     return (
       this.layout.midi.some(n => this.audioTo(n) === bus) ||
       this.audioInputSources().has(bus) ||
+      Object.values(this.keys).includes(bus) ||
       Object.values(this.feeds).some(feed => feed?.bus === bus)
     )
   }
@@ -614,6 +664,7 @@ export class MusicProject extends EventTarget {
         if (id === bus || paths[id] === bus) delete paths[id]
         if (id === bus || feeds[id]?.bus === bus) delete feeds[id]
       }
+      this.clearSidechains(bus)
       for (const n of senders) this.routeAudio(n, 'off', false)
       this.lanes = withSends(this.lanes, bus, Object.fromEntries(this.returns.map(id => [id, undefined])))
       for (const id of played) this.lanes = this.rerouted(id)
@@ -875,6 +926,7 @@ export class MusicProject extends EventTarget {
     const channel = studioReturns[id]
     const blank = withoutStudioReturn(this.settings, id)
     this.batch(() => {
+      this.clearSidechains(channel)
       this.takeInserts(channel)
       const without = this.withoutReturn(id)
       this.settle(blank)
@@ -888,6 +940,7 @@ export class MusicProject extends EventTarget {
     const blank = this.clean(strip)
     this.batch(() => {
       this.renameAudio(audioSlots.indexOf(strip) + 1, '')
+      this.clearSidechains(strip)
       this.takeInserts(strip)
       // Reset the strip while it still answers to all its dials.
       this.settle(blank)
@@ -1014,6 +1067,53 @@ export class MusicProject extends EventTarget {
     return (lent ? 'Return ' + lent : audioStripName(bus)) + (name ? ' · ' + name : '')
   }
 
+  private keys: Sidechains = noSidechains
+  keyDevices() {
+    return keyDevices(
+      id => this.channel(id),
+      this.sampler.routing.channel,
+      n => this.sequence.chain(n),
+      this.rack,
+      id => this.placements.channel(id),
+    )
+  }
+  // Only these detector feeds need separate PCM from a shared instrument chain.
+  get chainKeys() {
+    return [...new Set(Object.values(this.keys).filter(id => id.startsWith('device:chain:')))]
+      .sort()
+      .join(',')
+  }
+  get sidechains() {
+    return this.keys
+  }
+  /** A named input overrides Glue's usual detector until unplugged. */
+  setSidechain(to: TrackId, from?: KeySource) {
+    if (!this.hasStrip(to) || !rackOrder(this.settings, to).includes('Glue'))
+      throw RangeError('Choose a strip with a Glue compressor')
+    if (
+      from !== undefined &&
+      (isDeviceKey(from)
+        ? !this.keyDevices().some(row => row.id === from)
+        : from === to || !this.layout.audio.includes(from) || returnOn(this.lanes, from))
+    )
+      throw RangeError('Choose another audio track or an instrument for the sidechain')
+    if (this.keys[to] === from) return
+    const next = { ...this.keys }
+    if (from === undefined) delete next[to]
+    else next[to] = from
+    this.restoreSidechains(next)
+    this.routingChanged()
+  }
+  /** Install the routes of a checked song or a snapshot of this desk. */
+  restoreSidechains(keys: Sidechains = {}) {
+    this.keys = Object.keys(keys).length ? Object.freeze({ ...keys }) : noSidechains
+  }
+  private clearSidechains(strip: TrackId) {
+    this.restoreSidechains(
+      Object.fromEntries(Object.entries(this.keys).filter(([to, from]) => to !== strip && from !== strip)),
+    )
+  }
+
   private paths: Submix = Object.freeze({})
   private modes = postSends
   private feeds: StripFeeds = Object.freeze({})
@@ -1093,7 +1193,7 @@ export class MusicProject extends EventTarget {
     const inputs = this.audioInputSources()
     // An instrument can share a route at capacity. An insert would also
     // change the sound of a downstream tap, even on a strip without inputs.
-    const taps = new Set(Object.values(this.feeds).map(feed => feed?.bus))
+    const taps = new Set([...Object.values(this.feeds).map(feed => feed?.bus), ...Object.values(this.keys)])
     const users = (bus: Bus) =>
       (inputs.get(bus)?.length ?? 0) +
       midi.filter(id => this.audioTo(id) === bus).length +
@@ -1352,6 +1452,13 @@ export class MusicProject extends EventTarget {
     this.cached = undefined
     this.pendingChange = this.depth > 0
     if (this.pendingChange) return
+    // Wait for the end of a move, which can detach a device before reinstalling it.
+    if (this.keys !== noSidechains && Object.values(this.keys).some(isDeviceKey)) {
+      const here = new Set(this.keyDevices().map(row => row.id))
+      this.restoreSidechains(
+        Object.fromEntries(Object.entries(this.keys).filter(([, id]) => !isDeviceKey(id) || here.has(id))),
+      )
+    }
     const assigned = this.withInstrument()
     for (const n of assigned) this.registerMidi(n)
     const version = this.sequence.performanceVersion
@@ -1403,6 +1510,14 @@ export class MusicProject extends EventTarget {
       // The selected MIDI program is a live overlay. Turning a different dial
       // must not overwrite the sound to restore when the overlay is removed.
       if (patch.audioWf33Sound === undefined) next.audioWf33Sound = this.receiver.authoredSound
+      // Bypass and program changes keep the key. Removing Glue unplugs it.
+      for (const id of Object.keys(this.keys) as TrackId[]) {
+        if (!rackOrder(next, id).includes('Glue')) {
+          const copy = { ...this.keys }
+          delete copy[id]
+          this.restoreSidechains(copy)
+        }
+      }
       this.receiver.editScene(next)
       if (tempo !== undefined && tempo !== this.sequence.tempo) this.sequence.clock(tempo)
       else if (timing) this.sequence.timingChanged()
@@ -1478,13 +1593,23 @@ export class MusicProject extends EventTarget {
         ? out
         : { ...out, routes: this.settings.routes, octopus: this.settings.octopus }
     const returns = out.avenue?.TapeA?.patch.power || out.avenue?.TapeB?.patch.power
-    return {
+    const frame = {
       ...out,
       audioWf33: 0,
       ...musicProcessing,
       hostedChains: this.inserts.order,
       ...(returns ? { feedAvenue: true } : {}),
     }
+    const keys = this.keys
+    if (keys === noSidechains) return frame
+    const { inserts } = this
+    return Object.assign(frame, {
+      // Read timing on the frame actually being mixed, including a stem's closed sends.
+      glueSidechain(this: Settings, id: TrackId, ctx: BaseAudioContext) {
+        const from = keys[id]
+        return from && inserts.clock(ctx).sidechain?.(this, id, from)
+      },
+    })
   }
   update(seconds: number, dt: number, origin?: number) {
     this.at = seconds
@@ -1509,6 +1634,7 @@ export class MusicProject extends EventTarget {
       audioNames: this.audioNames,
       submix: { ...this.paths },
       stripFeeds: this.feeds,
+      sidechains: this.keys,
       sendModes: this.modes,
       ...(this.lanes === plainReturns ? {} : { returns: this.lanes }),
       receiver: this.receiver.describe(),

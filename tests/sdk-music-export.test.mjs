@@ -14,7 +14,9 @@ const studio = createRequire(resolve('src/package.json'))
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { addDevice, studioApp } from '@waterfallmusic/sdk/track-devices'
+      export { addDevice, addStripDevice, studioApp } from '@waterfallmusic/sdk/track-devices'
+      export { deviceBank } from '@waterfallmusic/sdk/devices/bank'
+      export { renderParts } from '@waterfallmusic/sdk/transport'
       export { MusicProject } from '@waterfallmusic/sdk/project'
       export { MusicTransport, renderSong, renderStrips } from '@waterfallmusic/sdk/transport'
       export { exportAudio } from '@waterfallmusic/sdk/export-window'
@@ -38,7 +40,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
   footer: { js: '//# sourceURL=music-export.js' },
 })
-const { addDevice, studioApp, trackDevices, MusicProject, MusicTransport, renderSong, renderStrips, exportAudio, generators, generatorDefaults, devices, fresh } = await import(
+const { addDevice, addStripDevice, deviceBank, renderParts, studioApp, trackDevices, MusicProject, MusicTransport, renderSong, renderStrips, exportAudio, generators, generatorDefaults, devices, fresh } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -687,4 +689,78 @@ test('a file fails when an EQ of the song cannot move, also one that a lane open
     broken = true
     await assert.rejects(moving.renderSong(song, length / 48000), /The EQ could not load/, later ? 'from a lane' : 'from the start')
   }
+})
+
+test('Play and export resolve the same instrument sidechain on independent audio clocks', async t => {
+  const { song, transport, ctx } = desk(t)
+  ctx.sampleRate = 48000
+  const track = song.addMidiTrack()
+  addDevice(song, track, 'constellation:foreverfalls')
+  const target = song.addAudioTrack()
+  const direct = song.audioTo(track)
+  addStripDevice(song, target, 'strip:Glue')
+  const key = 'device:constellation:foreverfalls'
+  song.setSidechain(target, key)
+  const seen = new Map()
+  const edges = new Map()
+  const create = Clock.prototype.createGain
+  t.mock.method(Clock.prototype, 'createGain', function () {
+    const node = create.call(this)
+    const connect = node.connect
+    node.connect = to => {
+      edges.set(to, node)
+      return connect.call(node, to)
+    }
+    return node
+  })
+  t.mock.method(devices.foreverfalls, 'create', () => ({ update() {}, close() {}, pulse() {} }))
+  function take(frame) {
+    const feed = frame.glueSidechain?.(target, this)
+    if (feed) seen.set(this, feed)
+  }
+  t.mock.method(Clock.prototype, 'updateScene', take)
+  ctx.updateScene = (_, frame) => take.call(ctx, frame)
+  await renderSong(song, .1)
+  await transport.play()
+  assert.equal(transport.error, '')
+  assert.equal(seen.size, 2)
+  assert.equal(new Set([...seen.values()].map(x => x.node)).size, 2)
+  for (const [clock, { node, seconds }] of seen) {
+    assert.equal(node.context, clock)
+    assert.equal(seconds, 0)
+    assert.notEqual(node, clock.input(direct))
+    assert.ok(edges.has(node))
+    assert.equal(edges.get(node), edges.get(clock.input(direct)))
+  }
+  song.setSidechain(target, direct)
+  song.update(0, 0)
+  assert.equal(seen.get(ctx).node, ctx.input(direct))
+})
+
+test('a device sidechain isolates one layered instrument without changing the audible sum', t => {
+  const { song } = desk(t)
+  audioBuffer(t)
+  const track = song.addMidiTrack()
+  const pair = ['glassfin', 'legowelt']
+  for (const [i, id] of pair.entries()) {
+    addDevice(song, track, 'chain:' + id)
+    t.mock.method(deviceBank.get(id), 'render', (_, frame) => frame.left.fill((i + 1) / 8))
+  }
+  song.sequence.setStep(track, 1, { note: 60, velocity: 110 })
+  const target = song.audioTo(track)
+  addStripDevice(song, target, 'strip:Glue')
+  const read = () => renderParts(song, false).voices.map(part => [part.detector, part.buffer.getChannelData(0)[512]])
+  const [[, full]] = read()
+  assert.ok(full > 0)
+  for (const [i, id] of pair.entries()) {
+    const key = 'device:chain:' + track + ':' + id
+    song.setSidechain(target, key)
+    const parts = read()
+    assert.equal(parts.length, 2)
+    assert.deepEqual(parts[0], [undefined, full])
+    assert.equal(parts[1][0], key)
+    assert.ok(Math.abs(parts[1][1] / full - (i + 1) / 3) < 1e-6)
+  }
+  song.setSidechain(target)
+  assert.deepEqual(read(), [[undefined, full]])
 })

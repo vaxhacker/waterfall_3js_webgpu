@@ -8,9 +8,10 @@ import {
   type Pulse,
 } from '@waterfallmusic/sdk/constellation/host'
 import type { Attack, Controller, NoteGrid } from '@waterfallmusic/sdk/constellation/types'
-import type { MusicProject } from '@waterfallmusic/sdk/project'
+import type { DeviceKey, MusicProject } from '@waterfallmusic/sdk/project'
 import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
+import type { ChannelId } from '@waterfallsim/studio/scene/insert-design'
 import { type LoopClock, type PerformanceClock, songTime, soundingLap } from '@waterfallmusic/sdk/loop-clock'
 
 type Source = NonNullable<Slot['source']>
@@ -357,8 +358,8 @@ export function startRack(
   const timing = { origin, loop }
   const readers = new Map<string, Reader>()
   // One host shares modulation and sensing across all its output groups.
-  type Output = { port: GainNode; gate: GainNode; audible: boolean; target?: GainNode }
-  const outputs = new Map<number, Output>()
+  type Output = { channel: number; port: GainNode; gate: GainNode; audible: boolean; target?: GainNode }
+  const outputs = new Map<string, Output>()
   const ownerOf = (id: string) => song.placements.channel(id)
   let previous: Rack | undefined
   let lastRoot: number | undefined
@@ -412,8 +413,12 @@ export function startRack(
     if (Number.isFinite(end)) node.gain.setValueAtTime(0, end)
   }
   const audible = (channel: number) => !channel || score.channelAudible(channel)
-  function group(channel: number) {
-    let output = outputs.get(channel)
+  function group(channel: number, id?: string) {
+    // Only a keyed instrument needs its own gate when several share one channel.
+    const key: DeviceKey | undefined = id && channel ? `device:constellation:${id}` : undefined
+    const tapped = key && Object.values(song.sidechains).includes(key)
+    const name = tapped ? channel + '/' + id : String(channel)
+    let output = outputs.get(name)
     if (!output) {
       const gate = ctx.createGain()
       windowGain(gate)
@@ -422,12 +427,13 @@ export function startRack(
       // Mute the track as a whole, including tails of removed receivers.
       // The transport window on the next gain must still end sample-exactly.
       const port = channel ? ctx.createGain() : gate
-      output = { port, gate, audible: audible(channel) }
+      output = { channel, port, gate, audible: audible(channel) }
+      if (tapped) gate.connect(song.inserts.clock(ctx).keyInput(ctx, key))
       if (port !== gate) {
         port.gain.value = Number(output.audible)
         port.connect(gate)
       }
-      outputs.set(channel, output)
+      outputs.set(name, output)
     }
     return output.port
   }
@@ -458,10 +464,10 @@ export function startRack(
       },
     },
     fromStrip,
-    channel => {
+    (channel, id) => {
       const { volume, expression, pan } = score.channel(channel)
       return {
-        node: group(channel),
+        node: group(channel, id),
         gain: (volume * expression) / 127 ** 2,
         pan: (pan - 64) / (pan < 64 ? 64 : 63),
       }
@@ -473,12 +479,12 @@ export function startRack(
   )
 
   function route() {
-    for (const [channel, output] of outputs) {
-      const { port, gate, target } = output
+    for (const [name, output] of outputs) {
+      const { channel, port, gate, target } = output
       if (!host.feeds(port)) {
         if (port !== gate) port.disconnect()
         gate.disconnect()
-        outputs.delete(channel)
+        outputs.delete(name)
         continue
       }
       const on = audible(channel)
@@ -498,8 +504,8 @@ export function startRack(
   }
 
   const removed = (event: Event) => {
-    const output = outputs.get((event as CustomEvent<number>).detail)
-    if (output) host.drop(output.port)
+    const removed = (event as CustomEvent<number>).detail
+    for (const output of outputs.values()) if (output.channel === removed) host.drop(output.port)
   }
   song.addEventListener('midi-track-removed', removed)
   function close() {
@@ -546,7 +552,14 @@ export function startRack(
     for (const [id, slot] of slots) {
       if (!slot?.on || !devices[id]?.capture?.(slot.patch)) continue
       const bus = destination(outputChannel(id, slot, ownerOf(id)))
-      if (bus && reaches(bus, 'Falls')) blocked.add(id)
+      // A detector edge can also close the loop through the recorded strip.
+      const keyed = Object.entries(song.sidechains).some(
+        ([target, key]) =>
+          target !== 'Master' &&
+          (key === bus || key === `device:constellation:${id}`) &&
+          song.reaches(target as ChannelId, 'Falls', feeds),
+      )
+      if (keyed || (bus && reaches(bus, 'Falls'))) blocked.add(id)
       else needed.add('Falls/mixer')
     }
     let needsNotes = false

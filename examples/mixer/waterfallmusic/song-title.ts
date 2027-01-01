@@ -196,6 +196,10 @@ export function songTitle(
   if (group === 'audioTo') return named('Audio To', part(n))
   if (group === 'routing')
     return named(field === 'take' ? 'Piano Roll' : field === 'to' ? 'MIDI To' : 'MIDI From', part(n))
+  if (group === 'sidechains') {
+    const id = key || Object.keys(song.sidechains ?? previous.sidechains ?? {})[0]!
+    return named('Glue · Sidechain', effectTrack(id as TrackId))
+  }
   if (group === 'submix' || group === 'stripFeeds') {
     const bus = key || Object.keys(song[group] ?? previous[group] ?? {})[0]!
     return named(group === 'submix' ? 'Audio To' : 'Audio From', strip(bus))

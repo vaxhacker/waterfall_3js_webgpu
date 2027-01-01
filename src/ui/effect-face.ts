@@ -60,6 +60,7 @@ export interface EffectFace {
   pins: readonly Field[] | undefined
   folded?: boolean
   stripName?: string | undefined
+  stripKeys?: import('@waterfallsim/studio/ui/chain-lane').StripKeys
   /** The strips that this one's EQ can be compared with. */
   peers?: readonly EQPeer[] | undefined
   /** A waterfall for AUDIOWARMER, from hosts that ship one. */
@@ -100,6 +101,7 @@ export function effectFace(track: TrackId, device: RackEffect, view: EffectFace)
     source.depthA, source.depthB, source.depthC, source.depthD, source.chainDepth, source.sceneDepth,
     ...(device === 'EQ' ? [stripName, peers?.map(peer => peer.name).join(), ...linkDependencies(base, equalizerAddress('audio', track).members)] : []),
     device === 'Glue' && s.senseFalls,
+    view.stripKeys?.selected, ...(view.stripKeys?.choices.flatMap(({ id, label }) => [id, label]) ?? []),
     (device === 'Reverb' || device === 'SPACEDUB' || device === 'TURBULENCE' || device === 'FUMAR0LE' || device === 'MISTBANK') && s.audioTempo,
     path && !!s.audioLevel,
     path && (isReturn(track) ? returnStatus(s, track) : insertBlock(s, track)),
@@ -112,14 +114,14 @@ export function vintageFace(track: TrackId, device: RackEffect, { settings, base
     .effect=${device} .fx=${(base ?? settings).vintageFX}></vintage-panel>`
 }
 function face(track: TrackId, device: RackEffect, enabled: boolean, pins: EffectFace['pins'],
-  { settings: s, base, paused, sampleRate, visit, readAuthored, stripName, peers, warmFalls }: EffectFace) {
+  { settings: s, base, paused, sampleRate, visit, readAuthored, stripName, peers, warmFalls, stripKeys }: EffectFace) {
   const running = enabled && !paused
   switch (device) {
     case 'EQ':
       return html`<eq-studio bus="audio" floating .stripName=${stripName} .peers=${peers} .settings=${s} .authored=${base} .scene=${visit} .track=${track}
       .readAuthored=${readAuthored} .pins=${pins} .sampleRate=${sampleRate} .running=${running}></eq-studio>`
     case 'Glue':
-      return html`<master-compressor .track=${track} .base=${base} .settings=${s} .running=${running} .pins=${pins}></master-compressor>`
+      return html`<master-compressor .track=${track} .stripKeys=${stripKeys} .base=${base} .settings=${s} .running=${running} .pins=${pins}></master-compressor>`
     case 'Tape':
       return html`<tape-studio .base=${base} .settings=${s} .track=${track} .pins=${pins} .running=${running}></tape-studio>`
     case 'BLKH0LE':

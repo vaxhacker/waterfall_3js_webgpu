@@ -403,6 +403,59 @@ try {
     }
   })
 
+  await check('Glue sidechain follows a muted right-channel pulse in the mix and stems', async () => {
+    const rows = await page.evaluate(async () => {
+      const { rate, peak, left } = test
+      const p = new kit.MusicProject()
+      const bass = p.addAudioTrack(), kick = p.addAudioTrack(), empty = p.addAudioTrack()
+      const signal = () => new AudioBuffer({ length: p.sequence.seconds * rate, numberOfChannels: 2, sampleRate: rate })
+      const bed = signal(), pulse = signal()
+      const wave = bed.getChannelData(0)
+      for (let i = 0; i < 24000; i++) wave[i] = .08 * Math.sin(2 * Math.PI * i / 48)
+      pulse.getChannelData(1).fill(.8, 4800, 9600)
+      const sources = [p.receiver, p.sampler].map(part => Object.getPrototypeOf(part))
+      const originals = sources.map(part => part.render)
+      p.receive('Wf33', 1)
+      p.routeAudio(1, bass)
+      p.sampler.route({ channel: 2 })
+      p.routeAudio(2, kick)
+      kit.addStripDevice(p, bass, 'strip:Glue')
+      const glue = kit.stripDevices(p, bass).find(row => row.entry.key === 'strip:Glue')
+      p.tune({ ['audioMix' + kick + 'Mute']: 1 })
+      glue.settings.write({ audioGlueThreshold: -40, audioGlueRatio: 8, audioGlueAttack: .1,
+        audioGlueRelease: 40, audioGlueAuto: 0, audioGlueRange: 18, audioGlueHPF: 0, audioGlueLookahead: 2 })
+      const levels = buffer => {
+        const x = left(buffer)
+        const span = start => peak(x.subarray(start, start + 240))
+        return { before: span(2800), ahead: span(4500), hit: span(5800), after: span(22000),
+          leak: peak(buffer.getChannelData(1)) }
+      }
+      try {
+        sources[0].render = () => bed
+        sources[1].render = () => pulse
+        p.setSidechain(bass, kick)
+        const rows = [levels(await kit.renderSong(p, .5))]
+        for (const mixed of [false, true])
+          await kit.renderStrips(p, [bass], .5, { mixed }, (_, buffer) => rows.push(levels(buffer)))
+        for (const key of ['device:sampler', empty, undefined]) {
+          p.setSidechain(bass, key)
+          rows.push(levels(await kit.renderSong(p, .5)))
+        }
+        return rows
+      } finally {
+        sources.forEach((part, i) => { part.render = originals[i] })
+        p.close()
+      }
+    })
+    assert.equal(rows.length, 6)
+    for (const { before, ahead, hit, after, leak } of rows.slice(0, 4)) {
+      assert.ok(before > .005 && after > before * .9 && leak < 1e-6, JSON.stringify(rows))
+      assert.ok(ahead < before * .3 && hit < before * .2, JSON.stringify(rows))
+    }
+    assert.ok(Math.abs(rows[4].hit / rows[0].before - 1) < .01, 'An empty key must stay silent')
+    assert.ok(rows[5].hit < rows[0].before * .4, 'Self must react to the bass alone')
+  })
+
   await check('insert latency at Main and every stem', async () => {
     const measured = await page.evaluate(async () => {
       const { rate } = test
@@ -763,6 +816,42 @@ try {
       assert.ok(layout.overflow <= 0 && !layout.outside && layout.smallest >= 32, width + ' ' + JSON.stringify(layout))
       await phone.context().close()
     }
+  })
+
+  if (shots) await check('Glue sidechain picker on desktop and phone', async () => {
+    for (const [width, height] of [[1440, 960], [360, 780]]) {
+      const tab = await open({ viewport: { width, height }, isMobile: width < 500, hasTouch: width < 500 })
+      try {
+        const kick = await tab.evaluate(async () => {
+          const { project: song, windows } = window.waterfallMusic
+          const drums = song.addMidiTrack()
+          kit.addDevice(song, drums, 'sampler')
+          const source = song.audioTo(drums)
+          song.sequence.renameChannel(drums, 'Kick')
+          const bass = song.addMidiTrack()
+          kit.addDevice(song, bass, 'wf33')
+          const target = song.audioTo(bass)
+          song.sequence.renameChannel(bass, 'Bass')
+          const uid = kit.addStripDevice(song, target, 'strip:Glue')
+          await windows.open(target, uid)
+          return source
+        })
+        const menu = tab.locator('master-compressor select[aria-label="Glue sidechain"]:visible').first()
+        await menu.waitFor()
+        for (const [name, value] of [['self', '-1'], ['device', 'device:sampler'], ['track', kick]]) {
+          await menu.selectOption(value)
+          await tab.waitForFunction(value => Object.values(window.waterfallMusic.project.sidechains)[0] === value,
+            name === 'self' ? undefined : value)
+          assert.equal(await menu.inputValue(), value)
+          const box = await menu.boundingBox()
+          assert.ok(box.width > 40 && box.height >= 28 && box.x >= 0 && box.x + box.width <= width + 1, JSON.stringify(box))
+          await tab.screenshot({ path: join(shots, `sidechain-${width}-${name}.png`), animations: 'disabled' })
+        }
+      } finally {
+        await tab.context().close()
+      }
+    }
+    assert.deepEqual(errors, [])
   })
 
   await check('no page errors', () => assert.deepEqual(errors, []))

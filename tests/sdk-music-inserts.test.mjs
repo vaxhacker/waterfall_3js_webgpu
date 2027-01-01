@@ -534,3 +534,142 @@ test('Music selects its room processing when the strip worklets open and Sim kee
     }
   }
 })
+
+test('Glue sidechains belong to the song, survive bypass and unplug with either end', t => {
+  const { project: p, docs } = desk(t)
+  const [kick, bass, pad] = Array.from({ length: 3 }, () => p.addAudioTrack())
+  p.addReturn()
+  const c = p.returnChannel('C')
+  const targets = [bass, 'TapeA', c, 'Master']
+  for (const id of targets) addStripDevice(p, id, 'strip:Glue')
+  const original = docs.save()
+  assert.ok(!('sidechains' in JSON.parse(original)))
+  const history = songHistory(t, docs)
+  for (const id of targets) p.setSidechain(id, kick)
+  const saved = docs.save()
+  const links = Object.fromEntries(targets.map(id => [id, kick]))
+  assert.deepEqual(p.sidechains, links)
+  assert.deepEqual(JSON.parse(saved).sidechains, links)
+  assert.ok(Object.isFrozen(p.sidechains))
+  assert.deepEqual(p.stripFeeds, {})
+  assert.deepEqual(p.submix, {})
+  history.look()
+  p.setSidechain(bass, pad)
+  history.look()
+  assert.ok(history.undo())
+  assert.equal(docs.save(), saved)
+  assert.ok(history.redo())
+  assert.equal(p.sidechains[bass], pad)
+  const glue = () => stripDevices(p, bass).find(row => row.entry.key === 'strip:Glue')
+  glue().setBypassed(true)
+  assert.equal(p.sidechains[bass], pad)
+  glue().setBypassed(false)
+  glue().remove()
+  assert.equal(p.sidechains[bass], undefined)
+  assert.equal(p.sidechains.Master, kick)
+  docs.load(original)
+  assert.deepEqual(p.sidechains, {})
+  docs.load(saved)
+  assert.equal(docs.save(), saved)
+  p.removeReturn('A')
+  p.removeReturn('C')
+  assert.deepEqual(p.sidechains, { [bass]: kick, Master: kick })
+  p.removeAudioTrack(bass)
+  assert.deepEqual(p.sidechains, { Master: kick })
+  p.removeAudioTrack(kick)
+  assert.equal(p.addAudioTrack(), kick)
+  assert.deepEqual(p.sidechains, {})
+  assert.ok(!('sidechains' in JSON.parse(docs.save())))
+})
+
+test('sidechain validation rejects missing strips, self-links and non-Glue targets before editing', t => {
+  const { project: p, docs } = desk(t)
+  const kick = p.addAudioTrack(), bass = p.addAudioTrack()
+  addStripDevice(p, bass, 'strip:Glue')
+  p.setSidechain(bass, kick)
+  const saved = docs.save()
+  assert.throws(() => p.setSidechain(bass, bass), /another audio track/)
+  assert.throws(() => p.setSidechain(kick, bass), /Glue/)
+  assert.throws(() => p.setSidechain(bass, 'TapeA'), /another audio track/)
+  for (const sidechains of [null, [], {}, { [bass]: bass }, { [kick]: bass }, { Master: kick },
+    { [bass]: 'TapeA' }, { [bass]: 'missing' }, { [bass]: [kick] }, { missing: kick }]) {
+    assert.throws(() => docs.load(JSON.stringify({ ...JSON.parse(saved), sidechains })), /sidechain/)
+    assert.equal(docs.save(), saved)
+  }
+  p.setSidechain(bass)
+  assert.deepEqual(p.sidechains, {})
+})
+
+test('Glue sidechain switches the detector alone between tracks and Self', async t => {
+  const { project } = desk(t)
+  const [bass, kick, snare] = Array.from({ length: 3 }, () => project.addAudioTrack())
+  const { ctx, mixer } = mixerGraph()
+  t.after(() => mixer.close())
+  ctx.audioWorklet = { async addModule() {} }
+  const old = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (old === undefined) delete globalThis.AudioWorkletNode
+    else globalThis.AudioWorkletNode = old
+  })
+  // Keep the worklet's two input ports distinct in the fake graph.
+  const ports = []
+  let glue
+  const gain = ctx.createGain
+  ctx.createGain = () => {
+    const node = gain()
+    const connect = node.connect
+    node.connect = (to, _output, input = 0) => {
+      if (to === glue) ports[input] = node
+      return connect.call(node, to)
+    }
+    return node
+  }
+  globalThis.AudioWorkletNode = function Worklet(context, name) {
+    const node = Object.assign(context.createGain(), {
+      port: { postMessage() {}, close() {} },
+      parameters: { get: () => gain().gain },
+    })
+    if (name === 'cascade-bus-glue') glue = node
+    return node
+  }
+  addStripDevice(project, bass, 'strip:Glue')
+  project.tune({ ['audioFx' + bass + 'GlueMix']: 100, ['audioFx' + bass + 'GlueLookahead']: 2 })
+  project.inserts.clock(ctx).sidechain = (_, _id, from) => ({ node: mixer.inputs[from], seconds: 0 })
+  const program = ctx.createGain()
+  const rack = createInsert(bass, program, ctx.createGain())
+  t.after(() => rack.close())
+  for (const key of [kick, snare, undefined]) {
+    project.setSidechain(bass, key)
+    rack.update(project.frame(0), .01)
+    await rack.ready
+    assert.ok(rack.processing)
+    const detector = key ? mixer.inputs[key] : program
+    for (const from of [program, mixer.inputs[kick], mixer.inputs[snare]]) {
+      assert.deepEqual(signalPaths(from, ports[0]), from === program ? [[480, 1]] : [])
+      assert.deepEqual(signalPaths(from, ports[1]), from === detector ? [[0, 1]] : [])
+    }
+  }
+})
+
+test('instrument sidechain survives track names, bypass and save, and clears when the device leaves', t => {
+  const { project: p, docs } = desk(t)
+  const track = p.addMidiTrack()
+  const uid = addDevice(p, track, 'chain:glassfin')
+  const target = p.audioTo(track)
+  addStripDevice(p, target, 'strip:Glue')
+  const key = 'device:chain:' + track + ':glassfin'
+  p.setSidechain(target, key)
+  p.sequence.renameChannel(track, 'Lead')
+  const source = () => devicesOn(p, track).find(d => d.uid === uid)
+  source().setBypassed(true)
+  assert.equal(p.sidechains[target], key)
+  const saved = docs.save()
+  p.setSidechain(target)
+  docs.load(saved)
+  assert.equal(p.sidechains[target], key)
+  source().remove()
+  assert.deepEqual(p.sidechains, {})
+  assert.throws(() => p.setSidechain(target, key), /instrument/)
+  const bad = { ...JSON.parse(saved), sidechains: { [target]: 'device:chain:2:glassfin' } }
+  assert.throws(() => docs.load(JSON.stringify(bad)), /sidechain/)
+})
