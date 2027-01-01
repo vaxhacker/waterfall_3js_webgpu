@@ -403,7 +403,9 @@ function renderRoom(name, rate, seconds, patch = {}, edit) {
 }
 const energy = x => x.reduce((s, v) => s + v*v, 0)
 test('six live rooms run as standalone worklets with distinct decaying stereo fields', () => {
-  assert.equal(networks.length, 6)
+  // Multiple presets can use the same room. Keep all six processors
+  // covered and check that every voicing still produces a distinct field.
+  assert.equal(new Set(networks.map(([, patch]) => net.rooms[patch.audioRoom].program)).size, 6)
   for (const rate of [32000, 48000, 96000]) {
     const distinct = new Set()
     for (const [name] of networks) {
@@ -413,7 +415,7 @@ test('six live rooms run as standalone worklets with distinct decaying stereo fi
       assert.ok(energy(r) > .0001 && energy(r) < .5 && worst([l], [r]) > .001, name)
       distinct.add(first)
     }
-    assert.equal(distinct.size, 6)
+    assert.equal(distinct.size, networks.length)
   }
 })
 
