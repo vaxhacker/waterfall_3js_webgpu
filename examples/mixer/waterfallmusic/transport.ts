@@ -390,7 +390,7 @@ type PartRoute = {
   returning: readonly number[] | undefined
   update(): void
   /** After an edit it fades this many seconds, to the sound that takes its place. */
-  close(fade?: number, at?: number): void
+  close(fade?: number, at?: number, retiring?: Set<() => void>): void
 }
 type PlayingParts = {
   routes: Set<PartRoute>
@@ -486,9 +486,9 @@ function startParts(
   const route = () => {
     for (const path of routes) path.update()
   }
-  const release = (fade = 0, at = ctx.currentTime) => {
+  const release = (fade = 0, at = ctx.currentTime, retiring?: Set<() => void>) => {
     song.removeEventListener('audio-route', route)
-    for (const path of routes) path.close(fade, at)
+    for (const path of routes) path.close(fade, at, retiring)
     routes.clear()
   }
   try {
@@ -582,8 +582,12 @@ function startParts(
         part,
         returning,
         update: () => output.move(target()),
-        close(fade = 0, at = ctx.currentTime) {
+        close(fade = 0, at = ctx.currentTime, retiring) {
+          // A clock replacement may arrive before the booked fade. Its
+          // fade belongs on the output, in series with the original ramp.
+          const leave = () => output.move()
           const drop = () => {
+            retiring?.delete(leave)
             output.close()
             if (entry !== gate) entry.disconnect()
             for (const source of sources) source.disconnect()
@@ -594,6 +598,7 @@ function startParts(
           for (const source of sources) source.stop(end)
           if (end <= now) return drop()
           if (end > at) fadeOut(gate.gain, at, end - at)
+          retiring?.add(leave)
           main.onended = drop
         },
       })
@@ -711,6 +716,7 @@ export class MusicTransport extends EventTarget {
     this.prepareRecall()
   }
   private stopVoice: ReturnType<typeof startParts> | undefined
+  private readonly retiring = new Set<() => void>()
   // The render that is playing, so that moving the loop needs no new one.
   private rendered: ReturnType<typeof renderParts> | undefined
   // The attacks of the same render. They stay when a recall drops the render itself.
@@ -737,13 +743,19 @@ export class MusicTransport extends EventTarget {
     const { receiver } = this.project
     return receiver.channel ? this.project.receiverPatch : `off/${receiver.tuning}`
   }
+  private beforeRender() {
+    this.gates?.beforeRender()
+    const { receiver, sequence } = this.project
+    if (this.rendered?.voices.length || receiver.channel || sequence.hasChainInstrument())
+      this.rack?.beforeRender()
+  }
   private renderFrom(lap: number, ready: RenderedPart[] = []) {
     const { sequence } = this.project
     const end = this.earlier + this.duration
     const to = this.repeat ? Infinity : Math.ceil(end / sequence.seconds - 1e-9) - 1
     // A tempo edit and a pending edit folded into a loop change also render
     // synchronously. The gates own a snapshot of the outgoing clock.
-    this.gates?.beforeRender()
+    this.beforeRender()
     const previous = this.rendered?.voices ?? []
     const parts = prepareParts(
       this.project,
@@ -999,7 +1011,12 @@ export class MusicTransport extends EventTarget {
     if (!fresh) this.rendered = this.renderFrom(0)
     else if (this.bounce) prepareTrips(this.rendered!, this.loopRange)
     this.activePatch = patch
-    const at = Math.max(this.clock.start, ctx.currentTime + swapLead)
+    // The unmuted player of a new loop must not overtake a booked crossfade.
+    const at = Math.max(
+      this.clock.start,
+      ctx.currentTime + swapLead,
+      (this.stopVoice?.change ?? 0) + crossing,
+    )
     this.openingLap = 0
     this.updateClock(at)
     this.takeOver(this.rendered!, at, true)
@@ -1070,6 +1087,8 @@ export class MusicTransport extends EventTarget {
     this.rack?.close()
     const playing = this.stopVoice
     const fade = this.start > clock.start
+    for (const leave of this.retiring) leave()
+    this.retiring.clear()
     this.scheduleParts(ctx, parts, this.loopFrom(this.earlier + this.offset), fade)
     playing?.(fade ? crossing : 0, this.start)
   }
@@ -1264,7 +1283,7 @@ export class MusicTransport extends EventTarget {
         return this.recue(cue, rounds + Math.floor(cue / this.span))
       // A selected range changes the loop version. Extend the old strip
       // envelopes while the outgoing clock still knows its jumps.
-      if (this.clock?.loop && !this.clock.loop.straight) this.gates?.beforeRender()
+      if (this.clock?.loop && !this.clock.loop.straight) this.beforeRender()
       this.updateClock(Math.max(this.start, this.project.audio.context!.currentTime))
       this.notify()
     }
@@ -1274,6 +1293,9 @@ export class MusicTransport extends EventTarget {
     const context = this.project.audio.context
     const notes = this.playingVersion !== sequence.performanceVersion
     if (context && !notes) this.rack?.pump(context.currentTime, true)
+    // A generator placed in the chain reports a score edit instead of
+    // generator-recall. Its deadline still rules out a background render.
+    if (this.renderingEdit && sequence.recallQueued) this.closeWorkers()
     if (this.pending !== undefined || this.renderingEdit) return
     this.cancelRecall()
     // Fader sweeps still coalesce over two ticks. A note edit uses the
@@ -1363,7 +1385,6 @@ export class MusicTransport extends EventTarget {
     this.activePatch = patch
     // Workers supply audio only. One handover books the matching
     // voices, gates and rack on the transport's audio clock.
-    if (current?.voices.length || receiver.channel || sequence.hasChainInstrument()) this.rack?.beforeRender()
     const lap = this.firstLap(Math.max(ctx.currentTime, clock.start))
     this.installEdit(ctx, this.renderFrom(lap, voice ? [voice, ...channels] : channels))
   }
@@ -1374,7 +1395,7 @@ export class MusicTransport extends EventTarget {
     const playing = this.stopVoice
     const { at, cross } = this.handover(ctx.currentTime + swapLead, parts.attacks)
     const refresh = startParts(audio, ctx, parts, clock.start, clock, { running: playing, change: at, cross })
-    playing?.(cross, at)
+    playing?.(cross, at, this.retiring)
     this.stopVoice = refresh
     this.keepRender(parts)
     this.refill(ctx, at, true)
@@ -1682,6 +1703,7 @@ export class MusicTransport extends EventTarget {
     this.cancelRecall(true)
     this.stopVoice?.()
     this.stopVoice = undefined
+    this.retiring.clear()
     this.rendered = undefined
     this.pass = undefined
     // The bars before a new output can still ring.
@@ -1785,9 +1807,8 @@ function snapshot(project: MusicProject) {
   song.placements.restore(data.devices)
   song.restoreReturns(project.returnLanes)
   song.replaceSubmix(data.submix, data.sendModes, project.stripFeeds)
-  sequence.replaceFrom(project.sequence)
-  // A bounce includes held controller values. Saved projects omit them.
-  for (const [i, part] of data.sequence.channels.entries()) sequence.setChannel(i + 1, part)
+  // Freeze held generator buttons and channel controllers at the same instant.
+  sequence.replaceFrom(project.sequence, [], true)
   for (const [i, bus] of data.audioTo.entries()) song.routeAudio(i + 1, bus)
   for (const port of data.inputs) song.receive(port.id, port.channel)
   receiver.tuneA(project.receiver.tuning)
