@@ -15,6 +15,7 @@
  * - No two open alike. The staff of CREDITS.md visit one story in ten at most. */
 export const deviceStories: Readonly<Record<string, string>> = {
   // ── MIDI · Pattern makers ───────────────────────────────────────────────
+  roll: 'The station pianist drew the departure times as notes on a grid. A delayed train gave her a longer note, a crowded platform gave her a chord, and she adjusted the velocity of the overnight service out of consideration for the neighbours.',
   px: 'My predecessor at the harbour office recorded every arrival by hand, one square per boat, with a second row underneath for remarks. I have kept the method. You write the notes step by step and draw the automation beside them. Nothing arrives by itself. Some of us find this restful.',
   'generator:catchwater':
     'Nothing on the first cast. On the second, a small tune in D, which we put back. Each of the four lures is a pitch with a weight on it, and the rhythm is baited the same way. By evening we had one worth keeping. Lower Memory a little at a time and strangers will join the shoal.',

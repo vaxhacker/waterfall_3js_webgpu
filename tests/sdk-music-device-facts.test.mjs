@@ -110,7 +110,7 @@ const tracks = {
 test('what is greyed out does nothing there, and what is not works', t => {
   const seen = { idle: 0, free: 0, blocked: 0 }
   // What the song renders by itself. The rest of the catalog needs Web Audio.
-  const devices = api.catalog().filter(({ key }) => /^(?:chain|generator):|^(?:px|wf33|sampler)$/.test(key))
+  const devices = api.catalog().filter(({ key }) => /^(?:chain|generator):|^(?:px|roll|wf33|sampler)$/.test(key))
   assert.ok(devices.length > 110)
   // Every device on the three usual tracks, and one of each sort on the rest.
   const sorts = new Map(devices.map(entry => [facts.factsOf(entry.key).join(), entry]))
@@ -132,11 +132,11 @@ test('what is greyed out does nothing there, and what is not works', t => {
       const known = facts.factsOf(key)
       const idle = fit?.state === 'idle'
       seen[idle ? 'idle' : 'free']++
-      if (key === 'px') {
-        // An explicitly added empty pattern waits for the player to write notes.
+      if (key === 'px' || key === 'roll') {
+        // Adding the editor alone must not change what plays.
         assert.equal(idle, false)
         assert.deepEqual(after.notes, before.notes)
-        assert.ok(api.trackDevices(project, 1).some(d => d.entry.key === 'px'))
+        assert.ok(api.trackDevices(project, 1).some(d => d.entry.key === key))
       } else if (known.includes('processesAudio')) {
         const changed = after.sides.some((part, i) => part.some((side, j) => side.some((x, k) => Math.abs(x - before.sides[i][j][k]) > 1e-4)))
         assert.equal(changed, !idle, label)

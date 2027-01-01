@@ -46,6 +46,7 @@ test('Add Device lists only available sources and effects for the current destin
   assert.equal(offered(1, 'chain:jetsteps'), true)
   p.sequence.setTrack(2, { channel: 1 })
   assert.equal(offered(2, 'generator:millrace'), false)
+  assert.equal(offered(2, 'roll'), false)
   assert.equal(offered(2, 'chain:pitch'), true)
   p.sequence.setTrack(2, { channel: 2 })
   assert.equal(offered(2, 'generator:millrace'), true)
@@ -119,7 +120,7 @@ test('the catalog describes every device of every bank once', () => {
   assert.equal(new Set(rows.map(r => r.key)).size, rows.length)
   assert.equal(new Set(rows.map(r => r.title.toLowerCase())).size, rows.length, 'No two devices share a title')
   const expected = [
-    'px', 'wf33', 'sampler',
+    'px', 'roll', 'wf33', 'sampler',
     ...Object.keys(generators).map(id => 'generator:' + id),
     ...['pitch', 'range', 'velocity', 'length', 'timing', ...deviceBank.keys()].map(id => 'chain:' + id),
     ...effects.map(id => 'strip:' + id),
@@ -1074,7 +1075,7 @@ test('a chain lists the order the signal takes, and a move never changes the sou
 
 test('every device that fits a track goes there, is heard, comes off without a trace and comes back', t => {
   const fits = catalog().filter(row => row.key !== 'px')
-  assert.equal(fits.length, 16 + deviceBank.size + 32 + 2 + 6 + 13 + 17 + 30 + 20 + effects.length + 15)
+  assert.equal(fits.length, 16 + deviceBank.size + 32 + 3 + 6 + 13 + 17 + 30 + 20 + effects.length + 15)
   for (const { key, kind, scope } of fits) {
     const { project, docs } = desk(t)
     const n = project.addMidiTrack()
@@ -1207,6 +1208,11 @@ test('every device with numbers takes its factory programs and reads them back',
   for (const row of catalog()) {
     const uid = addDevice(project, n, row.key)
     const device = trackDevices(project, n).find(d => d.uid === uid)
+    if (row.key === 'roll') {
+      assert.equal(device.settings, undefined, 'Notes belong to the song')
+      device.remove()
+      continue
+    }
     check(device.entry, device.settings)
     programs += device.settings.factory.length
     device.remove()
@@ -1269,6 +1275,7 @@ function everything(project) {
       })
     project.routeAudio(n, mixerBuses[n % 5].id)
   }
+  addDevice(project, 1, 'roll')
   sequence.editChain(1, { bypass: 'pitch', off: true })
   sequence.setTrack(16, { channel: 9 })
   project.receive('Wf33', 2)
@@ -1780,4 +1787,53 @@ test('at 16 audio channels both direct edits and the picker prefer a free strip 
     assert.equal(p.audioTo(2), slots[0])
     assert.equal(p.tracks.audio.length, 16, 'Undo leaves the shared audio channel')
   }
+})
+
+test('the Piano Roll follows a playing lane until edited, and removing it restores the source', t => {
+  const { project, docs } = desk(t)
+  const { sequence } = project
+  const n = project.addMidiTrack()
+  notes(sequence, n)
+  const original = sequence.written(n)
+  const before = docs.save()
+  assert.equal(addDevice(project, n, 'roll'), '1:roll')
+  assert.deepEqual(keys(project, n), ['px', 'roll'])
+  assert.deepEqual(sequence.written(n), original)
+  docs.load(docs.save())
+  assert.deepEqual(keys(project, n), ['px', 'roll'])
+  assert.deepEqual(sequence.written(n), original)
+  sequence.setNotes(n, { length: 16, notes: [{ note: 30, at: 1, length: 2, velocity: 127 }] })
+  assert.equal(sequence.written(n).notes[0].note, 30)
+  const edited = docs.save()
+  const restore = undoOf(t, docs, () => on(project, n, 'roll').remove())
+  assert.deepEqual(sequence.written(n), original)
+  assert.equal(docs.save(), before)
+  restore()
+  assert.equal(docs.save(), edited)
+})
+
+test('installing a roll preserves every source and its position in an ordered chain', t => {
+  const { project: p, docs } = desk(t)
+  const { sequence: s } = p
+  const n = p.addMidiTrack()
+  notes(s, n)
+  addDevice(p, n, 'chain:pitch')
+  on(p, n, 'chain:pitch').settings.write({ semitones: 7 })
+  addDevice(p, n, 'generator:millrace')
+  const before = docs.save()
+  const score = s.score(n).notes
+  const uid = addDevice(p, n, 'roll')
+  assert.equal(uid, '1:roll')
+  assert.ok(!addable(n, p).some(d => d.key === 'roll'))
+  assert.ok(keys(p, n).includes('generator:millrace'))
+  assert.deepEqual(s.score(n).notes, score)
+  docs.load(docs.save())
+  assert.deepEqual(s.score(n).notes, score)
+  s.setNotes(n, s.written(n))
+  // Capturing a generated part rounds fractional step times.
+  const heard = events => events.map(h => [h.at.toFixed(9), h.length.toFixed(9), h.note, h.velocity])
+  assert.deepEqual(heard(s.score(n).notes), heard(score))
+  on(p, n, 'roll').remove()
+  assert.deepEqual(s.score(n).notes, score)
+  assert.equal(docs.save(), before)
 })

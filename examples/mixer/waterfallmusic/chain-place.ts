@@ -129,10 +129,10 @@ export function parseKey(key: string) {
   const cut = key.indexOf(':')
   return cut < 0 ? { bank: key, id: '' } : { bank: key.slice(0, cut), id: key.slice(cut + 1) }
 }
-/** Steps or a generator: what writes the notes of a PX track. */
+/** Steps, a generator or the Piano Roll can supply the notes on a track. */
 export function isSource({ entry }: TrackDevice) {
   const { bank } = parseKey(entry.key)
-  return bank === 'px' || bank === 'generator'
+  return bank === 'px' || bank === 'roll' || bank === 'generator'
 }
 /** The PX track behind a source. A script can make it play on another channel. */
 export function laneOf({ uid, channel }: TrackDevice) {

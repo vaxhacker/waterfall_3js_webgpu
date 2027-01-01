@@ -467,6 +467,7 @@ function inventory(p, rows, song) {
     const used = pattern.on || written(steps) || bank?.other.some(slot => written(slot.steps))
     const active = generator?.active
     if (used || added) need(channel, 'px', n)
+    if (song.routing[i].take) need(p.sequence.primary(n), 'roll', n)
     if (active) need(channel, 'generator:' + active, n)
     for (const id of song.chains[n - 1].order) need(n, 'chain:' + id)
   }

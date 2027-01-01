@@ -51,13 +51,6 @@ h2 {
   box-shadow: inset 0 1px 3px #0007;
   border-radius: 3px;
 }
-/* Takes the notes named before it off the track. */
-.from .off {
-  display: grid;
-  place-items: center;
-  margin-inline-start: -4px;
-  padding: 3px;
-}
 .from small {
   font: inherit;
   font-weight: 400;

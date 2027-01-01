@@ -279,6 +279,15 @@ const px = tagged<CatalogEntry>({
   words: ['sequencer', 'automation'],
   scope: 'track',
 })
+const roll = tagged<CatalogEntry>({
+  key: 'roll',
+  title: 'Piano Roll',
+  help: '',
+  kind: 'midi',
+  ...unsorted,
+  words: ['draw', 'editor', 'notes', 'pianoroll'],
+  scope: 'track',
+})
 const wf33 = tagged<CatalogEntry>({ ...studioEntry('wf33'), key: 'wf33', words: ['vector'] })
 const sampler = tagged<CatalogEntry>({
   key: 'sampler',
@@ -306,6 +315,7 @@ function everyEntry() {
   const each = (list: readonly CatalogEntry[]) => list.map(tagged)
   const all = inOrder([
     px,
+    roll,
     ...each(
       Object.values(generators).map(g => ({
         key: generatorKey(g.id),
@@ -324,7 +334,7 @@ function everyEntry() {
     ...each(rackEntries()),
     ...each(studioIds.map(studioEntry)),
   ])
-  // In place, never on a copy: addDevice() knows PX, WF-33 and the Sampler by
+  // In place, never on a copy: addDevice() knows its built-in devices by
   // the very objects above.
   for (const entry of all) {
     const story = deviceStories[entry.key]
@@ -689,6 +699,18 @@ function sourceRow(project: MusicProject, channel: number, lane: number, stage: 
   )
 }
 
+function rollRow(project: MusicProject, channel: number, lane: number): TrackDevice {
+  return row(
+    channel,
+    roll,
+    {
+      ...alwaysOn(roll),
+      remove: () => project.sequence.setNotes(lane, undefined),
+    },
+    lane,
+  )
+}
+
 const rackFields = Object.keys(midiEffectFields)
 const rackDefaults = own({ ...defaultMidiEffects() }, rackFields)
 /** The racks that were in use since the tracks last changed. One that comes back
@@ -1044,14 +1066,20 @@ export function trackDevices(project: MusicProject, channel: number): readonly T
   if (!project.tracks.midi.includes(channel)) return []
   const strip = project.destination(channel)
   const chain = chainRows(project, channel)
+  const inputs: TrackDevice[] = []
   for (const lane of lanes(project, channel)) {
     const rack = noteRackRows(project, channel, lane)
-    if (!rack.length) continue
+    const editor = project.sequence.hasRoll(lane)
+    if (!editor && !rack.length) continue
     const state = project.sequence.generator(lane)
     const owner = state.active ? entries.get(generatorKey(state.active))! : px
     const at = chain.findIndex(d => d.uid === uidOf(channel, owner, lane))
-    chain.splice(at + 1, 0, ...rack)
+    // The editor follows its source. It is not a second movable MIDI processor.
+    if (editor) rack.unshift(rollRow(project, channel, lane))
+    if (at < 0) inputs.push(...rack)
+    else chain.splice(at + 1, 0, ...rack)
   }
+  chain.unshift(...inputs)
   const effect = chain.findIndex(({ entry }) => entry.kind === 'effect')
   const joined = [
     ...(project.receiver.channel === channel ? [wf33Row(project, channel)] : []),
@@ -1153,6 +1181,14 @@ function install(project: MusicProject, channel: number, entry: CatalogEntry) {
     if (present) present.bypass = false
     else stages.push({ id: 'px', after })
     sequence.setGenerator(lane, { active: null, patches: state.patches, stages })
+  } else if (entry === roll) {
+    // Inactive means follow the source until the first edit. Inserting a
+    // blank device must never silence, copy or double an existing part.
+    const lane = writer(project, channel)
+    sequence.setRouting(lane, {
+      ...sequence.routing(lane),
+      take: { length: sequence.length, notes: [], active: false },
+    })
   } else if (entry === wf33) placeWf33(project, channel)
   else if (entry === sampler) project.sampler.place(channel)
   else if (entry.key === chainKey(id)) addToChain(project, channel, id)
@@ -1243,7 +1279,7 @@ export function presentOnTrack(project: MusicProject, channel: number) {
   const present = new Set<string>()
   for (const { entry, bypassed, uid } of trackDevices(project, channel)) {
     if (entry === px && bypassed) continue
-    if (entry === px || entry.key.startsWith('generator:')) {
+    if (entry === px || entry === roll || entry.key.startsWith('generator:')) {
       if (!writer || uid !== uidOf(channel, entry, writer)) continue
     }
     present.add(entry.key)
@@ -1263,7 +1299,7 @@ export function trackChoices(project: MusicProject, channel: number) {
       : undefined
   return (entry: CatalogEntry) => {
     if (entry === px) return !!lane && project.sequence.canEnablePx(lane)
-    if (entry.key === generatorKey(idOf(entry))) return !!lane
+    if (entry === roll || entry.key === generatorKey(idOf(entry))) return !!lane
     if (!output || !stripEntry(entry)) return true
     return (
       !output.shared && (output.to === 'new' || !otherCircuit(project, output.to, idOf(entry).split(':')[1]))
@@ -1308,7 +1344,7 @@ export function addDevice(project: MusicProject, channel: number, key: string): 
     })
     return uid
   }
-  const makesNotes = entry === px || entry.key === generatorKey(idOf(entry))
+  const makesNotes = entry === px || entry === roll || entry.key === generatorKey(idOf(entry))
   const uid = uidOf(channel, entry, makesNotes ? writer(project, channel) : channel)
   const present = trackDevices(project, channel).find(device => device.uid === uid)
   // Adding steps that a generator had replaced brings them back.

@@ -52,7 +52,8 @@ test('a device has the same presets before and after it is added', t => {
   let presets = 0
   for (const { key } of api.catalog()) {
     const shown = brief(api.programsFor(1, key))
-    assert.ok(shown.length, key)
+    if (key === 'roll') assert.equal(shown.length, 0, 'Piano Roll edits song notes directly')
+    else assert.ok(shown.length, key)
     assert.equal(new Set(shown.map(([id]) => id)).size, shown.length, key)
     // The search of the picker reads this list for every device at once.
     assert.deepEqual(brief(api.programNames(1, key)).sort(), shown.sort(), key + ' in the search')

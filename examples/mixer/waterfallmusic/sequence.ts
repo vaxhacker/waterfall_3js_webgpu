@@ -1050,6 +1050,10 @@ export class StepSequence extends EventTarget {
   routing(track: number): TrackRouting {
     return structuredClone(this.routes[address(track)]!)
   }
+  /** An unedited Piano Roll follows the input. Avoid copying notes to list the chain. */
+  hasRoll(track: number) {
+    return !!this.routes[address(track)]!.take
+  }
   /** A mixer needs the connections and source, without copying a piano roll. */
   routeSummary(track: number) {
     const { feed, to, take } = this.routes[address(track)]!
