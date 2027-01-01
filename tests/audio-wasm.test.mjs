@@ -735,11 +735,146 @@ test('Opal cannot replay a distant echo after Panic or removing and restoring ta
   }
 })
 
+// Isolate compiler counters from any unrelated module requested while
+// evaluating the full set of instrument and worklet imports above.
+const kernelTest = await build({
+  entryPoints: ['src/audio/kernel.ts'], bundle: true, write: false,
+  target: 'es2022', format: 'iife', globalName: 'kernel',
+})
+const loadKernel = globals => runInNewContext(kernelTest.outputFiles[0].text + '\nkernel', { atob, WebAssembly, ...globals })
+
+test('a throwing diagnostic cannot replace a compiler error or strand the next observer', async () => {
+  const fault = new WebAssembly.CompileError('denied'), seen = []
+  const backend = Object.create(WebAssembly)
+  backend.compile = async () => { throw fault }
+  const host = load({ WebAssembly: backend })
+  let reports = 0
+  host.onAudioKernelFailure(() => { reports++; throw Error('broken error display') })
+  host.onAudioKernelFailure(error => seen.push(error))
+  const first = host.prepareFourier()
+  assert.equal(host.prepareFourier(), first)
+  await assert.rejects(first, error => error.cause === fault && error === seen[0])
+  assert.throws(() => host.hostFourier(256), error => error === seen[0])
+  assert.equal(reports, 1)
+  assert.equal(seen.length, 1)
+})
+
+test('a synchronous compiler failure is cached before diagnostics can request the same code', async () => {
+  const key = 'AGFzbQEAAAA='
+  for (const warming of [false, true]) {
+    const fault = new WebAssembly.CompileError('blocked sync compile'), seen = []
+    let attempts = 0, nested, finish
+    const backend = Object.create(WebAssembly)
+    backend.compile = () => new Promise(resolve => { finish = resolve })
+    backend.Module = class { constructor() { attempts++; throw fault } }
+    const host = loadKernel({ WebAssembly: backend })
+    host.onAudioKernelFailure(error => {
+      seen.push(error)
+      // Bound the recursion even if the failure cache regresses.
+      if (seen.length !== 1) return
+      try { host.requiredAudioKernel(key) } catch (cause) { nested = cause }
+    })
+    const pending = warming ? host.prepareAudioKernel(key) : undefined
+    assert.throws(() => host.requiredAudioKernel(key), error => error.cause === fault && error === seen[0])
+    assert.equal(attempts, 1)
+    assert.equal(seen.length, 1)
+    assert.equal(nested, seen[0])
+    const ready = host.prepareAudioKernel(key)
+    if (pending) assert.equal(ready, pending)
+    await assert.rejects(ready, error => error === nested)
+    if (pending) {
+      finish(compiled)
+      await new Promise(setImmediate)
+    }
+    assert.equal(host.compiledAudioKernel(key), undefined)
+    assert.throws(() => host.requiredAudioKernel(key), error => error === nested)
+    assert.equal(attempts, 1)
+    assert.equal(seen.length, 1)
+  }
+})
+
+test('a synchronous first frame settles every waiter and ignores a late compile or rejection', async () => {
+  const key = 'AGFzbQEAAAA='
+  for (const lateFailure of [false, true]) {
+    const backend = Object.create(WebAssembly), seen = []
+    let finish, starts = 0, sync = 0
+    backend.compile = () => new Promise((resolve, reject) => {
+      starts++
+      finish = () => lateFailure ? reject(Error('too late')) : resolve(compiled)
+    })
+    backend.Module = class extends WebAssembly.Module {
+      constructor(bytes) { super(bytes); sync++ }
+    }
+    const host = loadKernel({ WebAssembly: backend })
+    host.onAudioKernelFailure(error => seen.push(error))
+    const first = host.prepareAudioKernel(key)
+    assert.equal(host.prepareAudioKernel(key), first)
+    const selected = host.requiredAudioKernel(key)
+    assert.equal(host.compiledAudioKernel(key), selected)
+    assert.equal(host.requiredAudioKernel(key), selected)
+    assert.notEqual(selected, compiled)
+    // The async compiler has not answered. No client should still be waiting for it.
+    assert.equal(await Promise.race([first, new Promise(resolve => setImmediate(resolve))]), selected)
+    finish()
+    await new Promise(setImmediate)
+    assert.equal(await first, selected)
+    assert.equal(await host.prepareAudioKernel(key), selected)
+    assert.equal(host.requiredAudioKernel(key), selected)
+    assert.equal(starts, 1)
+    assert.equal(sync, 1)
+    assert.deepEqual(seen, [])
+  }
+})
+
+test('only enforced Wasm policy events show a block and later device failures keep their own cause', () => {
+  const host = loadKernel(), page = new EventTarget(), notices = new Set()
+  page.body = { append(node) { notices.add(node) } }
+  page.createElement = () => ({
+    style: {}, setAttribute(name, value) { this[name] = value },
+    append(text, button) { this.firstElementChild = text; this.button = button },
+    remove() { notices.delete(this) },
+  })
+  const remove = host.showAudioKernelFailures(page)
+  const violation = (disposition, blockedURI = 'wasm-eval') =>
+    page.dispatchEvent(Object.assign(new Event('securitypolicyviolation'), { disposition, blockedURI }))
+  const message = () => {
+    assert.equal(notices.size, 1)
+    const [notice] = notices
+    assert.equal(notice.role, 'alert')
+    return notice.firstElementChild.textContent
+  }
+  violation('report')
+  violation('enforce', 'eval')
+  assert.equal(notices.size, 0)
+  violation('enforce')
+  const blocked = message()
+  assert.match(blocked, /Site policy blocked WebAssembly\./)
+  assert.match(blocked, /Save your work before reloading/)
+  violation('enforce')
+  assert.equal(message(), blocked, 'duplicate policy events do not grow the notice')
+  host.audioProcessorFailure('Opal', 'processor stopped')
+  const stopped = message()
+  assert.match(stopped, /Opal.*processor stopped/)
+  assert.doesNotMatch(stopped, /Site policy|WebAssembly/)
+  violation('report')
+  assert.equal(message(), stopped)
+  const [notice] = notices
+  notice.button.onclick()
+  assert.equal(notices.size, 0)
+  host.audioKernelFailure('Fourier', 'compilation failed')
+  assert.match(message(), /Fourier.*compilation failed/)
+  assert.doesNotMatch(message(), /Site policy/)
+  remove()
+  violation('enforce')
+  host.audioProcessorFailure('Opal', 'processor stopped')
+  assert.equal(notices.size, 0, 'teardown unsubscribes from both event sources')
+})
+
 test('a timeout stays failed until explicit retry, even if the old compile finishes', async () => {
   const key = 'AGFzbQEAAAA='
   const callbacks = [], pending = []
   const backend = Object.create(WebAssembly)
-  const host = load({ WebAssembly: backend, setTimeout(callback, delay) {
+  const host = loadKernel({ WebAssembly: backend, setTimeout(callback, delay) {
     callbacks.push([callback, delay])
     return callbacks.length
   }, clearTimeout() {} })

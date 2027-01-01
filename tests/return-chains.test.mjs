@@ -465,7 +465,10 @@ function limiterFixture(t, addModule = async () => {}) {
     else globalThis.AudioWorkletNode = original
   })
   globalThis.AudioWorkletNode = class {
-    constructor() { units.push(this) }
+    constructor(_, name, { processorOptions }) {
+      assert.equal(processorOptions.immediate, true, name + ' starts limited on a running clock')
+      units.push(this)
+    }
     closed = 0
     parameters = { get: () => ({ setValueAtTime() {} }) }
     port = {

@@ -99,9 +99,10 @@ export function masterLimiter(source: AudioNode, destination: AudioNode) {
       const unit = new AudioWorkletNode(ctx, limiterName, {
         numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
         channelCountMode: 'explicit', channelCount: 2,
-        // A host makes this choice once, before the limiter is first switched on.
+        // The direct wire is already closed. Even when switching on mid-song,
+        // the first block must start at the selected ceiling, never at dry unity.
         processorOptions: {
-          immediate: ctx.currentTime === 0, limiterCountsMainCut: !!frame?.limiterCountsMainCut,
+          immediate: true, limiterCountsMainCut: !!frame?.limiterCountsMainCut,
           limiterRecoversInGaps: !!frame?.limiterRecoversInGaps,
         },
       })

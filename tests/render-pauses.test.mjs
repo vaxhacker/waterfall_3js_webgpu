@@ -240,7 +240,7 @@ for (const native of [true, false]) {
         if (this === renders[0] && this.scenes === 2) ctrl.abort()
       }
       async startRendering() {
-        const sound = native ? new Sound({ length }) : await super.startRendering()
+        const sound = native ? new Sound({ length: this.length }) : await super.startRendering()
         if (this === renders[0]) await finish.promise
         return sound
       }

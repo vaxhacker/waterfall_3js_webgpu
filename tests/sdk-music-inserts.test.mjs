@@ -54,6 +54,36 @@ test('a hosted processor is in series and its bypass nulls against a compensated
   assert.equal(sum(), 1)
 })
 
+test('a loading or failed live insert never raises the dry level', async t => {
+  const { project } = desk(t)
+  const bus = project.addAudioTrack()
+  const { ctx, mixer, main } = mixerGraph()
+  t.after(() => mixer.close())
+  let reject
+  const ready = new Promise((_, fail) => { reject = fail })
+  t.mock.method(constellation.chophouse, 'create', (_, out) => {
+    const input = ctx.createGain()
+    input.connect(out)
+    return { input, ready, update() {}, pulse() {}, close() { input.disconnect() } }
+  })
+  const key = 'constellation:chophouse'
+  addStripDevice(project, bus, key)
+  const update = () => mixer.update({ ...project.frame(0), ['audioMix' + bus + 'Dry']: 0 })
+  const sum = () => signalPaths(mixer.inputs[bus], main).reduce((s, [, value]) => s + value, 0)
+  update()
+  const dry = 1 - project.constellation.chophouse.level / 100
+  assert.ok(dry < 1)
+  assert.ok(Math.abs(sum() - dry) < 1e-6)
+  reject(Error('module refused'))
+  await ready.catch(() => {})
+  assert.ok(Math.abs(sum() - dry) < 1e-6)
+  assert.throws(() => project.inserts.clock(ctx).check(), /processor setup failed/)
+  stripDevices(project, bus).find(d => d.entry.key === key).setBypassed(true)
+  update()
+  assert.equal(sum(), 1)
+  project.inserts.clock(ctx).check()
+})
+
 test('the strip and return banks wait for spectral processing, including on bypass', t => {
   const { project } = desk(t)
   const bus = project.addAudioTrack()
@@ -223,6 +253,7 @@ test('a hosted wet return waits for readiness and never contributes a bypassed c
   const bus = 'TapeB'
   addStripDevice(project, bus, 'constellation:highmist')
   assert.equal(project.constellation.highmist.level, 100)
+  project.setConstellation({ highmist: { ...project.constellation.highmist, level: 37 } })
   let resolve
   t.mock.method(constellation.highmist, 'create', (_, out) => {
     const input = ctx.createGain()
@@ -239,10 +270,13 @@ test('a hosted wet return waits for readiness and never contributes a bypassed c
   assert.deepEqual(signalPaths(send, post), [])
   resolve()
   await insert.ready
-  assert.deepEqual(signalPaths(send, post), [[0, 1]])
+  const paths = signalPaths(send, post)
+  assert.equal(paths.length, 2)
+  const levels = paths.map(([, level]) => level).sort()
+  assert.ok(Math.abs(levels[0] - .37) < 1e-6 && Math.abs(levels[1] - .63) < 1e-6)
   update(false)
   assert.deepEqual(signalPaths(send, post), [])
-  assert.deepEqual(signalPaths(room, post), [[0, 1]])
+  assert.deepEqual(signalPaths(room, post), paths)
   stripDevices(project, bus).find(d => d.entry.key === 'constellation:highmist').setBypassed(true)
   update()
   assert.deepEqual(signalPaths(send, post), [])
