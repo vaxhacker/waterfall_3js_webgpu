@@ -67,6 +67,7 @@ export class PianoRoll extends SequencePanel {
     this.sequence.selectChannel(channel)
     this.requestUpdate()
   }
+  private readonly clock = (at: number) => this.sequence.stepTime(at)
   private get shownChannel() {
     return this.channel ?? this.sequence.selectedChannel
   }
@@ -115,7 +116,7 @@ export class PianoRoll extends SequencePanel {
     const source = owner + (s.routing(track).take?.active ? ' own' : '')
     return html`<roll-grid .label=${`Piano roll ${track}, ${title}`} .track=${track} .source=${source}
       .notes=${notes} .length=${length} .bar=${s.length} .beat=${beatSteps(s.signature.unit)}
-      .most=${Math.min(mostSteps, mostBars * s.length)} .songKey=${s.key} .chord=${chord}
+      .most=${Math.min(mostSteps, mostBars * s.length)} .songKey=${s.key} .chord=${chord} .clock=${this.clock}
       @roll-change=${({ detail }: CustomEvent<RollEdit>) => {
         // A release can arrive after a device was removed or its track replaced.
         if (!this.isConnected || this.shownTrack !== track || project.trackId(track) !== owner) return

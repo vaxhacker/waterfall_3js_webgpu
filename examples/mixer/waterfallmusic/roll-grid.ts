@@ -2,7 +2,9 @@ import { clamp } from '@waterfallmusic/sdk/fast-draw'
 import {
   add,
   alike,
+  type Clock,
   climbTo,
+  cutShort,
   type Edit,
   gridFor,
   louder,
@@ -95,6 +97,8 @@ export class RollGrid extends LitElement {
   declare most: number
   declare songKey: SongKey | undefined
   declare chord: ChordName | undefined
+  /** When each sixteenth sounds, for bends that are cut short. Without one there is no swing. */
+  clock: Clock | undefined
   constructor() {
     super()
     this.label = 'Piano roll'
@@ -291,7 +295,7 @@ export class RollGrid extends LitElement {
       note: pitch,
       velocity: this.last.velocity,
     }))
-    const edit = add(this.notes, hits)
+    const edit = add(this.notes, hits, this.clock)
     // A full track takes no more, and never half a chord.
     return edit.notes.length > mostNotes ? { notes: this.notes, chosen: none } : edit
   }
@@ -405,14 +409,15 @@ export class RollGrid extends LitElement {
     } else if (d.hold === 'move' && note) {
       const by = Math.abs(p.x - d.from.x) > 5 ? pull(note.at) - note.at : 0
       const row = clamp(note.note - Math.round((p.y - d.from.y) / this.row), 0, 127)
-      show(move(this.held, by, climbTo(note.note, row, this.songKey), this.most, this.songKey))
+      const climb = climbTo(note.note, row, this.songKey)
+      show(move(this.held, by, climb, this.most, this.songKey, this.clock))
     } else if ((d.hold === 'end' || d.hold === 'start') && note) {
       const edge = d.hold === 'end' ? note.at + note.length : note.at
       let to = pull(edge)
       // The held end never meets the other one. It stops one cell away from it.
       if (grid && d.hold === 'end') to = Math.max(to, note.at + Math.min(grid, note.length))
       if (grid && d.hold === 'start') to = Math.min(to, note.at + note.length - Math.min(grid, note.length))
-      show(stretch(this.held, to - edge, this.most, d.hold === 'start'))
+      show(stretch(this.held, to - edge, this.most, d.hold === 'start', this.clock))
     } else if (d.hold === 'velocity' && note) {
       show(louder(this.held, ((d.from.y - p.y) * 127) / (this.lane - 16)))
     } else if (d.hold === 'finish') {
@@ -429,7 +434,7 @@ export class RollGrid extends LitElement {
       const length = !bars ? this.length : bars > 0 ? Math.max(this.length, next) : next
       const inside = this.notes.flatMap((n, i) => {
         if (n.at >= length) return []
-        return { i, note: n.at + n.length > length ? { ...n, length: length - n.at } : n }
+        return { i, note: n.at + n.length > length ? cutShort(n, length - n.at, this.clock) : n }
       })
       const chosen = new Set(inside.flatMap(({ i }, place) => (this.chosen.has(i) ? [place] : [])))
       show({ notes: inside.map(n => n.note), chosen }, length)
@@ -605,10 +610,10 @@ export class RollGrid extends LitElement {
       return to >= 0 && to <= 127
     })
     const edit = !shift
-      ? move(this.held, by, up, this.most, this.songKey)
+      ? move(this.held, by, up, this.most, this.songKey, this.clock)
       : across
-        ? stretch(this.held, by, this.most)
-        : move(this.held, 0, room ? up * 12 : 0, this.most)
+        ? stretch(this.held, by, this.most, false, this.clock)
+        : move(this.held, 0, room ? up * 12 : 0, this.most, undefined, this.clock)
     this.commit(edit)
     const first = edit.notes[[...edit.chosen][0]!]!
     this.reveal(first.at, first.note)
