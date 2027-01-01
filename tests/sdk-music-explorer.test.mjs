@@ -936,7 +936,7 @@ test('internal prints and Clear travel without putting audio in the song', async
   assert.ok(file === desk.documents.save())
 })
 
-test('Explorer and History follow a Constellation effect from the instrument to Return A and Main', async t => {
+test('Explorer and History tell a Constellation effect on an instrument from those on Return A and Main', async t => {
   const { api, desk, p, h, app, search, settle, event } = mounted(t)
   const view = await app('explorer')
   const key = 'constellation:bentreed'
@@ -949,36 +949,42 @@ test('Explorer and History follow a Constellation effect from the instrument to 
   assert.match(row().name, /Add Bent Reed Saloon/)
   const bus = p.audioTo(1)
   const tree = view.querySelector('tree-view')
-  const places = () => [...tree.shadowRoot.querySelectorAll('[role=treeitem]')]
-    .map(r => r.dataset.id).filter(id => id.endsWith('/' + key))
+  const items = () => [...tree.shadowRoot.querySelectorAll('[role=treeitem]')]
+  // The first one has the address of its kind. Each further one has an address of its own.
+  const places = () => items().map(r => r.dataset.id).filter(id => /\/(constellation|copy):[^#]+$/.test(id))
   assert.deepEqual(places(), [bus + '/' + key])
-  api.addStripDevice(p, 'TapeA', key)
+  const { drive } = p.constellation.bentreed.patch
+  const second = api.addStripDevice(p, 'TapeA', key)
   await settle()
-  assert.match(row().name, /Move Bent Reed Saloon/)
+  assert.equal(row().name, 'Add Bent Reed Saloon')
   assert.equal(row().track, 'Return A')
+  assert.deepEqual(places(), [bus + '/' + key, 'TapeA/' + second])
   await search(view, 'Bent Reed Saloon Drive')
+  items().find(r => r.dataset.id.startsWith('TapeA/' + second + '#')).querySelector('.row').click()
+  await settle()
   const dial = view.querySelector('input[type=range]')
   dial.value = '13'
   event('input', dial)
   await settle()
-  assert.equal(p.constellation.bentreed.patch.drive, 13)
+  assert.equal(p.copies[second].patch.drive, 13)
+  assert.equal(p.constellation.bentreed.patch.drive, drive)
   assert.equal(row().track, 'Return A')
-  assert.match(row().name, /Drive/)
+  assert.equal(row().name, 'Bent Reed Saloon · Drive')
   api.addStripDevice(p, 'Master', key)
   await settle()
   assert.equal(row().track, 'Main')
-  assert.equal(p.constellation.bentreed.patch.drive, 13)
   assert.ok(h.undo())
   await settle()
-  assert.equal(p.constellation.bentreed.strip, 'TapeA')
+  assert.deepEqual(Object.keys(p.copies), [second])
+  assert.equal(p.constellation.bentreed.strip, bus)
   assert.ok(!desk.desktop.isOpen('midi'))
   await desk.launcher.open('constellation-bentreed')
   await settle()
-  assert.ok(desk.desktop.isOpen(desk.windows.idOf('TapeA', key)))
+  assert.ok(desk.desktop.isOpen(desk.windows.idOf(bus, key)))
   assert.ok(!desk.desktop.apps.some(a => a.id.startsWith('constellation-')))
 })
 
-test('Explorer lists an effect once, on the strip that holds it', async t => {
+test('Explorer lists each effect once, on the strip that holds it', async t => {
   const { api, desk, p, h, app, settle, search } = mounted(t)
   const view = await app('explorer')
   const uid = 'constellation:bentreed'
@@ -990,12 +996,12 @@ test('Explorer lists an effect once, on the strip that holds it', async t => {
   const strip = p.audioTo(1)
   await search(view, 'Bent Reed Saloon')
   const places = () => [...view.querySelector('tree-view').shadowRoot.querySelectorAll('[role=treeitem]')]
-    .map(row => row.dataset.id).filter(id => id.endsWith('/' + uid))
+    .map(row => row.dataset.id).filter(id => /\/(constellation|copy):[^#]+$/.test(id))
   assert.deepEqual(places(), [strip + '/' + uid])
   assert.equal(h.step(h.line.at).name, 'Add Bent Reed Saloon')
-  api.addStripDevice(p, 'Master', uid)
+  const second = api.addStripDevice(p, 'Master', uid)
   await settle()
-  assert.deepEqual(places(), ['Master/' + uid])
+  assert.deepEqual(places(), [strip + '/' + uid, 'Master/' + second])
   assert.ok(!desk.desktop.isOpen('midi'))
 })
 
