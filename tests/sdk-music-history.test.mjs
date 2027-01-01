@@ -1077,6 +1077,7 @@ const arrivals = {
     h.go(gone)
     stop()
   },
+  'after a jump to the addition and one Redo': ({ h, stop, remove, added }) => { remove(); h.go(added); h.redo(); stop() },
 }
 /** All ways back to the step before the removal and to the one that added the device. */
 const ways = {

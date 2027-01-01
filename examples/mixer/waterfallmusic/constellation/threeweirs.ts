@@ -566,8 +566,9 @@ export function tapePanel(patch: Patch): Panel | undefined {
 type Held = { take: Take; record: number; returned?: boolean }
 // Pause, Stop and power off close the processor, and an export has one of its own.
 // Keep what the reels of a device hold for the next one, with the tape set it was on.
-// `step` is what History remembered last of the whole song.
-type Shelf = { slot: number; reels: (Held | undefined)[]; step?: Map<string, Shelf> }
+// `step` is what History remembered last of the whole song. `left` is the shelf that a device
+// left at its step when it went. Its last takes can still be on their way there.
+type Shelf = { slot: number; reels: (Held | undefined)[]; step?: Map<string, Shelf>; left?: boolean }
 /** All of a song, by the name that each device has in it. */
 export type Reels = ReadonlyMap<string, Shelf>
 const shelves = new WeakMap<object, Map<string, Shelf>>()
@@ -600,7 +601,10 @@ export function releaseReels(song: object, names: readonly string[]) {
   const all = shelves.get(song)
   for (const name of names) {
     const shelf = all?.get(name)
-    shelf?.step?.set(name, shelf)
+    if (shelf) {
+      shelf.left = true
+      shelf.step?.set(name, shelf)
+    }
     all?.delete(name)
   }
 }
@@ -629,8 +633,9 @@ export function restoreReels(
     const before = then?.get(name)
     if (!before && !last.length) continue
     const slot = then ? (before?.slot ?? 0) : last[0]!.slot
-    // Its last takes can still be on their way to the shelf that it left at this step.
-    const shelf: Shelf = live ?? before ?? { slot, reels: [] }
+    // Back at the step where it went, it takes the shelf that its last takes are on their way to,
+    // also when History was at another step in between.
+    const shelf: Shelf = (before?.left ? before : live) ?? before ?? { slot, reels: [] }
     shelf.reels = reels.map((_, i) => {
       const held = before?.reels[i],
         from = last.find(shelf => shelf.reels[i]),
