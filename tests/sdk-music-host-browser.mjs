@@ -104,7 +104,8 @@ export async function hostChecks(page) {
   await activationChecks(page)
   const rig = await page.evaluateHandle(async () => {
     const original = window.waterfallMusic
-    original.project.addMidiTrack()
+    const n = original.project.addMidiTrack()
+    original.script.run('add_device({channel:' + n + ',key:"px"})')
     await original.launcher.open('steps')
     const tray = document.createElement('div')
     tray.style.cssText = 'position:fixed;inset:8px;display:flex;gap:16px;z-index:99;align-items:center'

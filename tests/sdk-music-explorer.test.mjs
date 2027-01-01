@@ -315,6 +315,7 @@ test('Explorer edits the playing track and its effect, searches dials, opens dev
   const { api, desk, p, s, h, app, search, settle, event, key, window } = mounted(t)
   p.addMidiTrack()
   p.addMidiTrack()
+  api.addDevice(p, 1, 'px')
   api.addDevice(p, 1, 'wf33')
   const pitch = api.addDevice(p, 1, 'chain:pitch')
   const bus = p.tracks.audio[0]
