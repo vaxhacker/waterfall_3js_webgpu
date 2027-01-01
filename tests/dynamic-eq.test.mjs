@@ -320,6 +320,11 @@ test('the worklet runs from its own source and reports only while watched', asyn
   assert.throws(missing, /Dynamic EQ WebAssembly module missing/)
   const node = new Processor({ processorOptions: { setup: setup(patch), eqModule } })
   assert.throws(missing, /Dynamic EQ WebAssembly module missing/, 'a warmed scope still requires the module')
+  // A valid Wasm header alone is not an EQ, even after a real one started.
+  const empty = await WebAssembly.compile(Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0))
+  const another = module => new Processor({ processorOptions: { setup: setup(patch), eqModule: module } })
+  assert.throws(() => another(empty), /Dynamic EQ WebAssembly module incompatible/)
+  assert.doesNotThrow(() => another(structuredClone(eqModule)))
   const kernel = dynamicKernel(rate, setup(patch)), x = sine(.1, 1000, () => .4)
   const [expected] = render(kernel, [x, x]), y = [new Float32Array(x.length), new Float32Array(x.length)]
   for (let i = 0; i < x.length; i += 128) {

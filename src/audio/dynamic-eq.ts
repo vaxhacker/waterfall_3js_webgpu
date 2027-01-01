@@ -751,7 +751,17 @@ export function dynamicSource() {
       // Every node must receive its module, even if another node has
       // already initialized the shared scratch in this worklet scope.
       if (!eqModule) throw new Error('Dynamic EQ WebAssembly module missing')
-      block ??= makeBlock(eqModule)
+      if (!block) block = makeBlock(eqModule)
+      else {
+        // A worker receives a clone of the module, so object identity cannot
+        // identify the program. Check its interface before borrowing the
+        // scope's scratch. This runs only at setup, never on a sample block.
+        const fields = WebAssembly.Module.exports(eqModule)
+        if (!fields.some(f => f.kind === 'memory' && f.name === 'memory') ||
+            !fields.some(f => f.kind === 'function' && f.name === 'run') ||
+            WebAssembly.Module.imports(eqModule).length)
+          throw new Error('Dynamic EQ WebAssembly module incompatible')
+      }
       this.midSide = setup.mode === 1
       this.failed = false
       this.renderEnd = processorOptions.renderEnd
