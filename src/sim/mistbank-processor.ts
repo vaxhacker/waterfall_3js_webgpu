@@ -20,7 +20,7 @@ function mistbankKernel(
   equalizer: typeof mistbankEQ, times: typeof mistbankTimes, protect: typeof softRail, readings: number,
 ) {
   const l = valve(rate, table, circuit), r = valve(rate, table, circuit)
-  const tank = room(rate, table.length / 3, line, !!first.cubicRoomModulation)
+  const tank = room(rate, table.length / 3, line, !!first.cubicRoomModulation, true)
   const near = equalizer(rate), far = equalizer(rate)
   const fade = Math.round(.018 * rate)
   // A dotted bar lasts six beats, or 12 seconds at Music's 30 BPM minimum.

@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { modules, rate, tone } from "./music-dsp.mjs";
 
-const { a, p, design } = await modules({
+const { a, p, design, kernel, session } = await modules({
 	a: "dsp-analysis",
 	p: "dsp-probes",
 	design: "@waterfallsim/studio/scene/limiter-design",
+	kernel: "@waterfallsim/studio/audio/meter-kernel",
+	session: "@waterfallsim/studio/audio/meter-session",
 });
 const stereo = (left, right = left) => ({ left, right, rate });
 const near = (actual, expected, tolerance = 0.001) =>
@@ -15,6 +17,63 @@ const near = (actual, expected, tolerance = 0.001) =>
 	);
 const transform = (map) => async (s) =>
 	stereo(s.left.map(map), s.right.map(map));
+
+test("DSP Lab matches live LUFS at gate boundaries and drains the final true peak", () => {
+	const config = { matrix: "L/R", weight: "Flat", integration: 300 };
+	const options = {
+		peak: "truePeak",
+		average: "rms",
+		aes17: false,
+		gate: 10,
+		psr: "TP 3s",
+		hold: 1.5,
+		fallout: 24,
+		latch: false,
+		dialogue: "Off",
+	};
+	for (const hz of [22050, 47999]) {
+		const first = Math.round(hz * 0.4);
+		const second = Math.round(hz * 0.5);
+		const plan = kernel.meterPlan(hz, config);
+		// Cross the absolute floor, then raise the relative gate with a loud section.
+		const signal = Float32Array.from({ length: 3 * hz + 1 }, (_, i) => {
+			const gain = i < first ? 0.00001 : i < hz ? 0.001 : i < 2 * hz ? 0.2 : 0.01;
+			return Math.sin(i * 0.35) * gain;
+		});
+		for (const frames of [first - 1, first, second - 1, second, signal.length]) {
+			const left = signal.subarray(0, frames);
+			const right = left.map((x) => -x * 0.7);
+			if (frames === signal.length) right.set([-1, 1, 1], frames - 3);
+			const live = new session.MeterSession("current");
+			const read = kernel.meterKernel(hz, plan, (block) => live.push(block, options));
+			for (let i = 0; i < frames; i += 127)
+				read(left.subarray(i, i + 127), right.subarray(i, i + 127));
+
+			const { stats } = a.analyzeSignal({ rate: hz, left, right });
+			const { integrated } = live.latest;
+			assert.equal(stats.lufs, Number.isFinite(integrated) ? integrated : null);
+			assert.equal(stats.lufs === null, frames < second);
+			const flush = new Float32Array(Math.ceil(hz / 20) + 32);
+			read(flush, flush);
+			assert.equal(stats.truePeakDb, live.latest.maxTP);
+		}
+	}
+});
+
+test("DSP Lab admits the quiet half just above the relative gate", () => {
+	// With two equal durations, quiet power at 1/19 of loud power is
+	// exactly 10 dB below their mean. Straddle that boundary by <0.01 LU.
+	const measured = (scale) => {
+		const samples = tone(1000, 2 * rate, 0.2);
+		for (let i = rate; i < samples.length; i++)
+			samples[i] *= scale / Math.sqrt(19);
+		return a.analyzeSignal(stereo(samples)).stats.lufs;
+	};
+	const below = measured(0.999);
+	const above = measured(1.001);
+	assert.ok(Number.isFinite(below) && Number.isFinite(above));
+	assert.ok(below - above > 1.5);
+});
 
 test("DSP Lab keeps opposite polarities, powers and coherent FFT amplitude", () => {
 	const samples = tone((180 * rate) / 8192, 16384, 0.5);

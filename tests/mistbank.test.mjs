@@ -4,7 +4,9 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export * from './src/audio/mistbank-eq'
+    contents: `export * from './src/audio/delay-line'
+      export * from './src/audio/mistbank-room'
+      export * from './src/audio/mistbank-eq'
       export * from './src/sim/mistbank-design'
       export * from './src/sim/mistbank-processor'`,
     resolveDir: process.cwd(),
@@ -289,7 +291,8 @@ test('minified worklet matches both oversampled triodes at irregular block sizes
   const seen = []
   for (const [model, music] of [[0, false], [1, false], [2, false], [0, true]]) {
     const frame = { ...wet, audioMistValve: model, audioMistGrid: 21, cubicRoomModulation: music }
-    const target = render(m.makeMistbank(rate, frame, music), x.length, x)
+    const kernel = m.makeMistbank(rate, frame, music)
+    const target = render(kernel, x.length, x)
     const worklet = new Processor({ processorOptions: frame })
     const idle = new Processor({ processorOptions: frame })
     const l = new Float32Array(x.length), r = l.slice()
@@ -303,8 +306,65 @@ test('minified worklet matches both oversampled triodes at irregular block sizes
     if (model) assert.equal(row.valves[0], model)
     for (const old of seen) assert.notDeepEqual(l, old)
     seen.push(l)
+    // Resize both banks while the stored tail plays past both ring wraps.
+    const edit = { ...frame, audioMistEarlySize: 100, audioMistLateSize: 0 }
+    kernel.update(edit)
+    worklet.port.onmessage({ data: edit })
+    const tail = { l: new Float32Array(x.length), r: new Float32Array(x.length) }
+    worklet.process([[]], [[tail.l, tail.r]])
+    assert.deepEqual(tail, render(kernel, x.length))
     const quiet = new Float32Array(2048)
     idle.process([[]], [[quiet, quiet.slice()]])
     assert.equal(energy(quiet), 0)
+  }
+})
+
+test('custom room delays still receive every wall and feedback tap', () => {
+  const rate = 44100, lines = []
+  function line(frames, fade) {
+    const ring = m.delayLine(frames, fade)
+    const counts = { frames, reads: 0, writes: 0 }
+    lines.push(counts)
+    return {
+      ...ring,
+      read(age) { counts.reads++; return ring.read(age) },
+      push(x) { counts.writes++; ring.push(x) },
+    }
+  }
+  const room = m.mistbankRoom(rate, 1.75, line, true)
+  for (const size of [1, 1.5]) {
+    room.tuneEarly(size, 12, .7, .4, .2, .75)
+    room.tuneLate(size, 25, .6, .7, .2, 3)
+    room.early(.5, -.1)
+    room.late(.2, .1)
+  }
+  // The second frame reads both sets of taps as the size change begins.
+  assert.deepEqual(lines.slice(8), [
+    ...Array.from({ length: 2 }, () => ({ frames: .086 * rate, reads: 24, writes: 2 })),
+    ...Array.from({ length: 8 }, () => ({ frames: .112 * rate, reads: 3, writes: 2 })),
+  ])
+})
+
+test('shared wall and feedback heads match independent delays across wraps and overlapping size edits', () => {
+  for (const [rate, latency] of [[8000, 1.75], [44100, 64]]) for (const music of [false, true]) {
+    const reference = m.mistbankRoom(rate, latency, m.delayLine, music)
+    const shared = m.mistbankRoom(rate, latency, m.delayLine, music, true)
+    const interval = Math.round(.013 * rate)
+    for (let i = 0; i < .27 * rate; i++) {
+      if (!(i % interval)) {
+        const large = (i / interval) % 2 === 0
+        for (const room of [reference, shared]) {
+          room.tuneEarly(large ? 1.94 : .34, 74, .78, .64, .22, .44)
+          room.tuneLate(large ? .26 : 2.06, 42, .68, .83, .38, 5)
+        }
+      }
+      const left = .25 * Math.cos(i * .17), right = .4 * Math.sin(i * .13)
+      const a = reference.early(left, right), b = shared.early(left, right)
+      assert.equal(a.l, b.l)
+      assert.equal(a.r, b.r)
+      const c = reference.late(a.l, a.r), d = shared.late(b.l, b.r)
+      assert.equal(c.l, d.l)
+      assert.equal(c.r, d.r)
+    }
   }
 })

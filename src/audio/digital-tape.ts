@@ -1,5 +1,5 @@
 /** Stereo DAT transfer, with independent sample memory per track. A deck
- * shares the FIR tables. A channel owns its word clock. Both advance on
+ * shares read-only FIR tables. Each channel owns its word clock. Both advance on
  * empty blocks too, so hard panning cannot move one track out of sync.
  *
  * The format choices follow the PCM-R500 operating instructions. Long
@@ -11,7 +11,9 @@ export function digitalTape(host: number) {
   // Evaluate a Blackman-windowed sinc at the *capture* instant. A sample
   // hold in front of the quantizer would fold whistles back into the bass.
   // Keep tables outside the sample loop and normalize every phase for DC.
-  const kernels = clocks.map(hz => {
+  const kernels: readonly (ArrayLike<number> | undefined)[] = clocks.map(hz => {
+    // Native-speed capture writes a delayed word directly. No filtering.
+    if (hz === host) return undefined
     const data = new Float64Array(phases * taps)
     const cutoff = Math.min(1, hz / host) * .93
     for (let p = 0; p < phases; p++) {

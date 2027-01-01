@@ -162,10 +162,17 @@ export function triode(rate: number) {
       }
       const ag = aa + gr, ap = bb + gm, d = dd + ga
       const det = ag * d - bb * ap
-      const du = (d * fg - bb * fp) / det, dv = (ag * fp - ap * fg) / det
-      const damp = Math.max(1, Math.abs(dv) / 100, a < 0 && du < a - .6 ? -du / (.6 - a) : 1)
-      a -= du / damp
-      b -= b > .1 ? Math.min(dv / damp, .85 * b) : dv / damp
+      let du = (d * fg - bb * fp) / det, dv = (ag * fp - ap * fg) / det
+      // Most steps fit both limits. Skip the two divisions by one, keeping
+      // the full damping rule for large steps and non-finite plate deltas.
+      const gridLimit = a < 0 && du < a - .6
+      if (!(Math.abs(dv) <= 100) || gridLimit) {
+        const damp = Math.max(1, Math.abs(dv) / 100, gridLimit ? -du / (.6 - a) : 1)
+        du /= damp
+        dv /= damp
+      }
+      a -= du
+      b -= b > .1 ? Math.min(dv, .85 * b) : dv
     }
     // Preserve the last converged state on a rejected sample. A malformed
     // frame must never poison the remaining audio graph.
