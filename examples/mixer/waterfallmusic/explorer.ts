@@ -198,6 +198,11 @@ export class MusicExplorer extends LitElement {
   private rows: SongNode[] = []
   private all: SongNode[] = []
   private dirty = true
+  /** The marks wait for the end of a drag. See willUpdate. */
+  private behind = false
+  private compared: object | undefined
+  private song: object | undefined
+  private detector = ''
   private readonly edits = new Map<string, () => void>()
   private readonly library = new ExplorerCollections()
   private filing = ''
@@ -310,7 +315,16 @@ export class MusicExplorer extends LitElement {
       this.rows = songNodes(this.project)
       if (known.size || !this.place)
         for (const row of this.rows) if (!known.has(row.id)) this.expanded.add(row.id)
-      this.comparison.compare(this.rows)
+      // Comparing reads every dial in the song, far too much for each step of
+      // a drag. The dials follow the hand, and the marks are right on release.
+      // The click that opens Explorer or a song is a press as well, so the
+      // first comparison of a song never waits.
+      const { scene } = this.project
+      this.behind = this.compared === scene && !!this.comparison.history?.holding
+      if (!this.behind) {
+        this.comparison.compare(this.rows)
+        this.compared = scene
+      }
       this.dirty = false
     }
     for (const record of this.edits.values()) record()
@@ -321,7 +335,16 @@ export class MusicExplorer extends LitElement {
     this.listening = new AbortController()
     const { signal } = this.listening
     let scene = this.project.scene
-    const refresh = () => {
+    const refresh = (event?: Event) => {
+      // A held pitch wheel or controller reports a change on every message and
+      // edits nothing. Live readings poll for themselves. The detector mode is
+      // not part of the song, but it names the sidechain lanes.
+      const { song } = this.comparison
+      const { mode } = this.project.chain
+      const same = song === this.song && mode === this.detector && scene === this.project.scene
+      this.song = song
+      this.detector = mode
+      if (same && event?.type === 'change') return
       if (scene !== this.project.scene) {
         scene = this.project.scene
         this.confirming = false
@@ -334,6 +357,15 @@ export class MusicExplorer extends LitElement {
       this.project.addEventListener(event, refresh, { signal })
     for (const event of ['channel-name', 'generator-patch', 'pattern-edit', 'pattern-select'])
       this.project.sequence.addEventListener(event, refresh, { signal })
+    this.comparison.history?.addEventListener(
+      'release',
+      () => {
+        if (!this.behind) return
+        this.dirty = true
+        this.requestUpdate()
+      },
+      { signal },
+    )
     refresh()
   }
 

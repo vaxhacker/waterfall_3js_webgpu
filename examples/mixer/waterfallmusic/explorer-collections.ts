@@ -252,6 +252,23 @@ export class ExplorerCollections {
       }
       return { id, label, folder: true, count: children.length, children, controls: [] }
     }
+    // Every address here comes from these rows, so the count needs no lookup.
+    // A finished song lists thousands. Build them only for an open list.
+    const overview = (id: string, label: string, keys: readonly string[]): SongNode => {
+      let children: readonly SongNode[] | undefined
+      return {
+        id,
+        label,
+        folder: true,
+        count: keys.length,
+        hasChildren: keys.length > 0,
+        get children(): readonly SongNode[] {
+          children ??= folder(id, label, [...keys]).children ?? []
+          return children
+        },
+        controls: [],
+      }
+    }
     const group = (id: string, label: string, kind: 'tag' | 'folder'): SongNode => {
       const children = this.names(kind)
         .map(name => folder(id + '/' + encodeURIComponent(name), name, this.lists.get(kind + '/' + name)))
@@ -280,8 +297,8 @@ export class ExplorerCollections {
       return branch('~' + scope)
     }
     return [
-      folder('~song', 'This song', comparison?.recipe ?? []),
-      folder(
+      overview('~song', 'This song', [...(comparison?.recipe ?? [])]),
+      overview(
         '~changed',
         'Changed',
         [...(comparison?.changed ?? [])].filter(id => !id.includes('/destinations#')),
