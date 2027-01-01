@@ -665,7 +665,8 @@ function renderChannel(
       : lap,
   )
   const frame = pressed.at(-1)!
-  const seamOf = (id: string) => (cyclic ? (deviceBank.get(id)!.carries?.(patchOf(chain, id)) ?? 0) : 0)
+  const seamOf = (id: string) =>
+    cyclic ? (deviceBank.get(id)!.carries?.(patchOf(chain, id), several ? undefined : frame) ?? 0) : 0
   // Only Synth has instruments that can carry tails into the next lap.
   // Other buses need a first pass of their own when an effect runs on.
   const flows = processors.some(id => deviceBank.get(id)!.kind === 'effect' && seamOf(id))

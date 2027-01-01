@@ -271,8 +271,9 @@ export interface Device {
   /** Seconds of crossfade at the loop point, for a device that runs on from one
    * pass into the next. The host renders two passes in one go, as a score twice
    * as long, so every voice, filter and echo carries over. Zero starts each
-   * pass from silence. */
-  carries?: (patch: Patch) => number
+   * pass from silence. For a single repeating score a device can skip this
+   * work when its last note finishes before the join. */
+  carries?: (patch: Patch, score?: Score) => number
   /** Read all bars of the song at once, however many it has, without asking for
    * more. For a process that carries a value from one bar into the next. */
   whole?: (patch: Patch) => boolean

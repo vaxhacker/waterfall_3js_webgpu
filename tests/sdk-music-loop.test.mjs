@@ -779,6 +779,43 @@ function offlineDesk(t, meter = () => 0, readMixer = false) {
 
 const peak = samples => samples.reduce((high, x) => Math.max(high, Math.abs(x)), 0)
 
+test('One Wave keeps the last release across the downbeat just as in a longer render', async t => {
+  const { s, song, ctx, transport } = desk(t)
+  const files = offlineDesk(t)
+  s.clock(120, 16)
+  s.editChain(2, { add: 'onewave' })
+  const bus = song.destination(2, 'Synth')
+  const note = { at: 30, length: 1, note: 48, velocity: 100 }
+  for (const [release, length] of [[200, 1], [8000, 2]]) {
+    s.setNotes(2, { length: 32, notes: [{ ...note, length }] })
+    s.editChain(2, { configure: 'onewave', patch: { release } })
+    await transport.play()
+    const live = ctx.listen(bus, transport.start, transport.start + 10)
+    transport.stop()
+    await api.renderSong(song, 10)
+    const file = files.at(-1).listen(bus, 0, 10)
+    // Also play five bars as a single, uninterrupted score. Playback and
+    // the ordinary file can share a renderer, so compare both to this.
+    const copy = new api.MusicProject()
+    copy.sequence.replaceFrom(s)
+    copy.sequence.loopBars(0, 10)
+    const straight = api.renderParts(copy, false).voices.find(v => v.channel === 2 && v.source === 'Synth')
+    for (const side of [0, 1]) {
+      const reference = straight.buffer.getChannelData(side)
+      assert.equal(peak(live[side].subarray(0, rate)), 0, 'no tail before the first note')
+      for (const at of [4, 8]) {
+        const from = at * rate - 480
+        const until = at * rate + rate / 4
+        assert.ok(peak(reference.subarray(at * rate, until)) > 0.01)
+        for (const sound of [live, file]) {
+          const error = peak(reference.slice(from, until).map((x, i) => x - sound[side][from + i]))
+          assert.ok(error < 1e-6, `${release} ms release at ${at} s differs by ${error}`)
+        }
+      }
+    }
+  }
+})
+
 // Stand in for a long release with its only hit in the very last sample.
 function lateRelease(t, song) {
   t.mock.method(Object.getPrototypeOf(song.receiver), 'render', () => {

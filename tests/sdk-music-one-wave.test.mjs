@@ -510,6 +510,41 @@ test('One Wave preserves a held note through the last frame of a print or a host
   }
 })
 
+test('a fresh strike can steal the ringing One Wave voice on the next lap without losing the cursor', () => {
+  const player = new EventTarget()
+  const sequence = new StepSequence()
+  sequence.clock(120, 4)
+  const notes = [{ ...hit, at: .5, length: .5 }, { ...hit, at: 3.5, length: .5, note: 55 }]
+  sequence.setNotes(1, { length: 4, notes })
+  sequence.editChain(1, { add: 'onewave' })
+  const song = { sequence, receiver: { tuning: 440 }, clips: { events: player } }
+  const lap = 24000
+  for (const mode of [0, 1, 2]) {
+    const patch = { ...initialWave, mode, voices: 1, release: 500 }
+    sequence.editChain(1, { configure: 'onewave', patch })
+    const live = renderDevices(song, song, [], true).find(p => p.source === 'Synth')
+    const score = sequence.score(1)
+    const head = oneWave.face({
+      ...score, patch, player, now: () => 3.6, audition: { events: player, root: 440 },
+      html: (strings, ...values) => values[strings.findIndex(s => s.endsWith('.playhead='))],
+    })
+    assert.equal(head?.index, 1, 'the panel follows the last strike of the first lap')
+    const longer = new StepSequence()
+    longer.replaceFrom(sequence)
+    // Write the next strike out explicitly so the reference never loops.
+    longer.setNotes(1, { length: 8, notes: [...notes, { ...notes[0], at: 4.5 }] })
+    const copy = { ...song, sequence: longer }
+    const next = renderDevices(copy, copy, [], false).find(p => p.source === 'Synth')
+    assert.equal(next.opening, undefined)
+    for (const side of [0, 1]) {
+      const data = live.buffer.getChannelData(side)
+      assert.ok(active(data.subarray(lap, lap + 480)))
+      const end = lap + 6000
+      assert.deepEqual(data.subarray(0, end), next.buffer.getChannelData(side).subarray(0, end))
+    }
+  }
+})
+
 test('Music loop and print use the same strip, patch, sound, mute and bypass', () => {
   const sequence = new StepSequence()
   sequence.clock(240, 2)
@@ -521,18 +556,13 @@ test('Music loop and print use the same strip, patch, sound, mute and bypass', (
   const saved = JSON.stringify(sequence.chain(1))
   const first = signal(false)
   assert.ok(first.every(active))
-  // The last 2 ms ease to silence only when the strip restarts.
+  // The first pass plays uncut. Its last note is still sounding as the
+  // transport starts the next pass, before the next strike.
   const repeating = signal(true)
-  const edge = Math.round(48000 * 0.002)
   for (const [ear, printed] of first.entries()) {
     const loop = repeating[ear]
-    assert.deepEqual(loop.subarray(0, -edge), printed.subarray(0, -edge))
-    assert.ok(active(printed.subarray(-edge)))
-    for (let i = 0; i < edge; i++) {
-      const u = i / edge
-      const expected = printed.at(-1 - i) * u * u * (3 - 2 * u)
-      assert.ok(Math.abs(loop.at(-1 - i) - expected) < 1e-7, 'loop fade at frame ' + i)
-    }
+    assert.deepEqual(loop.subarray(0, printed.length), printed)
+    assert.ok(active(loop.subarray(printed.length, printed.length + 480)))
   }
   sequence.editChain(1, { configure: 'onewave', patch: oneWave.presets[1].patch })
   assert.notDeepEqual(signal(false), first)
