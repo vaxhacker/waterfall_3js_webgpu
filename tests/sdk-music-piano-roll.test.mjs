@@ -633,3 +633,93 @@ test('a file keeps the pass in which a drawn note first plays, and refuses a wro
   for (const late of [0, -1, 1.5, 1e9, '1', null])
     assert.throws(() => plain.setNotes(1, { length: 16, notes: [{ ...n(0, 60), late }] }), RangeError, JSON.stringify(late))
 })
+
+test('a chain roll edits its own lane and ignores a release after its owner is replaced', async t => {
+  const { desk, window } = (await import('./midi/desk-page.mjs')).musicDesk(t)
+  const { project, sequence, transport } = desk
+  while (project.tracks.midi.length < 2) project.addMidiTrack()
+  sequence.renameChannel(1, 'Bass')
+  sequence.setTrack(2, { channel: 1 })
+  sequence.selectChannel(2)
+  const roll = Object.assign(window.document.createElement('piano-roll'), {
+    sequence, transport, channel: 1, track: 2,
+  })
+  window.document.body.append(roll)
+  await roll.updateComplete
+  const grid = roll.shadowRoot.querySelector('roll-grid')
+  assert.equal(grid.track, 2)
+  assert.match(grid.label, /Bass.*PX 02/)
+  roll.show(1, 1)
+  assert.equal(sequence.selectedChannel, 2)
+  const write = note => grid.dispatchEvent(new window.CustomEvent('roll-change', {
+    detail: { length: 16, notes: [n(0, note)] },
+  }))
+  sequence.selectChannel(1)
+  await roll.updateComplete
+  write(72)
+  assert.equal(sequence.routing(1).take, undefined)
+  assert.equal(sequence.written(2).notes[0].note, 72)
+  project.removeMidiTrack(2)
+  assert.equal(project.addMidiTrack(), 2)
+  write(67)
+  assert.equal(sequence.routing(2).take, undefined)
+  roll.remove()
+})
+
+test('Piano Roll moves from the chain to its own window and returns without changing the song', async t => {
+  const { desk, api, window, errors } = (await import('./midi/desk-page.mjs')).musicDesk(t)
+  const { project, sequence, desktop, shell, windows, documents, launcher } = desk
+  while (project.tracks.midi.length < 2) project.addMidiTrack()
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) await new Promise(done => setTimeout(done))
+    await shell.updateComplete
+  }
+  const deep = (selector, root = shell) => [
+    ...(root.shadowRoot ? deep(selector, root.shadowRoot) : []),
+    ...[...root.children].flatMap(el => [...(el.matches(selector) ? [el] : []), ...deep(selector, el)]),
+  ]
+  assert.equal(desktop.apps.some(app => app.id === 'roll'), false)
+  assert.equal(shell.shortcuts.includes('roll'), false)
+  assert.equal(launcher.apps.filter(app => app.id === 'roll').length, 1)
+  const uid = api.addDevice(project, 1, 'roll')
+  sequence.renameChannel(1, 'Bass')
+  sequence.selectChannel(1)
+  await desktop.open('midi')
+  await settle()
+  const row = () => deep('rack-device[data-device="roll"]').find(el => el.brokenOut !== undefined)
+  const grid = () => deep('roll-grid')[0]
+  assert.equal(deep('roll-grid').length, 1)
+  const before = documents.save()
+  deep('button[aria-label="Open Piano Roll in its own window"]', row())[0].click()
+  await settle()
+  const id = windows.idOf(1, uid)
+  assert.ok(id)
+  assert.ok(row().brokenOut)
+  await launcher.open('roll')
+  await settle()
+  assert.equal(desktop.active, id)
+  assert.equal(deep('roll-grid').length, 1)
+  assert.equal(documents.save(), before)
+  sequence.selectChannel(2)
+  desktop.close('midi')
+  await settle()
+  assert.equal(grid().track, 1)
+  assert.match(grid().label, /Bass/)
+  grid().dispatchEvent(new window.CustomEvent('roll-change', { detail: { length: 16, notes: [n(1, 55)] } }))
+  await settle()
+  assert.equal(sequence.written(1).notes[0].note, 55)
+  assert.equal(sequence.routing(2).take, undefined)
+  const edited = documents.save()
+  desktop.close(id)
+  sequence.selectChannel(1)
+  await desktop.open('midi')
+  await settle()
+  assert.equal(grid().notes[0].note, 55)
+  assert.equal(documents.save(), edited)
+  deep('button[aria-label="Remove Piano Roll"]', row())[0].click()
+  await settle()
+  assert.equal(deep('roll-grid').length, 0)
+  desktop.close('midi')
+  await settle()
+  assert.deepEqual(errors, [])
+})

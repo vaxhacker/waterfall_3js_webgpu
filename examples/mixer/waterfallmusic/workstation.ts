@@ -63,8 +63,6 @@ import { audioTrackLimit, type MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
 import { createMusicControllers, type MusicMixer, type DeskTransport } from '@waterfallmusic/sdk/controllers'
 import '@waterfallmusic/sdk/monitor'
-import type { PianoRoll } from '@waterfallmusic/sdk/piano-roll'
-import '@waterfallmusic/sdk/piano-roll'
 import type { MidiChannelMixer } from '@waterfallmusic/sdk/midi-mixer'
 import '@waterfallmusic/sdk/midi-mixer'
 import type { NoteSource } from '@waterfallmusic/sdk/chain-signal'
@@ -205,22 +203,11 @@ export function createWorkstation(
   const sensor = createRef<SensorStudio>()
   const sound = createRef<SoundMixer>()
   const midi = createRef<MidiChannelMixer>()
-  const roll = createRef<PianoRoll>()
   const stripChain = createRef<MusicTrackChain>()
   const editors = new Map(musicInstruments.map(id => [id, createRef<InstrumentView>()] as const))
   desktop.artwork = musicOrb
   shell.initialApp = 'midi'
-  shell.shortcuts = [
-    'history',
-    'interface',
-    'midi',
-    'roll',
-    'mixer',
-    'lfo',
-    'octopus',
-    'bindings',
-    'wallpaper',
-  ]
+  shell.shortcuts = ['history', 'interface', 'midi', 'mixer', 'lfo', 'octopus', 'bindings', 'wallpaper']
   // Use Studio's search terms (undo, branches, UX, themes) for both desk tools.
   const available = new Set<AppId>(['mixer', 'bindings', 'history', 'interface', ...ownWindow])
   const appTitles = { mixer: 'Audio Mixer' }
@@ -329,13 +316,6 @@ export function createWorkstation(
       width: 1530,
       view: () =>
         html`<midi-channel-mixer ${ref(midi)} .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .windows=${windows} .context=${context}></midi-channel-mixer>`,
-    },
-    {
-      id: 'roll',
-      title: 'Piano Roll',
-      icon: 'piano',
-      width: 1020,
-      view: () => html`<piano-roll ${ref(roll)} .sequence=${sequence} .transport=${transport}></piano-roll>`,
     },
     {
       ...mixerApp,
@@ -529,9 +509,9 @@ export function createWorkstation(
   listen<MappingEdit>('route-amount', change => project.route(change))
   // A chain in a window asks for what another track plays into it.
   listen<NoteSource>('open-note-source', source => {
-    const { channel, uid, kind, track } = source
-    if (kind === 'notes') void shell.launch('roll', () => roll.value?.show(channel!, track))
-    else if (channel && uid) void windows.open(channel, uid)
+    const { channel, uid, kind } = source
+    if (channel && uid) void windows.open(channel, uid)
+    else if (kind === 'notes') void launcher.open('roll')
     else void shell.launch('midi', () => midi.value?.showSource(source))
   })
   // Instrument triggers may retrigger a live voice, never start the song.

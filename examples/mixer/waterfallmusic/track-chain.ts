@@ -476,6 +476,9 @@ export class MusicTrackChain extends SequencePanel {
     const { bank, id } = parseKey(device.entry.key)
     if (isSource(device)) {
       const lane = laneOf(device)
+      const { pianoRoll, feed } = sequence.routeSummary(lane)
+      if (bank === 'roll') return pianoRoll ? { lane } : undefined
+      if (pianoRoll && (bank === 'px' || sequence.sourceSummary(lane).drawn.includes(id))) return
       if (sequence.generator(lane).stages) {
         const order = sequence.noteOrder(this.channel)
         return { before: order[order.indexOf(sourceKey(lane, id || 'px')) + 1] }
@@ -483,8 +486,7 @@ export class MusicTrackChain extends SequencePanel {
       const next = devices[index + 1]
       // Steps and a generator beside them play as one part. A take or a
       // monitored input speaks over both.
-      const mixed = next && isSource(next) && laneOf(next) === lane
-      const { pianoRoll, feed } = sequence.routeSummary(lane)
+      const mixed = next && isSource(next) && next.entry.key !== 'roll' && laneOf(next) === lane
       const covered = pianoRoll || feed
       return mixed || covered ? undefined : { lane }
     }
@@ -604,35 +606,21 @@ export class MusicTrackChain extends SequencePanel {
     const { audio } = this.project
     return this.transport.playing && audio.enabled ? audio.meterLevels : undefined
   }
-  /** Give the track back to its pattern, generator or input. */
-  private dropNotes(track: number, title: string) {
-    const label = `Remove the ${title} notes`
-    return html`<button type="button" class="off" aria-label=${label} title=${label}
-      @click=${() => this.project.sequence.setNotes(track, undefined)}>${icon('close', 12)}</button>`
-  }
-  private rollKey() {
-    const label = 'Piano Roll'
-    return html`<button type="button" class="square" aria-label=${label} title=${label}
-      @click=${() => emit<NoteSource>(this, 'open-note-source', { kind: 'notes', title: label, channel: this.channel })}>${icon('piano', 17)}</button>`
-  }
-  private header(devices: readonly TrackDevice[]) {
+  private header() {
     const { project, windows, bus } = this
     if (bus && this.app)
       return this.refusal ? html`<p class="reason" role="status">${this.refusal}</p>` : nothing
     const sources = bus ? [] : this.sources
-    // The source opens the Piano Roll already. A strip has no notes, and no channel.
-    const own = bus ? undefined : project.sequence.rollTrack(this.channel)
-    const rolls = own !== undefined && !sources.some(({ track }) => track === own)
     return html`<div class="rackbar">
       ${this.windowed ? nothing : html`<h2>${bus && !this.app ? placeLabel(project, bus) : 'Device chain'}</h2>`}
       <div class="from">${sources.length ? html`<span>Notes from</span>` : nothing}${sources.map(source =>
         source.channel === undefined
           ? html`<b>${source.title}</b>`
           : html`<button type="button" aria-label=${`Show ${source.title}, the note source`}
-              @click=${() => this.openSource(source)}>${source.title}${source.empty ? html` <small>empty</small>` : nothing}</button>${source.track ? this.dropNotes(source.track, source.title) : nothing}`,
+              @click=${() => this.openSource(source)}>${source.title}${source.empty ? html` <small>empty</small>` : nothing}</button>`,
       )}</div>
       <p class="reason" role="status">${this.refusal}</p>
-      <div class="keys">${rolls ? this.rollKey() : nothing}${adder(this.transport, this.place, this.context, choice => void this.add(choice), bus ? undefined : this.away)}${windows && !this.windowed ? windowKey(() => this.breakOut()) : nothing}</div>
+      <div class="keys">${adder(this.transport, this.place, this.context, choice => void this.add(choice), bus ? undefined : this.away)}${windows && !this.windowed ? windowKey(() => this.breakOut()) : nothing}</div>
     </div>`
   }
   /** Where the notes end and the audio begins, with the level that arrives there. */
@@ -691,7 +679,7 @@ export class MusicTrackChain extends SequencePanel {
           : html`<music-channel-strip .fallback=${this.fallback} .project=${project} .transport=${transport} .channel=${channel}
               .program=${project.receiver.channel === channel} .input=${input}></music-channel-strip>`
       }
-      ${this.header(devices)}
+      ${this.header()}
       ${devices.length ? this.stack(devices, name) : html`<div class="empty"></div>`}
     </section>`
   }

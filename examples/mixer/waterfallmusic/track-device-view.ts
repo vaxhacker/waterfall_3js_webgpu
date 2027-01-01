@@ -43,6 +43,7 @@ import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import '@waterfallmusic/sdk/editors'
 import '@waterfallmusic/sdk/generators/panel'
 import '@waterfallmusic/sdk/midi-effects-panel'
+import '@waterfallmusic/sdk/piano-roll'
 import '@waterfallmusic/sdk/sampler'
 import dusk from './cascade-dusk.webp'
 import firelight from './cascade-firelight.webp'
@@ -201,6 +202,9 @@ const views: Record<string, View> = {
       </div>${panel}
     </div>`
   },
+  roll: (_, { project, transport, device }) =>
+    html`<piano-roll .sequence=${project.sequence} .transport=${transport}
+      .channel=${device.channel} .track=${laneOf(device)}></piano-roll>`,
   px: (_, { project, transport, device }) =>
     html`<midi-step-editor .sequence=${project.sequence} .project=${project} .transport=${transport}
       .channel=${device.channel} .track=${laneOf(device)}></midi-step-editor>`,
@@ -270,6 +274,7 @@ const widths: Record<string, number> = {
   strip: 890,
   chain: 760,
   px: 1034,
+  roll: 1020,
   'midi-effects': 820,
   constellation: 890,
   sampler: 820,
@@ -324,6 +329,8 @@ export function previewDevice(
   if (bank === 'generator')
     return html`<music-generator .model=${id as GeneratorId} .sequence=${sequence} .transport=${transport}
       .channel=${channel}></music-generator>`
+  if (bank === 'roll')
+    return html`<piano-roll .sequence=${sequence} .transport=${transport} .channel=${channel}></piano-roll>`
   if (bank === 'px')
     return html`<midi-step-editor .sequence=${sequence} .project=${project} .transport=${transport}
       .channel=${channel}></midi-step-editor>`

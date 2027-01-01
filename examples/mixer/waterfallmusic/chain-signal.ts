@@ -53,9 +53,17 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
     if (feed && !pianoRoll) {
       if (feed.stage.startsWith('channel')) add(other(feed.source))
       else add({ kind: 'track', title: px(feed.source), channel: feed.source })
-    } else if (pianoRoll)
-      add({ kind: 'notes', title: 'Piano Roll' + (t === own ? '' : ' · ' + px(t)), channel: n, track: t })
-    else {
+    } else if (pianoRoll) {
+      const channel = sequence.primary(t)
+      add({
+        kind: 'notes',
+        title: 'Piano Roll' + (t === own ? '' : ' · ' + px(t)),
+        channel,
+        key: 'roll',
+        uid: channel + ':roll' + (channel === t ? '' : '@' + t),
+        track: t,
+      })
+    } else {
       if (!steps) continue
       if (active) {
         const name = generators[active]!.title

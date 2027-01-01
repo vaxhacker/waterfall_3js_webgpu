@@ -115,7 +115,7 @@ This is an independent implementation based on the multitrack [Monolake PX18 v7 
 
 ## Piano Roll
 
-Open **Piano Roll** from the desktop or with the piano key in a track’s device chain. It shows the selected track’s pattern, generated phrases or notes from another track. When a generator follows track keys or steps, you edit the notes going into it. The generator still acts on those notes as you play. The first edit gives the track its own copy. Press **×** beside **Piano Roll** in the device chain to return to the original sources.
+Select a track in **MIDI Mixer** and choose **Add device → MIDI → Piano Roll**. The grid shows that track’s pattern, generated phrases or incoming notes. Open it in its own window to keep editing that track while you work on another one. Close the window to return the grid to the chain. When a generator follows track keys or steps, you edit the notes going into it. The generator still acts on those notes as you play. The first edit gives the track its own copy. Press **×** beside **Piano Roll** in the device chain to return to the original sources.
 
 - Drag on an empty place to draw. A click draws a note as long as the last one.
 - Drag a note to move it and drag its ends to change its length. Drag its stem below for velocity.
@@ -494,7 +494,7 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/device-card`                                  | `music-device-card`: one device large, with its icons, face and presets                                                    |
 | `@waterfallmusic/sdk/device-facts`, `/device-fact-icons`           | What each device and factory preset needs and gives, and an element that shows it as icons                                 |
 | `@waterfallmusic/sdk/device-fit`                                   | `trackFit(project, channel)`: what would not work on a track now, and why                                                  |
-| `@waterfallmusic/sdk/piano-roll`, `/roll-grid`                     | The Piano Roll window, and its grid as an element of its own: `notes` in, `roll-change` out                                |
+| `@waterfallmusic/sdk/piano-roll`, `/roll-grid`                     | The Piano Roll device and its grid as a separate element, `notes` in, `roll-change` out                                |
 | `@waterfallmusic/sdk/roll-notes`, `/scales`                        | Note edits, keys and chords as plain functions                                                                             |
 | `@waterfallmusic/sdk/device-tags`                                  | Folder, tags, help and search words of each device. `catalog()` takes them from here                                       |
 | `@waterfallmusic/sdk/catalog-stage`                                | `catalogPreview(…)`: the face of a device that is not on a track yet, with any of its presets                              |

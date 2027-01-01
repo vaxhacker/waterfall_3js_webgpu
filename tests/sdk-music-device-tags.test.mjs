@@ -38,6 +38,7 @@ const studioKind = id => mixerBuses.some(bus => bus.id === instruments[id].bus) 
 
 /** Everything Music offers, with the kind that its own code implies. */
 const offered = new Map([
+  ['roll', { title: 'Piano Roll', kind: 'midi' }],
   ['px', { title: 'PX-24XXL', kind: 'midi' }],
   ['wf33', { title: instruments.wf33.title, kind: 'instrument' }],
   ['sampler', { title: 'Sampler', kind: 'instrument' }],

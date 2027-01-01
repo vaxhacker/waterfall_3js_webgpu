@@ -269,8 +269,8 @@ export class MidiChannelMixer extends SequencePanel {
       [this.channels.indexOf(id)]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
   private readonly openSource = (event: CustomEvent<NoteSource>) => {
-    // The desktop opens the piano roll.
-    if (event.detail.kind === 'notes') return
+    // Let the launcher find a roll for a note request without a device address.
+    if (event.detail.kind === 'notes' && !event.detail.uid) return
     if (!this.onDesk(event.detail)) return
     event.stopPropagation()
     void this.showSource(event.detail)
