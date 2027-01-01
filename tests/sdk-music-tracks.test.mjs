@@ -2121,6 +2121,28 @@ test('installing a roll preserves every source and its position in an ordered ch
   assert.equal(docs.save(), before)
 })
 
+test('reopening a saved chain reserves its copy IDs on a new branch', t => {
+  const { project, docs } = desk(t)
+  const n = project.addMidiTrack()
+  addDevice(project, n, 'chain:pitch')
+  const previous = addDevice(project, n, 'chain:pitch')
+  const again = desk(t)
+  again.docs.load(docs.save())
+  trackDevices(again.project, n).find(d => d.uid === previous).remove()
+  assert.notEqual(addDevice(again.project, n, 'chain:pitch'), previous)
+})
+
+test('an added instrument copy publishes only its final position ahead of effects', t => {
+  const { project } = desk(t)
+  const n = project.addMidiTrack()
+  addDevice(project, n, 'chain:glassfin')
+  addDevice(project, n, 'chain:amp')
+  const orders = []
+  project.addEventListener('change', () => orders.push(keys(project, n)))
+  addDevice(project, n, 'chain:glassfin')
+  assert.deepEqual(orders, [['chain:glassfin', 'chain:glassfin', 'chain:amp']])
+})
+
 test('two Transpose devices play at their own positions with independent bypass, undo and saved settings', t => {
   const { project, docs } = desk(t)
   const n = project.addMidiTrack()

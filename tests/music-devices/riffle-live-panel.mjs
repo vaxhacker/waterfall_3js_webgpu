@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { map } from './riffle-fixture.mjs'
 import {
-  MusicProject, addDevice, addStripDevice, createInsert, mixerGraph, mixKey, signalPaths, stripDevices, trackDevices, undoOf,
+  MusicProject, addDevice, addStripDevice, createInsert, mixerGraph, mixKey, ownSounds, signalPaths, soundShelf, stripDevices, trackDevices, undoOf,
 } from '../midi/workstation.mjs'
 
 const key = 'constellation:rifflelive'
@@ -177,6 +177,24 @@ test('copying Riffle keeps both recorders until removal and undo starts a clean 
   assert.equal(clock.listeners.size, 1)
   expectPass(pass(-.25, -.25, sibling), -.25)
   expectPass(pass(.5, .5, sibling), -.25)
+})
+
+test('an unfrozen Riffle copy cannot clear the first frozen beat', async t => {
+  const { project, ctx, bus, other, straight, row, update, settle, pass } = desk(t)
+  ownSounds(ctx, () => project.scene)
+  addStripDevice(project, bus, key)
+  straight()
+  row().settings.write({ freeze: 1 })
+  update()
+  pass(.25)
+  expectPass(pass(.125), .25)
+  const held = () => soundShelf(ctx, 'rifflelive', bus).read()
+  const original = held()
+  assert.ok(original)
+  const copy = addStripDevice(project, other, key)
+  await settle()
+  assert.ok(held() === original)
+  assert.equal(soundShelf(ctx, copy, other).read(), undefined)
 })
 
 test('Riffle captures a submix on the selected side of a second live insert', async t => {

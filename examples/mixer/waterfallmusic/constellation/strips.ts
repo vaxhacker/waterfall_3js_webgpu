@@ -204,7 +204,7 @@ function mount(
   ;(delay ?? input).connect(dry).connect(output)
   envelope.connect(wet).connect(output)
   const place = read()?.strip
-  const unit: StreamPlayer = devices[id]!.create!(ctx, envelope, place)
+  const unit: StreamPlayer = devices[id]!.create!(ctx, envelope, place, address)
   if (!unit.input) throw TypeError('Missing effect input ' + id)
   if (clock.foldTail) unit.foldTail?.()
   if (place && clock.passes(place)) unit.passOnly?.()

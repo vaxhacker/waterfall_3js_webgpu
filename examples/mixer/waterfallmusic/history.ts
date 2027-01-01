@@ -42,6 +42,8 @@ function recordedBytes(steps: Iterable<Recorded>) {
   for (const { grab, reels, held } of steps) {
     if (grab?.ice) sounds.add(grab.ice.left).add(grab.ice.right)
     for (const reel of reels?.reels ?? []) if (reel) sounds.add(reel.take.left).add(reel.take.right)
+    for (const shelf of reels?.copies?.values() ?? [])
+      for (const reel of shelf.reels) if (reel) sounds.add(reel.take.left).add(reel.take.right)
     if (held) for (const sound of held.values()) for (const part of sound.parts) sounds.add(part)
   }
   return [...sounds].reduce((sum, part) => sum + part.byteLength, 0)
@@ -63,20 +65,25 @@ interface Entry extends SongStep {
 
 // Keep a view selection in Save without spending an Undo step on it.
 // An insertion, removal, reorder or sound edit in the same turn still counts.
-function viewChange(delta: Change) {
+function viewChange(delta: Change, song: MusicSong) {
   const only = (change: Change, test: (key: string, child: Change) => boolean): boolean =>
     'fields' in change &&
     !change.order &&
     Object.entries(change.fields).every(([key, child]) => test(key, child))
   return only(delta, (group, value) => {
-    if (group === 'constellation')
-      return only(value, (id, slot) =>
-        only(
-          slot,
-          (key, patch) =>
-            key === 'patch' && only(patch, field => devices[id]?.viewKeys?.includes(field) === true),
-        ),
-      )
+    if (group === 'constellation' || group === 'copies')
+      return only(value, (id, slot) => {
+        const copy = song.copies?.[id]
+        const model = group === 'constellation' ? id : copy && 'module' in copy ? copy.module : undefined
+        return (
+          !!model &&
+          only(
+            slot,
+            (key, patch) =>
+              key === 'patch' && only(patch, field => devices[model]?.viewKeys?.includes(field) === true),
+          )
+        )
+      })
     if (group === 'chains')
       return only(value, (_, chain) =>
         only(
@@ -361,7 +368,7 @@ export class MusicHistory extends EventTarget {
     // Swap back can change only the owner of the recordings. A host can
     // report the same Open again after the document event has handled it.
     const swapped = opened && before.state.scene !== next.state.scene
-    if (!swapped && !takes && change && viewChange(change)) {
+    if (!swapped && !takes && change && viewChange(change, song)) {
       this.seen = song
       this.local = next
       return false

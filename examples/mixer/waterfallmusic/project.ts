@@ -10,6 +10,7 @@ import {
   readRack,
   type Rack,
 } from '@waterfallmusic/sdk/constellation/bank'
+import { retireReels } from '@waterfallmusic/sdk/constellation/threeweirs'
 import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import {
   emptyCopies,
@@ -681,11 +682,32 @@ export class MusicProject extends EventTarget {
     return this.copiesById
   }
   set copies(value: Copies) {
+    this.restoreCopies(value, true)
+  }
+  /** Opening a document replaces the table. Only a removal in the current
+   * song should retire its audio, so Swap back can still play the old song. */
+  restoreCopies(value: Copies, retireRemoved = false) {
     const next = readCopies(value, this.copiesById)
     // Undo never recycles an ID into an unrelated window on a new branch.
     for (const key of Object.keys(next)) this.lastCopy = Math.max(this.lastCopy, Number(key.slice(5)))
+    const removed = Object.keys(this.copiesById).filter(key => !next[key])
+    if (retireRemoved && removed.length) {
+      this.dispatchEvent(new Event('before-change'))
+      retireHeldSounds(this.scene, removed)
+      retireReels(this.scene, removed)
+    }
     this.copiesById = next
     this.changed()
+  }
+  /** A new branch must never recycle an address from an opened score. */
+  restoreScore(score: Px24XXL) {
+    for (const n of channelNumbers) {
+      for (const id of score.chainLayout(n).order) {
+        const suffix = id.indexOf('~')
+        if (suffix >= 0) this.lastCopy = Math.max(this.lastCopy, Number(id.slice(suffix + 1)))
+      }
+    }
+    this.sequence.replaceFrom(score)
   }
   nextChainId(channel: number, model: string) {
     const { order } = this.sequence.chainLayout(channel)
@@ -1294,6 +1316,13 @@ export class MusicProject extends EventTarget {
     return (
       holdsSound(this.scene, holeName(strip)) ||
       holdsSound(this.scene, freezeName(strip)) ||
+      Object.entries(this.copies).some(
+        ([key, copy]) =>
+          'module' in copy &&
+          copy.strip === strip &&
+          copy.on &&
+          (constellationDevices[copy.module]?.playsAlone || holdsSound(this.scene, key)),
+      ) ||
       Object.entries(this.rack).some(
         ([id, slot]) =>
           slot?.on &&

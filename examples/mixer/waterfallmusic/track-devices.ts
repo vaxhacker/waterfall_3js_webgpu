@@ -1381,7 +1381,7 @@ export function addDevice(project: MusicProject, channel: number, key: string): 
   const present = trackDevices(project, channel).find(device => device.uid === uid)
   if (present && key.startsWith('chain:')) {
     const id = project.nextChainId(channel, idOf(entry))
-    addToChain(project, channel, id)
+    project.batch(() => addToChain(project, channel, id))
     return channel + ':' + chainKey(id)
   }
   // Adding steps that a generator had replaced brings them back.

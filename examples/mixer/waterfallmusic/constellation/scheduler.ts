@@ -549,7 +549,10 @@ export function startRack(
     if (now >= ring) return close()
     const rack: Rack = song.constellation ?? {}
     const slots = Object.entries(rack)
-    if (!slots.length && !outputs.size && !previous) return
+    // The last original can be removed while its copy still needs the beat,
+    // including in an offline graph where there is no live monitor.
+    const copiedEffect = Object.values(song.copies ?? {}).some(copy => 'module' in copy && copy.on)
+    if (!slots.length && !copiedEffect && !outputs.size && !previous) return
     // An export has no clock to keep and renders every note where it falls.
     if (!('startRendering' in ctx)) host.limit(edited ? later : allow(12))
     const moved = loopVersion !== (loop?.version ?? 0)
@@ -576,7 +579,7 @@ export function startRack(
     let needsNotes = false
     let triggered = false
     let sustains = false
-    let playing = false
+    let playing = copiedEffect
     for (const [id, slot] of slots) {
       if (!slot?.on || blocked.has(id)) continue
       const device = devices[id]!

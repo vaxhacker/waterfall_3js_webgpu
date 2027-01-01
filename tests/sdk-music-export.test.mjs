@@ -14,7 +14,7 @@ const studio = createRequire(resolve('src/package.json'))
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { addDevice, studioApp } from '@waterfallmusic/sdk/track-devices'
+      export { addDevice, addStripDevice, stripDevices, studioApp } from '@waterfallmusic/sdk/track-devices'
       export { MusicProject } from '@waterfallmusic/sdk/project'
       export { MusicTransport, renderSong, renderStrips } from '@waterfallmusic/sdk/transport'
       export * as four from '@waterfallmusic/sdk/four-routing'
@@ -39,7 +39,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
   footer: { js: '//# sourceURL=music-export.js' },
 })
-const { four, addDevice, studioApp, trackDevices, MusicProject, MusicTransport, renderSong, renderStrips, exportAudio, generators, generatorDefaults, devices, fresh } = await import(
+const { four, addDevice, addStripDevice, stripDevices, studioApp, trackDevices, MusicProject, MusicTransport, renderSong, renderStrips, exportAudio, generators, generatorDefaults, devices, fresh } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -339,15 +339,23 @@ test('an export hears the saved Three Weirs tape set from the first block', asyn
   assert.ok(left.some(x => Math.abs(x) > .001))
 })
 
-test('an export hears a Three Weirs take that is newer than the tape set', async t => {
+for (const repeated of [false, true]) test('an export hears a Three Weirs take that is newer than the tape set' +
+  (repeated ? ' after removing the original insert' : ''), async t => {
   const { song } = desk(t)
   audioBuffer(t)
   const rack = fresh('threeweirs')
   // Only the first reel sounds. The set holds it, although Record is on.
   let patch = { ...rack.patch, slot: 1, record1: 1, level1: 100, level2: 0, level3: 0, delay1: 0 }
+  let copy
+  if (repeated) {
+    const source = addStripDevice(song, 'Master', 'constellation:threeweirs')
+    copy = addStripDevice(song, 'Master', 'constellation:threeweirs')
+    stripDevices(song, 'Master').find(row => row.uid === source).remove()
+  }
   const set = edit => {
     patch = { ...patch, ...edit }
-    song.setConstellation({ threeweirs: { ...rack, on: true, patch } })
+    if (copy) song.editCopy(copy, slot => ({ ...slot, on: true, patch }))
+    else song.setConstellation({ threeweirs: { ...rack, on: true, patch } })
   }
   set({})
   const samples = new Float32Array(1024).fill(.1)

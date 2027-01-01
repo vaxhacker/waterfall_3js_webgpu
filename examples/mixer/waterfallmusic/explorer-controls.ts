@@ -275,9 +275,11 @@ function effectControls(project: MusicProject, device: TrackDevice, patch: Devic
     return [
       {
         key,
-        studioKey: key,
+        ...(copy ? { value: Number(patch[name]) } : { studioKey: key }),
         label,
         view: () => html`<setting-row located .field=${key} .alias=${label} .settings=${settings}
+        @map-lfo=${copy ? (event: Event) => event.stopPropagation() : undefined}
+        @route-amount=${copy ? (event: Event) => event.stopPropagation() : undefined}
         .editVisit=${project.scene} @tune=${(e: CustomEvent<Partial<Settings>>) => {
           e.stopPropagation()
           const value = e.detail[key]

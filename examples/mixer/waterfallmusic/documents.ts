@@ -743,7 +743,7 @@ export class MusicDocuments extends EventTarget {
             song.returns ?? {},
             state,
             () => {
-              if (!same(current.copies, song.copies)) project.copies = song.copies ?? {}
+              if (!same(current.copies, song.copies)) project.restoreCopies(song.copies ?? {})
               if (!same(current.constellation, song.constellation) || !same(current.devices, song.devices)) {
                 project.placements.restore(undefined, true)
                 project.setConstellation(song.constellation ?? {})
@@ -756,7 +756,7 @@ export class MusicDocuments extends EventTarget {
                 const channel = song.inputs[bus]
                 if (project.channel(bus) !== channel) project.receive(bus, channel)
               }
-              if (scoreChanged) project.sequence.replaceFrom(sequence)
+              if (scoreChanged) project.restoreScore(sequence)
               else project.sequence.hold([])
               // Swing is a setting of the studio, but it moves every note.
               if (swing && !scoreChanged) project.sequence.timingChanged()
@@ -799,7 +799,7 @@ export class MusicDocuments extends EventTarget {
       // The next song may use the strips that C and D borrow now.
       project.restoreReturns()
       for (const i of project.audioNames.keys()) project.renameAudio(i + 1, song.mixer?.names[i] ?? '')
-      project.copies = song.copies ?? {}
+      project.restoreCopies(song.copies ?? {})
       project.setConstellation(song.constellation ?? {})
       project.placements.restore(song.devices)
       project.bypassedApps = song.bypassedApps
@@ -813,7 +813,7 @@ export class MusicDocuments extends EventTarget {
       for (const n of channelNumbers) project.routeAudio(n, song.audioTo[n - 1]!, false)
       project.replaceSubmix(song.submix ?? {}, song.sendModes, song.stripFeeds ?? {})
       transport.loop = song.loop
-      project.sequence.replaceFrom(sequence)
+      project.restoreScore(sequence)
       project.restoreReturns(song.returns)
       project.restoreTracks(song.trackLayout, scene)
     })

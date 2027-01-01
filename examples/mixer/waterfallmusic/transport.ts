@@ -1543,7 +1543,7 @@ function snapshot(project: MusicProject) {
   song.copies = data.copies
   song.constellation = structuredClone(data.constellation)
   if (song.constellation.glaciermill?.patch.take) copyGrab(project.scene, song.scene)
-  if (song.constellation.threeweirs) copyReels(project.scene, song.scene)
+  copyReels(project.scene, song.scene)
   copyHeldSounds(project.scene, song.scene)
   song.placements.restore(data.devices)
   song.restoreReturns(project.returnLanes)

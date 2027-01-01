@@ -415,11 +415,11 @@ export function frostSource() {
 }
 const install = audioModule(frostSource)
 
-function create(ctx: BaseAudioContext, output: AudioNode, strip?: string): Processor {
+function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, address = 'frosthold'): Processor {
   const input = ctx.createGain()
   type Event =
     { time: number; step: number } | { patch: Patch } | { cancel: number } | { held: readonly Float32Array[] }
-  const shelf = soundShelf<Exposures>(ctx, 'frosthold', strip)
+  const shelf = soundShelf<Exposures>(ctx, address, strip)
   let pending: Event[] = []
   let node: AudioWorkletNode | ScriptProcessorNode | undefined
   let send = (event: Event) => {

@@ -688,7 +688,7 @@ function recorder(t, id, patch, limit) {
   t.after(() => { h.close(); transport.close(); song.close() })
   /** What comes in, and one block of 512 samples of what goes out. */
   const input = { value: 0 }
-  function player(scene = song.scene) {
+  function player(scene = song.scene, address) {
     let script
     const node = () => ({
       connect: n => n, disconnect() {}, getFloatTimeDomainData: a => a.fill(input.value),
@@ -697,7 +697,7 @@ function recorder(t, id, patch, limit) {
       currentTime: 0, sampleRate: 48000, createAnalyser: node, createChannelSplitter: node, createWaveShaper: node,
       createGain: node, createScriptProcessor: () => script = node(),
     }
-    const unit = recorders.devices[id].create(ctx, node())
+    const unit = recorders.devices[id].create(ctx, node(), 'Master', address)
     const update = (frames = 1) => {
       while (frames--) {
         ctx.currentTime += .016
@@ -776,6 +776,24 @@ test('Undo of a grab that was still to come finds it once it is there', t => {
   p.update()
   assert.deepEqual(recorders.readHopper(now()).trace, trace)
   p.close()
+})
+
+test('two Three Weirs inserts keep separate recordings through the export snapshot', t => {
+  const { song, player, input } = recorder(t, 'threeweirs', { delay1: 0, level1: 100, level2: 0, level3: 0 })
+  const uid = recorders.addStripDevice(song, 'Master', 'constellation:threeweirs')
+  for (const [address, value] of [[undefined, .25], [uid, -.5]]) {
+    input.value = value
+    const p = player(song.scene, address)
+    for (let i = 0; i < 20; i++) p.block()
+    p.close()
+  }
+  const exported = {}
+  recorders.copyReels(song.scene, exported)
+  for (const scene of [song.scene, exported]) {
+    const shelf = recorders.rememberReels(scene)
+    assert.equal(shelf.reels[0].take.left[0], .25)
+    assert.equal(shelf.copies.get(uid).reels[0].take.left[0], -.5)
+  }
 })
 
 test('Undo of the first tape set empties the reels, and an armed one records again', async t => {

@@ -580,6 +580,31 @@ test('Music selects its room processing when the strip worklets open and Sim kee
   }
 })
 
+test('a Three Weirs copy plays on a strip with no other inputs', t => {
+  const { project } = desk(t)
+  const a = project.addAudioTrack(), b = project.addAudioTrack()
+  for (const bus of [a, b]) addStripDevice(project, bus, 'constellation:threeweirs')
+  assert.deepEqual(project.routedStrips(), [a, b])
+  stripDevices(project, b)[0].setBypassed(true)
+  assert.deepEqual(project.routedStrips(), [a])
+})
+
+test('Riffle view changes in a copy preserve Redo just like the original', t => {
+  const { project, docs } = desk(t)
+  const bus = project.addAudioTrack()
+  addStripDevice(project, bus, 'constellation:rifflelive')
+  const copy = addStripDevice(project, bus, 'constellation:rifflelive')
+  const row = () => stripDevices(project, bus).find(d => d.uid === copy)
+  const history = songHistory(t, docs)
+  row().setBypassed(true)
+  history.look()
+  assert.ok(history.undo())
+  row().settings.write({ lane: 1 })
+  assert.equal(row().settings.read().lane, 1)
+  assert.equal(history.look(), false)
+  assert.ok(history.canRedo)
+})
+
 test('EQ, Glue, EQ retain independent addresses and settings through move, save, undo and removing the original', t => {
   const { project, docs } = desk(t)
   const track = project.addMidiTrack()
