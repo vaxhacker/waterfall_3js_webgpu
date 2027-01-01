@@ -1,12 +1,15 @@
 import type { Plan, roll } from '@waterfallmusic/sdk/constellation/riffle-map'
 
 type Cue = { at: number; step: number; seconds: number; offset?: number }
+/** One recorded pass. The offsets are the frames by which each sixteenth came late. */
+export type Page = { parts: readonly Float32Array[]; offsets: Float64Array }
 export type Command =
   | { plan: Plan; tempo: number }
   | Cue
   | { cancelFrom: number }
   | { foldTail: true }
   | { reset: true; keepHeld?: boolean }
+  | { held: Page }
 export type Trace = {
   input: Float32Array
   output: Float32Array
@@ -47,6 +50,10 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
     size = 0
   // A partial first pass must never become a playback source.
   let headless = false
+  // The pinned page that the host has a copy of, or -1.
+  let told = -1
+  // Whether the page comes from an earlier processor. It can be silent then.
+  let handed = false
   let at = 0,
     exact = 1,
     carry = 0,
@@ -153,7 +160,7 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
     count = 0
     writing = 0
     reading = past = -1
-    headless = false
+    headless = handed = false
     at = frames = lastFrames = 0
     slot = segment = active = -1
     clock = -Infinity
@@ -177,9 +184,40 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
     size = Math.max(32, Math.min(capacity, Math.round(exact + carry)))
     carry += exact - size
   }
+  /** Go on with a page that an earlier processor held. Another tempo asks for another
+   * length. Then a new pass is recorded, as after a change of tempo while it plays. */
+  function load({ parts, offsets: marks }: Page) {
+    const length = parts[0]!.length
+    if (!p || length > capacity || Math.abs(length - exact) > 2) return
+    reset(false)
+    for (let c = 0; c < 2; c++) pages[0]![c]!.set(parts[c]!)
+    offsets[0]!.set(marks)
+    const peaks = traces[0]!
+    for (let i = 0; i < length; i++) {
+      const bin = Math.floor((i * bins) / length)
+      for (let c = 0; c < 2; c++)
+        peaks[bin + c * bins] = Math.max(peaks[bin + c * bins]!, Math.abs(parts[c]![i]!))
+    }
+    reading = told = 0
+    writing = 1
+    frames = length
+    handed = true
+  }
+  /** The page that Hold or Freeze pins, once each time. */
+  function held(): Page | undefined {
+    const pinned = p && (p.lock || p.hold >= 0) ? reading : -1
+    if (pinned === told) return
+    told = pinned
+    if (pinned < 0) return
+    return { parts: pages[pinned]!.map(data => data.slice(0, frames)), offsets: offsets[pinned]!.slice() }
+  }
   function command(m: Command) {
     if ('foldTail' in m) {
       foldTail = true
+      return
+    }
+    if ('held' in m) {
+      load(m.held)
       return
     }
     if ('reset' in m) {
@@ -195,6 +233,8 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
       return
     }
     const after = m.plan
+    // The host forgets its copy here, even if the same page is pinned again at once.
+    if (!after.lock && after.hold < 0) told = -1
     const period = (rate * 60 * after.beats) / m.tempo
     limit = period > capacity
     const span = Math.min(capacity, Math.max(32, period))
@@ -226,9 +266,10 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
     slot = -1
   }
   function complete(plan: Plan) {
-    if (reading < 0 && headless) {
+    if (headless) {
       // Playing it would leave a gap, and Hold or Freeze would keep that gap for
-      // good. The input goes on sounding until the next pass is there in full.
+      // good. Until the next pass is there in full the input goes on sounding, or
+      // the page that was held before.
       past = -1
     } else if (reading < 0 || (!plan.lock && plan.hold < 0)) {
       past = reading
@@ -443,15 +484,15 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
         const late = Math.abs(cue.at - clock - clockSpan) > rate * 0.01
         // Monitoring can run for minutes before Play. An armed Hold or
         // Freeze may keep a real take, but never pin silent preroll.
-        if (
-          newRun &&
-          (reading < 0 || (!plan.lock && plan.hold < 0) || !traces[reading]!.some(v => v > 1e-5))
-        ) {
+        if (newRun) {
+          const pinned = reading >= 0 && (plan.lock || plan.hold >= 0)
           // Discard monitored stutter fragments as well as the recording,
           // preserving the future pulses already scheduled by the host.
-          reset(false)
+          if (!pinned || !(handed || traces[reading]!.some(v => v > 1e-5))) reset(false)
+          else slot = segment = -1
           // A seek, a mid-step insert or a late worklet can start us inside a
-          // take. Keep the page on the host grid, even when monitoring dry.
+          // take. Keep the page on the host grid, even when monitoring dry. A held
+          // page plays on from the same place in the bar.
           clockStep = ((cue.step % pulses) + pulses) % pulses
           const boundary = Math.round(((clockStep + (cue.offset ?? 0)) * size) / pulses)
           at = (boundary + frame - cue.at) % size
@@ -557,5 +598,5 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
       })
     }
   }
-  return { command, process }
+  return { command, process, held }
 }

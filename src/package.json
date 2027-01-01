@@ -684,6 +684,7 @@
     "./scene/headworks": "./sim/headworks.ts",
     "./scene/headworks-design": "./sim/headworks-design.ts",
     "./scene/hearth": "./sim/hearth.ts",
+    "./scene/held-sound": "./sim/held-sound.ts",
     "./scene/hemp-tour": "./sim/hemp-tour.ts",
     "./scene/ice-cone": "./sim/ice-cone.ts",
     "./scene/ice-front": "./sim/ice-front.ts",

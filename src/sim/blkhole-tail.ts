@@ -1,4 +1,5 @@
 import type { HoleFrame } from '@waterfallsim/studio/scene/blkhole-design'
+import type { unroll } from '@waterfallsim/studio/scene/held-sound'
 
 // Original, close dark rack, staggered stereo rack and dense pedal.
 // All lengths fit the original 6200-frame allocation at maximum Size.
@@ -174,5 +175,26 @@ export function createTail(rate: number, initial: HoleFrame, limit: (x: number) 
     out[1] = (b2 + b6) * cosine + (b3 - b7) * sine
     return out
   }
-  return { update, begin, sample }
+  /** The sound in the eight long paths and then in the short ones, oldest sample first.
+   * While locked every gain is one and the mixing keeps the energy. So these sixteen are
+   * the whole tail, and they come round for as long as the lock holds. */
+  function save(inOrder: typeof unroll) {
+    return [
+      ...lines.map((line, j) => inOrder(line, (cursor - delay[j]!) & mask, delay[j]!)),
+      ...short.map((memory, j) => inOrder(memory, at[j]!, memory.length)),
+    ]
+  }
+  /** Go on with the tail of an earlier tank. It keeps the lengths it was frozen with.
+   * If Size or the sample rate asks for others, they wait until the lock opens. */
+  function load(parts: readonly Float32Array[]) {
+    for (let j = 0; j < 8; j++) {
+      const path = parts[j]!
+      delay[j] = Math.min(path.length, mask)
+      for (let i = 0; i < delay[j]!; i++) lines[j]![(cursor - delay[j]! + i) & mask] = path[i]!
+      short[j] = parts[j + 8]!.slice()
+      at[j] = 0
+      if (delay[j] !== requested[j]) resize = true
+    }
+  }
+  return { update, begin, sample, save, load }
 }

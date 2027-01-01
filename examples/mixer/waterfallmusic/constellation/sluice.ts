@@ -1,4 +1,5 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { atRate, soundShelf } from '@waterfallsim/studio/scene/held-sound'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
@@ -124,6 +125,8 @@ export function sluiceKernel(rate: number, makeQueue: typeof pulseQueue = pulseQ
     resonatorIndex = 0,
     delay = 1
   let warming = false
+  // A lock that the host has not had a copy of.
+  let fresh = false
   let source = 0,
     read = 0,
     previous = 0,
@@ -164,7 +167,10 @@ export function sluiceKernel(rate: number, makeQueue: typeof pulseQueue = pulseQ
       warming = false
     } else if (!locked) {
       if (recorded === 0) warming = true
-      if (recorded >= (warming ? wanted : Math.min(duration, wanted))) locked = Math.min(wanted, recorded)
+      if (recorded >= (warming ? wanted : Math.min(duration, wanted))) {
+        locked = Math.min(wanted, recorded)
+        fresh = true
+      }
     }
     const span = (locked || wanted) / c.steps
     // A step can last one sample longer than its slice. Do not loop back for that.
@@ -265,22 +271,35 @@ export function sluiceKernel(rate: number, makeQueue: typeof pulseQueue = pulseQ
       clock++
     }
   }
-  function save() {
-    if (!locked) return
-    const audio = new Float32Array(2 * locked)
-    const first = head + capacity - locked
-    for (let i = 0; i < audio.length; i++) audio[i] = ring[(2 * first + i) % ring.length]!
-    return audio
+  /** The two channels of the locked audio, once for each lock. */
+  function held() {
+    if (!fresh) return
+    fresh = false
+    const left = new Float32Array(locked),
+      right = new Float32Array(locked)
+    let at = (head + capacity - locked) % capacity
+    for (let i = 0; i < locked; i++) {
+      left[i] = ring[2 * at]!
+      right[i] = ring[2 * at + 1]!
+      if (++at === capacity) at = 0
+    }
+    return [left, right]
   }
-  function load(audio: Float32Array) {
-    ring.set(audio)
-    head = recorded = locked = audio.length / 2
+  /** Go on with the audio of an earlier lock. */
+  function load([left, right]: readonly Float32Array[]) {
+    const length = Math.min(left!.length, capacity - 1)
+    for (let i = 0; i < length; i++) {
+      ring[2 * i] = left![i]!
+      ring[2 * i + 1] = right![i]!
+    }
+    head = recorded = locked = length
+    fresh = false
   }
   function cue(c: Cue) {
     if ('cancel' in c) pulses.cancel(c.cancel)
     else pulses.push(c)
   }
-  return { process, save, load, cue }
+  return { process, held, load, cue }
 }
 
 export const sluiceSource = () => `
@@ -291,35 +310,31 @@ registerProcessor('wf-sluice', class extends AudioWorkletProcessor {
     this.engine = makeKernel(sampleRate, ${pulseQueue.toString()})
     this.open = true
     this.port.onmessage = ({data}) => {
-      if (data?.locked) this.engine.load(data.locked)
+      if (data?.held) this.engine.load(data.held)
       else if (data) this.engine.cue(data)
-      else {
-        this.open = false
-        this.port.postMessage(this.engine.save())
-      }
+      else this.open = false
     }
   }
   process(inputs, outputs) {
     if (!this.open) return false
     this.engine.process(inputs[0][0], inputs[0][1], outputs[0][0], outputs[0][1], currentTime)
+    const held = this.engine.held()
+    if (held) this.port.postMessage(held, held.map(part => part.buffer))
     return true
   }
 })
 `
 const install = audioModule(sluiceSource)
 
-// Pausing and powering off close the processor. Hand locked audio to the next one.
-const parked = new WeakMap<BaseAudioContext, Float32Array>()
-
-function create(ctx: BaseAudioContext, output: AudioNode): Processor {
+function create(ctx: BaseAudioContext, output: AudioNode, strip?: string): Processor {
   const input = ctx.createGain()
   let live: AudioWorkletNode | undefined
   let offline: ScriptProcessorNode | undefined
   let closed = false
   let tempo = 0
   let first = true
-  let engine: ReturnType<typeof sluiceKernel> | undefined
-  type Message = Cue | { locked: Float32Array }
+  const shelf = soundShelf(ctx, 'sluice', strip)
+  type Message = Cue | { held: readonly Float32Array[] }
   const waiting: Message[] = []
   let cue = (c: Message) => {
     waiting.push(c)
@@ -328,8 +343,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   function fallback() {
     if (closed) return
     const kernel = sluiceKernel(ctx.sampleRate)
-    engine = kernel
-    cue = c => ('locked' in c ? kernel.load(c.locked) : kernel.cue(c))
+    cue = c => ('held' in c ? kernel.load(c.held) : kernel.cue(c))
     for (const c of waiting.splice(0)) cue(c)
     offline = ctx.createScriptProcessor(512, 2, 2)
     offline.onaudioprocess = e => {
@@ -342,6 +356,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         dest.getChannelData(1),
         e.playbackTime - src.length / ctx.sampleRate,
       )
+      const parts = kernel.held()
+      if (parts) shelf.keep({ parts })
     }
     input.connect(offline)
     offline.connect(output)
@@ -353,6 +369,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       if (closed) return
       const node = new AudioWorkletNode(ctx, 'wf-sluice', { outputChannelCount: [2] })
       live = node
+      node.port.onmessage = ({ data: parts }: MessageEvent<Float32Array[]>) => shelf.keep({ parts })
       cue = c => node.port.postMessage(c)
       for (const c of waiting.splice(0)) cue(c)
       input.connect(node)
@@ -366,9 +383,11 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     },
     pulse(p, frame) {
       if (closed) return
-      const locked = parked.get(ctx)
-      if (first && locked && (p.lock || p.pin)) cue({ locked })
-      if (first) parked.delete(ctx)
+      // Pausing, powering off and another output close the processor. The lock goes on
+      // with the audio of the last one.
+      const sound = first && (p.lock || p.pin) ? shelf.read() : undefined
+      if (sound) cue({ held: atRate(sound, ctx.sampleRate) })
+      if (!p.lock && !p.pin) shelf.drop()
       first = false
       cue(column(p, frame, tempo || 15 / frame.seconds))
     },
@@ -378,19 +397,12 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     close() {
       closed = true
       input.disconnect()
-      const keep = (audio?: Float32Array) => {
-        if (audio) parked.set(ctx, audio)
-      }
       if (live) {
-        const { port } = live
-        port.onmessage = ({ data }: MessageEvent<Float32Array | undefined>) => {
-          keep(data)
-          port.close()
-        }
-        port.postMessage(null)
+        live.port.onmessage = null
+        live.port.postMessage(null)
+        live.port.close()
         live.disconnect()
       }
-      keep(engine?.save())
       if (offline) {
         offline.onaudioprocess = null
         offline.disconnect()

@@ -14,6 +14,8 @@ import { MidiGates } from '@waterfallmusic/sdk/gates'
 import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { rackEQs } from '@waterfallsim/studio/scene/insert-path'
 import { chooseSpeaker, speakerReady } from '@waterfallsim/studio/scene/audio-output'
+import { holeName } from '@waterfallsim/studio/scene/blkhole'
+import { copyHeldSounds, holdsSound, ownSounds } from '@waterfallsim/studio/scene/held-sound'
 import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
 import {
   directOutputs,
@@ -1384,6 +1386,7 @@ function snapshot(project: MusicProject) {
   song.constellation = structuredClone(data.constellation)
   if (song.constellation.glaciermill?.patch.take) copyGrab(project.scene, song.scene)
   if (song.constellation.threeweirs) copyReels(project.scene, song.scene)
+  copyHeldSounds(project.scene, song.scene)
   song.placements.restore(data.devices)
   song.restoreReturns(project.returnLanes)
   song.replaceSubmix(data.submix, data.sendModes, project.stripFeeds)
@@ -1472,9 +1475,13 @@ export function onlyStrip(song: MusicProject, bus: Bus, printed?: ReadonlySet<Bu
   const files = [...(printed ?? [])]
   const lent = lanes.map(id => song.returnChannel(id))
   const homes = new Map<ChannelId, { file: Bus; open: Set<ChannelId> }>()
-  const loners = Object.entries(song.constellation ?? {}).map(
-    ([id, slot]) => constellation[id]?.playsAlone && slot?.strip,
-  )
+  // An effect also plays by itself while it holds a sound.
+  const loners = [
+    ...Object.entries(song.constellation ?? {}).map(
+      ([id, slot]) => (constellation[id]?.playsAlone || holdsSound(song.scene, id)) && slot?.strip,
+    ),
+    ...lent.filter(id => holdsSound(song.scene, holeName(id))),
+  ]
   for (const lane of files.length ? lanes : []) {
     const id = song.returnChannel(lane)
     if (!loners.includes(id)) continue
@@ -1751,6 +1758,11 @@ async function render(
     const reserve = renderDelay(first, routing)
     const ctx = new OfflineAudioContext(2 * Math.max(1, taps.length), length + reserve, rate)
     const stops = openRenderStops(ctx)
+    ownSounds(
+      ctx,
+      () => song.scene,
+      strip => !!alone?.passing.includes(strip as TrackId),
+    )
     const clock = song.inserts.clock(ctx)
     clock.wait = (strip, index) => mixWait(first, routing, strip, index, rate, !!ctx.audioWorklet)
     clock.foldTail = wrap

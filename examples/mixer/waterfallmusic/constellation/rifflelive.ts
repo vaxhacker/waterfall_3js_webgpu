@@ -1,6 +1,12 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { atRate, type HeldSound, soundShelf } from '@waterfallsim/studio/scene/held-sound'
 import type { Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
-import { captureKernel, type Command, type Trace } from '@waterfallmusic/sdk/constellation/riffle-kernel'
+import {
+  captureKernel,
+  type Command,
+  type Page,
+  type Trace,
+} from '@waterfallmusic/sdk/constellation/riffle-kernel'
 import { dials, livePlan, presets, roll, samePlayback } from '@waterfallmusic/sdk/constellation/riffle-map'
 
 const traces = new WeakMap<BaseAudioContext, { value?: Trace }>()
@@ -21,13 +27,17 @@ registerProcessor('wf-riffle',class extends AudioWorkletProcessor{
  process(inputs,outputs){
   if(!this.open)return false
   this.engine.process(inputs[0][0],inputs[0][1],outputs[0][0],outputs[0][1],currentTime)
+  const held=this.engine.held()
+  if(held)this.port.postMessage({held},held.parts.map(part=>part.buffer))
   return true
  }
 })
 `
 const install = audioModule(workletSource)
+/** What was recorded from one strip is not for another one. */
+type Held = HeldSound & Page & { strip?: string | undefined }
 
-function create(ctx: BaseAudioContext, output: AudioNode): Processor {
+function create(ctx: BaseAudioContext, output: AudioNode, strip?: string): Processor {
   const input = ctx.createGain()
   input.channelCount = 2
   input.channelCountMode = 'explicit'
@@ -40,6 +50,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const report = (trace: Trace) => {
     meter.value = trace
   }
+  const shelf = soundShelf<Held>(ctx, 'rifflelive', strip)
   const queue: Command[] = []
   let send = (m: Command) => {
     queue.push(m)
@@ -59,6 +70,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         b.getChannelData(1),
         e.playbackTime - a.length / ctx.sampleRate,
       )
+      const page = kernel.held()
+      if (page) shelf.keep({ ...page, strip })
     }
     input.connect(script)
     script.connect(output)
@@ -76,7 +89,10 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
           processorOptions: { offline, initial: queue.splice(0) },
         })
         node = processor
-        processor.port.onmessage = ({ data }) => report(data)
+        processor.port.onmessage = ({ data }: MessageEvent<Trace | { held: Page }>) => {
+          if ('held' in data) shelf.keep({ ...data.held, strip })
+          else report(data)
+        }
         send = m => processor.port.postMessage(m)
         input.connect(processor)
         processor.connect(output)
@@ -96,9 +112,21 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     ready,
     update(p, _root, bpm) {
       if (tempo === bpm && previous && samePlayback(previous, p)) return
+      const first = !previous
       tempo = bpm
       previous = p
-      send({ plan: livePlan(p), tempo: bpm })
+      const plan = livePlan(p)
+      send({ plan, tempo: bpm })
+      if (!plan.lock && plan.hold < 0) shelf.drop()
+      else if (first) {
+        // The last output closed with its processor. Its page plays on.
+        const sound = shelf.read()
+        const scale = ctx.sampleRate / (sound?.rate ?? 1)
+        if (sound && sound.strip === strip)
+          send({
+            held: { parts: atRate(sound, ctx.sampleRate), offsets: sound.offsets.map(n => n * scale) },
+          })
+      }
     },
     foldTail() {
       send({ foldTail: true })

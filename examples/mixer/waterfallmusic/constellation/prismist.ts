@@ -1,5 +1,6 @@
 import { fourier } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { atRate, type HeldSound, soundShelf, unroll } from '@waterfallsim/studio/scene/held-sound'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Module, Patch } from '@waterfallmusic/sdk/constellation/types'
 
@@ -18,6 +19,64 @@ export function delaySteps(p: Patch, position: number, step: number) {
 
 type Message = { time: number; step: number } | { cancel: number }
 
+/** The history of a frozen delay, oldest frame first. Each frame has `size` complex bins. */
+type Frozen = HeldSound & { size: number }
+
+/** Spectra fit one window length and one sample rate. For another one go through the
+ * sound that they stand for. */
+export function refit(frozen: Frozen, size: number, rate: number): Float32Array {
+  const [spectra] = frozen.parts
+  if (frozen.size === size && frozen.rate === rate) return spectra!
+  const shape = (n: number) => Float64Array.from({ length: n }, (_, i) => Math.sin((Math.PI * (i + 0.5)) / n))
+  const before = frozen.size,
+    step = before / 2
+  const count = spectra!.length / (2 * before)
+  const sound = [new Float32Array((count + 1) * step), new Float32Array((count + 1) * step)]
+  // The same overlap-add as in the kernel, where a swap of the components inverts.
+  const inverse = fourier(before),
+    out = shape(before)
+  const re = new Float64Array(before),
+    im = new Float64Array(before)
+  for (let n = 0; n < count; n++) {
+    for (let i = 0; i < before; i++) {
+      re[i] = spectra![2 * (n * before + i)]!
+      im[i] = spectra![2 * (n * before + i) + 1]!
+    }
+    inverse(im, re)
+    for (let i = 0; i < before; i++) {
+      sound[0]![n * step + i] = sound[0]![n * step + i]! + (re[i]! * out[i]!) / before
+      sound[1]![n * step + i] = sound[1]![n * step + i]! + (im[i]! * out[i]!) / before
+    }
+  }
+  // Nothing overlaps the second half of the last frame. Lift it back, except for the very
+  // end, where next to nothing is left of it.
+  for (let i = 0; i < step; i++)
+    for (const data of sound)
+      data[count * step + i] = data[count * step + i]! / Math.max(0.05, out[step + i]! ** 2)
+  const [left, right] = atRate({ rate: frozen.rate, parts: sound }, rate)
+  const hop = size / 2
+  const frames = Math.max(1, Math.floor(left!.length / hop) - 1)
+  // Both end with the newest sample.
+  const start = left!.length - (frames + 1) * hop
+  const result = new Float32Array(2 * size * frames)
+  const forward = fourier(size),
+    window = shape(size)
+  const x = new Float64Array(size),
+    y = new Float64Array(size)
+  for (let n = 0; n < frames; n++) {
+    for (let i = 0; i < size; i++) {
+      x[i] = (left![start + n * hop + i] ?? 0) * window[i]!
+      y[i] = (right![start + n * hop + i] ?? 0) * window[i]!
+    }
+    forward(x, y)
+    for (let i = 0; i < size; i++) {
+      result[2 * (n * size + i)] = x[i]!
+      result[2 * (n * size + i) + 1] = y[i]!
+    }
+  }
+  return result
+}
+
 /** Stereo weighted overlap-add. A single complex transform carries two real streams.
  * Give positive and negative frequency partners exactly the same delay and feedback
  * so the two channels never bleed into one another. */
@@ -26,6 +85,7 @@ export function prismKernel(
   fft: typeof fourier,
   curve: typeof delaySteps,
   makeQueue: typeof pulseQueue = pulseQueue,
+  inOrder: typeof unroll = unroll,
 ) {
   let size = 0,
     hop = 0,
@@ -42,6 +102,8 @@ export function prismKernel(
     step = 0,
     dirty = true
   let held = false,
+    // A freeze that the host has not had a copy of.
+    fresh = false,
     eighth = 1,
     loop = 0,
     read = 0,
@@ -69,6 +131,7 @@ export function prismKernel(
   function configure(values: Patch, tempo: number) {
     const n = 256 << values.size!
     if (n !== size) setup(n)
+    if (!values.freeze) held = false
     patch = values
     sixteenth = (rate * 15) / (tempo * hop)
     dirty = true
@@ -95,7 +158,7 @@ export function prismKernel(
     // A held patch loaded into an empty processor must first collect some audio.
     if (!patch.freeze) held = false
     else if (!held && written >= loop + oldest) {
-      held = true
+      held = fresh = true
       read = 0
     }
     const feedback = patch.feedback! / 100
@@ -169,7 +232,27 @@ export function prismKernel(
     if ('cancel' in message) pulses.cancel(message.cancel)
     else pulses.push(message)
   }
-  return { configure, process, receive }
+  /** The frozen history with its oldest frame first, once for each freeze. A later turn of
+   * a knob can reach back further, so this is all of it. */
+  function frozen() {
+    if (!held || !fresh) return
+    fresh = false
+    const first = (head + count - written) % count
+    return { size, parts: [inOrder(history, 2 * size * first, 2 * size * written)] }
+  }
+  /** Stay frozen on the history of an earlier processor. It is silent before its start. */
+  function load(spectra: Float32Array) {
+    if (!size) return
+    const frames = Math.min(count, spectra.length / (2 * size))
+    history.fill(0)
+    history.set(spectra.subarray(spectra.length - 2 * size * frames))
+    head = frames % count
+    written = count
+    held = true
+    fresh = false
+    read = 0
+  }
+  return { configure, process, receive, frozen, load }
 }
 
 // Bundle the same self-contained numerical kernel for both live and offline rendering.
@@ -181,29 +264,41 @@ registerProcessor('wf-prismist', class extends AudioWorkletProcessor {
   constructor() {
     super()
     this.active = true
-    this.dsp = engine(sampleRate, fft, curve, ${pulseQueue.toString()})
+    this.dsp = engine(sampleRate, fft, curve, ${pulseQueue.toString()}, ${unroll.toString()})
     this.port.onmessage = ({data}) => {
       if (!data) this.active = false
       else if (data.patch) this.dsp.configure(data.patch, data.tempo)
+      else if (data.held) this.dsp.load(data.held)
       else this.dsp.receive(data)
     }
   }
   process(inputs, outputs) {
     if (!this.active) return false
     this.dsp.process(inputs[0][0], inputs[0][1], outputs[0][0], outputs[0][1], currentTime)
+    const frozen = this.dsp.frozen()
+    if (frozen) this.port.postMessage(frozen, [frozen.parts[0].buffer])
     return true
   }
 })
 `
 const load = audioModule(prismSource)
 
-const create: NonNullable<Module['create']> = (ctx, output) => {
+const create: NonNullable<Module['create']> = (ctx, output, strip) => {
   const input = ctx.createGain()
   let live: AudioWorkletNode | undefined, offline: ScriptProcessorNode | undefined
   let dsp: ReturnType<typeof prismKernel> | undefined
   let last: Patch | undefined,
     bpm = 0,
     closed = false
+  const shelf = soundShelf<Frozen>(ctx, 'prismist', strip)
+  // The freeze that an earlier processor began, until this one has it.
+  let waiting: Float32Array | undefined
+  function restore() {
+    if (!waiting || !(live || dsp)) return
+    dsp?.load(waiting)
+    live?.port.postMessage({ held: waiting })
+    waiting = undefined
+  }
   const pending: Message[] = []
   function fallback() {
     if (closed) return
@@ -211,6 +306,7 @@ const create: NonNullable<Module['create']> = (ctx, output) => {
     const kernel = prismKernel(ctx.sampleRate, fourier, delaySteps)
     dsp = kernel
     if (last) kernel.configure(last, bpm)
+    restore()
     for (const message of pending.splice(0)) kernel.receive(message)
     offline = ctx.createScriptProcessor(1024, 2, 2)
     offline.onaudioprocess = e => {
@@ -223,6 +319,8 @@ const create: NonNullable<Module['create']> = (ctx, output) => {
         to.getChannelData(1),
         e.playbackTime - from.length / ctx.sampleRate,
       )
+      const sound = kernel.frozen()
+      if (sound) shelf.keep(sound)
     }
     input.connect(offline)
     offline.connect(output)
@@ -238,7 +336,9 @@ const create: NonNullable<Module['create']> = (ctx, output) => {
     ready = load(ctx).then(() => {
       if (closed) return
       live = new AudioWorkletNode(ctx, 'wf-prismist', { outputChannelCount: [2] })
+      live.port.onmessage = ({ data }: MessageEvent<Omit<Frozen, 'rate'>>) => shelf.keep(data)
       if (last) live.port.postMessage({ patch: last, tempo: bpm })
+      restore()
       for (const message of pending.splice(0)) live.port.postMessage(message)
       input.connect(live)
       live.connect(output)
@@ -248,10 +348,19 @@ const create: NonNullable<Module['create']> = (ctx, output) => {
     ready,
     update(p, _root, tempo) {
       if (last && bpm === tempo && device.dials.every(d => p[d.key] === last?.[d.key])) return
+      const first = !last
       last = { ...p }
       bpm = tempo
       dsp?.configure(last, bpm)
       live?.port.postMessage({ patch: last, tempo: bpm })
+      if (!p.freeze) {
+        shelf.drop()
+        waiting = undefined
+      } else if (first) {
+        const sound = shelf.read()
+        waiting = sound && refit(sound, 256 << p.size!, ctx.sampleRate)
+        restore()
+      }
     },
     pulse(p, { step, time }) {
       if (p.travel) send({ step, time })
@@ -267,6 +376,7 @@ const create: NonNullable<Module['create']> = (ctx, output) => {
         offline.disconnect()
       }
       if (live) {
+        live.port.onmessage = null
         live.port.postMessage(null)
         live.port.close()
         live.disconnect()
