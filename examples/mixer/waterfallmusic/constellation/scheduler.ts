@@ -8,6 +8,7 @@ import {
   type Pulse,
 } from '@waterfallmusic/sdk/constellation/host'
 import type { Attack, Controller, NoteGrid } from '@waterfallmusic/sdk/constellation/types'
+import type { StepSequence } from '@waterfallmusic/sdk/sequence'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
@@ -26,7 +27,7 @@ const epsilon = 1e-9
 /** The wire has already applied PX timing, channel routing, solo and MIDI FX.
  * Invert the swung clock once, including the straight last step of an odd bar.
  * The host restores absolute seconds using the actual span of each pulse. */
-function gridFor(score: Score): NoteGrid {
+function gridFor(score: StepSequence): NoteGrid {
   const channels = new Map<number, Attack[]>()
   const pan = new Map<number, number>()
   const volume = new Map<number, number>()
@@ -334,6 +335,62 @@ export function prepareRack(
     while (going() && performance.now() < until && !work())
     await take
   })()
+}
+
+// Give a live key its own set of receivers. An autonomous pattern, a
+// recorder or an insert must never be restarted by a keyboard gesture.
+export function keyRack(
+  song: MusicProject,
+  score: StepSequence,
+  ctx: AudioContext,
+  outputs: ReadonlyMap<number, GainNode>,
+  start: number,
+) {
+  const rack: Rack = {}
+  for (const [id, slot] of Object.entries(song.constellation)) {
+    if (
+      slot?.on &&
+      slot.channel &&
+      outputs.has(slot.channel) &&
+      devices[id]?.kind === 'instrument' &&
+      devices[id]?.midi
+    )
+      rack[id] = slot
+  }
+  if (!Object.keys(rack).length) return
+  const notes = gridFor(score)
+  const root = song.live.audioRoot * (song.receiver.tuning / standardA)
+  const swing = song.settings.audioSwing / 100
+  const quiet = ctx.createGain()
+  const host = createRack(
+    ctx,
+    { Synth: quiet, Falls: quiet, Wf33: quiet, Drums: quiet, Field: quiet, Drone: quiet, Bells: quiet },
+    undefined,
+    channel => ({
+      node: outputs.get(channel)!,
+      gain: 1,
+      pan: notes.pan?.get(channel) ?? 0,
+    }),
+    undefined,
+    undefined,
+    song.scene,
+    start,
+  )
+  try {
+    host.update(rack, 0, root, score.tempo, notes)
+    for (let step = 0; step < score.length; step++) {
+      const at = score.stepTime(step)
+      host.pulse(step, start + at, score.stepTime(step + 1) - at, root, {
+        notes,
+        swing,
+        barSteps: score.length,
+      })
+    }
+    return host.stop
+  } catch (error) {
+    host.stop()
+    throw error
+  }
 }
 
 /** The transport drives this object from its existing audio tick or offline

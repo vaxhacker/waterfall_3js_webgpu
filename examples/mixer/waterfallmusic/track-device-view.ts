@@ -43,6 +43,7 @@ import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import '@waterfallmusic/sdk/editors'
 import '@waterfallmusic/sdk/generators/panel'
 import '@waterfallmusic/sdk/midi-effects-panel'
+import '@waterfallmusic/sdk/piano'
 import '@waterfallmusic/sdk/piano-roll'
 import '@waterfallmusic/sdk/sampler'
 import dusk from './cascade-dusk.webp'
@@ -152,6 +153,9 @@ function studioView(id: string, { studio }: DeviceContext, picture?: MusicProjec
 
 const views: Record<string, View> = {
   chain(id, { project, transport, device }) {
+    if (id === 'piano')
+      return html`<music-piano .transport=${transport}
+      .channel=${device.channel}></music-piano>`
     if (isBasic(id)) return basicView(id, device, project)
     const model = deviceBank.get(id)
     const settings = device.settings
@@ -338,6 +342,7 @@ export function previewDevice(
     return html`<midi-sampler .sampler=${project.sampler} .sequence=${sequence}></midi-sampler>`
   if (bank === 'wf33' || bank === 'studio') return studioView(id || bank, context, project)
   if (bank !== 'chain') return nothing
+  if (id === 'piano') return html`<music-piano inert></music-piano>`
   if (isBasic(id)) {
     const { name, fields } = midiDevices[id]
     const { values } = sequence.chain(channel)

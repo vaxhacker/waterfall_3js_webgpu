@@ -148,7 +148,7 @@ async function foldOnAdd() {
 async function everyFace() {
   const { tab, chain, add, guests } = await open(1440, 960)
   const faces = {
-    'px': 'midi-step-editor', 'generator:millrace': 'music-generator', 'chain:glassfin': '[data-model="glassfin"]',
+    'px': 'midi-step-editor', 'chain:piano': 'music-piano', 'generator:millrace': 'music-generator', 'chain:glassfin': '[data-model="glassfin"]',
     'wf33': 'wf33-studio', 'sampler': 'midi-sampler', 'constellation:cascade8': '[data-device="cascade8"] .face > *',
     'studio:panford': 'pan-ford-studio', 'strip:Glue': 'master-compressor', 'strip:AUDIOWARMER': 'audiowarmer-device',
     'strip:EQ': 'eq-studio', 'strip:Reverb': 'reverb-device', 'strip:EQ+': 'vintage-panel[inline]',

@@ -134,7 +134,7 @@ function expectedDeviceKeys() {
   return [
     'px', 'roll', 'wf33', 'sampler',
     ...Object.keys(generators).map(id => 'generator:' + id),
-    ...['pitch', 'range', 'velocity', 'length', 'timing', ...deviceBank.keys()].map(id => 'chain:' + id),
+    ...['piano', 'pitch', 'range', 'velocity', 'length', 'timing', ...deviceBank.keys()].map(id => 'chain:' + id),
     ...effects.map(id => 'strip:' + id),
     ...vintageUnits.map(unit => 'strip:EQ+:' + unit.id),
     ...Object.keys(constellation).map(id => 'constellation:' + id),
@@ -1393,8 +1393,8 @@ test('every device with numbers takes its factory programs and reads them back',
   for (const row of catalog()) {
     const uid = addDevice(project, n, row.key)
     const device = trackDevices(project, n).find(d => d.uid === uid)
-    if (row.key === 'roll') {
-      assert.equal(device.settings, undefined, 'Notes belong to the song')
+    if (row.key === 'roll' || row.key === 'chain:piano') {
+      assert.equal(device.settings, undefined, row.key + ' has no sound patch')
       device.remove()
       continue
     }
@@ -2022,4 +2022,107 @@ test('installing a roll preserves every source and its position in an ordered ch
   on(p, n, 'roll').remove()
   assert.deepEqual(s.score(n).notes, score)
   assert.equal(docs.save(), before)
+})
+
+test('Piano passes the exact performance and plays from its position without writing a pattern', t => {
+  const { project: p, docs } = desk(t)
+  const n = p.addMidiTrack()
+  const s = p.sequence
+  addDevice(p, n, 'px')
+  s.setStep(n, 1, { note: 60, gate: 82, velocity: 91, releaseVelocity: 33 })
+  addDevice(p, n, 'chain:pitch')
+  on(p, n, 'chain:pitch').settings.write({ semitones: 7 })
+  const before = s.messages()
+  const piano = () => on(p, n, 'chain:piano')
+  const input = () => s.score(n, 'piano').notes.map(h => h.note)
+  const strike = () => s.pianoVoice(n, 60, 97)?.tap(n, 'channel').map(h => [h.note, h.velocity])
+  addDevice(p, n, 'chain:piano')
+  assert.deepEqual(input(), [67])
+  assert.deepEqual(strike(), [[60, 97]])
+  assert.deepEqual(s.messages(), before)
+  piano().moveTo(1)
+  assert.deepEqual(keys(p, n), ['px', 'chain:piano', 'chain:pitch'])
+  const saved = docs.save()
+  assert.deepEqual(input(), [60])
+  assert.deepEqual(strike(), [[67, 97]])
+  assert.equal(docs.save(), saved)
+  piano().moveTo(0)
+  assert.deepEqual(input(), [])
+  assert.deepEqual(strike(), [[67, 97]])
+  assert.deepEqual(s.messages(), before)
+  piano().setBypassed(true)
+  assert.equal(strike(), undefined)
+  assert.deepEqual(s.messages(), before)
+  docs.load(saved)
+  assert.deepEqual(input(), [60])
+  assert.deepEqual(strike(), [[67, 97]])
+  piano().remove()
+  assert.equal(strike(), undefined)
+  assert.deepEqual(s.messages(), before)
+})
+
+test('Piano reaches downstream tracks and their instruments without replaying other sources', t => {
+  const { project: p } = desk(t)
+  const from = p.addMidiTrack(), to = p.addMidiTrack(), other = p.addMidiTrack()
+  const s = p.sequence
+  addDevice(p, from, 'chain:piano')
+  s.setRouting(from, { to })
+  s.setStep(other, 1, { note: 83, velocity: 97 })
+  addDevice(p, other, 'generator:millrace')
+  addDevice(p, to, 'chain:pitch')
+  on(p, to, 'chain:pitch').settings.write({ semitones: -12 })
+  addDevice(p, to, 'chain:piano')
+  addDevice(p, to, 'chain:range')
+  on(p, to, 'chain:range').settings.write({ highNote: 70 })
+  addDevice(p, to, 'chain:glassfin')
+  const key = note => s.pianoVoice(from, note, 113)
+  assert.deepEqual(key(72).score(from, 'piano').notes, [])
+  const onWire = n => key(n).messages().filter(e => e.bytes[0] >> 4 === 9).map(e => e.bytes)
+  const released = key(72).messages().filter(e => e.bytes[0] >> 4 === 8)
+  assert.deepEqual(released.map(e => e.bytes.slice(0, 2)), [[0x80, 72], [0x81, 60]])
+  assert.deepEqual(onWire(72), [[0x90, 72, 113], [0x91, 60, 113]])
+  assert.deepEqual(key(95).score(to, 'piano').notes.map(h => h.note), [83])
+  assert.deepEqual(onWire(95), [[0x90, 95, 113]])
+  s.setChannel(from, { mute: true })
+  assert.deepEqual(onWire(72), [])
+})
+
+test('Piano follows the bypass, layer and input modes of the devices after it', t => {
+  const { project: p } = desk(t)
+  const n = p.addMidiTrack()
+  const s = p.sequence
+  addDevice(p, n, 'chain:piano')
+  const strike = () => s.pianoVoice(n, 60, 95).score(n).notes.map(h => h.note)
+  addDevice(p, n, 'chain:millwheel')
+  assert.deepEqual(strike(), [])
+  const wheel = on(p, n, 'chain:millwheel')
+  wheel.setBypassed(true)
+  assert.deepEqual(strike(), [60])
+  wheel.setBypassed(false)
+  s.editChain(n, { layer: 'millwheel', on: true })
+  assert.deepEqual(strike(), [60])
+  wheel.remove()
+  addDevice(p, n, 'chain:ionbath')
+  const bath = on(p, n, 'chain:ionbath')
+  assert.deepEqual(strike(), [])
+  bath.settings.write({ trigger: 1 })
+  assert.deepEqual(strike(), [60])
+  bath.remove()
+  addDevice(p, n, 'generator:acidrain')
+  assert.equal(on(p, n, 'generator:acidrain').settings.read().stepSource, 1)
+  assert.ok(strike().length)
+  assert.deepEqual(s.score(n).notes, [])
+})
+
+test('Piano alone leaves off-grid attacks and releases across bars unchanged', t => {
+  const { project: p } = desk(t)
+  const n = p.addMidiTrack()
+  const s = p.sequence
+  s.clock(122)
+  s.setNotes(n, { length: 32, notes: [strike(.38, .75), strike(15.3, 3.33), strike(29.4, .8)] })
+  const before = s.messages()
+  addDevice(p, n, 'chain:piano')
+  assert.deepEqual(s.messages(), before)
+  assert.deepEqual(s.score(n, 'piano').notes, s.score(n).notes)
+  assert.deepEqual(s.pianoVoice(n, 61, 74).score(n).notes.map(h => h.note), [61])
 })

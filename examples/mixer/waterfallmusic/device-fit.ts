@@ -90,7 +90,7 @@ export function trackSignal(project: MusicProject, channel: number): TrackSignal
   })
   // Mute and solo are for now. The chain is judged as if this track plays.
   const muted = !sequence.enabled(channel, true)
-  const notes = input || (muted ? written : sequence.score(channel).notes.length > 0)
+  const notes = input || on.includes('piano') || (muted ? written : sequence.score(channel).notes.length > 0)
 
   const instruments = working.filter(({ device }) => device.render && device.kind !== 'effect')
   const alone = instruments.some(({ device, patch }) => device.continuous?.(patch))

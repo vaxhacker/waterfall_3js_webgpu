@@ -210,7 +210,7 @@ export class DeviceWindows extends EventTarget {
       get title() {
         return name + ' · ' + placeLabel(project, view.place)
       },
-      icon: entry?.key === 'roll' ? 'piano' : 'sliders',
+      icon: entry?.key === 'roll' || entry?.key === 'chain:piano' ? 'piano' : 'sliders',
       width: entry ? deviceWidth(entry.key) : 900,
       // One size for this device on every track.
       size: entry ? 'device-' + entry.key : 'device-chain',

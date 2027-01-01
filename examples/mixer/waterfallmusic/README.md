@@ -119,6 +119,14 @@ In the SDK, `sequence.selectChannel(n)` changes editor focus without editing the
 
 This is an independent implementation based on the multitrack [Monolake PX18 v7 Max archive at Cycling ’74](https://cycling74.com/tools/henke-px18). [Robert Henke credits Gerhard Behles as co-author](https://www.roberthenke.com/interviews/px-18.html). The 29 October 2001 patch `PX18_1029_1231`, its `THE_ENGINE` subpatch and `PX18v.7_manual` document 12 tracks, 16 steps, independent running and visible patterns, bar offsets and note timing. The archive and its externals are separate from the Music build. PX-24XXL uses the WaterfallMusic transport and shared swing. The original Timeline, Groove, Scramble, MIDI clock output and recording features are outside this implementation.
 
+## Piano
+
+On a MIDI track, choose **Add device** and search for **Piano**. Drag it to the start or anywhere among the MIDI devices. Incoming notes light up mint green and pass through unchanged. The **In** display also names notes outside the visible octaves.
+
+Press and hold with a mouse or finger, or focus a key and hold Space or Enter. Your notes light up gold. Use **−** and **+** to change octaves. Add an instrument to hear the keys, or route the notes to another track. Playing works with the transport stopped and leaves the written pattern alone.
+
+Try moving Piano across Transpose. Before Transpose, the keyboard shows the original pitches and Transpose shifts what you play. After Transpose, you see the shifted notes and your own keys play at the pitches shown.
+
 ## Piano Roll
 
 Select a track in **MIDI Mixer** and choose **Add device → MIDI → Piano Roll**. The grid shows that track’s pattern, generated phrases or incoming notes. Open it in its own window to keep editing that track while you work on another one. Close the window to return the grid to the chain. When a generator follows track keys or steps, you edit the notes going into it. The generator still acts on those notes as you play. The first edit gives the track its own copy. Press **×** beside **Piano Roll** in the device chain to return to the original sources.
@@ -502,6 +510,7 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/device-card`                                  | `music-device-card`: one device large, with its icons, face and presets                                                    |
 | `@waterfallmusic/sdk/device-facts`, `/device-fact-icons`           | What each device and factory preset needs and gives, and an element that shows it as icons                                 |
 | `@waterfallmusic/sdk/device-fit`                                   | `trackFit(project, channel)`: what would not work on a track now, and why                                                  |
+| `@waterfallmusic/sdk/piano`, `/piano-player`                       | The playable MIDI keyboard and the desk’s live note player, with a separate release for each press                          |
 | `@waterfallmusic/sdk/piano-roll`, `/roll-grid`                     | The Piano Roll device and its grid as a separate element, `notes` in, `roll-change` out                                    |
 | `@waterfallmusic/sdk/roll-notes`, `/scales`                        | Note edits, keys and chords as plain functions                                                                             |
 | `@waterfallmusic/sdk/device-tags`                                  | Folder, tags, help and search words of each device. `catalog()` takes them from here                                       |

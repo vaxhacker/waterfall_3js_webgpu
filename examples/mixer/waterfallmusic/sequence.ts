@@ -20,6 +20,8 @@ import {
   isBasic,
   onBarLine,
   onSong,
+  keyTriggered,
+  phraseSources,
   processChain,
 } from '@waterfallmusic/sdk/midi-effects'
 import {
@@ -2691,11 +2693,56 @@ export class StepSequence extends EventTarget {
     while (index < rows.length) order.push(rows[index++]!.key)
     return order
   }
+  private piano?: { channel: number; hit: Hit }
+  /** A live key has its own voice, routes and matching release. It never
+   * joins the written notes, the export, or the transport's scheduled lap.
+   * Keep post-FX listeners and followers, leaving their own patterns at rest. */
+  pianoVoice(channel: number, note: number, velocity: number) {
+    const chain = this.chains[address(channel)]!
+    if (!chain.order.includes('piano') || chain.bypassed.includes('piano')) return
+    integer(note, 0, 127)
+    integer(velocity, 1, 127)
+    const key = new StepSequence()
+    key.bpm = this.bpm
+    key.span = this.span
+    key.unit = this.unit
+    key.fixedBars = 1
+    key.generatorOnset = this.generatorOnset.bind(this)
+    key.straight = this.straight.bind(this)
+    key.parts = channelNumbers.map(n => this.channel(n))
+    key.outputs = this.outputs.slice()
+    key.layers = this.layers.slice()
+    key.racks = this.racks.slice()
+    key.instrumentChannels = new Set(this.instrumentChannels)
+    key.chains = this.chains.slice()
+    key.routes = this.routes.map(({ take, ...route }) =>
+      take?.active ? { ...route, take: { ...take, notes: [] } } : route,
+    )
+    key.sources = channelNumbers.map(lane => {
+      const state = this.playingGenerator(lane, this.playingSource(lane - 1))
+      const stages = this.sourceStages(lane, state).filter(s => s.id !== 'px')
+      return { active: null, patches: state.patches, stages }
+    })
+    key.piano = { channel, hit: { at: 0, note, velocity, length: key.length } }
+    return key
+  }
   private pipeline(n: number, plan: EventPlan) {
     const chain = this.chains[n - 1]!
     const rows = this.positioned(n)
-    if (!rows.length) return { chain, stages: undefined }
+    const strike = this.piano
+    if (!rows.length && !strike) return { chain, stages: undefined }
     const stages = new Map<string, (score: Score) => Score>()
+    if (strike) {
+      if (strike.channel === n) stages.set('piano', score => ({ ...score, notes: [strike.hit] }))
+      // Independent phrases are already playing. A layered generator lets
+      // this key through, a replacement consumes it without another attack.
+      for (const id of chain.order) {
+        const device = deviceBank.get(id)
+        if (device?.kind !== 'generator' || chain.bypassed.includes(id) || keyTriggered(chain, id)) continue
+        const pass = chain.layered?.includes(id) || (!device.render && !phraseSources.includes(id))
+        stages.set(id, score => (pass ? score : { ...score, notes: [] }))
+      }
+    }
     const groups = new Map<number, ReturnType<StepSequence['rollGroups']>>()
     for (const { lane, stage, key } of rows)
       stages.set(key, score => {
@@ -2704,6 +2751,8 @@ export class StepSequence extends EventTarget {
         // receiving channel. Only that channel's own patterns go quiet.
         const through = !this.parts[n - 1]!.solo && plan.soloPath?.has(n)
         const follows = this.sources[lane - 1]!.patches[stage.id]?.stepSource
+        if (strike && !stage.bypass && !follows) return stage.layer ? score : { ...score, notes: [] }
+        if (strike && !score.notes.length) return score
         if (!through && !groups.has(lane))
           groups.set(lane, this.rollGroups(lane, this.orderedStages(lane, n), this.lane(lane, plan).post))
         const placed = groups.get(lane)?.get(stage.id)
@@ -2848,6 +2897,7 @@ export class StepSequence extends EventTarget {
     let notes: Voiced[] = []
     let score: Score | undefined
     if (
+      this.piano ||
       plan.controllers.has(n) ||
       input.some(h => h.gesture) ||
       // Timing can bring in the only expressive note from an adjacent bar.

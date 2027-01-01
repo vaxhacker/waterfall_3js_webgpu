@@ -414,7 +414,7 @@ const programs = (spec: DeviceDefinition, keys?: readonly string[]) => () =>
   })
 
 const basicDefaults = { semitones: 0, lowNote: 0, highNote: 127, curve: 0, gateScale: 100, offsetMs: 0 }
-const basicPrograms: Record<BasicDevice, Factory> = {
+const basicPrograms: Record<Exclude<BasicDevice, 'piano'>, Factory> = {
   pitch: [
     { name: 'Octave down', patch: { semitones: -12 } },
     { name: 'Fifth up', patch: { semitones: 7 } },
@@ -439,7 +439,7 @@ const basicPrograms: Record<BasicDevice, Factory> = {
 }
 function chainSettings({ sequence }: MusicProject, channel: number, id: string): DeviceSettings {
   const entry = entries.get(chainKey(id))!
-  if (isBasic(id)) {
+  if (isBasic(id) && id !== 'piano') {
     const { fields } = midiDevices[id]
     return settingsOf(
       entry,
@@ -845,7 +845,7 @@ function chainRows(project: MusicProject, channel: number): TrackDevice[] {
     return row(channel, entries.get(chainKey(id))!, {
       bypassed: off || chain.bypassed.includes(id),
       ...movement,
-      settings: chainSettings(project, channel, id),
+      ...(id !== 'piano' && { settings: chainSettings(project, channel, id) }),
       setBypassed: bypass =>
         project.batch(() => {
           sequence.editChain(channel, { bypass: id, off: bypass })
@@ -1183,7 +1183,12 @@ function install(project: MusicProject, channel: number, entry: CatalogEntry) {
     const patch = state.patches[id] ?? deviceDefaults(generators[id]!)
     const route = sequence.routing(lane)
     const written = sequence.usesPx(lane)
-    const incoming = !!route.feed || !!route.take?.active || sequence.score(channel).notes.length > 0
+    const { order, bypassed } = sequence.chainLayout(channel)
+    const incoming =
+      !!route.feed ||
+      !!route.take?.active ||
+      (order.includes('piano') && !bypassed.includes('piano')) ||
+      sequence.score(channel).notes.length > 0
     if (!state.stages && !state.active && !state.px && !written && !incoming && !after) {
       sequence.setGenerator(lane, { ...state, active: id, patches: { ...state.patches, [id]: patch } })
       return

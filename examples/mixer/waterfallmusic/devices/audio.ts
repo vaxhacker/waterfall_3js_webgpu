@@ -3,9 +3,9 @@ import { guitarBypassed } from '@waterfallmusic/sdk/guitar/devices'
 import { recording } from '@waterfallmusic/sdk/devices/tape'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
-import { channelNumbers } from '@waterfallmusic/sdk/sequence'
+import { channelNumbers, type StepSequence } from '@waterfallmusic/sdk/sequence'
 import { defaultsFor, deviceBank } from '@waterfallmusic/sdk/devices/bank'
-import { chainCycles, type MidiChain } from '@waterfallmusic/sdk/midi-effects'
+import { chainCycles, keyTriggered, type MidiChain } from '@waterfallmusic/sdk/midi-effects'
 import {
   inputNotes,
   type AudioFrame,
@@ -602,6 +602,43 @@ export function renderLaps(song: MusicProject, laps: readonly Lap['takes'][]): R
   })
 }
 
+// Only the voice under this key. Autonomous instruments already have their
+// own players. Keep the song's patch, pad bank, effects and channel controls.
+export function renderKey(song: MusicProject, sequence: StepSequence, channel: number) {
+  const score = sequence.score(channel)
+  const inputs: RenderedPart[] = []
+  if (song.receiver.channel === channel) {
+    const buffer = song.receiver.render(undefined, song.performance, true, 0, sequence)
+    inputs.push({ channel, source: 'Wf33', buffer })
+  }
+  if (song.sampler.routing.channel === channel) {
+    const buffer = song.sampler.render(sequence)
+    if (buffer) inputs.push({ channel, source: 'Grains', buffer })
+  }
+  const chain = sequence.chain(channel)
+  const processors = processorsOf(chain).filter(id => {
+    const device = deviceBank.get(id)!
+    return (
+      device.kind === 'effect' ||
+      (device.kind === 'generator' && keyTriggered(chain, id)) ||
+      (device.kind === 'instrument' && !device.continuous?.(patchOf(chain, id)))
+    )
+  })
+  if (!processors.length) return inputs
+  const fed = inputs.length > 0
+  return renderChannel(
+    song,
+    channel,
+    processors,
+    [{ score, inputs, fed }],
+    false,
+    fed,
+    undefined,
+    undefined,
+    sequence,
+  )
+}
+
 function renderChannel(
   song: MusicProject,
   channel: number,
@@ -611,9 +648,9 @@ function renderChannel(
   fed: boolean,
   lap?: Lap,
   previous?: readonly RenderedPart[],
+  sequence: StepSequence = song.sequence,
 ): RenderedPart[] {
-  const { sequence } = song
-  const cache = cacheOf(song)
+  const cache = sequence === song.sequence ? cacheOf(song) : new Map<string, Render>()
   const part = sequence.channel(channel)
   const chain = sequence.chain(channel)
   // The last lap repeats. It alone can be shorter than the cycle of the song.

@@ -132,7 +132,7 @@ test('what is greyed out does nothing there, and what is not works', t => {
       const known = facts.factsOf(key)
       const idle = fit?.state === 'idle'
       seen[idle ? 'idle' : 'free']++
-      if (key === 'px' || key === 'roll') {
+      if (key === 'px' || key === 'roll' || key === 'chain:piano') {
         // Adding the editor alone must not change what plays.
         assert.equal(idle, false)
         assert.deepEqual(after.notes, before.notes)

@@ -165,6 +165,7 @@ export function applyMidiEffects(
 /** One instance of each processor per part, like audio inserts. The order
  * controls processing. Removing a device parks its controls for reinsertion. */
 export const midiDevices = {
+  piano: { name: 'Piano', fields: [] },
   pitch: { name: 'Transpose', fields: ['semitones'] },
   range: { name: 'Note range', fields: ['lowNote', 'highNote'] },
   velocity: { name: 'Velocity', fields: ['curve'] },
@@ -227,6 +228,23 @@ export interface MidiChain {
   bypassed: MidiDevice[]
   values: Record<MidiControl, number>
 }
+// Some pattern instruments can be driven by incoming keys instead of
+// their own clock. A live press runs only those modes, never the pattern.
+export function keyTriggered(chain: MidiChain, id: string) {
+  const patch = chain.patches?.[id] ?? defaultsFor(deviceBank.get(id)!)
+  switch (id) {
+    case 'ionbath':
+    case 'shardpad':
+      return !!patch.trigger
+    case 'etchbox':
+      return !!patch.clock
+    case 'strataforge':
+      return patch.input !== 2
+    default:
+      return false
+  }
+}
+
 export type MidiChainEdit =
   | { layer: string; on: boolean }
   | { sampler: string; linked: boolean }
@@ -354,7 +372,7 @@ export function midiProcessor(chain: MidiChain, seconds: number) {
   const v = chain.values
   const stages = chain.order
     .filter(isBasic)
-    .filter(key => !chain.bypassed.includes(key))
+    .filter(key => key !== 'piano' && !chain.bypassed.includes(key))
     .map(key => {
       if (key === 'pitch')
         return (hit: MidiHit) => {
@@ -481,6 +499,8 @@ export function processChain(chain: MidiChain, source: Score, before?: string, s
       score = { ...placed, notes: placed.notes.map(hit => ({ ...hit, at: onLine(hit.at) })) }
       continue
     }
+    // Monitoring never rounds note times or changes their identity.
+    if (id === 'piano') continue
     if (isBasic(id)) {
       const run = onSong(source, seconds => midiProcessor({ ...chain, order: [id] }, seconds))
       const next: Hit[] = []

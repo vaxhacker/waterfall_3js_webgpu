@@ -97,6 +97,8 @@ export const deviceStories: Readonly<Record<string, string>> = {
     'One key, repeated, at considerable altitude. The captain asked us to count the accents, and every fifth one was heavier, and we all felt better. Set how many hits fit the span and where they sit. Good for a hi-hat, a bass that will not let go, or a long runway.',
 
   // ── MIDI · Note tools ───────────────────────────────────────────────────
+  'chain:piano':
+    'A player piano arrived at the station with two benches. Every key the train played lit up green. I sat down at the other end and filled in the gaps until the last carriage went by.',
   'chain:pitch':
     'My uncle moved house by lifting it. Same rooms, same curtains, same argument in the kitchen, seven steps further up the hill. Everything you play goes along in just that way, up or down by semitones, and nothing is broken in the move. The view of the estuary is much improved.',
   'chain:range':

@@ -131,7 +131,8 @@ export async function measureDevices(rate) {
   for (const key of ['px', 'roll']) add(key, ['makesNotes'])
   // Both receivers return silence for an empty score. See receiver.ts and sampler.ts.
   for (const key of ['wf33', 'sampler']) add(key, ['needsNotes', 'makesSound'])
-  for (const id of Object.keys(api.midiDevices)) add('chain:' + id, ['needsNotes', 'sendsNotes'])
+  for (const id of Object.keys(api.midiDevices))
+    add('chain:' + id, [id === 'piano' ? 'makesNotes' : 'needsNotes', 'sendsNotes'])
   const measure = measureChain(api, rate)
   for (const d of api.deviceBank.values())
     // As somebody adds it.

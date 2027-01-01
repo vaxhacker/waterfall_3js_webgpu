@@ -49,6 +49,15 @@ function exercise(project, key) {
   const uid = devices().find(d => d.entry.key === key)?.uid ?? addDevice(project, n, key)
   const find = () => devices().find(d => d.uid === uid)
   const device = find()
+  if (key === 'chain:piano') {
+    assert.equal(device.settings, undefined)
+    for (const note of [0, 127]) {
+      const voice = project.sequence.pianoVoice(n, note, 127)
+      assert.deepEqual(voice.score(n).notes.map(h => h.note), [note])
+    }
+    device.remove()
+    return 0
+  }
   if (key === 'roll') {
     assert.equal(device.settings, undefined)
     const s = project.sequence

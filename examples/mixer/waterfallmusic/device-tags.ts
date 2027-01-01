@@ -139,6 +139,7 @@ export const deviceFolders: Record<TaggedKind, Record<string, Record<string, rea
       'chain:reedgate': ['length', 'velocity'],
     },
     'Pitch, range and scale': {
+      'chain:piano': ['keys', 'utility'],
       'chain:pitch': ['pitch', 'utility'],
       'chain:range': ['utility'],
       'chain:cliffshift': ['pitch', 'utility'],
@@ -402,6 +403,7 @@ const help: Record<string, string> = {
   'chain:sandclock': 'Bends the timing inside a region of the pattern.',
   'chain:tidegate': 'Sets where notes end: at the next attack, as recorded or short.',
   'chain:reedgate': 'Controls when notes are released and how hard, with latch.',
+  'chain:piano': 'A playable keyboard that lights up incoming notes and passes them through.',
   'chain:pitch': 'Moves every note up or down by up to 48 semitones.',
   'chain:range': 'Keeps the notes between two keys and drops the rest.',
   'chain:cliffshift': 'Transposes notes by semitones or scale degrees and folds them into a key range.',
@@ -652,6 +654,7 @@ const words: Record<string, string> = {
   'chain:sandclock': 'warp groove',
   'chain:tidegate': 'legato gate',
   'chain:reedgate': 'gate',
+  'chain:piano': 'keyboard monitor input thru pass through live keys',
   'chain:pitch': 'transpose',
   'chain:range': 'split',
   'chain:basinmap': 'transpose',

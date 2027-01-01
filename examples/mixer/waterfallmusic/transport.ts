@@ -8,6 +8,7 @@ import {
   type Lap,
   type RenderedPart,
 } from '@waterfallmusic/sdk/devices/audio'
+import { PianoPlayer } from '@waterfallmusic/sdk/piano-player'
 import { musicOutput } from '@waterfallmusic/sdk/output'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
 import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
@@ -540,7 +541,9 @@ export class MusicTransport extends EventTarget {
   private activeDuration = 0
   private activePatch: string | undefined
   private playingVersion = -1
+  readonly piano = new PianoPlayer(this)
   private readonly invalidateNotes = () => {
+    this.piano.stop()
     this.activePatch = undefined
   }
   private readonly recallEdited = () => {
@@ -1025,6 +1028,7 @@ export class MusicTransport extends EventTarget {
   }
   private edited = (event: Event) => {
     if (this.revising) return
+    if (this.piano.active && !this.playing) this.project.update(this.position, 0)
     if (event instanceof AudioRoutingChange) {
       // A mixer edge can make an armed capture feed its own input.
       const ctx = this.project.audio.context
@@ -1204,6 +1208,7 @@ export class MusicTransport extends EventTarget {
   }
   async play() {
     if (this.closed || this.playing || this.starting) return
+    this.piano.stop()
     this.project.sampler.stopAudition()
     if (this.offset >= this.duration) this.offset = this.rounds = 0
     if (this.project.clips.playbackContext())
@@ -1355,6 +1360,7 @@ export class MusicTransport extends EventTarget {
     this.rack = undefined
     this.gates?.close()
     this.gates = undefined
+    this.piano.stop()
     this.project.audio.close()
     this.state = paused ? 'paused' : 'stopped'
     this.offset = offset

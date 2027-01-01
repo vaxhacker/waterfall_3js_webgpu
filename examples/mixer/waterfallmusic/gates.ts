@@ -52,17 +52,23 @@ export function gateEnvelope(channel: number, messages: readonly MidiEvent[]): E
 export class InstrumentInputs {
   private paths = new WeakMap<
     GainNode,
-    { source: GainNode; destination?: GainNode; pan?: StereoPannerNode }
+    { input: GainNode; source: GainNode; destination?: GainNode; pan?: StereoPannerNode }
   >()
   /** Every source stays silent until a MIDI channel connects it. */
   readonly patch = (strips: Record<Bus, GainNode>) => {
     const sources = { ...strips, genericStrips: true }
     for (const id of Object.keys(strips) as Bus[]) {
       const source = strips[id].context.createGain()
-      this.paths.set(strips[id], { source })
-      sources[id] = source
+      const input = strips[id].context.createGain()
+      input.connect(source)
+      this.paths.set(strips[id], { input, source })
+      sources[id] = input
     }
     return sources
+  }
+  /** A live key owns a separate gate. Releasing it leaves scheduled keys alone. */
+  keyInput(strip: GainNode) {
+    return this.paths.get(strip)?.input
   }
   /** Send the source of a strip to a strip, placed by a MIDI pan from 0 to 127
    * where 64 is the center. Without a destination it is disconnected. */
