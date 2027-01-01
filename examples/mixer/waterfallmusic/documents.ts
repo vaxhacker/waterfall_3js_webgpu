@@ -530,12 +530,21 @@ function summary(
   for (const n of channelNumbers) {
     const index = sequence.primary(n) - 1
     let count = hits[index] ?? 0
-    const take = routing[n - 1]?.take
-    if (take?.active) {
-      hits[index] = count + take.notes.filter(note => note.at < sequence.length * sequence.bars).length
+    const { take, feed } = routing[n - 1] ?? {}
+    const source = sequence.generator(n)
+    if (take?.active || feed) {
+      // The notes that this track listens to count on the one they come from.
+      // Its own are the drawn ones or its steps, and each phrase beside them.
+      const own = take?.active ? take.notes : sequence.pxEnabled(n) ? sequence.steps(n) : []
+      const last = take?.active ? sequence.length * sequence.bars : sequence.length
+      count += own.filter((note, i) => note.velocity > 0 && ('at' in note ? note.at : i) < last).length
+      const printed = sequence.printedSources(n)
+      for (const { id, bypass } of sequence.sourceStages(n))
+        if (id !== 'px' && !bypass && !source.patches[id]?.stepSource && !printed.includes(id))
+          count += generatorPreview(sequence, n, { active: id, patches: source.patches }).notes.length
+      hits[index] = count
       continue
     }
-    const source = sequence.generator(n)
     if (source.stages) {
       hits[index] = count + sequence.tap(n, 'pre').length
       continue

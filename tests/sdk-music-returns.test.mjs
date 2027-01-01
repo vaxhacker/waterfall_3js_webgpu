@@ -604,16 +604,16 @@ test('the automation of a removed PX neither holds a strip nor opens a send in a
   // Automation of its own on another track, which has nothing to do with these.
   s.setPattern(second, { ...s.pattern(second), on: true })
   const px = () => trackDevices(p, first).find(d => d.entry.key === 'px')
-  const read = () => [p.canMatchOutput(free), onlyStrip(p, b).paths[a]]
-  assert.deepEqual(read(), [false, 'sends'], 'PX moves the level of one strip and the send of another')
+  // The file of strip a keeps the way through b only while a can play into it.
+  const read = () => [p.canMatchOutput(free), onlyStrip(p, a).paths[b]]
+  const moving = [false, undefined], quiet = [true, 'sends']
+  assert.deepEqual(read(), moving, 'PX moves the level of one strip and the send of another')
   px().setBypassed(true)
-  const quiet = read()
-  assert.equal(quiet[0], true)
-  assert.notEqual(quiet[1], 'sends', 'Strip a has no way into b any more')
+  assert.deepEqual(read(), quiet)
   px().remove()
   assert.deepEqual(read(), quiet)
   addDevice(p, first, 'px')
-  assert.deepEqual(read(), [false, 'sends'])
+  assert.deepEqual(read(), moving)
 })
 
 test('a mixed stem keeps the group feeding its return and closes the other sends', t => {

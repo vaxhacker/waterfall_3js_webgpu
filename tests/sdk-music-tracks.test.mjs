@@ -596,6 +596,27 @@ test('a track is as empty after its last generator left as a new one', t => {
   assert.deepEqual(s.score(1).notes.map(h => h.note), [64])
 })
 
+test('a song counts each written note once, with a phrase beside a roll and without what a track listens to', t => {
+  const { p, docs, s } = chainDesk(t)
+  const count = () => docs.describe().hits.slice(0, 2)
+  s.setStep(2, 1, { note: 36, velocity: 90 })
+  s.setRouting(1, { feed: { source: 2, stage: 'channel' } })
+  assert.deepEqual(count(), [0, 1])
+  addDevice(p, 1, 'px')
+  assert.deepEqual(count(), [0, 1], 'with an empty PX')
+  on(p, 1, 'px').remove()
+  assert.deepEqual(count(), [0, 1], 'without it')
+  // One drawn note, and Millrace beside it.
+  s.setRouting(1, {})
+  s.setNotes(1, { length: 16, notes: [strike(0)] })
+  addDevice(p, 1, 'generator:millrace')
+  const played = s.score(1).notes.length
+  assert.ok(played > 1)
+  assert.deepEqual(count(), [played, 1])
+  on(p, 1, 'generator:millrace').setBypassed(true)
+  assert.deepEqual(count(), [1, 1])
+})
+
 test('ordered PX lands on the bar at 122 BPM after bypass and restore', t => {
   const { p, s, toggle } = chainDesk(t)
   s.clock(122, 16)
