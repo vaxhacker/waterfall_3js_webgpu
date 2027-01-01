@@ -166,11 +166,12 @@ export class MusicExplorer extends LitElement {
     .inline-editor { min-width:0; margin-left:-18px; }
     .inline-editor article { overflow:visible; padding:0 3px; border:0; }
     .inline-editor .title { margin-top:4px; }
-    .inline-editor .title h3, .inline-editor article nav, .inline-editor .control:has(> setting-row) > span { display:none; }
+    .inline-editor .title h3, .inline-editor article nav { display:none; }
     .inline-editor .title { gap:3px; }
     .inline-editor article .control { outline:none; padding:0; }
     .inline-editor .action { margin-top:5px; }
-    .inline-editor .controls { margin-bottom:10px; }
+    .inline-editor .controls { margin-bottom:12px; }
+    .inline-editor .control { scroll-margin-block:16px; }
     @container (width < 480px) {
       section.workspace { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0, 1fr); }
       tree-view { --step: 12px; --row: 36px; }
@@ -408,7 +409,7 @@ export class MusicExplorer extends LitElement {
         control.querySelector<HTMLElement>('input:not([hidden]), select, button:not(.address)') ??
         control
       target.focus({ preventScroll: true })
-      control.scrollIntoView({ block: 'nearest' })
+      control.scrollIntoView({ block: this.one ? 'center' : 'nearest' })
       control.setAttribute('data-ring', '')
       window.setTimeout(() => control.removeAttribute('data-ring'), 2000)
     }
@@ -564,7 +565,7 @@ export class MusicExplorer extends LitElement {
               ? nothing
               : html`<span class="address grip" draggable="true" title=${'Drag ' + row.label + ' to a folder'}></span>`
       }
-      ${row.field?.view()}</div>`
+      ${row.field?.view(compact || (this.one && !this.searching && !row.id.startsWith('~')))}</div>`
   }
 
   private toggleDetails(open: boolean) {
