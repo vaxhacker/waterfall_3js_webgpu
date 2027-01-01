@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { copyFile, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
+import { checkMusic } from '../tests/the-squirts/music-drift.mjs'
 import { buildDonut } from './sdk-donut.mjs'
 import { libraries, packExample } from './sdk-examples.mjs'
 import { install } from './sdk-install.mjs'
@@ -45,6 +46,11 @@ try {
   await install(folder, packages, ['lit', 'three', 'esbuild', 'typescript', '@types/three', '@webgpu/types'], {
     version, scripts: { build: 'node build.mjs', check: 'tsc --noEmit' },
   })
+  // Resolve the DSP in the actual consumer before publishing any Music page.
+  // Keep the evidence after the temporary installation is discarded.
+  const archive = resolve(process.env.WATERFALL_SQUIRT_ARCHIVE || '.cache/TheSquirts', version, 'installed')
+  await mkdir(archive, { recursive: true })
+  await checkMusic(await mkdtemp(join(archive, 'music-')), folder)
   // Resolve every path with the installed package resolver, including entries
   // that the app uses only for types or behind a dynamic import.
   execFileSync(process.execPath, ['--input-type=module', '--eval', `
