@@ -363,15 +363,20 @@ class Stack {
       this.phases.fill(v.phase)
       this.started = true
     }
-    this.left = this.right = 0
-    const count = this.phases.length
+    let left = 0,
+      right = 0
+    const { phases, spread, ratios } = this
+    const { band, fade, frame, inc } = v
+    const count = phases.length
     for (let k = 0; k < count; k++) {
-      const w = smoothRead(table, v.band, v.frame, v.fade, this.phases[k]!) / count
-      this.left += w * (1 - this.spread[k]!)
-      this.right += w * (1 + this.spread[k]!)
-      const next = this.phases[k]! + v.inc * this.ratios[k]!
-      this.phases[k] = next >= N ? next - N : next
+      const w = smoothRead(table, band, frame, fade, phases[k]!) / count
+      left += w * (1 - spread[k]!)
+      right += w * (1 + spread[k]!)
+      const next = phases[k]! + inc * ratios[k]!
+      phases[k] = next >= N ? next - N : next
     }
+    this.left = left
+    this.right = right
   }
 }
 
@@ -387,6 +392,8 @@ interface Voice {
   glide: number
   keyPitch: number
   fmPhase: number
+  fmShape: number
+  fmArea: number
   mod: VoiceMod
   filter: VoiceFilter
   releaseStart: number
@@ -681,6 +688,8 @@ export class Reader {
       mod: new VoiceMod(sr, midi, velocity, this.frame, this.clockFrame),
       filter: new VoiceFilter(sr),
       fmPhase: 0,
+      fmShape: -1,
+      fmArea: 0,
       releaseStart: 0,
       releaseFrames: 1,
       rest: Infinity,
@@ -694,9 +703,8 @@ export class Reader {
   }
   // Pitch modulation changes the recording stride and phase increment
   // together. The FM oscillator is never mixed into either audio channel.
-  private tune(v: Voice, p: Patch, speed: number, pitch: number, fine: number) {
+  private tune(v: Voice, p: Patch, speed: number, pitch: number, fine: number, bend: number) {
     v.keyPitch = v.time < v.glide ? v.glideFrom + ((v.midi - v.glideFrom) * v.time) / v.glide : v.midi
-    const bend = v.hit ? expression(v.hit, 'bend', v.time, v.duration) : 0
     const delta = ((v.keyPitch - v.midi) * p.tracking!) / 100 + v.mod.pitch + bend
     let ratio = delta ? 2 ** (delta / 12) : 1
     // Select the band by peak excursion to avoid switching at audio rate.
@@ -705,8 +713,14 @@ export class Reader {
     if (p.fm) {
       const rate = (p.fmFixed ? p.fmHz! : pitch * ratio * p.fmRatio!) * fine
       const step = Math.min(rate / this.sr, 0.49)
-      const next = (v.fmPhase + step) % 1
-      const mean = (fmArea(next, p.fmShape!) - fmArea(v.fmPhase, p.fmShape!)) / step
+      const end = v.fmPhase + step
+      const next = end >= 1 ? end - 1 : end
+      // Consecutive intervals share their boundary unless the shape changed.
+      const shape = p.fmShape!
+      const prior = shape === v.fmShape ? v.fmArea : fmArea(v.fmPhase, shape)
+      v.fmShape = shape
+      v.fmArea = fmArea(next, shape)
+      const mean = (v.fmArea - prior) / step
       // Keep the recording moving at both extremes without a bias at full depth.
       ratio *= 1 + Math.min(0.9999, v.mod.fmAmount * 0.01) * limit(mean, -1, 1)
       v.fmPhase = next
@@ -725,7 +739,7 @@ export class Reader {
   render(l: Float32Array, r: Float32Array) {
     l.fill(0)
     r.fill(0)
-    if (!this.audio) return
+    if (!this.audio || !l.length) return
     const { s, sr } = this,
       left = this.audio[0]!,
       right = this.audio[1] ?? left
@@ -743,23 +757,34 @@ export class Reader {
         const pitch = hz(base, this.concertA)
         const velocity = p.velocity === 100 ? v.vel : 1 - ((1 - v.vel) * p.velocity!) / 100
         const mod = v.mod
+        const bendHit = v.hit?.curves?.bend?.length ? v.hit : undefined
+        const bend = !bendHit && v.hit?.bend ? expression(v.hit, 'bend', v.time, v.duration) : 0
         const pressureHit =
           v.hit?.pressure !== undefined || v.hit?.curves?.pressure?.length ? v.hit : undefined
         const slideHit = v.hit?.timbre !== undefined || v.hit?.curves?.timbre?.length ? v.hit : undefined
+        const moving = mod.movingSources(
+          p,
+          !!pressureHit?.curves?.pressure?.length,
+          !!slideHit?.curves?.timbre?.length,
+        )
         // Key, patch, expression and wheel edits land on block boundaries.
-        // A plain held key only needs a new stride on the first frame.
+        // A held key always refreshes both modulation and tuning on the
+        // first sample. After that, update only what can still move.
         const changingPitch =
-          v.outgoing || p.fm || v.hit?.curves?.bend?.length || (v.glide && v.time < v.glide)
+          v.outgoing || p.fm || bendHit || (v.glide && v.time < v.glide) || mod.changesPitch(moving)
         for (let i = 0; i < l.length; i++) {
           if (v.rest <= 0 || (v.mode === 'sample' && v.pos >= v.len)) break
           const released = v.rest < Infinity
-          if (!i || mod.modulated || changingPitch) {
+          if (!i || moving) {
             const pressure = pressureHit
               ? expression(pressureHit, 'pressure', v.time, v.duration)
               : this.pressure
             const slide = slideHit ? expression(slideHit, 'timbre', v.time, v.duration) : this.slide
             mod.tick(p, s.tempo, v.time, released, this.wheel, pressure, slide)
-            this.tune(v, p, speed, pitch, fine)
+          }
+          if (!i || changingPitch) {
+            const amount = bendHit ? expression(bendHit, 'bend', v.time, v.duration) : bend
+            this.tune(v, p, speed, pitch, fine, amount)
           }
           if (released) {
             v.rest--

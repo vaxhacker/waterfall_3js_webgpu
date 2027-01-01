@@ -760,3 +760,64 @@ test('a pitched stereo attack matches separate mono reads of each channel', () =
     }
   }
 })
+
+test('FM shape edits refresh both ends of the phase interval on the first frame', () => {
+  const audio = toneAudio(0)
+  const patch = {
+    ...heldWave, root: 57, tune: 0, transpose: 0, octave: 0, fine: 0, fm: 1,
+    fmAmount: 73, fmFixed: 1, fmHz: 763, fmFine: 0, fmEnv: 0, pitchEnv: 0, modAmount: 0,
+  }
+  const s = settingsFor(patch)
+  const bank = buildTable(audio, 48000, s)
+  const reader = new Reader(48000)
+  reader.receive({ type: 'load', s, audio, bank })
+  reader.receive({ type: 'down', key: 'a', midi: 57, velocity: 121 })
+  reader.render(new Float32Array(127), new Float32Array(127))
+  const v = reader.voices[0]
+  const step = patch.fmHz / 48000
+  for (const [shape, area] of [
+    [3, t => Math.min(t, 1 - t)],
+    [2, t => t * (t - 1)],
+    [1, t => Math.min(t, 1 - t) * (2 * t - 1)],
+    [0, t => -Math.cos(t * 2 * Math.PI) / (2 * Math.PI)],
+  ]) {
+    reader.receive({ type: 'set', s: settingsFor({ ...patch, fmShape: shape }) })
+    const at = v.fmPhase
+    const mean = (area((at + step) % 1) - area(at)) / step
+    reader.render(new Float32Array(1), new Float32Array(1))
+    assert.ok(Math.abs(v.speed - (1 + 0.73 * mean)) < 1e-12, 'shape ' + shape)
+  }
+})
+
+test('held notes follow pitch and volume routes sample by sample across live edits', () => {
+  const audio = toneAudio(0)
+  const patch = {
+    ...heldWave, root: 57, route1Source: 9, route1Target: 1, route1Depth: 50,
+    route2Source: 11, route2Target: 4, route2Depth: 40, modAmount: 100,
+  }
+  const s = settingsFor(patch)
+  const bank = buildTable(audio, 48000, s)
+  const run = (block, curves) => {
+    const reader = new Reader(48000)
+    reader.receive({ type: 'load', s, audio, bank })
+    reader.receive({ type: 'down', key: 'a', midi: 57, velocity: 121, hit: { ...hit, bend: 2, curves }, length: 319 })
+    const left = new Float32Array(480), right = left.slice()
+    const render = (start, end) => {
+      for (let i = start; i < end; i += block) {
+        const stop = Math.min(end, i + block)
+        reader.render(left.subarray(i, stop), right.subarray(i, stop))
+      }
+    }
+    render(0, 127)
+    // The static key route sets pitch while a slide curve can still affect volume.
+    reader.receive({ type: 'set', s: settingsFor({ ...patch, route1Source: 7 }) })
+    render(127, 255)
+    reader.receive({ type: 'set', s: settingsFor({ ...patch, pitchEnv: 1, route1Source: 2 }) })
+    render(255, left.length)
+    return [left, right]
+  }
+  const pressure = [0, 115, 72], timbre = [63, 8, 125]
+  for (const curves of [{ pressure }, { timbre }, { pressure, timbre }]) {
+    assert.deepEqual(run(1, curves), run(480, curves))
+  }
+})
