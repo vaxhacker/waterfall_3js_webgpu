@@ -21,22 +21,17 @@ const STATE = 128,
 type Tubes = { memory: Float64Array; cascade: Kernel; triode: Kernel }
 const label = 'Guitar tubes'
 let kernels: Tubes | undefined
-let failure: Error | undefined
+let setupFailure: Error | undefined
 
 // Compile the small embedded program at stage construction, before any block
 // can run. No background race decides which solver a pair will use. The page
 // and each render worker own separate scratch and share no electrical state.
 function requireTubes(): Tubes {
-  if (failure) throw failure
+  if (setupFailure) throw setupFailure
   if (kernels) return kernels
-  let module: WebAssembly.Module
-  try {
-    module = requiredAudioKernel(tubeBytes, label)
-  } catch (error) {
-    // The shared loader has already reported the failing operation.
-    failure = error as Error
-    throw error
-  }
+  // Only the shared loader remembers compile errors. A host can explicitly
+  // clear those with resetFailedAudioKernels() before a new user request.
+  const module = requiredAudioKernel(tubeBytes, label)
   try {
     const { memory, cascade, triode } = new WebAssembly.Instance(module).exports
     if (
@@ -55,8 +50,8 @@ function requireTubes(): Tubes {
     }
     return kernels
   } catch (cause) {
-    failure = audioKernelFailure(label, 'setup failed', cause)
-    throw failure
+    setupFailure = audioKernelFailure(label, 'setup failed', cause)
+    throw setupFailure
   }
 }
 

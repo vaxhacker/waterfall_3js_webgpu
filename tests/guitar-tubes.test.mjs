@@ -40,7 +40,7 @@ async function bundle(plugins = []) {
         export { rigPrograms } from '@waterfallmusic/sdk/guitar/design'
         export { triode } from '@waterfallmusic/sdk/guitar/triode'
         export { prepareTubes, tubeStage } from '@waterfallmusic/sdk/guitar/tubes'
-        export { onAudioKernelFailure } from '@waterfallsim/sdk/audio/kernel'
+        export { onAudioKernelFailure, resetFailedAudioKernels } from '@waterfallsim/sdk/audio/kernel'
       `,
       resolveDir: resolve('examples/mixer'),
     },
@@ -206,6 +206,30 @@ test('a missing, refused or invalid stereo kernel fails before the first sample 
   }
 })
 
+test('an explicit audio kernel reset lets a new stereo request retry a refused compile', async () => {
+  const backend = Object.create(WebAssembly)
+  let attempts = 0
+  backend.Module = class extends WebAssembly.Module {
+    constructor(bytes) {
+      if (++attempts === 1) throw new WebAssembly.CompileError('temporarily blocked')
+      super(bytes)
+    }
+  }
+  const engine = load(backend), failures = []
+  engine.onAudioKernelFailure(error => failures.push(error))
+  await assert.rejects(engine.prepareTubes(), /Guitar tubes.*WebAssembly compilation failed/)
+  assert.match(failures[0].cause.message, /temporarily blocked/)
+  const pedal = ['12AX7', 'Pedal', { audioPedalValve: 1 }]
+  assert.throws(() => play(engine, pedal, 48000), error => error === failures[0])
+  assert.equal(attempts, 1)
+  engine.resetFailedAudioKernels()
+  assert.equal(attempts, 1, 'reset alone must not start a compile')
+  await engine.prepareTubes()
+  for (const rig of [rigs[0], pedal]) assert.deepEqual(play(engine, rig, 48000), play(simd, rig, 48000))
+  assert.equal(attempts, 2)
+  assert.equal(failures.length, 1)
+})
+
 test('a SIMD trap stops that stage without publishing the first part of a long call', async () => {
   const backend = Object.create(WebAssembly)
   let attempts = 0, compiled = 0
@@ -230,6 +254,7 @@ test('a SIMD trap stops that stage without publishing the first part of a long c
   const buffer = signal()
   assert.throws(() => broken(...buffer, 4000), /Guitar tubes.*WebAssembly processing failed/)
   assert.deepEqual(buffer, signal())
+  engine.resetFailedAudioKernels() // A compile reset cannot revive a trapped stage.
   assert.throws(() => broken(...buffer, 4000), error => error === failures[0])
   assert.equal(attempts, 2)
   assert.equal(failures.length, 1)
