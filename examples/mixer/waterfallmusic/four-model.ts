@@ -182,6 +182,15 @@ export function overdub(data: Float32Array[], input: Float32Array[], mark?: Tape
   }
   return edits
 }
+
+/** Lay a copied clip over one lane. A cut can lie anywhere in a wave, so the clip blends
+ * into the old take inside its own edges, as a punch does. */
+export function paste(data: Float32Array[], clip: Float32Array, lane: number, start: number): TapeEdit[] {
+  const samples = clip.slice()
+  spliceEdges(samples, start, data[lane]!.length, data[lane])
+  return [{ lane, start, samples }]
+}
+
 /** Replace only the selected source-time span. Crossfades live inside the
  * mark, so Undo and all samples outside it stay bit-exact. */
 export function punch(data: Float32Array[], input: Float32Array[], mark: TapeMark): TapeEdit[] {

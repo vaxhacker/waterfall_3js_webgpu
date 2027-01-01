@@ -14,6 +14,7 @@ import {
   makeBank,
   makeConfig,
   overdub,
+  paste,
   punch,
   previousTape,
   writeTape,
@@ -303,7 +304,7 @@ export class MusicFour extends HTMLElement {
       }
       this.mark = { lane, start, end: start + this.clipboard.length }
       this.motion.mode()
-      this.edit([{ lane, start, samples: this.clipboard }])
+      this.edit(paste(this.tape.data, this.clipboard, lane, start))
       this.el('captureState').textContent = 'Pasted on T' + (lane + 1)
     }
     if (action === 'undo') {

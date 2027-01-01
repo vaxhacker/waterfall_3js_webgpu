@@ -22,7 +22,7 @@ const { outputFiles } = await build({
   target: 'es2022',
 })
 const {
-  stereoMeters, writeTape, previousTape, overdub, punch, FourEngine, renderFour, Strip, studioStock, warmStock,
+  stereoMeters, writeTape, previousTape, overdub, paste, punch, FourEngine, renderFour, Strip, studioStock, warmStock,
   makeBank, makeConfig, RATE, BLOCK, Mods,
 } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
@@ -657,6 +657,25 @@ test('Four punches only the marked track, blends inside the edges and undoes bit
   input[2].fill(0,500,3300)
   assert.deepEqual(punch(take, input, mark), [])
   assert.deepEqual(take, before)
+})
+
+test('a pasted clip blends into the take at both of its edges and undoes bit-for-bit', () => {
+  const take = [new Float32Array(RATE).fill(.5), new Float32Array(RATE).fill(-.25)]
+  const clip = take[0].slice(2000, 6000)
+  const edits = paste(take, clip, 1, 12000)
+  const undo = previousTape(take, edits)
+  writeTape(take, edits)
+  const [from, lane] = take
+  assert.ok(clip.every(x => x === .5) && from.every(x => x === .5), 'the clip and its source stay as they are')
+  assert.equal(lane[11999], -.25)
+  assert.equal(lane[16000], -.25)
+  assert.ok(lane.subarray(12240, 15760).every(x => x === .5))
+  for (let n = 11999; n <= 16000; n++) assert.ok(Math.abs(lane[n] - lane[n-1]) < .006)
+  writeTape(take, undo)
+  assert.ok(lane.every(x => x === -.25))
+  // At either end of the tape there is nothing to blend with.
+  const [whole] = paste(take, take[0], 1, 0)
+  assert.deepEqual(whole.samples, take[0])
 })
 
 test('Four blends a marked overdub inside the cut without fading a full take', () => {
