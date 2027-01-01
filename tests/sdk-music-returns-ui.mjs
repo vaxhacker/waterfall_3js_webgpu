@@ -1,6 +1,24 @@
 import assert from 'node:assert/strict'
 import { routeMenu } from './sdk-music-routes.mjs'
 
+// Include strips outside the horizontal viewport. Main stays pinned there.
+export async function checkTapeRow(desk) {
+  const menus = desk.getByRole('combobox', { name: / Tape To$/ })
+  const positions = await menus.evaluateAll(async fields => {
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+    return fields.map(field => {
+      const { top, height } = field.getBoundingClientRect()
+      return { name: field.getAttribute('aria-label'), top, height }
+    })
+  })
+  const main = positions.find(field => field.name === 'Main Tape To')
+  assert.ok(main?.height > 0 && positions.length > 1, 'Expected Main and at least one track')
+  for (const field of positions) {
+    assert.ok(field.height === main.height && Math.abs(field.top - main.top) <= 1,
+      JSON.stringify({ main, field }))
+  }
+}
+
 /** Work the returns in the audio mixer as a person does, mostly from the keyboard.
  * The page holds a new WaterfallMusic desk. The song is the same again afterwards. */
 export async function returnChecks(page) {
@@ -31,6 +49,7 @@ export async function returnChecks(page) {
   await press('Add return', 'Space')
   await strip('D').waitFor()
   assert.equal(await strips.count(), 4)
+  await checkTapeRow(desk)
   assert.ok(await button('Add return').isDisabled())
   assert.equal(await desk.getByLabel('returns', { exact: true }).innerText(), '4/4')
   for (const id of 'ABCD')
@@ -79,6 +98,7 @@ export async function returnChecks(page) {
   const full = await song()
   await press('Show returns')
   assert.equal(await strips.count(), 0)
+  await checkTapeRow(desk)
   assert.equal(await song(), full)
   await press('Show returns')
   assert.equal(await strips.count(), 4)
