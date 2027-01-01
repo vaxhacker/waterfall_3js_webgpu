@@ -220,9 +220,9 @@ function chainView(id: string, { project, transport, device }: Host): () => Temp
     transport.playing ? (sequence.patternTime(transport.position) * sequence.tempo) / 15 : -1
   const draw = preparePanel(
     model,
-    // An instrument without a MIDI stage plays the final notes, even when
-    // Transpose was appended after it in the saved device order.
-    sequence.score(channel, model.kind === 'instrument' && !model.process ? undefined : instance),
+    // An instrument or an effect without a MIDI stage gets the final notes, even
+    // when Transpose was appended after it in the saved device order.
+    sequence.score(channel, model.render && !model.process ? undefined : instance),
     settings.read() as Patch,
     editor(project, device),
     {

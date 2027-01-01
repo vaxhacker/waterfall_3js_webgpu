@@ -1323,6 +1323,25 @@ test('two One Waves on a track each draw a cursor in their own recording', async
   assert.deepEqual(heads, [0, 0])
 })
 
+test('an effect panel shows the notes it plays by after Transpose joins the chain', async t => {
+  const { api, project, channel, show } = await copies(t)
+  const { sequence } = project
+  sequence.clock(120, 16)
+  sequence.setStep(channel, 1, { note: 60, velocity: 100, gate: 100 })
+  for (const id of ['glassfin', 'turnstile']) api.addTo(project, channel, 'chain:' + id)
+  // With keys, an even note holds Splice and an odd one holds Glide.
+  sequence.editChain(channel, { configure: 'turnstile', patch: { trigger: 1 } })
+  const view = await show(true, .02)
+  const held = () => [...view.shadowRoot.querySelectorAll('.turnstile-head[data-lit=true]')]
+    .map(head => head.getAttribute('aria-label'))
+  assert.deepEqual(held(), ['Splice Held'])
+  api.addTo(project, channel, 'chain:pitch')
+  sequence.editChain(channel, { set: { semitones: 1 } })
+  await view.updateComplete
+  assert.deepEqual(sequence.score(channel).notes.map(hit => hit.note), [61])
+  assert.deepEqual(held(), ['Glide Held'])
+})
+
 test('Constellation faces share one score per lap and read live tuning on their own clock', async t => {
   const { outputFiles: [code] } = await bundle(`import '@waterfallmusic/sdk/track-chain'
     export { panelSettings } from '@waterfallmusic/sdk/constellation/faces/host'
