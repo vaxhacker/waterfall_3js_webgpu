@@ -532,6 +532,11 @@ test('Four exports from the start with the same samples as playback and reads fr
     assert.deepEqual(file.getChannelData(1).subarray(i,i+BLOCK), r)
   }
   assert.ok(file.getChannelData(0).some(x=>Math.abs(x)>.001))
+  // Stutter holds the moment in which it is pressed. The file starts with the take and plays on.
+  cfg.rep = true
+  const held = await exportTape()
+  assert.deepEqual(held.getChannelData(0), file.getChannelData(0))
+  cfg.rep = false
   bank[6].mute = true
   const muted = await exportTape()
   assert.ok(muted.getChannelData(0).every(x=>x===0))
