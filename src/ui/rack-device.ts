@@ -30,6 +30,18 @@ export interface DeviceProgramChoice {
   readonly name: string
   /** The heading it is listed under. */
   readonly bank?: string | undefined
+  /** An optional section within a large bank. */
+  readonly family?: string
+  /** For patterns, a preview of the attacks and accents in step order. */
+  readonly velocities?: readonly number[]
+}
+
+function patternPreview(velocities: readonly number[]) {
+  const bars = velocities.map((v, i) => v ? `M${i * 4 + 2} 20v-${Math.ceil(v * 19 / 127)}` : '').join('')
+  return html`<svg class="levels" aria-hidden="true" viewBox=${'0 0 ' + velocities.length * 4 + ' 21'} width="96" height="21">
+    <path d=${'M0 20h' + velocities.length * 4} stroke="currentColor" opacity=".35"/>
+    <path d=${bars} stroke="currentColor" stroke-width="3"/>
+  </svg>`
 }
 
 // The owner builds these on every render. Only a real change draws again.
@@ -261,9 +273,21 @@ export class RackDevice extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (!this.program || !(changed.has('program') || changed.has('programs'))) return
-    const { program: { name }, programs = [{ id: name, name }] } = this
-    this.choices = programs.map(({ id, name, bank }) => ({ id, label: name, ...(bank ? { group: bank } : {}) }))
+    if (!changed.has('programs') && (this.programs || !changed.has('program'))) return
+    const programs: readonly DeviceProgramChoice[] = this.programs ??
+      (this.program ? [{ id: this.program.name, name: this.program.name }] : [])
+    const sections = programs.some(p => p.family)
+    this.choices = programs.map(({ id, name, bank, family, velocities }, i) => {
+      const group = family ?? bank
+      const previous = programs[i - 1]
+      const jump = sections && group && group !== (previous?.family ?? previous?.bank)
+      const prefix = family && family + ' · '
+      return {
+        id, label: name, ...(group && { group }), ...(jump && { jump: group }),
+        ...(prefix && name.startsWith(prefix) && { shortLabel: name.slice(prefix.length) }),
+        ...(velocities && { sample: patternPreview(velocities) }),
+      }
+    })
   }
 
   private presets(program: DeviceProgram) {
