@@ -65,7 +65,7 @@ async function rebindChecks(page) {
   ])
 }
 
-// Real pointers and keys on the numbers, the volume, the orb and the slider.
+// Real pointers and keys on the numbers, the volume, the Play key and the dial.
 async function handChecks(page,toolbar,drawer) {
   const read = () => page.evaluate(()=>{
     const {project:p,sequence:s,transport:t} = window.waterfallMusic
@@ -116,7 +116,7 @@ async function handChecks(page,toolbar,drawer) {
   assert.equal(await number('BPM').inputValue(),'97')
   await page.keyboard.press('s')
   await until('stopped')
-  // On the orb Space and a click each count once, from the mouse and from the keyboard.
+  // On the Play key Space and a click each count once, from the mouse and from the keyboard.
   await page.evaluate(()=>window.waterfallMusic.sequence.clock(120))
   const orb = toolbar.getByRole('button',{name:/^(Play|Pause) mix$/})
   await orb.click()
@@ -527,7 +527,12 @@ export async function toolbarChecks(page) {
             if (beats[i - 1].getBoundingClientRect().right > beats[i].getBoundingClientRect().left)
               covered.push([beats[i - 1], beats[i]].map(name).join(' / '))
           }
-          // Nothing comes near the orb, not even the numbers under the slider.
+          // The tuning needle follows the song on both scales after a resize.
+          const slider = element.shadowRoot.querySelector('song-slider')
+          const dial = slider.shadowRoot.querySelector('.scale').getBoundingClientRect()
+          const cap = slider.shadowRoot.querySelector('.cap').getBoundingClientRect()
+          const needle = Math.abs(cap.left + cap.width/2 - (dial.left + dial.width * slider.position/(slider.bars*slider.beats))) < 1
+          // Keep the other controls clear of the large Play key.
           const orb = shown.find(item => item.localName==='water-orb'), ball = orb.getBoundingClientRect()
           const near = shown.filter(item => item!==orb && item.getRootNode()!==orb.shadowRoot && !orb.contains(item) &&
             item.matches('button,input,.caption,.value,slide-digits,.tick,.slot,b,.cap')).filter(item => {
@@ -539,7 +544,7 @@ export async function toolbarChecks(page) {
           const glass = shown.find(item => item.localName==='still-glass')
           const clear = (x,y) => !element.getRootNode().elementFromPoint(x,y)?.closest('music-dock')
           return {
-            covered, near,
+            covered, near, needle,
             small: parts.filter(([item,r]) => item.matches('button,select,[type=range]') && Math.min(r.width,r.height) < 44)
               .map(([item,r]) => name(item) + ' ' + r.width + 'x' + r.height),
             cut: shown.filter(item => item.matches('button,.caption,.value,slide-digits') && item.scrollWidth > item.clientWidth + 1).map(name),
@@ -552,7 +557,7 @@ export async function toolbarChecks(page) {
             windows: windows.length > 0 && windows.every(panel => panel.bottom <= box.top + 1),
           }
         })
-        assert.deepEqual(dimensions,{covered:[],near:[],small:[],cut:[],outside:[],volume:true,horizontal:true,vertical:true,windows:true},'Transport clear of every window at ' + width)
+        assert.deepEqual(dimensions,{covered:[],near:[],needle:true,small:[],cut:[],outside:[],volume:true,horizontal:true,vertical:true,windows:true},'Transport clear of every window at ' + width)
         if (open && width === 1440) {
           // The dock stays the same size, but moves when the desk gets wider.
           await page.setViewportSize({width:1920,height:760})

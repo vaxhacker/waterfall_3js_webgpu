@@ -11,6 +11,12 @@ const hold = 8
 /** A hand is never quite still when it clicks. In pixels. */
 const slack = 3
 
+// A fixed reference above the song's own bar and beat marks.
+const dialScale = html`<div class="scale">${Array.from(
+  { length: 11 },
+  (_, i) => html`<span style=${'left:' + i * 10 + '%'}>${i * 10}${i === 10 ? '%' : ''}</span>`,
+)}</div>`
+
 /** A part of the slider, in beats. */
 export interface BeatRange {
   readonly start: number
@@ -23,7 +29,8 @@ type Edge = 'start' | 'end' | 'both'
  * counted from the start. `position` may be set on every frame. It moves the
  * cap and the played part with transforms alone. Under the slot two marks show
  * the part that repeats. Drag one of them, or the line between them. A
- * double-click repeats everything again.
+ * double-click repeats everything again. The dial version adds a percentage
+ * scale above the beats and puts a tuning needle on the same carrier.
  * @fires scrub The beat under the hand, or no detail when a mark drag is cancelled.
  * @fires seek The beat to go to, once the hand lets go or a key is pressed.
  * @fires loop-change The part that shall repeat, once for each edit.
@@ -37,6 +44,7 @@ export class SongSlider extends LitElement {
   static override shadowRootOptions = { ...LitElement.shadowRootOptions, delegatesFocus: true }
   static override properties = {
     label: {},
+    dial: { type: Boolean, reflect: true },
     bars: { type: Number },
     beats: { type: Number },
     steps: { type: Number },
@@ -48,6 +56,7 @@ export class SongSlider extends LitElement {
     draft: { state: true },
   }
   declare label: string
+  declare dial: boolean
   /** The length. The last bar may be cut short. */
   declare bars: number
   /** Beats in one bar. The last beat of a bar may be cut short, as in 3.5. */
@@ -356,7 +365,9 @@ export class SongSlider extends LitElement {
   }
   protected override render() {
     return html`<div class="fader">
-      <div class="view" aria-hidden="true">${this.width > 0 ? this.ticks() : nothing}
+      <div class="view" aria-hidden="true">
+        ${this.dial ? dialScale : nothing}
+        ${this.width > 0 ? this.ticks() : nothing}
         <div class="slot"><i class="played"></i></div>
       </div>
       <input type="range" min="0" max=${this.length} step="0.01" aria-label=${this.label}
@@ -537,7 +548,115 @@ export class SongSlider extends LitElement {
           top: 7px;
         }
       }
+      /* The needle travels with the existing cap. Its shoe and the loop
+         flags stay on opposite sides of the bar marks. */
+      :host([dial]) {
+        container-type: inline-size;
+        --slider-bar: #ffe7a6;
+        --slider-tick: #d6ae6b;
+        --slider-live: #ffae42;
+        --slider-loop: #9bffe5;
+        --slider-loop-focus: white;
+        --slider-font: ui-monospace, monospace;
+        --slider-ink: #ffe7ac;
+        --slider-text: 11px;
+      }
+      :host([dial]) .fader {
+        height: 44px;
+        border-radius: 4px;
+        background:
+          linear-gradient(175deg, #fff2, transparent 38%),
+          linear-gradient(#292820, #3d311f 41%, #201d16 42%, #1a1915);
+        box-shadow:
+          inset 0 3px 6px #100800,
+          0 0 0 1px #190d02,
+          0 -1px 0 2px #947855,
+          0 1px 0 2px #e2c58a;
+      }
+      .scale {
+        inset: 0;
+        background:
+          repeating-linear-gradient(90deg, #ffde97 0 1px, transparent 1px 5%) left 13px / 100% 8px no-repeat,
+          repeating-linear-gradient(90deg, #f4c576af 0 1px, transparent 1px 1%) left 17px / 100% 4px no-repeat;
+        font: bold 11px/14px var(--slider-font);
+        color: #ffc66a;
+        text-shadow: 0 0 5px #ffac4d80;
+      }
+      .scale span {
+        translate: -50%;
+      }
+      .scale span:last-child {
+        translate: -78%;
+      }
+      @container (245px <= width < 430px) {
+        .scale span:nth-child(even) {
+          display: none;
+        }
+      }
+      @container (width < 245px) {
+        .scale {
+          background-size: 200% 8px, 200% 4px;
+        }
+        .scale span:not(:first-child, :nth-child(6), :last-child) {
+          display: none;
+        }
+      }
+      :host([dial]) .slot {
+        top: 21px;
+        height: 2px;
+        --slot-face: #927445;
+        box-shadow: 0 1px 1px #000;
+      }
+      :host([dial]) .tick {
+        top: 23px;
+        height: 3px;
+      }
+      :host([dial]) .mid { height: 4px; }
+      :host([dial]) .bar { height: 6px; }
+      :host([dial]) b {
+        top: 30px;
+        text-shadow: 0 0 5px #ffc95566;
+      }
+      :host([dial]) .cap {
+        top: 13px;
+        left: -1px;
+        width: 2px;
+        height: 17px;
+        background: #ff5838;
+        border-radius: 0;
+        box-shadow: 0 0 1px #480400, 0 0 5px #ff5312;
+      }
+      :host([dial]) .cap::before {
+        content: '';
+        position: absolute;
+        left: -8px;
+        width: 18px;
+        height: 6px;
+        background: linear-gradient(#ffb497, #ff5727 45%, #aa2106);
+        clip-path: polygon(0 0, 100% 0, 76% 75%, 50% 100%, 24% 75%);
+      }
+      :host([dial]) input:focus-visible ~ .carrier .cap {
+        outline: 2px solid #fff5a1;
+      }
+      :host([dial]) .mark {
+        top: 22px;
+      }
+      :host([dial]) .line {
+        top: 23px;
+      }
+      @media (pointer: coarse) {
+        :host([dial]) .mark { top: 20px; height: 24px; }
+        :host([dial]) .line { top: 21px; }
+      }
       @media (forced-colors: active) {
+        :host([dial]) .cap,
+        :host([dial]) input:focus-visible ~ .carrier .cap {
+          background: Highlight;
+          border: 0;
+          outline-color: Highlight;
+        }
+        :host([dial]) .loop { --slider-loop: ButtonText; }
+        :host([dial]) .slot { background: ButtonText; }
         .slot {
           outline: 1px solid ButtonText;
         }

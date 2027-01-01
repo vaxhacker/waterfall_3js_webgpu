@@ -562,6 +562,7 @@
 		"waterfallmusic/export-window.ts",
 		"waterfallmusic/wave-format.ts",
 		"waterfallmusic/monitor.ts",
+		"waterfallmusic/transport-deck.css",
 		"waterfallmusic/panel.ts",
 		"waterfallmusic/piano-roll.ts",
 		"waterfallmusic/roll-grid.ts",

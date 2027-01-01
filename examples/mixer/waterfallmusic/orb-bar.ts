@@ -19,6 +19,7 @@ type Room = (typeof rooms)[number][0]
 /** Layout only: a flat sheet of water at the foot of the desk. A round button
  * stands free at the left, a long slider runs over a row of controls. What
  * does not fit moves into a panel, as the same elements.
+ * The deck attribute puts the main key beside the other keys below the dial.
  * @slot orb The round button. The bar gives it its size in --orb-size.
  * @slot slider The long slider.
  * @slot keys, clock, pace, level The row. They stay in it at any width.
@@ -109,17 +110,17 @@ export class OrbBar extends LitElement {
     const output = html`<slot name="output"></slot>`
     return html`<section role="toolbar" class=${this.room} aria-label=${this.label}
       @keydown=${inputDispatcher.focused(this.keydown)}>
-      <still-glass .picture=${this.picture}></still-glass>
+      <still-glass part="cabinet" .picture=${this.picture}></still-glass>
       <slot name="orb"></slot>
       <slot name="slider"></slot>
       <div class="row">
         <div class="keys"><slot name="keys"></slot></div>
         <slot name="clock"></slot>
-        <div class="group pace"><slot name="pace"></slot>${left > 1 ? feel : nothing}</div>
-        <div class="level">${left > 1 ? html`<slot name="level-icon"></slot>` : nothing}<slot name="level"></slot></div>
-        <div class="keys">${left > 2 ? output : nothing}<soft-key ${ref(this.key)} .label=${this.more}><slot name="more-icon"></slot></soft-key></div>
+        <div class="group pace" part="pace"><slot name="pace"></slot>${left > 1 ? feel : nothing}</div>
+        <div class="level" part="level">${left > 1 ? html`<slot name="level-icon"></slot>` : nothing}<slot name="level"></slot></div>
+        <div class="keys">${left > 2 ? output : nothing}<soft-key exportparts="key" ${ref(this.key)} .label=${this.more}><slot name="more-icon"></slot></soft-key></div>
       </div>
-      <div class="panel" popover tabindex="-1" ${ref(this.panel)} @beforetoggle=${this.toggled}>
+      <div class="panel" part="panel" popover tabindex="-1" ${ref(this.panel)} @beforetoggle=${this.toggled}>
         <slot name="timing"></slot>
         <div class="group">${left > 1 ? nothing : feel}<slot name="tuning"></slot></div>
         ${left > 2 ? nothing : output}
@@ -300,6 +301,73 @@ export class OrbBar extends LitElement {
     .phone .level {
       flex: 1;
       width: auto;
+    }
+
+    /* One bank of keys under the full-width dial. On a phone the main
+       key moves beside the dial and clock, leaving room for the volume. */
+    :host([deck]) section {
+      --side: 12px;
+      --ball: 68px;
+      --start: calc(var(--side) + var(--ball) + 7px);
+      --number-flow: row;
+      --number-caption-size: 12px;
+    }
+    :host([deck]) ::slotted([slot='orb']) {
+      left: var(--side);
+      top: auto;
+      bottom: 7px;
+      height: 44px;
+    }
+    :host([deck]) ::slotted([slot='slider']) {
+      left: var(--side);
+      right: var(--side);
+      top: 7px;
+      --slider-hit-top: 0px;
+    }
+    :host([deck]) .row {
+      left: var(--start);
+      right: var(--side);
+      bottom: 7px;
+      gap: 14px;
+    }
+    :host([deck]) .keys {
+      gap: 2px;
+      margin: 0;
+    }
+    :host([deck]) .pace {
+      gap: 16px;
+      margin: 0;
+    }
+    :host([deck]) .level {
+      flex: 1;
+      min-width: 0;
+    }
+    :host([deck]) .phone {
+      --side: 8px;
+      --ball: 60px;
+    }
+    :host([deck]) .phone ::slotted([slot='orb']) {
+      top: 7px;
+      bottom: auto;
+      height: 78px;
+    }
+    :host([deck]) .phone ::slotted([slot='slider']) {
+      left: var(--start);
+      top: 47px;
+    }
+    :host([deck]) .phone ::slotted([slot='clock']) {
+      left: calc(var(--start) - var(--side));
+      right: 0;
+      bottom: 88px;
+      justify-content: space-around;
+    }
+    :host([deck]) .phone .row {
+      left: var(--side);
+      gap: 4px;
+      bottom: 5px;
+    }
+    :host([deck]) .phone .keys {
+      gap: 1px;
     }
   `
 }

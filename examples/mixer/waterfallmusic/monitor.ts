@@ -21,6 +21,7 @@ import '@waterfallmusic/sdk/soft-key'
 import '@waterfallmusic/sdk/song-slider'
 import '@waterfallmusic/sdk/stream-fader'
 import '@waterfallmusic/sdk/water-orb'
+import deck from './transport-deck.css'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 
 /** Share the host clock across windows. Rebuild templates on transport or
@@ -83,7 +84,7 @@ class MusicDock extends LitElement {
       bottom: calc(10px + env(safe-area-inset-bottom, 0px));
       left: max(var(--gutter), env(safe-area-inset-left, 0px));
       right: max(var(--gutter), env(safe-area-inset-right, 0px));
-      max-width: 1320px;
+      max-width: 1200px;
       margin-inline: auto;
       z-index: 10;
       display: grid;
@@ -97,8 +98,6 @@ class MusicDock extends LitElement {
     }
     ::slotted(music-toolbar) {
       --bar-foot: 0px;
-      --bar-radius: 22px;
-      --bar-shadow: 0 0 0 1px #d9fff533, 0 4px 10px #00141973, 0 12px 34px #00101366;
     }
   `
   // The bar is taller on a phone.
@@ -140,32 +139,8 @@ const counts = Array.from({ length: 16 }, (_, i) => i + 1)
  * the elements in it know nothing of a song, and the transport nothing of them. */
 export class MusicToolbar extends ClockPanel {
   static override properties = { ...ClockPanel.properties, picture: {} }
-  static override styles = css`
- :host{display:block;font:500 14px/1.3 Inter,'Segoe UI',Arial,sans-serif;color:#f1fffb;--bar-foot:env(safe-area-inset-bottom,0px)}
- .clock{display:flex;align-items:center;gap:var(--clock-gap,10px);font-variant-numeric:tabular-nums}
- .meter{--key-radius:10px;font-size:12px;line-height:16px;text-align:center;background:#72dbc80c;border-radius:10px}
- .meter .total{display:block}
- .meter b{display:block;color:var(--key-live,#9de4d4)}
- .timing{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:12px}
- .timing label{display:grid;gap:4px;min-width:0;color:#b8dcd6;font-size:13px}
- .timing :is(select,music-dropdown){--drop-focus:#ffdb78;box-sizing:border-box;color-scheme:dark;background:#103c40;color:#f1fffb;
-    font-family:inherit;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;
-    border:0;box-shadow:inset 0 0 0 1px #76bdb077;border-radius:8px;padding:0 6px;height:44px;min-width:0;width:100%}
- .timing :is(select,music-dropdown):focus-visible{outline:2px solid #ffdb78}
- .edges{grid-column:1/-1;display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:8px}
- .timing p{grid-column:1/-1;max-width:100%}
- @media(max-width:380px){
-  .clock{gap:4px}
-  .place{--clock-size:22px}
-  .time{--digits-size:12px}
-  .edges{gap:4px;grid-template-columns:1.5fr 1fr 1fr}
-  .timing :is(select,music-dropdown){padding:0 2px;font-size:13px}
- }
- .place{--digits-size:var(--clock-size,30px);--digits-rest:.68;--digits-last:#9fd3ca;color:#f4fffc}
- .time{color:#a5cbc6}
- p{width:fit-content;max-width:calc(100% - 20px);box-sizing:border-box;margin:0 auto 5px;padding:7px 12px;color:#ffd9b8;background:#2a1d17;border:1px solid #a8673c;border-radius:9px}
- `
-  /** The address of the picture on the desk. The glass and the orb show it. */
+  static override styles = deck
+  /** Retained for hosts that supply the desktop picture. The deck is opaque. */
   declare picture: string | undefined
   declare save: (blob: Blob) => void
   declare encode: () => Promise<{ blob: Blob; clipped: boolean }>
@@ -380,7 +355,7 @@ export class MusicToolbar extends ClockPanel {
     this.openExport()
   }
   protected override render() {
-    const { transport: t, picture, busy } = this
+    const { transport: t, busy } = this
     const { project } = t
     const { sequence: s, settings } = project
     const { beat } = this
@@ -392,17 +367,19 @@ export class MusicToolbar extends ClockPanel {
     const volume = Math.round(settings.audioLevel)
     const setVolume = (e: CustomEvent<number>) => project.tune({ audioLevel: e.detail })
     return html`${this.status || t.error ? html`<p role="alert">${t.error || this.status}</p>` : null}
-   <orb-bar .label=${'Transport'} .more=${'More'} .picture=${picture}>
-     <water-orb slot="orb" .on=${running} .label=${running ? 'Pause mix' : 'Play mix'} .picture=${picture}
-       @orb-toggle=${t.togglePlayback}>${mark('play', 'off')}${mark('pause', 'on')}</water-orb>
-     <song-slider slot="slider" .label=${'Song position'} .bars=${bars} .beats=${beats} .steps=${beat}
+   <orb-bar deck .label=${'Transport'} .more=${'More'}>
+     <water-orb mechanical slot="orb" .on=${running} .label=${running ? 'Pause mix' : 'Play mix'}
+       @orb-toggle=${t.togglePlayback}>
+       <span slot="off">${mark('play')}PLAY</span><span slot="on">${mark('pause')}PAUSE</span>
+     </water-orb>
+     <song-slider dial slot="slider" .label=${'Song position'} .bars=${bars} .beats=${beats} .steps=${beat}
        .loop=${t.loop ? { start: start / beat, length: length / beat } : undefined}
        @scrub=${this.scrub} @seek=${this.seek} @loop-change=${this.loopTo}></song-slider>
-     <soft-key slot="keys" .label=${'Rewind'} @click=${() => t.seek(0)}>${mark('rewind')}</soft-key>
-     <soft-key slot="keys" .label=${'Stop mix'} @click=${t.stop}>${mark('stop')}</soft-key>
+     <soft-key slot="keys" .label=${'Rewind'} @click=${() => t.seek(0)}>${mark('rewind')}<span>REW</span></soft-key>
+     <soft-key slot="keys" .label=${'Stop mix'} @click=${t.stop}>${mark('stop')}<span>STOP</span></soft-key>
      <soft-key slot="keys" .label=${'Loop'} .pressed=${t.loop} @click=${() => {
        t.loop = !t.loop
-     }}>${mark('loop')}</soft-key>
+     }}>${mark('loop')}<span>LOOP</span></soft-key>
      <div slot="clock" class="clock">
        <slide-digits class="place" .drawn=${true} .label=${'Position'}></slide-digits>
        <soft-key class="meter" .label=${'Bars, time signature and loop'}
@@ -417,7 +394,7 @@ export class MusicToolbar extends ClockPanel {
      <drag-number slot="feel" .label=${'Swing'} .unit=${'%'} .value=${settings.audioSwing} .max=${50} .reset=${0}
        @number-input=${(e: CustomEvent<number>) => project.tune({ audioSwing: e.detail })}></drag-number>
      ${mark('speaker', 'level-icon', 22)}
-     <stream-fader slot="level" .label=${'Main volume'} .unit=${'%'} .value=${volume} @fader-input=${setVolume}></stream-fader>
+     <stream-fader wide slot="level" .label=${'Main volume'} .unit=${'%'} .value=${volume} @fader-input=${setVolume}></stream-fader>
      <drag-number slot="tuning" .label=${'Root Hz'} .caption=${'Root'} .unit=${'Hz'} .value=${settings.audioRoot} .min=${55} .max=${330}
        .reset=${defaults.audioRoot} @number-input=${(e: CustomEvent<number>) => project.tune({ audioRoot: e.detail })}></drag-number>
      <drag-number slot="tuning" .label=${'Concert A'} .caption=${'A'} .unit=${'Hz'} .value=${project.receiver.tuning} .min=${lowestA} .max=${highestA}

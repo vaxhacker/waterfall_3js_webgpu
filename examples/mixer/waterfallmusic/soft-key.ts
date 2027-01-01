@@ -52,7 +52,7 @@ export class SoftKey extends LitElement {
   }
   protected override render() {
     const { label, pressed, disabled, busy } = this
-    return html`<button type="button" aria-label=${label} title=${label} ?disabled=${disabled || busy} aria-busy=${busy ? 'true' : nothing}
+    return html`<button type="button" part=${pressed ? 'key latched' : 'key'} aria-label=${label} title=${label} ?disabled=${disabled || busy} aria-busy=${busy ? 'true' : nothing}
       aria-pressed=${pressed === undefined ? nothing : String(pressed)}><slot></slot></button>`
   }
   static override styles = css`

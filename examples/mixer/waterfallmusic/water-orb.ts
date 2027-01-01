@@ -21,6 +21,7 @@ const gloss = svg`<defs>
  * `level` and `pulse` may be set on every frame. They only change
  * transforms and opacity, so they cost no layout and no new picture.
  *
+ * The mechanical version uses the same signal to light a lamp in a key.
  * @fires orb-toggle Asks for the other state. The owner sets `on`.
  * @slot off The icon while it is off.
  * @slot on The icon while it is on.
@@ -37,6 +38,7 @@ export class WaterOrb extends LitElement {
     toggle: { type: Boolean },
     disabled: { type: Boolean, reflect: true },
     picture: {},
+    mechanical: { type: Boolean, reflect: true },
   }
   declare on: boolean
   /** The accessible name. Say what a press does, such as Play or Pause. */
@@ -46,6 +48,7 @@ export class WaterOrb extends LitElement {
   declare disabled: boolean
   /** The address of the picture behind the page. Without it the water is plain. */
   declare picture: string | undefined
+  declare mechanical: boolean
 
   private sides: readonly [number, number] = [0, 0]
   private phase = 1
@@ -111,6 +114,10 @@ export class WaterOrb extends LitElement {
     const loud = clamp((left + right) / 2)
     const { on, phase } = this
     const calm = this.still.matches
+    if (this.mechanical) {
+      light.opacity = !on ? '0' : calm ? '1' : String(Math.min(1, 0.6 + loud + Math.max(0, 0.4 - phase)))
+      return
+    }
     const now = performance.now()
     if (on && !calm) this.swing += Math.min(0.1, (now - this.drawn) / 1000)
     this.drawn = now
@@ -133,6 +140,7 @@ export class WaterOrb extends LitElement {
   /** Draw the refracted picture. It runs for a new size, picture or colour and
    * never for a frame. Without a picture the ball holds plain water. */
   async paint() {
+    if (this.mechanical) return
     const { picture } = this
     const image = picture ? await loadPicture(picture) : undefined
     await this.updateComplete
@@ -161,7 +169,7 @@ export class WaterOrb extends LitElement {
 
   protected override render() {
     const { on, label, toggle, disabled } = this
-    return html`<button type="button" aria-label=${label} title=${label} aria-pressed=${toggle ? String(on) : nothing} ?disabled=${disabled}
+    return html`<button type="button" part="key" aria-label=${label} title=${label} aria-pressed=${toggle ? String(on) : nothing} ?disabled=${disabled}
         @click=${() => emit(this, 'orb-toggle', !on)}>
         <span class="ball">
           <canvas class="world"></canvas><canvas class="shimmer"></canvas>
@@ -287,6 +295,43 @@ export class WaterOrb extends LitElement {
     }
     button:focus-visible .icon {
       color: var(--orb-focus, #ffd791);
+    }
+    :host([mechanical]) .ball {
+      border-radius: inherit;
+      background: none;
+      box-shadow: none;
+      transform: none;
+    }
+    :host([mechanical]) button:active .ball {
+      transform: translateY(3px);
+    }
+    :host([mechanical]) .ball > :is(canvas, .deep, .gloss, .wave) {
+      display: none;
+    }
+    :host([mechanical]) ::slotted(*) {
+      width: auto;
+      height: auto;
+    }
+    :host([mechanical]) .icon {
+      color: inherit;
+      filter: none;
+      align-content: center;
+      padding-bottom: 5px;
+    }
+    :host([mechanical]) .ball::before,
+    :host([mechanical]) .ball > .light {
+      content: '';
+      position: absolute;
+      inset: 6px auto auto 6px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #3a2115;
+      box-shadow: inset 0 2px 2px #140900, 0 1px #ffce8a;
+    }
+    :host([mechanical]) .ball > .light {
+      background: #fff8b0;
+      box-shadow: 0 0 7px #ffdf62;
     }
     :host([disabled]) {
       opacity: 0.5;
