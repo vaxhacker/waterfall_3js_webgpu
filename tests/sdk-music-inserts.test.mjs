@@ -283,6 +283,55 @@ test('compensated grouped strips reach their taps, sends and Main on the same cl
   }
 })
 
+// A worklet that is refused or stops leaves the dry wire, without its delay. The strip then
+// waits that much longer, also when the worklet belongs to a copy.
+test('a strip takes up the delay of a copied effect whose worklet is refused or stops', async t => {
+  const before = globalThis.AudioWorkletNode
+  t.after(() => { globalThis.AudioWorkletNode = before })
+  const wait = 1024
+  // Frames that each of them takes at 48 kHz.
+  const effects = {
+    AUDIOWARMER: [4, { audioWarmMix: 50 }], RIPTIDE: [4, { audioRipMix: 50 }], FUMAR0LE: [3, { audioVentMix: 50 }],
+    Drive: [4, { audioBurnMix: 50 }], UNDERTOW: [4, { audioTowMix: 50 }], Tape: [12, { audioTapeMix: 50 }],
+    Converter: [436, { audioConverterMix: 50, audioConverterClock: 0, audioConverterRate: 12000, audioConverterValve: 0 }],
+  }
+  for (const [name, [frames, patch]] of Object.entries(effects)) for (const ends of ['refused', 'stops']) {
+    const { project } = desk(t)
+    const bus = project.addAudioTrack()
+    const [first, copy] = [0, 1].map(() => addStripDevice(project, bus, 'strip:' + name))
+    const row = key => stripDevices(project, bus).find(device => device.uid === key)
+    row(copy).settings.write(patch)
+    row(first).remove()
+    const { ctx } = mixerGraph()
+    ctx.audioWorklet = { async addModule() { if (ends === 'refused') throw Error('No module') } }
+    const units = []
+    globalThis.AudioWorkletNode = class {
+      constructor() {
+        Object.assign(this, ctx.createGain(), { parameters: { get: () => ctx.createGain().gain }, port: { postMessage() {}, close() {} } })
+        units.push(this)
+      }
+    }
+    const from = ctx.createGain(), to = ctx.createGain()
+    const strip = createInsert(bus, from, to)
+    let told = 0
+    strip.whenRetimed(() => told++)
+    strip.update(project.frame(0, true, true), wait / ctx.sampleRate, true)
+    // What the strip itself waits, on its dry wire.
+    const line = () => Math.min(...signalPaths(from, to).map(([at]) => at))
+    if (ends === 'stops') {
+      await strip.ready
+      assert.equal(line(), wait - frames, name + ' takes some of the wait')
+      for (const unit of units) unit.onprocessorerror()
+    }
+    await strip.ready
+    await new Promise(setImmediate)
+    assert.equal(line(), wait, `${name} ${ends}`)
+    assert.equal(Math.round(strip.seconds * ctx.sampleRate), wait, `${name} ${ends}, as the strip says`)
+    assert.ok(told, name + ' tells the mixer')
+    strip.close()
+  }
+})
+
 test('an effect that keeps the start of the song knows when it gets there', t => {
   // Ice Sieve takes 1024 frames, Bent Reed 16. The mixer lets the strips beside them
   // wait, and a group, a return and the main strip get their sound that much later.

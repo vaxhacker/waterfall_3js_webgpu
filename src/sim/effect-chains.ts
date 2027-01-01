@@ -11,6 +11,10 @@ export interface HostedProcessor {
   readonly input: AudioNode
   readonly processing: boolean
   readonly ready?: Promise<void> | undefined
+  /** Seconds of its `frames` that are not there, because its worklet rests, was refused or failed. */
+  readonly missing?: number
+  /** Act when `missing` has changed by itself. */
+  whenRetimed?(act: () => void): void
   update(open: boolean, frame?: InsertFrame, area?: AreaResponse, loudness?: number): void
   /** Suppress a dry copy when the last effect on a parallel input goes off. */
   route?(audible: boolean): void

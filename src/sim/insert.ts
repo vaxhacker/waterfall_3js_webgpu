@@ -270,6 +270,11 @@ export function createInsert(
       path.extra !== hosts(s).reduce((n, effect) => n + frames(effect), 0) / ctx.sampleRate ||
       (path.eq?.seconds ?? 0) !== (order.includes('EQ') ? eqSeconds(s, keys, ctx.sampleRate) : 0)
   }
+  // A copy can play on in the next path, and a canceled swap gives it back.
+  function retimeHosts() {
+    for (const { path } of fading) path.retime()
+    active?.retime()
+  }
   function change(order: Order, handoff: Handoff, s: InsertFrame, clock: number, wait?: number) {
     // Coalesce edits to a path that has not played a single sample yet.
     // At most one pair can be audible, plus a single warming replacement.
@@ -302,6 +307,7 @@ export function createInsert(
       ['BLKH0LE', ...(restartRoom ? [] : ['Reverb'] as const), ...keep.map(stage => stage.name)]) : undefined
     const next = insertPath(id, order, source, destination, key, parallelInput, library,
       restartRoom ? undefined : active?.reverb, active?.hole, keep, s.vintageFX?.[id], hosted, retained, single, () => retimed?.())
+    for (const { unit } of next.extensions) unit.whenRetimed?.(retimeHosts)
     next.eq?.scope.monitor(solo)
     const now = ctx.currentTime
     if (!active || now === 0) {
@@ -504,6 +510,7 @@ export function createInsert(
     get converter() { return active?.sampler?.readMeter() },
     get roomValves() { return active?.reverb?.valves },
     get seconds() { return (active?.seconds ?? 0) + late },
+    get reserved() { return (active?.reserved ?? 0) + late },
     get ready() {
       return Promise.all([avenue?.ready, ...(active?.extensions.map(e => e.unit.ready) ?? []), ...(active?.boards.map(b => b.unit.ready) ?? []), active?.tone?.ready, active?.eq?.ready, active?.compressor?.ready, active?.deck?.ready, active?.sampler?.ready, active?.reverb?.ready, active?.hole?.ready, active?.resonator?.ready, active?.dub?.ready, active?.vent?.ready, active?.warmth?.ready, active?.gate?.ready, ...(active?.colors.map(stage => stage.unit.ready) ?? [])])
     },

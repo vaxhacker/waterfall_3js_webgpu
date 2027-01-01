@@ -464,7 +464,9 @@ export function insertPath(
   const filterDelay = () => (tow?.unit.unavailable ? 0 : towClock) + (burn?.unit.unavailable ? 0 : burnClock) +
     (deck?.unavailable ? 0 : tapeClock) + (rip?.unit.unavailable ? 0 : ripClock) +
     (warmth?.unavailable ? 0 : warmClock) + (vent?.unavailable ? 0 : ventClock)
-  const intrinsic = () => extra + (sampler?.ready ? clock : sampler?.seconds ?? 0) + (eq?.seconds ?? 0) + filterDelay()
+  /** What the host's processors take now. */
+  const taken = () => extensions.reduce((n, { unit }) => n - (unit.missing ?? 0), extra)
+  const intrinsic = () => taken() + (sampler?.ready ? clock : sampler?.seconds ?? 0) + (eq?.seconds ?? 0) + filterDelay()
   const remainder = (seconds: number) => Math.max(0, seconds - intrinsic())
   let stageWait = 0
   // Without a wait from the host Glue has only its own lookahead. Aligning to 0 would drop it.
@@ -702,12 +704,15 @@ export function insertPath(
       return b || c || d || e || f || g ? Promise.all([a, b, c, d, e, f, g]) : a
     },
     get stageWait() { return stageWait },
+    /** The delay of the effects by themselves. One that is still loading counts already. */
+    get reserved() { return intrinsic() + (compressor?.seconds ?? 0) },
+    retime,
     holdAlignment() {
       const previous = (compressor ?? alignment)?.previousSeconds
       if (previous !== undefined) align(previous + intrinsic(), true)
     },
     get seconds() {
-      return extra + (compressor?.seconds ?? alignment?.seconds ?? 0) + (sampler?.seconds ?? 0) + (eq?.seconds ?? 0) + filterDelay()
+      return taken() + (compressor?.seconds ?? alignment?.seconds ?? 0) + (sampler?.seconds ?? 0) + (eq?.seconds ?? 0) + filterDelay()
     },
     boards, missingBoard, moveEQ, tap, update, align, close, processing, tone, echoWarmup, deck, compressor, sampler, reverb, hole, resonator, dub, vent, warmth, gate: door, colors,
     level: output.gain,

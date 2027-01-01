@@ -170,6 +170,10 @@ export class StripProcessors {
           get ready() {
             return ready
           },
+          get missing() {
+            return Math.round((wait - path.reserved) * ctx.sampleRate) / ctx.sampleRate
+          },
+          whenRetimed: act => path.whenRetimed(act),
           update: (open, frame, area, loudness) => {
             const now = this.copies()[key]
             const changed = !ready || now !== last || open !== wasOpen
