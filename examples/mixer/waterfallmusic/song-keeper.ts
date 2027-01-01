@@ -115,6 +115,8 @@ export class SongKeeper {
   private saved: Kept | undefined
   /** The latest submitted write. It may still abort. */
   private writing: Kept | undefined
+  /** The connection closed since the last write, and the disk may have lost the song. */
+  private lost = false
   /** An earlier state to be stored with the next save. */
   private proven: Kept | undefined
   private checked = 0
@@ -401,6 +403,7 @@ export class SongKeeper {
    * Bound the emergency encoding so a long recording cannot stall shutdown. */
   private carry(kept: Kept, shared = true) {
     if (this.temporary === kept) return
+    const began = performance.now()
     const { id, used, song, other, held, otherHeld } = kept
     const previous = this.saved
     const soundsAt =
@@ -430,6 +433,7 @@ export class SongKeeper {
     this.remember(id)
     put('sessionStorage', pending)
     if (shared) put('localStorage', pending + '.' + id)
+    this.cost += performance.now() - began
   }
 
   private retire(keepTab = false) {
@@ -496,12 +500,14 @@ export class SongKeeper {
         otherHeld === latest.otherHeld
       if (!db) {
         if (!same) this.carry(kept)
-        this.cost = performance.now() - began
+        // The browser can give the database back at any time.
+        if (!this.opening) void this.settle().catch(() => undefined)
         return
       }
+      const stored = same && !this.lost
       // Undo can return to the committed song after a failed write.
-      if (same && !this.writing && this.temporary) this.retire()
-      if (same && (!leaving || this.writing)) {
+      if (stored && !this.writing && this.temporary) this.retire()
+      if (stored && (!leaving || this.writing)) {
         this.dirty = false
         if (urgent && this.writing) this.carry(this.writing)
         return
@@ -521,12 +527,15 @@ export class SongKeeper {
         if (this.writing !== kept) return
         this.writing = undefined
         this.dirty = true
+        // A full disk, for instance. The tab may still have room.
+        if (snapshot) this.carry(snapshot)
       }
       write.oncomplete = () => {
         this.saved = kept
         if (earlier && this.proven === earlier) this.proven = undefined
         if (this.writing !== kept) return
         this.writing = undefined
+        this.lost = false
         if (this.temporary && this.temporary.used <= kept.used) {
           // Keep the tab copy for a slow reload until the new desk verifies it.
           this.retire(desk.closed)
@@ -536,6 +545,8 @@ export class SongKeeper {
       }
       // The page can be gone before the browser would end the write by itself.
       write.commit()
+      // By now the disk has copied every held recording, on this thread.
+      this.cost = performance.now() - began
       this.writing = kept
       this.dirty = false
       this.savedWhileHidden = this.page.document.hidden
@@ -571,7 +582,11 @@ export class SongKeeper {
   }
 
   private connect() {
-    this.opening ??= this.open()
+    this.opening ??= this.open().catch(error => {
+      // The next save asks again.
+      this.opening = undefined
+      throw error
+    })
     return this.opening
   }
   private async open() {
@@ -580,10 +595,25 @@ export class SongKeeper {
       for (const name of stores) request.result.createObjectStore(name, { keyPath: 'id' })
     }
     const db = await done<IDBDatabase>(request)
+    // The browser closes it when somebody clears the site data, or when its disk fails.
+    db.onclose = () => this.reopen(db)
     // Another tab may need a newer version of the database.
-    db.onversionchange = () => db.close()
+    db.onversionchange = () => {
+      db.close()
+      this.reopen(db)
+    }
     this.db = db
     return db
+  }
+  /** That connection is gone, and with it maybe all that was stored. So write the song of
+   * this desk again as soon as there is a new one. Until then it stays in the tab. */
+  private reopen(closed: IDBDatabase) {
+    if (this.db !== closed) return
+    this.db = this.opening = this.writing = undefined
+    this.lost = true
+    if (!this.desk) return
+    this.dirty = true
+    void this.settle().catch(() => this.plan())
   }
   /** Hold a song until the returned function is called or the tab closes. Nothing if
    * another tab has it. */

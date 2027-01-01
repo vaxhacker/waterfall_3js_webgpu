@@ -487,6 +487,205 @@ test('many edits make one save, and none in the middle of a drag', async t => {
   assert.equal(tab.timers.size, 0)
 })
 
+for (const [how, lose] of Object.entries({
+  'the browser closes the database': disk => disk.drop(),
+  'the site data is cleared': disk => disk.drop({ erase: true }),
+  'another tab needs a newer database': disk => { for (const db of [...disk.connections]) db.onversionchange() },
+}))
+  test('edits are still kept after ' + how, async t => {
+    const { open, disk } = browser(t)
+    const a = await open()
+    a.note(1)
+    await a.second()
+    assert.equal(a.stored.song, a.song())
+    lose(disk)
+    await settled(disk)
+    await a.second()
+    assert.equal(a.stored.song, a.song(), 'the song goes to the new database without an edit')
+    a.note(2)
+    await a.second()
+    const last = a.song()
+    assert.equal(a.stored.song, last)
+    assert.equal((await a.reload()).song(), last)
+  })
+
+test('a song goes on in its tab when the database does not open again', async t => {
+  const { open, disk } = browser(t)
+  const a = await open()
+  a.note(1)
+  await a.second()
+  a.page.indexedDB = { open() { throw Error('no database') } }
+  disk.drop()
+  await settled(disk)
+  a.note(2)
+  await a.second()
+  const last = a.song()
+  // Every tab from now on has a database again.
+  assert.equal((await a.reload()).song(), last)
+})
+
+/** The browser closes the database, and for now it does not open again. */
+async function lose(tab, disk) {
+  const { indexedDB } = tab.page
+  tab.page.indexedDB = { open() { throw Error('no database') } }
+  disk.drop()
+  await settled(disk)
+  return () => { tab.page.indexedDB = indexedDB }
+}
+/** What High Mist holds in the song of a tab. */
+const shelfOf = tab => {
+  const output = { sampleRate: 48000 }
+  api.ownSounds(output, () => tab.project.scene)
+  return api.soundShelf(output, 'highmist', 'Falls')
+}
+
+test('a recording that is too long for the tab survives on the disk when the database closes', async t => {
+  const { open, disk } = browser(t)
+  const a = await open()
+  // 4.4 MB. The tab takes up to 4.
+  const long = new Float32Array(1_100_000).fill(.25)
+  a.note(1)
+  shelfOf(a).keep({ parts: [long], size: 512 })
+  await a.second()
+  await lose(a, disk)
+  await a.second()
+  assert.equal(JSON.parse(a.memory.get('waterfallmusic.songs.pending')).song, a.song(), 'the tab has the song')
+  const b = await a.reload()
+  assert.equal(shelfOf(b).read()?.parts[0].length, long.length)
+})
+
+test('a recording that is too long for the tab survives an edit that the disk has no room for', async t => {
+  const { open, disk } = browser(t)
+  const a = await open()
+  // 4.4 MB. The tab takes up to 4.
+  const long = new Float32Array(1_100_000).fill(.25)
+  a.note(1)
+  shelfOf(a).keep({ parts: [long], size: 512 })
+  await a.second()
+  disk.size = disk.used
+  a.note(2)
+  const song = a.song()
+  await a.second()
+  assert.notEqual(a.stored.song, song)
+  const b = await a.reload()
+  assert.equal(b.song(), song)
+  assert.equal(shelfOf(b).read()?.parts[0].length, long.length)
+  // And it is still on the disk after that has taken the edit.
+  disk.size = Infinity
+  await b.second()
+  assert.equal(b.stored.song, song)
+  assert.equal(shelfOf(await b.reload()).read()?.parts[0].length, long.length)
+})
+
+test('an edit that the disk had no room for does not come back after Undo', async t => {
+  const { open, disk } = browser(t)
+  const a = await open()
+  a.project.sequence.clock(133)
+  const song = a.song()
+  await a.second()
+  disk.size = disk.used
+  a.note(2)
+  await a.second()
+  assert.ok(a.memory.has('waterfallmusic.songs.pending'))
+  assert.ok(a.history.undo())
+  await a.second()
+  assert.equal(a.memory.has('waterfallmusic.songs.pending'), false)
+  assert.equal((await a.reload()).song(), song)
+})
+
+test('the time that the disk takes to copy a recording counts for the next save', async t => {
+  const { open } = browser(t)
+  const a = await open()
+  a.note(1)
+  await a.second()
+  // Structured cloning runs inside put(), on the thread of the page.
+  let clock = 0
+  t.mock.method(performance, 'now', () => clock)
+  const { transaction } = a.keeper.db
+  t.mock.method(a.keeper.db, 'transaction', (...args) => {
+    const write = transaction(...args), { objectStore } = write
+    write.objectStore = name => {
+      const store = objectStore(name)
+      return { ...store, put(value) { clock += 100; return store.put(value) } }
+    }
+    return write
+  })
+  a.note(2)
+  await a.second()
+  a.note(3)
+  // No more than a fiftieth of the time goes into saving.
+  assert.deepEqual([...a.timers.values()].map(({ ms }) => ms), [5000])
+})
+
+test('a tab asks for its database again after it did not open', async t => {
+  const { open, disk } = browser(t)
+  const a = await open()
+  a.note(1)
+  await a.second()
+  const back = await lose(a, disk)
+  a.note(2)
+  await a.second()
+  assert.notEqual(a.stored.song, a.song())
+  back()
+  a.note(3)
+  await a.second()
+  await a.second()
+  assert.equal(a.stored.song, a.song())
+  assert.equal(a.memory.has('waterfallmusic.songs.pending'), false)
+})
+
+test('an edit that was taken back while the database was away stays away', async t => {
+  const { open, disk } = browser(t)
+  const a = await open()
+  a.project.sequence.clock(156)
+  await a.second()
+  disk.drop()
+  a.project.sequence.clock(120)
+  assert.equal(a.song(), empty)
+  await settled(disk)
+  await a.second()
+  assert.equal((await a.reload()).song(), empty)
+})
+
+test('the earlier copy is still the earlier one after the database closed', async t => {
+  const { open, disk } = browser(t)
+  const a = await open()
+  a.project.sequence.clock(141)
+  const earlier = a.song()
+  await a.second()
+  const b = await a.reload()
+  b.project.sequence.clock(156)
+  await b.second()
+  const c = await b.reload()
+  disk.drop()
+  await settled(disk)
+  await c.second()
+  assert.equal(c.stored.song, c.song())
+  assert.deepEqual(disk.rows('earlier').map(({ song }) => song), [earlier])
+})
+
+test('an edit that the disk has no room for stays in its tab', async t => {
+  const { open, disk } = browser(t)
+  const a = await open(), other = await open()
+  a.project.sequence.clock(133)
+  other.project.sequence.clock(144)
+  await a.second()
+  await other.second()
+  const b = await a.reload()
+  disk.size = disk.used
+  b.project.sequence.clock(158)
+  const song = b.song()
+  await b.second()
+  assert.notEqual(b.stored.song, song)
+  // Nobody says goodbye in a crash, so the tab has to have it by now.
+  b.crash()
+  const c = await open(b.memory)
+  assert.equal(c.song(), song)
+  disk.size = Infinity
+  await c.second()
+  assert.equal(c.stored.song, song)
+})
+
 test('a full disk keeps the last good copy and takes the next one that fits', async t => {
   const { open, disk } = browser(t), tab = await open()
   tab.note(1)
