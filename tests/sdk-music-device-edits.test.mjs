@@ -64,7 +64,11 @@ test('with 16 audio tracks a new instrument shares a strip and is heard', t => {
 
 test('a strip outside the first 16 never makes a seventeenth audio track', t => {
   const { project } = desk(t, 1)
-  for (const { id } of mixerBuses.slice(1, 1 + audioTrackLimit)) project.routeStrip(id, 'sends')
+  // Open exactly these addresses, then leave a real path to Main.
+  for (const { id } of mixerBuses.slice(1, 1 + audioTrackLimit)) {
+    project.routeStrip(id, 'sends')
+    project.routeStrip(id, 'main')
+  }
   assert.equal(project.audioTo(1), 'off')
   assert.ok(!project.tracks.audio.includes(mixerBuses[0].id))
   addDevice(project, 1, 'studio:bells')

@@ -909,25 +909,24 @@ test('no song grows past 16 audio channels by itself', t => {
 
 test('a refused seventeenth strip leaves the first instrument free to connect', t => {
   const p = empty(t)
-  for (const id of slots) p.routeStrip(id, 'sends')
+  for (const id of slots) assert.equal(p.addAudioTrack(), id)
   assert.throws(() => p.routeAudio(1, spare), /16\/16 audio tracks are in use/)
   addDevice(p, 1, 'chain:glassfin')
   assert.equal(p.audioTo(1), slots[0])
   assert.equal(p.tracks.audio.length, 16)
 })
 
-test('with all 16 audio channels in use, a new instrument shares one instead of staying silent', t => {
-  for (const [attach, to] of [
-    [p => p.sequence.editChain(1, { add: 'glassfin' }), bus => bus === slots[0]],
-    // The picker looks for one that nothing else plays on.
-    [p => addDevice(p, 1, 'chain:glassfin'), bus => bus !== slots[0] && slots.includes(bus)],
+test('at 16 audio channels both direct edits and the picker prefer a free strip to sharing', t => {
+  for (const attach of [
+    p => p.sequence.editChain(1, { add: 'glassfin' }),
+    p => addDevice(p, 1, 'chain:glassfin'),
   ]) {
     const p = empty(t, 2)
-    for (const id of slots) p.routeStrip(id, 'sends')
+    for (const id of slots) assert.equal(p.addAudioTrack(), id)
     p.routeAudio(2, slots[0])
     const history = songHistory(t, p)
     attach(p)
-    assert.ok(to(p.audioTo(1)), p.audioTo(1))
+    assert.equal(p.audioTo(1), slots[1])
     assert.equal(p.tracks.audio.length, 16)
     history.undo()
     assert.equal(p.audioTo(1), 'off')

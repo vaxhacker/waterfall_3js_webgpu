@@ -1096,7 +1096,7 @@ function findOutput(
     !used &&
     busAudible(project.settings, own, false) &&
     !project.settings.avenue?.[own] &&
-    (!inserts.length || same)
+    (same || project.canMatchOutput(own))
   return { to: free ? own : 'new', shared: false }
 }
 /** The mix itself stays as it is. */

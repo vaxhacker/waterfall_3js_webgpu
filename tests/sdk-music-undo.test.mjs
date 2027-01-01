@@ -175,6 +175,72 @@ test('at the audio track limit a recycled MIDI slot avoids old inserts on every 
   }
 })
 
+test('automatic routing leaves a customized manual strip alone, even without reopening', t => {
+  for (const mode of ['instrument', 'edit', 'insert']) {
+    const { p, s } = desk(t)
+    addDevice(p, p.addMidiTrack(), 'chain:onewave')
+    const saved = p.addAudioTrack()
+    p.renameAudio(2, 'Keep me')
+    p.tune({ ['audioMix' + saved + 'Mute']: 1, ['audioMix' + saved + 'Dry']: -23 })
+    const n = p.addMidiTrack()
+    assert.equal(p.audioTo(n), 'off')
+    if (mode === 'edit') s.editChain(n, { add: 'glassfin' })
+    else addDevice(p, n, mode === 'insert' ? 'strip:Gate' : 'chain:glassfin')
+    assert.equal(p.audioTo(n), p.tracks.audio[2], mode)
+    assert.equal(p.settings['audioMix' + saved + 'Dry'], -23)
+    assert.equal(p.settings['audioMix' + saved + 'Mute'], 1)
+    assert.deepEqual(stripDevices(p, saved), [])
+  }
+})
+
+test('a reopened full desk lends an unused default strip without giving up ownership', t => {
+  for (const key of ['chain:legowelt', 'strip:Reverb', 'edit']) {
+    const { docs, strips } = desk(t, 0, 16)
+    const { p, s, docs: other } = desk(t)
+    other.load(docs.save())
+    const n = p.addMidiTrack()
+    if (key === 'edit') s.editChain(n, { add: 'glassfin' })
+    else addDevice(p, n, key)
+    assert.equal(p.audioTo(n), strips[0], key)
+    p.removeMidiTrack(n)
+    assert.deepEqual(p.tracks.audio, strips)
+  }
+})
+
+test('free outputs beat sharing, mute, altered levels, names, sends and taps on a full desk', t => {
+  const { p, docs, strips } = desk(t, 1, 16)
+  addDevice(p, 1, 'chain:onewave')
+  const [a, b, c, d, e, f, g, h, automated, free] = strips
+  p.tune({ ['audioMix' + a + 'Mute']: 1, ['audioMix' + b + 'Dry']: -23, ['audioMix' + c + 'Mute']: 1 })
+  p.renameAudio(4, 'Do not use')
+  p.listenTo(f, e)
+  p.setSend(g, 'A', -12)
+  addStripDevice(p, h, 'strip:Reverb')
+  const pattern = p.sequence.pattern(1)
+  pattern.on = true
+  Object.assign(pattern.lanes[0], { key: 'audioMix' + automated + 'Dry', low: -20, high: 0, muted: false })
+  p.sequence.setPattern(1, pattern)
+  const { p: opened, docs: other } = desk(t)
+  other.load(docs.save())
+  const n = opened.addMidiTrack()
+  addDevice(opened, n, 'chain:glassfin')
+  assert.equal(opened.audioTo(n), free)
+  assert.equal(opened.audioTo(1), a)
+  assert.equal(opened.audioName(4), 'Do not use')
+  assert.equal(opened.settings['audioMix' + d + 'Mute'], 0)
+})
+
+test('a tap on the last free strip prevents an insert from changing its listener', t => {
+  const { p, docs, strips } = desk(t, 15, 16)
+  p.listenTo(strips[1], strips[15])
+  const n = p.addMidiTrack()
+  const before = docs.save()
+  assert.throws(() => addDevice(p, n, 'strip:Gate'), /16\/16/)
+  assert.equal(docs.save(), before)
+  assert.equal(p.audioTo(n), 'off')
+  assert.deepEqual(stripDevices(p, strips[15]), [])
+})
+
 test('a full mixer with inserts everywhere waits for an explicit output', t => {
   const { p, strips } = desk(t, 1, 16)
   for (const strip of strips) addStripDevice(p, strip, 'strip:EQ')
@@ -702,5 +768,24 @@ test('opening a song with a surviving audio strip keeps it separate from a new M
     assert.equal(opened.settings['audioMix' + fresh + 'Mute'], 0)
     assert.equal(opened.settings['audioMix' + old + 'Dry'], -23)
     assert.equal(opened.audioName(1), 'Earlier')
+  }
+})
+
+test('a full reopened desk can still use an untouched strip for a new instrument', t => {
+  const { p, docs, strips } = desk(t, 0, 16)
+  for (const mode of ['blank', 'configured', 'full']) {
+    if (mode === 'configured') {
+      p.renameAudio(1, 'Earlier')
+      p.tune({ ['audioMix' + strips[1] + 'Mute']: 1, ['audioMix' + strips[2] + 'Dry']: -23 })
+      addStripDevice(p, strips[3], 'strip:Reverb')
+    }
+    if (mode === 'full') for (let n = 5; n <= 16; n++) p.renameAudio(n, 'Reserved ' + n)
+    const { p: opened, docs: other } = desk(t)
+    other.load(docs.save())
+    const n = opened.addMidiTrack()
+    addDevice(opened, n, 'chain:legowelt')
+    assert.equal(opened.audioTo(n), mode === 'blank' ? strips[0] : mode === 'configured' ? strips[4] : 'off')
+    opened.removeMidiTrack(n)
+    assert.equal(opened.tracks.audio.length, 16)
   }
 })
