@@ -545,3 +545,58 @@ test('a fault before a desk even asks for a song cannot spin in the recovery loo
   assert.equal(attempts, 1)
   assert.ok(keeper.more)
 })
+
+test('a full preset store cannot restore the temporary song over a newer edit', async t => {
+  const { open } = browser(t)
+  const memory = new Map()
+  const localStorage = {
+    getItem: () => null,
+    setItem() { throw new DOMException('full', 'QuotaExceededError') },
+  }
+  const first = await open(memory, { impatient: true })
+  first.project.sequence.clock(137)
+  await first.leave()
+  assert.ok(memory.has('waterfallmusic.songs.pending'))
+  const next = await open(memory, { page: { localStorage } })
+  next.project.sequence.clock(163)
+  await next.second()
+  assert.equal(next.stored.song, next.song())
+  assert.equal(memory.has('waterfallmusic.songs.pending'), false)
+  await next.leave()
+  assert.equal((await open(memory, { page: { localStorage } })).project.sequence.tempo, 163)
+})
+
+test('the first normal save frees room for its tab ID before writing it', async t => {
+  const { open } = browser(t)
+  const memory = new Map()
+  const first = await open(memory, { impatient: true })
+  first.project.sequence.clock(137)
+  await first.leave()
+  const sessionStorage = {
+    getItem: key => memory.get(key) ?? null,
+    removeItem: key => memory.delete(key),
+    setItem(key, value) {
+      if (key === 'waterfallmusic.songs' && memory.has('waterfallmusic.songs.pending'))
+        throw new DOMException('full', 'QuotaExceededError')
+      memory.set(key, value)
+    },
+  }
+  const next = await open(memory, { page: { sessionStorage } })
+  next.project.sequence.clock(174)
+  await next.second()
+  assert.equal(next.stored?.song, next.song())
+  await next.leave()
+  assert.equal((await open(memory)).project.sequence.tempo, 174)
+})
+
+test('a browser denying tab storage still opens the last closed song', async t => {
+  const { open } = browser(t)
+  const deny = () => { throw new DOMException('denied', 'SecurityError') }
+  const page = { sessionStorage: { getItem: deny, setItem: deny, removeItem: deny } }
+  const first = await open(new Map(), { page })
+  first.project.sequence.clock(155)
+  await first.leave()
+  const next = await open(new Map(), { page })
+  assert.equal(next.waited, true)
+  assert.equal(next.project.sequence.tempo, 155)
+})

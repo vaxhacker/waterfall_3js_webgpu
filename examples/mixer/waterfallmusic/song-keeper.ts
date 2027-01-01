@@ -89,12 +89,20 @@ export class SongKeeper {
       page.addEventListener(end, () => this.press(false), { capture: true })
   }
 
-  /** Whether an earlier visit left a song. Without one the page does not wait for the disk. */
-  get waiting() {
+  private tabValue(name: string) {
     try {
-      return (
-        this.page.sessionStorage.getItem(pending) !== null || this.page.localStorage.getItem(key) !== null
-      )
+      return this.page.sessionStorage.getItem(name)
+    } catch {
+      return null
+    }
+  }
+
+  /** The two stores can fill up or become unavailable independently. A tab that
+   * knows its song need not rely on the marker shared with the other tabs. */
+  get waiting() {
+    if (this.tabValue(key) !== null || this.tabValue(pending) !== null) return true
+    try {
+      return this.page.localStorage.getItem(key) !== null
     } catch {
       return false
     }
@@ -106,7 +114,7 @@ export class SongKeeper {
     // A first visit can end before IndexedDB opens. Try this tab's file first.
     // Like a duplicated tab it gets a new name once the disk is ready.
     try {
-      this.temporary = this.page.sessionStorage.getItem(pending)
+      this.temporary = this.tabValue(pending)
       if (this.temporary) {
         const { song, other } = JSON.parse(this.temporary)
         if (typeof song === 'string' && (other === undefined || typeof other === 'string'))
@@ -137,7 +145,7 @@ export class SongKeeper {
       if (this.started || (!release && options.ifAvailable)) return release?.()
       this.found.push({ release, newest: copies[0], copies: copies.filter(copy => copy !== undefined) })
     }
-    const mine = this.page.sessionStorage.getItem(key)
+    const mine = this.tabValue(key)
     if (mine) await look(mine, { signal: AbortSignal.timeout(handover) })
     const songs = await done<Kept[]>(db.transaction('songs').objectStore('songs').getAll())
     const closed = songs.filter(({ id }) => id !== mine).sort((a, b) => b.used - a.used)
@@ -341,9 +349,19 @@ export class SongKeeper {
       // The page can be gone before the browser would end the write by itself.
       write.commit()
       this.saved = kept
-      this.page.sessionStorage.setItem(key, id)
-      this.page.localStorage.setItem(key, '1')
+      // The temporary copy can fill the tab. Release its space before storing
+      // the ID. Neither marker may leave an older copy ahead of the new song.
       this.carry(null)
+      try {
+        this.page.sessionStorage.setItem(key, id)
+      } catch {
+        // A reload can still find the newest closed song through the shared marker.
+      }
+      try {
+        this.page.localStorage.setItem(key, '1')
+      } catch {
+        // The tab still knows its own ID if presets have filled local storage.
+      }
       if (!leaving) this.prove(kept, documents)
     } catch {
       // The last good copy stays.
