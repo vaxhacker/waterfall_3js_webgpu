@@ -50,6 +50,8 @@ const apart = [
   // Each bundles its own copy of the shared Music controls.
   'sdk-music.test.mjs', 'sdk-music-bindings.test.mjs', 'sdk-music-catalog.test.mjs',
   'sdk-music-recall.test.mjs', 'sdk-music-scheduler.test.mjs', 'sdk-generators.test.mjs',
+  // Its tests replace parts of the page with their own, each for one device.
+  'sdk-music-devices.test.mjs',
   // These play a desk into memory and put its audio classes in the global scope.
   'sdk-music-loop.test.mjs', 'sdk-music-running-edit.test.mjs', 'sdk-music-song-time.test.mjs',
   'sdk-music-held-sound.test.mjs', 'sdk-music-export.test.mjs', 'sdk-music-rendering.test.mjs',
