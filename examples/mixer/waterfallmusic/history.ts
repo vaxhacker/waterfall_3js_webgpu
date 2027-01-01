@@ -41,7 +41,8 @@ function recordedBytes(steps: Iterable<Recorded>) {
   const sounds = new Set<Float32Array>()
   for (const { grab, reels, held } of steps) {
     if (grab?.ice) sounds.add(grab.ice.left).add(grab.ice.right)
-    for (const reel of reels?.reels ?? []) if (reel) sounds.add(reel.take.left).add(reel.take.right)
+    for (const shelf of reels?.values() ?? [])
+      for (const reel of shelf.reels) if (reel) sounds.add(reel.take.left).add(reel.take.right)
     if (held) for (const sound of held.values()) for (const part of sound.parts) sounds.add(part)
   }
   return [...sounds].reduce((sum, part) => sum + part.byteLength, 0)

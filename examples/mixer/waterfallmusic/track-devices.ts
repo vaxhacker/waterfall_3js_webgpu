@@ -1326,7 +1326,7 @@ function installEffect(project: MusicProject, bus: TrackId, entry: CatalogEntry)
       pin()
       if (project.constellation[id]) uid = project.addCopy({ module: id, ...slot })
       else {
-        project.releaseHeld([id])
+        project.clearPlace([id], id)
         project.setConstellation({ ...project.constellation, [id]: slot })
       }
     })
@@ -1335,7 +1335,7 @@ function installEffect(project: MusicProject, bus: TrackId, entry: CatalogEntry)
   const [effect, model] = idOf(entry).split(':') as [RackEffect, string?]
   const patch = addEffect(project.settings, bus, effect, model)
   if (!patch) return placeCopy(newNative(bus, index, effect, model))
-  project.releaseHeld(heldNames(bus, effect))
+  project.clearPlace(heldNames(bus, effect))
   project.tune(patch)
   return stripUid(bus, effect)
 }

@@ -1572,7 +1572,7 @@ function snapshot(project: MusicProject) {
   song.copies = data.copies
   song.constellation = structuredClone(data.constellation)
   if (song.constellation.glaciermill?.patch.take) copyGrab(project.scene, song.scene)
-  // Any copy of Three Weirs plays them too.
+  // Every Three Weirs begins with its own.
   copyReels(project.scene, song.scene)
   copyHeldSounds(project.scene, song.scene)
   song.placements.restore(data.devices)

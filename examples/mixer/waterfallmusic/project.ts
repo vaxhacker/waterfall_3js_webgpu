@@ -663,11 +663,17 @@ export class MusicProject extends EventTarget {
       this.setTracks({ midi: this.layout.midi, audio: this.layout.audio.filter(id => id !== bus) })
     })
   }
-  /** What a device holds goes with it, and nothing waits for the next one that gets its
-   * name. History keeps it. */
+  /** What a device holds goes with it. History keeps it. */
   releaseHeld(names: readonly string[]) {
     if (names.some(name => holdsSound(this.scene, name))) this.dispatchEvent(new Event('before-change'))
     retireHeldSounds(this.scene, names)
+  }
+  /** A device that is added begins with nothing, also under the name of one that has gone.
+   * The first of `names` is its own, and `module` its kind among the Constellation devices. */
+  clearPlace(names: readonly string[], module = '') {
+    this.dispatchEvent(new Event('before-change'))
+    retireHeldSounds(this.scene, names)
+    constellationDevices[module]?.clear?.(this.scene, names[0]!)
   }
   /** A removed strip takes its inserts with it. History brings both back. */
   private releaseStrip(strip: TrackId) {
@@ -720,7 +726,7 @@ export class MusicProject extends EventTarget {
   addCopy(copy: EffectCopy) {
     const uid = 'copy:' + ++this.lastCopy
     // After a reload the numbers go on from the highest one that is left.
-    this.releaseHeld(copyHolds(uid))
+    this.clearPlace(copyHolds(uid), 'module' in copy ? copy.module : undefined)
     this.copies = { ...this.copies, [uid]: copy }
     return uid
   }

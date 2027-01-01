@@ -2362,8 +2362,9 @@ test('Play and an export tell the effects when the song starts and how long the 
 })
 
 /** Three Weirs Circus on a strip of a song, in an audio graph of its own, as a worklet
- * or as a script processor. Only the first reel sounds, at the speed it was recorded. */
-function weirsStage(song, record1, { worklet, offline }) {
+ * or as a script processor. Only the first reel sounds, at the speed it was recorded.
+ * It is the first one of the song, or with `uid` a further copy on this strip. */
+function weirsStage(song, record1, { worklet, offline, uid, strip = 'Master' }) {
   const { ctx, nodes } = graph(true)
   if (offline) ctx.startRendering = () => {}
   let process
@@ -2393,8 +2394,10 @@ function weirsStage(song, record1, { worklet, offline }) {
   const still = { length1: 64, clock: 2, record2: 0, record3: 0, delay1: 0, start1: 0, level1: 127, pan1: 64, wet: 0, dry: 100, output: 1 }
   let slot = fresh('threeweirs')
   slot = { ...slot, on: true, patch: { ...slot.patch, ...still, record1 } }
-  const inserts = new StripProcessors(() => ({ threeweirs: slot }), undefined, () => song)
-  const stage = inserts.order.Master[0].create(ctx.createGain())
+  slot = { ...slot, strip }
+  const inserts = new StripProcessors(
+    () => uid ? {} : { threeweirs: slot }, undefined, () => song, () => uid ? { [uid]: { module: 'threeweirs', ...slot } } : {})
+  const stage = inserts.order[strip][0].create(ctx.createGain())
   const clock = inserts.clock(ctx)
   const tune = patch => {
     slot = { ...slot, patch: { ...slot.patch, ...patch } }
@@ -2470,6 +2473,28 @@ for (const worklet of [false, true]) {
     other.stage.close()
   })
 }
+
+test('two Three Weirs Circuses play and export a take each, on one strip and on two', async t => {
+  for (const second of ['Master', 'Wf33']) {
+    const song = {}, places = [{}, { uid: 'copy:1', strip: second }]
+    const open = (i, song, record, offline = false) => weirsStage(song, record, { offline, ...places[i] })
+    // Both record at once, and stop in turn.
+    const pair = [0, 1].map(i => open(i, song, 1))
+    for (const [i, one] of pair.entries()) one.play([.25, .5][i])
+    for (const one of pair) one.tune({ record1: 0 })
+    for (const one of pair) one.stage.close()
+    const copy = {}
+    music.copyReels(song, copy)
+    for (const [title, at, offline] of [['the next Play', song, false], ['an export', copy, true]]) {
+      const heard = [0, 1].map(i => {
+        const one = open(i, at, 0, offline), level = one.play(0)
+        one.stage.close()
+        return level
+      })
+      assert.deepEqual(heard, [.25, .5], title + ' with the second one on ' + second)
+    }
+  }
+})
 
 /** What a left and a right sample become on their way through gains, panners and
  * wave shapers, from a node up to the target. */

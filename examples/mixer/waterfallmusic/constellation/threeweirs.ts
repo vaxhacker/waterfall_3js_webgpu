@@ -565,41 +565,61 @@ export function tapePanel(patch: Patch): Panel | undefined {
  * History has put a returned take here, and the running reel does not have it yet. */
 type Held = { take: Take; record: number; returned?: boolean }
 // Pause, Stop and power off close the processor, and an export has one of its own.
-// Keep what the reels of a song hold for the next one, with the tape set it was on.
-export type Shelf = { slot: number; reels: (Held | undefined)[] }
-const shelves = new WeakMap<object, Shelf>()
-const copied = (shelf: Shelf): Shelf => ({ ...shelf, reels: shelf.reels.map(held => held && { ...held }) })
+// Keep what the reels of a device hold for the next one, with the tape set it was on.
+// `token` tells it from a later one of the same name. See emptyReels().
+type Shelf = { slot: number; reels: (Held | undefined)[]; token?: object | undefined }
+/** All of a song, by the name that each device has in it. */
+export type Reels = ReadonlyMap<string, Shelf>
+const shelves = new WeakMap<object, Map<string, Shelf>>()
+const copied = (all: Reels) =>
+  new Map(
+    Array.from(all, ([name, shelf]) => {
+      const held = shelf.reels.map(held => held && { ...held })
+      return [name, { ...shelf, reels: held }] as const
+    }),
+  )
 
 /** An export has a separate project and audio graph. Give it the reels as they are
  * now. Nobody writes to a take, so both songs can use the same samples. */
 export function copyReels(from: object, to: object) {
-  const shelf = shelves.get(from)
-  if (shelf) shelves.set(to, copied(shelf))
+  const all = shelves.get(from)
+  if (all) shelves.set(to, copied(all))
 }
 
 /** History keeps the reels of each step. A song file has only the tape set. */
-export function rememberReels(song: object) {
-  const shelf = shelves.get(song)
-  return shelf && copied(shelf)
+export function rememberReels(song: object): Reels | undefined {
+  const all = shelves.get(song)
+  return all && copied(all)
 }
 const erased: Take = { left: new Float32Array(), right: new Float32Array(), rate: 48000 }
+/** A device that is added begins with empty reels, also under the name of one that has
+ * gone. That one can still hand over what it recorded last, for an Undo of its removal. */
+function emptyReels(song: object, name: string) {
+  const all = shelves.get(song) ?? new Map<string, Shelf>()
+  const empty = reels.map(() => ({ take: erased, record: 0, returned: true }))
+  shelves.set(song, all.set(name, { slot: 0, reels: empty, token: {} }))
+}
 /** A reel that already holds its take keeps turning. One that was empty then loses
- * what a tape set brought in since, and keeps what it recorded itself. */
-export function restoreReels(song: object, then: Shelf = { slot: 0, reels: [] }) {
-  const now = shelves.get(song)
-  if (!now && !then.reels.length) return
-  shelves.set(song, {
-    slot: then.slot,
-    reels: reels.map((_, i) => {
-      const held = then.reels[i],
+ * what a tape set brought in since, and keeps what it recorded itself. Nothing stays of
+ * another device that had the name. */
+export function restoreReels(song: object, then: Reels = new Map()) {
+  const all = shelves.get(song) ?? new Map<string, Shelf>()
+  for (const name of new Set([...all.keys(), ...then.keys()])) {
+    const now = all.get(name)
+    const { slot, reels: before, token }: Shelf = then.get(name) ?? { slot: 0, reels: [] }
+    const other = !!now && now.token !== token
+    const restored = reels.map((_, i) => {
+      const held = before[i],
         current = now?.reels[i]
       if (held) {
-        const same = held.take === current?.take && held.record === current.record
+        const same = !other && held.take === current?.take && held.record === current.record
         return same ? current : { ...held, returned: true }
       }
-      return current && now?.slot !== then.slot ? { take: erased, record: 0, returned: true } : current
-    }),
-  })
+      return other || (current && now?.slot !== slot) ? { take: erased, record: 0, returned: true } : current
+    })
+    all.set(name, { slot, reels: restored, token })
+  }
+  if (all.size) shelves.set(song, all)
 }
 
 /** Every Stop reads the reels out again. The same sound stays the same take. */
@@ -613,7 +633,12 @@ function sameTake(a: Take, b: Take) {
   return a.rate === b.rate && same(a.left, b.left) && same(a.right, b.right)
 }
 
-export function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
+export function create(
+  ctx: BaseAudioContext,
+  output: AudioNode,
+  _strip?: string,
+  name = 'threeweirs',
+): StreamPlayer {
   const input = ctx.createGain()
   let patch: Patch | undefined
   // The patch of the device in the rack. The one of an update can be a copy with modulation.
@@ -626,6 +651,9 @@ export function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
     generation = 0
   // The song, or the audio graph for a host without songs.
   let owner: object = ctx
+  const ownShelf = () => shelves.get(owner)?.get(name)
+  // A later device can have the name before this one has handed over its last takes.
+  let token: object | undefined
   // The setting of Record at which a set holds an armed reel. 0 for all others.
   const locks = reels.map(() => 0)
   const record = (p: Patch, i: number) => p['record' + reels[i]]!
@@ -635,15 +663,17 @@ export function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
   let tapeSet = 0
   function belongTo(slot: number) {
     tapeSet = slot
-    const shelf = shelves.get(owner)
+    const shelf = ownShelf()
     if (shelf && !offline) shelf.slot = slot
   }
   function keep(i: number, take: Take) {
     if (offline || !take.left.length) return
-    const shelf = shelves.get(owner) ?? { slot: tapeSet, reels: [] }
+    const shelf = ownShelf() ?? { slot: tapeSet, reels: [], token }
+    if (shelf.token !== token) return
     const old = shelf.reels[i]?.take
     shelf.reels[i] = { take: old && sameTake(old, take) ? old : take, record: locks[i]! }
-    shelves.set(owner, shelf)
+    const all = shelves.get(owner) ?? new Map<string, Shelf>()
+    shelves.set(owner, all.set(name, shelf))
   }
   /** What the reels get from the shelf. An armed reel starts over, a held one goes
    * on looping its take. */
@@ -843,7 +873,8 @@ export function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
         previous = stamp
         send({ type: 'patch', patch: p, seconds: 15 / tempo })
       }
-      const shelf = shelves.get(owner)
+      const shelf = ownShelf()
+      token = shelf?.token
       if (last) {
         if (last.slot !== p.slot) belongTo(p.slot!)
         const returned = handOver(p, shelf, true)
@@ -906,6 +937,7 @@ export const device: Module = {
   bufferFrames: 512,
   patterns: true,
   create,
+  clear: emptyReels,
   dials,
   help: 'Select a reel to tune it. Punch out to loop its take, or keep recording to replace it each pass. Take replays the recording at normal speed. Treated follows the reel settings.',
   presets: [

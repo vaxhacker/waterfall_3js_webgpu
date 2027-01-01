@@ -699,7 +699,7 @@ const recorders = await bundle(`
   export { MusicTransport } from '@waterfallmusic/sdk/transport'
   export { MusicDocuments } from '@waterfallmusic/sdk/documents'
   export { MusicHistory } from '@waterfallmusic/sdk/history'
-  export { addDevice, addStripDevice } from '@waterfallmusic/sdk/track-devices'
+  export { addDevice, addStripDevice, stripDevices } from '@waterfallmusic/sdk/track-devices'
   export { devices } from '@waterfallmusic/sdk/constellation/bank'
   export { readHopper, copyGrab, rememberGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
   export { copyReels, rememberReels, tapePanel } from '@waterfallmusic/sdk/constellation/threeweirs'
@@ -818,7 +818,7 @@ test('Undo of the first tape set empties the reels, and an armed one records aga
   const earlier = player()
   for (let i = 0; i < 20; i++) earlier.block()
   earlier.close()
-  assert.ok(recorders.rememberReels(song.scene).reels[0])
+  assert.ok(recorders.rememberReels(song.scene).get('threeweirs').reels[0])
   const p = player()
   p.block()
   step(p, { slot: 1 })
@@ -835,7 +835,7 @@ test('Undo of the first tape set empties the reels, and an armed one records aga
   assert.ok(h.redo())
   p.update()
   p.block()
-  assert.equal(recorders.rememberReels(song.scene).reels[0].take.left[0], Math.fround(.11))
+  assert.equal(recorders.rememberReels(song.scene).get('threeweirs').reels[0].take.left[0], Math.fround(.11))
   assert.equal(recorders.tapePanel(now()).readings[0].recording, false)
   p.close()
   next.close()
@@ -879,7 +879,7 @@ test('Undo brings back the tape set that played, also for an export and the next
   // The reels came back from Stop with the same sound, so an Undo of something else leaves them alone.
   step(next, { level1: 90 })
   assert.ok(h.undo())
-  assert.ok(recorders.rememberReels(song.scene).reels.every(held => !held.returned))
+  assert.ok(recorders.rememberReels(song.scene).get('threeweirs').reels.every(held => !held.returned))
   next.update()
   assert.ok(h.redo() && h.redo() === false)
   next.close()
@@ -898,7 +898,7 @@ test('Undo of Record on a reel with a loaded set gives the set back', async t =>
   p.update()
   for (let i = 0; i < 20; i++) p.block()
   assert.ok(p.block() > 0)
-  assert.equal(recorders.rememberReels(song.scene).reels[0].record, 1)
+  assert.equal(recorders.rememberReels(song.scene).get('threeweirs').reels[0].record, 1)
   p.close()
 })
 
@@ -907,7 +907,7 @@ test('Undo past a new recording brings back the old tape, and Redo the new one',
   const { song, h, step, player, input } = recorder(t, 'threeweirs', { slot: 1, delay1: 0, level1: 100, level2: 0, level3: 0 })
   const p = player()
   await p.unit.ready
-  const tape = () => recorders.rememberReels(song.scene).reels[0].take.left[0]
+  const tape = () => recorders.rememberReels(song.scene).get('threeweirs').reels[0].take.left[0]
   assert.equal(tape(), Math.fround(.11))
   input.value = -.5
   // The loaded set came in at 1, so only another number records.
@@ -924,6 +924,72 @@ test('Undo past a new recording brings back the old tape, and Redo the new one',
   assert.equal(tape(), -.5)
   assert.ok(p.block() < 0)
   p.close()
+})
+
+test('every Three Weirs has reels of its own, and History gives each of them back', t => {
+  const song = new recorders.MusicProject(), transport = new recorders.MusicTransport(song)
+  const h = new recorders.MusicHistory(new recorders.MusicDocuments(song, transport))
+  t.after(() => { h.close(); transport.close(); song.close() })
+  const strips = [song.addAudioTrack(), song.addAudioTrack()]
+  const add = strip => { const uid = recorders.addStripDevice(song, strip, 'constellation:threeweirs'); h.look(); return uid }
+  const remove = (strip, gone) => { recorders.stripDevices(song, strip).find(({ uid }) => uid === gone).remove(); h.look() }
+  /** Play one of them with this level coming in, and return what stops it. */
+  const play = (name, level, set) => {
+    let script
+    const node = () => ({ connect: n => n, disconnect() {} })
+    const unit = recorders.devices.threeweirs.create({
+      currentTime: 0, sampleRate: 48000, createGain: node, createScriptProcessor: () => script = node(),
+    }, node(), strips[0], name)
+    const { patch } = song.copies[name] ?? song.constellation.threeweirs
+    unit.stream(song.scene, patch)
+    unit.update({ ...patch, ...set }, 60, 120)
+    for (let i = 0; i < 20; i++) script.onaudioprocess({
+      inputBuffer: { length: 512, getChannelData: () => new Float32Array(512).fill(level) },
+      outputBuffer: { getChannelData: () => new Float32Array(512) },
+    })
+    return () => unit.close()
+  }
+  const first = 'threeweirs'
+  const tape = name => recorders.rememberReels(song.scene)?.get(name)?.reels[0]?.take.left[0] ?? 0
+  const heard = (...names) => names.map(tape)
+  assert.equal(add(strips[0]), 'constellation:threeweirs')
+  const [near, far] = [add(strips[0]), add(strips[1])]
+  for (const [name, level] of [[first, .125], [near, .25], [far, .5]]) play(name, level)()
+  assert.deepEqual(heard(first, near, far), [.125, .25, .5], 'after Stop')
+  const copy = {}
+  recorders.copyReels(song.scene, copy)
+  assert.deepEqual([first, near, far].map(name => recorders.rememberReels(copy).get(name).reels[0].take.left[0]), [.125, .25, .5], 'an export')
+
+  // The first one goes and another one takes its place. Nobody else notices.
+  remove(strips[0], 'constellation:threeweirs')
+  assert.equal(add(strips[1]), 'constellation:threeweirs')
+  assert.deepEqual(heard(first, near, far), [0, .25, .5], 'a new one begins with empty reels')
+  play(first, .75)()
+  assert.deepEqual(heard(first, near, far), [.75, .25, .5])
+  assert.ok(h.undo() && h.undo())
+  assert.deepEqual(heard(first, near, far), [.125, .25, .5], 'Undo')
+  assert.ok(h.redo() && h.redo())
+  assert.deepEqual(heard(first, near, far), [.75, .25, .5], 'Redo')
+
+  // One that goes while it records for the first time hands its takes over late.
+  const last = add(strips[0]), stop = play(last, -.5)
+  remove(strips[0], last)
+  stop()
+  assert.ok(h.undo())
+  assert.equal(tape(last), -.5)
+  // A device that came in the meantime keeps them out.
+  const gone = play(first, -.75)
+  remove(strips[1], 'constellation:threeweirs')
+  add(strips[0])
+  gone()
+  assert.deepEqual(heard(first, near, far), [0, .25, .5])
+  // This one leaves its first reel empty, and it stays so whatever the next one records.
+  play(first, .125, { record1: 0 })()
+  remove(strips[0], 'constellation:threeweirs')
+  add(strips[0])
+  play(first, .75)()
+  assert.ok(h.undo() && h.undo())
+  assert.deepEqual(heard(first, near, far), [0, .25, .5])
 })
 
 test('long recordings give way before any step does', t => {

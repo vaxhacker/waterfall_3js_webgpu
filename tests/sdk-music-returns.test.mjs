@@ -893,12 +893,12 @@ async function effectInFiles(p, strips, level) {
   return peaks
 }
 
-/** Record a short take on the first reel of the song, as Play does. */
-function recordReel(p, patch) {
+/** Record a short take on the first reel of a device, as Play does. A further copy has a name. */
+function recordReel(p, patch, name) {
   let script
   const node = () => ({ connect: to => to, disconnect() {} })
   const ctx = { sampleRate: 48000, currentTime: 0, createGain: node, createScriptProcessor: () => script = node() }
-  const unit = constellation.threeweirs.create(ctx, node())
+  const unit = constellation.threeweirs.create(ctx, node(), undefined, name)
   unit.stream(p.scene, patch)
   unit.update({ ...patch, record1: 1, record2: 0, record3: 0 }, 48, 120)
   const sides = [0, 1].map(() => new Float32Array(4800).fill(.25))
@@ -913,8 +913,8 @@ function soleEffect(p, strip, id, patch, copied = false) {
   const slot = p.constellation[id]
   const set = { ...slot, level: 100, patch: { ...slot.patch, ...patch } }
   p.setConstellation(copied ? {} : { [id]: set })
-  const uid = copied && p.addCopy({ module: id, ...set })
-  if (id === 'threeweirs') recordReel(p, set.patch)
+  const uid = copied ? p.addCopy({ module: id, ...set }) : undefined
+  if (id === 'threeweirs') recordReel(p, set.patch, uid)
   return () => copied ? p.editCopy(uid, copy => ({ ...copy, on: false })) : p.setConstellation({ [id]: { ...set, on: false } })
 }
 
