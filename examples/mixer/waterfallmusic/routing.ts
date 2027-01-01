@@ -81,10 +81,11 @@ function readFeed(feed: MidiFeed, count: number): MidiFeed {
   return { source, stage, ...(feed.onStrip ? { onStrip: true } : {}) }
 }
 
-/** The most notes one track can hold, 256 in each of 16 bars. All 16 tracks full make
- * about 5 MB before expression, and a song file takes 16. */
+/** The most notes one track can hold, 256 in each of 16 bars. */
 export const mostNotes = 16 * 256
-/** The most points in all expression curves of a track, and in one curve. */
+/** The most points in all expression curves of a track, and in one curve. All 16 tracks
+ * full of both fit in a song file. `limit` in documents.ts has the sum, so count again
+ * there before raising one of them. */
 export const mostPoints = 16384
 export const longestCurve = 1025
 /** The latest first turn of a note. Sixteen tracks that listen to each other and
