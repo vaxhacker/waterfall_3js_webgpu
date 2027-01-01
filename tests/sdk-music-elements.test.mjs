@@ -92,7 +92,45 @@ test('opening components register on demand and keep each host’s artwork and s
   assert.ok(second.querySelector('music-waveform').shadowRoot.querySelectorAll('path').length > 3)
 })
 
-test('the Music page paints before the catalog and waits for the desktop’s first render', async t => {
+test('indentation around named slots leaves the opening status visible until a host supplies one', async t => {
+  const { api, roots: [root], window } = fixture(t)
+  api.registerMusicOpening()
+  const screen = window.document.createElement('music-opening')
+  screen.innerHTML = `
+    <span slot="title">Studio A</span>
+    <i slot="artwork"></i>
+  `
+  root.append(screen)
+  await screen.updateComplete
+  const status = screen.shadowRoot.querySelector('[role=status]')
+  const slot = status.querySelector('slot')
+  const title = screen.querySelector('[slot=title]')
+  const fallback = status.querySelector('span')
+  assert.equal(fallback.textContent, 'Opening studio…')
+  assert.ok(!fallback.hidden)
+  const message = screen.lastChild
+  message.data = 'Loading song…'
+  await new Promise(resolve => setImmediate(resolve))
+  assert.ok(fallback.hidden)
+  assert.ok(slot.assignedNodes().includes(message))
+  message.data = '\n  '
+  await new Promise(resolve => setImmediate(resolve))
+  assert.ok(!fallback.hidden)
+  const custom = window.document.createElement('b')
+  custom.textContent = 'Song ready'
+  screen.append(custom)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.ok(fallback.hidden)
+  assert.equal(slot.assignedElements()[0], custom)
+  screen.remove()
+  custom.remove()
+  root.append(screen)
+  assert.ok(!fallback.hidden)
+  assert.equal(screen.shadowRoot.querySelector('[role=status] slot'), slot)
+  assert.equal(screen.querySelector('[slot=title]'), title)
+})
+
+test('the Music page paints before the catalog and waits for the desktop and its first app', async t => {
   const html = await mixerPage('waterfallmusic')
   for (const name of ['mixer', 'duet']) assert.doesNotMatch(await mixerPage(name), /music-opening/)
   const start = async desk => {
@@ -107,19 +145,54 @@ test('the Music page paints before the catalog and waits for the desktop’s fir
     const screen = document.querySelector('music-opening')
     assert.ok(screen.compareDocumentPosition(entry) & window.Node.DOCUMENT_POSITION_FOLLOWING)
     window.waterfallMusic = desk
+    if (desk) document.getElementById('waterfallmusic').innerHTML = '<div class="backdrop"></div>'
     await screen.updateComplete
     await new Promise(resolve => setImmediate(resolve))
     return screen
   }
   let ready
   const updateComplete = new Promise(resolve => { ready = resolve })
-  const opening = await start({ shell: { updateComplete } })
+  const shell = { updateComplete }
+  const opening = await start({ shell })
   assert.ok(opening.isConnected)
   assert.equal(opening.shadowRoot.querySelector('h1').textContent, 'WaterfallMusic')
-  ready(false) // Lit has rendered and already queued another update.
+  let finish
+  shell.updateComplete = new Promise(resolve => { finish = resolve })
+  ready(false) // The shell has rendered and queued the update that opens MIDI Mixer.
+  await new Promise(resolve => setImmediate(resolve))
+  assert.ok(opening.isConnected)
+  finish(true)
   await new Promise(resolve => setImmediate(resolve))
   assert.ok(!opening.isConnected)
+  assert.ok(opening.ownerDocument.querySelector('.backdrop'))
   assert.match((await start()).textContent, /Reload/)
+
+  for (const queued of [false, true]) {
+    let done, fail, closed = 0
+    const shell = { updateComplete: new Promise((resolve, reject) => { done = resolve; fail = reject }) }
+    const failed = await start({
+      shell,
+      close() {
+        closed++
+        if (queued) throw Error('Interrupted cleanup')
+        failed.ownerDocument.querySelector('.backdrop').remove()
+      },
+    })
+    if (queued) {
+      shell.updateComplete = new Promise((_, reject) => { fail = reject })
+      done(false)
+      await new Promise(resolve => setImmediate(resolve))
+      assert.ok(failed.isConnected)
+    }
+    fail(Error('Desktop render failed'))
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(closed, 1)
+    assert.ok(failed.isConnected)
+    assert.equal(failed.ownerDocument.querySelector('.backdrop'), null)
+    const status = failed.shadowRoot.querySelector('[role=status]')
+    assert.match(status.querySelector('slot').assignedNodes()[0].textContent, /Reload/)
+    assert.ok(status.querySelector('span').hidden)
+  }
 })
 
 test('two copies of Falls Forever edit independent snapshots and show independent playheads', t => {

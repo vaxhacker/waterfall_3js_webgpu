@@ -164,6 +164,10 @@ export interface AudioFrame extends Score {
   /** When successive laps differ, play this score after the opening instead
    * of repeating the first. Both scores have the same length. */
   following?: Score
+  /** Only for a device that follows laps. Skip these leading frames when
+   * carrying tails to the next pass. Count the earlier, already released
+   * strikes without playing them. Held keys are in the regular notes. */
+  preroll?: { frames: number; notes: readonly Hit[] }
   /** The transport will repeat this score. */
   loop?: boolean
   /** The host joins the ends of this buffer. Leave them uncut, without a fade. */

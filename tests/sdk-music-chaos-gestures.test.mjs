@@ -34,7 +34,16 @@ test('two tracks take overlapping One Wave drags and slider bursts without borro
   const expected = [1, other].map(n => ({ ...read(n) }))
   const dials = copies.map(face => field(face, 'keyTrack'))
   const captured = []
-  for (const dial of dials) dial.setPointerCapture = id => captured.push(id)
+  for (const dial of dials) {
+    let held
+    dial.setPointerCapture = id => {
+      held = id
+      captured.push(id)
+    }
+    dial.hasPointerCapture = id => held === id
+    for (const event of ['pointercancel', 'lostpointercapture'])
+      dial.addEventListener(event, e => { if (held === e.pointerId) held = undefined })
+  }
   const rng = random('gestures/onewave')
   const sliders = ['root', 'tune', 'transpose', 'fine', 'width', 'glide', 'tracking', 'velocity', 'level', 'pan']
   const check = async step => {

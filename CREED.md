@@ -50,6 +50,8 @@ Test the rendered panel at desktop and phone widths. Check for editable duplicat
 
 **The bottom toolbar is the only place for transport controls in WaterfallMusic.** Keep Play, Pause, Stop, rewind, seek, loop, the song clock and the main volume together there. Volume stays visible on a phone too. It stays on screen whichever windows are open, and windows leave room for it. Never add a second transport to a mixer, a menu, an instrument, a generator such as Millrace, a sequencer or an effect. Check controls inherited from shared components too.
 
+**WAV export belongs to the whole WaterfallMusic mix.** The bottom toolbar is the only place to launch Export WAV. Keep Render as loop and all other file options in that global export window. Never add WAV export to an instrument, device, track, pad, preview or preset menu. A sample’s Loop controls affect playback only.
+
 Devices may show the playhead and follow the clock. Opening, enabling, editing or auditioning a device must leave song playback and position alone. Closing any window leaves the song running and the transport in place.
 
 Keep one MIDI routing network. Each track sends its steps and generator through the assigned channel and device chain to its listeners. A selected input plays immediately. Choose No Input to disconnect it. Show MIDI To until a receiving instrument converts the signal to audio, then show Audio To. Restore the previous MIDI destination when the last instrument is removed. A route change must agree across open views, saved songs, playback and export. Keep MIDI inside WaterfallMusic. External controllers can drive bindings. Never import or export MIDI files or send notes to hardware.

@@ -14,6 +14,7 @@ import {
   padsFor,
   padSettings,
   cuts,
+  moveCut,
   detectCuts,
   fieldFor,
   response,
@@ -129,9 +130,11 @@ class LegoweltDrum extends LitElement {
     const field = this.shadowRoot?.activeElement
     if (field instanceof HTMLInputElement && field.type === 'number') {
       field.blur()
-      // The rack publishes its new patch after this gesture. Audition the
-      // committed mapping now, including layers that share the new note.
-      if (field.closest('.note') && field.valueAsNumber !== padNote(face.patch, this.pad)) {
+      // Read the committed length and note layers before the rack redraws.
+      // Standalone faces can supply just a snapshot and a change callback.
+      face = this.face
+      if (face.readPatch) face = { ...face, patch: face.readPatch() }
+      else if (field.closest('.note') && field.valueAsNumber !== padNote(face.patch, this.pad)) {
         face = { ...face, patch: { ...face.patch, ['note' + this.pad]: field.valueAsNumber } }
       }
     }
@@ -292,9 +295,9 @@ class LegoweltDrum extends LitElement {
     const l = chop ? marks[slice]! : marks[0]!,
       r = chop ? marks[slice + 1]! : marks[1]!
     const cut = (j: number, value: number) => {
-      if (j < 1 || j >= edges.length - 1 || !Number.isFinite(value)) return
-      const next = Math.min(edges[j + 1]! - 1, Math.max(edges[j - 1]! + 1, Number(value.toFixed(2))))
-      if (next !== edges[j]) change({ ['cut' + j]: next })
+      const now = this.face.readPatch ? padSettings(this.face.readPatch(), this.pad) : p
+      const edit = moveCut(now, j, value)
+      if (edit) change(edit)
     }
     const marker = (v: number, j: number) => {
       const path = 'M' + 6.4 * v + ' 0V100m0 -99h' + (j === marks.length - 1 ? -8 : 8) + 'v6'

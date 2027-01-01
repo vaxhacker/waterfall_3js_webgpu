@@ -42,6 +42,7 @@ export async function musicPanelChecks(page) {
     const { width, height } = await panel.boundingBox()
     assert.ok(width >= 120 && height > 25, app + ' has no usable face')
     assert.equal(await panel.locator('music-toolbar, input[type=file], [aria-label="Sequence input"], [aria-label="Trigger source"]').count(), 0, id)
+    assert.equal(await panel.getByRole('button', {name:/download|export/i}).count(), 0, id)
     assert.equal(await page.locator('music-toolbar').count(), 1, app)
     if (id === 'foldwater') await foldwaterChecks(panel)
     await closeDevice(page, app)
@@ -60,7 +61,6 @@ export async function musicPanelChecks(page) {
 async function foldwaterChecks(panel) {
   for (const name of ['Pulses', 'Hold root'])
     assert.ok(await panel.getByRole('button', {name, exact:true}).isVisible())
-  assert.equal(await panel.getByRole('button', {name:/download|export/i}).count(), 0)
   const ribbon = panel.locator('svg[aria-label^="Ribbon"]')
   const trace = () => ribbon.locator('path').evaluateAll(paths => paths.map(path => path.getAttribute('d')))
   const before = await trace()

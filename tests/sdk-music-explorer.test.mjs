@@ -689,3 +689,44 @@ test('Explorer keeps both sample edges across a burst and accepts returning to t
   }
   await settle()
 })
+
+test('Explorer bounds each slice edit against live markers and preserves the cuts heard in old songs', async t => {
+  const { api, p, desk, window, device, event, read, settle } = await sampler(t, 'legowelt')
+  const write = patch => device().settings.write(patch)
+  const markers = () => [read()['p0.cut1'], read()['p0.cut2']]
+  const drawMarkers = () => {
+    const controls = api.deviceControls(p, device())
+    const sliders = [1, 2].map(i => {
+      const host = window.document.createElement('div')
+      api.render(controls.find(c => c.key === `p0.cut${i}`).view(), host)
+      return host.querySelector('input[type=range]')
+    })
+    return (i, value) => {
+      const slider = sliders[i - 1]
+      slider.valueAsNumber = value
+      event('input', slider)
+    }
+  }
+  write({ 'p0.chop': 4, 'p0.cut1': 25 })
+  const drag = drawMarkers()
+  drag(2, 26)
+  drag(1, 49)
+  assert.deepEqual(markers(), [25, 26])
+  drag(2, 36.25)
+  drag(1, 49)
+  assert.deepEqual(markers(), [35.25, 36.25])
+  write({ 'p0.chop': 2, 'p0.cut2': 0 })
+  drag(2, 70)
+  assert.deepEqual(markers(), [35.25, 0])
+
+  write({ 'p0.chop': 4, 'p0.cut1': 49, 'p0.cut2': 26 })
+  desk.documents.load(desk.documents.save())
+  await settle()
+  const edit = drawMarkers()
+  assert.deepEqual(markers(), [49, 26])
+  edit(1, 10)
+  assert.deepEqual(markers(), [10, 50])
+  desk.documents.load(desk.documents.save())
+  await settle()
+  assert.deepEqual(markers(), [10, 50])
+})
