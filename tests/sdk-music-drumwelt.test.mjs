@@ -64,6 +64,25 @@ async function preview(rate, turns = new Uint32Array(16), gain = 1) {
   return { replies, post, read }
 }
 
+test('a layered strike and a held banked key only read the settings of sounding pads', () => {
+  const drum = model()
+  const full = Object.freeze(patchFor(drum, { preset: 1, note1: 36, 'p1.level': 37, 'p3.pan': -25 }))
+  const selected = new Set([0, 1, 3])
+  const relevant = key => !key.includes('.') || selected.has(Number(key.slice(1, key.indexOf('.'))))
+  const patch = new Proxy(full, {
+    ownKeys() { throw Error('scanned the entire kit') },
+    get(target, key) {
+      assert.ok(relevant(key), 'unrelated setting ' + key)
+      return target[key]
+    },
+  })
+  const heard = drum.audiblePatch(patch, [{ notes: [hit(36)], held: [hit(55)] }])
+  assert.deepEqual(heard, Object.fromEntries(Object.entries(full).filter(([key]) => relevant(key))))
+  for (const pad of selected) assert.deepEqual(padVoice.padSettings(heard, pad), padVoice.padSettings(full, pad))
+  assert.deepEqual(drum.audiblePatch({ note1: 36, 'p1.level': 0, 'p2.pan': 42 }, [{ notes: [hit(36)] }]),
+    { note1: 36, 'p1.level': 0 })
+})
+
 test('the bundled pad worklet plays each hit at its audio frame while the page is stalled', async () => {
   for (const rate of [32000, 44100, 48000, 88200, 96000]) {
     const { replies, post, read } = await preview(rate)
@@ -1021,5 +1040,32 @@ test('Break Deck plays each recorded break in time with the song', () => {
       xy += dry[i] * y; xx += dry[i] ** 2; yy += y * y
     }
     assert.ok(xy / Math.sqrt(xx * yy) > 0.9, name + ' matches its recording: ' + (xy / Math.sqrt(xx * yy)).toFixed(3))
+  }
+})
+
+test('short pad renders reuse large planes without touching the next quantum', () => {
+  const { PadVoice, padSettings } = padVoice
+  const sound = padSound(0, 1)
+  for (const rate of [44100, 48000, 96000]) for (const crush of [0, 82]) {
+    const make = () => new PadVoice(rate, {
+      sound, note: 37, velocity: 115, turn: 7, tempo: 127, root: 440, clockFrame: 831,
+      patch: { ...padSettings({}, 1), play: 2, crush, holdFrames: 11, chop: crush ? 2 : 1,
+        route1Source: 10, route1Target: 5, route1Depth: 73 },
+    })
+    const direct = make(), split = make()
+    const left = new Float32Array(512), right = new Float32Array(512)
+    for (const n of [1, 63, 128, 512, 13, 255, 0, 96, 127, 15]) {
+      if (n === 255) { direct.up(); split.up() }
+      left.fill(7)
+      right.fill(8)
+      const a = new Float32Array(n), b = new Float32Array(n)
+      direct.render(a, b)
+      split.render(left, right, n)
+      sameSamples(left.subarray(0, n), a)
+      sameSamples(right.subarray(0, n), b)
+      assert.ok(left.subarray(n).every(x => x === 7))
+      assert.ok(right.subarray(n).every(x => x === 8))
+      assert.equal(direct.active, split.active)
+    }
   }
 })

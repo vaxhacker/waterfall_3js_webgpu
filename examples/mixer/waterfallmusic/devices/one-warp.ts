@@ -36,9 +36,13 @@ const taps = Float32Array.from({ length: radius * resolution + 2 }, (_, i) => {
   return i ? (Math.sin(x) / x) * (0.5 + 0.5 * Math.cos((Math.PI * t) / radius)) : 1
 })
 
+function interpolate(data: Float32Array, i: number, j: number, fraction: number) {
+  return data[i]! + (data[j]! - data[i]!) * fraction
+}
+
 function linear(data: Float32Array, x: number, last: number) {
   const i = Math.floor(x)
-  return data[i]! + (data[Math.min(i + 1, last)]! - data[i]!) * (x - i)
+  return interpolate(data, i, Math.min(i + 1, last), x - i)
 }
 
 // Share filtered levels of a loaded recording across voices. Every
@@ -560,6 +564,17 @@ export class WarpReader {
     const last = this.len - 1
     if (!this.looping && last > 0 && (x < 0 || x > last))
       x = last - Math.abs(last - (Math.abs(x) % (2 * last)))
+    if (!this.looping && this.stride <= 2 && last > 0) {
+      // windowRead has already reflected this position into the trim. The
+      // two channels share a frame pair and exactly the same fraction.
+      const pos = this.origin + x * this.direction
+      const i = Math.floor(pos)
+      const j = Math.min(i + 1, this.direction < 0 ? this.origin : this.origin + last)
+      const fraction = pos - i
+      this.left = interpolate(this.l, i, j, fraction)
+      this.right = this.l === this.r ? this.left : interpolate(this.r, i, j, fraction)
+      return
+    }
     this.read(x)
   }
 

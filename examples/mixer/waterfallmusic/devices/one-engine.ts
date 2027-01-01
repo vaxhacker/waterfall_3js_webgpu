@@ -65,7 +65,7 @@ export interface WaveBank {
   usable: boolean
 }
 export type ReaderMessage =
-  | { type: 'load'; audio: WaveAudio; bank: WaveBank; s: WaveSettings }
+  | { type: 'load'; audio: WaveAudio; bank: WaveBank; s: WaveSettings; seedFrame?: number }
   | { type: 'set'; s: WaveSettings; bank?: WaveBank }
   | { type: 'expression'; bend: number; wheel: number; pressure?: number }
   | { type: 'slide'; value: number }
@@ -505,7 +505,9 @@ export class Reader {
       this.clockFrame = undefined
       this.voices.length = 0
       this.tail.length = 0
-      this.frame = 0
+      // A pad can start at its per-strike noise seed without rendering
+      // silence. Its free LFO still follows the independent clockFrame.
+      this.frame = m.seedFrame ?? 0
       this.bend = 0
       this.wheel = 0
       this.pressure = 0
@@ -904,12 +906,15 @@ export class Reader {
     stopAtEdge: boolean,
     padAmp?: Float32Array,
     chopped = !!padAmp,
+    count = l.length,
   ) {
-    l.fill(0)
-    r.fill(0)
-    padAmp?.fill(0, 0, l.length)
-    if (!this.audio || !l.length) return l.length
-    let frames = l.length
+    // A scheduled event or a choke can split a render quantum. Keep the
+    // backing planes and touch only the requested prefix, including amp.
+    let frames = Math.min(count, l.length)
+    l.fill(0, 0, frames)
+    r.fill(0, 0, frames)
+    padAmp?.fill(0, 0, frames)
+    if (!this.audio || !frames) return frames
     const follow = stopAtEdge ? this.voices.at(-1) : undefined
     const { s, sr } = this,
       left = this.audio[0]!,
@@ -1074,8 +1079,8 @@ export class Reader {
 
 // Protect the instrument output after pan and gain. Use one continuous
 // gain for both sides so a hot chord cannot push the stereo image sideways.
-export function protectStereo(left: Float32Array, right: Float32Array) {
-  for (let i = 0; i < left.length; i++) {
+export function protectStereo(left: Float32Array, right: Float32Array, from = 0, to = left.length) {
+  for (let i = from; i < to; i++) {
     const a = left[i]!,
       b = right[i]!,
       peak = Math.max(Math.abs(a), Math.abs(b))

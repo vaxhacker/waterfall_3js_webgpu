@@ -105,6 +105,20 @@ test('factory programs cover every playback mode and repeat on either output rat
   }
 })
 
+test('integer and fractional controls retain their four-place rounding, including negative zero', () => {
+  for (const offset of [-1.5, -.5, -.01, 0, .5, 1.01, 2.5]) {
+    const patch = {}, expected = {}
+    for (const { key, value, min, max, step } of oneWave.dials) {
+      const v = key === 'tone' ? value : value + offset * step
+      patch[key] = v
+      expected[key] = Math.min(max, Math.max(min, Number((Math.round(v / step) * step).toFixed(4))))
+    }
+    expected.start = Math.min(expected.start, Number((expected.end - 1).toFixed(1)))
+    expected.loopStart = Math.min(expected.loopStart, expected.loopEnd - 2)
+    assert.deepEqual(normalizeWave(patch), expected)
+  }
+})
+
 test('unknown tones and foreign fields fail before replacing a valid saved patch', () => {
   const sequence = new StepSequence()
   sequence.editChain(1, { add: 'onewave' })
@@ -1063,4 +1077,21 @@ test('held notes follow pitch and volume routes sample by sample across live edi
   for (const curves of [{ pressure }, { timbre }, { pressure, timbre }]) {
     assert.deepEqual(run(1, curves), run(480, curves))
   }
+})
+
+test('starting the noise index directly sounds like advancing through silent frames', () => {
+  const s = settingsFor({ ...sample, route1Source: 10, route1Target: 5, route1Depth: 100 })
+  const sound = (seed, warm) => {
+    const reader = new Reader(48000)
+    reader.receive({ type: 'load', s, audio: toneAudio(0), bank: { usable: false, table: new Float32Array() },
+      seedFrame: warm ? 0 : seed })
+    if (warm) reader.render(new Float32Array(seed), new Float32Array(seed))
+    reader.clockFrame = 881
+    reader.receive({ type: 'down', key: 'pad', midi: 48, velocity: 121 })
+    const out = [new Float32Array(256), new Float32Array(256)]
+    reader.render(...out)
+    return out
+  }
+  for (const seed of [0, 1, 17, 128, 256]) assert.deepEqual(sound(seed, false), sound(seed, true))
+  assert.notDeepEqual(sound(0, false), sound(17, false))
 })
