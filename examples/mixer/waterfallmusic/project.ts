@@ -1319,6 +1319,8 @@ export class MusicProject extends EventTarget {
   private at = 0
   private cached: Settings | undefined
   private liveFeedback: Settings | undefined
+  private readonly defaultHeld = this.chain.held
+  private feedbackInput: { song: Settings; copy: Settings } | undefined
   private readonly feedbackTicks: Settings['lfoClock'][] = []
   private feedbackTime = 0
   private offlineFeedback: Settings | undefined
@@ -1423,6 +1425,7 @@ export class MusicProject extends EventTarget {
   }
   private changed = () => {
     this.cached = undefined
+    this.feedbackInput = undefined
     this.offlineFeedback = undefined
     this.steady = undefined
     this.pendingChange = this.depth > 0
@@ -1542,9 +1545,15 @@ export class MusicProject extends EventTarget {
   frame(seconds: number, offline = false, scheduled = false) {
     const song = this.playing
     const feeds = scheduled && Object.keys(song.routes).some(key => feedsBack(song, key))
-    // Playback and export only read the song, so they need no copy of it here. Held dials
-    // do, and so does feedback, whose checkpoint belongs to the copy.
-    const s = scheduled && !feeds && !Object.keys(this.offsets).length ? song : this.performance
+    const plain = scheduled && !Object.keys(this.offsets).length
+    let s: Settings
+    if (plain && !offline && feeds && this.chain.held === this.defaultHeld) {
+      // Only modulation's input can be shared. Its clock may have been
+      // moved to an earlier checkpoint on a Ping-Pong return.
+      if (this.feedbackInput?.song !== song) this.feedbackInput = { song, copy: copyValues(song) }
+      s = this.feedbackInput.copy
+      s.lfoClock = song.lfoClock
+    } else s = plain && !feeds ? song : this.performance
     // Fresh writable frames must share the patch's feedback checkpoint.
     // Otherwise every tick replays up to 30 seconds and then looks like a
     // long seek. Keep a separate clock for a bounce and none for isolated reads.
@@ -1556,13 +1565,13 @@ export class MusicProject extends EventTarget {
       } else saveTick = this.playbackClock(s, seconds)
     }
     const sampled = modulate(s, seconds, offline ? 0 : this.chain)
-    // Without a route the sample is the song itself, which nothing below may write to.
-    const out = sampled === song ? copyValues(song) : sampled
+    // Edits below must never reach the song or a shared input.
+    const out = plain && sampled === s ? copyValues(s) : sampled
     // The visible phase may be between control ticks. Read only the completed
     // tick through a light frame, without copying another desk of settings.
     if (saveTick !== undefined)
       this.feedbackTicks[saveTick] = snapshotLfo(carryFeedback(s, draftFrame(s)), seconds).lfoClock
-    this.sequence.automate(out, seconds, offline ? 0 : this.chain, s)
+    this.sequence.automate(out, seconds, offline ? 0 : this.chain, s === this.feedbackInput?.copy ? song : s)
     respectSourcePower(this.settings, out)
     Object.assign(out, withoutSceneEffects)
     for (const id of this.returns) {
@@ -1677,6 +1686,7 @@ export class MusicProject extends EventTarget {
     }
   }
   close() {
+    this.feedbackInput = undefined
     this.liveFeedback = this.offlineFeedback = undefined
     this.feedbackTicks.length = 0
     this.sequence.removeEventListener('change', this.changed)

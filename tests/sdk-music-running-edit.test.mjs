@@ -133,6 +133,34 @@ test('Ping-Pong returns to the same feedback phase on either side of 30 seconds'
   }
 })
 
+test('feedback playback keeps published frames and held controls separate across edits', t => {
+  const song = new api.MusicProject()
+  t.after(() => song.close())
+  song.audio.enabled = true
+  song.connect('rateA', 1, true)
+  song.tune({ audioWf33X: 13 })
+  const first = song.playbackFrame(0), panel = song.live
+  first.audioWf33X = 63
+  panel.audioWf33X = 64
+  assert.equal(song.playbackFrame(.01).audioWf33X, 13)
+  assert.equal(song.live.audioWf33X, 13)
+  assert.equal(first.audioWf33X, 63)
+  assert.equal(panel.audioWf33X, 64)
+  song.hold({ audioWf33X: 90 })
+  assert.equal(song.playbackFrame(.02).audioWf33X, 90)
+  song.hold({})
+  song.tune({ audioWf33X: 15 })
+  assert.equal(song.playbackFrame(.03).audioWf33X, 15)
+  const inputs = []
+  song.chain.held = input => { inputs.push(input) }
+  song.playbackFrame(.04)
+  song.playbackFrame(.05)
+  assert.equal(inputs.length, 2)
+  assert.notEqual(inputs[0], inputs[1])
+  assert.notEqual(inputs[0], song.settings)
+  assert.equal(inputs[0].audioWf33X, 15)
+})
+
 test('steady playback reuses only the private patch and still ticks through edits and modulation', t => {
   const song = new api.MusicProject()
   t.after(() => song.close())
