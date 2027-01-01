@@ -1,3 +1,4 @@
+import { knobHost, rangeKey } from '@waterfallsim/studio/ui/knob-response'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
@@ -105,8 +106,11 @@ export class AudioFader extends LitElement {
       if (this.hand.value !== undefined) this.requestUpdate()
       this.tune(next)
     }
-    const press = (e: PointerEvent) => this.hand.press(e, value, mode === 'Dry' ? undefined : value)
-    const key = (e: KeyboardEvent) => this.hand.key(e, value)
+    const press = (e: PointerEvent) => {
+      const relative = mode === 'Dry' && !!knobHost(this)?.response?.slider
+      this.hand.press(e, value, mode !== 'Dry' || relative ? value : undefined, relative)
+    }
+    const key = (e: KeyboardEvent) => { if (this.hand.key(e, value)) rangeKey(e) }
     if (mode !== 'Dry') {
       const pan = mode === 'Pan'
       const caption = this.caption ?? { Pan: 'Pan', TapeA: 'A Echo', TapeB: 'B Reverb' }[mode]
@@ -134,7 +138,8 @@ export class AudioFader extends LitElement {
     if (this.horizontal) return html`<input type="range" data-setting=${this.key}
       min=${min} max=${max} step=${step} .value=${liveValue(String(value))}
       aria-label=${label} aria-valuetext=${spokenLevel} @input=${input} @dblclick=${reset}
-      @pointerdown=${press} @keydown=${inputDispatcher.focused(key)} />
+      @pointerdown=${press} @keydown=${inputDispatcher.focused(key)}
+      @pointermove=${(e: PointerEvent) => this.hand.turn(e)} @lostpointercapture=${this.hand.end} />
       <precise-value .scene=${this.scene} .param=${this.key} .value=${value} .label=${label} .text=${text} .live=${live}></precise-value>`
     return html`
       <div class="track" style=${`--interval:${100 * (this.master ? 25 : 12) / (max - min)}%`}>
@@ -151,7 +156,8 @@ export class AudioFader extends LitElement {
             : this.master ? 'Master volume for playback and recording. Double-click to reset.' : this.returnId ? 'Set the wet return level. Double-click for −9 dB. Home silences the return.'
             : this.wet ? 'Set the wet return level. Double-click for 0 dB. Home silences the return.'
             : 'Set the direct sound. Double-click for 0 dB. Home turns it off and leaves both sends unchanged.'}
-          @input=${input} @dblclick=${reset} @pointerdown=${press} @keydown=${inputDispatcher.focused(key)} />
+          @input=${input} @dblclick=${reset} @pointerdown=${press} @keydown=${inputDispatcher.focused(key)}
+      @pointermove=${(e: PointerEvent) => this.hand.turn(e)} @lostpointercapture=${this.hand.end} />
       </div>
       <precise-value .scene=${this.scene} .param=${this.key} .value=${value} .label=${label} .text=${text} .live=${live}></precise-value>`
   }

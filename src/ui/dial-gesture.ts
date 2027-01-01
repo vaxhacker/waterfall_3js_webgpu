@@ -41,7 +41,7 @@ export class DialGesture {
     this.end()
     delete this.drag // Discard accumulated wheel travel on a cut.
   }
-  press(event: PointerEvent, value: number, rotary?: number | ((value: number) => number)) {
+  press(event: PointerEvent, value: number, rotary?: number | ((value: number) => number), slider = false) {
     const target = event.currentTarget as HTMLInputElement | null
     if (!target) return
     const scene = this.host.scene, key = this.field()
@@ -69,7 +69,7 @@ export class DialGesture {
       this.hand.move(applied)
       return typeof rotary === 'function' ? rotary(applied) : applied
     })
-    this.drag.start(event, typeof rotary === 'function' ? rotary(value) : rotary, take)
+    this.drag.start(event, typeof rotary === 'function' ? rotary(value) : rotary, take, slider)
   }
   turn(event: PointerEvent) { this.drag?.move(event) }
   wheel(event: WheelEvent) {

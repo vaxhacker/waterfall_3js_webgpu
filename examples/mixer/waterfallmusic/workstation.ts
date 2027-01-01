@@ -33,6 +33,7 @@ import '@waterfallmusic/sdk/four-output'
 import { MusicFour } from '@waterfallmusic/sdk/four'
 import { holdPattern, releasePatterns } from '@waterfallmusic/sdk/pattern-slot'
 import { dspLabApp } from '@waterfallmusic/sdk/dsp-lab'
+import { knobSettingsApp } from '@waterfallmusic/sdk/knob-settings'
 import { audioSettingsApp } from '@waterfallmusic/sdk/audio-settings'
 import { musicOutput } from '@waterfallmusic/sdk/output'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
@@ -441,6 +442,7 @@ export function createWorkstation(
     },
     exporter.app,
     audioSettingsApp(musicOutput, audio),
+    knobSettingsApp(shell, attachControllers, scope.signal),
     dspLabApp(project),
     musicScriptApp(script),
     {
