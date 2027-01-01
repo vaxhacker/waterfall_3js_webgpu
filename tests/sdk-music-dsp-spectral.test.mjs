@@ -389,3 +389,56 @@ test('Opal keeps the last swung tap and full-length feedback across two wheel wr
     assert.equal(left, i < 2 ? first : first / 2)
   }
 })
+
+test('Opal keeps the selected free time with each strike across edits inside a shifter window', () => {
+  for (const hz of [32000, 44100, 48000, 88200, 96000]) for (const notes of [0, 1]) {
+    const p = { ...defaults(opal.device), notes, algorithm: 0, division: 0, feedback: 0,
+      chance0: 100, pitch0_0: 0, walk: 0, glide: 0, correct: 0, width: 0, latch: 0, trigger: 0 }
+    const frames = ms => Math.round(hz * ms / 1000)
+    const edit = frames(120) + 17
+    const hits = [[edit - 1, 40, .6], [edit, 80, -.5], [edit + 127, 80, .4], [edit + 128, 40, -.3]]
+    function play(strikes, block) {
+      const k = opal.opalKernel(hz, fft.fourier, opal.opalBoard())
+      const x = new Float32Array(frames(240)).fill(.05)
+      const out = new Float32Array(x.length), other = out.slice()
+      for (const [i, , value] of strikes) x[i] += value
+      let at = 0
+      for (const [end, millis] of [[edit, 40], [edit + 128, 80], [x.length, 40]]) {
+        k.configure({ ...p, millis }, 440, 120)
+        while (at < end) {
+          const next = Math.min(at + block, end), input = x.subarray(at, next)
+          k.process(input, input, out.subarray(at, next), other.subarray(at, next), at / hz)
+          at = next
+        }
+      }
+      assert.deepEqual(out, other)
+      return out
+    }
+    const bed = play([], 128), struck = play(hits, 128)
+    assert.deepEqual(struck, play(hits, 37))
+    const expected = new Map(hits.map(([i, millis, value]) => [i + frames(millis), .83 * value]))
+    for (let i = 0; i < bed.length; i++) {
+      const error = struck[i] - bed[i] - (expected.get(i) ?? 0)
+      if (Math.abs(error) > 1e-6) assert.fail([hz, notes, i, error].join(' '))
+    }
+  }
+})
+
+test('Opal rounds both edges of a free-time edit, including a one millisecond drag', () => {
+  for (const hz of [32000, 44100, 48000, 88200, 96000]) {
+    for (const [before, after] of [[40, 80], [80, 40], [80, 81], [81, 80]]) {
+      const k = opal.opalKernel(hz, fft.fourier, opal.opalBoard())
+      const p = { ...defaults(opal.device), notes: 0, division: 0, feedback: 0, latch: 0, trigger: 0 }
+      const x = new Float32Array(Math.ceil(.12 * hz)).fill(.2), a = x.slice(), b = x.slice()
+      k.configure({ ...p, millis: before }, 440, 120)
+      k.process(x, x, a, b, 0)
+      k.configure({ ...p, millis: after }, 440, 120)
+      k.process(x, x, a, b, x.length / hz)
+      assert.ok(Math.abs(a.at(-1) - .166) < 1e-6)
+      let jump = 0
+      for (let i = 1; i < a.length; i++) jump = Math.max(jump, Math.abs(a[i] - a[i-1]))
+      assert.ok(jump < .003, [hz, before, after, jump].join(' '))
+      if (Math.abs(after - before) === 1) assert.ok(a.every(y => y > .07 && y < .26))
+    }
+  }
+})
