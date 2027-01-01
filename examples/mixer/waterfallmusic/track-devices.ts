@@ -25,12 +25,7 @@ import {
   type BasicDevice,
 } from '@waterfallmusic/sdk/midi-effects'
 import { editedPattern } from '@waterfallmusic/sdk/pattern-slot'
-import {
-  channelNumbers,
-  sourceKey,
-  processesMidi,
-  type NotePattern,
-} from '@waterfallmusic/sdk/sequence'
+import { channelNumbers, sourceKey, processesMidi, type NotePattern } from '@waterfallmusic/sdk/sequence'
 import {
   addEffect,
   effectInfo,

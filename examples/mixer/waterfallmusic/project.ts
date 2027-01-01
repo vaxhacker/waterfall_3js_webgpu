@@ -549,7 +549,11 @@ export class MusicProject extends EventTarget {
       for (const n of this.layout.midi) {
         const pattern = this.sequence.pattern(n)
         // The automation of a PX that is off or was removed moves nothing.
-        if (this.sequence.pxEnabled(n) && pattern.on && pattern.lanes.some(lane => !lane.muted && Object.hasOwn(initial, lane.key)))
+        if (
+          this.sequence.pxEnabled(n) &&
+          pattern.on &&
+          pattern.lanes.some(lane => !lane.muted && Object.hasOwn(initial, lane.key))
+        )
           return false
       }
     return holds(this.settings, initial)
@@ -1563,15 +1567,7 @@ export class MusicProject extends EventTarget {
     // The Mix tap belongs to a particular playback graph. During a seek
     // the replacement is attached after the first update of the new graph.
     if (this.chain.mode !== 'Mix' || this.audio.keyTap) this.chain.tick(this.settings, dt)
-    this.audio.updateScene(
-      false,
-      this.playbackFrame(seconds),
-      seconds,
-      undefined,
-      undefined,
-      false,
-      origin,
-    )
+    this.audio.updateScene(false, this.playbackFrame(seconds), seconds, undefined, undefined, false, origin)
   }
   describe() {
     return {
