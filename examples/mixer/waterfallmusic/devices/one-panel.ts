@@ -1,3 +1,4 @@
+import { Fast } from '@waterfallmusic/sdk/fast-draw'
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { html, LitElement, nothing } from 'lit'
 import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
@@ -17,23 +18,73 @@ const titles = waveTones.map(tone => tone.title)
 export class OneWavePanel extends LitElement {
   static override styles = [waveStyles, faceStyles]
   static override properties = {
-    patch: { attribute: false },
+    patch: { attribute: false, noAccessor: true },
     tempo: { attribute: false },
-    playhead: { attribute: false },
     // The host may replace its callback every tick. Read it at gesture time.
     change: { attribute: false, hasChanged: () => false },
     readPatch: { attribute: false, hasChanged: () => false },
   }
-  declare patch: Patch
+  private input!: Patch
+  get patch() {
+    return this.input
+  }
+  set patch(value: Patch) {
+    const previous = this.input
+    if (previous === value) return
+    // The rack validates a fresh, flat patch on every face refresh. Keep
+    // the original reference for equal snapshots. The gesture handlers
+    // below use that identity to reject edits from a superseded view.
+    if (previous && value) {
+      const keys = Object.keys(previous)
+      if (
+        keys.length === Object.keys(value).length &&
+        keys.every(key => Object.is(previous[key], value[key]))
+      )
+        return
+    }
+    this.input = value
+    this.requestUpdate('patch', previous)
+  }
+
   /** Optional host clock for displaying the duration of beat-synced playback. */
   declare tempo?: number
-  declare playhead?: WavePosition
   declare change: (values: Patch) => void
   declare readPatch?: () => Patch
 
   private scope = { zoom: 1, height: 1, channel: 0 }
   private routing = false
   private readonly rotary = new RotaryDrag()
+
+  // A position update changes three CSS coordinates. Keep the dials,
+  // waveform paths and event handlers intact while the transport runs.
+  // Fast also redraws the current position after a patch or view change.
+  private readonly cursor = new Fast(this, () => this.drawCursor())
+  private position: WavePosition | undefined
+  private anchor = 0
+  private target = 0
+
+  get playhead() {
+    return this.position
+  }
+  set playhead(value: WavePosition | undefined) {
+    this.position = value
+    this.cursor.mark()
+  }
+  private drawCursor() {
+    const panel = this.renderRoot.querySelector<HTMLElement>('.instrument')
+    if (!panel) return
+    const head = this.position
+    panel.toggleAttribute('data-playing', !!head)
+    if (!head) {
+      panel.style.removeProperty('--ow-head')
+      panel.style.removeProperty('--wt-source')
+      panel.style.removeProperty('--wt-output')
+      return
+    }
+    panel.style.setProperty('--ow-head', head.waveform + '%')
+    panel.style.setProperty('--wt-source', head.source + '%')
+    panel.style.setProperty('--wt-output', mapTime(head.source, this.anchor, this.target) + '%')
+  }
 
   override disconnectedCallback() {
     this.rotary.end()
@@ -59,11 +110,9 @@ export class OneWavePanel extends LitElement {
       const now = current()
       if (waveTones[index] && index !== now.tone) edit(waveEdit(now, 'tone', index))
     }
-    const head = this.playhead
-    const cursor = head
-      ? `--ow-head:${head.waveform}%;--wt-source:${head.source}%;--wt-output:${mapTime(head.source, patch.warpAnchor!, patch.warpTarget!)}%`
-      : nothing
-    return html`<section class="instrument" aria-label="One Wave" ?data-playing=${!!head} style=${cursor}>
+    this.anchor = patch.warpAnchor!
+    this.target = patch.warpTarget!
+    return html`<section class="instrument" aria-label="One Wave">
       <div class="body">
         <header class="head">
           <div class="mark"><i></i>ONE<span>WAVE</span><small>WAVETABLE</small></div>

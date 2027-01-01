@@ -265,12 +265,27 @@ function mount(
   }
   // What went out for each pulse: the level of its step, and what the processor
   // was told if it can take its steps back.
-  type Sent = { time: number; level: number; facts: string }
+  // A frozen song patch can include ten entire Riffle patterns. Snapshot
+  // it once per instance, separately from the small, changing pulse. A
+  // modulator can reuse a mutable patch, so always snapshot those on send.
+  let cached: Patch | undefined
+  let snapshot = ''
+  function settings(patch: Patch) {
+    if (patch === cached) return snapshot
+    const text = JSON.stringify(patch)
+    if (Object.isFrozen(patch)) {
+      cached = patch
+      snapshot = text
+    }
+    return text
+  }
+  type Sent = { time: number; level: number; facts: string; settings: string }
   let sent: Sent[] = []
   const describe = ({ frame, patches }: Beat, slot: Slot): Sent => ({
     time: frame.time,
     level: rhythmLevel(slot, frame.step),
-    facts: unit.cancelPulses ? JSON.stringify([frame, patches[address] ?? slot.patch]) : '',
+    facts: unit.cancelPulses ? JSON.stringify(frame) : '',
+    settings: unit.cancelPulses ? settings(patches[address] ?? slot.patch) : '',
   })
   function shape({ frame }: Beat, level: number) {
     const time = Math.max(ctx.currentTime, frame.time)
@@ -320,7 +335,7 @@ function mount(
         envelope.gain.cancelScheduledValues(leveled)
         for (const { beat, time, level } of coming) if (time >= leveled) shape(beat, level)
       }
-      const played = firstChange(queued, coming, (a, b) => a.facts === b.facts)
+      const played = firstChange(queued, coming, (a, b) => a.facts === b.facts && a.settings === b.settings)
       if (played === Infinity || !unit.cancelPulses) return
       unit.cancelPulses(played)
       for (const { beat, time } of coming) if (time >= played) play(beat, slot)

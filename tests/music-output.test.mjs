@@ -953,6 +953,32 @@ test('bars played before a page turned keep their notes in a new output', async 
   assert.notEqual(notes(), before)
 })
 
+test('a late pad callback refills every expired block without waiting for the other callbacks', async t => {
+  const w = world(t)
+  const dials = Object.fromEntries(w.pads.dials.map(({ key, value }) => [key, value]))
+  const patch = { ...dials, ...w.pads.presets[0].patch, 'p1.play': 2, 'p1.sensitivity': 1 }
+  const face = { patch, tempo: 120, channel: 1, audition: { events: new EventTarget(), root: 440 } }
+  const input = new w.PadInput()
+  input.down(face, w.padNote(patch, 1), 100, 'held', () => {})
+  await settle()
+  const ctx = w.made.at(-1)
+  const n = ctx.sources.length, block = ctx.sources[0].buffer.duration
+  assert.ok(n > 1)
+  // A long task has ended. Deliver just one ended callback, then allow
+  // another two blocks to elapse before the old notifications catch up.
+  ctx.currentTime = (n + 3) * block
+  ctx.sources[0].onended()
+  assert.equal(ctx.sources.length, n * 2)
+  const start = ctx.currentTime
+  ctx.currentTime += 2 * block
+  for (let i = 1; i < n; i++) ctx.sources[i].onended()
+  assert.equal(ctx.sources.length, n * 2, 'old notifications do not extend the queue')
+  for (let i = 0; i < n; i++) assert.ok(Math.abs(ctx.sources[n + i].when - (start + i * block)) < 1e-9)
+  ctx.sources[n].onended()
+  assert.equal(ctx.sources.length, n * 2 + 1, 'the new callbacks still replenish it')
+  input.stop()
+})
+
 test('the pads of a device play through the chosen speaker', async t => {
   const w = world(t), events = new EventTarget()
   const dials = Object.fromEntries(w.pads.dials.map(({ key, value }) => [key, value]))

@@ -19,6 +19,12 @@ interface Cursor {
 
 const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(max, x))
 
+// A lag search compares the same 48 source frames with up to 512
+// different shifts. Each search fills this scratch space before reading it
+// and completes synchronously, even when several pads share the module.
+// Only indices are shared. No voice keeps a reference to another's audio.
+const probeFrames = new Float64Array(48)
+
 // Tabulate the windowed sinc once. For a fast read, scale the kernel in
 // source frames and apply it before decimating, including fractional strides.
 const resolution = 256
@@ -367,6 +373,23 @@ export class WarpReader {
     return error / (energy + 1e-12)
   }
 
+  private lagDistance(lag: number) {
+    let power = 0,
+      error = 0
+    const offset = lag * this.direction
+    for (let i = 0; i < probeFrames.length; i++) {
+      const x = probeFrames[i]!
+      const y = x + offset
+      const l = this.l[x]!,
+        r = this.r[x]!,
+        u = this.l[y]!,
+        v = this.r[y]!
+      power += l * l + r * r + u * u + v * v
+      error += (l - u) ** 2 + (r - v) ** 2
+    }
+    return power < 1e-8 ? 1 : error / power
+  }
+
   // Key mapping and source pitch can differ. Analyze a short stereo
   // window occasionally. Ignore the near-zero lag minimum and refine the first
   // repeated shape to fractional-sample accuracy. Keep the prior on noise.
@@ -377,29 +400,19 @@ export class WarpReader {
     this.analyseAt = this.time + Math.max(8192, 8 * this.hop)
     if (maxLag < 32) return
     const start = clamp(Math.round(this.fold(this.a)) - Math.floor(width / 4), 0, end - width)
-    const step = (width - maxLag - 1) / 48
-    const distance = (lag: number) => {
-      let power = 0,
-        error = 0
-      for (let i = 0; i < 48; i++) {
-        const n = start + Math.floor((i + ((i * 13) % 19) / 19) * step)
-        const x = this.origin + n * this.direction
-        const y = x + lag * this.direction
-        const l = this.l[x]!,
-          r = this.r[x]!,
-          u = this.l[y]!,
-          v = this.r[y]!
-        power += l * l + r * r + u * u + v * v
-        error += (l - u) ** 2 + (r - v) ** 2
-      }
-      return power < 1e-8 ? 1 : error / power
+    // Rebuild the indices for this trim and direction each time. Keep
+    // the original stagger and summation order for ties between periods.
+    const step = (width - maxLag - 1) / probeFrames.length
+    for (let i = 0; i < probeFrames.length; i++) {
+      const n = start + Math.floor((i + ((i * 13) % 19) / 19) * step)
+      probeFrames[i] = this.origin + n * this.direction
     }
     let prior = 0,
-      mid = distance(4)
+      mid = this.lagDistance(4)
     let lag = 0,
       best = 0.18
     for (let i = 8; i <= maxLag; i += 4) {
-      const next = distance(i)
+      const next = this.lagDistance(i)
       if (mid < prior && mid <= next && mid < best) {
         best = mid
         lag = i - 4
@@ -411,14 +424,14 @@ export class WarpReader {
     if (!lag) return
     const center = lag
     for (let i = Math.max(3, center - 3); i <= center + 3; i++) {
-      const score = distance(i)
+      const score = this.lagDistance(i)
       if (score < best) {
         best = score
         lag = i
       }
     }
-    const l = distance(lag - 1),
-      r = distance(lag + 1)
+    const l = this.lagDistance(lag - 1),
+      r = this.lagDistance(lag + 1)
     const curvature = l + r - 2 * best
     if (curvature <= 1e-10) return
     const measured = lag + clamp((0.5 * (l - r)) / curvature, -0.5, 0.5)

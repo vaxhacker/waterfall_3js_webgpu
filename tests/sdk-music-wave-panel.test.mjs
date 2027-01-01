@@ -14,7 +14,7 @@ const { outputFiles, metafile } = await build({
   absWorkingDir: consumer ?? process.cwd(),
   stdin: {
     resolveDir: consumer ?? resolve('examples/mixer'),
-    contents: `export { OneWavePanel, registerOneWave } from '@waterfallmusic/sdk/elements'
+    contents: `export { OneWavePanel, registerOneWave, rackPanel } from '@waterfallmusic/sdk/elements'
       export { oneWave } from '@waterfallmusic/sdk/devices/one-wave'
       export { region, settingsFor } from '@waterfallmusic/sdk/devices/one-engine'
       export { waveTones, toneAudio, toneRate } from '@waterfallmusic/sdk/devices/one-tones'
@@ -407,6 +407,47 @@ test('Source BPM measures snapped samples without moving the trim handles', asyn
     assert.equal(edits.length, 0)
     dispose()
   }
+})
+
+test('One Wave moves the three cursors without rendering its controls again', async t => {
+  const { api, window } = fixture(t)
+  const host = window.document.querySelector('main')
+  const score = { tempo: 120, channel: 1, length: 4, notes: [], controls: [] }
+  const patch = { ...api.oneWave.presets[0].patch, warpAnchor: 25, warpTarget: 50 }
+  const edits = []
+  const show = (tick, values = {}) => api.render(api.rackPanel(
+    api.oneWave, score, { ...patch, ...values }, changes => edits.push([tick, { ...changes }]), { tick },
+  ), host)
+  show(-1)
+  const panel = host.querySelector(tag)
+  await panel.updateComplete
+  const section = panel.shadowRoot.querySelector('.instrument')
+  let renders = 0
+  const render = panel.render.bind(panel)
+  panel.render = () => { renders++; return render() }
+  for (let tick = 0; tick < 120; tick++) {
+    show(tick)
+    panel.playhead = { waveform: tick % 100, source: 25 }
+    await panel.updateComplete
+    assert.equal(section.style.getPropertyValue('--ow-head'), tick % 100 + '%')
+    assert.equal(section.style.getPropertyValue('--wt-source'), '25%')
+    assert.equal(section.style.getPropertyValue('--wt-output'), '50%')
+  }
+  assert.equal(renders, 0)
+  const volume = section.querySelector('[aria-label="Volume"]')
+  volume.value = '0'
+  volume.dispatchEvent(new window.Event('input', { bubbles: true }))
+  assert.deepEqual(edits, [[119, { level: 0 }]])
+  show(120, { warpTarget: 70 })
+  panel.playhead = { waveform: 20, source: 25 }
+  await panel.updateComplete
+  assert.equal(section.style.getPropertyValue('--wt-output'), '70%')
+  assert.equal(renders, 1)
+  panel.playhead = undefined
+  await panel.updateComplete
+  assert.equal(section.hasAttribute('data-playing'), false)
+  assert.equal(section.style.getPropertyValue('--ow-head'), '')
+  assert.equal(renders, 1)
 })
 
 test('One Wave follows the latest sounding note in the rendered pass, including reverse and warp', async t => {

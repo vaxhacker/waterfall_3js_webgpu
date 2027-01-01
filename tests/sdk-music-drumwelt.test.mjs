@@ -146,6 +146,37 @@ test('every chop opens and closes at zero, including the held samples of a crush
   assert.ok(long[5500] < short[5500] * 0.6)
 })
 
+test('interleaved Warp searches keep the pitch of forward and reversed chops independent', () => {
+  const { PadVoice, padSettings } = padVoice
+  const sound = {
+    rate: 48000,
+    left: Float32Array.from({ length: 30000 }, (_, i) =>
+      .42 * Math.sin(i * .117) + .19 * Math.sin(i * .063 + i * i * .000011)),
+  }
+  const make = (chop, slice, reverse) => new PadVoice(48000, {
+    sound, note: 36, velocity: 127, turn: 1, tempo: 120, root: 440,
+    patch: { ...padSettings({}, 0), warp: 4, warpRatio: 230, warpQuality: 2,
+      warpAnchor: 35, warpTarget: 60, grainMs: 12, chop, slice, reverse },
+  })
+  // The first trim fills the analysis window, the other is shorter.
+  // Interleave them across more than one pitch search in the longer trim.
+  const voices = () => [make(2, 2, 0), make(8, 3, 1)]
+  const render = (voice, length) => {
+    const out = [new Float32Array(length), new Float32Array(length)]
+    voice.render(...out)
+    return out
+  }
+  const expected = voices().map(voice => render(voice, 18000))
+  for (const ears of expected) for (const ear of ears) assert.ok(sounds(ear) && ear.every(Number.isFinite))
+  const pair = voices()
+  for (let at = 0; at < 18000; at += 127) {
+    for (const [side, voice] of pair.entries()) {
+      const piece = render(voice, Math.min(127, 18000 - at))
+      for (let ch = 0; ch < 2; ch++) assert.deepEqual(piece[ch], expected[side][ch].subarray(at, at + 127))
+    }
+  }
+})
+
 test('sweeping both markers across a held chop keeps the waveform continuous in every stretch style', () => {
   const { PadVoice, padSettings } = padVoice
   const rate = 32000

@@ -339,6 +339,46 @@ test('an effect that keeps the start of the song knows when it gets there', t =>
   }
 })
 
+test('steady pulses share a frozen insert patch but refill catches in-place modulation', t => {
+  const { project } = desk(t)
+  const { ctx, mixer } = mixerGraph()
+  t.after(() => mixer.close())
+  const heard = [], cancelled = []
+  t.mock.method(constellation.chophouse, 'create', (_, out) => {
+    const input = ctx.createGain()
+    input.connect(out)
+    return {
+      input, update() {}, close() { input.disconnect() },
+      pulse(p, f) { heard.push(f.time) },
+      cancelPulses(time) { cancelled.push(time) },
+    }
+  })
+  addStripDevice(project, 'Master', 'constellation:chophouse')
+  const stage = project.inserts.order.Master[0].create(ctx.createGain())
+  t.after(() => stage.close())
+  stage.update(true)
+  const clock = project.inserts.clock(ctx)
+  const beat = (step, patch) => ({
+    frame: { step, time: 1 + step / 8, seconds: .125, root: 110 },
+    patches: { chophouse: patch },
+  })
+  let reads = 0
+  const stable = Object.freeze({ get depth() { reads++; return 30 } })
+  const queue = [beat(0, stable), beat(1, stable)]
+  for (const b of queue) clock.pulse(b.frame, b.patches, 0)
+  clock.refill(0, queue)
+  assert.equal(reads, 1)
+  assert.deepEqual(cancelled, [])
+  const moving = { depth: 30 }
+  queue[1] = beat(1, moving)
+  clock.refill(0, queue)
+  assert.deepEqual(cancelled, [])
+  moving.depth = 31
+  clock.refill(0, queue)
+  assert.deepEqual(cancelled, [1.125])
+  assert.deepEqual(heard, [1, 1.125, 1.125])
+})
+
 test('idle monitoring applies the patch and bypass opens one smooth dry wire', t => {
   const { project } = desk(t)
   const { ctx, mixer } = mixerGraph()

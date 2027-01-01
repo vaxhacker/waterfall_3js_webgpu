@@ -23,6 +23,7 @@ export class PadInput {
   private readonly turns = new Uint32Array(16)
   private next = 0
   private queued = 0
+  private generation = 0
   // Until the output has the chosen speaker, strikes wait here with the time they
   // were played, in milliseconds. Then they follow in the same rhythm, each held as
   // long as it was. Whatever is struck after that, or on the system default, is
@@ -128,6 +129,15 @@ export class PadInput {
 
   private fill() {
     const ctx = this.context!
+    // The audio clock can drain the whole queue during a long paint. The
+    // ended callbacks for those blocks can arrive much later, one at a time.
+    // Schedule a full queue now. A stale callback may disconnect its own
+    // source but must never decrement the replacement queue.
+    if (this.queued && this.next <= ctx.currentTime) {
+      this.queued = 0
+      this.generation++
+    }
+    const generation = this.generation
     while (this.queued < bufferCount) {
       // Between two strikes that wait there can be silence.
       const more = [...this.waiting].some(({ strike }) => strike)
@@ -148,7 +158,7 @@ export class PadInput {
       source.connect(ctx.destination)
       source.onended = () => {
         source.disconnect()
-        if (this.context !== ctx) return
+        if (this.context !== ctx || generation !== this.generation) return
         this.queued--
         this.fill()
       }
