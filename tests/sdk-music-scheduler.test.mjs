@@ -1399,8 +1399,21 @@ test('a slow render keeps the old strip velocity until the audio handover', asyn
   assert.equal(level(1.555), 16)
 })
 
+/** What a loop cut needs of an AudioBuffer, which Node does not have. */
+function withSound(t) {
+  const before = globalThis.AudioBuffer
+  globalThis.AudioBuffer = class {
+    constructor({ numberOfChannels, length, sampleRate }) {
+      const sides = Array.from({ length: numberOfChannels }, () => new Float32Array(length))
+      Object.assign(this, { numberOfChannels, length, sampleRate, getChannelData: side => sides[side] })
+    }
+  }
+  t.after(() => { if (before) globalThis.AudioBuffer = before; else delete globalThis.AudioBuffer })
+}
+
 for (const edit of ['tempo', 'loop', 'shorter roll inside a loop']) {
   test('the outgoing strip keeps its attack during a slow change of ' + edit, async t => {
+    withSound(t)
     const { song, s, ctx, start, until, transport } = live(t)
     s.clock(120, 16)
     const block = slowSynth(song, ctx)
