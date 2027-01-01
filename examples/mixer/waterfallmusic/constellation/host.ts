@@ -214,6 +214,29 @@ export function createRack(
     send(): void
   }
   let ahead: { count: number; heard: Windows; calls: Call[] }[] = []
+  // A pulse number identifies a *visit*, even when Ping-Pong plays the
+  // same square twice. Store voice identities, not IDs. A replacement
+  // with the same name has never heard the early pulse.
+  //
+  //        pulse     9       10       11       12
+  //        safe      A        A        A        A    (early)
+  //        other     .        .        .        .
+  //        inserts   .        .        .        .
+  //        clock     @ -----> B        .        .    (regular)
+  //
+  // B fills the two empty rows. The scroll of remove curse (refill)
+  // withdraws unused A calls through the existing per-call diff, leaving
+  // notes already sounding alone. Never send the inserts a second pulse.
+  const reservations = new Map<number, Set<Voice>>()
+  function reversible(voice: Voice) {
+    // A live analyser can change between this tick and the regular
+    // booking. Keep the whole modulation graph on one current snapshot.
+    if (taps.size) return false
+    const { reserve, prepare } = devices[voice.id]!
+    // A future repeat can displace a waiting cold key before it renders.
+    if (voice.channel && prepare) return false
+    return reserve === 'both' || reserve === (voice.channel ? 'midi' : 'pattern')
+  }
   // Notes that still have to be rendered. One waits here until it is ready, or
   // until its key comes again, so an edit never costs a chord one of its notes.
   let waiting: Call[] = []
@@ -300,7 +323,7 @@ export function createRack(
 
   /** What a pulse tells each voice. Reading it again gives the same facts
    * until an edit changes something that the voice would play. */
-  function read(pulse: Pulse, heard: Windows) {
+  function read(pulse: Pulse, heard: Windows, early?: Set<Voice>, skip?: Set<Voice>) {
     const calls: Call[] = []
     if (!rack) return calls
     const { step, time, seconds, root, barSteps, notes = grid, from = time, to = Infinity } = pulse
@@ -310,7 +333,11 @@ export function createRack(
     const patches = atTick(step)
     for (const [id, voice] of live) {
       const s = rack[id]
-      if (!s?.on) continue
+      if (!s?.on || skip?.has(voice)) continue
+      if (early) {
+        if (!reversible(voice)) continue
+        early.add(voice)
+      }
       const { unit, envelope } = voice
       const spec = devices[id]!
       const patch = patches[id] ?? s.patch
@@ -454,7 +481,7 @@ export function createRack(
       patches: routed(rack, step, heard, notes, pulse.triggerFrom, barSteps),
     }
   }
-  function changes(now: number, pulses: readonly Pulse[]) {
+  function changes(now: number, pulses: readonly Pulse[], regular = pulses.length) {
     const coming = (call: Call) => call.time >= now - epsilon
     const voices = new Set(live.values())
     // A chord can contain the same pitch and velocity more than once.
@@ -468,10 +495,15 @@ export function createRack(
       }
     }
     const added = new Set<Call>()
-    const next = pulses.map(pulse => {
+    const reserved = new Map<number, Set<Voice>>()
+    const next = pulses.map((pulse, index) => {
       const { count = pulse.step } = pulse
       const heard = ahead.find(sent => sent.count === count)?.heard ?? snapshot()
-      const calls = read(pulse, heard)
+      // Only the tail of a split refill is speculative. A level edit
+      // still compares every reserved call, keeping identical sources.
+      const early = index >= regular ? new Set<Voice>() : undefined
+      if (early) reserved.set(count, early)
+      const calls = read(pulse, heard, early)
         .filter(coming)
         .map(call => {
           const queued = pending.get(call.facts)?.pop()
@@ -481,7 +513,7 @@ export function createRack(
         })
       return { count, heard, calls }
     })
-    return { next, added, removed: [...pending.values()].flat() }
+    return { next, reserved, added, removed: [...pending.values()].flat() }
   }
   const snapshot = (): Windows => new Map([...windows].map(([id, window]) => [id, copyWindow(window)]))
   function unplug(voice: Voice) {
@@ -561,6 +593,8 @@ export function createRack(
     for (const [id, voice] of live) if (!rack?.[id]?.on) retire(voice)
     listen(rack, tick)
     if (!rack) {
+      ahead = []
+      reservations.clear()
       inserts?.stop()
       return
     }
@@ -668,29 +702,40 @@ export function createRack(
       for (const voice of tails) if (voice.target === node) return true
       return false
     },
-    pulse(step: number, time: number, seconds: number, root: number, rest?: PulseOptions) {
+    pulse(step: number, time: number, seconds: number, root: number, rest?: PulseOptions, reserve = false) {
       if (!rack || (!live.size && !inserts)) return
-      const heard = snapshot()
+      const count = rest?.count ?? step
+      const skip = reservations.get(count)
+      const early = reserve ? new Set<Voice>() : undefined
+      // A split pulse owns one sensor snapshot. A later unrelated edit
+      // must see the very same modulation in both halves of this pulse.
+      const saved = skip && ahead.find(entry => entry.count === count)
+      const heard = saved?.heard ?? snapshot()
       const pulse = { step, time, seconds, root, ...rest }
-      const beat = beatOf(pulse, heard)
+      const beat = !early && beatOf(pulse, heard)
       if (beat) inserts?.pulse(beat.frame, beat.patches, ctx.currentTime)
       if (!live.size) return
-      const calls = read(pulse, heard)
+      const calls = read(pulse, heard, early, skip)
       for (const call of calls) send(call)
-      ahead = ahead.filter(({ calls }) => calls.some(call => call.time >= ctx.currentTime - epsilon))
-      ahead.push({ count: rest?.count ?? step, heard, calls })
-    },
-    // Extending the queue for a slow edit is safe only if the host can
-    // undo each speculative pulse. Streams can commit audio immediately.
-    canReserve() {
-      if (!live.size) return false
-      for (const [id, voice] of live) {
-        const { reserve, prepare } = devices[id]!
-        // A later repeat can replace a waiting key before it is rendered.
-        if (voice.channel && prepare) return false
-        if (reserve !== 'both' && reserve !== (voice.channel ? 'midi' : 'pattern')) return false
+      if (early) reservations.set(count, early)
+      else {
+        // A stalled tab can skip entire steps. Expire their identities
+        // too, keeping this table bounded by the outstanding horizon.
+        for (const key of reservations.keys()) if (key <= count) reservations.delete(key)
+        const since = ctx.currentTime - epsilon
+        ahead = ahead.filter(({ calls }) => calls.some(call => call.time >= since))
       }
-      return true
+      if (!early || calls.length) ahead.push({ count, heard, calls })
+    },
+    // Preserve the full rack and insert reserve before a known blocking
+    // render when every active input supports cancellation.
+    allReversible() {
+      for (const voice of live.values()) if (!reversible(voice)) return false
+      return live.size > 0
+    },
+    canReserve() {
+      for (const voice of live.values()) if (reversible(voice)) return true
+      return false
     },
     /** Whether the rack, as it is now, would send exactly what is still on
      * its way. A new strip level is no reason to take back an attack. */
@@ -698,12 +743,12 @@ export function createRack(
       const { added, removed } = changes(now, pulses)
       return !added.size && !removed.length
     },
-    refill(now: number, pulses: readonly Pulse[]) {
-      const { next, added, removed } = changes(now, pulses)
+    refill(now: number, pulses: readonly Pulse[], regular = pulses.length) {
+      const { next, reserved, added, removed } = changes(now, pulses, regular)
       // The step that sounds now has gone out already.
-      const beats = next.map(({ heard }, i) =>
-        pulses[i]!.time >= now - epsilon ? beatOf(pulses[i]!, heard) : undefined,
-      )
+      const beats = next
+        .slice(0, regular)
+        .map(({ heard }, i) => (pulses[i]!.time >= now - epsilon ? beatOf(pulses[i]!, heard) : undefined))
       inserts?.refill(
         now,
         beats.filter(beat => beat !== undefined),
@@ -732,6 +777,8 @@ export function createRack(
       for (const call of sent) cancel(call)
       for (const call of sent) send(call)
       ahead = next
+      reservations.clear()
+      for (const [count, voices] of reserved) reservations.set(count, voices)
     },
     /** Begin a tick with a limit on slow work. A host that never calls this has
      * every note on time and pays for it. */
@@ -741,7 +788,11 @@ export function createRack(
     /** Rendering can hold up the page until a pulse has passed. Its notes on the
      * devices that render then wait like others, so a chord comes late, not never. */
     recover(pulse: Pulse, now: number) {
-      for (const call of read(pulse, windows)) if (call.sound && call.time < now - epsilon) wait(call)
+      // A prepared key never qualifies for speculation. Still skip the
+      // voices already heard here, even if a device gains new capabilities.
+      const skip = reservations.get(pulse.count ?? pulse.step)
+      for (const call of read(pulse, windows, undefined, skip))
+        if (call.sound && call.time < now - epsilon) wait(call)
     },
     /** Send the notes that waited for their turn, if it is theirs now. */
     resume() {
@@ -762,6 +813,7 @@ export function createRack(
       for (const voice of tails) release(voice)
       listen(null)
       ahead = []
+      reservations.clear()
       waiting = []
       grid = undefined
       rack = null

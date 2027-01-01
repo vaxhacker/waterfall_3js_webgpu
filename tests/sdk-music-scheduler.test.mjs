@@ -19,6 +19,7 @@ const { outputFiles } = await build({
       export { createRack } from '@waterfallmusic/sdk/constellation/host'
       export { startRack, readScore } from '@waterfallmusic/sdk/constellation/scheduler'
       export { cellKey, emptyCell, packCell } from '@waterfallmusic/sdk/constellation/slatequarry'
+      export { createTrailGlass, strikeKey } from '@waterfallmusic/sdk/constellation/trailglass'
       export { latestAttack } from '@waterfallmusic/sdk/constellation/bank'
     `,
     resolveDir: resolve('examples/mixer'),
@@ -35,7 +36,7 @@ const { outputFiles } = await build({
 })
 const {
   MusicProject, MusicDocuments, MusicTransport, listeners, addDevice,
-  generators, generatorDefaults, devices, fresh, createRack, startRack, readScore, latestAttack, cellKey, emptyCell, packCell,
+  generators, generatorDefaults, devices, fresh, createRack, startRack, readScore, latestAttack, createTrailGlass, strikeKey, cellKey, emptyCell, packCell,
 } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
@@ -49,6 +50,7 @@ function fixture(t, real = '') {
   const param = () => ({
     value: 1, events: [], ramps: [],
     exponentialRampToValueAtTime() {},
+    setValueCurveAtTime() {},
     linearRampToValueAtTime(value, at) { this.ramps.push([at, value]) },
     setTargetAtTime(value) { this.value = value },
     setValueAtTime(value, at) { this.events.push([at, value]) },
@@ -2058,4 +2060,88 @@ test('Silo and the reel forget a deleted future hit but keep the Ram that played
     assert.equal(edited.length, original.length)
     assert.ok(edited.every((x, i) => x === original[i]), 'stale samples on lane ' + lane)
   }
+})
+
+test('a mixed rack keeps the original reserve through pending ticks, then withdraws it at the cut', t => {
+  const f = fixture(t)
+  const { song, s, ctx, play, heard, deck } = f
+  deck.recalls = true
+  const { calls } = observe(t, f, 'facets')
+  s.clock(120, 16)
+  for (let i = 1; i <= 16; i++) s.setStep(1, i, { note: 50 + i, velocity: 100 })
+  song.setConstellation({ facets: slot('facets'), trailglass: slot('trailglass', { channel: 1 }) })
+  const rack = play(.055, .055, 2.055)
+  rack.at(.06)
+  rack.beforeRender()
+  assert.equal(heard().length, 16)
+  assert.deepEqual(calls.map(c => c.step), [0], 'stream still on its short clock')
+  const reserved = heard()[4]
+  s.setStep(1, 5, { note: 90 })
+  for (const now of [.07, .08, .15, .17]) {
+    ctx.currentTime = now
+    rack.pump(now, true, { recallAt: Infinity })
+    assert.equal(heard()[4], reserved, 'no recall and replay on a pending edit')
+  }
+  rack.pump(.19, true, 'handover')
+  assert.ok(reserved.recalled !== undefined)
+  for (let ms = 190; ms <= 650; ms += 16) rack.at(ms / 1000)
+  assert.deepEqual(heard().slice(0, 5).map(n => n.note), [51, 52, 53, 54, 90])
+  assert.deepEqual(calls.map(c => c.step), [0, 1, 2, 3, 4, 5])
+})
+
+test('a second stall can cross a regular pulse without losing or doubling a retractable key', t => {
+  const f = fixture(t)
+  const { song, s, play, heard, deck } = f
+  deck.recalls = true
+  const { calls } = observe(t, f, 'facets')
+  s.clock(120, 16)
+  for (let i = 1; i <= 16; i++) s.setStep(1, i, { note: 50 + i, velocity: 100 })
+  song.setConstellation({ facets: slot('facets'), trailglass: slot('trailglass', { channel: 1 }) })
+  const rack = play(.055, .055, 2.055)
+  rack.at(.03)
+  rack.at(.16)
+  assert.deepEqual(heard().map(n => n.note), [51, 52, 53])
+  assert.deepEqual(calls.map(c => c.step), [0, 1])
+  rack.at(.32)
+  rack.at(.34)
+  rack.at(.36)
+  assert.deepEqual(heard().map(n => n.note), [51, 52, 53, 54, 55])
+  assert.deepEqual(calls.map(c => c.step), [0, 1, 3])
+})
+
+test('a 512 frame output coalesces rapid note changes before the same 16 ms install lead', async t => {
+  const { song, s, ctx, start, until, transport, heard } = live(t)
+  ctx.baseLatency = 512 / 48000
+  s.clock(120, 16)
+  s.setStep(1, 2, { note: 61, velocity: 100 })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+  await start()
+  until(80)
+  s.setStep(1, 2, { note: 62 })
+  until(82)
+  s.setStep(1, 2, { note: 63 })
+  until(84)
+  near(transport.stopVoice.change, .100)
+  until(200)
+  assert.deepEqual(heard().map(n => n.note), [63])
+  assert.equal(transport.buffering.backend, 'wasm')
+  assert.ok(transport.buffering.scheduledUntil > ctx.currentTime)
+  transport.stop()
+  assert.equal(transport.buffering.scheduledUntil, 0)
+})
+
+test('recalling a future score attack leaves a pending Trail Glass panel strike intact', t => {
+  const { ctx, players, node } = fixture(t, 'trailglass')
+  // Other fixture instances replace the device factory with an observer.
+  const glass = createTrailGlass(ctx, node())
+  t.after(() => glass.close())
+  const { patch } = slot('trailglass')
+  glass.update(patch, 165, 120)
+  glass.noteOn(patch, 60, 100, { step: 2, time: .25, seconds: .125, root: 165 }, .1)
+  glass.update({ ...patch, ...strikeKey(patch, 61) }, 165, 120)
+  assert.equal(players.length, 2)
+  glass.recall(0)
+  assert.equal(players[0].stopped, 0)
+  assert.equal(players[1].time, .005)
+  assert.equal(players[1].stopped, undefined)
 })

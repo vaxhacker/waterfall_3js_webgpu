@@ -5,6 +5,7 @@ Run these from the repository root. The first checks the inline modules with Nod
 ```sh
 node tools/release/wasm.mjs
 node tools/release/wasm.mjs --check-source
+node --test --test-concurrency=1 tests/sdk-music-buffering.test.mjs tests/sdk-music-scheduler.test.mjs
 node --test --test-concurrency=1 tests/audio-wasm.test.mjs tests/cassette-magnet.test.mjs tests/cassette-preparation.test.mjs tests/audio-tape.test.mjs tests/audio-peak.test.mjs tests/audio-attack.test.mjs tests/field-studio.test.mjs tests/guitar-tubes.test.mjs tests/sdk-music-warp-simd.test.mjs
 ```
 
@@ -12,6 +13,7 @@ The inventory checks import and export names, function arity and fixed scratch p
 
 | Source | Entry point and consumers | Memory and fallback |
 | --- | --- | --- |
+| [tools/buffer-wasm/kernel.wat](../buffer-wasm/README.md) | WaterfallMusic buffering.ts. The transport, strip gates, Constellation rack and live previews call edit, handover, pack, gate, plan, reserve and preview. | Required WebAssembly. The page awaits compilation and instantiation. Failure keeps Reload visible. Fixed imported memory starts at 64 KiB per planner. Larger plans replace the workspace before use. |
 | tools/audio-wasm/kernels.wat | src/audio/fourier.ts. Spectral effects, sample preparation and frozen-window conversion call fft, long rooms call mac, Opal calls advance. | The host imports fixed memory. Share FFT scratch only across synchronous transforms in the same scope. Keep room history and each voice's phase separate. Use the JavaScript implementation when SIMD, compilation or module transfer fails. |
 | [tools/dither-wasm/kernel.wat](../dither-wasm/README.md) | examples/mixer/dither.ts. The shared Song and Four WAV worker calls channel once per channel and block. | Eleven private 64 KiB pages. Reuse within one job. JavaScript resumes at the last completed block if needed. |
 | tools/cassette-wasm/packet4.wat and packet8.wat | src/audio/cassette-block.ts prepares both qualities. src/audio/cassette.ts calls run on 1 to 128 stereo frames. | One fixed 64 KiB page per active kernel. Only immutable programs and design tables are shared. A trap, incomplete write or invalid residual after the checkpoint replays the encoded fields from the saved history in JavaScript. |
