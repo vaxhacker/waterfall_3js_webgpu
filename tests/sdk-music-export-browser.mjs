@@ -19,6 +19,7 @@ const { outputFiles } = await build({
     resolveDir: resolve('examples/mixer'),
     contents: `
       import * as transport from '@waterfallmusic/sdk/transport'
+      import { routeFour } from '@waterfallmusic/sdk/four-routing'
       import { exportAudio } from '@waterfallmusic/sdk/export-window'
       import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
       import { MusicProject } from '@waterfallmusic/sdk/project'
@@ -27,7 +28,7 @@ const { outputFiles } = await build({
       import { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
       import { addDevice, addStripDevice, stripDevices } from '@waterfallmusic/sdk/track-devices'
       import './waterfallmusic/main'
-      window.kit = { ...transport, deviceBank, devices, addDevice, addStripDevice, stripDevices, exportAudio, MusicProject, musicOutput, fresh, page: generatorDefaults(generators.roadbook) }
+      window.kit = { ...transport, routeFour, deviceBank, devices, addDevice, addStripDevice, stripDevices, exportAudio, MusicProject, musicOutput, fresh, page: generatorDefaults(generators.roadbook) }
     `,
   },
   alias: deskAlias,
@@ -158,8 +159,8 @@ try {
   const field = name => panel.getByRole('combobox', { name, exact: true })
   const status = panel.locator('p[role=status]')
   const focused = locator => locator.evaluate(node => node.matches(':focus'))
-  const saved = async action => {
-    const [file] = await Promise.all([page.waitForEvent('download'), action()])
+  const saved = async (action, source = page) => {
+    const [file] = await Promise.all([source.waitForEvent('download'), action()])
     const path = join(folder, file.suggestedFilename())
     await file.saveAs(path)
     return { name: file.suggestedFilename(), path, data: await readFile(path) }
@@ -683,6 +684,99 @@ try {
     // Two renders of one song can differ in the last bit of a float, about -138 dB.
     assert.ok(edits.peak > 0.01 && edits.same < 1e-6 && edits.changed > 0.01 && edits.steps > 5)
     assert.ok(edits.reason === 'AbortError' && edits.last < 0.5)
+  })
+
+  await check('Four punches one track, restores the take and exports the tape', async () => {
+    // A separate desk keeps this runnable alone and leaves the song export tests untouched.
+    const desk = await open({ viewport: { width: 1440, height: 1050 } })
+    try {
+      await desk.locator('music-opening').waitFor({ state: 'hidden' })
+      const second = await desk.evaluate(async () => {
+        const { project: p, desktop } = window.waterfallMusic
+        await desktop.close('midi')
+        p.sequence.clock(120, 16)
+        p.sequence.setBars(1)
+        const buses = []
+        for (let lane = 1; lane <= 4; lane++) {
+          const bus = p.addAudioTrack()
+          const channel = p.addMidiTrack()
+          p.sequence.editChain(channel, { add: 'rainweir' })
+          p.routeAudio(channel, bus)
+          kit.routeFour(p, bus, lane)
+          buses.push(bus)
+        }
+        await desktop.open('four')
+        return buses[1]
+      })
+      const deck = desk.locator('music-four')
+      const edits = deck.locator('#edits')
+      const recorded = deck.locator('#captureState')
+      await deck.locator('#tapeName').fill('Night Ferry')
+      await deck.locator('#capture').click()
+      await recorded.filter({ hasText: 'Recorded' }).waitFor()
+      const before = await deck.evaluateHandle(host => host.tape.data.map(lane => lane.slice()))
+      assert.deepEqual(await before.evaluate(take => take.map(lane => lane.some(x => Math.abs(x) > 1e-5))), [true, true, true, true])
+
+      await edits.locator('#select').click()
+      await deck.locator('#jog0').press('Shift+ArrowRight')
+      for (const [edge, value] of [['IN', '0.08'], ['OUT', '0.7']]) {
+        const input = edits.getByLabel(edge + ' in seconds')
+        await input.fill(value)
+        await input.press('Enter')
+      }
+      assert.deepEqual(await deck.evaluate(host => [host.mark.lane, host.mark.start, host.mark.end]), [0, 3840, 33600])
+      // Rain Weir replaces step notes. Sum a second real strip into T1 to change its audio.
+      await desk.evaluate(bus => kit.routeFour(window.waterfallMusic.project, bus, 1), second)
+      await edits.locator('#punch').click()
+      await recorded.filter({ hasText: 'Punched · T1' }).waitFor()
+      const differences = () => deck.evaluate((host, original) => host.tape.data.map((lane, i) => {
+        let inside = 0, outside = 0
+        for (let n = 0; n < lane.length; n++) {
+          if (Object.is(lane[n], original[i][n])) continue
+          if (n >= 3840 && n < 33600) inside++
+          else outside++
+        }
+        return { inside, outside, length: lane.length }
+      }), before)
+      const unchanged = { inside: 0, outside: 0, length: 96000 }
+      const punched = await differences()
+      assert.ok(punched[0].inside > 0, 'the routed second strip must change the selected sound')
+      assert.deepEqual(punched, [{ ...unchanged, inside: punched[0].inside }, unchanged, unchanged, unchanged])
+      await edits.locator('#undo').click()
+      assert.deepEqual(await differences(), Array(4).fill(unchanged))
+      await before.dispose()
+
+      await deck.locator('#save').click()
+      const options = desk.locator('music-export')
+      await options.getByText('Four · Night Ferry.wav', { exact: true }).waitFor()
+      await options.locator('summary').click()
+      const format = name => options.getByRole('combobox', { name, exact: true })
+      assert.equal(await picked(format('Dither')), 'Auto')
+      await pickOption(format('Bit depth'), '32 bit float')
+      assert.ok(await format('Dither').isDisabled())
+      await pickOption(format('Bit depth'), '16 bit')
+      assert.equal(await picked(format('Dither')), 'Auto')
+      const downloadTape = () => saved(() => options.getByRole('button', { name: 'Export', exact: true }).click(), desk)
+      const { name, data } = await downloadTape()
+      assert.equal(name, 'Night Ferry.wav')
+      assert.equal(data.toString('ascii', 0, 4), 'RIFF')
+      assert.deepEqual([data.readUInt16LE(22), data.readUInt32LE(24), data.readUInt16LE(34)], [2, 48000, 16])
+      assert.ok(data.length >= 44 + 96000 * 4)
+      await pickOption(format('Dither'), 'Off')
+      const { data: clean } = await downloadTape()
+      assert.equal(clean.length, data.length)
+      // TPDF changes the final quantization, never the timing or mix level.
+      let peak = 0, delta = 0
+      for (let i = 44; i < clean.length; i += 2) {
+        const x = clean.readInt16LE(i)
+        peak = Math.max(peak, Math.abs(x))
+        delta = Math.max(delta, Math.abs(x - data.readInt16LE(i)))
+      }
+      assert.ok(peak > 1, 'a blank export must not pass because of dither')
+      assert.equal(delta, 1, 'Auto changes PCM by at most one quantization step and affects at least one sample')
+    } finally {
+      await desk.context().close()
+    }
   })
 
   await check('Enter saves the default bar count', async () => {
