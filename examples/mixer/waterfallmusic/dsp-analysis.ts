@@ -1,5 +1,5 @@
 import { meterKernel, meterPlan } from '@waterfallsim/studio/audio/meter-kernel'
-import { MeterSession, type MeterOptions } from '@waterfallsim/studio/audio/meter-session'
+import { LoudnessDistribution } from '@waterfallsim/studio/audio/meter-session'
 import { fourier } from '@waterfallsim/sdk/audio/fourier'
 
 /** In-memory stereo measurements. No clock, editor or playback dependencies. */
@@ -119,31 +119,38 @@ export function spectrum(signal: StereoSignal) {
 
 function programme({ rate, left, right }: StereoSignal) {
   const plan = meterPlan(rate, { matrix: 'L/R', weight: 'Flat', integration: 300 })
-  const options: MeterOptions = {
-    peak: 'truePeak',
-    average: 'rms',
-    aes17: false,
-    hold: 1.5,
-    fallout: 24,
-    latch: false,
-    gate: 10,
-    psr: 'TP 3s',
-    dialogue: 'Off',
-  }
-  const session = new MeterSession('current')
-  let peak = 0
-  const feed = meterKernel(rate, plan, block => {
-    peak = Math.max(peak, block.rawPeak, block.rawTrue)
-    session.push(block, options)
+  const loudness = new LoudnessDistribution()
+  // Match MeterSession.measure exactly at the gate. Every 100 ms, sum
+  // eight 50 ms slices newest first, using their actual frame counts.
+  const lengths = new Float64Array(8)
+  const powers = new Float64Array(8)
+  let peak = 0,
+    ticks = 0
+  const feed = meterKernel(rate, plan, {
+    programme(frames, powerK, rawTrue) {
+      peak = Math.max(peak, rawTrue)
+      lengths[ticks % 8] = frames
+      powers[ticks % 8] = powerK
+      ticks++
+      if (ticks < 8 || ticks % 2) return
+      let power = 0,
+        total = 0
+      for (let i = 1; i <= 8; i++) {
+        const index = (ticks - i) % 8
+        power += sampleAt(powers, index)
+        total += sampleAt(lengths, index)
+      }
+      loudness.add(power / total, 10)
+    },
   })
   feed(left, right)
   // Freeze the loudness before flushing the last partial block and interpolator.
-  const integrated = session.latest?.integrated
+  const integrated = loudness.integrated
   const drain = new Float32Array(Math.ceil(rate / 20) + 32)
   feed(drain, drain)
   return {
     truePeakDb: decibels(peak),
-    lufs: integrated !== undefined && Number.isFinite(integrated) ? integrated : null,
+    lufs: Number.isFinite(integrated) ? integrated : null,
   }
 }
 
