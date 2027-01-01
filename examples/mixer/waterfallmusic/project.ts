@@ -453,7 +453,7 @@ export class MusicProject extends EventTarget {
       outputOwners: [...this.outputOwners],
       unrouted: [...this.unrouted],
       arrivals: this.arrivals,
-      devices: [...devicesOf(this.visit)],
+      devices: devicesOf(this.visit),
     }
   }
   private retracing = false
@@ -500,7 +500,7 @@ export class MusicProject extends EventTarget {
         this.feeds = feeds
         this.lanes = lanes
         // Equal settings can be those of another device, which needs a processor of its own.
-        const replaced = restoreDevices(state.scene, new Map(state.devices))
+        const replaced = restoreDevices(state.scene, state.devices)
         releaseReels(state.scene, replaced)
         if (replaced.length) this.changed()
         if (this.visit !== state.scene) this.liveFeedback = undefined
@@ -670,13 +670,15 @@ export class MusicProject extends EventTarget {
     })
   }
   /** The devices of these names come or go. What one holds or has recorded goes with it, and
-   * the next one of its name begins with nothing. History keeps it for the one that left. */
-  renew(names: readonly string[]) {
+   * the next one of its name begins with nothing. History keeps it for the one that left.
+   * Those of `gone` leave a name that no other one gets. */
+  renew(names: readonly string[], gone: readonly string[] = []) {
+    const all = [...names, ...gone]
     // A file that goes in and a step of History bring their own devices.
-    if (!names.length || this.retracing || this.layout === everyTrack) return
+    if (!all.length || this.retracing || this.layout === everyTrack) return
     this.dispatchEvent(new Event('before-change'))
-    retireHeldSounds(this.scene, names)
-    releaseReels(this.scene, names)
+    retireHeldSounds(this.scene, names, gone)
+    releaseReels(this.scene, all)
   }
   /** A removed strip takes its inserts with it. History brings both back. */
   takeInserts(strip: TrackId) {
@@ -710,8 +712,13 @@ export class MusicProject extends EventTarget {
     // Undo never recycles an ID into an unrelated window on a new branch.
     for (const key of Object.keys(next)) this.lastCopy = Math.max(this.lastCopy, Number(key.slice(5)))
     const kind = (copy?: EffectCopy) => copy && ('module' in copy ? copy.module : copy.effect)
-    const uids = Object.keys({ ...this.copiesById, ...next })
-    this.renew(uids.filter(uid => kind(this.copiesById[uid]) !== kind(next[uid])).flatMap(copyHolds))
+    const others = Object.keys({ ...this.copiesById, ...next }).filter(
+      uid => kind(this.copiesById[uid]) !== kind(next[uid]),
+    )
+    this.renew(
+      others.filter(uid => next[uid]).flatMap(copyHolds),
+      others.filter(uid => !next[uid]).flatMap(copyHolds),
+    )
     this.copiesById = next
     this.changed()
   }

@@ -111,7 +111,11 @@ function cost(change: Change | undefined, local: LocalChange) {
     (size, mix, i) => size + (mix !== local.before.mixes[i] ? 8 * mix.length + 1024 : 0),
     0,
   )
-  return 256 + data + 2048 + programs + strips
+  // A step where devices came or went has its own list of their numbers. With 150 copies
+  // it took 24 bytes for each name.
+  const { devices } = local.after.state
+  const numbers = devices === local.before.state.devices ? 0 : 24 * Object.keys(devices).length
+  return 256 + data + 2048 + programs + strips + numbers
 }
 
 function overlaps(edit: Change | undefined, delta: Change): boolean {

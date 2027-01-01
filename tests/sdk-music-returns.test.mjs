@@ -2055,6 +2055,78 @@ test('a device that History brings back keeps its held sound from a later one of
   }
 })
 
+test('a Highmist finds its frozen sound on every way back, and a copy never that of another one', t => {
+  // As in 1.30: what comes after the removal is too late, unless Undo was faster.
+  const arrivals = {
+    'before the removal': ({ freeze, remove }) => { freeze(); remove(); return true },
+    'after the removal': ({ freeze, remove }) => { remove(); freeze() },
+    'after Undo': ({ h, freeze, remove }) => { remove(); h.undo(); freeze(); return true },
+    'after Undo and Redo': ({ h, freeze, remove }) => { remove(); h.undo(); h.redo(); freeze() },
+    'after another one took the name': ({ freeze, remove, follow }) => { remove(); follow(freeze) },
+  }
+  for (const copy of [false, true])
+    for (const older of [undefined, .125])
+      for (const [when, arrive] of Object.entries(arrivals)) {
+        const { p, docs, strips: [strip, second] } = desk(t), h = songHistory(t, docs)
+        const output = { sampleRate: 48000 }
+        ownSounds(output, () => p.scene)
+        const add = bus => {
+          const uid = addStripDevice(p, bus, 'constellation:highmist')
+          h.look()
+          return { uid, shelf: () => soundShelf(output, uid.replace('constellation:', ''), strip) }
+        }
+        const keep = (shelf, value) => shelf.keep({ parts: [Float32Array.of(value)] })
+        const heard = device => device.shelf().read()?.parts[0][0]
+        const first = copy && add(strip)
+        if (first) keep(first.shelf(), -1)
+        const device = add(strip), added = h.line.at
+        if (older) keep(device.shelf(), older)
+        p.sequence.clock(136)
+        h.look()
+        const last = h.line.at, pending = device.shelf()
+        const arrived = arrive({
+          h,
+          freeze: () => keep(pending, .5),
+          remove: () => { stripDevices(p, strip).find(({ uid }) => uid === device.uid).remove(); h.look() },
+          follow: freeze => { const next = add(second); freeze(); keep(next.shelf(), -.25) },
+        })
+        const name = [copy ? 'copy' : 'single', older, when].join(', ')
+        assert.ok(h.go(added), name)
+        assert.equal(heard(device), older, name)
+        assert.ok(h.go(last), name)
+        assert.equal(heard(device), arrived ? .5 : older, name)
+        if (first) assert.equal(heard(first), -1, name)
+      }
+})
+
+test('History keeps no numbers of removed copies, and counts those of the others', t => {
+  const { p, docs, strips: [strip] } = desk(t), h = songHistory(t, docs)
+  addStripDevice(p, strip, 'constellation:highmist')
+  h.look()
+  const slot = { ...p.constellation.highmist, index: p.constellation.highmist.index + 1, module: 'highmist' }
+  const numbers = () => Object.keys(p.editState().devices).length
+  const before = numbers()
+  for (let i = 0; i < 20; i++) {
+    p.addCopy(slot)
+    h.look()
+    p.copies = {}
+    h.look()
+  }
+  assert.equal(numbers(), before)
+  // What a step with one more copy costs. It has a list of all devices.
+  const cost = () => {
+    const from = h.memory
+    p.addCopy(slot)
+    h.look()
+    return h.memory - from
+  }
+  const few = cost()
+  p.copies = Object.fromEntries(Array.from({ length: 100 }, (_, i) => ['copy:' + (1000 + i), slot]))
+  h.look()
+  // 99 more copies, with four names of 24 bytes each.
+  assert.ok(cost() - few >= 99 * 4 * 24)
+})
+
 test('held audio follows a strip through Undo and cannot reach its replacement', t => {
   const { p, strips: [strip, second] } = desk(t)
   const history = songHistory(t, p)

@@ -242,7 +242,7 @@ export class StripProcessors {
       const name = key === 'constellation:' + id ? id : key
       // History can put another device of this name in its place, with the same settings. The
       // mixer builds a processor for each model, so the number of the device is part of it.
-      const device = numbers.get(name)
+      const device = numbers[name]
       row.push({
         key,
         model: device === undefined ? id : id + '#' + device,
@@ -254,7 +254,7 @@ export class StripProcessors {
           return mount(
             id,
             // What fades out no longer follows the name.
-            () => (devicesOf(this.song()).get(name) === device ? current() : undefined),
+            () => (devicesOf(this.song())[name] === device ? current() : undefined),
             output,
             frames(ctx.sampleRate, !!ctx.audioWorklet),
             this.clock(ctx),

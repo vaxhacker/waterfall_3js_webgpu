@@ -663,7 +663,7 @@ export function create(
   let device: number | undefined
   let mine: Shelf = { slot: 0, reels: [] }
   function ownShelf() {
-    if (devicesOf(owner).get(name) !== device) return mine
+    if (devicesOf(owner)[name] !== device) return mine
     const all = shelves.get(owner) ?? new Map<string, Shelf>()
     mine = all.get(name) ?? mine
     shelves.set(owner, all.set(name, mine))
@@ -872,7 +872,7 @@ export function create(
     update(p, _root, tempo) {
       if (closed) return
       const last = patch
-      if (!last) device = devicesOf(owner).get(name)
+      if (!last) device = devicesOf(owner)[name]
       if (patch && patch.slot !== p.slot) {
         generation++
         busy = false

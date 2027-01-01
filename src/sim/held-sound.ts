@@ -21,17 +21,23 @@ const listeners = new WeakMap<object, () => void>()
  * so every device that comes gets a number that no other one ever had. What an earlier one
  * still sends is told apart by it. A name without a number is that of the device which was
  * there when the song opened. */
-export type Devices = ReadonlyMap<string, number>
+export type Devices = Readonly<Record<string, number>>
 const devices = new WeakMap<object, Devices>()
-const unnumbered: Devices = new Map()
+const unnumbered: Devices = {}
 let made = 0
 export const devicesOf = (song: object) => devices.get(song) ?? unnumbered
 
 /** Other devices have these names from now on, or none. They hold nothing yet, and messages
- * still on their way from the processors of the previous ones are ignored. */
-export function retireHeldSounds(song: object, names: readonly string[]) {
-  const next = new Map(devicesOf(song))
-  for (const name of names) next.set(name, ++made)
+ * still on their way from the processors of the previous ones are ignored. No device comes
+ * again under a name of `gone`. Its number goes too, as every step of History keeps them all.
+ * One that had none gets a number now, which tells it apart from none. */
+export function retireHeldSounds(song: object, names: readonly string[], gone: readonly string[] = []) {
+  const next: Record<string, number> = { ...devicesOf(song) }
+  for (const name of gone) {
+    if (next[name] === undefined) next[name] = ++made
+    else delete next[name]
+  }
+  for (const name of names) next[name] = ++made
   restoreDevices(song, next)
 }
 
@@ -39,7 +45,7 @@ export function retireHeldSounds(song: object, names: readonly string[]) {
  * hands. Their sounds go, as they belong to the devices that had the names until now. */
 export function restoreDevices(song: object, next: Devices): readonly string[] {
   const now = devicesOf(song)
-  const changed = [...new Set([...now.keys(), ...next.keys()])].filter(name => now.get(name) !== next.get(name))
+  const changed = Object.keys({ ...now, ...next }).filter(name => now[name] !== next[name])
   if (!changed.length) return changed
   devices.set(song, next)
   const sounds = heldSounds(song)
@@ -90,7 +96,7 @@ export function soundShelf<T extends HeldSound = HeldSound>(ctx: BaseAudioContex
   const silent = strip !== undefined && !!owner?.passing?.(strip)
   // Every file of an export begins with the same sound, so none may change it.
   const offline = 'startRendering' in ctx
-  const owns = () => devicesOf(song).get(device)
+  const owns = () => devicesOf(song)[device]
   let own = owns()
   return {
     keep(sound: Omit<T, 'rate'>) {
