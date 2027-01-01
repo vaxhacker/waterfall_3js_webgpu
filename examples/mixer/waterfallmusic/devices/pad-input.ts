@@ -45,13 +45,15 @@ async function padNode(
   loaded: Promise<{ error: unknown } | undefined>,
   active: () => boolean,
 ) {
+  // Loading and speaker selection share the preview's five-second deadline.
+  // Only a constructed worklet can acknowledge startup. Charging a cold
+  // module load to its reply timer dropped the first gesture under load.
+  const failure = await loaded
+  if (!active()) return
+  if (failure) throw Error('pad module load failed', { cause: failure.error })
   let node: AudioWorkletNode | undefined
-  let waiting = true
   let timer: number | undefined
-  const start = async () => {
-    const failure = await loaded
-    if (!waiting || !active()) return
-    if (failure) throw Error('pad module load failed', { cause: failure.error })
+  const start = () => {
     const live = new AudioWorkletNode(ctx, 'music-pad', {
       numberOfInputs: 0,
       outputChannelCount: [2],
@@ -69,16 +71,16 @@ async function padNode(
     })
   }
   try {
+    const reply = start()
     const timeout = new Promise<never>((_, reject) => {
       timer = window.setTimeout(() => reject(Error('pad processor startup timed out')), 150)
     })
-    const ready = await Promise.race([start(), timeout])
+    const ready = await Promise.race([reply, timeout])
     if (ready && active()) {
       node = undefined
       return ready
     }
   } finally {
-    waiting = false
     window.clearTimeout(timer)
     if (node) disconnect(node)
   }
@@ -242,7 +244,9 @@ export class PadInput {
       this.releaseSpeaker = onSpeakerFailure(ctx, this.stop)
       ctx.addEventListener('error', this.stop)
       ctx.addEventListener('statechange', this.stateChanged)
-      this.deadline = window.setTimeout(this.stop, startupTimeout)
+      this.deadline = window.setTimeout(() => {
+        if (active()) this.fail('pad preview startup timed out')
+      }, startupTimeout)
       this.events = face.audition.events
       this.events.addEventListener('stop-preview', this.stop)
       this.player = new PadPlayer(ctx.sampleRate, face.audition.root, this.turns, previewGain)

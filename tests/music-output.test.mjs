@@ -1083,7 +1083,7 @@ function padWorklet(t, worklet = true) {
       this.output = output
       this.speaker = this.ctx.sinkId
       if (w.page.fault) queueMicrotask(() => this.onprocessorerror())
-      else queueMicrotask(() => this.emit({ type: 'ready' }))
+      else if (!w.page.silent) queueMicrotask(() => this.emit({ type: 'ready' }))
     }
     disconnect() { this.output = undefined }
   }
@@ -1093,8 +1093,8 @@ function padWorklet(t, worklet = true) {
 }
 
 test('pad worklet plays through the selected speaker and preserves gestures made during startup', async t => {
-  // The module resolves after 60 ms of gestures. Advance its 150 ms
-  // deadline on that same clock, even when the test machine is busy.
+  // Use one clock for gestures and deadlines. The audio thread has no
+  // processor to acknowledge while the module is still loading.
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const w = padWorklet(t)
   let now = 1000, load, switchTo
@@ -1273,7 +1273,7 @@ test('pad worklet timeout discards the strike and ignores a late module', async 
   let load, expire
   const timer = w.context.window.setTimeout
   w.context.window.setTimeout = (fn, ms) => {
-    if (ms === 150) { expire = fn; return 0 }
+    if (ms === 5000) { expire = fn; return 0 }
     return timer(fn, ms)
   }
   w.page.worklet.addModule = () => new Promise(resolve => { load = resolve })
@@ -1290,6 +1290,56 @@ test('pad worklet timeout discards the strike and ignores a late module', async 
   assert.deepEqual(w.lights, [])
   assert.equal(w.nodes.length, 0)
   w.input.stop()
+})
+
+test('a cold pad module may take longer than the reply deadline without losing a tap', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const w = padWorklet(t)
+  let load, now = 1000
+  t.mock.method(performance, 'now', () => now)
+  w.page.worklet.addModule = () => new Promise(resolve => { load = resolve })
+  w.down()
+  await settle()
+  now += 40
+  t.mock.timers.tick(40)
+  w.input.up('pad')
+  now += 250
+  t.mock.timers.tick(250)
+  await settle()
+  assert.deepEqual(w.faults, [])
+  assert.equal(w.nodes.length, 0)
+  load()
+  await settle()
+  assert.equal(w.nodes.length, 1)
+  const [node] = w.nodes
+  assert.deepEqual(node.messages.map(message => message.type), ['down', 'up'])
+  assert.equal(Math.round((node.messages[1].at - node.messages[0].at) * node.ctx.sampleRate), 1920)
+  assert.equal(node.ctx.sources.length, 0)
+  w.input.stop()
+})
+
+test('a loaded pad processor must still answer within 150 ms', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const w = padWorklet(t)
+  w.page.silent = true
+  w.down()
+  await settle()
+  const [node] = w.nodes
+  assert.ok(node)
+  t.mock.timers.tick(149)
+  await settle()
+  assert.deepEqual(w.faults, [])
+  t.mock.timers.tick(1)
+  await settle()
+  assert.equal(w.faults.length, 1)
+  assert.match(w.faults[0], /Drumwelt.*processor startup timed out/)
+  assert.equal(node.closed, true)
+  assert.equal(node.output, undefined)
+  assert.equal(node.ctx.sources.length, 0)
+  node.emit({ type: 'ready' })
+  await settle()
+  assert.deepEqual(w.lights, [])
+  assert.ok(!node.messages.some(message => message.type === 'down'))
 })
 
 test('pad worklet constructor error retires the press and disconnects the node', async t => {
