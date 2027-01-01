@@ -345,9 +345,11 @@ export function generate(
 // Read the active PX row directly. Reading the track output here would feed
 // the generator back into itself and apply channel effects a second time.
 type Grid = Pick<StepSequence, 'notePattern' | 'length' | 'tempo' | 'trackDelay'> & {
-  /** With `unswung`, for a grid with swing. Without them every step is a straight sixteenth. */
+  /** With `unswung`, for a grid with swing. */
   stepSpan?: StepSequence['stepSpan']
   unswung?: StepSequence['unswung']
+  /** For a grid without `stepSpan`. `division` is how many steps make a beat, 4 if it is not there. */
+  pattern?: (track: number) => { division: number }
   generatorRoute?: StepSequence['generatorRoute']
   generatorSpan?: StepSequence['generatorSpan']
   hasPx?: (track: number) => boolean
@@ -370,9 +372,11 @@ export function generatorInput(
   // Milliseconds in a sixteenth.
   const ms = 15000 / tempo
   const straight = (at: number) => sequence.unswung?.(at) ?? at
+  // Sixteenths in a step of a straight grid.
+  const spacing = 4 / (sequence.pattern?.(track).division ?? 4)
   const hits: Hit[] = []
   for (let i = 0; i < length * 2; i++) {
-    const { start, end } = sequence.stepSpan?.(track, i) ?? { start: i, end: Math.min(length, i + 1) }
+    const { start, end } = sequence.stepSpan?.(track, i) ?? { start: i * spacing, end: (i + 1) * spacing }
     if (start >= length) break
     const cell = steps[i % length]!
     if (!cell.velocity) continue

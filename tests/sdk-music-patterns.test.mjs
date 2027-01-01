@@ -21,7 +21,7 @@ const { outputFiles, metafile } = await build({
   format: 'esm',
 })
 const api = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
-const { generatorIds, generators, generatorDefaults, checkedGenerator, generate, generateForTrack } = api
+const { generatorIds, generators, generatorDefaults, checkedGenerator, generate, generateForTrack, generatorInput } = api
 
 const original = [
   'catchwater', 'oxbow', 'foamreader', 'sunbreak', 'splitcurrent', 'forklight', 'floodgate', 'springheads',
@@ -137,6 +137,17 @@ test('Note Water Motel waits for a real previous lap before previewing a delayed
   assert.ok(Math.abs(preview(1)[0].at - 0.2) < 1e-8)
   steps[15].velocity = 0
   assert.deepEqual(preview(), generate(source, 16))
+})
+
+test('a grid of its own gives the steps to a beat, without swing', () => {
+  const steps = Array.from({ length: 16 }, (_, i) => ({ note: 60, velocity: i === 1 ? 100 : 0, gate: 50 }))
+  const grid = { length: 16, tempo: 120, trackDelay: () => 0, notePattern: () => ({ steps, baseNote: 60, durationMs: 0 }) }
+  const played = pattern => generatorInput({ ...grid, pattern }, 1).map(({ at, length }) => [at, length])
+  // Two steps to a beat last an eighth each, and eight a 32nd, so 16 of those play twice in a bar.
+  assert.deepEqual(played(() => ({ division: 2 })), [[2, 1]])
+  assert.deepEqual(played(() => ({ division: 8 })), [[0.5, 0.25], [8.5, 0.25]])
+  assert.deepEqual(played(() => ({ division: 4 })), [[1, 0.5]])
+  assert.deepEqual(played(), [[1, 0.5]])
 })
 
 test('Track keys follow chord changes and releases while Internal preserves standalone generation', () => {
