@@ -8,7 +8,7 @@
 
 Open Apps, find an instrument and bring up its Mixer strip. Both views reach the same scene settings. Trace a window from its definition to the controller and a slider back to the shell.
 
-[app-definition.ts](app-definition.ts) · [window-controller.ts](window-controller.ts) · [fields.ts](fields.ts) · [main.ts](../main.ts) · [STUDIO-MAP.md](../../../../docs/STUDIO-MAP.md)
+[app-definition.ts](app-definition.ts) · [window-controller.ts](window-controller.ts) · [fields.ts](fields.ts) · [launch.ts](../launch.ts) · [STUDIO-MAP.md](../../../../docs/STUDIO-MAP.md)
 
 ## Two ways to reach the sound
 

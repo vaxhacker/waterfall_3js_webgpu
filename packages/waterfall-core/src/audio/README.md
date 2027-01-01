@@ -122,7 +122,7 @@ Start with the symptom. Paths below are relative to `packages/waterfall-core/src
 - **audio/** owns reusable processing. Pass data in the units the processor needs. Keep the dependency direction inward. The mic preview and worklet both use `channelWeights`. The host adapts a saved stand into `PickupMic`. Run `node --test tests/audio-boundary.test.mjs` to catch runtime dependencies on other source directories.
 - **sim/** owns the scene, persisted controls, terrain, water events, tours and adapters. Most existing Web Audio code still lives here. Keep simulation lookups outside new processors. Preserve fallback calculations for offline renders without a live stage.
 - **ui/** owns Lit views, pointer capture, accessibility and meter presentation. A view reads an existing audio graph. Opening, hiding or closing it must leave playback and scheduling alone.
-- **lab.ts** connects scene time, listener, flow, impacts and acoustic data to playback. **main.ts** connects windows to their session and edited scene.
+- **lab.ts** connects scene time, listener, flow, impacts and acoustic data to playback. **launch.ts** connects windows to their session and edited scene.
 
 The [Gate kernel](gate-kernel.ts) takes channel buffers and a frame of dB, milliseconds, Hz and linear input gain. Each strip owns its detector and hold history. Keep its helpers inside the function so the same code runs in isolation and in the minified worklet.
 

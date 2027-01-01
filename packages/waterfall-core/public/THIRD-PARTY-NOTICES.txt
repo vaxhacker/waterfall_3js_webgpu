@@ -87,7 +87,7 @@ Hemp Leaf High Resolution by G.prügel, Wikimedia Commons, CC0 1.0.
 https://commons.wikimedia.org/wiki/File:Hemp_Leaf_High_Resolution.jpg
 https://creativecommons.org/publicdomain/zero/1.0/
 The central leaflet supplies the outline, pigment and surface relief in
-src/materials/hemp/fan.webp. The flower layer is procedural.
+packages/waterfall-core/src/materials/hemp/fan.webp. The flower layer is procedural.
 
 Mossy Rock by Rob Tuytel, Poly Haven. CC0.
 https://polyhaven.com/a/mossy_rock
@@ -169,7 +169,7 @@ Grayscale detail derived from 4K color scans.
 
 Additional Poly Haven assets, CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
 
-Lake cliff weathering, packed into src/materials/shore/weathering.webp.
+Lake cliff weathering, packed into packages/waterfall-core/src/materials/shore/weathering.webp.
 Marble Cliff 01 by Amal Kumar, diffuse, ambient occlusion and height.
 https://polyhaven.com/a/marble_cliff_01
 Lichen Rock by Rico Cilliers, colony mask derived from diffuse color.

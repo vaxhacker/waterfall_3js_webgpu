@@ -1,6 +1,6 @@
 import { preset, type Settings } from '@waterfallsim/studio/scene/settings'
 
-/** Stands for a scene on screen: an A/B side, or the token main.ts replaces
+/** Stands for a scene on screen: an A/B side, or the token launch.ts replaces
  * when it loads another one. */
 export interface SceneOwner {
   /** Someone else made it. */
