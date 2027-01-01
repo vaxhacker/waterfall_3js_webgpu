@@ -243,12 +243,15 @@ export function delayBank(source: AudioNode) {
         // for a reversal without sending more automation for silence.
         if (count !== target && tap.from === 0 && tap.to === 0) continue
         const param = tap.weight.gain
+        // With lookahead, part of the old ramp is still in the future.
+        // Cancelling its endpoint would erase the entire slope up to now.
+        const shorten = !first && lead > 0 && now > start && now <= end && tap.from !== tap.to
         tap.from += (tap.to-tap.from)*progress
         tap.to = +(count === target)
         param.cancelScheduledValues(now)
-        if (first || tap.from === tap.to) param.setValueAtTime(tap.to, now)
-        else {
-          param.setValueAtTime(tap.from,now)
+        if (shorten) param.linearRampToValueAtTime(tap.from, now)
+        else param.setValueAtTime(first ? tap.to : tap.from, now)
+        if (!first && tap.from !== tap.to) {
           param.setValueAtTime(tap.from,change)
           param.linearRampToValueAtTime(tap.to,finish)
         }

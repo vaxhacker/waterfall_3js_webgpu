@@ -181,6 +181,16 @@ function roundTrip({ buffer, repeat, returning }: Timeline, { start, length }: S
  * calls to loopTakes still read any edits to the supplied samples. */
 export class RoundTrips {
   private readonly cuts = new WeakMap<AudioBuffer, { key: string; trip: ReturnType<typeof roundTrip> }>()
+  forward(timeline: Timeline, start: number, end: number) {
+    const { buffer, repeat } = timeline
+    const key = ['forward', start, end, repeat?.from, repeat?.to].join(',')
+    const previous = this.cuts.get(buffer)
+    if (previous?.key === key) return previous.trip
+    const cut = cutLoop(timeline, start, end, start)
+    const trip = { buffer: cut.buffer, loop: { from: start - cut.base, to: end - cut.base } }
+    this.cuts.set(buffer, { key, trip })
+    return trip
+  }
   get(timeline: Timeline, range: StepRange, tick: number) {
     const { buffer, repeat } = timeline
     const key = [range.start, range.length, tick, repeat?.from, repeat?.to, timeline.returning?.join()].join(
@@ -238,6 +248,22 @@ export function loopTakes(
   const { from, to } = loop.stretch(run.pass + 1)
   const start = from * tick
   const end = to * tick
+  if (trips && run.to === to) {
+    if (place >= start) {
+      const cut = trips.forward(timeline, start, end)
+      return [{ ...cut, at, offset: place - start + cut.loop.from }]
+    }
+    // The source is contiguous up to the cut. Don't copy the entire lead-in
+    // after choosing the clock. A repeated source still uses the splice below.
+    if (start <= Math.min(timeline.buffer.duration, timeline.repeat?.to ?? Infinity)) {
+      const enter = origin + (run.shift + from) * tick
+      const cut = trips.forward(timeline, start, end)
+      return [
+        { buffer: timeline.buffer, at, offset: place, until: enter },
+        { ...cut, at: enter, offset: cut.loop.from },
+      ]
+    }
+  }
   if (run.to === to) {
     // The song reaches the loop end from here, perhaps from before its start.
     const { buffer, base } = cutLoop(timeline, Math.min(place, start), end, start)
@@ -245,6 +271,13 @@ export function loopTakes(
   }
   const jump = origin + (run.shift + run.to) * tick
   const lead = cutLoop(timeline, place, run.to * tick, start)
+  if (trips) {
+    const cut = trips.forward(timeline, start, end)
+    return [
+      { buffer: lead.buffer, at, offset: place - lead.base, until: jump },
+      { ...cut, at: jump, offset: cut.loop.from },
+    ]
+  }
   const cut = cutLoop(timeline, start, end, start)
   return [
     { buffer: lead.buffer, at, offset: place - lead.base, until: jump },

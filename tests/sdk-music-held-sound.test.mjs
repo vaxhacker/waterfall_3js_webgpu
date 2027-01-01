@@ -25,8 +25,9 @@ after(() => {
 globalThis.origin = 'null'
 globalThis.AudioWorkletNode = class {
   constructor(ctx, name, options = {}) {
-    const inside = { postMessage: data => outside.onmessage?.({ data: structuredClone(data) }) }
-    const outside = { close() {}, postMessage: data => inside.onmessage?.({ data: structuredClone(data) }) }
+    const copy = (data, transfer) => structuredClone(data, { transfer: name === 'wf-prismist' ? transfer : [] })
+    const inside = { postMessage: (data, transfer) => outside.onmessage?.({ data: copy(data, transfer) }) }
+    const outside = { close() {}, postMessage: (data, transfer) => inside.onmessage?.({ data: copy(data, transfer) }) }
     ctx.nextPort = inside
     ctx.enter()
     ctx.unit = new (ctx.processors.get(name))(structuredClone(options))
@@ -393,7 +394,10 @@ test('BLKH0LE keeps a quick Freeze through shutdown and replaces the early copy 
 // Keep the transfer and its message order, but choose when the host sees it.
 function delayPrism(ctx) {
   const port = ctx.nextPort, send = port.postMessage, queued = []
-  port.postMessage = (data, transfer = []) => queued.push(structuredClone(data, { transfer }))
+  port.postMessage = (data, transfer = []) => {
+    if (data?.reserve) return send(data)
+    queued.push(structuredClone(data, { transfer }))
+  }
   return () => {
     assert.ok(queued.length > 0)
     send(queued.shift())
@@ -408,6 +412,71 @@ function copyFreeze(song, signal) {
 
 const prismSound = song => m.shelf.heldSounds(song)?.get('prismist')
 const largePrism = device('prismist', [{ size: 3 }, { freeze: 1 }, { freeze: 0 }])
+
+test('Prismist keeps playing while a single allocation request is delayed across retirement', async () => {
+  const rate = 96000, song = {}, ctx = openOutput(song, rate)
+  const unit = await devices.prismist(ctx, false, 'Wf33')
+  unit.play(5.5, 440)
+  const port = ctx.nextPort, send = port.postMessage, queue = []
+  port.postMessage = (data, transfer = []) => queue.push(structuredClone(data, { transfer }))
+  unit.hold(true)
+  assert.ok(rms(unit.play(.25)) > .01)
+  assert.equal(queue.length, 1)
+  assert.ok(queue[0].reserve > 1_900_000)
+  const copy = copyFreeze(song)
+  unit.close()
+  assert.equal(queue.length, 2)
+  send(queue[0])
+  assert.equal(prismSound(song), undefined)
+  send(queue[1])
+  await copy.ready
+  const recording = prismSound(song)
+  assert.equal(recording, prismSound(copy.copy))
+  assert.equal(recording.parts[0].length, queue[0].reserve)
+  assert.ok(rms(recording.parts[0]) > .01)
+})
+
+test('Prismist rejects a pending export if the host cannot transfer its destination', async () => {
+  const song = {}, ctx = openOutput(song, 48000)
+  const unit = await devices.prismist(ctx, false, 'Wf33')
+  const port = ctx.nextPort, receive = port.onmessage
+  port.onmessage = event => {
+    if (event.data?.storage) throw Error('transfer refused')
+    receive(event)
+  }
+  unit.play(1.6, 440)
+  unit.hold(true)
+  const copy = copyFreeze(song)
+  const rejected = assert.rejects(copy.ready, /Freeze changed/)
+  assert.throws(() => unit.play(.2), /transfer refused/)
+  await rejected
+  assert.equal(prismSound(copy.copy), undefined)
+  unit.close()
+})
+
+test('a late Prismist storage reply cannot supply a different Freeze', async () => {
+  const rate = 48000, song = {}, ctx = openOutput(song, rate)
+  const unit = await devices.prismist(ctx, false, 'Wf33')
+  const port = ctx.nextPort, receive = port.onmessage, replies = []
+  port.onmessage = event => event.data?.storage ? replies.push(event) : receive(event)
+  unit.play(1.6, 440)
+  unit.hold(true)
+  unit.play(.2)
+  unit.hold(false)
+  unit.play(1.6, 660)
+  unit.hold(true)
+  unit.play(.2)
+  assert.equal(replies.length, 2)
+  receive(replies[0])
+  unit.play(.2)
+  assert.equal(prismSound(song), undefined)
+  assert.equal(replies.length, 2)
+  receive(replies[1])
+  unit.play(.2)
+  assert.equal(replies[1].data.storage.byteLength, 0)
+  assert.ok(prismSound(song).parts[0].length > 0)
+  unit.close()
+})
 
 test('Prismist hands an early Freeze to both orders of replacement and to exports during the move', async () => {
   for (const first of ['open', 'close', 'two replacements']) {

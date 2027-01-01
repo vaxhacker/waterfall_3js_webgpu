@@ -193,8 +193,16 @@ export function opalKernel(
   // In samples. The longest spacing is a quarter note at 30 BPM, the slowest song.
   const maxPeriod = Math.ceil(rate * 2)
   const loop = new Float32Array(maxPeriod)
-  const capacity = 9 * maxPeriod + 1
+  // Only taps 1, 3, 5 and 7 swing, by at most half a period. Tap 8
+  // and the longest feedback cycle both fit with one guard frame.
+  const capacity = 8 * maxPeriod + 1
   const source = new Float32Array(2 * size)
+  // Even at unity pitch the source spends one window in the shifter.
+  // Keep the chosen free delay with its input until the tap consumes it.
+  const spacing = new Uint32Array(size)
+  let direct = false,
+    sending = 0
+  const edge = Math.round(rate * 0.0015)
   const pulses = makeQueue<{ step: number; time: number; swing: number }>()
   const limit = (v: number) => Math.max(-1, Math.min(1, v))
   const voices = Array.from({ length: 8 }, (_, i) => ({
@@ -331,6 +339,53 @@ export function opalKernel(
     v.wheel.fill(0, page * 256, (page + 1) * 256)
     v.pages[page] = 1
   }
+  function primeSpacing() {
+    sending = voices[0]!.delay
+    spacing.fill(sending)
+  }
+  // Estimate only the sustained part of a seam. Exclude isolated strikes
+  // from the correction, never from the signal sent to the delay. A sixth
+  // difference predicts the centre of a smooth wave from three pairs.
+  // Use alternate samples so a two-frame attack cannot mask its neighbour.
+  function sustain(at: number) {
+    const mask = source.length - 1
+    const x = source[at & mask]!
+    const a = source[(at - 2) & mask]!
+    const b = source[(at + 2) & mask]!
+    if ((x - a) * (x - b) <= 0) return x
+    const c = source[(at - 4) & mask]!
+    const d = source[(at + 4) & mask]!
+    const e = source[(at - 6) & mask]!
+    const f = source[(at + 6) & mask]!
+    const slope = Math.abs(a - b) + Math.abs(a - c) + Math.abs(b - d) + Math.abs(c - e) + Math.abs(d - f)
+    if (Math.min(Math.abs(x - a), Math.abs(x - b)) <= 2 * slope) return x
+    return limit((15 * (a + b) - 6 * (c + d) + e + f) / 20)
+  }
+  // Ease the two edges of a free-time change in opposite directions.
+  // Both are still in the future. Stop each taper at the first zero crossing.
+  function join(v: (typeof voices)[number], before: number, after: number) {
+    const pos = cursor + size
+    const value = sustain(pos - 1)
+    if (!value) return
+    const radius = Math.min(edge, before - 1, after - 1)
+    for (let side = -1; side <= 1; side += 2) {
+      let level = value
+      for (let j = 0; j < radius; j++) {
+        const n = side < 0 ? -1 - j : j
+        const y = sustain(pos + n)
+        if (level * y <= 0) break
+        if (Math.abs(y) < Math.abs(level)) level = y
+        const t = (j + 0.5) / (2 * radius) + 0.5
+        const x = side * level * (1 - t * t * (3 - 2 * t))
+        const from = (head + before + n) % capacity
+        const to = (head + after + n) % capacity
+        prepare(v, from)
+        prepare(v, to)
+        v.wheel[from] = limit(v.wheel[from]! + x)
+        v.wheel[to] = limit(v.wheel[to]! - x)
+      }
+    }
+  }
   function clear() {
     head = cursor = slot = draws = 0
     detected = held = envelope = 0
@@ -451,6 +506,23 @@ export function opalKernel(
     targets(p, reset)
     pitches(p)
     gates(p)
+    // Only an unshifted, ungated direct tap has this one-to-one source
+    // clock. Leave sync, spectral windows and regeneration on their clocks.
+    const plain =
+      !p.division &&
+      !p.trigger &&
+      !p.latch &&
+      !p.feedback &&
+      (!p.notes ||
+        (p.notes === 1 &&
+          !p.algorithm &&
+          !p.correct &&
+          !p.walk &&
+          p.chance0 === 100 &&
+          voices[0]!.ratio === 1 &&
+          voices[0]!.goal === 0))
+    if (plain && (reset || changed || !direct)) primeSpacing()
+    direct = plain
     if (reset) for (const v of voices) v.level = v.gate
     patch = p
   }
@@ -570,6 +642,7 @@ export function opalKernel(
         if (beat.swing !== swing) {
           swing = beat.swing
           timing(p)
+          if (direct && p.notes && !swing) primeSpacing()
         }
         if (p.walk && board.chord(p, step) !== row) targets(p, false)
       }
@@ -602,9 +675,16 @@ export function opalKernel(
         v.right += (v.toRight - v.right) * fade
         a += echo * v.left
         b += echo * v.right
-        // At most eight periods plus half a period of swing fit inside
-        // the nine-period wheel. Both writes can wrap only once.
-        let at = head + v.delay
+        let delay = v.delay
+        if (direct && (!p.notes || !swing)) {
+          const index = cursor & (size - 1)
+          delay = spacing[index]!
+          spacing[index] = v.delay
+          if (sending !== delay) join(v, sending, delay)
+          sending = delay
+        }
+        // Both writes can wrap only once.
+        let at = head + delay
         if (at >= capacity) at -= capacity
         let voice: number
         if (spectral) voice = v.overlap[cursor & (hop - 1)]!

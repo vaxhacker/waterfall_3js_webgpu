@@ -22,14 +22,24 @@ const topRate = 48000
 // frame count in case the browser exposes no usable base latency.
 const picked = new WeakMap<BaseAudioContext, number>()
 
+// A requested latency is a fallback for scheduling, independent of whether
+// the context can teach Auto. Discard it when a host refuses numeric hints.
+const hints = new WeakMap<BaseAudioContext, number>()
+function hinted(options: AudioContextOptions) {
+  const ctx = new AudioContext(options)
+  if (typeof options.latencyHint === 'number') hints.set(ctx, options.latencyHint)
+  return ctx
+}
+
 /** Reserve for one advance of a live output clock, in seconds. The browser
  * can round a buffer up. Speaker travel time does not affect scheduling. */
 export function playbackBatch(ctx: BaseAudioContext) {
   if ('startRendering' in ctx) return 0
   const latency = 'baseLatency' in ctx ? ctx.baseLatency : undefined
+  const frames = picked.get(ctx)
   const batch = typeof latency === 'number' && Number.isFinite(latency) && latency > 0
     ? latency
-    : (picked.get(ctx) ?? 0) / ctx.sampleRate
+    : frames ? frames / ctx.sampleRate : hints.get(ctx) ?? 0
   return Number.isFinite(batch) && batch > 0 ? Math.min(0.2, batch) : 0
 }
 
@@ -50,7 +60,7 @@ function openChosen(choice: AudioChoice, own: AudioContextOptions, auto: () => A
   let ctx: AudioContext | undefined
   if (choice.buffer || choice.rate) {
     try {
-      ctx = openCapped(choice, own, options => new AudioContext(options))
+      ctx = openCapped(choice, own, hinted)
       if (choice.buffer || ctx.sampleRate > topRate) picked.set(ctx, choice.buffer ?? 0)
     } catch {
       // A saved setting must never be the reason that nothing plays.
@@ -109,7 +119,7 @@ function openCapped({ buffer, rate }: AudioChoice, own: AudioContextOptions, mak
 /** An older browser can refuse a latency in seconds. */
 function tolerant({ latencyHint, ...rest }: AudioContextOptions) {
   try {
-    return new AudioContext({ ...latencyHint !== undefined && { latencyHint }, ...rest })
+    return hinted({ ...latencyHint !== undefined && { latencyHint }, ...rest })
   } catch (error) {
     if (!(error instanceof TypeError)) throw error
     return new AudioContext(rest)
@@ -125,15 +135,17 @@ interface PlaybackStats {
 }
 type PlaybackDevice = AudioContext & { readonly playbackStats?: PlaybackStats }
 
-function readStats(ctx: PlaybackDevice) {
+function readStats(ctx: PlaybackDevice, opening = false) {
   try {
     const stats = ctx.playbackStats
     if (!stats) return
     const { totalDuration } = stats
-    if (!Number.isFinite(totalDuration) || totalDuration <= 0) return
+    if (!Number.isFinite(totalDuration) || totalDuration < 0) return
     const { underrunEvents, underrunDuration } = stats
     if (!Number.isSafeInteger(underrunEvents) || underrunEvents < 0 ||
       !Number.isFinite(underrunDuration) || underrunDuration < 0) return
+    // Only an initial, completely fresh device can supply a zero baseline.
+    if (!totalDuration && (!opening || underrunEvents || underrunDuration)) return
     return { totalDuration, underrunEvents, underrunDuration }
   } catch {
     // Optional device statistics must never interrupt a mix or its watchdog.
@@ -173,7 +185,7 @@ export function watchDropouts(ctx: PlaybackDevice) {
   // can split a short burst of losses across two otherwise quiet windows.
   const readings: { at: number, stats: PlaybackStats }[] = []
   return (now = Date.now()) => {
-    const stats = readStats(ctx)
+    const stats = readStats(ctx, !readings.length)
     if (!stats) return
     const last = readings.at(-1)
     if (last && (now < last.at || now - last.at >= 5000 || countersReset(last.stats, stats))) readings.length = 0

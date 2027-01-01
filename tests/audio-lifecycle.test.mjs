@@ -51,7 +51,7 @@ const settle = () => new Promise(resolve => setImmediate(resolve))
 
 // Independently advance device time, display events and the coarse wall timer.
 // Headless Chrome cannot produce an iOS interruption or a frozen output driver.
-function fixture(scope = {}) {
+function fixture(scope = {}, stats) {
   const events = new EventTarget(), doc = new EventTarget(), ctx = new EventTarget()
   const counts = { analysers: 0, refill: 0, suspend: 0, resume: 0, retired: 0, settled: 0 }
   const timers = new Set(), markers = new Set(), soon = new Set()
@@ -89,7 +89,7 @@ function fixture(scope = {}) {
     }
   }
   Object.assign(ctx, {
-    state: 'running', currentTime: 17, destination: {},
+    state: 'running', currentTime: 17, destination: {}, playbackStats: stats,
     async suspend() { counts.suspend++; state('suspended') },
     async resume() { counts.resume++; state('running') },
     createAnalyser() {
@@ -121,6 +121,24 @@ function fixture(scope = {}) {
   const stop = start()
   return { start, ctx, counts, timers, markers, output, soon, state, signal, hide, poll, wait, stop, events, doc }
 }
+
+test('a loss before the first two-second poll counts from the audible start', () => {
+  for (const duration of [0, 1]) {
+    const hints = []
+    let now = 1000000
+    const stats = { totalDuration: duration, underrunEvents: 0, underrunDuration: 0 }
+    const f = fixture({
+      Date: class extends Date { static now() { return now } },
+      localStorage: { setItem: (key, value) => hints.push([key, value]) },
+    }, stats)
+    now += 2000
+    f.ctx.currentTime += 2
+    Object.assign(stats, { totalDuration: duration + 2, underrunEvents: 1, underrunDuration: .15 })
+    f.poll()
+    assert.deepEqual(hints, [['cascade.sound-dropouts.v1', '1002000']])
+    f.stop()
+  }
+})
 
 function lossFixture() {
   const hints = []

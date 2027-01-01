@@ -1457,6 +1457,51 @@ test('Ping-Pong cues outside the range play the original lead and only copy the 
   }
 })
 
+test('an edit just before Ping-Pong entry cannot extend the lead under the first loop', async t => {
+  const { s, ctx, transport, run } = desk(t)
+  s.clock(120, 16)
+  s.setStep(1, 1, { velocity: 90 })
+  transport.pingPong = true
+  transport.setLoopRange({ start: 4, length: 4 })
+  await transport.play()
+  assert.equal(transport.error, '')
+  const [lead, turn] = ctx.players
+  near(lead.end, turn.begin, 1 / rate)
+  run(turn.begin - .026)
+  s.setStep(1, 1, { velocity: 80 })
+  run(turn.begin - .01)
+  assert.ok(ctx.players.length > 2)
+  near(lead.end, turn.begin, 1 / rate)
+})
+
+test('forward loops finish a slow copy before booking Play and a live range change', async t => {
+  const { s, ctx, transport } = desk(t)
+  s.clock(120, 16)
+  s.setStep(1, 1, { velocity: 90 })
+  transport.setLoopRange({ start: 0, length: 8 })
+  let cuts = 0
+  globalThis.AudioBuffer = class extends Sound {
+    constructor(options) {
+      super(options)
+      if ([8, 6].includes((options.length - 2) / (rate / 8))) {
+        ctx.currentTime += .1
+        cuts++
+      }
+    }
+  }
+  await transport.play()
+  assert.equal(transport.error, '')
+  const player = () => ctx.players.filter(p => p.loop).at(-1)
+  assert.equal(cuts, 1)
+  near(player().begin, transport.start, 1 / rate)
+  assert.ok(transport.start > ctx.currentTime)
+  ctx.currentTime = transport.start + .3
+  transport.setLoopRange({ start: 0, length: 6 })
+  assert.equal(cuts, 2)
+  assert.ok(player().begin > ctx.currentTime)
+  near(player().loopEnd, 6 / 8, 1 / rate)
+})
+
 test('Ping-Pong assembles the sound before booking Play or a live range change', async t => {
   const { s, ctx, transport } = desk(t)
   s.clock(120, 8)

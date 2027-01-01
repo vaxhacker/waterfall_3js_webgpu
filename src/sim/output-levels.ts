@@ -56,8 +56,9 @@ export class OutputLevels {
   /** Bound a cued performance in device seconds. Keep this envelope separate
    * from both faders so edits, including a stream split, cannot reopen it.
    * The ordinary simulator path keeps its original graph. */
-  playbackWindow(start: number, end = Infinity) {
-    if (!Number.isFinite(start) || start < 0 || !(end > start)) throw RangeError('Invalid playback window')
+  playbackWindow(start: number | undefined, end = Infinity) {
+    if (start !== undefined && (!Number.isFinite(start) || start < 0 || !(end > start)))
+      throw RangeError('Invalid playback window')
     const { source, speakers, stream } = this
     const ctx = speakers.context
     if (!this.windowGain) {
@@ -71,6 +72,11 @@ export class OutputLevels {
     }
     const param = this.windowGain.gain, now = ctx.currentTime
     param.cancelScheduledValues(now)
+    // Hold the output closed while the first graph has no cue yet.
+    if (start === undefined) {
+      param.setValueAtTime(0, now)
+      return
+    }
     param.setValueAtTime(start <= now && now < end ? 1 : 0, now)
     if (start > now) param.setValueAtTime(1, start)
     if (Number.isFinite(end) && end > now) param.setValueAtTime(0, end)
