@@ -2,7 +2,7 @@ import { hasSong } from '@waterfallsim/studio/scene/held-sound'
 import { evolvingIR, irShelves } from '@waterfallsim/studio/scene/ir-lab'
 import { movingRoom } from '@waterfallsim/studio/scene/room-worklet'
 import { roomResponses } from '@waterfallsim/studio/scene/vintage-room'
-import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import { confirms, type audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
@@ -294,7 +294,7 @@ function spaces(
         if (!wanted()) return
         const loaded = install(response, normalize, volume, parts)
         // A recording can start before the audio thread has the whole room.
-        if ('startRendering' in ctx) await loaded
+        if (confirms(ctx)) await loaded
       })
       .catch(() => {
         if (!wanted()) return

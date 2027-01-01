@@ -242,7 +242,7 @@ function roomGraph(t, fault, measure = true) {
       postMessage(data) {
         if (name !== m.roomName || data === 'close') return
         if (fault === 'transfer') throw Error('transfer failed')
-        queueMicrotask(() => this.onmessage({ data: 'loaded' }))
+        if (fault !== 'silent') queueMicrotask(() => this.onmessage({ data: 'loaded' }))
       },
       close() { this.closed = true },
     }
@@ -279,6 +279,16 @@ test('long room startup retains the full selected response when the optional tai
     assert.equal(selected.branch.output.gain.value, 1)
     assert.equal(graph.failures, 0)
     if (fault === 'transfer') assert.ok(graph.worklets[0].port.closed)
+  })
+})
+
+test('a room that a render opens on its way waits for the audio thread only where that can answer', async t => {
+  for (const stops of [true, false]) await t.test(stops ? 'with suspend()' : 'without', async sub => {
+    const graph = roomGraph(sub, 'silent')
+    Object.assign(graph.ctx, { startRendering() {}, currentTime: 1, ...(stops && { suspend() {} }) })
+    const done = await Promise.race([graph.select({ audioRoom: 1 }).then(() => true), new Promise(r => setTimeout(r, 300, false))])
+    assert.equal(graph.worklets.length, 1)
+    assert.equal(done, !stops)
   })
 })
 

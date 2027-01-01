@@ -255,6 +255,36 @@ test('instruments stop after their fade, also where the fade has to wait', async
   }
 })
 
+test('live grains wait for their processor only where it can answer', async t => {
+  browser(t, [])
+  const { ctx, node } = stage()
+  const port = { posted: [], postMessage(data) { this.posted.push(data) }, close() {} }
+  globalThis.AudioWorkletNode = class {
+    port = port
+    parameters = { get: () => ({ cancelScheduledValues() { return this }, setValueAtTime() {} }) }
+    connect(to) { return to }
+    disconnect() {}
+  }
+  t.after(() => { delete globalThis.AudioWorkletNode })
+  ctx.startRendering = () => {}
+  ctx.currentTime = 0
+  const grains = m.liveGrains(audioNodes(ctx), node(), node())
+  grains.update({ ...m.audioDefaults, audioGrainLive: 60 })
+  // Before the start every browser answers.
+  const first = grains.ready
+  await new Promise(setImmediate)
+  assert.deepEqual(port.posted, ['ready'])
+  port.onmessage({ data: 'ready', target: port })
+  await first
+  // Firefox can't while the render stands. A song with live grains never came out there.
+  ctx.currentTime = 1
+  assert.equal(grains.ready, undefined)
+  assert.deepEqual(port.posted, ['ready'])
+  ctx.suspend = () => {}
+  assert.ok(grains.ready instanceof Promise)
+  assert.deepEqual(port.posted, ['ready', 'ready'])
+})
+
 test('observing a unity channel leaves the rack asleep until a real tone edit', () => {
   const { ctx, node } = stage()
   let built = 0

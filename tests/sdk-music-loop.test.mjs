@@ -734,6 +734,7 @@ test('exporting one track through a group leaves out the instrument on the group
       this.length = length
     }
     schedule() {}
+    suspend() {}
     async startRendering() {
       // Both inputs feed Main through the group. Measure them before summing.
       const read = bus => Math.round(100 * this.listen(bus, .005, .005 + 1 / rate)[0][0])
