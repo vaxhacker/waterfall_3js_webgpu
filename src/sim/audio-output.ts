@@ -54,6 +54,22 @@ type Routable = AudioContext & { sinkId?: string, setSinkId?: (id: string) => Pr
 /** Some browsers name their speakers but can't send Web Audio to one. */
 export const canChooseSpeaker = () => typeof AudioContext === 'function' && 'setSinkId' in AudioContext.prototype
 
+/** Firefox plays with a buffer of its own. It doesn't know the option for it, and so
+ * never reads it. Both getters throw, one of them in every browser, so this opens
+ * no output. Options are read in alphabetical order. */
+export const canChooseBuffer = () => {
+  let read = false
+  try {
+    new AudioContext({
+      get latencyHint(): number { read = true; throw Error('read') },
+      get sampleRate(): number { throw Error('read') },
+    })
+  } catch {
+    // Expected. What counts is which one was asked for.
+  }
+  return read
+}
+
 // The speaker change that each output is still waiting for.
 const switching = new WeakMap<BaseAudioContext, Promise<void>>()
 
