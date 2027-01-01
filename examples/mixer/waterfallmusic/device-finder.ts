@@ -276,7 +276,8 @@ export function findDevices(
       }
       // Silk plate is a word of the Reverb and the whole name of its preset.
       // The row keeps its place, and adding it brings that room.
-      if (preset?.at === 0 && at !== undefined && at >= labelRank) carried.set(device.entry.key, preset.program)
+      if (preset?.at === 0 && at !== undefined && at >= labelRank)
+        carried.set(device.entry.key, preset.program)
       return at === undefined ? [] : [{ device, at }]
     })
     matches = ranked.sort((a, b) => a.at - b.at).map(({ device }) => device)
