@@ -52,10 +52,10 @@ export class DuetDesktop extends LitElement {
       :host([data-music]) nav button:is([data-id=octopus],[data-id=notes],[data-id=lfo],[data-id=bindings]) span {display:none}
     }
     @media (max-width: 1319px) {
-      :host([data-music]) nav button[data-id]:not([data-id=history],[data-id=interface],[data-id=wallpaper]) span { display: none; }
+      :host([data-music]) nav button[data-id]:not([data-id=history],[data-id=interface],[data-id=explorer]) span { display: none; }
     }
     @media (max-width: 1039px) {
-      :host([data-music]) nav button:not(.trigger) span {display:none}
+      :host([data-music]) nav button:not(.trigger,[data-id=explorer]) span {display:none}
     }
     @media (max-width: 580px) {
       :host([data-music]) nav > button:is([data-id=notes],[data-id=lfo],[data-id=octopus],[data-id=bindings]) { display:none; }
@@ -106,14 +106,14 @@ export class DuetDesktop extends LitElement {
       nav button:is([data-id=octopus],[data-id=notes],[data-id=lfo],[data-id=bindings]) span {display:none}
     }
     @container desk (width < 1320px) {
-      nav button[data-id]:not([data-id=history],[data-id=interface],[data-id=wallpaper]) span {display:none}
+      nav button[data-id]:not([data-id=history],[data-id=interface],[data-id=explorer]) span {display:none}
     }
     @container desk (width < 1040px) {
-      nav button:not(.trigger) span {display:none}
+      nav button:not(.trigger,[data-id=explorer]) span {display:none}
     }
-    /* The song tree has its own labeled shortcut even on tablet desks. */
-    @container desk (width >= 480px) {
-      :host([data-music]) nav button[data-id=explorer]:not(.trigger) span {display:inline}
+    /* Keep the Explorer label on tablet desks. On phones show its folder. */
+    @container desk (width < 480px) {
+      nav button[data-id=explorer] span {display:none}
     }
     @container desk (width < 841px) {
       nav {top:9px;left:8px;padding:4px}

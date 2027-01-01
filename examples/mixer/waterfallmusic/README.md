@@ -210,7 +210,7 @@ A return has already waited for the mix. A flat strip adds no delay to it. Looka
 
 A song file holds the tempo, bar count, time signature, tuning, loop range and loop mode. It keeps every pattern slot, automation, piano roll notes and their key, and channel assignments. It also holds track order and names, instrument inputs, device chains, generators, Constellation slots, mixer settings, monitoring taps, send modes, returns and sends. Sampler audio, controller bindings and hardware permissions stay local.
 
-Songs from 1.29.0 open with **Bars** on **Auto**. Their bar length determines the meter. For example, 12 sixteenths count as 3/4. A song saved with a fixed bar count, an alternate meter such as 6/8, or Ping-Pong requires 1.30.0 or later.
+Songs from 1.29.0 open with **Bars** on **Auto**. Their bar length determines the meter. For example, 12 sixteenths count as 3/4. A song saved with a fixed bar count, an alternate meter such as 6/8, or Ping-Pong requires 1.30.0 or later. A custom order of MIDI sources can also require 1.30.0. Keep an original copy if you still use 1.29.0.
 
 Constellation effects store their strip, position, patch, power, rhythm and mix. Modulators keep their input and destinations. MIDI devices keep their channels. Instruments and modulators without a MIDI input keep their track, order and device number. LFO Studio, Sens0R and Octopus keep their routes and power independently of any track.
 
