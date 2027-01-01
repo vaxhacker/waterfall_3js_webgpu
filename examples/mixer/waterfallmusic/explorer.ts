@@ -26,6 +26,8 @@ import '@waterfallsim/studio/ui/tree-view'
 import '@waterfallsim/studio/ui/tag-editor'
 import '@waterfallsim/studio/ui/search-field'
 import type { ChainPlace } from '@waterfallmusic/sdk/chain-place'
+import { rowMenu } from '@waterfallmusic/sdk/choice'
+import '@waterfallmusic/sdk/dropdown'
 import { ExplorerCollections, original, recentDepths } from '@waterfallmusic/sdk/explorer-collections'
 import { explorerDetails, detailsStyles } from '@waterfallmusic/sdk/explorer-details'
 import { type SongNode, songNodes, songRow, songTrail } from '@waterfallmusic/sdk/explorer-nodes'
@@ -140,7 +142,7 @@ export class MusicExplorer extends LitElement {
     .controls .control[data-ring] { outline:2px solid var(--aqua); outline-offset:1px; }
     .warning { color:var(--amber, #ffda98); font-size:var(--ui-detail); }
     .bar { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:8px; font-size:var(--ui-detail); }
-    .bar select { min-height:30px; }
+    .bar :is(select, music-dropdown) { width:auto; min-height:30px; }
     .folder-links button { text-align:start; }
     .caption { color:var(--ui-muted); font-size:var(--ui-detail); }
     .control[data-marked], .control[data-drop] { background:color-mix(in srgb,var(--aqua) 19%,transparent) }
@@ -602,10 +604,16 @@ export class MusicExplorer extends LitElement {
     if (row.id === '~recent')
       return html`<div class="bar">
       <label>Remember
-        <select aria-label="Recent edits limit" @change=${(e: Event) => {
-          this.library.setDepth(Number((e.currentTarget as HTMLSelectElement).value))
-          this.requestUpdate()
-        }}>${recentDepths.map(depth => html`<option ?selected=${this.library.depth === depth}>${depth}</option>`)}</select>
+        ${rowMenu(
+          html,
+          { label: 'Recent edits limit' },
+          recentDepths.map(depth => ({ id: String(depth), label: String(depth) })),
+          String(this.library.depth),
+          id => {
+            this.library.setDepth(Number(id))
+            this.requestUpdate()
+          },
+        )}
       </label>
       <button ?disabled=${!this.library.ids('~recent').length} @click=${() => {
         this.library.replace('~recent', [])

@@ -149,12 +149,14 @@ test('Recent has a stable depth, a clear action and a detachable live control pa
   }
   await edit(root, 42)
   await select('~recent')
-  const depth = root.querySelector('[aria-label="Recent edits limit"]')
-  depth.value = '50'
-  depth.dispatchEvent(new window.Event('change'))
-  await settle()
+  const depth = root.querySelector('.bar music-dropdown')
+  assert.equal(depth.label, 'Recent edits limit')
+  for (const detail of ['10', '20', '100', '50']) {
+    root.querySelector('.bar music-dropdown').dispatchEvent(new window.CustomEvent('drop-choose', { detail }))
+    await settle()
+    assert.equal(root.querySelector('.bar music-dropdown').value, detail)
+  }
   assert.equal(tree.nodes.find(n => n.id === '~recent').count, 1)
-  assert.equal(root.querySelector('select').value, '50')
   await press(root.querySelector('[aria-label="Open as compact panel"]'))
   assert.ok(!desktop.isOpen('explorer'))
   const panel = shell.shadowRoot.querySelector('music-folder-panel').shadowRoot
@@ -164,7 +166,7 @@ test('Recent has a stable depth, a clear action and a detachable live control pa
   await press(panel.querySelector('nav button'))
   const reopened = shell.shadowRoot.querySelector('music-explorer').shadowRoot
   assert.equal(reopened.querySelector('tree-view').selected, '~recent')
-  assert.equal(reopened.querySelector('[aria-label="Recent edits limit"]').value, '50')
+  assert.equal(reopened.querySelector('.bar music-dropdown').value, '50')
   await press([...reopened.querySelectorAll('button')].find(n => n.textContent === 'Clear'))
   assert.equal(reopened.querySelector('tree-view').nodes.find(n => n.id === '~recent').count, 0)
   assert.equal(desktop.isOpen('midi'), false)
