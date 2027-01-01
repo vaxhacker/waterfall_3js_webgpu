@@ -15,6 +15,39 @@ const api = await bundle(`
   export { ChainLevels } from '@waterfallmusic/sdk/chain-signal'
 `)
 const desk = t => open(t, api)
+
+for (const hz of [32000, 44100, 48000, 88200, 96000]) test('cold setup and a whole buffer of dispatch at ' + hz, async t => {
+  const { song, s, ctx, transport, struck, clicks, run } = desk(t)
+  ctx.sampleRate = hz
+  ctx.baseLatency = 4096 / hz
+  s.clock(120, 16)
+  s.setStep(1, 1, { note: 60, velocity: 100 })
+  s.setStep(1, 2, { note: 61, velocity: 80 })
+  let pulse
+  song.update.mock.mockImplementationOnce((_seconds, _dt, origin) => {
+    ctx.currentTime += .064
+    pulse = typeof origin === 'function' ? origin() : origin
+  })
+  const create = ctx.createBufferSource.bind(ctx)
+  t.mock.method(ctx, 'createBufferSource', () => {
+    ctx.currentTime += ctx.baseLatency
+    return create()
+  }, { times: 1 })
+  await transport.play()
+  assert.ok(transport.playing, transport.error)
+  const source = ctx.players.find(p => p.loop && p.buffer)
+  assert.equal(source.offset, 0, 'the first attack still starts at frame zero')
+  assert.equal(source.begin, ctx.window.start)
+  assert.equal(ctx.window.start, pulse)
+  assert.equal(pulse, transport.clock.origin)
+  assert.ok(pulse > ctx.currentTime, 'all players are ready ahead of the opening')
+  run(transport.start + .15)
+  // Converting the gate clock back from milliseconds can produce a signed zero.
+  const frames = events => events.map(([at, velocity]) => [Math.round(at * rate) + 0, velocity])
+  assert.deepEqual(frames(clicks(.15)), [[0, 100], [6000, 80]])
+  assert.deepEqual(frames(struck()), frames(clicks(.15)))
+})
+
 // Two microtasks: begin() waits for the audio device once.
 const settle = async () => {
   await null
