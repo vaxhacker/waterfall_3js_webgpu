@@ -456,3 +456,26 @@ test('Opal does not amplify a six-sample wave when changing delay', () => {
     assert.ok(a.every(y => Math.abs(y) < .16601), String(hz))
   }
 })
+
+test('Opal computes a weighted chord once per pulse and reuses it during pitch detection', () => {
+  const board = opal.opalBoard(), turns = []
+  const k = opal.opalKernel(96000, fft.fourier, {
+    ...board,
+    chord(p, step) { turns.push(step); return board.chord(p, step) },
+  })
+  const p = { ...defaults(opal.device), notes: 1, walk: 1, chords: 16, home: 0, bias: 0, correct: 1 }
+  for (let i = 0; i < 16; i++) {
+    p['repeat' + i] = 1
+    for (let j = 0; j < 4; j++) p['route' + i + '_' + j] = j === 3 ? 9000 : 0
+  }
+  k.configure(p, 440, 120)
+  const x = new Float32Array(4096).fill(.15), l = x.slice(), r = x.slice()
+  k.pulse(0, 254, .125)
+  k.pulse(.01, 256, .125)
+  k.pulse(.02, 252, .125)
+  k.cancel(.02)
+  k.process(x, x, l, r, 0)
+  assert.deepEqual(turns, [0, 254, 256])
+  k.configure({ ...p, home: 3 }, 440, 120)
+  assert.deepEqual(turns, [0, 254, 256, 256])
+})

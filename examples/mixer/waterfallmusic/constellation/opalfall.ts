@@ -295,7 +295,6 @@ export function opalKernel(
     for (let i = 0; i < count; i++) voices[i]!.delay = Math.max(1, board.delay(p, i, period, swing) - size)
   }
   function targets(p: Patch, first: boolean) {
-    row = board.chord(p, step)
     for (let i = 0; i < count; i++) {
       const v = voices[i]!
       const offset = p['pitch' + row + '_' + i]!
@@ -503,6 +502,7 @@ export function opalKernel(
     blend = p.glide ? 1 - Math.exp(-96 / ((rate * p.glide!) / 1000)) : 1
     gain = (0.83 / Math.sqrt(count)) * (1 - (0.5 * p.feedback!) / 100)
     timing(p)
+    row = board.chord(p, step)
     targets(p, reset)
     pitches(p)
     gates(p)
@@ -644,7 +644,13 @@ export function opalKernel(
           timing(p)
           if (direct && p.notes && !swing) primeSpacing()
         }
-        if (p.walk && board.chord(p, step) !== row) targets(p, false)
+        if (p.walk) {
+          const next = board.chord(p, step)
+          if (next !== row) {
+            row = next
+            targets(p, false)
+          }
+        }
       }
       if (!(cursor % 32)) pitches(p)
       if (!(cursor % hop) && spectral) {
