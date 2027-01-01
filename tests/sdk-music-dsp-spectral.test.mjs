@@ -36,7 +36,8 @@ test('Ice Sieve neutral reconstructs bass, DC and Nyquist in both ears', t => {
 })
 
 test('Ice Sieve transforms only windows containing input while the overlap drains', async () => {
-  const fast = fft.workletFourier(() => assert.fail('expected Wasm'))(await fft.prepareFourier())
+  // The scalar plan is warmed at setup. Only executing it indicates a fallback.
+  const fast = fft.workletFourier(() => () => assert.fail('expected Wasm'))(await fft.prepareFourier())
   for (const hz of [48000, 96000]) {
     let calls = 0
     const plan = ice.icePlan(defaults(ice.device))

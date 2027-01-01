@@ -11,11 +11,12 @@ import {
 import { musicOutput } from '@waterfallmusic/sdk/output'
 import { decodePart, sameFields } from '@waterfallmusic/sdk/receiver'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
+import { prepareFourier } from '@waterfallsim/sdk/audio/fourier'
 import { finishMovingRender, readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { watchAvenue } from '@waterfallsim/studio/scene/insert'
 import { movingEQCandidates } from '@waterfallsim/studio/scene/insert-path'
 import { chooseSpeaker, speakerReady } from '@waterfallsim/studio/scene/audio-output'
-import { copyHeldSounds, ownSounds } from '@waterfallsim/studio/scene/held-sound'
+import { copyHeldSounds, finishHeldCopy, ownSounds } from '@waterfallsim/studio/scene/held-sound'
 import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
 import {
   directOutputs,
@@ -1389,6 +1390,7 @@ export class MusicTransport extends EventTarget {
     try {
       this.notify()
       if (ticket !== this.ticket) return
+      void prepareFourier()
       await audio.resume()
       if (ticket !== this.ticket) return
       const ctx = audio.context!
@@ -2020,6 +2022,7 @@ async function render(
   // Bars rarely add up to an exact number of seconds. Do not let the rounding
   // add a frame. A millionth of one is far above it and far below a sample.
   const frames = Math.ceil(seconds * rate - 1e-6)
+  void prepareFourier()
   const song = snapshot(project)
   const { sequence } = song
   startGenerators(sequence, start, seconds)
@@ -2288,6 +2291,10 @@ async function render(
   }
 
   try {
+    // Bind the pending Freeze now, before another edit can replace it.
+    // The rest of the song already belongs to the snapshot above.
+    const freeze = finishHeldCopy(project.scene, song.scene, signal)
+    if (freeze) await freeze
     while (activeRenders.has(project)) await waitForRender(activeRenders.get(project)!, signal)
     signal?.throwIfAborted()
     releaseRender = holdRender(project)

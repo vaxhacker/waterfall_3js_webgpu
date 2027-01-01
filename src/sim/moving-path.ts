@@ -133,6 +133,50 @@ function renderFor(ctx: BaseAudioContext) {
   return render
 }
 
+export function eqRenderEnd(ctx: BaseAudioContext) {
+  return 'startRendering' in ctx ? (ctx as OfflineAudioContext).length : 0
+}
+
+/** Each processor in a lane owes its own report, including the still
+ * filters behind a shared moving path. Retiring a node stops its live
+ * recovery, but an earlier fault still invalidates the file. */
+export function watchEQProcessor(
+  ctx: BaseAudioContext, node: AudioWorkletNode, fail: () => void,
+  read?: (data: readonly (DynamicReading | undefined)[]) => void,
+) {
+  const render = eqRenderEnd(ctx) ? renderFor(ctx) : undefined
+  let closed = false, reported = false
+  function release() {
+    reported = true
+    node.onprocessorerror = null
+    node.port.onmessage = null
+    if (closed) node.port.close()
+    render?.pending.delete(release)
+    render?.wake?.()
+  }
+  function error() {
+    if (reported) return
+    if ('startRendering' in ctx) failedRenders.add(ctx)
+    release()
+    if (!closed) fail()
+  }
+  render?.pending.add(release)
+  node.onprocessorerror = error
+  node.port.onmessage = ({ data }: MessageEvent<DynamicReading[] | 'failed' | 'finished'>) => {
+    if (data === 'failed') error()
+    else if (data === 'finished') release()
+    else read?.(data)
+  }
+  return () => {
+    if (closed) return
+    closed = true
+    const waiting = render && !reported
+    node.port.postMessage('close')
+    // A retired offline path still owes us its ordered final report.
+    if (!waiting) release()
+  }
+}
+
 /** Call after the graph has stopped changing and before handing off PCM.
  * A lost port or an engine that never reports its last block must fail
  * closed. No clock, promise or periodic message is needed for playback. */
@@ -223,33 +267,15 @@ export function movingPath(
       if (band && reading) readings.set(band.id, reading)
     })
   }
-  const renderEnd = 'startRendering' in ctx ? (ctx as OfflineAudioContext).length : 0
-  const render = renderEnd ? renderFor(ctx) : undefined
+  const renderEnd = eqRenderEnd(ctx)
   function listen(node: AudioWorkletNode, kind: 'moving' | 'spectral', lane: 0 | 1 = 0) {
-    const release = () => {
-      node.onprocessorerror = null
-      node.port.onmessage = null
-      if (closed) node.port.close()
-      render?.pending.delete(release)
-      render?.wake?.()
-    }
-    const error = () => {
-      fail()
-      if (render) release()
-    }
-    render?.pending.add(release)
-    node.onprocessorerror = error
-    node.port.onmessage = ({ data }: MessageEvent<DynamicReading[] | 'failed' | 'finished'>) => {
-      if (data === 'failed') error()
-      else if (data === 'finished') release()
-      else show(kind, data, lane)
-    }
+    return watchEQProcessor(ctx, node, fail, data => show(kind, data, lane))
   }
   const processor = new AudioWorkletNode(ctx, dynamicProcessor, {
     processorOptions: { setup: whole(plan), id, after, renderEnd },
     outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit',
   })
-  listen(processor, 'moving')
+  const stops = [listen(processor, 'moving')]
   input.connect(processor)
   const nodes: AudioNode[] = [processor], workers = [processor]
   const spectral: { node: AudioWorkletNode; lane: 0 | 1 }[] = []
@@ -260,7 +286,7 @@ export function movingPath(
         processorOptions: { bands: single(plan.lanes[lane].spectral), id: id + '/' + lane, after: after + '/' + lane, renderEnd },
         outputChannelCount: [channels], channelCount: channels, channelCountMode: 'explicit',
       })
-      listen(node, 'spectral', lane)
+      stops.push(listen(node, 'spectral', lane))
       spectral.push({ node, lane })
       nodes.push(node)
       workers.push(node)
@@ -278,7 +304,7 @@ export function movingPath(
       output = merge
     } else output = processor.connect(create(0, 2))
   }
-  if (render) {
+  if (renderEnd) {
     // A stem export can leave the Master outside the audible graph. The
     // browser need not process disconnected paths at all. Pull this path
     // silently through its last block so every open port can report.
@@ -291,7 +317,6 @@ export function movingPath(
   let failed = false, closed = false
   const listeners = new Set<() => void>()
   function fail() {
-    if ('startRendering' in ctx) failedRenders.add(ctx)
     if (failed || closed) return
     failed = true
     readings.clear()
@@ -339,14 +364,7 @@ export function movingPath(
       listeners.clear()
       input.disconnect(processor)
       for (const node of nodes) node.disconnect()
-      for (const node of workers) {
-        node.port.postMessage('close')
-        // A retired offline path still owes us its ordered final report.
-        if (render && node.onprocessorerror) continue
-        node.onprocessorerror = null
-        node.port.onmessage = null
-        node.port.close()
-      }
+      for (const stop of stops) stop()
     },
   }
 }

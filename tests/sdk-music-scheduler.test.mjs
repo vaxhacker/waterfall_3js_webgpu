@@ -1372,24 +1372,26 @@ test('an unrelated edit does not commit an unwithdrawable pattern early', async 
 })
 
 for (const next of ['route', 'recall', 'recall and route']) {
-  test(`a ${next} while editing keeps the outgoing attack until the players change`, async t => {
-    const { song, s, start, until, heard, transport } = live(t)
-    s.clock(120, 16)
-    const patch = generatorDefaults(generators.onedrop)
-    const choose = change => s.setGenerator(2, { active: 'onedrop', patches: { onedrop: { ...patch, ...change } } })
-    choose({})
-    s.setStep(1, 2, { note: 61, velocity: 100 })
-    song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
-    await start()
-    until(145)
-    s.setStep(1, 2, { velocity: 0 })
-    until(146)
-    if (next !== 'route') choose({ cue: 2, armed: .728, boundary: 16 })
-    if (next !== 'recall') song.routeAudio(3, 'Bells')
-    until(230)
-    near(transport.stopVoice.change, .185)
-    assert.deepEqual(heard().map(n => [n.note, Math.round(n.time * 1000)]), [[61, 180]])
-  })
+  for (const edit of ['remove', 'retune']) {
+    test(`a ${next} during ${edit} keeps the outgoing attack until the players change`, async t => {
+      const { song, s, start, until, heard, transport } = live(t)
+      s.clock(120, 16)
+      const patch = generatorDefaults(generators.onedrop)
+      const choose = change => s.setGenerator(2, { active: 'onedrop', patches: { onedrop: { ...patch, ...change } } })
+      choose({})
+      s.setStep(1, 2, { note: 61, velocity: 100 })
+      song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+      await start()
+      until(145)
+      s.setStep(1, 2, edit === 'remove' ? { velocity: 0 } : { note: 62 })
+      until(146)
+      if (next !== 'route') choose({ cue: 2, armed: .728, boundary: 16 })
+      if (next !== 'recall') song.routeAudio(3, 'Bells')
+      until(230)
+      near(transport.stopVoice.change, .185)
+      assert.deepEqual(heard().map(n => [n.note, Math.round(n.time * 1000)]), [[61, 180]])
+    })
+  }
 }
 
 for (const [ms, bpm] of [[72, 120], [116, 120], [210, 120], [550, 120], [1150, 120], [550, 240]]) {

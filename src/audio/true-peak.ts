@@ -60,7 +60,8 @@ export function peakInterpolator(taps = 24) {
       return Math.max(peak, Math.abs(d), Math.abs(e), Math.abs(f), Math.abs(g))
     }
   }
-  return { channel, taps }
+  // Share the exact normalized phases with the optional stereo FIR.
+  return { channel, taps, quarters: quarters as readonly number[] }
 }
 
 export type PeakFactor = 1 | 2 | 4 | 8

@@ -25,7 +25,7 @@ import {
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { TapeSource } from '@waterfallmusic/sdk/export-window'
-import { renderFour } from '@waterfallmusic/sdk/four-engine'
+import { fourPeakModule, renderFour } from '@waterfallmusic/sdk/four-engine'
 
 const quiet = (): FourMeter => ({
   t: 0,
@@ -125,6 +125,7 @@ export class MusicFour extends HTMLElement {
     if (!this.customBars) this.input('bars').value = String(Math.min(64, this.project.sequence.bars))
   }
   connectedCallback() {
+    fourPeakModule()
     if (!this.controls) this.setup()
     this.songBars()
     this.project.sequence.addEventListener('change', this.songBars)

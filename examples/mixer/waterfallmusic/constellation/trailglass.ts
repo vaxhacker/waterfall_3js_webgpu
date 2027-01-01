@@ -1,4 +1,4 @@
-import { fourier, separate } from '@waterfallsim/sdk/audio/fourier'
+import { hostFourier, separate } from '@waterfallsim/sdk/audio/fourier'
 import { held, preparedSample, sampleDial, samplePitch } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
@@ -190,7 +190,6 @@ export function audible(p: Patch, n: number) {
 const size = 512
 const half = size / 2
 const hop = size / 4
-const transform = fourier(size)
 const windowing = Float64Array.from({ length: size }, (_, i) => 0.5 - 0.5 * Math.cos((tau * i) / size))
 const sample = (signal: Float32Array, at: number) => {
   if (at < 0 || at >= signal.length - 1) return 0
@@ -206,6 +205,7 @@ export function spectrogram(index: number) {
   const { signal, rate } = preparedSample(index)
   const old = images.get(signal)
   if (old) return old
+  const transform = hostFourier(size)
   const re = new Float64Array(size),
     im = new Float64Array(size)
   const picture = new Float64Array(columns * rows)
@@ -252,6 +252,7 @@ export function grains(signal: Float32Array, out: Float32Array, scan: Scan, pitc
 /** Phase vocoder. Analyze a pair of local frames in one FFT. Even on a stationary
  * or reversing path the phase increment comes from one forward hop at the chosen pitch. */
 export function vocode(signal: Float32Array, out: Float32Array, scan: Scan, pitch: number) {
+  const transform = hostFourier(size)
   const re = new Float64Array(size),
     im = new Float64Array(size)
   const pair = new Float32Array((half + 1) * 4)
@@ -331,7 +332,8 @@ function makeReader(ctx: BaseAudioContext) {
       mode,
       mode ? 0 : width,
       points.length,
-      ...words.map(k => p[ink(n, k)]),
+      // Only X selects source frames. Each voice schedules fresh filter and pan curves from Y.
+      ...points.map(point => Math.round(255 * point.x)),
     ].join('/')
     const saved = cache.get(slot)
     if (saved?.key === key) return saved.buffer

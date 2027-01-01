@@ -18,6 +18,28 @@ const shelves = new WeakMap<object, HeldSounds>()
 const listeners = new WeakMap<object, () => void>()
 const lifetimes = new WeakMap<object, Map<string, number>>()
 
+// A freeze may take several blocks to reach the host. The old output and its
+// replacement share a request until one delivers. A thaw, Undo or retirement
+// removes the request itself. No later recording can complete an older one.
+type Listener = (sound?: HeldSound) => void
+type Capture = {
+  outputs: Set<Listener>
+  copies: Set<Listener>
+  retiring: Set<Promise<void>>
+}
+const captures = new WeakMap<object, Map<string, Capture>>()
+
+function settle(song: object, name: string, sound?: HeldSound, restored = sound) {
+  const map = captures.get(song)
+  const entry = map?.get(name)
+  if (!map || !entry) return
+  map.delete(name)
+  for (const receive of entry.copies) receive(sound)
+  for (const receive of entry.outputs) receive(restored)
+  entry.outputs.clear()
+  entry.copies.clear()
+}
+
 /** A strip number can be reused. Ignore messages still on their way from the
  * processor of the previous strip, even when there is no recording yet. */
 export function retireHeldSounds(song: object, names: readonly string[]) {
@@ -26,9 +48,10 @@ export function retireHeldSounds(song: object, names: readonly string[]) {
   const shelf = new Map(heldSounds(song))
   for (const name of names) {
     versions.set(name, (versions.get(name) ?? 0) + 1)
+    settle(song, name)
     shelf.delete(name)
   }
-  if (shelf.size !== (heldSounds(song)?.size ?? 0)) restoreHeldSounds(song, shelf)
+  if (shelf.size !== (heldSounds(song)?.size ?? 0)) publish(song, shelf)
 }
 
 /** A recording can arrive after the edit that asked for it was saved. */
@@ -45,6 +68,13 @@ export function recordingChanged(song: object) {
 export const heldSounds = (song: object) => shelves.get(song)
 
 export function restoreHeldSounds(song: object, sounds?: HeldSounds) {
+  // Only an explicit restore replaces the entire shelf. Ordinary updates
+  // must leave simultaneous recordings on other devices alone.
+  for (const name of captures.get(song)?.keys() ?? []) settle(song, name, undefined, sounds?.get(name))
+  publish(song, sounds)
+}
+
+function publish(song: object, sounds?: HeldSounds) {
   if (sounds?.size) shelves.set(song, sounds)
   else shelves.delete(song)
   recordingChanged(song)
@@ -69,6 +99,47 @@ export function copyHeldSounds(from: object, to: object) {
   restoreHeldSounds(to, heldSounds(from))
 }
 
+/** Call in the same turn as copyHeldSounds, before the first render pass.
+ * Wait only for recordings requested at the snapshot boundary. Do not read
+ * the live shelf again, even when a different device has since been edited. */
+export function finishHeldCopy(from: object, to: object, signal?: AbortSignal) {
+  const pending = captures.get(from)
+  if (!pending?.size) return
+  return new Promise<void>((resolve, reject) => {
+    const shelf = new Map(heldSounds(to))
+    const subscriptions = new Map<Capture, Listener>()
+    const timer = setTimeout(() => fail(Error('Still recording Freeze. Try exporting again.')), 2000)
+    function clear() {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', abort)
+      for (const [entry, receive] of subscriptions) entry.copies.delete(receive)
+      subscriptions.clear()
+    }
+    function fail(reason: unknown) {
+      clear()
+      reject(reason)
+    }
+    function abort() {
+      fail(signal!.reason)
+    }
+    if (signal?.aborted) return abort()
+    signal?.addEventListener('abort', abort)
+    for (const [name, entry] of pending) {
+      const receive: Listener = sound => {
+        if (!sound) return fail(Error('Freeze changed before recording finished. Try exporting again.'))
+        subscriptions.delete(entry)
+        shelf.set(name, sound)
+        if (subscriptions.size) return
+        clear()
+        publish(to, shelf)
+        resolve()
+      }
+      subscriptions.set(entry, receive)
+      entry.copies.add(receive)
+    }
+  })
+}
+
 /** The place of one device on the shelf of the song that plays now. `device` is its own
  * name in the song, and `strip` is where it plays. Without a song, as in a test of one
  * strip, the context stands for it. */
@@ -80,19 +151,62 @@ export function soundShelf<T extends HeldSound = HeldSound>(ctx: BaseAudioContex
   const offline = 'startRendering' in ctx
   const version = () => lifetimes.get(song)?.get(device)
   const opened = version()
+  function keep(sound: Omit<T, 'rate'>) {
+    if (offline || version() !== opened) return
+    const shelf = new Map(heldSounds(song))
+    const stored = { ...sound, rate: ctx.sampleRate } as unknown as T
+    shelf.set(device, stored)
+    settle(song, device, stored)
+    publish(song, shelf)
+    return stored
+  }
   return {
-    keep(sound: Omit<T, 'rate'>) {
-      if (offline || version() !== opened) return
-      const shelf = new Map(heldSounds(song))
-      shelf.set(device, { ...sound, rate: ctx.sampleRate } as unknown as T)
-      restoreHeldSounds(song, shelf)
+    keep,
+    /** A retiring output need only delay opening this one device. */
+    pending() {
+      const closing = captures.get(song)?.get(device)?.retiring
+      if (closing?.size) return Promise.all(closing)
+    },
+    /** Join the same freeze across overlapping outputs. Once the first
+     * recording arrives only a new request can write another. */
+    capture(restore: (sound: T) => void) {
+      if (offline || version() !== opened || holdsSound(song, device)) return
+      const map = captures.get(song) ?? new Map<string, Capture>()
+      const request: Capture = map.get(device) ?? { outputs: new Set(), copies: new Set(), retiring: new Set() }
+      captures.set(song, map.set(device, request))
+      let closing: Promise<void> | undefined
+      let release: (() => void) | undefined
+      const receive: Listener = sound => {
+        if (closing) request.retiring.delete(closing)
+        release?.()
+        if (sound) restore(sound as T)
+      }
+      request.outputs.add(receive)
+      const current = () => map.get(device) === request && request.outputs.has(receive)
+      return {
+        current,
+        retire() {
+          if (!current() || closing) return
+          closing = new Promise<void>(done => { release = done })
+          request.retiring.add(closing)
+        },
+        finish(sound?: Omit<T, 'rate'>) {
+          if (!current()) return
+          request.outputs.delete(receive)
+          receive()
+          if (sound) return keep(sound)
+          if (!request.outputs.size) settle(song, device)
+        },
+      }
     },
     /** The hold was released. */
     drop() {
-      if (offline || version() !== opened || !holdsSound(song, device)) return
+      if (offline || version() !== opened) return
+      settle(song, device)
+      if (!holdsSound(song, device)) return
       const shelf = new Map(heldSounds(song))
       shelf.delete(device)
-      restoreHeldSounds(song, shelf)
+      publish(song, shelf)
     },
     /** What the device goes on with if its hold is still on. In a file without its own sound
      * this is silence of the same length. Then it does not take in what passes instead. */

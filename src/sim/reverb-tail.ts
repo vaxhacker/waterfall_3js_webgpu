@@ -1,11 +1,10 @@
-import { fourierNode, prepareFourier, workletFourier } from '@waterfallsim/sdk/audio/fourier'
+import { fourierNode, hostFourier, prepareFourier } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { fourier, roomHead, roomName, roomSlice, roomSource, separate } from '@waterfallsim/studio/audio/reverb-processor'
 
 const install = audioModule(roomSource)
 // Below about 2.4 s the browser's convolver is no slower.
 const shortest = 28 * roomSlice
-let roomFFT: ReturnType<typeof fourier> | undefined
 
 /** Load the module before the first sound. A browser starts its sound thread
  * again for the first module, which cut a hole of up to 0.19 s in the music. */
@@ -34,11 +33,11 @@ const kept = new WeakMap<AudioBuffer, Promise<Parts | undefined>>()
 export async function splitRoom(ctx: BaseAudioContext, room: AudioBuffer, normalize: boolean, wanted?: () => boolean) {
   if (room.numberOfChannels > 2 || room.length < shortest || !ctx.audioWorklet) return
   try {
-    const [, module] = await Promise.all([install(ctx), prepareFourier()])
-    roomFFT ??= workletFourier(fourier)(module)(2 * roomSlice)
+    await Promise.all([install(ctx), prepareFourier()])
   } catch {
     return
   }
+  const roomFFT = hostFourier(2 * roomSlice)
   if (wanted) return split(ctx, room, normalize, roomFFT, wanted)
   const parts = kept.get(room) ?? split(ctx, room, normalize, roomFFT)
   kept.set(room, parts)
