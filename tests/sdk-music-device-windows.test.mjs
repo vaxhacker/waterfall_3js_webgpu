@@ -2973,6 +2973,44 @@ test('device taps follow the song and clear on pause without rebuilding the rack
   }
 })
 
+test('One Wave follows each visible meter pulse without redrawing the rack or its controls', async t => {
+  const { project, api, music, windows, settle, deep, window } = await desk(t)
+  const uid = api.addDevice(project, 1, 'chain:onewave')
+  let playing = true, reads = 0
+  Object.defineProperties(music.transport, {
+    playing: { configurable: true, get: () => playing },
+    position: { configurable: true, get: () => { reads++; return 0.25 } },
+  })
+  await windows.open(1, uid)
+  await settle()
+  const [chain] = deep('desktop-window[data-guest] music-track-chain')
+  const [row] = deep('rack-device', chain)
+  const [panel] = deep('music-one-wave', row)
+  const pulse = () => {
+    reads = 0
+    chain.drawn = Infinity // The ordinary rack faces are still waiting.
+    chain.tick()
+    return reads
+  }
+  const render = panel.render.bind(panel)
+  let renders = 0
+  panel.render = () => { renders++; return render() }
+  for (let i = 0; i < 4; i++) assert.ok(pulse() > 0)
+  await panel.updateComplete
+  assert.equal(renders, 0)
+  for (const folded of [true, false]) {
+    row.dispatchEvent(new window.CustomEvent('fold-device', { detail: folded }))
+    await settle()
+    assert.equal(pulse() > 0, !folded)
+  }
+  playing = false
+  assert.equal(pulse(), 0)
+  windows.close()
+  await settle()
+  playing = true
+  assert.equal(pulse(), 0)
+})
+
 test('only the open Avenue face follows its reused meter buffer during playback', async t => {
   const { project, api, music, windows, settle, deep, window } = await desk(t, 0)
   const uid = api.addTo(project, 'Master', 'strip:Avenue')
@@ -2995,6 +3033,10 @@ test('only the open Avenue face follows its reused meter buffer during playback'
     return reads
   }
   assert.equal(await sample(1), 1)
+  reads = 0
+  chain.drawn = Infinity
+  chain.tick()
+  assert.equal(reads, 0, 'the faster cursor does not speed up the other controls')
   assert.equal(peak(), '0.0')
   assert.equal(await sample(0.5), 1)
   assert.equal(peak(), '-6.0')
