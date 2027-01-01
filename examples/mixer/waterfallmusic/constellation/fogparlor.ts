@@ -443,7 +443,7 @@ export function createFog(ctx: BaseAudioContext, output: AudioNode): Processor {
   // A script processor sounds up to two of its buffers late, which is 21 ms. An export
   // would differ from playback by that, so there only the worklet will do.
   let loading: ReturnType<typeof processorLoad> | undefined
-  if (!ctx.audioWorklet) buffered()
+  if (!ctx.audioWorklet && !('startRendering' in ctx)) buffered()
   else {
     const installed = Promise.all([install(ctx), prepareFourier()]).then(() => {
       if (closed || ctx.state === 'closed') return

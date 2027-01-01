@@ -520,7 +520,7 @@ export function createSluicebox(ctx: BaseAudioContext, output: AudioNode): Proce
   // A script processor sounds up to two of its buffers late, which is 21 ms. An export
   // would play these slices behind the drums, so there only the worklet will do.
   let loading: ReturnType<typeof processorLoad> | undefined
-  if (!ctx.audioWorklet) buffered()
+  if (!ctx.audioWorklet && !('startRendering' in ctx)) buffered()
   else {
     const installed = load(ctx).then(() => {
       if (closed || ctx.state === 'closed') return

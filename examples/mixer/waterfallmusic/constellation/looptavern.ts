@@ -356,7 +356,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   }
   // A script processor sounds up to two of its buffers late, which is 21 ms. An export
   // would play this loop behind the drums, so there only the worklet will do.
-  if (!ctx.audioWorklet) buffered()
+  if (!ctx.audioWorklet && !('startRendering' in ctx)) buffered()
   else {
     const installed = install(ctx).then(() => {
       if (closed || ctx.state === 'closed') return

@@ -331,6 +331,14 @@ test('a setting that an LFO moves arrives before the render goes on', async t =>
   assert.ok(stops.size < length / 1024 - 1)
 })
 
+test('an export without audio worklets ends instead of playing an instrument late', async t => {
+  const { song } = driven(t)
+  globalThis.OfflineAudioContext = class extends globalThis.OfflineAudioContext {
+    audioWorklet = undefined
+  }
+  await assert.rejects(renderSong(song, 4096 / rate), TypeError)
+})
+
 for (const reason of ['cancel', 'timeout'])
   test('an export ends on ' + reason + ' when an instrument does not load', async t => {
     const { song, renders } = driven(t), ctrl = new AbortController(), length = 4096
