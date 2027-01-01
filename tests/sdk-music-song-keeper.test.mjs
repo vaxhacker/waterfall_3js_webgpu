@@ -1228,7 +1228,9 @@ test('long recordings survive a reload right after New, Swap back or one more sh
   const { open } = browser(t)
   // Three reels of four seconds. Together they are too long for a draft.
   const long = [1, 2, 3].map(n => new Float32Array(2 * 4 * 48000).fill(n / 4))
-  const fill = tab => long.forEach((part, n) => shelfOf(tab, 'reel ' + n).keep({ parts: [part] }))
+  const fill = tab => {
+    for (const [n, part] of long.entries()) shelfOf(tab, `reel ${n}`).keep({ parts: [part] })
+  }
   const lengths = sounds => [...(sounds ?? [])].map(([name, { parts }]) => [name, parts[0].length, parts[0][0]]).sort()
   const edits = {
     New: tab => tab.documents.clear(),

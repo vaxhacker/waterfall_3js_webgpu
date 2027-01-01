@@ -112,7 +112,10 @@ function keptControls(project: MusicProject, place: ChainPlace, device: TrackDev
   const { settings, bypassed, uid } = device
   if (!settings || parseKey(device.entry.key).bank !== 'chain') return deviceControls(project, device)
   let bank = chains.get(project)
-  if (!bank) chains.set(project, (bank = new Map()))
+  if (!bank) {
+    bank = new Map()
+    chains.set(project, bank)
+  }
   const id = place + '/' + uid
   const { scene } = project
   const track = project.trackId(place)
