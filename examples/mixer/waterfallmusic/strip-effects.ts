@@ -313,8 +313,14 @@ const authored: Partial<Record<RackEffect, () => EffectProgram[]>> = {
         name: unit.name,
         patch: { model: unit.id, ...starting(unit), ...unit.example },
       })),
-      { name: 'Chest voice', patch: { ...master, hp: 1, hpHz: 72, bHz: 285, bQ: 1.25, b: -2.1, dHz: 3100, d: 1.2, trim: -1.4 } },
-      { name: 'Floorboard', patch: { ...master, aHz: 93, a: 1.6, bHz: 410, bQ: 1.05, b: -1.8, eHz: 9800, e: -.6, trim: -1.8 } },
+      {
+        name: 'Chest voice',
+        patch: { ...master, hp: 1, hpHz: 72, bHz: 285, bQ: 1.25, b: -2.1, dHz: 3100, d: 1.2, trim: -1.4 },
+      },
+      {
+        name: 'Floorboard',
+        patch: { ...master, aHz: 93, a: 1.6, bHz: 410, bQ: 1.05, b: -1.8, eHz: 9800, e: -0.6, trim: -1.8 },
+      },
     ]
   },
   Glue: () => gluePresets.map(({ name, patch }) => ({ name, patch: { ...patch } })),
