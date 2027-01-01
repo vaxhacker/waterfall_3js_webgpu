@@ -5,7 +5,7 @@ import { macroLabel, unassignedMacro } from '@waterfallsim/studio/scene/macros'
 import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
 import { isField } from '@waterfallsim/studio/ui/catalog'
 import type { Field } from '@waterfallsim/studio/ui/fields'
-import { pathFor } from '@waterfallsim/studio/ui/paths'
+import { pathFor, settingLocation } from '@waterfallsim/studio/ui/paths'
 import { missingInsert, stripEffects } from '@waterfallsim/studio/ui/setting-availability'
 import { otherLocations, settingLocations } from '@waterfallsim/studio/ui/setting-locations'
 import type { TreeNode } from '@waterfallsim/studio/ui/tree-view'
@@ -38,14 +38,11 @@ const order = ['Fluid', 'World', 'Motion', 'Render', 'Color', 'Mixer', 'Input', 
 const rank = (top: string | undefined) => (top && order.includes(top) ? order.indexOf(top) : order.length)
 const within = (path: string, folder: string) => path === folder || path.startsWith(folder + separator)
 
-const generated = new Map<string, string>()
-for (const [path, keys] of Object.entries(settingLocations)) for (const key of keys.split(' ')) generated.set(key, path)
-
 /** The full path of a setting. The generated location goes deeper than the
  * breadcrumb. When the two name different windows, the breadcrumb wins. */
 export function placeOf(key: Field) {
   const path = pathFor(key)
-  const exact = generated.get(key)
+  const exact = settingLocation(key)
   return exact && within(exact, path) ? exact : path
 }
 
