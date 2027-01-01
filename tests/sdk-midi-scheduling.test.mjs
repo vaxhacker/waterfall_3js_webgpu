@@ -1,5 +1,6 @@
 import { MidiQueue } from './midi/score-queue.mjs'
 import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
@@ -474,4 +475,48 @@ test('a bounce opens on the page in view and leaves other patterns as they were'
   assert.equal(new Set(read(song).map(lap => JSON.stringify(lap))).size, 4)
   assert.equal(song.nextLap(() => true), undefined, 'the pages are already in place')
   assert.deepEqual(song.generator(1), saved, 'the patch itself never turns')
+})
+
+test('a failed initial gate plan releases every connected strip and its subscriptions', () => {
+  const { sequence } = recallSong()
+  const routes = new Map([['Field', 1], ['Drums', 2]])
+  const connected = new Set()
+  const gains = new Map()
+  const project = Object.assign(new EventTarget(), {
+    sequence,
+    gateRouting: () => routes,
+    destination: () => 'Field',
+    instruments: {
+      connect(id, to) {
+        if (to) connected.add(id)
+        else connected.delete(id)
+        return {
+          cancelScheduledValues() {},
+          setValueAtTime(value) { gains.set(id, value) },
+        }
+      },
+    },
+  })
+  const counts = () => [
+    getEventListeners(sequence, 'change').length,
+    getEventListeners(sequence, 'generator-recall').length,
+    getEventListeners(project, 'gate-change').length,
+  ]
+  const baseline = counts()
+  const mixer = { input: id => id }, ctx = { currentTime: 0 }
+  for (let i = 0; i < 3; i++) {
+    const planner = { envelope() {
+      if (connected.has('Drums')) throw Error('bad envelope')
+      return []
+    } }
+    assert.throws(() => new MidiGates(project, mixer, ctx, 0, 0, Infinity, undefined, planner), /bad envelope/)
+    assert.deepEqual(counts(), baseline)
+    assert.equal(connected.size, 0)
+    assert.equal(gains.get('Field'), 1)
+  }
+  const gates = new MidiGates(project, mixer, ctx, 0)
+  assert.deepEqual(counts(), baseline.map(n => n + 1))
+  gates.close()
+  assert.deepEqual(counts(), baseline)
+  assert.equal(connected.size, 0)
 })
