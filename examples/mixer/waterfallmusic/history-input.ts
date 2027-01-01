@@ -14,11 +14,29 @@ function writing(path: EventTarget[]) {
   )
 }
 
+/** The control under the wheel. A dial or a number is redrawn while it turns,
+ * but its label stays. Without one it is the only control of its element. */
+function wheeled(path: EventTarget[]) {
+  return (
+    path.find(el => el instanceof HTMLElement && el.matches('label, button')) ??
+    path.find(el => el instanceof HTMLInputElement) ??
+    path.find(el => el instanceof ShadowRoot)
+  )
+}
+
 export function historyInput(shell: HTMLElement, history: MusicHistory, page: boolean, signal: AbortSignal) {
   const pointers = new Set<number>()
   const keys = new Set<string>()
   const options = { capture: true, signal }
-  const empty = () => !pointers.size && !keys.size
+  // A wheel never says that it has stopped. Its notches are one edit until the
+  // control has rested for 300 ms, as long as the tempo waits before it is set.
+  let turning: EventTarget | undefined
+  let rest = 0
+  const settle = () => {
+    window.clearTimeout(rest)
+    turning = undefined
+  }
+  const empty = () => !pointers.size && !keys.size && !turning
   // Blur commits a typed name. If a press caused the blur, separate the
   // completed name from whatever the button or dial is about to do.
   shell.addEventListener(
@@ -40,6 +58,7 @@ export function historyInput(shell: HTMLElement, history: MusicHistory, page: bo
   shell.addEventListener(
     'pointerdown',
     e => {
+      settle()
       if (e.isPrimary && pointers.has(e.pointerId)) pointers.delete(e.pointerId)
       if (empty()) history.begin()
       pointers.add(e.pointerId)
@@ -92,6 +111,7 @@ export function historyInput(shell: HTMLElement, history: MusicHistory, page: bo
       return
     }
     if (['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) return
+    settle()
     if (empty()) history.begin()
     keys.add(e.code || e.key)
   }
@@ -103,6 +123,31 @@ export function historyInput(shell: HTMLElement, history: MusicHistory, page: bo
       if (keys.delete(e.code || e.key)) finish()
     },
     options,
+  )
+  shell.addEventListener(
+    'wheel',
+    e => {
+      // A wheel under a held pointer or key belongs to that edit.
+      if (pointers.size || keys.size) return
+      const control = wheeled(e.composedPath())
+      const first = turning !== control
+      // The notches of the control before this one become their own step here.
+      if (first) history.begin()
+      turning = control
+      const stop = () => {
+        settle()
+        finish()
+      }
+      window.clearTimeout(rest)
+      rest = window.setTimeout(stop, 300)
+      // A control that turns keeps the wheel from scrolling its panel. One that
+      // only scrolls edits nothing, and other edits must not wait for it.
+      if (first)
+        window.setTimeout(() => {
+          if (!e.defaultPrevented && turning === control) stop()
+        }, 0)
+    },
+    { ...options, passive: true },
   )
   window.addEventListener(
     'blur',

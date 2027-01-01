@@ -537,6 +537,59 @@ test('Escape gives up what was typed in any field of a device, and the next one 
   }
 })
 
+test('a turn of the wheel is one step of Undo for each control, until it rests', async t => {
+  const { music, project, sequence, desktop, settle, deep, window } = await desk(t)
+  void desktop.open('midi')
+  await settle()
+  const { history } = music
+  const steps = () => history.trail(history.line.at).length
+  const rest = () => new Promise(done => setTimeout(done, 340)) // A little over the 300 ms of the desk.
+  const turn = async (el, notches) => {
+    el.focus()
+    for (let i = 0; i < notches; i++) {
+      el.dispatchEvent(new window.WheelEvent('wheel', { deltaY: -100, bubbles: true, composed: true, cancelable: true }))
+      await settle()
+    }
+  }
+  const swing = deep('drag-number').find(el => el.label === 'Swing').shadowRoot.querySelector('input')
+  const pan = deep('input[type=range]').find(el => el.getAttribute('aria-label') === 'MIDI channel 1 Pan')
+  await rest()
+  const start = steps(), center = pan.value
+  await turn(swing, 5)
+  await rest()
+  const swung = project.settings.audioSwing
+  assert.ok(swung > 0)
+  assert.equal(steps(), start + 1, 'Swing')
+  // Another control begins a step of its own, without a rest between them.
+  await turn(pan, 6)
+  const panned = pan.value
+  assert.notEqual(panned, center)
+  await turn(swing, 2)
+  await rest()
+  assert.equal(steps(), start + 3, 'Pan, then Swing')
+  const undo = async () => {
+    history.undo()
+    await settle()
+    return [project.settings.audioSwing, pan.value]
+  }
+  assert.deepEqual(await undo(), [swung, panned])
+  assert.deepEqual(await undo(), [swung, center])
+  assert.deepEqual(await undo(), [0, center])
+  // The same dial after a rest is a new edit.
+  for (const edits of [1, 2]) {
+    await turn(pan, 2)
+    await rest()
+    assert.equal(steps(), start + edits)
+  }
+  // A wheel that only scrolls holds back no other edit.
+  await turn(deep('desktop-window')[0], 1)
+  sequence.clock(99)
+  await settle()
+  sequence.clock(98)
+  await settle()
+  assert.equal(steps(), start + 4)
+})
+
 test('the catalog preview names the live input strips and leaves the song untouched', async t => {
   const { music, api, project, window, settle, deep } = await desk(t)
   const box = window.document.createElement('div')
