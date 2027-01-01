@@ -35,6 +35,9 @@ test('Sound changes identify the instrument, measurement, magnitude and limit', 
   const edited = structuredClone(reference)
   const probes = [
     ['MISTBANK/48000/pre-19', 'l_firstFrame', 1, 0],
+    ['MISTBANK/44100/Lead in marble', 'medianMs', 2, 1.5],
+    ['MISTBANK/48000/Lead in marble', 'earlyPercent', -.3, .25],
+    ['MISTBANK/96000/Lantern choir', 't30_4000Ms', 26, 25],
     ['MISTBANK/long', 'lastSecondDb', 1, .4],
     ['ME-201/selector-11', 'head3Frame', -1, 0],
     ['SPACEDUB/Deep space · 1968', 'beforeReleaseDb', 1, .2],
