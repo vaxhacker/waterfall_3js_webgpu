@@ -668,7 +668,7 @@ function reuse(previous: readonly RenderedPart[], channel: number, signature: st
   )
 }
 
-export type ChannelJob = ChannelPlan & { signature: string }
+export type ChannelJob = ChannelPlan & { signature: string; activeSlots?: Set<string> }
 export type ChannelResult = Pick<RenderedPart, 'channel' | 'opening' | 'prefix'> &
   Stereo & { signature: string }
 
@@ -681,6 +681,7 @@ const panelHistory = new Set(['abyssal', 'driftbank', 'onewave', 'phasewell'])
 export function channelJobs(song: MusicProject, loop: boolean, previous: readonly RenderedPart[]) {
   const { sequence, receiver } = song
   const jobs: ChannelJob[] = []
+  const activeSlots = new Set<string>()
   // Allow space for an opening and the repeating stereo pass. Avoid
   // cloning a long arrangement in both realms while it is already playing.
   const bytes = Math.ceil(sequence.seconds * rate) * 4 * Float32Array.BYTES_PER_ELEMENT
@@ -688,7 +689,10 @@ export function channelJobs(song: MusicProject, loop: boolean, previous: readonl
   if (sequence.laps(() => null, 0, 1).length > 1) return jobs
   for (const channel of channelNumbers) {
     if (channel === receiver.channel || !sequence.channelAudible(channel)) continue
-    if (!sequence.chainLayout(channel).order.length) continue
+    const { order, bypassed } = sequence.chainLayout(channel)
+    if (!order.length) continue
+    for (const id of order) if (!bypassed.includes(id)) activeSlots.add(channel + '/' + id)
+    if ((jobs.length + 1) * bytes > roomForRenders) continue
     const chain = sequence.chain(channel)
     const processors = processorsOf(chain)
     // A generator that renders its own notes also owns a Synth signal.
@@ -699,9 +703,11 @@ export function channelJobs(song: MusicProject, loop: boolean, previous: readonl
     const plan = planChannel(song, channel, chain, processors, [score], loop, false)
     const signature = identity(plan)
     if (reuse(previous, channel, signature)) continue
-    if ((jobs.length + 1) * bytes > roomForRenders) break
     jobs.push({ ...plan, signature })
   }
+  // Only changed channels travel. Once per batch tell the worker which
+  // slots still exist, including the channels reusing their live signal.
+  if (jobs.length) jobs[0]!.activeSlots = activeSlots
   return jobs
 }
 
@@ -717,6 +723,7 @@ export function channelRenderer() {
     return { getChannelData: (side: number) => (side ? right : left) }
   }
   return (plan: ChannelJob): ChannelResult => {
+    if (plan.activeSlots) for (const slot of cache.keys()) if (!plan.activeSlots.has(slot)) cache.delete(slot)
     const [part] = mixChannel(plan, cache, allocate)
     if (!part || part.source !== 'Synth') throw Error('No independent instrument')
     const { channel, opening, prefix, buffer } = part
