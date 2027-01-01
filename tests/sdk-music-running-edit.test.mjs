@@ -353,6 +353,30 @@ test('playback patch follows undo and changing songs on the same desk', t => {
   check(21)
 })
 
+test('adding the first instrument books the outgoing rack and strip before local synthesis', async t => {
+  const { song, s, ctx, transport, run } = desk(t)
+  song.receive('Wf33', 0)
+  song.receive('Drums', 1)
+  const gate = ctx.createGain().gain
+  t.mock.method(song.instruments, 'connect', () => gate)
+  s.clock(120, 16)
+  s.setStep(1, 9, { note: 67, velocity: 100 })
+  s.setStep(2, 1, { note: 60, velocity: 90 })
+  await transport.play()
+  const { start } = transport
+  assert.equal(transport.rendered.voices.length, 0)
+  const reserve = t.mock.method(transport.rack, 'beforeRender')
+  t.mock.method(api.deviceBank.get('onewave'), 'render', () => {
+    assert.equal(reserve.mock.callCount(), 1)
+    ctx.currentTime += 1.15
+  })
+  run(.08)
+  s.editChain(2, { add: 'onewave' })
+  run(.096)
+  assert.ok(ctx.currentTime > start + 1)
+  near(gate.at(start + 1 + 1 / rate) * 127, 100, 1e-6, 'first strip attack')
+})
+
 test('a fader sweep with a disconnected automated receiver leaves the score alone', async t => {
   const { s, song, ctx, transport, run } = desk(t)
   song.receive('Wf33', 0)
