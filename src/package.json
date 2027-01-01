@@ -1739,7 +1739,6 @@
     "./ui/instrument-base": "./ui/instrument-base.ts",
     "./ui/instrument-catalog": "./ui/instrument-catalog.ts",
     "./ui/instrument-entry": "./ui/instrument-entry.ts",
-    "./ui/control-jump": "./ui/control-jump.ts",
     "./ui/instrument-jump": "./ui/instrument-jump.ts",
     "./ui/instrument-menu": "./ui/instrument-menu.ts",
     "./ui/instrument-owner": "./ui/instrument-owner.ts",

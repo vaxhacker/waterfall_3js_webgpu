@@ -8,7 +8,7 @@ import {
   revealOctopus,
   revealRackHeader,
   revealSequencer,
-} from '@waterfallsim/studio/ui/control-jump'
+} from '@waterfallmusic/sdk/control-jump'
 import type { MidiSteps } from '@waterfallmusic/sdk/editors'
 import type { MusicRouteMenu } from '@waterfallmusic/sdk/route-menu'
 import type { MixStrip } from '@waterfallsim/studio/ui/mix-strip'
