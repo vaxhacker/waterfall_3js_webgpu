@@ -9,6 +9,7 @@ import {
 } from '@waterfallmusic/sdk/constellation/host'
 import type { Attack, Controller, NoteGrid } from '@waterfallmusic/sdk/constellation/types'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
+import { playbackBatch } from '@waterfallsim/studio/scene/audio-playback'
 import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import {
@@ -393,7 +394,7 @@ export function startRack(
   // How long an effect may ring. A render for a loop keeps it past `stop`.
   ring = stop,
   loop?: LoopClock,
-  lookahead = 0.08,
+  lookahead?: number,
 ) {
   const score = song.sequence
   const tempo = score.tempo
@@ -666,7 +667,11 @@ export function startRack(
     const { position, beat, triggerFrom } = at(clock)
     const grid = planAt(clock)?.lap(sounding.lap, sounding.id)
     const end = Math.min(stop, mute)
-    const until = Math.min(end, now + lookahead)
+    // A large output buffer can advance the whole clock past the usual
+    // 80 ms window. Cover one such jump plus two 16 ms timer ticks. Keep
+    // short buffers responsive to edits and respect explicit render windows.
+    const ahead = lookahead ?? Math.max(0.08, playbackBatch(ctx) + 0.032)
+    const until = Math.min(end, now + ahead)
     // Withdraw unused speculative steps once the new players are ready.
     if (handover) sent = Math.min(sent, until)
     const pulse = (count: number): Pulse => {

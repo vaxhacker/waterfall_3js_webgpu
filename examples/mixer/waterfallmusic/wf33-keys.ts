@@ -2,7 +2,7 @@ import { ControllerSpeaker } from '@waterfallmusic/sdk/controller-speaker'
 import type { ControllerPorts } from '@waterfallsim/studio/controls/controllers/ports'
 import type { SenseInput, SenseOptions } from '@waterfallsim/studio/controls/sense-types'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import { openPreview, previewBlocks } from '@waterfallmusic/sdk/output'
+import { openPreview, refillPreview } from '@waterfallmusic/sdk/output'
 import { pitchName } from '@waterfallmusic/sdk/scales'
 import { openOutput } from '@waterfallsim/studio/scene/audio-output'
 import { wf33Kernel, wf33Frame, wf33Rows, wf33Shape } from '@waterfallsim/studio/scene/wf33-kernel'
@@ -242,9 +242,8 @@ export class Wf33Keys extends EventTarget {
     // 32 ms window at kernel boundaries, including at 44.1 kHz.
     const frames = 32 * Math.round(ctx.sampleRate / 4000)
     const seconds = frames / ctx.sampleRate
-    const blocks = previewBlocks(ctx, seconds, seconds * 3, run.queued)
-    const ready: AudioBufferSourceNode[] = []
-    while (ready.length < blocks && !synth.idle) {
+    run.next = refillPreview(ctx, seconds, seconds * 3, run.queued, run.next, () => {
+      if (synth.idle) return
       const buffer = ctx.createBuffer(2, frames, ctx.sampleRate)
       const left = buffer.getChannelData(0)
       const right = buffer.getChannelData(1)
@@ -270,14 +269,8 @@ export class Wf33Keys extends EventTarget {
           this.failed(port)
         }
       }
-      ready.push(source)
-    }
-    run.next = Math.max(ctx.currentTime, run.next)
-    for (const source of ready) {
-      source.start(run.next)
-      run.next += seconds
-      run.queued.set(source, run.next)
-    }
+      return source
+    })
     if (!run.queued.size) this.end(port)
   }
 

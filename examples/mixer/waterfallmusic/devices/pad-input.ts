@@ -1,7 +1,7 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { PadPlayer, padSoundsFor, padStrikePatch } from '@waterfallmusic/sdk/devices/legowelt-pads'
 import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
-import { musicOutput, openPreview, previewBlocks } from '@waterfallmusic/sdk/output'
+import { musicOutput, openPreview, refillPreview } from '@waterfallmusic/sdk/output'
 import { openOutput, speakerReady } from '@waterfallsim/studio/scene/audio-output'
 
 // The fallback starts the first block immediately. Allow its next refill
@@ -297,16 +297,14 @@ export class PadInput {
     const ctx = this.context!
     const frames = Math.round(ctx.sampleRate * blockLength)
     const seconds = frames / ctx.sampleRate
-    const blocks = previewBlocks(ctx, seconds, refillDelay, this.queued)
-    const ready: AudioBufferSourceNode[] = []
-    while (ready.length < blocks) {
+    const next = refillPreview(ctx, seconds, refillDelay, this.queued, this.next, () => {
       // Between two strikes that wait there can be silence.
       const more = [...this.waiting].some(({ strike }) => strike)
       this.replay()
       this.replayed += seconds * 1000
       const player = this.player
       if (this.context !== ctx || !player) return
-      if (!player.sounding && !more) break
+      if (!player.sounding && !more) return
       // Coalesce pointer events at the audio boundary. A delayed strike
       // waiting for its speaker should also hear the most recent edit.
       for (const [pad, { settings, tempo }] of this.timing) player.warp(pad, settings, tempo)
@@ -322,16 +320,10 @@ export class PadInput {
         if (this.context !== ctx || !this.queued.delete(source)) return
         this.fill()
       }
-      ready.push(source)
-    }
-    // The second render of a cold instrument can take longer than the
-    // first block lasts. Schedule from one clock reading after rendering.
-    this.next = Math.max(ctx.currentTime, this.next)
-    for (const source of ready) {
-      source.start(this.next)
-      this.next += seconds
-      this.queued.set(source, this.next)
-    }
+      return source
+    })
+    if (this.context !== ctx) return
+    this.next = next
     if (!this.queued.size) this.close()
   }
 

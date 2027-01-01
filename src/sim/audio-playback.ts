@@ -63,7 +63,7 @@ function openChosen(choice: AudioChoice, own: AudioContextOptions, auto: () => A
 }
 
 /** Auto follows the device up to 48 kHz to leave time for long rooms.
- * Only a supported, explicitly chosen rate can lift the ceiling. */
+ * Keep a working native output if the browser refuses the ceiling. */
 function openCapped({ buffer, rate }: AudioChoice, own: AudioContextOptions, make: (options: AudioContextOptions) => AudioContext) {
   const options = (hz: number, sampleRate?: number) => ({
     ...own,
@@ -73,14 +73,37 @@ function openCapped({ buffer, rate }: AudioChoice, own: AudioContextOptions, mak
     ...buffer && { latencyHint: buffer <= 128 ? 0 : buffer / hz },
     ...sampleRate && { sampleRate },
   })
-  const asked = rate ?? own.sampleRate, guess = asked ?? topRate
-  const ctx = make(options(guess, asked))
-  if (rate !== undefined && ctx.sampleRate === rate && sampleRates.includes(rate)) return ctx
-  // Only an open output tells the rate of the device.
-  const hz = Math.min(ctx.sampleRate, topRate)
-  if (ctx.sampleRate === hz && (!buffer || hz === guess)) return ctx
-  void ctx.close()
-  return make(options(hz, hz))
+  const asked = rate ?? own.sampleRate
+  let guess = asked ?? topRate
+  let ctx: AudioContext
+  try {
+    ctx = make(options(guess, asked))
+  } catch (error) {
+    // A rejected rate need not cost the listener their chosen buffer.
+    if (!rate || !buffer) throw error
+    guess = own.sampleRate ?? topRate
+    ctx = make(options(guess))
+  }
+  if (rate === guess && ctx.sampleRate === rate && sampleRates.includes(rate)) return ctx
+  // Only an open output tells the rate of the device. Keep it until its
+  // replacement opens, even on hosts with no support for resampling.
+  if (ctx.sampleRate > topRate) {
+    try {
+      const capped = make(options(topRate, topRate))
+      void ctx.close()
+      ctx = capped
+      guess = topRate
+    } catch {
+      log.info('The browser needs its own sample rate. Playing at ' + ctx.sampleRate + ' Hz')
+    }
+  }
+  // A browser can silently ignore even the cap. Rebase seconds once at
+  // the actual rate. A request for the smallest buffer is always zero.
+  if (buffer && buffer > 128 && ctx.sampleRate !== guess) {
+    void ctx.close()
+    return make(options(ctx.sampleRate))
+  }
+  return ctx
 }
 
 /** An older browser can refuse a latency in seconds. */

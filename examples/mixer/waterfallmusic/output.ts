@@ -28,6 +28,41 @@ export function previewBlocks(
   const span = Math.max(batch, Math.min(2 * delay, delay + batch))
   return 1 + Math.ceil(span / seconds) - queued.size
 }
+
+/** Warm a cold or drained instrument before picking a start time. Once
+ * playing, each finished block must reach the speakers before rendering
+ * the next one, which can outlast all remaining audio in the queue. */
+export function refillPreview(
+  ctx: AudioContext,
+  seconds: number,
+  delay: number,
+  queued: Map<AudioBufferSourceNode, number>,
+  next: number,
+  render: () => AudioBufferSourceNode | undefined,
+) {
+  const blocks = previewBlocks(ctx, seconds, delay, queued)
+  const cold: AudioBufferSourceNode[] | undefined = queued.size ? undefined : []
+  function start(source: AudioBufferSourceNode) {
+    source.start(next)
+    next += seconds
+    queued.set(source, next)
+  }
+  for (let i = 0; i < blocks; i++) {
+    const source = render()
+    if (!source) break
+    if (cold) cold.push(source)
+    else {
+      next = Math.max(ctx.currentTime, next)
+      start(source)
+    }
+  }
+  if (cold) {
+    next = Math.max(ctx.currentTime, next)
+    for (const source of cold) start(source)
+  }
+  return next
+}
+
 // A pad or a take that is still sounding moves along with the song.
 musicOutput.addEventListener('speaker', () => {
   for (const ctx of previews) chooseSpeaker(ctx, musicOutput.value.speaker?.id)

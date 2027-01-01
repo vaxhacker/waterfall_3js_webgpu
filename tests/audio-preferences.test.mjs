@@ -8,7 +8,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), loader: 'ts', contents: `
     export * from './src/sim/audio-preferences'
-    export { playbackContext, playbackBatch, watchDropouts, hadDropouts } from './src/sim/audio-playback'
+    export { playbackContext, previewContext, playbackBatch, watchDropouts, hadDropouts } from './src/sim/audio-playback'
   ` },
   bundle: true, write: false, format: 'iife', globalName: 'app', target: 'es2022',
 })
@@ -95,6 +95,28 @@ test('a refused high rate falls back without changing the saved choice', () => {
   w.preferences().set({ rate: 96000 })
   const { ctx, open } = w.open(w.preferences().value)
   assert.deepEqual([ctx.sampleRate, open, w.preferences().value.rate], [48000, 1, 96000])
+})
+
+test('refused and ignored rates preserve a supported buffer in the mixer and previews', () => {
+  for (const [device, refuse, ignoreRate, rate] of [
+    [44100, 96000, false, 96000], [88200, 48000, false, 48000], [96000, undefined, true, 32000],
+  ]) for (const preview of [false, true]) {
+    const w = world({ device, refuse, ignoreRate })
+    const choice = { rate, buffer: 4096 }
+    const ctx = preview ? w.previewContext(choice) : w.open(choice).ctx
+    assert.equal(ctx.sampleRate, device)
+    assert.equal(ctx.hint, 4096 / device)
+    assert.equal(w.playbackBatch(ctx), ctx.hint)
+    assert.equal(w.made.filter(c => c.state !== 'closed').length, 1)
+    assert.ok(w.made.length <= 3)
+  }
+})
+
+test('Auto retains a working native output when the 48 kHz cap fails', () => {
+  for (const device of [88200, 96000]) {
+    const { ctx, open } = world({ device, refuse: 48000 }).open()
+    assert.deepEqual([ctx.sampleRate, open], [device, 1])
+  }
 })
 
 test('manual buffers and high rates do not lengthen the next Auto buffer', () => {

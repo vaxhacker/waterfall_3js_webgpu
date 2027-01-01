@@ -30,6 +30,7 @@ const { outputFiles } = await build({
     export { bufferSizes, sampleRates } from '@waterfallsim/studio/scene/audio-preferences'
     export { choosePlayback } from '@waterfallsim/studio/scene/audio-output'
     export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
+    export { Wf33Keys } from '@waterfallmusic/sdk/wf33-keys'
     export { PadInput } from '@waterfallmusic/sdk/devices/pad-input'
     export { pads } from '@waterfallmusic/sdk/devices/legowelt-pads'
     export { padNote, padSettings } from '@waterfallmusic/sdk/devices/pad-voice'
@@ -956,6 +957,32 @@ test('bars played before a page turned keep their notes in a new output', async 
   assert.notEqual(notes(), before)
 })
 
+for (const rate of [32000, 44100, 48000, 88200, 96000]) test('visible rack survives a 4096-frame output clock at ' + rate, async t => {
+  const w = world(t)
+  w.musicOutput.set({ rate, buffer: 4096 })
+  const hits = []
+  w.devices.stackshack.create = () => ({
+    update() {}, close() {}, pulse() {},
+    trigger(_patch, frame) {
+      assert.ok(frame.time >= w.ctx.currentTime - 1e-9)
+      hits.push(frame.time)
+    },
+  })
+  const s = w.project.sequence
+  s.clock(240, 16)
+  for (let step = 1; step <= 16; step++) s.setStep(1, step, { velocity: 100 })
+  w.project.setConstellation({ stackshack: { ...w.fresh('stackshack'), on: true, channel: 1 } })
+  await w.transport.play()
+  assert.equal(w.transport.error, '')
+  const { ctx } = w
+  const batch = 4096 / rate
+  const ticks = Math.ceil((ctx.start + 4) / batch)
+  for (let k = 1; k <= ticks; k++) tick(w, k * batch - ctx.start)
+  const booked = hits.filter(time => time < ctx.start + 4 - 1e-8)
+  assert.equal(booked.length, 64)
+  for (let i = 0; i < booked.length; i++) assert.ok(Math.abs(booked[i] - ctx.start - i / 16) < 1e-8)
+})
+
 test('a modulated rack can refill between paints without asking for a whole panel', async t => {
   const w = world(t)
   const { project, transport } = w
@@ -1289,6 +1316,38 @@ test('repeated pad taps during a two-marker Warp edit survive paints out of phas
   }
   assert.ok(end >= ctx.currentTime)
   input.stop()
+})
+
+for (const device of ['pads', 'keys']) test('a slow second refill cannot delay a ready block on ' + device, async t => {
+  const w = world(t)
+  const dials = Object.fromEntries(w.pads.dials.map(({ key, value }) => [key, value]))
+  const patch = { ...dials, ...w.pads.presets[0].patch, 'p1.play': 2, 'p1.sensitivity': 1 }
+  const face = { patch, tempo: 120, channel: 1, audition: { events: new EventTarget(), root: 440 } }
+  for (const rate of [44100, 48000, 96000]) {
+    w.musicOutput.set({ rate, buffer: 128 })
+    const input = device === 'pads' ? new w.PadInput() : new w.Wf33Keys(w.project)
+    if (device === 'pads') input.down(face, w.padNote(patch, 1), 100, 'held', () => {})
+    else input.press('note:60', 100)
+    await settle()
+    const ctx = w.made.at(-1), n = ctx.sources.length
+    assert.ok(n >= 3)
+    const block = ctx.sources[0].buffer.duration
+    const end = ctx.sources.at(-1).when + block
+    // One block is still playing. While preparing the second replacement
+    // the audio clock crosses the end of that block.
+    ctx.currentTime = end - 256 / rate
+    const create = ctx.createBuffer.bind(ctx)
+    ctx.createBuffer = (...args) => {
+      if (ctx.sources.length === n + 1) ctx.currentTime += 384 / rate
+      return create(...args)
+    }
+    ctx.sources[0].onended()
+    assert.ok(ctx.currentTime > end)
+    assert.ok(ctx.sources.length >= n + 2)
+    for (let i = n; i < ctx.sources.length; i++)
+      assert.equal(ctx.sources[i].when, ctx.sources[i - 1].when + block, rate + ' Hz, block ' + i)
+    input.stop()
+  }
 })
 
 test('a single late end notification refills a partly drained pad queue', async t => {
