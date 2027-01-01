@@ -74,11 +74,15 @@ export function createTail(rate: number, initial: HoleFrame, limit: (x: number) 
     depth = s.audioHoleDepth * (model === 1 ? .0021 : model === 3 ? .0036 : .0048)
   }
   const modulation = (j: number) => (j & 1 ? -.31 : .31) + depth * Math.sin(phases[j]!)
+  /** Put the gains where the settings want them. A glide is only for a tail that plays on. */
+  function arrive() {
+    low.set(lowTarget)
+    high.set(highTarget)
+    ret.set(retTarget)
+    drive = feed
+  }
   update(initial)
-  low.set(lowTarget)
-  high.set(highTarget)
-  ret.set(retTarget)
-  drive = feed
+  arrive()
   delay.set(requested)
   resize = false
   for (let j = 0; j < 8; ++j) coeff[j] = modulation(j)
@@ -195,8 +199,11 @@ export function createTail(rate: number, initial: HoleFrame, limit: (x: number) 
       at[j] = 0
       if (delay[j] !== requested[j]) resize = true
     }
-    // A tank that was still moving to another size has nothing left to fade from.
+    // A tank that was still moving to another size has nothing left to fade from, and no
+    // gain may glide on from the old tail. In a locked tank those 22 ms would take a part
+    // of this one for good, and would mix in what played before it.
     morph = 1
+    arrive()
   }
   return { update, begin, sample, save, load }
 }
