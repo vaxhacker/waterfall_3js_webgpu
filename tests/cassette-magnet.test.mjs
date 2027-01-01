@@ -52,7 +52,7 @@ for (const mastering of [false, true]) {
     const rate = mastering ? 96000 : 44100
     const expected = render(cassetteKernel, rate, mastering)
     assert.equal(expected.accelerated, false)
-    for (const fault of ['none', 'trap', 'nonfinite']) {
+    for (const fault of ['none', 'trap', 'nonfinite', 'short']) {
       const calls = []
       const backend = Object.create(WebAssembly)
       // Exercise the shipped binary including its checkpoint and trap after
@@ -63,7 +63,9 @@ for (const mastering of [false, true]) {
           this.exports = { memory, run(n, m, u, b, trap) {
             calls.push([module, n, b])
             const fail = calls.length === 13
-            run(n, m, u, b, fail && fault === 'trap' ? 1 : trap)
+            // A short run still takes a real checkpoint, but leaves the last
+            // pair of slots untouched. Prior results must never reach the head.
+            run(fail && fault === 'short' ? n - 1 : n, m, u, b, fail && fault === 'trap' ? 1 : trap)
             if (fail && fault === 'nonfinite') new Float64Array(memory.buffer, 50176)[2 * n - 1] = NaN
           } }
         }

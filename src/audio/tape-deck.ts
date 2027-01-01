@@ -717,10 +717,14 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
     if(parts && machine>=7 && machine<=12){
       const mastering=s.ShellRate>=.5
       if(!shell || shell.mastering!==mastering) {
-        if(shell || !first)cross=1
         // Direct renders and an edit that beats its message use the same factory.
         primeCassette(mastering)
-        shell = standby!
+        const next = standby!
+        // Monitoring Source bypasses the magnet. Keep the existing delay and
+        // any format fade in progress when only the magnetic rate changes.
+        const continuous = Math.round(s.ShellMonitor) === 2 && shell?.passSource(next.receiveSource)
+        if (!continuous && (shell || !first)) cross = 1
+        shell = next
         standby = undefined
       }
       shell.process(s,l,r,outL,outR)

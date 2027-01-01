@@ -39,7 +39,7 @@ const settings = { algorithm: 'Adaptive', gainDb: 3, ceilingDb: -1, kneeDb: 1,
 
 // Throw *after* writing the real kernel's history. A cold JS fallback loses
 // the intersample peaks crossing this seam, even though all input looks safe.
-function traced(failAt = Infinity) {
+function traced(failAt = Infinity, fault) {
   const stats = { calls: 0, memories: new Set() }
   const backend = Object.create(WebAssembly)
   backend.Instance = class {
@@ -47,8 +47,12 @@ function traced(failAt = Infinity) {
       const { memory, run } = new WebAssembly.Instance(module).exports
       stats.memories.add(memory)
       this.exports = { memory, run(n) {
+        if (++stats.calls === failAt) {
+          if (fault) return fault(run, memory, n)
+          run(n)
+          throw new WebAssembly.RuntimeError('lost after processing')
+        }
         run(n)
-        if (++stats.calls === failAt) throw new WebAssembly.RuntimeError('lost after processing')
       } }
     }
   }
@@ -121,6 +125,26 @@ test('an impulse ending just before a trap retains the pending peak and gain red
   compare(plain, fast, settings, left, side())
   for (let q = 1; q < 9; q++) compare(plain, fast, settings, side(), side())
   assert.equal(stats.calls, 2)
+})
+
+test('Four replays short writes and invalid linked peaks before committing either ear', () => {
+  for (const offset of [8192, 9216]) for (const value of [NaN, Infinity, 0, 'short']) {
+    const { backend, stats } = traced(2, (run, memory, n) => {
+      if (value === 'short') return run(n - 1)
+      run(n)
+      new Float64Array(memory.buffer, offset, n)[n - 1] = value
+    })
+    const plain = host.createPeakLimiter(48000)
+    const fast = load(backend).createPeakLimiter(48000, true, .0015, undefined, compiled)
+    const left = side(), right = side(73)
+    left[126] = left[127] = .96
+    // A silent tail tests stale output independently of the raw-sample floor.
+    if (value !== 'short') right[72] = -1.6
+    compare(plain, fast, settings, left, side())
+    compare(plain, fast, settings, side(73), right)
+    for (let q = 0; q < 6; q++) compare(plain, fast, settings, side(), side())
+    assert.equal(stats.calls, 2)
+  }
 })
 
 test('short tails, linked gain edits, silent blocks and each exit keep exact samples and meters', () => {
