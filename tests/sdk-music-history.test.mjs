@@ -992,6 +992,33 @@ test('every Three Weirs has reels of its own, and History gives each of them bac
   assert.deepEqual(heard(first, near, far), [0, .25, .5])
 })
 
+test('turning a page in any Riffle is saved and takes no step', t => {
+  const song = new recorders.MusicProject(), transport = new recorders.MusicTransport(song)
+  const docs = new recorders.MusicDocuments(song, transport), h = new recorders.MusicHistory(docs)
+  t.after(() => { h.close(); transport.close(); song.close() })
+  const uids = [0, 1].map(() => recorders.addStripDevice(song, 'Master', 'constellation:rifflelive'))
+  h.look()
+  const edit = {
+    'constellation:rifflelive': set => song.setConstellation({
+      rifflelive: { ...song.constellation.rifflelive, patch: { ...song.constellation.rifflelive.patch, ...set } },
+    }),
+    'copy:1': set => song.editCopy('copy:1', copy => ({ ...copy, patch: { ...copy.patch, ...set } })),
+  }
+  for (const uid of uids) {
+    const { size } = h
+    edit[uid]({ lane: 3, rules: 1 })
+    h.look()
+    assert.equal(h.size, size, uid + ', another page')
+    edit[uid]({ lane: 4, lock: 1 })
+    h.look()
+    assert.equal(h.size, size + 1, uid + ', an edit of the sound')
+    assert.ok(h.undo())
+    assert.ok(h.redo())
+  }
+  const saved = JSON.parse(docs.save())
+  assert.deepEqual([saved.constellation.rifflelive.patch.lane, saved.copies['copy:1'].patch.lane], [4, 4])
+})
+
 test('long recordings give way before any step does', t => {
   const { h, step, player, input } = recorder(t, 'glaciermill', { seconds: 2 }, 900_000)
   const p = player()
