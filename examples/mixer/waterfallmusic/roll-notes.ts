@@ -1,4 +1,4 @@
-import { longestCurve, mostNotes, mostPoints, type TakeNote } from '@waterfallmusic/sdk/routing'
+import { longestCurve, mostPoints, type TakeNote } from '@waterfallmusic/sdk/routing'
 import { nearest, type SongKey, step, stepsBetween } from '@waterfallmusic/sdk/scales'
 import { cutCurves } from '@waterfallmusic/sdk/sequence'
 
@@ -191,8 +191,8 @@ function miss(line: readonly number[], drawn: readonly number[]) {
 
 /** Draw the curves of a dense part with fewer points, until a track can hold them.
  * A device can write 64 points for a note whose bend needs three. Every curve may be
- * off by the same amount, and that is as small as the space allows. */
-function thinned(notes: readonly RollNote[]): readonly RollNote[] {
+ * off by the same amount, and that is as small as the space allows. No note goes. */
+export function thinned(notes: readonly RollNote[]): readonly RollNote[] {
   const lines = notes.flatMap((note, i) =>
     axes.flatMap(axis => {
       const line = note.curves?.[axis]
@@ -231,30 +231,4 @@ function thinned(notes: readonly RollNote[]): readonly RollNote[] {
     }
   })
   return out
-}
-
-/** What a track can hold of an edit, as near to it as can be. An edit of a full track
- * always lands, and no chord loses a note to it. The quietest of the other notes give
- * way, and equally loud ones all over the roll, so that no bar falls silent. */
-export function fit({ notes, chosen }: Edit): Edit {
-  const extra = notes.length - mostNotes
-  if (extra <= 0) return { notes: thinned(notes), chosen }
-  // Multiples of the golden ratio spread out evenly, however many of them are taken.
-  const spread = (i: number) => (i * 0.6180339887498949) % 1
-  const gone = new Set(
-    notes
-      .map((_, i) => i)
-      .sort(
-        (a, b) =>
-          Number(chosen.has(a)) - Number(chosen.has(b)) ||
-          notes[a]!.velocity - notes[b]!.velocity ||
-          spread(a) - spread(b),
-      )
-      .slice(0, extra),
-  )
-  const kept = [...notes.keys()].filter(i => !gone.has(i))
-  return {
-    notes: thinned(kept.map(i => notes[i]!)),
-    chosen: new Set(kept.flatMap((i, place) => (chosen.has(i) ? [place] : []))),
-  }
 }

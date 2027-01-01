@@ -1752,7 +1752,7 @@ test('the first edit of a dense part with bends lands, and Undo gives the part b
 
 test('a full track takes a chord over its own notes, and never half of one', async t => {
   // One less than it holds, and two of them are under the chord.
-  const full = Array.from({ length: 8189 }, (_, i) => ({ at: 16 + (i % 512) * 0.125, length: 0.125, note: 20 + Math.floor(i / 512), velocity: 100 }))
+  const full = Array.from({ length: 4093 }, (_, i) => ({ at: 16 + (i % 512) * 0.125, length: 0.125, note: 20 + Math.floor(i / 512), velocity: 100 }))
   const { grid, deep, at, drag, roll, sequence, settle } = await rolling(t, [], 80)
   // Ten sixteenths in view. All the notes at once take this page minutes to draw.
   grid.look({ x: 0, y: 0 }, { x: 0, y: 0 }, 8, 1)
@@ -1760,12 +1760,12 @@ test('a full track takes a chord over its own notes, and never half of one', asy
   deep('piano-roll')[0].chord = 'Triad'
   await settle()
   await drag(at(0.1, 60), at(0.1, 60))
-  assert.equal(roll().length, 8192)
+  assert.equal(roll().length, 4096)
   assert.deepEqual(roll().slice(-3).map(([, note]) => note), [60, 64, 67])
-  // The next chord is whole as well, and three other notes make room for it.
+  const held = roll()
   await drag(at(8.5, 60), at(8.5, 60))
-  assert.equal(roll().length, 8192)
-  assert.deepEqual(roll().slice(-6).map(([at, note]) => [at, note]), [[0, 60], [0, 64], [0, 67], [8.5, 60], [8.5, 64], [8.5, 67]])
+  assert.equal(sequence.written(1).notes.length, 4096)
+  assert.deepEqual(roll(), held, 'No other note makes room')
 })
 
 test('a queued visibility report must not close a new preset action menu', async t => {
