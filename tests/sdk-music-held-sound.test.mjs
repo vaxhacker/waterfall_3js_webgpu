@@ -336,6 +336,38 @@ test('Riffle goes on at the same place in the bar', async () => {
   assert.equal(places[1], places[0])
 })
 
+test('BLKH0LE restores a freeze after Mix rests the tank within one file only', async () => {
+  for (const offline of [false, true]) {
+    const song = {}
+    const ctx = openOutput(song, 48000, { offline })
+    const markers = []
+    const create = ctx.createConstantSource
+    ctx.createConstantSource = () => {
+      const node = create()
+      node.stop = at => { if (at) markers.push({ node, at }) }
+      return node
+    }
+    const unit = m.hole.blkholeInsert(ctx.createGain(), 'Wf33')
+    const update = async (audioHoleHold, audioHoleMix) => {
+      unit.update({ ...m.design.blkhole.defaults, audioHoleBypass: 0, audioHolePre: 0, audioHoleHold, audioHoleMix }, true)
+      await unit.ready
+    }
+    await update(0, 100)
+    ctx.play(4.5, 440)
+    await update(1, 100)
+    assert.ok(rms(ctx.play(2)) > .01)
+    const before = ctx.unit
+    await update(1, 0)
+    ctx.play(.25)
+    for (const { node, at } of markers) if (ctx.currentTime >= at) node.onended?.()
+    await update(1, 100)
+    assert.notEqual(before, ctx.unit)
+    assert.ok(rms(ctx.play(2)) > .01)
+    unit.close()
+    assert.equal(!!m.shelf.heldSounds(song), !offline)
+  }
+})
+
 test('BLKH0LE keeps a quick Freeze through shutdown and replaces the early copy once settled', async () => {
   for (const rate of [44100, 48000, 96000]) for (const stop of [0, .12, .32]) {
     const song = {}, ctx = openOutput(song, rate), unit = await hole(ctx, false, 'Wf33')
