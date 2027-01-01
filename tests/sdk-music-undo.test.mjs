@@ -704,3 +704,22 @@ test('opening a song with a surviving audio strip keeps it separate from a new M
     assert.equal(opened.audioName(1), 'Earlier')
   }
 })
+
+test('a full reopened desk can still use an untouched strip for a new instrument', t => {
+  const { p, docs, strips } = desk(t, 0, 16)
+  for (const mode of ['blank', 'configured', 'full']) {
+    if (mode === 'configured') {
+      p.renameAudio(1, 'Earlier')
+      p.tune({ ['audioMix' + strips[1] + 'Mute']: 1, ['audioMix' + strips[2] + 'Dry']: -23 })
+      addStripDevice(p, strips[3], 'strip:Reverb')
+    }
+    if (mode === 'full') for (let n = 5; n <= 16; n++) p.renameAudio(n, 'Reserved ' + n)
+    const { p: opened, docs: other } = desk(t)
+    other.load(docs.save())
+    const n = opened.addMidiTrack()
+    addDevice(opened, n, 'chain:legowelt')
+    assert.equal(opened.audioTo(n), mode === 'blank' ? strips[0] : mode === 'configured' ? strips[4] : 'off')
+    opened.removeMidiTrack(n)
+    assert.equal(opened.tracks.audio.length, 16)
+  }
+})

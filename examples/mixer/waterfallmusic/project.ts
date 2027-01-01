@@ -1077,8 +1077,17 @@ export class MusicProject extends EventTarget {
     const users = (bus: Bus) =>
       (inputs.get(bus)?.length ?? 0) + midi.filter(id => this.audioTo(id) === bus).length
     const muted = (bus: Bus) => !busAudible(this.settings, bus, false)
+    // A full reopened desk may have sixteen blank strips. Borrow one only
+    // when it is unused and still at its defaults. It stays independent.
+    const untouched = (bus: Bus) =>
+      !this.names[audioSlots.indexOf(bus)] &&
+      !this.paths[bus] &&
+      !muted(bus) &&
+      !this.inUse(bus) &&
+      this.returns.every(id => this.sendLevel(bus, id) <= -60) &&
+      holds(this.settings, this.clean(bus))
     const [to] = audio
-      .filter(bus => !this.independentOutput(bus) && !this.hasInserts(bus))
+      .filter(bus => !this.hasInserts(bus) && (!this.independentOutput(bus) || untouched(bus)))
       .sort(
         (a, b) =>
           Number(muted(a)) - Number(muted(b)) || users(a) - users(b) || Number(b === own) - Number(a === own),
