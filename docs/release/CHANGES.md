@@ -2,6 +2,11 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.31.0 · A quicker start for the waterfall in Firefox
+
+- Firefox starts drawing the current waterfall before preparing effects for the next scene.
+- For a lighter picture on desktop, open the simulator with ?lite=quick at the end of the home address. Quick uses less detail and runs at up to 30 frames per second. Remove ?lite=quick to return to your usual settings.
+
 ## 1.30.0 · Set the length, meter and loop in WaterfallMusic
 
 - Choose the bar counter on the bottom toolbar to set the song length and time signature. Leave Bars on Auto to follow the parts, or set 1 to 16 bars. Set loop boundaries and choose Forward or Ping-Pong.

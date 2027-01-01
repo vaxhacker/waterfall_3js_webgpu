@@ -123,9 +123,13 @@ if (verified) {
   const preloads = [...new Set([...shaders, ...imports(script)])].map((file) =>
     `<link rel="modulepreload"${shaders.has(file) ? ' fetchpriority="high"' : ''} href="${file}">`).join('')
   // The app can prepare its own pipelines if the early script is late.
+  // Only a desktop ?lite=quick visit fetches this file. Keep the ordinary
+  // hosted launch and offline edition free of extra shader requests.
+  const quick = await (await import('./build/quick-passes.mjs')).quickPasses()
+  await writeFile(`${destination}/${quick.name}`, quick.text)
   const startup = [
     `<script>if(location.protocol==='file:')location.replace('offline.html')</script>`,
-    `<script>${opening}</script>`,
+    `<script data-quick="${quick.name}">${opening}</script>`,
     preloads,
     `<script type="module" async fetchpriority="high" src="${pipelines}"></script>`,
     // Let the material loader fetch the atlas itself. Chrome can lose the
@@ -209,6 +213,7 @@ if (verified) {
     'dist/site.json',
     JSON.stringify([
       'index.html',
+      quick.name,
       ...branding,
       'preview.webp',
       'intro.webm',

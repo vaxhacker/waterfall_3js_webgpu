@@ -6,15 +6,58 @@ import { pondActive } from '@waterfallsim/studio/scene/pond'
 import { type FallsLook, fallsLook } from '@waterfallsim/studio/scene/real-falls'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { stainActive } from '@waterfallsim/studio/scene/water-stain'
+import { bands } from '@waterfallsim/studio/scene/zones'
 import type { OpeningDetails } from '@waterfallsim/studio/graphics/pipelines'
 import { photographic } from '@waterfallsim/studio/graphics/render-quality'
 export { photographic }
 
+/** The reduced material still applies each zone's tint, exposure, saturation
+ * and hue. Restore the shared grade for palettes, EQ, or mask inspection. */
+export function sharedGradeNeeded(s: Settings) {
+  if (s.gradeBypass || !s.gradeMix) return false
+  if (s.paletteAmount) return true
+  if (!s.eqMix) return false
+  return !!(
+    s.neutralTint ||
+    s.neutralBrightness ||
+    bands.some(i => s[`eq${i}Shift`] || s[`eq${i}Saturation`] || s[`eq${i}Vibrance`] || s[`eq${i}Brightness`])
+  )
+}
+
 /** Only the first visit to the plain URL predicts the scene. Recheck the
  * actual settings for every view, including a preview, automation or a cut.
  * Any other material uses the same full program as a direct link. */
-export function openingDetails(s: Settings, diving = s.diveEnabled): OpeningDetails {
+export function openingDetails(
+  s: Settings,
+  diving = s.diveEnabled,
+  grade = false,
+  quick = false,
+): OpeningDetails {
+  // The Quick sky is the clear Gorge daylight shader in both the camera
+  // and its reflection. A sky change must restore both together.
+  const otherDaylight =
+    quick &&
+    (!photographic(s) ||
+      s.sky !== 'Sunlight' ||
+      s.backdrop !== 'Landscape' ||
+      s.space !== 'Gorge' ||
+      s.weather !== 'Clear' ||
+      hasLakeCliff(s) ||
+      ['Outer space', 'Lunar surface', 'Frozen moon'].includes(s.region) ||
+      !!(
+        s.lightning ||
+        s.neonRidge ||
+        s.neonSun ||
+        s.aerialHaze ||
+        s.sunBPower ||
+        s.sunCPower ||
+        s.sundogs ||
+        s.halo ||
+        s.pillar ||
+        s.outerArc
+      ))
   const captureSky =
+    otherDaylight ||
     s.orreryEnabled ||
     !!(
       s.planet ||
@@ -26,7 +69,7 @@ export function openingDetails(s: Settings, diving = s.diveEnabled): OpeningDeta
       s.citySigns ||
       s.cityClouds
     )
-  const sky = captureSky || hasLakeCliff(s)
+  const sky = captureSky || hasLakeCliff(s) || (quick && (grade || s.horizonStyle !== 'None'))
   // The bank shader also handles the console texture filter. Keep all
   // the lighting of the sun, the sky, lamps, lightning and fires live.
   const lighting =
@@ -53,14 +96,14 @@ export function openingDetails(s: Settings, diving = s.diveEnabled): OpeningDeta
   return {
     sky,
     captureSky,
-    rocks: lighting,
-    scanned: lighting,
-    pool,
+    rocks: lighting || grade,
+    scanned: lighting || grade,
+    pool: pool || grade,
     curtain: water,
     glisten: water,
-    realCurtain: water,
-    realGlisten: water,
-    spray,
+    realCurtain: water || grade,
+    realGlisten: water || grade,
+    spray: spray || grade,
   }
 }
 

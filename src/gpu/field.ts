@@ -1,5 +1,6 @@
 import { Euler, Matrix4, Vector3 } from 'three'
 import geometry from '../materials/field.bin'
+import { takeScanDownload } from '@waterfallsim/studio/graphics/first-device'
 import { hasBranches } from '@waterfallsim/studio/scene/branches'
 import { forgePit } from '@waterfallsim/studio/scene/forge'
 import { foundryTerrain } from '@waterfallsim/studio/scene/foundry'
@@ -208,6 +209,11 @@ export function fieldScans() {
 export const hasScans = () => !!scans
 async function download() {
   if (typeof geometry !== 'string') throw Error('Missing landscape scans.')
+  const early = takeScanDownload(geometry)
+  if (early) {
+    scans = decode(new Uint8Array(await early))
+    return
+  }
   const response = await fetch(geometry)
   if (!response.ok) throw Error('Unable to load landscape scans.')
   scans = decode(new Uint8Array(await response.arrayBuffer()))

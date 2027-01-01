@@ -1,5 +1,10 @@
 import type { DeviceLimits } from '@waterfallsim/studio/scene/display'
 
+/** Experimental opening only. Leave shared scenes and other URL options alone. */
+export function quickOpening(url: Pick<Location, 'hash' | 'search'>) {
+  return !url.hash && url.search === '?lite=quick'
+}
+
 export const materialSides = [2048, 1024, 512] as const
 export type MaterialSide = (typeof materialSides)[number]
 

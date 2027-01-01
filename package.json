@@ -1,6 +1,6 @@
 {
   "name": "waterfallsim",
-  "version": "1.30.0",
+  "version": "1.31.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -39,6 +39,7 @@
     "test:render-stress": "node tests/render-stress.mjs",
     "test:gpu": "node build/test-gpu.mjs",
     "test:browser": "node build.mjs --serve --test",
+    "test:firefox": "node tests/firefox.mjs",
     "play": "node build.mjs --serve",
     "lint": "biome lint src tests build build.mjs examples packages/sdk && npm run check:gpu && npm run check:examples",
     "check:examples": "biome format examples",
