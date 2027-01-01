@@ -86,6 +86,7 @@ export function converterKernel(
   // Signed code counts encode mid-tread (+), mid-rise (−) and Off (0).
   // A short transition between quantizers avoids a hard bit-depth switch.
   let previous = 0, codes = 0, morph = 1, noiseSeed = 4932163, clockSeed = 972391
+  let sourceL = -host, sourceR = -host
   let lastL = -host, lastR = -host, codedL = 0, codedR = 0
   function random() {
     noiseSeed = (Math.imul(noiseSeed, 1664525) + 1013904223) >>> 0
@@ -103,33 +104,40 @@ export function converterKernel(
   }
   const samplePair = { l: 0, r: 0 }
   function capture(l: number, r: number) {
-    quantize(l, r)
+    quantize(l, r, true)
     samplePair.l = codedL
     samplePair.r = codedR
     return samplePair
   }
-  function quantize(l: number, r: number) {
+  function quantize(l: number, r: number, filtered = false) {
     codedL = l
     codedR = r
     if (!codes && morph === 1) return
-    if (Math.abs(l) > 1e-7) lastL = frame
-    if (Math.abs(r) > 1e-7) lastR = frame
+    // At 44 Hz the Wide capture filter can ring for seconds. Its residue
+    // must not keep opening a two-bit mid-rise code at ±.25 in a rest.
+    // Allow for capture and the input socket before timing out each ear.
+    if (Math.abs(l) > 1e-7) lastL = filtered ? Math.min(frame, sourceL + delay + pad) : frame
+    if (Math.abs(r) > 1e-7) lastR = filtered ? Math.min(frame, sourceR + delay + pad) : frame
     if (Math.max(Math.abs(l), Math.abs(r)) >= 1) meter.overload = 1
     // A uniform draw minus one half gives rectangular dither with variance
     // 1/12. Subtracting an independent draw instead gives a triangular
     // distribution with variance 1/6. Both ears and both quantizers share
     // the same noise during a fade so mono stays centered.
     const noise = dither * (random() - (rectangular ? .5 : random()))
-    codedL = code(l, codes, noise)
-    codedR = code(r, codes, noise)
-    if (morph < 1) {
-      codedL += (code(l, previous, noise) - codedL) * (1 - morph)
-      codedR += (code(r, previous, noise) - codedR) * (1 - morph)
+    // Fade the noise floor and mid-rise offset over 10 ms after 40 ms
+    // of sustained silence. Leave the uncoded side of a fade untouched.
+    const gainL = Math.max(0, Math.min(1, 5 - 100 * (frame - lastL) / host))
+    const gainR = Math.max(0, Math.min(1, 5 - 100 * (frame - lastR) / host))
+    if (codes) {
+      codedL = code(l, codes, noise) * gainL
+      codedR = code(r, codes, noise) * gainR
     }
-    // Preserve quiet tails and stereo nulls. Fade the noise floor and
-    // mid-rise offset over 10 ms only after 40 ms of sustained silence.
-    codedL *= Math.max(0, Math.min(1, 5 - 100 * (frame - lastL) / host))
-    codedR *= Math.max(0, Math.min(1, 5 - 100 * (frame - lastR) / host))
+    if (morph < 1) {
+      const oldL = previous ? code(l, previous, noise) * gainL : l
+      const oldR = previous ? code(r, previous, noise) * gainR : r
+      codedL += (oldL - codedL) * (1 - morph)
+      codedR += (oldR - codedR) * (1 - morph)
+    }
   }
 
   function lookup(table: Float32Array, x: number) {
@@ -352,12 +360,16 @@ export function converterKernel(
     const unity = !pitch && !request && !sample && !mode && !kind &&
       s.audioConverterDrive + s.audioConverterBoost + s.audioConverterTrim === 0
     const on = !unity && s.audioConverterBypass < 0.5 && s.audioConverterMix > 0
-    if (codes !== next) {
-      if (morph >= 0.5) previous = codes
+    // Reverse an unfinished fade in place. For a third depth, finish
+    // this 3 ms fade then take the latest request. Snapping to the nearer
+    // code at each block boundary used to click, or never leave it.
+    if (morph < 1 && previous === next) {
+      previous = codes
       codes = next
-      morph = first ? 1 : 0
+      morph = 1 - morph
     }
     if (first) {
+      codes = next
       rate = target
       phase = host - rate
       warm = immediate ? delay : 0
@@ -384,6 +396,11 @@ export function converterKernel(
       images += (s.audioConverterImages * 0.01 - images) * k
       jitter += (s.audioConverterJitter * 0.0035 - jitter) * k
       dither += (s.audioConverterDither * 0.01 - dither) * k
+      if (morph === 1 && codes !== next) {
+        previous = codes
+        codes = next
+        morph = 0
+      }
       morph = Math.min(1, morph + change)
       const index = frame & mask
       const l = left[i]!, r = right[i]!
@@ -430,6 +447,8 @@ export function converterKernel(
           prior = -1
         }
         if (selected || studio > 0) {
+          if (Math.abs(l) > 1e-7) sourceL = frame
+          if (Math.abs(r) > 1e-7) sourceR = frame
           const y = wide.tick(frame, beforeLeft, beforeRight, hz, 1 + s.audioConverterDeviation * .01,
             images, s.audioConverterCapture < .5 ? 1 : fold, +restore, jitter, capture)
           wideL = y.l

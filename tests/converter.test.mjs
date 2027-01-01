@@ -428,6 +428,48 @@ const openWide = { ...wide, audioConverterCapture: 0, audioConverterRestore: 0, 
 const smoothTables = host => m.converterTables(host, { bandlimitClock: true })
 const smooth = host => m.converterKernel(host, smoothTables(host))
 
+test('Rapid depth edits keep the quantizer fade continuous and settle at the last requested code', () => {
+  const x = new Float32Array(128).fill(.23)
+  for (const host of [48000, 96000]) {
+    const dsp = kernel(host)
+    const run = bits => render(dsp, { ...native, audioConverterQuantizer: 1, audioConverterBits: bits }, x)
+    let last = run(2)[0].at(-1)
+    for (const bits of [3, 2, 3, 4, 2, 4, 3, 2, 3, 3, 3, 3, 3, 3]) {
+      const [l, r] = run(bits)
+      assert.deepEqual(l, r)
+      for (const sample of l) {
+        // .23 codes as zero at two bits and .25 at three or four bits.
+        assert.ok(Math.abs(sample - last) <= .25 / (.003 * host) + 1e-6, [host, bits, last, sample].join(' '))
+        last = sample
+      }
+    }
+    near(last, .25)
+  }
+})
+
+test('Cycling low Wide rates and depths cannot turn a silent capture filter tail into new codes', () => {
+  const host = 8000, zero = new Float32Array(64)
+  for (const make of [kernel, smooth]) {
+    const dsp = make(host)
+    const s = { ...wide, audioConverterRestore: 0, audioConverterWideHz: 44,
+      audioConverterQuantizer: 2, audioConverterBits: 2 }
+    const x = new Float32Array(1024).fill(.09)
+    const [l, r] = render(dsp, s, x, new Float32Array(x.length))
+    near(l.at(-1), .25)
+    assert.equal(peak(r), 0)
+    for (let i = 0; i < 24; i++) {
+      const state = { ...s, audioConverterBits: [3, 4, 2][i % 3], audioConverterWideHz: [70, 95, 44][i % 3] }
+      const [a, b] = render(dsp, state, zero)
+      assert.equal(peak(b), 0)
+      assert.ok(peak(a) < .4)
+      if (i >= 12) assert.equal(peak(a), 0)
+    }
+    const [back] = render(dsp, s, x)
+    near(back.at(-1), .25)
+    assert.deepEqual(render(dsp, { ...native, audioConverterBypass: 1 }, x)[0].subarray(-128), x.subarray(-128))
+  }
+})
+
 test('Band-limited Wide preserves the intended hold and rejects folded host images', () => {
   // 1 kHz tests the shape of the step. The high input also tests the
   // fractional read. Smoothing the step by itself fails the second case.
