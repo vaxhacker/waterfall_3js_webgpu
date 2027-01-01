@@ -883,6 +883,34 @@ function sameSound(a, b) {
   assert.equal(a.findIndex((x, i) => x !== b[i]), -1, 'first differing sample')
 }
 
+// The last open hat rings into the next lap. A dry insert must preserve
+// those samples, including the natural slope across the downbeat.
+test('a completely dry Slipgate leaves a repeating DRUMWELT tail untouched', t => {
+  const { s, song } = desk(t)
+  s.clock(96, 16)
+  s.editChain(2, { add: 'legowelt' })
+  s.setNotes(2, { length: 64, notes: [{ at: 63.75, length: 0.25, note: 41, velocity: 127 }] })
+  const render = () => {
+    const { voices } = api.renderParts(song, true)
+    const { buffer } = voices.find(p => p.channel === 2 && p.source === 'Synth')
+    return [0, 1].map(side => buffer.getChannelData(side).slice())
+  }
+  s.editChain(2, { add: 'slipgate' })
+  s.editChain(2, { configure: 'slipgate', patch: { mix: 0 } })
+  s.editChain(2, { bypass: 'slipgate', off: true })
+  const reference = render()
+  s.editChain(2, { bypass: 'slipgate', off: false })
+  const dry = render()
+  s.editChain(2, { configure: 'slipgate', patch: { mix: 1 } })
+  const wet = render()
+  for (const [side, expected] of reference.entries()) {
+    const repeat = expected.length - 10 * rate
+    assert.ok(peak(expected.subarray(repeat, repeat + 0.008 * rate)) > 0.01, 'the hat crosses the downbeat')
+    sameSound(expected, dry[side])
+    assert.ok(wet[side].some((x, i) => x !== expected[i]), 'the wet insert still processes audio')
+  }
+})
+
 // The SDK can repeat just the second bar. Listen to the looping Synth buffer
 // that goes to the offline mixer, after the opening that plays only once.
 function secondBar(t, notes, patch) {
