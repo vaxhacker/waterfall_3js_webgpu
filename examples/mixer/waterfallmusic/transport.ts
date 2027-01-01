@@ -1940,7 +1940,7 @@ async function render(
         }
       }
       const pumping = drive()
-      const rendering = pauses.start()
+      const rendering = pauses.start(signal)
       const [raw] = await Promise.all([rendering, pumping]).catch(async error => {
         // Two renders at once would take each other's time.
         if (error instanceof RenderSlip) {

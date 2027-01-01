@@ -217,3 +217,24 @@ test('a song renders in a browser without suspend(), and starts over after a sli
   assert.equal(renders.length, 2)
   assert.deepEqual(sound.getChannelData(0), Float32Array.from({ length }, (_, i) => Math.floor(i / 1024)))
 })
+
+for (const reason of ['processor', 'timeout', 'cancel']) {
+  test('Firefox startup does not hang before frame zero on ' + reason, async t => {
+    firefox(t)
+    const ctx = new Firefox(2, 4096)
+    const ctrl = new AbortController()
+    const pauses = await renderPauses(ctx, 0, new RenderPace())
+    const [gate] = ctx.nodes
+    const pending = pauses.at(step)
+    // Never acknowledge the first order. No frames, hence no complete event.
+    gate.port.postMessage = () => {
+      if (reason === 'processor') gate.onprocessorerror?.()
+      if (reason === 'cancel') ctrl.abort()
+    }
+    const expected = reason === 'cancel' ? { name: 'AbortError' } : /processor|timed out/i
+    const guard = later(5000).then(() => 'hung')
+    await assert.rejects(Promise.race([pauses.start(ctrl.signal), guard]), expected)
+    await assert.rejects(Promise.race([pending, guard]), expected)
+    assert.equal(ctx.frame, undefined)
+  })
+}
