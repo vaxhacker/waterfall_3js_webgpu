@@ -6,9 +6,9 @@ For a quick check, run `node --test tests/hardware.test.mjs`. The test compares 
 
 ## Run the release check
 
-Every production build checks the 42 factory patches, a short speaker tape and silent effects before writing `dist/version.json`. Recording a release with `WATERFALL_RECORD_PACKAGE=1 npm run build` also runs the hardware switching tests, the full deep plan, pair validation, the offline map and blind listening exports before issuing a package receipt. A failure exits nonzero. Development servers and browser test builds skip this step.
+Every production build checks the 42 factory patches, the WaterfallMusic sound probes, a short speaker tape and silent effects before writing `dist/version.json`. Recording a release with `WATERFALL_RECORD_PACKAGE=1 npm run build` also runs the hardware switching tests, the full deep plan, pair validation, the offline map and blind listening exports before issuing a package receipt. A failure exits nonzero. Development servers and browser test builds skip this step.
 
-Run the same lab independently with the commands below. The first command takes a few minutes. The second runs the build checks at 48 kHz.
+Run the same lab independently with the commands below. The first command takes a few minutes. The second runs the shorter build checks, including the Music pre-delay checks at three sample rates.
 
 ```sh
 npm run audio:release
@@ -18,6 +18,24 @@ npm run audio:release -- --fingerprint
 Keep the printed directory with the build log. The default path is `.cache/TheSquirts/<version>/<build or standalone>/<attempt>`. Point `WATERFALL_SQUIRT_ARCHIVE` at durable storage outside the checkout for disposable build hosts. Each attempt gets a fresh directory. The recorded build captures the release stamp and Git revision in `run.json`. Only `passed.json` indicates a complete run. Inspect `failed.json` and the saved measurements after a failure. An interrupted run can have neither marker. Keep the raw JSONL for further analysis. The WAVs and reports stay out of `dist`.
 
 The full run writes `ordinary-peaks.json` for stages above 0 dBFS outside the deliberate overload probe. Each entry includes the trial to replay, stage, sample peak and number of frames over full scale. These readings are taken before output protection. The Spectra browser check also replays both A80s, both Z-Planes and a deliberately hot tape chain through the fixed guard, with the master limiter bypassed and enabled. It measures the protected sample and true peaks separately.
+
+### WaterfallMusic sound drift
+
+Run `node --test tests/music-drift.test.mjs` to check Music alone. The release check renders the processors in this checkout. The Music host build (`npm run test:sdk:studio`) runs the same comparison against its newly installed packages before bundling the page. Tests use synthetic signals and the Music processing options in `gear.mjs`. They never play audio or require a plug-in. The reference records WaterfallMusic’s own sound at `efafff7316`. It makes no claim of equivalence to other products.
+
+Inspect `music.json` and `music-changes.json` in the reported attempt directory. The host build saves its comparison under `<archive>/<version>/installed/music-*` so the results survive removal of the temporary SDK installation. Each change identifies the probe and reading, the two values, signed difference and tolerance. A new or dropped case, an invalid number or a missing reading also fails the check.
+
+| Signal | What to inspect |
+| --- | --- |
+| MISTBANK | Compare 0 and 19 ms pre-delay at 44.1, 48 and 96 kHz. Check 0, 1 and 100% early diffusion on both inputs, a rapid size reversal and a shelf edit. The long test captures 15 seconds at maximum late size and feedback. |
+| Reverb, BLKH0LE, High Mist Inn and Cavern Clubhouse | Check the six algorithmic rooms, four gravity models, pitched return and geometric room. Compare the first 80 ms, final 100 ms, stereo balance and strongest reflections. |
+| SPACEDUB | Check all 12 ME-201 positions at 143 ms, both springs and a switch out of spring-only at 200 ms. In the two clouds, set Regenerate to zero after two seconds. |
+| EQ+ | Measure six frequencies from a quiet impulse for Spillway and Spillway EX with Lift and Cut both alone and together. Repeat on Tracking Four with both gain signs and the widest and tightest lower mids. |
+| AUDIOWARMER and Avenue | Drive the one- and three-band paths through loud, quiet and returning bursts. Exercise all three Avenue styles in Stock and Next. Follow the sidechain at 33 Hz as the high-pass moves 25 → 48 → 25 Hz. |
+
+All tests use 128-frame blocks and 48 kHz unless marked otherwise. First arrival uses an absolute threshold of 0.000001. Compare it separately from the first 1% of energy and peak frames. An absent event has frame −1. Timing and polarity are exact. Allow 0.05 dB at EQ frequencies, 0.4 dB in final windows and the long tail after two seconds, 0.2 dB for other levels and 0.01 for correlation. Levels below −130 dB in both captures are ignored. These are engineering tolerances. Passing leaves listening, untested settings, browser routing and longer tails open.
+
+For an intentional retune, inspect the reported changes, replay the affected settings and listen blind at matched levels. Review the affected lines of `music.json` against `tests/the-squirts/music-reference.json`. Commit only approved changes with the DSP edit. Change the protocol version if units, stimuli or window definitions change. Builds never replace the reference.
 
 ### Wheel, effects and scene inputs
 
