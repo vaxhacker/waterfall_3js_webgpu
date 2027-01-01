@@ -285,12 +285,19 @@ button:enabled:hover { border-color: var(--aqua); }
   --route-field: #222522;
   --route-line: #111410;
 }
+/* Main only has the last of the three routing menus. Use the menu's
+   intrinsic height for the two empty rows, including on touch screens. */
+.console > mix-strip[data-io] .audio-routing {
+  grid-template-rows: var(--tap-row, 1fr) 1fr 1fr;
+}
+.audio-routing > slot[name=main-routing] { display: block; grid-row: 3; }
 /* One strip's tap must not push its controls out of line with the others. */
-.generators:has(.source[data-tap]) .source { min-height: 68px; align-content: start; }
+.console:has(.source[data-tap]) { --tap-row: 68px; }
+.generators .source { min-height: var(--tap-row, 0px); align-content: start; }
 @media (pointer: coarse) {
   .console:has(mix-strip[data-io]), .console:has(mix-strip[data-io]) ~ section mix-strip { --strip-touch: 32px; }
   header:has(.track-controls) .routing { --route-chip: 32px; }
-  .generators:has(.source[data-tap]) .source { min-height: 80px; }
+  .console:has(.source[data-tap]) { --tap-row: 80px; }
 }
 .audio-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .audio-actions:has(button) { margin-bottom: 8px; }
