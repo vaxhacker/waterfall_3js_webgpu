@@ -117,3 +117,140 @@ test('a vertical strip with no separate saved scene follows its live sends', asy
   assert.equal(send.value, -17)
   strip.remove()
 })
+
+test('a held fader paints locally, absorbs delayed acknowledgements and releases to automation', async t => {
+  const { api, window, errors } = musicDesk(t)
+  const fader = Object.assign(window.document.createElement('audio-fader'), {
+    strip: api.mixerBuses.find(strip => strip.id === 'Falls'),
+    mode: 'Dry', value: -21, saved: -4, scene: {},
+  })
+  window.document.body.append(fader)
+  await fader.updateComplete
+  const input = fader.shadowRoot.querySelector('input')
+  const readout = fader.shadowRoot.querySelector('precise-value')
+  input.hasPointerCapture = () => false
+  const pointer = type => input.dispatchEvent(Object.assign(
+    new window.MouseEvent(type, { bubbles: true, composed: true }), { pointerId: 7 },
+  ))
+  const edits = []
+  fader.addEventListener('tune', e => edits.push(e.detail[fader.key]))
+  const move = value => {
+    input.valueAsNumber = value
+    input.dispatchEvent(new window.Event('input'))
+  }
+  pointer('pointerdown')
+  await fader.updateComplete
+  let draws = 0
+  fader.addController({ hostUpdated() { draws++ } })
+  move(-12)
+  move(-13.5)
+  assert.deepEqual(edits, [-12, -13.5], 'publish every edit synchronously')
+  await fader.updateComplete
+  assert.equal(input.getAttribute('aria-valuetext'), '-13.5 dB')
+  assert.equal(readout.text, '-13.5')
+  assert.equal(draws, 1)
+  fader.saved = -13.5
+  fader.value = -27
+  await fader.updateComplete
+  assert.equal(draws, 1, 'acknowledgement and live tick leave the hand alone')
+  assert.equal(input.valueAsNumber, -13.5)
+  pointer('pointerup')
+  await fader.updateComplete
+  assert.equal(readout.live, '-27.0')
+  assert.equal(input.getAttribute('aria-valuetext'), '-13.5 dB · Live -27.0 dB')
+
+  // Revert a refused native move and its cancellation in one Lit batch.
+  pointer('pointerdown')
+  move(-9)
+  pointer('pointercancel')
+  await fader.updateComplete
+  assert.equal(input.valueAsNumber, -13.5)
+  assert.equal(input.hasAttribute('data-manual-hold'), false)
+  assert.deepEqual(edits, [-12, -13.5, -9])
+  assert.deepEqual(errors, [])
+  fader.remove()
+})
+
+test('the pan pointer and accessible value follow key repeats before the host repaints', async t => {
+  const { api, window } = musicDesk(t)
+  const fader = Object.assign(window.document.createElement('audio-fader'), {
+    strip: api.mixerBuses[0], mode: 'Pan', saved: 0, value: 0,
+  })
+  window.document.body.append(fader)
+  await fader.updateComplete
+  const input = fader.shadowRoot.querySelector('input')
+  const turn = () => fader.shadowRoot.querySelector('.rotary').style.getPropertyValue('--turn')
+  const center = turn()
+  const key = (type, repeat = false) => input.dispatchEvent(new window.KeyboardEvent(type, {
+    key: 'ArrowRight', repeat, bubbles: true, composed: true, cancelable: true,
+  }))
+  input.focus()
+  for (const value of [1, 2]) {
+    key('keydown', value === 2)
+    await fader.updateComplete
+    input.valueAsNumber = value
+    input.dispatchEvent(new window.Event('input'))
+    await fader.updateComplete
+    assert.equal(input.getAttribute('aria-valuetext'), value + '% right')
+    assert.notEqual(turn(), center)
+  }
+  fader.saved = 2
+  fader.value = -8
+  key('keyup')
+  await fader.updateComplete
+  assert.equal(input.getAttribute('aria-valuetext'), '2% right · Live L 8')
+  assert.equal(fader.shadowRoot.activeElement, input)
+  fader.remove()
+})
+
+test('the toolbar handle, meter and accessible text follow the range before the host listens', async t => {
+  const { window } = musicDesk(t)
+  const fader = Object.assign(window.document.createElement('stream-fader'), { value: 25, unit: '%' })
+  window.document.body.append(fader)
+  await fader.updateComplete
+  const input = fader.shadowRoot.querySelector('input')
+  const meter = fader.shadowRoot.querySelector('twin-meter')
+  const visible = () => [
+    fader.shadowRoot.querySelector('.carrier').style.transform,
+    meter.limit, input.getAttribute('aria-valuetext'), input.valueAsNumber,
+  ]
+  const start = visible()
+  const heard = []
+  fader.addEventListener('fader-input', event => heard.push([event.detail, ...visible()]))
+  input.value = '75'
+  input.dispatchEvent(new window.Event('input'))
+  assert.deepEqual(heard, [[75, 'translateX(75%)', .75, '75 %', 75]])
+  input.dispatchEvent(new window.Event('pointercancel'))
+  await fader.updateComplete
+  assert.deepEqual(visible(), start, 'a host that declined the movement remains authoritative')
+  fader.value = 0
+  await fader.updateComplete
+  assert.deepEqual(visible(), ['translateX(0%)', 0, '0 %', 0])
+  fader.remove()
+})
+
+test('a MIDI meter resolves its output only on demand and forgets the last route after an edit', async t => {
+  const { desk: { project, sequence, transport }, window } = musicDesk(t)
+  const channel = project.addMidiTrack()
+  const mixer = Object.assign(window.document.createElement('midi-channel-mixer'), { sequence, transport })
+  window.document.body.append(mixer)
+  await mixer.updateComplete
+  const route = project.audioTo.bind(project)
+  const reads = []
+  project.audioTo = n => {
+    reads.push(n)
+    return route(n)
+  }
+  const sample = () => {
+    reads.length = 0
+    mixer.meters()
+    return reads.includes(channel)
+  }
+  assert.equal(sample(), true)
+  assert.equal(sample(), false)
+  project.routeAudio(channel, project.addAudioTrack())
+  await mixer.updateComplete
+  assert.equal(sample(), true)
+  assert.equal(sample(), false)
+  mixer.remove()
+})

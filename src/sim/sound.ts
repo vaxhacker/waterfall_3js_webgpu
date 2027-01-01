@@ -222,6 +222,10 @@ export class FallsAudio {
     this.routing = next
   }
   input(bus: Bus) { return this.enabled ? this.studio?.input(bus) : undefined }
+  /** A validated host edit on the current graph. Never wakes a silent desk. */
+  manualMix(key: string, value: number) {
+    return this.enabled && this.studio?.manualMix(key, value) === true
+  }
   tap(bus: Bus, stage: StripTapStage) {
     return this.enabled ? this.studio?.tap(bus, stage) : undefined
   }

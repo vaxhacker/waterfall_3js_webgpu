@@ -76,7 +76,7 @@ export class MidiChannelMixer extends SequencePanel {
   }))
   private latest?: ReturnType<MidiLevels['read']>
   /** Reads the sound of each track that has a device which needs no notes. */
-  private sounds = new Map<number, ReturnType<typeof audioLevel>>()
+  private readonly sounds = new Map<number, ReturnType<typeof audioLevel> | undefined>()
   private unsubscribe?: (() => void) | undefined
   private bindings?: AbortController
   private readonly refreshOutput = () => this.requestUpdate()
@@ -114,16 +114,21 @@ export class MidiChannelMixer extends SequencePanel {
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
-    const project = this.transport?.project
-    this.sounds = new Map(
-      this.channels.flatMap(n => {
-        const bus = project && ownSound(project, n)
-        return bus ? [[n, audioLevel(project, bus)]] : []
-      }),
-    )
+    this.sounds.clear()
     if (this.isConnected && changed.has('transport')) this.follow()
     if (changed.has('sequence') || this.errorAt !== this.sequence.version) this.routeError = ''
     if (changed.has('input') || changed.has('sequence')) this.watch()
+  }
+  private sound(n: number) {
+    // Only a visible meter with no outgoing note needs to inspect the
+    // devices and their output routes. Several edits can precede a sample.
+    const project = this.transport?.project
+    if (!project) return
+    if (!this.sounds.has(n)) {
+      const bus = ownSound(project, n)
+      this.sounds.set(n, bus ? audioLevel(project, bus) : undefined)
+    }
+    return this.sounds.get(n)?.()
   }
   private readonly meters = () => {
     if (!this.levels) return
@@ -134,7 +139,7 @@ export class MidiChannelMixer extends SequencePanel {
       const row = meter.value
       if (!row) continue
       const { input, output: notes, active } = values[n - 1]!
-      const sound = notes ? undefined : this.sounds.get(n)?.()
+      const sound = notes ? undefined : this.sound(n)
       // On the scale of a velocity, where 127 is full.
       const output = sound ? Math.round(127 * Math.min(1, Math.max(...sound))) : notes
       const key = [input, output, active, !!sound].join('/')

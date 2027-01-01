@@ -402,6 +402,14 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   input(bus: Bus): GainNode | undefined {
     return this.lead?.inputs[bus]
   }
+  manualMix(key: string, value: number) {
+    if (!this.patchSources || this.quiet || this.passage || this.mix || this.releaseAt > 0 ||
+        this.ctx.state !== 'running' || 'startRendering' in this.ctx) return false
+    if (key === 'audioLevel' && (this.fade.master.processing || !(value >= 0 && value <= 100))) return false
+    if (!this.lead?.manualMix(key, value)) return false
+    if (key === 'audioLevel') this.levels.listen(Math.min(value, this.ceiling?.() ?? 100))
+    return true
+  }
   private readonly taps = new Set<{ refresh(): void; close(): void }>()
   private refreshViews() {
     this.view.refresh()

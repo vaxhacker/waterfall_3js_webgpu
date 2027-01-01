@@ -126,6 +126,92 @@ test('Firefox hears of each move a tenth of a second ahead, and the others at on
   assert.equal(param.events[0].at, 2)
 })
 
+test('manual targets take over pending glides and keep moving during a fast drag', t => {
+  browser(t, [])
+  const ctx = { currentTime: 2, sampleRate: 48000, baseLatency: .008 }
+  const nodes = audioNodes(ctx), fader = wire(), pan = wire()
+  const lead = ctx.baseLatency + 128 / ctx.sampleRate
+  const moves = [], schedule = fader.setTargetAtTime
+  fader.setTargetAtTime = (value, at, time) => {
+    moves.push(time)
+    schedule(value, at)
+  }
+  nodes.initialize(fader, 1)
+  nodes.manual(fader, 1)
+  assert.equal(fader.events.length, 0, 'an untouched control keeps its initial value')
+  nodes.set(fader, .5, .009)
+  nodes.set(pan, -.2)
+  nodes.manual(fader, .5)
+  assert.deepEqual(fader.events, [{ value: .5, at: 2 + lead }], 'the same pending target comes forward')
+  nodes.manual(fader, 0)
+  nodes.manual(fader, 1)
+  nodes.manual(fader, 1)
+  nodes.set(fader, 1)
+  assert.deepEqual(moves, [.009, .004, .004, .004], 'the hand and ordinary frame share one target cache')
+  assert.deepEqual(fader.events, [{ value: 1, at: 2 + lead }], 'only the last move in this batch remains')
+  ctx.currentTime += .004
+  nodes.manual(fader, .3, .006)
+  assert.equal(moves.at(-1), .006)
+  assert.deepEqual(fader.events, [{ value: 1, at: 2 + lead }, { value: .3, at: ctx.currentTime + lead }])
+  nodes.set(fader, 0)
+  assert.equal(fader.events.at(-1).at, ctx.currentTime + .1, 'regular updates keep their full lead')
+  ctx.currentTime += .02
+  nodes.manual(fader, .7)
+  assert.equal(fader.rests, .7, 'the queued zero cannot overtake the hand')
+  assert.equal(fader.events.length, 3, 'earlier glides still sound')
+  assert.deepEqual(pan.events, [{ value: -.2, at: 2.1 }], 'another parameter keeps its schedule')
+  nodes.set(pan, -.5, .009, .2)
+  nodes.set(pan, .5, .009)
+  ctx.currentTime += .15
+  nodes.manual(pan, 0)
+  assert.equal(pan.rests, 0, 'a delayed edit cannot outlive a more recent gesture')
+})
+
+test('manual glides respect startup, actual batch size and browser scheduling support', t => {
+  browser(t, [])
+  const quantum = 128 / 44100
+  for (const [baseLatency, delay] of [[.001, 2 * quantum], [undefined, .010 + quantum],
+    [0, .010 + quantum], [.048, .048 + quantum], [.2, .1]]) {
+    const ctx = { currentTime: 3, sampleRate: 44100, baseLatency }
+    const nodes = audioNodes(ctx), fader = wire()
+    nodes.begin()
+    nodes.manual(fader, .8)
+    assert.equal(fader.events[0].at, 3, 'the first note opens immediately')
+    ctx.currentTime++
+    nodes.manual(fader, 0)
+    assert.equal(fader.events[1].at, 4 + delay)
+  }
+  const ctx = { currentTime: 3, sampleRate: 44100, baseLatency: .02 }
+  for (const cancel of [undefined, () => { throw Error('Cannot cancel') }]) {
+    const nodes = audioNodes(ctx), fader = wire()
+    fader.cancelScheduledValues = cancel
+    nodes.set(fader, .7)
+    ctx.currentTime += .01
+    nodes.manual(fader, .4)
+    assert.deepEqual(fader.events.at(-1), { value: .4, at: ctx.currentTime + .1 })
+  }
+  const offline = wire()
+  audioNodes({ ...ctx, startRendering() {} }).manual(offline, .5)
+  assert.equal(offline.events[0].at, ctx.currentTime)
+  browser(t, ['cancelAndHoldAtTime'])
+  const live = wire()
+  live.cancelScheduledValues = () => assert.fail('ordinary engine needs no cancellation')
+  audioNodes(ctx).manual(live, 0)
+  assert.equal(live.events[0].at, ctx.currentTime)
+})
+
+test('a rejected replacement does not leave a cancelled fader target in the cache', t => {
+  browser(t, [])
+  const nodes = audioNodes({ currentTime: 3, sampleRate: 48000 }), fader = wire()
+  nodes.set(fader, 0)
+  const schedule = fader.setTargetAtTime
+  fader.setTargetAtTime = () => { throw Error('Rejected') }
+  assert.throws(() => nodes.manual(fader, 1), /Rejected/)
+  fader.setTargetAtTime = schedule
+  nodes.set(fader, 0)
+  assert.deepEqual(fader.events, [{ value: 0, at: 3.1 }])
+})
+
 test('a part is taken away after its fade, with the lead', t => {
   browser(t, [])
   const source = { offset: {}, connect() {}, disconnect() {}, start() {}, stop(at) { this.end = at } }

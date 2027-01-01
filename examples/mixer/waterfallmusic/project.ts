@@ -1473,9 +1473,14 @@ export class MusicProject extends EventTarget {
   }
   readonly readTime = () => this.at
   private depth = 0
+  // A new graph, a different edit or a change listener making its own edit
+  // must get a full playback frame before we touch the strip again.
+  private version = 0
+  private manualVersion = -1
   private pendingChange = false
   private pendingTracks = false
   private tracksChanged() {
+    this.version++
     this.pendingTracks = this.depth > 0
     if (!this.pendingTracks) this.dispatchEvent(new Event('tracks'))
   }
@@ -1492,6 +1497,7 @@ export class MusicProject extends EventTarget {
     }
   }
   private routingChanged() {
+    this.version++
     if (this.depth) this.pendingChange = true
     else this.dispatchEvent(new AudioRoutingChange())
   }
@@ -1518,6 +1524,7 @@ export class MusicProject extends EventTarget {
     this.steady = undefined
     this.pendingChange = this.depth > 0
     if (this.pendingChange) return
+    this.version++
     const assigned = this.withInstrument()
     for (const n of assigned) this.registerMidi(n)
     const version = this.sequence.performanceVersion
@@ -1550,7 +1557,10 @@ export class MusicProject extends EventTarget {
     // Retune from the last played phase even after one of those edits.
     if (this.liveFeedback && this.liveFeedback !== playing && this.liveFeedback.lfoClock === playing.lfoClock)
       carryFeedback(this.liveFeedback, playing)
-    const volume = patch.audioLevel !== undefined && Object.keys(patch).length === 1
+    const keys = Object.keys(patch)
+    const volume = patch.audioLevel !== undefined && keys.length === 1
+    const version = this.version
+    const key = !this.depth && version === this.manualVersion && keys.length === 1 ? keys[0] : undefined
     // Supplying the assignments explicitly keeps a hand edit of a resting
     // Octopus input from writing through its arms into the saved patch.
     if (!patch.octopus && this.resting.includes('octopus')) patch = { ...patch, octopus: s.octopus }
@@ -1579,6 +1589,19 @@ export class MusicProject extends EventTarget {
       if (updateProgram && this.receiver.followsProgram && patch.audioWf33Sound !== undefined)
         this.sequence.setChannel(this.receiver.channel, { program: Math.round(patch.audioWf33Sound) })
     })
+    // Keep validation, Undo and the saved song on the normal path. Only a
+    // single control on an unmodulated running desk can skip the tick wait.
+    // Do not compare with the last frame. The user may have reversed a move.
+    if (
+      key &&
+      this.version === version + 1 &&
+      (volume || this.layout.audio.some(id => key === mixKey(id, 'Dry') || key === mixKey(id, 'Pan'))) &&
+      this.audio.manualMix(key, next[key as Parameter])
+    ) {
+      this.manualVersion = this.version
+      // A panel reading the live value before the next tick sees the edit.
+      this.liveFrame = this.pendingLive = undefined
+    }
   }
   connect(key: Parameter, bit: number, on: boolean) {
     this.tune(setConnection(this.settings, key, bit, on))
@@ -1762,15 +1785,10 @@ export class MusicProject extends EventTarget {
     // The Mix tap belongs to a particular playback graph. During a seek
     // the replacement is attached after the first update of the new graph.
     if (this.chain.mode !== 'Mix' || this.audio.keyTap) this.chain.tick(this.settings, dt)
-    this.audio.updateScene(
-      false,
-      this.playback(seconds, false, true),
-      seconds,
-      undefined,
-      undefined,
-      false,
-      origin,
-    )
+    const design = this.playback(seconds, false, true)
+    this.audio.updateScene(false, design, seconds, undefined, undefined, false, origin)
+    this.manualVersion =
+      this.audio.enabled && this.steady?.design === design && !this.resting.length ? this.version : -1
   }
   describe() {
     return {

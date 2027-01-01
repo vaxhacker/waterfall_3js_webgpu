@@ -771,6 +771,27 @@ export function createMixer(
     // Respond even if the next graphics frame is still being rendered.
     refresh()
   }
+  // A hand can reach an open, direct strip between transport ticks. Only the
+  // full update decides routing and audibility. Keep its frame untouched.
+  let manualReady = false
+  function manual(key: string, value: number): boolean {
+    if (!manualReady || !latest || ctx.state !== 'running' || 'startRendering' in ctx || !Number.isFinite(value))
+      return false
+    const strip = strips.find(row => row.dryKey === key || row.panKey === key)
+    if (!strip?.dryOpen || strip.main !== drySum) return false
+    const dry = key === strip.dryKey
+    const [, low, high] = dry ? fields.Dry : fields.Pan
+    if (value < low || value > high) return false
+    // Post sends share the panner but their gains include the dry level.
+    // Even a closed fader can open a send, so check its dial, not its wire.
+    if (dry && ((modes.TapeA === 'post' && strip.a.read(latest) > -60) ||
+        (modes.TapeB === 'post' && strip.b.read(latest) > -60))) return false
+    // Share the full update's target cache. A reversal to the last
+    // frame's value must still move the node. audioNodes owns the lead
+    // and replaces pending glides on browsers that need one.
+    nodes.manual(dry ? strip.dry : strip.pan, dry ? busGain(value) : value / 100)
+    return true
+  }
   // Between pictures the audio clock can move a dry fader. Reuse the last
   // mute, solo and return decisions. Only post-fader sends follow this move.
   function updateDry(s: MixerFrame) {
@@ -1227,6 +1248,7 @@ export function createMixer(
     refresh()
   }
   function update(s: MixerFrame, plan = mixTiming(s, immediate, ctx.sampleRate, !!ctx.audioWorklet, returns), area?: AreaResponse) {
+    manualReady = false
     // The first host frame can arrive after submix(). Give each incoming
     // wire its own delay before opening the first source.
     const host = stripOutputs && !!s.hostedChains
@@ -1330,6 +1352,9 @@ export function createMixer(
     }
     if (loops.size) balanceLoops(s)
     first = false
+    // Ordinary hosted inserts leave the route alone. Taps, groups and
+    // extended returns (including feedback loops) need the whole bank.
+    manualReady = stripOutputs && !only && !solo && !returnsOnly && !routed && !readers.size && returns === noReturns
   }
   const processors = new Map<ChannelId, ReturnType<typeof createInsert>>(strips.map(strip=>[strip.id,strip.insert]))
   if(tape) {
@@ -1360,7 +1385,7 @@ export function createMixer(
         strip.insert.update(latest, strip.wait, strip.dryOpen || !!lanes.get(id)?.selected, false, listener)
     }
   }
-  return { inputs, setMainPath, submix, update, updateDry, monitor, meterLevels, readTap, releaseTap: meters.release, spectrum, connectTap,
+  return { inputs, setMainPath, submix, update, updateDry, manual, monitor, meterLevels, readTap, releaseTap: meters.release, spectrum, connectTap,
     tapSeconds(id: Bus, stage: StripTapStage) {
       // A return routed into a group has already waited for both banks.
       const before = clock?.pre(id) ?? junctions.get(id)?.before ?? (returns[id] ? timing.sources : 0)
@@ -1393,11 +1418,13 @@ export function createMixer(
       tape?.b.insert.align(plan.returns)
     },
     silence() {
+      manualReady = false
       meters.clear()
       for (const strip of strips) strip.insert.silence()
       for (const point of junctions.values()) point.extra?.silence()
     },
     close(){
+      manualReady = false
       for (const release of readers.values()) release()
       readers.clear()
       meters.clear()

@@ -182,6 +182,9 @@ export function audioNodes(ctx: BaseAudioContext) {
     shapers.length = 0
   }
   const targets = new WeakMap<AudioParam, number>()
+  // Only the compatibility path can have a normal glide waiting behind a
+  // quicker gesture. Track the furthest queued start, including delayed moves.
+  const scheduled = lead ? new WeakMap<AudioParam, number>() : undefined
   let begun: number | undefined
   /** The scene starts from silence. What opens at this moment opens at once,
    * for a lead would cost it its first note. */
@@ -196,6 +199,7 @@ export function audioNodes(ctx: BaseAudioContext) {
   function initialize(param: AudioParam, value: number) {
     param.value = value
     targets.set(param, value)
+    scheduled?.delete(param)
   }
   /** later: seconds until this value belongs to the sound, behind a node that holds it back. */
   function set(param: AudioParam, value: number, transition = 0.035, later = 0) {
@@ -205,8 +209,42 @@ export function audioNodes(ctx: BaseAudioContext) {
     const last = targets.get(param)
     if (last === value) return
     // A rejected glide must leave the previous target intact for the next frame.
-    param.setTargetAtTime(value, start(last) + later, transition)
+    const at = start(last) + later
+    param.setTargetAtTime(value, at, transition)
     targets.set(param, value)
+    if (scheduled) scheduled.set(param, Math.max(at, scheduled.get(param) ?? 0))
+  }
+  /** A hand on a mixer control takes over its target. Only use this on
+   * parameters driven by initialize/set, never on a timed envelope. */
+  function manual(param: AudioParam, value: number, transition = 0.004) {
+    if (!scheduled || typeof param.cancelScheduledValues !== 'function')
+      return set(param, value, transition)
+    // Allow one output batch and a render quantum for delivery. If the
+    // browser hides the batch size, allow 10 ms plus the quantum. Even a
+    // large device buffer should never push a move past the ordinary lead.
+    const latency = 'baseLatency' in ctx ? ctx.baseLatency : undefined
+    const batch = typeof latency === 'number' && Number.isFinite(latency) && latency > 0 ? latency : 0.010
+    const quantum = 128 / ctx.sampleRate
+    const delay = Math.max(batch, quantum) + quantum
+    if (!(delay < lead)) return set(param, value, transition)
+    const now = ctx.currentTime
+    const last = targets.get(param)
+    const at = begun === now && !last ? now : now + delay
+    const previous = scheduled.get(param) ?? -Infinity
+    if (last === value && previous <= at) return
+    if (previous >= at) {
+      // Keep the glide already sounding. Cancelling at its successor's
+      // start replaces queued edits in that block without freezing a
+      // stale param.value or postponing every move during a fast drag.
+      try { param.cancelScheduledValues(at) }
+      catch { return set(param, value, transition) }
+      // A rejected replacement must not leave the cancelled value cached.
+      targets.delete(param)
+      scheduled.delete(param)
+    }
+    param.setTargetAtTime(value, at, transition)
+    targets.set(param, value)
+    scheduled.set(param, at)
   }
   function gain(value: number) {
     const g = ctx.createGain()
@@ -259,7 +297,7 @@ export function audioNodes(ctx: BaseAudioContext) {
       joined = heard
     }
   }
-  return { ctx, lead, begin, start, initialize, set, gain, filter, oscillator, pan, track, stop, slowly, layer, shaper }
+  return { ctx, lead, begin, start, initialize, set, manual, gain, filter, oscillator, pan, track, stop, slowly, layer, shaper }
 }
 
 export function noiseBuffer(ctx: BaseAudioContext, impulse = false) {

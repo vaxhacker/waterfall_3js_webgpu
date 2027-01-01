@@ -2015,10 +2015,21 @@ export class StepSequence extends EventTarget {
     this.writePattern(track, slot, p)
   }
   setChannel(n: number, patch: Partial<MidiChannel>) {
-    const next = merge(this.channel(n, false), patch)
+    const saved = this.parts[address(n)]!
+    const next = merge(saved, patch)
     for (const k of midiFields) integer(next[k], 0, 127)
     if (typeof next.mute !== 'boolean' || typeof next.solo !== 'boolean')
       throw TypeError('Mute and solo are switches')
+    // A repeated MIDI value shouldn't invalidate scheduled notes. Compare
+    // with the authored channel even while a controller holds it elsewhere.
+    // The first write still claims a missing track at its default level.
+    if (
+      this.hasTrack(n) &&
+      saved.mute === next.mute &&
+      saved.solo === next.solo &&
+      midiFields.every(key => saved[key] === next[key])
+    )
+      return
     this.useTrack(n)
     this.parts[n - 1] = next
     this.changed()
