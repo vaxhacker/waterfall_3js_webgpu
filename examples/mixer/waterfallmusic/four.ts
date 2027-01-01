@@ -652,11 +652,7 @@ export class MusicFour extends HTMLElement {
       }
       const size = Math.max(length, start + frames)
       const expanded = size > length
-      const target = !length
-        ? data
-        : !expanded
-          ? tape.data
-          : longerTape(tape.data, size)
+      const target = !length ? data : !expanded ? tape.data : longerTape(tape.data, size)
       const stereo = routes.has('Master') && !mark && mode === 'take'
       const panBefore =
         stereo && length ? tape.banks.map(bank => ({ left: bank[0]!.pan, right: bank[1]!.pan })) : undefined
@@ -690,7 +686,12 @@ export class MusicFour extends HTMLElement {
       tape.panBefore = panBefore
       const action = mode === 'take' ? 'Recorded' : mode === 'punch' ? 'Punched' : 'Overdubbed'
       status.textContent =
-        action + ' · ' + lanes.map(i => 'T' + (i + 1)).join(' + ') + ' · ' + (frames / RATE).toFixed(2) + ' s' +
+        action +
+        ' · ' +
+        lanes.map(i => 'T' + (i + 1)).join(' + ') +
+        ' · ' +
+        (frames / RATE).toFixed(2) +
+        ' s' +
         (input.incomplete ? ' · Input interrupted, ending may be missing' : '')
     } catch (e) {
       status.textContent = signal.aborted ? 'Cancelled · tape unchanged' : 'Recording failed · ' + String(e)

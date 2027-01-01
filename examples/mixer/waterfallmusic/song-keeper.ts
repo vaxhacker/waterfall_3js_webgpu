@@ -239,8 +239,17 @@ export class SongKeeper {
       if (!text) return
       try {
         // Older temporary copies in session storage had no id or timestamp.
-        const { id = songId(), used = 0, song, other, held, otherHeld, stored, soundsAt, expectedRecordings } =
-          JSON.parse(text)
+        const {
+          id = songId(),
+          used = 0,
+          song,
+          other,
+          held,
+          otherHeld,
+          stored,
+          soundsAt,
+          expectedRecordings,
+        } = JSON.parse(text)
         if (typeof id !== 'string' || !id || (expected && id !== expected) || !Number.isFinite(used)) return
         if (typeof song !== 'string' || (other !== undefined && typeof other !== 'string')) return
         const existing = copies.get(id)
@@ -403,7 +412,12 @@ export class SongKeeper {
         for (const song of this.found.splice(0)) song.release?.()
         if (choice === 'copy' && first.newest) {
           // Open the committed score with its own audio as a detached copy.
-          this.found.push({ copies: first.copies.slice(1), newest: undefined, checkedDisk: false, release: undefined })
+          this.found.push({
+            copies: first.copies.slice(1),
+            newest: undefined,
+            checkedDisk: false,
+            release: undefined,
+          })
         }
       }
     }
