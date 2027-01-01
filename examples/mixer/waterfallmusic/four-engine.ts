@@ -458,12 +458,13 @@ export async function renderFour(
     if ('end' in message) ended = true
   }
   const engine = new FourEngine(onMessage, fourPeakModule())
-  // A tape edit or fader move during export belongs to the next file.
+  // A tape edit or fader move during export belongs to the next file. So do the hands on the
+  // tape and Stutter, which holds a moment of playback. The file would hold its first one.
   engine.command(
     structuredClone({
       data,
       bank,
-      cfg: { ...cfg, hand: null, tension: 1, solo: 0 },
+      cfg: { ...cfg, hand: null, tension: 1, rep: false, solo: 0 },
       run: true,
     }),
   )
