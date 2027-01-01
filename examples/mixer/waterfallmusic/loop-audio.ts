@@ -25,7 +25,16 @@ export function playTake(source: AudioBufferSourceNode, take: LoopTake) {
     source.loopStart = take.loop.from
     source.loopEnd = take.loop.to
   }
-  source.start(take.at, take.offset)
+  // A seam or bounce buffer may have taken longer than the remaining
+  // lead. Join the running loop at its current phase, including any
+  // non-repeating prefix, without delaying the other players.
+  const at = Math.max(take.at, source.context.currentTime)
+  let offset = take.offset + (at - take.at)
+  if (take.loop && offset >= take.loop.to && at > take.at) {
+    const { from, to } = take.loop
+    offset = from + ((offset - from) % (to - from))
+  }
+  source.start(at, offset)
   if (take.until !== undefined) source.stop(take.until)
 }
 

@@ -84,6 +84,29 @@ function canon(t) {
   return { ...all, song, pings }
 }
 
+for (const range of [false, true]) test('a late player joins the audio clock ' + (range ? 'inside a short loop' : 'on a full song'), async t => {
+  const { s, ctx, transport, place } = desk(t)
+  s.clock(120, 16)
+  s.setStep(1, 1, { note: 60, velocity: 90 })
+  if (range) transport.setLoopRange({ start: 0, length: 2 })
+  const make = ctx.createBufferSource.bind(ctx)
+  let stalled = false
+  t.mock.method(ctx, 'createBufferSource', () => {
+    const voice = make()
+    if (!stalled && ctx.window?.start === transport.start && transport.start > 0) {
+      stalled = true
+      ctx.currentTime = transport.start + (range ? .58 : .08)
+    }
+    return voice
+  })
+  await transport.play()
+  assert.equal(transport.error, '')
+  assert.ok(stalled)
+  // At 120 BPM two sixteenths last .25 s. A stall spanning two
+  // complete cycles must still land on the same frame in the loop.
+  assert.ok(Math.abs(place(range ? .60 : .10) - .10) <= 2 / rate)
+})
+
 test('a pause keeps the running sound after two laps', async t => {
   const { s, song, ctx, transport, run } = desk(t)
   s.clock(120, 16)
