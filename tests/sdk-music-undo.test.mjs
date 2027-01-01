@@ -104,7 +104,7 @@ test('reusing a MIDI number leaves the old strip and its inserts with their othe
   history.look()
   assert.equal(p.audioTo(1), 'off')
   assert.equal(p.receiver.channel, 0)
-  assert.deepEqual(trackDevices(p, 1).map(d => d.entry.key).filter(key => key !== 'px'), [])
+  assert.deepEqual(trackDevices(p, 1).map(d => d.entry.key), [])
   assert.equal(p.audioTo(2), a)
   assert.equal(s.steps(2)[0].note, 40)
   assert.ok(trackDevices(p, 2).some(d => d.entry.key === 'strip:Reverb'))
@@ -130,6 +130,17 @@ test('an idle strip with inserts stays separate until explicitly routed', t => {
     p.routeAudio(1, a)
     assert.ok(trackDevices(p, 1).some(d => d.entry.key === key))
   }
+})
+
+test('an effect added first on a reused MIDI number leaves the old strip alone', t => {
+  const { p, strips: [a] } = desk(t, 1, 1)
+  addStripDevice(p, a, 'strip:Reverb')
+  p.removeMidiTrack(1)
+  p.addMidiTrack()
+  addDevice(p, 1, 'strip:Gate')
+  assert.notEqual(p.audioTo(1), a)
+  assert.deepEqual(trackDevices(p, 1).map(d => d.entry.key), ['strip:Gate'])
+  assert.deepEqual(stripDevices(p, a).map(d => d.entry.key), ['strip:Reverb'])
 })
 
 test('a reused audio strip starts empty without disturbing its neighbour or undo', t => {

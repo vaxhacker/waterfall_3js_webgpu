@@ -1089,8 +1089,12 @@ function findOutput(
   const muted = (bus: Bus) => !busAudible(project.settings, bus, false)
   const own = mixerBuses[channel - 1]!.id
   if (audio.length < audioTrackLimit) {
-    // An unused strip can already hold an EQ+ with another circuit. That one stays as it is.
-    const free = !audio.includes(own) || (!users(own) && !muted(own) && !otherCircuit(project, own, circuit))
+    // A strip can outlive a deleted MIDI track. Reuse only a clean one,
+    // or the single, exact EQ circuit the player explicitly asked for.
+    if (!audio.includes(own)) return { to: own, shared: false }
+    const inserts = stripOrder(project, own)
+    const same = circuit && inserts.length === 1 && inserts[0] === 'EQ+' && !otherCircuit(project, own, circuit)
+    const free = !users(own) && !muted(own) && (!inserts.length || same)
     return { to: free ? own : 'new', shared: false }
   }
   const [to = own] = audio.toSorted(
