@@ -1330,6 +1330,20 @@ test('a recording that no draft has room for goes to the disk at once, and a sho
   assert.equal(shelfOf(next, 'freeze').read()?.parts[0][0], .125)
 })
 
+test('a grab of 10 seconds does not wait for a second either, and goes to the disk when a dial is let go', async t => {
+  const { open, disk } = browser(t)
+  const tab = await open()
+  tab.note(1)
+  tab.page.dispatchEvent(new Event('pointerdown'))
+  // 3.8 MB in stereo at 48 kHz are 5.1 million characters as base64. A tab keeps 5.2, scores included.
+  shelfOf(tab).keep({ parts: [.5, -.25].map(x => new Float32Array(10 * 48000).fill(x)) })
+  await settled(disk)
+  assert.equal(tab.stored, undefined, 'not in the middle of a drag')
+  tab.page.dispatchEvent(new Event('pointerup'))
+  await settled(disk)
+  assert.equal(tab.stored?.held?.get('highmist')?.parts[0].length, 480000)
+})
+
 test('long recordings survive a reload right after New, Swap back or one more short recording', async t => {
   const { open } = browser(t)
   // Three reels of four seconds. Together they are too long for a draft.

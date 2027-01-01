@@ -80,9 +80,13 @@ function complete(draft: Draft, disk: Kept): Draft {
 const has = (disk: Kept, sound: HeldSound) =>
   sides.some(side => [...(disk[side]?.values() ?? [])].includes(sound))
 const recorded = ({ held, otherHeld }: Kept) => (held?.size ?? 0) + (otherHeld?.size ?? 0)
-/** Whether a draft has room for these recordings. 4 MB are 10.4 seconds in stereo at 48 kHz. */
-const fits = (sounds: readonly HeldSound[]) =>
-  sounds.flatMap(({ parts }) => parts).reduce((sum, part) => sum + part.byteLength, 0) <= 4_000_000
+/** Whether a draft takes these recordings. 4 MB are 10.4 seconds in stereo at 48 kHz. */
+const fits = (sounds: readonly HeldSound[], limit = 4_000_000) =>
+  sounds.flatMap(({ parts }) => parts).reduce((sum, part) => sum + part.byteLength, 0) <= limit
+/** Schedule an early disk save before raw samples hit the draft limit. Base64
+ * adds about a third, and the draft also carries up to two scores. Storage
+ * quotas vary, so keep the independent size and write checks in carry(). */
+const earlySaveBytes = 3_200_000
 
 // Compare after exact disk matches have been restored. Legacy drafts never
 // carried this count, so an intentionally empty score is not a missing take.
@@ -186,6 +190,8 @@ export class SongKeeper {
   private dirty = false
   private advancing = false
   private pressed = false
+  /** A long recording came while a dial was held, and is stored when that is let go. */
+  private saveAfterDrag = false
   private timer: number | undefined
   /** Milliseconds that the last save took. */
   private cost = 0
@@ -510,15 +516,22 @@ export class SongKeeper {
     this.changed()
     const { db, desk, saved, queue } = this
     const disks = saved ? [saved, ...queue] : [...queue]
-    const sounds = [...(desk?.documents.sounds?.values() ?? [])]
-    if (!db || fits(sounds.filter(sound => !disks.some(disk => has(disk, sound))))) return
+    const sounds = [...(desk?.documents.sounds?.values() ?? [])].filter(
+      sound => !disks.some(disk => has(disk, sound)),
+    )
+    if (!db || fits(sounds, earlySaveBytes)) return
+    this.hurry()
+  }
+  private hurry() {
     idle(() => {
-      if (!this.pressed) this.save()
+      this.saveAfterDrag = this.pressed
+      if (!this.saveAfterDrag) this.save()
     })
   }
   private press(down: boolean) {
     this.pressed = down
     if (this.dirty) this.plan()
+    if (!down && this.saveAfterDrag) this.hurry()
   }
   /** Save once for all edits of a second, and never take more than a fiftieth of the time. */
   private plan() {
