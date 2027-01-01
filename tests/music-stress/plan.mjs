@@ -16,6 +16,7 @@ export const usage = `npm run test:music-stress -- [options]
   --family mixed|synth|drums|effects
   --mode storm|windows|score|mix|baseline
   --instruments 1..32 --depth 1..8 --rounds 1..10000 --burst 1..128
+  --live-rack                       exercise both Wasm rack windows (18..32 instruments, default 32)
   --viewport desktop|phone          force a size for all cases
   --timeout 120                     per-case deadline in seconds
   --max-p95 50                      fail if frame gap p95 exceeds this many ms
@@ -38,7 +39,7 @@ function integer(name, value, low, high) {
 
 export function plan(args) {
   const strings = 'browsers preset count seed shard family mode instruments depth rounds burst viewport timeout max-p95 max-underruns out'
-  const flags = 'debug profile list resume help'
+  const flags = 'debug profile list resume help live-rack'
   const { values: v } = parseArgs({ args, options: Object.fromEntries([
     ...strings.split(' ').map(key => [key, { type: 'string' }]),
     ...flags.split(' ').map(key => [key, { type: 'boolean', default: false }]),
@@ -50,6 +51,7 @@ export function plan(args) {
   if (v.out === '' || (v.resume && !v.out)) throw Error('Specify an output directory with --out')
   const preset = choice('preset', v.preset ?? 'smoke', Object.keys(presets))
   const defaults = presets[preset]
+  const liveRack = v['live-rack']
   const seed = integer('seed', v.seed ?? 314159, 0, 0xffffffff)
   const count = integer('count', v.count ?? defaults.count, 1, 10000)
   const shard = (v.shard ?? '1/1').split('/')
@@ -65,7 +67,9 @@ export function plan(args) {
     const viewport = choice('viewport', v.viewport ?? ((i + Math.floor(i / 20)) % 2 ? 'phone' : 'desktop'), ['phone', 'desktop'])
     const family = choice('family', v.family ?? families[i % families.length], families)
     const mode = choice('mode', v.mode ?? modes[i % modes.length], modes)
-    const instruments = integer('instruments', v.instruments ?? defaults.instruments[i % defaults.instruments.length], 1, 32)
+    const instruments = liveRack
+      ? integer('instruments', v.instruments ?? 32, 18, 32)
+      : integer('instruments', v.instruments ?? defaults.instruments[i % defaults.instruments.length], 1, 32)
     const depth = integer('depth', v.depth ?? defaults.depth[Math.floor(i / 3) % defaults.depth.length], 1, 8)
     const rounds = integer('rounds', v.rounds ?? defaults.rounds, 1, 10000)
     const burst = integer('burst', v.burst ?? defaults.burst, 1, 128)
@@ -75,13 +79,15 @@ export function plan(args) {
     const [width, height] = viewport === 'phone' ? [390, 844] : [1440, 900]
     const config = { seed: (seed + i) >>> 0, family, mode, instruments, tracks: Math.min(16, instruments), depth, rounds, burst, width, height,
       timeout, maxP95, maxUnderruns, debug: v.debug, profile: v.profile }
+    if (liveRack) config.liveRack = true
     for (const browser of browsers) {
-      const id = [browser, config.seed, family, mode, viewport].join('-')
+      const id = [browser, config.seed, family, mode, viewport].join('-') + (liveRack ? '-live' : '')
       const replay = [
         'node tests/music-stress/run.mjs', '--browsers', browser, '--seed', config.seed, '--family', family,
         '--mode', mode, '--viewport', viewport, '--instruments', instruments, '--depth', depth, '--rounds', rounds,
         '--burst', burst, '--timeout', timeout, ...(maxP95 ? ['--max-p95', maxP95] : []),
         ...(maxUnderruns === null ? [] : ['--max-underruns', maxUnderruns]),
+        ...(liveRack ? ['--live-rack'] : []),
         ...(v.debug ? ['--debug'] : []), ...(v.profile ? ['--profile'] : []),
       ].join(' ')
       cases.push({ id, browser, config, replay })

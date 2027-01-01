@@ -1,11 +1,11 @@
 // Serialized into each browser by the runner. Use only the mounted desk's
 // public interfaces so a replay exercises the same installers as the UI.
-export async function loadRack({ seed, instruments, depth, family }) {
+export async function loadRack({ seed, instruments, depth, family, liveRack }) {
   const { project, sequence, automation, transport } = window.waterfallMusic
   if (project.tracks.midi.length || project.tracks.audio.length || transport.playing)
     throw Error('Rack setup requires an empty, stopped desk')
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw RangeError('Invalid rack seed')
-  if (!Number.isInteger(instruments) || instruments < 1 || instruments > 32 ||
+  if (!Number.isInteger(instruments) || instruments < (liveRack ? 18 : 1) || instruments > 32 ||
       !Number.isInteger(depth) || depth < 1 || depth > 8 ||
       !['synth', 'drums', 'effects', 'mixed'].includes(family))
     throw RangeError('Invalid rack dimensions or device family')
@@ -60,6 +60,10 @@ export async function loadRack({ seed, instruments, depth, family }) {
       : [generator, 'chain:velocity', sound, effect(0), 'chain:length', effect(1), effect(2)]
     const keys = ['chain:' + voice, ...stages.slice(0, depth - 1)]
     if (index + 16 < instruments) keys.push('chain:' + pick(voices.filter(id => id !== voice)))
+    // Draw both secondary layers first to preserve the seed sequence. Replace
+    // one with a retractable MIDI voice and the other with a regular voice.
+    if (liveRack && index < 2)
+      keys[keys.length - 1] = index === 0 ? 'constellation:trailglass' : 'constellation:facets'
     const installed = []
     for (const key of keys) {
       const { uid } = await call('add_device', { channel, key })

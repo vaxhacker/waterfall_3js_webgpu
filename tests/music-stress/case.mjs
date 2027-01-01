@@ -44,6 +44,8 @@ async function measure(config, rack, start, edit) {
   const metrics = window.__stressFinish()
   performance.mark('music-stress-end')
   const { transport } = window.waterfallMusic
+  // Capture after timing ends. Stop clears the live schedule.
+  if (config.liveRack) metrics.buffering = transport.buffering
   const position = transport.position
   transport.stop()
   await new Promise(resolve => setTimeout(resolve, 0))
@@ -51,7 +53,7 @@ async function measure(config, rack, start, edit) {
   return { gestures, metrics, position, error, pageErrors: window.__stressErrors }
 }
 
-export function validate({ config, metrics, gestures, position, error, pageErrors }) {
+export function validate({ config, metrics, gestures, position, error, pageErrors, rack }) {
   if (error) throw Error(error)
   if (pageErrors.length) throw Error(pageErrors.join('\n'))
   if (gestures.actions !== (config.mode === 'baseline' ? 0 : config.rounds * config.burst))
@@ -59,6 +61,14 @@ export function validate({ config, metrics, gestures, position, error, pageError
   const { audio, frames } = metrics
   if (!audio.playing || audio.error || audio.state !== 'running' || !(audio.clockMs > 0) || !Number.isFinite(position))
     throw Error('Playback interrupted · ' + JSON.stringify(audio))
+  if (config.liveRack) {
+    const plan = metrics.buffering
+    if (!rack?.inventory?.['constellation:trailglass'] || !rack.inventory['constellation:facets'])
+      throw Error('Missing live rack voices')
+    if (plan?.backend !== 'wasm' || !(plan.workspaceBytes >= 65536) ||
+        !(plan.rackSeconds > 0) || !(plan.reversibleSeconds >= plan.rackSeconds) || !(plan.scheduledUntil > 0))
+      throw Error('No active Wasm rack schedule · ' + JSON.stringify(plan))
+  }
   if (config.maxUnderruns !== null) {
     if (!Number.isFinite(audio.underruns)) throw Error('Audio underrun count unavailable')
     if (audio.underruns > config.maxUnderruns)

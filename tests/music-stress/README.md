@@ -9,6 +9,7 @@ A missing or mismatched browser fails its case. The default is one Chrome smoke 
 ```sh
 npm run test:music-stress -- --browsers chrome,firefox,opera --debug --profile
 npm run test:music-stress -- --preset stress --browsers chrome,firefox,opera --list
+npm run test:music-stress -- --preset stress --live-rack --depth 8 --browsers chrome,firefox,opera
 node tests/music-stress/run.mjs --help
 node --test --test-concurrency=1 tests/music-stress/*.test.mjs
 ```
@@ -27,6 +28,13 @@ scaling out. A single saturated desk can occupy both cores of a small VM.
   Depth includes the first instrument on each track. Sequencers and additional
   layered instruments are separate. Depth 8 with 32 instruments installs
   144 active devices plus 16 PX sequencers.
+* `--live-rack` replaces the first two secondary instruments with Trail Glass
+  and Facets to exercise retractable and regular live MIDI scheduling. It
+  defaults to 32 instruments and accepts 18–32. All primary voices, the
+  seeded draws and the device count stay the same at a given size. Results
+  include `metrics.buffering` just before stop. A missing voice, missing
+  Wasm workspace or inactive schedule fails the case. A steady run can
+  legitimately have equal lookahead windows.
 * `mix` changes routing, faders and device settings. `score` edits steps and
   timing. `windows` cycles panels and device chains. `storm` combines all
   three. `baseline` keeps playback running for the same number of frame
