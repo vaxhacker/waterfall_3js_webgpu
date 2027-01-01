@@ -51,11 +51,16 @@ const hands = ['src/controls/pointer-hold.ts', 'src/controls/slide-key.ts']
 test('Music registers three independent guitar stages with no editor, Studio or audio loader', async () => {
   const files = Object.keys(result.metafile.inputs).map(path => path.replaceAll('\\', '/'))
   assert.ok(files.some(path => path.endsWith('/guitar/devices.ts')))
+  // The stereo tube solver uses the public, in-memory Wasm loader.
+  // Allow only that export and apply the same no-I/O check to it.
+  const kernel = targets.get('@waterfallsim/sdk/audio/kernel')
+  assert.equal(kernel, 'src/audio/kernel.ts')
+  assert.ok(files.includes(kernel))
   for (const path of files) {
     if (path === '<stdin>' || hands.includes(path)) continue
-    assert.match(path, /^examples\/mixer\/waterfallmusic\//)
+    if (path !== kernel) assert.match(path, /^examples\/mixer\/waterfallmusic\//)
     assert.doesNotMatch(path, /\/guitar\/(?:face|placement|mic-drawings)\.ts$|\/faces\//)
-    if (path.includes('/guitar/')) {
+    if (path === kernel || path.includes('/guitar/')) {
       assert.doesNotMatch(
         await readFile(path, 'utf8'),
         /\b(?:fetch|import|decodeAudioData)\s*\(|\b(?:FileReader|XMLHttpRequest|WebSocket)\b|\.(?:wav|mp3|ogg)\b/i,

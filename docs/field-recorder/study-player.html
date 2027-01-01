@@ -6,7 +6,7 @@
 <title>Waterfall · Microphone listening room</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0c1921;color:#f3f7f9;overflow-wrap:anywhere;font:17px/1.55 system-ui,sans-serif}
+body{margin:0;background:#0c1921;color:#f3f7f9;overflow-wrap:anywhere;font:17px/1.55 system-ui,'Liberation Sans',sans-serif}
 main{max-width:720px;margin:7vh auto;padding:0 23px}
 header{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;color:#69d9c5;font-weight:680;letter-spacing:.08em;font-size:.83rem}
 article{margin:22px 0;padding:clamp(16px,5vw,36px);border:1px solid #375462;background:#132733;border-radius:24px}
@@ -22,6 +22,7 @@ button:hover:not(:disabled),a:hover{border-color:#6be4d0}
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #fee08d;outline-offset:3px}
 button:disabled{opacity:.47;cursor:default}
 .play{min-height:78px;background:#264456;font-size:1.18rem}
+.play::before{content:'';display:inline-block;margin-right:.55em;border:.36em solid transparent;border-right:0;border-left:.58em solid currentColor}
 .play[aria-pressed=true],.primary{background:#85e5d1;color:#09222a;border-color:#85e5d1}
 .quiet{padding:.4em .7em;font-size:.9rem}
 #feedback{min-height:1.6em;font-size:.95rem;color:#a9d7dd}
@@ -169,7 +170,7 @@ async function listen(i) {
 function button(parent,text,action,kind) {
   const b=document.createElement('button')
   b.textContent=text
-  if(parent==='players')b.setAttribute('aria-label','Play '+text.replace('▶','').trim())
+  if(parent==='players')b.setAttribute('aria-label','Play '+text)
   b.className=kind
   b.addEventListener('click',action)
   $(parent).append(b)
@@ -194,7 +195,7 @@ function show() {
   const first=pref?run.preferenceOrder:run.order
   mapping=practice?[run.practice,run.practice]:pref?[first,1-first]:[first,1-first,first^run.key[trial]]
   for (const [i,label] of labels.entries()) {
-    button('players','▶  '+label,()=>listen(i),'play').setAttribute('aria-pressed','false')
+    button('players',label,()=>listen(i),'play').setAttribute('aria-pressed','false')
   }
   $('choiceTitle').textContent=practice?'Ready to begin?':pref?'Lock your preference':'Lock your answer'
   const choices=practice?['Start ten trials']:pref?['Prefer first','Prefer second','No preference']:['X is A','X is B']
