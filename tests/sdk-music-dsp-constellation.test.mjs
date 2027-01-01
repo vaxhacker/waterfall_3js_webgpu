@@ -225,3 +225,35 @@ test('a switch or a program does not crack in the middle of a chord', async t =>
     if (name !== 'mod amount') assert.ok(usual < .15, text)
   }
 })
+
+test('Window in Wild Rice fades only when a grain that sounds has to jump', () => {
+  // Scan at 1× and no pitch spread hold every grain at 9 ms in the recording, half of what
+  // is there when the first one starts.
+  const still = { ...defaults(rice.device), engine: 0, scan: 256, scatter: 0, mess: 0, size: 80, fade: 20 }
+  const block = 128, blocks = 375, turn = 300 // the last turn, in blocks
+  const src = tone(220, block * blocks, .4)
+  function play(windowAt) {
+    const pot = rice.riceKernel(rate)
+    const out = new Float32Array(src.length), other = new Float32Array(src.length)
+    for (let i = 0; i < blocks; i++) {
+      const [from, to] = [i * block, (i + 1) * block]
+      pot.process(rice.ricePlan({ ...still, window: windowAt(i) }), src.subarray(from, to), out.subarray(from, to), other.subarray(from, to))
+    }
+    return out
+  }
+  const steady = play(() => 384)
+  // 768 ms down to 400 ms and back, a little on each tick, as an LFO does.
+  const moved = play(i => Math.round(292 + 92 * Math.cos(i / 20)))
+  assert.ok(rms(steady) > .01, 'the grains sound')
+  assert.deepEqual(moved, steady)
+  // 8 ms is shorter than where the grains are. They have to jump, and the fade hides it.
+  const cut = play(i => i < turn ? 384 : 4)
+  const at = turn * block
+  // The largest jump from one sample to the next in the 25 ms before and after
+  const largest = from => {
+    let most = 0
+    for (let i = from; i < from + 1200; i++) most = Math.max(most, Math.abs(cut[i] - cut[i - 1]))
+    return most
+  }
+  assert.ok(largest(at) < 1.5 * largest(at - 1200))
+})

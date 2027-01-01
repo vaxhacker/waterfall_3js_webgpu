@@ -164,6 +164,18 @@ function spliceEdges(samples: Float32Array, start: number, length: number, backg
   }
 }
 
+/** A longer tape that begins with the old takes. The heads fade whatever reaches the end of a
+ * tape, but this end now lies in the middle, and a take can stop anywhere in a wave. So each
+ * lane sinks to silence there, whether the new recording goes on with it or not. */
+export function longerTape(data: Float32Array[], size: number) {
+  return data.map(old => {
+    const lane = new Float32Array(size)
+    lane.set(old)
+    spliceEdges(lane.subarray(0, old.length), 0, size)
+    return lane
+  })
+}
+
 /** Match song and tape time. A mark isolates one lane. With no marks use
  * the full take on every routed lane. Keep floating point mix headroom. */
 export function overdub(data: Float32Array[], input: Float32Array[], mark?: TapeMark) {

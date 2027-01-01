@@ -426,6 +426,40 @@ test('BLKH0LE Infinite layers input, Freeze overrides it and Size automation can
   assert.ok(render(.5).rms < before.rms * .001)
 })
 
+// Undo brings a frozen tail back while the tank decays and takes in sound. Freeze neither
+// loses nor adds anything, so the smallest part that went missing would stay missing.
+test('BLKH0LE recalls a frozen tail whole into a short, dark and sounding tank', () => {
+  // Without motion, every tank that holds the same tail gives the same samples.
+  const open = { ...defaults, audioHolePre: 0, audioHoleDecay: 1.5, audioHoleSize: 15, audioHoleLight: 40,
+    audioHoleDepth: 0, audioHoleSpin: 0, audioHoleSing: 0, audioHoleDuck: 0, audioHoleMix: 100 }
+  const freeze = { ...open, audioHoleHold: 1 }
+  const { dsp, render } = renderer(open)
+  render(.5, .3, 330)
+  dsp.update(freeze)
+  render(.5)
+  const tail = dsp.frozen()
+  assert.equal(tail?.length, 16)
+  dsp.update(open)
+  render(2, .3, 470)
+  dsp.update(freeze, tail)
+  const next = m.holeKernel(rate, freeze, tail)
+  // The early reflections of the second tone fade with a time constant of 22 ms.
+  const block = () => [0, 1].map(() => new Float32Array(128))
+  let most = 0, peak = 0
+  for (let i = 0; i < rate; i += 128) {
+    const again = block(), fresh = block()
+    dsp.process(undefined, undefined, ...again)
+    next.process(undefined, undefined, ...fresh)
+    if (i < rate / 2) continue
+    for (const side of [0, 1]) for (const [j, x] of fresh[side].entries()) {
+      most = Math.max(most, Math.abs(again[side][j] - x))
+      peak = Math.max(peak, Math.abs(x))
+    }
+  }
+  assert.ok(peak > .01, `peak ${peak}`)
+  assert.ok(most < peak * 1e-4, `${most} away from a tail with a peak of ${peak}`)
+})
+
 test('Vintage models change the actual impulse response and wait for the held tank', () => {
   const prints = m.holeModels.map((_, audioHoleModel) => {
     const { l } = impulse({ audioHoleModel, audioHoleDepth: 0 }, 44100, .7)

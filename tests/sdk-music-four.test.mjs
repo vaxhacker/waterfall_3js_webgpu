@@ -25,7 +25,7 @@ const { outputFiles } = await build({
 const {
   stereoMeters, writeTape, previousTape, overdub, paste, punch, FourEngine, renderFour, Strip, studioStock, warmStock,
   makeBank, makeConfig, RATE, BLOCK, Mods, fourPeakModule,
-  mixerBuses, fourRoutes, routeFour, fourOccupant, onFourRoutes, liveTapeEdit,
+  mixerBuses, fourRoutes, routeFour, fourOccupant, onFourRoutes, liveTapeEdit, longerTape,
 } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
@@ -891,6 +891,29 @@ test('Four consumes private capture pages without mutating borrowed clips or the
     writeTape(take, undo)
     assert.ok(take[0].every(x => x === .25))
   }
+})
+
+test('a recording past the end of a tape meets the old takes without a click on any lane', () => {
+  // 100 Hz in whole periods, so both takes start and stop at the top of a wave.
+  const tone = frames => Float32Array.from({ length: frames }, (_, n) => .5 * Math.cos((2 * Math.PI * 100 * n) / RATE))
+  const take = Array.from({ length: 4 }, () => tone(12000))
+  const before = structuredClone(take)
+  // From the very end, and from 100 frames ahead of it.
+  for (const start of [12000, 11900]) {
+    const tape = longerTape(take, start + 9600)
+    writeTape(tape, [liveTapeEdit(0, start, tone(9600), tape[0], false)])
+    for (const [i, lane] of tape.entries()) {
+      assert.equal(lane.length, start + 9600)
+      // The old takes change in their last 5 ms only.
+      assert.deepEqual(lane.slice(0, 11760), take[i].slice(0, 11760))
+      // The tone itself moves by .0065 from one frame to the next.
+      for (let n = 1; n < lane.length; n++)
+        assert.ok(Math.abs(lane[n] - lane[n - 1]) < .02, `track ${i + 1}, frame ${n}`)
+    }
+    assert.deepEqual(tape[0].slice(12240), tone(9600).slice(12240 - start))
+  }
+  // Undo goes back to the old tape as it was.
+  assert.deepEqual(take, before)
 })
 
 test('tape edits isolate lanes, retain headroom and undo against the samples that were replaced', () => {

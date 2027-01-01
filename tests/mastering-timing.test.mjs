@@ -878,6 +878,58 @@ test('a strip takes the wait of AUDIOWARMER, RIPTIDE and FUMAR0LE off its own de
   }
 })
 
+test('AUDIOWARMER, RIPTIDE and FUMAR0LE go on and off without cutting the echo or the ring beside them', async () => {
+  const previous = globalThis.AudioWorkletNode
+  try {
+    const rate = 48000, wait = 128 / rate
+    for (const { name, bypass, mix, dials, frames } of lateEffects) for (const [echo, processor, patch] of [
+      ['SPACEDUB', 'cascade-spacedub', { audioDubBypass: 0, audioDubMix: 100 }],
+      ['Comb', 'cascade-comb', { audioCombBypass: 0, audioCombMix: 100 }],
+    ]) for (const further of [false, true]) {
+      const label = `${name} ${JSON.stringify(dials)} ${further ? 'as a further copy ' : ''}after ${echo}`
+      const { ctx, node, param, advance } = graph(rate)
+      ctx.audioWorklet = { async addModule() {} }
+      let echoes = 0, copies = 0
+      globalThis.AudioWorkletNode = class extends workletStub(node, param) {
+        constructor(_ctx, id, { processorOptions }) {
+          super()
+          if (id === processor) echoes++
+          // A running SPACEDUB acknowledges the compiled program before
+          // the strip can crossfade. A missing reply is a real activation fault.
+          if (id === 'cascade-spacedub') {
+            assert.ok(processorOptions.fourierModule instanceof WebAssembly.Module)
+            assert.equal(processorOptions.confirm, true)
+            queueMicrotask(() => this.port.onmessage?.({ data: { activated: true } }))
+          }
+        }
+      }
+      // The host of a further copy tells its frames anew on each edit.
+      const copy = off => ({ key: 'copy', model: name, index: 1, frames: () => off ? 0 : frames[rate], create() {
+        copies++
+        return { input: node(), processing: !off, update() {}, silence() {}, close() {} }
+      } })
+      const frame = off => ({ ...localPatch('Drone', { ...patch, ...dials, [bypass]: 0, [mix]: 50, ...off }), alignTapeAndUndertow: true,
+        effectChains: { Drone: further ? [echo] : [echo, name] }, ...(further && { hostedChains: { Drone: [copy(off)] } }) })
+      const rack = createInsert('Drone', node(), ctx.destination)
+      rack.update(frame(), wait)
+      await rack.ready
+      for (const off of [{ [bypass]: 1 }, undefined, { [mix]: 0 }, undefined]) {
+        advance(ctx.currentTime + .5)
+        rack.update(frame(off), wait)
+        await rack.ready
+        // On or off, the strip stays as late as the others.
+        assert.equal(Math.round(rack.seconds * rate), 128, label)
+      }
+      assert.equal(echoes, 1, label)
+      assert.equal(copies, +further, label)
+      rack.close()
+    }
+  } finally {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+  }
+})
+
 // A return in a feedback loop waits outside its rack. The mixer asks the rack for its own delay.
 test('a rack without a wait keeps the lookahead of Glue and tells its host when an effect has loaded or could not', async () => {
   const previous = globalThis.AudioWorkletNode

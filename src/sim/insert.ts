@@ -3,7 +3,7 @@ import { avenueInsert } from '@waterfallsim/studio/scene/avenue-insert'
 import { eqProbe, hostEnabled } from '@waterfallsim/studio/scene/processor-routing'
 import { analogKeys } from '@waterfallsim/studio/scene/analog-design'
 import { glideLead } from '@waterfallsim/sdk/audio/nodes'
-import { alignmentFade, alignmentFill, atAudioTime, eqSeconds, rackSeconds, workletSeconds } from '@waterfallsim/studio/scene/audio-timing'
+import { alignmentFade, alignmentFill, atAudioTime, eqSeconds, lightSeconds, lightWaits, rackSeconds, workletSeconds } from '@waterfallsim/studio/scene/audio-timing'
 import type { KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import { channelEffects, effectOrder, hostedOrder, insertOrder, type HostedInsert, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
@@ -179,11 +179,14 @@ export function createInsert(
   // may use the same frame on the way to the crossfader.
   const hosts = (s: InsertFrame) => hostedOrder(id === 'Master' && !sharedMaster ? {} : s, id)
   const frames = (entry: HostedInsert) => entry.frames(ctx.sampleRate, !!ctx.audioWorklet)
+  const hostedSeconds = (s: InsertFrame) => hosts(s).reduce((n, entry) => n + frames(entry), 0) / ctx.sampleRate
+  // A light effect keeps its processor when its few frames come or go.
+  const sameFrames = (a: HostedInsert, b: HostedInsert) => lightWaits.has(a.model ?? '') || frames(a) === frames(b)
   function sameHosts(path: Path, s: InsertFrame) {
     const next = hosts(s)
     return next === path.hosted || (next.length === path.hosted.length && next.every((entry, i) => {
       const was = path.hosted[i]!
-      return was.index === entry.index && was.key === entry.key && was.model === entry.model && frames(was) === frames(entry)
+      return was.index === entry.index && was.key === entry.key && was.model === entry.model && sameFrames(was, entry)
     }))
   }
   // Preserve tails across edits unless two retained processors would form
@@ -195,7 +198,7 @@ export function createInsert(
     return path.extensions.filter(({ entry }) => {
       const { key } = entry
       const match = next.find(item => item.key === key)
-      if (!match || entry.model !== match.model || frames(entry) !== frames(match)) return false
+      if (!match || entry.model !== match.model || !sameFrames(entry, match)) return false
       if (shared.some(other => (before.indexOf(key) < before.indexOf(other)) !==
         (after.indexOf(key) < after.indexOf(other)))) return false
       shared.push(key)
@@ -287,9 +290,18 @@ export function createInsert(
   // The filters and the compensating tap must change together.
   // A separate path keeps the old pair playing while the new pair fills.
   function changesDelay(path: Path, order: Order, s: InsertFrame, clock: number) {
+    let was = path.requestedClock
+    // In the same rack a light effect went on or off at most. For its few frames the strip
+    // only moves its own tap. A new path would cut the echo of a SPACEDUB beside it, or the
+    // ring of a Comb, as both start empty there.
+    const same = sameOrder(path.order, order) && sameHosts(path, s)
+    if (same) {
+      was -= path.lightClock
+      if (clock) clock -= lightSeconds(s, keys, order, ctx.sampleRate)
+    }
     // Both add up the same waits, in another order. That can differ in the last digit.
-    return Math.abs(path.requestedClock - clock) > 1e-9 ||
-      path.extra !== hosts(s).reduce((n, effect) => n + frames(effect), 0) / ctx.sampleRate ||
+    return Math.abs(was - clock) > 1e-9 ||
+      (!same && path.extra !== hostedSeconds(s)) ||
       (path.eq?.seconds ?? 0) !== (order.includes('EQ') ? eqSeconds(s, keys, ctx.sampleRate) : 0)
   }
   function change(order: Order, handoff: Handoff, s: InsertFrame, clock: number, wait?: number) {
@@ -469,6 +481,7 @@ export function createInsert(
         } else if (wait !== undefined) fade.path.align(wait)
       }
     }
+    if (path.hosted.length) path.extra = hostedSeconds(s)
     path.update(s, wait, open, parallel, area, loudness, last)
     if (pending?.afterUpdate && !(pending.blocked && path.blocked)) {
       const prepare = pending.afterUpdate

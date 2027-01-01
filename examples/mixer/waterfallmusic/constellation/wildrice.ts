@@ -240,7 +240,18 @@ export function riceKernel(sampleRate: number, output = streamOutput) {
 
   /** Whether the grains that sound go on at another place in the recording. */
   function moves(a: Plan, b: Plan) {
-    if (!b.delay) return a.windowMs !== b.windowMs
+    if (!b.delay) {
+      if (a.windowMs === b.windowMs) return false
+      // Only a grain past the end of the shorter window jumps, or one in the last
+      // millisecond before it, where `read` fades out. An LFO can turn Window on every
+      // tick, and a fade each time would buzz.
+      const end = ms * (Math.min(a.windowMs, b.windowMs) - 1)
+      for (let i = 0; i < count; i++) {
+        const { age, plain } = voices[i]!
+        if (age > end || (dry > 0.00001 && plain > end)) return true
+      }
+      return false
+    }
     // A grain keeps the sign that the depth had at its start.
     if (a.offset !== b.offset || Math.abs(a.waveDepth) !== Math.abs(b.waveDepth)) return true
     for (let i = 0; i < b.curve.length; i++) if (a.curve[i] !== b.curve[i]) return true

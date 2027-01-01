@@ -80,6 +80,9 @@ function complete(draft: Draft, disk: Kept): Draft {
 const has = (disk: Kept, sound: HeldSound) =>
   sides.some(side => [...(disk[side]?.values() ?? [])].includes(sound))
 const recorded = ({ held, otherHeld }: Kept) => (held?.size ?? 0) + (otherHeld?.size ?? 0)
+/** Whether a draft has room for these recordings. 4 MB are 10.4 seconds in stereo at 48 kHz. */
+const fits = (sounds: readonly HeldSound[]) =>
+  sounds.flatMap(({ parts }) => parts).reduce((sum, part) => sum + part.byteLength, 0) <= 4_000_000
 
 // Compare after exact disk matches have been restored. Legacy drafts never
 // carried this count, so an intentionally empty score is not a missing take.
@@ -236,8 +239,17 @@ export class SongKeeper {
       if (!text) return
       try {
         // Older temporary copies in session storage had no id or timestamp.
-        const { id = songId(), used = 0, song, other, held, otherHeld, stored, soundsAt, expectedRecordings } =
-          JSON.parse(text)
+        const {
+          id = songId(),
+          used = 0,
+          song,
+          other,
+          held,
+          otherHeld,
+          stored,
+          soundsAt,
+          expectedRecordings,
+        } = JSON.parse(text)
         if (typeof id !== 'string' || !id || (expected && id !== expected) || !Number.isFinite(used)) return
         if (typeof song !== 'string' || (other !== undefined && typeof other !== 'string')) return
         const existing = copies.get(id)
@@ -400,7 +412,12 @@ export class SongKeeper {
         for (const song of this.found.splice(0)) song.release?.()
         if (choice === 'copy' && first.newest) {
           // Open the committed score with its own audio as a detached copy.
-          this.found.push({ copies: first.copies.slice(1), newest: undefined, checkedDisk: false, release: undefined })
+          this.found.push({
+            copies: first.copies.slice(1),
+            newest: undefined,
+            checkedDisk: false,
+            release: undefined,
+          })
         }
       }
     }
@@ -464,7 +481,7 @@ export class SongKeeper {
     })
     watch(transport, 'change')
     watch(documents, 'change')
-    const listen = () => watchHeldSounds(project.scene, this.changed)
+    const listen = () => watchHeldSounds(project.scene, this.arrived)
     listen()
     documents.addEventListener('change', listen)
     void this.settle().catch(() => undefined)
@@ -485,6 +502,19 @@ export class SongKeeper {
     this.retried = false
     this.dirty = true
     this.plan()
+  }
+  /** Other edits can wait for their save, as a page that goes away writes them to a draft. A long
+   * recording has no room there, and a browser drops a large write that is on its way when the
+   * page reloads. So it goes to the disk as soon as it is there, not after the usual pause. */
+  private readonly arrived = () => {
+    this.changed()
+    const { db, desk, saved, queue } = this
+    const disks = saved ? [saved, ...queue] : [...queue]
+    const sounds = [...(desk?.documents.sounds?.values() ?? [])]
+    if (!db || fits(sounds.filter(sound => !disks.some(disk => has(disk, sound))))) return
+    idle(() => {
+      if (!this.pressed) this.save()
+    })
   }
   private press(down: boolean) {
     this.pressed = down
@@ -516,8 +546,6 @@ export class SongKeeper {
     const stored = disks.map(disk => ({ used: disk.used, sounds: places(kept, disk) }))
     const sounds = [held, otherHeld].flatMap(shelf => [...(shelf?.values() ?? [])])
     const fresh = sounds.filter(sound => !this.saved || !disks.every(disk => has(disk, sound)))
-    const fits = (packed: readonly HeldSound[]) =>
-      packed.flatMap(({ parts }) => parts).reduce((sum, part) => sum + part.byteLength, 0) <= 4_000_000
     // All recordings, or else those that the disk does not have, or else the scores alone.
     const copies = [sounds, fresh, []]
       .filter((packed, n, all) => fits(packed) && packed.length !== all[n - 1]?.length)

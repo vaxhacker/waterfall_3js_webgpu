@@ -39,7 +39,8 @@ function recover(failure: 'read' | 'open' | 'recordings', earlier?: number) {
   const status = element('[data-status]', cover)
   cover.setAttribute('failure', '')
   status.textContent = {
-    recordings: 'Some recordings are missing from the latest score. Opening a copy keeps saved versions unchanged.',
+    recordings:
+      'Some recordings are missing from the latest score. Opening a copy keeps saved versions unchanged.',
     read: 'The saved song could not be read. Your saved versions are unchanged.',
     open: 'The studio could not open this song. Your saved versions are unchanged.',
   }[failure]

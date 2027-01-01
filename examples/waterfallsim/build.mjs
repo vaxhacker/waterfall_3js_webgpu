@@ -255,7 +255,10 @@ for (const name of [
         // The installed SDK supplies this script to both the hosted and offline
         // apps. An older package can still compile with a second deck beside Main.
         assert.ok(!js.includes('<four-output'), 'Remove the Four return from Audio Mixer')
-        assert.ok(js.includes('data-listen=') && js.includes('id="syncKey"'), 'Four needs Listen and Mixer Sync')
+        assert.ok(
+          js.includes('data-listen=') && js.includes('id="syncKey"'),
+          'Four needs Listen and Mixer Sync',
+        )
         const hosted = (await mixerPage(name))
           .replace('<head>', '<head><base href="../../">')
           .replace('<script type="module" src="./main.js"></script>', () => `<script>${js}</script>`)

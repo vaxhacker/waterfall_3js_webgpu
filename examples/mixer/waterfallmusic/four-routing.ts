@@ -308,10 +308,12 @@ export async function startFour(
           interrupted()
         }
       }
-      release.push(onOutputClose(ctx, () => {
-        stop?.()
-        return drained
-      }))
+      release.push(
+        onOutputClose(ctx, () => {
+          stop?.()
+          return drained
+        }),
+      )
       merger.connect(node)
       release.push(
         onFourRoutes(project, () => {
