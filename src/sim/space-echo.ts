@@ -15,54 +15,104 @@ type Frame = SpaceFrame
 // Three pairs of first-order all-passes. With no feedback, mixing their
 // output equally with the input makes a notch at each odd half-turn.
 // The state rotation stays orthogonal as the frequency moves.
-function phaseSweep(rate: number, clock: typeof echoTime) {
+function phaseSweep(rate: number, clock: typeof echoTime, module?: WebAssembly.Module) {
   const tau = 2 * Math.PI, glide = 1 - Math.exp(-1 / (.008 * rate))
+  const slowStep = tau * .173 / rate, limit = rate * .43
   let centre = 0, depth = 0, drift = 0, spread = 0, step = 0, feedback = 0, gate = 0
   let target = 0, interval = 0, main = 0, slow = 0, fresh = true
-  let frame: Frame
+  let nextDepth = 0, nextDrift = 0, nextSpread = 0, nextFeedback = 0, nextGate = 0
   function update(s: Frame) {
-    frame = s
     target = Math.log2(s.audioDubCenter)
     interval = tau * 1000 / (rate * clock(s.audioEchoTime, s.audioEchoClock, s.audioTempo, 7))
+    nextDepth = .02 * s.audioEchoAge
+    nextDrift = .01 * s.audioEchoFlutter
+    nextSpread = Math.PI * .01 * s.audioEchoCross
+    nextFeedback = .88 * s.audioEchoFeedback / 108
+    nextGate = +(s.audioDubCut < .5)
   }
-  function voice() {
-    const state = new Float64Array(6)
-    let last = 0
-    function tick(input: number, offset: number) {
-      const hz = 2 ** (centre + depth * Math.sin(main + offset) + drift * Math.sin(slow - offset))
-      let x = input * (1 - feedback) + feedback * last
-      for (let i = 0; i < 6; i += 2) {
-        const f = i === 0 ? hz / 2.53 : i === 2 ? hz : hz * 2.53
-        const k = Math.tan(Math.PI * Math.max(18, Math.min(rate * .43, f)) / rate)
-        const u = (1 - k) / (1 + k), v = 2 * Math.sqrt(k) / (1 + k)
-        for (let j = i; j < i + 2; j++) {
-          const z = state[j]!
-          state[j] = v * x + u * z
-          x = v * z - u * x
-        }
-      }
-      last = x
-      const y = .5 * (input + x)
-      return Math.abs(y) <= .8 ? y : Math.sign(y) * (.8 + .2 * Math.tanh(5 * (Math.abs(y) - .8)))
+  // The host can share the compiled program. Each sweep owns one fixed
+  // page. The first 128 bytes hold eight f64x2 pairs, left then right.
+  // Byte 0 is the mixed return, 16 is feedback, 32..127 are the six
+  // delay elements. Read the return in place and clear all pairs on reset.
+  function prepare() {
+    // Only direct reference callers omit the module. A selected WebAssembly
+    // sweep never runs the reference, even if setup fails before playback.
+    if (module === undefined) return { six: undefined, state: new Float64Array(16) }
+    try {
+      const memory = new WebAssembly.Memory({ initial: 1, maximum: 1 })
+      const { six } = new WebAssembly.Instance(module, { env: { memory } }).exports
+      if (typeof six !== 'function') throw new Error('Missing six export')
+      return { six, state: new Float64Array(memory.buffer, 0, 16) }
+    } catch (cause) {
+      throw new Error('SPACEDUB phaser · WebAssembly setup failed · ' + String(cause), { cause })
     }
-    return { tick, clear() { last = 0; state.fill(0) } }
   }
-  const left = voice(), right = voice()
+  const { six, state } = prepare()
+  let failure: Error | undefined
+  // Generate sweep frequencies in Hz and prewarp each pole here so both
+  // paths use exactly the same trigonometry through clock and depth edits.
+  function frequency(offset: number) {
+    return 2 ** (centre + depth * Math.sin(main + offset) + drift * Math.sin(slow - offset))
+  }
+  function pole(hz: number) {
+    return Math.tan(Math.PI * Math.max(18, Math.min(limit, hz)) / rate)
+  }
+  function voice(input: number, hz: number, ear: number) {
+    let x = input * (1 - feedback) + feedback * state[2 + ear]!
+    for (let i = 0; i < 6; i += 2) {
+      const k = pole(i === 0 ? hz / 2.53 : i === 2 ? hz : hz * 2.53)
+      const u = (1 - k) / (1 + k), v = 2 * Math.sqrt(k) / (1 + k)
+      for (let j = i; j < i + 2; j++) {
+        const index = 4 + 2 * j + ear, z = state[index]!
+        state[index] = v * x + u * z
+        x = v * z - u * x
+      }
+    }
+    state[2 + ear] = x
+    state[ear] = .5 * (input + x)
+  }
+  function sweep(l: number, r: number) {
+    const a = frequency(0), b = spread === 0 ? a : frequency(spread)
+    if (six) {
+      try {
+        // In-phase sweeps share the poles. Their histories stay separate.
+        const low = pole(a / 2.53), mid = pole(a), high = pole(a * 2.53)
+        state[0] = state[1] = NaN
+        if (a === b) six(l, r, feedback, low, low, mid, mid, high, high)
+        else six(l, r, feedback, low, pole(b / 2.53), mid, pole(b), high, pole(b * 2.53))
+        if (!Number.isFinite(state[0]) || !Number.isFinite(state[1]))
+          throw new Error('Invalid or incomplete stereo output from six')
+      } catch (cause) {
+        // A trap may have rotated only part of the history. Even a later
+        // circuit reset must not make this instance eligible for reuse.
+        failure = new Error('SPACEDUB phaser · WebAssembly processing failed · ' + String(cause), { cause })
+        throw failure
+      }
+      return
+    }
+    voice(l, a, 0)
+    voice(r, b, 1)
+  }
+  function saturate(y: number) {
+    return Math.abs(y) <= .8 ? y : Math.sign(y) * (.8 + .2 * Math.tanh(5 * (Math.abs(y) - .8)))
+  }
   const out = { l: 0, r: 0 }
   function tick(l: number, r: number) {
+    if (failure) throw failure
     const g = fresh ? 1 : glide
     fresh = false
     centre += g * (target - centre)
-    depth += g * (.02 * frame.audioEchoAge - depth)
-    drift += g * (.01 * frame.audioEchoFlutter - drift)
-    spread += g * (Math.PI * .01 * frame.audioEchoCross - spread)
-    feedback += g * (.88 * frame.audioEchoFeedback / 108 - feedback)
-    gate += g * (+(frame.audioDubCut < .5) - gate)
+    depth += g * (nextDepth - depth)
+    drift += g * (nextDrift - drift)
+    spread += g * (nextSpread - spread)
+    feedback += g * (nextFeedback - feedback)
+    gate += g * (nextGate - gate)
     step += g * (interval - step)
-    out.l = left.tick(l * gate, 0)
-    out.r = right.tick(r * gate, spread)
+    sweep(l * gate, r * gate)
+    out.l = saturate(state[0]!)
+    out.r = saturate(state[1]!)
     main += step
-    slow += tau * .173 / rate
+    slow += slowStep
     if (main >= tau) main -= tau
     if (slow >= tau) slow -= tau
     return out
@@ -70,8 +120,7 @@ function phaseSweep(rate: number, clock: typeof echoTime) {
   function reset() {
     main = slow = 0
     fresh = true
-    left.clear()
-    right.clear()
+    state.fill(0)
   }
   return { update, tick, reset }
 }
@@ -89,7 +138,7 @@ export function echoPartsSource() {
 
 /** One circular tape per channel. The input gate is upstream of the
  * tape and spring, leaving the tape feedback and spring free to ring out. */
-export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
+export function echoKernel(rate: number, initial: Frame & { fourierModule?: WebAssembly.Module }, clock: typeof echoTime,
   transport: ReturnType<typeof echoTransport>, parts = echoParts) {
   const { recorder, tape, springBank, line, scatter, defaults } = parts
   const reel = recorder(rate, tape, defaults)
@@ -425,7 +474,7 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
   }
   // Crossfade only when entering or leaving the phaser. The original
   // circuits retain their tape, and never pay for an idle sweep.
-  const sweep = parts.phaser(rate, clock)
+  const sweep = parts.phaser(rate, clock, initial.fourierModule)
   const fade = Math.ceil(.012 * rate)
   let selected = false, progress = 0, played = false
   function update(frame: Frame) {
