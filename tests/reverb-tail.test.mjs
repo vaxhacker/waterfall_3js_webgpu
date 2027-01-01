@@ -438,7 +438,11 @@ function renderRoom(name, rate, seconds, patch = {}, edit) {
     proc.process([[dry.subarray(i, i+128), new Float32Array(128)]], [[l.subarray(i, i+128), r.subarray(i, i+128)]])
   }
   proc.port.onmessage({ data: 'close' })
-  assert.equal(proc.process([[]], [[l, r]]), false)
+  // A real worklet receives a fresh output quantum after close. Passing
+  // the captured impulse here would let shutdown clear the entire take.
+  const last = [new Float32Array(128), new Float32Array(128)]
+  assert.equal(proc.process([[]], [last]), false)
+  for (const ear of last) assert.deepEqual(ear, new Float32Array(128))
   return [l, r]
 }
 const energy = x => x.reduce((s, v) => s + v*v, 0)
