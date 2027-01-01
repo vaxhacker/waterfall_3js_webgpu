@@ -13,6 +13,8 @@ export interface TapNote {
   note: number
   velocity: number
 }
+/** Monitored notes enter ahead of every device, even when PX moves. */
+export const rollInput = '@input'
 /** One note of a piano roll. `late` is there when it was a delayed step that sounds
  * past the end of its pattern. It counts the turns of the roll before the first one
  * with this note, because by then its step has not played yet. */
@@ -27,7 +29,7 @@ export interface TakeNote {
   note: number
   velocity: number
   late?: number
-  /** The generator this note came from, when a roll combines several sources. */
+  /** The input or generator this note came from in an ordered chain. */
   source?: string
 }
 /** The notes a track has of its own, from the piano roll. They repeat after `length`.
@@ -117,7 +119,11 @@ function readTake(take: MidiTake): MidiTake {
     )
       throw TypeError('Invalid track note')
     const { at, length: duration, note, velocity, late } = hit
-    if (Object.hasOwn(hit, 'source') && (!hit.source || !captured?.includes(hit.source)))
+    if (
+      Object.hasOwn(hit, 'source') &&
+      hit.source !== rollInput &&
+      (!hit.source || !captured?.includes(hit.source))
+    )
       throw TypeError('Invalid roll note source')
     if (Object.hasOwn(hit, 'releaseVelocity') && !integer(hit.releaseVelocity!, 0, 127))
       throw RangeError('Invalid release velocity')

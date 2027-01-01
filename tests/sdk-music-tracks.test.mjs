@@ -707,6 +707,66 @@ test('ordered follower divides the line once while another device turns its page
   assert.equal(count.mock.callCount(), 64)
 })
 
+test('ordered roll keeps monitored input ahead of a moved PX while editing', t => {
+  const { p, s, docs } = chainDesk(t)
+  s.setStep(2, 1, { note: 60, velocity: 91 })
+  s.setRouting(1, { feed: { source: 2, stage: 'post' } })
+  addDevice(p, 1, 'chain:pitch')
+  s.editChain(1, { set: { semitones: 7 } })
+  on(p, 1, 'px').moveTo(1)
+  addDevice(p, 1, 'generator:millrace')
+  const heard = () => s.score(1).notes.map(h => [h.note, h.velocity])
+  const before = heard()
+  assert.deepEqual(before[0], [67, 91])
+  s.setNotes(1, s.written(1))
+  assert.deepEqual(heard(), before)
+  docs.load(docs.save())
+  assert.deepEqual(heard(), before)
+})
+
+test('ordered roll never retriggers Stairwell at a shared Fourfalls boundary', t => {
+  const { p, s } = chainDesk(t)
+  addDevice(p, 1, 'generator:fourfalls')
+  addDevice(p, 1, 'chain:stairwell')
+  const heard = () => s.score(1).notes.map(h => [h.note, h.velocity])
+  const before = heard()
+  assert.ok(before.length)
+  s.setNotes(1, s.written(1))
+  assert.deepEqual(heard(), before)
+})
+
+test('ordered roll edits the input of a legacy Spin Rack only once', t => {
+  const { p, s, toggle } = chainDesk(t)
+  addDevice(p, 1, 'generator:spinrack')
+  for (const step of [1, 2, 3]) s.setStep(1, step, { note: 36, velocity: 90 })
+  const state = s.generator(1)
+  state.patches.spinrack.stepSource = 1
+  s.setGenerator(1, state)
+  assert.deepEqual(s.written(1).notes.map(h => h.note), [36, 36, 36])
+  s.setNotes(1, s.written(1))
+  const heard = () => s.score(1).notes.map(h => h.note)
+  assert.deepEqual(heard(), [36, 48, 36])
+  toggle('generator:spinrack')
+  assert.deepEqual(heard(), [36, 48, 36])
+})
+
+test('ordered empty Note Water Motel keeps its pulse through power and respects an empty take', t => {
+  const { p, s, toggle } = chainDesk(t)
+  addDevice(p, 1, 'generator:notemotel')
+  const state = s.generator(1)
+  state.patches.notemotel.stepSource = 1
+  s.setGenerator(1, state)
+  const heard = () => s.score(1).notes.map(h => h.note)
+  const before = heard()
+  assert.ok(before.length)
+  toggle('generator:notemotel')
+  assert.deepEqual(heard(), before)
+  s.setNotes(1, s.written(1))
+  assert.deepEqual(heard(), before)
+  s.setNotes(1, { length: 16, notes: [] })
+  assert.deepEqual(heard(), [])
+})
+
 test('ordered first roll edit leaves a generator behind Range audible', t => {
   const { p, s, docs } = chainDesk(t)
   addDevice(p, 1, 'chain:range')

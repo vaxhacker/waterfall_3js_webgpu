@@ -169,7 +169,9 @@ function process(p: Patch, s: Score) {
   for (let j = 0; j < events.length; ) {
     const start = events[j]!.at
     let added = 0
-    while (j < events.length && events[j]!.at === start) {
+    // A stored start plus duration can miss the next attack by one
+    // floating point unit. They form a single boundary, not a new strike.
+    while (j < events.length && events[j]!.at - start <= 4 * Number.EPSILON * Math.max(1, start)) {
       if (events[j++]!.start) {
         size++
         added++

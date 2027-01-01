@@ -1,5 +1,6 @@
 import {
   latestTurn,
+  rollInput,
   RoutingCycle,
   validateRouting,
   type TrackRouting,
@@ -580,6 +581,7 @@ export class StepSequence extends EventTarget {
     if (id && state.patches[id]?.stepSource && this.sources[i]!.stages?.some(stage => stage.id === id)) {
       const score = this.score(this.primary(track), sourceKey(track, id))
       const input = generators[id]!.keys && score.held ? [...score.held, ...score.notes] : score.notes
+      if (!input.length && this.emptyPulse(track, id)) return
       return this.stageInput(state, input)
     }
     if (
@@ -661,7 +663,8 @@ export class StepSequence extends EventTarget {
       if (before.active && !before.patches[before.active]?.stepSource) captured.add(before.active)
       const remain = [...captured].filter(id => next.active === id || next.stages?.some(s => s.id === id))
       // Removing a source leaves its editable notes in the main roll.
-      for (const hit of take.notes) if (hit.source && !remain.includes(hit.source)) delete hit.source
+      for (const hit of take.notes)
+        if (hit.source && hit.source !== rollInput && !remain.includes(hit.source)) delete hit.source
       if (remain.length) take.captured = remain
       else delete take.captured
     }
@@ -1207,7 +1210,12 @@ export class StepSequence extends EventTarget {
     const captured = take?.active
       ? take.captured
       : source.stages
-          ?.filter(s => !s.bypass && s.id !== 'px' && !source.patches[s.id]?.stepSource)
+          ?.filter(
+            s =>
+              !s.bypass &&
+              s.id !== 'px' &&
+              (!source.patches[s.id]?.stepSource || this.emptyPulse(track, s.id)),
+          )
           .map(s => s.id)
     this.connect(
       this.routes.with(
@@ -1900,12 +1908,12 @@ export class StepSequence extends EventTarget {
   /** The sounding cells of one track over the whole cycle. A delay past the end
    * lands `late` laps on, at that lap's own time. Chosen bars have the cells that
    * land in them in the song, so a delay can bring one in from the bar before. */
-  private grid(track: number, straight = false) {
+  private grid(track: number, straight = false, bypass = false) {
     const i = track - 1
     const source = this.sources[i]!
     if (
       !this.pxEnabled(track) ||
-      (!straight && source.active && !source.layer) ||
+      (!straight && !bypass && source.active && !source.layer) ||
       this.routes[i]!.take?.active ||
       this.routes[i]!.feed
     )
@@ -2058,7 +2066,7 @@ export class StepSequence extends EventTarget {
         add(hit.voice, hit.note, hit.velocity, hit.start, hit.end, hit)
       return notes
     }
-    if (source.active) {
+    if (!bypass && source.active) {
       const hits = this.generatorBars(i + 1, source)
       const before = this.beforeRecall
       const earlier =
@@ -2086,7 +2094,7 @@ export class StepSequence extends EventTarget {
         }
       }
     }
-    for (const { voice, late, step, note, start, end } of this.grid(i + 1)) {
+    for (const { voice, late, step, note, start, end } of this.grid(i + 1, false, bypass)) {
       if (late <= this.lap)
         add(
           voice,
@@ -2270,8 +2278,16 @@ export class StepSequence extends EventTarget {
     return result
   }
   private writtenLane(track: number, plan: EventPlan) {
-    const pre = this.prepared(track - 1, plan, true)
-    return this.sourceNotes(track, plan, pre, 'raw')
+    const i = track - 1
+    const { active, patches, stages } = this.sources[i]!
+    // Older songs store one follower directly on the lane. Edit its
+    // incoming strikes too, so a rotor never rotates its own output.
+    const follower =
+      !!active && !!patches[active]?.stepSource && (!!generators[active]!.keys || active === 'spinrack')
+    const pre = this.prepared(i, plan, true, follower)
+    const strikes = this.sourceNotes(track, plan, pre, 'raw')
+    if (stages?.length && this.routes[i]!.feed) for (const hit of strikes) hit[printed] ??= rollInput
+    return strikes
   }
   private sourceNotes(
     track: number,
@@ -2295,7 +2311,12 @@ export class StepSequence extends EventTarget {
       if (stage.bypass || stage.id === 'px') continue
       // The editor owns the strikes that feed a follower, not a recording
       // of its output that the follower would then transform once more.
-      if (mode === 'raw' && this.sources[i]!.patches[stage.id]?.stepSource) continue
+      if (
+        mode === 'raw' &&
+        this.sources[i]!.patches[stage.id]?.stepSource &&
+        !this.emptyPulse(track, stage.id)
+      )
+        continue
       const input = mode + ':' + stage.id
       if (inputs) inputs[input] = score.notes
       if (score.part) {
@@ -2394,6 +2415,27 @@ export class StepSequence extends EventTarget {
       ...(this.lap === 0 && chainWraps(this.chains[n - 1]!) ? { first: true as const } : {}),
     }
   }
+  // Note Water Motel uses its pulse when the track has never had any input.
+  // A rest, a filtered signal and a deliberately silent take must stay silent.
+  private emptyPulse(lane: number, id: string) {
+    if (id !== 'notemotel') return false
+    const { feed, take } = this.routes[lane - 1]!
+    const stages = this.sources[lane - 1]!.stages
+    return (
+      !feed &&
+      !take?.active &&
+      !!stages &&
+      stages.every(s => s.id === 'px' || (s.id === id && !s.after)) &&
+      !this.notePattern(lane)
+        .steps.slice(0, this.length)
+        .some(step => step.velocity) &&
+      !channelNumbers.some(
+        n =>
+          n !== lane &&
+          (this.playsInto(n, this.primary(lane)) || this.routes[n - 1]!.to === this.primary(lane)),
+      )
+    )
+  }
   private stageInput(state: GeneratorState, notes: readonly Hit[]) {
     return this.drivenBars(
       state,
@@ -2433,9 +2475,9 @@ export class StepSequence extends EventTarget {
         : !take?.active || stages.some(s => s.id === 'px')
           ? 'px'
           : stages.toSorted(sourceOrder).find(s => take.captured?.includes(s.id))?.id
-    if (!stages || !take?.active || !take.captured?.length) return groups.set(first, notes)
+    if (!stages || !take?.active) return groups.set(first, notes)
     for (const hit of notes) {
-      const id = hit[printed] ?? first
+      const id = hit[printed] === rollInput ? undefined : (hit[printed] ?? first)
       const row = groups.get(id) ?? []
       row.push(hit)
       groups.set(id, row)
@@ -2511,7 +2553,12 @@ export class StepSequence extends EventTarget {
     const notes: Hit[] = stage.layer ? [...score.notes] : []
     const current = this.sources[i]!
     const take = this.routes[i]!.take
-    if (take?.active && take.captured?.includes(id) && !current.patches[id]?.stepSource) return score
+    if (
+      take?.active &&
+      take.captured?.includes(id) &&
+      (!current.patches[id]?.stepSource || id === 'notemotel')
+    )
+      return score
     const input = generators[id]!.keys && score.held ? [...score.held, ...score.notes] : score.notes
     // PX, monitored notes and preceding stages already passed the track
     // rack. Apply it only to newly introduced independent voices here.
@@ -2533,7 +2580,10 @@ export class StepSequence extends EventTarget {
       // A different device can turn its page on every bar. Divide this
       // input again only when the follower's own patch changes.
       if (previous !== page.patches[id]) {
-        driven = patches[id]?.stepSource ? this.stageInput(state, input) : undefined
+        driven =
+          patches[id]?.stepSource && (input.length || !this.emptyPulse(lane, id))
+            ? this.stageInput(state, input)
+            : undefined
         previous = page.patches[id]
       }
       const line = driven ? driven[bar]!.notes : generate(state, this.length, undefined, this.sourceBar(bar))
