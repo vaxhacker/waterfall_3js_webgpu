@@ -43,6 +43,9 @@ class SignalWaterfall {
     // Shift the small source image by elapsed time, independent of pixel
     // density and timer jitter. Leave gaps after a hold or a stalled tab.
     const row = Math.floor(performance.now() / rowMs)
+    // The live contour can refresh faster than history. Upload at most one
+    // raster row per 50 ms interval, even on a high-refresh-rate display.
+    if (row === this.previous) return
     const delta = Math.min(rows, row - this.previous)
     this.previous = row
     const pixels = this.image.data
@@ -79,7 +82,9 @@ export class SignalTraces {
       if (!entry) return
       const { width, height } = entry.contentRect
       if (!width || !height) return
-      this.scale = Math.min(3, window.devicePixelRatio || 1)
+      // The response curve, handles and labels remain vector-sharp. Only the
+      // 512-bin live trace needs a pixel buffer, including in an expanded window.
+      this.scale = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(720000 / (width * height)))
       const w=Math.max(1,Math.round(width*this.scale)), h=Math.max(1,Math.round(height*this.scale))
       if (this.canvas.width === w && this.canvas.height === h && this.fill) return
       this.canvas.width=w

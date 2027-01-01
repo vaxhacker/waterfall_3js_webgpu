@@ -227,6 +227,53 @@ try {
   assert.ok(await hold.isDisabled())
   assert.deepEqual(await page.evaluate(() => window.writes),[])
   assert.deepEqual(await page.evaluate(() => window.longLabels),[])
+  // A full-screen background keeps its analyser while switching display
+  // settings. Only views using the meter worklet need to attach one.
+  const desktop = await page.evaluate(async () => {
+    const scope = document.createElement('spectra-scope')
+    scope.setAttribute('projection', '')
+    scope.inert = true
+    scope.style.cssText = 'position:fixed;inset:0;width:2560px;height:1440px'
+    const ctx = new OfflineAudioContext(2, 48000, 48000)
+    const tap = ctx.createGain()
+    scope.audio = { state:'running', scopeTap: () => tap }
+    scope.playing = scope.audible = true
+    document.body.append(scope)
+    const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
+    const canvas = () => scope.shadowRoot.querySelector('.trace')
+    for (let i = 0; i < 50 && (!scope.reader || canvas().width === 300); i++) await frame()
+    const reader = scope.reader
+    const sizes = [canvas().width, canvas().height]
+    const meters = [!!scope.measure]
+    let renders = 0
+    const update = scope.update.bind(scope)
+    scope.update = changes => { renders++; update(changes) }
+    for (let i=0; i<10; i++) {
+      scope.configuration = { ...scope.configuration }
+      await scope.updateComplete
+    }
+    const repeats = renders
+    for (const view of ['Loudness', 'Levels', 'Stereo field', 'Waterfall']) {
+      scope.configuration = { ...scope.configuration, view }
+      await scope.updateComplete
+      meters.push(!!scope.measure)
+    }
+    // A display-only change arriving with an unrelated settings update still paints.
+    const next = scope.configuration
+    next.display.light = 113
+    scope.configuration = next
+    scope.settings = {}
+    await scope.updateComplete
+    const light = canvas().style.filter
+    const same = !!reader && reader === scope.reader
+    scope.remove()
+    return { sizes, meters, repeats, light, same, closed: !scope.reader && !scope.measure && !scope.repaint && !scope.timer }
+  })
+  assert.ok(desktop.sizes[0] * desktop.sizes[1] <= 1300000 && desktop.sizes[0] >= 1200)
+  assert.deepEqual(desktop.meters, [false, true, true, true, false])
+  assert.equal(desktop.repeats, 0)
+  assert.match(desktop.light, /^brightness\((113%|1\.13)\)$/)
+  assert.ok(desktop.same && desktop.closed)
   assert.deepEqual(errors,[])
   console.log('Offline pass-through, stereo, levels, loudness, dials, hold, narrow layouts and cleanup passed',checks,widths)
 } finally {
