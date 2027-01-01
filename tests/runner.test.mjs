@@ -20,6 +20,7 @@ import { cpuPlan, defaultBatchSize, distribute, gpuLanes, nativePlan, redwoodLan
 // These have their own CLI and often require local recordings, a native
 // device or a reference checkout. Their helpers still need a caller.
 const studies = [
+  'firefox', // Installed Firefox, using a fresh profile and a production build.
   'spectra-meters-device', // Muted Chrome, with optional review pictures.
   'the-squirts/run', 'the-squirts/deep', 'the-squirts/listen-tour', 'the-squirts/report', 'the-squirts/music', 'the-squirts/map', 'the-squirts/masks', 'the-squirts/release', 'the-squirts/jog-listen',
   'felis-drink', 'felis-plates', 'felis-studio', 'felis-study/profiles', 'felis-study/run', 'felis-study/audit',
@@ -252,13 +253,14 @@ test('startup waits for four main frames even when the loading canvas draws firs
     getCurrentTexture() { return this.canvas }
   }
   const queue = new GPUQueue()
-  const lab = { device: { queue }, canvas: {}, sim: { time: 0 } }
+  const lab = { device: { queue }, canvas: { width: 1920, height: 714 }, sim: { time: 0 } }
   const scope = {
     GPUQueue, GPUCanvasContext, performance: { now: () => 120 },
     document: { querySelector: selector => selector === 'cascade-lab' ? { lab } : null },
     boot: { frames: [], reveal: 100 },
   }
-  observeStartupFrames({ scope })
+  const submissions = []
+  observeStartupFrames({ scope, onMain: at => submissions.push(at) })
   const main = new GPUCanvasContext(lab.canvas)
   const preview = new GPUCanvasContext({ dataset: { loadingView: 'opening' } })
   const other = new GPUCanvasContext({})
@@ -275,6 +277,7 @@ test('startup waits for four main frames even when the loading canvas draws firs
   assert.equal(startupOutcome(scope), false)
   for (let i = 0; i < 5; i++) {
     lab.sim.time = i / 60
+    if (i === 1) Object.assign(lab.canvas, { width: 960, height: 357 })
     assert.equal(main.getCurrentTexture(), lab.canvas)
     new GPUQueue().submit([])
     assert.equal(scope.boot.frames.length, Math.min(i, 4))
@@ -283,6 +286,8 @@ test('startup waits for four main frames even when the loading canvas draws firs
   }
   assert.equal(startupOutcome(scope), false)
   await Promise.resolve()
+  assert.deepEqual(submissions, [120, 120, 120, 120, 120])
+  assert.deepEqual(scope.boot.frames.map(f => [f.width, f.height]), [[1920, 714], [960, 357], [960, 357], [960, 357]])
   assert.deepEqual(scope.boot.frames.map(f => f.clock), [0, 1 / 60, 2 / 60, 3 / 60])
   assert.deepEqual(startupOutcome(scope), { error: null })
 })

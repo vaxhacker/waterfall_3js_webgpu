@@ -1,5 +1,13 @@
+import geometry from '../materials/field.bin'
+import { startScanDownload } from '@waterfallsim/studio/graphics/first-device'
 import code from './loading-view.wgsl'
 import { geo } from '@waterfallsim/studio/graphics/vertex-layouts'
+
+// The hosted landscape can start its mesh transfer without importing
+// the full terrain generator. The offline edition has the bytes already.
+export function startLandscapeDownload() {
+  if (typeof geometry === 'string') startScanDownload(geometry)
+}
 
 const pending = new WeakMap<GPUDevice, Promise<GPURenderPipeline | undefined>>()
 

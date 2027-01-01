@@ -98,6 +98,8 @@ const options = {
       'gpu/renderer',
       'gpu/coverage',
       'gpu/render-quality',
+      'gpu/opening',
+      'gpu/post-processing',
       'gpu/render-targets',
       'gpu/scene-attachments',
       'gpu/bank-draw',

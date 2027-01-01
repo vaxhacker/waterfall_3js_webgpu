@@ -1,4 +1,9 @@
-import { appleMobile, handheldScreen, softwareAdapter } from '@waterfallsim/studio/scene/texture-budget'
+import {
+  appleMobile,
+  handheldScreen,
+  quickOpening,
+  softwareAdapter,
+} from '@waterfallsim/studio/scene/texture-budget'
 export { handheldScreen, softwareAdapter } from '@waterfallsim/studio/scene/texture-budget'
 import type { startPlan } from '@waterfallsim/studio/graphics/pipelines'
 
@@ -12,6 +17,8 @@ interface Graphics {
 interface Pending {
   graphics?: Promise<Graphics>
   terrain?: Worker
+  pack?: QuickPack
+  scans?: { url: string; body: Promise<ArrayBuffer> }
   pipelines?: Promise<Plan | undefined>
 }
 type Page = typeof globalThis & { waterfallOpening?: Pending }
@@ -63,13 +70,74 @@ async function openAdapter(adapter: GPUAdapter) {
   return { adapter, device }
 }
 
+// Only the explicit Quick test build supplies this small set of descriptors.
+// A late response must never duplicate work already started by the renderer.
+interface QuickRecord {
+  key: string
+  module: GPUShaderModuleDescriptor
+  groups: GPUBindGroupLayoutDescriptor[]
+  state: Omit<GPURenderPipelineDescriptor, 'layout' | 'vertex' | 'fragment'>
+  vertex: Omit<GPUVertexState, 'module'>
+  fragment: Omit<GPUFragmentState, 'module'>
+}
+interface QuickPack {
+  device?: GPUDevice
+  jobs: Map<string, { code: string; shader: GPUShaderModule; pipeline: Promise<GPURenderPipeline> }>
+}
+
+async function startPack(early: Pending, graphics: Promise<Graphics>, url: string) {
+  const pack: QuickPack = { jobs: new Map() }
+  early.pack = pack
+  const [{ device, adapter }, records] = await Promise.all([
+    graphics,
+    fetch(url, { priority: 'high' }).then(async response => {
+      if (!response.ok) return []
+      return (await response.json()) as QuickRecord[]
+    }),
+  ])
+  if (early.pack !== pack || softwareAdapter(adapter) || !device.createRenderPipelineAsync) return
+  pack.device = device
+  for (const { key, groups, module, state, vertex, fragment } of records) {
+    const shader = device.createShaderModule(module)
+    const bindGroupLayouts = groups.map(group => device.createBindGroupLayout(group))
+    const job = device.createRenderPipelineAsync({
+      ...state,
+      layout: device.createPipelineLayout({ bindGroupLayouts }),
+      vertex: { ...vertex, module: shader },
+      fragment: { ...fragment, module: shader },
+    })
+    void job.catch(() => {})
+    pack.jobs.set(key, { code: module.code, shader, pipeline: job })
+  }
+}
+
+// Reuse a module only when the live shader generator agrees with the
+// early file. ShaderSource still owns the cache and its full-detail twins.
+export function quickModule(device: GPUDevice, code: string) {
+  const pack = (globalThis as Page).waterfallOpening?.pack
+  if (pack?.device !== device) return
+  for (const job of pack.jobs.values()) if (job.code === code) return job.shader
+}
+
+export function takeQuickPack(device: GPUDevice) {
+  const early = (globalThis as Page).waterfallOpening
+  const pack = early?.pack
+  if (!early || !pack) return
+  delete early.pack
+  return pack.device === device ? pack.jobs : undefined
+}
+
 export function startOpening() {
   // On mobile, establish the recovery marker and budget before GPU or
   // worker creation. The normal Lab path acquires the same single device.
   if (!navigator.gpu?.requestAdapter || location.protocol === 'file:' || appleMobile()) return
   const page = globalThis as Page
-  const pending: Pending = { graphics: requestGraphics() }
+  const graphics = requestGraphics()
+  const pending: Pending = { graphics }
   page.waterfallOpening = pending
+  const pack = document.currentScript?.dataset.quick
+  if (pack && quickOpening(location) && !handheldScreen())
+    void startPack(pending, graphics, pack).catch(() => {})
   // The app reports the actual error when it claims this same promise.
   void pending.graphics?.catch(() => pending.terrain?.terminate())
   const url = document.querySelector<HTMLMetaElement>('meta[name=terrain-worker]')?.content
@@ -106,6 +174,28 @@ export function takeGraphics() {
   const result = early.graphics
   delete early.graphics
   return result
+}
+
+// Claim the preloaded bytes before compilation holds up fetch callbacks.
+// Only the app decodes the scans. A late app and the normal path both
+// retain the original retry behaviour after a network error.
+export function startScanDownload(url: string) {
+  const early = (globalThis as Page).waterfallOpening
+  if (!early || early.scans) return
+  const body = fetch(url).then(response => {
+    if (!response.ok) throw Error('Unable to load landscape scans.')
+    return response.arrayBuffer()
+  })
+  void body.catch(() => {})
+  early.scans = { url, body }
+}
+
+export function takeScanDownload(url: string) {
+  const early = (globalThis as Page).waterfallOpening
+  const scans = early?.scans
+  if (!early || !scans) return
+  delete early.scans
+  if (scans.url === url) return scans.body
 }
 
 export function takeTerrainWorker() {

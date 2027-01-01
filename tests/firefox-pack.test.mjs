@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { quickPasses } from '../build/quick-passes.mjs'
+import { deviceForAudit, m } from './gpu-commands.mjs'
+
+const nextTurn = () => new Promise(resolve => setImmediate(resolve))
+const bundle = await quickPasses()
+
+function page(t, fetch, path = '?lite=quick') {
+  const device = deviceForAudit()
+  const jobs = [], modules = []
+  const make = device.createShaderModule.bind(device)
+  device.createShaderModule = spec => {
+    modules.push(spec)
+    return make(spec)
+  }
+  device.createRenderPipelineAsync = async spec => {
+    jobs.push(spec)
+    return device.createRenderPipeline(spec)
+  }
+  const adapter = {
+    info: { vendor: 'nvidia' }, limits: { maxTextureDimension2D: 8192 },
+    features: new Set(), requestDevice: async () => device,
+  }
+  for (const [key, value] of Object.entries({
+    fetch,
+    GPUShaderStage: { VERTEX: 1, FRAGMENT: 2, COMPUTE: 4 },
+    navigator: { gpu: { requestAdapter: async () => adapter } },
+    screen: { width: 3440, height: 1280 },
+    matchMedia: () => ({ matches: false }),
+    location: new URL(path, 'https://test.invalid/'),
+    document: { currentScript: { dataset: { quick: bundle.name } }, querySelector: () => null, addEventListener() {} },
+    waterfallOpening: undefined,
+  })) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { value, writable: true, configurable: true })
+    t.after(() => {
+      if (before) Object.defineProperty(globalThis, key, before)
+      else delete globalThis[key]
+    })
+  }
+  m.startOpening()
+  return { device, jobs, modules }
+}
+
+test('the early Quick file matches live GPU descriptors and compiles each pipeline only once', async t => {
+  const { device, jobs, modules } = page(t, async url => {
+    assert.equal(url, bundle.name)
+    return new Response(bundle.text)
+  })
+  assert.match(bundle.name, /^quick-[0-9a-f]{16}\.json$/)
+  await nextTurn()
+  assert.equal(jobs.length, 3)
+  const ordinary = m.pipelinePlan(deviceForAudit(), 'rgba8unorm', true, 'Real', true).now()
+  const live = await m.pipelinePlan(device, 'rgba8unorm', true, 'Real', true).prepare()
+  for (const name of ['pool', 'spray', 'rocks']) {
+    const spec = ordinary[name]
+    const matches = jobs.filter(job => job.label === spec.label)
+    assert.equal(matches.length, 1, name)
+    const [job] = matches
+    assert.deepEqual(job.layout.bindGroupLayouts, spec.layout.bindGroupLayouts)
+    assert.deepEqual(job.vertex, spec.vertex)
+    assert.deepEqual(job.fragment, spec.fragment)
+    assert.deepEqual(job.depthStencil, spec.depthStencil)
+    assert.equal(live[name].vertex.module, job.vertex.module)
+    assert.equal(modules.filter(spec => spec.code === job.vertex.module.code).length, 1, name)
+    const detailed = live.forView({ [name]: true })(live[name])
+    assert.notEqual(detailed.vertex.module, job.vertex.module, 'lost full-detail variant of ' + name)
+  }
+  assert.equal(m.takeQuickPack(device), undefined)
+})
+
+test('different shader source invalidates both the module and its corresponding early job', async t => {
+  const records = JSON.parse(bundle.text)
+  const pool = records.find(record => record.key === 'pool')
+  pool.module.code += ' // mismatched'
+  const { device, jobs } = page(t, async () => new Response(JSON.stringify(records)))
+  await nextTurn()
+  const live = await m.pipelinePlan(device, 'bgra8unorm', true, 'Real', true).prepare()
+  const matches = jobs.filter(job => job.label === live.pool.label)
+  assert.equal(matches.length, 2)
+  assert.notEqual(live.pool.vertex.module, matches[0].vertex.module)
+  assert.equal(live.pool.vertex.module, matches[1].vertex.module)
+})
+
+test('a late pack, a failed fetch and a device change all leave normal compilation available', async t => {
+  for (const mode of ['late', 'failed', 'replacement']) {
+    await t.test(mode, async t => {
+      const wait = Promise.withResolvers()
+      const { device, jobs } = page(t, () => wait.promise)
+      if (mode === 'failed') wait.reject(Error('interrupted'))
+      if (mode === 'replacement') wait.resolve(new Response(bundle.text))
+      await nextTurn()
+      const target = mode === 'replacement' ? deviceForAudit() : device
+      if (mode === 'replacement') target.createRenderPipelineAsync = async spec => {
+        jobs.push(spec)
+        return target.createRenderPipeline(spec)
+      }
+      const opening = jobs.length
+      const p = await m.pipelinePlan(target, 'bgra8unorm', true, 'Real', true).prepare()
+      wait.resolve(new Response(bundle.text))
+      await nextTurn()
+      assert.equal(jobs.slice(opening).filter(job => job.label === p.pool.label).length, 1)
+    })
+  }
+})
+
+test('a rejected early pipeline retries just that pass from the live descriptor', async t => {
+  const { device } = page(t, async () => new Response(bundle.text))
+  const create = device.createRenderPipelineAsync.bind(device)
+  const fallback = device.createRenderPipeline.bind(device)
+  const retried = []
+  device.createRenderPipelineAsync = async spec => {
+    if (spec.fragment.entryPoint === 'poolFS') throw Error('rejected')
+    return create(spec)
+  }
+  device.createRenderPipeline = spec => {
+    if (spec.fragment.entryPoint === 'poolFS') retried.push(spec.label)
+    return fallback(spec)
+  }
+  await nextTurn()
+  const live = await m.pipelinePlan(device, 'bgra8unorm', true, 'Real', true).prepare()
+  assert.deepEqual(retried, [live.pool.label])
+})
+
+test('a scene hash skips the early file and terrain bytes have one consumer', async t => {
+  const requests = []
+  page(t, async url => {
+    requests.push(url)
+    return new Response(new Uint8Array([4, 2]))
+  }, '?lite=quick#p=a')
+  await nextTurn()
+  assert.deepEqual(requests, [])
+  m.startScanDownload('field.bin')
+  m.startScanDownload('field.bin')
+  const data = await m.takeScanDownload('field.bin')
+  assert.deepEqual([...new Uint8Array(data)], [4, 2])
+  assert.equal(m.takeScanDownload('field.bin'), undefined)
+  assert.deepEqual(requests, ['field.bin'])
+})

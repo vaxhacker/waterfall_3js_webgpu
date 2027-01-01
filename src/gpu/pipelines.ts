@@ -1,10 +1,11 @@
 import type { LandPart } from '@waterfallsim/studio/scene/land-parts'
 import type { FallsLook } from '@waterfallsim/studio/scene/real-falls'
-import { orderedPasses } from '@waterfallsim/studio/scene/render-priority'
+import { orderedPasses, SurfaceRefinement } from '@waterfallsim/studio/scene/render-priority'
 import { firPasses, xmasPasses } from '@waterfallsim/studio/graphics/christmas/passes'
 import { CoveragePipelines, ordinary, type Variant } from '@waterfallsim/studio/graphics/coverage'
 import type { CoatPlant, CoatSupport } from '@waterfallsim/studio/graphics/moss-coat'
 import { warmMossTiles } from '@waterfallsim/studio/graphics/moss-tiles'
+import { takeQuickPack } from '@waterfallsim/studio/graphics/first-device'
 import { exposePipelines, pipelineCache } from '@waterfallsim/studio/graphics/pipeline-cache'
 import type { SceneProp } from '@waterfallsim/studio/graphics/props'
 import { redwoodPasses } from '@waterfallsim/studio/graphics/redwoods/passes'
@@ -18,6 +19,7 @@ import {
   type LandPass,
   landForms,
   type OpeningDetails,
+  quickPasses,
   type StainedPass,
   scenePasses,
 } from '@waterfallsim/studio/graphics/scene-passes'
@@ -62,8 +64,9 @@ export function startPlan(
   effects = commonEffects,
   plain = effects === openingEffects,
   sheet: FallsLook | null = null,
+  quick = false,
 ) {
-  const plan = pipelinePlan(device, format, plain, null)
+  const plan = pipelinePlan(device, format, plain, null, quick)
   // A late start knows the actual sheet. Use the hint cache so overlapping
   // scene preparation joins that same job even while it is still running.
   const hints: typeof effects = sheet === null ? effects : [fallsPass('Curtain', 'clear', sheet), ...effects]
@@ -83,9 +86,10 @@ export function pipelinePlan(
   format: GPUTextureFormat,
   plain = false,
   initialLook: FallsLook | null = '',
+  quick = false,
 ) {
   const firstCurtain = initialLook === null ? undefined : fallsPass('Curtain', 'clear', initialLook)
-  const specs = scenePasses(device, format, plain)
+  const specs = scenePasses(device, format, plain, quick)
   const {
     core,
     named,
@@ -130,10 +134,24 @@ export function pipelinePlan(
   const boilingKey = (part: FallsLayer, rock: Rock, look: FallsLook, stain: boolean) =>
     `boiling ${stain ? 'stained ' : ''}${fallsPass(part, rock, look)}`
   const lands = new Map<string, Promise<void> | undefined>()
+  let refinement: SurfaceRefinement | undefined
+  const refined = new Map<FirstPass, GPURenderPipeline>()
   const library = {
     ...specs.layouts.groups,
     format,
     plain,
+    quick: plain && quick,
+    refineFrame(at: number, eligible: boolean) {
+      refinement?.frame(at, eligible && !variants.busy, index => {
+        const pass = quickPasses[index]!
+        const key = 'refined ' + pass
+        return warm(key, detailed(pass, true))?.then(() => {
+          const pipeline = cache.get(key)
+          if (pipeline) refined.set(pass, pipeline)
+          return !!pipeline
+        })
+      })
+    },
     warmDetails(needs: OpeningDetails, shaped?: boolean) {
       for (const key of detailOrder)
         if (needs[key]) warm(`complete ${key}`, detailed(key), key === 'captureSky' ? undefined : shaped)
@@ -141,10 +159,15 @@ export function pipelinePlan(
     /** Resolve the material before choosing the matching mask attachments.
      * A second renderer or a reflection may use a different scene this frame. */
     forView(needs: OpeningDetails | undefined, target: Variant = ordinary): Variant {
-      if (!needs || !firstPasses.some(key => needs[key])) return target
+      // A refined pass becomes visible only after asynchronous installation.
+      // Coverage attachments keep their already-prepared variants.
+      const useRefined = target === ordinary && refined.size > 0
+      if (!needs || (!useRefined && !firstPasses.some(key => needs[key]))) return target
       return pipeline => {
         const key = opening.get(pipeline)
-        return target(key && needs[key] ? optional(`complete ${key}`, detailed(key)) : pipeline)
+        if (key && needs[key]) return target(optional(`complete ${key}`, detailed(key)))
+        if (key && useRefined) return refined.get(key) ?? pipeline
+        return target(pipeline)
       }
     },
     masked: variants.masked,
@@ -423,9 +446,14 @@ export function pipelinePlan(
      * launch. Optional hints stay outside the shared readiness promise. */
     async prepare(serial = false, hints: readonly Effect[] = []) {
       if (!device.createRenderPipelineAsync) return this.now()
-      const compile = async (spec: GPURenderPipelineDescriptor) => {
+      const packed = plain && quick && !serial ? takeQuickPack(device) : undefined
+      const compile = async (spec: GPURenderPipelineDescriptor, pass?: Pass) => {
         try {
-          return variants.remember(await device.createRenderPipelineAsync(spec), spec)
+          const job = pass ? packed?.get(pass) : undefined
+          const pipeline = await (job && job.shader === spec.vertex.module
+            ? job.pipeline
+            : device.createRenderPipelineAsync(spec))
+          return variants.remember(pipeline, spec)
         } catch (error) {
           // A rejected mobile shader can lose the device. Repeating it
           // synchronously reports only the later invalid pipeline instead.
@@ -437,7 +465,7 @@ export function pipelinePlan(
       const starts = new Map<string, () => Promise<void> | void>()
       for (const pass of passes)
         starts.set(pass, async () => {
-          built[pass] = track(pass, await compile(core[pass]))
+          built[pass] = track(pass, await compile(core[pass], pass))
         })
       if (firstCurtain)
         starts.set(firstCurtain, async () => {
@@ -452,13 +480,27 @@ export function pipelinePlan(
           })
         }
       }
+      const started = quick ? performance.now() : 0
       const shared: Promise<void>[] = []
       for (const key of orderedPasses([...starts.keys()])) {
         const job = starts.get(key)!()
         if (serial) await job
         else if (job) shared.push(job)
       }
+      // A fast cache hit alone says nothing about an uncached upgrade. Ask
+      // whether queue completions can get past the outstanding compiles.
+      let fence = Infinity
+      if (plain && quick && !serial) {
+        void device.queue.onSubmittedWorkDone().then(
+          () => {
+            fence = performance.now()
+          },
+          () => {},
+        )
+      }
       await Promise.all(shared)
+      if (fence - started < 100 && performance.now() - fence >= 65)
+        refinement = new SurfaceRefinement(quickPasses.length)
       return Object.assign(exposed, built)
     },
   }

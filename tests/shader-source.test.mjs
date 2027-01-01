@@ -468,3 +468,173 @@ test('compacting the packaged shaders a second time preserves their exact text',
     assert.equal(compactShader(shipped), shipped, path)
   }
 })
+
+test('the quick opening has a smaller shader set and restores every full material on demand', () => {
+  const plan = (plain, quick) => m.pipelinePlan(deviceForAudit(), 'bgra8unorm', plain, 'Real', quick).now()
+  const fast = plan(true, true), first = plan(true, false), full = plan(false, false)
+  const surface = (p, name) => {
+    if (name === 'realCurtain') return p.falls('Curtain', 'clear', 'Real')
+    if (name === 'realGlisten') return p.falls('Glisten', 'clear', 'Real')
+    return p[name]
+  }
+  const code = pipeline => pipeline.fragment.module.code
+  let lean = 0, normal = 0
+  for (const key of ['pool', 'realCurtain', 'realGlisten', 'spray', 'rocks', 'scanned']) {
+    const cheap = surface(fast, key), ordinary = surface(first, key)
+    const restored = fast.forView({ [key]: true })(cheap)
+    assert.ok(code(restored) === code(surface(full, key)), key)
+    assert.ok(code(cheap).length < code(ordinary).length, key)
+    if (key === 'scanned' || key === 'rocks') {
+      assert.match(code(cheap), /fn quickStone\(/)
+      assert.doesNotMatch(code(restored), /quickStone/)
+    }
+    assert.equal(fast.forView({})(cheap), cheap)
+    assert.deepEqual(cheap.depthStencil, ordinary.depthStencil)
+    assert.deepEqual(cheap.fragment.targets, ordinary.fragment.targets)
+    assert.deepEqual(cheap.fragment.constants, ordinary.fragment.constants)
+    lean += code(cheap).length
+    normal += code(ordinary).length
+  }
+  assert.ok(lean < normal * .55, `${lean} of ${normal} characters`)
+  for (const get of [
+    p => p.poolWater(false, true), p => p.poolWater(true, false), p => p.bank('rocks', ['gorge']),
+    p => p.falls('Curtain', 'clear', 'Real', true), p => p.falls('Glisten', 'clear', 'Surge'),
+  ]) assert.ok(code(get(fast)) === code(get(first)))
+})
+
+test('quick mode uses the Laptop budget only for the dedicated URL', () => {
+  for (const path of ['/', '/?lite=1', '/?lite=ultra', '/?lite=quick#p=a', '/?lite=quick&other=1'])
+    assert.equal(m.quickOpening(new URL(path, 'https://example.test')), false)
+  assert.equal(m.quickOpening(new URL('https://example.test/?lite=quick')), true)
+  const laptop = m.laptopStart(m.unrestricted, 'quick')
+  assert.equal(laptop.edge, 1280)
+  assert.equal(m.materialSide(false, laptop), 1024)
+  assert.equal(m.materialSide(false, m.laptopStart(m.deviceProfiles['Ultra light'], 'quick')), 512)
+})
+
+test('a quick pass upgrades after the job finishes and keeps existing mask variants', async t => {
+  const device = deviceForAudit()
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  device.createRenderPipelineAsync = async spec => {
+    await new Promise(resolve => setImmediate(resolve))
+    now = 120
+    return device.createRenderPipeline(spec)
+  }
+  const plan = m.pipelinePlan(device, 'bgra8unorm', true, 'Real', true)
+  const p = await plan.prepare()
+  const before = p.spray
+  const masked = p.forView({}, p.masked)(before)
+  let release
+  device.createRenderPipelineAsync = spec => new Promise(resolve => { release = () => resolve(device.createRenderPipeline(spec)) })
+  let time = performance.now()
+  for (let i = 0; i < 61; i++) {
+    time += 33
+    p.refineFrame(time, true)
+  }
+  assert.equal(p.forView({})(before), before)
+  release()
+  await p.settled()
+  const restored = p.forView({})(before)
+  assert.notEqual(restored, before)
+  assert.equal(restored.label, 'particleFS refined')
+  assert.equal(p.forView({}, p.masked)(before), masked)
+  assert.equal(p.forView({ spray: true })(before).label, 'particleFS complete')
+})
+
+test('a fast cached batch without queue progress cannot trigger speculative upgrades', async () => {
+  const device = deviceForAudit()
+  const p = await m.pipelinePlan(device, 'bgra8unorm', true, 'Real', true).prepare()
+  let started = 0
+  device.createRenderPipelineAsync = async spec => {
+    started++
+    return device.createRenderPipeline(spec)
+  }
+  for (let i = 0; i < 200; i++) p.refineFrame(i * 33, true)
+  assert.equal(started, 0)
+})
+
+test('quick color keeps zone corrections and restores shared grading when needed', () => {
+  const base = {
+    ...m.preset(0), gradeMix: 100, gradeBypass: false, paletteAmount: 0, eqMix: 100,
+    zonePoolSaturation: 12,
+  }
+  assert.equal(m.sharedGradeNeeded(base), false)
+  for (const key of ['neutralTint', 'neutralBrightness', 'eq1Shift', 'eq3Saturation', 'eq7Vibrance', 'eq8Brightness']) {
+    const settings = { ...base, [key]: 1 }
+    assert.equal(m.sharedGradeNeeded(settings), true, key)
+    assert.equal(m.sharedGradeNeeded({ ...settings, eqMix: 0 }), false, key)
+  }
+  const palette = { ...base, eqMix: 0, paletteAmount: 1 }
+  assert.equal(m.sharedGradeNeeded(palette), true)
+  assert.equal(m.sharedGradeNeeded({ ...palette, gradeMix: 0 }), false)
+  assert.equal(m.sharedGradeNeeded({ ...palette, gradeBypass: true }), false)
+  const details = m.openingDetails(base, false, true)
+  for (const key of ['pool', 'realCurtain', 'realGlisten', 'spray', 'rocks', 'scanned'])
+    assert.equal(details[key], true, key)
+  const fast = m.pipelinePlan(deviceForAudit(), 'bgra8unorm', true, 'Real', true).now()
+  const graded = fast.forView(details)(fast.pool)
+  assert.match(fast.pool.fragment.module.code, /fn gradeCoverage\(/)
+  assert.doesNotMatch(fast.pool.fragment.module.code, /fn gradeWeight\(/)
+  assert.match(graded.fragment.module.code, /fn gradeWeight\(/)
+})
+
+test('quick photographic output restores the normal finish for optional effects and camera dives', () => {
+  const fast = m.pipelinePlan(deviceForAudit(), 'bgra8unorm', true, 'Real', true).now()
+  const normal = m.pipelinePlan(deviceForAudit(), 'bgra8unorm', true, 'Real').now()
+  const source = pass => pass.fragment.module.code
+  assert.ok(source(fast.output).length < source(normal.output).length * .8)
+  assert.ok(source(fast.completeOutput) === source(normal.output))
+  assert.deepEqual(fast.output.fragment.targets, normal.output.fragment.targets)
+  assert.deepEqual(fast.output.fragment.constants, normal.output.fragment.constants)
+  assert.doesNotMatch(source(fast.output), /if\(damageLevel>0\.|if\(g\.julia\.x>0\./)
+  const base = { ...m.preset(0), ao: false, diveEnabled: false, demo: 'Off', look: 'Photorealistic' }
+  assert.equal(m.needsPostExtras(base), false)
+  assert.equal(m.needsPostExtras({ ...base, look: 'Ultra photorealistic' }), false)
+  assert.equal(m.needsPostExtras(base, true), true)
+  for (const settings of [{ look: 'N64' }, { demo: 'Plasma' }, { diveEnabled: true }, { ao: true },
+    ...['glitch', 'julia', 'soap', 'interference', 'saverDim', 'saverSpot', 'lampFlare', 'flare', 'bowVeil', 'etchMix', 'monoMix', 'colorBands', 'glowInk', 'diagram'].map(key => ({ [key]: 1 }))])
+    assert.equal(m.needsPostExtras({ ...base, ...settings }, false), true, JSON.stringify(settings))
+  for (const [quick, ao, expected] of [[true, false, false], [true, true, true], [false, true, false]]) {
+    const jobs = []
+    m.warmPost({ quick, warm: key => jobs.push(key) }, { ...base, ao }, false)
+    assert.equal(jobs.includes('completeOutput'), expected)
+  }
+})
+
+test('Quick daylight tracks both views and restores optional skies on a change', () => {
+  const plan = quick => m.pipelinePlan(deviceForAudit(), 'bgra8unorm', quick, 'Real', quick).now()
+  const fast = plan(true), full = plan(false)
+  const source = pass => pass.fragment.module.code
+  const home = m.preset(0)
+  const details = (settings, grade = false) => m.openingDetails({ ...home, ...settings }, false, grade, true)
+  for (const key of ['sky', 'captureSky']) {
+    assert.equal(details({})[key], false, key)
+    assert.match(source(fast[key]), /fn woodland\(/)
+    assert.doesNotMatch(source(fast[key]), /fn (stormBank|digitalSky|starField)\(/)
+    for (const change of [{ sky: 'Moonlight' }, { backdrop: 'Deep space' }, { weather: 'Rain' },
+      ...['Outer space', 'Lunar surface', 'Frozen moon', 'Lake cliff'].map(region => ({ region })),
+      { look: 'N64' }, ...['planet', 'sunBPower', 'sundogs', 'lightning', 'aerialHaze', 'neonSun'].map(k => ({ [k]: 1 }))]) {
+      const needed = details(change)
+      assert.equal(needed[key], true, JSON.stringify(change))
+      assert.ok(source(fast.forView(needed)(fast[key])) === source(full[key]), key)
+    }
+  }
+  assert.ok(details({ horizonStyle: 'Mountains' }).sky)
+  assert.ok(details({}, true).sky)
+  assert.match(source(fast.spray), /fn releasePoint\(/)
+  assert.doesNotMatch(source(fast.spray), /fn sheetWhole\(/)
+  assert.match(source(fast.forView(details({ jetSpray: 1 }))(fast.spray)), /fn sheetWhole\(/)
+})
+
+test('leaves retain their own motion and grade when the precipitation shader is omitted', () => {
+  const p = m.pipelinePlan(deviceForAudit(), 'bgra8unorm', true, 'Real', true).now()
+  const leaves = p.leafWeather.fragment.module.code
+  const storm = p.weather.fragment.module.code
+  assert.match(leaves, /fn driftingLeaf\(/)
+  assert.match(leaves, /fn gradeWeight\(/)
+  assert.doesNotMatch(leaves, /fn (stormSeed|weatherImmersion|spraySpectrum)\(/)
+  assert.match(storm, /fn stormSeed\(/)
+  assert.ok(leaves.length < storm.length)
+  assert.deepEqual(p.leafWeather.fragment.targets, p.weather.fragment.targets)
+})

@@ -1275,6 +1275,17 @@ Run `npm run play -- --test --px24` for the PX24 pattern editor in Chrome. It ch
 
 Run `node tests/check-link-release.mjs ../previous-checkout` with a trusted earlier checkout to compare every preset after a Bloom edit. The check uses that release’s writer and reader, applies any known release corrections, and reports settings that still differ.
 
+To measure [Firefox startup](PERFORMANCE.md#firefox-on-an-ultrawide-display), use Node 22 or newer, an installed Firefox and a fresh `npm run build`. Set `FIREFOX_BIN` if `firefox` is outside your path. Run `npm run test:firefox -- --headed` to test 3440 × 1280 and 1920 × 1080. Without `--headed`, Firefox runs headless and may lack hardware WebGPU.
+
+```sh
+node tests/shader-modules.mjs
+npm run test:firefox -- --headed --viewport 3440x1280 --unrestricted --mbps 24 --shaders
+```
+
+Each size gets a fresh temporary profile and a second visit to the same local page. Repeat `--viewport` to choose several sizes. `--unrestricted` adds a full-resolution pair alongside Auto fit. `--mbps` limits total download bandwidth across requests. `--shaders` runs the generated shader check. For a machine with a known timing budget, `--max-reveal-ms` sets the longest allowed time before the launch screen disappears.
+
+Read one JSON report per visit. Check the first frame dimensions, the fourth queue completion, the simulation clock and `reveal` in milliseconds from navigation. The preview has its own canvas and timing. A failed profile fails the suite even if the other profiles pass. On a test host where Firefox disables WebGPU, `--enable-webgpu` opts the temporary profile into WebGPU and overrides its graphics blocklist. Record that override with the results.
+
 Run `node tests/shader-modules.mjs` and open `.cache/shaders.html` in Firefox to check the generated shaders with its WebGPU compiler. The file is self-contained. A failed shader lists its name, line and column when available. After a water shader change, also open Jade Monsoon and Miners Falls and check that the water moves.
 
 Run `node tests/tension.test.mjs` for the drop, wall, waves, blends and saved settings. With `CASCADE_DAWN` set, it also compares the WebGPU slopes with the sample. Run `npm run play -- --test --interface --tension` for the drop controls, phone interaction, scene splash, Liquid Love and Explorer.
