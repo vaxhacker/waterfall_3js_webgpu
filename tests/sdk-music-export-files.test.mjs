@@ -119,6 +119,7 @@ test('the bundled worker measures the entire mix before writing one WAV in bound
     constructor(url) {
       urls.push(url)
       // Run the actual worker source with real transferable buffers and structured-cloned Blobs.
+      // The test runner uses --input-type=module. Keep it out of this CommonJS worker.
       this.thread = new Thread(`
         const { parentPort, workerData } = require('node:worker_threads')
         globalThis.postMessage = data => parentPort.postMessage(data)
@@ -126,7 +127,7 @@ test('the bundled worker measures the entire mix before writing one WAV in bound
           require('node:vm').runInThisContext(source)
           parentPort.on('message', data => onmessage({ data }))
         })
-      `, { eval: true, workerData: resolveObjectURL(url) })
+      `, { eval: true, execArgv: [], workerData: resolveObjectURL(url) })
       this.thread.on('message', data => {
         replies++
         pending--
