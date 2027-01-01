@@ -187,7 +187,9 @@ class LegoweltDrum extends LitElement {
     }
     // A second strike can beat the rack's redraw after a marker edit.
     if (this.readAfterWarp !== this.face) delete this.readAfterWarp
-    const settings = padSettings(this.currentFace().patch, this.pad)
+    const current = this.currentFace()
+    if (before) this.input.retimeOthers(this.pad, before, current)
+    const settings = padSettings(current.patch, this.pad)
     this.warpDrag.preview(settings)
     if (settings.chop !== this.p.chop || settings.pick !== this.p.pick || settings.slice !== this.p.slice) {
       this.marker = undefined

@@ -95,6 +95,25 @@ test('the bundled pad worklet plays each hit at its audio frame while the page i
   }
 })
 
+test('a hit below sensitivity cannot silence the first free-LFO attack in the worklet', async () => {
+  const patch = {
+    preset: 0, 'p0.sensitivity': 40,
+    'p0.lfo1Shape': 3, 'p0.lfo1Sync': 1, 'p0.lfo1Division': 3, 'p0.lfo1Retrig': 0,
+    'p0.route1Source': 1, 'p0.route1Target': 4, 'p0.route1Depth': 100,
+  }
+  const listen = async miss => {
+    const { post, read } = await preview(48000)
+    const down = { type: 'down', note: 36, tempo: 120, patch, sounds: [[0, padSound(0, 0)]] }
+    if (miss) post({ ...down, at: 0, rev: 1, key: 'soft', velocity: 20 })
+    read(12000)
+    post({ ...down, at: .25, rev: 2, key: 'loud', velocity: 127 })
+    return read(4000).left
+  }
+  const first = await listen(false)
+  assert.ok(sounds(first))
+  assert.deepEqual(await listen(true), first)
+})
+
 test('the pad worklet keeps short taps, chokes and slice order across delayed speaker strikes', async () => {
   const { replies, post, read } = await preview(48000)
   const patch = { preset: 0, 'p0.play': 2, 'p0.release': 2, 'p0.chop': 4, 'p0.pick': 1,

@@ -45,6 +45,41 @@ async function pads(t, preview = false) {
   return { ...desk, root, flush, pad, field, read, set, nav, pointer, key, events }
 }
 
+test('tempo and restored Warp settings follow every layer of a held pad', async t => {
+  const { window, row, root, pointer, pad, flush } = await pads(t, true)
+  const blocks = []
+  window.AudioContext = class extends window.EventTarget {
+    currentTime = 0
+    sampleRate = 48000
+    resume = async () => {}
+    close = async () => {}
+    createBuffer(n, size, rate) {
+      const data = Array.from({ length: n }, () => new Float32Array(size))
+      return { duration: size / rate, getChannelData: i => data[i] }
+    }
+    createBufferSource() { return { connect() {}, disconnect() {}, start() { blocks.push(this) } } }
+  }
+  row().settings.write({
+    note1: 36, 'p0.play': 2, 'p1.play': 2, 'p0.warp': 2, 'p1.warp': 2,
+    'p0.warpBeats': 1, 'p1.warpBeats': 1,
+  })
+  await flush()
+  await pointer(pad(0), 1)
+  const face = root.host
+  const voices = face.input.player.active.map(v => v.voice.reader)
+  assert.equal(voices.length, 2)
+  const tempo = face.face.tempo === 90 ? 120 : 90
+  face.face = { ...face.face, tempo }
+  await face.updateComplete
+  blocks.shift().onended()
+  assert.deepEqual(Array.from(voices, v => v.s.tempo), [tempo, tempo])
+  face.face = { ...face.face, patch: { ...face.face.patch, 'p1.warpAnchor': 23 } }
+  await face.updateComplete
+  blocks.shift().onended()
+  assert.equal(voices[1].s.patch.warpAnchor, 23)
+  window.dispatchEvent(new window.Event('blur'))
+})
+
 test('two Warp markers retime a held pad locally and make one song edit on release', async t => {
   const { window, row, root, field, set, read, pointer, pad, nav, flush, project } = await pads(t, true)
   const blocks = []

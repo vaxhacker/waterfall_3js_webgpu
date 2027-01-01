@@ -87,7 +87,7 @@ class PadProcessor extends AudioWorkletProcessor {
         const earlier = queue[i]!
         if (earlier.type === 'down') for (const v of earlier.voices) this.projected[v.pad] = v.turn
       }
-      this.origin = Math.min(this.origin, frame)
+      const origin = Math.min(this.origin, frame)
       const voices = this.player.prepare(
         patch,
         tempo,
@@ -95,12 +95,13 @@ class PadProcessor extends AudioWorkletProcessor {
         { note, velocity, at: 0, length: 1 },
         1,
         this.projected,
-        frame - this.origin,
+        frame - origin,
       )
       if (!voices.length) {
         this.ack(key, rev)
         return
       }
+      this.origin = origin
       // An audible live press supersedes strikes still waiting for the
       // original speaker. A press below the threshold leaves them alone.
       if (!event.scheduled) {
