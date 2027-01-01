@@ -12,7 +12,7 @@ import {
 } from '@waterfallmusic/sdk/constellation/bank'
 import { chaseGesture } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import { copyWindow } from '@waterfallmusic/sdk/constellation/sounding'
-import type { InsertClock } from '@waterfallmusic/sdk/constellation/inserts'
+import type { InsertClock } from '@waterfallmusic/sdk/constellation/strips'
 import type { Attack, Frame, NoteGrid, Patch } from '@waterfallmusic/sdk/constellation/types'
 import { panGuard, type StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 
