@@ -1,4 +1,4 @@
-import { fourier } from '@waterfallsim/sdk/audio/fourier'
+import { fourier, workletFourier } from '@waterfallsim/sdk/audio/fourier'
 
 export const spectralProcessor = 'cascade-spectral-eq'
 
@@ -386,21 +386,24 @@ function kernel(rate: number, initial: readonly (SpectralBand | undefined)[], to
 /** The processor itself, for tests, offline work and pages without audio modules. */
 export const spectralEQ = (rate: number, bands: readonly (SpectralBand | undefined)[], past?: readonly SpectralPast[]) => kernel(rate, bands, tools, past)
 
-/** Create the node with processorOptions { bands }. Post a new list of bands
+/** Create the node with processorOptions { bands } and an optional compiled
+ * fourierModule for its transforms. Post a new list of bands
  * at any time, true or false to start and stop its readings, or 'close' when
  * the node is disconnected. */
 export function spectralSource() {
   const parts = Object.entries(tools).map(([name, part]) => `${name}: ${part.toString()}`)
   return `
   const tools = {${parts.join(',\n')}}
+  const selectFFT = (${workletFourier.toString()})(tools.fourier)
   const kernel = ${kernel.toString()}
   // A new processor takes over from the one before, see dynamic-eq.ts.
   const kernels = new Map()
   registerProcessor('${spectralProcessor}', class extends AudioWorkletProcessor {
     constructor({processorOptions}) {
       super()
-      const { bands, id, after } = processorOptions
-      this.eq = kernel(sampleRate, bands, tools, kernels.get(after)?.state())
+      const { bands, id, after, fourierModule } = processorOptions
+      const fourier = selectFFT(fourierModule)
+      this.eq = kernel(sampleRate, bands, { ...tools, fourier }, kernels.get(after)?.state())
       if (id) kernels.set(id, this.eq)
       this.watched = false
       this.due = 0

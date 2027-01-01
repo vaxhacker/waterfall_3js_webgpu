@@ -25,6 +25,9 @@
 - Open the pink Waterfall Four cassette. Use Tape To on Audio Mixer strips to send several parts to one track, or leave every tap off to record Main in stereo. Tape Only lets you listen to the deck alone.
 - Drag a waveform to move one part early or late. Master Scrub moves all four together. Spin the exposed reels, set a loop or link playback to the song.
 - Blend reverb and parallel limiting, adjust the EQ, and switch the tape, valves and PHATCAMP circuit on or off. Each tape holds up to two minutes and lasts for this session. Choose Print, then Export cassette WAV before leaving the page.
+- Opal Falls Arcade keeps playing after an invalid input sample and uses less processing time between notes without cutting off echoes.
+- WaterfallMusic uses less processing time for long reverb tails, spectral EQ, Ice Sieve, Prismist, Opal Falls Arcade, Frosthold and Fog Parlor on browsers with WebAssembly SIMD.
+- Play and export skip extra setup for static equalizers. Opal Falls Arcade, Prismist and Frosthold start with the settings you chose for the first audio block.
 
 ## 1.30.0 · Set the length, meter and loop in WaterfallMusic
 

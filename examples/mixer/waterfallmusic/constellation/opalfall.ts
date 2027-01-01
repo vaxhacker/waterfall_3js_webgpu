@@ -1,4 +1,4 @@
-import { fourier } from '@waterfallsim/sdk/audio/fourier'
+import { fourier, fourierNode, prepareFourier, workletFourier } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
@@ -146,6 +146,7 @@ export function opalKernel(
   board: ReturnType<typeof opalBoard>,
   shifter = matchedShifter,
   makeQueue: typeof pulseQueue = pulseQueue,
+  module?: WebAssembly.Module,
 ) {
   const size = 2 ** Math.round(Math.log2(rate * 0.021))
   const hop = size / 4,
@@ -155,10 +156,32 @@ export function opalKernel(
     re = new Float64Array(size),
     im = new Float64Array(size)
   const window = Float64Array.from({ length: size }, (_, i) => 0.5 - 0.5 * Math.cos((tau * i) / size))
+  // The FFT plan can be shared across processors. These phases belong to
+  // this instrument alone and must survive between hops, even in silence.
+  // Put the analysis and all eight histories in one fixed allocation so
+  // changing the voice count never creates a new view on the audio thread.
+  function phaseBank() {
+    if (!module || half < 2 || half > 4096) return
+    const stride = (half + 1) * Float64Array.BYTES_PER_ELEMENT
+    const pages = Math.ceil((9 * stride) / 65536)
+    try {
+      const memory = new WebAssembly.Memory({ initial: pages, maximum: pages })
+      const { advance } = new WebAssembly.Instance(module, { env: { memory } }).exports
+      if (typeof advance === 'function') return { memory, advance }
+    } catch {
+      // A restricted worklet can still use the scalar phase loop below.
+    }
+  }
+  const bank = phaseBank()
+  const plane = (i: number) =>
+    bank
+      ? new Float64Array(bank.memory.buffer, i * (half + 1) * Float64Array.BYTES_PER_ELEMENT, half + 1)
+      : new Float64Array(half + 1)
   const power = new Float64Array(half + 1),
-    frequency = new Float64Array(half + 1)
+    frequency = plane(0)
   const angle = new Float64Array(half + 1),
     previous = new Float64Array(half + 1)
+  let lastBin = 0
   const peaks = new Uint16Array(half + 1)
   const maxPeriod = Math.ceil(rate * 1.5)
   const loop = new Float32Array(maxPeriod)
@@ -166,10 +189,10 @@ export function opalKernel(
   const source = new Float32Array(2 * size)
   const pulses = makeQueue<{ step: number; time: number; swing: number }>()
   const limit = (v: number) => Math.max(-1, Math.min(1, v))
-  const voices = Array.from({ length: 8 }, () => ({
+  const voices = Array.from({ length: 8 }, (_, i) => ({
     wheel: new Float32Array(0),
     feedback: new Float32Array(size * 2),
-    phase: new Float64Array(half + 1),
+    phase: plane(i + 1),
     overlap: new Float32Array(size),
     note: 0,
     goal: 0,
@@ -379,7 +402,12 @@ export function opalKernel(
       angle[k] = phase
       power[k] = a * a + b * b
     }
+    // Use the same power floor as synthesis. A quiet bin can still
+    // influence the frequency analysis above, but needs no peak lookup.
+    lastBin = 0
     for (let k = 1; k < half; k++) {
+      if (power[k]! < 1e-14) continue
+      lastBin = k
       let strongest = k
       for (let j = Math.max(1, k - 2); j <= Math.min(half - 1, k + 2); j++)
         if (power[j]! > power[strongest]!) strongest = j
@@ -388,20 +416,35 @@ export function opalKernel(
   }
   function synthesize(v: (typeof voices)[number]) {
     v.overlap.copyWithin(0, hop).fill(0, size - hop)
+    if (bank) {
+      bank.advance(v.phase.byteOffset, half * Float64Array.BYTES_PER_ELEMENT, v.ratio - 1)
+    } else {
+      for (let k = 1; k < half; k++) {
+        const d = frequency[k]! * (v.ratio - 1)
+        v.phase[k] = (v.phase[k]! + (d * tau) / 4) % tau
+      }
+    }
+    // The old overlap still drains, and phases keep advancing while
+    // silent. Only the new inverse transform and its scratch can be
+    // skipped. Echoes already in the delay line keep playing normally.
+    if (!lastBin) return
     re.fill(0)
     im.fill(0)
-    for (let k = 1; k < half; k++) {
-      const d = frequency[k]! * (v.ratio - 1)
-      v.phase[k] = (v.phase[k]! + (d * tau) / 4) % tau
-    }
-    for (let k = 1; k < half; k++) {
+
+    // The peak is within two bins of k and its measured frequency
+    // differs by at most another two. When shifting up, every bin
+    // at or beyond half / ratio + 4 must land past Nyquist. Stop
+    // here only after advancing ALL phases for the next pitch change.
+    const ratio = v.ratio
+    const end = ratio > 1 ? Math.min(lastBin + 1, Math.ceil(half / ratio) + 4) : lastBin + 1
+    for (let k = 1; k < end; k++) {
       if (power[k]! < 1e-14) continue
       const peak = peaks[k]!
-      const move = Math.round(frequency[peak]! * (v.ratio - 1))
+      const move = Math.round(frequency[peak]! * (ratio - 1))
       const j = k + move
       if (j <= 0 || j >= half) continue
       const phi = angle[k]! + v.phase[peak]!
-      const amplitude = Math.sqrt(power[k]!) * (move % 2 ? -1 : 1)
+      const amplitude = Math.sqrt(power[k]!) * (move & 1 ? -1 : 1)
       re[j] = re[j]! + Math.cos(phi) * amplitude
       im[j] = im[j]! + Math.sin(phi) * amplitude
     }
@@ -422,6 +465,9 @@ export function opalKernel(
   ) {
     const p = patch
     if (!p) return
+    // Reject invalid samples in each channel before mixing to mono.
+    // Even a single NaN in the phase history can mute later notes.
+    const spectral = p.algorithm && p.notes
     for (let n = 0; n < outL.length; n++) {
       while (pulses.next && pulses.next.time <= time + n / rate) {
         const beat = pulses.take()!
@@ -433,11 +479,13 @@ export function opalKernel(
         if (p.walk && board.chord(p, step) !== row) targets(p, false)
       }
       if (!(cursor % 32)) pitches(p)
-      if (!(cursor % hop) && p.algorithm && p.notes) {
+      if (!(cursor % hop) && spectral) {
         analyze()
         for (let i = 0; i < count; i++) synthesize(voices[i]!)
       }
-      const sample = 0.5 * ((left?.[n] ?? 0) + (right?.[n] ?? left?.[n] ?? 0))
+      const l = left?.[n] ?? 0,
+        r = right?.[n] ?? l
+      const sample = 0.5 * ((Number.isFinite(l) ? l : 0) + (Number.isFinite(r) ? r : 0))
       source[cursor] = limit(input(sample, p))
       let a = 0,
         b = 0
@@ -448,9 +496,12 @@ export function opalKernel(
         wheel[head] = 0
         a += echo * v.left
         b += echo * v.right
-        const at = (head + v.delay) % capacity
+        // At most eight periods plus half a period of swing fit inside
+        // the nine-period wheel. Both writes can wrap only once.
+        let at = head + v.delay
+        if (at >= capacity) at -= capacity
         let voice: number
-        if (p.algorithm && p.notes) voice = v.overlap[cursor % hop]!
+        if (spectral) voice = v.overlap[cursor & (hop - 1)]!
         else if (v.ratio === 1) voice = source[(cursor + size) % (size * 2)]!
         else voice = v.direct.tick(source, cursor, 1 - v.ratio)
         v.level += (v.gate - v.level) * fade
@@ -463,7 +514,8 @@ export function opalKernel(
             regenerated = v.repeat.tick(v.feedback, cursor, 1 - v.rate)
             distance -= size
           }
-          const to = (head + distance) % capacity
+          let to = head + distance
+          if (to >= capacity) to -= capacity
           wheel[to] = limit(wheel[to]! + (regenerated * p.feedback) / 100)
         }
       }
@@ -495,17 +547,22 @@ export function opalSource() {
   return `
     const createKernel = ${opalKernel.toString()}
     const transform = ${fourier.toString()}
+    const selectFFT = (${workletFourier.toString()})(transform)
     const controls = (${opalBoard.toString()})()
     registerProcessor('wf-opalfall', class extends AudioWorkletProcessor {
-      constructor() {
+      constructor(options) {
         super()
-        this.engine = createKernel(sampleRate, transform, controls, ${matchedShifter.toString()}, ${pulseQueue.toString()})
-        this.port.onmessage = ({ data }) => {
+        const module = options?.processorOptions?.fourierModule
+        const plan = selectFFT(module)
+        this.engine = createKernel(sampleRate, plan, controls, ${matchedShifter.toString()}, ${pulseQueue.toString()}, module)
+        const receive = data => {
           if (!data) this.engine = null
           else if (data.patch) this.engine.configure(data.patch, data.root, data.tempo)
           else if ('cancel' in data) this.engine.cancel(data.cancel)
           else this.engine.pulse(data.time, data.step, data.seconds, data.late, data.swing)
         }
+        for (const data of options?.processorOptions?.initial ?? []) receive(data)
+        this.port.onmessage = ({ data }) => receive(data)
       }
       process(inputs, outputs) {
         if (!this.engine) return false
@@ -561,9 +618,13 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   let ready: Promise<void> | undefined
   if (!ctx.audioWorklet) fallback()
   else
-    ready = install(ctx).then(() => {
+    ready = Promise.all([install(ctx), prepareFourier()]).then(() => {
       if (closed) return
-      const live = new AudioWorkletNode(ctx, 'wf-opalfall', { outputChannelCount: [2] })
+      // Apply queued settings and cues in order before the first audio block.
+      const live = fourierNode(ctx, 'wf-opalfall', {
+        outputChannelCount: [2],
+        processorOptions: { initial: queue.splice(0) },
+      })
       start(live, m => live.port.postMessage(m))
     })
   return {

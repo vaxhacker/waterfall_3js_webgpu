@@ -12,7 +12,7 @@ import { musicOutput } from '@waterfallmusic/sdk/output'
 import { decodePart } from '@waterfallmusic/sdk/receiver'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
 import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
-import { rackEQs } from '@waterfallsim/studio/scene/insert-path'
+import { movingEQCandidates } from '@waterfallsim/studio/scene/insert-path'
 import { chooseSpeaker, speakerReady } from '@waterfallsim/studio/scene/audio-output'
 import { copyHeldSounds, ownSounds } from '@waterfallsim/studio/scene/held-sound'
 import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
@@ -1308,7 +1308,7 @@ export class MusicTransport extends EventTarget {
       const ctx = audio.context!
       // On the very first Play the processors still have to load, for the
       // settings that a route or lane has at this place in the song.
-      await readyToMove(ctx, () => rackEQs(this.project.frame(this.offset, false, true)))
+      await readyToMove(ctx, () => movingEQCandidates(this.project.frame(this.offset, false, true)))
       if (ticket !== this.ticket) return
       const { sequence } = this.project
       const { reopening } = this
@@ -1340,7 +1340,7 @@ export class MusicTransport extends EventTarget {
             await speakerReady(ctx)
           } while (
             ticket === this.ticket &&
-            (await readyToMove(ctx, () => rackEQs(this.project.frame(this.offset, false, true))))
+            (await readyToMove(ctx, () => movingEQCandidates(this.project.frame(this.offset, false, true))))
           )
         }
         if (ticket !== this.ticket) return
@@ -2037,7 +2037,7 @@ async function render(
       await ready(rack.ready)
       // An EQ plays at rest until its processor is there. When that fails, a
       // file that sounds different from the song is worse than none.
-      await readyToMove(ctx, () => rackEQs(first))
+      await readyToMove(ctx, () => movingEQCandidates(first))
       // The taps leave before Main. Read each pair independently since a
       // group downstream of a return has already paid the return latency.
       const timing = mix.timing
@@ -2083,7 +2083,7 @@ async function render(
             // SCRIPTURE and APOLLO request their next recording as the song runs.
             await ready()
             // A lane can open its first moving band here.
-            await readyToMove(ctx, () => rackEQs(now))
+            await readyToMove(ctx, () => movingEQCandidates(now))
             report(Math.min(frame, frames) / rate)
             frame += block
             stop = before()

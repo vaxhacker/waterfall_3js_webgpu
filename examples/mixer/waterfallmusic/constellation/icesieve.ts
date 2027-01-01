@@ -1,4 +1,10 @@
-import { fourier, separate } from '@waterfallsim/sdk/audio/fourier'
+import {
+  fourier,
+  fourierNode,
+  prepareFourier,
+  separate,
+  workletFourier,
+} from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
@@ -340,12 +346,14 @@ export function iceSource() {
   return `
     const make = ${iceKernel.toString()}
     const fft = ${fourier.toString()}
+    const selectFFT = (${workletFourier.toString()})(fft)
     const split = ${separate.toString()}
     const knee = ${opening.toString()}
     registerProcessor('wf-icesieve', class extends AudioWorkletProcessor {
       constructor(options) {
         super()
-        this.dsp = make(sampleRate, options.processorOptions, fft, split, knee)
+        const { fourierModule, ...plan } = options.processorOptions
+        this.dsp = make(sampleRate, plan, selectFFT(fourierModule), split, knee)
         this.port.onmessage = ({ data }) => {
           if (data) this.dsp.update(data)
           else this.dsp = null
@@ -383,9 +391,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   let ready: Promise<void> | undefined
   if (!ctx.audioWorklet) fallback()
   else
-    ready = install(ctx).then(() => {
+    ready = Promise.all([install(ctx), prepareFourier()]).then(() => {
       if (closed) return
-      const worklet = new AudioWorkletNode(ctx, 'wf-icesieve', {
+      const worklet = fourierNode(ctx, 'wf-icesieve', {
         outputChannelCount: [2],
         processorOptions: plan,
       })

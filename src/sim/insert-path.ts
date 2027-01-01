@@ -97,6 +97,41 @@ export const rackEQs = (s: InsertFrame, strips: readonly TrackId[] = [...channel
   return plans
 })
 
+function bindEQRanges() {
+  const fields = eqFields.filter(key => key.endsWith('Range'))
+  return ([...channelIds, 'Master'] as const).map(id => {
+    const keys = deviceKeys(id)
+    return { id, ranges: fields.map(key => ({ port: keys[key], initial: outputEQDefaults[key] })) }
+  })
+}
+let eqRanges: ReturnType<typeof bindEQRanges> | undefined
+
+function hasRange(frame: InsertFrame, ranges: ReturnType<typeof bindEQRanges>[number]['ranges']) {
+  for (const { port, initial } of ranges) if (frame[port] ?? initial) return true
+  return false
+}
+
+/** Only for readyToMove. Whole and spectral bands both need a nonzero Range.
+ * Bind the addresses once, but read both lanes again on every resolved frame,
+ * including edits made while a processor loads. Let eqPlan decide the rest. */
+export function movingEQCandidates(s: InsertFrame) {
+  eqRanges ??= bindEQRanges()
+  const strips: TrackId[] = []
+  for (const { id, ranges } of eqRanges) {
+    if (hasRange(s, ranges)) {
+      strips.push(id)
+      continue
+    }
+    // Each additional EQ owns its settings, even without the original EQ.
+    // One match is enough. rackEQs builds every plan for this strip in order.
+    for (const copy of hostedOrder(s, id)) if (copy.equalizer && hasRange(copy.equalizer, ranges)) {
+      strips.push(id)
+      break
+    }
+  }
+  return strips.length ? rackEQs(s, strips) : []
+}
+
 /** Loudness in half decibels, or the breathing water would send news with every picture. */
 // One half-dB step multiplies amplitude by 10^(1/40). Half a step either way
 // around unity spans 10^(±1/80), so .972 and 1.029 both send 1. The .001 floor is

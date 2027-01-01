@@ -1,4 +1,4 @@
-import { fourier } from '@waterfallsim/sdk/audio/fourier'
+import { fourier, fourierNode, prepareFourier, workletFourier } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { atRate, type HeldSound, soundShelf, unroll } from '@waterfallsim/studio/scene/held-sound'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
@@ -169,10 +169,13 @@ export function prismKernel(
       }
       transform(re, im)
     }
-    const at = held ? head + count - loop + Math.floor(read) : head + count
+    // The oldest permitted age leaves room for the entire frozen loop.
+    // Even at head zero, subtracting both fits in one trip round the ring.
+    const at = held ? head - loop + Math.floor(read) : head
     for (let i = 0; i < size; i++) {
       const age = ages[i <= hop ? i : size - i]!
-      const from = 2 * (((at - age) % count) * size + i)
+      const frame = at - age
+      const from = 2 * ((frame < 0 ? frame + count : frame) * size + i)
       const to = 2 * (head * size + i)
       const a = history[from]!,
         b = history[from + 1]!
@@ -259,18 +262,22 @@ export function prismKernel(
 export const prismSource = () => `
 const engine = ${prismKernel.toString()}
 const fft = ${fourier.toString()}
+const selectFFT = (${workletFourier.toString()})(fft)
 const curve = ${delaySteps.toString()}
 registerProcessor('wf-prismist', class extends AudioWorkletProcessor {
-  constructor() {
+  constructor(options) {
     super()
+    const plan = selectFFT(options?.processorOptions?.fourierModule)
     this.active = true
-    this.dsp = engine(sampleRate, fft, curve, ${pulseQueue.toString()}, ${unroll.toString()})
-    this.port.onmessage = ({data}) => {
+    this.dsp = engine(sampleRate, plan, curve, ${pulseQueue.toString()}, ${unroll.toString()})
+    const receive = data => {
       if (!data) this.active = false
       else if (data.patch) this.dsp.configure(data.patch, data.tempo)
       else if (data.held) this.dsp.load(data.held)
       else this.dsp.receive(data)
     }
+    for (const data of options?.processorOptions?.initial ?? []) receive(data)
+    this.port.onmessage = ({ data }) => receive(data)
   }
   process(inputs, outputs) {
     if (!this.active) return false
@@ -333,13 +340,19 @@ const create: NonNullable<Module['create']> = (ctx, output, strip) => {
   let ready: Promise<void> | undefined
   if (!ctx.audioWorklet) fallback()
   else
-    ready = load(ctx).then(() => {
+    ready = Promise.all([load(ctx), prepareFourier()]).then(() => {
       if (closed) return
-      live = new AudioWorkletNode(ctx, 'wf-prismist', { outputChannelCount: [2] })
+      // A fast offline render can finish before a port delivers its first
+      // patch. Set the window before restoring history or applying cues.
+      const initial = [
+        ...(last ? [{ patch: last, tempo: bpm }] : []),
+        ...(waiting ? [{ held: waiting }] : []),
+        ...pending,
+      ]
+      live = fourierNode(ctx, 'wf-prismist', { outputChannelCount: [2], processorOptions: { initial } })
       live.port.onmessage = ({ data }: MessageEvent<Omit<Frozen, 'rate'>>) => shelf.keep(data)
-      if (last) live.port.postMessage({ patch: last, tempo: bpm })
-      restore()
-      for (const message of pending.splice(0)) live.port.postMessage(message)
+      waiting = undefined
+      pending.length = 0
       input.connect(live)
       live.connect(output)
     })
