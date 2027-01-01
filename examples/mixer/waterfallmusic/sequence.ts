@@ -10,7 +10,7 @@ import {
 export type { MidiFeed, MidiTake, TrackRouting, TapStage, TapNote } from '@waterfallmusic/sdk/routing'
 import { songEnd, stripControllers, type Control } from '@waterfallmusic/sdk/devices/types'
 import type { Score, Hit } from '@waterfallmusic/sdk/devices/types'
-import { needsStrikes, readStrikes, type LapScore } from '@waterfallmusic/sdk/devices/bank'
+import { deviceBank, needsStrikes, readStrikes, type LapScore } from '@waterfallmusic/sdk/devices/bank'
 import {
   aroundBars,
   chainCycles,
@@ -27,6 +27,8 @@ import {
   generateForTrack,
   generatorInput,
   phraseLength,
+  playingIds,
+  type GeneratorStage,
   type GeneratorState,
 } from '@waterfallmusic/sdk/generators/bank'
 import type { Hit as GeneratorHit } from '@waterfallmusic/sdk/generators/types'
@@ -305,6 +307,7 @@ function localVoice({ padOverride, kitOverride }: LocalVoice): LocalVoice | unde
 }
 /** A change to check before it is made: another pattern on a track, or other routes. */
 interface CycleEdit {
+  source?: { lane: number; state: GeneratorState }
   track?: number
   pattern?: NotePattern
   routes?: readonly TrackRouting[]
@@ -419,6 +422,20 @@ function gcd(a: number, b: number): number {
   return b ? gcd(b, a % b) : a
 }
 
+export const sourceKey = (lane: number, id: string) => '@' + lane + ':' + id
+export const processesMidi = (id: string) => isBasic(id) || !!deviceBank.get(id)?.process
+
+function turnSources(state: GeneratorState, tick?: number) {
+  let next = state
+  for (const id of playingIds(state)) {
+    const patch = state.patches[id]!
+    const spec = generators[id]!
+    const delta = tick === undefined ? spec.turn?.(patch) : spec.advance?.(patch, tick)
+    if (delta) next = { ...next, patches: { ...next.patches, [id]: { ...patch, ...delta } } }
+  }
+  return next
+}
+
 export class StepSequence extends EventTarget {
   // Mixer focus is UI state. Switching channels must not invalidate the MIDI
   // queue, restart a voice, rewrite a saved route or dirty a song.
@@ -480,8 +497,9 @@ export class StepSequence extends EventTarget {
   private readonly generatorHolds = new Map<number, Set<Record<string, number>>>()
   private playingGenerator(track: number, state: GeneratorState): GeneratorState {
     const pressed = this.generatorHolds.get(track)
-    const id = state.active
-    if (!id || !pressed?.size) return state
+    if (!pressed?.size) return state
+    const id = playingIds(state).find(id => generators[id]!.holds?.length)
+    if (!id) return state
     const patch = Object.assign({}, state.patches[id], ...pressed)
     return { ...state, patches: { ...state.patches, [id]: patch } }
   }
@@ -492,7 +510,7 @@ export class StepSequence extends EventTarget {
   /** Presses belong to this track, not to the program, history or saved pattern. */
   holdGenerator(track: number, id: string, edit: Record<string, number>) {
     const state = this.sources[address(track)]!
-    if (state.active !== id) return () => {}
+    if (!playingIds(state).includes(id)) return () => {}
     const holds = generators[id]!.holds
     const values = Object.entries(edit)
     if (!values.length || values.some(([key, value]) => !holds?.includes(key) || value !== 1))
@@ -543,6 +561,10 @@ export class StepSequence extends EventTarget {
     const i = address(track)
     const { take, feed } = this.routes[i]!
     const id = state.active
+    if (id && state.patches[id]?.stepSource && this.sources[i]!.stages?.some(stage => stage.id === id)) {
+      const score = this.score(this.primary(track), sourceKey(track, id))
+      return this.stageInput(state, score.notes)
+    }
     if (
       (!take?.active && !feed) ||
       !id ||
@@ -606,11 +628,19 @@ export class StepSequence extends EventTarget {
     const i = address(track),
       before = this.sources[i]!,
       next = checkedGenerator(state)
+    if (before.stages || next.stages)
+      this.passes = this.cycle(this.span, { source: { lane: track, state: next } })
     this.useTrack(track)
-    if (before.active !== next.active) this.generatorHolds.delete(track)
+    if (
+      before.active !== next.active ||
+      (before.stages && playingIds(before).some(id => !playingIds(next).includes(id)))
+    )
+      this.generatorHolds.delete(track)
     this.sources[i] = next
     // A preview or face selection cannot invalidate a different playing voice.
     if (
+      !before.stages &&
+      !next.stages &&
       before.active === next.active &&
       !!before.layer === !!next.layer &&
       JSON.stringify(this.generatorBars(track, before)) === JSON.stringify(this.generatorBars(track, next))
@@ -632,20 +662,14 @@ export class StepSequence extends EventTarget {
     const tick = this.generatorPosition(seconds)
     let advancing = false
     for (const [i, state] of this.sources.entries()) {
-      if (!state.active) continue
-      const p = state.patches[state.active]
-      if (!p) continue
-      const delta = generators[state.active]!.advance?.(p, tick)
-      if (!delta) continue
+      const next = turnSources(state, tick)
+      if (next === state) continue
       if (!advancing) {
         this.dispatchEvent(new Event('generator-advance'))
         if (running) this.keepPlayedBars(seconds)
         advancing = true
       }
-      this.setGenerator(i + 1, {
-        ...state,
-        patches: { ...state.patches, [state.active]: { ...p, ...delta } },
-      })
+      this.setGenerator(i + 1, next)
     }
     // An edit in the same turn can already belong to the musician.
     if (advancing) this.dispatchEvent(new Event('generator-advanced'))
@@ -704,11 +728,7 @@ export class StepSequence extends EventTarget {
     const pages = Array.from({ length: 1 + Math.floor(barAt(start) + 1e-9) }, () => this.sources)
     while (pages.length < bars) {
       const current = pages.at(-1)!
-      const next = current.map(state => {
-        const p = state.active ? state.patches[state.active] : undefined
-        const page = p && generators[state.active!]!.turn?.(p)
-        return page ? { ...state, patches: { ...state.patches, [state.active!]: { ...p, ...page } } } : state
-      })
+      const next = current.map(state => turnSources(state))
       if (next.every((state, i) => state === current[i])) break
       pages.push(next)
     }
@@ -717,11 +737,7 @@ export class StepSequence extends EventTarget {
   }
   /** What the generators play once their queued pages have turned. */
   private queuedSources() {
-    const next = this.sources.map(state => {
-      const p = state.active ? state.patches[state.active] : undefined
-      const delta = p && generators[state.active!]!.advance?.(p, 0)
-      return delta ? { ...state, patches: { ...state.patches, [state.active!]: { ...p, ...delta } } } : state
-    })
+    const next = this.sources.map(state => turnSources(state, 0))
     return next.every((state, i) => state === this.sources[i]) ? undefined : next
   }
   get recallQueued() {
@@ -1321,8 +1337,9 @@ export class StepSequence extends EventTarget {
       // A device can make new notes from these. They are voices of their own.
       const own = whole.notes.map(({ [origin]: _, ...hit }: OwnedHit) => hit)
       const controls: Record<string, readonly Control[]> = {}
+      const { chain, stages } = this.pipeline(n, plan)
       return {
-        inputs: chainInputs(this.chains[n - 1]!, { ...whole, notes: own }, controls),
+        inputs: chainInputs(chain, { ...whole, notes: own }, controls, stages),
         controls,
         driven: laps.map(lap => lap[n - 1]!.driven),
         laps: laps.findLastIndex(lap => lap[n - 1]!.score !== laps.at(-1)![n - 1]!.score) + 1,
@@ -1543,7 +1560,23 @@ export class StepSequence extends EventTarget {
   }
   editChain(n: number, edit: MidiChainEdit) {
     const i = address(n)
-    this.chains[i] = editMidiChain(this.chains[i]!, edit)
+    const previous = this.chains[i]!
+    this.chains[i] = editMidiChain(previous, edit)
+    if ('remove' in edit && processesMidi(edit.remove)) {
+      const at = previous.order.filter(processesMidi).indexOf(edit.remove)
+      if (at >= 0)
+        for (const lane of channelNumbers) {
+          if (this.primary(lane) !== n) continue
+          const state = this.sources[lane - 1]!
+          if (state.stages?.some(stage => stage.after > at))
+            this.sources[lane - 1] = {
+              ...state,
+              stages: state.stages.map(stage =>
+                stage.after > at ? { ...stage, after: stage.after - 1 } : stage,
+              ),
+            }
+        }
+    }
     this.passes = this.cycle(this.span)
     this.useTrack(n)
     this.changed()
@@ -1637,10 +1670,11 @@ export class StepSequence extends EventTarget {
   // All local instruments pre-render a complete cycle. Reject an unbounded
   // product of coprime periods before changing a cell or the running bank.
   // Steps under drawn notes never play, so they have no say in it.
-  private stepCycle(length: number, { track, pattern, routes = this.routes }: CycleEdit = {}) {
+  private stepCycle(length: number, { track, pattern, source, routes = this.routes }: CycleEdit = {}) {
     let bars = 1
     for (const n of channelNumbers) {
-      if (routes[n - 1]!.take?.active) continue
+      if (routes[n - 1]!.take?.active || !this.pxEnabled(n, source?.lane === n ? source.state : undefined))
+        continue
       const p = n === track ? pattern! : this.row(n, this.playingSlot(n))
       for (let i = 0; i < length; i++) {
         const step = p.steps[i]!
@@ -1793,13 +1827,21 @@ export class StepSequence extends EventTarget {
     const { feed, take } = this.routes[address(track)]!
     return !!feed && !take?.active
   }
+  pxEnabled(track: number, { stages } = this.sources[address(track)]!) {
+    return !stages || stages.some(stage => stage.id === 'px' && !stage.bypass)
+  }
   /** The sounding cells of one track over the whole cycle. A delay past the end
    * lands `late` laps on, at that lap's own time. Chosen bars have the cells that
    * land in them in the song, so a delay can bring one in from the bar before. */
   private grid(track: number, straight = false) {
     const i = track - 1
     const source = this.sources[i]!
-    if ((!straight && source.active && !source.layer) || this.routes[i]!.take?.active || this.routes[i]!.feed)
+    if (
+      !this.pxEnabled(track) ||
+      (!straight && source.active && !source.layer) ||
+      this.routes[i]!.take?.active ||
+      this.routes[i]!.feed
+    )
       return []
     // Generator inputs use straight sixteenths. Swing comes after generation.
     const spacing = straight ? gridSpacing(this, track) : 0
@@ -2154,6 +2196,11 @@ export class StepSequence extends EventTarget {
       if (this.primary(track) !== n && !this.layers[i]!.includes(n)) return []
       const lane = this.lane(track, plan)
       collect(lane.controls)
+      // A positioned PX contributes its cells at its own slot. A monitored
+      // input or piano roll always enters before the first device.
+      const route = this.routes[i]!
+      if (this.sources[i]!.stages && this.primary(track) === n && !route.feed && !route.take?.active)
+        return []
       const notes = lane.post
       if (!monitored || track !== n) return notes
       // Keep the MIDI To identity across input edits, even when the
@@ -2216,11 +2263,111 @@ export class StepSequence extends EventTarget {
       ...(this.lap === 0 && chainWraps(this.chains[n - 1]!) ? { first: true as const } : {}),
     }
   }
+  private stageInput(state: GeneratorState, notes: readonly Hit[]) {
+    return this.drivenBars(
+      state,
+      notes.map(({ at, length, note, velocity }) => {
+        const start = this.unswung(at)
+        return { at: start, length: this.unswung(at + length) - start, note, velocity }
+      }),
+    )
+  }
+  /** Project source positions into the processing order without writing virtual
+   * device IDs to the audio chain. The rack, meters and playback use this order. */
+  private positioned(n: number) {
+    return channelNumbers.flatMap(lane =>
+      this.primary(lane) === n
+        ? (this.sources[lane - 1]!.stages ?? []).map(stage => ({
+            lane,
+            stage,
+            key: sourceKey(lane, stage.id),
+          }))
+        : [],
+    )
+  }
+  noteOrder(n: number, ids = this.chains[address(n)]!.order, sources = this.positioned(n)) {
+    // A newly added source follows all the devices already at that position.
+    const rank = (stage: GeneratorStage) => stage.rank ?? Number.MAX_SAFE_INTEGER
+    const rows = sources.toSorted((a, b) => a.stage.after - b.stage.after || rank(a.stage) - rank(b.stage))
+    const order: string[] = []
+    let count = 0,
+      index = 0
+    const insert = () => {
+      while (index < rows.length && rows[index]!.stage.after <= count) order.push(rows[index++]!.key)
+    }
+    insert()
+    for (const id of ids) {
+      order.push(id)
+      if (processesMidi(id)) {
+        count++
+        insert()
+      }
+    }
+    while (index < rows.length) order.push(rows[index++]!.key)
+    return order
+  }
+  private pipeline(n: number, plan: EventPlan) {
+    const chain = this.chains[n - 1]!
+    const rows = this.positioned(n)
+    if (!rows.length) return { chain, stages: undefined }
+    const stages = new Map<string, (score: Score) => Score>()
+    for (const { lane, stage, key } of rows)
+      stages.set(key, score => {
+        if (stage.bypass || !this.enabled(lane, true) || (!this.parts[n - 1]!.solo && plan.soloPath?.has(n)))
+          return score
+        if (stage.id !== 'px') return this.runGenerator(lane, stage, score)
+        const { feed, take } = this.routes[lane - 1]!
+        if (feed || take?.active) return score
+        const cells = this.scoreInput(n, this.lane(lane, plan).post, plan)
+        return { ...score, notes: [...score.notes, ...cells.notes].sort((a, b) => a.at - b.at) }
+      })
+    return { chain: { ...chain, order: this.noteOrder(n, chain.order, rows) }, stages }
+  }
+  private runGenerator(lane: number, stage: GeneratorStage, score: Score): Score {
+    const i = lane - 1
+    const id = stage.id
+    const { transpose, velocityScale } = this.outputs[i]!
+    const notes: Hit[] = stage.layer ? [...score.notes] : []
+    const current = this.sources[i]!
+    const input = [...(score.held ?? []), ...score.notes]
+    let previous: GeneratorState | undefined
+    let driven: DrivenRow[] | undefined
+    for (let bar = 0; bar < this.bars; bar++) {
+      const earlier = this.beforeRecall
+      const page =
+        this.pageAt(bar)?.[i] ?? (earlier && bar < earlier.bars ? earlier.sources[i] : current) ?? current
+      const { patches } = this.playingGenerator(lane, page)
+      const state = { active: id, patches }
+      if (previous !== page) {
+        driven = patches[id]?.stepSource ? this.stageInput(state, input) : undefined
+        previous = page
+      }
+      const line = driven ? driven[bar]!.notes : generate(state, this.length, undefined, this.sourceBar(bar))
+      for (const hit of line) {
+        const start = bar * this.length + hit.at
+        const at = this.swung(start)
+        const note = hit.note + (driven ? 0 : transpose)
+        const velocity = driven
+          ? hit.velocity
+          : Math.min(127, Math.round((hit.velocity * velocityScale) / 100))
+        if (note < 0 || note > 127 || !velocity) continue
+        notes.push({
+          at,
+          length: this.swung(start + hit.length) - at,
+          note,
+          velocity,
+          ...localVoice(hit),
+          ...hit.gesture,
+        })
+      }
+    }
+    return { ...score, notes: notes.sort((a, b) => a.at - b.at) }
+  }
   private processed(n: number, plan: EventPlan) {
     const saved = plan.outputs.get(n)
     if (saved) return saved
     const index = address(n)
-    const chain = this.chains[index]!
+    const { chain, stages } = this.pipeline(n, plan)
     const input = this.merged(n, plan)
     const notes: Voiced[] = []
     let score: Score | undefined
@@ -2232,7 +2379,7 @@ export class StepSequence extends EventTarget {
       this.sustained?.[index]?.song ||
       chain.order.some(id => !isBasic(id) && !chain.bypassed.includes(id))
     ) {
-      score = processChain(chain, this.scoreInput(n, input, plan))
+      score = processChain(chain, this.scoreInput(n, input, plan), undefined, stages)
       if (this.sustained) score = { ...score, held: this.sustained[index]!.output }
       const tick = 15 / this.tempo
       const clock = this.clockOfSong
@@ -2336,14 +2483,13 @@ export class StepSequence extends EventTarget {
     return plan.dropped.get(track) ?? 0
   }
   score(n: number, before?: string): SequenceScore {
-    const i = address(n),
-      plan = this.plan()
-    const score = before === undefined ? this.processed(n, plan).score : undefined
-    return structuredClone(
-      this.heardScore(
-        score ?? processChain(this.chains[i]!, this.scoreInput(n, this.merged(n, plan), plan), before),
-      ),
-    )
+    address(n)
+    const plan = this.plan()
+    const output = before === undefined ? this.processed(n, plan).score : undefined
+    if (output) return structuredClone(this.heardScore(output))
+    const { chain, stages } = this.pipeline(n, plan)
+    const input = this.scoreInput(n, this.merged(n, plan), plan)
+    return structuredClone(this.heardScore(processChain(chain, input, before, stages)))
   }
   /** Encode only at the wire boundary. Shared sources, local receivers and
    * taps all observe the same realization until the performance changes. */

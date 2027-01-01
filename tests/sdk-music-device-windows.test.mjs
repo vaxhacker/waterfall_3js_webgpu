@@ -500,16 +500,16 @@ test('dragging the last MIDI effect past the instruments cannot send it back to 
   await desktop.open('midi')
   await settle()
   const rows = deep('rack-device').filter(row => row.offset !== undefined)
-  assert.deepEqual(rows.map(row => row.offset), [0, 1, 0])
+  assert.deepEqual(rows.map(row => row.offset), [0, 1, 2, 0])
   rows.forEach((row, i) => {
     row.getBoundingClientRect = () => ({ top: 40 * i, bottom: 40 * (i + 1), left: 0, right: 100 })
   })
-  const head = rows[1].shadowRoot.querySelector('header')
+  const head = rows[2].shadowRoot.querySelector('header')
   head.setPointerCapture = () => {}
   head.hasPointerCapture = () => false
-  head.dispatchEvent(pointer(window, 'pointerdown', 60))
-  head.dispatchEvent(pointer(window, 'pointermove', 100))
-  head.dispatchEvent(pointer(window, 'pointerup', 100))
+  head.dispatchEvent(pointer(window, 'pointerdown', 100))
+  head.dispatchEvent(pointer(window, 'pointermove', 140))
+  head.dispatchEvent(pointer(window, 'pointerup', 140))
   assert.deepEqual([...project.sequence.chain(1).order], ['pitch', 'timing'])
 })
 
@@ -689,7 +689,6 @@ test('undo walks back intervening edits before restoring a removed PX pattern', 
   const { project, sequence, api, desktop, deep, click, settle, travel } = await desk(t, 3)
   sequence.setStep(1, 1, { velocity: 100, bar: 5 })
   api.addDevice(project, 1, 'generator:rill')
-  api.addDevice(project, 1, 'px')
   await desktop.open('midi')
   sequence.selectChannel(1)
   await settle()
@@ -697,8 +696,10 @@ test('undo walks back intervening edits before restoring a removed PX pattern', 
   sequence.setStep(2, 1, { velocity: 90, bar: 4 })
   await settle()
   await travel()
-  assert.equal(sequence.steps(1)[0].velocity, 0)
+  assert.equal(sequence.pxEnabled(1), false)
+  assert.equal(sequence.steps(1)[0].velocity, 100)
   await travel()
+  assert.equal(sequence.pxEnabled(1), true)
   assert.equal(sequence.steps(1)[0].bar, 5)
 })
 
@@ -2146,10 +2147,11 @@ test('a draft name on the chain stays with the track where it was typed', async 
   assert.equal(input().value, 'MIDI 1')
 })
 
-test('the picker can restore written PX steps replaced by a generator', async t => {
+test('the picker can restore bypassed PX steps beside a generator', async t => {
   const { project, api, desktop, deep, settle, sequence } = await desk(t)
   sequence.setStep(1, 1, { velocity: 100 })
   api.addDevice(project, 1, 'generator:rill')
+  api.devicesOn(project, 1).find(d => d.uid === '1:px').setBypassed(true)
   assert.ok(api.devicesOn(project, 1).find(d => d.uid === '1:px').bypassed)
   await desktop.open('midi')
   await settle()
@@ -2160,7 +2162,7 @@ test('the picker can restore written PX steps replaced by a generator', async t 
   assert.equal(add.disabled, false)
   add.click()
   await settle()
-  assert.equal(sequence.generator(1).layer, true)
+  assert.equal(sequence.pxEnabled(1), true)
 })
 
 test('no device has an Undo of its own', async t => {

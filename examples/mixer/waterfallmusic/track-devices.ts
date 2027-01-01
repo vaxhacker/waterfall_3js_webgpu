@@ -15,7 +15,7 @@ import { deviceStories } from '@waterfallmusic/sdk/device-stories'
 import { inOrder, tagged } from '@waterfallmusic/sdk/device-tags'
 import { constellationOn, detachConstellation, detachStudio, detachPlaced } from '@waterfallmusic/sdk/detach'
 import { defaultsFor, deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'
-import { generators } from '@waterfallmusic/sdk/generators/bank'
+import { generators, type GeneratorStage } from '@waterfallmusic/sdk/generators/bank'
 import { guitarPower } from '@waterfallmusic/sdk/guitar/devices'
 import {
   defaultMidiEffects,
@@ -25,7 +25,13 @@ import {
   type BasicDevice,
 } from '@waterfallmusic/sdk/midi-effects'
 import { editedPattern } from '@waterfallmusic/sdk/pattern-slot'
-import { channelNumbers, patternSlots, type NotePattern } from '@waterfallmusic/sdk/sequence'
+import {
+  channelNumbers,
+  patternSlots,
+  sourceKey,
+  processesMidi,
+  type NotePattern,
+} from '@waterfallmusic/sdk/sequence'
 import {
   addEffect,
   effectInfo,
@@ -147,7 +153,7 @@ export interface TrackDevice {
   readonly moveGroup?: DeviceKind
   /** False when the song has no way to store it. Hide the switch then. */
   readonly canBypass?: false
-  /** False for steps that nothing replaces. Hide the × then. */
+  /** Hide the × on devices that cannot be removed. */
   readonly canRemove?: false
   /** Absent when there is nothing to store in a preset. */
   readonly settings?: DeviceSettings
@@ -629,79 +635,54 @@ function lanes({ sequence }: MusicProject, channel: number) {
     .filter(track => sequence.track(track).channel === channel)
     .sort((a, b) => Number(b === main) - Number(a === main))
 }
-/** What a channel shows of each of them. An empty PX is in sight only where an
- * editor opens it. Placing, showing and finding a source all go by this. */
+/** Old songs have one optional generator and an implicit step lane. Only
+ * materialize their order when someone edits the sources or moves across one. */
+function sourceStages(project: MusicProject, lane: number, main: boolean): GeneratorStage[] {
+  const { sequence } = project
+  const { stages, active, layer, patches } = sequence.generator(lane)
+  if (stages) return stages
+  const replaced = !!active && !layer && !patches[active]?.stepSource
+  const used = sequence.pattern(lane).on || patternSlots.some(slot => sequence.occupied(lane, slot))
+  const list: GeneratorStage[] = []
+  if (used || (main && !replaced)) list.push({ id: 'px', after: 0, bypass: replaced })
+  if (active) list.push({ id: active, after: 0, layer: !!layer || replaced })
+  return list
+}
 function sourcesOn(project: MusicProject, channel: number) {
   if (!project.tracks.midi.includes(channel)) return []
-  return lanes(project, channel).map((lane, i) => {
-    const { state, replaced, used } = pxState(project, lane)
-    const generator = state.active ? entries.get(generatorKey(state.active)) : undefined
-    return { lane, px: used || (!i && !replaced), generator }
-  })
+  return lanes(project, channel).map((lane, i) => ({ lane, stages: sourceStages(project, lane, !i) }))
 }
-/** Where to find the device that shows what a PX track plays: its steps, or
- * the generator in their place. Undefined when no track shows it. */
-export function sourceDevice(project: MusicProject, lane: number, generator = false) {
+export function sourceDevice(project: MusicProject, lane: number, generator: boolean | string = false) {
   const { channel } = project.sequence.track(lane)
   const source = sourcesOn(project, channel).find(shown => shown.lane === lane)
-  const entry = generator ? source?.generator : source?.px ? px : undefined
+  const stage = source?.stages.find(({ id }) =>
+    typeof generator === 'string' ? id === generator : generator ? id !== 'px' : id === 'px',
+  )
+  const entry = stage && (stage.id === 'px' ? px : entries.get(generatorKey(stage.id)))
   return entry && { channel, key: entry.key, uid: uidOf(channel, entry, lane) }
 }
-
-/** The steps of a track and what a generator does with them.
- * One rule decides if PX-24XXL is there, and the song needs no new field for
- * it: PX is on the track unless a generator plays in its place and PX holds
- * nothing. Somebody who adds PX beside a generator sets the generator to
- * `layer`. Steps that a generator replaced
- * stay in the song, so PX then shows as bypassed.
- * A take or a selected input can play in place of both. That belongs to the track. */
-function pxState({ sequence }: MusicProject, lane: number) {
-  const state = sequence.generator(lane)
-  const { active, layer, patches } = state
-  // This generator reads the steps, so they are not idle.
-  const feeds = !!active && !!patches[active]?.stepSource
-  const written = patternSlots.filter(slot => sequence.steps(lane, slot).some(step => step.velocity > 0))
-  return {
-    state,
-    feeds,
-    replaced: !!active && !layer && !feeds,
-    written,
-    used: !!written.length || sequence.pattern(lane).on,
-  }
-}
-function setLayer({ sequence }: MusicProject, lane: number, on: boolean) {
-  const { layer: _, ...state } = sequence.generator(lane)
-  sequence.setGenerator(lane, on ? { ...state, layer: true } : state)
-}
-
-function pxRow(project: MusicProject, channel: number, lane: number): TrackDevice {
+function sourceRow(project: MusicProject, channel: number, lane: number, stage: GeneratorStage): TrackDevice {
   const { sequence } = project
-  const { state, feeds, replaced, used } = pxState(project, lane)
-  const beside = !!state.active && !feeds
+  const { id } = stage
+  const entry = id === 'px' ? px : entries.get(generatorKey(id))!
+  const edit = (change: (items: GeneratorStage[]) => GeneratorStage[]) => {
+    const stages = sourceStages(project, lane, sequence.sourceOn(channel) === lane)
+    sequence.setGenerator(lane, {
+      active: null,
+      patches: sequence.generator(lane).patches,
+      stages: change(stages),
+    })
+  }
   return row(
     channel,
-    px,
+    entry,
     {
-      // Without a note in it, PX would leave the chain instead of going dark.
-      ...(beside && used ? {} : { canBypass: false }),
-      bypassed: replaced,
-      ...(beside ? {} : { canRemove: false }),
-      settings: pxSettings(project, lane),
-      setBypassed: off => {
-        if (beside) setLayer(project, lane, !off)
-        else alwaysOn(px).setBypassed(off)
-      },
-      remove() {
-        if (!beside) throw RangeError('PX-24XXL stays until a generator plays in its place.')
-        const { written } = pxState(project, lane)
-        const automation = sequence.pattern(lane)
-        const blank = { baseNote: 60, durationMs: 0, steps: emptySteps(sequence.steps(lane).length) }
-        project.batch(() => {
-          for (const slot of written) sequence.setNotePattern(lane, slot, blank)
-          if (automation.on) sequence.setPattern(lane, { ...automation, on: false })
-          if (state.layer) setLayer(project, lane, false)
-        })
-      },
+      bypassed: !!stage.bypass,
+      settings: id === 'px' ? pxSettings(project, lane) : generatorSettings(project, lane, id),
+      setBypassed: off =>
+        edit(items => items.map(item => (item.id === id ? { ...item, bypass: off } : item))),
+      // Keep cells, automation and dial values available when the device is put back.
+      remove: () => edit(items => items.filter(item => item.id !== id)),
     },
     lane,
   )
@@ -741,21 +722,6 @@ function noteRackRows(project: MusicProject, channel: number, lane: number): Tra
     lane,
   )
   return [rack]
-}
-
-function generatorRow(project: MusicProject, channel: number, lane: number, id: string): TrackDevice {
-  const { sequence } = project
-  const entry = entries.get(generatorKey(id))!
-  return row(
-    channel,
-    entry,
-    {
-      ...alwaysOn(entry),
-      settings: generatorSettings(project, lane, id),
-      remove: () => sequence.setGenerator(lane, { active: null, patches: sequence.generator(lane).patches }),
-    },
-    lane,
-  )
 }
 
 /** The order the signal takes through a chain. All notes pass the whole chain
@@ -809,40 +775,68 @@ function addToChain(project: MusicProject, channel: number, id: string) {
 function chainRows(project: MusicProject, channel: number): TrackDevice[] {
   const { sequence } = project
   const chain = sequence.chain(channel)
-  const order = signalOrder(chain.order)
-  /** The order after a move, unless an effect would then stand where it does
-   * nothing. A song can already hold one like that. It may stay or improve. */
+  const sources = sourcesOn(project, channel)
+  const rows = sources.flatMap(({ lane, stages }) =>
+    stages.map(stage => ({ lane, stage, key: sourceKey(lane, stage.id) })),
+  )
+
+  const byKey = new Map(rows.map(row => [row.key, row]))
+  const order = sequence.noteOrder(channel, signalOrder(chain.order), rows)
   const arranged = (id: string, to: number) => {
-    const now = signalOrder(sequence.chain(channel).order)
-    const next = moved(now, id, to)
+    const next = moved(order, id, to)
     const joined = [project.receiver.channel, project.sampler.routing.channel].includes(channel)
     const works = working(next, joined)
-    const needed = [...working(now, joined), ...(isProcessor(id) ? [id] : [])]
+    const needed = [...working(order, joined), ...(isProcessor(id) ? [id] : [])]
     return needed.every(effect => works.includes(effect)) ? next : undefined
   }
+  const save = (next: string[]) =>
+    project.batch(() => {
+      const native = next.filter(id => !byKey.has(id))
+      const placed = new Map<number, GeneratorStage[]>()
+      let after = 0
+      next.forEach((key, rank) => {
+        const source = byKey.get(key)
+        if (source) {
+          const { lane, stage } = source
+          const list = placed.get(lane) ?? []
+          list.push({ ...stage, after, rank })
+          placed.set(lane, list)
+        } else if (processesMidi(key)) after++
+      })
+      if (rows.some(({ key }) => next.indexOf(key) !== order.indexOf(key))) {
+        for (const [lane, stages] of placed)
+          sequence.setGenerator(lane, { active: null, patches: sequence.generator(lane).patches, stages })
+      }
+      reorder(project, channel, native)
+    })
   return order.map((id, index) => {
+    const movement = {
+      index,
+      canMoveTo: (to: number) => {
+        const next = to === index || !order[to] ? undefined : arranged(id, to)
+        return !!next && signalOrder(next)[to] === id
+      },
+      moveTo: (to: number) => {
+        if (!Number.isInteger(to) || to < 0 || to >= order.length) throw RangeError('No such place')
+        const next = arranged(id, to)
+        if (!next) throw RangeError('An effect only works behind an instrument.')
+        save(signalOrder(next))
+      },
+    }
+    const source = byKey.get(id)
+    if (source) return { ...sourceRow(project, channel, source.lane, source.stage), ...movement }
     // Each guitar device has a switch of its own too. A program or a script may use it.
     const power = guitarPower(id)
     const off = !!power && (chain.patches?.[id]?.[power] ?? 0) >= 0.5
     return row(channel, entries.get(chainKey(id))!, {
       bypassed: off || chain.bypassed.includes(id),
-      index,
+      ...movement,
       settings: chainSettings(project, channel, id),
       setBypassed: bypass =>
         project.batch(() => {
           sequence.editChain(channel, { bypass: id, off: bypass })
           if (off && !bypass) sequence.editChain(channel, { configure: id, patch: { [power]: 0 } })
         }),
-      canMoveTo: to => {
-        const next = to === index ? undefined : arranged(id, to)
-        return !!next && signalOrder(next)[to] === id
-      },
-      moveTo: to => {
-        if (!Number.isInteger(to) || to < 0 || to >= order.length) throw RangeError('No such place')
-        const next = arranged(id, to)
-        if (!next) throw RangeError('An effect only works behind an instrument.')
-        reorder(project, channel, next)
-      },
       remove() {
         sequence.editChain(channel, { remove: id })
       },
@@ -1027,8 +1021,8 @@ export function stripDevices(project: MusicProject, bus: TrackId): readonly Trac
 }
 
 /** The devices on a track, in the order the signal takes.
- * 1. What makes the notes: PX-24XXL and the generator. Their place is fixed.
- * 2. The chain. WF-33 and the Sampler join it ahead of its first effect,
+ * 1. Note sources and processors in the order shown.
+ * 2. WF-33 and the Sampler join ahead of the first audio effect,
  *    because every effect in the chain works on their sound too.
  * 3. Constellation and Studio sounds. They hear the notes as they leave the
  *    chain. Their own sound skips its effects and goes straight to Audio To.
@@ -1036,16 +1030,19 @@ export function stripDevices(project: MusicProject, bus: TrackId): readonly Trac
  *    everything above, and on the other tracks in `shared`.
  * 5. Modulators that watch the notes and add no sound.
  * An instrument stays an instrument here while it is bypassed.
- * The MIDI Effects rack works between 1 and 2, in the songs that use it. */
+ * A saved lane rack follows the steps it processes. */
 export function trackDevices(project: MusicProject, channel: number): readonly TrackDevice[] {
   if (!project.tracks.midi.includes(channel)) return []
-  const sources = sourcesOn(project, channel).flatMap(({ lane, px, generator }) => [
-    ...(px ? [pxRow(project, channel, lane)] : []),
-    ...(generator ? [generatorRow(project, channel, lane, idOf(generator))] : []),
-    ...noteRackRows(project, channel, lane),
-  ])
   const strip = project.destination(channel)
   const chain = chainRows(project, channel)
+  for (const lane of lanes(project, channel)) {
+    const rack = noteRackRows(project, channel, lane)
+    if (!rack.length) continue
+    const state = project.sequence.generator(lane)
+    const owner = state.active ? entries.get(generatorKey(state.active))! : px
+    const at = chain.findIndex(d => d.uid === uidOf(channel, owner, lane))
+    chain.splice(at + 1, 0, ...rack)
+  }
   const effect = chain.findIndex(({ entry }) => entry.kind === 'effect')
   const joined = [
     ...(project.receiver.channel === channel ? [wf33Row(project, channel)] : []),
@@ -1059,7 +1056,6 @@ export function trackDevices(project: MusicProject, channel: number): readonly T
     return own && project.channel(own.id) === channel ? [studioRow(project, channel, id)] : []
   })
   return [
-    ...sources,
     ...chain.toSpliced(effect < 0 ? chain.length : effect, 0, ...joined),
     ...rack.filter(({ entry }) => entry.kind === 'instrument'),
     ...placed('instrument'),
@@ -1129,16 +1125,34 @@ function writer(project: MusicProject, channel: number) {
 function install(project: MusicProject, channel: number, entry: CatalogEntry) {
   const { sequence } = project
   const id = idOf(entry)
-  if (entry === px) setLayer(project, writer(project, channel), true)
-  else if (entry === wf33) placeWf33(project, channel)
+  if (entry === px) {
+    const lane = writer(project, channel)
+    const stages = sourceStages(project, lane, true)
+    const present = stages.find(stage => stage.id === 'px')
+    if (present) present.bypass = false
+    else stages.push({ id: 'px', after: sequence.chain(channel).order.filter(processesMidi).length })
+    sequence.setGenerator(lane, { active: null, patches: sequence.generator(lane).patches, stages })
+  } else if (entry === wf33) placeWf33(project, channel)
   else if (entry === sampler) project.sampler.place(channel)
   else if (entry.key === chainKey(id)) addToChain(project, channel, id)
   else if (entry.key === generatorKey(id)) {
-    // One generator plays on a track. The one before it keeps its settings.
     const lane = writer(project, channel)
     const state = sequence.generator(lane)
+    const stages = sourceStages(project, lane, true)
+    const after = sequence.chain(channel).order.filter(processesMidi).length
     const patch = state.patches[id] ?? deviceDefaults(generators[id]!)
-    sequence.setGenerator(lane, { ...state, active: id, patches: { ...state.patches, [id]: patch } })
+    const route = sequence.routing(lane)
+    const written = sequence.pattern(lane).on || patternSlots.some(slot => sequence.occupied(lane, slot))
+    const incoming = !!route.feed || !!route.take?.active || sequence.score(channel).notes.length > 0
+    if (!state.stages && !state.active && !written && !incoming && !after) {
+      sequence.setGenerator(lane, { ...state, active: id, patches: { ...state.patches, [id]: patch } })
+      return
+    }
+    // Key and step followers listen by default. Independent phrases layer
+    // with whatever reaches them. Preserve a returning device's dial settings.
+    if (incoming && !state.patches[id] && Object.hasOwn(patch, 'stepSource')) patch.stepSource = 1
+    stages.push({ id, after, layer: !patch.stepSource })
+    sequence.setGenerator(lane, { active: null, stages, patches: { ...state.patches, [id]: patch } })
   } else if (entry.key === rackKey(id)) {
     if (ownerRole(id)) {
       project.placements.place(entry.key, channel, () => editSlot(project, id, { on: true }))

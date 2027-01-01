@@ -51,8 +51,6 @@ export function deviceFit(
   if (facts?.includes('processesAudio') && !(stripEntry(entry) ? track.stripSound : track.sound))
     return { state: 'idle', reason: 'Needs sound first' }
   if (facts?.includes('needsNotes') && !track.notes) return { state: 'idle', reason: 'Needs notes' }
-  if (bank === 'generator' && track.blocker)
-    return { state: 'idle', reason: 'Notes stop at ' + track.blocker }
   return undefined
 }
 
@@ -75,11 +73,15 @@ function letsThrough(id: string, chain: MidiChain) {
 /** Read what a track plays right now. */
 export function trackSignal(project: MusicProject, channel: number): TrackSignal {
   const { sequence, receiver, sampler } = project
-  const { active } = sequence.generator(channel)
+  const { active, stages } = sequence.generator(channel)
   const steps = sequence.steps(channel).some(step => step.velocity > 0)
   const take = !!sequence.routing(channel).take?.active
   const input = sequence.hearsInput(channel)
-  const written = steps || !!active || take
+  const written =
+    (steps && sequence.pxEnabled(channel)) ||
+    !!active ||
+    take ||
+    !!stages?.some(stage => stage.id !== 'px' && !stage.bypass)
   const chain = sequence.chain(channel)
   const on = chain.order.filter(id => !chain.bypassed.includes(id))
   const working = on.flatMap(id => {

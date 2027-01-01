@@ -22,6 +22,7 @@ import {
   isBasic,
   midiControls,
   padReaders,
+  phraseSources,
   midiDevices,
   type BasicDevice,
   type MidiControl,
@@ -169,8 +170,15 @@ const views: Record<string, View> = {
             : undefined,
       },
     )
-    if (!padReaders.includes(id)) return panel
     const { channel } = device
+    if (phraseSources.includes(id)) {
+      const pressed = !!sequence.chain(channel).layered?.includes(id)
+      const toggle = () => sequence.editChain(channel, { layer: id, on: !pressed })
+      return html`<div><div class="pads">
+        ${keyButton(html, { label: 'Layer input', pressed }, 'Layer input', toggle)}
+      </div>${panel}</div>`
+    }
+    if (!padReaders.includes(id)) return panel
     const linked = !!sequence.chain(channel).samplerPads?.includes(id)
     const pads = linked ? project.sampler.describe().pads.flatMap((pad, i) => (pad ? [i + 1] : [])) : []
     const owner = project.trackId(channel)

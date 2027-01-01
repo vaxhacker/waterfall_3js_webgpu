@@ -1,3 +1,4 @@
+import { sourceKey } from '@waterfallmusic/sdk/sequence'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import { emit } from '@waterfallsim/studio/ui/events'
 import type { Field } from '@waterfallsim/studio/ui/fields'
@@ -425,6 +426,10 @@ export class MusicTrackChain extends SequencePanel {
     const { bank, id } = parseKey(device.entry.key)
     if (isSource(device)) {
       const lane = laneOf(device)
+      if (sequence.generator(lane).stages) {
+        const order = sequence.noteOrder(this.channel)
+        return { before: order[order.indexOf(sourceKey(lane, id || 'px')) + 1] }
+      }
       const next = devices[index + 1]
       // Steps and a generator beside them play as one part. A take or a
       // monitored input speaks over both.
@@ -435,7 +440,7 @@ export class MusicTrackChain extends SequencePanel {
     }
     if (bank !== 'chain' || (device.entry.kind !== 'midi' && !deviceBank.get(id)?.process)) return
     // The chain can draw a note tool ahead of its stored place. Ask by that.
-    const { order } = sequence.chain(this.channel)
+    const order = sequence.noteOrder(this.channel)
     return { before: order[order.indexOf(id) + 1] }
   }
 

@@ -161,7 +161,9 @@ function fields(value: unknown, keys: readonly string[]) {
 }
 
 function savedGenerator(generator: GeneratorState) {
-  return generator.active || generator.layer || Object.keys(generator.patches).length ? { generator } : {}
+  return generator.stages || generator.active || generator.layer || Object.keys(generator.patches).length
+    ? { generator }
+    : {}
 }
 
 /** The apps of a list, each once and in the order in which a song keeps them. */
@@ -519,6 +521,10 @@ function summary(
       continue
     }
     const source = sequence.generator(n)
+    if (source.stages) {
+      hits[index] = count + sequence.score(n).notes.length
+      continue
+    }
     if (source.active) count += generatorPreview(sequence, n, source).notes.length
     if (!source.active || source.layer)
       count += sequence

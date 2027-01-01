@@ -3,7 +3,7 @@ import { defaultsFor, deviceBank, processDevice } from '@waterfallmusic/sdk/devi
 import { listeners } from '@waterfallmusic/sdk/midi-routing'
 import { channelHeading, patterns } from '@waterfallmusic/sdk/channel-title'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import { channelNumbers, type StepSequence } from '@waterfallmusic/sdk/sequence'
+import { channelNumbers, sourceKey, type StepSequence } from '@waterfallmusic/sdk/sequence'
 import { sourceDevice } from '@waterfallmusic/sdk/track-devices'
 
 /** Something that plays notes into a track. */
@@ -29,6 +29,7 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
   const { sequence } = project
   const found = new Map<string, NoteSource>()
   const idle: NoteSource[] = []
+  const positions = new Map<NoteSource, string>()
   const add = (source: NoteSource) => found.set(source.kind + source.title, source)
   // The track that the piano roll of this channel shows. Others can play into it too.
   const own = sequence.rollTrack(n)
@@ -40,13 +41,22 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
   for (const t of channelNumbers) {
     const { feed, take } = sequence.routing(t)
     if (!sequence.playsInto(t, n)) continue
+    const { active, layer, stages } = sequence.generator(t)
+    for (const stage of stages ?? []) {
+      if (stage.bypass || stage.id === 'px') continue
+      const name = generators[stage.id]!.title
+      const title = found.has('generator' + name) ? name + ' · ' + px(t) : name
+      const maker: NoteSource = { kind: 'generator', title, ...sourceDevice(project, t, stage.id) }
+      positions.set(maker, sourceKey(t, stage.id))
+      add(maker)
+    }
     if (feed && !take?.active) {
       if (feed.stage.startsWith('channel')) add(other(feed.source))
       else add({ kind: 'track', title: px(feed.source), channel: feed.source })
     } else if (take?.active)
       add({ kind: 'notes', title: 'Piano Roll' + (t === own ? '' : ' · ' + px(t)), channel: n, track: t })
     else {
-      const { active, layer } = sequence.generator(t)
+      if (!sequence.pxEnabled(t)) continue
       if (active) {
         const name = generators[active]!.title
         const title = found.has('generator' + name) ? name + ' · ' + px(t) : name
@@ -58,6 +68,7 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
         .steps(t)
         .slice(0, sequence.length)
         .some(step => step.velocity)
+      if (stages) positions.set(source, sourceKey(t, 'px'))
       if (written) add(source)
       else if (!active) idle.push({ ...source, empty: true })
     }
@@ -78,7 +89,13 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
     if (processDevice(device, chain.patches?.[id] ?? defaultsFor(device), alone).notes.length)
       add({ kind: 'device', title: device.title, channel: n, key: 'chain:' + id, uid: n + ':chain:' + id })
   }
-  return found.size ? [...found.values()] : idle
+  if (!found.size) return idle
+  const sources = [...found.values()]
+  if (!positions.size) return sources
+  const order = sequence.noteOrder(n)
+  const at = (source: NoteSource) =>
+    order.indexOf(positions.get(source) ?? source.key?.replace(/^chain:/, '') ?? '')
+  return sources.sort((a, b) => at(a) - at(b))
 }
 
 /** Whether something on this track sounds without a note. */

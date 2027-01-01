@@ -224,6 +224,6 @@ test('the rule in short', () => {
   assert.equal(fit('sampler', 'instrument', { pads: true }), undefined)
   assert.equal(fit('studio:drums', 'instrument', { notes: false }).reason, 'Needs notes')
   assert.equal(fit('generator:rill', 'midi'), undefined)
-  assert.equal(fit('generator:rill', 'midi', { blocker: 'Orbit Loom' }).reason, 'Notes stop at Orbit Loom')
+  assert.equal(fit('generator:rill', 'midi', { blocker: 'Orbit Loom' }), undefined)
   assert.equal(fit('chain:nobody', 'effect'), undefined)
 })

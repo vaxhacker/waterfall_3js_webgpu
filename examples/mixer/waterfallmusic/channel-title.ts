@@ -1,3 +1,4 @@
+import { generators, playingIds } from '@waterfallmusic/sdk/generators/bank'
 import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
 import { devices, outputChannel, type Id } from '@waterfallmusic/sdk/constellation/bank'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
@@ -51,10 +52,17 @@ function plays(project: MusicProject, n: number) {
   if (instrument) return instrument.title
   const maker = chain.order.map(id => deviceBank.get(id)).find(d => d?.kind === 'generator')
   if (maker) return maker.title
+  for (const lane of channelNumbers) {
+    if (sequence.track(lane).channel !== n) continue
+    const source = sequence.generator(lane)
+    const id = source.stages && playingIds(source)[0]
+    if (id) return generators[id]!.title
+  }
   const steps = channelNumbers.some(
     i =>
       sequence.track(i).channel === n &&
-      (sequence.generator(i).active || patternSlots.some(slot => sequence.occupied(i, slot))),
+      (sequence.generator(i).active ||
+        (sequence.pxEnabled(i) && patternSlots.some(slot => sequence.occupied(i, slot)))),
   )
   return steps ? 'PX-24XXL' : undefined
 }

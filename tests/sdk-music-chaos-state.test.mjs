@@ -95,7 +95,7 @@ async function exercise(round) {
           track.program = `factory:${preset.name}`
           programSource(synth).load(track.program)
           track.patch = structuredClone(preset.patch)
-          pitch.moveTo(Number(!track.splitFirst))
+          pitch.moveTo(range.index)
           track.splitFirst = !track.splitFirst
         }
         track.pitch = pick([-48, -12, -1, 1, 12, 48])

@@ -628,7 +628,7 @@ async function removeAndUndo() {
 
   // History first undoes the later notes, then restores PX with all its bars.
   await tab.evaluate(() => window.waterfallMusic.sequence.setStep(1, 1, { bar: 5 }))
-  await add('generator:rill', 'px')
+  await add('generator:rill')
   await region('PX-24XXL').getByRole('button', { name: 'Remove PX-24XXL', exact: true }).evaluate(key => key.click())
   await tab.evaluate(() => window.waterfallMusic.sequence.setStep(2, 1, { velocity: 90, bar: 4 }))
   await undo.click()
