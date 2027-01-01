@@ -51,7 +51,7 @@ import {
   withSends,
   type ReturnId,
 } from '@waterfallmusic/sdk/returns'
-import { loopTakes, playTake } from '@waterfallmusic/sdk/loop-audio'
+import { loopTakes, playTake, RoundTrips } from '@waterfallmusic/sdk/loop-audio'
 import {
   checkedRange,
   fittedRange,
@@ -351,6 +351,19 @@ const songPosition = (elapsed: number, duration: number) => elapsed % duration
 const lapOrigin = ({ origin, loop }: PlaybackClock, score: { tempo: number }) =>
   loop ? origin + loop.lapsFrom * sixteenth(score) : origin
 
+// Only the transport can share a render across edits. Weak keys let a
+// discarded sound take its cut with it, even when a loop keeps playing.
+const trips = new RoundTrips()
+function timelineFor({ buffer, prefix = 0, opening = 0 }: RenderedPart, seconds: number) {
+  const from = lapFrame(prefix, seconds) / rate + opening
+  return { buffer, repeat: { from, to: from + seconds } }
+}
+function prepareTrips(parts: ReturnType<typeof gatherParts>, range: StepRange) {
+  if (range.length <= 2) return
+  const tick = sixteenth(parts.score)
+  for (const part of parts.voices) trips.get(timelineFor(part, parts.score.seconds), range, tick)
+}
+
 function startParts(
   mix: PatchBay,
   ctx: BaseAudioContext,
@@ -413,11 +426,10 @@ function startParts(
         gate.gain.setValueAtTime(0, when)
         gate.gain.linearRampToValueAtTime(1, when + cross)
       }
-      const loopStart = lapFrame(prefix, score.seconds) / rate + opening
       const sources: AudioBufferSourceNode[] = []
       if (loop?.jumps) {
-        const repeat = { from: loopStart, to: loopStart + score.seconds }
-        for (const take of loopTakes({ buffer, repeat }, clock, sixteenth(score), when)) {
+        const timeline = timelineFor(part, score.seconds)
+        for (const take of loopTakes(timeline, clock, sixteenth(score), when, trips)) {
           const voice = ctx.createBufferSource()
           sources.push(voice)
           voice.connect(gate)
@@ -428,6 +440,7 @@ function startParts(
         sources.push(voice)
         voice.buffer = buffer
         voice.loop = true
+        const loopStart = lapFrame(prefix, score.seconds) / rate + opening
         voice.loopStart = loopStart
         voice.loopEnd = loopStart + score.seconds
         if (cut) {
@@ -576,7 +589,15 @@ export class MusicTransport extends EventTarget {
     const { sequence } = this.project
     const end = this.earlier + this.duration
     const to = this.repeat ? Infinity : Math.ceil(end / sequence.seconds - 1e-9) - 1
-    return prepareParts(this.project, this.repeat || end > this.span, lap, to, this.rendered?.voices ?? [])
+    const parts = prepareParts(
+      this.project,
+      this.repeat || end > this.span,
+      lap,
+      to,
+      this.rendered?.voices ?? [],
+    )
+    if (this.repeat && this.bounce) prepareTrips(parts, this.loopRange)
+    return parts
   }
   private prepareRecall() {
     const { audio, sequence } = this.project
@@ -813,6 +834,7 @@ export class MusicTransport extends EventTarget {
       this.rendered?.from === 0 &&
       this.playingVersion === this.project.sequence.performanceVersion
     if (!fresh) this.rendered = this.renderFrom(0)
+    else if (this.bounce) prepareTrips(this.rendered!, this.loopRange)
     this.activePatch = patch
     const at = Math.max(this.clock.start, ctx.currentTime + swapLead)
     this.openingLap = 0

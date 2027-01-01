@@ -148,12 +148,29 @@ function roundTrip({ buffer, repeat }: Timeline, { start, length }: StepRange, t
   return { buffer: cut, loop: { from: 0, to: period * tick } }
 }
 
+/** Keep at most the most recent cut of each immutable playback buffer. A
+ * transport can do the copying before choosing its start time. Standalone
+ * calls to loopTakes still read any edits to the supplied samples. */
+export class RoundTrips {
+  private readonly cuts = new WeakMap<AudioBuffer, { key: string; trip: ReturnType<typeof roundTrip> }>()
+  get(timeline: Timeline, range: StepRange, tick: number) {
+    const { buffer, repeat } = timeline
+    const key = [range.start, range.length, tick, repeat?.from, repeat?.to].join(',')
+    const previous = this.cuts.get(buffer)
+    if (previous?.key === key) return previous.trip
+    const trip = roundTrip(timeline, range, tick)
+    this.cuts.set(buffer, { key, trip })
+    return trip
+  }
+}
+
 /** The players for one sound, from `at` on. `tick` is a sixteenth in seconds. */
 export function loopTakes(
   timeline: Timeline,
   { origin, loop }: PerformanceClock,
   tick: number,
   at: number,
+  trips?: RoundTrips,
 ): LoopTake[] {
   if (!loop?.jumps) throw RangeError('This song does not jump')
   const elapsed = (at - origin) / tick
@@ -161,7 +178,7 @@ export function loopTakes(
   const place = Math.max(0, loop.at(elapsed) * tick)
   if (loop.bounce) {
     const { start, length } = loop.bounce
-    const trip = roundTrip(timeline, loop.bounce, tick)
+    const trip = trips?.get(timeline, loop.bounce, tick) ?? roundTrip(timeline, loop.bounce, tick)
     const phase = loop.at(elapsed) - start
     if (phase < 0 || phase >= length) {
       // A cue outside the range plays through to its start or the song end.

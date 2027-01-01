@@ -1378,6 +1378,59 @@ test('a pad that still plays at the first chosen bar goes on where it was', t =>
   }
 })
 
+test('Ping-Pong reuses only an identical render, range, repeat and tempo', () => {
+  const trips = new api.RoundTrips()
+  const sound = () => new Sound({ numberOfChannels: 1, length: rate })
+  const buffer = sound()
+  const range = { start: 0, length: 6 }
+  const repeat = { from: 0, to: 1 }
+  const take = (source = buffer, span = range, tick = 0.125, cycle = repeat) =>
+    trips.get({ buffer: source, repeat: cycle }, span, tick).buffer
+  const first = take()
+  assert.equal(take(buffer, { ...range }, 0.125, { ...repeat }), first)
+  assert.notEqual(take(sound()), first)
+  for (const other of [
+    () => take(buffer, { start: 1, length: 6 }),
+    () => take(buffer, { start: 0, length: 4 }),
+    () => take(buffer, range, 0.12),
+    () => take(buffer, range, 0.125, { from: 0.1, to: 1 }),
+    () => take(buffer, range, 0.125, { from: 0, to: 0.9 }),
+  ]) {
+    const before = take()
+    assert.notEqual(other(), before)
+    assert.notEqual(take(), before, 'only one cycle retained per sound')
+  }
+})
+
+test('Ping-Pong assembles the sound before booking Play or a live range change', async t => {
+  const { s, ctx, transport } = desk(t)
+  s.clock(120, 8)
+  s.setStep(1, 1, { velocity: 90 })
+  transport.pingPong = true
+  let cuts = 0
+  globalThis.AudioBuffer = class extends Sound {
+    constructor(options) {
+      super(options)
+      // A slow copy takes longer than either booking lead.
+      if ([14, 10].includes((options.length - 2) / (rate / 8))) {
+        ctx.currentTime += 0.1
+        cuts++
+      }
+    }
+  }
+  await transport.play()
+  assert.equal(transport.error, '')
+  assert.equal(cuts, 1)
+  const player = () => ctx.players.filter(p => p.loop).at(-1)
+  near(player().begin, transport.start, 1 / rate)
+  assert.ok(transport.start > ctx.currentTime)
+  ctx.currentTime = transport.start + 0.3
+  transport.setLoopRange({ start: 1, length: 6 })
+  assert.equal(cuts, 2)
+  assert.ok(player().begin > ctx.currentTime, 'range change booked after preparing the new cycle')
+  near(player().loopEnd, 10 / 8, 1 / rate)
+})
+
 test('Ping-Pong turns once at each end of the range, including the whole song', () => {
   for (const [start, length, from, expected] of [
     [0, 8, 0, [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1, 0, 1]],
