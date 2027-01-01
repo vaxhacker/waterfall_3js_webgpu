@@ -108,7 +108,7 @@ export class RackDevice extends LitElement {
     }
     return pane
   }
-  private slot(start: number, step: 1 | -1) {
+  private moveSlot(start: number, step: 1 | -1) {
     for (let i = start; i >= 0 && i < (this.length ?? 0); i += step) {
       if (i === this.offset || this.canMoveTo?.(i) !== false) return i
     }
@@ -216,7 +216,7 @@ export class RackDevice extends LitElement {
   }
   private step(direction: 'up' | 'down') {
     const by = direction === 'up' ? -1 : 1
-    const to = this.slot((this.offset ?? 0) + by, by)
+    const to = this.moveSlot((this.offset ?? 0) + by, by)
     const name = `Move ${this.heading} ${direction}`
     return html`<button class="step" type="button" title=${name} aria-label=${name}
       aria-disabled=${to === this.offset} @click=${() => this.shift(to)}>${icon(direction, 17)}</button>`
@@ -249,10 +249,10 @@ export class RackDevice extends LitElement {
     const i = this.offset ?? 0
     let to: number
     switch (e.key) {
-      case 'ArrowUp': to = this.slot(i - 1, -1); break
-      case 'ArrowDown': to = this.slot(i + 1, 1); break
-      case 'Home': to = this.slot(0, 1); break
-      case 'End': to = this.slot((this.length ?? 1) - 1, -1); break
+      case 'ArrowUp': to = this.moveSlot(i - 1, -1); break
+      case 'ArrowDown': to = this.moveSlot(i + 1, 1); break
+      case 'Home': to = this.moveSlot(0, 1); break
+      case 'End': to = this.moveSlot((this.length ?? 1) - 1, -1); break
       default: return
     }
     e.preventDefault()
@@ -290,7 +290,7 @@ export class RackDevice extends LitElement {
       @lostpointercapture=${this.end} @dblclick=${this.foldBar}>
       <div class="lead">
         ${movable ? html`<span class="grip" tabindex="0" role="slider" aria-label=${'Position of ' + heading}
-          aria-valuenow=${this.offset! + 1} aria-valuemin=${this.slot(0, 1) + 1} aria-valuemax=${this.length} aria-orientation="vertical"
+          aria-valuenow=${this.offset! + 1} aria-valuemin=${this.moveSlot(0, 1) + 1} aria-valuemax=${this.length} aria-orientation="vertical"
           aria-description="Drag to reorder, or use the up and down keys."
           @keydown=${inputDispatcher.focused(this.nudge)}>⠿</span>` : nothing}
         ${power === undefined ? nothing : html`<button type="button" class="power" aria-pressed=${power}
@@ -346,7 +346,7 @@ export class RackDevice extends LitElement {
           (this.length ?? 0) > 1
             ? html`${this.step('up')}${this.step('down')}
         <span class="grip" tabindex="0" role="slider"
-          aria-label=${'Position of ' + this.heading} aria-valuenow=${this.offset + 1} aria-valuemin=${this.slot(0, 1) + 1}
+          aria-label=${'Position of ' + this.heading} aria-valuenow=${this.offset + 1} aria-valuemin=${this.moveSlot(0, 1) + 1}
           aria-valuemax=${this.length} aria-orientation="vertical"
           title="Drag to reorder, or use the up and down keys."
           @keydown=${inputDispatcher.focused(this.nudge)}>⠿</span>`
