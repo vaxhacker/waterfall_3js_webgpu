@@ -50,13 +50,49 @@ to isolate the cost of edits on the same rack.
 node tests/music-stress/run.mjs --browsers chrome,firefox,opera --seed 314159 --instruments 32 --depth 8 --rounds 4 --burst 8 --timeout 190 --debug --profile
 ```
 
+## Isolate mixer edits
+
+Keep the seed, rack, viewport and pacing fixed. These extra modes run only when
+selected explicitly. The usual stress preset still runs 40 cases per browser.
+
+* `midi` writes channel pan and volume together. `audio` sets the corresponding
+  audio strip level in dB. Both use the same seeded sequence of channels.
+* `route` swaps the destinations of two MIDI channels per action. It needs at
+  least two instruments. `baseline` uses the same timing with zero edits.
+
+```sh
+for mode in baseline midi audio route; do
+  node tests/music-stress/run.mjs --browsers chrome,firefox,opera --mode "$mode" \
+    --seed 41805 --family effects --live-rack --depth 8 --viewport phone \
+    --rounds 6 --burst 4 --gap-ms 100 --drain-ms 1500 --timeout 130
+done
+```
+
+To isolate a single change, pin an installed MIDI channel. `--midi-step pan`
+or `volume` moves that control by one unit, down at 127 and up otherwise.
+`repeat` writes the existing volume as a control. Inspect `gestures.lastMidi`
+for the last channel, field, values and performance revisions.
+
+```sh
+node tests/music-stress/run.mjs --mode midi --channel 12 --midi-step pan \
+  --seed 41805 --family effects --live-rack --depth 8 --viewport phone \
+  --rounds 1 --burst 1 --settle-ms 340 --drain-ms 4000 --debug --profile
+```
+
+`--settle-ms` waits before the first round. `--gap-ms` waits after each round's
+frame, including the last. `--drain-ms` gives deferred work more time before
+measurement ends. Each defaults to zero and accepts up to 60000 ms. These
+waits count toward the case timeout and the measured window. Inspect
+`metrics.frames.max` for an isolated stall that can fall outside p95.
+
 ## Read the measurements
 
 The worker waits for a nonzero master signal and moving transport before
 measuring. Each burst yields a frame to the desk. The report separates
 completion from audio loss. Page errors, missing devices, rejected edits,
 missing frames, interrupted playback and timeouts fail a case. Use
-`--max-p95 50` to enforce a frame gap budget in milliseconds or
+`--max-p95 50` to limit the 95th percentile of frame gaps in milliseconds,
+`--max-gap-ms 150` to limit the longest measured interval, or
 `--max-underruns 0` to require a measured zero. The latter fails when
 the counter is unavailable. These sample limits are optional.
 

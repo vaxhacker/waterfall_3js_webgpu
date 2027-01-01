@@ -75,6 +75,8 @@ export function validate({ config, metrics, gestures, position, error, pageError
       throw Error(audio.underruns + ' underruns exceed limit of ' + config.maxUnderruns)
   }
   if (!frames.count || !Number.isFinite(frames.p95)) throw Error('No frame intervals measured')
+  if (config.maxGapMs && (!Number.isFinite(frames.max) || frames.max > config.maxGapMs))
+    throw Error('Maximum frame gap ' + frames.max + ' ms outside limit of ' + config.maxGapMs + ' ms')
   if (config.maxP95 && frames.p95 > config.maxP95)
     throw Error('Frame gap p95 ' + frames.p95.toFixed(1) + ' ms exceeds ' + config.maxP95 + ' ms')
 }
