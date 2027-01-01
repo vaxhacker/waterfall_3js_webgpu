@@ -146,5 +146,7 @@ export const spacePresets = {
     'Machine · All engines': { audioDubModel: 1, audioDubSize: 78, audioDubDecay: 95, audioDubCenter: 180, audioDubDrift: 43, audioDubRegen: 83, audioDubSwing: 75 },
     ...Object.fromEntries(Object.entries({ ...echoPresets, ...reelPresets }).map(([label, patch]) =>
       [label, { audioDubModel: 2, ...echo.defaults, ...echoReel.defaults, ...physicalHeads.defaults, ...patch }])),
+    'Blue stairwell': { audioDubModel: 0, audioDubSize: 33, audioDubDecay: 43, audioDubCenter: 1320, audioDubDrift: 9, audioDubRegen: 9, audioDubSwing: 14 },
+    'Machine · Far beacon': { audioDubModel: 1, audioDubSize: 71, audioDubDecay: 66, audioDubCenter: 490, audioDubDrift: 28, audioDubRegen: 6, audioDubSwing: 46 },
   } as Record<string, Partial<SpaceFrame>>,
 }

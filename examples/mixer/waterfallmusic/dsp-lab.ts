@@ -120,7 +120,7 @@ export function factoryStrip(key: string, program = '', setupId = 'program') {
     const bank = (row.settings?.factory ?? []).filter(
       p => !model || (p.name !== 'Default' && p.patch.model === model),
     )
-    if (model && bank.length !== 1) throw Error('Cannot find the matching EQ+ example.')
+    if (model && !bank.length) throw Error('Cannot find the matching EQ+ example.')
     if (key === 'strip:Avenue' && setup.id !== 'program') {
       row.settings!.write(setup.patch)
     } else if (program) {

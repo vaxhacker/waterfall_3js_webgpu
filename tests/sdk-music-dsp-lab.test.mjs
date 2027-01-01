@@ -606,7 +606,9 @@ test("the desktop lab compares offline probes without touching the project or st
 			await assert.rejects(path(stereo(tone(440))), /Insert processor unavailable/);
 		}
 		if (key.startsWith("strip:EQ+:")) {
-			assert.equal(host.factory.names.length, 1);
+			assert.equal(host.factory.names.length, key === "strip:EQ+:master" ? 3 : 1);
+			if (key === "strip:EQ+:master")
+				assert.deepEqual([...host.factory.names], ["Cutting Room", "Chest voice", "Floorboard"]);
 			assert.ok(host.factory.title.endsWith(host.factory.names[0]), key);
 		}
 		const source = key === "master:limiter" ? "limiter"
