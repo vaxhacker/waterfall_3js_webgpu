@@ -52,6 +52,7 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
   const release = 1 - Math.exp(-1 / (.22 * rate))
   const pole = (hz: number) => 1 - Math.exp(-2 * Math.PI * hz / rate)
   const tapeLength = Math.ceil(4.6 * rate) + 2
+  let blank = true
   let valid = 0, cursor = 0, phase = 0, envelope = 0
   // With the old clock these three corrections are exactly zero. The
   // physical mode slews each head separately, sharing the same motor.
@@ -66,6 +67,7 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
   let intensity = 0, fast = 0
   let s = initial
   function update(frame: Frame) {
+    if (valid) blank = false
     s = frame
     const mode = Math.round(s.audioEchoMode), model = Math.round(s.audioEchoModel)
     const deck = transport.decks[model] ?? transport.decks[1]
@@ -247,17 +249,44 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
   // that cuts the segment in two inherits its slope and phase exactly.
   const period = 128
   let position = 0, motion = 0, slope = 0, flutterPhase = 0
+  function segment() {
+    motion = flutter * transport.motion(phase)
+    const end = (phase + 2 * Math.PI * .61 * period / rate) % (2 * Math.PI)
+    slope = (flutter * transport.motion(end) - motion) / period
+    flutterPhase = 23 * phase
+    phase = end
+  }
+  function silent(input: Float32Array | undefined) {
+    if (input) for (let i = 0; i < input.length; i++) if (input[i] !== 0) return false
+    return true
+  }
   function process(_time: number, left: Float32Array | undefined, right: Float32Array | undefined,
     outL: Float32Array, outR: Float32Array) {
+    // An untouched Original deck can wait for its first note without running
+    // the filters and springs. Keep the tape and flutter clock in sync even
+    // for partial blocks. Once sound or automation arrives, drain every tail.
+    if (blank && !route && !target && !reel.active && silent(left) && silent(right)) {
+      const frames = outL.length
+      for (let i = 0; i < frames;) {
+        if (!position) segment()
+        const n = Math.min(period - position, frames - i)
+        position = (position + n) % period
+        i += n
+      }
+      if (latency) {
+        levels.fill(stage.gain)
+        prior = (prior + frames) % latency
+      }
+      valid = Math.min(valid + frames, tapeLength)
+      cursor = (cursor + frames) % tapeLength
+      outL.fill(0)
+      outR.fill(0)
+      return
+    }
+    blank = false
     let peak = 0, start = cursor, slot = reel.active ? 0 : -1
     for (let i = 0; i < outL.length; i++) {
-      if (!position) {
-        motion = flutter * transport.motion(phase)
-        const end = (phase + 2 * Math.PI * .61 * period / rate) % (2 * Math.PI)
-        slope = (flutter * transport.motion(end) - motion) / period
-        flutterPhase = 23 * phase
-        phase = end
-      }
+      if (!position) segment()
       stage.shift2 += glide * (offset2 - stage.shift2)
       stage.shift3 += glide * (offset3 - stage.shift3)
       time += glide * (interval - time)
@@ -319,6 +348,8 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
     meter[0] = Math.max(peak, meter[0]! * .97)
   }
   function reset() {
+    // Reset invalidates the old tape without erasing its samples.
+    blank = false
     levels.fill(0)
     position = prior = 0
     valid = envelope = meter[0] = 0

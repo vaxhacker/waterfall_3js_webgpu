@@ -672,3 +672,38 @@ test('Machine holds its pitch and stereo tail through split blocks and a trip to
     }
   }
 })
+
+test('an empty Original tape keeps flutter in step until either channel wakes it', () => {
+  for (const extraOversampling of [false, true]) for (const retune of [false, true]) {
+    const rate = 8000
+    const frame = { ...initial, audioEchoMachine: 0, audioEchoStock: 0, audioEchoRecordValve: 0, audioEchoPlayValve: 0,
+      audioEchoCoils: 0, audioEchoMode: 10, audioEchoSpring: 70, audioEchoAge: 61, audioEchoFeedback: 52, audioEchoFlutter: 82, extraOversampling }
+    let reads = 0
+    const parts = { ...m.echoParts, circuit(rate, side, tap, ...rest) {
+      return m.echoParts.circuit(rate, side, (...args) => { reads++; return tap(...args) }, ...rest)
+    } }
+    const unit = m.echoKernel(rate, frame, m.echoTime, m.transport, parts)
+    const reference = m.echoKernel(rate, frame, m.echoTime, m.transport)
+    const block = (kernel, n, left, right) => {
+      const a = new Float32Array(n).fill(1), b = new Float32Array(n).fill(1)
+      kernel.process(0, left, right, a, b)
+      return [a, b]
+    }
+    for (const n of [1, 47, 128, 37013, 69]) {
+      const zeros = new Float32Array(n)
+      assert.deepEqual(block(unit, n, n % 2 ? undefined : zeros), block(reference, n, zeros, zeros))
+      // The ordinary path glides from the current settings after an edit.
+      if (n === 1) reference.update({ ...frame })
+    }
+    assert.equal(reads, 0)
+    if (retune) for (const kernel of [unit, reference])
+      kernel.update({ ...frame, audioEchoTime: 65, audioEchoDrive: 8, audioEchoMachine: 2 })
+    const right = new Float32Array(128)
+    right[17] = .42
+    assert.deepEqual(block(unit, 128, undefined, right), block(reference, 128, undefined, right))
+    assert.ok(reads > 0)
+    const tail = block(unit, 8000)
+    assert.deepEqual(tail, block(reference, 8000))
+    assert.ok(tail[1].some(x => Math.abs(x) > .001))
+  }
+})
