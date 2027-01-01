@@ -258,10 +258,12 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicS
         const old = table
         table = next
         if (next.low <= old.low && next.high >= old.high && (next.low < old.low || next.high > old.high)) {
-          // Unfilled rows are zero. Only compare the part heard so far.
-          let i = 0
-          while (i < old.rows.length && (!old.rows[i] || old.rows[i] === next.rows[i])) i++
-          if (i === old.rows.length) return
+          // Include all five coefficients of each filled row, even zeroes.
+          // dynamicTable includes three extra rows on each side for interpolation.
+          let i = Math.max(0, half - 3 - Math.max(0, Math.ceil(-old.low * steps))) * stride
+          const end = Math.min(2 * half + 1, half + 4 + Math.max(0, Math.ceil(old.high * steps))) * stride
+          while (i < end && old.rows[i] === next.rows[i]) i++
+          if (i === end) return
         }
         from.set(terms)
         stillFrom.set(still)
