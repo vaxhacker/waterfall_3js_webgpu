@@ -5,6 +5,7 @@ import {
   micKey,
   parts,
   stands,
+  studioResponse,
   tracks,
   type FieldMix,
   type Stand,
@@ -310,7 +311,11 @@ for (const n of stands)
     standDials[standKey(n, part)] = [initial[k], ...fieldMics.controls[k], fieldMics.advice[k]]
   }
 export function deskMix(patch: Record<string, number>): FieldMix {
-  const mix = { ...initial, audioFieldRigListen: patch.audioCabSolo ?? 0 }
+  const mix = {
+    ...initial,
+    audioFieldRigListen: patch.audioCabSolo ?? 0,
+    audioFieldRigResponse: patch.audioCabResponse ?? 0,
+  }
   for (const n of stands)
     for (const part of parts) {
       const k = micKey(n, part)
@@ -326,6 +331,7 @@ export function deskPatch(mix: Partial<FieldMix>) {
       if (value !== undefined) edit[standKey(n, part)] = value
     }
   if (mix.audioFieldRigListen !== undefined) edit.audioCabSolo = mix.audioFieldRigListen
+  if (mix.audioFieldRigResponse !== undefined) edit.audioCabResponse = mix.audioFieldRigResponse
   return edit
 }
 const cabinet = {
@@ -416,6 +422,7 @@ const cabinet = {
   audioCabTrim: trim(-6.7),
   audioCabMix: mix,
   audioCabBypass: bypass,
+  audioCabResponse: studioResponse,
 } as const
 
 // Append in both the shared catalog and each device. Factory programs leave

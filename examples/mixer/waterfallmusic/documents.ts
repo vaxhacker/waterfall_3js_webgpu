@@ -16,6 +16,7 @@ import { unlinkStrip } from '@waterfallsim/studio/scene/strip-reset'
 import { rackKey, readDevices, type DeviceList } from '@waterfallmusic/sdk/owners'
 import { studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import { devices, inputChannel, readRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
+import { chainModel } from '@waterfallmusic/sdk/devices/bank'
 import { generatorPreview, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
 import {
   checkDestination,
@@ -472,7 +473,15 @@ function readSong(text: string) {
     if (channel !== 0) sequence.channel(channel)
   for (const n of channelNumbers) {
     sequence.setChannel(n, song.channels[n - 1]!)
-    sequence.setChain(n, song.chains[n - 1]!)
+    const chain = song.chains[n - 1]!
+    // Earlier Cabinet patches predate the Studio switch. Keep the exact
+    // chain comparison below strict for every other field.
+    // Each additional instance has a song-local suffix, e.g. cabinet~2.
+    for (const [id, patch] of Object.entries(chain?.patches ?? {})) {
+      if (chainModel(id) === 'cabinet' && object(patch) && !Object.hasOwn(patch, 'audioCabResponse'))
+        patch.audioCabResponse = 0
+    }
+    sequence.setChain(n, chain)
     checkDestination(song.audioTo[n - 1]!)
     const { steps: cells, bank, pattern, effects, generator, layers, ...track } = song.tracks[n - 1]!
     if (generator) sequence.setGenerator(n, generator)

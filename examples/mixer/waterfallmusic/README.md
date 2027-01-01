@@ -319,6 +319,8 @@ Break Deck has sixteen recorded drum breaks. Set **Reels** to **Breaks** or pick
 
 The rack’s sixteen takes and six sets of spectral frames come from 21 instrument and drum samples by [Legowelt](https://www.legowelt.org/samples/). The other 248 takes use Legowelt’s Drumnibus, Drum Wizardry, Electribe ER-1, Yamaha DX200, PSS-795, SY35 and DX, Quasimidi Sirius, Kawai K4, Korg Mono/Poly, E-mu Vintage Pro, Alpha Juno, Juno-106, Jupiter-8, JD-800, Matrix 1000 and Prophet 600 packs and **Legowelt and Elektrovolt’s Roland JV-2080** pack. [The take list](devices/pad-recordings.ts) gives the source names. The original WAV files stay outside the package.
 
+For a movable mic, set Cabinet’s capture to **Field Recorder**. Turn **Room** down and switch **Studio response** on. Try a Broad ribbon close to the speaker, then move it back to hear the bass recede. Switch Studio off to compare the same placement with the original tone. Each Cabinet saves its own setting. Existing songs start with Studio off.
+
 [Cabinet measurements](guitar/CAPTURES.md) lists the five Jester Dyne Productions impulse responses, their sources and CC0 dedication.
 
 ### Connect two Constellation slots

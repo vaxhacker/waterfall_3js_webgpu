@@ -10,6 +10,20 @@ Choose **Glass rain**, center a **Long shotgun** and rotate Aim from +45° to +1
 
 [pickup.ts](pickup.ts) · [room-processor.ts](room-processor.ts) · [Field recorder](../../../docs/field-recorder/README.md) · [field-room.test.mjs](../../../tests/field-room.test.mjs)
 
+## Studio response
+
+In **Microphones**, turn on **Studio response** beside Room and Blend. Start with one Studio condenser, turn Room down, then aim from −45° to +45° with a sound in the front left. Listen for the top end changing as the source moves off axis. Move a Broad ribbon from Bank to Crest to hear the extra bass close to the source. Quiet omni provides a clean control.
+
+The switch applies to the whole desk and starts off in older scenes. In WaterfallMusic, select **Field Recorder** as the Cabinet capture to use its independent switch. The two desks share the same microphone response. Cabinet still has its own speaker stage and short reflections. Neither desk needs a plug-in or a microphone recording to set up a capsule.
+
+### Signal path
+
+Each input direction has its own high band. A stand shades each direction before combining it with the others, so turning a mic can soften a source on one side while keeping the other clear. The stand then shapes the bass and presence. The drive detector compensates for the stand fader and shares its slow gain between the ears. Only the low band gets the fast gain changes. Room sends follow this stage.
+
+The Field worklet serializes the functions in `voicing.ts`. Each stand keeps its own filter memory. The standalone Music SDK ships the same file because each package has to run independently. When editing it, update both copies and run `node --test tests/field-studio.test.mjs tests/guitar-studio.test.mjs`. The tests check the source copies and compare signed stereo output through the two hosts with room returns off.
+
+[Voicing](voicing.ts) gives each family its own near-field bass, presence band, upper shelf and sensitivity to loud sounds. The input splits at 3 kHz so that a side source can lose treble without darkening a source in front. The ribbon keeps its signed rear lobe. Both ears use the same level detector and the stand fader leaves its drive unchanged. The model uses virtual placement and digital levels. It has no calibration in centimetres from a real source or sound pressure levels.
+
 ## What the four bars mean
 
 | **Field Recorder** | **Tape library** |
@@ -21,3 +35,11 @@ The weights are shared by the preview and the worklet. In the packed array the q
 ---
 
 [↑ audio](../README.md) · [Postcards](../../../docs/postcards/README.md) · [WaterfallSim](../../../README.md)
+
+### WebAssembly and live edits
+
+Field Recorder compiles the optional 128-frame Studio kernel alongside the worklet. The kernel mixes settled stands into two direct and two room-send buffers. The worklet keeps the room, output limiter and meter reporting in JavaScript. Cabinet keeps its per-sample path.
+
+The kernel and JavaScript use the same filter memory. A change returns processing to JavaScript for half a second while the coefficients settle. Other block sizes, a moving head-shadow delay and a missing module use the same JavaScript path. Original response always runs in JavaScript.
+
+The readable kernel is in `tools/mic-wasm/kernel.wat`. After changing the pickup or voice equations, update the corresponding equations there. With WABT 1.0.39 available, run `node tools/mic-wasm/generate.mjs` from the project root to refresh the inline bytes in `block.ts`. Add `--check` to compare without writing. The released site and offline player need no compiler or external file.

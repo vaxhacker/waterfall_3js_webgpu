@@ -1,4 +1,5 @@
 // First-order tonal profiles. They do not claim to match particular commercial equipment.
+import { voicings } from '@waterfallsim/studio/audio/field/voicing'
 import { defineDials } from '@waterfallsim/sdk/parameters/dials'
 
 export const capsules = [
@@ -55,6 +56,7 @@ export const fieldMics = defineDials({
   audioFieldRigSpace: [0, 'Recording space', 0, rooms.length - 1, 1, '', 'Scene IR reflects the recording from the banks, water and roof at your mic position. Scene follows the room decay alone.'],
   audioFieldRigWet: [34, 'Room mix', 0, 100, 1, '%', 'Control the balance of direct and reflected sound.'],
   ...channels,
+  audioFieldRigResponse: [0, 'Studio response', 0, 1, 1, '', 'Turning a directional mic away softens the treble. Moving closer can boost the bass. Higher input levels can round off peaks.'],
 })
 export type FieldMix = typeof fieldMics.defaults
 export const micKeys = Object.keys(fieldMics.defaults) as (keyof FieldMix)[]
@@ -106,12 +108,14 @@ export function nudgeMic(s: FieldMix, n: Stand, dx: number, dy: number) {
 
 /** Geometry and capsule before mute, solo and the room mix. */
 export function standMic(s: FieldMix, n: Stand) {
-  const model = capsules[Math.round(s[micKey(n, 'Model')])]
+  const index = Math.round(s[micKey(n, 'Model')])
+  const model = capsules[index]
   if (!model || model.pattern === 'off') return null
   return {
+    voice: voicings[index]!,
     // Solo and mute must leave the calibration of an installed array alone.
     single: !stands.some(other => other !== n && Math.round(s[micKey(other, 'Model')])),
-    model, ...placement(s, n), level: s[micKey(n, 'Level')],
+    model, ...placement(s, n), level: s[micKey(n, 'Level')], studio: s.audioFieldRigResponse >= .5,
     aim: s[micKey(n, 'Aim')], tilt: s[micKey(n, 'Tilt')],
     width: s[micKey(n, 'Width')] / 100, pan: s[micKey(n, 'Pan')] / 100, send: s[micKey(n, 'Send')] / 100,
   }

@@ -78,7 +78,7 @@ test('Music registers three independent guitar stages with no editor, Studio or 
       controls.add(key)
     }
   }
-  assert.equal(controls.size, 152)
+  assert.equal(controls.size, 153)
   assert.equal(guitarBypassed('other', { audioAmpMix: 0 }), false)
   assert.equal(guitarBypassed('amp', { audioPedalBypass: 1 }), false)
   assert.throws(() => createProcessor('Amp', { audioAmpPower: 1.5 }, 48000), RangeError)
@@ -404,6 +404,11 @@ test('the cabinet editor registers on demand and keeps two microphone layouts se
     return panel.shadowRoot
   }
   const [first, second] = await Promise.all(hosts.map(mics))
+  const response = node => node.shadowRoot.querySelector('button[data-setting="audioCabResponse"]')
+  assert.equal(response(hosts[0]).getAttribute('aria-checked'), 'false')
+  response(hosts[0]).click()
+  await mics(hosts[0])
+  assert.equal(hosts[0].patch.audioCabResponse, 1)
   const menu = first.querySelector('select[aria-label="Mic layout"]')
   menu.value = '5'
   menu.dispatchEvent(new Event('change', { bubbles: true }))
@@ -411,6 +416,9 @@ test('the cabinet editor registers on demand and keeps two microphone layouts se
   assert.equal(first.querySelectorAll('button.pin').length, 8)
   assert.equal(second.querySelectorAll('button.pin').length, 2)
   assert.equal(hosts[1].patch.audioCabMic8Model, undefined)
+  assert.equal(response(hosts[0]).getAttribute('aria-checked'), 'true')
+  assert.equal(response(hosts[1]).getAttribute('aria-checked'), 'false')
+  assert.equal(hosts[1].patch.audioCabResponse, undefined)
   const previous = hosts[0].patch
   hosts[0].remove()
   menu.value = '0'

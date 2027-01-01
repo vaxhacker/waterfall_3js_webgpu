@@ -78,6 +78,8 @@ const styles = html`<style>
   header { grid-template-columns: max-content minmax(0, 1fr); }
   .row { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; }
   .pair { grid-template-columns: 1fr 1fr; }
+  .response { display: flex; align-items: center; gap: var(--gap); }
+  .response p { text-align: left; }
   .tail { grid-template-columns: 3fr 2fr; }
   h4 { display: flex; align-items: center; gap: 9px; color: var(--light); margin: 0 0 8px; }
   h4::before, h4::after { content: ""; height: 1px; background: currentColor; opacity: .36; flex: 1; }
@@ -190,6 +192,8 @@ const styles = html`<style>
   }
   @container (width < 490px) {
     .tail { grid-template-columns: 1fr; }
+    .response { display: grid; gap: 6px; }
+    .response p { text-align: center; }
     .picker { grid-template-columns: 1fr; gap: 4px; }
     .plate { min-height: 85px; }
     .legend small { font-size: 9px; letter-spacing: .1em; }
@@ -646,7 +650,8 @@ export function guitarFace(
       <div class="row">${picker('audioCabCapture')}${picker('audioCabSpeaker')}${toggle('audioCabMono')}</div>
       ${
         field
-          ? html`<music-mics .speaker=${item('audioCabSpeaker')} .patch=${patch} .change=${change}></music-mics>`
+          ? html`<div class="response">${toggle('audioCabResponse')}<p>${read('audioCabResponse') >= 0.5 ? 'Tone follows mic angle, distance and level.' : 'Original mic response.'}</p></div>
+            <music-mics .speaker=${item('audioCabSpeaker')} .patch=${patch} .change=${change}></music-mics>`
           : primary
             ? html`
        <div class="pair">${picker('audioCabSecond')}

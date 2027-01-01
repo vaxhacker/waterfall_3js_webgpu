@@ -23,9 +23,9 @@ test('Each of eight stands accepts all thirteen profiles and keeps placement whe
   assert.equal(capsules.filter(m => m.pattern === 'sphere').length, 1)
   assert.equal(capsules.length - 1, 13)
   assert.equal(capsules[13].pattern, 'dish')
-  assert.equal(new Set(micKeys).size, 8 * 12 + 5)
+  assert.equal(new Set(micKeys).size, 8 * 12 + 6)
   assert.deepEqual(micKeys.filter(key => key.startsWith('audioFieldRig')), [
-    'audioFieldRigEnable', 'audioFieldRigListen', 'audioFieldRigMix', 'audioFieldRigSpace', 'audioFieldRigWet',
+    'audioFieldRigEnable', 'audioFieldRigListen', 'audioFieldRigMix', 'audioFieldRigSpace', 'audioFieldRigWet', 'audioFieldRigResponse',
   ])
   const s = { ...clean }
   for (const n of stands) {

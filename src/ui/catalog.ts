@@ -469,6 +469,7 @@ const startingControls: Partial<Record<Field, string[]>> = {
   audioLimiterRecon: ['true peak', 'intersample', 'peak meter'],
   audioFieldRigEnable: ['mics', 'field mics', 'microphones', 'parabolic dish', 'dynamic mic', 'ribbon mic', 'shotgun mic', 'hydrophone', 'glass rain', '4d', 'quad recording', 'microphonezz', 'm1crophonezz'],
   audioFieldRigSpace: ['field reverb', 'field recorder reverb', 'scene ir', 'impulse response'],
+  audioFieldRigResponse: ['mic response', 'microphone response', 'proximity effect', 'off-axis treble'],
   audioBreakKit: ['legowelt', 'punch', 'mutant', 'drum samples', 'drumnibus'],
   audioFieldMic1Model: ['360 mic', 'shotgun mic', 'vintage mic', 'hydrophone'],
   audioConverterBypass: ['converter', 'bitcrusher', 'bit crush', 'resampler', 'sampler'],
