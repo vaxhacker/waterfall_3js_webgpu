@@ -156,7 +156,15 @@ export interface Stereo {
   left: Float32Array
   right: Float32Array
 }
-export interface AudioFrame extends Score {
+/** One device on a track. A track can have several of the same model. */
+export interface Slot {
+  channel: number
+  /** The id of a further copy in the chain, such as 'onewave~2'. The first one has none. */
+  copy?: string | undefined
+}
+/** A name that no other device of this model in the song has. */
+export const slotKey = ({ channel, copy }: Slot) => (copy ? channel + '/' + copy : String(channel))
+export interface AudioFrame extends Score, Slot {
   /** The same player as the panel. A bounce has a deck of its own, see playerNotes. */
   player?: EventTarget
   /** Use the notes delivered after the channel's MIDI processors. */
@@ -188,18 +196,18 @@ export interface AudioFrame extends Score {
   opening?: Stereo
   sources: readonly Source[]
 }
-/** What the renders of a device leave for its panel, for each channel. The song on the
+/** What the renders of a device leave for its panel, for each slotKey. The song on the
  * desk has one player. An export or a print renders a copy of the song, and that has
  * another, so nothing it leaves here ever shows on the desk. A render without a player,
  * such as a preview, stays apart from every song. */
 export function playerNotes<T>() {
-  const players = new WeakMap<EventTarget, Map<number, T>>()
-  const alone = new Map<number, T>()
+  const players = new WeakMap<EventTarget, Map<string, T>>()
+  const alone = new Map<string, T>()
   return (player?: EventTarget) => {
     if (!player) return alone
-    const channels = players.get(player) ?? new Map<number, T>()
-    players.set(player, channels)
-    return channels
+    const slots = players.get(player) ?? new Map<string, T>()
+    players.set(player, slots)
+    return slots
   }
 }
 /** A restarting instrument has no tail buffer. Ease only the end of a looping
@@ -216,7 +224,7 @@ export function endLoop(frame: AudioFrame) {
     }
   }
 }
-export interface Face extends Score {
+export interface Face extends Score, Slot {
   /** Scheduled messages after the complete chain, requested only by an open output log. */
   outputMessages?: (() => readonly { seconds: number; bytes: readonly number[] }[]) | undefined
   illustratedDial?: typeof illustratedDial
