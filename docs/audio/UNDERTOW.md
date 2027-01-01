@@ -6,7 +6,7 @@ Select **Drive**, **Tone**, **Shape**, **Gate** or **Feedback** to work on that 
 
 ## First pass
 
-1. Open **Shore break** and solo Band 2. Drag the first two handles at the top of the spectrum to find the middle of the sound you want to drive.
+1. Open **Shore break**, set Mix to 100% and solo Band 2. Drag the dashed lines on either side of 2 to choose where the band starts and ends. Moving right raises the crossover frequency. You can also drag the frequency tags at the top, even when two lines meet.
 2. Choose a curve in the first red menu. Increase Gain and compare the three families in the second menu. Alt varies the curve and Bias shifts its center. Clean leaves these controls idle.
 3. Turn Shape left to bring up quiet material or right to emphasize attacks. Set the strength with Body. Turn Amount up to hear the gate. The four gates respond to the same full-range input.
 4. Add a little Feedback. Freq sets its pitch. Spread goes from crossed channels through mono to stereo. Lower Send if a tone keeps ringing.
@@ -28,7 +28,9 @@ The twelve keys call up different programs. **Store** followed by a key replaces
 
 Morph sets the transition time for multi-control edits. Drive curves crossfade and continuous controls glide. A single edit uses a short smoothing ramp. The three split controls retain their saved positions even if an earlier split temporarily covers them.
 
-The upper display shows the selected parameter, two spectra and four red line segments. Drag a numbered handle up or down to set Level. Drag a split left or right to move its crossover. Hold Shift for fine adjustments or double-click to reset. Focus a handle and use the arrow keys for single steps, Page Up and Page Down for larger changes, or Home and End for the limits. The original dials are still available for numeric entry.
+The display runs from bass on the left to treble on the right. The peach trace shows the input and the red trace shows the output. Drag a numbered handle up to raise that band's Level or down to lower it. Gain drives the distortion and compensates for some of the increase in volume. At high drive the result can get quieter. Mix below 100% keeps some of the full-range dry signal audible even in Solo.
+
+Hold Shift for fine adjustments or double-click to reset. Focus a handle and use the arrow keys for single steps, Page Up and Page Down for larger changes, or Home and End for the limits. The original dials are still available for numeric entry.
 
 A segment spans the band's frequency range. Height follows Level, thickness follows its measured peak and brightness responds to the gate. The analyzer only reads a running insert while the display is visible.
 
