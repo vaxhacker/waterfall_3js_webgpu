@@ -52,6 +52,13 @@ function poll(tick: () => void, delay: number) {
 /** A meter owns the refresh, so its editor, controls and focus stay stable.
  * Stop polling on collapse, scroll out of view, tab hide or disconnect. */
 export class VisibleMeter implements ReactiveController {
+  /** Use one timer per visible cadence for independent Lit readouts. Each
+   * host still leaves the group on its own when hidden or disconnected.
+   * A tick asks Lit to paint. It must never advance the audio clock. */
+  static shared(host: LitElement, interval: number, active: () => boolean) {
+    return new VisibleMeter(host, interval, active, undefined, undefined, sampleTogether)
+  }
+
   private unwatch: (() => void) | undefined
   /** Paint the most recent frame when a hidden client has skipped updates. */
   private deferred = false

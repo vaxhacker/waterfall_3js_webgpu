@@ -27,7 +27,7 @@ export class LfoWave extends LitElement {
   constructor() {
     super()
     this.running = false
-    new VisibleMeter(this, 40, () => this.running && !!this.readTime && !this.still.matches)
+    VisibleMeter.shared(this, 40, () => this.running && !!this.readTime && !this.still.matches)
   }
   override connectedCallback() {
     super.connectedCallback()

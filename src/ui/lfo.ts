@@ -39,7 +39,7 @@ export class LfoRack extends SettingsPanel {
   private readonly updateMotion = () => this.requestUpdate()
   private readonly pollsClock = () =>
     !!this.readTime && !!this.running && !this.motion.matches && !Object.keys(this.settings.routes).length
-  private readonly meter = new VisibleMeter(this, 40, this.pollsClock)
+  private readonly meter = VisibleMeter.shared(this, 40, this.pollsClock)
   private lastFrame = 0
   private pendingReadout: number | undefined
   private shownChance?: Field | undefined
