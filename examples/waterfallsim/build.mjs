@@ -141,7 +141,7 @@ for (const name of [
     // Auto fit reads the public adapter and mobile helpers. The scene renderer stays out.
     const fit =
       name === '4x' &&
-      /^node_modules\/@waterfallsim\/studio\/src\/gpu\/(?:first-device|mobile-start)\.ts$/.test(path)
+      /^node_modules\/@waterfallsim\/studio\/src\/gpu\/(?:first-adapter|first-device|mobile-start)\.ts$/.test(path)
     if (standalone && !fit) assert.doesNotMatch(path, /\/src\/(?:lab\.ts|gpu\/)/)
     for (const scope of ['@mapsimulator', '@4xsimulator', '@calastudio']) {
       if (!scopes?.includes(scope)) assert.ok(!path.startsWith('node_modules/' + scope + '/'), path)
