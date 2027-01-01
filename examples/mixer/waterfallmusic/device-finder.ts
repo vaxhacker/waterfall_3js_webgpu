@@ -199,6 +199,7 @@ function readText(text: string) {
 
 /** Presets come after every title, folder and tag of a device, and before a word
  * in its help. */
+const labelRank = 9
 const presetRank = 12
 const helpRank = 20
 
@@ -226,7 +227,7 @@ function ranking(text: string, devices: readonly IndexedDevice[]) {
     if (words && title.title === words) return 0
     if (inside(device)) return at ?? (tagWords.includes(tokens[0]!) ? 4 : 5)
     if (at) return names ? at + 5 : at
-    if (query.matches(labels)) return 9
+    if (query.matches(labels)) return labelRank
     if (means(device, folderWords)) return 10
     if (means(device, tagWords)) return 11
     return query.matches(all) ? helpRank : undefined
@@ -273,6 +274,9 @@ export function findDevices(
         carried.set(device.entry.key, preset.program)
         return [{ device, at: presetRank + preset.at }]
       }
+      // Silk plate is a word of the Reverb and the whole name of its preset.
+      // The row keeps its place, and adding it brings that room.
+      if (preset?.at === 0 && at !== undefined && at >= labelRank) carried.set(device.entry.key, preset.program)
       return at === undefined ? [] : [{ device, at }]
     })
     matches = ranked.sort((a, b) => a.at - b.at).map(({ device }) => device)
