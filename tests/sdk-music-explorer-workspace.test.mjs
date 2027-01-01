@@ -391,3 +391,20 @@ test('A reopened Explorer is scrolled to where it was closed', async t => {
   assert.notEqual(again, tree)
   assert.equal(again.scrollTop, 240)
 })
+
+test('A Favorites window says which track each of its dials belongs to', async t => {
+  const { root, shell, project, go, select, press, settle } = await page(t)
+  project.addMidiTrack()
+  await settle()
+  for (const id of ['1#pan', '2#pan']) {
+    await go(id)
+    await press(root.querySelector('[aria-label^="Pin "]'))
+  }
+  await select('~favorites')
+  await press(root.querySelector('[aria-label="Open as compact panel"]'))
+  const panel = shell.shadowRoot.querySelector('music-folder-panel').shadowRoot
+  const names = Array.from(panel.querySelectorAll('.field small'), el => el.textContent)
+  assert.equal(names.length, 2)
+  assert.match(names[0], /^MIDI 1\b.* · Pan$/)
+  assert.match(names[1], /^MIDI 2\b.* · Pan$/)
+})
