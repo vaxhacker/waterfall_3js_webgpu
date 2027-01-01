@@ -25,6 +25,7 @@ import {
   type Pattern,
 } from '@waterfallsim/studio/scene/px24'
 import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { copyValues } from '@waterfallsim/studio/scene/frames'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
 import { patchView } from '@waterfallsim/studio/scene/recipe'
 import {
@@ -1328,7 +1329,7 @@ export class MusicProject extends EventTarget {
     return this.cached
   }
   get performance() {
-    return { ...performancePatch(this.settings, this.resting), ...this.offsets }
+    return Object.assign(copyValues(performancePatch(this.settings, this.resting)), this.offsets)
   }
   readonly readTime = () => this.at
   private depth = 0
@@ -1364,6 +1365,7 @@ export class MusicProject extends EventTarget {
   }
   private changed = () => {
     this.cached = undefined
+    this.steady = undefined
     this.pendingChange = this.depth > 0
     if (this.pendingChange) return
     const assigned = this.withInstrument()
@@ -1450,6 +1452,7 @@ export class MusicProject extends EventTarget {
   /** Note receivers synthesize pitch. The other instruments retain their own
    * engine and use the selected MIDI part as a velocity gate plus CC7/10/11. */
   frame(seconds: number, offline = false, scheduled = false) {
+    this.steady = undefined
     const s = this.performance
     const out = modulate(s, seconds, offline ? 0 : this.chain)
     this.sequence.automate(out, seconds, offline ? 0 : this.chain, s)
@@ -1492,13 +1495,36 @@ export class MusicProject extends EventTarget {
         ? out
         : { ...out, routes: this.settings.routes, octopus: this.settings.octopus }
     const returns = out.avenue?.TapeA?.patch.power || out.avenue?.TapeB?.patch.power
-    return {
-      ...out,
+    return Object.assign(copyValues(out), {
       audioWf33: 0,
       ...musicProcessing,
       hostedChains: this.inserts.order,
       ...(returns ? { feedAvenue: true } : {}),
-    }
+    })
+  }
+  private steady: { lanes: ReturnLanes; design: ReturnType<MusicProject['frame']> } | undefined
+  private playbackFrame(seconds: number) {
+    // The audio clock still advances every tick. Between edits an unmodulated
+    // desk can share its private patch instead of copying every dial twice.
+    // Public frame() calls always build their own writable result and replace liveFrame.
+    const s = this.settings
+    if (
+      this.sequence.hasAutomation ||
+      this.resting.length ||
+      Object.keys(this.offsets).length ||
+      Object.keys(s.routes).length ||
+      s.octopus?.mix ||
+      s.octopus?.targets.length ||
+      s.px24?.on ||
+      seconds < s.lfoClock.time
+    )
+      return this.frame(seconds, false, true)
+    const saved = this.steady
+    if (saved && saved.lanes === this.lanes && saved.design.hostedChains === this.inserts.order)
+      return saved.design
+    const design = this.frame(seconds, false, true)
+    this.steady = { lanes: this.lanes, design }
+    return design
   }
   update(seconds: number, dt: number, origin?: number) {
     this.at = seconds
@@ -1507,7 +1533,7 @@ export class MusicProject extends EventTarget {
     if (this.chain.mode !== 'Mix' || this.audio.keyTap) this.chain.tick(this.settings, dt)
     this.audio.updateScene(
       false,
-      this.frame(seconds, false, true),
+      this.playbackFrame(seconds),
       seconds,
       undefined,
       undefined,
