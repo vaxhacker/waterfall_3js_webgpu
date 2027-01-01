@@ -627,7 +627,11 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Wide banks: bright wide; Mono bass: bass clean; Center voice: clean voice; Distant rain: dark soft wide;
     Two shores: warm wide; Tideglass · Live keys: clean keys; Tideglass · Air veil: bright soft;
     Tideglass · River mist: clean soft; Tideglass · Open shore: bright wide;
-    Tideglass · Hollow rock: clean thin`,
+    Tideglass · Hollow rock: clean thin; Tideglass · Sky window: bright clean;
+    Tideglass · Ribbon live: clean soft; Tideglass · Copper edge: bright punch;
+    Tideglass · Catch the spray: soft voice; Tideglass · Twin hollow: clean soft;
+    Tideglass · Quiet glass: dark soft; Tideglass · Reed body: clean thin;
+    Tideglass · Low arch: bass clean`,
   'strip:EQ+': `
     Default: clean soft; Spillway: deep punch; Throat: hard voice; Line 600: clean thin;
     Four Coils: bright punch; Albion: bright warm; Long Throw: punch warm; Red Room: bright dirty punch;

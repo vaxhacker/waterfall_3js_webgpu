@@ -61,7 +61,7 @@ test('edited Falls presets reopen on Master with the same curves on both lanes',
   assert.equal(falls.at('Trim'), 'audioFxFallsEqTrim')
   assert.equal(master.at('Trim'), 'audioEqTrim')
   const presets = eqPresets('audio')
-  assert.equal(presets.length, 21)
+  assert.equal(presets.length, 29)
   const fields = Object.keys(outputEQControls).sort()
   assert.equal(fields.length, 187)
   const hz = plotFrequencies

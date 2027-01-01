@@ -167,7 +167,7 @@ test('output recipes cover every engine, and the detector stays independent', ()
   const output = m.eqRecipes('audio')
   assert.deepEqual(output.Flat, m.outputEQDefaults)
   assert.equal(output['Wide banks'].audioEqEngine, 0)
-  assert.deepEqual(new Set(Object.values(output).map(p => p.audioEqEngine)), new Set([0, 1, 2, 3, 4]))
+  assert.deepEqual(new Set(Object.values(output).map(p => p.audioEqEngine)), new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]))
   for (const patch of Object.values(m.eqRecipes('chain'))) {
     assert.ok(!Object.keys(patch).some(key => /Eq(Engine|Oversample)$/.test(key)))
   }

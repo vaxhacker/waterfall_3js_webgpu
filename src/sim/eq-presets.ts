@@ -77,6 +77,32 @@ const output = [
   ['Tideglass · Hollow rock', 'Use Max resolution to tame a narrow bass resonance. Move band B to the ringing frequency.', {
     Engine: 4, BHz: 84, BGain: -5.6, BQ: 8.5, CHz: 168, CGain: -2.4, CQ: 5, Trim: -0.3,
   }],
+  ['Tideglass · Sky window', 'Lift the top octave with a broad natural-phase bell and leave room for the peak.', {
+    Engine: 9, EHz: 15000, EGain: 2.5, EQ: .71, Trim: -2.6,
+  }],
+  ['Tideglass · Ribbon live', 'Soften a narrow upper edge while playing live.', {
+    Engine: 5, EHz: 8000, EGain: -2.5, EQ: 2.83,
+  }],
+  ['Tideglass · Copper edge', 'Reduce boxiness around 500 Hz and bring out the attack.', {
+    Engine: 5, CHz: 500, CGain: -1.5, CQ: .71, DHz: 2350, DGain: 1.5, DQ: 1.41, Trim: -1.6,
+  }],
+  ['Tideglass · Catch the spray', 'Tame sharp syllables above the threshold. Adjust band E to the voice.', {
+    Engine: 5, EHz: 6500, EQ: 1.41, ERange: -6, EThreshold: -30, EFirm: 1,
+  }],
+  // Two light cuts share one center. Splitting the gain changes the shoulders
+  // of the dip and leaves both halves available for independent editing.
+  ['Tideglass · Twin hollow', 'Ease a nasal midrange with two overlapping cuts in linear phase.', {
+    Engine: 2, CHz: 1000, CGain: -3, CQ: 1, DHz: 1000, DGain: -3, DQ: 1,
+  }],
+  ['Tideglass · Quiet glass', 'Round off a hard top octave with matched linear phase.', {
+    Engine: 6, EHz: 15000, EGain: -3, EQ: .71,
+  }],
+  ['Tideglass · Reed body', 'Scoop the middle gently and keep the attack aligned.', {
+    Engine: 7, CHz: 1000, CGain: -5, CQ: 1.05,
+  }],
+  ['Tideglass · Low arch', 'Pull back a deep resonance with a pair of narrow bells at maximum resolution.', {
+    Engine: 8, BHz: 80, BGain: -3, BQ: 4, CHz: 80, CGain: -3, CQ: 4,
+  }],
 ] satisfies Recipe[]
 
 const input = [
