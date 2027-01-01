@@ -27,6 +27,38 @@ test('repeated MIDI controls keep the queued performance and still claim an empt
   assert.equal(changes, 1)
 })
 
+test('after a gesture the clock reuses private changes and still gives public readers full frames', t => {
+  const p = new MusicProject()
+  t.after(() => p.close())
+  const key = mixKey(p.addAudioTrack(), 'Dry')
+  let heard
+  p.audio.enabled = true
+  p.audio.manualMix = () => true
+  p.audio.updateScene = (_paused, design) => { heard = design }
+  p.update(0, 0)
+  p.tune({ [key]: -13 })
+  p.update(.02, .02)
+  const first = heard
+  assert.ok(p.pendingLive, 'no full panel copy on the audio clock')
+  assert.equal(p.readLive(key), -13)
+  assert.equal(heard[key], -13)
+  p.update(.04, .02)
+  assert.equal(heard, first)
+  const panel = p.live
+  panel[key] = 1
+  assert.equal(heard[key], -13)
+  const full = p.playbackFrame(.04)
+  assert.notEqual(heard, full)
+  assert.ok(Object.keys(first).length < Object.keys(full).length / 2)
+  for (const name of Object.keys(full)) assert.deepEqual(first[name], full[name], name)
+  assert.equal(structuredClone(full)[key], -13)
+  p.tune({ [key]: -4 })
+  p.update(.06, .02)
+  assert.equal(first[key], -13)
+  assert.equal(heard[key], -4)
+  assert.equal(structuredClone(p.playbackFrame(.06, true))[key], -4)
+})
+
 const frame = Object.freeze({
   ...defaults, hostedChains: {}, [dry]: 0, [pan]: 0, audioMixFallsTapeA: -60, audioMixFallsTapeB: -60,
 })

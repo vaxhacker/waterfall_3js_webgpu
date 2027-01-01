@@ -1747,7 +1747,7 @@ export class MusicProject extends EventTarget {
     })
   }
   private steady:
-    | { offline: boolean; lanes: ReturnLanes; design: ReturnType<MusicProject['frame']> }
+    | { offline: boolean; light: boolean; lanes: ReturnLanes; design: ReturnType<MusicProject['frame']> }
     | undefined
   /** What the mixer plays now. Do not write to it, the next update can share it. */
   playbackFrame(seconds: number, offline = false) {
@@ -1771,13 +1771,19 @@ export class MusicProject extends EventTarget {
     const saved = this.steady
     if (
       saved &&
+      (internal || !saved.light) &&
       saved.offline === offline &&
       saved.lanes === this.lanes &&
       saved.design.hostedChains === this.inserts.order
     )
       return saved.design
-    const design = this.frame(seconds, offline, true)
-    this.steady = { offline, lanes: this.lanes, design }
+    // After a direct fader move the next audio tick still needs a fresh
+    // scene, but copying every unchanged dial twice can miss the next
+    // paint. Use the same private view as a running modulator. Public
+    // readers and export always get a fully enumerable frame.
+    const light = internal && this.manualVersion === this.version && this.chain.held === this.defaultHeld
+    const design = this.sampleFrame(seconds, offline, true, light)
+    this.steady = { offline, light, lanes: this.lanes, design }
     return design
   }
   update(seconds: number, dt: number, origin?: number) {
