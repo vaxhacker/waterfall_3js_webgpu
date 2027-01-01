@@ -517,7 +517,8 @@ export function createReverb(
     const blend = area ? s.audioArea / 100 : 0
     // An isolated rack can have a saved Area setting and no geometry.
     // Use the audible blend for the room, its routing and its pre-delay.
-    frame = !area && s.audioArea >= 100 ? { ...s, audioArea: 0 } : s
+    // Lay that one value over the settings. A copy would read all controls of the scene.
+    frame = !area && s.audioArea >= 100 ? Object.create(s, { audioArea: { value: 0 } }) : s
     const bypass = networkShare(frame)
     const amount = blend === 1 ? 0 : Math.cos(blend * Math.PI / 2)
     const route = ctx.currentTime ? set : nodes.initialize
