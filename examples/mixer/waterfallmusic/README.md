@@ -580,8 +580,8 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/transport`                                    | `MusicTransport`, `renderSong(project, seconds, tap?, options?)`, `renderStrips`, `exportSong`                             |
 | `@waterfallmusic/sdk/render-pauses`                                | `renderPauses(ctx, taps, pace)` stops an offline render at exact frames, also in Firefox, which has no `suspend()` for it  |
 | `@waterfallmusic/sdk/export-window`                                | `exportAudio(project, choices, bars, { signal, progress })`, the `<music-export>` element and `exportApp`                  |
-| `@waterfallmusic/sdk/wave-format`, `/dither`                        | Shared `<music-wave-format>`, `standard`, `readDither`, `DitherSettings` and `WaveDither`                                      |
-| `@waterfallmusic/sdk/wave`, `/zip`                                 | `wave(buffer, lead, { bits, full, dither })`, `peakLevel`, `download` and `zip(entries)` without compression                       |
+| `@waterfallmusic/sdk/wave-format`, `/dither`                       | Shared `<music-wave-format>`, `standard`, `readDither`, `DitherSettings` and `WaveDither`                                  |
+| `@waterfallmusic/sdk/wave`, `/zip`                                 | `wave(buffer, lead, { bits, full, dither })`, `peakLevel`, `download` and `zip(entries)` without compression               |
 | `@waterfallmusic/sdk/appearance`                                   | `DesktopPictures` and `installAppearance` for the desktop host                                                             |
 | `@waterfallmusic/sdk/desktop`                                      | `DuetDesktop`, the window host shared by the two examples                                                                  |
 | `@waterfallmusic/sdk/ui`                                           | Workstation windows, orb and channel controls                                                                              |
