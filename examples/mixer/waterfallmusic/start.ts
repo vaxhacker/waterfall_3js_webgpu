@@ -23,12 +23,12 @@ async function ready() {
   let reason = ''
   try {
     if (page.waterfallMusicBuffering) {
-      status.textContent = 'Preparing playback…'
+      if (!opening.hasAttribute('failure')) status.textContent = 'Preparing playback…'
       await page.waterfallMusicBuffering
       loadingAudio = false
     }
     if (page.waterfallMusicOpening) {
-      status.textContent = 'Restoring your song…'
+      if (!opening.hasAttribute('failure')) status.textContent = 'Restoring your song…'
       await page.waterfallMusicOpening
     }
     const desk = page.waterfallMusic
