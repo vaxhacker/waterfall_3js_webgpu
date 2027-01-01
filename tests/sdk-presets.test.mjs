@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { resolve } from 'node:path'
 import { build } from 'esbuild'
 
 const {outputFiles,metafile} = await build({
-  stdin:{ resolveDir:process.cwd()+'/src', contents:[
+  stdin:{ resolveDir:resolve('packages/waterfall-core/src'), contents:[
     "export * from '@waterfallsim/sdk/presets'",
     "export * from '@waterfallsim/sdk/search'",
     "export { searchQuery as studioQuery } from '@waterfallsim/studio/scene/library-search'",

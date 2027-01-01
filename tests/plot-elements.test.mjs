@@ -10,11 +10,11 @@ import { studioExports } from './the-squirts/page/studio.mjs'
 
 const { outputFiles } = await build({
   stdin: {
-    resolveDir: 'packages/waterfall-core/src/ui',
-    contents: `export * from './reference/graph-plot'
-      export * from './reference/column-chart'
-      export * from '../../tests/the-squirts/page/heat-map'
-      export * from './choice-keys'`,
+    resolveDir: process.cwd(),
+    contents: `export * from '@waterfallsim/studio/ui/reference/graph-plot'
+      export * from '@waterfallsim/studio/ui/reference/column-chart'
+      export * from './tests/the-squirts/page/heat-map'
+      export * from '@waterfallsim/studio/ui/choice-keys'`,
   },
   absWorkingDir: process.cwd(),
   bundle: true,
