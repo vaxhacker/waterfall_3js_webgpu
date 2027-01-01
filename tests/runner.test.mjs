@@ -29,6 +29,7 @@ const studies = [
   'donut-compatibility', // Compares an installed example with a local math-donuts checkout.
   'music-slider-storm', // Exhaustive Lit range inputs, including every pad and pattern cell.
   'sdk-music-titlebar', // Real devices in muted Chrome, with optional review pictures.
+  'music-webmcp-browser', // Chrome's native WebMCP registry and tools on a built Music page.
   'sdk-music-chain-browser', // The device chain and its windows on a real desk, with optional pictures.
   'sdk-music-export-browser', // The Export window: files, progress, cancel and what the exported audio holds.
   'sdk-music-notes-audio', // Notes on the Constellation instruments, rendered and measured in muted Chrome.
