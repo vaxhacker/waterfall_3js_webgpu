@@ -1,5 +1,6 @@
 // Group gestures at the desk boundary. Each embedded desk owns only events
 // from its own shadow tree. A release can happen outside the desk.
+import { DragNumber } from '@waterfallmusic/sdk/drag-number'
 import type { MusicHistory } from '@waterfallmusic/sdk/history'
 
 function writing(path: EventTarget[]) {
@@ -45,6 +46,22 @@ export function historyInput(shell: HTMLElement, history: MusicHistory, page: bo
     turning = undefined
   }
   const empty = () => !pointers.size && !keys.size && !turning
+  // A number keeps what the wheel has reached until the rest is over. Undo and Redo
+  // leave that behind, or the next notch would count on from it. Only an edit makes a
+  // step that is newer than all others.
+  let turned: DragNumber | undefined
+  let here = history.line.at
+  let newest = here
+  history.addEventListener(
+    'change',
+    () => {
+      const { at } = history.line
+      if (at !== here && at <= newest) turned?.discard()
+      here = at
+      newest = Math.max(newest, at)
+    },
+    { signal },
+  )
   // Blur commits a typed name. If a press caused the blur, separate the
   // completed name from whatever the button or dial is about to do.
   shell.addEventListener(
@@ -88,7 +105,15 @@ export function historyInput(shell: HTMLElement, history: MusicHistory, page: bo
       path[0].type === 'number' &&
       !e.ctrlKey &&
       !e.metaKey
-    if (!nudge && writing(path)) return
+    if (!nudge && writing(path)) {
+      // What a key does in a field is an edit of its own, after the turn of the wheel.
+      // Only Escape in the same field is part of it, because it takes the turn back.
+      if (turning && !(e.key === 'Escape' && path.includes(turning))) {
+        settle()
+        history.end()
+      }
+      return
+    }
     if (
       !path.includes(shell) &&
       path.some(node => node instanceof HTMLElement && node.hasAttribute('data-music'))
@@ -123,7 +148,9 @@ export function historyInput(shell: HTMLElement, history: MusicHistory, page: bo
     e => {
       // A wheel under a held pointer or key belongs to that edit.
       if (pointers.size || keys.size) return
-      const control = wheeled(e.composedPath())
+      const path = e.composedPath()
+      const control = wheeled(path)
+      turned = path.find(el => el instanceof DragNumber) ?? turned
       const first = turning !== control
       // The notches of the control before this one become their own step here.
       if (first) history.begin()
