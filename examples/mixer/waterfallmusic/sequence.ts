@@ -1348,7 +1348,7 @@ export class StepSequence extends EventTarget {
         patches: source.patches,
         stages: [
           { id: 'px', after: 0, rank: 0 },
-          { id: source.active!, after: 0, layer: !!source.layer },
+          { id: source.active!, after: 0, ...(source.layer && { layer: true }) },
         ],
       }
     }
