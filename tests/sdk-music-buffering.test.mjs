@@ -232,3 +232,36 @@ test('a trap after writing scratch never publishes a partial gate plan', async (
   assert.equal(plan.status.wasmEnvelopes, 0)
   assert.equal(plan.status.scheduledUntil, 0)
 })
+
+test('a rejected or trapped refill cannot consume the gap since the last success', async () => {
+  const api = Object.create(WebAssembly)
+  let trap = false
+  api.Instance = class {
+    constructor(module, imports) {
+      const { exports } = new WebAssembly.Instance(module, imports)
+      this.exports = { ...exports, plan(...args) {
+        const base = exports.plan(...args)
+        if (trap) throw new WebAssembly.RuntimeError('refill trap')
+        return base
+      } }
+    }
+  }
+  const app = load(api)
+  await app.prepareBuffering()
+  const plan = new app.MusicBuffering(), control = new fast.MusicBuffering()
+  for (const p of [control, plan]) {
+    p.plan(0, .016)
+    p.coverage(.08)
+  }
+  for (const bad of [-1, NaN, Infinity]) {
+    assert.throws(() => plan.plan(.128, .016, bad), /lookahead/)
+    assert.deepEqual(plain(plan.status), plain(control.status))
+  }
+  trap = true
+  assert.throws(() => plan.plan(.128, .016), /refill trap/)
+  assert.deepEqual(plain(plan.status), plain(control.status))
+  trap = false
+  for (const p of [control, plan]) p.plan(.144, .016)
+  assert.equal(plan.status.lateRefills, 1)
+  assert.deepEqual(plain(plan.status), plain(control.status))
+})
