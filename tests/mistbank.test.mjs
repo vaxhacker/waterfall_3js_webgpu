@@ -378,11 +378,12 @@ test('buildup circulates only the wet stereo pair with the same energy and later
       return remaining <= 0
     })
   }
-  for (const [name, ms] of [['Piano alcove', 156], ['Snare gallery', 359]]) {
+  for (const [name, ms] of [['Piano alcove', 110], ['Snare gallery', 260]]) {
     const patch = m.mistbankPresets[name]
     assert.equal(patch.audioMistBuildup, ms)
     for (const rate of [44100, 48000, 96000]) {
-      const state = { ...patch, audioMistMix: 100, cubicRoomModulation: true }
+      // Ducking follows the input and would turn down a part of the spread sound.
+      const state = { ...patch, audioMistMix: 100, audioMistDuck: 0, cubicRoomModulation: true }
       const base = impulse({ ...state, audioMistBuildup: 0 }, rate * 2, rate, false)
       const actual = impulse(state, rate * 2, rate, false)
       for (const ear of ['l', 'r']) {
