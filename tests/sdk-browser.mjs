@@ -721,7 +721,7 @@ export async function channelTwoChecks(page,mobile) {
 }
 
 export async function checkXXL(page, mobile) {
-  await fillTracks(page, [1])
+  await fillTracks(page, [1, 16])
   await play(page,1,'Wf33')
   await openDevice(page,'steps')
   const face = page.locator('midi-step-editor')
