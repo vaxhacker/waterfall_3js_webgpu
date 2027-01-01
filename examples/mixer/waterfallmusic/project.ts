@@ -396,6 +396,7 @@ export class MusicProject extends EventTarget {
       this.visit = opening
       this.opened = ++this.nextOwner
       this.wf33Program = undefined
+      this.outputOwners.clear()
       // An instrumentless track can still connect its first instrument automatically.
       const playing = this.withInstrument()
       this.unrouted.clear()
@@ -416,6 +417,7 @@ export class MusicProject extends EventTarget {
       opened: this.opened,
       wf33Program: this.wf33Program,
       owners: [...this.owners],
+      outputOwners: [...this.outputOwners],
       unrouted: [...this.unrouted],
     }
   }
@@ -467,6 +469,8 @@ export class MusicProject extends EventTarget {
         this.wf33Program = state.wf33Program
         this.owners.clear()
         for (const [slot, owner] of state.owners) this.owners.set(slot, owner)
+        this.outputOwners.clear()
+        for (const [bus, owner] of state.outputOwners) this.outputOwners.set(bus, owner)
         this.unrouted.clear()
         for (const n of state.unrouted) this.unrouted.add(n)
         this.hold({})
@@ -482,8 +486,26 @@ export class MusicProject extends EventTarget {
     }
     return true
   }
-  /** A strip can outlive its MIDI track. Leave its effects in place for
-   * anyone still using it, but don't give them to a new track by number. */
+  // Only a strip created by adding a device belongs to its MIDI track.
+  // A surviving strip is independent (null). Reusing a number cannot claim it.
+  // Old songs carry no ownership information, so keep their strips independent.
+  private readonly outputOwners = new Map<Bus, number | null>()
+  private inUse(bus: Bus) {
+    return (
+      this.layout.midi.some(n => this.audioTo(n) === bus) ||
+      this.audioInputSources().has(bus) ||
+      Object.values(this.feeds).some(feed => feed?.bus === bus)
+    )
+  }
+  independentOutput(bus: Bus) {
+    return this.outputOwners.get(bus) === null
+  }
+  connectDeviceOutput(n: number, to: Bus | 'new') {
+    const created = to === 'new' || !this.layout.audio.includes(to)
+    const bus = to === 'new' ? this.addAudioTrack() : to
+    this.routeAudio(n, bus)
+    if (created) this.outputOwners.set(bus, n)
+  }
   private hasInserts(bus: Bus) {
     return !!(
       this.settings.avenue?.[bus] ||
@@ -495,7 +517,11 @@ export class MusicProject extends EventTarget {
     const n = channelNumbers.find(id => !this.layout.midi.includes(id))
     if (n === undefined) throw RangeError('All MIDI channels are in use')
     const matching = audioSlots[n - 1]!
-    const ready = this.layout.audio.includes(matching) && !this.hasInserts(matching)
+    const ready =
+      this.layout.audio.includes(matching) &&
+      !this.independentOutput(matching) &&
+      !this.hasInserts(matching) &&
+      !this.inUse(matching)
     this.destinations[n - 1] = ready ? matching : 'off'
     this.unrouted[ready ? 'delete' : 'add'](n)
     this.registerMidi(n)
@@ -535,8 +561,14 @@ export class MusicProject extends EventTarget {
       for (const row of this.placements.placed.filter(d => d.track === n)) detachPlaced(this, row)
       if (this.sampler.routing.channel === n) this.sampler.place(0)
       this.sequence.clearChannel(n)
+      const bus = this.destination(n)
       this.destinations[n - 1] = 'off'
       this.unrouted.delete(n)
+      if (bus && this.layout.audio.includes(bus)) {
+        const owner = this.outputOwners.get(bus)
+        if (owner === n && !this.inUse(bus)) this.removeAudioTrack(bus)
+        else if (owner === n || owner === undefined) this.outputOwners.set(bus, null)
+      }
       this.setTracks({ midi: this.layout.midi.filter(id => id !== n), audio: this.layout.audio })
       this.dispatchEvent(new CustomEvent('midi-track-removed', { detail: n }))
     })
@@ -566,6 +598,7 @@ export class MusicProject extends EventTarget {
       for (const id of played) this.lanes = this.rerouted(id)
       this.replaceSubmix(paths, this.modes, feeds)
       this.renameAudio(index, '')
+      this.outputOwners.delete(bus)
       this.takeInserts(bus)
       this.tune(blank, { keepClock: true })
       this.muteLanes(blank)
@@ -1041,7 +1074,7 @@ export class MusicProject extends EventTarget {
       (inputs.get(bus)?.length ?? 0) + midi.filter(id => this.audioTo(id) === bus).length
     const muted = (bus: Bus) => !busAudible(this.settings, bus, false)
     const [to] = audio
-      .filter(bus => !this.hasInserts(bus))
+      .filter(bus => !this.independentOutput(bus) && !this.hasInserts(bus))
       .sort(
         (a, b) =>
           Number(muted(a)) - Number(muted(b)) || users(a) - users(b) || Number(b === own) - Number(a === own),
@@ -1056,7 +1089,7 @@ export class MusicProject extends EventTarget {
     const own = audioSlots[n - 1]!
     const { midi, audio } = this.layout
     const full = audio.length >= audioTrackLimit
-    if ((!to || to === own) && audio.includes(own) && this.hasInserts(own)) {
+    if ((!to || to === own) && audio.includes(own) && (this.independentOutput(own) || this.hasInserts(own))) {
       to = full ? (this.cleanOutput(n)?.to ?? 'new') : 'new'
     }
     if (to === 'new' && full) return
@@ -1065,7 +1098,7 @@ export class MusicProject extends EventTarget {
     const bus = free || (to === 'new' ? undefined : to) || own
     const added = audio.includes(bus) ? undefined : bus
     if (added && full) return
-    this.routeAudio(n, bus)
+    this.connectDeviceOutput(n, bus)
   }
   private destinations: AudioDestination[] = channelNumbers.map(n => mixerBuses[n - 1]!.id)
   audioTo(n: number) {
@@ -1080,6 +1113,7 @@ export class MusicProject extends EventTarget {
     // A refused strip leaves the first instrument free to choose an output.
     this.unrouted.delete(n)
     if (to === id) return
+    if (to !== 'off' && this.outputOwners.get(to) === n) this.outputOwners.set(to, null)
     this.destinations[n - 1] = id
     this.dispatchEvent(new Event('audio-route'))
     this.dispatchEvent(new Event('gate-change'))

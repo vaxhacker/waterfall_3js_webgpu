@@ -283,7 +283,7 @@ test('an instrument gets the strip with its own number, or a new one when that i
   addDevice(project, two, 'wf33')
   assert.equal(project.audioTo(two), id(9))
   addDevice(project, project.addMidiTrack(), 'chain:pitch')
-  assert.equal(project.audioTo(4), id(4) === project.audioTo(three) ? id(4) : 'off')
+  assert.equal(project.audioTo(4), 'off', 'Adding a MIDI tool must not claim track 3’s strip')
 })
 
 test('a Studio sound arrives at a level you can hear and never changes one that is set', t => {

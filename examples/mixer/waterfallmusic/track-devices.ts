@@ -1086,6 +1086,7 @@ function findOutput(
   if (audio.length >= audioTrackLimit) return project.cleanOutput(channel) ?? { to: 'new', shared: true }
   const own = mixerBuses[channel - 1]!.id
   if (!audio.includes(own)) return { to: own, shared: false }
+  if (project.independentOutput(own)) return { to: 'new', shared: false }
   // A strip can outlive a deleted MIDI track. Reuse only a clean one,
   // or the single, exact EQ circuit the player explicitly asked for.
   const inserts = stripOrder(project, own)
@@ -1101,7 +1102,7 @@ function findOutput(
 /** The mix itself stays as it is. */
 function giveOutput(project: MusicProject, channel: number, { to }: ReturnType<typeof findOutput>) {
   if (project.destination(channel)) return
-  project.routeAudio(channel, to === 'new' ? project.addAudioTrack() : to)
+  project.connectDeviceOutput(channel, to)
 }
 
 /** A Studio sound that nobody turned up yet would play notes in silence. Bring
