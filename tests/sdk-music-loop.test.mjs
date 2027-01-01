@@ -1729,3 +1729,35 @@ test('a running edit borrows only an unchanged WF-33 and leaves its samples alon
     assert.deepEqual(sides(read()), sides(read(api.renderParts(song, true))))
   }
 })
+
+test('the first roll edit under Bars 1 preserves later PX notes when returning to Auto', t => {
+  const { s } = desk(t)
+  s.setStep(1, 1, { note: 60, velocity: 90 })
+  s.setStep(1, 2, { note: 65, velocity: 92, bar: 3, shift: 2 })
+  s.setBars(1)
+  const take = structuredClone(s.written(1))
+  assert.equal(take.length, 48)
+  assert.equal(s.bars, 1)
+  assert.equal(s.score(1).notes.length, 1)
+  take.notes[0].velocity = 95
+  s.setNotes(1, take)
+  s.setBars()
+  assert.equal(s.bars, 3)
+  assert.deepEqual(s.score(1).notes.map(hit => hit.note), [60, 60, 60, 65])
+  assert.equal(s.written(1).notes[0].velocity, 95)
+})
+
+test('a running Bars edit keeps the beat reached on a later lap', async t => {
+  const { s, transport, run } = desk(t)
+  s.setNotes(1, { length: 128, notes: [{ note: 55, at: 0, length: 1, velocity: 90 }] })
+  s.clock(120, 16)
+  s.setBars(4)
+  await transport.play()
+  run(transport.start + 12.1)
+  near(transport.position, 4.1, 0.001)
+  s.setBars(8)
+  near(transport.position, 4.1, 0.001)
+  near(transport.elapsed, 20.1, 0.001)
+  s.setBars(2)
+  near(transport.position, 0.1, 0.001)
+})

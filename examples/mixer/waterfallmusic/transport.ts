@@ -1179,9 +1179,13 @@ export class MusicTransport extends EventTarget {
     }
     if (this.span !== sequence.seconds) {
       // The song became longer or shorter by whole bars.
-      const cue = this.position
+      const { place: cue, rounds } = this.cursor
       this.span = sequence.seconds
-      if (!this.playing || !this.repeat) return this.recue(cue)
+      if (!this.playing || !this.repeat) return this.recue(cue, rounds)
+      // Elapsed seconds include the old duration of every completed lap.
+      // Rebase those laps before the new duration can move the playhead.
+      if (rounds && !this.clock?.loop?.jumps)
+        return this.recue(cue, rounds + Math.floor(cue / this.span))
       this.updateClock(Math.max(this.start, this.project.audio.context!.currentTime))
       this.notify()
     }

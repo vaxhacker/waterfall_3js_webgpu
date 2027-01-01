@@ -1224,6 +1224,25 @@ export class StepSequence extends EventTarget {
       plan.written.set(track, copy)
       return copy
     }
+    // A short playback window must not print a truncated source into the
+    // first roll edit. Preview Auto with its own plan and held voice slots.
+    if (!this.selection && this.fixedBars !== undefined && this.fixedBars < this.automaticBars) {
+      const { fixedBars, delayed, feedSlots, sendSlots } = this
+      this.feedSlots = feedSlots.map(slots => new Map(slots))
+      this.sendSlots = sendSlots.map(slots => new Map(slots))
+      this.fixedBars = this.eventPlan = this.delayed = undefined
+      try {
+        const full = this.written(track)
+        plan.written.set(track, full)
+        return full
+      } finally {
+        this.fixedBars = fixedBars
+        this.eventPlan = plan
+        this.delayed = delayed
+        this.feedSlots = feedSlots
+        this.sendSlots = sendSlots
+      }
+    }
     // Swing leaves dust such as 3.9999999999. A millionth of a step is not audible.
     const tidy = (n: number) => Math.round(n * 1e6) / 1e6
     const tick = 15 / this.tempo
@@ -1617,7 +1636,9 @@ export class StepSequence extends EventTarget {
   }
   get bars() {
     if (this.selection) return this.selection.bars
-    if (this.fixedBars !== undefined) return this.fixedBars
+    return this.fixedBars ?? this.automaticBars
+  }
+  private get automaticBars() {
     const pattern = this.patternBars
     const rolls = this.routes.flatMap(({ take }) => (take?.active ? [take.length] : []))
     // A track's own notes repeat at their own length. Go on until all of them meet.
