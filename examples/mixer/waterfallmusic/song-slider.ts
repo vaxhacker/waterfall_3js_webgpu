@@ -29,6 +29,7 @@ type Edge = 'start' | 'end' | 'both'
  * @fires loop-change The part that shall repeat, once for each edit.
  * @cssprop --slider-live The played part.
  * @cssprop --slider-loop, --slider-loop-focus The loop, and a mark with the keyboard on it.
+ * @cssprop --slider-hit-top Top of the 44 px seek target relative to the cap.
  * @cssprop --slider-slot, --slider-tick, --slider-bar, --slider-ink The slot, the beats, the bars and their numbers.
  * @cssprop --slider-font, --slider-text The typeface and the size of the numbers.
  */
@@ -425,7 +426,7 @@ export class SongSlider extends LitElement {
       /* Higher than the cap, so that a finger finds it. */
       input {
         position: absolute;
-        inset: -6px 0 auto;
+        inset: var(--slider-hit-top, -6px) 0 auto;
         width: 100%;
         height: 44px;
         margin: 0;
@@ -467,7 +468,7 @@ export class SongSlider extends LitElement {
         touch-action: none;
       }
       .mark {
-        top: 31px;
+        top: 30px;
         width: 24px;
         height: 22px;
         translate: -50%;
@@ -478,7 +479,7 @@ export class SongSlider extends LitElement {
         content: '';
         position: absolute;
         left: 50%;
-        bottom: 13px;
+        bottom: 12px;
         width: 9px;
         height: 7px;
         background: var(--mark);
@@ -517,7 +518,7 @@ export class SongSlider extends LitElement {
       /* A finger needs 32 px. The upper half of the cap stays free. */
       @media (pointer: coarse) {
         .mark {
-          top: 20px;
+          top: 19px;
           width: 36px;
           height: 33px;
         }

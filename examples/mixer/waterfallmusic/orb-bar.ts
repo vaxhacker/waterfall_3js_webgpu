@@ -270,7 +270,9 @@ export class OrbBar extends LitElement {
     }
     .phone ::slotted([slot='slider']) {
       right: 8px;
-      top: 41px;
+      /* The clock, slider and keys take 44, 52 and 44 px respectively. */
+      top: 44px;
+      --slider-hit-top: 0px;
       --slider-text: 11px;
     }
     .phone ::slotted([slot='clock']) {
