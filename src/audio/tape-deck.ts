@@ -15,9 +15,24 @@ export { neutralTape, type TapeFrame } from '@waterfallsim/studio/audio/tape-fra
 // Keep the two core stages apart so embedded echo recorders can omit the
 // optional electronics and variable-rate machinery entirely.
 export const tapeCore = { valve: triode, coating: oxide, recorderProfiles } as const
+
+// At a given sample rate all decks use the same DAT filter banks.
+// Remember just the latest factory. It shares only immutable coefficients,
+// while every call still creates a new channel with its own clock and audio.
+export function shareDigitalFilters(make: typeof digitalTape) {
+  let rate = 0, channel: ReturnType<typeof digitalTape> | undefined
+  return (host: number) => {
+    if (!channel || host !== rate) {
+      channel = make(host)
+      rate = host
+    }
+    return channel
+  }
+}
+
 export const tapeParts = {
   resampler: tapeRate, compander: tapeCompander, head: tapeHead,
-  electronics: tapeElectronics, flange: tapeFlange, digitalTape,
+  electronics: tapeElectronics, flange: tapeFlange, digitalTape: shareDigitalFilters(digitalTape),
 } as const
 
 export interface TapeOptions {
@@ -71,8 +86,8 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
   const parts = inLoop ? null : service
   const geometry = parts?.head(rate), flange = parts?.flange(rate)
   // Recorder voicings change the existing head and motor, never the service
-  // routing. The optional digital converter shares one FIR bank across ears
-  // and quality levels. The stationary echo recorder omits it entirely.
+  // routing. The optional digital converter shares its FIR banks across decks,
+  // ears and quality levels. The stationary echo recorder omits it entirely.
   const profiles = core.recorderProfiles()
   const digital = parts?.digitalTape(rate)
   const recorderStep = 1 / (.008 * rate)
