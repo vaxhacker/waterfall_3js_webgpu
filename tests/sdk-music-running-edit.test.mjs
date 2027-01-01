@@ -6,6 +6,7 @@ import { bundle, desk as open, rate, Sound } from './transport/sound-desk.mjs'
 
 const api = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
+  export { modulate } from '@waterfallsim/studio/scene/modulation'
   export { MusicTransport, renderParts, renderSong } from '@waterfallmusic/sdk/transport'
   export { MusicDocuments } from '@waterfallmusic/sdk/documents'
   export { MusicHistory } from '@waterfallmusic/sdk/history'
@@ -24,6 +25,48 @@ function agree(heard, due, label) {
 }
 const settle = async () => { for (let i = 0; i < 20; i++) await null }
 const inOrder = list => list.toSorted((a, b) => a[0] - b[0])
+
+for (const rateKey of [undefined, 'rateA', 'rateB']) {
+  test('a long LFO route keeps its phase through 30 seconds: ' + (rateKey ?? 'pan only'), t => {
+    const song = new api.MusicProject()
+    t.after(() => song.close())
+    song.sequence.clock(120, 16)
+    song.sequence.setBars(16)
+    const pan = 'audioMixFallsPan'
+    const index = rateKey === 'rateB' ? 1 : 0
+    song.connect(pan, 1 << index, true)
+    if (rateKey) song.connect(rateKey, 1, true)
+    let live
+    song.audio.updateScene = (_paused, frame) => { live = frame }
+    // A single control owner is Studio's reference for continuous playback.
+    const reference = song.performance
+    const tick = 1 / 120
+    for (const at of [29.95, 30, 30 + tick, 31]) {
+      const expected = api.modulate(reference, at)
+      song.update(at, tick)
+      const offline = song.frame(at, true, true)
+      for (const frame of [live, offline]) {
+        assert.equal(frame[pan], expected[pan])
+        near(frame.lfoClock.cycles[index], expected.lfoClock.cycles[index], 1e-8)
+      }
+      // Reading another part of the score must not rewind either clock.
+      song.frame(0)
+    }
+    // A bounce can rewind without resetting a playing desk.
+    song.frame(0, true, true)
+    song.update(31 + tick, tick)
+    const current = api.modulate(reference, 31 + tick)
+    near(live.lfoClock.cycles[index], current.lfoClock.cycles[index], 1e-8)
+    if (rateKey) {
+      song.tune({ [rateKey]: 0.5 })
+      near(song.settings.lfoClock.cycles[index], current.lfoClock.cycles[index], 1e-8)
+    }
+    for (const at of [0, .25, .5]) {
+      song.update(at, tick)
+      assert.equal(live[pan], api.modulate(song.performance, at)[pan])
+    }
+  })
+}
 
 test('steady playback reuses only the private patch and still ticks through edits and modulation', t => {
   const song = new api.MusicProject()

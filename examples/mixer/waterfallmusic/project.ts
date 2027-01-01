@@ -31,7 +31,9 @@ import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/sc
 import { copyValues } from '@waterfallsim/studio/scene/frames'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
 import { patchView } from '@waterfallsim/studio/scene/recipe'
+import { feedsBack } from '@waterfallsim/studio/scene/route-plan'
 import {
+  carryFeedback,
   modulate,
   respectSourcePower,
   retuneEdit,
@@ -1312,6 +1314,7 @@ export class MusicProject extends EventTarget {
   private inputs = new Map<InputId, number>()
   private at = 0
   private cached: Settings | undefined
+  private offlineFeedback: Settings | undefined
   private offsets: Partial<Record<Parameter, number>> = {}
   private liveFrame: Settings | undefined
   get live() {
@@ -1397,6 +1400,7 @@ export class MusicProject extends EventTarget {
   }
   private changed = () => {
     this.cached = undefined
+    this.offlineFeedback = undefined
     this.steady = undefined
     this.pendingChange = this.depth > 0
     if (this.pendingChange) return
@@ -1485,6 +1489,13 @@ export class MusicProject extends EventTarget {
    * engine and use the selected MIDI part as a velocity gate plus CC7/10/11. */
   frame(seconds: number, offline = false, scheduled = false) {
     const s = this.performance
+    // Fresh writable frames must share the patch's feedback checkpoint.
+    // Otherwise every tick replays up to 30 seconds and then looks like a
+    // long seek. Keep a separate clock for a bounce and none for isolated reads.
+    if (scheduled && Object.keys(s.routes).some(key => feedsBack(s, key))) {
+      const owner = offline ? (this.offlineFeedback ??= s) : this.settings
+      if (owner !== s) carryFeedback(owner, s)
+    }
     const out = modulate(s, seconds, offline ? 0 : this.chain)
     this.sequence.automate(out, seconds, offline ? 0 : this.chain, s)
     respectSourcePower(this.settings, out)
