@@ -5,9 +5,6 @@ import { test } from 'node:test'
 import { Disk } from './browser-storage.mjs'
 import { bundle } from './transport/sound-desk.mjs'
 
-// The browser is never busy here, so its idle work runs at once.
-globalThis.window ??= globalThis
-globalThis.requestIdleCallback ??= work => void work({ timeRemaining: () => 50 })
 const api = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { MusicTransport } from '@waterfallmusic/sdk/transport'
@@ -29,6 +26,16 @@ async function settled(disk) {
 
 /** One browser. Its local storage belongs to all tabs. */
 function browser(t) {
+  // This browser is always idle. Other tests in the worker keep their own globals.
+  const idle = work => void work({ timeRemaining: () => 50 })
+  for (const [name, value] of Object.entries({ window: globalThis, requestIdleCallback: idle })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name)
+    Object.defineProperty(globalThis, name, { configurable: true, value })
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, name, previous)
+      else delete globalThis[name]
+    })
+  }
   const disk = new Disk(), local = new Map()
   const song = id => disk.rows('songs').find(row => row.id === id)
   /** Open the page in a tab, in the order of the page's own launcher. */
