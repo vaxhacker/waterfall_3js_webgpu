@@ -16,7 +16,7 @@ function cloud(bench, sampleRate) {
     },
   })
   const defaults = { ...bench.blkhole.defaults, audioHolePre: 0, audioHoleMix: 100 }
-  const node = new Processor({ processorOptions: defaults })
+  const node = new Processor({ processorOptions: { settings: defaults } })
   const zero = new Float32Array(block), l = zero.slice(), r = zero.slice()
   const legacy = { strike: Float32Array.of(33), level: Float32Array.of(1) }
   const output = [[l, r]]
