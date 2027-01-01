@@ -12,9 +12,11 @@ test('the actual shell, startup scripts and workers use only exported SDK and pe
     assert.ok(!files.has(file))
     assert.ok(imports[file].some(id => names.has(id)), file)
   }
+  assert.ok(imports['src/main.ts'].includes('@waterfallsim/studio/app/launch'))
+  assert.equal(manifest.exports['./app/launch'], './src/launch.ts')
   // Exercise a side-effect registration, a lazy editor and a type-only reference.
   for (const name of ['runtime', 'ui/desktop', 'ui/event-capture', 'ui/app-preset-manager', 'ui/quick-morph']) {
-    assert.ok(imports['src/main.ts'].includes('@waterfallsim/studio/' + name))
+    assert.ok(imports['src/launch.ts'].includes('@waterfallsim/studio/' + name))
   }
   for (const file of files) assert.equal(coreOwner(file), undefined, file)
   assert.ok(files.has('src/gpu/video-effects.wgsl'))

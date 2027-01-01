@@ -1,0 +1,33 @@
+{
+  "name": "@waterfallsuite/core",
+  "version": "0.1.0-dev.0",
+  "description": "WaterfallCore application engine and JSON configuration SDK",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "files": [
+    "app.schema.json",
+    "manifest.mjs",
+    "manifest.d.mts",
+    "build.mjs",
+    "build.d.mts",
+    "index.mjs",
+    "index.d.mts",
+    "simulation/page.html",
+    "music/page.html"
+  ],
+  "exports": {
+    ".": { "types": "./index.d.mts", "import": "./index.mjs" },
+    "./build": { "types": "./build.d.mts", "import": "./build.mjs" },
+    "./app.schema.json": "./app.schema.json"
+  },
+  "peerDependencies": {
+    "@waterfallmusic/sdk": "0.1.0-dev.0",
+    "@waterfallsim/studio": "0.1.0-dev.0",
+    "esbuild": ">=0.25"
+  },
+  "peerDependenciesMeta": {
+    "@waterfallmusic/sdk": { "optional": true },
+    "@waterfallsim/studio": { "optional": true },
+    "esbuild": { "optional": true }
+  }
+}

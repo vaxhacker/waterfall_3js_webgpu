@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 
 const { device: d } = await import(
 	pathToFileURL(
-		process.cwd() + "/examples/mixer/waterfallmusic/devices/brackish.ts",
+		process.cwd() + "/packages/waterfall-core/music/waterfallmusic/devices/brackish.ts",
 	)
 );
 assert.equal(d.id, "brackish");

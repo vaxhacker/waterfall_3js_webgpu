@@ -22,7 +22,7 @@ const stubs = {
 }
 const studio = createRequire(resolve('src/package.json'))
 const { outputFiles } = await build({
-  stdin: { resolveDir: resolve('examples/mixer'), contents: `
+  stdin: { resolveDir: resolve('packages/waterfall-core/music'), contents: `
     export { MusicTransport } from '@waterfallmusic/sdk/transport'
     export { MusicProject } from '@waterfallmusic/sdk/project'
     export { musicOutput } from '@waterfallmusic/sdk/output'

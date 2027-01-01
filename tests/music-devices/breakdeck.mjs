@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { device } from '../../examples/mixer/waterfallmusic/devices/breakdeck.ts'
+import { device } from '../../packages/waterfall-core/music/waterfallmusic/devices/breakdeck.ts'
 
 const base = Object.fromEntries(device.dials.map(f => [f.key, f.value]))
 assert.equal(device.dials.length, Object.keys(base).length)

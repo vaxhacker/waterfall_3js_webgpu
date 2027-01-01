@@ -7,9 +7,9 @@ import { createRequire } from 'node:module'
 import { readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 
-// Resolve through the example package map. A browser or simulated document
+// Resolve through the Music SDK package map. A browser or simulated document
 // here would hide an unwanted dependency on desktop startup in the wire model.
-const entry = resolve('examples/mixer')
+const entry = resolve('packages/waterfall-core/music')
 const result = await build({
   stdin: {contents:"export * from '@waterfallmusic/sdk/sequence'",resolveDir:entry},
   bundle:true,write:false,platform:'node',format:'esm',metafile:true,
@@ -19,7 +19,7 @@ const notes=s=>s.messages().filter(e=>e.voice!==undefined)
 
 test('the SDK has explicit subpaths and the wire model loads without UI or audio',async()=>{
   const {exports}=JSON.parse(await readFile(entry+'/package.json','utf8'))
-  for(const key of ['studio','transport','project','controllers','sequence','receiver','ui','desktop','clips','wave','appearance','routing','midi-routing'])
+  for(const key of ['launch','start','studio','transport','project','controllers','sequence','receiver','ui','desktop','clips','wave','appearance','routing','midi-routing'])
     assert.match(exports['./'+key],/^\.\/(?:waterfallmusic\/)?[\w-]+\.ts$/)
   assert.ok(Object.keys(exports).every(k=>!k.includes('*')))
   // Music plays its own sounds. Nothing may link or decode an outside file.

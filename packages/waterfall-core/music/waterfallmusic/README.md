@@ -1,8 +1,8 @@
 # WaterfallMusic
 
-WaterfallMusic starts silent. Use its MIDI Mixer to play patterns through local instruments, route the result in Audio Mixer and export a WAV. The desktop builds on the public WaterfallSim Core and Studio packages.
+WaterfallMusic starts silent. Use its MIDI Mixer to play patterns through local instruments, route the result in Audio Mixer and export a WAV. The desktop uses WaterfallCore’s public SDK and Studio packages.
 
-Run `npm run test:sdk:studio -- --browser --keep` from the repository root. Open `local/waterfallmusic.html` in the reported consumer directory.
+Run `npm run play:music` from the repository root. For the standalone edition run `npm run build:music` and open `.cache/apps/waterfallmusic-offline.html`.
 
 Building your own app? Start with [Processors](PROCESSORS.md) for notes and sound without a UI, [Elements](ELEMENTS.md) for individual Lit controls, or [the desktop host](#use-from-another-application) for the complete workstation.
 
@@ -38,7 +38,7 @@ MUSIC_CHAOS_DEVICE=chain:legowelt npm run test:music-sliders
 
 Open **UI Settings** on the top bar or in **Apps**. Choose a WaterfallSim theme and lettering, then adjust the glass, window edges and tooltips. Classic themes add desktop effects. **Restore palette** returns the eight window controls to the selected theme while keeping your lettering, effects and hints.
 
-Open **Desktop pictures** to choose one of 15 WaterfallSim scenes rendered at 3840 × 2160, **Phosphor** or **SPECTRASCOPE**. Use **Show desktop** to see the picture without the windows and **Restore windows** to bring them back. The standalone file includes every picture. The hosted example fetches full-resolution pictures as you select them.
+Open **Desktop pictures** to choose one of 15 WaterfallSim scenes rendered at 3840 × 2160, **Phosphor** or **SPECTRASCOPE**. Use **Show desktop** to see the picture without the windows and **Restore windows** to bring them back. The standalone file includes every picture. The hosted page fetches full-resolution pictures as you select them.
 
 Choose **Phosphor** and pick a **Look**. The picture follows the main mix and keeps moving when you close the window. **Pause motion** freezes the picture while the song continues. If your device requests reduced motion, the picture starts still. Choose **Resume motion** to animate it. Switch to any other desktop picture to turn Phosphor off.
 
@@ -65,7 +65,7 @@ In **Browse devices**, select **Waterfall Avenue**. Pick **Rounded Tone** in **A
 
 Choose **Next** under **Tuning profile** to try a different detector, compressor curve and recovery timing. Choose **Stock** to compare or return to your last edit. The **Detector** group in **Tuning** lets you change the sidechain filters, crest response, ripple and wet peak trim.
 
-**Save profile** writes all 103 settings to one JSON file. **Load profile** checks the processor, format version, keys and ranges before applying any changes. Reset one value, the selected group or the whole profile. The lab keeps the current edit when switching devices. Closing the lab discards unsaved edits. The song, live strips and WAV export keep their existing sound. See [Avenue tuning](../../../docs/audio/AVENUE-TUNING.md) for the DSP and Lit interfaces.
+**Save profile** writes all 103 settings to one JSON file. **Load profile** checks the processor, format version, keys and ranges before applying any changes. Reset one value, the selected group or the whole profile. The lab keeps the current edit when switching devices. Closing the lab discards unsaved edits. The song, live strips and WAV export keep their existing sound. See [Avenue tuning](../../../../docs/audio/AVENUE-TUNING.md) for the DSP and Lit interfaces.
 
 ## First session
 
@@ -458,7 +458,9 @@ To show the inserts of a strip your own way, give Studio's `<sound-mixer>` a `st
 
 The Studio method `FallsAudio.playbackWindow(start, end)` schedules both speaker and stream output in device seconds after resume. Leave out the end to keep playing.
 
-The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfallMusic` and its `mount` function for inspection and scripts. In the hosted and offline pages, `await window.waterfallMusicReady` returns the desk after the song opens and MIDI Mixer draws. If startup fails it returns `undefined` and the page offers to reload. Use the Studio loader for Lit styles. `npm run sdk:hosted` produces `.cache/sdk/hosted/waterfallmusic.html`.
+Use `launch({ target, pictures, restore })` from `@waterfallmusic/sdk/launch` for a full page. Give it the element IDs of the desktop container and inline JSON picture catalog. Set `restore` to `true` to reopen the last song and save edits across visits. With `false`, the desk starts empty and leaves saved songs untouched.
+
+The page imports `@waterfallmusic/sdk/start` before the catalog so the opening screen can paint while the workstation loads. The launcher exposes `window.waterfallMusic` and its `mount` function for inspection and scripts. In the hosted and offline pages, `await window.waterfallMusicReady` returns the desk after the song opens and MIDI Mixer draws. If startup fails it returns `undefined` and the page offers to reload. Use the Studio loader for Lit styles. `npm run sdk:hosted` produces `.cache/sdk/hosted/waterfallmusic.html`.
 
 | Module                                                             | Public interface                                                                                                           |
 | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
@@ -491,7 +493,7 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/export-window`                                | `exportAudio(project, choices, bars, { signal, progress })`, the `<music-export>` element and `exportApp`                  |
 | `@waterfallmusic/sdk/wave`, `/zip`                                 | `wave(buffer, lead, { bits, full })`, `peakLevel`, `download` and `zip(entries)` without compression                       |
 | `@waterfallmusic/sdk/appearance`                                   | `DesktopPictures` and `installAppearance` for the desktop host                                                             |
-| `@waterfallmusic/sdk/desktop`                                      | `DuetDesktop`, the window host shared by the two examples                                                                  |
+| `@waterfallmusic/sdk/desktop`                                      | `DuetDesktop`, the window host shared by Music and Duet                                                                    |
 | `@waterfallmusic/sdk/ui`                                           | Workstation windows, orb and channel controls                                                                              |
 | `@waterfallmusic/sdk/editors`, `/monitor`, `/midi-mixer`, `/panel` | Reusable Lit panels                                                                                                        |
 | `@waterfallmusic/sdk/orb-bar`, `/still-glass`, `/page-picture`     | The layout of the transport bar, its frosted glass and the one copy of the picture behind it                               |

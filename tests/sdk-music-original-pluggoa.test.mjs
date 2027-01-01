@@ -9,7 +9,7 @@ import { MusicDocuments, MusicProject, MusicTransport, fresh, sdkAlias } from '.
 const ids = ['fourotters', 'foreverfalls', 'floodbell', 'eddyfield', 'wildrice']
 const { outputFiles } = await build({
   stdin: {
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
     contents: ids
       .map(id => 'export * as ' + id + " from '@waterfallmusic/sdk/constellation/" + id + "'")
       .concat(

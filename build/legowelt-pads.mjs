@@ -205,8 +205,8 @@ function squeeze(samples) {
 
 // The device's own reader, so the check below tests what people will hear.
 const reader = await build({
-  stdin: { contents: "export { unpack } from './examples/mixer/waterfallmusic/devices/tape.ts'", resolveDir: '.' },
-  alias: { '@waterfallmusic/sdk': './examples/mixer/waterfallmusic' },
+  stdin: { contents: "export { unpack } from './packages/waterfall-core/music/waterfallmusic/devices/tape.ts'", resolveDir: '.' },
+  alias: { '@waterfallmusic/sdk': './packages/waterfall-core/music/waterfallmusic' },
   bundle: true, write: false, format: 'esm',
 })
 const { unpack } = await import('data:text/javascript;base64,' + Buffer.from(reader.outputFiles[0].contents).toString('base64'))
@@ -270,7 +270,7 @@ const cut = (takes, sustained) => takes.map(([pack, name, seconds], place) => {
 }).join('\n')
 
 writeFileSync(
-  'examples/mixer/waterfallmusic/devices/pad-recordings.ts',
+  'packages/waterfall-core/music/waterfallmusic/devices/pad-recordings.ts',
   `// DRUMWELT's recordings, edited from Legowelt's free sample packs.
 // https://www.legowelt.org/samples/
 // Made by build/legowelt-pads.mjs. Mono 32 kHz 16-bit, packed without loss.

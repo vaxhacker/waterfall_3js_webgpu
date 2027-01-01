@@ -14,7 +14,7 @@ const consumer = process.env.WATERFALL_MUSIC_CONSUMER
 const { outputFiles } = await build({
   absWorkingDir: consumer ?? process.cwd(),
   stdin: {
-    resolveDir: consumer ?? resolve('examples/mixer'),
+    resolveDir: consumer ?? resolve('packages/waterfall-core/music'),
     contents: `export * from '@waterfallmusic/sdk/device-finder'
       export { MusicDeviceBrowser, MusicAddDevice } from '@waterfallmusic/sdk/device-browser'
       export { html } from 'lit'`,

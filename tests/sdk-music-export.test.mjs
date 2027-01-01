@@ -21,7 +21,7 @@ const { outputFiles } = await build({
       export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
       export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
     `,
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
   },
   plugins: [{
     name: 'test-mixer',

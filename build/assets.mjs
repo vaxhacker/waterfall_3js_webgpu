@@ -11,7 +11,7 @@ export function startupScripts(outputs, destination) {
     if (files.length !== 1) throw Error(`Expected one startup script for ${source}, found ${files.length}`)
     return files[0].slice(destination.length + 1)
   }
-  return { script: entry('src/main.ts'), pipelines: entry('src/first-pipelines.ts') }
+  return { script: entry('apps/waterfallsim/app.json'), pipelines: entry('src/first-pipelines.ts') }
 }
 
 export const isAsset = path => basename(path) !== 'README.md'

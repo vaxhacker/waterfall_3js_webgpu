@@ -12,7 +12,7 @@ import { policy } from '../build/sdk-check.mjs'
 import { litStyles } from '../build/styles.mjs'
 import { popovers } from './music-dropdown.mjs'
 
-const folder = 'examples/mixer/waterfallmusic'
+const folder = 'packages/waterfall-core/music/waterfallmusic'
 // The panels that draw all their push buttons with keyButton.
 const faces = [
   'bentreed', 'eddyfield', 'eightings', 'floodbell', 'foreverfalls', 'fourotters', 'glaciermill', 'loadeddice', 'longrapids',
@@ -35,7 +35,7 @@ const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'u
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 async function bundle(contents) {
   const { outputFiles } = await build({
-    stdin: { resolveDir: resolve('examples/mixer'), contents },
+    stdin: { resolveDir: resolve('packages/waterfall-core/music'), contents },
     alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
     loader: { '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
     plugins: [litStyles],

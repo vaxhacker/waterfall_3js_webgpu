@@ -7,7 +7,7 @@ import { deskAlias } from './desk-alias.mjs'
 
 const { outputFiles } = await build({
   stdin: {
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
     contents: `export { mountWaterfallMusic } from '@waterfallmusic/sdk/host'
       export * from '@waterfallmusic/sdk/track-devices'
       export * from '@waterfallmusic/sdk/chain-place'

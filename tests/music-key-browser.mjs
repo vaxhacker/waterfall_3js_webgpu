@@ -15,7 +15,7 @@ export async function checkMusicKey(browser) {
   const { targets } = policy(manifest('packages/sdk'), manifest('src'))
   const { outputFiles } = await build({
     stdin: {
-      resolveDir: resolve('examples/mixer'),
+      resolveDir: resolve('packages/waterfall-core/music'),
       contents: `import '@waterfallmusic/sdk/key'
         export { keyButton } from '@waterfallmusic/sdk/choice'
         export { html, render } from 'lit'`,

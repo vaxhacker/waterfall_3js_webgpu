@@ -1,20 +1,22 @@
-# WaterfallSim Studio
+# WaterfallCore Studio
 
 Studio provides the application runtime, simulation, rendering passes,
-input routing and Lit editors used by WaterfallSim. It is an experimental
+input routing and Lit editors used by WaterfallSim and WaterfallMusic. It is an experimental
 TypeScript package for bundlers. Each path in the export map is an entry
 point. Some editors register custom elements on import. The host controls
 startup, permissions, the page, media and worker lifetimes.
 
 Use `@waterfallsim/sdk` on its own for smaller tools such as a note
-editor or an EQ. Studio adds TypeScript source and assets. The application
-shell and worker entry points belong to the host. To see how they fit
-together, build the example host from both installed packages.
+editor or an EQ. Studio adds TypeScript source and assets. The simulator shell is available at
+`@waterfallsim/studio/app/launch`. WaterfallCore selects this entry from the
+[app manifest](../../apps/waterfallsim/app.json). The host supplies the worker
+entry points. To see how they fit together, build the example project from
+the installed packages.
 
 ## Reproduce the development project
 
 Use Node.js 20 or newer. If you set `TMPDIR`, choose a directory outside
-the checkout. Run these commands at the root of a fresh WaterfallSim checkout.
+the checkout. Run these commands at the root of a fresh WaterfallSuite checkout.
 
 ```sh
 npm ci --ignore-scripts
@@ -254,7 +256,7 @@ The host supplies a stable namespace, names, default routes, controller
 programs and callbacks for its own commands and dials. Declare commands
 such as `@play` and dials such as `@level`. A route uses `@play` directly,
 `+@level` for forward or `-@level` for reverse. See
-`examples/mixer/waterfallmusic/index.ts` for a complete implementation.
+`packages/waterfall-core/music/waterfallmusic/index.ts` for a complete implementation.
 
 ```ts
 import { Devices, type ControllerHost } from '@waterfallsim/studio/controls/devices'

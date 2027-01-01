@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 const { device: d } = await import(
 	pathToFileURL(
-		process.cwd() + "/examples/mixer/waterfallmusic/devices/foamcurve.ts",
+		process.cwd() + "/packages/waterfall-core/music/waterfallmusic/devices/foamcurve.ts",
 	)
 );
 const h = Object.freeze({

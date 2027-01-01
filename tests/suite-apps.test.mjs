@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict'
+import { readdir, readFile, mkdtemp, writeFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
+import { build } from 'esbuild'
+import { launchApp, parseApp } from '@waterfallsuite/core'
+import { appPlugin, musicOptions, musicPage, simulationPage } from '@waterfallsuite/core/build'
+import { brand } from '../build/identity.mjs'
+import { development, page } from '../build/host.mjs'
+import { litStyles } from '../build/styles.mjs'
+import { previewManifest, simulationEntry, simulation, musicEntry, music } from '../build/suite.mjs'
+import { workspace } from '../build/workspace.mjs'
+
+test('each product contains only its manifest and ships with the public SDK schema', async () => {
+  assert.deepEqual((await readdir('apps')).sort(), [music.slug, simulation.slug])
+  const schema = JSON.parse(await readFile(new URL(import.meta.resolve('@waterfallsuite/core/app.schema.json')), 'utf8'))
+  assert.equal(schema.title, 'WaterfallCore application')
+  for (const app of [simulation, music]) {
+    assert.deepEqual(await readdir('apps/' + app.slug), ['app.json'])
+    assert.deepEqual(parseApp(app), app)
+  }
+  await assert.rejects(launchApp({ ...simulation, engine: '../private' }), /engine/)
+})
+
+test('new app names and changed startup choices reach the same engine without source edits', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'suite-app-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const entry = join(dir, 'app.json')
+  await assert.rejects(previewManifest(join(dir, 'bad.json')), /named app.json/)
+  for (const [app, id, change] of [
+    [simulation, '@waterfallsim/studio/app/launch', { scene: 5, paused: true }],
+    [music, '@waterfallmusic/sdk/launch', { target: 'desk', restore: false, initialApp: false }],
+  ]) {
+    const options = { ...app.options, ...change }
+    await writeFile(entry, JSON.stringify({ ...app, slug: 'sample', title: 'Custom title', options }))
+    const preview = await previewManifest(entry)
+    assert.equal(preview.app.title, 'Custom title')
+    assert.equal(preview.entry, entry)
+    const { outputFiles } = await build({
+      entryPoints: [entry], plugins: [appPlugin()], write: false, bundle: true,
+      format: 'cjs', external: [id],
+    })
+    const calls = []
+    runInNewContext(outputFiles[0].text, { require(name) {
+      return { launch(value) { calls.push([name, structuredClone(value)]) } }
+    } })
+    assert.deepEqual(calls, [[id, options]])
+  }
+})
+
+test('page metadata, mount IDs and desktop artwork come from data and are escaped', async () => {
+  const title = 'Mist </title><script>bad()</script>'
+  const options = { ...music.options, target: 'new-desk', pictures: 'new-art', wallpapers: { '</script>': 'jade-monsoon' } }
+  const workstation = await musicPage({ ...music, title, options }, { alias: workspace })
+  const simulator = await simulationPage({ ...simulation, title }, { brand, version: '1', waterfall: '', styles: '' })
+  for (const html of [workstation, simulator]) {
+    assert.ok(html.includes('Mist &lt;/title&gt;'))
+    assert.ok(!html.includes('<script>bad()'))
+  }
+  assert.ok(workstation.includes('id="new-desk"'))
+  assert.ok(workstation.includes('id="new-art"'))
+  assert.ok(workstation.includes('wallpapers/jade-monsoon-small.webp'))
+  assert.ok(!workstation.includes('wallpapers/hidden-sanctuary.webp'))
+  const preview = await page('1.2.3', true)
+  assert.ok(!preview.includes('cover.styles'))
+  assert.ok(preview.includes('.boot{'))
+  assert.match(preview, /<title>WaterfallSim — Waterfall Simulator<\/title>/)
+})
+
+for (const entry of [musicEntry, simulationEntry]) {
+  test(entry + ' builds with the public engine and no example or sibling desktop', async () => {
+    const desk = entry === musicEntry
+    const { metafile } = await build({
+      ...development('.cache/suite-check', litStyles),
+      ...(desk && musicOptions(workspace)),
+      entryPoints: { app: entry }, write: false, metafile: true,
+    })
+    const paths = Object.keys(metafile.inputs)
+    assert.ok(paths.includes(entry))
+    assert.ok(paths.includes(desk ? 'packages/waterfall-core/music/waterfallmusic/launch.ts' : 'src/launch.ts'))
+    for (const path of paths) {
+      assert.ok(!path.startsWith('examples/'), path)
+      if (desk) assert.doesNotMatch(path, /^src\/(?:lab\.ts|launch\.ts|materials\/field\.bin|ui\/instrument-studios\.ts)$/)
+      else assert.ok(!path.startsWith('packages/waterfall-core/music/'), path)
+    }
+    assert.equal(metafile.outputs['.cache/suite-check/app.js'].entryPoint, entry)
+  })
+}

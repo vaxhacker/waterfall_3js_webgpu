@@ -8,7 +8,7 @@
 
 Press **4** and drag across the pool. The shell hands your throw to Lab, the simulation decides if the stone bounces and the renderer spends the impact on the next ripple. Follow the same splash into the audio engine to hear the other half of the trick.
 
-[main.ts](main.ts) · [lab.ts](lab.ts) · [dynamics.ts](sim/dynamics.ts) · [solver.ts](gpu/solver.ts)
+[launch.ts](launch.ts) · [lab.ts](lab.ts) · [dynamics.ts](sim/dynamics.ts) · [solver.ts](gpu/solver.ts)
 
 ## Pick a window
 

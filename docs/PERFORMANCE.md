@@ -308,7 +308,7 @@ Before the 1.1 landscape changes, an isolated Node 20.20.0 run measured **Grand 
 
 ### Returning to the first scene
 
-The next scene in a tour is often far away in the library. [While the final shot holds](../src/main.ts), the worker can prepare the first scene for another run. This also keeps a speculative neighboring preset out of the queue. The normal player still ends a non-looping tour.
+The next scene in a tour is often far away in the library. [While the final shot holds](../src/launch.ts), the worker can prepare the first scene for another run. This also keeps a speculative neighboring preset out of the queue. The normal player still ends a non-looping tour.
 
 The two compressed runs below each covered 106 draws and 12 morph starts. The first lap followed preparation in the Tours menu. The second began directly after the first. The script advances the tour by 0.2 s at each draw so the software adapter can exercise the transitions.
 

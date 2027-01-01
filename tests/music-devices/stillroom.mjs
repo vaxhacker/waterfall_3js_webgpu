@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { html, svg } from 'lit'
-import { device } from '../../examples/mixer/waterfallmusic/devices/stillroom.ts'
+import { device } from '../../packages/waterfall-core/music/waterfallmusic/devices/stillroom.ts'
 
 const defaults = Object.fromEntries(device.dials.map(d => [d.key, d.value]))
 // One bar that reads a share of the memory with even grains, off the grid, and

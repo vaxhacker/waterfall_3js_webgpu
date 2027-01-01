@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 const { device: d } = await import(
-	process.cwd() + "/examples/mixer/waterfallmusic/devices/turnstile.ts"
+	process.cwd() + "/packages/waterfall-core/music/waterfallmusic/devices/turnstile.ts"
 );
 const defaults = Object.fromEntries(d.dials.map((x) => [x.key, x.value]));
 const base = {

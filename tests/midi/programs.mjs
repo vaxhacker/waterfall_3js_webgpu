@@ -22,7 +22,7 @@ const { outputFiles } = await build({
         "export { avenueKernel } from '@waterfallsim/studio/scene/avenue-kernel'",
         "export { createInsert } from '@waterfallsim/studio/scene/insert'",
       ).join('\n'),
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements, footer: { js: '//# sourceURL=music-programs.js' }, loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'empty' },

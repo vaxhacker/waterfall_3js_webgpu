@@ -15,7 +15,7 @@ const alias = Object.fromEntries([...targets].map(([id, file]) => [id, resolve(f
 // Use the published Music subpaths, with no Studio resolver or browser globals.
 const result = await build({
   stdin: {
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
     contents: `
       export * from '@waterfallmusic/sdk/guitar/index'
       export { arrange, stands, fitMic, nudgeMic } from '@waterfallmusic/sdk/guitar/field-mic-design'
@@ -51,7 +51,7 @@ test('Music registers three independent guitar stages with no editor, Studio or 
   assert.ok(files.some(path => path.endsWith('/guitar/devices.ts')))
   for (const path of files) {
     if (path === '<stdin>') continue
-    assert.match(path, /^examples\/mixer\/waterfallmusic\//)
+    assert.match(path, /^packages\/waterfall-core\/music\/waterfallmusic\//)
     assert.doesNotMatch(path, /\/guitar\/(?:face|placement|mic-drawings)\.ts$|\/faces\//)
     if (path.includes('/guitar/')) {
       assert.doesNotMatch(
@@ -375,7 +375,7 @@ test('the cabinet editor registers on demand and keeps two microphone layouts se
   const { customElements, document, Event } = dom.window
   const ui = await build({
     stdin: {
-      resolveDir: resolve('examples/mixer'),
+      resolveDir: resolve('packages/waterfall-core/music'),
       contents: `export { registerGuitar } from '@waterfallmusic/sdk/guitar/face'`,
     },
     alias,

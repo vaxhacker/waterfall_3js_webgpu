@@ -18,7 +18,7 @@ const { outputFiles } = await build({
       import { programSource } from '@waterfallmusic/sdk/programs'
       import { addableDevices, addDevice, catalog, trackDevices } from '@waterfallmusic/sdk/track-devices'
       Object.assign(window, { programSource, addableDevices, addDevice, catalog, trackDevices })`,
-    resolveDir: resolve('examples/mixer/waterfallmusic'), loader: 'ts',
+    resolveDir: resolve('packages/waterfall-core/music/waterfallmusic'), loader: 'ts',
   },
   alias: deskAlias,
   plugins: [litStyles], bundle: true, write: false, format: 'iife', target: 'es2022', logLevel: 'error', outdir: 'out',

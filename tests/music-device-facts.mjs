@@ -12,7 +12,7 @@ const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'u
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 export async function bundle(contents) {
   const { metafile, outputFiles } = await build({
-    stdin: { contents, resolveDir: resolve('examples/mixer'), loader: 'ts' },
+    stdin: { contents, resolveDir: resolve('packages/waterfall-core/music'), loader: 'ts' },
     alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
     loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'text' },
     bundle: true, write: false, metafile: true, platform: 'node', format: 'esm',
@@ -108,7 +108,7 @@ function rackFacts({ kind, midi, sense, capture, modulate }, patch) {
 /** Every key with the facts of the device, and of each factory preset that differs. */
 export async function measureDevices(rate) {
   // Which Studio windows Music offers is decided in the workstation, which needs a page.
-  const workstation = readFileSync('examples/mixer/waterfallmusic/workstation.ts', 'utf8')
+  const workstation = readFileSync('packages/waterfall-core/music/waterfallmusic/workstation.ts', 'utf8')
   const rule = workstation.match(/^const sceneOnly[\s\S]*?^export const musicInstruments[\s\S]*?^\)$/m)?.[0]
   if (!rule) throw Error('The list of Studio windows moved out of workstation.ts')
   const { api } = await bundle(`

@@ -1,0 +1,13 @@
+{
+  "$schema": "../../packages/waterfall-core/app.schema.json",
+  "version": 1,
+  "slug": "waterfallsim",
+  "title": "WaterfallSim",
+  "description": "Sculpt a waterfall, skip a stone or take a guided tour. A real-time WebGPU playground for water, light and sound.",
+  "engine": "simulation",
+  "options": {
+    "target": "cascade-lab",
+    "scene": 0,
+    "paused": false
+  }
+}

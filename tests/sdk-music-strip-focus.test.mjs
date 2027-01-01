@@ -11,7 +11,7 @@ const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'u
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const { outputFiles } = await build({
   stdin: {
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
     contents: `export { StripFocus } from '@waterfallmusic/sdk/strip-focus'`,
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),

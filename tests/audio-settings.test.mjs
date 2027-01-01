@@ -10,7 +10,7 @@ import { openMenu, popovers } from './music-dropdown.mjs'
 // The real Audio Settings panel in a page whose speakers the test controls.
 const studio = createRequire(resolve('src/package.json'))
 const { outputFiles } = await build({
-  stdin: { resolveDir: resolve('examples/mixer'), contents: `
+  stdin: { resolveDir: resolve('packages/waterfall-core/music'), contents: `
     export { AudioSettings } from '@waterfallmusic/sdk/audio-settings'
     export { AudioPreferences } from '@waterfallsim/studio/scene/audio-preferences'
   ` },

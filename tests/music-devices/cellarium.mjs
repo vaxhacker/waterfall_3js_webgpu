@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { device } from "../../examples/mixer/waterfallmusic/devices/cellarium.ts";
+import { device } from "../../packages/waterfall-core/music/waterfallmusic/devices/cellarium.ts";
 
 const defaults = Object.fromEntries(device.dials.map((d) => [d.key, d.value]));
 // A small open board that plays the drum kit: living cells sound by chance and

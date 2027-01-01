@@ -2,7 +2,7 @@
 // No network, renderer or saved session is needed to check an edit.
 import { build } from 'esbuild'
 
-export async function checkConfig(plugins = []) {
+export async function checkConfig(plugins = [], scene = 0) {
   const { outputFiles } = await build({
     stdin: {
       resolveDir: process.cwd(),
@@ -35,6 +35,7 @@ export async function checkConfig(plugins = []) {
     throw Error(`WaterfallSim configuration: ${error.message}`)
   }
   const { defaults, startup, scenes, presets } = settings
+  if (!presets[scene]) throw Error('Unknown initial WaterfallSim scene ' + scene)
   for (const [key, value] of Object.entries(startup)) {
     if (!Object.hasOwn(defaults, key) || defaults[key] !== value)
       throw Error(`Unused key in startup.json: ${key}`)

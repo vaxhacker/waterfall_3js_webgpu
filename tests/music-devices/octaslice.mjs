@@ -8,7 +8,7 @@ import {
 	loadPattern,
 	loadSnapshot,
 	loadSounds,
-} from "../../examples/mixer/waterfallmusic/devices/octaslice.ts";
+} from "../../packages/waterfall-core/music/waterfallmusic/devices/octaslice.ts";
 
 const range = (n) => Array.from({ length: n }, (_, i) => i);
 const lanes = range(8);

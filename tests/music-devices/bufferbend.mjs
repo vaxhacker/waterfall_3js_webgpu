@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { html, svg } from "lit";
-import { device as d } from "../../examples/mixer/waterfallmusic/devices/bufferbend.ts";
+import { device as d } from "../../packages/waterfall-core/music/waterfallmusic/devices/bufferbend.ts";
 
 const p = Object.fromEntries(d.dials.map((x) => [x.key, x.value]));
 const base = {

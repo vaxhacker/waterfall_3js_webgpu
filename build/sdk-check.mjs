@@ -1,24 +1,33 @@
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { posix, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SyntaxKind as K } from 'typescript/ast'
 import { API } from 'typescript/sync'
 import { coreAllows, coreOwner, coreSource } from './sdk-boundary.mjs'
-import { libraries, libraryModules } from './sdk-examples.mjs'
+import { libraries, libraryModules, mixerHosts, music, publicModules } from './sdk-examples.mjs'
 import { entries, startup, staticAsset } from './host.mjs'
 
 export const hostFiles = Object.values({ ...entries, ...startup })
 
-const examples = new Map(Object.keys(libraries).map(id => {
-  const manifest = JSON.parse(readFileSync(new URL('../examples/' + id + '/package.json', import.meta.url), 'utf8'))
-  return [id, {
-    names: publicNames(manifest),
-    files: new Set([...libraries[id].hosts, ...libraryModules(id, manifest)].map(p => 'examples/' + id + '/' + p)),
-  }]
+const examples = new Map(Object.entries(libraries).map(([id, library]) => {
+  const root = 'examples/' + id + '/'
+  const files = new Set(library.hosts.map(file => root + file))
+  if (library.root) return [id, { names: new Set(), files }]
+  const manifest = JSON.parse(readFileSync(new URL('../' + root + 'package.json', import.meta.url), 'utf8'))
+  for (const file of libraryModules(id, manifest)) files.add(root + file)
+  return [id, { names: publicNames(manifest), files }]
 }))
 const exampleExports = new Set([...examples.values()].flatMap(item => [...item.names]))
 const code = /\.[cm]?[jt]sx?$/
-const roots = ['src', 'packages/sdk', 'packages/donut', 'examples']
+const engines = [music, libraries.phosphor]
+const suiteRoot = 'packages/waterfall-core'
+const roots = ['src', 'packages/sdk', 'packages/donut', suiteRoot, 'examples']
+const sdkFiles = new Set(['index', 'manifest', 'build'].flatMap(name =>
+  [suiteRoot + '/' + name + '.mjs', suiteRoot + '/' + name + '.d.mts']))
+const suiteBuildImports = new Set(['node:fs/promises', 'node:path', 'esbuild'])
+const isSuite = file => file.startsWith(suiteRoot + '/')
+const engineFor = file => engines.find(engine => file.startsWith(engine.root + '/'))
+const musicVisuals = new Set(['@phosphor/sdk/model', '@phosphor/sdk/music', '@phosphor/sdk/visualizer'])
 const relative = /^\.{1,2}\//
 const layer = path => path.split('/').length > 2 ? path.split('/')[1] : 'app'
 
@@ -44,18 +53,18 @@ export function importsOf(api, file, text) {
         id: ref.fileName, error: 'Path references bypass package exports' })
     }
     // Computed imports and CommonJS calls can be absent from source.imports.
-    const example = file.startsWith('examples/')
+    const consumer = file.startsWith('examples/') || isSuite(file)
     // Destructuring and saving a method for later count as access, even
     // if the call is in a different file or the binding has a new name.
     function access(node, owner, name) {
       const key = name?.kind === K.ComputedPropertyName ? name.expression.text : name?.text
       const reject = error => imports.push({ file, line: line(node), id: node.getText(), error })
-      if (example && (key === 'renderRoot' || key === 'shadowRoot') && owner?.kind !== K.ThisKeyword)
+      if (consumer && (key === 'renderRoot' || key === 'shadowRoot') && owner?.kind !== K.ThisKeyword)
         reject('Use a public component method or a view reference')
       if (file !== 'packages/sdk/webmcp.ts' &&
           ['registerTool', 'unregisterTool', 'modelContext', 'toolManager'].includes(key))
         reject('Use the SDK WebMCP registrar')
-      if (example && ['eval', 'Function'].includes(key) && name.kind !== K.Identifier)
+      if (consumer && ['eval', 'Function'].includes(key) && name.kind !== K.Identifier)
         reject('Use the SDK WaterfallScript interpreter')
     }
     function visit(node) {
@@ -66,7 +75,7 @@ export function importsOf(api, file, text) {
       if (node.kind === K.BinaryExpression && node.operatorToken.kind === K.EqualsToken &&
           node.left.kind === K.ObjectLiteralExpression)
         for (const property of node.left.properties) access(property, node.right, property.name)
-      if (example && node.kind === K.Identifier && ['eval','Function'].includes(node.text))
+      if (consumer && node.kind === K.Identifier && ['eval','Function'].includes(node.text))
         imports.push({ file, line: line(node), id: node.text, error: 'Use the SDK WaterfallScript interpreter' })
       if (node.kind === K.CallExpression) {
         const fn = node.expression
@@ -81,7 +90,7 @@ export function importsOf(api, file, text) {
       }
       node.forEachChild(visit)
     }
-    if ((example && /(?:shadow|render)Root|\b(?:Function|eval)\b/.test(text)) ||
+    if ((consumer && /(?:shadow|render)Root|\b(?:Function|eval)\b/.test(text)) ||
         /registerTool|modelContext|toolManager/.test(text) || text.includes('require') || /\bimport\s*[(./]/.test(text)) visit(source)
     return imports.sort((a, b) => a.line - b.line)
   } finally {
@@ -96,7 +105,7 @@ export function publicNames(manifest) {
   }))
 }
 
-export function policy(sdk, studio, donut) {
+export function policy(sdk, studio, donut, manifests = []) {
   if (sdk.name !== '@waterfallsim/sdk' || studio.name !== '@waterfallsim/studio') throw Error('Unexpected SDK package name')
   const targets = new Map()
   const named = new Map()
@@ -130,27 +139,66 @@ export function policy(sdk, studio, donut) {
       extension.set(id, 'packages/donut/' + key.slice(2) + '.ts')
     }
   }
-  return { targets, named, core, extension, extensionsByFile: new Set(extension.values()) }
+  // Keep the engine maps separate from Studio. Its public surface must not
+  // grow just because the suite gains another app or a new music device.
+  const engineExports = new Map()
+  const engineFiles = new Set()
+  for (const manifest of manifests) {
+    const engine = engines.find(item => item.name === manifest.name)
+    if (!engine) throw Error('Unknown engine ' + manifest.name)
+    for (const file of publicModules(engine, manifest)) engineFiles.add(engine.root + '/' + file)
+    for (const id of publicNames(manifest)) {
+      const path = manifest.exports['.' + id.slice(engine.name.length)]
+      engineExports.set(id, engine.root + '/' + path.slice(2))
+    }
+  }
+  for (const file of music.hosts) engineFiles.add(music.root + '/' + file)
+  return { targets, named, core, extension, extensionsByFile: new Set(extension.values()), engineExports, engineFiles }
 }
 
 const peer = /^(?:lit|three)(?:\/[\w-]+(?:\.[\w-]+)*)*$/
 const studioLibraries = new Set(['@babel/parser', '@babel/types', '@breezystack/lamejs'])
 
 // All product code, including Core's own entry points, follows the very same
-// export map. Relative imports are reserved for static resources in Studio.
+// export map. Relative imports can only load resources within their package.
 export function classify(edge, rules) {
   const { file, id, kind } = edge
   if (edge.error) return edge
   const fail = error => ({ ...edge, error })
   const path = relative.test(id) ? posix.join(posix.dirname(file), id) : undefined
   const example = file.startsWith('examples/')
+  const engine = engineFor(file)
+  if (isSuite(file) && !engine) {
+    // The parser has no dependencies. The browser entry may select an installed
+    // engine, while Node and bundler dependencies stay in the build entry.
+    const entry = file.slice(suiteRoot.length + 1)
+    const browser = entry === 'index.mjs' || entry === 'index.d.mts'
+    const build = entry === 'build.mjs' || entry === 'build.d.mts'
+    if ((browser || build) && id === './manifest.mjs') return
+    if (browser && id === '@waterfallmusic/sdk/launch' && rules.engineExports.has(id)) return
+    if (browser && id === '@waterfallsim/studio/app/launch' && rules.targets.has(id)) return
+    if (build && suiteBuildImports.has(id)) return
+    return fail('Use a public WaterfallCore dependency')
+  }
+  if (engine) {
+    if (!rules.engineFiles.has(file)) return fail('Unregistered implementation for ' + engine.name)
+    if (path) {
+      if (staticAsset(id) && engineFor(path) === engine && !path.includes('/node_modules/')) return
+      return fail('Use the public exports of ' + engine.name)
+    }
+    if (id === '@waterfallsim/studio/app/launch') return fail('Only a host can launch the simulator')
+    // The desktop reuses the public visualizer and signal model, never an example host.
+    if (rules.engineExports.has(id) &&
+      (id.startsWith(engine.name + '/') || (engine === music && musicVisuals.has(id)))) return
+  }
   if (example) {
     if (file === 'examples/donut/build.mjs' && ['node:assert/strict', 'node:fs/promises', 'esbuild', '@waterfallsim/studio/styles'].includes(id)) return
     // A new example may use any installed example SDK. Adding a folder
     // must never create an exemption for relative code imports.
-    if (exampleExports.has(id)) return
+    if (id === '@waterfallsuite/core' || exampleExports.has(id) || rules.engineExports.has(id)) return
     if (file === 'examples/waterfallsim/build.mjs' &&
-      ['node:assert/strict', 'node:fs/promises', 'esbuild', './build/host.mjs', '@waterfallsim/studio/styles','@waterfallsim/studio/audio-archive'].includes(id)) return
+      ['node:assert/strict', 'node:fs/promises', 'esbuild', './build/host.mjs', './build/suite.mjs',
+        '@waterfallsuite/core/build', '@waterfallsim/studio/styles', '@waterfallsim/studio/audio-archive'].includes(id)) return
     if (path && !staticAsset(id)) return fail('Use the public example SDK')
     if (path?.startsWith('examples/' + layer(file) + '/') && !path.includes('/node_modules/')) return
   }
@@ -183,7 +231,8 @@ export function classify(edge, rules) {
   if (!rules.targets.has(id) && !peer.test(id)) return fail('Use a public package import')
   const target = rules.targets.get(id)
   if (file.startsWith('src/sim/') && kind === 'runtime' &&
-    (/^src\/(?:ui\/|gpu\/|lab\.ts$)/.test(target) || /^@waterfallsim\/sdk\/(?:controls|dom)(?:\/|$)/.test(id) ||
+    (id === '@waterfallsim/studio/app/launch' || /^src\/(?:ui\/|gpu\/|lab\.ts$)/.test(target) ||
+      /^@waterfallsim\/sdk\/(?:controls|dom)(?:\/|$)/.test(id) ||
       id === '@waterfallsim/sdk/dot-matrix' || id === '@waterfallsim/sdk/dot-matrix/controls'))
     return fail('Simulation must stay independent of UI, graphics and the app runtime')
 }
@@ -195,7 +244,8 @@ export function diagnostic(item) {
 // Scan the working files directly. Git history never grants permission.
 export function audit() {
   const read = path => JSON.parse(readFileSync(path, 'utf8'))
-  const rules = policy(read('packages/sdk/package.json'), read('src/package.json'), read('packages/donut/package.json'))
+  const rules = policy(read('packages/sdk/package.json'), read('src/package.json'),
+    read('packages/donut/package.json'), engines.map(engine => read(engine.root + '/package.json')))
   const { paths } = read('tsconfig.json').compilerOptions
   if (Object.keys(paths).length !== rules.core.size) throw Error('Only exact Core aliases are permitted')
   for (const id of rules.core) {
@@ -206,8 +256,19 @@ export function audit() {
     .filter(item => !item.isDirectory() && code.test(item.name))
     .map(item => posix.join(item.parentPath.replaceAll('\\', '/'), item.name))
     .filter(file => !file.includes('/node_modules/')))
+  if (existsSync(suiteRoot + '/package.json')) {
+    const manifest = read(suiteRoot + '/package.json')
+    if (manifest.name !== '@waterfallsuite/core') throw Error('Unexpected WaterfallCore package name')
+    for (const file of sdkFiles)
+      if (!files.includes(file) || !manifest.files.includes(file.slice(suiteRoot.length + 1)))
+        throw Error('Missing WaterfallCore module ' + file)
+  }
   for (const file of files) {
     if (file.startsWith('packages/donut/') && !rules.extensionsByFile.has(file)) throw Error('Unregistered Donut implementation ' + file)
+    if (isSuite(file) && !sdkFiles.has(file) && !rules.engineFiles.has(file))
+      throw Error('Unregistered WaterfallCore implementation ' + file)
+    if (file.startsWith('examples/mixer/') && !mixerHosts.includes(file.slice('examples/mixer/'.length)))
+      throw Error('Unregistered Duet launcher ' + file)
   }
   const api = new API()
   const graph = new Map()
@@ -222,13 +283,16 @@ export function audit() {
       for (const edge of edges) {
         const problem = classify(edge, rules)
         if (problem) violations.push(problem)
-        else if (rules.targets.has(edge.id) || rules.extension.has(edge.id) || exampleExports.has(edge.id)) publicImports++
+        else if (rules.targets.has(edge.id) || rules.extension.has(edge.id) ||
+          rules.engineExports.has(edge.id) || exampleExports.has(edge.id) ||
+          edge.id === '@waterfallsuite/core' || edge.id === '@waterfallsuite/core/build') publicImports++
       }
     }
   } finally {
     api.close()
   }
-  for (const [id, file] of [...rules.targets, ...rules.extension]) if (!graph.has(file)) throw Error('Missing source for ' + id)
+  for (const [id, file] of [...rules.targets, ...rules.extension, ...rules.engineExports])
+    if (!graph.has(file)) throw Error('Missing source for ' + id)
   return { graph, rules, report: { files: graph.size, publicImports, violations } }
 }
 

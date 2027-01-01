@@ -1597,7 +1597,7 @@ export async function checkHostedMusic(browser, folder) {
   const assets = []
   const files = resolve(folder, 'local')
   const pages = new Map([
-    ['/examples/waterfallmusic/', 'waterfallmusic-hosted.html'],
+    ['/apps/waterfallmusic/', 'waterfallmusic-hosted.html'],
     ['/examples/mapsimulator/', 'map.html'],
     ['/examples/4xsimulator/', '4x.html'],
     ['/examples/duet/', 'duet.html'],
@@ -1630,7 +1630,7 @@ export async function checkHostedMusic(browser, folder) {
     await page.goto(host + '/examples/duet/')
     await page.getByLabel('Track 1 Level', { exact: true }).waitFor({ state: 'attached' })
     assert.deepEqual(assets, [], 'The galaxy, map and clip editors must be self-contained')
-    await page.goto(host + '/examples/waterfallmusic/')
+    await page.goto(host + '/apps/waterfallmusic/')
     await waitForDesk(page)
     await page.locator('music-dock > music-toolbar').waitFor({ state: 'attached' })
     assert.equal(await page.evaluate(() => document.baseURI), host + '/')
@@ -1654,7 +1654,7 @@ export async function checkHostedMusic(browser, folder) {
     await checkKeptSong(page)
     await checkHostedTransport(page)
     assert.deepEqual(errors, [])
-    console.log('Passed the hosted desktops under /examples/ with on-demand site assets')
+    console.log('Passed the hosted Music desktop and examples with on-demand site assets')
   } finally {
     await page.close()
   }

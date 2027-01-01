@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { device } from "../../examples/mixer/waterfallmusic/devices/strataforge.ts";
+import { device } from "../../packages/waterfall-core/music/waterfallmusic/devices/strataforge.ts";
 
 const defaults = Object.fromEntries(
 	device.dials.map((field) => [field.key, field.value]),

@@ -1,26 +1,27 @@
-# WaterfallSim example apps
+# WaterfallSuite examples
+
+[WaterfallSim](../apps/waterfallsim/app.json) and [WaterfallMusic](../apps/waterfallmusic/app.json) are the two suite applications. See the [WaterfallCore SDK](../packages/waterfall-core/README.md) to configure one.
 
 Start with [Gradient Press](#sdk-examples) to design a CSS gradient. For a live waterfall, go straight to the [Studio examples](#studio-examples). If you want files to open in the simulator, try the [Multnomah scenes and tours](../docs/examples/README.md).
 
 Open `/examples/` on the hosted site to try the apps. For local development, the SDK build produces standalone HTML files. The Studio build also produces a simulator host with a custom Apps menu.
 
-| Walkthrough                                      | Try this                                                                     | Hosted path                      | SDK page                   | Studio page           |
-| ------------------------------------------------ | ---------------------------------------------------------------------------- | -------------------------------- | -------------------------- | --------------------- |
-| [CalculatorSimulator](calculator/README.md)      | Graph a curve and trace a point                                              | `/examples/calculatorsimulator/` | `CalculatorSimulator.html` | `calculator.html`     |
-| [WaterfallMusic](mixer/waterfallmusic/README.md) | Sequence a pattern on the MIDI workstation                                   | `/examples/waterfallmusic/`      | —                          | `waterfallmusic.html` |
-| [Phosphor](phosphor/README.md)                   | Shape light with sound and video                                             | `/examples/phosphor/`            | —                          | `phosphor.html`       |
-| [MapSimulator](map/README.md)                    | Plot a route on the atlas                                                    | `/examples/mapsimulator/`        | —                          | `map.html`            |
-| [4XSimulator](4x/README.md)                      | Rule a galaxy for a decade and rewind a decision                             | `/examples/4xsimulator/`         | —                          | `4x.html`             |
-| [Donut Simulator](donut/README.md)               | Morph a torus and measure a path                                             | `/examples/donut/`               | `donut.html`               | —                     |
-| [Cala](cala/README.md)                           | An offline ceramic pattern studio and a TypeScript kit for building your own | `/examples/cala/`                | —                          | `cala.html`           |
-| [Gradient Press](controls/README.md)             | Turn a gradient and copy its CSS                                             | `/examples/controls/`            | `controls.html`            | `controls.html`       |
-| [Daybook](notes/README.md)                       | Save a note and reopen its edit history                                      | `/examples/notes/`               | `notes.html`               | `notes.html`          |
-| [Pad Check](input/README.md)                     | Filter stick drift without a controller                                      | `/examples/input/`               | `input.html`               | `input.html`          |
-| [Duet compact](mixer/README.md)                  | Mix two clips                                                                | `/examples/mixer/`               | `mixer.html`               | `mixer.html`          |
-| [Duet desktop](mixer/README.md)                  | Open the mixer in its own desktop                                            | `/examples/duet/`                | —                          | `duet.html`           |
-| [Waterfall viewer](waterfall/README.md)          | Step through a scene one frame at a time                                     | `/examples/waterfall/`           | —                          | `waterfall.html`      |
-| [Signal desk](video/README.md)                   | Apply video effects to a test pattern                                        | `/examples/video/`               | —                          | `video.html`          |
-| [WaterfallSim host](waterfallsim/README.md)      | Add a shot list to the simulator’s Apps menu                                 | Local only                       | —                          | `index.html`          |
+| Walkthrough                                 | Try this                                                                     | Hosted path                      | SDK page                   | Studio page       |
+| ------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------- | -------------------------- | ----------------- |
+| [CalculatorSimulator](calculator/README.md) | Graph a curve and trace a point                                              | `/examples/calculatorsimulator/` | `CalculatorSimulator.html` | `calculator.html` |
+| [Phosphor](phosphor/README.md)              | Shape light with sound and video                                             | `/examples/phosphor/`            | —                          | `phosphor.html`   |
+| [MapSimulator](map/README.md)               | Plot a route on the atlas                                                    | `/examples/mapsimulator/`        | —                          | `map.html`        |
+| [4XSimulator](4x/README.md)                 | Rule a galaxy for a decade and rewind a decision                             | `/examples/4xsimulator/`         | —                          | `4x.html`         |
+| [Donut Simulator](donut/README.md)          | Morph a torus and measure a path                                             | `/examples/donut/`               | `donut.html`               | —                 |
+| [Cala](cala/README.md)                      | An offline ceramic pattern studio and a TypeScript kit for building your own | `/examples/cala/`                | —                          | `cala.html`       |
+| [Gradient Press](controls/README.md)        | Turn a gradient and copy its CSS                                             | `/examples/controls/`            | `controls.html`            | `controls.html`   |
+| [Daybook](notes/README.md)                  | Save a note and reopen its edit history                                      | `/examples/notes/`               | `notes.html`               | `notes.html`      |
+| [Pad Check](input/README.md)                | Filter stick drift without a controller                                      | `/examples/input/`               | `input.html`               | `input.html`      |
+| [Duet compact](mixer/README.md)             | Mix two clips                                                                | `/examples/mixer/`               | `mixer.html`               | `mixer.html`      |
+| [Duet desktop](mixer/README.md)             | Open the mixer in its own desktop                                            | `/examples/duet/`                | —                          | `duet.html`       |
+| [Waterfall viewer](waterfall/README.md)     | Step through a scene one frame at a time                                     | `/examples/waterfall/`           | —                          | `waterfall.html`  |
+| [Signal desk](video/README.md)              | Apply video effects to a test pattern                                        | `/examples/video/`               | —                          | `video.html`      |
+| [WaterfallSim host](waterfallsim/README.md) | Add a shot list to the simulator’s Apps menu                                 | Local only                       | —                          | `index.html`      |
 
 Use Node.js 20 or newer and npm. From the repository root, run `npm ci --ignore-scripts` once. Then choose a build below. Open the generated pages in the table. The HTML templates in the source folders need JavaScript supplied by the build.
 

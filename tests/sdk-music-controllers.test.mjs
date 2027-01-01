@@ -7,7 +7,7 @@ const result = await build({
   stdin: {
     contents: `export { createMusicControllers } from './waterfallmusic/index.ts'
 export { StepSequence } from '@waterfallmusic/sdk/sequence'`,
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
   },
   bundle: true, write: false, platform: 'browser', format: 'esm', logLevel: 'silent',
   // Studio names its own files. Ask from there, so no installed copy is needed.

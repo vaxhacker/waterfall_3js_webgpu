@@ -26,7 +26,7 @@ export async function studioPlan() {
   for (const file of reachable) {
     const edges = graph.get(file)
     if (!edges) throw Error('No SDK source for ' + file)
-    if (hostFiles.includes(file)) imports[file] = [...new Set(edges.map(edge => edge.id))]
+    if (hostFiles.includes(file) || file === 'src/launch.ts') imports[file] = [...new Set(edges.map(edge => edge.id))]
     for (const { id } of edges) {
       const target = rules.targets.get(id)
       if (target) {
@@ -38,16 +38,16 @@ export async function studioPlan() {
       }
     }
   }
-  // Core can also serve standalone example hosts. Studio still ships only
-  // modules reachable from the product and never includes the examples.
-  const exampleCore = new Set()
+  // Other engines and standalone examples can use additional Core modules. Neither
+  // their launchers nor their implementations belong in the Studio archive.
+  const otherCore = new Set()
   for (const [source, edges] of graph) {
-    if (!source.startsWith('examples/')) continue
-    for (const { id } of edges) if (rules.core.has(id)) exampleCore.add(id)
+    if (!source.startsWith('examples/') && !rules.engineFiles.has(source)) continue
+    for (const { id } of edges) if (rules.core.has(id)) otherCore.add(id)
   }
   const exports = {}
   for (const [id, file] of rules.targets) {
-    if (!reachable.has(file) && !exampleCore.has(id)) throw Error('WaterfallSim does not use ' + id)
+    if (!reachable.has(file) && !otherCore.has(id)) throw Error('Unused public entry ' + id)
     if (!rules.core.has(id)) exports['.' + id.slice(manifest.name.length)] = './' + file
   }
   return { files, imports, manifest: {

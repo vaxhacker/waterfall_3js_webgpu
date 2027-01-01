@@ -2,7 +2,7 @@ import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 const { device: d } = await import(
 	pathToFileURL(
-		process.cwd() + "/examples/mixer/waterfallmusic/devices/frostmill.ts",
+		process.cwd() + "/packages/waterfall-core/music/waterfallmusic/devices/frostmill.ts",
 	)
 );
 assert.equal(d.kind, "effect");

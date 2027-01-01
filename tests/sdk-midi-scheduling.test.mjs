@@ -8,7 +8,7 @@ import { build } from 'esbuild'
 const studio = createRequire(resolve('src/package.json'))
 const { outputFiles } = await build({
   stdin: {
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
     contents: `
       export { StepSequence } from '@waterfallmusic/sdk/sequence'
       export { MidiGates } from '@waterfallmusic/sdk/gates'

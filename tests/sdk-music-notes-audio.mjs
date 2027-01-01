@@ -18,7 +18,7 @@ const { outputFiles } = await build({
       export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
       export { createRack } from '@waterfallmusic/sdk/constellation/host'
     `,
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
   },
   plugins: [{
     name: 'studio-exports',

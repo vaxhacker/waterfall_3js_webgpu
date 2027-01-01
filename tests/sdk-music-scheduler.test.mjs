@@ -20,7 +20,7 @@ const { outputFiles } = await build({
       export { cellKey, emptyCell, packCell } from '@waterfallmusic/sdk/constellation/slatequarry'
       export { latestAttack } from '@waterfallmusic/sdk/constellation/bank'
     `,
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
   },
   plugins: [{
     name: 'studio-exports',

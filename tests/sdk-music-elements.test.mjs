@@ -12,7 +12,7 @@ import { mixerPage } from '../build/host.mjs'
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const consumer = process.env.WATERFALL_MUSIC_CONSUMER
-const musicDir = consumer ? resolve(consumer, 'node_modules/@waterfallmusic/sdk') : resolve('examples/mixer')
+const musicDir = consumer ? resolve(consumer, 'node_modules/@waterfallmusic/sdk') : resolve('packages/waterfall-core/music')
 const bundle = contents => build({
   absWorkingDir: consumer ?? process.cwd(),
   stdin: { resolveDir: consumer ?? musicDir, contents },

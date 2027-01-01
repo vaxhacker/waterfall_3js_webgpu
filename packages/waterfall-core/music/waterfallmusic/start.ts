@@ -3,7 +3,7 @@ import type { MusicHost } from '@waterfallmusic/sdk/host'
 
 registerMusicOpening()
 
-type MusicPage = Window & { waterfallMusic?: MusicHost; waterfallMusicOpening?: Promise<void> }
+type MusicPage = Window & { waterfallMusic?: MusicHost; waterfallMusicOpening?: Promise<unknown> }
 
 // Publish one promise before the inline catalog or module host loads. A saved song
 // can take longer than the load event, and a first render can still fail after mount.
@@ -32,7 +32,7 @@ async function ready() {
       // An interrupted teardown must still leave the reload message visible.
     }
   }
-  document.getElementById('waterfallmusic')?.replaceChildren()
+  document.getElementById(opening.dataset.target ?? 'waterfallmusic')?.replaceChildren()
   opening.textContent = 'The studio couldn’t start. Reload to try again.'
   return undefined
 }

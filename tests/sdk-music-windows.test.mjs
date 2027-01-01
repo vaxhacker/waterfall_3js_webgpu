@@ -8,13 +8,13 @@ import { ownElements } from './midi/shared-process.mjs'
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
-const music = Object.entries(manifest('examples/mixer').exports)
-  .map(([id, file]) => ['@waterfallmusic/sdk' + id.slice(1), resolve('examples/mixer', file)])
+const music = Object.entries(manifest('packages/waterfall-core/music').exports)
+  .map(([id, file]) => ['@waterfallmusic/sdk' + id.slice(1), resolve('packages/waterfall-core/music', file)])
 const { outputFiles } = await build({
   stdin: {
     contents: ['device-windows', 'project', 'track-devices', 'transport']
       .map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n'),
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]).concat(music)),
   // The windows only need a project. Drawing their elements is a browser check.

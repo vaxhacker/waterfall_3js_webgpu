@@ -1,6 +1,6 @@
 # WaterfallScript
 
-For the music desk, see [WaterfallMusic terminals and offline CLI](../examples/mixer/waterfallmusic/README.md#use-waterfallscript). The simulator and music desk share a language and prompt. Each has its own commands for the project you are editing.
+For the music desk, see [WaterfallMusic terminals and offline CLI](../packages/waterfall-core/music/waterfallmusic/README.md#use-waterfallscript). The simulator and music desk share a language and prompt. Each has its own commands for the project you are editing.
 
 ## Try one edit and undo it
 

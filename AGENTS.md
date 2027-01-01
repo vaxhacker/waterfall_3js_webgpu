@@ -6,9 +6,11 @@ For WaterfallMusic, follow [one transport at the bottom of the desktop](CREED.md
 
 ## Project structure
 
-WaterfallSim uses TypeScript, Lit, Three.js and WebGPU. Read [CREED.md](CREED.md), [CREDITS.md](CREDITS.md) and the [architecture guide](docs/architecture/README.md) before changing the simulator.
+WaterfallSuite has two application manifests, `apps/waterfallsim/app.json` and `apps/waterfallmusic/app.json`. Keep app directories data-only. Put shared behavior in the public WaterfallCore packages under `packages/waterfall-core/`, `packages/sdk/` and the Studio runtime in `src/`. Examples consume the public SDK. Run `npm run test:suite` for app configuration and routing tests.
 
-- `src/main.ts` connects the app shell to `src/lab.ts`. Look in `src/ui/` for Lit components and their styles.
+WaterfallSuite uses TypeScript, Lit, Three.js and WebGPU. Read [CREED.md](CREED.md), [CREDITS.md](CREDITS.md) and the [architecture guide](docs/architecture/README.md) before changing the simulator.
+
+- `src/launch.ts` connects the app shell to `src/lab.ts`. Look in `src/ui/` for Lit components and their styles.
 - `src/sim/` owns simulation state, settings, scene collections and tours. `src/gpu/` contains the renderer and WGSL shaders.
 - `build.mjs` builds the site and the standalone page. Helpers live in `build/`, browser assets in `public/` and tests in `tests/`. Keep generated output in `dist/` and local evidence in `.cache/`.
 

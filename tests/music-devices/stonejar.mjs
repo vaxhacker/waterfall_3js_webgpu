@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 const { device: d } = await import(
 	pathToFileURL(
-		process.cwd() + "/examples/mixer/waterfallmusic/devices/stonejar.ts",
+		process.cwd() + "/packages/waterfall-core/music/waterfallmusic/devices/stonejar.ts",
 	)
 );
 assert.equal(d.id, "stonejar");

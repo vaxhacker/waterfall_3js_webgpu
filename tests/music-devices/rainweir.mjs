@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 const { device } = await import(
-	process.cwd() + "/examples/mixer/waterfallmusic/devices/rainweir.ts"
+	process.cwd() + "/packages/waterfall-core/music/waterfallmusic/devices/rainweir.ts"
 );
 const { dials, presets } = device;
 assert.equal(device.id, "rainweir");

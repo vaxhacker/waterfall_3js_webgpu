@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 const { device } = await import(
 	pathToFileURL(
-		process.cwd() + "/examples/mixer/waterfallmusic/devices/contourbay.ts",
+		process.cwd() + "/packages/waterfall-core/music/waterfallmusic/devices/contourbay.ts",
 	)
 );
 assert.equal(device.kind, "generator");

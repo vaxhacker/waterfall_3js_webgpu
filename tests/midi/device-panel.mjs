@@ -13,7 +13,7 @@ export async function panel(t, place, key) {
     const { targets } = policy(manifest('packages/sdk'), manifest('src'))
     const { outputFiles } = await build({
       stdin: {
-        resolveDir: resolve('examples/mixer'),
+        resolveDir: resolve('packages/waterfall-core/music'),
         contents: `import '@waterfallmusic/sdk/track-chain'
           export { addTo, devicesOn } from '@waterfallmusic/sdk/chain-place'
           export { previewDevice } from '@waterfallmusic/sdk/track-device-view'

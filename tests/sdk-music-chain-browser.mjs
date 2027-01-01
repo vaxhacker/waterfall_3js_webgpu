@@ -14,7 +14,7 @@ import { litStyles } from '../build/styles.mjs'
 const folder = process.argv[2]
 if (folder) mkdirSync(folder, { recursive: true })
 const { outputFiles } = await build({
-  entryPoints: ['examples/mixer/waterfallmusic/main.ts'],
+  entryPoints: ['packages/waterfall-core/music/waterfallmusic/main.ts'],
   alias: deskAlias,
   plugins: [litStyles], bundle: true, write: false, format: 'iife', target: 'es2022', logLevel: 'error', outdir: 'out',
   loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.svg': 'text' },

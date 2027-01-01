@@ -255,10 +255,14 @@ export class Lab {
     this.audio.readTick,
     this.audio.readPulse,
   )
-  settings: Settings = preset(0)
+  index: number
+  settings: Settings
   /** Holds the rock under a slide while a hand drags its shape. */
   private readonly rock = new SlideDrag()
-  constructor() {
+  constructor(scene = 0, paused = false) {
+    this.index = scene
+    this.settings = preset(scene)
+    this.sim.paused = paused
     this.stage.detector = this.chain
     this.camera.frame(this.settings)
     this.chain.addEventListener('status', this.bindWaterInput)
@@ -275,7 +279,6 @@ export class Lab {
   get glance() {
     return this.photoFrame ?? renderSettings(this.controlFrame.sample(this.rock.view(this.settings)), this.sim, this.chain)
   }
-  index = 0
   crossfader: Crossfader | undefined
   readonly keys = new Map<string, number>()
   readonly paths = new PathClock()

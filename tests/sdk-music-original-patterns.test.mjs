@@ -17,7 +17,7 @@ const { outputFiles } = await build({
       export { renderOn } from '@waterfallmusic/sdk/devices/audio'
       export { devices as rackDevices, fresh, readRack } from '@waterfallmusic/sdk/constellation/bank'
       export { grain } from '@waterfallmusic/sdk/constellation/glaciermill'`,
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
   bundle: true,

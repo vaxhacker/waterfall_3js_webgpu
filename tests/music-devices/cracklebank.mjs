@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import {
 	device,
 	library,
-} from "../../examples/mixer/waterfallmusic/devices/cracklebank.ts";
+} from "../../packages/waterfall-core/music/waterfallmusic/devices/cracklebank.ts";
 import {
 	loadSnapshot,
 	loadSounds,
 	loadPattern,
-} from "../../examples/mixer/waterfallmusic/devices/octaslice.ts";
+} from "../../packages/waterfall-core/music/waterfallmusic/devices/octaslice.ts";
 
 const series = (n) => Array.from({ length: n }, (_, i) => i);
 const banks = series(128),

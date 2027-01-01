@@ -14,7 +14,7 @@ async function bundle(contents) {
   const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
   const { targets } = policy(manifest('packages/sdk'), manifest('src'))
   const { outputFiles } = await build({
-    stdin: { contents, resolveDir: resolve('examples/mixer') },
+    stdin: { contents, resolveDir: resolve('packages/waterfall-core/music') },
     alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
     bundle: true, write: false, format: 'esm', target: 'es2022',
     loader: { '.css': 'text', '.wgsl': 'text' },

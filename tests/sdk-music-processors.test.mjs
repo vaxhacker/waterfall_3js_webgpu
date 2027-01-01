@@ -10,7 +10,7 @@ import { policy } from '../build/sdk-check.mjs'
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const consumer = process.env.WATERFALL_MUSIC_CONSUMER
-const musicDir = consumer ? resolve(consumer, 'node_modules/@waterfallmusic/sdk') : resolve('examples/mixer')
+const musicDir = consumer ? resolve(consumer, 'node_modules/@waterfallmusic/sdk') : resolve('packages/waterfall-core/music')
 const { outputFiles, metafile } = await build({
   absWorkingDir: consumer ?? process.cwd(),
   stdin: { contents: "export * from '@waterfallmusic/sdk/processors'", resolveDir: consumer ?? musicDir },
@@ -32,12 +32,12 @@ test('processors imports independently without a desktop, DOM, controller or sce
   for (const path of Object.keys(metafile.inputs)) {
     if (consumer && path !== '<stdin>') assert.ok(path.startsWith('node_modules/'), path)
     if (consumer && /^node_modules\/@waterfallsim\/sdk\/audio\/[-a-z]+\.js$/.test(path)) continue
-    const file = path.replace('node_modules/@waterfallmusic/sdk/', 'examples/mixer/')
+    const file = path.replace('node_modules/@waterfallmusic/sdk/', 'packages/waterfall-core/music/')
       .replace('node_modules/@waterfallsim/studio/', '')
     if (file === '<stdin>' || file.startsWith('src/audio/')) continue
     // Helpers that use no page either. held-sound imports nothing at all.
     if (/^src\/sim\/(audio-module|audio-nodes|held-sound|note)\.ts$/.test(file)) continue
-    assert.match(file, /^examples\/mixer\/waterfallmusic\/(processors|midi-effects|choice|(devices|generators|constellation|guitar)\/[a-z0-9-]+)\.ts$/)
+    assert.match(file, /^packages\/waterfall-core\/music\/waterfallmusic\/(processors|midi-effects|choice|(devices|generators|constellation|guitar)\/[a-z0-9-]+)\.ts$/)
     assert.doesNotMatch(file, /\/(audio|controls|face|panel|scheduler)\.ts$/)
   }
   assert.equal(api.deviceBank.get('millwheel').kind, 'generator')

@@ -13,7 +13,7 @@ const duration = 'src/ui/duration-input.ts'
 const eq = 'packages/sdk/audio/eq.ts'
 const equalizer = 'src/sim/equalizer.ts'
 
-for (const folder of ['src', 'examples/fresh']) {
+for (const folder of ['src', 'packages/waterfall-core/music', 'packages/waterfall-core/phosphor', 'examples/fresh']) {
   test('the live build rejects a same-folder shortcut in ' + folder + ' and recovers after a fix', async t => {
     const root = await mkdtemp(join(tmpdir(), 'sdk-rebuild-'))
     t.after(() => rm(root, { recursive: true, force: true }))

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 const { device: d } = await import(
-	process.cwd() + "/examples/mixer/waterfallmusic/devices/talus.ts"
+	process.cwd() + "/packages/waterfall-core/music/waterfallmusic/devices/talus.ts"
 );
 const defaults = Object.fromEntries(d.dials.map((x) => [x.key, x.value]));
 const key = (note = 60, at = 0, length = 3, velocity = 114) => ({

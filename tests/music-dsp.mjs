@@ -14,7 +14,7 @@ export async function modules(paths, plugins = [], installed) {
   }
   const { outputFiles } = await build({
     stdin: {
-      resolveDir: installed ?? resolve('examples/mixer'),
+      resolveDir: installed ?? resolve('packages/waterfall-core/music'),
       contents: Object.entries(paths).map(([name, path]) =>
         `export * as ${name} from '${path.startsWith('@') ? path : '@waterfallmusic/sdk/' + path}'`
       ).join('\n'),

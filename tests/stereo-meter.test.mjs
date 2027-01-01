@@ -7,7 +7,7 @@ import { litStyles } from '../build/styles.mjs'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     import './src/ui/stereo-meter'
-    import './examples/mixer/waterfallmusic/twin-meter'
+    import './packages/waterfall-core/music/waterfallmusic/twin-meter'
   ` },
   bundle: true, write: false, plugins: [litStyles],
 })

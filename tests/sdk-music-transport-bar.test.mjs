@@ -13,17 +13,17 @@ import { openMenu, popovers } from './music-dropdown.mjs'
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
-const music = manifest('examples/mixer')
+const music = manifest('packages/waterfall-core/music')
 // The number and slider tests need only the controls. Loading every instrument
 // and recording into those windows exhausted the worker shared with track tests.
 async function compile(modules) {
   const { outputFiles } = await build({
     stdin: {
       contents: modules.map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n'),
-      resolveDir: resolve('examples/mixer'),
+      resolveDir: resolve('packages/waterfall-core/music'),
     },
     alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])
-      .concat(Object.entries(music.exports).map(([id, file]) => ['@waterfallmusic/sdk' + id.slice(1), resolve('examples/mixer', file)]))),
+      .concat(Object.entries(music.exports).map(([id, file]) => ['@waterfallmusic/sdk' + id.slice(1), resolve('packages/waterfall-core/music', file)]))),
     plugins: [litStyles], bundle: true, write: false, platform: 'browser', format: 'iife', globalName: 'sdk', outdir: 'out',
     loader: { '.svg': 'text', '.webp': 'dataurl', '.wgsl': 'text', '.bin': 'dataurl' },
   })
@@ -512,7 +512,7 @@ test('every element takes its look from its own variables alone', () => {
     ['soft-key', ['key']], ['drag-number', ['number']], ['song-slider', ['slider']], ['water-orb', ['orb']], ['slide-digits', ['digits']],
     ['stream-fader', ['fader']], ['twin-meter', ['meter']], ['still-glass', ['glass']], ['orb-bar', ['bar']],
   ]) {
-    const source = readFileSync('examples/mixer/waterfallmusic/' + file + '.ts', 'utf8')
+    const source = readFileSync('packages/waterfall-core/music/waterfallmusic/' + file + '.ts', 'utf8')
     const own = new Set([...source.matchAll(/(--[a-z-]+):/g)].map(([, name]) => name))
     const asked = [...source.matchAll(/var\((--[a-z-]+)/g)].map(([, name]) => name).filter(name => !own.has(name))
     assert.ok(asked.length > 0, file)

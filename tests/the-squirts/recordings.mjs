@@ -24,7 +24,7 @@ const hits = [
 
 // WaterfallMusic keeps its recordings packed in two source files. Read them with
 // the app's own code, so that the test hears what the devices play.
-const devices = join(root, 'examples/mixer/waterfallmusic/devices')
+const devices = join(root, 'packages/waterfall-core/music/waterfallmusic/devices')
 const { outputFiles } = await build({
   stdin: {
     resolveDir: devices,

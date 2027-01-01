@@ -513,7 +513,7 @@ test('every bend is finite, repeatable and as loud as its sound', () => {
 })
 
 test('--music sets the sound options that WaterfallMusic sets', () => {
-  const project = readFileSync(new URL('../examples/mixer/waterfallmusic/project.ts', import.meta.url), 'utf8')
+  const project = readFileSync(new URL('../packages/waterfall-core/music/waterfallmusic/project.ts', import.meta.url), 'utf8')
   // One option has another name on its way to the kernel. See insert-path.ts.
   const outside = { followSteps: 'warmthFollowsSteps' }
   for (const name of Object.keys(musicSound)) assert.match(project, new RegExp(`\\b${outside[name] ?? name}: true,`), name)

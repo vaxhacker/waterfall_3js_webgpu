@@ -1,0 +1,31 @@
+{
+  "$schema": "../../packages/waterfall-core/app.schema.json",
+  "version": 1,
+  "slug": "waterfallmusic",
+  "title": "WaterfallMusic",
+  "description": "Sequence a pattern and mix instruments on a MIDI workstation.",
+  "engine": "music",
+  "options": {
+    "target": "waterfallmusic",
+    "restore": true,
+    "initialApp": "midi",
+    "pictures": "desktop-pictures",
+    "wallpapers": {
+      "Waterfall": "hidden-sanctuary",
+      "Dusk": "golden-hour",
+      "Campfire": "ember-grotto",
+      "Ice": "first-snow",
+      "Lightning": "jade-monsoon",
+      "Amber gorge": "red-maple-pass",
+      "Ice Cathedral": "ice-cathedral",
+      "Seljalandsfoss": "seljalandsfoss",
+      "Velvet Meridian": "velvet-meridian",
+      "The River Stops": "the-river-stops",
+      "Havasu Falls": "havasu-falls",
+      "Glass Observatory": "glass-observatory",
+      "Jog Falls": "jog-falls",
+      "Victoria Falls": "victoria-falls",
+      "Temple of Tides": "temple-of-tides"
+    }
+  }
+}

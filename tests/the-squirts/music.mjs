@@ -16,7 +16,7 @@ const bundle=await build({
     export * from '@waterfallmusic/sdk/devices/bank'
     export {StepSequence} from '@waterfallmusic/sdk/sequence'
     export {guitarBypassed} from '@waterfallmusic/sdk/guitar/devices'
-  `,resolveDir:resolve('examples/mixer')},
+  `,resolveDir:resolve('packages/waterfall-core/music')},
   platform:'node',format:'esm',bundle:true,write:false,
 })
 const {deviceBank,defaultsFor,patchFor,processDevice,StepSequence,guitarBypassed}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))

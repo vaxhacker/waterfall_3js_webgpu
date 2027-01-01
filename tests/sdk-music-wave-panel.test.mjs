@@ -13,7 +13,7 @@ const consumer = process.env.WATERFALL_MUSIC_CONSUMER
 const { outputFiles, metafile } = await build({
   absWorkingDir: consumer ?? process.cwd(),
   stdin: {
-    resolveDir: consumer ?? resolve('examples/mixer'),
+    resolveDir: consumer ?? resolve('packages/waterfall-core/music'),
     contents: `export { OneWavePanel, registerOneWave } from '@waterfallmusic/sdk/elements'
       export { oneWave } from '@waterfallmusic/sdk/devices/one-wave'
       export { region, settingsFor } from '@waterfallmusic/sdk/devices/one-engine'

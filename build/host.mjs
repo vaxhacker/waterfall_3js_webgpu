@@ -1,8 +1,13 @@
 // The development server and the standalone SDK consumer use the same host.
 import { readFile } from 'node:fs/promises'
 import { relative } from 'node:path'
-import { build, transform } from 'esbuild'
-import { brandPage } from './identity.mjs'
+import { transform } from 'esbuild'
+import { existsSync } from 'node:fs'
+import { appPlugin, musicPage, simulationPage } from '@waterfallsuite/core/build'
+import { simulationEntry, music, simulation } from './suite.mjs'
+import { brand } from './identity.mjs'
+
+const alias = existsSync(new URL('./workspace.mjs', import.meta.url)) ? (await import('./workspace.mjs')).workspace : {}
 
 export const entries = {
   app: 'src/main.ts',
@@ -25,16 +30,17 @@ export const publicImports = {
     builder.onResolve({ filter: /^\.{1,2}\// }, ({ importer, path }) => {
       if (!importer || staticAsset(path)) return
       const file = relative(root, importer).replaceAll('\\', '/')
-      if (/^(?:src|packages\/sdk|examples|node_modules\/(?:@waterfallsim\/(?:studio|sdk)|@(?:waterfallmusic|mapsimulator|4xsimulator|phosphor|calastudio)\/sdk))\//.test(file))
+      if (/^(?:src|packages\/(?:sdk|waterfall-core\/(?:music|phosphor))|examples|node_modules\/(?:@waterfallsim\/(?:studio|sdk)|@(?:waterfallmusic|mapsimulator|4xsimulator|phosphor|calastudio)\/sdk))\//.test(file))
         return { errors: [{ text: file + ' must use a public SDK import for ' + path }] }
     })
   },
 }
 
-export function development(outdir, litStyles) {
+export function development(outdir, litStyles, entry = simulationEntry) {
   return {
-    entryPoints: entries,
-    plugins: [publicImports, litStyles],
+    entryPoints: { ...entries, app: entry },
+    alias,
+    plugins: [publicImports, appPlugin(), litStyles],
     bundle: true,
     target: 'es2022',
     loader: { '.wgsl': 'text', '.webp': 'file', '.inline.webp': 'dataurl', '.bin': 'file' },
@@ -44,69 +50,27 @@ export function development(outdir, litStyles) {
 }
 
 // Inline the opening artwork before Lit takes over the status.
-export async function pageWithStyles(version, develop) {
+export async function pageWithStyles(version, develop, app = simulation) {
   const cover = await transform(await readFile('src/ui/styles/cover.css', 'utf8'), { loader: 'css', minify: true })
-  const html = brandPage(await readFile('public/index.html', 'utf8'))
-    .replace('{{cover.styles}}', cover.code)
-    .replace('{{cover.version}}', version)
-    .replace('{{cover.waterfall}}', await readFile('src/ui/waterfall.svg', 'utf8'))
-    .replace('<head>', `<head><meta name="app-version" content="${version}">`)
-  const content = develop ? html.replace('<head>',
-    '<head><meta name="terrain-worker" content="terrain-dev.js"><meta name="designer-worker" content="designer-dev.js">') : html
-  return { html: content, cover: cover.code }
+  const html = await simulationPage(app, {
+    brand, version, develop, styles: cover.code, waterfall: await readFile('src/ui/waterfall.svg', 'utf8'),
+  })
+  return { html, cover: cover.code }
 }
 
 export async function page(version, develop) {
   return (await pageWithStyles(version, develop)).html
 }
 
-// Keep the original six SDK names stable for wallpaper.show(). Each
-// thumbnail is a separate export so opening the picker never decodes a
-// wall of 4K images. Only the standalone host needs to inline them.
-export const musicPictures = {
-  Waterfall: 'hidden-sanctuary', Dusk: 'golden-hour', Campfire: 'ember-grotto', Ice: 'first-snow',
-  Lightning: 'jade-monsoon', 'Amber gorge': 'red-maple-pass', 'Ice Cathedral': 'ice-cathedral',
-  'Seljalandsfoss': 'seljalandsfoss', 'Velvet Meridian': 'velvet-meridian',
-  'The River Stops': 'the-river-stops', 'Havasu Falls': 'havasu-falls',
-  'Glass Observatory': 'glass-observatory', 'Jog Falls': 'jog-falls',
-  'Victoria Falls': 'victoria-falls', 'Temple of Tides': 'temple-of-tides',
-}
-
-async function desktopPictures(inline) {
-  const url = async name => {
-    const path = 'wallpapers/' + name + '.webp'
-    return inline ? 'data:image/webp;base64,' + await readFile('public/' + path, 'base64') : path
-  }
-  const pictures = {}
-  for (const [name, file] of Object.entries(musicPictures))
-    pictures[name] = { src: await url(file), preview: await url(file + '-small') }
-  return JSON.stringify(pictures).replaceAll('<', '\\u003c')
-}
-
-// A standalone file and the hosted route mount the very same desktop.
-// Standalone hosts supply a data URL where Pages uses the shared poster.
+// Duet and the small mixer remain example consumers. Older browser fixtures
+// can still request the Music page through this helper.
 export async function mixerPage(name, poster = 'preview.webp') {
+  if (name === music.slug) return musicPage(music, { poster, alias })
   const root = 'examples/mixer/'
   const clips = await readFile(root + 'clips.css', 'utf8')
-  let html = (await readFile(root + 'index.html', 'utf8')).replace('/* CLIP_STYLES */', () => name === 'waterfallmusic' ? '' : clips)
+  const html = (await readFile(root + 'index.html', 'utf8')).replace('/* CLIP_STYLES */', () => clips)
   if (name === 'mixer') return html
   const style = (await readFile(root + 'desktop.css', 'utf8')).replace('./preview.webp', () => poster)
-  html = html.replace('</style>', () => style + '</style>')
-  if (name === 'waterfallmusic') {
-    // Paint the opening before the inline pictures, recordings and workstation.
-    const { outputFiles } = await build({
-      entryPoints: [root + 'waterfallmusic/start.ts'],
-      bundle: true, minify: true, write: false, target: 'es2022',
-    })
-    const opening = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
-    const pictures = await desktopPictures(poster.startsWith('data:'))
-    return html
-      .replace('<title>Duet · Two-track mixer</title>', '<title>WaterfallMusic · MIDI workstation</title>')
-      .replace('<main></main>', () =>
-        '<noscript>Enable JavaScript to open WaterfallMusic.</noscript>' +
-        '<music-opening style="position:fixed;inset:0"></music-opening>' +
-        '<script>' + opening + '</script><div id="waterfallmusic"></div>' +
-        '<script id="desktop-pictures" type="application/json">' + pictures + '</script>')
-  }
-  return html.replace('<main></main>', '<duet-desktop><main slot="mixer"></main><aside slot="eq"></aside><aside slot="history"></aside></duet-desktop>')
+  return html.replace('</style>', () => style + '</style>')
+    .replace('<main></main>', '<duet-desktop><main slot="mixer"></main><aside slot="eq"></aside><aside slot="history"></aside></duet-desktop>')
 }

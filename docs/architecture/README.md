@@ -34,13 +34,13 @@ Run `npm run check:sdk` to check every file, including work outside the live bun
 - **[Simulation](../../src/sim)** holds the settings, the water, the audio engine, tours and saves. It never imports the interface or renderer, so all of it except sound and capture runs in plain Node. Most tests use that.
 - **[Renderer](../../src/gpu)** draws one scene with WebGPU. It reads settings and simulation state and never changes a setting. One file, [pool-monitor.ts](../../src/gpu/pool-monitor.ts), borrows a drawing helper from the interface.
 - **[Interface](../../src/ui)** is Lit elements: typed properties in, events out. Eight imports reach into the renderer, for monitors and object shapes.
-- **The shell** is [main.ts](../../src/main.ts) (windows, keys, tours, A/B, links) and [lab.ts](../../src/lab.ts) (device, frame loop, tools, capture).
+- **The shell** is [launch.ts](../../src/launch.ts) (windows, keys, tours, A/B, links) and [lab.ts](../../src/lab.ts) (device, frame loop, tools, capture).
 
 ## Who owns a scene
 
 ![The Lit shell owns Lab. Lab coordinates audio, input and a Stage. Each Stage has its own camera, simulation and renderer.](ownership.svg)
 
-[The page](../../public/index.html) hosts `<cascade-lab>`. In [`firstUpdated`](../../src/main.ts), Lit connects the canvas and hooks up the controls. The shell restores a session or reads the URL before [`Lab.start`](../../src/lab.ts) loads materials and scans, then schedules `animate`. On the hosted desktop page, [opening.ts](../../src/opening.ts) has already asked for WebGPU and started the landscape worker, and [first-pipelines.ts](../../src/first-pipelines.ts) is compiling the main passes.
+[The page](../../packages/waterfall-core/simulation/page.html) hosts `<cascade-lab>`. In [`firstUpdated`](../../src/launch.ts), Lit connects the canvas and hooks up the controls. The shell restores a session or reads the URL before [`Lab.start`](../../src/lab.ts) loads materials and scans, then schedules `animate`. On the hosted desktop page, [opening.ts](../../src/opening.ts) has already asked for WebGPU and started the landscape worker, and [first-pipelines.ts](../../src/first-pipelines.ts) is compiling the main passes.
 
 A [`Stage`](../../src/gpu/stage.ts) keeps a [Three.js camera](../../src/sim/camera.ts), physics clock and wave buffers together. During a morph, two stages run at once. The arriving stage keeps its motion when it takes over.
 
@@ -116,11 +116,11 @@ When a manual switch waits a second, look for **Scene load pending** in the cons
 
 In the other direction, [`SenseFeedback`](../../src/controls/sense-feedback.ts) reads stone contacts from the sidechain, the existing picture sensor for color, and the current and camera for resistance. With only the light bar listening, color sampling runs at most once per 300 ms. [`DualSenseTriggers`](../../src/controls/dualsense.ts) owns the USB and Bluetooth packets and keeps at most one pending output. The simulation and renderer have no device handles.
 
-Move **Flow rate** in [Explorer](../../src/ui/settings-explorer.ts). [`FlowSlider`](../../src/ui/fields.ts) emits a composed `tune` event. [`CascadeLab.change`](../../src/main.ts) applies [recipe and macro edits](../../src/sim/recipe.ts), then `retuneEdit` in [modulation.ts](../../src/sim/modulation.ts) preserves oscillator phase. In A/B mode the edit goes to the [active endpoint](../../src/sim/crossfader.ts).
+Move **Flow rate** in [Explorer](../../src/ui/settings-explorer.ts). [`FlowSlider`](../../src/ui/fields.ts) emits a composed `tune` event. [`CascadeLab.change`](../../src/launch.ts) applies [recipe and macro edits](../../src/sim/recipe.ts), then `retuneEdit` in [modulation.ts](../../src/sim/modulation.ts) preserves oscillator phase. In A/B mode the edit goes to the [active endpoint](../../src/sim/crossfader.ts).
 
 The optional [USB haptic output](../../src/controls/dualsense-haptics.ts) shares the normal feedback events and the existing audio device chooser. It opens a dedicated Web Audio destination only on request. That lets the listener keep a different device for the mix and excludes actuator signals from capture. A missing, changed or incompatible output falls back to HID vibration. The app never saves the device ID.
 
-- **Listener controls** enter through [`applyListener`](../../src/main.ts). [Master volume and display settings](../../src/sim/listener-controls.ts) can change during a wait, a tour or a manual transition. They do not take over the scene, advance a clock or stop a fader. A command that also edits an instrument follows the scene edit path.
+- **Listener controls** enter through [`applyListener`](../../src/launch.ts). [Master volume and display settings](../../src/sim/listener-controls.ts) can change during a wait, a tour or a manual transition. They do not take over the scene, advance a clock or stop a fader. A command that also edits an instrument follows the scene edit path.
 - **Playback** uses `liveSettings` to sample routes before applying [ice and liquid mixing](../../src/sim/environment.ts). Keep edits on the base settings so a moving slider retains its starting value.
 - **Tours** run through `advanceTour` before physics. [`TourPlayer`](../../src/sim/tours.ts) times the hold. [`SlideTrack`](../../src/sim/slides.ts) supplies the same transition frame to graphics and sound.
 - **Sharing** uses [`sceneJSON`](../../src/sim/config.ts) for settings, camera and CPU state. [Custom scene links](../../src/sim/share.ts) store changes against a preset and omit ordinary thrown bodies. Files and links both rebuild the GPU grid. [Shared documents](../../src/sim/shared-document.ts) add an optional title, maker or pack around the same scene and tour formats, and check all of it on the way in. [Gists](../../src/sim/gist.ts) are read from two GitHub hosts at addresses built from a checked ID. The [`<scene-sharing>`](../../src/ui/scene-sharing.ts) window previews them before anything changes.
@@ -136,7 +136,7 @@ Settings come in two kinds of object, and mixing them up is the easiest way to l
 
 The master fader is shared. Record the gesture explicitly on both A/B timelines, including an endpoint already at the requested level. Undo follows the pair only while neither side has intervening work. During a morph or tour, volume gestures have a temporary Undo history so the transport can keep running. Cancelling A/B restores the original instruments and keeps listener changes. Display updates preserve the volume of a scene still playing during a load. A private checkpoint remembers a deliberate master change even with sound off. Saved scenes and links still use `audioLevel`.
 
-For incoming URLs, [`readLink`](../../src/main.ts) sends `#p=` and `#scene=` through `Lab.applyScene`. Tour links (`#t=` and `#tour=`) go to `openTour`, which starts at the first scene. `playTour` flows in from the scene on screen.
+For incoming URLs, [`readLink`](../../src/launch.ts) sends `#p=` and `#scene=` through `Lab.applyScene`. Tour links (`#t=` and `#tour=`) go to `openTour`, which starts at the first scene. `playTour` flows in from the scene on screen.
 
 ### Editing a moving control
 

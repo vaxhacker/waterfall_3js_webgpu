@@ -96,7 +96,7 @@ const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const alias = Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]))
 async function bundle(contents) {
   const { metafile, outputFiles } = await build({
-    stdin: { contents, resolveDir: resolve('examples/mixer') },
+    stdin: { contents, resolveDir: resolve('packages/waterfall-core/music') },
     alias, bundle: true, write: false, metafile: true, platform: 'node', format: 'esm',
     loader: { '.css': 'text', '.svg': 'text' },
   })
@@ -120,7 +120,7 @@ test('the 67 Music devices have matching package exports, independent faces and 
   assert.deepEqual(Object.keys(bank.devices).sort(), expected)
   assert.deepEqual(Object.keys(faces).sort(), expected)
   assert.equal(new Set(Object.values(faces)).size, expected.length)
-  const music = manifest('examples/mixer')
+  const music = manifest('packages/waterfall-core/music')
   const titles = new Set([...deviceBank.values(), ...Object.values(generators)].map(d => d.title.toLowerCase()))
   assert.deepEqual(expected.filter(id => deviceBank.has(id)), ['millwheel'])
   assert.equal(deviceBank.get('millwheel').title, 'Millwheel')
@@ -155,7 +155,7 @@ test('Constellation and the simulator keep separate registries, settings and ins
     export { channelIds } from '@waterfallsim/studio/scene/insert-design'
     export { availableEffects, readEffectChains } from '@waterfallsim/studio/scene/effect-chains'
   `)
-  for (const path of simInputs) assert.doesNotMatch(path, /examples\/mixer\/|@waterfallmusic\/|\/constellation\//)
+  for (const path of simInputs) assert.doesNotMatch(path, /packages\/waterfall-core\/music\/|@waterfallmusic\/|\/constellation\//)
   for (const registry of [sim.defaults, sim.controls]) assert.ok(!Object.hasOwn(registry, 'constellation'))
   const apps = new Set(sim.launcherApps.map(app => app.id))
   const inserts = new Set(['Master', ...sim.channelIds].flatMap(sim.availableEffects).map(s => s.toLowerCase()))

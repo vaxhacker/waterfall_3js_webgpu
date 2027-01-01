@@ -45,7 +45,7 @@ const versions = {
 const ids = Object.keys(versions)
 const { outputFiles } = await build({
   stdin: {
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
     contents: ids
       .map(id => 'export * as ' + id + " from '@waterfallmusic/sdk/constellation/" + id + "'")
       .concat(
@@ -842,7 +842,7 @@ browserTest(() => {})('shared programs recall Constellation values and notice an
 async function panels(t) {
   const { outputFiles } = await build({
     stdin: {
-      resolveDir: resolve('examples/mixer'),
+      resolveDir: resolve('packages/waterfall-core/music'),
       contents:
         "export { devicePanel, fresh, readRack } from '@waterfallmusic/sdk/elements'; export { render } from 'lit'",
     },

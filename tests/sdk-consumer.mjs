@@ -1,7 +1,7 @@
 // Run against a real tarball. The fixture can see only what a caller installs.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { packExample } from '../build/sdk-examples.mjs'
+import { packMusic } from '../build/sdk-examples.mjs'
 import { install } from '../build/sdk-install.mjs'
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -69,7 +69,7 @@ async function consume(folder, example, modules) {
   const script = modules.includes('script')
   await mkdir(folder)
   const archives = [{ archive, manifest }]
-  if (example === 'mixer') archives.push(await packExample('mixer'))
+  if (example === 'mixer') archives.push(await packMusic())
   const peers = controls ? ['lit'] : []
   if (example) peers.push('@babel/parser', '@babel/types')
   await install(folder, archives, peers)
@@ -105,7 +105,7 @@ async function consume(folder, example, modules) {
   if (example) {
     let html = await readFile(join('examples', example, 'index.html'), 'utf8')
     if (example === 'mixer') {
-      const css = await text(folder, 'node_modules/@waterfallmusic/sdk/clips.css')
+      const css = await text('examples', join(example, 'clips.css'))
       html = html.replace('/* CLIP_STYLES */', () => css)
     }
     const script = '<script type="module" src="./main.js"></script>'

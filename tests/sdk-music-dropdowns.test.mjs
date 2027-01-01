@@ -9,7 +9,7 @@ import { policy } from '../build/sdk-check.mjs'
 import { litStyles } from '../build/styles.mjs'
 import { openMenu, popovers } from './music-dropdown.mjs'
 
-const folder = 'examples/mixer/waterfallmusic'
+const folder = 'packages/waterfall-core/music/waterfallmusic'
 // The one fallback for hosts that have not registered music-dropdown.
 const allowed = ['choice.ts']
 
@@ -17,7 +17,7 @@ const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'u
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 async function bundle(contents) {
   const { outputFiles } = await build({
-    stdin: { resolveDir: resolve('examples/mixer'), contents },
+    stdin: { resolveDir: resolve('packages/waterfall-core/music'), contents },
     alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
     plugins: [litStyles],
     platform: 'browser', format: 'iife', globalName: 'lists', bundle: true, write: false,

@@ -420,7 +420,7 @@ test('the guides give the numbers of articles that the book has', async () => {
   const [all, real, river, work, lava] = [entries.length, falls.length, of('rivers'), of('water', 'rock'), of('lava')]
   const inScenes = falls.filter(({ scenes: list }) => list?.length && scenesOfRealFalls().includes(list[0])).length
   for (const [file, ...words] of [
-    ['README.md', `${all} articles cover ${real} real falls`],
+    ['WATERFALLSIM.md', `${all} articles cover ${real} real falls`],
     ['docs/FEATURES.md', `${real} real falls`, `${river} articles on rivers and cascades`, `${work} articles on how waterfalls form and work and ${lava} on magma and lava`],
     ['docs/ENCASCADA.md', `${all} articles. ${real} are about waterfalls`, `${river} follow rivers and cascades`, `${work} tell how falls work`, `${lava} are about magma and lava`, `${of('modeling')} explore modeling`],
     ['docs/GUIDE.md', `${real - inScenes} more waterfalls`],

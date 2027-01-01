@@ -18,7 +18,7 @@ const { outputFiles } = await build({
       "export { instruments, instrumentIds } from '@waterfallsim/studio/ui/instrument-catalog'",
       "export { defaults } from '@waterfallsim/studio/scene/settings'",
     ].join('\n'),
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements, loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'empty' },

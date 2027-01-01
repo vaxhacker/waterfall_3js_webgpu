@@ -5,13 +5,14 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { after, test } from 'node:test'
 import { API } from 'typescript/sync'
-import { libraryModules } from '../build/sdk-examples.mjs'
+import { libraries, libraryModules, mixerHosts, music, publicModules } from '../build/sdk-examples.mjs'
 import { classify, diagnostic, importsOf, policy } from '../build/sdk-check.mjs'
 
 const api = new API()
 after(() => api.close())
 const read = path => JSON.parse(readFileSync(path + '/package.json', 'utf8'))
-const rules = policy(read('packages/sdk'), read('src'), read('packages/donut'))
+const musicManifest = read(music.root)
+const rules = policy(read('packages/sdk'), read('src'), read('packages/donut'), [musicManifest, read(libraries.phosphor.root)])
 const editor = 'src/ui/new-editor.ts'
 const parse = (code, file = editor) => importsOf(api, file, code)
 const compare = next => next.map(edge => classify(edge, rules)).filter(Boolean)
@@ -43,16 +44,69 @@ test('Phosphor imports only its public modules and the SDK surface', () => {
     assert.equal(compare(parse('import ' + JSON.stringify(id), entry)).length, 1, id)
 })
 
+test('WaterfallCore keeps browser, build and manifest dependencies separate', () => {
+  const browser = 'packages/waterfall-core/index.mjs'
+  const build = 'packages/waterfall-core/build.mjs'
+  const manifest = 'packages/waterfall-core/manifest.mjs'
+  const host = 'examples/waterfallsim/build.mjs'
+  for (const [file, imports] of [
+    [browser, ['./manifest.mjs', '@waterfallmusic/sdk/launch', '@waterfallsim/studio/app/launch']],
+    [build, ['./manifest.mjs', 'esbuild', 'node:fs/promises']],
+    [host, ['./build/host.mjs', './build/suite.mjs', '@waterfallsuite/core/build']],
+    ['examples/fresh/main.ts', ['@waterfallsuite/core']],
+  ]) for (const id of imports) assert.deepEqual(compare(parse('import ' + JSON.stringify(id), file)), [])
+  for (const [file, imports] of [
+    [browser, ['esbuild', 'node:fs/promises', './build.mjs', './music/waterfallmusic/main.ts', '@waterfallmusic/sdk/host']],
+    [build, ['./music/waterfallmusic/launch.ts', '@waterfallmusic/sdk/launch']],
+    [manifest, ['@waterfallmusic/sdk/launch', 'node:path', './index.mjs']],
+    [host, ['../../packages/waterfall-core/build.mjs', './build/other.mjs', '@waterfallsuite/core/private']],
+    ['examples/fresh/main.ts', ['@waterfallsuite/core/build', '@waterfallsuite/core/manifest.mjs']],
+  ]) for (const id of imports) assert.equal(compare(parse('import ' + JSON.stringify(id), file)).length, 1, id)
+})
+
+test('the shared visualizer loads independently of the Phosphor example', () => {
+  const entry = libraries.phosphor.root + '/model.ts'
+  assert.equal(rules.engineExports.get('@phosphor/sdk/model'), entry)
+  for (const id of ['./looks.json', '@phosphor/sdk/programs', '@waterfallsim/sdk/history'])
+    assert.deepEqual(compare(parse('import ' + JSON.stringify(id), entry)), [])
+  for (const id of ['@waterfallmusic/sdk/host', '@mapsimulator/sdk/studio', '../music/clips.css',
+    '../../../examples/phosphor/looks.json', './music.ts', '@phosphor/sdk/hidden'])
+    assert.equal(compare(parse('import ' + JSON.stringify(id), entry)).length, 1, id)
+})
+
 test('WaterfallMusic boots from its declared exports and cannot bypass the simulator SDK', () => {
-  const entry = 'examples/mixer/waterfallmusic/main.ts'
-  for (const id of ['@waterfallmusic/sdk/studio','@waterfallmusic/sdk/project','@waterfallmusic/sdk/transport'])
+  const entry = music.root + '/waterfallmusic/main.ts'
+  for (const id of ['@waterfallmusic/sdk/studio', '@waterfallmusic/sdk/project', '@waterfallmusic/sdk/transport',
+    '@waterfallmusic/sdk/launch', '@waterfallmusic/sdk/start'])
     assert.deepEqual(compare(parse('import ' + JSON.stringify(id), entry)), [])
   for (const id of ['./project.js', '@waterfallmusic/sdk/src/private', '../transport.js', '@waterfallsim/studio/src/lab'])
     assert.equal(compare(parse('import ' + JSON.stringify(id), entry)).length, 1, id)
 })
 
-test('example libraries share the same gate as their launchers, including type-only imports', () => {
-  for (const [file, id] of [['examples/phosphor/studio.ts','./model.js'],['examples/map/apps.ts','./model.js'],['examples/mixer/waterfallmusic/editors.ts','./sequence.js']]) {
+test('WaterfallMusic ships separately from its Duet consumers', () => {
+  assert.equal(Object.hasOwn(libraries, 'mixer'), false)
+  assert.deepEqual(mixerHosts.filter(file => file.endsWith('.ts')), ['main.ts', 'duet.ts'])
+  const modules = publicModules(music, musicManifest)
+  assert.ok(modules.includes('waterfallmusic/launch.ts'))
+  assert.ok(!modules.includes('waterfallmusic/main.ts'))
+  for (const target of ['./waterfallmusic/main.ts', '../mixer/main.ts', './folder/../private.ts'])
+    assert.throws(() => publicModules(music, { ...musicManifest, exports: { './fake': target } }))
+  const entry = music.root + '/waterfallmusic/launch.ts'
+  for (const id of ['./midi-mixer.css', '@phosphor/sdk/visualizer', '@waterfallsim/sdk/dom', '@waterfallmusic/sdk/host'])
+    assert.deepEqual(compare(parse('import ' + JSON.stringify(id), entry)), [])
+  for (const id of ['../../../../examples/mixer/clips.css', './node_modules/x.css', '@phosphor/sdk/studio',
+    '@mapsimulator/sdk/studio', '@waterfallmusic/sdk/waterfallmusic/launch.ts', '@waterfallsim/studio/app/launch'])
+    assert.equal(compare(parse('import ' + JSON.stringify(id), entry)).length, 1, id)
+  for (const source of ['desk.shadowRoot', 'eval(source)', 'window.toolManager'])
+    assert.equal(compare(parse(source, entry)).length, 1, source)
+})
+
+test('libraries share the same gate as their launchers, including type-only imports', () => {
+  for (const [file, id] of [
+    [libraries.phosphor.root + '/studio.ts', './model.js'],
+    ['examples/map/apps.ts', './model.js'],
+    [music.root + '/waterfallmusic/editors.ts', './sequence.js'],
+  ]) {
     assert.equal(compare(parse("import type { X } from '" + id + "'", file)).length, 1)
   }
 })
@@ -149,6 +203,7 @@ test('hosts, implementations and examples cannot bypass public names', () => {
     ['src/sim/eq-graph.ts', "import type { Settings } from './settings'"],
     ['src/sim/eq-graph.ts', "import './audio-nodes'"],
     ['src/sim/new.ts', "import '@waterfallsim/studio/ui/eq-plot'"],
+    ['src/sim/new.ts', "import '@waterfallsim/studio/app/launch'"],
     ['src/sim/new.ts', "import '@waterfallsim/sdk/controls'"],
     ['src/sim/new.ts', "import '@waterfallsim/sdk/dot-matrix'"],
     ['src/sim/new.ts', "import '@waterfallsim/sdk/dot-matrix/controls'"],
@@ -156,7 +211,7 @@ test('hosts, implementations and examples cannot bypass public names', () => {
     ['examples/calculator/main.ts', "import '@calculatorsimulator/sdk/private'"],
     ['examples/extra/helper.ts', "export * from '../../src/sim/settings'"],
     ['examples/extra/main.ts', "import '../notes/main'"],
-    ['examples/mixer/desktop.ts', "import '../../src/ui/studio-window'"],
+    [music.root + '/desktop.ts', "import '../../../src/ui/studio-window'"],
     ['examples/waterfallsim/tools.ts', "import type { CascadeLab } from '../../src/main'"],
     ['examples/video/main.ts', "import '@waterfallsim/studio/src/gpu/video-effects'"],
     [editor, 'const load = () => import(path)'],
@@ -186,8 +241,8 @@ test('public calls, static resources and example-owned code pass', () => {
     ...parse("export { rangeField } from '@waterfallsim/sdk/controls/range'", 'packages/sdk/controls.ts'),
     ...parse("import '@waterfallsim/sdk/audio/nodes'", 'src/sim/eq-graph.ts'),
     ...parse("import '@waterfallmusic/sdk/clip-transport'", 'examples/mixer/main.ts'),
-    ...parse("import '@waterfallsim/sdk/audio/eq'", 'examples/mixer/transport.ts'),
-    ...parse("import { Desktop } from '@waterfallsim/studio/ui/desktop'", 'examples/mixer/desktop.ts'),
+    ...parse("import '@waterfallsim/sdk/audio/eq'", music.root + '/transport.ts'),
+    ...parse("import { Desktop } from '@waterfallsim/studio/ui/desktop'", music.root + '/desktop.ts'),
     ...parse("import type { DesktopHost } from '@waterfallsim/studio/ui/desktop'", 'examples/waterfallsim/tools.ts'),
   ])
   assert.deepEqual(result, [])
@@ -198,7 +253,12 @@ test('the default CLI rejects existing and unused code without Git or a baseline
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
   const write = (file, contents) => writeFileSync(join(cwd, file), contents)
   const run = (...args) => spawnSync(process.execPath, [resolve('build/sdk-check.mjs'), ...args], { cwd, encoding: 'utf8' })
-  for (const dir of ['src/sim', 'src/ui', 'packages/sdk', 'packages/donut', 'examples']) mkdirSync(join(cwd, dir), { recursive: true })
+  const dirs = ['src/sim', 'src/ui', 'packages/sdk', 'packages/donut', music.root, libraries.phosphor.root, 'examples/mixer']
+  for (const dir of dirs) mkdirSync(join(cwd, dir), { recursive: true })
+  write(libraries.phosphor.root + '/package.json', JSON.stringify({ name: '@phosphor/sdk', exports: { './model': './model.ts' } }))
+  write(libraries.phosphor.root + '/model.ts', 'export const model = 1')
+  write(music.root + '/package.json', JSON.stringify({ name: music.name, exports: { './host': './host.ts' } }))
+  write(music.root + '/host.ts', 'export const host = 1')
   write('packages/donut/package.json', JSON.stringify({ name: '@waterfallsim/donut', exports: {} }))
   write('packages/sdk/package.json', JSON.stringify({ name: '@waterfallsim/sdk', exports: {} }))
   write('src/package.json', JSON.stringify({ name: '@waterfallsim/studio', exports: { './scene/settings': './sim/settings.ts' } }))
@@ -218,6 +278,12 @@ test('the default CLI rejects existing and unused code without Git or a baseline
   const report = JSON.parse(readFileSync(join(cwd, '.cache/sdk/architecture.json'), 'utf8'))
   assert.equal(report.violations.length, 1)
   assert.equal(report.publicImports, 1)
+  write('src/ui/unused.ts', '')
+  write(music.root + '/host.ts', "import '@waterfallmusic/sdk/hidden'")
+  assert.match(run().stderr, /packages\/waterfall-core\/music\/host.ts:1.*@waterfallmusic\/sdk\/hidden/)
+  write(music.root + '/host.ts', '')
+  write('examples/mixer/old-engine.ts', '')
+  assert.match(run().stderr, /Unregistered Duet launcher/)
 })
 
 test('Cala uses its published SDK for both launcher and tools', () => {
@@ -233,7 +299,7 @@ test('WaterfallSim and its processors cannot load the WaterfallMusic catalog', (
   const modules = [
     '', '/host', '/devices/bank', '/generators/bank', '/constellation/bank', '/guitar/face', '/elements', '/processors',
   ]
-  for (const file of ['src/main.ts', 'src/sim/sound-studio.ts', 'src/audio/mastering-worklet.ts', editor]) {
+  for (const file of ['src/main.ts', 'src/launch.ts', 'src/sim/sound-studio.ts', 'src/audio/mastering-worklet.ts', editor]) {
     for (const module of modules) {
       const name = '@waterfallmusic/sdk' + module
       for (const code of [`import '${name}'`, `import('${name}')`, `export * from '${name}'`])

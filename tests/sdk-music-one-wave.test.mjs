@@ -16,7 +16,7 @@ const consumer = process.env.WATERFALL_MUSIC_CONSUMER
 const result = await build({
   absWorkingDir: consumer ?? process.cwd(),
   stdin: {
-    resolveDir: consumer ?? resolve('examples/mixer'),
+    resolveDir: consumer ?? resolve('packages/waterfall-core/music'),
     contents: `
       export { oneWave, waveTones, toneAudio, initialWave, normalizeWave,
         deviceBank, defaultsFor, patchFor } from '@waterfallmusic/sdk/processors'

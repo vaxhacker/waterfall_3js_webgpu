@@ -8,7 +8,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: ['scales', 'roll-notes', 'sequence', 'generators/bank'].map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n'),
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
   },
   bundle: true, write: false, platform: 'node', format: 'esm',
 })

@@ -24,7 +24,7 @@ async function openDesk(song) {
     [studio.name + key.slice(1), resolve(root, 'src', file)]))
   const { outputFiles } = await build({
     absWorkingDir: root, alias,
-    stdin: { resolveDir: resolve(root, 'examples/mixer'), contents: `
+    stdin: { resolveDir: resolve(root, 'packages/waterfall-core/music'), contents: `
       export { MusicScript } from '@waterfallmusic/sdk/script'
       export { MusicProject } from '@waterfallmusic/sdk/project'
       export { MusicTransport } from '@waterfallmusic/sdk/transport'

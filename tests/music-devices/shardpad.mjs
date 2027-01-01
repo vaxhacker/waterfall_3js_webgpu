@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { device } from '../../examples/mixer/waterfallmusic/devices/shardpad.ts'
+import { device } from '../../packages/waterfall-core/music/waterfallmusic/devices/shardpad.ts'
 
 const base=Object.freeze(Object.fromEntries(device.dials.map(d=>[d.key,d.value])))
 const row=(id,value)=>Object.fromEntries(Array.from({length:8},(_,i)=>[id+i,value]))

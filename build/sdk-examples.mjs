@@ -1,27 +1,35 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { readFile } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 
-// One table drives the source check, package install and host file allowlist.
+// Both apps ship independently of the examples. Duet is a consumer of the
+// music package, so it receives only its own launchers and static resources.
+export const music = {
+  name: '@waterfallmusic/sdk',
+  root: 'packages/waterfall-core/music',
+  hosts: ['waterfallmusic/main.ts', 'page.html'],
+}
+export const mixerHosts = ['main.ts', 'duet.ts', 'index.html', 'desktop.css', 'clips.css']
+
 // A consumer receives the launchers and page resources, never the library source.
 export const libraries = {
   calculator: { name: '@calculatorsimulator/sdk', hosts: ['main.ts', 'index.html'] },
-  mixer: {
-    name: '@waterfallmusic/sdk',
-    hosts: [
-      'main.ts', 'duet.ts', 'waterfallmusic/main.ts', 'waterfallmusic/start.ts',
-      'index.html', 'desktop.css', 'clips.css',
-    ],
+  phosphor: {
+    name: '@phosphor/sdk',
+    root: 'packages/waterfall-core/phosphor',
+    hosts: ['main.ts', 'index.html', 'afterglow.mp3'],
   },
-  phosphor: { name: '@phosphor/sdk', hosts: ['main.ts', 'index.html', 'afterglow.mp3'] },
   cala: { name: '@calastudio/sdk', slug: 'cala', hosts: ['main.ts', 'index.html'] },
   '4x': { name: '@4xsimulator/sdk', hosts: ['main.ts', 'index.html'] },
   map: { name: '@mapsimulator/sdk', hosts: ['main.ts', 'index.html'] },
 }
 
 export function libraryModules(id, manifest) {
-  const { name, hosts } = libraries[id]
+  return publicModules(libraries[id], manifest)
+}
+
+export function publicModules({ name, hosts }, manifest) {
   assert.equal(manifest.name, name)
   const files = []
   for (const [key, file] of Object.entries(manifest.exports)) {
@@ -36,11 +44,19 @@ export function libraryModules(id, manifest) {
   return files.sort()
 }
 
-export async function packExample(id) {
-  const cwd = resolve('examples', id)
+export function packExample(id) {
+  return pack(resolve(libraries[id].root ?? 'examples/' + id), libraries[id])
+}
+
+export function packMusic() {
+  return pack(resolve(music.root), music)
+}
+
+async function pack(cwd, library) {
   const manifest = JSON.parse(await readFile(join(cwd, 'package.json'), 'utf8'))
   const output = resolve('.cache/sdk')
-  const modules = libraryModules(id, manifest)
+  const modules = publicModules(library, manifest)
+  await mkdir(output, { recursive: true })
   const [packed] = JSON.parse(execFileSync('npm',
     ['pack', '--json', '--ignore-scripts', '--pack-destination', output], { cwd, encoding: 'utf8' }))
   assert.deepEqual(packed.files.filter(f => /\.[cm]?[jt]sx?$/.test(f.path)).map(f => f.path).sort(), modules)

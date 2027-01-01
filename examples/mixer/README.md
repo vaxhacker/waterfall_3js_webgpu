@@ -1,10 +1,10 @@
 # Duet two-track mixer
 
-For the workstation, see [WaterfallMusic](waterfallmusic/README.md), including
-[recording credits](waterfallmusic/README.md#recording-credits) and
-[Constellation audio effects](waterfallmusic/README.md#constellation-audio-effects).
+For the workstation, see [WaterfallMusic](../../packages/waterfall-core/music/waterfallmusic/README.md), including
+[recording credits](../../packages/waterfall-core/music/waterfallmusic/README.md#recording-credits) and
+[Constellation audio effects](../../packages/waterfall-core/music/waterfallmusic/README.md#constellation-audio-effects).
 
-In the WaterfallSim checkout, run `npm run test:sdk` and open
+In the WaterfallSuite checkout, run `npm run test:sdk` and open
 `.cache/sdk/mixer.html`. In the generated Studio project, open `mixer.html`
 on the local server or choose **Apps → Duet**. See `examples/README.md`
 in the checkout for setup.
@@ -35,8 +35,8 @@ Press **Play** to continue from the cursor.
 longest clip, with the current mute and solo choices. If the mix clips,
 lower **Level** on the tracks and export again.
 
-[clips.ts](clips.ts) keeps an edit history per track.
-[transport.ts](transport.ts) connects the same EQ, pan and gain stages for
-playback and stereo WAV export. [desktop.ts](desktop.ts) pauses playback
+[clips.ts](../../packages/waterfall-core/music/clips.ts) keeps an edit history per track.
+[transport.ts](../../packages/waterfall-core/music/transport.ts) connects the same EQ, pan and gain stages for
+playback and stereo WAV export. [desktop.ts](../../packages/waterfall-core/music/desktop.ts) pauses playback
 when you close **Mixer** on the Duet desktop. Reopen it and press **Play**
 to resume with the same recordings and settings.

@@ -37,7 +37,7 @@ Test **face tilt** near [20° for a spinning disc](https://www.nature.com/articl
 
 **K07 · Aim at the first touch.** A [tap](../../src/lab.ts) sets direction. Across 58 pool targets in Nothing but Rings, median distance to first contact was 58 cm. Preview contact with a small ellipse during drags. For taps, solve backwards for a clear release. Aim for 90% within one radius on open water. Preserve river and lens gestures.
 
-**K08 · Follow one throw.** Put speed and tilt on a draggable side view in [Skip stones](../../src/ui/skipping.ts). Show spin steadying the silhouette. Replace direction buttons with centred English and a bending preview. Label manual and automatic speeds. Keep keyboard Throw one. Replace the [counter](../../src/main.ts) that resets every launch with a result tied to one stone, such as **3 skips · 2.6 m · sank**.
+**K08 · Follow one throw.** Put speed and tilt on a draggable side view in [Skip stones](../../src/ui/skipping.ts). Show spin steadying the silhouette. Replace direction buttons with centred English and a bending preview. Label manual and automatic speeds. Keep keyboard Throw one. Replace the [counter](../../src/launch.ts) that resets every launch with a result tied to one stone, such as **3 skips · 2.6 m · sank**.
 
 **K09 · Hear the touches.** The [pickup](../../src/sim/sidechain.ts) senses impacts. [Ambient drops](../../src/sim/sound-studio.ts) have their own clock. Try four voices through Falls, off by default. Pan a filtered slap at contact, a thin hiss during sliding and a lower bubble on entry. [Droplet acoustics](https://www.nature.com/articles/s41598-018-27913-0) inspire the timbre. Test spacing, pause, mute and sends.
 

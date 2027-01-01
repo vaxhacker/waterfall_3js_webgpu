@@ -13,7 +13,7 @@ const { outputFiles } = await build({
       export { renderOn } from '@waterfallmusic/sdk/devices/audio'
       export { StepSequence } from '@waterfallmusic/sdk/sequence'
     `,
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
   },
   bundle: true,
   write: false,
@@ -522,7 +522,7 @@ test('Phase Well sounds across the join', () => {
 const lit = await build({
   stdin: {
     contents: "export { html, svg, render } from 'lit'",
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
   },
   format: 'iife',
   globalName: 'lit',

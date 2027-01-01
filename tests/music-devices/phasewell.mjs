@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { device } from '../../examples/mixer/waterfallmusic/devices/phasewell.ts'
+import { device } from '../../packages/waterfall-core/music/waterfallmusic/devices/phasewell.ts'
 
 // The first program, started from silence on every pass.
 const defaults = {

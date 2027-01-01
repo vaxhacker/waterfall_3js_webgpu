@@ -30,7 +30,7 @@ Each row describes a failing 1.1 case and the observed 1.2 outcome. The right co
 | 7 · Crossfire | Two 0.05 m stones at 24 m/s exchange momentum between ticks. A grazing miss keeps its velocity. | [Contacts](../src/sim/dynamics.ts) · [Shots](../tests/skipping.test.mjs) |
 | 8 · Victoria head | The point 3.99 m upstream in a 4 m river is reachable even with the lip displaced. | [Inverse](../src/sim/channel.ts) · [Channel extremes](../tests/river.test.mjs) |
 | 9 · Scaled probe | At 75% across and down a 4K output, color comes from (2880, 1620). A 1920 × 1080 depth target uses (1440, 810), including after A/B reversals. | [Probe](../src/gpu/probe.ts) · [Command log](../tests/rendering.test.mjs) |
-| 10 · Update during fade | Reload waits through the swap and a pause. The completed snapshot names the same scene as the current cue. | [Release hook](../src/main.ts) · [Paused fade](../tests/release-audit.test.mjs) |
+| 10 · Update during fade | Reload waits through the swap and a pause. The completed snapshot names the same scene as the current cue. | [Release hook](../src/launch.ts) · [Paused fade](../tests/release-audit.test.mjs) |
 | 11 · Cue overshoot | Both versions of Showcase end at 60 s. *Twenty falls* ends at 240 s, including at 10 Hz. | [Player](../src/sim/tours.ts) · [Timing](../tests/tours.test.mjs) |
 | 12 · Repeated steps | Three taps advance three ticks. After a skipped frame, 27 taps drain as 24 then 3. Loading clears pending input. | [Queue](../src/lab.ts) · [Step budget](../tests/release-audit.test.mjs) |
 | 13 · Fractional time | Saving at 8 ms and advancing 1 ms after restore produces the same next physics step. Paused files and links retain the fraction. | [Snapshot](../src/sim/config.ts) · [Substeps](../tests/cataract.test.mjs) |
@@ -73,4 +73,4 @@ This audit ran locally without Chrome or a GPU. Run browser selectors separately
 | [Web Audio and environmental sound](../tests/environmental.test.mjs) | `npm run test:browser -- --audio` |
 
 - [ ] On physical hardware, check HDR color and depth agreement during a scaled A/B reversal, device loss during readback, and recording or replay after a display resize.
-- [x] Preserve time within a cue on update. The [release snapshot](../src/main.ts) records the cue, hold state and elapsed time. The [controller regression](../tests/release-audit.test.mjs) checks fractional progress, an older snapshot without the field, invalid values and a delayed transition.
+- [x] Preserve time within a cue on update. The [release snapshot](../src/launch.ts) records the cue, hold state and elapsed time. The [controller regression](../tests/release-audit.test.mjs) checks fractional progress, an older snapshot without the field, invalid values and a delayed transition.

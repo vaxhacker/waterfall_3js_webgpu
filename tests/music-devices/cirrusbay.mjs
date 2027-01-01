@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 const { device } = await import(
 	pathToFileURL(
-		process.cwd() + "/examples/mixer/waterfallmusic/devices/cirrusbay.ts",
+		process.cwd() + "/packages/waterfall-core/music/waterfallmusic/devices/cirrusbay.ts",
 	)
 );
 const defaults = Object.fromEntries(device.dials.map((d) => [d.key, d.value]));

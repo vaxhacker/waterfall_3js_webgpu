@@ -8,7 +8,7 @@
 
 The browser starts with the page and preview. The build copies public assets and embeds selected files for offline use. Keep credits with the media and check both paths when replacing a file.
 
-[index.html](index.html) · [preview.webp](preview.webp) · [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) · [build.mjs](../build.mjs)
+[Simulator template](../packages/waterfall-core/simulation/page.html) · [preview.webp](preview.webp) · [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) · [build.mjs](../build.mjs)
 
 ## Before and after the controls appear
 

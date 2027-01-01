@@ -23,8 +23,8 @@ const { outputFiles } = await build({
     export { defaults } from './src/sim/settings'
     export { InsertLibrary } from './src/ui/insert-library'
     export { editRoute } from './src/sim/routing'
-    export { MusicProject } from './examples/mixer/waterfallmusic/project'
-    export { MusicTransport } from './examples/mixer/waterfallmusic/transport'
+    export { MusicProject } from './packages/waterfall-core/music/waterfallmusic/project'
+    export { MusicTransport } from './packages/waterfall-core/music/waterfallmusic/transport'
     export { dynamicProcessor, spectralProcessor } from './src/sim/moving-names'
   ` },
   plugins: [{ name: 'names', setup(b) {

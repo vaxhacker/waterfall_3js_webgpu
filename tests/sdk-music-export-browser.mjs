@@ -16,7 +16,7 @@ import { launchChrome } from './launch-chrome.mjs'
 const shots = process.argv[2]
 const { outputFiles } = await build({
   stdin: {
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
     contents: `
       import * as transport from '@waterfallmusic/sdk/transport'
       import { exportAudio } from '@waterfallmusic/sdk/export-window'

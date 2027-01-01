@@ -31,7 +31,7 @@ test('the facts of every device and factory preset match a new measurement', () 
   const presets = Object.fromEntries([...rows].flatMap(([key, row]) =>
     Object.keys(row.presets).length ? [[key, row.presets]] : []))
   assert.deepEqual(facts.presetFacts, presets, advice)
-  assert.deepEqual(inputs.filter(file => file.startsWith('examples')), ['examples/mixer/waterfallmusic/device-facts.ts'], 'The table loads no device')
+  assert.deepEqual(inputs.filter(file => file !== '<stdin>'), ['packages/waterfall-core/music/waterfallmusic/device-facts.ts'], 'The table loads no device')
 })
 
 test('a device says in its own patch when it plays without notes', () => {

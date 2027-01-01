@@ -4,12 +4,14 @@ import { cp, readFile, writeFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 import { studioAudio } from '@waterfallsim/studio/audio-archive'
 import { litStyles } from '@waterfallsim/studio/styles'
+import { musicOptions, musicPage } from '@waterfallsuite/core/build'
+import { simulationEntry, musicEntry, music as workstation } from './build/suite.mjs'
 import { development, entries, startup, page, mixerPage } from './build/host.mjs'
 
 const outdir = 'local'
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 const html = await page(version, true)
-const entryPoints = { ...entries, ...startup }
+const entryPoints = { ...entries, ...startup, app: simulationEntry }
 const write = !process.argv.includes('--verify')
 const { metafile } = await build({
   ...development(outdir, litStyles),
@@ -92,7 +94,7 @@ for (const name of [
   const phosphor = name === 'phosphor'
   const desktop = name === 'duet' || music || standalone || phosphor
   const entry = music
-    ? 'examples/mixer/waterfallmusic/main.ts'
+    ? musicEntry
     : standalone || phosphor
       ? 'examples/' + name + '/main.ts'
       : desktop
@@ -103,11 +105,7 @@ for (const name of [
   const { metafile: demo, outputFiles } = await build({
     ...development(outdir, litStyles),
     ...(standalone && { loader: { '.webp': 'dataurl', '.wgsl': 'text', '.svg': 'text', '.bin': 'dataurl' } }),
-    ...(music && {
-      // A standalone audio host should not fetch terrain, scene editors or video tools.
-      alias: { '@waterfallsim/studio/ui/instrument-studios': '@waterfallmusic/sdk/studio-editors' },
-      loader: { '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
-    }),
+    ...(music && musicOptions()),
     entryPoints: { [name]: entry },
     metafile: true,
     write: write && !desktop,
@@ -228,14 +226,14 @@ for (const name of [
   }
   if (write && name !== 'tools') {
     const source = desktop && !phosphor ? 'mixer' : name
-    let page =
-      source === 'mixer'
-        ? await mixerPage(
-            name,
-            desktop
-              ? 'data:image/webp;base64,' + (await readFile('public/preview.webp', 'base64'))
-              : undefined,
-          )
+    const poster =
+      source === 'mixer' && desktop
+        ? 'data:image/webp;base64,' + (await readFile('public/preview.webp', 'base64'))
+        : undefined
+    let page = music
+      ? await musicPage(workstation, { poster })
+      : source === 'mixer'
+        ? await mixerPage(name, poster)
         : await readFile('examples/' + source + '/index.html', 'utf8')
     if (desktop) {
       if (phosphor) {
@@ -246,11 +244,11 @@ for (const name of [
         )
       }
       if (music) {
-        // The /examples/waterfallmusic/ page shares the site's recording library.
+        // The /apps/waterfallmusic/ page shares the site's recording library.
         // Resolve against the site root, including on project Pages sites.
         // The offline edition below still works without a server.
         const js = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
-        const hosted = (await mixerPage(name))
+        const hosted = (await musicPage(workstation))
           .replace('<head>', '<head><base href="../../">')
           .replace('<script type="module" src="./main.js"></script>', () => `<script>${js}</script>`)
         await writeFile(outdir + '/waterfallmusic-hosted.html', hosted)

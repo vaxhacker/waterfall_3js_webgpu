@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { device } from "../../examples/mixer/waterfallmusic/devices/driftbank.ts";
+import { device } from "../../packages/waterfall-core/music/waterfallmusic/devices/driftbank.ts";
 
 const defaults = Object.freeze(
 	Object.fromEntries(device.dials.map((d) => [d.key, d.value])),

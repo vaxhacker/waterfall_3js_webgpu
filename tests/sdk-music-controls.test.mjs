@@ -13,7 +13,7 @@ const studioExports = {
 }
 const { outputFiles } = await build({
   stdin: {
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
     contents: `
       export { device as bufferBend } from '@waterfallmusic/sdk/devices/bufferbend'
       export { renderDevices } from '@waterfallmusic/sdk/devices/audio'
@@ -126,7 +126,7 @@ test('Escape while composing a channel name cancels the text and leaves the wind
   const { Script } = await import('node:vm')
   const { outputFiles: [bundle] } = await build({
     stdin: {
-      resolveDir: resolve('examples/mixer'),
+      resolveDir: resolve('packages/waterfall-core/music'),
       contents: `export { DuetDesktop } from '@waterfallmusic/sdk/desktop'
         import '@waterfallsim/studio/ui/channel-controls'`,
     },

@@ -8,7 +8,7 @@ import { ownElements } from './midi/shared-process.mjs'
 const studio = createRequire(resolve('src/package.json'))
 const { outputFiles } = await build({
   stdin: {
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
     contents: "export * from '@waterfallmusic/sdk/constellation/bank'",
   },
   plugins: [{

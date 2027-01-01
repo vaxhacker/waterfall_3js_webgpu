@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 const { device: d } = await import(
 	pathToFileURL(
-		process.cwd() + "/examples/mixer/waterfallmusic/devices/canyonchoir.ts",
+		process.cwd() + "/packages/waterfall-core/music/waterfallmusic/devices/canyonchoir.ts",
 	)
 );
 const defaults = Object.fromEntries(d.dials.map((f) => [f.key, f.value]));

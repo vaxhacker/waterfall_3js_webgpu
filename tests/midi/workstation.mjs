@@ -42,7 +42,7 @@ const { outputFiles } = await build({
         "export { appDirectory } from '@waterfallsim/studio/ui/app-directory'",
       )
       .join('\n'),
-    resolveDir: resolve('examples/mixer'),
+    resolveDir: resolve('packages/waterfall-core/music'),
   },
   alias: sdkAlias,
   // An export starts from a copy of the song and closes every way to Main but one.

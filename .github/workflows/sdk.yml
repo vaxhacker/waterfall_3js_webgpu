@@ -1,4 +1,4 @@
-name: WaterfallSim SDK
+name: WaterfallSuite SDK
 on:
   pull_request:
     branches: [main]
@@ -35,7 +35,7 @@ jobs:
         run: npm run check:examples && ./node_modules/.bin/biome lint --diagnostic-level=error examples
       - name: Reject every private implementation import
         if: matrix.part == 'core'
-        run: npm run check:sdk
+        run: npm run check:sdk && npm run test:suite
       - name: Test five Core installs, desktop and touch controls, and offline audio
         if: matrix.part == 'core'
         run: npm run test:sdk -- --browser
@@ -47,7 +47,7 @@ jobs:
         run: npm run sdk:donut -- --browser
 
   simulator:
-    name: WaterfallSim / ${{ matrix.suite }} ${{ matrix.shard }}
+    name: WaterfallSuite / ${{ matrix.suite }} ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:

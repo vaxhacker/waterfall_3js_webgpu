@@ -130,14 +130,16 @@ remote calls cannot see or overwrite local script variables.
 
 ## WaterfallSim as an SDK consumer
 
+The [WaterfallCore SDK](../../packages/waterfall-core/README.md) builds both apps from JSON. [WaterfallSim](../../apps/waterfallsim/app.json) uses the simulation engine and [WaterfallMusic](../../apps/waterfallmusic/app.json) uses the music engine.
+
 Run `npm run test:sdk:studio -- --keep` and change to the printed directory.
 Run `npm run check` for strict typing and `npm run build` to rebuild it.
 Serve `local/` on localhost, for example with
 `python3 -m http.server 8000 --bind 127.0.0.1 --directory local`.
 
-- `index.html` runs the real development shell. The consumer owns the
-  [shell](../../src/main.ts), two startup scripts, terrain and designer
-  worker entry points, page, branding and static media. The same
+- `index.html` runs the real development shell. The installed Studio package owns the
+  [shell](../../src/launch.ts). The consumer supplies the app manifest, two startup scripts,
+  terrain and designer worker entry points, branding and static media. The same
   [host build settings](../../build/host.mjs) drive local development.
   The installed example also loads [tools.ts](../../examples/waterfallsim/tools.ts).
   It registers WaterfallMusic, Phosphor, MapSimulator, 4XSimulator, Duet, Signal desk, Daybook and Pad Check in Apps. Search
@@ -147,7 +149,7 @@ Serve `local/` on localhost, for example with
   Press **Play** to drive the picture from a local track. **Boost** changes
   Sens0R input independently of playback volume. Try **Split geode** with
   **Ricochet**, then open **Performance** to inspect the render budget.
-- `duet.html` is a single offline file. The [desktop](../../examples/mixer/desktop.ts)
+- `duet.html` is a single offline file. The [desktop](../../packages/waterfall-core/music/desktop.ts)
   is also written to `.cache/sdk/duet.html` in the original checkout. It
   uses the Studio Apps orb, title bars, folding and resize controls. The
   track graphs show the current response. Choose Equalizer in Apps and
@@ -187,7 +189,7 @@ has no aliases or symlinks to project sources.
 ## Installing the example SDKs
 
 [Phosphor](../../examples/phosphor/README.md), [4XSimulator](../../examples/4x/README.md), [MapSimulator](../../examples/map/README.md) and
-[WaterfallMusic](../../examples/mixer/waterfallmusic/README.md) can run
+[WaterfallMusic](../../packages/waterfall-core/music/waterfallmusic/README.md) can run
 outside the repository or supply parts to another host. Run
 `npm run test:sdk:studio -- --keep --check --browser`. Open `local/4x.html`, `local/phosphor.html`, `local/map.html`
 or `local/waterfallmusic.html` in the generated folder. The same files
@@ -227,7 +229,7 @@ Core and Lit. Importing its library leaves the host document alone.
 
 ### Reuse an app without its launcher
 
-The [music host](../../examples/mixer/waterfallmusic/host.ts) takes an ordinary container. The same factory runs the standalone page and embedded desks. Each gets its own score, clip buffers, sampler, windows and transport. Only a page owner attaches the global controller dispatcher. Closing a desk releases its devices, playback graph and listeners.
+The [music host](../../packages/waterfall-core/music/waterfallmusic/host.ts) takes an ordinary container. The same factory runs the standalone page and embedded desks. Each gets its own score, clip buffers, sampler, windows and transport. Only a page owner attaches the global controller dispatcher. Closing a desk releases its devices, playback graph and listeners.
 
 ```mermaid
 flowchart LR
@@ -266,7 +268,7 @@ flowchart LR
 
 ### Supply a release
 
-Run `npm run sdk:hosted` to build release inputs in `.cache/sdk/hosted/` from installed SDK packages outside the checkout. The production build generates `/examples/` and an `index.html` for each app. For `@calculatorsimulator/sdk`, `@mapsimulator/sdk`, `@phosphor/sdk` and `@waterfallmusic/sdk`, use the scope without `@` as the directory name. For example, Phosphor opens at `/examples/phosphor/`. The other routes are `controls`, `donut`, `duet`, `input`, `mixer`, `notes`, `video` and `waterfall`. The `examples/waterfallsim` directory contains the local example host builder. The root `build.mjs` builds the main site. Run `npm run test:pages` after building to check the published paths at desktop and phone widths. The hosted music page loads the site's audio resources on demand. The portable music page embeds those assets for offline playback. Never publish the temporary consumer directory, local file selections or a development server.
+Run `npm run sdk:hosted` to build release inputs in `.cache/sdk/hosted/` from installed SDK packages outside the checkout. The production build generates `/examples/` and an `index.html` for each app. WaterfallMusic has its own route at `/apps/waterfallmusic/`. For `@calculatorsimulator/sdk`, `@mapsimulator/sdk` and `@phosphor/sdk`, use the scope without `@` as the directory name. For example, Phosphor opens at `/examples/phosphor/`. The other routes are `controls`, `donut`, `duet`, `input`, `mixer`, `notes`, `video` and `waterfall`. The `examples/waterfallsim` directory contains the local example host builder. The root `build.mjs` builds the main site. Run `npm run test:pages` after building to check the published paths at desktop and phone widths. The hosted music page loads the site's audio resources on demand. The portable music page embeds those assets for offline playback. Never publish the temporary consumer directory, local file selections or a development server.
 
 ## Example gallery
 

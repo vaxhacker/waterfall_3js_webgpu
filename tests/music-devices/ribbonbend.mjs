@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 const { device: d } = await import(
 	pathToFileURL(
-		process.cwd() + "/examples/mixer/waterfallmusic/devices/ribbonbend.ts",
+		process.cwd() + "/packages/waterfall-core/music/waterfallmusic/devices/ribbonbend.ts",
 	)
 );
 const base = { note: 60, at: 0, length: 1, velocity: 110 };

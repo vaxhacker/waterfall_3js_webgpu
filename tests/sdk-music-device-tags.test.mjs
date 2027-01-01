@@ -10,7 +10,7 @@ const { api: { deviceTags, deviceFolders, tagGroups }, inputs } =
 
 // Which Studio windows Music offers is decided in the workstation, which needs
 // a page. Run just that rule, so a window added there needs an entry here.
-const workstation = readFileSync('examples/mixer/waterfallmusic/workstation.ts', 'utf8')
+const workstation = readFileSync('packages/waterfall-core/music/waterfallmusic/workstation.ts', 'utf8')
 const rule = workstation.match(/^const sceneOnly[\s\S]*?^export const musicInstruments[\s\S]*?^\)$/m)?.[0]
 assert.ok(rule, 'The list of Studio windows moved out of workstation.ts')
 const { api: {
@@ -266,8 +266,8 @@ test('phrases of several words work in the real catalog', () => {
 })
 
 test('the module is data alone and is part of the public package', () => {
-  assert.deepEqual(inputs.filter(path => path !== '<stdin>'), ['examples/mixer/waterfallmusic/device-tags.ts'])
-  const music = manifest('examples/mixer')
+  assert.deepEqual(inputs.filter(path => path !== '<stdin>'), ['packages/waterfall-core/music/waterfallmusic/device-tags.ts'])
+  const music = manifest('packages/waterfall-core/music')
   assert.equal(music.exports['./device-tags'], './waterfallmusic/device-tags.ts')
   assert.ok(music.files.includes('waterfallmusic/device-tags.ts'))
 })

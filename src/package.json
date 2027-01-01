@@ -28,6 +28,7 @@
     "./app/brand": "./brand.ts",
     "./app/config-hive": "./config-hive.ts",
     "./app/crc32": "./crc32.ts",
+    "./app/launch": "./launch.ts",
     "./app/page-rest": "./page-rest.ts",
     "./app/path-store": "./path-store.ts",
     "./audio/crossover": "./audio/crossover.ts",

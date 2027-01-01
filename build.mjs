@@ -4,7 +4,10 @@ import { checkConfig } from './build/check-config.mjs'
 import { communityPages } from './build/community.mjs'
 import { designerWorker } from './build/designer-worker.mjs'
 import { development, pageWithStyles, publicImports } from './build/host.mjs'
-import { brand } from './build/identity.mjs'
+import { appPlugin } from '@waterfallsuite/core/build'
+import { previewManifest, simulationEntry, simulation, music } from './build/suite.mjs'
+import { workspace } from './build/workspace.mjs'
+import { watchMusic, buildMusic } from './build/music.mjs'
 import { litStyles, stylesForEditions } from './build/styles.mjs'
 import { recordStyles } from './build/style-report.mjs'
 import { beforeBuild, packageMode, recordPackage, verifyPackage } from './build/test-package.mjs'
@@ -19,6 +22,15 @@ if (test) checkTestSelection(process.argv.slice(2))
 if (test) await import('./tests/background.mjs')
 if (test && process.argv.includes('--browser-log')) process.env.DEBUG = 'pw:browser'
 const develop = process.argv.includes('--serve') && !test
+const manifestPath = process.argv.find(arg => arg.startsWith('--manifest='))?.slice(11)
+const requested = process.argv.find(arg => arg.startsWith('--app='))?.slice(6)
+if (manifestPath !== undefined && (!develop || requested || !manifestPath))
+  throw Error('Use npm run play -- --manifest=path/to/app.json')
+const preview = manifestPath ? await previewManifest(manifestPath) : undefined
+const selected = preview?.app.engine ?? requested
+if (selected && (!develop || ![simulation.engine, music.engine].includes(selected)))
+  throw Error('Use --serve with --app=simulation or --app=music')
+const musicOnly = selected === music.engine
 const balanceTest = test && process.argv.includes('--balance')
 const { proof, input, record } = packageMode(test, develop, process.argv)
 const start = record && await beforeBuild()
@@ -28,20 +40,21 @@ const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 if (!test && !develop) process.env.GOMAXPROCS ??= String(Math.min(16, availableParallelism()))
 // Loading the WGSL helper starts esbuild, so import it after setting the CPU budget.
 const { shaderText } = await import('./build/shader-text.mjs')
-const { html: pageHTML, cover } = await pageWithStyles(version, develop)
-const destination = develop ? '.cache/dev' : balanceTest ? '.cache/balance' : 'dist'
-// Validate hosted settings before copying public/index.html into the output directory.
-const { hostedHTML, standaloneHTML } = communityPages(pageHTML, destination === 'dist' && !verified ? process.env : {})
+const { html: pageHTML, cover } = musicOnly ? { html: '', cover: '' } : await pageWithStyles(version, develop, preview?.app)
+const destination = develop ? '.cache/dev' + (selected ? '-' + selected : '') : balanceTest ? '.cache/balance' : 'dist'
+// Validate hosted settings before copying shared assets.
+const { hostedHTML, standaloneHTML } = musicOnly ? {} : communityPages(pageHTML, destination === 'dist' && !verified ? process.env : {})
 if (!verified) {
-  await checkConfig()
+  if (!musicOnly) await checkConfig([], (preview?.app ?? simulation).options.scene)
   await mkdir(destination, { recursive: true })
   await cp('public', destination, { recursive: true, filter: isAsset })
   await cp('LICENSE', destination + '/LICENSE.txt')
 }
 const options = {
   define: develop || verified ? {} : await designerWorker(),
-  plugins: [publicImports, stylesForEditions(), shaderText],
-  entryPoints: ['src/main.ts'],
+  plugins: [publicImports, appPlugin(), stylesForEditions(), shaderText],
+  alias: workspace,
+  entryPoints: [simulationEntry],
   bundle: true,
   minify: !develop,
   target: 'es2022',
@@ -58,22 +71,28 @@ if (verified) {
 } else if (balanceTest) {
   await (await import('./tests/environmental-balance.mjs')).checkBalance()
 } else if (develop) {
-  await writeFile(destination + '/index.html', pageHTML)
-  const ctx = await context({
-    ...development(destination, litStyles),
-    sourcemap: true,
-    logLevel: 'warning',
-    logLimit: 4,
-  })
-  await ctx.watch()
+  const desk = selected === simulation.engine ? undefined : await watchMusic(destination, musicOnly, preview)
+  let ctx = desk
+  if (!musicOnly) {
+    await writeFile(destination + '/index.html', pageHTML)
+    ctx = await context({
+      ...development(destination, litStyles, preview?.entry),
+      sourcemap: true,
+      logLevel: 'warning',
+      logLimit: 4,
+    })
+    await ctx.watch()
+  }
   const { port } = await ctx.serve({ servedir: destination, host: '127.0.0.1', port: 5173 })
-  console.log(`${brand.name} → http://127.0.0.1:${port}`)
+  const root = 'http://127.0.0.1:' + port + '/'
+  if (!musicOnly) console.log(preview?.app.title ?? simulation.title, root)
+  if (desk) console.log(preview?.app.title ?? music.title, root + (musicOnly ? '' : 'apps/' + music.slug + '/'))
 } else {
   // Keep a single-file edition for file:// where reading local images into WebGPU is restricted.
   const [site, offline, bootstrap] = await Promise.all([
     build({
       ...options,
-      entryPoints: { app: 'src/main.ts', 'first-pipelines': 'src/first-pipelines.ts' },
+      entryPoints: { app: simulationEntry, 'first-pipelines': 'src/first-pipelines.ts' },
       loader: { ...options.loader, '.bin': 'file' },
       metafile: true,
       outfile: undefined,
@@ -156,7 +175,9 @@ if (verified) {
   // Hash the same serialized recordings and images we embed in offline.html.
   const archiveHTML = [...archive, ...minerals].map(item => item.tag).join('')
   const museumJSON = JSON.stringify(museum)
+  const musicHTML = await buildMusic()
   const release = createHash('sha256')
+    .update(musicHTML)
     .update(Buffer.concat(identity))
     .update(hostedHTML)
     .update(workerName)
@@ -201,9 +222,11 @@ if (verified) {
   )
   // Share the CI browser build with the Pages check. Local browser suites
   // skip packaging the SDKs unless they also need the hosted examples.
-  const includeExamples = !test || process.env.WATERFALL_BUILD_EXAMPLES === '1'
+  const { writeAppPages, buildExamplePages } = await import('./build/example-pages.mjs')
+  const apps = await writeAppPages('.cache/apps', destination)
+  const includeExamples = !process.argv.includes('--apps-only') && (!test || process.env.WATERFALL_BUILD_EXAMPLES === '1')
   const examples = includeExamples
-    ? await (await import('./build/example-pages.mjs')).buildExamplePages(destination, workerName)
+    ? await buildExamplePages(destination, workerName)
     : []
   await writeFile(
     'dist/site.json',
@@ -222,7 +245,8 @@ if (verified) {
       ...minerals.map(item => item.path),
       ...(await assetsIn('public/gallery')).map((file) => 'gallery/' + file),
       ...outputs,
-      ...(includeExamples ? (await assetsIn('public/wallpapers')).map(file => 'wallpapers/' + file) : []),
+      ...(await assetsIn('public/wallpapers')).map(file => 'wallpapers/' + file),
+      ...apps,
       ...examples,
     ]),
   )

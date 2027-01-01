@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { device } from '../../examples/mixer/waterfallmusic/devices/orbitloom.ts'
+import { device } from '../../packages/waterfall-core/music/waterfallmusic/devices/orbitloom.ts'
 
 // One bar with the ladder that steps from each path to the next, as in the first program.
 const defaults={...Object.fromEntries(device.dials.map(f=>[f.key,f.value])),repeats:0,ladder:0,fit:0,unison:1,velocity:91}

@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import {
 	library,
 	device,
-} from "../../examples/mixer/waterfallmusic/devices/vitreous.ts";
+} from "../../packages/waterfall-core/music/waterfallmusic/devices/vitreous.ts";
 import {
 	loadSounds,
 	loadPattern,
 	loadSnapshot,
-} from "../../examples/mixer/waterfallmusic/devices/octaslice.ts";
+} from "../../packages/waterfall-core/music/waterfallmusic/devices/octaslice.ts";
 
 const patch = Object.freeze(
 	Object.fromEntries(device.dials.map((d) => [d.key, d.value])),
