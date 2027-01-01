@@ -1,7 +1,7 @@
 // Names come from the saved fields and device catalogs. They describe a
 // change, never decide whether it counts or how it can be undone.
 import { insertOwners, type TrackId } from '@waterfallsim/studio/scene/insert-design'
-import { mixerBuses, mixerOwners } from '@waterfallsim/studio/scene/mixer'
+import { mixerBuses, mixerOwners, type Bus } from '@waterfallsim/studio/scene/mixer'
 import { defaults } from '@waterfallsim/studio/scene/settings'
 import { auxKey } from '@waterfallsim/studio/scene/tape-design'
 import {
@@ -26,8 +26,32 @@ export const words = (s: string) =>
   capital(s.replace(/^audio(?=[A-Z])/, '').replace(/([a-z])([A-Z])/g, '$1 $2'))
 const device = (key: string) => titles.get(key) ?? words(key.split(':').at(-1)!)
 const first = <T>(list: readonly T[], other: readonly T[]) => list.find(item => !other.includes(item))
-const named = (name: string, track = 'Song') => ({ name, track })
+/** What a step did, and on which track. `before` and `after` are there when the
+ * file has an address or a list in that place, such as the strip "Falls" for the
+ * track Audio 1. Without them History shows the two values of the file. */
+export interface StepTitle {
+  name: string
+  track: string
+  before?: string
+  after?: string
+}
+const named = (name: string, track = 'Song'): StepTitle => ({ name, track })
+const between = (name: string, track: string, before: string, after: string): StepTitle => ({
+  name,
+  track,
+  before,
+  after,
+})
+const gained = (thing: string, track: string) => between('Add ' + thing, track, '', thing)
+const gone = (thing: string, track: string) => between('Remove ' + thing, track, thing, '')
+/** Give the two places when the thing went to another track. */
+const shifted = (thing: string, track: string, from = track, to = track) =>
+  between('Move ' + thing, track, from === to ? '' : from, from === to ? '' : to)
+const switched = (name: string, track: string, on: boolean) =>
+  between(name, track, on ? 'Off' : 'On', on ? 'On' : 'Off')
 const midi = (n: number) => 'MIDI ' + n
+/** Where a strip listens to another one, in the words of its menu. */
+const taps = { pre: 'Pre FX', post: 'Post FX', mixer: 'Post Mixer' } as const
 
 /** The clock anchor can move with an edit during playback. Show the knob
  * that moved, including its factory value if Save left that side out. */
@@ -48,8 +72,9 @@ function movement(a: readonly string[], b: readonly string[], bank: string, trac
   const added = first(b, a),
     removed = first(a, b)
   const moved = b.find((key, i) => key !== a[i])
-  const key = added ?? removed ?? moved
-  if (key) return named((added ? 'Add ' : removed ? 'Remove ' : 'Move ') + device(bank + key), track)
+  if (added) return gained(device(bank + added), track)
+  if (removed) return gone(device(bank + removed), track)
+  return moved && shifted(device(bank + moved), track)
 }
 
 export function songTitle(
@@ -60,8 +85,8 @@ export function songTitle(
   pads: boolean,
   print: number,
   owner?: (bus: TrackId) => TrackId | number | undefined,
-) {
-  if (opened) return named('Open song')
+): StepTitle {
+  if (opened) return between('Open song', 'Song', '', '')
   const part = (n: number) => {
     const name = song.mixer?.midiNames[n - 1] || previous.mixer?.midiNames[n - 1]
     return name ? midi(n) + ' · ' + name : midi(n)
@@ -76,6 +101,9 @@ export function songTitle(
     const name = song.mixer?.names[i] || previous.mixer?.names[i]
     return 'Audio ' + (i + 1) + (name ? ' · ' + name : '')
   }
+  // The words of the Audio To menus.
+  const output = (to: string | undefined) =>
+    to === 'off' ? 'No Output' : to === 'sends' ? 'Sends Only' : !to || to === 'main' ? 'Main' : strip(to)
   // The musician can see a dedicated strip only on the instrument's track.
   const effectTrack = (bus: TrackId) => {
     const place = owner?.(bus)
@@ -91,16 +119,15 @@ export function songTitle(
     b = song.trackLayout
   const removed = first(a.midi, b.midi),
     added = first(b.midi, a.midi)
-  if (removed) return named('Remove ' + part(removed), part(removed))
-  if (added) return named('Add ' + part(added), part(added))
+  if (removed) return gone(part(removed), part(removed))
+  if (added) return gained(part(added), part(added))
   const before = openReturns(previous.returns ?? {}),
     after = openReturns(song.returns ?? {})
   const letter = first(before, after) ?? first(after, before)
-  if (letter)
-    return named((before.includes(letter) ? 'Remove ' : 'Add ') + 'Return ' + letter, 'Return ' + letter)
+  if (letter) return (before.includes(letter) ? gone : gained)('Return ' + letter, 'Return ' + letter)
   const lost = first(a.audio, b.audio),
     extra = first(b.audio, a.audio)
-  if (lost) return named('Remove ' + strip(lost), strip(lost))
+  if (lost) return gone(strip(lost), strip(lost))
 
   // Adding an instrument can also add an audio destination, or set a program.
   for (const n of b.midi) {
@@ -111,10 +138,16 @@ export function songTitle(
       const moved = movement(left.order, right.order, 'chain:', part(n))
       if (moved) return moved
       const power = first(left.bypassed, right.bypassed) ?? first(right.bypassed, left.bypassed)
-      if (power) return named(device('chain:' + power) + ' · Power', part(n))
+      if (power)
+        return switched(device('chain:' + power) + ' · Power', part(n), !right.bypassed.includes(power))
       const layer =
         first(left.layered ?? [], right.layered ?? []) ?? first(right.layered ?? [], left.layered ?? [])
-      if (layer) return named(device('chain:' + layer) + ' · Layer input', part(n))
+      if (layer)
+        return switched(
+          device('chain:' + layer) + ' · Layer input',
+          part(n),
+          !!right.layered?.includes(layer),
+        )
     }
     const old = previous.tracks[i]!.generator
     const next = song.tracks[i]!.generator
@@ -128,13 +161,15 @@ export function songTitle(
       if (moved) return moved
       for (const [index, stage] of after.entries()) {
         const prior = before[index]!
-        if (prior.after !== stage.after) return named('Move ' + device(key(stage)), part(n))
-        if (!!prior.bypass !== !!stage.bypass) return named(device(key(stage)) + ' · Power', part(n))
-        if (!!prior.layer !== !!stage.layer) return named(device(key(stage)) + ' · Layer input', part(n))
+        if (prior.after !== stage.after) return shifted(device(key(stage)), part(n))
+        if (!!prior.bypass !== !!stage.bypass)
+          return switched(device(key(stage)) + ' · Power', part(n), !stage.bypass)
+        if (!!prior.layer !== !!stage.layer)
+          return switched(device(key(stage)) + ' · Layer input', part(n), !!stage.layer)
       }
     } else if (old?.active !== next?.active) {
       const id = next?.active || old?.active
-      if (id) return named((next?.active ? 'Add ' : 'Remove ') + device('generator:' + id), part(n))
+      if (id) return (next?.active ? gained : gone)(device('generator:' + id), part(n))
     }
   }
   const inputs = [...mixerBuses.map(({ id }) => id), 'Sampler'] as const
@@ -144,25 +179,27 @@ export function songTitle(
     if (from === to) continue
     const app = bus === 'Sampler' ? undefined : instrumentOn(bus)
     const name = app ? instruments[app].title : bus === 'Wf33' ? 'WF-33' : bus
-    return named((from && to ? 'Move ' : to ? 'Add ' : 'Remove ') + name, part((to || from)!))
+    if (from && to) return shifted(name, part(to), part(from), part(to))
+    return (to ? gained : gone)(name, part((to || from)!))
   }
   const app =
     first(previous.bypassedApps, song.bypassedApps) ?? first(song.bypassedApps, previous.bypassedApps)
-  if (app) return named(instruments[app].title + ' · Power')
+  if (app) return switched(instruments[app].title + ' · Power', 'Song', !song.bypassedApps.includes(app))
   if (previous.devices !== song.devices) {
     const left = previous.devices?.placed ?? [],
       right = song.devices?.placed ?? []
     const row = right.find((d, i) => d.key !== left[i]?.key || d.track !== left[i]?.track)
-    const gone = left.find(d => !right.some(other => other.key === d.key))
-    if (gone) return named('Remove ' + device(gone.key), part(gone.track))
+    const taken = left.find(d => !right.some(other => other.key === d.key))
+    if (taken) return gone(device(taken.key), part(taken.track))
     if (row) {
       const old = left.find(d => d.key === row.key)
-      return named((old ? 'Move ' : 'Add ') + device(row.key), part(row.track))
+      if (!old) return gained(device(row.key), part(row.track))
+      return shifted(device(row.key), part(row.track), part(old.track), part(row.track))
     }
   }
   if (previous.constellation !== song.constellation) {
     const ids = Object.keys({ ...previous.constellation, ...song.constellation })
-    let moved: ReturnType<typeof named> | undefined
+    let moved: StepTitle | undefined
     let distance = 0
     for (const id of ids) {
       const left = previous.constellation?.[id],
@@ -170,24 +207,31 @@ export function songTitle(
       const bus = right?.strip ?? left?.strip
       if (!bus) continue
       const name = device('constellation:' + id)
-      if (left?.strip !== right?.strip)
-        return named((!left ? 'Add ' : !right ? 'Remove ' : 'Move ') + name, effectTrack(bus))
+      if (left?.strip !== right?.strip) {
+        if (!left) return gained(name, effectTrack(bus))
+        if (!right) return gone(name, effectTrack(bus))
+        return shifted(name, effectTrack(bus), left.strip && effectTrack(left.strip), effectTrack(bus))
+      }
       const shift = Math.abs((right?.index ?? 0) - (left?.index ?? 0))
       if (shift > distance) {
         distance = shift
-        moved = named('Move ' + name, effectTrack(bus))
+        moved = shifted(name, effectTrack(bus))
       }
     }
     // A native edit can shift every hosted device after it.
     if (moved && leadField(change)?.path[0] !== 'settings') return moved
   }
-  if (extra) return named('Add ' + strip(extra), strip(extra))
-  for (let i = 0; i < 16; i++)
-    if ((song.mixer?.midiNames[i] ?? '') !== (previous.mixer?.midiNames[i] ?? ''))
-      return named('Rename ' + midi(i + 1), part(i + 1))
-  for (const [i, { id }] of mixerBuses.entries())
-    if ((song.mixer?.names[i] ?? '') !== (previous.mixer?.names[i] ?? ''))
-      return named('Rename ' + strip(id).split(' · ')[0], strip(id))
+  if (extra) return gained(strip(extra), strip(extra))
+  for (let i = 0; i < 16; i++) {
+    const old = previous.mixer?.midiNames[i] ?? '',
+      next = song.mixer?.midiNames[i] ?? ''
+    if (old !== next) return between('Rename ' + midi(i + 1), part(i + 1), old, next)
+  }
+  for (const [i, { id }] of mixerBuses.entries()) {
+    const old = previous.mixer?.names[i] ?? '',
+      next = song.mixer?.names[i] ?? ''
+    if (old !== next) return between('Rename ' + strip(id).split(' · ')[0], strip(id), old, next)
+  }
 
   const lead = leadField(change)
   if (!lead) return named('Move device')
@@ -213,12 +257,36 @@ export function songTitle(
     return named((basic?.name ?? spec?.title ?? 'Device') + ' · ' + (label ?? words(end)), part(n))
   }
   if (group === 'channels') return named(words(field), part(n))
-  if (group === 'audioTo') return named('Audio To', part(n))
-  if (group === 'routing')
-    return named(field === 'take' ? 'Piano Roll' : field === 'to' ? 'MIDI To' : 'MIDI From', part(n))
-  if (group === 'submix' || group === 'stripFeeds') {
-    const bus = key || Object.keys(song[group] ?? previous[group] ?? {})[0]!
-    return named(group === 'submix' ? 'Audio To' : 'Audio From', strip(bus))
+  if (group === 'audioTo')
+    return between('Audio To', part(n), output(previous.audioTo[n - 1]), output(song.audioTo[n - 1]))
+  if (group === 'routing') {
+    if (field === 'take') return named('Piano Roll', part(n))
+    const old = previous.routing[n - 1]!,
+      next = song.routing[n - 1]!
+    if (field === 'to') {
+      const receiver = (to?: number) => (to ? part(to) : 'No Output')
+      return between('MIDI To', part(n), receiver(old.to), receiver(next.to))
+    }
+    const sender = ({ feed }: typeof old) => {
+      if (!feed) return 'No Input'
+      const channel = feed.stage === 'channel' || feed.stage === 'channel-pre'
+      const pre = feed.stage === 'pre' || feed.stage === 'channel-pre'
+      const source = channel ? part(feed.source) : 'PX ' + String(feed.source).padStart(2, '0')
+      return source + (pre ? ' · Pre FX' : ' · Post FX')
+    }
+    return between('MIDI From', part(n), sender(old), sender(next))
+  }
+  if (group === 'submix') {
+    const bus = (key || Object.keys(song.submix ?? previous.submix ?? {})[0]!) as Bus
+    return between('Audio To', strip(bus), output(previous.submix?.[bus]), output(song.submix?.[bus]))
+  }
+  if (group === 'stripFeeds') {
+    const bus = (key || Object.keys(song.stripFeeds ?? previous.stripFeeds ?? {})[0]!) as Bus
+    const source = ({ stripFeeds }: MusicSong) => {
+      const feed = stripFeeds?.[bus]
+      return feed ? strip(feed.bus) + ' · ' + taps[feed.stage] : 'No Input'
+    }
+    return between('Audio From', strip(bus), source(previous), source(song))
   }
   if (group === 'returns' || group === 'sendModes') {
     const id = key || Object.keys(song[group] ?? previous[group] ?? {})[0]!
@@ -230,7 +298,12 @@ export function songTitle(
           : field === 'mode' || group === 'sendModes'
             ? 'Send mode'
             : 'Send'
-    return named(name, 'Return ' + id.slice(-1))
+    const track = 'Return ' + id.slice(-1)
+    const shown = ({ before, after }: SongField, text: (value?: string) => string) =>
+      between(name, track, text(before as string | undefined), text(after as string | undefined))
+    if (name === 'Output') return shown(lead, output)
+    if (name === 'Send mode') return shown(lead, mode => (typeof mode === 'string' ? capital(mode) : ''))
+    return named(name, track)
   }
   if (group === 'constellation') {
     const id = key || Object.keys(song.constellation ?? previous.constellation ?? {})[0]!
@@ -262,12 +335,12 @@ export function songTitle(
         const right = song.settings.effectChains?.[id as keyof NonNullable<typeof song.settings.effectChains>]
         const moved = movement(left ?? [], right ?? [], 'strip:', strip(id))
         if (moved) return moved
-        return named('Move effect', strip(id))
+        return shifted('effect', strip(id))
       }
       if (key === 'avenue') {
         const bus = id as keyof NonNullable<typeof song.settings.avenue>
-        if (!previous.settings.avenue?.[bus]) return named('Add Avenue', strip(id))
-        if (!song.settings.avenue?.[bus]) return named('Remove Avenue', strip(id))
+        if (!previous.settings.avenue?.[bus]) return gained('Avenue', strip(id))
+        if (!song.settings.avenue?.[bus]) return gone('Avenue', strip(id))
       }
       return named((key === 'avenue' ? 'Avenue' : 'EQ+') + ' · ' + words(end), strip(id))
     }
