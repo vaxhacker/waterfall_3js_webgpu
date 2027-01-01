@@ -516,6 +516,76 @@ function chainDesk(t) {
 }
 const strike = (at, length = 1) => ({ at, length, note: 36, velocity: 90 })
 
+/** Each note of a track as one word, to compare what two moments play. */
+const heardOn = (s, track) => s.score(track).notes.map(h => [h.at, h.length, h.note, h.velocity].join())
+
+test('the pulse of Note Water Motel is drawn once, whatever happens to the device afterwards', t => {
+  // On an empty track the device plays a pulse of its own. The first edit in the
+  // Piano Roll copies it, and the device must not work on that copy again.
+  const ways = {
+    'a power cycle': (p, track, motel) => { motel().setBypassed(true); motel().setBypassed(false) },
+    'an empty PX': (p, track) => addDevice(p, track, 'px'),
+    'MIDI From': (p, track) => {
+      const { take } = p.sequence.routing(track)
+      p.sequence.setRouting(track, { take, feed: { source: p.addMidiTrack(), stage: 'channel' } })
+    },
+  }
+  for (const [name, change] of Object.entries(ways)) {
+    const { p, s } = chainDesk(t), track = p.addMidiTrack(), key = 'generator:notemotel'
+    addDevice(p, track, key)
+    const motel = () => trackDevices(p, track).find(d => d.entry.key === key)
+    motel().settings.write({ stepSource: 1 })
+    const pulse = heardOn(s, track)
+    assert.ok(pulse.length > 4, 'the device plays by itself')
+    const { length, notes } = structuredClone(s.written(track))
+    notes[0].velocity = 90
+    s.setNotes(track, { length, notes })
+    const drawn = heardOn(s, track)
+    assert.deepEqual(drawn.slice(1), pulse.slice(1), 'the copy is what played')
+    change(p, track, motel)
+    assert.deepEqual(heardOn(s, track), drawn, name)
+  }
+})
+
+test('the Piano Roll can always be removed, also when the steps under it no longer fit', t => {
+  const { p, s } = chainDesk(t), track = p.addMidiTrack(), other = p.addMidiTrack()
+  const device = key => trackDevices(p, track).find(d => d.entry.key === key)
+  s.setStep(track, 1, { note: 60, velocity: 100, bar: 5 })
+  s.setNotes(track, { length: 16, notes: [{ at: 0, length: 1, note: 72, velocity: 100 }] })
+  // Steps every 5 and every 7 bars meet again after 35, and a song has 16. The
+  // roll covers the first ones, so nothing refuses the second.
+  s.setStep(other, 1, { note: 48, velocity: 100, bar: 7 })
+  device('roll').remove()
+  assert.equal(device('roll'), undefined)
+  assert.equal(device('px').bypassed, true)
+  assert.equal(device('px').canBypass, false, 'no switch that could only fail')
+  assert.equal(s.steps(track)[0].bar, 5, 'the steps are kept')
+  s.setStep(other, 1, { bar: 1 })
+  assert.notEqual(device('px').canBypass, false)
+  device('px').setBypassed(false)
+  assert.deepEqual(s.score(track).notes.map(h => h.note), [60])
+  // Steps that fit come back by themselves.
+  s.setNotes(track, { length: 16, notes: [] })
+  device('roll').remove()
+  assert.equal(device('px').bypassed, false)
+})
+
+test('a MIDI To that an instrument has parked leaves the receiving track alone', t => {
+  const { p, s } = chainDesk(t), track = p.addMidiTrack(), sender = p.addMidiTrack()
+  addDevice(p, track, 'generator:notemotel')
+  trackDevices(p, track).find(d => d.entry.key === 'generator:notemotel').settings.write({ stepSource: 1 })
+  const alone = heardOn(s, track)
+  s.setStep(sender, 1, { note: 60, velocity: 100 })
+  s.setRouting(sender, { to: track })
+  assert.notDeepEqual(heardOn(s, track), alone, 'the note arrives')
+  addDevice(p, sender, 'chain:onewave')
+  assert.deepEqual(heardOn(s, track), alone, 'the sender plays audio now')
+  // A muted sender still counts as an input, so its silence is meant.
+  trackDevices(p, sender).find(d => d.entry.key === 'chain:onewave').remove()
+  s.setTrack(sender, { mute: true })
+  assert.deepEqual(heardOn(s, track), [])
+})
+
 test('a power cycle, a new PX or a move never changes how a generator meets other notes', t => {
   // Astra's two cases first: Millrace beside a monitored track, and Spin Rack
   // behind three notes that arrive through MIDI To.

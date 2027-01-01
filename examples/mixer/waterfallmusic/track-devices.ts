@@ -146,7 +146,7 @@ export interface TrackDevice {
   /** Independent positions within a chain, for devices of one kind. */
   readonly moveGroup?: DeviceKind
   /** False when the song has no way to store it. Hide the switch then. */
-  readonly canBypass?: false
+  readonly canBypass?: boolean
   /** Hide the × on devices that cannot be removed. */
   readonly canRemove?: false
   /** Absent when there is nothing to store in a preset. */
@@ -672,6 +672,8 @@ function sourceRow(project: MusicProject, channel: number, lane: number, stage: 
     entry,
     {
       bypassed: !!stage.bypass,
+      // Steps that do not fit beside the Bar values of the other tracks stay off.
+      canBypass: id !== 'px' || !stage.bypass || sequence.canEnablePx(lane),
       settings: id === 'px' ? pxSettings(project, lane) : generatorSettings(project, lane, id),
       setBypassed: off =>
         edit(items => items.map(item => (item.id === id ? { ...item, bypass: off } : item))),
