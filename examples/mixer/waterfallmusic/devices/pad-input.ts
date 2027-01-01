@@ -1,5 +1,6 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { PadPlayer, padSoundsFor, padStrikePatch } from '@waterfallmusic/sdk/devices/legowelt-pads'
+import { padsFor, padSettings, response, sameWarp } from '@waterfallmusic/sdk/devices/pad-voice'
 import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
 import { musicOutput, openPreview, refillPreview } from '@waterfallmusic/sdk/output'
 import { openOutput, speakerReady } from '@waterfallsim/studio/scene/audio-output'
@@ -85,6 +86,7 @@ export class PadInput {
   // Convert timestamps recorded before the speaker opened to its audio clock.
   private offset = 0
   private readonly timing = new Map<number, { settings: Patch; tempo: number }>()
+  private readonly struck = new Set<number>()
   // A slow series of presses still cycles through the slices, even when
   // each sound finishes and gives back its audio context between strikes.
   private readonly turns = new Uint32Array(16)
@@ -187,6 +189,10 @@ export class PadInput {
 
   down(face: Face, note: number, velocity: number, key: string, light: Light) {
     if (!face.audition || typeof AudioContext === 'undefined') return
+    // A rejected hit must not open the speaker, occupy the replay queue
+    // or start the free LFO clock in either preview path.
+    const layers = padsFor(face.patch, note)
+    if (!layers.some(pad => response(padSettings(face.patch, pad), velocity))) return
     if (!this.context) {
       let ctx: AudioContext
       try {
@@ -214,7 +220,7 @@ export class PadInput {
     const late = this.opening
     const id = this.held.get(key)?.id ?? String(++this.strikes)
     this.held.set(key, { id, late })
-    // A strike below the threshold of its pad is none.
+    for (const pad of layers) this.struck.add(pad)
     let heard = false
     const play = (stamp?: number) => {
       if (this.node) {
@@ -279,6 +285,17 @@ export class PadInput {
     }
   }
 
+  // A layered note or an earlier held key can still be running behind the
+  // selected pad. Its tempo and any restored markers belong to its own reader.
+  retimeOthers(selected: number, before: Face, next: Face) {
+    if (before.tempo === next.tempo && before.patch === next.patch) return
+    for (const pad of this.struck) {
+      if (pad === selected) continue
+      const settings = padSettings(next.patch, pad)
+      if (before.tempo !== next.tempo || !sameWarp(padSettings(before.patch, pad), settings))
+        this.warp(pad, settings, next.tempo)
+    }
+  }
   warp(pad: number, settings: Patch, tempo: number) {
     if (!this.player || this.idle !== undefined) return
     // The panel also paints on a new slice or beat. Send only changes.
@@ -352,6 +369,7 @@ export class PadInput {
     this.opening = false
     this.waiting.clear()
     this.timing.clear()
+    this.struck.clear()
     this.fresh.clear()
     this.held.clear()
     delete this.events
