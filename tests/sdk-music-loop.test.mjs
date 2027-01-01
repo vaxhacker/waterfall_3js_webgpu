@@ -1377,3 +1377,98 @@ test('a pad that still plays at the first chosen bar goes on where it was', t =>
     assert.ok(file.every((x, n) => Math.abs(x - due[n]) < 1e-6), i ? 'with the key' : 'to its end')
   }
 })
+
+test('Ping-Pong turns once at each end of the range, including the whole song', () => {
+  for (const [start, length, from, expected] of [
+    [0, 8, 0, [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1, 0, 1]],
+    [1, 4, 0, [0, 1, 2, 3, 4, 3, 2, 1, 2, 3, 4, 3, 2, 1]],
+    [2, 3, 6, [6, 7, 2, 3, 4, 3, 2, 3, 4, 3, 2]],
+    [3, 2, 3, [3, 4, 3, 4, 3]],
+    [3, 1, 2, [2, 3, 3, 3, 3]],
+  ]) {
+    const loop = new api.LoopClock({ start, length }, 8, from, true)
+    for (const [i, step] of expected.entries()) {
+      assert.equal(loop.read(from + i, 8).step, step, 'pulse ' + i)
+      assert.equal(loop.at(from + i + 0.25), step + 0.25, 'cursor ' + i)
+    }
+  }
+})
+
+test('Ping-Pong keeps the rack, MIDI, strip gate, cursor and rendered player in step', async t => {
+  const { song, s, ctx, transport, run, struck, clicks, place } = desk(t)
+  const notes = []
+  song.setConstellation({ darwin: listen(t, 'darwin', notes) })
+  song.receive('Drums', 1)
+  const gain = ctx.createGain().gain
+  t.mock.method(song.instruments, 'connect', () => gain)
+  assert.equal(transport.pingPong, false)
+  transport.pingPong = true
+  for (const [tempo, swing, from, start, length] of [
+    [120, 0, 0, 0, 8],
+    [137, 45, 0, 1, 5],
+    [300, 30, 7, 0, 6],
+    [97, 0, 4, 2, 6],
+  ]) {
+    s.clock(tempo, 8)
+    song.tune({ audioSwing: swing })
+    for (let i = 0; i < 8; i++) s.setStep(1, i + 1, { velocity: 60 + i, gate: 15 })
+    transport.setLoopRange({ start, length })
+    transport.cue(from)
+    const tick = 15 / tempo
+    const offset = s.stepTime(from) / tick - from
+    notes.length = 0
+    await transport.play()
+    assert.equal(transport.error, '')
+    const expected = []
+    let step = from, direction = 1
+    for (let i = 0; i < 30; i++) {
+      expected.push([(i + (step % 2 ? swing / 100 : 0) - offset) * tick, 60 + step])
+      const at = (i + 0.6 - offset) * tick
+      run(transport.start + at)
+      near(transport.position, (step + 0.6) * tick, 1e-8, 'cursor')
+      near(place(at), transport.position, 2 / rate, 'sound')
+      if (step === start + length - 1) direction = -1
+      if (step === start) direction = 1
+      step += direction
+      if (step === 8) step = start
+    }
+    const until = (30 - offset) * tick
+    const during = events => events.filter(([at]) => at < until - 1e-6)
+    agree(during(struck()), expected, 'MIDI')
+    agree(during(since(notes, transport.start)), expected, 'rack')
+    agree(clicks(until), expected, 'player')
+    const edges = gain.steps.filter(
+      ({ time, value }, i, steps) => time >= transport.start && value && value !== steps[i - 1]?.value,
+    )
+    agree(during(edges.map(({ time, value }) => [time - transport.start, 127 * value])), expected, 'gates')
+    const players = ctx.players.filter(player => player.loop && player.end > ctx.currentTime)
+    assert.equal(players.length, 1)
+    near(players[0].loopEnd - players[0].loopStart, 2 * (length - 1) * tick, 1e-9)
+    transport.stop()
+    ctx.players.length = 0
+    ctx.currentTime += 1
+  }
+})
+
+test('Ping-Pong continues the return trip after Pause and changes direction live', async t => {
+  const { s, transport, run } = desk(t)
+  s.clock(120, 8)
+  const tick = 15 / s.tempo
+  transport.pingPong = true
+  await transport.play()
+  run(transport.start + 9.25 * tick)
+  near(transport.position, 5.25 * tick, 1e-9)
+  transport.pause()
+  await transport.play()
+  run(transport.start + tick)
+  near(transport.position, 4.25 * tick, 1e-9)
+  transport.pingPong = false
+  run(transport.start + 2 * tick)
+  near(transport.position, 5.25 * tick, 1e-9)
+  transport.pingPong = true
+  run(transport.start + 6 * tick)
+  near(transport.position, 5.25 * tick, 1e-9)
+  transport.loop = false
+  run(transport.start + 10 * tick)
+  assert.equal(transport.playing, false)
+})

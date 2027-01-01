@@ -20,6 +20,8 @@ export interface StepRange {
 export interface Stretch {
   /** Counts up with every jump. */
   readonly pass: number
+  /** One sixteenth on the way back. Its attacks still play forwards. */
+  readonly returning?: true
   readonly shift: number
   /** Where playback began or last jumped. An edit can move `from` ahead of it. */
   readonly since: number
@@ -77,15 +79,22 @@ export class LoopClock {
   private shift = 0
   private since: number
   private until = Infinity
+  // In Ping-Pong each trip plays the range forwards, then its interior
+  // steps in reverse order. A B C D C B repeats with no doubled ends.
+  private backSteps = 0
+  private returning = false
+  private nextForward = 0
+  private nextForwardPass = 0
 
   /** `song` is the length of the song and `from` the place where it starts. */
   constructor(
     range: StepRange | undefined,
     private song: number,
     private from: number,
+    private pingPong = false,
   ) {
     this.since = from
-    if (range) this.enter(range)
+    if (range || pingPong) this.enter(range ?? { start: 0, length: song }, false)
   }
   /** Whether a part of the song repeats. */
   get jumps() {
@@ -100,17 +109,36 @@ export class LoopClock {
   get lapsFrom() {
     return this.shift - this.pass * this.song
   }
-  private enter(range: StepRange) {
+  /** The range to splice into a repeating round trip for rendered parts. */
+  get bounce() {
+    return this.backSteps ? this.range : undefined
+  }
+  private enter(range: StepRange, returning: boolean) {
     this.range = range
-    this.whole = range.length === this.song
-    // A start behind the range plays the rest of the song before it loops.
+    this.backSteps = this.pingPong ? Math.max(0, range.length - 2) : 0
+    this.whole = !this.backSteps && range.length === this.song
     const end = range.start + range.length
-    this.until = this.shift + (this.from < end - epsilon ? end : this.song)
+    const step = Math.floor(this.from + epsilon)
+    this.returning = !!this.backSteps && returning && step > range.start && step < end - 1
+    // A start behind the range plays the rest of the song before it loops.
+    // Pausing on the way back resumes the rest of that sixteenth first.
+    const behind = this.from >= end - epsilon
+    this.until = this.shift + (behind ? this.song : this.returning ? step + 1 : end)
+    const back = behind ? 0 : this.returning ? step - range.start - 1 : this.backSteps
+    this.nextForward = this.until + back
+    this.nextForwardPass = this.pass + 1 + back
   }
   /** Follow a new range, or a song that became longer or shorter by whole bars,
    * from here on. What sounds now goes on undisturbed. */
-  change(range: StepRange | undefined, elapsed: number, song = this.song) {
-    if (!range && !this.range) {
+  change(
+    range: StepRange | undefined,
+    elapsed: number,
+    song = this.song,
+    pingPong = this.pingPong,
+    returning = false,
+  ) {
+    this.pingPong = pingPong
+    if (!range && !this.range && !pingPong) {
       this.song = song
       return
     }
@@ -118,6 +146,7 @@ export class LoopClock {
     if (this.range) {
       const run = this.stretch(this.passAt(now))
       this.pass = run.pass
+      returning = !!run.returning
       // The bars after a new, earlier end are gone. Go on in the same place of
       // the bar.
       this.shift = run.shift + Math.floor((now - run.shift + epsilon) / song) * song
@@ -132,13 +161,19 @@ export class LoopClock {
     this.from = Math.max(0, now - this.shift)
     // When the song repeats as a whole again, keep counting by jumps. This
     // performance is no longer a whole number of laps old.
-    this.enter(range ?? { start: 0, length: this.song })
+    this.enter(range ?? { start: 0, length: this.song }, returning)
     this.version++
   }
   /** How often the song has jumped at this moment. */
   passAt(elapsed: number) {
     if (!this.range || elapsed < this.until - epsilon) return this.pass
-    return this.pass + 1 + Math.floor((elapsed - this.until + epsilon) / this.range.length)
+    const offset = elapsed - this.nextForward + epsilon
+    const period = this.range.length + this.backSteps
+    const cycle = Math.floor(offset / period)
+    // A forward run is one stretch. Each sixteenth on the way back is
+    // another, so gates and voices use their usual seek and tie handling.
+    const back = Math.max(0, Math.floor(offset - cycle * period) - this.range.length + 1)
+    return this.nextForwardPass + cycle * (1 + this.backSteps) + back
   }
   /** The place in the song. */
   at(elapsed: number) {
@@ -151,12 +186,21 @@ export class LoopClock {
     if (!range || pass <= this.pass)
       return {
         pass: this.pass,
+        ...(this.returning && { returning: true }),
         shift: this.shift,
         since: this.since,
         from: this.from,
         to: this.until - this.shift,
       }
-    const opens = this.until + (pass - this.pass - 1) * range.length
+    const offset = pass - this.nextForwardPass
+    const cycle = Math.floor(offset / (1 + this.backSteps))
+    const back = offset - cycle * (1 + this.backSteps)
+    const opens = this.nextForward + cycle * (range.length + this.backSteps)
+    if (back) {
+      const from = range.start + range.length - 1 - back
+      const shift = opens + range.length + back - 1 - from
+      return { pass, returning: true, shift, since: from, from, to: from + 1 }
+    }
     return {
       pass,
       shift: opens - range.start,
