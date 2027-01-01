@@ -89,8 +89,7 @@ const bay = `box-sizing:border-box;padding:9px;--rack-containers:rack-titlebar d
   ${audioPlate};
   --mixer-bay:var(--enamel);
   --mixer-engraving:var(--falls) center 24% / 92% 57% no-repeat,
-    var(--maker) center 87% / min(89%,360px) 20% no-repeat,
-    var(--flow) center / 100% 100% no-repeat;
+    var(--maker) center 87% / min(89%,360px) 20% no-repeat;
   --mixer-bay-label:var(--first-track),var(--enamel)`
 
 // Music shows what plays on a strip, what moves a setting, and the picture of the sound.

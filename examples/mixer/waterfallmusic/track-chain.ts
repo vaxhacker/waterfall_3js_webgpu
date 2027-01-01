@@ -1,3 +1,4 @@
+import { sourceKey } from '@waterfallmusic/sdk/sequence'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import { emit } from '@waterfallsim/studio/ui/events'
 import type { Field } from '@waterfallsim/studio/ui/fields'
@@ -75,17 +76,10 @@ function adder(
 ) {
   const { project } = transport
   const bus = typeof place !== 'number'
-  const entries = addable(place)
+  const entries = addable(place, project)
   if (!entries.length) return nothing
-  const here = devicesOn(project, place)
-    .filter(({ entry, bypassed }) => entry.key !== 'px' || !bypassed)
-    .map(device => device.entry.key)
-  // A circuit inside an effect, such as `strip:EQ+:classic`, goes with it.
-  const taken = (key: string) =>
-    here.some(one => key === one || (one.startsWith('strip:') && key.startsWith(one + ':')))
-  const present = new Set(entries.map(({ key }) => key).filter(taken))
   return html`<music-add-device .entries=${entries} .kinds=${bus ? effects : undefined} .target=${placeLabel(project, place)}
-    .present=${present} .elsewhere=${effectLocations(project, away)}
+    .elsewhere=${effectLocations(project, away)}
     .preview=${(key: string, program?: string) => catalogPreview(transport, place, key, context, program)}
     .programs=${(key: string) => programsFor(place, key)} .names=${(key: string) => programNames(place, key)} .fit=${typeof place === 'number' ? trackFit(project, place) : undefined}
     @add-device=${(event: CustomEvent<DeviceChoice>) => {
@@ -425,6 +419,10 @@ export class MusicTrackChain extends SequencePanel {
     const { bank, id } = parseKey(device.entry.key)
     if (isSource(device)) {
       const lane = laneOf(device)
+      if (sequence.generator(lane).stages) {
+        const order = sequence.noteOrder(this.channel)
+        return { before: order[order.indexOf(sourceKey(lane, id || 'px')) + 1] }
+      }
       const next = devices[index + 1]
       // Steps and a generator beside them play as one part. A take or a
       // monitored input speaks over both.
@@ -435,7 +433,7 @@ export class MusicTrackChain extends SequencePanel {
     }
     if (bank !== 'chain' || (device.entry.kind !== 'midi' && !deviceBank.get(id)?.process)) return
     // The chain can draw a note tool ahead of its stored place. Ask by that.
-    const { order } = sequence.chain(this.channel)
+    const order = sequence.noteOrder(this.channel)
     return { before: order[order.indexOf(id) + 1] }
   }
 
@@ -452,10 +450,19 @@ export class MusicTrackChain extends SequencePanel {
     // Beside the × that closes a device's own window, a second one would only be hit by mistake.
     const removable = !alone && canRemove(device)
     const presets = this.presets.view(device)
+    // End goes to the last legal slot. A lone instrument below the MIDI
+    // devices has nowhere to move, so it needs no drag handle.
+    const last =
+      alone || device.index === undefined
+        ? -1
+        : group
+            .filter(d => d.index !== undefined && d.moveGroup === device.moveGroup)
+            .findLastIndex((_, i) => i !== device.index && canMoveTo(device, i))
+    const offset = last < 0 ? undefined : device.index
     return html`<rack-device role="region" data-group=${stripOf(device) ?? 'notes'} data-uid=${uid} data-device=${key.slice(key.indexOf(':') + 1)}
       aria-label=${`${this.name} · ${title}`} .heading=${title} .number=${index + 1}
-      .moveGroup=${device.moveGroup} .offset=${alone ? undefined : device.index}
-      .length=${group.filter(d => d.index !== undefined && d.moveGroup === device.moveGroup).length}
+      .moveGroup=${device.moveGroup} .offset=${offset} .canMoveTo=${device.canMoveTo}
+      .length=${offset === undefined ? 0 : Math.max(offset, last) + 1}
       .folded=${folded} .windowed=${true} .power=${canBypass(device) ? !bypassed : undefined} .removable=${removable}
       .program=${presets?.program} .programs=${presets?.programs} .programActions=${presets?.actions}
       .brokenOut=${alone || !this.windows ? undefined : out}

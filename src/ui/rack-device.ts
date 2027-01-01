@@ -46,6 +46,7 @@ export class RackDevice extends LitElement {
     offset: { type: Number },
     length: { type: Number },
     moveGroup: { attribute: false },
+    canMoveTo: { attribute: false },
     heading: {}, track: {}, stage: {}, reader: { attribute: false },
     number: { type: Number },
     folded: { type: Boolean, reflect: true },
@@ -63,6 +64,8 @@ export class RackDevice extends LitElement {
   declare length?: number
   /** Offsets restart in each group, even when the rows share a parent. */
   declare moveGroup?: string
+  /** A rack can contain fixed items and several kinds of movable devices. */
+  declare canMoveTo?: (to: number) => boolean
   declare heading: string
   declare track?: MeterId
   declare stage?: MeterStage
@@ -83,7 +86,7 @@ export class RackDevice extends LitElement {
   private choices: readonly FaceChoice[] = []
 
   private drag?: {
-    pointer: number; from: number; to: number; origin: number; y: number
+    pointer: number; origin: number; y: number
     /** Set when they stand in more than one column. */
     across?: { origin: number; x: number }
     pane: Element | undefined; target?: RackDevice | undefined; frame?: number
@@ -105,8 +108,15 @@ export class RackDevice extends LitElement {
     }
     return pane
   }
+  private moveSlot(start: number, step: 1 | -1) {
+    for (let i = start; i >= 0 && i < (this.length ?? 0); i += step) {
+      if (i === this.offset || this.canMoveTo?.(i) !== false) return i
+    }
+    return this.offset ?? 0
+  }
   private shift(to: number) {
     if (this.offset === undefined || to === this.offset || to < 0 || to >= (this.length ?? 0)) return
+    if (this.canMoveTo?.(to) === false) return
     const focus = this.renderRoot.querySelector<HTMLElement>(':focus')
     emit(this, 'move-device', to)
     // Keyed Lit rows may have been detached and reconnected by the move.
@@ -123,7 +133,7 @@ export class RackDevice extends LitElement {
     const pane = this.pane()
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
     const stopKeys = inputDispatcher.register('drag', this.escape)
-    this.drag = { pointer: e.pointerId, from: this.offset, to: this.offset, origin: e.clientY, y: e.clientY, pane, stopKeys }
+    this.drag = { pointer: e.pointerId, origin: e.clientY, y: e.clientY, pane, stopKeys }
     const left = (row: HTMLElement) => Math.round(row.getBoundingClientRect().left)
     if (this.rows().some(row => left(row) !== left(this)))
       this.drag.across = { origin: e.clientX, x: e.clientX }
@@ -148,7 +158,7 @@ export class RackDevice extends LitElement {
     // entered, never traversed to its midpoint.
     let distance = Infinity, next: RackDevice | undefined
     for (const row of this.rows()) {
-      if (row.offset === undefined) continue
+      if (row.offset === undefined || (row !== this && this.canMoveTo?.(row.offset) === false)) continue
       const { top, bottom, left, right } = row.getBoundingClientRect()
       const x = drag.across?.x ?? left
       const d = Math.hypot(Math.max(left - x, x - right, 0), Math.max(top - drag.y, drag.y - bottom, 0))
@@ -160,8 +170,8 @@ export class RackDevice extends LitElement {
     if (next !== drag.target) {
       drag.target?.removeAttribute('data-placement')
       drag.target = next
-      drag.to = next?.offset ?? drag.from
-      if (drag.to !== drag.from) next?.setAttribute('data-placement', drag.to < drag.from ? 'before' : 'after')
+      if (next && next !== this && this.offset !== undefined)
+        next.setAttribute('data-placement', next.offset! < this.offset ? 'before' : 'after')
       // Another column scrolls by itself.
       if (next && drag.across) drag.pane = next.pane()
     }
@@ -194,19 +204,22 @@ export class RackDevice extends LitElement {
   }
   private end(e: PointerEvent) {
     if (!this.drag || e.pointerId !== this.drag.pointer) return
-    const { to } = this.drag
+    const { target } = this.drag
     this.cancel()
-    if (e.type === 'pointerup') this.shift(to)
+    // Another editor can move or remove a row while the pointer is down.
+    if (e.type === 'pointerup' && target?.offset !== undefined && this.rows().includes(target))
+      this.shift(target.offset)
   }
   override disconnectedCallback() {
     this.cancel()
     super.disconnectedCallback()
   }
   private step(direction: 'up' | 'down') {
-    const to = (this.offset ?? 0) + (direction === 'up' ? -1 : 1)
+    const by = direction === 'up' ? -1 : 1
+    const to = this.moveSlot((this.offset ?? 0) + by, by)
     const name = `Move ${this.heading} ${direction}`
     return html`<button class="step" type="button" title=${name} aria-label=${name}
-      aria-disabled=${to < 0 || to >= (this.length ?? 0)} @click=${() => this.shift(to)}>${icon(direction, 17)}</button>`
+      aria-disabled=${to === this.offset} @click=${() => this.shift(to)}>${icon(direction, 17)}</button>`
   }
   declare number: number
   declare folded: boolean
@@ -234,13 +247,14 @@ export class RackDevice extends LitElement {
   }
   private readonly nudge = (e: KeyboardEvent) => {
     const i = this.offset ?? 0
-    const to = new Map([
-      ['ArrowUp', i - 1],
-      ['ArrowDown', i + 1],
-      ['Home', 0],
-      ['End', (this.length ?? 1) - 1],
-    ]).get(e.key)
-    if (to === undefined) return
+    let to: number
+    switch (e.key) {
+      case 'ArrowUp': to = this.moveSlot(i - 1, -1); break
+      case 'ArrowDown': to = this.moveSlot(i + 1, 1); break
+      case 'Home': to = this.moveSlot(0, 1); break
+      case 'End': to = this.moveSlot((this.length ?? 1) - 1, -1); break
+      default: return
+    }
     e.preventDefault()
     e.stopPropagation()
     this.shift(to)
@@ -276,7 +290,7 @@ export class RackDevice extends LitElement {
       @lostpointercapture=${this.end} @dblclick=${this.foldBar}>
       <div class="lead">
         ${movable ? html`<span class="grip" tabindex="0" role="slider" aria-label=${'Position of ' + heading}
-          aria-valuenow=${this.offset! + 1} aria-valuemin="1" aria-valuemax=${this.length} aria-orientation="vertical"
+          aria-valuenow=${this.offset! + 1} aria-valuemin=${this.moveSlot(0, 1) + 1} aria-valuemax=${this.length} aria-orientation="vertical"
           aria-description="Drag to reorder, or use the up and down keys."
           @keydown=${inputDispatcher.focused(this.nudge)}>⠿</span>` : nothing}
         ${power === undefined ? nothing : html`<button type="button" class="power" aria-pressed=${power}
@@ -332,7 +346,7 @@ export class RackDevice extends LitElement {
           (this.length ?? 0) > 1
             ? html`${this.step('up')}${this.step('down')}
         <span class="grip" tabindex="0" role="slider"
-          aria-label=${'Position of ' + this.heading} aria-valuenow=${this.offset + 1} aria-valuemin="1"
+          aria-label=${'Position of ' + this.heading} aria-valuenow=${this.offset + 1} aria-valuemin=${this.moveSlot(0, 1) + 1}
           aria-valuemax=${this.length} aria-orientation="vertical"
           title="Drag to reorder, or use the up and down keys."
           @keydown=${inputDispatcher.focused(this.nudge)}>⠿</span>`

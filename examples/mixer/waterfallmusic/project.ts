@@ -223,7 +223,7 @@ export class Px24XXL extends StepSequence {
     return tick + (Math.min(part, 2 - part) * stepSwing(p.division, this.readSwing())) / 100
   }
   get hasAutomation() {
-    return this.patterns.some((p, i) => p.on && this.enabled(i + 1))
+    return this.patterns.some((p, i) => p.on && this.pxEnabled(i + 1) && this.enabled(i + 1))
   }
   automate(out: Settings, seconds: number, input: ChainSignal = 0, base: Settings = out) {
     // Only the transport tick wraps. Free-running PX lanes and LFOs
@@ -231,7 +231,8 @@ export class Px24XXL extends StepSequence {
     const tick = (this.barTime(seconds) * this.tempo) / 15
     // If two tracks address the same dial the higher track wins.
     this.patterns.forEach((p, i) => {
-      if (p.on && this.enabled(i + 1)) sequenceFrame(p, base, out, seconds, input, tick, this.tempo)
+      if (p.on && this.pxEnabled(i + 1) && this.enabled(i + 1))
+        sequenceFrame(p, base, out, seconds, input, tick, this.tempo)
     })
   }
   override describe() {

@@ -118,19 +118,23 @@ function revised(step: Entry, change: Change | undefined, clock?: Entry['clock']
   return { ...step, change, clock, bytes: cost(change, step.local) }
 }
 
-// Choices on different tracks can fall on the same beat. Only the pages
-// this edit changed belong to it when we undo or redo it.
+// A clock tick can turn several generators on one track. Keep all fields
+// of each page together, but undo only the page belonging to the edit.
 function splitTurns(edit: Change | undefined, played: Change) {
   if (!overlaps(edit, played)) return { other: played }
-  const tracks = 'fields' in played && played.fields.tracks
-  if (!tracks || !('fields' in tracks) || Object.keys(tracks.fields).length === 1) return { own: played }
   let own: Change | undefined
   let other: Change | undefined
-  for (const [n, track] of Object.entries(tracks.fields)) {
-    const turn = { fields: { tracks: { fields: { [n]: track } } } }
+  function split(delta: Change, path: string[]) {
+    if ('fields' in delta && !delta.order && path.length < 5) {
+      for (const [key, field] of Object.entries(delta.fields)) split(field, [...path, key])
+      return
+    }
+    // tracks / number / generator / patches / id
+    const turn = path.reduceRight<Change>((child, key) => ({ fields: { [key]: child } }), delta)
     if (overlaps(edit, turn)) own = combine(own, turn)
     else other = combine(other, turn)
   }
+  split(played, [])
   return { own, other }
 }
 

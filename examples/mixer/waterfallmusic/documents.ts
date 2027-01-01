@@ -161,7 +161,9 @@ function fields(value: unknown, keys: readonly string[]) {
 }
 
 function savedGenerator(generator: GeneratorState) {
-  return generator.active || generator.layer || Object.keys(generator.patches).length ? { generator } : {}
+  return generator.stages || generator.active || generator.layer || Object.keys(generator.patches).length
+    ? { generator }
+    : {}
 }
 
 /** The apps of a list, each once and in the order in which a song keeps them. */
@@ -511,7 +513,7 @@ function summary(
   // to a second instrument or monitoring it must not multiply its note count.
   const hits = channelNumbers.map(() => 0)
   for (const n of channelNumbers) {
-    const index = sequence.track(n).channel - 1
+    const index = sequence.primary(n) - 1
     let count = hits[index] ?? 0
     const take = routing[n - 1]?.take
     if (take?.active) {
@@ -519,6 +521,10 @@ function summary(
       continue
     }
     const source = sequence.generator(n)
+    if (source.stages) {
+      hits[index] = count + sequence.tap(n, 'pre').length
+      continue
+    }
     if (source.active) count += generatorPreview(sequence, n, source).notes.length
     if (!source.active || source.layer)
       count += sequence
