@@ -547,6 +547,7 @@ export class SoundMixer extends AudioPanel {
       data-channel=${info?.letter ?? (id==='Master'?'L · R':isReturn(id)?id.slice(-1):String(index+1).padStart(2,'0'))}
       data-return=${info?.letter ?? nothing}
       .track=${id} .selected=${!this.haptic && id===this.track}
+      .mainLevel=${id === 'Master' && this.externalTransport ? this.base?.audioLevel : undefined}
       .otherScene=${this.side && id !== 'Master' ? this.bankName(opposite(this.side)) : undefined}
       .otherReader=${this.side && this.reader ? this.otherReader : undefined}
       @flip-channel=${(e: CustomEvent<TrackId>) => { if (this.side) this.flip(opposite(this.side), e.detail) }}

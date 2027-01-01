@@ -33,6 +33,11 @@ export function channelKnob(
       aria-valuetext=${formatted} .value=${String(value)}
       @pointerdown=${(e: PointerEvent) => rotary.start(e, value)}
       @pointermove=${(e: PointerEvent) => rotary.move(e)}
+      @pointerup=${(e: PointerEvent) => {
+        rotary.move(e)
+        rotary.end(e)
+      }}
+      @pointercancel=${(e: PointerEvent) => rotary.end(e)}
       @lostpointercapture=${(e: PointerEvent) => rotary.end(e)}
       @wheel=${(e: WheelEvent) => rotary.wheel(e)}
       @dblclick=${() => change(reset)}

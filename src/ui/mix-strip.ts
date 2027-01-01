@@ -85,6 +85,7 @@ const returnFields = ['Level', 'Solo', 'Mute'] as const
 export class MixStrip extends SettingsPanel {
   static override properties = {
     channelNumber: {attribute:false}, channelName:{attribute:false}, mainName: {attribute:false},
+    mainLevel: {attribute:false},
     // The slotted menus update in the host, independently of the strip.
     audioStrip: { attribute: false, hasChanged: faceChanged },
     fed: fedProperty,
@@ -99,6 +100,8 @@ export class MixStrip extends SettingsPanel {
   declare channelName?: string
   /** Another word for Master, on a desk that has one. */
   declare mainName?: string | undefined
+  /** The hosted desk owns Main independently of the running scene. */
+  declare mainLevel?: number
   declare audioStrip?: AudioStripLabel
   /** Strips with an input on a patched desk. A return reads its sends from these. */
   declare fed?: readonly Bus[] | undefined
@@ -170,7 +173,7 @@ export class MixStrip extends SettingsPanel {
     const id=this.track
     const field=id==='Master'?'audioLevel':isReturn(id)?
       auxKey(id,mode==='Pan'?mode:'Level'):mixKey(id,mode)
-    const saved = id === 'Master' ? this.settings[field] : (this.base ?? this.settings)[field]
+    const saved = id === 'Master' ? this.mainLevel ?? this.settings[field] : (this.base ?? this.settings)[field]
     return keyed(field, html`<audio-fader .channelName=${this.audioStrip?.name ?? (id==='Master' ? this.mainName : undefined)} .horizontal=${!!this.horizontal} mode=${mode} .master=${id==='Master'}
       .wet=${!!this.audioStrip?.letter} .caption=${caption}
       .scene=${id === 'Master' ? undefined : this.visit}
