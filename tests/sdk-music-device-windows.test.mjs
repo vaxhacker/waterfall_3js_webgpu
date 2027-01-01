@@ -2833,11 +2833,11 @@ test('the roll takes the source label and meter of a captured Note Water Motel p
 })
 
 test('a generator beside a monitored input keeps its label and meter through its first switch', async t => {
-  const { api, project, sequence, desktop, settle, deep } = await desk(t, 2)
+  const { api, project, sequence, desktop, settle, deep, window } = await desk(t, 2)
   const key = 'generator:millrace'
   api.addDevice(project, 1, key)
   sequence.setStep(2, 1, { note: 60, velocity: 90 })
-  sequence.setRouting(1, { feed: { source: 2, stage: 'channel' } })
+  sequence.setRouting(1, window.structuredClone({ feed: { source: 2, stage: 'channel' } }))
   api.addDevice(project, 1, 'roll')
   sequence.selectChannel(1)
   await desktop.open('midi')
