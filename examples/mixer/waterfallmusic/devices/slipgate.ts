@@ -193,8 +193,7 @@ function render(values: Patch, f: AudioFrame) {
       b = r[i]!
     const level = Math.max(Math.abs(a), Math.abs(b))
     energy += (level - energy) * (level > energy ? attack : decay)
-    const lp =
-      open ? 1 : 1 - Math.exp(cutoff * 2 ** (follow * Math.min(1, 2 * energy)))
+    const lp = open ? 1 : 1 - Math.exp(cutoff * 2 ** (follow * Math.min(1, 2 * energy)))
     floorL += hp * (a - floorL)
     floorR += hp * (b - floorR)
     topL += lp * (a - floorL - topL)

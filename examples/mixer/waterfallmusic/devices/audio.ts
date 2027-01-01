@@ -599,7 +599,17 @@ export function renderLaps(
     const takes = laps.map(lap => lap.get(channel)!)
     while (takes.length > 1 && sameTake(takes.at(-2)!, takes.at(-1)!)) takes.pop()
     const chain = song.sequence.chain(channel)
-    return renderChannel(song, channel, chain, processorsOf(chain), takes, true, takes[0]!.fed, undefined, previous)
+    return renderChannel(
+      song,
+      channel,
+      chain,
+      processorsOf(chain),
+      takes,
+      true,
+      takes[0]!.fed,
+      undefined,
+      previous,
+    )
   })
 }
 
@@ -827,7 +837,13 @@ function renderChannel(
 
 // Keep the hot sample loop independent of the renderer, which also manages
 // the score, cache and effects. Pan and limit each voice before summing it.
-function addVoice(output: Stereo, input: Stereo, gain: number, placed: ReturnType<typeof midiPan>, moved: boolean) {
+function addVoice(
+  output: Stereo,
+  input: Stereo,
+  gain: number,
+  placed: ReturnType<typeof midiPan>,
+  moved: boolean,
+) {
   const { left, right } = output
   const { left: inL, right: inR } = input
   const [ll, lr] = placed.left
