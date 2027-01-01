@@ -36,8 +36,9 @@ export class LfoRack extends SettingsPanel {
   declare channel: Channel
   private readonly motion = matchMedia('(prefers-reduced-motion: reduce)')
   private readonly updateMotion = () => this.requestUpdate()
-  private readonly meter = new VisibleMeter(this, 40,
-    () => !!this.readTime && !!this.running && !this.motion.matches && !Object.keys(this.settings.routes).length)
+  private readonly pollsClock = () =>
+    !!this.readTime && !!this.running && !this.motion.matches && !Object.keys(this.settings.routes).length
+  private readonly meter = new VisibleMeter(this, 40, this.pollsClock)
   private lastFrame = 0
   private shownChance?: Field | undefined
 
@@ -62,7 +63,12 @@ export class LfoRack extends SettingsPanel {
     if (this.hasUpdated && changed.has('live') && this.running) {
       if (!this.meter.shown && [...changed.keys()].every(k => k === 'live' || k === 'settings'))
         return this.meter.deferUntilShown()
-      if (changed.size === 1 && this.motion.matches && performance.now() - this.lastFrame < 500) return false
+      if (changed.size === 1) {
+        // The desk also sends live frames to an unpatched rack. Its meter
+        // will draw the latest one at the cadence set by window coverage.
+        if (this.pollsClock()) return false
+        if (this.motion.matches && performance.now() - this.lastFrame < 500) return false
+      }
     }
     this.lastFrame = performance.now()
     return true

@@ -300,7 +300,23 @@ export async function checkLfoStudio(page) {
     await view.evaluate(el => { el.seconds = 4.8 })
     await page.waitForFunction(previous => document.querySelector('#lfo instrument-view').shadowRoot
       .querySelector('lfo-rack').shadowRoot.querySelector('.scope .trace').getAttribute('d') !== previous, start)
-    await view.evaluate(el => { el.playing = false })
+    // The desk pushes audio frames between visible meter ticks. An unpatched
+    // rack paints only the last frame in the burst on its next tick.
+    const pending = await rack.evaluate(async el => {
+      const read = () => el.shadowRoot.querySelector('.scope .readout b').textContent
+      const initial = read()
+      for (const rateA of [0.55, 0.75]) {
+        el.live = { ...el.live, rateA }
+        await el.updateComplete
+      }
+      return [initial, read()]
+    })
+    assert.deepEqual(pending, ['0.25 Hz', '0.25 Hz'])
+    await voice('A').locator('.scope').getByText('0.75 Hz', { exact: true }).waitFor()
+    await view.evaluate(el => {
+      el.renderAt(el.seconds)
+      el.playing = false
+    })
     const paused = await screen()
     await view.evaluate(el => { el.seconds = 5.1 })
     await page.waitForTimeout(120)
@@ -406,7 +422,8 @@ async function profileDestinations(rack, folded) {
   })
   for (const row of rows) {
     const reason = JSON.stringify({ folded, ...row })
-    assert.equal(row.renders, folded ? 0 : 4, reason)
+    const polled = row.type === 'live' && row.count === 0
+    assert.equal(row.renders, folded || polled ? 0 : 4, reason)
     assert.equal(row.reads, folded || row.type !== 'routing' ? 0 : row.count ? 4 : 2, reason)
     assert.equal(row.shown, folded ? 0 : row.count, reason)
   }
