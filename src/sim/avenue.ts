@@ -107,6 +107,11 @@ for (const [b, bank] of centers.entries()) {
 for (const [k, v] of Object.entries(channel)) for (const side of ['L', 'R']) avenueDials[side + k] = v
 // One switch for both sides, so it stands outside the channel controls.
 avenueDials.rounded = sw('Rounded Tone')
+avenueDials.bend = dial('Bend', 0, 100, 1, 0, '%')
+avenueDials.acid = dial('Acid', 0, 100, 1, 0, '%')
+avenueDials.turbo = sw('Turbo')
+/** The bolted-on board is a straight wire on strips saved before it shipped. */
+export const avenueMods = Object.freeze({ bend: 0, acid: 0, turbo: 0 })
 export const avenueDefaults = (): AvenuePatch =>
   Object.fromEntries(Object.entries(avenueDials).map(([k, d]) => [k, d.initial]))
 
@@ -153,12 +158,14 @@ export function readAvenue(value: unknown): AvenueRack | null {
       unit.name.length > 48 ||
       !unit.patch ||
       Array.isArray(unit.patch) ||
-      Object.keys(unit.patch).length !== Object.keys(avenueDials).length
+      Object.keys(unit.patch).some(key => !Object.hasOwn(avenueDials, key))
     )
       throw TypeError('Invalid Avenue channel')
     const patch: AvenuePatch = {}
     for (const [key, d] of Object.entries(avenueDials)) {
-      const x = unit.patch[key]!
+      // Only absent retrofit fields get the dry wire. An explicit null,
+      // NaN or bad step must still fail the same check as a main dial.
+      const x = Object.hasOwn(avenueMods, key) && !Object.hasOwn(unit.patch, key) ? 0 : unit.patch[key]!
       if (
         !Number.isFinite(x) ||
         x < d.min ||
@@ -230,6 +237,52 @@ const programs: Record<string, AvenuePatch> = {
   'Ribbon pair': {
     ToneOn: 1, ToneMode: 2, ToneLink: 0, Lgain1: -.9, Lgain2: .65, Rgain0: -2.2, Rgain3: 1.3,
     spread: .7, Lfader: -2.1,
+  },
+  'Warm desk': {
+    InputOn: 1, ToneOn: 1, rounded: 1, Lgain0: 2.1, Lgain1: -1.5, Lgain3: 1.8,
+    LimiterOn: 1, Lratio: 32, Lmix: 38, Lrecovery: 3, bend: 16, Lfader: 0.6,
+  },
+  'Kick print': {
+    ToneOn: 1, Lshape0: 2, Lgain0: 4, Lgain1: -3.5, Lhz1: 1, Lgain2: 2.4, Lhz2: 4,
+    LimiterOn: 1, Lratio: 57, Lmix: 55, Lrecovery: 1, Lsc: 1, LhpOn: 1, Lhp: 96, bend: 27, Lfader: 0,
+  },
+  'Vocal edge': {
+    FilterOn: 1, LhighPass: 3, Lpresence: 5, Llift: 2.4, ToneOn: 1, Lgain1: -2.4,
+    Lgain3: 2, LimiterOn: 1, Lratio: 50, Lmix: 62, Lrecovery: 3, bend: 19, Lfader: 2.5,
+  },
+  'Low ceiling': {
+    ToneOn: 1, Lgain0: 3.5, Lhz0: 3, Lgain2: -2, Lgain3: -5, FilterOn: 1, LlowPass: 4,
+    LimiterOn: 1, Lratio: 45, Lmix: 45, Lrecovery: 4, bend: 30, Lfader: 1.1,
+  },
+  'Pink riot': {
+    quality: 1, InputOn: 1, Ltrim: 3, ToneOn: 1, Lgain0: 3, Lgain1: -4, Lgain2: 4, Lgain3: 2,
+    LimiterOn: 1, Lratio: 82, Lmix: 58, Lrecovery: 1, bend: 52, Lfader: 1.1,
+  },
+  'Broken radio': {
+    quality: 1, InputOn: 1, Ltrim: 4, ToneOn: 1, Lgain0: -9, Lgain1: 4, Lgain2: 7,
+    Lshape2: 3, Lgain3: -9, FilterOn: 1, LhighPass: 4, LlowPass: 5, Lpresence: 2,
+    Llift: 5, bend: 61, Lfader: 2.5,
+  },
+  'Concrete teeth': {
+    quality: 1, ToneOn: 1, Lgain0: -2, Lgain1: -6, Lgain2: 6, Lgain3: 4,
+    FilterOn: 1, LhighPass: 1, LimiterOn: 1, style: 2, Lratio: 92, Lmix: 72, Lrecovery: 2,
+    bend: 78, Lfader: 3.2,
+  },
+  'Last fuse': {
+    quality: 1, InputOn: 1, Ltrim: 6, ToneOn: 1, Lgain0: 4, Lgain1: -4, Lgain2: 3.5,
+    Lgain3: -3, FilterOn: 1, LhighPass: 1, LlowPass: 3, bend: 96, Lfader: -4,
+  },
+  'Oil slick': {
+    quality: 1, InputOn: 1, ToneOn: 1, Lgain0: 2, Lgain1: -1.5, Lgain2: 2,
+    FilterOn: 1, LhighPass: 1, bend: 21, acid: 82, Lfader: 1.7,
+  },
+  'Dead air': {
+    quality: 1, InputOn: 1, ToneOn: 1, Lgain0: -3, Lgain1: 2, Lgain3: 3,
+    FilterOn: 1, LhighPass: 2, bend: 34, turbo: 1, Lfader: -1.3,
+  },
+  'Stolen twice': {
+    quality: 1, InputOn: 1, ToneOn: 1, Lgain0: 2, Lgain1: -2.5, Lgain2: 4,
+    FilterOn: 1, LhighPass: 1, bend: 86, acid: 93, turbo: 1, Lfader: 0,
   },
 }
 export const avenuePrograms = Object.keys(programs)

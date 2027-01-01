@@ -281,9 +281,17 @@ In MIDI Mixer, choose **Slice Print** to process a single track. Each column rea
 
 ### Waterfall Avenue
 
-Choose **Effects → Dynamics → Waterfall Avenue** on a track, return or Main. Avenue always runs last on its strip. Tracks routed to that strip share one console. Choose **Cobalt lacquer** in the titlebar to hear all four stages, or start flat and switch them on individually. The order menu moves Tone, Limiter and Filter inside the console.
+Choose **Effects → Dynamics → Waterfall Avenue** on a track, return or Main. Avenue always runs last on its strip. Tracks routed to that strip share one console. A new insert starts at unity with Input, Tone and Filter on. **Limiter** starts off. Choose **Cobalt lacquer** in the titlebar to hear all four stages. **Flat transfer** turns all four off. Older songs keep their switches. The order menu moves Tone, Limiter and Filter inside the console.
 
-Switch on **Tone** and try **Rounded Tone** with a 2 dB Low boost at 724 Hz. The shelves slope more gradually, the bells widen as you turn up the boost or cut, and the very top rolls off slightly even with the four gains at zero. Switch Rounded Tone off to return to the original curves.
+Start with the monitor low. Try **Warm desk**, **Kick print**, **Vocal edge** or **Low ceiling** for lighter shaping. For stronger distortion try **Pink riot**, **Broken radio**, **Concrete teeth** or **Last fuse**. **Bend** acts after the modules and before the output faders, even when the four modules are off. With Bend and Acid at zero and Turbo off, the extra circuit passes audio unchanged. Above 52% loud peaks can fold back through zero. The Limiter sits before Bend. Watch both peak meters and trim the linked output faders if needed.
+
+For the whole mod, start with **Stolen twice**. Turn **Turbo** off, turn **Acid** down and listen for what Bend does on its own. Try **Oil slick** on a bass line. Harder hits open the resonant filter, then it sweeps back down as they decay. **Dead air** isolates the rougher drive and clock sound from the sweep.
+
+The red **Turbo** lamp means the hot preamp and sample-and-hold circuit are engaged. The preamp drives Bend harder. Acid follows Bend and feeds the clock, which slows from 11 kHz at zero Acid to 4 kHz at full Acid. Part of the signal always skips the clock. The grit and alias tones are intentional. Turn down the output faders before trying this on Main. The two needles above the modules show the louder channel in dBFS after Input and at the console output, before the speaker guard.
+
+To compare against the original, switch the whole device off and on in the titlebar. Choosing a preset keeps this switch where you left it. With **Tone** on, try **Rounded Tone** with a 2 dB Low boost at 724 Hz. The shelves slope more gradually, the bells widen as you turn up the boost or cut, and the very top rolls off slightly even with the four gains at zero. Switch Rounded Tone off to return to the original curves.
+
+If a boost disappears in the mix, compare the strip with **Main**. A soft peak guard acts on the summed tracks before Main Avenue. The final output also has a guard, even with the separate main limiter bypassed. A hot signal can hit either stage. Lower the signal feeding the strip, then compare at the same monitor level. DSP Lab’s isolated program test skips those mixer stages.
 
 Use **Link** to turn paired knobs together. Switch a stage to **M/S** for separate Mid and Side controls. Bypass keeps the patch. Song Files and WAV export use the same strip settings.
 
@@ -412,13 +420,13 @@ With the default keyboard bindings, K opens **KEYBINDINGZ**, M opens **Audio Mix
 
 Press **K** to open KEYBINDINGZ. New layouts start on **Play notes**. An existing layout stays as it was. Choose **Save as…** before replacing custom assignments with a preset. Press and release a button to connect a gamepad. If the browser needs a click for audio, tap a pad in **WF-33 preview**.
 
-| Control | Play notes | Bass and chords |
-| --- | --- | --- |
-| Face buttons A, B, X, Y (×, ○, □, △) | C4, D4, E4, F4 | C, D minor, F, G |
-| D-pad left, down, up, right | G4, A4, B4, C5 | C2, D2, F2, G2 |
-| Left and right triggers | C and G chords | A2 and B2 |
-| Left and right shoulder buttons | Octave down and up | Octave down and up |
-| Back / Select | Release this player's notes | Release this player's notes |
+| Control                              | Play notes                  | Bass and chords             |
+| ------------------------------------ | --------------------------- | --------------------------- |
+| Face buttons A, B, X, Y (×, ○, □, △) | C4, D4, E4, F4              | C, D minor, F, G            |
+| D-pad left, down, up, right          | G4, A4, B4, C5              | C2, D2, F2, G2              |
+| Left and right triggers              | C and G chords              | A2 and B2                   |
+| Left and right shoulder buttons      | Octave down and up          | Octave down and up          |
+| Back / Select                        | Release this player's notes | Release this player's notes |
 
 **Gamepad** is the shared layout. To give a second player a bass part, select the numbered controller in **Devices** and choose **Bass and chords**. Slot assignments stay in this browser by controller index. Two players can hold the same pitch independently. Octave shifts affect the next strike on that controller. **All notes off** silences the whole preview. Standard gamepads need no motion, touch or MIDI access. Use **Learn** for a controller with numbered raw inputs.
 

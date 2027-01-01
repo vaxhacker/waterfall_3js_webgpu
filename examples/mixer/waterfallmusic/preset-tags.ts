@@ -642,7 +642,10 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Balance: dark warm; Cutting Room: bright clean; Chest voice: clean voice; Floorboard: bass warm; Spillway EX: bright deep punch; Albion EX: bright warm`,
   'strip:Avenue': `
     Default, Flat transfer: clean soft; Cobalt lacquer: bright glue wide; Open windows: clean wide;
-    Night pressing: glue hard; Felt hammer: drums punch; Paper cone: bass warm; Ribbon pair: clean wide`,
+    Night pressing: glue hard; Felt hammer: drums punch; Paper cone: bass warm; Ribbon pair: clean wide;
+    Warm desk: warm glue; Kick print: kick punch; Vocal edge: voice bright; Low ceiling: dark bass;
+    Pink riot: drums dirty punch; Broken radio: thin dirty; Concrete teeth: hard crush; Last fuse: wild dirty;
+    Oil slick: strange wobble; Dead air: hard crush; Stolen twice: wild crush`,
   'strip:Glue': `
     Default: clean glue; Light touch: clean glue soft; Keep the snap: drums punch;
     Parallel lift: glue hard punch; Opto · Float: glue slow soft; FET · Crack: dirty hard punch;
