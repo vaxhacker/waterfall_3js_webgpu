@@ -1,8 +1,11 @@
 // Names come from the saved fields and device catalogs. They describe a
 // change, never decide whether it counts or how it can be undone.
-import { insertOwners, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { availableEffects } from '@waterfallsim/studio/scene/effect-chains'
+import { channelIds, deviceKeys, insertOwners, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { mixerBuses, mixerOwners, type Bus } from '@waterfallsim/studio/scene/mixer'
-import { defaults } from '@waterfallsim/studio/scene/settings'
+import { deviceControls } from '@waterfallsim/studio/scene/processor-routing'
+import { rackOrder } from '@waterfallsim/studio/scene/rack-edit'
+import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
 import { auxKey } from '@waterfallsim/studio/scene/tape-design'
 import {
   instrumentFor,
@@ -13,18 +16,22 @@ import {
 import { isField, settingLabel } from '@waterfallsim/studio/ui/catalog'
 import type { MusicSong } from '@waterfallmusic/sdk/documents'
 import { devices } from '@waterfallmusic/sdk/constellation/bank'
-import { chainDevice } from '@waterfallmusic/sdk/devices/bank'
+import { chainDevice, chainModel } from '@waterfallmusic/sdk/devices/bank'
 import { generators, type GeneratorStage } from '@waterfallmusic/sdk/generators/bank'
 import { midiControls, midiDevices, type MidiControl } from '@waterfallmusic/sdk/midi-effects'
 import { openReturns } from '@waterfallmusic/sdk/returns'
-import { leaves, type Change, type SongField } from '@waterfallmusic/sdk/song-changes'
+import { difference, leaves, type Change, type SongField } from '@waterfallmusic/sdk/song-changes'
 import { catalog } from '@waterfallmusic/sdk/track-devices'
 
 const titles = new Map(catalog().map(entry => [entry.key, entry.title]))
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 export const words = (s: string) =>
   capital(s.replace(/^audio(?=[A-Z])/, '').replace(/([a-z])([A-Z])/g, '$1 $2'))
-const device = (key: string) => titles.get(key) ?? words(key.split(':').at(-1)!)
+/** The title on the desk. A second device of a kind has the same title there. */
+function device(key: string) {
+  const model = chainModel(key)
+  return titles.get(model) ?? words(model.split(':').at(-1)!)
+}
 const first = <T>(list: readonly T[], other: readonly T[]) => list.find(item => !other.includes(item))
 /** What a step did, and on which track. `before` and `after` are there when the
  * file has an address or a list in that place, such as the strip "Falls" for the
@@ -50,6 +57,29 @@ const shifted = (thing: string, track: string, from = track, to = track) =>
 const switched = (name: string, track: string, on: boolean) =>
   between(name, track, on ? 'Off' : 'On', on ? 'On' : 'Off')
 const midi = (n: number) => 'MIDI ' + n
+const strips: readonly TrackId[] = ['Master', ...channelIds]
+/** The fields behind the power buttons of the effects on a strip. They are bypasses, so 1 is off. */
+const powers = new Map<string, { bus: TrackId; effect: string }>()
+for (const bus of strips)
+  for (const effect of availableEffects(bus)) {
+    const [bypass] = deviceControls(effect)
+    if (bypass) powers.set(deviceKeys(bus)[bypass], { bus, effect })
+  }
+/** The effects of each strip by their addresses in the song, first to last as on the desk. */
+function racks({ settings, constellation = {}, copies = {} }: MusicSong) {
+  // A song leaves out the settings that have their factory value.
+  const frame: Settings = Object.assign(Object.create(defaults), settings)
+  const hosted: { key: string; strip: TrackId; index: number }[] = []
+  for (const [key, { strip, index }] of Object.entries(copies)) hosted.push({ key, strip, index })
+  for (const [id, slot] of Object.entries(constellation))
+    if (slot?.strip) hosted.push({ key: 'constellation:' + id, strip: slot.strip, index: slot.index ?? 0 })
+  hosted.sort((a, b) => a.index - b.index)
+  return (bus: TrackId) => {
+    const order: string[] = rackOrder(frame, bus).map(effect => 'strip:' + effect)
+    for (const { key, strip, index } of hosted) if (strip === bus) order.splice(index, 0, key)
+    return settings.avenue?.[bus] ? [...order, 'strip:Avenue'] : order
+  }
+}
 /** Where a strip listens to another one, in the words of its menu. */
 const taps = { pre: 'Pre FX', post: 'Post FX', mixer: 'Post Mixer' } as const
 
@@ -68,13 +98,16 @@ export function leadField(change: Change): SongField | undefined {
   return fallback
 }
 
-function movement(a: readonly string[], b: readonly string[], bank: string, track: string) {
+function movement(a: readonly string[], b: readonly string[], title: (key: string) => string, track: string) {
   const added = first(b, a),
     removed = first(a, b)
-  const moved = b.find((key, i) => key !== a[i])
-  if (added) return gained(device(bank + added), track)
-  if (removed) return gone(device(bank + removed), track)
-  return moved && shifted(device(bank + moved), track)
+  if (added) return gained(title(added), track)
+  if (removed) return gone(title(removed), track)
+  // The device that was dragged went the farthest. Those it passed moved by one place.
+  const distance = (key: string) => Math.abs(b.indexOf(key) - a.indexOf(key))
+  const far = Math.max(0, ...b.map(distance))
+  const moved = far && b.find(key => distance(key) === far)
+  return moved ? shifted(title(moved), track) : undefined
 }
 
 export function songTitle(
@@ -135,7 +168,7 @@ export function songTitle(
       left = previous.chains[i]!,
       right = song.chains[i]!
     if (left !== right) {
-      const moved = movement(left.order, right.order, 'chain:', part(n))
+      const moved = movement(left.order, right.order, id => device('chain:' + id), part(n))
       if (moved) return moved
       const power = first(left.bypassed, right.bypassed) ?? first(right.bypassed, left.bypassed)
       if (power)
@@ -157,7 +190,7 @@ export function songTitle(
       const key = ({ id }: { id: string }) => (id === 'px' ? id : 'generator:' + id)
       const before = list(old),
         after = list(next)
-      const moved = movement(before.map(key), after.map(key), '', part(n))
+      const moved = movement(before.map(key), after.map(key), device, part(n))
       if (moved) return moved
       for (const [index, stage] of after.entries()) {
         const prior = before[index]!
@@ -197,29 +230,31 @@ export function songTitle(
       return shifted(device(row.key), part(row.track), part(old.track), part(row.track))
     }
   }
-  if (previous.constellation !== song.constellation) {
-    const ids = Object.keys({ ...previous.constellation, ...song.constellation })
-    let moved: StepTitle | undefined
-    let distance = 0
-    for (const id of ids) {
-      const left = previous.constellation?.[id],
-        right = song.constellation?.[id]
-      const bus = right?.strip ?? left?.strip
-      if (!bus) continue
-      const name = device('constellation:' + id)
-      if (left?.strip !== right?.strip) {
-        if (!left) return gained(name, effectTrack(bus))
-        if (!right) return gone(name, effectTrack(bus))
-        return shifted(name, effectTrack(bus), left.strip && effectTrack(left.strip), effectTrack(bus))
-      }
-      const shift = Math.abs((right?.index ?? 0) - (left?.index ?? 0))
-      if (shift > distance) {
-        distance = shift
-        moved = shifted(name, effectTrack(bus))
-      }
+  for (const [id, slot] of Object.entries(song.constellation ?? {})) {
+    const from = previous.constellation?.[id]?.strip,
+      to = slot?.strip
+    if (from && to && from !== to)
+      return shifted(device('constellation:' + id), effectTrack(to), effectTrack(from), effectTrack(to))
+  }
+  // Compare the whole strip. An effect that comes, goes or moves also gives its neighbours new places.
+  const inserts = ({ copies, constellation, settings }: MusicSong) => [
+    copies,
+    constellation,
+    settings.effectChains,
+    settings.avenue,
+  ]
+  if (difference(inserts(previous), inserts(song))) {
+    const title = (key: string) => {
+      const copy = song.copies?.[key] ?? previous.copies?.[key]
+      if (!copy) return device(key)
+      return device('module' in copy ? 'constellation:' + copy.module : 'strip:' + copy.effect)
     }
-    // A native edit can shift every hosted device after it.
-    if (moved && leadField(change)?.path[0] !== 'settings') return moved
+    const old = racks(previous),
+      next = racks(song)
+    for (const bus of strips) {
+      const moved = movement(bus === extra ? [] : old(bus), next(bus), title, effectTrack(bus))
+      if (moved) return moved
+    }
   }
   if (extra) return gained(strip(extra), strip(extra))
   for (let i = 0; i < 16; i++) {
@@ -235,15 +270,22 @@ export function songTitle(
 
   const lead = leadField(change)
   if (!lead) return named('Move device')
-  const [group, key = '', field = '', model = ''] = lead.path
-  const end = lead.path.at(-1)!
+  // A second effect on a strip has the fields of the first one. Read them at the address of that one.
+  const copy = lead.path[0] === 'copies' ? song.copies?.[lead.path[1]!] : undefined
+  const path = !copy
+    ? lead.path
+    : 'module' in copy
+      ? ['constellation', copy.module, ...lead.path.slice(2)]
+      : ['settings', ...lead.path.slice(3)]
+  const [group, key = '', field = '', model = ''] = path
+  const end = path.at(-1)!
   const n = Number(key) + 1
   if (group === 'tracks') {
     if (field === 'steps') return named('Step ' + (Number(model) + 1) + ' · ' + words(end), part(n))
     if (field === 'bank') return named('Pattern · ' + (end === 'playing' ? 'Launch' : words(end)), part(n))
     if (field === 'pattern') return named('PX-24XXL · Lanes', part(n))
     if (field === 'generator') {
-      const id = model === 'patches' ? lead.path[4] : song.tracks[n - 1]!.generator?.active
+      const id = model === 'patches' ? path[4] : song.tracks[n - 1]!.generator?.active
       const spec = id && generators[id]
       if (spec)
         return named(spec.title + ' · ' + (spec.dials.find(d => d.key === end)?.label ?? words(end)), part(n))
@@ -307,7 +349,7 @@ export function songTitle(
   }
   if (group === 'constellation') {
     const id = key || Object.keys(song.constellation ?? previous.constellation ?? {})[0]!
-    const slot = song.constellation?.[id] ?? previous.constellation?.[id]
+    const slot = copy && 'module' in copy ? copy : (song.constellation?.[id] ?? previous.constellation?.[id])
     const track = song.devices?.placed.find(d => d.key === 'constellation:' + id)?.track ?? slot?.channel
     const label = devices[id]?.dials.find(d => d.key === end)?.label
     return named(
@@ -322,27 +364,29 @@ export function songTitle(
     for (const lane of ['TapeA', 'TapeB'] as const)
       for (const control of ['Mute', 'Solo', 'Pan', 'Level'] as const)
         if (key === auxKey(lane, control)) return named(control, strip(lane))
+    const insert = insertOwners.get(key)
+    const power = powers.get(key)
+    if (power)
+      return switched(
+        device('strip:' + power.effect) + ' · Power',
+        effectTrack(power.bus),
+        Number(lead.after) < 0.5,
+      )
+    if (insert)
+      return named(
+        device('strip:' + insert.device) + ' · ' + label.split(' · ').at(-1)!,
+        effectTrack(insert.id),
+      )
+    // The equalizer of a strip has some of its fields among those of the mixer, so the mixer comes last.
     const bus = mixerOwners.get(key)
     if (bus) return named(label.split(' · ').at(-1)!, strip(bus))
-    const insert = insertOwners.get(key)
-    if (insert)
-      return named(device('strip:' + insert.device) + ' · ' + label.split(' · ').at(-1)!, strip(insert.id))
     if (key === 'effectChains' || key === 'avenue' || key === 'vintageFX') {
       const id = field || Object.keys(lead.after ?? lead.before ?? {})[0]!
-      if (key === 'effectChains') {
-        const left =
-          previous.settings.effectChains?.[id as keyof NonNullable<typeof previous.settings.effectChains>]
-        const right = song.settings.effectChains?.[id as keyof NonNullable<typeof song.settings.effectChains>]
-        const moved = movement(left ?? [], right ?? [], 'strip:', strip(id))
-        if (moved) return moved
-        return shifted('effect', strip(id))
-      }
-      if (key === 'avenue') {
-        const bus = id as keyof NonNullable<typeof song.settings.avenue>
-        if (!previous.settings.avenue?.[bus]) return gained('Avenue', strip(id))
-        if (!song.settings.avenue?.[bus]) return gone('Avenue', strip(id))
-      }
-      return named((key === 'avenue' ? 'Avenue' : 'EQ+') + ' · ' + words(end), strip(id))
+      const track = effectTrack(id as TrackId)
+      if (key === 'effectChains') return shifted('effect', track)
+      const name = device(key === 'avenue' ? 'strip:Avenue' : 'strip:EQ+')
+      if (end === (key === 'avenue' ? 'power' : 'on')) return switched(name + ' · Power', track, !!lead.after)
+      return named(name + ' · ' + words(end), track)
     }
     const app = isField(key) && instrumentFor(key)
     if (app) {
