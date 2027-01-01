@@ -1,3 +1,4 @@
+import { streamOutput } from '@waterfallmusic/sdk/constellation/fourotters'
 import { matchedShifter } from '@waterfallmusic/sdk/constellation/opalfall'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 import { type MasterSection, masterCoefficients, masterResponse } from '@waterfallsim/sdk/audio/mastering'
@@ -99,7 +100,9 @@ type Room = ReturnType<typeof roomPlan>
 
 /** The same sample loop runs in the worklet, the offline adapter and numerical tests.
  * All rings are per processor. No allocation or clock lookup in the sample loop. */
-export function mistKernel(rate: number, shifter = matchedShifter, inOrder = unroll) {
+export function mistKernel(rate: number, shifter = matchedShifter, inOrder = unroll, output = streamOutput) {
+  const leftOut = output(rate),
+    rightOut = output(rate)
   const frames = (ms: number) => Math.round((rate * ms) / 1000)
   const stereo = (ms: number) => [new Float32Array(frames(ms) + 2), new Float32Array(frames(ms) + 2)] as const
   const pre = stereo(1000)
@@ -183,8 +186,11 @@ export function mistKernel(rate: number, shifter = matchedShifter, inOrder = unr
       motion = gate * next.motion
       send = gate * next.send
     } else if (plan.filters.length !== next.filters.length) {
+      // The other filters start from silence, in the middle of a wave.
       eqL = equalizer()
       eqR = equalizer()
+      leftOut.switchMode()
+      rightOut.switchMode()
     }
     if (!next.freeze) {
       capture = 0
@@ -289,8 +295,8 @@ export function mistKernel(rate: number, shifter = matchedShifter, inOrder = unr
         side = (u - v) * 0.5 * width
       const peak = Math.max(Math.abs(mid + side), Math.abs(mid - side))
       pressure = Math.min(pressure + release * (1 - pressure), 0.94 / Math.max(peak, 0.94))
-      left[n] = (mid + side) * (p.limit ? pressure : 1)
-      right[n] = (mid - side) * (p.limit ? pressure : 1)
+      left[n] = leftOut.sample((mid + side) * (p.limit ? pressure : 1))
+      right[n] = rightOut.sample((mid - side) * (p.limit ? pressure : 1))
     }
   }
   /** What goes round in the frozen room, once for each freeze: the last delay length of
@@ -320,7 +326,7 @@ const makeRoom = ${mistKernel.toString()}
 registerProcessor('wf-highmist', class extends AudioWorkletProcessor {
   constructor() {
     super()
-    this.room = makeRoom(sampleRate, ${matchedShifter.toString()}, ${unroll.toString()})
+    this.room = makeRoom(sampleRate, ${matchedShifter.toString()}, ${unroll.toString()}, ${streamOutput.toString()})
     this.open = true
     this.port.onmessage = ({data}) => {
       if (data?.held) this.room.load(data.held)

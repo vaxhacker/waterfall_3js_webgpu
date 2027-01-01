@@ -1,5 +1,6 @@
 import { fourier } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { streamOutput } from '@waterfallmusic/sdk/constellation/fourotters'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
@@ -146,7 +147,10 @@ export function opalKernel(
   board: ReturnType<typeof opalBoard>,
   shifter = matchedShifter,
   makeQueue: typeof pulseQueue = pulseQueue,
+  output = streamOutput,
 ) {
+  const leftOut = output(rate),
+    rightOut = output(rate)
   const size = 2 ** Math.round(Math.log2(rate * 0.021))
   const hop = size / 4,
     half = size / 2,
@@ -171,6 +175,8 @@ export function opalKernel(
     wheel: new Float32Array(0),
     feedback: new Float32Array(size * 2),
     phase: new Float64Array(half + 1),
+    /** What goes into the wheel, without the jump when the taps change. */
+    entry: output(rate),
     overlap: new Float32Array(size),
     note: 0,
     goal: 0,
@@ -180,6 +186,9 @@ export function opalKernel(
     repeat: shifter(rate, size * 2 - 4),
     left: 1,
     right: 1,
+    /** Where the two gains above go. */
+    toLeft: 1,
+    toRight: 1,
     delay: 0,
     gate: 1,
     level: 1,
@@ -258,8 +267,12 @@ export function opalKernel(
             ? (2 * i) / Math.max(1, count - 1) - 1
             : board.roll(p.seed!, row, i) * 2 - 1
       const position = count > 1 ? (pan * p.width!) / 100 : 0
-      v.left = Math.sqrt(1 - position)
-      v.right = Math.sqrt(1 + position)
+      v.toLeft = Math.sqrt(1 - position)
+      v.toRight = Math.sqrt(1 + position)
+      if (first) {
+        v.left = v.toLeft
+        v.right = v.toRight
+      }
     }
   }
   function pitches(p: Patch) {
@@ -327,6 +340,17 @@ export function opalKernel(
     const reset = !patch || patch.panic !== p.panic
     if (reset) clear()
     const active = Math.max(1, p.notes!)
+    // The echoes of a tap that goes away stop at once, and the others get another level
+    // and pitch. A new tap comes in from silence.
+    if (count !== active) {
+      leftOut.switchMode()
+      rightOut.switchMode()
+      for (let i = 0; i < active; i++) {
+        const v = voices[i]!
+        if (i >= count) v.entry = output(rate)
+        v.entry.switchMode()
+      }
+    }
     for (let i = 0; i < voices.length; i++) {
       const v = voices[i]!
       if (i < active && !v.wheel.length) v.wheel = new Float32Array(capacity)
@@ -447,6 +471,8 @@ export function opalKernel(
           wheel = v.wheel
         const echo = wheel[head]!
         wheel[head] = 0
+        v.left += (v.toLeft - v.left) * fade
+        v.right += (v.toRight - v.right) * fade
         a += echo * v.left
         b += echo * v.right
         const at = (head + v.delay) % capacity
@@ -454,6 +480,7 @@ export function opalKernel(
         if (p.algorithm && p.notes) voice = v.overlap[cursor % hop]!
         else if (v.ratio === 1) voice = source[(cursor + size) % (size * 2)]!
         else voice = v.direct.tick(source, cursor, 1 - v.ratio)
+        voice = v.entry.sample(voice)
         v.level += (v.gate - v.level) * fade
         wheel[at] = limit(wheel[at]! + voice * v.level)
         v.feedback[cursor] = echo
@@ -468,8 +495,8 @@ export function opalKernel(
           wheel[to] = limit(wheel[to]! + (regenerated * p.feedback) / 100)
         }
       }
-      outL[n] = limit(a * gain)
-      outR[n] = limit(b * gain)
+      outL[n] = leftOut.sample(limit(a * gain))
+      outR[n] = rightOut.sample(limit(b * gain))
       if (++head === capacity) head = 0
       if (++cursor === size * 2) cursor = 0
       if (p.correct && cursor % size === 0) {
@@ -500,7 +527,7 @@ export function opalSource() {
     registerProcessor('wf-opalfall', class extends AudioWorkletProcessor {
       constructor() {
         super()
-        this.engine = createKernel(sampleRate, transform, controls, ${matchedShifter.toString()}, ${pulseQueue.toString()})
+        this.engine = createKernel(sampleRate, transform, controls, ${matchedShifter.toString()}, ${pulseQueue.toString()}, ${streamOutput.toString()})
         this.port.onmessage = ({ data }) => {
           if (!data) this.engine = null
           else if (data.patch) this.engine.configure(data.patch, data.root, data.tempo)

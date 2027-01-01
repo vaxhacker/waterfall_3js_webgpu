@@ -1,4 +1,5 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { streamOutput } from '@waterfallmusic/sdk/constellation/fourotters'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
@@ -123,6 +124,7 @@ export function sprayKernel(
   rate: number,
   tools: ReturnType<typeof sprayTools>,
   makeQueue: typeof pulseQueue = pulseQueue,
+  output = streamOutput,
 ) {
   const ms = rate / 1000
   const memory = Math.ceil(2 * rate)
@@ -142,7 +144,19 @@ export function sprayKernel(
   let patch: Patch | undefined,
     clock: Frame | undefined,
     seconds = 0
+  // The gains that glide to another setting, as amounts from 0 to 1.
+  const mix = { send: 0, blur: 0, feedback: 0, duck: 0, recycle: 0 }
+  const gains = (p: Patch) => ({
+    send: p.send! / (100 * Math.sqrt(p.voices!)),
+    blur: p.smear! / 100,
+    feedback: p.repeats! / 100,
+    duck: p.duck! / 100,
+    recycle: p.recycle! / 100,
+  })
+  let goal = { ...mix }
   function configure(next: Patch, tempo: number) {
+    goal = gains(next)
+    if (!patch) Object.assign(mix, goal)
     patch = next
     if (tempo > 0 && Number.isFinite(tempo)) seconds = 15 / tempo
   }
@@ -199,6 +213,8 @@ export function sprayKernel(
       pan: [0, -0.6, 0.6, -0.21][i]!,
       delay: 0,
       gain: 0,
+      outA: output(rate),
+      outB: output(rate),
     }
   })
   function diffuser(lengths: number[]) {
@@ -229,9 +245,6 @@ export function sprayKernel(
       outR.fill(0)
       return
     }
-    const blur = p.smear! / 100,
-      feedback = p.repeats! / 100
-    const send = p.send! / (100 * Math.sqrt(p.voices!))
     for (let n = 0; n < outL.length; n++, count++) {
       const now = time + n / rate
       while (pulses.next && pulses.next.time <= now) clock = pulses.take()
@@ -250,6 +263,11 @@ export function sprayKernel(
         last = count
       }
 
+      mix.send += (goal.send - mix.send) * smooth
+      mix.blur += (goal.blur - mix.blur) * smooth
+      mix.feedback += (goal.feedback - mix.feedback) * smooth
+      mix.duck += (goal.duck - mix.duck) * smooth
+      mix.recycle += (goal.recycle - mix.recycle) * smooth
       let l = 0,
         r = 0,
         weight = 0
@@ -274,31 +292,37 @@ export function sprayKernel(
       l /= Math.max(1, weight)
       r /= Math.max(1, weight)
       // The feedback coefficient is <1 even with all readers coincident.
-      left[count % memory] = limit(x + (l * p.recycle!) / 100)
-      right[count % memory] = limit(y + (r * p.recycle!) / 100)
+      left[count % memory] = limit(x + l * mix.recycle)
+      right[count % memory] = limit(y + r * mix.recycle)
 
       let echoL = 0,
         echoR = 0
       for (let i = 0; i < taps.length; i++) {
         const tap = taps[i]!,
           target = p.echo! * ms * tap.ratio
-        tap.delay = tap.delay ? tap.delay + (target - tap.delay) * smooth : target
+        // A glide from far away would race through the echoes at more than four times
+        // their speed. Go there at once instead, and fade.
+        if (Math.abs(target - tap.delay) * smooth > 3) {
+          tap.delay = target
+          tap.outA.switchMode()
+          tap.outB.switchMode()
+        } else tap.delay += (target - tap.delay) * smooth
         tap.gain += ((i < p.voices! ? 1 : 0) - tap.gain) * smooth
         const at = count % tap.length,
           d = Math.floor(tap.delay),
           f = tap.delay - d
         const j = (at + tap.length - d) % tap.length,
           k = (j + tap.length - 1) % tap.length
-        const u = tap.a[j]! * (1 - f) + tap.a[k]! * f
-        const v = tap.b[j]! * (1 - f) + tap.b[k]! * f
-        tap.a[at] = limit(l + v * feedback) * tap.gain
-        tap.b[at] = limit(r + u * feedback) * tap.gain
+        const u = tap.outA.sample(tap.a[j]! * (1 - f) + tap.a[k]! * f)
+        const v = tap.outB.sample(tap.b[j]! * (1 - f) + tap.b[k]! * f)
+        tap.a[at] = limit(l + v * mix.feedback) * tap.gain
+        tap.b[at] = limit(r + u * mix.feedback) * tap.gain
         echoL += u * (1 - tap.pan) * tap.gain
         echoR += v * (1 + tap.pan) * tap.gain
       }
-      const duck = 1 / (1 + peak * p.duck! * 0.12)
-      const wetL = l + send * (echoL * (1 - blur) + blur * smearL(echoL))
-      const wetR = r + send * (echoR * (1 - blur) + blur * smearR(echoR))
+      const duck = 1 / (1 + peak * mix.duck * 12)
+      const wetL = l + mix.send * (echoL * (1 - mix.blur) + mix.blur * smearL(echoL))
+      const wetR = r + mix.send * (echoR * (1 - mix.blur) + mix.blur * smearR(echoR))
       outL[n] = Math.tanh(wetL * duck * 0.83)
       outR[n] = Math.tanh(wetR * duck * 0.83)
     }
@@ -313,7 +337,7 @@ export function spraySource() {
     registerProcessor('wf-sprayglass', class extends AudioWorkletProcessor {
       constructor() {
         super()
-        this.engine = kernel(sampleRate, tools, ${pulseQueue.toString()})
+        this.engine = kernel(sampleRate, tools, ${pulseQueue.toString()}, ${streamOutput.toString()})
         this.port.onmessage = ({data}) => {
           if (data === null) this.engine = null
           else if (data.patch) this.engine.configure(data.patch, data.tempo)
