@@ -7,6 +7,7 @@ import {
   sampleDial,
 } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { bufferedHost, processorLoad, processorPort } from '@waterfallmusic/sdk/constellation/voices'
 
 const dials: Dial[] = [
   sampleDial('sourceCard', 'Tape', held(0)),
@@ -272,6 +273,7 @@ registerProcessor('wf-loop-tavern', class extends AudioWorkletProcessor {
     this.deck = deck(sampleRate)
     this.port.onmessage = ({ data }) => {
       if (data === null) this.live = false
+      else if (data === 'received') this.port.postMessage(data)
       else if (typeof data === 'number') this.deck.launch(data)
       else if ('frame' in data) this.deck.queue(data)
       else this.deck.update(data)
@@ -289,9 +291,13 @@ registerProcessor('wf-loop-tavern', class extends AudioWorkletProcessor {
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const input = ctx.createGain()
   const rate = ctx.sampleRate
-  let offline: ScriptProcessorNode | undefined, live: AudioWorkletNode | undefined
+  let script: ScriptProcessorNode | undefined
+  let live: ReturnType<typeof processorPort> | undefined
+  let loading: ReturnType<typeof processorLoad> | undefined
   let deck: ReturnType<typeof tavernDeck> | undefined
   let controls: TapeControls | undefined,
+    // The same without the CCs, as the deck was last told.
+    panel: TapeControls | undefined,
     first: number | undefined,
     closed = false
   let tempo = 120
@@ -306,7 +312,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   }
   const waiting: TapeEvent[] = []
   function queue(event: TapeEvent) {
-    if (live) live.port.postMessage(event)
+    if (live) live.send(event)
     else if (deck) deck.queue(event)
     else waiting.push(event)
   }
@@ -320,12 +326,11 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     }
   }
   function launch(frame: number) {
-    if (live) live.port.postMessage(frame)
+    if (live) live.send(frame)
     else deck?.launch(frame)
   }
   function refresh() {
-    if (controls)
-      live!.port.postMessage({ ...controls, signal: preparedSample(controls.patch.sourceCard!).signal })
+    if (controls) live!.send({ ...controls, signal: preparedSample(controls.patch.sourceCard!).signal })
     if (first !== undefined) launch(first)
     waiting.splice(0).forEach(queue)
   }
@@ -335,9 +340,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     if (controls) deck.update({ ...controls, signal: preparedSample(controls.patch.sourceCard!).signal })
     if (first !== undefined) deck.launch(first)
     waiting.splice(0).forEach(queue)
-    offline = ctx.createScriptProcessor(512, 2, 2)
+    script = ctx.createScriptProcessor(512, 2, 2)
     let frame = Math.round(ctx.currentTime * rate)
-    offline.onaudioprocess = ({ inputBuffer: from, outputBuffer: to }) => {
+    script.onaudioprocess = ({ inputBuffer: from, outputBuffer: to }) => {
       deck?.render(
         frame,
         from.getChannelData(0),
@@ -347,42 +352,50 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       )
       frame += to.length
     }
-    input.connect(offline).connect(output)
+    input.connect(script).connect(output)
   }
-  if ('startRendering' in ctx || !ctx.audioWorklet) buffered()
-  else
-    void install(ctx)
-      .then(() => {
-        if (closed) return
-        live = new AudioWorkletNode(ctx, 'wf-loop-tavern', {
-          outputChannelCount: [2],
-          channelCount: 2,
-          channelCountMode: 'explicit',
-        })
-        input.connect(live).connect(output)
-        refresh()
+  // A script processor sounds up to two of its buffers late, which is 21 ms. An export
+  // would play this loop behind the drums, so there only the worklet will do.
+  if (bufferedHost(ctx)) buffered()
+  else {
+    const installed = install(ctx).then(() => {
+      if (closed || ctx.state === 'closed') return
+      const node = new AudioWorkletNode(ctx, 'wf-loop-tavern', {
+        outputChannelCount: [2],
+        channelCount: 2,
+        channelCountMode: 'explicit',
       })
-      .catch(buffered)
+      live = processorPort(ctx, node, 'Loop Tavern')
+      input.connect(node).connect(output)
+      refresh()
+    })
+    loading = processorLoad(ctx, 'Loop Tavern', installed)
+  }
   return {
     input,
+    get ready() {
+      return live ? live.ready : loading?.ready
+    },
     update(p, root, bpm) {
       if (closed) return
       tempo = bpm
       const frame = Math.round(ctx.currentTime * rate)
       while (pending.length && pending[0]!.frame <= frame) heldCC = pending.shift()!.overrides
-      const next = readings(heldCC ? { ...p, ...heldCC } : p, root)
-      const { increment, delay } = next
+      const before = panel
+      panel = readings(p, root)
+      controls = heldCC ? readings({ ...p, ...heldCC }, root) : panel
+      // The deck plays the CCs by itself, at their frames. Told again from here, a CC
+      // could come after the next one and take it back.
       if (
-        controls &&
-        controls.increment === increment &&
-        controls.delay === delay &&
-        dials.every(d => controls!.patch[d.key] === next.patch[d.key])
+        before &&
+        before.increment === panel.increment &&
+        before.delay === panel.delay &&
+        dials.every(d => before.patch[d.key] === p[d.key])
       )
         return
-      const swap = controls?.patch.sourceCard !== p.sourceCard
-      controls = next
+      const swap = before?.patch.sourceCard !== p.sourceCard
       const message = swap ? { ...controls, signal: preparedSample(p.sourceCard!).signal } : controls
-      if (live) live.port.postMessage(message)
+      if (live) live.send(message)
       else deck?.update(message)
     },
     pulse(p, { time, root, gesture }) {
@@ -420,12 +433,11 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     close() {
       closed = true
       input.disconnect()
-      live?.port.postMessage(null)
-      live?.port.close()
-      live?.disconnect()
-      if (offline) offline.onaudioprocess = null
-      offline?.disconnect()
-      controls = deck = undefined
+      loading?.close()
+      live?.close()
+      if (script) script.onaudioprocess = null
+      script?.disconnect()
+      controls = panel = deck = undefined
     },
   }
 }

@@ -840,7 +840,7 @@ async function removeAndUndo() {
 /** The picker in the header adds a device to this track. Escape closes the
  * picker and leaves the mixer window open. */
 async function addByHand() {
-  const { tab, chain, folded, shot } = await open(1440, 960)
+  const { tab, chain, add, folded, shot } = await open(1440, 960)
   await tab.evaluate(() => window.waterfallMusic.transport.play())
   const opener = button(chain, 'Add device')
   await opener.click()
@@ -858,9 +858,18 @@ async function addByHand() {
   await search.press('Enter')
   await picker.waitFor({ state: 'hidden' })
   assert.deepEqual((await folded()).at(-1), ['1:chain:glassfin', false])
-  // The song says no with a sentence, and nothing breaks.
-  await tab.evaluate(() => window.find('music-track-chain')[0].add({ key: 'chain:glassfin' }))
-  assert.notEqual(await chain.locator('p.reason').innerText(), '')
+  // A second one is a copy of its own. Only one PX can write the steps of a track, and
+  // these have theirs, so the song says no with a sentence and nothing breaks.
+  const glassfins = () => chain.locator('rack-device[data-device^="glassfin"]').count()
+  await add('chain:glassfin')
+  assert.equal(await glassfins(), 2)
+  assert.equal(await chain.locator('p.reason').textContent(), '')
+  const sources = chain.locator('rack-device[data-device="px"]')
+  assert.equal(await sources.count(), 1)
+  await add('px')
+  assert.equal(await chain.locator('p.reason').textContent(), 'PX-24XXL is already on this track')
+  assert.equal(await sources.count(), 1)
+  assert.equal(await glassfins(), 2)
   assert.ok(await tab.evaluate(() => window.waterfallMusic.transport.playing))
   await tab.context().close()
 }

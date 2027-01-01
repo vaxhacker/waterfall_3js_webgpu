@@ -1,15 +1,35 @@
 /** Studio adds its native strip effects to the standalone Web Audio rack. */
 import type { Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { StripProcessors as RackProcessors } from '@waterfallmusic/sdk/constellation/strips'
-import type { HostedInsert } from '@waterfallsim/studio/scene/effect-chains'
-import { deviceKeys } from '@waterfallsim/studio/scene/insert-design'
+import { effectOrder, type HostedInsert } from '@waterfallsim/studio/scene/effect-chains'
+import {
+  bindingDefault,
+  deviceKeys,
+  type LocalKey,
+  type TrackId,
+} from '@waterfallsim/studio/scene/insert-design'
 import { createInsert } from '@waterfallsim/studio/scene/insert'
 import type { InsertFrame } from '@waterfallsim/studio/scene/insert-path'
-import { rackSeconds, roomWait } from '@waterfallsim/studio/scene/audio-timing'
+import { rackSeconds, roomWait, type TimingState } from '@waterfallsim/studio/scene/audio-timing'
 import { avenueSeconds } from '@waterfallsim/studio/scene/avenue'
 import { emptyCopies, musicProcessing, type Copies, type NativeCopy } from '@waterfallmusic/sdk/effect-copies'
 
 export { InsertClock } from '@waterfallmusic/sdk/constellation/strips'
+
+/** Seconds between the heads of a SPACEDUB, beyond the longest echo of other effects. The
+ * ME-201 can add a third head three beats away at 40 BPM (4.5 s). Bound all head
+ * selections, including independent physical heads (up to 4.4 s). */
+export function tapeWait(s: TimingState, id: TrackId) {
+  const key = deviceKeys(id)
+  const read = (field: LocalKey) => s[key[field]] ?? bindingDefault(key[field])
+  const tape =
+    effectOrder(s, id).includes('SPACEDUB') &&
+    Math.round(read('audioDubModel')) === 2 &&
+    Math.round(read('audioEchoMachine')) !== 7 &&
+    read('audioDubBypass') < 0.5 &&
+    read('audioDubMix') > 0
+  return tape ? 4.5 : 0
+}
 
 export class StripProcessors extends RackProcessors {
   private readonly paths = new WeakMap<BaseAudioContext, Map<string, ReturnType<typeof createInsert>>>()
@@ -53,16 +73,14 @@ export class StripProcessors extends RackProcessors {
       index,
       frames,
       ...(effect === 'EQ' ? { equalizer: initial } : {}),
-      ...(effect === 'Reverb' || effect === 'MISTBANK' || effect === 'BLKH0LE'
-        ? {
-            roomWait: (audioTempo: number) =>
-              roomWait(Object.assign(frameFor(copy), { audioTempo }), strip, keys),
-          }
-        : {}),
+      roomWait: audioTempo => {
+        const frame = Object.assign(frameFor(copy), { audioTempo })
+        return roomWait(frame, strip, keys) + tapeWait(frame, strip)
+      },
       create: (output, readKey, library) => {
         const ctx = output.context
         const input = ctx.createGain()
-        const path = createInsert(strip, input, output, readKey, undefined, library, true, undefined, true)
+        const path = createInsert(strip, input, output, readKey, undefined, library, true, undefined, key)
         const paths = this.paths.get(ctx) ?? new Map()
         this.paths.set(ctx, paths)
         paths.set(key, path)

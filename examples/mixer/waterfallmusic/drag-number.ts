@@ -43,6 +43,7 @@ export class DragNumber extends LitElement {
   private begun = 0
   private from: { id: number; x: number; y: number; value: number; moved: boolean } | undefined
   private typing = false
+  /** The timer that ends a turn of the wheel. */
   private wheeled: number | undefined
 
   constructor() {
@@ -54,7 +55,7 @@ export class DragNumber extends LitElement {
   }
   /** Forget a pending edit when the owner replaces the value being edited. */
   discard() {
-    window.clearTimeout(this.wheeled)
+    this.unwind()
     this.typing = false
     this.from = this.draft = undefined
     this.requestUpdate()
@@ -76,12 +77,24 @@ export class DragNumber extends LitElement {
     this.draft = next
     emit(this, 'number-input', next)
   }
-  private commit() {
+  private unwind() {
     window.clearTimeout(this.wheeled)
+    this.wheeled = undefined
+  }
+  private commit() {
+    this.unwind()
     const { draft } = this
     this.draft = undefined
     if (draft !== undefined && draft !== this.begun) emit(this, 'number-change', draft)
     this.requestUpdate()
+  }
+  /** A key ends the turn of the wheel before it, and goes on from the number that it
+   * reached. The owner may not have handed that number back yet. */
+  private land() {
+    const { draft } = this
+    if (this.wheeled === undefined || draft === undefined) return
+    this.commit()
+    this.draft = this.begun = draft
   }
   private typed() {
     if (!this.typing) return
@@ -117,6 +130,7 @@ export class DragNumber extends LitElement {
   private readonly key = (event: KeyboardEvent) => {
     const { key } = event
     const by = { ArrowUp: 1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[key]
+    if (key !== 'Escape') this.land()
     if (by) {
       event.preventDefault()
       this.typing = false

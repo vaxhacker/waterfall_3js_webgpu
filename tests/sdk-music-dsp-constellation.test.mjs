@@ -2,9 +2,11 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { db, defaults, modules, rate, rms, step, tone } from './music-dsp.mjs'
 
-const { mill, reed, tide, otters, chop } = await modules({
+const { mill, reed, tide, otters, chop, fft, mist, cavern, opal, spray, rice } = await modules({
   mill: 'constellation/millwheel', reed: 'constellation/bentreed',
   tide: 'constellation/undertide', otters: 'constellation/fourotters', chop: 'constellation/chopmarina',
+  fft: '@waterfallsim/sdk/audio/fourier', mist: 'constellation/highmist', cavern: 'constellation/cavern',
+  opal: 'constellation/opalfall', spray: 'constellation/sprayglass', rice: 'constellation/wildrice',
 })
 
 // Read the channel policy and gains from the Web Audio graph assembled by the device.
@@ -157,4 +159,69 @@ test('a straight Bent Reed curve nulls through the two-times oversampler', t => 
   assert.equal(frames, reed.device.latency({}))
   assert.ok(error < 1e-7)
   assert.deepEqual(y, silence, 'mono feeds both ears')
+})
+
+test('a switch or a program does not crack in the middle of a chord', async t => {
+  const engines = {
+    highmist() {
+      const room = mist.mistKernel(rate)
+      return { set: p => room.update(mist.roomPlan(p, rate)), play: room.process }
+    },
+    cavern() {
+      const field = cavern.cavernKernel(rate)
+      return { set: p => field.receive({ plan: cavern.circuit(p, rate), clear: false, tap: false }), play: field.process }
+    },
+    opalfall() {
+      const falls = opal.opalKernel(rate, fft.fourier, opal.opalBoard())
+      return { set: p => falls.configure(p, 110, 120), play: falls.process }
+    },
+    sprayglass() {
+      const glass = spray.sprayKernel(rate, spray.sprayTools())
+      return { set: p => glass.configure(p, 120), play: glass.render }
+    },
+    wildrice() {
+      const pot = rice.riceKernel(rate)
+      let plan
+      return { set: p => { plan = rice.ricePlan(p) }, play: (l, r, left, right) => pot.process(plan, l, left, right) }
+    },
+  }
+  const program = (model, name) => ({ ...defaults(model.device), ...model.device.presets.find(p => p.name === name).patch })
+  const cases = [
+    [mist, 'high pass off', { hp: 0 }], [mist, 'low pass off', { lp: 0 }],
+    [cavern, 'microphone', { capsule: 2 }], [cavern, 'surface', { surface: 1 }],
+    [opal, 'width', { width: -100 }], [opal, 'scatter', { pan: 2 }], [opal, 'taps', { notes: 0 }],
+    [spray, 'echo time', { echo: 400 }], [spray, 'Stiletto', program(spray, 'Stiletto')],
+    [rice, 'offset', { offset: 1 }], [rice, 'mod amount', { amount: 120 }],
+  ]
+  // Two seconds to fill the echoes, then a change and back again, ten in all, at
+  // different places of the waves. Blocks are 128 frames, 2.7 ms.
+  const block = 128, changes = Array.from({ length: 10 }, (_, k) => 750 + 79 * k)
+  const src = new Float32Array(block * 1640)
+  for (let i = 0; i < src.length; i++)
+    for (const hz of [220, 277.2, 329.6]) src[i] += .14 * Math.sin(2 * Math.PI * hz * i / rate)
+  for (const [model, name, edit] of cases) {
+    const { set, play } = engines[model.device.id]()
+    const first = defaults(model.device), out = [new Float32Array(src.length), new Float32Array(src.length)]
+    set(first)
+    for (let i = 0; i < src.length / block; i++) {
+      if (changes.includes(i)) set(changes.indexOf(i) % 2 ? first : { ...first, ...edit })
+      const [from, to] = [i * block, (i + 1) * block]
+      const dry = src.subarray(from, to)
+      play(dry, dry, ...out.map(side => side.subarray(from, to)), from / rate)
+    }
+    // The largest jump from one sample to the next, in the 25 ms after a change and elsewhere.
+    let crack = 0, usual = 0
+    for (const side of out) for (let i = 700 * block; i < side.length; i++) {
+      const jump = Math.abs(side[i] - side[i - 1])
+      const since = Math.min(...changes.map(at => i - at * block).filter(n => n >= 0))
+      if (since < 1200) crack = Math.max(crack, jump)
+      else usual = Math.max(usual, jump)
+    }
+    const text = model.device.id + ' ' + name + ': ' + crack.toFixed(3) + ' against ' + usual.toFixed(3)
+    t.diagnostic(text)
+    assert.ok(crack < 1.5 * usual, text)
+    // What an echo took in at the change comes out of it later. A deep Mod amount
+    // races through its recording, which is loud at any time.
+    if (name !== 'mod amount') assert.ok(usual < .15, text)
+  }
 })

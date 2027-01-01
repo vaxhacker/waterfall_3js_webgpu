@@ -14,6 +14,7 @@ const api = await bundle(`
   export { MusicTransport, renderParts, renderSong } from '@waterfallmusic/sdk/transport'
   export { MusicDocuments } from '@waterfallmusic/sdk/documents'
   export { MusicHistory } from '@waterfallmusic/sdk/history'
+  export { addDevice } from '@waterfallmusic/sdk/track-devices'
   export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
 `)
 const desk = t => open(t, api)
@@ -36,7 +37,9 @@ for (const rateKey of [undefined, 'rateA', 'rateB']) {
     t.after(() => song.close())
     song.sequence.clock(120, 16)
     song.sequence.setBars(16)
-    const pan = 'audioMixFallsPan'
+    // A strip without a track would ignore the LFO, and then nothing moves.
+    song.addAudioTrack()
+    const pan = 'audioMixFallsPan', pans = new Set()
     const index = rateKey === 'rateB' ? 1 : 0
     song.connect(pan, 1 << index, true)
     if (rateKey) song.connect(rateKey, 1, true)
@@ -51,11 +54,13 @@ for (const rateKey of [undefined, 'rateA', 'rateB']) {
       const offline = song.frame(at, true, true)
       for (const frame of [live, offline]) {
         assert.equal(frame[pan], expected[pan])
+        pans.add(frame[pan])
         near(frame.lfoClock.cycles[index], expected.lfoClock.cycles[index], 1e-8)
       }
       // Reading another part of the score must not rewind either clock.
       song.frame(0)
     }
+    assert.ok(pans.size > 1, 'the LFO moves the pan')
     // A bounce can rewind without resetting a playing desk.
     song.frame(0, true, true)
     song.update(31 + tick, tick)
@@ -92,6 +97,7 @@ test('Ping-Pong returns to the same feedback phase on either side of 30 seconds'
   t.after(() => song.close())
   song.sequence.clock(120, 16)
   song.sequence.setBars(16)
+  song.addAudioTrack()
   const pan = 'audioMixFallsPan'
   song.connect(pan, 1, true)
   song.connect('rateA', 1, true)
@@ -113,6 +119,7 @@ test('Ping-Pong returns to the same feedback phase on either side of 30 seconds'
       outward.set(frame.time.toFixed(6), frame)
     }
   }
+  assert.ok(new Set([...outward.values()].map(frame => frame.pan)).size > 1, 'the LFO moves the pan')
   song.frame(0, true, true)
   song.frame(0)
   for (let step = steps; step < steps + 19; step++) {
@@ -170,6 +177,8 @@ test('scheduled changes agree with full frames and never leak through a retained
     t.after(() => desk.close())
     desk.audio.enabled = true
     desk.addMidiTrack()
+    // The LFO below turns the pan of this track. A strip without one ignores it.
+    desk.addAudioTrack()
     desk.connect('audioMixFallsPan', 1, true)
     desk.tune({ audioWf33X: 13 })
   }
@@ -225,6 +234,8 @@ test('scheduled changes agree with full frames and never leak through a retained
 test('tuning and single dial reads leave the full live panel snapshot deferred', t => {
   const song = new api.MusicProject()
   t.after(() => song.close())
+  // A strip without a track would ignore the LFO, and then nothing moves.
+  song.addAudioTrack()
   song.connect('audioMixFallsPan', 1, true)
   song.audio.enabled = true
   let heard
@@ -289,9 +300,9 @@ test('playback patch keeps offline and isolated PX reads out of live controls', 
   const song = new api.MusicProject()
   t.after(() => song.close())
   song.addMidiTrack()
+  const key = `audioMix${song.addAudioTrack()}Pan`
   song.sequence.clock(120, 16)
   song.audio.enabled = true
-  const key = 'audioMixFallsPan'
   const pattern = song.sequence.pattern(1)
   pattern.on = true
   pattern.sync = false
@@ -1315,6 +1326,160 @@ test('Undo past Open starts the other song with its first round', async t => {
   assert.deepEqual(attacks(0.3), { clicks: [], sent: [] })
 })
 
+// When the first Undo comes, in seconds after Play. One way takes 2 s, so 2.56 is on the way back.
+for (const [way, pingPong, at] of [['', false, 0.145], [' with Ping-Pong', true, 0.145], [' on the way back', true, 2.56]]) {
+  test('two quick Undos leave sound and MIDI on the same loop' + way, async t => {
+    const { s, song, ctx, transport, run, struck, clicks, history } = revisable(t)
+    s.setStep(1, 1, { velocity: 100 })
+    s.setStep(1, 7, { velocity: 72 })
+    transport.pingPong = pingPong
+    transport.setLoopRange({ start: 0, length: 4 })
+    history.look()
+    song.tune({ audioMixFallsPan: 45 })
+    history.look()
+    transport.setLoopRange()
+    history.look()
+    await transport.play()
+    const { start } = transport
+    run(start + at)
+    assert.ok(history.undo())
+    // The player of the short loop is booked 16 ms ahead. The second Undo comes 8 ms
+    // after the first, while that player still waits. It only turns the pan back.
+    ctx.currentTime += 0.008
+    t.mock.timers.tick(8)
+    const renders = song.receiver.render.mock.callCount()
+    assert.ok(history.undo())
+    assert.equal(song.settings.audioMixFallsPan, 0)
+    run(start + at + 3)
+    assert.equal(song.receiver.render.mock.callCount(), renders, 'the pan needs no new sound')
+    const due = struck().filter(([time]) => time < at + 2.95)
+    agree(clicks(at + 2.95), due, 'sound')
+    // Four sixteenths last 0.5 s. With Ping-Pong a round trip has six, 0.75 s.
+    const last = due.slice(-3)
+    assert.deepEqual(last.map(([, level]) => level), [100, 100, 100])
+    for (const i of [1, 2]) near(last[i][0] - last[i - 1][0], pingPong ? 0.75 : 0.5, 1e-6, 'a round')
+  })
+
+  test('quick Undos let go of a held Pitch Pool button and keep the same loop' + way, async t => {
+    const { s, song, ctx, transport, run, history, attacks } = revisable(t)
+    // Without joined repeats every note lies within its own sixteenth, also on the way back.
+    s.setGenerator(1, { active: 'pitchpool', patches: { pitchpool: { ...api.generatorDefaults(api.generators.pitchpool), tie: 0 } } })
+    transport.pingPong = pingPong
+    transport.setLoopRange({ start: 0, length: 8 })
+    history.look()
+    song.tune({ audioMixFallsPan: 45 })
+    history.look()
+    transport.setLoopRange()
+    history.look()
+    await transport.play()
+    const again = () => {
+      // The next players take over within 60 ms, also between dense notes.
+      run(ctx.currentTime + 0.06)
+      const heard = attacks(3)
+      const [clicks, sent] = [heard.clicks, heard.sent].map(list => list.filter(time => time < 2.99))
+      assert.equal(clicks.length, sent.length)
+      // Both are rounded to a millisecond.
+      for (const [i, time] of sent.entries()) near(clicks[i], time, 0.0011)
+      return sent.length
+    }
+    run(transport.start + at)
+    // The button is down before the first Undo, and then only between the two.
+    const release = s.holdGenerator(1, 'pitchpool', { hush: 1 })
+    run(ctx.currentTime + 0.05)
+    assert.ok(history.undo())
+    ctx.currentTime += 0.008
+    t.mock.timers.tick(8)
+    assert.ok(history.undo())
+    assert.ok(again() > 3)
+    release()
+    assert.ok(history.redo())
+    assert.ok(history.redo())
+    ctx.currentTime += 0.008
+    t.mock.timers.tick(8)
+    s.holdGenerator(1, 'pitchpool', { hush: 1 })
+    assert.ok(history.undo())
+    assert.ok(again() > 3)
+  })
+}
+
+for (const pingPong of [false, true])
+  test('an instrument that Undo brings back is silent until its first note' + (pingPong ? ' with Ping-Pong' : ''), async t => {
+    const { s, song, ctx, transport, run, history } = revisable(t)
+    const n = song.addMidiTrack()
+    api.addDevice(song, n, 'studio:choir')
+    // Step 13 begins 1.5 s into the song. Until then the Choir breathes behind a closed gate.
+    s.setStep(n, 13, { velocity: 80 })
+    // Another instrument holds one note all along.
+    song.receive('Drums', 1)
+    s.setNotes(1, { length: 16, notes: [{ at: 0, length: 16, note: 60, velocity: 127 }] })
+    transport.pingPong = pingPong
+    const voices = {}
+    for (const id of ['Choir', 'Drums']) {
+      const source = song.instruments.patch({ [id]: ctx.input(id) })[id]
+      voices[id] = ctx.createBufferSource()
+      voices[id].buffer = new Sound({ length: 3 * rate })
+      voices[id].buffer.sides[0].fill(1)
+      voices[id].connect(source)
+      voices[id].start(0)
+    }
+    const bus = { Choir: song.audioTo(n), Drums: song.destination(1) }
+    const heard = (id, from, to) => {
+      const others = ctx.players
+      ctx.players = [voices[id]]
+      const [sound] = ctx.listen(bus[id], from, to, 1)
+      ctx.players = others
+      return sound
+    }
+    history.look()
+    await transport.play()
+    const { start } = transport
+    run(start + 0.25)
+    for (const back of ['Undo', 'a second Undo']) {
+      song.removeMidiTrack(n)
+      history.look()
+      // The second one comes before the players of the removal have taken over.
+      if (back === 'Undo') run(ctx.currentTime + 0.1)
+      assert.ok(history.undo())
+      if (back === 'Undo') run(ctx.currentTime + 0.1)
+    }
+    run(start + 1.6)
+    // One sample is the rounding of this desk, where a cable and a gain meet at the same time.
+    const early = heard('Choir', 0, start + 1.5 - 1 / rate).filter(x => x).length
+    assert.ok(early <= 1, early + ' samples before its note')
+    assert.ok(heard('Choir', start + 1.51, start + 1.52).every(x => x > 0), 'its note')
+    const held = heard('Drums', start + 0.01, start + 1.49)
+    assert.ok(held.every(x => x === held[0] && x > 0), 'the note that is held meanwhile')
+  })
+
+for (const way of ['Undo', 'Undo with Ping-Pong chosen', 'Undo past Open', 'the same edit'])
+  test(way + ' ends a song without Loop that had already passed its new end', async t => {
+    const { s, ctx, transport, run, documents, history, attacks } = revisable(t)
+    transport.loop = false
+    // The choice stays while Loop is off, and then has no say.
+    transport.pingPong = way.includes('Ping-Pong')
+    const write = length =>
+      s.setNotes(1, { length, notes: [0, 8].map(at => ({ at, length: 1, velocity: 90, note: 60 })) })
+    write(16)
+    history.look()
+    if (way === 'Undo past Open') {
+      const file = documents.save()
+      write(32)
+      const longer = documents.save()
+      documents.load(file)
+      documents.load(longer)
+    } else write(32)
+    history.look()
+    await transport.play()
+    // One bar lasts 2 s. This is half a second into the second one.
+    run(transport.start + 2.495)
+    if (way === 'the same edit') write(16)
+    else assert.ok(history.undo())
+    await settle()
+    const { state, position } = transport.describe()
+    assert.deepEqual([state, position], ['stopped', 0])
+    assert.deepEqual(attacks(1), { clicks: [], sent: [] })
+  })
+
 // An edit takes a few milliseconds to cross from the old sound to the new one. An
 // attack in there would sound in part from both, while MIDI sends one of them.
 for (const place of ['between two sixteenths', 'delayed', 'with swing', 'in a strum'])
@@ -1425,7 +1590,7 @@ test('a song that nothing moves shares one frame between updates, also with a mo
   const project = new api.MusicProject()
   t.after(() => project.close())
   const plain = ({ ...frame }) => frame
-  const route = { key: 'audioMixWf33Pan', bit: 1, amount: .5 }
+  const route = { key: `audioMix${project.addAudioTrack()}Pan`, bit: 1, amount: .5 }
   for (const [name, off, routed] of [['all apps on', [], false], ['LFO Studio off', ['lfo'], true], ['all apps off', ['lfo', 'sensor', 'octopus'], true]]) {
     if (routed && !Object.keys(project.settings.routes).length) project.route(route)
     project.bypassedApps = off
@@ -1446,8 +1611,8 @@ test('a song that nothing moves shares one frame between updates, also with a mo
   assert.deepEqual(Object.keys(project.settings.routes), [route.key], 'the connection is kept')
   project.bypassedApps = []
   assert.notEqual(project.playbackFrame(1.1), project.playbackFrame(1.4), 'an LFO moves the dial again')
-  assert.notEqual(project.playbackFrame(1.1).audioMixWf33Pan, project.playbackFrame(1.4).audioMixWf33Pan)
-  assert.equal(project.settings.audioMixWf33Pan, 0, 'and never the song')
+  assert.notEqual(project.playbackFrame(1.1)[route.key], project.playbackFrame(1.4)[route.key])
+  assert.equal(project.settings[route.key], 0, 'and never the song')
 })
 
 test('editing a second instrument on one channel invalidates the sound while keeping the scene', async t => {

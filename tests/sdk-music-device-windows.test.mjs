@@ -486,6 +486,311 @@ test('Escape cancels a Rapids digit edit and keeps its window open', async t => 
   assert.equal(guests()[0], view)
 })
 
+test('Escape gives up what was typed in any field of a device, and the next one closes its window', async t => {
+  const { project, api, windows, settle, guests, deep, window } = await desk(t)
+  for (const [key, label, text] of [
+    ['generator:splitcurrent', 'Transpose A slot 1', '7'],
+    ['generator:luckycrate', 'Kit to recall', 'abc'],
+    ['strip:EQ+', 'Bass · Lift exact', '6'],
+    ['strip:Avenue', 'L Input value', '3'],
+    // This one edits the sound with every digit.
+    ['chain:onewave', 'Attack', '40'],
+    // This one puts its number back by itself and lets the key through.
+    ['constellation:threeweirs', 'Reel 2 Length steps value', '5'],
+    ['constellation:trailglass', 'Path 1 name', 'Draft'],
+  ]) {
+    const uid = api.addTo(project, 1, key)
+    await settle()
+    const device = () => api.devicesOn(project, 1).find(d => d.uid === uid)
+    void windows.open(device().bus ?? 1, uid)
+    await settle()
+    const [view] = guests()
+    const fields = deep('input[type=number], input[type=text]', view)
+    const field = fields.find(el => el.getAttribute('aria-label') === label)
+    assert.ok(field, key + ' has ' + fields.map(el => el.getAttribute('aria-label')).join(', '))
+    const before = field.value, patch = JSON.stringify(device().settings.read())
+    const send = (type, more) => {
+      const event = new window.Event(type, { bubbles: true, composed: true, cancelable: true })
+      field.dispatchEvent(Object.assign(event, more))
+      return event
+    }
+    const giveUp = async () => {
+      const event = send('keydown', { key: 'Escape' })
+      await settle()
+      return event.defaultPrevented
+    }
+    field.focus()
+    // What a browser sends for typed text.
+    send('beforeinput', { inputType: 'insertText' })
+    field.value = text
+    send('input')
+    await settle()
+    assert.ok(await giveUp(), key)
+    assert.equal(field.value, before, key)
+    assert.equal(JSON.stringify(device().settings.read()), patch, key)
+    assert.deepEqual(guests(), [view], key + ' stays open')
+    // Enter in an untouched field only announces a change.
+    send('beforeinput', { inputType: 'insertLineBreak' })
+    await giveUp()
+    assert.deepEqual(guests(), [], key + ' closes')
+    api.takeOff(device())
+    await settle()
+  }
+})
+
+test('Escape keeps a value that came from elsewhere while a number was typed', async t => {
+  const { project, api, windows, settle, guests, deep, window } = await desk(t)
+  const uid = api.addTo(project, 1, 'chain:onewave')
+  await settle()
+  const { settings } = api.devicesOn(project, 1).find(d => d.uid === uid)
+  let field
+  const open = async () => {
+    void windows.open(1, uid)
+    await settle()
+    field = deep('input[type=number]', guests()[0]).find(el => el.getAttribute('aria-label') === 'Attack')
+    field.focus()
+  }
+  await open()
+  const send = (type, more) => field.dispatchEvent(Object.assign(new window.Event(type, { bubbles: true, composed: true, cancelable: true }), more))
+  const type = async (text, pause = settle) => {
+    send('beforeinput', { inputType: 'insertText' })
+    field.value = text
+    send('input')
+    await pause()
+  }
+  // Another edit can come before the page has drawn the one that was typed.
+  const atOnce = () => Promise.resolve()
+  const giveUp = async () => {
+    send('keydown', { key: 'Escape' })
+    await settle()
+    return [field.value, settings.read()[key], guests().length]
+  }
+  const before = settings.read(), old = field.value
+  await type('40')
+  const key = Object.keys(before).find(key => settings.read()[key] === 40 && before[key] !== 40)
+  // The field writes 7 for 07 by itself, and that is still what was typed.
+  await type('07')
+  assert.equal(field.value, '7')
+  assert.deepEqual(await giveUp(), [old, before[key], 1])
+  await type('40')
+  settings.write({ [key]: 60 })
+  await settle()
+  assert.equal(field.value, '60')
+  // What is typed after that gives way to 60, not to the number before it.
+  await type('80')
+  assert.deepEqual(await giveUp(), ['60', 60, 1])
+  await type('40', atOnce)
+  settings.write({ [key]: 70 })
+  await settle()
+  await type('80')
+  assert.deepEqual(await giveUp(), ['70', 70, 1])
+  for (const pause of [settle, atOnce]) for (const value of [60, 70]) {
+    await type('40', pause)
+    settings.write({ [key]: value })
+    await settle()
+    // Nothing typed is left, so the window closes as it does over any other field.
+    assert.deepEqual(await giveUp(), [String(value), value, 0])
+    await open()
+  }
+})
+
+test('a turn of the wheel is one step of Undo for each control, until it rests', async t => {
+  const { music, project, sequence, desktop, settle, deep, window } = await desk(t)
+  void desktop.open('midi')
+  await settle()
+  const { history } = music
+  const steps = () => history.trail(history.line.at).length
+  const rest = () => new Promise(done => setTimeout(done, 340)) // A little over the 300 ms of the desk.
+  const turn = async (el, notches) => {
+    el.focus()
+    for (let i = 0; i < notches; i++) {
+      el.dispatchEvent(new window.WheelEvent('wheel', { deltaY: -100, bubbles: true, composed: true, cancelable: true }))
+      await settle()
+    }
+  }
+  const swing = deep('drag-number').find(el => el.label === 'Swing').shadowRoot.querySelector('input')
+  const pan = deep('input[type=range]').find(el => el.getAttribute('aria-label') === 'MIDI channel 1 Pan')
+  await rest()
+  const start = steps(), center = pan.value
+  await turn(swing, 5)
+  await rest()
+  const swung = project.settings.audioSwing
+  assert.ok(swung > 0)
+  assert.equal(steps(), start + 1, 'Swing')
+  // Another control begins a step of its own, without a rest between them.
+  await turn(pan, 6)
+  const panned = pan.value
+  assert.notEqual(panned, center)
+  await turn(swing, 2)
+  await rest()
+  assert.equal(steps(), start + 3, 'Pan, then Swing')
+  const undo = async () => {
+    history.undo()
+    await settle()
+    return [project.settings.audioSwing, pan.value]
+  }
+  assert.deepEqual(await undo(), [swung, panned])
+  assert.deepEqual(await undo(), [swung, center])
+  assert.deepEqual(await undo(), [0, center])
+  // The same dial after a rest is a new edit.
+  for (const edits of [1, 2]) {
+    await turn(pan, 2)
+    await rest()
+    assert.equal(steps(), start + edits)
+  }
+  // A wheel that only scrolls holds back no other edit.
+  await turn(deep('desktop-window')[0], 1)
+  sequence.clock(99)
+  await settle()
+  sequence.clock(98)
+  await settle()
+  assert.equal(steps(), start + 4)
+})
+
+/** The numbers of the toolbar, turned with the wheel. Each is the field, how to read the song, and the steps of Undo. */
+async function turning(t, label) {
+  const { music, project, sequence, desktop, settle, deep, window } = await desk(t)
+  void desktop.open('midi')
+  await settle()
+  const { history } = music
+  const el = deep('drag-number').find(el => el.label === label).shadowRoot.querySelector('input')
+  const read = () => label === 'Swing' ? project.settings.audioSwing : sequence.tempo
+  const from = read()
+  const send = async (kind, type, more) => {
+    el.dispatchEvent(new window[kind](type, { bubbles: true, composed: true, cancelable: true, ...more }))
+    await settle()
+  }
+  const all = {
+    history,
+    el,
+    from,
+    send,
+    steps: () => history.trail(history.line.at).length,
+    rest: () => new Promise(done => setTimeout(done, 340)), // A little over the 300 ms of the desk.
+    /** The song and the field both say so, counted from the number at the start. */
+    shows: (value, what) => assert.deepEqual([read() - from, Number(el.value) - from], [value, value], label + ': ' + what),
+    notch: async () => {
+      el.focus()
+      await send('WheelEvent', 'wheel', { deltaY: -100 })
+    },
+    key: async key => {
+      for (const type of ['keydown', 'keyup']) await send('KeyboardEvent', type, { key, code: key })
+    },
+    undo: async () => {
+      history.undo()
+      await settle()
+    },
+  }
+  await all.rest()
+  return all
+}
+
+// Swing changes the song with every notch. The tempo waits for the end of the turn.
+for (const label of ['Swing', 'BPM']) test('a key after the wheel is a step of its own in ' + label, async t => {
+  const { el, from, send, steps, rest, shows, notch, key, undo } = await turning(t, label)
+  const start = steps()
+  for (const [name, way] of [['ArrowUp', 1], ['ArrowDown', -1]]) {
+    await notch()
+    await key(name)
+    shows(1 + way, 'a notch, then ' + name)
+    await rest()
+    assert.equal(steps(), start + 2)
+    await undo()
+    shows(1, 'without the key')
+    await undo()
+    shows(0, 'without the notch')
+  }
+  await notch()
+  await send('KeyboardEvent', 'keydown', { key: '4' })
+  el.value = String(from + 40)
+  await send('Event', 'input')
+  await key('Enter')
+  shows(40, 'a notch, then a number')
+  await undo()
+  shows(1, 'without the number')
+  await undo()
+  // Escape takes the whole turn back. A setting of the studio also moves the clock of
+  // the LFOs, and that one step can stay.
+  await notch()
+  await notch()
+  await key('Escape')
+  await rest()
+  shows(0, 'a turn, then Escape')
+  assert.ok(steps() - start <= (label === 'Swing' ? 1 : 0))
+})
+
+for (const label of ['Swing', 'BPM']) test('Undo in the middle of a turn of the wheel leaves no number of it in ' + label, async t => {
+  const { history, rest, shows, notch, undo } = await turning(t, label)
+  await notch()
+  await rest()
+  shows(1, 'one notch')
+  // Undo from a controller takes no focus from the field. Swing has the second notch in
+  // the song already, so that goes. The tempo has not, so the first one goes too.
+  await notch()
+  await undo()
+  const left = label === 'Swing' ? 1 : 0
+  shows(left, 'Undo')
+  await rest()
+  shows(left, 'Undo, and a rest')
+  await notch()
+  await rest()
+  shows(left + 1, 'and the next notch')
+  await undo()
+  // Two notches are a new edit of Swing, with nothing to redo after it. Redo of the tempo
+  // gives the one notch back that Undo took.
+  await notch()
+  await notch()
+  history.redo()
+  await rest()
+  shows(label === 'Swing' ? 3 : 1, 'Redo')
+})
+
+test('Undo inside the Add device dialog leaves the song behind it alone', async t => {
+  const { music, sequence, desktop, settle, deep, window } = await desk(t)
+  void desktop.open('midi')
+  await settle()
+  const before = sequence.tempo
+  sequence.clock(133)
+  await settle()
+  const press = (el, key = 'z', more) => {
+    const event = new window.KeyboardEvent('keydown', {
+      key, ctrlKey: true, bubbles: true, composed: true, cancelable: true, ...more,
+    })
+    el.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  const [picker] = deep('music-add-device')
+  await picker.show()
+  await settle()
+  const [dialog] = deep('dialog', picker).filter(el => el.open)
+  const [row] = deep('[role=treeitem]', dialog), [search] = deep('input[type=search]', dialog)
+  // The search field keeps the key for its own text. No other part has a use for it.
+  for (const el of [dialog, row, search]) assert.equal(press(el), false, el.localName)
+  assert.equal(press(row, 'y'), false)
+  assert.equal(press(row, 'Z', { shiftKey: true }), false)
+  await settle()
+  assert.equal(sequence.tempo, 133)
+  assert.ok(dialog.open)
+  picker.close()
+  await settle()
+  assert.equal(press(deep('button', picker)[0]), true)
+  await settle()
+  assert.equal(sequence.tempo, before)
+  assert.ok(music.history.canRedo)
+})
+
+test('the − of an empty mixer names what to select first', async t => {
+  const { project, desktop, settle, deep } = await desk(t, 0)
+  for (const n of [...project.tracks.midi]) project.removeMidiTrack(n)
+  for (const bus of [...project.tracks.audio]) project.removeAudioTrack(bus)
+  void desktop.open('midi')
+  void desktop.open('mixer')
+  await settle()
+  const tips = [...new Set(deep('button[aria-label^="Remove "]').map(b => b.title))]
+  assert.deepEqual(tips.filter(tip => /^Select/.test(tip)).sort(),
+    ['Select a MIDI track to remove', 'Select an audio track to remove'])
+})
+
 test('the catalog preview names the live input strips and leaves the song untouched', async t => {
   const { music, api, project, window, settle, deep } = await desk(t)
   const box = window.document.createElement('div')
@@ -1006,6 +1311,42 @@ test('LFO Studio resamples just the affected scopes and keeps the dials connecte
   assert.deepEqual(points().slice(0, 97), points().slice(96), 'two identical sine periods')
   await draw({ rateA: 0.75, envelopeA: true, attackA: 2 }, 0.5)
   assert.notDeepEqual(points().slice(0, 97), points().slice(96), 'an envelope changes the next period')
+  assert.deepEqual(errors, [])
+})
+
+test('Octopus offers only what a song has: no scene sources, no example with rain, no picture controls', async t => {
+  const { music, deep, settle, errors, window } = await desk(t, 0)
+  // JSDOM has no layout. The pickers ask whether they can be seen.
+  window.Element.prototype.checkVisibility = () => true
+  await music.openInstrument('octopus')
+  await settle()
+  const words = (selector, within) => deep(selector, deep('octopus-studio')[0]).flatMap(el => [...el.shadowRoot.querySelectorAll(within)])
+  const named = (selector, within = 'button') => words(selector, within).map(el => el.textContent.trim())
+  const press = async (selector, name) => {
+    words(selector, 'button').find(el => el.textContent.trim() === name).click()
+    await settle()
+  }
+  const offered = async text => {
+    const [field] = words('parameter-picker', 'search-field')
+    field.dispatchEvent(new window.CustomEvent('search-change', { detail: text }))
+    await settle()
+    return named('parameter-picker', '.result')
+  }
+  assert.ok(!named('octopus-mix').some(name => /example/i.test(name)))
+  assert.deepEqual(named('signal-mixer', '.empty button'), ['+ Kick', '+ LFO A', '+ Manual'])
+  await press('signal-mixer', '+ Kick')
+  await press('octopus-mix', '+ Map control')
+  assert.deepEqual(named('parameter-picker', '.result'), ['FM depth', 'FM attack'])
+  assert.deepEqual(await offered('mist density'), [])
+  assert.ok((await offered('belfry')).length)
+  await press('octopus-mix', 'Cancel')
+  // The older view of the same app, with one input for all arms.
+  music.project.tune({ octopus: { source: 'octopusInput', targets: [] } })
+  await settle()
+  await press('octopus-mix', 'Manual routing')
+  const old = [...deep('octopus-studio')[0].shadowRoot.querySelectorAll('button')].map(el => el.textContent.trim())
+  assert.ok(!old.some(name => /Mist|Impact|Spray/.test(name)), old.join())
+  assert.deepEqual(named('parameter-picker', '.result'), ['Fine spray'])
   assert.deepEqual(errors, [])
 })
 
@@ -1692,6 +2033,33 @@ test('the end marker keeps the notes until it goes over a bar line', async t => 
   assert.deepEqual([sequence.written(1).length, roll().length], [16, 2])
   await drag(marker, { ...marker, clientX: marker.clientX + 130 })
   assert.deepEqual([sequence.written(1).length, roll().length], [24, 2], 'On to the next bar line')
+})
+
+test('a bent note cut in the Piano Roll stops where it is heard, also with swing', async t => {
+  const { project, window, sequence, grid, at, drag, settle } = await rolling(t)
+  const bent = { at: 0, length: 32, note: 60, velocity: 100, curves: { bend: [0, 2] } }
+  const write = async swing => {
+    project.tune({ audioSwing: swing })
+    sequence.setNotes(1, window.JSON.parse(JSON.stringify({ length: 32, notes: [bent] })))
+    await settle()
+  }
+  const end = () => sequence.written(1).notes[0].curves.bend.at(-1)
+  for (const swing of [0, 50]) {
+    await write(swing)
+    // A swung step sounds late, and the bend has gone on until then.
+    const heard = sequence.stepTime(3) / sequence.stepTime(32)
+    assert.equal(heard > 3 / 32, swing > 0)
+    grid.choose(new Set())
+    await drag(at(3.2, 61), at(3.2, 61))
+    await drag(at(3.5, 61), at(3.5, 60))
+    assert.deepEqual(Array.from(sequence.written(1).notes, n => [n.at, n.note]), [[0, 60], [3, 60]])
+    assert.ok(Math.abs(end() - 2 * heard) < 1e-9, `${end()} semitones, ${2 * heard} are heard at step 4`)
+  }
+  await write(0)
+  // Half of the roll, so half of the bend.
+  const marker = { clientX: 48 + grid.x(32), clientY: 12 }
+  await drag(marker, { ...marker, clientX: marker.clientX - 120 })
+  assert.deepEqual([sequence.written(1).length, sequence.written(1).notes[0].length, end()], [16, 16, 1])
 })
 
 test('a full track takes a chord over its own notes, and never half of one', async t => {

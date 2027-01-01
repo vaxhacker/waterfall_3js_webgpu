@@ -1,5 +1,6 @@
 import {
   latestTurn,
+  mostCurve,
   rollInput,
   RoutingCycle,
   validateRouting,
@@ -334,21 +335,48 @@ function cutHit<T extends Hit>(hit: T, end: number): T {
   return { ...hit, length, ...cutCurves(hit, length / hit.length) }
 }
 
-// Curves have evenly spaced points, including the end. Interpolate the cut
-// even when it lands between the first two points of a long ramp.
-function cutCurves(hit: Gesture, share: number): Gesture {
+/** How far a cut may move a point of a curve: a cent of a bend, half a step of a controller. */
+const cutMiss = { bend: 0.01, pressure: 0.5, timbre: 0.5 }
+
+/** A line up to `end`, which counts in its own points. The points of a line are evenly
+ * spaced, so most ends move them, and a peak between two new ones is lost. Take the
+ * fewest that pass every old one within `close`, or the best that `most` allows. */
+function cutLine(line: readonly number[], end: number, close: number, most: number) {
+  const value = (i: number, spans: number) => {
+    const x = i >= spans ? end : (i * end) / spans
+    const j = Math.floor(x)
+    return line[j]! + (line[Math.ceil(x)]! - line[j]!) * (x - j)
+  }
+  let best = Math.ceil(end)
+  let least = Infinity
+  for (let spans = best; least > close && (least === Infinity || spans < most); spans++) {
+    let miss = 0
+    for (let j = 1; j < end && miss < least; j++) {
+      const x = (j * spans) / end
+      const i = Math.floor(x)
+      const from = value(i, spans)
+      miss = Math.max(miss, Math.abs(from + (value(i + 1, spans) - from) * (x - i) - line[j]!))
+    }
+    if (miss < least) {
+      least = miss
+      best = spans
+    }
+  }
+  return Array.from({ length: best + 1 }, (_, i) => value(i, best))
+}
+
+/** What is left of the curves after a share of the note, at the pace they had. Keeping their
+ * shape can take more points than before, up to `room` of them for all three. */
+export function cutCurves(hit: Gesture, share: number, room = Infinity): Gesture {
   if (!hit.curves || share >= 1) return {}
   const curves: NonNullable<Hit['curves']> = {}
   for (const axis of ['bend', 'pressure', 'timbre'] as const) {
     const line = hit.curves[axis]
     if (!line?.length) continue
     const end = (line.length - 1) * Math.max(0, share)
-    const spans = Math.ceil(end)
-    curves[axis] = Array.from({ length: spans + 1 }, (_, i) => {
-      const x = i === spans ? end : (i * end) / spans
-      const j = Math.floor(x)
-      return line[j]! + (line[Math.ceil(x)]! - line[j]!) * (x - j)
-    })
+    const cut = cutLine(line, end, cutMiss[axis], Math.min(mostCurve, line.length + room))
+    room -= cut.length - line.length
+    curves[axis] = cut
   }
   return { curves }
 }
@@ -395,11 +423,6 @@ interface EventPlan {
   dropped: Map<number, number>
   /** What each track plays as written, for the piano roll. */
   written: Map<number, WrittenNotes>
-}
-
-// Four sixteenths to a beat, with a plain step sequence playing one per cell.
-function gridSpacing(px: Parameters<typeof generatorInput>[0], track: number) {
-  return 4 / (px.pattern?.(track).division ?? 4)
 }
 
 /** The input of a wrapping transform can itself change on a later lap.
@@ -781,12 +804,10 @@ export class StepSequence extends EventTarget {
       const tick = 15 / this.tempo
       const input = this.grid(track, true)
         .filter(hit => hit.late <= this.lap)
-        .map(({ start, end, note, step }) => ({
-          at: start / tick,
-          note,
-          velocity: step.velocity,
-          length: (end - start) / tick,
-        }))
+        .map(({ start, end, note, step }) => {
+          const at = this.unswung(start / tick)
+          return { at, note, velocity: step.velocity, length: this.unswung(end / tick) - at }
+        })
       return this.drivenBars(state, input).map(row => row.notes)
     }
     return Array.from({ length }, (_, bar) =>
@@ -1132,7 +1153,7 @@ export class StepSequence extends EventTarget {
     const bar = Math.floor(at / this.length) * this.length
     return bar + this.generatorOnset(at - bar)
   }
-  private unswung(at: number) {
+  unswung(at: number) {
     const bar = Math.floor(at / this.length + 1e-9) * this.length
     return bar + this.straight(Math.max(0, at - bar))
   }
@@ -1971,6 +1992,15 @@ export class StepSequence extends EventTarget {
     this.holds++
     this.dispatchEvent(new Event('change'))
   }
+  /** Let go of every held dial and generator button at once. Undo needs it where the
+   * score stays as it is, because a hold belongs to the song that was played. */
+  releaseHolds() {
+    if (!this.held.size && !this.generatorHolds.size) return
+    this.held = new Map()
+    this.generatorHolds.clear()
+    this.holds++
+    this.dispatchEvent(new Event('change'))
+  }
   chain(n: number): MidiChain {
     return structuredClone(this.chains[address(n)]!)
   }
@@ -2304,6 +2334,11 @@ export class StepSequence extends EventTarget {
   protected onset(_track: number, step: number) {
     return step
   }
+  /** When a step of the pattern sounds and when the next one does, in sixteenths with
+   * swing from the bar line. Delays are not in it. */
+  stepSpan(track: number, step: number) {
+    return { start: this.onset(track, step), end: Math.min(this.length, this.onset(track, step + 1)) }
+  }
   /** A private Piano Roll leaves the monitored path connected. */
   hearsInput(track: number) {
     const { feed, take } = this.routes[address(track)]!
@@ -2343,18 +2378,16 @@ export class StepSequence extends EventTarget {
   /** The sounding cells of one track over the whole cycle. A delay past the end
    * lands `late` laps on, at that lap's own time. Chosen bars have the cells that
    * land in them in the song, so a delay can bring one in from the bar before. */
-  private grid(track: number, straight = false, bypass = false) {
+  private grid(track: number, bypass = false) {
     const i = track - 1
     const source = this.playingSource(i)
     if (
       !this.pxEnabled(track, source) ||
-      (!straight && !bypass && source.active && !source.layer) ||
+      (!bypass && source.active && !source.layer) ||
       replaces(this.routes[i]!.take) ||
       this.routes[i]!.feed
     )
       return []
-    // Generator inputs use straight sixteenths. Swing comes after generation.
-    const spacing = straight ? gridSpacing(this, track) : 0
     const tick = 15 / this.tempo
     const bank = this.banks[i]!
     const { steps, durationMs, baseNote } = this.row(track, bank.playing)
@@ -2369,10 +2402,9 @@ export class StepSequence extends EventTarget {
       const offset = bar * this.length
       for (let j = 0; j < this.length * 2; j++) {
         const step = steps[j % this.length]!
-        const onset = straight ? j * spacing : this.onset(track, j)
+        const { start: onset, end: next } = this.stepSpan(track, j)
         if (onset >= this.length) break
         if (!step.velocity || (pass - (step.shift ?? 0)) % (step.bar ?? 1)) continue
-        const next = straight ? onset + spacing : Math.min(this.length, this.onset(track, j + 1))
         const delay = (bank.delayMs + (step.delayMs ?? 0)) / 1000
         const due = (offset + onset) * tick + delay
         const late = Math.floor((due + 1e-9) / seconds)
@@ -2532,7 +2564,7 @@ export class StepSequence extends EventTarget {
         }
       }
     }
-    for (const { voice, late, step, note, start, end } of this.grid(i + 1, false, bypass)) {
+    for (const { voice, late, step, note, start, end } of this.grid(i + 1, bypass)) {
       if (late <= this.lap)
         add(
           voice,

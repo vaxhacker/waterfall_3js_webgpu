@@ -63,7 +63,8 @@ export type Frame = {
   late?: number
 }
 export interface Processor {
-  /** Local recordings needed before the first offline pulse. */
+  /** What an export has to wait for now: local recordings, or an audio processor that
+   * does not have all its messages yet. */
   readonly ready?: Promise<void> | undefined
   /** A processor that started successfully can still fail during rendering. */
   readonly unavailable?: boolean
@@ -129,6 +130,10 @@ export interface Module {
   prepare?: (context: BaseAudioContext, patch: Patch, frame: Frame, note: number, ask?: boolean) => boolean
   /** Fixed processing delay in frames. Musical delays stay in the sound. */
   latency?: (patch: Patch) => number
+  /** Seconds after which a sound can still come back from an effect, where that can be more
+   * than six. The export of a loop listens that long for the end. It does not know the bar
+   * here, so take the longest one, 24 sixteenths. */
+  longestEcho?: (patch: Patch, tempo: number) => number
   /** Wet signal percentage for a newly inserted effect. */
   initialMix?: number
   /** An effect that also sounds with nothing coming in, such as a recorded take or a

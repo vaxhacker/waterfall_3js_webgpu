@@ -50,7 +50,7 @@ import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { busAudible } from '@waterfallsim/studio/scene/mixer'
 import { arrangeRack, rackOrder } from '@waterfallsim/studio/scene/rack-edit'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
-import { mixerBuses, type Bus, type Strip } from '@waterfallsim/studio/scene/strip-catalog'
+import { fallsStrip, mixerBuses, type Bus, type Strip } from '@waterfallsim/studio/scene/strip-catalog'
 import { vintageUnits } from '@waterfallsim/studio/scene/vintage-design'
 import { switchedVoice } from '@waterfallsim/studio/scene/voice-power'
 import { banksFor } from '@waterfallsim/studio/ui/app-banks'
@@ -115,13 +115,28 @@ export interface ProgramSource {
 /** Most devices store numbers only. A few also store a word, a switch or a list. */
 export type DevicePatch = Readonly<Record<string, unknown>>
 
-/** What a preset stores. Writing merges into the current settings. */
+/** What a preset stores. `alone` is the same preset for a song that lacks the
+ * other sound `patch` is made from. */
+export interface FactoryProgram<P extends DevicePatch = DevicePatch> {
+  readonly family?: string
+  readonly velocities?: readonly number[]
+  readonly name: string
+  readonly patch: P
+  readonly alone?: P
+}
+/** Writing a preset merges into the current settings. */
 export interface DeviceSettings<P extends DevicePatch = DevicePatch> {
   read(): P
   write(patch: P): void
   /** Which of its patterns this is, for a device that holds more than one. */
   readonly part?: number
-  readonly factory: readonly (Pick<Program, 'name' | 'family' | 'velocities'> & { readonly patch: P })[]
+  readonly factory: readonly FactoryProgram<P>[]
+  /** Does the song have that other sound now? */
+  fed?(): boolean
+  /** What loading this patch brings back besides it. Default holds no level, as
+   * that depends on the song. Loaded after a preset that did set one, it gives
+   * the device the level it came in with. */
+  levels?(patch: P): P
 }
 
 /** One device on a track or an audio strip. The chain, its titlebar and a
@@ -583,13 +598,25 @@ const stripOf = (id: InstrumentId): Strip | undefined => {
   const { bus }: InstrumentSpec = instruments[id]
   return mixerBuses.find(strip => strip.id === bus)
 }
+/** The Grains presets of WaterfallSim cut up its live waterfall. A song has one
+ * only while Falls plays in it. Without it they cut up the recorded water that
+ * Default plays. That is louder. Half the level puts all four within 4.5 dB of
+ * Default, both by loudness (BS.1770) and by peak, over 24 s at 120 BPM. */
+const recordedWater = (patch: DevicePatch): Pick<FactoryProgram, 'alone'> =>
+  patch.audioGrainLive === undefined
+    ? {}
+    : { alone: { ...patch, audioGrainLive: 0, audioGrains: Math.round(Number(patch.audioGrains) / 2) } }
+const liveWater = (project: MusicProject) =>
+  project.channel(fallsStrip.id) > 0 && sourceOn(project.settings, fallsStrip)
 // The programs of the sensor also shape how fast it follows a sound.
 const follower = ['chainAttack', 'chainHold', 'chainRelease', 'chainDepth', 'chainAdsr']
 function studioSettings(project: MusicProject, id: InstrumentId): DeviceSettings {
   const { keys: all }: InstrumentSpec = instruments[id]
   const keys = [...all, ...(id === 'sensor' ? follower : [])].filter(key => !clocks.has(key))
-  const levels: readonly string[] = stripOf(id)?.sources ?? []
-  return settingsOf(
+  const strip = stripOf(id)
+  const levels: readonly string[] = strip?.sources ?? []
+  const sets = (patch: DevicePatch) => levels.some(key => Object.hasOwn(patch, key))
+  const settings = settingsOf<DevicePatch>(
     { key: id === 'wf33' ? wf33.key : studioKey(id) },
     () => kept(project.settings, keys),
     // Studio's own reader checks every value.
@@ -602,13 +629,18 @@ function studioSettings(project: MusicProject, id: InstrumentId): DeviceSettings
     () => [
       ...modulationPrograms(id),
       ...banksFor(id).flatMap(bank =>
-        asList(bank.recipes).map(recipe => ({
-          name: recipe.name,
-          patch: kept(prepareRecipe(recipe, bank.base, preservedKeys(bank)).patch, keys),
-        })),
+        asList(bank.recipes).map(recipe => {
+          const patch = kept(prepareRecipe(recipe, bank.base, preservedKeys(bank)).patch, keys)
+          return { name: recipe.name, patch, ...recordedWater(patch) }
+        }),
       ),
     ],
   )
+  settings.fed = () => liveWater(project)
+  // Most devices keep their level through every preset, and so it stays yours.
+  settings.levels = patch =>
+    strip && !sets(patch) && settings.factory.some(row => sets(row.patch)) ? cameIn(project, strip) : {}
+  return settings
 }
 
 /** A window has a preset bank and a power switch, with no channel or chain.
@@ -1189,7 +1221,20 @@ function giveOutput(project: MusicProject, channel: number, { to }: ReturnType<t
 function wake(project: MusicProject, strip: Strip) {
   const { settings } = project
   const moving = !switchedVoice(strip.sources[0]) && strip.sources.some(key => !silent(settings, key))
-  if (!moving && !sourceOn(settings, strip)) project.tune(sourcePower(settings, strip, true, project))
+  const on = moving || sourceOn(settings, strip)
+  // A device that comes back keeps the level it has, and its first one for Default.
+  if (on && project.arrivals[strip.id]) return
+  if (!on) project.tune(sourcePower(settings, strip, true, project))
+  const levels = kept(project.settings, strip.sources) as Partial<Settings>
+  project.arrivals = { ...project.arrivals, [strip.id]: levels }
+}
+/** The level a Studio sound came in with. One that no device brought in gets
+ * the level it would have alone in a song. */
+function cameIn(project: MusicProject, strip: Strip): DevicePatch {
+  const known = project.arrivals[strip.id]
+  if (known) return known
+  const off = Object.fromEntries(strip.sources.map(key => [key, 0]))
+  return { ...off, ...kept(sourcePower({ ...songStart, ...off }, strip, true, {}), strip.sources) }
 }
 
 /** The track that writes the notes of this channel. */

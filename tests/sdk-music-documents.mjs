@@ -37,7 +37,9 @@ async function roundTrip(page) {
     project.receive('Drums', 10)
     receiver.tuneA(432.5)
     project.tune({
-      audioSwing: 25, audioRoot: 196, audioWf33X: -37, audioMixWf33Pan: -22, audioMixDrumsMute: 1,
+      audioSwing: 25, audioRoot: 196, audioWf33X: -37,
+      // Both strips have a track by now. One without a track ignores its controls.
+      audioMixSteelPan: -22, audioMixDrumsMute: 1,
       effectChains: { Wf33: ['Gate', 'EQ', 'Tape'], Master: ['Glue', 'EQ+'] },
     })
     for (const bit of [1, 2, 4, 8]) project.connect('audioWf33X', bit, true)
@@ -108,7 +110,7 @@ async function roundTrip(page) {
   assert.equal(Object.hasOwn(data.tracks[0].pattern,'swing'),false)
   assert.equal(data.settings.audioWf33Sound, 3)
   assert.equal(data.settings.audioMixDrumsMute, 1)
-  assert.equal(data.settings.audioMixWf33Pan, -22)
+  assert.equal(data.settings.audioMixSteelPan, -22)
   assert.equal(data.settings.routes.audioWf33X, 31)
   assert.equal(data.settings.chainLanes.audioWf33X, 1)
   assert.equal(data.settings.routeAmounts.audioWf33X[16], -.625)
@@ -145,7 +147,7 @@ async function invalidFiles(page, song) {
     }
     reject('broken JSON', '{')
     reject('empty', 'null')
-    reject('oversize', text + ' '.repeat(16 * 1024 * 1024))
+    reject('oversize', text + ' '.repeat(32 * 1024 * 1024))
     reject('overflow', text.replace('"tempo":300', '"tempo":1e400'))
     reject('prototype', text.replace('"settings":{', '"settings":{"__proto__":{"unsafe":true},'))
     reject('constructor', text.replace('"pattern":{', '"pattern":{"constructor":{"prototype":{}},'))
@@ -230,7 +232,7 @@ async function filePicker(page, { initial, portable }) {
   await panel.getByRole('alert').filter({ hasText: 'Could not open' }).waitFor()
   assert.equal(await save(page), initial)
   // The picker accepts the full song limit. Pad valid JSON in the page so
-  // the browser protocol need not carry the extra 16 MiB.
+  // the browser protocol need not carry the extra 32 MiB.
   const padded = (text, size) => picker.evaluate((input, { text, size }) => {
     const data = new DataTransfer()
     const padding = ' '.repeat(size - new Blob([text]).size)
@@ -238,7 +240,7 @@ async function filePicker(page, { initial, portable }) {
     input.files = data.files
     input.dispatchEvent(new Event('change'))
   }, { text, size })
-  const limit = 16 * 1024 * 1024
+  const limit = 32 * 1024 * 1024
   await padded(portable, limit)
   await page.waitForFunction(expected => window.waterfallMusic.documents.save() === expected, portable)
   assert.equal(await panel.getByRole('alert').count(), 0)

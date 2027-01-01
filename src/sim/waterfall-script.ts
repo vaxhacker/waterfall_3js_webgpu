@@ -180,7 +180,8 @@ export class WaterfallScript {
       for (const [name, binding] of before) this.globals.set(name, binding)
       const offset = error instanceof SyntaxError && 'pos' in error && typeof error.pos === 'number' ? error.pos : this.at
       const lines = source.slice(0, offset).split('\n')
-      const why = error instanceof RangeError ? 'Program too deeply nested.' :
+      // Running out of stack is a RangeError too, and so is an ordinary value out of range.
+      const why = error instanceof RangeError && /call stack/i.test(error.message) ? 'Program too deeply nested.' :
         error instanceof Error ? error.message.replace(/ \(\d+:\d+\)$/, '') : 'Could not evaluate that submission.'
       throw new Diagnostic(`Line ${lines.length}, column ${lines.at(-1)!.length + 1} · ${why}`, offset, error)
     } finally {

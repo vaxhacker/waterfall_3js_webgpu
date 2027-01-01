@@ -2,6 +2,7 @@
 // window costs nothing to refresh, even on a very long branch.
 import { css, html, LitElement, type PropertyValues } from 'lit'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
+import { isField, settingLabel } from '@waterfallsim/studio/ui/catalog'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import type { SheetColumn, SheetRow } from '@waterfallsim/studio/ui/sheet-rows'
 import { amount, stepTime } from '@waterfallsim/studio/ui/step-words'
@@ -29,7 +30,9 @@ const columns: { id: SheetColumn; name: string }[] = [
 function show(value: unknown) {
   if (typeof value === 'boolean') return value ? 'On' : 'Off'
   if (typeof value === 'number') return String(+value.toFixed(4))
-  return typeof value === 'string' ? value : ''
+  if (typeof value !== 'string') return ''
+  // A lane or an arm holds the key of the control that it moves.
+  return isField(value) ? settingLabel(value) : value
 }
 
 function row(history: MusicHistory, step?: SongStep): SheetRow {
@@ -41,8 +44,8 @@ function row(history: MusicHistory, step?: SongStep): SheetRow {
     time: step?.at ?? history.began,
     name: step?.name ?? 'Start',
     place: step?.track ?? '',
-    before: first ? show(first.before) : '',
-    after: first ? show(first.after) : '',
+    before: step?.before ?? show(first?.before),
+    after: step?.after ?? show(first?.after),
     from: step?.parent ?? 0,
     state: '',
     scene: '',

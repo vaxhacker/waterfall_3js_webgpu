@@ -9,7 +9,7 @@ import type { Settings, Parameter } from '@waterfallsim/studio/scene/settings'
 import type { Request } from '@waterfallsim/studio/scene/input-source'
 import { sliderLabel } from '@waterfallsim/studio/ui/catalog'
 import { controlAvailable, keepsFocus } from '@waterfallsim/studio/ui/concealed'
-import { signalName } from '@waterfallsim/studio/ui/input-routing'
+import { signalName, simulationSources } from '@waterfallsim/studio/ui/input-routing'
 import type { ModulationDestination } from '@waterfallsim/studio/ui/modulation-destination'
 import '@waterfallsim/studio/ui/modulation-destination'
 import '@waterfallsim/studio/ui/signal-mixer'
@@ -33,6 +33,7 @@ export class OctopusMix extends LitElement {
   declare mode?: Request
   declare editing?: Parameter
   declare private picking: boolean
+  private readonly simulation = simulationSources(this)
 
   private save({ octopus }: Partial<Settings>) {
     if (!octopus || !controlAvailable(this)) return
@@ -118,7 +119,9 @@ export class OctopusMix extends LitElement {
     const { targets, mix, source } = this.base.octopus
     const inputs = mix ?? emptyMix, count = inputs.sources.length
     const manual = source !== 'octopusInput' || !!this.base.routes[source] || targets.length > 0
-    const allowExample = !count && !targets.length && source === 'octopusInput' && !this.base.routes[source]
+    const scene = this.simulation()
+    // The example listens to the rain and moves the mist. A host without a scene has neither.
+    const allowExample = scene && !count && !targets.length && source === 'octopusInput' && !this.base.routes[source]
     return html`<div class="rack">
       <header>
         <svg viewBox="0 0 42 40" aria-hidden="true"><path d="M5 19q0-15 16-15t16 15M12 18q0-8 9-8t9 8M20 18v9q0 9-8 9H9M27 18v10q0 8 8 8t6-6M13 22q0 8-7 8T2 24M34 22q0 6 6 4"/>
@@ -141,7 +144,7 @@ export class OctopusMix extends LitElement {
             @click=${() => this.showPicker(!this.picking)}>${this.picking ? 'Cancel' : '+ Map control'}</button>
         </div>
         ${mix ? repeat(targets, t => t.key, t => this.destination(t)) : nothing}
-        ${this.picking && count ? this.pick() : !targets.length ? html`<p>${count ? 'Map the result to a scene or sound control.' :
+        ${this.picking && count ? this.pick() : !targets.length ? html`<p>${count ? 'Map the result to a ' + (scene ? 'scene or ' : '') + 'sound control.' :
           'Choose a source first. Each control can move in its own direction.'}</p>` : nothing}
       </section>
       <footer><small>${count ? 'M mutes · S solos · Click a source to replace it' : 'Up to three sources and eight controls'}</small>

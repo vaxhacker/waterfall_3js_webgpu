@@ -2,10 +2,11 @@ import { LitElement, html, nothing } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { channels } from '@waterfallsim/studio/scene/setting-options'
+import { scoreSource } from '@waterfallsim/studio/scene/scene-signals'
 import { contributing, mixModes, mixSource, sourceLimit, type MixLane, type MixReading, type MixSource, type SignalMix } from '@waterfallsim/studio/scene/signal-mix'
 import type { Request } from '@waterfallsim/studio/scene/input-source'
 import { controlAvailable, keepsFocus } from '@waterfallsim/studio/ui/concealed'
-import { signalName } from '@waterfallsim/studio/ui/input-routing'
+import { signalName, simulationSources } from '@waterfallsim/studio/ui/input-routing'
 import { levelText, type MixSourceRow } from '@waterfallsim/studio/ui/mix-source'
 import '@waterfallsim/studio/ui/route-sources'
 import shared from './styles/signal-controls.css'
@@ -13,6 +14,8 @@ import styles from './styles/signal-mixer.css'
 
 const palette = ['#ffbc6b', '#87bdff', '#cda1ff']
 const letters = 'ABC'
+// Kick, Rain level, Impact trigger, the first LFO and the Octopus dial.
+const starters = [30, 7, 12, 'A', 'Manual'] as const
 const hints = {
   Mix: 'Weighted average. One source alone stays at full strength.',
   Add: 'Add the weighted signals and limit the result to 100%.',
@@ -34,6 +37,7 @@ export class SignalMixer extends LitElement {
   declare device?: object
   declare private choosing: number | undefined
   declare private frozen: MixReading | undefined
+  private readonly simulation = simulationSources(this)
 
   private label(lane: MixLane) {
     return typeof lane === 'number' ? signalName(lane, this.mode) : lane === 'Manual' ? lane : 'LFO ' + lane
@@ -125,7 +129,7 @@ export class SignalMixer extends LitElement {
       ${index !== undefined && index <= sources.length ? this.picker(index) : !sources.length ? html`<div class="empty">
         <strong>Start with a signal</strong>
         <small>Blend up to three envelopes, then map the result below.</small>
-        <div class="tools">${([30, 7, 12, 'A', 'Manual'] as const).map(lane =>
+        <div class="tools">${starters.filter(lane => typeof lane !== 'number' || scoreSource(lane) || this.simulation()).map(lane =>
           html`<button @click=${() => this.edit({ sources: [mixSource(lane)] })}>+ ${this.label(lane)}</button>`)}
         </div></div>` : nothing}
     </section>

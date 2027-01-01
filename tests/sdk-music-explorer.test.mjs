@@ -318,6 +318,139 @@ test('Fossil Record Co. names the actual DRUMWELT hits at their saved menu posit
   assert.deepEqual([22, 23, 24].map(name), ['FM Toybox · Solid bass', 'FM Toybox · Blip one', 'FM Toybox · Blocks'])
 })
 
+test('Before and After in History use the names of the desk, never the addresses of the song file', async t => {
+  const { window, api, p, s, h, settle, app } = mounted(t)
+  await settle()
+  // The sequence takes only plain objects of its own page.
+  const plain = fields => Object.assign(new window.Object(), fields)
+  const listening = () => plain({ ...s.routing(2), feed: plain({ source: 1, stage: 'post', onStrip: true }) })
+  const find = (n, key) => api.trackDevices(p, n).find(({ entry }) => entry.key === key)
+  const expected = [
+    [() => p.addMidiTrack(), 'Add MIDI 1', '', 'MIDI 1'],
+    // One Wave also opens the strip "Falls", and Belfry the strip "Field".
+    [() => api.addDevice(p, 1, 'chain:onewave'), 'Add One Wave', '', 'One Wave'],
+    [() => api.addDevice(p, 1, 'chain:pitch'), 'Add Transpose', '', 'Transpose'],
+    [() => find(1, 'chain:pitch').setBypassed(true), 'Transpose · Power', 'On', 'Off'],
+    [() => find(1, 'chain:pitch').setBypassed(false), 'Transpose · Power', 'Off', 'On'],
+    [() => api.addDevice(p, 1, 'generator:meander'), 'Add Meander', '', 'Meander'],
+    [() => find(1, 'generator:meander').setBypassed(true), 'Meander · Power', 'On', 'Off'],
+    [() => p.addMidiTrack(), 'Add MIDI 2', '', 'MIDI 2'],
+    [() => api.addDevice(p, 2, 'studio:bells'), 'Add Belfry', '', 'Belfry'],
+    [() => s.renameChannel(1, 'Keys'), 'Rename MIDI 1', '', 'Keys'],
+    [() => s.setRouting(2, listening()), 'MIDI From', 'No Input', 'PX 01 · Post FX'],
+    [() => p.routeAudio(1, 'Field'), 'Audio To', 'Audio 1', 'Audio 2'],
+    [() => p.routeAudio(1, 'off'), 'Audio To', 'Audio 2', 'No Output'],
+    [() => p.addAudioTrack(), 'Add Audio 3', '', 'Audio 3'],
+    [() => p.listenTo('Birds', 'Field'), 'Audio From', 'No Input', 'Audio 2 · Post FX'],
+    [() => p.routeStrip('Falls', 'Birds'), 'Audio To', 'Main', 'Audio 3'],
+    [() => p.setReturnMode('A', 'pre'), 'Send mode', 'Post', 'Pre'],
+    [() => find(1, 'chain:pitch').remove(), 'Remove Transpose', 'Transpose', ''],
+    [() => p.tune({ audioMixFieldPan: -20 }), 'Pan', '0', '-20'],
+  ]
+  for (const [edit, name] of expected) {
+    edit()
+    assert.ok(h.look(), name)
+  }
+  await settle()
+  const view = await app('history')
+  const rows = view.querySelector('step-sheet').rows.slice(1)
+  assert.deepEqual(Array.from(rows, ({ name, before, after }) => [name, before, after]), expected.map(([, ...row]) => row))
+})
+
+test('a second device of a kind has the words of the first one in History', async t => {
+  const { api, p, h, settle, app } = mounted(t)
+  await settle()
+  p.addMidiTrack()
+  p.addAudioTrack()
+  p.addReturn('C')
+  h.look()
+  const returnC = p.returnChannel('C')
+  // Where it goes, the track and the title on the desk, then one dial with its label and two values.
+  // The desk gives both devices the same title, so History does too.
+  const kinds = [
+    [1, 'chain:pitch', 'MIDI 1', 'Transpose', 'semitones', 'Pitch', 0, 3],
+    [1, 'chain:glassfin', 'MIDI 1', 'Glassfin', 'strike', 'Strike', 71, 40],
+    ['Falls', 'strip:EQ', 'Audio 1', 'Equalizer', 'audioEqMix', 'Mix', 100, 60],
+    ['Falls', 'strip:Tape', 'Audio 1', 'Tape', 'audioTapeMix', 'Mix', 100, 60],
+    ['Falls', 'strip:EQ+:classic', 'Audio 1', 'EQ+', 'hp', 'Hp', 0, 1],
+    ['Falls', 'strip:Avenue', 'Audio 1', 'Waterfall Avenue', 'quality', 'Quality', 0, 1],
+    ['Falls', 'constellation:spillway', 'Audio 1', 'Spillway Drive-In', 'delayMode', 'Delay units', 0, 1],
+    [returnC, 'strip:EQ', 'Return C', 'Equalizer', 'audioEqMix', 'Mix', 100, 60],
+    [returnC, 'strip:Avenue', 'Return C', 'Waterfall Avenue', 'quality', 'Quality', 0, 1],
+    // Return A has no order of its own yet. Its first effect also writes down the ones it starts with.
+    ['TapeA', 'strip:Glue', 'Return A', 'Glue compressor', 'audioGlueLookahead', 'Glue lookahead', 0, 1],
+    ['Master', 'strip:EQ', 'Main', 'Equalizer', 'audioEqMix', 'Mix', 100, 60],
+    ['Master', 'constellation:spillway', 'Main', 'Spillway Drive-In', 'delayMode', 'Delay units', 0, 1],
+  ]
+  const expected = []
+  for (const [place, key, track, title, dial, label, from, to] of kinds) {
+    const midi = typeof place === 'number'
+    const devices = () => (midi ? api.trackDevices(p, place) : api.stripDevices(p, place))
+    const step = (edit, name, old = '', next = '') => {
+      const result = edit()
+      assert.ok(h.look(), track + ': ' + name)
+      expected.push([name, track, old, next])
+      return result
+    }
+    const uids = []
+    const find = uid => devices().find(d => d.uid === uid)
+    for (const which of ['first', 'second']) {
+      const uid = step(() => (midi ? api.addDevice : api.addStripDevice)(p, place, key), 'Add ' + title, '', title)
+      assert.ok(!uids.includes(uid), which)
+      uids.push(uid)
+      step(() => find(uid).settings.write({ [dial]: to }), title + ' · ' + label, String(from), String(to))
+      step(() => find(uid).setBypassed(true), title + ' · Power', 'On', 'Off')
+      step(() => find(uid).setBypassed(false), title + ' · Power', 'Off', 'On')
+    }
+    const [first, second] = uids
+    // The first Avenue has a fixed place at the end of its strip.
+    if (!key.endsWith(':Avenue')) step(() => find(second).moveTo(find(first).index), 'Move ' + title)
+    step(() => find(second).remove(), 'Remove ' + title, title)
+    step(() => find(first).remove(), 'Remove ' + title, title)
+  }
+  const view = await app('history')
+  const rows = view.querySelector('step-sheet').rows.slice(-expected.length)
+  assert.deepEqual(Array.from(rows, r => [r.name, r.place, r.before, r.after]), expected)
+})
+
+test('History names the effect that came, went or moved, not the copies it pushed along', async t => {
+  const { api, p, h, settle } = mounted(t)
+  await settle()
+  p.addAudioTrack()
+  h.look()
+  const steps = []
+  const step = edit => {
+    edit()
+    assert.ok(h.look())
+    const { name, track } = h.step(h.line.at)
+    steps.push(name + ' on ' + track)
+  }
+  const add = key => step(() => api.addStripDevice(p, 'Falls', key))
+  const at = index => api.stripDevices(p, 'Falls')[index]
+  for (const key of ['strip:Tape', 'strip:EQ', 'strip:EQ', 'strip:Avenue', 'strip:Avenue', 'constellation:spillway', 'constellation:spillway'])
+    add(key)
+  // From here on Tape is the only one of its kind. Every copy after it gets another index.
+  step(() => at(0).moveTo(4))
+  step(() => at(4).moveTo(0))
+  step(() => at(3).moveTo(0))
+  step(() => api.stripDevices(p, 'Falls').find(d => d.entry.key === 'strip:Tape').remove())
+  step(() => p.removeAudioTrack('Falls'))
+  assert.deepEqual(steps, [
+    'Add Tape on Audio 1',
+    'Add Equalizer on Audio 1',
+    'Add Equalizer on Audio 1',
+    'Add Waterfall Avenue on Audio 1',
+    'Add Waterfall Avenue on Audio 1',
+    'Add Spillway Drive-In on Audio 1',
+    'Add Spillway Drive-In on Audio 1',
+    'Move Tape on Audio 1',
+    'Move Tape on Audio 1',
+    'Move Waterfall Avenue on Audio 1',
+    'Remove Tape on Audio 1',
+    'Remove Audio 1 on Audio 1',
+  ])
+})
+
 test('the top keys, field shortcuts, held gestures and a searchable history on the same desk', async t => {
   const { s, p, shell, h, settle, event, key, app, search } = mounted(t)
   await settle()

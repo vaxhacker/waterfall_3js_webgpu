@@ -566,10 +566,12 @@ export function tapePanel(patch: Patch): Panel | undefined {
 type Held = { take: Take; record: number; returned?: boolean }
 // Pause, Stop and power off close the processor, and an export has one of its own.
 // Keep what the reels of a song hold for the next one, with the tape set it was on.
-export type Shelf = { slot: number; reels: (Held | undefined)[] }
+// `step` is the copy of it that History took last.
+export type Shelf = { slot: number; reels: (Held | undefined)[]; step?: Shelf }
 const shelves = new WeakMap<object, Shelf>()
 // The original keeps its song address. A second desk on the same song
 // needs a separate owner even when both effects are on the same strip.
+// Its last takes come about 0.1 s after it has left, and still go to the shelf of this owner.
 const owners = new WeakMap<object, Map<string, object>>()
 function reelOwner(song: object, address: string) {
   if (address === 'threeweirs') return song
@@ -585,13 +587,21 @@ function reelOwner(song: object, address: string) {
   return owner
 }
 
+/** These copies have left the song. The step of History that they leave shares their reels,
+ * for the takes that are still on their way. */
 export function retireReels(song: object, addresses: readonly string[]) {
   const desks = owners.get(song)
-  if (desks) for (const address of addresses) desks.delete(address)
+  if (!desks) return
+  for (const address of addresses) {
+    const owner = desks.get(address)
+    const shelf = owner && shelves.get(owner)
+    if (shelf?.step) shelf.step.reels = shelf.reels
+    desks.delete(address)
+  }
 }
 
 type Remembered = Shelf & { copies?: Map<string, Shelf> }
-const copied = (shelf: Shelf): Shelf => ({ ...shelf, reels: shelf.reels.map(held => held && { ...held }) })
+const copied = ({ slot, reels }: Shelf): Shelf => ({ slot, reels: reels.map(held => held && { ...held }) })
 
 /** An export has a separate project and audio graph. Give it the reels as they are
  * now. Nobody writes to a take, so both songs can use the same samples. */
@@ -617,10 +627,30 @@ export function rememberReels(song: object): Remembered | undefined {
   }
   return result
 }
+/** What a step of History keeps. It holds the owners of its copies too, so a shelf lasts as
+ * long as a step that can bring its device back. */
+export function reelStep(song: object, copies: readonly string[]) {
+  for (const address of copies) reelOwner(song, address)
+  const reels = rememberReels(song)
+  const devices: ReadonlyMap<string, object> = new Map(owners.get(song))
+  for (const [address, owner] of devices) {
+    const shelf = shelves.get(owner)
+    const step = reels?.copies?.get(address)
+    if (shelf && step) shelf.step = step
+  }
+  return { reels, devices }
+}
+/** All shelves that such a step holds. That of a device can have got a take since. */
+export const shelvesOf = ({ reels, devices }: ReturnType<typeof reelStep>): readonly Shelf[] => [
+  ...(reels ? [reels] : []),
+  ...(reels?.copies?.values() ?? []),
+  ...[...devices.values()].flatMap(owner => shelves.get(owner) ?? []),
+]
 const erased: Take = { left: new Float32Array(), right: new Float32Array(), rate: 48000 }
 /** A reel that already holds its take keeps turning. One that was empty then loses
  * what a tape set brought in since, and keeps what it recorded itself. */
-export function restoreReels(song: object, then?: Remembered) {
+export function restoreReels(song: object, then?: Remembered, devices?: ReadonlyMap<string, object>) {
+  if (devices) owners.set(song, new Map([...(owners.get(song) ?? []), ...devices]))
   restoreShelf(song, then)
   for (const [address, shelf] of then?.copies ?? []) restoreShelf(reelOwner(song, address), shelf)
   for (const [address, owner] of owners.get(song) ?? []) if (!then?.copies?.has(address)) restoreShelf(owner)

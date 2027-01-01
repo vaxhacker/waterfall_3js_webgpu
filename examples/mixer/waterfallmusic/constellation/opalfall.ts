@@ -916,6 +916,9 @@ export const device: Module = {
   patterns: true,
   help: 'Pick a bumper to tune a tap. Its ring shows the chance of an echo. Set Shifted taps to zero for plain delay. Alternate taps follow clock swing. Latch records the next interval, then loops it.',
   dials,
+  // The last of eight taps. An LFO can move their number and the free time, so these count
+  // at their highest.
+  longestEcho: (p, tempo) => 8 * opalBoard().interval({ ...p, millis: 1500 }, tempo),
   presets: [
     { name: 'Opal run', patch: defaults },
     {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createMusicControllers, MusicProject, StepSequence } from './midi/workstation.mjs'
+import { addDevice, createMusicControllers, MusicProject, MusicScript, MusicTransport, songHistory, StepSequence } from './midi/workstation.mjs'
 
 const key = 'waterfallmusic.bindings.v1'
 const sceneKey = 'waterfallsim.bindings.v2'
@@ -102,6 +102,42 @@ test('a mapped hold reaches only the MIDI tracks that exist', t => {
   assert.equal(volume(2), before[1], 'a new strip must not inherit a previous hold')
   devices.host.apply(new Map(), new Map())
   assert.equal(volume(1), before[0])
+})
+
+test('a mapped control of a deleted audio track does nothing, and the next track there starts clean', t => {
+  const project = new MusicProject()
+  const transport = new MusicTransport(project)
+  t.after(() => { transport.close(); project.close() })
+  const { devices } = createMusicControllers({}, () => {}, project.sequence, project)
+  const added = () => {
+    const n = project.addMidiTrack()
+    addDevice(project, n, 'wf33')
+    return { n, bus: project.destination(n) }
+  }
+  const { n, bus } = added()
+  const dial = name => 'audioMix' + bus + name
+  const clean = { ...project.settings }
+  const history = songHistory(t, project)
+  project.removeMidiTrack(n)
+  assert.deepEqual(project.tracks.audio, [])
+  history.look()
+  const { size } = history
+  // A fader, a button, a send and a knob of an effect on the strip that went with the track.
+  const moves = { [dial('Dry')]: -39, [dial('Mute')]: 1, [dial('Pan')]: 77, [dial('TapeB')]: -6, ['audioFx' + bus + 'EqMix']: 30 }
+  for (const [key, value] of Object.entries(moves)) {
+    assert.ok(Object.hasOwn(clean, key), key)
+    devices.host.apply(new Map([['@studio.' + key, value]]), new Map())
+  }
+  // A script can reach the same address with a modulator.
+  new MusicScript(project, transport).run(`route("${dial('Pan')}", "A", true)`)
+  history.look()
+  assert.equal(history.size, size, 'Nothing changed, so there is nothing to undo')
+  assert.equal(added().bus, bus, 'The next track takes the same strip')
+  for (const key of Object.keys(moves)) assert.equal(project.settings[key], clean[key], key)
+  assert.deepEqual(project.settings.routes, {})
+  // The control works again now that there is a track behind it.
+  devices.host.apply(new Map([['@studio.' + dial('Dry'), -12]]), new Map())
+  assert.equal(project.settings[dial('Dry')], -12)
 })
 
 test('a restored stop command still requires focus in MIDI Mixer', t => {

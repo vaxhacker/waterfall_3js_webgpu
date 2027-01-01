@@ -48,6 +48,8 @@ const clean = (name: string) => name.trim().toLowerCase()
 type Values = Readonly<Record<string, unknown>>
 interface Row extends Program {
   readonly patch: Values
+  /** The same program where the song lacks what `patch` is made from. */
+  readonly alone?: Values
 }
 /** The saved presets of one device in this browser. */
 interface UserBank {
@@ -65,6 +67,9 @@ interface Shape {
   readonly defaults?: Values
   /** The page on screen, or the power switch. Neither belongs to a program. */
   readonly skip?: string | readonly string[] | undefined
+  /** What the device cannot change in this place, such as the mix of the tape on
+   * a return. A program keeps its own value of it, and it is never an edit. */
+  readonly fixed?: readonly string[]
   /** Returns what a program keeps, or throws. */
   check(values: Values): Values
   readonly user: UserBank
@@ -163,6 +168,8 @@ function stripShape(name: RackEffect, fields: readonly string[], bus: TrackId): 
   const dials = fields.filter(key => key !== skip && isDial(key))
   return {
     skip,
+    // A dial on the audio tracks that this place has no address for.
+    fixed: fields.filter(key => Object.hasOwn(deviceKeys(channelIds[0]!), key) && !isDial(key)),
     ...(dials.length
       ? { defaults: Object.fromEntries(dials.map(key => [key, bindingDefault(strip[key]!)])) }
       : {}),
@@ -261,7 +268,7 @@ function bankOf(key: string, authored: DeviceSettings['factory'], { defaults, ch
   const tags = presetTags(key)
   const programs: DeviceSettings['factory'] =
     defaults && !named ? [{ name: 'Default', patch: defaults }, ...authored] : authored
-  const factory = programs.map(({ name, patch, family, velocities }) => ({
+  const factory = programs.map(({ name, patch, family, velocities, alone }) => ({
     id: 'factory:' + name,
     name,
     ...(family && { family }),
@@ -269,6 +276,7 @@ function bankOf(key: string, authored: DeviceSettings['factory'], { defaults, ch
     bank: 'Factory' as const,
     tags: Object.freeze([...(tags.get(name) ?? [])]),
     patch: structuredClone(check(patch)),
+    ...(alone && { alone: structuredClone(check(alone)) }),
   }))
   const bank: Bank = { factory, rows: factory, list: Object.freeze(factory.map(card)) }
   banks.set(authored, bank)
@@ -320,8 +328,9 @@ export function programSource(device: ProgramOwner): ProgramSource | undefined {
   const uid = programKey(device)
   if (!settings) return
   const shape = shapeOf(device)
-  const { skip, check, user } = shape
-  const omitted = (field: string) => (typeof skip === 'string' ? field === skip : skip?.includes(field))
+  const { skip, fixed = [], check, user } = shape
+  const omitted = (field: string) =>
+    fixed.includes(field) || (typeof skip === 'string' ? field === skip : skip?.includes(field))
   const bank = bankOf(device.entry.key, settings.factory, shape)
   const at = () => uid + '#' + (settings.part ?? '')
   const rows = (): readonly Row[] => {
@@ -386,13 +395,15 @@ export function programSource(device: ProgramOwner): ProgramSource | undefined {
       const list = rows()
       const last = lastOf(device)
       const now: Values = settings.read()
-      const fits = ({ patch }: Row) =>
-        Object.keys(patch).every(field => omitted(field) || same(patch[field], now[field]))
+      const holds = (patch: Values, fields: Values) =>
+        Object.keys(fields).every(field => omitted(field) || same(patch[field], now[field]))
+      // A program keeps its name when what it listens to comes or goes later.
+      const either = ({ patch, alone }: Row, test: (patch: Values) => boolean) =>
+        test(patch) || (!!alone && test(alone))
+      const fits = (row: Row) => either(row, patch => holds(patch, patch))
       // A program that sets only some dials cannot tell where the others came from.
-      const exact = (row: Row) =>
-        fits(row) && Object.keys(now).every(field => omitted(field) || same(row.patch[field], now[field]))
-      const selected = last.get(at())
-      const chosen = list.find(({ id }) => id === selected)
+      const exact = (row: Row) => either(row, patch => holds(patch, patch) && holds(patch, now))
+      const chosen = list.find(({ id }) => id === last.get(at()))
       // Two programs can hold the same settings. Prefer the one that was chosen, then a name of the user's own.
       const match =
         chosen && fits(chosen)
@@ -407,7 +418,8 @@ export function programSource(device: ProgramOwner): ProgramSource | undefined {
     load(id) {
       const row = rows().find(row => row.id === id)
       if (!row) throw Error('This preset is gone.')
-      settings.write(structuredClone(row.patch) as Patch)
+      const patch = structuredClone((!settings.fed?.() && row.alone) || row.patch)
+      settings.write({ ...patch, ...settings.levels?.(patch) })
       lastOf(device).set(at(), id)
       // The bank stays user-owned. Only name the resulting song edit.
       if (device.project instanceof MusicProject)
@@ -419,8 +431,9 @@ export function programSource(device: ProgramOwner): ProgramSource | undefined {
     },
     /** A name in the User bank is replaced. */
     save(name) {
-      const values = check(settings.read())
-      const row = named(name, () => user.save(name, values, twin(name)?.name))
+      const old = twin(name)
+      const values = check({ ...settings.read(), ...pick(old?.patch ?? {}, key => fixed.includes(key)) })
+      const row = named(name, () => user.save(name, values, old?.name))
       lastOf(device).set(at(), row.id)
       return card(row)
     },

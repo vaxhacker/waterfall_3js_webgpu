@@ -6,13 +6,15 @@ import { deferred } from './deferred.mjs'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['equalizer', 'audio-timing', 'converter-kernel', 'insert-design', 'insert', 'insert-path']
+    contents: ['equalizer', 'audio-timing', 'converter-kernel', 'insert-design', 'insert', 'insert-path',
+      'audiowarmer-processor', 'audiowarmer-catalog', 'riptide-processor', 'riptide-design', 'fumarole-processor', 'fumarole-design']
       .map(name => `export * from './src/sim/${name}'`).join('\n') +
       "\nexport { onAudioKernelFailure } from '@waterfallsim/sdk/audio/kernel'",
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', minify: true,
 })
-const { createEqualizer, eqPlan, inputEQDefaults, outputEQDefaults, mixTiming, rackSeconds, deviceKeys, immediate, delayBank, localPatch, channelIds, converterDelay, createInsert, insertPath, onAudioKernelFailure } =
+const { createEqualizer, eqPlan, inputEQDefaults, outputEQDefaults, mixTiming, rackSeconds, deviceKeys, immediate, delayBank, localPatch, channelIds, converterDelay, createInsert, insertPath, onAudioKernelFailure,
+  makeWarmth, audiowarmer, makeRiptide, riptide, makeVents, fumarole } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('all strips reserve the active EQ kernel exactly once and release it on bypass or removal', () => {
@@ -775,6 +777,138 @@ test('a strip with several waits keeps its worklets on an edit, whatever the ord
         ctx.currentTime += .02
       }
       assert.deepEqual(made, first, `${rate} Hz`)
+      rack.close()
+    }
+  } finally {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+  }
+})
+
+// The three that blend their dry sound behind a resampler: how to build the kernel,
+// and the frames a host at each rate has to wait for it. Original HD, AUDIOWARMER's
+// sixth model, smooths its way and answers one or two frames later than the others.
+const lateEffects = [
+  ...[0, 1, 2, 3, 4, 5].map(model => ({
+    name: 'AUDIOWARMER', processor: 'cascade-audiowarmer', bypass: 'audioWarmBypass', mix: 'audioWarmMix', dials: { audioWarmModel: model },
+    make: (rate, dials) => makeWarmth(rate, { ...audiowarmer.defaults, ...dials }),
+    frames: model === 5 ? { 44100: 5, 48000: 5, 96000: 4 } : { 44100: 4, 48000: 4, 96000: 2 },
+  })),
+  {
+    name: 'RIPTIDE', processor: 'cascade-riptide', bypass: 'audioRipBypass', mix: 'audioRipMix', dials: {},
+    make: (rate, dials) => makeRiptide(rate, { ...riptide.defaults, audioTempo: 96, ...dials }),
+    frames: { 44100: 4, 48000: 4, 96000: 3 },
+  },
+  {
+    // From 80 kHz on it runs at the rate of the sound, without a filter.
+    name: 'FUMAR0LE', processor: 'cascade-fumar0le', bypass: 'audioVentBypass', mix: 'audioVentMix', dials: {},
+    make: (rate, dials) => makeVents(rate, { ...fumarole.defaults, beatStep: 0, beatTime: 0, beatSeconds: .125, ...dials }),
+    frames: { 44100: 3, 48000: 3, 96000: 0 },
+  },
+]
+
+test('AUDIOWARMER, RIPTIDE and FUMAR0LE are counted as late as their sound comes out', () => {
+  for (const { name, make, bypass, mix, dials, frames } of lateEffects) for (const rate of [44100, 48000, 96000]) {
+    const label = `${name} ${JSON.stringify(dials)} at ${rate} Hz`
+    const frame = { ...localPatch('Drone', { ...dials, [bypass]: 0, [mix]: 1 }), alignTapeAndUndertow: true, effectChains: { Drone: [name] } }
+    const time = state => mixTiming(state, immediate, rate).sources * rate
+    const counted = Math.round(time(frame))
+    assert.equal(counted, frames[rate], label)
+    for (const change of [{ [mix]: 0 }, { [bypass]: 1 }]) {
+      assert.equal(time({ ...frame, ...localPatch('Drone', change) }), 0, label)
+    }
+    // WaterfallSim does not ask for it and keeps its timing.
+    assert.equal(time({ ...frame, alignTapeAndUndertow: false }), 0, label)
+
+    // At 1 % Mix nearly all that leaves is the dry sound behind the filters, so the phase
+    // of a quiet 4 kHz tone tells how late it is. Half a frame is the most rounding may miss.
+    const kernel = make(rate, { ...dials, [bypass]: 0, [mix]: 1 }), turn = 2 * Math.PI * 4000 / rate
+    let re = 0, im = 0
+    for (let at = 0; at < rate / 4; at += 128) {
+      const tone = Float32Array.from({ length: 128 }, (_, i) => .004 * Math.sin(turn * (at + i)))
+      const left = new Float32Array(128)
+      kernel.process(at / rate, tone, tone, left, new Float32Array(128))
+      if (at > rate / 8) for (let i = 0; i < 128; i++) {
+        re += left[i] * Math.sin(turn * (at + i))
+        im -= left[i] * Math.cos(turn * (at + i))
+      }
+    }
+    const late = Math.atan2(im, re) / turn
+    assert.ok(Math.abs(late - counted) < .5, `${label} is ${late.toFixed(2)} frames late`)
+  }
+})
+
+test('a strip takes the wait of AUDIOWARMER, RIPTIDE and FUMAR0LE off its own delay, unless the worklet fails', async () => {
+  const previous = globalThis.AudioWorkletNode
+  try {
+    for (const { name, processor, bypass, mix, dials, frames } of lateEffects) for (const failed of [false, true]) {
+      const { ctx, node, param, delays } = graph(48000)
+      ctx.audioWorklet = { async addModule() { if (failed) throw Error('simulated load failure') } }
+      let made = 0
+      globalThis.AudioWorkletNode = class extends workletStub(node, param) {
+        constructor(_ctx, id) {
+          super()
+          if (id === processor) made++
+        }
+      }
+      const rack = createInsert('Drone', node(), ctx.destination)
+      const frame = share => ({ ...localPatch('Drone', { ...dials, [bypass]: 0, [mix]: share }),
+        alignTapeAndUndertow: true, effectChains: { Drone: [name] } })
+      rack.update(frame(50), 128 / 48000)
+      await rack.ready
+      await new Promise(setImmediate)
+      const open = delays.filter(line => !line.disconnected)
+      assert.equal(Math.round(open.at(-1).delayTime.value * 48000), 128 - (failed ? 0 : frames[48000]), name)
+      assert.equal(Math.round(rack.seconds * 48000), 128, name)
+      if (!failed) {
+        // A turn of a dial must reach the same worklet and not build a new one.
+        ctx.currentTime = 1
+        for (let i = 0; i < 4; i++) {
+          rack.update(frame(51 + i), 128 / 48000)
+          await rack.ready
+          ctx.currentTime += .02
+        }
+        assert.equal(made, 1, name)
+      }
+      rack.close()
+    }
+  } finally {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+  }
+})
+
+// A return in a feedback loop waits outside its rack. The mixer asks the rack for its own delay.
+test('a rack without a wait keeps the lookahead of Glue and tells its host when an effect has loaded or could not', async () => {
+  const previous = globalThis.AudioWorkletNode
+  try {
+    const rate = 48000, glue = { audioGlueBypass: 0, audioGlueMix: 1, audioGlueLookahead: 2 }, lookahead = 480 // the longer of its two, 10 ms
+    for (const [name, patch, loads] of [
+      ['Converter', { audioConverterBypass: 0, audioConverterMix: 100, audioConverterRate: 12000, audioConverterClock: 0 }, true],
+      ['Converter', { audioConverterBypass: 0, audioConverterMix: 100, audioConverterRate: 12000, audioConverterClock: 0 }, false],
+      ['Tape', { audioTapeBypass: 0, audioTapeMix: 100 }, false],
+      ['AUDIOWARMER', { audioWarmBypass: 0, audioWarmMix: 50 }, false],
+    ]) {
+      const { ctx, node, param } = graph(rate)
+      ctx.audioWorklet = { async addModule() {} }
+      globalThis.AudioWorkletNode = class extends workletStub(node, param) {
+        constructor(_ctx, processor) {
+          super()
+          if (!loads && !/glue/i.test(processor)) throw Error('No processor')
+        }
+      }
+      const rack = createInsert('Drone', node(), ctx.destination)
+      const frame = { ...localPatch('Drone', { ...patch, ...glue }), alignTapeAndUndertow: true, extraOversampling: true, effectChains: { Drone: [name, 'Glue'] } }
+      const own = Math.round(rate * mixTiming(frame, immediate, rate).sources)
+      assert.ok(own > lookahead, `${name} adds to the lookahead: ${own}`)
+      let told = 0
+      rack.whenRetimed(() => told++)
+      rack.update(frame)
+      await rack.ready
+      await new Promise(setImmediate)
+      const text = name + (loads ? ' loads' : ' does not load')
+      assert.equal(Math.round(rack.seconds * rate), loads ? own : lookahead, text)
+      assert.equal(told, 1, text + ' and tells its host')
       rack.close()
     }
   } finally {

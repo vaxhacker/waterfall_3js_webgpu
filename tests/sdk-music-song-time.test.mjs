@@ -89,6 +89,50 @@ test('a loop range comes back, and goes with the song that had it', t => {
   assert.equal(docs.save(), text)
 })
 
+for (const pingPong of [false, true])
+  test('Shift+Space never goes to the place where another song stopped' + (pingPong ? ' on its way back' : ''), async t => {
+    const { s, docs, transport, run } = desk(t)
+    transport.pingPong = pingPong
+    s.setStep(1, 1, { velocity: 100 })
+    const history = new api.MusicHistory(docs)
+    t.after(() => history.close())
+    docs.load(JSON.stringify({ ...JSON.parse(docs.save()), tempo: 90 }))
+    for (const step of ['undo', 'redo']) {
+      await transport.play()
+      assert.ok(transport.playing, transport.error)
+      // In sixteenths. With Ping-Pong the song turns back after 16 of them.
+      run(transport.start + ((pingPong ? 20.5 : 6.5) * 15) / s.tempo)
+      transport.stop()
+      assert.ok(transport.stopPoint > 6)
+      if (step === 'undo') {
+        // An edit of the same song keeps its place.
+        s.setStep(1, 5, { velocity: 80 })
+        history.look()
+        assert.ok(history.undo())
+        assert.ok(transport.stopPoint > 6)
+      }
+      assert.ok(history[step]())
+      transport.playOn()
+      assert.deepEqual([step, transport.position], [step, 0])
+      transport.stop()
+    }
+  })
+
+test('Undo past Open and Swap back keeps the place where this song stopped', async t => {
+  const { s, docs, transport, run } = desk(t)
+  s.setStep(1, 1, { velocity: 100 })
+  const history = new api.MusicHistory(docs)
+  t.after(() => history.close())
+  const before = history.line.at
+  docs.load(JSON.stringify({ ...JSON.parse(docs.save()), tempo: 90 }))
+  docs.revert()
+  await transport.play()
+  run(transport.start + (6.5 * 15) / s.tempo)
+  transport.stop()
+  assert.ok(history.go(before))
+  assert.ok(transport.stopPoint > 6)
+})
+
 test('a range from the first bar survives reopening while the song is shorter', t => {
   const { s, docs, transport } = desk(t)
   s.setStep(1, 1, { velocity: 80, bar: 4 })

@@ -1,5 +1,5 @@
 import { holeName } from '@waterfallsim/studio/scene/blkhole'
-import { holdsSound, retireHeldSounds } from '@waterfallsim/studio/scene/held-sound'
+import { holdsSound, retireHeldSounds, returnHeldSounds } from '@waterfallsim/studio/scene/held-sound'
 import { captureName, freezeName } from '@waterfallsim/studio/scene/ir-lab'
 import { InstrumentInputs, musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
 import {
@@ -248,6 +248,9 @@ export const audioStripName = (id: Bus) =>
   'Audio ' + String(mixerBuses.findIndex(bus => bus.id === id) + 1).padStart(2, '0')
 /** Where a MIDI channel plays. */
 export type AudioDestination = Bus | 'off'
+/** The levels of each Studio sound at the moment its device was added. They fit
+ * what the song played then, and Default brings them back. */
+export type Arrivals = Readonly<Partial<Record<Bus, Partial<Settings>>>>
 export const audioDestinations: readonly AudioDestination[] = [...mixerBuses.map(b => b.id), 'off']
 export function checkDestination(id: AudioDestination) {
   if (!audioDestinations.includes(id)) throw RangeError('Invalid audio destination')
@@ -301,6 +304,8 @@ function returnDials(id: StudioReturnId): Partial<Settings> {
 }
 const dialsA = returnDials('A')
 const dialsB = returnDials('B')
+/** The fader, the sends and the effects of every strip, about 750 dials each. */
+const stripDials = new Map(audioSlots.map(bus => [bus, channelDefaults(bus)]))
 /** A song can use any sixteen of the audio graph’s strip addresses. */
 export const audioTrackLimit = 16
 /** All addresses are available while installing a song or preparing a render. */
@@ -357,6 +362,12 @@ export const withoutStudioReturn = (settings: Settings, id: StudioReturnId) =>
 export const holds = (settings: Settings, patch: Partial<Settings>) =>
   (Object.keys(patch) as (keyof Settings)[]).every(key => alike(settings[key], patch[key]))
 
+/** The names under which a Reverb and a BLKH0LE keep what they hold. The place is their
+ * strip, or the name of a further copy. */
+const studioHolds = (place: string) => [holeName(place), freezeName(place), captureName(place)]
+/** Those of a further copy, whichever effect it is. */
+const copyHolds = (uid: string) => [uid, ...studioHolds(uid)]
+
 export class MusicProject extends EventTarget {
   private layout = readTrackLayout({ midi: [], audio: [] })
   /** Stable addresses. A hole after deletion never changes another channel's routes. */
@@ -395,10 +406,16 @@ export class MusicProject extends EventTarget {
     this.layout = everyTrack
   }
   /** Restore membership once the sequence, mixer and routes are in place. */
-  restoreTracks(tracks: MusicTracks, scene: object = {}) {
-    this.setTracks(tracks, scene)
+  restoreTracks(
+    tracks: MusicTracks,
+    scene: object = {},
+    { noOutput = [], arrivals = {} }: { noOutput?: readonly number[]; arrivals?: Arrivals } = {},
+  ) {
+    this.arrivals = arrivals
+    this.setTracks(tracks, scene, noOutput)
   }
-  private setTracks(tracks: MusicTracks, opening?: object) {
+  arrivals: Arrivals = {}
+  private setTracks(tracks: MusicTracks, opening?: object, noOutput: readonly number[] = []) {
     this.layout = readTrackLayout(tracks)
     if (opening) {
       this.liveFeedback = undefined
@@ -411,9 +428,12 @@ export class MusicProject extends EventTarget {
       for (const bus of tracks.audio)
         if (!tracks.midi.some(n => this.audioTo(n) === bus)) this.outputOwners.set(bus, null)
       // An instrumentless track can still connect its first instrument automatically.
+      // The file names the other ones. Their No Output was chosen, and the instrument
+      // that was there at the time can be off or gone by now.
       const playing = this.withInstrument()
       this.unrouted.clear()
-      for (const n of tracks.midi) if (this.audioTo(n) === 'off' && !playing.has(n)) this.unrouted.add(n)
+      for (const n of tracks.midi)
+        if (this.audioTo(n) === 'off' && !playing.has(n) && !noOutput.includes(n)) this.unrouted.add(n)
     }
     if (!this.layout.midi.includes(this.sequence.selectedChannel))
       this.sequence.selectChannel(this.layout.midi[0] ?? 1)
@@ -423,7 +443,7 @@ export class MusicProject extends EventTarget {
   /** The track gets its own program back when WF-33 leaves. */
   wf33Program: { readonly channel: number; readonly track: string; readonly program: number } | undefined
 
-  /** Track identities, recordings and automatic first outputs belong to the current branch. */
+  /** Track identities, recordings, automatic first outputs and starting levels belong to the current branch. */
   editState() {
     return {
       scene: this.visit,
@@ -432,6 +452,7 @@ export class MusicProject extends EventTarget {
       owners: [...this.owners],
       outputOwners: [...this.outputOwners],
       unrouted: [...this.unrouted],
+      arrivals: this.arrivals,
     }
   }
   private retracing = false
@@ -493,6 +514,7 @@ export class MusicProject extends EventTarget {
         for (const [bus, owner] of state.outputOwners) this.outputOwners.set(bus, owner)
         this.unrouted.clear()
         for (const n of state.unrouted) this.unrouted.add(n)
+        this.arrivals = state.arrivals
         this.hold({})
         apply()
         if (layoutChanged) this.setTracks(tracks)
@@ -652,7 +674,7 @@ export class MusicProject extends EventTarget {
   }
   /** A removed strip takes its inserts with it. History brings both back. */
   private releaseStrip(strip: TrackId) {
-    const names = [holeName(strip), freezeName(strip), captureName(strip)]
+    const names = studioHolds(strip)
     for (const [id, slot] of Object.entries(this.rack)) if (slot?.strip === strip) names.push(id)
     if (names.some(name => holdsSound(this.scene, name))) this.dispatchEvent(new Event('before-change'))
     retireHeldSounds(this.scene, names)
@@ -695,11 +717,22 @@ export class MusicProject extends EventTarget {
     const removed = Object.keys(this.copiesById).filter(key => !next[key])
     if (retireRemoved && removed.length) {
       this.dispatchEvent(new Event('before-change'))
-      retireHeldSounds(this.scene, removed)
+      retireHeldSounds(this.scene, removed.flatMap(copyHolds))
       retireReels(this.scene, removed)
     }
     this.copiesById = next
     this.changed()
+  }
+  /** History goes to other copies of a song. One that comes back is the same device as before,
+   * also for a frozen sound or a take that is still on its way. */
+  revisitCopies(value: Copies) {
+    const now = this.copiesById
+    const gone = Object.keys(now).filter(uid => !value[uid])
+    const back = Object.keys(value).filter(uid => !now[uid])
+    retireHeldSounds(this.scene, gone.flatMap(copyHolds))
+    retireReels(this.scene, gone)
+    returnHeldSounds(this.scene, back.flatMap(copyHolds))
+    this.restoreCopies(value)
   }
   /** A new branch must never recycle an address from an opened score. */
   restoreScore(score: Px24XXL) {
@@ -822,15 +855,15 @@ export class MusicProject extends EventTarget {
   // names, outputs and own sends of all four.
   private lanes: ReturnLanes = plainReturns
   private gone?: { layout: MusicTracks; lanes: ReturnLanes; dials: Partial<Settings> }
-  /** Dials that keep their address after what they belong to has gone. For A and
-   * B these are all of them. A strip without a track or a return plays nothing,
-   * so only its Solo matters: it would silence all the others, and no button
-   * would show it. Kept until the tracks or the returns change. */
+  /** Dials that keep their address after what they belong to has gone. A mapped
+   * fader can still turn them. It would edit a strip that nobody sees, and the
+   * next track that takes the strip would start muted or turned down.
+   * Kept until the tracks or the returns change. */
   private get missingDials() {
     const { layout, lanes } = this
     if (this.gone?.layout !== layout || this.gone.lanes !== lanes) {
       const dials = { ...(lanes.A === null && dialsA), ...(lanes.B === null && dialsB) }
-      for (const bus of audioSlots) if (!this.hasStrip(bus)) dials[mixKey(bus, 'Solo')] = 0
+      for (const [bus, own] of stripDials) if (!this.hasStrip(bus)) Object.assign(dials, own)
       this.gone = { layout, lanes, dials }
     }
     return this.gone.dials
@@ -1175,6 +1208,12 @@ export class MusicProject extends EventTarget {
   }
   // Channels that nobody has given or refused an output yet.
   private readonly unrouted = new Set<number>()
+  /** The MIDI tracks without an output that do not get one with their next instrument.
+   * A track with an instrument that plays never does, so a file need not name it. */
+  get noOutput(): readonly number[] {
+    const playing = this.withInstrument()
+    return this.layout.midi.filter(n => this.audioTo(n) === 'off' && !this.unrouted.has(n) && !playing.has(n))
+  }
   /** At capacity, prefer a free audible strip. A first instrument can
    * share a clean one, but it must never inherit a previous chain. */
   cleanOutput(n: number) {
@@ -1314,15 +1353,16 @@ export class MusicProject extends EventTarget {
   /** A knock, a reel or a frozen sound can play even without an incoming route.
    * On a return, it belongs in one of the files of the tracks that feed it. */
   playsAlone(strip: ChannelId) {
+    const frozen = (place: string) =>
+      holdsSound(this.scene, holeName(place)) || holdsSound(this.scene, freezeName(place))
     return (
-      holdsSound(this.scene, holeName(strip)) ||
-      holdsSound(this.scene, freezeName(strip)) ||
+      frozen(strip) ||
       Object.entries(this.copies).some(
         ([key, copy]) =>
-          'module' in copy &&
           copy.strip === strip &&
-          copy.on &&
-          (constellationDevices[copy.module]?.playsAlone || holdsSound(this.scene, key)),
+          ('module' in copy
+            ? copy.on && (constellationDevices[copy.module]?.playsAlone || holdsSound(this.scene, key))
+            : frozen(key)),
       ) ||
       Object.entries(this.rack).some(
         ([id, slot]) =>
@@ -1579,8 +1619,16 @@ export class MusicProject extends EventTarget {
       patch.chainLanes ||
       patch.macroMap ||
       patch.octopus
-    )
-      Object.assign(edited, unlinkStrip(edited, missing))
+    ) {
+      const cut = unlinkStrip(edited, missing)
+      Object.assign(edited, cut)
+      // A link to a strip that has gone was all there was to this edit.
+      if (
+        Object.keys(cut).length &&
+        holds(s, Object.fromEntries(Object.keys(patch).map(key => [key, edited[key as keyof Settings]])))
+      )
+        return
+    }
     this.shutLoops(s, edited)
     const next = keepClock || volume ? edited : retuneEdit(playing, edited, this.at, this.chain)
     const timing = next.audioSwing !== s.audioSwing

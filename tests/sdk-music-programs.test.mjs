@@ -3,6 +3,8 @@ import {
   MusicHistory, MusicProject, MusicTransport, MusicDocuments, trackDevices, stripDevices, addDevice, addStripDevice, programSource, programsFor, stepProgram, forgetPrograms, takeOff, undoOf, DevicePrograms, holdPattern, prefix, useStorage, storage, device, now, names, test,
 } from './midi/programs.mjs'
 
+const stepDefault = d => d.source().load('factory:Default')
+
 test('an edit keeps the name, stepping goes around and going back clears the edit', () => {
   const d = device('chain:timing')
   assert.deepEqual(now(d), ['Default', false])
@@ -35,6 +37,166 @@ test('two programs with the same settings stay apart, and looking at a page is n
   const { lane } = deep.read()
   deep.write({ lane: lane + 1 })
   assert.deepEqual(now(deep), ['Default', false])
+})
+
+test('a Tape preset keeps its name and its mix on a return, whose tape has no mix', () => {
+  const project = new MusicProject()
+  const strip = project.addAudioTrack()
+  addStripDevice(project, strip, 'strip:Tape')
+  const tape = bus => stripDevices(project, bus).find(d => d.entry.key === 'strip:Tape')
+  const source = bus => programSource(tape(bus))
+  const named = bus => {
+    const { id, edited } = source(bus).current()
+    return [id, edited]
+  }
+  tape(strip).settings.write({ audioTapeMix: 60 })
+  source(strip).save('Mine')
+  source('TapeA').load('user:Mine')
+  assert.deepEqual(named('TapeA'), ['user:Mine', false])
+  // Only Wow belongs to the return. Replacing the preset there leaves the mix of the track in it.
+  tape('TapeA').settings.write({ audioTapeWow: 41 })
+  assert.deepEqual(named('TapeA'), ['user:Mine', true])
+  source('TapeA').save('Mine')
+  assert.deepEqual(named('TapeA'), ['user:Mine', false])
+  source(strip).load('user:Mine')
+  const { audioTapeMix, audioTapeWow } = tape(strip).settings.read()
+  assert.deepEqual([audioTapeMix, audioTapeWow], [60, 41])
+  // A new one made on the return plays on a track as it does there, fully wet.
+  source('TapeA').save('Wet')
+  source(strip).load('user:Wet')
+  assert.equal(tape(strip).settings.read().audioTapeMix, 100)
+  assert.deepEqual(named(strip), ['user:Wet', false])
+  project.close()
+})
+
+test('Default gives a Studio sound the level it came in with, in every song that is open', () => {
+  for (const key of ['bells', 'grains', 'fire', 'falls', 'agate'].map(id => 'studio:' + id)) {
+    const full = new MusicProject()
+    full.addMidiTrack()
+    for (const other of ['studio:noisemachine', 'studio:steel', 'studio:didgeridoo']) addDevice(full, 1, other)
+    const alone = device(key), among = device(key, full)
+    const starts = [alone.read(), among.read()]
+    assert.notDeepEqual(starts[0], starts[1], key + ' fits what plays in its song')
+    // Going back and forth between two songs must not carry the level of one into the other.
+    for (const { id } of alone.source().list().slice(1)) {
+      for (const d of [alone, among]) d.source().load(id)
+      for (const [i, d] of [alone, among].entries()) {
+        stepDefault(d)
+        assert.deepEqual(d.read(), starts[i], key + ' after ' + id)
+        assert.deepEqual(now(d), ['Default', false])
+      }
+    }
+    alone.project.close()
+    full.close()
+  }
+})
+
+test('every Grains preset plays the recorded water, at a level near Default', () => {
+  const d = device('studio:grains')
+  const { audioGrains } = d.read()
+  for (const { id, name } of d.source().list()) {
+    d.source().load(id)
+    const s = d.read()
+    // At 100 only the live waterfall is heard, and a song has none until Falls plays in it.
+    assert.equal(s.audioGrainLive, 0, name)
+    assert.ok(s.audioGrains >= audioGrains && s.audioGrains <= 2 * audioGrains, name + ' ' + s.audioGrains)
+    assert.deepEqual(d.source().current(), { id, edited: false })
+  }
+  d.project.close()
+})
+
+test('the live Grains presets use Falls while another track has it', () => {
+  const d = device('studio:grains'), { project } = d
+  const live = { 'Silt choir': 74, Switchback: 78, 'Flood bells': 88, 'Frost tape': 81 }
+  const load = name => {
+    d.source().load('factory:' + name)
+    const { audioGrainLive, audioGrains } = d.read()
+    return [audioGrainLive, audioGrains]
+  }
+  const n = project.addMidiTrack()
+  addDevice(project, n, 'studio:falls')
+  const falls = trackDevices(project, n).find(({ entry }) => entry.key === 'studio:falls')
+  for (const [name, level] of Object.entries(live)) assert.deepEqual(load(name), [100, level], name)
+  // Falls turned down to nothing feeds no grains either.
+  const { audioRoar, audioSpray, audioDrops } = project.settings
+  project.tune({ audioRoar: 0, audioSpray: 0, audioDrops: 0 })
+  assert.deepEqual(load('Silt choir'), [0, 37])
+  // What plays already stays as it is, and so does its name.
+  project.tune({ audioRoar, audioSpray, audioDrops })
+  assert.deepEqual([d.read().audioGrainLive, d.read().audioGrains], [0, 37])
+  assert.deepEqual(d.source().current(), { id: 'factory:Silt choir', edited: false })
+  assert.deepEqual(load('Silt choir'), [100, 74])
+  falls.remove()
+  assert.deepEqual(d.source().current(), { id: 'factory:Silt choir', edited: false })
+  assert.deepEqual(load('Silt choir'), [0, 37])
+  d.write({ audioGrains: 38 })
+  assert.deepEqual(d.source().current(), { id: 'factory:Silt choir', edited: true })
+  project.close()
+})
+
+test('Undo gives Default back the level of the Belfry that was there', t => {
+  const d = device('studio:bells'), { project } = d
+  const h = historyOf(t, d)
+  const first = d.read()
+  const steps = [
+    () => d.source().load('factory:Rest'),
+    () => d.find().remove(),
+    ...['studio:noisemachine', 'studio:steel', 'studio:didgeridoo'].map(key => () => addDevice(project, 1, key)),
+    () => addDevice(project, 1, 'studio:bells'),
+  ]
+  for (const step of steps) { step(); assert.ok(h.look()) }
+  const second = d.read()
+  assert.notEqual(second.audioBells, first.audioBells)
+  const later = steps.slice(1)
+  for (const _ of later) assert.ok(h.undo())
+  for (const _ of later) assert.ok(h.redo())
+  steps[0]()
+  assert.ok(h.look())
+  stepDefault(d)
+  assert.deepEqual(d.read(), second)
+  for (const _ of steps) assert.ok(h.undo())
+  assert.ok(h.undo())
+  assert.equal(d.read().audioBells, 0)
+  stepDefault(d)
+  assert.deepEqual(d.read(), first)
+})
+
+test('Default gives a level back that fits the song it came into, also after saving', () => {
+  const song = () => {
+    const project = new MusicProject(), transport = new MusicTransport(project)
+    const docs = new MusicDocuments(project, transport)
+    return { project, transport, docs, close() { transport.close(); project.close() } }
+  }
+  for (const key of ['studio:bells', 'studio:grains', 'studio:fire', 'studio:falls', 'studio:agate']) {
+    const first = song(), second = song()
+    const d = device(key, first.project)
+    const start = d.read()
+    // Later sounds ask for another balance. They do not change where this one started.
+    for (const other of ['studio:noisemachine', 'studio:steel', 'studio:didgeridoo'])
+      addDevice(first.project, 1, other)
+    d.source().load(d.source().list()[1].id)
+    const file = first.docs.save()
+    second.docs.load(file)
+    assert.equal(second.docs.save(), file, key)
+    const opened = device(key, second.project)
+    for (const row of [d, opened]) {
+      stepDefault(row)
+      assert.deepEqual(row.read(), start, key)
+    }
+    first.close()
+    second.close()
+  }
+  const studio = song(), steel = device('studio:steel', studio.project)
+  // A file can hold only the levels of Studio sounds.
+  const text = JSON.parse(studio.docs.save())
+  assert.deepEqual(text.arrivals, { Steel: { audioSteel: steel.read().audioSteel } })
+  for (const arrivals of [{}, [], { Nothing: {} }, { Steel: {} }, { Steel: { audioSteel: 400 } }, { Steel: { audioSteel: 20, audioBells: 3 } }, { Bells: { audioBells: 20 } }])
+    assert.throws(() => studio.docs.load(JSON.stringify({ ...text, arrivals })), JSON.stringify(arrivals))
+  steel.write({ audioSteel: 33 })
+  steel.source().load(steel.source().list()[2].id)
+  stepDefault(steel)
+  assert.equal(steel.read().audioSteel, 33)
+  studio.close()
 })
 
 test('User programs save, replace, rename and delete. Factory programs are locked', () => {

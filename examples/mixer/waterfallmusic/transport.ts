@@ -2,6 +2,7 @@ import { playbackBatch } from '@waterfallsim/studio/scene/audio-playback'
 import { copyGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
 import { copyReels } from '@waterfallmusic/sdk/constellation/threeweirs'
 import { prepareRack, startRack } from '@waterfallmusic/sdk/constellation/scheduler'
+import { tapeWait } from '@waterfallmusic/sdk/constellation/inserts'
 import {
   channelJobs,
   renderDevices,
@@ -22,7 +23,7 @@ import {
 } from '@waterfallmusic/sdk/edit-renderer'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
 import { watchAvenue } from '@waterfallsim/studio/scene/insert'
-import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
+import { isMovingPlan, isSpectralPlan, readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { checkAudioRender, finishAudioRender } from '@waterfallsim/sdk/audio/render'
 import { movingEQCandidates } from '@waterfallsim/studio/scene/insert-path'
 import { chooseSpeaker, speakerFailure, speakerReady } from '@waterfallsim/studio/scene/audio-output'
@@ -40,7 +41,12 @@ import {
 } from '@waterfallsim/studio/scene/mixer'
 import { channelSeconds, mixTiming, rackSeconds, roomWait } from '@waterfallsim/studio/scene/audio-timing'
 import { avenueSeconds } from '@waterfallsim/studio/scene/avenue'
-import { effectOrder, hostedOrder, insertOrder, type HostedChains } from '@waterfallsim/studio/scene/effect-chains'
+import {
+  effectOrder,
+  hostedOrder,
+  insertOrder,
+  type HostedChains,
+} from '@waterfallsim/studio/scene/effect-chains'
 import { limiterAhead } from '@waterfallsim/studio/scene/limiter-processor'
 import {
   channelIds,
@@ -161,21 +167,14 @@ const longestTail = 60
 /** The longest delay on the desk, in seconds, next to the pre-delay of its rooms. */
 const longestEcho = 6
 /** How long a tail can be silent and still go on. A sound can pass a strip, a
- * group and a return before Master. Their rooms and tape heads add in series. */
-export function longestGap(settings: Settings & { hostedChains?: HostedChains }) {
-  const wait = (id: TrackId) => {
-    const key = deviceKeys(id)
-    const room = roomWait(settings, id, key)
-    // Each ME-201 can add a third head three beats away at 40 BPM (4.5 s).
-    // Bound all head selections, including independent physical heads (up to 4.4 s).
-    const tape =
-      effectOrder(settings, id).includes('SPACEDUB') &&
-      Math.round(settings[key.audioDubModel]) === 2 &&
-      Math.round(settings[key.audioEchoMachine]) !== 7 &&
-      settings[key.audioDubBypass] < 0.5 &&
-      settings[key.audioDubMix] > 0
-    return room + (tape ? 4.5 : 0)
-  }
+ * group and a return before Master. Their rooms and tape heads add in series.
+ * Include the rack and copies via roomWait, exactly once per stage. */
+export function longestGap(
+  settings: Settings & { hostedChains?: HostedChains },
+  hosted = settings.hostedChains,
+) {
+  const frame = hosted && hosted !== settings.hostedChains ? { ...settings, hostedChains: hosted } : settings
+  const wait = (id: TrackId) => roomWait(frame, id) + tapeWait(frame, id)
   const waits = channelIds.map(wait).sort((a, b) => b - a)
   return waits.slice(0, 3).reduce((sum, seconds) => sum + seconds, longestEcho + wait('Master'))
 }
@@ -636,6 +635,31 @@ function startParts(
   } catch (error) {
     release()
     throw error
+  }
+}
+
+type EQPlans = Parameters<typeof readyToMove>[1]
+/** How many processors the moving bands of these EQs need. Spectral bands have one of
+ * their own, beside the one for whole bands. */
+const processors = (plans: ReturnType<EQPlans>) =>
+  plans.some(isSpectralPlan) ? 2 : plans.some(isMovingPlan) ? 1 : 0
+/** Wait for the processors of the moving bands, and say whether that took any time. An EQ
+ * or a band can go meanwhile, and then nothing needs its processor any more. What the
+ * song still needs has to load, or Play ends with the error. */
+async function bandsReady(ctx: BaseAudioContext, read: EQPlans) {
+  let needed = 0
+  const plans = () => {
+    const now = read()
+    needed = processors(now)
+    return now
+  }
+  for (let waited = false; ; waited = true) {
+    try {
+      return (await readyToMove(ctx, plans)) || waited
+    } catch (error) {
+      // Ask again only for less than before, so this ends after two more rounds at most.
+      if (processors(read()) >= needed) throw error
+    }
   }
 }
 
@@ -1276,6 +1300,7 @@ export class MusicTransport extends EventTarget {
     const { project } = this
     const duration = this.duration
     const previous = this.wish
+    const { scene } = project
     const going = opened && (this.playing || this.starting)
     const signal = this.startSignal
     if (opened) this.halt(this.position, this.state !== 'stopped')
@@ -1306,6 +1331,14 @@ export class MusicTransport extends EventTarget {
     this.bounce = pingPong
     if (opened || !loop || !pingPong) this.returning = false
     this.wish = range
+    // Shift+Space goes back to where this song stopped, never to a place in another one.
+    // Undo past Open and Swap back together stays in the same song, which keeps its place.
+    if (project.scene !== scene) this.stopPoint = undefined
+    // A single take that now ends before its cursor is over, as it is after a direct edit.
+    if (!loop && cue >= this.duration && (going || this.playing || this.starting)) {
+      this.stop()
+      return true
+    }
     const ctx = audio.context
     // A shorter song wraps the cue even on a fresh Play or seek. Only a
     // running performance or a replacement output has played the skipped bars.
@@ -1637,9 +1670,9 @@ export class MusicTransport extends EventTarget {
       const ctx = audio.context!
       // On the very first Play the processors still have to load, for the
       // settings that a route or lane has at this place in the song.
-      const loadedEQ = await readyToMove(ctx, () =>
-        movingEQCandidates(this.project.frame(this.offset, false, true)),
-      )
+      const plans = () => movingEQCandidates(this.project.frame(this.offset, false, true))
+      const eqs = () => processors(plans()) > 0 && bandsReady(ctx, plans)
+      const loadedEQ = await eqs()
       if (ticket !== this.ticket) return
       const { sequence } = this.project
       const { reopening } = this
@@ -1689,10 +1722,7 @@ export class MusicTransport extends EventTarget {
           do {
             if (ticket !== this.ticket) return
             await speakerReady(ctx)
-          } while (
-            ticket === this.ticket &&
-            (await readyToMove(ctx, () => movingEQCandidates(this.project.frame(this.offset, false, true))))
-          )
+          } while (ticket === this.ticket && (await eqs()))
         }
         if (ticket !== this.ticket) return
       } while (wish !== this.wish || bounce !== this.bounce)
@@ -1752,7 +1782,7 @@ export class MusicTransport extends EventTarget {
     }
     // Worked out only for an effect that asks for it.
     const from = this.offset
-    this.project.inserts.clock(ctx).wait = (strip, index) =>
+    this.project.inserts.clock(ctx).wait = (strip, index, waits) =>
       mixWait(
         this.project.frame(from, false, true),
         songRouting(this.project),
@@ -1760,6 +1790,7 @@ export class MusicTransport extends EventTarget {
         index,
         ctx.sampleRate,
         !!ctx.audioWorklet,
+        waits,
       )
     this.project.update(this.offset, 0, opening ? () => cue().origin : cue().origin)
     if (ticket !== this.ticket) return
@@ -2137,6 +2168,14 @@ export function followTail(sure = 0, before = 0, gap = longestEcho) {
   // before that cut count neither as a release nor as time spent waiting.
   const due = Math.ceil((sure * rate + before) / block)
   const peaks: number[] = []
+  /** The loudest of `wait` blocks, `skip` blocks before the newest one. A long gap has more
+   * of them than a call can take as arguments. */
+  const loudest = (skip: number) => {
+    const end = peaks.length - skip
+    let top = 0
+    for (let i = Math.max(0, end - wait); i < end; i++) top = Math.max(top, peaks[i]!)
+    return top
+  }
   const at = (blocks: number) => Math.max(0, blocks * block - before) / rate
   return {
     /** Returns the seconds to keep and the length of the fade at their end. */
@@ -2144,10 +2183,10 @@ export function followTail(sure = 0, before = 0, gap = longestEcho) {
       peaks.push(peak)
       // Even the very last guaranteed sample can feed the longest echo.
       if (peaks.length < due + wait && !last) return
-      const recent = Math.max(...peaks.slice(-wait))
+      const recent = loudest(0)
       if (peaks.length >= wait && recent < silence)
         return { seconds: at(peaks.findLastIndex(p => p >= silence) + 1), fade: 0, audible: false }
-      const earlier = Math.max(...peaks.slice(-2 * wait, -wait))
+      const earlier = loudest(wait)
       // A level that stopped falling is a steady sound, such as hiss or an
       // endless echo. Keep what came before it and fade from there.
       if (peaks.length >= due + 2 * wait && recent > earlier * 0.9) {
@@ -2296,6 +2335,9 @@ export function mixWait(
   index: number,
   hz: number,
   worklets: boolean,
+  /** Whether the strip waits for its neighbours in there. The mixer lets a return that feeds
+   * itself wait behind its sends. Glue then has only its own lookahead. */
+  waits = true,
 ) {
   const { group, stage } = stageTiming(frame, routing, hz, worklets)
   const chain = insertOrder(effectOrder(frame, id), hostedOrder(frame, id))
@@ -2304,7 +2346,7 @@ export function mixWait(
   if (id === 'Master') return stage.sources + stage.returns + devices
   const returning = isReturn(id) || !!routing[3][id]
   const before = group ? group.pre(id) : returning ? stage.sources : 0
-  if (!ahead.includes('Glue')) return before + devices
+  if (!waits || !ahead.includes('Glue')) return before + devices
   // Strips wait for the slowest one beside them. Glue holds what is left of that wait.
   const whole = returning
     ? (group?.wait(id) ?? stage.returns)
@@ -2396,11 +2438,14 @@ async function render(
   // Reserve two listening windows, each a second longer than the longest gap,
   // and the fade after the longest known release. Use that same allocation to
   // size the stem batches.
-  // The strip owns the first room. Extra copies live in the host chain
-  // and can each hide the last hit for several more seconds.
-  const gap = longestGap({ ...song.settings, hostedChains: song.inserts.order })
+  // Many slow echoes in a row could ask for hours. One pass, at eight bytes per stereo
+  // frame, stays under half a gigabyte, with a second to spare for the delay of the mixer.
+  // An echo behind a longer silence than fits is not in the file.
+  const longest = longestGap(song.settings, song.inserts.order)
+  const most = 2 ** 29 / (8 * rate) - seconds - 4
+  const gap = (sure: number) => Math.min(longest, (most - sure) / 2)
   const allocation = (sure: number) =>
-    frames + (wrap ? Math.ceil(Math.max(longestTail, sure + 2 * gap + 3) * rate) : 0)
+    frames + (wrap ? Math.ceil(Math.max(longestTail, sure + 2 * gap(sure) + 3) * rate) : 0)
   async function mixPass(
     parts: ReturnType<typeof gatherParts>,
     pass: Pass,
@@ -2424,7 +2469,8 @@ async function render(
     )
     const pauses = await renderPauses(ctx, wrap ? Math.max(1, taps.length) : 0, pace, signal)
     const clock = song.inserts.clock(ctx)
-    clock.wait = (strip, index) => mixWait(first, routing, strip, index, rate, !!ctx.audioWorklet)
+    clock.wait = (strip, index, waits) =>
+      mixWait(first, routing, strip, index, rate, !!ctx.audioWorklet, waits)
     clock.foldTail = wrap
     clock.passes = strip => !!alone?.passing.includes(strip)
     // The group must process the track, without adding its own instruments.
@@ -2577,7 +2623,7 @@ async function render(
         throw Error('Offline render cannot compensate the processor delay. No file was saved.')
       // A short echo on an early outlet can already be over by the time
       // the last outlet reaches its downbeat. Follow each stereo pair.
-      const following = meters.map((_, pair) => followTail(sure, (frames + skips[pair]!) % block, gap))
+      const following = meters.map((_, pair) => followTail(sure, (frames + skips[pair]!) % block, gap(sure)))
       const tails: (Tail | undefined)[] = meters.map(() => undefined)
       // Install the next boundary while still suspended. Offline rendering can
       // outrun an awaited resume and pass the next boundary in a single callback.
@@ -2614,8 +2660,9 @@ async function render(
             const now = update()
             // The new settings came first, so that nothing old is made here.
             stops.run()
-            // SCRIPTURE and APOLLO request their next recording as the song runs.
-            await ready()
+            // SCRIPTURE and APOLLO request their next recording as the song runs. An LFO
+            // moves settings that the processors of the rack must have before it goes on.
+            await ready(rack?.ready)
             checkProcessors()
             // A lane can open its first moving band here.
             await readyToMove(ctx, () => movingEQCandidates(now))

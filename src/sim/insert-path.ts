@@ -9,7 +9,7 @@ import type { AnalogState } from '@waterfallsim/studio/scene/analog-design'
 import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { blkholeInsert } from '@waterfallsim/studio/scene/blkhole'
 import { blkhole, holeFields, type HoleKey } from '@waterfallsim/studio/scene/blkhole-design'
-import { afterFade, converterSeconds, delayBank, driveSeconds, eqSeconds, tapeSeconds, undertowSeconds } from '@waterfallsim/studio/scene/audio-timing'
+import { afterFade, converterSeconds, delayBank, driveSeconds, eqSeconds, riptideSeconds, tapeSeconds, undertowSeconds, ventSeconds, warmSeconds } from '@waterfallsim/studio/scene/audio-timing'
 import { glueInsert, type KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import { masterConverter } from '@waterfallsim/studio/scene/converter'
 import { converter, converterKeys, type ConverterDesign } from '@waterfallsim/studio/scene/converter-design'
@@ -62,7 +62,8 @@ export type InsertFrame = Partial<Record<Port, number> & AnalogState & VintageBa
   audioClockRooms?: boolean
   /** Use four samples for moving MISTBANK taps. */
   cubicRoomModulation?: boolean
-  /** The other strips wait for the few frames that Tape, UNDERTOW and Drive take. */
+  /** The other strips wait for the few frames that Tape, UNDERTOW, Drive, AUDIOWARMER,
+   * RIPTIDE and FUMAR0LE take. */
   alignTapeAndUndertow?: boolean
   /** AUDIOWARMER matches its loudness within milliseconds of a sudden step in level. */
   warmthFollowsSteps?: boolean
@@ -184,7 +185,9 @@ export function insertPath(
   id: TrackId, order: readonly RackEffect[], source: AudioNode, destination: AudioNode,
   readKey?: KeyReader, parallelInput?: AudioNode, library?: SpaceLibrary,
   room?: ReturnType<typeof reverbInsert>, cloud?: ReturnType<typeof blkholeInsert>, keep?: readonly ColorRoute[], layout?: Boards,
-  hosted: readonly HostedInsert[] = [], retained?: readonly HostedRoute[], single = false,
+  hosted: readonly HostedInsert[] = [], retained?: readonly HostedRoute[], copy = '',
+  /** Hear of an effect that has loaded or could not, which can change `seconds`. */
+  retimed?: () => void,
 ) {
   const ctx = source.context
   const nodes = audioNodes(ctx)
@@ -208,7 +211,7 @@ export function insertPath(
   }
   // Both the wet return and its optional parallel feed go through tone.
   // Master tone lives on the deck, upstream of the split Master rack.
-  const tone = single || id === 'Master' ? undefined : analogStage(nodes, id, entry ?? source)
+  const tone = copy || id === 'Master' ? undefined : analogStage(nodes, id, entry ?? source)
   let end: AudioNode = tone?.output ?? entry ?? source
   // Retain the real summing nodes, including each device's dry blend.
   const taps: Partial<Record<InsertStage, AudioNode>> = { Source: source, Channel: end }
@@ -356,10 +359,10 @@ export function insertPath(
       }
       deck = tapeStage(end, next, aux ? id : 'Tape', id, { route: routeTape })
     } else if (name === 'BLKH0LE') {
-      hole = cloud?.attach(next) ?? blkholeInsert(next, id)
+      hole = cloud?.attach(next) ?? blkholeInsert(next, id, copy || id)
       connect(end, hole.input)
     } else if (name === 'Reverb') {
-      reverb = room?.attach(next) ?? reverbInsert(next, library, id)
+      reverb = room?.attach(next) ?? reverbInsert(next, library, id, copy || id)
       connect(end, reverb.input)
     } else if (name === 'Comb') {
       resonator = combInsert(next)
@@ -404,7 +407,7 @@ export function insertPath(
     taps[name] = end
   }
   // Even [] must line up with a neighbouring strip using lookahead.
-  const alignment = !single && !compressor && id !== 'Master' ? delayBank(end) : undefined
+  const alignment = !copy && !compressor && id !== 'Master' ? delayBank(end) : undefined
   if (end !== output) connect(alignment?.output ?? end, output)
   output.connect(destination)
 
@@ -519,17 +522,40 @@ export function insertPath(
   // path starts with the final residual tap. Fall back if loading fails.
   const tow = colors.find(stage => stage.name === 'UNDERTOW')
   const burn = colors.find(stage => stage.name === 'Drive')
-  let clock = 0, towClock = 0, burnClock = 0, tapeClock = 0
+  const rip = colors.find(stage => stage.name === 'RIPTIDE')
+  let clock = 0, towClock = 0, burnClock = 0, tapeClock = 0, ripClock = 0, warmClock = 0, ventClock = 0
   const filterDelay = () => (tow?.unit.unavailable ? 0 : towClock) + (burn?.unit.unavailable ? 0 : burnClock) +
-    (deck?.unavailable ? 0 : tapeClock)
+    (deck?.unavailable ? 0 : tapeClock) + (rip?.unit.unavailable ? 0 : ripClock) +
+    (warmth?.unavailable ? 0 : warmClock) + (vent?.unavailable ? 0 : ventClock)
   const intrinsic = () => extra + (sampler?.ready ? clock : sampler?.seconds ?? 0) + (eq?.seconds ?? 0) + filterDelay()
   const remainder = (seconds: number) => Math.max(0, seconds - intrinsic())
   let stageWait = 0
+  // Without a wait from the host Glue has only its own lookahead. Aligning to 0 would drop it.
+  let waits = false
   function align(wait: number, prime = false) {
     stageWait = wait
+    waits = true
     wait = remainder(wait)
     alignment?.move(wait, stageWait, prime)
     compressor?.align(wait, stageWait, prime)
+  }
+  /** The delay of an effect is known, as its worklet has loaded or could not. One that could
+   * not has no delay, so the strip waits that time by itself. */
+  function retime(prime = false) {
+    if (closed) return
+    if (waits && id !== 'Master') align(stageWait, prime)
+    if (direct || bypass) route()
+    retimed?.()
+  }
+  /** Act once the worklet of an effect has loaded or could not. `seconds` is its delay. */
+  function settle(unit: { ready: Promise<void> | undefined; unavailable: boolean }, seconds: number) {
+    if (!unit.ready || !(direct || seconds)) return
+    const prime = first
+    void unit.ready.then(() => {
+      if (closed) return
+      if (seconds && unit.unavailable) retime(prime)
+      else if (direct) route()
+    }, () => { /* The failure remains on clockReady for the host. */ })
   }
   /** `loudness` is what the volume in front of Master does to its sound, beside a volume of 55. */
   function update(
@@ -546,7 +572,7 @@ export function insertPath(
     }
     for (const { unit } of extensions) {
       const before = unit.ready
-      unit.update(open, s, area, loudness)
+      unit.update(open, s, area, loudness, wait !== undefined)
       if (direct && unit.ready && (first || before !== unit.ready)) void unit.ready.then(route, () => {})
     }
     for (const b of boards) b.update(s, open, stepped(loudness))
@@ -561,11 +587,7 @@ export function insertPath(
       if (wasOn && !sampler.meter) release = true
       // Reconcile a failed module with the dry fallback.
       // Offline renders may never receive another control tick.
-      if (!wasOn && sampler.ready) void sampler.ready.then(() => {
-        if (closed) return
-        if (id !== 'Master') align(stageWait, prime)
-        if (direct) route()
-      })
+      if (!wasOn && sampler.ready) void sampler.ready.then(() => retime(prime))
     }
     const vintageReady = tone?.ready
     tone?.update(s)
@@ -581,7 +603,11 @@ export function insertPath(
     towClock = open && ctx.audioWorklet && tow ? undertowSeconds(s, keys, ctx.sampleRate) : 0
     burnClock = open && ctx.audioWorklet && burn ? driveSeconds(s, keys, ctx.sampleRate) : 0
     tapeClock = open && ctx.audioWorklet && deck ? tapeSeconds(s, keys, ctx.sampleRate) : 0
+    ripClock = open && ctx.audioWorklet && rip ? riptideSeconds(s, keys, ctx.sampleRate) : 0
+    warmClock = open && ctx.audioWorklet && warmth ? warmSeconds(s, keys, ctx.sampleRate) : 0
+    ventClock = open && ctx.audioWorklet && vent ? ventSeconds(s, keys, ctx.sampleRate) : 0
     stageWait = wait ?? 0
+    waits = wait !== undefined
     if (wait !== undefined) wait = remainder(wait)
     alignment?.move(wait ?? 0, stageWait)
     if (hole && readHole) {
@@ -613,27 +639,20 @@ export function insertPath(
       frame.audioTempo = s.audioTempo ?? 96
       frame.ladderBendsEveryStage = !!s.ladderBendsEveryStage
       vent.update(frame, open)
-      if (direct && !before && vent.ready) void vent.ready.then(route)
+      if (!before && vent.ready) settle(vent, ventClock)
     }
     if (warmth && readWarmth) {
       const before = warmth.ready, frame = readWarmth(s)
       frame.loudness = stepped(loudness)
       frame.followSteps = !!s.warmthFollowsSteps
       warmth.update(frame, open)
-      if (direct && !before && warmth.ready) void warmth.ready.then(route)
+      if (!before && warmth.ready) settle(warmth, warmClock)
     }
     for (const stage of colors) {
       const before = stage.unit.ready
-      const waits = stage === tow && towClock || stage === burn && burnClock
+      const waits = stage === tow && towClock || stage === burn && burnClock || stage === rip && ripClock || 0
       stage.update(s, open, stepped(loudness))
-      if (!before && stage.unit.ready && (direct || waits)) {
-        const prime = first
-        void stage.unit.ready.then(() => {
-          if (closed) return
-          if (waits && stage.unit.unavailable && id !== 'Master') align(stageWait, prime)
-          if (direct) route()
-        }, () => {})
-      }
+      if (!before && stage.unit.ready) settle(stage.unit, waits)
     }
     if (door && readGate) {
       const before = door.ready, frame = readGate(s)
@@ -674,9 +693,8 @@ export function insertPath(
         if (!tapeOn && wet && deck.ready && (bypass || tapeClock)) {
           const prime = first
           void deck.ready.then(() => {
-            if (closed) return
-            if (deck?.unavailable && tapeClock && id !== 'Master') align(stageWait, prime)
-            if (bypass) route()
+            if (deck?.unavailable && tapeClock) retime(prime)
+            else if (bypass) route()
           })
         }
         tapeOn = wet > 0
@@ -737,7 +755,7 @@ export function insertPath(
       if (!closed) plain ??= plainScope(source, output)
       return plain
     },
-    get requestedClock() { return clock + towClock + burnClock + tapeClock },
+    get requestedClock() { return clock + towClock + burnClock + tapeClock + ripClock + warmClock + ventClock },
     // The prior rack keeps playing while a replacement cannot start.
     // A deliberate bypass or removal can release the pending handoff.
     get blocked() {
@@ -747,10 +765,12 @@ export function insertPath(
     get clockReady() {
       const a = sampler?.ready, b = towClock ? tow?.unit.ready : undefined
       const c = tapeClock ? deck?.ready : undefined, d = burnClock ? burn?.unit.ready : undefined
+      const e = ripClock ? rip?.unit.ready : undefined, f = warmClock ? warmth?.ready : undefined
+      const g = ventClock ? vent?.ready : undefined
       const phaser = dub?.ready, room = colors.find(stage => stage.name === 'MISTBANK')?.unit.ready
       if (extensions.length || phaser || room)
-        return Promise.all([a, b, c, d, phaser, room, ...extensions.map(e => e.unit.ready)])
-      return b || c || d ? Promise.all([a, b, c, d]) : a
+        return Promise.all([a, b, c, d, e, f, g, phaser, room, ...extensions.map(e => e.unit.ready)])
+      return b || c || d || e || f || g ? Promise.all([a, b, c, d, e, f, g]) : a
     },
     get stageWait() { return stageWait },
     holdAlignment() {

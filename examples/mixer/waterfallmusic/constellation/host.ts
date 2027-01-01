@@ -60,6 +60,10 @@ export const horizon = 8
 // The same instant, reached by two different sums.
 const epsilon = 1e-9
 
+// Seconds in which a device that is switched off while it plays falls to 37%. After
+// 8 ms it is 35 dB down. After eight of these, at -69 dB, it can be let go.
+const fade = 0.002
+
 /** A key as a device plays it. */
 type Sound = { patch: Patch; frame: Frame }
 
@@ -149,6 +153,8 @@ export function createRack(
     playing: Set<AudioScheduledSourceNode>
     /** Plays the notes of a channel instead of its own pattern. */
     channel: number
+    /** When the fade of a device that was cut off is over, in seconds. */
+    faded?: number
   }
   const live = new Map<Id, Voice>()
   const tails = new Set<Voice>()
@@ -262,6 +268,9 @@ export function createRack(
   })
   /** Everything that was struck on a voice is over. */
   const silent = ({ playing, unit }: Voice) => !playing.size && (unit.lastSound?.() ?? 0) <= ctx.currentTime
+  /** Nothing is left of a voice that was taken out. */
+  const over = (voice: Voice) =>
+    voice.faded === undefined ? silent(voice) : voice.faded <= ctx.currentTime + epsilon
   /** Only the exact routed patch and gesture can satisfy this attack.
    * A cache miss consumes the same budget even at the deadline. Keep the
    * original call queued until a tick can render it or an edit cancels it. */
@@ -304,7 +313,7 @@ export function createRack(
         'ended',
         () => {
           voice.playing.delete(source)
-          if (tails.has(voice) && silent(voice)) release(voice)
+          if (tails.has(voice) && over(voice)) release(voice)
         },
         { once: true },
       )
@@ -538,7 +547,16 @@ export function createRack(
     for (const { calls } of ahead)
       for (const call of calls) if (call.voice === voice && call.time >= now - epsilon) cancel(call)
     waiting = waiting.filter(call => call.voice !== voice)
-    if (silent(voice)) return release(voice)
+    if (silent(voice)) {
+      // This only knows of struck notes. A drone, or a pattern that a device plays by
+      // itself, still sounds and would click if it stopped between two samples.
+      unplug(voice)
+      voice.output.gain.cancelScheduledValues(now)
+      voice.output.gain.setTargetAtTime(0, now, fade)
+      voice.faded = now + 8 * fade
+      tails.add(voice)
+      return
+    }
     // Removing a layer retires its output after the last struck note.
     voice.envelope.gain.cancelScheduledValues(now)
     if (voice.unit.releaseKeys) {
@@ -585,7 +603,7 @@ export function createRack(
   ) {
     for (const voice of tails) {
       voice.tail?.()
-      if (silent(voice)) release(voice)
+      if (over(voice)) release(voice)
     }
     grid = notes
     if (!next && !rack) return
@@ -689,8 +707,12 @@ export function createRack(
     },
     loading() {
       const pending: Promise<void>[] = []
-      for (const { unit } of live.values()) if (unit.ready) pending.push(unit.ready)
-      if (pending.length) return Promise.all(pending)
+      for (const { unit } of live.values()) {
+        // Every reading can put a question to the processor.
+        const { ready } = unit
+        if (ready) pending.push(ready)
+      }
+      if (pending.length) return Promise.all(pending).then(() => {})
     },
     /** A removed track has no output for its tails. Its number may be reused. */
     drop(node: AudioNode) {

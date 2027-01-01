@@ -430,6 +430,7 @@ export function startRack(
   const outputs = new Map<number, Output>()
   const ownerOf = (id: string) => song.placements.channel(id)
   let previous: Rack | undefined
+  let copies = song.copies
   let lastRoot: number | undefined
   let placements = song.placements.placed
   let next = 0
@@ -445,7 +446,9 @@ export function startRack(
   let loopVersion = 0
   let closed = false
   let mute = Infinity
-  let ready: Promise<void> | undefined
+  /** Until the opening pulses of an export have arrived. */
+  let opening: Promise<void> | undefined
+  let opened = false
 
   function input(id: Bus) {
     const node = mix.input(id)
@@ -624,9 +627,12 @@ export function startRack(
     edited ||=
       moved ||
       rack !== previous ||
+      // The further copies of an effect are not in the rack.
+      copies !== song.copies ||
       placements !== song.placements.placed ||
       (notes !== undefined && notes.version !== score.scheduleVersion)
     previous = rack
+    copies = song.copies
     placements = song.placements.placed
     const active: Rack = {}
     const needed = new Set<string>()
@@ -778,9 +784,7 @@ export function startRack(
       const from = Math.max(start, ctx.currentTime)
       const end = Math.min(stop, mute)
       const to =
-        until === undefined
-          ? buffering.reserve(from, due(beat + horizon), end)
-          : Math.min(end, until)
+        until === undefined ? buffering.reserve(from, due(beat + horizon), end) : Math.min(end, until)
       extend(from, to, until === undefined && !host.allReversible())
     }
     const positionAt = active.glaciermill?.channel
@@ -792,10 +796,19 @@ export function startRack(
     host.update(active, position, root, score.tempo, grid, triggerFrom, positionAt, score.length)
     route()
     // Glacier Mill renders each grain when its pulse is booked.
-    if ('startRendering' in ctx && !next && !ready) {
+    if ('startRendering' in ctx && !next && !opened) {
       const loading = host.loading()
       if (loading) {
-        ready = loading.then(() => pump(now))
+        opened = true
+        // The first pulses go to processors that are open now. Wait until they arrived.
+        opening = loading
+          .then(() => {
+            pump(now)
+            return host.loading()
+          })
+          .then(() => {
+            opening = undefined
+          })
         return
       }
     }
@@ -852,7 +865,11 @@ export function startRack(
       host.limit(later)
       reserve()
     },
-    ready,
+    /** What an export has to wait for before it starts, and after each pump before it goes
+     * on: recordings, and settings on their way to a processor. */
+    get ready() {
+      return opening ?? host.loading()
+    },
     close,
     muteAt(time = Infinity) {
       mute = time

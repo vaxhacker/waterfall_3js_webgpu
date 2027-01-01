@@ -2,6 +2,7 @@ import { fourier, fourierNode, prepareFourier, workletFourier } from '@waterfall
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { held, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { processorLoad, processorPort } from '@waterfallmusic/sdk/constellation/voices'
 
 export const colors = ['White', 'Pink', 'Brown']
 const dials: Dial[] = [
@@ -401,7 +402,8 @@ registerProcessor('wf-fog-parlor', class extends AudioWorkletProcessor {
     this.engine = kernel(sampleRate, plan)
     this.active = true
     this.port.onmessage = ({ data }) => {
-      if (data) this.engine.update(data)
+      if (data === 'received') this.port.postMessage(data)
+      else if (data) this.engine.update(data)
       else this.active = false
     }
   }
@@ -415,25 +417,31 @@ registerProcessor('wf-fog-parlor', class extends AudioWorkletProcessor {
 const install = audioModule(fogSource)
 
 export function createFog(ctx: BaseAudioContext, output: AudioNode): Processor {
-  let node: AudioWorkletNode | undefined
+  let processor: ReturnType<typeof processorPort> | undefined
   let closed = false,
     last: Settings | undefined
   let card = -1
   function send() {
-    if (closed || !node || !last) return
+    if (closed || !processor || !last) return
     const index = last.patch.sourceCard!
     const data = index === card ? last : { ...last, card: preparedSample(index) }
     card = index
-    node.port.postMessage(data)
+    processor.send(data)
   }
-  const ready = Promise.all([install(ctx), prepareFourier()]).then(() => {
-    if (closed) return
-    node = fourierNode(ctx, 'wf-fog-parlor', { numberOfInputs: 0, outputChannelCount: [2] })
+  // Fog needs the compiled FFT on both clocks. Hold the first export
+  // frame until the worklet has also acknowledged its initial patch.
+  const installed = Promise.all([install(ctx), prepareFourier()]).then(() => {
+    if (closed || ctx.state === 'closed') return
+    const node = fourierNode(ctx, 'wf-fog-parlor', { numberOfInputs: 0, outputChannelCount: [2] })
+    processor = processorPort(ctx, node, 'Fog Parlor')
     send()
     node.connect(output)
   })
+  const loading = processorLoad(ctx, 'Fog Parlor', installed)
   return {
-    ready,
+    get ready() {
+      return processor ? processor.ready : loading.ready
+    },
     update(patch, root, tempo) {
       if (
         closed ||
@@ -449,12 +457,9 @@ export function createFog(ctx: BaseAudioContext, output: AudioNode): Processor {
     pulse() {},
     close() {
       closed = true
-      if (node) {
-        node.port.postMessage(null)
-        node.port.close()
-      }
-      node?.disconnect()
-      node = undefined
+      loading.close()
+      processor?.close()
+      processor = undefined
       last = undefined
     },
   }

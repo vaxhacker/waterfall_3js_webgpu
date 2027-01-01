@@ -11,7 +11,9 @@ export interface HostedProcessor {
   readonly input: AudioNode
   readonly processing: boolean
   readonly ready?: Promise<void> | undefined
-  update(open: boolean, frame?: InsertFrame, area?: AreaResponse, loudness?: number): void
+  /** `waits` is false when the strip does not wait for its neighbours inside its rack, as on a
+   * return that feeds itself. */
+  update(open: boolean, frame?: InsertFrame, area?: AreaResponse, loudness?: number, waits?: boolean): void
   /** Suppress a dry copy when the last effect on a parallel input goes off. */
   route?(audible: boolean): void
   silence(): void

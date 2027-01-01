@@ -88,9 +88,9 @@ export const sweep = (part, parts) => test('every device on a track starts on De
       programs++
     }
     forgetPrograms(d.find())
-    // Whatever was loaded before, Default goes all the way back. It may leave a mixer level alone.
-    const { factory } = d.find().settings
-    const start = factory.find(({ name }) => name === 'Default')?.patch ?? initial
+    // Whatever was loaded before, Default goes all the way back, with the level that the device came in with.
+    // EQ+ is in the list once for each of its circuits, and Default is the first of them.
+    const start = first === list[0].id ? initial : d.find().settings.factory[0].patch
     for (const [field, value] of Object.entries(start)) assert.deepEqual(d.read()[field], value, title + ' · ' + field)
   }
   assert.ok(programs > 300 / parts, programs + ' programs')

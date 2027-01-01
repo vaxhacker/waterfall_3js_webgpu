@@ -397,12 +397,13 @@ function recordingStore(t, result) {
   return () => read
 }
 
-/** An offline graph that renders one block of Three Weirs Circus, from silence. */
-function renderReels() {
+/** An offline graph that renders one block of Three Weirs Circus, from silence. With more
+ * than one on Main, `index` is the place of the one that is heard. */
+function renderReels(index = 0) {
   globalThis.OfflineAudioContext = class extends Clock {
     tap() { return { node: this.createGain(), close() {} } }
     updateScene(frame) {
-      this.stage ??= frame.hostedChains.Master[0].create(this.createGain())
+      this.stage ??= frame.hostedChains.Master[index].create(this.createGain())
       this.stage.update(true)
     }
     get ready() { return this.stage?.ready }
@@ -494,6 +495,41 @@ for (const repeated of [false, true]) test('an export hears a Three Weirs take t
   // Armed again, every reel would start over. The song still names its set.
   set({ record1: 1, record2: 2, record3: 2 })
   assert.ok(Math.abs(await heard() - saved) < 1e-6)
+})
+
+test('an export hears the take of each Three Weirs', async t => {
+  const { song } = desk(t)
+  audioBuffer(t)
+  for (let i = 0; i < 2; i++) addStripDevice(song, 'Master', 'constellation:threeweirs')
+  // Only the first reel sounds, and it loops what it recorded.
+  const set = record1 => {
+    const quiet = { record1, level1: 100, level2: 0, level3: 0, delay1: 0 }
+    const { threeweirs } = song.constellation
+    song.setConstellation({ threeweirs: { ...threeweirs, patch: { ...threeweirs.patch, ...quiet } } })
+    song.editCopy('copy:1', copy => ({ ...copy, patch: { ...copy.patch, ...quiet } }))
+  }
+  set(1)
+  const scripts = [], node = () => ({ ...new Clock().createGain(), context: live })
+  const live = {
+    currentTime: 0, sampleRate: 48000, createGain: node, createDelay: () => ({ ...node(), delayTime: {} }),
+    createScriptProcessor: () => scripts[scripts.push(node()) - 1],
+  }
+  const stages = song.inserts.order.Master.map(place => place.create(node()))
+  for (const stage of stages) stage.update(true)
+  for (const [i, script] of scripts.entries()) script.onaudioprocess({
+    inputBuffer: { length: 512, getChannelData: () => new Float32Array(512).fill([.1, .2][i]) },
+    outputBuffer: { getChannelData: () => new Float32Array(512) },
+  })
+  set(0)
+  for (const stage of stages) stage.update(true)
+  for (const stage of stages) stage.close()
+  const heard = []
+  for (const i of [0, 1]) {
+    renderReels(i)
+    heard.push(Math.atanh(Math.max(...(await renderSong(song, .02)).getChannelData(0))))
+  }
+  assert.ok(heard[0] > .001)
+  assert.ok(Math.abs(heard[1] / heard[0] - 2) < .01, heard + '')
 })
 
 test('Glacier Mill checks for a saved take before rendering even the first grain', async t => {
@@ -670,7 +706,7 @@ test('a muted modulator track moves a different track by the same amount in Play
 test('Studio bypass reaches the live and offline graph without deleting saved links', async t => {
   const { song, transport, ctx } = desk(t)
   const at = id => studioApp(song, id)
-  const pan = 'audioMixFallsPan'
+  const pan = 'audioMix' + song.addAudioTrack() + 'Pan'
   song.tune({ octopus: { source: 'octopusInput', targets: [{ key: pan, low: -50, high: 50, at: 50, home: 0, curve: 1 }] } })
   for (const bit of [1, 16]) song.connect('audioBells', bit, true)
   song.connect('octopusInput', 1, true)
@@ -1092,7 +1128,7 @@ test('an export refuses a failed Avenue only if the file uses that insert', asyn
   // Keep the real insert, its dry fallback and its ready promise in the test mixer.
   globalThis.OfflineAudioContext = class extends Clock {
     output = this.createGain()
-    rack = createInsert(strip, this.createGain(), this.output, undefined, undefined, undefined, true, undefined, true)
+    rack = createInsert(strip, this.createGain(), this.output, undefined, undefined, undefined, true, undefined, 'copy:1')
     audioWorklet = { async addModule() { if (broken) throw Error('module rejected') } }
     tap() { return { node: this.createGain(), close() {} } }
     tapSeconds() { return 0 }

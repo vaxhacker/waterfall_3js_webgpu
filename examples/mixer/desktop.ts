@@ -4,6 +4,21 @@ import { foundation, mappingStyles } from '@waterfallsim/studio/ui/foundation'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import { requiredElements } from '@waterfallsim/sdk/dom'
 
+/** Text or a number somebody is typing, and what its field held before. */
+interface Typed {
+  field: HTMLInputElement
+  before: string
+  /** An input event followed. Enter alone announces a change that never comes. */
+  changed: boolean
+  /** What the last key left in the field. */
+  left: string
+}
+/** A controller, Undo or a script has set the field since the last key. Nothing that
+ * was typed is left in it, so there is nothing to give up either. Some fields write
+ * what was typed in their own way, 7 for 07, and that is still the same number. */
+const replaced = ({ field: { value }, left }: Typed) =>
+  value !== left && (!left || Number(value) !== Number(left))
+
 export class DuetDesktop extends LitElement {
   powerKey(app: string) {
     return this.renderRoot.querySelector('#desktop-' + CSS.escape(app) + ' soft-key[data-power]')
@@ -289,6 +304,52 @@ export class DuetDesktop extends LitElement {
     }
     this.addEventListener('dragover', refuse, true)
     this.addEventListener('drop', refuse, true)
+    // Escape in a field gives up what was typed there. Only the next one may
+    // close the window. A field that looks after this itself keeps the key.
+    let typed: Typed | undefined
+    let givenUp: Typed | undefined
+    this.addEventListener(
+      'beforeinput',
+      event => {
+        const field = event.composedPath()[0]
+        if (!(field instanceof HTMLInputElement) || (typed?.field === field && !replaced(typed))) return
+        const edit: Typed = { field, before: field.value, changed: false, left: field.value }
+        typed = edit
+        // Enter and leaving the field both end the edit. These two events
+        // can stay inside the shadow root of the field, so listen right there.
+        const end = () => {
+          field.removeEventListener('change', end)
+          field.removeEventListener('blur', end)
+          if (typed === edit) typed = undefined
+        }
+        field.addEventListener('change', end)
+        field.addEventListener('blur', end)
+      },
+      true,
+    )
+    this.addEventListener(
+      'input',
+      event => {
+        const edit = typed
+        if (!edit || edit.field !== event.composedPath()[0]) return
+        edit.changed = true
+        // Take it here. Another edit can follow before the page draws this one.
+        edit.left = edit.field.value
+      },
+      true,
+    )
+    // Read the edit before the field sees the key. It may put its value back
+    // or lose the focus, and the window still has to stay.
+    this.addEventListener(
+      'keydown',
+      event => {
+        if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return
+        givenUp =
+          typed?.changed && typed.field === event.composedPath()[0] && !replaced(typed) ? typed : undefined
+        typed = undefined
+      },
+      true,
+    )
     this.addEventListener('keydown', event => {
       // A surrounding page may own the global controller bindings. Presses
       // inside an embedded editor belong to that editor and its controls.
@@ -302,6 +363,13 @@ export class DuetDesktop extends LitElement {
         this.renderRoot.querySelector('#launcher')?.matches(':popover-open')
       )
         return
+      if (givenUp) {
+        event.preventDefault()
+        givenUp.field.value = givenUp.before
+        // Some fields edit the song with every digit. They take the old value back.
+        givenUp.field.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+        return
+      }
       if (!this.cleared && this.desktop.active) {
         event.preventDefault()
         this.desktop.close(this.desktop.active)

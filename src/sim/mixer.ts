@@ -884,6 +884,38 @@ export function createMixer(
     }
     return loop
   }
+  /** Returns with a send that leads back to them, straight or by way of others. */
+  const circling = new Set<ChannelId>()
+  const rests = new Map<ChannelId, ReturnType<typeof delayBank>>()
+  type Lent = { insert: ReturnType<typeof createInsert>; balance: AudioNode; output: AudioNode }
+  // In a loop Web Audio makes every delay line at least one render block long. That is 128
+  // frames, where a return often waits for the others for 1 to 5. So a return in a loop
+  // waits only behind its sends, on the way out. The loop then holds no more than its
+  // effects and the one delay of returnLoop, and keeps its time whatever the others do.
+  const insideWait = (id: ChannelId, wait: number) => circling.has(id) ? undefined : wait
+  function waitBehind(id: ChannelId, { insert, balance, output }: Lent) {
+    if (!circling.has(id)) return
+    const wait = clock?.wait(id) ?? timing.returns
+    const rest = residual(wait, insert.seconds)
+    let bank = rests.get(id)
+    if (rest && !bank) {
+      balance.disconnect(output)
+      bank = delayBank(balance)
+      bank.output.connect(output)
+      // Start from the plain wire, or a playing return would skip to an empty line.
+      bank.move(0)
+      rests.set(id, bank)
+    }
+    bank?.move(rest, wait)
+  }
+  // An effect that could not load takes its own delay with it. The rest then grows by as much.
+  // An offline render gets no further update after the effects have loaded.
+  for (const strip of strips) strip.insert.whenRetimed(() => waitBehind(strip.id, strip))
+  if (tape) {
+    const { a, b } = tape
+    a.insert.whenRetimed(() => waitBehind('TapeA', a))
+    b.insert.whenRetimed(() => waitBehind('TapeB', b))
+  }
   /** Connect the sends that returns have now and drop the ones that went. */
   function linkReturns() {
     const ids = Object.keys(returns) as ChannelId[]
@@ -902,6 +934,7 @@ export function createMixer(
       if (!lane.sends.size) lanes.delete(from)
     }
     const circles = new Set<ChannelId>()
+    circling.clear()
     for (const to of ids) {
       const target = isReturn(to) ? (to === 'TapeA' ? tape?.a : tape?.b)?.input : inputs[to]
       if (!target) continue
@@ -912,7 +945,10 @@ export function createMixer(
         // Include other return sends and any strips on the way back.
         const feedback = reachesChannel(to, from, next)
         const input = feedback ? loopTo(to, target).input : target
-        if (feedback) circles.add(to)
+        if (feedback) {
+          circles.add(to)
+          circling.add(from)
+        }
         const old = lane.sends.get(to)
         if (old?.input === input) continue
         old?.close()
@@ -923,6 +959,8 @@ export function createMixer(
       loop.close()
       loops.delete(to)
     }
+    // Outside a loop the insert waits again, as on every strip.
+    for (const [id, bank] of rests) if (!circling.has(id)) bank.move(0)
     relink = false
   }
   /** What a channel passes on to others now, through its fader, sends and monitors. */
@@ -1327,8 +1365,12 @@ export function createMixer(
     if (relink && lanes.size) linkReturns()
     if (lanes.size) spread(s, fed)
     tape?.update(deck, fed.has('TapeA'), fed.has('TapeB'), returnsOnly,
-      clock ? [clock.wait('TapeA'), clock.wait('TapeB')] : timing.returns, area,
+      [insideWait('TapeA', clock?.wait('TapeA') ?? timing.returns), insideWait('TapeB', clock?.wait('TapeB') ?? timing.returns)], area,
       feedsReturns(s, 'TapeA'), feedsReturns(s, 'TapeB'))
+    if (tape) {
+      waitBehind('TapeA', tape.a)
+      waitBehind('TapeB', tape.b)
+    }
     for (const strip of strips) {
       if (!returns[strip.id]) continue
       strip.a(s, false, false)
@@ -1336,7 +1378,8 @@ export function createMixer(
       strip.sendOpen = strip.preSend = false
       const open = fed.has(strip.id) && s[mixKey(strip.id, 'Mute')] < 0.5 && (!returnsOnly || soloed(strip.id))
       const running = open || (fed.has(strip.id) && feedsReturns(s, strip.id))
-      strip.insert.update(s, strip.wait, running || strip.postReaders > 0, false, area)
+      strip.insert.update(s, insideWait(strip.id, strip.wait), running || strip.postReaders > 0, false, area)
+      waitBehind(strip.id, strip)
       // Like A and B, a return without an active effect adds no dry copy.
       const works = strip.insert.processing
       strip.dryOpen = open && works
@@ -1383,21 +1426,21 @@ export function createMixer(
     if (!source) return
     source.connect(node)
     if (stage === 'post' && ++strip.postReaders === 1 && latest && !strip.sendOpen && !strip.preSend)
-      strip.insert.update(latest, strip.wait, true, false, listener)
+      strip.insert.update(latest, insideWait(id, strip.wait), true, false, listener)
     let attached = true
     return () => {
       if (!attached) return
       attached = false
       source.disconnect(node)
       if (stage === 'post' && --strip.postReaders === 0 && latest && !strip.sendOpen && !strip.preSend)
-        strip.insert.update(latest, strip.wait, strip.dryOpen || !!lanes.get(id)?.selected, false, listener)
+        strip.insert.update(latest, insideWait(id, strip.wait), strip.dryOpen || !!lanes.get(id)?.selected, false, listener)
     }
   }
   return { inputs, setMainPath, submix, update, updateDry, manual, monitor, meterLevels, readTap, releaseTap: meters.release, spectrum, connectTap,
     tapSeconds(id: Bus, stage: StripTapStage) {
       // A return routed into a group has already waited for both banks.
       const before = clock?.pre(id) ?? junctions.get(id)?.before ?? (returns[id] ? timing.sources : 0)
-      return before + (stage === 'pre' ? 0 : processors.get(id)?.seconds ?? 0)
+      return before + (stage === 'pre' ? 0 : processors.get(id)?.seconds ?? 0) + (stage === 'mixer' ? rests.get(id)?.seconds ?? 0 : 0)
     },
     scopeTap: (id: MeterId) => taps[id],
     insert: (id:ChannelId)=>processors.get(id),
@@ -1419,11 +1462,15 @@ export function createMixer(
       timing = plan
       alignInputs(latest ?? mixerDefaults, plan)
       for (const strip of strips) {
-        strip.insert.align(strip.wait)
+        if (circling.has(strip.id)) waitBehind(strip.id, strip)
+        else strip.insert.align(strip.wait)
         junctions.get(strip.id)?.extra?.align(strip.wait)
       }
-      tape?.a.insert.align(plan.returns)
-      tape?.b.insert.align(plan.returns)
+      for (const [id, unit] of [['TapeA', tape?.a], ['TapeB', tape?.b]] as const) {
+        if (!unit) continue
+        if (circling.has(id)) waitBehind(id, unit)
+        else unit.insert.align(plan.returns)
+      }
     },
     silence() {
       manualReady = false
@@ -1451,6 +1498,8 @@ export function createMixer(
       }
       for (const loop of loops.values()) loop.close()
       loops.clear()
+      for (const bank of rests.values()) bank.close()
+      rests.clear()
       dryTime.close()
     },
   }

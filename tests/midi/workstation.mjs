@@ -96,7 +96,7 @@ export const {
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 /** A graph with enough Web Audio to follow a signal from a strip to Main. */
-export function mixerGraph(stripOutputs = true) {
+export function mixerGraph(stripOutputs = true, sampleRate = 48000) {
   let gains = 0
   const param = () => {
     const set = function (x) { this.value = x }
@@ -108,7 +108,7 @@ export function mixerGraph(stripOutputs = true) {
     disconnect(to) { if (!to) this.targets.clear(); else if (!this.targets.delete(to)) throw Error('Missing mixer connection') },
   })
   const ctx = {
-    state: 'running', currentTime: 0, sampleRate: 48000,
+    state: 'running', currentTime: 0, sampleRate,
     createGain() { gains++; return node({ gain: param() }) },
     createStereoPanner: () => node({ pan: param() }),
     createDelay: () => node({ delayTime: param() }),
@@ -122,7 +122,7 @@ export function mixerGraph(stripOutputs = true) {
   const aux = () => {
     const post = node({}), balance = node({}), output = node({ gain: param() })
     post.connect(balance).connect(output).connect(main)
-    return { input: node(), post, balance, output, insert: { align() {} } }
+    return { input: node(), post, balance, output, insert: { align() {}, whenRetimed() {} } }
   }
   const main = node()
   const tape = { a: aux(), b: aux(), solo: s => s.audioTapeASolo || s.audioTapeBSolo, update: (_, ...sent) => seen.push(sent) }

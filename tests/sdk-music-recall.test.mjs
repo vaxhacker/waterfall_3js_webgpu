@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { audioTrackLimit, mixerBuses, songHistory, MusicDocuments, SongFiles, MusicProject, MusicTransport, createMusicControllers, renderSong } from './midi/workstation.mjs'
+import { addDevice, audioTrackLimit, mixerBuses, songHistory, MusicDocuments, SongFiles, MusicProject, MusicTransport, createMusicControllers, renderSong } from './midi/workstation.mjs'
 
 function desk(t) {
   const project = new MusicProject()
@@ -48,6 +48,26 @@ test('reopening the same file preserves position, holds and the only Swap back c
   assert.equal(docs.save(), opened)
   docs.revert()
   assert.equal(docs.save(), edited)
+})
+
+test('a file without a word on the No Output of an instrument opens again without a change', t => {
+  const docs = desk(t)
+  const { project, transport } = docs
+  const n = project.addMidiTrack()
+  addDevice(project, n, 'chain:driftbank')
+  project.routeAudio(n, 'off')
+  // Only a track on which nothing plays needs its choice written down. Without the
+  // list, an instrument still stays off, so this is the same song.
+  const { noOutput: _, ...song } = JSON.parse(docs.save())
+  const file = JSON.stringify(song)
+  docs.clear()
+  const before = docs.save()
+  docs.load(file)
+  transport.seek(0.2)
+  docs.load(file)
+  assert.equal(transport.position, 0.2, 'It goes on where it was')
+  docs.revert()
+  assert.equal(docs.save(), before, 'Swap back still has the song from before')
 })
 
 for (const action of ['load', 'revert', 'undo', 'double swap', 'undo and redo']) test(`a slow song read loses to a later ${action}`, async t => {

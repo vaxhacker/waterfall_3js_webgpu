@@ -4,7 +4,7 @@ import { defaultsFor, deviceView, patchFor } from '@waterfallmusic/sdk/devices/b
 import { registerOneWave } from '@waterfallmusic/sdk/devices/one-panel'
 import { registerPads } from '@waterfallmusic/sdk/devices/pad-view'
 import { registerStepLane } from '@waterfallmusic/sdk/step-lane'
-import type { Device, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import type { Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { openValue, slotKey } from '@waterfallmusic/sdk/devices/types'
 import { guitarDevices } from '@waterfallmusic/sdk/guitar/devices'
 import { registerGuitar } from '@waterfallmusic/sdk/guitar/face'
@@ -12,6 +12,7 @@ import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import { html, svg } from 'lit'
+import { AsyncDirective, directive } from 'lit/async-directive.js'
 import { guard } from 'lit/directives/guard.js'
 
 // A transport tick changes the playhead without changing the programs.
@@ -94,6 +95,65 @@ export function preparePanel(
   return (tick: number) => drawPanel(device, score, values, change, tick, now, change, titled, own)
 }
 
+type ListedSettings = [
+  device: Device,
+  owner: object,
+  channel: number,
+  patch: Patch,
+  /** Every setting that can appear in the list, in its order. */
+  fields: readonly Dial[],
+  draw: (used: readonly Dial[], press: (event: PointerEvent) => void) => unknown,
+]
+
+/** The settings listed below a face. Turning one can bring or hide others: a
+ * first bit of Rise in Windsock brings its Smoothing menu. While a hand holds a
+ * slider the list keeps its shape, because a setting that comes or goes before
+ * it would pull the slider from under the pointer. */
+const settingsList = directive(
+  class extends AsyncDirective {
+    /** The pointers now holding a slider of this list. */
+    private readonly hands = new Set<number>()
+    private used: readonly Dial[] = []
+    private latest?: ListedSettings
+
+    private readonly press = (event: PointerEvent) => {
+      if (!(event.target as HTMLElement).matches('input[type=range]')) return
+      this.hands.add(event.pointerId)
+      // The hand can let go anywhere on the page.
+      window.addEventListener('pointerup', this.release, true)
+      window.addEventListener('pointercancel', this.release, true)
+    }
+    private readonly release = (event: PointerEvent) => {
+      if (!this.hands.delete(event.pointerId) || this.hands.size) return
+      this.forget()
+      // The slider still has to finish its own release, where it was held.
+      window.setTimeout(() => {
+        if (this.isConnected && !this.hands.size && this.latest) this.setValue(this.render(...this.latest))
+      }, 0)
+    }
+    private forget() {
+      this.hands.clear()
+      window.removeEventListener('pointerup', this.release, true)
+      window.removeEventListener('pointercancel', this.release, true)
+    }
+    protected override disconnected() {
+      this.forget()
+    }
+
+    render(...latest: ListedSettings) {
+      const [device, owner, channel, patch, fields, draw] = latest
+      // Another device in the same place has a list of its own.
+      if (this.latest?.[0] !== device) this.forget()
+      this.latest = latest
+      if (!this.hands.size) this.used = fields.filter(field => field.shown?.(patch) ?? true)
+      const { used, press } = this
+      return guard([device, owner, channel, ...used.flatMap(f => [f.key, patch[f.key]])], () =>
+        draw(used, press),
+      )
+    }
+  },
+)
+
 function drawPanel(
   d: Device,
   score: Score,
@@ -141,12 +201,17 @@ function drawPanel(
   const program = programs.findIndex(p =>
     d.dials.every(f => f.key === d.viewKey || p[f.key] === patch[f.key]),
   )
-  const shown = (advanced: boolean) =>
-    d.dials.filter(field => !field.hidden && !!field.advanced === advanced && (field.shown?.(patch) ?? true))
-  const buildControls = (advanced: boolean) => {
-    const fields = shown(advanced)
-    if (!fields.length) return null
-    return html`<div class="deviceControls" ?data-advanced=${advanced}>${fields.map(field => {
+  const buildControls = (
+    advanced: boolean,
+    fields: readonly Dial[],
+    used: readonly Dial[],
+    press: (event: PointerEvent) => void,
+  ) => {
+    if (!used.length) return null
+    // A setting that is not in use leaves its place empty. Lit tells the rows
+    // apart by their place, so the slider being dragged never becomes the next one.
+    const rows = fields.map(field => {
+      if (!used.includes(field)) return null
       const value = patch[field.key]!
       const name = d.title + ' ' + field.label
       const set = (v: number) => change({ [field.key]: openValue(field, v, value) })
@@ -176,12 +241,15 @@ function drawPanel(
         <output>${Number(value.toFixed(4))} ${field.unit ?? ''}</output>
         ${rangeInput({ ...field, response: linear ? 'slider' : 'dial', unit: field.unit ?? '', name, value, tip: field.label, change: set })}
       </label>`
-    })}</div>`
+    })
+    return html`<div class="deviceControls" ?data-advanced=${advanced} @pointerdown=${press}>${rows}</div>`
   }
-  const controls = (advanced: boolean) =>
-    guard([d, owner, n, ...shown(advanced).flatMap(f => [f.key, patch[f.key]])], () =>
-      buildControls(advanced),
+  const controls = (advanced: boolean) => {
+    const fields = d.dials.filter(field => !field.hidden && !!field.advanced === advanced)
+    return settingsList(d, owner, n, patch, fields, (used, press) =>
+      buildControls(advanced, fields, used, press),
     )
+  }
   // A device keeps the same view when moved, reordered or recalled.
   const view = Array.from(d.id).reduce((value, letter) => (value * 31 + letter.charCodeAt(0)) % 5, 0)
   const before = deviceView(d, score, tick, now, patch)

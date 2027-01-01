@@ -413,6 +413,82 @@ test('steady pulses share a frozen insert patch but refill catches in-place modu
   assert.deepEqual(heard, [1, 1.125, 1.125])
 })
 
+// Glue on D looks 10 ms ahead, 480 frames. C waits that long in its own Glue, in front of Wild
+// Rice. A return that feeds itself waits behind its sends instead, so the song comes at once.
+test('an effect that keeps the start of the song starts on time on a return that feeds itself', async t => {
+  const before = globalThis.AudioWorkletNode
+  t.after(() => { globalThis.AudioWorkletNode = before })
+  const ways = {
+    'no send back': [480, () => {}],
+    'to itself': [0, p => p.setSend('C', 'C', -12)],
+    'by way of D': [0, p => { p.setSend('C', 'D', -12); p.setSend('D', 'C', -12) }],
+    // All that plays into C waits for the track, which comes behind D.
+    'by way of D and a track': [480, (p, track) => { p.setSend('C', 'D', -12); p.routeReturn('D', track); p.setSend(track, 'C', -12) }],
+    // The mixer does not connect a send that lets nothing through. Then C waits in Glue as well.
+    'by way of D and a muted track': [960, (p, track) => {
+      p.setSend('C', 'D', -12); p.routeReturn('D', track); p.setSend(track, 'C', -12)
+      p.tune({ [mixKey(track, 'Mute')]: 1 })
+    }],
+  }
+  // Solo and Mute on each strip of the longest loop. They decide which sends the mixer connects.
+  // One that it has connected stays when Solo or Mute shuts it, and so does the loop.
+  const loop = ways['by way of D and a track'][1], ids = ['', 'source', 'track', 'C', 'D']
+  for (const played of [false, true]) for (const solo of ids) for (const mute of ids) {
+    // Nothing of the first track reaches C then.
+    if (solo === 'track' || mute === 'source' || mute === 'C') continue
+    const broken = !played && (mute === 'track' || (solo === 'source' && mute === 'D'))
+    const way = `solo ${solo || 'off'}, mute ${mute || 'off'}${played ? ', after the whole loop' : ''}`
+    ways[way] = [broken ? 960 : 480, loop, solo, mute, played]
+  }
+  for (const [way, [frames, connect, solo, mute, played]] of Object.entries(ways)) {
+    const { project } = desk(t)
+    const { ctx, mixer } = mixerGraph()
+    ctx.audioWorklet = { async addModule() {} }
+    globalThis.AudioWorkletNode = class {
+      constructor() { Object.assign(this, ctx.createGain(), { port: { postMessage() {}, close() {} } }) }
+    }
+    let input, heard
+    const { mock } = t.mock.method(constellation.wildrice, 'create', (_, out) => {
+      input = ctx.createGain()
+      input.connect(out)
+      return { input, update() {}, pulse() {}, close() {}, hear(from) { heard = from } }
+    })
+    const source = project.addAudioTrack(), track = project.addAudioTrack()
+    for (const [id, lookahead] of [[project.addReturn(), 0], [project.addReturn(), 2]]) {
+      const bus = project.returnChannel(id), key = addStripDevice(project, bus, 'strip:Glue')
+      stripDevices(project, bus).find(row => row.uid === key).settings.write({ audioGlueLookahead: lookahead, audioGlueMix: 100 })
+      project.setSend(source, id, 0)
+    }
+    const c = project.returnChannel('C')
+    addStripDevice(project, c, 'constellation:wildrice')
+    connect(project, track)
+    const open = project.frame(0, false, true), strips = { source, track, C: c, D: project.returnChannel('D') }
+    if (solo) project.tune({ [mixKey(strips[solo], 'Solo')]: 1 })
+    if (mute) project.tune({ [mixKey(strips[mute], 'Mute')]: 1 })
+    const frame = project.frame(0, false, true)
+    const routing = [project.submix, project.sendModes, project.stripFeeds, returnGraph(project.returnLanes)]
+    const clock = project.inserts.clock(ctx)
+    clock.wait = (strip, index, waits) => mixWait(frame, routing, strip, index, ctx.sampleRate, true, waits)
+    mixer.submix(...routing)
+    if (played) mixer.update(open)
+    mixer.update(frame)
+    clock.begin(0)
+    await mixer.ready
+    // Once around at most. The first sound takes the shortest way.
+    const arrivals = []
+    const follow = (node, seen, wait) => {
+      if (node === input) return arrivals.push(wait)
+      if (seen.includes(node) || node.gain?.value === 0) return
+      for (const next of node.targets) follow(next, [...seen, node], wait + Math.round((node.delayTime?.value ?? 0) * ctx.sampleRate))
+    }
+    follow(mixer.inputs[source], [], 0)
+    assert.equal(Math.min(...arrivals), frames, way)
+    assert.equal(Math.round(heard * ctx.sampleRate), frames, way + ', as Wild Rice is told')
+    mixer.close()
+    mock.restore()
+  }
+})
+
 test('idle monitoring applies the patch and bypass opens one smooth dry wire', t => {
   const { project } = desk(t)
   const { ctx, mixer } = mixerGraph()

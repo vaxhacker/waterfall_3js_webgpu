@@ -31,6 +31,7 @@ import {
   instrumentChannels,
   MusicProject,
   Px24XXL,
+  type Arrivals,
   type AudioDestination,
   type MusicTracks,
   readTrackLayout,
@@ -93,6 +94,9 @@ export interface MusicSong {
   channels: MidiChannel[]
   chains: MidiChain[]
   audioTo: AudioDestination[]
+  /** The MIDI tracks that stay without an output although nothing plays on them.
+   * Any other empty one gets it with its first instrument. */
+  noOutput?: readonly number[]
   trackLayout: MusicTracks
   /** The names somebody gave to audio and MIDI tracks. */
   mixer?: { names: readonly string[]; midiNames: string[] }
@@ -106,6 +110,8 @@ export interface MusicSong {
   })[]
   inputs: Record<InputId, number>
   settings: Partial<Settings>
+  /** What Default gives each Studio sound that was added, also after it has gone. */
+  arrivals?: Arrivals
   routing: TrackRouting[]
   submix?: Submix
   sendModes: StudioModes
@@ -126,8 +132,13 @@ export interface MusicSong {
 
 /** The one song format that this desk writes and reads. */
 const songVersion = 4
-/** Every pattern, track and patch of a desk filled to the last note takes 9 MB. */
-export const songByteLimit = 16 * 1024 * 1024
+/** The largest song file, in bytes, which is 33.5 MB. A desk filled to the last note fits.
+ * The longest way to write a number takes 25 characters, its minus sign among them.
+ * - A note takes 299 at most, with all its fields. `mostNotes` on 16 tracks are 19.6 MB.
+ * - A point takes 26 at most, with its comma. `mostPoints` on 16 tracks are 6.8 MB.
+ * - The other 7.1 MB are for the rest. Two of every device on all 16 tracks and every
+ *   step of every pattern take 3.9 MB, and all settings of the studio 0.9 MB. */
+export const songByteLimit = 32 * 1024 * 1024
 const buses = musicInputs.map(strip => strip.id)
 /** The fields of a song. An optional one is only there when it holds something. */
 const needed = [
@@ -149,6 +160,8 @@ const needed = [
   'settings',
 ] as const satisfies readonly (keyof MusicSong)[]
 const optional = [
+  'noOutput',
+  'arrivals',
   'mixer',
   'submix',
   'stripFeeds',
@@ -235,9 +248,10 @@ function score(sequence: Px24XXL, cache?: WeakMap<object, ScoreRow>) {
   }
 }
 
+/** For files that come in or go out. A song of this desk returns whatever its size. */
 function checkSize(text: string) {
   if (typeof text !== 'string' || text.length > songByteLimit || new Blob([text]).size > songByteLimit)
-    throw RangeError('Choose a WaterfallMusic file up to 16 MB.')
+    throw RangeError('Choose a WaterfallMusic file up to 32 MB.')
 }
 
 function checkedPatch(patch: Partial<Settings>) {
@@ -257,6 +271,17 @@ function checkedPatch(patch: Partial<Settings>) {
   // The mixer of WaterfallSim has a place for EQ+ in front of the chain. A song keeps it in the chain.
   if (!same(clean, patch) || clean.vintageEQ) throw TypeError('Unexpected fields in Studio settings.')
   return clean
+}
+
+/** Each Studio sound in it has all of its levels, and no other dial. */
+function checkArrivals(arrivals: Arrivals) {
+  const rows = Object.entries(arrivals)
+  if (Array.isArray(arrivals) || !rows.length) throw TypeError('Expected starting levels.')
+  for (const [id, levels] of rows) {
+    const strip = musicInputs.find(strip => strip.id === id)
+    if (!strip || !fields(levels, strip.sources)) throw TypeError('Unexpected starting levels.')
+    checkedPatch(levels)
+  }
 }
 
 /** A lent strip takes sends only, so nothing else in the song may use it. */
@@ -305,6 +330,12 @@ function checkTracks(song: MusicSong) {
     const row = { channel: song.channels[i], chain: song.chains[i], routing, track }
     if (song.mixer?.midiNames[i] || !same(row, blankRows[i])) throw TypeError('Missing MIDI track ' + n)
   }
+  const { audioTo, noOutput } = song
+  if (noOutput === undefined) return
+  const silent = Array.isArray(noOutput)
+    ? midi.filter(n => audioTo[n - 1] === 'off' && noOutput.includes(n))
+    : []
+  if (!silent.length || !same(noOutput, silent)) throw TypeError('Invalid list of tracks without an output.')
 }
 
 /** Each link in the mixer needs both of its ends. A solo without a strip would
@@ -452,7 +483,6 @@ function retireInstruments(song: MusicSong) {
 }
 
 function readSong(text: string) {
-  checkSize(text)
   const song: MusicSong = JSON.parse(text, (key, value: unknown) => {
     if (
       key === '__proto__' ||
@@ -604,6 +634,7 @@ function readSong(text: string) {
   if (!same(patch, savedPatch(withoutEffects({ ...defaults, ...patch }))))
     throw TypeError('Unexpected Studio settings or routes.')
   song.settings = patch
+  if (song.arrivals !== undefined) checkArrivals(song.arrivals)
   checkOwners(song)
   return { song, sequence, retiredTracks }
 }
@@ -823,6 +854,7 @@ export class MusicDocuments extends EventTarget {
   }
 
   inspect(json: string) {
+    checkSize(json)
     const { song, sequence } = readSong(json)
     return summary(
       sequence,
@@ -855,6 +887,9 @@ export class MusicDocuments extends EventTarget {
     const settings = receiver.songPatch()
     if (history) delete settings.audioLevel
     const returns = this.project.returnLanes
+    // History keeps these two with the rest of the desk, in editState().
+    const noOutput = history ? [] : this.project.noOutput
+    const arrivals = history ? {} : this.project.arrivals
     return {
       format: 'WaterfallMusic',
       version: songVersion,
@@ -873,10 +908,12 @@ export class MusicDocuments extends EventTarget {
       ...(this.transport.pingPong ? { pingPong: true as const } : {}),
       ...this.written.score,
       audioTo: channelNumbers.map(n => this.project.audioTo(n)),
+      ...(noOutput.length ? { noOutput } : {}),
       loop: this.transport.loop,
       concertA: receiver.tuning,
       inputs: Object.fromEntries(buses.map(id => [id, this.project.channel(id)])) as MusicSong['inputs'],
       settings: history ? settings : checkedPatch(settings),
+      ...(Object.keys(arrivals).length ? { arrivals } : {}),
     }
   }
 
@@ -903,7 +940,9 @@ export class MusicDocuments extends EventTarget {
     // A jump past Open and Swap back can end on the same song.
     // Replace the other song only when the recording owner changes.
     const swap =
-      crossedOpen && state.scene !== project.scene ? { text: this.save(), scene: project.scene } : undefined
+      crossedOpen && state.scene !== project.scene
+        ? { text: JSON.stringify(this.snapshot()), scene: project.scene }
+        : undefined
     const scoreChanged =
       !same(current.tracks, song.tracks) ||
       !same(current.channels, song.channels) ||
@@ -932,7 +971,7 @@ export class MusicDocuments extends EventTarget {
             song.returns ?? {},
             state,
             () => {
-              if (!same(current.copies, song.copies)) project.restoreCopies(song.copies ?? {})
+              if (!same(current.copies, song.copies)) project.revisitCopies(song.copies ?? {})
               if (!same(current.constellation, song.constellation) || !same(current.devices, song.devices)) {
                 project.placements.restore(undefined, true)
                 project.setConstellation(song.constellation ?? {})
@@ -946,7 +985,7 @@ export class MusicDocuments extends EventTarget {
                 if (project.channel(bus) !== channel) project.receive(bus, channel)
               }
               if (scoreChanged) project.restoreScore(sequence)
-              else project.sequence.hold([])
+              else project.sequence.releaseHolds()
               // Swing is a setting of the studio, but it moves every note.
               if (swing && !scoreChanged) project.sequence.timingChanged()
               // The key only helps to draw, so it alone never plans the notes again.
@@ -969,6 +1008,7 @@ export class MusicDocuments extends EventTarget {
 
   /** MIDI tracks whose instrument was retired. The original notes are still editable. */
   load(json: string): readonly number[] {
+    checkSize(json)
     return this.open(json)
   }
   private open(json: string, scene?: object) {
@@ -979,7 +1019,6 @@ export class MusicDocuments extends EventTarget {
     // identical files and still have different recordings on this desk.
     if ((!scene || scene === project.scene) && same(current, song)) return retiredTracks
     const previous = { text: JSON.stringify(current), scene: project.scene }
-    checkSize(previous.text)
     this.dispatchEvent(new Event('before-open'))
     transport.stop()
     project.batch(() => {
@@ -1004,7 +1043,7 @@ export class MusicDocuments extends EventTarget {
       transport.loop = song.loop
       project.restoreScore(sequence)
       project.restoreReturns(song.returns)
-      project.restoreTracks(song.trackLayout, scene)
+      project.restoreTracks(song.trackLayout, scene, song)
     })
     // The transport has heard of the new bars by now, so they do not stretch it.
     transport.restorePosition(song.loopRange, song.pingPong)

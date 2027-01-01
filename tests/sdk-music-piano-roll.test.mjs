@@ -82,6 +82,64 @@ test('moving a selection preserves list order and resolves near unisons by sourc
   assert.deepEqual([...edit.chosen], [0, 1, 2])
 })
 
+test('a note that is cut short keeps the pace of its bend, and a stretched one spreads it', () => {
+  // Two semitones up over sixteen steps, and a pressure that goes up and down again.
+  const bent = { ...n(0, 60, 16), curves: { bend: [0, .5, 1, 1.5, 2], pressure: [0, 64, 0] } }
+  const bendAt = (notes, sixteenth) => {
+    const s = new StepSequence()
+    s.setNotes(1, { length: 16, notes })
+    const wheel = s.messages().filter(e => e.bytes[0] === 0xe0 && e.seconds <= sixteenth * .125 + 1e-9).at(-1)
+    return wheel ? (wheel.bytes[1] + 128 * wheel.bytes[2] - 8192) / 4096 : 0
+  }
+  const { notes } = add([bent], [n(4, 60)])
+  assert.deepEqual(notes, [{ ...n(0, 60, 4), curves: { bend: [0, .5], pressure: [0, 32] } }, n(4, 60)])
+  for (const at of [1, 2, 3, 3.9])
+    assert.ok(Math.abs(bendAt(notes, at) - bendAt([bent], at)) < .03, `step ${at}: ${bendAt(notes, at)}, before ${bendAt([bent], at)}`)
+  const moved = move({ notes: [bent, n(6, 61)], chosen: new Set([1]) }, 0, -1, 16)
+  assert.deepEqual(moved.notes[0].curves, { bend: [0, .375, .75], pressure: [0, 48] }, 'A note moved onto it cuts it as well')
+  const longer = stretch(all([bent]), 8, 32).notes[0]
+  assert.deepEqual([longer.length, longer.curves], [24, bent.curves])
+})
+
+test('a bend that is cut short keeps its peaks, wherever the cut lands', () => {
+  const value = (line, x) => {
+    const at = Math.min(line.length - 1, x)
+    return line[Math.floor(at)] + (line[Math.ceil(at)] - line[Math.floor(at)]) * (at % 1)
+  }
+  // How far the kept part is off at any point that the line had before the cut.
+  const miss = (line, kept, length, end) => Math.max(...line.flatMap((v, i) => {
+    const at = i * length / (line.length - 1)
+    return at <= end ? [Math.abs(v - value(kept, at / end * (kept.length - 1)))] : []
+  }))
+  const cut = (curves, end, more = []) => add([{ ...n(0, 60, 16), curves }, ...more], [n(end, 60)]).notes[0].curves
+  // Up two semitones by the middle and back. Three quarters of it hold the peak and half of the way down.
+  const bend = [0, 2, 0]
+  assert.deepEqual(cut({ bend }, 12), { bend: [0, 1, 2, 1] })
+  // No even spacing meets both the peak and these ends, so it is as close as a cent.
+  for (const end of [8.1, 9.7, 11.3, 4 * Math.E, 5 * Math.PI]) {
+    const { bend: kept } = cut({ bend }, end)
+    assert.ok(miss(bend, kept, 16, end) <= .01, `cut at ${end}: ${miss(bend, kept, 16, end)} semitones off`)
+    assert.ok(Math.abs(kept.at(-1) - value(bend, end / 8)) < 1e-9, 'It ends with the value at the cut')
+  }
+  // All three lines of a wild gesture, each on its own points.
+  const wild = { bend: [0, 2, -1, 1, 0, 2, 0], pressure: [0, 127, 0, 90, 10], timbre: [64, 0, 127, 64] }
+  const kept = cut(wild, 11.3)
+  for (const [axis, close] of [['bend', .01], ['pressure', .5], ['timbre', .5]])
+    assert.ok(miss(wild[axis], kept[axis], 16, 11.3) <= close, `${axis}: ${miss(wild[axis], kept[axis], 16, 11.3)}`)
+  // A roll with no room for more points still takes the edit.
+  const s = new StepSequence()
+  const line = Array.from({ length: 1024 }, (_, i) => i % 2)
+  const full = Array.from({ length: 16 }, (_, i) => ({ ...n(0, 60 + i, 16), curves: { bend: line } }))
+  const { notes } = add(full, full.map(({ note }) => n(11.3, note)))
+  s.setNotes(1, { length: 16, notes })
+  assert.equal(s.written(1).notes.length, 32)
+  // The end of a file cuts a note as well, here the first of its two bars.
+  s.setNotes(1, { length: 32, notes: [{ ...n(0, 60, 32), curves: { bend: [0, 2, 0, 2] } }] })
+  assert.equal(s.loopBars(0, 2), 0)
+  const wheel = s.messages().filter(({ bytes }) => bytes[0] === 0xe0).map(({ bytes }) => (bytes[1] + 128 * bytes[2] - 8192) / 4096)
+  assert.ok(Math.max(...wheel) > 1.99, `${Math.max(...wheel)} semitones at the peak`)
+})
+
 test('length and velocity keep to what a note can be', () => {
   const one = all([n(2, 60, 2)])
   assert.deepEqual(stretch(one, 1, 16).notes, [n(2, 60, 3)])
@@ -474,6 +532,42 @@ test('sixteen full tracks still fit in a song file', async t => {
   for (const track of project.tracks.midi) s.setNotes(track, { length: 384, notes })
   const file = documents.save()
   assert.ok(file.length > 4e6 && file.length < 6.5e6, file.length + ' bytes, and 8 MB is the limit')
+})
+
+test('a late step plays as late through a generator as without one, whatever the swing', async t => {
+  const { desk } = (await import('./midi/desk-page.mjs')).musicDesk(t)
+  const { project } = desk
+  const s = project.sequence
+  project.addMidiTrack()
+  s.clock(120, 16)
+  const played = () => s.laps(() => s.tap(1, 'pre').map(hit => [hit.start, hit.end]))
+  // Step 3 is late by 100 ms. Step 16 lands on the next bar line with swing 20, and past it with 50.
+  // It lasts half of a step, and then 50 ms whatever the swing is.
+  for (const durationMs of [0, 50]) for (const swing of [0, 20, 50]) for (const step of [3, 16]) {
+    project.tune({ audioSwing: swing })
+    s.setNotePattern(1, 1, { ...s.notePattern(1), durationMs })
+    for (const i of [3, 16]) s.setStep(1, i, { note: 60, velocity: i === step ? 100 : 0, gate: 50, delayMs: 100 })
+    s.setNotes(1, undefined)
+    s.setGenerator(1, { active: null, patches: {} })
+    const alone = played()
+    for (const id of ['mistcell', 'acidrain', 'notemotel']) {
+      s.setNotes(1, undefined)
+      s.setGenerator(1, { active: id, patches: { [id]: { ...sdk.generatorDefaults(sdk.generators[id]), stepSource: 1 } } })
+      const name = `${id}, step ${step}, swing ${swing}`
+      const through = played()
+      assert.equal(through.length, alone.length, name)
+      alone.forEach((lap, i) => {
+        assert.equal(!!through[i].length, !!lap.length, name)
+        if (!lap.length) return
+        assert.ok(Math.abs(through[i][0][0] - lap[0][0]) < 1e-6, `${name}: ${through[i][0][0]} s, alone ${lap[0][0]} s`)
+        const [end, up] = [through[i].at(-1)[1], lap[0][1]]
+        assert.ok(end < up + 1e-6, `${name}: until ${end} s, alone ${up} s`)
+      })
+      s.setNotes(1, s.written(1))
+      for (const [i, times] of played().at(-1).entries()) for (const [edge, time] of times.entries())
+        assert.ok(Math.abs(time - through.at(-1)[i][edge]) < 1e-6, name + ', after an edit')
+    }
+  }
 })
 
 test('swing stays out of the roll, and the first edit keeps it to the millisecond', async t => {

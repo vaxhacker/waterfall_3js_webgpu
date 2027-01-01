@@ -12,7 +12,7 @@ import { stripPlace } from '@waterfallmusic/sdk/chain-place'
 import { chainDevice } from '@waterfallmusic/sdk/devices/bank'
 import { devices } from '@waterfallmusic/sdk/constellation/bank'
 import { rememberGrab, restoreGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
-import { rememberReels, restoreReels } from '@waterfallmusic/sdk/constellation/threeweirs'
+import { reelStep, restoreReels, shelvesOf } from '@waterfallmusic/sdk/constellation/threeweirs'
 import { songTitle } from '@waterfallmusic/sdk/song-title'
 
 /** Parts of the session that need to travel with a song edit, but must
@@ -29,19 +29,18 @@ type Local = ReturnType<typeof localState>
 
 /** What devices recorded from the playing song. It can arrive long after the edit
  * that asked for it, so each step keeps what was there when the song left it. */
-const recorded = (song: object) => ({
-  grab: rememberGrab(song),
-  reels: rememberReels(song),
-  held: heldSounds(song),
+const recorded = (scene: object, song: MusicSong) => ({
+  grab: rememberGrab(scene),
+  tape: reelStep(scene, Object.keys(song.copies ?? {})),
+  held: heldSounds(scene),
 })
 type Recorded = ReturnType<typeof recorded>
 /** The samples of these, each once however many steps share them. */
 function recordedBytes(steps: Iterable<Recorded>) {
   const sounds = new Set<Float32Array>()
-  for (const { grab, reels, held } of steps) {
+  for (const { grab, tape, held } of steps) {
     if (grab?.ice) sounds.add(grab.ice.left).add(grab.ice.right)
-    for (const reel of reels?.reels ?? []) if (reel) sounds.add(reel.take.left).add(reel.take.right)
-    for (const shelf of reels?.copies?.values() ?? [])
+    for (const shelf of shelvesOf(tape))
       for (const reel of shelf.reels) if (reel) sounds.add(reel.take.left).add(reel.take.right)
     if (held) for (const sound of held.values()) for (const part of sound.parts) sounds.add(part)
   }
@@ -53,6 +52,9 @@ export interface SongStep extends HistoryStep {
   readonly at: number
   readonly name: string
   readonly track: string
+  /** The two sides in the musician's words, where the song file has an address. */
+  readonly before?: string
+  readonly after?: string
   readonly opened: boolean
   readonly change: Change | undefined
 }
@@ -219,7 +221,7 @@ export class MusicHistory extends EventTarget {
 
   private readonly beforeOpen = () => this.look()
   private readonly beforeChange = () => {
-    if (!this.applying && !this.advancing) this.leaving ??= recorded(this.local.state.scene)
+    if (!this.applying && !this.advancing) this.leaving ??= recorded(this.local.state.scene, this.seen)
   }
   private readonly opened = () => this.look(true)
   close() {
@@ -348,7 +350,7 @@ export class MusicHistory extends EventTarget {
   look(opened = false) {
     if (this.applying || this.advancing || this.scope.signal.aborted) return false
     this.queued = false
-    const sounds = this.leaving ?? recorded(this.local.state.scene)
+    const sounds = this.leaving ?? recorded(this.local.state.scene, this.seen)
     this.leaving = undefined
     const program = this.program
     this.program = undefined
@@ -464,7 +466,7 @@ export class MusicHistory extends EventTarget {
         restorePrograms(local.state.scene, programs)
         if (sounds) {
           restoreGrab(local.state.scene, sounds.grab)
-          restoreReels(local.state.scene, sounds.reels)
+          restoreReels(local.state.scene, sounds.tape.reels, sounds.tape.devices)
           restoreHeldSounds(local.state.scene, sounds.held)
         }
         for (const [i, take] of local.prints.entries())
@@ -475,7 +477,7 @@ export class MusicHistory extends EventTarget {
       return false
     }
     this.applying = true
-    this.leave(recorded(this.local.state.scene))
+    this.leave(recorded(this.local.state.scene, this.seen))
     try {
       if (!apply()) return false
       for (const step of updates.values()) this.replace(step)
@@ -555,6 +557,8 @@ export class MusicHistory extends EventTarget {
         ...next,
         clock: delta && !opened && !overlaps(edit, delta) ? { edit, delta } : undefined,
         name: 'Earlier edits',
+        before: '',
+        after: '',
         opened,
         parent: old.parent,
         change,

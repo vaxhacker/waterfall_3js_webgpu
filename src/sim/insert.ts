@@ -166,8 +166,9 @@ export function watchAvenue(ctx: OfflineAudioContext): ReadonlyMap<ReturnType<ty
 export function createInsert(
   id: TrackId, source: AudioNode, sink: AudioNode, key?: KeyReader, parallelInput?: AudioNode,
   library?: SpaceLibrary, sharedMaster = false, mountAvenue = avenueInsert,
-  // A nested effect already passed through the strip tone and has no parallel peers.
-  single = false,
+  // The name in the song of a nested effect, a further copy of one. It already passed
+  // through the strip tone, has no parallel peers and holds a sound of its own.
+  copy = '',
 ) {
   let avenue: ReturnType<typeof avenueInsert> | undefined
   let printed: AvenueUnits | undefined
@@ -207,6 +208,7 @@ export function createInsert(
   let pending: Fade | undefined
   let solo: EQSolo | undefined
   let closed = false
+  let retimed: (() => void) | undefined
   const isFlat = id !== 'Master' && !isReturn(id) && !parallelInput ? flatSource(id) : undefined
   let wire: GainNode | undefined
   let latestFlat: InsertFrame | undefined
@@ -221,7 +223,8 @@ export function createInsert(
   }
   function expand(inspect = false) {
     if (latestFlat && wire) {
-      const next = insertPath(id, channelEffects, source, destination, key, undefined, library)
+      const next = insertPath(id, channelEffects, source, destination, key, undefined, library,
+        undefined, undefined, undefined, undefined, undefined, undefined, undefined, () => retimed?.())
       // Start flat so the first live edit gets its usual gain smoothing
       // and sibling lookahead still waits for its delay line to fill.
       next.update({}, 0, true, false)
@@ -320,7 +323,7 @@ export function createInsert(
     const retained = active && hosted.length && keep ? retainHosts(active, order, hosted,
       ['BLKH0LE', ...(restartRoom ? [] : ['Reverb'] as const), ...keep.map(stage => stage.name)]) : undefined
     const next = insertPath(id, order, source, destination, key, parallelInput, library,
-      restartRoom ? undefined : active?.reverb, active?.hole, keep, s.vintageFX?.[id], hosted, retained, single)
+      restartRoom ? undefined : active?.reverb, active?.hole, keep, s.vintageFX?.[id], hosted, retained, copy, () => retimed?.())
     next.eq?.scope.monitor(solo)
     const now = ctx.currentTime
     if (!active || now === 0) {
@@ -489,6 +492,8 @@ export function createInsert(
   }
   return {
     scope, silence, clear,
+    /** Act when an effect has loaded or could not, which can change `seconds`. */
+    whenRetimed(act: () => void) { retimed = act },
     // Resolve on every read so an edit follows the replacement graph.
     tap(stage: InsertStage, release: (node: AudioNode) => void) {
       // An untouched source is already stereo and its tone stage is unity.

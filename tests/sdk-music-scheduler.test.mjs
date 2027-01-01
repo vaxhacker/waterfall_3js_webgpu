@@ -438,7 +438,10 @@ for (const id of ['glaciermill', 'sluicebox', 'looptavern']) {
     assert.equal(taps[0].bus, 'Falls')
     song.routeStrip('Bells', 'Falls')
     rack.at(.08)
+    // Its input is gone at once. The output fades for 16 ms.
     assert.ok(taps[0].closed)
+    assert.ok(!part.units[0].closed)
+    rack.at(.097)
     assert.ok(part.units[0].closed)
     song.routeStrip('Bells', 'main')
     song.listenTo('Falls', 'Bells', 'post')
@@ -534,6 +537,53 @@ test('a strip processor hears swung pulses with no parallel input or output', t 
   assert.equal(sends('Grains').length, 0)
   rack.close()
   assert.deepEqual(closed.sort(), ['opalfall', 'trailglass'])
+})
+
+test('a copy of a strip effect hears the pulses of the song without the first one', t => {
+  for (const [id, strip] of [['spillway', 'Drums'], ['sluice', 'TapeA'], ['chophouse', 'Master']])
+    for (const offline of [false, true]) for (const first of ['on', 'off', 'gone']) {
+      const text = [id, strip, offline ? 'export' : 'Play', 'first one ' + first].join(', ')
+      const { song, s, play, ctx, node } = fixture(t)
+      if (offline) ctx.startRendering = () => {}
+      s.clock(120, 16)
+      if (first !== 'gone') song.setConstellation({ [id]: slot(id, { strip, index: 0, on: first === 'on' }) })
+      const uid = song.addCopy({ module: id, ...slot(id, { strip, index: 1 }) })
+      const units = []
+      t.mock.method(devices[id], 'create', () => {
+        const heard = []
+        units.push(heard)
+        return {
+          input: node(), update() {}, close() {},
+          pulse(patch, { step }) { heard.push({ step, patch }) },
+          cancelPulses() {},
+        }
+      })
+      // Steps of 125 ms. They go out up to 80 ms ahead.
+      const rack = play(0, 0, Infinity)
+      const copy = units.at(-1), steps = heard => heard.map(({ step }) => step)
+      rack.at(.1)
+      assert.deepEqual(steps(copy), [0, 1], text)
+      if (first !== 'gone') assert.deepEqual(steps(units[0]), first === 'on' ? [0, 1] : [], text)
+      // An edit reaches the step that is already on its way, as it does on the first one.
+      const dial = devices[id].dials.find(d => !d.choices && !d.hidden)
+      const value = song.copies[uid].patch[dial.key] === dial.max ? dial.min : dial.max
+      song.editCopy(uid, was => ({ ...was, patch: { ...was.patch, [dial.key]: value } }))
+      rack.at(.11)
+      assert.deepEqual(steps(copy), [0, 1, 1], text)
+      assert.equal(copy.at(-1).patch[dial.key], value, text)
+      // Switched off and on again while the song plays.
+      song.editCopy(uid, was => ({ ...was, on: false }))
+      for (const now of [.2, .3, .45]) rack.at(now)
+      assert.equal(copy.length, 3, text)
+      song.editCopy(uid, was => ({ ...was, on: true }))
+      rack.at(.46)
+      rack.at(.6)
+      // Step 3 sounds already. In the song the mixer hands that one over.
+      assert.deepEqual(steps(copy).slice(3).filter(step => step > 3), [4, 5], text)
+      rack.close()
+      // The next fixture replaces the same devices. Stacked mocks would outlive this test.
+      t.mock.restoreAll()
+    }
 })
 
 test('a queued generator recall reaches a second bar before the full PX cycle wraps', t => {
