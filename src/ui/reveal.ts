@@ -2,10 +2,11 @@ import { revealBank } from '@waterfallsim/studio/ui/concealed'
 import type { LitElement } from 'lit'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { settingLabel } from '@waterfallsim/studio/ui/catalog'
-import { markLanding } from '@waterfallsim/studio/ui/control-jump'
+import { focusWindow } from '@waterfallsim/studio/ui/events'
 import type { Field, FlowSlider, FlowSelect } from '@waterfallsim/studio/ui/fields'
 import { overtaken } from '@waterfallsim/studio/ui/jump-line'
 import { echoIdle } from '@waterfallsim/studio/ui/pan-ford-console'
+import { spotlight } from '@waterfallsim/studio/ui/setting-spotlight'
 
 /** How a jump ended: on the control, or not at all. Words say what stands in
  * for the control, or keeps it idle, and what to do about it. */
@@ -134,7 +135,8 @@ export async function revealSetting(panel: LitElement, field: Field, option?: st
   const idle = 'idleHint' in slider ? slider.idleHint : reason ?? echoIdle(field, (panel as LitElement & { settings?: Settings }).settings)
   // An inactive slider may still have a working Map LFO button. It is not
   // the requested control. Leave the keyboard where it was.
+  if (target && !idle) focusWindow(target)
   // A slider spread over a painted face says which part of it is the control.
-  markLanding(idle ? undefined : target, row ?? slider.parentElement?.querySelector(':scope > [data-ring]') ?? slider)
+  spotlight(row ?? slider.parentElement?.querySelector(':scope > [data-ring]') ?? slider)
   return idle ? `${settingLabel(field)} is idle here · ${idle.replace(/\.$/, '')}.` : true
 }
