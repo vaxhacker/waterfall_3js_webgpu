@@ -4,6 +4,8 @@ Try [Detail 30](https://thewaterfall.co/?lite=detail) for an integrated GPU. [La
 
 ## Opening the scene
 
+For the optional single-scene player, native pixel sizes and the cross-browser startup suite, see [Light player and editor startup](LIGHT-PLAYER.md).
+
 [Preview 24 startup measurements](reviews/START-24.md#first-frame) separate starting the worker, submitting the first frame, finishing it and revealing the scene. The browser can start the GPU and load terrain while the main script downloads. A software renderer still takes considerably longer to draw.
 
 ## Open windows
@@ -327,9 +329,9 @@ Replay improved in this pair. The first opening was slower, and two later hold f
 
 ### Firefox on an ultrawide display
 
-To start with less detail, add `?lite=quick` to the root URL of the hosted simulator. Use it alone, without a scene link. Quick keeps the controls and camera framing at the window size and starts the water at a lower resolution with simpler shaders. It caps playback at 30 FPS. Remove the query for the usual picture. See [Quick startup and results](FIREFOX-QUICK.md).
+Laptop (`?lite=1`), Ultra light (`?lite=ultra`) and `?lite=quick` use the Quick shaders on desktop. Use one option alone, without a scene link. Quick keeps the controls and camera framing at the window size and starts the water at a lower resolution with simpler shaders. It caps playback at 30 FPS. Remove the query for the usual picture. See [Quick startup and results](FIREFOX-QUICK.md).
 
-The [Firefox suite](GUIDE.md#verification) measures the time from navigation until the launch screen disappears. It also checks that four main frames complete and the simulation clock advances. A queue notification can arrive late in Firefox. Neither milestone measures physical display time.
+The [startup suite](GUIDE.md#verification) for Firefox, Opera and Google Chrome measures the time from navigation until the launch screen disappears. It also checks that four main frames complete and the simulation clock advances. A queue notification can arrive late in Firefox. Neither milestone measures physical display time.
 
 On a GeForce RTX 3080 Ti with a Xeon E5-2687W v3, Firefox 162.0.2 on Linux ran the hosted 1.28.0 opening from a local server. The test used a virtual X display and explicitly enabled WebGPU in each temporary profile. With no bandwidth limit, a fresh profile took 26.40 s at 3440 × 1280 and 26.42 s at 1920 × 1080. Both returned in 3.57 s. Auto fit started the ultrawide canvas at 1920 × 714.
 

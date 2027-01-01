@@ -1157,7 +1157,7 @@ Hover or keyboard-focus a control for a short explanation. On narrow screens, ta
 
 ## Device limits
 
-Open **Performance → Performance profile**. A choice takes effect immediately and is saved on this device when browser storage is available. To try a smaller budget for one visit, launch [Detail 30](https://thewaterfall.co/?lite=detail), [Laptop](https://thewaterfall.co/?lite=1) or [Ultra light](https://thewaterfall.co/?lite=ultra). These links respect tighter saved limits. Choose **Keep these limits** to save a temporary choice. Return to **Auto fit** to let the app adapt again.
+Open **Performance → Performance profile**. A choice takes effect immediately and is saved on this device when browser storage is available. To try a smaller budget for one visit, launch [Detail 30](https://thewaterfall.co/?lite=detail), [Laptop](https://thewaterfall.co/?lite=1) or [Ultra light](https://thewaterfall.co/?lite=ultra). These links respect tighter saved limits. Open Laptop or Ultra light alone on desktop for simplified water and rock shaders. Reload without the query to restore the full shader library. Detail 30 keeps the full library. Choose **Keep these limits** to save a temporary choice. Return to **Auto fit** to let the app adapt again.
 
 | Profile | Longest edge | Maximum detail | Frame cap | Effects allowed |
 | --- | ---: | --- | ---: | --- |
@@ -1286,7 +1286,7 @@ npm run test:firefox -- --headed --viewport 3440x1280 --unrestricted --mbps 24 -
 
 Each size gets a fresh temporary profile and a second visit to the same local page. Repeat `--viewport` to choose several sizes. `--unrestricted` adds a full-resolution pair alongside Auto fit. `--mbps` limits total download bandwidth across requests. `--shaders` runs the generated shader check. For a machine with a known timing budget, `--max-reveal-ms` sets the longest allowed time before the launch screen disappears.
 
-Read one JSON report per visit. Check the first frame dimensions, the fourth queue completion, the simulation clock and `reveal` in milliseconds from navigation. The preview has its own canvas and timing. A failed profile fails the suite even if the other profiles pass. On a test host where Firefox disables WebGPU, `--enable-webgpu` opts the temporary profile into WebGPU and overrides its graphics blocklist. Record that override with the results.
+Use the same [startup tests](FIREFOX-QUICK.md) for Google Chrome and Opera. Read one JSON report per visit. Check the first frame dimensions, the fourth queue completion, the simulation clock and `reveal` in milliseconds from navigation. The preview has its own canvas and timing. A failed profile fails the suite even if the other profiles pass. On a test host where Firefox disables WebGPU, `--enable-webgpu` opts the temporary profile into WebGPU and overrides its graphics blocklist. Record that override with the results.
 
 Run `node tests/shader-modules.mjs` and open `.cache/shaders.html` in Firefox to check the generated shaders with its WebGPU compiler. The file is self-contained. A failed shader lists its name, line and column when available. After a water shader change, also open Jade Monsoon and Miners Falls and check that the water moves.
 
