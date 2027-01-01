@@ -557,9 +557,13 @@ function startParts(
           fade.gain.linearRampToValueAtTime(0, stop)
           voice.connect(fade).connect(entry)
         } else voice.connect(entry)
-        const lap = Math.max(0, score.lapNumber(when - origin) - from)
+        // Assigning a long buffer can cross the booked start on a busy
+        // device. Read the clock again for each voice so one late player
+        // cannot leave its entire strip behind the others on every lap.
+        const onset = Math.max(when, ctx.currentTime)
+        const lap = Math.max(0, score.lapNumber(onset - origin) - from)
         const offset = settled || lap > prefix ? loopStart : lapFrame(lap, score.seconds) / rate
-        voice.start(when, offset + score.patternTime(when - origin))
+        voice.start(onset, offset + score.patternTime(onset - origin))
         if (Number.isFinite(stop)) voice.stop(cut ? stop + declick : stop)
       }
       const target = () => {
