@@ -5,6 +5,8 @@ import { idle } from '@waterfallsim/studio/ui/spare-moments'
 
 const key = 'waterfallmusic.songs'
 const pending = key + '.pending'
+// randomUUID is unavailable on ordinary HTTP pages, including a LAN preview.
+const songId = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(36)).join('-')
 // The song as it is now, and an earlier state of it that was read back without a fault.
 const stores = ['songs', 'earlier'] as const
 /** Milliseconds from an edit to its save. A large song waits longer, see `plan`. */
@@ -27,7 +29,12 @@ interface Kept {
   readonly held?: HeldSounds | undefined
   readonly otherHeld?: HeldSounds | undefined
 }
-/** Only a page leaving before IndexedDB is available needs text copies of
+/** If only the scores fit, the same recording maps may already be on disk. */
+interface Draft extends Kept {
+  readonly soundsAt?: number
+}
+
+/** A page leaving before IndexedDB confirms a write needs text copies of
  * recordings. Keep the original bytes and the device-specific metadata. */
 function pack(sounds?: HeldSounds) {
   if (!sounds) return
@@ -64,8 +71,9 @@ function unpack(rows?: [string, { rate: number; parts: string[] }][]): HeldSound
 
 /** A song that this page may open. Without a lock it belongs to another tab. */
 interface Found {
+  readonly checkedDisk: boolean
   readonly newest: Kept | undefined
-  readonly draft?: Kept | undefined
+  readonly draft?: Draft | undefined
   /** The newest one and the earlier state, as long as nobody has tried them. */
   readonly copies: Kept[]
   readonly release: (() => void) | undefined
@@ -159,12 +167,12 @@ export class SongKeeper {
    * its own name so that it cannot replace another tab's unsaved song. */
   private drafts() {
     let mine = this.tabValue(key)
-    const copies = new Map<string, Kept>()
+    const copies = new Map<string, Draft>()
     const read = (text: string | null, expected?: string) => {
       if (!text) return
       try {
         // Older temporary copies in session storage had no id or timestamp.
-        const { id = crypto.randomUUID(), used = 0, song, other, held, otherHeld } = JSON.parse(text)
+        const { id = songId(), used = 0, song, other, held, otherHeld, soundsAt } = JSON.parse(text)
         if (typeof id !== 'string' || !id || (expected && id !== expected) || !Number.isFinite(used)) return
         if (typeof song !== 'string' || (other !== undefined && typeof other !== 'string')) return
         const existing = copies.get(id)
@@ -176,19 +184,22 @@ export class SongKeeper {
             (existing.used === used && (existing.held || existing.otherHeld || !(held || otherHeld))))
         )
           return
-        copies.set(id, { id, used, song, other, held: unpack(held), otherHeld: unpack(otherHeld) })
+        copies.set(id, { id, used, song, other, soundsAt, held: unpack(held), otherHeld: unpack(otherHeld) })
         if (!expected && !mine) mine = id
       } catch {
         // A broken temporary copy must not hide a good one on disk.
       }
     }
-    read(this.tabValue(pending))
+    read(this.tabValue(pending), mine || undefined)
     try {
       const store = this.page.localStorage
       const prefix = pending + '.'
-      for (let i = 0; i < store.length; i++) {
-        const name = store.key(i)
-        if (name?.startsWith(prefix)) read(store.getItem(name), name.slice(prefix.length))
+      if (mine) read(store.getItem(prefix + mine), mine)
+      else {
+        for (let i = 0; i < store.length; i++) {
+          const name = store.key(i)
+          if (name?.startsWith(prefix)) read(store.getItem(name), name.slice(prefix.length))
+        }
       }
     } catch {
       // Session storage may still have the song.
@@ -196,14 +207,16 @@ export class SongKeeper {
     return { mine, copies }
   }
 
-  private async search(mine: string | null, drafts: Map<string, Kept>) {
+  private async search(mine: string | null, drafts: Map<string, Draft>) {
     const options = (id: string): LockOptions =>
-      id === mine ? { signal: AbortSignal.timeout(handover) } : { ifAvailable: true }
+      id === mine && typeof AbortSignal.timeout === 'function'
+        ? { signal: AbortSignal.timeout(handover) }
+        : { ifAvailable: true }
     for (const draft of drafts.values()) {
       const release = await this.claim(draft.id, options(draft.id))
       if (this.started) return release?.()
       if (release || draft.id === mine || !this.page.navigator.locks)
-        this.found.push({ release, draft, newest: undefined, copies: [draft] })
+        this.found.push({ release, draft, checkedDisk: false, newest: undefined, copies: [draft] })
     }
     const db = await this.connect()
     if (this.started) return
@@ -211,7 +224,7 @@ export class SongKeeper {
       const previous = this.found.findIndex(candidate => candidate.draft?.id === id)
       const found = this.found[previous]
       const release = found ? found.release : await this.claim(id, options(id))
-      if (!release && id !== mine && !found) return
+      if (!release && id !== mine && !found && this.page.navigator.locks) return
       // Read it once it is held, so that the last words of a closing tab are in it.
       const read = db.transaction(stores)
       const records = await Promise.all(
@@ -223,16 +236,29 @@ export class SongKeeper {
       }
       const newest = records[0]
       const copies = records.filter(copy => copy !== undefined)
-      const draft = found?.draft
+      let draft = found?.draft
+      if (draft && newest && draft.soundsAt === newest.used && !draft.held && !draft.otherHeld)
+        draft = { ...draft, held: newest.held, otherHeld: newest.otherHeld }
       // A page can disappear after a commit but before its completion callback.
       if (draft && (!newest || draft.used > newest.used)) copies.unshift(draft)
-      const candidate = { release, newest, copies, draft }
+      const candidate = { release, newest, copies, draft, checkedDisk: true }
       if (found) this.found[previous] = candidate
       else this.found.push(candidate)
     }
-    if (mine) await look(mine)
+    if (mine) {
+      await look(mine)
+      // Reload needs only this tab's song and its backup. Reading the entire
+      // database here would also copy every other tab's recordings.
+      if (this.started || this.found.some(found => found.copies.length)) return
+    }
+    // An early close can leave a draft with no corresponding database row.
+    // Check it under its lock before taking ownership, even in a fresh tab.
+    for (const { draft, checkedDisk } of this.found) {
+      if (this.started) return
+      if (draft && !checkedDisk) await look(draft.id)
+    }
     const songs = await done<Kept[]>(db.transaction('songs').objectStore('songs').getAll())
-    const closed = songs.filter(({ id }) => id !== mine).sort((a, b) => b.used - a.used)
+    const closed = songs.filter(({ id }) => id !== mine && !drafts.has(id)).sort((a, b) => b.used - a.used)
     for (const { id } of closed) {
       if (this.started || this.found.filter(({ newest }) => newest).length >= choices) break
       await look(id)
@@ -260,13 +286,17 @@ export class SongKeeper {
       }
       // The copy of a song that another tab has open gets a name of its own later.
       this.temporary = found.draft
-      if (found.release) {
+      // A timed-out read may still find a newer song on disk. Work on a
+      // private copy in that case, just as for a duplicated tab.
+      if (found.release && found.checkedDisk) {
         this.id = copy.id
         if (copy !== found.draft) this.proven = copy
-        if (copy === found.newest) this.saved = copy
+        if (copy === found.newest || copy === found.draft) this.saved = found.newest
+      } else {
+        found.release?.()
       }
-      // What came from the earlier state or from another tab is not stored yet.
-      this.dirty = !this.saved
+      // Without Web Locks, fork a committed song on the first edit only.
+      this.dirty = copy !== this.saved && (copy !== found.newest || !!this.page.navigator.locks)
       return
     }
   }
@@ -307,7 +337,7 @@ export class SongKeeper {
     // The first one is open now. The others are free for the next tab.
     for (const { release } of this.found.splice(0).slice(1)) release?.()
     this.desk = desk
-    if (this.temporary && this.saved) this.retire()
+    if (this.temporary && this.saved && !this.dirty) this.retire()
     this.checked = Date.now()
     const { documents } = desk
     const { project, transport } = documents
@@ -334,7 +364,7 @@ export class SongKeeper {
   /** Get a place for a new song. It stays empty until there is something to keep. */
   private async settle() {
     if (this.id === undefined) {
-      this.id = crypto.randomUUID()
+      this.id = songId()
       await this.claim(this.id)
     }
     await this.connect()
@@ -366,9 +396,15 @@ export class SongKeeper {
 
   /** A tab's own copy also works when presets have filled shared storage.
    * Bound the emergency encoding so a long recording cannot stall shutdown. */
-  private carry(kept: Kept) {
+  private carry(kept: Kept, shared = true) {
+    if (this.temporary === kept) return
     const { id, used, song, other, held, otherHeld } = kept
-    const plain = { id, used, song, other }
+    const previous = this.saved
+    const soundsAt =
+      previous && (held || otherHeld) && held === previous.held && otherHeld === previous.otherHeld
+        ? previous.used
+        : undefined
+    const plain = { id, used, song, other, soundsAt }
     let bytes = 0
     for (const shelf of [held, otherHeld])
       for (const sound of shelf?.values() ?? []) for (const part of sound.parts) bytes += part.byteLength
@@ -390,13 +426,13 @@ export class SongKeeper {
     }
     this.remember(id)
     put('sessionStorage', pending)
-    put('localStorage', pending + '.' + id)
+    if (shared) put('localStorage', pending + '.' + id)
   }
 
-  private retire() {
+  private retire(keepTab = false) {
     if (!this.temporary) return
     try {
-      this.page.sessionStorage.removeItem(pending)
+      if (!keepTab) this.page.sessionStorage.removeItem(pending)
     } catch {
       // Tab storage can be disabled independently.
     }
@@ -411,10 +447,17 @@ export class SongKeeper {
   /** A page that goes away also notes that its song was the last one in use. */
   private save(leaving = false) {
     const { db, id, desk } = this
-    if (!desk || desk.closed) return
-    if (!this.dirty && !(leaving && this.saved && !this.writing && !this.savedWhileHidden)) return
-    if (id === undefined) return
+    if (!desk || desk.closed || id === undefined) return
+    const urgent = leaving || this.page.document.hidden
+    let snapshot: Kept | undefined
     try {
+      // The autosave timer or visibilitychange may have submitted the edit
+      // just before pagehide. Reuse it without another save or transaction.
+      if (!this.dirty) {
+        if (urgent && this.writing) this.carry(this.writing)
+        if (!leaving || !this.saved || this.writing) return
+        if (this.savedWhileHidden) return this.carry(this.saved, false)
+      }
       const { documents } = desk
       const began = performance.now()
       const song = documents.save()
@@ -429,7 +472,13 @@ export class SongKeeper {
       }
       const kept: Kept = {
         id,
-        used: Date.now(),
+        // The last edit can share a clock tick with the preceding save.
+        used: Math.max(
+          Date.now(),
+          (this.writing?.used ?? 0) + 1,
+          (this.saved?.used ?? 0) + 1,
+          (this.temporary?.used ?? 0) + 1,
+        ),
         song,
         other,
         held,
@@ -447,10 +496,17 @@ export class SongKeeper {
         this.cost = performance.now() - began
         return
       }
+      // Undo can return to the committed song after a failed write.
+      if (same && !this.writing && this.temporary) this.retire()
       if (same && (!leaving || this.writing)) {
         this.dirty = false
+        if (urgent && this.writing) this.carry(this.writing)
         return
       }
+      snapshot = same && latest ? latest : kept
+      // commit() only queues a write. Keep a synchronous copy across
+      // navigation even if the old page never gets its completion callback.
+      if (urgent) this.carry(snapshot, !same)
       const write = db.transaction(stores, 'readwrite')
       write.objectStore('songs').put(kept)
       // Without an edit the proven state is this very song. Stored now, it would push out
@@ -468,8 +524,9 @@ export class SongKeeper {
         if (earlier && this.proven === earlier) this.proven = undefined
         if (this.writing !== kept) return
         this.writing = undefined
-        if (this.temporary) {
-          this.retire()
+        if (this.temporary && this.temporary.used <= kept.used) {
+          // Keep the tab copy for a slow reload until the new desk verifies it.
+          this.retire(desk.closed)
           this.remember(id)
         }
         if (!leaving && !desk.closed) this.prove(kept, documents)
@@ -486,7 +543,8 @@ export class SongKeeper {
         // The tab still knows its own ID if presets have filled local storage.
       }
     } catch {
-      // The last good copy stays.
+      // Even an open connection can reject new transactions during shutdown.
+      if (snapshot) this.carry(snapshot)
     }
   }
   private remember(id: string) {

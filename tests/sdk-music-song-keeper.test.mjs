@@ -460,11 +460,12 @@ test('a full disk keeps the last good copy and takes the next one that fits', as
   assert.equal(tab.stored.song, tab.song())
 })
 
-test('a disk that answers too late does not hold up the page, and its song stays there', async t => {
+test('a disk that answers too late after a crash does not hold up the page, and its song stays there', async t => {
   const { open, disk } = browser(t), a = await open()
   a.note(1)
   const song = a.song()
-  await a.leave()
+  await a.second()
+  a.crash()
   const id = a.memory.get('waterfallmusic.songs')
   assert.ok(id)
   let answer
@@ -809,4 +810,149 @@ test('a session-only draft from the previous release takes precedence over a dif
   assert.equal(restored.project.sequence.tempo, 144)
   await restored.second()
   assert.equal(restored.stored.song, restored.song())
+})
+
+test('an aborted first save on reload keeps the song and Swap back until the disk accepts them', async t => {
+  const { open, disk } = browser(t)
+  const a = await open()
+  a.note(1)
+  const previous = a.song()
+  a.documents.clear()
+  a.note(2)
+  const current = a.song()
+  disk.size = 0
+  await a.leave()
+  assert.equal(disk.rows('songs').length, 0)
+  const b = await open(a.memory)
+  assert.equal(b.song(), current)
+  assert.equal(b.documents.other, previous)
+  assert.equal(b.transport.playing, false)
+  assert.equal(b.history.canUndo, false)
+  disk.size = Infinity
+  await b.second()
+  assert.equal(b.stored.song, current)
+  assert.equal(b.memory.has('waterfallmusic.songs.pending'), false)
+  b.documents.revert()
+  assert.equal(b.song(), previous)
+})
+
+test('a reload during a pending save keeps the last edit even if the transaction never completes', async t => {
+  const { open, disk } = browser(t)
+  for (const hidden of [true, false]) {
+    const a = await open()
+    a.note(1)
+    await a.second()
+    const first = a.stored.song
+    disk.size = disk.used
+    a.project.addMidiTrack()
+    a.note(5)
+    const edited = a.song()
+    if (hidden) {
+      a.page.document.hidden = true
+      a.page.document.dispatchEvent(new Event('visibilitychange'))
+    } else {
+      for (const { work } of a.timers.values()) work()
+    }
+    const turn = disk.turn
+    a.page.dispatchEvent(new Event('pagehide'))
+    a.crash()
+    assert.equal(disk.turn, turn, 'leaving should reuse the in-flight write')
+    const draft = a.memory.get('waterfallmusic.songs.pending')
+    assert.ok(draft, 'the next page must have the edit before any database callback')
+    assert.equal(JSON.parse(draft).song, edited)
+    await settled(disk)
+    assert.equal(a.stored.song, first)
+    disk.size = Infinity
+    const b = await open(a.memory)
+    assert.equal(b.song(), edited)
+    await b.second()
+    assert.equal(b.stored.song, edited)
+  }
+})
+
+test('a failed transaction start on the last edit cannot be hidden by an older successful write', async t => {
+  const { open } = browser(t)
+  const a = await open()
+  a.note(1)
+  for (const { work } of a.timers.values()) work()
+  a.keeper.db.transaction = () => { throw new DOMException('closing', 'InvalidStateError') }
+  a.note(2)
+  const edited = a.song()
+  const b = await a.reload()
+  assert.equal(b.song(), edited)
+})
+
+test('a tab can reload on an HTTP host without randomUUID or Web Locks', async t => {
+  const { open } = browser(t)
+  t.after(() => { delete crypto.randomUUID })
+  Object.defineProperty(crypto, 'randomUUID', { configurable: true, value: undefined })
+  const page = { navigator: {} }
+  const a = await open(new Map(), { page })
+  a.note(3)
+  const song = a.song()
+  await a.leave()
+  const b = await open(a.memory, { page })
+  assert.equal(b.song(), song)
+  const copy = await open(new Map(a.memory), { page })
+  copy.note(4)
+  await copy.second()
+  assert.notEqual(copy.stored.id, a.stored.id)
+  assert.equal(a.stored.song, song)
+})
+
+test('a slow disk still opens the song on reload and cannot replace later edits', async t => {
+  const { open, disk } = browser(t)
+  const a = await open()
+  a.note(1)
+  const first = a.song()
+  await a.leave()
+  const id = a.stored.id
+  let answer
+  disk.turn = disk.turn.then(() => new Promise(resolve => { answer = resolve }))
+  const b = await open(a.memory, { impatient: true })
+  assert.equal(b.song(), first)
+  b.note(2)
+  const next = b.song()
+  answer()
+  await settled(disk)
+  assert.equal(b.song(), next)
+  await b.second()
+  assert.equal(b.stored.song, next)
+  assert.notEqual(b.stored.id, id)
+  assert.equal(disk.rows('songs').find(row => row.id === id).song, first)
+})
+
+test('a score-only draft reuses unchanged recordings from the matching committed song', async t => {
+  const { open, disk } = browser(t)
+  const memory = new Map()
+  const sessionStorage = {
+    getItem: key => memory.get(key) ?? null,
+    setItem(key, value) {
+      if (value.includes('"held":')) throw new DOMException('full', 'QuotaExceededError')
+      memory.set(key, value)
+    },
+    removeItem: key => memory.delete(key),
+  }
+  const page = { sessionStorage, localStorage: { setItem() { throw new DOMException('full', 'QuotaExceededError') } } }
+  const shelf = tab => {
+    const output = { sampleRate: 48000 }
+    api.ownSounds(output, () => tab.project.scene)
+    return api.soundShelf(output, 'echo', 'Falls')
+  }
+  const a = await open(memory, { page })
+  a.note(1)
+  shelf(a).keep({ parts: [Float32Array.of(.25)] })
+  await a.second()
+  disk.size = disk.used
+  a.project.sequence.renameChannel(1, 'Recently edited')
+  const song = a.song()
+  await a.leave()
+  assert.notEqual(a.stored.song, song)
+  const b = await open(memory, { page })
+  assert.equal(b.song(), song)
+  assert.equal(shelf(b).read()?.parts[0][0], .25)
+  disk.size = Infinity
+  await b.second()
+  assert.equal(b.stored.song, song)
+  assert.equal(b.stored.held.get('echo').parts[0][0], .25)
 })

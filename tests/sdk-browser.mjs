@@ -1325,6 +1325,14 @@ async function checkKeptSong(page) {
     return [project.tracks.midi.length, project.settings.audioLevel, transport.playing, history.canUndo]
   })
   assert.deepEqual(restored, [count, 41, false, false], 'The installed desk should reopen the saved song stopped')
+  // Reload with the last edit still inside the autosave interval.
+  const song = await page.evaluate(() => {
+    const { sequence, documents } = window.waterfallMusic
+    sequence.setStep(1, 3, { note: 57, velocity: 99 })
+    return documents.save()
+  })
+  await reloadDesk(page)
+  assert.equal(await page.evaluate(() => window.waterfallMusic.documents.save()), song)
 }
 
 // The installed project must boot without checkout files or a graphics device.
