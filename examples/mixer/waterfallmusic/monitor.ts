@@ -1,10 +1,10 @@
 import { html, css, LitElement, type PropertyValues, type ReactiveControllerHost } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { live } from 'lit/directives/live.js'
 import { lowestA, highestA, standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import { deckLoudness } from '@waterfallsim/studio/scene/deck-level'
 import { defaults } from '@waterfallsim/studio/scene/settings'
 import { peakDb, sampleTogether, VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import { rowMenu } from '@waterfallmusic/sdk/choice'
 import type { OrbBar } from '@waterfallmusic/sdk/orb-bar'
 import { mark } from '@waterfallmusic/sdk/pen-marks'
 import type { SlideDigits } from '@waterfallmusic/sdk/slide-digits'
@@ -14,6 +14,7 @@ import { beatSteps, placeAt, type BeatUnit } from '@waterfallmusic/sdk/time-sign
 import type { WaterOrb } from '@waterfallmusic/sdk/water-orb'
 import type { DragNumber } from '@waterfallmusic/sdk/drag-number'
 import '@waterfallmusic/sdk/drag-number'
+import '@waterfallmusic/sdk/dropdown'
 import '@waterfallmusic/sdk/orb-bar'
 import '@waterfallmusic/sdk/slide-digits'
 import '@waterfallmusic/sdk/soft-key'
@@ -147,10 +148,10 @@ export class MusicToolbar extends ClockPanel {
  .meter b{display:block;color:var(--key-live,#9de4d4)}
  .timing{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:12px}
  .timing label{display:grid;gap:4px;min-width:0;color:#b8dcd6;font-size:13px}
- .timing select{box-sizing:border-box;color-scheme:dark;background:#103c40;color:#f1fffb;
+ .timing :is(select,music-dropdown){--drop-focus:#ffdb78;box-sizing:border-box;color-scheme:dark;background:#103c40;color:#f1fffb;
     font-family:inherit;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;
-    border:1px solid #76bdb077;border-radius:8px;padding:0 6px;height:44px;min-width:0;width:100%}
- .timing select:focus-visible{outline:2px solid #ffdb78}
+    border:0;box-shadow:inset 0 0 0 1px #76bdb077;border-radius:8px;padding:0 6px;height:44px;min-width:0;width:100%}
+ .timing :is(select,music-dropdown):focus-visible{outline:2px solid #ffdb78}
  .edges{grid-column:1/-1;display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:8px}
  .timing p{grid-column:1/-1;max-width:100%}
  @media(max-width:380px){
@@ -158,7 +159,7 @@ export class MusicToolbar extends ClockPanel {
   .place{--clock-size:22px}
   .time{--digits-size:12px}
   .edges{gap:4px;grid-template-columns:1.5fr 1fr 1fr}
-  .timing select{padding:0 2px;font-size:13px}
+  .timing :is(select,music-dropdown){padding:0 2px;font-size:13px}
  }
  .place{--digits-size:var(--clock-size,30px);--digits-rest:.68;--digits-last:#9fd3ca;color:#f4fffc}
  .time{color:#a5cbc6}
@@ -296,17 +297,21 @@ export class MusicToolbar extends ClockPanel {
     const signature = `${beats}/${unit}`
     const mode = !t.loop ? 'Off' : t.pingPong ? 'Ping-Pong' : 'Forward'
     const choose = (label: string, names: readonly string[], value: string, set: (name: string) => void) =>
-      html`<label>${label}<select aria-label=${label} @change=${(event: Event) => {
-        const field = event.currentTarget as HTMLSelectElement
-        try {
-          this.meterError = ''
-          set(field.value)
-        } catch (error) {
-          field.value = value
-          this.meterError = (error as Error).message
-        }
-        this.requestUpdate()
-      }}>${names.map(name => html`<option .selected=${live(name === value)}>${name}</option>`)}</select></label>`
+      html`<label>${label}${rowMenu(
+        html,
+        { label },
+        names.map(name => ({ id: name, label: name })),
+        value,
+        name => {
+          try {
+            this.meterError = ''
+            set(name)
+          } catch (error) {
+            this.meterError = (error as Error).message
+          }
+          this.requestUpdate()
+        },
+      )}</label>`
     // The slider can land inside a bar. Keep that exact edge until it is edited.
     const edge = (first: boolean) => {
       const step = first ? start : end

@@ -9,6 +9,7 @@ import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
 import { policy } from '../build/sdk-check.mjs'
 import { litStyles } from '../build/styles.mjs'
+import { openMenu, popovers } from './music-dropdown.mjs'
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
@@ -589,11 +590,13 @@ test('the transport counts bars, sets the meter, and keeps its loop and directio
   const docs = new sdk.MusicDocuments(project, transport)
   const history = new sdk.MusicHistory(docs)
   t.after(() => history.close())
-  const select = name => root.querySelector(`.timing select[aria-label="${name}"]`)
+  popovers(window)
+  const menus = [...root.querySelectorAll('.timing music-dropdown')]
+  assert.deepEqual(menus.map(menu => menu.label), ['Bars', 'Time signature', 'Loop mode', 'Start bar', 'End bar'])
+  const select = name => menus.find(menu => menu.label === name)
   const choose = async (name, value) => {
     const field = select(name)
-    field.value = String(value)
-    field.dispatchEvent(new window.Event('change'))
+    ;(await openMenu(field)).find(row => row.dataset.id === String(value)).click()
     history.look()
     await settle()
     assert.equal(field.value, String(value))
@@ -657,15 +660,14 @@ test('a meter that would cut drawn notes past the maximum bar count keeps the ol
   const { sequence: s } = project
   s.setNotes(1, { length: 256, notes: [{ at: 240, length: 1, note: 60, velocity: 80 }] })
   await settle()
-  const field = root.querySelectorAll('.timing select')[1]
-  field.value = '3/4'
-  field.dispatchEvent(new window.Event('change'))
+  popovers(window)
+  const field = root.querySelectorAll('.timing music-dropdown')[1]
+  ;(await openMenu(field)).find(row => row.dataset.id === '3/4').click()
   await settle()
   assert.equal(s.length, 16)
   assert.equal(field.value, '4/4')
   assert.match(root.querySelector('.timing [role=alert]').textContent, /16 bars/)
-  field.value = '6/4'
-  field.dispatchEvent(new window.Event('change'))
+  ;(await openMenu(field)).find(row => row.dataset.id === '6/4').click()
   await settle()
   assert.equal(s.length, 24)
   assert.equal(root.querySelector('.timing [role=alert]'), null)
@@ -906,7 +908,7 @@ test('the position is a readout that no hand or key can change', async t => {
   const place = root.querySelector('.place')
   assert.equal(place.localName, 'slide-digits')
   assert.equal(place.shadowRoot.querySelectorAll('input,button,[tabindex]').length, 0)
-  assert.equal(root.querySelectorAll('music-dropdown').length, 0, 'no control for the length of a beat')
+  assert.equal(root.querySelectorAll('.clock music-dropdown').length, 0, 'choices belong to the settings panel')
 })
 
 test('two marks under the song set the part that repeats', async t => {

@@ -1,3 +1,4 @@
+import { pickOption } from './music-dropdown.mjs'
 import assert from 'node:assert/strict'
 
 // Exercise detached/replaced clocks without starting a second playback device.
@@ -220,24 +221,24 @@ async function songChecks(page,toolbar,drawer) {
   // The clock opens the same panel as More. Count the beats as eighths
   // without changing the length of a twelve-step bar.
   await toolbar.getByRole('button', {name:'Bars, time signature and loop',exact:true}).click()
-  const select = name => toolbar.getByRole('combobox', {name,exact:true})
-  await select('Bars').selectOption('8')
-  await select('Time signature').selectOption('6/8')
-  await select('Start bar').selectOption('2')
-  await select('End bar').selectOption('5')
-  await select('Loop mode').selectOption('Ping-Pong')
+  const select = (name,value) => pickOption(toolbar.getByRole('combobox', {name,exact:true}),value)
+  await select('Bars','8')
+  await select('Time signature','6/8')
+  await select('Start bar','2')
+  await select('End bar','5')
+  await select('Loop mode','Ping-Pong')
   assert.deepEqual(await read(m => [m.sequence.bars,m.sequence.signature,m.transport.loopRange,m.transport.pingPong]),
     [8,{beats:6,unit:8},{start:12,length:48},true])
   await read(m => m.transport.cue(16))
   await toolbar.locator('.total').filter({hasText:'2/8'}).waitFor()
   assert.equal(await shown.evaluate(el=>el.value),'2.3.1')
-  await select('Loop mode').selectOption('Off')
+  await select('Loop mode','Off')
   assert.equal(await mark('start').count(),0)
-  await select('Loop mode').selectOption('Forward')
-  await select('Start bar').selectOption('1')
-  await select('End bar').selectOption('8')
-  await select('Time signature').selectOption('3/4')
-  await select('Bars').selectOption('Auto')
+  await select('Loop mode','Forward')
+  await select('Start bar','1')
+  await select('End bar','8')
+  await select('Time signature','3/4')
+  await select('Bars','Auto')
   assert.deepEqual(await read(m => [m.sequence.bars,!!m.transport.chosenRange,m.transport.pingPong]),[1,false,false])
   await drawer(false)
 
