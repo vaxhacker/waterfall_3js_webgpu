@@ -1,6 +1,6 @@
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import { RATE } from '@waterfallmusic/sdk/four-model'
+import { BLOCK, RATE } from '@waterfallmusic/sdk/four-model'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 
 export type FourInput = Bus | 'Master'
@@ -88,6 +88,7 @@ registerProcessor('${recorder}', class extends AudioWorkletProcessor {
     super()
     this.remaining = processorOptions.frames
     this.channels = processorOptions.channels
+    this.quantum = processorOptions.quantum
     this.startPage()
     this.port.onmessage = ({data}) => {
       if (data === 'stop' && this.remaining) this.send(true)
@@ -106,8 +107,8 @@ registerProcessor('${recorder}', class extends AudioWorkletProcessor {
   }
   process([input]) {
     if (!this.remaining) return false
-    const length = input[0]?.length
-    if (!length) return true
+    // A disconnected quantum is a rest. Leave those frames zeroed on the page.
+    const length = input[0]?.length || this.quantum
     for (let at = 0; at < length && this.remaining;) {
       const count = Math.min(length - at, 1024 - this.used, this.remaining)
       for (let i = 0; i < this.channels; i++) {
@@ -192,7 +193,11 @@ export async function startFour(
   const ctx = audio.context
   if (!ctx || ctx.state !== 'running') throw Error('Start the mixer to record')
   const rate = ctx.sampleRate
-  const frames = Math.max(1, Math.round(seconds * rate))
+  // A complete punch needs enough device frames to reach the last tape frame.
+  const limit = Math.round(seconds * RATE)
+  const frames = Math.ceil((limit * rate) / RATE)
+  const quantum =
+    'renderQuantumSize' in ctx && typeof ctx.renderQuantumSize === 'number' ? ctx.renderQuantumSize : BLOCK
   if (!ctx.audioWorklet || typeof AudioWorkletNode !== 'function')
     throw Error('Four requires AudioWorklet. Open Music in a supported browser.')
   await new Promise<void>((resolve, reject) => {
@@ -217,6 +222,7 @@ export async function startFour(
   if (ctx !== audio.context || ctx.state !== 'running' || !valid()) throw Error('Mixer input changed')
   const merger = ctx.createChannelMerger(lanes.length)
   let stop: (() => void) | undefined
+  let finishing = false
   const done = new Promise<Float32Array[]>((resolve, reject) => {
     const release: (() => void)[] = []
     const pages: Page[] = []
@@ -225,12 +231,13 @@ export async function startFour(
     const finish = (error?: unknown) => {
       if (closed) return
       closed = true
+      finishing = true
       ctx.removeEventListener('statechange', state)
       signal.removeEventListener('abort', abort)
       merger.disconnect()
       for (const close of release) close()
       if (error) reject(error)
-      else resolve(take(pages, lanes, written, rate, Math.round(seconds * RATE), signal))
+      else resolve(take(pages, lanes, written, rate, limit, signal))
     }
     const abort = () => finish(signal.reason)
     // Stopping the song closes its context. No more messages can be
@@ -266,7 +273,7 @@ export async function startFour(
         channelCount: lanes.length,
         channelCountMode: 'explicit',
         channelInterpretation: 'discrete',
-        processorOptions: { frames, channels: lanes.length },
+        processorOptions: { frames, channels: lanes.length, quantum },
       })
       release.push(() => {
         node.onprocessorerror = null
@@ -280,12 +287,15 @@ export async function startFour(
         finish(Error('Four could not read the recorded audio. Try Record again.'))
       node.onprocessorerror = () => finish(Error('Four input processor stopped. Try Record again.'))
       stop = () => {
-        if (!closed) node.port.postMessage('stop')
+        // The last page can still be in flight when the player repatches.
+        if (finishing) return
+        finishing = true
+        node.port.postMessage('stop')
       }
       merger.connect(node)
       release.push(
         onFourRoutes(project, () => {
-          if (!valid()) finish(Error('Four input disconnected'))
+          if (!finishing && !valid()) finish(Error('Four input disconnected'))
         }),
       )
       signal.addEventListener('abort', abort, { once: true })
@@ -294,5 +304,11 @@ export async function startFour(
       finish(error)
     }
   })
-  return { stop: () => stop?.(), done }
+  return {
+    stop: () => stop?.(),
+    done,
+    get finishing() {
+      return finishing
+    },
+  }
 }

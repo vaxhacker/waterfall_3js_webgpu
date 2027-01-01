@@ -192,7 +192,9 @@ export class FourEngine {
   }
 
   command(d: FourCommand) {
-    this.resting = 0
+    // A fader updates the stored mix without restarting an expired effects tail.
+    // The motor and hand wake the engine in process() on their first block.
+    if (d.data || d.run !== undefined || d.seek !== undefined) this.resting = 0
     if (d.turn !== undefined) this.turn = d.turn
     if (d.data) this.load(d.data)
     if (d.edits) writeTape(this.data, d.edits)
