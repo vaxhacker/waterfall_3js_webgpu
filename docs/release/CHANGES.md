@@ -12,6 +12,9 @@
 - On Amp, try US narrow with the Stock preamp. Switch Grid input from Coupled to Direct and set Speaker load to Reactive to hear how the speaker changes the response of the power tubes.
 - In WaterfallMusic, ask a WebMCP agent to edit a Piano Roll, route an instrument to a mixer strip or restore a step from History. The 94 tools work even with MIDI Mixer closed.
 - In WaterfallMusic, add the same audio effect, MIDI processor or track instrument more than once. Try an Equalizer before and after Glue, or two Transpose devices on one track. Each copy keeps its own settings, bypass switch and position when you save the song.
+- In Song Files, Save score downloads notes and settings. Device recordings stay in the browser. When storage allows, reload and Swap back now restore Three Weirs reels and Glacier Mill grabs. Song Files shows when the browser saved only the score or couldn’t save your changes.
+- Increasing Bars on a later loop keeps the playhead on the same beat. In whole-song Ping-Pong, a note delayed past the last bar plays on a later forward pass.
+- Editing a control in a second WaterfallMusic tab keeps your Explorer pins and folders. From an LFO destination, the arrow opens the LFO that controls it.
 - Look for the waveform icon on WaterfallMusic tabs and home screens. The illustrated opening shows the version and what’s loading. If the studio can’t start, choose Reload to try again.
 - Firefox starts drawing the current waterfall before preparing effects for the next scene.
 - For a lighter picture on desktop, open the simulator with ?lite=quick at the end of the home address. Quick uses less detail and runs at up to 30 frames per second. Remove ?lite=quick to return to your usual settings.
