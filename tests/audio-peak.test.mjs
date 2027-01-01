@@ -346,3 +346,15 @@ test('Four export uses both detectors and snapshots tape edits before yielding',
   await assert.rejects(render(load(failed.backend, undefined, undefined, undefined, AudioBuffer)), /SIMD limiter stopped/)
   assert.equal(failed.stats.calls, 75)
 })
+
+test('disposing Four cancels a pending handshake without waiting for its deadline', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const trial = opening('stalled', { compile: async () => compiled })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.ok(trial.node)
+  trial.audio.dispose()
+  const done = await Promise.race([trial.ready.then(() => true), new Promise(r => setImmediate(() => r(false)))])
+  assert.equal(done, true)
+  assert.equal(trial.closed, 1)
+  assert.deepEqual(trial.faults, [])
+})

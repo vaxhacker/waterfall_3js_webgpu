@@ -75,6 +75,11 @@ musicOutput.addEventListener('speaker', () => {
   for (const ctx of previews) chooseSpeaker(ctx, musicOutput.value.speaker?.id)
 })
 
+export function closePreview(ctx: AudioContext) {
+  previews.delete(ctx)
+  if (ctx.state !== 'closed') void ctx.close().catch(() => {})
+}
+
 /** Pads and takes play outside the mixer. Open their output the same way,
  * or an audition would come from a different speaker than the song. `own` is
  * what the preview opens with while everything is on Auto. */

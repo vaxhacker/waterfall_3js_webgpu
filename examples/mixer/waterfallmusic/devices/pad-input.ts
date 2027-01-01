@@ -1,8 +1,8 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { PadPlayer, padSoundsFor, padStrikePatch } from '@waterfallmusic/sdk/devices/legowelt-pads'
 import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
-import { musicOutput, openPreview, refillPreview } from '@waterfallmusic/sdk/output'
-import { openOutput, speakerFailure, speakerReady } from '@waterfallsim/studio/scene/audio-output'
+import { closePreview, musicOutput, openPreview, refillPreview } from '@waterfallmusic/sdk/output'
+import { onSpeakerFailure, openOutput, speakerReady } from '@waterfallsim/studio/scene/audio-output'
 
 // The fallback starts the first block immediately. Allow its next refill
 // to wait up to 45 ms, including time spent painting the pad.
@@ -94,16 +94,9 @@ export class PadInput {
   // duration of each gesture. A new live strike supersedes waiting hits.
   private opening = false
   private deadline?: number
+  private releaseSpeaker?: () => void
   private readonly stateChanged = () => {
-    const ctx = this.context
-    if (ctx && (ctx.state === 'closed' || speakerFailure(ctx))) this.stop()
-  }
-  private readonly switched = () => {
-    const ctx = this.context
-    if (!ctx) return
-    void speakerReady(ctx).catch(() => {
-      if (this.context === ctx) this.stop()
-    })
+    if (this.context?.state === 'closed') this.stop()
   }
   private readonly waiting = new Set<{
     id: string
@@ -204,7 +197,7 @@ export class PadInput {
       }
       const active = () => this.context === ctx
       this.context = ctx
-      musicOutput.addEventListener('speaker', this.switched)
+      this.releaseSpeaker = onSpeakerFailure(ctx, this.stop)
       ctx.addEventListener('error', this.stop)
       ctx.addEventListener('statechange', this.stateChanged)
       this.deadline = window.setTimeout(this.stop, startupTimeout)
@@ -353,10 +346,15 @@ export class PadInput {
     this.sent.clear()
     const ctx = this.context
     if (ctx) {
-      musicOutput.removeEventListener('speaker', this.switched)
+      this.releaseSpeaker?.()
+      delete this.releaseSpeaker
       ctx.removeEventListener('error', this.stop)
       ctx.removeEventListener('statechange', this.stateChanged)
-      if (ctx.state !== 'closed') void ctx.close().catch(() => {})
+      for (const source of this.queued.keys()) {
+        source.onended = null
+        source.disconnect()
+      }
+      closePreview(ctx)
     }
     this.queued.clear()
     this.opening = false

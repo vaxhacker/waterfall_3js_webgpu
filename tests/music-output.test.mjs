@@ -1862,3 +1862,20 @@ for (const worklet of [true, false]) test('a rejected live pad output releases i
   else assert.ok(next.sources.length)
   w.input.stop()
 })
+
+test('a refused pad route disconnects even when the device never finishes suspending', async t => {
+  const w = padWorklet(t)
+  w.page.worklet = undefined
+  w.down()
+  await settle()
+  const ctx = w.made.at(-1)
+  ctx.suspend = () => new Promise(() => {})
+  const sources = [...w.input.queued.keys()]
+  assert.ok(sources.length)
+  w.page.missing.add(headphones.id)
+  w.musicOutput.set({ speaker: headphones })
+  await settle()
+  assert.equal(ctx.state, 'closed')
+  assert.ok(sources.every(s => s.onended === null))
+  w.input.stop()
+})

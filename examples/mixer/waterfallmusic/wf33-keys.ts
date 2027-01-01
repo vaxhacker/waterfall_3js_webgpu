@@ -2,9 +2,9 @@ import { ControllerSpeaker } from '@waterfallmusic/sdk/controller-speaker'
 import type { ControllerPorts } from '@waterfallsim/studio/controls/controllers/ports'
 import type { SenseInput, SenseOptions } from '@waterfallsim/studio/controls/sense-types'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import { musicOutput, openPreview, refillPreview } from '@waterfallmusic/sdk/output'
+import { closePreview, openPreview, refillPreview } from '@waterfallmusic/sdk/output'
 import { pitchName } from '@waterfallmusic/sdk/scales'
-import { openOutput, speakerFailure, speakerReady } from '@waterfallsim/studio/scene/audio-output'
+import { onSpeakerFailure, openOutput, speakerFailure } from '@waterfallsim/studio/scene/audio-output'
 import { wf33Kernel, wf33Frame, wf33Rows, wf33Shape } from '@waterfallsim/studio/scene/wf33-kernel'
 import { wf33Way, wf33Blend } from '@waterfallsim/studio/scene/wf33-path'
 import { tableNames, wf33Table } from '@waterfallsim/studio/scene/wf33-tables'
@@ -34,7 +34,7 @@ type Run = ReturnType<typeof instrument> & {
   next: number
   opening: boolean
   deadline: number
-  switched?: () => void
+  releaseSpeaker?: () => void
   fresh: Set<() => void>
   releases: Set<() => void>
 }
@@ -189,8 +189,7 @@ export class Wf33Keys extends EventTarget {
       ctx.addEventListener('error', failed)
       // A refused switch suspends the output. Its queue can never drain,
       // so retire this run and let the next explicit press open a new one.
-      run.switched = () => void speakerReady(ctx).catch(failed)
-      musicOutput.addEventListener('speaker', run.switched)
+      run.releaseSpeaker = onSpeakerFailure(ctx, failed)
       ctx.addEventListener('statechange', () => {
         if (!active()) return
         if (speakerFailure(ctx)) failed()
@@ -206,7 +205,7 @@ export class Wf33Keys extends EventTarget {
         .catch(failed)
       return run
     } catch (error) {
-      if (!speaker && !this.runs.has(port)) void ctx.close().catch(silent)
+      if (!speaker && !this.runs.has(port)) closePreview(ctx)
       throw error
     }
   }
@@ -291,14 +290,14 @@ export class Wf33Keys extends EventTarget {
     const run = this.runs.get(port)
     if (!run) return
     this.runs.delete(port)
-    if (run.switched) musicOutput.removeEventListener('speaker', run.switched)
+    run.releaseSpeaker?.()
     if (!this.runs.size) this.project.clips.events.removeEventListener('stop-preview', this.stop)
     window.clearTimeout(run.deadline)
     for (const source of run.queued.keys()) {
       source.onended = null
       source.disconnect()
     }
-    if (run.own && run.ctx.state !== 'closed') void run.ctx.close().catch(silent)
+    if (run.own) closePreview(run.ctx)
     this.release(port)
     this.message = ''
     this.changed()
