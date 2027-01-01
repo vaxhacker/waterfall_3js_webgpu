@@ -62,6 +62,26 @@ const {
   presets, controls, defaults, sceneJSON, tourURL, packText, readDocument, tourText, cue, saveTour, tourShelf, assignable, laterDefaults, formerSettings, formerScene, previousTitles, renamedScenes, macros, macroPresets,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
+test('Studio mic response follows the released controls and survives scene links', async () => {
+  for (const table of [defaults, controls]) {
+    const keys = Object.keys(table)
+    const previous = keys.indexOf('audioReturnEchoStereo')
+    assert.ok(previous >= 0)
+    assert.equal(keys[previous + 1], 'audioFieldRigResponse')
+  }
+  const legacy = preset(0)
+  delete legacy.audioFieldRigResponse
+  assert.equal(validateSettings(legacy).audioFieldRigResponse, 0)
+  const mix = { ...preset(0), audioFieldRigEnable: 1, audioFieldRigResponse: 1, audioFieldMic1Aim: -35 }
+  const text = sceneJSON(mix, new CameraRig(), new Simulation(), 0)
+  const hash = new URL(await shareURL(text, 'https://example.org/')).hash
+  for (const value of [text, await readShare(hash)]) {
+    const saved = restoreScene(value, new CameraRig(), new Simulation()).settings
+    assert.equal(saved.audioFieldRigResponse, 1)
+    assert.equal(saved.audioFieldMic1Aim, -35)
+  }
+})
+
 test('sparse camera edits inherit each cliff and still save zero or the global defaults explicitly', () => {
   const keys = ['cliffFracture', 'cliffGrain', 'cliffLichen']
   const surface = s => keys.map(key => s[key])

@@ -171,9 +171,9 @@ import { skipDefaults, skipControls, type skipPatterns } from '@waterfallsim/stu
 import type { StoneColor, StoneShape } from '@waterfallsim/studio/scene/stone'
 // Keep the positions of surviving dials. The two new Choir controls
 // join the 1.23 bank after the released keys, outside the old Night Glass slots.
-const { audioChoirDrift, audioChoirDetune, audioBreakKit, audioSynthWave, audioBeatDevil,
+const { audioFieldRigResponse, audioChoirDrift, audioChoirDetune, audioBreakKit, audioSynthWave, audioBeatDevil,
   audioReturnEchoStereo, audioReturnEchoLoopTone, audioCricketDistance, audioCricketSeed, audioHammerStrike, audioMacawStrike, audioDiveInput, audioWaterInput, ...audio } = audioDefaults
-const { audioChoirDrift: choirDriftControl, audioChoirDetune: choirDetuneControl, audioBreakKit: kitControl,
+const { audioFieldRigResponse: micResponseControl, audioChoirDrift: choirDriftControl, audioChoirDetune: choirDetuneControl, audioBreakKit: kitControl,
   audioSynthWave: waveControl, audioBeatDevil: beatControl, audioCricketDistance: distanceControl,
   audioReturnEchoStereo: stereoPanControl, audioReturnEchoLoopTone: loopToneControl, audioCricketSeed: seedControl, audioHammerStrike: hammerControl,
   audioMacawStrike: macawControl, audioDiveInput: diveControl, audioWaterInput: waterControl, ...dials } = audioControls
@@ -250,6 +250,12 @@ const stereoRoomBank = {
   controls: { ...buildupBank.controls, audioReturnEchoStereo: stereoPanControl },
   defaults: { ...buildupBank.defaults, audioReturnEchoStereo },
 }
+// Field mic controls already have published positions. Give the optional
+// 1.31 response its own slot after the last 1.30 key in both scene tables.
+const micResponseBank = {
+  controls: { audioFieldRigResponse: micResponseControl },
+  defaults: { audioFieldRigResponse },
+}
 const afterCliffs = settingGroups.indexOf(cliffSurfaceSettings) + 1
 const audioTable = { ...audio, ...insertDefaults }, dialTable = { ...dials, ...insertControls }
 const movingBank = {
@@ -282,6 +288,7 @@ const storedGroups = [
   },
   movingBank,
   stereoRoomBank,
+  micResponseBank,
   ...settingGroups.slice(afterCliffs),
 ]
 const audioGroups = withStudioEffects(storedGroups, studioDefaults, {
@@ -303,7 +310,7 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
       return { ...group.defaults, octopus: emptyOctopus, explorerFolders: emptyFolders }
     return group[part]
   })
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P] & (typeof limiterExtension)[P] & (typeof colony)[P] & (typeof studio123)[P] & (typeof machineBank)[P] & (typeof sensorBank)[P] & (typeof avenueBank)[P] & (typeof stereoRoomBank)[P]
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P] & (typeof limiterExtension)[P] & (typeof colony)[P] & (typeof studio123)[P] & (typeof machineBank)[P] & (typeof sensorBank)[P] & (typeof avenueBank)[P] & (typeof stereoRoomBank)[P] & (typeof micResponseBank)[P]
 }
 // The Sun columns dial belongs with the light controls in the UI. Its saved
 // position follows all 1.16 settings, including every Leaky Pipe insert.
