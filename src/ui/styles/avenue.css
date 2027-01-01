@@ -94,6 +94,7 @@ footer{margin-top:auto;font-size:10px;letter-spacing:.04em;min-height:24px;flex-
 .ruler{justify-content:space-between}.peak i{width:70%;max-width:24px;position:relative;background:#051712;border:3px solid #13191b;box-shadow:0 1px #fff4}
 .peak i:after{content:"";position:absolute;inset:0;clip-path:inset(calc(100% - var(--peak)) 0 0);background:repeating-linear-gradient(0deg,#101c19 0 2px,transparent 2px 6px),linear-gradient(#ff443a,#ffc548 12%,#53f65b 25%,#2add44)}
 .peak span{color:#baffab}
+.peak .over{color:#ffb492;font-weight:bold}
 .rail{padding:10px 4px 3px;justify-content:space-between;letter-spacing:.04em;font:600 10px monospace;color:#c5d5d8}
 .rail input{background:#0b1217;color:white;border:1px solid #51636e;box-shadow:inset 0 2px 2px #000c;padding:4px;text-align:center;width:144px}
 main{display:flex;align-items:stretch}

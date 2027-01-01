@@ -18,8 +18,8 @@ import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import type { StripReading } from '@waterfallsim/studio/scene/strip-worklet'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { waterfallMark } from '@waterfallsim/studio/ui/waterfall-mark'
-import { VisibleMeter, peakDb } from '@waterfallsim/studio/ui/visible-meter'
-import { avenueBend, avenueKnob } from '@waterfallsim/studio/ui/avenue-panel'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import { avenueBend, avenueFaders, avenueKnob } from '@waterfallsim/studio/ui/avenue-panel'
 import '@waterfallsim/studio/ui/avenue-bridge'
 import style from './styles/avenue.css'
 
@@ -211,17 +211,7 @@ export class AvenueStudio extends LitElement {
    ${avenueKnob(this.p, this.change, 'spread', '', 'Spreader', 'red')}
    <div class="monitors">${monitors.map((label, i) => html`<button aria-pressed=${this.p.monitor === i} @click=${() => this.change('monitor', i)}>${label}</button>`)}</div>
    ${this.button('outLink', 'Link faders', '', 'link')}
-   <div class="faders">${['L', 'R'].map(
-     s => html`<label>${s}<input aria-label=${s + ' output'} type="range" min="-24" max="12" step="0.1" .value=${String(this.p[s + 'fader'])}
-     @input=${(e: Event) => this.change(s + 'fader', (e.currentTarget as HTMLInputElement).valueAsNumber, 'out')}/><output>${this.p[s + 'fader']!.toFixed(1)}</output></label>`,
-   )}
-     <div class="ruler">${[12, 6, 0, -6, -12, -18, -24].map(x => html`<span>${x}</span>`)}</div>
-     ${[10, 11].map(i => {
-       const v = this.reading?.values[i],
-         level = peakDb(v)
-       return html`<div class="peak"><b>${i === 10 ? 'L' : 'R'}</b><i style=${'--peak:' + (((60 + level) / 66) * 100) + '%'}></i><span>${v ? level.toFixed(1) : '—'}</span></div>`
-     })}
-   </div>
+   ${avenueFaders(this.p, this.change, this.reading?.state === 'active' ? this.reading.values : undefined)}
    <footer><i class="screw"></i><span>OUTPUT · dB</span><i class="screw"></i></footer>
   </section>`
   }

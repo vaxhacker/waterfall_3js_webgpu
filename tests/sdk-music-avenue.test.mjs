@@ -440,6 +440,10 @@ test('Every Avenue rotary control, both sidechain banks and both output faders r
   face.levels = Float32Array.from({ length: 12 }, (_, i) => i === 10 ? 4 : 0.5)
   await face.updateComplete
   assert.equal(root.querySelector('.peak .over').textContent, '+12.0')
+  const left = root.querySelector('[role="meter"][aria-label="L output peak"]')
+  assert.equal(left.getAttribute('aria-valuenow'), '6')
+  assert.equal(left.getAttribute('aria-valuetext'), '+12.0 dBFS')
+  assert.equal(root.querySelector('[aria-label="R output peak"] span').textContent, '-6.0')
   const peak = name => Number(root.querySelector('[aria-label="' + name + ' peak"]').getAttribute('aria-valuenow'))
   assert.equal(peak('OUT'), 6)
   assert.ok(Math.abs(peak('IN') + 6.02) < .01)
@@ -449,6 +453,12 @@ test('Every Avenue rotary control, both sidechain banks and both output faders r
   face.levels = values
   await face.updateComplete
   assert.equal(peak('IN'), 0)
+  values[10] = Infinity
+  face.levels = values
+  await face.updateComplete
+  assert.equal(left.getAttribute('aria-valuetext'), 'No signal')
+  assert.equal(left.querySelector('span').textContent, '—')
+  assert.equal(root.querySelector('.peak .over'), null)
   face.levels = undefined
   await face.updateComplete
   assert.equal(peak('OUT'), -60)

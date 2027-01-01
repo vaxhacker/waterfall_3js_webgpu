@@ -1,4 +1,6 @@
 import { html, svg, nothing } from 'lit'
+import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
+import { rangeInput } from '@waterfallsim/sdk/controls/range'
 import { peakDb } from '@waterfallsim/studio/ui/visible-meter'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { avenueControl, avenueDials, type AvenuePatch } from '@waterfallsim/studio/scene/avenue'
@@ -89,6 +91,37 @@ export function avenueKnob(
     }
    </label>
  </div>`
+}
+
+// The post-fader bridge supplies linear sample peaks. The bar stops at
+// +6 dBFS, but keep the real overload visible on the numeric readout.
+function outputPeak(side: string, value = 0) {
+  const live = value > 0 && Number.isFinite(value)
+  const db = peakDb(value), over = live && value > 1
+  const reading = over ? '+' + amplitudeDb(value).toFixed(1) : live ? db.toFixed(1) : '—'
+  return html`<div class="peak" role="meter" aria-label=${side + ' output peak'}
+    aria-valuemin="-60" aria-valuemax="6" aria-valuenow=${db} aria-valuetext=${live ? reading + ' dBFS' : 'No signal'}>
+    <b>${side}</b><i style=${'--peak:' + ((60 + db) / 66) * 100 + '%'}></i>
+    <span class=${over ? 'over' : ''}>${reading}</span>
+  </div>`
+}
+
+/** Both consoles use the same fader scale, link group and meter taps.
+ * The host owns the patch. A meter refresh can reuse its buffer in place. */
+export function avenueFaders(p: AvenuePatch, change: AvenueChange, levels?: Float32Array) {
+  return html`<div class="faders">${['L', 'R'].map(side => {
+    const key = side + 'fader'
+    return html`<label>${side}${rangeInput({
+      ...avenueDials[key]!,
+      label: side + ' output',
+      tip: 'Output level in dB',
+      value: p[key]!,
+      change: value => change(key, value, 'out'),
+    })}<output>${p[key]!.toFixed(1)}</output></label>`
+  })}
+    <div class="ruler">${[12, 6, 0, -6, -12, -18, -24].map(x => html`<span>${x}</span>`)}</div>
+    ${outputPeak('L', levels?.[10])}${outputPeak('R', levels?.[11])}
+  </div>`
 }
 
 // Peaks from the same two taps as the bridge. Never infer audio from a

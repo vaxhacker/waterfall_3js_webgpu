@@ -1,6 +1,5 @@
 import { css, html, LitElement } from 'lit'
-import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
-import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
+import { toggleButton } from '@waterfallsim/sdk/controls'
 import {
   avenueDefaults,
   avenueDials,
@@ -12,8 +11,7 @@ import {
   type Stage,
 } from '@waterfallsim/studio/scene/avenue'
 import { AvenueStudio } from '@waterfallsim/studio/ui/avenue'
-import { avenueBend, avenueKnob } from '@waterfallsim/studio/ui/avenue-panel'
-import { peakDb } from '@waterfallsim/studio/ui/visible-meter'
+import { avenueBend, avenueFaders, avenueKnob } from '@waterfallsim/studio/ui/avenue-panel'
 import { waterfallMark } from '@waterfallsim/studio/ui/waterfall-mark'
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import '@waterfallmusic/sdk/dropdown'
@@ -53,7 +51,6 @@ export class MusicAvenue extends LitElement {
     .tone-bank, .filter-bank { grid-template-columns: minmax(0,1fr) }
     .bank .keyrow, .bank .gr { grid-column: 1 / -1 }
     .tools .auditions { background: #ffe1a6; color: #27221d; white-space: normal; max-width: 100% }
-    .peak .over { color: #ffb492; font-weight: bold }
     .gr { font: 600 11px monospace; color: var(--aqua) }
     @container (width < 500px) {
       .filter-bank { grid-template-columns: repeat(2,minmax(0,1fr)) }
@@ -179,24 +176,7 @@ export class MusicAvenue extends LitElement {
       ${avenueKnob(p, this.change, 'spread', '', 'Spreader', 'red')}
       <div class="monitors">${monitors.map((text, i) => toggleButton({ text, pressed: p.monitor === i }, () => this.change('monitor', i)))}</div>
       ${this.button('outLink', 'Link faders')}
-      <div class="faders">${['L', 'R'].map(side => {
-        const key = side + 'fader'
-        return html`<label>${side}${rangeInput({
-          ...avenueDials[key]!,
-          label: side + ' output',
-          tip: 'Output level in dB',
-          value: p[key]!,
-          change: value => this.change(key, value, 'out'),
-        })}<output>${p[key]!.toFixed(1)}</output></label>`
-      })}
-        <div class="ruler">${[12, 6, 0, -6, -12, -18, -24].map(x => html`<span>${x}</span>`)}</div>
-        ${[10, 11].map(i => {
-          const v = this.levels?.[i]
-          const db = peakDb(v)
-          const over = v !== undefined && Number.isFinite(v) && v > 1
-          return html`<div class="peak"><b>${i === 10 ? 'L' : 'R'}</b><i style=${'--peak:' + ((60 + db) / 66) * 100 + '%'}></i><span class=${over ? 'over' : ''}>${over ? '+' + amplitudeDb(v).toFixed(1) : v ? db.toFixed(1) : '—'}</span></div>`
-        })}
-      </div>
+      ${avenueFaders(p, this.change, this.levels)}
     </section>`
   }
   protected override render() {
