@@ -633,3 +633,42 @@ test('both spring returns keep the impulse aligned through the input and output 
     assert.ok(Math.abs(peak(extra) - peak(plain)) <= 1)
   }
 })
+
+test('Machine holds its pitch and stereo tail through split blocks and a trip to tape', () => {
+  const rate = 48000
+  function take(chunks, offset) {
+    let frame = { ...initial, ...m.spacePresets.SPACEDUB['Machine · Far beacon'], audioDubMix: 100 }
+    const unit = worklet(m.dubSource, frame)
+    // Split at the exact same edit, even if the host would have delivered
+    // a longer block. A level meter alone cannot catch two drifting notes.
+    const edits = [[8192, { audioDubCenter: 1760 }], [15360, { audioDubModel: 2 }],
+      [26752, { audioDubModel: 1, audioDubCenter: 410 }], [34816, { audioDubCut: 1 }]]
+    const tone = hz => Float32Array.from({ length: rate }, (_, i) => .08 * Math.sin(2 * Math.PI * hz * i / rate))
+    const left = tone(480), right = tone(701), a = new Float32Array(rate), b = new Float32Array(rate)
+    for (let i = 0, j = 0; i < rate;) {
+      if (edits.length && edits[0][0] + offset === i) {
+        frame = { ...frame, ...edits.shift()[1] }
+        unit.port.onmessage({ data: frame })
+      }
+      const end = Math.min(rate, i + chunks[j++ % chunks.length], edits.length ? edits[0][0] + offset : rate)
+      const part = x => x.subarray(i, end)
+      unit.process([[part(left), part(right)]], [[part(a), part(b)]])
+      i = end
+    }
+    for (const ear of [a, b]) {
+      assert.ok(ear.every(Number.isFinite))
+      assert.ok(ear.subarray(40000).some(v => Math.abs(v) > 1e-5))
+    }
+    return [a, b]
+  }
+  for (const offset of [0, 33]) {
+    const live = take([128], offset)
+    for (const chunks of [[64], [512], [96, 127, 11, 44, 321, 256]]) {
+      const printed = take(chunks, offset)
+      for (const ear of [0, 1]) {
+        const first = printed[ear].findIndex((v, i) => v !== live[ear][i])
+        assert.equal(first, -1, JSON.stringify({ offset, chunks, ear, first }))
+      }
+    }
+  }
+})

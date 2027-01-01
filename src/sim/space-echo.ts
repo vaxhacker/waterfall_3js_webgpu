@@ -243,15 +243,21 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
   }
   const l = channel(.0317, 1), r = channel(.0371, -1)
   update(initial)
+  // Keep one straight flutter segment per 128 samples of tape. A caller
+  // that cuts the segment in two inherits its slope and phase exactly.
+  const period = 128
+  let position = 0, motion = 0, slope = 0, flutterPhase = 0
   function process(_time: number, left: Float32Array | undefined, right: Float32Array | undefined,
     outL: Float32Array, outR: Float32Array) {
     let peak = 0, start = cursor, slot = reel.active ? 0 : -1
-    const motion = flutter * transport.motion(phase)
-    const end = (phase + 2 * Math.PI * .61 * outL.length / rate) % (2 * Math.PI)
-    const slope = (flutter * transport.motion(end) - motion) / outL.length
-    const flutterPhase = 23 * phase
-    phase = end
     for (let i = 0; i < outL.length; i++) {
+      if (!position) {
+        motion = flutter * transport.motion(phase)
+        const end = (phase + 2 * Math.PI * .61 * period / rate) % (2 * Math.PI)
+        slope = (flutter * transport.motion(end) - motion) / period
+        flutterPhase = 23 * phase
+        phase = end
+      }
       stage.shift2 += glide * (offset2 - stage.shift2)
       stage.shift3 += glide * (offset3 - stage.shift3)
       time += glide * (interval - time)
@@ -273,12 +279,13 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
       envelope += (level > envelope ? volume : release) * (level - envelope)
       const attenuate = 1 / (1 + 20 * duck * duck * envelope)
       const side = (y - x) * fold * .5
-      let offset = time + motion + slope * i
+      let offset = time + motion + slope * position
       if (fast || intensity) {
         fast += volume * (intensity - fast)
         if (!intensity && fast < 1e-7) fast = 0
-        offset += fast * Math.sin(flutterPhase + flutterStep * i)
+        offset += fast * Math.sin(flutterPhase + flutterStep * position)
       }
+      if (++position === period) position = 0
       if (send !== route) send += Math.max(-rampIn, Math.min(rampIn, route - send))
       const a = l.heads(offset), b = r.heads(offset)
       stage.restore = latency ? levels[prior]! || 1 : stage.gain
@@ -313,7 +320,7 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
   }
   function reset() {
     levels.fill(0)
-    prior = 0
+    position = prior = 0
     valid = envelope = meter[0] = 0
     l.reset()
     r.reset()
