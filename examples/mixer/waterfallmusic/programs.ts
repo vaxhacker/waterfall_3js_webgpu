@@ -403,7 +403,8 @@ export function programSource(device: ProgramOwner): ProgramSource | undefined {
     load(id) {
       const row = rows().find(row => row.id === id)
       if (!row) throw Error('This preset is gone.')
-      settings.write(structuredClone(row.patch) as Patch)
+      const patch = structuredClone(row.patch)
+      settings.write({ ...patch, ...settings.levels?.(patch) })
       lastOf(device).set(at(), id)
       // The bank stays user-owned. Only name the resulting song edit.
       if (device.project instanceof MusicProject)
