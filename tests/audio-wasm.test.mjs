@@ -522,3 +522,32 @@ test('Opal preserves its echo and the next attack across silence and a bad input
   assert.deepEqual(run('js', true), clean)
   assert.deepEqual(run('fast', true), clean)
 })
+
+test('Opal cannot replay a distant echo after Panic or removing and restoring taps', () => {
+  const defaults = Object.fromEntries(audio.opal.dials.map(d => [d.key, d.value]))
+  const patch = { ...defaults, algorithm: 0, notes: 8, division: 0, millis: 100, feedback: 0, walk: 0, glide: 0 }
+  for (let i = 0; i < 8; i++) {
+    patch['chance' + i] = i === 7 ? 100 : 0
+    patch['pitch0_' + i] = 0
+  }
+  const settings = change => ({ patch: { ...patch, ...change }, root: 440, tempo: 120 })
+  for (const mode of ['js', 'fast']) {
+    for (const action of ['none', 'panic', 'remove']) {
+      const { node } = processor(audio.opalSource(), { initial: [settings({})] }, mode)
+      const out = [new Float32Array(128), new Float32Array(128)]
+      const tone = Float32Array.from({ length: 128 }, (_, i) => .25 * Math.cos(i * .03))
+      let peak = 0
+      for (let q = 0; q < 400; q++) {
+        if (q === 24 && action === 'panic') node.port.onmessage({ data: settings({ panic: 1 }) })
+        if (q === 24 && action === 'remove') {
+          node.port.onmessage({ data: settings({ notes: 1 }) })
+          node.port.onmessage({ data: settings({}) })
+        }
+        assert.ok(node.process([q === 0 ? [tone, tone] : []], [out]))
+        for (const ear of out) for (const x of ear) peak = Math.max(peak, Math.abs(x))
+      }
+      if (action === 'none') assert.ok(peak > .001, 'the last tap had an echo')
+      else assert.equal(peak, 0, action)
+    }
+  }
+})

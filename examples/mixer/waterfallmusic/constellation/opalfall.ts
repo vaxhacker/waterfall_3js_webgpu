@@ -1,5 +1,6 @@
 import { fourier, fourierNode, prepareFourier, workletFourier } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { streamOutput } from '@waterfallmusic/sdk/constellation/fourotters'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
@@ -147,7 +148,10 @@ export function opalKernel(
   shifter = matchedShifter,
   makeQueue: typeof pulseQueue = pulseQueue,
   module?: WebAssembly.Module,
+  output = streamOutput,
 ) {
+  const leftOut = output(rate),
+    rightOut = output(rate)
   const size = 2 ** Math.round(Math.log2(rate * 0.021))
   const hop = size / 4,
     half = size / 2,
@@ -160,6 +164,12 @@ export function opalKernel(
   // this instrument alone and must survive between hops, even in silence.
   // Put the analysis and all eight histories in one fixed allocation so
   // changing the voice count never creates a new view on the audio thread.
+  // tools/audio-wasm/kernels.wat, advance. Plane 0 is measured frequency
+  // in bins, planes 1..8 accumulate radians for one tap apiece. Each plane
+  // includes Nyquist for the JS view. Its stride can be 8 mod 16, which
+  // is legal for v128.load. The byte limit below excludes Nyquist. Counting
+  // unused DC yields an even number of f64 lanes with no scalar tail.
+  // A fixed memory keeps those views valid for the lifetime of the node.
   function phaseBank() {
     if (!module || half < 2 || half > 4096) return
     const stride = (half + 1) * Float64Array.BYTES_PER_ELEMENT
@@ -183,7 +193,8 @@ export function opalKernel(
     previous = new Float64Array(half + 1)
   let lastBin = 0
   const peaks = new Uint16Array(half + 1)
-  const maxPeriod = Math.ceil(rate * 1.5)
+  // In samples. The longest spacing is a quarter note at 30 BPM, the slowest song.
+  const maxPeriod = Math.ceil(rate * 2)
   const loop = new Float32Array(maxPeriod)
   const capacity = 9 * maxPeriod + 1
   const source = new Float32Array(2 * size)
@@ -191,9 +202,20 @@ export function opalKernel(
   const limit = (v: number) => Math.max(-1, Math.min(1, v))
   const voices = Array.from({ length: 8 }, (_, i) => ({
     wheel: new Float32Array(0),
+    // A reset invalidates the whole delay, including echoes not due for
+    // seconds. Clear only the pages we actually write on the audio thread.
+    pages: new Uint8Array(Math.ceil(capacity / 256)),
     feedback: new Float32Array(size * 2),
     phase: plane(i + 1),
+    /** What goes into the wheel, without the jump when the taps change. */
+    entry: output(rate),
     overlap: new Float32Array(size),
+    // Later taps have a whole window of delay to spend. At high rates,
+    // spread their inverse transforms over the four 128-frame blocks of
+    // a hop. Keep both writes in sample order, including feedback collisions.
+    due: 0,
+    pitch: 1,
+    pending: new Float64Array(hop >= 512 && i ? 4 * 384 : 0),
     note: 0,
     goal: 0,
     ratio: 1,
@@ -202,6 +224,9 @@ export function opalKernel(
     repeat: shifter(rate, size * 2 - 4),
     left: 1,
     right: 1,
+    /** Where the two gains above go. */
+    toLeft: 1,
+    toRight: 1,
     delay: 0,
     gate: 1,
     level: 1,
@@ -280,8 +305,12 @@ export function opalKernel(
             ? (2 * i) / Math.max(1, count - 1) - 1
             : board.roll(p.seed!, row, i) * 2 - 1
       const position = count > 1 ? (pan * p.width!) / 100 : 0
-      v.left = Math.sqrt(1 - position)
-      v.right = Math.sqrt(1 + position)
+      v.toLeft = Math.sqrt(1 - position)
+      v.toRight = Math.sqrt(1 + position)
+      if (first) {
+        v.left = v.toLeft
+        v.right = v.toRight
+      }
     }
   }
   function pitches(p: Patch) {
@@ -299,6 +328,12 @@ export function opalKernel(
       v.gate = !p.notes || board.roll(p.seed!, draws, i) * 100 < p['chance' + i]! ? 1 : 0
     }
   }
+  function prepare(v: (typeof voices)[number], index: number) {
+    const page = index >>> 8
+    if (v.pages[page]) return
+    v.wheel.fill(0, page * 256, (page + 1) * 256)
+    v.pages[page] = 1
+  }
   function clear() {
     head = cursor = slot = draws = 0
     detected = held = envelope = 0
@@ -306,7 +341,7 @@ export function opalKernel(
     source.fill(0)
     previous.fill(0)
     for (const v of voices) {
-      v.wheel.fill(0)
+      v.pages.fill(0)
       v.feedback.fill(0)
       v.phase.fill(0)
       v.overlap.fill(0)
@@ -347,16 +382,54 @@ export function opalKernel(
   }
   function configure(p: Patch, tonic: number, tempo: number) {
     const reset = !patch || patch.panic !== p.panic
-    if (reset) clear()
     const active = Math.max(1, p.notes!)
+    // A mode change reads the last tap sample for its fade. Drain the old
+    // entries before it snapshots them or clears their phase histories.
+    // Ordinary automation may arrive every block. Its new pitch, gain and
+    // delay affect only future samples, so leave the work spread out.
+    if (reset || count !== active || patch?.algorithm !== p.algorithm) {
+      for (let i = 1; i < count; i++) {
+        const v = voices[i]!
+        if (v.due) finish(v)
+      }
+    }
+    if (reset) clear()
+    // The echoes of a tap that goes away stop at once, and the others get another level
+    // and pitch. A new tap comes in from silence.
+    if (count !== active) {
+      leftOut.switchMode()
+      rightOut.switchMode()
+      for (let i = 0; i < active; i++) {
+        const v = voices[i]!
+        if (i >= count) v.entry = output(rate)
+        v.entry.switchMode()
+      }
+    }
     for (let i = 0; i < voices.length; i++) {
       const v = voices[i]!
-      if (i < active && !v.wheel.length) v.wheel = new Float32Array(capacity)
+      if (i < active && !v.wheel.length) {
+        // Taps are added in order and keep their storage while muted.
+        // At 88.2 and 96 kHz, eight separate allocations can cost several
+        // audio blocks at startup. Allocate only the new taps together.
+        // Each gets disjoint samples. Earlier echoes never need a copy.
+        // Smaller buffers showed no consistent benefit from grouping.
+        const end = Math.min(voices.length, Math.ceil(active))
+        if (hop < 512 || end === i + 1) v.wheel = new Float32Array(capacity)
+        else {
+          const bytes = capacity * Float32Array.BYTES_PER_ELEMENT
+          const buffer = new ArrayBuffer((end - i) * bytes)
+          for (let j = i; j < end; j++) {
+            voices[j]!.wheel = new Float32Array(buffer, (j - i) * bytes, capacity)
+          }
+        }
+      }
       if (i >= active && i < count) {
-        v.wheel.fill(0)
+        v.pages.fill(0)
         v.feedback.fill(0)
       }
-      if (patch?.algorithm !== p.algorithm || (i >= active && i < count)) {
+      // Plain delay keeps tap zero but stops consuming its spectral overlap.
+      const disabled = i === 0 && patch?.notes && !p.notes
+      if (patch?.algorithm !== p.algorithm || disabled || (i >= active && i < count)) {
         v.overlap.fill(0)
         v.phase.fill(0)
       }
@@ -414,13 +487,15 @@ export function opalKernel(
       peaks[k] = strongest
     }
   }
-  function synthesize(v: (typeof voices)[number]) {
+  function synthesize(v: (typeof voices)[number], ratio: number) {
     v.overlap.copyWithin(0, hop).fill(0, size - hop)
     if (bank) {
-      bank.advance(v.phase.byteOffset, half * Float64Array.BYTES_PER_ELEMENT, v.ratio - 1)
+      // Two bins per step. The module reduces by split 2π to match the
+      // signed remainder below, including after many downward shifts.
+      bank.advance(v.phase.byteOffset, half * Float64Array.BYTES_PER_ELEMENT, ratio - 1)
     } else {
       for (let k = 1; k < half; k++) {
-        const d = frequency[k]! * (v.ratio - 1)
+        const d = frequency[k]! * (ratio - 1)
         v.phase[k] = (v.phase[k]! + (d * tau) / 4) % tau
       }
     }
@@ -435,7 +510,6 @@ export function opalKernel(
     // differs by at most another two. When shifting up, every bin
     // at or beyond half / ratio + 4 must land past Nyquist. Stop
     // here only after advancing ALL phases for the next pitch change.
-    const ratio = v.ratio
     const end = ratio > 1 ? Math.min(lastBin + 1, Math.ceil(half / ratio) + 4) : lastBin + 1
     for (let k = 1; k < end; k++) {
       if (power[k]! < 1e-14) continue
@@ -454,6 +528,29 @@ export function opalKernel(
     }
     transform(im, re)
     for (let n = 0; n < size; n++) v.overlap[n] = v.overlap[n]! + (window[n]! * re[n]!) / (size * 1.5)
+  }
+
+  // A late tap sees the same analysis planes until the next hop. Replay
+  // its pending frames in order. Each record holds the wheel index, gate
+  // gain, feedback index (-1 for none) and feedback sample. Keep doubles
+  // until the original Float32 wheel writes, even when both hit one slot.
+  function finish(v: (typeof voices)[number]) {
+    synthesize(v, v.pitch)
+    const pending = v.pending,
+      wheel = v.wheel
+    const frames = cursor & (hop - 1)
+    for (let n = 0; n < frames; n++) {
+      const slot = n * 4,
+        at = pending[slot]!,
+        to = pending[slot + 2]!
+      prepare(v, at)
+      wheel[at] = limit(wheel[at]! + v.entry.sample(v.overlap[n]!) * pending[slot + 1]!)
+      if (to >= 0) {
+        prepare(v, to)
+        wheel[to] = limit(wheel[to]! + pending[slot + 3]!)
+      }
+    }
+    v.due = 0
   }
 
   function process(
@@ -481,7 +578,14 @@ export function opalKernel(
       if (!(cursor % 32)) pitches(p)
       if (!(cursor % hop) && spectral) {
         analyze()
-        for (let i = 0; i < count; i++) synthesize(voices[i]!)
+        for (let i = 0; i < count; i++) {
+          const v = voices[i]!
+          // The first tap can be a single sample away. All other taps
+          // and their feedback are at least size samples in the future.
+          v.due = hop >= 512 && lastBin ? Math.floor((i * 4) / count) * 128 : 0
+          if (v.due) v.pitch = v.ratio
+          else synthesize(v, v.ratio)
+        }
       }
       const l = left?.[n] ?? 0,
         r = right?.[n] ?? l
@@ -492,8 +596,12 @@ export function opalKernel(
       for (let i = 0; i < count; i++) {
         const v = voices[i]!,
           wheel = v.wheel
-        const echo = wheel[head]!
+        const frame = cursor & (hop - 1)
+        if (v.due && frame === v.due) finish(v)
+        const echo = v.pages[head >>> 8] ? wheel[head]! : 0
         wheel[head] = 0
+        v.left += (v.toLeft - v.left) * fade
+        v.right += (v.toRight - v.right) * fade
         a += echo * v.left
         b += echo * v.right
         // At most eight periods plus half a period of swing fit inside
@@ -504,8 +612,16 @@ export function opalKernel(
         if (spectral) voice = v.overlap[cursor & (hop - 1)]!
         else if (v.ratio === 1) voice = source[(cursor + size) % (size * 2)]!
         else voice = v.direct.tick(source, cursor, 1 - v.ratio)
+        if (!v.due) voice = v.entry.sample(voice)
         v.level += (v.gate - v.level) * fade
-        wheel[at] = limit(wheel[at]! + voice * v.level)
+        if (v.due) {
+          v.pending[frame * 4] = at
+          v.pending[frame * 4 + 1] = v.level
+          v.pending[frame * 4 + 2] = -1
+        } else {
+          prepare(v, at)
+          wheel[at] = limit(wheel[at]! + voice * v.level)
+        }
         v.feedback[cursor] = echo
         if (p.feedback) {
           let regenerated = echo,
@@ -516,11 +632,18 @@ export function opalKernel(
           }
           let to = head + distance
           if (to >= capacity) to -= capacity
-          wheel[to] = limit(wheel[to]! + (regenerated * p.feedback) / 100)
+          const add = (regenerated * p.feedback) / 100
+          if (v.due) {
+            v.pending[frame * 4 + 2] = to
+            v.pending[frame * 4 + 3] = add
+          } else {
+            prepare(v, to)
+            wheel[to] = limit(wheel[to]! + add)
+          }
         }
       }
-      outL[n] = limit(a * gain)
-      outR[n] = limit(b * gain)
+      outL[n] = leftOut.sample(limit(a * gain))
+      outR[n] = rightOut.sample(limit(b * gain))
       if (++head === capacity) head = 0
       if (++cursor === size * 2) cursor = 0
       if (p.correct && cursor % size === 0) {
@@ -554,7 +677,7 @@ export function opalSource() {
         super()
         const module = options?.processorOptions?.fourierModule
         const plan = selectFFT(module)
-        this.engine = createKernel(sampleRate, plan, controls, ${matchedShifter.toString()}, ${pulseQueue.toString()}, module)
+        this.engine = createKernel(sampleRate, plan, controls, ${matchedShifter.toString()}, ${pulseQueue.toString()}, module, ${streamOutput.toString()})
         const receive = data => {
           if (!data) this.engine = null
           else if (data.patch) this.engine.configure(data.patch, data.root, data.tempo)

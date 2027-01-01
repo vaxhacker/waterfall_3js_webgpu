@@ -208,3 +208,89 @@ test('the neutral spectral inserts null at their declared delay for every window
     }
   }
 })
+
+test('Opal Falls cannot replay a stale spectral overlap after plain delay', () => {
+  const engine = opal.opalKernel(rate, fft.fourier, opal.opalBoard())
+  const patch = { ...defaults(opal.device), notes: 1, algorithm: 1, pitch0_0: 0,
+    chance0: 100, division: 0, millis: 40, walk: 0, glide: 0, feedback: 0, trigger: 0, latch: 0 }
+  function play(notes, input) {
+    engine.configure({ ...patch, notes }, 440, 120)
+    const l = new Float32Array(input.length), r = l.slice()
+    engine.process(input, input, l, r, 0)
+    return Math.max(...l.map(Math.abs), ...r.map(Math.abs))
+  }
+  assert.ok(play(1, tone(440).slice(0, 4096)) > .01)
+  play(0, new Float32Array(8192))
+  assert.equal(play(1, new Float32Array(8192)), 0)
+})
+
+test('high-rate Opal spreads transforms even while the controls move every block', () => {
+  for (const hz of [88200, 96000]) {
+    let transforms = 0
+    const counted = size => {
+      const fftPlan = fft.fourier(size)
+      return (a, b) => { transforms++; fftPlan(a, b) }
+    }
+    const timed = opal.opalKernel(hz, counted, opal.opalBoard())
+    const split = opal.opalKernel(hz, fft.fourier, opal.opalBoard())
+    const patch = { ...defaults(opal.device), algorithm: 1, notes: 8, division: 0, millis: 40,
+      feedback: 85, shift: 2, glide: 0, walk: 0, correct: 0 }
+    let frame = 0, peak = 0
+    for (let block = 0; block < 880; block++) {
+      const settings = { ...patch, width: 65 + block % 31, pitch0_2: block % 17 - 8, feedback: block % 93 }
+      // Toggle the tap count partway through a hop, after the steady section.
+      if (block >= 401 && block < 479) settings.notes = 5
+      for (const engine of [timed, split]) engine.configure({ ...settings }, 440, 120)
+      const play = (engine, frames) => {
+        const left = [], right = []
+        for (const length of frames) {
+          const start = frame + left.length
+          const x = Float32Array.from({ length }, (_, i) => .75 * Math.sin((start + i) * .057))
+          const a = new Float32Array(length), b = a.slice()
+          engine.process(x, x, a, b, start / hz)
+          left.push(...a)
+          right.push(...b)
+        }
+        return [left, right]
+      }
+      const actual = play(timed, [128])
+      assert.deepEqual(actual, play(split, [1, 126, 1]), 'split block ' + block)
+      if (block >= 4 && block < 400) assert.equal(transforms, block % 4 ? 2 : 3, 'transforms at ' + block)
+      transforms = 0
+      peak = Math.max(peak, ...actual[0].map(Math.abs))
+      frame += 128
+    }
+    assert.ok(peak > .01)
+  }
+})
+
+test('Opal allocates only new delay lines together and keeps earlier echoes in place', () => {
+  const lines = [], hz = 96000
+  let Processor
+  runInNewContext(opal.opalSource(), {
+    sampleRate: hz, currentTime: 0, AudioWorkletProcessor: class { port = { postMessage() {} } },
+    registerProcessor(_, ctor) { Processor = ctor },
+    Float32Array: class extends Float32Array {
+      constructor(...args) {
+        super(...args)
+        if (this.length > hz * 2) lines.push(this)
+      }
+    },
+  })
+  const msg = notes => ({ patch: { ...defaults(opal.device), notes }, root: 440, tempo: 120 })
+  const node = new Processor({ processorOptions: { initial: [msg(2)] } })
+  assert.equal(lines.length, 2)
+  assert.equal(lines[0].buffer, lines[1].buffer)
+  lines[0][11] = .25
+  for (const n of [5, 1, 5, 8, 4, 8]) node.port.onmessage({ data: msg(n) })
+  assert.equal(lines.length, 8)
+  assert.equal(lines[0][11], .25)
+  assert.equal(new Set(lines.map(x => x.buffer)).size, 3)
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    assert.equal(line[0], 0)
+    line[0] = i + 1
+    assert.equal(line.byteLength, lines[0].byteLength)
+  }
+  assert.deepEqual(lines.map(x => x[0]), [1, 2, 3, 4, 5, 6, 7, 8])
+})
