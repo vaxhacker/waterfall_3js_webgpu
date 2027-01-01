@@ -1,7 +1,14 @@
 // One address per track, device and parameter. Strip effects appear once,
 // even when several MIDI chains share the same destination.
 
-import { type ChainPlace, canBypass, devicesOn, mainName, stripPlace } from '@waterfallmusic/sdk/chain-place'
+import {
+  type ChainPlace,
+  canBypass,
+  devicesOn,
+  mainName,
+  parseKey,
+  stripPlace,
+} from '@waterfallmusic/sdk/chain-place'
 import { channelTitles, stripTitles } from '@waterfallmusic/sdk/channel-title'
 import {
   deviceControls,
@@ -14,6 +21,7 @@ import { pxControls } from '@waterfallmusic/sdk/explorer-coverage-px'
 import { routingControls } from '@waterfallmusic/sdk/explorer-coverage-routing'
 import { type StudioFolder, studioFolders } from '@waterfallmusic/sdk/explorer-studio'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
+import { sameFields } from '@waterfallmusic/sdk/receiver'
 import type { StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import type { TrackDevice } from '@waterfallmusic/sdk/track-devices'
 import { analogKeys } from '@waterfallsim/studio/scene/analog-design'
@@ -79,6 +87,43 @@ function controlFolder(
   }
 }
 
+// Building the controls of a drum machine makes about a thousand of them, and a
+// song is listed again on every edit. What a MIDI chain device shows comes only
+// from its own patch and power, and its controls look the device up when they
+// write. So keep them for as long as that device, its track and its patch last.
+interface Kept {
+  readonly scene: object
+  readonly track: unknown
+  readonly part: unknown
+  readonly bypassed: boolean
+  readonly patch: unknown
+  readonly controls: readonly SongControl[]
+}
+const chains = new WeakMap<MusicProject, Map<string, Kept>>()
+function keptControls(project: MusicProject, place: ChainPlace, device: TrackDevice): readonly SongControl[] {
+  const { settings, bypassed, uid } = device
+  if (!settings || parseKey(device.entry.key).bank !== 'chain') return deviceControls(project, device)
+  let bank = chains.get(project)
+  if (!bank) chains.set(project, (bank = new Map()))
+  const id = place + '/' + uid
+  const { scene } = project
+  const track = project.trackId(place)
+  const { part } = settings
+  const patch = settings.read()
+  const last = bank.get(id)
+  if (
+    last?.scene === scene &&
+    last.track === track &&
+    last.part === part &&
+    last.bypassed === bypassed &&
+    sameFields(last.patch, patch)
+  )
+    return last.controls
+  const controls = deviceControls(project, device)
+  bank.set(id, { scene, track, part, bypassed, patch, controls })
+  return controls
+}
+
 function deviceRow(
   project: MusicProject,
   place: ChainPlace,
@@ -97,9 +142,8 @@ function deviceRow(
       hasChildren: canBypass(device) || device.settings ? true : undefined,
     },
     () => {
-      const rows = deviceControls(project, device)
-      if (device.entry.key === 'px') rows.push(...pxControls(project, device, targets))
-      return rows
+      const rows = keptControls(project, place, device)
+      return device.entry.key === 'px' ? [...rows, ...pxControls(project, device, targets)] : rows
     },
   )
 }
@@ -175,12 +219,27 @@ function modulation(project: MusicProject, targets: () => ReadonlyMap<Parameter,
   }
 }
 
+// A drum machine has about a thousand fields in one folder, and the lists of a
+// finished song hold thousands of addresses. Look up a field in a long folder
+// by its address instead of walking past its neighbours for every one of them.
+const indices = new WeakMap<readonly SongNode[], Map<string, SongNode>>()
+function addressed(nodes: readonly SongNode[], id: string) {
+  // Below this length, a walk costs less than building the index.
+  if (nodes.length < 32) return nodes.find(row => row.id === id)
+  let index = indices.get(nodes)
+  if (!index) {
+    index = new Map()
+    for (const row of nodes) if (!index.has(row.id)) index.set(row.id, row)
+    indices.set(nodes, index)
+  }
+  return index.get(id)
+}
+
 /** Follow only the addressed branch, stopping at the last surviving folder.
  * Leave the 24 cells of each other PX pattern alone during a drag. */
 export function songTrail(nodes: readonly SongNode[], id: string): SongNode[] {
-  const node = nodes.find(
-    row => id === row.id || id.startsWith(row.id + '/') || id.startsWith(fieldPrefix(row)),
-  )
+  const node =
+    addressed(nodes, id) ?? nodes.find(row => id.startsWith(row.id + '/') || id.startsWith(fieldPrefix(row)))
   if (!node) return []
   if (node.id === id) return [node]
   return [node, ...songTrail(node.children ?? [], id)]
@@ -265,6 +324,11 @@ export function songNodes(project: MusicProject): SongNode[] {
     ...project.returns.map(id => row(project.returnChannel(id), project.returnLabel(id))),
     row('Master', mainName),
   ]
+  const kept = chains.get(project)
+  if (kept?.size) {
+    const installed = new Set(tracks.flatMap(track => (track.children ?? []).map(child => child.id)))
+    for (const id of kept.keys()) if (!installed.has(id)) kept.delete(id)
+  }
   return [...tracks, modulation(project, targets)]
 }
 

@@ -172,7 +172,7 @@ export function createWorkstation(
   prepare?.(documents)
   const history = new MusicHistory(documents, clips)
   const scope = new AbortController()
-  const comparison = new SongComparison(documents, scope.signal)
+  const comparison = new SongComparison(documents, scope.signal, history)
   const bookmarks = ownerBookmarks(shell, project, scope.signal)
   const commands: AppCommand[] = []
   const script = new MusicScript(project, transport, commands)
