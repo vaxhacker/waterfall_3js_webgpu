@@ -182,15 +182,22 @@ test('the Equalizer shares "My EQs" with WaterfallSim, both ways', () => {
 
 test('an EQ preset from before bands could move brings none of the last movement along', () => {
   const eqs = new AppPresetLibrary('mixer', undefined, { id: 'EQ', keys: eqFields })
-  const old = Object.fromEntries(eqFields.filter(key => !/(Range|Threshold|Attack|Release|Spectral)$/.test(key)).map(key => [key, defaults[key]]))
+  const old = Object.fromEntries(eqFields.filter(key => !/(Range|Threshold|Attack|Release|Spectral|Firm)$/.test(key)).map(key => [key, defaults[key]]))
   eqs.save('Old', { patch: { ...old, audioEqCGain: 5 } })
+  const moving = Object.fromEntries(eqFields.filter(key => !key.endsWith('Firm')).map(key => [key, defaults[key]]))
+  eqs.save('Moving', { patch: { ...moving, audioEqCRange: -8, audioEqCThreshold: -22 } })
   eqs.save('Trim', { patch: { audioEqTrim: -3 } })
   const d = fake('strip:EQ', { ...dialsOf('EQ'), board: null })
-  d.write({ audioEqCRange: -12, audioEqCSpectral: 1, audioEqCAttack: 2 })
+  d.write({ audioEqCRange: -12, audioEqCSpectral: 1, audioEqCAttack: 2, audioEqCFirm: 1 })
   // One dial leaves the band alone.
   d.source().load('user:Trim')
   assert.deepEqual([d.state.audioEqCRange, d.state.audioEqCSpectral], [-12, 1])
+  assert.equal(d.state.audioEqCFirm, 1)
+  d.source().load('user:Moving')
+  assert.deepEqual([d.state.audioEqCRange, d.state.audioEqCThreshold, d.state.audioEqCFirm], [-8, -22, 0])
+  d.write({ audioEqCFirm: 1, audioEqCSpectral: 1, audioEqCAttack: 2 })
   d.source().load('user:Old')
+  assert.equal(d.state.audioEqCFirm, 0)
   assert.deepEqual([d.state.audioEqCGain, d.state.audioEqCRange, d.state.audioEqCSpectral, d.state.audioEqCAttack], [5, 0, 0, defaults.audioEqCAttack])
   assert.deepEqual(now(d), ['Old', false])
   // A band that moves again is an edit.

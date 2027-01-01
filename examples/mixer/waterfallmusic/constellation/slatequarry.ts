@@ -503,15 +503,16 @@ export function renderStrike(hit: Strike, root: number, rate: number, tape: Floa
   return signal
 }
 
-type Print = { lane: number; time: number; signal: Float32Array; level: number }
+type Print = { time: number; buffer: AudioBuffer; level: number }
 /** Mix just the dry kit interval preceding the sampling trigger. */
 function sampleKit(history: Print[], time: number, rate: number, span: number) {
   const tape = new Float32Array(Math.max(8, Math.round(rate * span)))
   for (const item of history) {
+    const signal = item.buffer.getChannelData(0)
     const offset = Math.round((item.time - time) * rate) + tape.length
-    const end = Math.min(tape.length, item.signal.length + offset)
+    const end = Math.min(tape.length, signal.length + offset)
     for (let i = Math.max(0, offset); i < end; i++) {
-      tape[i] = tape[i]! + item.signal[i - offset]! * item.level
+      tape[i] = tape[i]! + signal[i - offset]! * item.level
     }
   }
   return tape
@@ -538,12 +539,25 @@ export function createQuarry(
   })
   const active = new Map<AudioBufferSourceNode, StereoPannerNode>()
   let history: Print[] = []
-  let latest: Float32Array[] = []
-  // The host can withdraw a whole pulse while it is still queued. Remember
-  // the tape before that pulse, sharing the samples of the preceding hits.
-  const queued: { time: number; history: Print[]; latest: Float32Array[] }[] = []
-  const live = !('startRendering' in context)
+  let latest: AudioBuffer[] = []
+  // An offline host can also edit the queue before rendering. Keep references
+  // to the scheduled buffers, so undo never needs another copy of each hit.
+  const queued: {
+    time: number
+    history: Print[]
+    latest: AudioBuffer[]
+    sources: AudioBufferSourceNode[]
+  }[] = []
   const epsilon = 1e-9
+  function stop(source: AudioBufferSourceNode) {
+    const pan = active.get(source)
+    if (!pan) return
+    active.delete(source)
+    source.onended = null
+    source.stop()
+    source.disconnect()
+    pan.disconnect()
+  }
   let closed = false
   const levels: number[] = []
   function update(p: Patch) {
@@ -562,12 +576,12 @@ export function createQuarry(
       if (closed) return
       if (!levels.length) update(p)
       const hits = strikes(p, frame.step)
-      if (live) {
-        const now = context.currentTime - epsilon
-        while (queued.length && queued[0]!.time < now) queued.shift()
-        if (hits.length && frame.time >= now)
-          queued.push({ time: frame.time, history: history.slice(), latest: latest.slice() })
-      }
+      const now = context.currentTime - epsilon
+      while (queued.length && queued[0]!.time < now) queued.shift()
+      if (!hits.length) return
+      const sources: AudioBufferSourceNode[] = []
+      if (frame.time >= now)
+        queued.push({ time: frame.time, history: history.slice(), latest: latest.slice(), sources })
       for (const hit of hits) {
         hit.pitch += frame.gesture?.bend ?? 0
         const time = frame.time + frame.seconds * hit.at
@@ -575,19 +589,19 @@ export function createQuarry(
         let tape: Float32Array = stone
         if (hit.lane === 4) tape = sampleKit(history, time, rate, Math.min(0.6, frame.seconds * 2))
         if (hit.lane === 3 && p.reel) {
-          tape = latest[p.reel - 1] ?? stone
+          tape = latest[p.reel - 1]?.getChannelData(0) ?? stone
         }
         const signal = renderStrike(hit, frame.root, rate, tape, p)
         if (p.voiceKit && hit.lane < 4) {
           addDrum(signal, rate, 0, p.voiceKit, [0, 1, 4, 10][hit.lane]!, hit.power * 0.55, hit.pitch)
         }
-        if (hit.lane < 4) {
-          latest[hit.lane] = signal
-          history.push({ lane: hit.lane, time, signal, level: p['level' + hit.lane]! / 100 })
-          if (history.length > 64) history.shift()
-        }
         const buffer = context.createBuffer(1, signal.length, rate)
         buffer.getChannelData(0).set(signal)
+        if (hit.lane < 4) {
+          latest[hit.lane] = buffer
+          history.push({ time, buffer, level: p['level' + hit.lane]! / 100 })
+          if (history.length > 64) history.shift()
+        }
         const source = context.createBufferSource()
         source.buffer = buffer
         const pan = context.createStereoPanner()
@@ -595,6 +609,7 @@ export function createQuarry(
         source.connect(pan)
         pan.connect(buses[hit.lane]!)
         active.set(source, pan)
+        sources.push(source)
         source.onended = () => {
           active.delete(source)
           source.disconnect()
@@ -604,21 +619,18 @@ export function createQuarry(
       }
     },
     cancelPulses(from) {
-      const index = queued.findIndex(item => item.time >= from - epsilon)
-      if (index < 0) return
-      history = queued[index]!.history
-      latest = queued[index]!.latest
-      queued.length = index
+      // Keep the whole sounding step, including its remaining ratchets.
+      const cutoff = Math.max(from, context.currentTime) - epsilon
+      const index = queued.findIndex(item => item.time >= cutoff)
+      const before = queued[index]
+      if (!before) return
+      history = before.history
+      latest = before.latest
+      for (const pulse of queued.splice(index)) for (const source of pulse.sources) stop(source)
     },
     close() {
       closed = true
-      for (const [source, pan] of active) {
-        source.onended = null
-        source.stop()
-        source.disconnect()
-        pan.disconnect()
-      }
-      active.clear()
+      for (const source of active.keys()) stop(source)
       history.length = 0
       latest.length = 0
       queued.length = 0
@@ -649,5 +661,5 @@ export const device: Module = {
   help: 'Pick a pad, then tap a step to add or inspect a hit. Tap the selected hit again to remove it. Silo samples the preceding drum mix. Each cam feeds its numbered output, even on rests.',
   dials: [...kitDials('Synthesis', kitNames), ...dials],
   presets: kitPrograms(presets, kitNames),
-  create: createQuarry,
+  create: (context, output) => createQuarry(context, output),
 }

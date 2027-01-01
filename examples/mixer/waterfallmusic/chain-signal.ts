@@ -1,9 +1,10 @@
 import { generators } from '@waterfallmusic/sdk/generators/bank'
 import { defaultsFor, deviceBank, processDevice } from '@waterfallmusic/sdk/devices/bank'
 import { listeners } from '@waterfallmusic/sdk/midi-routing'
+import { indexNotes } from '@waterfallmusic/sdk/midi-meter'
 import { channelHeading, patterns } from '@waterfallmusic/sdk/channel-title'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import { channelNumbers, type StepSequence } from '@waterfallmusic/sdk/sequence'
+import { channelNumbers, sourceKey, type StepSequence } from '@waterfallmusic/sdk/sequence'
 import { sourceDevice } from '@waterfallmusic/sdk/track-devices'
 
 /** Something that plays notes into a track. */
@@ -28,6 +29,7 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
   const { sequence } = project
   const found = new Map<string, NoteSource>()
   const idle: NoteSource[] = []
+  const positions = new Map<NoteSource, string>()
   const add = (source: NoteSource) => found.set(source.kind + source.title, source)
   // The track that the piano roll of this channel shows. Others can play into it too.
   const own = sequence.rollTrack(n)
@@ -37,15 +39,32 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
     channel,
   })
   for (const t of channelNumbers) {
-    const { feed, take } = sequence.routing(t)
     if (!sequence.playsInto(t, n)) continue
-    if (feed && !take?.active) {
+    const { feed, pianoRoll } = sequence.routeSummary(t)
+    const { active, layer, written, steps, placed, drawn } = sequence.sourceSummary(t, sequence.length)
+    for (const id of placed ?? []) {
+      if (drawn.includes(id)) continue
+      const name = generators[id]!.title
+      const title = found.has('generator' + name) ? name + ' · ' + px(t) : name
+      const maker: NoteSource = { kind: 'generator', title, ...sourceDevice(project, t, id) }
+      positions.set(maker, sourceKey(t, id))
+      add(maker)
+    }
+    if (feed && !pianoRoll) {
       if (feed.stage.startsWith('channel')) add(other(feed.source))
       else add({ kind: 'track', title: px(feed.source), channel: feed.source })
-    } else if (take?.active)
-      add({ kind: 'notes', title: 'Piano Roll' + (t === own ? '' : ' · ' + px(t)), channel: n, track: t })
-    else {
-      const { active, layer } = sequence.generator(t)
+    } else if (pianoRoll) {
+      const channel = sequence.primary(t)
+      add({
+        kind: 'notes',
+        title: 'Piano Roll' + (t === own ? '' : ' · ' + px(t)),
+        channel,
+        key: 'roll',
+        uid: channel + ':roll' + (channel === t ? '' : '@' + t),
+        track: t,
+      })
+    } else {
+      if (!steps) continue
       if (active) {
         const name = generators[active]!.title
         const title = found.has('generator' + name) ? name + ' · ' + px(t) : name
@@ -53,19 +72,17 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
       }
       if (active && !layer) continue
       const source: NoteSource = { kind: 'px', title: px(t), ...sourceDevice(project, t) }
-      const written = sequence
-        .steps(t)
-        .slice(0, sequence.length)
-        .some(step => step.velocity)
+      if (placed) positions.set(source, sourceKey(t, 'px'))
       if (written) add(source)
       else if (!active && source.uid) idle.push({ ...source, empty: true })
     }
   }
+  const replaced = sequence.routeSummary(n).pianoRoll ? sequence.sharedInput(n) : undefined
   for (const s of project.tracks.midi) {
     // An instrument on the sender keeps its notes there.
     // Notes drawn in place of an input are in place of the same MIDI To as well.
-    if (sequence.routing(n).take?.active && sequence.sharedInput(n) === s) continue
-    if (sequence.routing(s).to === n && !sequence.channel(s).mute && !listeners(project, s).length)
+    if (replaced === s) continue
+    if (sequence.routeSummary(s).to === n && !sequence.channel(s).mute && !listeners(project, s).length)
       add(other(s))
   }
   const chain = sequence.chain(n)
@@ -77,17 +94,23 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
     if (processDevice(device, chain.patches?.[id] ?? defaultsFor(device), alone).notes.length)
       add({ kind: 'device', title: device.title, channel: n, key: 'chain:' + id, uid: n + ':chain:' + id })
   }
-  return found.size ? [...found.values()] : idle
+  if (!found.size) return idle
+  const sources = [...found.values()]
+  if (!positions.size) return sources
+  const order = sequence.noteOrder(n)
+  const at = (source: NoteSource) =>
+    order.indexOf(positions.get(source) ?? source.key?.replace(/^chain:/, '') ?? '')
+  return sources.sort((a, b) => at(a) - at(b))
 }
 
 /** Whether something on this track sounds without a note. */
 function playsItself(project: MusicProject, n: number) {
-  const { order, bypassed, patches } = project.sequence.chain(n)
+  const { order, bypassed } = project.sequence.chainLayout(n)
   return (
     patterns(project, n).some(p => !p.bypassed) ||
     order.some(id => {
       const device = bypassed.includes(id) ? undefined : deviceBank.get(id)
-      return device?.continuous?.(patches?.[id] ?? defaultsFor(device))
+      return device?.continuous?.(project.sequence.chain(n).patches?.[id] ?? defaultsFor(device))
     })
   )
 }
@@ -110,30 +133,30 @@ export class ChainLevels {
   private revision = -1
   private lap = 0
   private channel = 0
-  private readonly notes = new Map<string, readonly { start: number; end: number; velocity: number }[]>()
+  private readonly levels = new Map<string, ReturnType<typeof indexNotes>>()
   constructor(private readonly sequence: StepSequence) {}
   /** The loudest note at one point on channel `n`. A note stays readable for a
    * moment, so a slow view never misses it. */
   read(n: number, tap: Tap, position: number | undefined) {
     if (position === undefined) return 0
     const { sequence } = this
+    if (!sequence.channelAudible(n)) return 0
     const lap = sequence.heardLap(position)
     if (this.revision !== sequence.performanceVersion || this.lap !== lap || this.channel !== n) {
       this.revision = sequence.performanceVersion
       this.lap = lap
       this.channel = n
-      this.notes.clear()
+      this.levels.clear()
     }
     const key = 'lane' in tap ? String(tap.lane) : 'before ' + (tap.before ?? '')
-    const notes = this.notes.get(key) ?? sequence.laps(() => this.fetch(n, tap), lap, lap)[0]!
-    this.notes.set(key, notes)
-    if (!sequence.channelAudible(n)) return 0
+    let level = this.levels.get(key)
+    if (!level) {
+      const notes = sequence.laps(() => this.fetch(n, tap), lap, lap)[0]!
+      level = indexNotes(notes, hit => hit.end + hold)
+      this.levels.set(key, level)
+    }
     const clock = sequence.patternTime(position)
-    return notes.reduce(
-      (value, { start, end, velocity }) =>
-        start <= clock && end + hold > clock ? Math.max(value, velocity) : value,
-      0,
-    )
+    return level(clock, clock)
   }
   private fetch(n: number, tap: Tap) {
     if ('lane' in tap) return this.sequence.tap(tap.lane, 'pre')

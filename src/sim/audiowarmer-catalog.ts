@@ -74,4 +74,13 @@ export const warmPresets = {
   ...Object.fromEntries(Object.entries(factory)
     .filter(([, patch]) => patch.audioWarmMachine > 0)
     .map(([name, patch]) => [name, { ...start, ...patch }])),
+  'Round kick': {
+    ...start, audioWarmBands: 1, audioWarmDrive: 10.5, audioWarmSpeed: 68, audioWarmKnee: 13.5,
+    audioWarmLowHz: 125, audioWarmHighHz: 4200, audioWarmLowBend: 5, audioWarmLowRelease: 1.4,
+    audioWarmMidBend: 2, audioWarmHighBend: 1, audioWarmCeiling: -2,
+  },
+  'Cello grain': {
+    ...start, audioWarmBands: 0, audioWarmDrive: 8.5, audioWarmSpeed: 28, audioWarmKnee: 22,
+    audioWarmValve: 1, audioWarmGrid: 8, audioWarmSag: 35, audioWarmHigh: -.8, audioWarmCeiling: -2,
+  },
 } satisfies Record<string, typeof start>

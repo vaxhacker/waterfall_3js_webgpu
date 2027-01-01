@@ -26,7 +26,11 @@ The display combines the [impulse thumbnail](REVERB-STUDY.md), a nominal tank gu
 - **Three springs** uses two inversion polarities, three coil spacings, 39, 47 and 55 stretched allpass stages and three lossy recirculating paths. The drive and pickup responses limit bandwidth. It approximates dispersion in a spring, with no cabinet or physical shock input.
 - **Gated bloom** builds 96 sign-weighted reflections per side and scatters them through two nine-tap diffusers. Each input makes a new cluster. Length changes fade between fixed taps. The guide shows the main cluster duration in seconds, 0.055 + 0.072 × Tank decay. The lead and diffusers add about 9 ms before filter ringing and any downstream tail. Motion moves the attack. There is no level threshold to miss a quiet hit.
 
-The algorithms use original tuning and component assumptions, with no calibration to a particular hardware unit. Only the selected live engine runs in steady state. When you switch models in WaterfallMusic, the outgoing tank fades its input to zero over 4 ms after the valve filters. That valve pair can then stop processing. Stored echoes continue through the full 200 ms output fade. WaterfallSim keeps feeding the outgoing tank for the whole fade. If you switch again during that time, only the latest choice starts when the old tank closes. If worklets are unavailable or a processor fails, Reverb plays the selected impulse. The next scene can retry.
+The algorithms use original tuning and component assumptions, with no calibration to a particular hardware unit. Only the selected live engine runs in steady state. When you switch models in WaterfallMusic, the outgoing tank fades its input to zero over 4 ms after the valve filters. That valve pair can then stop processing. Stored echoes continue through the full 200 ms output fade. WaterfallSim keeps feeding the outgoing tank for the whole fade.
+
+Two tanks can sound at once. With both in use, the latest choice starts when the older tank closes. In WaterfallMusic, switching to **Impulse** or turning Tank blend down to zero can leave just the fading tank. You can then bring in a new tank immediately, even for a cue shorter than 200 ms. During export, a tank change between song updates leaves the impulse size alone. The next song update waits for any new response it requests.
+
+If worklets are unavailable or a processor fails, Reverb plays the selected impulse. The next scene can retry.
 
 ## Checking the plate by ear
 

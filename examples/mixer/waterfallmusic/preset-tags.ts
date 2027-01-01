@@ -587,7 +587,7 @@ export const presetSheet: Readonly<Record<string, string>> = {
   'strip:AUDIOWARMER': `
     Default, Bath temperature, Steady current: glue warm; Drums in hot water: drums punch warm;
     Slow and thick: dark slow warm; Boiling over: bright dirty hard; Basin fog: dark soft warm;
-    Ember press: dirty hard punch; CR-1604 · Red light: bright dirty hard; Ghost · Silk: clean soft;
+    Round kick: drums punch; Cello grain: soft warm; Ember press: dirty hard punch; CR-1604 · Red light: bright dirty hard; Ghost · Silk: clean soft;
     GS3 · Channel: clean warm; 1073 · Iron: deep warm; 4000 E · Attack: bright punch;
     550A · Forward: bright hard`,
   'strip:Drive': 'Default: dirty warm',
@@ -627,15 +627,19 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Wide banks: bright wide; Mono bass: bass clean; Center voice: clean voice; Distant rain: dark soft wide;
     Two shores: warm wide; Tideglass · Live keys: clean keys; Tideglass · Air veil: bright soft;
     Tideglass · River mist: clean soft; Tideglass · Open shore: bright wide;
-    Tideglass · Hollow rock: clean thin`,
+    Tideglass · Hollow rock: clean thin; Tideglass · Sky window: bright clean;
+    Tideglass · Ribbon live: clean soft; Tideglass · Copper edge: bright punch;
+    Tideglass · Catch the spray: soft voice; Tideglass · Twin hollow: clean soft;
+    Tideglass · Quiet glass: dark soft; Tideglass · Reed body: clean thin;
+    Tideglass · Low arch: bass clean`,
   'strip:EQ+': `
     Default: clean soft; Spillway: deep punch; Throat: hard voice; Line 600: clean thin;
     Four Coils: bright punch; Albion: bright warm; Long Throw: punch warm; Red Room: bright dirty punch;
     Nine Stops: bright deep; Pinpoint: clean punch; Tracking Four: bright clean punch; Velvet: soft warm;
-    Balance: dark warm; Cutting Room: bright clean; Spillway EX: bright deep punch; Albion EX: bright warm`,
+    Balance: dark warm; Cutting Room: bright clean; Chest voice: clean voice; Floorboard: bass warm; Spillway EX: bright deep punch; Albion EX: bright warm`,
   'strip:Avenue': `
     Default, Flat transfer: clean soft; Cobalt lacquer: bright glue wide; Open windows: clean wide;
-    Night pressing: glue hard`,
+    Night pressing: glue hard; Felt hammer: drums punch; Paper cone: bass warm; Ribbon pair: clean wide`,
   'strip:Glue': `
     Default: clean glue; Light touch: clean glue soft; Keep the snap: drums punch;
     Parallel lift: glue hard punch; Opto · Float: glue slow soft; FET · Crack: dirty hard punch;
@@ -671,7 +675,8 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Last transmission: drone echo long strange; Dust chamber: dark room short`,
   'strip:MISTBANK': `
     Default, Slate chamber: calm warm; Drum booth: drums punch short; Across the gorge: echo long wide;
-    Candle vault: dark long warm; Dotted spill: echo swing; Suspended rain: bright long slow wide`,
+    Candle vault: dark long warm; Dotted spill: echo swing; Suspended rain: bright long slow wide;
+    Brush booth: drums short; Lead in marble: clean voice; Lantern choir: hall long wide; After the bow: long soft`,
   'constellation:highmist': `
     Default, Neon summit: bright hall long wide; Sublevel: dark deep hall long;
     Linen closet: room short soft; Sky bridge: bright high wide`,
@@ -710,7 +715,7 @@ export const presetSheet: Readonly<Record<string, string>> = {
   'strip:Dotted': 'Default: swing warm',
   'strip:SPACEDUB': `
     Default, Space dub · Radio return: long wobble; Deep space · 1968: dark long wild;
-    Airlock: bright short thin; Solar flare: bright wild; Low orbit: dark deep wobble;
+    Blue stairwell: echo short; Machine · Far beacon: dark wobble; Airlock: bright short thin; Solar flare: bright wild; Low orbit: dark deep wobble;
     Last transmission: long slow wild; Machine · Night flight: dark long; Machine · Ion wake: strange wobble;
     Machine · All engines: dark deep long wild; RE-201 · Dub throw: dirty warm wobble;
     SDE-3000 · Strata: clean wide; SDD-3000 · Copper: dirty warm; H3000 · Twin shift: clean short wide;

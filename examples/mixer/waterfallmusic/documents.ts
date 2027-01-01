@@ -1,3 +1,4 @@
+import { heldSounds, restoreHeldSounds, type HeldSounds } from '@waterfallsim/studio/scene/held-sound'
 import {
   mixerBuses,
   checkedReturns,
@@ -18,9 +19,9 @@ import {
   checkDestination,
   holds,
   instrumentChannels,
+  MusicProject,
   Px24XXL,
   type AudioDestination,
-  type MusicProject,
   type MusicTracks,
   readTrackLayout,
   withoutStudioReturn,
@@ -41,7 +42,7 @@ import {
   type Step,
   type TrackRouting,
 } from '@waterfallmusic/sdk/sequence'
-import type { MusicTransport } from '@waterfallmusic/sdk/transport'
+import { MusicTransport } from '@waterfallmusic/sdk/transport'
 import {
   canReach,
   openReturns,
@@ -55,6 +56,7 @@ import {
   type StudioModes,
 } from '@waterfallmusic/sdk/returns'
 import { checkedRange, type StepRange } from '@waterfallmusic/sdk/loop-clock'
+import { impliedSignature, type BeatUnit } from '@waterfallmusic/sdk/time-signature'
 import type { SongKey } from '@waterfallmusic/sdk/scales'
 import { highestA, lowestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
@@ -72,7 +74,11 @@ export interface MusicSong {
   version: typeof songVersion
   tempo: number
   length: number
+  /** Omitted for a naturally repeating score and the default meter. */
+  bars?: number
+  beatUnit?: BeatUnit
   loop: boolean
+  pingPong?: true
   concertA: number
   channels: MidiChannel[]
   chains: MidiChain[]
@@ -142,6 +148,9 @@ const optional = [
   'returns',
   'key',
   'loopRange',
+  'bars',
+  'beatUnit',
+  'pingPong',
 ] as const satisfies readonly (keyof MusicSong)[]
 
 // The sequencer owns both clocks, including the tempos outside Studio's dial range.
@@ -161,9 +170,8 @@ function fields(value: unknown, keys: readonly string[]) {
 }
 
 function savedGenerator(generator: GeneratorState) {
-  return generator.active || generator.px || generator.layer || Object.keys(generator.patches).length
-    ? { generator }
-    : {}
+  const { stages, active, px, layer, patches } = generator
+  return stages || active || px || layer || Object.keys(patches).length ? { generator } : {}
 }
 
 /** The apps of a list, each once and in the order in which a song keeps them. */
@@ -206,6 +214,10 @@ function score(sequence: Px24XXL, cache?: WeakMap<object, ScoreRow>) {
   return {
     tempo: sequence.tempo,
     length: sequence.length,
+    ...(sequence.chosenBars !== undefined ? { bars: sequence.chosenBars } : {}),
+    ...(sequence.signature.unit !== impliedSignature(sequence.length).unit
+      ? { beatUnit: sequence.signature.unit }
+      : {}),
     channels: rows.map(row => row.channel),
     chains: rows.map(row => row.chain),
     tracks: rows.map(row => row.track),
@@ -375,6 +387,7 @@ function readSong(text: string) {
     throw TypeError('Unexpected or missing song fields.')
   if (
     typeof song.loop !== 'boolean' ||
+    (song.pingPong !== undefined && song.pingPong !== true) ||
     !Number.isFinite(song.concertA) ||
     song.concertA < lowestA ||
     song.concertA > highestA
@@ -421,7 +434,9 @@ function readSong(text: string) {
     song.devices = readDevices(song.devices, song.trackLayout.midi, song.constellation ?? {})
   if (!Array.isArray(song.bypassedApps) || !same(known(song.bypassedApps), song.bypassedApps))
     throw TypeError('Invalid list of switched-off apps.')
-  sequence.clock(song.tempo, song.length)
+  sequence.clock(song.tempo, song.length, song.beatUnit)
+  if (song.beatUnit === impliedSignature(song.length).unit) throw RangeError('Unexpected default beat unit.')
+  sequence.setBars(song.bars)
   if (song.key !== undefined) {
     sequence.setKey(song.key)
     if (!same(sequence.key, song.key)) throw TypeError('Unexpected fields in the key.')
@@ -512,21 +527,33 @@ function summary(
   // Count each authored source once under its assigned channel. Sending it
   // to a second instrument or monitoring it must not multiply its note count.
   const hits = channelNumbers.map(() => 0)
+  const bars = sequence.bars
+  // A conditional step first sounds on its shift within the period. A fixed
+  // playback length can end before then without erasing the step.
+  const cells = (n: number) =>
+    sequence
+      .steps(n)
+      .slice(0, sequence.length)
+      .filter(({ velocity, shift = 0, bar = 1 }) => velocity > 0 && shift % bar < bars).length
   for (const n of channelNumbers) {
-    const index = sequence.track(n).channel - 1
+    const index = sequence.primary(n) - 1
     let count = hits[index] ?? 0
-    const take = routing[n - 1]?.take
-    if (take?.active) {
-      hits[index] = count + take.notes.filter(note => note.at < sequence.length * sequence.bars).length
-      continue
-    }
+    const { take, feed } = routing[n - 1] ?? {}
     const source = sequence.generator(n)
-    if (source.active) count += generatorPreview(sequence, n, source).notes.length
-    if (!source.active || source.layer)
-      count += sequence
-        .steps(n)
-        .slice(0, sequence.length)
-        .filter(s => s.velocity > 0).length
+    if (take?.active || feed || source.stages) {
+      // A tap would include the notes this track listens to and all repeats of
+      // its own pattern. Count each written step, roll note and phrase once.
+      if (take?.active)
+        count += take.notes.filter(note => note.velocity > 0 && note.at < sequence.length * bars).length
+      else if (sequence.pxEnabled(n)) count += cells(n)
+      const printed = sequence.printedSources(n)
+      for (const id of sequence.phraseSources(n))
+        if (!printed.includes(id))
+          count += generatorPreview(sequence, n, { active: id, patches: source.patches }).notes.length
+    } else {
+      if (source.active) count += generatorPreview(sequence, n, source).notes.length
+      if (!source.active || source.layer) count += cells(n)
+    }
     hits[index] = count
   }
   const routed = routing.some(route => route.feed || route.take || route.to) && {
@@ -618,6 +645,7 @@ export class MusicDocuments extends EventTarget {
       ...(Object.keys(returns).length ? { returns } : {}),
       ...(sequence.key ? { key: sequence.key } : {}),
       ...(this.transport.chosenRange ? { loopRange: this.transport.chosenRange } : {}),
+      ...(this.transport.pingPong ? { pingPong: true as const } : {}),
       ...this.written.score,
       samplerChannel: this.project.sampler.routing.channel,
       audioTo: channelNumbers.map(n => this.project.audioTo(n)),
@@ -659,43 +687,50 @@ export class MusicDocuments extends EventTarget {
       !same(current.routing, song.routing) ||
       current.tempo !== song.tempo ||
       current.length !== song.length ||
+      current.beatUnit !== song.beatUnit ||
+      current.bars !== song.bars ||
       !same(current.mixer?.midiNames, song.mixer?.midiNames)
     const settings = !same(current.settings, song.settings)
     const swing = current.settings.audioSwing !== song.settings.audioSwing
     return () =>
-      transport.revise(song.loop, song.loopRange, crossedOpen, () =>
-        project.revisit(
-          tracks,
-          song.mixer?.names,
-          song.audioTo,
-          song.submix ?? {},
-          song.sendModes,
-          song.stripFeeds ?? {},
-          song.returns ?? {},
-          state,
-          () => {
-            if (!same(current.constellation, song.constellation) || !same(current.devices, song.devices)) {
-              project.placements.restore(undefined, true)
-              project.setConstellation(song.constellation ?? {})
-              project.placements.restore(song.devices, true)
-            }
-            if (!same(current.bypassedApps, song.bypassedApps)) project.bypassedApps = song.bypassedApps
-            if (settings) receiver.restorePatch(current.settings, song.settings, song.tempo)
-            if (song.concertA !== receiver.tuning) receiver.tuneA(song.concertA)
-            for (const bus of buses) {
-              const channel = song.inputs[bus]
-              if (project.channel(bus) !== channel) project.receive(bus, channel)
-            }
-            if (scoreChanged) project.sequence.replaceFrom(sequence)
-            else project.sequence.hold([])
-            // Swing is a setting of the studio, but it moves every note.
-            if (swing && !scoreChanged) project.sequence.timingChanged()
-            // The key only helps to draw, so it alone never plans the notes again.
-            if (!same(project.sequence.key, song.key)) project.sequence.setKey(song.key)
-            local()
-            if (swap !== undefined) this.previous = swap
-          },
-        ),
+      transport.revise(
+        song.loop,
+        song.loopRange,
+        crossedOpen,
+        () =>
+          project.revisit(
+            tracks,
+            song.mixer?.names,
+            song.audioTo,
+            song.submix ?? {},
+            song.sendModes,
+            song.stripFeeds ?? {},
+            song.returns ?? {},
+            state,
+            () => {
+              if (!same(current.constellation, song.constellation) || !same(current.devices, song.devices)) {
+                project.placements.restore(undefined, true)
+                project.setConstellation(song.constellation ?? {})
+                project.placements.restore(song.devices, true)
+              }
+              if (!same(current.bypassedApps, song.bypassedApps)) project.bypassedApps = song.bypassedApps
+              if (settings) receiver.restorePatch(current.settings, song.settings, song.tempo)
+              if (song.concertA !== receiver.tuning) receiver.tuneA(song.concertA)
+              for (const bus of buses) {
+                const channel = song.inputs[bus]
+                if (project.channel(bus) !== channel) project.receive(bus, channel)
+              }
+              if (scoreChanged) project.sequence.replaceFrom(sequence)
+              else project.sequence.hold([])
+              // Swing is a setting of the studio, but it moves every note.
+              if (swing && !scoreChanged) project.sequence.timingChanged()
+              // The key only helps to draw, so it alone never plans the notes again.
+              if (!same(project.sequence.key, song.key)) project.sequence.setKey(song.key)
+              local()
+              if (swap !== undefined) this.previous = swap
+            },
+          ),
+        song.pingPong,
       )
   }
 
@@ -746,7 +781,7 @@ export class MusicDocuments extends EventTarget {
       project.restoreTracks(song.trackLayout, scene)
     })
     // The transport has heard of the new bars by now, so they do not stretch it.
-    transport.restorePosition(song.loopRange)
+    transport.restorePosition(song.loopRange, song.pingPong)
     this.previous = previous
     this.dispatchEvent(new Event('change'))
   }
@@ -759,9 +794,43 @@ export class MusicDocuments extends EventTarget {
   revert(): void {
     if (this.previous) this.open(this.previous.text, this.previous.scene)
   }
+  /** The song file that Swap back opens. */
+  get other() {
+    return this.previous?.text
+  }
+
+  /** Local recordings of the other song. Never part of its portable file. */
+  get otherSounds() {
+    return this.previous && heldSounds(this.previous.scene)
+  }
+
+  /** Start over. Swap back returns to the song that was here. */
+  clear(): void {
+    this.open(emptySong())
+  }
+  /** Open the song of an earlier visit, along with the one that it could swap back to. */
+  recover(json: string, other?: string, held?: HeldSounds, otherHeld?: HeldSounds): void {
+    const scene = {}
+    restoreHeldSounds(scene, held)
+    this.open(json, scene)
+    this.previous = other === undefined ? undefined : { text: other, scene: {} }
+    if (this.previous) restoreHeldSounds(this.previous.scene, otherHeld)
+  }
 }
 
-/** Three keys: save the song, open another one, and swap back to the one before. */
+/** The file of a desk that nobody has touched. */
+export function emptySong() {
+  const project = new MusicProject(),
+    transport = new MusicTransport(project)
+  try {
+    return new MusicDocuments(project, transport).save()
+  } finally {
+    transport.close()
+    project.close()
+  }
+}
+
+/** Four keys: start a song, save it, open another one, and swap back to the one before. */
 export class SongFiles extends LitElement {
   static override properties = { documents: { attribute: false } }
   static override styles = [
@@ -769,8 +838,8 @@ export class SongFiles extends LitElement {
     css`
       :host { display:grid; gap:10px; padding:10px; color:#21242a; background:#d6d7db;
         font:13px/1.4 Arial,sans-serif }
-      .actions { display:flex; gap:6px 10px; flex-wrap:wrap }
-      :is(button, music-key) { display:inline-flex; align-items:center; justify-content:center; min-height:34px; flex:auto; padding:4px 10px; gap:6px; border-radius:4px; color:#1c2229;
+      .actions { display:grid; grid-template-columns:1fr 1fr; gap:6px 10px }
+      :is(button, music-key) { display:inline-flex; align-items:center; justify-content:center; min-height:34px; padding:4px 10px; gap:6px; border-radius:4px; color:#1c2229;
         background:linear-gradient(#fff,#bcbfc7); box-shadow:inset 0 1px white,0 1px 1px #2224;
         border:1px solid #656872; font-weight:bold }
       :is(button, music-key):not([disabled]):hover { background:white; color:#12171d }
@@ -847,6 +916,11 @@ export class SongFiles extends LitElement {
       this.documents.load(text)
     }, 'Could not open this song.')
   }
+  private readonly clear = () => {
+    // The same goes for a slower file here.
+    this.listen()
+    this.attempt(() => this.documents.clear(), 'Could not start a song.')
+  }
   private readonly swap = () => {
     // A slower file picked before this swap must not replace either song.
     this.listen()
@@ -857,6 +931,7 @@ export class SongFiles extends LitElement {
     return html`
       <input type="file" hidden accept=".json,application/json" ${ref(this.picker)} @change=${this.open}>
       <div class="actions">
+        ${keyButton(html, { label: 'New' }, html`${icon('plus', 16)}New`, this.clear)}
         ${keyButton(html, { label: 'Save' }, html`${icon('share', 16)}Save`, this.save)}
         ${keyButton(html, { label: 'Open' }, html`${icon('folder', 16)}Open`, () => this.picker.value?.click())}
         ${keyButton(html, { label: 'Swap back', disabled: !this.documents.canRevert }, html`${icon('swap', 16)}Swap back`, this.swap)}
@@ -871,7 +946,7 @@ export function documentsApp(documents: MusicDocuments): DesktopApp {
   return {
     id: 'documents',
     title: 'Song Files',
-    description: 'Save a song, open another one, or swap back to the one before.',
+    description: 'Start or save a song, open another one, or swap back to the one before.',
     icon: 'json',
     width: 340,
     view: () => html`<music-song-files .documents=${documents}></music-song-files>`,

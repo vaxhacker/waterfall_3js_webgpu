@@ -14,7 +14,7 @@ import { isField, settingLabel } from '@waterfallsim/studio/ui/catalog'
 import type { MusicSong } from '@waterfallmusic/sdk/documents'
 import { devices } from '@waterfallmusic/sdk/constellation/bank'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
-import { generators } from '@waterfallmusic/sdk/generators/bank'
+import { generators, type GeneratorStage } from '@waterfallmusic/sdk/generators/bank'
 import { midiControls, midiDevices, type MidiControl } from '@waterfallmusic/sdk/midi-effects'
 import { openReturns } from '@waterfallmusic/sdk/returns'
 import { leaves, type Change, type SongField } from '@waterfallmusic/sdk/song-changes'
@@ -112,10 +112,30 @@ export function songTitle(
       if (moved) return moved
       const power = first(left.bypassed, right.bypassed) ?? first(right.bypassed, left.bypassed)
       if (power) return named(device('chain:' + power) + ' · Power', part(n))
+      const layer =
+        first(left.layered ?? [], right.layered ?? []) ?? first(right.layered ?? [], left.layered ?? [])
+      if (layer) return named(device('chain:' + layer) + ' · Layer input', part(n))
     }
-    const from = previous.tracks[i]!.generator?.active,
-      to = song.tracks[i]!.generator?.active
-    if (from !== to) return named((to ? 'Add ' : 'Remove ') + device('generator:' + (to || from)), part(n))
+    const old = previous.tracks[i]!.generator
+    const next = song.tracks[i]!.generator
+    if (old?.stages || next?.stages) {
+      const list = (state: typeof old): GeneratorStage[] =>
+        state?.stages ?? [{ id: state?.active ?? 'px', after: 0 }]
+      const key = ({ id }: { id: string }) => (id === 'px' ? id : 'generator:' + id)
+      const before = list(old),
+        after = list(next)
+      const moved = movement(before.map(key), after.map(key), '', part(n))
+      if (moved) return moved
+      for (const [index, stage] of after.entries()) {
+        const prior = before[index]!
+        if (prior.after !== stage.after) return named('Move ' + device(key(stage)), part(n))
+        if (!!prior.bypass !== !!stage.bypass) return named(device(key(stage)) + ' · Power', part(n))
+        if (!!prior.layer !== !!stage.layer) return named(device(key(stage)) + ' · Layer input', part(n))
+      }
+    } else if (old?.active !== next?.active) {
+      const id = next?.active || old?.active
+      if (id) return named((next?.active ? 'Add ' : 'Remove ') + device('generator:' + id), part(n))
+    }
   }
   const inputs = [...mixerBuses.map(({ id }) => id), 'Sampler'] as const
   for (const bus of inputs) {
@@ -179,7 +199,7 @@ export function songTitle(
     if (field === 'bank') return named('Pattern · ' + (end === 'playing' ? 'Launch' : words(end)), part(n))
     if (field === 'pattern') return named('PX-24XXL · Lanes', part(n))
     if (field === 'generator') {
-      const id = song.tracks[n - 1]!.generator?.active
+      const id = model === 'patches' ? lead.path[4] : song.tracks[n - 1]!.generator?.active
       const spec = id && generators[id]
       if (spec)
         return named(spec.title + ' · ' + (spec.dials.find(d => d.key === end)?.label ?? words(end)), part(n))
@@ -260,13 +280,9 @@ export function songTitle(
     }
     return named(label, 'Main')
   }
-  return named(
-    group === 'concertA'
-      ? 'Concert A'
-      : group === 'length'
-        ? 'Bar length'
-        : group === 'key'
-          ? 'Piano Roll · Key'
-          : words(group!),
-  )
+  if (group === 'concertA') return named('Concert A')
+  if (group === 'bars') return named('Song bars')
+  if (group === 'beatUnit' || group === 'length') return named('Time signature')
+  if (group === 'pingPong') return named('Ping-Pong loop')
+  return named(group === 'key' ? 'Piano Roll · Key' : words(group!))
 }

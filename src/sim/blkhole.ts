@@ -3,12 +3,17 @@ import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
 import { holeFields, type HoleFrame } from '@waterfallsim/studio/scene/blkhole-design'
 import { holeProcessor, holeSource } from '@waterfallsim/studio/scene/blkhole-processor'
+import { atRate, hasSong, soundShelf } from '@waterfallsim/studio/scene/held-sound'
 
 const install = audioModule(holeSource)
 
+/** The name of a strip's tank among the held sounds of a song. */
+export const holeName = (strip: string) => 'BLKH0LE ' + strip
+
 /** Load only when inserted and wet. The dry route remains available on
- * failure. A moving rack crossfades sends into one shared, persistent tank. */
-export function blkholeInsert(destination: AudioNode) {
+ * failure. A moving rack crossfades sends into one shared, persistent tank.
+ * With a strip, a frozen tail is kept in the song and outlives this output. */
+export function blkholeInsert(destination: AudioNode, strip?: string) {
   const ctx = destination.context
   const nodes = audioNodes(ctx)
   const inlet = nodes.gain(1), outlet = nodes.gain(0)
@@ -21,8 +26,16 @@ export function blkholeInsert(destination: AudioNode) {
   let mix = 0, pending = false, generation = 0
   let retire: (() => void) | undefined
   // The live pedal never changes the stored Freeze bit or the undo history.
-  let pedal = false
+  let pedal = false, latched = false
+  // The tank closes with its output, and when Mix or Bypass rests it.
+  let shelf: ReturnType<typeof soundShelf> | undefined
+  // What the tank held when its input closed. The pedal closes it too.
+  let tail: Float32Array[] | undefined
+  function store() {
+    if (tail && latched && shelf && shelf.read()?.parts !== tail) shelf.keep({ parts: tail })
+  }
   function publish() {
+    if (!pedal && current.audioHoleHold < .5) tail = undefined
     node?.port.postMessage(pedal ? { ...current, audioHoleHold: 1 } : current)
   }
   function hold(down: boolean) {
@@ -48,11 +61,35 @@ export function blkholeInsert(destination: AudioNode) {
       inlet.disconnect(node)
       node.disconnect()
       node.onprocessorerror = null
-      node.port.onmessage = null
-      node.port.postMessage('close')
-      node.port.close()
+      const port = node.port
+      // A Freeze message can already be on its way from this output. Drain
+      // the port through the close acknowledgement, even after disconnect.
+      if (latched && shelf && !tail && !shelf.read()) {
+        const target = shelf, token = generation
+        let last: Float32Array[] | undefined
+        const done = () => {
+          clearTimeout(timeout)
+          port.onmessage = null
+          port.close()
+        }
+        // A context that has already stopped may never acknowledge.
+        const timeout = setTimeout(done, 1000)
+        port.onmessage = ({ data }) => {
+          if (data === 'closed') return done()
+          if (Array.isArray(data) && token === generation && latched && target.read()?.parts === last) {
+            last = data
+            target.keep({ parts: data })
+          }
+        }
+        port.postMessage('close')
+      } else {
+        port.onmessage = null
+        port.postMessage('close')
+        port.close()
+      }
       node = undefined
     }
+    tail = undefined
     pending = false
     ready = undefined
     meters.values.fill(0)
@@ -69,12 +106,24 @@ export function blkholeInsert(destination: AudioNode) {
     try {
       await install(ctx)
       if (token !== generation || ctx.state === 'closed') return
+      if (strip && hasSong(ctx)) shelf ??= soundShelf(ctx, holeName(strip), strip)
+      const held = current.audioHoleHold >= .5
+      // Freeze can have been released while nothing played.
+      if (!held) shelf?.drop()
+      const sound = held ? shelf?.read() : undefined
       node = new AudioWorkletNode(ctx, holeProcessor, {
-        channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2], processorOptions: current,
+        channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2],
+        processorOptions: { settings: current, held: sound && atRate(sound, ctx.sampleRate) },
       })
       node.onprocessorerror = failed
-      node.port.onmessage = (event: MessageEvent<Float32Array>) => {
-        meters.values.set(event.data)
+      node.port.onmessage = ({ data }: MessageEvent<Float32Array | Float32Array[]>) => {
+        if (Array.isArray(data)) {
+          if (!pedal && !latched) return
+          tail = data
+          store()
+          return
+        }
+        meters.values.set(data)
         pending = false
       }
       inlet.connect(node).connect(outlet)
@@ -95,6 +144,8 @@ export function blkholeInsert(destination: AudioNode) {
     else retire = afterFade(ctx, 0.22, release)
   }
   function update(frame: HoleFrame, enabled: boolean) {
+    latched = frame.audioHoleHold >= .5
+    if (!latched) shelf?.drop()
     if (!enabled || frame.audioHoleBypass >= .5 || !frame.audioHoleMix) return silence()
     retire?.()
     retire = undefined
@@ -106,7 +157,10 @@ export function blkholeInsert(destination: AudioNode) {
     }
     mix = frame.audioHoleMix / 100
     if (meters.state === 'idle' || (meters.state === 'unavailable' && !failure.lasts)) ready = load(++generation)
-    else if (node && changed) publish()
+    else if (node && changed) {
+      publish()
+      store()
+    }
     sync()
   }
   function read() {

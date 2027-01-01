@@ -236,6 +236,7 @@ test('mixed files include each instrument once when a return plays through anoth
     submix(paths, _, feeds, returns) { this.paths = paths; this.returns = returns }
     updateScene(frame) { this.frame = frame }
     schedule() {}
+    suspend() {}
     async startRendering() {
       const sounds = bus => this.listen(bus, 0, .02)[0].some(x => x)
       const sent = sounds(a) && this.frame.audioMixFallsTapeA > -60
@@ -487,6 +488,26 @@ test('export opens on the next Play downbeat after Stop, then turns only later p
   }
 })
 
+test('the export rack hears the resolved Root on its first and later frames', async t => {
+  const { song } = desk(t)
+  song.tune({ audioRoot: 110 })
+  song.connect('audioRoot', 1, true)
+  song.setConstellation({ tinharp: { ...fresh('tinharp'), on: true } })
+  const updates = [], pulses = []
+  t.mock.method(devices.tinharp, 'create', ctx => ({
+    update(_patch, root) { updates.push([ctx.currentTime, root]) },
+    close() {},
+    pulse(_patch, frame) { pulses.push([ctx.currentTime, frame.root]) },
+  }))
+  await renderSong(song, .4, undefined, { start: 1 })
+  assert.equal(updates[0][0], 0)
+  assert.ok(new Set(updates.map(([, root]) => root)).size > 1)
+  assert.ok(pulses.length > 1)
+  for (const [time, root] of [...updates, ...pulses])
+    assert.equal(root, song.frame(1 + time, true, true).audioRoot)
+  assert.equal(song.live.audioRoot, 110, 'export leaves the original project at rest')
+})
+
 test('a muted modulator track moves a different track by the same amount in Play and export', async t => {
   const { song, transport } = desk(t)
   song.addMidiTrack()
@@ -634,8 +655,15 @@ test('solo prints and paired stems fold the tail after their own compensated bar
 
 test('a file fails when an EQ of the song cannot move, also one that a lane opens later', async t => {
   // It played at rest, up to 17 dB louder than the song, and nobody was told.
-  const before = globalThis.OfflineAudioContext, length = 8192
-  t.after(() => { globalThis.OfflineAudioContext = before })
+  const length = 8192
+  // studio() also installs a worklet constructor for each offline graph.
+  const before = ['AudioWorkletNode', 'OfflineAudioContext'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)])
+  t.after(() => {
+    for (const [key, was] of before) {
+      if (was) Object.defineProperty(globalThis, key, was)
+      else delete globalThis[key]
+    }
+  })
   let broken = false
   const { studio } = await import('./moving-graph.mjs'), nothing = () => {}
   const moving = await bundle(`

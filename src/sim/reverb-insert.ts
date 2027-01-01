@@ -17,7 +17,7 @@ export interface SpaceLibrary {
 const fallback = new WeakMap<BaseAudioContext, SpaceLibrary>()
 export function roomProcessor(
   nodes: ReturnType<typeof audioNodes>, gate: GainNode, wet: GainNode, signal: AbortSignal,
-  library?: SpaceLibrary,
+  library?: SpaceLibrary, strip?: string,
 ) {
   const ctx = nodes.ctx
   let spaces = library ?? fallback.get(ctx)
@@ -28,14 +28,15 @@ export function roomProcessor(
   }
   gate.channelCount = 2
   gate.channelCountMode = 'explicit'
-  return createReverb(nodes, gate, wet, spaces.gorge, spaces.read, signal, spaces.rooms, spaces.onProcessorFailure)
+  return createReverb(nodes, gate, wet, spaces.gorge, spaces.read, signal, spaces.rooms, spaces.onProcessorFailure, strip)
 }
 
 type Frame = typeof insertReverbDefaults & { audioTempo: number; loudness?: number; audioClockRooms?: boolean }
 
 // Preserve one room per insert across rack edits. Its wet history can be
 // seconds long. Only the dry route and the feed into the room need to move.
-export function reverbInsert(destination: AudioNode, library?: SpaceLibrary) {
+// With a strip, Hold capture and Spectral freeze are kept in the song that plays.
+export function reverbInsert(destination: AudioNode, library?: SpaceLibrary, strip?: string) {
   const ctx = destination.context
   const nodes = audioNodes(ctx)
   const inlet = nodes.gain(1)
@@ -47,7 +48,7 @@ export function reverbInsert(destination: AudioNode, library?: SpaceLibrary) {
     const pending = new AbortController()
     const gate = nodes.gain(0)
     const wet = nodes.gain(0)
-    const play = roomProcessor(nodes, gate, wet, pending.signal, library)
+    const play = roomProcessor(nodes, gate, wet, pending.signal, library, strip)
     inlet.connect(gate)
     wet.connect(outlet)
     return {

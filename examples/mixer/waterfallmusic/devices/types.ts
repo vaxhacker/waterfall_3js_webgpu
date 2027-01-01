@@ -164,6 +164,10 @@ export interface AudioFrame extends Score {
   /** When successive laps differ, play this score after the opening instead
    * of repeating the first. Both scores have the same length. */
   following?: Score
+  /** Only for a device that follows laps. Skip these leading frames when
+   * carrying tails to the next pass. Count the earlier, already released
+   * strikes without playing them. Held keys are in the regular notes. */
+  preroll?: { frames: number; notes: readonly Hit[] }
   /** The transport will repeat this score. */
   loop?: boolean
   /** The host joins the ends of this buffer. Leave them uncut, without a fade. */
@@ -267,8 +271,9 @@ export interface Device {
   /** Seconds of crossfade at the loop point, for a device that runs on from one
    * pass into the next. The host renders two passes in one go, as a score twice
    * as long, so every voice, filter and echo carries over. Zero starts each
-   * pass from silence. */
-  carries?: (patch: Patch) => number
+   * pass from silence. For a single repeating score a device can skip this
+   * work when its last note finishes before the join. */
+  carries?: (patch: Patch, score?: Score) => number
   /** Read all bars of the song at once, however many it has, without asking for
    * more. For a process that carries a value from one bar into the next. */
   whole?: (patch: Patch) => boolean

@@ -14,6 +14,8 @@ import {
   padsFor,
   padSettings,
   cuts,
+  moveCut,
+  cutBounds,
   detectCuts,
   fieldFor,
   response,
@@ -129,9 +131,11 @@ class LegoweltDrum extends LitElement {
     const field = this.shadowRoot?.activeElement
     if (field instanceof HTMLInputElement && field.type === 'number') {
       field.blur()
-      // The rack publishes its new patch after this gesture. Audition the
-      // committed mapping now, including layers that share the new note.
-      if (field.closest('.note') && field.valueAsNumber !== padNote(face.patch, this.pad)) {
+      // Read the committed length and note layers before the rack redraws.
+      // Standalone faces can supply just a snapshot and a change callback.
+      face = this.face
+      if (face.readPatch) face = { ...face, patch: face.readPatch() }
+      else if (field.closest('.note') && field.valueAsNumber !== padNote(face.patch, this.pad)) {
         face = { ...face, patch: { ...face.patch, ['note' + this.pad]: field.valueAsNumber } }
       }
     }
@@ -168,16 +172,19 @@ class LegoweltDrum extends LitElement {
     if (this.keys.delete(key)) this.input.up(key)
   }
   // A control can send its final input after another finger selects a pad.
-  // Its edit belongs only to the snapshot that supplied it.
+  // Keep the original pad identity but include edits since the last draw.
   private edits() {
     const { pad, kit, p } = this
-    return (values: Patch, preserveCuts = false) => {
+    return (edit: Patch | ((now: Patch) => Patch | undefined), preserveCuts = false) => {
       if (!this.isConnected || this.pad !== pad || this.kit !== kit || this.p !== p) return
+      const now = this.face.readPatch ? padSettings(this.face.readPatch(), pad) : p
+      const values = typeof edit === 'function' ? edit(now) : edit
+      if (!values) return
       if ('slice' in values || 'pick' in values || 'chop' in values) {
         this.marker = undefined
         this.playedSlice = undefined
       }
-      this.face.change(padEdit(p, pad, values, preserveCuts), { preset: kit })
+      this.face.change(padEdit(now, pad, values, preserveCuts), { preset: kit })
     }
   }
   private slider(key: string, title?: string, unit = '') {
@@ -291,46 +298,46 @@ class LegoweltDrum extends LitElement {
     const marks = chop ? boundaries : loop ? [loopA, loopB] : [a, b]
     const l = chop ? marks[slice]! : marks[0]!,
       r = chop ? marks[slice + 1]! : marks[1]!
-    const cut = (j: number, value: number) => {
-      if (j < 1 || j >= edges.length - 1 || !Number.isFinite(value)) return
-      const next = Math.min(edges[j + 1]! - 1, Math.max(edges[j - 1]! + 1, Number(value.toFixed(2))))
-      if (next !== edges[j]) change({ ['cut' + j]: next })
-    }
+    const cut = (j: number, target: number, relative = false) =>
+      change(now => {
+        if (!relative) return moveCut(now, j, target)
+        const range = cutBounds(cuts(now), j)
+        if (range) return moveCut(now, j, range.value + target)
+      })
     const marker = (v: number, j: number) => {
       const path = 'M' + 6.4 * v + ' 0V100m0 -99h' + (j === marks.length - 1 ? -8 : 8) + 'v6'
       if (!chop || j === 0 || j === marks.length - 1)
         return svg`<path d=${path} class="marker" stroke-width="2" fill="none"/>`
-      const min = edges[j - 1]! + 1,
-        max = edges[j + 1]! - 1
+      const { min, max, value } = cutBounds(edges, j)!
       const nudge = (e: KeyboardEvent) => {
         if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return
         const step = e.shiftKey ? 0.01 : 1
-        let next = edges[j]!
+        let next: number
         switch (e.key) {
           case 'ArrowLeft':
           case 'ArrowDown':
-            next -= step
+            next = -step
             break
           case 'ArrowRight':
           case 'ArrowUp':
-            next += step
+            next = step
             break
           case 'Home':
-            next = min
+            next = 0
             break
           case 'End':
-            next = max
+            next = 100
             break
           default:
             return
         }
         e.preventDefault()
         e.stopPropagation()
-        cut(j, next)
+        cut(j, next, e.key.startsWith('Arrow'))
       }
       return svg`<path d=${path} class="marker" stroke-width="2" fill="none" tabindex="0" role="slider"
-        aria-label=${'Slice boundary ' + j} aria-valuemin=${min} aria-valuemax=${max} aria-valuenow=${edges[j]}
-        aria-valuetext=${Number(edges[j]!.toFixed(2)) + '% of trim'} @keydown=${nudge}/>`
+        aria-label=${'Slice boundary ' + j} aria-valuemin=${min} aria-valuemax=${max} aria-valuenow=${value}
+        aria-valuetext=${value + '% of trim'} @keydown=${nudge}/>`
     }
     const move = (e: PointerEvent) => {
       const target = e.currentTarget as SVGSVGElement

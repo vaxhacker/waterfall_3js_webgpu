@@ -31,9 +31,14 @@ export function cloudKernel(rate: number, initial: Frame) {
     machine = +(Math.round(s.audioDubModel) === 1)
   }
   update(initial)
-  function process(_t: number, left: Float32Array | undefined, right: Float32Array | undefined,
-    outL: Float32Array, outR: Float32Array) {
-    const count = outL.length
+
+  // Keep the 128-frame clock of the live worklet, matey. A short offline
+  // buffer must carry on the same orbit. Recomputing the wandering pitch
+  // at every call puts later partials out of phase, even at the same RMS.
+  const period = 128
+  let remaining = 0, moving = false, a = 0, b = 0, step = 0, ca = 1, sa = 0, c = 1, d = 0
+  function prepare() {
+    const count = period
     phase += count / (rate * .71)
     if (phase >= 1) {
       phase -= 1
@@ -43,19 +48,25 @@ export function cloudKernel(rate: number, initial: Frame) {
     wander += (1 - Math.exp(-count / (.48 * rate))) * (goal - wander)
     const target = s.audioDubCenter * 2 ** (wander * s.audioDubDrift * .018)
     center += (1 - Math.exp(-count / (.026 * rate))) * (target - center)
-    const moving = Math.round(s.audioDubModel) === 1
+    moving = Math.round(s.audioDubModel) === 1
     if (moving || machine > .0001) {
       for (let j = 0; j < steps.length; j++) {
         const drift = 1 + .00035 * s.audioDubDrift * Math.sin(angle * (j + 1) + wander * (j + 2))
         steps[j] = 2 * Math.PI * Math.min(.44, ratios[j]! * center * drift / (rate * 2))
       }
     }
-    const a = 1 - Math.exp(-2 * Math.PI * center * .64 / rate)
-    const b = 1 - Math.exp(-2 * Math.PI * center * 1.55 / rate)
-    const step = 2 * Math.PI * .37 * s.audioDubSwing / (100 * rate)
-    const ca = Math.cos(step), sa = Math.sin(step)
-    let c = Math.cos(angle), d = Math.sin(angle), peak = 0
-    for (let i = 0; i < count; i++) {
+    a = 1 - Math.exp(-2 * Math.PI * center * .64 / rate)
+    b = 1 - Math.exp(-2 * Math.PI * center * 1.55 / rate)
+    step = 2 * Math.PI * .37 * s.audioDubSwing / (100 * rate)
+    ca = Math.cos(step), sa = Math.sin(step)
+    c = Math.cos(angle), d = Math.sin(angle)
+    remaining = count
+  }
+  function process(_t: number, left: Float32Array | undefined, right: Float32Array | undefined,
+    outL: Float32Array, outR: Float32Array) {
+    let peak = 0
+    for (let i = 0; i < outL.length; i++) {
+      if (!remaining) prepare()
       size += smooth * (s.audioDubSize - size)
       decay += smooth * (s.audioDubDecay - decay)
       regen += smooth * (s.audioDubRegen - regen)
@@ -119,11 +130,12 @@ export function cloudKernel(rate: number, initial: Frame) {
       d = d * ca + prev * sa
       if (valid < length) valid++
       if (++cursor === length) cursor = 0
+      if (!--remaining) angle = (angle + period * step) % (2 * Math.PI)
     }
-    angle = (angle + count * step) % (2 * Math.PI)
     meter[0] = Math.max(peak, meter[0]! * .97)
   }
   function reset() {
+    remaining = 0
     valid = envelope = lo = hi = power = meter[0] = 0
     memory.fill(0)
   }

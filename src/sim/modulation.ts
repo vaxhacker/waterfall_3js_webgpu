@@ -364,11 +364,12 @@ function sample(
       out.lfoClock = clock
       feedbackAt(clock)
       const time = origin.time + (j + 1) / samples
+      // Match initialClock and the song reader. Restoring a reordered clock looks like an edit to history.
       clock = {
         time,
-        triggers: clock.triggers,
         cycles: channels.map((id, i) => clock.cycles[i]! + frequency(out, id) / samples),
         signals: channels.map((id) => (oscillator(out, id, time) * out[`depth${id}`]) / 100),
+        triggers: clock.triggers,
       }
     }
     cache.set(owner, clock)

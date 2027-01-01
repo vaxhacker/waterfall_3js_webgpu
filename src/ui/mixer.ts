@@ -105,9 +105,7 @@ export class SoundMixer extends AudioPanel {
   }
   /** Tells one owner of a strip from the next on a desk that adds and removes tracks. */
   declare stripOwner?: (id: TrackId) => unknown
-  private get fed() {
-    return this.audioStrips && [...this.audioStrips].flatMap(([id, info]) => info.input ? id : [])
-  }
+  private fed: readonly Bus[] | undefined
   /** Another word for Master, on a desk that has one. */
   declare mainName?: string | undefined
   private channelName(id: TrackId) {
@@ -122,6 +120,12 @@ export class SoundMixer extends AudioPanel {
     .filter(id => id === 'Master' || isReturn(id) || !this.audioStrips || this.audioStrips.has(id))
     .map(id => ({ id, name: this.channelName(id) }))
   declare stripRack?: StripRack
+  // A desk with its own strips and device rack supplies live samples directly.
+  // Each strip checks its controls. Scanning every simulator setting first
+  // costs more than distributing a sample to those strips.
+  protected override get audioView() {
+    return this.audioStrips && this.stripRack ? undefined : super.audioView
+  }
   /** The embedding host owns playback and its controls. */
   declare externalTransport?: boolean
   /** Set false for a host without a haptic output, independently of its routing labels. */
@@ -292,12 +296,17 @@ export class SoundMixer extends AudioPanel {
 
     if (this.haptics === false) this.haptic = false
     if (this.audioStrips) {
+      // Both return strips and their editors read the same list this frame.
+      const fed: Bus[] = []
+      for (const [id, info] of this.audioStrips) if (info.input) fed.push(id)
+      this.fed = fed
       if (this.chooseInitial || !this.present(this.track)) {
         this.chooseInitial = false
         this.track = sourceIds.find(id => this.audioStrips?.get(id)?.input) ?? this.audioStrips.keys().next().value ?? 'Master'
       }
       return
     }
+    this.fed = undefined
     // Source controls establish membership, independently of dry gain,
     // mute, solo or transport. A routed level can wake up from zero. Keep
     // its slot through subsequent silences and append new sources at the end.

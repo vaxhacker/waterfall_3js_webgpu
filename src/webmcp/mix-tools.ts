@@ -1,6 +1,5 @@
-import { sceneCatalog } from '@waterfallsim/studio/scene/scene-search'
 import type { AgentTool } from '@waterfallsim/studio/automation/host'
-import { choiceKeys, named, number, object, oneOf, searchScenes, text } from '@waterfallsim/studio/automation/input'
+import { choiceKeys, namedScene, number, object, oneOf, text } from '@waterfallsim/studio/automation/input'
 
 const endings = ['apply', 'keep', 'cancel'] as const
 
@@ -17,7 +16,7 @@ export const mixTools: readonly AgentTool[] = [
     annotations: {},
     run(host, args) {
       const position = number(args, 'position', 0, 100), seconds = number(args, 'sweep_seconds', 0.25, 30)
-      const scene = args.scene === undefined ? undefined : named(sceneCatalog(), text(args, 'scene'), 'scene', searchScenes)
+      const scene = args.scene === undefined ? undefined : namedScene(text(args, 'scene'))
       if (!scene && !host.mix) throw Error('No mix is open. Give scene to start one with the scene on screen.')
       if (!scene && position === undefined && seconds === undefined) throw Error('Give scene, position or sweep_seconds.')
       if (scene) host.startMix(scene.index)

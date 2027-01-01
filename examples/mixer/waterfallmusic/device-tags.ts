@@ -72,6 +72,7 @@ export interface DeviceTags {
 export const deviceFolders: Record<TaggedKind, Record<string, Record<string, readonly DeviceTag[]>>> = {
   midi: {
     'Step sequencers': {
+      roll: ['generator', 'chords', 'melody', 'length', 'velocity'],
       px: ['generator', 'steps', 'drums', 'melody', 'rhythm'],
       'generator:splitcurrent': ['generator', 'steps', 'melody', 'rhythm'],
       'generator:onedrop': ['generator', 'steps', 'melody', 'random'],
@@ -376,6 +377,7 @@ export const deviceFolders: Record<TaggedKind, Record<string, Record<string, rea
 // work it, which nobody needs before it is on a track. A device without a line
 // here has help that is already short and reads like one.
 const help: Record<string, string> = {
+  roll: 'A grid for notes, chords and velocity. Edits take over from the pattern or input.',
   px: 'A step sequencer with 17 patterns for each channel.',
   wf33: 'Four sounds blended with one stick.',
   sampler: 'Sixteen pads of recorded takes, or one pad across the whole keyboard.',
@@ -721,8 +723,8 @@ const words: Record<string, string> = {
   'strip:Spectrum': 'spectral',
   'constellation:prismist': 'spectral',
   'constellation:cavern': 'echo room feedback',
-  'strip:Reverb': 'hall room plate spring gated reverse canyon',
-  'strip:BLKH0LE': 'hall shimmer reverse',
+  'strip:Reverb': 'hall room plate spring gated reverse canyon impulse response convolution',
+  'strip:BLKH0LE': 'hall shimmer reverse black hole blackhole',
   'strip:MISTBANK': 'room diffusion',
   'constellation:highmist': 'shimmer',
   'chain:bufferbend': 'stutter',

@@ -184,6 +184,41 @@ test("burst halfway readings track a known change and leave a flat path blank", 
 	}
 });
 
+test("level steps time a boost in both directions, including lookahead and long recovery", async () => {
+	const path = (db, advance = 0, recovery = 11) => async (s) => {
+		const frames = advance * 48;
+		const gained = new Float32Array(s.left.length);
+		for (let i = 0; i + frames < gained.length; i++) {
+			const ms = i / 48;
+			const active = (ms >= 503 - advance && ms < 510 + recovery)
+				|| (ms >= 1503 - advance && ms < 1800 + recovery);
+			gained[i + frames] = s.left[i] * (active ? 10 ** (db / 20) : 1);
+		}
+		return { ...stereo(gained), latencyFrames: frames };
+	};
+	for (const gain of [6, -6]) {
+		const hit = await p.bursts(path(gain, 5));
+		for (const c of hit.changes) {
+			near(c.cut, -gain);
+			assert.equal(c.attack, -2);
+			assert.equal(c.recovery, 11);
+			assert.equal(c.unfinished, false);
+		}
+	}
+	const slow = await p.bursts(path(3, 0, 912));
+	for (const c of slow.changes) {
+		assert.equal(c.attack, 3);
+		assert.equal(c.recovery, null);
+		assert.equal(c.unfinished, true);
+	}
+	const quiet = await p.bursts(path(0.2));
+	for (const c of quiet.changes) {
+		assert.equal(c.attack, null);
+		assert.equal(c.recovery, null);
+		assert.equal(c.unfinished, false);
+	}
+});
+
 test("declared processing delay leaves a unity burst flat", async () => {
 	const delayed = (latencyFrames) => async (signal) => {
 		const shift = (x) => {
@@ -457,6 +492,14 @@ async function checkStripWorklets(window, factory, select) {
 		}
 	};
 	await assert.rejects(read(), /Avenue did not start/);
+	// A hosted insert can fail after its initial readiness check.
+	failAtStart = false;
+	const mist = await select("constellation:highmist");
+	await assert.rejects(
+		mist.path(new window.AbortController().signal)(signal),
+		/High Mist Inn processor unavailable/,
+	);
+	assert.equal(stopped, true);
 	for (const effect of ["Converter", "Glue", "Tape"]) {
 		const insert = await select(effect);
 		for (failAtStart of [false, true]) {
@@ -598,7 +641,9 @@ test("the desktop lab compares offline probes without touching the project or st
 			await assert.rejects(path(stereo(tone(440))), /Insert processor unavailable/);
 		}
 		if (key.startsWith("strip:EQ+:")) {
-			assert.equal(host.factory.names.length, 1);
+			assert.equal(host.factory.names.length, key === "strip:EQ+:master" ? 3 : 1);
+			if (key === "strip:EQ+:master")
+				assert.deepEqual([...host.factory.names], ["Cutting Room", "Chest voice", "Floorboard"]);
 			assert.ok(host.factory.title.endsWith(host.factory.names[0]), key);
 		}
 		const source = key === "master:limiter" ? "limiter"
@@ -621,6 +666,23 @@ test("the desktop lab compares offline probes without touching the project or st
 	await click("Pin reference");
 	await measure();
 	assert.match(readout(), /RMS 0\.00 dB/);
+	// A failed probe must not leave the previous reading available to pin.
+	const reference = host.pinned;
+	const replace = root.querySelector(".bar music-key, .bar button");
+	assert.equal(replace.textContent.trim(), "Replace reference");
+	await pick("strip:Gate");
+	await host.run();
+	await host.updateComplete;
+	assert.match(root.querySelector("[role=alert]").textContent, /Insert processor unavailable/);
+	assert.equal(host.current, undefined);
+	assert.equal(root.querySelector(".screen, .bar"), null);
+	replace.click();
+	assert.equal(host.pinned, reference);
+	await pick("master:limiter");
+	assert.equal(root.querySelector(".screen, .bar"), null);
+	await measure();
+	assert.match(readout(), /Ref · Main limiter/);
+	assert.match(readout(), /RMS 0\.00 dB/);
 	await click("Spectrum");
 	assert.match(readout(), /Averaged spectrum/);
 	await click("Envelope");
@@ -641,6 +703,7 @@ test("the desktop lab compares offline probes without touching the project or st
 		await host.run();
 		await host.updateComplete;
 		assert.match(root.querySelector("[role=alert]")?.textContent ?? "", /EQ could not load/);
+		assert.equal(root.querySelector(".screen, .bar"), null);
 	}
 	assert.equal(desk.transport.playing, false);
 	assert.deepEqual(errors, []);

@@ -4,6 +4,7 @@ import { timeControls, timeStyles } from '@waterfallmusic/sdk/devices/one-time'
 import { envelopes, envelopeStyles } from '@waterfallmusic/sdk/devices/one-envelopes'
 import { modulationPanel, modulationStyles } from '@waterfallmusic/sdk/devices/one-matrix'
 import { css, html, nothing, type TemplateResult } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
 import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import { tableDisplay } from '@waterfallmusic/sdk/devices/one-table'
 import { sampleBounds, waveEdit } from '@waterfallmusic/sdk/devices/sample-edits'
@@ -13,8 +14,7 @@ import { region, settingsFor } from '@waterfallmusic/sdk/devices/one-engine'
 import { toneRate } from '@waterfallmusic/sdk/devices/one-tones'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
 
-// A partial wheel step is in the dial's units. Lit can reuse an input
-// across fields, including Hz and ratios, so check the field as well.
+// A partial wheel step belongs to the dial and scale that received it.
 const wheels = new WeakMap<RotaryDrag, { input: HTMLInputElement; key: string; dial: RotaryDrag }>()
 function turn(rotary: RotaryDrag, event: WheelEvent, key: string) {
   const input = event.currentTarget as HTMLInputElement
@@ -25,6 +25,19 @@ function turn(rotary: RotaryDrag, event: WheelEvent, key: string) {
     wheels.set(rotary, state)
   }
   state.dial.wheel(event)
+}
+
+// A removed capture target loses capture at the document. Its own
+// lostpointercapture handler cannot release the panel's shared drag.
+const grabbed = new WeakMap<RotaryDrag, { input: HTMLInputElement; id: number }>()
+function startDial(rotary: RotaryDrag, event: PointerEvent, value: number) {
+  const input = event.currentTarget as HTMLInputElement
+  const previous = grabbed.get(rotary)
+  if (previous && !previous.input.isConnected) rotary.end()
+  rotary.start(event, value)
+  // A second finger has implicit capture even if the first still owns the dial.
+  if (previous?.input.isConnected && previous.input.hasPointerCapture(previous.id)) return
+  if (input.hasPointerCapture(event.pointerId)) grabbed.set(rotary, { input, id: event.pointerId })
 }
 
 const filterNames = ['Low-pass', 'High-pass', 'Band-pass', 'Notch']
@@ -103,6 +116,7 @@ export function waveControls(
   setRouting: (active: boolean) => void,
   rotary = new RotaryDrag(),
   tempo?: number,
+  current = () => patch,
 ): TemplateResult {
   const display = (key: 'zoom' | 'height' | 'channel', title: string, options: string[]) =>
     choiceMenu(
@@ -129,19 +143,20 @@ export function waveControls(
   const a = x(loopStart)
   const b = x(patch.loopEnd!)
   const seconds = (audio?.[0]?.length ?? 0) / toneRate
-  const bounds = (key: string) => sampleBounds(patch, key, fields.get(key)!)
   const change = (key: string, value: number) => {
     const d = fields.get(key)!
-    const { min, max } = bounds(key)
+    // Another thumb or Explorer can move the opposite edge before the next draw.
+    const now = current()
+    const { min, max } = sampleBounds(now, key, d)
     const snapped = d.min + Math.round((value - d.min) / d.step) * d.step
     const next = Math.max(min, Math.min(max, +snapped.toFixed(4)))
-    if (!Number.isFinite(next) || next === (key === 'loopStart' ? loopStart : patch[key])) return
-    onChange(waveEdit(patch, key, next))
+    if (!Number.isFinite(next) || next === (key === 'loopStart' && now.linkStart ? 0 : now[key])) return
+    onChange(waveEdit(now, key, next))
   }
   const slider = (key: string, label: string, tip = label) => {
     const d = fields.get(key)!
     const value = patch[key]!
-    const { min, max } = bounds(key)
+    const { min, max } = sampleBounds(patch, key, d)
     const progress = max > min ? (100 * (value - min)) / (max - min) : 0
     const unit = d.unit ?? unitFor(key)
     return html`<label class="ow-slider" data-field=${key} title=${tip} style=${'--progress:' + progress + '%'}>
@@ -159,8 +174,10 @@ export function waveControls(
       <span>${short}</span>
       <i><em></em></i>
       <input type="range" aria-label=${label} aria-valuetext=${formatted} min=${d.min} max=${d.max} step=${d.step} .value=${String(v)}
-        @pointerdown=${(e: PointerEvent) => rotary.start(e, v)}
-        @pointermove=${(e: PointerEvent) => rotary.move(e)}
+        @pointerdown=${(e: PointerEvent) => startDial(rotary, e, v)}
+        @pointermove=${(e: PointerEvent) => {
+          if ((e.currentTarget as HTMLInputElement).isConnected) rotary.move(e)
+        }}
         @pointercancel=${(e: PointerEvent) => rotary.end(e)}
         @lostpointercapture=${(e: PointerEvent) => rotary.end(e)}
         @wheel=${(e: WheelEvent) => turn(rotary, e, key)}
@@ -184,7 +201,7 @@ export function waveControls(
   // Preserve the grabbed edge across Lit renders, including when two markers cross on screen.
   const drag = (e: PointerEvent) => {
     const plot = e.currentTarget as HTMLElement
-    if (!audio || !e.isPrimary) return
+    if (!audio || !e.isPrimary || !plot.isConnected) return
     const rect = plot.getBoundingClientRect()
     if (!rect.width) return
     let percent = ((e.clientX - rect.left) / rect.width) * 100
@@ -254,7 +271,9 @@ export function waveControls(
         </div>
         <div class="ow-viewport" tabindex=${zoomed ? 0 : nothing}
           role=${zoomed ? 'region' : nothing} aria-label=${zoomed ? 'Scroll horizontally to explore the waveform' : nothing}>
-        <div id="wave" style=${'width:' + scope.zoom * 100 + '%'} class="ow-wave" data-wave ?data-zoomed=${zoomed} role="img" aria-label=${'Waveform from ' + start + '% to ' + end + '%'}
+        ${keyed(
+          patch.mode,
+          html`<div id="wave" style=${'width:' + scope.zoom * 100 + '%'} class="ow-wave" data-wave ?data-zoomed=${zoomed} role="img" aria-label=${'Waveform from ' + start + '% to ' + end + '%'}
           @pointerdown=${drag} @pointermove=${drag} @pointerup=${drag}>
           ${
             audio
@@ -274,7 +293,9 @@ export function waveControls(
           <i class="ow-head" aria-hidden="true"></i>`
               : html`<span class="ow-empty">No waveform</span>`
           }
-        </div></div>
+        </div>`,
+        )}
+        </div>
       </div>
       ${
         hold
@@ -342,7 +363,7 @@ export function waveControls(
           ${choice('fmFixed', 'FM tuning', ['Ratio', 'Fixed Hz'])}
         </div>
         <div class="ow-dials">
-          ${dial('fmAmount', 'FM depth')}${patch.fmFixed ? dial('fmHz', 'Frequency') : dial('fmRatio', 'Ratio')}${dial('fmFine', 'Fine', 'Fine tune')}
+          ${dial('fmAmount', 'FM depth')}${keyed(patch.fmFixed, patch.fmFixed ? dial('fmHz', 'Frequency') : dial('fmRatio', 'Ratio'))}${dial('fmFine', 'Fine', 'Fine tune')}
         </div>
       </section>
     </div>

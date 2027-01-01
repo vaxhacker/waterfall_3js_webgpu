@@ -22,9 +22,27 @@ export function dubKernel(rate: number, initial: SpaceFrame, cloud: typeof cloud
     room.update(s)
     tape.update(s)
   }
+  // Finish the outgoing engine at the same 128-frame boundary regardless
+  // of the caller's buffer. Resetting it a few samples later changes the
+  // phase when it returns. A normal worklet call needs no extra views.
+  let remaining = 0
   function process(t: number, left: Float32Array | undefined, right: Float32Array | undefined,
     outL: Float32Array, outR: Float32Array) {
-    const switching = blend !== target
+    if (!remaining && blend === target) return block(t, left, right, outL, outR, false)
+    for (let offset = 0; offset < outL.length;) {
+      if (!remaining && blend !== target) remaining = altL.length
+      const length = Math.min(remaining || outL.length, outL.length - offset)
+      const end = offset + length
+      const switching = remaining > 0
+      remaining -= switching ? length : 0
+      if (length === outL.length) block(t, left, right, outL, outR, switching)
+      else block(t + offset / rate, left?.subarray(offset, end), right?.subarray(offset, end),
+        outL.subarray(offset, end), outR.subarray(offset, end), switching)
+      offset = end
+    }
+  }
+  function block(t: number, left: Float32Array | undefined, right: Float32Array | undefined,
+    outL: Float32Array, outR: Float32Array, switching: boolean) {
     if (!switching) {
       const unit = target ? tape : room
       unit.process(t, left, right, outL, outR)
@@ -32,8 +50,8 @@ export function dubKernel(rate: number, initial: SpaceFrame, cloud: typeof cloud
       // Only the incoming model receives fresh signal. The outgoing one can still
       // play its stored tail until the blend reaches the other end.
       room.process(t, target ? undefined : left, target ? undefined : right, outL, outR)
-      const a = outL.length === 128 ? altL : new Float32Array(outL.length)
-      const b = outR.length === 128 ? altR : new Float32Array(outR.length)
+      const a = outL.length === altL.length ? altL : altL.subarray(0, outL.length)
+      const b = outR.length === altR.length ? altR : altR.subarray(0, outR.length)
       tape.process(t, target ? left : undefined, target ? right : undefined, a, b)
       for (let i = 0; i < outL.length; i++) {
         // At 48 kHz a 0→1 switch nominally takes 48000/30 = 1600 samples. Adding
@@ -43,7 +61,7 @@ export function dubKernel(rate: number, initial: SpaceFrame, cloud: typeof cloud
         outL[i] = outL[i]! + blend * (a[i]! - outL[i]!)
         outR[i] = outR[i]! + blend * (b[i]! - outR[i]!)
       }
-      if (blend === target) (target ? room : tape).reset()
+      if (!remaining && blend === target) (target ? room : tape).reset()
     }
     for (let i = 0; i < outL.length; i++) {
       const x = left?.[i] ?? 0, y = right?.[i] ?? x

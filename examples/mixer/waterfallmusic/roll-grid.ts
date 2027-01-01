@@ -206,8 +206,10 @@ export class RollGrid extends LitElement {
     const pitches = this.notes.map(n => n.note)
     const low = pitches.length ? Math.min(...pitches) : 60
     const high = pitches.length ? Math.max(...pitches) : 71
-    // A row a finger can hit, but never lower than a line of notes needs.
-    this.rows = clamp(Math.max(this.h / 20, high - low + 5), 5, Math.min(128, this.h / 7))
+    // A short device window still needs the same octave and margins as an
+    // empty roll. Keep rows at least 14px tall unless the part spans more.
+    const visible = Math.min(16, this.h / 14)
+    this.rows = clamp(Math.max(visible, this.h / 20, high - low + 5), 5, Math.min(128, this.h / 7))
     this.top = clamp(127.5 - (low + high + this.rows) / 2, 0, 128 - this.rows)
   }
   private fitWidth() {

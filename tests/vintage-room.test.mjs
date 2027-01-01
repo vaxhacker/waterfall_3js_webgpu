@@ -189,7 +189,7 @@ test('edits retain pending echoes and keep every model bounded at six sample rat
 
 // An audio-clock marker finishes only when its scheduled sample has played.
 // Drive those callbacks manually so a slow module or a paused tab is repeatable.
-function roomGraph(t, addModule = async () => {}) {
+function roomGraph(t, addModule = async () => {}, select) {
   const playing = new Set(), impulses = new Set(), markers = new Set(), opened = []
   const stop = new AbortController()
   const node = () => ({ connect: next => next, disconnect() {} })
@@ -242,10 +242,13 @@ function roomGraph(t, addModule = async () => {}) {
   const update = m.roomResponses(nodes, node(), node(), stop.signal, (level, signal) => {
     impulses.add(level)
     signal.addEventListener('abort', () => impulses.delete(level))
-    return (num, size) => { level.space = [num, size] }
+    return (num, size) => {
+      level.space = [num, size]
+      return select?.(num, size)
+    }
   })
   const set = (model, patch = {}, enabled = true) => update({
-    ...defaults, audioRoom: 2, audioSize: 95, audioTankModel: model, releaseTankDrive: true, ...patch,
+    ...defaults, audioRoom: 2, audioSize: 95, audioTankModel: model, releaseTankDrive: true, audioClockRooms: true, ...patch,
   }, enabled)
   function advance(time) {
     ctx.currentTime = time
@@ -419,6 +422,79 @@ test('an export stops for a third tank, so that no input falls between two of th
   assert.equal(stops.before(song), 25344)
   stop.abort()
   assert.equal(stops.before(song), song)
+})
+
+test('a short Music plate cue uses the free slot while the spring fades', async t => {
+  for (const mode of ['Impulse', 'zero blend', 'Sim']) await t.test(mode, async sub => {
+    const { ctx, set, opened, impulses, models, advance, stop } = roomGraph(sub)
+    const stops = m.openRenderStops(ctx)
+    const music = mode !== 'Sim'
+    const host = { audioClockRooms: music, releaseTankDrive: music }
+    await set(3, host)
+    advance(6144 / 48000)
+    if (mode === 'zero blend') await set(3, { ...host, audioTankBlend: 0 })
+    else await set(0, host)
+    const [ir] = impulses
+    assert.equal(ir.gain.value, 1)
+    advance(12288 / 48000)
+    await set(2, host)
+    assert.deepEqual(models(), music ? [3, 2] : [3])
+    assert.equal(ir.gain.value, music ? 0 : 1)
+    advance(15360 / 48000)
+    await set(0, host)
+    assert.equal(ir.gain.value, 1)
+    assert.equal(stops.before(16384), 15744)
+    advance(15744 / 48000)
+    stops.run()
+    assert.deepEqual(models(), music ? [2] : [])
+    if (music) assert.deepEqual(opened[1].messages, ['retire'])
+    assert.ok(opened.every(unit => unit.concurrent <= 2))
+    stop.abort()
+    assert.equal(stops.before(48000), 48000)
+  })
+})
+
+test('an export tank stop leaves a pending impulse resize for the next awaited song update', async t => {
+  for (const mode of ['no switch', 'queued switch', 'failed switch', 'new fallback']) await t.test(mode, async sub => {
+    const model = mode === 'no switch' ? 2 : 3
+    const audioTankBlend = mode === 'new fallback' ? 100 : 50
+    const rate = 24000, calls = []
+    let finish
+    const resize = new Promise(resolve => { finish = resolve })
+    const { ctx, set, models, impulses, advance, stop } = roomGraph(sub, undefined, (_, size) => {
+      const frame = Math.round(ctx.currentTime * rate)
+      calls.push(frame)
+      if (size === 120 && frame >= .32 * rate) return resize
+    })
+    ctx.sampleRate = rate
+    const stops = m.openRenderStops(ctx)
+    const patch = { audioTankBlend, audioSize: 120 }
+    await set(1, { audioTankBlend })
+    advance(3072 / rate)
+    await set(2, patch)
+    advance(7168 / rate)
+    await set(model, patch)
+    // The 320 ms cooldown ends at frame 7680. Only the tank needs to
+    // change at the intervening stop, where no new song frame is ready.
+    const count = calls.length
+    assert.equal(stops.before(8192), 7936)
+    advance(7936 / rate)
+    if (mode === 'failed switch' || mode === 'new fallback') globalThis.AudioWorkletNode = class {
+      constructor() { throw Error('No more worklets') }
+    }
+    stops.run()
+    assert.deepEqual(models(), mode === 'queued switch' ? [2, 3] : [2])
+    if (mode === 'failed switch') assert.equal([...impulses][0].gain.value, 1)
+    assert.equal(calls.length, count)
+    advance(8192 / rate)
+    const ready = set(model, patch)
+    assert.equal(calls.at(-1), 8192)
+    assert.equal(ready, resize)
+    finish()
+    await ready
+    stop.abort()
+    assert.equal(stops.before(48000), 48000)
+  })
 })
 
 test('a slow module cannot resurrect an abandoned scene', async t => {

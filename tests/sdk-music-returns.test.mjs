@@ -4,7 +4,7 @@ import {
   exportPlan, songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, audioNodes, checkedMixRouting, checkedReturns, createMixer, createMusicControllers,
   constellation, mixerGraph as graph, defaults, renderStrips, mixKey, mixTiming,
   loopCeiling, loopGrowth, loopKnee, loopLimit, mixerBuses, onlyStrip, resetSends, returnSendTop, returnState, returnStrips,
-  sendsOf, signalPaths, spareStrips, stemPlans, stripState,
+  sendsOf, signalPaths, spareStrips, stemPlans, stripState, freezeName, holeName, ownSounds, soundShelf, trackDevices,
 } from './midi/workstation.mjs'
 
 function desk(t, audio = 3) {
@@ -587,6 +587,35 @@ test('a mixed stem keeps a return that reaches its track through another return'
   assert.equal(onlyStrip(p, a).paths[b], undefined, 'the returns still reach Main through b')
 })
 
+test('the automation of a removed PX neither holds a strip nor opens a send in a stem', t => {
+  const { p, strips: [a, b] } = desk(t)
+  const s = p.sequence
+  const free = mixerBuses.map(({ id }) => id).find(id => p.tracks.audio.includes(id) && id !== a && id !== b && p.canMatchOutput(id))
+  assert.ok(free, 'A strip that nothing uses yet')
+  p.addReturn()
+  p.routeReturn('A', b)
+  const [first, second] = [p.addMidiTrack(), p.addMidiTrack()]
+  const lane = key => ({ key, low: -60, high: 0, glide: 0, length: 24, muted: false, values: Array(24).fill(50) })
+  // PX has two automation lanes.
+  const automate = (track, ...keys) => s.setPattern(track, { ...s.pattern(track), on: true, lanes: keys.map(lane) })
+  addDevice(p, first, 'px')
+  addDevice(p, second, 'px')
+  automate(first, mixKey(free, 'Dry'), mixKey(a, 'TapeA'))
+  // Automation of its own on another track, which has nothing to do with these.
+  s.setPattern(second, { ...s.pattern(second), on: true })
+  const px = () => trackDevices(p, first).find(d => d.entry.key === 'px')
+  // The file of strip a keeps the way through b only while a can play into it.
+  const read = () => [p.canMatchOutput(free), onlyStrip(p, a).paths[b]]
+  const moving = [false, undefined], quiet = [true, 'sends']
+  assert.deepEqual(read(), moving, 'PX moves the level of one strip and the send of another')
+  px().setBypassed(true)
+  assert.deepEqual(read(), quiet)
+  px().remove()
+  assert.deepEqual(read(), quiet)
+  addDevice(p, first, 'px')
+  assert.deepEqual(read(), moving)
+})
+
 test('a mixed stem keeps the group feeding its return and closes the other sends', t => {
   const { p, strips: [a, b, group] } = desk(t)
   p.routeStrip(a, group)
@@ -613,6 +642,23 @@ test('a mixed stem takes only the path through the selected strip from an upstre
   assert.equal(alone.returns.B?.sends?.A, undefined)
   assert.equal(p.returnOutput('A'), 'main')
   assert.equal(p.sendLevel('A', 'B'), -9)
+})
+
+test('one stem has the sound that an effect holds on a return', t => {
+  const { p, strips: [a, b] } = desk(t)
+  p.setSend(a, 'A', -6)
+  p.setSend(b, 'A', -6)
+  const files = new Set([a, b]), output = { sampleRate: 48000 }
+  ownSounds(output, () => p.scene)
+  // In the other files the effect only passes on what comes in, without that sound.
+  const passes = () => [a, b].map(file => onlyStrip(p, file, files).passing.includes('TapeA'))
+  for (const name of [holeName, freezeName]) {
+    const shelf = soundShelf(output, name('TapeA'))
+    assert.deepEqual(passes(), [true, true])
+    shelf.keep({ parts: [new Float32Array(1)] })
+    assert.deepEqual(passes(), [false, true])
+    shelf.drop()
+  }
 })
 
 test('a mixed stem keeps the input to a monitored group only while listening', t => {
@@ -1747,4 +1793,98 @@ test('pre, post and mixer feeds across a return route spend each wait once, even
     mixer.submix({})
     assert.deepEqual(signalPaths(tape.a.output, main), [[0, 1]])
   }
+})
+
+test('an effect can supply a track file without an incoming route', async t => {
+  for (const [id, patch] of [
+    ['cavern', { knocks: 1, strength: 100, feedback: 0 }],
+    ['threeweirs', { clock: 0, record1: 0, level1: 127, output: 1 }],
+    ['fourotters', { tone: 1 }],
+  ]) {
+    const { p, strips: [a, b, c] } = desk(t)
+    p.receive('Wf33', 1)
+    p.routeAudio(1, a)
+    p.routeStrip(a, b)
+    addStripDevice(p, c, 'constellation:' + id)
+    const slot = p.constellation[id]
+    p.setConstellation({ [id]: { ...slot, level: 100, patch: { ...slot.patch, ...patch } } })
+    if (id === 'threeweirs') recordReel(p, p.constellation[id].patch)
+    const files = p.routedStrips()
+    assert.deepEqual(files.slice().sort(), [a, b, c].sort(), id)
+    const peaks = await effectInFiles(p, files, 0)
+    assert.deepEqual(peaks.map(v => v > .01), files.map(bus => bus === c), id + ' ' + peaks)
+    p.routeStrip(c, b)
+    assert.equal(p.routedStrips().filter(bus => bus === c).length, 1)
+    p.routeStrip(c, 'main')
+    p.setConstellation({ [id]: { ...slot, on: false } })
+    assert.deepEqual(p.routedStrips().sort(), [a, b].sort(), 'bypass')
+  }
+})
+
+test('only a track can add a separate file for an effect that plays by itself', t => {
+  for (const place of ['A', 'C', 'Master', 'ordinary effect']) {
+    const { p, strips: [a] } = desk(t)
+    if (place === 'C') p.addReturn()
+    const regular = place === 'ordinary effect'
+    const strip = regular ? a : place === 'Master' ? place : p.returnChannel(place)
+    addStripDevice(p, strip, 'constellation:' + (regular ? 'opalfall' : 'cavern'))
+    assert.deepEqual(p.routedStrips(), [], place)
+  }
+})
+
+test('a held effect on an ordinary strip can be its only source for an export', t => {
+  const { p, strips: [strip, second] } = desk(t)
+  const output = { sampleRate: 48000 }
+  ownSounds(output, () => p.scene)
+  addStripDevice(p, strip, 'constellation:highmist')
+  const slot = p.constellation.highmist
+  p.setConstellation({ highmist: { ...slot, patch: { ...slot.patch, freeze: 1 } } })
+  const high = soundShelf(output, 'highmist', strip)
+  assert.deepEqual(p.routedStrips(), [])
+  high.keep({ parts: [Float32Array.of(.125)] })
+  assert.deepEqual(p.routedStrips(), [strip])
+  p.setConstellation({ highmist: { ...p.constellation.highmist, on: false } })
+  assert.deepEqual(p.routedStrips(), [])
+  for (const name of [holeName, freezeName]) {
+    const held = soundShelf(output, name(second), second)
+    held.keep({ parts: [Float32Array.of(.125)] })
+    assert.deepEqual(p.routedStrips(), [second])
+    held.drop()
+    assert.deepEqual(p.routedStrips(), [])
+  }
+})
+
+test('held audio follows a strip through Undo and cannot reach its replacement', t => {
+  const { p, strips: [strip, second] } = desk(t)
+  const history = songHistory(t, p)
+  const output = { sampleRate: 48000 }
+  ownSounds(output, () => p.scene)
+  const names = ['highmist', holeName(strip), freezeName(strip), 'Reverb capture ' + strip]
+  const devices = () => names.map(name => soundShelf(output, name, strip))
+  const install = () => {
+    addStripDevice(p, strip, 'constellation:highmist')
+    const slot = p.constellation.highmist
+    p.setConstellation({ highmist: { ...slot, patch: { ...slot.patch, freeze: 1 } } })
+  }
+  install()
+  history.look()
+  const old = devices(), other = soundShelf(output, holeName(second), second)
+  for (const unit of [...old, other]) unit.keep({ parts: [Float32Array.of(.25)] })
+  p.removeAudioTrack(strip)
+  history.look()
+  assert.equal(p.addAudioTrack(), strip)
+  install()
+  history.look()
+  // A late processor message still belongs to the retired strip.
+  for (const unit of old) unit.keep({ parts: [Float32Array.of(.5)] })
+  const replacement = devices()
+  for (const unit of replacement) assert.equal(unit.read(), undefined)
+  assert.equal(other.read().parts[0][0], .25)
+  history.undo()
+  history.undo()
+  for (const unit of replacement) unit.keep({ parts: [Float32Array.of(.75)] })
+  for (const unit of devices()) assert.equal(unit.read().parts[0][0], .25)
+  history.redo()
+  history.redo()
+  for (const unit of devices()) assert.equal(unit.read(), undefined)
 })

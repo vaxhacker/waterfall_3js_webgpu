@@ -80,18 +80,26 @@ async function split(
   return { head, slices, spectra }
 }
 
-/** Plays everything after the head. */
+/** Plays everything after the head. If setup fails, the caller can still
+ * play the original buffer through a single native convolver. */
 export function roomTail(ctx: BaseAudioContext, { slices, spectra }: Parts) {
-  const node = new AudioWorkletNode(ctx, roomName, {
-    numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
-    channelCount: 2, channelCountMode: 'explicit', processorOptions: { slices },
-  })
   let settle!: () => void
   const loaded = new Promise<void>((resolve) => { settle = resolve })
-  node.port.onmessage = settle
-  // Copy it here. The audio thread has no time for that.
-  const own = spectra.slice()
-  node.port.postMessage(own, [own.buffer])
+  let pending: AudioWorkletNode | undefined
+  try {
+    pending = new AudioWorkletNode(ctx, roomName, {
+      numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
+      channelCount: 2, channelCountMode: 'explicit', processorOptions: { slices },
+    })
+    pending.port.onmessage = settle
+    // Copy it here. The audio thread has no time for that.
+    const own = spectra.slice()
+    pending.port.postMessage(own, [own.buffer])
+  } catch {
+    pending?.port.close()
+    return
+  }
+  const node = pending
   return {
     node, loaded, settle,
     close() {

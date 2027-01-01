@@ -394,6 +394,38 @@ export class PadPlayer {
     this.slide = value
     for (const { voice } of this.active) voice.slide(value)
   }
+  private makeRoom(pad: number, group: number, voices: number) {
+    if (group)
+      for (let i = this.active.length - 1; i >= 0; i--) if (this.active[i]!.group === group) this.retire(i)
+    // A pad's limit may have been lowered while earlier strikes were held.
+    const same = this.active.filter(v => v.pad === pad)
+    while (same.length >= Math.max(1, voices)) {
+      const oldest = Math.max(
+        0,
+        same.findIndex(v => v.voice.released),
+      )
+      this.retire(this.active.indexOf(same.splice(oldest, 1)[0]!))
+    }
+  }
+  // The leading bars advance only the held keys. At the cut they join
+  // the previous pass's tails, with the same choke and polyphony rules.
+  carry(previous: PadPlayer, patch: Patch) {
+    const held = this.active
+    this.active = previous.active
+    this.fading.push(...previous.fading)
+    for (const v of held) {
+      this.makeRoom(v.pad, v.group, padSettings(patch, v.pad).voices!)
+      this.active.push(v)
+    }
+  }
+  count(patch: Patch, hit: Hit) {
+    for (const pad of padsFor(patch, hit.note)) {
+      const p = padSettings(patch, pad)
+      if (!response(p, hit.velocity)) continue
+      this.turns[pad]!++
+      if (this.active.length) this.makeRoom(pad, p.group!, p.voices!)
+    }
+  }
   down(
     patch: Patch,
     tempo: number,
@@ -406,17 +438,7 @@ export class PadPlayer {
       const p = padSettings(patch, pad)
       if (!response(p, hit.velocity)) continue
       const group = p.group!
-      if (group)
-        for (let i = this.active.length - 1; i >= 0; i--) if (this.active[i]!.group === group) this.retire(i)
-      // A pad's limit may have been lowered while earlier strikes were held.
-      const same = this.active.filter(v => v.pad === pad)
-      while (same.length >= Math.max(1, p.voices!)) {
-        const oldest = Math.max(
-          0,
-          same.findIndex(v => v.voice.released),
-        )
-        this.retire(this.active.indexOf(same.splice(oldest, 1)[0]!))
-      }
+      this.makeRoom(pad, group, p.voices!)
       const voice = new PadVoice(this.rate, {
         sound: padSound(patch.preset!, pad),
         patch: p,
@@ -474,7 +496,8 @@ export class PadPlayer {
 function renderPads(patch: Patch, frame: AudioFrame) {
   const { rate, tempo, left, opening } = frame
   const steps = (rate * 15) / tempo
-  const player = new PadPlayer(rate, frame.root)
+  let player = new PadPlayer(rate, frame.root)
+  const skip = frame.preroll?.frames ?? 0
   const firstPass = '0/'
   const releases: { at: number; key: string }[] = []
   function play(out: Stereo, score: Score, repeat = false) {
@@ -482,8 +505,12 @@ function renderPads(patch: Patch, frame: AudioFrame) {
     out.left.fill(0)
     out.right.fill(0)
     if (repeat) {
-      player.startPass()
-      for (const { at, key } of releases) events.push({ at, fire: () => player.up(key) })
+      if (skip) {
+        const previous = player
+        player = new PadPlayer(rate, frame.root)
+        events.push({ at: skip, fire: () => player.carry(previous, patch) })
+      } else player.startPass()
+      for (const { at, key } of releases) events.push({ at: skip + at, fire: () => player.up(key) })
       // The following score has a different opening. Fade only notes that
       // will fall out of the next render, keeping its own release tails.
       if (frame.following)
@@ -508,6 +535,8 @@ function renderPads(patch: Patch, frame: AudioFrame) {
       if (cc.cc === 74) events.push({ at, fire: () => player.setSlide(cc.value) })
       else events.push({ at, fire: () => player.setWheel((cc.value * 100) / 127) })
     }
+    for (const hit of frame.preroll?.notes ?? [])
+      events.push({ at: Math.round(hit.at * steps), fire: () => player.count(patch, hit) })
     for (const [index, hit] of inputNotes(score).entries()) {
       const at = Math.round(hit.at * steps)
       if (at < 0 || at >= left.length) continue

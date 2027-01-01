@@ -2,7 +2,13 @@ import { decodePart } from '@waterfallmusic/sdk/receiver'
 import type { MidiEvent } from '@waterfallmusic/sdk/sequence'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
-import { type LoopClock, songTime, soundingLap, soundingLaps } from '@waterfallmusic/sdk/loop-clock'
+import {
+  type LoopClock,
+  recallAfter,
+  songTime,
+  soundingLap,
+  soundingLaps,
+} from '@waterfallmusic/sdk/loop-clock'
 
 export type InputId = Bus
 export const musicInputs = mixerBuses
@@ -14,15 +20,28 @@ interface Edge {
 
 /** One envelope per MIDI part. An overlapping release must leave the
  * loudest remaining note in control, even for unison notes on two tracks. */
-export function gateEnvelope(channel: number, messages: readonly MidiEvent[]): Edge[] {
+export function gateEnvelope(
+  channel: number,
+  messages: readonly MidiEvent[],
+  returning?: { tick: number; turn: number },
+): Edge[] {
   const part = decodePart(channel, messages)
   const { notes, volume, expressionChanges } = part
   let expression = part.expression
   const events = [
-    ...notes.flatMap(({ start, duration, velocity }) => [
-      { seconds: start, velocity },
-      { seconds: start + duration, velocity: -velocity },
-    ]),
+    ...notes.flatMap(({ start, duration, velocity }) => {
+      let end = start + duration
+      // On the way back, only notes still down at the turn can carry
+      // through a cut. A shorter note opens its own sixteenth just once.
+      if (returning && end < returning.turn - 1e-9) {
+        const { tick } = returning
+        end = Math.min(end, (Math.floor((start + 1e-9) / tick) + 1) * tick)
+      }
+      return [
+        { seconds: start, velocity },
+        { seconds: end, velocity: -velocity },
+      ]
+    }),
     ...(expressionChanges ?? []),
   ].sort((a, b) => a.seconds - b.seconds)
   const edges: Edge[] = [{ seconds: 0, level: 0 }]
@@ -87,9 +106,13 @@ export class InstrumentInputs {
   }
 }
 
+interface GateLap {
+  edges: Edge[]
+  returning: Edge[] | undefined
+}
 interface GateSchedule {
-  current: Edge[][]
-  next: Edge[][] | undefined
+  current: GateLap[]
+  next: GateLap[] | undefined
 }
 
 /** Sample-accurate strip gates, shared by online and offline playback.
@@ -144,6 +167,9 @@ export class MidiGates {
       const read = () => sequence.laps(() => sequence.messages())
       const laps = sequence.currentLap(songTime(this, sequence, Math.max(this.start, now)), read)
       const upcoming = sequence.nextLap(read)
+      const range = this.loop?.bounce
+      const tick = 15 / sequence.tempo
+      const back = range && { tick, turn: (range.start + range.length) * tick }
       const cache = new Map<number, GateSchedule>()
       for (const [id, ch] of routes) {
         const strip = this.mixer.input(id)
@@ -152,10 +178,11 @@ export class MidiGates {
         if (!strip || (bus && !destination)) throw Error('No input on ' + id)
         const { pan } = sequence.channel(ch)
         const gain = this.project.instruments.connect(strip, destination, pan)
-        const edges = cache.get(ch) ?? {
-          current: laps.map(messages => gateEnvelope(ch, messages)),
-          next: upcoming?.map(messages => gateEnvelope(ch, messages)),
-        }
+        const plan = (messages: readonly MidiEvent[]) => ({
+          edges: gateEnvelope(ch, messages),
+          returning: back && gateEnvelope(ch, messages, back),
+        })
+        const edges = cache.get(ch) ?? { current: laps.map(plan), next: upcoming?.map(plan) }
         cache.set(ch, edges)
         this.strips.set(gain, edges)
         gain.setValueAtTime(0, now)
@@ -165,21 +192,23 @@ export class MidiGates {
     const from = Math.max(this.origin, this.start, this.until, now)
     const end = Math.min(this.stop, now + 0.8)
     if (from >= end) return
-    const heard = soundingLap(this, sequence, Math.max(this.start, now)).id
+    const at = Math.max(this.start, now)
+    const heard = recallAfter(this, sequence, at, soundingLap(this, sequence, at).id)
     const ahead = [...soundingLaps(this, sequence, from, end)].filter(
       ({ base, from: opens, to }) => base + opens < end && base + to > from,
     )
     for (const [gain, envelope] of this.strips) {
-      for (const { id, lap, base, from: opens, to } of ahead) {
+      for (const { id, lap, base, from: opens, to, returning } of ahead) {
         const laps = id > heard && envelope.next ? envelope.next : envelope.current
-        const edges = laps[Math.min(lap, laps.length - 1)]!
+        const plan = laps[Math.min(lap, laps.length - 1)]!
+        const edges = returning && plan.returning ? plan.returning : plan.edges
         // Restore the velocity that is held here, after a seek, an edit, a late
         // refill or a jump into the middle of a note.
         const begin = Math.max(from, base + opens)
         let current = 0
         for (const { seconds, level } of edges) {
           const at = base + seconds
-          if (at > begin || seconds >= to) break
+          if (at > begin + (returning ? 1e-9 : 0) || seconds >= to) break
           current = level
         }
         gain.setValueAtTime(current, begin)

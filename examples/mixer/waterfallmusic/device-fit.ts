@@ -6,7 +6,7 @@ import { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
 import { isBasic, midiDevices, processChain, type MidiChain } from '@waterfallmusic/sdk/midi-effects'
 import { listeners } from '@waterfallmusic/sdk/midi-routing'
 import { patterns } from '@waterfallmusic/sdk/channel-title'
-import { catalog, stripEntry, trackDevices, type CatalogEntry } from '@waterfallmusic/sdk/track-devices'
+import { catalog, presentOnTrack, stripEntry, type CatalogEntry } from '@waterfallmusic/sdk/track-devices'
 
 /** Why a device is greyed out on a track, as the track is now.
  * blocked: it cannot be added. idle: it can, but would do nothing yet. */
@@ -51,8 +51,6 @@ export function deviceFit(
   if (facts?.includes('processesAudio') && !(stripEntry(entry) ? track.stripSound : track.sound))
     return { state: 'idle', reason: 'Needs sound first' }
   if (facts?.includes('needsNotes') && !track.notes) return { state: 'idle', reason: 'Needs notes' }
-  if (bank === 'generator' && track.blocker)
-    return { state: 'idle', reason: 'Notes stop at ' + track.blocker }
   return undefined
 }
 
@@ -75,11 +73,15 @@ function letsThrough(id: string, chain: MidiChain) {
 /** Read what a track plays right now. */
 export function trackSignal(project: MusicProject, channel: number): TrackSignal {
   const { sequence, receiver, sampler } = project
-  const { active } = sequence.generator(channel)
+  const { active, stages } = sequence.generator(channel)
   const steps = sequence.steps(channel).some(step => step.velocity > 0)
   const take = !!sequence.routing(channel).take?.active
   const input = sequence.hearsInput(channel)
-  const written = steps || !!active || take
+  const written =
+    (steps && sequence.pxEnabled(channel)) ||
+    !!active ||
+    take ||
+    !!stages?.some(stage => stage.id !== 'px' && !stage.bypass)
   const chain = sequence.chain(channel)
   const on = chain.order.filter(id => !chain.bypassed.includes(id))
   const working = on.flatMap(id => {
@@ -106,12 +108,8 @@ export function trackSignal(project: MusicProject, channel: number): TrackSignal
   // These play their own pattern into the strip, past the effects of the chain.
   const pattern = patterns(project, channel).some(({ bypassed }) => !bypassed)
   const stop = on.findLast(id => !letsThrough(id, chain))
-  const present = trackDevices(project, channel)
-    // Steps that a generator replaced come back when PX-24XXL is added.
-    .filter(({ entry, bypassed }) => entry.key !== 'px' || !bypassed)
-    .map(({ entry }) => entry.key)
   return {
-    present: new Set(present),
+    present: presentOnTrack(project, channel),
     notes,
     blocker: stop && (isBasic(stop) ? midiDevices[stop].name : deviceBank.get(stop)?.title),
     sound,

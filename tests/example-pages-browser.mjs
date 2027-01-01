@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { waitForDesk } from './empty-desk.mjs'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { examplePages } from '../build/example-pages.mjs'
@@ -51,6 +52,7 @@ try {
       if (mobile) await link.tap()
       else await link.click()
       await page.waitForURL(url)
+      if (slug === 'waterfallmusic') await waitForDesk(page)
       await page.waitForFunction(() => window.waterfallAutomation?.list().length > 0)
       if (slug === 'donut') {
         const reading = await page.evaluate(() => window.waterfallAutomation.call('donut_sample', { u: 0.25, v: 0 }))

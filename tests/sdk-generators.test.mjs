@@ -169,6 +169,7 @@ test('The running clock recalls a queued generator before scheduling gates with 
   clock.gates = { schedule: () => scheduled.push(sequence.generator(1).patches[id].cue) }
   // Drive the actual timer callback without opening a sound card or MIDI port.
   clock.activeDuration = sequence.seconds
+  clock.clock = { start: 0, origin: 0, end: Infinity }
   clock.state = 'playing'
   clock.tick()
   context.currentTime = 30 / sequence.tempo
@@ -197,11 +198,15 @@ test('generated and layered notes share the receiving channel rack and input met
   sequence.editChain(3, { add: 'pitch' })
   sequence.editChain(3, { set: { semitones: 5 } })
   assert.deepEqual(wire('input'), input)
-  assert.deepEqual(wire('output'), input.map(e => ({
+  // The chain gives its notes numbers of their own. Each needs one start and one end.
+  const heard = events => events.map(({ voice, ...e }) => e)
+  const played = wire('output')
+  assert.deepEqual(heard(played), heard(input.map(e => ({
     ...e, bytes: [e.bytes[0], e.bytes[1] + 5, e.bytes[2]],
-  })))
+  }))))
+  assert.equal(new Set(played.map(e => e.voice)).size, on.length)
   sequence.editChain(3, { bypass: 'pitch', off: true })
-  assert.deepEqual(wire('output'), input)
+  assert.deepEqual(heard(wire('output')), heard(input))
   sequence.setChannel(3, {mute:true})
   assert.deepEqual(wire('input'), input)
   assert.deepEqual(wire('output'), [])

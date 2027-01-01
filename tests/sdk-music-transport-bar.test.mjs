@@ -9,6 +9,7 @@ import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
 import { policy } from '../build/sdk-check.mjs'
 import { litStyles } from '../build/styles.mjs'
+import { openMenu, popovers } from './music-dropdown.mjs'
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
@@ -583,6 +584,106 @@ test('every control of the bar edits the song, and shows edits made elsewhere', 
   assert.match(root.querySelector('[role=alert]').textContent, /Clipping detected/)
 })
 
+test('the transport counts bars, sets the meter, and keeps its loop and direction through Undo', async t => {
+  const { project, sdk, transport, root, window, settle, read, slider, key } = await desk(t)
+  const { sequence: s } = project
+  const docs = new sdk.MusicDocuments(project, transport)
+  const history = new sdk.MusicHistory(docs)
+  t.after(() => history.close())
+  popovers(window)
+  const menus = [...root.querySelectorAll('.timing music-dropdown')]
+  assert.deepEqual(menus.map(menu => menu.label), ['Bars', 'Time signature', 'Loop mode', 'Start bar', 'End bar'])
+  const select = name => menus.find(menu => menu.label === name)
+  const choose = async (name, value) => {
+    const field = select(name)
+    ;(await openMenu(field)).find(row => row.dataset.id === String(value)).click()
+    history.look()
+    await settle()
+    assert.equal(field.value, String(value))
+  }
+  const count = () => root.querySelector('.total').textContent
+  const meter = () => root.querySelector('.meter b').textContent
+  assert.deepEqual([count(), meter(), select('Bars').value], ['1/1', '4/4', 'Auto'])
+  const original = docs.save()
+  await choose('Bars', 8)
+  await choose('Time signature', '6/8')
+  await choose('Start bar', 2)
+  await choose('End bar', 5)
+  assert.deepEqual([transport.duration, slider.beats, slider.steps, meter()], [12, 6, 2, '6/8'])
+  assert.deepEqual({...transport.loopRange}, {start:12, length:48})
+  transport.cue(16)
+  await settle()
+  assert.deepEqual([read()[0], count()], ['2.3.1', '2/8'])
+  const forward = docs.save()
+  await choose('Loop mode', 'Ping-Pong')
+  assert.equal(transport.pingPong, true)
+  const ping = docs.save()
+  assert.ok(history.undo())
+  await settle()
+  assert.equal(docs.save(), forward)
+  assert.equal(select('Loop mode').value, 'Forward')
+  assert.ok(history.redo())
+  await settle()
+  assert.equal(docs.save(), ping)
+  key('Loop').click()
+  await settle()
+  assert.equal(select('Loop mode').value, 'Off')
+  key('Loop').click()
+  await settle()
+  assert.equal(select('Loop mode').value, 'Ping-Pong')
+  await choose('Loop mode', 'Forward')
+  await choose('Time signature', '3/4')
+  assert.deepEqual([slider.beats, read()[0], meter()], [3, '2.2.1', '3/4'])
+  await choose('Start bar', 7)
+  assert.deepEqual({...transport.loopRange}, {start:72,length:12})
+  await choose('End bar', 4)
+  assert.deepEqual({...transport.loopRange}, {start:36,length:12})
+  transport.setLoopRange({start:13,length:20})
+  await settle()
+  assert.equal(select('Start bar').value, '2.1.2')
+  await choose('End bar', 4)
+  assert.deepEqual({...transport.loopRange}, {start:13,length:35})
+  await choose('Start bar', 1)
+  assert.deepEqual({...transport.loopRange}, {start:0,length:48})
+  await choose('Bars', 'Auto')
+  assert.equal(s.bars, 1)
+  assert.ok(history.undo())
+  await settle()
+  assert.equal(s.bars, 8)
+  docs.load(original)
+  await settle()
+  assert.deepEqual([count(), meter(), select('Bars').value], ['1/1', '4/4', 'Auto'])
+})
+
+test('a meter that would cut drawn notes past the maximum bar count keeps the old score and choice', async t => {
+  const { project, root, window, settle } = await desk(t)
+  const { sequence: s } = project
+  s.setNotes(1, { length: 256, notes: [{ at: 240, length: 1, note: 60, velocity: 80 }] })
+  await settle()
+  popovers(window)
+  const field = root.querySelectorAll('.timing music-dropdown')[1]
+  ;(await openMenu(field)).find(row => row.dataset.id === '3/4').click()
+  await settle()
+  assert.equal(s.length, 16)
+  assert.equal(field.value, '4/4')
+  assert.match(root.querySelector('.timing [role=alert]').textContent, /16 bars/)
+  ;(await openMenu(field)).find(row => row.dataset.id === '6/4').click()
+  await settle()
+  assert.equal(s.length, 24)
+  assert.equal(root.querySelector('.timing [role=alert]'), null)
+  const said = () => root.querySelector('.timing [role=alert]')?.textContent
+  ;(await openMenu(field)).find(row => row.dataset.id === '3/4').click()
+  await settle()
+  assert.match(said(), /Choose a bar long enough/)
+  // Without the roll any meter fits, so the message must not stay.
+  s.setNotes(1, undefined)
+  await settle()
+  assert.equal(said(), undefined)
+  ;(await openMenu(field)).find(row => row.dataset.id === '3/4').click()
+  await settle()
+  assert.deepEqual([s.length, field.value, said()], [12, '3/4', undefined])
+})
+
 test('the export key waits for the song and then says what went wrong', async t => {
   const { bar, key, root, settle } = await desk(t)
   let fail
@@ -818,7 +919,7 @@ test('the position is a readout that no hand or key can change', async t => {
   const place = root.querySelector('.place')
   assert.equal(place.localName, 'slide-digits')
   assert.equal(place.shadowRoot.querySelectorAll('input,button,[tabindex]').length, 0)
-  assert.equal(root.querySelectorAll('music-dropdown').length, 0, 'no control for the length of a beat')
+  assert.equal(root.querySelectorAll('.clock music-dropdown').length, 0, 'choices belong to the settings panel')
 })
 
 test('two marks under the song set the part that repeats', async t => {
@@ -989,7 +1090,7 @@ test('the marks belong to the loop of the song, in any meter', async t => {
   assert.equal(transport.chosenRange, undefined)
 })
 
-test('what does not fit in the bar is behind its one key', async t => {
+test('the bar keeps all timing controls in the same panel at every width', async t => {
   const { root, resize } = await desk(t)
   const bar = root.querySelector('orb-bar')
   const slots = where => [...bar.shadowRoot.querySelectorAll(where + ' slot')].map(slot => slot.name)
@@ -999,6 +1100,7 @@ test('what does not fit in the bar is behind its one key', async t => {
     [939, 'feel', 'tuning', 'output'], [320, 'feel', 'tuning', 'output'],
   ]) {
     await resize(bar, width)
+    panel.unshift('timing')
     assert.deepEqual(slots('.panel'), panel, 'Behind the key at ' + width)
     const row = slots('.row')
     for (const name of ['keys', 'clock', 'pace', 'level', 'more-icon']) assert.ok(row.includes(name), name + ' at ' + width)

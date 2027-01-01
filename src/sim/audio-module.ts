@@ -33,6 +33,16 @@ export function sceneFailure(ctx: BaseAudioContext) {
   }
 }
 
+type Load = (ctx: BaseAudioContext) => Promise<void>
+/** The modules that each context has asked for. */
+const asked = new WeakMap<BaseAudioContext, Set<Load>>()
+
+/** Load every module into `to` that `from` has asked for. */
+export async function sameModules(from: BaseAudioContext, to: BaseAudioContext) {
+  // Whoever needs one that fails asks for it again, and hears of it then.
+  await Promise.allSettled([...(asked.get(from) ?? [])].map(load => load(to)))
+}
+
 /** The one way to load an audio module. The result loads it once for each
  * context, and rejects where audio modules don't work. After a failure it
  * loads again in the next scene. */
@@ -42,7 +52,9 @@ export function audioModule(source: () => string) {
   // to the scene that sees it settle. The next scene can retry.
   const loads = new WeakMap<BaseAudioContext, { ready: Promise<void>; failed?: number }>()
   let retries = 0
-  return (ctx: BaseAudioContext) => {
+  return function start(ctx: BaseAudioContext): Promise<void> {
+    const modules = asked.get(ctx) ?? new Set()
+    asked.set(ctx, modules.add(start))
     const last = loads.get(ctx)
     if (last && (last.failed === undefined || last.failed === scene(ctx))) return last.ready
     // A browser can answer that an address has loaded when it failed before.

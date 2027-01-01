@@ -718,8 +718,10 @@ function complexResponse(
       return { x: interpolate(bins, x), y: 0 }
     }
   }
-  const response = digitalResponse(sections.map(point => sectionCoefficients(point, rate, engine, oversample)))
-  const natural = engine === naturalEngine ? masterCorrection(sections, rate) : undefined
+  const filters = sections.map(point => sectionCoefficients(point, rate, engine, oversample))
+  const response = digitalResponse(filters)
+  // Natural corrects the same matched filters that the graph just designed.
+  const natural = engine === naturalEngine ? masterCorrection(sections, rate, oversample ? undefined : filters) : undefined
   return hz => {
     const w = 2 * Math.PI * Math.min(0.5, hz / rate)
     if (natural) {

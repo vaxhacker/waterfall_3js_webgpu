@@ -189,11 +189,195 @@ test('the packaged room carries both ears across silent partitions and drains af
 const { outputFiles: [networkBundle] } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export {roomSource} from './src/sim/room-worklet'
-    export {rooms, reverbPresets, liveProgram, networkShare, reverbDelay} from './src/sim/reverb-design'
+    export {reverbInsert} from './src/sim/reverb-insert'
+    export {rooms, reverbDefaults, reverbPresets, liveProgram, networkShare, reverbDelay} from './src/sim/reverb-design'
   ` },
   bundle: true, minify: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
 })
 const net = await import('data:text/javascript;base64,' + Buffer.from(networkBundle.contents).toString('base64'))
+
+// Exercise the actual insert, including its asynchronous room selection.
+// Keep the buffer identity and level of every installed convolution branch.
+function roomGraph(t, fault, measure = true) {
+  const ctx = { currentTime: 0, sampleRate: 48000 }
+  if (measure) ctx.startRendering = () => {}
+  if (fault !== 'unsupported') ctx.audioWorklet = {
+    async addModule() { if (fault === 'load') throw Error('module refused') },
+  }
+  const param = () => ({ value: 0, setTargetAtTime(x) { this.value = x } })
+  const node = () => ({
+    context: ctx, gain: param(), offset: param(), delayTime: param(), frequency: param(), Q: param(),
+    connect(next) { this.output = next; return next },
+    disconnect() {}, addEventListener() {}, start() {}, stop() {},
+  })
+  for (const type of ['ConstantSource', 'Delay', 'Gain', 'BiquadFilter', 'Oscillator', 'ChannelSplitter', 'ChannelMerger'])
+    ctx[`create${type}`] = node
+  function impulse(length) {
+    const data = ears(length, (_, i) => i === 0 || i === length - 1 ? .5 : 0)
+    return { length, duration: length / ctx.sampleRate, sampleRate: ctx.sampleRate, numberOfChannels: 2,
+      getChannelData: i => data[i], copyToChannel: (samples, i) => data[i].set(samples) }
+  }
+  const gorge = impulse(1024), recording = impulse(fault === 'convolver' ? 2048 : 28 * m.roomSlice)
+  ctx.createBuffer = (_, length) => {
+    if (fault === 'allocation') throw Error('no buffer')
+    return impulse(length)
+  }
+  const branches = [], worklets = []
+  ctx.createConvolver = () => {
+    const branch = node()
+    Object.defineProperty(branch, 'buffer', { set(ir) {
+      if (ir === recording && fault === 'convolver') throw Error('buffer refused')
+      if (ir) branches.push({ branch, ir })
+    } })
+    return branch
+  }
+  const original = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (original === undefined) delete globalThis.AudioWorkletNode
+    else globalThis.AudioWorkletNode = original
+  })
+  globalThis.AudioWorkletNode = function Worklet(_, name) {
+    if (fault === 'start') throw Error('constructor refused')
+    const port = {
+      postMessage(data) {
+        if (name !== m.roomName || data === 'close') return
+        if (fault === 'transfer') throw Error('transfer failed')
+        if (fault !== 'silent') queueMicrotask(() => this.onmessage({ data: 'loaded' }))
+      },
+      close() { this.closed = true },
+    }
+    const unit = { ...node(), name, port }
+    worklets.push(unit)
+    return unit
+  }
+  let failures = 0
+  const insert = net.reverbInsert(node(), {
+    gorge, rooms: new Map(), read: async () => recording,
+    onProcessorFailure: measure ? () => { failures++ } : undefined,
+  })
+  t.after(() => insert.close())
+  return {
+    ctx, worklets, recording, gorge, branches, insert,
+    get failures() { return failures },
+    async select(patch) {
+      insert.update({ ...net.reverbDefaults, audioTempo: 96, audioReverbBypass: 0,
+        audioReverbMix: 100, audioClockRooms: true, ...patch }, true)
+      await insert.ready
+    },
+  }
+}
+
+test('long room startup retains the full selected response when the optional tail cannot start', async t => {
+  for (const fault of ['unsupported', 'load', 'start', 'transfer']) await t.test(fault, async sub => {
+    const graph = roomGraph(sub, fault)
+    await graph.select({ audioRoom: 1 })
+    const [original, selected] = graph.branches
+    assert.equal(graph.branches.length, 2)
+    assert.equal(original.branch.output.gain.value, 0)
+    assert.equal(selected.ir, graph.recording)
+    assert.equal(selected.branch.normalize, true)
+    assert.equal(selected.branch.output.gain.value, 1)
+    assert.equal(graph.failures, 0)
+    if (fault === 'transfer') assert.ok(graph.worklets[0].port.closed)
+  })
+})
+
+test('a room that a render opens on its way waits for the audio thread only where that can answer', async t => {
+  for (const stops of [true, false]) await t.test(stops ? 'with suspend()' : 'without', async sub => {
+    const graph = roomGraph(sub, 'silent')
+    Object.assign(graph.ctx, { startRendering() {}, currentTime: 1, ...(stops && { suspend() {} }) })
+    const done = await Promise.race([graph.select({ audioRoom: 1 }).then(() => true), new Promise(r => setTimeout(r, 300, false))])
+    assert.equal(graph.worklets.length, 1)
+    assert.equal(done, !stops)
+  })
+})
+
+test('a running tail failure invalidates the reading and restores the native response', async t => {
+  const graph = roomGraph(t)
+  await graph.select({ audioRoom: 1 })
+  const head = graph.branches.at(-1)
+  assert.equal(head.ir.length, m.roomHead)
+  assert.equal(graph.failures, 0)
+  graph.ctx.currentTime = .4
+  const fail = graph.worklets[0].onprocessorerror
+  fail()
+  assert.equal(graph.failures, 1)
+  assert.equal(head.branch.output.gain.value, 0)
+  assert.equal(graph.branches.at(-1).ir, graph.recording)
+  assert.equal(graph.branches.at(-1).branch.output.gain.value, 1)
+  fail()
+  assert.equal(graph.failures, 1, 'ignore the retired tail')
+})
+
+test('a substitute gorge is never reported as the selected impulse', async t => {
+  for (const fault of ['allocation', 'convolver']) await t.test(fault, async sub => {
+    const graph = roomGraph(sub, fault)
+    await graph.select({ audioRoom: fault === 'allocation' ? 5 : 1 })
+    assert.equal(graph.failures, 1)
+    assert.equal(graph.branches.at(-1).ir, graph.gorge)
+    assert.equal(graph.branches.at(-1).branch.output.gain.value, 1)
+  })
+})
+
+test('Evolving IR can start static without a worklet but cannot recover lost samples', async t => {
+  for (const mode of ['live', 'freeze', 'static']) {
+    for (const fault of ['unsupported', 'load', 'start', 'running']) await t.test(`${mode} / ${fault}`, async sub => {
+      const graph = roomGraph(sub, fault)
+      await graph.select({ audioIRMode: mode === 'live' ? 2 : 1, audioIRTarget: 1,
+        audioIRMorph: 100, audioIRFreeze: Number(mode === 'freeze') })
+      if (fault === 'running') {
+        const [unit] = graph.worklets
+        assert.equal(unit.name, 'cascade-ir-lab')
+        assert.equal(graph.failures, 0)
+        unit.onprocessorerror()
+        assert.ok(unit.port.closed)
+      }
+      assert.equal(graph.failures, mode === 'static' && fault !== 'running' ? 0 : 1)
+    })
+  }
+})
+
+test('playback still restores the ordinary wet path after live capture fails', async t => {
+  const graph = roomGraph(t, undefined, false)
+  await graph.select({ audioIRMode: 2, audioIRMorph: 100 })
+  const [unit] = graph.worklets
+  assert.equal(unit.output.gain.value, 1)
+  unit.onprocessorerror()
+  assert.equal(unit.output.gain.value, 0)
+  assert.ok(unit.port.closed)
+  assert.equal(graph.branches[0].branch.output.gain.value, 1)
+})
+
+test('a previously optional IR processor becomes necessary when freeze engages', async t => {
+  const graph = roomGraph(t, 'unsupported')
+  const patch = { audioIRMode: 1, audioIRTarget: 1, audioIRMorph: 100 }
+  await graph.select(patch)
+  assert.equal(graph.failures, 0)
+  assert.equal(graph.branches.at(-1).ir, graph.recording)
+  await graph.select({ ...patch, audioIRFreeze: 1 })
+  assert.equal(graph.failures, 1)
+})
+
+test('live capture reports a failed buffer and ignores late errors from the closed processor', async t => {
+  const graph = roomGraph(t, 'allocation')
+  await graph.select({ audioIRMode: 2, audioIRMorph: 100 })
+  const [unit] = graph.worklets
+  const late = unit.onprocessorerror
+  unit.port.onmessage({ data: [Float32Array.of(.5), Float32Array.of(-.5)] })
+  assert.equal(graph.failures, 1)
+  assert.ok(unit.port.closed)
+  late()
+  assert.equal(graph.failures, 1)
+})
+
+test('closing an insert cancels an outstanding synthetic IR failure', async t => {
+  const graph = roomGraph(t, 'allocation')
+  const ready = graph.select({ audioRoom: 5 })
+  graph.insert.update({ ...net.reverbDefaults, audioReverbBypass: 1, audioReverbMix: 0 }, true)
+  await ready
+  assert.equal(graph.failures, 0)
+})
+
 const networks = Object.entries(net.reverbPresets).filter(([, s]) => net.rooms[s.audioRoom].program)
 function renderRoom(name, rate, seconds, patch = {}, edit) {
   let Processor

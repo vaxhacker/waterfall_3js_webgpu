@@ -737,7 +737,7 @@ function strip(state: Face, i: number, pulses: Pulse[]) {
 }
 
 function edit(state: Face, d: Dial, prefix: string) {
-  const { html, patch: p, change } = state
+  const { html, patch: p, change, readPatch = () => p, live = String } = state
   const key = prefix + d.key
   const label = (prefix.startsWith('L') ? 'LFO ' + (1 + p.osc!) : prefix) + ' ' + d.label
   const isOffset = d.key === 'offset'
@@ -745,7 +745,8 @@ function edit(state: Face, d: Dial, prefix: string) {
   const value = isOffset ? p[key]! % (maximum + 1) : p[key]!
   const write = (v: number) => {
     const update: Patch = { [key]: v }
-    if (d.key === 'steps') update[prefix + 'offset'] = p[prefix + 'offset']! % v
+    if (d.key === 'steps') update[prefix + 'offset'] = readPatch()[prefix + 'offset']! % v
+    if (isOffset) update[key] = Math.min(v, readPatch()[prefix + 'steps']! - 1)
     change(update)
   }
   const shown = d.key === 'note' ? noteName(value) : value + (d.unit ?? '')
@@ -769,7 +770,7 @@ function edit(state: Face, d: Dial, prefix: string) {
           ))
         : html`<input aria-label=${label} type="range" min=${d.min} max=${maximum}
       ?disabled=${maximum === d.min} title=${maximum === d.min ? 'Two steps required' : label}
-      step="1" .value=${String(value)} aria-valuetext=${shown}
+      step="1" .value=${live(String(value))} aria-valuetext=${shown}
       @input=${(e: Event) => write((e.currentTarget as HTMLInputElement).valueAsNumber)}
       style="margin:0;height:31px;width:100%;min-width:0;accent-color:#f7c964"/>`
     }
@@ -855,18 +856,18 @@ function editor(state: Face) {
 }
 
 export function face(state: Face) {
-  const { html, patch: p, change, tick, length, notes } = state
+  const { html, patch: p, change, tick, length, notes, readPatch = () => p } = state
   const scans = lanes.map((_, i) => scan(p, i, length))
   const active = notes.some(n => n.at <= tick && tick < n.at + n.length)
   const memory = (slot: string) => {
     const stored = !!p[slot + 'saved']
     return html`<div style="display:flex;gap:4px;min-width:0;flex:1 1 135px">
       <button type="button" style=${keyStyle() + ';flex:1'} aria-label=${'Store sound and LFOs in memory ' + slot}
-        @click=${() => change(snapshot(p, slot, true))}>Store ${slot}</button>
+        @click=${() => change(snapshot(readPatch(), slot, true))}>Store ${slot}</button>
       <button type="button" style=${keyStyle(stored) + ';flex:1' + (stored ? '' : ';opacity:.65;cursor:default')}
         aria-label=${'Recall sound and LFOs from memory ' + slot}
         ?disabled=${!stored} title=${stored ? 'Recall sound and LFOs' : 'Empty memory'}
-        @click=${() => change(snapshot(p, slot, false))}>Recall ${slot}</button>
+        @click=${() => change(snapshot(readPatch(), slot, false))}>Recall ${slot}</button>
     </div>`
   }
   return html`<section aria-label="Foam patrol weather receiver"

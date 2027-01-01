@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { capture, compare, serialize } from './fingerprint.mjs'
+import { checkMusic } from './music-drift.mjs'
 import { jogChecks } from './jog.mjs'
 import { passiveEffects } from './passive.mjs'
 import { auditions } from './listen.mjs'
@@ -36,12 +37,13 @@ export async function checkRelease({ version, release, revision, full, against,
       console.error(changes.slice(0, 5))
       throw Error(`${changes.length} audio changes outside tolerance. Inspect ${join(root, 'changes.json')}`)
     }
+    const musicProbes = await checkMusic(root)
     const jog = jogChecks(bench, snapshot.seed, full)
     save('jog.json', jog)
     const passive = passiveEffects(bench, snapshot.seed, full)
     save('passive.json', passive)
     const gestures = jog.motion.reduce((sum, row) => sum + row.count, 0)
-    const result = { ...run, devices: Object.keys(snapshot.devices).length, gestures, idleSweeps: passive.sweeps }
+    const result = { ...run, musicProbes, devices: Object.keys(snapshot.devices).length, gestures, idleSweeps: passive.sweeps }
     console.log('TheSquirts checked', gestures, 'wheel gestures and', passive.sweeps, 'idle sweeps')
     if (full) {
       // The static fingerprints cannot expose state carried across a live

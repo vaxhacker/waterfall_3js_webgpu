@@ -88,7 +88,30 @@ export async function checkEqMovement(page) {
   assert.equal(await read('DRange'), -18)
   for (const name of ['Threshold', 'Attack', 'Release']) assert.equal(await slider(name).count(), 1, name)
   assert.match(await slider('Threshold').getAttribute('aria-valuetext'), /Auto/)
+  const firm = eq.getByRole('button', { name: 'Firm knee', exact: true })
+  assert.equal(await firm.count(), 0, 'Auto uses the original knee')
   await type('Threshold', '-45')
+  await firm.click()
+  assert.equal(await read('DFirm'), 1)
+  await eq.evaluate(el => { el.pins = [] })
+  for (const width of [1088, 785, 466, 390, 338, 311, 238]) {
+    const fits = await eq.evaluate(async (el, w) => {
+      el.style.width = w + 'px'
+      await new Promise(requestAnimationFrame)
+      const row = el.shadowRoot.querySelector('.band-dials')
+      return row.scrollWidth <= row.clientWidth + 1 && [...row.querySelectorAll('dial-switch')].every(host => {
+        const key = host.shadowRoot.querySelector('[part=key]')
+        return key.clientWidth > 40 && key.scrollWidth <= key.clientWidth + 1
+      })
+    }, width)
+    assert.ok(fits, 'both switches fit at ' + width)
+  }
+  await eq.evaluate(el => {
+    el.style.removeProperty('width')
+    el.pins = undefined
+  })
+  await firm.click()
+  assert.equal(await read('DFirm'), 0)
   await type('Attack', '10')
   await type('Release', '10')
   assert.equal(await read('DThreshold'), -45)
@@ -109,6 +132,7 @@ export async function checkEqMovement(page) {
   const spectral = eq.getByRole('button', { name: 'Spectral', exact: true })
   await spectral.click()
   assert.equal(await read('DSpectral'), 1)
+  assert.equal(await firm.count(), 0, 'Spectral owns its own envelope')
   await page.waitForTimeout(500)
   const level = await page.evaluate(() => {
     const reader = window.moveCheck.mine.scope.open(false), left = new Float32Array(2048), right = new Float32Array(2048)

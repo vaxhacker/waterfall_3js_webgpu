@@ -63,7 +63,7 @@ function generate(p: Patch, length: number, played?: readonly number[]) {
   return notes
 }
 
-function face({ html, svg, patch: p, tick, length, notes, change }: Face) {
+function face({ html, svg, patch: p, tick, length, notes, change, readPatch = () => p }: Face) {
   const t = Math.max(0, tick) % length
   const parts = voices(p)
   const index = Math.min(p.edit!, parts.length - 1)
@@ -93,7 +93,10 @@ function face({ html, svg, patch: p, tick, length, notes, change }: Face) {
             const name = keys[(p.base! + i) % 12]!
             return html`<button type="button" style=${button('#fc8dcd', on)}
               aria-label=${'Chord tone ' + name} aria-pressed=${on} ?disabled=${p.chord === bit}
-              @click=${() => change({ chord: p.chord! ^ bit })}>${name}</button>`
+              @click=${() => {
+                const chord = readPatch().chord! ^ bit
+                if (chord) change({ chord })
+              }}>${name}</button>`
           })}
           </div>`,
         )}

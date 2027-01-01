@@ -101,9 +101,9 @@ export function musicMacroChecks(m) {
       const attached = name => ({ vintageFX: { [id]: { [name]: board } } })
       assert.equal(passes({}), false)
       assert.deepEqual(effects, [
-        'Tape', 'EQ', 'Glue', 'Converter', 'EQ+', 'Reverb', 'BLKH0LE', 'FUMAR0LE', 'AUDIOWARMER',
+        'Tape', 'EQ', 'Glue', 'Converter', 'EQ+', 'Reverb', 'BLKH0LE', 'MISTBANK', 'FUMAR0LE', 'AUDIOWARMER',
         'Gate', 'TURBULENCE', 'Spectrum', 'Trails', 'Peak', 'Dotted', 'Drive', 'ROT0R', 'Wavefolder',
-        'SPACEDUB', 'Comb', 'RIPTIDE', 'MISTBANK', 'UNDERTOW',
+        'SPACEDUB', 'Comb', 'RIPTIDE', 'UNDERTOW',
       ])
       for (const name of effects) {
         const patch = m.editRack(s, id, { add: name })

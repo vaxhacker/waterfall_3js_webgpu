@@ -10,6 +10,7 @@ const api = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { MusicTransport } from '@waterfallmusic/sdk/transport'
   export { deviceBank } from '@waterfallmusic/sdk/devices/bank'
+  export { StepSequence } from '@waterfallmusic/sdk/sequence'
   export { MidiLevels, TrackLevels } from '@waterfallmusic/sdk/midi-meter'
   export { ChainLevels } from '@waterfallmusic/sdk/chain-signal'
 `)
@@ -364,4 +365,43 @@ test('the note meters show what this round plays, also after a pause', async t =
   await transport.play()
   run(transport.start + 0.06)
   assert.deepEqual(read().slice(2), [100, 100], 'after a pause')
+})
+
+test('MIDI meters share a playing score but keep independent controller and hold state', () => {
+  const s = new api.StepSequence()
+  s.clock(120, 16)
+  const messages = s.messages.bind(s)
+  let reads = 0
+  s.messages = stage => {
+    reads++
+    return messages(stage)
+  }
+  const mixer = new api.MidiLevels(s)
+  const strip = new api.MidiLevels(s)
+  const tracks = new api.TrackLevels(s)
+  const hit = (at, length, velocity) => ({ at, length, note: 60, velocity })
+  const take = notes => ({ take: { active: true, length: 16, notes } })
+  // One voice lasts through two shorter strikes of the same key.
+  s.setRouting(1, take([hit(0, 8, 78), hit(1, 1, 96), hit(2, 1, 30)]))
+  s.setRouting(16, take([hit(15.5, 0.25, 120)]))
+  mixer.observe({ source: 'midi:2:16:note60', level: 1 }, 2, 0)
+  assert.equal(mixer.read(undefined, 0)[15].input, 127)
+  assert.equal(strip.read(undefined, 0)[15].input, 0)
+  assert.equal(reads, 0, 'paused meters need no score')
+  mixer.observe(undefined, 2, 1)
+  assert.equal(mixer.read(0.125, 10)[0].output, 96)
+  assert.equal(mixer.read(0.5, 100)[0].output, 96, 'the louder strike is held')
+  assert.equal(strip.read(0.5, 100)[0].output, 78, 'an earlier voice is still down')
+  assert.equal(mixer.read(0.5, 200)[0].output, 78)
+  assert.equal(tracks.read(1, 'pre', 0.5), 78)
+  assert.equal(tracks.read(1, 'pre', 1 + 0.155), 0, 'tap hold ends exactly at release plus 155 ms')
+  assert.equal(strip.read(0.25, 300)[0].input, 78, 'a backward seek excludes the note released here')
+  assert.equal(mixer.read(1.9, 400)[15].output, 0)
+  assert.equal(mixer.read(2.01, 510)[15].output, 120, 'a brief note in the lookback across the wrap')
+  assert.equal(strip.read(2.11, 510)[15].output, 0, 'a gap longer than 120 ms has limited lookback')
+  assert.equal(reads, 2, 'one input and one output across both views')
+  s.setRouting(16, take([]))
+  assert.equal(mixer.read(2.02, 520)[15].output, 0, 'an edit clears the old hold')
+  assert.equal(strip.read(2.12, 520)[15].output, 0)
+  assert.equal(reads, 4)
 })

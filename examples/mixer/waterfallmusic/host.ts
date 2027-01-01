@@ -2,6 +2,7 @@ import type { DesktopPictures } from '@waterfallmusic/sdk/appearance'
 import { mountClips } from '@waterfallmusic/sdk/clips'
 import { download } from '@waterfallmusic/sdk/wave'
 import { DuetDesktop } from '@waterfallmusic/sdk/desktop'
+import type { MusicDocuments } from '@waterfallmusic/sdk/documents'
 import { deviceNames } from '@waterfallmusic/sdk/device-launcher'
 import { MusicProject } from '@waterfallmusic/sdk/project'
 import { createWorkstation, type WaterfallMusic } from '@waterfallmusic/sdk/ui'
@@ -13,6 +14,8 @@ export interface MusicHostOptions {
   initialApp?: string | false
   /** Picture names and URLs, optionally with lightweight thumbnails. */
   pictures?: DesktopPictures
+  /** Open a song before the desk appears and its history starts. */
+  prepare?: (documents: MusicDocuments) => void
   /** Ownership transfers to this desk. Closing it releases the project's audio and devices. */
   project?: MusicProject
   /** Receive the song WAV in place of the browser download. An
@@ -61,7 +64,7 @@ export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOp
   const clips = mountClips(deckView, deskProject.clips, deliver)
   let studio: WaterfallMusic
   try {
-    studio = createWorkstation(shell, clips, deliver, deskProject, options.pictures, page)
+    studio = createWorkstation(shell, clips, deliver, deskProject, options.pictures, page, options.prepare)
   } catch (error) {
     clips.close()
     throw error

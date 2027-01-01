@@ -6,16 +6,12 @@ import { createServer } from 'node:http'
 import { resolve } from 'node:path'
 import { build } from 'esbuild'
 import { mixerPage } from '../build/host.mjs'
-import { policy } from '../build/sdk-check.mjs'
+import { deskAlias } from './midi/desk-alias.mjs'
 import { litStyles } from '../build/styles.mjs'
 import { launchChrome } from './launch-chrome.mjs'
 
 const folder = process.argv[2]
 if (folder) mkdirSync(folder, { recursive: true })
-const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
-const { targets } = policy(manifest('packages/sdk'), manifest('src'))
-const music = Object.entries(manifest('examples/mixer').exports)
-  .map(([id, file]) => ['@waterfallmusic/sdk' + id.slice(1), resolve('examples/mixer', file)])
 const { outputFiles } = await build({
   stdin: {
     contents: `import './main'
@@ -24,7 +20,7 @@ const { outputFiles } = await build({
       Object.assign(window, { programSource, addableDevices, addDevice, catalog, trackDevices })`,
     resolveDir: resolve('examples/mixer/waterfallmusic'), loader: 'ts',
   },
-  alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]).concat(music)),
+  alias: deskAlias,
   plugins: [litStyles], bundle: true, write: false, format: 'iife', target: 'es2022', logLevel: 'error', outdir: 'out',
   loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.svg': 'text' },
 })
@@ -123,7 +119,11 @@ async function presets() {
   await settle(450)
   assert.equal(await item('Cirrus Bay').locator('.count').count(), 0, 'only folders say how much is in them')
   await shot('folder')
-  assert.equal(await picker.locator('[role=status]').innerText(), await tab.evaluate(() => window.addableDevices('track').length + ' devices'))
+  // The track starts empty. Both PX and Piano Roll can write notes here.
+  const expected = await tab.evaluate(() => window.addableDevices('track').map(d => d.key))
+  const offered = await picker.locator('music-device-browser').evaluate(el => el.entries.map(d => d.key))
+  assert.deepEqual(offered, expected)
+  assert.equal(await picker.locator('[role=status]').innerText(), expected.length + ' devices')
   assert.ok(await picker.locator('tag-chips button[value=drums]').isVisible(), 'tags of the real catalog')
   await show('drift bank')
   assert.deepEqual(await icons(), ['Plays by itself', 'Makes sound'])
@@ -168,16 +168,16 @@ async function presets() {
     documents.load(song)
   }, reed.key)
   assert.deepEqual(await source(), { id: 'factory:Default', edited: false })
-  // It is on the track now, and says so. A preset of your own shows up as well.
+  // A factory or user preset must not bring back a device already on this track.
   await tab.evaluate(key => {
     const device = window.trackDevices(window.waterfallMusic.project, 1).find(({ entry }) => entry.key === key)
     window.programSource(device).save('Night bus')
   }, reed.key)
   await show('night bus')
-  assert.equal(await add.isDisabled(), true)
-  assert.equal(await add.getAttribute('title'), 'On this track')
-  assert.equal(await item('Drift Bank').getAttribute('aria-disabled'), 'true')
-  assert.equal(await picker.getByRole('group', { name: 'User presets' }).getByRole('button').count(), 1)
+  assert.equal(await item('Drift Bank').count(), 0)
+  assert.equal(await picker.getByRole('group', { name: 'User presets' }).count(), 0)
+  await show('drift bank')
+  assert.equal(await item('Drift Bank').count(), 0)
   await shot('on-this-track')
   await search.press('Escape')
   await picker.waitFor({ state: 'hidden' })
@@ -198,7 +198,8 @@ async function greyed() {
   // The tree draws long branches while they scroll, so read what it was given.
   const dim = name => tab.evaluate(name => {
     const all = nodes => nodes.flatMap(node => node.children ? all(node.children) : [node])
-    return all(window.find('music-device-browser')[0].nodes).find(({ label }) => label === name).dim
+    const row = all(window.find('music-device-browser')[0].nodes).find(({ label }) => label === name)
+    return row ? row.dim : 'absent'
   }, name)
   await show()
   await unfold()
@@ -212,14 +213,17 @@ async function greyed() {
   await tab.evaluate(() => window.waterfallMusic.sequence.editChain(1, { add: 'glassfin' }))
   await settle()
   assert.ok(await picker.isVisible(), 'the picker stays open when a device arrives')
-  assert.deepEqual([await dim('Glassfin'), await dim('Pedal')], ['off', undefined])
+  assert.deepEqual([await dim('Glassfin'), await dim('Pedal')], ['absent', undefined])
   await item('Drift Bank').scrollIntoViewIfNeeded()
   await settle()
   await shot('track-instrument')
   assert.equal(await dim('Orbit Loom'), undefined)
   await tab.evaluate(() => window.waterfallMusic.sequence.editChain(1, { add: 'orbitloom' }))
   await settle()
-  assert.equal(await dim('Orbit Loom'), 'off', 'while the picker is open')
+  assert.equal(await dim('Orbit Loom'), 'absent', 'while the picker is open')
+  await tab.evaluate(() => window.waterfallMusic.sequence.editChain(1, { remove: 'orbitloom' }))
+  await settle()
+  assert.equal(await dim('Orbit Loom'), undefined, 'removing the device makes it available again')
 }
 
 /** Every device has a picture, and drawing it leaves the song alone. */
@@ -313,6 +317,9 @@ async function emptyTrack() {
   await opener.click()
   const picker = chain.getByRole('dialog', { name: 'Add a device to CH 02 · Keys' })
   await picker.waitFor()
+  const options = () => picker.locator('music-device-browser').evaluate(el => el.entries.map(({ key }) => key))
+  assert.ok(!(await options()).some(key => key === 'px' || key === 'roll' || key.startsWith('generator:')))
+  assert.ok((await options()).includes('chain:glassfin'))
   await picker.getByRole('combobox', { name: 'Search devices' }).fill('glass')
   await settle(450)
   await tab.evaluate(() => window.waterfallMusic.sequence.editChain(2, { add: 'glassfin' }))
@@ -320,6 +327,7 @@ async function emptyTrack() {
   await settle()
   assert.ok(await picker.isVisible(), 'the picker stays open')
   assert.equal(await picker.getByRole('combobox', { name: 'Search devices' }).inputValue(), 'glass')
+  assert.ok(!(await options()).includes('chain:glassfin'))
   await shot('first-device-arrived')
   await tab.keyboard.press('Escape')
   await picker.waitFor({ state: 'hidden' })

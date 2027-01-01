@@ -7,7 +7,7 @@ import { bundle, desk as open, Device, rate, Sound } from './transport/sound-des
 
 const api = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
-  export { MusicTransport, renderSong, renderStrips } from '@waterfallmusic/sdk/transport'
+  export { MusicTransport, renderParts, renderSong, renderStrips } from '@waterfallmusic/sdk/transport'
   export { deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'
   export { StepSequence } from '@waterfallmusic/sdk/sequence'
   export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
@@ -734,6 +734,7 @@ test('exporting one track through a group leaves out the instrument on the group
       this.length = length
     }
     schedule() {}
+    suspend() {}
     async startRendering() {
       // Both inputs feed Main through the group. Measure them before summing.
       const read = bus => Math.round(100 * this.listen(bus, .005, .005 + 1 / rate)[0][0])
@@ -778,6 +779,43 @@ function offlineDesk(t, meter = () => 0, readMixer = false) {
 }
 
 const peak = samples => samples.reduce((high, x) => Math.max(high, Math.abs(x)), 0)
+
+test('One Wave keeps the last release across the downbeat just as in a longer render', async t => {
+  const { s, song, ctx, transport } = desk(t)
+  const files = offlineDesk(t)
+  s.clock(120, 16)
+  s.editChain(2, { add: 'onewave' })
+  const bus = song.destination(2, 'Synth')
+  const note = { at: 30, length: 1, note: 48, velocity: 100 }
+  for (const [release, length] of [[200, 1], [8000, 2]]) {
+    s.setNotes(2, { length: 32, notes: [{ ...note, length }] })
+    s.editChain(2, { configure: 'onewave', patch: { release } })
+    await transport.play()
+    const live = ctx.listen(bus, transport.start, transport.start + 10)
+    transport.stop()
+    await api.renderSong(song, 10)
+    const file = files.at(-1).listen(bus, 0, 10)
+    // Also play five bars as a single, uninterrupted score. Playback and
+    // the ordinary file can share a renderer, so compare both to this.
+    const copy = new api.MusicProject()
+    copy.sequence.replaceFrom(s)
+    copy.sequence.loopBars(0, 10)
+    const straight = api.renderParts(copy, false).voices.find(v => v.channel === 2 && v.source === 'Synth')
+    for (const side of [0, 1]) {
+      const reference = straight.buffer.getChannelData(side)
+      assert.equal(peak(live[side].subarray(0, rate)), 0, 'no tail before the first note')
+      for (const at of [4, 8]) {
+        const from = at * rate - 480
+        const until = at * rate + rate / 4
+        assert.ok(peak(reference.subarray(at * rate, until)) > 0.01)
+        for (const sound of [live, file]) {
+          const error = peak(reference.slice(from, until).map((x, i) => x - sound[side][from + i]))
+          assert.ok(error < 1e-6, `${release} ms release at ${at} s differs by ${error}`)
+        }
+      }
+    }
+  }
+})
 
 // Stand in for a long release with its only hit in the very last sample.
 function lateRelease(t, song) {
@@ -839,6 +877,52 @@ function sameSound(a, b) {
   assert.ok(peak(a) > 0.01, 'a sound to compare')
   assert.equal(a.findIndex((x, i) => x !== b[i]), -1, 'first differing sample')
 }
+
+// The SDK can repeat just the second bar. Listen to the looping Synth buffer
+// that goes to the offline mixer, after the opening that plays only once.
+function secondBar(t, notes, patch) {
+  const { s, song } = desk(t)
+  s.clock(240, 16)
+  s.editChain(2, { add: 'legowelt' })
+  s.editChain(2, { configure: 'legowelt', patch })
+  s.setNotes(2, { length: 32, notes })
+  const render = () => {
+    const { voices } = api.renderParts(song, true)
+    const { buffer } = voices.find(p => p.channel === 2 && p.source === 'Synth')
+    return buffer.getChannelData(0).slice(-rate)
+  }
+  const live = render()
+  assert.equal(s.loopBars(1, 1), 0)
+  return [live, render()]
+}
+
+for (const group of [0, 1])
+  test(`a cut repeats the DRUMWELT hat with choke group ${group} at the selected downbeat`, t => {
+    const [live, file] = secondBar(t, [
+      { at: 15.75, length: 0.25, note: 41, velocity: 127 },
+      { at: 16, length: 1, note: 40, velocity: 127 },
+      { at: 31.75, length: 0.25, note: 41, velocity: 127 },
+    ], { 'p4.level': 0, 'p4.group': group })
+    assert.ok(peak(file.slice(-600)) > 0.01, 'the open hat plays')
+    sameSound(live.slice(0, rate / 5), file.slice(0, rate / 5))
+    assert.equal(peak(file.slice(rate / 500, rate / 5)) === 0, !!group)
+  })
+
+test('a DRUMWELT cut counts earlier strikes once and keeps the age of a held pad', t => {
+  const [live, file] = secondBar(t, [
+    { at: 0, length: 1, note: 36, velocity: 127 },
+    { at: 4, length: 1, note: 36, velocity: 20 },
+    { at: 15.75, length: 1.25, note: 36, velocity: 127 },
+    { at: 24, length: 1, note: 36, velocity: 127 },
+  ], {
+    'p0.chop': 3, 'p0.pick': 1, 'p0.sensitivity': 80, 'p0.play': 2, 'p0.release': 1,
+    // A free LFO pans over the two bars and must keep the original song clock.
+    'p0.lfo1Sync': 1, 'p0.lfo1Division': 6, 'p0.lfo1Retrig': 0,
+    'p0.route1Source': 1, 'p0.route1Target': 5, 'p0.route1Depth': 40,
+  })
+  sameSound(live.slice(0, rate / 10), file.slice(0, rate / 10))
+  sameSound(live.slice(rate / 2), file.slice(rate / 2))
+})
 
 test('Render as loop keeps the attack delayed beyond the last bar', async t => {
   const { s, song, ctx, transport } = desk(t)
@@ -1292,4 +1376,333 @@ test('a pad that still plays at the first chosen bar goes on where it was', t =>
     assert.equal(file.length, due.length)
     assert.ok(file.every((x, n) => Math.abs(x - due[n]) < 1e-6), i ? 'with the key' : 'to its end')
   }
+})
+
+test('Ping-Pong reuses only an identical render, range, repeat and tempo', () => {
+  const trips = new api.RoundTrips()
+  const sound = () => new Sound({ numberOfChannels: 1, length: rate })
+  const buffer = sound()
+  const range = { start: 0, length: 6 }
+  const repeat = { from: 0, to: 1 }
+  const take = (source = buffer, span = range, tick = 0.125, cycle = repeat) =>
+    trips.get({ buffer: source, repeat: cycle }, span, tick).buffer
+  const first = take()
+  assert.equal(take(buffer, { ...range }, 0.125, { ...repeat }), first)
+  assert.notEqual(take(sound()), first)
+  for (const other of [
+    () => take(buffer, { start: 1, length: 6 }),
+    () => take(buffer, { start: 0, length: 4 }),
+    () => take(buffer, range, 0.12),
+    () => take(buffer, range, 0.125, { from: 0.1, to: 1 }),
+    () => take(buffer, range, 0.125, { from: 0, to: 0.9 }),
+  ]) {
+    const before = take()
+    assert.notEqual(other(), before)
+    assert.notEqual(take(), before, 'only one cycle retained per sound')
+  }
+})
+
+test('Ping-Pong cuts the return before a swung attack and refreshes the cut for a held note', () => {
+  const buffer = new Sound({ numberOfChannels: 1, length: rate })
+  buffer.getChannelData(0).fill(.5)
+  const trips = new api.RoundTrips()
+  const range = { start: 1, length: 4 }
+  const tick = 1 / 8
+  const take = returning => trips.get({ buffer, returning }, range, tick).buffer
+  const start = [0, 0, 2.25 * tick, Infinity, Infinity]
+  const silent = take(start)
+  assert.equal(take([...start]), silent)
+  const data = silent.getChannelData(0)
+  assert.equal(peak(data.subarray(4 * rate * tick, 5.25 * rate * tick)), 0)
+  assert.equal(data[5.25 * rate * tick], .5)
+  const held = take([0, 0, 2.25 * tick, 0, 0])
+  assert.notEqual(silent, held)
+  assert.equal(held.getChannelData(0)[4.5 * rate * tick], .5)
+})
+
+test('Ping-Pong cues outside the range play the original lead and only copy the seam', () => {
+  const tick = 0.125
+  const buffer = new Sound({ numberOfChannels: 1, length: rate })
+  const [samples] = buffer.sides
+  for (let i = 0; i < rate; i++) samples[i] = Math.sin(i / 100)
+  for (const [from, start] of [[0, 4], [4, 0]]) {
+    const loop = new api.LoopClock({ start, length: 4 }, 8, from, true)
+    const takes = api.loopTakes({ buffer }, { origin: 0, loop }, tick, from * tick)
+    const turn = takes.pop()
+    const end = from < start ? start : 8
+    assert.equal(turn.at, end * tick)
+    assert.equal(takes[0].buffer, buffer)
+    const reference = api.cutLoop({ buffer }, from * tick, end * tick, start * tick).buffer.sides[0]
+    let count = 0
+    for (const take of takes) {
+      if (take.buffer !== buffer) assert.ok(take.buffer.length <= rate * 0.011)
+      const first = Math.round(take.offset * rate)
+      const frames = Math.round((take.until - take.at) * rate)
+      assert.deepEqual(take.buffer.sides[0].subarray(first, first + frames), reference.subarray(count, count + frames))
+      count += frames
+    }
+    assert.equal(count, (end - from) * tick * rate)
+  }
+})
+
+test('Ping-Pong assembles the sound before booking Play or a live range change', async t => {
+  const { s, ctx, transport } = desk(t)
+  s.clock(120, 8)
+  s.setStep(1, 1, { velocity: 90 })
+  transport.pingPong = true
+  let cuts = 0
+  globalThis.AudioBuffer = class extends Sound {
+    constructor(options) {
+      super(options)
+      // A slow copy takes longer than either booking lead.
+      if ([14, 10].includes((options.length - 2) / (rate / 8))) {
+        ctx.currentTime += 0.1
+        cuts++
+      }
+    }
+  }
+  await transport.play()
+  assert.equal(transport.error, '')
+  assert.equal(cuts, 1)
+  const player = () => ctx.players.filter(p => p.loop).at(-1)
+  near(player().begin, transport.start, 1 / rate)
+  assert.ok(transport.start > ctx.currentTime)
+  ctx.currentTime = transport.start + 0.3
+  transport.setLoopRange({ start: 1, length: 6 })
+  assert.equal(cuts, 2)
+  assert.ok(player().begin > ctx.currentTime, 'range change booked after preparing the new cycle')
+  near(player().loopEnd, 10 / 8, 1 / rate)
+})
+
+test('Ping-Pong turns once at each end of the range, including the whole song', () => {
+  for (const [start, length, from, expected] of [
+    [0, 8, 0, [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1, 0, 1]],
+    [1, 4, 0, [0, 1, 2, 3, 4, 3, 2, 1, 2, 3, 4, 3, 2, 1]],
+    [2, 3, 6, [6, 7, 2, 3, 4, 3, 2, 3, 4, 3, 2]],
+    [3, 2, 3, [3, 4, 3, 4, 3]],
+    [3, 1, 2, [2, 3, 3, 3, 3]],
+  ]) {
+    const loop = new api.LoopClock({ start, length }, 8, from, true)
+    for (const [i, step] of expected.entries()) {
+      assert.equal(loop.read(from + i, 8).step, step, 'pulse ' + i)
+      assert.equal(loop.at(from + i + 0.25), step + 0.25, 'cursor ' + i)
+    }
+  }
+})
+
+test('A Ping-Pong page waits through the return, including after a resize', () => {
+  const range = { start: 12, length: 12 }
+  const loop = new api.LoopClock(range, 36, 12, true)
+  const score = { tempo: 120, length: 12, bars: 3, seconds: 4.5 }
+  const page = at => api.recallAfter({ origin: 1, loop }, score, 1 + at / 8, loop.passAt(at))
+  for (const at of [12, 23.5, 24, 29.5, 33.5]) {
+    assert.equal(loop.forwardPassAt(at), 0)
+    assert.equal(page(at), 10)
+    assert.equal(loop.nextForwardRun(at).shift + range.start, 34)
+  }
+  assert.equal(loop.forwardPassAt(34), 11)
+  assert.equal(page(34), 21)
+  loop.change(range, 29.5, 24)
+  score.bars = 2
+  assert.equal(loop.forwardPassAt(33.5), loop.passAt(29.5))
+  assert.equal(page(33.5), 10)
+  assert.equal(loop.nextForwardRun(33.5).shift + range.start, 34)
+  assert.equal(loop.forwardPassAt(34), 11)
+})
+
+test('A cue within rounding distance of the loop end plays the song out before Ping-Pong', () => {
+  const at = 4 - 1e-9
+  const loop = new api.LoopClock({ start: 0, length: 4 }, 8, at, true)
+  const buffer = new Sound({ numberOfChannels: 1, length: 8 * 8000, sampleRate: 8000 })
+  const [lead, seam, trip] = api.loopTakes({ buffer }, { origin: 0, loop }, 1, at)
+  assert.equal(lead.at, at)
+  assert.equal(lead.until, seam.at)
+  assert.equal(seam.until, 8)
+  assert.equal(trip.at, 8)
+  assert.equal(trip.offset, 0)
+  assert.equal(loop.at(trip.at), 0)
+})
+
+test('A 6/8 resize on the return edge keeps the rendered player on the same step as the rack', () => {
+  const tick = 15 / 130
+  const range = { start: 12, length: 12 }
+  const loop = new api.LoopClock(range, 36, 12, true)
+  const buffer = new Sound({ numberOfChannels: 1, length: Math.ceil(36 * tick * rate) })
+  // The first return edge is just below 24 when converted back from seconds.
+  const at = 24 * tick
+  loop.change(range, at / tick, 24)
+  const [take] = api.loopTakes({ buffer }, { origin: 0, loop }, tick, at)
+  near(take.offset / tick, 12, 1e-9)
+  assert.deepEqual(api.placeAt(loop.at(at / tick), { length: 12, unit: 8 }), [2, 6, 1])
+  assert.deepEqual([24, 25, 33, 34, 35, 46].map(n => loop.read(n, 24).step), [22, 21, 13, 12, 13, 22])
+  loop.change(range, 25.25, 48)
+  const [grown] = api.loopTakes({ buffer }, { origin: 0, loop }, tick, 25.25 * tick)
+  near(grown.offset / tick, 13.25, 1e-9)
+  near(loop.at(26.25), 20.25, 1e-9)
+})
+
+test('Ping-Pong keeps the rack, MIDI, strip gate, cursor and rendered player in step', async t => {
+  const { song, s, ctx, transport, run, struck, clicks, place } = desk(t)
+  const notes = []
+  song.setConstellation({ darwin: listen(t, 'darwin', notes) })
+  song.receive('Drums', 1)
+  const gain = ctx.createGain().gain
+  t.mock.method(song.instruments, 'connect', () => gain)
+  assert.equal(transport.pingPong, false)
+  transport.pingPong = true
+  for (const [tempo, swing, from, start, length] of [
+    [120, 0, 0, 0, 8],
+    [137, 45, 0, 1, 5],
+    [300, 30, 7, 0, 6],
+    [97, 0, 4, 2, 6],
+  ]) {
+    s.clock(tempo, 8)
+    song.tune({ audioSwing: swing })
+    for (let i = 0; i < 8; i++) s.setStep(1, i + 1, { velocity: 60 + i, gate: 15 })
+    transport.setLoopRange({ start, length })
+    transport.cue(from)
+    const tick = 15 / tempo
+    const offset = s.stepTime(from) / tick - from
+    notes.length = 0
+    await transport.play()
+    assert.equal(transport.error, '')
+    const expected = []
+    let step = from, direction = 1
+    for (let i = 0; i < 30; i++) {
+      expected.push([(i + (step % 2 ? swing / 100 : 0) - offset) * tick, 60 + step])
+      const at = (i + 0.6 - offset) * tick
+      run(transport.start + at)
+      near(transport.position, (step + 0.6) * tick, 1e-8, 'cursor')
+      near(place(at), transport.position, 2 / rate, 'sound')
+      if (step === start + length - 1) direction = -1
+      if (step === start) direction = 1
+      step += direction
+      if (step === 8) step = start
+    }
+    const until = (30 - offset) * tick
+    const during = events => events.filter(([at]) => at < until - 1e-6)
+    agree(during(struck()), expected, 'MIDI')
+    agree(during(since(notes, transport.start)), expected, 'rack')
+    agree(clicks(until), expected, 'player')
+    const edges = gain.steps.filter(
+      ({ time, value }, i, steps) => time >= transport.start && value && value !== steps[i - 1]?.value,
+    )
+    agree(during(edges.map(({ time, value }) => [time - transport.start, 127 * value])), expected, 'gates')
+    const players = ctx.players.filter(player => player.loop && player.end > ctx.currentTime)
+    assert.equal(players.length, 1)
+    near(players[0].loopEnd - players[0].loopStart, 2 * (length - 1) * tick, 1e-9)
+    transport.stop()
+    ctx.players.length = 0
+    ctx.currentTime += 1
+  }
+})
+
+test('Ping-Pong holds a pad through the turn and waits for the shorter note on the way back', t => {
+  const { s, song, ctx } = desk(t)
+  const notes = []
+  song.setConstellation({ eightings: listen(t, 'eightings', notes) })
+  song.receive('Drums', 1)
+  const gain = ctx.createGain().gain
+  t.mock.method(song.instruments, 'connect', () => gain)
+  s.clock(120, 16)
+  s.setStep(1, 1, { note: 60, velocity: 40, gate: 100, time: 16 })
+  s.setStep(1, 2, { note: 64, velocity: 90, gate: 100, time: 2 })
+  const tick = 15 / s.tempo
+  const loop = new api.LoopClock(undefined, 16, 0, true)
+  const end = 31 * tick
+  const gates = new api.MidiGates(song, ctx, ctx, 0, 0, end, loop)
+  const rack = api.startRack(song, ctx, ctx, 0, 0, end, end, loop)
+  for (; ctx.currentTime < end; ctx.currentTime += .05) {
+    rack.pump(ctx.currentTime)
+    gates.schedule()
+  }
+  assert.deepEqual(
+    notes.map(([time, velocity, duration]) => [time / tick, velocity, duration / tick]),
+    [[0, 40, 30], [1, 90, 2], [29, 90, 1], [30, 40, 30]],
+  )
+  const level = step => gain.steps.filter(e => e.time <= (step + .5) * tick).at(-1).value * 127
+  assert.deepEqual([1, 2, 16, 28, 29, 30].map(level).map(Math.round), [90, 90, 40, 40, 90, 40])
+  rack.close()
+  gates.close()
+})
+
+test('Ping-Pong continues the return trip after Pause and changes direction live', async t => {
+  const { s, transport, run } = desk(t)
+  s.clock(120, 8)
+  const tick = 15 / s.tempo
+  transport.pingPong = true
+  await transport.play()
+  run(transport.start + 9.25 * tick)
+  near(transport.position, 5.25 * tick, 1e-9)
+  transport.pause()
+  await transport.play()
+  run(transport.start + tick)
+  near(transport.position, 4.25 * tick, 1e-9)
+  transport.pingPong = false
+  run(transport.start + 2 * tick)
+  near(transport.position, 5.25 * tick, 1e-9)
+  transport.pingPong = true
+  run(transport.start + 6 * tick)
+  near(transport.position, 5.25 * tick, 1e-9)
+  transport.loop = false
+  run(transport.start + 10 * tick)
+  assert.equal(transport.playing, false)
+})
+
+for (const track of [1, 2]) {
+  test('Ping-Pong resumes only the current attack and the pad held through the turn on track ' + track, async t => {
+    const { s, song, transport, run } = desk(t)
+    const notes = []
+    song.receive('Wf33', 0)
+    song.setConstellation({ eightings: listen(t, 'eightings', notes) })
+    s.clock(120, 8)
+    s.setStep(track, 1, { note: 48, velocity: 62, gate: 100, time: 8 })
+    s.setStep(track, 2, { note: 52, velocity: 90, gate: 100, time: 3 })
+    s.setStep(track, 4, { note: 55, velocity: 78, gate: 100, time: 1 })
+    if (track !== 1) s.setRouting(1, { feed: { source: track, stage: 'channel' } })
+    const tick = 15 / s.tempo
+    transport.pingPong = true
+    await transport.play()
+    run(transport.start + 11.5 * tick)
+    transport.pause()
+    notes.length = 0
+    await transport.play()
+    run(transport.start + 1.6 * tick)
+    agree(since(notes, transport.start), [[0, 62], [0, 78], [1.5 * tick, 90]], 'resumed attacks')
+  })
+}
+
+test('Ping-Pong does not play the body of a rendered WF-33 note before its return attack', async t => {
+  const { s, song, transport, ctx } = desk(t)
+  song.receiver.render.mock.restore()
+  s.clock(120, 8)
+  s.setStep(1, 2, { note: 52, velocity: 90, gate: 100, time: 3 })
+  transport.pingPong = true
+  await transport.play()
+  const tick = 15 / s.tempo
+  const level = step => {
+    const at = transport.start + step * tick
+    const [samples] = ctx.listen(song.destination(1, 'Wf33'), at, at + .02, 1)
+    return peak(samples)
+  }
+  assert.ok(level(3.5) > .001, 'the forward sustain plays')
+  assert.equal(level(11.5), 0, 'the earlier sustain must not play on the way back')
+  assert.ok(level(13.25) > .001, 'the return attack plays')
+})
+
+test('Ping-Pong keeps a rendered pad through the turn when the loop ends on its release', async t => {
+  const { s, song, transport, ctx } = desk(t)
+  song.receiver.render.mock.restore()
+  s.clock(120, 8)
+  s.setStep(1, 2, { note: 52, velocity: 90, gate: 100, time: 4 })
+  transport.pingPong = true
+  await transport.play()
+  const samples = () => ctx.players.filter(player => player.loop).at(-1).buffer.getChannelData(0)
+  const tick = rate / 8
+  // Step 4 on the way back is a rest until the range ends on the release.
+  assert.equal(peak(samples().subarray(11 * tick, 12 * tick)), 0)
+  transport.setLoopRange({ start: 1, length: 4 })
+  assert.ok(peak(samples().subarray(4 * tick, 5 * tick)) > .001)
+  transport.setLoopRange()
+  assert.equal(peak(samples().subarray(11 * tick, 12 * tick)), 0)
 })

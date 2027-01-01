@@ -38,7 +38,16 @@ function impulse(patch, count = 9600, rate = 48000, mono = true) {
   return render(unit, count, x, mono ? undefined : new Float32Array(count))
 }
 
-test('the first wall follows milliseconds, tempo divisions and dotted bars at the slowest tempo', () => {
+function workletAt(rate) {
+  let Processor
+  const name = 'mistbank-probe'
+  Function('AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'currentTime', m.mistbankSource(name))(
+    class { port = { postMessage(data) { this.reading = data } } },
+    (id, ctor) => { assert.equal(id, name); Processor = ctor }, rate, 0)
+  return Processor
+}
+
+test('the first wall follows milliseconds, tempo divisions and dotted bars', () => {
   for (const rate of [44100, 48000, 96000, 8000]) {
     const first = patch => impulse(patch, Math.ceil((m.mistbankTimes({ ...wet, ...patch }).pre + .02) * rate), rate)
       .l.findIndex(v => Math.abs(v) > 1e-7)
@@ -294,12 +303,8 @@ test('hot edits across extreme room, filter and valve settings remain finite and
 })
 
 test('minified worklet matches both oversampled triodes at irregular block sizes and isolates instances', () => {
-  let Processor
   const rate = 44100
-  const name = 'mistbank-probe'
-  Function('AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'currentTime', m.mistbankSource(name))(
-    class { port = { postMessage(data) { this.reading = data } } },
-    (id, ctor) => { assert.equal(id, name); Processor = ctor }, rate, 0)
+  const Processor = workletAt(rate)
   const x = Float32Array.from({ length: 4096 }, (_, i) => .42 * Math.cos(i * .076))
   const seen = []
   for (const [model, music] of [[0, false], [1, false], [2, false], [0, true]]) {
@@ -329,5 +334,37 @@ test('minified worklet matches both oversampled triodes at irregular block sizes
     const quiet = new Float32Array(2048)
     idle.process([[]], [[quiet, quiet.slice()]])
     assert.equal(energy(quiet), 0)
+  }
+})
+
+test('Music pre-delay follows the transport down to 30 BPM', () => {
+  for (let audioTempo = 30; audioTempo <= 300; audioTempo++) {
+    const pre = (audioMistClock, audioMistFeel) => m.mistbankTimes({
+      ...wet, audioTempo, audioMistClock, audioMistFeel, audioMistPre: 137,
+    }).pre
+    assert.equal(pre(0, 2), .137)
+    assert.equal(pre(3, 0), 60 / audioTempo)
+    assert.ok(Math.abs(pre(2, 1) - 80 / audioTempo) < 1e-12)
+    assert.ok(Math.abs(pre(1, 2) - 360 / audioTempo) < 1e-12)
+  }
+})
+
+test('a tempo drop keeps a hit in flight for a full dotted bar at 30 BPM', () => {
+  for (const rate of [8000, 44100]) {
+    const Processor = workletAt(rate)
+    const frame = { ...wet, cubicRoomModulation: true, audioMistClock: 1, audioMistFeel: 2, audioTempo: 40 }
+    const unit = new Processor({ processorOptions: frame })
+    const x = new Float32Array(128)
+    const input = [[x]], output = [[x.slice(), x.slice()]]
+    const expected = 12 * rate + Math.round(.0087 * rate * m.mistbankTimes(frame).earlyScale)
+    const audible = v => Math.abs(v) > 1e-7
+    x[0] = .6
+    for (let i = 0; i <= expected; i += x.length) {
+      if (i === x.length) unit.port.onmessage({ data: { ...frame, audioTempo: 30 } })
+      unit.process(input, output)
+      x[0] = 0
+      const first = expected - i < x.length ? expected - i : -1
+      for (const ear of output[0]) assert.equal(ear.findIndex(audible), first)
+    }
   }
 })

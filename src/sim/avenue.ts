@@ -218,6 +218,19 @@ const programs: Record<string, AvenuePatch> = {
     Lmake: -1.2,
     order: 4,
   },
+  'Felt hammer': {
+    ToneOn: 1, Lhz1: 2, Lgain1: -1.4, Lhz2: 3, Lgain2: 1.1, Lshape2: 2,
+    LimiterOn: 1, style: 0, Lratio: 37, Lmix: 27, Lrecovery: 2,
+    Lsc: 1, LhpOn: 1, Lhp: 126, Lfader: -1.4,
+  },
+  'Paper cone': {
+    ToneOn: 1, Lhz0: 3, Lgain0: 1.6, Lhz1: 1, Lgain1: -1.15, Lhz3: 1, Lgain3: -.85,
+    FilterOn: 1, LhighPass: 1, LlowPass: 2, rounded: 1, Lfader: -1.8,
+  },
+  'Ribbon pair': {
+    ToneOn: 1, ToneMode: 2, ToneLink: 0, Lgain1: -.9, Lgain2: .65, Rgain0: -2.2, Rgain3: 1.3,
+    spread: .7, Lfader: -2.1,
+  },
 }
 export const avenuePrograms = Object.keys(programs)
 export function avenueProgram(name: string): AvenuePatch {

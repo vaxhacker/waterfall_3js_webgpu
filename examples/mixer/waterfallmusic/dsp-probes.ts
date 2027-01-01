@@ -177,11 +177,16 @@ export async function bursts(path: OfflinePath) {
     const before = gain[at - Math.max(20, lead + 1)] ?? null,
       after = gain[end - 1] ?? null
     const cut = delta(before, after)
-    const mid = before !== null && after !== null && cut !== null && cut > 0.25 ? (before + after) / 2 : null
-    function first(start: number, stop: number, down: boolean) {
+    // Keep the signed cut in the readout. A boost crosses the midpoint
+    // on the way up, then drops back through it during recovery.
+    const falling = cut !== null && cut > 0
+    const mid =
+      before !== null && after !== null && cut !== null && Math.abs(cut) > 0.25 ? (before + after) / 2 : null
+    function first(start: number, stop: number, attack: boolean) {
       if (mid === null) return null
+      const down = attack === falling
       // Lookahead can put the attack before the aligned input edge.
-      for (let i = down ? start - lead : start; i < stop; i++) {
+      for (let i = attack ? start - lead : start; i < stop; i++) {
         const g = gain[i]
         if (g != null && (down ? g <= mid : g >= mid)) return i - start
       }

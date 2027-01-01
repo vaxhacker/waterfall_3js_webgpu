@@ -13,6 +13,8 @@ const header = 'Curve,Band,Enabled,Shape,Hz,Gain dB,Q'
 // written the old way, so that older editions can open it.
 const movingFormat = 'Tideglass EQ,2'
 const movingHeader = header + ',Range dB,Threshold dB,Attack %,Release %,Spectral'
+const firmFormat = 'Tideglass EQ,3'
+const firmHeader = movingHeader + ',Firm'
 const auto = 'Auto'
 const toggle = ['0', '1']
 
@@ -46,6 +48,7 @@ const shapes = filterChoices.map(([, type, stages]) => ({
 // second curve, Side or Right. Editing Mode never renames a band.
 const rows = new Map<string, Cell[]>()
 const movingRows = new Map<string, Cell[]>()
+const firmRows = new Map<string, Cell[]>()
 for (const lane of [0, 1] as const) {
   for (const [index, band] of bands.entries()) {
     const id = bandID(lane, band.id)
@@ -53,6 +56,7 @@ for (const lane of [0, 1] as const) {
     rows.set(curve + ',' + (index + 1), [
       [`${id}On`, toggle], [`${id}Type`, shapes], [`${id}Hz`], [`${id}Gain`], [`${id}Q`],
     ])
+    firmRows.set(curve + ',' + (index + 1), [[`${id}Firm`, toggle]])
     movingRows.set(curve + ',' + (index + 1), [
       [`${id}Range`], [`${id}Threshold`], [`${id}Attack`], [`${id}Release`], [`${id}Spectral`, toggle],
     ])
@@ -89,12 +93,16 @@ export function writeEQCurve(settings: Curve): string {
     const key = eqKey('audio', field)
     return checked(field, settings[key] ?? outputEQDefaults[key]) !== outputEQDefaults[key]
   })
-  const rest = ','.repeat(moves ? 10 : 5)
-  const lines = [(moves ? movingFormat : format) + rest]
+  const firm = [...firmRows.values()].flat().some(([field]) => {
+    const key = eqKey('audio', field)
+    return checked(field, settings[key] ?? outputEQDefaults[key]) >= .5
+  })
+  const rest = ','.repeat(firm ? 11 : moves ? 10 : 5)
+  const lines = [(firm ? firmFormat : moves ? movingFormat : format) + rest]
   for (const [name, cell] of globals) lines.push(name + ',' + formatCell(cell) + rest)
-  lines.push(moves ? movingHeader : header)
+  lines.push(firm ? firmHeader : moves ? movingHeader : header)
   for (const [name, cells] of rows)
-    lines.push(name + ',' + [...cells, ...(moves ? movingRows.get(name)! : [])].map(formatCell).join(','))
+    lines.push(name + ',' + [...cells, ...(firm || moves ? movingRows.get(name)! : []), ...(firm ? firmRows.get(name)! : [])].map(formatCell).join(','))
   return lines.join('\r\n') + '\r\n'
 }
 
@@ -116,7 +124,7 @@ export function readEQCurve(text: string): Curve {
   // Construct a new value only from the declared cells. Until every
   // global and band has been seen once, no partial patch can escape.
   const curve: Partial<Curve> = {}
-  let moves = false
+  let moves = false, firm = false
   function read([field, choices]: Cell, value: string, line: number) {
     const key = eqKey('audio', field)
     if (Object.hasOwn(curve, key)) throw Error(`Duplicate EQ row at line ${line}.`)
@@ -140,10 +148,11 @@ export function readEQCurve(text: string): Curve {
   for (const [index, line] of lines.entries()) {
     const parts = cells(line)
     if (index < pairs) {
-      if (parts.length < 2 || parts.length > 12 || parts.slice(2).some(Boolean))
+      if (index === 0) firm = parts.slice(0, 2).join(',') === firmFormat
+      if (parts.length < 2 || parts.length > (firm ? 13 : 12) || parts.slice(2).some(Boolean))
         throw Error(`Invalid EQ columns at line ${index + 1}.`)
       if (index === 0) {
-        moves = parts.slice(0, 2).join(',') === movingFormat
+        moves = firm || parts.slice(0, 2).join(',') === movingFormat
         if (!moves && parts.slice(0, 2).join(',') !== format) throw Error('Unknown EQ curve format.')
         continue
       }
@@ -151,18 +160,18 @@ export function readEQCurve(text: string): Curve {
       if (!cell) throw Error(`Unknown EQ setting at line ${index + 1}.`)
       read(cell, parts[1]!, index + 1)
     } else if (index === pairs) {
-      if (parts.join(',') !== (moves ? movingHeader : header)) throw Error('Invalid EQ band header.')
+      if (parts.join(',') !== (firm ? firmHeader : moves ? movingHeader : header)) throw Error('Invalid EQ band header.')
     } else {
       const name = parts[0] + ',' + parts[1]
-      const row = [...rows.get(name) ?? [], ...(moves && movingRows.get(name) || [])]
+      const row = [...rows.get(name) ?? [], ...(moves && movingRows.get(name) || []), ...(firm && firmRows.get(name) || [])]
       if (!row.length || parts.length !== row.length + 2) throw Error(`Invalid EQ band at line ${index + 1}.`)
       for (const [i, cell] of row.entries()) read(cell, parts[i + 2]!, index + 1)
     }
   }
-  // A curve from before bands could move stands still.
-  if (!moves) for (const lane of [0, 1] as const) for (const band of bands) for (const field of movingFields) {
+  // Only omitted generations receive defaults. A v2 curve keeps all five original dials.
+  if (!firm) for (const lane of [0, 1] as const) for (const band of bands) for (const field of movingFields) {
     const key = eqKey('audio', `${bandID(lane, band.id)}${field}`)
-    curve[key] = outputEQDefaults[key]
+    if (!moves || field === 'Firm') curve[key] = outputEQDefaults[key]
   }
   return curve as Curve
 }

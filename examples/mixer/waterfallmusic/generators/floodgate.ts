@@ -385,7 +385,7 @@ function crest({ html, svg, length, notes }: Face, t: number) {
 }
 
 function matrix(state: Face, t: number) {
-  const { html, patch: p, change } = state
+  const { html, patch: p, change, readPatch = () => p } = state
   return lanes.map((name, lane) => {
     const selected = p.lane === lane
     const key = editing(p, lane)
@@ -424,14 +424,17 @@ function matrix(state: Face, t: number) {
           const chance = p[key + 'p' + i]!
           const delay = p[key + 'd' + i]!
           const text = `${name} ${banks[bank]} · Step ${i + 1} · ${lit ? 'Velocity ' + velocity : 'Rest'} · ${chance}% chance · ${delay}% delay`
-          const flip = () =>
+          const flip = () => {
+            const current = readPatch()
+            const off = current[key + 'off']!
             change({
               lane,
               step: i,
               page: 0,
-              [key + 'off']: lit ? p[key + 'off']! | (1 << i) : p[key + 'off']! & ~(1 << i),
-              [key + 'v' + i]: velocity || 94,
+              [key + 'off']: on(current, key, i) ? off | (1 << i) : off & ~(1 << i),
+              [key + 'v' + i]: current[key + 'v' + i] || 94,
             })
+          }
           const rim = selected && focus === i ? brass : head === i ? '#fffef2' : '#0007'
           return html`<button type="button" @click=${flip} aria-label=${text} title=${text} aria-pressed=${lit}
             tabindex=${focus === i ? 0 : -1} @keydown=${(e: KeyboardEvent) => chooseStep(i, e)}
@@ -521,7 +524,7 @@ function scope({ html, svg, length, patch: p }: Face, t: number) {
 // validate the stored patch in the host, including any temporarily hidden banks.
 const limits = new Map(controls.map(d => [d.key, d] as const))
 
-function editor({ html, patch: p, change }: Face) {
+function editor({ html, patch: p, change, readPatch = () => p, live = String }: Face) {
   const lane = p.lane!
   const key = editing(p, lane)
   const size = p[key + 'size']!
@@ -532,7 +535,7 @@ function editor({ html, patch: p, change }: Face) {
   const mode = p['mode' + lane]!
   const toggle = (key: string, label: string) => html`
     <button type="button" aria-pressed=${!!p[key]} style=${switchStyle(!!p[key])}
-      @click=${() => change({ [key]: 1 - p[key]! })}>${label}</button>`
+      @click=${() => change({ [key]: 1 - readPatch()[key]! })}>${label}</button>`
 
   const slider = (field: string, label: string, unit = '%') => {
     const dial = limits.get(field)!
@@ -542,10 +545,17 @@ function editor({ html, patch: p, change }: Face) {
       unit === '×' ? (value / 100).toFixed(2) + unit : velocity && !value ? 'Rest' : value + unit
     const set = (event: Event) => {
       const v = (event.currentTarget as HTMLInputElement).valueAsNumber
+      const current = readPatch()
       const update: Patch = { [field]: v }
-      if (velocity) update[key + 'off'] = p[key + 'off']! & ~(1 << step)
-      if (field.startsWith('low') && v > p['high' + field.slice(3)]!) update['high' + field.slice(3)] = v
-      if (field.startsWith('high') && v < p['low' + field.slice(4)]!) update['low' + field.slice(4)] = v
+      if (velocity) update[key + 'off'] = current[key + 'off']! & ~(1 << step)
+      if (field.startsWith('low')) {
+        const high = 'high' + field.slice(3)
+        if (v > current[high]!) update[high] = v
+      }
+      if (field.startsWith('high')) {
+        const low = 'low' + field.slice(4)
+        if (v < current[low]!) update[low] = v
+      }
       change(update)
     }
     return html`<label style="display:grid;gap:1px;min-width:0">
@@ -553,7 +563,7 @@ function editor({ html, patch: p, change }: Face) {
         ${label}<span style="font:bold 12px monospace;color:${color}">${display}</span>
       </span>
       <input type="range" aria-label=${dial.label} aria-valuetext=${display}
-        min=${dial.min} max=${dial.max} step="1" .value=${String(value)}
+        min=${dial.min} max=${dial.max} step="1" .value=${live(String(value))}
         style="width:100%;margin:0;min-width:0;height:24px;accent-color:${color}" @input=${set}>
     </label>`
   }
@@ -607,7 +617,7 @@ function editor({ html, patch: p, change }: Face) {
           const b = (route >> i) & 1
           return html`<button type="button" aria-label="Cycle ${i + 1} bank ${banks[b]}, switch to ${banks[1 - b]}"
             style="${switchStyle()};flex:1;color:${tint(b)}"
-            @click=${() => change({ ['route' + lane]: route ^ (1 << i) })}>${i + 1} · ${banks[b]}</button>`
+            @click=${() => change({ ['route' + lane]: readPatch()['route' + lane]! ^ (1 << i) })}>${i + 1} · ${banks[b]}</button>`
         })}
       </div>`
           : mode === 2
@@ -641,9 +651,9 @@ function editor({ html, patch: p, change }: Face) {
     return html`
       <div style=${row}>
         <button type="button" style=${switchStyle()}
-          @click=${() => change({ ...copyPattern(p, key, 'clip'), copied: lane * 2 + bank + 1 })}>Copy ${name}</button>
+          @click=${() => change({ ...copyPattern(readPatch(), key, 'clip'), copied: lane * 2 + bank + 1 })}>Copy ${name}</button>
         <button type="button" ?disabled=${!from} title=${from || 'Clipboard empty'} style="${switchStyle()};opacity:${from ? 1 : 0.65}"
-          @click=${() => change({ ...copyPattern(p, 'clip', key), step: 0 })}>${from ? `Paste ${from} into ${name}` : 'Paste'}</button>
+          @click=${() => change({ ...copyPattern(readPatch(), 'clip', key), step: 0 })}>${from ? `Paste ${from} into ${name}` : 'Paste'}</button>
       </div>
       <div style="${row};border-top:1px solid #715a35;padding-top:6px">
         ${lanes.map((name, i) => toggle('fill' + i, name + ' ' + banks[p['edit' + i]!]!))}
@@ -659,7 +669,7 @@ function editor({ html, patch: p, change }: Face) {
       </div>`,
       )}
       <button type="button" style="${switchStyle(!!count)}" ?disabled=${!count}
-        @click=${() => change(fillPatterns(p))}>
+        @click=${() => change(fillPatterns(readPatch()))}>
         ${count ? `Replace ${count} ${count === 1 ? 'bank' : 'banks'} · Draw ${(p.draw! + 1) % 10000}` : 'No banks selected'}
       </button>`
   }

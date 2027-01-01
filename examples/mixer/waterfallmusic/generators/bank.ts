@@ -216,15 +216,26 @@ export const generators: Record<string, Generator> = {
 }
 
 export type GeneratorId = string
+/** A source follows this many MIDI processors. Audio-only devices don't count.
+ * Rank breaks ties when several lanes contribute sources at the same point. */
+export type GeneratorStage = { id: string; after: number; rank?: number; layer?: boolean; bypass?: boolean }
 export type GeneratorState = {
+  /** Omitted for a single source with implicit position. An empty list parks PX. */
+  stages?: GeneratorStage[]
   active: GeneratorId | null
   /** An explicitly installed PX stays on the track even with no written steps. */
   px?: true
   layer?: boolean
   patches: Partial<Record<GeneratorId, Patch>>
 }
-export function phraseLength(state: GeneratorState) {
-  return state.active === 'junglegym' ? junglegym.phrase : 0
+export function playingIds(state: GeneratorState) {
+  return (
+    state.stages?.filter(s => s.id !== 'px' && !s.bypass).map(s => s.id) ??
+    (state.active ? [state.active] : [])
+  )
+}
+export function phraseLength(state: GeneratorState, captured?: readonly string[]) {
+  return playingIds(state).includes('junglegym') && !captured?.includes('junglegym') ? junglegym.phrase : 0
 }
 /** A generator's individual outputs, including rest lanes so part identities are stable. */
 export function generatorParts(state: GeneratorState, length: number) {
@@ -256,6 +267,37 @@ export function checkedGenerator(state: GeneratorState): GeneratorState {
     // A momentary press is live input and never a patch setting.
     for (const key of spec.holds ?? []) patch[key] = 0
     patches[id] = patch
+  }
+  if (state.stages !== undefined) {
+    if (!Array.isArray(state.stages) || state.active !== null || state.layer !== undefined)
+      throw TypeError('Invalid MIDI sources')
+    const seen = new Set<string>()
+    const stages = Array.from(state.stages, stage => {
+      if (
+        !stage ||
+        (stage.id !== 'px' && !generatorIds.includes(stage.id)) ||
+        seen.has(stage.id) ||
+        !Number.isInteger(stage.after) ||
+        stage.after < 0 ||
+        stage.after > 1024 ||
+        (stage.rank !== undefined &&
+          (!Number.isInteger(stage.rank) || stage.rank < 0 || stage.rank > 1024)) ||
+        (stage.layer !== undefined && typeof stage.layer !== 'boolean') ||
+        (stage.bypass !== undefined && typeof stage.bypass !== 'boolean')
+      )
+        throw TypeError('Invalid MIDI source position')
+      const { id, after, rank, layer, bypass } = stage
+      seen.add(id)
+      if (id !== 'px') patches[id] ??= generatorDefaults(generators[id]!)
+      return {
+        id,
+        after,
+        ...(rank !== undefined && { rank }),
+        ...(layer && { layer }),
+        ...(bypass && { bypass }),
+      }
+    })
+    return { active: null, patches, stages }
   }
   if (state.active) patches[state.active] ??= generatorDefaults(generators[state.active]!)
   return {
@@ -306,6 +348,8 @@ type Grid = Pick<StepSequence, 'notePattern' | 'length' | 'tempo' | 'trackDelay'
   pattern?: (track: number) => { division: number }
   generatorRoute?: StepSequence['generatorRoute']
   generatorSpan?: StepSequence['generatorSpan']
+  hasPx?: (track: number) => boolean
+  pxEnabled?: (track: number) => boolean
 }
 
 export function generatorInput(
@@ -317,6 +361,7 @@ export function generatorInput(
   includeHeld = false,
   until = sequence.length,
 ): Hit[] {
+  if (sequence.pxEnabled?.(track) === false) return []
   const { steps, baseNote, durationMs } = sequence.notePattern(track)
   const { length, tempo } = sequence
   const spacing = 4 / (sequence.pattern?.(track).division ?? 4)
@@ -374,6 +419,7 @@ function generatorWindow(
   if (
     fromTrack &&
     !input.length &&
+    sequence.hasPx?.(track) !== false &&
     sequence
       .notePattern(track)
       .steps.slice(0, sequence.length)

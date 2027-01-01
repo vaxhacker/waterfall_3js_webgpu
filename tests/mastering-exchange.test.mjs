@@ -20,7 +20,8 @@ test('EQ CSV preserves the complete schema across factory presets and all shape 
   for (const preset of Object.values(eqRecipes('audio'))) {
     const csv = writeEQCurve(preset)
     assert.deepEqual(readEQCurve(csv), preset)
-    assert.ok(csv.trim().split('\r\n').every(line => line.split(',').length === 7))
+    const columns = preset.audioEqEFirm ? 13 : 7
+    assert.ok(csv.trim().split('\r\n').every(line => line.split(',').length === columns))
   }
   for (const type of filterChoices.keys()) {
     // A muted shelf can retain the Q of its last bell. The second curve
@@ -116,4 +117,16 @@ test('older fractional selectors export their audible choices without quantizing
     audioEqHOn: .499, audioEqOversample: .5, audioEqHGain: .027 }
   assert.deepEqual(readEQCurve(writeEQCurve(data)), { ...data, audioEqHType: 2, audioEqMode: 1,
     audioEqEngine: 3, audioEqHOn: 0, audioEqOversample: 1 })
+})
+
+test('Firm travels in v3 only when enabled and v2 keeps the original dynamics', () => {
+  const old = { ...outputEQDefaults, audioEqCRange: -5, audioEqCThreshold: -26 }
+  const firm = { ...old, audioEqSideHFirm: 1, audioEqCFirm: 1 }
+  const text = writeEQCurve(firm)
+  assert.ok(text.startsWith('Tideglass EQ,3,'))
+  assert.ok(text.trim().split('\r\n').every(line => line.split(',').length === 13))
+  assert.deepEqual(readEQCurve(text), firm)
+  assert.throws(() => readEQCurve(text.replace('EQ,3', 'EQ,2')))
+  assert.throws(() => readEQCurve(text.replace('Spectral,Firm', 'Spectral,Unknown')))
+  assert.deepEqual({ ...firm, ...readEQCurve(writeEQCurve(old)) }, old)
 })

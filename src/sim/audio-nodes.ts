@@ -316,6 +316,14 @@ export function atAudioTime(ctx: BaseAudioContext, at: number, action: () => voi
   }
 }
 
+/** Whether a processor can confirm that it has its messages before the sound goes on.
+ * A render needs that, since it runs ahead of the page. But in Firefox, which has no
+ * suspend() for a render, nothing answers while it stands. Waiting would never end
+ * there, and isn't needed: it hands over all messages before it goes on. */
+export function confirms(ctx: BaseAudioContext) {
+  return 'startRendering' in ctx && ('suspend' in ctx || !ctx.currentTime)
+}
+
 /** Frames in one block of the browser. A render can only stop between two blocks. */
 const renderBlock = 128
 type RenderStop = { frame: number; action: () => void }

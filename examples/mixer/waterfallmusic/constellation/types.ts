@@ -63,6 +63,8 @@ export type Frame = {
 export interface Processor {
   /** Local recordings needed before the first offline pulse. */
   readonly ready?: Promise<void> | undefined
+  /** A processor that started successfully can still fail during rendering. */
+  readonly unavailable?: boolean
   /** The strip feeds this node from the preceding stage. */
   input?: AudioNode
   /** `duration` reaches a device that sustains. It is missing when the host
@@ -132,8 +134,9 @@ export interface Module {
   playsAlone?: boolean
   /** Additional callback buffer in contexts without AudioWorklet. */
   bufferFrames?: number
-  /** Connect the processor's final signal to output. Effects supply wet signal only. */
-  create?: (context: BaseAudioContext, output: AudioNode) => Processor
+  /** Connect the processor's final signal to output. Effects supply wet signal only.
+   * `strip` names the strip that an effect is on. */
+  create?: (context: BaseAudioContext, output: AudioNode, strip?: string) => Processor
   /** Normalized 0..1 values indexed by the destination dial, clock in sixteenths. */
   /** Read a rolling mono window from the selected strip. */
   sense?: boolean

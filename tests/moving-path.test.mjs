@@ -61,6 +61,26 @@ const moving = { audioEqCRange: -12, audioEqCThreshold: 0 }
 const notch = filterChoices.findIndex(([name]) => name === 'Notch')
 /** Band C, by its place in the lists that a processor gets and gives. */
 const C = 2
+
+test('Firm follows the manual threshold and the time dials without changing Auto or Spectral', () => {
+  const lane = patch => eqPlan('audio', {
+    ...base, ...moving, audioEqCFirm: 1, audioEqCAttack: 50, audioEqCRelease: 50, ...patch,
+  }).lanes[0]
+  const firm = lane({}).moving[0]
+  assert.equal(firm.firm, true)
+  assert.equal(firm.attack, .00294)
+  assert.equal(firm.release, .243)
+  assert.equal(lane({ audioEqCHz: 50, audioEqCAttack: 0 }).moving[0].attack, .49 / 50)
+  assert.equal(lane({ audioEqCRelease: 45 }).moving[0].release, .2215)
+  assert.equal(lane({ audioEqCRelease: 100 }).moving[0].release, .618)
+  for (const band of [lane({ audioEqCFirm: 0 }).moving[0], lane({ audioEqCThreshold: autoThreshold }).moving[0],
+    lane({ audioEqCSpectral: 1 }).spectral[0]]) {
+    assert.equal(band.firm, false)
+    assert.equal(band.attack, .0015)
+    assert.equal(band.release, .04)
+  }
+})
+
 test('a stop that another one took back at the same time is not made', () => {
   const ctx = { currentTime: 0, sampleRate: rate }, stops = openRenderStops(ctx), made = []
   let drop = nothing

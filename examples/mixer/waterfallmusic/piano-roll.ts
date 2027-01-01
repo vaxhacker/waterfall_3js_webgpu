@@ -20,19 +20,25 @@ const mostBars = 16
 const mostSteps = 24 * 16
 const px = (n: number) => 'PX ' + String(n).padStart(2, '0')
 
-/** The notes of the selected track. It shows whatever the track plays: its
- * pattern, its generator, or what comes in from another track. The first edit
+/** Show the track's pattern, generator or incoming notes. The first edit
  * turns that into notes of its own. */
 export class PianoRoll extends SequencePanel {
   static override properties = {
     ...SequencePanel.properties,
     transport: { attribute: false },
+    channel: { attribute: false },
+    track: { attribute: false },
     chord: { state: true },
   }
   declare transport: MusicTransport
+  /** In a chain the editor stays with this device, even in its own window. */
+  declare channel?: number | undefined
+  declare track?: number | undefined
   declare private chord: ChordName | undefined
   static override styles = css`
-    :host{display:grid;grid-template-rows:auto minmax(0,1fr);height:min(64vh,520px);min-height:280px;container-type:inline-size;
+    /* Reserve both title bars and the case so the velocity lane stays inside the window. */
+    :host{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:280px;container-type:inline-size;
+      height:min(64vh,var(--device,520px),var(--window-height,100dvh) - 148px,var(--own-height,100dvh) - 148px);
       color:#e2e9ea;background:#1b2329;font:13px/1.3 system-ui,sans-serif}
     header{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;padding:6px 10px}
     b{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -52,23 +58,25 @@ export class PianoRoll extends SequencePanel {
     this.chord = undefined
     bindTransportDisplay(this, () => this.follow())
   }
-  // One of several tracks that play into a channel, picked in its device chain.
+  // SDK hosts can also mount the editor without a device address.
   private picked: { channel: number; track: number } | undefined
   /** Show a channel, or one of the tracks that play into it. */
   show(channel: number, track?: number) {
+    if (this.channel !== undefined || this.track !== undefined) return
     this.picked = track === undefined ? undefined : { channel, track }
     this.sequence.selectChannel(channel)
     this.requestUpdate()
   }
-  /** The track whose notes play on the selected channel. A picked one counts for as
-   * long as it plays there. */
-  private get track() {
-    const { sequence: s, picked } = this
-    const n = s.selectedChannel
+  private get shownChannel() {
+    return this.channel ?? this.sequence.selectedChannel
+  }
+  private get shownTrack() {
+    if (this.track !== undefined) return this.track
+    const { sequence: s, picked, shownChannel: n } = this
     return picked?.channel === n && s.playsInto(picked.track, n) ? picked.track : s.rollTrack(n)
   }
   private follow() {
-    const { transport: t, sequence: s, track } = this
+    const { transport: t, sequence: s, shownTrack: track } = this
     const grid = this.renderRoot.querySelector<RollGrid>('roll-grid')
     if (!grid || !track) return
     // The song can loop later than the notes do. generatorPosition takes the swing out.
@@ -76,10 +84,10 @@ export class PianoRoll extends SequencePanel {
     grid.position = t.playing ? at % s.written(track).length : -1
   }
   protected override render() {
-    const { sequence: s, track, chord } = this
+    const { sequence: s, shownTrack: track, chord } = this
     const { key } = s
     const { project } = this.transport
-    const n = s.selectedChannel
+    const n = this.shownChannel
     const title = channelTitle(project, n) + (!track || track === s.rollTrack(n) ? '' : ' · ' + px(track))
     return html`<header><b>${title}</b>
       <label class="key">Key ${rowMenu(html, { label: 'Key' }, keyRows, key ? String(key.root) : '', id => {
@@ -102,11 +110,17 @@ export class PianoRoll extends SequencePanel {
     const { length, notes } = s.written(track)
     // Whose notes these are. The pattern of a track, or the same track of another song,
     // can look the same.
-    const source = this.transport.project.trackId(track) + (s.routing(track).take ? ' own' : '')
+    const { project } = this.transport
+    const owner = project.trackId(track)
+    const source = owner + (s.routing(track).take?.active ? ' own' : '')
     return html`<roll-grid .label=${`Piano roll ${track}, ${title}`} .track=${track} .source=${source}
       .notes=${notes} .length=${length} .bar=${s.length} .beat=${beatSteps(s.signature.unit)}
       .most=${Math.min(mostSteps, mostBars * s.length)} .songKey=${s.key} .chord=${chord}
-      @roll-change=${({ detail }: CustomEvent<RollEdit>) => s.setNotes(track, detail)}></roll-grid>`
+      @roll-change=${({ detail }: CustomEvent<RollEdit>) => {
+        // A release can arrive after a device was removed or its track replaced.
+        if (!this.isConnected || this.shownTrack !== track || project.trackId(track) !== owner) return
+        s.setNotes(track, detail)
+      }}></roll-grid>`
   }
 }
 customElements.define('piano-roll', PianoRoll)

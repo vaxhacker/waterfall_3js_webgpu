@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import './music-devices/riffle-track.mjs'
 import {
-  songHistory, undoOf, MusicDocuments, MusicProject, MusicTransport, addDevice, audioTrackLimit, busAudible, canBypass, canMoveTo,
+  songHistory, undoOf, MusicDocuments, MusicProject, MusicTransport, addable, addDevice, audioTrackLimit, busAudible, canBypass, canMoveTo,
   catalog, constellation, deviceBank, devicesOn, laneOf, mixerBuses, noteSources, players,
   stripTitle, trackDevices,
 } from './midi/workstation.mjs'
@@ -81,11 +81,14 @@ test('an effect that finds no strip of its own is refused and changes nothing', 
   fill(project, strips)
   project.routeAudio(project.addMidiTrack(), strips[0])
   const before = docs.save()
+  const choices = addable(1, project).map(entry => entry.key)
+  assert.ok(!choices.includes('strip:Reverb'))
+  assert.ok(choices.includes('chain:glassfin'), 'a new instrument can still share a strip')
   assert.throws(() => addDevice(project, 1, 'strip:Reverb'), /16\/16 audio tracks are in use/)
   assert.equal(docs.save(), before)
 })
 
-test('Undo brings the steps of every part back', t => {
+test('Removing PX parks every part and Undo brings the device back', t => {
   const { project, s, docs } = desk(t, 2)
   const written = bar => ({ steps: s.steps(1, 0).map((step, i) => (i ? step : { ...step, velocity: 90, bar })) })
   // The part that plays is in the last of three slots.
@@ -96,7 +99,9 @@ test('Undo brings the steps of every part back', t => {
   addDevice(project, 1, 'generator:rill')
   const before = docs.save()
   const undo = undoOf(t, docs, () => on(project, 1, 'px').remove())
-  assert.deepEqual([0, 1, 4].map(slot => s.occupied(1, slot)), [false, false, false])
+  assert.equal(s.pxEnabled(1), false)
+  assert.equal(s.stepBars, 1)
+  assert.deepEqual([0, 1, 4].map(slot => s.occupied(1, slot)), [true, true, true])
   undo()
   assert.deepEqual([0, 1, 4].map(slot => s.steps(1, slot)[0].bar), [2, 3, 5])
   assert.equal(docs.save(), before)
@@ -287,7 +292,7 @@ test('one rule says whose steps a track shows, takes and opens', t => {
   on(project, 2, 'px').remove()
   assert.equal(addDevice(project, 2, 'generator:rill'), '2:generator:rill@1')
   assert.equal(addDevice(project, 2, 'px'), '2:px@1')
-  assert.equal(s.generator(1).layer, true)
+  assert.deepEqual(s.generator(1).stages.map(stage => stage.id), ['rill', 'px'])
 
   // Every source that a chain names leads to the device that shows it.
   s.setStep(2, 1, { velocity: 90 })
@@ -302,19 +307,17 @@ test('one rule says whose steps a track shows, takes and opens', t => {
   assert.deepEqual(noteSources(project, 3).map(source => source.uid), ['3:px@2', '3:px'])
 })
 
-test('PX has a switch while a generator plays beside or over its steps', t => {
+test('PX has a switch even on an empty lane or beside another source', t => {
   const { project, s } = desk(t, 1)
   const px = () => on(project, 1, 'px')
   assert.equal(px(), undefined)
   s.setStep(1, 1, { velocity: 90 })
-  assert.equal(canBypass(px()), false)
   addDevice(project, 1, 'generator:rill')
-  assert.deepEqual([canBypass(px()), px().bypassed], [true, true])
-  px().setBypassed(false)
-  assert.deepEqual([canBypass(px()), px().bypassed], [true, false])
   assert.deepEqual(devicesOn(project, 1).map(d => d.bypassed), [false, false])
+  px().setBypassed(true)
+  assert.deepEqual(devicesOn(project, 1).map(d => d.bypassed), [true, false])
   s.setStep(1, 1, { velocity: 0 })
-  assert.equal(canBypass(px()), false, 'Without steps it would only disappear')
+  assert.equal(canBypass(px()), true)
 })
 
 test('a pad deck recalls each grid of a scene as its register says', () => {

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { openMenu } from './music-dropdown.mjs'
 import { musicDesk } from './midi/desk-page.mjs'
 
 /** What a person sees and presses, by window. */
@@ -329,6 +330,100 @@ test('SPECTRASCOPE keeps the desktop button without the caption', async t => {
   assert.equal(deep('.patch > small', panel).length, 0)
 })
 
+test('SPECTRASCOPE restores the picture it replaced, including Phosphor', async t => {
+  const { music, desktop, shell, click, window } = await desk(t, 0, () => ({
+    page: true, initialApp: false, pictures: { Ice: 'ice.webp' },
+  }))
+  const { wallpaper } = music
+  // jsdom has no image decoder for the restored toolbar glass.
+  window.HTMLImageElement.prototype.decode = async () => {}
+  assert.deepEqual([...wallpaper.choices].slice(-2), ['Phosphor', 'SPECTRASCOPE'])
+  await desktop.open('spectra')
+  wallpaper.show('Ice')
+  await click(shell, 'Show on desktop')
+  await click(shell, 'Restore desktop picture')
+  assert.equal(wallpaper.current, 'Ice')
+  wallpaper.show('Phosphor')
+  assert.equal(wallpaper.current, 'Phosphor')
+  await click(shell, 'Show on desktop')
+  assert.equal(wallpaper.current, 'SPECTRASCOPE')
+  wallpaper.show('SPECTRASCOPE')
+  await click(shell, 'Restore desktop picture')
+  assert.equal(wallpaper.current, 'Phosphor')
+})
+
+test('Phosphor stays on the desk while the picker closes and never edits the song', async t => {
+  const { music, window, desktop, shell, deep, click, settle, errors } = await desk(t, 0, () => ({
+    page: true, initialApp: false,
+  }))
+  const song = music.documents.save()
+  await desktop.open('wallpaper')
+  await click(shell, 'Phosphor')
+  const stage = deep('phosphor-visualizer.backdrop')[0]
+  const canvas = deep('canvas', stage)[0]
+  assert.ok(canvas.hasAttribute('inert'))
+  const menu = deep('.phosphor-controls music-dropdown')[0]
+  assert.equal(menu.getRootNode().activeElement, menu)
+  const next = (await openMenu(menu)).find(item => item.dataset.id !== menu.value)
+  next.click()
+  await settle()
+  assert.equal(menu.value, next.dataset.id)
+  await click(shell, 'Pause motion')
+  desktop.close('wallpaper')
+  await settle()
+  assert.equal(deep('canvas', deep('phosphor-visualizer.backdrop')[0])[0], canvas)
+  assert.equal(deep('.phosphor-controls').length, 0)
+  assert.deepEqual(JSON.parse(window.localStorage.getItem('waterfallmusic.desktop.v1')).phosphor,
+    { look: menu.value, paused: true })
+  await desktop.open('wallpaper')
+  await click(shell, 'Resume motion')
+  await click(shell, 'Waterfall')
+  assert.equal(deep('phosphor-visualizer.backdrop, .phosphor-controls').length, 0)
+  desktop.close('wallpaper')
+  await settle()
+  assert.equal(music.documents.save(), song)
+  assert.ok(music.project.audio.context == null)
+  assert.deepEqual(errors, [])
+})
+
+test('SPECTRASCOPE restores a saved Phosphor look and pause state after reopening', async t => {
+  const { api, music, window, button } = await desk(t, 0)
+  const key = 'waterfallmusic.desktop.v1'
+  const phosphor = { look: 'Velvet loop', paused: true }
+  const saved = JSON.stringify({ picture: 'SPECTRASCOPE', still: 'Phosphor', phosphor })
+  window.localStorage.setItem(key, saved)
+  music.wallpaper.show('Phosphor')
+  assert.equal(window.localStorage.getItem(key), saved)
+  music.wallpaper.show('Waterfall')
+  const page = api.mountWaterfallMusic(window.document.body, { page: true, initialApp: false })
+  try {
+    assert.equal(page.wallpaper.current, 'SPECTRASCOPE')
+    await page.desktop.open('spectra')
+    button(page.shell, 'Restore desktop picture').click()
+    await page.shell.updateComplete
+    assert.equal(page.wallpaper.current, 'Phosphor')
+    assert.deepEqual(JSON.parse(window.localStorage.getItem(key)).phosphor, phosphor)
+  } finally {
+    page.close()
+  }
+})
+
+test('SPECTRASCOPE cannot save itself as the picture to restore', async t => {
+  const { api, window, button } = await desk(t, 0)
+  window.localStorage.setItem('waterfallmusic.desktop.v1', JSON.stringify({
+    picture: 'SPECTRASCOPE', still: 'SPECTRASCOPE',
+  }))
+  const page = api.mountWaterfallMusic(window.document.body, { page: true, initialApp: false })
+  try {
+    await page.desktop.open('spectra')
+    button(page.shell, 'Restore desktop picture').click()
+    await page.shell.updateComplete
+    assert.equal(page.wallpaper.current, 'Waterfall')
+  } finally {
+    page.close()
+  }
+})
+
 test('duplicate input strip names show the channel in the field and in each option', async t => {
   const { api, project, windows, settle, deep, guests } = await desk(t)
   project.renameAudio(1, 'Keys')
@@ -382,6 +477,30 @@ test('the catalog preview names the live input strips and leaves the song untouc
   await settle()
   assert.equal(deep('[data-id=Wf33]', input)[0].textContent.trim(), 'Lead')
   assert.equal(music.documents.save(), before)
+})
+
+test('only the global toolbar offers WAV export with One Wave and DRUMWELT open', async t => {
+  const { api, project, desktop, windows, guests, deep, settle, click } = await desk(t, 2)
+  desktop.close('midi')
+  for (const [track, id] of [[1, 'onewave'], [2, 'legowelt']]) {
+    const uid = api.addDevice(project, track, 'chain:' + id)
+    await windows.open(track, uid)
+  }
+  await settle()
+  assert.equal(guests().length, 2)
+  assert.equal(deep('music-one-wave').length, 1)
+  assert.equal(deep('legowelt-drum').length, 1)
+  for (const view of guests()) {
+    assert.equal(deep('music-export, [download]', view).length, 0)
+    for (const el of deep('button, [role=menuitem], [role=button]', view))
+      assert.doesNotMatch(el.getAttribute('aria-label') ?? el.textContent, /export|download/i)
+  }
+  assert.equal(deep('button[aria-label="Export WAV"]').length, 1)
+  await click(deep('music-dock > music-toolbar')[0], 'Export WAV')
+  const panels = deep('music-export')
+  assert.equal(panels.length, 1)
+  assert.equal(panels[0].project, project)
+  assert.match(panels[0].shadowRoot.textContent, /Render as loop/)
 })
 
 test('an open dropdown drops its desktop minimum width on a phone', async t => {
@@ -497,21 +616,26 @@ const pointer = (window, type, y) => Object.assign(new window.MouseEvent(type, {
 
 test('dragging the last MIDI effect past the instruments cannot send it back to first', async t => {
   const { project, api, desktop, deep, window, settle } = await desk(t)
-  for (const key of ['chain:pitch', 'chain:timing', 'constellation:foreverfalls'])
+  for (const key of ['px', 'chain:pitch', 'chain:timing', 'constellation:foreverfalls'])
     api.addDevice(project, 1, key)
   await desktop.open('midi')
   await settle()
-  const rows = deep('rack-device').filter(row => row.offset !== undefined)
-  assert.deepEqual(rows.map(row => row.offset), [0, 1, 0])
+  const rows = deep('rack-device', deep('midi-channel-mixer')[0])
+  assert.deepEqual(rows.map(row => row.dataset.device), ['px', 'pitch', 'timing', 'foreverfalls'])
+  assert.deepEqual(rows.map(row => row.offset), [0, 1, 2, undefined])
+  assert.equal(rows[3].shadowRoot.querySelector('.grip'), null)
   rows.forEach((row, i) => {
     row.getBoundingClientRect = () => ({ top: 40 * i, bottom: 40 * (i + 1), left: 0, right: 100 })
   })
-  const head = rows[1].shadowRoot.querySelector('header')
+  const head = rows[2].shadowRoot.querySelector('header')
   head.setPointerCapture = () => {}
   head.hasPointerCapture = () => false
-  head.dispatchEvent(pointer(window, 'pointerdown', 60))
-  head.dispatchEvent(pointer(window, 'pointermove', 100))
-  head.dispatchEvent(pointer(window, 'pointerup', 100))
+  head.dispatchEvent(pointer(window, 'pointerdown', 100))
+  head.dispatchEvent(pointer(window, 'pointermove', 140))
+  head.dispatchEvent(pointer(window, 'pointerup', 140))
+  await settle()
+  assert.deepEqual(deep('rack-device', deep('midi-channel-mixer')[0]).map(row => row.dataset.device),
+    ['px', 'pitch', 'timing', 'foreverfalls'])
   assert.deepEqual([...project.sequence.chain(1).order], ['pitch', 'timing'])
 })
 
@@ -599,10 +723,10 @@ test('undo opens the window of a strip effect again on its own strip', async t =
   const [first, second] = [project.addAudioTrack(), project.addAudioTrack()]
   project.routeAudio(1, first)
   const uid = api.addDevice(project, 1, 'strip:EQ')
-  await desktop.open('midi')
-  void windows.open(1, uid)
+  await desktop.open('mixer')
+  void windows.open(first, uid)
   await settle()
-  const [mixer] = deep('midi-channel-mixer')
+  const [mixer] = deep('sound-mixer')
   await click(mixer, 'Remove Equalizer')
   assert.deepEqual(uids(), [])
   project.routeAudio(1, second)
@@ -637,10 +761,10 @@ test('all four returns have a chain, and its windows close with the return', asy
 test('the window of a device has one ×, and its chain still takes it off', async t => {
   const { project, windows, api, desktop, deep, guests, settle, errors } = await desk(t)
   const uid = api.addDevice(project, 1, 'strip:EQ')
-  await desktop.open('midi')
-  void windows.open(1, uid)
+  await desktop.open('mixer')
+  void windows.open(project.destination(1), uid)
   await settle()
-  const [mixer] = deep('midi-channel-mixer')
+  const [mixer] = deep('sound-mixer')
   const keys = (root, start) => deep('button', root).filter(b => b.getAttribute('aria-label')?.startsWith(start + ' Equalizer')).length
   assert.deepEqual([keys(guests()[0], 'Close'), keys(guests()[0], 'Remove'), keys(mixer, 'Remove')], [1, 0, 1])
   assert.deepEqual(errors, [])
@@ -675,10 +799,10 @@ test('undo opens nothing when the strip of the effect is gone', async t => {
   const strip = project.addAudioTrack()
   project.routeAudio(1, strip)
   const uid = api.addDevice(project, 1, 'strip:EQ')
-  await desktop.open('midi')
-  void windows.open(1, uid)
+  await desktop.open('mixer')
+  void windows.open(strip, uid)
   await settle()
-  const [mixer] = deep('midi-channel-mixer')
+  const [mixer] = deep('sound-mixer')
   await click(mixer, 'Remove Equalizer')
   project.removeAudioTrack(strip)
   await settle()
@@ -691,7 +815,6 @@ test('undo walks back intervening edits before restoring a removed PX pattern', 
   const { project, sequence, api, desktop, deep, click, settle, travel } = await desk(t, 3)
   sequence.setStep(1, 1, { velocity: 100, bar: 5 })
   api.addDevice(project, 1, 'generator:rill')
-  api.addDevice(project, 1, 'px')
   await desktop.open('midi')
   sequence.selectChannel(1)
   await settle()
@@ -699,8 +822,10 @@ test('undo walks back intervening edits before restoring a removed PX pattern', 
   sequence.setStep(2, 1, { velocity: 90, bar: 4 })
   await settle()
   await travel()
-  assert.equal(sequence.steps(1)[0].velocity, 0)
+  assert.equal(sequence.pxEnabled(1), false)
+  assert.equal(sequence.steps(1)[0].velocity, 100)
   await travel()
+  assert.equal(sequence.pxEnabled(1), true)
   assert.equal(sequence.steps(1)[0].bar, 5)
 })
 
@@ -998,6 +1123,50 @@ test('a desk refuses to start with a name nobody knows', t => {
 
 // ── The MIDI Effects rack ────────────────────────────────────────────
 
+test('Note range and MIDI Effects reject crossing thumbs before the next draw', async t => {
+  const { api, project, sequence, windows, desktop, deep, settle, window, errors } = await desk(t)
+  const uid = api.addDevice(project, 1, 'chain:range')
+  sequence.setEffects(1, { curve: 17 })
+  await windows.open(1, uid)
+  await windows.open(1, '1:midi-effects')
+  await settle()
+  assert.ok(!desktop.isOpen('midi'))
+  const input = (el, value) => {
+    el.valueAsNumber = value
+    el.dispatchEvent(new window.Event('input', { bubbles: true, composed: true }))
+  }
+  for (const [id, read] of [
+    [uid, () => sequence.chain(1).values],
+    ['1:midi-effects', () => sequence.effects(1)],
+  ]) {
+    const chain = deep('music-track-chain').find(el => el.only === id)
+    assert.ok(chain, id)
+    const [low] = deep('input[type=range][aria-label$="Low note"]', chain)
+    const [high] = deep('input[type=range][aria-label$="High note"]', chain)
+    const check = async (lo, hi) => {
+      await settle()
+      assert.deepEqual(errors.map(e => e.message), [])
+      assert.ok(low.isConnected && high.isConnected)
+      const { lowNote, highNote } = read()
+      assert.deepEqual([lowNote, highNote, low.valueAsNumber, high.valueAsNumber, +low.max, +high.min],
+        [lo, hi, lo, hi, hi, lo], id)
+    }
+    input(high, 32)
+    input(low, 72)
+    await check(0, 32)
+    input(high, 127)
+    await check(0, 127)
+    input(low, 96)
+    input(high, 95)
+    await check(96, 127)
+    input(low, 0)
+    input(high, 96)
+    await check(0, 96)
+    input(high, 127)
+    await check(0, 127)
+  }
+})
+
 test('sequence.setEffects puts the MIDI Effects rack at the start of the chain', async t => {
   const all = await desk(t)
   const { music: { launcher }, api, project, sequence, desktop, settle, deep, click, uids } = all
@@ -1045,8 +1214,9 @@ test('MIDI Effects belong to the pattern they change', async t => {
 
 // ── Where notes and sound go ─────────────────────────────────────────────
 
-test('the chain names the piano roll as its source, opens it, and × gives the pattern back', async t => {
-  const { sequence, desktop, settle, deep, click } = await desk(t, 2)
+test('Show Piano Roll reveals the inline note source and × gives the PX pattern back', async t => {
+  const { api, project, sequence, desktop, settle, deep, click, uids } = await desk(t, 2)
+  api.addDevice(project, 2, 'px')
   sequence.setStep(2, 1, { note: 60, velocity: 100 })
   await desktop.open('midi')
   await settle()
@@ -1054,16 +1224,22 @@ test('the chain names the piano roll as its source, opens it, and × gives the p
   sequence.setNotes(2, { length: 16, notes: [{ at: 0, length: 4, note: 72, velocity: 100 }] })
   sequence.selectChannel(2)
   await settle()
+  const [row] = deep('rack-device[data-uid="2:roll"]', mixer)
+  await click(row, 'Fold ' + row.heading)
+  assert.ok(row.folded)
   await click(mixer, 'Show Piano Roll, the note source')
-  const [roll] = deep('piano-roll')
-  assert.equal(roll.renderRoot.querySelector('roll-grid').notes[0].note, 72)
-  await click(mixer, 'Remove the Piano Roll notes')
+  assert.equal(row.folded, false)
+  assert.equal(deep('roll-grid', row)[0].notes[0].note, 72)
+  assert.deepEqual(uids(), [])
+  assert.equal(desktop.active, 'midi')
+  await click(row, 'Remove Piano Roll')
   assert.equal(sequence.routing(2).take, undefined)
-  assert.equal(roll.renderRoot.querySelector('roll-grid').notes[0].note, 60, 'The roll shows the pattern again')
+  assert.equal(sequence.written(2).notes[0].note, 60, 'The pattern plays again')
+  assert.deepEqual(deep('rack-device', mixer).map(row => row.dataset.uid), ['2:px'])
 })
 
-test('each of two tracks on a channel opens and gives up its own roll', async t => {
-  const { sequence, desktop, settle, deep, button, click } = await desk(t, 2)
+test('each of two tracks on a channel reveals and gives up its own Piano Roll', async t => {
+  const { sequence, desktop, settle, deep, button, click, uids } = await desk(t, 2)
   const note = pitch => ({ length: 16, notes: [{ at: 0, length: 4, note: pitch, velocity: 100 }] })
   sequence.setNotes(1, note(60))
   sequence.setNotes(2, note(77))
@@ -1072,20 +1248,25 @@ test('each of two tracks on a channel opens and gives up its own roll', async t 
   await desktop.open('midi')
   await settle()
   const [mixer] = deep('midi-channel-mixer')
-  const shown = () => deep('roll-grid')[0].notes[0].note
+  const [first, second] = deep('rack-device', mixer)
+  assert.deepEqual([first.dataset.uid, second.dataset.uid], ['1:roll', '1:roll@2'])
+  for (const row of [first, second]) await click(row, 'Fold ' + row.heading)
   await click(mixer, 'Show Piano Roll · PX 02, the note source')
-  assert.equal(shown(), 77)
+  assert.deepEqual([first.folded, second.folded], [true, false])
+  assert.equal(deep('roll-grid', second)[0].notes[0].note, 77)
   await click(mixer, 'Show Piano Roll, the note source')
-  assert.equal(shown(), 60)
-  assert.throws(() => button(mixer, 'Piano Roll'), 'The source opens it, so there is no second button')
-  await click(mixer, 'Remove the Piano Roll · PX 02 notes')
+  assert.equal(deep('roll-grid', first)[0].notes[0].note, 60)
+  assert.deepEqual(uids(), [])
+  await click(second, 'Remove ' + second.heading)
   assert.deepEqual([!!sequence.routing(1).take, !!sequence.routing(2).take], [true, false])
-  await click(mixer, 'Remove the Piano Roll notes')
-  await click(mixer, 'Piano Roll')
-  assert.equal(sequence.routing(1).take, undefined, 'Opening it writes nothing')
+  assert.deepEqual(deep('rack-device', mixer).map(row => row.dataset.uid), ['1:roll'])
+  await click(first, 'Remove ' + first.heading)
+  assert.equal(sequence.routing(1).take, undefined)
+  assert.equal(deep('rack-device', mixer).length, 0)
+  assert.throws(() => button(mixer, 'Piano Roll'), /No button named Piano Roll/)
 })
 
-test('the roll leaves a track that does not play into the channel any more', async t => {
+test('a layered Piano Roll opens on its own track and stays with it after unlinking', async t => {
   const { sequence, desktop, settle, deep, click } = await desk(t, 2)
   const note = pitch => ({ length: 16, notes: [{ at: 0, length: 4, note: pitch, velocity: 100 }] })
   sequence.setNotes(1, note(60))
@@ -1096,25 +1277,31 @@ test('the roll leaves a track that does not play into the channel any more', asy
   await settle()
   const [mixer] = deep('midi-channel-mixer')
   await click(mixer, 'Show Piano Roll · PX 02, the note source')
-  assert.equal(deep('roll-grid')[0].notes[0].note, 77)
+  const [grid] = deep('roll-grid', mixer)
+  assert.equal(grid.notes[0].note, 77)
   sequence.setLayers(2, [])
   await settle()
-  const [grid] = deep('roll-grid')
-  assert.equal(grid.notes[0].note, 60, 'Back at the notes of the channel')
+  assert.ok(deep('roll-grid', mixer)[0] === grid)
   grid.dispatchEvent(Object.assign(new grid.ownerDocument.defaultView.Event('roll-change'), { detail: { length: 16, notes: [] } }))
-  assert.deepEqual([sequence.written(1).notes.length, sequence.written(2).notes.length], [0, 1])
+  assert.deepEqual([sequence.written(1).notes.length, sequence.written(2).notes.length], [1, 0])
 })
 
-/** The grid without a layout: 800 by 400, with the keys 48 wide and the ruler 24 high. */
 async function rolling(t, notes, length = 16) {
   const all = await desk(t, 2)
-  const { window, sequence, desktop, deep, settle } = all
+  const { window, sequence } = all
   window.Element.prototype.setPointerCapture = () => {}
   if (notes) sequence.setNotes(1, { length, notes })
   sequence.selectChannel(1)
-  await desktop.open('roll')
+  return openRoll(all)
+}
+
+/** The grid without a layout: 800 by 400, with the keys 48 wide and the ruler 24 high. */
+async function openRoll(all, channel = 1) {
+  const { api, project, window, sequence, windows, deep, settle } = all
+  if (!sequence.routing(channel).take) api.addDevice(project, channel, 'roll')
+  await windows.open(channel, channel + ':roll')
   await settle()
-  const [grid] = deep('roll-grid')
+  const grid = deep('roll-grid').find(item => item.track === channel)
   await grid.updateComplete
   const surface = grid.renderRoot.firstElementChild
   const at = (time, note) => ({ clientX: 48 + grid.x(time), clientY: 24 + grid.y(note) + grid.row / 2 })
@@ -1131,8 +1318,8 @@ async function rolling(t, notes, length = 16) {
     send('pointerup', to, more)
     await settle()
   }
-  const roll = () => Array.from(sequence.written(1).notes, n => [n.at, n.note, n.length, n.velocity])
-  return { ...all, grid, at, send, key, drag, roll, own: () => !!sequence.routing(1).take }
+  const roll = () => Array.from(sequence.written(channel).notes, n => [n.at, n.note, n.length, n.velocity])
+  return { ...all, grid, at, send, key, drag, roll, own: () => !!sequence.routing(channel).take?.active }
 }
 const four = (at, note, velocity = 100) => ({ at, length: 4, note, velocity })
 
@@ -1146,18 +1333,20 @@ test('dragging the eraser over the piano keys leaves the first beat alone', asyn
 })
 
 test('a click after a delete, or on another track, deletes nothing', async t => {
-  const { at, key, drag, roll, sequence, settle } = await rolling(t, [four(0, 60), four(8, 60)])
+  const first = await rolling(t, [four(0, 60), four(8, 60)])
+  const { at, key, drag, roll, sequence } = first
   await drag(at(1, 60), at(1, 60))
   await key('Delete')
   await drag(at(9, 60), at(9, 60))
   assert.deepEqual(roll(), [[8, 60, 4, 100]])
   sequence.setNotes(2, { length: 16, notes: [four(8, 60)] })
   sequence.selectChannel(2)
-  await settle()
-  await drag(at(9, 60), at(9, 60))
+  const second = await openRoll(first, 2)
+  await second.drag(second.at(9, 60), second.at(9, 60))
   assert.equal(sequence.written(2).notes.length, 1)
-  await drag(at(9, 60), at(9, 60))
+  await second.drag(second.at(9, 60), second.at(9, 60))
   assert.equal(sequence.written(2).notes.length, 0, 'Two clicks on one note still delete it')
+  assert.deepEqual(roll(), [[8, 60, 4, 100]], 'The first window kept its track')
 })
 
 test('the next note is as long and as loud as the last one', async t => {
@@ -1176,7 +1365,7 @@ test('the next note is as long and as loud as the last one', async t => {
   await settle()
 })
 
-test('a key that cannot move a note leaves the track to its pattern', async t => {
+test('a Piano Roll key that cannot move a note leaves the track to its pattern', async t => {
   const { sequence, settle, at, drag, key, own, roll } = await rolling(t)
   sequence.setStep(1, 1, { note: 60, velocity: 100, gate: 100 })
   await settle()
@@ -1213,31 +1402,33 @@ test('a dial that moves elsewhere does not end a drag, and Escape gives it up', 
   assert.equal(roll().length, 3)
 })
 
-test('a click after × or a cancelled drag deletes nothing, also when the notes look the same', async t => {
-  const { grid, sequence, settle, at, send, drag, key, own, roll } = await rolling(t, [])
-  sequence.setNotes(1, undefined)
+test('a Piano Roll click after × or a cancelled drag deletes nothing, also when the notes look the same', async t => {
+  const first = await rolling(t)
+  const { sequence, settle, own, roll } = first
   sequence.setStep(1, 1, { note: 60, velocity: 100, gate: 100 })
   const same = sequence.written(1)
   sequence.setNotes(1, same)
   await settle()
-  await drag(at(0.5, 60), at(0.5, 60))
+  await first.drag(first.at(0.5, 60), first.at(0.5, 60))
   sequence.setNotes(1, undefined)
   await settle()
-  await drag(at(0.5, 60), at(0.5, 60))
+  assert.ok(!first.grid.isConnected)
+  const next = await openRoll(first)
+  await next.drag(next.at(0.5, 60), next.at(0.5, 60))
   assert.deepEqual([own(), roll().length], [false, 1], 'The pattern still plays')
   // A drag that began on the drawn notes ends with them.
   sequence.setNotes(1, same)
   await settle()
-  send('pointerdown', at(8.5, 64))
-  send('pointermove', at(11.5, 64))
+  next.send('pointerdown', next.at(8.5, 64))
+  next.send('pointermove', next.at(11.5, 64))
   sequence.setNotes(1, undefined)
   await settle()
-  send('pointerup', at(11.5, 64))
+  next.send('pointerup', next.at(11.5, 64))
   await settle()
-  assert.equal(own(), false)
+  assert.equal(sequence.routing(1).take, undefined)
   // Click, give up a drag, click.
   sequence.setNotes(1, { length: 16, notes: [four(0, 60), four(8, 64)] })
-  await settle()
+  const { grid, at, send, drag, key } = await openRoll(first)
   await drag(at(1, 60), at(1, 60))
   send('pointerdown', at(9, 64))
   send('pointermove', at(9, 67))
@@ -1248,8 +1439,9 @@ test('a click after × or a cancelled drag deletes nothing, also when the notes 
   await key('Escape')
 })
 
-test('a click or a drag never carries over into another song', async t => {
-  const { music, settle, at, send, drag, roll } = await rolling(t, [four(0, 60)])
+test('a Piano Roll click or drag never carries over into another song', async t => {
+  const first = await rolling(t, [four(0, 60)])
+  const { music, settle, roll } = first
   const { documents, history, sequence } = music
   // The same notes on the same track, in a song that is opened and undone again.
   sequence.renameChannel(1, 'Lead')
@@ -1259,14 +1451,18 @@ test('a click or a drag never carries over into another song', async t => {
   documents.load(other)
   history.look(true)
   await settle()
-  await drag(at(1, 60), at(1, 60))
+  assert.ok(!first.grid.isConnected)
+  const lead = await openRoll(first)
+  await lead.drag(lead.at(1, 60), lead.at(1, 60))
   assert.ok(history.undo())
   assert.equal(sequence.channelName(1), 'Bass')
   await settle()
-  await drag(at(1, 60), at(1, 60))
+  const bass = await openRoll(first)
+  await bass.drag(bass.at(1, 60), bass.at(1, 60))
   assert.equal(roll().length, 1)
   assert.ok(history.redo())
   await settle()
+  const { at, send } = await openRoll(first)
   send('pointerdown', at(1, 60))
   send('pointermove', at(1, 64))
   assert.ok(history.undo())
@@ -1276,21 +1472,22 @@ test('a click or a drag never carries over into another song', async t => {
   assert.deepEqual(roll(), [[0, 60, 4, 100]])
 })
 
-test('a new name for the track does not end a drawing', async t => {
-  const { sequence, settle, at, send, deep } = await rolling(t)
-  sequence.setStep(2, 1, { note: 60, velocity: 100 })
+test('a Piano Roll window stays with its track through selection and a rename while drawing', async t => {
+  const { sequence, settle, at, send, deep, uids } = await rolling(t, [four(0, 60)])
+  assert.deepEqual(uids(), ['1:roll'])
   sequence.selectChannel(2)
   await settle()
   const title = () => deep('piano-roll')[0].renderRoot.querySelector('b').textContent
   const before = title()
   send('pointerdown', at(4.5, 62))
   send('pointermove', at(7.9, 62))
-  sequence.setStep(1, 1, { note: 50, velocity: 100 })
+  sequence.renameChannel(1, 'Bass')
   await settle()
   assert.notEqual(title(), before)
   send('pointerup', at(7.9, 62))
   await settle()
-  assert.deepEqual(Array.from(sequence.written(2).notes, n => n.note), [60, 62])
+  assert.deepEqual(Array.from(sequence.written(1).notes, n => n.note), [60, 62])
+  assert.equal(sequence.routing(2).take, undefined)
 })
 
 test('nothing past sixteen bars is cut by making the roll or a note longer', async t => {
@@ -1465,38 +1662,34 @@ test('Show devices reveals the selected chain, including in its own window', asy
   assert.ok(shown.at(-1).getRootNode().host.windowed)
 })
 
-test('Audio FX shows the strip in the chain and opens no other app', async t => {
-  const { project, api, desktop, windows, settle, deep, click } = await desk(t)
+test('Audio FX opens the routed strip unless the host handles it', async t => {
+  const { project, api, desktop, settle, deep } = await desk(t)
+  project.addAudioTrack()
   const strip = project.addAudioTrack()
   project.routeAudio(1, strip)
   api.addDevice(project, 1, 'wf33')
-  api.addDevice(project, 1, 'strip:EQ')
   await desktop.open('midi')
   await settle()
   const [mixer] = deep('midi-channel-mixer')
-  const shown = []
-  mixer.ownerDocument.defaultView.Element.prototype.scrollIntoView = function () { shown.push(this) }
   const press = () => {
     deep('.receivers music-key', mixer)[0].click()
     return settle()
   }
+  const handled = []
+  mixer.addEventListener('open-audio-strip', event => {
+    handled.push(event.detail)
+    event.preventDefault()
+  }, { once: true })
   await press()
+  assert.deepEqual(handled, [strip])
   assert.equal(desktop.active, 'midi')
   assert.ok(!desktop.isOpen('mixer'))
-  assert.ok(shown.at(-1).matches('.divider'))
-  // The chain is in its own window, so that one comes to the front.
-  await click(mixer, 'Open the device chain in its own window')
   await press()
-  assert.equal(desktop.active, windows.idOf(1))
-  assert.equal(shown.at(-1).getRootNode().host.windowed, true)
-  // A host with a mixer of its own takes the event and shows the strip itself.
-  mixer.addEventListener('open-audio-strip', event => event.preventDefault())
-  shown.length = 0
-  await press()
-  assert.deepEqual(shown, [])
+  assert.equal(desktop.active, 'mixer')
+  assert.equal(deep('music-track-chain', deep('sound-mixer')[0])[0].bus, strip)
 })
 
-test('one stack keeps the audio divider, device title bars and independent windows in signal order', async t => {
+test('the MIDI stack keeps its title bars and folds while an effect opens from Audio Mixer', async t => {
   const { project, api, desktop, settle, deep, click } = await desk(t)
   const strip = project.addAudioTrack()
   project.routeAudio(1, strip)
@@ -1506,23 +1699,29 @@ test('one stack keeps the audio divider, device title bars and independent windo
   const [chain] = deep('music-track-chain', deep('midi-channel-mixer')[0])
   const [stack] = deep('column-stack', chain)
   const rows = () => [...stack.children].filter(el => el.matches('rack-device'))
-  const order = () => [...stack.children].map(el => el.dataset.device ?? 'audio')
-  const devices = ['px', 'wf33', 'audio', 'EQ']
+  const order = () => rows().map(el => el.dataset.device)
+  const devices = ['px', 'wf33']
   assert.deepEqual(order(), devices)
+  assert.equal(deep('rack-device[data-device="EQ"]', chain).length, 0)
   assert.equal(stack.shadowRoot.querySelectorAll('slot').length, 1)
   assert.ok([...stack.children].every(el => !el.slot))
   for (const row of rows()) {
     assert.equal(row.shadowRoot.querySelectorAll('header.bar button.out').length, 1, 'One breakout per device')
     assert.ok(!row.folded, row.heading)
   }
-  const [first, instrument, eq] = rows()
+  const [first, instrument] = rows()
   await click(first, 'Fold ' + first.heading)
+  await click(chain, 'Open in Audio Mixer')
+  const [audio] = deep('sound-mixer')
+  const [eq] = deep('rack-device[data-device="EQ"]', audio)
+  assert.equal(eq.shadowRoot.querySelectorAll('header.bar button.out').length, 1)
   assert.ok(first.folded && !instrument.folded && !eq.folded)
   await click(eq, 'Open ' + eq.heading + ' in its own window')
   assert.ok(eq.brokenOut && eq.folded)
   assert.ok(first.folded && !instrument.folded)
   assert.deepEqual(order(), devices)
-  assert.ok(rows().every((row, i) => row === [first, instrument, eq][i]), 'Title bars remain mounted')
+  assert.ok(rows().every((row, i) => row === [first, instrument][i]), 'Title bars remain mounted')
+  assert.equal(deep('rack-device[data-device="EQ"]', audio)[0], eq)
   await click(first, 'Expand ' + first.heading)
   assert.ok(!first.folded && eq.brokenOut)
 })
@@ -1562,14 +1761,14 @@ test('faces start with the connected modulation keys only', async t => {
   const strip = project.addAudioTrack()
   project.routeAudio(1, strip)
   api.addDevice(project, 1, 'strip:EQ')
-  await desktop.open('midi')
+  await desktop.open('mixer')
   await settle()
-  const face = deep('rack-device', deep('midi-channel-mixer')[0]).find(el => el.getAttribute('aria-label').includes('Equalizer'))
+  const face = deep('rack-device', deep('sound-mixer')[0]).find(el => el.getAttribute('aria-label').includes('Equalizer'))
   // jsdom draws no sockets, so the test says for the dials that they have some.
   face.dispatchEvent(new face.ownerDocument.defaultView.CustomEvent('routes-available', { bubbles: true, composed: true }))
   await settle()
   // One key in the titlebar of the window counts for every device in it.
-  const view = deep('#desktop-midi')[0]
+  const view = deep('#desktop-mixer')[0]
   const key = () => deep('.used-routes', view)[0]
   assert.equal(key().textContent.trim(), 'Modulation')
   assert.equal(key().getAttribute('aria-pressed'), 'false')
@@ -1634,27 +1833,121 @@ test('a mixer setting shows in the chain, and offers its effect when that is mis
   assert.deepEqual(errors, [])
 })
 
-test('an effect is open once, also with both mixers on the desk', async t => {
-  const { project, api, desktop, settle, deep, button, click } = await desk(t)
-  const strip = project.addAudioTrack()
+test('Open in Audio Mixer selects the routed strip from the MIDI rack and its window', async t => {
+  const all = await desk(t)
+  const { project, api, desktop, settle, deep, click, errors } = all
+  const [other, strip] = [project.addAudioTrack(), project.addAudioTrack()]
   project.routeAudio(1, strip)
+  api.addDevice(project, 1, 'wf33')
   api.addDevice(project, 1, 'strip:EQ')
   await desktop.open('midi')
   await settle()
   const [midi] = deep('midi-channel-mixer')
-  assert.equal(deep('eq-studio', midi).length, 1)
-  await desktop.open('mixer')
-  await settle()
-  assert.equal(deep('eq-studio', midi).length, 0)
-  assert.equal(deep('eq-studio', deep('sound-mixer')[0]).length, 1)
-  assert.ok(deep('.state .out', midi).some(el => el.textContent === 'Open in Audio Mixer'))
+  const before = song(all)
+  const open = async (chain, expected) => {
+    const keys = deep('button[data-open-audio]', chain)
+    assert.equal(keys.length, 1)
+    assert.equal(keys[0].textContent.trim(), 'Open in Audio Mixer')
+    assert.deepEqual(deep('rack-device', chain).map(row => row.dataset.device), ['wf33'])
+    keys[0].click()
+    await settle()
+    assert.equal(desktop.active, 'mixer')
+    const mixers = deep('sound-mixer')
+    assert.equal(mixers.length, 1)
+    assert.equal(deep('music-track-chain', mixers[0])[0].bus, expected)
+    assert.equal(deep('button[data-open-audio]', mixers[0]).length, 0)
+    assert.equal(deep('eq-studio', chain).length, 0)
+    return mixers[0]
+  }
+  const [chain] = deep('music-track-chain', midi)
+  assert.equal(deep('eq-studio').length, 0)
+  const audio = await open(chain, strip)
+  assert.equal(deep('eq-studio', audio).length, 1)
+  await audio.selectSource(other)
   await desktop.open('midi')
-  await click(midi, 'Show the Equalizer window')
-  assert.equal(desktop.active, 'mixer')
+  await settle()
+  assert.equal(await open(chain, strip), audio)
+  assert.equal(deep('eq-studio').length, 1)
+  assert.equal(song(all), before)
   desktop.close('mixer')
   await settle()
-  assert.equal(deep('eq-studio', midi).length, 1)
-  assert.ok(button(midi, 'Open Equalizer in its own window'))
+  assert.equal(deep('eq-studio').length, 0)
+  await click(midi, 'Open the device chain in its own window')
+  const [windowed] = deep('desktop-window[data-guest] music-track-chain')
+  project.routeAudio(1, other)
+  await settle()
+  await open(windowed, other)
+  assert.equal(deep('eq-studio').length, 0)
+  desktop.close('mixer')
+  await all.windows.open(1)
+  await settle()
+  // A press in the same turn as disconnecting the output cannot restore it.
+  const [link] = deep('button[data-open-audio]', windowed)
+  project.routeAudio(1, 'off')
+  const off = song(all)
+  link.click()
+  await settle()
+  assert.equal(deep('button[data-open-audio]', windowed).length, 0)
+  assert.ok(deep('button', deep('.receivers music-key', midi)[0])[0].disabled)
+  assert.equal(desktop.active, all.windows.idOf(1))
+  assert.ok(!desktop.isOpen('mixer'))
+  assert.equal(song(all), off)
+  assert.deepEqual(errors, [])
+})
+
+test('adding an effect from a detached MIDI rack reveals it on the routed strip, even in a separate audio window', async t => {
+  const { project, api, desktop, windows, window, deep, settle, click, errors } = await desk(t)
+  const [other, strip] = [project.addAudioTrack(), project.addAudioTrack()]
+  project.routeAudio(1, strip)
+  api.addDevice(project, 1, 'wf33')
+  api.addTo(project, strip, 'strip:Gate')
+  await windows.open(1)
+  await settle()
+  const [midi] = deep('desktop-window[data-guest] music-track-chain')
+  const shown = []
+  window.Element.prototype.scrollIntoView = function () {
+    if (this.matches('rack-device')) shown.push(this)
+  }
+  const add = async id => {
+    const key = 'strip:' + id
+    const [picker] = deep('music-add-device', midi)
+    assert.ok(picker.entries.some(entry => entry.key === key))
+    shown.length = 0
+    picker.dispatchEvent(new window.CustomEvent('add-device', { detail: { key } }))
+    await settle()
+    // The mixer restores the strip's scroll position on the next frame
+    // before the chosen insert, or its detached window, can take focus.
+    await new Promise(done => window.requestAnimationFrame(done))
+    await settle()
+    assert.equal(project.audioTo(1), strip)
+    assert.equal(api.stripDevices(project, other).length, 0)
+    assert.deepEqual(deep('rack-device', midi).map(row => row.dataset.device), ['wf33'])
+    const rows = deep('rack-device').filter(row => row.dataset.uid === 'strip:' + strip + ':' + id)
+    assert.equal(rows.length, 1)
+    assert.ok(!rows[0].folded && !rows[0].brokenOut)
+    assert.ok(shown.includes(rows[0]), 'The newly chosen effect comes into view')
+    return rows[0]
+  }
+  const eq = await add('EQ')
+  assert.equal(desktop.active, 'mixer')
+  const [audio] = deep('sound-mixer')
+  assert.equal(deep('music-track-chain', audio)[0].bus, strip)
+  assert.ok(deep('rack-device', audio).includes(eq))
+  assert.equal(deep('eq-studio', audio).length, 1)
+  // MIDI was detached first. Its window must never claim this strip's effects.
+  await windows.open(strip)
+  await settle()
+  const detached = deep('desktop-window[data-guest] music-track-chain').find(chain => chain.bus === strip)
+  await click(detached, 'Fold Equalizer')
+  await audio.selectSource(other)
+  await windows.open(1)
+  await settle()
+  const reverb = await add('Reverb')
+  assert.equal(desktop.active, windows.idOf(strip))
+  assert.equal(deep('music-track-chain', audio)[0].bus, strip)
+  assert.ok(deep('rack-device', detached).includes(reverb))
+  assert.ok(deep('rack-device[data-device="EQ"]', detached)[0].folded)
+  assert.deepEqual(errors, [])
 })
 
 test('the fixed devices of the returns and Master have the same bar and stay', async t => {
@@ -2156,10 +2449,11 @@ test('a draft name on the chain stays with the track where it was typed', async 
   assert.equal(input().value, 'MIDI 1')
 })
 
-test('the picker can restore written PX steps replaced by a generator', async t => {
+test('the picker can restore bypassed PX steps beside a generator', async t => {
   const { project, api, desktop, deep, settle, sequence } = await desk(t)
   sequence.setStep(1, 1, { velocity: 100 })
   api.addDevice(project, 1, 'generator:rill')
+  api.devicesOn(project, 1).find(d => d.uid === '1:px').setBypassed(true)
   assert.ok(api.devicesOn(project, 1).find(d => d.uid === '1:px').bypassed)
   await desktop.open('midi')
   await settle()
@@ -2170,7 +2464,7 @@ test('the picker can restore written PX steps replaced by a generator', async t 
   assert.equal(add.disabled, false)
   add.click()
   await settle()
-  assert.equal(sequence.generator(1).layer, true)
+  assert.equal(sequence.pxEnabled(1), true)
 })
 
 test('no device has an Undo of its own', async t => {
@@ -2271,10 +2565,90 @@ test('meter samples do not read layout on every tick of the three MIDI views', a
     const [view] = deep(tag)
     Object.defineProperty(view, 'offsetWidth', { get() { reads.push(tag); return 100 } })
     view[sample]()
+    const root = view.shadowRoot
+    const query = root.querySelectorAll
+    root.querySelectorAll = function(selector) {
+      if (selector === '.meter' || selector === '[data-tap]') reads.push(selector)
+      return query.call(this, selector)
+    }
     view[sample]()
+    root.querySelectorAll = query
   }
   assert.deepEqual(reads, [])
   assert.ok(deep('.meter[data-reading]').length)
+})
+
+test('device taps follow the song and clear on pause without rebuilding the rack on each sample', async t => {
+  const { project, api, music, sequence, desktop, settle, deep, window } = await desk(t)
+  const { transport } = music
+  api.addDevice(project, 1, 'px')
+  sequence.setStep(1, 1, { note: 60, velocity: 96 })
+  sequence.setStep(1, 9, { note: 62, velocity: 78 })
+  let playing = true, position = 0.001
+  Object.defineProperties(transport, {
+    playing: { configurable: true, get: () => playing },
+    elapsed: { configurable: true, get: () => playing ? position : undefined },
+  })
+  await desktop.open('midi')
+  await settle()
+  const [chain] = deep('music-track-chain')
+  const [meter] = deep('[data-tap]', chain)
+  const draw = chain.render.bind(chain)
+  let renders = 0
+  chain.render = () => { renders++; return draw() }
+  for (const [at, expected] of [[0.001, 96], [sequence.seconds / 2 + 0.001, 78], [0.001, 96]]) {
+    position = at
+    chain.drawn = -Infinity
+    chain.tick()
+    await chain.updateComplete
+    assert.equal(meter.value, expected)
+  }
+  assert.equal(renders, 0)
+  for (playing of [false, true, false]) {
+    transport.dispatchEvent(new window.Event('change'))
+    await settle()
+    if (playing) chain.tick()
+    assert.equal(meter.value, playing ? 96 : 0)
+  }
+})
+
+test('only the open Avenue face follows its reused meter buffer during playback', async t => {
+  const { project, api, music, windows, settle, deep, window } = await desk(t, 0)
+  const uid = api.addTo(project, 'Master', 'strip:Avenue')
+  Object.defineProperty(music.transport, 'playing', { value: true, configurable: true })
+  const values = new Float32Array(12)
+  let reads = 0
+  project.audio.avenueMeter = () => { reads++; return { state: 'active', values } }
+  await windows.open('Master', uid)
+  await settle()
+  const [chain] = deep('desktop-window[data-guest] music-track-chain')
+  const [row] = deep('rack-device', chain)
+  const [face] = deep('music-avenue', row)
+  const peak = () => face.shadowRoot.querySelector('.peak span').textContent
+  const sample = async value => {
+    values[10] = value
+    reads = 0
+    chain.drawn = -Infinity
+    chain.tick()
+    await face.updateComplete
+    return reads
+  }
+  assert.equal(await sample(1), 1)
+  assert.equal(peak(), '0.0')
+  assert.equal(await sample(0.5), 1)
+  assert.equal(peak(), '-6.0')
+  row.dispatchEvent(new window.CustomEvent('fold-device', { detail: true }))
+  await settle()
+  assert.equal(await sample(1), 0)
+  row.dispatchEvent(new window.CustomEvent('fold-device', { detail: false }))
+  await settle()
+  assert.equal(deep('music-avenue', row)[0], face)
+  assert.equal(await sample(0.25), 1)
+  assert.equal(peak(), '-12.0')
+  windows.close()
+  await settle()
+  assert.ok(!chain.isConnected)
+  assert.equal(await sample(1), 0)
 })
 
 test('changing transport and detaching in the same turn releases the old project', async t => {
@@ -2490,4 +2864,93 @@ test('Sampler pads is one key above the panel, and Undo takes it back', async t 
   await travel()
   assert.equal(sequence.chain(1).samplerPads, undefined)
   assert.equal(lit(), 'false')
+})
+
+test('the active Piano Roll owns its note meter and its single remove button', async t => {
+  const { api, project, sequence, desktop, settle, deep, music: { documents } } = await desk(t, 2)
+  sequence.setStep(1, 1, { note: 60, velocity: 90 })
+  api.addDevice(project, 1, 'roll')
+  sequence.selectChannel(1)
+  await desktop.open('midi')
+  await settle()
+  const [host] = deep('music-track-chain')
+  const row = id => host.shadowRoot.querySelector(`rack-device[data-device="${id}"]`)
+  const meter = id => row(id).querySelector('music-note-meter')
+  assert.ok(meter('px'))
+  assert.equal(meter('roll'), null)
+  sequence.setNotes(1, { length: 16, notes: [{ at: 0, length: 2, note: 60, velocity: 90 }] })
+  await settle()
+  assert.equal(meter('px'), null)
+  assert.ok(meter('roll'))
+  const before = documents.save()
+  const roll = row('roll')
+  assert.ok(roll.shadowRoot.querySelector('button[aria-label="Remove Piano Roll"]'))
+  if (!roll.folded) {
+    roll.shadowRoot.querySelector('button[aria-label="Fold Piano Roll"]').click()
+    await settle()
+  }
+  assert.ok(roll.folded)
+  const source = host.shadowRoot.querySelector('.from')
+  assert.equal(source.querySelector('.off'), null)
+  source.querySelector('button[aria-label="Show Piano Roll, the note source"]').click()
+  await settle()
+  assert.ok(!roll.folded)
+  assert.ok(documents.save() === before)
+})
+
+test('the roll takes the source label and meter of a captured Note Water Motel pulse', async t => {
+  const { api, project, sequence, desktop, settle, deep } = await desk(t, 2)
+  const key = 'generator:notemotel'
+  api.addDevice(project, 1, key)
+  const state = sequence.generator(1)
+  state.patches.notemotel.stepSource = 1
+  sequence.setGenerator(1, state)
+  const device = () => api.trackDevices(project, 1).find(d => d.entry.key === key)
+  device().setBypassed(true)
+  device().setBypassed(false)
+  api.addDevice(project, 1, 'roll')
+  sequence.selectChannel(1)
+  await desktop.open('midi')
+  await settle()
+  const root = deep('music-track-chain')[0].shadowRoot
+  const sources = () => [...root.querySelectorAll('.from button')].map(b => b.textContent.trim())
+  const meter = id => root.querySelector(`rack-device[data-uid="1:${id}"] music-note-meter`)
+  assert.deepEqual(sources(), ['Note Water Motel'])
+  assert.ok(meter(key))
+  sequence.setNotes(1, sequence.written(1))
+  await settle()
+  assert.deepEqual(sources(), ['Piano Roll'])
+  assert.equal(meter(key), null)
+  assert.ok(meter('roll'))
+  sequence.setNotes(1, undefined)
+  await settle()
+  assert.deepEqual(sources(), ['Note Water Motel'])
+  assert.ok(meter(key))
+})
+
+test('a generator beside a monitored input keeps its label and meter through its first switch', async t => {
+  const { api, project, sequence, desktop, settle, deep, window } = await desk(t, 2)
+  const key = 'generator:millrace'
+  api.addDevice(project, 1, key)
+  sequence.setStep(2, 1, { note: 60, velocity: 90 })
+  sequence.setRouting(1, window.structuredClone({ feed: { source: 2, stage: 'channel' } }))
+  api.addDevice(project, 1, 'roll')
+  sequence.selectChannel(1)
+  await desktop.open('midi')
+  await settle()
+  const root = deep('music-track-chain')[0].shadowRoot
+  const sources = () => [...root.querySelectorAll('.from button')].map(b => b.textContent.trim())
+  const meter = () => root.querySelector(`rack-device[data-uid="1:${key}"] music-note-meter`)
+  const before = sources()
+  assert.equal(before.length, 2)
+  assert.ok(before.includes('Millrace'))
+  assert.ok(meter())
+  const device = () => api.trackDevices(project, 1).find(d => d.entry.key === key)
+  device().setBypassed(true)
+  await settle()
+  assert.ok(!sources().includes('Millrace'))
+  device().setBypassed(false)
+  await settle()
+  assert.deepEqual(sources(), before)
+  assert.ok(meter())
 })

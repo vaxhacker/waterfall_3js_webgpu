@@ -355,7 +355,7 @@ export abstract class SettingsPanel extends LitElement {
     // Authoring, scene and transport changes still run their normal hooks.
     if (this.hasUpdated && changed.size === 1 && changed.has('settings')) {
       const frame = this.parentElement
-      if (frame?.localName === 'studio-window' && concealed(frame)) {
+      if ((frame?.localName === 'studio-window' || frame?.localName === 'desktop-window') && concealed(frame)) {
         if (!this.wake) {
           this.wake = onceShown(frame, () => {
             this.wake = undefined

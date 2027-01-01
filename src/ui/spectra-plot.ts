@@ -119,11 +119,15 @@ export class SpectraPlot {
 
   draw(canvas: HTMLCanvasElement, area: ReturnType<typeof plotArea>, view: SpectraView,
     palette: SpectraPalette, display: Display, frame?: SpectraFrame, meters?: SpectraReading,
-    probe?: Probe, reduced = false) {
+    probe?: Probe, reduced = false, projection = false) {
     const c = canvas.getContext('2d')!
     const { width, height, x0, y0, w, h } = area
     if (!width || !height) return ''
-    const ratio = Math.min(2, devicePixelRatio || 1)
+    // The desktop has no picking or editable controls. Bound the full-screen
+    // surface independently of the interactive analyser, including at 4K and 2×.
+    const ratio = projection
+      ? Math.min(1, Math.sqrt(1440 * 900 / (width * height)))
+      : Math.min(2, devicePixelRatio || 1)
     if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
       canvas.width = Math.round(width * ratio)
       canvas.height = Math.round(height * ratio)

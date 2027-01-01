@@ -92,10 +92,48 @@ test('opening components register on demand and keep each host’s artwork and s
   assert.ok(second.querySelector('music-waveform').shadowRoot.querySelectorAll('path').length > 3)
 })
 
-test('the Music page paints before the catalog and waits for the desktop’s first render', async t => {
+test('indentation around named slots leaves the opening status visible until a host supplies one', async t => {
+  const { api, roots: [root], window } = fixture(t)
+  api.registerMusicOpening()
+  const screen = window.document.createElement('music-opening')
+  screen.innerHTML = `
+    <span slot="title">Studio A</span>
+    <i slot="artwork"></i>
+  `
+  root.append(screen)
+  await screen.updateComplete
+  const status = screen.shadowRoot.querySelector('[role=status]')
+  const slot = status.querySelector('slot')
+  const title = screen.querySelector('[slot=title]')
+  const fallback = status.querySelector('span')
+  assert.equal(fallback.textContent, 'Opening studio…')
+  assert.ok(!fallback.hidden)
+  const message = screen.lastChild
+  message.data = 'Loading song…'
+  await new Promise(resolve => setImmediate(resolve))
+  assert.ok(fallback.hidden)
+  assert.ok(slot.assignedNodes().includes(message))
+  message.data = '\n  '
+  await new Promise(resolve => setImmediate(resolve))
+  assert.ok(!fallback.hidden)
+  const custom = window.document.createElement('b')
+  custom.textContent = 'Song ready'
+  screen.append(custom)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.ok(fallback.hidden)
+  assert.equal(slot.assignedElements()[0], custom)
+  screen.remove()
+  custom.remove()
+  root.append(screen)
+  assert.ok(!fallback.hidden)
+  assert.equal(screen.shadowRoot.querySelector('[role=status] slot'), slot)
+  assert.equal(screen.querySelector('[slot=title]'), title)
+})
+
+test('the Music page paints before the catalog and waits for the desktop and its first app', async t => {
   const html = await mixerPage('waterfallmusic')
   for (const name of ['mixer', 'duet']) assert.doesNotMatch(await mixerPage(name), /music-opening/)
-  const start = async desk => {
+  const start = async (desk, song) => {
     const dom = new JSDOM(html, { runScripts: 'outside-only' })
     const { window } = dom
     t.after(() => window.close())
@@ -104,22 +142,88 @@ test('the Music page paints before the catalog and waits for the desktop’s fir
     assert.equal(pictures.id, 'desktop-pictures')
     assert.ok(entry.textContent.length < 32 * 1024, 'Keep instruments out of the opening script')
     new Script(entry.textContent).runInContext(dom.getInternalVMContext())
+    assert.equal(typeof window.waterfallMusicReady?.then, 'function')
     const screen = document.querySelector('music-opening')
     assert.ok(screen.compareDocumentPosition(entry) & window.Node.DOCUMENT_POSITION_FOLLOWING)
     window.waterfallMusic = desk
+    window.waterfallMusicOpening = song
+    if (desk) document.getElementById('waterfallmusic').innerHTML = '<div class="backdrop"></div>'
     await screen.updateComplete
     await new Promise(resolve => setImmediate(resolve))
     return screen
   }
   let ready
   const updateComplete = new Promise(resolve => { ready = resolve })
-  const opening = await start({ shell: { updateComplete } })
+  const shell = { updateComplete }
+  const opening = await start({ shell })
+  const page = opening.ownerDocument.defaultView
+  let settled = false
+  page.waterfallMusicReady.then(() => { settled = true })
   assert.ok(opening.isConnected)
   assert.equal(opening.shadowRoot.querySelector('h1').textContent, 'WaterfallMusic')
-  ready(false) // Lit has rendered and already queued another update.
+  let finish
+  shell.updateComplete = new Promise(resolve => { finish = resolve })
+  ready(false) // The shell has rendered and queued the update that opens MIDI Mixer.
   await new Promise(resolve => setImmediate(resolve))
+  assert.ok(opening.isConnected)
+  assert.equal(settled, false)
+  finish(true)
+  assert.equal(await page.waterfallMusicReady, page.waterfallMusic)
   assert.ok(!opening.isConnected)
+  assert.ok(opening.ownerDocument.querySelector('.backdrop'))
   assert.match((await start()).textContent, /Reload/)
+
+  // The song of the last visit is still on its way, so there is no desk yet.
+  for (const found of [true, false]) {
+    let arrive
+    const waiting = await start(undefined, new Promise(resolve => { arrive = resolve }))
+    assert.ok(waiting.isConnected)
+    assert.doesNotMatch(waiting.textContent, /Reload/)
+    if (found) waiting.ownerDocument.defaultView.waterfallMusic = { shell: { updateComplete: Promise.resolve(true) } }
+    const tab = waiting.ownerDocument.defaultView
+    arrive()
+    assert.equal(await tab.waterfallMusicReady, tab.waterfallMusic)
+    assert.equal(waiting.isConnected, !found)
+    if (!found) assert.match(waiting.textContent, /Reload/)
+  }
+
+  let rejectSong
+  const refused = await start(undefined, new Promise((_, reject) => { rejectSong = reject }))
+  rejectSong(Error('Opening failed'))
+  assert.equal(await refused.ownerDocument.defaultView.waterfallMusicReady, undefined)
+  assert.match(refused.textContent, /Reload/)
+
+  const closedDesk = await start({ closed: true, shell })
+  assert.equal(await closedDesk.ownerDocument.defaultView.waterfallMusicReady, undefined)
+  assert.match(closedDesk.textContent, /Reload/)
+
+  for (const queued of [false, true]) {
+    let done, fail, closed = 0
+    const shell = { updateComplete: new Promise((resolve, reject) => { done = resolve; fail = reject }) }
+    const failed = await start({
+      shell,
+      close() {
+        closed++
+        if (queued) throw Error('Interrupted cleanup')
+        failed.ownerDocument.querySelector('.backdrop').remove()
+      },
+    })
+    if (queued) {
+      shell.updateComplete = new Promise((_, reject) => { fail = reject })
+      done(false)
+      await new Promise(resolve => setImmediate(resolve))
+      assert.ok(failed.isConnected)
+    }
+    fail(Error('Desktop render failed'))
+    assert.equal(await failed.ownerDocument.defaultView.waterfallMusicReady, undefined)
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(closed, 1)
+    assert.ok(failed.isConnected)
+    assert.equal(failed.ownerDocument.querySelector('.backdrop'), null)
+    const status = failed.shadowRoot.querySelector('[role=status]')
+    assert.match(status.querySelector('slot').assignedNodes()[0].textContent, /Reload/)
+    assert.ok(status.querySelector('span').hidden)
+  }
 })
 
 test('two copies of Falls Forever edit independent snapshots and show independent playheads', t => {
@@ -467,6 +571,12 @@ test('the public range control speaks a formatted value and still emits numeric 
   input.dispatchEvent(new window.Event('input', { bubbles: true }))
   assert.deepEqual(edits, [5])
   assert.equal(b.querySelector('input').value, '3')
+  // The host may restore the old value in another view before repaint.
+  api.render(api.rangeInput(field), a)
+  assert.equal(a.querySelector('input'), input)
+  assert.equal(input.valueAsNumber, 3)
+  assert.equal(input.getAttribute('aria-valuetext'), '3 ms')
+  assert.deepEqual(edits, [5])
 })
 
 test('Riffle commits a stroke once, follows the host clock and cancels a stale edit', async t => {
@@ -955,4 +1065,165 @@ test('two panels cannot claim the same modulation target before repaint', t => {
   assert.equal(edits, 1)
   assert.equal(api.readRack(rack).bendbank.destinations[0], 'foreverfalls/pitch')
   assert.equal(rack.cascade8.destinations[0], '')
+})
+
+function deferredPanel(t, id) {
+  const { api, roots: [root], window } = fixture(t)
+  let rack = { [id]: api.fresh(id) }
+  api.render(api.devicePanel(rack, id, next => { rack = next }, { readRack: () => rack }), root)
+  const press = (button, key) => {
+    button.focus()
+    button.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+  }
+  return { root, press, patch: () => rack[id].patch }
+}
+
+test('Cascade Eight uses the current curve, point and seed between paints', t => {
+  const { root, press, patch } = deferredPanel(t, 'cascade8')
+  const curve = root.querySelector('button[aria-keyshortcuts]')
+  const click = text => [...root.querySelectorAll('button')].find(b => b.textContent.trim() === text).click()
+  click('Rotate')
+  click('Rotate')
+  assert.equal(patch().rotate, 2)
+  const seed = patch().roll0
+  click('Redraw 1')
+  click('Redraw 1')
+  assert.equal(patch().roll0, seed + 2)
+  press(curve, 'ArrowRight')
+  press(curve, 'ArrowRight')
+  press(curve, 'End')
+  assert.equal(patch().node, 2)
+  assert.deepEqual([patch().point0_0, patch().point0_1, patch().point0_2], [-1, -1, 100])
+  press(curve, 'ArrowDown')
+  press(curve, 'ArrowDown')
+  assert.equal(patch().point0_2, 98)
+  root.querySelector('[aria-label="Edit curve 2"]').click()
+  press(curve, 'Home')
+  assert.equal(patch().point1_0, 0)
+  curve.click()
+  assert.equal(patch().point1_0, -1)
+  assert.equal(patch().point0_2, 98)
+  const second = patch().roll1
+  // Still labelled 1 until the next paint, but the selection is already 2.
+  click('Redraw 1')
+  assert.deepEqual([patch().roll0, patch().roll1], [seed + 2, second + 1])
+  click('Redraw all')
+  click('Redraw all')
+  assert.deepEqual([patch().roll0, patch().roll1], [seed + 4, second + 3])
+})
+
+test('Murmuration accumulates new formations, nest moves and phase switches between paints', t => {
+  const { root, press, patch } = deferredPanel(t, 'murmur')
+  const { seed, homeX, homeY, revert } = patch()
+  const next = root.querySelector('[title="Next formation"]')
+  next.click()
+  next.click()
+  assert.equal(patch().seed, seed + 2)
+  const nest = root.querySelector('[aria-label^="Nest position"]')
+  press(nest, 'ArrowRight')
+  press(nest, 'ArrowUp')
+  assert.deepEqual([patch().homeX, patch().homeY], [homeX + 5, homeY + 5])
+  const phase = root.querySelector('[title="Phase reset per syllable"]')
+  phase.click()
+  assert.notEqual(patch().revert, revert)
+  phase.click()
+  assert.equal(patch().revert, revert)
+})
+
+test('a rack window edits only the device still on its original track', async t => {
+  const { outputFiles: [code] } = await bundle(`import '@waterfallmusic/sdk/track-chain'
+    export { addTo, devicesOn } from '@waterfallmusic/sdk/chain-place'
+    export { MusicProject } from '@waterfallmusic/sdk/project'
+    export { MusicTransport } from '@waterfallmusic/sdk/transport'`)
+  const { api, window } = fixture(t, code.text)
+  window.ResizeObserver = window.IntersectionObserver
+  const project = new api.MusicProject()
+  const transport = new api.MusicTransport(project)
+  t.after(() => { transport.close(); project.close() })
+  const channel = project.addMidiTrack()
+  const other = project.addMidiTrack()
+  const mount = async (id, existing) => {
+    const key = 'constellation:' + id
+    const uid = existing?.uid ?? api.addTo(project, channel, key)
+    const chain = Object.assign(window.document.createElement('music-track-chain'), { project, transport, channel, only: uid })
+    window.document.body.append(chain)
+    await chain.updateComplete
+    const rack = chain.shadowRoot.querySelector('rack-device')
+    await rack.updateComplete
+    const face = rack.querySelector('music-' + id + '-studio')
+    await face.updateComplete
+    const paint = async () => { await chain.updateComplete; await rack.updateComplete; await face.updateComplete }
+    const row = () => api.devicesOn(project, channel).find(d => d.uid === uid)
+    const slot = () => project.constellation[id]
+    const power = () => rack.shadowRoot.querySelector('button.power').click()
+    const send = (type, detail) => rack.dispatchEvent(new window.CustomEvent(type, { detail }))
+    const choose = name => send('choose-program', rack.programs.find(program => program.name === name).id)
+    return { key, paint, row, slot, power, choose, send, root: face.shadowRoot }
+  }
+
+  const cascade = await mount('cascade8')
+  cascade.power()
+  assert.equal(cascade.slot().on, false)
+  cascade.power()
+  assert.equal(cascade.slot().on, true)
+  await cascade.paint()
+  const second = await mount('cascade8', cascade.row())
+  const amount = cascade.root.querySelector('[data-key="amount"] input')
+  const input = (value, field = amount) => {
+    field.value = String(value)
+    field.dispatchEvent(new window.Event('input', { bubbles: true, composed: true }))
+  }
+  input(50)
+  assert.equal(cascade.slot().patch.amount, 50)
+  input(100, second.root.querySelector('[data-key="amount"] input'))
+  await cascade.paint()
+  assert.equal(cascade.slot().patch.amount, 100)
+  assert.ok(amount.isConnected)
+  assert.equal(amount.valueAsNumber, 100)
+  assert.equal(amount.getAttribute('aria-valuetext'), '100%')
+
+  input(50)
+  api.addTo(project, other, cascade.key)
+  const moved = cascade.slot()
+  input(-50)
+  assert.equal(cascade.slot().patch.amount, 50)
+  cascade.choose('Cross current')
+  cascade.power()
+  assert.deepEqual(cascade.slot(), moved)
+  assert.deepEqual([moved.channel, moved.patch.noteSource, moved.patch.amount, moved.on], [other, 1, 50, true])
+
+  // The replacement has the same channel number, model and session device id.
+  const owner = project.trackId(channel)
+  project.removeMidiTrack(channel)
+  assert.equal(project.addMidiTrack(), channel)
+  assert.notEqual(project.trackId(channel), owner)
+  api.addTo(project, channel, cascade.key)
+  const replacement = cascade.slot()
+  input(-25)
+  cascade.send('step-program', 1)
+  cascade.power()
+  assert.deepEqual(cascade.slot(), replacement)
+  await cascade.paint()
+
+  const murmur = await mount('murmur')
+  const original = murmur.row().id
+  murmur.choose('Starlings')
+  assert.equal(murmur.slot().patch.seed, 73)
+  murmur.row().setBypassed(true)
+  await murmur.paint()
+  murmur.row().remove()
+  const removed = murmur.slot()
+  murmur.power()
+  murmur.choose('Starlings')
+  murmur.root.querySelector('[title="Next formation"]').click()
+  assert.equal(murmur.row(), undefined)
+  assert.deepEqual(murmur.slot(), removed)
+  // Re-adding the same model on the same track gives it a new placement.
+  api.addTo(project, channel, murmur.key)
+  assert.notEqual(murmur.row().id, original)
+  const added = murmur.slot()
+  murmur.power()
+  murmur.choose('Dawn chorus')
+  murmur.root.querySelector('[title="Next formation"]').click()
+  assert.deepEqual(murmur.slot(), added)
 })

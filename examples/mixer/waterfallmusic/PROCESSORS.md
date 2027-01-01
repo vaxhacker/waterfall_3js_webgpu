@@ -173,6 +173,12 @@ these numeric parameters, keeping the current trim, markers and ratio.
 The Music sequencer renders a pass at a time. A streaming SDK client can
 keep a single `Reader` from `@waterfallmusic/sdk/devices/one-engine` and send
 a `set` message with `settingsFor(patch, tempo)` to update held voices.
+Held notes keep their original trim and wavetable. In Wavetable mode,
+changing Start, End, Snap, Reverse, Root or Tune rebuilds the bank for
+new notes. To keep that work off the audio thread, compute
+`bank = buildTable(audio, reader.sourceRate, s)` ahead of time and send
+`reader.receive({ type: 'set', s, bank })` with the matching settings.
+Use `load` to replace the recording and clear all voices.
 
 For a wavetable patch with active FM, use `renderWave` to match Music
 playback and export. It renders at twice the session rate and filters back

@@ -77,6 +77,7 @@ export class SpectraScope extends LitElement {
   declare private view: SpectraView
   declare private palette: SpectraPalette
   declare private held: boolean
+  private get projection() { return this.hasAttribute('projection') }
   private readonly plot = new SpectraPlot()
   private readonly display = new SpectraDisplay()
   private measure: ReturnType<typeof measureSpectra> | undefined
@@ -98,7 +99,12 @@ export class SpectraScope extends LitElement {
   private visible = false
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private stopWatching?: () => void
-  private readonly resize = new ResizeObserver(() => this.paint())
+  private area?: ReturnType<typeof plotArea>
+  private repaint: number | undefined
+  private readonly resize = new ResizeObserver(() => {
+    if (this.trace) this.area = plotArea(this.trace)
+    this.paint()
+  })
 
   constructor() {
     super()
@@ -117,8 +123,11 @@ export class SpectraScope extends LitElement {
     this.source = options.source
     this.view = options.view
     this.palette = options.palette
-    Object.assign(this.display.values, options.display)
-    this.requestUpdate()
+    const keys = Object.keys(options.display) as (keyof Display)[]
+    if (keys.some(key => options.display[key] !== this.display.values[key])) {
+      Object.assign(this.display.values, options.display)
+      this.requestUpdate('configuration')
+    }
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -131,6 +140,7 @@ export class SpectraScope extends LitElement {
     this.stopWatching?.()
     delete this.stopWatching
     this.resize.disconnect()
+    delete this.area
     this.reduced.removeEventListener('change', this.reset)
     document.removeEventListener('visibilitychange', this.sync)
     this.visible = false
@@ -157,7 +167,7 @@ export class SpectraScope extends LitElement {
   protected override shouldUpdate(changes: PropertyValues) {
     if (changes.size !== 1 || !changes.has('settings')) return true
     if (this.sourceMenuOpen()) return true
-    if (!this.frame && this.status) {
+    if (!this.projection && !this.frame && this.status) {
       const reason = this.idleLabel()
       if (this.status.textContent !== reason) this.status.textContent = reason
     }
@@ -178,11 +188,13 @@ export class SpectraScope extends LitElement {
     if (changes.has('view')) this.display.end()
     if (changes.has('source') || changes.has('view') || changes.has('palette')) emit(this, 'spectra-change', this.configuration)
     if (changes.has('view') || changes.has('source')) this.probe = undefined
-    if (this.measure) this.measure.options.hold = this.display.values.peaks
+    this.syncMeter()
     this.sync()
     this.paint()
   }
   private stop() {
+    if (this.repaint !== undefined) cancelAnimationFrame(this.repaint)
+    this.repaint = undefined
     window.clearTimeout(this.timer)
     this.timer = 0
     this.release()
@@ -196,6 +208,18 @@ export class SpectraScope extends LitElement {
     this.measure = undefined
     this.reader?.close()
     this.reader = undefined
+  }
+  // A window keeps its meter running across views for Hold and loudness history.
+  // A wallpaper only needs the worklet for meters or a stereo trail.
+  private syncMeter() {
+    if (!this.reader) return
+    if (!this.projection || this.measured || (this.view === 'Stereo field' && this.display.values.trail)) {
+      this.measure ??= measureSpectra(this.reader.tap)
+      this.measure.options.hold = this.display.values.peaks
+    } else if (this.measure) {
+      this.measure.close()
+      this.measure = undefined
+    }
   }
   private readonly reset = () => {
     window.clearTimeout(this.timer)
@@ -223,8 +247,7 @@ export class SpectraScope extends LitElement {
       this.frozen = undefined
       if (tap) {
         this.reader = openSpectra(tap)
-        this.measure = measureSpectra(tap)
-        this.measure.options.hold = this.display.values.peaks
+        this.syncMeter()
       }
       this.frame = undefined
       this.paint()
@@ -242,18 +265,29 @@ export class SpectraScope extends LitElement {
     return sourceStatus(this.settings, this.source) || 'Silent'
   }
   private paint() {
+    if (!this.projection) return this.draw()
+    // A wallpaper has no probe. Capture on the audio clock, but coalesce
+    // resize, source and sample changes into one draw per display frame.
+    if (!this.visible || document.hidden || this.repaint !== undefined) return
+    this.repaint = requestAnimationFrame(() => {
+      this.repaint = undefined
+      this.draw()
+    })
+  }
+  private draw() {
     const canvas = this.trace, frame = this.frame
     if (!canvas || !this.status || !this.isConnected) return
     const meters = this.frozen ?? this.measure?.reading()
+    const area = this.area ?? plotArea(canvas)
+    if (!area.visible) this.probe = undefined
+    const value = this.plot.draw(canvas, area, this.view, this.palette, this.display.values, frame, meters, this.probe, this.reduced.matches, this.projection)
+    this.toggleAttribute('signal', !!frame)
+    if (this.projection) return
     const text = this.held ? 'Held' : frame ? 'Live' : this.idleLabel()
     const state = this.measured && meters?.failed ? 'Meter unavailable' :
       frame ? text.toUpperCase() + ' · ' + frame.rate / 1000 + ' kHz' : text
-    const area = plotArea(canvas)
-    if (!area.visible) this.probe = undefined
-    const value = this.plot.draw(canvas, area, this.view, this.palette, this.display.values, frame, meters, this.probe, this.reduced.matches)
     if (this.status.textContent !== state) this.status.textContent = state
     if (this.holdButton) this.holdButton.disabled = !frame
-    this.toggleAttribute('signal', !!frame)
     const level = frame?.levels, phase = level?.correlation
     const ears = meters?.levels?.ears, loud = meters?.loud.at(-1)
     const values = this.view === 'Levels' ? [

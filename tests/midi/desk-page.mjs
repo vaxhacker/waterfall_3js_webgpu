@@ -1,13 +1,10 @@
-import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { Script } from 'node:vm'
 import { build } from 'esbuild'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { litStyles } from '../../build/styles.mjs'
-import { policy } from '../../build/sdk-check.mjs'
+import { deskAlias } from './desk-alias.mjs'
 
-const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
-const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const { outputFiles } = await build({
   stdin: {
     resolveDir: resolve('examples/mixer'),
@@ -27,7 +24,7 @@ const { outputFiles } = await build({
       export { deviceKeys, insertOwners } from '@waterfallsim/studio/scene/insert-design'
       export { mixerBuses } from '@waterfallsim/studio/scene/mixer'`,
   },
-  alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
+  alias: deskAlias,
   plugins: [litStyles],
   loader: { '.svg': 'text', '.webp': 'empty', '.bin': 'dataurl', '.wgsl': 'text' },
   platform: 'browser', format: 'iife', globalName: 'music', bundle: true, write: false,

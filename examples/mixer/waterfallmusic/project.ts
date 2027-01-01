@@ -1,3 +1,6 @@
+import { holeName } from '@waterfallsim/studio/scene/blkhole'
+import { holdsSound, retireHeldSounds } from '@waterfallsim/studio/scene/held-sound'
+import { captureName, freezeName } from '@waterfallsim/studio/scene/ir-lab'
 import { InstrumentInputs, musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
 import {
   devices as constellationDevices,
@@ -25,13 +28,17 @@ import {
   type Pattern,
 } from '@waterfallsim/studio/scene/px24'
 import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { copyValues, draftFrame } from '@waterfallsim/studio/scene/frames'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
 import { patchView } from '@waterfallsim/studio/scene/recipe'
+import { feedsBack } from '@waterfallsim/studio/scene/route-plan'
 import {
+  carryFeedback,
   modulate,
   respectSourcePower,
   retuneEdit,
   sequenceFrame,
+  snapshotLfo,
   type ChainSignal,
   type MappingEdit,
 } from '@waterfallsim/studio/scene/modulation'
@@ -140,6 +147,9 @@ export class Px24XXL extends StepSequence {
   protected override useTrack(n: number) {
     this.onTrackUse?.(n)
   }
+  protected override automated(n: number) {
+    return this.pattern(n).on
+  }
   protected override emptyChannel(n: number) {
     this.patterns[n - 1] = { ...initialPattern(), sync: true }
     super.emptyChannel(n)
@@ -224,7 +234,7 @@ export class Px24XXL extends StepSequence {
     return tick + (Math.min(part, 2 - part) * stepSwing(p.division, this.readSwing())) / 100
   }
   get hasAutomation() {
-    return this.patterns.some((p, i) => p.on && this.enabled(i + 1))
+    return this.patterns.some((p, i) => p.on && this.pxEnabled(i + 1) && this.enabled(i + 1))
   }
   automate(out: Settings, seconds: number, input: ChainSignal = 0, base: Settings = out) {
     // Only the transport tick wraps. Free-running PX lanes and LFOs
@@ -232,7 +242,8 @@ export class Px24XXL extends StepSequence {
     const tick = (this.barTime(seconds) * this.tempo) / 15
     // If two tracks address the same dial the higher track wins.
     this.patterns.forEach((p, i) => {
-      if (p.on && this.enabled(i + 1)) sequenceFrame(p, base, out, seconds, input, tick, this.tempo)
+      if (p.on && this.pxEnabled(i + 1) && this.enabled(i + 1))
+        sequenceFrame(p, base, out, seconds, input, tick, this.tempo)
     })
   }
   override describe() {
@@ -262,7 +273,11 @@ const constellationInstruments = Object.entries(constellationDevices).filter(
 )
 
 /** The channels an instrument listens to. Each one is a track, whatever a song's layout says. */
-export function instrumentChannels(inputs: Iterable<number>, chains: Iterable<MidiChain>, rack: Rack) {
+export function instrumentChannels(
+  inputs: Iterable<number>,
+  chains: Iterable<Pick<MidiChain, 'order' | 'bypassed'>>,
+  rack: Rack,
+) {
   const assigned = new Set(inputs)
   for (const [index, chain] of [...chains].entries())
     if (
@@ -393,6 +408,7 @@ export class MusicProject extends EventTarget {
   private setTracks(tracks: MusicTracks, opening?: object) {
     this.layout = readTrackLayout(tracks)
     if (opening) {
+      this.liveFeedback = undefined
       this.visit = opening
       this.opened = ++this.nextOwner
       this.wf33Program = undefined
@@ -468,6 +484,13 @@ export class MusicProject extends EventTarget {
         this.modes = modes
         this.feeds = feeds
         this.lanes = lanes
+        if (this.visit === state.scene) {
+          const next = new Map(state.owners)
+          for (const [slot, owner] of this.owners)
+            if (typeof slot === 'string' && !isReturnId(slot) && next.get(slot) !== owner)
+              this.releaseStrip(slot)
+        }
+        if (this.visit !== state.scene) this.liveFeedback = undefined
         this.visit = state.scene
         this.opened = state.opened
         this.wf33Program = state.wf33Program
@@ -530,7 +553,12 @@ export class MusicProject extends EventTarget {
     if (this.sequence.hasAutomation)
       for (const n of this.layout.midi) {
         const pattern = this.sequence.pattern(n)
-        if (pattern.on && pattern.lanes.some(lane => !lane.muted && Object.hasOwn(initial, lane.key)))
+        // The automation of a PX that is off or was removed moves nothing.
+        if (
+          this.sequence.pxEnabled(n) &&
+          pattern.on &&
+          pattern.lanes.some(lane => !lane.muted && Object.hasOwn(initial, lane.key))
+        )
           return false
       }
     return holds(this.settings, initial)
@@ -627,7 +655,14 @@ export class MusicProject extends EventTarget {
     })
   }
   /** A removed strip takes its inserts with it. History brings both back. */
+  private releaseStrip(strip: TrackId) {
+    const names = [holeName(strip), freezeName(strip), captureName(strip)]
+    for (const [id, slot] of Object.entries(this.rack)) if (slot?.strip === strip) names.push(id)
+    if (names.some(name => holdsSound(this.scene, name))) this.dispatchEvent(new Event('before-change'))
+    retireHeldSounds(this.scene, names)
+  }
   takeInserts(strip: TrackId) {
+    this.releaseStrip(strip)
     const rest = { ...this.rack }
     for (const [id, slot] of Object.entries(rest)) if (slot?.strip === strip) delete rest[id]
     if (Object.keys(rest).length < Object.keys(this.rack).length) this.setConstellation(rest)
@@ -642,6 +677,7 @@ export class MusicProject extends EventTarget {
   }
   set bypassedApps(apps: readonly StudioModulator[]) {
     this.resting = Object.freeze(studioModulators.filter(id => apps.includes(id)))
+    this.feedbackTicks.length = 0
     this.changed()
   }
   private rack: Rack = Object.freeze({})
@@ -1205,7 +1241,7 @@ export class MusicProject extends EventTarget {
       if (ch) add(ch, name)
     }
     for (const ch of channelNumbers) {
-      const chain = this.sequence.chain(ch)
+      const chain = this.sequence.chainLayout(ch)
       for (const id of chain.order) {
         const device = deviceBank.get(id)
         if (device?.render && device.kind !== 'effect' && !chain.bypassed.includes(id)) add(ch, device.title)
@@ -1222,8 +1258,24 @@ export class MusicProject extends EventTarget {
     }
     return inputs
   }
+  /** A knock, a reel or a frozen sound can play even without an incoming route.
+   * On a return, it belongs in one of the files of the tracks that feed it. */
+  playsAlone(strip: ChannelId) {
+    return (
+      holdsSound(this.scene, holeName(strip)) ||
+      holdsSound(this.scene, freezeName(strip)) ||
+      Object.entries(this.rack).some(
+        ([id, slot]) =>
+          slot?.on &&
+          slot.strip === strip &&
+          (constellationDevices[id]?.playsAlone || holdsSound(this.scene, id)),
+      )
+    )
+  }
   routedStrips(): Bus[] {
-    return [...new Set([...this.audioInputs().keys(), ...(Object.keys(this.paths) as Bus[])])]
+    const strips = new Set([...this.audioInputs().keys(), ...(Object.keys(this.paths) as Bus[])])
+    for (const bus of this.layout.audio) if (this.playsAlone(bus)) strips.add(bus)
+    return [...strips]
   }
   readonly instruments = new InstrumentInputs()
   readonly sequence = new Px24XXL(
@@ -1246,6 +1298,7 @@ export class MusicProject extends EventTarget {
     {
       haptics: false,
       output: () => musicOutput.value,
+      song: () => this.scene,
     },
   )
   readonly chain: Sidechain = new Sidechain(
@@ -1265,6 +1318,12 @@ export class MusicProject extends EventTarget {
   private inputs = new Map<InputId, number>()
   private at = 0
   private cached: Settings | undefined
+  private liveFeedback: Settings | undefined
+  private readonly defaultHeld = this.chain.held
+  private feedbackInput: { song: Settings; copy: Settings } | undefined
+  private readonly feedbackTicks: Settings['lfoClock'][] = []
+  private feedbackTime = 0
+  private offlineFeedback: Settings | undefined
   private offsets: Partial<Record<Parameter, number>> = {}
   private liveFrame: Settings | undefined
   get live() {
@@ -1277,6 +1336,12 @@ export class MusicProject extends EventTarget {
   hold(offsets: Partial<Record<Parameter, number>>) {
     if (!Object.keys(offsets).length && !Object.keys(this.offsets).length) return
     musicPatch(offsets)
+    // Controller holds change the performed rate without editing the saved clock.
+    if (this.feedbackTicks.length) {
+      const keys = [...Object.keys(this.offsets), ...Object.keys(offsets)] as Parameter[]
+      if (keys.some(key => offsets[key] !== this.offsets[key] && feedsBack(this.settings, key)))
+        this.feedbackTicks.length = 0
+    }
     this.offsets = { ...offsets }
     this.releaseHolds(this.missingDials)
     this.changed()
@@ -1313,8 +1378,18 @@ export class MusicProject extends EventTarget {
     this.cached ??= this.receiver.settings
     return this.cached
   }
+  private rested: { base: Settings; off: readonly StudioModulator[]; patch: Settings } | undefined
+  /** The song without the modulation apps that are switched off. Leaving them out copies
+   * about 30,000 values, so that happens once per edit and not once per update. */
+  private get playing() {
+    const base = this.settings
+    if (!this.resting.length) return base
+    if (this.rested?.base !== base || this.rested.off !== this.resting)
+      this.rested = { base, off: this.resting, patch: performancePatch(base, this.resting) }
+    return this.rested.patch
+  }
   get performance() {
-    return { ...performancePatch(this.settings, this.resting), ...this.offsets }
+    return Object.assign(copyValues(this.playing), this.offsets)
   }
   readonly readTime = () => this.at
   private depth = 0
@@ -1344,12 +1419,15 @@ export class MusicProject extends EventTarget {
   private withInstrument() {
     return instrumentChannels(
       [this.receiver.channel, this.sampler.routing.channel, ...this.inputs.values()],
-      channelNumbers.map(n => this.sequence.chain(n)),
+      channelNumbers.map(n => this.sequence.chainLayout(n)),
       this.rack,
     )
   }
   private changed = () => {
     this.cached = undefined
+    this.feedbackInput = undefined
+    this.offlineFeedback = undefined
+    this.steady = undefined
     this.pendingChange = this.depth > 0
     if (this.pendingChange) return
     const assigned = this.withInstrument()
@@ -1380,6 +1458,10 @@ export class MusicProject extends EventTarget {
     const s = this.cached ?? (this.resting.length ? this.settings : this.receiver.editBase())
     // Removing and restoring a device or strip must not resample the song's modulation clock.
     const playing = performancePatch(s, this.resting)
+    // A note edit or a fader move replaces the settings but keeps the clock.
+    // Retune from the last played phase even after one of those edits.
+    if (this.liveFeedback && this.liveFeedback !== playing && this.liveFeedback.lfoClock === playing.lfoClock)
+      carryFeedback(this.liveFeedback, playing)
     const volume = patch.audioLevel !== undefined && Object.keys(patch).length === 1
     // Supplying the assignments explicitly keeps a hand edit of a resting
     // Octopus input from writing through its arms into the saved patch.
@@ -1433,12 +1515,63 @@ export class MusicProject extends EventTarget {
     this.dispatchEvent(new Event('gate-change'))
     this.changed()
   }
+  /** Studio keeps the latest completed tick. On the return of a Ping-Pong loop
+   * that tick lies ahead of the cursor. Give it a nearby earlier tick instead
+   * of asking it to reconstruct the phase from the start of a long song. */
+  private playbackClock(s: Settings, seconds: number) {
+    if (!this.liveFeedback || this.liveFeedback.lfoClock !== s.lfoClock) {
+      this.liveFeedback = this.settings
+      this.feedbackTicks.length = 0
+    }
+    carryFeedback(this.liveFeedback, s)
+    const previous = this.feedbackTime
+    this.feedbackTime = seconds
+    if (!(seconds >= 0 && seconds < this.sequence.seconds)) return
+    // Four small clocks per second, bounded by the song (at most 192 seconds).
+    const slot = Math.floor(seconds * 4)
+    if (seconds < previous) {
+      for (let i = Math.min(slot, this.feedbackTicks.length - 1); i >= 0; i--) {
+        const saved = this.feedbackTicks[i]
+        if (!saved || saved.time > seconds) continue
+        if (saved.time >= s.lfoClock.time || seconds < s.lfoClock.time) s.lfoClock = saved
+        break
+      }
+    }
+    // Refresh each slot on the next forward pass, including live input.
+    if (!this.feedbackTicks[slot] || previous < slot / 4) return slot
+  }
   /** Note receivers synthesize pitch. The other instruments retain their own
    * engine and use the selected MIDI part as a velocity gate plus CC7/10/11. */
   frame(seconds: number, offline = false, scheduled = false) {
-    const s = this.performance
-    const out = modulate(s, seconds, offline ? 0 : this.chain)
-    this.sequence.automate(out, seconds, offline ? 0 : this.chain, s)
+    const song = this.playing
+    const feeds = scheduled && Object.keys(song.routes).some(key => feedsBack(song, key))
+    const plain = scheduled && !Object.keys(this.offsets).length
+    let s: Settings
+    if (plain && !offline && feeds && this.chain.held === this.defaultHeld) {
+      // Only modulation's input can be shared. Its clock may have been
+      // moved to an earlier checkpoint on a Ping-Pong return.
+      if (this.feedbackInput?.song !== song) this.feedbackInput = { song, copy: copyValues(song) }
+      s = this.feedbackInput.copy
+      s.lfoClock = song.lfoClock
+    } else s = plain && !feeds ? song : this.performance
+    // Fresh writable frames must share the patch's feedback checkpoint.
+    // Otherwise every tick replays up to 30 seconds and then looks like a
+    // long seek. Keep a separate clock for a bounce and none for isolated reads.
+    let saveTick: number | undefined
+    if (feeds) {
+      if (offline) {
+        if (this.offlineFeedback) carryFeedback(this.offlineFeedback, s)
+        else this.offlineFeedback = s
+      } else saveTick = this.playbackClock(s, seconds)
+    }
+    const sampled = modulate(s, seconds, offline ? 0 : this.chain)
+    // Edits below must never reach the song or a shared input.
+    const out = plain && sampled === s ? copyValues(s) : sampled
+    // The visible phase may be between control ticks. Read only the completed
+    // tick through a light frame, without copying another desk of settings.
+    if (saveTick !== undefined)
+      this.feedbackTicks[saveTick] = snapshotLfo(carryFeedback(s, draftFrame(s)), seconds).lfoClock
+    this.sequence.automate(out, seconds, offline ? 0 : this.chain, s === this.feedbackInput?.copy ? song : s)
     respectSourcePower(this.settings, out)
     Object.assign(out, withoutSceneEffects)
     for (const id of this.returns) {
@@ -1471,35 +1604,62 @@ export class MusicProject extends EventTarget {
         out[key] = Math.max(-100, Math.min(100, out[key] + shift))
       }
     }
+    // An offline or isolated read may be at a different time with different
+    // gates. Only the running desk can publish its controls to the panels.
+    if (!offline && scheduled) {
+      this.steady = undefined
+      this.liveFrame =
+        s.routes === this.settings.routes && s.octopus === this.settings.octopus
+          ? out
+          : Object.assign(copyValues(out), { routes: this.settings.routes, octopus: this.settings.octopus })
+    }
     // WF-33 is supplied via the external strip input. Never double its score
     // with the simulator's autonomous voice.
-    this.liveFrame =
-      s.routes === this.settings.routes && s.octopus === this.settings.octopus
-        ? out
-        : { ...out, routes: this.settings.routes, octopus: this.settings.octopus }
     const returns = out.avenue?.TapeA?.patch.power || out.avenue?.TapeB?.patch.power
-    return {
-      ...out,
+    return Object.assign(copyValues(out), {
       audioWf33: 0,
       ...musicProcessing,
       hostedChains: this.inserts.order,
       ...(returns ? { feedAvenue: true } : {}),
-    }
+    })
+  }
+  private steady:
+    | { offline: boolean; lanes: ReturnLanes; design: ReturnType<MusicProject['frame']> }
+    | undefined
+  /** What the mixer plays now. Do not write to it, the next update can share it. */
+  playbackFrame(seconds: number, offline = false) {
+    // The audio clock still advances every tick. Between edits an unmodulated
+    // desk can share its private patch instead of copying every dial twice.
+    // Public frame() calls always build their own writable result.
+    const s = this.playing
+    if (
+      this.sequence.hasAutomation ||
+      Object.keys(this.offsets).length ||
+      Object.keys(s.routes).length ||
+      s.octopus?.mix ||
+      s.octopus?.targets.length ||
+      s.px24?.on ||
+      seconds < s.lfoClock.time
+    )
+      return this.frame(seconds, offline, true)
+    const saved = this.steady
+    if (
+      saved &&
+      saved.offline === offline &&
+      saved.lanes === this.lanes &&
+      saved.design.hostedChains === this.inserts.order
+    )
+      return saved.design
+    const design = this.frame(seconds, offline, true)
+    this.steady = { offline, lanes: this.lanes, design }
+    return design
   }
   update(seconds: number, dt: number, origin?: number) {
     this.at = seconds
     // The Mix tap belongs to a particular playback graph. During a seek
     // the replacement is attached after the first update of the new graph.
     if (this.chain.mode !== 'Mix' || this.audio.keyTap) this.chain.tick(this.settings, dt)
-    this.audio.updateScene(
-      false,
-      this.frame(seconds, false, true),
-      seconds,
-      undefined,
-      undefined,
-      false,
-      origin,
-    )
+    this.audio.updateScene(false, this.playbackFrame(seconds), seconds, undefined, undefined, false, origin)
   }
   describe() {
     return {
@@ -1526,6 +1686,9 @@ export class MusicProject extends EventTarget {
     }
   }
   close() {
+    this.feedbackInput = undefined
+    this.liveFeedback = this.offlineFeedback = undefined
+    this.feedbackTicks.length = 0
     this.sequence.removeEventListener('change', this.changed)
     this.sampler.removeEventListener('change', this.changed)
     this.receiver.removeEventListener('change', this.changed)

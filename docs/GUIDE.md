@@ -693,7 +693,9 @@ The same waveform button on a slider can listen to a level, a trigger, a breakbe
 
 Click a channel name in Mixer to edit its source. The **Apps** menu can open the same instrument beside the waterfall. Both views follow the same controls and clock. In **Chant**, drag across the waterfall or lips to sweep through vowels. Drag up or down to transpose. The lower rail changes only the vowel. Press **Escape** during a drag to restore your settings. The waterfall follows the scene even with audio off. Reduced motion replaces it with a still illustration. In **Agate**, turn the rings to shift a rhythm. **Sound preset** at the top of Mixer proposes a wider change to the mix. Review it and select **Apply**. Within a device, choosing a preset takes effect immediately.
 
-**Reverb** has 20 spaces, including the four measured responses, synthetic outdoor locations, plates, gated and reverse-gate effects. Set pre-delay, early reflections, damping, diffusion, width and modulation. Tail extension reaches 60 seconds. Start with a low send and level for long decays. [Environments](https://thewaterfall.co/#t=avv74b) uses eight original mixes. Its tour cues change the soundtrack of existing scenes.
+In **Mixer → Add effect**, **Reverb**, **BLKH0LE** and **MISTBANK** sit together. **Return B** also has its own Reverb. When an insert is already on the strip, open it in the chain.
+
+**Reverb space** offers 26 choices, including four measured responses, six vintage networks, outdoor locations, plates, gated and reverse-gate effects. If the display says **Saved impulse**, lower **Area blend** or **Tank blend** below 100% to hear the selected space. Set pre-delay, early reflections, damping, diffusion, width and modulation. Tail extension reaches 60 seconds. Start with a low send and level for long decays. [Environments](https://thewaterfall.co/#t=avv74b) uses eight original mixes. Its tour cues change the soundtrack of existing scenes.
 
 ### Listen to the banks
 

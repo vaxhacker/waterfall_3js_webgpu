@@ -34,7 +34,16 @@ test('two tracks take overlapping One Wave drags and slider bursts without borro
   const expected = [1, other].map(n => ({ ...read(n) }))
   const dials = copies.map(face => field(face, 'keyTrack'))
   const captured = []
-  for (const dial of dials) dial.setPointerCapture = id => captured.push(id)
+  for (const dial of dials) {
+    let held
+    dial.setPointerCapture = id => {
+      held = id
+      captured.push(id)
+    }
+    dial.hasPointerCapture = id => held === id
+    for (const event of ['pointercancel', 'lostpointercapture'])
+      dial.addEventListener(event, e => { if (held === e.pointerId) held = undefined })
+  }
   const rng = random('gestures/onewave')
   const sliders = ['root', 'tune', 'transpose', 'fine', 'width', 'glide', 'tracking', 'velocity', 'level', 'pan']
   const check = async step => {
@@ -138,27 +147,38 @@ test('Falls Forever keeps same-turn edits from both the panel and the track befo
   assert.equal(level, 0)
 })
 
-// Four generators keep all their continuous controls on the instrument.
+async function generatorPanel(t, id) {
+  const { project, rack, chain, window } = await panel(t, 1, `generator:${id}`)
+  const face = rack.querySelector('music-generator')
+  const s = project.sequence
+  const paint = async () => { await chain.updateComplete; await face.updateComplete }
+  const select = async edits => {
+    const state = s.generator(1)
+    Object.assign(state.patches[id], edits)
+    s.setGenerator(1, state)
+    await paint()
+  }
+  await paint()
+  const field = name => face.shadowRoot.querySelector(`[aria-label="${name}"]`)
+  const button = name => [...face.shadowRoot.querySelectorAll('button')].find(b => b.textContent.trim() === name)
+  const saved = () => s.describe().tracks[0].generator.patches[id]
+  return { face, field, button, saved, select, paint, window, sequence: s }
+}
+
 // Open each bank in the real track window, and read the saved generator
 // after a burst without letting Lit replace any of its handlers.
 async function customPanel(t, id) {
-  const { project, rack, chain } = await panel(t, 1, `generator:${id}`)
-  const face = rack.querySelector('music-generator')
-  const s = project.sequence
-  const read = () => s.generator(1).patches[id]
+  const { face, select, paint, sequence } = await generatorPanel(t, id)
+  const read = () => sequence.generator(1).patches[id]
   const draw = random(`face/${id}`)
-  return async (select, keys) => {
-    const state = s.generator(1)
-    state.patches[id] = { ...state.patches[id], ...select }
-    s.setGenerator(1, state)
-    await chain.updateComplete
-    await face.updateComplete
+  return async (settings, keys) => {
+    await select(settings)
     const scope = face.shadowRoot.querySelector('.scope')
     const dials = [...scope.querySelectorAll('panel-dial')]
     await Promise.all(dials.map(d => d.updateComplete))
     const inputs = dials.length ? dials.map(d => d.shadowRoot.querySelector('input[type=range]'))
       : [...scope.querySelectorAll('input[type=range]')]
-    assert.equal(inputs.length, keys.length, `${id} ${JSON.stringify(select)}`)
+    assert.equal(inputs.length, keys.length, `${id} ${JSON.stringify(settings)}`)
     const fields = Object.fromEntries(keys.map((key, i) => [key, inputs[i]]))
     function burst(edit, extra = {}) {
       for (const [key, value] of Object.entries(edit)) input(fields[key], value)
@@ -176,9 +196,159 @@ async function customPanel(t, id) {
         burst(edit, extra)
       }
     }
-    return { burst, sweep }
+    async function thumbs() {
+      await paint()
+      const patch = read()
+      for (const [key, field] of Object.entries(fields)) {
+        assert.ok(field.isConnected, `${id}/${key}`)
+        assert.equal(field.valueAsNumber, patch[key], `${id}/${key} thumb`)
+      }
+    }
+    return { burst, sweep, thumbs }
   }
 }
+
+for (const [id, key, selector] of [
+  ['ebb', 'chord', '[aria-label^="Chord tone "]'],
+  ['mistcell', 'muted', '[aria-label^="Mute layer "]'],
+  ['negspace', 'mask', '[aria-label$="of each beat"]'],
+  ['patchcreek', 'bits0', '[aria-label^="T1 step "]'],
+]) {
+  test(`${id} keeps two button edits to ${key} before repainting`, async t => {
+    const { face, saved, select, paint } = await generatorPanel(t, id)
+    const [a, b] = face.shadowRoot.querySelectorAll(selector)
+    const before = saved()[key]
+    a.click()
+    b.click()
+    assert.equal(saved()[key], before ^ 3)
+    await paint()
+    for (const [i, cell] of [a, b].entries())
+      assert.equal(cell.getAttribute('aria-pressed'), String(!(before & (1 << i))))
+    if (id === 'ebb') {
+      await select({ chord: 3 })
+      a.click()
+      b.click()
+      assert.equal(saved().chord, 2, 'the last pitch must stay on')
+    }
+  })
+}
+
+test('No Vacancy toggles two gates and two pitch keys in the same pattern', async t => {
+  const { field, saved } = await generatorPanel(t, 'negspace')
+  const gates = field('Rest gates').querySelectorAll('button')
+  const keys = field('Pitch pool').querySelectorAll('button')
+  const before = saved()
+  gates[0].click()
+  gates[1].click()
+  assert.equal(saved().open | saved().closed, 3)
+  gates[0].click()
+  assert.equal(saved().open | saved().closed, 2)
+  keys[0].click()
+  keys[1].click()
+  assert.equal(saved().pool, before.pool ^ 3)
+})
+
+test('Patch Creek Junction keeps the final chord pitch through a burst', async t => {
+  const { field, saved, select } = await generatorPanel(t, 'patchcreek')
+  await select({ tab: 3, chord: 0, chordMask0: 3 })
+  field('Chord 1 C').click()
+  field('Chord 1 C♯').click()
+  assert.equal(saved().chordMask0, 2)
+})
+
+test('Foam-O-Vision keeps the latest offset inside the edited beam and saves it to memory', async t => {
+  const { field, button, saved, paint } = await generatorPanel(t, 'foamreader')
+  const offset = field('A Offset'), steps = field('A Steps')
+  input(offset, 7)
+  input(steps, 12)
+  assert.deepEqual([saved().Aoffset, saved().Asteps], [7, 12])
+  await paint()
+  input(steps, 3)
+  assert.equal(saved().Aoffset, 1, 'shortening a beam wraps the existing offset')
+  input(offset, 9)
+  button('Store I').click()
+  await paint()
+  assert.deepEqual([saved().Asteps, saved().Aoffset, offset.valueAsNumber, +offset.max], [3, 2, 2, 2])
+  input(offset, 1)
+  button('Recall I').click()
+  await paint()
+  assert.deepEqual([saved().Asteps, saved().Aoffset, offset.valueAsNumber], [3, 2, 2])
+})
+
+test('Floodgate Fill keeps the moving edge of each range when the edges cross', async t => {
+  const { field, button, saved, paint } = await generatorPanel(t, 'floodgate')
+  const kick = field('Kick steps').querySelectorAll('button')
+  kick[0].click()
+  kick[4].click()
+  assert.equal(saved().A0off, 17)
+  button('Fill').click()
+  await paint()
+  for (const [column, key] of [['Velocity', 'v'], ['Chance', 'p'], ['Delay', 'd']]) {
+    const min = field(column + ' minimum'), max = field(column + ' maximum')
+    const check = async v => {
+      await paint()
+      const p = saved()
+      assert.deepEqual([p['low' + key], p['high' + key], min.valueAsNumber, max.valueAsNumber], [v, v, v, v])
+    }
+    input(min, 95)
+    input(max, 60)
+    await check(60)
+    input(max, 20)
+    input(min, 60)
+    await check(60)
+  }
+})
+
+test('Lockstep edits the current pitch and stores the last change on the selected card', async t => {
+  const { field, button, saved, paint } = await generatorPanel(t, 'lockstep')
+  const pitch = field('Stage 1 pitch')
+  const up = field('Stage 1 raise pitch by one semitone')
+  const down = field('Stage 1 lower pitch by one semitone')
+  input(pitch, 70)
+  up.click()
+  assert.equal(saved().pitch1, 71)
+  input(pitch, 126)
+  up.click()
+  up.click()
+  assert.equal(saved().pitch1, 127)
+  input(pitch, 1)
+  down.click()
+  down.click()
+  assert.equal(saved().pitch1, 0)
+  await paint()
+  input(pitch, 73)
+  button('Store').click()
+  await paint()
+  input(pitch, 39)
+  await paint()
+  button('Recall').click()
+  assert.equal(saved().pitch1, 73)
+  input(pitch, 81)
+  button('Replace').click()
+  input(pitch, 39)
+  button('Recall').click()
+  await paint()
+  assert.deepEqual([saved().pitch1, pitch.valueAsNumber], [81, 81])
+})
+
+test('Fish Ladder Express accumulates repeated keys and accepts a return stroke on the same cell', async t => {
+  const { field, saved, select, paint, window } = await generatorPanel(t, 'fishladder')
+  await select({ edit: 1, gate1: 90 })
+  const gate = field('Gate step 1')
+  for (let i = 0; i < 2; i++) gate.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp' }))
+  assert.equal(saved().gate1, 92)
+  await paint()
+  assert.equal(gate.getAttribute('aria-valuenow'), '92')
+  const strip = gate.parentElement
+  let captured
+  strip.setPointerCapture = id => { captured = id }
+  strip.hasPointerCapture = id => captured === id
+  strip.getBoundingClientRect = () => ({ left: 0, bottom: 100, width: 320, height: 100 })
+  pointer(strip, 1, 'pointerdown', 100)
+  assert.equal(saved().gate1, 0)
+  pointer(strip, 1, 'pointermove', 7)
+  assert.equal(saved().gate1, 92)
+})
 
 test('Fish Ladder Express keeps five independent draw lanes under opposed mapping edits', async t => {
   const bank = await customPanel(t, 'fishladder')
@@ -195,6 +365,32 @@ test('Millrace maps each part to the right sixth dial while the other five are m
     const panel = await bank({ role }, ['density', 'offbeat', 'gate', 'level', 'accent', motion])
     panel.sweep()
   }
+})
+
+test('Millrace takes retain manual steps and the latest dial values through Hold, Store and Go to', async t => {
+  const { face, field, button, saved, paint } = await generatorPanel(t, 'millrace')
+  field('Step 1').click()
+  field('Step 2').click()
+  assert.deepEqual([saved().rest0, saved().add0], [1, 2])
+  field('Step 2').click()
+  assert.deepEqual([saved().rest0, saved().add0], [3, 0])
+  await paint()
+  const dial = face.shadowRoot.querySelector('.mr-dials panel-dial')
+  await dial.updateComplete
+  const density = dial.shadowRoot.querySelector('input[type=range]')
+  input(density, 88)
+  field('Hold 1').click()
+  field('Step 1').click()
+  field('Alternate 1').click()
+  button('Bass').click()
+  assert.deepEqual([saved().rest0, saved().alt0, saved().role], [3, 0, 0])
+  button('Store B').click()
+  const p = saved()
+  assert.deepEqual([p.density0, p['other.density'], p['other.hold0'], p['other.rest0']], [88, 88, 1, 3])
+  await paint()
+  input(density, 81)
+  button('Go to B').click()
+  assert.deepEqual([saved().density, saved()['other.density']], [88, 81])
 })
 
 test('Barbershop Bay keeps the furthest step touched in a burst when extending a loop', async t => {
@@ -288,6 +484,14 @@ test('Forklight Fiesta keeps edits through layer changes, repeated wheel keys an
 
 test('Forklight Fiesta keeps new events, rotation and both Jam limits when the controls move together', async t => {
   const bank = await customPanel(t, 'forklight')
+  // The accepted values return to their previous render, but the thumbs were moved.
+  const limits = await bank({ tab: 1 }, ['low0', 'high0', 'velocity0', 'vary0'])
+  limits.burst({ high0: 20, low0: 53 }, { high0: 53 })
+  await limits.thumbs()
+  const steps = await bank({ tab: 0 }, ['note0', 'steps0', 'events0', 'rotate0', 'gate0', 'extra0'])
+  steps.burst({ steps0: 4, events0: 12 }, { events0: 4 })
+  steps.burst({ steps0: 16 })
+  await steps.thumbs()
   for (const wheel of [0, 1, 2, 3]) {
     const keys = names => names.map(key => key + wheel)
     const edit = values => Object.fromEntries(Object.entries(values).map(([key, v]) => [key + wheel, v]))
@@ -297,10 +501,12 @@ test('Forklight Fiesta keeps new events, rotation and both Jam limits when the c
     rhythm.burst(edit({ steps: 3 }), edit({ events: 3, rotate: 0 }))
     // The sliders are still drawn for 24 steps. The new wheel has only three.
     rhythm.burst(edit({ events: 20, rotate: 18 }), edit({ events: 3, rotate: 2 }))
+    await rhythm.thumbs()
     const jam = await bank({ wheel, tab: 1 }, keys(['low', 'high', 'velocity', 'vary']))
     jam.burst(edit({ low: 1, velocity: 1, high: 126, vary: 63 }))
     jam.burst(edit({ high: 0 }), edit({ low: 0 }))
     jam.burst(edit({ low: 127 }), edit({ high: 127 }))
+    await jam.thumbs()
   }
   const global = await bank({ tab: 2 }, ['transpose', 'seed', 'window'])
   global.sweep()

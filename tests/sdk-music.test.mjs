@@ -291,6 +291,60 @@ test('a release and the next downbeat share a window across 924 tempo, length, s
   }
 })
 
+test('Phosphor reads the current Master and releases only its own analyser', async () => {
+  const { deskAlias } = await import('./midi/desk-alias.mjs')
+  const { outputFiles } = await build({
+    stdin: { contents: "export { PhosphorAudio } from '@waterfallmusic/sdk/phosphor-audio'", resolveDir: entry },
+    alias: deskAlias, bundle: true, write: false, platform: 'node', format: 'esm',
+  })
+  const { PhosphorAudio } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+  const source = sampleRate => {
+    const context = {
+      currentTime: 0, sampleRate,
+      createChannelSplitter: () => ({ connect() {}, disconnect() {} }),
+      createAnalyser: () => ({
+        getFloatTimeDomainData(samples) {
+          for (let i = 0; i < samples.length; i++) samples[i] = .24 * Math.sin(2 * Math.PI * 85 * i / sampleRate)
+        },
+      }),
+    }
+    const listeners = new Set()
+    return { context, listeners, connect: node => listeners.add(node), disconnect: node => listeners.delete(node) }
+  }
+  let tap = source(48000)
+  const audio = {
+    state: 'off',
+    get context() { return tap.context },
+    scopeTap(id) {
+      assert.equal(id, 'Master')
+      assert.equal(this.state, 'running')
+      return tap
+    },
+  }
+  const reader = new PhosphorAudio(audio)
+  assert.equal(reader.read().bass, 0)
+  assert.equal(tap.listeners.size, 0)
+  audio.state = 'running'
+  reader.read()
+  tap.context.currentTime = .12
+  const signal = reader.read()
+  assert.ok(signal.bass > .5 && signal.trace.length === 960)
+  assert.equal(tap.listeners.size, 1)
+  const old = tap
+  tap = source(44100)
+  assert.equal(reader.read().bass, 0)
+  assert.equal(old.listeners.size, 0)
+  assert.equal(tap.listeners.size, 1)
+  audio.state = 'suspended'
+  reader.read()
+  assert.equal(tap.listeners.size, 0)
+  audio.state = 'running'
+  reader.read()
+  reader.close()
+  assert.equal(reader.read().bass, 0)
+  assert.equal(tap.listeners.size, 0)
+})
+
 test('WaterfallMusic ships separate 4K stills and small previews under both host modes', async () => {
   const { mixerPage } = await import('../build/host.mjs')
   const catalog = html => JSON.parse(html.match(/<script id="desktop-pictures" type="application\/json">([^<]+)<\/script>/)[1])

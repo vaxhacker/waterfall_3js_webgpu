@@ -508,8 +508,14 @@ export class Equalizer extends SettingsPanel {
     if (field === at('Width')) return { focus: at('Mode'), hint: 'Choose Mid/Side to set its width.' }
     const id = bandID(this.lane, bands[this.selected]!.id)
     if (this.bus === 'audio' && movingFields.some(name => field === at(`${id}${name}`))) {
-      // The other four open with Range, which is there for a bell or a shelf.
+      // The other controls open with Range, which is there for a bell or a shelf.
       const still = !hasGain(filterChoices[Math.round(this.base[at(`${id}Type`)])]![1])
+      if (!still && this.base[at(`${id}Range`)] && field === at(`${id}Firm`)) {
+        if (this.base[at(`${id}Spectral`)] >= .5)
+          return { focus: at(`${id}Spectral`) }
+        if (this.base[at(`${id}Threshold`)] > 0)
+          return { focus: at(`${id}Threshold`) }
+      }
       return still || field === at(`${id}Range`)
         ? { focus: at(`${id}Type`), hint: 'Only a bell or a shelf can move with the level.' }
         : { focus: at(`${id}Range`), hint: 'Set a range to make this band move.' }
@@ -820,7 +826,9 @@ export class Equalizer extends SettingsPanel {
         ${this.dial(at(`${id}Threshold`), 'Threshold')}
         ${this.dial(at(`${id}Attack`), 'Attack')}
         ${this.dial(at(`${id}Release`), 'Release')}
-        ${this.dialSwitch(at(`${id}Spectral`), 'Spectral')}` : nothing}`
+        ${this.dialSwitch(at(`${id}Spectral`), 'Spectral')}
+        ${this.base[at(`${id}Threshold`)] <= 0 && this.base[at(`${id}Spectral`)] < .5
+          ? this.dialSwitch(at(`${id}Firm`), 'Firm knee') : nothing}` : nothing}`
   }
   private comparing() {
     if (this.bus !== 'audio' || !this.peers) return nothing

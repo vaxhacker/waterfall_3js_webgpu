@@ -91,6 +91,25 @@ test('every tool fits the limits of Chrome and says whether it only reads', () =
   }
 })
 
+test('a whole settings response shares one playing frame, with a fresh sample on the next call', async () => {
+  const { host, use } = shell()
+  let samples = 0
+  Object.defineProperty(host, 'live', { get: () => ({ ...host.settings, flow: ++samples + 10 }) })
+  const answer = await use('get_settings', { keys: Array(50).fill('flow') })
+  assert.equal(samples, 1)
+  assert.ok(answer.every(({ live }) => live === 11))
+  const { results } = await use('find_settings', { query: 'flow', limit: 50 })
+  assert.ok(results.length > 1)
+  assert.equal(results[0].live, 12)
+  assert.equal(samples, 2)
+  await use('get_settings', { keys: ['unknown'] })
+  host.input = 'Mic'
+  host.settings.routes = { flow: 16 }
+  const [privateFlow] = await use('get_settings', { keys: ['flow'] })
+  assert.ok(!('live' in privateFlow))
+  assert.equal(samples, 2)
+})
+
 test('settings change together or not at all', async () => {
   const { calls, use } = shell()
   const wrong = await use('change_settings', { settings: { flow: 12, rain: 1e9, nonsense: 1, __proto__x: 2 } })
@@ -100,6 +119,32 @@ test('settings change together or not at all', async () => {
   assert.equal(calls.length, 0)
   assert.deepEqual(await use('change_settings', { settings: { flow: 12 } }), { values: { flow: 12 } })
   assert.deepEqual(calls, [['change', { flow: 12 }]])
+})
+
+test('repeating current settings leaves the shot alone, even beside a real edit', async () => {
+  const repeated = { flow: 15, riverEnabled: true, frameYaw: 24, path: 'Manual', region: defaults.region }
+  const { host, calls, use } = shell({ background: true, settings: { ...defaults, ...repeated } })
+  assert.deepEqual(await use('change_settings', { settings: repeated }), { values: repeated })
+  assert.deepEqual(calls, [])
+  const settings = { ...repeated, flow: 16 }
+  assert.deepEqual(await use('change_settings', { settings }), { values: settings })
+  assert.deepEqual(calls, [['change', { flow: 16 }]])
+  host.gliding.set('frameYaw', { to: 60, seconds: 10 })
+  const reply = simulatorCommands(host).call('change_settings', { settings: { frameYaw: 24 } })
+  assert.deepEqual(reply, { values: { frameYaw: 24 } })
+  assert.deepEqual(calls.at(-1), ['change', { frameYaw: 24 }], 'a direct assignment stops a glide at its current value')
+  host.background = false
+  simulatorCommands(host).call('change_settings', { settings: { path: 'Manual' } })
+  assert.deepEqual(calls.at(-1), ['change', { path: 'Manual' }], 'a local script can deliberately restart the shot')
+})
+
+test('a repeated selector can reset its dependents and explicit overrides still win', async () => {
+  const { calls, use } = shell({ background: true, settings: { ...defaults, liquid: 'Magma', viscosity: 500, frameRadius: 8 } })
+  await use('change_settings', { settings: { liquid: 'Magma' } })
+  assert.deepEqual(calls, [['change', { liquid: 'Magma' }]])
+  const settings = { liquid: 'Water', viscosity: 500, path: 'Upstream', frameRadius: 8 }
+  await use('change_settings', { settings })
+  assert.deepEqual(calls.at(-1), ['change', settings])
 })
 
 test('a change that the page refuses is reported', async () => {
@@ -1467,4 +1512,41 @@ test('async replies stay with the entry that requested them, even after a switch
   await assert.rejects(api.session().run('do_action({action:"wrong"})'), /one of/)
   const reading = await api.session().run('read_picture_at({ x: 50, y: 50 })')
   assert.equal(reading.value.colour, '#336699')
+})
+
+test('a cold WebMCP search yields and can be cancelled while the page stays in use', async t => {
+  // Earlier tools and scripts have already searched the main copy.
+  const cold = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}#cold-search`)
+  const { host, calls } = shell()
+  const offered = new Map(), page = new AbortController()
+  t.after(() => {
+    page.abort()
+    delete globalThis.document
+  })
+  globalThis.document = { modelContext: { registerTool(tool) { offered.set(tool.name, tool) } } }
+  await cold.offerTools(host, page.signal)
+
+  // Spend the time budget on one item. A request cancelled between tasks
+  // must never finish the index or run the search in the same turn.
+  let now = 0
+  const clock = t.mock.method(performance, 'now', () => ++now * 10)
+  const interrupt = (name, args) => {
+    const request = new AbortController()
+    const answer = offered.get(name).execute(args, { signal: request.signal })
+    request.abort()
+    return answer
+  }
+  assert.equal((await interrupt('find_tours', {})).found, tours.length)
+  assert.equal((await interrupt('find_settings', { query: ' ' })).found, 0)
+  assert.match((await interrupt('find_settings', { query: 42 })).error, /query must be text/)
+  assert.match((await interrupt('find_settings', { query: 'flow' })).error, /cancelled/)
+  assert.match((await interrupt('find_scenes', {})).error, /cancelled/)
+  assert.match((await interrupt('find_tours', { query: '#rain' })).error, /cancelled/)
+  clock.mock.restore()
+
+  const input = { query: 'flow rate', limit: 1 }
+  const answer = await offered.get('find_settings').execute(input)
+  assert.equal(answer.results[0].key, 'flow')
+  assert.deepEqual(cold.simulatorCommands(host).call('find_settings', input), answer)
+  assert.deepEqual(calls, [])
 })

@@ -300,7 +300,23 @@ export async function checkLfoStudio(page) {
     await view.evaluate(el => { el.seconds = 4.8 })
     await page.waitForFunction(previous => document.querySelector('#lfo instrument-view').shadowRoot
       .querySelector('lfo-rack').shadowRoot.querySelector('.scope .trace').getAttribute('d') !== previous, start)
-    await view.evaluate(el => { el.playing = false })
+    // The desk pushes audio frames between visible meter ticks. An unpatched
+    // rack paints only the last frame in the burst on its next tick.
+    const pending = await rack.evaluate(async el => {
+      const read = () => el.shadowRoot.querySelector('.scope .readout b').textContent
+      const initial = read()
+      for (const rateA of [0.55, 0.75]) {
+        el.live = { ...el.live, rateA }
+        await el.updateComplete
+      }
+      return [initial, read()]
+    })
+    assert.deepEqual(pending, ['0.25 Hz', '0.25 Hz'])
+    await voice('A').locator('.scope').getByText('0.75 Hz', { exact: true }).waitFor()
+    await view.evaluate(el => {
+      el.renderAt(el.seconds)
+      el.playing = false
+    })
     const paused = await screen()
     await view.evaluate(el => { el.seconds = 5.1 })
     await page.waitForTimeout(120)
@@ -312,6 +328,20 @@ export async function checkLfoStudio(page) {
     await view.evaluate(el => { el.seconds = 5.5 })
     await page.waitForTimeout(120)
     assert.equal(await screen(), still)
+    // The authored edit precedes its single new playback snapshot. A stable
+    // desk will reuse that snapshot, so there is no later frame to unblock it.
+    const reading = await rack.evaluate(async el => {
+      const read = () => el.shadowRoot.querySelector('.scope .readout b').textContent
+      el.settings = { ...el.settings, rateA: 0.45 }
+      await el.updateComplete
+      const before = read()
+      el.live = el.settings
+      await el.updateComplete
+      return [before, read()]
+    })
+    assert.notEqual(reading[0], '0.45 Hz')
+    assert.equal(reading[1], reading[0])
+    await voice('A').locator('.scope').getByText('0.45 Hz', { exact: true }).waitFor()
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await rack.locator('.scope circle').first().waitFor({ state: 'attached' })
     await profileDestinations(rack, false)
@@ -406,7 +436,8 @@ async function profileDestinations(rack, folded) {
   })
   for (const row of rows) {
     const reason = JSON.stringify({ folded, ...row })
-    assert.equal(row.renders, folded ? 0 : 4, reason)
+    const polled = row.type === 'live' && row.count === 0
+    assert.equal(row.renders, folded || polled ? 0 : 4, reason)
     assert.equal(row.reads, folded || row.type !== 'routing' ? 0 : row.count ? 4 : 2, reason)
     assert.equal(row.shown, folded ? 0 : row.count, reason)
   }

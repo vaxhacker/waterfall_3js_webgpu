@@ -6,15 +6,16 @@ import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import { channelNumbers } from '@waterfallmusic/sdk/sequence'
 import { defaultsFor, deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { chainCycles, type MidiChain } from '@waterfallmusic/sdk/midi-effects'
-import type {
-  AudioFrame,
-  Control,
-  Device,
-  Hit,
-  Patch,
-  Score,
-  Source,
-  Stereo,
+import {
+  inputNotes,
+  type AudioFrame,
+  type Control,
+  type Device,
+  type Hit,
+  type Patch,
+  type Score,
+  type Source,
+  type Stereo,
 } from '@waterfallmusic/sdk/devices/types'
 
 export interface RenderedPart {
@@ -664,7 +665,8 @@ function renderChannel(
       : lap,
   )
   const frame = pressed.at(-1)!
-  const seamOf = (id: string) => (cyclic ? (deviceBank.get(id)!.carries?.(patchOf(chain, id)) ?? 0) : 0)
+  const seamOf = (id: string) =>
+    cyclic ? (deviceBank.get(id)!.carries?.(patchOf(chain, id), several ? undefined : frame) ?? 0) : 0
   // Only Synth has instruments that can carry tails into the next lap.
   // Other buses need a first pass of their own when an effect runs on.
   const flows = processors.some(id => deviceBank.get(id)!.kind === 'effect' && seamOf(id))
@@ -775,7 +777,8 @@ function renderChannel(
     if (both) ringing.add('Synth')
     // A lap with notes of its own has its own place, so that a mix edit reuses them all.
     const slot = channel + '/' + id + (lap && !lap.last ? '/' + lap.index : '')
-    const key = JSON.stringify([heard(d, params), scores, frame.root, cyclic, ends])
+    const prior = d.followsLaps && cut?.first ? all : undefined
+    const key = JSON.stringify([heard(d, params), scores, frame.root, cyclic, ends, prior])
     let dry = cache.get(slot)
     const bank = bankOf(id)
     if (dry) dry.used = true
@@ -817,7 +820,7 @@ function renderChannel(
           if (i && scores[i] === scores[i - 1] && (!next || next === scores[i])) return undefined
           const pass = blank(length)
           const opening = both ? blank(length) : undefined
-          renderPass(d, params, {
+          renderPass(d, params, prior, {
             ...lap,
             sources: bank?.sources ?? lap.sources,
             ...pass,
@@ -871,7 +874,7 @@ function renderChannel(
 /** Render one pass from rest. Chosen bars are where they are in Play, after the bars
  * before them, so every LFO has its place and a note from before keeps its age. Only
  * those notes play in the earlier bars, which are dropped again. */
-function renderPass(d: Device, patch: Patch, lap: AudioFrame) {
+function renderPass(d: Device, patch: Patch, prior: Score | undefined, lap: AudioFrame) {
   const { held = [], opening, part, ...frame } = lap
   const { bars = 1, tempo } = frame
   const size = frame.left.length
@@ -887,15 +890,22 @@ function renderPass(d: Device, patch: Patch, lap: AudioFrame) {
   const once = opening && blank()
   const later = <T extends { at: number }>(events: readonly T[]) =>
     events.map(e => ({ ...e, at: e.at + since }))
+  // Keep the order of strikes and controller values from Play. Held notes
+  // already count as strikes when they play into the chosen bars.
+  const preroll = prior && {
+    frames: skip,
+    notes: inputNotes(prior).filter(hit => hit.at < since - 1e-9 && hit.at + hit.length <= since + 1e-9),
+  }
   d.render!(patch, {
     ...frame,
     ...long,
     ...(once && { opening: once }),
+    ...(preroll && { preroll }),
     ...(part && { part: { ...part, first: part.first - lead } }),
     length: frame.length + since,
     bars: bars + lead,
     notes: later([...held, ...frame.notes]),
-    controls: later(frame.controls),
+    controls: [...(prior?.controls.filter(c => c.at < since - 1e-9) ?? []), ...later(frame.controls)],
   })
   for (const side of ['left', 'right'] as const) {
     const all = long[side]
@@ -903,6 +913,7 @@ function renderPass(d: Device, patch: Patch, lap: AudioFrame) {
     pass.set(all.subarray(skip))
     if (!once || !opening) continue
     opening[side].set(once[side].subarray(skip))
+    if (preroll) continue // The player carried its own tails straight into the chosen bars.
     pass.set(opening[side])
     // What rings past the end lies at the start of the first bar rendered. It belongs
     // to the first bar chosen.

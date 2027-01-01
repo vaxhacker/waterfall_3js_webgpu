@@ -4,6 +4,7 @@ import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
 import {
+  crossesNoteRange,
   curveVelocity,
   defaultMidiEffects,
   midiEffectFields,
@@ -34,10 +35,15 @@ export class MidiEffectsPanel extends SequencePanel {
     // remains a legal inclusive interval, including a single-note filter.
     const min = key === 'highNote' ? rack.lowNote : field.min
     const max = key === 'lowNote' ? rack.highNote : field.max
-    const change = (v: number) => this.sequence.setEffects(track, { [key]: v })
+    const conflict = (v: number) => crossesNoteRange(key, v, this.sequence.effects(track))
+    const change = (v: number) => {
+      if (!conflict(v)) this.sequence.setEffects(track, { [key]: v })
+    }
     const label = field.unit ? field.label + ' ' + field.unit : field.label
     return html`<div class="field">
-      ${numberField(label, rack[key], min, max, field.tip, change, true)}
+      ${numberField(label, rack[key], min, max, field.tip, change, true, v =>
+        conflict(v) ? 'Low note must not exceed high note' : '',
+      )}
       ${rangeInput({ ...field, min, max, value: rack[key], step: 1, change })}
     </div>`
   }

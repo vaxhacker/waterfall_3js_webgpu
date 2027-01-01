@@ -1581,3 +1581,93 @@ test('a palette or form choice survives cancellation of a held slider', t => {
     assert.deepEqual([picture.value.trail, picture.value[key]], [trail, original])
   }
 })
+
+test('the reusable Phosphor element owns its frames and readers, never the host player', async t => {
+  const { JSDOM } = await import('jsdom')
+  const { outputFiles, metafile } = await build({
+    stdin: {
+      contents: `export * from '@phosphor/sdk/visualizer'
+        export { Light } from '@phosphor/sdk/light'`,
+      resolveDir: process.cwd() + '/examples/phosphor',
+    },
+    alias: Object.fromEntries([...targets].map(([id, path]) => [id, './' + path])),
+    format: 'iife', globalName: 'picture', platform: 'browser', target: 'es2022',
+    bundle: true, write: false, metafile: true,
+  })
+  for (const file of Object.keys(metafile.inputs)) {
+    assert.doesNotMatch(file, /examples\/(?:mixer\/|phosphor\/(?:studio|live|editor|player|automation)\.ts)/)
+  }
+  const { window } = new JSDOM('<main></main>', { runScripts: 'outside-only', pretendToBeVisual: true })
+  t.after(() => window.close())
+  const { document } = window
+  const reduced = Object.assign(new window.EventTarget(), { matches: false })
+  window.matchMedia = () => reduced
+  window.ResizeObserver = class { observe() {} disconnect() {} }
+  window.HTMLCanvasElement.prototype.getContext = () => null
+  const queue = new Map()
+  let token = 0
+  window.requestAnimationFrame = fn => { queue.set(++token, fn); return token }
+  window.cancelAnimationFrame = id => queue.delete(id)
+  const tick = () => {
+    const callbacks = [...queue.values()]
+    queue.clear()
+    for (const run of callbacks) run(token * 100)
+  }
+  const { Light } = window.eval(outputFiles[0].text + '\npicture')
+  const frames = []
+  Light.prototype.draw = (scene, motion, dt, held) => frames.push({ scene, dt, held })
+  const view = document.createElement('phosphor-visualizer')
+  Object.defineProperties(view, { clientWidth: { value: 640 }, clientHeight: { value: 360 } })
+  let opened = 0, closed = 0
+  view.openSignal = () => {
+    opened++
+    return { read: silence, close: () => closed++ }
+  }
+  document.body.append(view)
+  await view.updateComplete
+  tick()
+  const canvas = view.shadowRoot.querySelector('canvas')
+  assert.ok(canvas.hasAttribute('inert'))
+  assert.equal(frames.length, 1)
+  assert.equal(opened, 1)
+  view.scene = { ...view.scene, ...looks[0].values }
+  await view.updateComplete
+  tick()
+  assert.equal(view.shadowRoot.querySelector('canvas'), canvas)
+  assert.equal(frames.at(-1).scene, view.scene)
+  assert.deepEqual([opened, closed, queue.size], [1, 0, 1])
+  reduced.matches = true
+  reduced.dispatchEvent(new window.Event('change'))
+  tick()
+  assert.equal(frames.at(-1).held, true)
+  assert.deepEqual([opened, closed, queue.size], [1, 1, 0])
+  view.paused = false
+  await view.updateComplete
+  tick()
+  assert.equal(frames.at(-1).dt, 0)
+  assert.equal(opened, 2)
+  for (const hidden of [true, false]) {
+    Object.defineProperty(document, 'hidden', { value: hidden, configurable: true })
+    document.dispatchEvent(new window.Event('visibilitychange'))
+    tick()
+    assert.equal(queue.size, hidden ? 0 : 1)
+  }
+  view.remove()
+  assert.deepEqual([opened, closed, queue.size], [3, 3, 0])
+  document.body.append(view)
+  await view.updateComplete
+  tick()
+  view.close()
+  view.close()
+  assert.deepEqual([opened, closed, queue.size], [4, 4, 0])
+  view.remove()
+  const failure = new Error('Reader unavailable')
+  view.openSignal = () => { throw failure }
+  let error
+  view.addEventListener('phosphor-error', event => { error = event.detail })
+  document.body.append(view)
+  await view.updateComplete
+  tick()
+  assert.equal(error, failure)
+  assert.equal(queue.size, 0)
+})

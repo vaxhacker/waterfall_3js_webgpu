@@ -177,7 +177,11 @@ export const masteringKeys: ReadonlySet<string> = new Set(
 export type MovingKey = `audioEq${MovingField}` | `audioFx${ChannelId}Eq${MovingField}`
 const moving = /^audioEq(?:Side)?[A-H](?:Range|Threshold|Attack|Release|Spectral)$/
 export const movingKeys: ReadonlySet<string> = new Set(
-  [...mappings.values()].flatMap(keys => eqFields.filter(key => moving.test(key)).map(key => keys[key])),
+  // The original movement block for every strip precedes the first Firm switch.
+  [moving, /Firm$/].flatMap(group => {
+    const fields = eqFields.filter(key => group.test(key))
+    return [...mappings.values()].flatMap(keys => fields.map(key => keys[key]))
+  }),
 )
 export const isMoving = (key: string): key is MovingKey => movingKeys.has(key)
 // Appending this bank after all released strips keeps old scene indices stable.

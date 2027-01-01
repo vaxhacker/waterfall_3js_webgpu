@@ -7,7 +7,7 @@ import {
 } from './midi/programs.mjs'
 
 const key = 'strip:Avenue'
-const names = ['Default', 'Flat transfer', 'Cobalt lacquer', 'Open windows', 'Night pressing']
+const names = ['Default', 'Flat transfer', 'Cobalt lacquer', 'Open windows', 'Night pressing', 'Felt hammer', 'Paper cone', 'Ribbon pair']
 function desk(t) {
   const project = new MusicProject()
   const transport = new MusicTransport(project)

@@ -1,17 +1,20 @@
 import { html, css, LitElement, type PropertyValues, type ReactiveControllerHost } from 'lit'
+import { guard } from 'lit/directives/guard.js'
 import { lowestA, highestA, standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import { deckLoudness } from '@waterfallsim/studio/scene/deck-level'
 import { defaults } from '@waterfallsim/studio/scene/settings'
 import { peakDb, sampleTogether, VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import { rowMenu } from '@waterfallmusic/sdk/choice'
 import type { OrbBar } from '@waterfallmusic/sdk/orb-bar'
 import { mark } from '@waterfallmusic/sdk/pen-marks'
 import type { SlideDigits } from '@waterfallmusic/sdk/slide-digits'
 import type { SongSlider, BeatRange } from '@waterfallmusic/sdk/song-slider'
 import type { StreamFader } from '@waterfallmusic/sdk/stream-fader'
-import { beatSteps, placeAt } from '@waterfallmusic/sdk/time-signature'
+import { beatSteps, placeAt, type BeatUnit } from '@waterfallmusic/sdk/time-signature'
 import type { WaterOrb } from '@waterfallmusic/sdk/water-orb'
 import type { DragNumber } from '@waterfallmusic/sdk/drag-number'
 import '@waterfallmusic/sdk/drag-number'
+import '@waterfallmusic/sdk/dropdown'
 import '@waterfallmusic/sdk/orb-bar'
 import '@waterfallmusic/sdk/slide-digits'
 import '@waterfallmusic/sdk/soft-key'
@@ -126,13 +129,38 @@ const quietest = -60
 /** How much of its range the light loses in one second, so a short hit stays visible. */
 const fall = 1.6
 
+// The grid holds 24 sixteenths. Give distinct meters with the same length
+// their own choice (three quarters, six eighths, twelve sixteenths).
+const meters = ([4, 8, 16] as const).flatMap(unit =>
+  Array.from({ length: 24 / beatSteps(unit) }, (_, i) => `${i + 1}/${unit}`),
+)
+const counts = Array.from({ length: 16 }, (_, i) => i + 1)
+
 /** The transport of the song, along the bottom of the desk. It only connects:
  * the elements in it know nothing of a song, and the transport nothing of them. */
 export class MusicToolbar extends ClockPanel {
   static override properties = { ...ClockPanel.properties, picture: {} }
   static override styles = css`
  :host{display:block;font:500 14px/1.3 Inter,'Segoe UI',Arial,sans-serif;color:#f1fffb;--bar-foot:env(safe-area-inset-bottom,0px)}
- .clock{display:flex;align-items:flex-end;gap:12px;margin-bottom:4px}
+ .clock{display:flex;align-items:center;gap:var(--clock-gap,10px);font-variant-numeric:tabular-nums}
+ .meter{--key-radius:10px;font-size:12px;line-height:16px;text-align:center;background:#72dbc80c;border-radius:10px}
+ .meter .total{display:block}
+ .meter b{display:block;color:var(--key-live,#9de4d4)}
+ .timing{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+ .timing label{display:grid;gap:4px;min-width:0;color:#b8dcd6;font-size:13px}
+ .timing :is(select,music-dropdown){--drop-focus:#ffdb78;box-sizing:border-box;color-scheme:dark;background:#103c40;color:#f1fffb;
+    font-family:inherit;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;
+    border:0;box-shadow:inset 0 0 0 1px #76bdb077;border-radius:8px;padding:0 6px;height:44px;min-width:0;width:100%}
+ .timing :is(select,music-dropdown):focus-visible{outline:2px solid #ffdb78}
+ .edges{grid-column:1/-1;display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:8px}
+ .timing p{grid-column:1/-1;max-width:100%}
+ @media(max-width:380px){
+  .clock{gap:4px}
+  .place{--clock-size:22px}
+  .time{--digits-size:12px}
+  .edges{gap:4px;grid-template-columns:1.5fr 1fr 1fr}
+  .timing :is(select,music-dropdown){padding:0 2px;font-size:13px}
+ }
  .place{--digits-size:var(--clock-size,30px);--digits-rest:.68;--digits-last:#9fd3ca;color:#f4fffc}
  .time{color:#a5cbc6}
  p{width:fit-content;max-width:calc(100% - 20px);box-sizing:border-box;margin:0 auto 5px;padding:7px 12px;color:#ffd9b8;background:#2a1d17;border:1px solid #a8673c;border-radius:9px}
@@ -149,12 +177,19 @@ export class MusicToolbar extends ClockPanel {
     const { scene } = this.transport.project
     if (scene === this.scene && !changed.has('transport')) return
     this.scene = scene
+    this.meterError = ''
     this.scrubbed = undefined
     // The toolbar stays mounted across file opens. Release the old gestures first.
     for (const field of this.renderRoot.querySelectorAll<DragNumber | SongSlider>('drag-number, song-slider'))
       field.discard()
   }
   private status = ''
+  private meterError = ''
+  /** The song that refused the last choice. Any edit can have made room, so the message goes. */
+  private refusedAt = -1
+  private get refusal() {
+    return this.refusedAt === this.transport.project.sequence.version ? this.meterError : ''
+  }
   /** Where the hand holds the song, in beats. The song itself plays on until it lets go. */
   private scrubbed: number | undefined
   private levels: [number, number] = [0, 0]
@@ -210,6 +245,9 @@ export class MusicToolbar extends ClockPanel {
     // Room for the last bar from the start, so that nothing beside it moves.
     const room = String(Math.ceil(t.songSteps / length)).length
     this.inner<SlideDigits>('.place').value = [String(bar).padStart(room, '0'), ...rest].join('.')
+    const count = this.inner<HTMLElement>('.count')
+    const current = String(Math.min(bar, slider.bars))
+    if (count.textContent !== current) count.textContent = current
     // Beat 9 at 50 BPM is at 10.799999999999999 seconds, which should read 10.8.
     const tenths = Math.floor(seconds * 10 + 1e-6)
     this.inner<SlideDigits>('.time').value =
@@ -248,6 +286,74 @@ export class MusicToolbar extends ClockPanel {
     this.scrubbed = undefined
     this.transport.setLoopRange({ start: start * this.beat, length: length * this.beat })
     this.paint()
+  }
+  /** The same panel opens from the bar count and from More. */
+  private timing() {
+    const t = this.transport
+    const s = t.project.sequence
+    const {
+      bars,
+      chosenBars,
+      length,
+      signature: { beats, unit },
+    } = s
+    const { start, length: span } = t.loopRange
+    const end = start + span
+    const signature = `${beats}/${unit}`
+    const mode = !t.loop ? 'Off' : t.pingPong ? 'Ping-Pong' : 'Forward'
+    const choose = (label: string, names: readonly string[], value: string, set: (name: string) => void) =>
+      html`<label>${label}${rowMenu(
+        html,
+        { label },
+        names.map(name => ({ id: name, label: name })),
+        value,
+        name => {
+          try {
+            this.meterError = ''
+            set(name)
+          } catch (error) {
+            this.meterError = (error as Error).message
+            this.refusedAt = s.version
+          }
+          this.requestUpdate()
+        },
+      )}</label>`
+    // The slider can land inside a bar. Keep that exact edge until it is edited.
+    const edge = (first: boolean) => {
+      const step = first ? start : end
+      const label = first ? 'Start bar' : 'End bar'
+      const choices = counts.slice(0, bars).map(String)
+      const value =
+        step % length
+          ? placeAt(first ? step : step - 1, { length, unit }).join('.')
+          : String(step / length + Number(first))
+      if (step % length) choices.unshift(value)
+      return choose(label, choices, value, name => {
+        const bar = Number(name)
+        const from = first ? (bar - 1) * length : start
+        const to = first ? end : bar * length
+        // Crossing the opposite marker selects just the newly chosen bar.
+        t.setLoopRange(from < to ? { start: from, length: to - from } : { start: (bar - 1) * length, length })
+      })
+    }
+    return html`<div slot="timing" class="timing">
+      ${choose('Bars', ['Auto', ...counts.map(String)], String(chosenBars ?? 'Auto'), name =>
+        s.setBars(name === 'Auto' ? undefined : Number(name)),
+      )}
+      ${choose('Time signature', meters, signature, name => {
+        const [top, bottom] = name.split('/').map(Number)
+        const unit = bottom as BeatUnit
+        s.clock(s.tempo, top! * beatSteps(unit), unit)
+      })}
+      <div class="edges">
+        ${choose('Loop mode', ['Off', 'Forward', 'Ping-Pong'], mode, name => {
+          if (name !== 'Off') t.pingPong = name === 'Ping-Pong'
+          t.loop = name !== 'Off'
+        })}
+        ${edge(true)}${edge(false)}
+      </div>
+      ${this.refusal ? html`<p role="alert">${this.refusal}</p>` : null}
+    </div>`
   }
   private readonly bounce = async () => {
     this.busy = true
@@ -299,8 +405,13 @@ export class MusicToolbar extends ClockPanel {
      }}>${mark('loop')}</soft-key>
      <div slot="clock" class="clock">
        <slide-digits class="place" .drawn=${true} .label=${'Position'}></slide-digits>
+       <soft-key class="meter" .label=${'Bars, time signature and loop'}
+         @click=${() => this.inner<OrbBar>('orb-bar').showSettings()}>
+         <span><span class="total"><span class="count"></span>/${s.bars}</span><b>${beats}/${s.signature.unit}</b></span>
+       </soft-key>
        <slide-digits class="time" .label=${'Time'}></slide-digits>
      </div>
+     ${guard([t, s.bars, s.chosenBars, beats, s.signature.unit, t.loop, t.pingPong, start, length, this.refusal], () => this.timing())}
      <drag-number slot="pace" .label=${'BPM'} .value=${s.tempo} .min=${30} .max=${300} .reset=${120}
        @number-change=${(e: CustomEvent<number>) => s.clock(e.detail)}></drag-number>
      <drag-number slot="feel" .label=${'Swing'} .unit=${'%'} .value=${settings.audioSwing} .max=${50} .reset=${0}

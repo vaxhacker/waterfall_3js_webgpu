@@ -204,7 +204,11 @@ export async function stripTouchChecks(page) {
       if (width < 600) assert.ok(strip.height <= 545, 'Strip height' + at + ': ' + strip.height)
       for (const part of ['music-channel-strip', '.rackbar']) {
         const { targets, small } = await sizes(mixer.locator('music-track-chain').locator(part))
-        assert.ok(targets.length > 2, part)
+        if (part === '.rackbar') {
+          // A blank track has no Piano Roll until it is added as a device.
+          assert.deepEqual(targets.map(([name]) => name),
+            ['Add device', 'Open the device chain in its own window'], part + at)
+        } else assert.ok(targets.length > 2, part)
         assert.deepEqual(targets.filter(([, w, h]) => w < 44 || h < 44), [], part + at)
         assert.deepEqual(small, [], part + ' labels' + at)
       }

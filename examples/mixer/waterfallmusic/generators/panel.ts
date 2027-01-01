@@ -1,3 +1,4 @@
+import { addDevice } from '@waterfallmusic/sdk/track-devices'
 import { rowMenu } from '@waterfallmusic/sdk/choice'
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { faces } from '@waterfallmusic/sdk/constellation/faces/bank'
@@ -9,6 +10,7 @@ import {
 import '@waterfallmusic/sdk/dropdown'
 import '@waterfallmusic/sdk/key'
 import { css, html, svg, unsafeCSS } from 'lit'
+import { live } from 'lit/directives/live.js'
 import { dialField } from '@waterfallsim/studio/ui/panel-dial'
 import millraceStyles from './millrace.css'
 import valley from './millrace.svg' with { type: 'text' }
@@ -108,7 +110,9 @@ export class GeneratorPanel extends SequencePanel {
     if (!track) return html`<p>No source assigned to MIDI channel ${channel} in this song.</p>`
     const heading = channelHeading(transport.project, channel)
     const state = sequence.generator(track, true)
-    const active = state.active === model
+    const stage = state.stages?.find(s => s.id === model)
+    const active = stage ? !stage.bypass : state.active === model
+    const layer = stage?.layer ?? state.layer
     const patch = state.patches[model] ?? generatorDefaults(spec)
     const position = active && transport.playing ? transport.position : 0
     const phrase = phraseLength({ active: model, patches: state.patches })
@@ -146,23 +150,34 @@ export class GeneratorPanel extends SequencePanel {
       sequence.setGenerator(track, current)
       this.requestUpdate()
     }
+    const selectSource = (value: string) => {
+      const current = sequence.generator(track)
+      const enabled = value !== 'steps'
+      if (enabled && current.active !== model && !current.stages?.some(s => s.id === model)) {
+        addDevice(transport.project, channel, 'generator:' + model)
+        if (value === 'on') return
+      }
+      const next = sequence.generator(track)
+      const placed = next.stages?.find(s => s.id === model)
+      if (placed) {
+        placed.bypass = !enabled
+        if (value !== 'on') placed.layer = value === 'both'
+        sequence.setGenerator(track, next)
+      } else if (next.active === model) {
+        sequence.setGenerator(track, { ...next, active: enabled ? model : null, layer: value === 'both' })
+      }
+    }
     if (spec.integrated) {
-      const source = active ? (state.layer ? 'both' : 'phrase') : (state.active ?? 'steps')
-      const selectSource = (value: string) =>
-        sequence.setGenerator(track, {
-          ...sequence.generator(track),
-          active: value === 'steps' ? null : model,
-          layer: value === 'both',
-        })
+      const source = active ? (layer ? 'both' : 'phrase') : (state.active ?? 'steps')
       const actions = html`<div class="switches">
         ${rowMenu(
           html,
           { label: 'Pattern source', ...(!active && state.active ? { placeholder: label } : {}) },
           [
             // On a track, Steps only would take this device away.
-            ...(this.titled ? [] : [{ id: 'steps', label: 'Steps only' }]),
+            ...(this.titled ? [] : [{ id: 'steps', label: stage ? 'Input only' : 'Steps only' }]),
             { id: 'phrase', label: 'Phrase only' },
-            { id: 'both', label: 'Phrase + steps' },
+            { id: 'both', label: stage ? 'Phrase + input' : 'Phrase + steps' },
           ],
           source,
           selectSource,
@@ -171,6 +186,7 @@ export class GeneratorPanel extends SequencePanel {
       const face = spec.face({
         html,
         svg,
+        live,
         illustratedDial,
         patch,
         readPatch,
@@ -189,19 +205,23 @@ export class GeneratorPanel extends SequencePanel {
     const detail = roll(notes, length, active && transport.playing ? tick : -1)
     const toggleLayer = () => {
       const current = sequence.generator(track)
-      if (current.active === model) sequence.setGenerator(track, { ...current, layer: !current.layer })
+      const placed = current.stages?.find(s => s.id === model)
+      if (placed ? !placed.bypass : current.active === model)
+        selectSource((placed?.layer ?? current.layer) ? 'phrase' : 'both')
     }
-    const actions = html`<button ?disabled=${!active} aria-pressed=${active && !!state.layer}
-      @click=${toggleLayer}>Layer steps</button>`
+    const actions = html`<button ?disabled=${!active} aria-pressed=${active && !!layer}
+      @click=${toggleLayer}>${stage ? 'Layer input' : 'Layer steps'}</button>`
     const toggle = () => {
       const current = sequence.generator(track)
-      if (current.active && current.active !== model && current.active !== state.active) return
-      sequence.setGenerator(track, { ...current, active: current.active === model ? null : model })
+      const placed = current.stages?.find(s => s.id === model)
+      const playing = placed ? !placed.bypass : current.active === model
+      selectSource(playing ? 'steps' : 'on')
     }
     if (spec.sharedFace) {
       const art = spec.face({
         html,
         svg,
+        live,
         illustratedDial,
         patch,
         readPatch,
@@ -233,7 +253,7 @@ export class GeneratorPanel extends SequencePanel {
         ${
           this.titled
             ? null
-            : html`<button aria-pressed=${active} aria-label="Generator" title=${active ? 'Return to steps' : 'Replace ' + label + ' on channel ' + channel}
+            : html`<button aria-pressed=${active} aria-label="Generator" title=${active ? 'Bypass ' + spec.title : 'Enable ' + spec.title + ' on channel ' + channel}
           @click=${toggle}>
           ${active ? 'On' : 'Enable'}</button>`
         }
@@ -241,6 +261,7 @@ export class GeneratorPanel extends SequencePanel {
       <div class="scope">${spec.face({
         html,
         svg,
+        live,
         illustratedDial,
         patch,
         readPatch,
