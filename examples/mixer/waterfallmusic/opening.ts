@@ -79,6 +79,29 @@ export class MusicOpening extends LitElement {
     }
   `
 
+  // Indentation around named slots counts as assigned text. Hosts can also
+  // edit a text node in place, which doesn't fire slotchange.
+  private readonly status = new MutationObserver(() => this.showStatus())
+
+  override connectedCallback() {
+    super.connectedCallback()
+    this.status.observe(this, { characterData: true, subtree: true })
+    if (this.hasUpdated) this.showStatus()
+  }
+
+  override disconnectedCallback() {
+    this.status.disconnect()
+    super.disconnectedCallback()
+  }
+
+  private showStatus() {
+    const slot = this.renderRoot.querySelector<HTMLSlotElement>('[role=status] slot')
+    const fallback = this.renderRoot.querySelector<HTMLElement>('[role=status] span')
+    if (!slot || !fallback) return
+    const supplied = slot.assignedNodes().some(node => node instanceof Element || node.textContent?.trim())
+    if (fallback.hidden !== supplied) fallback.hidden = supplied
+  }
+
   protected override render() {
     return html`<div>
       <div class="signal" aria-hidden="true">
@@ -87,7 +110,7 @@ export class MusicOpening extends LitElement {
         <music-waveform></music-waveform>
       </div>
       <h1><slot name="title">Waterfall<span>Music</span></slot></h1>
-      <div role="status"><slot>Opening studio…</slot></div>
+      <div role="status"><slot @slotchange=${this.showStatus}></slot><span>Opening studio…</span></div>
     </div>`
   }
 }
