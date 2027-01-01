@@ -341,6 +341,7 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     wetBins = new Float32Array(128)
   let current: Patch | undefined, previous: Patch | undefined
   let closed = false
+  let unavailable = false
   let node: AudioWorkletNode | undefined, fallback: ScriptProcessorNode | undefined
   let send: ((plan: Room) => void) | undefined
 
@@ -372,13 +373,19 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     if (closed) return
     const kernel = mistKernel(ctx.sampleRate)
     fallback = ctx.createScriptProcessor(512, 2, 2)
-    fallback.onaudioprocess = ({ inputBuffer: src, outputBuffer: dest }) =>
-      kernel.process(
-        src.getChannelData(0),
-        src.getChannelData(1),
-        dest.getChannelData(0),
-        dest.getChannelData(1),
-      )
+    fallback.onaudioprocess = ({ inputBuffer: src, outputBuffer: dest }) => {
+      try {
+        kernel.process(
+          src.getChannelData(0),
+          src.getChannelData(1),
+          dest.getChannelData(0),
+          dest.getChannelData(1),
+        )
+      } catch (error) {
+        unavailable = true
+        throw error
+      }
+    }
     attach(fallback, kernel.update)
   }
   let ready: Promise<void> | undefined
@@ -388,11 +395,17 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       if (closed) return
       const live = new AudioWorkletNode(ctx, 'wf-highmist', { outputChannelCount: [2] })
       node = live
+      live.onprocessorerror = () => {
+        unavailable = true
+      }
       attach(live, update => live.port.postMessage(update))
     })
   return {
     input,
     ready,
+    get unavailable() {
+      return unavailable
+    },
     pulse() {},
     update(p) {
       if (closed) return
@@ -418,6 +431,7 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       input.disconnect()
       wet.disconnect()
       if (node) {
+        node.onprocessorerror = null
         node.port.postMessage(null)
         node.port.close()
         node.disconnect()

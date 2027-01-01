@@ -272,6 +272,7 @@ function snapshot(
         mount,
       )
       function checkEffects() {
+        clock.check()
         if (frame.avenue?.[id]?.patch.power && !rack.avenue?.processing)
           throw Error('Avenue did not start. Check AudioWorklet support and try again.')
         // A live rack can fall back to dry audio. Measuring that fallback
@@ -438,6 +439,12 @@ export class MusicDspLab extends LitElement {
     this.notice = ''
     this.requestUpdate()
   }
+  private fail(error: unknown, fallback: string) {
+    // Keep the pinned comparison, but never offer the last reading as a new result.
+    this.current = undefined
+    this.failed = true
+    this.notice = error instanceof Error ? error.message : fallback
+  }
   private async run() {
     if (this.job) return
     const { project, source, mode } = this
@@ -490,8 +497,7 @@ export class MusicDspLab extends LitElement {
       this.notice = next.stats.peakDb === null ? 'Silent capture' : ''
     } catch (e) {
       if (this.job !== job) return
-      this.failed = true
-      this.notice = e instanceof Error ? e.message : 'Could not measure this source.'
+      this.fail(e, 'Could not measure this source.')
     } finally {
       if (this.job === job) {
         job.abort()
@@ -665,8 +671,7 @@ export class MusicDspLab extends LitElement {
       this.notice = ''
       this.failed = false
     } catch (error) {
-      this.failed = true
-      this.notice = error instanceof Error ? error.message : 'Cannot open this device.'
+      this.fail(error, 'Cannot open this device.')
     }
     this.requestUpdate()
   }
@@ -756,6 +761,7 @@ export class MusicDspLab extends LitElement {
           },
           reference,
           () => {
+            if (this.job || this.current !== current) return
             this.pinned = current
             this.requestUpdate()
           },

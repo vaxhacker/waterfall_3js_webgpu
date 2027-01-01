@@ -11,6 +11,7 @@ type Monitor = () => { root: number; tempo: number }
 type Patches = Partial<Record<string, Patch>>
 type Beat = { frame: Frame; patches: Patches }
 type Listener = {
+  check?(): void
   update(): void
   /** The song has a start now. */
   begin(): void
@@ -40,6 +41,11 @@ export class InsertClock {
   /** Whether this file of an export only takes what passes through a strip. The sound
    * that the effects there make by themselves is in another file. */
   passes: (strip: TrackId) => boolean = () => false
+
+  /** An offline probe must check for processor errors after rendering too. */
+  check() {
+    for (const unit of this.listeners) unit.check?.()
+  }
 
   /** A later rack, with a new tempo, goes on with the same song. */
   begin(start: number) {
@@ -258,6 +264,10 @@ function mount(
     return Math.min(...missing(a, b), ...missing(b, a))
   }
   const listener: Listener = {
+    check() {
+      if (feeding && read()?.level && unit.unavailable)
+        throw Error(`${devices[id]?.title ?? id} processor unavailable.`)
+    },
     update() {
       const slot = read()
       if (!slot?.on || closed) return
