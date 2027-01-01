@@ -423,7 +423,20 @@ export function createWorkstation(
     ...desktop.apps,
     ...deviceNames.values(),
   ])
-  const windows = new DeviceWindows(shell, transport, context, controls.devices.midi)
+  async function openAudio(track: TrackId, uid?: string) {
+    if (!project.hasStrip(track)) return
+    const owner = project.trackId(track)
+    await shell.launch('mixer', async current => {
+      const valid = () => current() && project.hasStrip(track) && project.trackId(track) === owner
+      if (!valid()) return
+      await sound.value?.selectSource(track)
+      if (!valid() || stripChain.value?.bus !== track) return
+      if (windows.isOut(track)) {
+        await windows.open(track, undefined, (chain, active) => chain.revealAudio(uid, active))
+      } else await stripChain.value.revealAudio(uid, valid)
+    })
+  }
+  const windows = new DeviceWindows(shell, transport, context, controls.devices.midi, openAudio)
   const launcher = new DeviceLauncher(shell, project, windows, async at => {
     let close: (() => void) | undefined
     await shell.launch('midi', async () => {

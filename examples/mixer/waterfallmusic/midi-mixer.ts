@@ -297,8 +297,7 @@ export class MidiChannelMixer extends SequencePanel {
     await this.updateComplete
     return this.chain.value?.pick(at)
   }
-  /** The effects of the strip that a track plays into are in its chain. A host
-   * with a mixer of its own can cancel the event and show them there. */
+  /** A host can take over the jump before the chain shows its audio output. */
   private showEffects(bus: AudioDestination) {
     const event = new CustomEvent('open-audio-strip', { detail: bus, cancelable: true })
     if (this.dispatchEvent(event)) void this.chain.value?.showOutput()

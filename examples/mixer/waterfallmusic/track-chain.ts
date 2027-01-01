@@ -325,7 +325,10 @@ export class MusicTrackChain extends SequencePanel {
     return this.bus ?? this.channel
   }
   private get devices() {
-    return devicesOn(this.project, this.place)
+    const devices = devicesOn(this.project, this.place)
+    return !this.bus && this.only === undefined && this.windows?.openAudio
+      ? devices.filter(device => !onStrip(device))
+      : devices
   }
   private fold(device: TrackDevice, folded: boolean) {
     const uid = viewKey(device)
@@ -349,11 +352,12 @@ export class MusicTrackChain extends SequencePanel {
   async add({ key, program }: DeviceChoice) {
     const uid = this.install(key)
     if (uid === undefined) return
-    const added = this.devices.find(device => device.uid === uid)
+    const added = devicesOn(this.project, this.place).find(device => device.uid === uid)
     if (program !== undefined && added) this.presets.view(added)?.load(program)
     // Steps that a generator had replaced were here all along.
     if (added) viewsOf(this.project).folded.delete(viewKey(added))
     this.renew()
+    if (!this.bus && added?.bus && this.windows?.openAudio) return this.windows.openAudio(added.bus, uid)
     await this.show(uid)
   }
   private async show(uid: string, whole = true) {
@@ -426,8 +430,24 @@ export class MusicTrackChain extends SequencePanel {
     if (this.elsewhere(chain => chain.showDevices())) return
     this.renderRoot.querySelector('.rack')?.scrollIntoView({ block: 'start', inline: 'nearest' })
   }
-  /** Bring the audio end of the chain into view: the strip and its effects. */
+  /** Reveal the added effect, or the first insert on a normal jump. Keep the
+   * remaining folds intact. A popped-out editor stays in its own window. */
+  async revealAudio(uid: string | undefined, current: () => boolean) {
+    await this.updateComplete
+    if (!this.bus || !this.isConnected || !current()) return
+    const devices = this.devices
+    const first = devices.find(device => !this.out.has(device.uid)) ?? devices[0]
+    const target = uid === undefined ? first : devices.find(device => device.uid === uid)
+    if (target) await this.find(target)
+    else this.renderRoot.querySelector('.rack')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+  /** Jump to the output. An embedded SDK chain without a mixer still shows its own effects. */
   async showOutput() {
+    if (this.windows?.openAudio) {
+      const strip = this.project.destination(this.channel)
+      if (strip && this.project.hasStrip(strip)) await this.windows.openAudio(strip)
+      return
+    }
     await this.updateComplete
     if (this.elsewhere(chain => chain.showOutput())) return
     const line = this.renderRoot.querySelector<HTMLElement>('.divider')
@@ -636,12 +656,12 @@ export class MusicTrackChain extends SequencePanel {
   private stack(devices: readonly TrackDevice[], name: string) {
     const { bus } = this
     // The strip behind the notes, or the one that this chain is about.
-    const strip: TrackId | undefined = bus ?? this.project.destination(this.channel)
+    const strip = bus || this.windows?.openAudio ? undefined : this.project.destination(this.channel)
     type Row = { device: TrackDevice; group: readonly TrackDevice[] } | { strip: TrackId }
     const part = (group: readonly TrackDevice[]): Row[] => group.map(device => ({ device, group }))
     const rows = [
       ...part(devices.filter(device => !onStrip(device))),
-      ...(strip && !bus ? [{ strip }] : []),
+      ...(strip ? [{ strip }] : []),
       ...part(devices.filter(onStrip)),
     ]
     return html`<column-stack>${repeat(
@@ -673,6 +693,7 @@ export class MusicTrackChain extends SequencePanel {
       return html`<section class="rack" aria-label=${label} style=${art}><div class="rackbar">
         <h2>Device chain</h2>
         <div class="keys"><button type="button" @click=${() => this.breakOut()}>Show window</button></div></div></section>`
+    const output = !bus && this.windows?.openAudio ? project.destination(channel) : undefined
     return html`<section class="rack" aria-label=${label} style=${art}>
       ${
         bus
@@ -681,7 +702,17 @@ export class MusicTrackChain extends SequencePanel {
               .program=${project.receiver.channel === channel} .input=${input}></music-channel-strip>`
       }
       ${this.header()}
-      ${devices.length ? this.stack(devices, name) : html`<div class="empty"></div>`}
+      ${devices.length ? this.stack(devices, name) : nothing}
+      ${
+        output && project.hasStrip(output)
+          ? html`<div class="audio-link">
+            <span id="destination">${placeLabel(project, output)}</span>
+            <button type="button" data-open-audio aria-describedby="destination"
+              @click=${() => this.showOutput()}>Open in Audio Mixer</button>
+          </div>`
+          : nothing
+      }
+      ${devices.length ? nothing : html`<div class="empty"></div>`}
     </section>`
   }
 }
