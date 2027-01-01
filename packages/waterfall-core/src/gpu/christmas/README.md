@@ -12,8 +12,8 @@ Trace a decoration from the CPU placement code to its shader. Compare the silhou
 
 ## Check the branches against two skies
 
-| **Clear valley**                                                                                                           | **First flakes**                                                                                                         |
-| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| **Clear valley**                                                                                                                       | **First flakes**                                                                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | [![A river winds through a sunlit valley](../../../../../docs/studio/valley-clear.webp)](../../../../../docs/studio/valley-clear.webp) | [![Snow falls over the same green valley](../../../../../docs/studio/valley-snow.webp)](../../../../../docs/studio/valley-snow.webp) |
 
 ---

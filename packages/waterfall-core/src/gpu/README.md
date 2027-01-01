@@ -12,8 +12,8 @@ Start at the solver. A fresh impact enters on the first substep as the grid alte
 
 ## Follow the splash
 
-| **Frozen splash**                                                                                               | **Waterline**                                                                                         |
-| --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Frozen splash**                                                                                                           | **Waterline**                                                                                                     |
+| --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | [![Front row at the falls · Frozen splash](../../../../renders/Frozen-Splash.webp)](../../../../renders/Frozen-Splash.webp) | [![A ripple, frame by frame · Waterline](../../../../renders/Waterline.webp)](../../../../renders/Waterline.webp) |
 
 **Explore** &nbsp; [christmas](christmas/README.md) · [monitors](monitors/README.md) · [redwoods](redwoods/README.md)

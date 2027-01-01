@@ -16,8 +16,8 @@ Look at the crown from the ground, then from above. Follow the branch groups in 
 
 ## Ground cover and the canopy
 
-| **Through the ferns**                                                                                                                                         | **Clear valley**                                                                                                           |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| **Through the ferns**                                                                                                                                                     | **Clear valley**                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | [![Up in the crowns · Through the ferns](../../../../../docs/reviews/rock-contact/through-the-ferns.png)](../../../../../docs/reviews/rock-contact/through-the-ferns.png) | [![A river winds through a sunlit valley](../../../../../docs/studio/valley-clear.webp)](../../../../../docs/studio/valley-clear.webp) |
 
 ---

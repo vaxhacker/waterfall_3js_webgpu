@@ -12,8 +12,8 @@ Start with the display and sampling helpers, then pick a subject. Compare the sa
 
 ## Two live subjects
 
-| **Hydrodynamics**                                                                                                                                            | **Waterfall Designer**                                                                                                                             |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Hydrodynamics**                                                                                                                                                        | **Waterfall Designer**                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [![Topographic view of the current in the Hydrodynamics window](../../../../../docs/studio/hydrodynamics-chart.png)](../../../../../docs/studio/hydrodynamics-chart.png) | [![The moving grid and handles of Waterfall Designer](../../../../../docs/studio/waterfall-designer.webp)](../../../../../docs/studio/waterfall-designer.webp) |
 
 ---
