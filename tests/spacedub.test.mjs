@@ -768,6 +768,41 @@ test('Machine holds its pitch and stereo tail through split blocks and a trip to
   }
 })
 
+test('Machine samples Drift on the next control tick while a disconnected stereo tail rings', () => {
+  // With Orbit stopped, the first random drift target arrives in the
+  // 128-frame tick containing 710 ms. The shortest path at Size 71
+  // carries that change to the output another 5263.65 samples later.
+  const rate = 48000, stop = 12288
+  const tick = Math.floor(.71 * rate / 128) * 128
+  const frame = { ...initial, audioDubModel: 1, audioDubSize: 71, audioDubCenter: 490, audioDubSwing: 0, audioDubDrift: 0 }
+  const delay = Math.floor(rate * .0713 * (.26 + .018 * frame.audioDubSize))
+  const input = [480, 701].map(hz =>
+    Float32Array.from({ length: stop }, (_, i) => .08 * Math.sin(2 * Math.PI * hz * i / rate)))
+  function take(size, edit = rate) {
+    const unit = worklet(m.dubSource, frame)
+    const out = [new Float32Array(rate), new Float32Array(rate)]
+    for (let i = 0; i < rate;) {
+      if (i === edit) unit.port.onmessage({ data: { ...frame, audioDubDrift: 28 } })
+      const end = Math.min(rate, i + size, i < stop ? stop : rate, i < edit ? edit : rate)
+      const part = x => x.subarray(i, end)
+      unit.process([i < stop ? input.map(part) : []], [out.map(part)])
+      i = end
+    }
+    for (const ear of out) assert.ok(ear.every(Number.isFinite))
+    return out
+  }
+  const still = take(128), live = take(128, tick)
+  const early = take(512, tick - 1), late = take(64, tick + 1)
+  for (const ear of [0, 1]) {
+    assert.equal(early[ear].findIndex((x, i) => x !== live[ear][i]), -1)
+    for (const [output, start] of [[live, tick], [late, tick + 128]]) {
+      const first = output[ear].findIndex((x, i) => x !== still[ear][i])
+      assert.ok(first >= start + delay && first < start + delay + 128, JSON.stringify({ ear, start, first }))
+      assert.ok(output[ear].some((x, i) => Math.abs(x - still[ear][i]) > .0001))
+    }
+  }
+})
+
 test('an empty Original tape keeps flutter in step until either channel wakes it', () => {
   for (const extraOversampling of [false, true]) for (const retune of [false, true]) {
     const rate = 8000

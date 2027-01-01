@@ -22,9 +22,15 @@ export function mistbankRoom(
     return b + .5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
   }
 
+  // For a one-pole smoother with pole p, reciprocal power gain is
+  // 1 + 4 sin²(πf/rate) p/(1-p)². Match at 4 kHz, where repeated passes
+  // make a small treble error audible. Compute once per room, outside
+  // the sample loop. Below the reference rate we keep the old voicing.
+  const ratio = rate > 48000 ? (Math.sin(Math.PI * 4000 / 48000) / Math.sin(Math.PI * 4000 / rate)) ** 2 : 1
+
   // A size edit crossfades two complete sets of fixed tap positions. Ignore
   // intermediate destinations during the fade, then pick up the latest one.
-  function bank(frames: number, cubic = false) {
+  function bank(frames: number, stages: number, cubic = false) {
     // Walls and main paths advance in lockstep. The processor uses
     // whole frames here. Keep one write position per bank and
     // leave the modulation on the moving diffusers in scatter().
@@ -35,11 +41,24 @@ export function mistbankRoom(
     if (sharedHeads) taps.fill(1, 0, 8)
     let blend = 0, low = 1, high = 0, diffusion = 0, motion = 0
     let nextLow = 1, nextHigh = 0, nextDiffusion = 0, nextMotion = 0
-    function tune(size: number, cut: number, light: number, scatter: number, depth: number) {
+    function tune(size: number, cut: number, light: number, scatter: number, depth: number, match: number) {
       target = size
       const pole = Math.tan(Math.PI * Math.min(.47, cut / rate))
       nextLow = (1 - pole) / (1 + pole)
-      nextHigh = 1 - (1 - light) * Math.exp(-2 * Math.PI * 820 * 12 ** light / rate)
+      const omega = 2 * Math.PI * 820 * 12 ** light
+      nextHigh = 1 - (1 - light) * Math.exp(-omega / rate)
+      if (match > 0 && ratio > 1) {
+        const p = (1 - light) * Math.exp(-omega / 48000)
+        // A moving linear tap with fractional part u loses power in
+        // proportion to u(1-u), averaging 1/6. Four wall diffusers per
+        // ear, one per late path. Static and cubic reads need no allowance.
+        const loss = cubic || !depth ? 0 : (stages) / 6
+        const strength = ratio * p / (1 - p) ** 2 + loss * (ratio - 1)
+        // Domine, serva resonantiam. APL  2÷1+(1+4×strength)*0.5
+        // Take the positive root in a form that stays exact at zero loss.
+        const high48 = 2 / (1 + Math.sqrt(1 + 4 * strength))
+        nextHigh += match * (high48 - nextHigh)
+      }
       nextDiffusion = .68 * scatter
       nextMotion = depth * rate * .00036
       if (!to) {
@@ -150,7 +169,7 @@ export function mistbankRoom(
     return { advance, tune, paths, loss, move, scatter }
   }
 
-  const near = bank(.086 * rate), far = bank(.112 * rate, music)
+  const near = bank(.086 * rate, 4), far = bank(.112 * rate, 1, music)
   const walls = near.paths(2), paths = far.paths(8)
   // Four local walls and four later paths from across the room. The upper
   // eight entries address the left and right chains of all-pass sections.
@@ -158,8 +177,8 @@ export function mistbankRoom(
     1.37, 2.53, 3.79, 5.71, 1.69, 2.21, 4.37, 6.1]
   const weights = [.58, -.43, .34, .24, -.52, .39, .31, -.23]
   let cross = 0, nextCross = 0, direct = 1, nextDirect = 1
-  function tuneEarly(size: number, cut: number, light: number, scatter: number, depth: number, send: number) {
-    near.tune(size, cut, light, scatter, depth)
+  function tuneEarly(size: number, cut: number, light: number, scatter: number, depth: number, send: number, match = 0) {
+    near.tune(size, cut, light, scatter, depth, match)
     nextDirect = 1 / Math.sqrt(1 + send * send)
     nextCross = send * nextDirect
     if (first) {
@@ -196,8 +215,8 @@ export function mistbankRoom(
   const left = [1, -1, -1, 1, 1, -1, 1, -1], right = [1, 1, -1, -1, -1, -1, 1, 1]
   const norm = Math.SQRT1_2 / 2
   let first = true, drive = 0, nextDrive = 0
-  function tuneLate(size: number, cut: number, light: number, scatter: number, depth: number, decay: number) {
-    far.tune(size, cut, light, scatter, depth)
+  function tuneLate(size: number, cut: number, light: number, scatter: number, depth: number, decay: number, match = 0) {
+    far.tune(size, cut, light, scatter, depth, match)
     let power = 0
     for (let k = 0; k < 8; k++) {
       // A Schroeder section adds its delay to the mean transit time,
