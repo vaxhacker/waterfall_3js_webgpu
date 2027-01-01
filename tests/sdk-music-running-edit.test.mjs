@@ -685,3 +685,34 @@ test('an edit never fades back into the last note of a strum when the widest gap
   assert.equal(sound.length, 9 * rounds)
   agree(sound, struck().filter(([at]) => at < rounds * 2))
 })
+
+test('a song that nothing moves shares one frame between updates, also with a modulation app switched off', async t => {
+  // Each new frame copies about 30,000 values. With LFO Studio switched off that took 35 ms
+  // an update, longer than the update lasts.
+  const project = new api.MusicProject()
+  t.after(() => project.close())
+  const plain = ({ ...frame }) => frame
+  const route = { key: 'audioMixWf33Pan', bit: 1, amount: .5 }
+  for (const [name, off, routed] of [['all apps on', [], false], ['LFO Studio off', ['lfo'], true], ['all apps off', ['lfo', 'sensor', 'octopus'], true]]) {
+    if (routed && !Object.keys(project.settings.routes).length) project.route(route)
+    project.bypassedApps = off
+    for (const offline of [false, true]) {
+      const first = project.playbackFrame(1, offline), message = name + (offline ? ', export' : ', playback')
+      assert.equal(project.playbackFrame(1.02, offline), first, message)
+      assert.deepEqual(plain(project.frame(1.02, offline, true)), plain(first), message + ' plays the same values')
+      // A caller of frame() may write to its result, and the song must not notice.
+      const own = project.frame(1.02, offline, true)
+      own.audioLevel = 3
+      assert.notEqual(project.playbackFrame(1.04, offline).audioLevel, 3, message)
+      project.tune({ audioLevel: project.settings.audioLevel === 40 ? 41 : 40 })
+      const next = project.playbackFrame(1.06, offline)
+      assert.notEqual(next, first, message + ' after an edit')
+      assert.equal(next.audioLevel, project.settings.audioLevel)
+    }
+  }
+  assert.deepEqual(Object.keys(project.settings.routes), [route.key], 'the connection is kept')
+  project.bypassedApps = []
+  assert.notEqual(project.playbackFrame(1.1), project.playbackFrame(1.4), 'an LFO moves the dial again')
+  assert.notEqual(project.playbackFrame(1.1).audioMixWf33Pan, project.playbackFrame(1.4).audioMixWf33Pan)
+  assert.equal(project.settings.audioMixWf33Pan, 0, 'and never the song')
+})
