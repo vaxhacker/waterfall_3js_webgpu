@@ -1630,3 +1630,26 @@ test('Ping-Pong continues the return trip after Pause and changes direction live
   run(transport.start + 10 * tick)
   assert.equal(transport.playing, false)
 })
+
+for (const track of [1, 2]) {
+  test('Ping-Pong resumes only the current attack and the pad held through the turn on track ' + track, async t => {
+    const { s, song, transport, run } = desk(t)
+    const notes = []
+    song.receive('Wf33', 0)
+    song.setConstellation({ eightings: listen(t, 'eightings', notes) })
+    s.clock(120, 8)
+    s.setStep(track, 1, { note: 48, velocity: 62, gate: 100, time: 8 })
+    s.setStep(track, 2, { note: 52, velocity: 90, gate: 100, time: 3 })
+    s.setStep(track, 4, { note: 55, velocity: 78, gate: 100, time: 1 })
+    if (track !== 1) s.setRouting(1, { feed: { source: track, stage: 'channel' } })
+    const tick = 15 / s.tempo
+    transport.pingPong = true
+    await transport.play()
+    run(transport.start + 11.5 * tick)
+    transport.pause()
+    notes.length = 0
+    await transport.play()
+    run(transport.start + 1.6 * tick)
+    agree(since(notes, transport.start), [[0, 62], [0, 78], [1.5 * tick, 90]], 'resumed attacks')
+  })
+}

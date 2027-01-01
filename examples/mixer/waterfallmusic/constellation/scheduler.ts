@@ -616,6 +616,17 @@ export function startRack(
       // mixer edits leave the sounding voices alone.
       if (sustains && grid && clock === start && count === beat) {
         const down = heldKeys(score, grid, start - sounding.base).held
+        if (sounding.returning && loop?.bounce) {
+          // Only this step's attacks and notes tied across the far turn can
+          // already be down. Earlier steps have yet to play on the way back.
+          const tick = 15 / score.tempo
+          const turn = (loop.bounce.start + loop.bounce.length) * tick
+          for (const hit of down.keys()) {
+            const begin = score.stepTime(hit.at)
+            if (begin < sounding.to - tick - epsilon && begin + hit.duration! < turn - epsilon)
+              down.delete(hit)
+          }
+        }
         // At its origin a song has none, but chosen bars can.
         if (start > origin || down.size) played.chase = { time: start, held: down, resume: { notes: held } }
       }
