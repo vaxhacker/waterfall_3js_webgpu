@@ -9,6 +9,12 @@ export function peakDb(amplitude = 0) {
     ? Math.min(6, Math.max(-60, amplitudeDb(amplitude))) : -60
 }
 
+/** Minimum time between reads at a covered edge. A visible face uses
+ * the instrument's own clock. A fully hidden instrument stops instead. */
+export function meterDelay(fraction: number) {
+  return fraction < .18 ? 200 : fraction < .48 ? 80 : 0
+}
+
 // A strip scrolled into view or a newly selected rack should paint on
 // the same frame as the rest of the console. Separate periods preserve
 // the usual slower sampling at a partially covered edge.
@@ -111,7 +117,7 @@ export class VisibleMeter implements ReactiveController {
     const running = this.shown && this.active()
     // Only slow a background readout whose face is mostly covered by
     // another pane. Direct input, audio and the scene use their own clocks.
-    const interval = Math.max(this.interval, this.fraction < .18 ? 200 : this.fraction < .48 ? 80 : 0)
+    const interval = Math.max(this.interval, meterDelay(this.fraction))
     if (this.timer && (!running || interval !== this.cadence)) {
       this.timer()
       this.timer = undefined

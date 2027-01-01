@@ -12,6 +12,7 @@ import { formatDb } from '@waterfallsim/studio/ui/level-reading'
 import { wheelStep } from '@waterfallsim/studio/ui/press-drag'
 import { SceneGesture } from '@waterfallsim/studio/ui/scene-gesture'
 import { shareSpectrum, SignalTraces } from '@waterfallsim/studio/ui/signal-traces'
+import { meterDelay } from '@waterfallsim/studio/ui/visible-meter'
 import { watchMeter } from '@waterfallsim/studio/ui/window-stack'
 import style from './styles/eq-plot.css'
 
@@ -159,6 +160,16 @@ export class EqPlot extends LitElement {
   private timer: number | undefined
   private frame: number | undefined
   private lastDraw = -Infinity
+  private delay = 0
+  private readonly coverage = (visible: boolean, fraction: number) => {
+    const delay = meterDelay(fraction)
+    // A window crossing the plot changes only the display clock. Keep the
+    // analyser attached while visible and leave a frozen trace untouched.
+    if (visible && delay !== this.delay) this.cancelDraw()
+    this.delay = delay
+    this.visible = visible
+    this.follow()
+  }
   private visible = false
   private unwatch: (() => void) | undefined
   private reader: ReturnType<EQScope['open']> | undefined
@@ -173,10 +184,7 @@ export class EqPlot extends LitElement {
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   override connectedCallback() {
     super.connectedCallback()
-    this.unwatch = watchMeter(this, visible => {
-      this.visible = visible
-      this.follow()
-    })
+    this.unwatch = watchMeter(this, this.coverage)
     document.addEventListener('visibilitychange', this.follow)
   }
   override disconnectedCallback() {
@@ -223,10 +231,13 @@ export class EqPlot extends LitElement {
     this.traces?.paint()
     shareSpectrum(this.scope)
   }
-  private stop(retain = false) {
+  private cancelDraw() {
     clearTimeout(this.timer)
     if (this.frame !== undefined) cancelAnimationFrame(this.frame)
     this.timer = this.frame = undefined
+  }
+  private stop(retain = false) {
+    this.cancelDraw()
     this.reader?.close()
     this.reader = undefined
     if (!retain) this.clear()
@@ -278,8 +289,8 @@ export class EqPlot extends LitElement {
         this.waterfall,
       )
     } else this.clear()
-    if (this.studio && !this.reduced.matches) this.frame = requestAnimationFrame(this.nextFrame)
-    else this.timer = window.setTimeout(this.draw, this.reduced.matches ? 180 : 80)
+    if (this.studio && !this.reduced.matches && !this.delay) this.frame = requestAnimationFrame(this.nextFrame)
+    else this.timer = window.setTimeout(this.draw, Math.max(this.delay, this.reduced.matches ? 180 : 80))
   }
   /** A bead rides from each point to where a moving band is right now. */
   private showMoves(running = true) {
