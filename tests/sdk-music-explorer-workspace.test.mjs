@@ -335,3 +335,31 @@ test('Go to follows the path that Details shows, also through names with a slash
   assert.equal(tree.selected, field.id)
   assert.equal(documents.save(), saved)
 })
+
+test('Instrument pins and edits reach a device that was added after the first pin', async t => {
+  const { api, window, desktop, shell, project, tree, history, settle } = await page(t)
+  await desktop.open('lfo')
+  await settle()
+  const face = shell.shadowRoot.querySelector('#desktop-lfo instrument-view')
+  const send = async (name, detail) => {
+    face.dispatchEvent(new window.CustomEvent(name, { detail, bubbles: true, composed: true }))
+    await settle()
+  }
+  const ids = name => Array.from(tree.nodes.find(row => row.id === '~' + name).children, row => decodeURIComponent(row.id.split('/').at(-1)))
+  await send('pin-setting', 'depthC')
+  const uid = api.addTo(project, 'Master', 'strip:EQ')
+  await settle()
+  const device = () => api.devicesOn(project, 'Master').find(row => row.uid === uid)
+  const field = api.deviceControls(project, device()).find(row => row.studioKey && /gain/i.test(row.label))
+  const address = 'Master/' + uid + '#' + field.key
+  await send('pin-setting', field.studioKey)
+  assert.deepEqual(ids('favorites'), ['modulation/lfo/C#depthC', address])
+  assert.ok(face.pins.includes(field.studioKey), 'the face shows the new pin')
+  await send('tune', { [field.studioKey]: 3 })
+  assert.equal(project.settings[field.studioKey], 3)
+  assert.deepEqual(ids('recent'), [address])
+  // The same face must not offer a pin for a device that Undo took away.
+  while (device()) assert.ok(history.undo())
+  await settle()
+  assert.ok(!face.pins.includes(field.studioKey))
+})

@@ -2,24 +2,37 @@
 // Store their Music addresses in the desk library, separate from Sim's pins.
 import { ExplorerCollections, collectionStorage } from '@waterfallmusic/sdk/explorer-collections'
 import { songNodes, type SongNode } from '@waterfallmusic/sdk/explorer-nodes'
+import type { MusicHistory } from '@waterfallmusic/sdk/history'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import type { Field } from '@waterfallsim/studio/ui/fields'
 import { manualField } from '@waterfallsim/studio/ui/recent-settings'
 import type { LitElement } from 'lit'
 
-export function ownerBookmarks(shell: LitElement, project: MusicProject, signal: AbortSignal) {
+/** The devices on each strip, without reading a single dial. */
+const installed = (rows: readonly SongNode[]) =>
+  rows.flatMap(row => (row.id === 'modulation' ? [] : (row.children ?? []).map(child => child.id))).join()
+
+export function ownerBookmarks(
+  shell: LitElement,
+  project: MusicProject,
+  history: MusicHistory,
+  signal: AbortSignal,
+) {
   const library = new ExplorerCollections()
   let addresses: Map<Field, string> | undefined
+  let devices = ''
   function index() {
     if (addresses) return addresses
     const entries = new Map<Field, string>()
+    const rows = songNodes(project)
+    devices = installed(rows)
     const walk = (node: SongNode) => {
       if (node.id.endsWith('/destinations')) return
       if (node.field?.studioKey) entries.set(node.field.studioKey, node.id)
       else node.children?.forEach(walk)
     }
-    songNodes(project).forEach(walk)
+    rows.forEach(walk)
     addresses = entries
     return entries
   }
@@ -41,6 +54,17 @@ export function ownerBookmarks(shell: LitElement, project: MusicProject, signal:
   project.addEventListener(
     'tracks',
     e => {
+      addresses = undefined
+      refresh(e)
+    },
+    { signal },
+  )
+  // A device comes, goes or changes places on a track that stays, so there is
+  // no 'tracks' event. Look once per step, never on each edit of a drag.
+  history.addEventListener(
+    'change',
+    e => {
+      if (!addresses || devices === installed(songNodes(project))) return
       addresses = undefined
       refresh(e)
     },
