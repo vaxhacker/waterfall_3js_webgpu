@@ -180,7 +180,8 @@ export async function bursts(path: OfflinePath) {
     // Keep the signed cut in the readout. A boost crosses the midpoint
     // on the way up, then drops back through it during recovery.
     const falling = cut !== null && cut > 0
-    const mid = before !== null && after !== null && cut !== null && Math.abs(cut) > 0.25 ? (before + after) / 2 : null
+    const mid =
+      before !== null && after !== null && cut !== null && Math.abs(cut) > 0.25 ? (before + after) / 2 : null
     function first(start: number, stop: number, attack: boolean) {
       if (mid === null) return null
       const down = attack === falling
