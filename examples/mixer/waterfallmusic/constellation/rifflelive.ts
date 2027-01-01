@@ -111,14 +111,17 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, addres
     input,
     ready,
     update(p, _root, bpm) {
-      if (tempo === bpm && previous && samePlayback(previous, p)) return
+      const plan = livePlan(p)
+      const pinned = plan.lock || plan.hold >= 0
+      // Undo can bring back another page without moving a dial.
+      const restored = pinned && shelf.restored()
+      if (tempo === bpm && previous && !restored && samePlayback(previous, p)) return
       const first = !previous
       tempo = bpm
       previous = p
-      const plan = livePlan(p)
       send({ plan, tempo: bpm })
-      if (!plan.lock && plan.hold < 0) shelf.drop()
-      else if (first) {
+      if (!pinned) shelf.drop()
+      else if (first || restored) {
         // The last output closed with its processor. Its page plays on.
         const sound = shelf.read()
         const scale = ctx.sampleRate / (sound?.rate ?? 1)

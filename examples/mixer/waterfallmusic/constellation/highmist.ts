@@ -456,7 +456,9 @@ export function create(
     update(p) {
       if (closed) return
       current = p
-      if (previous && dials.every(d => previous![d.key] === p[d.key])) return
+      // Undo can bring back another room without moving a dial.
+      const restored = !!p.freeze && shelf.restored()
+      if (previous && !restored && dials.every(d => previous![d.key] === p[d.key])) return
       if (!p.dry) {
         original?.disconnect()
         original = undefined
@@ -467,7 +469,7 @@ export function create(
       }
       send?.(roomPlan(p, ctx.sampleRate))
       if (!p.freeze) shelf.drop()
-      else if (!previous) restore()
+      else if (!previous || restored) restore()
       previous = { ...p }
     },
     close() {
