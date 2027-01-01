@@ -63,6 +63,74 @@ test('steady playback reuses only the private patch and still ticks through edit
   assert.ok(tick(.16) !== tick(.18), 'sample PX every tick')
 })
 
+test('playback patch keeps offline and isolated PX reads out of live controls', t => {
+  const song = new api.MusicProject()
+  t.after(() => song.close())
+  song.addMidiTrack()
+  song.sequence.clock(120, 16)
+  song.audio.enabled = true
+  const key = 'audioMixFallsPan'
+  const pattern = song.sequence.pattern(1)
+  pattern.on = true
+  pattern.sync = false
+  Object.assign(pattern.lanes[0], { key, low: -50, high: 50, glide: 0 })
+  pattern.lanes[0].values.splice(0, 2, 0, 100)
+  song.sequence.setPattern(1, pattern)
+  song.update(0, 0)
+  assert.equal(song.live[key], -50)
+  assert.equal(song.frame(.125, true, true)[key], 50)
+  assert.equal(song.live[key], -50)
+  assert.equal(song.frame(.125)[key], 50)
+  assert.equal(song.live[key], -50)
+  song.update(.125, .125)
+  assert.equal(song.live[key], 50)
+  song.sequence.setPattern(1, { ...pattern, on: false })
+  song.tune({ octopus: { source: 'octopusInput', targets: [{ key, low: -50, high: 50, at: 50, home: 0, curve: 1 }] } })
+  // An unrouted Octopus arm can move under a held controller without any song edit.
+  let amount = 9
+  song.chain.held = () => new Map([[key, { valueIn: () => amount }]])
+  song.update(.15, .025)
+  assert.equal(song.live[key], 9)
+  amount = 38
+  song.update(.175, .025)
+  assert.equal(song.live[key], 38)
+})
+
+test('playback patch follows undo and changing songs on the same desk', t => {
+  const song = new api.MusicProject()
+  const transport = new api.MusicTransport(song)
+  const documents = new api.MusicDocuments(song, transport)
+  const history = new api.MusicHistory(documents)
+  t.after(() => {
+    history.close()
+    transport.close()
+    song.close()
+  })
+  let heard
+  song.audio.updateScene = (_paused, design) => { heard = design.audioWf33X }
+  const check = expected => {
+    song.update(.2, .02)
+    assert.equal(heard, expected)
+    song.update(.22, .02)
+    assert.equal(heard, expected)
+  }
+  song.tune({ audioWf33X: -33 })
+  history.look()
+  const earlier = documents.save()
+  check(-33)
+  song.tune({ audioWf33X: 21 })
+  history.look()
+  check(21)
+  assert.ok(history.undo())
+  check(-33)
+  assert.ok(history.redo())
+  check(21)
+  documents.load(earlier)
+  check(-33)
+  assert.ok(history.undo())
+  check(21)
+})
+
 test('an edit borrows only unchanged independent voices from the current playback', async t => {
   const { s, song, ctx, transport, run } = desk(t)
   s.clock(180, 8)

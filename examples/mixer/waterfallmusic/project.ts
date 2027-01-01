@@ -1452,7 +1452,6 @@ export class MusicProject extends EventTarget {
   /** Note receivers synthesize pitch. The other instruments retain their own
    * engine and use the selected MIDI part as a velocity gate plus CC7/10/11. */
   frame(seconds: number, offline = false, scheduled = false) {
-    this.steady = undefined
     const s = this.performance
     const out = modulate(s, seconds, offline ? 0 : this.chain)
     this.sequence.automate(out, seconds, offline ? 0 : this.chain, s)
@@ -1488,12 +1487,17 @@ export class MusicProject extends EventTarget {
         out[key] = Math.max(-100, Math.min(100, out[key] + shift))
       }
     }
+    // An offline or isolated read may be at a different time with different
+    // gates. Only the running desk can publish its controls to the panels.
+    if (!offline && scheduled) {
+      this.steady = undefined
+      this.liveFrame =
+        s.routes === this.settings.routes && s.octopus === this.settings.octopus
+          ? out
+          : { ...out, routes: this.settings.routes, octopus: this.settings.octopus }
+    }
     // WF-33 is supplied via the external strip input. Never double its score
     // with the simulator's autonomous voice.
-    this.liveFrame =
-      s.routes === this.settings.routes && s.octopus === this.settings.octopus
-        ? out
-        : { ...out, routes: this.settings.routes, octopus: this.settings.octopus }
     const returns = out.avenue?.TapeA?.patch.power || out.avenue?.TapeB?.patch.power
     return Object.assign(copyValues(out), {
       audioWf33: 0,
@@ -1506,7 +1510,7 @@ export class MusicProject extends EventTarget {
   private playbackFrame(seconds: number) {
     // The audio clock still advances every tick. Between edits an unmodulated
     // desk can share its private patch instead of copying every dial twice.
-    // Public frame() calls always build their own writable result and replace liveFrame.
+    // Public frame() calls always build their own writable result.
     const s = this.settings
     if (
       this.sequence.hasAutomation ||
