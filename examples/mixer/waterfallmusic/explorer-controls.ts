@@ -529,7 +529,8 @@ function effectControls(
       const { choices, ...range } = spec
       const side = /^[LR][a-z]/.test(key) && !key.startsWith('Limiter')
       // A filter and its own switch have one name on the face.
-      const title = /[a-z]On$/.test(key) ? spec.label + ' enabled' : spec.label
+      const filter = key.endsWith('On') ? avenueDials[key.slice(0, -2)] : undefined
+      const title = filter?.label === spec.label ? spec.label + ' enabled' : spec.label
       const label = side ? key[0] + ' · ' + title : title
       const control = dial(
         {
