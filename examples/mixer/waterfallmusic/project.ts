@@ -31,7 +31,9 @@ import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/sc
 import { copyValues } from '@waterfallsim/studio/scene/frames'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
 import { patchView } from '@waterfallsim/studio/scene/recipe'
+import { feedsBack } from '@waterfallsim/studio/scene/route-plan'
 import {
+  carryFeedback,
   modulate,
   respectSourcePower,
   retuneEdit,
@@ -405,6 +407,7 @@ export class MusicProject extends EventTarget {
   private setTracks(tracks: MusicTracks, opening?: object) {
     this.layout = readTrackLayout(tracks)
     if (opening) {
+      this.liveFeedback = undefined
       this.visit = opening
       this.opened = ++this.nextOwner
       this.wf33Program = undefined
@@ -486,6 +489,7 @@ export class MusicProject extends EventTarget {
             if (typeof slot === 'string' && !isReturnId(slot) && next.get(slot) !== owner)
               this.releaseStrip(slot)
         }
+        if (this.visit !== state.scene) this.liveFeedback = undefined
         this.visit = state.scene
         this.opened = state.opened
         this.wf33Program = state.wf33Program
@@ -1312,6 +1316,8 @@ export class MusicProject extends EventTarget {
   private inputs = new Map<InputId, number>()
   private at = 0
   private cached: Settings | undefined
+  private liveFeedback: Settings | undefined
+  private offlineFeedback: Settings | undefined
   private offsets: Partial<Record<Parameter, number>> = {}
   private liveFrame: Settings | undefined
   get live() {
@@ -1397,6 +1403,7 @@ export class MusicProject extends EventTarget {
   }
   private changed = () => {
     this.cached = undefined
+    this.offlineFeedback = undefined
     this.steady = undefined
     this.pendingChange = this.depth > 0
     if (this.pendingChange) return
@@ -1428,6 +1435,10 @@ export class MusicProject extends EventTarget {
     const s = this.cached ?? (this.resting.length ? this.settings : this.receiver.editBase())
     // Removing and restoring a device or strip must not resample the song's modulation clock.
     const playing = performancePatch(s, this.resting)
+    // A note edit or a fader move replaces the settings but keeps the clock.
+    // Retune from the last played phase even after one of those edits.
+    if (this.liveFeedback && this.liveFeedback !== playing && this.liveFeedback.lfoClock === playing.lfoClock)
+      carryFeedback(this.liveFeedback, playing)
     const volume = patch.audioLevel !== undefined && Object.keys(patch).length === 1
     // Supplying the assignments explicitly keeps a hand edit of a resting
     // Octopus input from writing through its arms into the saved patch.
@@ -1485,6 +1496,18 @@ export class MusicProject extends EventTarget {
    * engine and use the selected MIDI part as a velocity gate plus CC7/10/11. */
   frame(seconds: number, offline = false, scheduled = false) {
     const s = this.performance
+    // Fresh writable frames must share the patch's feedback checkpoint.
+    // Otherwise every tick replays up to 30 seconds and then looks like a
+    // long seek. Keep a separate clock for a bounce and none for isolated reads.
+    if (scheduled && Object.keys(s.routes).some(key => feedsBack(s, key))) {
+      if (offline) {
+        if (this.offlineFeedback) carryFeedback(this.offlineFeedback, s)
+        else this.offlineFeedback = s
+      } else {
+        if (!this.liveFeedback || this.liveFeedback.lfoClock !== s.lfoClock) this.liveFeedback = this.settings
+        carryFeedback(this.liveFeedback, s)
+      }
+    }
     const out = modulate(s, seconds, offline ? 0 : this.chain)
     this.sequence.automate(out, seconds, offline ? 0 : this.chain, s)
     respectSourcePower(this.settings, out)
@@ -1594,6 +1617,7 @@ export class MusicProject extends EventTarget {
     }
   }
   close() {
+    this.liveFeedback = this.offlineFeedback = undefined
     this.sequence.removeEventListener('change', this.changed)
     this.sampler.removeEventListener('change', this.changed)
     this.receiver.removeEventListener('change', this.changed)
