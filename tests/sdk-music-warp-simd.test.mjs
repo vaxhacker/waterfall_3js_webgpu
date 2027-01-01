@@ -8,7 +8,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: resolve('examples/mixer'),
     contents: `
-      export { WarpReader } from '@waterfallmusic/sdk/devices/one-warp'
+      export { WarpReader, readSample } from '@waterfallmusic/sdk/devices/one-warp'
       export { prepareWarpSearch } from '@waterfallmusic/sdk/devices/warp-simd'
     `,
   },
@@ -101,6 +101,24 @@ function render(engine, reverse, quality, length = 32768, loop = false, l = left
   }
   return out
 }
+
+test('a straight Warp pass uses the same fractional frames as the sample reader on either side', () => {
+  const lo = 57, len = 192, hi = lo + len
+  for (const reverse of [false, true]) for (const speed of [.5, 1, 1.5, 2]) {
+    const cursor = { lo, hi, len, reverse, pos: 0, speed, mode: 'sample', loopStart: 0, loopEnd: len, seam: 0 }
+    const patch = { warp: 1, warpStyle: 0, warpAnchor: 50, warpTarget: 50, warpQuality: 2,
+      warpProtect: 0, grainMs: 10, pingPong: 0 }
+    const reader = new fast.WarpReader(cursor, left, right, patch, 48000, 48000 * speed, 120, 220)
+    for (let frame = 0; frame < len; frame += speed) {
+      reader.process(cursor, true)
+      // The final half-frame reflects at the trim instead of using the next sample.
+      const offset = frame <= len - 1 ? frame : 2 * (len - 1) - frame
+      const pos = reverse ? hi - 1 - offset : lo + offset
+      assert.equal(reader.left, fast.readSample(left, pos, lo, hi - 1, speed))
+      assert.equal(reader.right, fast.readSample(right, pos, lo, hi - 1, speed))
+    }
+  }
+})
 
 test('spreading two markers in all six Warp styles keeps the same stereo samples with and without SIMD', () => {
   function drag(engine, warpStyle) {
