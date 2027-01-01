@@ -671,6 +671,17 @@ test('a meter that would cut drawn notes past the maximum bar count keeps the ol
   await settle()
   assert.equal(s.length, 24)
   assert.equal(root.querySelector('.timing [role=alert]'), null)
+  const said = () => root.querySelector('.timing [role=alert]')?.textContent
+  ;(await openMenu(field)).find(row => row.dataset.id === '3/4').click()
+  await settle()
+  assert.match(said(), /Choose a bar long enough/)
+  // Without the roll any meter fits, so the message must not stay.
+  s.setNotes(1, undefined)
+  await settle()
+  assert.equal(said(), undefined)
+  ;(await openMenu(field)).find(row => row.dataset.id === '3/4').click()
+  await settle()
+  assert.deepEqual([s.length, field.value, said()], [12, '3/4', undefined])
 })
 
 test('the export key waits for the song and then says what went wrong', async t => {

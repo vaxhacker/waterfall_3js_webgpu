@@ -185,6 +185,11 @@ export class MusicToolbar extends ClockPanel {
   }
   private status = ''
   private meterError = ''
+  /** The song that refused the last choice. Any edit can have made room, so the message goes. */
+  private refusedAt = -1
+  private get refusal() {
+    return this.refusedAt === this.transport.project.sequence.version ? this.meterError : ''
+  }
   /** Where the hand holds the song, in beats. The song itself plays on until it lets go. */
   private scrubbed: number | undefined
   private levels: [number, number] = [0, 0]
@@ -308,6 +313,7 @@ export class MusicToolbar extends ClockPanel {
             set(name)
           } catch (error) {
             this.meterError = (error as Error).message
+            this.refusedAt = s.version
           }
           this.requestUpdate()
         },
@@ -346,7 +352,7 @@ export class MusicToolbar extends ClockPanel {
         })}
         ${edge(true)}${edge(false)}
       </div>
-      ${this.meterError ? html`<p role="alert">${this.meterError}</p>` : null}
+      ${this.refusal ? html`<p role="alert">${this.refusal}</p>` : null}
     </div>`
   }
   private readonly bounce = async () => {
@@ -405,7 +411,7 @@ export class MusicToolbar extends ClockPanel {
        </soft-key>
        <slide-digits class="time" .label=${'Time'}></slide-digits>
      </div>
-     ${guard([t, s.bars, s.chosenBars, beats, s.signature.unit, t.loop, t.pingPong, start, length, this.meterError], () => this.timing())}
+     ${guard([t, s.bars, s.chosenBars, beats, s.signature.unit, t.loop, t.pingPong, start, length, this.refusal], () => this.timing())}
      <drag-number slot="pace" .label=${'BPM'} .value=${s.tempo} .min=${30} .max=${300} .reset=${120}
        @number-change=${(e: CustomEvent<number>) => s.clock(e.detail)}></drag-number>
      <drag-number slot="feel" .label=${'Swing'} .unit=${'%'} .value=${settings.audioSwing} .max=${50} .reset=${0}
