@@ -213,6 +213,68 @@ test('response changes settle back to the same signal with no residual from the 
   assert.ok(energy(ears) < 1e-18)
 })
 
+test('Studio pan suppresses the sidebands of a 16-sample gain staircase', async () => {
+  // Pan a 250 Hz tone to alternate ears every 64 ms for four pan cycles.
+  // A gain held for 16 samples has images around 48000 / 16 = 3000 Hz.
+  // Measure the last full cycle so the switch and carrier land on exact bins.
+  const n = 6144, rate = 48000, modulation = rate / n
+  const input = Float32Array.from({ length: n }, (_, i) => .25 * Math.sin(2 * Math.PI * 250 * i / rate))
+  const left = { ...studio(7), audioFieldMic1Pan: -100 }
+  const frames = [fieldFrame(left), fieldFrame({ ...left, audioFieldMic1Pan: 100 })]
+  const module = await prepareStudioBlock()
+  for (const implementation of [undefined, module]) {
+    const host = start(left, implementation)
+    const signal = new Float32Array(n), silent = block(), other = block()
+    for (let cycle = 0; cycle < 4; cycle++) {
+      for (let i = 0; i < n; i += 128) {
+        if (i === 0 || i === n / 2) host.port.onmessage({ data: frames[i ? 1 : 0] })
+        host.process([[input.subarray(i, i + 128), silent], []], [[signal.subarray(i, i + 128), other]])
+      }
+    }
+    const carrier = powerAt([signal], 250)
+    assert.ok(carrier > 1)
+    assert.ok(powerAt([signal], 250 + modulation) > .01 * carrier, 'pan must actually move')
+    for (const centre of [2750, 3250]) for (const side of [-modulation, modulation]) {
+      const image = powerAt([signal], centre + side)
+      assert.ok(image < 1e-9 * carrier, 'pan image at ' + (centre + side) + ' Hz exceeds −90 dBc')
+    }
+  }
+})
+
+test('live Studio edits stay in Wasm, including a room change halfway through a turn', async () => {
+  const mix = { ...studio(1), audioFieldMic8Model: 5, audioFieldMic8Send: 50 }
+  const fast = start(mix, await prepareStudioBlock()), ref = start(mix)
+  const wave = Float32Array.from({ length: 128 }, (_, i) => .2 * Math.sin(2 * Math.PI * i / 128))
+  const data = [[wave, block()], []]
+  const a = [block(), block()], b = [block(), block()]
+  let hits = 0
+  const process = fast.block.process
+  fast.block.process = (...args) => {
+    const hit = process(...args)
+    if (hit) hits++
+    return hit
+  }
+  // Exercise a desk with no meter watcher, then resume reading the peaks.
+  fast.remaining = ref.remaining = 0
+  for (let i = 0; i < 240; i++) {
+    if (i === 0 || i === 25) mix.audioFieldMic1Aim = i === 0 ? 135 : 12
+    if (i === 4) mix.audioFieldRigWet = 30
+    if (i === 7) mix.audioFieldMic8Pan = 85
+    if ([0, 4, 7, 9, 25].includes(i)) {
+      for (const host of [ref, fast]) host.port.onmessage({ data: fieldFrame(mix) })
+    }
+    if (i === 230) for (const host of [ref, fast]) host.port.onmessage({ data: 'watch' })
+    ref.process(data, [a])
+    fast.process(data, [b])
+    assert.deepEqual(b, a)
+    assert.deepEqual(fast.peaks, ref.peaks)
+  }
+  assert.equal(hits, 240)
+  assert.equal(fast.m[0].edits[0], 0, 'the unattended ramp finished')
+  assert.equal(fast.m[7].edits[0], 0)
+  assert.ok(fast.peaks[7] > 0)
+})
+
 test('Wasm and JS share filter history through edits, metering and variable block sizes', async () => {
   const module = await prepareStudioBlock()
   assert.ok(module instanceof WebAssembly.Module)

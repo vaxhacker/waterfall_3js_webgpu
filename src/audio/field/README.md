@@ -32,14 +32,20 @@ The Field worklet serializes the functions in `voicing.ts`. Each stand keeps its
 
 The weights are shared by the preview and the worklet. In the packed array the quad rows occupy slots 0–7 and the stereo rows occupy 8–11. Both rows describe contributions to the two output ears. Never infer capsule polarity from bar length.
 
+### WebAssembly and live edits
+
+Field Recorder compiles the optional 128-frame Studio kernel alongside the worklet. The kernel mixes stationary and moving stands into two direct and two room-send buffers. The worklet keeps the room, output limiter and meter reporting in JavaScript. Cabinet keeps its per-sample path.
+
+Both paths share filter history, current values and targets. On each Studio edit, the worklet lists which coefficients still need to move. The block mixer follows those targets sample by sample with a 12 ms time constant. At 48 kHz this avoids the extra tones around 3 kHz caused by stepping a pan every 16 frames. A second edit starts from the current value, including when only Room changes during a turn.
+
+The headphone delay, stand removal fades, other block sizes and a missing module still use JavaScript. Original response keeps its previous timing. Run the Studio pan and live edit tests in `tests/field-studio.test.mjs` after changing the smoothing or shared memory layout.
+
+The readable kernel is in `tools/mic-wasm/kernel.wat`. After changing the pickup or voice equations, update the corresponding equations there. With WABT 1.0.39 available, run `node tools/mic-wasm/generate.mjs` from the project root to refresh the inline bytes in `block.ts`. Add `--check` to compare without writing. The released site and offline player need no compiler or external file.
+
+### Listen in mono
+
+Try Broad ribbon with one centred, level stand, Room at zero and identical audio on the two input channels. At Aim 90° the opposite faces can give strong left and right signals that cancel when summed. Check the mono mix or bring Width to zero before committing. For a source heard only on the left, the null moves with the stand. At Across 50%, Reach 0, Height 125 cm and Tilt 0°, try Aim +53° at Bank, +43° at Pool or +32° at Crest.
+
 ---
 
 [↑ audio](../README.md) · [Postcards](../../../docs/postcards/README.md) · [WaterfallSim](../../../README.md)
-
-### WebAssembly and live edits
-
-Field Recorder compiles the optional 128-frame Studio kernel alongside the worklet. The kernel mixes settled stands into two direct and two room-send buffers. The worklet keeps the room, output limiter and meter reporting in JavaScript. Cabinet keeps its per-sample path.
-
-The kernel and JavaScript use the same filter memory. A change returns processing to JavaScript for half a second while the coefficients settle. Other block sizes, a moving head-shadow delay and a missing module use the same JavaScript path. Original response always runs in JavaScript.
-
-The readable kernel is in `tools/mic-wasm/kernel.wat`. After changing the pickup or voice equations, update the corresponding equations there. With WABT 1.0.39 available, run `node tools/mic-wasm/generate.mjs` from the project root to refresh the inline bytes in `block.ts`. Add `--check` to compare without writing. The released site and offline player need no compiler or external file.

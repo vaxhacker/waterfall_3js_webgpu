@@ -1,10 +1,11 @@
-;; Studio microphones, one settled 128-frame block. See room-processor.ts
-;; for the reference mix, live edits, head shadow and shared room return.
+;; Studio microphones, one 128-frame block. See room-processor.ts
+;; for the reference mix, head shadow, stand removal and shared room return.
 ;; All offsets below are bytes. Inputs are six planar f32 arrays at 0.
 ;; Four planar f64 results at 3072 preserve direct and send precision.
 ;; 7168 holds six high-band states. 7232 holds sample-rate constants.
-;; Eight slots of 512 bytes start at 8192. The worklet shares all state
-;; with these routines, so a switch of execution path needs no crossfade.
+;; 7296 holds the 12 ms smoothing coefficient. Eight slots of 512 bytes
+;; start at 8192. Their targets start at 12288 with the same stride.
+;; Both hosts see the same state, so switching needs no crossfade.
 (module
   (memory (export "memory") 1 1)
 
@@ -91,8 +92,19 @@
         (call $low (local.get $x) (f64.load (i32.const 7288)) (local.get $s))
         (f64.load (i32.const 7288)) (i32.add (local.get $s) (i32.const 8))))))
 
+  ;; Byte 416 counts the indices in bytes 417..444. At each sample,
+  ;; move only the edited coefficients. The target for each f64 is 4096
+  ;; bytes above its current value. JS uses the same list and recurrence.
+  (func $move (param $p i32) (param $n i32)
+    (local $at i32)
+    (loop $coefficient
+      (local.set $at (i32.add (local.get $p)
+        (i32.shl (i32.load8_u offset=416 (i32.add (local.get $p) (local.get $n))) (i32.const 3))))
+      (drop (call $follow (f64.load offset=4096 (local.get $at)) (f64.load (i32.const 7296)) (local.get $at)))
+      (br_if $coefficient (local.tee $n (i32.sub (local.get $n) (i32.const 1))))))
+
   (func (export "run") (param $end i32)
-    (local $p i32) (local $i i32) (local $o i32)
+    (local $p i32) (local $i i32) (local $o i32) (local $n i32)
     (local $al f64) (local $ar f64) (local $fl f64) (local $fr f64) (local $rl f64) (local $rr f64)
     (local $ha f64) (local $hb f64) (local $hc f64) (local $hd f64) (local $he f64) (local $hf f64)
     (local $l f64) (local $r f64) (local $mean f64) (local $fast f64)
@@ -117,6 +129,8 @@
       (local.set $p (i32.const 8192))
       (loop $stand
         (if (f64.ne (f64.load offset=400 (local.get $p)) (f64.const 0)) (then
+          (if (local.tee $n (i32.load8_u offset=416 (local.get $p)))
+            (then (call $move (local.get $p) (local.get $n))))
           ;; Keep the summation order of the JS stereo and quad matrices.
           ;; The front high bands combine stereo and quad at the same bearing.
           (local.set $l (f64.add (f64.add (f64.add (f64.add (f64.add (f64.mul (f64.load offset=0 (local.get $p)) (local.get $fl))

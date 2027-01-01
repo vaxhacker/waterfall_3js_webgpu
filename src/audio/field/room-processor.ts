@@ -49,12 +49,15 @@ const smooth = (s, x, n) => {
 // delayed, darker copy. Transfer only the difference so a centre image
 // stays put and the dry mono sum and mono early reflections are unchanged.
 const earLag = Math.max(1, Math.round(sampleRate*.00018)), shadow = ease(850)
-const crossSlew = 1-Math.exp(-1/(sampleRate*.012))
+const studioSlew = 1-Math.exp(-1/(sampleRate*.012))
 // A slot uses 28 coefficients, 8 colour states and 14 Studio states.
 // Two extra values in the shared layout carry the active flag and peak.
-function slot(shared) {
+function slot(block) {
+  const shared = block?.state
   return {
-    current: shared ? shared.subarray(0,28) : new Float64Array(28), target: new Float64Array(28),
+    current: shared ? shared.subarray(0,28) : new Float64Array(28),
+    target: block?.target ?? new Float64Array(28),
+    edits: block?.edits ?? new Uint8Array(29),
     side: new Float32Array(earLag), pos: 0, low: 0, cross: 0, blend: 0,
     memory: shared ? shared.subarray(28,36) : new Float64Array(8),
     response: studioVoice(sampleRate, shared?.subarray(36,50)), active: false,
@@ -134,8 +137,14 @@ class WaterRoom {
       }
     }
     if (paths) this.reflections=true
-    this.settling=first ? 0 : roomSettle
     if (first) this.p.set(t)
+    // Motion at the desk also delivers the current room. Skip the 27
+    // per-sample updates if no room gain or delay is moving.
+    this.settling=0
+    for(let i=0;i<t.length;i++) if(this.p[i]!==t[i]) {
+      this.settling=roomSettle
+      break
+    }
   }
   read(buf,offset) {
     let i = this.pos - offset
@@ -206,7 +215,7 @@ function colour(x, coef, state, o) {
 class FieldRoom extends AudioWorkletProcessor {
   constructor({processorOptions:frame}) {
     super()
-    this.block = studioBlock(frame.block, sampleRate)
+    this.block = studioBlock(frame.block, sampleRate, studioSlew)
     this.m = Array.from({length:8},(_,j)=>slot(this.block?.slots[j]))
     this.split = splitHigh(sampleRate, this.block?.split)
     this.studio = 0
@@ -238,9 +247,19 @@ class FieldRoom extends AudioWorkletProcessor {
     // the regular pickup matrix before retiring the extra filters.
     if (frame.mics.some(m => m && m.studio)) this.studio = Infinity
     else if (this.studio === Infinity) this.studio = roomSettle
-    // Edit in JS until over 40 time constants of the 12 ms slew have
-    // passed. Only the settled 128-frame mix goes through the block kernel.
-    this.settling = first ? 0 : Math.ceil(sampleRate * .5)
+    // Index only moving coefficients. Rebuild from the live position, so a
+    // second edit or a room update cannot cut short a turn already in flight.
+    // The first byte counts the indices in the remaining 28 bytes.
+    this.settling = 0
+    if (this.studio) for (let j=0;j<8;j++) {
+      const voice=this.m[j], edits=voice.edits
+      let count=0
+      if (voice.active) for (let k=0;k<28;k++) {
+        if (voice.current[k]!==voice.target[k]) edits[++count]=k
+      }
+      edits[0]=count
+      if (count) this.settling=Math.ceil(sampleRate*.5)
+    }
     this.room.configure(frame.space,first)
   }
   process(ins,outs) {
@@ -248,9 +267,8 @@ class FieldRoom extends AudioWorkletProcessor {
     const measuring=this.remaining>0
     const s=ins[0],q=ins[1],l=outs[0][0],r=outs[0][1],room=this.room
     const a=s[0],b=s[1],c=q[0],d=q[1],e=q[2],f=q[3]
-    const fast=this.block && this.studio===Infinity && !this.settling && l.length===128
+    const fast=this.block && this.studio===Infinity && l.length===128
       && this.block.process(this.m,s,q,measuring ? this.peaks : undefined)
-    if (this.settling) this.settling=Math.max(0,this.settling-l.length)
     if (fast) {
       const mix=this.block.mix
       for(let i=0;i<128;i++){
@@ -277,8 +295,16 @@ class FieldRoom extends AudioWorkletProcessor {
         const voice=this.m[j]
         if (!voice.active) continue
         const p=voice.current
+        // Holding a moving pan for 16 frames adds sidebands around 3 kHz
+        // at 48 kHz. Studio follows each sample. Keep Original unchanged.
+        if (studio) {
+          const edits=voice.edits
+          for(let k=edits[0];k>0;k--) {
+            const n=edits[k]
+            p[n]+=(voice.target[n]-p[n])*studioSlew
+          }
+        } else if (update) smooth(p,voice.target,this.step)
         if (update) {
-          smooth(p,voice.target,this.step)
           if(voice.removing) {
             let peak=0
             for(let k=0;k<12;k++) peak+=Math.abs(p[k])
@@ -305,7 +331,7 @@ class FieldRoom extends AudioWorkletProcessor {
           n=voice.response.right
         }
         if(voice.cross || voice.blend) {
-          voice.blend+=crossSlew*(voice.cross-voice.blend)
+          voice.blend+=studioSlew*(voice.cross-voice.blend)
           const cross=voice.blend*voice.side[voice.pos]
           voice.low+=shadow*((m-n)-voice.low)
           voice.side[voice.pos]=voice.low
@@ -331,6 +357,16 @@ class FieldRoom extends AudioWorkletProcessor {
       room.step(sendL,sendR)
       l[i]=soft(left*room.p[7]+room.left*room.p[8])
       r[i]=soft(right*room.p[7]+room.right*room.p[8])
+    }
+    // After 40 time constants, round off the last floating-point residue.
+    // Do this before the meter early return, including unattended live desks.
+    if(this.settling && (this.settling-=l.length)<=0) {
+      this.settling=0
+      for(let j=0;j<8;j++) {
+        const voice=this.m[j]
+        if(voice.edits[0] && voice.active) voice.current.set(voice.target)
+        voice.edits[0]=0
+      }
     }
     if(!measuring) return true
     this.remaining=Math.max(0,this.remaining-l.length)
