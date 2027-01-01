@@ -45,7 +45,13 @@ function browser(t) {
     const page = Object.assign(new EventTarget(), {
       ...storage,
       document: Object.assign(new EventTarget(), { hidden: false }),
-      localStorage: { getItem: key => local.get(key) ?? null, setItem: (key, value) => void local.set(key, value) },
+      localStorage: {
+        get length() { return local.size },
+        key: n => [...local.keys()][n] ?? null,
+        getItem: key => local.get(key) ?? null,
+        setItem: (key, value) => void local.set(key, value),
+        removeItem: key => void local.delete(key),
+      },
       // The page's own clock stands still, apart from its patience with the disk.
       setTimeout(work, ms) {
         if (ms === 2000) return void (impatient && setTimeout(work, 20))
@@ -641,4 +647,75 @@ test('resetting an empty score after a failed save replaces the old tempo and ke
   assert.equal(JSON.parse(tab.stored.song).tempo, 120)
   assert.deepEqual(disk.rows('earlier').map(row => row.song), [first])
   assert.equal((await tab.reload()).song(), empty)
+})
+
+
+test('closing a tab before the database opens keeps the song for a fresh tab until a successful save', async t => {
+  const { open, disk, local } = browser(t)
+  const first = await open(new Map(), { impatient: true })
+  first.project.sequence.clock(143)
+  await first.leave()
+  const drafts = () => [...local.keys()].filter(k => k.startsWith('waterfallmusic.songs.pending.'))
+  assert.equal(drafts().length, 1)
+  const next = await open()
+  assert.equal(next.project.sequence.tempo, 143)
+  disk.size = 0
+  await next.second()
+  assert.equal(drafts().length, 1, 'a failed database write leaves the only copy')
+  disk.size = Infinity
+  next.project.sequence.clock(162)
+  await next.second()
+  assert.equal(drafts().length, 0)
+  await next.leave()
+  assert.equal((await open()).project.sequence.tempo, 162)
+})
+
+test('without IndexedDB the latest song and Swap back keep separate frozen recordings', async t => {
+  const { open } = browser(t)
+  const page = { indexedDB: { open() { throw new DOMException('denied', 'SecurityError') } } }
+  let tab = await open(new Map(), { page })
+  const shelf = () => {
+    const output = { sampleRate: 48000 }
+    api.ownSounds(output, () => tab.project.scene)
+    return api.soundShelf(output, 'highmist', 'Falls')
+  }
+  const parts = value => [Float32Array.of(value, -0, -value), Float32Array.of(.375)]
+  const freeze = (tempo, value) => {
+    tab.project.sequence.clock(tempo)
+    shelf().keep({ parts: parts(value), size: 512 })
+  }
+  const check = (tempo, value) => {
+    assert.equal(tab.project.sequence.tempo, tempo)
+    assert.deepEqual(shelf().read(), { rate: 48000, size: 512, parts: parts(value) })
+  }
+  freeze(132, .25)
+  tab.documents.clear()
+  freeze(154, .5)
+  await tab.leave()
+  tab = await open(tab.memory, { page })
+  check(154, .5)
+  tab.documents.revert()
+  check(132, .25)
+  await tab.leave()
+  tab = await open()
+  check(132, .25)
+  tab.documents.revert()
+  check(154, .5)
+})
+
+test('an immediate pagehide during the visibility save does not serialize or submit the song twice', async t => {
+  const { open, disk } = browser(t)
+  const tab = await open()
+  tab.project.sequence.clock(149)
+  let saves = 0
+  const { save } = tab.documents
+  tab.documents.save = () => { saves++; return save.call(tab.documents) }
+  tab.page.document.hidden = true
+  tab.page.document.dispatchEvent(new Event('visibilitychange'))
+  const turn = disk.turn
+  tab.page.dispatchEvent(new Event('pagehide'))
+  assert.equal(saves, 1)
+  assert.equal(disk.turn, turn)
+  await settled(disk)
+  assert.equal(tab.stored.song, tab.song())
 })

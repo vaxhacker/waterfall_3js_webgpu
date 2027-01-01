@@ -27,9 +27,45 @@ interface Kept {
   readonly held?: HeldSounds | undefined
   readonly otherHeld?: HeldSounds | undefined
 }
+/** Only a page leaving before IndexedDB is available needs text copies of
+ * recordings. Keep the original bytes and the device-specific metadata. */
+function pack(sounds?: HeldSounds) {
+  if (!sounds) return
+  return Array.from(sounds, ([name, sound]) => [
+    name,
+    {
+      ...sound,
+      parts: sound.parts.map(part => {
+        const bytes = new Uint8Array(part.buffer, part.byteOffset, part.byteLength)
+        let text = ''
+        for (let i = 0; i < bytes.length; i += 8192)
+          text += String.fromCharCode(...bytes.subarray(i, i + 8192))
+        return btoa(text)
+      }),
+    },
+  ])
+}
+
+function unpack(rows?: [string, { rate: number; parts: string[] }][]): HeldSounds | undefined {
+  if (!rows) return
+  return new Map(
+    rows.map(([name, sound]) => {
+      if (!Number.isFinite(sound.rate) || sound.rate <= 0) throw Error('Invalid recording')
+      const parts = sound.parts.map(text => {
+        const raw = atob(text)
+        const bytes = new Uint8Array(raw.length)
+        for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i)
+        return new Float32Array(bytes.buffer)
+      })
+      return [name, { ...sound, parts }] as const
+    }),
+  )
+}
+
 /** A song that this page may open. Without a lock it belongs to another tab. */
 interface Found {
   readonly newest: Kept | undefined
+  readonly draft?: Kept | undefined
   /** The newest one and the earlier state, as long as nobody has tried them. */
   readonly copies: Kept[]
   readonly release: (() => void) | undefined
@@ -62,7 +98,7 @@ export class SongKeeper {
   private desk: Desk | undefined
   private found: Found[] = []
   private started = false
-  private temporary: string | null = null
+  private temporary = false
   /** The name of this song on the disk. This tab holds the lock on it. */
   private id: string | undefined
   /** What is on the disk under this name. */
@@ -108,47 +144,84 @@ export class SongKeeper {
   /** Look for the song of this tab, or else for those of closed ones. A browser that
    * keeps nothing, or does not answer, opens the page as on a first visit. */
   async find() {
-    // A first visit can end before IndexedDB opens. Try this tab's file first.
-    // Like a duplicated tab it gets a new name once the disk is ready.
-    try {
-      this.temporary = this.tabValue(pending)
-      if (this.temporary) {
-        const { song, other } = JSON.parse(this.temporary)
-        if (typeof song === 'string' && (other === undefined || typeof other === 'string'))
-          this.found.push({
-            copies: [{ id: '', used: 0, song, other }],
-            newest: undefined,
-            release: undefined,
-          })
-      }
-    } catch {
-      // A broken or inaccessible temporary copy must not hide a good one on disk.
-    }
+    const mine = this.tabValue(key)
     await Promise.race([
-      this.search().catch(() => undefined),
+      this.search(mine).catch(() => undefined),
       new Promise(resolve => this.page.setTimeout(resolve, patience)),
     ])
+    const rank = ({ copies: [first] }: Found) => (first?.id === mine ? Infinity : (first?.used ?? 0))
+    this.found.sort((a, b) => rank(b) - rank(a))
   }
-  private async search() {
+  /** A closing tab might never get a database connection. Give every such tab
+   * its own name so that it cannot replace another tab's unsaved song. */
+  private drafts() {
+    const copies = new Map<string, Kept>()
+    const read = (text: string | null, expected?: string) => {
+      if (!text) return
+      try {
+        // Older temporary copies in session storage had no id or timestamp.
+        const { id = crypto.randomUUID(), used = 0, song, other, held, otherHeld } = JSON.parse(text)
+        if (typeof id !== 'string' || !id || (expected && id !== expected) || !Number.isFinite(used)) return
+        if (typeof song !== 'string' || (other !== undefined && typeof other !== 'string')) return
+        if ((copies.get(id)?.used ?? -1) < used)
+          copies.set(id, { id, used, song, other, held: unpack(held), otherHeld: unpack(otherHeld) })
+      } catch {
+        // A broken temporary copy must not hide a good one on disk.
+      }
+    }
+    read(this.tabValue(pending))
+    try {
+      const store = this.page.localStorage
+      const prefix = pending + '.'
+      for (let i = 0; i < store.length; i++) {
+        const name = store.key(i)
+        if (name?.startsWith(prefix)) read(store.getItem(name), name.slice(prefix.length))
+      }
+    } catch {
+      // Session storage may still have the song.
+    }
+    return copies
+  }
+
+  private async search(mine: string | null) {
+    const options = (id: string): LockOptions =>
+      id === mine ? { signal: AbortSignal.timeout(handover) } : { ifAvailable: true }
+    for (const draft of this.drafts().values()) {
+      const release = await this.claim(draft.id, options(draft.id))
+      if (this.started) return release?.()
+      if (release || draft.id === mine || !this.page.navigator.locks)
+        this.found.push({ release, draft, newest: undefined, copies: [draft] })
+    }
     const db = await this.connect()
-    const look = async (id: string, options: LockOptions) => {
-      const release = await this.claim(id, options)
+    const look = async (id: string) => {
+      const previous = this.found.findIndex(candidate => candidate.draft?.id === id)
+      const found = this.found[previous]
+      const release = found ? found.release : await this.claim(id, options(id))
+      if (!release && id !== mine && !found) return
       // Read it once it is held, so that the last words of a closing tab are in it.
       const read = db.transaction(stores)
-      const copies = await Promise.all(
+      const records = await Promise.all(
         stores.map(name => done<Kept | undefined>(read.objectStore(name).get(id))),
       )
-      // Too late, or another tab has just taken it.
-      if (this.started || (!release && options.ifAvailable)) return release?.()
-      this.found.push({ release, newest: copies[0], copies: copies.filter(copy => copy !== undefined) })
+      if (this.started) {
+        if (!found) release?.()
+        return
+      }
+      const newest = records[0]
+      const copies = records.filter(copy => copy !== undefined)
+      const draft = found?.draft
+      // A page can disappear after a commit but before its completion callback.
+      if (draft && (!newest || draft.used > newest.used)) copies.unshift(draft)
+      const candidate = { release, newest, copies, draft }
+      if (found) this.found[previous] = candidate
+      else this.found.push(candidate)
     }
-    const mine = this.tabValue(key)
-    if (mine) await look(mine, { signal: AbortSignal.timeout(handover) })
+    if (mine) await look(mine)
     const songs = await done<Kept[]>(db.transaction('songs').objectStore('songs').getAll())
     const closed = songs.filter(({ id }) => id !== mine).sort((a, b) => b.used - a.used)
     for (const { id } of closed) {
-      if (this.found.filter(({ copies }) => copies.length).length >= choices) break
-      await look(id, { ifAvailable: true })
+      if (this.started || this.found.filter(({ newest }) => newest).length >= choices) break
+      await look(id)
     }
   }
 
@@ -157,6 +230,7 @@ export class SongKeeper {
   readonly restore = (documents: MusicDocuments) => {
     this.started = true
     this.id = this.saved = this.proven = undefined
+    this.temporary = false
     this.dirty = false
     for (let found = this.found[0]; found; found = this.found[0]) {
       const copy = found.copies.shift()
@@ -171,9 +245,10 @@ export class SongKeeper {
         continue
       }
       // The copy of a song that another tab has open gets a name of its own later.
+      this.temporary = !!found.draft
       if (found.release) {
         this.id = copy.id
-        this.proven = copy
+        if (copy !== found.draft) this.proven = copy
         if (copy === found.newest) this.saved = copy
       }
       // What came from the earlier state or from another tab is not stored yet.
@@ -218,6 +293,7 @@ export class SongKeeper {
     // The first one is open now. The others are free for the next tab.
     for (const { release } of this.found.splice(0).slice(1)) release?.()
     this.desk = desk
+    if (this.temporary && this.saved) this.retire()
     this.checked = Date.now()
     const { documents } = desk
     const { project, transport } = documents
@@ -243,12 +319,11 @@ export class SongKeeper {
   }
   /** Get a place for a new song. It stays empty until there is something to keep. */
   private async settle() {
-    await this.connect()
     if (this.id === undefined) {
-      const id = crypto.randomUUID()
-      await this.claim(id)
-      this.id = id
+      this.id = crypto.randomUUID()
+      await this.claim(this.id)
     }
+    await this.connect()
     if (this.dirty) this.plan()
   }
 
@@ -274,16 +349,48 @@ export class SongKeeper {
     )
   }
 
-  /** The reload copy lives only in this tab, until a normal save replaces it. */
-  private carry(text: string | null) {
-    if (text === this.temporary) return
-    try {
-      if (text === null) this.page.sessionStorage.removeItem(pending)
-      else this.page.sessionStorage.setItem(pending, text)
-      this.temporary = text
-    } catch {
-      // Session storage can be disabled or too small for a large file.
+  /** A tab's own copy also works when presets have filled shared storage.
+   * Bound the emergency encoding so a long recording cannot stall shutdown. */
+  private carry(kept: Kept) {
+    const { id, used, song, other, held, otherHeld } = kept
+    const plain = { id, used, song, other }
+    let bytes = 0
+    for (const shelf of [held, otherHeld])
+      for (const sound of shelf?.values() ?? []) for (const part of sound.parts) bytes += part.byteLength
+    const audio = bytes > 0 && bytes <= 4_000_000
+    const text = JSON.stringify(audio ? { ...plain, held: pack(held), otherHeld: pack(otherHeld) } : plain)
+    const put = (storage: 'sessionStorage' | 'localStorage', name: string) => {
+      try {
+        this.page[storage].setItem(name, text)
+        this.temporary = true
+      } catch {
+        if (!audio) return
+        try {
+          this.page[storage].setItem(name, JSON.stringify(plain))
+          this.temporary = true
+        } catch {
+          // A full or disabled store leaves the other one available.
+        }
+      }
     }
+    this.remember(id)
+    put('sessionStorage', pending)
+    put('localStorage', pending + '.' + id)
+  }
+
+  private retire() {
+    if (!this.temporary) return
+    try {
+      this.page.sessionStorage.removeItem(pending)
+    } catch {
+      // Tab storage can be disabled independently.
+    }
+    try {
+      this.page.localStorage.removeItem(pending + '.' + this.id)
+    } catch {
+      // A committed song also wins by timestamp on the next launch.
+    }
+    this.temporary = false
   }
 
   /** A page that goes away also notes that its song was the last one in use. */
@@ -291,7 +398,7 @@ export class SongKeeper {
     const { db, id, desk } = this
     if (!desk || desk.closed) return
     if (!this.dirty && !(leaving && this.saved && !this.writing)) return
-    if (!leaving && (!db || id === undefined)) return
+    if (id === undefined) return
     try {
       const { documents } = desk
       const began = performance.now()
@@ -302,13 +409,7 @@ export class SongKeeper {
       this.cost = performance.now() - began
       if (!this.saved && !this.writing && !this.proven && !other && !held && song === emptySong()) {
         this.dirty = false
-        this.carry(null)
-        return
-      }
-      if (!db || id === undefined) {
-        // Pagehide cannot await the opening or the lock. Keep the portable files
-        // for this tab and leave the edit due if the browser brings the page back.
-        this.carry(JSON.stringify({ song, other }))
+        this.retire()
         return
       }
       const kept: Kept = {
@@ -318,6 +419,10 @@ export class SongKeeper {
         other,
         held,
         otherHeld,
+      }
+      if (!db) {
+        this.carry(kept)
+        return
       }
       const latest = this.writing ?? this.saved
       const same =
@@ -348,7 +453,7 @@ export class SongKeeper {
         if (this.writing !== kept) return
         this.writing = undefined
         if (this.temporary) {
-          this.carry(null)
+          this.retire()
           this.remember(id)
         }
         if (!leaving && !desk.closed) this.prove(kept, documents)
@@ -408,6 +513,7 @@ export class SongKeeper {
     return new Promise<(() => void) | undefined>(resolve => {
       const hold = (lock: Lock | null) =>
         lock ? new Promise<void>(release => resolve(release)) : resolve(undefined)
+      if (!this.page.navigator.locks) return resolve(undefined)
       this.page.navigator.locks.request(`${key}:${id}`, options, hold).catch(() => resolve(undefined))
     })
   }
