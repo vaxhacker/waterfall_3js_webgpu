@@ -26,7 +26,7 @@ Edit its manifest and restart the development server. Change `scene` and `paused
 
 To try a separate configuration, copy either manifest to `.cache/preview/product.json` and run `npm run play -- --manifest=.cache/preview/product.json`. The server selects the engine from the file.
 
-The [WaterfallCore guide](packages/waterfall-core/README.md) covers the public API, schema, package boundaries and the steps to build another host. Use the [schema](packages/waterfall-core/product.schema.json) for editor completion.
+The [WaterfallCore guide](packages/waterfall-core/README.md) covers the public API, schema, package boundaries and the steps to build another host. Use the [schema](packages/waterfall-core/product.schema.json) for editor completion. The [illustrated walkthrough](docs/architecture/waterfallsuite/README.md) shows two custom products, the build workflow and the audio inventory.
 
 ```text
 products/

@@ -2,12 +2,14 @@
 
 A product is one versioned JSON document. WaterfallCore turns it into a working site. An app is a window within a running product. The same Music desktop can open a different window and use different shortcuts without another launcher.
 
+Follow the [illustrated walkthrough](waterfallsuite/README.md) to build two custom configurations and trace their audio assets.
+
 | Owner | Responsibilities |
 | --- | --- |
 | [WaterfallSim](../../products/waterfallsim/product.json) | Title and wordmark, simulation selection, initial scene, clock and window |
 | [WaterfallMusic](../../products/waterfallmusic/product.json) | Workstation selection, opening window, shortcuts, song recovery and wallpaper catalog |
 | [WaterfallCore](../../packages/waterfall-core/README.md) | Schema, launch, pages, workers, UI, simulation, graphics, instruments, recording, DSP, persistence, artwork and audio assets |
-| [Suite build](../../build/README.md) | Site URLs, compatibility redirects, shared hosting, release optimizations and optional example gallery |
+| [Suite build](../../build/README.md) | Site URLs, compatibility redirects, shared hosting, publication checks and optional example gallery |
 | [Examples](../../examples/README.md) | Independent demonstrations and integration tests using public imports |
 
 ## Build and runtime boundaries
@@ -15,6 +17,8 @@ A product is one versioned JSON document. WaterfallCore turns it into a working 
 The [parser](../../packages/waterfall-core/manifest.mjs) validates a document and takes an immutable snapshot. The [builder](../../packages/waterfall-core/build.mjs) uses that snapshot for both the HTML and the selected launch entry. A document cannot select a script, package path or executable hook. The public CLI and the development server resolve engine files relative to the SDK. A new product can live outside this checkout.
 
 The [simulator](../../packages/waterfall-core/src/launch.ts) uses the configured scene and clock on a fresh visit. Existing links, recovery and saved window state take precedence. [Music](../../packages/waterfall-core/music/waterfallmusic/launch.ts) owns one desktop and one transport per page. Its [song storage](../../packages/waterfall-core/music/waterfallmusic/song-keeper.ts) uses the stable slug, including the original `waterfallmusic.songs` key. Keep that slug when changing the display name.
+
+The [optimized simulator builder](../../packages/waterfall-core/editions.mjs) assembles the hashed web bundles, workers and portable HTML for both the SDK and the suite site. The suite adds hosting metadata and verifies the fingerprint before Core writes the entry pages.
 
 The [audio manifest](../../packages/waterfall-core/audio.mjs) supplies both hosted and offline editions. Add recordings to their reviewed catalog and the Core asset directory. The inventory check compares each path, archive ID and byte payload. Avoid introducing product-specific processors, worklets or sample directories.
 
