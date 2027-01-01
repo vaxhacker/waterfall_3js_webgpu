@@ -25,6 +25,44 @@ function agree(heard, due, label) {
 const settle = async () => { for (let i = 0; i < 20; i++) await null }
 const inOrder = list => list.toSorted((a, b) => a[0] - b[0])
 
+test('steady playback reuses only the private patch and still ticks through edits and modulation', t => {
+  const song = new api.MusicProject()
+  t.after(() => song.close())
+  song.addMidiTrack()
+  song.sequence.setStep(1, 1, { note: 48, velocity: 100 })
+  let last
+  song.audio.updateScene = (_paused, design, seconds, _area, _mix, _waiting, origin) => {
+    last = { design, seconds, origin }
+  }
+  const tick = seconds => {
+    song.update(seconds, .02, 8)
+    assert.equal(last.seconds, seconds)
+    assert.equal(last.origin, 8)
+    return last.design
+  }
+  const first = tick(0)
+  assert.ok(first === tick(.02))
+  assert.deepEqual(song.performance, song.settings)
+  const read = song.frame(.02, false, true)
+  assert.ok(read !== first)
+  read.audioWf33X = first.audioWf33X + 1
+  assert.equal(tick(.04).audioWf33X, first.audioWf33X)
+  song.tune({ audioWf33X: 13 })
+  assert.equal(tick(.06).audioWf33X, 13)
+  song.hold({ audioWf33X: 90 })
+  assert.equal(tick(.08).audioWf33X, 90)
+  song.hold({})
+  assert.equal(tick(.1).audioWf33X, 13)
+  song.connect('audioWf33X', 1, true)
+  assert.ok(tick(.12) !== tick(.14), 'sample the LFO every tick')
+  song.connect('audioWf33X', 1, false)
+  const pattern = song.sequence.pattern(1)
+  pattern.on = true
+  song.sequence.setPattern(1, pattern)
+  assert.ok(song.sequence.hasAutomation)
+  assert.ok(tick(.16) !== tick(.18), 'sample PX every tick')
+})
+
 test('an edit borrows only unchanged independent voices from the current playback', async t => {
   const { s, song, ctx, transport, run } = desk(t)
   s.clock(180, 8)
