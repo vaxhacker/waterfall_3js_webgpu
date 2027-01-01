@@ -993,7 +993,9 @@ export function deviceControls(project: MusicProject, device: TrackDevice): Song
   const rack = bank === 'constellation' && devices[id]
   // RIFFLE names its own cells below, and its packed words are not listed.
   const names = distinctLabels(
-    riffle ? [] : (spec?.dials.filter(d => !d.actionOnly && Object.hasOwn(patch, d.key)) ?? []),
+    riffle
+      ? []
+      : (spec?.dials.filter(d => !('actionOnly' in d && d.actionOnly) && Object.hasOwn(patch, d.key)) ?? []),
   )
   const dials = new Map<string, DeviceDial>(
     spec?.dials.map(d => [d.key, { ...d, label: names.get(d.key) ?? d.label }] as const),

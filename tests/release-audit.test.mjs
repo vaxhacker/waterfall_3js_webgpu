@@ -5079,7 +5079,7 @@ test('a fader of the Mixer stays under the hand while an LFO moves it', t => {
     assert.deepEqual([held(), tuned], [-18, [-18]], name)
     labWindow.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 7 }))
     assert.equal(held(), -9, `${name} follows again`)
-    input('@keydown')({ key: 'ArrowUp' })
+    input('@keydown')({ key: 'ArrowUp', currentTarget: Object.assign(new EventTarget(), { valueAsNumber: held() }) })
     fader.value = -3
     assert.equal(held(), -9, `${name} with a key down`)
     fader.willUpdate(new Map([['mode', 'Pan']]))
