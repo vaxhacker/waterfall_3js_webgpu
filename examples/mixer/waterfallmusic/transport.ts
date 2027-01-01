@@ -21,7 +21,7 @@ import {
 import { MidiGates } from '@waterfallmusic/sdk/gates'
 import { watchAvenue } from '@waterfallsim/studio/scene/insert'
 import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
-import { finishAudioRender } from '@waterfallsim/sdk/audio/render'
+import { checkAudioRender, finishAudioRender } from '@waterfallsim/sdk/audio/render'
 import { movingEQCandidates } from '@waterfallsim/studio/scene/insert-path'
 import { chooseSpeaker, speakerFailure, speakerReady } from '@waterfallsim/studio/scene/audio-output'
 import { copyHeldSounds, finishHeldCopy, ownSounds } from '@waterfallsim/studio/scene/held-sound'
@@ -2022,6 +2022,39 @@ export function followTail(sure = 0, before = 0, gap = longestEcho) {
 }
 type Tail = NonNullable<ReturnType<ReturnType<typeof followTail>['read']>>
 
+// Check the entire pass before publishing even the first stem. A short
+// subarray copied into a fresh AudioBuffer would silently pad it with zeros.
+async function checkRenderBuffer(raw: AudioBuffer, length: number, pairs: number, signal?: AbortSignal) {
+  if (
+    !raw ||
+    raw.length !== length ||
+    raw.sampleRate !== rate ||
+    raw.numberOfChannels !== 2 * pairs ||
+    typeof raw.getChannelData !== 'function'
+  )
+    throw Error('Offline render returned an incomplete or incompatible buffer. No file was saved.')
+  // A full song can contain millions of samples. Scan in place and let
+  // cancellation through without copying a second set of channel buffers.
+  let until = performance.now() + 8
+  for (let side = 0; side < raw.numberOfChannels; side++) {
+    const data = raw.getChannelData(side)
+    if (!(data instanceof Float32Array) || data.length !== length)
+      throw Error(`Offline render returned an incomplete channel ${side + 1}. No file was saved.`)
+    for (let start = 0; start < length; start += 65536) {
+      const end = Math.min(length, start + 65536)
+      for (let i = start; i < end; i++) {
+        if (!Number.isFinite(data[i]))
+          throw Error(`Offline render returned an invalid sample on channel ${side + 1}. No file was saved.`)
+      }
+      if (performance.now() >= until) {
+        await breathe()
+        signal?.throwIfAborted()
+        until = performance.now() + 8
+      }
+    }
+  }
+}
+
 /** Take one stereo pair, with the sound after its end added to its start. */
 function takePair(raw: AudioBuffer, pair: number, frames: number, skip: number, tail: Tail | undefined) {
   const buffer = new AudioBuffer({ numberOfChannels: 2, length: frames, sampleRate: rate })
@@ -2047,9 +2080,28 @@ interface Pass {
 type Frame = ReturnType<MusicProject['frame']>
 type Routing = ReturnType<typeof songRouting>
 
+type OfflineMixer = SoundMixer<OfflineAudioContext>
+
+// Some older inserts latch their failure on the channel instead of rejecting
+// ready. Check them before a scene update can remove the affected insert.
+function failedInsert(unit: OfflineMixer | NonNullable<ReturnType<OfflineMixer['insert']>>) {
+  if (unit.converter?.state === 'unavailable') return 'Converter'
+  if (unit.gate?.unavailable) return 'Gate'
+  if (unit.warmth?.unavailable) return 'AUDIOWARMER'
+  if (unit.dub?.unavailable) return 'SPACEDUB'
+  if (unit.resonator?.unavailable) return 'Comb'
+  if (unit.rotor?.unavailable) return 'ROT0R'
+  if (unit.flight?.unavailable) return 'TURBULENCE'
+  if (unit.hole?.read().state === 'unavailable') return 'BLKH0LE'
+  if (unit.vent?.read().state === 'unavailable') return 'FUMAR0LE'
+  if (unit.studioEffect?.('RIPTIDE')?.unavailable) return 'RIPTIDE'
+  if (unit.studioEffect?.('MISTBANK')?.unavailable) return 'MISTBANK'
+  if (unit.studioEffect?.('UNDERTOW')?.unavailable) return 'UNDERTOW'
+}
+
 // Only walk the graph on failure. A tap leaves before Main and can hear a
 // muted strip after its inserts. A Pre FX tap skips only its own insert.
-function printsAvenue(
+function printsInsert(
   id: ChannelId,
   taps: readonly AudioTap[],
   frame: Frame,
@@ -2276,19 +2328,32 @@ async function render(
     // A song that nothing moves has one frame for the whole export.
     let last: ReturnType<typeof song.frame> | undefined
     let heard = first
-    const checkAvenue = () => {
+    const requireInsert = (device: string, id: TrackId) => {
+      if (id === 'Master') {
+        if (taps.length) return
+      } else if ((alone && !alone.includes(id)) || !printsInsert(id, taps, heard, routing)) return
+      const label =
+        id === 'Master'
+          ? trackName(id)
+          : isReturn(id)
+            ? song.returnLabel(id === 'TapeA' ? 'A' : 'B')
+            : song.audioLabel(id)
+      throw Error(`${device} is unavailable on ${label}.`)
+    }
+    const checkProcessors = () => {
+      checkAudioRender(ctx)
       for (const [unit, id] of avenues) {
-        if (!unit.unavailable) continue
-        if (id === 'Master') {
-          if (taps.length) continue
-        } else if ((alone && !alone.includes(id)) || !printsAvenue(id, taps, heard, routing)) continue
-        const label =
-          id === 'Master'
-            ? trackName(id)
-            : isReturn(id)
-              ? song.returnLabel(id === 'TapeA' ? 'A' : 'B')
-              : song.audioLabel(id)
-        throw Error(`Waterfall Avenue is unavailable on ${label}.`)
+        if (unit.unavailable) requireInsert('Waterfall Avenue', id)
+      }
+      if (!taps.length) {
+        if (mix.limiter?.state === 'unavailable') requireInsert('Limiter', 'Master')
+        const failed = failedInsert(mix)
+        if (failed) requireInsert(failed, 'Master')
+      }
+      for (const id of channelIds) {
+        const unit = mix.insert?.(id)
+        const failed = unit && failedInsert(unit)
+        if (failed) requireInsert(failed, id)
       }
     }
     const update = () => {
@@ -2346,7 +2411,7 @@ async function render(
       rack = startRack(song, sources, ctx, 0, origin, seconds, wrap ? Infinity : seconds)
       releases.push(rack.close)
       await ready(rack.ready)
-      checkAvenue()
+      checkProcessors()
       // An EQ plays at rest until its processor is there. When that fails, a
       // file that sounds different from the song is worse than none.
       await readyToMove(ctx, () => movingEQCandidates(first))
@@ -2356,6 +2421,8 @@ async function render(
       const skips = taps.length
         ? taps.map(({ bus, stage }) => Math.round(mix.tapSeconds(bus, stage) * rate))
         : [timing ? Math.round((timing.sources + timing.returns + timing.master) * rate) : 0]
+      if (skips.some(skip => !Number.isSafeInteger(skip) || skip < 0 || skip + frames > length + reserve))
+        throw Error('Offline render cannot compensate the processor delay. No file was saved.')
       // A short echo on an early outlet can already be over by the time
       // the last outlet reaches its downbeat. Follow each stereo pair.
       const following = meters.map((_, pair) => followTail(sure, (frames + skips[pair]!) % block, gap))
@@ -2376,11 +2443,11 @@ async function render(
           try {
             signal?.throwIfAborted()
             // Check the last block before an edit can mute or retire its insert.
-            checkAvenue()
+            checkProcessors()
             if (stop < frame) {
               stops.run()
               await ready()
-              checkAvenue()
+              checkProcessors()
               stop = before()
               if (stop < ctx.length) next = pauses.at(stop)
               continue
@@ -2397,7 +2464,7 @@ async function render(
             stops.run()
             // SCRIPTURE and APOLLO request their next recording as the song runs.
             await ready()
-            checkAvenue()
+            checkProcessors()
             // A lane can open its first moving band here.
             await readyToMove(ctx, () => movingEQCandidates(now))
             report(Math.min(frame, frames) / rate)
@@ -2429,7 +2496,11 @@ async function render(
       await pauses.settled?.()
       await finishAudioRender(ctx, signal)
       signal?.throwIfAborted()
-      checkAvenue()
+      checkProcessors()
+      await checkRenderBuffer(raw, length + reserve, skips.length, signal)
+      signal?.throwIfAborted()
+      // Long passes can deliver a queued processor error while scanning.
+      checkProcessors()
       endless ||= tails.some(tail => tail?.audible)
       done += seconds
       report()
@@ -2476,16 +2547,7 @@ async function render(
     // Strips with a file of their own in this set of stems.
     const alone = passes.flatMap(({ only }) => only ?? [])
     const printed = passes.length > 1 ? new Set(alone) : undefined
-    for (const pass of passes) {
-      const pace = new RenderPace()
-      for (;;)
-        try {
-          await mixPass(parts, pass, printed, sure, length, pace)
-          break
-        } catch (error) {
-          pace.again(error)
-        }
-    }
+    for (const pass of passes) await mixPass(parts, pass, printed, sure, length, new RenderPace())
     if (endless) faded?.()
   } finally {
     releaseRender?.()

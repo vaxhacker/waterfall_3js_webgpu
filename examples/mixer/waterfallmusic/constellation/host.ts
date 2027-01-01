@@ -56,8 +56,6 @@ export interface Allowance {
 
 /** How far ahead, in pulses, notes are made ready. */
 export const horizon = 8
-// Two ticks. A note this close to its start does not wait for another one.
-const soon = 0.032
 
 // The same instant, reached by two different sums.
 const epsilon = 1e-9
@@ -151,8 +149,6 @@ export function createRack(
     playing: Set<AudioScheduledSourceNode>
     /** Plays the notes of a channel instead of its own pattern. */
     channel: number
-    /** What was ready last for each key, on a device that prepares its notes. */
-    last: Map<number, Sound>
   }
   const live = new Map<Id, Voice>()
   const tails = new Set<Voice>()
@@ -215,7 +211,7 @@ export function createRack(
     /** Which key it plays, and with which sound, on a device that prepares. */
     note?: number
     sound?: Sound
-    send(sound?: Sound): void
+    send(): void
   }
   let ahead: { count: number; heard: Windows; calls: Call[] }[] = []
   // Notes that still have to be rendered. One waits here until it is ready, or
@@ -243,29 +239,37 @@ export function createRack(
   })
   /** Everything that was struck on a voice is over. */
   const silent = ({ playing, unit }: Voice) => !playing.size && (unit.lastSound?.() ?? 0) <= ctx.currentTime
-  /** Slow work waits for its turn. Better in time with the sound from before a
-   * turn of a dial than late. */
+  /** Only the exact routed patch and gesture can satisfy this attack.
+   * A cache miss consumes the same budget even at the deadline. Keep the
+   * original call queued until a tick can render it or an edit cancels it. */
   function send(call: Call) {
-    const { note, sound, voice, time } = call
-    const missing = ({ patch, frame }: Sound) => devices[voice.id]!.prepare!(ctx, patch, frame, note!, true)
-    if (!allowance || !sound || !missing(sound) || allowance.take()) return play(call, sound)
-    const last = voice.last.get(note!)
-    if (last && time < ctx.currentTime + soon && !missing(last)) return play(call, last)
-    wait(call)
+    const { note, sound, voice } = call
+    if (allowance && sound && devices[voice.id]!.prepare!(ctx, sound.patch, sound.frame, note!, true)) {
+      if (!allowance.take()) return wait(call)
+    }
+    // A prepared repeat also supersedes a waiting hit. Otherwise that
+    // earlier patch could first sound after its replacement on resume.
+    if (sound && waiting.length) {
+      const older = waitingKey(call)
+      if (older >= 0) waiting.splice(older, 1)
+    }
+    play(call)
   }
-  /** A key that comes again takes the place of the one that waits. */
-  function wait(call: Call) {
-    const older = waiting.findIndex(
+  /** Preserve simultaneous unisons and independent layers. */
+  function waitingKey(call: Call) {
+    return waiting.findIndex(
       ({ voice, note, time }) => voice === call.voice && note === call.note && time < call.time - epsilon,
     )
+  }
+  function wait(call: Call) {
+    const older = waitingKey(call)
     if (older < 0) waiting.push(call)
     else waiting[older] = call
   }
-  function play(call: Call, sound?: Sound) {
-    if (sound) call.voice.last.set(call.note!, sound)
+  function play(call: Call) {
     writing = call
     try {
-      call.send(sound)
+      call.send()
     } finally {
       writing = undefined
     }
@@ -390,16 +394,16 @@ export function createRack(
         add(
           at,
           ['note', root, played, note, velocity, held, gesture, notes?.length],
-          (sound = own) => {
+          () => {
             // One that had to wait begins at once. Count it as begun, so that an
             // edit in the same instant leaves it alone.
             const time = spec.prepare
               ? Math.max(own.frame.time, ctx.currentTime - 2 * epsilon)
               : own.frame.time
-            const frame: Frame & { age?: number } = { ...sound.frame, time }
+            const frame: Frame & { age?: number } = { ...own.frame, time }
             if (age) frame.age = age
-            unit.trigger?.(sound.patch, frame, note, velocity, held)
-            unit.noteOn?.(sound.patch, note, velocity, frame, held)
+            unit.trigger?.(own.patch, frame, note, velocity, held)
+            unit.noteOn?.(own.patch, note, velocity, frame, held)
             unit.latch?.(note, velocity, time)
           },
           spec.prepare && { note, sound: own },
@@ -604,7 +608,6 @@ export function createRack(
           unit,
           playing: new Set(),
           channel: input,
-          last: new Map(),
         }
         live.set(id, voice)
       } else if (voice.target !== target) {
@@ -750,9 +753,7 @@ export function createRack(
     prepare(next: number, pulse: (step: number) => Pulse, edited = false) {
       if (!rack || !allowance || waiting.length) return
       ready = edited ? next : Math.max(ready, next)
-      const done = (id: Id, note: number, sound: Sound) => live.get(id)?.last.set(note, sound)
-      while (ready < next + horizon && prepareNotes(ctx, rack, windows, pulse(ready), allowance, done))
-        ready++
+      while (ready < next + horizon && prepareNotes(ctx, rack, windows, pulse(ready), allowance)) ready++
     },
     stop() {
       inserts?.stop()

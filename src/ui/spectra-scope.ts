@@ -90,6 +90,7 @@ export class SpectraScope extends LitElement {
   private frame: SpectraFrame | undefined
   private probe: Probe | undefined
   private timer = 0
+  private analysisFailed = false
   private sourceMenuOpen() {
     return CSS.supports('appearance', 'base-select') && CSS.supports('selector(select:open)') &&
       this.renderRoot?.querySelector('select[data-bus]:open')
@@ -234,7 +235,17 @@ export class SpectraScope extends LitElement {
       this.paint()
       return
     }
-    if (!this.timer && !(this.held && !this.reader)) this.tick()
+    if (!this.analysisFailed && !this.timer && !(this.held && !this.reader)) this.tick()
+  }
+  private stopAnalysis(cause: unknown) {
+    // A failed FFT stays failed. Retire this view once, including its meter
+    // worklet. Visibility, palette edits and new taps cannot restart polling.
+    this.analysisFailed = true
+    this.held = false
+    this.probe = undefined
+    this.stop()
+    this.paint()
+    console.error('SPECTRASCOPE analysis stopped', cause)
   }
   private readonly tick = () => {
     // The query can change while the browser is still painting the trace.
@@ -246,13 +257,24 @@ export class SpectraScope extends LitElement {
       this.held = false
       this.frozen = undefined
       if (tap) {
-        this.reader = openSpectra(tap)
+        try {
+          this.reader = openSpectra(tap)
+        } catch (cause) {
+          this.stopAnalysis(cause)
+          return
+        }
         this.syncMeter()
       }
       this.frame = undefined
       this.paint()
     }
-    if (this.held || !this.reader?.read()) return
+    if (this.held || !this.reader) return
+    try {
+      if (!this.reader.read()) return
+    } catch (cause) {
+      this.stopAnalysis(cause)
+      return
+    }
     const frame = this.reader.frame
     if (!this.frame && frame.levels.peak < 1e-7 && !this.measured) return
     this.frame = frame.levels.peak >= 1e-7 ? frame : undefined
@@ -260,6 +282,7 @@ export class SpectraScope extends LitElement {
   }
   private get measured() { return this.view === 'Levels' || this.view === 'Loudness' }
   private idleLabel() {
+    if (this.analysisFailed) return 'Analysis failed'
     if (!this.audible || !this.audio || this.audio.state === 'off') return 'Audio off'
     if (!this.playing || this.audio.state === 'suspended') return 'Paused'
     return sourceStatus(this.settings, this.source) || 'Silent'

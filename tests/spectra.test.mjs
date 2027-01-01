@@ -182,6 +182,60 @@ test('scope history reuses painted rows across moves and gaps, redrawing new sam
   paint([{ at: row.at, bins }], palettes.Firefall, 60)
 })
 
+test('a refused FFT cannot allocate or attach analysers, even across repeated scope opens', async () => {
+  // Each case gets a cold kernel cache without modifying the process's WebAssembly object.
+  const bundle = await build({
+    entryPoints: ['src/sim/spectra.ts'], bundle: true, write: false, format: 'iife', globalName: 'scope',
+  })
+  const load = new Function('WebAssembly', bundle.outputFiles[0].text + '\nreturn scope')
+  for (const stage of ['Module', 'Instance']) {
+    let attempts = 0, allocations = 0
+    const backend = Object.create(WebAssembly)
+    backend[stage] = class {
+      constructor() { attempts++; throw Error('denied ' + stage) }
+    }
+    const { openSpectra } = load(backend)
+    const allocate = () => { allocations++; return {} }
+    const context = { sampleRate: 96000, createGain: allocate, createChannelSplitter: allocate, createAnalyser: allocate }
+    const tap = { context, connect: allocate }
+    for (let i = 0; i < 200; i++) {
+      assert.throws(() => openSpectra(tap), e => (e.cause ?? e).message === 'denied ' + stage)
+    }
+    assert.equal(attempts, 1)
+    assert.equal(allocations, 0)
+  }
+})
+
+test('a refused second ear or tap leaves no live feed and returns analysers to the pool', () => {
+  let meters = 0, feeds = 0, links = 0, refuse = true
+  const context = {
+    sampleRate: 48000, currentTime: 0,
+    createGain: () => ({ connect() {}, disconnect() {} }),
+    createChannelSplitter: () => ({ connect() { links++ }, disconnect() { links = 0 } }),
+    createAnalyser() {
+      if (++meters === 2) throw Error('second ear')
+      return {}
+    },
+  }
+  const tap = {
+    context,
+    connect() {
+      if (refuse) throw Error('tap refused')
+      feeds++
+    },
+    disconnect() { feeds-- },
+  }
+  assert.throws(() => openSpectra(tap), /second ear/)
+  assert.deepEqual([meters, feeds, links], [2, 0, 0])
+  assert.throws(() => openSpectra(tap), /tap refused/)
+  assert.deepEqual([meters, feeds, links], [3, 0, 0])
+  refuse = false
+  const reader = openSpectra(tap)
+  assert.deepEqual([meters, feeds, links], [3, 1, 2])
+  reader.close()
+  assert.deepEqual([meters, feeds, links], [3, 0, 0])
+})
+
 test('two scopes share a stereo analysis at one audio time and keep independent holds', () => {
   let feeds = 0, reads = 0, meters = 0, value = .5
   const wire = () => ({ connect(node) { return node }, disconnect() {} })

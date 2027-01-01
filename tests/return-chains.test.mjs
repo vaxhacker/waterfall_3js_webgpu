@@ -26,6 +26,8 @@ const { outputFiles } = await build({
       'analog-design', 'settings', 'tours', 'modulation', 'config', 'share', 'camera', 'dynamics', 'crossfader',
       'strip-reset', 'recipe', 'tape-design', 'vintage-design', 'octopus', 'processor-routing',
     ].map((name) => `export * from './src/sim/${name}'`).join('\n')}
+    export { onAudioKernelFailure } from './src/audio/kernel'
+    export { checkAudioRender } from './src/sim/audio-render'
     export { recallRecipe } from './src/ui/recipes'
     export { mixerAddress } from './src/ui/mixer-address'
     export * from './src/ui/mix-programs'`,
@@ -446,64 +448,138 @@ test('a low limiter ceiling survives a hot EQ, a broken sample and the next quie
   }
 })
 
-test('limiter worklet failure keeps the fixed guard connected and bypass stays idle', async () => {
-  let attempts = 0, wire
-  const ctx = { audioWorklet: { async addModule() { attempts++; throw Error('Unavailable') } } }
-  const input = { context: ctx, connect: output => { wire = output }, disconnect: () => { wire = undefined } }
-  const guard = {}
-  const stage = m.masterLimiter(input, guard)
-  stage.update(m.defaults)
-  assert.equal(attempts, 0)
-  const setup = { ...m.defaults, audioLimiterBypass: 0 }
-  stage.update(setup)
-  await stage.ready
-  assert.equal(stage.meter.state, 'unavailable')
-  stage.update(setup)
-  assert.equal(wire, guard)
-  assert.equal(attempts, 1)
-  stage.close()
-  assert.equal(stage.meter, undefined)
-  assert.equal(wire, undefined)
-})
-
-test('a broken limiter hands the strip back to the one protected path, even during setup', async t => {
-  // Model disconnect(destination) strictly. Calling it without that wire
-  // throws in Chrome and can strand the port before we get to close it.
+// The target also feeds recording, before the fixed speaker guard. Model
+// disconnect(destination) strictly to catch teardown of a missing wire.
+function limiterFixture(t, addModule = async () => {}) {
   const original = globalThis.AudioWorkletNode
+  const units = [], faults = [], target = {}, wires = new Set()
+  const ctx = { currentTime: 4, audioWorklet: { addModule } }
+  const input = {
+    context: ctx,
+    connect(to) { assert.ok(!wires.has(to)); wires.add(to); return to },
+    disconnect(to) { assert.ok(wires.delete(to)) },
+  }
+  t.after(m.onAudioKernelFailure(error => faults.push(error)))
   t.after(() => {
     if (original === undefined) delete globalThis.AudioWorkletNode
     else globalThis.AudioWorkletNode = original
   })
-  for (const incomplete of [true, false]) {
-    let processor, closed = 0
-    const guard = {}, wires = new Set()
-    const input = {
-      context: { currentTime: 4, audioWorklet: { async addModule() {} } },
-      connect(target) { wires.add(target); return target },
-      disconnect(target) { assert.ok(wires.delete(target)) },
+  globalThis.AudioWorkletNode = class {
+    constructor() { units.push(this) }
+    closed = 0
+    parameters = { get: () => ({ setValueAtTime() {} }) }
+    port = {
+      postMessage(type) { assert.equal(type, 'close') },
+      close: () => { this.closed++ },
     }
-    globalThis.AudioWorkletNode = class {
-      constructor() { processor = this }
-      parameters = { get: () => incomplete ? undefined : { setValueAtTime() {} } }
-      port = { postMessage(type) { assert.equal(type, 'close') }, close() { closed++ } }
-      connect(target) { assert.equal(target, guard); return target }
-      disconnect() {}
+    connect(to) { assert.equal(to, target); return to }
+    disconnect() {}
+  }
+  const stage = m.masterLimiter(input, target)
+  t.after(() => stage.close())
+  const enable = () => stage.update({ ...m.defaults, audioLimiterBypass: 0 })
+  const disable = () => stage.update({ ...m.defaults, audioLimiterBypass: 1 })
+  return { stage, enable, disable, wires, target, units, faults, ctx }
+}
+
+test('a limiter load failure mutes the enabled path and invalidates the render', async t => {
+  let attempts = 0
+  const blocked = Error('Unavailable')
+  const { ctx, stage, enable, disable, target, wires, faults } =
+    limiterFixture(t, async () => { attempts++; throw blocked })
+  ctx.startRendering = () => {}
+  disable()
+  assert.equal(attempts, 0)
+  assert.deepEqual([...wires], [target])
+  enable()
+  assert.equal(wires.size, 0)
+  await stage.ready
+  assert.equal(stage.meter.state, 'unavailable')
+  assert.equal(faults.length, 1)
+  assert.equal(faults[0].cause, blocked)
+  assert.match(faults[0].message, /Master limiter.*Output muted/)
+  assert.throws(() => m.checkAudioRender(ctx), /Master limiter stopped/)
+  enable()
+  assert.equal(wires.size, 0)
+  disable()
+  assert.deepEqual([...wires], [target])
+  assert.equal(stage.meter, undefined)
+  enable()
+  assert.equal(wires.size, 0)
+  assert.equal(faults.length, 1)
+  assert.equal(attempts, 1)
+})
+
+for (const fault of ['setup', 'processor', 'control']) {
+  test('a limiter ' + fault + ' fault cannot reconnect a direct signal', async t => {
+    const { stage, enable, disable, target, wires, units, faults } = limiterFixture(t)
+    if (fault === 'setup') {
+      globalThis.AudioWorkletNode = class extends globalThis.AudioWorkletNode {
+        parameters = { get: () => undefined }
+      }
     }
-    const stage = m.masterLimiter(input, guard)
-    const setup = { ...m.defaults, audioLimiterBypass: 0 }
-    stage.update(setup)
+    enable()
     await stage.ready
-    if (!incomplete) {
-      assert.deepEqual([...wires], [processor])
-      processor.onprocessorerror()
+    const [unit] = units
+    if (fault !== 'setup') {
+      assert.deepEqual([...wires], [unit])
+      if (fault === 'processor') unit.onprocessorerror()
+      else {
+        unit.parameters.get = () => undefined
+        stage.update({ ...m.defaults, audioLimiterBypass: 0, audioLimiterGain: 7 })
+      }
     }
     assert.equal(stage.meter.state, 'unavailable')
-    stage.update(setup)
-    assert.deepEqual([...wires], [guard])
-    stage.close()
-    assert.equal(closed, 1)
+    assert.equal(unit.onprocessorerror, null)
+    assert.equal(unit.port.onmessage, null)
+    assert.equal(unit.closed, 1)
+    assert.equal(stage.tail, 0)
+    assert.equal(faults.length, 1)
     assert.equal(wires.size, 0)
-  }
+    disable()
+    assert.deepEqual([...wires], [target])
+    stage.close()
+    assert.equal(wires.size, 0)
+    assert.equal(unit.closed, 1)
+  })
+}
+
+test('limiter retirement, bypass and delayed callbacks cannot take over a newer activation', async t => {
+  let release
+  const install = new Promise(resolve => { release = resolve })
+  const { stage, enable, disable, target, wires, units, faults, ctx } = limiterFixture(t, () => install)
+  enable()
+  const old = stage.ready
+  disable()
+  assert.deepEqual([...wires], [target])
+  enable()
+  assert.equal(wires.size, 0)
+  release()
+  await Promise.all([old, stage.ready])
+  assert.equal(units.length, 1)
+  const [first] = units
+  const stale = first.onprocessorerror
+  disable()
+  assert.deepEqual([...wires], [first])
+  assert.equal(stage.tail, m.limiterAhead)
+  ctx.currentTime += .2
+  disable()
+  assert.deepEqual([...wires], [target])
+  assert.equal(first.closed, 1)
+  enable()
+  await stage.ready
+  stale()
+  assert.deepEqual([...wires], [units[1]])
+  assert.equal(stage.meter.state, 'active')
+  stage.retire()
+  assert.equal(wires.size, 0)
+  enable()
+  const pending = stage.ready
+  stage.close()
+  await pending
+  assert.equal(units.length, 2)
+  assert.equal(faults.length, 0)
+  assert.equal(wires.size, 0)
 })
 
 test('every strip tone survives links, files and A/B independently of the full EQ', async () => {

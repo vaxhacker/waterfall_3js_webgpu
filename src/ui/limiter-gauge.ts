@@ -40,7 +40,7 @@ class LimiterGauge extends LitElement {
     const active = meter?.state === 'active'
     const status = !this.enabled ? 'Bypassed' : !meter ? 'Playback stopped'
       : meter.state === 'loading' ? 'Starting'
-      : meter.state === 'unavailable' ? 'AudioWorklet unavailable · bypassed'
+      : meter.state === 'unavailable' ? 'Limiter unavailable · output muted'
       : meter.input < 0.00001 ? 'No input' : this.studio ? 'L/R transient catch' : 'Stereo linked'
     const levels = active ? meter : undefined
     const factor = levels?.meterFactor ?? this.factor

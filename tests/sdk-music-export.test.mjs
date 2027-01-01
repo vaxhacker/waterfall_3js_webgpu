@@ -59,7 +59,7 @@ function audioBuffer(t) {
 
 class Clock {
   currentTime = 0
-  constructor(_channels, length, sampleRate) { Object.assign(this, { length, sampleRate }) }
+  constructor(numberOfChannels, length, sampleRate) { Object.assign(this, { numberOfChannels, length, sampleRate }) }
   createGain() {
     return {
       context: this,
@@ -86,7 +86,11 @@ class Clock {
   close() {}
   async resume() {}
   async suspend(time) { this.currentTime = time }
-  async startRendering() {}
+  async startRendering(level = 0) {
+    const sound = new Sound(this)
+    if (level) for (const side of sound.sides) side.fill(level)
+    return sound
+  }
 }
 
 test('export and Play use the same owner mix and never send MIDI to the autonomous voice', async t => {
@@ -149,7 +153,7 @@ function pendingFreeze(t) {
   globalThis.OfflineAudioContext = class extends Clock {
     async startRendering() {
       rendered.push(soundShelf(this, 'prismist').read())
-      return { length: 1, sampleRate: this.sampleRate, getChannelData: () => Float32Array.of(.5) }
+      return super.startRendering(.5)
     }
   }
   return { song, request, shelf, rendered }
@@ -198,7 +202,7 @@ function twoStems(t, level = .25) {
   globalThis.OfflineAudioContext = class extends Clock {
     submix(paths) { passes.push(paths) }
     async startRendering() {
-      return { length: 1, sampleRate: this.sampleRate, getChannelData: () => Float32Array.of(level) }
+      return super.startRendering(level)
     }
   }
   return { song, passes }
@@ -283,8 +287,13 @@ test('mixed files include each instrument once when a return plays through anoth
     else delete globalThis.AudioBuffer
   })
   // Read the notes at the mixer inputs and the two ways the first note can reach B.
+  // Keep the routing observations separate from the rendered audio.
+  const routes = []
   globalThis.OfflineAudioContext = class extends Device {
-    constructor(_, length) { super(); this.length = length }
+    constructor(numberOfChannels, length, sampleRate) {
+      super()
+      Object.assign(this, { numberOfChannels, length, sampleRate })
+    }
     submix(paths, _, feeds, returns) { this.paths = paths; this.returns = returns }
     updateScene(frame) { this.frame = frame }
     schedule() {}
@@ -292,17 +301,22 @@ test('mixed files include each instrument once when a return plays through anoth
     async startRendering() {
       const sounds = bus => this.listen(bus, 0, .02)[0].some(x => x)
       const sent = sounds(a) && this.frame.audioMixFallsTapeA > -60
-      return {
+      routes.push({
         first: sounds(a) && !this.paths[a],
         second: sounds(b) && !this.paths[b],
         through: sent && this.returns.TapeA?.to === b && !this.paths[b],
         across: sent && this.returns.TapeB?.levels.TapeA === -3,
-      }
+      })
+      return new Sound(this)
     }
   }
   const mix = async strips => {
     const files = []
-    await renderStrips(song, strips, .02, { mixed: true }, (_, sound) => files.push(sound))
+    await renderStrips(song, strips, .02, { mixed: true }, (_, sound) => {
+      assert.equal(sound.length, 960)
+      files.push(routes.shift())
+    })
+    assert.equal(routes.length, 0)
     return files
   }
   const separate = [
@@ -763,7 +777,7 @@ test('solo prints and paired stems fold the tail after their own compensated bar
       } }
     }
     async startRendering() {
-      const raw = new AudioBuffer({ length: frames + 5000, sampleRate: rate, numberOfChannels: this.destination.channelCount })
+      const raw = new AudioBuffer({ length: this.length, sampleRate: rate, numberOfChannels: this.destination.channelCount })
       raw.data.forEach((data, side) => {
         const start = this.delays[Math.floor(side / 2)]
         if (start) data[start - 1] = 1

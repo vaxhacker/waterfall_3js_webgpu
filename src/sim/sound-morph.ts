@@ -189,8 +189,8 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   // Both decks feed one image. Keep the detector ahead of it and the
   // linked limiter and fixed guard after it, including on a capture.
   const image = stereoImage(processed, (at, run) => atAudioTime(ctx, at, run))
-  // The dedicated export point is stable through bypass, scene changes
-  // and worklet fallback. The monitor and broadcast retain their guard.
+  // The export point stays wired across bypass and scene changes. An enabled
+  // limiter fault mutes this tap. The monitor and broadcast keep their guard.
   const masterOut = ctx.createGain()
   const limiter = masterLimiter(image.output, masterOut)
   // The compact rack meter and PCM export must share the limiter output.

@@ -12,21 +12,35 @@ const spare = new WeakMap<BaseAudioContext, AnalyserNode[]>()
 // One analyser per ear avoids phase cancellation in Web Audio's mono
 // downmix. Keep the original 2048-frame window at 48 kHz (~43 ms) across
 // sample rates, so a transient between two 30 Hz frames is still present.
+export function analyserWindow(rate: number, history = 0) {
+  const frames = Math.round((rate * 2048) / 48000)
+  const size = Math.min(32768, 2 ** Math.ceil(Math.log2(Math.max(frames, rate * history))))
+  return { size, frames }
+}
+
 export function stereoAnalysers(ctx: BaseAudioContext, tap: AudioNode, history = 0) {
-  const frames = Math.round((ctx.sampleRate * 2048) / 48000)
-  const size = Math.min(32768, 2 ** Math.ceil(Math.log2(Math.max(frames, ctx.sampleRate * history))))
-  const splitter = ctx.createChannelSplitter(2)
-  tap.connect(splitter)
-  const idle = spare.get(ctx) ?? []
-  spare.set(ctx, idle)
-  const meters = [0, 1].map((ear) => {
-    const meter = idle.pop() ?? ctx.createAnalyser()
-    meter.fftSize = size
-    splitter.connect(meter, ear)
-    return meter
-  })
+  const { size, frames } = analyserWindow(ctx.sampleRate, history)
   // Analyser buffers are powers of two. Use just the most recent frames.
   const samples = new Float32Array(size)
+  const splitter = ctx.createChannelSplitter(2)
+  const idle = spare.get(ctx) ?? []
+  spare.set(ctx, idle)
+  const meters: AnalyserNode[] = []
+  try {
+    // Do not attach the source until both ears are ready. If the second
+    // analyser is refused, the first still belongs to the context's pool.
+    for (let ear = 0; ear < 2; ear++) {
+      const meter = idle.pop() ?? ctx.createAnalyser()
+      meters.push(meter)
+      meter.fftSize = size
+      splitter.connect(meter, ear)
+    }
+    tap.connect(splitter)
+  } catch (cause) {
+    splitter.disconnect()
+    idle.push(...meters)
+    throw cause
+  }
   let open = true
   return { meters, samples, start: Math.max(0, size - frames), disconnect() {
     if (!open) return

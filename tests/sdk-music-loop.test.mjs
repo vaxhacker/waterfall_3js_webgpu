@@ -734,9 +734,9 @@ test('exporting one track through a group leaves out the instrument on the group
   })
   const direct = []
   globalThis.OfflineAudioContext = class extends Device {
-    constructor(channels, length) {
+    constructor(numberOfChannels, length, sampleRate) {
       super()
-      this.length = length
+      Object.assign(this, { numberOfChannels, length, sampleRate })
     }
     schedule() {}
     suspend() {}
@@ -744,6 +744,7 @@ test('exporting one track through a group leaves out the instrument on the group
       // Both inputs feed Main through the group. Measure them before summing.
       const read = bus => Math.round(100 * this.listen(bus, .005, .005 + 1 / rate)[0][0])
       direct.push([read(a), read(group)])
+      return new Sound(this)
     }
   }
   await api.renderStrips(song, [a, group], .01, { mixed: true }, () => {})

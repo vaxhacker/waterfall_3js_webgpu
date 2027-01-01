@@ -19,7 +19,14 @@ export function onAudioKernelFailure(listener: (error: Error) => void) {
 }
 
 export function audioKernelFailure(label: string, stage: string, cause?: unknown) {
-  const error = new Error(label + ' · WebAssembly ' + stage, { cause })
+  return audioProcessorFailure(label, 'WebAssembly ' + stage, cause)
+}
+
+export function audioProcessorFailure(label: string, stage: string, cause?: unknown) {
+  return report(new Error(label + ' · ' + stage, { cause }))
+}
+
+function report(error: Error) {
   for (const listener of listeners) {
     // A host diagnostic must never prevent rejection of a waiting operation.
     try { listener(error) } catch (fault) { console.error('Audio error display failed', fault) }
@@ -67,13 +74,14 @@ export function requiredAudioKernel(key: string, label = 'Audio') {
       cached.settle(undefined, 'compilation failed', cause)
       throw cached.failure
     }
-    const failure = audioKernelFailure(label, 'compilation failed', cause)
+    const failure = new Error(label + ' · WebAssembly compilation failed', { cause })
     // The synchronous caller receives the exception directly. Keep the same
     // rejection for a later async client without emitting an unhandled promise.
     const ready = Promise.reject<never>(failure)
     void ready.catch(() => {})
     remember(key, { ready, failure })
-    throw failure
+    // A diagnostic observer may request the same program synchronously.
+    throw report(failure)
   }
   // If the first synchronous caller overtakes a warmup, settle every waiter
   // with this same module. The old async result can no longer replace it.
@@ -105,8 +113,9 @@ export function prepareAudioKernel(key: string, deadlineMs = 5000, label = 'Audi
       entry.module = module
       resolve(module)
     } else {
-      entry.failure = audioKernelFailure(label, reason ?? 'compilation failed', cause)
+      entry.failure = new Error(label + ' · WebAssembly ' + (reason ?? 'compilation failed'), { cause })
       reject(entry.failure)
+      report(entry.failure)
     }
   }
   entry.settle = settle
@@ -168,19 +177,18 @@ export function showAudioKernelFailures(page: Document) {
     }
     notice.firstElementChild!.textContent = message
   }
-  let blocked = false
   function policy(event: SecurityPolicyViolationEvent) {
     if (event.disposition !== 'enforce' || event.blockedURI !== 'wasm-eval') return
-    blocked = true
-    if (notice) show(notice.firstElementChild!.textContent!.split(' · Check')[0] + ' · Site policy blocked WebAssembly.')
+    // Policy events are asynchronous and cannot identify a specific program.
+    // Keep this diagnosis separate from subsequent device errors.
+    show('Site policy blocked WebAssembly. Save your work before reloading.')
   }
-  page.addEventListener('securitypolicyviolation', policy)
-  const remove = onAudioKernelFailure(error => show(error.message + (blocked
-    ? ' · Site policy blocked WebAssembly.'
-    : ' · Check browser support and site permissions. Save your work before reloading.')))
+  page.addEventListener?.('securitypolicyviolation', policy)
+  const remove = onAudioKernelFailure(error => show(error.message +
+    ' · Check browser support and site permissions. Save your work before reloading.'))
   return () => {
     remove()
-    page.removeEventListener('securitypolicyviolation', policy)
+    page.removeEventListener?.('securitypolicyviolation', policy)
     notice?.remove()
   }
 }

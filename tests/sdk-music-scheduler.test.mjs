@@ -16,6 +16,7 @@ const { outputFiles } = await build({
       export { listeners } from '@waterfallmusic/sdk/midi-routing'
       export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
       export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
+      export { createRack } from '@waterfallmusic/sdk/constellation/host'
       export { startRack, readScore } from '@waterfallmusic/sdk/constellation/scheduler'
       export { cellKey, emptyCell, packCell } from '@waterfallmusic/sdk/constellation/slatequarry'
       export { latestAttack } from '@waterfallmusic/sdk/constellation/bank'
@@ -34,7 +35,7 @@ const { outputFiles } = await build({
 })
 const {
   MusicProject, MusicDocuments, MusicTransport, listeners, addDevice,
-  generators, generatorDefaults, devices, fresh, startRack, readScore, latestAttack, cellKey, emptyCell, packCell,
+  generators, generatorDefaults, devices, fresh, createRack, startRack, readScore, latestAttack, cellKey, emptyCell, packCell,
 } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
@@ -1769,7 +1770,7 @@ test('a chord that is not ready waits its turn and holds up nothing else', t => 
   bounce.close()
 })
 
-test('a dial turned just before a chord keeps every note in time, with its previous sound where needed', t => {
+test('a last-moment edit queues the exact chord instead of mixing in earlier patches', t => {
   const { work } = renders(t, 25)
   const { song, s, play, heard, closed, ctx, deck } = fixture(t)
   deck.recalls = true
@@ -1793,17 +1794,41 @@ test('a dial turned just before a chord keeps every note in time, with its previ
   until(5.5)
   const laps = [1, 3, 5].map(time => heard().filter(n => Math.abs(n.time - time) < .5))
   for (const [i, lap] of laps.entries()) {
+    const due = 1 + 2 * i
     assert.deepEqual(lap.map(n => n.note).sort(), [50, 51, 52, 53, 54, 55, 56], 'every note sounds once')
-    assert.ok(lap.every(n => Math.abs(n.time - (1 + 2 * i)) < 1e-8), 'and in time: ' + lap.map(n => n.time))
+    assert.deepEqual([...new Set(lap.map(n => n.start))], [i === 0 ? 10 : 40], 'only the last edit before the strike')
+    assert.ok(lap.every(n => n.time >= due - 1e-8 && n.time < due + .13), 'within eight scheduler ticks')
+    if (i < 2) assert.ok(lap.some(n => n.time > due + 1e-8), 'cold notes wait for their own render')
+    else for (const note of lap) near(note.time, due)
   }
-  const sounds = laps.map(lap => new Set(lap.map(n => n.start)))
-  assert.ok(sounds[0].has(0) && sounds[0].size > 1, 'some sound as before the turn')
-  assert.ok(sounds[1].has(10) && sounds[1].size > 1, 'some sound as before the turn')
-  assert.deepEqual([...sounds[2]], [40], 'the next chord has the new sound')
   const late = work.filter(n => n.now > .8)
   assert.equal(new Set(late.map(n => n.now)).size, late.length, 'one render in a tick')
   assert.deepEqual(closed, [])
   rack.close()
+})
+
+test('a warm repeat supersedes its cold predecessor without dropping another key', t => {
+  const { work } = renders(t, 25)
+  const { ctx, node, heard } = fixture(t)
+  const rack = createRack(ctx, { Synth: node() })
+  t.after(() => rack.stop())
+  const { patch } = fresh('stackshack')
+  const pulse = (step, start0, keys) => {
+    ctx.currentTime = step / 8
+    const channels = new Map([[1, keys.map(note => ({ at: step, note, velocity: 100 }))]])
+    const state = { stackshack: slot('stackshack', { channel: 1, patch: { ...patch, start0 } }) }
+    rack.update(state, step, 110, 120, { channels, length: 16 })
+    rack.pulse(step, ctx.currentTime, .125, 110)
+  }
+  pulse(0, 0, [60])
+  rack.limit({ take: () => false })
+  pulse(1, 20, [60, 61])
+  assert.equal(heard().length, 1, 'the earlier patch cannot satisfy a cold attack')
+  pulse(2, 0, [60])
+  assert.equal(work.length, 1, 'a cache hit needs no extra budget')
+  rack.limit({ take: () => true })
+  rack.resume()
+  assert.deepEqual(heard().map(n => [n.note, n.start, n.step]), [[60, 0, 0], [60, 0, 2], [61, 20, 1]])
 })
 
 test('a chord keeps all its notes on a slow machine, through edits while they wait', t => {
@@ -1872,6 +1897,7 @@ test('a chord that comes while the page is stuck still plays, once', t => {
     const late = heard().filter(n => n.time < end + .2)
     assert.deepEqual(late.filter(n => n.note < 90).map(n => n.note).sort(), [50, 51, 52, 53, 54, 55, 56].slice(0, count), end + ' ' + edited)
     assert.ok(late.every(n => n.note === 90 || n.time > end - 1e-6), 'none of them before its time')
+    assert.ok(late.every(n => n.note === 90 || n.start === (edited ? 20 : 0)), 'recovery must use the chosen patch')
     assert.equal(late.filter(n => n.note === 90).length, 0, 'other devices keep to the beat')
     rack.close()
     done.clear()
