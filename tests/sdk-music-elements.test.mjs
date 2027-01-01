@@ -133,7 +133,7 @@ test('indentation around named slots leaves the opening status visible until a h
 test('the Music page paints before the catalog and waits for the desktop and its first app', async t => {
   const html = await mixerPage('waterfallmusic')
   for (const name of ['mixer', 'duet']) assert.doesNotMatch(await mixerPage(name), /music-opening/)
-  const start = async desk => {
+  const start = async (desk, song) => {
     const dom = new JSDOM(html, { runScripts: 'outside-only' })
     const { window } = dom
     t.after(() => window.close())
@@ -145,6 +145,7 @@ test('the Music page paints before the catalog and waits for the desktop and its
     const screen = document.querySelector('music-opening')
     assert.ok(screen.compareDocumentPosition(entry) & window.Node.DOCUMENT_POSITION_FOLLOWING)
     window.waterfallMusic = desk
+    window.waterfallMusicOpening = song
     if (desk) document.getElementById('waterfallmusic').innerHTML = '<div class="backdrop"></div>'
     await screen.updateComplete
     await new Promise(resolve => setImmediate(resolve))
@@ -166,6 +167,19 @@ test('the Music page paints before the catalog and waits for the desktop and its
   assert.ok(!opening.isConnected)
   assert.ok(opening.ownerDocument.querySelector('.backdrop'))
   assert.match((await start()).textContent, /Reload/)
+
+  // The song of the last visit is still on its way, so there is no desk yet.
+  for (const found of [true, false]) {
+    let arrive
+    const waiting = await start(undefined, new Promise(resolve => { arrive = resolve }))
+    assert.ok(waiting.isConnected)
+    assert.doesNotMatch(waiting.textContent, /Reload/)
+    if (found) waiting.ownerDocument.defaultView.waterfallMusic = { shell: { updateComplete: Promise.resolve(true) } }
+    arrive()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(waiting.isConnected, !found)
+    if (!found) assert.match(waiting.textContent, /Reload/)
+  }
 
   for (const queued of [false, true]) {
     let done, fail, closed = 0

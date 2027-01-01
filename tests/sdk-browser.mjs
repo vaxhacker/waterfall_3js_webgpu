@@ -30,6 +30,7 @@ import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
 import { transferEQ } from '../build/sdk-eq.mjs'
 import { launchChrome } from './launch-chrome.mjs'
+import { startEmpty } from './empty-desk.mjs'
 import { checkInstalledEQ } from './sdk-audio-browser.mjs'
 
 async function controls(page, mobile) {
@@ -1264,6 +1265,7 @@ export async function checkStudioBrowser(folder) {
     const page = await browser.newPage({ offline: true })
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
+    await startEmpty(page)
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'gpu', { value: undefined })
       window.cameraRequests = 0
@@ -1421,6 +1423,7 @@ export async function checkStudioBrowser(folder) {
       })
       try {
         demoPage.on('pageerror', error => errors.push(error.message))
+        await startEmpty(demoPage)
         const music = pathToFileURL(resolve(folder, 'local', 'waterfallmusic.html')).href
         await demoPage.goto(music)
         await channelTwoChecks(demoPage, mobile)
