@@ -49,6 +49,8 @@ the individual part share one implementation. For example, importing
 | `audio/eq` | `audio/eq/bands`, `audio/eq/graph`, `audio/eq/presets`, `audio/eq/plot`, `audio/eq/mastering-path`, `audio/eq/moving-path` |
 | `audio/nodes` | `audio/decibels`, `audio/envelope`, `audio/spectrum`, `audio/stereo-stats` |
 | `audio/mastering` | `audio/fourier`, `audio/mastering-worklet`, `audio/module` |
+| `audio/render` | Track offline processor completion and reject incomplete renders before delivering audio |
+| `audio/kernel` | Prepare an inline Wasm program once and pass it to an AudioWorklet with JavaScript fallback |
 | `audio/eq-match` | Average a playing channel, compare two averages and fit EQ bands |
 | `audio/eq-collision` | Regions where two playing channels hide each other |
 | `audio/section-fit` | Filter sections of a band that glide over its whole range of gains |

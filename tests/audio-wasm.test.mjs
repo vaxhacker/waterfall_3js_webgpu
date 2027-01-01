@@ -14,6 +14,7 @@ const { outputFiles } = await build({
   alias,
   stdin: { resolveDir: process.cwd(), contents: `
     export * from './src/audio/fourier'
+    export * from './src/audio/kernel'
     export { splitRoom } from './src/sim/reverb-tail'
     export { roomSource, roomSlice } from './src/audio/reverb-processor'
     export { spectralSource } from './src/audio/spectral-eq'
@@ -593,4 +594,47 @@ test('Opal cannot replay a distant echo after Panic or removing and restoring ta
       else assert.equal(peak, 0, action)
     }
   }
+})
+
+test('a late audio compile never pins playback or swaps an active processor', async () => {
+  let complete, deadline, count = 0
+  const host = load({
+    WebAssembly: { compile() {
+      count++
+      return new Promise(resolve => { complete = resolve })
+    } },
+    setTimeout(callback, delay) {
+      assert.equal(delay, 50)
+      deadline = callback
+      return 1
+    },
+    clearTimeout() {},
+  })
+  const first = host.prepareFourier(), second = host.prepareFourier()
+  assert.equal(count, 1)
+  deadline()
+  assert.deepEqual(await Promise.all([first, second]), [undefined, undefined])
+  assert.equal(await host.prepareFourier(), undefined)
+  complete(compiled)
+  await Promise.resolve()
+  assert.equal(await host.prepareFourier(), compiled)
+  assert.equal(count, 1)
+})
+
+test('module retry preserves a real node error and never retries an ordinary node', () => {
+  const attempts = []
+  class BrokenNode {
+    constructor(ctx, name, options) {
+      attempts.push(options)
+      throw Error(options.processorOptions?.fast ? 'clone' : 'missing processor')
+    }
+  }
+  const host = load({ AudioWorkletNode: BrokenNode })
+  const options = Object.freeze({ numberOfInputs: 1 })
+  assert.throws(() => host.kernelNode({}, 'broken', options, { fast: compiled }), /missing processor/)
+  assert.throws(() => host.kernelNode({}, 'broken', options), /missing processor/)
+  assert.equal(attempts.length, 3)
+  assert.equal(attempts[0].processorOptions.fast, compiled)
+  assert.equal(attempts[1], options)
+  assert.equal(attempts[2], options)
 })

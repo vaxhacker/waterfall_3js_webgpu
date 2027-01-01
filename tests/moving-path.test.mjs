@@ -1428,3 +1428,25 @@ test('an unselected mastering lane reports without leaking a copy into a stem', 
   eq.disconnect()
   assert.equal(ctx.destination.edges.length, 0)
 })
+
+test('each offline port settles once and every exporter waits for the remaining ports', async () => {
+  const settings = { ...base, ...moving, audioEqCSpectral: 1 }
+  const { ctx, eq, created } = await opened(settings, ctx => { ctx.length = 256 })
+  const first = created.find(node => node.name === dynamicProcessor)
+  const deliver = first.port.onmessage, staleError = first.onprocessorerror
+  let complete = 0
+  const both = Promise.all([finishMovingRender(ctx), finishMovingRender(ctx)].map(done => done.then(() => complete++)))
+  deliver({ data: 'finished' })
+  deliver({ data: 'finished' })
+  deliver({ data: 'failed' })
+  staleError()
+  await new Promise(resolve => setImmediate(resolve))
+  checkMovingRender(ctx)
+  assert.equal(complete, 0)
+  assert.ok(created.some(node => node.name === spectralProcessor && node.port.onmessage))
+  eq.disconnect() // The remaining ports report their retirement.
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(complete, 2)
+  await both
+  assert.equal(ctx.destination.edges.length, 0)
+})

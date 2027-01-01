@@ -121,3 +121,16 @@
 }
 
 output { display: var(--rack-context, inline); }
+
+.metering[data-compact] { grid-template-columns:minmax(0, 1fr) minmax(0, 1.5fr); gap:4%; }
+.cassette { display:block; width:100%; max-width:336px; filter:drop-shadow(0 5px 4px #000b); }
+.sprocket { transform-origin:0 0; transform-box:view-box; }
+@media (prefers-reduced-motion:no-preference) {
+  [data-on] .sprocket { animation:wind var(--period) linear infinite; }
+  @keyframes wind { to { transform:rotate(-360deg) } }
+}
+@container (max-width:560px) {
+  .metering[data-compact] { grid-template-columns:minmax(0, 1fr); gap:10px; }
+  .metering[data-compact] .glass-pair { grid-area:auto; }
+  .cassette { width:min(84%,255px); }
+}

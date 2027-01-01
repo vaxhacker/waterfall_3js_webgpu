@@ -1,3 +1,5 @@
+import { compiledAudioKernel, kernelNode, prepareAudioKernel } from '@waterfallsim/sdk/audio/kernel'
+
 /** An in-place complex Fourier transform, shared with the audio thread. */
 export function fourier(size: number) {
   const half = size >> 1, bits = Math.log2(size)
@@ -85,53 +87,14 @@ export function separate(re: Float64Array, im: Float64Array, out: Float32Array, 
 // Generated from the source in tools/audio-wasm. Keep it inline so offline
 // pages and SDK clients need neither a second fetch nor a binary loader.
 const fourierBytes = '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'
-let compiled: WebAssembly.Module | undefined
-let preparing: Promise<WebAssembly.Module | undefined> | undefined
 
-/** Compile once on the host, alongside loading the worklet. Browsers without
- * SIMD or pages that disallow compilation keep the existing JS processor. */
 export function prepareFourier() {
-  if (compiled) return Promise.resolve(compiled)
-  if (preparing) return preparing
-  const building = (async () => {
-    try {
-      const bytes = Uint8Array.from(atob(fourierBytes), c => c.charCodeAt(0))
-      compiled = await WebAssembly.compile(bytes)
-      return compiled
-    } catch {
-      return undefined
-    }
-  })()
-  // One deadline shared by parallel callers. A late result remains
-  // available to later nodes. Timers are unavailable in some worklet scopes.
-  if (typeof setTimeout === 'undefined') {
-    preparing = building
-    return building
-  }
-  preparing = new Promise<WebAssembly.Module | undefined>(resolve => {
-    const timer = setTimeout(() => resolve(undefined), 50)
-    void building.then(module => {
-      if (typeof clearTimeout !== 'undefined') clearTimeout(timer)
-      resolve(module)
-    })
-  })
-  return preparing
+  return prepareAudioKernel(fourierBytes, 50)
 }
 
-/** Send the program to the audio thread without any shared buffers.
- * Some hosts can compile the module but cannot clone it into an audio scope. */
 export function fourierNode(ctx: BaseAudioContext, name: string, options: AudioWorkletNodeOptions) {
-  if (compiled) {
-    try {
-      return new AudioWorkletNode(ctx, name, {
-        ...options, processorOptions: { ...options.processorOptions, fourierModule: compiled },
-      })
-    } catch {
-      // Retry once with the original options, including the original error
-      // behavior if the worklet itself is unavailable.
-    }
-  }
-  return new AudioWorkletNode(ctx, name, options)
+  const compiled = compiledAudioKernel(fourierBytes)
+  return kernelNode(ctx, name, options, compiled ? { fourierModule: compiled } : undefined)
 }
 
 /** Serialize once per worklet module. A scope runs its processors serially
@@ -217,6 +180,7 @@ export function workletFourier(fallback: typeof fourier) {
 // compilation, and the next cache miss can pick up a late module.
 const selectHost = workletFourier(fourier)
 export function hostFourier(size: number) {
-  if (!preparing) void prepareFourier()
+  const compiled = compiledAudioKernel(fourierBytes)
+  if (!compiled) void prepareFourier()
   return selectHost(compiled)(size)
 }

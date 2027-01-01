@@ -655,7 +655,8 @@ test('a single CPU pool retains all file groups, name filters and isolated timin
     assert.deepEqual(sound.files, ['tests/sound-output.test.mjs'])
     for (const file of [
       'tests/sharing.test.mjs', 'tests/release-audit.test.mjs',
-      'tests/sdk-music-held-sound.test.mjs', 'tests/sdk-music-export.test.mjs', 'tests/sdk-music-rendering.test.mjs',
+      'tests/sdk-music-edit-worker.test.mjs',
+      'tests/sdk-music-held-sound.test.mjs', 'tests/sdk-music-export.test.mjs', 'tests/sdk-music-render-completion.test.mjs', 'tests/sdk-music-rendering.test.mjs',
     ]) {
       assert.deepEqual(plan.together.filter(job => job.files.includes(file)), [{ files: [file] }])
     }

@@ -1,3 +1,4 @@
+import { checkAudioRender, listenWorklet, renderEnd } from '@waterfallsim/sdk/audio/render'
 import { dynamicProcessor, dynamicSource, dynamicTable, sectionTerms, type DynamicBand, type DynamicReading, type DynamicSetup, type DynamicTable } from '@waterfallsim/sdk/audio/dynamic-eq'
 import { fourierNode, prepareFourier } from '@waterfallsim/sdk/audio/fourier'
 import { masterCoefficients } from '@waterfallsim/sdk/audio/mastering'
@@ -114,96 +115,8 @@ let paths = 0
 
 export const eqFailure = 'The EQ could not load'
 
-// Processor errors can arrive after the load promise resolved, including on
-// an EQ the graph has since replaced. Never deliver a partial file as a mix.
-const failedRenders = new WeakSet<BaseAudioContext>()
-export function checkMovingRender(ctx: BaseAudioContext) {
-  if (failedRenders.has(ctx)) throw Error('An EQ stopped during export')
-}
-// startRendering() can resolve before the page handles a final worklet
-// message. Keep retired paths in the same barrier until their last report.
-type Render = { pending: Set<() => void>; wake?: () => void }
-const renders = new WeakMap<BaseAudioContext, Render>()
-function renderFor(ctx: BaseAudioContext) {
-  let render = renders.get(ctx)
-  if (!render) {
-    render = { pending: new Set() }
-    renders.set(ctx, render)
-  }
-  return render
-}
-
-export function eqRenderEnd(ctx: BaseAudioContext) {
-  return 'startRendering' in ctx ? (ctx as OfflineAudioContext).length : 0
-}
-
-/** Each processor in a lane owes its own report, including the still
- * filters behind a shared moving path. Retiring a node stops its live
- * recovery, but an earlier fault still invalidates the file. */
-export function watchEQProcessor(
-  ctx: BaseAudioContext, node: AudioWorkletNode, fail: () => void,
-  read?: (data: readonly (DynamicReading | undefined)[]) => void,
-) {
-  const render = eqRenderEnd(ctx) ? renderFor(ctx) : undefined
-  let closed = false, reported = false
-  function release() {
-    reported = true
-    node.onprocessorerror = null
-    node.port.onmessage = null
-    if (closed) node.port.close()
-    render?.pending.delete(release)
-    render?.wake?.()
-  }
-  function error() {
-    if (reported) return
-    if ('startRendering' in ctx) failedRenders.add(ctx)
-    release()
-    if (!closed) fail()
-  }
-  render?.pending.add(release)
-  node.onprocessorerror = error
-  node.port.onmessage = ({ data }: MessageEvent<DynamicReading[] | 'failed' | 'finished'>) => {
-    if (data === 'failed') error()
-    else if (data === 'finished') release()
-    else read?.(data)
-  }
-  return () => {
-    if (closed) return
-    closed = true
-    const waiting = render && !reported
-    node.port.postMessage('close')
-    // A retired offline path still owes us its ordered final report.
-    if (!waiting) release()
-  }
-}
-
-/** Call after the graph has stopped changing and before handing off PCM.
- * A lost port or an engine that never reports its last block must fail
- * closed. No clock, promise or periodic message is needed for playback. */
-export async function finishMovingRender(ctx: BaseAudioContext, signal?: AbortSignal) {
-  const render = renders.get(ctx)
-  if (render?.pending.size && !failedRenders.has(ctx) && !signal?.aborted) {
-    await new Promise<void>(resolve => {
-      const done = () => {
-        clearTimeout(timer)
-        signal?.removeEventListener('abort', done)
-        delete render.wake
-        resolve()
-      }
-      const timer = setTimeout(done, 2000)
-      signal?.addEventListener('abort', done)
-      render.wake = () => {
-        if (!render.pending.size || failedRenders.has(ctx)) done()
-      }
-    })
-  }
-  if (render?.pending.size) {
-    failedRenders.add(ctx)
-    for (const release of render.pending) release()
-  }
-  signal?.throwIfAborted()
-  checkMovingRender(ctx)
-}
+// Preserve the original entry points for clients of the EQ SDK.
+export { checkAudioRender as checkMovingRender, finishAudioRender as finishMovingRender } from '@waterfallsim/sdk/audio/render'
 
 /** Load the processors and design the filters of these plans. Everything that
  * sets a start time waits for this first, or the first notes play without
@@ -213,7 +126,7 @@ export async function finishMovingRender(ctx: BaseAudioContext, signal?: AbortSi
 export async function readyToMove(ctx: BaseAudioContext, read: () => readonly Plan[]) {
   let waited = false
   for (;;) {
-    checkMovingRender(ctx)
+    checkAudioRender(ctx)
     const plans = read().filter(isMovingPlan)
     if (plans.length && !ctx.audioWorklet) throw Error(eqFailure)
     const loads = plans.flatMap(plan => prepareMoving(ctx, plan) ?? [])
@@ -267,15 +180,16 @@ export function movingPath(
       if (band && reading) readings.set(band.id, reading)
     })
   }
-  const renderEnd = eqRenderEnd(ctx)
+  const end = renderEnd(ctx)
+  const retire: (() => void)[] = []
   function listen(node: AudioWorkletNode, kind: 'moving' | 'spectral', lane: 0 | 1 = 0) {
-    return watchEQProcessor(ctx, node, fail, data => show(kind, data, lane))
+    retire.push(listenWorklet<readonly (DynamicReading | undefined)[]>(ctx, node, 'An EQ', data => show(kind, data, lane), fail))
   }
   const processor = new AudioWorkletNode(ctx, dynamicProcessor, {
-    processorOptions: { setup: whole(plan), id, after, renderEnd },
+    processorOptions: { setup: whole(plan), id, after, renderEnd: end },
     outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit',
   })
-  const stops = [listen(processor, 'moving')]
+  listen(processor, 'moving')
   input.connect(processor)
   const nodes: AudioNode[] = [processor], workers = [processor]
   const spectral: { node: AudioWorkletNode; lane: 0 | 1 }[] = []
@@ -283,10 +197,10 @@ export function movingPath(
   if (isSpectralPlan(plan)) {
     const create = (lane: 0 | 1, channels: number) => {
       const node = fourierNode(ctx, spectralProcessor, {
-        processorOptions: { bands: single(plan.lanes[lane].spectral), id: id + '/' + lane, after: after + '/' + lane, renderEnd },
+        processorOptions: { bands: single(plan.lanes[lane].spectral), id: id + '/' + lane, after: after + '/' + lane, renderEnd: end },
         outputChannelCount: [channels], channelCount: channels, channelCountMode: 'explicit',
       })
-      stops.push(listen(node, 'spectral', lane))
+      listen(node, 'spectral', lane)
       spectral.push({ node, lane })
       nodes.push(node)
       workers.push(node)
@@ -303,15 +217,6 @@ export function movingPath(
       nodes.push(split, merge)
       output = merge
     } else output = processor.connect(create(0, 2))
-  }
-  if (renderEnd) {
-    // A stem export can leave the Master outside the audible graph. The
-    // browser need not process disconnected paths at all. Pull this path
-    // silently through its last block so every open port can report.
-    const sink = ctx.createGain()
-    sink.gain.value = 0
-    output.connect(sink).connect(ctx.destination)
-    nodes.push(sink)
   }
   let watched = false, known = describe(plan)
   let failed = false, closed = false
@@ -364,7 +269,7 @@ export function movingPath(
       listeners.clear()
       input.disconnect(processor)
       for (const node of nodes) node.disconnect()
-      for (const stop of stops) stop()
+      for (const close of retire) close()
     },
   }
 }

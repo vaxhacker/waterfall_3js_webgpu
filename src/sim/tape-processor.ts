@@ -12,8 +12,10 @@ declare function registerProcessor(name: string, implementation: new (options: O
 
 type Options = {
   processorOptions: {
-    insert: boolean; seed: number; stripSeed: number; live: boolean
+    insert: boolean; seed: number; stripSeed: number; live: boolean; renderEnd?: number
     extraOversampling?: boolean; differentialCrosstalk?: boolean
+    cassetteQuality?: 0 | 4 | 8
+    packet4?: WebAssembly.Module; packet8?: WebAssembly.Module
   }
 }
 type Descriptor = {
@@ -43,27 +45,42 @@ function register(make: typeof createTapeDeck, feed: typeof meterFeed, channel: 
     constructor({ processorOptions }: Options) {
       super()
       const { insert, seed, stripSeed, extraOversampling = false, differentialCrosstalk = false } = processorOptions
-      this.dsp = make(sampleRate, { mode: insert ? 'insert' : 'wet', seed, stripSeed, extraOversampling, differentialCrosstalk })
-      this.meter = feed(this.port, sampleRate, 24, processorOptions.live)
+      const { packet4, packet8, cassetteQuality } = processorOptions
+      this.dsp = make(sampleRate, {
+        mode: insert ? 'insert' : 'wet', seed, stripSeed, extraOversampling, differentialCrosstalk,
+        ...(packet4 && packet8 ? { cassetteModules: { packet4, packet8 } } : {}),
+      })
+      if (cassetteQuality) this.dsp.primeCassette(cassetteQuality === 8)
+      this.meter = feed(this.port, sampleRate, 24, processorOptions.live, processorOptions.renderEnd, message => {
+        if (message !== 'prime4' && message !== 'prime8') return false
+        this.dsp.primeCassette(message === 'prime8')
+        return true
+      })
     }
 
     process(input: Float32Array[][], output: Float32Array[][], params: Record<string, Float32Array>) {
       if (this.meter.closed) return false
-      // No upstream connection means time is still passing. Advance
-      // the filters, meter and delay through silence. Otherwise the
-      // last transient waits in memory until the next connection.
-      const frames = output[0]![0]!.length
-      if (frames !== this.silence.length) this.silence = new Float32Array(frames)
-      const a = input[0]?.[0], b = input[0]?.[1]
-      const l = a ? this.left(a) : this.silence
-      const r = b ? this.right(b) : l
-      for (let i = 0; i < descriptors.length; i++) {
-        const key = descriptors[i]!.name
-        this.frame[key] = params[key]![0]!
+      try {
+        // No upstream connection means time is still passing. Advance
+        // the filters, meter and delay through silence. Otherwise the
+        // last transient waits in memory until the next connection.
+        const frames = output[0]![0]!.length
+        if (frames !== this.silence.length) this.silence = new Float32Array(frames)
+        const a = input[0]?.[0], b = input[0]?.[1]
+        const l = a ? this.left(a) : this.silence
+        const r = b ? this.right(b) : l
+        for (let i = 0; i < descriptors.length; i++) {
+          const key = descriptors[i]!.name
+          this.frame[key] = params[key]![0]!
+        }
+        this.dsp.process(this.frame, l, r, output[0]![0]!, output[0]![1]!)
+        this.meter.update(frames, this.dsp.meter)
+        return true
+      } catch (error) {
+        // Order the fault before a possible close on the same port.
+        this.meter.failed()
+        throw error
       }
-      this.dsp.process(this.frame, l, r, output[0]![0]!, output[0]![1]!)
-      this.meter.update(l.length, this.dsp.meter)
-      return true
     }
   }
   registerProcessor(name, Tape)

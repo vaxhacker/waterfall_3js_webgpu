@@ -168,8 +168,11 @@ test('the Music page paints before the catalog and waits for the desktop and its
     const { window } = dom
     t.after(() => window.close())
     const { document } = window
-    const [entry, pictures, tape] = document.scripts
+    const [entry, pictures, tape, worker] = document.scripts
     assert.equal(pictures.id, 'desktop-pictures')
+    assert.equal(worker.id, 'wf33-edit-worker')
+    assert.equal(worker.type, 'text/plain')
+    assert.match(worker.textContent, /\.onmessage\s*=/)
     assert.equal(tape.id, 'four-processor')
     assert.equal(tape.type, 'text/plain')
     assert.match(tape.textContent, /registerProcessor\(["']waterfall-four["']/)

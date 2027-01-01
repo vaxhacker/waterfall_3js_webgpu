@@ -34,6 +34,23 @@ MUSIC_CHAOS_DEVICE=chain:onewave MUSIC_CHAOS_ROUNDS=50 npm run test:music-slider
 MUSIC_CHAOS_DEVICE=chain:legowelt npm run test:music-sliders
 ```
 
+## Tape on reels and cassettes
+
+Add **Tape** to the Main strip, a channel or a return. Choose **Cassette** above the meters. The recorder and the tape formulation are independent. Change either while listening. **Reel** brings back the open-reel controls and **DAT** selects the existing digital deck. The original 424 program keeps its previous sound and shows a cassette. Choosing **Cassette** from there opens the new model.
+
+Start with **Cassette · Side A** for a modest home recording or **Cassette · Metal master** for a quiet transfer. Try **Fast four** for a double-speed bounce, **Pocket diary** for a half-speed mono recorder, **Wrong button** for mismatched playback, and **Edge damage** for intermittent loss. There are 19 cassette programs in addition to the old Tape programs.
+
+- **Record** changes the signal hitting the tape. Raise Record level with Gain link at 100% to hear more saturation without the full increase in level. Try different combinations of material, bias and dynamic bias at the same meter reading. For noise reduction, HF 10 uses one sliding treble band, HF 20 uses two stages and Wide uses broadband companding. Follow REC selects the complementary decoder.
+- **Heads** controls alignment and contact. Tilt the head, switch Monitor to Mono check and listen to a bright sound. The channels arrive at different times. Reset Azimuth before comparing the effects of head clearance and gap.
+- **Transport** separates the two spools, drive shaft, flutter, drift and scrape. A depth of 100% follows the selected recorder. The half, normal and double speed settings change the recording and replay together, preserving pitch.
+- **Noise** separates hiss, grain that follows the signal and interference from the power supply. Running hiss persists through silence while Tape is active.
+- **Wear** sets dropout rate, shape, edge bias, recurring creases and imprint from the neighboring wrap. Allow a few seconds for the first ghost. Tape ID repeats a random pattern for the same strip, start, sample rate and edits.
+- **Calibrate** compares the stationary response at −20 and 0 VU, with motion, defects and noise disabled for the sweep. Zero VU defaults to −18 dBFS RMS. A reference sine peaks at 0.17804. Use the 8× magnetic stage for stronger drive if CPU permits. Changing this rate resets the cassette history.
+
+**Monitor → Source** compares the aligned input to playback. On an insert, Mix uses the same nominal 512-frame delay for the dry side of a parallel blend. Zero Mix leaves the direct wire untouched. Return routing stays wet. The deck follows the workstation transport and export controls.
+
+The model fits recording families from published curves. Its directional memory, high-frequency saturation, noise reduction and mechanics are approximations. Economy tape and the more extreme damage settings are creative choices. No individual deck or commercial noise-reduction system has been certified against these settings.
+
 ## Set up the desktop
 
 Open **UI Settings** on the top bar or in **Apps**. Choose a WaterfallSim theme and lettering, then adjust the glass, window edges and tooltips. Classic themes add desktop effects. **Restore palette** returns the eight window controls to the selected theme while keeping your lettering, effects and hints.
