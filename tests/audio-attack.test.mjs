@@ -6,8 +6,8 @@ import { build } from 'esbuild'
 import { policy } from '../build/sdk-check.mjs'
 import { defaults } from './music-dsp.mjs'
 
-// Load the same two devices with and without Wasm. Count real calls to the
-// shared FFT so silently selecting the JS path cannot pass a cache test.
+// Compare a cached attack against a fresh instrument. Count real calls to
+// the shared FFT so a scalar path cannot pass a cache test.
 const manifest = dir => JSON.parse(readFileSync(dir + '/package.json', 'utf8'))
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const { outputFiles } = await build({
@@ -15,7 +15,9 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: resolve('examples/mixer'),
     contents: `
-      export { prepareFourier } from '@waterfallsim/sdk/audio/fourier'
+      export { prepareFourier, hostFourier, fourier, workletFourier } from '@waterfallsim/sdk/audio/fourier'
+      export { stereoLines, stereoColumns } from '@waterfallsim/sdk/audio/spectrum'
+      export { onAudioKernelFailure } from '@waterfallsim/sdk/audio/kernel'
       export * as trail from '@waterfallmusic/sdk/constellation/trailglass'
       export * as stack from '@waterfallmusic/sdk/constellation/stackshack'
     `,
@@ -25,8 +27,7 @@ const { outputFiles } = await build({
 const load = new Function('WebAssembly', outputFiles[0].text + '\nreturn attacks')
 let calls = 0
 const backend = Object.create(WebAssembly)
-// Keep this timing-independent even if the compiler thread is busy long
-// enough for the optional preparation deadline to select the JS path.
+// Avoid timing the compiler thread while checking attack reuse.
 backend.compile = async bytes => new WebAssembly.Module(bytes)
 backend.Instance = class {
   constructor(module, imports) {
@@ -36,8 +37,93 @@ backend.Instance = class {
   }
 }
 const fast = load(backend)
-const plain = load(undefined)
-await Promise.all([fast.prepareFourier(), plain.prepareFourier()])
+const uncached = load(WebAssembly)
+await fast.prepareFourier()
+
+test('a denied Fourier compile also blocks synchronous attacks and both meter readers', async () => {
+  const denied = Object.create(WebAssembly)
+  const fault = new WebAssembly.CompileError('blocked by policy')
+  denied.compile = async () => { throw fault }
+  const scope = load(denied), reports = []
+  scope.onAudioKernelFailure(error => reports.push(error))
+  await assert.rejects(scope.prepareFourier(), error => error.cause === fault)
+  for (const build of [scope.hostFourier, scope.stereoLines, scope.stereoColumns]) {
+    assert.throws(() => build(512), error => error === reports[0])
+  }
+  assert.equal(reports.length, 1)
+})
+
+test('cold attacks and meter frames require the Fourier program from their first sample', async () => {
+  const cold = load(backend)
+  for (const size of [512, 8192, 16384, 32768]) {
+    const before = calls
+    const transform = cold.hostFourier(size)
+    const x = Float64Array.from({ length: size }, (_, i) => Math.sin(i / 83))
+    const y = x.map((_, i) => Math.cos(i / 23))
+    const a = x.slice(), b = y.slice()
+    cold.fourier(size)(a, b)
+    transform(x, y)
+    assert.deepEqual(x, a)
+    assert.deepEqual(y, b)
+    assert.equal(calls, before + 1)
+    await cold.prepareFourier()
+    assert.equal(cold.hostFourier(size), transform, 'preparation kept the current plan')
+    const left = Float32Array.from(a), right = Float32Array.from(b)
+    cold.stereoLines(size).read(left, right)
+    cold.stereoColumns(size)(left, right, Uint32Array.of(0, size / 2 + 1), new Float32Array(1))
+    assert.equal(calls, before + 3, 'both meter readers used Wasm')
+  }
+})
+
+test('a failed Fourier setup cannot reuse another module or invoke the scalar reference', async () => {
+  const select = fast.workletFourier(() => assert.fail('unexpected scalar plan'))
+  const module = await fast.prepareFourier()
+  const plan = select(module)(512)
+  assert.throws(() => select(undefined), /requires a WebAssembly module/)
+  const empty = new WebAssembly.Module(Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0))
+  assert.throws(() => select(empty)(512), /no fft export/)
+  assert.throws(() => select(module)(3), RangeError)
+  assert.throws(() => select(module)(65536), RangeError)
+  assert.equal(select(module)(512), plan)
+  assert.throws(() => plan(new Float64Array(511), new Float64Array(512)), RangeError)
+  const blocked = Object.create(WebAssembly)
+  blocked.Instance = class {
+    constructor() { throw new WebAssembly.LinkError('cannot instantiate Fourier') }
+  }
+  const scope = load(blocked), reports = []
+  scope.onAudioKernelFailure(error => reports.push(error))
+  assert.throws(() => scope.hostFourier(512), /cannot instantiate Fourier/)
+  assert.throws(() => scope.stereoLines(512), /cannot instantiate Fourier/)
+  assert.equal(reports.length, 1)
+  assert.match(reports[0].message, /Fourier.*instantiation failed/)
+  assert.ok(reports[0].cause instanceof WebAssembly.LinkError)
+})
+
+test('a trapped FFT never commits scratch or retries the failed plan from a meter', () => {
+  const trapping = Object.create(WebAssembly)
+  const fault = new WebAssembly.RuntimeError('lost Fourier instance')
+  let attempts = 0
+  trapping.Instance = class {
+    constructor(module, imports) {
+      const { fft } = new WebAssembly.Instance(module, imports).exports
+      this.exports = { fft(...args) { attempts++; fft(...args); throw fault } }
+    }
+  }
+  const scope = load(trapping), reports = []
+  scope.onAudioKernelFailure(error => reports.push(error))
+  const run = scope.hostFourier(512)
+  const x = new Float64Array(512).fill(.5), y = new Float64Array(512).fill(-.25)
+  assert.throws(() => run(x, y), error => error === fault)
+  assert.ok(x.every(a => a === .5) && y.every(b => b === -.25))
+  const z = Float32Array.from(x)
+  assert.throws(() => scope.stereoLines(512).read(z, z), error => error === fault)
+  assert.throws(() => scope.stereoColumns(512)(z, z, Uint32Array.of(0, 257), new Float32Array(1)),
+    error => error === fault)
+  assert.equal(attempts, 1)
+  assert.equal(reports.length, 1)
+  assert.equal(reports[0].cause, fault)
+  assert.match(reports[0].message, /Fourier.*transform failed/)
+})
 
 // Record the samples and automation at the point Web Audio takes ownership.
 function host(create) {
@@ -89,7 +175,7 @@ function edits(device, patch, root) {
       const before = calls
       const hit = live.strike(patch, time, hz, bpm)
       assert.equal(calls > before, needsFFT, JSON.stringify(edit))
-      const fresh = host(plain[device].device.create)
+      const fresh = host(uncached[device].device.create)
       assert.deepEqual(hit, fresh.strike(patch, time, hz, bpm))
       fresh.close()
       return hit
@@ -166,7 +252,7 @@ test('Stack Shack bounds the four retained passes and matches an uncached render
   }
   for (const pitch of [0, 1, -2]) {
     p.pitch0 = pitch
-    assert.deepEqual(stack.renderStack(p, 110, cache), plain.stack.renderStack(p))
+    assert.deepEqual(stack.renderStack(p, 110, cache), uncached.stack.renderStack(p))
     assert.equal(cache.length, 4)
     for (const layer of cache) {
       assert.equal(layer.prepared.source.length, 48001)

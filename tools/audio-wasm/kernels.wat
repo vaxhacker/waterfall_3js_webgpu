@@ -162,7 +162,7 @@
   ;; 2    Forward radix-2 Fourier transform                       export "fft"
   ;; -------------------------------------------------------------------------
   ;;
-  ;; The host accepts powers of two from 4 to 8192. It copies N real samples
+  ;; The host accepts powers of two from 4 to 32768. It copies N real samples
   ;; and N imaginary samples into separate arrays and copies the result back.
   ;; All coefficients and reversed indices are prepared once per window size.
   ;;

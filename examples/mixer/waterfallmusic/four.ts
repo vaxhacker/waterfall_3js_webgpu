@@ -25,7 +25,7 @@ import {
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { TapeSource } from '@waterfallmusic/sdk/export-window'
-import { fourPeakModule, renderFour } from '@waterfallmusic/sdk/four-engine'
+import { renderFour } from '@waterfallmusic/sdk/four-engine'
 
 const quiet = (): FourMeter => ({
   t: 0,
@@ -129,7 +129,6 @@ export class MusicFour extends HTMLElement {
     if (!this.customBars) this.input('bars').value = String(Math.min(64, this.project.sequence.bars))
   }
   connectedCallback() {
-    fourPeakModule()
     if (!this.controls) this.setup()
     this.songBars()
     this.project.sequence.addEventListener('change', this.songBars)
@@ -404,27 +403,35 @@ export class MusicFour extends HTMLElement {
     this.opening = undefined
     this.audio?.dispose()
     this.audio = undefined
+    this.meter = quiet()
+    this.monitor.peaks = [0, 0]
+    if (this.cfg.hand !== null || this.cfg.tension !== 1) this.motion.release()
     this.tell(reason)
     this.buttons()
   }
   private async start() {
     const turn = this.turn
     if (!this.tape.data.length || this.pending || this.disposed) return false
+    let opening = this.audio
     try {
-      if (!this.audio) {
+      if (!opening) {
         const audio = new FourAudio(this.monitor)
         this.audio = audio
+        opening = audio
         this.opening = audio
-          .open(this.receive, () => this.failed('Cassette stopped · press Play to retry.'))
+          .open(this.receive, reason => {
+            if (audio === this.audio) this.failed('Cassette stopped · ' + reason)
+          })
           .then(() => {
             if (audio === this.audio) this.sendTape()
           })
       }
       await this.opening
-      await this.audio?.ctx.resume()
-      return turn === this.turn && !!this.audio && !this.disposed && !this.pending
+      if (opening !== this.audio) return false
+      await opening.ctx.resume()
+      return turn === this.turn && opening === this.audio && !this.disposed && !this.pending
     } catch (error) {
-      this.failed('Cannot start cassette · ' + String(error))
+      if (opening === this.audio && !this.disposed) this.failed('Cannot start cassette · ' + String(error))
       return false
     }
   }

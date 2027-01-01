@@ -23,10 +23,11 @@ const { outputFiles } = await build({
 })
 const {
   stereoMeters, writeTape, previousTape, overdub, punch, FourEngine, renderFour, Strip, studioStock, warmStock,
-  makeBank, makeConfig, RATE, BLOCK, Mods,
+  makeBank, makeConfig, RATE, BLOCK, Mods, fourPeakModule,
 } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
+const peakModule = await fourPeakModule()
 const side = () => new Float32Array(BLOCK)
 const data = Array.from({ length: 4 }, (_, i) =>
   Float32Array.from(
@@ -35,7 +36,7 @@ const data = Array.from({ length: 4 }, (_, i) =>
   ),
 )
 function setup(messages = []) {
-  const engine = new FourEngine((message) => messages.push(message))
+  const engine = new FourEngine((message) => messages.push(message), peakModule)
   const cfg = makeConfig()
   const bank = makeBank(false).map((s) => ({ ...s, a: 0, b: 0, comp: 0, level: 0.75 }))
   engine.command({ data, cfg, bank, seek: 1.5, run: true })
@@ -420,7 +421,7 @@ test('Four moves any one playback head without changing a sample of the other th
 })
 test('Four resolves to source samples at 1x after spin-up without snapping manual or pitched playback', () => {
   for (const start of [0, .5]) {
-    const engine = new FourEngine(() => {})
+    const engine = new FourEngine(() => {}, peakModule)
     const cfg = { ...makeConfig(), mods: false }
     engine.command({ data, bank: makeBank(false), cfg, seek: start / RATE, run: true })
     // Examine the head before strip colour or gain. Use the real motor ramp.
@@ -475,7 +476,7 @@ test('Four exports from the start with the same samples as playback and reads fr
   const tape = data.map(track => track.slice(0, RATE/4))
   const bank = makeBank(true)
   const cfg = { ...makeConfig(), delay: [25, 0, -10, 80, 50] }
-  const live = new FourEngine(() => {})
+  const live = new FourEngine(() => {}, peakModule)
   live.command({ data: tape, bank, cfg, run: true })
   const controller = new AbortController()
   const exportTape = () => renderFour(tape, bank, cfg, controller.signal, () => {})

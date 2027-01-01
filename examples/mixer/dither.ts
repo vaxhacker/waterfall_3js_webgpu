@@ -1,3 +1,5 @@
+import { prepareAudioKernel, requiredAudioKernel } from '@waterfallsim/sdk/audio/kernel'
+
 /** Integer WAV settings. Precision is the quantizer word length, in the chosen PCM container. */
 export const methods = ['Triangular', 'Rectangular', 'Round', 'Truncate'] as const
 export const curves = ['None', 'Tilt A', 'Tilt B', 'Tilt C', 'Focus A', 'Focus B', 'Focus C'] as const
@@ -12,7 +14,7 @@ export interface DitherSettings {
   precision: (typeof precisions)[number]
   autoBlack: boolean
   clip: boolean
-  /** Optional independent stream for aligned integer files. Stable across worker retries. */
+  /** Optional independent stream for aligned integer files. Stable across frame blocks. */
   seed?: number
 }
 export type WaveDither = 'auto' | 'off' | DitherSettings
@@ -86,16 +88,12 @@ export type DitherPlan = ReturnType<typeof ditherPlan>
 // Generated from tools/dither-wasm/kernel.wat. No fetch or compiler in the shipped app.
 const encoded =
   'AGFzbQEAAAABHgNgAn9/AXxgAXwBfGAOf39/fH98f398fHx8f38BfwMEAwABAgUEAQELCwcUAgZtZW1vcnkCAAdjaGFubmVsAAIKlQUDTAAgAEEBakGx893xeWwhACAAIAFzIQAgACAAQRB2c0Gt6qz/B2whACAAIABBD3ZzQYvNsqN4bCEARAAAAAAAAPA9IAAgAEEQdnO4ogscAQF8IACcIQEgASAAIAGhRAAAAAAAAOA/ZrigC6gEAwV/CXwCfyAARQRAQQAPC0GAgBAgASACbEEBdmohD0GAgCggAUEFdGohECAQKwMAIRkgECsDCCEaIBArAxAhGyAQKwMYqiEcA0AgDioCALsgA6MhEyATmUQAAAAAAADwf2NFIR0gHQRARAAAAAAAAAAAIRMLIBNEAAAAAAAAAABhBEAgHEEBaiEcBUEAIRwgEUEEIAF0ciERCyAdIAxBAE4gHCAMSnFyBEBBACESRAAAAAAAAAAAIRlEAAAAAAAAAAAhGkQAAAAAAAAAACEbIBFBEHIhEQUgESATmUQAAAAAAADwP2RyIRFEAAAAAAAAAAAhFiAHQQJJBEAgBCANEAAhFCAHRQRAIBQgBEEBaiANEAChIRUgCyAVIAogG6KgoiEWIBUhGwUgFEQAAAAAAADgP6EhFgsLIBMgBaIgCCAZoqEgCSAaoqAhFyAHQQNGBHwgF50FIBcgFqAQAQshGCAYIAWaYyAYIAVmcgRAIBFBIHIhESAFmiAYIAVEAAAAAAAA8D+hpKUhGEQAAAAAAAAAACEZRAAAAAAAAAAAIRpEAAAAAAAAAAAhGwUgGSEaIBggF6EhGQsgGKogBnQhEiASBEAgEUECciERCwsgDyASOwAAIAJBBkYEQCAPIBJBEHY6AAILIA5BBGohDiAPIAJqIQ8gBEEEaiEEIABBAWsiAEEARw0ACyAQIBk5AwAgECAaOQMIIBAgGzkDECAQIBy4OQMYIBEL'
-let compiled: Promise<WebAssembly.Module | undefined> | undefined
+// wave() is a synchronous SDK entry point. Its first call compiles the same
+// small scalar program as the browser worker, never a second quantizer.
+export function ditherModule() {
+  return requiredAudioKernel(encoded, 'WAV dither')
+}
+
 export function prepareDither() {
-  compiled ??= (async () => {
-    try {
-      const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0))
-      return await WebAssembly.compile(bytes)
-    } catch {
-      // A host can forbid Wasm while still allowing a worker.
-      return undefined
-    }
-  })()
-  return compiled
+  return prepareAudioKernel(encoded, 5000, 'WAV dither')
 }

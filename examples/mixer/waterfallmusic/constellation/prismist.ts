@@ -415,8 +415,7 @@ const load = audioModule(prismSource)
 
 const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'prismist') => {
   const input = ctx.createGain()
-  let live: AudioWorkletNode | undefined, offline: ScriptProcessorNode | undefined
-  let dsp: ReturnType<typeof prismKernel> | undefined
+  let live: AudioWorkletNode | undefined
   let last: Patch | undefined,
     bpm = 0,
     closed = false
@@ -438,9 +437,8 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
   function recall(sound: Frozen) {
     if (closed || !last?.freeze) return
     source = sound
-    if (!live && !dsp) return
+    if (!live) return
     const held = fitted()!
-    dsp?.load(held)
     live?.port.postMessage({ held })
   }
   function save(sound: Recording | Ring) {
@@ -456,42 +454,11 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
     if (refitting) recall(stored)
   }
   const pending: Message[] = []
-  function fallback() {
-    if (closed) return
-    // OfflineAudioContext can start rendering before an asynchronous module install finishes.
-    const kernel = prismKernel(ctx.sampleRate, fourier, delaySteps)
-    dsp = kernel
-    if (last) kernel.configure(last, bpm)
-    if (source) recall(source)
-    for (const message of pending.splice(0)) kernel.receive(message)
-    offline = ctx.createScriptProcessor(1024, 2, 2)
-    offline.onaudioprocess = e => {
-      const from = e.inputBuffer,
-        to = e.outputBuffer
-      kernel.process(
-        from.getChannelData(0),
-        from.getChannelData(1),
-        to.getChannelData(0),
-        to.getChannelData(1),
-        e.playbackTime - from.length / ctx.sampleRate,
-      )
-      const sound = capture?.current() && kernel.frozen(65536)
-      if (sound) save(sound)
-    }
-    input.connect(offline)
-    offline.connect(output)
-  }
   function send(message: Message) {
     if (live) live.port.postMessage(message)
-    else if (dsp) dsp.receive(message)
     else pending.push(message)
   }
-  let ready: Promise<void> | undefined
-  if (!ctx.audioWorklet) {
-    if (previous) ready = previous.then(fallback)
-    else fallback()
-  } else
-    ready = Promise.all([load(ctx), prepareFourier(), previous]).then(() => {
+  const ready = Promise.all([load(ctx), prepareFourier(), previous]).then(() => {
       if (closed) return
       const waiting = fitted()
       // A fast offline render can finish before a port delivers its first
@@ -515,7 +482,7 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
     })
   return {
     input,
-    ready: ready?.catch(error => {
+    ready: ready.catch(error => {
       abandon()
       throw error
     }),
@@ -536,11 +503,8 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
       if (resizing) refitting = true
       last = { ...p }
       bpm = tempo
-      const ring = resizing && dsp?.release()
       const reset = changed && !restored
-      dsp?.configure(last, bpm, reset)
       live?.port.postMessage({ patch: last, tempo: bpm, generation, resizing, reset })
-      if (ring) save(ring)
       if (!p.freeze) {
         shelf.drop()
         source = undefined
@@ -564,10 +528,6 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
       if (closed) return
       closed = true
       input.disconnect()
-      if (offline) {
-        offline.onaudioprocess = null
-        offline.disconnect()
-      }
       if (live) {
         live.onprocessorerror = null
         const port = live.port
@@ -595,11 +555,8 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
         }
         live.disconnect()
       } else {
-        const ring = capture?.current() && dsp?.release()
-        if (ring) save(ring)
-        capture?.finish()
+          capture?.finish()
       }
-      dsp = undefined
     },
   }
 }

@@ -36,89 +36,53 @@ const load = globals => runInNewContext(outputFiles[0].text + '\naudio', { atob,
 const audio = load()
 const compiled = await audio.prepareFourier()
 
-test('parallel loads reuse one module and a refused clone keeps the original node options', async () => {
+test('parallel loads share code and a refused clone never retries without the module', async () => {
   const attempts = []
+  const original = new DOMException('Cannot clone module', 'DataCloneError')
   class AudioWorkletNode {
     constructor(_ctx, _name, options) {
       attempts.push(options)
-      if (options.processorOptions.fourierModule || options.processorOptions.eqModule) {
-        throw new DOMException('Cannot clone module', 'DataCloneError')
-      }
+      throw original
     }
   }
   const host = load({ AudioWorkletNode, DOMException })
-  const [a, b] = await Promise.all([host.prepareFourier(), host.prepareFourier()])
-  assert.ok(a instanceof WebAssembly.Module)
-  assert.equal(a, b)
+  const faults = []
+  const remove = host.onAudioKernelFailure(error => faults.push(error))
   const options = Object.freeze({ processorOptions: Object.freeze({ slices: 3 }), outputChannelCount: [2] })
-  assert.ok(host.fourierNode({}, 'room', options) instanceof AudioWorkletNode)
+  for (const [prepare, key, node] of [
+    [host.prepareFourier, 'fourierModule', () => host.fourierNode({}, 'room', options)],
+    [host.prepareEQ, 'eqModule', () => host.dynamicNode({}, options)],
+  ]) {
+    const [a, b] = await Promise.all([prepare(), prepare()])
+    assert.ok(a instanceof WebAssembly.Module)
+    assert.equal(a, b)
+    assert.throws(node, e => e.cause === original)
+    assert.equal(attempts.at(-1).processorOptions[key], a)
+    assert.equal(attempts.at(-1).processorOptions.slices, 3)
+  }
+  remove()
   assert.equal(attempts.length, 2)
-  assert.equal(attempts[0].processorOptions.fourierModule, a)
-  assert.equal(attempts[0].processorOptions.slices, 3)
-  assert.deepEqual(attempts[1], options)
-  const [eq, again] = await Promise.all([host.prepareEQ(), host.prepareEQ()])
-  assert.ok(eq instanceof WebAssembly.Module)
-  assert.equal(eq, again)
-  assert.ok(host.dynamicNode({}, options) instanceof AudioWorkletNode)
-  assert.equal(attempts.length, 4)
-  assert.equal(attempts[2].processorOptions.eqModule, eq)
-  assert.equal(attempts[2].processorOptions.slices, 3)
-  assert.equal(attempts[3], options)
+  assert.equal(faults.length, 2)
+  assert.throws(() => host.kernelNode({}, 'room', options), /module missing/)
+  assert.equal(attempts.length, 2)
+  assert.equal(faults.length, 2)
 })
 
-test('missing Wasm and rejected compilation leave the JavaScript transform available', async () => {
+test('missing WebAssembly and blocked compilation stop setup without inventing a CSP diagnosis', async () => {
   const refused = Object.create(WebAssembly)
   refused.compile = async () => { throw new WebAssembly.CompileError('disabled') }
   for (const backend of [undefined, refused]) {
     const host = load({ WebAssembly: backend })
-    assert.equal(await host.prepareFourier(), undefined)
-    assert.equal(await host.prepareEQ(), undefined)
-    const run = host.workletFourier(host.fourier)(undefined)(256)
-    const real = new Float64Array(256), imag = new Float64Array(256)
-    real[0] = 1
-    run(real, imag)
-    assert.ok(real.every(v => v === 1) && imag.every(v => v === 0))
+    await assert.rejects(host.prepareFourier(), /Fourier.*WebAssembly/)
+    await assert.rejects(host.prepareEQ(), /Dynamic EQ.*WebAssembly/)
+    assert.throws(() => host.hostFourier(256), /WebAssembly/)
+    assert.throws(() => host.workletFourier(host.fourier)(undefined), /WebAssembly module/)
   }
-})
-
-test('one optional compile deadline lets cold attacks proceed and late plans accelerate', async () => {
-  const backend = Object.create(WebAssembly)
-  let release, timeout, count = 0
-  const host = load({ WebAssembly: backend, setTimeout(fn, ms) {
-    assert.equal(ms, 50)
-    timeout = fn
-  } })
-  // Tape and Warp start their own compiles during bundle initialization.
-  // Stall only the optional transform requested by this test.
-  backend.compile = () => {
-    count++
-    return new Promise(resolve => { release = resolve })
-  }
-  const first = host.hostFourier(512)
-  const a = host.prepareFourier(), b = host.prepareFourier()
-  assert.equal(count, 1)
-  timeout()
-  assert.deepEqual(await Promise.all([a, b]), [undefined, undefined])
-  assert.equal(await host.prepareFourier(), undefined)
-  assert.equal(host.hostFourier(512), first)
-  release(compiled)
-  await new Promise(setImmediate)
-  assert.equal(await host.prepareFourier(), compiled)
-  const next = host.hostFourier(512)
-  assert.notEqual(first, next)
-  assert.equal(host.hostFourier(512), next)
-  const x = Float64Array.from({ length: 512 }, (_, i) => Math.sin(i)), y = x.map(Math.cos)
-  const u = x.slice(), v = y.slice()
-  first(x, y)
-  next(u, v)
-  assert.deepEqual(u, x)
-  assert.deepEqual(v, y)
-  assert.equal(count, 1)
 })
 
 test('the accelerated FFT preserves every bit across sizes, repeated calls and inverse swaps', () => {
   const fast = audio.workletFourier(() => () => assert.fail('unexpected JS fallback'))(compiled)
-  for (let n = 4; n <= 8192; n *= 2) {
+  for (let n = 4; n <= 32768; n *= 2) {
     const reference = audio.fourier(n), transform = fast(n)
     const x = Float64Array.from({ length: n }, (_, i) => Math.sin(i * .087))
     const y = x.map((v, i) => v * .03 + (i % 3) - 1)
@@ -161,10 +125,17 @@ function processor(source, options, mode) {
       const { exports } = new WebAssembly.Instance(module, imports)
       this.exports = Object.fromEntries(['fft', 'advance', 'mac'].map(key => [key, (...args) => {
         const result = exports[key](...args)
-        if (++calls[key] === 3 && mode === 'trap') throw new WebAssembly.RuntimeError(key)
+        if (++calls[key] === 3 && mode === 'trap-' + key) throw new WebAssembly.RuntimeError(key)
         return result
       }]))
     }
+  }
+  // Install the scalar oracle only inside this isolated test realm. Shipping
+  // code must reject missing modules, including in the generated worklets.
+  if (mode === 'js') {
+    const factory = audio.workletFourier.toString()
+    assert.ok(source.includes(factory))
+    source = source.replace(factory, '(reference => () => reference)')
   }
   let Processor
   runInNewContext(source, {
@@ -173,14 +144,14 @@ function processor(source, options, mode) {
     registerProcessor(_name, type) { Processor = type },
   })
   const settings = mode === 'js' ? options : { ...options, fourierModule: compiled }
-  const create = () => new Processor({ processorOptions: structuredClone(settings) })
+  const create = () => new Processor({
+    processorOptions: { ...structuredClone(settings), fourierModule: settings.fourierModule },
+  })
   return { node: create(), calls, create }
 }
 
 function compare(source, options, frames, changes, close = 'close') {
-  const modes = ['js', 'fast', 'refused']
-  if (options.slices) modes.push('limited')
-  modes.push('trap')
+  const modes = ['js', 'fast']
   const players = modes.map(mode => processor(source, options, mode))
   const send = data => {
     for (const { node } of players) node.port.onmessage({ data: structuredClone(data) })
@@ -208,19 +179,6 @@ function compare(source, options, frames, changes, close = 'close') {
   assert.ok(heard.every(Boolean))
   assert.equal(players[0].calls.instances, 0)
   assert.ok(players[1].calls.fft > 0)
-  assert.ok(players[2].calls.instances > 0)
-  if (options.slices) {
-    assert.equal(players[3].calls.fft, players[1].calls.fft)
-    assert.equal(players[3].calls.mac, 0)
-  }
-  // Trap after the export changed scratch, room sum or voice phase. A
-  // healthy call must never visit the same failed kernel again. Multi-size
-  // FFT devices can own several independent plans.
-  const failed = players.at(-1).calls
-  for (const key of ['mac', 'advance']) {
-    if (players[1].calls[key] >= 3) assert.equal(failed[key], 3)
-  }
-  if (options.slices) assert.equal(failed.fft, 3)
   send(close)
   for (const { node } of players) assert.equal(node.process([[]], [[]]), false)
   return players[1].calls
@@ -239,13 +197,29 @@ test('the long room head and packed spectra match during preparation and reuse',
     const data = room.getChannelData(ear)
     for (let i = 0; i < data.length; i++) data[i] = Math.cos(i * (.033 + ear)) * Math.exp(-4 * i / data.length)
   }
-  const a = await js.splitRoom(ctx, room, true)
+  await assert.rejects(js.splitRoom(ctx, room, true), /WebAssembly/)
+  const a = await fast.splitRoom(ctx, room, true, () => true)
   const b = await fast.splitRoom(ctx, room, true)
   assert.equal(b.slices, 27)
   assert.equal(await fast.splitRoom(ctx, room, true), b)
   assert.equal(await fast.splitRoom(ctx, room, true, () => false), undefined)
   for (let i = 0; i < 2; i++) assert.deepEqual(b.head.getChannelData(i), a.head.getChannelData(i))
   assert.deepEqual(new Uint32Array(b.spectra.buffer), new Uint32Array(a.spectra.buffer))
+})
+
+test('room rejects instance and memory failure, and never replays a partial multiply or FFT', () => {
+  const source = audio.roomSource()
+  assert.throws(() => processor(source, { slices: 4 }, 'refused'), /disabled/)
+  assert.throws(() => processor(source, { slices: 4 }, 'limited'), /out of memory/)
+  for (const key of ['fft', 'mac']) {
+    const { node, calls } = processor(source, { slices: 4 }, 'trap-' + key)
+    node.port.onmessage({ data: new Float32Array(16 * (audio.roomSlice + 1)).fill(.125) })
+    const signal = new Float32Array(128).fill(.25)
+    assert.throws(() => {
+      for (let i = 0; i < 320; i++) node.process([[signal]], [[new Float32Array(128), new Float32Array(128)]])
+    }, new RegExp(key))
+    assert.equal(calls[key], 3)
+  }
 })
 
 test('room worklet uses the FFT and complex products through late loading and silence', () => {
@@ -340,7 +314,7 @@ test('dynamic EQ keeps samples and filter history bit exact through edits and a 
     let Processor
     runInNewContext(source, {
       WebAssembly: backend, sampleRate, currentTime: 0,
-      AudioWorkletProcessor: class { port = { postMessage: value => assert.notEqual(value, 'failed') } },
+      AudioWorkletProcessor: class { port = { postMessage: value => { if (value === 'failed') this.fault = true } } },
       registerProcessor(name, type) { assert.equal(name, audio.dynamicProcessor); Processor = type },
     })
     return Processor
@@ -355,10 +329,14 @@ test('dynamic EQ keeps samples and filter history bit exact through edits and a 
       const { setup, id, after } = processorOptions
       this.reference = scalar(sampleRate, structuredClone(setup), history.get(after)?.state())
       history.set(id, this.reference)
-      this.nodes = players.map(Player => new Player({ processorOptions: structuredClone(processorOptions) }))
+      const make = Player => new Player({ processorOptions: structuredClone(processorOptions) })
+      this.nodes = [make(players[0])]
+      assert.throws(() => make(players[1]), /WebAssembly setup failed/)
+      if (!attempts) this.trapping = make(players[2])
     }
     port = {
       postMessage: data => {
+        this.trapping?.port.onmessage({ data: structuredClone(data) })
         if (typeof data === 'object') this.reference.update(structuredClone(data))
         for (const node of this.nodes) node.port.onmessage({ data: structuredClone(data) })
       },
@@ -380,12 +358,21 @@ test('dynamic EQ keeps samples and filter history bit exact through edits and a 
     await host.readyToMove(context, () => [first])
     const start = host.movingPath(input, first)
     let at = 0
-    function play({ output: { nodes, reference } }, length, channels = 2) {
+    function play({ output: { nodes, reference, trapping } }, length, channels = 2) {
       const signal = [.13, .23].slice(0, channels).map(step =>
         Float32Array.from({ length }, (_, i) => .25 * Math.cos((at + i) * step)))
       const stereo = () => [new Float32Array(length), new Float32Array(length)]
       const expected = stereo()
       reference.process(signal, expected)
+      if (trapping) {
+        const out = stereo()
+        const active = trapping.process([signal], [out])
+        if (attempts >= 4) {
+          assert.equal(active, false)
+          assert.equal(trapping.fault, true)
+          assert.ok(out.every(ear => ear.every(sample => sample === 0)))
+        }
+      }
       const state = structuredClone(reference.state()), readings = structuredClone(reference.read())
       assert.ok(expected.every(channel => channel.every(Number.isFinite)))
       for (const node of nodes) {
@@ -416,7 +403,7 @@ test('dynamic EQ keeps samples and filter history bit exact through edits and a 
     play(next, 128)
     next.close()
   }
-  assert.ok(refused > 0, 'also exercised the blocked Wasm fallback')
+  assert.ok(refused > 0, 'blocked instance refused')
   assert.equal(attempts, 4, 'one failure retires the shared instance')
 })
 
@@ -748,83 +735,30 @@ test('Opal cannot replay a distant echo after Panic or removing and restoring ta
   }
 })
 
-test('a late audio compile never pins playback or swaps an active processor', async () => {
-  for (const [prepare, module] of [['prepareFourier', compiled], ['prepareEQ', await audio.prepareEQ()]]) {
-    let complete, deadline, count = 0
-    const backend = Object.create(WebAssembly)
-    const host = load({
-      WebAssembly: backend,
-      setTimeout(callback, delay) {
-        assert.equal(delay, 50)
-        deadline = callback
-        return 1
-      },
-      clearTimeout() {},
-    })
-    // Isolate this program from Tape and Warp startup in the same bundle.
-    backend.compile = () => {
-      count++
-      return new Promise(resolve => { complete = resolve })
-    }
-    const first = host[prepare](), second = host[prepare]()
-    assert.equal(count, 1)
-    deadline()
-    assert.deepEqual(await Promise.all([first, second]), [undefined, undefined])
-    assert.equal(await host[prepare](), undefined)
-    complete(module)
-    await Promise.resolve()
-    assert.equal(await host[prepare](), module)
-    assert.equal(count, 1)
-  }
-})
-
-test('the shared loader keeps the default deadline and exposes a late module to future nodes', async () => {
-  const backend = Object.create(WebAssembly)
-  const deadlines = []
-  const host = load({ WebAssembly: backend, setTimeout(callback, delay) {
-    deadlines.push({ callback, delay })
-    return deadlines.length
-  }, clearTimeout() {} })
-  // Bundle startup can prepare unrelated Tape and Warp programs. Start
-  // observing after that point and exercise a distinct, empty Wasm module.
-  deadlines.length = 0
+test('a timeout stays failed until explicit retry, even if the old compile finishes', async () => {
   const key = 'AGFzbQEAAAA='
-  let complete, count = 0
-  backend.compile = bytes => {
-    count++
-    return new Promise(resolve => { complete = () => resolve(new WebAssembly.Module(bytes)) })
-  }
-  const first = host.prepareAudioKernel(key), second = host.prepareAudioKernel(key)
-  assert.equal(count, 1)
-  assert.equal(deadlines.length, 1)
-  assert.equal(deadlines[0].delay, 250)
-  deadlines[0].callback()
-  assert.deepEqual(await Promise.all([first, second]), [undefined, undefined])
-  assert.equal(await host.prepareAudioKernel(key), undefined)
+  const callbacks = [], pending = []
+  const backend = Object.create(WebAssembly)
+  const host = load({ WebAssembly: backend, setTimeout(callback, delay) {
+    callbacks.push([callback, delay])
+    return callbacks.length
+  }, clearTimeout() {} })
+  backend.compile = () => new Promise(resolve => pending.push(resolve))
+  const first = host.prepareAudioKernel(key)
+  assert.equal(host.prepareAudioKernel(key), first)
+  assert.equal(callbacks.at(-1)[1], 5000)
+  callbacks.at(-1)[0]()
+  await assert.rejects(first, /timed out/)
+  assert.equal(host.prepareAudioKernel(key), first)
+  assert.throws(() => host.requiredAudioKernel(key), /timed out/)
+  host.resetFailedAudioKernels()
+  const retry = host.prepareAudioKernel(key)
+  pending[0](compiled)
+  await new Promise(setImmediate)
   assert.equal(host.compiledAudioKernel(key), undefined)
-  complete()
-  await Promise.resolve()
-  const available = host.compiledAudioKernel(key)
-  assert.ok(available instanceof WebAssembly.Module)
-  assert.equal(await host.prepareAudioKernel(key), available)
-  assert.equal(await first, undefined)
-  assert.equal(count, 1)
-})
-
-test('module retry preserves a real node error and never retries an ordinary node', () => {
-  const attempts = []
-  class BrokenNode {
-    constructor(ctx, name, options) {
-      attempts.push(options)
-      throw Error(options.processorOptions?.fast ? 'clone' : 'missing processor')
-    }
-  }
-  const host = load({ AudioWorkletNode: BrokenNode })
-  const options = Object.freeze({ numberOfInputs: 1 })
-  assert.throws(() => host.kernelNode({}, 'broken', options, { fast: compiled }), /missing processor/)
-  assert.throws(() => host.kernelNode({}, 'broken', options), /missing processor/)
-  assert.equal(attempts.length, 3)
-  assert.equal(attempts[0].processorOptions.fast, compiled)
-  assert.equal(attempts[1], options)
-  assert.equal(attempts[2], options)
+  const fresh = new WebAssembly.Module(Buffer.from(key, 'base64'))
+  pending[1](fresh)
+  assert.equal(await retry, fresh)
+  assert.equal(host.requiredAudioKernel(key), fresh)
+  assert.equal(pending.length, 2)
 })

@@ -1,4 +1,4 @@
-import { compiledAudioKernel, kernelNode, prepareAudioKernel } from '@waterfallsim/sdk/audio/kernel'
+import { requiredAudioKernel, kernelNode, prepareAudioKernel } from '@waterfallsim/sdk/audio/kernel'
 
 /** Bands that move with their own level. The still EQ keeps every band at rest,
  * whatever its engine. Here each one adds only its change: the filter at the
@@ -128,12 +128,12 @@ export interface DynamicState {
 const eqBytes = 'AGFzbQEAAAABFwNgA39/fABgAX8AYAl/f3x8fHx8fHwAAwQDAAECBQQBAQICBxACBm1lbW9yeQIAA3J1bgACCu8JA60DAwV8Bn8HeyACRAAAAAAAAD5AoEQAAAAAAAAQQKIhAyADqyEIIAhB8AFGBEBB7wEhCAtBAEH4ACAIQfgASRshCiAIQQFrIQkgCSAKSARAIAohCQsgCSAKQfUAaksEQCAKQfUAaiEJCyADIAm4oSEEIAREAAAAAAAA8D+hIQUgBEQAAAAAAAAAQKEhBiAERAAAAAAAAAhAoSEHIAWaIAaiIAeiRAAAAAAAABhAo/0UIQ4gBCAGoiAHokQAAAAAAADgP6L9FCEPIASaIAWiIAeiRAAAAAAAAOA/ov0UIRAgBCAFoiAGokQAAAAAAAAYQKP9FCERIAkgAWwhCyAIIAFsIQwgACABaiENA0AgDiAL/QAEgED98gEhEiASIA8gCyABav0ABIBA/fIB/fABIRIgEiAQIAsgAUECbGr9AASAQP3yAf3wASESIBIgESALIAFBA2xq/QAEgED98gH98AEhEiAM/QAEgEAhEyAMIAFq/QAEgEAhFCAAIBMgFP32ASATIBT99wEgEv32Af33Af0LBAAgC0EQaiELIAxBEGohDCAAQRBqIgAgDUkNAAsLkgICAn8EfANAIAErA5AeIQMgASsDmB4hBCABKwOQISADoyEFIAErA6AhIAErA6AeoyEGIAIgAzkDgCQgAkQAAAAAAADwP0QAAAAAAADwPyADIAMgBKCioKM5A4gkIAIgBjkDkCQgAiAGIAErA5ghIAWiIAShojkDmCQgAiAGIAUgBaJEAAAAAAAA8D+hojkDoCQgASsDgCEhAyABKwOIISEEIAErA4AeIAOjIQUgAiADOQOoJCACRAAAAAAAAPA/RAAAAAAAAPA/IAMgAyAEoKKgozkDsCQgAiABKwOIHiAFoiAEoTkDuCQgAiAFIAWiRAAAAAAAAPA/oTkDwCQgAkHIAGohAiABQShqIgEgAEkNAAsLqQQDBX8DfAZ7IAFBKGwhCSABQcAAbCEKRAAAAAAAAPh/IRBEAAAAAAAA+H8hDgNAIAIgBiAEIAKhoqAhAiADIAYgBSADoaKgIQMgAiALKwMAIAOioCEPIAIgEGIgDiAPYnIEQCACIBBiBEAgAiEQQYAeIAkgByAIIAKkpRAACyAPIQ5BgCEgCSAHIAggD6SlEAAgCRABCyALIAv9XQOACP1XA4AQASERQQAhDEEAIQ0DQCAM/QAEgBkhEiAM/QAEkBkhEyAN/QoDgCQhFCASIBQgESAT/fEB/fIB/fABIA39CgOIJP3yASEVIBMgFCAV/fIB/fABIRYgDCAVIBX98AEgEv3xAf0LBIAZIAwgFiAW/fABIBP98QH9CwSQGSAN/QoDkCQgEf3yASAN/QoDmCQgFf3yAf3wASAN/QoDoCQgFv3yAf3wASERIAz9AASgGSESIAz9AASwGSETIA39CgOoJCEUIBIgFCARIBP98QH98gH98AEgDf0KA7Ak/fIBIRUgEyAUIBX98gH98AEhFiAMIBUgFf3wASAS/fEB/QsEoBkgDCAWIBb98AEgE/3xAf0LBLAZIBEgDf0KA7gkIBX98gEgDf0KA8AkIBb98gH98AH98AEhESANQcgAaiENIAxBwABqIgwgCkkNAAsgCyAR/VsDgAgAIAsgEf1bA4AQASALQQhqIgsgAEEIbEkNAAtBgBggAjkDAEGIGCADOQMAQZAYIA45AwAL'
 
 export function prepareEQ() {
-  return prepareAudioKernel(eqBytes, 50)
+  return prepareAudioKernel(eqBytes, undefined, 'Dynamic EQ')
 }
 
 export function dynamicNode(ctx: BaseAudioContext, options: AudioWorkletNodeOptions) {
-  const compiled = compiledAudioKernel(eqBytes)
-  return kernelNode(ctx, dynamicProcessor, options, compiled ? { eqModule: compiled } : undefined)
+  const compiled = requiredAudioKernel(eqBytes, 'Dynamic EQ')
+  return kernelNode(ctx, dynamicProcessor, options, { eqModule: compiled })
 }
 
 // Serialized once per AudioWorkletGlobalScope. All its processors execute
@@ -142,7 +142,7 @@ export function dynamicNode(ctx: BaseAudioContext, options: AudioWorkletNodeOpti
 function eqBlock(module: WebAssembly.Module) {
   try {
     const { memory, run } = new WebAssembly.Instance(module).exports
-    if (!(memory instanceof WebAssembly.Memory) || typeof run !== 'function' || memory.buffer.byteLength !== 131072) return
+    if (!(memory instanceof WebAssembly.Memory) || typeof run !== 'function' || memory.buffer.byteLength !== 131072) throw Error('Invalid EQ kernel')
     const data = memory.buffer
     const moves = new Float64Array(data, 0, 128)
     const left = new Float64Array(data, 1024, 128), right = new Float64Array(data, 2048, 128)
@@ -153,7 +153,6 @@ function eqBlock(module: WebAssembly.Module) {
     const curves = Array.from({ length: 9 }, (_, n) => ({
       still: new Float64Array(data, 3840, 5 * n), terms: new Float64Array(data, 4224, 5 * n),
     }))
-    let enabled = true
     return (
       table: DynamicTable, frames: number, movement: Float64Array, sound: readonly Float64Array[],
       gain: number, scale: number, toGain: number, toScale: number, glide: number,
@@ -161,8 +160,8 @@ function eqBlock(module: WebAssembly.Module) {
     ) => {
       const { sections, low, high } = table
       const curve = curves[sections]
-      if (!enabled || !curve || !sections || table.rows.length !== 241 * sections * 5 ||
-        !(low >= -30 && high <= 30 && low <= high)) return
+      if (!curve || !sections || table.rows.length !== 241 * sections * 5 ||
+        !(low >= -30 && high <= 30 && low <= high)) throw Error('Invalid EQ kernel table')
       const count = 4 * sections, stereo = sound.length > 1
       rows.set(table.rows)
       moves.set(movement)
@@ -172,14 +171,7 @@ function eqBlock(module: WebAssembly.Module) {
         pairs[2 * i] = state[i]!
         pairs[2 * i + 1] = stereo ? state[count + i]! : 0
       }
-      try {
-        run(frames, sections, gain, scale, toGain, toScale, glide, low, high)
-      } catch {
-        // No state or samples have been committed yet. Replay this very
-        // block with the reference shaper and keep it for the rest.
-        enabled = false
-        return
-      }
+      run(frames, sections, gain, scale, toGain, toScale, glide, low, high)
       still.set(curve.still)
       terms.set(curve.terms)
       for (let i = 0; i < count; i++) {
@@ -190,9 +182,8 @@ function eqBlock(module: WebAssembly.Module) {
       if (stereo) sound[1]!.set(right)
       return final
     }
-  } catch {
-    // A clone can arrive even when instantiation fails in this scope.
-    return undefined
+  } catch (cause) {
+    throw new Error('Dynamic EQ WebAssembly setup failed', { cause })
   }
 }
 
@@ -762,7 +753,7 @@ export function dynamicSource() {
       this.midSide = setup.mode === 1
       this.failed = false
       this.renderEnd = processorOptions.renderEnd
-      if (processorOptions.eqModule && block === undefined) block = makeBlock(processorOptions.eqModule) ?? null
+      if (processorOptions.eqModule && block === undefined) block = makeBlock(processorOptions.eqModule)
       this.kernel = kernel(sampleRate, setup, kernels.get(after)?.state(), processorOptions.eqModule && block)
       if (id) kernels.set(id, this.kernel)
       this.open = true
@@ -800,15 +791,9 @@ export function dynamicSource() {
           this.port.postMessage('failed')
         }
       }
-      // Keep the lane encoding until the page can take over the wet path.
-      const input = inputs[0], output = outputs[0]
-      for (let i = 0; i < output[0].length; i++) {
-        const a = input[0]?.[i], b = input[1]?.[i]
-        const l = Number.isFinite(a) ? a : 0, r = Number.isFinite(b) ? b : 0
-        output[0][i] = this.midSide ? (l + r) / 2 : l
-        if (output[1]) output[1][i] = this.midSide ? (l - r) / 2 : r
-      }
-      return true
+      // A failed wet processor must never emit the unprocessed signal.
+      for (const channel of outputs[0]) channel.fill(0)
+      return false
     }
   })`
 }

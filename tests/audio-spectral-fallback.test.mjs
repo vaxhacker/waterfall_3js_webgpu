@@ -15,7 +15,6 @@ const base = {
   audioEqCSpectral: 1, audioEqSideCSpectral: 1, audioEqCThreshold: 0, audioEqSideCThreshold: 0,
 }
 const left = .125, right = -.0625
-const mid = (left + right) / 2, side = (left - right) / 2
 
 async function live(t, settings, solo) {
   const original = globalThis.AudioWorkletNode
@@ -48,7 +47,7 @@ for (const delayed of [0, 1]) for (const [mode, width, solo, trim] of [
   [1, 0, undefined, -24], [1, 160, undefined, 12], [1, 160, 1, 12], [1, 100, 0, -24], [2, 100, 0, 12], [2, 100, 1, -24],
 ]) {
   const label = [delayed ? 'spectral' : 'dynamic', eq.eqModes[mode], 'width', width, 'solo', solo ?? 'off', trim, 'dB'].join(' ')
-  test('losing a lane preserves the wet mix for ' + label, async t => {
+  test('losing a lane mutes the whole wet mix for ' + label, async t => {
     const settings = { ...base, audioEqMode: mode, audioEqMix: 40, audioEqTrim: trim, audioEqWidth: width,
       audioEqCSpectral: delayed, audioEqSideCSpectral: delayed, audioEqFGain: 24, audioEqSideFGain: 24 }
     const { created, listen, delay } = await live(t, settings, solo)
@@ -57,14 +56,12 @@ for (const delayed of [0, 1]) for (const [mode, width, solo, trim] of [
     node.closed = true
     node.onprocessorerror()
     const sound = listen()
-    const gain = 10 ** (trim / 20), dry = solo === undefined ? .6 : 0, wet = solo === undefined ? .4 * gain : Math.min(1, gain)
-    const a = solo === 1 ? 0 : mode === 1 ? mid : left
-    const b = solo === 0 ? 0 : mode === 1 ? side * width / 100 : right
-    check(sound, 3072, dry * left + wet * (mode === 1 ? a + b : a), dry * right + wet * (mode === 1 ? a - b : b))
+    const dry = solo === undefined ? .6 : 0
+    check(sound, 3072, dry * left, dry * right)
   })
 }
 
-test('an EQ failure leaves future Mix, Trim and Width changes on the delayed clock', async t => {
+test('an EQ failure leaves scheduled dry changes on the delayed clock', async t => {
   const settings = { ...base, audioEqTrim: -24, audioEqWidth: 0 }
   const { path, created, listen, delay } = await live(t, settings)
   assert.ok(delay > 256)
@@ -73,9 +70,8 @@ test('an EQ failure leaves future Mix, Trim and Width changes on the delayed clo
   node.closed = true
   node.onprocessorerror()
   const sound = listen(delay * 2)
-  const before = mid * 10 ** (-24 / 20), wet = .4 * 10 ** (12 / 20)
-  check(sound, delay - 128, before, before)
-  check(sound, delay + 128, .6 * left + wet * (mid + side * 1.6), .6 * right + wet * (mid - side * 1.6))
+  check(sound, delay - 128, 0, 0)
+  check(sound, delay + 128, .6 * left, .6 * right)
 })
 
 test('a caught fault never doubles a lane or forces a retry on every frame, and bypass revokes the retry', async t => {
@@ -84,8 +80,7 @@ test('a caught fault never doubles a lane or forces a retry on every frame, and 
   const node = created.find(n => n.name === spectral.spectralProcessor)
   const stale = node.onprocessorerror, count = created.length
   node.processor.eq.process = () => { throw Error('injected spectral fault') }
-  const before = mid * 10 ** (-24 / 20)
-  check(listen(), 3072, before, before)
+  check(listen(), 3072, 0, 0)
   for (let i = 0; i < 10; i++) path.update({ ...settings })
   assert.equal(created.length, count)
   path.update(settings, true)
@@ -97,7 +92,7 @@ test('a caught fault never doubles a lane or forces a retry on every frame, and 
   assert.ok(created.every(worker => worker.sent.includes('close')))
 })
 
-test('old and warming filter banks both recover if their shared spectral processor stops', async t => {
+test('old and warming filter banks both go silent if their shared spectral processor stops', async t => {
   const settings = { ...base, audioEqEngine: 1, audioEqFGain: 1, audioEqWidth: 0, audioEqTrim: -24 }
   const { created, path, listen } = await live(t, settings)
   const processors = () => created.filter(n => n.name === spectral.spectralProcessor)
@@ -109,8 +104,8 @@ test('old and warming filter banks both recover if their shared spectral process
   assert.equal(processors().length, pair.length)
   pair[0].closed = true
   pair[0].onprocessorerror()
-  const sound = listen(16384), expected = mid * 10 ** (-24 / 20)
-  check(sound, 128, expected, expected)
-  check(sound, 16256, expected, expected)
+  const sound = listen(16384)
+  check(sound, 128, 0, 0)
+  check(sound, 16256, 0, 0)
   assert.equal(path.output.edges.length, wires)
 })

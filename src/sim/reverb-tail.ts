@@ -1,3 +1,4 @@
+import { audioKernelFailure } from '@waterfallsim/sdk/audio/kernel'
 import { fourierNode, hostFourier, prepareFourier } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { fourier, roomHead, roomName, roomSlice, roomSource, separate } from '@waterfallsim/studio/audio/reverb-processor'
@@ -9,7 +10,8 @@ const shortest = 28 * roomSlice
 /** Load the module before the first sound. A browser starts its sound thread
  * again for the first module, which cut a hole of up to 0.19 s in the music. */
 export function prepareRooms(ctx: BaseAudioContext) {
-  if (ctx.audioWorklet) install(ctx).catch(() => {}) // Rooms do without it.
+  // Speculative only. audioModule retains a failure for the actual selection.
+  if (ctx.audioWorklet) void install(ctx).catch(() => {})
 }
 
 /** The gain a ConvolverNode gives a room when it normalizes one: -58 dB over
@@ -26,17 +28,13 @@ export function roomGain(room: AudioBuffer) {
 type Parts = { head: AudioBuffer; slices: number; spectra: Float32Array<ArrayBuffer> }
 const kept = new WeakMap<AudioBuffer, Promise<Parts | undefined>>()
 
-/** Split a room for the browser's convolver and the cheaper one in
- * audio/reverb-processor.ts. Short rooms, and browsers without audio modules, get
- * undefined and leave the whole room to the browser. Without `wanted` the
- * result is kept as long as the room, so the next scene there starts in it. */
+/** Short and true-stereo responses use the browser's native convolver.
+ * Long mono/stereo responses require the selected WebAssembly processor.
+ * Only deliberate native routing or a cancelled request may return no parts. */
 export async function splitRoom(ctx: BaseAudioContext, room: AudioBuffer, normalize: boolean, wanted?: () => boolean) {
-  if (room.numberOfChannels > 2 || room.length < shortest || !ctx.audioWorklet) return
-  try {
-    await Promise.all([install(ctx), prepareFourier()])
-  } catch {
-    return
-  }
+  if (room.numberOfChannels > 2 || room.length < shortest || (wanted && !wanted())) return
+  if (!ctx.audioWorklet) throw Error('A long reverb requires AudioWorklet')
+  await Promise.all([install(ctx), prepareFourier()])
   const roomFFT = hostFourier(2 * roomSlice)
   if (wanted) return split(ctx, room, normalize, roomFFT, wanted)
   const parts = kept.get(room) ?? split(ctx, room, normalize, roomFFT)
@@ -80,34 +78,46 @@ async function split(
   return { head, slices, spectra }
 }
 
-/** Plays everything after the head. If setup fails, the caller can still
- * play the original buffer through a single native convolver. */
+/** The native head and the worklet tail form one response. If either fails,
+ * release both. No part of a transferred buffer is safe to replay. */
 export function roomTail(ctx: BaseAudioContext, { slices, spectra }: Parts) {
-  let settle!: () => void
-  const loaded = new Promise<void>((resolve) => { settle = resolve })
-  let pending: AudioWorkletNode | undefined
-  try {
-    pending = fourierNode(ctx, roomName, {
-      numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
-      channelCount: 2, channelCountMode: 'explicit', processorOptions: { slices },
-    })
-    pending.port.onmessage = settle
-    // Keep the cached spectra intact. Only transfer this node's own copy.
-    const own = spectra.slice()
-    pending.port.postMessage(own, [own.buffer])
-  } catch {
-    pending?.port.close()
-    return
+  const node = fourierNode(ctx, roomName, {
+    numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
+    channelCount: 2, channelCountMode: 'explicit', processorOptions: { slices },
+  })
+  let finish!: () => void
+  const loaded = new Promise<void>(resolve => { finish = resolve })
+  let timer: ReturnType<typeof setTimeout> | undefined
+  function settle() {
+    clearTimeout(timer)
+    finish()
   }
-  const node = pending
-  return {
-    node, loaded, settle,
-    close() {
-      settle()
-      node.disconnect()
-      node.onprocessorerror = null
+  function close() {
+    settle()
+    node.onprocessorerror = null
+    node.port.onmessage = node.port.onmessageerror = null
+    node.disconnect()
+    try {
       node.port.postMessage('close')
+    } catch (cause) {
+      audioKernelFailure('Reverb', 'tail release failed', cause)
+    } finally {
       node.port.close()
-    },
+    }
   }
+  try {
+    // Keep cached spectra intact. Only transfer this node's own copy.
+    const own = spectra.slice()
+    node.port.onmessage = ({ data }) => {
+      if (data === 'loaded') settle()
+      else node.onprocessorerror?.(new Event('processorerror'))
+    }
+    node.port.onmessageerror = () => node.onprocessorerror?.(new Event('processorerror'))
+    node.port.postMessage(own, [own.buffer])
+    timer = setTimeout(() => node.onprocessorerror?.(new Event('processorerror')), 5000)
+  } catch (cause) {
+    close()
+    throw cause
+  }
+  return { node, loaded, close }
 }

@@ -395,25 +395,10 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const input = ctx.createGain()
   let plan = icePlan(defaults),
     current = defaults
-  let node: AudioWorkletNode | ScriptProcessorNode | undefined
+  let node: AudioWorkletNode | undefined
   let post: ((p: Plan) => void) | undefined
   let closed = false
-  function fallback() {
-    if (closed) return
-    const dsp = iceKernel(ctx.sampleRate, plan, fourier, separate, opening)
-    const script = ctx.createScriptProcessor(512, 2, 2)
-    script.onaudioprocess = ({ inputBuffer: x, outputBuffer: y }) => {
-      dsp.process(x.getChannelData(0), x.getChannelData(1), y.getChannelData(0), y.getChannelData(1))
-    }
-    input.connect(script)
-    script.connect(output)
-    post = dsp.update
-    node = script
-  }
-  let ready: Promise<void> | undefined
-  if (!ctx.audioWorklet) fallback()
-  else
-    ready = Promise.all([install(ctx), prepareFourier()]).then(() => {
+  const ready = Promise.all([install(ctx), prepareFourier()]).then(() => {
       if (closed) return
       const worklet = fourierNode(ctx, 'wf-icesieve', {
         outputChannelCount: [2],
@@ -439,10 +424,10 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     close() {
       closed = true
       input.disconnect()
-      if (node && 'port' in node) {
+      if (node) {
         node.port.postMessage(null)
         node.port.close()
-      } else if (node) node.onaudioprocess = null
+      }
       node?.disconnect()
       post = undefined
       node = undefined

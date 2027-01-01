@@ -206,6 +206,7 @@ export function punch(data: Float32Array[], input: Float32Array[], mark: TapeMar
 }
 
 export type FourMessage = (FourMeter | { end: true }) & { turn: number }
+export type FourReply = FourMessage | 'ready' | { failure: string }
 
 // Low and high shelves with an optional swept bell, for the plot and the processing strip.
 // Each band is a filter with two stores that adds its high, band and low outputs to the

@@ -100,7 +100,7 @@ export function createFieldRoom(nodes: VoiceNodes, target: GainNode) {
         numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2],
         channelCountMode: 'max', channelInterpretation: 'discrete',
         processorOptions: { ...frame, live: !('startRendering' in ctx) },
-      }, module ? { block: module } : undefined)
+      }, { block: module })
       node.onprocessorerror = unavailable
       node.port.onmessage = ({ data }: MessageEvent<Float32Array>) => {
         levels.set(data)

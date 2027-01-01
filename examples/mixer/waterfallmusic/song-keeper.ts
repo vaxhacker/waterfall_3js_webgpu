@@ -106,6 +106,7 @@ export class SongKeeper {
   private desk: Desk | undefined
   private found: Found[] = []
   private started = false
+  private reading = false
   private temporary: Kept | undefined
   private draftState: MusicDocuments['saveState'] = ''
   private retried = false
@@ -269,55 +270,57 @@ export class SongKeeper {
     }
   }
 
-  /** Open the first song that can be read. A new desk calls this before its history starts.
-   * If the desk cannot start with it, the next call opens the copy after it. */
+  /** Try one version only. A broken file must never select an older song by itself. */
   readonly restore = (documents: MusicDocuments) => {
     this.started = true
     this.id = this.saved = this.proven = undefined
     this.temporary = undefined
     this.dirty = false
-    for (let found = this.found[0]; found; found = this.found[0]) {
-      const copy = found.copies.shift()
-      if (!copy) {
-        found.release?.()
-        this.found.shift()
-        continue
-      }
-      try {
-        documents.recover(copy.song, copy.other, copy.held, copy.otherHeld)
-      } catch {
-        continue
-      }
-      // The copy of a song that another tab has open gets a name of its own later.
-      this.temporary = found.draft
-      // A timed-out read may still find a newer song on disk. Work on a
-      // private copy in that case, just as for a duplicated tab.
-      if (found.release && found.checkedDisk) {
-        this.id = copy.id
-        if (copy !== found.draft) this.proven = copy
-        if (copy === found.newest || copy === found.draft) this.saved = found.newest
-      } else {
-        found.release?.()
-      }
-      // Without Web Locks, fork a committed song on the first edit only.
-      this.dirty = copy !== this.saved && (copy !== found.newest || !!this.page.navigator.locks)
+    while (this.found.length && !this.found[0]!.copies.length) this.found.shift()!.release?.()
+    const found = this.found[0]
+    if (!found) return
+    this.reading = true
+    // A backup left alone after a lost primary also needs an explicit choice.
+    if (found.checkedDisk && !found.newest && !found.draft) throw Error('The latest song is missing.')
+    const copy = found.copies.shift()!
+    documents.recover(copy.song, copy.other, copy.held, copy.otherHeld)
+    this.reading = false
+    // An explicitly recovered copy starts a new song on its first edit. Never
+    // promote it over the failed record on an idle save or when leaving the page.
+    if (copy !== found.newest && copy !== found.draft) {
+      found.release?.()
       return
     }
+    // The copy of a song that another tab has open gets a name of its own later.
+    this.temporary = found.draft
+    // A timed-out read may still find a newer song on disk. Work on a
+    // private copy in that case, just as for a duplicated tab.
+    if (found.release && found.checkedDisk) {
+      this.id = copy.id
+      if (copy !== found.draft) this.proven = copy
+      this.saved = found.newest
+    } else {
+      found.release?.()
+    }
+    // Without Web Locks, fork a committed song on the first edit only.
+    this.dirty = copy !== this.saved && (copy !== found.newest || !!this.page.navigator.locks)
   }
   /** Whether another call of `restore` opens something else. */
   get more() {
     return this.found.length > 0
   }
 
-  /** Mount a desk with the first song that it can open and draw. Lit draws after the mount,
-   * so a song can also break a desk that is already there. That one closes, and the next
-   * has the copy before it. The last one has no song. Until a desk is drawn, all songs on
-   * the disk stay as they are. */
-  async first<D extends { readonly shell: Parameters<typeof drawn>[0]; close(): void }>(mount: () => D) {
+  /** A failed read and a broken first drawing both leave the original intact.
+   * Only offer another version of this song, never a different closed tab. */
+  async first<D extends { readonly shell: Parameters<typeof drawn>[0]; close(): void }>(
+    mount: () => D,
+    choose?: (failure: 'read' | 'open', earlier?: number) => Promise<'copy' | 'new'>,
+  ) {
     for (;;) {
       const candidate = this.found[0]
       const remaining = candidate?.copies.length
       let desk: D | undefined
+      this.reading = false
       try {
         desk = mount()
         await drawn(desk.shell)
@@ -326,11 +329,21 @@ export class SongKeeper {
         try {
           desk?.close()
         } catch {
-          // What is left of a broken desk must not keep the next one away.
+          // The failed desk must never own a save.
         }
-        // If construction failed before restore(), another mount would retry the
-        // same fault forever without yielding to the browser.
-        if (!this.more || (candidate === this.found[0] && remaining === candidate?.copies.length)) throw error
+        // A failure before restore or on an empty desk is a startup fault.
+        const current = this.found[0]
+        if (!current || (!this.reading && candidate === current && remaining === current.copies.length))
+          throw error
+        for (const song of this.found.splice(0)) song.release?.()
+        if (!choose) throw error
+        const earlier = current.copies[0]?.used
+        const choice = await choose(this.reading ? 'read' : 'open', earlier)
+        if (choice === 'new') continue
+        if (choice !== 'copy' || earlier === undefined) throw error
+        // These are detached snapshots. Neither a stale emergency draft nor
+        // the committed song may be retired when the recovered copy is saved.
+        this.found.push({ copies: current.copies, newest: undefined, checkedDisk: false, release: undefined })
       }
     }
   }

@@ -415,8 +415,7 @@ registerProcessor('wf-fog-parlor', class extends AudioWorkletProcessor {
 const install = audioModule(fogSource)
 
 export function createFog(ctx: BaseAudioContext, output: AudioNode): Processor {
-  let node: AudioWorkletNode | ScriptProcessorNode | undefined
-  let offline: ReturnType<typeof fogKernel> | undefined
+  let node: AudioWorkletNode | undefined
   let closed = false,
     last: Settings | undefined
   let card = -1
@@ -425,30 +424,17 @@ export function createFog(ctx: BaseAudioContext, output: AudioNode): Processor {
     const index = last.patch.sourceCard!
     const data = index === card ? last : { ...last, card: preparedSample(index) }
     card = index
-    if ('port' in node) node.port.postMessage(data)
-    else offline?.update(data)
+    node.port.postMessage(data)
   }
-  function fallback() {
-    if (closed) return
-    const engine = fogKernel(ctx.sampleRate, fourier)
-    offline = engine
-    const script = ctx.createScriptProcessor(512, 0, 2)
-    node = script
-    script.onaudioprocess = ({ outputBuffer: b }) => engine.process(b.getChannelData(0), b.getChannelData(1))
-    send()
-    script.connect(output)
-  }
-  if ('startRendering' in ctx || !ctx.audioWorklet) fallback()
-  else
-    void Promise.all([install(ctx), prepareFourier()])
+  const ready = Promise.all([install(ctx), prepareFourier()])
       .then(() => {
         if (closed) return
         node = fourierNode(ctx, 'wf-fog-parlor', { numberOfInputs: 0, outputChannelCount: [2] })
         send()
         node.connect(output)
       })
-      .catch(fallback)
   return {
+    ready,
     update(patch, root, tempo) {
       if (
         closed ||
@@ -464,13 +450,12 @@ export function createFog(ctx: BaseAudioContext, output: AudioNode): Processor {
     pulse() {},
     close() {
       closed = true
-      if (node && 'port' in node) {
+      if (node) {
         node.port.postMessage(null)
         node.port.close()
-      } else if (node) node.onaudioprocess = null
+      }
       node?.disconnect()
       node = undefined
-      offline = undefined
       last = undefined
     },
   }

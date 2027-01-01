@@ -4,7 +4,7 @@ import { prepareAudioKernel } from '@waterfallsim/sdk/audio/kernel'
 const encoded = 'AGFzbQEAAAABLwdgA3x8fwF8YAJ8fwF8YAR8f39/AXxgA3x8fwJ8fGAEfHx8fwF8YAJ/fwBgAX8AAwkIAAABAgMEBQYFBAEBAQEHEAIGbWVtb3J5AgADcnVuAAcKwAoILgECfCACKwMAIQMgAyABIAAgA6GioCEEIAJEAAAAAAAAAEAgBKIgA6E5AwAgBAshAQF8IAIrAwAhAyADIAEgACADoaKgIQMgAiADOQMAIAMLKAEBfCAAIAErAwChQcA4KwMAoiECIAEgAEHIOCsDACACoqA5AwAgAgvVAQEHfCAAIAAgASsDgAEgAhABoSEEIARB0DgrAwAgAkEIahABIQUgBEHYOCsDACACQRBqEAEhBiAEIAErA2ggBaKgIAErA3AgBCAGoaKgIQAgACABKwN4IAJBGGoQASEAIAMrAwAhByADKwMIIQggASsDsAEgB6IgASsDuAEgACAIoaKgIQkgCCABKwO4ASAHoqAgASsDwAEgACAIoaKgIQogA0QAAAAAAAAAQCAJoiAHoTkDACADRAAAAAAAAABAIAqiIAihOQMIIAAgCSABKwPIAaKgC8gBAQZ8IAIrA9ABRC1DHOviNho/IAIrA9gBpaMhAyADIACiQeA4KwMAIAJB4AJqEAAhBCADIAGiQeA4KwMAIAJB6AJqEAAhBSAEIASiIAUgBaKgIQYgBkHoOCsDACACQfACahAAQeg4KwMAIAJB+AJqEAAhBkQAAAAAAADwP0QAAAAAAADwPyAGoJ+jIQdEAAAAAAAA8D8gB0QAAAAAAADwP6FB8DgrAwAgAkGAA2oQAUHwOCsDACACQYgDahABoCEIIAggByAIoQskACAAIAGiIAIgAEH4OCsDACADEABB+DgrAwAgA0EIahAAoqALMgEBfwNAIAAgACABai0AoANBA3RqIQIgAisDgCBBgDkrAwAgAhABGiABQQFrIgENAAsLygUCBH8UfANAIAIqAgC7IQUgBUGAOBACIQsgAioCgAS7IQYgBkGIOBACIQwgAioCgAi7IQcgB0GQOBACIQ0gAioCgAy7IQggCEGYOBACIQ4gAioCgBC7IQkgCUGgOBACIQ8gAioCgBS7IQogCkGoOBACIRBEAAAAAAAAAAAhFUQAAAAAAAAAACEWRAAAAAAAAAAAIRdEAAAAAAAAAAAhGEGAwAAhAQNAIAErA5ADRAAAAAAAAAAAYgRAIAEtAKADIgQEQCABIAQQBgsgASsDACAHoiABKwMIIAiioCABKwMQIAmioCABKwMYIAqioCABKwNAIAWioCABKwNIIAaioCERIBEgASsDkAEgASsDACANoiABKwNAIAuioKIgASsDmAEgASsDCCAOoiABKwNIIAyioKKgIAErA6ABIAErAxCiIA+ioCABKwOoASABKwMYoiAQoqCgIREgESABIAFB4AFqIAFBoAJqEAMhESABKwMgIAeiIAErAyggCKKgIAErAzAgCaKgIAErAzggCqKgIAErA1AgBaKgIAErA1ggBqKgIRIgEiABKwOQASABKwMgIA2iIAErA1AgC6KgoiABKwOYASABKwMoIA6iIAErA1ggDKKgoqAgASsDoAEgASsDMKIgD6KgIAErA6gBIAErAziiIBCioKAhEiASIAEgAUGAAmogAUHAAmoQAyESIBEgEiABEAQhFCETIBEgEyAUIAFBsAJqEAUhESASIBMgFCABQdACahAFIRIgASABKwOYAyARmSASmaWlOQOYAyAVIBEgASsDiAGioCEVIBYgEiABKwOIAaKgIRYgFyARIAErA2CioCEXIBggEiABKwNgoqAhGAsgAUGABGohASABIABJDQALIAJBAXQhAyADIBU5A4AYIAMgFjkDgCAgAyAXOQOAKCADIBg5A4AwIAJBBGohAiACQYAESQ0ACws='
 
 export function prepareStudioBlock() {
-  return prepareAudioKernel(encoded)
+  return prepareAudioKernel(encoded, undefined, 'Field Recorder')
 }
 
 // Serialized into the worklet. This one-page layout matches kernel.wat.
@@ -14,7 +14,7 @@ export function studioBlock(module: WebAssembly.Module | undefined, rate: number
   if (!module) return
   try {
     const { memory, run } = new WebAssembly.Instance(module).exports
-    if (!(memory instanceof WebAssembly.Memory) || typeof run !== 'function') return
+    if (!(memory instanceof WebAssembly.Memory) || typeof run !== 'function') throw Error('Invalid Studio microphone kernel')
     // Capture the checked export for the worklet's process callback.
     const renderBlock = run
     const bytes = memory.buffer
@@ -66,8 +66,7 @@ export function studioBlock(module: WebAssembly.Module | undefined, rate: number
       return true
     }
     return { slots, split, mix, process }
-  } catch {
-    // Instantiation or fixed-memory allocation failed before the first sample.
-    return undefined
+  } catch (cause) {
+    throw new Error('Studio microphone WebAssembly setup failed', { cause })
   }
 }

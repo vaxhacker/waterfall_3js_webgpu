@@ -1,3 +1,5 @@
+import { audioKernelFailure, requiredAudioKernel } from '@waterfallsim/sdk/audio/kernel'
+
 /** One ear's tubes as numbers, in the order that tools/tube-wasm/generate.mjs reads them.
  * Fixed values come from the dials and the sample rate. Rest is the state before the first sound. */
 export type TubeCircuit = { kernel: 'cascade' | 'triode'; fixed: readonly number[]; rest: readonly number[] }
@@ -16,28 +18,51 @@ const STATE = 128,
   SOUND = 256,
   BYTES = Float64Array.BYTES_PER_ELEMENT
 
-let kernels: { memory: Float64Array; cascade: Kernel; triode: Kernel } | undefined
-let preparing: Promise<void> | undefined
+type Tubes = { memory: Float64Array; cascade: Kernel; triode: Kernel }
+const label = 'Guitar tubes'
+let kernels: Tubes | undefined
+let failure: Error | undefined
 
-/** Compile once per page. Until then, and in a browser without SIMD, the same
- * circuits play in JavaScript. */
-export function prepareTubes() {
-  preparing ??= (async () => {
-    try {
-      const bytes = Uint8Array.from(atob(tubeBytes), c => c.charCodeAt(0))
-      const { instance } = await WebAssembly.instantiate(bytes)
-      const { memory, cascade, triode } = instance.exports
-      if (!(memory instanceof WebAssembly.Memory)) return
-      kernels = {
-        memory: new Float64Array(memory.buffer),
-        cascade: cascade as Kernel,
-        triode: triode as Kernel,
-      }
-    } catch {
-      // A page may forbid compiling, and an old browser has no SIMD.
+// Compile the small embedded program at stage construction, before any block
+// can run. No background race decides which solver a pair will use. The page
+// and each render worker own separate scratch and share no electrical state.
+function requireTubes(): Tubes {
+  if (failure) throw failure
+  if (kernels) return kernels
+  let module: WebAssembly.Module
+  try {
+    module = requiredAudioKernel(tubeBytes, label)
+  } catch (error) {
+    // The shared loader has already reported the failing operation.
+    failure = error as Error
+    throw error
+  }
+  try {
+    const { memory, cascade, triode } = new WebAssembly.Instance(module).exports
+    if (
+      !(memory instanceof WebAssembly.Memory) ||
+      memory.buffer.byteLength !== 65536 ||
+      typeof cascade !== 'function' ||
+      cascade.length !== 2 ||
+      typeof triode !== 'function' ||
+      triode.length !== 2
+    )
+      throw Error('Invalid stereo tube exports')
+    kernels = {
+      memory: new Float64Array(memory.buffer),
+      cascade: cascade as Kernel,
+      triode: triode as Kernel,
     }
-  })()
-  return preparing
+    return kernels
+  } catch (cause) {
+    failure = audioKernelFailure(label, 'setup failed', cause)
+    throw failure
+  }
+}
+
+/** SDK callers may explicitly prepare a stereo rig before attaching it. */
+export async function prepareTubes() {
+  requireTubes()
 }
 
 // Check the count before touching either history. Reading past a typed array
@@ -53,13 +78,14 @@ function sample(x: number) {
   return Number.isFinite(Math.fround(x)) ? x : 0
 }
 
-/** Play a block of each ear through its tube, in place. Without a right tube only the left
- * ear plays, and in JavaScript: with half of each vector empty the kernel takes up to a third longer. */
+/** Matched stereo circuits at rest require SIMD from the first block.
+ * Mono, unlike sockets and live circuits with a tail or moving controls
+ * have no paired representation. Their existing ticks own that state. */
 export function tubeStage(left: Tube, right?: Tube) {
-  if (kernels && right) {
+  if (right) {
     const a = left.circuit(),
       b = right.circuit()
-    if (a && b && a.kernel === b.kernel) return pair(kernels, a, b)
+    if (a && b && a.kernel === b.kernel) return pair(requireTubes(), a, b)
   }
   return (l: Float64Array, r: Float64Array, length: number) => {
     checkBlock(length, l, right ? r : undefined)
@@ -68,7 +94,7 @@ export function tubeStage(left: Tube, right?: Tube) {
   }
 }
 
-function pair({ memory, ...run }: NonNullable<typeof kernels>, left: TubeCircuit, right: TubeCircuit) {
+function pair({ memory, ...run }: Tubes, left: TubeCircuit, right: TubeCircuit) {
   // All pairs share the kernel's memory. Each puts its own circuit there for a block.
   const circuit = new Float64Array(SOUND)
   const state = memory.subarray(STATE, SOUND)
@@ -79,9 +105,16 @@ function pair({ memory, ...run }: NonNullable<typeof kernels>, left: TubeCircuit
   // The generated loop always processes at least one sample. Split long
   // SDK calls to fit the fixed memory page and leave empty blocks alone.
   const capacity = (memory.length - SOUND) / 2
+  const play = run[left.kernel]
+  let stopped: Error | undefined
   return (a: Float64Array, b: Float64Array, length: number) => {
+    if (stopped) throw stopped
     checkBlock(length, a, b)
     if (!length) return
+    // Normal render blocks fit in one page. An oversized SDK call stages
+    // its output until every slice succeeds, so a trap exposes no half block.
+    const outA = length > capacity ? new Float64Array(length) : a
+    const outB = length > capacity ? new Float64Array(length) : b
     memory.set(circuit)
     for (let start = 0; start < length; start += capacity) {
       const end = Math.min(start + capacity, length)
@@ -89,12 +122,21 @@ function pair({ memory, ...run }: NonNullable<typeof kernels>, left: TubeCircuit
         memory[at++] = sample(a[i]!)
         memory[at++] = sample(b[i]!)
       }
-      run[left.kernel](SOUND * BYTES, (SOUND + 2 * (end - start)) * BYTES)
+      try {
+        play(SOUND * BYTES, (SOUND + 2 * (end - start)) * BYTES)
+      } catch (cause) {
+        // Partial history belongs only to this pair. Another pair restores
+        // its own circuit before using the same page.
+        stopped = audioKernelFailure(label, 'processing failed', cause)
+        throw stopped
+      }
       for (let i = start, at = SOUND; i < end; i++) {
-        a[i] = memory[at++]!
-        b[i] = memory[at++]!
+        outA[i] = memory[at++]!
+        outB[i] = memory[at++]!
       }
     }
+    if (outA !== a) a.set(outA)
+    if (outB !== b) b.set(outB)
     circuit.set(state, STATE)
   }
 }

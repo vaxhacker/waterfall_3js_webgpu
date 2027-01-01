@@ -10,10 +10,6 @@ import {
   rigPrograms,
 } from '@waterfallmusic/sdk/guitar/design'
 import { dryStage, renderEffect, type StereoFrame } from '@waterfallmusic/sdk/guitar/kernel'
-import { prepareTubes } from '@waterfallmusic/sdk/guitar/tubes'
-
-// Compile the tubes while the page opens, long before the first Play.
-void prepareTubes()
 
 const identity = {
   Pedal: {

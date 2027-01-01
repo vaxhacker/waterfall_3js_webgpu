@@ -421,13 +421,13 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, addres
     { time: number; step: number } | { patch: Patch } | { cancel: number } | { held: readonly Float32Array[] }
   const shelf = soundShelf<Exposures>(ctx, address, strip)
   let pending: Event[] = []
-  let node: AudioWorkletNode | ScriptProcessorNode | undefined
+  let node: AudioWorkletNode | undefined
   let send = (event: Event) => {
     pending.push(event)
   }
   let closed = false,
     last: Patch | undefined
-  function connect(n: AudioWorkletNode | ScriptProcessorNode, post: (event: Event) => void) {
+  function connect(n: AudioWorkletNode, post: (event: Event) => void) {
     node = n
     input.connect(n)
     n.connect(output)
@@ -435,33 +435,7 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, addres
     for (const event of pending) post(event)
     pending = []
   }
-  function fallback() {
-    if (closed) return
-    // Offline rendering can start before an asynchronous worklet installation completes.
-    const dsp = createFrostKernel(ctx.sampleRate)
-    const script = ctx.createScriptProcessor(1024, 2, 2)
-    script.onaudioprocess = ({ inputBuffer: from, outputBuffer: to, playbackTime }) => {
-      dsp.process(
-        from.getChannelData(0),
-        from.getChannelData(1),
-        to.getChannelData(0),
-        to.getChannelData(1),
-        playbackTime - from.length / ctx.sampleRate,
-      )
-      const sound = dsp.held()
-      if (sound) shelf.keep(sound)
-    }
-    connect(script, e => {
-      if ('patch' in e) dsp.configure(e.patch)
-      else if ('held' in e) dsp.load(e.held)
-      else if ('cancel' in e) dsp.cancel(e.cancel)
-      else dsp.pulse(e.time, e.step)
-    })
-  }
-  let ready: Promise<void> | undefined
-  if (!ctx.audioWorklet) fallback()
-  else
-    ready = Promise.all([install(ctx), prepareFourier()]).then(() => {
+  const ready = Promise.all([install(ctx), prepareFourier()]).then(() => {
       if (closed) return
       // Apply queued settings and cues in order before the first audio block.
       const live = fourierNode(ctx, 'wf-frosthold', {
@@ -498,11 +472,11 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, addres
       closed = true
       pending = []
       input.disconnect()
-      if (node && 'port' in node) {
+      if (node) {
         node.port.onmessage = null
         node.port.postMessage(null)
         node.port.close()
-      } else if (node) node.onaudioprocess = null
+      }
       node?.disconnect()
       node = undefined
       send = () => {}

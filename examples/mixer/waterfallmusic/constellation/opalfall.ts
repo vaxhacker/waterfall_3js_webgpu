@@ -174,14 +174,10 @@ export function opalKernel(
     if (!module || half < 2 || half > 4096) return
     const stride = (half + 1) * Float64Array.BYTES_PER_ELEMENT
     const pages = Math.ceil((9 * stride) / 65536)
-    try {
-      const memory = new WebAssembly.Memory({ initial: pages, maximum: pages })
-      const { advance } = new WebAssembly.Instance(module, { env: { memory } }).exports
-      if (typeof advance === 'function')
-        return { memory, advance, saved: new Float64Array(half + 1), failed: false }
-    } catch {
-      // A restricted worklet can still use the scalar phase loop below.
-    }
+    const memory = new WebAssembly.Memory({ initial: pages, maximum: pages })
+    const { advance } = new WebAssembly.Instance(module, { env: { memory } }).exports
+    if (typeof advance !== 'function') throw Error('Opal phase kernel missing')
+    return { memory, advance }
   }
   const bank = phaseBank()
   const plane = (i: number) =>
@@ -491,18 +487,11 @@ export function opalKernel(
   }
   function synthesize(v: (typeof voices)[number], ratio: number) {
     v.overlap.copyWithin(0, hop).fill(0, size - hop)
-    if (bank && !bank.failed) {
-      // The two-lane advance changes phases in place. Keep one scratch
-      // plane for all voices so a partial write is never advanced twice.
-      bank.saved.set(v.phase)
-      try {
-        bank.advance(v.phase.byteOffset, half * Float64Array.BYTES_PER_ELEMENT, ratio - 1)
-      } catch {
-        v.phase.set(bank.saved)
-        bank.failed = true
-      }
-    }
-    if (!bank || bank.failed) {
+    if (bank) {
+      // A partial phase write invalidates this processor. Propagate the
+      // trap so the host cannot play the next block with different history.
+      bank.advance(v.phase.byteOffset, half * Float64Array.BYTES_PER_ELEMENT, ratio - 1)
+    } else {
       for (let k = 1; k < half; k++) {
         const d = frequency[k]! * (ratio - 1)
         v.phase[k] = (v.phase[k]! + (d * tau) / 4) % tau
@@ -716,11 +705,11 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     last: Patch | undefined,
     bpm = 0,
     tonic = 0
-  let node: AudioWorkletNode | ScriptProcessorNode | undefined
+  let node: AudioWorkletNode | undefined
   let write = (m: Message) => {
     queue.push(m)
   }
-  function start(unit: AudioWorkletNode | ScriptProcessorNode, send: (m: Message) => void) {
+  function start(unit: AudioWorkletNode, send: (m: Message) => void) {
     input.connect(unit)
     unit.connect(output)
     node = unit
@@ -728,29 +717,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     queue.forEach(write)
     queue.length = 0
   }
-  // Offline rendering can start before the asynchronous worklet install resolves.
-  function fallback() {
-    if (closed) return
-    const engine = opalKernel(ctx.sampleRate, fourier, opalBoard())
-    const processor = ctx.createScriptProcessor(512, 2, 2)
-    processor.onaudioprocess = ({ inputBuffer: from, outputBuffer: to, playbackTime }) =>
-      engine.process(
-        from.getChannelData(0),
-        from.getChannelData(1),
-        to.getChannelData(0),
-        to.getChannelData(1),
-        playbackTime - from.length / ctx.sampleRate,
-      )
-    start(processor, m => {
-      if ('patch' in m) engine.configure(m.patch, m.root, m.tempo)
-      else if ('cancel' in m) engine.cancel(m.cancel)
-      else engine.pulse(m.time, m.step, m.seconds, m.late, m.swing)
-    })
-  }
-  let ready: Promise<void> | undefined
-  if (!ctx.audioWorklet) fallback()
-  else
-    ready = Promise.all([install(ctx), prepareFourier()]).then(() => {
+  const ready = Promise.all([install(ctx), prepareFourier()]).then(() => {
       if (closed) return
       // Apply queued settings and cues in order before the first audio block.
       const live = fourierNode(ctx, 'wf-opalfall', {
@@ -783,10 +750,10 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       closed = true
       queue.length = 0
       input.disconnect()
-      if (node && 'port' in node) {
+      if (node) {
         node.port.postMessage(null)
         node.port.close()
-      } else if (node) node.onaudioprocess = null
+      }
       node?.disconnect()
       node = undefined
       write = () => {}

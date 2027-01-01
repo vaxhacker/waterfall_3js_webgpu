@@ -1,4 +1,4 @@
-import { fourier, workletFourier } from '@waterfallsim/sdk/audio/fourier'
+import { fourier, hostFourier, workletFourier } from '@waterfallsim/sdk/audio/fourier'
 
 export const spectralProcessor = 'cascade-spectral-eq'
 
@@ -439,9 +439,9 @@ function kernel(rate: number, initial: readonly (SpectralBand | undefined)[], to
 }
 
 /** The processor itself, for tests, offline work and pages without audio modules. */
-export const spectralEQ = (rate: number, bands: readonly (SpectralBand | undefined)[], past?: readonly SpectralPast[]) => kernel(rate, bands, tools, past)
+export const spectralEQ = (rate: number, bands: readonly (SpectralBand | undefined)[], past?: readonly SpectralPast[]) => kernel(rate, bands, { ...tools, fourier: hostFourier }, past)
 
-/** Create the node with processorOptions { bands } and an optional compiled
+/** Create the node with processorOptions { bands } and the required compiled
  * fourierModule for its transforms. Post a new list of bands
  * at any time, true or false to start and stop its readings, or 'close' when
  * the node is disconnected. */
@@ -454,16 +454,12 @@ export function spectralSource() {
   // A new processor takes over from the one before, see dynamic-eq.ts.
   const kernels = new Map()
   registerProcessor('${spectralProcessor}', class extends AudioWorkletProcessor {
-    constructor({processorOptions, outputChannelCount}) {
+    constructor({processorOptions}) {
       super()
       const { bands, id, after, fourierModule } = processorOptions
       const fourier = selectFFT(fourierModule)
       this.eq = kernel(sampleRate, bands, { ...tools, fourier }, kernels.get(after)?.state())
-      // Keep an independent input history. If a transform throws after
-      // partially advancing, the failed block can still play at its own delay.
-      this.delay = tools.spectralDelay(sampleRate)
-      this.dry = Array.from({length: outputChannelCount?.[0] ?? 2}, () => new Float32Array(this.delay))
-      this.head = 0
+      this.id = id
       this.failed = false
       this.renderEnd = processorOptions.renderEnd
       if (id) kernels.set(id, this.eq)
@@ -494,26 +490,20 @@ export function spectralSource() {
             this.due = currentTime + .04
             this.port.postMessage(this.eq.read())
           }
+          if (this.renderEnd && currentFrame + outputs[0][0].length >= this.renderEnd) this.finish()
+          return true
         } catch {
+          // A trap may already have written part of either channel. Discard
+          // both, and never seed another path from the damaged transform.
           this.failed = true
+          kernels.delete(this.id)
+          for (const channel of outputs[0]) channel.fill(0)
           this.port.postMessage('failed')
+          return false
         }
       }
-      // Normally one typed-array copy per channel. Also accept calls that
-      // cross the ring boundary or have no input during a tail.
-      const count = outputs[0][0].length, mask = this.delay - 1
-      for (let c = 0; c < outputs[0].length; c++) {
-        const ring = this.dry[c], x = inputs[0][c], y = outputs[0][c]
-        if (!this.failed && this.head + count <= this.delay && x?.length === count) ring.set(x, this.head)
-        else for (let i = 0; i < count; i++) {
-          const at = (this.head + i) & mask
-          if (this.failed) y[i] = Math.abs(ring[at]) < 1e30 ? ring[at] : 0
-          ring[at] = x?.[i] ?? 0
-        }
-      }
-      this.head = (this.head + count) & mask
-      if (this.renderEnd && !this.failed && currentFrame + count >= this.renderEnd) this.finish()
-      return true
+      for (const channel of outputs[0]) channel.fill(0)
+      return false
     }
   })`
 }

@@ -7,6 +7,7 @@ const { fft, ice, prism, trail, opal, mist } = await modules({
   fft: '@waterfallsim/sdk/audio/fourier', ice: 'constellation/icesieve', prism: 'constellation/prismist',
   trail: 'constellation/trailglass', opal: 'constellation/opalfall', mist: 'constellation/highmist',
 })
+const fourierModule = await fft.prepareFourier()
 
 test('Prismist contains invalid input before it reaches the FFT or delay history', t => {
   const play = x => {
@@ -35,9 +36,8 @@ test('Ice Sieve neutral reconstructs bass, DC and Nyquist in both ears', t => {
   for (const [y, x] of [[a, l], [b, r]]) assert.ok(rms(y.map((v, i) => v - x[i])) < 1e-7)
 })
 
-test('Ice Sieve transforms only windows containing input while the overlap drains', async () => {
-  // The scalar plan is warmed at setup. Only executing it indicates a fallback.
-  const fast = fft.workletFourier(() => () => assert.fail('expected Wasm'))(await fft.prepareFourier())
+test('Ice Sieve transforms only windows containing input while the overlap drains', () => {
+  const fast = fft.workletFourier(() => assert.fail('expected Wasm'))(fourierModule)
   for (const hz of [48000, 96000]) {
     let calls = 0
     const plan = ice.icePlan(defaults(ice.device))
@@ -165,9 +165,9 @@ test('Highmist shifts a 440 Hz input to an octave in the room feedback', t => {
 })
 
 test('both pitch shifters run as isolated serialized audio processors', () => {
-  for (const [source, data] of [
+  for (const [source, data, options] of [
     [opal.opalSource(), { patch: { ...defaults(opal.device), notes: 1, algorithm: 0,
-      pitch0_0: 12 }, root: 440, tempo: 120 }],
+      pitch0_0: 12 }, root: 440, tempo: 120 }, { processorOptions: { fourierModule } }],
     [mist.mistSource(), mist.roomPlan({ ...defaults(mist.device), pitch: 12, shimmer: 100 }, rate)],
   ]) {
     let Processor
@@ -175,7 +175,7 @@ test('both pitch shifters run as isolated serialized audio processors', () => {
       sampleRate: rate, currentTime: 0, AudioWorkletProcessor: class { port = { postMessage() {} } },
       registerProcessor(_, ctor) { Processor = ctor },
     })
-    const node = new Processor()
+    const node = new Processor(options)
     node.port.onmessage({ data })
     const input = tone(220, 128)
     const output = [input.slice(), input.slice()]
@@ -346,7 +346,7 @@ test('Opal allocates only new delay lines together and keeps earlier echoes in p
     },
   })
   const msg = notes => ({ patch: { ...defaults(opal.device), notes }, root: 440, tempo: 120 })
-  const node = new Processor({ processorOptions: { initial: [msg(2)] } })
+  const node = new Processor({ processorOptions: { initial: [msg(2)], fourierModule } })
   assert.equal(lines.length, 2)
   assert.equal(lines[0].buffer, lines[1].buffer)
   lines[0][11] = .25

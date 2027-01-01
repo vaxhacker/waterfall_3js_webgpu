@@ -34,35 +34,31 @@ export function cassetteKernel(
   // three stereo planes are interleaved. Only the compiled code is shared.
   function createPacket() {
     if (!modules) return
-    try {
-      const { memory, run } = new WebAssembly.Instance(mastering ? modules.packet8 : modules.packet4).exports
-      if (!(memory instanceof WebAssembly.Memory) || memory.buffer.byteLength !== 65536) return
-      if (typeof run !== 'function' || run.length !== 5) return
-      const buffer = memory.buffer
-      for (let stage = 0; stage < sizes.length; stage++) {
-        const n = sizes[stage]!
-        new Float64Array(buffer, 33280 + stage * 128, n / 2).set(model.taps[n]!.subarray(0, n / 2))
-      }
-      return {
-        buffer,
-        run: run as (frames: number, memory: number, under: number, blend: number, trap: number) => void,
-        curve: new Float32Array(buffer, 0, 4097),
-        destination: new Float32Array(buffer, 16400, 4097),
-        memories: new Float64Array(buffer, 44032, 128),
-        floors: new Float64Array(buffer, 45056, 128),
-        fields: new Float64Array(buffer, 46080, 256),
-        knees: new Float64Array(buffer, 48128, 256),
-        residual: new Float64Array(buffer, 50176, 256),
-        transitions: new Float64Array(buffer, 52224, 128),
-      }
-    } catch {
-      // The host may have prepared a module a worklet cannot instantiate.
-      return
+    const { memory, run } = new WebAssembly.Instance(mastering ? modules.packet8 : modules.packet4).exports
+    if (!(memory instanceof WebAssembly.Memory) || memory.buffer.byteLength !== 65536) throw Error('Invalid cassette memory')
+    if (typeof run !== 'function' || run.length !== 5) throw Error('Invalid cassette kernel')
+    const buffer = memory.buffer
+    for (let stage = 0; stage < sizes.length; stage++) {
+      const n = sizes[stage]!
+      new Float64Array(buffer, 33280 + stage * 128, n / 2).set(model.taps[n]!.subarray(0, n / 2))
     }
+    return {
+      buffer,
+      run: run as (frames: number, memory: number, under: number, blend: number, trap: number) => void,
+      curve: new Float32Array(buffer, 0, 4097),
+      destination: new Float32Array(buffer, 16400, 4097),
+      memories: new Float64Array(buffer, 44032, 128),
+      floors: new Float64Array(buffer, 45056, 128),
+      fields: new Float64Array(buffer, 46080, 256),
+      knees: new Float64Array(buffer, 48128, 256),
+      residual: new Float64Array(buffer, 50176, 256),
+      transitions: new Float64Array(buffer, 52224, 128),
+    }
+
   }
   type Packet = NonNullable<ReturnType<typeof createPacket>>
   const packet = createPacket()
-  let accelerated = !!packet
+  let failed = false
   type Values = Alignment['values']
   let p: Values, target: Alignment
   let ramp = 0,
@@ -191,8 +187,7 @@ export function cassetteKernel(
       t2 = 0,
       replay = 0,
       muffle = 0
-    // Wasm snapshots its state here before every run. On a trap the JS
-    // filters take over these exact rings, byte cursors and magnetic pin.
+    // These views also support the independent scalar comparison rig.
     const history = (offset: number, n: number) =>
       packet ? new Float64Array(packet.buffer, offset, n) : new Float64Array(n)
     const pin = history(62800 + lane * 32, 1)
@@ -263,9 +258,8 @@ export function cassetteKernel(
       const field = block ? block.fields[slot]! : preEmphasis(source, p)
       plain[write & 63] = field
       const aligned = plain[(write - magneticDelay) & 63]!
-      if (block && accelerated) flux = aligned + block.residual[slot]!
+      if (block) flux = aligned + block.residual[slot]!
       else {
-        if (block) knee = block.knees[slot]!
         flux = aligned + nonlinear(field)
       }
       if (trace && side < 0) {
@@ -364,15 +358,12 @@ export function cassetteKernel(
     // The entire packet must be good before either channel consumes a sample.
     try {
       block.run(count, p.memory, p.under, ramp ? -2 : -1, 0)
-      for (let i = 0; i < 2 * count; i++) {
-        if (!Number.isFinite(block.residual[i])) {
-          accelerated = false
-          break
-        }
-      }
-    } catch {
-      // Replay the already encoded fields in record(), then stay on JS.
-      accelerated = false
+      for (let i = 0; i < 2 * count; i++)
+        if (!Number.isFinite(block.residual[i])) throw Error('Incomplete cassette packet')
+    } catch (error) {
+      // One bad packet can have advanced either channel. Neither may resume.
+      failed = true
+      throw error
     }
   }
 
@@ -395,6 +386,7 @@ export function cassetteKernel(
     driftPole = pole(0.37)
 
   function process(s: TapeFrame, l: Float32Array, r: Float32Array, x: Float32Array, y: Float32Array) {
+    if (failed) throw Error('Cassette processor stopped')
     const mix = s.Mix / 100
     if (!target) blend = mix
     let changed = false
@@ -409,7 +401,7 @@ export function cassetteKernel(
     let block: Packet | undefined
     for (let i = 0; i < x.length; i++) {
       if ((i & 127) === 0) {
-        block = accelerated ? packet : undefined
+        block = packet
         if (block) renderPacket(block, l, r, i, Math.min(128, x.length - i))
       }
       glide()
@@ -498,7 +490,7 @@ export function cassetteKernel(
     passSource,
     mastering,
     get accelerated() {
-      return accelerated
+      return !!packet && !failed
     },
     get winding() {
       return Math.min(1, p.pack + elapsed)

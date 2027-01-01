@@ -9,6 +9,7 @@ const { outputFiles } = await build({
     export { autoThreshold, filterChoices, eqCurve, eqDelay, eqPlan, outputEQDefaults, spectralShape } from './src/sim/equalizer'
     export { followEQ } from './src/sim/insert'
     export { plainScope } from './src/sim/eq-graph'
+    export { onAudioKernelFailure } from './src/audio/kernel'
     export { dynamicProcessor } from './src/audio/dynamic-eq'
     export { masteringProcessor } from './src/audio/mastering-worklet'
     export { prepareMinimum } from './src/sim/mastering-path'
@@ -19,7 +20,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, format: 'esm', target: 'es2022', loader: { '.css': 'text' },
 })
 const { atRenderStop, autoThreshold, filterChoices, createEqualizer, checkMovingRender, finishMovingRender, readyToMove, designMoving, dynamicProcessor, eqCurve, eqDelay, eqPlan, followEQ, openRenderStops, outputEQDefaults, plainScope,
-  masteringProcessor, prepareMinimum, spectralProcessor, spectralShape } =
+  masteringProcessor, onAudioKernelFailure, prepareMinimum, spectralProcessor, spectralShape } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 const rate = 48000, nothing = () => {}
@@ -140,18 +141,18 @@ test('Mid and Side move apart from each other', async () => {
   eq.disconnect()
 })
 
-test('until the processor loads a band rests, then it moves without a second copy of the sound', async () => {
+test('the wet share waits for its processor, then moves without a second copy of the sound', async () => {
   const settings = { ...base, audioEqEngine: 5, audioEqCRange: -12, audioEqCThreshold: -50 }
   const desk = studio(rate, biquad), eq = createEqualizer(desk.ctx, 'audio')
   eq.update(settings)
   assert.equal(desk.created.length, 0)
   const x = sine(.4, .2, 1000)
   const before = desk.play(eq.input, eq.output, [x, x])
-  assert.ok(Math.abs(level(before[0], 1000, .25) - db(.2) - eqCurve('audio', settings, [1000], rate, 0)[0]) < .05)
+  assert.ok(before.every(channel => channel.every(v => v === 0)))
   await eq.ready
   assert.equal(desk.created.filter(node => node.name === dynamicProcessor).length, 1)
   const after = desk.play(eq.input, eq.output, [x, x])
-  const moved = level(after[0], 1000, .25) - level(before[0], 1000, .25)
+  const moved = level(after[0], 1000, .25) - db(.2) - eqCurve('audio', settings, [1000], rate, 0)[0]
   assert.ok(moved < -8 && moved > -12.1, 'moved ' + moved)
   eq.disconnect()
 })
@@ -1137,7 +1138,16 @@ const triggerFailure = node => {
   node.onprocessorerror?.()
 }
 
-test('a failed live EQ keeps both ears at the same delay, including a zero-delay path', async () => {
+test('spectral EQ needs a compiled Fourier module before processing', async () => {
+  const { eq, created } = await opened({ ...base, ...moving, audioEqCSpectral: 1 })
+  const { constructor: Processor } = created.find(node => node.name === spectralProcessor).processor
+  assert.throws(() => new Processor({ processorOptions: { bands: [] } }), /Fourier.*WebAssembly/)
+  eq.disconnect()
+})
+
+test('the failed wet EQ vanishes from both ears and leaves the exact dry share at its own delay', async t => {
+  const faults = []
+  t.after(onAudioKernelFailure(error => faults.push(error)))
   for (const mode of [0, 1, 2]) for (const mix of [40, 100]) for (const trim of [-24, 0, 12]) {
     for (const [spectral, worker] of [[0, dynamicProcessor], [1, dynamicProcessor], [1, spectralProcessor]]) {
       const settings = { ...base, ...moving, audioEqEngine: 0, audioEqMode: mode,
@@ -1149,17 +1159,19 @@ test('a failed live EQ keeps both ears at the same delay, including a zero-delay
       const quiet = new Float32Array(8192)
       hear([quiet, quiet])
       triggerFailure(victim)
+      assert.equal(faults.length, 1)
+      assert.match(faults.pop().message, /EQ .*WebAssembly processor stopped/)
       hear([quiet, quiet])
       const x = new Float32Array(8192), y = x.slice()
       x[0] = .125
       y[7] = -.0625
       const [l, r] = hear([x, y])
       const label = [mode, mix, trim, spectral, worker, delay].join(' ')
-      const plan = eqPlan('audio', settings), gain = plan.dry + plan.wet
+      const gain = eqPlan('audio', settings).dry
       assert.ok(Math.abs(l[delay] - x[0] * gain) < 1e-6, label + ' left ' + l[delay])
       assert.ok(Math.abs(r[delay + 7] - y[7] * gain) < 1e-6, label + ' right ' + r[delay + 7])
-      assert.equal(l.filter(v => Math.abs(v) > 1e-6).length, 1)
-      assert.equal(r.filter(v => Math.abs(v) > 1e-6).length, 1)
+      assert.equal(l.filter(v => Math.abs(v) > 1e-6).length, gain ? 1 : 0)
+      assert.equal(r.filter(v => Math.abs(v) > 1e-6).length, gain ? 1 : 0)
       eq.disconnect()
       assert.ok(created.every(node => !node.onprocessorerror))
     }
@@ -1201,7 +1213,7 @@ test('a new edit can replace the failed path and a retired node cannot damage it
   assert.equal(next.onprocessorerror, null)
 })
 
-test('EQ kernel exceptions keep the failed block itself in time while the page is stalled', async () => {
+test('EQ kernel exceptions silence both channels of the failing block even when the page stalls', async () => {
   for (const hz of [32000, 44100, 48000, 88200, 96000]) for (const spectral of [0, 1]) {
     const { ctx, created, play } = studio(hz, coefficients(hz))
     delete ctx.startRendering
@@ -1212,7 +1224,6 @@ test('EQ kernel exceptions keep the failed block itself in time while the page i
     await eq.ready
     const node = created.find(n => n.name === (spectral ? spectralProcessor : dynamicProcessor))
     const worker = node.processor, dsp = spectral ? worker.eq : worker.kernel
-    const frames = Math.round(eq.seconds * hz)
     const n = 8192
     const x = Float32Array.from({ length: n }, (_, i) => .02 * Math.sin(.069 * i))
     const y = x.map((_, i) => .016 * Math.cos(.051 * i))
@@ -1225,11 +1236,8 @@ test('EQ kernel exceptions keep the failed block itself in time while the page i
       throw Error('injected mid-block fault')
     }
     const heard = hear()
-    for (const [c, original] of [x, y].entries()) {
-      let worst = 0
-      for (let i = 0; i < n; i++) worst = Math.max(worst, Math.abs(heard[c][i] - original[(n + i - frames) % n]))
-      assert.ok(worst < 1e-7, [hz, spectral, c, worst].join(' '))
-    }
+    assert.ok(heard.every(channel => channel.every(v => v === 0)), [hz, spectral].join(' '))
+    assert.equal(node.closed, true)
     assert.deepEqual(messages.map(e => e.data), ['failed'])
     deliver(messages[0])
     eq.disconnect()

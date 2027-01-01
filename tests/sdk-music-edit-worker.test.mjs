@@ -214,42 +214,63 @@ for (const [name, change] of [
   })
 }
 
-test('a blocked worker constructor leaves playback on the local receiver', async t => {
-  const { song, s, run, refill } = await playing(t)
-  let attempted = 0
-  globalThis.Worker = class {
-    constructor() {
-      attempted++
-      throw new DOMException('Blocked', 'SecurityError')
+for (const [failure, reason] of [
+  ['blocked constructor', /Blocked/],
+  ['blocked clone', /Clone denied/],
+  ['missing Worker', /Workers are unavailable/],
+  ['missing program', /Missing wf33-edit-worker/],
+]) {
+  test('a WF-33 ' + failure + ' pauses the edit without a local render', async t => {
+    const { song, s, run, refill, transport } = await playing(t)
+    const Worker = globalThis.Worker
+    if (failure === 'missing Worker') globalThis.Worker = undefined
+    else if (failure === 'missing program')
+      globalThis.document.getElementById = id => id === 'waterfallmusic' ? { id } : null
+    else if (failure === 'blocked clone') globalThis.Worker = class extends Worker {
+      postMessage() { throw new DOMException('Clone denied', 'DataCloneError') }
     }
-  }
-  s.setStep(1, 1, { velocity: 93 })
-  run(0.18)
-  s.setStep(1, 1, { velocity: 97 })
-  run(0.26)
-  assert.equal(attempted, 1)
-  assert.equal(refill.mock.callCount(), 2)
-  assert.equal(song.receiver.render.mock.callCount(), 3)
-})
+    else globalThis.Worker = class {
+      constructor() { throw new DOMException('Blocked', 'SecurityError') }
+    }
+    s.setStep(1, 1, { velocity: 93 })
+    run(0.18)
+    assert.equal(transport.playing, false)
+    assert.match(transport.error, /WF-33 worker failed/)
+    assert.match(transport.error, reason)
+    assert.equal(refill.mock.callCount(), 0)
+    assert.equal(song.receiver.render.mock.callCount(), 1)
+  })
+}
 
-for (const failure of ['error', 'malformed reply', 'timeout']) {
-  test('a worker ' + failure + ' falls back once and the desk stays local', async t => {
-    const { song, s, jobs, run, refill } = await playing(t)
+for (const [failure, reason] of [
+  ['error', /stopped unexpectedly/],
+  ['messageerror', /decode a reply/],
+  ['malformed reply', /invalid audio/],
+  ['timeout', /timed out/],
+]) {
+  test('a WF-33 worker ' + failure + ' pauses once and ignores late replies', async t => {
+    const { song, s, jobs, run, refill, transport } = await playing(t)
     s.setStep(1, 1, { velocity: 95 })
     run(0.18)
     assert.equal(jobs.length, 1)
     const job = jobs[0]
     if (failure === 'error') job.worker.onerror(new Event('error'))
+    else if (failure === 'messageerror') job.worker.onmessageerror(new Event('messageerror'))
     else if (failure === 'timeout') t.mock.timers.tick(10001)
     else job.reply({ id: job.request.id, left: new Float32Array(2) })
     assert.equal(job.worker.closed, true)
+    assert.equal(transport.playing, false)
+    assert.match(transport.error, reason)
     job.clicks()
-    assert.equal(refill.mock.callCount(), 1)
-    assert.equal(song.receiver.render.mock.callCount(), 2)
+    job.worker.onerror(new Event('error'))
+    assert.match(transport.error, reason)
+    assert.equal(transport.rendered, undefined)
+    assert.equal(refill.mock.callCount(), 0)
+    assert.equal(song.receiver.render.mock.callCount(), 1)
     s.setStep(1, 1, { velocity: 101 })
     run(0.28)
     assert.equal(jobs.length, 1)
-    assert.equal(song.receiver.render.mock.callCount(), 3)
+    assert.equal(song.receiver.render.mock.callCount(), 1)
   })
 }
 

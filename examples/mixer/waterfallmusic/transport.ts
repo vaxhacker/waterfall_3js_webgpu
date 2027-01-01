@@ -19,12 +19,11 @@ import {
   type ReceiverInput,
 } from '@waterfallmusic/sdk/edit-renderer'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
-import { prepareFourier } from '@waterfallsim/sdk/audio/fourier'
 import { watchAvenue } from '@waterfallsim/studio/scene/insert'
 import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { finishAudioRender } from '@waterfallsim/sdk/audio/render'
 import { movingEQCandidates } from '@waterfallsim/studio/scene/insert-path'
-import { chooseSpeaker, speakerReady } from '@waterfallsim/studio/scene/audio-output'
+import { chooseSpeaker, speakerFailure, speakerReady } from '@waterfallsim/studio/scene/audio-output'
 import { copyHeldSounds, finishHeldCopy, ownSounds } from '@waterfallsim/studio/scene/held-sound'
 import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
 import {
@@ -861,6 +860,13 @@ export class MusicTransport extends EventTarget {
   error = ''
   constructor(readonly project: MusicProject) {
     super()
+    const failed = (error: Error) => {
+      if (!this.playing && !this.starting) return
+      this.error = error.message
+      this.pause()
+    }
+    this.edits.onFailure = failed
+    this.channels.onFailure = failed
     this.tempo = project.sequence.tempo
     this.span = project.sequence.seconds
     this.barLength = project.sequence.length
@@ -1319,6 +1325,8 @@ export class MusicTransport extends EventTarget {
         this.renderEdit(ready, [...parts, ...rest])
       }
       if (this.channels.render(jobs, finish)) {
+        // A refused clone can pause synchronously and retire this clock.
+        if (!this.playing || this.clock !== clock) return
         // Let the musician hear a continuous dial sweep while its last
         // turn is rendering. Never preview across a note or routing edit.
         const turn = channels[0]
@@ -1449,8 +1457,9 @@ export class MusicTransport extends EventTarget {
     const { audio } = this.project
     if (!this.playing) return
     if (!audio.context || audio.lost) {
+      const reason = audio.context && speakerFailure(audio.context)
       this.pause()
-      this.error = 'Playback device disconnected'
+      this.error = reason ?? 'Playback device disconnected'
       this.notify()
       return
     }
@@ -1518,7 +1527,6 @@ export class MusicTransport extends EventTarget {
     try {
       this.notify()
       if (ticket !== this.ticket) return
-      void prepareFourier()
       await audio.resume()
       if (ticket !== this.ticket) return
       const ctx = audio.context!
@@ -2172,7 +2180,6 @@ async function render(
   // Bars rarely add up to an exact number of seconds. Do not let the rounding
   // add a frame. A millionth of one is far above it and far below a sample.
   const frames = Math.ceil(seconds * rate - 1e-6)
-  void prepareFourier()
   const song = snapshot(project)
   const { sequence } = song
   startGenerators(sequence, start, seconds)

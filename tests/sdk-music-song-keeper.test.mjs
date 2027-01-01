@@ -42,7 +42,7 @@ function browser(t) {
   const disk = new Disk(), local = new Map()
   const song = id => disk.rows('songs').find(row => row.id === id)
   /** Open the page in a tab, in the order of the page's own launcher. */
-  async function open(memory = new Map(), { page: own, impatient, bare } = {}) {
+  async function open(memory = new Map(), { page: own, impatient, bare, choose } = {}) {
     const storage = disk.tab(memory), timers = new Map()
     let count = 0
     const page = Object.assign(new EventTarget(), {
@@ -67,9 +67,18 @@ function browser(t) {
     if (bare) return { page }
     const keeper = new api.SongKeeper(page), waited = keeper.waiting
     if (waited) await keeper.find()
-    const project = new api.MusicProject(), transport = new api.MusicTransport(project)
-    const documents = new api.MusicDocuments(project, transport)
-    keeper.restore(documents)
+    const { project, transport, documents } = await keeper.first(() => {
+      const project = new api.MusicProject(), transport = new api.MusicTransport(project)
+      const documents = new api.MusicDocuments(project, transport)
+      const close = () => { transport.close(); project.close() }
+      try {
+        keeper.restore(documents)
+        return { project, transport, documents, close, shell: { updateComplete: Promise.resolve(true) } }
+      } catch (error) {
+        close()
+        throw error
+      }
+    }, choose)
     const history = new api.MusicHistory(documents)
     const desk = { documents, closed: false }
     keeper.keep(desk)
@@ -266,7 +275,7 @@ test('Undo, Open, New and Swap back are kept too', async t => {
   assert.equal(tab.song(), first)
 })
 
-test('a copy that cannot be read gives way to the earlier one, and then to an empty desk', async t => {
+test('a failed read waits for a choice and recovered edits keep both original versions intact', async t => {
   const { open, disk } = browser(t)
   let tab = await open()
   tab.note(1)
@@ -274,23 +283,66 @@ test('a copy that cannot be read gives way to the earlier one, and then to an em
   tab = await tab.reload()
   tab.note(2)
   await tab.leave()
-  const id = tab.memory.get('waterfallmusic.songs')
-  const damage = store => disk.put(store, { ...disk.rows(store).find(row => row.id === id), song: '{"format":"Water' })
-  damage('songs')
-  tab = await open(tab.memory)
+  const key = 'waterfallmusic.songs', id = tab.memory.get(key)
+  const original = () => ['songs', 'earlier'].map(store => disk.rows(store).find(row => row.id === id))
+  disk.put('songs', { ...original()[0], song: '{"format":"Water' })
+  const before = structuredClone(original())
+
+  let accept
+  const waiting = new Promise(resolve => { accept = resolve })
+  let offered
+  const prompt = new Promise(resolve => { offered = resolve })
+  const opening = open(tab.memory, { choose: (failure, date) => {
+    offered({ failure, date })
+    return waiting
+  } })
+  assert.deepEqual(await prompt, { failure: 'read', date: before[1].used })
+  assert.deepEqual(original(), before)
+  accept('copy')
+  tab = await opening
   assert.equal(tab.song(), first)
-  // It is whole again with the next save.
   await tab.second()
-  assert.equal(tab.stored.song, first)
-  await tab.leave()
-  damage('songs')
-  damage('earlier')
-  tab = await open(tab.memory)
-  assert.equal(tab.song(), empty)
+  assert.deepEqual(original(), before)
+  assert.equal(disk.rows('songs').length, 1)
   tab.note(5)
-  const fresh = tab.song()
-  tab = await tab.reload()
-  assert.equal(tab.song(), fresh)
+  await tab.second()
+  assert.notEqual(tab.memory.get(key), id)
+  assert.equal(tab.stored.song, tab.song())
+  await tab.leave()
+  assert.deepEqual(original(), before)
+
+  // Both versions of this tab are now broken. Starting blank also requires a choice.
+  disk.put('earlier', { ...original()[1], song: 'broken' })
+  const attempts = []
+  const latest = structuredClone(original())
+  const blank = await open(new Map([[key, id]]), { choose: async (failure, date) => {
+    attempts.push([failure, date])
+    return date === undefined ? 'new' : 'copy'
+  } })
+  assert.deepEqual(attempts, [['read', latest[1].used], ['read', undefined]])
+  assert.equal(blank.song(), empty)
+  await blank.leave()
+  assert.deepEqual(original(), latest)
+})
+
+test('declining a broken song does not open a different closed tab', async t => {
+  const { open, disk } = browser(t)
+  const a = await open(), b = await open()
+  a.note(3)
+  b.note(7)
+  await a.leave()
+  await b.leave()
+  disk.put('songs', { ...b.stored, used: a.stored.used + 1, song: 'broken' })
+  const before = structuredClone(disk.rows('songs'))
+  const decisions = []
+  const tab = await open(new Map(), { choose: async (failure, date) => {
+    decisions.push([failure, date])
+    return 'new'
+  } })
+  assert.deepEqual(decisions, [['read', undefined]])
+  assert.equal(tab.song(), empty)
+  await tab.leave()
+  assert.deepEqual(disk.rows('songs'), before)
 })
 
 test('reloads without an edit leave the earlier copy alone', async t => {
@@ -345,7 +397,7 @@ test('a song that stops the desk from starting gives way as well', async t => {
   assert.equal(keeper.more, false, 'Nothing is left to try, so the fault is not in a song')
 })
 
-test('a song that breaks only the first drawing gives way too, and stays on the disk until then', async t => {
+test('a drawing fault keeps the song intact and requires a choice before another version opens', async t => {
   const { open, disk } = browser(t)
   let tab = await open()
   tab.note(1)
@@ -356,7 +408,7 @@ test('a song that breaks only the first drawing gives way too, and stays on the 
   await tab.leave()
   const memory = tab.memory
   /** Start the page as its launcher does. `broken` names the songs that no desk can draw. */
-  async function start(...broken) {
+  async function start(choose, ...broken) {
     const { page } = await open(memory, { bare: true }), keeper = new api.SongKeeper(page), desks = []
     await keeper.find()
     const mount = () => {
@@ -386,18 +438,26 @@ test('a song that breaks only the first drawing gives way too, and stays on the 
       desks.push(desk)
       return desk
     }
-    return { desks, opened: await keeper.first(mount).then(desk => desk.song, error => error.message) }
+    return { desks, opened: await keeper.first(mount, choose).then(desk => desk.song, error => error.message) }
   }
   const stored = () => ['songs', 'earlier'].map(store => disk.rows(store).map(row => row.song))
-  // Nothing can be drawn, not even an empty desk. Then the fault is not in a song.
-  const none = await start(second, first, empty)
+  const refused = await start(undefined, second)
+  assert.equal(refused.opened, 'draw')
+  assert.deepEqual(refused.desks.map(d => d.song), [second])
+  disk.locks.clear()
+  const choose = async (failure, date) => {
+    assert.equal(failure, 'open')
+    return date === undefined ? 'new' : 'copy'
+  }
+  // Even a completely empty desk can fail to draw. Stop after this attempt.
+  const none = await start(choose, second, first, empty)
   assert.equal(none.opened, 'draw')
   assert.deepEqual(none.desks.map(({ song, closed }) => [song, closed]), [[second, true], [first, true], [empty, true]])
   await settled(disk)
   assert.deepEqual(stored(), [[second], [first]])
   // That tab is gone, and its lock with it.
   disk.locks.clear()
-  const { opened, desks } = await start(second)
+  const { opened, desks } = await start(choose, second)
   assert.equal(opened, first)
   assert.deepEqual(desks.map(({ closed }) => closed), [true, false])
 })
@@ -817,7 +877,7 @@ test('both the song and Swap back keep frozen audio across reloads, separately f
   const newest = disk.rows('songs')[0]
   disk.put('songs', { ...newest, song: 'broken' })
   tab.crash()
-  tab = await open(tab.memory)
+  tab = await open(tab.memory, { choose: async () => 'copy' })
   read(.5)
   tab.documents.revert()
   read(.25)

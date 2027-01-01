@@ -24,7 +24,7 @@ export interface EditRequest {
   part: ReceiverInput['notes']
 }
 export type EditedSound = { left: Float32Array; right: Float32Array }
-type Finish = (sound?: EditedSound) => void
+type Finish = (sound: EditedSound) => void
 
 /** Copy only after the transport has checked that the edit is still current. */
 export function editBuffer({ left, right }: EditedSound) {
@@ -38,17 +38,18 @@ type Pending<Input, Output> = {
   id: number
   input: Input
   timer: number
-  finish: (result?: Output) => void
+  finish: (result: Output) => void
   cancelled: (() => void) | undefined
 }
 
 /** Each embedded renderer owns one worker and at most one in-flight job.
  * The transport coalesces edits. A dropped job never restarts a stopped song.
- * A fault requests a local render and disables just this worker for the desk. */
+ * A handled failure consumes the job just like success. Returning false would
+ * ask the transport to synthesize it again on the display thread. */
 export abstract class RenderWorker<Input extends object, Reply, Output> {
   private worker: Worker | undefined
   private serial = 0
-  private disabled = false
+  onFailure?: (error: Error) => void
   private pending: Pending<Input, Output> | undefined
 
   protected constructor(
@@ -64,34 +65,39 @@ export abstract class RenderWorker<Input extends object, Reply, Output> {
     return !!this.pending
   }
   get available() {
-    return (
-      !this.disabled &&
-      typeof Worker !== 'undefined' &&
-      typeof document !== 'undefined' &&
-      !!document.getElementById?.(this.script)
-    )
+    // Headless and custom SDK hosts can omit a renderer. The packaged Music
+    // desktop always includes both, so a missing program there is a fault.
+    if (typeof document === 'undefined') return false
+    return !!document.getElementById?.(this.script) || !!document.getElementById?.('waterfallmusic')
   }
   private open() {
     const source = document.getElementById(this.script)?.textContent
     if (!source) throw Error('Missing ' + this.script)
+    if (typeof Worker === 'undefined') throw Error('Web Workers are unavailable')
     const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
     try {
       const worker = new Worker(url, { name: this.name })
       this.worker = worker
       worker.onerror = worker.onmessageerror = (event: Event) => {
         event?.preventDefault?.()
-        if (this.worker === worker) this.fail()
+        if (this.worker !== worker) return
+        if (event?.type === 'messageerror') this.fail('could not decode a reply', event)
+        else this.fail('stopped unexpectedly', event)
       }
-      worker.onmessage = ({ data }: MessageEvent<Reply & { id: number }>) => {
+      worker.onmessage = ({ data }: MessageEvent<Reply & { id: number; error?: boolean }>) => {
         const request = this.pending
         if (this.worker !== worker || !request) return
-        if (!Number.isSafeInteger(data?.id)) return this.fail()
+        // The packed channel worker can report an import failure before
+        // reading its first request. A retired request cannot fault a new one.
+        if (data?.error && data.id === undefined) return this.fail('could not load its program')
+        if (!Number.isSafeInteger(data?.id)) return this.fail('sent an invalid request number')
         if (data.id !== request.id) return
+        if (data.error) return this.fail('could not render the part')
         let result: Output
         try {
           result = this.accept(request.input, data)
-        } catch {
-          return this.fail()
+        } catch (cause) {
+          return this.fail('sent invalid audio', cause)
         }
         clearTimeout(request.timer)
         this.pending = undefined
@@ -103,23 +109,21 @@ export abstract class RenderWorker<Input extends object, Reply, Output> {
       URL.revokeObjectURL(url)
     }
   }
-  protected send(input: Input, finish: (result?: Output) => void, cancelled?: () => void) {
+  protected send(input: Input, finish: (result: Output) => void, cancelled?: () => void) {
     if (this.pending || !this.available) return false
     const id = ++this.serial
+    const timer = window.setTimeout(() => {
+      if (this.pending?.id === id) this.fail('timed out')
+    }, this.timeout)
+    this.pending = { id, input, timer, finish, cancelled }
     try {
       const worker = this.worker ?? this.open()
-      const timer = window.setTimeout(() => {
-        if (this.pending?.id === id) this.fail()
-      }, this.timeout)
-      this.pending = { id, input, timer, finish, cancelled }
       worker.postMessage({ ...input, id })
-      return true
-    } catch {
-      // Creation, CSP and cloning failures use the local path immediately.
-      this.disabled = true
-      this.dispose()
-      return false
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : 'unable to start the render'
+      this.fail(reason, cause)
     }
+    return true
   }
   private dispose() {
     if (this.pending) clearTimeout(this.pending.timer)
@@ -127,11 +131,19 @@ export abstract class RenderWorker<Input extends object, Reply, Output> {
     this.worker?.terminate()
     this.worker = undefined
   }
-  private fail() {
-    const finish = this.pending?.finish
-    this.disabled = true
+  private fail(reason: string, cause?: unknown) {
+    const request = this.pending
     this.dispose()
-    finish?.()
+    if (!request) return
+    // Pause first. This invalidates the transport ticket before releasing
+    // an initial Play that is waiting for a reply. Never invoke finish here.
+    try {
+      const error = Error(this.name + ' worker failed (' + reason + ').', { cause })
+      if (!this.onFailure) throw error
+      this.onFailure(error)
+    } finally {
+      request.cancelled?.()
+    }
   }
   close() {
     const cancelled = this.pending?.cancelled

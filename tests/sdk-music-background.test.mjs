@@ -43,7 +43,7 @@ function globals(t, values) {
   Object.assign(globalThis, values)
 }
 
-test('a missing gzip decoder or blocked script asks the desk for a local render', async () => {
+test('a missing gzip decoder or blocked script reports failure before the first job', async () => {
   for (const decoder of [undefined, DecompressionStream]) {
     const replies = []
     const self = { postMessage: data => replies.push(data) }
@@ -100,7 +100,10 @@ test('the shipped channel worker transfers both drum passes and never reuses a s
   globals(t, { AudioBuffer: Sound, Worker: ChannelWorker, window: { setTimeout: fn => setTimeout(fn, 60000) } })
   const renderer = new api.BackgroundChannels()
   t.after(() => renderer.close())
-  const render = jobs => new Promise(resolve => assert.ok(renderer.render(jobs, resolve)))
+  const render = jobs => new Promise((resolve, reject) => {
+    renderer.onFailure = reject
+    assert.ok(renderer.render(jobs, resolve))
+  })
 
   const sequence = new api.StepSequence()
   const song = { sequence, receiver: { tuning: 442, channel: 0 } }
@@ -136,12 +139,14 @@ test('the shipped channel worker transfers both drum passes and never reuses a s
   edit(62)
   assert.equal(playback().buffer, voice.buffer, 'matching playback can install the result directly')
 
-  // A failed render must leave the local path usable, including its sample bank.
-  assert.deepEqual(await render([{ ...jobs[0], processors: [] }]), [])
-  assert.equal(renderer.available, false)
-  const [fresh] = api.renderDevices(song, song, [], true)
+  // A failed render must reject rather than complete with an empty voice list.
+  await assert.rejects(render([{ ...jobs[0], processors: [] }]), /instruments worker failed/)
+  assert.equal(renderer.busy, false)
+  assert.equal(renderer.available, true)
+  const [fresh] = await render(jobs)
+  assert.equal(transfers, 2)
   for (const side of [0, 1])
-    sameSamples(fresh.buffer.getChannelData(side), voice.buffer.getChannelData(side), `fallback channel ${side}`)
+    sameSamples(fresh.buffer.getChannelData(side), voice.buffer.getChannelData(side), `retried channel ${side}`)
 })
 
 // Connect the real preview host to the bundled processor. Only the two ends

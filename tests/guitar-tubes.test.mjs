@@ -3,28 +3,54 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
-// The Amp's and the Pedal's tubes play in WebAssembly where a browser has SIMD, and
-// in JavaScript elsewhere. A song has to sound the same in both.
-const { outputFiles } = await build({
-  stdin: {
-    contents: `
-      export { ampStage } from '@waterfallmusic/sdk/guitar/amp'
-      export { rigFilter } from '@waterfallmusic/sdk/guitar/filter'
-      export { createProcessor, readPatch } from '@waterfallmusic/sdk/guitar/kernel'
-      export { cascade } from '@waterfallmusic/sdk/guitar/preamp'
-      export { rigPrograms } from '@waterfallmusic/sdk/guitar/design'
-      export { triode } from '@waterfallmusic/sdk/guitar/triode'
-      export { prepareTubes, tubeStage } from '@waterfallmusic/sdk/guitar/tubes'
-    `,
-    resolveDir: resolve('examples/mixer'),
+// Inject a scalar reference only in the comparison bundle. Production stereo
+// stages never select this implementation on a cold start or a denied compile.
+const reference = {
+  name: 'scalar-tube-reference',
+  setup(builder) {
+    builder.onResolve({ filter: /^@waterfallmusic\/sdk\/guitar\/tubes$/ }, () => ({
+      path: 'tubes', namespace: 'scalar',
+    }))
+    builder.onLoad({ filter: /.*/, namespace: 'scalar' }, () => ({
+      resolveDir: resolve('examples/mixer'),
+      contents: `
+        import { tubeStage as mono, prepareTubes } from './waterfallmusic/guitar/tubes.ts'
+        export { prepareTubes }
+        export function tubeStage(left, right) {
+          const a = mono(left), b = right && mono(right)
+          return (l, r, length) => {
+            if (b && length > r.length) throw new RangeError('Invalid tube block length')
+            a(l, r, length)
+            if (b) b(r, l, length)
+          }
+        }
+      `,
+    }))
   },
-  bundle: true, write: false, platform: 'neutral', format: 'esm',
-})
-// Two copies of the code. Only the second one ever loads its kernel.
-const load = name => import(
-  `data:text/javascript;base64,${Buffer.from(`${outputFiles[0].text}\n//# sourceURL=${name}.js`).toString('base64')}`)
-const script = await load('guitar-script'), simd = await load('guitar-simd')
-await simd.prepareTubes()
+}
+
+async function bundle(plugins = []) {
+  const { outputFiles } = await build({
+    stdin: {
+      contents: `
+        export { ampStage } from '@waterfallmusic/sdk/guitar/amp'
+        export { rigFilter } from '@waterfallmusic/sdk/guitar/filter'
+        export { createProcessor, readPatch } from '@waterfallmusic/sdk/guitar/kernel'
+        export { cascade } from '@waterfallmusic/sdk/guitar/preamp'
+        export { rigPrograms } from '@waterfallmusic/sdk/guitar/design'
+        export { triode } from '@waterfallmusic/sdk/guitar/triode'
+        export { prepareTubes, tubeStage } from '@waterfallmusic/sdk/guitar/tubes'
+        export { onAudioKernelFailure } from '@waterfallsim/sdk/audio/kernel'
+      `,
+      resolveDir: resolve('examples/mixer'),
+    },
+    plugins, bundle: true, write: false, platform: 'neutral', format: 'iife', globalName: 'guitar',
+  })
+  return new Function('WebAssembly', outputFiles[0].text + '\nreturn guitar')
+}
+const load = await bundle()
+const script = (await bundle([reference]))(undefined)
+const simd = load(WebAssembly)
 
 const { rigPrograms } = script
 // Two tubes of the Original amp one behind the other, and the Pedal's own tube.
@@ -73,7 +99,7 @@ function decibelsApart(a, b) {
   return 20 * Math.log10(most / peak)
 }
 
-test('this computer runs two different ears in WebAssembly once it is loaded, and a single one in JavaScript', () => {
+test('cold stereo rigs use SIMD immediately while a single ear uses its own tick', () => {
   const calls = []
   const tube = { tick: x => (calls.push(x), x), circuit: () => ({ kernel: 'cascade', fixed: [], rest: [] }) }
   const ticks = (engine, ...tubes) => {
@@ -153,11 +179,66 @@ test('an amp without sound stays exactly silent, and a broken sample does not st
   }
 })
 
-test('a page that may not compile plays the same sound in JavaScript', async t => {
-  t.mock.method(WebAssembly, 'instantiate', async () => { throw new WebAssembly.CompileError('blocked by the page') })
-  const blocked = await load('guitar-blocked')
-  await blocked.prepareTubes()
-  assert.deepEqual(play(blocked, rigs[0], 48000), play(script, rigs[0], 48000))
+test('a missing, refused or invalid stereo kernel fails before the first sample and never switches solvers', async () => {
+  const blocked = Object.create(WebAssembly)
+  blocked.Module = class { constructor() { throw new WebAssembly.CompileError('blocked by policy') } }
+  const malformed = Object.create(WebAssembly)
+  malformed.Instance = class {
+    exports = { memory: new WebAssembly.Memory({ initial: 1 }), cascade: (from, to) => to - from }
+  }
+  for (const [backend, kind] of [
+    [undefined, 'compilation failed'], [blocked, 'compilation failed'], [malformed, 'setup failed'],
+  ]) {
+    const engine = load(backend), failures = []
+    engine.onAudioKernelFailure(error => failures.push(error))
+    let ticks = 0
+    const tube = { tick: x => (ticks++, x), circuit: () => ({ kernel: 'cascade', fixed: [], rest: [] }) }
+    const fail = new RegExp('Guitar tubes.*WebAssembly ' + kind)
+    assert.throws(() => engine.tubeStage(tube, tube), fail)
+    await assert.rejects(engine.prepareTubes(), fail)
+    assert.throws(() => engine.tubeStage(tube, tube), fail)
+    assert.throws(() => engine.createProcessor('Amp', { audioAmpMono: 0, audioAmpCircuit: 1 }, 48000), fail)
+    assert.throws(() => engine.createProcessor('Pedal', { audioPedalValve: 1 }, 48000), fail)
+    assert.equal(failures.length, 1)
+    assert.equal(ticks, 0)
+    engine.tubeStage(tube)(Float64Array.of(1), new Float64Array(0), 1)
+    assert.equal(ticks, 1, 'an independent mono stage is still usable')
+  }
+})
+
+test('a SIMD trap stops that stage without publishing the first part of a long call', async () => {
+  const backend = Object.create(WebAssembly)
+  let attempts = 0, compiled = 0
+  backend.Instance = class {
+    constructor(module) {
+      compiled++
+      const { memory, cascade, triode } = new WebAssembly.Instance(module).exports
+      this.exports = { memory, triode, cascade(from, end) {
+        cascade(from, end)
+        if (++attempts === 2) throw new WebAssembly.RuntimeError('failed second slice')
+      } }
+    }
+  }
+  const engine = load(backend), failures = []
+  engine.onAudioKernelFailure(error => failures.push(error))
+  await engine.prepareTubes()
+  const socket = () => engine.cascade(192000, 0, 0, 18, 1, 0.6, 0.6)
+  const broken = engine.tubeStage(socket(), socket())
+  const good = engine.tubeStage(socket(), socket())
+  assert.equal(compiled, 1)
+  const signal = () => [new Float64Array(4000).fill(0.3), new Float64Array(4000).fill(-0.2)]
+  const buffer = signal()
+  assert.throws(() => broken(...buffer, 4000), /Guitar tubes.*WebAssembly processing failed/)
+  assert.deepEqual(buffer, signal())
+  assert.throws(() => broken(...buffer, 4000), error => error === failures[0])
+  assert.equal(attempts, 2)
+  assert.equal(failures.length, 1)
+  assert.match(failures[0].cause.message, /second slice/)
+  const fresh = () => simd.cascade(192000, 0, 0, 18, 1, 0.6, 0.6)
+  const expected = signal()
+  simd.tubeStage(fresh(), fresh())(...expected, 4000)
+  good(...buffer, 4000)
+  assert.deepEqual(buffer, expected)
 })
 
 test('identical inputs share conversion across blocks without losing a partial dry blend', () => {

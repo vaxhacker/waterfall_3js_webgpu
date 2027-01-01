@@ -8,11 +8,10 @@ import { bundle, Sound } from './transport/sound-desk.mjs'
 // there. It runs in steps of 512 frames. What the page does to the graph, and what it
 // posts, gets through between two steps. Nothing gets through during one, so a processor
 // that sleeps holds up all of the render. The processor itself is the real one.
-const { MusicProject, RenderPace, renderPauses, RenderSlip, renderSong, audioModule } = await bundle(`
+const { MusicProject, RenderPace, renderPauses, RenderSlip, renderSong } = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { renderSong } from '@waterfallmusic/sdk/transport'
   export { RenderPace, renderPauses, RenderSlip } from '@waterfallmusic/sdk/render-pauses'
-  export { audioModule } from '@waterfallsim/sdk/audio/module'
 `)
 const rate = 48000, step = 512
 const later = ms => new Promise(done => setTimeout(done, ms))
@@ -132,6 +131,25 @@ async function play(ctx, pace, { every = 1024, busy = () => 0, work = () => {} }
   return { sound: sound.getChannelData(0), peaks, times }
 }
 
+for (const missing of ['shared memory', 'permission to wait']) {
+  test('offline rendering refuses missing ' + missing + ' before the first frame', async t => {
+    firefox(t)
+    const ctx = new Firefox(2, 8192)
+    if (missing === 'shared memory') {
+      t.mock.method(WebAssembly, 'Memory', class { constructor() { throw Error('No shared memory') } })
+    } else {
+      ctx.audioWorklet.addModule = async url => {
+        const source = await (await fetch(url)).text()
+        const denied = { wait() { throw Error('Waiting is disabled') } }
+        new Function('Atomics', 'AudioWorkletProcessor', 'registerProcessor', source)(denied, class {}, () => {})
+      }
+    }
+    await assert.rejects(renderPauses(ctx, 1, new RenderPace()), /shared WebAssembly memory.*Atomics.wait/)
+    assert.equal(ctx.frame, undefined)
+    assert.equal(ctx.nodes.length, 0)
+  })
+}
+
 test('a render without suspend() stands still at the exact frame, for as long as the page is busy', async t => {
   firefox(t)
   for (const every of [1024, 512]) {
@@ -144,37 +162,16 @@ test('a render without suspend() stands still at the exact frame, for as long as
   }
 })
 
-test('a render that went on without the page is thrown away, and the next one waits long enough', async t => {
+test('an offline render rejects any missed boundary, including the final block', async t => {
   firefox(t)
-  const pace = new RenderPace(), busy = n => n === 4 ? 120 : 0
-  const error = await play(new Firefox(2, 8192), pace, { busy }).then(assert.fail, e => e)
-  assert.ok(error instanceof RenderSlip)
-  pace.again(error)
-  const { sound } = await play(new Firefox(2, 8192), pace, { busy })
-  assert.deepEqual(sound, Float32Array.from({ length: 8192 }, (_, i) => Math.floor(i / 1024)))
-  // Late at the very last stop, when nothing else would tell.
-  await assert.rejects(play(new Firefox(2, 8192), new RenderPace(), { busy: n => n === 7 ? 120 : 0 }), RenderSlip)
-})
-
-test('a render gives up after six slips, and at once for any other error', () => {
-  const pace = new RenderPace()
-  for (let i = 0; i < 5; i++) pace.again(new RenderSlip())
-  assert.throws(() => pace.again(new RenderSlip()), RenderSlip)
+  for (const at of [4, 7]) {
+    const pace = new RenderPace()
+    const error = await play(new Firefox(2, 8192), pace, { busy: n => n === at ? 120 : 0 })
+      .then(assert.fail, e => e)
+    assert.ok(error instanceof RenderSlip)
+    assert.throws(() => pace.again(error), RenderSlip)
+  }
   assert.throws(() => new RenderPace().again(Error('The EQ could not load')), /EQ/)
-})
-
-test('a module that was asked for on the way is there before the next try', async t => {
-  firefox(t)
-  const load = audioModule(() => '/* asked for on the way */'), pace = new RenderPace()
-  const work = ctx => n => n === 2 ? load(ctx) : undefined
-  const first = new Firefox(2, 4096)
-  // Nothing loads while the render stands. It slips here.
-  await assert.rejects(play(first, pace, { work: work(first), busy: n => n === 2 ? 120 : 0 }), RenderSlip)
-  const second = new Firefox(2, 4096), there = []
-  const start = second.startRendering
-  second.startRendering = function () { there.push(...this.modules); return start.call(this) }
-  await play(second, pace, { work: work(second) })
-  assert.ok(there.some(source => source.startsWith('/* asked for on the way */')))
 })
 
 test('a browser with suspend() is asked directly', async () => {
@@ -217,8 +214,10 @@ function songDesk(t) {
   return { song, renders, length }
 }
 
-test('a song renders in a browser without suspend(), and starts over after a slip', async t => {
+test('a missed render cannot start a new job until the user retries', async t => {
   const { song, renders, length } = songDesk(t)
+  await assert.rejects(renderSong(song, length / rate), RenderSlip)
+  assert.equal(renders.length, 1)
   const sound = await renderSong(song, length / rate)
   assert.equal(renders.length, 2)
   assert.deepEqual(sound.getChannelData(0), Float32Array.from({ length }, (_, i) => Math.floor(i / 1024)))

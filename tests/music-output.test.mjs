@@ -106,7 +106,9 @@ function world(t, { device = 48000 } = {}) {
     }
     async suspend() { this.state = 'suspended' }
     async close() { this.state = 'closed'; this.dispatchEvent(new Event('statechange')) }
+    sinkRequests = []
     async setSinkId(id) {
+      this.sinkRequests.push(id)
       await page.gate
       if (page.missing.has(id)) throw new DOMException('gone', 'NotFoundError')
       this.sinkId = id
@@ -340,11 +342,29 @@ test('previews that are playing move to a new speaker, with or without a song', 
   w.page.missing.clear()
   w.musicOutput.set({ buffer: 512 })
   await settle()
-  assert.equal(preview.sinkId, '')
+  assert.deepEqual([preview.sinkId, preview.state, preview.sinkRequests.at(-1)], ['', 'suspended', 'headphones'])
   w.musicOutput.set({ speaker: headphones })
   await settle()
   assert.equal(preview.sinkId, 'headphones')
   w.project.clips.stop()
+})
+
+test('an unavailable speaker blocks the first note and Play retries the saved route', async t => {
+  const w = world(t)
+  w.pulse()
+  w.project.sequence.setStep(1, 1, { note: 36, velocity: 96, gate: 100 })
+  w.page.missing.add('headphones')
+  w.musicOutput.set({ speaker: headphones })
+  await w.transport.play()
+  assert.match(w.transport.error, /selected speaker is unavailable/)
+  assert.equal(w.transport.playing, false)
+  assert.deepEqual(w.from(w.made[0]), [])
+  assert.deepEqual(w.made[0].sinkRequests, ['headphones'])
+  assert.equal(w.musicOutput.value.speaker.id, 'headphones')
+  w.page.missing.clear()
+  await w.transport.play()
+  assert.ok(w.transport.playing, w.transport.error)
+  assert.deepEqual([...new Set(w.from(w.ctx))], ['headphones'])
 })
 
 test('Stop still works while the speaker never answers', async t => {
@@ -375,7 +395,19 @@ test('another speaker takes over without reopening the song', async t => {
   assert.equal(ctx.sinkId, 'desk')
   w.musicOutput.set({ speaker: { id: 'gone', label: 'Gone' } })
   await settle()
-  assert.deepEqual([ctx.sinkId, w.transport.playing], ['', true], 'a missing one leaves the system default')
+  assert.deepEqual([ctx.sinkId, ctx.state, ctx.sinkRequests.includes('')], ['desk', 'suspended', false])
+  tick(w, 0.5)
+  assert.equal(w.transport.playing, false)
+  assert.match(w.transport.error, /selected speaker is unavailable/)
+})
+
+test('an output error without a refused speaker still reports a disconnected device', async t => {
+  const w = world(t)
+  await w.transport.play()
+  w.ctx.dispatchEvent(new Event('error'))
+  tick(w, 0.5)
+  assert.equal(w.transport.playing, false)
+  assert.equal(w.transport.error, 'Playback device disconnected')
 })
 
 test('a refused size or rate falls back to Auto and the song goes on', async t => {
@@ -1677,8 +1709,7 @@ test('controller speakers keep to the same order as the panel', async t => {
   await settle()
   assert.deepEqual([w.musicOutput.value.speaker.id, w.ctx.sinkId], ['pad', 'pad'])
 
-  // One that refuses leaves the system default playing, also on an output that
-  // opened while the list was on screen.
+  // The refusal stops the output that opened while the list was on screen.
   const failed = 'Could not switch speakers. Check the audio device.'
   w.musicOutput.set({ speaker: headphones })
   await settle()
@@ -1688,7 +1719,7 @@ test('controller speakers keep to the same order as the panel', async t => {
   await settle()
   answer({ deviceId: 'pad', label: 'Pad' })
   assert.equal(await refused, failed)
-  assert.deepEqual([w.musicOutput.value.speaker.id, w.ctx.sinkId], ['pad', ''])
+  assert.deepEqual([w.musicOutput.value.speaker.id, w.ctx.sinkId, w.ctx.state], ['pad', 'headphones', 'suspended'])
 
   // Choosing it again once it is back tries it again.
   w.page.missing.clear()
@@ -1706,13 +1737,17 @@ test('controller speakers keep to the same order as the panel', async t => {
   w.musicOutput.set({ rate: 44100 })
   open()
   assert.equal(await moved, failed)
-  assert.equal(w.ctx.sinkId, '')
+  await settle()
+  assert.equal(w.transport.playing, false)
+  assert.match(w.transport.error, /selected speaker is unavailable/)
+  assert.deepEqual(w.from(w.made.at(-1)), [])
 
   // A switch that never ends goes with the output it was for.
   w.page.missing.clear()
   w.page.gate = undefined
   w.musicOutput.set({ speaker: headphones })
-  await settle()
+  await w.transport.play()
+  assert.ok(w.transport.playing, w.transport.error)
   w.page.gate = new Promise(() => {})
   const stuck = pick(false)
   await settle()

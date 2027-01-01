@@ -1,10 +1,5 @@
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
-import { prepareWarpSearch } from '@waterfallmusic/sdk/devices/warp-simd'
-
-let search: Awaited<ReturnType<typeof prepareWarpSearch>>
-void prepareWarpSearch().then(ready => {
-  search = ready
-})
+import { warpSearch } from '@waterfallmusic/sdk/devices/warp-simd'
 
 // All positions below are measured from the first playable frame. Both
 // channels take the same path through the recording, including during a splice.
@@ -190,6 +185,7 @@ export class WarpReader {
   private readonly guard: number
   private readonly sensitivity: number
   private readonly quality: number
+  private readonly search: ReturnType<typeof warpSearch> | undefined
   private readonly windows: Windows | undefined
   private previous: WarpReader | undefined
   private fade = 0
@@ -220,6 +216,9 @@ export class WarpReader {
     this.period = sourceRate / sourceHz
     this.windows = this.style >= 3 ? new Windows(p, rate, sourceRate) : undefined
     this.quality = p.warpQuality!
+    // Retrig and the windowed styles do not search. The explicit quality
+    // switch controls alignment for classic styles, never module readiness.
+    this.search = !this.windows && this.quality ? warpSearch() : undefined
     const protection = p.warpProtect! / 50
     this.sensitivity = protection ? 8 / protection ** 2 : Infinity
     this.guard = Math.round(sourceRate * (this.style === 2 ? 0.008 : 0.004) * protection)
@@ -371,39 +370,8 @@ export class WarpReader {
     }
   }
 
-  // Compare short stereo windows around the splice. The two signal powers
-  // normalize the squared difference so quiet passages can still synchronize.
   private difference(a: number, b: number, step: number) {
-    let error = 0,
-      energy = 0
-    for (let i = 0; i < 16; i++) {
-      const x = this.origin + Math.floor(a + i * step) * this.direction
-      const y = this.origin + Math.floor(b + i * step) * this.direction
-      const l = this.l[x]!,
-        r = this.r[x]!,
-        u = this.l[y]!,
-        v = this.r[y]!
-      error += (l - u) ** 2 + (r - v) ** 2
-      energy += l * l + r * r + u * u + v * v
-    }
-    return error / (energy + 1e-12)
-  }
-
-  private lagDistance(lag: number) {
-    let power = 0,
-      error = 0
-    const offset = lag * this.direction
-    for (let i = 0; i < probeFrames.length; i++) {
-      const x = probeFrames[i]!
-      const y = x + offset
-      const l = this.l[x]!,
-        r = this.r[x]!,
-        u = this.l[y]!,
-        v = this.r[y]!
-      power += l * l + r * r + u * u + v * v
-      error += (l - u) ** 2 + (r - v) ** 2
-    }
-    return power < 1e-8 ? 1 : error / power
+    return this.search!.difference(this.l, this.r, this.origin, this.direction, a, b, step)
   }
 
   // Key mapping and source pitch can differ. Analyze a short stereo
@@ -423,14 +391,14 @@ export class WarpReader {
       const n = start + Math.floor((i + ((i * 13) % 19) / 19) * step)
       probeFrames[i] = this.origin + n * this.direction
     }
-    const distances = search?.pitch(this.l, this.r, this.origin, this.direction, start, width, probeFrames)
-    const paired = maxLag - (maxLag % 8)
+    const search = this.search!
+    const distances = search.pitch(this.l, this.r, this.origin, this.direction, start, width, probeFrames)
     let prior = 0,
-      mid = distances ? distances(4) : this.lagDistance(4)
+      mid = distances(4)
     let lag = 0,
       best = 0.18
     for (let i = 8; i <= maxLag; i += 4) {
-      const next = distances && i <= paired ? distances(i) : this.lagDistance(i)
+      const next = distances(i)
       if (mid < prior && mid <= next && mid < best) {
         best = mid
         lag = i - 4
@@ -441,15 +409,17 @@ export class WarpReader {
     }
     if (!lag) return
     const center = lag
+    const fine = search.refine(center)
     for (let i = Math.max(3, center - 3); i <= center + 3; i++) {
-      const score = this.lagDistance(i)
+      const score = fine[i - center + 4]!
       if (score < best) {
         best = score
         lag = i
       }
     }
-    const l = this.lagDistance(lag - 1),
-      r = this.lagDistance(lag + 1)
+    const index = lag - center + 4
+    const l = fine[index - 1]!,
+      r = index < 7 ? fine[index + 1]! : search.pitchAt(lag + 1)
     const curvature = l + r - 2 * best
     if (curvature <= 1e-10) return
     const measured = lag + clamp((0.5 * (l - r)) / curvature, -0.5, 0.5)
@@ -481,7 +451,17 @@ export class WarpReader {
     const probes = this.quality === 2 ? 128 : 48
     const stride = Math.max(1, Math.floor((hi - lo) / probes))
     const pairs = Math.floor((Math.floor((hi - lo) / stride) + 1) / 2)
-    const scores = search?.splice(this.l, this.r, this.origin, this.direction, a, step, lo, stride, pairs)
+    const scores = this.search!.splice(
+      this.l,
+      this.r,
+      this.origin,
+      this.direction,
+      a,
+      step,
+      lo,
+      stride,
+      pairs,
+    )
     for (let pos = lo, index = 0; pos <= hi; pos += stride, index++) {
       const difference = scores && index < pairs * 2 ? scores[index]! : this.difference(a, pos, step)
       const value = difference + 0.003 * ((pos - exact) / radius) ** 2
@@ -490,6 +470,8 @@ export class WarpReader {
         best = pos
       }
     }
+    // At unit stride every integral candidate has already been compared.
+    if (stride === 1 && Number.isInteger(lo) && Number.isInteger(best)) return best
     const near = best
     for (let pos = Math.max(lo, near - stride); pos <= Math.min(hi, near + stride); pos++) {
       const value = this.difference(a, pos, step) + 0.003 * ((pos - exact) / radius) ** 2

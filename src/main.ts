@@ -1,3 +1,4 @@
+import { showAudioKernelFailures } from '@waterfallsim/sdk/audio/kernel'
 import { appTitles, windowTitles } from '@waterfallsim/studio/app/app-titles'
 import { keepPaths, pathPending, savedPath } from '@waterfallsim/studio/app/path-store'
 import type { PilotSession } from '@waterfallsim/studio/ui/pathfinder'
@@ -194,6 +195,8 @@ import type { SceneSharing, SharingHost, CommunityVisit } from '@waterfallsim/st
 import '@waterfallsim/studio/ui/image-preview'
 import type { ImagePreview } from '@waterfallsim/studio/ui/image-preview'
 import type { SceneStudio, StudioMode } from '@waterfallsim/studio/ui/studio'
+
+showAudioKernelFailures(document)
 
 type InputJump = InputDestination | { picture: number | null } | { matrix: true }
 const keptMixHint = 'Mix kept · Select A/B to adjust it'

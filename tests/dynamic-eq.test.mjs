@@ -14,7 +14,7 @@ const { outputFiles } = await build({
 })
 const {
   autoThreshold, dynamicKernel, dynamicProcessor, dynamicSource, bandTable, eqDelay, eqPlan, filterChoices,
-  masterCoefficients, movingFields, movingSections, outputEQDefaults, sectionCoefficients, sectionTerms,
+  masterCoefficients, movingFields, movingSections, outputEQDefaults, prepareEQ, sectionCoefficients, sectionTerms,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 const rate = 48000
@@ -307,7 +307,7 @@ test('Range at zero leaves the plan of an EQ as it was', () => {
   assert.ok(eqDelay(plain({ audioEqCRange: 6, audioEqCSpectral: 1 }), rate) > 0)
 })
 
-test('the worklet runs from its own source and reports only while watched', () => {
+test('the worklet runs from its own source and reports only while watched', async () => {
   let Processor
   const sent = [], scope = {
     sampleRate: rate, currentTime: 0, Math, Float64Array, Float32Array, Number, RangeError, Infinity, NaN,
@@ -315,7 +315,8 @@ test('the worklet runs from its own source and reports only while watched', () =
     registerProcessor(name, value) { assert.equal(name, dynamicProcessor); Processor = value },
   }
   runInNewContext(dynamicSource(), scope)
-  const patch = { audioEqCThreshold: -30 }, node = new Processor({ processorOptions: { setup: setup(patch) } })
+  const patch = { audioEqCThreshold: -30 }, eqModule = await prepareEQ()
+  const node = new Processor({ processorOptions: { setup: setup(patch), eqModule } })
   const kernel = dynamicKernel(rate, setup(patch)), x = sine(.1, 1000, () => .4)
   const [expected] = render(kernel, [x, x]), y = [new Float32Array(x.length), new Float32Array(x.length)]
   for (let i = 0; i < x.length; i += 128) {

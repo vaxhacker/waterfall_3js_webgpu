@@ -169,7 +169,7 @@ function insertGraph(t, onProcessorFailure, fixedReturn) {
   return { unit, ctx, installed, node }
 }
 
-test('room measurements notice failed processors even when playback has a substitute impulse', async t => {
+test('room measurements report failed processors without requiring impulse rooms to use a worklet', async t => {
   const old = globalThis.AudioWorkletNode
   t.after(() => {
     if (old === undefined) delete globalThis.AudioWorkletNode
@@ -250,18 +250,19 @@ test('a live burst bounds fading rooms and installs the last request when space 
     marker.stop = at => { if (at) markers.push({ marker, at }) }
     return marker
   }
-  for (let i = 0; i < 13; i++) {
+  for (let i = 0; i < 14; i++) {
     ctx.currentTime = i * .015
     unit.update({ ...musicRoom, audioRoom: 1 + i % 2 }, true)
     await unit.ready
   }
+  assert.ok(!installed.includes('gorge'))
   assert.equal(installed.length, 5)
-  assert.equal(installed.at(-1), 'audio/hall.wav')
-  ctx.currentTime = .24
+  assert.equal(installed.at(-1), 'audio/forest.wav')
+  ctx.currentTime = .25
   for (const { marker, at } of markers) if (at <= ctx.currentTime) marker.onended?.()
   await new Promise(done => setImmediate(done))
   assert.equal(installed.length, 6)
-  assert.equal(installed.at(-1), 'audio/forest.wav')
+  assert.equal(installed.at(-1), 'audio/hall.wav')
 })
 
 test('live Music changes room immediately and coalesces Size on the new timer', async t => {

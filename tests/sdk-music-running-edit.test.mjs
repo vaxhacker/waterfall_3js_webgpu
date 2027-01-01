@@ -518,18 +518,36 @@ test('undoing a patch while its worker is busy retains the original playing buff
   verify()
 })
 
-test('a worker that never replies falls back without losing the final turn', async t => {
-  const { play, change, advance, transport, verify } = backgroundDesk(t)
+test('a refused second channel job cannot install the prior dial turn on a retired clock', async t => {
+  const { play, change, advance, transport } = backgroundDesk(t)
+  const worker = await play()
+  const install = t.mock.method(transport, 'installEdit')
+  change(64)
+  advance()
+  change(47)
+  advance()
+  worker.postMessage = () => { throw new DOMException('Clone denied', 'DataCloneError') }
+  worker.complete()
+  assert.equal(transport.playing, false)
+  assert.match(transport.error, /instruments worker failed.*Clone denied/)
+  assert.equal(install.mock.callCount(), 0)
+  assert.equal(transport.rendered, undefined)
+})
+
+test('a stalled channel worker pauses without losing the final edit', async t => {
+  const { play, change, advance, transport, s } = backgroundDesk(t)
   const worker = await play()
   change(64)
   advance()
   change(47)
+  const edited = s.chain(2)
   advance(5.1)
   assert.equal(worker.closed, true)
-  assert.equal(transport.playing, true)
-  verify()
+  assert.equal(transport.playing, false)
+  assert.match(transport.error, /instruments worker failed.*timed out/)
   worker.complete()
-  verify()
+  assert.equal(transport.rendered, undefined)
+  assert.deepEqual(s.chain(2), edited)
 })
 
 test('a late worker result after a new clock or Stop cannot start another player', async t => {
@@ -565,7 +583,7 @@ test('a stopped Play releases the first pending channel job and ignores its repl
   assert.equal(transport.rendered, undefined)
 })
 
-test('a failed background render uses the desk renderer and leaves no hanging request', async t => {
+test('a failed background render pauses until a new Play opens a fresh worker', async t => {
   const { play, transport, advance, workers, verify, change } = backgroundDesk(t)
   const worker = await play()
   change(38)
@@ -573,14 +591,48 @@ test('a failed background render uses the desk renderer and leaves no hanging re
   change(33)
   worker.onerror()
   assert.equal(worker.closed, true)
-  assert.ok(transport.playing)
-  verify()
-  worker.complete()
+  assert.equal(transport.playing, false)
+  assert.match(transport.error, /instruments worker failed/)
   change(21)
   advance()
   assert.equal(workers.length, 1)
+  const retry = transport.play()
+  await settle()
+  assert.equal(workers.length, 2)
+  worker.complete()
+  worker.onerror()
+  assert.equal(transport.starting, true)
+  workers[1].complete()
+  await retry
+  assert.ok(transport.playing, transport.error)
+  assert.equal(transport.error, '')
   verify()
 })
+
+for (const [failure, message] of [
+  ['startup', /load its program/],
+  ['error', /stopped unexpectedly/],
+  ['timeout', /timed out/],
+]) {
+  test('a channel ' + failure + ' fault settles Play without a local render', async t => {
+    const { workers, transport } = backgroundDesk(t, false)
+    const render = t.mock.method(transport, 'renderFrom')
+    const started = transport.play()
+    await settle()
+    const [worker] = workers
+    if (failure === 'startup') worker.onmessage({ data: { error: true } })
+    else if (failure === 'error') worker.onerror(new Event('error'))
+    else t.mock.timers.tick(5001)
+    await started
+    assert.equal(worker.closed, true)
+    assert.equal(transport.playing, false)
+    assert.equal(transport.starting, false)
+    assert.match(transport.error, message)
+    worker.complete()
+    assert.equal(render.mock.callCount(), 0)
+    assert.equal(transport.rendered, undefined)
+  })
+}
 
 test('a ringing drum chain and its effects stay live through unrelated edits', async t => {
   const { s, song, ctx, transport, run } = desk(t)
