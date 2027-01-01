@@ -305,14 +305,31 @@ async function send(
   full?: number,
   signal?: AbortSignal,
 ) {
+  let timeout: ReturnType<typeof setTimeout> | undefined
   let abort: (() => void) | undefined
   try {
     return await new Promise<Block>((resolve, reject) => {
       abort = () => reject(signal?.reason)
       signal?.addEventListener('abort', abort)
-      worker.onmessage = event => {
-        if (event.data === null) reject(new Error('WAV worker could not read the block.'))
-        else resolve(event.data)
+      // A dead worker can drop a message without reporting an error. Keep
+      // the last acknowledged dither history until this exact block arrives.
+      timeout = setTimeout(() => reject(new Error('WAV worker did not respond.')), 10000)
+      worker.onmessage = ({ data }: MessageEvent<Block | null>) => {
+        if (typeof data === 'number') {
+          if (full === undefined && Number.isFinite(data) && data >= 0) return resolve(data)
+        } else if (
+          full !== undefined &&
+          data?.blob instanceof Blob &&
+          data.blob.size === input[0]!.length * (bits / 4) &&
+          Number.isInteger(data.flags) &&
+          data.flags >= 0 &&
+          data.flags < 128 &&
+          data.state instanceof Float64Array &&
+          data.state.length === state.length &&
+          data.state.every(Number.isFinite)
+        )
+          return resolve(data)
+        reject(new Error('Invalid WAV worker reply.'))
       }
       worker.onerror = event => {
         event.preventDefault()
@@ -327,6 +344,7 @@ async function send(
       )
     })
   } finally {
+    if (timeout !== undefined) clearTimeout(timeout)
     if (abort) signal?.removeEventListener('abort', abort)
   }
 }

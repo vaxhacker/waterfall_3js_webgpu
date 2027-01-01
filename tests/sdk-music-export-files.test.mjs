@@ -232,6 +232,25 @@ test('a worker-side message decoding failure replies and resumes the WAV locally
   assert.equal(stopped, 1)
 })
 
+test('a lost or malformed worker block is encoded locally without a truncated WAV', async t => {
+  const worker = replaceWorker(t)
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const input = sound([.5, -.25, .125])
+  const expected = wave(input, 0, { bits: 32 })
+  const block = { blob: expected.blob.slice(-24), flags: 0, state: new Float64Array(8) }
+  for (const reply of [undefined, 0, { ...block, blob: new Blob() }, { ...block, state: new Float64Array(1) }]) {
+    let stopped = 0
+    worker(class {
+      postMessage() { if (reply !== undefined) this.onmessage({ data: reply }) }
+      terminate() { stopped++ }
+    })
+    const pending = waveAsync(input, 32)
+    t.mock.timers.tick(10001)
+    await sameWave(await pending, expected)
+    assert.equal(stopped, 1)
+  }
+})
+
 test('cancellation interrupts a pending WAV worker and either pass of a local encode', async t => {
   const buffer = stereo()
   let stopped = 0
@@ -623,7 +642,7 @@ test('minified offline dither survives blocked Wasm, failed module cloning and a
     [undefined], [{compile:async()=>{throw new Error('Blocked')}}], [WebAssembly,NoTransfer], [trapping],
   ]) {
     const {waveAsync} = runInNewContext(outputFiles[0].text+';audio', {
-      WebAssembly:api, Worker, Blob, URL, atob, setTimeout,
+      WebAssembly:api, Worker, Blob, URL, atob, setTimeout, clearTimeout,
     })
     await sameWave(await waveAsync(input,24,undefined,undefined,undefined,dither),expected)
   }
