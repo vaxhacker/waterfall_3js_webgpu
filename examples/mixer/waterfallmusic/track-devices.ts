@@ -1205,21 +1205,20 @@ function giveOutput(project: MusicProject, channel: number, { to }: ReturnType<t
 function wake(project: MusicProject, strip: Strip) {
   const { settings } = project
   const moving = !switchedVoice(strip.sources[0]) && strip.sources.some(key => !silent(settings, key))
-  if (moving || sourceOn(settings, strip)) return
-  project.tune(sourcePower(settings, strip, true, project))
-  const song = arrivals.get(project.scene) ?? new Map<Bus, DevicePatch>()
-  arrivals.set(project.scene, song.set(strip.id, kept(project.settings, strip.sources)))
+  const on = moving || sourceOn(settings, strip)
+  // A device that comes back keeps the level it has, and its first one for Default.
+  if (on && project.arrivals[strip.id]) return
+  if (!on) project.tune(sourcePower(settings, strip, true, project))
+  const levels = kept(project.settings, strip.sources) as Partial<Settings>
+  project.arrivals = { ...project.arrivals, [strip.id]: levels }
 }
-/** The levels each Studio sound came in with, for every song that is open. They
- * fit what played at that moment, so two songs have different ones. */
-const arrivals = new WeakMap<object, Map<Bus, DevicePatch>>()
+/** The level a Studio sound came in with. One that no device brought in gets
+ * the level it would have alone in a song. */
 function cameIn(project: MusicProject, strip: Strip): DevicePatch {
-  const known = arrivals.get(project.scene)?.get(strip.id)
+  const known = project.arrivals[strip.id]
   if (known) return known
-  // A song file does not say. Take the level that a new one would get here.
   const off = Object.fromEntries(strip.sources.map(key => [key, 0]))
-  const quiet = { ...project.settings, ...off }
-  return { ...off, ...kept(sourcePower(quiet, strip, true, {}), strip.sources) }
+  return { ...off, ...kept(sourcePower({ ...songStart, ...off }, strip, true, {}), strip.sources) }
 }
 
 /** The track that writes the notes of this channel. */
