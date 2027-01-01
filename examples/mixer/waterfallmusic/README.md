@@ -34,9 +34,9 @@ MUSIC_CHAOS_DEVICE=chain:onewave MUSIC_CHAOS_ROUNDS=50 npm run test:music-slider
 MUSIC_CHAOS_DEVICE=chain:legowelt npm run test:music-sliders
 ```
 
-## Tape on reels and cassettes
+## TAPELORD on reels and cassettes
 
-Add **Tape** to the Main strip, a channel or a return. Choose **Cassette** above the meters. The recorder and the tape formulation are independent. Change either while listening. **Reel** brings back the open-reel controls and **DAT** selects the existing digital deck. The original 424 program keeps its previous sound and shows a cassette. Choosing **Cassette** from there opens the new model.
+Add **TAPELORD** to the Main strip, a channel or a return. Choose **Cassette** above the meters. The recorder and the tape formulation are independent. Change either while listening. **Reel** brings back the open-reel controls and **DAT** selects the existing digital deck. The original 424 program keeps its previous sound and shows a cassette. Choosing **Cassette** from there opens the new model.
 
 Start with **Cassette · Side A** for a modest home recording or **Cassette · Metal master** for a quiet transfer. Try **Fast four** for a double-speed bounce, **Pocket diary** for a half-speed mono recorder, **Wrong button** for mismatched playback, and **Edge damage** for intermittent loss. There are 19 cassette programs in addition to the old Tape programs.
 

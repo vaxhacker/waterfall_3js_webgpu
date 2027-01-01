@@ -269,7 +269,7 @@ export class TapeStudio extends SettingsPanel {
       this.inspect=undefined
       if(i!==selected || machine===5) this.tune({[this.key('Machine')]:i===1?this.lastShell:i===2?6:this.lastReel})
     }
-    return html`<device-strip .field=${bypass} label="Tape" .subject=${trackName(id)+' tape'}
+    return html`<device-strip .field=${bypass} label="TAPELORD" .subject=${trackName(id)+' tape'}
         .hint=${wet?'Process this return with tape. Off keeps the head settings and all other devices.':'Process this strip with stereo tape. Turning off preserves the current mix and head settings.'}
         .mix=${k.audioTapeMix} .settings=${this.writtenDials} .recipes=${this.presets}>
         <div slot="modulation">${this.routing(bypass,'Tape bypass')}</div>
@@ -315,7 +315,7 @@ export class TapeStudio extends SettingsPanel {
           (field, label) => this.indexed(this.key(field), label), field => this.head(field),
           this.running && s[bypass] < .5 && (!k.audioTapeMix || s[k.audioTapeMix]) ? this.readValves : undefined)}
         ${this.service()}`}
-        <footer><strong>Waterfall Analog Studio</strong><span>dist by. Waterfall Co.</span></footer>
+        <footer><b>TAPELORD</b><strong>Waterfall Analog Studio</strong><span>dist by. Waterfall Co.</span></footer>
       </section>`
   }
 }

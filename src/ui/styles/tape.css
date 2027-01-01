@@ -346,9 +346,18 @@
   font: 11px/1.3 system-ui, sans-serif;
   letter-spacing: .04em;
 }
+.deck footer b {
+  margin-right: auto;
+  font: italic 900 clamp(17px, 2.8cqi, 24px)/1.1 Arial, sans-serif;
+  letter-spacing: .095em;
+}
+@container (max-width: 540px) {
+  .deck footer { justify-content: center; }
+  .deck footer b { flex-basis: 100%; text-align: center; }
+}
 footer strong { font: italic 800 clamp(15px, 2.4cqi, 21px)/1.2 Georgia, serif; letter-spacing: -.035em; }
 @media (forced-colors: none) {
-  footer strong {
+  .deck footer b, footer strong {
     background: linear-gradient(178deg,#fff 12%,#c6c9cc 43%,#f7f7f7 48%,#a1a4a6 55%,#fff 82%);
     background-clip: text;
     color: transparent;

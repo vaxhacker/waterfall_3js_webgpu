@@ -13,7 +13,7 @@ export const effectNames: Record<RackEffect, string> = {
   EQ: 'Equalizer',
   'EQ+': 'EQ+',
   Glue: 'Glue compressor',
-  Tape: 'Tape',
+  Tape: 'TAPELORD',
   Reverb: 'Reverb',
   BLKH0LE: 'BLKH0LE',
   ...spaceLabels,
@@ -28,6 +28,7 @@ export const effectNames: Record<RackEffect, string> = {
 }
 
 const aliases: Partial<Record<RackEffect, string>> = {
+  Tape: 'Tape, cassette, reel and DAT',
   Reverb: 'Impulse response',
   BLKH0LE: 'Blackhole',
   MISTBANK: 'Diffusion reverb',

@@ -56,6 +56,7 @@ export async function checkTapeFormats(desk) {
   await format('Reel')
   await clock.waitFor({state:'detached'})
   await format('Cassette')
+  assert.equal(await desk.locator('.deck footer b').textContent(), 'TAPELORD')
   const picture = desk.locator('svg.cassette')
   await picture.waitFor()
   assert.equal(await desk.locator('.reel').count(), 0)
