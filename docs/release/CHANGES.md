@@ -2,6 +2,15 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.30.0 · Set the length, meter and loop in WaterfallMusic
+
+- Choose the bar counter on the bottom toolbar to set the song length and time signature. Leave Bars on Auto to follow the parts, or set 1 to 16 bars. Set loop boundaries and choose Forward or Ping-Pong.
+- In MIDI Mixer, choose Add device, then MIDI and Piano Roll. Edit notes on the track or open the editor in its own window. The first edit takes over from the pattern. Remove Piano Roll to hear the pattern again.
+- WaterfallMusic keeps the song in this browser between visits. Save a file in Song Files for a separate copy. Firefox can now export WAV files. Loop exports wait for longer room pre-delays.
+- In Desktop pictures, Phosphor responds to the main mix. The EQ display follows the screen refresh and SPECTRASCOPE uses a smaller drawing surface on large desktops.
+- Find Reverb, BLKH0LE and MISTBANK together in the mixer. In WaterfallMusic you can also find Reverb by a room name. Try the new MISTBANK and TIDEGLASS programs or the Firm knee in dynamic EQ.
+- In WaterfallSim, background WebMCP commands leave the keyboard focus and open pickers in place.
+
 ## 1.29.0 · Devices on tracks and a Piano Roll for WaterfallMusic
 
 - In WaterfallMusic, add a MIDI track and choose Add device. Search for WF-33, then open the Piano Roll to draw a melody. Choose a key to stay in scale or use Chord to draw several notes at once.
