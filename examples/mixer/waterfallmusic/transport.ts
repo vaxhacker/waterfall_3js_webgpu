@@ -740,7 +740,19 @@ export class MusicTransport extends EventTarget {
         loop: boolean
       }
     | undefined
+  private adoptRecall(now: number) {
+    const recall = this.upcoming
+    if (recall && recall.at <= now) {
+      this.upcoming = undefined
+      this.stopVoice?.()
+      this.stopVoice = recall.release
+      this.keepRender(recall.parts)
+    }
+  }
   private cancelRecall(loop = false) {
+    // A second edit can beat the timer even though audio has already switched.
+    const ctx = this.project.audio.context
+    if (ctx && this.clock) this.adoptRecall(ctx.currentTime)
     if (!this.upcoming || (this.upcoming.loop && !loop)) return
     this.upcoming.release()
     this.upcoming = undefined
@@ -1360,7 +1372,9 @@ export class MusicTransport extends EventTarget {
           const voices = current.voices.map(p =>
             p.source === 'Synth' && p.channel === turn.channel ? turn : p,
           )
-          this.installEdit(ctx, { ...current, voices })
+          const preview = { ...current, voices }
+          if (this.repeat && this.fitted) prepareTrips(preview, this.loopRange, false)
+          this.installEdit(ctx, preview)
         }
         return
       }
@@ -1473,13 +1487,7 @@ export class MusicTransport extends EventTarget {
       this.stop()
       return
     }
-    const recall = this.upcoming
-    if (recall && recall.at <= audio.context.currentTime) {
-      this.upcoming = undefined
-      this.stopVoice?.()
-      this.stopVoice = recall.release
-      this.keepRender(recall.parts)
-    }
+    this.adoptRecall(audio.context.currentTime)
     // Do not publish edited notes to any one queue ahead of the others.
     // A continuous fader move must still let every queue refill.
     if (this.renderingEdit && this.editingNotes) {

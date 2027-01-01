@@ -1861,3 +1861,41 @@ test('whole-song Ping-Pong plays a late last step only from the next forward lap
   const cut = new api.LoopClock({ start: 0, length: 8 }, 16, 0, true)
   assert.equal(cut.read(14, 16).lap, 0)
 })
+
+test('a second range edit after a missed tick keeps the already audible player', async t => {
+  const { s, ctx, transport, place, run } = desk(t)
+  s.clock(120, 16)
+  s.setStep(1, 1, { velocity: 90 })
+  await transport.play()
+  run(transport.start + .980)
+  transport.setLoopRange({ start: 0, length: 8 })
+  ctx.currentTime = transport.start + 1.020
+  near(place(1.020), .020, 1 / rate)
+  transport.setLoopRange({ start: 0, length: 6 })
+  near(place(1.021), .021, 1 / rate)
+  near(place(1.035), .035, 1 / rate)
+})
+
+test('a forward cue past the loop only copies the short seam on the booked clock', () => {
+  const buffer = new Sound({ numberOfChannels: 1, length: 2 * rate })
+  const [samples] = buffer.sides
+  for (let i = 0; i < samples.length; i++) samples[i] = Math.sin(i / 100)
+  const loop = new api.LoopClock({ start: 0, length: 4 }, 16, 8)
+  const trips = new api.RoundTrips()
+  const ready = trips.forward({ buffer }, 0, .5)
+  const takes = api.loopTakes({ buffer }, { origin: 0, loop }, .125, 1, trips)
+  const turn = takes.pop()
+  assert.equal(turn.at, 2)
+  assert.ok(turn.buffer === ready.buffer, 'use prepared cut')
+  assert.ok(takes[0].buffer === buffer, 'lead should not copy the render')
+  const reference = api.cutLoop({ buffer }, 1, 2, 0).buffer.sides[0]
+  let count = 0
+  for (const take of takes) {
+    if (take.buffer !== buffer) assert.ok(take.buffer.length <= rate * .011)
+    const first = Math.round(take.offset * rate)
+    const frames = Math.round((take.until - take.at) * rate)
+    assert.deepEqual(take.buffer.sides[0].subarray(first, first + frames), reference.subarray(count, count + frames))
+    count += frames
+  }
+  assert.equal(count, rate)
+})
