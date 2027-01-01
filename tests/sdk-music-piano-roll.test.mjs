@@ -13,7 +13,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm',
 })
 const sdk = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
-const { add, alike, chordNotes, gridFor, inKey, louder, move, nearest, pitchName, remove, scales, step, stepsBetween, stretch, StepSequence } = sdk
+const { add, alike, chordNotes, fit, gridFor, inKey, louder, move, nearest, pitchName, remove, scales, step, stepsBetween, stretch, StepSequence } = sdk
 const C = { root: 0, scale: 'Major' }
 const n = (at, note, length = 1, velocity = 100) => ({ at, length, note, velocity })
 const names = notes => notes.map(pitchName).join(' ')
@@ -98,6 +98,62 @@ test('length and velocity keep to what a note can be', () => {
   assert.deepEqual(stretch(all([n(14, 60, 9)]), 1, 16).notes, [n(14, 60, 9)], 'Longer never makes a long note shorter')
   assert.equal(louder(one, 90).notes[0].velocity, 127)
   assert.equal(louder(one, -900).notes[0].velocity, 1)
+})
+
+test('a roll with too many expression points gets fewer, and bends as before', () => {
+  const points = notes => notes.reduce((sum, hit) => sum + Object.values(hit.curves ?? {}).flat().length, 0)
+  const at = (line, share) => {
+    const x = share * (line.length - 1), i = Math.floor(x)
+    return line[i] + (line[Math.ceil(x)] - line[i]) * (x - i)
+  }
+  const line = (count, value) => Array.from({ length: count }, (_, i) => value(i / (count - 1)))
+  const keep = notes => new StepSequence().setNotes(1, { length: 256, notes })
+  const list = (count, curves) => Array.from({ length: count }, (_, i) => ({ ...n(i % 256, i % 128), curves: curves(i) }))
+
+  // A vibrato of two turns, a ramp and a pressure that stands still, 65 points each.
+  const played = list(400, i => ({
+    bend: line(65, x => Math.sin(4 * Math.PI * x + i)), timbre: line(65, x => 20 + 90 * x), pressure: line(65, () => i % 128),
+  }))
+  assert.throws(() => keep(played), /16384/)
+  const { notes, chosen } = fit({ notes: played, chosen: new Set([3]) })
+  keep(notes)
+  assert.ok(points(notes) <= 16384 && points(notes) > 8192, points(notes) + ' points')
+  assert.deepEqual([...chosen], [3])
+  assert.deepEqual(notes.map(({ at, note }) => [at, note]), played.map(({ at, note }) => [at, note]))
+  for (const [i, { curves, pressure }] of notes.entries()) {
+    const before = played[i].curves
+    assert.equal(pressure, i % 128, 'What stands still needs no curve')
+    assert.deepEqual(curves.timbre, [20, 110], 'A straight line needs its ends')
+    assert.deepEqual([curves.bend[0], curves.bend.at(-1)], [before.bend[0], before.bend[64]])
+    for (let k = 0; k <= 64; k++)
+      assert.ok(Math.abs(at(curves.bend, k / 64) - before.bend[k]) < .03, `note ${i}, point ${k}: three cents`)
+  }
+  assert.deepEqual(fit({ notes: played, chosen }).notes, notes, 'The same every time')
+  const small = played.slice(0, 50)
+  assert.equal(fit({ notes: small, chosen }).notes, small, 'A part that fits stays as it is')
+
+  // Even the two ends of every curve can be too many. Then the attack has to do.
+  const full = list(8192, i => ({ bend: [0, 1, 0], pressure: [i % 100, 127], timbre: [64, 0] }))
+  const held = fit({ notes: full, chosen: new Set() }).notes
+  keep(held)
+  assert.equal(held.length, 8192)
+  assert.ok(held.every((hit, i) => (hit.curves?.pressure ?? [hit.pressure])[0] === i % 100))
+  const long = fit({ notes: list(2, () => ({ bend: line(3000, x => 2 * x * x) })), chosen: new Set() }).notes
+  keep(long)
+  assert.ok(Math.abs(at(long[0].curves.bend, .5) - .5) < 1e-3)
+})
+
+test('an edit of a part with too many notes lands, and the quietest others make room', () => {
+  // 40 notes a sixteenth, every other one quiet, and the edited one is the quietest of all.
+  const played = Array.from({ length: 10240 }, (_, i) => n(Math.floor(i / 40), i % 40, 1, i % 2 ? 100 : 30))
+  const edit = add(played, [n(3, 90, 1, 1)])
+  const { notes, chosen } = fit(edit)
+  new StepSequence().setNotes(1, { length: 256, notes })
+  assert.equal(notes.length, 8192)
+  assert.deepEqual([...chosen].map(i => notes[i]), [n(3, 90, 1, 1)])
+  assert.equal(notes.filter(hit => hit.velocity === 100).length, 5120, 'No loud note is gone')
+  const quiet = Array.from({ length: 16 }, (_, bar) => notes.filter(hit => hit.velocity === 30 && Math.floor(hit.at / 16) === bar).length)
+  assert.ok(Math.max(...quiet) - Math.min(...quiet) <= 4, 'The same in every bar: ' + quiet)
 })
 
 test('the grid gets finer as a sixteenth gets wider', () => {
@@ -332,10 +388,10 @@ test('a busy phrase of sixteen bars is not cut', () => {
   busy.setNotes(7, { length: all.length, notes: [...all.notes, n(0, 90)] })
   assert.equal(busy.tap(7, 'pre').filter(hit => hit.note === 77).length, 1, 'The note of the last bar is still there')
   assert.equal(busy.tap(7, 'pre').length, all.notes.length + 1)
-  const many = Array.from({ length: 4096 }, (_, i) => n(i % 384, i % 128, 0.5))
+  const many = Array.from({ length: 8192 }, (_, i) => n(i % 384, i % 128, 0.5))
   s.setNotes(1, { length: 384, notes: many })
-  assert.equal(s.written(1).notes.length, 4096)
-  assert.throws(() => s.setNotes(1, { length: 384, notes: [...many, n(0, 0)] }), /4096/)
+  assert.equal(s.written(1).notes.length, 8192)
+  assert.throws(() => s.setNotes(1, { length: 384, notes: [...many, n(0, 0)] }), /8192/)
 })
 
 test('a delayed step plays in the first lap when its pattern does not fit the song whole', () => {
@@ -476,10 +532,10 @@ test('sixteen full tracks still fit in a song file', async t => {
   while (project.tracks.midi.length < 16) project.addMidiTrack()
   s.clock(120, 24)
   // Thirds take the most digits a time can have.
-  const notes = Array.from({ length: 4096 }, (_, i) => n(200 + (i % 550) / 3 + 1e-3, 100 + (i % 8), 0.26666666666666666, 100))
+  const notes = Array.from({ length: 8192 }, (_, i) => n(200 + (i % 550) / 3 + 1e-3, 100 + (i % 8), 0.26666666666666666, 100))
   for (const track of project.tracks.midi) s.setNotes(track, { length: 384, notes })
   const file = documents.save()
-  assert.ok(file.length > 4e6 && file.length < 6.5e6, file.length + ' bytes, and 8 MB is the limit')
+  assert.ok(file.length > 8e6 && file.length < 13e6, file.length + ' bytes, and 16 MB is the limit')
 })
 
 test('swing stays out of the roll, and the first edit keeps it to the millisecond', async t => {

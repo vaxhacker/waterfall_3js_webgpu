@@ -590,8 +590,8 @@ test('a desk filled to the last note can be saved and opened', t => {
   const { p, docs } = desk(t)
   const { sequence: s } = p
   // The most notes of a track, with places and lengths that take the most digits.
-  const notes = Array.from({ length: 4096 }, (_, i) => ({
-    at: Math.floor(i / 16) + 0.0936510214757633, length: 0.7146126834254036, note: 100 + (i % 16), velocity: 120,
+  const notes = Array.from({ length: 8192 }, (_, i) => ({
+    at: Math.floor(i / 32) + 0.0936510214757633, length: 0.7146126834254036, note: 96 + (i % 32), velocity: 120,
   }))
   while (p.tracks.midi.length < 16) p.addMidiTrack()
   for (let n = 1; n <= 16; n++) s.setNotes(n, { length: 256, notes })

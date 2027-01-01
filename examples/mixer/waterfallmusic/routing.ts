@@ -81,9 +81,13 @@ function readFeed(feed: MidiFeed, count: number): MidiFeed {
   return { source, stage, ...(feed.onStrip ? { onStrip: true } : {}) }
 }
 
-/** The most notes one track can hold, 256 in each of 16 bars. All 16 tracks full make
- * about 5 MB before expression, and a song file takes 16. */
-export const mostNotes = 16 * 256
+/** The most notes one track can hold: 512 in each of 16 bars, as many as a device
+ * can send. So the Piano Roll can keep whatever one shows. All 16 tracks full make
+ * about 10 MB before expression, and a song file takes 16. */
+export const mostNotes = 16 * 512
+/** The most points in all expression curves of a track, and in one curve. */
+export const mostPoints = 16384
+export const longestCurve = 1025
 /** The latest first turn of a note. Sixteen tracks that listen to each other and
  * delay by the most, 626 ms each, are late by 200 of the shortest bars, 50 ms. */
 export const latestTurn = 256
@@ -135,10 +139,10 @@ function readTake(take: MidiTake): MidiTake {
       for (const axis of axes) {
         if (!Object.hasOwn(hit.curves!, axis)) continue
         const line = hit.curves![axis]!
-        if (!list(line, 1025) || !line.length || !line.every(v => valid(axis, v)))
+        if (!list(line, longestCurve) || !line.length || !line.every(v => valid(axis, v)))
           throw RangeError('Invalid expression curve')
         points += line.length
-        if (points > 16384) throw RangeError('A roll holds up to 16384 expression points')
+        if (points > mostPoints) throw RangeError(`A roll holds up to ${mostPoints} expression points`)
         curves[axis] = [...line]
       }
     }

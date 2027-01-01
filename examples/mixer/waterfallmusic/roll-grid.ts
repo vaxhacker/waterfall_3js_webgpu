@@ -6,6 +6,7 @@ import {
   climbTo,
   cutShort,
   type Edit,
+  fit,
   gridFor,
   louder,
   move,
@@ -14,7 +15,6 @@ import {
   snapTo,
   stretch,
 } from '@waterfallmusic/sdk/roll-notes'
-import { mostNotes } from '@waterfallmusic/sdk/routing'
 import {
   type ChordName,
   chordNotes,
@@ -257,11 +257,10 @@ export class RollGrid extends LitElement {
 
   // ── Edits ─────────────────────────────────────────────────────────────
 
-  private commit({ notes, chosen }: Edit, length = this.length) {
-    // Looking at a note, or pushing it against the edge, changes nothing. A full
-    // track takes no more.
-    if (length === this.length && alike(notes, this.notes)) return
-    if (notes.length > mostNotes) return
+  private commit(edit: Edit, length = this.length) {
+    // Looking at a note, or pushing it against the edge, changes nothing.
+    if (length === this.length && alike(edit.notes, this.notes)) return
+    const { notes, chosen } = fit(edit)
     // A note past the end makes the roll longer, by whole bars.
     const end = notes.reduce((end, n) => Math.max(end, n.at + n.length), length)
     const whole =
@@ -295,9 +294,7 @@ export class RollGrid extends LitElement {
       note: pitch,
       velocity: this.last.velocity,
     }))
-    const edit = add(this.notes, hits, this.clock)
-    // A full track takes no more, and never half a chord.
-    return edit.notes.length > mostNotes ? { notes: this.notes, chosen: none } : edit
+    return add(this.notes, hits, this.clock)
   }
 
   // ── Pointer ───────────────────────────────────────────────────────────

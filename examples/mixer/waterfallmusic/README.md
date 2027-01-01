@@ -130,7 +130,7 @@ Select a track in **MIDI Mixer** and choose **Add device → MIDI → Piano Roll
 - Drag the marker in the ruler to make the roll longer or shorter, up to 16 bars. A note drawn past the end makes it longer.
 - **Key** keeps new and moved notes in a scale and lets the arrow keys climb by its notes. It leaves the notes that are there alone and is saved with the song. **Chord** draws whole chords, built from the key when one is on.
 
-Swing, transpose, velocity and every device still apply to these notes. A track holds up to 4,096 of them and up to 16,384 expression points.
+Swing, transpose, velocity and every device still apply to these notes. A track holds up to 8,192 of them, as many as any device can send in 16 bars, and up to 16,384 expression points. The first edit of a part with more points than that draws its curves with fewer.
 
 ## Export bars
 

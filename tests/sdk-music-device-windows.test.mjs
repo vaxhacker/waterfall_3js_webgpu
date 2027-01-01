@@ -1701,9 +1701,58 @@ test('a bent note cut in the Piano Roll stops where it is heard, also with swing
   assert.deepEqual([sequence.written(1).length, sequence.written(1).notes[0].length, end()], [16, 16, 1])
 })
 
+test('the first edit of a dense part with bends lands, and Undo gives the part back', async t => {
+  const all = await desk(t, 3)
+  const { api, project, sequence, window, music, settle } = all
+  window.Element.prototype.setPointerCapture = () => {}
+  // Two voices of sixteen steps through Driftwood. One step plays in bar 16 only, so the part is 16 bars long.
+  for (const track of [2, 3]) {
+    for (let i = 1; i <= 16; i++)
+      sequence.setStep(track, i, { note: 40 + track * 7 + (i % 3), velocity: 100, gate: 85, ...(i === 16 && { bar: 16, shift: 0 }) })
+    sequence.setTrack(track, { channel: 2 })
+  }
+  api.addDevice(project, 2, 'chain:driftwood')
+  sequence.setRouting(1, window.JSON.parse('{"feed":{"source":2,"stage":"channel","onStrip":true}}'))
+  await settle()
+  const points = () => sequence.written(1).notes.reduce((sum, n) => sum + Object.values(n.curves ?? {}).flat().length, 0)
+  const before = sequence.written(1)
+  assert.ok(points() > 30000, points() + ' points')
+  const { grid, key, own } = await openRoll(all)
+  const shown = before.notes.length
+  assert.deepEqual([grid.notes.length, own()], [shown, false])
+  const [first, ...rest] = Array.from(before.notes, ({ at, note }) => [at, note])
+  grid.choose(new Set([0]))
+  await key('Delete')
+  const after = sequence.written(1)
+  assert.equal(own(), true)
+  assert.deepEqual(Array.from(after.notes, ({ at, note }) => [at, note]), rest, 'Without ' + first)
+  assert.ok(points() <= 16384)
+  // The wheel of every note starts and ends where it did, and is off by less than three cents between.
+  const at = (line, share) => {
+    const x = share * (line.length - 1), i = Math.floor(x)
+    return line[i] + (line[Math.ceil(x)] - line[i]) * (x - i)
+  }
+  let off = 0
+  after.notes.forEach((hit, i) => {
+    const wheel = ({ curves, bend = 0 }) => curves?.bend ?? [bend]
+    const bend = wheel(before.notes[i + 1]), now = wheel(hit)
+    for (let k = 0; k < bend.length; k++) off = Math.max(off, Math.abs(at(now, k / (bend.length - 1 || 1)) - bend[k]))
+    for (const end of [0, -1]) assert.equal(now.at(end), bend.at(end))
+  })
+  assert.ok(off < .03, off + ' semitones')
+  grid.choose(new Set([0]))
+  await key('ArrowUp')
+  assert.equal(grid.notes.length, shown - 1, 'And so does the next edit')
+  assert.equal(grid.chosen.size, 1)
+  music.history.undo()
+  music.history.undo()
+  await settle()
+  assert.deepEqual([grid.notes.length, own(), points() > 30000], [shown, false, true])
+})
+
 test('a full track takes a chord over its own notes, and never half of one', async t => {
   // One less than it holds, and two of them are under the chord.
-  const full = Array.from({ length: 4093 }, (_, i) => ({ at: 16 + (i % 512) * 0.125, length: 0.125, note: 20 + Math.floor(i / 512), velocity: 100 }))
+  const full = Array.from({ length: 8189 }, (_, i) => ({ at: 16 + (i % 512) * 0.125, length: 0.125, note: 20 + Math.floor(i / 512), velocity: 100 }))
   const { grid, deep, at, drag, roll, sequence, settle } = await rolling(t, [], 80)
   // Ten sixteenths in view. All the notes at once take this page minutes to draw.
   grid.look({ x: 0, y: 0 }, { x: 0, y: 0 }, 8, 1)
@@ -1711,10 +1760,12 @@ test('a full track takes a chord over its own notes, and never half of one', asy
   deep('piano-roll')[0].chord = 'Triad'
   await settle()
   await drag(at(0.1, 60), at(0.1, 60))
-  assert.equal(roll().length, 4096)
+  assert.equal(roll().length, 8192)
   assert.deepEqual(roll().slice(-3).map(([, note]) => note), [60, 64, 67])
+  // The next chord is whole as well, and three other notes make room for it.
   await drag(at(8.5, 60), at(8.5, 60))
-  assert.equal(sequence.written(1).notes.length, 4096)
+  assert.equal(roll().length, 8192)
+  assert.deepEqual(roll().slice(-6).map(([at, note]) => [at, note]), [[0, 60], [0, 64], [0, 67], [8.5, 60], [8.5, 64], [8.5, 67]])
 })
 
 test('a queued visibility report must not close a new preset action menu', async t => {
