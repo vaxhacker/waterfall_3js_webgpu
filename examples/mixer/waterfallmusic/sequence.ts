@@ -1342,6 +1342,7 @@ export class StepSequence extends EventTarget {
       ),
     )
     if (written && !take?.active && this.followsPattern(track)) {
+      const source = this.playingSource(i)
       this.sources[i] = {
         active: null,
         patches: source.patches,
