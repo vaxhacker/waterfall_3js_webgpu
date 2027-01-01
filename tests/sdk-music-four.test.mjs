@@ -249,6 +249,38 @@ function equalized(settings) {
   }
 }
 
+// Four low tones on tape. From one frame to the next they bend by up to 0.0006 altogether. A sound
+// that is cut off bends by as much as the level it had, which is 0.35 here.
+const lows = [83, 131, 197, 271].map((hz, i) =>
+  Float32Array.from({ length: RATE * 4 }, (_, n) => 0.2 * Math.sin((2 * Math.PI * hz * n) / RATE + i)))
+/** Plays from 1.5 s on. `steps` has the commands that come in before a block. */
+function bend(steps, { blocks = 420, from = 300, bank = makeBank(false) } = {}) {
+  const engine = new FourEngine(() => {})
+  engine.command(structuredClone({ data: lows, cfg: makeConfig(), bank, seek: 1.5, run: true }))
+  const l = side(), r = side()
+  let [before, last, most, level] = [0, 0, 0, 0]
+  for (let block = 0; block < blocks; block++) {
+    for (const command of steps[block] ?? []) engine.command(structuredClone(command))
+    engine.process(l, r)
+    for (const x of l) {
+      if (block >= from - 10 && block < from) level = Math.max(level, Math.abs(x))
+      if (block >= from - 10) most = Math.max(most, Math.abs(x - 2 * last + before))
+      before = last
+      last = x
+    }
+  }
+  assert.ok(level > 0.1, 'the tape plays before the change')
+  return most
+}
+
+test('Stutter goes over to a new slice length without a click', () => {
+  const stutter = repeat => [{ cfg: { ...makeConfig(), rep: true, repeat } }]
+  const turn = (from, by) => Object.fromEntries(Array.from({ length: 20 }, (_, i) => [300 + 5 * i, stutter(from + by * i)]))
+  // The ends of a slice fade in a millisecond, so this one bends more than a tape that plays on.
+  assert.ok(bend(turn(95, 7)) < 0.02)
+  assert.ok(bend(turn(300, -9)) < 0.02)
+})
+
 test('a silent EQ stays silent, in whatever rhythm its knobs move', () => {
   // With the coefficients of a biquad on a straight line, both of these grow until they overflow.
   for (const rhythm of [
