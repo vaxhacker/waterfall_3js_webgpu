@@ -1,6 +1,7 @@
 import { eqPresets } from '@waterfallsim/sdk/audio/eq'
 import { warmFields, warmPresets } from '@waterfallsim/studio/scene/audiowarmer-catalog'
 import { warmModels } from '@waterfallsim/studio/scene/audiowarmer-color'
+import { holeName } from '@waterfallsim/studio/scene/blkhole'
 import { holeFields, holeModels, holePresets } from '@waterfallsim/studio/scene/blkhole-design'
 import {
   colorFields,
@@ -24,6 +25,7 @@ import { gateFields, gatePresets } from '@waterfallsim/studio/scene/gate-design'
 import { gluePresets } from '@waterfallsim/studio/scene/glue-design'
 import { glueVoices } from '@waterfallsim/studio/scene/glue-models'
 import { hardware } from '@waterfallsim/studio/scene/hardware'
+import { captureName, freezeName } from '@waterfallsim/studio/scene/ir-lab'
 import {
   channelIds,
   deckFields,
@@ -304,7 +306,30 @@ export function moveEffect(project: MusicProject, bus: TrackId, stage: Stage, to
   })
 }
 
-/** Take an effect out. The dials of a Studio effect stay in the song, as in WaterfallSim. */
+/** The names under which a Reverb and a BLKH0LE keep what they hold. The place is their
+ * strip, or the name of a further copy. */
+export const studioHolds = (place: string) => [holeName(place), freezeName(place), captureName(place)]
+/** Those of a further copy, whichever effect it is. */
+export const copyHolds = (uid: string) => [uid, ...studioHolds(uid)]
+
+/** What the first Reverb or BLKH0LE of a strip can hold: the names of the sounds in the
+ * song, and the dials that hold them. */
+function holdsOf(bus: TrackId, effect: RackEffect) {
+  const keys = deviceKeys(bus)
+  if (effect === 'BLKH0LE') return { names: [holeName(bus)], dials: [keys.audioHoleHold] }
+  if (effect === 'Reverb')
+    return { names: [freezeName(bus), captureName(bus)], dials: [keys.audioIRFreeze, keys.audioIRHold] }
+  return { names: [], dials: [] }
+}
+
+/** The names under which an effect keeps what it holds. */
+export function heldNames(bus: TrackId, stage: Stage): readonly string[] {
+  if (typeof stage === 'string') return holdsOf(bus, stage).names
+  return stage.key.startsWith('constellation:') ? [insertId(stage)] : copyHolds(stage.key)
+}
+
+/** Take an effect out. The dials of a Studio effect stay in the song, as in WaterfallSim.
+ * Only Freeze and Hold let go, as what they held leaves with the effect. */
 export function takeEffect(project: MusicProject, bus: TrackId, stage: Stage) {
   const order = stripOrder(project, bus)
   const index = order.findIndex(item => stageKey(item) === stageKey(stage))
@@ -313,9 +338,11 @@ export function takeEffect(project: MusicProject, bus: TrackId, stage: Stage) {
   const left = order.toSpliced(index, 1)
   const hosted = !!project.inserts.order[bus]?.length
   project.batch(() => {
+    project.releaseHeld(heldNames(bus, item))
     if (typeof item === 'string') {
       const patch = editRack(project.settings, bus, { remove: item })
-      if (patch) project.tune(patch, { keepClock: true })
+      const open = Object.fromEntries(holdsOf(bus, item).dials.map(key => [key, 0]))
+      if (patch) project.tune({ ...patch, ...open }, { keepClock: true })
     }
     if (hosted) placeHosted(project, left, typeof item === 'string' ? undefined : item)
   })

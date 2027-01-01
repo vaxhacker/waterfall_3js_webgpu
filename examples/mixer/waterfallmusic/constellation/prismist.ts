@@ -283,14 +283,14 @@ registerProcessor('wf-prismist', class extends AudioWorkletProcessor {
 `
 const load = audioModule(prismSource)
 
-const create: NonNullable<Module['create']> = (ctx, output, strip) => {
+const create: NonNullable<Module['create']> = (ctx, output, strip, name = 'prismist') => {
   const input = ctx.createGain()
   let live: AudioWorkletNode | undefined, offline: ScriptProcessorNode | undefined
   let dsp: ReturnType<typeof prismKernel> | undefined
   let last: Patch | undefined,
     bpm = 0,
     closed = false
-  const shelf = soundShelf<Frozen>(ctx, 'prismist', strip)
+  const shelf = soundShelf<Frozen>(ctx, name, strip)
   // The freeze that an earlier processor began, until this one has it.
   let waiting: Float32Array | undefined
   function restore() {

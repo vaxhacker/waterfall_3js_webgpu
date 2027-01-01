@@ -326,14 +326,14 @@ registerProcessor('wf-sluice', class extends AudioWorkletProcessor {
 `
 const install = audioModule(sluiceSource)
 
-function create(ctx: BaseAudioContext, output: AudioNode, strip?: string): Processor {
+function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, name = 'sluice'): Processor {
   const input = ctx.createGain()
   let live: AudioWorkletNode | undefined
   let offline: ScriptProcessorNode | undefined
   let closed = false
   let tempo = 0
   let first = true
-  const shelf = soundShelf(ctx, 'sluice', strip)
+  const shelf = soundShelf(ctx, name, strip)
   type Message = Cue | { held: readonly Float32Array[] }
   const waiting: Message[] = []
   let cue = (c: Message) => {

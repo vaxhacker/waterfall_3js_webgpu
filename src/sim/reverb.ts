@@ -409,9 +409,11 @@ export function createReverb(
   onProcessorFailure?: () => void,
   /** In a song, the strip whose held sounds outlive this output. */
   strip?: string,
+  /** A further copy on that strip keeps its own. */
+  name = strip,
 ) {
   const { ctx, gain, filter, set, oscillator } = nodes
-  const shelves = strip && hasSong(ctx) ? irShelves(ctx, strip) : undefined
+  const shelves = name && hasSong(ctx) ? irShelves(ctx, name, strip) : undefined
   const split = ctx.createChannelSplitter(2)
   const merge = ctx.createChannelMerger(2)
   const cut = filter('highpass', 0),

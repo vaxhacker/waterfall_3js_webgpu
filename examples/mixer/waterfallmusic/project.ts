@@ -1,6 +1,6 @@
 import { holeName } from '@waterfallsim/studio/scene/blkhole'
 import { holdsSound, retireHeldSounds } from '@waterfallsim/studio/scene/held-sound'
-import { captureName, freezeName } from '@waterfallsim/studio/scene/ir-lab'
+import { freezeName } from '@waterfallsim/studio/scene/ir-lab'
 import { InstrumentInputs, musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
 import {
   devices as constellationDevices,
@@ -18,6 +18,7 @@ import {
   type Copies,
   type EffectCopy,
 } from '@waterfallmusic/sdk/effect-copies'
+import { copyHolds, studioHolds } from '@waterfallmusic/sdk/strip-effects'
 import { StripProcessors } from '@waterfallmusic/sdk/constellation/inserts'
 import { performancePatch, studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import { DeviceOwners } from '@waterfallmusic/sdk/owners'
@@ -662,12 +663,19 @@ export class MusicProject extends EventTarget {
       this.setTracks({ midi: this.layout.midi, audio: this.layout.audio.filter(id => id !== bus) })
     })
   }
-  /** A removed strip takes its inserts with it. History brings both back. */
-  private releaseStrip(strip: TrackId) {
-    const names = [holeName(strip), freezeName(strip), captureName(strip)]
-    for (const [id, slot] of Object.entries(this.rack)) if (slot?.strip === strip) names.push(id)
+  /** What a device holds goes with it, and nothing waits for the next one that gets its
+   * name. History keeps it. */
+  releaseHeld(names: readonly string[]) {
     if (names.some(name => holdsSound(this.scene, name))) this.dispatchEvent(new Event('before-change'))
     retireHeldSounds(this.scene, names)
+  }
+  /** A removed strip takes its inserts with it. History brings both back. */
+  private releaseStrip(strip: TrackId) {
+    const names = studioHolds(strip)
+    for (const [id, slot] of Object.entries(this.rack)) if (slot?.strip === strip) names.push(id)
+    for (const [uid, copy] of Object.entries(this.copies))
+      if (copy.strip === strip) names.push(...copyHolds(uid))
+    this.releaseHeld(names)
   }
   takeInserts(strip: TrackId) {
     this.releaseStrip(strip)
@@ -711,6 +719,8 @@ export class MusicProject extends EventTarget {
   }
   addCopy(copy: EffectCopy) {
     const uid = 'copy:' + ++this.lastCopy
+    // After a reload the numbers go on from the highest one that is left.
+    this.releaseHeld(copyHolds(uid))
     this.copies = { ...this.copies, [uid]: copy }
     return uid
   }
@@ -1306,13 +1316,18 @@ export class MusicProject extends EventTarget {
   /** A knock, a reel or a frozen sound can play even without an incoming route.
    * On a return, it belongs in one of the files of the tracks that feed it. */
   playsAlone(strip: ChannelId) {
-    const sounds = (id: string, slot: Rack[string]) =>
-      slot?.on && slot.strip === strip && (constellationDevices[id]?.playsAlone || holdsSound(this.scene, id))
+    const sounds = (id: string, slot: Rack[string], name = id) =>
+      slot?.on &&
+      slot.strip === strip &&
+      (constellationDevices[id]?.playsAlone || holdsSound(this.scene, name))
+    const frozen = (place: string) =>
+      holdsSound(this.scene, holeName(place)) || holdsSound(this.scene, freezeName(place))
     return (
-      holdsSound(this.scene, holeName(strip)) ||
-      holdsSound(this.scene, freezeName(strip)) ||
+      frozen(strip) ||
       Object.entries(this.rack).some(([id, slot]) => sounds(id, slot)) ||
-      Object.values(this.copies).some(copy => 'module' in copy && sounds(copy.module, copy))
+      Object.entries(this.copies).some(([uid, copy]) =>
+        'module' in copy ? sounds(copy.module, copy, uid) : copy.strip === strip && frozen(uid),
+      )
     )
   }
   routedStrips(): Bus[] {

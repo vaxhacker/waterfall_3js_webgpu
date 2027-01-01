@@ -37,7 +37,7 @@ const install = audioModule(workletSource)
 /** What was recorded from one strip is not for another one. */
 type Held = HeldSound & Page & { strip?: string | undefined }
 
-function create(ctx: BaseAudioContext, output: AudioNode, strip?: string): Processor {
+function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, name = 'rifflelive'): Processor {
   const input = ctx.createGain()
   input.channelCount = 2
   input.channelCountMode = 'explicit'
@@ -50,7 +50,7 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string): Proce
   const report = (trace: Trace) => {
     meter.value = trace
   }
-  const shelf = soundShelf<Held>(ctx, 'rifflelive', strip)
+  const shelf = soundShelf<Held>(ctx, name, strip)
   const queue: Command[] = []
   let send = (m: Command) => {
     queue.push(m)

@@ -4,7 +4,7 @@ import {
   exportPlan, songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, audioNodes, checkedMixRouting, checkedReturns, createMixer, createMusicControllers,
   constellation, mixerGraph as graph, defaults, renderStrips, mixKey, mixTiming,
   loopCeiling, loopGrowth, loopKnee, loopLimit, mixerBuses, onlyStrip, resetSends, returnSendTop, returnState, returnStrips,
-  deviceKeys, sendsOf, signalPaths, spareStrips, stemPlans, stripState, freezeName, holeName, ownSounds, soundShelf, trackDevices,
+  deviceKeys, sendsOf, signalPaths, spareStrips, stemPlans, stripState, freezeName, holeName, ownSounds, soundShelf, stripDevices, trackDevices,
 } from './midi/workstation.mjs'
 
 function desk(t, audio = 3) {
@@ -1919,17 +1919,80 @@ test('a held effect on an ordinary strip can be its only source for an export', 
   assert.deepEqual(p.routedStrips(), [strip])
   p.setConstellation({ highmist: { ...p.constellation.highmist, on: false } })
   assert.deepEqual(p.routedStrips(), [])
-  // A copy goes on with the same sound.
+  // A copy has a sound of its own.
   const uid = p.addCopy({ module: 'highmist', ...slot, strip: second })
+  assert.deepEqual(p.routedStrips(), [])
+  soundShelf(output, uid, second).keep({ parts: [Float32Array.of(.125)] })
   assert.deepEqual(p.routedStrips(), [second])
   p.editCopy(uid, copy => ({ ...copy, on: false }))
   assert.deepEqual(p.routedStrips(), [])
-  for (const name of [holeName, freezeName]) {
-    const held = soundShelf(output, name(second), second)
-    held.keep({ parts: [Float32Array.of(.125)] })
-    assert.deepEqual(p.routedStrips(), [second])
-    held.drop()
-    assert.deepEqual(p.routedStrips(), [])
+  for (const [effect, name] of [['BLKH0LE', holeName], ['Reverb', freezeName]]) {
+    addStripDevice(p, second, 'strip:' + effect)
+    for (const place of [second, addStripDevice(p, second, 'strip:' + effect)]) {
+      const held = soundShelf(output, name(place), second)
+      held.keep({ parts: [Float32Array.of(.125)] })
+      assert.deepEqual(p.routedStrips(), [second], place)
+      held.drop()
+      assert.deepEqual(p.routedStrips(), [], place)
+    }
+  }
+})
+
+test('an effect that goes takes only its own held sound along, and the next one in its place begins without', t => {
+  const capture = place => 'Reverb capture ' + place
+  // Two of each on one strip: the name of the first one's sound, and that of the copy's.
+  for (const [key, first, copy] of [
+    ['constellation:highmist', () => 'highmist', uid => uid],
+    ['strip:BLKH0LE', holeName, holeName], ['strip:Reverb', freezeName, freezeName], ['strip:Reverb', capture, capture],
+  ]) for (const gone of [0, 1]) {
+    const { p, strips: [strip, second] } = desk(t)
+    const output = { sampleRate: 48000 }
+    ownSounds(output, () => p.scene)
+    const keys = deviceKeys(strip)
+    const history = songHistory(t, p)
+    const uids = [addStripDevice(p, strip, key), addStripDevice(p, strip, key)]
+    assert.match(uids[1], /^copy:/)
+    if (key.startsWith('strip:')) p.tune({ [keys.audioHoleHold]: 1, [keys.audioIRFreeze]: 1, [keys.audioIRHold]: 1 })
+    history.look()
+    const names = [first(strip), copy(uids[1])], shelf = name => soundShelf(output, name, strip)
+    const heard = () => names.map(name => shelf(name).read()?.parts[0][0])
+    const old = names.map(shelf)
+    for (const [i, unit] of old.entries()) unit.keep({ parts: [Float32Array.of((i + 1) / 4)] })
+    assert.deepEqual(heard(), [.25, .5], names + '')
+    // Another effect, or another strip, changes nothing.
+    p.takeInserts(second)
+    const other = addStripDevice(p, strip, 'strip:EQ')
+    stripDevices(p, strip).find(({ uid }) => uid === other).remove()
+    assert.deepEqual(heard(), [.25, .5])
+    history.look()
+    const left = gone ? [.25, undefined] : [undefined, .5]
+    stripDevices(p, strip).find(({ uid }) => uid === uids[gone]).remove()
+    assert.deepEqual(heard(), left, 'removed ' + uids[gone])
+    history.look()
+    // Its processor can still be on its way out.
+    old[gone].keep({ parts: [Float32Array.of(1)] })
+    const next = addStripDevice(p, strip, key)
+    assert.deepEqual(heard(), left)
+    if (!gone) assert.equal(next, uids[0])
+    // Freeze went with the sound. No lamp is on over silence.
+    if (key.startsWith('strip:') && !gone)
+      assert.deepEqual([p.settings[keys.audioHoleHold], p.settings[keys.audioIRFreeze]], key === 'strip:BLKH0LE' ? [0, 1] : [1, 0])
+    history.look()
+    history.undo()
+    assert.deepEqual(heard(), left)
+    history.undo()
+    assert.deepEqual(heard(), [.25, .5], 'Undo')
+    history.redo()
+    history.redo()
+    assert.deepEqual(heard(), left, 'Redo')
+    history.undo()
+    history.undo()
+    // The strip goes with both of them.
+    p.takeInserts(strip)
+    assert.deepEqual(heard(), [undefined, undefined])
+    history.look()
+    history.undo()
+    assert.deepEqual(heard(), [.25, .5], 'Undo of the strip')
   }
 })
 

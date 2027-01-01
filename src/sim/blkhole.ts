@@ -7,13 +7,14 @@ import { atRate, hasSong, soundShelf } from '@waterfallsim/studio/scene/held-sou
 
 const install = audioModule(holeSource)
 
-/** The name of a strip's tank among the held sounds of a song. */
+/** The name of a strip's tank among the held sounds of a song. A further copy of the
+ * effect gives its own name in place of the strip. */
 export const holeName = (strip: string) => 'BLKH0LE ' + strip
 
 /** Load only when inserted and wet. The dry route remains available on
  * failure. A moving rack crossfades sends into one shared, persistent tank.
  * With a strip, a frozen tail is kept in the song and outlives this output. */
-export function blkholeInsert(destination: AudioNode, strip?: string) {
+export function blkholeInsert(destination: AudioNode, strip?: string, name = strip) {
   const ctx = destination.context
   const nodes = audioNodes(ctx)
   const inlet = nodes.gain(1), outlet = nodes.gain(0)
@@ -106,7 +107,7 @@ export function blkholeInsert(destination: AudioNode, strip?: string) {
     try {
       await install(ctx)
       if (token !== generation || ctx.state === 'closed') return
-      if (strip && hasSong(ctx)) shelf ??= soundShelf(ctx, holeName(strip), strip)
+      if (name && hasSong(ctx)) shelf ??= soundShelf(ctx, holeName(name), strip)
       const held = current.audioHoleHold >= .5
       // Freeze can have been released while nothing played.
       if (!held) shelf?.drop()

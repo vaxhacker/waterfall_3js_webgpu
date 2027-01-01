@@ -35,6 +35,7 @@ import {
   effectPrograms,
   freshEffect,
   readEffect,
+  heldNames,
   insertId,
   moveEffect,
   stripOrder,
@@ -1324,13 +1325,17 @@ function installEffect(project: MusicProject, bus: TrackId, entry: CatalogEntry)
     project.batch(() => {
       pin()
       if (project.constellation[id]) uid = project.addCopy({ module: id, ...slot })
-      else project.setConstellation({ ...project.constellation, [id]: slot })
+      else {
+        project.releaseHeld([id])
+        project.setConstellation({ ...project.constellation, [id]: slot })
+      }
     })
     return uid
   }
   const [effect, model] = idOf(entry).split(':') as [RackEffect, string?]
   const patch = addEffect(project.settings, bus, effect, model)
   if (!patch) return placeCopy(newNative(bus, index, effect, model))
+  project.releaseHeld(heldNames(bus, effect))
   project.tune(patch)
   return stripUid(bus, effect)
 }

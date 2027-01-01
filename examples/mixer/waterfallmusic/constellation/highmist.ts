@@ -365,7 +365,12 @@ export function spectra(patch: Patch) {
   return choices.length === 1 ? choices[0]!() : undefined
 }
 
-export function create(ctx: BaseAudioContext, output: AudioNode, strip?: string): Processor {
+export function create(
+  ctx: BaseAudioContext,
+  output: AudioNode,
+  strip?: string,
+  name = 'highmist',
+): Processor {
   const input = ctx.createGain(),
     wet = ctx.createGain()
   wet.connect(output)
@@ -379,7 +384,7 @@ export function create(ctx: BaseAudioContext, output: AudioNode, strip?: string)
   let node: AudioWorkletNode | undefined, fallback: ScriptProcessorNode | undefined
   type Message = Room | { held: readonly Float32Array[] }
   let send: ((message: Message) => void) | undefined
-  const shelf = soundShelf(ctx, 'highmist', strip)
+  const shelf = soundShelf(ctx, name, strip)
   /** A frozen room outlives the processor that it began in. */
   function restore() {
     const sound = current?.freeze ? shelf.read() : undefined
