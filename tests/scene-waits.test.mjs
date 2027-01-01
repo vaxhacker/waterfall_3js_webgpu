@@ -35,6 +35,76 @@ test('only the latest navigation can open a link or post its warning', async () 
 
 const step = 1 / 30
 const land = (i) => m.fieldKey(m.preset(i))
+
+test('WebMCP cuts keep the full scene and the open menu while the next landscape loads', async () => {
+  const first = land(0)
+  const target = m.presets.findIndex((_, i) => land(i) !== first)
+  assert.ok(target > 0, 'the library has a second landscape')
+  const { name } = m.presets[target]
+  const local = launch(m, { slow: 1 })
+  let previews = 0
+  const preview = () => { previews++ }
+  local.lab.showLoadingView = preview
+  local.shell.menu('help')
+  local.shell.load(target)
+  assert.equal(previews, 1, 'a local selection still requests its usual preview')
+  assert.equal(local.shell.popup, null)
+  local.frame(2)
+
+  const requests = { load_scene: { name }, open_scene: { json: local.lab.json() }, step_scene: { to: 'next' } }
+  for (const [tool, args] of Object.entries(requests)) {
+    previews = 0
+    const app = launch(m, { slow: 1 })
+    const { lab, shell } = app
+    if (target > 1) shell.load(target - 1)
+    app.frame()
+    const scene = lab.settings
+    // The harness has no GPU submission to mark the last full picture.
+    lab.drawn = { scene, sim: lab.sim, renderer: lab.renderer, recorded: false }
+    lab.showLoadingView = preview
+    shell.menu('help')
+    const use = (id, input) => m.runTool(m.agentTools.find(item => item.name === id), shell.webMcpHost, input)
+    const reply = await use(tool, args)
+    assert.equal(reply.error, undefined, tool)
+    app.frame(0.5)
+    const status = await use('get_status')
+    assert.deepEqual([status.scene, status.loading], [name, true], tool)
+    assert.ok(lab.last?.scene === scene, tool)
+    app.frame(0.6)
+    assert.equal((await use('get_status')).loading, false, tool)
+    assert.equal(lab.index, target, tool)
+    assert.equal(shell.popup, 'help', tool)
+    assert.equal(previews, 0, tool)
+  }
+})
+
+test('WebMCP history returns confirmations without a preview or banner', async () => {
+  const app = launch(m, { slow: 1 })
+  const { shell, lab } = app
+  const use = (id, input) => m.runTool(m.agentTools.find(item => item.name === id), shell.webMcpHost, input)
+  const banners = []
+  shell.say = message => banners.push(message)
+  let previews = 0
+  lab.showLoadingView = () => { previews++ }
+  const target = m.presets.findIndex((_, i) => land(i) !== land(0))
+  const { name } = m.presets[target]
+  await use('load_scene', { name })
+  app.frame(2)
+  for (const action of ['undo', 'redo']) {
+    const reply = await use('do_action', { action })
+    assert.ok(reply.result, action)
+    app.frame(2)
+    assert.equal(lab.index, action === 'undo' ? 0 : target)
+  }
+  assert.equal((await use('go_to_step', { step: 0 })).step, 0)
+  app.frame(2)
+  assert.equal(lab.index, 0)
+  assert.deepEqual(banners, [])
+  assert.equal(previews, 0)
+  shell.edits.redo()
+  assert.equal(banners.length, 1, 'manual history still announces the step')
+})
+
 /** Effects that take this long, only for the land of these scenes. */
 const slow = (seconds, ...scenes) => {
   const lands = scenes.map(land)
