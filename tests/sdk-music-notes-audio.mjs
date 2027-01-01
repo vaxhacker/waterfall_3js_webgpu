@@ -11,7 +11,7 @@ const ids = [
   'floodbell', 'eightings', 'foldwater', 'facets', 'mouthriver', 'confluence',
   'ripplewell', 'watershed', 'rainradarbox', 'junglegymbox', 'notemotelbox',
 ]
-const studio = createRequire(resolve('src/package.json'))
+const studio = createRequire(resolve('packages/waterfall-core/src/package.json'))
 const { outputFiles } = await build({
   stdin: {
     contents: `

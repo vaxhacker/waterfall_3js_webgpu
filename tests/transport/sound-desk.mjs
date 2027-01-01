@@ -10,7 +10,7 @@ import { build } from 'esbuild'
 import { MidiQueue } from '../midi/score-queue.mjs'
 import { ownElements } from '../midi/shared-process.mjs'
 
-const studio = createRequire(resolve('src/package.json'))
+const studio = createRequire(resolve('packages/waterfall-core/src/package.json'))
 /** Bundle SDK entries with the mixer and the clip EQ replaced by plain wires. */
 export async function bundle(contents) {
   const { outputFiles } = await build({

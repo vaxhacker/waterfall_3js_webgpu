@@ -32,7 +32,7 @@ export async function buildMusic(offline = false) {
   const { outputFiles } = await build({ ...options, minify: true, write: false })
   if (outputFiles.length !== 1) throw Error('Music requires one script')
   const js = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
-  const poster = offline ? 'data:image/webp;base64,' + await readFile('public/preview.webp', 'base64') : 'preview.webp'
+  const poster = offline ? 'data:image/webp;base64,' + await readFile('packages/waterfall-core/public/preview.webp', 'base64') : 'preview.webp'
   let page = await musicPage(music, { alias: workspace, poster })
   if (!page.includes(marker)) throw Error('Missing Music entry')
   if (offline) {

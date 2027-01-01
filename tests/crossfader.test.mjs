@@ -8,15 +8,15 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-    export {Crossfader} from './src/sim/crossfader'
-    export {validateSettings} from './src/sim/config'
-    export {preset,presets} from './src/sim/settings'
-    export {morph, SlideTrack} from './src/sim/slides'
-    export {Stage} from './src/gpu/stage'
-    export { CameraRig } from './src/sim/camera'
-    export { alignShots, matchRecipes } from './src/sim/match-cut'
-    export { transitionDefaults } from './src/sim/transition'
-    export { waterMark } from './src/sim/shot'
+    export {Crossfader} from './packages/waterfall-core/src/sim/crossfader'
+    export {validateSettings} from './packages/waterfall-core/src/sim/config'
+    export {preset,presets} from './packages/waterfall-core/src/sim/settings'
+    export {morph, SlideTrack} from './packages/waterfall-core/src/sim/slides'
+    export {Stage} from './packages/waterfall-core/src/gpu/stage'
+    export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+    export { alignShots, matchRecipes } from './packages/waterfall-core/src/sim/match-cut'
+    export { transitionDefaults } from './packages/waterfall-core/src/sim/transition'
+    export { waterMark } from './packages/waterfall-core/src/sim/shot'
   `,
   },
   bundle: true,

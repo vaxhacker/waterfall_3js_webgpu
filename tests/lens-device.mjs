@@ -66,7 +66,7 @@ export async function checkLens(page) {
     const glass = host.getByRole('combobox', { name: 'Optical filter' })
     const power = name => host.getByRole('switch', { name, exact: true })
     const options = host.locator('face-picker [role=option]')
-    await page.route('**/preview.webp', route => route.fulfill({ path: 'public/preview.webp' }))
+    await page.route('**/preview.webp', route => route.fulfill({ path: 'packages/waterfall-core/public/preview.webp' }))
     await profile.press('End')
     assert.equal(await options.count(), 7)
     assert.equal(await options.locator('svg[aria-hidden=true]').count(), 7)

@@ -8,14 +8,14 @@ import { nativeGpu } from './native-gpu.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { pipelinePlan } from './src/gpu/pipelines'
-      export { basaltGorgeMesh } from './src/gpu/basalt-gorge'
-      export { seatAt } from './src/sim/basalt-gorge'
-      export { prepare } from './src/gpu/preparation'
-      export { bensonBridge, bridgeParts, concrete, masonry, railShade, railVertices } from './src/gpu/benson-bridge'
-      export { gorgeBridgePlace } from './src/sim/gorge-places'
-      export { hasMasonry } from './src/sim/growth'
-      export { presets, preset } from './src/sim/settings'
+      export { pipelinePlan } from './packages/waterfall-core/src/gpu/pipelines'
+      export { basaltGorgeMesh } from './packages/waterfall-core/src/gpu/basalt-gorge'
+      export { seatAt } from './packages/waterfall-core/src/sim/basalt-gorge'
+      export { prepare } from './packages/waterfall-core/src/gpu/preparation'
+      export { bensonBridge, bridgeParts, concrete, masonry, railShade, railVertices } from './packages/waterfall-core/src/gpu/benson-bridge'
+      export { gorgeBridgePlace } from './packages/waterfall-core/src/sim/gorge-places'
+      export { hasMasonry } from './packages/waterfall-core/src/sim/growth'
+      export { presets, preset } from './packages/waterfall-core/src/sim/settings'
     `,
     resolveDir: process.cwd(),
   },
@@ -54,7 +54,7 @@ const ground = (() => {
 })()
 
 test('the shader and the mesh have the same sizes', async () => {
-  const text = compactShader(await readFile('src/gpu/benson-bridge.wgsl', 'utf8'))
+  const text = compactShader(await readFile('packages/waterfall-core/src/gpu/benson-bridge.wgsl', 'utf8'))
   const read = (name) => text.match(new RegExp(`const ${name}=(?:vec\\df\\()?([^;)]*)\\)?;`))[1].split(',').map(Number)
   const same = (name, wanted) => {
     const values = read(name)

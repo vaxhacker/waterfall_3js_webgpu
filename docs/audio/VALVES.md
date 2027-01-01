@@ -6,7 +6,7 @@ Each socket shows idle plate voltage and current until it has a live reading of 
 
 ## Model and calibration
 
-The reusable [triode](../../src/audio/triode.ts) is a common-cathode voltage amplifier. Each channel and each socket owns its charge, including the supply reservoir. There is no feedback from one ear into the other.
+The reusable [triode](../../packages/waterfall-core/src/audio/triode.ts) is a common-cathode voltage amplifier. Each channel and each socket owns its charge, including the supply reservoir. There is no feedback from one ear into the other.
 
 | Component | 12AX7 | 12AU7 |
 | --- | ---: | ---: |
@@ -49,7 +49,7 @@ Run `node --test tests/valve-meters.test.mjs` to compare identical input with an
 
 Tape passes the input stage, record equalization, coating, playback response, surface wear and noise, then the output stage. Both valve solves and the coating run at twice the host rate between the existing interpolation and decimation filters. The dry side retains the delay compensation of the original deck.
 
-The new [coatings](../../src/audio/oxide.ts) use a normalized Jiles–Atherton model based on [Chowdhury, DAFx 2019, sections 2–3](https://www.dafx.de/paper-archive/2019/DAFx2019_paper_3.pdf). The Langevin equilibrium depends on field and magnetization. The reversible term follows the changing equilibrium. The irreversible term follows it only in the permitted direction. The solver integrates in field space and finds the point inside a step where the domains begin to move irreversibly. It carries magnetization and the equilibrium slope into the next step. It rejects static magnetization before wear can turn it into pulses. Tape Bias adjusts effective pinning and reversible response. Valve Cathode adjusts the electrical circuit separately.
+The new [coatings](../../packages/waterfall-core/src/audio/oxide.ts) use a normalized Jiles–Atherton model based on [Chowdhury, DAFx 2019, sections 2–3](https://www.dafx.de/paper-archive/2019/DAFx2019_paper_3.pdf). The Langevin equilibrium depends on field and magnetization. The reversible term follows the changing equilibrium. The irreversible term follows it only in the permitted direction. The solver integrates in field space and finds the point inside a step where the domains begin to move irreversibly. It carries magnetization and the equilibrium slope into the next step. It rejects static magnetization before wear can turn it into pulses. Tape Bias adjusts effective pinning and reversible response. Valve Cathode adjusts the electrical circuit separately.
 
 ![Hysteresis loops at zero bias, and numerical error for both formulations](panels/coatings.webp)
 

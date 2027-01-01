@@ -8,11 +8,11 @@ export async function checkMultitapRender(page) {
   const { outputFiles } = await build({
     stdin: {
       contents: `
-        import { audioNodes } from './src/sim/audio-nodes'
-        import { createMixer } from './src/sim/mixer'
-        import { tapeRack } from './src/sim/tape'
-        import { tapPresets, tapKey, tapNumbers } from './src/sim/multitap-design'
-        import { audioDefaults } from './src/sim/audio-design'
+        import { audioNodes } from './packages/waterfall-core/src/sim/audio-nodes'
+        import { createMixer } from './packages/waterfall-core/src/sim/mixer'
+        import { tapeRack } from './packages/waterfall-core/src/sim/tape'
+        import { tapPresets, tapKey, tapNumbers } from './packages/waterfall-core/src/sim/multitap-design'
+        import { audioDefaults } from './packages/waterfall-core/src/sim/audio-design'
         window.tapRender = { audioNodes, createMixer, tapeRack, audioDefaults, tapPresets, tapKey, tapNumbers }
       `,
       resolveDir: process.cwd(),

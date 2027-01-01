@@ -14,7 +14,7 @@ The [RIPTIDE and MISTBANK guide](RIPTIDE-MISTBANK.md) describes the implemented 
 | Drops on Return B | Keep the early taps narrow and steady. Add diffusion and slow modulation to the later field. Compare at the same decay and wet level. | The first splash should stay localized. Repeated metallic echoes should merge into a smooth tail without making the attack wobble. |
 | APOLLO on Return B | Feed a follower from the input of the reverb and use it to attenuate just the wet output during speech. | The words should remain clear and the room should return in the gaps. Feeding the follower from the wet signal would suppress the tail itself. |
 
-The existing [Reverb](../../src/sim/reverb.ts) already has early taps, diffusion, stereo width and modulation. [BLKH0LE](BLKH0LE.md) already scatters arrivals and can sustain a tail. The valuable change is to control **when** density builds and **which** reflections move. Keep geometry, measured rooms, existing room presets and the dry path intact. A dedicated algorithm can live beside the other live tanks. Use independent early and late tone and width controls before adding more room names.
+The existing [Reverb](../../packages/waterfall-core/src/sim/reverb.ts) already has early taps, diffusion, stereo width and modulation. [BLKH0LE](BLKH0LE.md) already scatters arrivals and can sustain a tail. The valuable change is to control **when** density builds and **which** reflections move. Keep geometry, measured rooms, existing room presets and the dry path intact. A dedicated algorithm can live beside the other live tanks. Use independent early and late tone and width controls before adding more room names.
 
 ## Effects
 

@@ -10,12 +10,12 @@ import { brand } from './identity.mjs'
 const alias = existsSync(new URL('./workspace.mjs', import.meta.url)) ? (await import('./workspace.mjs')).workspace : {}
 
 export const entries = {
-  app: 'src/main.ts',
-  'terrain-dev': 'src/gpu/prepare-worker.ts',
-  'designer-dev': 'src/ui/designer-worker.ts',
+  app: 'packages/waterfall-core/src/main.ts',
+  'terrain-dev': 'packages/waterfall-core/src/gpu/prepare-worker.ts',
+  'designer-dev': 'packages/waterfall-core/src/ui/designer-worker.ts',
 }
 
-export const startup = { opening: 'src/opening.ts', 'first-pipelines': 'src/first-pipelines.ts' }
+export const startup = { opening: 'packages/waterfall-core/src/opening.ts', 'first-pipelines': 'packages/waterfall-core/src/first-pipelines.ts' }
 
 export function staticAsset(id) {
   return /\.(?:css|wgsl|webp|json|svg|bin)$/.test(id) && !/[\\%?#]/.test(id)
@@ -30,7 +30,7 @@ export const publicImports = {
     builder.onResolve({ filter: /^\.{1,2}\// }, ({ importer, path }) => {
       if (!importer || staticAsset(path)) return
       const file = relative(root, importer).replaceAll('\\', '/')
-      if (/^(?:src|packages\/(?:sdk|waterfall-core\/(?:music|phosphor))|examples|node_modules\/(?:@waterfallsim\/(?:studio|sdk)|@(?:waterfallmusic|mapsimulator|4xsimulator|phosphor|calastudio)\/sdk))\//.test(file))
+      if (/^(?:packages\/waterfall-core\/(?:src|sdk|music|phosphor)|examples|node_modules\/(?:@waterfallsim\/(?:studio|sdk)|@(?:waterfallmusic|mapsimulator|4xsimulator|phosphor|calastudio)\/sdk))\//.test(file))
         return { errors: [{ text: file + ' must use a public SDK import for ' + path }] }
     })
   },
@@ -51,9 +51,9 @@ export function development(outdir, litStyles, entry = simulationEntry) {
 
 // Inline the opening artwork before Lit takes over the status.
 export async function pageWithStyles(version, develop, app = simulation) {
-  const cover = await transform(await readFile('src/ui/styles/cover.css', 'utf8'), { loader: 'css', minify: true })
+  const cover = await transform(await readFile('packages/waterfall-core/src/ui/styles/cover.css', 'utf8'), { loader: 'css', minify: true })
   const html = await simulationPage(app, {
-    brand, version, develop, styles: cover.code, waterfall: await readFile('src/ui/waterfall.svg', 'utf8'),
+    brand, version, develop, styles: cover.code, waterfall: await readFile('packages/waterfall-core/src/ui/waterfall.svg', 'utf8'),
   })
   return { html, cover: cover.code }
 }

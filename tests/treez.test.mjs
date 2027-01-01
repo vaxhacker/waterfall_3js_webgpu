@@ -5,11 +5,11 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(), contents: `
-      export * from './src/ui/treez-settings'
-      export { PineMonitor } from './src/gpu/pine-monitor'
-      export { otherLocations, settingLocations } from './src/ui/setting-locations'
-      export { controls, defaults } from './src/sim/settings'
-      export { instrumentFor } from './src/ui/instrument-catalog'
+      export * from './packages/waterfall-core/src/ui/treez-settings'
+      export { PineMonitor } from './packages/waterfall-core/src/gpu/pine-monitor'
+      export { otherLocations, settingLocations } from './packages/waterfall-core/src/ui/setting-locations'
+      export { controls, defaults } from './packages/waterfall-core/src/sim/settings'
+      export { instrumentFor } from './packages/waterfall-core/src/ui/instrument-catalog'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',

@@ -6,8 +6,8 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { readEQCurve, writeEQCurve } from './src/sim/eq-exchange'
-      export { eqRecipes, filterChoices, outputEQDefaults } from './src/sim/equalizer'
+      export { readEQCurve, writeEQCurve } from './packages/waterfall-core/src/sim/eq-exchange'
+      export { eqRecipes, filterChoices, outputEQDefaults } from './packages/waterfall-core/src/sim/equalizer'
     `,
   },
   bundle: true, minify: true, format: 'esm', target: 'es2022', write: false,

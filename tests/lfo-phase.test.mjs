@@ -6,13 +6,13 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-    export {cycleName, cycleMs, cycleTime, cycleChanged} from './src/ui/lfo-clock'
-    export {Crossfader} from './src/sim/crossfader'
-    export {advanceLive, frequency, liveSettings, ownPace, renderSettings, retune, retuneEdit, snapshotLfo} from './src/sim/modulation'
-    export {channels, preset, presets} from './src/sim/settings'
-    export {keepBlend} from './src/sim/settings'
-    export {SlideTrack} from './src/sim/slides'
-    export {cueSettings, tours} from './src/sim/tours'
+    export {cycleName, cycleMs, cycleTime, cycleChanged} from './packages/waterfall-core/src/ui/lfo-clock'
+    export {Crossfader} from './packages/waterfall-core/src/sim/crossfader'
+    export {advanceLive, frequency, liveSettings, ownPace, renderSettings, retune, retuneEdit, snapshotLfo} from './packages/waterfall-core/src/sim/modulation'
+    export {channels, preset, presets} from './packages/waterfall-core/src/sim/settings'
+    export {keepBlend} from './packages/waterfall-core/src/sim/settings'
+    export {SlideTrack} from './packages/waterfall-core/src/sim/slides'
+    export {cueSettings, tours} from './packages/waterfall-core/src/sim/tours'
   `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022', loader: { '.bin': 'binary' },

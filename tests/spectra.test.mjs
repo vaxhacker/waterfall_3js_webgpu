@@ -7,10 +7,10 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export * from './src/sim/spectra'
-      export { stereoLines } from './src/audio/spectrum'
-      export { amplitudeDb, powerDb, dbAmplitude } from './src/audio/decibels'
-      export { formatDb } from './src/ui/level-reading'
+      export * from './packages/waterfall-core/src/sim/spectra'
+      export { stereoLines } from './packages/waterfall-core/src/audio/spectrum'
+      export { amplitudeDb, powerDb, dbAmplitude } from './packages/waterfall-core/src/audio/decibels'
+      export { formatDb } from './packages/waterfall-core/src/ui/level-reading'
     `,
   },
   bundle: true, write: false, format: 'esm', platform: 'node',
@@ -20,9 +20,9 @@ const { stereoLines, amplitudeDb, powerDb, dbAmplitude, formatDb, bands, hzAt, h
 
 test('production spectra always use internal DSP on PCM samples', () => {
   const offenders = []
-  for (const file of readdirSync('src', { recursive: true })) {
+  for (const file of readdirSync('packages/waterfall-core/src', { recursive: true })) {
     if (!/\.[cm]?[jt]sx?$/.test(file)) continue
-    if (/\bget(?:Float|Byte)FrequencyData\b/.test(readFileSync('src/' + file, 'utf8'))) offenders.push(file)
+    if (/\bget(?:Float|Byte)FrequencyData\b/.test(readFileSync('packages/waterfall-core/src/' + file, 'utf8'))) offenders.push(file)
   }
   assert.deepEqual(offenders, [], 'Use stereoLines on PCM so peak, RMS and FFT describe the same signal')
 })

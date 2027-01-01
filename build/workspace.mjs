@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
 export const workspace = {}
-for (const dir of ['src', 'packages/waterfall-core/music', 'packages/waterfall-core/phosphor']) {
+for (const dir of ['packages/waterfall-core/src', 'packages/waterfall-core/music', 'packages/waterfall-core/phosphor']) {
   const base = new URL('../' + dir + '/', import.meta.url)
   const manifest = JSON.parse(await readFile(new URL('package.json', base), 'utf8'))
   for (const [key, file] of Object.entries(manifest.exports))

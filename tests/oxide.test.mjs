@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/audio/oxide.ts'], platform: 'node', bundle: true, minify: true, format: 'esm', write: false,
+  entryPoints: ['packages/waterfall-core/src/audio/oxide.ts'], platform: 'node', bundle: true, minify: true, format: 'esm', write: false,
 })
 const { oxide } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 

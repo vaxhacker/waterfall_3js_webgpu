@@ -3,13 +3,13 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { preset, presets } from './src/sim/settings'
-      export { shippedPicture } from './src/sim/shipped-pictures'
-      export { restoreScene, sceneJSON } from './src/sim/config'
-      export { readShare } from './src/sim/share'
-      export { Simulation } from './src/sim/dynamics'
-      export { CameraRig } from './src/sim/camera'
-      export { publicScene, readPublicScene } from './src/sim/community-scene'
+      export { preset, presets } from './packages/waterfall-core/src/sim/settings'
+      export { shippedPicture } from './packages/waterfall-core/src/sim/shipped-pictures'
+      export { restoreScene, sceneJSON } from './packages/waterfall-core/src/sim/config'
+      export { readShare } from './packages/waterfall-core/src/sim/share'
+      export { Simulation } from './packages/waterfall-core/src/sim/dynamics'
+      export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+      export { publicScene, readPublicScene } from './packages/waterfall-core/src/sim/community-scene'
     `,
     resolveDir: process.cwd()
   },

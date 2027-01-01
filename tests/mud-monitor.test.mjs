@@ -8,15 +8,15 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: `export * from './src/gpu/mud-monitor'
-      export { mostVents } from './src/sim/mud-basin'
-      export { defaults } from './src/sim/settings'`,
+    contents: `export * from './packages/waterfall-core/src/gpu/mud-monitor'
+      export { mostVents } from './packages/waterfall-core/src/sim/mud-basin'
+      export { defaults } from './packages/waterfall-core/src/sim/settings'`,
   },
   loader: { '.wgsl': 'text', '.webp': 'empty', '.bin': 'empty', '.css': 'empty' },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022',
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
-const shader = await readFile('src/gpu/mud.wgsl', 'utf8')
+const shader = await readFile('packages/waterfall-core/src/gpu/mud.wgsl', 'utf8')
 
 function stage(t, patch) {
   monitorGlobals(t)

@@ -8,7 +8,7 @@
 
 Pick a stand, turn it a quarter turn and watch which corner lights up. Try the same move with the original take selected.
 
-[Audio code](../../src/audio/field/README.md) · [QUAD-SOURCES.md](../audio/QUAD-SOURCES.md)
+[Audio code](../../packages/waterfall-core/src/audio/field/README.md) · [QUAD-SOURCES.md](../audio/QUAD-SOURCES.md)
 
 [Open the five-page guide](Microphones.pdf) · [Recorder controls](../FIELD-RECORDER.md) · [Routing checks and findings](../reviews/ROUTING-UX.md)
 

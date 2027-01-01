@@ -12,7 +12,7 @@ import { litStyles } from '../build/styles.mjs'
 import { openMenu, popovers } from './music-dropdown.mjs'
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
-const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+const { targets } = policy(manifest('packages/waterfall-core/sdk'), manifest('packages/waterfall-core/src'))
 const music = manifest('packages/waterfall-core/music')
 // The number and slider tests need only the controls. Loading every instrument
 // and recording into those windows exhausted the worker shared with track tests.

@@ -5,12 +5,12 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { deerRoles, deerStances } from './src/sim/placed-deer'
-      export { deerMotion } from './src/gpu/deer-motion'
-      export { sounds } from './src/gpu/deer-mind'
-      export { strideOf, walk, swinging } from './src/gpu/deer-gait'
-      export { poseFloats, solvePose } from './src/gpu/deer-pose'
-      export { rigOf } from './src/gpu/deer-rig'
+      export { deerRoles, deerStances } from './packages/waterfall-core/src/sim/placed-deer'
+      export { deerMotion } from './packages/waterfall-core/src/gpu/deer-motion'
+      export { sounds } from './packages/waterfall-core/src/gpu/deer-mind'
+      export { strideOf, walk, swinging } from './packages/waterfall-core/src/gpu/deer-gait'
+      export { poseFloats, solvePose } from './packages/waterfall-core/src/gpu/deer-pose'
+      export { rigOf } from './packages/waterfall-core/src/gpu/deer-rig'
     `,
     resolveDir: process.cwd(),
   },

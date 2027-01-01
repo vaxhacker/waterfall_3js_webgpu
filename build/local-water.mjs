@@ -86,7 +86,7 @@ function levels(samples) {
 }
 
 function render({ bed, layers }, files, path) {
-  const mix = decode(`public/audio/field/${bed}.mp3`)
+  const mix = decode(`packages/waterfall-core/public/audio/field/${bed}.mp3`)
   const reference = levels(mix).rms
   for (const [stem, db, times] of layers) {
     const layer = decode(files.get(stem))
@@ -115,7 +115,7 @@ function render({ bed, layers }, files, path) {
   return encoded
 }
 
-// Two kits of three hits. The drum cuts match src/sim/rivet-kits.ts.
+// Two kits of three hits. The drum cuts match packages/waterfall-core/src/sim/rivet-kits.ts.
 const kits = [
   [0, .58, 'BD_Punchtron', 'BD-dx200-SP1200esqueKick', 1.2],
   [.625, .48, 'SD-dx200-SP1200ishSnare', 'Drums-ShortElectroSnare', .92],
@@ -125,8 +125,8 @@ const kits = [
   [2.625, .21, 'HH-ER1-TunaMelt2', 'SCRT-dx200-Scratch2', 1.47],
 ]
 function printKits(files) {
-  const bed = decode('public/audio/field/shore.mp3')
-  const side = decode('public/audio/field/canopy.mp3')
+  const bed = decode('packages/waterfall-core/public/audio/field/shore.mp3')
+  const side = decode('packages/waterfall-core/public/audio/field/canopy.mp3')
   const tape = new Float32Array(3 * rate * 2)
   for (const [start, length, a, b, speed] of kits) {
     const first = decode(files.get(a)), second = decode(files.get(b))
@@ -147,7 +147,7 @@ function printKits(files) {
       }
     }
   }
-  ffmpeg([...pcm, '-i', '-', '-c:a', 'pcm_s16le', '-bitexact', 'public/audio/rivet-kits.wav'], Buffer.from(tape.buffer))
+  ffmpeg([...pcm, '-i', '-', '-c:a', 'pcm_s16le', '-bitexact', 'packages/waterfall-core/public/audio/rivet-kits.wav'], Buffer.from(tape.buffer))
 }
 
 async function localWater(folder) {
@@ -167,7 +167,7 @@ async function localWater(folder) {
   if (missing.length) throw Error(`Missing local WAVs: ${missing.join(', ')}`)
 
   printKits(files)
-  for (const mix of takes) render(mix, files, `public/audio/field/${mix.file}.mp3`)
+  for (const mix of takes) render(mix, files, `packages/waterfall-core/public/audio/field/${mix.file}.mp3`)
   execFileSync(process.execPath, ['build/field-recordings.mjs', '--previews'], { stdio: 'inherit' })
 }
 

@@ -28,10 +28,10 @@ function lines(css) {
 test('no control gets a border from having the focus', async () => {
   assert.deepEqual(lines('a:focus-visible { color: red; outline: 1px solid } b:hover { border: 0 } c:focus { outline: none }'), ['a:focus-visible'])
   assert.deepEqual(lines('@media (forced-colors: active) { a:focus { outline: 1px solid } }'), [])
-  const found = readdirSync('src', { recursive: true }).filter((name) => name.endsWith('.css'))
-    .flatMap((name) => lines(readFileSync('src/' + name, 'utf8')).map((selector) => `${name}: ${selector}`))
+  const found = readdirSync('packages/waterfall-core/src', { recursive: true }).filter((name) => name.endsWith('.css'))
+    .flatMap((name) => lines(readFileSync('packages/waterfall-core/src/' + name, 'utf8')).map((selector) => `${name}: ${selector}`))
   assert.deepEqual(found, [], 'Focus may change a colour or a background. The border belongs in a forced-colors block.')
   // Browsers draw one of their own unless every shadow root says no.
-  const { outputFiles } = await build({ entryPoints: ['src/ui/styles/focus.css'], bundle: true, write: false, plugins: [litStyles], format: 'esm', external: ['lit'] })
+  const { outputFiles } = await build({ entryPoints: ['packages/waterfall-core/src/ui/styles/focus.css'], bundle: true, write: false, plugins: [litStyles], format: 'esm', external: ['lit'] })
   assert.match(outputFiles[0].text, /forced-colors:none\)\{:focus-visible\{outline:none!important/)
 })

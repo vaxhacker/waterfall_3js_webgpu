@@ -7,11 +7,11 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { LandscapeWorker } from './src/gpu/landscape-worker'
-      export { fieldKey } from './src/gpu/field'
-      export { validateSettings } from './src/sim/config'
-      export { modulate } from './src/sim/modulation'
-      export { preset } from './src/sim/settings'
+      export { LandscapeWorker } from './packages/waterfall-core/src/gpu/landscape-worker'
+      export { fieldKey } from './packages/waterfall-core/src/gpu/field'
+      export { validateSettings } from './packages/waterfall-core/src/sim/config'
+      export { modulate } from './packages/waterfall-core/src/sim/modulation'
+      export { preset } from './packages/waterfall-core/src/sim/settings'
     `,
   },
   platform: 'node',
@@ -28,7 +28,7 @@ let copies = 0
 /** Each page starts without the scans, as after a reload. */
 const page = () => import('data:text/javascript;base64,' + Buffer.from(`${code}\n// ${++copies}`).toString('base64'))
 
-const scans = await readFile('src/materials/field.bin')
+const scans = await readFile('packages/waterfall-core/src/materials/field.bin')
 const landed = () => new Response(scans)
 const heights = new Float32Array(1)
 

@@ -9,19 +9,19 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { landOf } from './src/gpu/deer-sites'
-      export { carriesTrain } from './src/gpu/christmas/gifts'
-      export * from './src/sim/placed-deer'
-      export * from './src/sim/placed-trees'
-      export { arrangements as herds, deerKey, deerPlaces } from './src/ui/deer-places'
-      export { arrangements as groves, treePlaces, treesKey } from './src/ui/tree-places'
-      export { Herding } from './src/ui/herding'
-      export { Planting } from './src/ui/planting'
-      export { hushHerds, hushLooks } from './src/ui/hush-settings'
-      export { tinselLooks, tinselTrees } from './src/ui/tinsel-settings'
-      export { clearIn, contrastOf, coverOf, fallsIn, frameOf, heightIn, inPicture, lightOf, openingShot, screenOf, screens, seenIn } from './src/ui/herd-view'
-      export { hides, isWhole, outline } from './src/ui/trees-in-view'
-      export { apart, bankTop, finish, groupFor, reaches, slide, spread } from './src/ui/sites'
+      export { landOf } from './packages/waterfall-core/src/gpu/deer-sites'
+      export { carriesTrain } from './packages/waterfall-core/src/gpu/christmas/gifts'
+      export * from './packages/waterfall-core/src/sim/placed-deer'
+      export * from './packages/waterfall-core/src/sim/placed-trees'
+      export { arrangements as herds, deerKey, deerPlaces } from './packages/waterfall-core/src/ui/deer-places'
+      export { arrangements as groves, treePlaces, treesKey } from './packages/waterfall-core/src/ui/tree-places'
+      export { Herding } from './packages/waterfall-core/src/ui/herding'
+      export { Planting } from './packages/waterfall-core/src/ui/planting'
+      export { hushHerds, hushLooks } from './packages/waterfall-core/src/ui/hush-settings'
+      export { tinselLooks, tinselTrees } from './packages/waterfall-core/src/ui/tinsel-settings'
+      export { clearIn, contrastOf, coverOf, fallsIn, frameOf, heightIn, inPicture, lightOf, openingShot, screenOf, screens, seenIn } from './packages/waterfall-core/src/ui/herd-view'
+      export { hides, isWhole, outline } from './packages/waterfall-core/src/ui/trees-in-view'
+      export { apart, bankTop, finish, groupFor, reaches, slide, spread } from './packages/waterfall-core/src/ui/sites'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',

@@ -5,8 +5,8 @@ import { globalLayout, globalSource } from '../build/global-layout.mjs'
 import { deviceForAudit, globalSpan, globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
 test('every Globals offset matches the shader, including fields used only by a second camera', () => {
-  const shader = readFileSync('src/gpu/common.wgsl', 'utf8')
-  assert.equal(globalSource(shader), readFileSync('src/gpu/frame/globals.ts', 'utf8'))
+  const shader = readFileSync('packages/waterfall-core/src/gpu/common.wgsl', 'utf8')
+  assert.equal(globalSource(shader), readFileSync('packages/waterfall-core/src/gpu/frame/globals.ts', 'utf8'))
   assert.equal(m.frameRoom, globalsLength)
   const data = new Float32Array(globalsLength)
   let written = 0
@@ -138,7 +138,7 @@ for (const [label, cut, expected] of [
 
 test('the copies of these numbers have the same room', () => {
   for (const name of ['renderer', 'local-reflection', 'window-stage']) {
-    const code = readFileSync(`src/gpu/${name}.ts`, 'utf8')
+    const code = readFileSync(`packages/waterfall-core/src/gpu/${name}.ts`, 'utf8')
     assert.match(code, /new Float32Array\(frameRoom\)/, name)
     assert.doesNotMatch(code, /new Float32Array\(\d{4,}\)/, name)
   }

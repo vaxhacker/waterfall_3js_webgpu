@@ -7,14 +7,14 @@ import { m, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { palmKinds, palmPlaces } from './src/sim/palms'
-      export { findGround, growPalms, palmRoots, standPalms } from './src/gpu/palm-sites'
-      export { palmLooks } from './src/ui/frondz-settings'
-      export { alongTrunk } from './src/gpu/palm-view'
-      export { rootedPatches } from './src/gpu/planting'
-      export { hash } from './src/gpu/tree-roots'
-      export { Terrain } from './src/sim/terrain'
-      export * from './src/sim/built-space'
+      export { palmKinds, palmPlaces } from './packages/waterfall-core/src/sim/palms'
+      export { findGround, growPalms, palmRoots, standPalms } from './packages/waterfall-core/src/gpu/palm-sites'
+      export { palmLooks } from './packages/waterfall-core/src/ui/frondz-settings'
+      export { alongTrunk } from './packages/waterfall-core/src/gpu/palm-view'
+      export { rootedPatches } from './packages/waterfall-core/src/gpu/planting'
+      export { hash } from './packages/waterfall-core/src/gpu/tree-roots'
+      export { Terrain } from './packages/waterfall-core/src/sim/terrain'
+      export * from './packages/waterfall-core/src/sim/built-space'
     `,
     resolveDir: process.cwd(),
   },

@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { metafile, outputFiles } = await build({
-  entryPoints: ['packages/sdk/history.ts'], bundle: true, write: false,
+  entryPoints: ['packages/waterfall-core/sdk/history.ts'], bundle: true, write: false,
   format: 'esm', target: 'es2022', platform: 'neutral', metafile: true,
 })
 const { DocumentHistory } = await import('data:text/javascript;base64,' +
@@ -15,7 +15,7 @@ function text(value) {
 }
 
 test('document history only imports the shared tree', () => {
-  assert.deepEqual(Object.keys(metafile.inputs).sort(), ['packages/sdk/history.ts', 'src/sim/history-tree.ts'])
+  assert.deepEqual(Object.keys(metafile.inputs).sort(), ['packages/waterfall-core/sdk/history.ts', 'packages/waterfall-core/src/sim/history-tree.ts'])
 })
 
 test('typing groups, commits and ungrouped changes each have their own undo boundary', () => {

@@ -5,17 +5,17 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-    export * from './src/sim/machines'
-    export {machineTour} from './src/sim/machine-tour'
-    export {machineBank} from './src/ui/machines'
-    export {machineSculpture} from './src/gpu/machines'
-    export {fieldKey} from './src/gpu/field'
-    export {defaults,preset,presets} from './src/sim/settings'
-    export {assignable} from './src/sim/modulation'
-    export {validateSettings} from './src/sim/config'
-    export {exactValue} from './src/sim/recipe'
-    export {sceneCatalog,sceneFilter} from './src/sim/scene-search'
-    export {Terrain} from './src/sim/terrain'
+    export * from './packages/waterfall-core/src/sim/machines'
+    export {machineTour} from './packages/waterfall-core/src/sim/machine-tour'
+    export {machineBank} from './packages/waterfall-core/src/ui/machines'
+    export {machineSculpture} from './packages/waterfall-core/src/gpu/machines'
+    export {fieldKey} from './packages/waterfall-core/src/gpu/field'
+    export {defaults,preset,presets} from './packages/waterfall-core/src/sim/settings'
+    export {assignable} from './packages/waterfall-core/src/sim/modulation'
+    export {validateSettings} from './packages/waterfall-core/src/sim/config'
+    export {exactValue} from './packages/waterfall-core/src/sim/recipe'
+    export {sceneCatalog,sceneFilter} from './packages/waterfall-core/src/sim/scene-search'
+    export {Terrain} from './packages/waterfall-core/src/sim/terrain'
   `,
     resolveDir: process.cwd(),
   },

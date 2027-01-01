@@ -9,30 +9,30 @@ import { withParts } from './wgsl-parts.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { prepare } from './src/gpu/preparation'
-      export { fieldKey, bedKey } from './src/gpu/field'
-      export { gorgeBank } from './src/ui/basalt-gorge'
-      export { settingLocations } from './src/ui/setting-locations'
-      export { assignable } from './src/sim/destinations'
-      export { pipelinePlan } from './src/gpu/pipelines'
-      export { ShaderSource } from './src/gpu/shader-source'
-      export { courseFiles } from './src/gpu/gorge-water'
-      export { gorgeForm, gorgeSlab, landingZ, leaning, lowerDrop, lowerLipZ, upperLevel } from './src/sim/basalt-gorge'
-      export { coursePoint, lowerPace } from './src/sim/gorge-flow'
-      export { gorgeIcicles } from './src/sim/gorge-ice'
-      export { gorgeBridgePlace, gorgeTreePlaces, gorgeWetness } from './src/sim/gorge-places'
-      export { besideFalls } from './src/sim/side-springs'
-      export { slideBlocked } from './src/sim/rock-slide'
-      export { rockBlocked } from './src/sim/placed-rocks'
-      export { canStrikeRock } from './src/sim/rock-contact'
-      export { landingShape } from './src/sim/whitewater'
-      export { designerUniforms } from './src/sim/designer'
-      export { waterMark } from './src/sim/shot'
-      export { presets, preset } from './src/sim/settings'
-      export { multnomahViews } from './src/sim/multnomah-views'
-      export { tours, cueSettings } from './src/sim/tours'
-      export { restorePatch, presetPatch, validateSettings, randomScene } from './src/sim/config'
-      export { shuffleDefaults } from './src/sim/random'
+      export { prepare } from './packages/waterfall-core/src/gpu/preparation'
+      export { fieldKey, bedKey } from './packages/waterfall-core/src/gpu/field'
+      export { gorgeBank } from './packages/waterfall-core/src/ui/basalt-gorge'
+      export { settingLocations } from './packages/waterfall-core/src/ui/setting-locations'
+      export { assignable } from './packages/waterfall-core/src/sim/destinations'
+      export { pipelinePlan } from './packages/waterfall-core/src/gpu/pipelines'
+      export { ShaderSource } from './packages/waterfall-core/src/gpu/shader-source'
+      export { courseFiles } from './packages/waterfall-core/src/gpu/gorge-water'
+      export { gorgeForm, gorgeSlab, landingZ, leaning, lowerDrop, lowerLipZ, upperLevel } from './packages/waterfall-core/src/sim/basalt-gorge'
+      export { coursePoint, lowerPace } from './packages/waterfall-core/src/sim/gorge-flow'
+      export { gorgeIcicles } from './packages/waterfall-core/src/sim/gorge-ice'
+      export { gorgeBridgePlace, gorgeTreePlaces, gorgeWetness } from './packages/waterfall-core/src/sim/gorge-places'
+      export { besideFalls } from './packages/waterfall-core/src/sim/side-springs'
+      export { slideBlocked } from './packages/waterfall-core/src/sim/rock-slide'
+      export { rockBlocked } from './packages/waterfall-core/src/sim/placed-rocks'
+      export { canStrikeRock } from './packages/waterfall-core/src/sim/rock-contact'
+      export { landingShape } from './packages/waterfall-core/src/sim/whitewater'
+      export { designerUniforms } from './packages/waterfall-core/src/sim/designer'
+      export { waterMark } from './packages/waterfall-core/src/sim/shot'
+      export { presets, preset } from './packages/waterfall-core/src/sim/settings'
+      export { multnomahViews } from './packages/waterfall-core/src/sim/multnomah-views'
+      export { tours, cueSettings } from './packages/waterfall-core/src/sim/tours'
+      export { restorePatch, presetPatch, validateSettings, randomScene } from './packages/waterfall-core/src/sim/config'
+      export { shuffleDefaults } from './packages/waterfall-core/src/sim/random'
     `,
     resolveDir: process.cwd(),
   },
@@ -206,7 +206,7 @@ test('random scenes stay out of the gorge', () => {
 })
 
 test('the shaders carry the path that the tables give', async () => {
-  const falls = await readFile('src/gpu/falls.wgsl', 'utf8')
+  const falls = await readFile('packages/waterfall-core/src/gpu/falls.wgsl', 'utf8')
   const device = { createShaderModule: (spec) => spec }
   const build = (sources) => new m.ShaderSource(device, 'gorge', ...m.courseFiles(sources))
   assert.throws(() => build(['fn other(){}']).module('fallsFS'), /has no fallsFS/)

@@ -5,17 +5,17 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export * from './src/ui/spheres-layout'
-      export * from './src/ui/sphere-choices'
-      export { Terrain } from './src/sim/terrain'
-      export { openingShot, inPicture } from './src/ui/herd-view'
-      export { SleeveForms } from './src/ui/sleeve-painter'
-      export { sphereAnchor, headerLength, sphereStride, neckStart, neckStride } from './src/sim/suspended'
-      export { StopSeats, cardAt } from './src/ui/stop-seats'
-      export { sphereRecipes, suspension, SuspendedField } from './src/sim/suspended'
-      export { controls, defaults } from './src/sim/settings'
-      export { instrumentFor, isOpaque } from './src/ui/instrument-catalog'
-      export { searchPaths } from './src/ui/paths'`,
+    contents: `export * from './packages/waterfall-core/src/ui/spheres-layout'
+      export * from './packages/waterfall-core/src/ui/sphere-choices'
+      export { Terrain } from './packages/waterfall-core/src/sim/terrain'
+      export { openingShot, inPicture } from './packages/waterfall-core/src/ui/herd-view'
+      export { SleeveForms } from './packages/waterfall-core/src/ui/sleeve-painter'
+      export { sphereAnchor, headerLength, sphereStride, neckStart, neckStride } from './packages/waterfall-core/src/sim/suspended'
+      export { StopSeats, cardAt } from './packages/waterfall-core/src/ui/stop-seats'
+      export { sphereRecipes, suspension, SuspendedField } from './packages/waterfall-core/src/sim/suspended'
+      export { controls, defaults } from './packages/waterfall-core/src/sim/settings'
+      export { instrumentFor, isOpaque } from './packages/waterfall-core/src/ui/instrument-catalog'
+      export { searchPaths } from './packages/waterfall-core/src/ui/paths'`,
     resolveDir: '.', loader: 'ts',
   },
   bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.css': 'text', '.webp': 'dataurl' },

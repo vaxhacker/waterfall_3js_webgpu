@@ -6,13 +6,13 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { presetIndex, formerScene } from './src/sim/config'
-      export { default as formerSettings } from './src/sim/removed-scenes.json'
-      export { landscape } from './src/gpu/landscape'
-      export { bedrock } from './src/gpu/bedrock'
-      export { presets, preset } from './src/sim/settings'
-      export { CameraRig } from './src/sim/camera'
-      export { Terrain } from './src/sim/terrain'
+      export { presetIndex, formerScene } from './packages/waterfall-core/src/sim/config'
+      export { default as formerSettings } from './packages/waterfall-core/src/sim/removed-scenes.json'
+      export { landscape } from './packages/waterfall-core/src/gpu/landscape'
+      export { bedrock } from './packages/waterfall-core/src/gpu/bedrock'
+      export { presets, preset } from './packages/waterfall-core/src/sim/settings'
+      export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+      export { Terrain } from './packages/waterfall-core/src/sim/terrain'
     `,
     resolveDir: process.cwd(),
   },

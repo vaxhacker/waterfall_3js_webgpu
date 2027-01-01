@@ -6,10 +6,10 @@ import { reference } from './limiter-reference.mjs'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    export * from './src/audio/peak-limiter'
-    export * from './src/audio/true-peak'
-    export * from './src/sim/limiter-design'
-    export * from './src/sim/limiter-processor'
+    export * from './packages/waterfall-core/src/audio/peak-limiter'
+    export * from './packages/waterfall-core/src/audio/true-peak'
+    export * from './packages/waterfall-core/src/sim/limiter-design'
+    export * from './packages/waterfall-core/src/sim/limiter-processor'
   ` },
   bundle: true, write: false, minify: true, platform: 'neutral', target: 'es2022', format: 'esm',
 })

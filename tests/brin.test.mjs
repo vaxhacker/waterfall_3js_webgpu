@@ -9,7 +9,7 @@ const { outputFiles } = await build({
       'sim/pulse-clock', 'sim/bar-entry', 'sim/share', 'sim/camera', 'sim/dynamics',
       'sim/brin-design', 'sim/brin-score', 'sim/config', 'sim/modulation', 'sim/settings', 'sim/mixer',
       'ui/instrument-catalog', 'ui/app-directory', 'ui/mixer-address',
-    ].map(file => `export * from './src/${file}'`).join('\n'),
+    ].map(file => `export * from './packages/waterfall-core/src/${file}'`).join('\n'),
   },
   platform: 'node', format: 'esm', write: false, minify: true, bundle: true, target: 'es2022',
 })

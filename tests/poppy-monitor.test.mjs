@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 import { m, readGlobal, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
-  stdin: { contents: `export { PoppyMonitor } from './src/gpu/poppy-monitor'`, resolveDir: process.cwd() },
+  stdin: { contents: `export { PoppyMonitor } from './packages/waterfall-core/src/gpu/poppy-monitor'`, resolveDir: process.cwd() },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })

@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles, metafile } = await build({
-  stdin: { resolveDir: process.cwd(), contents: "export * from './src/ui/toolbar-config'" },
+  stdin: { resolveDir: process.cwd(), contents: "export * from './packages/waterfall-core/src/ui/toolbar-config'" },
   bundle: true, format: 'esm', write: false, metafile: true,
 })
 const { ToolbarConfig } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
@@ -22,7 +22,7 @@ function storage() {
 }
 
 test('toolbar configuration has no scene, automation or DOM dependencies', () => {
-  assert.deepEqual(Object.keys(metafile.inputs).sort(), ['<stdin>', 'src/config-hive.ts', 'src/ui/toolbar-config.ts'])
+  assert.deepEqual(Object.keys(metafile.inputs).sort(), ['<stdin>', 'packages/waterfall-core/src/config-hive.ts', 'packages/waterfall-core/src/ui/toolbar-config.ts'])
   const source = storage()
   const a = new ToolbarConfig(() => source, 'a'), b = new ToolbarConfig(() => source, 'b')
   assert.equal(a.catalog.scope, 'global')

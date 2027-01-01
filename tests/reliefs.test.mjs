@@ -60,10 +60,10 @@ test('the preview mesh packs each photograph on one fitted stone with the expect
 })
 
 test('the five photographs are local JPEGs covered by the asset credits', async () => {
-  const notices = await readFile('public/THIRD-PARTY-NOTICES.txt', 'utf8')
+  const notices = await readFile('packages/waterfall-core/public/THIRD-PARTY-NOTICES.txt', 'utf8')
   let bytes = 0
   for (const file of m.reliefFiles) {
-    const source = await readFile(`public/${file}`)
+    const source = await readFile(`packages/waterfall-core/public/${file}`)
     bytes += source.byteLength
     assert.equal(source.readUInt16BE(0), 0xffd8)
     assert.ok(notices.includes(file), file)

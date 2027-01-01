@@ -15,7 +15,7 @@ const { outputFiles } = await build({
   alias: {
     '@mapsimulator/sdk': resolve('examples/map'),
     '@4xsimulator/sdk': resolve('examples/4x'),
-    '@waterfallsim/studio': resolve('src'),
+    '@waterfallsim/studio': resolve('packages/waterfall-core/src'),
   },
   bundle: true,
   platform: 'node',

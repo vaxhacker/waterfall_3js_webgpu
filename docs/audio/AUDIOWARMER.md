@@ -61,7 +61,7 @@ The two crossover frequencies default to 170 Hz and 2.8 kHz. Band saturation add
 
 ## Engineering notes
 
-The [kernel](../../src/sim/audiowarmer-kernel.ts) oversamples the color stage and ceiling to reduce aliasing. A 12 ms crossfade changes models during playback. A change during that fade queues the latest choice. The envelopes, mix and ceiling stay common to all models.
+The [kernel](../../packages/waterfall-core/src/sim/audiowarmer-kernel.ts) oversamples the color stage and ceiling to reduce aliasing. A 12 ms crossfade changes models during playback. A change during that fade queues the latest choice. The envelopes, mix and ceiling stay common to all models.
 
 **Original HD** uses a first-order antiderivative form of the soft bend, of the three band **Warmth** bends and of the CR-1604 console knee. It takes the mean of the curve between two oversampled points instead of the curve at each point. The three stages delay the sound by 3.5 samples at the internal rate, about 18 µs at 48 kHz, and a short filter makes up for their treble loss within 0.05 dB up to 20 kHz. The dry side of **Mix** takes the same way. Tones that fold back below 20 kHz, against the sound itself, for a sine at −8 dBFS and 48 kHz:
 
@@ -86,4 +86,4 @@ WaterfallMusic turns `warmthFollowsSteps` on. There every model rematches a loud
 
 It costs about a third to a half more CPU, and about twice as much with the CR-1604 console. The other models, consoles and valves keep their own folding. So does the sample ceiling: once a loud sound runs into **Ceiling**, its last clamp at the host rate folds −20 to −50 dB in every model. Lower **Output** or raise **Ceiling** to stay clear of it.
 
-The [color stages](../../src/sim/audiowarmer-color.ts) approximate circuit families. They use a magnetic feedback path, a loaded three-halves valve law with cathode recovery, a frequency-dependent saturating core or a tabulated diode equation. These are original emulations. Their coefficients have not been calibrated to a specific physical unit.
+The [color stages](../../packages/waterfall-core/src/sim/audiowarmer-color.ts) approximate circuit families. They use a magnetic feedback path, a loaded three-halves valve law with cathode recovery, a frequency-dependent saturating core or a tabulated diode equation. These are original emulations. Their coefficients have not been calibrated to a specific physical unit.

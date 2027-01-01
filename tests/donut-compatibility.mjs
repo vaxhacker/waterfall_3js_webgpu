@@ -17,12 +17,12 @@ async function load(resolveDir, contents) {
 }
 
 // Read the expected prose directly from the original project's test oracle.
-const prose = await readFile(resolve(original, 'src/learn/learn.test.ts'), 'utf8')
+const prose = await readFile(resolve(original, 'packages/waterfall-core/src/learn/learn.test.ts'), 'utf8')
 const sentences = prose.match(/^const SENTENCES:[\s\S]*?^};/m)
 assert.ok(sentences, 'Use math-donuts revision 76149d957')
 // Extract the original pure preset functions. No React or state-store
 // dependency is needed to compare the effect on an existing measurement.
-const store = await readFile(resolve(original,'src/store.ts'),'utf8')
+const store = await readFile(resolve(original,'packages/waterfall-core/src/store.ts'),'utf8')
 const originalFunctions = [
   /^export function secondStart\([\s\S]*?^}/m, /^export function loopsFor\([\s\S]*?^}/m,
   /^const restT = .*$/m, /^export function presetPatch\([\s\S]*?^}/m,
@@ -32,11 +32,11 @@ const originalFunctions = [
   return match[0]
 })
 const old = await load(original, [
-  "import { presetById, presetTerms, SHAPES } from './src/core/index'",
+  "import { presetById, presetTerms, SHAPES } from './packages/waterfall-core/src/core/index'",
   ...originalFunctions,
-  "export * from './src/core/index'",
-  "export { SPREADS } from './src/core/spreads'",
-  "export { CODE_IDS } from './src/core/codes'",
+  "export * from './packages/waterfall-core/src/core/index'",
+  "export { SPREADS } from './packages/waterfall-core/src/core/spreads'",
+  "export { CODE_IDS } from './packages/waterfall-core/src/core/codes'",
   'export ' + sentences[0],
 ].join('\n'))
 const sdk = await load(consumer, [

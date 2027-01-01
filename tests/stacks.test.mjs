@@ -8,29 +8,29 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
-      export { defaults } from './src/sim/settings'
-      export { designSurface } from './src/sim/designer-flow'
-      export { CameraRig } from './src/sim/camera'
-      export { inPicture } from './src/sim/scene-crop'
-      export { lipLine, placeOnLip, pushWidth, surgeCrop, tapPush } from './src/sim/surge-view'
-      export { fallsLook } from './src/sim/real-falls'
-      export { realFallsBank } from './src/ui/real-falls'
-      export { surgeStop } from './src/ui/surge-start'
-      export { calmPace, surgeKinds, surgeSeconds, surgeShape } from './src/sim/surge-kinds'
-      export { controls } from './src/sim/settings'
-      export { regions } from './src/sim/setting-options'
-      export { placeNames } from './src/ui/falls-names'
-      export { calmPatch, calmShape, fallPatch, fullLip, kindPatch, likeWhich, namedFalls, roundPatch, shapePatch, surprisePatch } from './src/ui/surge-patches'
-      export { surgeDrawings, surgeKeys } from './src/ui/surge-drawings'
-      export { endsOf, shareOf, timeAt } from './src/ui/time-span'
-      export { asTheyFall, freeMoment, joinPattern, layPattern, patterns, respace } from './src/ui/push-pattern'
-      export { calmPattern, calmRepeat, patternLimit, patternPushes, readPattern, writePattern } from './src/sim/surge-pattern'
-      export { Surges } from './src/sim/surges'
-      export { word, wordWidth } from './src/ui/stacks-letters'
-      export { otherLocations, settingLocations } from './src/ui/setting-locations'
-      export { settingPlace } from './src/ui/setting-place'
-      export { findApps } from './src/ui/app-directory'
-      export { StacksStudio } from './src/ui/stacks-studio'
+      export { defaults } from './packages/waterfall-core/src/sim/settings'
+      export { designSurface } from './packages/waterfall-core/src/sim/designer-flow'
+      export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+      export { inPicture } from './packages/waterfall-core/src/sim/scene-crop'
+      export { lipLine, placeOnLip, pushWidth, surgeCrop, tapPush } from './packages/waterfall-core/src/sim/surge-view'
+      export { fallsLook } from './packages/waterfall-core/src/sim/real-falls'
+      export { realFallsBank } from './packages/waterfall-core/src/ui/real-falls'
+      export { surgeStop } from './packages/waterfall-core/src/ui/surge-start'
+      export { calmPace, surgeKinds, surgeSeconds, surgeShape } from './packages/waterfall-core/src/sim/surge-kinds'
+      export { controls } from './packages/waterfall-core/src/sim/settings'
+      export { regions } from './packages/waterfall-core/src/sim/setting-options'
+      export { placeNames } from './packages/waterfall-core/src/ui/falls-names'
+      export { calmPatch, calmShape, fallPatch, fullLip, kindPatch, likeWhich, namedFalls, roundPatch, shapePatch, surprisePatch } from './packages/waterfall-core/src/ui/surge-patches'
+      export { surgeDrawings, surgeKeys } from './packages/waterfall-core/src/ui/surge-drawings'
+      export { endsOf, shareOf, timeAt } from './packages/waterfall-core/src/ui/time-span'
+      export { asTheyFall, freeMoment, joinPattern, layPattern, patterns, respace } from './packages/waterfall-core/src/ui/push-pattern'
+      export { calmPattern, calmRepeat, patternLimit, patternPushes, readPattern, writePattern } from './packages/waterfall-core/src/sim/surge-pattern'
+      export { Surges } from './packages/waterfall-core/src/sim/surges'
+      export { word, wordWidth } from './packages/waterfall-core/src/ui/stacks-letters'
+      export { otherLocations, settingLocations } from './packages/waterfall-core/src/ui/setting-locations'
+      export { settingPlace } from './packages/waterfall-core/src/ui/setting-place'
+      export { findApps } from './packages/waterfall-core/src/ui/app-directory'
+      export { StacksStudio } from './packages/waterfall-core/src/ui/stacks-studio'
     `,
     resolveDir: process.cwd(),
   },
@@ -608,7 +608,7 @@ test('every slider draws its whole range', () => {
 })
 
 test('there is a picture for every kind', async () => {
-  const file = await readFile('src/ui/samples/surges.webp')
+  const file = await readFile('packages/waterfall-core/src/ui/samples/surges.webp')
   const at = file.indexOf('VP8 ') + 14
   assert.equal(file.readUInt16LE(at) & 0x3fff, 256)
   assert.equal(file.readUInt16LE(at + 2) & 0x3fff, 232 * m.surgeKinds.length)

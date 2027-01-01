@@ -11,8 +11,8 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents:
       ['avenue', 'avenue-insert', 'avenue-tuning', 'dsp-tuning', 'settings', 'config', 'modulation', 'camera', 'dynamics', 'share', 'strip-reset']
-        .map(name => `export * from './src/sim/${name}'`)
-        .join('\n') + "\nexport { avenueKernel } from './src/sim/avenue-kernel'\nexport { mixTiming } from './src/sim/audio-timing'\nexport { createInsert } from './src/sim/insert'",
+        .map(name => `export * from './packages/waterfall-core/src/sim/${name}'`)
+        .join('\n') + "\nexport { avenueKernel } from './packages/waterfall-core/src/sim/avenue-kernel'\nexport { mixTiming } from './packages/waterfall-core/src/sim/audio-timing'\nexport { createInsert } from './packages/waterfall-core/src/sim/insert'",
   },
   bundle: true,
   minify: true,

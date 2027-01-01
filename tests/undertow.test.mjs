@@ -6,7 +6,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: "export * from './src/sim/undertow-design'\nexport * from './src/sim/undertow-processor'",
+    contents: "export * from './packages/waterfall-core/src/sim/undertow-design'\nexport * from './packages/waterfall-core/src/sim/undertow-processor'",
   },
   write: false, minify: true, target: 'es2022', bundle: true, platform: 'node', format: 'esm',
 })

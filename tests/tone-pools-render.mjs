@@ -8,12 +8,12 @@ export async function checkTonePools(page, referenceRoot) {
     const { outputFiles } = await build({
       stdin: {
         resolveDir, contents: `
-          ${resolveDir === referenceRoot ? '' : "export { preset, presets } from './src/sim/settings'"}
-          export { audioNodes, noiseBuffer } from './src/sim/audio-nodes'
-          export { createSequencer } from './src/sim/sequencer'
-          export { createPercussion } from './src/sim/percussion'
-          export { PulseClock } from './src/sim/pulse-clock'
-          export { scheduleAhead } from './src/sim/audio-playback'
+          ${resolveDir === referenceRoot ? '' : "export { preset, presets } from './packages/waterfall-core/src/sim/settings'"}
+          export { audioNodes, noiseBuffer } from './packages/waterfall-core/src/sim/audio-nodes'
+          export { createSequencer } from './packages/waterfall-core/src/sim/sequencer'
+          export { createPercussion } from './packages/waterfall-core/src/sim/percussion'
+          export { PulseClock } from './packages/waterfall-core/src/sim/pulse-clock'
+          export { scheduleAhead } from './packages/waterfall-core/src/sim/audio-playback'
         `,
       },
       format: 'esm', target: 'es2022', minify: true, bundle: true, write: false,

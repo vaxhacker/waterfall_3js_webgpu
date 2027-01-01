@@ -284,8 +284,8 @@ test('only the land that shows them compiles the code of a lake cliff, a gorge a
 // A question around anything else would take that from every plain scene.
 test('the plain stone goes without nothing but the objects', async () => {
   const asked = []
-  for (const file of await readdir('src/gpu')) if (file.endsWith('.wgsl'))
-    for (const [, what] of compactShader(await readFile(join('src/gpu', file), 'utf8')).matchAll(/(?<!fn )\bhas(?:Regional)?Objects\(\)(.*?)(?:\)\{|;|$)/gm))
+  for (const file of await readdir('packages/waterfall-core/src/gpu')) if (file.endsWith('.wgsl'))
+    for (const [, what] of compactShader(await readFile(join('packages/waterfall-core/src/gpu', file), 'utf8')).matchAll(/(?<!fn )\bhas(?:Regional)?Objects\(\)(.*?)(?:\)\{|;|$)/gm))
       asked.push(what.replaceAll(' ', '').replace('&&', ''))
   assert.deepEqual(asked.sort(), [
     // Bamboo.
@@ -373,7 +373,7 @@ test('placed rocks choose their own bed and pigment only in the scan shader', ()
 })
 
 test('the pool and the monitor use the same effluent formula', async () => {
-  const shared = await readFile('src/gpu/effluent.wgsl', 'utf8')
+  const shared = await readFile('packages/waterfall-core/src/gpu/effluent.wgsl', 'utf8')
   const full = m.pipelinePlan(deviceForAudit(), 'bgra8unorm').now()
   for (const pass of [full.pool, full.curtain]) {
     assert.ok(pass.fragment.module.code.includes(compactShader(shared).trim()), pass.label)
@@ -459,11 +459,11 @@ test('the falls and the spray hold one copy of their largest parts', () => {
 })
 
 test('compacting the packaged shaders a second time preserves their exact text', async () => {
-  const paths = await readdir('src/gpu', { recursive: true })
+  const paths = await readdir('packages/waterfall-core/src/gpu', { recursive: true })
   const shaders = paths.filter(path => path.endsWith('.wgsl'))
   assert.ok(shaders.length > 150)
   for (const path of shaders) {
-    const raw = await readFile(join('src/gpu', path), 'utf8')
+    const raw = await readFile(join('packages/waterfall-core/src/gpu', path), 'utf8')
     const shipped = compactShader(raw)
     assert.equal(compactShader(shipped), shipped, path)
   }

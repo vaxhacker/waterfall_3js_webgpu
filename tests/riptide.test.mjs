@@ -6,7 +6,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: "export * from './src/sim/riptide-design'\nexport * from './src/sim/riptide-processor'",
+    contents: "export * from './packages/waterfall-core/src/sim/riptide-design'\nexport * from './packages/waterfall-core/src/sim/riptide-processor'",
   },
   bundle: true, minify: true, format: 'esm', platform: 'node', target: 'es2022', write: false,
 })

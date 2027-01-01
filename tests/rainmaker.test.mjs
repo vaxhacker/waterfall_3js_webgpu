@@ -8,7 +8,7 @@ const { outputFiles } = await build({
     contents: [
       'rainmaker-design', 'rainmaker-bed', 'rainmaker-kernel', 'settings',
       'camera', 'config', 'dynamics', 'share', 'modulation',
-    ].map(name => `export * from './src/sim/${name}'`).join('\n'),
+    ].map(name => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n'),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022',
 })

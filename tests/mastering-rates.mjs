@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/audio/mastering.ts'], format: 'esm', target: 'es2022',
+  entryPoints: ['packages/waterfall-core/src/audio/mastering.ts'], format: 'esm', target: 'es2022',
   minify: true, bundle: true, write: false,
 })
 const { masterDelay, masterKernel } = await import(

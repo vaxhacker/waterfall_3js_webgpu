@@ -10,7 +10,7 @@ const { outputFiles } = await build({
     contents: [
       '../audio/filter-circuit', 'fumarole-design', 'fumarole-processor', 'half-band', 'insert-design', 'effect-chains', 'rack-edit', 'settings', 'config',
       'modulation', 'camera', 'dynamics', 'share', 'dials', 'score-beat',
-    ].map(name => `export * from './src/sim/${name}'`).join('\n'),
+    ].map(name => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n'),
   },
   bundle: true, minify: true, format: 'esm', platform: 'node', target: 'es2022', write: false,
 })

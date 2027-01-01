@@ -10,9 +10,9 @@ export async function checkRecorder(browser) {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import './src/ui/recorder'
-        import { FallsAudio } from './src/sim/sound'
-        import { audioDefaults } from './src/sim/audio-design'
+        import './packages/waterfall-core/src/ui/recorder'
+        import { FallsAudio } from './packages/waterfall-core/src/sim/sound'
+        import { audioDefaults } from './packages/waterfall-core/src/sim/audio-design'
         window.fixture = { FallsAudio, audioDefaults }
       `,
     },

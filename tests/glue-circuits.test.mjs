@@ -9,12 +9,12 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/glue-design'
-      export * from './src/sim/glue-cell'
-      export * from './src/sim/glue-models'
-      export * from './src/sim/glue-processor'
-      export * from './src/ui/glue-response'
-      export * from './src/ui/glue-probes'
+      export * from './packages/waterfall-core/src/sim/glue-design'
+      export * from './packages/waterfall-core/src/sim/glue-cell'
+      export * from './packages/waterfall-core/src/sim/glue-models'
+      export * from './packages/waterfall-core/src/sim/glue-processor'
+      export * from './packages/waterfall-core/src/ui/glue-response'
+      export * from './packages/waterfall-core/src/ui/glue-probes'
     `,
     resolveDir: process.cwd(),
   },

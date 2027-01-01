@@ -7,10 +7,10 @@ import { launchChrome } from '../../tests/launch-chrome.mjs'
 const browser = await launchChrome({ ...quiet, args: [...quiet.args, '--disable-gpu'] })
 try {
   const page = await soundPage(browser, `
-    import { joinLoop } from './src/sim/sound-studio'
-    import { fieldRecordings } from './src/sim/field-design'
-    import { fieldRoomProcessor, fieldRoomSource } from './src/audio/field/room-processor'
-    import { arrange, layouts, fieldFrame, fieldMics, focusInput, playRail, railSounds } from './src/sim/field-mic-design'
+    import { joinLoop } from './packages/waterfall-core/src/sim/sound-studio'
+    import { fieldRecordings } from './packages/waterfall-core/src/sim/field-design'
+    import { fieldRoomProcessor, fieldRoomSource } from './packages/waterfall-core/src/audio/field/room-processor'
+    import { arrange, layouts, fieldFrame, fieldMics, focusInput, playRail, railSounds } from './packages/waterfall-core/src/sim/field-mic-design'
     window.rig = { joinLoop, fieldRecordings, fieldRoomProcessor, fieldRoomSource, arrange, layouts, fieldFrame, fieldMics, focusInput, playRail, railSounds }
   `)
   const count = await page.evaluate(() => window.rig.fieldRecordings.length)

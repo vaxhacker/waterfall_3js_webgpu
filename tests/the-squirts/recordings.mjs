@@ -12,7 +12,7 @@ import { block } from './probes.mjs'
 const root = fileURLToPath(new URL('../../', import.meta.url))
 
 // The six hits on the Rivet tape: name, start and length in seconds. The cuts
-// match src/sim/rivet-kits.ts.
+// match packages/waterfall-core/src/sim/rivet-kits.ts.
 const hits = [
   ['kick-1', 0, 0.58],
   ['snare-1', 0.625, 0.48],
@@ -71,15 +71,15 @@ export function recordings() {
   const list = hits.map(([hit, from, seconds]) => ({
     name: `drum/${hit}`,
     family: 'drum',
-    file: 'public/audio/rivet-kits.wav',
+    file: 'packages/waterfall-core/public/audio/rivet-kits.wav',
     from,
     seconds,
   }))
   list.push(...takes())
-  list.push({ name: 'water/mix', family: 'water', file: 'public/audio/water.wav' })
+  list.push({ name: 'water/mix', family: 'water', file: 'packages/waterfall-core/public/audio/water.wav' })
   // Room responses. On their own they sound like one clap in that room.
   for (const room of ['church', 'forest', 'hall', 'reactor']) {
-    list.push({ name: `room/${room}`, family: 'room', file: `public/audio/${room}.wav` })
+    list.push({ name: `room/${room}`, family: 'room', file: `packages/waterfall-core/public/audio/${room}.wav` })
   }
   for (const [folder, family] of [
     ['field', 'field'],
@@ -87,9 +87,9 @@ export function recordings() {
     ['scripture', 'voice'],
     ['apollo', 'radio'],
   ]) {
-    for (const file of readdirSync(join(root, 'public/audio', folder)).sort()) {
+    for (const file of readdirSync(join(root, 'packages/waterfall-core/public/audio', folder)).sort()) {
       if (!['.mp3', '.ogg', '.wav'].includes(extname(file))) continue
-      list.push({ name: `${family}/${basename(file, extname(file))}`, family, file: `public/audio/${folder}/${file}` })
+      list.push({ name: `${family}/${basename(file, extname(file))}`, family, file: `packages/waterfall-core/public/audio/${folder}/${file}` })
     }
   }
   for (const [name, file] of [

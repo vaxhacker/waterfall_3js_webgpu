@@ -10,7 +10,7 @@ const { outputFiles } = await build({
       'settings', 'arrival', 'strip-catalog', 'recipe', 'px24', 'sidechain', 'sidechain-presets', 'scene-signals', 'scene-sensors', 'config', 'tours',
       'sequencer', 'modulation', 'dynamics', 'environmental-acoustics', 'environmental-design', 'audio-water', 'forge-bell', 'strike-input', 'strike-design',
       'environment', 'thermal', 'camera', 'share', 'music-motion', 'music-looks', 'picture-signals', '../gpu/picture-reader',
-    ].map((name) => `export * from './src/sim/${name}'`).join('\n') + "\nexport { Vector3 } from 'three'",
+    ].map((name) => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n') + "\nexport { Vector3 } from 'three'",
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, format: 'esm', platform: 'node',

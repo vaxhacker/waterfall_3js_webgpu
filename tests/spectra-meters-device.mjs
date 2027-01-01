@@ -10,7 +10,7 @@ import { launchChrome } from './launch-chrome.mjs'
 
 await mkdir('.cache',{ recursive:true })
 const { outputFiles } = await build({
-  entryPoints:['src/ui/spectra-scope.ts'], bundle:true, write:false, minify:true, target:'es2022',
+  entryPoints:['packages/waterfall-core/src/ui/spectra-scope.ts'], bundle:true, write:false, minify:true, target:'es2022',
   plugins:[litStyles], loader:{ '.webp':'dataurl', '.wgsl':'text', '.bin':'empty', '.svg':'text' },
 })
 const local = resolve('.cache/spectra-meters-test.html')

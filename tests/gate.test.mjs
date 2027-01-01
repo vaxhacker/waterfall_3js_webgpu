@@ -10,7 +10,7 @@ const { outputFiles } = await build({
     contents: [
       'gate-design', 'gate-processor', 'insert-design', 'effect-chains', 'rack-edit', 'settings', 'config',
       'modulation', 'camera', 'dynamics', 'share',
-    ].map(name => `export * from './src/sim/${name}'`).join('\n') + "\nexport { gateKernel } from './src/audio/gate-kernel'",
+    ].map(name => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n') + "\nexport { gateKernel } from './packages/waterfall-core/src/audio/gate-kernel'",
   },
   bundle: true, minify: true, format: 'esm', platform: 'node', target: 'es2022', write: false,
 })

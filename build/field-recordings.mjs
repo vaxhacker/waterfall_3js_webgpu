@@ -7,7 +7,7 @@
 //   ffmpeg -nostdin -i <folder>/glass-rain.wav -map_metadata -1 \
 //     -af volume=9dB,alimiter=limit=0.6:attack=5:release=90:level=0:latency=1 \
 //     -c:a libopus -mapping_family 1 -b:a 240k -vbr constrained -flags:a +bitexact \
-//     -fflags +bitexact -threads 1 public/audio/field/glass-rain.ogg
+//     -fflags +bitexact -threads 1 packages/waterfall-core/public/audio/field/glass-rain.ogg
 //   node build/field-recordings.mjs --previews
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -15,7 +15,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 if (!process.argv[2]) throw Error('Provide the originals folder')
-mkdirSync('public/audio/field', { recursive: true })
+mkdirSync('packages/waterfall-core/public/audio/field', { recursive: true })
 if (process.argv[2] !== '--previews') for (const [file, offset, trim] of [
   ['waterfall', 36, -6.2],
   ['shore', 10, 2.2],
@@ -30,7 +30,7 @@ if (process.argv[2] !== '--previews') for (const [file, offset, trim] of [
   await promisify(execFile)('ffmpeg', [
     '-nostdin', '-y', '-v', 'error', '-i', join(process.argv[2], `${file}.mp3`),
     '-af', filter, '-map_metadata', '-1', '-ar', '48000', '-ac', '2',
-    '-c:a', 'libmp3lame', '-b:a', '224k', `public/audio/field/${file}.mp3`,
+    '-c:a', 'libmp3lame', '-b:a', '224k', `packages/waterfall-core/public/audio/field/${file}.mp3`,
   ])
 }
 
@@ -53,8 +53,8 @@ async function overview(path) {
   }
   return bins.toString('base64')
 }
-const print = { water: await overview('public/audio/water.wav') }
-const catalog = JSON.parse(readFileSync('src/sim/field-recordings.json', 'utf8'))
+const print = { water: await overview('packages/waterfall-core/public/audio/water.wav') }
+const catalog = JSON.parse(readFileSync('packages/waterfall-core/src/sim/field-recordings.json', 'utf8'))
 for (const { file, format = 'mp3' } of catalog)
-  print[file] = await overview(`public/audio/field/${file}.${format}`)
-writeFileSync('src/ui/field-previews.json', `${JSON.stringify(print, null, 2)}\n`)
+  print[file] = await overview(`packages/waterfall-core/public/audio/field/${file}.${format}`)
+writeFileSync('packages/waterfall-core/src/ui/field-previews.json', `${JSON.stringify(print, null, 2)}\n`)

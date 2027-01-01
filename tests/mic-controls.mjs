@@ -151,7 +151,7 @@ export async function checkMicControls(page) {
   console.log('ADSR, response recall, mapping and input EQ passed')
   await choose('File')
   if (paused) await button('Resume').click()
-  await side.locator('input[type=file]').setInputFiles('public/audio/water.wav')
+  await side.locator('input[type=file]').setInputFiles('packages/waterfall-core/public/audio/water.wav')
   await signal('File')
   await tab('Compressor')
   await preset('Input compressor','Quiet room')

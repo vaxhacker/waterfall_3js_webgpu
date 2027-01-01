@@ -8,7 +8,7 @@ const { outputFiles } = await build({
       'settings', 'music-follow', 'music-motion', 'music-accent', 'music-looks', 'modulation',
       'sidechain', 'sidechain-presets', 'camera', 'config', 'dynamics', 'tours', 'share',
       'environmental-acoustics', 'environmental-design', 'crossfader', 'recipe', 'macro-sessions',
-    ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
+    ].map((name) => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, format: 'esm', platform: 'node',

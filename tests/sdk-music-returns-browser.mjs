@@ -12,7 +12,7 @@ import { policy } from '../build/sdk-check.mjs'
 /** Music modules in one script, resolved like the installed packages. */
 async function bundle(contents) {
   const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
-  const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+  const { targets } = policy(manifest('packages/waterfall-core/sdk'), manifest('packages/waterfall-core/src'))
   const { outputFiles } = await build({
     stdin: { contents, resolveDir: resolve('packages/waterfall-core/music') },
     alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),

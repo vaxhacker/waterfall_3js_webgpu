@@ -7,13 +7,13 @@ import { promisify } from 'node:util'
 
 const ffmpeg = promisify(execFile)
 
-const cuts = JSON.parse(readFileSync('src/sim/scripture-cuts.json', 'utf8'))
+const cuts = JSON.parse(readFileSync('packages/waterfall-core/src/sim/scripture-cuts.json', 'utf8'))
 const alphabet = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_'
 const columns = 176
 const peaks = {}
 for (const { file, seconds } of cuts) {
   const { stdout: bytes } = await ffmpeg('ffmpeg', ['-nostdin', '-loglevel', 'error', '-threads', '1',
-    '-i', `public/audio/scripture/${file}.mp3`, '-ac', '1', '-ar', '44100', '-f', 's16le', 'pipe:1'], { encoding: 'buffer' })
+    '-i', `packages/waterfall-core/public/audio/scripture/${file}.mp3`, '-ac', '1', '-ar', '44100', '-f', 's16le', 'pipe:1'], { encoding: 'buffer' })
   const count = Math.min(bytes.length / 2, Math.round(44100 * seconds))
   if (count < columns) throw Error('Short recording ' + file)
   let trace = ''
@@ -28,4 +28,4 @@ for (const { file, seconds } of cuts) {
   }
   peaks[file] = trace
 }
-writeFileSync('src/ui/scripture-peaks.json', JSON.stringify(peaks, null, 2) + '\n')
+writeFileSync('packages/waterfall-core/src/ui/scripture-peaks.json', JSON.stringify(peaks, null, 2) + '\n')

@@ -58,9 +58,9 @@ Selecting a step leaves the scene alone. Times are to the second. A drag also sa
 
 | File | Purpose |
 | --- | --- |
-| [Edit history](../src/sim/edit-history.ts) | The steps and the versions. Each step keeps only the settings it changed |
-| [Store](../src/ui/history-store.ts) | Keeps each step in the browser as it is made, and the sessions of closed tabs |
-| [Controller](../src/ui/edit-history-controller.ts) | Compares the scene after each update, records steps and moves between them |
-| [Gesture watch](../src/ui/gesture-watch.ts) | Makes one drag one step, and notes where it was made |
-| [Step words](../src/ui/step-words.ts) | Names a step |
-| [Window](../src/ui/history-browser.ts), [timeline](../src/ui/step-timeline.ts) and [its layout](../src/ui/timeline-layout.ts), [sheet](../src/ui/step-sheet.ts), [its rows](../src/ui/sheet-rows.ts), [details](../src/ui/step-details.ts), [sessions](../src/ui/session-list.ts) | The app |
+| [Edit history](../packages/waterfall-core/src/sim/edit-history.ts) | The steps and the versions. Each step keeps only the settings it changed |
+| [Store](../packages/waterfall-core/src/ui/history-store.ts) | Keeps each step in the browser as it is made, and the sessions of closed tabs |
+| [Controller](../packages/waterfall-core/src/ui/edit-history-controller.ts) | Compares the scene after each update, records steps and moves between them |
+| [Gesture watch](../packages/waterfall-core/src/ui/gesture-watch.ts) | Makes one drag one step, and notes where it was made |
+| [Step words](../packages/waterfall-core/src/ui/step-words.ts) | Names a step |
+| [Window](../packages/waterfall-core/src/ui/history-browser.ts), [timeline](../packages/waterfall-core/src/ui/step-timeline.ts) and [its layout](../packages/waterfall-core/src/ui/timeline-layout.ts), [sheet](../packages/waterfall-core/src/ui/step-sheet.ts), [its rows](../packages/waterfall-core/src/ui/sheet-rows.ts), [details](../packages/waterfall-core/src/ui/step-details.ts), [sessions](../packages/waterfall-core/src/ui/session-list.ts) | The app |

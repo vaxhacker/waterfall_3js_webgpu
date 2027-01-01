@@ -18,10 +18,10 @@ export async function sharingFixture() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import { CascadeLab } from './src/main'
-        import { parseTour, saveTour, tours } from './src/sim/tours'
-        import { presets } from './src/sim/settings'
-        import { entryCode, shareURL, tourURL } from './src/sim/share'
+        import { CascadeLab } from './packages/waterfall-core/src/main'
+        import { parseTour, saveTour, tours } from './packages/waterfall-core/src/sim/tours'
+        import { presets } from './packages/waterfall-core/src/sim/settings'
+        import { entryCode, shareURL, tourURL } from './packages/waterfall-core/src/sim/share'
         class SharingFixture extends CascadeLab {
           firstUpdated() { this.canvas = this.renderRoot.querySelector('canvas') }
           mix(position) {

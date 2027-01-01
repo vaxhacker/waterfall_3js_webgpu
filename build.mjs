@@ -47,7 +47,7 @@ const { hostedHTML, standaloneHTML } = musicOnly ? {} : communityPages(pageHTML,
 if (!verified) {
   if (!musicOnly) await checkConfig([], (preview?.product ?? simulation).options.scene)
   await mkdir(destination, { recursive: true })
-  await cp('public', destination, { recursive: true, filter: isAsset })
+  await cp('packages/waterfall-core/public', destination, { recursive: true, filter: isAsset })
   await cp('LICENSE', destination + '/LICENSE.txt')
 }
 const options = {
@@ -92,7 +92,7 @@ if (verified) {
   const [site, offline, bootstrap] = await Promise.all([
     build({
       ...options,
-      entryPoints: { app: simulationEntry, 'first-pipelines': 'src/first-pipelines.ts' },
+      entryPoints: { app: simulationEntry, 'first-pipelines': 'packages/waterfall-core/src/first-pipelines.ts' },
       loader: { ...options.loader, '.bin': 'file' },
       metafile: true,
       outfile: undefined,
@@ -108,11 +108,11 @@ if (verified) {
       write: false,
       logLevel: 'silent',
     }),
-    build({ entryPoints: ['src/opening.ts'], plugins: [publicImports], bundle: true, minify: true, write: false, target: 'es2022' }),
+    build({ entryPoints: ['packages/waterfall-core/src/opening.ts'], plugins: [publicImports], bundle: true, minify: true, write: false, target: 'es2022' }),
   ])
   const opening = bootstrap.outputFiles[0].text
   const worker = await build({
-    entryPoints: ['src/gpu/prepare-worker.ts'],
+    entryPoints: ['packages/waterfall-core/src/gpu/prepare-worker.ts'],
     plugins: [publicImports],
     bundle: true,
     write: false,
@@ -130,8 +130,8 @@ if (verified) {
   // Match the source, since field-stage.webp also produces an assets/field- URL.
   const asset = (source) => outputs.find((file) =>
     file.startsWith('assets/') && Object.hasOwn(site.metafile.outputs[`${destination}/${file}`].inputs, source))
-  const starter = asset('src/materials/start.webp')
-  const geometry = asset('src/materials/field.bin')
+  const starter = asset('packages/waterfall-core/src/materials/start.webp')
+  const geometry = asset('packages/waterfall-core/src/materials/field.bin')
   if (!starter || !geometry) throw Error('Missing startup assets')
   // Give the shader modules first use of the connection. Keep app-only
   // dependencies in parallel and leave dynamic imports for their callers.
@@ -155,23 +155,23 @@ if (verified) {
   const marker = '<script defer src="app.js"></script>'
   const { audio, archive, tag: audioTag, audioJSON } = await studioAudio()
   const museum = Object.fromEntries(
-    await Promise.all((await assetsIn('public/museum')).map(async (name) => {
+    await Promise.all((await assetsIn('packages/waterfall-core/public/museum')).map(async (name) => {
       const file = `museum/${name}`
-      const jpeg = await readFile(`public/${file}`)
+      const jpeg = await readFile(`packages/waterfall-core/public/${file}`)
       return [file, `data:image/jpeg;base64,${jpeg.toString('base64')}`]
     })),
   )
   // Keep the stone files separate so an offline load unwraps only the
   // selected layers. Hosted scenes fetch these paths on demand.
-  const minerals = await Promise.all((await assetsIn('public/minerals')).map(async name => {
+  const minerals = await Promise.all((await assetsIn('packages/waterfall-core/public/minerals')).map(async name => {
     const path = 'minerals/' + name
-    const data = await readFile('public/' + path)
+    const data = await readFile('packages/waterfall-core/public/' + path)
     return { path, tag: `<script type="text/plain" id="${path}">data:image/jpeg;base64,${data.toString('base64')}</script>` }
   }))
   const branding = ['icon.svg', 'icon-180.png', 'social.jpg']
-  const identity = await Promise.all(branding.map((file) => readFile('public/' + file)))
-  const intro = await readFile('public/intro.webm')
-  const preview = await readFile('public/preview.webp')
+  const identity = await Promise.all(branding.map((file) => readFile('packages/waterfall-core/public/' + file)))
+  const intro = await readFile('packages/waterfall-core/public/intro.webm')
+  const preview = await readFile('packages/waterfall-core/public/preview.webp')
   // Hash the same serialized recordings and images we embed in offline.html.
   const archiveHTML = [...archive, ...minerals].map(item => item.tag).join('')
   const museumJSON = JSON.stringify(museum)
@@ -186,7 +186,7 @@ if (verified) {
     .update(archiveHTML)
     .update(museumJSON)
     .update(await readFile('LICENSE'))
-    .update(await readFile('public/THIRD-PARTY-NOTICES.txt'))
+    .update(await readFile('packages/waterfall-core/public/THIRD-PARTY-NOTICES.txt'))
     .update(intro)
     .update(preview)
     .digest('hex')
@@ -243,9 +243,9 @@ if (verified) {
       ...archive.map(item => item.path),
       ...Object.keys(museum),
       ...minerals.map(item => item.path),
-      ...(await assetsIn('public/gallery')).map((file) => 'gallery/' + file),
+      ...(await assetsIn('packages/waterfall-core/public/gallery')).map((file) => 'gallery/' + file),
       ...outputs,
-      ...(await assetsIn('public/wallpapers')).map(file => 'wallpapers/' + file),
+      ...(await assetsIn('packages/waterfall-core/public/wallpapers')).map(file => 'wallpapers/' + file),
       ...products,
       ...examples,
     ]),

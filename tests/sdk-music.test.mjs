@@ -356,7 +356,7 @@ test('WaterfallMusic ships separate 4K stills and small previews under both host
   for (const [name, image] of Object.entries(hosted)) {
     for (const key of ['src','preview']) {
       assert.match(image[key], /^wallpapers\/[a-z-]+\.webp$/)
-      const file = await readFile('public/' + image[key])
+      const file = await readFile('packages/waterfall-core/public/' + image[key])
       assert.ok(offline[name][key] === 'data:image/webp;base64,' + file.toString('base64'), name)
       // Extended WebP canvas sizes are 24-bit little-endian values minus one.
       assert.equal(file.toString('ascii',12,16), 'VP8X')
@@ -904,7 +904,7 @@ test('a listener keeps its held unison voice through two subscriptions when a si
 })
 
 // Resolve only public Studio exports even when the example hasn't installed Studio yet.
-const studioExports = createRequire(resolve('src/package.json'))
+const studioExports = createRequire(resolve('packages/waterfall-core/src/package.json'))
 const studioPlugin = {
   name: 'studio-exports',
   setup(builder) {

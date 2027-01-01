@@ -4,11 +4,11 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export * from './src/audio/delay-line'
-      export * from './src/audio/mistbank-room'
-      export * from './src/audio/mistbank-eq'
-      export * from './src/sim/mistbank-design'
-      export * from './src/sim/mistbank-processor'`,
+    contents: `export * from './packages/waterfall-core/src/audio/delay-line'
+      export * from './packages/waterfall-core/src/audio/mistbank-room'
+      export * from './packages/waterfall-core/src/audio/mistbank-eq'
+      export * from './packages/waterfall-core/src/sim/mistbank-design'
+      export * from './packages/waterfall-core/src/sim/mistbank-processor'`,
     resolveDir: process.cwd(),
   },
   bundle: true, format: 'esm', minify: true, platform: 'node', target: 'es2022', write: false,

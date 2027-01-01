@@ -2,7 +2,7 @@
 
 In **Mixer → Tape**, select **911 · 15** and open **Service**. Start with a quiet signal, then push **Record level** by 6 dB with **Link trim** on. The meters show whether peaks are getting through. The two curves show how much treble disappears as the level rises. Set **Lift tape** to hear the electronics and noise reduction by themselves.
 
-For a standalone processor, a single reusable stage or an offline sweep, see [Reuse the tape deck](../../src/audio/README.md#reuse-the-tape-deck).
+For a standalone processor, a single reusable stage or an offline sweep, see [Reuse the tape deck](../../packages/waterfall-core/src/audio/README.md#reuse-the-tape-deck).
 
 ## Which sound to choose
 

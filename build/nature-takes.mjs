@@ -43,7 +43,7 @@ for (const [name, source, offset, cut, gain, decoder] of takes) {
   const pcm = execFileSync('ffmpeg', [
     '-nostdin', '-v', 'error', '-y', ...inputs.flatMap(file => ['-i', join(folder, file)]),
     '-filter_complex', filter, '-map', '[web]', '-map_metadata', '-1', ...codec,
-    '-flags:a', '+bitexact', '-fflags', '+bitexact', '-threads', '1', `public/audio/field/${name}.${quad ? 'ogg' : 'mp3'}`,
+    '-flags:a', '+bitexact', '-fflags', '+bitexact', '-threads', '1', `packages/waterfall-core/public/audio/field/${name}.${quad ? 'ogg' : 'mp3'}`,
     ...(wav ? ['-map', '[pcm]', '-f', 'f32le', '-'] : []),
   ], { maxBuffer: 20_000_000 })
   if (wav) {

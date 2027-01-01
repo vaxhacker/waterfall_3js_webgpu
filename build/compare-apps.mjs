@@ -6,7 +6,8 @@ import { resolve } from 'node:path'
 import { build } from 'esbuild'
 
 async function directory(dir) {
-  const root = resolve(dir)
+  const core = resolve(dir, 'packages/waterfall-core')
+  const root = existsSync(resolve(core, 'src')) ? core : resolve(dir)
   const entry = existsSync(resolve(root, 'src/ui/instrument-entry.ts')) ? 'instrument-entry' : 'instrument-catalog'
   const { outputFiles } = await build({
     stdin: {

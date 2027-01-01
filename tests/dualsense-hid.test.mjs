@@ -4,9 +4,9 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    export * from './src/controls/dualsense'
-    export { ControllerAudio } from './src/controls/dualsense-haptics'
-    export { SenseReader } from './src/controls/dualsense-input'` },
+    export * from './packages/waterfall-core/src/controls/dualsense'
+    export { ControllerAudio } from './packages/waterfall-core/src/controls/dualsense-haptics'
+    export { SenseReader } from './packages/waterfall-core/src/controls/dualsense-input'` },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022',
 })
 const { DualSenseTriggers, ControllerAudio, SenseReader, triggerReport } = await import(

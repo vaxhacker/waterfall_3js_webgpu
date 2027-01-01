@@ -8,7 +8,7 @@ const { outputFiles } = await build({
     contents: [
       'sequencer', 'lofi-keys', 'settings', 'tours', 'scene-search', 'tour-search', 'recipe',
       'macro-dials', 'macro-presets', 'macros', 'modulation', 'discharge', 'camera', 'nappe',
-    ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
+    ].map((name) => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n'),
   },
   bundle: true,
   platform: 'node',

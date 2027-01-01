@@ -29,7 +29,7 @@ Use Node.js 20 or newer and npm. From the repository root, run `npm ci --ignore-
 
 ## SDK examples
 
-These five [SDK](../packages/sdk/README.md) apps work without WebGPU. Build them from the repository root.
+These five [SDK](../packages/waterfall-core/sdk/README.md) apps work without WebGPU. Build them from the repository root.
 
 ```sh
 npm run test:sdk
@@ -47,7 +47,7 @@ The same command runs a second example in Node that measures a curve and integra
 
 ## Studio examples
 
-The [Studio build](../build/sdk-waterfallsim.mjs) installs the SDK and [Studio](../packages/studio/README.md) in a separate project. If you set `TMPDIR`, point it to a directory outside the checkout. Run this command from the repository root.
+The [Studio build](../build/sdk-waterfallsim.mjs) installs the SDK and [Studio](../packages/waterfall-core/studio/README.md) in a separate project. If you set `TMPDIR`, point it to a directory outside the checkout. Run this command from the repository root.
 
 ```sh
 npm run test:sdk:studio -- --keep

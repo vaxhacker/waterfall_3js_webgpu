@@ -24,7 +24,7 @@ const sources = [
 ]
 const { outputFiles } = await build({
   stdin: {
-    contents: sources.map((file) => `export * from './src/sim/${file}'`).join('\n'),
+    contents: sources.map((file) => `export * from './packages/waterfall-core/src/sim/${file}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true,

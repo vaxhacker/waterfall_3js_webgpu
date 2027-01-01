@@ -4,15 +4,15 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export { deerHead, headUniforms, restingHead } from './src/gpu/deer-head'
-      export { curve, headForm } from './src/gpu/deer-head-forms'
-      export { antlers } from './src/gpu/deer-antlers'
-      export { deerStride } from './src/gpu/deer-layouts'
-      export { DeerMesh, Form } from './src/gpu/deer-form'
-      export { bodyForms } from './src/gpu/deer-body'
-      export { rigOf } from './src/gpu/deer-rig'
-      export { deerRoles } from './src/sim/placed-deer'
-      export { deerKinds } from './src/sim/deer'`, resolveDir: process.cwd(),
+    contents: `export { deerHead, headUniforms, restingHead } from './packages/waterfall-core/src/gpu/deer-head'
+      export { curve, headForm } from './packages/waterfall-core/src/gpu/deer-head-forms'
+      export { antlers } from './packages/waterfall-core/src/gpu/deer-antlers'
+      export { deerStride } from './packages/waterfall-core/src/gpu/deer-layouts'
+      export { DeerMesh, Form } from './packages/waterfall-core/src/gpu/deer-form'
+      export { bodyForms } from './packages/waterfall-core/src/gpu/deer-body'
+      export { rigOf } from './packages/waterfall-core/src/gpu/deer-rig'
+      export { deerRoles } from './packages/waterfall-core/src/sim/placed-deer'
+      export { deerKinds } from './packages/waterfall-core/src/sim/deer'`, resolveDir: process.cwd(),
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
 })

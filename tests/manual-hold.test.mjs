@@ -7,11 +7,11 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { HeldValue } from './src/ui/held-value'
-      export { SceneGesture } from './src/ui/scene-gesture'
-      export { ControlScene } from './src/ui/control-scene'
-      export { RotaryDrag } from './src/ui/rotary'
-      export { DialGesture } from './src/ui/dial-gesture'
+      export { HeldValue } from './packages/waterfall-core/src/ui/held-value'
+      export { SceneGesture } from './packages/waterfall-core/src/ui/scene-gesture'
+      export { ControlScene } from './packages/waterfall-core/src/ui/control-scene'
+      export { RotaryDrag } from './packages/waterfall-core/src/ui/rotary'
+      export { DialGesture } from './packages/waterfall-core/src/ui/dial-gesture'
       export const range = () => new HTMLInputElement()
       export const surface = window
     `,

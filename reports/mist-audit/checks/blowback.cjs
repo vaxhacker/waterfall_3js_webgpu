@@ -4,7 +4,7 @@ const fs = require('fs'),
 const text = fs.readFileSync('reports/fog-and-mist.html', 'utf8')
 const code = text.split('<script>')[1].split('// Drawing')[0]
 const source = esbuild.buildSync({
-  entryPoints: ['src/sim/nappe.ts'],
+  entryPoints: ['packages/waterfall-core/src/sim/nappe.ts'],
   format: 'cjs',
   bundle: true,
   platform: 'node',

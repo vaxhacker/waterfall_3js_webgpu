@@ -25,10 +25,10 @@ const { outputFiles } = await build({
       'insert-design', 'effect-chains', 'rack-edit', 'reverb-design', 'environmental-design', 'environmental-acoustics',
       'analog-design', 'settings', 'tours', 'modulation', 'config', 'share', 'camera', 'dynamics', 'crossfader',
       'strip-reset', 'recipe', 'tape-design', 'vintage-design', 'octopus', 'processor-routing',
-    ].map((name) => `export * from './src/sim/${name}'`).join('\n')}
-    export { recallRecipe } from './src/ui/recipes'
-    export { mixerAddress } from './src/ui/mixer-address'
-    export * from './src/ui/mix-programs'`,
+    ].map((name) => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n')}
+    export { recallRecipe } from './packages/waterfall-core/src/ui/recipes'
+    export { mixerAddress } from './packages/waterfall-core/src/ui/mixer-address'
+    export * from './packages/waterfall-core/src/ui/mix-programs'`,
     resolveDir: process.cwd(),
   },
   bundle: true, minify: true, format: 'esm', platform: 'node', target: 'es2022', write: false,

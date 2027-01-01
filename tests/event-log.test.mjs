@@ -5,9 +5,9 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { asText, EventLog, eventLog, logger, sources } from './src/sim/event-log'
-      export { EventWatch } from './src/ui/event-watch'
-      export { eventText, findEvents } from './src/ui/event-words'
+      export { asText, EventLog, eventLog, logger, sources } from './packages/waterfall-core/src/sim/event-log'
+      export { EventWatch } from './packages/waterfall-core/src/ui/event-watch'
+      export { eventText, findEvents } from './packages/waterfall-core/src/ui/event-words'
     `,
     resolveDir: process.cwd(),
   },
@@ -163,7 +163,7 @@ test('the page tells the log about the console, files and stalls', async (t) => 
   const noRelease = { name: 'no-release', setup({ onLoad }) { onLoad({ filter: /ui\/release\.ts$/ }, () => ({ contents: `export const version = '', versionLabel = ''` })) } }
   const { outputFiles } = await build({
     plugins: [noRelease],
-    stdin: { contents: `import './src/ui/event-capture'; export { eventLog, logger } from './src/sim/event-log'`, resolveDir: process.cwd() },
+    stdin: { contents: `import './packages/waterfall-core/src/ui/event-capture'; export { eventLog, logger } from './packages/waterfall-core/src/sim/event-log'`, resolveDir: process.cwd() },
     platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
   })
   // Just enough of a page for the capture, which starts as it loads.

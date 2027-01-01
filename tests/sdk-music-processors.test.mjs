@@ -8,7 +8,7 @@ import { policy } from '../build/sdk-check.mjs'
 // Resolve Music through its own public package map. Only the two peer packages
 // use checkout aliases. Load the entire entry without a simulated browser.
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
-const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+const { targets } = policy(manifest('packages/waterfall-core/sdk'), manifest('packages/waterfall-core/src'))
 const consumer = process.env.WATERFALL_MUSIC_CONSUMER
 const musicDir = consumer ? resolve(consumer, 'node_modules/@waterfallmusic/sdk') : resolve('packages/waterfall-core/music')
 const { outputFiles, metafile } = await build({
@@ -34,9 +34,9 @@ test('processors imports independently without a desktop, DOM, controller or sce
     if (consumer && /^node_modules\/@waterfallsim\/sdk\/audio\/[-a-z]+\.js$/.test(path)) continue
     const file = path.replace('node_modules/@waterfallmusic/sdk/', 'packages/waterfall-core/music/')
       .replace('node_modules/@waterfallsim/studio/', '')
-    if (file === '<stdin>' || file.startsWith('src/audio/')) continue
+    if (file === '<stdin>' || file.startsWith('packages/waterfall-core/src/audio/')) continue
     // Helpers that use no page either. held-sound imports nothing at all.
-    if (/^src\/sim\/(audio-module|audio-nodes|held-sound|note)\.ts$/.test(file)) continue
+    if (/^packages\/waterfall-core\/src\/sim\/(audio-module|audio-nodes|held-sound|note)\.ts$/.test(file)) continue
     assert.match(file, /^packages\/waterfall-core\/music\/waterfallmusic\/(processors|midi-effects|choice|(devices|generators|constellation|guitar)\/[a-z0-9-]+)\.ts$/)
     assert.doesNotMatch(file, /\/(audio|controls|face|panel|scheduler)\.ts$/)
   }

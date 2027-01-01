@@ -6,18 +6,18 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      import './src/ui/eq-plot'
+      import './packages/waterfall-core/src/ui/eq-plot'
       export const EqPlot = elements.get('eq-plot')
-      export { toneCurve } from './src/sim/equalizer'
-      export { observeSize } from './src/ui/observe-size'
-      export { videoPreview } from './src/ui/video-preview'
-      export { tabIndexFor } from './src/ui/tab-keys'
-      export { channelStatus, outputPath } from './src/ui/channel-status'
-      export { peakDb } from './src/ui/visible-meter'
-      export { amplitudeDb } from './src/audio/meter-session'
-      export { busGain } from './src/sim/mixer'
-      export { GestureAxis } from './src/ui/gesture-axis'
-      export { controls, defaults } from './src/sim/settings'
+      export { toneCurve } from './packages/waterfall-core/src/sim/equalizer'
+      export { observeSize } from './packages/waterfall-core/src/ui/observe-size'
+      export { videoPreview } from './packages/waterfall-core/src/ui/video-preview'
+      export { tabIndexFor } from './packages/waterfall-core/src/ui/tab-keys'
+      export { channelStatus, outputPath } from './packages/waterfall-core/src/ui/channel-status'
+      export { peakDb } from './packages/waterfall-core/src/ui/visible-meter'
+      export { amplitudeDb } from './packages/waterfall-core/src/audio/meter-session'
+      export { busGain } from './packages/waterfall-core/src/sim/mixer'
+      export { GestureAxis } from './packages/waterfall-core/src/ui/gesture-axis'
+      export { controls, defaults } from './packages/waterfall-core/src/sim/settings'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm',

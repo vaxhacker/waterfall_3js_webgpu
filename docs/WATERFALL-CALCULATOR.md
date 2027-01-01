@@ -60,4 +60,4 @@ The [submerged slot-jet comparison](https://www.usbr.gov/tsc/techreferences/rec/
 
 ## Code
 
-The [calculation](../src/encyclopedia/models/waterfall.ts) shares the channel, falling-water, power and pool equations with Encascada. The [worksheet](../src/ui/waterfall-calculator.ts) uses the same Lit elements on the Calculator page and in each article example. [Article selection](../src/encyclopedia/waterfall-example.ts) keeps the height source separate from the illustrative inputs.
+The [calculation](../packages/waterfall-core/src/encyclopedia/models/waterfall.ts) shares the channel, falling-water, power and pool equations with Encascada. The [worksheet](../packages/waterfall-core/src/ui/waterfall-calculator.ts) uses the same Lit elements on the Calculator page and in each article example. [Article selection](../packages/waterfall-core/src/encyclopedia/waterfall-example.ts) keeps the height source separate from the illustrative inputs.

@@ -20,7 +20,7 @@ const stubs = {
     schedule() {} settleBlend() {} retire() {} silence() {} close() {} updateScene() {} cancelTransition() {} submix() {}
   }`,
 }
-const studio = createRequire(resolve('src/package.json'))
+const studio = createRequire(resolve('packages/waterfall-core/src/package.json'))
 const { outputFiles } = await build({
   stdin: { resolveDir: resolve('packages/waterfall-core/music'), contents: `
     export { MusicTransport } from '@waterfallmusic/sdk/transport'

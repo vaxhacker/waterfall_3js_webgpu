@@ -1,5 +1,5 @@
 // Rebuild the single optional wall texture from the four CC0 originals in
-// src/materials/shore/README.md. Requires ImageMagick with WebP support.
+// packages/waterfall-core/src/materials/shore/README.md. Requires ImageMagick with WebP support.
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { mkdirSync } from 'node:fs'
@@ -33,6 +33,6 @@ for (let i = 0; i < height.length; i++) {
   packed[j + 1] = height[i]
   packed[j + 2] = Math.round(63.75 * (colony(k) + colony(k + 1) + colony(k + 2048) + colony(k + 2049)))
 }
-mkdirSync('src/materials/shore', { recursive: true })
+mkdirSync('packages/waterfall-core/src/materials/shore', { recursive: true })
 execFileSync('convert', ['-size', '1024x1024', '-depth', '8', 'rgb:-', '-quality', '94',
-  '-define', 'webp:method=6', 'src/materials/shore/weathering.webp'], { input: packed })
+  '-define', 'webp:method=6', 'packages/waterfall-core/src/materials/shore/weathering.webp'], { input: packed })

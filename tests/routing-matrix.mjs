@@ -8,12 +8,12 @@ import { launchChrome } from './launch-chrome.mjs'
 
 const bundle = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    import { mixerBuses, createMixer } from './src/sim/mixer'
-    import { audioNodes } from './src/sim/audio-nodes'
-    import { returnStage } from './src/sim/return-stage'
-    import { tapeRack } from './src/sim/tape'
-    import { defaults } from './src/sim/settings'
-    import { OutputLevels } from './src/sim/output-levels'
+    import { mixerBuses, createMixer } from './packages/waterfall-core/src/sim/mixer'
+    import { audioNodes } from './packages/waterfall-core/src/sim/audio-nodes'
+    import { returnStage } from './packages/waterfall-core/src/sim/return-stage'
+    import { tapeRack } from './packages/waterfall-core/src/sim/tape'
+    import { defaults } from './packages/waterfall-core/src/sim/settings'
+    import { OutputLevels } from './packages/waterfall-core/src/sim/output-levels'
     window.graph = { mixerBuses, createMixer, audioNodes, tapeRack, returnStage, defaults, OutputLevels }
   ` },
   write: false, bundle: true, target: 'es2022', minify: true,

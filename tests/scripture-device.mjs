@@ -20,7 +20,7 @@ export async function checkScripture(page) {
     const name = new URL(route.request().url()).pathname.slice(1)
     assert.match(name,/^audio\/scripture\/[a-z0-9-]+\.mp3$/)
     loaded.push(name)
-    return route.fulfill({path:'public/'+name,contentType:'audio/mpeg'})
+    return route.fulfill({path:'packages/waterfall-core/public/'+name,contentType:'audio/mpeg'})
   }
   const photo = async name => {
     if (shots) await panel.screenshot({path:`.cache/scripture-${name}.png`})

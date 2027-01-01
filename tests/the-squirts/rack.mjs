@@ -12,7 +12,7 @@ async function kernels() {
   ]
   const { outputFiles } = await build({
     stdin: {
-      resolveDir: fileURLToPath(new URL('../../src/sim/', import.meta.url)),
+      resolveDir: fileURLToPath(new URL('../../packages/waterfall-core/src/sim/', import.meta.url)),
       contents: names.map(name => `export * from './${name}'`).join('\n'),
     },
     bundle: true, minify: true, target: 'es2022', format: 'esm', platform: 'node', write: false,

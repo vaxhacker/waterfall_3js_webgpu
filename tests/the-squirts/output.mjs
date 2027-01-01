@@ -10,9 +10,9 @@ export async function checkProtectedPeaks(page) {
   const bench = await prepare()
   const { outputFiles } = await build({
     stdin: { resolveDir: process.cwd(), contents: `
-      export { createOutputGuard, masterLimiter } from './src/sim/limiter'
-      export { limiter } from './src/sim/limiter-design'
-      export { meterKernel, meterPlan } from './src/audio/meter-kernel'
+      export { createOutputGuard, masterLimiter } from './packages/waterfall-core/src/sim/limiter'
+      export { limiter } from './packages/waterfall-core/src/sim/limiter-design'
+      export { meterKernel, meterPlan } from './packages/waterfall-core/src/audio/meter-kernel'
     ` },
     bundle: true, write: false, target: 'es2022', format: 'esm',
   })

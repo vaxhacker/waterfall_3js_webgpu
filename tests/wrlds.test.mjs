@@ -4,13 +4,13 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export * from './src/ui/wrlds-settings'
-      export * from './src/ui/world-space'
-      export { copiesOf } from './src/ui/world-gl'
-      export { sceneProps } from './src/gpu/props'
-      export { webWorld } from './src/sim/vr-world'
-      export { defaults, controls } from './src/sim/settings'
-      export { instrumentFor, isOpaque } from './src/ui/instrument-catalog'`,
+    contents: `export * from './packages/waterfall-core/src/ui/wrlds-settings'
+      export * from './packages/waterfall-core/src/ui/world-space'
+      export { copiesOf } from './packages/waterfall-core/src/ui/world-gl'
+      export { sceneProps } from './packages/waterfall-core/src/gpu/props'
+      export { webWorld } from './packages/waterfall-core/src/sim/vr-world'
+      export { defaults, controls } from './packages/waterfall-core/src/sim/settings'
+      export { instrumentFor, isOpaque } from './packages/waterfall-core/src/ui/instrument-catalog'`,
     resolveDir: '.', loader: 'ts',
   },
   bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.css': 'text', '.webp': 'dataurl', '.bin': 'binary' },

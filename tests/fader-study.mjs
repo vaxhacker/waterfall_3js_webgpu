@@ -5,9 +5,9 @@ import assert from 'node:assert/strict'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-    export { Crossfader } from './src/sim/crossfader'
-    export { morph } from './src/sim/slides'
-    export { preset, presets } from './src/sim/settings'
+    export { Crossfader } from './packages/waterfall-core/src/sim/crossfader'
+    export { morph } from './packages/waterfall-core/src/sim/slides'
+    export { preset, presets } from './packages/waterfall-core/src/sim/settings'
   `,
     resolveDir: process.cwd(),
   },

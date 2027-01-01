@@ -10,11 +10,11 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export * from './src/ui/scene-pictures'
-      export * from './src/ui/preview-pacer'
-      export * from './src/gpu/scene-stills'
-      export { pictureKey, shippedPicture } from './src/sim/shipped-pictures'
-      export { presets } from './src/sim/settings'
+      export * from './packages/waterfall-core/src/ui/scene-pictures'
+      export * from './packages/waterfall-core/src/ui/preview-pacer'
+      export * from './packages/waterfall-core/src/gpu/scene-stills'
+      export { pictureKey, shippedPicture } from './packages/waterfall-core/src/sim/shipped-pictures'
+      export { presets } from './packages/waterfall-core/src/sim/settings'
     `,
   },
   loader: { '.bin': 'empty', '.wgsl': 'text' },
@@ -229,14 +229,14 @@ test('a stalled download gives way to a drawing', async (t) => {
 })
 
 test('gallery signatures follow the resolved renderer and retain changes to calls and targets', () => {
-  const file = 'src/gpu/scene.ts'
+  const file = 'packages/waterfall-core/src/gpu/scene.ts'
   const original = '@waterfallsim/studio/graphics/light'
   const source = "import { draw } from '" + original + "'\ndraw(1)"
   const canonical = (text, path) => drawingSource(file, text, [{ original, path }])
   const same = "import { draw } from './light'\ndraw(1)"
-  assert.equal(canonical(source, 'src/gpu/light.ts'), same)
-  assert.notEqual(canonical(source, 'src/gpu/other.ts'), same)
-  assert.notEqual(canonical(source.replace('draw(1)', 'draw(2)'), 'src/gpu/light.ts'), same)
+  assert.equal(canonical(source, 'packages/waterfall-core/src/gpu/light.ts'), same)
+  assert.notEqual(canonical(source, 'packages/waterfall-core/src/gpu/other.ts'), same)
+  assert.notEqual(canonical(source.replace('draw(1)', 'draw(2)'), 'packages/waterfall-core/src/gpu/light.ts'), same)
 })
 
 test('every scene and tour has a picture that shows it as it is now', async () => {

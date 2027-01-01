@@ -5,21 +5,21 @@ import { build } from 'esbuild'
 // Use the actual editor and plot, with a local element registry and no audio device.
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    export { Equalizer } from './src/ui/equalizer'
-    export { channelIds } from './src/sim/insert-design'
-    export { eqCurve, movingFields } from './src/sim/equalizer'
-    export { displayValue } from './src/ui/parameter-help'
-    export { controls, preset } from './src/sim/settings'
-    export { applyPatch, finitePatch } from './src/sim/recipe'
-    export { sceneJSON, restoreScene, readAppPatch } from './src/sim/config'
-    export { CameraRig } from './src/sim/camera'
-    export { Simulation } from './src/sim/dynamics'
-    export { readShare, shareURL } from './src/sim/share'
-    export { Crossfader } from './src/sim/crossfader'
+    export { Equalizer } from './packages/waterfall-core/src/ui/equalizer'
+    export { channelIds } from './packages/waterfall-core/src/sim/insert-design'
+    export { eqCurve, movingFields } from './packages/waterfall-core/src/sim/equalizer'
+    export { displayValue } from './packages/waterfall-core/src/ui/parameter-help'
+    export { controls, preset } from './packages/waterfall-core/src/sim/settings'
+    export { applyPatch, finitePatch } from './packages/waterfall-core/src/sim/recipe'
+    export { sceneJSON, restoreScene, readAppPatch } from './packages/waterfall-core/src/sim/config'
+    export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+    export { Simulation } from './packages/waterfall-core/src/sim/dynamics'
+    export { readShare, shareURL } from './packages/waterfall-core/src/sim/share'
+    export { Crossfader } from './packages/waterfall-core/src/sim/crossfader'
     export const Plot = customElements.get('eq-plot')
     export const Compare = customElements.get('channel-compare')
     export const Shape = customElements.get('filter-shape')
-    export { filterChoices } from './src/sim/equalizer'
+    export { filterChoices } from './packages/waterfall-core/src/sim/equalizer'
   ` },
   banner: { js: `
     const customElements = new Map()

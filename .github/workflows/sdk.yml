@@ -102,7 +102,7 @@ jobs:
         run: |
           npm run check:clean
           npm run lint
-          node_modules/.bin/biome lint --diagnostic-level=error examples packages/sdk packages/donut
+          node_modules/.bin/biome lint --diagnostic-level=error examples packages/waterfall-core packages/donut
       - name: Check the catalog and run the offline build in Chrome with software WebGPU
         if: matrix.suite == 'offline'
         run: |

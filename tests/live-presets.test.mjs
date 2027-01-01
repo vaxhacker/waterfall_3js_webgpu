@@ -6,18 +6,18 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { Devices } from './src/controls/devices'
-      export { ControlFrame } from './src/controls/control-frame'
-      export { defaults, presetView, presets } from './src/sim/settings'
-      export { cue, cueSettings, cueView, parseTour, sceneIndex, tourEntry, tours, TourPlayer } from './src/sim/tours'
-      export { macros } from './src/sim/macros'
-      export { macroKeys } from './src/sim/macro-dials'
-      export { macroPresetPatch } from './src/sim/macro-library'
-      export { macroPresets } from './src/sim/macro-presets'
-      export { patchView } from './src/sim/recipe'
-      export { renderSettings } from './src/sim/modulation'
-      export { Sidechain } from './src/sim/sidechain'
-      export { Simulation } from './src/sim/dynamics'`,
+      export { Devices } from './packages/waterfall-core/src/controls/devices'
+      export { ControlFrame } from './packages/waterfall-core/src/controls/control-frame'
+      export { defaults, presetView, presets } from './packages/waterfall-core/src/sim/settings'
+      export { cue, cueSettings, cueView, parseTour, sceneIndex, tourEntry, tours, TourPlayer } from './packages/waterfall-core/src/sim/tours'
+      export { macros } from './packages/waterfall-core/src/sim/macros'
+      export { macroKeys } from './packages/waterfall-core/src/sim/macro-dials'
+      export { macroPresetPatch } from './packages/waterfall-core/src/sim/macro-library'
+      export { macroPresets } from './packages/waterfall-core/src/sim/macro-presets'
+      export { patchView } from './packages/waterfall-core/src/sim/recipe'
+      export { renderSettings } from './packages/waterfall-core/src/sim/modulation'
+      export { Sidechain } from './packages/waterfall-core/src/sim/sidechain'
+      export { Simulation } from './packages/waterfall-core/src/sim/dynamics'`,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   loader: { '.bin': 'binary' },

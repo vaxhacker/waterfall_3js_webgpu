@@ -56,11 +56,11 @@ Each element uses Lit properties for input. Listen on the element for its local 
 
 | Custom element | Inputs | Output |
 | --- | --- | --- |
-| [signal-scope](../../src/ui/signal-scope.ts) | A sample with time in seconds and normalized values, a color for each trace, a stable identity, optional small and paused flags | A four-second trace. The last value is the foreground. Change identity on reconnection. |
-| [mix-source](../../src/ui/mix-source.ts) | One source, label, letter, color, sampled value, time, solo, paused and choosing | `source-edit` with a replacement source, `solo-source`, `replace-source` and `remove-source` |
-| [signal-mixer](../../src/ui/signal-mixer.ts) | A SignalMix, a MixReading, optional input mode and device identity | `mix-edit` with the complete next mix. No destination knowledge. |
-| [modulation-destination](../../src/ui/modulation-destination.ts) | MacroTarget, label, current value and optional driver name, notice and expanded state | `target-edit` with a replacement or null, `toggle-driver` and a default slot for a custom editor |
-| [route-sources](../../src/ui/route-sources.ts) | Existing Sens0R lane picker with `pickOnly` for explicit selection | `lane-change` only when a reading is chosen |
+| [signal-scope](../../packages/waterfall-core/src/ui/signal-scope.ts) | A sample with time in seconds and normalized values, a color for each trace, a stable identity, optional small and paused flags | A four-second trace. The last value is the foreground. Change identity on reconnection. |
+| [mix-source](../../packages/waterfall-core/src/ui/mix-source.ts) | One source, label, letter, color, sampled value, time, solo, paused and choosing | `source-edit` with a replacement source, `solo-source`, `replace-source` and `remove-source` |
+| [signal-mixer](../../packages/waterfall-core/src/ui/signal-mixer.ts) | A SignalMix, a MixReading, optional input mode and device identity | `mix-edit` with the complete next mix. No destination knowledge. |
+| [modulation-destination](../../packages/waterfall-core/src/ui/modulation-destination.ts) | MacroTarget, label, current value and optional driver name, notice and expanded state | `target-edit` with a replacement or null, `toggle-driver` and a default slot for a custom editor |
+| [route-sources](../../packages/waterfall-core/src/ui/route-sources.ts) | Existing Sens0R lane picker with `pickOnly` for explicit selection | `lane-change` only when a reading is chosen |
 
 For example, another Lit panel can visualize a detector and its follower with just the scope.
 
@@ -73,4 +73,4 @@ return html`<signal-scope .identity=${this.device}
   .colors=${['#ffbc6b', '#6bdfc1']}></signal-scope>`
 ```
 
-The [scene adapter](../../src/ui/octopus-mix.ts) owns Octopus-specific suggestions and assignment limits. The [signal math](../../src/sim/signal-mix.ts) has no DOM dependency. The same transport sample supplies the scope and the destination evaluator. The display never polls an audio input or advances its own oscillator.
+The [scene adapter](../../packages/waterfall-core/src/ui/octopus-mix.ts) owns Octopus-specific suggestions and assignment limits. The [signal math](../../packages/waterfall-core/src/sim/signal-mix.ts) has no DOM dependency. The same transport sample supplies the scope and the destination evaluator. The display never polls an audio input or advances its own oscillator.

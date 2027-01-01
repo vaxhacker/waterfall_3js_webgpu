@@ -7,11 +7,11 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
-      export { SceneScript } from './src/ui/scene-script'
-      export { allFields, fieldNamed, hasTwoStops, isToggle, accepts, valueWords, settingCall } from './src/ui/script-names'
-      export { idleIn } from './src/ui/why-idle'
-      export { isSwitch } from './src/ui/catalog'
-      export { controls, defaults, preset, presets } from './src/sim/settings'
+      export { SceneScript } from './packages/waterfall-core/src/ui/scene-script'
+      export { allFields, fieldNamed, hasTwoStops, isToggle, accepts, valueWords, settingCall } from './packages/waterfall-core/src/ui/script-names'
+      export { idleIn } from './packages/waterfall-core/src/ui/why-idle'
+      export { isSwitch } from './packages/waterfall-core/src/ui/catalog'
+      export { controls, defaults, preset, presets } from './packages/waterfall-core/src/sim/settings'
     `,
     resolveDir: process.cwd(),
   },

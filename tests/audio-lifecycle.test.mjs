@@ -34,13 +34,13 @@ const bundle = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { watchPlayback } from './src/sim/audio-lifecycle'
-      export { noticeFailure } from './src/sim/audio-output'
-      export { atAudioTime } from './src/sim/audio-nodes'
-      export { createAcidBass } from './src/sim/synth-tone'
-      export { acidPatterns } from './src/sim/acid-patterns'
-      export { scheduleAhead, watchBlends, refillClock } from './src/sim/audio-playback'
-      export { PulseClock } from './src/sim/pulse-clock'
+      export { watchPlayback } from './packages/waterfall-core/src/sim/audio-lifecycle'
+      export { noticeFailure } from './packages/waterfall-core/src/sim/audio-output'
+      export { atAudioTime } from './packages/waterfall-core/src/sim/audio-nodes'
+      export { createAcidBass } from './packages/waterfall-core/src/sim/synth-tone'
+      export { acidPatterns } from './packages/waterfall-core/src/sim/acid-patterns'
+      export { scheduleAhead, watchBlends, refillClock } from './packages/waterfall-core/src/sim/audio-playback'
+      export { PulseClock } from './packages/waterfall-core/src/sim/pulse-clock'
     `,
   },
   bundle: true, write: false, format: 'iife', globalName: 'playback', target: 'es2022',

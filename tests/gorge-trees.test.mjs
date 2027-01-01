@@ -8,18 +8,18 @@ import { deviceForAudit } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { landscape } from './src/gpu/landscape'
-      export { prepare } from './src/gpu/preparation'
-      export { sprayCode } from './src/gpu/gorge-trees'
-      export { pipelinePlan } from './src/gpu/pipelines'
-      export { ownSites } from './src/gpu/planting'
-      export { findGround } from './src/gpu/palm-sites'
-      export { poppyRoots } from './src/gpu/poppy-bed'
-      export { gorgeForm, gorgeSlab, leaning } from './src/sim/basalt-gorge'
-      export { coursePoint } from './src/sim/gorge-flow'
-      export { gorgeBridgePlace, gorgeShoots, gorgeSites, gorgeTreePlaces, gorgeWoods } from './src/sim/gorge-places'
-      export { presets, preset } from './src/sim/settings'
-      export { detailGate } from './src/ui/growroom-settings'
+      export { landscape } from './packages/waterfall-core/src/gpu/landscape'
+      export { prepare } from './packages/waterfall-core/src/gpu/preparation'
+      export { sprayCode } from './packages/waterfall-core/src/gpu/gorge-trees'
+      export { pipelinePlan } from './packages/waterfall-core/src/gpu/pipelines'
+      export { ownSites } from './packages/waterfall-core/src/gpu/planting'
+      export { findGround } from './packages/waterfall-core/src/gpu/palm-sites'
+      export { poppyRoots } from './packages/waterfall-core/src/gpu/poppy-bed'
+      export { gorgeForm, gorgeSlab, leaning } from './packages/waterfall-core/src/sim/basalt-gorge'
+      export { coursePoint } from './packages/waterfall-core/src/sim/gorge-flow'
+      export { gorgeBridgePlace, gorgeShoots, gorgeSites, gorgeTreePlaces, gorgeWoods } from './packages/waterfall-core/src/sim/gorge-places'
+      export { presets, preset } from './packages/waterfall-core/src/sim/settings'
+      export { detailGate } from './packages/waterfall-core/src/ui/growroom-settings'
     `,
     resolveDir: process.cwd(),
   },
@@ -141,7 +141,7 @@ test('plants that need a bank rest, and say so', () => {
 })
 
 test('the shader of the trees stays in its room, and only the gorge asks for it', async () => {
-  const [trees, land] = await Promise.all(['src/gpu/gorge-trees.wgsl', 'src/gpu/scene.wgsl'].map((file) => readFile(file, 'utf8')))
+  const [trees, land] = await Promise.all(['packages/waterfall-core/src/gpu/gorge-trees.wgsl', 'packages/waterfall-core/src/gpu/scene.wgsl'].map((file) => readFile(file, 'utf8')))
   const length = trees.replace(/\/\/[^\n]*/g, '').replace(/\s/g, '').length
   assert.ok(length < 4600, `${length}`)
   const code = compactShader(land)

@@ -7,14 +7,14 @@ import { Vector4 } from 'three'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { designSurface, smooth } from './src/sim/designer-flow'
-      export { designerUniforms } from './src/sim/designer'
-      export { bindWorks } from './src/sim/headworks'
-      export { worksRunning } from './src/sim/headworks-design'
-      export { LIP } from './src/sim/nappe'
-      export { slides } from './src/sim/rock-slide'
-      export { shareOf } from './src/sim/liquid-mix'
-      export { poolStage } from './src/sim/ripples'
+      export { designSurface, smooth } from './packages/waterfall-core/src/sim/designer-flow'
+      export { designerUniforms } from './packages/waterfall-core/src/sim/designer'
+      export { bindWorks } from './packages/waterfall-core/src/sim/headworks'
+      export { worksRunning } from './packages/waterfall-core/src/sim/headworks-design'
+      export { LIP } from './packages/waterfall-core/src/sim/nappe'
+      export { slides } from './packages/waterfall-core/src/sim/rock-slide'
+      export { shareOf } from './packages/waterfall-core/src/sim/liquid-mix'
+      export { poolStage } from './packages/waterfall-core/src/sim/ripples'
     `,
     resolveDir: process.cwd(),
   },

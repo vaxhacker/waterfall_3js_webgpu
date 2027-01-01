@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
 export async function checkFieldLoops(page, host, source) {
-  const library = JSON.parse(await readFile('src/sim/field-recordings.json', 'utf8'))
+  const library = JSON.parse(await readFile('packages/waterfall-core/src/sim/field-recordings.json', 'utf8'))
   const hosted = await readFile('dist/index.html', 'utf8')
   const offline = await readFile('dist/offline.html', 'utf8')
   const files = JSON.parse(await readFile('dist/site.json', 'utf8'))
@@ -10,7 +10,7 @@ export async function checkFieldLoops(page, host, source) {
   const quads = []
   for (const [i, { file, format = 'mp3', channels }] of library.entries()) {
     const path = `audio/field/${file}.${format}`
-    const bytes = (await readFile(`public/${path}`)).toString('base64')
+    const bytes = (await readFile(`packages/waterfall-core/public/${path}`)).toString('base64')
     assert.ok(files.includes(path))
     assert.ok(!hosted.includes(path) && !hosted.includes(`id="field-${file}"`))
     assert.ok(offline.includes(`id="field-${file}">${bytes}</script>`))

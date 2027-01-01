@@ -9,11 +9,11 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export * from './src/ui/growroom-bank'
-      export { pigment, plantInk } from './src/ui/growroom-ink'
-      export { Brushwork, nextFrame } from './src/ui/brushwork'
-      export { controls, defaults } from './src/sim/settings'
-      export { hempForms, plantLayouts } from './src/sim/scenery'
+      export * from './packages/waterfall-core/src/ui/growroom-bank'
+      export { pigment, plantInk } from './packages/waterfall-core/src/ui/growroom-ink'
+      export { Brushwork, nextFrame } from './packages/waterfall-core/src/ui/brushwork'
+      export { controls, defaults } from './packages/waterfall-core/src/sim/settings'
+      export { hempForms, plantLayouts } from './packages/waterfall-core/src/sim/scenery'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',

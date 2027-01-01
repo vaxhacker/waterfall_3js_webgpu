@@ -10,145 +10,145 @@
     "moduleResolution": "Bundler",
     "paths": {
       "@waterfallsim/sdk/audio/decibels": [
-        "./src/audio/decibels.ts"
+        "./packages/waterfall-core/src/audio/decibels.ts"
       ],
       "@waterfallsim/sdk/audio/envelope": [
-        "./src/audio/envelope.ts"
+        "./packages/waterfall-core/src/audio/envelope.ts"
       ],
       "@waterfallsim/sdk/audio/eq": [
-        "./packages/sdk/audio/eq.ts"
+        "./packages/waterfall-core/sdk/audio/eq.ts"
       ],
       "@waterfallsim/sdk/audio/eq/bands": [
-        "./src/sim/equalizer.ts"
+        "./packages/waterfall-core/src/sim/equalizer.ts"
       ],
       "@waterfallsim/sdk/audio/eq/graph": [
-        "./src/sim/eq-graph.ts"
+        "./packages/waterfall-core/src/sim/eq-graph.ts"
       ],
       "@waterfallsim/sdk/audio/eq/moving-path": [
-        "./src/sim/moving-path.ts"
+        "./packages/waterfall-core/src/sim/moving-path.ts"
       ],
       "@waterfallsim/sdk/audio/dynamic-eq": [
-        "./src/audio/dynamic-eq.ts"
+        "./packages/waterfall-core/src/audio/dynamic-eq.ts"
       ],
       "@waterfallsim/sdk/audio/section-fit": [
-        "./src/audio/section-fit.ts"
+        "./packages/waterfall-core/src/audio/section-fit.ts"
       ],
       "@waterfallsim/sdk/audio/eq/mastering-path": [
-        "./src/sim/mastering-path.ts"
+        "./packages/waterfall-core/src/sim/mastering-path.ts"
       ],
       "@waterfallsim/sdk/audio/eq/plot": [
-        "./src/sim/eq-plot.ts"
+        "./packages/waterfall-core/src/sim/eq-plot.ts"
       ],
       "@waterfallsim/sdk/audio/eq/presets": [
-        "./src/sim/eq-presets.ts"
+        "./packages/waterfall-core/src/sim/eq-presets.ts"
       ],
       "@waterfallsim/sdk/audio/eq-collision": [
-        "./src/audio/eq-collision.ts"
+        "./packages/waterfall-core/src/audio/eq-collision.ts"
       ],
       "@waterfallsim/sdk/audio/eq-match": [
-        "./src/audio/eq-match.ts"
+        "./packages/waterfall-core/src/audio/eq-match.ts"
       ],
       "@waterfallsim/sdk/audio/fourier": [
-        "./src/audio/fourier.ts"
+        "./packages/waterfall-core/src/audio/fourier.ts"
       ],
       "@waterfallsim/sdk/audio/mastering": [
-        "./src/audio/mastering.ts"
+        "./packages/waterfall-core/src/audio/mastering.ts"
       ],
       "@waterfallsim/sdk/audio/mastering-worklet": [
-        "./src/audio/mastering-worklet.ts"
+        "./packages/waterfall-core/src/audio/mastering-worklet.ts"
       ],
       "@waterfallsim/sdk/audio/module": [
-        "./src/sim/audio-module.ts"
+        "./packages/waterfall-core/src/sim/audio-module.ts"
       ],
       "@waterfallsim/sdk/audio/nodes": [
-        "./src/sim/audio-nodes.ts"
+        "./packages/waterfall-core/src/sim/audio-nodes.ts"
       ],
       "@waterfallsim/sdk/audio/spectral-eq": [
-        "./src/audio/spectral-eq.ts"
+        "./packages/waterfall-core/src/audio/spectral-eq.ts"
       ],
       "@waterfallsim/sdk/audio/spectrum": [
-        "./src/audio/spectrum.ts"
+        "./packages/waterfall-core/src/audio/spectrum.ts"
       ],
       "@waterfallsim/sdk/audio/stereo-stats": [
-        "./src/audio/stereo-stats.ts"
+        "./packages/waterfall-core/src/audio/stereo-stats.ts"
       ],
       "@waterfallsim/sdk/controls": [
-        "./packages/sdk/controls.ts"
+        "./packages/waterfall-core/sdk/controls.ts"
       ],
       "@waterfallsim/sdk/controls/color": [
-        "./src/ui/color-picker.ts"
+        "./packages/waterfall-core/src/ui/color-picker.ts"
       ],
       "@waterfallsim/sdk/controls/duration": [
-        "./src/ui/duration-input.ts"
+        "./packages/waterfall-core/src/ui/duration-input.ts"
       ],
       "@waterfallsim/sdk/controls/range": [
-        "./src/ui/range-field.ts"
+        "./packages/waterfall-core/src/ui/range-field.ts"
       ],
       "@waterfallsim/sdk/controls/select": [
-        "./src/ui/select-field.ts"
+        "./packages/waterfall-core/src/ui/select-field.ts"
       ],
       "@waterfallsim/sdk/controls/toggle": [
-        "./src/ui/toggle-button.ts"
+        "./packages/waterfall-core/src/ui/toggle-button.ts"
       ],
       "@waterfallsim/sdk/dom": [
-        "./src/ui/required-element.ts"
+        "./packages/waterfall-core/src/ui/required-element.ts"
       ],
       "@waterfallsim/sdk/geometry": [
-        "./packages/sdk/geometry.ts"
+        "./packages/waterfall-core/sdk/geometry.ts"
       ],
       "@waterfallsim/sdk/history": [
-        "./packages/sdk/history.ts"
+        "./packages/waterfall-core/sdk/history.ts"
       ],
       "@waterfallsim/sdk/history/tree": [
-        "./src/sim/history-tree.ts"
+        "./packages/waterfall-core/src/sim/history-tree.ts"
       ],
       "@waterfallsim/sdk/input": [
-        "./packages/sdk/input.ts"
+        "./packages/waterfall-core/sdk/input.ts"
       ],
       "@waterfallsim/sdk/input/focus": [
-        "./src/controls/focused-key.ts"
+        "./packages/waterfall-core/src/controls/focused-key.ts"
       ],
       "@waterfallsim/sdk/input/gamepads": [
-        "./src/controls/gamepads.ts"
+        "./packages/waterfall-core/src/controls/gamepads.ts"
       ],
       "@waterfallsim/sdk/input/names": [
-        "./src/controls/input-names.ts"
+        "./packages/waterfall-core/src/controls/input-names.ts"
       ],
       "@waterfallsim/sdk/parameters": [
-        "./packages/sdk/parameters.ts"
+        "./packages/waterfall-core/sdk/parameters.ts"
       ],
       "@waterfallsim/sdk/parameters/dials": [
-        "./src/sim/dials.ts"
+        "./packages/waterfall-core/src/sim/dials.ts"
       ],
       "@waterfallsim/sdk/presets": [
-        "./packages/sdk/presets.ts"
+        "./packages/waterfall-core/sdk/presets.ts"
       ],
       "@waterfallsim/sdk/search": [
-        "./packages/sdk/search.ts"
+        "./packages/waterfall-core/sdk/search.ts"
       ],
       "@waterfallsim/sdk/sweep": [
-        "./packages/sdk/sweep.ts"
+        "./packages/waterfall-core/sdk/sweep.ts"
       ],
       "@waterfallsim/sdk/automation": [
-        "./packages/sdk/automation.ts"
+        "./packages/waterfall-core/sdk/automation.ts"
       ],
       "@waterfallsim/sdk/script/runtime": [
-        "./src/sim/waterfall-script.ts"
+        "./packages/waterfall-core/src/sim/waterfall-script.ts"
       ],
       "@waterfallsim/sdk/webmcp": [
-        "./packages/sdk/webmcp.ts"
+        "./packages/waterfall-core/sdk/webmcp.ts"
       ],
       "@waterfallsim/sdk/script": [
-        "./packages/sdk/script.ts"
+        "./packages/waterfall-core/sdk/script.ts"
       ],
       "@waterfallsim/sdk/dot-matrix": [
-        "./packages/sdk/dot-matrix.ts"
+        "./packages/waterfall-core/sdk/dot-matrix.ts"
       ],
       "@waterfallsim/sdk/dot-matrix/frame": [
-        "./packages/sdk/dot-frame.ts"
+        "./packages/waterfall-core/sdk/dot-frame.ts"
       ],
       "@waterfallsim/sdk/dot-matrix/controls": [
-        "./packages/sdk/dot-controls.ts"
+        "./packages/waterfall-core/sdk/dot-controls.ts"
       ]
     },
     "resolveJsonModule": true,
@@ -167,6 +167,6 @@
     "noEmit": true
   },
   "include": [
-    "src"
+    "packages/waterfall-core/src"
   ]
 }

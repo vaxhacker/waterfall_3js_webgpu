@@ -31,7 +31,7 @@ The RTX 3050 and 3060 showed the clearest 30-series gains, both in submission ra
 
 The GTX 1650 host lacked marketplace verification. All adapters reported NVIDIA hardware. CPU, driver, contention and startup caches varied between hosts. Compare builds within a row. The browser results describe one scene close to a 30/s cap and cannot establish presentation rates across the catalog.
 
-The seven additional 30-series hosts used matching source and tool archives. The 3070 Ti produced different asset names. After normalizing those names, comparing its JavaScript with the 3080 showed a one-digit difference in the gate audio constant from `src/sim/gate-kernel.ts`. Each machine used the same value for both builds.
+The seven additional 30-series hosts used matching source and tool archives. The 3070 Ti produced different asset names. After normalizing those names, comparing its JavaScript with the 3080 showed a one-digit difference in the gate audio constant from `packages/waterfall-core/src/sim/gate-kernel.ts`. Each machine used the same value for both builds.
 
 ## Where the browser cap hides differences
 

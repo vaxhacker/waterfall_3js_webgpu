@@ -127,7 +127,7 @@ export async function checkPanFord(page) {
     const still = await picture()
     await page.waitForTimeout(150)
     assert.equal(await picture(), still, 'the display rests while nothing plays')
-    const company = JSON.parse(await (await import('node:fs/promises')).readFile('src/brand.json', 'utf8')).company
+    const company = JSON.parse(await (await import('node:fs/promises')).readFile('packages/waterfall-core/src/brand.json', 'utf8')).company
     assert.ok(await host.getByRole('img', { name: company }).isVisible())
 
     // Every setting is on the page at once, and the page fits a 900 pixel screen under its title.
@@ -393,8 +393,8 @@ export async function checkPanFord(page) {
 if (process.argv[1]?.endsWith('pan-ford-device.mjs')) {
   const { build } = await import('esbuild'), { launchChrome } = await import('./launch-chrome.mjs'), { litStyles } = await import('../build/styles.mjs')
   const { outputFiles } = await build({
-    stdin: { resolveDir: '.', contents: `import './src/ui/pan-ford'; import { defaults, palette } from './src/sim/settings'
-      import { updateWindowStyle } from './src/ui/window-theme'; window.model = { defaults, palette, updateWindowStyle }` },
+    stdin: { resolveDir: '.', contents: `import './packages/waterfall-core/src/ui/pan-ford'; import { defaults, palette } from './packages/waterfall-core/src/sim/settings'
+      import { updateWindowStyle } from './packages/waterfall-core/src/ui/window-theme'; window.model = { defaults, palette, updateWindowStyle }` },
     bundle: true, write: false, format: 'iife', target: 'es2022', plugins: [litStyles],
     loader: { '.wasm': 'binary', '.bin': 'binary', '.webp': 'dataurl', '.png': 'dataurl', '.jpg': 'dataurl', '.woff2': 'dataurl', '.wav': 'dataurl', '.svg': 'dataurl' },
   })

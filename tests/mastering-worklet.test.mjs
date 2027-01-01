@@ -5,8 +5,8 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: { contents: `
-    export { masteringProcessor, masteringSource } from './src/audio/mastering-worklet'
-    export { masterCoefficients } from './src/audio/mastering'
+    export { masteringProcessor, masteringSource } from './packages/waterfall-core/src/audio/mastering-worklet'
+    export { masterCoefficients } from './packages/waterfall-core/src/audio/mastering'
   `, resolveDir: process.cwd() },
   bundle: true, write: false, format: 'esm', target: 'es2022', minify: true,
 })

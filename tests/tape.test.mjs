@@ -7,7 +7,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: [
       'recipe', 'tape-address', 'tape-design', 'tape-kernel', 'tape', 'mixer', 'settings', 'modulation', 'config', 'share', 'camera', 'dynamics',
-    ].map((name) => `export * from './src/sim/${name}'`).join('\n') + "\nexport { triode } from './src/audio/triode'\nexport { oxide } from './src/audio/oxide'",
+    ].map((name) => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n') + "\nexport { triode } from './packages/waterfall-core/src/audio/triode'\nexport { oxide } from './packages/waterfall-core/src/audio/oxide'",
     resolveDir: process.cwd(),
   },
   bundle: true, minify: true, platform: 'node', format: 'esm', target: 'es2022', write: false,

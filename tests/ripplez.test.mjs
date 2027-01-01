@@ -5,14 +5,14 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { Simulation, waveSpeed } from './src/sim/dynamics'
-      export { defaults } from './src/sim/settings'
-      export { poolDisplacement, ripplezKeys } from './src/sim/ripples'
-      export { instrumentFor } from './src/ui/instrument-catalog'
-      export { pathFor } from './src/ui/paths'
-      export { puddleArea, wettestSpot } from './src/gpu/pool-monitor'
-      export { shore } from './src/ui/puddle'
-      export { RipplezStudio } from './src/ui/ripplez'
+      export { Simulation, waveSpeed } from './packages/waterfall-core/src/sim/dynamics'
+      export { defaults } from './packages/waterfall-core/src/sim/settings'
+      export { poolDisplacement, ripplezKeys } from './packages/waterfall-core/src/sim/ripples'
+      export { instrumentFor } from './packages/waterfall-core/src/ui/instrument-catalog'
+      export { pathFor } from './packages/waterfall-core/src/ui/paths'
+      export { puddleArea, wettestSpot } from './packages/waterfall-core/src/gpu/pool-monitor'
+      export { shore } from './packages/waterfall-core/src/ui/puddle'
+      export { RipplezStudio } from './packages/waterfall-core/src/ui/ripplez'
     `,
     resolveDir: process.cwd(),
   },

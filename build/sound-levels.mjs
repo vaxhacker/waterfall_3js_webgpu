@@ -1,5 +1,5 @@
 // Measures how loud every ready-made sound is by itself, in LUFS, and writes the
-// table that src/sim/arrival.ts reads. Nothing is played: Chrome renders offline.
+// table that packages/waterfall-core/src/sim/arrival.ts reads. Nothing is played: Chrome renders offline.
 //   node build/sound-levels.mjs                measure what is missing, then write the table
 //   node build/sound-levels.mjs --fresh        measure everything again
 //   node build/sound-levels.mjs --only=audioSteel,audioCity
@@ -10,7 +10,7 @@ import { build } from 'esbuild'
 import { launchChrome } from '../tests/launch-chrome.mjs'
 
 const cache = '.cache/sound-levels.json'
-const table = 'src/sim/arrival-levels.json'
+const table = 'packages/waterfall-core/src/sim/arrival-levels.json'
 /** Half way up, where the master's soft limit does not bend the reading yet. */
 export const measuredAt = 50
 const pages = 6
@@ -32,9 +32,9 @@ export async function soundPage(browser, contents) {
     route.fulfill({ path: `public${new URL(route.request().url()).pathname}`, contentType: route.request().url().endsWith('.ogg') ? 'audio/ogg' : 'audio/mpeg' }))
   await page.goto('https://cascade.test/')
   const files = {}
-  for (const name of await readdir('public/audio'))
+  for (const name of await readdir('packages/waterfall-core/public/audio'))
     if (name.endsWith('.wav'))
-      files[`audio/${name}`] = `data:audio/wav;base64,${(await readFile(`public/audio/${name}`)).toString('base64')}`
+      files[`audio/${name}`] = `data:audio/wav;base64,${(await readFile(`packages/waterfall-core/public/audio/${name}`)).toString('base64')}`
   await page.evaluate((source) => {
     document.querySelector('#cascade-audio').textContent = JSON.stringify(source)
   }, files)
@@ -145,7 +145,7 @@ async function measure() {
   try {
     const open = () => soundPage(browser, `
       import { alone, bank } from './build/ready-sounds.mjs'
-      import { SoundMixer } from './src/sim/sound-morph'
+      import { SoundMixer } from './packages/waterfall-core/src/sim/sound-morph'
       Object.assign(window, { alone, bank, SoundMixer })`)
     const first = await open()
     // Two names for the same settings are one sound.

@@ -22,13 +22,13 @@ The schema lives at `@waterfallsuite/core/product.schema.json`. The optional `$s
 | Engine | Options and behavior |
 | --- | --- |
 | `simulation` | The cover and renderer share the `cascade-lab` tag. `scene` is a zero-based catalog index. `paused` sets the initial clock. A scene link or restored session overrides these defaults. |
-| `music` | `target` and `pictures` identify separate elements by ID. `restore` controls song recovery and persistence. Set `initialApp` to `"midi"` for MIDI Mixer, `"mixer"` for Audio Mixer, or `false` for the desktop with the transport visible. `wallpapers` maps names to WebP filenames without extensions. Supply a matching `-small.webp` preview for each image under `public/wallpapers/`. |
+| `music` | `target` and `pictures` identify separate elements by ID. `restore` controls song recovery and persistence. Set `initialApp` to `"midi"` for MIDI Mixer, `"mixer"` for Audio Mixer, or `false` for the desktop with the transport visible. `wallpapers` maps names to WebP filenames without extensions. Supply a matching `-small.webp` preview for each image under `packages/waterfall-core/public/wallpapers/`. |
 
 ## Build from JSON
 
 Run `npm run core:pack` in WaterfallSuite. Install the five archives in `.cache/sdk/` for Core, SDK, Studio, Music and Phosphor into a separate project with esbuild, Lit and Three.js. The repository uses Lit 3.3.3 and Three.js 0.187.0. These are local development packages. The [isolated build](../../build/sdk-waterfallsim.mjs) installs exact versions and verifies package exports.
 
-To bundle a workstation, use the [Music manifest](../../products/waterfallmusic/product.json) with this Node script. Serve its HTML and JavaScript next to the shared assets from `public/`.
+To bundle a workstation, use the [Music manifest](../../products/waterfallmusic/product.json) with this Node script. Serve its HTML and JavaScript next to the shared assets from `packages/waterfall-core/public/`.
 
 ```js
 import { readFile, writeFile } from 'node:fs/promises'
@@ -56,6 +56,6 @@ For a host that already owns the page and has both runtime packages installed, c
 ## Package boundaries
 
 - [WaterfallCore](package.json) exports validation, runtime launch, the build plugin and the schema. Manifests cannot specify executable code or import paths.
-- [Studio](../../src/package.json) provides the simulator shell through `@waterfallsim/studio/app/launch`, along with the desktop, graphics, audio, scene and device APIs. [Shared SDK modules](../sdk/README.md) keep their existing `@waterfallsim/sdk` imports.
+- [Studio](packages/waterfall-core/src/package.json) provides the simulator shell through `@waterfallsim/studio/app/launch`, along with the desktop, graphics, audio, scene and device APIs. [Shared SDK modules](sdk/README.md) keep their existing `@waterfallsim/sdk` imports.
 - [Music](music/package.json) provides `@waterfallmusic/sdk/launch`, the [workstation](music/waterfallmusic/README.md), [processors](music/waterfallmusic/PROCESSORS.md) and [Lit elements](music/waterfallmusic/ELEMENTS.md). It uses the signal and visualization modules of [Phosphor](phosphor/package.json).
 - Run `npm run test:suite` to verify that both manifests build without example sources. `npm run check:sdk` also checks type-only, lazy and unused module imports.

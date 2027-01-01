@@ -6,12 +6,12 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { presets, preset } from './src/sim/settings'
-      export { metalPace, metalUniforms } from './src/sim/calm-metal'
-      export { airTime } from './src/sim/nappe'
-      export { shareOf } from './src/sim/liquid-mix'
-      export { CameraRig } from './src/sim/camera'
-      export { OpticalClock } from './src/sim/optics'`,
+      export { presets, preset } from './packages/waterfall-core/src/sim/settings'
+      export { metalPace, metalUniforms } from './packages/waterfall-core/src/sim/calm-metal'
+      export { airTime } from './packages/waterfall-core/src/sim/nappe'
+      export { shareOf } from './packages/waterfall-core/src/sim/liquid-mix'
+      export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+      export { OpticalClock } from './packages/waterfall-core/src/sim/optics'`,
   },
   bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.bin': 'binary' }, logLevel: 'error',
 })

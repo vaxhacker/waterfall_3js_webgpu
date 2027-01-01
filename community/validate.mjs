@@ -1,4 +1,4 @@
-// Validate the public subset of src/sim/share.ts without loading a scene
+// Validate the public subset of packages/waterfall-core/src/sim/share.ts without loading a scene
 // catalog in the Worker. The simulator checks every setting again on open.
 const prefix = '#scene=1.'
 const limit = 65536

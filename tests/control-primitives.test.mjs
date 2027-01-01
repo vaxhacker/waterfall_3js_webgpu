@@ -9,8 +9,8 @@ async function standalone(file) {
   assert.deepEqual(Object.keys(metafile.inputs), [file])
   return import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 }
-const { moveBy, rangeKey } = await standalone('src/ui/controls/range-step.ts')
-const { observeSize } = await standalone('src/ui/observe-size.ts')
+const { moveBy, rangeKey } = await standalone('packages/waterfall-core/src/ui/controls/range-step.ts')
+const { observeSize } = await standalone('packages/waterfall-core/src/ui/observe-size.ts')
 
 test('relative movements preserve off-step edits, decimal steps and bounds', () => {
   assert.equal(moveBy(0.075, 0.002, 0, 1, 0.01), 0.075)

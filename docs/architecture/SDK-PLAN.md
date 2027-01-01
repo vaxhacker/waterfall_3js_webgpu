@@ -21,11 +21,11 @@ The SDK builds independently of the site release process.
 | `npm run sdk:hosted` | Prepare the example pages for the site build |
 | `npm run test:sdk:studio -- --keep --check --browser` | Keep the external project, check types and exercise offline startup, desktop interactions and video capture with software WebGPU |
 
-The [package guide](../../packages/sdk/README.md) shows how to use the
+The [package guide](../../packages/waterfall-core/sdk/README.md) shows how to use the
 controls, DOM helpers, parameters, document history, input and standard EQ.
-The [WaterfallScript connection](../../packages/sdk/README.md#waterfallscript)
+The [WaterfallScript connection](../../packages/waterfall-core/sdk/README.md#waterfallscript)
 lets a client discover and call operations on a running simulator. The
-[Studio host](../../packages/studio/README.md#waterfallscript-on-a-live-host)
+[Studio host](../../packages/waterfall-core/studio/README.md#waterfallscript-on-a-live-host)
 provides the interpreter and shares its command handlers with the in-app
 terminal and WebMCP.
 The build copies the small host apps into separate projects and installs
@@ -98,7 +98,7 @@ flowchart LR
 Daybook shares revision positions and accepts undoable appends. It keeps note
 contents local. Camera, MIDI, file and export permissions stay with the player.
 A page can be embedded without registering a second catalog in the parent.
-See the [Core command API](../../packages/sdk/README.md#waterfallscript-and-webmcp)
+See the [Core command API](../../packages/waterfall-core/sdk/README.md#waterfallscript-and-webmcp)
 for the schema, transaction and teardown contracts. The simulator uses its own
 scene vocabulary and the same SDK registrar and interpreter.
 
@@ -138,7 +138,7 @@ Serve `local/` on localhost, for example with
 `python3 -m http.server 8000 --bind 127.0.0.1 --directory local`.
 
 - `index.html` runs the real development shell. The installed Studio package owns the
-  [shell](../../src/launch.ts). The consumer supplies the product manifest, two startup scripts,
+  [shell](../../packages/waterfall-core/src/launch.ts). The consumer supplies the product manifest, two startup scripts,
   terrain and designer worker entry points, branding and static media. The same
   [host build settings](../../build/host.mjs) drive local development.
   The installed example also loads [tools.ts](../../examples/waterfallsim/tools.ts).
@@ -171,9 +171,9 @@ Serve `local/` on localhost, for example with
   excludes the scene settings, runtime and editor modules.
 
 The host imports only declared SDK entries, Lit and Three.js. The optional
-[Studio package](../../packages/studio/README.md) exposes typed modules
+[Studio package](../../packages/waterfall-core/studio/README.md) exposes typed modules
 for bundlers, including `@waterfallsim/studio/runtime`, rendering passes,
-scene logic, controller routing and editors. The [export map](../../src/package.json)
+scene logic, controller routing and editors. The [export map](../../packages/waterfall-core/src/package.json)
 lists the source entry points. The archive adds the style plugin and asset
 types. UI imports can register elements. The Studio archive is large because
 it includes the assets for all exported features. Bundlers can select a
@@ -181,7 +181,7 @@ smaller graph. Editors can still depend on shared scene and window services.
 
 Studio modules use public names to call one another, including modules in
 the same directory. Core has individually importable parts.
-The [Core map](../../packages/sdk/package.json) defines
+The [Core map](../../packages/waterfall-core/sdk/package.json) defines
 the archive paths. In the checkout each one has one matching TypeScript
 source alias. Studio uses package self-references. The external build
 has no aliases or symlinks to project sources.
@@ -418,8 +418,8 @@ WaterfallSim and the independent project by upgrading the package.
 ## Why start here
 
 At 1.21.0 (31fa781fb), 110 of 112 registered editor entries reached
-[scene settings](../../src/sim/settings.ts) and 107 reached the
-[app registry](../../src/ui/apps.ts). Five more windows belong directly to
+[scene settings](../../packages/waterfall-core/src/sim/settings.ts) and 107 reached the
+[app registry](../../packages/waterfall-core/src/ui/apps.ts). Five more windows belong directly to
 the shell. The standard EQ reached four project TypeScript files, its plot
 14, and its editor 612. These are static import paths before tree shaking,
 excluding lazy imports and third-party code. They measure coupling, not
@@ -462,8 +462,8 @@ the scope. Proposed paths name new work. Links point to existing code.
 ### 1. Establish the package boundary
 
 - Add a separate SDK build and a temporary external consumer fixture. Begin
-  by exporting [range](../../src/ui/range-field.ts) and
-  [select](../../src/ui/select-field.ts) helpers through `./controls`.
+  by exporting [range](../../packages/waterfall-core/src/ui/range-field.ts) and
+  [select](../../packages/waterfall-core/src/ui/select-field.ts) helpers through `./controls`.
   Declare Lit as a peer for these helpers. Leave the site build unchanged.
 - Extend [standalone import checks](../../tests/standing-alone.test.mjs).
   Record direct and transitive imports, lazy edges, emitted declaration
@@ -490,12 +490,12 @@ must fail the import check.
 
 ### 2. Share parameter definitions and document edits
 
-- Build on [setting groups](../../src/sim/setting-group.ts). Extract typed
+- Build on [setting groups](../../packages/waterfall-core/src/sim/setting-group.ts). Extract typed
   parameter descriptions and validation. Separate a written value, a temporary
   preview and a live automated reading. Keep the legacy setting names in a
   Waterfall adapter. Demonstrate one existing field through this path.
 - Extract the generic undo cursor, grouping and redo rules from
-  [edit history](../../src/sim/edit-history.ts). Scene visits, preset recall,
+  [edit history](../../packages/waterfall-core/src/sim/edit-history.ts). Scene visits, preset recall,
   mix transitions and old session formats stay in their adapter. Inject
   persistence with a per-project namespace.
 - Use stable document, instance and property IDs. Validate a whole edit before
@@ -509,11 +509,11 @@ sessions still passes the existing history tests.
 
 ### 3. Package the first complete device
 
-- Expose [standard EQ](../../src/sim/equalizer.ts) under `./audio/eq`.
+- Expose [standard EQ](../../packages/waterfall-core/src/sim/equalizer.ts) under `./audio/eq`.
   Keep the host's Web Audio context, input and output routing explicit.
   Keep the processor usable with no Lit dependency. Export the optional
   graph and editor separately.
-- Use [EQ address translation](../../src/ui/eq-address.ts) inside WaterfallSim.
+- Use [EQ address translation](../../packages/waterfall-core/src/ui/eq-address.ts) inside WaterfallSim.
   Export a device setup with kind, schema version, implementation version
   and resolved authored values. Preserve both curves, disabled bands and
   bypass. Keep track IDs, monitoring, solo and live automation out of it.
@@ -551,15 +551,15 @@ examples work. Graphics and audio can advance independently.
 
 ### Workspace and input
 
-Separate [app definitions](../../src/ui/app-definition.ts) from global
+Separate [app definitions](../../packages/waterfall-core/src/ui/app-definition.ts) from global
 registration. Give each definition a loader for its own editor. Let the
 host provide icons, bindings, service implementations and local storage.
-Remove the chain from [studio window](../../src/ui/studio-window.ts) through
+Remove the chain from [studio window](../../packages/waterfall-core/src/ui/studio-window.ts) through
 the instrument catalog to every app. Keep the existing Waterfall launcher
 order, search results, field ownership, keyboard navigation and old links.
 
-Split gamepad sampling in [devices](../../src/controls/devices.ts) from
-the Waterfall command list in [bindings](../../src/controls/bindings.ts).
+Split gamepad sampling in [devices](../../packages/waterfall-core/src/controls/devices.ts) from
+the Waterfall command list in [bindings](../../packages/waterfall-core/src/controls/bindings.ts).
 Map a physical input to a typed host command or parameter. Store mappings
 by application and profile. Retain neutral rearming, dead zones and focus
 release. A controller preview must never fire the assigned command.
@@ -576,10 +576,10 @@ the tree and table controls already prove the same behavior.
 Signal desk uses the existing pass with only its eleven dials. The next
 checks need a local test pattern, a fixed clock and two known frames.
 Define input and output textures, format, dimensions, color space and
-device ownership. Use the existing [video pass](../../src/gpu/video-effects.ts)
+device ownership. Use the existing [video pass](../../packages/waterfall-core/src/gpu/video-effects.ts)
 for mosaic and feedback. Glitch & Bash also uses
-[post processing](../../src/gpu/post.wgsl) and
-[frame uniforms](../../src/gpu/frame/environment.ts). Extract the relevant
+[post processing](../../packages/waterfall-core/src/gpu/post.wgsl) and
+[frame uniforms](../../packages/waterfall-core/src/gpu/frame/environment.ts). Extract the relevant
 operations once for both callers. Feed the pass its own parameters and
 frame history. Explicitly mark scene-only effects that require depth or masks.
 
@@ -612,11 +612,11 @@ recording, third-party plug-in formats and a full arrangement editor.
 
 ### Waterfall display and rendering
 
-Extract the scene loop shared by [Lab](../../src/lab.ts) and the
+Extract the scene loop shared by [Lab](../../packages/waterfall-core/src/lab.ts) and the
 [offscreen gallery test](../../tests/gallery-native.mjs). Keep simulation
-steps separate from [drawing](../../src/gpu/stage.ts) and
-[photo capture](../../src/gpu/photo.ts). Supply materials, workers,
-clock and target explicitly. Scope the [landscape cache](../../src/gpu/cache.ts)
+steps separate from [drawing](../../packages/waterfall-core/src/gpu/stage.ts) and
+[photo capture](../../packages/waterfall-core/src/gpu/photo.ts). Supply materials, workers,
+clock and target explicitly. Scope the [landscape cache](../../packages/waterfall-core/src/gpu/cache.ts)
 to its owner or share it with a reference count.
 
 Compare a fixed seed, settings, camera, resolution, warm-up and step sequence

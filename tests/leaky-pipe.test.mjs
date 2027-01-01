@@ -6,14 +6,14 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export * from './src/sim/leaky-pipe'
-      export * from './src/sim/leaky-pipe-design'
-      export { controls, defaults } from './src/sim/settings'
-      export { laterDefaults } from './src/sim/later-settings'
-      export { channelIds, deviceKeys } from './src/sim/insert-design'
-      export { spaceDefaults } from './src/sim/space-design'
-      export { studioAdditions } from './src/sim/studio-additions'
-      export { hardwareField } from './src/sim/hardware'
+      export * from './packages/waterfall-core/src/sim/leaky-pipe'
+      export * from './packages/waterfall-core/src/sim/leaky-pipe-design'
+      export { controls, defaults } from './packages/waterfall-core/src/sim/settings'
+      export { laterDefaults } from './packages/waterfall-core/src/sim/later-settings'
+      export { channelIds, deviceKeys } from './packages/waterfall-core/src/sim/insert-design'
+      export { spaceDefaults } from './packages/waterfall-core/src/sim/space-design'
+      export { studioAdditions } from './packages/waterfall-core/src/sim/studio-additions'
+      export { hardwareField } from './packages/waterfall-core/src/sim/hardware'
     `,
   },
   bundle: true, write: false, format: 'esm', platform: 'node', minify: true,

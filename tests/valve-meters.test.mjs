@@ -12,7 +12,7 @@ const { outputFiles } = await build({
       'space-insert', 'space-design', 'audiowarmer-processor', 'audiowarmer-catalog', 'strip-worklet',
       'vintage-room-processor', 'vintage-room-design', 'riptide-design', 'riptide-processor',
       'mistbank-design', 'mistbank-processor'].map(name =>
-      `export * from './src/sim/${name}'`).join('\n') + "\nexport { valveTable } from './src/audio/quad-valve'\nexport { triode } from './src/audio/triode'",
+      `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n') + "\nexport { valveTable } from './packages/waterfall-core/src/audio/quad-valve'\nexport { triode } from './packages/waterfall-core/src/audio/triode'",
   },
   bundle: true, format: 'esm', minify: true, platform: 'node', target: 'es2022', write: false,
 })

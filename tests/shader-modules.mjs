@@ -73,7 +73,7 @@ export async function instrumentDisplays() {
   ]
   const { outputFiles } = await build({
     stdin: {
-      contents: sources.map(name => `export * from './src/gpu/${name}'`).join('\n'),
+      contents: sources.map(name => `export * from './packages/waterfall-core/src/gpu/${name}'`).join('\n'),
       resolveDir: process.cwd(),
     },
     bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022',

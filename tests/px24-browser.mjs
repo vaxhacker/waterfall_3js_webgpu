@@ -5,10 +5,10 @@ import { litStyles } from '../build/styles.mjs'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    import './src/ui/px24-studio'
-    import { defaults } from './src/sim/settings'
-    import { modulate, retune } from './src/sim/modulation'
-    import { readPattern } from './src/sim/px24'
+    import './packages/waterfall-core/src/ui/px24-studio'
+    import { defaults } from './packages/waterfall-core/src/sim/settings'
+    import { modulate, retune } from './packages/waterfall-core/src/sim/modulation'
+    import { readPattern } from './packages/waterfall-core/src/sim/px24'
     const panel = document.createElement('px24-studio')
     panel.settings = { ...defaults, audioTempo: 120, audioSwing: 0 }
     window.time = 12

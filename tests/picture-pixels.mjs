@@ -8,10 +8,10 @@ import { nativeGpu } from './native-gpu.mjs'
 export async function checkPicturePixels() {
   const { outputFiles } = await build({
     stdin: { resolveDir: process.cwd(), contents: `
-      export * from './src/gpu/video-bus'
-      export * from './src/gpu/picture-passes'
-      export * from './src/gpu/light-writer'
-      export * from './src/sim/picture-devices'
+      export * from './packages/waterfall-core/src/gpu/video-bus'
+      export * from './packages/waterfall-core/src/gpu/picture-passes'
+      export * from './packages/waterfall-core/src/gpu/light-writer'
+      export * from './packages/waterfall-core/src/sim/picture-devices'
     ` },
     bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', plugins: [shaderText],
   })

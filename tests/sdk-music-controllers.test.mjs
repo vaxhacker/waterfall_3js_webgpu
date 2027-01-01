@@ -15,7 +15,7 @@ export { StepSequence } from '@waterfallmusic/sdk/sequence'`,
     name: 'studio-source',
     setup(builder) {
       builder.onResolve({ filter: /^@waterfallsim\// }, ({ path, kind, pluginData }) =>
-        pluginData === 'studio' ? undefined : builder.resolve(path, { kind, resolveDir: resolve('src'), pluginData: 'studio' }))
+        pluginData === 'studio' ? undefined : builder.resolve(path, { kind, resolveDir: resolve('packages/waterfall-core/src'), pluginData: 'studio' }))
     },
   }],
 })

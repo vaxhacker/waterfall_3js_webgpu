@@ -4,10 +4,10 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export * from './src/sim/field-mic-design'
-      export { fieldRecordings } from './src/sim/field-design'
-      export * from './src/audio/field/pickup'
-      export * from './src/audio/field/room-processor'`,
+    contents: `export * from './packages/waterfall-core/src/sim/field-mic-design'
+      export { fieldRecordings } from './packages/waterfall-core/src/sim/field-design'
+      export * from './packages/waterfall-core/src/audio/field/pickup'
+      export * from './packages/waterfall-core/src/audio/field/room-processor'`,
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',

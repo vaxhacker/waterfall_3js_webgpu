@@ -6,18 +6,18 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/waterfront'
-      export { retroTour } from './src/sim/retro-tour'
-      export { waterfront } from './src/gpu/waterfront'
-      export { landscape } from './src/gpu/landscape'
-      export { towerLight } from './src/gpu/lighthouse'
-      export { Terrain } from './src/sim/terrain'
-      export { fieldKey } from './src/gpu/field'
-      export { waterfrontBank } from './src/ui/waterfront'
-      export { defaults, presets, preset } from './src/sim/settings'
-      export { restorePatch, validateSettings } from './src/sim/config'
-      export { assignable } from './src/sim/modulation'
-      export { morph } from './src/sim/slides'
+      export * from './packages/waterfall-core/src/sim/waterfront'
+      export { retroTour } from './packages/waterfall-core/src/sim/retro-tour'
+      export { waterfront } from './packages/waterfall-core/src/gpu/waterfront'
+      export { landscape } from './packages/waterfall-core/src/gpu/landscape'
+      export { towerLight } from './packages/waterfall-core/src/gpu/lighthouse'
+      export { Terrain } from './packages/waterfall-core/src/sim/terrain'
+      export { fieldKey } from './packages/waterfall-core/src/gpu/field'
+      export { waterfrontBank } from './packages/waterfall-core/src/ui/waterfront'
+      export { defaults, presets, preset } from './packages/waterfall-core/src/sim/settings'
+      export { restorePatch, validateSettings } from './packages/waterfall-core/src/sim/config'
+      export { assignable } from './packages/waterfall-core/src/sim/modulation'
+      export { morph } from './packages/waterfall-core/src/sim/slides'
     `,
     resolveDir: process.cwd(),
   },

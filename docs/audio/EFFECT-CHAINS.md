@@ -54,9 +54,9 @@ For linked stereo protection after the rack, see [Master limiter](MASTER-LIMITER
 
 ## Reusing insert controls
 
-[InsertDevice](../../src/ui/insert-device.ts) extends OutputDevice. Give it the effect’s dial catalog and bypass key. Use `strip` with a stable preset collection to bind power, recall and modulation to this track. The collection supplies the fields to recall. Leave Mix, bypass and performance switches out to preserve them when changing programs. `knobs`, `choice`, `pictures`, `pictureMenu` and `latch` use the catalog labels and the same setting addresses as Explorer.
+[InsertDevice](../../packages/waterfall-core/src/ui/insert-device.ts) extends OutputDevice. Give it the effect’s dial catalog and bypass key. Use `strip` with a stable preset collection to bind power, recall and modulation to this track. The collection supplies the fields to recall. Leave Mix, bypass and performance switches out to preserve them when changing programs. `knobs`, `choice`, `pictures`, `pictureMenu` and `latch` use the catalog labels and the same setting addresses as Explorer.
 
-For a running strip worklet, [MeteredInsert](../../src/ui/insert-status.ts) reads the existing unit without starting playback. [InsertPad](../../src/ui/insert-pad.ts) gives its interactive display the track’s keys, live values and visible meter. Draw from `shown` and edit `settings` so automation stays separate from the stored values. [Gate](../../src/ui/gate-device.ts) demonstrates a single bank. [SPACEDUB and Comb filter](../../src/ui/space-device.ts) demonstrate two independent banks on a shared panel.
+For a running strip worklet, [MeteredInsert](../../packages/waterfall-core/src/ui/insert-status.ts) reads the existing unit without starting playback. [InsertPad](../../packages/waterfall-core/src/ui/insert-pad.ts) gives its interactive display the track’s keys, live values and visible meter. Draw from `shown` and edit `settings` so automation stays separate from the stored values. [Gate](../../packages/waterfall-core/src/ui/gate-device.ts) demonstrates a single bank. [SPACEDUB and Comb filter](../../packages/waterfall-core/src/ui/space-device.ts) demonstrate two independent banks on a shared panel.
 
 ## Render checks
 

@@ -5,8 +5,8 @@ import { build } from 'esbuild'
 async function renderNoise(page) {
   const { outputFiles } = await build({
     stdin: { resolveDir: process.cwd(), contents: `
-      export { audioNodes, noiseBuffer } from './src/sim/audio-nodes'
-      export { createNoiseMachine } from './src/sim/noise-machine'` },
+      export { audioNodes, noiseBuffer } from './packages/waterfall-core/src/sim/audio-nodes'
+      export { createNoiseMachine } from './packages/waterfall-core/src/sim/noise-machine'` },
     bundle: true, write: false, format: 'esm', target: 'es2022',
   })
   return page.evaluate(async source => {

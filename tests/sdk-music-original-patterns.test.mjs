@@ -10,7 +10,7 @@ import { drawnKeys } from './music-key.mjs'
 import { policy } from '../build/sdk-check.mjs'
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
-const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+const { targets } = policy(manifest('packages/waterfall-core/sdk'), manifest('packages/waterfall-core/src'))
 const { outputFiles } = await build({
   stdin: {
     contents: `export * from '@waterfallmusic/sdk/devices/bank'

@@ -9,7 +9,7 @@ const { outputFiles } = await build({
     contents: [
       'gpu/branch-field', 'gpu/branch-mesh', 'gpu/branch-draw', 'gpu/vine-forms', 'gpu/vine-layouts', 'gpu/vine-parts', 'gpu/station', 'sim/branches', 'sim/branch-music', 'sim/terrain',
       'sim/sidechain', 'sim/scene-signals', 'sim/scene-search', 'sim/sequencer', 'ui/growth',
-    ].map((key) => `export * from './src/${key}'`).join('\n'),
+    ].map((key) => `export * from './packages/waterfall-core/src/${key}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   platform: 'node', format: 'esm', target: 'es2022', bundle: true, write: false,

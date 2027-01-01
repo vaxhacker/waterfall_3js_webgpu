@@ -21,11 +21,12 @@ const exampleExports = new Set([...examples.values()].flatMap(item => [...item.n
 const code = /\.[cm]?[jt]sx?$/
 const engines = [music, libraries.phosphor]
 const suiteRoot = 'packages/waterfall-core'
-const roots = ['src', 'packages/sdk', 'packages/donut', suiteRoot, 'examples']
+const roots = ['packages/donut', suiteRoot, 'examples']
 const sdkFiles = new Set(['index', 'manifest', 'build', 'audio'].flatMap(name =>
   [suiteRoot + '/' + name + '.mjs', suiteRoot + '/' + name + '.d.mts']))
 const suiteBuildImports = new Set(['node:fs/promises', 'node:path', 'esbuild'])
-const isSuite = file => file.startsWith(suiteRoot + '/')
+const isSuite = file => file.startsWith(suiteRoot + '/') &&
+  !file.startsWith(suiteRoot + '/src/') && !file.startsWith(suiteRoot + '/sdk/')
 const engineFor = file => engines.find(engine => file.startsWith(engine.root + '/'))
 const musicVisuals = new Set(['@phosphor/sdk/model', '@phosphor/sdk/music', '@phosphor/sdk/visualizer'])
 const relative = /^\.{1,2}\//
@@ -61,7 +62,7 @@ export function importsOf(api, file, text) {
       const reject = error => imports.push({ file, line: line(node), id: node.getText(), error })
       if (consumer && (key === 'renderRoot' || key === 'shadowRoot') && owner?.kind !== K.ThisKeyword)
         reject('Use a public component method or a view reference')
-      if (file !== 'packages/sdk/webmcp.ts' &&
+      if (file !== 'packages/waterfall-core/sdk/webmcp.ts' &&
           ['registerTool', 'unregisterTool', 'modelContext', 'toolManager'].includes(key))
         reject('Use the SDK WebMCP registrar')
       if (consumer && ['eval', 'Function'].includes(key) && name.kind !== K.Identifier)
@@ -124,7 +125,7 @@ export function policy(sdk, studio, donut, manifests = []) {
   }
   for (const id of publicNames(studio)) {
     const path = studio.exports['.' + id.slice(studio.name.length)]
-    const file = 'src/' + path.slice(2)
+    const file = 'packages/waterfall-core/src/' + path.slice(2)
     if (!/^\.\/[\w/-]+\.ts$/.test(path) || posix.normalize(file) !== file ||
       coreOwner(file) || hostFiles.includes(file) || ['@waterfallsim/studio/styles', '@waterfallsim/studio/assets'].includes(id))
       throw Error('Invalid Studio export ' + id + ' -> ' + path)
@@ -218,7 +219,7 @@ export function classify(edge, rules) {
   const owner = coreOwner(file)
   if (path) {
     if (!owner && !example && !donut && !hostFiles.includes(file) && staticAsset(id) &&
-      (path === 'public/icon.svg' || path.startsWith('src/') && !path.includes('/node_modules/'))) return
+      (path === 'packages/waterfall-core/public/icon.svg' || path.startsWith('packages/waterfall-core/src/') && !path.includes('/node_modules/'))) return
     const base = path.replace(/\.[cm]?[jt]sx?$/, '')
     const name = rules.named.get(base + '.ts') ?? rules.named.get(base + '/index.ts')
     return fail('Private import. ' + (name ? 'Use ' + name : 'Declare a public entry before importing code'))
@@ -227,12 +228,12 @@ export function classify(edge, rules) {
     if (!coreAllows(owner, id) || (id.startsWith('@waterfallsim/') && !rules.core.has(id))) return fail(owner + ' cannot depend on ' + id)
     return
   }
-  if (file.startsWith('packages/sdk/')) return fail('Unregistered Core implementation')
-  if (file.startsWith('src/') && studioLibraries.has(id)) return
+  if (file.startsWith('packages/waterfall-core/sdk/')) return fail('Unregistered Core implementation')
+  if (file.startsWith('packages/waterfall-core/src/') && studioLibraries.has(id)) return
   if (!rules.targets.has(id) && !peer.test(id)) return fail('Use a public package import')
   const target = rules.targets.get(id)
-  if (file.startsWith('src/sim/') && kind === 'runtime' &&
-    (id === '@waterfallsim/studio/app/launch' || /^src\/(?:ui\/|gpu\/|lab\.ts$)/.test(target) ||
+  if (file.startsWith('packages/waterfall-core/src/sim/') && kind === 'runtime' &&
+    (id === '@waterfallsim/studio/app/launch' || /^packages\/waterfall-core\/src\/(?:ui\/|gpu\/|lab\.ts$)/.test(target) ||
       /^@waterfallsim\/sdk\/(?:controls|dom)(?:\/|$)/.test(id) ||
       id === '@waterfallsim/sdk/dot-matrix' || id === '@waterfallsim/sdk/dot-matrix/controls'))
     return fail('Simulation must stay independent of UI, graphics and the app runtime')
@@ -245,7 +246,7 @@ export function diagnostic(item) {
 // Scan the working files directly. Git history never grants permission.
 export function audit() {
   const read = path => JSON.parse(readFileSync(path, 'utf8'))
-  const rules = policy(read('packages/sdk/package.json'), read('src/package.json'),
+  const rules = policy(read('packages/waterfall-core/sdk/package.json'), read('packages/waterfall-core/src/package.json'),
     read('packages/donut/package.json'), engines.map(engine => read(engine.root + '/package.json')))
   const { paths } = read('tsconfig.json').compilerOptions
   if (Object.keys(paths).length !== rules.core.size) throw Error('Only exact Core aliases are permitted')

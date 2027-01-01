@@ -7,13 +7,13 @@ import { topLevelShaders } from './wgsl-parts.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { inBlocks } from './src/sim/long-clock'
-      export { LayerClocks, patternRound, poolPatterns, sheetPatterns, waterLayers } from './src/sim/layer-clocks'
-      export { envelope, pulsePlaces } from './src/sim/cascade'
-      export { SwellClock, swellTurns } from './src/sim/ripples'
-      export { PaceClocks, patternPace } from './src/sim/pace-clocks'
-      export { gustAtOrigin } from './src/sim/weather-input'
-      export { modulate } from './src/sim/modulation'
+      export { inBlocks } from './packages/waterfall-core/src/sim/long-clock'
+      export { LayerClocks, patternRound, poolPatterns, sheetPatterns, waterLayers } from './packages/waterfall-core/src/sim/layer-clocks'
+      export { envelope, pulsePlaces } from './packages/waterfall-core/src/sim/cascade'
+      export { SwellClock, swellTurns } from './packages/waterfall-core/src/sim/ripples'
+      export { PaceClocks, patternPace } from './packages/waterfall-core/src/sim/pace-clocks'
+      export { gustAtOrigin } from './packages/waterfall-core/src/sim/weather-input'
+      export { modulate } from './packages/waterfall-core/src/sim/modulation'
     `,
     resolveDir: process.cwd(),
   },

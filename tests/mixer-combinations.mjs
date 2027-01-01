@@ -10,7 +10,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: names.flatMap(name => ['design', 'processor'].map(part =>
-      `export * from './src/sim/${name}-${part}'`)).join('\n'),
+      `export * from './packages/waterfall-core/src/sim/${name}-${part}'`)).join('\n'),
   },
   bundle: true, minify: true, platform: 'node', format: 'esm', write: false,
 })

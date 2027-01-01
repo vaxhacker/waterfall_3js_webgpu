@@ -8,10 +8,10 @@ import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { liquidTint, stainOf, stainUniforms, waterStain } from './src/sim/water-stain'
-      export { liquids } from './src/sim/liquids'
-      export { sheetPages, sprayBank } from './src/ui/whitewater'
-      export { settingLocations } from './src/ui/setting-locations'
+      export { liquidTint, stainOf, stainUniforms, waterStain } from './packages/waterfall-core/src/sim/water-stain'
+      export { liquids } from './packages/waterfall-core/src/sim/liquids'
+      export { sheetPages, sprayBank } from './packages/waterfall-core/src/ui/whitewater'
+      export { settingLocations } from './packages/waterfall-core/src/ui/setting-locations'
     `,
     resolveDir: process.cwd(),
   },
@@ -143,7 +143,7 @@ test('Random takes the water of the scene it draws, and only Remix and a lock ke
 })
 
 test('the shaders get the stain, and nothing else changes but the pigment of water', async () => {
-  const text = (await readFile('src/gpu/common.wgsl', 'utf8')).split('struct Globals {')[1].split('\n}')[0].replace(/\/\/[^\n]*/g, '')
+  const text = (await readFile('packages/waterfall-core/src/gpu/common.wgsl', 'utf8')).split('struct Globals {')[1].split('\n}')[0].replace(/\/\/[^\n]*/g, '')
   const fields = Array.from(text.matchAll(/(\w+):\s*(?:mat4x4f|vec4f|array)/g), ([, name]) => name)
   assert.equal(fields[fields.indexOf('stain') + 1], 'stainForm')
   const frame = (patch) => {

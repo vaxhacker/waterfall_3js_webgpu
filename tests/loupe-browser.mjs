@@ -12,7 +12,7 @@ const fixture = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      import { CascadeLab } from './src/main'
+      import { CascadeLab } from './packages/waterfall-core/src/main'
       class LoupeFixture extends CascadeLab {
         firstUpdated() {
           this.canvas = this.renderRoot.querySelector('canvas')
@@ -50,7 +50,7 @@ try {
       contentType: 'text/html',
       body: '<!doctype html><body style="margin:0;background:#061a21"><loupe-fixture style="height:100dvh"></loupe-fixture></body>',
     }))
-    await page.route(`${origin}frame`, route => route.fulfill({ path: process.env.LOUPE_FRAME ?? 'public/preview.webp' }))
+    await page.route(`${origin}frame`, route => route.fulfill({ path: process.env.LOUPE_FRAME ?? 'packages/waterfall-core/public/preview.webp' }))
     await page.goto(origin)
     await page.addScriptTag({ content:fixture.outputFiles[0].text })
     const app = page.locator('loupe-fixture')

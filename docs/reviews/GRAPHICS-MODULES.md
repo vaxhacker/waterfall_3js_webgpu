@@ -10,12 +10,12 @@ A bank used to remember how much sky was blocked but lost the direction of the w
 
 | Change | Start here | Contract |
 | --- | --- | --- |
-| Horizon samples or quantization | `src/gpu/bank-lightmap.ts`, `bakeBankLight` | Row-major grid in world XZ. R stores mean obstruction, G stores height, BA store signed XZ with neutral byte 128. |
+| Horizon samples or quantization | `packages/waterfall-core/src/gpu/bank-lightmap.ts`, `bakeBankLight` | Row-major grid in world XZ. R stores mean obstruction, G stores height, BA store signed XZ with neutral byte 128. |
 | Allocation and invalidation | `BankLightmap.update` and `destroy` in the same file | Each renderer owns one lazy map. A new heights array or changed spacing rebakes. A size change also replaces the binding. Terrain edits must replace the heights array. |
-| Projection and response | `src/gpu/bank-lightmap.wgsl` | Use binding 14, filter once, then decode. Apply height and edge fades. Keep the magnitude of the signed mean. |
-| Which surfaces receive it | `src/gpu/scene.wgsl` | Pass a world-space normal. A camera-facing flip on a two-sided leaf must leave its sky direction alone. |
-| Pass order and texture binding | `src/gpu/renderer.ts` | Sync the final terrain first. Invalidate cached groups only on a changed binding. Reuse on camera, slider and sun edits. |
-| Shader assembly | `src/gpu/pipelines.ts` | Include the file with the landscape shaders. Verify the entry points that actually use it after pruning. |
+| Projection and response | `packages/waterfall-core/src/gpu/bank-lightmap.wgsl` | Use binding 14, filter once, then decode. Apply height and edge fades. Keep the magnitude of the signed mean. |
+| Which surfaces receive it | `packages/waterfall-core/src/gpu/scene.wgsl` | Pass a world-space normal. A camera-facing flip on a two-sided leaf must leave its sky direction alone. |
+| Pass order and texture binding | `packages/waterfall-core/src/gpu/renderer.ts` | Sync the final terrain first. Invalidate cached groups only on a changed binding. Reuse on camera, slider and sun edits. |
+| Shader assembly | `packages/waterfall-core/src/gpu/pipelines.ts` | Include the file with the landscape shaders. Verify the entry points that actually use it after pruning. |
 
 At 256 × 256 the map costs 256 KiB per active renderer, up by 128 KiB. The default stays off. Turning the slider back down keeps an already allocated texture for reuse until destruction.
 

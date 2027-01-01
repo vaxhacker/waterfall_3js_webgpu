@@ -8,7 +8,7 @@ import { build, project } from './model.mjs'
 import { render } from './finish.mjs'
 import { poses, stride } from './poses.mjs'
 
-const guides = new URL('../../src/ui/ranch/guides.json', import.meta.url)
+const guides = new URL('../../packages/waterfall-core/src/ui/ranch/guides.json', import.meta.url)
 const studies = JSON.parse(readFileSync(guides, 'utf8'))
 const legs = [
   ['Near carpus', 'Near front fetlock', 'Near front sole'],
@@ -69,7 +69,7 @@ function sheet(name, frames, columns, width) {
       pixels.set(rgba.subarray(start, start + width * 4), ((y + row) * w + x) * 4)
     }
   }
-  const path = fileURLToPath(new URL(`../../src/ui/samples/ranch-${name}.webp`, import.meta.url))
+  const path = fileURLToPath(new URL(`../../packages/waterfall-core/src/ui/samples/ranch-${name}.webp`, import.meta.url))
   execFileSync('convert', [
     '-limit', 'thread', '1', '-size', `${w}x${h}`, '-depth', '8', 'rgba:-',
     '-define', 'webp:method=5', '-quality', '86', path,

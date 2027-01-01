@@ -5,11 +5,11 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { searchSettings, eqEngines, eqOversampling } from './src/ui/catalog'
-      export { numberEditor } from './src/ui/number-editors'
-      export { displayValue, literalValue } from './src/ui/parameter-help'
-      export { pathFor } from './src/ui/paths'
-      export { channelIds, deviceKeys, trackName } from './src/sim/insert-design'
+      export { searchSettings, eqEngines, eqOversampling } from './packages/waterfall-core/src/ui/catalog'
+      export { numberEditor } from './packages/waterfall-core/src/ui/number-editors'
+      export { displayValue, literalValue } from './packages/waterfall-core/src/ui/parameter-help'
+      export { pathFor } from './packages/waterfall-core/src/ui/paths'
+      export { channelIds, deviceKeys, trackName } from './packages/waterfall-core/src/sim/insert-design'
     `,
     resolveDir: process.cwd(),
   },

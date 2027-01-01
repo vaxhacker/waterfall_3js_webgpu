@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/sim/field-monitor.ts'],
+  entryPoints: ['packages/waterfall-core/src/sim/field-monitor.ts'],
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
 })
 const { createFieldMonitor } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
@@ -50,7 +50,7 @@ const { outputFiles: extras } = await build({
     contents: [
       'sim/rivet-kits', 'sim/audio-module', 'sim/field-library', 'sim/field-design', 'sim/field-player', 'sim/field-mic-design', 'sim/field-room', 'sim/config', 'sim/settings',
       'sim/modulation', 'sim/mixer', 'ui/instrument-catalog', 'ui/mixer-address',
-    ].map(name => `export * from './src/${name}'`).join('\n'),
+    ].map(name => `export * from './packages/waterfall-core/src/${name}'`).join('\n'),
   },
   platform:'node', format:'esm', bundle:true, write:false, minify:true, target:'es2022',
   define: { AudioWorkletNode: 'FieldDriver' },
@@ -343,8 +343,8 @@ test('Glass rain is a built-in quad take and survives a saved mic scene', async 
 
 test('takes have short previews, bounded audio and either credits or a local generator', async () => {
   const { readFile, stat } = await import('node:fs/promises')
-  const text = await readFile('public/THIRD-PARTY-NOTICES.txt', 'utf8')
-  const previews = JSON.parse(await readFile('src/ui/field-previews.json', 'utf8'))
+  const text = await readFile('packages/waterfall-core/public/THIRD-PARTY-NOTICES.txt', 'utf8')
+  const previews = JSON.parse(await readFile('packages/waterfall-core/src/ui/field-previews.json', 'utf8'))
   assert.match(text, /creativecommons.org\/publicdomain\/zero\/1.0\//)
   assert.equal(m.fieldRecordings[0].file, 'water')
   const peaks = new Set()
@@ -359,14 +359,14 @@ test('takes have short previews, bounded audio and either credits or a local gen
     const path = `audio/field/${file}.${format}`
     if (file !== 'glass-rain') assert.ok(text.includes(path), path)
     if (channels === 4) {
-      const opus = await readFile(`public/${path}`)
+      const opus = await readFile(`packages/waterfall-core/public/${path}`)
       assert.ok(opus.length < 800000)
       const head = opus.indexOf('OpusHead')
       assert.ok(head > 0)
       assert.equal(opus[head + 9], 4)
       continue
     }
-    const { size } = await stat(`public/${path}`)
+    const { size } = await stat(`packages/waterfall-core/public/${path}`)
     assert.ok(size > 600000 && size < 700000)
   }
   assert.equal(peaks.size, m.fieldRecordings.length)

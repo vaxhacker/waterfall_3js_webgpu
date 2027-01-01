@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles: [file] } = await build({
   stdin: {
     contents: ['sim/felis/conformation', 'sim/felis/pose', 'sim/felis/profile', 'ui/felis/stage', 'sim/felis/drink', 'sim/felis/coat', 'sim/felis/fibre', 'ui/felis/portrait',
-      'ui/felis/plate', 'ui/felis/drinking', 'ui/felis/skin', 'ui/felis/specimen', 'ui/felis/limb', 'ui/felis/torso'].map(path => `export * from './src/${path}'`).join('\n'),
+      'ui/felis/plate', 'ui/felis/drinking', 'ui/felis/skin', 'ui/felis/specimen', 'ui/felis/limb', 'ui/felis/torso'].map(path => `export * from './packages/waterfall-core/src/${path}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, format: 'esm', platform: 'node',

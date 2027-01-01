@@ -3,11 +3,11 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  stdin: { resolveDir: process.cwd(), contents: `export { layBlock, layStop } from './src/ui/river-block-map'
-    export { controls, defaults } from './src/sim/settings'
-    export { CameraRig } from './src/sim/camera'
-    export { riverPoint } from './src/sim/channel'
-    export { riverView } from './src/sim/river-view'` },
+  stdin: { resolveDir: process.cwd(), contents: `export { layBlock, layStop } from './packages/waterfall-core/src/ui/river-block-map'
+    export { controls, defaults } from './packages/waterfall-core/src/sim/settings'
+    export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+    export { riverPoint } from './packages/waterfall-core/src/sim/channel'
+    export { riverView } from './packages/waterfall-core/src/sim/river-view'` },
   bundle: true, write: false, format: 'esm', platform: 'node',
 })
 const { layBlock, layStop, controls, defaults, CameraRig, riverPoint, riverView } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)

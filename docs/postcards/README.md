@@ -1,6 +1,6 @@
 # Postcards from the Waterfall Co.
 
-[Front desk](../../README.md) · [Listening room](../audio/README.md) · [Source tour](../../src/README.md) · [The review archive](../reviews/README.md)
+[Front desk](../../README.md) · [Listening room](../audio/README.md) · [Source tour](../../packages/waterfall-core/src/README.md) · [The review archive](../reviews/README.md)
 
 *Dear home, the weather is beautiful. It is raining horizontally in the recording booth.*
 
@@ -126,7 +126,7 @@ Press **M** to find the house band. The river is on hold. Your mix is still here
 | --- | --- |
 | [![Agate rhythm controls over Multnomah Falls](agate.webp)](agate.webp) | [![The Sens0R mapping window over Multnomah Falls](sensor.webp)](sensor.webp) |
 
-One keeps time. The other knows when a stone hits the water. [Play bass with a skipped stone](../../src/audio/README.md#make-a-stone-play-bass).
+One keeps time. The other knows when a stone hits the water. [Play bass with a skipped stone](../../packages/waterfall-core/src/audio/README.md#make-a-stone-play-bass).
 
 ## The instrument bench
 

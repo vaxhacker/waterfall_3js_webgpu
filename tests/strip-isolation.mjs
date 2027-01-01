@@ -150,8 +150,8 @@ const browser = await launchChrome(quiet)
 try {
   const page = await soundPage(browser, `
     import { alone } from './build/ready-sounds.mjs'
-    import { SoundMixer } from './src/sim/sound-morph'
-    import { mixerBuses } from './src/sim/mixer'
+    import { SoundMixer } from './packages/waterfall-core/src/sim/sound-morph'
+    import { mixerBuses } from './packages/waterfall-core/src/sim/mixer'
     Object.assign(window, { alone, SoundMixer, mixerBuses })
   `)
   const errors = []

@@ -11,7 +11,7 @@ import { policy } from '../build/sdk-check.mjs'
 // The real chain with the real catalog. Its pictures are a browser check:
 // tests/sdk-music-picker-browser.mjs.
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
-const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+const { targets } = policy(manifest('packages/waterfall-core/sdk'), manifest('packages/waterfall-core/src'))
 const music = Object.entries(manifest('packages/waterfall-core/music').exports)
   .map(([id, file]) => ['@waterfallmusic/sdk' + id.slice(1), resolve('packages/waterfall-core/music', file)])
 const { outputFiles } = await build({

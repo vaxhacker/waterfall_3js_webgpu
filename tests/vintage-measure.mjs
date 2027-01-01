@@ -97,7 +97,7 @@ function fieldTest(m, clip, oversample) {
       '-loglevel',
       'error',
       '-i',
-      `public/audio/field/${clip}.mp3`,
+      `packages/waterfall-core/public/audio/field/${clip}.mp3`,
       '-ss',
       '5',
       '-t',
@@ -186,7 +186,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const { outputFiles } = await build({
     stdin: {
       contents: ['vintage-design', 'vintage-filter', 'vintage-kernel']
-        .map((k) => 'export * from "./src/sim/' + k + '"')
+        .map((k) => 'export * from "./packages/waterfall-core/src/sim/' + k + '"')
         .concat('export {matchedPair,prepareLoop} from "./tests/vintage-abx.mjs"')
         .join('\n'),
       resolveDir: process.cwd(),

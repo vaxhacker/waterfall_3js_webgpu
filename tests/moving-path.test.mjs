@@ -5,14 +5,14 @@ import { studio } from './moving-graph.mjs'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    export { createEqualizer } from './src/sim/eq-graph'
-    export { autoThreshold, filterChoices, eqCurve, eqDelay, eqPlan, outputEQDefaults, spectralShape } from './src/sim/equalizer'
-    export { followEQ } from './src/sim/insert'
-    export { plainScope } from './src/sim/eq-graph'
-    export { dynamicProcessor } from './src/audio/dynamic-eq'
-    export { spectralProcessor } from './src/audio/spectral-eq'
-    export { designMoving } from './src/sim/moving-path'
-    export { atRenderStop, openRenderStops } from './src/sim/audio-nodes'
+    export { createEqualizer } from './packages/waterfall-core/src/sim/eq-graph'
+    export { autoThreshold, filterChoices, eqCurve, eqDelay, eqPlan, outputEQDefaults, spectralShape } from './packages/waterfall-core/src/sim/equalizer'
+    export { followEQ } from './packages/waterfall-core/src/sim/insert'
+    export { plainScope } from './packages/waterfall-core/src/sim/eq-graph'
+    export { dynamicProcessor } from './packages/waterfall-core/src/audio/dynamic-eq'
+    export { spectralProcessor } from './packages/waterfall-core/src/audio/spectral-eq'
+    export { designMoving } from './packages/waterfall-core/src/sim/moving-path'
+    export { atRenderStop, openRenderStops } from './packages/waterfall-core/src/sim/audio-nodes'
   ` },
   bundle: true, write: false, format: 'esm', target: 'es2022', loader: { '.css': 'text' },
 })

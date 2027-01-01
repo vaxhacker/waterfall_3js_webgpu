@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles, metafile } = await build({
-  entryPoints: ['src/ui/window-controller.ts'],
+  entryPoints: ['packages/waterfall-core/src/ui/window-controller.ts'],
   bundle: true, write: false, platform: 'node', format: 'esm', metafile: true,
 })
 const { WindowController } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
@@ -50,7 +50,7 @@ function desk() {
 }
 
 test('window activation can run without the simulator, app catalog or a DOM', () => {
-  assert.deepEqual(Object.keys(metafile.inputs), ['src/ui/window-controller.ts'])
+  assert.deepEqual(Object.keys(metafile.inputs), ['packages/waterfall-core/src/ui/window-controller.ts'])
 })
 
 test('Escape falls back through the last instrument and studios, independently of menu order', async () => {

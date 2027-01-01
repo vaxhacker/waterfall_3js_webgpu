@@ -10,7 +10,7 @@ import { studioExports } from './the-squirts/page/studio.mjs'
 
 const { outputFiles } = await build({
   stdin: {
-    resolveDir: 'src/ui',
+    resolveDir: 'packages/waterfall-core/src/ui',
     contents: `export * from './reference/graph-plot'
       export * from './reference/column-chart'
       export * from '../../tests/the-squirts/page/heat-map'

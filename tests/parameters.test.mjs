@@ -5,12 +5,12 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { legacyControlKey } from './src/sim/legacy-controls'
-      export { defaults } from './src/sim/settings'
-      export { advice } from './src/ui/advice'
-      export { searchSettings, settingLabel } from './src/ui/catalog'
-      export { searchPaths, inspectorPath, inspectorGroup } from './src/ui/paths'
-      export { presetHint, sectionHint } from './src/ui/parameter-help'
+      export { legacyControlKey } from './packages/waterfall-core/src/sim/legacy-controls'
+      export { defaults } from './packages/waterfall-core/src/sim/settings'
+      export { advice } from './packages/waterfall-core/src/ui/advice'
+      export { searchSettings, settingLabel } from './packages/waterfall-core/src/ui/catalog'
+      export { searchPaths, inspectorPath, inspectorGroup } from './packages/waterfall-core/src/ui/paths'
+      export { presetHint, sectionHint } from './packages/waterfall-core/src/ui/parameter-help'
     `,
     resolveDir: process.cwd(),
   },

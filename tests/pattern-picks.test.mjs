@@ -6,13 +6,13 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-    export {patternPicks} from './src/sim/pattern-picks'
-    export {assignable} from './src/sim/destinations'
-    export {Crossfader} from './src/sim/crossfader'
-    export {growthAt} from './src/sim/growth'
-    export {macros} from './src/sim/macros'
-    export {controls,preset,presets} from './src/sim/settings'
-    export {goesAlong, morph, SlideTrack} from './src/sim/slides'
+    export {patternPicks} from './packages/waterfall-core/src/sim/pattern-picks'
+    export {assignable} from './packages/waterfall-core/src/sim/destinations'
+    export {Crossfader} from './packages/waterfall-core/src/sim/crossfader'
+    export {growthAt} from './packages/waterfall-core/src/sim/growth'
+    export {macros} from './packages/waterfall-core/src/sim/macros'
+    export {controls,preset,presets} from './packages/waterfall-core/src/sim/settings'
+    export {goesAlong, morph, SlideTrack} from './packages/waterfall-core/src/sim/slides'
   `,
   },
   bundle: true,
@@ -38,7 +38,7 @@ const own = (s) => picks.map((key) => s[key])
 test('every seed is on the list of patterns', () => {
   const seeds = Object.keys(controls).filter((key) => assignable(key) && isSeed(key))
   assert.ok(seeds.length > 13)
-  assert.deepEqual(seeds.filter((key) => !patternPicks.has(key)), [], 'add the new seed to src/sim/pattern-picks.ts')
+  assert.deepEqual(seeds.filter((key) => !patternPicks.has(key)), [], 'add the new seed to packages/waterfall-core/src/sim/pattern-picks.ts')
   for (const key of picks) assert.ok(controls[key] && assignable(key), `${key} is no setting that a morph could move`)
 })
 
@@ -53,7 +53,7 @@ test('a new count in the picture is either a pattern or known to be safe', () =>
   const counts = Object.keys(controls).filter((key) =>
     assignable(key) && !/^(audio|chain)/.test(key) && controls[key][3] === 1 && !controls[key][4])
   assert.deepEqual(counts.filter((key) => !patternPicks.has(key)).sort(), safe.sort(),
-    'put a count that lays anything out again into src/sim/pattern-picks.ts')
+    'put a count that lays anything out again into packages/waterfall-core/src/sim/pattern-picks.ts')
 })
 
 /** The rates that go along into the next scene when someone sets them on the way. */

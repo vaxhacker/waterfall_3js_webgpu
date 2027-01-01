@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    export * from './src/audio/pcm-master'
+    export * from './packages/waterfall-core/src/audio/pcm-master'
     export { fourier } from '@waterfallsim/sdk/audio/fourier'
   ` },
   bundle: true, write: false, minify: true, platform: 'neutral', target: 'es2022', format: 'esm',

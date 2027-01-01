@@ -6,17 +6,17 @@ import { Ray, Vector3 } from 'three'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { CameraRig } from './src/sim/camera'
-      export { preset, presets, withLiquid } from './src/sim/settings'
-      export { Simulation } from './src/sim/dynamics'
-      export { pickRiver, riverAt, riverPoint, riverCeiling, lipDraft, lipRun, stationVelocity } from './src/sim/channel'
-      export { acrossAt, riverSection, shaped } from './src/sim/river-line'
-      export { jetSection } from './src/sim/nappe'
-      export { riverFlow } from './src/sim/discharge'
-      export { whirlField, whirlAt } from './src/sim/whirlpool'
-      export { grainRestitution } from './src/sim/sand'
-      export { fieldKey } from './src/gpu/field'
-      export { landscape } from './src/gpu/landscape'
+      export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+      export { preset, presets, withLiquid } from './packages/waterfall-core/src/sim/settings'
+      export { Simulation } from './packages/waterfall-core/src/sim/dynamics'
+      export { pickRiver, riverAt, riverPoint, riverCeiling, lipDraft, lipRun, stationVelocity } from './packages/waterfall-core/src/sim/channel'
+      export { acrossAt, riverSection, shaped } from './packages/waterfall-core/src/sim/river-line'
+      export { jetSection } from './packages/waterfall-core/src/sim/nappe'
+      export { riverFlow } from './packages/waterfall-core/src/sim/discharge'
+      export { whirlField, whirlAt } from './packages/waterfall-core/src/sim/whirlpool'
+      export { grainRestitution } from './packages/waterfall-core/src/sim/sand'
+      export { fieldKey } from './packages/waterfall-core/src/gpu/field'
+      export { landscape } from './packages/waterfall-core/src/gpu/landscape'
     `,
     resolveDir: process.cwd(),
   },

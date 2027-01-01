@@ -220,8 +220,8 @@ const options = {
       'sim/modulation',
       'ui/water-light',
     ]
-      .map((k) => 'export * from "./src/' + k + '"')
-      .concat("export {initialPattern as videoPattern, target as sequencerTarget} from './src/sim/px24'")
+      .map((k) => 'export * from "./packages/waterfall-core/src/' + k + '"')
+      .concat("export {initialPattern as videoPattern, target as sequencerTarget} from './packages/waterfall-core/src/sim/px24'")
       .concat("import { DataUtils } from 'three'; export const halfToFloat = DataUtils.fromHalfFloat")
       .join('\n'),
     resolveDir: process.cwd(),

@@ -6,9 +6,9 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export * from './src/sim/render-priority'
-      export { CoveragePipelines } from './src/gpu/coverage'
-      export { pipelineCache } from './src/gpu/pipeline-cache'
+      export * from './packages/waterfall-core/src/sim/render-priority'
+      export { CoveragePipelines } from './packages/waterfall-core/src/gpu/coverage'
+      export { pipelineCache } from './packages/waterfall-core/src/gpu/pipeline-cache'
     `,
   },
   bundle: true, format: 'esm', write: false,

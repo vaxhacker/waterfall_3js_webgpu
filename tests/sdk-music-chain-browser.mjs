@@ -25,7 +25,7 @@ const page = (await mixerPage('waterfallmusic', picture)).replace('<script type=
 const server = createServer((request, response) => {
   const [type, body] = request.url === '/' ? ['text/html', page]
     : request.url === '/main.js' ? ['text/javascript', script]
-      : request.url.endsWith('.webp') ? ['image/webp', readFileSync('public/' + picture)] : ['text/plain', '']
+      : request.url.endsWith('.webp') ? ['image/webp', readFileSync('packages/waterfall-core/public/' + picture)] : ['text/plain', '']
   response.writeHead(200, { 'content-type': type })
   response.end(body)
 })

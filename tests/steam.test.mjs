@@ -6,15 +6,15 @@ import { Vector3 } from 'three'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { CameraRig } from './src/sim/camera'
-      export { sceneJSON, restoreScene, validateSettings } from './src/sim/config'
-      export { Simulation } from './src/sim/dynamics'
-      export { PIT } from './src/sim/hearth'
-      export { defaults, preset, presets } from './src/sim/settings'
-      export { pickHearth, steamDefaults, steamKeys } from './src/sim/steam'
-      export { quenchEnergy } from './src/sim/thermal'
-      export { Terrain } from './src/sim/terrain'
-      export { landscape } from './src/gpu/landscape'
+      export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+      export { sceneJSON, restoreScene, validateSettings } from './packages/waterfall-core/src/sim/config'
+      export { Simulation } from './packages/waterfall-core/src/sim/dynamics'
+      export { PIT } from './packages/waterfall-core/src/sim/hearth'
+      export { defaults, preset, presets } from './packages/waterfall-core/src/sim/settings'
+      export { pickHearth, steamDefaults, steamKeys } from './packages/waterfall-core/src/sim/steam'
+      export { quenchEnergy } from './packages/waterfall-core/src/sim/thermal'
+      export { Terrain } from './packages/waterfall-core/src/sim/terrain'
+      export { landscape } from './packages/waterfall-core/src/gpu/landscape'
     `,
     resolveDir: process.cwd(),
   },

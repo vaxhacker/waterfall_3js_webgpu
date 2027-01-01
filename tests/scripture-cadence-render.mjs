@@ -8,14 +8,14 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      import { scriptureVoice } from './src/sim/scripture'
-      import { composeLine } from './src/sim/scripture-cadence'
-      import { scriptureCuts, scripturePresets } from './src/sim/scripture-design'
-      import { markWords, scriptureLine } from './src/sim/scripture-words'
-      import { startingPhrase } from './src/sim/scripture-phrase'
-      import { audioNodes } from './src/sim/audio-nodes'
-      import { PulseClock } from './src/sim/pulse-clock'
-      import { defaults } from './src/sim/settings'
+      import { scriptureVoice } from './packages/waterfall-core/src/sim/scripture'
+      import { composeLine } from './packages/waterfall-core/src/sim/scripture-cadence'
+      import { scriptureCuts, scripturePresets } from './packages/waterfall-core/src/sim/scripture-design'
+      import { markWords, scriptureLine } from './packages/waterfall-core/src/sim/scripture-words'
+      import { startingPhrase } from './packages/waterfall-core/src/sim/scripture-phrase'
+      import { audioNodes } from './packages/waterfall-core/src/sim/audio-nodes'
+      import { PulseClock } from './packages/waterfall-core/src/sim/pulse-clock'
+      import { defaults } from './packages/waterfall-core/src/sim/settings'
       window.speech = { scriptureVoice, composeLine, scriptureCuts, scripturePresets, markWords, scriptureLine, startingPhrase, audioNodes, PulseClock, defaults }
     `,
   },
@@ -30,7 +30,7 @@ try {
     const name = new URL(route.request().url()).pathname.slice(1)
     if (!name) return route.fulfill({ contentType: 'text/html', body: '<!doctype html><body></body>' })
     if (!/^audio\/scripture\/[a-z0-9-]+\.mp3$/.test(name)) return route.abort()
-    return route.fulfill({ path: `public/${name}`, contentType: 'audio/mpeg' })
+    return route.fulfill({ path: `packages/waterfall-core/public/${name}`, contentType: 'audio/mpeg' })
   })
   await page.goto('https://cascade.test/')
   await page.addScriptTag({ content: outputFiles[0].text })

@@ -6,16 +6,16 @@ import { litStyles } from '../build/styles.mjs'
 export async function checkDeviceElements(browser) {
   const { outputFiles, metafile } = await build({
     stdin: { resolveDir: process.cwd(), contents: `
-      import './src/ui/device-badge'
-      import './src/ui/device-snapshots'
-      import './src/ui/peak-bank'
-      import './src/ui/response-plot'
-      import './src/ui/audio-format-picker'
+      import './packages/waterfall-core/src/ui/device-badge'
+      import './packages/waterfall-core/src/ui/device-snapshots'
+      import './packages/waterfall-core/src/ui/peak-bank'
+      import './packages/waterfall-core/src/ui/response-plot'
+      import './packages/waterfall-core/src/ui/audio-format-picker'
     ` },
     bundle: true, write: false, metafile: true, minify: true, target: 'es2022', plugins: [litStyles],
   })
   for (const file of Object.keys(metafile.inputs)) {
-    assert.doesNotMatch(file, /^src\/(sim|gpu)\/|limiter-device|lamejs|media-export/)
+    assert.doesNotMatch(file, /^packages\/waterfall-core\/src\/(sim|gpu)\/|limiter-device|lamejs|media-export/)
   }
   const page = await browser.newPage({ viewport: { width: 340, height: 760 } })
   try {

@@ -7,7 +7,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: ['settings', 'config', 'share', 'camera', 'dynamics', 'crossfader', 'modulation',
       'riptide-design', 'mistbank-design', 'undertow-design', 'effect-chains', 'insert-design', 'rack-edit', 'audio-timing']
-      .map(name => `export * from './src/sim/${name}'`).join('\n') + "\nexport * from './src/ui/studio-options'\nexport * from './src/ui/mistbank-clock'",
+      .map(name => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n') + "\nexport * from './packages/waterfall-core/src/ui/studio-options'\nexport * from './packages/waterfall-core/src/ui/mistbank-clock'",
   },
   bundle: true, minify: true, platform: 'node', format: 'esm', write: false,
 })

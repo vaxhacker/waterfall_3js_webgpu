@@ -8,21 +8,21 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { defaults, controls, looks, beds, preset } from './src/sim/settings'
-      export { surfaceResponse, Simulation } from './src/sim/dynamics'
-      export { CameraRig } from './src/sim/camera'
-      export { restoreScene, sceneJSON } from './src/sim/config'
-      export { shareURL, readShare } from './src/sim/share'
-      export { applyPatch, exactValue } from './src/sim/recipe'
-      export { assignable } from './src/sim/modulation'
-      export { prints, printRecipe, textureControls } from './src/sim/textures'
-      export { drawing, drawingRecipes } from './src/sim/drawing'
-      export * from './src/sim/texture-programs'
-      export { instrumentFor, instruments } from './src/ui/instrument-catalog'
-      export { instrumentEntry } from './src/ui/instrument-entry'
-      export { searchPaths } from './src/ui/paths'
-      export { searchSettings, settingLabel } from './src/ui/catalog'
-      export { findApps } from './src/ui/app-directory'
+      export { defaults, controls, looks, beds, preset } from './packages/waterfall-core/src/sim/settings'
+      export { surfaceResponse, Simulation } from './packages/waterfall-core/src/sim/dynamics'
+      export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+      export { restoreScene, sceneJSON } from './packages/waterfall-core/src/sim/config'
+      export { shareURL, readShare } from './packages/waterfall-core/src/sim/share'
+      export { applyPatch, exactValue } from './packages/waterfall-core/src/sim/recipe'
+      export { assignable } from './packages/waterfall-core/src/sim/modulation'
+      export { prints, printRecipe, textureControls } from './packages/waterfall-core/src/sim/textures'
+      export { drawing, drawingRecipes } from './packages/waterfall-core/src/sim/drawing'
+      export * from './packages/waterfall-core/src/sim/texture-programs'
+      export { instrumentFor, instruments } from './packages/waterfall-core/src/ui/instrument-catalog'
+      export { instrumentEntry } from './packages/waterfall-core/src/ui/instrument-entry'
+      export { searchPaths } from './packages/waterfall-core/src/ui/paths'
+      export { searchSettings, settingLabel } from './packages/waterfall-core/src/ui/catalog'
+      export { findApps } from './packages/waterfall-core/src/ui/app-directory'
     `,
   },
   loader: { '.bin': 'binary' },

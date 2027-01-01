@@ -11,7 +11,7 @@ const devices = ['undertow', 'riptide', 'fumarole', 'limiter']
 const { outputFiles } = await build({
   stdin: {
     contents: devices.flatMap(name => ['design', 'processor']
-      .map(part => `export * from './src/sim/${name}-${part}'`)).join('\n'),
+      .map(part => `export * from './packages/waterfall-core/src/sim/${name}-${part}'`)).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true, platform: 'node', format: 'esm', target: 'es2022', minify: true, write: false,

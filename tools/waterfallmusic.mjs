@@ -19,9 +19,9 @@ const shortcuts = '.new   .tabs   .tab N   .close   .reopen   .history   .help  
 // handles paths, terminal input and output. None become interpreter globals.
 async function openDesk(song) {
   const root = fileURLToPath(new URL('..', import.meta.url))
-  const studio = JSON.parse(await readFile(resolve(root, 'src/package.json'), 'utf8'))
+  const studio = JSON.parse(await readFile(resolve(root, 'packages/waterfall-core/src/package.json'), 'utf8'))
   const alias = Object.fromEntries(Object.entries(studio.exports).map(([key, file]) =>
-    [studio.name + key.slice(1), resolve(root, 'src', file)]))
+    [studio.name + key.slice(1), resolve(root, 'packages/waterfall-core/src', file)]))
   const { outputFiles } = await build({
     absWorkingDir: root, alias,
     stdin: { resolveDir: resolve(root, 'packages/waterfall-core/music'), contents: `

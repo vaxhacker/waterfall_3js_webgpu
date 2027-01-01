@@ -7,9 +7,9 @@ import { runInNewContext } from 'node:vm'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: "export * from './src/ui/space-display'\n" +
+    contents: "export * from './packages/waterfall-core/src/ui/space-display'\n" +
       ['space-design', 'space-insert', 'spacedub', 'space-echo', 'comb-filter', 'insert-design', 'effect-chains', 'rack-edit', 'settings',
-        'config', 'share', 'modulation', 'camera', 'dynamics', 'crossfader'].map(name => `export * from './src/sim/${name}'`).join('\n'),
+        'config', 'share', 'modulation', 'camera', 'dynamics', 'crossfader'].map(name => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n'),
   },
   bundle: true, minify: true, format: 'esm', platform: 'node', target: 'es2022', write: false,
 })

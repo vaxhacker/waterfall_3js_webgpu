@@ -12,15 +12,15 @@ const api = new API()
 after(() => api.close())
 const read = path => JSON.parse(readFileSync(path + '/package.json', 'utf8'))
 const musicManifest = read(music.root)
-const rules = policy(read('packages/sdk'), read('src'), read('packages/donut'), [musicManifest, read(libraries.phosphor.root)])
-const editor = 'src/ui/new-editor.ts'
+const rules = policy(read('packages/waterfall-core/sdk'), read('packages/waterfall-core/src'), read('packages/donut'), [musicManifest, read(libraries.phosphor.root)])
+const editor = 'packages/waterfall-core/src/ui/new-editor.ts'
 const parse = (code, file = editor) => importsOf(api, file, code)
 const compare = next => next.map(edge => classify(edge, rules)).filter(Boolean)
 
 test('an example cannot disguise a private import, the app launcher or an escaping path as a library', () => {
   const manifest = read('examples/map')
   const verify = patch => libraryModules('map', { ...manifest, ...patch })
-  for (const target of ['../mixer/transport.ts','./main.ts','./lib/../studio.ts','./src/private.js','./studio.ts?raw']) {
+  for (const target of ['../mixer/transport.ts','./main.ts','./lib/../studio.ts','./packages/waterfall-core/src/private.js','./studio.ts?raw']) {
     assert.throws(() => verify({ exports: { './fake': target } }))
   }
   assert.throws(() => verify({ name: '@waterfallsim/sdk' }))
@@ -129,7 +129,7 @@ test('examples and Studio use the shared tool registrar and never evaluate brows
     const [violation] = compare(parse(source, 'examples/controls/main.ts'))
     assert.match(violation.error, /SDK WaterfallScript interpreter/)
   }
-  assert.deepEqual(compare(parse('registry.registerTool(tool)', 'packages/sdk/webmcp.ts')), [])
+  assert.deepEqual(compare(parse('registry.registerTool(tool)', 'packages/waterfall-core/sdk/webmcp.ts')), [])
   assert.deepEqual(compare(parse("import { appAutomation } from '@waterfallsim/sdk/automation'", 'examples/notes/main.ts')), [])
 })
 
@@ -187,41 +187,41 @@ test('explain each violation at its source line, including re-exports and import
 
 test('hosts, implementations and examples cannot bypass public names', () => {
   for (const [file, source] of [
-    ['src/main.ts', "import './lab'"],
-    ['src/ui/designer-worker.ts', "import './designer-paint'"],
+    ['packages/waterfall-core/src/main.ts', "import './lab'"],
+    ['packages/waterfall-core/src/ui/designer-worker.ts', "import './designer-paint'"],
     [editor, "export * from './range-field.js'"],
     [editor, "import '@waterfallsim/donut/math'"],
     ['packages/donut/scene.ts', "import '@waterfallsim/donut/desktop'"],
     ['packages/donut/math/sum.ts', "import '@waterfallsim/studio/ui/icons'"],
     ['examples/donut/main.ts', "import '@waterfallsim/donut/src/scene'"],
     ['packages/donut/apps.ts', "import './scene'"],
-    ['packages/donut/apps.ts', "import '../../src/ui/styles/encascada-book.css'"],
+    ['packages/donut/apps.ts', "import '../../packages/waterfall-core/src/ui/styles/encascada-book.css'"],
     ['packages/donut/internal.ts', "import '@waterfallsim/donut/math'"],
     [editor, "import type { X } from '@waterfallsim/sdk/internal'"],
     [editor, "import '@waterfallsim/studio/src/lab'"],
     [editor, "import '../main'"],
-    ['src/sim/eq-graph.ts', "import type { Settings } from './settings'"],
-    ['src/sim/eq-graph.ts', "import './audio-nodes'"],
-    ['src/sim/new.ts', "import '@waterfallsim/studio/ui/eq-plot'"],
-    ['src/sim/new.ts', "import '@waterfallsim/studio/app/launch'"],
-    ['src/sim/new.ts', "import '@waterfallsim/sdk/controls'"],
-    ['src/sim/new.ts', "import '@waterfallsim/sdk/dot-matrix'"],
-    ['src/sim/new.ts', "import '@waterfallsim/sdk/dot-matrix/controls'"],
+    ['packages/waterfall-core/src/sim/eq-graph.ts', "import type { Settings } from './settings'"],
+    ['packages/waterfall-core/src/sim/eq-graph.ts', "import './audio-nodes'"],
+    ['packages/waterfall-core/src/sim/new.ts', "import '@waterfallsim/studio/ui/eq-plot'"],
+    ['packages/waterfall-core/src/sim/new.ts', "import '@waterfallsim/studio/app/launch'"],
+    ['packages/waterfall-core/src/sim/new.ts', "import '@waterfallsim/sdk/controls'"],
+    ['packages/waterfall-core/src/sim/new.ts', "import '@waterfallsim/sdk/dot-matrix'"],
+    ['packages/waterfall-core/src/sim/new.ts', "import '@waterfallsim/sdk/dot-matrix/controls'"],
     ['examples/calculator/main.ts', "import './app.ts'"],
     ['examples/calculator/main.ts', "import '@calculatorsimulator/sdk/private'"],
-    ['examples/extra/helper.ts', "export * from '../../src/sim/settings'"],
+    ['examples/extra/helper.ts', "export * from '../../packages/waterfall-core/src/sim/settings'"],
     ['examples/extra/main.ts', "import '../notes/main'"],
-    [music.root + '/desktop.ts', "import '../../../src/ui/studio-window'"],
-    ['examples/waterfallsim/tools.ts', "import type { CascadeLab } from '../../src/main'"],
+    [music.root + '/desktop.ts', "import '../../../packages/waterfall-core/src/ui/studio-window'"],
+    ['examples/waterfallsim/tools.ts', "import type { CascadeLab } from '../../packages/waterfall-core/src/main'"],
     ['examples/video/main.ts', "import '@waterfallsim/studio/src/gpu/video-effects'"],
     [editor, 'const load = () => import(path)'],
     [editor, "const load = () => import('./' + name)"],
     [editor, "const mod = require('./private')"],
     [editor, "import.meta.resolve('./file')"],
-    ['packages/sdk/controls.ts', "export { rangeField } from '../../src/ui/range-field'"],
-    ['src/controls/gamepads.ts', "import './input-names'"],
-    ['src/sim/eq-graph.ts', "import './equalizer'"],
-    ['src/sim/new.ts', "import '@waterfallsim/sdk/controls/range'"],
+    ['packages/waterfall-core/sdk/controls.ts', "export { rangeField } from '../../packages/waterfall-core/src/ui/range-field'"],
+    ['packages/waterfall-core/src/controls/gamepads.ts', "import './input-names'"],
+    ['packages/waterfall-core/src/sim/eq-graph.ts', "import './equalizer'"],
+    ['packages/waterfall-core/src/sim/new.ts', "import '@waterfallsim/sdk/controls/range'"],
     [editor, '/// <reference path="../main.ts" />'],
   ]) {
     const edges = parse(source, file)
@@ -235,11 +235,11 @@ test('public calls, static resources and example-owned code pass', () => {
     ...parse("import '@waterfallsim/donut/desktop'", 'examples/donut/main.ts'),
     ...parse("import type { Settings } from '@waterfallsim/studio/scene/settings'"),
     ...parse("import './editor.css'"),
-    ...parse("import '@waterfallsim/sdk/dot-matrix/frame'", 'src/sim/new.ts'),
+    ...parse("import '@waterfallsim/sdk/dot-matrix/frame'", 'packages/waterfall-core/src/sim/new.ts'),
     ...parse("import '@calculatorsimulator/sdk/app'", 'examples/calculator/main.ts'),
     ...parse("import '@waterfallsim/studio/ui/eq-plot'"),
-    ...parse("export { rangeField } from '@waterfallsim/sdk/controls/range'", 'packages/sdk/controls.ts'),
-    ...parse("import '@waterfallsim/sdk/audio/nodes'", 'src/sim/eq-graph.ts'),
+    ...parse("export { rangeField } from '@waterfallsim/sdk/controls/range'", 'packages/waterfall-core/sdk/controls.ts'),
+    ...parse("import '@waterfallsim/sdk/audio/nodes'", 'packages/waterfall-core/src/sim/eq-graph.ts'),
     ...parse("import '@waterfallmusic/sdk/clip-transport'", 'examples/mixer/main.ts'),
     ...parse("import '@waterfallsim/sdk/audio/eq'", music.root + '/transport.ts'),
     ...parse("import { Desktop } from '@waterfallsim/studio/ui/desktop'", music.root + '/desktop.ts'),
@@ -253,17 +253,17 @@ test('the default CLI rejects existing and unused code without Git or a baseline
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
   const write = (file, contents) => writeFileSync(join(cwd, file), contents)
   const run = (...args) => spawnSync(process.execPath, [resolve('build/sdk-check.mjs'), ...args], { cwd, encoding: 'utf8' })
-  const dirs = ['src/sim', 'src/ui', 'packages/sdk', 'packages/donut', music.root, libraries.phosphor.root, 'examples/mixer']
+  const dirs = ['packages/waterfall-core/src/sim', 'packages/waterfall-core/src/ui', 'packages/waterfall-core/sdk', 'packages/donut', music.root, libraries.phosphor.root, 'examples/mixer']
   for (const dir of dirs) mkdirSync(join(cwd, dir), { recursive: true })
   write(libraries.phosphor.root + '/package.json', JSON.stringify({ name: '@phosphor/sdk', exports: { './model': './model.ts' } }))
   write(libraries.phosphor.root + '/model.ts', 'export const model = 1')
   write(music.root + '/package.json', JSON.stringify({ name: music.name, exports: { './host': './host.ts' } }))
   write(music.root + '/host.ts', 'export const host = 1')
   write('packages/donut/package.json', JSON.stringify({ name: '@waterfallsim/donut', exports: {} }))
-  write('packages/sdk/package.json', JSON.stringify({ name: '@waterfallsim/sdk', exports: {} }))
-  write('src/package.json', JSON.stringify({ name: '@waterfallsim/studio', exports: { './scene/settings': './sim/settings.ts' } }))
+  write('packages/waterfall-core/sdk/package.json', JSON.stringify({ name: '@waterfallsim/sdk', exports: {} }))
+  write('packages/waterfall-core/src/package.json', JSON.stringify({ name: '@waterfallsim/studio', exports: { './scene/settings': './sim/settings.ts' } }))
   write('tsconfig.json', JSON.stringify({ compilerOptions: { paths: {} } }))
-  write('src/sim/settings.ts', 'export interface Settings {}')
+  write('packages/waterfall-core/src/sim/settings.ts', 'export interface Settings {}')
   write(editor, "import type { Settings } from '../sim/settings'")
   assert.equal(run().status, 1)
   assert.equal(run('--strict').status, 1)
@@ -271,14 +271,14 @@ test('the default CLI rejects existing and unused code without Git or a baseline
   write(editor, "import type { Settings } from '@waterfallsim/studio/scene/settings'")
   const valid = run()
   assert.equal(valid.status, 0, valid.stderr)
-  write('src/ui/unused.ts', "\nexport type { Settings } from '../sim/settings'")
+  write('packages/waterfall-core/src/ui/unused.ts', "\nexport type { Settings } from '../sim/settings'")
   const regression = run()
   assert.equal(regression.status, 1)
   assert.match(regression.stderr, /src\/ui\/unused.ts:2.*@waterfallsim\/studio\/scene\/settings/)
   const report = JSON.parse(readFileSync(join(cwd, '.cache/sdk/architecture.json'), 'utf8'))
   assert.equal(report.violations.length, 1)
   assert.equal(report.publicImports, 1)
-  write('src/ui/unused.ts', '')
+  write('packages/waterfall-core/src/ui/unused.ts', '')
   write(music.root + '/host.ts', "import '@waterfallmusic/sdk/hidden'")
   assert.match(run().stderr, /packages\/waterfall-core\/music\/host.ts:1.*@waterfallmusic\/sdk\/hidden/)
   write(music.root + '/host.ts', '')
@@ -299,7 +299,7 @@ test('WaterfallSim and its processors cannot load the WaterfallMusic catalog', (
   const modules = [
     '', '/host', '/devices/bank', '/generators/bank', '/constellation/bank', '/guitar/face', '/elements', '/processors',
   ]
-  for (const file of ['src/main.ts', 'src/launch.ts', 'src/sim/sound-studio.ts', 'src/audio/mastering-worklet.ts', editor]) {
+  for (const file of ['packages/waterfall-core/src/main.ts', 'packages/waterfall-core/src/launch.ts', 'packages/waterfall-core/src/sim/sound-studio.ts', 'packages/waterfall-core/src/audio/mastering-worklet.ts', editor]) {
     for (const module of modules) {
       const name = '@waterfallmusic/sdk' + module
       for (const code of [`import '${name}'`, `import('${name}')`, `export * from '${name}'`])

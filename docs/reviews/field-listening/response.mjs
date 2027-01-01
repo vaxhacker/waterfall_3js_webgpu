@@ -1,8 +1,8 @@
-import { landscapes } from '../../../src/gpu/cache'
-import { preset, presets } from '../../../src/sim/settings'
-import { areaResponse } from '../../../src/sim/environmental-acoustics'
-import { pictureKey } from '../../../src/sim/shipped-pictures'
-import shipped from '../../../src/sim/shipped-pictures.json'
+import { landscapes } from '../../../packages/waterfall-core/src/gpu/cache'
+import { preset, presets } from '../../../packages/waterfall-core/src/sim/settings'
+import { areaResponse } from '../../../packages/waterfall-core/src/sim/environmental-acoustics'
+import { pictureKey } from '../../../packages/waterfall-core/src/sim/shipped-pictures'
+import shipped from '../../../packages/waterfall-core/src/sim/shipped-pictures.json'
 
 const index = presets.findIndex(p => p.name === 'Hidden Sanctuary')
 const s = preset(index)

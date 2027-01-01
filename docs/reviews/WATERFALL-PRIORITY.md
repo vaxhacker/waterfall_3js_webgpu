@@ -2,7 +2,7 @@
 
 The loading view shows the falling sheet, terrain, sky and broad pool motion from its first frame. After two moving frames it can spend more work on foam and ripples, then rock texture, then haze and glints. The full renderer replaces it as soon as the selected scene is ready, even if the preview has just started.
 
-The [priority policy](../../src/sim/render-priority.ts) advances only when the previous draw completed in time for another regular frame. A late frame holds the current level. A hidden tab cannot accumulate detail credit. A scene switch starts a new sequence. A paused or reduced-motion opening gets the finished preview in a single draw. Light and lower device limits use a smaller surface and slower cadence. Full only skips this view.
+The [priority policy](../../packages/waterfall-core/src/sim/render-priority.ts) advances only when the previous draw completed in time for another regular frame. A late frame holds the current level. A hidden tab cannot accumulate detail credit. A scene switch starts a new sequence. A paused or reduced-motion opening gets the finished preview in a single draw. Light and lower device limits use a smaller surface and slower cadence. Full only skips this view.
 
 ## Desktop
 

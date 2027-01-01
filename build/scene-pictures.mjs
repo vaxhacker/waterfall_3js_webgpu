@@ -48,7 +48,7 @@ if (wanted.length) {
   const server = createServer(async (request, response) => {
     const path = normalize(decodeURIComponent(new URL(request.url, 'http://localhost').pathname))
     try {
-      const body = await readFile(join(path.startsWith('/gallery/') ? 'public' : 'dist', path === '/' ? 'index.html' : path))
+      const body = await readFile(join(path.startsWith('/gallery/') ? 'packages/waterfall-core/public' : 'dist', path === '/' ? 'index.html' : path))
       response.writeHead(200, { 'content-type': types[extname(path) || '.html'] ?? 'application/octet-stream' }).end(body)
     } catch {
       response.writeHead(404).end()

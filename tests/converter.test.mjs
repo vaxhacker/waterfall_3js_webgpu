@@ -8,10 +8,10 @@ const { outputFiles } = await build({
     contents: [
       'converter-design', 'converter-kernel', 'converter-processor', 'converter', 'audio-design', 'settings',
       'config', 'share', 'camera', 'dynamics', 'crossfader', 'modulation',
-    ].map(name => "export * from './src/sim/" + name + "'").concat(
-      "export * from './src/ui/mix-programs'",
-      "export { quadValve, valveTable } from './src/audio/quad-valve'",
-      "export { triode } from './src/audio/triode'",
+    ].map(name => "export * from './packages/waterfall-core/src/sim/" + name + "'").concat(
+      "export * from './packages/waterfall-core/src/ui/mix-programs'",
+      "export { quadValve, valveTable } from './packages/waterfall-core/src/audio/quad-valve'",
+      "export { triode } from './packages/waterfall-core/src/audio/triode'",
     ).join('\n'),
     resolveDir: process.cwd(),
   },

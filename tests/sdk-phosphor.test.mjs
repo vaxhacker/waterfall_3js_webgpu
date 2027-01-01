@@ -8,7 +8,7 @@ import { policy } from '../build/sdk-check.mjs'
 
 const phosphor = resolve('packages/waterfall-core/phosphor')
 const read = path => JSON.parse(readFileSync(path + '/package.json', 'utf8'))
-const { targets } = policy(read('packages/sdk'), read('src'))
+const { targets } = policy(read('packages/waterfall-core/sdk'), read('packages/waterfall-core/src'))
 const { outputFiles, metafile } = await build({
   stdin: {
     contents: ['player', 'music', 'model', 'programs', 'signal', 'fractal', 'video', 'live', 'automation', 'editor', 'light', 'orbit-pass']
@@ -275,7 +275,7 @@ test('the audio clock preserves three distinct bands on a slow display and a ste
 
 test('Phosphor consumes Sens0R level and trigger pairs without the Input detector', () => {
   const files = Object.keys(metafile.inputs)
-  assert.ok(files.includes('src/sim/scene-sensors.ts'))
+  assert.ok(files.includes('packages/waterfall-core/src/sim/scene-sensors.ts'))
   for (const f of files)
     assert.doesNotMatch(f, /\/(?:input-detector|music-follow|music-accent|music-looks|sidechain)\.ts$/)
   for (const [name, hz] of [

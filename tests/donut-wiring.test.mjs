@@ -10,7 +10,7 @@ const studio = {
   name: 'studio-source',
   setup(b) {
     b.onResolve({ filter: /^@waterfallsim\/studio\// }, a => a.pluginData === 'studio' ? undefined :
-      b.resolve(a.path, { resolveDir: root + 'src', kind: a.kind, pluginData: 'studio' }))
+      b.resolve(a.path, { resolveDir: root + 'packages/waterfall-core/src', kind: a.kind, pluginData: 'studio' }))
   },
 }
 // Stand-ins for the browser, inside the bundle only. Other suites share this process.

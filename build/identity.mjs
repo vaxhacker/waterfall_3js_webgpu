@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 
-export const brand = Object.freeze(JSON.parse(await readFile(new URL('../src/brand.json', import.meta.url), 'utf8')))
+export const brand = Object.freeze(JSON.parse(await readFile(new URL('../packages/waterfall-core/src/brand.json', import.meta.url), 'utf8')))
 
 function escapeText(value) {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')

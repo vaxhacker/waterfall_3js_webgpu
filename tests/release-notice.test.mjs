@@ -7,9 +7,9 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { ReleaseNotice } from './src/ui/release'
+      export { ReleaseNotice } from './packages/waterfall-core/src/ui/release'
       export { nothing, ReactiveElement } from 'lit'
-      export { Broadcast } from './src/ui/broadcast'
+      export { Broadcast } from './packages/waterfall-core/src/ui/broadcast'
       export const page = { document, screen, location }
     `,
   },

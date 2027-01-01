@@ -9,7 +9,7 @@ const { outputFiles } = await build({
     contents: [
       'scripture-design', 'scripture', 'scripture-delay', 'recording-shelf',
       'settings', 'config', 'modulation', 'strip-catalog',
-    ].map(name => `export * from './src/sim/${name}'`).join('\n') + "\nexport * from './src/ui/scripture-code'",
+    ].map(name => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n') + "\nexport * from './packages/waterfall-core/src/ui/scripture-code'",
   },
   platform: 'node', format: 'esm', bundle: true, write: false, minify: true, target: 'es2022',
 })
@@ -87,7 +87,7 @@ test('All recordings are addressable and each collection skips its current phras
   for (const [index, cut] of cuts.entries()) {
     assert.match(cut.verse, /^\d+:\d+$/)
     assert.deepEqual(pool(4,index), [index])
-    const size = (await stat(`public/audio/scripture/${cut.file}.mp3`)).size
+    const size = (await stat(`packages/waterfall-core/public/audio/scripture/${cut.file}.mp3`)).size
     assert.ok(Math.abs(size / 12000 - cut.seconds) < .1)
   }
   for (const [collection, label] of m.scriptureCollections.entries()) {

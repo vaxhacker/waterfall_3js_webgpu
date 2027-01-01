@@ -10,7 +10,7 @@ import { bundle, Device, Sound } from './transport/sound-desk.mjs'
 
 // Exercise the real export snapshot, score rendering and playback clock.
 // The device and offline mixer share an in-memory patch bay.
-const studio = createRequire(resolve('src/package.json'))
+const studio = createRequire(resolve('packages/waterfall-core/src/package.json'))
 const { outputFiles } = await build({
   stdin: {
     contents: `

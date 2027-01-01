@@ -7,8 +7,8 @@ import { build } from 'esbuild'
 // records what each AudioContext was asked for. No sound device is opened.
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), loader: 'ts', contents: `
-    export * from './src/sim/audio-preferences'
-    export { playbackContext } from './src/sim/audio-playback'
+    export * from './packages/waterfall-core/src/sim/audio-preferences'
+    export { playbackContext } from './packages/waterfall-core/src/sim/audio-playback'
   ` },
   bundle: true, write: false, format: 'iife', globalName: 'app', target: 'es2022',
 })

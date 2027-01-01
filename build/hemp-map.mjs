@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 
 const input = process.argv[2]
 assert.ok(input, 'Pass the 9996 × 13358 original Hemp Leaf High Resolution JPEG')
-const output = fileURLToPath(new URL('../src/materials/hemp/fan.webp', import.meta.url))
+const output = fileURLToPath(new URL('../packages/waterfall-core/src/materials/hemp/fan.webp', import.meta.url))
 const dir = mkdtempSync(join(tmpdir(), 'cascade-hemp-'))
 const raw = join(dir, 'source.raw')
 const w = 1024, h = 256

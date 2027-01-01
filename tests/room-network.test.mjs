@@ -7,12 +7,12 @@ import { prepare } from './the-squirts/rack.mjs'
 const { outputFiles: [bundle] } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: `export { roomNetwork } from './src/sim/room-network'
-      export { movingRoom } from './src/sim/room-worklet'
-      export { reverbInsert } from './src/sim/reverb-insert'
-      export { returnStage } from './src/sim/return-stage'
-      export { openRenderStops } from './src/sim/audio-nodes'
-      export { rooms, reverbPresets, reverbDefaults } from './src/sim/reverb-design'`,
+    contents: `export { roomNetwork } from './packages/waterfall-core/src/sim/room-network'
+      export { movingRoom } from './packages/waterfall-core/src/sim/room-worklet'
+      export { reverbInsert } from './packages/waterfall-core/src/sim/reverb-insert'
+      export { returnStage } from './packages/waterfall-core/src/sim/return-stage'
+      export { openRenderStops } from './packages/waterfall-core/src/sim/audio-nodes'
+      export { rooms, reverbPresets, reverbDefaults } from './packages/waterfall-core/src/sim/reverb-design'`,
   },
   bundle: true, minify: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
 })

@@ -7,13 +7,13 @@ import { build, context } from 'esbuild'
 import { publicImports } from '../build/host.mjs'
 import { checkEntry } from '../build/sdk-boundary.mjs'
 
-const controls = 'packages/sdk/controls.ts'
-const range = 'src/ui/range-field.ts'
-const duration = 'src/ui/duration-input.ts'
-const eq = 'packages/sdk/audio/eq.ts'
-const equalizer = 'src/sim/equalizer.ts'
+const controls = 'packages/waterfall-core/sdk/controls.ts'
+const range = 'packages/waterfall-core/src/ui/range-field.ts'
+const duration = 'packages/waterfall-core/src/ui/duration-input.ts'
+const eq = 'packages/waterfall-core/sdk/audio/eq.ts'
+const equalizer = 'packages/waterfall-core/src/sim/equalizer.ts'
 
-for (const folder of ['src', 'packages/waterfall-core/music', 'packages/waterfall-core/phosphor', 'examples/fresh']) {
+for (const folder of ['packages/waterfall-core/src', 'packages/waterfall-core/music', 'packages/waterfall-core/phosphor', 'examples/fresh']) {
   test('the live build rejects a same-folder shortcut in ' + folder + ' and recovers after a fix', async t => {
     const root = await mkdtemp(join(tmpdir(), 'sdk-rebuild-'))
     t.after(() => rm(root, { recursive: true, force: true }))
@@ -78,7 +78,7 @@ test('Core keeps public siblings external and reports lazy edges and emitted ass
 
 test('even a former entry implementation must be reached through its public name', async () => {
   const graph = await fixture(eq, {
-    [eq]: 'export * from "../../../src/sim/equalizer"',
+    [eq]: 'export * from "../../../packages/waterfall-core/src/sim/equalizer"',
     [equalizer]: 'export const gain = 1',
   })
   assert.throws(() => checkEntry('audio/eq', graph), /audio\/eq.*equalizer\.ts/)
@@ -97,7 +97,7 @@ test('SDK rejects private code even when tree shaking removes every byte', async
 
 test('SDK controls reject lazy audio imports', async () => {
   const graph = await fixture(controls, {
-    [controls]: 'export const load = () => import("../../src/sim/equalizer")',
+    [controls]: 'export const load = () => import("../../packages/waterfall-core/src/sim/equalizer")',
     [equalizer]: 'export const gain = 1',
   })
   assert.throws(() => checkEntry('controls', graph), /controls.*dynamic-import.*equalizer\.ts/)
@@ -114,6 +114,6 @@ test('SDK rejects a mismatched entry and unexpected inputs without incoming edge
   const graph = await fixture(controls, { [controls]: 'export const value = 1' })
   assert.throws(() => checkEntry('unknown', graph), /Unknown SDK entry/)
   assert.throws(() => checkEntry('audio/eq', graph), /Missing SDK entry/)
-  graph.inputs['src/ui/other.ts'] = { bytes: 1, imports: [] }
+  graph.inputs['packages/waterfall-core/src/ui/other.ts'] = { bytes: 1, imports: [] }
   assert.throws(() => checkEntry('controls', graph), /controls.*other\.ts/)
 })

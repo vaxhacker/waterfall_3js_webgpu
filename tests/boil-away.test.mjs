@@ -7,10 +7,10 @@ import { deviceForAudit, globalsLength, m, readGlobal, setup } from './gpu-comma
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { boilAmount, boilAway, boils, boilSpan, landedShare, lapShare, liquidShare } from './src/sim/boil-away'
-      export { settingLocations } from './src/ui/setting-locations'
-      export { whitewater } from './src/sim/audio-water'
-      export { ShaderSource } from './src/gpu/shader-source'
+      export { boilAmount, boilAway, boils, boilSpan, landedShare, lapShare, liquidShare } from './packages/waterfall-core/src/sim/boil-away'
+      export { settingLocations } from './packages/waterfall-core/src/ui/setting-locations'
+      export { whitewater } from './packages/waterfall-core/src/sim/audio-water'
+      export { ShaderSource } from './packages/waterfall-core/src/gpu/shader-source'
     `,
     resolveDir: process.cwd(),
   },
@@ -135,7 +135,7 @@ test('only falls that boil use the shaders for it', async () => {
 
 test('the shaders that every visitor compiles know nothing of it', async () => {
   for (const file of ['falls', 'mist', 'splash', 'pool', 'landing', 'scene'])
-    assert.doesNotMatch(await readFile(`src/gpu/${file}.wgsl`, 'utf8').catch(() => ''), /g\.boil/, file)
+    assert.doesNotMatch(await readFile(`packages/waterfall-core/src/gpu/${file}.wgsl`, 'utf8').catch(() => ''), /g\.boil/, file)
 })
 
 test('nothing lands: no dye, no push on the pool', () => {
@@ -189,7 +189,7 @@ test('the landing sound goes with the water that lands', () => {
 
 test('the settings are at the end of Pressure & flight', async () => {
   assert.ok(settingLocations['Fluid › Pressure & flight'].endsWith(keys.join(' ')))
-  assert.match(await readFile('src/ui/pressure.ts', 'utf8'), /sliders\('boilAway', 'boilLevel', 'boilBank'\)/)
+  assert.match(await readFile('packages/waterfall-core/src/ui/pressure.ts', 'utf8'), /sliders\('boilAway', 'boilLevel', 'boilBank'\)/)
 })
 
 test('boiling reduces the impulse and dye velocity without shortening the throw', () => {

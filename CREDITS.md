@@ -143,6 +143,6 @@ This part is real.
 
 - Instrument and drum samples by [Legowelt](https://www.legowelt.org/samples/), including the Roland JV-2080 pack by Legowelt and Elektrovolt. Listen in Rivet, the Field recorder and the built-in sounds of the WaterfallMusic rack.
 - WaterfallSim is licensed under the [GNU Affero General Public License v3](LICENSE).
-- Three.js, Lit, the LAME MP3 encoder, recordings, textures and other assets are listed with their authors and licenses in the [third-party notices](public/THIRD-PARTY-NOTICES.txt).
+- Three.js, Lit, the LAME MP3 encoder, recordings, textures and other assets are listed with their authors and licenses in the [third-party notices](packages/waterfall-core/public/THIRD-PARTY-NOTICES.txt).
 
 You can find the short staff directory in the app under **Help → Credits**.

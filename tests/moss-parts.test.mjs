@@ -6,11 +6,11 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { arcPoint, arcShare } from './src/ui/arc-slider'
-      export { radioPlace } from './src/ui/radio-keys'
-      export { balanceAt, balancePoint } from './src/ui/balance-pad'
-      export { plateColor } from './src/ui/balance-crust'
-      export { crust } from './src/ui/crust'
+      export { arcPoint, arcShare } from './packages/waterfall-core/src/ui/arc-slider'
+      export { radioPlace } from './packages/waterfall-core/src/ui/radio-keys'
+      export { balanceAt, balancePoint } from './packages/waterfall-core/src/ui/balance-pad'
+      export { plateColor } from './packages/waterfall-core/src/ui/balance-crust'
+      export { crust } from './packages/waterfall-core/src/ui/crust'
     `,
   },
   // The elements themselves need a browser. See moss-parts-device.mjs.

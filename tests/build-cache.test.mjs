@@ -10,11 +10,11 @@ import { startupScripts } from '../build/assets.mjs'
 
 test('startup uses the main and first-pipelines modules even when lazy chunks share their prefixes', () => {
   const outputs = {
-    'dist/app-preset-manager-AAA.js': { entryPoint: 'src/ui/app-preset-manager.ts' },
-    'dist/app-presets-BBB.js': { entryPoint: 'src/ui/app-presets.ts' },
-    'dist/first-pipelines-extra-CCC.js': { entryPoint: 'src/extra.ts' },
+    'dist/app-preset-manager-AAA.js': { entryPoint: 'packages/waterfall-core/src/ui/app-preset-manager.ts' },
+    'dist/app-presets-BBB.js': { entryPoint: 'packages/waterfall-core/src/ui/app-presets.ts' },
+    'dist/first-pipelines-extra-CCC.js': { entryPoint: 'packages/waterfall-core/src/extra.ts' },
     'dist/app-DDD.js': { entryPoint: 'products/waterfallsim/product.json' },
-    'dist/first-pipelines-EEE.js': { entryPoint: 'src/first-pipelines.ts' },
+    'dist/first-pipelines-EEE.js': { entryPoint: 'packages/waterfall-core/src/first-pipelines.ts' },
   }
   const expected = { script: 'app-DDD.js', pipelines: 'first-pipelines-EEE.js' }
   assert.deepEqual(startupScripts(outputs, 'dist'), expected)

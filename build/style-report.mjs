@@ -23,10 +23,10 @@ export function styleReport({ outputs }, coverBytes) {
   }
   for (const path of scripts) {
     const entry = outputs[path].entryPoint
-    if (entry === 'products/waterfallsim/product.json' || entry === 'src/main.ts' || entry === 'src/first-pipelines.ts') visit(path, groups.startup)
+    if (entry === 'products/waterfallsim/product.json' || entry === 'packages/waterfall-core/src/main.ts' || entry === 'packages/waterfall-core/src/first-pipelines.ts') visit(path, groups.startup)
   }
   for (const path of scripts)
-    if (outputs[path].entryPoint === 'src/ui/instrument-studios.ts') visit(path, groups.instruments)
+    if (outputs[path].entryPoint === 'packages/waterfall-core/src/ui/instrument-studios.ts') visit(path, groups.instruments)
   for (const path of scripts) visit(path, groups.other)
   const totals = Object.fromEntries(Object.entries(groups).map(([key, files]) =>
     [key, files.reduce((sum, file) => sum + file.styleBytes, 0)]))

@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: "export * from './src/ui/dock-layout'; export * from './src/ui/window-regions'; export * from './src/ui/meter-regions'",
+    contents: "export * from './packages/waterfall-core/src/ui/dock-layout'; export * from './packages/waterfall-core/src/ui/window-regions'; export * from './packages/waterfall-core/src/ui/meter-regions'",
   },
   bundle: true,
   format: 'esm',

@@ -7,17 +7,17 @@ import { withParts } from './wgsl-parts.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { findGround, growPalms, standPalms } from './src/gpu/palm-sites'
-      export { palmForms } from './src/gpu/palm-kinds'
-      export { prepare } from './src/gpu/preparation'
-      export { rootedPatches } from './src/gpu/planting'
-      export { bendSpace } from './src/sim/bent-space'
-      export { CameraRig } from './src/sim/camera'
-      export { distortions, spaces } from './src/sim/setting-options'
-      export { openFalls } from './src/sim/rock-seat'
-      export { inPicture } from './src/sim/scene-crop'
-      export { defaults, draftFrame, preset, presets } from './src/sim/settings'
-      export { palmLooks } from './src/ui/frondz-settings'
+      export { findGround, growPalms, standPalms } from './packages/waterfall-core/src/gpu/palm-sites'
+      export { palmForms } from './packages/waterfall-core/src/gpu/palm-kinds'
+      export { prepare } from './packages/waterfall-core/src/gpu/preparation'
+      export { rootedPatches } from './packages/waterfall-core/src/gpu/planting'
+      export { bendSpace } from './packages/waterfall-core/src/sim/bent-space'
+      export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+      export { distortions, spaces } from './packages/waterfall-core/src/sim/setting-options'
+      export { openFalls } from './packages/waterfall-core/src/sim/rock-seat'
+      export { inPicture } from './packages/waterfall-core/src/sim/scene-crop'
+      export { defaults, draftFrame, preset, presets } from './packages/waterfall-core/src/sim/settings'
+      export { palmLooks } from './packages/waterfall-core/src/ui/frondz-settings'
     `,
     resolveDir: process.cwd(),
   },

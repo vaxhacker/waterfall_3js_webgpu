@@ -5,24 +5,24 @@ import { m, setup, globalSpan, globalsLength } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    export * from './src/placement/world'
-    export { channelHorizon } from './src/placement/channel'
-    export { openingShot } from './src/ui/herd-view'
-    export * from './src/placement/session'
-    export { riverPoint } from './src/sim/channel'
-    export { solidLayers } from './src/sim/solid-cells'
-    export { placeSpheres, fitSpheres, motions, room } from './src/ui/sphere-choices'
-    export { EditHistory } from "./src/sim/edit-history"
-    export { applyPatch } from "./src/sim/recipe"
-    export { sphereAnchor } from './src/sim/suspended'
-    export { pendingGroup } from './src/ui/sites'
-    export { occupied } from './src/placement/scene'
-    export { writeTrees } from './src/sim/placed-trees'
-    export { writeDeer } from './src/sim/placed-deer'
-    export * from './src/sim/placed-patches'
-    export { rootedPatches } from './src/gpu/planting'
-    export { patchBoard } from './src/ui/placement/patches'
-    export { sphereBoard, sphereMoves } from './src/ui/placement/spheres'
+    export * from './packages/waterfall-core/src/placement/world'
+    export { channelHorizon } from './packages/waterfall-core/src/placement/channel'
+    export { openingShot } from './packages/waterfall-core/src/ui/herd-view'
+    export * from './packages/waterfall-core/src/placement/session'
+    export { riverPoint } from './packages/waterfall-core/src/sim/channel'
+    export { solidLayers } from './packages/waterfall-core/src/sim/solid-cells'
+    export { placeSpheres, fitSpheres, motions, room } from './packages/waterfall-core/src/ui/sphere-choices'
+    export { EditHistory } from "./packages/waterfall-core/src/sim/edit-history"
+    export { applyPatch } from "./packages/waterfall-core/src/sim/recipe"
+    export { sphereAnchor } from './packages/waterfall-core/src/sim/suspended'
+    export { pendingGroup } from './packages/waterfall-core/src/ui/sites'
+    export { occupied } from './packages/waterfall-core/src/placement/scene'
+    export { writeTrees } from './packages/waterfall-core/src/sim/placed-trees'
+    export { writeDeer } from './packages/waterfall-core/src/sim/placed-deer'
+    export * from './packages/waterfall-core/src/sim/placed-patches'
+    export { rootedPatches } from './packages/waterfall-core/src/gpu/planting'
+    export { patchBoard } from './packages/waterfall-core/src/ui/placement/patches'
+    export { sphereBoard, sphereMoves } from './packages/waterfall-core/src/ui/placement/spheres'
   ` },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   loader: { '.bin':'empty', '.css':'empty', '.wgsl':'empty', '.webp':'empty' },

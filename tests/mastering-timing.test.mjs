@@ -7,7 +7,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: ['equalizer', 'audio-timing', 'converter-kernel', 'insert-design', 'insert']
-      .map(name => `export * from './src/sim/${name}'`).join('\n'),
+      .map(name => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n'),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', minify: true,
 })

@@ -6,12 +6,12 @@ import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/pond'
-      export { lockGroups } from './src/sim/random'
-      export { settingTags } from './src/sim/scene-search'
-      export * from './src/ui/pond'
-      export * from './src/gpu/pond'
-      export * from './src/gpu/frog'`,
+      export * from './packages/waterfall-core/src/sim/pond'
+      export { lockGroups } from './packages/waterfall-core/src/sim/random'
+      export { settingTags } from './packages/waterfall-core/src/sim/scene-search'
+      export * from './packages/waterfall-core/src/ui/pond'
+      export * from './packages/waterfall-core/src/gpu/pond'
+      export * from './packages/waterfall-core/src/gpu/frog'`,
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, platform: 'node', format: 'esm',

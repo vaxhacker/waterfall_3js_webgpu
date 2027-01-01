@@ -6,20 +6,20 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: `export * from './src/sim/audio-module'
-      export { audioNodes } from './src/sim/audio-nodes'
-      export { stripWorklet } from './src/sim/strip-worklet'`,
+    contents: `export * from './packages/waterfall-core/src/sim/audio-module'
+      export { audioNodes } from './packages/waterfall-core/src/sim/audio-nodes'
+      export { stripWorklet } from './packages/waterfall-core/src/sim/strip-worklet'`,
   },
   bundle: true, write: false, format: 'esm', platform: 'node',
 })
 const { audioModule, audioNodes, nextScene, sceneFailure, stripWorklet } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 test('audio modules load through one helper, which alone knows about pages opened as files', async () => {
-  const files = (await readdir('src', { recursive: true })).filter(name => name.endsWith('.ts'))
+  const files = (await readdir('packages/waterfall-core/src', { recursive: true })).filter(name => name.endsWith('.ts'))
   assert.ok(files.length > 500)
   const loaders = []
-  for (const name of files) if ((await readFile(`src/${name}`, 'utf8')).includes('addModule')) loaders.push(name.replaceAll('\\', '/'))
-  assert.deepEqual(loaders, ['sim/audio-module.ts'], 'Use audioModule() from src/sim/audio-module.ts')
+  for (const name of files) if ((await readFile(`packages/waterfall-core/src/${name}`, 'utf8')).includes('addModule')) loaders.push(name.replaceAll('\\', '/'))
+  assert.deepEqual(loaders, ['sim/audio-module.ts'], 'Use audioModule() from packages/waterfall-core/src/sim/audio-module.ts')
 })
 
 test('a module is loaded once per context, from a blob online and from its own text in a file', async () => {

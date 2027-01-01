@@ -414,7 +414,7 @@ async function input(page, mobile) {
 
 export async function checkBrowser(installedSource, work) {
   const reference = await build({
-    entryPoints: ['src/sim/equalizer.ts'], bundle: true, write: false, format: 'esm',
+    entryPoints: ['packages/waterfall-core/src/sim/equalizer.ts'], bundle: true, write: false, format: 'esm',
   })
   const browser = await launchChrome({
     channel: 'chrome', headless: true, args: ['--mute-audio', '--disable-gpu', '--disable-webgl'],

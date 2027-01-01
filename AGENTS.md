@@ -6,13 +6,13 @@ For WaterfallMusic, follow [one transport at the bottom of the desktop](CREED.md
 
 ## Project structure
 
-WaterfallSuite has two product manifests, `products/waterfallsim/product.json` and `products/waterfallmusic/product.json`. Keep product directories data-only. Put shared behavior in the public WaterfallCore packages under `packages/waterfall-core/`, `packages/sdk/` and the Studio runtime in `src/`. Examples consume the public SDK. Run `npm run test:suite` for product configuration and routing tests.
+WaterfallSuite has two product manifests, `products/waterfallsim/product.json` and `products/waterfallmusic/product.json`. Keep product directories data-only. Put shared behavior in the public WaterfallCore packages under `packages/waterfall-core/`, `packages/waterfall-core/sdk/` and the Studio runtime in `packages/waterfall-core/src/`. Examples consume the public SDK. Run `npm run test:suite` for product configuration and routing tests.
 
 WaterfallSuite uses TypeScript, Lit, Three.js and WebGPU. Read [CREED.md](CREED.md), [CREDITS.md](CREDITS.md) and the [architecture guide](docs/architecture/README.md) before changing the simulator.
 
-- `src/launch.ts` connects the app shell to `src/lab.ts`. Look in `src/ui/` for Lit components and their styles.
-- `src/sim/` owns simulation state, settings, scene collections and tours. `src/gpu/` contains the renderer and WGSL shaders.
-- `build.mjs` builds the site and the standalone page. Helpers live in `build/`, browser assets in `public/` and tests in `tests/`. Keep generated output in `dist/` and local evidence in `.cache/`.
+- `packages/waterfall-core/src/launch.ts` connects the app shell to `packages/waterfall-core/src/lab.ts`. Look in `packages/waterfall-core/src/ui/` for Lit components and their styles.
+- `packages/waterfall-core/src/sim/` owns simulation state, settings, scene collections and tours. `packages/waterfall-core/src/gpu/` contains the renderer and WGSL shaders.
+- `build.mjs` builds the site and the standalone page. Helpers live in `build/`, browser assets in `packages/waterfall-core/public/` and tests in `tests/`. Keep generated output in `dist/` and local evidence in `.cache/`.
 
 ## Local development
 
@@ -34,7 +34,7 @@ Start with the affected test, for example `node tests/documentation.test.mjs`. R
 
 - Run `npm run check`, `npm run lint` and `npm test`. Use `npm run test:browser` with locally installed Chrome for browser coverage.
 - For rendering changes, use `npm run test:gpu` with `CASCADE_DAWN` pointing to a local Dawn binding. Run `node tests/shader-modules.mjs` and open `.cache/shaders.html` in Firefox. See [Verification](docs/GUIDE.md#verification) for setup and focused commands.
-- After scene or tour changes, run `npm run catalog`. Refresh affected renders with `npm run pictures` and review the diff. Edit release notes in `src/releases.json` and regenerate them with `npm run catalog`. Verify generated text with `npm run catalog -- --check`.
+- After scene or tour changes, run `npm run catalog`. Refresh affected renders with `npm run pictures` and review the diff. Edit release notes in `packages/waterfall-core/src/releases.json` and regenerate them with `npm run catalog`. Verify generated text with `npm run catalog -- --check`.
 
 ## Commits and pull requests
 

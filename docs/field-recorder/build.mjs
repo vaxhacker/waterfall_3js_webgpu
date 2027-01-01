@@ -53,20 +53,20 @@ if (process.argv.includes('--audit')) {
   ]) {
     const result = await build({
       ...options,
-      entryPoints: ['src/' + entry + '.ts'],
+      entryPoints: ['packages/waterfall-core/src/' + entry + '.ts'],
       format: 'esm',
     })
-    const files = Object.keys(result.metafile.inputs).filter((f) => /^src\/.*\.ts$/.test(f))
+    const files = Object.keys(result.metafile.inputs).filter((f) => /^packages\/waterfall-core\/src\/.*\.ts$/.test(f))
     console.log(
       entry,
       files.length,
       'local TypeScript inputs',
-      files.includes('src/sim/settings.ts') ? 'with registry' : '',
+      files.includes('packages/waterfall-core/src/sim/settings.ts') ? 'with registry' : '',
     )
   }
 }
 const bundle = await build({ ...options, entryPoints: [dir + '/host.js'] })
-if (Object.keys(bundle.metafile.inputs).includes('src/sim/settings.ts'))
+if (Object.keys(bundle.metafile.inputs).includes('packages/waterfall-core/src/sim/settings.ts'))
   throw Error('Map host pulled in the application registry')
 const bars = [0, 1, 2, 3]
   .map((i) => `<div class="channel" id="ch${i}"><span></span><b></b><em class="track"><i></i></em></div>`)

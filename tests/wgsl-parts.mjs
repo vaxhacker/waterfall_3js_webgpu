@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { compactShader, uncomment } from '../build/shader-text.mjs'
 
-const folder = new URL('../src/gpu/', import.meta.url)
+const folder = new URL('../packages/waterfall-core/src/gpu/', import.meta.url)
 
 // Several clock tests scan the whole shader directory. Always read the file,
 // but reuse the work on identical text within this worker. Keep only a few
@@ -52,7 +52,7 @@ export function shaderFunction(text, name) {
   return part.trim()
 }
 
-/** The shader of a test with all it needs from these files of src/gpu: what it calls and names
+/** The shader of a test with all it needs from these files of packages/waterfall-core/src/gpu: what it calls and names
  * there, what that needs in turn, and so on. What the test declares itself stands in for the app's own. */
 export async function withParts(code, ...files) {
   const own = declarations(code), theirs = new Map(), parts = [code]

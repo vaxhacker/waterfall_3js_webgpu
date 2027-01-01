@@ -7,17 +7,17 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { growLichen, growMoss, lichenTones, mossTones, peltGroups, peltIdle, peltKeys, peltLooks } from './src/ui/pelt-settings'
-      export { lichenKinds, mossChoices, mossDials, mossKinds } from './src/sim/moss'
-      export { controls, defaults, preset, presets } from './src/sim/settings'
-      export { regions, shelters } from './src/sim/setting-options'
-      export { hasMasonry } from './src/sim/growth'
-      export { waterfallShapes } from './src/sim/designer'
-      export { landscape } from './src/gpu/landscape'
-      export { choices } from './src/ui/catalog'
-      export { otherLocations, settingLocations } from './src/ui/setting-locations'
-      export { growthBank } from './src/ui/growth'
-      export { LastLook } from './src/ui/last-look'
+      export { growLichen, growMoss, lichenTones, mossTones, peltGroups, peltIdle, peltKeys, peltLooks } from './packages/waterfall-core/src/ui/pelt-settings'
+      export { lichenKinds, mossChoices, mossDials, mossKinds } from './packages/waterfall-core/src/sim/moss'
+      export { controls, defaults, preset, presets } from './packages/waterfall-core/src/sim/settings'
+      export { regions, shelters } from './packages/waterfall-core/src/sim/setting-options'
+      export { hasMasonry } from './packages/waterfall-core/src/sim/growth'
+      export { waterfallShapes } from './packages/waterfall-core/src/sim/designer'
+      export { landscape } from './packages/waterfall-core/src/gpu/landscape'
+      export { choices } from './packages/waterfall-core/src/ui/catalog'
+      export { otherLocations, settingLocations } from './packages/waterfall-core/src/ui/setting-locations'
+      export { growthBank } from './packages/waterfall-core/src/ui/growth'
+      export { LastLook } from './packages/waterfall-core/src/ui/last-look'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
@@ -173,5 +173,5 @@ test('Growth on buildings rests exactly where the scene has no masonry', () => {
 
 test('each kind has its colors and its picture, and the pictures stay small', async () => {
   assert.deepEqual([Object.keys(mossTones), Object.keys(lichenTones)], [[...mossKinds], [...lichenKinds]])
-  assert.ok((await stat('src/ui/samples/moss.webp')).size < 130_000)
+  assert.ok((await stat('packages/waterfall-core/src/ui/samples/moss.webp')).size < 130_000)
 })

@@ -11,7 +11,7 @@ class Element {
   }
 }
 const { outputFiles } = await build({
-  entryPoints: ['src/controls/focused-key.ts'],
+  entryPoints: ['packages/waterfall-core/src/controls/focused-key.ts'],
   bundle: true, write: false, format: 'esm', target: 'es2022',
 })
 const { editsText } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))

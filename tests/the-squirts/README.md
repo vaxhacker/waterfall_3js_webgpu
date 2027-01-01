@@ -127,7 +127,7 @@ node tests/the-squirts/report.mjs .cache/deep-devices .cache/results.html
 
 This turns a full run into a page: every device and sound at a glance, then nine charts per device and its family side by side. It holds numbers only, no recordings. Add a device to the address to open on it, as in `results.html#warm/1`.
 
-This page and the tour below are Lit elements in `page/`. They put together what the app already has: `graph-plot`, `column-chart`, `response-plot`, `row-table` and `choice-keys` from `src/ui/`. Change a chart there, so every app gets it. Only `heat-map` is their own, because no app uses it yet and the SDK exports only what one does. It can move to `src/ui/` when an app needs it. `page.mjs` packs a page and its data into one file.
+This page and the tour below are Lit elements in `page/`. They put together what the app already has: `graph-plot`, `column-chart`, `response-plot`, `row-table` and `choice-keys` from `packages/waterfall-core/src/ui/`. Change a chart there, so every app gets it. Only `heat-map` is their own, because no app uses it yet and the SDK exports only what one does. It can move to `packages/waterfall-core/src/ui/` when an app needs it. `page.mjs` packs a page and its data into one file.
 
 | Signal | What it answers |
 | --- | --- |

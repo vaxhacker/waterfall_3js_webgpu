@@ -5,13 +5,13 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { xmasGarlands, xmasKinds, xmasToppers } from './src/sim/christmas'
-      export { preset } from './src/sim/settings'
-      export { cutLine, garlandLine, garlands, lengthOf } from './src/gpu/christmas/garlands'
-      export { pieceRows } from './src/gpu/christmas/passes'
-      export { bowLines, topper, topperSize } from './src/gpu/christmas/topper'
-      export { skinAt } from './src/gpu/christmas/shape'
-      export { growTree } from './src/gpu/christmas/sites'
+      export { xmasGarlands, xmasKinds, xmasToppers } from './packages/waterfall-core/src/sim/christmas'
+      export { preset } from './packages/waterfall-core/src/sim/settings'
+      export { cutLine, garlandLine, garlands, lengthOf } from './packages/waterfall-core/src/gpu/christmas/garlands'
+      export { pieceRows } from './packages/waterfall-core/src/gpu/christmas/passes'
+      export { bowLines, topper, topperSize } from './packages/waterfall-core/src/gpu/christmas/topper'
+      export { skinAt } from './packages/waterfall-core/src/gpu/christmas/shape'
+      export { growTree } from './packages/waterfall-core/src/gpu/christmas/sites'
     `,
     resolveDir: process.cwd(),
   },

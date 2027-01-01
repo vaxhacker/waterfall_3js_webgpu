@@ -81,10 +81,10 @@ for (const entry of [musicEntry, simulationEntry]) {
     })
     const paths = Object.keys(metafile.inputs)
     assert.ok(paths.includes(entry))
-    assert.ok(paths.includes(desk ? 'packages/waterfall-core/music/waterfallmusic/launch.ts' : 'src/launch.ts'))
+    assert.ok(paths.includes(desk ? 'packages/waterfall-core/music/waterfallmusic/launch.ts' : 'packages/waterfall-core/src/launch.ts'))
     for (const path of paths) {
       assert.ok(!path.startsWith('examples/'), path)
-      if (desk) assert.doesNotMatch(path, /^src\/(?:lab\.ts|launch\.ts|materials\/field\.bin|ui\/instrument-studios\.ts)$/)
+      if (desk) assert.doesNotMatch(path, /^packages\/waterfall-core\/src\/(?:lab\.ts|launch\.ts|materials\/field\.bin|ui\/instrument-studios\.ts)$/)
       else assert.ok(!path.startsWith('packages/waterfall-core/music/'), path)
     }
     assert.equal(metafile.outputs['.cache/suite-check/app.js'].entryPoint, entry)
@@ -104,7 +104,7 @@ for (const entry of [musicEntry, simulationEntry]) {
         const { initialApp, target } = music.options
         assert.ok(document.getElementById(target).contains(host.shell.getRootNode().host))
         if (initialApp === false) assert.ok(!host.desktop.active)
-        else if (host.desktop.apps.some(product => product.id === initialApp)) assert.ok(host.desktop.isOpen(initialApp))
+        else if (host.desktop.apps.some(app => app.id === initialApp)) assert.ok(host.desktop.isOpen(initialApp))
         const channel = host.project.addMidiTrack()
         host.desktop.close('midi')
         await host.windows.open(channel)

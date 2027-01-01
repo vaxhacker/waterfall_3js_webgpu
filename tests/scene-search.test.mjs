@@ -5,17 +5,17 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/scene-search'
-      export { appDirectory, findApps, savedApps } from './src/ui/app-directory'
-      export { appNotes } from './src/ui/app-notes'
-      export * from './src/sim/scene-finder'
-      export * from './src/sim/tour-search'
-      export * from './src/ui/catalog'
-      export { tours } from './src/sim/tours'
-      export { preset, presets, presetView, defaults, materializeFrame } from './src/sim/settings'
-      export { sceneTags } from './src/sim/tags'
-      export { loadStars, toggleStar } from './src/ui/library-controls'
-      export { PinController } from './src/ui/pins'
+      export * from './packages/waterfall-core/src/sim/scene-search'
+      export { appDirectory, findApps, savedApps } from './packages/waterfall-core/src/ui/app-directory'
+      export { appNotes } from './packages/waterfall-core/src/ui/app-notes'
+      export * from './packages/waterfall-core/src/sim/scene-finder'
+      export * from './packages/waterfall-core/src/sim/tour-search'
+      export * from './packages/waterfall-core/src/ui/catalog'
+      export { tours } from './packages/waterfall-core/src/sim/tours'
+      export { preset, presets, presetView, defaults, materializeFrame } from './packages/waterfall-core/src/sim/settings'
+      export { sceneTags } from './packages/waterfall-core/src/sim/tags'
+      export { loadStars, toggleStar } from './packages/waterfall-core/src/ui/library-controls'
+      export { PinController } from './packages/waterfall-core/src/ui/pins'
     `,
     resolveDir: process.cwd(),
   },

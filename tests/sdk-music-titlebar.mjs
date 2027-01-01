@@ -12,7 +12,7 @@ import { launchChrome } from './launch-chrome.mjs'
 const folder = process.argv[2]
 if (folder) mkdirSync(folder, { recursive: true })
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
-const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+const { targets } = policy(manifest('packages/waterfall-core/sdk'), manifest('packages/waterfall-core/src'))
 // The page is outside the Music package, so it needs the package's names as well.
 const music = Object.entries(manifest('packages/waterfall-core/music').exports).map(([id, file]) => ['@waterfallmusic/sdk' + id.slice(1), resolve('packages/waterfall-core/music', file)])
 const { outputFiles } = await build({

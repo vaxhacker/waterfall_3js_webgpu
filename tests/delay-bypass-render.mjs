@@ -4,8 +4,8 @@ import { build } from 'esbuild'
 export async function checkDelayBypass(page) {
   const { outputFiles } = await build({
     stdin: { resolveDir: process.cwd(), contents: `
-      export { colorInsert } from './src/sim/color-insert'
-      export { localPatch } from './src/sim/insert-design'
+      export { colorInsert } from './packages/waterfall-core/src/sim/color-insert'
+      export { localPatch } from './packages/waterfall-core/src/sim/insert-design'
     ` },
     globalName: 'delayBypassTest', bundle: true, minify: true, write: false, target: 'es2022',
   })

@@ -144,7 +144,7 @@ test('the collector accepts bounded metrics and rejects other origins and raw de
 test('standard FPS excludes the scene ID and the extended minute starts after opt-in', async () => {
   const { build } = await import('esbuild')
   const { outputFiles } = await build({
-    entryPoints: ['src/analytics.ts'], write: false, format: 'iife', globalName: 'analytics',
+    entryPoints: ['packages/waterfall-core/src/analytics.ts'], write: false, format: 'iife', globalName: 'analytics',
   })
   const events = []
   const state = { mode: 'off', available: true, revision: 0, report: (...event) => events.push(event) }
@@ -173,8 +173,8 @@ test('Extended collects only new catalog ratings, coalesces edits and drops pend
   const { analyticsScript } = await import('../build/analytics-client.mjs')
   const result = await build({
     stdin: { contents: `
-      export { analyticsCatalog, popularity } from './src/analytics'
-      export { sceneRatings, appRatings } from './src/ui/ratings-store'`, resolveDir: process.cwd() },
+      export { analyticsCatalog, popularity } from './packages/waterfall-core/src/analytics'
+      export { sceneRatings, appRatings } from './packages/waterfall-core/src/ui/ratings-store'`, resolveDir: process.cwd() },
     format: 'iife', bundle: true, write: false, globalName: 'app', loader: {'.bin':'binary'},
   })
   const sent = []

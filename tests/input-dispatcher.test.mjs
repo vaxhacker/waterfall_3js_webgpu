@@ -7,11 +7,11 @@ import { build } from 'esbuild'
 // Keep the DOM and controller stand-ins local, including in the shared suite.
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    export { focusedKey } from './src/controls/focused-key'
-    export { InputDispatcher } from './src/controls/input-dispatcher'
-    export { Devices } from './src/controls/devices'
-    export { PilotControls } from './src/controls/pilot'
-    export { route } from './src/controls/bindings'
+    export { focusedKey } from './packages/waterfall-core/src/controls/focused-key'
+    export { InputDispatcher } from './packages/waterfall-core/src/controls/input-dispatcher'
+    export { Devices } from './packages/waterfall-core/src/controls/devices'
+    export { PilotControls } from './packages/waterfall-core/src/controls/pilot'
+    export { route } from './packages/waterfall-core/src/controls/bindings'
   ` },
   banner: { js: `
     // Node's EventTarget needs an options object to remove capture listeners.
@@ -438,9 +438,9 @@ test('only bound pad channels change owners, with hysteresis, neutral on transfe
 
 test('the simulator and every app use the dispatcher for keyboard listeners and controller polling', () => {
   const missed = []
-  for (const file of readdirSync('src', { recursive: true })) {
+  for (const file of readdirSync('packages/waterfall-core/src', { recursive: true })) {
     if (!file.endsWith('.ts') || file.endsWith('input-dispatcher.ts')) continue
-    const lines = readFileSync(`src/${file}`, 'utf8').split('\n')
+    const lines = readFileSync(`packages/waterfall-core/src/${file}`, 'utf8').split('\n')
     for (const [i, line] of lines.entries()) {
       if (/@key(?:down|up)=\$\{(?!(?:inputDispatcher\.focused|focusedKey)\()|(?:add|remove)EventListener\(['"]key(?:up|down)['"],\s*(?!\s|inputDispatcher\.focused\()|\.gamepads\(/.test(line))
         missed.push(`${file}:${i + 1}`)

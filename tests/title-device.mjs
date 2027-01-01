@@ -20,11 +20,11 @@ async function bundle() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import './src/ui/tour-intro'
-        import { tourTitle } from './src/sim/tour-intro'
-        import './src/ui/title-overlay'
-        import { TourTitles } from './src/ui/titles/tour-titles'
-        import { titleStyles } from './src/ui/titles/styles'
+        import './packages/waterfall-core/src/ui/tour-intro'
+        import { tourTitle } from './packages/waterfall-core/src/sim/tour-intro'
+        import './packages/waterfall-core/src/ui/title-overlay'
+        import { TourTitles } from './packages/waterfall-core/src/ui/titles/tour-titles'
+        import { titleStyles } from './packages/waterfall-core/src/ui/titles/styles'
         const app = { ready: true, start: undefined, intro: undefined, moving: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches }
         // A test can stop the clock to look at one moment.
         const titles = new TourTitles({ addController() {} }, () => app, () => window.stopped ?? performance.now())

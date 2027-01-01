@@ -8,10 +8,10 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     resolveDir: process.cwd(),
-    contents: `export * from './src/sim/value-scale'
-      export {controls} from './src/sim/settings'
-      export * from './src/ui/settle'
-      export {markSpan} from './src/ui/makers-mark'`,
+    contents: `export * from './packages/waterfall-core/src/sim/value-scale'
+      export {controls} from './packages/waterfall-core/src/sim/settings'
+      export * from './packages/waterfall-core/src/ui/settle'
+      export {markSpan} from './packages/waterfall-core/src/ui/makers-mark'`,
   },
   bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.webp': 'dataurl' },
 })

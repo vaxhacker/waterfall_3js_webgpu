@@ -40,7 +40,7 @@ const server = createServer(async (request, response) => {
   const path = request.url.split('?')[0]
   // The site shares its recordings with the page.
   if (/^\/audio\/[a-z]+\/[\w-]+\.mp3$/.test(path)) {
-    const recording = await readFile(resolve('public' + path)).catch(() => {})
+    const recording = await readFile(resolve('packages/waterfall-core/public' + path)).catch(() => {})
     return response.writeHead(recording ? 200 : 404, { 'content-type': 'audio/mpeg' }).end(recording)
   }
   const found = path === '/' ? ['text/html', html] : path === '/main.js' ? ['text/javascript', script] : undefined

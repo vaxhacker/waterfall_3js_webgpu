@@ -4,7 +4,7 @@ import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/audio/limiter-program.ts'], bundle: true, format: 'esm',
+  entryPoints: ['packages/waterfall-core/src/audio/limiter-program.ts'], bundle: true, format: 'esm',
   platform: 'neutral', target: 'es2022', minify: true, write: false,
 })
 const { createLimiterProgram } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))

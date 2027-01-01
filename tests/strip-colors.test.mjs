@@ -7,7 +7,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: ['color-catalog', 'color-kernel', 'drive-processor', 'half-band', 'rotor-kernel', 'wavefolder', 'insert-design', 'rack-edit', 'effect-chains',
       'settings', 'config', 'audio-timing', 'converter-kernel', 'camera', 'dynamics', 'share', 'strip-worklet']
-      .map(name => `export * from './src/sim/${name}'`).join('\n'),
+      .map(name => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n'),
   },
   loader: { '.bin': 'binary' }, bundle: true, minify: true, platform: 'node', format: 'esm', write: false,
 })

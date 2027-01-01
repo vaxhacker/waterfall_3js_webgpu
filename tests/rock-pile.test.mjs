@@ -6,18 +6,18 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { presetIndex, formerScene } from './src/sim/config'
-      export { boulderShapes } from './src/sim/boulder-shapes'
-      export { CascadeTransit } from './src/sim/cascade'
-      export { riverFlow } from './src/sim/discharge'
-      export { landscapes } from './src/gpu/cache'
-      export { placeRocks } from './src/gpu/placed-rocks'
-      export { writeRocks } from './src/sim/placed-rocks'
-      export { footing, layPile, places } from './src/sim/rock-places'
-      export { openFalls, seatRocks } from './src/sim/rock-seat'
-      export { rockMesh } from './src/sim/rock-shapes'
-      export { rockProblem, RockViewer } from './src/sim/rock-view'
-      export { preset, presets } from './src/sim/settings'
+      export { presetIndex, formerScene } from './packages/waterfall-core/src/sim/config'
+      export { boulderShapes } from './packages/waterfall-core/src/sim/boulder-shapes'
+      export { CascadeTransit } from './packages/waterfall-core/src/sim/cascade'
+      export { riverFlow } from './packages/waterfall-core/src/sim/discharge'
+      export { landscapes } from './packages/waterfall-core/src/gpu/cache'
+      export { placeRocks } from './packages/waterfall-core/src/gpu/placed-rocks'
+      export { writeRocks } from './packages/waterfall-core/src/sim/placed-rocks'
+      export { footing, layPile, places } from './packages/waterfall-core/src/sim/rock-places'
+      export { openFalls, seatRocks } from './packages/waterfall-core/src/sim/rock-seat'
+      export { rockMesh } from './packages/waterfall-core/src/sim/rock-shapes'
+      export { rockProblem, RockViewer } from './packages/waterfall-core/src/sim/rock-view'
+      export { preset, presets } from './packages/waterfall-core/src/sim/settings'
     `,
     resolveDir: process.cwd(),
   },

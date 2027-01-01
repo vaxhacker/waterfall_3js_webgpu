@@ -2,21 +2,21 @@ import { checkSidechain } from './sidechain-controls.mjs'
 import { withSoundRoute } from './sound-route.mjs'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
-import takesOnTape from '../src/sim/field-recordings.json' with { type: 'json' }
+import takesOnTape from '../packages/waterfall-core/src/sim/field-recordings.json' with { type: 'json' }
 
 // Exercise the bundled recording and the actual filter, mixer and monitoring
 // chain. Offline rendering cannot unmute a listener or open an input device.
 async function renderWater(page, host) {
   const { outputFiles } = await build({
     stdin: { resolveDir: process.cwd(), contents: `
-      export * from './src/sim/sound-studio'
-      export { areaResponse } from './src/sim/environmental-acoustics'` },
+      export * from './packages/waterfall-core/src/sim/sound-studio'
+      export { areaResponse } from './packages/waterfall-core/src/sim/environmental-acoustics'` },
     bundle: true,
     write: false, format: 'esm', target: 'es2022', minify: true,
   })
   const source = `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
   const water = '**/audio/water.wav'
-  const file = route => route.fulfill({ path: 'public/audio/water.wav', contentType: 'audio/wav' })
+  const file = route => route.fulfill({ path: 'packages/waterfall-core/public/audio/water.wav', contentType: 'audio/wav' })
   await page.route(water, file)
   try {
     const takes = await host.evaluate(async (el, source) => {

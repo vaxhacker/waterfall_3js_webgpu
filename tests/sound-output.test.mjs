@@ -26,17 +26,17 @@ async function soundSource() {
   const { outputFiles } = await build({
     stdin: {
       contents: `
-        export { OutputLevels } from './src/sim/output-levels'
-        export { SoundMixer } from './src/sim/sound-morph'
-        export { createStudio } from './src/sim/sound-studio'
-        export { HapticMix } from './src/sim/haptic-mix'
-        export { SlideTrack } from './src/sim/slides'
-        export { rooms as reverbRooms } from './src/sim/reverb-design'
-        export { eventLog } from './src/sim/event-log'
-        export { liveSettings } from './src/sim/modulation'
-        export { riverFlow } from './src/sim/discharge'
-        export { areaResponse } from './src/sim/environmental-acoustics'
-        export { defaults, preset, presets } from './src/sim/settings'
+        export { OutputLevels } from './packages/waterfall-core/src/sim/output-levels'
+        export { SoundMixer } from './packages/waterfall-core/src/sim/sound-morph'
+        export { createStudio } from './packages/waterfall-core/src/sim/sound-studio'
+        export { HapticMix } from './packages/waterfall-core/src/sim/haptic-mix'
+        export { SlideTrack } from './packages/waterfall-core/src/sim/slides'
+        export { rooms as reverbRooms } from './packages/waterfall-core/src/sim/reverb-design'
+        export { eventLog } from './packages/waterfall-core/src/sim/event-log'
+        export { liveSettings } from './packages/waterfall-core/src/sim/modulation'
+        export { riverFlow } from './packages/waterfall-core/src/sim/discharge'
+        export { areaResponse } from './packages/waterfall-core/src/sim/environmental-acoustics'
+        export { defaults, preset, presets } from './packages/waterfall-core/src/sim/settings'
       `,
       resolveDir: process.cwd(),
     },

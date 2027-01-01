@@ -5,7 +5,7 @@ import { mkdir, readdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 
-const source = fileURLToPath(new URL('../src/materials/', import.meta.url))
+const source = fileURLToPath(new URL('../packages/waterfall-core/src/materials/', import.meta.url))
 const output = join(source, 'compact')
 await mkdir(output, { recursive: true })
 for (const name of (await readdir(source)).sort()) {

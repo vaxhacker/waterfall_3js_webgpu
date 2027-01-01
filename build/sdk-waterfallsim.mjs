@@ -26,8 +26,8 @@ const hosts = id => id === 'mixer' ? mixerHosts : libraries[id]?.hosts
 const folder = await mkdtemp(join(await realpath(tmpdir()), 'waterfallsim-host-'))
 try {
   assert.ok(relative(process.cwd(), folder).startsWith('..' + sep), 'Set TMPDIR outside the checkout')
-  for (const path of [...hostFiles, musicEntry, simulationEntry, 'build/suite.mjs', 'build/identity.mjs', 'build/host.mjs', 'src/brand.json',
-    'src/ui/styles/cover.css', 'src/ui/waterfall.svg', 'LICENSE']) {
+  for (const path of [...hostFiles, musicEntry, simulationEntry, 'build/suite.mjs', 'build/identity.mjs', 'build/host.mjs', 'packages/waterfall-core/src/brand.json',
+    'packages/waterfall-core/src/ui/styles/cover.css', 'packages/waterfall-core/src/ui/waterfall.svg', 'LICENSE']) {
     await mkdir(dirname(join(folder, path)), { recursive: true })
     await copyFile(path, join(folder, path))
   }
@@ -40,10 +40,10 @@ try {
       }
     } else await cp('examples/' + id, join(folder, 'examples', id), { recursive: true })
   }
-  await cp('public', join(folder, 'public'), { recursive: true })
+  await cp('packages/waterfall-core/public', join(folder, 'public'), { recursive: true })
   await copyFile('examples/waterfallsim/build.mjs', join(folder, 'build.mjs'))
   await copyFile('examples/waterfallsim/tools.ts', join(folder, 'examples/tools.ts'))
-  await writeFile(join(folder, 'tsconfig.json'), JSON.stringify({ compilerOptions, include: ['src', 'examples'] }, null, 2) + '\n')
+  await writeFile(join(folder, 'tsconfig.json'), JSON.stringify({ compilerOptions, include: ['packages/waterfall-core/src', 'examples'] }, null, 2) + '\n')
   await install(folder, packages, ['lit', 'three', 'esbuild', 'typescript', '@types/three', '@webgpu/types'], {
     version, scripts: { build: 'node build.mjs', check: 'tsc --noEmit' },
   })

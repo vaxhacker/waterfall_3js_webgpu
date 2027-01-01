@@ -21,7 +21,7 @@ Start with **Tap the pool**. A ring spreads from the point you chose if there is
 
 For a visible surge, select the call that loads **Victoria Falls** and choose **Run**. This switches scenes. Once the falls are running, choose **Send a surge** and **Run**. A single push goes down the falls, leaving the flow rate alone. You can also send a surge in your current scene. If the falls cannot show it, the reply tells you which setting is in the way.
 
-WaterfallScript uses the [public Studio catalog](../src/webmcp/tools.ts). Select an operation under **All simulator operations** and choose **Run** to see its description, arguments and a ready-made call. Selecting the call fills the prompt for review. Tab also completes operation names, option names and choices.
+WaterfallScript uses the [public Studio catalog](../packages/waterfall-core/src/webmcp/tools.ts). Select an operation under **All simulator operations** and choose **Run** to see its description, arguments and a ready-made call. Selecting the call fills the prompt for review. Tab also completes operation names, option names and choices.
 
 | What you want to do | WaterfallScript |
 | --- | --- |
@@ -51,7 +51,7 @@ To change flow gradually, use `flow(17, 4)` to reach 17 m³/s over four seconds.
 
 ## Read the same scene from your app
 
-In the [Studio example project](../examples/README.md#studio-examples), `local/index.html` hosts the simulator and its `cascade-lab` element. The [SDK connection example](../packages/sdk/README.md#waterfallscript) runs in the page’s JavaScript. Its first call, `await sim.call('get_status')`, returns the full status. The second, `await session.run('get_status().scene')`, repeats the first terminal command. Compare `report.value` with the scene name in the terminal.
+In the [Studio example project](../examples/README.md#studio-examples), `local/index.html` hosts the simulator and its `cascade-lab` element. The [SDK connection example](../packages/waterfall-core/sdk/README.md#waterfallscript) runs in the page’s JavaScript. Its first call, `await sim.call('get_status')`, returns the full status. The second, `await session.run('get_status().scene')`, repeats the first terminal command. Compare `report.value` with the scene name in the terminal.
 
 Reuse a session to keep its variables and functions. Each session shares the scene with the terminal. Use the terminal for interactive panels.
 
@@ -127,7 +127,7 @@ WaterfallScript interprets a synchronous TypeScript subset. Initialize `let` and
 
 The interpreter checks annotations at runtime. It accepts `number`, `string`, `boolean`, `null`, `undefined`, `void` and array types. An unannotated variable keeps the kind of its initial value. There is no project type checker, module loader, class system, asynchronous execution or general JavaScript environment.
 
-The [interpreter](../src/sim/waterfall-script.ts) parses with Babel, validates syntax and evaluates its own values. Only the [simulator adapter](../src/ui/scene-script.ts) exposes app operations. Scripts cannot reach JavaScript prototypes, the DOM, storage, timers, networking, imports or dynamic code evaluation. They can change the simulator and controller profile through documented commands. Read code before running it.
+The [interpreter](../packages/waterfall-core/src/sim/waterfall-script.ts) parses with Babel, validates syntax and evaluates its own values. Only the [simulator adapter](../packages/waterfall-core/src/ui/scene-script.ts) exposes app operations. Scripts cannot reach JavaScript prototypes, the DOM, storage, timers, networking, imports or dynamic code evaluation. They can change the simulator and controller profile through documented commands. Read code before running it.
 
 A submission has room for 8,192 UTF-16 code units, 50,000 units of work and 48 nested calls. Text, collections, panel size, retained values and output also have limits. A rejected submission keeps the input editable and points to the error. Interpreter and validation failures discard staged requests and restore bindings, including captured counters. Undo tracks scene edits separately from the interpreter.
 

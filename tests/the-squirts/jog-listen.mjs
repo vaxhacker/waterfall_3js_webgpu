@@ -12,7 +12,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       import { jogKernel as original } from ${JSON.stringify(resolve(reference))}
-      import { jogKernel as candidate } from './src/sim/jog-kernel.ts'
+      import { jogKernel as candidate } from './packages/waterfall-core/src/sim/jog-kernel.ts'
       import { bank, generator } from './tests/the-squirts/jog-signals.mjs'
       const rate = 48000, block = 128
       const byId = id => document.getElementById(id)

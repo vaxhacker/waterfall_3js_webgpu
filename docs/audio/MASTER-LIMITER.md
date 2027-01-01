@@ -65,7 +65,7 @@ For PCM, Round only disables dither. Flat TPDF adds independent triangular noise
 
 ## Building another device with Lit
 
-Import only the elements you need from `src/ui`. Each module registers its own custom element. The host owns the settings, undo history, live readings and audio connections. The example uses a delay to show how an unrelated effect can store just two settings from a larger patch.
+Import only the elements you need from `packages/waterfall-core/src/ui`. Each module registers its own custom element. The host owns the settings, undo history, live readings and audio connections. The example uses a delay to show how an unrelated effect can store just two settings from a larger patch.
 
 ```ts
 import { html } from 'lit'
@@ -98,7 +98,7 @@ For a rack device extend `OutputDevice`. Call `this.dial(key, label, { labels })
 
 ## Reusing the processor
 
-[Peak limiter](../../src/audio/peak-limiter.ts) accepts direct audio parameters. Keep one instance per independent stream and reuse output arrays. The instance owns delay, gain history, smoothing and the meter. Pass silence to drain the last block. Its return value includes the latency in frames. The host owns control smoothing targets, routing and worklet lifetime.
+[Peak limiter](../../packages/waterfall-core/src/audio/peak-limiter.ts) accepts direct audio parameters. Keep one instance per independent stream and reuse output arrays. The instance owns delay, gain history, smoothing and the meter. Pass silence to drain the last block. Its return value includes the latency in frames. The host owns control smoothing targets, routing and worklet lifetime.
 
 ```ts
 import { createPeakLimiter, type PeakSettings } from './src/audio/peak-limiter'
@@ -111,11 +111,11 @@ const settings: PeakSettings = {
 limiter.process(settings, left, right, outLeft, outRight)
 ```
 
-[Peak interpolation](../../src/audio/true-peak.ts) supplies the shared 24-tap meter filter. Each call to `channel()` creates an independent history. For protection, the limiter also checks a second filter with up to 64 taps, using the larger of both estimates. It shortens the attack window to accommodate reconstruction inside the fixed delay. Switching detection crossfades the gain envelopes without changing the read position. The processor returns the complete stereo signal, with double-precision delay storage so extreme EQ boosts cannot erase a limited note by cancellation.
+[Peak interpolation](../../packages/waterfall-core/src/audio/true-peak.ts) supplies the shared 24-tap meter filter. Each call to `channel()` creates an independent history. For protection, the limiter also checks a second filter with up to 64 taps, using the larger of both estimates. It shortens the attack window to accommodate reconstruction inside the fixed delay. Switching detection crossfades the gain envelopes without changing the read position. The processor returns the complete stereo signal, with double-precision delay storage so extreme EQ boosts cannot erase a limited note by cancellation.
 
-[Gain windows](../../src/audio/gain-window.ts) provide a bounded sliding minimum and triangular attack. [Program dynamics](../../src/audio/limiter-program.ts) accepts a stereo stream with a linear ceiling. Its link, enhancement and masking inputs are ratios. [Peak catch](../../src/audio/studio-catch.ts) owns one channel. [PCM master](../../src/audio/pcm-master.ts) takes float blocks at the final rate. Prepend its finish() header to the returned blocks. [PCM source](../../src/sim/pcm-source.ts) exposes a bounded capture operation without giving a view access to the live output node.
+[Gain windows](../../packages/waterfall-core/src/audio/gain-window.ts) provide a bounded sliding minimum and triangular attack. [Program dynamics](../../packages/waterfall-core/src/audio/limiter-program.ts) accepts a stereo stream with a linear ceiling. Its link, enhancement and masking inputs are ratios. [Peak catch](../../packages/waterfall-core/src/audio/studio-catch.ts) owns one channel. [PCM master](../../packages/waterfall-core/src/audio/pcm-master.ts) takes float blocks at the final rate. Prepend its finish() header to the returned blocks. [PCM source](../../packages/waterfall-core/src/sim/pcm-source.ts) exposes a bounded capture operation without giving a view access to the live output node.
 
-[The scene adapter](../../src/sim/limiter-processor.ts) translates saved codes into audio units and supplies each dependency to the isolated worklet. Keep new codes at the end of their menus. The extension follows Gorge so previously shared links keep their indices and future groups can append. The movable insert banks have one address per strip.
+[The scene adapter](../../packages/waterfall-core/src/sim/limiter-processor.ts) translates saved codes into audio units and supplies each dependency to the isolated worklet. Keep new codes at the end of their menus. The extension follows Gorge so previously shared links keep their indices and future groups can append. The movable insert banks have one address per strip.
 
 Run the focused checks from the project root.
 

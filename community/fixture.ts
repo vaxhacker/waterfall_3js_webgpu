@@ -1,10 +1,10 @@
 // Browser fixture for the real Share dialog without a WebGPU renderer.
-import { preset } from '../src/sim/settings'
-import { sceneJSON } from '../src/sim/config'
-import { CameraRig } from '../src/sim/camera'
-import { Simulation } from '../src/sim/dynamics'
-import { CommunityPanel } from '../src/ui/community-panel'
-import { SceneSharing } from '../src/ui/scene-sharing'
+import { preset } from '../packages/waterfall-core/src/sim/settings'
+import { sceneJSON } from '../packages/waterfall-core/src/sim/config'
+import { CameraRig } from '../packages/waterfall-core/src/sim/camera'
+import { Simulation } from '../packages/waterfall-core/src/sim/dynamics'
+import { CommunityPanel } from '../packages/waterfall-core/src/ui/community-panel'
+import { SceneSharing } from '../packages/waterfall-core/src/ui/scene-sharing'
 
 const sharing = new SceneSharing()
 const settings = preset(0)

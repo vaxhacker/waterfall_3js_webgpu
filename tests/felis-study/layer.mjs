@@ -1,8 +1,8 @@
 // The analysis and the overlay use the same subject matte and camera.
-import { Plate } from '../../src/ui/felis/plate'
-import { drawCat, home } from '../../src/ui/felis/specimen'
-import { coats } from '../../src/sim/felis/coat'
-import { eyeColors } from '../../src/ui/felis/portrait'
+import { Plate } from '../../packages/waterfall-core/src/ui/felis/plate'
+import { drawCat, home } from '../../packages/waterfall-core/src/ui/felis/specimen'
+import { coats } from '../../packages/waterfall-core/src/sim/felis/coat'
+import { eyeColors } from '../../packages/waterfall-core/src/ui/felis/portrait'
 import { pose } from './fit.mjs'
 
 export function layer(row, fit, view, detail = 1) {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
-const entry = 'src/ui/probe-session.ts'
+const entry = 'packages/waterfall-core/src/ui/probe-session.ts'
 const { outputFiles, metafile } = await build({
   entryPoints: [entry], bundle: true, format: 'esm', write: false, metafile: true,
 })

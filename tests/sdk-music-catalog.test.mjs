@@ -92,7 +92,7 @@ const pluggo = {
 }
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
-const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+const { targets } = policy(manifest('packages/waterfall-core/sdk'), manifest('packages/waterfall-core/src'))
 const alias = Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]))
 async function bundle(contents) {
   const { metafile, outputFiles } = await build({

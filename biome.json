@@ -2,7 +2,7 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "overrides": [
     {
-      "includes": ["src/gpu/**/*.ts", "src/gpu/**/*.json", "packages/sdk/**/*.ts", "src/webmcp/app.ts", "src/webmcp/register.ts", "packages/waterfall-core/**/*.ts", "packages/waterfall-core/**/*.css", "examples/**/*.ts", "examples/**/*.mjs", "examples/**/*.css"],
+      "includes": ["packages/waterfall-core/src/gpu/**/*.ts", "packages/waterfall-core/src/gpu/**/*.json", "packages/waterfall-core/sdk/**/*.ts", "packages/waterfall-core/src/webmcp/app.ts", "packages/waterfall-core/src/webmcp/register.ts", "packages/waterfall-core/**/*.ts", "packages/waterfall-core/**/*.css", "examples/**/*.ts", "examples/**/*.mjs", "examples/**/*.css"],
       "formatter": {
         "indentStyle": "space",
         "indentWidth": 2,

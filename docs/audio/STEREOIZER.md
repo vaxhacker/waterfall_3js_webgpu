@@ -18,16 +18,16 @@ T = width × (S + 0.35 × create × D)
 output = gain × (M + T, M − T)
 ```
 
-The dry path already contains S. [The graph](../../src/audio/stereo-image.ts) sends just the change in Side back to the left and its inverse to the right. Before limiting, the average stays at gain × M. This holds throughout the fades. A limiter or the guard can change that result downstream.
+The dry path already contains S. [The graph](../../packages/waterfall-core/src/audio/stereo-image.ts) sends just the change in Side back to the left and its inverse to the right. Before limiting, the average stays at gain × M. This holds throughout the fades. A limiter or the guard can change that result downstream.
 
 D is half the difference between two copies of high-passed Mid, delayed by 7.3 and 11.9 ms rounded to the nearest sample. Two 180 Hz high-pass sections affect only these copies. The direct sound has no added delay. A steady tone with a period equal to the difference between the taps may gain little width. Check mono, transient detail, low notes and sustained sounds when evaluating other voicings.
 
 ### Reuse
 
 - Call `stereoImage(source, schedule)` once. The host supplies a cancellable audio-clock callback. Use `update(width, create, gain)`, or `update(1, 0, 1)` to fade to bypass. A rapid reversal cancels the pending disconnect. Call `clear()` to discard reflections on a cut, `retire()` before reusing a quiet mixer, and `close()` to disconnect.
-- [Output stages](../../src/sim/master-output.ts) share one control owner table. It drives rack order, Explorer, PX-24 eligibility and the controls a sound program leaves alone. Keep stored positions independent of processing order. Append new keys in the settings tables and add sparse defaults for old saves.
+- [Output stages](../../packages/waterfall-core/src/sim/master-output.ts) share one control owner table. It drives rack order, Explorer, PX-24 eligibility and the controls a sound program leaves alone. Keep stored positions independent of processing order. Append new keys in the settings tables and add sparse defaults for old saves.
 - Reuse `OutputDevice.bypassSwitch` for a power switch that edits the saved setting and routes the same dial. Each face supplies its own label and help text. Use the live setting for readouts.
-- Give `<stereo-image-meter>` a `.read` function returning a [stereo reading](../../src/audio/stereo-stats.ts) or undefined. Read both channels from the same tap. The host owns audio. The view shares a clock with other visible meters and stops sampling when hidden or detached.
+- Give `<stereo-image-meter>` a `.read` function returning a [stereo reading](../../packages/waterfall-core/src/audio/stereo-stats.ts) or undefined. Read both channels from the same tap. The host owns audio. The view shares a clock with other visible meters and stops sampling when hidden or detached.
 
 The L and R bars show sample peaks. Mid and Side show RMS in dBFS. Correlation of +1 means matching polarity, −1 means opposite polarity, and a dash means one or both ears lack a signal. Negative correlation alone does not establish a wiring fault. At 200%, uncorrelated equal-power channels give an expected correlation of −0.6.
 

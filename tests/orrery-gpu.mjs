@@ -187,7 +187,7 @@ export async function checkOrreryGPU(page) {
         'sim/camera',
         'sim/dynamics',
       ]
-        .map((file) => 'export * from "./src/' + file + '"')
+        .map((file) => 'export * from "./packages/waterfall-core/src/' + file + '"')
         .join('\n'),
       resolveDir: process.cwd(),
     },

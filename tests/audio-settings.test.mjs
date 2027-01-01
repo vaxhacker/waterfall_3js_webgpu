@@ -8,7 +8,7 @@ import { deferred } from './deferred.mjs'
 import { openMenu, popovers } from './music-dropdown.mjs'
 
 // The real Audio Settings panel in a page whose speakers the test controls.
-const studio = createRequire(resolve('src/package.json'))
+const studio = createRequire(resolve('packages/waterfall-core/src/package.json'))
 const { outputFiles } = await build({
   stdin: { resolveDir: resolve('packages/waterfall-core/music'), contents: `
     export { AudioSettings } from '@waterfallmusic/sdk/audio-settings'

@@ -5,15 +5,15 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { planetarium, planetariumUniforms } from './src/sim/planetarium'
-      export { planetariumBank } from './src/ui/planetarium'
-      export { orbitTour } from './src/sim/orbit-tour'
-      export { defaults, controls, presets, preset, planetTypes } from './src/sim/settings'
-      export { validateSettings } from './src/sim/config'
-      export { assignable, modulate } from './src/sim/modulation'
-      export { exactValue, sceneRecipe, applyPatch } from './src/sim/recipe'
-      export { CameraRig } from './src/sim/camera'
-      export { orbitalIrradiance } from './src/sim/lighting'
+      export { planetarium, planetariumUniforms } from './packages/waterfall-core/src/sim/planetarium'
+      export { planetariumBank } from './packages/waterfall-core/src/ui/planetarium'
+      export { orbitTour } from './packages/waterfall-core/src/sim/orbit-tour'
+      export { defaults, controls, presets, preset, planetTypes } from './packages/waterfall-core/src/sim/settings'
+      export { validateSettings } from './packages/waterfall-core/src/sim/config'
+      export { assignable, modulate } from './packages/waterfall-core/src/sim/modulation'
+      export { exactValue, sceneRecipe, applyPatch } from './packages/waterfall-core/src/sim/recipe'
+      export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+      export { orbitalIrradiance } from './packages/waterfall-core/src/sim/lighting'
       export { Vector3 } from 'three'
     `,
     resolveDir: process.cwd(),

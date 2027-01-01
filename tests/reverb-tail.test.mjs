@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/audio/reverb-processor.ts'],
+  entryPoints: ['packages/waterfall-core/src/audio/reverb-processor.ts'],
   bundle: true, minify: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
 })
 const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
@@ -188,9 +188,9 @@ test('the packaged room carries both ears across silent partitions and drains af
 // globals supplied locally. No files or recorded sound are used.
 const { outputFiles: [networkBundle] } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    export {roomSource} from './src/sim/room-worklet'
-    export {reverbInsert} from './src/sim/reverb-insert'
-    export {rooms, reverbDefaults, reverbPresets, liveProgram, networkShare, reverbDelay} from './src/sim/reverb-design'
+    export {roomSource} from './packages/waterfall-core/src/sim/room-worklet'
+    export {reverbInsert} from './packages/waterfall-core/src/sim/reverb-insert'
+    export {rooms, reverbDefaults, reverbPresets, liveProgram, networkShare, reverbDelay} from './packages/waterfall-core/src/sim/reverb-design'
   ` },
   bundle: true, minify: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
 })

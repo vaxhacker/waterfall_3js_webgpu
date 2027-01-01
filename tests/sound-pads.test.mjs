@@ -9,14 +9,14 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { CityStudio } from './src/ui/city-studio'
-      export { BrinStudio } from './src/ui/brin-studio'
-      export { CarrierStudio } from './src/ui/carrier-studio'
-      export { TekherPad } from './src/ui/tekher-pad'
-      import './src/ui/field-mic-desk'
-      import './src/ui/didgeridoo'
-      export { defaults } from './src/sim/settings'
-      export { finitePatch } from './src/sim/recipe'
+      export { CityStudio } from './packages/waterfall-core/src/ui/city-studio'
+      export { BrinStudio } from './packages/waterfall-core/src/ui/brin-studio'
+      export { CarrierStudio } from './packages/waterfall-core/src/ui/carrier-studio'
+      export { TekherPad } from './packages/waterfall-core/src/ui/tekher-pad'
+      import './packages/waterfall-core/src/ui/field-mic-desk'
+      import './packages/waterfall-core/src/ui/didgeridoo'
+      export { defaults } from './packages/waterfall-core/src/sim/settings'
+      export { finitePatch } from './packages/waterfall-core/src/sim/recipe'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',

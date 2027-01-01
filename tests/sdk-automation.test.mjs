@@ -11,7 +11,7 @@ const { outputFiles } = await build({
       export * as core from '@waterfallsim/sdk/script/runtime'
       export * as studio from '@waterfallsim/studio/scene/waterfall-script'
     `,
-    resolveDir: resolve('src'),
+    resolveDir: resolve('packages/waterfall-core/src'),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022',
 })

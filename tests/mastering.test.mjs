@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  stdin: { resolveDir: process.cwd(), contents: "export * from './src/audio/mastering.ts'; export { eqPlan, filterChoices, outputEQDefaults } from './src/sim/equalizer.ts'" },
+  stdin: { resolveDir: process.cwd(), contents: "export * from './packages/waterfall-core/src/audio/mastering.ts'; export { eqPlan, filterChoices, outputEQDefaults } from './packages/waterfall-core/src/sim/equalizer.ts'" },
   bundle: true, minify: true, format: 'esm', target: 'es2022', write: false,
 })
 const {

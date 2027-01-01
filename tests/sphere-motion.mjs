@@ -25,7 +25,7 @@ const { outputFiles } = await build({
       'sim/camera',
       'sim/environment',
     ]
-      .map((file) => `export * from "./src/${file}"`)
+      .map((file) => `export * from "./packages/waterfall-core/src/${file}"`)
       .join('\n'),
     resolveDir: process.cwd(),
   },
@@ -41,11 +41,11 @@ const { outputFiles } = await build({
       setup(b) {
         if (reference) {
           b.onLoad({ filter: /[/]gpu[/]suspended[.]wgsl$/ }, () => ({
-            contents: readFileSync(resolve(reference, 'src/gpu/suspended.wgsl'), 'utf8'),
+            contents: readFileSync(resolve(reference, 'packages/waterfall-core/src/gpu/suspended.wgsl'), 'utf8'),
             loader: 'text',
           }))
           b.onLoad({ filter: /[/]sim[/]suspended[.]ts$/ }, () => ({
-            contents: readFileSync(resolve(reference, 'src/sim/suspended.ts'), 'utf8'),
+            contents: readFileSync(resolve(reference, 'packages/waterfall-core/src/sim/suspended.ts'), 'utf8'),
             loader: 'ts',
           }))
         }

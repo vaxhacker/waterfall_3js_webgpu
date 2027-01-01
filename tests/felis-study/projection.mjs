@@ -1,8 +1,8 @@
 // Orthographic fitting for the local reference viewer. All points are in
 // decoded image pixels. No per-joint stretching or nonuniform scale.
-import { between, catPose, cycle, earTip, headPoint, shift } from '../../src/sim/felis/pose'
-import { toeAt } from '../../src/ui/felis/specimen'
-import { eyeCenter } from '../../src/ui/felis/portrait'
+import { between, catPose, cycle, earTip, headPoint, shift } from '../../packages/waterfall-core/src/sim/felis/pose'
+import { toeAt } from '../../packages/waterfall-core/src/ui/felis/specimen'
+import { eyeCenter } from '../../packages/waterfall-core/src/ui/felis/portrait'
 
 export function pose(o) {
   return catPose(

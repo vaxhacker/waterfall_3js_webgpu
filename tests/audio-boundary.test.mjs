@@ -4,15 +4,15 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 test('the reusable audio code builds without the simulation, UI or renderer', async () => {
-  const files = (await readdir('src/audio', { recursive: true }))
-    .filter(name => name.endsWith('.ts')).map(name => `src/audio/${name}`)
+  const files = (await readdir('packages/waterfall-core/src/audio', { recursive: true }))
+    .filter(name => name.endsWith('.ts')).map(name => `packages/waterfall-core/src/audio/${name}`)
   assert.ok(files.length)
   const { metafile } = await build({
     entryPoints: files, bundle: true, write: false, metafile: true,
     format: 'esm', target: 'es2022', outdir: 'out',
   })
   for (const name of Object.keys(metafile.inputs)) {
-    if (name.startsWith('src/')) assert.ok(name.startsWith('src/audio/'), `Audio imports ${name}`)
+    if (name.startsWith('packages/waterfall-core/src/')) assert.ok(name.startsWith('packages/waterfall-core/src/audio/'), `Audio imports ${name}`)
   }
 })
 
@@ -22,14 +22,14 @@ test('a standalone tape deck and analyzer need only audio modules and typed arra
   const { runInNewContext } = await import('node:vm')
   const { outputFiles, metafile } = await build({
     stdin: { resolveDir: process.cwd(), contents: `
-      export { createTapeDeck, neutralTape } from './src/audio/tape-deck'
-      export { tapeProbe } from './src/audio/tape-analysis'
+      export { createTapeDeck, neutralTape } from './packages/waterfall-core/src/audio/tape-deck'
+      export { tapeProbe } from './packages/waterfall-core/src/audio/tape-analysis'
     ` },
     globalName: 'recorder', format: 'iife', platform: 'neutral',
     minify: true, write: false, bundle: true, metafile: true, target: 'es2022',
   })
   for (const path of Object.keys(metafile.inputs)) {
-    assert.ok(path === '<stdin>' || path.startsWith('src/audio/'), path)
+    assert.ok(path === '<stdin>' || path.startsWith('packages/waterfall-core/src/audio/'), path)
   }
 
   const { createTapeDeck, neutralTape, tapeProbe } =
@@ -59,9 +59,9 @@ test('WaterfallSim preserves its existing instruments and rack choices as Waterf
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        export { definedApps } from './src/ui/apps'
-        export { channelIds } from './src/sim/insert-design'
-        export { availableEffects, effectOrder, readEffectChains } from './src/sim/effect-chains'
+        export { definedApps } from './packages/waterfall-core/src/ui/apps'
+        export { channelIds } from './packages/waterfall-core/src/sim/insert-design'
+        export { availableEffects, effectOrder, readEffectChains } from './packages/waterfall-core/src/sim/effect-chains'
       `,
     },
     bundle: true, minify: true, platform: 'node', format: 'esm', write: false,

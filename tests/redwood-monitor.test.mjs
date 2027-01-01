@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 import { readGlobal, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
-  stdin: { contents: `export { RedwoodMonitor } from './src/gpu/redwood-monitor'; export { redwoodPasses } from './src/gpu/redwoods/passes'; export { renderSettings } from './src/sim/modulation'`, resolveDir: process.cwd() },
+  stdin: { contents: `export { RedwoodMonitor } from './packages/waterfall-core/src/gpu/redwood-monitor'; export { redwoodPasses } from './packages/waterfall-core/src/gpu/redwoods/passes'; export { renderSettings } from './packages/waterfall-core/src/sim/modulation'`, resolveDir: process.cwd() },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'text', '.webp': 'empty' },
 })

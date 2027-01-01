@@ -52,13 +52,13 @@ const { outputFiles } = await build({
       '../ui/catalog',
       '../ui/paths',
     ]
-      .map((name) => 'export * from "./src/sim/' + name + '"')
-      .concat('export { availableEffects } from "./src/sim/effect-chains"',
-        'export { copyValues } from "./src/sim/frames"',
-        'export { deviceKeys } from "./src/sim/insert-design"',
-        'export { deviceControls } from "./src/sim/vintage-effects"',
-        'export { starting, vintageUnits } from "./src/sim/vintage-design"',
-        'export { default as formerSettings } from "./src/sim/removed-scenes.json"')
+      .map((name) => 'export * from "./packages/waterfall-core/src/sim/' + name + '"')
+      .concat('export { availableEffects } from "./packages/waterfall-core/src/sim/effect-chains"',
+        'export { copyValues } from "./packages/waterfall-core/src/sim/frames"',
+        'export { deviceKeys } from "./packages/waterfall-core/src/sim/insert-design"',
+        'export { deviceControls } from "./packages/waterfall-core/src/sim/vintage-effects"',
+        'export { starting, vintageUnits } from "./packages/waterfall-core/src/sim/vintage-design"',
+        'export { default as formerSettings } from "./packages/waterfall-core/src/sim/removed-scenes.json"')
       .join('\n'),
   },
   platform: 'node',

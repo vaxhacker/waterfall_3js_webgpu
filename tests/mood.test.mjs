@@ -13,13 +13,13 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { presets, presetView } from './src/sim/settings'
-      export { MoodDial } from './src/ui/mood-dial'
+      export { presets, presetView } from './packages/waterfall-core/src/sim/settings'
+      export { MoodDial } from './packages/waterfall-core/src/ui/mood-dial'
       export const input = () => new HTMLInputElement()
       export const key = repeat => Object.assign(new KeyboardEvent('keydown', { cancelable: true }), { key: 'ArrowRight', repeat })
     ` + ['concert-pitch', 'mood-design', 'audio-design', 'mood-score', 'percussion', 'steel-pan', 'grain-player',
       'wf33-design', 'wf33-score', 'wf33-kernel', 'brin-score', 'didgeridoo-design', 'pan-ford-score', 'pan-ford', 'wf2080-score', 'wf2080-design']
-      .map((name) => `export * from './src/sim/${name}'`).join('\n'),
+      .map((name) => `export * from './packages/waterfall-core/src/sim/${name}'`).join('\n'),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', loader: { '.wgsl': 'text' },
 })

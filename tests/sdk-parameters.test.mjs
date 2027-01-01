@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  entryPoints: ['packages/sdk/parameters.ts'], bundle: true, write: false,
+  entryPoints: ['packages/waterfall-core/sdk/parameters.ts'], bundle: true, write: false,
   format: 'esm', platform: 'neutral', target: 'es2022',
 })
 const { defineDials, extendDials, dialOptions, readDialPatch } = await import(

@@ -5,9 +5,9 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: { contents: `
-    export * from './src/audio/spectral-eq'
-    export { masterCoefficients } from './src/audio/mastering'
-    export { fourier } from './src/audio/fourier'
+    export * from './packages/waterfall-core/src/audio/spectral-eq'
+    export { masterCoefficients } from './packages/waterfall-core/src/audio/mastering'
+    export { fourier } from './packages/waterfall-core/src/audio/fourier'
   `, resolveDir: process.cwd() },
   bundle: true, write: false, format: 'esm', target: 'es2022', minify: true,
 })

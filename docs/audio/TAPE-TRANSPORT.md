@@ -34,7 +34,7 @@ Keep three distinct operations. Normal replay follows the selected sample at uni
 For a speed magnitude greater than one the theoretical input bandwidth limit is the sample rate divided by twice that magnitude. At 48 kHz and 8× that is 3 kHz. A moving average has sidelobes and only cancels particular frequencies. Measure across the stopband. [Smith’s windowed-sinc treatment](https://www.dsprelated.com/freebooks/pasp/Windowed_Sinc_Interpolation.html) gives a reference for bandwidth scaling. [libsamplerate’s quality notes](https://libsndfile.github.io/libsamplerate/quality.html) explain why passband and signal-to-noise measurements both matter.
 
 - **Monitoring.** Route the jog after the speaker fader. Write only the current forward feed. Never re-record replay, shift sidechain timing, scrub the bounce or move a track’s automation clock. Keep the dry path exact at Live. A silent input with empty history should stay silent.
-- **Creative processing.** WaterfallSim already has a deck in `src/audio/tape-deck.ts` with bias, magnetic memory, gap and azimuth, speed variation, noise and wear. Use the public deck interface for a print effect. Keep degradation opt-in. Preserve repeatable seeds for bounces. Separate motor movement from the noise of the tape and the motor.
+- **Creative processing.** WaterfallSim already has a deck in `packages/waterfall-core/src/audio/tape-deck.ts` with bias, magnetic memory, gap and azimuth, speed variation, noise and wear. Use the public deck interface for a print effect. Keep degradation opt-in. Preserve repeatable seeds for bounces. Separate motor movement from the noise of the tape and the motor.
 - **Shared controls.** Volume and SCRUBZ watch one speaker head. One history per listening destination is enough. In an editor, compare live to the same recorded instant, then resume a fresh rewind without resetting the writer. Invalidate any saved instant when overwritten. Closing a view must leave the other wheel operational.
 - **Audio thread.** Keep work bounded, allocate the ring once and respect the actual block length. See [AudioWorkletProcessor.process](https://developer.mozilla.org/en-US/docs/Web/API/AudioWorkletProcessor/process). Scale ramp durations in seconds. Use the same weights on both channels and keep read positions inside written history.
 
@@ -80,6 +80,6 @@ To hear both builds locally, save the 1.24.0 kernel and build a self-contained c
 
 ```sh
 mkdir -p .cache
-git show bde0973d7:src/sim/jog-kernel.ts > .cache/jog-124.ts
+git show bde0973d7:packages/waterfall-core/src/sim/jog-kernel.ts > .cache/jog-124.ts
 node tests/the-squirts/jog-listen.mjs .cache/jog-124.ts .cache/jog-compare.html
 ```

@@ -9,10 +9,10 @@ export async function checkCalibration(page) {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        export { openSpectra } from './src/sim/spectra'
-        export { createEqualizer } from './src/sim/eq-graph'
-        export { outputEQDefaults } from './src/sim/equalizer'
-        export { peakReader } from './src/sim/audio-nodes'
+        export { openSpectra } from './packages/waterfall-core/src/sim/spectra'
+        export { createEqualizer } from './packages/waterfall-core/src/sim/eq-graph'
+        export { outputEQDefaults } from './packages/waterfall-core/src/sim/equalizer'
+        export { peakReader } from './packages/waterfall-core/src/sim/audio-nodes'
       `,
     },
     bundle: true, write: false, target: 'es2022', format: 'esm',
@@ -106,7 +106,7 @@ export async function checkSpectra(page, { artwork = false } = {}) {
   }
   const signal = () => page.locator('#spectra-test[signal]').waitFor({ timeout: 3000 })
   const water = '**/audio/water.wav'
-  const file = route => route.fulfill({ path: 'public/audio/water.wav', contentType: 'audio/wav' })
+  const file = route => route.fulfill({ path: 'packages/waterfall-core/public/audio/water.wav', contentType: 'audio/wav' })
   await page.route(water, file)
   const oldSize = page.viewportSize()
   const reduced = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)

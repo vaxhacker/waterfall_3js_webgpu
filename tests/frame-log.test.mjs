@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
 const bundle = await build({
-  entryPoints: ['src/sim/benchmark.ts'],
+  entryPoints: ['packages/waterfall-core/src/sim/benchmark.ts'],
   bundle: true,
   write: false,
   format: 'esm',

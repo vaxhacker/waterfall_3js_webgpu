@@ -5,7 +5,7 @@ import { publicImports } from './host.mjs'
 // The development server watches its own entry point instead.
 export async function designerWorker() {
   const { outputFiles } = await build({
-    entryPoints: ['src/ui/designer-worker.ts'],
+    entryPoints: ['packages/waterfall-core/src/ui/designer-worker.ts'],
     plugins: [publicImports],
     bundle: true,
     target: 'es2022',

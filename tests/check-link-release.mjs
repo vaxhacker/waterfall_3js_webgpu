@@ -10,11 +10,11 @@ async function bundle(root, current = false) {
     stdin: {
       resolveDir: root,
       contents: `
-        export { lookFor } from './src/sim/macro-schemes'
-        export { sameLook } from './src/sim/macro-look'
-        export { presets, preset, defaults, controls } from './src/sim/settings'
-        export { presetPatch, restorePatch, presetIndex } from './src/sim/config'
-        ${current ? "export { linkScenes } from './src/sim/link-releases'; export { wasDryMix, retiredSetting } from './src/sim/legacy'" : ''}
+        export { lookFor } from './packages/waterfall-core/src/sim/macro-schemes'
+        export { sameLook } from './packages/waterfall-core/src/sim/macro-look'
+        export { presets, preset, defaults, controls } from './packages/waterfall-core/src/sim/settings'
+        export { presetPatch, restorePatch, presetIndex } from './packages/waterfall-core/src/sim/config'
+        ${current ? "export { linkScenes } from './packages/waterfall-core/src/sim/link-releases'; export { wasDryMix, retiredSetting } from './packages/waterfall-core/src/sim/legacy'" : ''}
       `,
     },
     bundle: true, write: false, platform: 'node', format: 'esm', loader: { '.bin': 'binary' },

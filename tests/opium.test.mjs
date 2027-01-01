@@ -7,12 +7,12 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { opiumIdle, opiumKeys } from './src/ui/opium-settings'
-      export { poppies, poppyChoices, poppyKinds } from './src/sim/poppies'
-      export { initialPattern } from './src/sim/px24'
-      export { modulate } from './src/sim/modulation'
-      export { defaults } from './src/sim/settings'
-      export { otherLocations, settingLocations } from './src/ui/setting-locations'
+      export { opiumIdle, opiumKeys } from './packages/waterfall-core/src/ui/opium-settings'
+      export { poppies, poppyChoices, poppyKinds } from './packages/waterfall-core/src/sim/poppies'
+      export { initialPattern } from './packages/waterfall-core/src/sim/px24'
+      export { modulate } from './packages/waterfall-core/src/sim/modulation'
+      export { defaults } from './packages/waterfall-core/src/sim/settings'
+      export { otherLocations, settingLocations } from './packages/waterfall-core/src/ui/setting-locations'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
@@ -60,5 +60,5 @@ test('a live pattern can mark pods without changing the written number of cuts',
 
 test('the pictures of the eight kinds stay small', async () => {
   assert.equal(poppyKinds.length, 8)
-  assert.ok((await stat('src/ui/samples/poppies.webp')).size < 40_000)
+  assert.ok((await stat('packages/waterfall-core/src/ui/samples/poppies.webp')).size < 40_000)
 })

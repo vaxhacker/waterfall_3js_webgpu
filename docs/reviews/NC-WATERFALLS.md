@@ -14,7 +14,7 @@ This is an art and simulation reference. The proposed tests below describe what 
 | 4 | Dry, Moore Cove and Window | Model a ceiling, floor and wall around a void. Verify that a camera can pass behind the sheet, see through the opening and preserve the dry zone under the roof. |
 | 5 | Juney Whank and High Falls | Place the bridge and rail in the same world coordinates as the rock. Use their silhouettes and occlusion to check camera scale. Keep them fixed through flow and season changes. |
 
-The rock and lane models live in [rock-slide.ts](../../src/sim/rock-slide.ts) and [slide-flow.ts](../../src/sim/slide-flow.ts). Start a multi-reach prototype at [channel.ts](../../src/sim/channel.ts). Check the optical axis in [water-light.ts](../../src/sim/water-light.ts) against [rainbow.wgsl](../../src/gpu/rainbow.wgsl).
+The rock and lane models live in [rock-slide.ts](../../packages/waterfall-core/src/sim/rock-slide.ts) and [slide-flow.ts](../../packages/waterfall-core/src/sim/slide-flow.ts). Start a multi-reach prototype at [channel.ts](../../packages/waterfall-core/src/sim/channel.ts). Check the optical axis in [water-light.ts](../../packages/waterfall-core/src/sim/water-light.ts) against [rainbow.wgsl](../../packages/waterfall-core/src/gpu/rainbow.wgsl).
 
 ## Photograph credits
 

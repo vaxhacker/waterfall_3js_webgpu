@@ -8,8 +8,8 @@ export async function checkStereoImage(page) {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import { stereoImage } from './src/audio/stereo-image'
-        import { atAudioTime } from './src/sim/audio-nodes'
+        import { stereoImage } from './packages/waterfall-core/src/audio/stereo-image'
+        import { atAudioTime } from './packages/waterfall-core/src/sim/audio-nodes'
         window.image = source => stereoImage(source, (at, run) => atAudioTime(source.context, at, run))
       `,
     },
@@ -100,12 +100,12 @@ export async function checkReturnRender(page) {
   const { outputFiles } = await build({
     stdin: {
       contents: `
-        import { audioNodes } from './src/sim/audio-nodes'
-        import { createMixer } from './src/sim/mixer'
-        import { tapeRack } from './src/sim/tape'
-        import { audioDefaults as defaults } from './src/sim/audio-design'
-        import { SoundMixer } from './src/sim/sound-morph'
-        import { masterLimiter } from './src/sim/limiter'
+        import { audioNodes } from './packages/waterfall-core/src/sim/audio-nodes'
+        import { createMixer } from './packages/waterfall-core/src/sim/mixer'
+        import { tapeRack } from './packages/waterfall-core/src/sim/tape'
+        import { audioDefaults as defaults } from './packages/waterfall-core/src/sim/audio-design'
+        import { SoundMixer } from './packages/waterfall-core/src/sim/sound-morph'
+        import { masterLimiter } from './packages/waterfall-core/src/sim/limiter'
         window.returns = { audioNodes, createMixer, tapeRack, defaults, SoundMixer, masterLimiter }
       `,
       resolveDir: process.cwd(),

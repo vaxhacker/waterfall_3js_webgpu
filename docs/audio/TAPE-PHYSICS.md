@@ -54,7 +54,7 @@ For comparative wow and flutter values specify the pilot, analysis band, weighti
 
 ## Head response in spatial units
 
-The following is the idealized rectangular-aperture approximation in the [interactive bench](../reviews/scrubz/tape-bench.html). Compare [SBE on magnetic recording](https://sbe.org/handbook/fundamentals/Audio/Audio-Magnetic_Recording.pdf#page=14), [Chowdhury's replay model](https://www.dafx.de/paper-archive/2019/DAFx2019_paper_3.pdf#page=5) and [the project's implementation](../../src/audio/tape-head.ts). Use one length unit throughout. Set `k = 2π/λ` and `sinc(u) = sin(u)/u`, with limit 1 at the origin.
+The following is the idealized rectangular-aperture approximation in the [interactive bench](../reviews/scrubz/tape-bench.html). Compare [SBE on magnetic recording](https://sbe.org/handbook/fundamentals/Audio/Audio-Magnetic_Recording.pdf#page=14), [Chowdhury's replay model](https://www.dafx.de/paper-archive/2019/DAFx2019_paper_3.pdf#page=5) and [the project's implementation](../../packages/waterfall-core/src/audio/tape-head.ts). Use one length unit throughout. Set `k = 2π/λ` and `sinc(u) = sin(u)/u`, with limit 1 at the origin.
 
 | Factor | Approximation | Implication |
 | --- | --- | --- |
@@ -79,7 +79,7 @@ Reproduce voltage depends on the rate of change of linked flux. A raw pickup the
 | IEC 1 at 15 IPS | ∞ and 35 µs | 4,547 Hz |
 | AES at 30 IPS | ∞ and 17.5 µs | 9,095 Hz |
 
-`f = 1/(2πτ)` gives each finite turnover. Match a specific recorded convention. Speed alone does not identify it. The [existing selector](../../src/sim/tape-service-design.ts) offers a subset of these curves. Matching at small signal can still produce different attacks once record-side pre-emphasis drives the medium into saturation.
+`f = 1/(2πτ)` gives each finite turnover. Match a specific recorded convention. Speed alone does not identify it. The [existing selector](../../packages/waterfall-core/src/sim/tape-service-design.ts) offers a subset of these curves. Matching at small signal can still produce different attacks once record-side pre-emphasis drives the medium into saturation.
 
 ## A five-speed experiment in Waterfall
 
@@ -143,7 +143,7 @@ For print-through, one turn near radius `R` has length about `2πR`. Around a 50
 
 **Learned.** The [DAFx 2023 tape study](https://dafx.de/paper-archive/details/Wr-4rh7sj7ksIHvBvB6h4g) divides the problem into a recurrent nonlinear block, time-varying delay trajectories and a separate noise process. This separation also benefits a hand-designed model. For a future study, align the take and estimate time errors *before* training a distortion block. Hold out machines and sessions. Measure whether the learned system reproduces departures from alignment as well as nominal operation. No model was trained for this study.
 
-**Current implementation.** [Oxide](../../src/audio/oxide.ts) implements reduced magnetic memory in normalized units. [Electronics](../../src/audio/tape-electronics.ts) owns the curves and the calibrated knee. [Tape head](../../src/audio/tape-head.ts) builds a symmetric kernel from geometric losses. [Deck](../../src/audio/tape-deck.ts) shares motor motion, separates channel histories, and supports 2×, 4× and 8× processing. [Jog kernel](../../src/sim/jog-kernel.ts) reads recent stereo PCM at a moving position. Its task is intelligible cueing. It should never apply an extra tape print just because the player switched to Reel.
+**Current implementation.** [Oxide](../../packages/waterfall-core/src/audio/oxide.ts) implements reduced magnetic memory in normalized units. [Electronics](../../packages/waterfall-core/src/audio/tape-electronics.ts) owns the curves and the calibrated knee. [Tape head](../../packages/waterfall-core/src/audio/tape-head.ts) builds a symmetric kernel from geometric losses. [Deck](../../packages/waterfall-core/src/audio/tape-deck.ts) shares motor motion, separates channel histories, and supports 2×, 4× and 8× processing. [Jog kernel](../../packages/waterfall-core/src/sim/jog-kernel.ts) reads recent stereo PCM at a moving position. Its task is intelligible cueing. It should never apply an extra tape print just because the player switched to Reel.
 
 ### What should happen when someone touches the wheel?
 

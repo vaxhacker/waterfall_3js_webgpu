@@ -6,17 +6,17 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { presets, preset, defaults, controls, horizons, skies } from './src/sim/settings'
-      export { exactValue, applyPatch } from './src/sim/recipe'
-      export * from './src/sim/skybox-programs'
-      export { terminal, codeRecipes } from './src/sim/night-effects'
-      export { suns, sunRecipes } from './src/sim/suns'
-      export { searchSettings, settingLabel } from './src/ui/catalog'
-      export { searchPaths } from './src/ui/paths'
-      export { validateSettings, presetPatch, restorePatch } from './src/sim/config'
-      export { findApps } from './src/ui/app-directory'
-      export { instruments } from './src/ui/instrument-catalog'
-      export { instrumentEntry } from './src/ui/instrument-entry'
+      export { presets, preset, defaults, controls, horizons, skies } from './packages/waterfall-core/src/sim/settings'
+      export { exactValue, applyPatch } from './packages/waterfall-core/src/sim/recipe'
+      export * from './packages/waterfall-core/src/sim/skybox-programs'
+      export { terminal, codeRecipes } from './packages/waterfall-core/src/sim/night-effects'
+      export { suns, sunRecipes } from './packages/waterfall-core/src/sim/suns'
+      export { searchSettings, settingLabel } from './packages/waterfall-core/src/ui/catalog'
+      export { searchPaths } from './packages/waterfall-core/src/ui/paths'
+      export { validateSettings, presetPatch, restorePatch } from './packages/waterfall-core/src/sim/config'
+      export { findApps } from './packages/waterfall-core/src/ui/app-directory'
+      export { instruments } from './packages/waterfall-core/src/ui/instrument-catalog'
+      export { instrumentEntry } from './packages/waterfall-core/src/ui/instrument-entry'
     `,
   },
   platform: 'node',

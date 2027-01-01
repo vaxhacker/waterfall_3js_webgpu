@@ -8,7 +8,7 @@ import { studioAudio as legacy } from '../build/studio-audio.mjs'
 
 test('the hosted inventory covers each reviewed audio asset exactly once', async () => {
   const assets = await audioAssets()
-  const files = await readdir('public/audio', { recursive: true })
+  const files = await readdir('packages/waterfall-core/public/audio', { recursive: true })
   const recordings = files.filter(path => /\.(wav|mp3|ogg)$/.test(path)).map(path => `audio/${path.replaceAll('\\', '/')}`)
   assert.deepEqual([...assets].sort(), recordings.sort())
   assert.equal(new Set(assets).size, assets.length)

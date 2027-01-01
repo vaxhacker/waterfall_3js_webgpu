@@ -6,7 +6,7 @@ Every Drop Takes the Long Way, opening frame. Both pictures are direct RGBA read
 | --- | --- |
 | ![Hanging strands before the change](before.png) | ![Hanging strands in mesh order](after.png) |
 
-The earlier survey assigned slots in the order GPU workgroups arrived. In one 320 × 180 draw, the same 10,319 visible strands appeared twice, with 10,215 of them in different slots. Turning off strands and stalks gave two matching pictures. The [revised survey](../../../src/gpu/moss-strands.wgsl) preserved the set of 510,011 candidate sites in the three plant groups and reproduced the same order on each run.
+The earlier survey assigned slots in the order GPU workgroups arrived. In one 320 × 180 draw, the same 10,319 visible strands appeared twice, with 10,215 of them in different slots. Turning off strands and stalks gave two matching pictures. The [revised survey](../../../packages/waterfall-core/src/gpu/moss-strands.wgsl) preserved the set of 510,011 candidate sites in the three plant groups and reproduced the same order on each run.
 
 The survey measures the whole surface first. Each triangle records its selected points and their positions in the workgroup. A prefix sum gives each workgroup its start. Large meshes reuse the same scratch space in batches of 262,144 triangles. Camera moves reuse the survey.
 

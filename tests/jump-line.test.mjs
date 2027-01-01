@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/ui/jump-line.ts'],
+  entryPoints: ['packages/waterfall-core/src/ui/jump-line.ts'],
   bundle: true, platform: 'node', format: 'esm', write: false,
 })
 const { JumpLine, overtaken } = await import(

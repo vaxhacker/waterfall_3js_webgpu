@@ -233,8 +233,8 @@ renderer and full settings registry.
 
 ## Video, tab audio and output
 
-WaterfallSim's Tab audio button in `src/ui/input-source.ts` uses
-`src/sim/input-source.ts`, which calls the public
+WaterfallSim's Tab audio button in `packages/waterfall-core/src/ui/input-source.ts` uses
+`packages/waterfall-core/src/sim/input-source.ts`, which calls the public
 `@waterfallsim/studio/scene/sidechain-capture`. Phosphor calls the same
 tabAudio and tabFailure functions directly. They let the player keep
 its own playback clock and route only a passive tap to Sens0R. This

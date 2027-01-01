@@ -52,7 +52,7 @@ The top row shows [Marble Cliff 01](https://polyhaven.com/a/marble_cliff_01) by 
 
 Read the lower row left to right. Red combines brightness and ambient occlusion to darken cracks. Green supplies height for the wet highlights. Blue isolates the pale colonies from their host stone. The shader projects the map in three directions and at two scales so grain follows a corner. The chosen stone supplies the color. Water suppresses growth.
 
-One 181,780-byte WebP streams when a wall needs it. The full copy is 1024 square, the compact copy 512 square. The cliff and Basalt gorge share a sampler slot. While the map loads, the shader uses procedural detail. A selected Cinematic scan takes priority. See the [source files and rebuild steps](../../../src/materials/shore/README.md).
+One 181,780-byte WebP streams when a wall needs it. The full copy is 1024 square, the compact copy 512 square. The cliff and Basalt gorge share a sampler slot. While the map loads, the shader uses procedural detail. A selected Cinematic scan takes priority. See the [source files and rebuild steps](../../../packages/waterfall-core/src/materials/shore/README.md).
 
 </details>
 

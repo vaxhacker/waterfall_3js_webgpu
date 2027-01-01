@@ -7,9 +7,9 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { compareEQ } from './src/sim/eq-compare'
-      export { eqCurve, outputEQControls, outputEQDefaults } from './src/sim/equalizer'
-      export { spectrumDepth } from './src/audio/decibels'
+      export { compareEQ } from './packages/waterfall-core/src/sim/eq-compare'
+      export { eqCurve, outputEQControls, outputEQDefaults } from './packages/waterfall-core/src/sim/equalizer'
+      export { spectrumDepth } from './packages/waterfall-core/src/audio/decibels'
     `,
   },
   bundle: true, write: false, format: 'esm', platform: 'node',

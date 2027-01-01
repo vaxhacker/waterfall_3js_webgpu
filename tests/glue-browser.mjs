@@ -93,20 +93,20 @@ export async function checkGlue() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import './src/ui/master-compressor'
-        import { mixTiming } from './src/sim/audio-timing'
-        import { createMixer } from './src/sim/mixer'
-        import { audioNodes } from './src/sim/audio-nodes'
-        import { tapeRack } from './src/sim/tape'
-        import { busGlue, glueInsert } from './src/sim/bus-glue'
-        import { glue, gluePresets } from './src/sim/glue-design'
-        import { defaults } from './src/sim/settings'
-        import { SoundMixer } from './src/sim/sound-morph'
-        import { Sidechain } from './src/sim/sidechain'
-        import { detectorLanes } from './src/sim/scene-signals'
-        import { mosaicHeight, mosaicWidth } from './src/sim/picture-signals'
-        import { editMapping, modulate } from './src/sim/modulation'
-        import { Simulation } from './src/sim/dynamics'
+        import './packages/waterfall-core/src/ui/master-compressor'
+        import { mixTiming } from './packages/waterfall-core/src/sim/audio-timing'
+        import { createMixer } from './packages/waterfall-core/src/sim/mixer'
+        import { audioNodes } from './packages/waterfall-core/src/sim/audio-nodes'
+        import { tapeRack } from './packages/waterfall-core/src/sim/tape'
+        import { busGlue, glueInsert } from './packages/waterfall-core/src/sim/bus-glue'
+        import { glue, gluePresets } from './packages/waterfall-core/src/sim/glue-design'
+        import { defaults } from './packages/waterfall-core/src/sim/settings'
+        import { SoundMixer } from './packages/waterfall-core/src/sim/sound-morph'
+        import { Sidechain } from './packages/waterfall-core/src/sim/sidechain'
+        import { detectorLanes } from './packages/waterfall-core/src/sim/scene-signals'
+        import { mosaicHeight, mosaicWidth } from './packages/waterfall-core/src/sim/picture-signals'
+        import { editMapping, modulate } from './packages/waterfall-core/src/sim/modulation'
+        import { Simulation } from './packages/waterfall-core/src/sim/dynamics'
         const state = window.glue = { busGlue, glueInsert, mixTiming, createMixer, audioNodes, tapeRack, glue, gluePresets, defaults, SoundMixer, Sidechain, modulate, Simulation }
         state.hueKey = detectorLanes.indexOf(42)
         state.picture = new Uint8Array(4 * mosaicHeight * mosaicWidth)

@@ -9,13 +9,13 @@ if (import.meta.main) {
   const { build } = await import('esbuild')
   const result = await build({
     stdin: { resolveDir: process.cwd(), contents: `
-      import { transitionClock, transitionDuration } from './src/sim/transition'
-      import { createStudio, soundLibrary } from './src/sim/sound-studio'
-      import { moveMic } from './src/sim/field-mic-design'
-      import { SoundMixer } from './src/sim/sound-morph'
-      import { tours } from './src/sim/tours'
-      import { areaResponse } from './src/sim/environmental-acoustics'
-      import { riverFlow } from './src/sim/discharge'
+      import { transitionClock, transitionDuration } from './packages/waterfall-core/src/sim/transition'
+      import { createStudio, soundLibrary } from './packages/waterfall-core/src/sim/sound-studio'
+      import { moveMic } from './packages/waterfall-core/src/sim/field-mic-design'
+      import { SoundMixer } from './packages/waterfall-core/src/sim/sound-morph'
+      import { tours } from './packages/waterfall-core/src/sim/tours'
+      import { areaResponse } from './packages/waterfall-core/src/sim/environmental-acoustics'
+      import { riverFlow } from './packages/waterfall-core/src/sim/discharge'
       window.fixture = { SoundMixer, areaResponse, riverFlow, createStudio, soundLibrary, moveMic,
         transitionClock, transitionDuration, tour: tours.find(t => t.name === 'Night Glass FM') }
     ` },
@@ -32,7 +32,7 @@ if (import.meta.main) {
       if (!file) return route.fulfill({ contentType: 'text/html', body: '<title>Night Glass FM</title>' })
       requests.push(file)
       if (!files.has(file)) return route.abort()
-      return route.fulfill({ path: 'public/' + file })
+      return route.fulfill({ path: 'packages/waterfall-core/public/' + file })
     })
     await page.goto('https://cascade.test/')
     await page.addScriptTag({ content: result.outputFiles[0].text })

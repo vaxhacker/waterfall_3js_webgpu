@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 import { ownElements } from './midi/shared-process.mjs'
 
-const studio = createRequire(resolve('src/package.json'))
+const studio = createRequire(resolve('packages/waterfall-core/src/package.json'))
 const { outputFiles } = await build({
   stdin: {
     resolveDir: resolve('packages/waterfall-core/music'),

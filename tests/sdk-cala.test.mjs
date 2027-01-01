@@ -915,7 +915,7 @@ test('The exact entry beside a slider or dial reaches the design, then a drag go
     bundle: true, platform: 'browser', target: 'es2022', format: 'esm', write: false, loader: { '.css': 'text' },
     plugins: [{ name: 'studio', setup(b) {
       b.onResolve({ filter: /^@waterfallsim\/studio\/ui\/(panel-dial|number-field)$/ }, ({ path }) =>
-        ({ path: resolve(path.replace('@waterfallsim/studio', 'src') + '.ts') }))
+        ({ path: resolve(path.replace('@waterfallsim/studio', 'packages/waterfall-core/src') + '.ts') }))
     } }],
     banner: { js: 'const HTMLElement = class extends EventTarget {}, customElements = { define() {}, get() {} }, window = Object.assign(new EventTarget(), { setTimeout, clearTimeout }),' +
       'document = { createTreeWalker() {}, createComment() {}, createElement: () => ({}) };' +
@@ -1098,7 +1098,7 @@ test('Desktop shortcuts reach a page without focus, pass fields that keep their 
     './desktop.css': 'export default ""',
   }
   const result = await build({
-    stdin: { resolveDir: root, contents: "export * from './src/desktop'" },
+    stdin: { resolveDir: root, contents: "export * from './packages/waterfall-core/src/desktop'" },
     bundle: true, platform: 'node', target: 'node22', format: 'esm', write: false,
     plugins: [{ name: 'stubs', setup(b) {
       b.onResolve({ filter: /.*/ }, ({ path }) => path in stubs ? { path, namespace: 'stub' } : undefined)

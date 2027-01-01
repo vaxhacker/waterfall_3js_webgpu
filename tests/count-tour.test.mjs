@@ -6,8 +6,8 @@ import { m } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { cues } from './src/sim/count-tour'
-      export { airTime, askedTime } from './src/sim/nappe'
+      export { cues } from './packages/waterfall-core/src/sim/count-tour'
+      export { airTime, askedTime } from './packages/waterfall-core/src/sim/nappe'
     `,
     resolveDir: process.cwd(),
   },

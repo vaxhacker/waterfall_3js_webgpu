@@ -5,10 +5,10 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    export * from './src/audio/dynamic-eq'
-    export { masterCoefficients, sectionCoefficients } from './src/audio/mastering'
-    export { bandTable } from './src/sim/moving-path'
-    export { autoThreshold, eqDelay, eqPlan, filterChoices, movingFields, movingSections, outputEQDefaults } from './src/sim/equalizer'
+    export * from './packages/waterfall-core/src/audio/dynamic-eq'
+    export { masterCoefficients, sectionCoefficients } from './packages/waterfall-core/src/audio/mastering'
+    export { bandTable } from './packages/waterfall-core/src/sim/moving-path'
+    export { autoThreshold, eqDelay, eqPlan, filterChoices, movingFields, movingSections, outputEQDefaults } from './packages/waterfall-core/src/sim/equalizer'
   ` },
   bundle: true, write: false, format: 'esm', target: 'es2022', minify: true,
 })

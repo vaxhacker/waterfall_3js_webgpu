@@ -7,14 +7,14 @@ import { build } from 'esbuild'
 import { deviceForAudit } from './gpu-commands.mjs'
 
 const swaps = {
-  '@waterfallsim/studio/graphics/first-device': `export * from './src/gpu/first-device'
+  '@waterfallsim/studio/graphics/first-device': `export * from './packages/waterfall-core/src/gpu/first-device'
     export const takeGraphics = async () => ({ adapter: {}, device: globalThis.effects.device })
     export const takePipelines = async () => {}
     export const handheldScreen = () => false
     export const softwareAdapter = () => false`,
-  '@waterfallsim/studio/graphics/materials': `export * from './src/gpu/materials'
+  '@waterfallsim/studio/graphics/materials': `export * from './packages/waterfall-core/src/gpu/materials'
     export const loadRock = async () => globalThis.effects.maps`,
-  '@waterfallsim/studio/graphics/field': `export * from './src/gpu/field'
+  '@waterfallsim/studio/graphics/field': `export * from './packages/waterfall-core/src/gpu/field'
     export const loadScans = async () => {}`,
 }
 const { outputFiles } = await build({
@@ -28,10 +28,10 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { CascadeLab } from './src/main'
-      export { landscapes } from './src/gpu/cache'
-      export { prepare } from './src/gpu/preparation'
-      export { preset, presets } from './src/sim/settings'
+      export { CascadeLab } from './packages/waterfall-core/src/main'
+      export { landscapes } from './packages/waterfall-core/src/gpu/cache'
+      export { prepare } from './packages/waterfall-core/src/gpu/preparation'
+      export { preset, presets } from './packages/waterfall-core/src/sim/settings'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',

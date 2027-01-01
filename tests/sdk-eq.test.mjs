@@ -12,7 +12,7 @@ async function bundle(entry) {
   return { api: await import(`data:text/javascript;base64,${code}`), inputs: Object.keys(metafile.inputs) }
 }
 
-const entry = 'packages/sdk/audio/eq.ts'
+const entry = 'packages/waterfall-core/sdk/audio/eq.ts'
 const { api, inputs } = await bundle({ entryPoints: [entry] })
 const { createEqualizer, eqCurve, eqPresets, outputEQControls, outputEQDefaults, readEQSetup, writeEQSetup } = api
 const { plotCurve, plotFrequencies } = api
@@ -20,20 +20,20 @@ const { api: studio } = await bundle({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { equalizerAddress } from './src/ui/eq-address'
-      export { eqCurve } from './src/sim/equalizer'
-      export { plotPoints } from './src/sim/eq-plot'
+      export { equalizerAddress } from './packages/waterfall-core/src/ui/eq-address'
+      export { eqCurve } from './packages/waterfall-core/src/sim/equalizer'
+      export { plotPoints } from './packages/waterfall-core/src/sim/eq-plot'
     `,
   },
 })
 
 test('the EQ entry imports only public nodes, the processor and pure plot geometry', () => {
   assert.deepEqual(inputs.sort(), [
-    entry, 'src/audio/decibels.ts', 'src/audio/dynamic-eq.ts', 'src/audio/envelope.ts', 'src/audio/fourier.ts',
-    'src/audio/mastering-worklet.ts', 'src/audio/mastering.ts', 'src/audio/section-fit.ts', 'src/audio/spectral-eq.ts', 'src/audio/spectrum.ts',
-    'src/audio/stereo-stats.ts', 'src/sim/audio-module.ts', 'src/sim/audio-nodes.ts',
-    'src/sim/eq-graph.ts', 'src/sim/eq-plot.ts', 'src/sim/eq-presets.ts',
-    'src/sim/equalizer.ts', 'src/sim/mastering-path.ts', 'src/sim/moving-path.ts',
+    entry, 'packages/waterfall-core/src/audio/decibels.ts', 'packages/waterfall-core/src/audio/dynamic-eq.ts', 'packages/waterfall-core/src/audio/envelope.ts', 'packages/waterfall-core/src/audio/fourier.ts',
+    'packages/waterfall-core/src/audio/mastering-worklet.ts', 'packages/waterfall-core/src/audio/mastering.ts', 'packages/waterfall-core/src/audio/section-fit.ts', 'packages/waterfall-core/src/audio/spectral-eq.ts', 'packages/waterfall-core/src/audio/spectrum.ts',
+    'packages/waterfall-core/src/audio/stereo-stats.ts', 'packages/waterfall-core/src/sim/audio-module.ts', 'packages/waterfall-core/src/sim/audio-nodes.ts',
+    'packages/waterfall-core/src/sim/eq-graph.ts', 'packages/waterfall-core/src/sim/eq-plot.ts', 'packages/waterfall-core/src/sim/eq-presets.ts',
+    'packages/waterfall-core/src/sim/equalizer.ts', 'packages/waterfall-core/src/sim/mastering-path.ts', 'packages/waterfall-core/src/sim/moving-path.ts',
   ])
 })
 

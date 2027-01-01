@@ -9,19 +9,19 @@ import { readShader } from './wgsl-parts.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export * from './src/sim/placed-trees'
-      export * from './src/sim/christmas'
-      export { presetPatch, restorePatch, validateSettings } from './src/sim/config'
-      export { controls, preset, presets } from './src/sim/settings'
-      export { morph } from './src/sim/slides'
-      export { treeSpot, treesOf } from './src/gpu/christmas/sites'
-      export { landOf } from './src/gpu/deer-sites'
-      export { ChristmasTrees } from './src/gpu/christmas/trees'
-      export { carriesTrain } from './src/gpu/christmas/gifts'
-      export { landscapes } from './src/gpu/cache'
-      export { CameraRig } from './src/sim/camera'
-      export { macros } from './src/sim/macros'
-      export { laterDefaults } from './src/sim/later-settings'
+      export * from './packages/waterfall-core/src/sim/placed-trees'
+      export * from './packages/waterfall-core/src/sim/christmas'
+      export { presetPatch, restorePatch, validateSettings } from './packages/waterfall-core/src/sim/config'
+      export { controls, preset, presets } from './packages/waterfall-core/src/sim/settings'
+      export { morph } from './packages/waterfall-core/src/sim/slides'
+      export { treeSpot, treesOf } from './packages/waterfall-core/src/gpu/christmas/sites'
+      export { landOf } from './packages/waterfall-core/src/gpu/deer-sites'
+      export { ChristmasTrees } from './packages/waterfall-core/src/gpu/christmas/trees'
+      export { carriesTrain } from './packages/waterfall-core/src/gpu/christmas/gifts'
+      export { landscapes } from './packages/waterfall-core/src/gpu/cache'
+      export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+      export { macros } from './packages/waterfall-core/src/sim/macros'
+      export { laterDefaults } from './packages/waterfall-core/src/sim/later-settings'
     `,
     resolveDir: process.cwd(),
   },
@@ -129,7 +129,7 @@ test('trees stand on dry, firm ground, apart from each other, and stay where the
 })
 
 test('no two parts of the tree use the same name in their shaders', () => {
-  const dir = 'src/gpu/christmas', owner = new Map()
+  const dir = 'packages/waterfall-core/src/gpu/christmas', owner = new Map()
   for (const file of readdirSync(dir).filter((name) => name.endsWith('.wgsl')))
     for (const [, name] of readFileSync(`${dir}/${file}`, 'utf8').matchAll(/^(?:@\w+(?:\([^)]*\))?\s*)*(?:fn|struct|const|override|alias)\s+(\w+)/gm)) {
       assert.equal(owner.get(name), undefined, `${name} in ${file} and ${owner.get(name)}`)

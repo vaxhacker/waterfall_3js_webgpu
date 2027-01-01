@@ -84,9 +84,9 @@ try {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-      import { fieldMics } from './src/sim/field-mic-design'
-      import { createFieldRoom } from './src/sim/field-room'
-      import { audioNodes } from './src/sim/audio-nodes'
+      import { fieldMics } from './packages/waterfall-core/src/sim/field-mic-design'
+      import { createFieldRoom } from './packages/waterfall-core/src/sim/field-room'
+      import { audioNodes } from './packages/waterfall-core/src/sim/audio-nodes'
       window.probe={fieldMics,createFieldRoom,audioNodes}
     `,
     },
@@ -95,7 +95,7 @@ try {
     metafile: true,
   })
   for (const module of ['settings', 'mixer', 'sound-studio'])
-    assert.ok(!Object.hasOwn(audio.metafile.inputs, 'src/sim/' + module + '.ts'))
+    assert.ok(!Object.hasOwn(audio.metafile.inputs, 'packages/waterfall-core/src/sim/' + module + '.ts'))
   await page.addScriptTag({ content: audio.outputFiles[0].text })
   const measure = (opts) =>
     page.evaluate(async ({ channels, angle }) => {

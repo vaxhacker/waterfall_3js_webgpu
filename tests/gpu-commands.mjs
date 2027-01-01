@@ -8,7 +8,7 @@ for (const name of ['GPUBufferUsage', 'GPUTextureUsage', 'GPUShaderStage', 'GPUM
   globalThis[name] = new Proxy(items, { get: (target, k) => (target[k] ??= 1 << Object.keys(target).length) })
 }
 const wgsl = fs
-  .readFileSync('src/gpu/common.wgsl', 'utf-8')
+  .readFileSync('packages/waterfall-core/src/gpu/common.wgsl', 'utf-8')
   .split(/\bstruct\s+Globals\s*\{/)[1]
   .split('}')[0]
   .replace(/\/\/[^\n]*/g, '')

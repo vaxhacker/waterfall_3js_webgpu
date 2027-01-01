@@ -2,7 +2,7 @@ import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { Density } from '@waterfallsim/studio/ui/hardware/density'
-import focus from '../../../src/ui/styles/focus.css'
+import focus from '../../../packages/waterfall-core/src/ui/styles/focus.css'
 import styles from './heat-map.css'
 
 export interface HeatCell {
@@ -25,7 +25,7 @@ const moves: Readonly<Record<string, readonly [number, number]>> = {
 }
 
 // It lives beside its two pages because the SDK exports only what an app uses. It
-// knows nothing about them, so it can move to src/ui when an app needs one.
+// knows nothing about them, so it can move to packages/waterfall-core/src/ui when an app needs one.
 /** Many numbers at once, as colored cells: more than a table or a line chart can
  * show. Point at a cell, tap it or use the arrow keys to read it. A click or Enter
  * also chooses it. The owner keeps the numbers and the choice. Names stay in view

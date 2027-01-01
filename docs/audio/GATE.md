@@ -19,6 +19,6 @@ The picture shows the sound of the last seconds. Drag the yellow line: whatever 
 
 ## Engineering notes
 
-The [kernel](../../src/audio/gate-kernel.ts) runs in an AudioWorklet and adds no delay. Both ears share one level, so the stereo picture stands still. The gate begins to close 4 dB below the line, which keeps a sound near the line from making it flutter.
+The [kernel](../../packages/waterfall-core/src/audio/gate-kernel.ts) runs in an AudioWorklet and adds no delay. Both ears share one level, so the stereo picture stands still. The gate begins to close 4 dB below the line, which keeps a sound near the line from making it flutter.
 
 Master's effects come after the volume. There the line moves with the volume, the listener's own limit and the pull of the falls, so turning the sound down never closes the gate. **Ignore below** is a filter of 24 dB per octave.

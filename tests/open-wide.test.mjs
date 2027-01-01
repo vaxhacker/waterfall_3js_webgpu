@@ -6,16 +6,16 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { faceCarved, faceGroups, faceLooks, firstFace, openWideIdle, openWideKeys } from './src/ui/open-wide-settings'
-      export { faceHandles, leversOf, pulled, pullHandle } from './src/ui/face-pull'
-      export { toothShapes, lowerFangs, rowHalf } from './src/ui/tooth-shapes'
-      export { shadeAt, shadePoint } from './src/ui/shade-fan'
-      export { tintOf } from './src/ui/tint-of'
-      export { farthestTurn, faceParts, facePlace, faceTop } from './src/gpu/face-view'
-      export { faceMesh, faceShape, faceStride } from './src/gpu/face-mesh'
-      export { mask, maskRecipes } from './src/sim/mask'
-      export { controls, defaults } from './src/sim/settings'
-      export { otherLocations, settingLocations } from './src/ui/setting-locations'
+      export { faceCarved, faceGroups, faceLooks, firstFace, openWideIdle, openWideKeys } from './packages/waterfall-core/src/ui/open-wide-settings'
+      export { faceHandles, leversOf, pulled, pullHandle } from './packages/waterfall-core/src/ui/face-pull'
+      export { toothShapes, lowerFangs, rowHalf } from './packages/waterfall-core/src/ui/tooth-shapes'
+      export { shadeAt, shadePoint } from './packages/waterfall-core/src/ui/shade-fan'
+      export { tintOf } from './packages/waterfall-core/src/ui/tint-of'
+      export { farthestTurn, faceParts, facePlace, faceTop } from './packages/waterfall-core/src/gpu/face-view'
+      export { faceMesh, faceShape, faceStride } from './packages/waterfall-core/src/gpu/face-mesh'
+      export { mask, maskRecipes } from './packages/waterfall-core/src/sim/mask'
+      export { controls, defaults } from './packages/waterfall-core/src/sim/settings'
+      export { otherLocations, settingLocations } from './packages/waterfall-core/src/ui/setting-locations'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',

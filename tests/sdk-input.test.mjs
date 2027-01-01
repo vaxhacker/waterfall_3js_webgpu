@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { metafile, outputFiles } = await build({
-  entryPoints: ['packages/sdk/input.ts'], bundle: true, write: false, metafile: true,
+  entryPoints: ['packages/waterfall-core/sdk/input.ts'], bundle: true, write: false, metafile: true,
   format: 'esm', target: 'es2022', platform: 'neutral',
 })
 const { GamepadSampler, padLevels, padChannels, keySource, focusedKey, claimed, padSource, validSource, sourceLabel } =
@@ -15,7 +15,7 @@ const pad = (index, value = 0, axes = [0, 0], mapping = 'standard') => ({
 
 test('input imports only sampling, names and focused keys, with no app or device required', () => {
   assert.deepEqual(Object.keys(metafile.inputs).sort(), [
-    'packages/sdk/input.ts', 'src/controls/focused-key.ts', 'src/controls/gamepads.ts', 'src/controls/input-names.ts',
+    'packages/waterfall-core/sdk/input.ts', 'packages/waterfall-core/src/controls/focused-key.ts', 'packages/waterfall-core/src/controls/gamepads.ts', 'packages/waterfall-core/src/controls/input-names.ts',
   ])
   assert.ok(padChannels(false, 2, 2).every(id => validSource(id) && padSource(id)))
   assert.equal(sourceLabel('raw:b1'), 'Button 1')

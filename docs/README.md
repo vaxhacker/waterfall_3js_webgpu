@@ -45,7 +45,7 @@ Open [Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) and look for the brid
 ## Look under the hood
 
 - [Guiding principles](PRINCIPLES.md) explain how to make a waterfall you can play, from the first gesture to the audio and graphics engines.
-- [Audio code map](../src/audio/README.md) lists the files and focused tests for each sound task.
+- [Audio code map](../packages/waterfall-core/src/audio/README.md) lists the files and focused tests for each sound task.
 - [Architecture](architecture/README.md) follows a frame, a scene change, a saved file and an audio signal through the code, with diagrams.
 - [Add a feature](architecture/EXTENDING.md) lists every place to edit for a setting, an app, an instrument or an object in the scene.
 - [What to improve](architecture/LIBRARIES.md) says what slows new features down, and which parts could become libraries.
@@ -53,7 +53,7 @@ Open [Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) and look for the brid
 - [Performance](PERFORMANCE.md) and [scene handoffs](reviews/SCENE-PERFORMANCE.md) describe the measurements and their limits.
 - [UI design guide](UI-DESIGN.md) shows how to lay out an instrument, with measured examples and a [visual review of every Apps entry](reviews/ui-atlas/README.md).
 - [UX principles](UX-PRINCIPLES.md) and [finding controls](PARAMETERS.md) explain where settings belong.
-- [Art direction](reviews/ART-DIRECTION.md), [opening shots](reviews/JURY.md) and [scene comparisons](reviews/SCENES.md) document visual changes. [See asset credits](../public/THIRD-PARTY-NOTICES.txt).
+- [Art direction](reviews/ART-DIRECTION.md), [opening shots](reviews/JURY.md) and [scene comparisons](reviews/SCENES.md) document visual changes. [See asset credits](../packages/waterfall-core/public/THIRD-PARTY-NOTICES.txt).
 
 ## Follow the release
 

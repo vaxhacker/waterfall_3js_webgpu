@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/sim/audio-export.ts'], bundle: true, write: false, minify: true,
+  entryPoints: ['packages/waterfall-core/src/sim/audio-export.ts'], bundle: true, write: false, minify: true,
   target: 'es2022', format: 'esm', platform: 'browser',
 })
 const { encodeTake } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))

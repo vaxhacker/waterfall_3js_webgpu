@@ -1,4 +1,4 @@
-# <img src="public/icon-180.png" width="36" height="36" align="center" alt=""> WɐtérfɐllSim
+# <img src="packages/waterfall-core/public/icon-180.png" width="36" height="36" align="center" alt=""> WɐtérfɐllSim
 
 *The best in waterfall simulation technologies by the Waterfall Co. All rights reserved.*
 
@@ -26,7 +26,7 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 | [![Earth over four silver jets and a blue pool in a lunar crater](docs/postcards/lunar-dub.webp)](https://thewaterfall.co/#p=1gf7z94) | [![Ribbons of pink and gold spill down the right side of the falls](docs/postcards/carmine-returns.webp)](https://thewaterfall.co/#p=cblhfl) |
 | Four silver streams under Earth. The Moon has no atmosphere. Luckily, it has Return A. | Watch the pink edge reach the pool. Turn on **Audio** in Mixer to hear the low note it plays. |
 
-**[Take the postcard tour](docs/postcards/README.md)** · [Visit the listening room](docs/audio/README.md) · [Follow a splash through the code](src/README.md)
+**[Take the postcard tour](docs/postcards/README.md)** · [Visit the listening room](docs/audio/README.md) · [Follow a splash through the code](packages/waterfall-core/src/README.md)
 
 ## Try WaterfallScript
 
@@ -208,7 +208,7 @@ The Apps orb glows twice when you earn an achievement, unless you prefer reduced
 | --- | --- |
 | [![The WF-33 synthesizer with its pad, envelope, filter and output controls over Multnomah Falls](docs/postcards/wf33.webp)](docs/postcards/wf33.webp) | [![The Field Recorder and its recording controls over Multnomah Falls](docs/postcards/field.webp)](docs/postcards/field.webp) |
 
-**The house band takes requests.** In **Apps → WF-33**, choose **Brine** and drag from Pond to Bird. Open **Field Recorder** and put **Glass rain** behind it. Start low and switch on **Audio** on Master to listen. [Try the listening room](docs/audio/README.md) or [make a skipped stone play bass](src/audio/README.md#make-a-stone-play-bass).
+**The house band takes requests.** In **Apps → WF-33**, choose **Brine** and drag from Pond to Bird. Open **Field Recorder** and put **Glass rain** behind it. Start low and switch on **Audio** on Master to listen. [Try the listening room](docs/audio/README.md) or [make a skipped stone play bass](packages/waterfall-core/src/audio/README.md#make-a-stone-play-bass).
 
 [Living Score](https://thewaterfall.co/#t=h2cw0q) is a nine-scene tour where water, leaves and pigment play the instruments. In the app, choose **Tours → Living Score → Play tour**, then **Mixer → Master → Audio**. In the opening scene, each new patch of green on the rock triggers a low synth note.
 
@@ -357,7 +357,7 @@ Some browsers can lose track of the current History when you reload a local file
 
 The [SDK examples](examples/README.md#sdk-examples) build separately and run without WebGPU. In [Gradient Press](examples/controls/README.md), choose **Lagoon** and **Copy CSS**. Paste the gradient into **Ideas** in [Daybook](examples/notes/README.md), then use **Undo** and **Redo** to watch the line disappear and return.
 
-To tune the simulator, edit the [JSON configuration](src/sim/config/README.md). Change the starting flow in `water.json` or adjust spray for Hidden Sanctuary in `scenes.json`. See [Apps configuration](src/ui/config/README.md) to edit app names, search words, menu order and slider groups.
+To tune the simulator, edit the [JSON configuration](packages/waterfall-core/src/sim/config/README.md). Change the starting flow in `water.json` or adjust spray for Hidden Sanctuary in `scenes.json`. See [Apps configuration](packages/waterfall-core/src/ui/config/README.md) to edit app names, search words, menu order and slider groups.
 
 ## Try the SDK examples
 
@@ -371,13 +371,13 @@ Run `npm run test:pages` to open every example using only the files in `dist/sit
 | --- | --- |
 | [![The Sens0R mapping window over Multnomah Falls](docs/postcards/sensor.webp)](docs/postcards/sensor.webp) | [![Agate rhythm controls over Multnomah Falls](docs/postcards/agate.webp)](docs/postcards/agate.webp) |
 
-**Backstage passes** &nbsp; [Source tour](src/README.md) · [Sound processors](src/audio/README.md) · [Graphics](src/gpu/README.md) · [Build](build/README.md) · [Tests](tests/README.md) · [Artwork](public/README.md) · [Renders](renders/README.md) · [Reports](reports/README.md) · [Analytics](analytics/README.md)
+**Backstage passes** &nbsp; [Source tour](packages/waterfall-core/src/README.md) · [Sound processors](packages/waterfall-core/src/audio/README.md) · [Graphics](packages/waterfall-core/src/gpu/README.md) · [Build](build/README.md) · [Tests](tests/README.md) · [Artwork](packages/waterfall-core/public/README.md) · [Renders](renders/README.md) · [Reports](reports/README.md) · [Analytics](analytics/README.md)
 
 A 120 Hz simulation drives contacts, droplets and transported flow. WebGPU compute evolves the pool height field. The renderer combines refracted light, Fresnel reflection, depth-dependent absorption, several scales of surface detail, and foam at the landing zone. Three.js supplies scene geometry and spatial math. Lit supplies reusable control panels.
 
 The falling sheet is a parameterized flow model. The pool solves surface waves. [Fidelity limits](docs/FEATURES.md#fidelity-and-validation-limits) explain the approximations, including screen-space optics and what resets on replay.
 
-[Documentation](docs/README.md) · [Guiding principles](docs/PRINCIPLES.md) · [Architecture](docs/architecture/README.md) · [Audio code map](src/audio/README.md) · [Performance](docs/PERFORMANCE.md) · [Release plan](docs/release/ROADMAP.md) · [Scene review](docs/reviews/CATALOG-14.md)
+[Documentation](docs/README.md) · [Guiding principles](docs/PRINCIPLES.md) · [Architecture](docs/architecture/README.md) · [Audio code map](packages/waterfall-core/src/audio/README.md) · [Performance](docs/PERFORMANCE.md) · [Release plan](docs/release/ROADMAP.md) · [Scene review](docs/reviews/CATALOG-14.md)
 
 Run `npm run check`, `npm run lint`, `npm test` and `npm run test:browser`. Browser checks use a fresh Chrome profile. Run `npm run catalog` after changing scenes or tours, and `npm run pictures` after a change to a scene or to how scenes are drawn. It needs Chrome and a graphics card, and draws only what is outdated. [Verification instructions](docs/GUIDE.md#verification) list focused tests.
 
@@ -397,4 +397,4 @@ Use **Help → Credits → Analytics** to choose **Off**, **Standard** (the defa
 
 **Help → Changes** shows recent updates beside the version number. **Help → Credits** links to the project license and third-party notices. Meet the [Waterfall Co. staff](CREDITS.md).
 
-WaterfallSim is licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`). Bundled libraries, recordings, textures and other third-party assets retain their own terms. See [third-party notices and credits](public/THIRD-PARTY-NOTICES.txt).
+WaterfallSim is licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`). Bundled libraries, recordings, textures and other third-party assets retain their own terms. See [third-party notices and credits](packages/waterfall-core/public/THIRD-PARTY-NOTICES.txt).

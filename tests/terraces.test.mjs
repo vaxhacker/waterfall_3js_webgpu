@@ -5,18 +5,18 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { terraces, terraceTerrain } from './src/sim/terraces'
-      export { forgeDials } from './src/sim/forge'
-      export { terracedFalls } from './src/sim/terrace-tour'
-      export { terraceArchitecture } from './src/gpu/terraces'
-      export { terraceBank } from './src/ui/terraces'
-      export { fieldKey } from './src/gpu/field'
-      export { defaults, presets, preset } from './src/sim/settings'
-      export { validateSettings } from './src/sim/config'
-      export { exactValue } from './src/sim/recipe'
-      export { assignable } from './src/sim/modulation'
-      export { Terrain } from './src/sim/terrain'
-      export { wheelHub, wheelYaw } from './src/sim/waterfront'
+      export { terraces, terraceTerrain } from './packages/waterfall-core/src/sim/terraces'
+      export { forgeDials } from './packages/waterfall-core/src/sim/forge'
+      export { terracedFalls } from './packages/waterfall-core/src/sim/terrace-tour'
+      export { terraceArchitecture } from './packages/waterfall-core/src/gpu/terraces'
+      export { terraceBank } from './packages/waterfall-core/src/ui/terraces'
+      export { fieldKey } from './packages/waterfall-core/src/gpu/field'
+      export { defaults, presets, preset } from './packages/waterfall-core/src/sim/settings'
+      export { validateSettings } from './packages/waterfall-core/src/sim/config'
+      export { exactValue } from './packages/waterfall-core/src/sim/recipe'
+      export { assignable } from './packages/waterfall-core/src/sim/modulation'
+      export { Terrain } from './packages/waterfall-core/src/sim/terrain'
+      export { wheelHub, wheelYaw } from './packages/waterfall-core/src/sim/waterfront'
     `,
     resolveDir: process.cwd(),
   },

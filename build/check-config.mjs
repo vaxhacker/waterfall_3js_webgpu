@@ -7,21 +7,21 @@ export async function checkConfig(plugins = [], scene = 0) {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        export { controls, defaults, preset, presets, settingNames } from './src/sim/settings'
-        export { default as layouts } from './src/ui/config/sliders.json'
-        export { panelIds } from './src/ui/slider-groups'
-        export { fireGroups } from './src/ui/campfire-design'
-        export { appTitles } from './src/app-titles'
-        export { default as apps } from './src/ui/config/apps.json'
-        export { default as tools } from './src/ui/config/tools.json'
-        export { appCatalog, appDirectory, appGlyph, findApps, families, familyOf } from './src/ui/app-directory'
-        export { appNotes } from './src/ui/app-notes'
-        export { definedApps, launcherApps } from './src/ui/apps'
-        export { searchEntry } from './src/sim/library-search'
-        export { insertOwners, insertAdvice } from './src/sim/insert-design'
-        export { coreAdvice } from './src/sim/core-settings'
-        export { default as startup } from './src/sim/config/startup.json'
-        export { default as scenes } from './src/sim/config/scenes.json'
+        export { controls, defaults, preset, presets, settingNames } from './packages/waterfall-core/src/sim/settings'
+        export { default as layouts } from './packages/waterfall-core/src/ui/config/sliders.json'
+        export { panelIds } from './packages/waterfall-core/src/ui/slider-groups'
+        export { fireGroups } from './packages/waterfall-core/src/ui/campfire-design'
+        export { appTitles } from './packages/waterfall-core/src/app-titles'
+        export { default as apps } from './packages/waterfall-core/src/ui/config/apps.json'
+        export { default as tools } from './packages/waterfall-core/src/ui/config/tools.json'
+        export { appCatalog, appDirectory, appGlyph, findApps, families, familyOf } from './packages/waterfall-core/src/ui/app-directory'
+        export { appNotes } from './packages/waterfall-core/src/ui/app-notes'
+        export { definedApps, launcherApps } from './packages/waterfall-core/src/ui/apps'
+        export { searchEntry } from './packages/waterfall-core/src/sim/library-search'
+        export { insertOwners, insertAdvice } from './packages/waterfall-core/src/sim/insert-design'
+        export { coreAdvice } from './packages/waterfall-core/src/sim/core-settings'
+        export { default as startup } from './packages/waterfall-core/src/sim/config/startup.json'
+        export { default as scenes } from './packages/waterfall-core/src/sim/config/scenes.json'
       `,
     },
     bundle: true, write: false, format: 'esm', target: 'es2022', plugins,

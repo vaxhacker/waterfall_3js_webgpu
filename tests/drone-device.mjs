@@ -6,12 +6,12 @@ import { build } from 'esbuild'
 // Compare its spectrum directly to the pitch readouts and six swell periods.
 async function renderDrone(page) {
   const { outputFiles } = await build({
-    entryPoints: ['src/sim/sound-studio.ts'], bundle: true, write: false,
+    entryPoints: ['packages/waterfall-core/src/sim/sound-studio.ts'], bundle: true, write: false,
     format: 'esm', minify: true, target: 'es2022',
   })
   const source = `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
   const water = '**/audio/water.wav'
-  const file = route => route.fulfill({ path: 'public/audio/water.wav', contentType: 'audio/wav' })
+  const file = route => route.fulfill({ path: 'packages/waterfall-core/public/audio/water.wav', contentType: 'audio/wav' })
   await page.route(water, file)
   try {
     const takes = await page.evaluate(async source => {

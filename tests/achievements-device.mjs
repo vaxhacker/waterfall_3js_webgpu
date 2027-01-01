@@ -12,12 +12,12 @@ async function bundle() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import './src/ui/achievements-browser'
-        import './src/ui/achievement-toasts'
-        import { achievements } from './src/achievements/catalog'
-        import { lines } from './src/achievements/foreman'
-        import { achievementProgress } from './src/achievements/progress'
-        import { poses } from './src/ui/foreman-art'
+        import './packages/waterfall-core/src/ui/achievements-browser'
+        import './packages/waterfall-core/src/ui/achievement-toasts'
+        import { achievements } from './packages/waterfall-core/src/achievements/catalog'
+        import { lines } from './packages/waterfall-core/src/achievements/foreman'
+        import { achievementProgress } from './packages/waterfall-core/src/achievements/progress'
+        import { poses } from './packages/waterfall-core/src/ui/foreman-art'
         Object.assign(window, { achievements, lines, poses, progress: achievementProgress() })
       `,
     },

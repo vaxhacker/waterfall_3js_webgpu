@@ -9,11 +9,11 @@ import { litStyles } from '../build/styles.mjs'
 
 const result = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    import './src/ui/field-mic-desk'
+    import './packages/waterfall-core/src/ui/field-mic-desk'
     import { alone } from './build/ready-sounds.mjs'
-    import { SoundMixer } from './src/sim/sound-morph'
-    import { areaResponse } from './src/sim/environmental-acoustics'
-    import { sceneIR } from './src/sim/field-mic-design'
+    import { SoundMixer } from './packages/waterfall-core/src/sim/sound-morph'
+    import { areaResponse } from './packages/waterfall-core/src/sim/environmental-acoustics'
+    import { sceneIR } from './packages/waterfall-core/src/sim/field-mic-design'
     window.start = async () => {
       const ctx = new AudioContext({ sampleRate: 48000 })
       await ctx.resume()
@@ -62,7 +62,7 @@ try {
   await page.route('https://cascade.test/**', route => {
     const path = new URL(route.request().url()).pathname.slice(1)
     if (!path) return route.fulfill({ contentType: 'text/html', body: '<title>Live microphone test</title>' })
-    return files.has(path) ? route.fulfill({ path: `public/${path}` }) : route.abort()
+    return files.has(path) ? route.fulfill({ path: `packages/waterfall-core/public/${path}` }) : route.abort()
   })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))

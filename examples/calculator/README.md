@@ -36,7 +36,7 @@ The public API uses explicit ES module imports. The archives are private develop
 | Keypad, icons and styles                                                         | `@calculatorsimulator/sdk/keys`, `/icons`, `/style`                             | Lit                                 |
 | Full calculator and optional automation catalog                                  | `@calculatorsimulator/sdk/app`, `/automation`                                   | Lit, @babel/parser and @babel/types |
 
-Only Core is needed for the [display](../../packages/sdk/README.md). Use Lit 3.3.3 or compatible, @babel/parser 7.28.6 or compatible and @babel/types 7.29.20 or compatible when those peers are needed.
+Only Core is needed for the [display](../../packages/waterfall-core/sdk/README.md). Use Lit 3.3.3 or compatible, @babel/parser 7.28.6 or compatible and @babel/types 7.29.20 or compatible when those peers are needed.
 
 ## Work without a browser
 

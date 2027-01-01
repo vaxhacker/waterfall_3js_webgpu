@@ -9,7 +9,7 @@ import { build } from 'esbuild'
 import { policy } from '../build/sdk-check.mjs'
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
-const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+const { targets } = policy(manifest('packages/waterfall-core/sdk'), manifest('packages/waterfall-core/src'))
 export async function bundle(contents) {
   const { metafile, outputFiles } = await build({
     stdin: { contents, resolveDir: resolve('packages/waterfall-core/music'), loader: 'ts' },

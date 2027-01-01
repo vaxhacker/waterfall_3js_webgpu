@@ -11,7 +11,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: ['settings', 'hardware', 'converter-design', 'converter-kernel', 'glue-design', 'glue-processor',
       'audiowarmer-catalog', 'audiowarmer-processor', 'tape-processor', 'tape-design', 'tape-kernel', 'config', 'share',
-      'camera', 'dynamics', 'crossfader', 'insert-design', 'modulation'].map(k => `export * from './src/sim/${k}'`).join('\n'),
+      'camera', 'dynamics', 'crossfader', 'insert-design', 'modulation'].map(k => `export * from './packages/waterfall-core/src/sim/${k}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true, minify: true, target: 'es2022', format: 'esm', platform: 'node', write: false,
@@ -31,7 +31,7 @@ test('hardware selections are integral and unique on strips and both returns, an
     const local = keys.filter(key => m.insertOwners.get(key)?.id === id)
     assert.deepEqual(local.map(key => m.insertOwners.get(key).key).sort(), fields, id)
   }
-  const locations = readFileSync('src/ui/setting-locations.ts', 'utf8')
+  const locations = readFileSync('packages/waterfall-core/src/ui/setting-locations.ts', 'utf8')
   const s = m.preset(0)
   for (const key of keys) {
     assert.ok(m.assignable(key), key)

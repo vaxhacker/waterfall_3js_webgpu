@@ -7,7 +7,7 @@ import { build } from 'esbuild'
 
 // The clean SDK job runs before Studio is installed. Resolve its public
 // exports from the package itself, even when imported by the Music transport.
-const studio = createRequire(resolve('src/package.json'))
+const studio = createRequire(resolve('packages/waterfall-core/src/package.json'))
 
 async function api(directory, contents, loader) {
   const { outputFiles } = await build({

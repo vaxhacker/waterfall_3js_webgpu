@@ -10,14 +10,14 @@ const worlds = [
   ['Ember-Grotto', 62], ['Earth', 48], ['Sanctuary', 53], ['Event-Horizon', 48], ['Grand-Canyon', 46],
 ]
 const picture = async (name) => 'data:image/webp;base64,' + (await readFile(`renders/${name}.webp`)).toString('base64')
-const [icon, ...views] = await Promise.all([readFile('public/icon.svg'), ...worlds.map(([name]) => picture(name))])
+const [icon, ...views] = await Promise.all([readFile('packages/waterfall-core/public/icon.svg'), ...worlds.map(([name]) => picture(name))])
 const render = await launchChrome({ channel: 'chrome', headless: true })
 try {
   const page = await render.newPage({ viewport: { width: 1200, height: 630 } })
   const vector = 'data:image/svg+xml;base64,' + icon.toString('base64')
   await page.setContent(`<style>body {margin:0}</style><img height="180" width="180" alt="" src="${vector}">`)
   await page.locator('img').screenshot({path:'.cache/identity/icon-180.png', omitBackground:true})
-  const address = new URL(JSON.parse(await readFile('src/brand.json', 'utf8')).homepage).host
+  const address = new URL(JSON.parse(await readFile('packages/waterfall-core/src/brand.json', 'utf8')).homepage).host
   // Slanted panes share their edges. Each is wider than its visible part, so
   // the slope never uncovers a corner.
   const lean = 70

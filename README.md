@@ -37,10 +37,10 @@ packages/
     simulation/         WebGPU page
     music/              Workstation, instruments and processors
     phosphor/           Visualization engine
-  sdk/                  Controls, audio, history, input and scripting
-  studio/               Studio API guide
-src/                    Studio engine, simulation, WebGPU, shared desktop and audio
-public/                 Shared recordings, images and other browser assets
+    sdk/                Controls, audio, history, input and scripting
+    studio/             Studio API guide
+    src/                Studio engine, simulation, WebGPU, shared desktop and audio
+    public/             Shared recordings, images and other browser assets
 examples/               Smaller SDK consumers
 ```
 

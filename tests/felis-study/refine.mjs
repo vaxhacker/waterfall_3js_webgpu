@@ -1,6 +1,6 @@
 // Fit physical controls of a single articulated animal. All views project the
 // same world-space geometry. Image points never displace a rendered vertex.
-import { limbLimits, limits } from '../../src/sim/felis/conformation'
+import { limbLimits, limits } from '../../packages/waterfall-core/src/sim/felis/conformation'
 import { anchors, landmarks, pose, project, rad, registered, registration } from './projection.mjs'
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))

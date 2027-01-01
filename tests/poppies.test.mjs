@@ -6,17 +6,17 @@ import { deviceForAudit, m, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { poppies, poppyChoices, poppyKinds, poppyLife, stemStage } from './src/sim/poppies'
-      export { PoppyBed, poppyRoots, poppyStems } from './src/gpu/poppy-bed'
-      export { buildPoppies } from './src/gpu/poppy-mesh'
-      export { assignable } from './src/sim/destinations'
-      export { lockGroups, shuffleDefaults } from './src/sim/random'
-      export { randomScene } from './src/sim/config'
-      export { poppyBank } from './src/ui/poppies'
-      export { searchSettings } from './src/ui/catalog'
-      export { slideFront } from './src/sim/rock-slide'
-      export { rockOut } from './src/sim/rock-profile'
-      export { settingLocations } from './src/ui/setting-locations'
+      export { poppies, poppyChoices, poppyKinds, poppyLife, stemStage } from './packages/waterfall-core/src/sim/poppies'
+      export { PoppyBed, poppyRoots, poppyStems } from './packages/waterfall-core/src/gpu/poppy-bed'
+      export { buildPoppies } from './packages/waterfall-core/src/gpu/poppy-mesh'
+      export { assignable } from './packages/waterfall-core/src/sim/destinations'
+      export { lockGroups, shuffleDefaults } from './packages/waterfall-core/src/sim/random'
+      export { randomScene } from './packages/waterfall-core/src/sim/config'
+      export { poppyBank } from './packages/waterfall-core/src/ui/poppies'
+      export { searchSettings } from './packages/waterfall-core/src/ui/catalog'
+      export { slideFront } from './packages/waterfall-core/src/sim/rock-slide'
+      export { rockOut } from './packages/waterfall-core/src/sim/rock-profile'
+      export { settingLocations } from './packages/waterfall-core/src/ui/setting-locations'
     `,
     resolveDir: process.cwd(),
   },

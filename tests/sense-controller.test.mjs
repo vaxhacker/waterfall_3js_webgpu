@@ -4,20 +4,20 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    export { feedbackKeys } from './src/sim/controller-feedback'
-    export { assignable, editMapping, modulate } from './src/sim/modulation'
-    export { mixFeedback } from './src/controls/controllers/outputs'
-    export { tuning } from './src/controls/controllers/profiles'
-    export { presetPatch, restorePatch, validateSettings } from './src/sim/config'
-    export { SenseController, TriggerActions } from './src/controls/sense-controller'
-    export { SenseFeedback, dominantColor, triggerFeel } from './src/controls/sense-feedback'
-    export { sensePreferences } from './src/controls/sense-types'
-    export { Devices } from './src/controls/devices'
-    export { choosePlayback } from './src/sim/audio-output'
-    export { Sidechain } from './src/sim/sidechain'
-    export { CameraRig } from './src/sim/camera'
-    export { Simulation } from './src/sim/dynamics'
-    export { defaults, presets, preset } from './src/sim/settings'` },
+    export { feedbackKeys } from './packages/waterfall-core/src/sim/controller-feedback'
+    export { assignable, editMapping, modulate } from './packages/waterfall-core/src/sim/modulation'
+    export { mixFeedback } from './packages/waterfall-core/src/controls/controllers/outputs'
+    export { tuning } from './packages/waterfall-core/src/controls/controllers/profiles'
+    export { presetPatch, restorePatch, validateSettings } from './packages/waterfall-core/src/sim/config'
+    export { SenseController, TriggerActions } from './packages/waterfall-core/src/controls/sense-controller'
+    export { SenseFeedback, dominantColor, triggerFeel } from './packages/waterfall-core/src/controls/sense-feedback'
+    export { sensePreferences } from './packages/waterfall-core/src/controls/sense-types'
+    export { Devices } from './packages/waterfall-core/src/controls/devices'
+    export { choosePlayback } from './packages/waterfall-core/src/sim/audio-output'
+    export { Sidechain } from './packages/waterfall-core/src/sim/sidechain'
+    export { CameraRig } from './packages/waterfall-core/src/sim/camera'
+    export { Simulation } from './packages/waterfall-core/src/sim/dynamics'
+    export { defaults, presets, preset } from './packages/waterfall-core/src/sim/settings'` },
   bundle:true, write:false, platform:'node', format:'esm', target:'es2022',
   loader:{ '.bin':'empty', '.wgsl':'empty', '.webp':'empty' },
 })

@@ -5,11 +5,11 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { baubles, dress, themeColors } from './src/gpu/christmas/baubles'
-      export { growTree } from './src/gpu/christmas/sites'
-      export { skinAt } from './src/gpu/christmas/shape'
-      export { xmasKinds, xmasThemes } from './src/sim/christmas'
-      export { preset } from './src/sim/settings'
+      export { baubles, dress, themeColors } from './packages/waterfall-core/src/gpu/christmas/baubles'
+      export { growTree } from './packages/waterfall-core/src/gpu/christmas/sites'
+      export { skinAt } from './packages/waterfall-core/src/gpu/christmas/shape'
+      export { xmasKinds, xmasThemes } from './packages/waterfall-core/src/sim/christmas'
+      export { preset } from './packages/waterfall-core/src/sim/settings'
     `,
     resolveDir: process.cwd(),
   },

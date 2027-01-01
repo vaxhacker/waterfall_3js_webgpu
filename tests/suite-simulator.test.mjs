@@ -7,7 +7,7 @@ import { build } from 'esbuild'
 // As in drivers.test.mjs, construct real shells without connecting a GPU or speakers.
 const { outputFiles } = await build({
   stdin: {
-    resolveDir: resolve('src'),
+    resolveDir: resolve('packages/waterfall-core/src'),
     contents: `
       export { CascadeLab, launch } from '@waterfallsim/studio/app/launch'
       export { preset, presets } from '@waterfallsim/studio/scene/settings'

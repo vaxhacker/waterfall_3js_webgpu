@@ -149,8 +149,8 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { Broadcast } from './src/ui/broadcast'
-      export { CrashCheckpoint } from './src/ui/crash-checkpoint'
+      export { Broadcast } from './packages/waterfall-core/src/ui/broadcast'
+      export { CrashCheckpoint } from './packages/waterfall-core/src/ui/crash-checkpoint'
       export const page = window, url = location
     `,
   },
