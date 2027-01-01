@@ -1495,7 +1495,7 @@ export function onlyStrip(song: MusicProject, bus: Bus, printed?: ReadonlySet<Bu
   if (song.sequence.hasAutomation)
     for (const n of song.tracks.midi) {
       const pattern = song.sequence.pattern(n)
-      if (pattern.on && song.sequence.enabled(n))
+      if (pattern.on && song.sequence.pxEnabled(n) && song.sequence.enabled(n))
         for (const lane of pattern.lanes) if (!lane.muted) moving.add(lane.key)
     }
   const sends = (from: Bus | ReturnId) =>
