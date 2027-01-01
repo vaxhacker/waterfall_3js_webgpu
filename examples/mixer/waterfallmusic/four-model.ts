@@ -92,6 +92,7 @@ function preset(i: number, v: boolean) {
 }
 
 export type FourStrip = ReturnType<typeof preset> & { saveda?: number; savedb?: number }
+export type FourMix = Pick<FourStrip, 'level' | 'pan' | 'mute' | 'a' | 'b'>
 export function makeBank(vintage: boolean): FourStrip[] {
   return labels.map((_, i) => preset(i, vintage))
 }
@@ -114,6 +115,8 @@ export interface FourCommand {
   data?: Float32Array[]
   edits?: TapeEdit[]
   bank?: FourStrip[]
+  /** A single channel on the same ordered port as cassette loads and bank changes. */
+  strip?: { index: number; settings: FourMix | FourStrip }
   cfg?: FourConfig
   seek?: number
   run?: boolean

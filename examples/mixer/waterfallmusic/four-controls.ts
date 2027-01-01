@@ -29,7 +29,7 @@ interface FourHost {
   readonly bank: FourStrip[]
   tell(text: string): void
   sync(): void
-  push(): void
+  push(index?: number, mixOnly?: boolean): void
 }
 const options = {
   eq: [
@@ -291,7 +291,8 @@ export function fourControls(host: FourHost) {
     }
     if (key === 'comp' && n && !s.sq) s.sq = 0.52
     active = i
-    if (i === 6 && key === 'tape' && n === tapes.length) {
+    const all = i === 6 && key === 'tape' && n === tapes.length
+    if (all) {
       for (const channel of host.bank) channel.tape = 0
       host.tell('Tape stages bypassed on all seven channels.')
     } else if (key === 'stock' && n === tapeStocks.length) {
@@ -303,7 +304,7 @@ export function fourControls(host: FourHost) {
       s[key] = n
       host.tell(parts[i] + ' · ' + namesByKey[key][n] + ' · ' + options[key][n])
     }
-    host.push()
+    host.push(all ? undefined : i)
     render()
   }
 
@@ -366,7 +367,7 @@ export function fourControls(host: FourHost) {
         <input type="range" min=${min} max=${max} step=${step} .value=${String(channel[key])}
           @input=${(e: Event) => {
             channel[key] = (e.currentTarget as HTMLInputElement).valueAsNumber
-            host.push()
+            host.push(active)
             detail()
           }}></label>`
       }),
@@ -391,19 +392,25 @@ export function fourControls(host: FourHost) {
     host.tell(monitors[mode]!)
   }
 
+  function returnLevel(b: number) {
+    const [key] = sendRows[b]!
+    const s = host.bank[4 + b]!
+    if (s.mute) return 'Muted'
+    if (!s.level) return 'Fader down'
+    let routed = false
+    for (let i = 0; i < 4; i++) {
+      const track = host.bank[i]!
+      if (!track[key]) continue
+      if (track.level && !track.mute) return level(s.level)
+      routed = true
+    }
+    return routed ? 'Tracks muted' : 'No sends'
+  }
+
   function sends(b: number) {
     const [key, title, saved, initial] = sendRows[b]!
     const s = host.bank[4 + b]!
     const sources = host.bank.slice(0, 4)
-    const state = s.mute
-      ? 'Muted'
-      : !s.level
-        ? 'Fader down'
-        : !sources.some(u => u[key])
-          ? 'No sends'
-          : !sources.some(u => u[key] && u.level && !u.mute)
-            ? 'Tracks muted'
-            : level(s.level)
     const presets = b ? parallels : verbs
     const items: Item[] = presets.map(([name, detail], j) => [
       name,
@@ -419,26 +426,26 @@ export function fourControls(host: FourHost) {
         const [, , decay, tone] = verbs[n]!
         Object.assign(s, { decay, tone })
       }
-      host.push()
+      host.push(4 + b)
       refreshSends()
       host.tell(title + ' · ' + presets[n]![1])
     })
     const trim = (event: CustomEvent<number>) => {
       if (b) s.push = event.detail
       else s.decay = event.detail / 100
-      host.push()
+      host.push(4 + b)
     }
     return html`<div class="sendbox fx${key}" role="group" aria-label=${b ? 'B · Parallel limiter' : 'A · Reverb'}>
       <div class="bushead"><strong>${b ? 'Parallel limiter' : title}</strong>${menu}
-        <output id="wet${key}">Return · ${state}</output>
+        <output id="wet${key}" .textContent=${live('Return · ' + returnLevel(b))}></output>
       </div>
       ${sources.map((u, i) => {
         const val = u[key]
         const change = (v: number) => {
-          if (u[key] === v) return
+          if (u !== host.bank[i] || u[key] === v) return
           const enabled = !!u[key]
           u[key] = v
-          host.push()
+          host.push(i, true)
           // The fader owns its moving readout. Update the matrix when routing changes.
           if (enabled !== !!v) refreshSends()
           const status = s.mute
@@ -548,7 +555,7 @@ export function fourControls(host: FourHost) {
               ? String(s.pan)
               : s[key] + ' dB'
       host.tell(labels[i] + ' · ' + label + '  ' + output)
-      host.push()
+      host.push(i, key === 'pan')
     }
     function bind(element?: Element) {
       if (!element) return
@@ -580,19 +587,22 @@ export function fourControls(host: FourHost) {
       host.bank.map((s, i) => {
         const mark = i < 4 ? '#d5e1e1' : i === 6 ? '#ff997b' : i === 5 ? '#ffbd70' : '#91dac1'
         const mute = () => {
+          if (s !== host.bank[i]) return
           s.mute = !s.mute
+          host.push(i, true)
           const button = el('strips').querySelector<HTMLButtonElement>('.mute[data-i="' + i + '"]')!
           button.classList.toggle('on', s.mute)
           button.setAttribute('aria-pressed', String(s.mute))
           refreshSends()
-          host.push()
         }
         const fader = (e: Event) => {
+          if (s !== host.bank[i]) return
           const raised = !!s.level
           s.level = (e.currentTarget as HTMLInputElement).valueAsNumber
-          if ((i < 4 && raised !== !!s.level) || i === 4 || i === 5) refreshSends()
+          host.push(i, true)
+          if (i < 4 && raised !== !!s.level) refreshSends()
+          if (i === 4 || i === 5) el(i === 4 ? 'weta' : 'wetb').textContent = 'Return · ' + returnLevel(i - 4)
           host.tell(labels[i] + ' level · ' + level(s.level))
-          host.push()
         }
         return html`<div class=${live('strip' + (i >= 4 ? ' ret' : '') + (active === i ? ' sel' : ''))} style="--mark:${mark}">
         <button class="tag" data-i=${i} aria-pressed=${live(String(active === i))} @click=${() => {
@@ -648,7 +658,7 @@ export function fourControls(host: FourHost) {
       else if (selected === 1) s.mf = clamp(f, 250, 5000)
       const max = selected === 1 ? 12 : 10
       s[gain] = Number(clamp(30 * (0.5 - (e.clientY - r.y) / r.height), -max, max).toFixed(1))
-      host.push()
+      host.push(active)
       host.tell(labels[active] + ' · ' + s[hz] + ' Hz   ' + s[gain] + ' dB')
     },
     () => {

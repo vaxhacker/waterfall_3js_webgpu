@@ -112,8 +112,13 @@ export class MusicFour extends HTMLElement {
     this.audio?.send({ cfg: this.cfg })
     if (!this.playing) this.meter.lag = this.cfg.delay.slice()
   }
-  push() {
-    this.audio?.send({ bank: this.bank })
+  push(index?: number, mixOnly = false) {
+    if (!this.audio) return
+    if (index === undefined) return this.audio.send({ bank: this.bank })
+    const channel = this.bank[index]!
+    const { level, pan, mute, a, b } = channel
+    const settings = mixOnly ? { level, pan, mute, a, b } : channel
+    this.audio.send({ strip: { index, settings } })
   }
   private customBars = false
   private readonly songBars = () => {

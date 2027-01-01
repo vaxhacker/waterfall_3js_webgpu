@@ -45,6 +45,63 @@ function setup(messages = []) {
   return { engine, cfg, bank, l, r, block: () => engine.process(l, r) }
 }
 
+test('Four single-strip messages preserve the sound of a whole bank without rebuilding other strips', () => {
+  const target = setup(), reference = setup()
+  const configured = []
+  const limiter = target.engine.crush
+  target.engine.tr.forEach((strip, i) => {
+    const set = strip.set.bind(strip)
+    strip.set = (...args) => { configured.push(i); set(...args) }
+  })
+  function compare(n) {
+    for (let i = 0; i < n; i++) {
+      target.block()
+      reference.block()
+      assert.deepEqual(target.l, reference.l)
+      assert.deepEqual(target.r, reference.r)
+    }
+  }
+  function change(index, settings) {
+    target.engine.command({ strip: { index, settings } })
+    Object.assign(reference.bank[index], settings)
+    reference.engine.command({ bank: reference.bank })
+  }
+  compare(2)
+  const mix = { level: .4, pan: .2, a: 1, b: .5, mute: false }
+  change(0, mix)
+  compare(1)
+  change(0, { ...mix, mute: true, pan: -.8, a: .3 })
+  change(5, { ...mix, level: .6 })
+  compare(2)
+  change(0, { ...mix, a: 0 })
+  compare(24)
+  assert.deepEqual(configured, [])
+  assert.equal(target.engine.crush, limiter)
+  change(5, { ...reference.bank[5], push: 8 })
+  assert.deepEqual(configured, [5])
+  assert.equal(target.engine.crush.gainDb, 8)
+  compare(22)
+})
+
+test('Four starts each cassette at the last requested mix, without carrying a previous ramp', () => {
+  const { engine, block } = setup()
+  block()
+  const mix = { level: 1, pan: -1, a: .1, b: .2, mute: true }
+  engine.command({ strip: { index: 0, settings: mix } })
+  block()
+  assert.ok(engine.tr[0].x[0].some(x => x))
+  engine.command({ data, seek: 1, run: true })
+  engine.motor = 1
+  block()
+  assert.ok(engine.tr[0].x.every(channel => channel.every(x => x === 0)))
+  engine.command({ data, bank: makeBank(false), seek: 1, run: true })
+  engine.command({ strip: { index: 0, settings: { ...mix, mute: false } } })
+  engine.motor = 1
+  block()
+  assert.deepEqual(engine.tr[0].x[0], data[0].slice(RATE, RATE + BLOCK))
+  assert.ok(engine.tr[0].x[1].every(x => x === 0))
+})
+
 // Measure the real stereo strip with the motor still. Discard the settling
 // interval and project over a whole number of cycles, including the harmonics.
 function tapeProbe(tape, stock, hz, level, second = 0) {

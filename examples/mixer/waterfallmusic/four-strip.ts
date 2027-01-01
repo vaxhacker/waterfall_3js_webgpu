@@ -153,8 +153,10 @@ export class Strip {
     return this.compressor.now?.cell.reduction ?? 0
   }
 
-  set(c: FourStrip) {
-    const go = this.c ? 'move' : 'jump'
+  /** Leave the three circuits, the valves and every glide history intact
+   * while the user changes only the routing gains of this strip. */
+  mix(c: FourStrip, initial = false) {
+    const go = initial || !this.c ? 'jump' : 'move'
     this.c = c
     const angle = ((c.pan + 1) * Math.PI) / 4
     const gain = c.mute ? 0 : c.level
@@ -162,6 +164,10 @@ export class Strip {
     this.gains[1][go](gain * (this.i < 4 ? Math.sin(angle) : Math.min(1, 1 + c.pan)))
     this.a[go](c.a)
     this.b[go](c.b)
+  }
+
+  set(c: FourStrip, initial = false) {
+    this.mix(c, initial)
     this.equalizer.plug(c.eq ? String(c.eq) : '', c, () => new Equalizer())
     this.compressor.plug(
       c.comp && c.sq > 0 ? String(c.comp) : '',

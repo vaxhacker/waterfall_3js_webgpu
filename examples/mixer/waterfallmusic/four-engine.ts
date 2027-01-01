@@ -141,6 +141,20 @@ export class FourEngine {
     }
   }
 
+  private configure(index: number, settings: FourStrip) {
+    this.tr[index]!.set(settings, !this.frame)
+    if (index !== 5) return
+    this.crush = {
+      ...protection,
+      algorithm: settings.algo,
+      gainDb: settings.push,
+      ceilingDb: settings.ceiling,
+      kneeDb: 1,
+      releaseMs: settings.release,
+      holdMs: 4,
+    }
+  }
+
   command(d: FourCommand) {
     this.resting = 0
     if (d.turn !== undefined) this.turn = d.turn
@@ -148,17 +162,16 @@ export class FourEngine {
     if (d.edits) writeTape(this.data, d.edits)
     if (d.bank?.length === this.tr.length) this.bank = d.bank
     if ((d.bank || d.data) && this.bank) {
-      const bank = this.bank
-      for (let i = 0; i < this.tr.length; i++) this.tr[i]!.set(bank[i]!)
-      const { algo, push, ceiling, release } = bank[5]!
-      this.crush = {
-        ...protection,
-        algorithm: algo,
-        gainDb: push,
-        ceilingDb: ceiling,
-        kneeDb: 1,
-        releaseMs: release,
-        holdMs: 4,
+      for (let i = 0; i < this.tr.length; i++) this.configure(i, this.bank[i]!)
+    }
+    if (d.strip && this.bank) {
+      const { index, settings } = d.strip
+      const channel = this.bank[index]
+      if (channel) {
+        // The processor owns this copy. Keep it current for a data-only reload.
+        Object.assign(channel, settings)
+        if ('eq' in settings) this.configure(index, channel)
+        else this.tr[index]!.mix(channel, !this.frame)
       }
     }
     if (d.cfg) this.cfg = d.cfg
