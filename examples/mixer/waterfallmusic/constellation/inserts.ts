@@ -4,11 +4,21 @@
 import { devices, rhythmLevel, type Rack, type Slot } from '@waterfallmusic/sdk/constellation/bank'
 import type { Frame, Patch } from '@waterfallmusic/sdk/constellation/types'
 import type { StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
-import type { HostedChains, HostedInsert, HostedProcessor } from '@waterfallsim/studio/scene/effect-chains'
-import { deviceKeys, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import {
+  effectOrder,
+  type HostedChains,
+  type HostedInsert,
+  type HostedProcessor,
+} from '@waterfallsim/studio/scene/effect-chains'
+import {
+  bindingDefault,
+  deviceKeys,
+  type LocalKey,
+  type TrackId,
+} from '@waterfallsim/studio/scene/insert-design'
 import { createInsert } from '@waterfallsim/studio/scene/insert'
 import type { InsertFrame } from '@waterfallsim/studio/scene/insert-path'
-import { rackSeconds, roomWait } from '@waterfallsim/studio/scene/audio-timing'
+import { rackSeconds, roomWait, type TimingState } from '@waterfallsim/studio/scene/audio-timing'
 import { avenueSeconds } from '@waterfallsim/studio/scene/avenue'
 import { emptyCopies, musicProcessing, type Copies, type NativeCopy } from '@waterfallmusic/sdk/effect-copies'
 
@@ -25,6 +35,20 @@ type Listener = {
   refill(now: number, beats: readonly Beat[]): void
   /** The clock ends, or another one with a new tempo takes its place. */
   stop(): void
+}
+/** Seconds between the heads of a SPACEDUB, beyond the longest echo of other effects. The
+ * ME-201 can add a third head three beats away at 40 BPM (4.5 s). Bound all head
+ * selections, including independent physical heads (up to 4.4 s). */
+export function tapeWait(s: TimingState, id: TrackId) {
+  const key = deviceKeys(id)
+  const read = (field: LocalKey) => s[key[field]] ?? bindingDefault(key[field])
+  const tape =
+    effectOrder(s, id).includes('SPACEDUB') &&
+    Math.round(read('audioDubModel')) === 2 &&
+    Math.round(read('audioEchoMachine')) !== 7 &&
+    read('audioDubBypass') < 0.5 &&
+    read('audioDubMix') > 0
+  return tape ? 4.5 : 0
 }
 // The same instant in seconds, reached by two different sums.
 const epsilon = 1e-9
@@ -144,12 +168,10 @@ export class StripProcessors {
       index,
       frames,
       ...(effect === 'EQ' ? { equalizer: initial } : {}),
-      ...(effect === 'MISTBANK' || effect === 'BLKH0LE'
-        ? {
-            roomWait: (audioTempo: number) =>
-              roomWait(Object.assign(frameFor(copy), { audioTempo }), strip, keys),
-          }
-        : {}),
+      roomWait: audioTempo => {
+        const frame = Object.assign(frameFor(copy), { audioTempo })
+        return roomWait(frame, strip, keys) + tapeWait(frame, strip)
+      },
       create: (output, readKey, library) => {
         const ctx = output.context
         const input = ctx.createGain()
@@ -208,6 +230,7 @@ export class StripProcessors {
       if (!slot.strip) return
       const spec = devices[id]!
       const latency = spec.latency?.(slot.patch) ?? 0
+      const { longestEcho } = spec
       const frames = (_rate: number, worklets: boolean) => latency + (worklets ? 0 : (spec.bufferFrames ?? 0))
       const row: HostedInsert[] = chains[slot.strip] ?? []
       chains[slot.strip] = row
@@ -216,6 +239,7 @@ export class StripProcessors {
         model: id,
         index: slot.index!,
         frames,
+        ...(longestEcho && slot.on ? { roomWait: (tempo: number) => longestEcho(slot.patch, tempo) } : {}),
         create: output => {
           const ctx = output.context
           return mount(

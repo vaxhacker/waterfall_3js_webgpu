@@ -17,7 +17,7 @@ const { outputFiles } = await build({
       export { zip } from '@waterfallmusic/sdk/zip'
       export { StepSequence } from '@waterfallmusic/sdk/sequence'
       export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
-      export { followTail, longestGap, tailSeconds } from '@waterfallmusic/sdk/transport'
+      export { followTail, longestGap, renderSong, tailSeconds } from '@waterfallmusic/sdk/transport'
       export { MusicProject } from '@waterfallmusic/sdk/project'
       export { addStripDevice, stripDevices } from '@waterfallmusic/sdk/track-devices'
     `,
@@ -32,7 +32,7 @@ const { outputFiles } = await build({
   loader: { '.css': 'text', '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
 })
-const { wave, peakLevel, zip, StepSequence, generators, generatorDefaults, followTail, longestGap, tailSeconds, MusicProject, addStripDevice, stripDevices } =
+const { wave, peakLevel, zip, StepSequence, generators, generatorDefaults, followTail, longestGap, renderSong, tailSeconds, MusicProject, addStripDevice, stripDevices } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 const sound = (left, right = left) => ({
@@ -197,6 +197,55 @@ test('a loop export waits for serial SPACEDUB heads on the strip and Master', t 
   assert.equal(longestGap(song.settings), single)
   track.settings.write({ audioEchoMachine: 7 })
   assert.equal(longestGap(song.settings), 6, 'a phaser has no tape heads to wait for')
+})
+
+test('a loop export waits for the slow echoes of the rack, and for every copy of an effect', async t => {
+  const song = new MusicProject()
+  t.after(() => song.close())
+  song.sequence.clock(30, 24)
+  const bus = song.addAudioTrack()
+  const near = (seconds, why) => {
+    const gap = longestGap(song.settings, song.inserts.order)
+    assert.ok(Math.abs(gap - seconds) < 1e-9, why + ': ' + gap)
+  }
+  /** Adds one more of an effect and returns it. */
+  const add = (key, patch, strip = bus) => {
+    const uid = addStripDevice(song, strip, key)
+    const device = () => stripDevices(song, strip).find(d => d.uid === uid)
+    device().settings.write(patch)
+    return device
+  }
+  near(6, 'nothing there')
+  // One bar takes 12 s. A window of 2 s can play backwards.
+  const bar = { division: 12, spanMode: 1, windowMs: 2000 }
+  const first = add('constellation:spillway', bar)
+  near(6 + 14, 'Spillway')
+  add('constellation:spillway', bar)
+  near(6 + 28, 'its copy')
+  // The render has room for two such silences, each with a second to spare, and a second more.
+  const { OfflineAudioContext } = globalThis
+  t.after(() => { if (OfflineAudioContext) globalThis.OfflineAudioContext = OfflineAudioContext; else delete globalThis.OfflineAudioContext })
+  let frames
+  globalThis.OfflineAudioContext = class { constructor(_, length) { frames = length; throw Error('seen') } }
+  await assert.rejects(renderSong(song, 12, undefined, { wrap: true }), /seen/)
+  assert.ok(frames >= (12 + 2 * 34 + 3) * 48000, 'room for ' + frames / 48000 + ' s')
+  first().setBypassed(true)
+  near(6 + 14, 'the first one is off')
+  // Eight taps, a quarter note of 2 s apart. Free time can go up to 1.5 s.
+  add('constellation:opalfall', { division: 6 }, 'Master')
+  near(6 + 14 + 16, 'Opal Falls')
+  add('constellation:opalfall', { division: 0 }, 'Master')
+  near(6 + 14 + 16 + 12, 'its copy in free time')
+  // The rooms and the tape of the Studio, each twice.
+  const dub = { audioDubModel: 2, audioDubMix: 100, audioEchoMachine: 5 }, room = { audioHoleMix: 50, audioHolePre: 5000 }
+  const other = song.addAudioTrack()
+  for (const [key, patch, seconds] of [['strip:SPACEDUB', dub, 4.5], ['strip:BLKH0LE', room, 5]]) {
+    const before = longestGap(song.settings, song.inserts.order)
+    add(key, patch, other)
+    near(before + seconds, key)
+    add(key, patch, other)
+    near(before + 2 * seconds, 'the copy of ' + key)
+  }
 })
 
 test('the tail after a loop ends with the sound, not after a fixed time', () => {

@@ -176,4 +176,6 @@ export const device: Module = {
   create,
   bufferFrames: 512,
   initialMix: 100,
+  // What came at the start of a page of up to 30 s can be the last slice of the next one.
+  longestEcho: (p, tempo) => 2 * Math.min(30, (60 * livePlan(p).beats) / tempo),
 }
