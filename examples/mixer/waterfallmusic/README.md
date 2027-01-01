@@ -420,13 +420,13 @@ With the default keyboard bindings, K opens **KEYBINDINGZ**, M opens **Audio Mix
 
 Press **K** to open KEYBINDINGZ. New layouts start on **Play notes**. An existing layout stays as it was. Choose **Save as…** before replacing custom assignments with a preset. Press and release a button to connect a gamepad. If the browser needs a click for audio, tap a pad in **WF-33 preview**.
 
-| Control | Play notes | Bass and chords |
-| --- | --- | --- |
-| Face buttons A, B, X, Y (×, ○, □, △) | C4, D4, E4, F4 | C, D minor, F, G |
-| D-pad left, down, up, right | G4, A4, B4, C5 | C2, D2, F2, G2 |
-| Left and right triggers | C and G chords | A2 and B2 |
-| Left and right shoulder buttons | Octave down and up | Octave down and up |
-| Back / Select | Release this player's notes | Release this player's notes |
+| Control                              | Play notes                  | Bass and chords             |
+| ------------------------------------ | --------------------------- | --------------------------- |
+| Face buttons A, B, X, Y (×, ○, □, △) | C4, D4, E4, F4              | C, D minor, F, G            |
+| D-pad left, down, up, right          | G4, A4, B4, C5              | C2, D2, F2, G2              |
+| Left and right triggers              | C and G chords              | A2 and B2                   |
+| Left and right shoulder buttons      | Octave down and up          | Octave down and up          |
+| Back / Select                        | Release this player's notes | Release this player's notes |
 
 **Gamepad** is the shared layout. To give a second player a bass part, select the numbered controller in **Devices** and choose **Bass and chords**. Slot assignments stay in this browser by controller index. Two players can hold the same pitch independently. Octave shifts affect the next strike on that controller. **All notes off** silences the whole preview. Standard gamepads need no motion, touch or MIDI access. Use **Learn** for a controller with numbered raw inputs.
 
