@@ -9,7 +9,8 @@ import { effectOrder, hostedOrder, type HostedChains, type EffectChains, type Ra
 import { aheadSeconds } from '@waterfallsim/studio/scene/glue-design'
 import { towFactor } from '@waterfallsim/studio/scene/undertow-design'
 import { avenueSeconds, type AvenueRack } from '@waterfallsim/studio/scene/avenue'
-import { mistbank, mistbankTimes } from '@waterfallsim/studio/scene/mistbank-design'
+import type { HoleKey } from '@waterfallsim/studio/scene/blkhole-design'
+import { mistbank, mistbankTimes, type MistbankKey } from '@waterfallsim/studio/scene/mistbank-design'
 
 /** The dry bus runs alongside two parallel aux returns. The
  * longest insert sets the wait for its stage. Serial stages add. */
@@ -111,9 +112,10 @@ export const alignmentFill = (stageSeconds: number) => Math.max(.012, stageSecon
 /** The longest silence, in seconds, that the rooms of this channel can leave
  * between a sound and their first echo of it. Two rooms in a row add up. */
 export function roomWait(s: TimingState & { audioTempo?: number }, id: TrackId, key = deviceKeys(id)) {
+  type RoomKey = HoleKey | MistbankKey
   const order = effectOrder(s, id)
-  const read = (field: Binding) => s[key[field]] ?? bindingDefault(key[field])
-  const on = (bypass: Binding, mix: Binding) => read(bypass) < .5 && read(mix) > 0
+  const read = (field: RoomKey) => s[key[field]] ?? bindingDefault(key[field])
+  const on = (bypass: RoomKey, mix: RoomKey) => read(bypass) < .5 && read(mix) > 0
   const hole = order.includes('BLKH0LE') && on('audioHoleBypass', 'audioHoleMix') ? .001 * read('audioHolePre') : 0
   const mist = order.includes('MISTBANK') && on('audioMistBypass', 'audioMistMix')
     ? mistbankTimes({
