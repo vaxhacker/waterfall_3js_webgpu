@@ -207,7 +207,9 @@ export function cassetteModel() {
         check: +(p.ShellMonitor === 1),
         source: +(p.ShellMonitor === 2),
         drive,
-        trim: gain(p.Trim - (p.Record * p.ShellLink) / 100),
+        trim: gain(p.Trim),
+        // The share of the record gain that replay takes back.
+        link: p.ShellLink / 100,
         knee: gain(ceiling) / Math.sqrt(1 + 4 * boost * (1 + boost) * Math.sin((Math.PI * 400) / rate) ** 2),
         boost,
         colour,
