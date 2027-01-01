@@ -591,7 +591,8 @@ export class StepSequence extends EventTarget {
     const i = address(track)
     const state = this.sources[i]!
     const { active, layer, patches } = state
-    const { take } = this.routes[i]!
+    const { take, feed } = this.routes[i]!
+    const monitored = feed && !take?.active && active
     const pattern = this.row(track, this.playingSlot(track))
     const written = pattern !== silent && pattern.steps.some((step, i) => i < through && step.velocity)
     return {
@@ -599,10 +600,12 @@ export class StepSequence extends EventTarget {
       layer,
       written,
       steps: this.pxEnabled(track),
-      /** The generators that have a place of their own in the order, if it is stored. */
-      placed: state.stages && playingIds(state),
-      /** Those among them that are drawn into the piano roll and no longer play themselves. */
-      drawn: take?.active ? (take.captured?.filter(id => !patches[id]?.stepSource) ?? []) : [],
+      /** A monitored generator has its own position even before its first switch or move. */
+      placed: state.stages || monitored ? playingIds(state) : undefined,
+      /** Like runGenerator, count a captured Note Water Motel pulse as part of the roll. */
+      drawn: take?.active
+        ? (take.captured?.filter(id => !patches[id]?.stepSource || id === 'notemotel') ?? [])
+        : [],
     }
   }
   /** Presses belong to this track, not to the program, history or saved pattern. */
