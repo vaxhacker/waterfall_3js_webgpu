@@ -285,7 +285,13 @@ export type DeviceWiring = ReadonlyMap<string, string>
 // Retain the native range for assistive technology, keyboard editing and the
 // SDK's input contract. Only the dial's vertical drag needs custom tracking.
 function turnDial(event: PointerEvent) {
-  if (event.button !== 0 || !event.isPrimary || !(event.target instanceof HTMLInputElement)) return
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    !event.isPrimary ||
+    !(event.target instanceof HTMLInputElement)
+  )
+    return
   const input = event.target
   event.preventDefault()
   input.focus({ preventScroll: true })
@@ -334,6 +340,7 @@ export function control(
   const sender = trim ? undefined : wiring?.get(d.key)
   const valueText = d.display?.(value) ?? String(Number(value.toFixed(4))) + (d.unit ?? '')
   const field = rangeInput({
+    response: mode === 'dial' ? 'dial' : 'slider',
     label,
     value,
     valueText,

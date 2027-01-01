@@ -170,7 +170,7 @@ function card({ id, title, accent }: (typeof cards)[number], p: Patch, change: C
     const tip = part === 'Amount' ? title + ' modulation in semitones' : 'Shape of the envelope segments'
     return html`<label class="ow-env-slider" title=${tip}>
       <span>${part}</span>
-      ${rangeInput({ ...d, value: n, unit, tip, change: v => change({ [d.key]: v }) })}
+      ${rangeInput({ response: 'slider', ...d, value: n, unit, tip, change: v => change({ [d.key]: v }) })}
       <b>${n > 0 ? '+' : ''}${n}${unit}</b>
     </label>`
   }

@@ -66,7 +66,7 @@ export function control(d: Dial, value: number, change: (n: number) => void) {
     return html`<label><span>${label}</span>${choiceMenu(html, d, value, change)}</label>`
   }
   return html`<label><span>${label}<output>${d.display?.(value) ?? Number(value.toFixed(4))}${d.unit ?? ''}</output></span>
-    ${rangeInput({ label, value, min, max, step, unit: d.unit ?? '', tip: label, change })}</label>`
+    ${rangeInput({ response: 'slider', label, value, min, max, step, unit: d.unit ?? '', tip: label, change })}</label>`
 }
 
 export function parameters(dials: Dial[], patch: Patch, change: (p: Patch) => void) {

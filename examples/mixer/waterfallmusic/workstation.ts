@@ -22,6 +22,7 @@ import '@waterfallmusic/sdk/four-output'
 import { MusicFour } from '@waterfallmusic/sdk/four'
 import { holdPattern, releasePatterns } from '@waterfallmusic/sdk/pattern-slot'
 import { dspLabApp } from '@waterfallmusic/sdk/dsp-lab'
+import { knobSettingsApp } from '@waterfallmusic/sdk/knob-settings'
 import { audioSettingsApp } from '@waterfallmusic/sdk/audio-settings'
 import { musicOutput } from '@waterfallmusic/sdk/output'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
@@ -156,6 +157,7 @@ export function createWorkstation(
   // Every desk made here only uses its own sounds, whoever mounts it.
   shell.setAttribute('data-internal-sources', '')
   const desktop = shell.desktop
+  const scope = new AbortController()
   const documents = new MusicDocuments(project, transport)
   // History starts with this song, so nobody can undo its opening.
   prepare?.(documents)
@@ -330,6 +332,7 @@ export function createWorkstation(
     },
     exporter.app,
     audioSettingsApp(musicOutput, audio),
+    knobSettingsApp(shell, attachControllers, scope.signal),
     dspLabApp(project),
     musicScriptApp(script),
     {
@@ -506,7 +509,6 @@ export function createWorkstation(
     outputState = audio.state
     shell.requestUpdate()
   }
-  const scope = new AbortController()
   const monitors = () => {
     for (const channel of controls.keys?.speakers.values() ?? []) channel.sync()
   }

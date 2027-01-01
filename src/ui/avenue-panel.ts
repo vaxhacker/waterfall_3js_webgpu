@@ -1,3 +1,4 @@
+import { knobKey, knobTurn } from '@waterfallsim/studio/ui/knob-response'
 import { html, svg, nothing } from 'lit'
 import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
 import { rangeInput } from '@waterfallsim/sdk/controls/range'
@@ -40,10 +41,12 @@ export function avenueKnob(
     e.preventDefault()
     el.focus({ preventScroll: true })
     el.setPointerCapture(e.pointerId)
+    const turn = knobTurn(el, e, v, d)
     const scale = (d.max - d.min) / (e.shiftKey ? 1000 : 140)
     const move = (ev: PointerEvent) => {
-      if (ev.pointerId === e.pointerId)
-        edit(v + (e.clientY - ev.clientY + ev.clientX - e.clientX) * scale)
+      if (ev.pointerId !== e.pointerId) return
+      const n = turn ? turn(ev) : v + (e.clientY - ev.clientY + ev.clientX - e.clientX) * scale
+      if (n !== undefined) edit(n)
     }
     el.addEventListener('pointermove', move)
     el.addEventListener('lostpointercapture', () => el.removeEventListener('pointermove', move), {
@@ -51,6 +54,7 @@ export function avenueKnob(
     })
   }
   const press = (e: KeyboardEvent) => {
+    if (knobKey(e.currentTarget as HTMLElement, e, v, d, edit)) return
     const step = e.shiftKey ? 10 * d.step : d.step
     const n: Record<string, number> = {
       ArrowUp: v + step,
@@ -112,6 +116,7 @@ export function avenueFaders(p: AvenuePatch, change: AvenueChange, levels?: Floa
   return html`<div class="faders">${['L', 'R'].map(side => {
     const key = side + 'fader'
     return html`<label>${side}${rangeInput({
+      response: 'slider',
       ...avenueDials[key]!,
       label: side + ' output',
       tip: 'Output level in dB',

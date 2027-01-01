@@ -1,4 +1,4 @@
-import { html, type HTMLTemplateResult } from 'lit'
+import { html, nothing, type HTMLTemplateResult } from 'lit'
 import { live } from 'lit/directives/live.js'
 
 interface RangeField {
@@ -10,13 +10,17 @@ interface RangeField {
   max: number
   step: number
   unit: string
+  /** Optional relative tracking supplied by the enclosing workstation. */
+  response?: 'dial' | 'slider'
   tip: string
   change: (value: number) => void
 }
 
-export function rangeInput({ label, name, valueText, value, min, max, step, unit, tip, change }: RangeField): HTMLTemplateResult {
+export function rangeInput({ label, name, valueText, value, min, max, step, unit, tip, change, response }: RangeField): HTMLTemplateResult {
   return html`<input
     type="range"
+    data-response=${response ?? nothing}
+    data-knob-unit=${response ? unit : nothing}
     aria-label=${name ?? label}
     aria-description=${tip}
     aria-valuetext=${valueText ?? `${value} ${unit}`}

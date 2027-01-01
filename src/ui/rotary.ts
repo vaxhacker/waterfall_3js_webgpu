@@ -1,3 +1,4 @@
+import { knobTurn, knobWheel, rangeDomain } from '@waterfallsim/studio/ui/knob-response'
 import type { Parameter } from '@waterfallsim/studio/scene/settings'
 import { controlAvailable } from '@waterfallsim/studio/ui/concealed'
 import type { PreciseValue } from '@waterfallsim/studio/ui/precise-value'
@@ -22,6 +23,7 @@ interface Grab {
   y: number
   value: number
   travel: number
+  turn?: ReturnType<typeof knobTurn>
   scrolls: boolean
   waiting: boolean
   input: HTMLInputElement
@@ -51,20 +53,23 @@ export class RotaryDrag {
     grab.input.focus({ preventScroll: true })
   }
 
-  start(event: PointerEvent, value: number, handoff?: () => number | undefined) {
+  start(event: PointerEvent, value: number, handoff?: () => number | undefined, slider = false) {
     if (event.button !== 0 || event.ctrlKey) return
     event.preventDefault()
     if (this.grab && this.grab.id !== event.pointerId) return
     const target = event.currentTarget as HTMLInputElement
     const style = getComputedStyle(target)
-    const scrolls = event.pointerType === 'touch' && style.touchAction === 'pan-y'
+    const scrolls = !slider && event.pointerType === 'touch' && style.touchAction === 'pan-y'
     const travel = Number(style.getPropertyValue('--dial-travel')) || 130
     target.setPointerCapture(event.pointerId)
     this.end()
     target.addEventListener('input', this.holdStill, true)
     this.grab = { id: event.pointerId, x: event.clientX, y: event.clientY, value, scrolls, travel, waiting: scrolls,
       input: target, primary: event.isPrimary !== false, handoff }
-    if (!scrolls) this.focus(this.grab)
+    if (!scrolls) {
+      this.focus(this.grab)
+      if (this.grab) this.grab.turn = knobTurn(target, event, this.grab.value, rangeDomain(target), slider)
+    }
   }
 
   move(event: PointerEvent) {
@@ -85,13 +90,24 @@ export class RotaryDrag {
       grab.x += Math.sign(event.clientX - grab.x) * sideways
       this.focus(grab)
       if (this.grab !== grab) return
+      // Preserve vertical touch scrolling. A sideways drag still follows
+      // the chosen throw, center and frequency scale after pickup.
+      const start = { clientX: grab.x, clientY: grab.y, shiftKey: event.shiftKey }
+      grab.turn = knobTurn(input, start, grab.value, rangeDomain(input), false, true)
     }
     const min = Number(input.min), max = Number(input.max), step = Number(input.step)
     const delta = event.clientX - grab.x - (grab.scrolls ? 0 : event.clientY - grab.y)
     grab.x = event.clientX
     grab.y = event.clientY
-    if (!delta) return
-    grab.value = Math.min(max, Math.max(min, grab.value + delta * (max - min) / (event.shiftKey ? 880 : grab.travel)))
+    if (grab.turn) {
+      const n = grab.turn(event)
+      if (n === undefined) return
+      grab.value = n
+    } else {
+      if (!delta) return
+      const travel = event.shiftKey ? 880 : grab.travel
+      grab.value = Math.min(max, Math.max(min, grab.value + delta * (max - min) / travel))
+    }
     // Let the input enforce its step, including ranges that start between
     // integer values. Use the same tune path as an arrow key.
     const next = min + Math.round((grab.value - min) / step) * step
@@ -110,6 +126,7 @@ export class RotaryDrag {
    * keeps scrolling the panel, so passing by never changes a value. */
   wheel(event: WheelEvent) {
     const input = event.currentTarget as HTMLInputElement
+    if (knobWheel(input, event)) return
     const root = input.getRootNode() as Document | ShadowRoot
     // Browsers report a wheel turned with Shift as a sideways one.
     const travel = event.deltaY || event.deltaX
@@ -117,7 +134,8 @@ export class RotaryDrag {
     event.preventDefault()
     const step = Number(input.step), range = Number(input.max) - Number(input.min)
     // One notch is a fiftieth of the range. A trackpad sends many small parts of one.
-    this.spin -= travel / (event.deltaMode ? 3 : 100) * Math.max(step, range * (event.shiftKey ? 0.002 : 0.02))
+    const scale = event.shiftKey ? 0.002 : 0.02
+    this.spin -= travel / (event.deltaMode ? 3 : 100) * Math.max(step, range * scale)
     const steps = Math.trunc(this.spin / step)
     if (!steps) return
     this.spin -= steps * step

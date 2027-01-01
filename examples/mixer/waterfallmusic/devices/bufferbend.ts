@@ -548,7 +548,9 @@ function blockProgram(id: number, slot: number) {
 
 type Store = HTMLElement & { shelves?: Map<string, Patch> }
 
-function face({ patch, html, svg, tick, now, change, ...score }: Face) {
+// A redraw during a recording keeps the in-progress turn on the captured knob.
+const sweeps = new WeakMap<HTMLElement, (e: PointerEvent) => number | undefined>()
+function face({ patch, html, svg, tick, now, change, knobTurn, knobKey, ...score }: Face) {
   const p = { ...defaults, ...patch }
   const id = p.edit!,
     name = blocks[id]!,
@@ -620,15 +622,21 @@ function face({ patch, html, svg, tick, now, change, ...score }: Face) {
       const cap = e.currentTarget as HTMLElement
       if (!holdPointer(e, { anyFinger: true })) return
       if (e.type === 'pointerdown') {
+        const sweep = knobTurn?.(cap, e, value, d)
+        if (sweep) sweeps.set(cap, sweep)
+        else sweeps.delete(cap)
         cap.dataset.start = String(e.clientY - e.clientX)
         cap.dataset.value = String(value)
         change({ lane: index })
       } else {
         const distance = Number(cap.dataset.start) - e.clientY + e.clientX
-        record(d, Number(cap.dataset.value) + (distance * (d.max - d.min)) / 155)
+        const sweep = sweeps.get(cap)
+        const next = sweep ? sweep(e) : Number(cap.dataset.value) + (distance * (d.max - d.min)) / 155
+        if (next !== undefined) record(d, next)
       }
     }
     function keyboard(e: KeyboardEvent) {
+      if (knobKey?.(e.currentTarget as HTMLElement, e, value, d, n => record(d, n))) return
       const v =
         e.key === 'ArrowUp' || e.key === 'ArrowRight'
           ? value + d.step
