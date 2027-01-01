@@ -342,6 +342,8 @@ export function opalKernel(
     source.fill(0)
     previous.fill(0)
     for (const v of voices) {
+      v.due = 0
+      v.entry.reset()
       v.pages.fill(0)
       v.feedback.fill(0)
       v.phase.fill(0)
@@ -384,27 +386,24 @@ export function opalKernel(
   function configure(p: Patch, tonic: number, tempo: number) {
     const reset = !patch || patch.panic !== p.panic
     const active = Math.max(1, p.notes!)
-    // A mode change reads the last tap sample for its fade. Drain the old
-    // entries before it snapshots them or clears their phase histories.
-    // Ordinary automation may arrive every block. Its new pitch, gain and
-    // delay affect only future samples, so leave the work spread out.
-    if (reset || count !== active || patch?.algorithm !== p.algorithm) {
-      for (let i = 1; i < count; i++) {
+    const changed = patch?.notes !== p.notes || patch?.algorithm !== p.algorithm
+    // Only taps that survive the edit need their last sample for a crossfade.
+    // Panic discards every pending write, including any unfinished fade.
+    if (reset) clear()
+    else if (changed) {
+      for (let i = 1; i < Math.min(count, active); i++) {
         const v = voices[i]!
         if (v.due) finish(v)
       }
     }
-    if (reset) clear()
-    // The echoes of a tap that goes away stop at once, and the others get another level
-    // and pitch. A new tap comes in from silence.
-    if (count !== active) {
+    // Smooth the audible cut separately. Never feed the last output back
+    // into a delay line that the listener has just cleared.
+    if (reset || count !== active) {
       leftOut.switchMode()
       rightOut.switchMode()
-      for (let i = 0; i < active; i++) {
-        const v = voices[i]!
-        if (i >= count) v.entry = output(rate)
-        v.entry.switchMode()
-      }
+    }
+    if (changed) {
+      for (let i = 0; i < active; i++) voices[i]!.entry.switchMode()
     }
     for (let i = 0; i < voices.length; i++) {
       const v = voices[i]!
@@ -425,6 +424,8 @@ export function opalKernel(
         }
       }
       if (i >= active && i < count) {
+        v.due = 0
+        v.entry.reset()
         v.pages.fill(0)
         v.feedback.fill(0)
       }

@@ -109,6 +109,9 @@ export function streamOutput(sampleRate: number) {
     start = 0,
     remaining = 0
   return {
+    reset() {
+      last = start = remaining = 0
+    },
     switchMode() {
       start = last
       remaining = size

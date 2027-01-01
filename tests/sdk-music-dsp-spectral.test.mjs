@@ -225,6 +225,73 @@ test('Opal Falls cannot replay a stale spectral overlap after plain delay', () =
   assert.equal(play(1, new Float32Array(8192)), 0)
 })
 
+test('Opal Panic fades the output without sending the last sample back to the taps', () => {
+  const patch = { ...defaults(opal.device), notes: 2, algorithm: 0, division: 0, millis: 40,
+    chance0: 100, chance1: 100, pitch0_0: 0, pitch0_1: 0, walk: 0, glide: 0, feedback: 0,
+    width: 0, latch: 0, trigger: 0, panic: 0 }
+  for (const changes of [[{ panic: 1 }], [{ notes: 1, panic: 1 }],
+    [{ notes: 1 }, { panic: 1 }], [{ panic: 1 }, { notes: 1 }]]) {
+    const k = opal.opalKernel(rate, fft.fourier, opal.opalBoard())
+    let p = patch
+    k.configure(p, 440, 120)
+    const input = new Float32Array(8192).fill(.5)
+    const a = input.slice(), b = input.slice()
+    k.process(input, input, a, b, 0)
+    const last = [a.at(-1), b.at(-1)]
+    for (const edit of changes) {
+      p = { ...p, ...edit }
+      k.configure(p, 440, 120)
+    }
+    k.process(undefined, undefined, a, b, input.length / rate)
+    const fade = Math.round(.004 * rate)
+    for (const [ch, out] of [a, b].entries()) {
+      assert.ok(last[ch] > .4)
+      assert.equal(out[0], last[ch])
+      for (let i = 1; i <= fade; i++) assert.ok(Math.abs(out[i] - out[i - 1]) <= 1 / fade)
+      assert.equal(out.findIndex((v, i) => i >= fade && v !== 0), -1)
+    }
+  }
+})
+
+test('Opal smooths the switch into a spectral tap between analysis windows', () => {
+  const k = opal.opalKernel(rate, fft.fourier, opal.opalBoard())
+  const p = { ...defaults(opal.device), notes: 1, algorithm: 0, division: 0, millis: 40,
+    chance0: 100, pitch0_0: 0, walk: 0, glide: 0, feedback: 0, latch: 0, trigger: 0 }
+  k.configure(p, 440, 120)
+  const x = new Float32Array(8320).fill(.5)
+  const a = x.slice(), b = x.slice()
+  k.process(x, x, a, b, 0)
+  assert.ok(a.at(-1) > .4)
+  k.configure({ ...p, algorithm: 1 }, 440, 120)
+  k.process(x, x, a, b, x.length / rate)
+  for (const out of [a, b]) {
+    assert.ok(out[0] > .4)
+    for (let i = 1; i < out.length; i++) assert.ok(Math.abs(out[i] - out[i - 1]) < .01)
+  }
+})
+
+test('high-rate Opal finishes deferred transforms only for surviving taps', () => {
+  for (const hz of [88200, 96000]) {
+    let calls = 0
+    const counted = size => {
+      const plan = fft.fourier(size)
+      return (a, b) => { calls++; plan(a, b) }
+    }
+    const k = opal.opalKernel(hz, counted, opal.opalBoard())
+    const input = Float32Array.from({ length: 8320 }, (_, i) => .5 * Math.sin(i * .064))
+    const p = { ...defaults(opal.device), notes: 8, algorithm: 1, feedback: 0, walk: 0, glide: 0 }
+    let panic = 0
+    for (const [edit, expected] of [[{ notes: 1 }, 0], [{ notes: 5 }, 3], [{ panic: 20 }, 0]]) {
+      k.configure({ ...p, panic: ++panic }, 440, 120)
+      k.process(input, input, input.slice(), input.slice(), 0)
+      // 128 frames into the hop, the last six taps are waiting.
+      calls = 0
+      k.configure({ ...p, panic, ...edit }, 440, 120)
+      assert.equal(calls, expected)
+    }
+  }
+})
+
 test('high-rate Opal spreads transforms even while the controls move every block', () => {
   for (const hz of [88200, 96000]) {
     let transforms = 0
