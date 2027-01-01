@@ -511,7 +511,7 @@ async function duet(page, mobile) {
 }
 
 export async function musicInstruments(page, mobile) {
-  await fillTracks(page)
+  await fillTracks(page, [16])
   const button = name => page.getByRole('button',{name,exact:true})
   const model = () => page.evaluate(()=>window.waterfallMusic.sequence.describe())
   const midi=page.locator('midi-channel-mixer')
@@ -650,7 +650,7 @@ export async function musicInstruments(page, mobile) {
 }
 
 export async function channelTwoChecks(page,mobile) {
-  await fillTracks(page)
+  await fillTracks(page, [2])
   const mixer=page.locator('midi-channel-mixer')
   const px=page.locator('midi-step-editor')
   const desk=page.locator('music-toolbar')
@@ -721,7 +721,7 @@ export async function channelTwoChecks(page,mobile) {
 }
 
 export async function checkXXL(page, mobile) {
-  await fillTracks(page)
+  await fillTracks(page, [1])
   await play(page,1,'Wf33')
   await openDevice(page,'steps')
   const face = page.locator('midi-step-editor')
@@ -844,7 +844,7 @@ export async function checkXXL(page, mobile) {
 }
 
 async function checkMusicMapping(page) {
-  await fillTracks(page)
+  await fillTracks(page, [1, 16])
   await openDevice(page,'steps')
   // The chain shows the PX of the selected track as well.
   const face = deviceWindow(page).locator('px24-studio')
