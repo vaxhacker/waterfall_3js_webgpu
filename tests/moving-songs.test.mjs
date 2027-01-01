@@ -201,7 +201,8 @@ function starting(t, eq = {}) {
   const song = new MusicProject()
   song.tune({ effectChains: { Master: ['EQ'], TapeA: [], TapeB: [] }, audioEqCRange: -12, ...eq })
   song.audio = { context: ctx, resume: async () => {}, close: nothing, input: () => ctx.createGain(),
-    playbackWindow: () => seen.push('sound'), updateScene: nothing }
+    // Only a window with an end lets sound through.
+    playbackWindow: (_, end) => { if (end !== undefined) seen.push('sound') }, updateScene: nothing }
   const transport = new MusicTransport(song)
   t.after(() => {
     transport.close()
