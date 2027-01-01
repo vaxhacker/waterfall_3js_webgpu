@@ -660,14 +660,19 @@ const desk = await window.waterfallMusicReady;
 if (!desk) throw Error("WaterfallMusic did not open");
 const api = desk.automation;
 async function music(name, args = {}) {
-  const reply = await api.call("music_" + name, args);
-  if (reply?.error) throw Error(reply.error);
-  return reply;
+	const reply = await api.call("music_" + name, args);
+	if (reply?.error) throw Error(reply.error);
+	return reply;
 }
 const { channel } = await music("add_track", { kind: "midi" });
 const { uid } = await music("add_device", { channel, key: "chain:glassfin" });
 const device = await music("get_device", { channel, uid, search: "material" });
-await music("set_device_parameter", { channel, uid, key: "material", value: 2 });
+await music("set_device_parameter", {
+	channel,
+	uid,
+	key: "material",
+	value: 2,
+});
 const { at } = await music("read_history");
 await music("undo");
 await music("go_to_step", { step: at });
@@ -677,29 +682,29 @@ The catalog below omits the `music_` prefix. Use `api.list()` to get the
 argument schemas, names, descriptions and read-only hints. An optional
 third argument to `api.call` is an AbortSignal. Check replies for `error`.
 
-| Area | Tools following `music_` |
-| --- | --- |
-| Clock and loop | `get_status`, `set_clock`, `transport`, `cue`, `repeat`, `set_loop_range`, `set_tuning`, `set_key` |
-| Song Files | `read_song`, `open_song`, `swap_song` |
-| History | `read_history`, `go_to_step`, `undo`, `redo` |
-| Tracks | `tracks`, `add_track`, `select_track`, `rename_track`, `remove_track` |
-| MIDI routing | `get_routes`, `set_midi_route`, `set_audio_output`, `set_layers`, `set_track_delay` |
-| PX-24XXL | `get_track`, `set_track`, `set_step`, `set_lane`, `set_effects`, `set_pattern`, `launch_pattern` |
-| Pattern slots | `get_note_pattern`, `set_note_pattern`, `copy_pattern`, `rotate_pattern` |
-| Piano Roll | `get_roll`, `set_roll`, `splice_roll`, `remove_roll`, `get_score` |
-| MIDI and receivers | `get_channels`, `set_channel`, `get_inputs`, `set_input` |
-| Audio Mixer | `get_mixer`, `set_strip`, `route_strip`, `set_tap`, `reset_strip`, `clear_mix_switches` |
-| Sends and returns | `add_return`, `set_return`, `remove_return`, `set_send`, `clear_sends` |
-| MIDI chains | `find_devices`, `devices`, `add_device`, `bypass_device` |
-| Audio inserts | `strip_devices`, `add_strip_device`, `bypass_strip_device` |
-| Device edits | `get_device`, `set_device_parameter`, `device_presets`, `load_device_preset`, `move_device`, `remove_device` |
-| Generators | `get_generators`, `get_generator`, `set_generator` |
-| Constellation | `get_constellation`, `set_constellation`, `find_constellation_targets`, `route_constellation` |
-| Sampler | `sampler_bank`, `route_sampler`, `pad_source`, `edit_pad`, `capture_pad`, `clear_pad`, `sampler_links`, `link_sampler` |
-| DRUMWELT | `drum_kit`, `drum_pad`, `edit_drum_pad` |
-| Controls | `find_dials`, `get_dials`, `set_dial`, `set_dials`, `get_modulation`, `modulate` |
-| KEYBINDINGZ | `find_commands`, `bindings`, `get_binding_preview`, `edit_bindings` |
-| Desk | `list_apps`, `find_apps`, `set_app`, `script_reference`, `run_script` |
+| Area               | Tools following `music_`                                                                                               |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Clock and loop     | `get_status`, `set_clock`, `transport`, `cue`, `repeat`, `set_loop_range`, `set_tuning`, `set_key`                     |
+| Song Files         | `read_song`, `open_song`, `swap_song`                                                                                  |
+| History            | `read_history`, `go_to_step`, `undo`, `redo`                                                                           |
+| Tracks             | `tracks`, `add_track`, `select_track`, `rename_track`, `remove_track`                                                  |
+| MIDI routing       | `get_routes`, `set_midi_route`, `set_audio_output`, `set_layers`, `set_track_delay`                                    |
+| PX-24XXL           | `get_track`, `set_track`, `set_step`, `set_lane`, `set_effects`, `set_pattern`, `launch_pattern`                       |
+| Pattern slots      | `get_note_pattern`, `set_note_pattern`, `copy_pattern`, `rotate_pattern`                                               |
+| Piano Roll         | `get_roll`, `set_roll`, `splice_roll`, `remove_roll`, `get_score`                                                      |
+| MIDI and receivers | `get_channels`, `set_channel`, `get_inputs`, `set_input`                                                               |
+| Audio Mixer        | `get_mixer`, `set_strip`, `route_strip`, `set_tap`, `reset_strip`, `clear_mix_switches`                                |
+| Sends and returns  | `add_return`, `set_return`, `remove_return`, `set_send`, `clear_sends`                                                 |
+| MIDI chains        | `find_devices`, `devices`, `add_device`, `bypass_device`                                                               |
+| Audio inserts      | `strip_devices`, `add_strip_device`, `bypass_strip_device`                                                             |
+| Device edits       | `get_device`, `set_device_parameter`, `device_presets`, `load_device_preset`, `move_device`, `remove_device`           |
+| Generators         | `get_generators`, `get_generator`, `set_generator`                                                                     |
+| Constellation      | `get_constellation`, `set_constellation`, `find_constellation_targets`, `route_constellation`                          |
+| Sampler            | `sampler_bank`, `route_sampler`, `pad_source`, `edit_pad`, `capture_pad`, `clear_pad`, `sampler_links`, `link_sampler` |
+| DRUMWELT           | `drum_kit`, `drum_pad`, `edit_drum_pad`                                                                                |
+| Controls           | `find_dials`, `get_dials`, `set_dial`, `set_dials`, `get_modulation`, `modulate`                                       |
+| KEYBINDINGZ        | `find_commands`, `bindings`, `get_binding_preview`, `edit_bindings`                                                    |
+| Desk               | `list_apps`, `find_apps`, `set_app`, `script_reference`, `run_script`                                                  |
 
 **Working with a live song**
 
