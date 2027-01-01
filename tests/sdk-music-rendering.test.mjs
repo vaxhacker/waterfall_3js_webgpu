@@ -1201,6 +1201,20 @@ test('Glacier Mill has both readers of every key ready together for a short chor
   unit.close()
 })
 
+test('Glacier Mill keeps both long readers ahead of a 4096-frame live output', () => {
+  const own = solo('glaciermill', { ...even, track: 0, rate: 4, size: 4 })
+  const batch = own.ctx.baseLatency = 4096 / rate
+  own.press(.055, 57, 127, .5)
+  for (let i = 1; i <= 4; i++) {
+    const to = i * batch
+    const ready = cutGrains(own.nodes).filter(n => n.startTime < to && n.endTime >= to)
+    assert.equal(ready.length, 2, 'both readers must be booked through ' + to)
+    own.advance(to)
+    own.unit.update(millSlot({ rate: 4, size: 4 }).patch, 110, 120)
+  }
+  own.unit.close()
+})
+
 test('Glacier Mill joins a late key at the sounding sample and keeps its note-off', () => {
   const listen = now => {
     const own = solo('glaciermill', { ...even, rate: 4, size: 4, track: 0 })
