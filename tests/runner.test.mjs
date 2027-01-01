@@ -20,6 +20,7 @@ import { cpuPlan, defaultBatchSize, distribute, gpuLanes, nativePlan, redwoodLan
 // These have their own CLI and often require local recordings, a native
 // device or a reference checkout. Their helpers still need a caller.
 const studies = [
+  'player', // Standalone Player and its browser performance measurements.
   'firefox', // Installed Firefox, using a fresh profile and a production build.
   'spectra-meters-device', // Muted Chrome, with optional review pictures.
   'the-squirts/run', 'the-squirts/deep', 'the-squirts/listen-tour', 'the-squirts/report', 'the-squirts/music', 'the-squirts/map', 'the-squirts/masks', 'the-squirts/release', 'the-squirts/jog-listen',

@@ -64,6 +64,7 @@ test('the shipped channel worker transfers both drum passes and never reuses a s
   let transfers, failure
   class ChannelWorker {
     constructor(url) {
+      // The CPU runner uses --input-type=module. The inline worker uses CommonJS.
       this.thread = new Worker(`
         const { parentPort, workerData } = require('node:worker_threads')
         globalThis.self = globalThis
@@ -83,7 +84,7 @@ test('the shipped channel worker transfers both drum passes and never reuses a s
           require('node:vm').runInThisContext(source)
           parentPort.on('message', data => self.onmessage({ data }))
         })
-      `, { eval: true, workerData: resolveObjectURL(url) })
+      `, { eval: true, execArgv: [], workerData: resolveObjectURL(url) })
       this.thread.on('message', reply => {
         transfers = reply.transfers
         this.onmessage(reply)
