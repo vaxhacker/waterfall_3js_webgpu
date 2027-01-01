@@ -362,8 +362,9 @@ export async function toolbarChecks(page) {
   // The bar is all there is on an empty desk, and still does everything.
   await page.evaluate(()=>window.waterfallMusic.launcher.close('steps'))
   assert.equal(await page.locator('desktop-window').count(),0)
-  await cassetteChecks(page,toolbar)
+  // Do the coordinate-based drags before the cassette check changes the viewport.
   await handChecks(page,toolbar,drawer)
+  await cassetteChecks(page,toolbar)
   await page.evaluate(()=>window.waterfallMusic.launcher.open('steps'))
   await panel.waitFor()
   assert.equal(await (await field('Concert A')).inputValue(),'440')
