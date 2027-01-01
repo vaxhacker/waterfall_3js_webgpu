@@ -408,11 +408,13 @@ export class MusicExplorer extends LitElement {
     const tree = this.tree
     if ((text.trim() || this.marks.picked.size) && !this.lastSearch)
       this.lastSearch = { at: this.selected, top: tree?.scrollTop ?? 0 }
-    this.opened = false
     this.query = text
+    const back = !this.searching && this.lastSearch
+    // A lone space neither starts a search nor ends one. Stay in place.
+    if (!this.searching && !back) return
+    this.opened = false
     this.searchFolds.clear()
     this.result = ''
-    const back = !this.searching && this.lastSearch
     this.select(back ? back.at : '')
     this.showAll = this.searching
     if (back) {
