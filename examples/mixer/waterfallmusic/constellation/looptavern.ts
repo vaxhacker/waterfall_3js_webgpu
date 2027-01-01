@@ -295,6 +295,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   let loading: Promise<void> | undefined
   let deck: ReturnType<typeof tavernDeck> | undefined
   let controls: TapeControls | undefined,
+    // The same without the CCs, as the deck was last told.
+    panel: TapeControls | undefined,
     first: number | undefined,
     closed = false
   let tempo = 120
@@ -378,17 +380,19 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       tempo = bpm
       const frame = Math.round(ctx.currentTime * rate)
       while (pending.length && pending[0]!.frame <= frame) heldCC = pending.shift()!.overrides
-      const next = readings(heldCC ? { ...p, ...heldCC } : p, root)
-      const { increment, delay } = next
+      const before = panel
+      panel = readings(p, root)
+      controls = heldCC ? readings({ ...p, ...heldCC }, root) : panel
+      // The deck plays the CCs by itself, at their frames. Told again from here, a CC
+      // could come after the next one and take it back.
       if (
-        controls &&
-        controls.increment === increment &&
-        controls.delay === delay &&
-        dials.every(d => controls!.patch[d.key] === next.patch[d.key])
+        before &&
+        before.increment === panel.increment &&
+        before.delay === panel.delay &&
+        dials.every(d => before.patch[d.key] === p[d.key])
       )
         return
-      const swap = controls?.patch.sourceCard !== p.sourceCard
-      controls = next
+      const swap = before?.patch.sourceCard !== p.sourceCard
       const message = swap ? { ...controls, signal: preparedSample(p.sourceCard!).signal } : controls
       if (live) live.port.postMessage(message)
       else deck?.update(message)
@@ -433,7 +437,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       live?.disconnect()
       if (script) script.onaudioprocess = null
       script?.disconnect()
-      controls = deck = undefined
+      controls = panel = deck = undefined
     },
   }
 }

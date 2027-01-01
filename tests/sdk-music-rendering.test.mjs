@@ -26,6 +26,7 @@ const music = await bundle(`
   export { copyReels, tapePanel } from '@waterfallmusic/sdk/constellation/threeweirs'
   export { startRack, prepareRack } from '@waterfallmusic/sdk/constellation/scheduler'
   export { MusicProject } from '@waterfallmusic/sdk/project'
+  export { addDevice } from '@waterfallmusic/sdk/track-devices'
   export { LoopClock } from '@waterfallmusic/sdk/loop-clock'
   export { MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
   export { panGains } from '@waterfallmusic/sdk/devices/stereo-pan'
@@ -1967,12 +1968,13 @@ function workletPage(t) {
 /** Runs the worklet of the next strip effect in `ctx` here, in the blocks and with
  * the copied messages of a browser. The result plays samples through both sides from
  * a frame on and gives the left one. `before` comes ahead of each block. The messages
- * to the processor are kept in `sent`. With `late` each message takes a turn of the
- * event loop, as between two threads. */
+ * to the processor are kept in `sent`, and with the frame where they got there in
+ * `arrived`. With `late` each message takes a turn of the event loop, as between two
+ * threads. */
 function runWorklets(t, ctx, late = false) {
   const post = late ? setImmediate : run => run()
   workletPage(t)
-  const processors = new Map(), sent = []
+  const processors = new Map(), sent = [], arrived = []
   let unit, port
   const environment = {
     sampleRate: rate, currentTime: 0, currentFrame: 0,
@@ -1987,7 +1989,10 @@ function runWorklets(t, ctx, late = false) {
       const inside = { postMessage(data) { post(() => outside.onmessage?.({ data: structuredClone(data) })) } }
       const outside = { close() {}, postMessage(data) {
         sent.push(data)
-        post(() => inside.onmessage?.({ data: structuredClone(data) }))
+        post(() => {
+          arrived.push({ data, frame: environment.currentFrame })
+          inside.onmessage?.({ data: structuredClone(data) })
+        })
       } }
       port = inside
       unit = new (processors.get(name))(structuredClone(options))
@@ -2005,7 +2010,7 @@ function runWorklets(t, ctx, late = false) {
     }
     return heard
   }
-  return Object.assign(run, { sent })
+  return Object.assign(run, { sent, arrived })
 }
 
 /** The effects that get their steps ahead of time, each with settings where the
@@ -2542,14 +2547,21 @@ test('all buffered inserts boot as worklets on an offline clock and pass sound',
 // A script processor sounds up to two of its buffers late. An export that used one for
 // these four played their loops behind the drums.
 test('an instrument with its own processor sounds on the same frame in an export as in playback', async t => {
-  for (const id of ['looptavern', 'sluicebox', 'foreverfalls', 'fogparlor']) {
+  for (const [id, moving] of [['looptavern'], ['looptavern', true], ['sluicebox'], ['foreverfalls'], ['fogparlor']]) {
     const play = async offline => {
       const { ctx, nodes } = graph(true)
       ctx.input = () => ctx.createGain()
       if (offline) ctx.startRendering = () => {}
       const run = runWorklets(t, ctx, true)
       const song = new music.MusicProject()
-      song.setConstellation({ [id]: { ...fresh(id), on: true } })
+      if (moving) {
+        // Tide Glass turns the speed of the tape by CC 16, some hundred times a second.
+        const { sequence } = song
+        sequence.setStep(1, 1, { note: 60, velocity: 100 })
+        sequence.editChain(1, { add: 'tideglass' })
+        sequence.editChain(1, { configure: 'tideglass', patch: { route1: 17, base: 64, attack: 0, decay: 8, sustain: 0 } })
+        music.addDevice(song, 1, 'constellation:' + id)
+      } else song.setConstellation({ [id]: { ...fresh(id), on: true } })
       const rack = music.startRack(song, ctx, ctx, 0, 0, 1)
       // An export starts as soon as the rack is ready. Playback just goes on.
       const turn = () => new Promise(setImmediate)
@@ -2568,11 +2580,19 @@ test('an instrument with its own processor sounds on the same frame in an export
       }
       rack.close()
       song.close()
-      return heard
+      // What the processor does at a frame of its own. All of it comes ahead of that frame.
+      const timed = run.arrived.filter(({ data }) => data?.controls && 'frame' in data)
+      for (const { data, frame } of timed) assert.ok(data.frame >= frame, `${data.frame} arrived at ${frame}`)
+      return { heard, frames: timed.map(({ data }) => data.frame) }
     }
     const live = await play(false), file = await play(true)
-    assert.ok(live.some(x => Math.abs(x) > .001), id + ' is silent')
-    assert.deepEqual(file, live, id)
+    assert.ok(live.heard.some(x => Math.abs(x) > .001), id + ' is silent')
+    const off = live.heard.reduce((most, x, i) => Math.max(most, Math.abs(x - file.heard[i])), 0)
+    assert.equal(off, 0, `${id}${moving ? ' with CC 16' : ''} is off by ${off}`)
+    // Nothing is lost at a stop, and nothing comes twice.
+    assert.deepEqual(file.frames, live.frames)
+    assert.equal(new Set(file.frames).size, file.frames.length)
+    if (moving) assert.ok(file.frames.filter(frame => frame > 1024).length > 10)
   }
 })
 
