@@ -745,3 +745,36 @@ test('two amps on a MIDI track retain separate controls, order and bypass across
   assert.deepEqual(rows(next.project).map(d => d.uid), [pedal])
   desk(t).docs.load(next.docs.save())
 })
+
+for (const id of ['prismist', 'icesieve']) test(id + ' keeps the outgoing FFT size during a hosted swap', t => {
+  const { project } = desk(t)
+  const { ctx, mixer } = mixerGraph()
+  t.after(() => mixer.close())
+  const heard = []
+  t.mock.method(constellation[id], 'create', (_, out) => {
+    const input = ctx.createGain(), sizes = []
+    heard.push(sizes)
+    input.connect(out)
+    return { input, update(p) { sizes.push(p.size) }, pulse() {}, close() { input.disconnect() } }
+  })
+  addStripDevice(project, 'Master', 'constellation:' + id)
+  const settings = stripDevices(project, 'Master').at(-1).settings
+  const clock = project.inserts.clock(ctx)
+  const mount = () => {
+    const stage = project.inserts.order.Master[0].create(ctx.createGain())
+    t.after(() => stage.close())
+    stage.update(true)
+  }
+  settings.write({ size: 2 })
+  mount()
+  clock.update({}, 440, 120)
+  assert.equal(heard[0].at(-1), 2)
+  settings.write({ size: 3 })
+  clock.update({}, 440, 120)
+  mount()
+  clock.update({ [id]: { size: 2 } }, 440, 120)
+  assert.equal(heard[1].at(-1), 3, 'the new unit ignores stale modulation')
+  clock.update({}, 440, 120)
+  assert.ok(heard[0].every(size => size === 2), 'the old ring survives until retirement')
+  assert.ok(heard[1].every(size => size === 3))
+})

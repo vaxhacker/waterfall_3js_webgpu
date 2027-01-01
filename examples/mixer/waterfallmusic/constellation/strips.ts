@@ -264,9 +264,15 @@ function mount(
     heard = away ? Infinity : Math.max(ctx.currentTime, start + delayed())
     unit.hear(heard)
   }
+  // During a latency change both paths still hear the same clock. Never
+  // resize the outgoing FFT or let stale automation resize its replacement.
+  const spec = devices[id]!
+  const extra = ctx.audioWorklet ? 0 : (spec.bufferFrames ?? 0)
+  const fits = (patch: Patch) => (spec.latency?.(patch) ?? 0) + extra === frames
   function tune(slot: Slot, patch: Patch, root: number, tempo: number) {
+    if (!fits(slot.patch)) return
     unit.stream?.(song(), slot.patch)
-    unit.update(patch, root, tempo)
+    unit.update(patch === slot.patch || fits(patch) ? patch : slot.patch, root, tempo)
   }
   // What went out for each pulse: the level of its step, and what the processor
   // was told if it can take its steps back.
