@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { build } from 'esbuild'
 import { fileURLToPath } from 'node:url'
+import { importGenerated } from './generated.mjs'
 
 // Record the exact descriptors from the same code used for ordinary drawing.
 // None of these three passes depends on the canvas format or a saved setting.
@@ -16,7 +17,7 @@ export async function quickPasses({ alias = {}, plugins = [] } = {}) {
     banner: { js: 'const GPUShaderStage = { VERTEX: 1, FRAGMENT: 2, COMPUTE: 4 }' },
     loader: { '.wgsl': 'text' },
   })
-  const { scenePasses } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+  const { scenePasses } = await importGenerated(outputFiles[0].contents)
   const identity = spec => spec
   const recorder = {
     createBindGroupLayout: identity, createPipelineLayout: identity, createShaderModule: identity,

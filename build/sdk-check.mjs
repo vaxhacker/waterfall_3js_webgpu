@@ -19,7 +19,7 @@ const suiteRoot = 'packages/waterfall-core'
 const roots = [suiteRoot, 'examples']
 const sdkFiles = new Set(['index', 'manifest', 'build', 'audio', 'editions'].flatMap(name =>
   [suiteRoot + '/' + name + '.mjs', suiteRoot + '/' + name + '.d.mts']))
-for (const file of ['styles', 'assets', 'shader-text', 'player', 'opening-land', 'quick-passes']) sdkFiles.add(suiteRoot + '/' + file + '.mjs')
+for (const file of ['styles', 'assets', 'generated', 'shader-text', 'player', 'opening-land', 'quick-passes']) sdkFiles.add(suiteRoot + '/' + file + '.mjs')
 sdkFiles.add(suiteRoot + '/cli.mjs')
 const suiteBuildImports = new Set(['node:fs/promises', 'node:path', 'node:url', 'node:zlib', 'esbuild', './audio.mjs', './styles.mjs', './editions.mjs'])
 const isSuite = file => file.startsWith(suiteRoot + '/') &&
@@ -77,9 +77,8 @@ export function importsOf(api, file, text) {
         imports.push({ file, line: line(node), id: node.text, error: 'Use the SDK WaterfallScript interpreter' })
       if (node.kind === K.CallExpression) {
         const fn = node.expression
-        // Node 20 needs the local TypeScript WGSL helper compiled first.
-        // Its generated module is the only nonliteral SDK import.
-        const generated = file === suiteRoot + '/shader-text.mjs' &&
+        // Only the build-time esbuild output loader accepts a computed module.
+        const generated = file === suiteRoot + '/generated.mjs' &&
           node.arguments[0]?.getText() === "'data:text/javascript;base64,' + Buffer.from(code).toString('base64')"
         if (fn.kind === K.ImportKeyword && !generated &&
             ![K.StringLiteral, K.NoSubstitutionTemplateLiteral].includes(node.arguments[0]?.kind)) {
@@ -185,6 +184,8 @@ export function classify(edge, rules) {
       ['node:crypto', './player.mjs', './quick-passes.mjs', './opening-land.mjs', './build.mjs', './assets.mjs', './shader-text.mjs'].includes(id))) return
     if (entry === 'editions.d.mts' && ['esbuild', './manifest.mjs'].includes(id)) return
     if (entry === 'assets.mjs' && ['node:path', 'node:fs/promises'].includes(id)) return
+    if (id === './generated.mjs' &&
+        ['player.mjs', 'opening-land.mjs', 'quick-passes.mjs', 'shader-text.mjs'].includes(entry)) return
     if (entry === 'player.mjs' && ['node:crypto', 'node:zlib', 'node:fs/promises', 'node:url', 'esbuild', 'meshoptimizer', './opening-land.mjs'].includes(id)) return
     if (entry === 'opening-land.mjs' && ['node:url', 'esbuild'].includes(id)) return
     if (entry === 'quick-passes.mjs' && ['node:crypto', 'node:url', 'esbuild', './shader-text.mjs'].includes(id)) return

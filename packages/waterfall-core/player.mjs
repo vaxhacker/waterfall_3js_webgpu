@@ -4,6 +4,7 @@ import { gzipSync } from 'node:zlib'
 import { build } from 'esbuild'
 import { fileURLToPath } from 'node:url'
 import { openingLand } from './opening-land.mjs'
+import { importGenerated } from './generated.mjs'
 
 // Bake the opening landscape only. The WASM simplifier and the generation
 // code never run on the visitor's machine.
@@ -30,9 +31,7 @@ async function landscape(preview, seed, { alias = {}, plugins = [] }) {
     target: 'node22',
     loader: { '.bin': 'binary', '.wgsl': 'text', '.webp': 'empty' },
   })
-  const m = await import(
-    'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
-  )
+  const m = await importGenerated(outputFiles[0].contents)
   const s = structuredClone(seed)
   const { terrain, vertices } = m.prepare(s, true)
   const rig = new m.CameraRig()

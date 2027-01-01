@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
+import { importGenerated } from './generated.mjs'
 
 // Bake the same initial frame as the simulator without importing the scene
 // catalog into the worker. Pass product data as values, never as source code.
@@ -25,8 +26,7 @@ export async function openingLand({
     format: 'esm',
     loader: { '.bin': 'empty', '.wgsl': 'text' },
   })
-  const module = Buffer.from(outputFiles[0].contents).toString('base64')
-  const studio = await import('data:text/javascript;base64,' + module)
+  const studio = await importGenerated(outputFiles[0].contents)
   if (!Number.isSafeInteger(scene) || !studio.presets[scene]) throw new RangeError('Unknown initial WaterfallSim scene')
   if (!settings || typeof settings !== 'object' || Array.isArray(settings))
     throw new TypeError('Expected simulator dial values')

@@ -21,6 +21,7 @@
     "editions.mjs",
     "editions.d.mts",
     "shader-text.mjs",
+    "generated.mjs",
     "src/first-pipelines.ts",
     "src/opening.ts",
     "src/gpu/shader-text.ts",

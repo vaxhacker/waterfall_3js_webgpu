@@ -44,6 +44,15 @@ test('Phosphor imports only its public modules and the SDK surface', () => {
     assert.equal(compare(parse('import ' + JSON.stringify(id), entry)).length, 1, id)
 })
 
+test('only the build-time loader imports a compiled module from memory', () => {
+  const code = "import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))"
+  const file = 'packages/waterfall-core/generated.mjs'
+  assert.deepEqual(compare(parse(code, file)), [])
+  assert.equal(compare(parse('import(userInput)', file)).length, 1)
+  for (const name of ['manifest', 'player', 'build', 'index'])
+    assert.equal(compare(parse(code, 'packages/waterfall-core/' + name + '.mjs')).length, 1)
+})
+
 test('WaterfallCore keeps browser, build and manifest dependencies separate', () => {
   const browser = 'packages/waterfall-core/index.mjs'
   const build = 'packages/waterfall-core/build.mjs'
