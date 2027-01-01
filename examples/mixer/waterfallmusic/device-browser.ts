@@ -148,6 +148,8 @@ export class MusicDeviceBrowser extends LitElement {
   private tags = tagList([])
   private closed = new Set<string>()
   private aim = ''
+  /** The row that the search chose. A better answer replaces it until somebody chooses. */
+  private led = ''
   private drawing = 0
   private reading = 0
 
@@ -231,9 +233,9 @@ export class MusicDeviceBrowser extends LitElement {
       this.active = start.key
       this.unfold(start.key)
       this.step = start.key === aimed ? 'device' : 'tree'
-    } else if (asked || !this.walk().includes(this.active)) {
+    } else if (asked || !this.walk().includes(this.active) || this.outdone(rows[0]?.key)) {
       const free = this.look.query.trim() ? undefined : rows.find(row => !this.blocked(row.key))
-      this.active = (free ?? rows[0])?.key ?? ''
+      this.active = this.led = (free ?? rows[0])?.key ?? ''
       if (this.active) this.unfold(this.active)
     }
     // Other words can lead to the same device by another preset, or by its name.
@@ -242,6 +244,10 @@ export class MusicDeviceBrowser extends LitElement {
     const match = this.found.presets.get(key)?.id
     const other = match !== this.program && (asked || (!this.program && match && !previous.has(key)))
     if (this.isConnected && (this.active !== this.aim || other)) this.settleOn(this.active)
+  }
+  /** Names of presets arrive late and can put another device first. */
+  private outdone(best: string | undefined) {
+    return !!this.look.query.trim() && this.active === this.led && this.active !== best
   }
   /** Presets can be searched too. Some banks take a moment, so read them a few
    * at a time and leave the window free to answer in between. */
@@ -290,6 +296,7 @@ export class MusicDeviceBrowser extends LitElement {
   }
   /** A second press goes back to the plain device. */
   private choose(program: string) {
+    this.led = ''
     this.program = program === this.program ? undefined : program
     this.draw(keyOf(this.active))
   }
@@ -316,6 +323,7 @@ export class MusicDeviceBrowser extends LitElement {
     this.step = 'tree'
   }
   private pick(id: string) {
+    this.led = ''
     this.active = id
     this.step = 'device'
   }
@@ -477,6 +485,7 @@ export class MusicDeviceBrowser extends LitElement {
     if (by) {
       const id = rows[Math.max(0, Math.min(rows.length - 1, rows.indexOf(this.active) + by))]
       if (id) {
+        this.led = ''
         this.active = id
         this.unfold(id)
         const node = this.branch(id)
@@ -521,6 +530,7 @@ export class MusicDeviceBrowser extends LitElement {
         @keydown=${{ handleEvent: this.inTree, capture: true }}
         @focus-node=${(event: CustomEvent<string>) => {
           event.stopPropagation()
+          this.led = ''
           if (!this.branch(event.detail)?.children) this.active = event.detail
         }}
         @dblclick=${(event: Event) => {

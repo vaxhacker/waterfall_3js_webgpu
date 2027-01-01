@@ -182,6 +182,16 @@ export async function pianoRollChecks(page, mobile, picture = async () => {}) {
     await tap(p)
     await settle()
     assert.deepEqual(await notes(), drawn)
+    // A finger reaches both ends of a wide note, and the other end stays.
+    await put([[4, 65, 8]])
+    const begin = await spot(4, 65)
+    await touch('touchStart', { x: begin.x + 5, y: begin.y })
+    for (const to of [5, 6]) await touch('touchMove', { ...await spot(to, 65), x: (await spot(to, 65)).x + 5 })
+    await touch('touchEnd')
+    await settle()
+    assert.deepEqual(await plain(), [[6, 65, 6]])
+    await page.evaluate(([list, length]) => window.waterfallMusic.sequence.setNotes(1, { length, notes: list.map(([at, note, length, velocity]) => ({ at, note, length, velocity })) }), [drawn, 16])
+    await settle()
     const steps = () => roll.locator('roll-grid').evaluate(grid => grid.steps)
     const wide = await steps()
     const [a, b] = [await spot(7, 65), await spot(9, 65)]

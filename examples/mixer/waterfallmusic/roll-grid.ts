@@ -329,7 +329,10 @@ export class RollGrid extends LitElement {
     const width = n.length * this.cell
     const x = p.x - this.x(n.at)
     // A finger is too wide for two ends and a middle on a short note.
-    if (touch) return width > 24 && x > width - Math.min(16, width * 0.35) ? 'end' : 'move'
+    if (touch) {
+      const edge = Math.min(16, width * 0.35)
+      return width > 24 && x > width - edge ? 'end' : width > 48 && x < edge ? 'start' : 'move'
+    }
     const edge = Math.min(8, width * 0.25)
     return x > width - edge ? 'end' : x < edge ? 'start' : 'move'
   }
