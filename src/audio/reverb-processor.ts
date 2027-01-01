@@ -135,13 +135,16 @@ export function roomKernel(
     if (at > slice - 2 * quantum) return steps
     return 1 + Math.min(slices, Math.ceil((slices * (at - quantum)) / span))
   }
+  // Reject a bad sample before it enters the shared stereo transform.
+  // Dropping the whole slice would erase up to 4,096 frames in both ears.
+  const sample = (x: number) => Math.abs(x) < 1e10 ? x : 0
   function process(left: Float32Array | undefined, right: Float32Array | undefined, outL: Float32Array, outR: Float32Array) {
     let copy = copied < slices
     for (let i = 0; i < outL.length;) {
       if (!at) ready = !!response
       const n = Math.min(outL.length - i, slice - at)
       for (let k = 0; k < n; k++, i++, at++) {
-        const l = left?.[i] ?? 0, r = right?.[i] ?? 0
+        const l = sample(left?.[i] ?? 0), r = sample(right?.[i] ?? 0)
         filling[0][at] = l
         filling[1][at] = r
         level = Math.max(level, Math.abs(l), Math.abs(r))
@@ -180,8 +183,7 @@ export function roomKernel(
       playing = next
       next = played
       levels[0] = levels[1]!
-      // Anything that isn't a sound would echo for the whole room.
-      levels[1] = level > 1e-10 && level < 1e10 ? 1 : 0
+      levels[1] = level > 1e-10 ? 1 : 0
       if (!levels[1]) {
         full[0].fill(0)
         full[1].fill(0)

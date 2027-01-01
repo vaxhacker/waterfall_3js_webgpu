@@ -208,6 +208,31 @@ test('MISTBANK bell bandwidth spans the displayed octaves at half the boost or c
   }
 })
 
+test('tempo changes in Free mode leave every sample of the early and late EQ glides unchanged', () => {
+  const Processor = workletAt(48000)
+  const frame = { ...wet, audioMistClock: 0, cubicRoomModulation: true }
+  // Loop whole cycles near the early bell and late shelf.
+  const x = Float32Array.from({ length: 128 }, (_, i) => .06 * Math.cos(2 * Math.PI * 5 * i / 128))
+  const y = Float32Array.from(x, (_, i) => .07 * Math.sin(2 * Math.PI * 12 * i / 128))
+  function listen(edit, automate) {
+    const unit = new Processor({ processorOptions: frame })
+    const input = [[x, y]], warmup = [[x.slice(), y.slice()]]
+    for (let i = 0; i < 32; i++) unit.process(input, warmup)
+    const l = new Float32Array(2048), r = l.slice()
+    for (let i = 0; i < l.length; i += 128) {
+      if (!i || automate) unit.port.onmessage({ data: { ...frame, ...edit, audioTempo: 120 + i / 128 } })
+      unit.process(input, [[l.subarray(i, i + 128), r.subarray(i, i + 128)]])
+    }
+    return { l, r }
+  }
+  const flat = listen({}, false)
+  for (const edit of [{ audioMistEarlyGain: 12 }, { audioMistLateGain: -12 }]) {
+    const reference = listen(edit, false)
+    assert.notDeepEqual(reference, flat)
+    assert.deepEqual(listen(edit, true), reference)
+  }
+})
+
 test('early EQ feeds the tank upstream of balance and fader, late EQ cannot alter stored feedback', () => {
   const s = { ...wet, ...late }
   const flat = impulse(s).l
