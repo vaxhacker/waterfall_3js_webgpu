@@ -259,10 +259,11 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     level: number,
     out: AudioNode = bus,
     gesture?: Gesture,
+    panel = false,
   ) {
     const time = Math.max(ctx.currentTime, when)
-    pool.room(time)
-    pool.add(ring(ctx, out, bellControls(p, gesture?.cc), root, time, level, gesture))
+    pool.room(time, panel)
+    pool.add(ring(ctx, out, bellControls(p, gesture?.cc), root, time, level, gesture), panel)
   }
 
   return {
@@ -302,7 +303,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         p.tap! > before.tap! &&
         device.dials.every(d => !d.hidden || d.key === 'tap' || p[d.key] === before[d.key])
       )
-        strike(p, root, now, 1)
+        strike(p, root, now, 1, bus, undefined, true)
       last = { ...p }
     },
     close() {

@@ -51,6 +51,7 @@ const epsilon = 1e-9
 export function voicePool<V extends Voice>(ctx: BaseAudioContext, limit: number, slack = 0) {
   const voices = new Set<V>()
   const yielded = new Map<V, number>()
+  const manual = new WeakSet<V>()
   const playing = (time: number) => [...voices].filter(v => !yielded.has(v) && v.end > time + slack)
   function remove(voice: V) {
     voices.delete(voice)
@@ -61,23 +62,25 @@ export function voicePool<V extends Voice>(ctx: BaseAudioContext, limit: number,
     remove,
     /** Those that still sound at a moment and have not given way. */
     playing,
-    add(voice: V) {
+    add(voice: V, panel = false) {
+      if (panel) manual.add(voice)
       voices.add(voice)
       return voice
     },
     /** Call this before a new voice. The oldest gives way when all are in use. */
-    room(time: number) {
+    room(time: number, panel = false) {
       for (const voice of [...voices]) if (voice.end <= ctx.currentTime) remove(voice)
       const sounding = playing(time)
       if (sounding.length < limit) return
       const oldest = sounding[0]!
       oldest.yield(time)
-      yielded.set(oldest, time)
+      // A manual strike and its steal survive a score recall at this instant.
+      yielded.set(oldest, panel ? -Infinity : time)
     },
     /** Take back the notes that have not begun, and what they pushed out. */
     recall(now: number) {
       for (const voice of [...voices]) {
-        if (voice.at >= now - epsilon) {
+        if (voice.at >= now - epsilon && !manual.has(voice)) {
           voice.close()
           remove(voice)
         } else if ((yielded.get(voice) ?? -1) >= now - epsilon) {

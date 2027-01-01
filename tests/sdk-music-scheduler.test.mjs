@@ -2331,3 +2331,154 @@ for (const edit of ['recall', 'loop change', 'tempo change']) {
     assert.equal(transport.error, 'voice render stopped')
   })
 }
+
+// Use the same real scheduler, voice host, project and Wasm as that suite.
+test('adding a stream cannot inherit the render reserve', t => {
+  const f = fixture(t)
+  const { song, s, ctx, play, heard } = f
+  const { calls } = observe(t, f, 'facets')
+  s.clock(120, 16)
+  for (let i = 1; i <= 16; i++) s.setStep(1, i, { note: 50 + i, velocity: 100 })
+  const trailglass = slot('trailglass', { channel: 1 })
+  song.setConstellation({ trailglass })
+  const rack = play(.055, .055, 2.055)
+  rack.at(.060)
+  rack.beforeRender()
+  assert.equal(heard().length, 16, 'the outgoing score has full render coverage')
+  song.setConstellation({ trailglass, facets: slot('facets', { channel: 0 }) })
+  ctx.currentTime = .070
+  rack.pump(.070, true, { recallAt: Infinity })
+  const early = calls.map(c => c.step)
+  // The first available pattern beat is at .180. Even the handover
+  // plus the regular 80 ms is earlier. The .110 tick should book it once.
+  rack.pump(.090, true, 'handover')
+  rack.at(.110)
+  assert.deepEqual({ early, sent: calls.map(c => c.step) }, { early: [], sent: [1] })
+})
+
+for (const extra of [false, true]) {
+  test('Ding Dong Dam tap survives an adaptive MIDI reservation ' + extra, t => {
+    const { song, s, ctx, play, node } = fixture(t)
+    // Exercise the actual bell, including its 8-note voice pool.
+    const oscillators = []
+    ctx.createChannelMerger = node
+    ctx.createOscillator = () => {
+      const osc = Object.assign(node(), {
+        frequency: node().gain, detune: node().gain,
+        start(t) { this.startAt = t },
+        stop(t = ctx.currentTime) { this.stopAt = t },
+      })
+      oscillators.push(osc)
+      return osc
+    }
+    s.clock(120, 16)
+    if (extra) s.setStep(1, 3, { note: 60, velocity: 100 })
+    const bell = slot('floodbell', { channel: 1 })
+    const change = tap => song.setConstellation({
+      floodbell: { ...bell, patch: { ...bell.patch, harmonic: 5, tap } },
+    })
+    change(0)
+    const rack = play(.055, .055, 2.055)
+    rack.at(.030)
+    rack.at(.160)
+    // 130 ms unexpected gap. Regular frontier .240, reversible .338.
+    // A single-pair patch has two oscillators on each side.
+    const alive = ms => oscillators.filter(o =>
+      Math.round(o.startAt * 1000) === ms && o.stopAt > o.startAt
+    ).length
+    assert.equal(alive(305), extra ? 4 : 0)
+    ctx.currentTime = .161
+    change(1)
+    rack.pump(ctx.currentTime, true)
+    assert.equal(alive(305), extra ? 4 : 0, 'exactly one queued MIDI bell, if present')
+    assert.equal(alive(161), 4, 'the user strike cannot be stopped at its own onset')
+    rack.close()
+    assert.equal(alive(161), 0)
+    assert.equal(alive(305), 0)
+  })
+}
+
+for (const warn of [.304, .324]) {
+  test('announced render after a prior gap at ' + warn, t => {
+    const f = fixture(t)
+    const { song, s, ctx, play, heard } = f
+    const { calls } = observe(t, f, 'facets')
+    s.clock(120, 16)
+    for (let i = 1; i <= 16; i++) s.setStep(1, i, { note: 50 + i, velocity: 100 })
+    song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }), facets: slot('facets') })
+    const rack = play(.055, .055, 2.055)
+    rack.at(.060)
+    ctx.currentTime = warn
+    // The warning is delivered before the scheduler can pump again.
+    // Both cases still have time to book .430, .555 and .680.
+    rack.beforeRender()
+    const covered = () => heard().filter(n => n.step >= 3 && n.step <= 5)
+      .map(n => Math.round(n.time * 1000))
+    const protectedBeforeStall = covered()
+    assert.deepEqual(calls.map(c => c.step), [0], 'the regular stream must not speculate')
+    rack.at(.699)
+    assert.deepEqual(protectedBeforeStall, [430, 555, 680])
+    assert.deepEqual(covered(), protectedBeforeStall, 'no catch-up duplicates')
+  })
+}
+
+test('pause revokes the entire queue and a new Play owns the next note', async t => {
+  const f = live(t)
+  const { song, s, ctx, deck, notes, heard, transport, start, until } = f
+  observe(t, f, 'facets')
+  s.clock(120, 16)
+  for (let i = 1; i <= 16; i++) s.setStep(1, i, { note: 50 + i, velocity: 100 })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }), facets: slot('facets') })
+  deck.name = 'old'
+  await start()
+  until(60)
+  const previous = transport.rack
+  previous.beforeRender()
+  const future = notes.filter(n => n.time > ctx.currentTime)
+  assert.ok(future.length >= 15)
+  assert.ok(transport.buffering.reservedUntil > transport.buffering.scheduledUntil)
+  transport.pause()
+  assert.ok(future.every(n => n.recalled !== undefined))
+  const { scheduledUntil, reservedUntil, reversibleSeconds, lateRefills } = transport.buffering
+  assert.deepEqual([scheduledUntil, reservedUntil, reversibleSeconds, lateRefills], [0, 0, 0, 0])
+  const size = notes.length
+  previous.pump(.7)
+  previous.beforeRender()
+  assert.equal(notes.length, size)
+  deck.name = 'new'
+  await start()
+  until(260)
+  assert.deepEqual(heard().filter(n => n.note === 52).map(n => n.deck), ['new'])
+  transport.stop()
+})
+
+for (const editing of [false, true]) {
+  test('consecutive stalls while a score reply is pending ' + editing, t => {
+    const f = fixture(t)
+    const { song, s, ctx, play, heard } = f
+    const { calls } = observe(t, f, 'facets')
+    s.clock(120, 16)
+    for (let i = 1; i <= 16; i++) s.setStep(1, i, { note: 50 + i, velocity: 100 })
+    song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }), facets: slot('facets') })
+    const rack = play(.055, .055, 2.055)
+    rack.at(.030)
+    if (editing) {
+      s.setStep(1, 3, { note: 90 })
+      s.setStep(1, 4, { note: 91 })
+    }
+    const refill = now => {
+      ctx.currentTime = now
+      rack.pump(now, false, editing ? { recallAt: Infinity } : undefined)
+    }
+    // The 130 ms gap should buy 178 ms of cover. Only the old note at
+    // .305 can be committed early. Its edited replacement is still pending.
+    refill(.160)
+    const queued = heard().map(n => n.note)
+    refill(.320)
+    if (editing) rack.pump(.340, true, 'handover')
+    rack.at(.360)
+    assert.deepEqual(calls.map(c => c.step), [0, 1, 3], 'no speculation on the stream')
+    assert.deepEqual(queued, [51, 52, 53])
+    assert.deepEqual(heard().filter(n => n.step <= 3).map(n => n.note), [51, 52, 53, editing ? 91 : 54])
+  })
+}
