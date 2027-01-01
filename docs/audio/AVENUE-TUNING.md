@@ -93,3 +93,39 @@ settings can leave a steady-state spectrum unchanged. The lab labels each
 measurement with the setup and edit in effect when it ran. Routing, frequency
 selectors, oversampling, filter stability limits, latency and the all-pass
 pole ratios stay in the processor.
+
+## Compare Stock and Next
+
+Choose **Original · 75** under **Avenue setup** and **Level steps** as
+the signal. Measure **Stock**, pin the result and choose **Next** in
+**Tuning profile**. Measure again. The profile changes the compressor
+curves, recovery times, peak hold and sidechain response. For a filter
+comparison use a program with the sidechain enabled, such as Cobalt lacquer.
+
+The last manual edit remains in the profile menu while you compare.
+**Save profile** writes all 103 values. A host can import `avenueNext`
+from `@waterfallsim/studio/scene/avenue-tuning` and pass it to
+`tunedAvenueInsert`. The factory insert keeps its stock calibration.
+
+Use the Detector group to compare changes on an isolated insert.
+
+- Cascaded filters uses pairs of fourth-order high passes, second-order low
+  passes and half-gain bells. A setting of at least 0.5 enables this option.
+  Listen then monitors the selected filter sections even when the sidechain
+  switch is off. The filter runs forward at the processing rate in both
+  engines, with no additional buffering.
+- Original, Modern and Limit ripple control how much of the difference
+  between 6 ms and 24 ms power estimates reaches the gain control. The depth
+  depends on the ratio and selected release time. Check bass tones as well
+  as level steps when tuning this response.
+- Crest response reduces the influence of isolated peaks using the ratio of
+  held power to direct power. Both estimates use the same 24 ms window.
+- Wet peak trim keeps the transfer linear up to 70 percent of the selected
+  amplitude, then rounds it toward the ceiling. The ceiling applies before
+  makeup trim, wet/dry mix and subsequent processing. Check the final true
+  peak separately.
+
+For an A/B test, pin the original measurement, change one group, and
+measure again with the same signal and routing. Compare magnitude, phase,
+gain over time and peaks separately. A sweep of fixed settings cannot
+verify automation or establish a safe maximum output.

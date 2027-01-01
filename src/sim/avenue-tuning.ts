@@ -92,6 +92,71 @@ export const avenueTuning = defineTuning('waterfall-avenue', 1, {
     phaseMs: p('Correlation', 'ms', 300, 50, 1000, 1, 'Stereo power averaging time constant.'),
     reductionMs: p('Reduction decay', 'ms', 450, 50, 2000, 1, 'Meter decay only. Detector timing is independent.'),
   } },
+  detector: { label: 'Detector', parameters: {
+    original: p('Original ripple', 'dB·s', 0, 0, 0.5, 0.001, 'Fast detector movement scaled by the selected release.'),
+    modern: p('Modern ripple', 'dB·s', 0, 0, 0.5, 0.001, 'Fast detector movement scaled by the selected release.'),
+    limit: p('Limit ripple', 'dB·s', 0, 0, 0.5, 0.001, 'Fast detector movement scaled by the selected release.'),
+    crest: p('Crest response', '×', 0, 0, 1, 0.01, 'Blend excess held peaks toward the recent signal power.'),
+    softTop: p('Wet peak trim', 'dB', 0, 0, 12, 0.1, 'Softly round high peaks in the wet branch. Zero bypasses.'),
+    cascade: p('Cascaded filters', '', 0, 0, 1, 1, 'Use paired filter sections for the detector and its monitor.'),
+  } },
 })
 export type AvenueTuning = typeof avenueTuning.defaults
 export type AvenueChanges = DspChanges<typeof avenueTuning.groups>
+
+/** Next is a second calibration for the same dials. Keep yer hands off
+ * the stock bank so opening the Lab never changes a playing strip.
+ * Chart the six recoveries separately, me hearties. A good fit at one
+ * position can make a different one release hundreds of ms too soon.
+ * Attack is in microseconds and release is in milliseconds. */
+export const avenueNext = avenueTuning.create({
+  original: {
+    thresholdDb: -45.3098, kneeDb: 30.1288, slope: 0.529,
+    liftDb: 15.123, drive: 0, start: 1,
+    travelDb: 13.9928, slopeExponent: 0.4541, liftExponent: 1.0048,
+    ceilingDb: 33.2258,
+  },
+  modern: {
+    thresholdDb: -27.132, kneeDb: 29.4036, slope: 0.6311,
+    liftDb: 8.2896, drive: 0, start: 1,
+    travelDb: -0.1805, slopeExponent: 0.5705, liftExponent: 0.4027,
+    ceilingDb: 60,
+  },
+  limit: {
+    thresholdDb: -27.709, kneeDb: 4.6423, slope: 0.8929,
+    liftDb: 13.4669, drive: 0, start: 1,
+    travelDb: 9.2643, slopeExponent: 0.1978, liftExponent: 1.0199,
+    ceilingDb: 32.9801,
+  },
+  originalTimes: {
+    attack1Us: 1803, release1Ms: 77.5449,
+    attack2Us: 1803, release2Ms: 143.9088,
+    attack3Us: 3246, release3Ms: 371.8546,
+    attack4Us: 3246, release4Ms: 605.5712,
+    attack5Us: 3246, release5Ms: 1218.7166,
+    attack6Us: 3246, release6Ms: 3072.5798,
+  },
+  modernTimes: {
+    attack1Us: 1803, release1Ms: 35.7067,
+    attack2Us: 4689, release2Ms: 48.691,
+    attack3Us: 6131, release3Ms: 68.8887,
+    attack4Us: 9017, release4Ms: 78.9876,
+    attack5Us: 10460, release5Ms: 87.6437,
+    attack6Us: 16230, release6Ms: 152.565,
+  },
+  limitTimes: {
+    attack1Us: 1803, release1Ms: 102.0707,
+    attack2Us: 1803, release2Ms: 190.0751,
+    attack3Us: 1803, release3Ms: 488.7129,
+    attack4Us: 1803, release4Ms: 793.1216,
+    attack5Us: 1803, release5Ms: 1590.932,
+    attack6Us: 1803, release6Ms: 3961.2799,
+  },
+  timing: {
+    holdMs: 4,
+  },
+  detector: {
+    original: 0.21, modern: 0.094, limit: 0.27,
+    crest: 0.72, softTop: 1.4, cascade: 1,
+  },
+})

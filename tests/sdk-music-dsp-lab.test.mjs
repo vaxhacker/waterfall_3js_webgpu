@@ -483,6 +483,26 @@ test("the desktop lab compares offline probes without touching the project or st
 	assert.equal(editor.values.rounded.focus, 0.623456789);
 	assert.equal(editor.schema.defaults.rounded.focus, initial);
 	assert.equal(desk.documents.save(), before);
+	const profiles = [...root.querySelectorAll('.views music-dropdown')];
+	const tuningMenu = profiles.find(menu => menu.label === 'Tuning profile');
+	assert.ok(tuningMenu);
+	const useProfile = async id => {
+		const choices = await openMenu(tuningMenu);
+		choices.find(row => row.dataset.id === id).click();
+		await host.updateComplete;
+		await editor.updateComplete;
+		assert.equal(tuningMenu.value, id);
+	};
+	assert.equal(tuningMenu.value, 'edit');
+	await useProfile('next');
+	assert.equal(editor.values.detector.cascade, 1);
+	assert.equal(editor.values.detector.crest, 0.72);
+	assert.equal(editor.values.rounded.focus, initial);
+	await useProfile('stock');
+	assert.equal(editor.values.detector.cascade, 0);
+	await useProfile('edit');
+	assert.equal(editor.values.rounded.focus, 0.623456789);
+	assert.equal(desk.documents.save(), before);
 	const group = editor.shadowRoot.querySelector("music-dropdown");
 	const groups = await openMenu(group);
 	assert.match(group.text, / · 1$/, "the group says how many values changed");

@@ -40,6 +40,12 @@ export function avenueCore(
   const { rounded: voice, classic, filter: eq, tape: flux, timing, meters } = bank.tuning
   const styles = [bank.tuning.original, bank.tuning.modern, bank.tuning.limit]
   const recoveryTimes = [bank.tuning.originalTimes, bank.tuning.modernTimes, bank.tuning.limitTimes]
+  const { detector } = bank.tuning
+  // Rig yer filters once, matey. The tuning stays fixed for the life
+  // of this worklet. Build the extra bell only if the crew asks for it.
+  const cascade = detector.cascade >= 0.5
+  const ripple = [detector.original, detector.modern, detector.limit]
+  const top = detector.softTop ? amp(-detector.softTop) : 0
   const holdSeconds = timing.holdMs / 1000
   // Two equal poles reach 99% in the specified rise time.
   const vuRise = 1 - Math.exp(-6.63835 / (meters.vuMs / 1000 * rate)),
@@ -84,7 +90,9 @@ export function avenueCore(
       angle = frequency * Math.sqrt(Math.abs(1 - damping * damping)),
       a1 = -2 * radius * (damping <= 1 ? Math.cos(angle) : Math.cosh(angle)),
       a2 = radius * radius
-    // Squared denominator magnitude in the basis cos²(w/2), sin²(w/2), sin²(w).
+    // Sit D(z) = 1 + a₁z⁻¹ + a₂z⁻². Si x = sin²(ω/2), tum
+    // |D|² = d₀(1 − x) + d₁x + 4d₂x(1 − x). Ad fines x = 0 et
+    // x = 1 tertius terminus evanescit. Hinc d₀ et d₁ statim patent.
     const d0 = (1 + a1 + a2) ** 2,
       d1 = (1 - a1 + a2) ** 2,
       d2 = -4 * a2,
@@ -136,8 +144,18 @@ export function avenueCore(
       dc = (w / 2) ** 4,
       top = (w / pi) ** 4,
       bend = (dc * (1 - x) + top * x - x * x) / (x * (1 - x))
-    // Minimum-phase spectral factor of u h(x) + v x². The two end
-    // magnitudes set the even and odd sums. The x² term fixes the product.
+    // Precatio nautarum pro phasi minima
+    //
+    // Domine, qui ventis et fluctibus imperas, dirige cursum nostrum.
+    // Da nobis, quaesumus, ut ex u h(x) + v x² factorem reperiamus.
+    // Sint B(1) = lo et B(−1) = hi, ut b₀ + b₂ = (lo + hi)/2
+    // et b₁ = (lo − hi)/2. Cum 16 b₀ b₂ = u·bend + v,
+    // doce nos maiorem radicem pro b₀ eligere. Quod in numeratore
+    // fecimus, in denominatore quoque faciamus. Amen.
+    //
+    // APL  s ← (lo+hi)÷2 ⋄ p ← ((u×bend)+v)÷16
+    //      b0 ← (s+((0⌈(s×s)-4×p)*0.5))÷2
+    //      b0,((lo-hi)÷2),s-b0
     function factor(u: number, v: number) {
       const lo = Math.sqrt(u * dc),
         hi = Math.sqrt(u * top + v),
@@ -149,9 +167,9 @@ export function avenueCore(
     const [a0, a1, a2] = kind === 4 ? factor(g, 1) : factor(1, g)
     return [b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0]
   }
-  // A broad, one-pole shelf. Fit the squared magnitudes at DC and Nyquist
-  // using sin²(w/2) as the frequency variable. Both spectral factors are
-  // minimum phase. The high corner may sit beyond the audible band.
+  // Steer by DC and Nyquist, me hearties. The far corner of this
+  // one-pole shelf can lie beyond Nyquist. Keep that analog corner
+  // when fitting the endpoint powers, or ye'll dull the treble.
   function roundShelf(high: boolean, corner: number, gain: number) {
     const g = amp(gain)
     const square = (corner / 2) ** 2
@@ -172,7 +190,9 @@ export function avenueCore(
       z2 = 0,
       left = 0
     const goal = Float64Array.of(1, 0, 0, 0, 0)
-    // Every point on the line between two stable settings is stable too.
+    // Criterium stabilitatis pro z² + a₁z + a₂ est |a₂| < 1
+    // et 1 + a₂ > |a₁|. Regio convexa est. Dum coefficientes
+    // interpolantur, poli cuiusque gradus intra circulum manent.
     function aim(to: readonly number[], jump: boolean) {
       if (to.every((v, i) => v === goal[i])) return
       goal.set(to)
@@ -186,14 +206,14 @@ export function avenueCore(
       a1 = goal[3]!
       a2 = goal[4]!
     }
-    function set(kind: number, hz: number, gain = 0, q = eq.passQ, jump = false, rounded = false) {
+    function set(kind: number, hz: number, gain = 0, q = eq.passQ, jump = false, rounded = false, direct = false) {
       if (!hz || (!gain && kind <= 4)) return aim([1, 0, 0, 0, 0], jump)
       if (rounded && (kind === 0 || kind === 4))
         return aim(roundShelf(kind === 4, 2 * pi * hz / sr, gain), jump)
       const w = 2 * pi * Math.min(0.475, hz / sr)
       if (!quality && w > 0.6 * pi && (kind === 0 || kind === 4))
         return aim(upperShelf(kind, w, gain), jump)
-      if (!quality && hz >= 1000 && (kind <= 4 || kind === 6)) return aim(matched(kind, w, gain, q), jump)
+      if (!direct && !quality && hz >= 1000 && (kind <= 4 || kind === 6)) return aim(matched(kind, w, gain, q), jump)
       // Audio EQ Cookbook biquads for bass, audition band passes and Full.
       const c = Math.cos(w),
         a = Math.sin(w) / (2 * q),
@@ -270,14 +290,14 @@ export function avenueCore(
   function fadedSection() {
     const filter = section(), wet = smooth(0)
     return {
-      set(shape: number, hz: number, gain = 0, q?: number, rounded = false, start = false) {
+      set(shape: number, hz: number, gain = 0, q?: number, rounded = false, start = false, direct = false) {
         // Zero Hz bypasses the high and low passes. For EQ, zero dB is flat.
         const on = shape === 5 || shape === 6 ? hz : gain
         const fresh = start || !glide || wet.silent()
         wet.set(on ? 1 : 0, start ? 0 : glide)
         if (!on) return
         if (fresh) filter.reset()
-        filter.set(shape, hz, gain, q, fresh, rounded)
+        filter.set(shape, hz, gain, q, fresh, rounded, direct)
       },
       run(x: number) {
         const mix = wet.step()
@@ -289,18 +309,25 @@ export function avenueCore(
     }
   }
   function keyFilter(kind: number) {
-    const filters = Array.from({ length: 4 }, section),
+    const filters = Array.from({ length: cascade && kind === 6 ? 2 : 4 }, section),
       mix = smooth(0)
     function setup(on: number, hz: number) {
       // Fade the filter itself on bypass. A live dial keeps its history.
       const fresh = !glide || mix.silent()
       mix.set(on)
       if (!on) return
+      // Cavete, nautae. Per transformationem bilinearem angulus fit
+      // ω = 2 atan(π f / sr). Hunc angulum semel tantum converte.
+      // Duo filtra Butterworth ordinis quarti ad frequentias imas
+      // attenuandas, duo ordinis secundi ad altas. Utrumque par
+      // ad limen suum amplitudinem ad dimidiam partem redigit.
+      const corner = cascade ? Math.atan(pi * hz / sr) * sr / pi : hz
       for (const [i, filter] of filters.entries()) {
-        // The four conjugate pole pairs of an eighth-order Butterworth.
-        const q = 1 / (2 * Math.cos(((2 * i + 1) * pi) / 16))
+        const q = cascade
+          ? kind === 6 ? Math.SQRT1_2 : 1 / (2 * Math.cos(((2 * (i % 2) + 1) * pi) / 8))
+          : 1 / (2 * Math.cos(((2 * i + 1) * pi) / 16))
         if (fresh) filter.reset()
-        filter.set(kind, hz, 0, q, fresh)
+        filter.set(kind, corner, 0, q, fresh, false, cascade)
       }
     }
     function run(x: number) {
@@ -343,6 +370,7 @@ export function avenueCore(
       bell = fadedSection(),
       keyHighPass = keyFilter(5),
       keyBell = fadedSection(),
+      secondBell = cascade ? fadedSection() : undefined,
       keyLowPass = keyFilter(6)
     const bands = Array.from({ length: 4 }, fadedSection),
       broad = Array.from({ length: 4 }, fadedSection),
@@ -360,7 +388,13 @@ export function avenueCore(
       trim = smooth(1),
       lift = smooth(0),
       listen = smooth(0)
-    let recovery = 0,
+    let fastPower = 0,
+      slowPower = 0,
+      heldPower = 0,
+      fastRate = 0,
+      slowRate = 0,
+      depth = 0,
+      recovery = 0,
       attack = 0,
       gain = 0,
       threshold = 0,
@@ -455,9 +489,23 @@ export function avenueCore(
       bass.set(5, bank.highPass[val('highPass')]!)
       high.set(6, bank.lowPass[val('lowPass')]!)
       bell.set(2, bank.presence[val('presence')]!, val('lift'), eq.presenceQ)
-      const sc = val('sc')
+      // Hearken to the key even with SC off when the paired filters
+      // are aboard. Listen auditions the filter choices on their own.
+      const sc = val('sc') || (cascade && val('listen')) || 0
       keyHighPass.setup(sc && val('hpOn'), val('hp'))
-      keyBell.set(2, val('bell'), sc && val('bellOn') ? val('boost') : 0, eq.keyQ)
+      const hz = val('bell'), gainDb = sc && val('bellOn') ? val('boost') : 0
+      if (secondBell) {
+        // Utrique filtro dimidium lucri in decibelis tribue. Cum
+        // responsa multiplicentur, lucra in decibelis adduntur.
+        // Factor cosh parem latitudinem servat sive signum augetur
+        // sive minuitur. Termini sin(w)/w et 1 − 0.007 w² latitudinem
+        // ad altas frequentias corrigunt. Haec formula empirica est.
+        const w = 2 * pi * Math.min(0.475, hz / sr)
+        const q = eq.keyQ * (7 / 11) * Math.cosh(Math.LN10 * gainDb / 80) *
+          (Math.sin(w) / w) * (1 - 0.007 * w * w)
+        keyBell.set(2, hz, gainDb / 2, q, false, false, true)
+        secondBell.set(2, hz, gainDb / 2, q, false, false, true)
+      } else keyBell.set(2, hz, gainDb, eq.keyQ)
       keyLowPass.setup(sc && val('lpOn'), val('lp'))
       // ST has one detector. Its ratio also sets the lift on both sides.
       const position = (frame.LimiterMode ? val('recovery') : frame.Lrecovery!) as 1 | 2 | 3 | 4 | 5 | 6
@@ -473,6 +521,12 @@ export function avenueCore(
       recovery = 1 - Math.exp(-1 / (sr * fall))
       const ratio = frame.LimiterMode ? val('ratio') : frame.Lratio!
       const intensity = (ratio - response.start) / (100 - response.start)
+      // Mind yer units, skipper. Divide dB·s by the release in seconds.
+      // A short release lets more ripple through. Reef it at 6 dB, even
+      // if the crew winds release down to its one-millisecond limit.
+      depth = Math.min(6, ripple[style]! * intensity / fall)
+      fastRate = 1 - Math.exp(-1 / (0.006 * sr))
+      slowRate = 1 - Math.exp(-1 / (0.024 * sr))
       threshold = response.thresholdDb + (1 - intensity) * response.travelDb
       knee = response.kneeDb
       slope = intensity ** response.slopeExponent * response.slope
@@ -519,8 +573,10 @@ export function avenueCore(
       }
       return x
     }
-    // Sliding maximum, as in gain-window.ts. A later, higher peak outlives
-    // every smaller one it displaces. The oldest survivor sets the gain.
+    // Avast! Keep the loudest survivor at the bow. A newer peak
+    // lasts longer than every smaller one it overtakes, so throw those
+    // over the stern. Only the bow can expire on the next sample.
+    // Each peak joins and leaves once, as in gain-window.ts.
     const peaks = new Float64Array(holdSize),
       times = new Float64Array(holdSize),
       mask = holdSize - 1
@@ -534,13 +590,40 @@ export function avenueCore(
       return peaks[head & mask]!
     }
     function reduce(det: number) {
-      const over = db(hold(Math.abs(det))) - threshold
+      const peak = hold(Math.abs(det))
+      let sensed = peak
+      if (depth || detector.crest) {
+        const power = det * det
+        fastPower += fastRate * (power - fastPower)
+        slowPower += slowRate * (power - slowPower)
+        if (detector.crest) {
+          // Eodem intervallo (24 ms) utramque potentiam aestima.
+          // In unda sinusoidali stabili Pmax / Pmedia = 2. Limes
+          // 2.25 = 1.5² paulum spatii relinquit. Radix quadrata
+          // rationem potentiarum in rationem amplitudinum convertit.
+          heldPower += slowRate * (peak * peak - heldPower)
+          if (heldPower > 2.25 * slowPower && heldPower > 1e-10) {
+            const excess = 1 - Math.sqrt(2.25 * slowPower / heldPower)
+            sensed *= 1 - detector.crest * Math.min(0.5, excess)
+          }
+        }
+      }
+      const over = db(sensed) - threshold
+      // Antequam clivum et limitem adhibeamus, si x = over et k = knee,
+      // intra genu g(x) = (x + k/2)² / (2k). Ad fines −k/2 et k/2 derivata
+      // est 0 et 1 respective. Ita nec lucrum nec eius derivata salit.
       const target = Math.min(cap,
         slope *
         (over <= -knee / 2 ? 0 : over >= knee / 2 ? over : (over + knee / 2) ** 2 / (2 * knee)),
       )
       gain += (target - gain) * (target > gain ? attack : recovery)
-      return gain
+      if (!depth) return gain
+      // Watch the tide, matey. The 6 ms estimate overtakes the 24 ms
+      // one on a rise and falls below it on a drop. Divide by the larger
+      // power to keep ac in [−1, 1]. In dead calm the floor saves ye
+      // from dividing by zero. Keep this ripple out of the gain memory.
+      const ac = (fastPower - slowPower) / Math.max(fastPower, slowPower, 1e-10)
+      return Math.max(0, gain + ac * depth * Math.min(1, gain / 6))
     }
     function compress(dry: number, k: number, gr: number) {
       const solo = listen.step()
@@ -552,6 +635,13 @@ export function avenueCore(
       else {
         const z = dry * amp(boost - gr)
         y = d ? Math.tanh(d * z) / d : z
+      }
+      // Beyond 70% of the wet ceiling, tanh takes the helm with unit
+      // slope at the join. Mind the gain downstream, matey. Makeup,
+      // dry blend and later stages can still sail past full scale.
+      if (top && Math.abs(y) > 0.7 * top) {
+        const width = 0.3 * top
+        y = Math.sign(y) * (0.7 * top + width * Math.tanh((Math.abs(y) - 0.7 * top) / width))
       }
       const mixed = dry + wet.step() * (trim.step() * y - dry)
       return solo ? mixed + solo * (k - mixed) : mixed
@@ -573,9 +663,12 @@ export function avenueCore(
           for (const band of broad) band.reset()
           for (const filter of audition) filter.reset()
         } else if (stage === 2) {
-          head = tail = clock = gain = 0
+          // Swab the power estimates with the peak queue, lest a note
+          // from the last routing keep the next one under compression.
+          head = tail = clock = gain = fastPower = slowPower = heldPower = 0
           keyHighPass.reset()
           keyBell.reset()
+          secondBell?.reset()
           keyLowPass.reset()
         } else {
           bass.reset()
@@ -584,7 +677,10 @@ export function avenueCore(
         }
       },
       compress,
-      key: (x: number) => keyLowPass.run(keyBell.run(keyHighPass.run(x))),
+      key(x: number) {
+        const body = keyBell.run(keyHighPass.run(x))
+        return keyLowPass.run(secondBell ? secondBell.run(body) : body)
+      },
       shift,
       input: (x: number) => tapeLow.run(tapeHigh.run(x)) * input.step(),
       filter: (x: number) => high.run(bell.run(bass.run(x))),

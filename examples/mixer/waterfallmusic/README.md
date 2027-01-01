@@ -56,7 +56,9 @@ Use **Pin reference**, change the settings or source and measure again. **Spectr
 
 In **Browse devices**, select **Waterfall Avenue**. Pick **Rounded Tone** in **Avenue setup** and measure **Stepped tones**. Pin the stock result. In **Tuning**, change the low shelf multiplier and measure again. Compare the traces in **Spectrum**. For a compressor test, select **Original · 75** and **Level steps**. The three compressor setups use ratio 75, recovery 3 and full wet mix. The **Factory program** setup restores the selected program.
 
-**Save profile** keeps every group in a separate JSON file. **Load profile** checks the processor, format version, keys and ranges before applying any changes. Reset one value, the selected group or the whole profile. The lab keeps the current edit when switching devices. Closing the lab discards unsaved edits. The song, live strips and WAV export keep their existing sound. See [Avenue tuning](../../../docs/audio/AVENUE-TUNING.md) for the DSP and Lit interfaces.
+Choose **Next** under **Tuning profile** to try a different detector, compressor curve and recovery timing. Choose **Stock** to compare or return to your last edit. The **Detector** group in **Tuning** lets you change the sidechain filters, crest response, ripple and wet peak trim.
+
+**Save profile** writes all 103 settings to one JSON file. **Load profile** checks the processor, format version, keys and ranges before applying any changes. Reset one value, the selected group or the whole profile. The lab keeps the current edit when switching devices. Closing the lab discards unsaved edits. The song, live strips and WAV export keep their existing sound. See [Avenue tuning](../../../docs/audio/AVENUE-TUNING.md) for the DSP and Lit interfaces.
 
 ## First session
 

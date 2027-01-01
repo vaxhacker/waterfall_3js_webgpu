@@ -808,8 +808,10 @@ test('Avenue and the serialized worklet share each calibration across a routing 
     rounded: { focus: 0.83, highHz: 48000 }, filter: { presenceQ: 2 },
     limit: { liftDb: 4, drive: 0, kneeDb: 15, thresholdDb: -32, ceilingDb: 8 },
     limitTimes: { attack4Us: 220, release4Ms: 366 }, timing: { holdMs: 85, fadeMs: 7 },
+    detector: { cascade: 1, limit: 0.3, softTop: 3 },
   }))
-  const p = patch({ ...limiting, ToneOn: 1, rounded: 1, Lgain3: 4, style: 2, Lrecovery: 4, FilterOn: 1, Llift: 3 })
+  const p = patch({ ...limiting, ToneOn: 1, rounded: 1, Lgain3: 4, style: 2, Lrecovery: 4, FilterOn: 1, Llift: 3,
+    Lsc: 1, LlpOn: 1, Llp: 3700, LbellOn: 1, Lboost: 6, LhpOn: 1, Lhp: 160 })
   for (const rate of [44100, 48000, 96000, 192000]) {
     let Processor
     runInNewContext(m.avenueSource(profile), {
@@ -875,8 +877,9 @@ test('Every tuning dial affects the selected audio or meter path and accepts bot
     const style = group.startsWith('limit') ? 2 : group.startsWith('modern') ? 1 : 0
     for (const [field, spec] of Object.entries(parameters)) {
       const label = group + '.' + field
+      const voice = ['original', 'modern', 'limit'].indexOf(field)
       const p = patch({
-        ...limiting, style, Lratio: 65, Lrecovery: Number(field.match(/\d/)?.[0] ?? 1),
+        ...limiting, style: group === 'detector' && voice >= 0 ? voice : style, Lratio: 65, Lrecovery: Number(field.match(/\d/)?.[0] ?? 1),
         InputOn: 1, Ltape: 0, Rtape: 3, phase: 0, FilterOn: 1, LhighPass: 1, LlowPass: 2,
         Lsc: 1, LbellOn: 1, Lboost: 4, Llift: 3, ToneOn: 1, Lshape2: field === 'sharpQ' ? 3 : 1,
         Lgain0: 3, Lgain1: 2, Lgain2: -3, Lgain3: 3, rounded: +(group === 'rounded'),
@@ -899,4 +902,65 @@ test('Every tuning dial affects the selected audio or meter path and accepts bot
       for (const v of [spec.min - 1, spec.max + 1]) assert.throws(() => t.create({ [group]: { [field]: v } }))
     }
   }
+})
+
+test('Next is an independent, complete calibration and Stock remains the default', () => {
+  const { avenueTuning: t, avenueNext: next } = m
+  const saved = t.write(next)
+  assert.equal(JSON.parse(saved).version, 1)
+  assert.deepEqual(t.read(saved), next)
+  assert.equal(Object.values(next).flatMap(Object.values).length, 103)
+  assert.ok(Object.values(t.defaults.detector).every(v => v === 0))
+  assert.throws(() => { next.detector.softTop = 0 }, TypeError)
+  const patch = { ...limiting, Lsc: 1, LhpOn: 1, Lhp: 125 }
+  const x = frame()
+  for (const style of [0, 1, 2]) {
+    const p = { ...patch, style }
+    const stock = render(p, x, 48000)
+    const tuned = render(p, x, 48000, { tuning: next })
+    assert.ok(tuned.l.every(Number.isFinite) && tuned.r.every(Number.isFinite))
+    assert.notDeepEqual(tuned.l, stock.l)
+    assert.deepEqual(render(p, x, 48000, { tuning: t.read(saved) }), tuned)
+    assert.deepEqual(render(p, x, 48000, { tuning: t.defaults }), stock)
+  }
+})
+
+test('Cascaded sidechain corners, reciprocal bell gain and independent monitoring', () => {
+  for (const rate of [44100, 48000, 96000]) {
+    const input = Float32Array.from({ length: 24000 }, (_, i) => 0.1 * Math.sin(2 * Math.PI * 1000 * i / rate))
+    const measure = p => {
+      const { l, r } = render({ ...limiting, Llisten: 1, Rlisten: 1, ...p },
+        { l: input, r: input }, rate, { tuning: { detector: { cascade: 1 } } })
+      assert.deepEqual(r, input)
+      return tone(l, 1000, rate).db + 20
+    }
+    const u = rate * Math.tan(Math.PI * 1000 / rate) / (Math.PI * 1000)
+    near(measure({ LlpOn: 1, Llp: 1000 }), -20 * Math.log10(1 + u ** 4), 0.002, 'low pass')
+    near(measure({ LhpOn: 1, Lhp: 1000 }), -20 * Math.log10(1 + u ** -8), 0.002, 'high pass')
+    for (const gain of [-12, 12])
+      near(measure({ LbellOn: 1, Lbell: 1000, Lboost: gain }), gain, 0.002, 'bell')
+  }
+})
+
+test('Ripple follows the detector, resets cleanly and leaves a bypassed limiter dry', () => {
+  const tuning = { detector: { original: 0.32, softTop: 3 }, original: { liftDb: 8, drive: 0 } }
+  const l = Float32Array.from({ length: 48000 }, (_, i) => 0.8 * Math.sin(2 * Math.PI * 50 * i / 48000))
+  const input = { l, r: l }
+  const wet = p => render({ ...limiting, style: 0, Lrecovery: 1, ...p }, input, 48000, { tuning }).l
+  assert.deepEqual(wet({ LimiterOn: 0 }), l)
+  const processed = wet({})
+  assert(processed.every(v => Math.abs(v) <= 10 ** (-3 / 20) + 1e-6))
+  assert.deepEqual(processed, wet({}))
+})
+
+test('Crest response releases dense peaks while retaining steady tones and stock defaults', () => {
+  const test = (l, crest) => render({ ...limiting, style: 1, Lrecovery: 2 },
+    { l, r: l }, 48000, { tuning: { detector: { crest } } }).l
+  const steady = Float32Array.from({ length: 48000 }, (_, i) => 0.6 * Math.sin(2 * Math.PI * 1000 * i / 48000))
+  near(tone(test(steady, 1), 1000).db, tone(test(steady, 0), 1000).db, 0.002, 'steady gain')
+  const pulses = steady.map((v, i) => v * (i % 500 < 20 ? 1 : 0.1))
+  const base = test(pulses, 0)
+  const blended = test(pulses, 0.75)
+  assert.ok(blended.every(Number.isFinite))
+  assert.ok(tone(blended, 1000).db > tone(base, 1000).db + 0.5)
 })

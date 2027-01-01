@@ -5,7 +5,7 @@ import { soundLibrary } from '@waterfallsim/studio/scene/sound-studio'
 import type { SpaceLibrary } from '@waterfallsim/studio/scene/reverb-insert'
 import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { rackEQs } from '@waterfallsim/studio/scene/insert-path'
-import { avenueTuning, type AvenueTuning } from '@waterfallsim/studio/scene/avenue-tuning'
+import { avenueNext, avenueTuning, type AvenueTuning } from '@waterfallsim/studio/scene/avenue-tuning'
 import { tunedAvenueInsert } from '@waterfallsim/studio/scene/avenue-insert'
 import '@waterfallmusic/sdk/dsp-tuning'
 import { createInsert } from '@waterfallsim/studio/scene/insert'
@@ -394,6 +394,9 @@ export class MusicDspLab extends LitElement {
   private source: Source = 'Master'
   private factory?: ReturnType<typeof factoryStrip>
   private tuning = avenueTuning.defaults
+  // Keep the last edit aboard when ye switch to Stock or Next to
+  // compare them. A pinned reading already owns its label and signal.
+  private edited?: AvenueTuning
   private revision = 0
   private editing = false
   private get avenue() {
@@ -594,11 +597,17 @@ export class MusicDspLab extends LitElement {
   }
 
   private profileLabel() {
+    if (this.tuning === avenueNext) return 'Next'
     return this.tuning === avenueTuning.defaults ? 'Stock' : 'Edit ' + this.revision
   }
 
   private calibration() {
     const row = this.factory!
+    const profiles = [
+      { id: 'stock', label: 'Stock', values: avenueTuning.defaults },
+      { id: 'next', label: 'Next', values: avenueNext },
+    ]
+    if (this.edited) profiles.push({ id: 'edit', label: 'Edit ' + this.revision, values: this.edited })
     return html`<div class="controls views">
       <label>Avenue setup${rowMenu(
         html,
@@ -606,6 +615,17 @@ export class MusicDspLab extends LitElement {
         setups,
         row.setup.id,
         id => this.chooseDevice(row.key, row.program, id),
+      )}</label>
+      <label>Tuning profile${rowMenu(
+        html,
+        { label: 'Tuning profile', disabled: !!this.job },
+        profiles,
+        profiles.find(profile => profile.values === this.tuning)!.id,
+        id => {
+          if (this.job) return
+          this.tuning = profiles.find(profile => profile.id === id)!.values
+          this.requestUpdate()
+        },
       )}</label>
       ${(['Results', 'Tuning'] as const).map(view =>
         keyButton(
@@ -619,7 +639,6 @@ export class MusicDspLab extends LitElement {
         ),
       )}
     </div>
-    ${this.editing ? nothing : html`<div class="source"><span>${this.profileLabel()}</span></div>`}
     <dsp-tuning-editor ?hidden=${!this.editing} .schema=${avenueTuning} .values=${this.tuning}
       .group=${row.setup.id === 'program' ? undefined : row.setup.id}
       @tuning-change=${(e: CustomEvent<AvenueTuning>) => {
@@ -627,7 +646,10 @@ export class MusicDspLab extends LitElement {
         const next = avenueTuning.create(e.detail)
         if (next === this.tuning) return
         this.tuning = next
-        this.revision++
+        if (next !== avenueTuning.defaults) {
+          this.edited = next
+          this.revision++
+        }
         this.requestUpdate()
       }}></dsp-tuning-editor>`
   }
