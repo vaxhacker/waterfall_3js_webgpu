@@ -128,8 +128,8 @@ function register(name: string, channel: typeof workletInput, make: (rate: numbe
       }
       // A trap can interrupt either stereo lane halfway through a quantum.
       // Retire the instance and discard the entire incomplete output.
-      output[0].fill(0)
-      output[1].fill(0)
+      output?.[0]?.fill(0)
+      output?.[1]?.fill(0)
       return false
     }
   }
