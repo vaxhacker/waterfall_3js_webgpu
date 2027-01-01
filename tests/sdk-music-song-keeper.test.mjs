@@ -533,10 +533,10 @@ async function lose(tab, disk) {
   return () => { tab.page.indexedDB = indexedDB }
 }
 /** What High Mist holds in the song of a tab. */
-const shelfOf = tab => {
+const shelfOf = (tab, device = 'highmist') => {
   const output = { sampleRate: 48000 }
   api.ownSounds(output, () => tab.project.scene)
-  return api.soundShelf(output, 'highmist', 'Falls')
+  return api.soundShelf(output, device, 'Falls')
 }
 
 test('a recording that is too long for the tab survives on the disk when the database closes', async t => {
@@ -1221,6 +1221,75 @@ test('a save that failed in a hidden tab is tried again as soon as the tab is ba
   await tab.second()
   assert.equal(tab.stored?.song, tab.song())
   assert.equal(tab.documents.saveState, '')
+})
+
+
+test('long recordings survive a reload right after New, Swap back or one more short recording', async t => {
+  const { open } = browser(t)
+  // Three reels of four seconds. Together they are too long for a draft.
+  const long = [1, 2, 3].map(n => new Float32Array(2 * 4 * 48000).fill(n / 4))
+  const fill = tab => long.forEach((part, n) => shelfOf(tab, 'reel ' + n).keep({ parts: [part] }))
+  const lengths = sounds => [...(sounds ?? [])].map(([name, { parts }]) => [name, parts[0].length, parts[0][0]]).sort()
+  const edits = {
+    New: tab => tab.documents.clear(),
+    'Swap back': tab => tab.documents.revert(),
+    'a short recording': tab => shelfOf(tab, 'freeze').keep({ parts: [Float32Array.of(.125)] }),
+  }
+  for (const [name, edit] of Object.entries(edits)) {
+    const tab = await open(new Map([['waterfallmusic.songs', '']]))
+    tab.note(1)
+    fill(tab)
+    if (name === 'Swap back') {
+      tab.documents.clear()
+      tab.note(2)
+    }
+    await tab.second()
+    edit(tab)
+    const expected = [tab.song(), tab.documents.other, lengths(tab.documents.sounds), lengths(tab.documents.otherSounds)]
+    // A browser drops a write this large when the page reloads in the middle of it.
+    tab.keeper.db.transaction = () => { throw new DOMException('closing', 'InvalidStateError') }
+    const next = await tab.reload()
+    const state = () => [next.song(), next.documents.other, lengths(next.documents.sounds), lengths(next.documents.otherSounds)]
+    assert.deepEqual(state(), expected, name)
+    await next.second()
+    assert.deepEqual([lengths(next.stored.held), lengths(next.stored.otherHeld)], expected.slice(2), name)
+    await next.leave()
+  }
+})
+
+
+test('a draft finds its long recordings whether the write before it arrived or not', async t => {
+  const { open, disk } = browser(t)
+  const tape = new Float32Array(1_200_000).fill(.5)
+  for (const arrives of [true, false]) {
+    const tab = await open(new Map([['waterfallmusic.songs', '']]))
+    tab.note(1)
+    shelfOf(tab).keep({ parts: [tape] })
+    await tab.second()
+    const before = tab.stored.used
+    if (!arrives) disk.size = disk.used
+    tab.project.addMidiTrack()
+    tab.note(5)
+    for (const { work } of tab.timers.values()) work()
+    // Two writes are on their way now, and the second one never arrives.
+    tab.keeper.db.transaction = () => ({ objectStore: () => ({ put() {} }), commit() {} })
+    tab.note(3)
+    for (const { work } of tab.timers.values()) work()
+    tab.keeper.db.transaction = () => { throw new DOMException('closing', 'InvalidStateError') }
+    tab.documents.clear()
+    tab.note(2)
+    const song = tab.song(), { other } = tab.documents
+    await tab.leave()
+    assert.equal(tab.stored.used > before, arrives)
+    disk.size = Infinity
+    const next = await open(tab.memory)
+    assert.deepEqual([next.song(), next.documents.other], [song, other])
+    next.documents.revert()
+    // A failed comparison of a million samples would print all of them.
+    const part = shelfOf(next).read()?.parts[0]
+    assert.deepEqual([part?.length, part?.[0], part?.at(-1)], [tape.length, .5, .5])
+    await next.leave()
+  }
 })
 
 
