@@ -1,7 +1,7 @@
 import { isLinearPhase, masterCoefficients, masterDelay, matchedEngine, sectionCoefficients } from '@waterfallsim/sdk/audio/mastering'
 import { designMoving, isMovingPlan, isSpectralPlan, movingPath, prepareMoving, readyPlan } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { masteringLane, prepareMinimum } from '@waterfallsim/sdk/audio/eq/mastering-path'
-import { atAudioTime, atRenderStop, audioNodes, stereoAnalysers, stereoSpectrum } from '@waterfallsim/sdk/audio/nodes'
+import { atAudioTime, atRenderStop, audioNodes, hold, stereoAnalysers, stereoSpectrum } from '@waterfallsim/sdk/audio/nodes'
 import { eqDelay, eqPlan, inputEQDefaults, movingSections, outputEQDefaults, type EQBus, type EQSolo, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
 
 type Plan = ReturnType<typeof eqPlan>
@@ -426,6 +426,29 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
     } else b.connect(merge, 0, 1)
     merge.connect(wet)
   } else paths[0]!.fader.connect(wet)
+  const unwatch = moving?.onFailure(() => {
+    // A stopped processor emits silence forever. Keep the existing clock
+    // and outer path fades, even if this path is still warming up.
+    const now = ctx.currentTime
+    if (dry) {
+      hold(dry.gain, now)
+      hold(wet.gain, now)
+      // Preserve Trim on the wet share, including when fully wet.
+      dry.gain.setTargetAtTime(plan.dry + plan.wet, now, .002)
+      wet.gain.setTargetAtTime(0, now, .002)
+    } else {
+      // At zero latency the direct wire already carries the dry share.
+      // Replace only the wet share, without duplicating the surviving ear.
+      // A caught fault still supplies sound, so fade that out as well.
+      for (const { fader } of paths) {
+        hold(fader.gain, now)
+        fader.gain.setTargetAtTime(0, now, .002)
+      }
+      const bypass = track(gain(0))
+      entry.connect(bypass).connect(wet)
+      bypass.gain.setTargetAtTime(1, now, .002)
+    }
+  })
 
   // All that one lane goes through. A shelf of Web Audio has one width, whatever its Q says.
   // It also stops all of them just below half the rate.
@@ -451,7 +474,7 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
     ahead(next: Plan): Plan | undefined {
       // A band whose Range goes to 0 is a still one from then on, with the same filter.
       const has = ({ filters }: Plan['lanes'][0], bank: Bank) => bank.every(section => filters.some(other => sameSection(section, other)))
-      if (!moving || !near(next, true) || !paths.every((_, i) =>
+      if (!moving || moving.failed || !near(next, true) || !paths.every((_, i) =>
         has(next.lanes[i]!, restingBank(plan.lanes[i]!)) && has(plan.lanes[i]!, restingBank(next.lanes[i]!)))) return
       const [first, second] = next.lanes, [one, two] = plan.lanes
       return { ...next, common: plan.common, lanes: [{ ...first, filters: one.filters }, { ...second, filters: two.filters }] }
@@ -460,6 +483,7 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
      * may also bring its last moving band to rest, and hand over later. Its Mix
      * and Trim are still to come. */
     matches(next: Plan, waits = false) {
+      if (moving?.failed) return false
       if (plan.engine !== next.engine || plan.oversample !== next.oversample || plan.spectral !== next.spectral ||
         (isMovingPlan(next) ? !moving : !!moving && !waits) || !!moving?.frames !== isSpectralPlan(next) || plan.mode !== next.mode) return false
       // The filters of Classic glide to a new setting. Beside moving bands the
@@ -482,6 +506,7 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
         (same || near(next, !waits))
     },
     update(next: Plan, initial: boolean) {
+      if (moving?.failed) return
       if (dry && initial) {
         initialize(dry.gain, next.dry)
         initialize(wet.gain, next.wet)
@@ -506,6 +531,7 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
     },
     level: level.gain, moving,
     disconnect() {
+      unwatch?.()
       input.disconnect(entry)
       moving?.output.disconnect(start)
       for (const { bank } of paths) bank.close?.()
@@ -644,7 +670,7 @@ export function createEqualizer<B extends EQBus>(
     if (!isMovingPlan(plan)) return wetPath(input, output, plan)
     // After a large step the old path keeps its own bands. One that opens before
     // the new path is ready would be heard with the filters of the old one.
-    const before = active?.moving, moving = before?.plays(plan) && active!.near(plan, true) ? before : movingPath(input, plan, before)
+    const before = active?.moving, moving = before?.plays(plan) && active!.near(plan, true) ? before : movingPath(input, plan, before?.failed ? undefined : before)
     movers.set(moving, (movers.get(moving) ?? 0) + 1)
     moving.watch(view.size > 0)
     return wetPath(input, output, plan, moving)

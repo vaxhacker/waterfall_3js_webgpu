@@ -399,11 +399,18 @@ export function spectralSource() {
   // A new processor takes over from the one before, see dynamic-eq.ts.
   const kernels = new Map()
   registerProcessor('${spectralProcessor}', class extends AudioWorkletProcessor {
-    constructor({processorOptions}) {
+    constructor({processorOptions, outputChannelCount}) {
       super()
       const { bands, id, after, fourierModule } = processorOptions
       const fourier = selectFFT(fourierModule)
       this.eq = kernel(sampleRate, bands, { ...tools, fourier }, kernels.get(after)?.state())
+      // Keep an independent input history. If a transform throws after
+      // partially advancing, the failed block can still play at its own delay.
+      this.delay = tools.spectralDelay(sampleRate)
+      this.dry = Array.from({length: outputChannelCount?.[0] ?? 2}, () => new Float32Array(this.delay))
+      this.head = 0
+      this.failed = false
+      this.renderEnd = processorOptions.renderEnd
       if (id) kernels.set(id, this.eq)
       this.watched = false
       this.due = 0
@@ -411,17 +418,46 @@ export function spectralSource() {
         if (data === 'close') {
           this.eq = undefined
           kernels.delete(id)
-        } else if (typeof data === 'boolean') this.watched = data
+          if (this.renderEnd && !this.failed) this.finish()
+        } else if (this.failed) return
+        else if (typeof data === 'boolean') this.watched = data
         else this.eq?.update(data)
       }
     }
+    // Offline only. The same port carries failures, so closing a path
+    // cannot overtake an earlier fault while the page is busy.
+    finish() {
+      this.renderEnd = 0
+      this.port.postMessage('finished')
+    }
     process(inputs, outputs) {
       if (!this.eq) return false
-      this.eq.process(inputs[0], outputs[0])
-      if (this.watched && currentTime >= this.due) {
-        this.due = currentTime + .04
-        this.port.postMessage(this.eq.read())
+      if (!this.failed) {
+        try {
+          this.eq.process(inputs[0], outputs[0])
+          if (this.watched && currentTime >= this.due) {
+            this.due = currentTime + .04
+            this.port.postMessage(this.eq.read())
+          }
+        } catch {
+          this.failed = true
+          this.port.postMessage('failed')
+        }
       }
+      // Normally one typed-array copy per channel. Also accept calls that
+      // cross the ring boundary or have no input during a tail.
+      const count = outputs[0][0].length, mask = this.delay - 1
+      for (let c = 0; c < outputs[0].length; c++) {
+        const ring = this.dry[c], x = inputs[0][c], y = outputs[0][c]
+        if (!this.failed && this.head + count <= this.delay && x?.length === count) ring.set(x, this.head)
+        else for (let i = 0; i < count; i++) {
+          const at = (this.head + i) & mask
+          if (this.failed) y[i] = Math.abs(ring[at]) < 1e30 ? ring[at] : 0
+          ring[at] = x?.[i] ?? 0
+        }
+      }
+      this.head = (this.head + count) & mask
+      if (this.renderEnd && !this.failed && currentFrame + count >= this.renderEnd) this.finish()
       return true
     }
   })`

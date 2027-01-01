@@ -158,6 +158,7 @@ export function studio(rate, biquad) {
         runInNewContext(source, {
           sampleRate: rate, console,
           get currentTime() { return ctx.currentTime },
+          get currentFrame() { return Math.round(rate * ctx.currentTime) },
           AudioWorkletProcessor: class { port = ports.shift() },
           registerProcessor: (name, Processor) => processors.set(name, Processor),
         })

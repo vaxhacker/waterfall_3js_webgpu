@@ -11,7 +11,7 @@ import {
 import { musicOutput } from '@waterfallmusic/sdk/output'
 import { decodePart, sameFields } from '@waterfallmusic/sdk/receiver'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
-import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
+import { finishMovingRender, readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { movingEQCandidates } from '@waterfallsim/studio/scene/insert-path'
 import { chooseSpeaker, speakerReady } from '@waterfallsim/studio/scene/audio-output'
 import { copyHeldSounds, ownSounds } from '@waterfallsim/studio/scene/held-sound'
@@ -2159,6 +2159,7 @@ async function render(
         throw error
       })
       await pauses.settled?.()
+      await finishMovingRender(ctx, signal)
       signal?.throwIfAborted()
       endless ||= tails.some(tail => tail?.audible)
       done += seconds

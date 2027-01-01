@@ -113,6 +113,54 @@ const describe = ({ mode, engine, oversample, lanes }: Plan) => JSON.stringify([
 let paths = 0
 
 export const eqFailure = 'The EQ could not load'
+
+// Processor errors can arrive after the load promise resolved, including on
+// an EQ the graph has since replaced. Never deliver a partial file as a mix.
+const failedRenders = new WeakSet<BaseAudioContext>()
+export function checkMovingRender(ctx: BaseAudioContext) {
+  if (failedRenders.has(ctx)) throw Error('An EQ stopped during export')
+}
+// startRendering() can resolve before the page handles a final worklet
+// message. Keep retired paths in the same barrier until their last report.
+type Render = { pending: Set<() => void>; wake?: () => void }
+const renders = new WeakMap<BaseAudioContext, Render>()
+function renderFor(ctx: BaseAudioContext) {
+  let render = renders.get(ctx)
+  if (!render) {
+    render = { pending: new Set() }
+    renders.set(ctx, render)
+  }
+  return render
+}
+
+/** Call after the graph has stopped changing and before handing off PCM.
+ * A lost port or an engine that never reports its last block must fail
+ * closed. No clock, promise or periodic message is needed for playback. */
+export async function finishMovingRender(ctx: BaseAudioContext, signal?: AbortSignal) {
+  const render = renders.get(ctx)
+  if (render?.pending.size && !failedRenders.has(ctx) && !signal?.aborted) {
+    await new Promise<void>(resolve => {
+      const done = () => {
+        clearTimeout(timer)
+        signal?.removeEventListener('abort', done)
+        delete render.wake
+        resolve()
+      }
+      const timer = setTimeout(done, 2000)
+      signal?.addEventListener('abort', done)
+      render.wake = () => {
+        if (!render.pending.size || failedRenders.has(ctx)) done()
+      }
+    })
+  }
+  if (render?.pending.size) {
+    failedRenders.add(ctx)
+    for (const release of render.pending) release()
+  }
+  signal?.throwIfAborted()
+  checkMovingRender(ctx)
+}
+
 /** Load the processors and design the filters of these plans. Everything that
  * sets a start time waits for this first, or the first notes play without
  * their movement and many steep bands eat into the time before them. A dial can
@@ -121,6 +169,7 @@ export const eqFailure = 'The EQ could not load'
 export async function readyToMove(ctx: BaseAudioContext, read: () => readonly Plan[]) {
   let waited = false
   for (;;) {
+    checkMovingRender(ctx)
     const plans = read().filter(isMovingPlan)
     if (plans.length && !ctx.audioWorklet) throw Error(eqFailure)
     const loads = plans.flatMap(plan => prepareMoving(ctx, plan) ?? [])
@@ -167,18 +216,40 @@ export function movingPath(
   const readings = new Map(before?.readings)
   /** Readings come by lane and place. One can still arrive after its band has gone. */
   function show(kind: 'moving' | 'spectral', data: readonly (DynamicReading | undefined)[], from: 0 | 1 = 0) {
-    if (!watched) return
+    if (!watched || failed || closed) return
     data.forEach((reading, i) => {
       const { id } = places[i % places.length]!
       const band = latest.lanes[from + Math.floor(i / places.length) as 0 | 1][kind].find(item => item.id.endsWith(id))
       if (band && reading) readings.set(band.id, reading)
     })
   }
+  const renderEnd = 'startRendering' in ctx ? (ctx as OfflineAudioContext).length : 0
+  const render = renderEnd ? renderFor(ctx) : undefined
+  function listen(node: AudioWorkletNode, kind: 'moving' | 'spectral', lane: 0 | 1 = 0) {
+    const release = () => {
+      node.onprocessorerror = null
+      node.port.onmessage = null
+      if (closed) node.port.close()
+      render?.pending.delete(release)
+      render?.wake?.()
+    }
+    const error = () => {
+      fail()
+      if (render) release()
+    }
+    render?.pending.add(release)
+    node.onprocessorerror = error
+    node.port.onmessage = ({ data }: MessageEvent<DynamicReading[] | 'failed' | 'finished'>) => {
+      if (data === 'failed') error()
+      else if (data === 'finished') release()
+      else show(kind, data, lane)
+    }
+  }
   const processor = new AudioWorkletNode(ctx, dynamicProcessor, {
-    processorOptions: { setup: whole(plan), id, after },
+    processorOptions: { setup: whole(plan), id, after, renderEnd },
     outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit',
   })
-  processor.port.onmessage = ({ data }: MessageEvent<DynamicReading[]>) => { show('moving', data) }
+  listen(processor, 'moving')
   input.connect(processor)
   const nodes: AudioNode[] = [processor], workers = [processor]
   const spectral: { node: AudioWorkletNode; lane: 0 | 1 }[] = []
@@ -186,10 +257,10 @@ export function movingPath(
   if (isSpectralPlan(plan)) {
     const create = (lane: 0 | 1, channels: number) => {
       const node = fourierNode(ctx, spectralProcessor, {
-        processorOptions: { bands: single(plan.lanes[lane].spectral), id: id + '/' + lane, after: after + '/' + lane },
+        processorOptions: { bands: single(plan.lanes[lane].spectral), id: id + '/' + lane, after: after + '/' + lane, renderEnd },
         outputChannelCount: [channels], channelCount: channels, channelCountMode: 'explicit',
       })
-      node.port.onmessage = ({ data }: MessageEvent<DynamicReading[]>) => { show('spectral', data, lane) }
+      listen(node, 'spectral', lane)
       spectral.push({ node, lane })
       nodes.push(node)
       workers.push(node)
@@ -207,7 +278,27 @@ export function movingPath(
       output = merge
     } else output = processor.connect(create(0, 2))
   }
+  if (render) {
+    // A stem export can leave the Master outside the audible graph. The
+    // browser need not process disconnected paths at all. Pull this path
+    // silently through its last block so every open port can report.
+    const sink = ctx.createGain()
+    sink.gain.value = 0
+    output.connect(sink).connect(ctx.destination)
+    nodes.push(sink)
+  }
   let watched = false, known = describe(plan)
+  let failed = false, closed = false
+  const listeners = new Set<() => void>()
+  function fail() {
+    if ('startRendering' in ctx) failedRenders.add(ctx)
+    if (failed || closed) return
+    failed = true
+    readings.clear()
+    // A retiring filter and its successor may still share these processors.
+    for (const fallback of listeners) fallback()
+    listeners.clear()
+  }
   function forget(next: Plan) {
     const ids = new Set<string>()
     for (const { moving } of next.lanes) for (const band of moving) ids.add(band.id)
@@ -219,9 +310,16 @@ export function movingPath(
   return {
     id, mode: plan.mode, output, readings, frames: spectral.length ? spectralDelay(rate) : 0,
     /** Whether a still path of this plan can listen here. */
-    plays: (next: Plan) => describe(next) === known,
+    plays: (next: Plan) => !failed && describe(next) === known,
+    get failed() { return failed },
+    onFailure(fallback: () => void) {
+      if (failed) fallback()
+      else listeners.add(fallback)
+      return () => listeners.delete(fallback)
+    },
     /** The same mode, and spectral bands only where there were some. */
     update(next: Plan) {
+      if (failed || closed) return
       const state = describe(next)
       if (state === known) return
       known = state
@@ -231,17 +329,23 @@ export function movingPath(
       for (const { node, lane } of spectral) node.port.postMessage(single(next.lanes[lane].spectral))
     },
     watch(on: boolean) {
-      if (on === watched) return
+      if (failed || closed || on === watched) return
       watched = on
       for (const { port } of workers) port.postMessage(on)
       if (!on) readings.clear()
     },
     close() {
+      closed = true
+      listeners.clear()
       input.disconnect(processor)
       for (const node of nodes) node.disconnect()
-      for (const { port } of workers) {
-        port.postMessage('close')
-        port.close()
+      for (const node of workers) {
+        node.port.postMessage('close')
+        // A retired offline path still owes us its ordered final report.
+        if (render && node.onprocessorerror) continue
+        node.onprocessorerror = null
+        node.port.onmessage = null
+        node.port.close()
       }
     },
   }

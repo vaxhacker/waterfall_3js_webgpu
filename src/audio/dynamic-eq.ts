@@ -657,6 +657,9 @@ export function dynamicSource() {
     constructor({processorOptions}) {
       super()
       const { setup, id, after } = processorOptions
+      this.midSide = setup.mode === 1
+      this.failed = false
+      this.renderEnd = processorOptions.renderEnd
       this.kernel = kernel(sampleRate, setup, kernels.get(after)?.state())
       if (id) kernels.set(id, this.kernel)
       this.open = true
@@ -666,16 +669,41 @@ export function dynamicSource() {
         if (data === 'close') {
           this.open = false
           kernels.delete(id)
-        } else if (typeof data === 'boolean') this.watched = data
+          if (this.renderEnd && !this.failed) this.finish()
+        } else if (this.failed) return
+        else if (typeof data === 'boolean') this.watched = data
         else this.kernel.update(data)
       }
     }
+    // Offline only. The same port carries failures, so closing a path
+    // cannot overtake an earlier fault while the page is busy.
+    finish() {
+      this.renderEnd = 0
+      this.port.postMessage('finished')
+    }
     process(inputs, outputs) {
       if (!this.open) return false
-      this.kernel.process(inputs[0], outputs[0])
-      if (this.watched && currentTime >= this.due) {
-        this.due = currentTime + .04
-        this.port.postMessage(this.kernel.read())
+      if (!this.failed) {
+        try {
+          this.kernel.process(inputs[0], outputs[0])
+          if (this.watched && currentTime >= this.due) {
+            this.due = currentTime + .04
+            this.port.postMessage(this.kernel.read())
+          }
+          if (this.renderEnd && currentFrame + outputs[0][0].length >= this.renderEnd) this.finish()
+          return true
+        } catch {
+          this.failed = true
+          this.port.postMessage('failed')
+        }
+      }
+      // Keep the lane encoding until the page can take over the wet path.
+      const input = inputs[0], output = outputs[0]
+      for (let i = 0; i < output[0].length; i++) {
+        const a = input[0]?.[i], b = input[1]?.[i]
+        const l = Number.isFinite(a) ? a : 0, r = Number.isFinite(b) ? b : 0
+        output[0][i] = this.midSide ? (l + r) / 2 : l
+        if (output[1]) output[1][i] = this.midSide ? (l - r) / 2 : r
       }
       return true
     }
