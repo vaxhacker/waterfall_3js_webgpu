@@ -101,6 +101,8 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
   const { mode = 'wet', seed = 10493, stripSeed = seed, trace, extraOversampling, cassetteModules } = options
   const { valve, coating } = core
   const insert = mode === 'insert', inLoop = mode === 'loop'
+  // Direct renderers can feed the deck without the worklet input guard.
+  const sample = (x: number) => Number.isFinite(x) ? x : 0
   const parts = inLoop ? null : service
   const geometry = parts?.head(rate), flange = parts?.flange(rate)
   // Recorder voicings change the existing head and motor, never the service
@@ -251,7 +253,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
         const patch = frames[at + 6]!, trim = frames[at + 7]!, blend = frames[at + 8]!
         const fade = frames[at + 9]!, delay = frames[at + 10]!, center = frames[at + 11]!
         const coercion = memory * 0.048
-        const dry = input[j]!
+        const dry = sample(input[j]!)
         // Feed the new head before turning down the old one. Fading
         // through the empty DAT delay line makes a notch on live swaps.
         const digitalOut = dat && (digitalTarget || digitalMix) ? dat.tick(dry) : 0
@@ -619,7 +621,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       return left.outputValve.probe(right.outputValve.meter, panel, 4)
     },
   }
-  function reel(s: TapeFrame,l:Float32Array,r:Float32Array,outL:Float32Array,outR:Float32Array) {
+  function reel(s: TapeFrame,l:Float32Array,r:Float32Array,outL:Float32Array,outR:Float32Array,resuming:boolean) {
     profile = profiles[machine] ?? profiles[0]!
     const wanted = locked || multiple(s.Quality)
     // Never run two high-rate DSP paths during a quality change.
@@ -629,7 +631,9 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
     // Quality, geometry and alignment belong to the analog path. Keep DAT
     // uninterrupted even when those controls are automated in the background.
     changing = machine !== 6 && (wanted !== factor || lift !== lifted || head !== physical || reference !== (head && s.Profile >= 1.5))
-    const starting = inLoop && first || changing && (first || !transition)
+    // A cassette parks the valves and coating too, even if the reel
+    // comes back at the same quality and head geometry.
+    const starting = resuming || inLoop && first || changing && (first || !transition)
     if (starting && changing) {
       factor = wanted
       const next = factor === 8 ? mastering : factor === 4 ? studio : initial
@@ -709,8 +713,9 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
     machine=parts?Math.round(s.Machine??0):0
     let { inputL, inputR, outputL, outputR, peakL, peakR } = meter
     for (let i = 0; i < l.length; i++) {
-      inputL += vu * (l[i]! * l[i]! - inputL)
-      inputR += vu * (r[i]! * r[i]! - inputR)
+      const a = sample(l[i]!), b = sample(r[i]!)
+      inputL += vu * (a * a - inputL)
+      inputR += vu * (b * b - inputR)
     }
     // The echo recorder never creates a cassette. Switching formats clears
     // the old history so a previous recording cannot bleed into the next.
@@ -729,6 +734,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       }
       shell.process(s,l,r,outL,outR)
     }else{
+      const resuming = !!shell
       if(shell) {
         shell=undefined
         left.clear()
@@ -737,7 +743,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
         level.fade=sideDepth=sideState=bleedL=bleedR=0
         cross=1
       }
-      reel(s,l,r,outL,outR)
+      reel(s,l,r,outL,outR,resuming)
     }
     if(cross===1){fromL=lastL;fromR=lastR}
     for(let i=0;cross>0 && i<l.length;i++){
@@ -747,7 +753,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
     }
     if(l.length){lastL=outL[l.length-1]!;lastR=outR[l.length-1]!}
     for (let i = 0; i < l.length; i++) {
-      const u = insert ? l[i]! + outL[i]! : outL[i]!, v = insert ? r[i]! + outR[i]! : outR[i]!
+      const u = insert ? sample(l[i]!) + outL[i]! : outL[i]!, v = insert ? sample(r[i]!) + outR[i]! : outR[i]!
       outputL += vu * (u * u - outputL)
       outputR += vu * (v * v - outputR)
       peakL = Math.max(hold * peakL, Math.abs(u))

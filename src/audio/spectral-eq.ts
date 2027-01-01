@@ -402,6 +402,8 @@ function kernel(rate: number, initial: readonly (SpectralBand | undefined)[], to
       take(right, outR && input?.[1], at, count)
       give(left, outL, at, count)
       if (outR) give(right, outR, at, count)
+      // Time advances for both overlap rings, even during mono output.
+      else right.wet.fill(0, place, place + count)
       at += count
       place = (place + count) & mask
       if (place % hop === 0) frame()

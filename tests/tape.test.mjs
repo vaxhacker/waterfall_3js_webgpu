@@ -46,6 +46,43 @@ function print(settings, hz = 1000, rate = 48000, seconds = 0.5, volume = 0.25) 
   return { l, r, harmonic, meter, pitch, gain: db(Math.SQRT2 * rms(l) / volume) }
 }
 
+test('a cassette between two reels clears valve and oxide history even at the same quality', () => {
+  for (const settings of [{ TubePre: 15, RecordValve: 1 }, { Stock: 1, Saturation: 60 }]) {
+    const resume = level => {
+      const deck = m.createTapeDeck(48000)
+      const reel = { ...m.neutralTape, ...settings }
+      const x = new Float32Array(2048).fill(level), a = x.slice(), b = x.slice()
+      deck.process(reel, x, x, a, b)
+      x.fill(0)
+      deck.process({ ...reel, Machine: 7 }, x, x, a, b)
+      x.fill(.1)
+      deck.process(reel, x, x, a, b)
+      return a
+    }
+    assert.deepEqual(resume(.4), resume(0))
+  }
+})
+
+test('direct tape input drops only the damaged samples before the heads and meters', () => {
+  for (const Machine of [0, 6, 7]) for (const mode of ['wet', 'insert']) {
+    const run = bad => {
+      const deck = m.createTapeDeck(48000, { mode })
+      const frame = { ...m.neutralTape, Machine }
+      const l = new Float32Array(257).fill(.12), r = new Float32Array(257).fill(-.08)
+      const a = l.slice(), b = r.slice()
+      l[13] = bad ? NaN : 0
+      r[91] = bad ? Infinity : 0
+      deck.process(frame, l, r, a, b)
+      l.fill(.12)
+      r.fill(-.08)
+      for (let i = 0; i < 8; i++) deck.process(frame, l, r, a, b)
+      const { inputL, inputR, outputL, outputR, peakL, peakR } = deck.meter
+      return [a, b, inputL, inputR, outputL, outputR, peakL, peakR]
+    }
+    assert.deepEqual(run(true), run(false))
+  }
+})
+
 test('tape speed moves the head resonance and high cut while leaving midband pitch intact', () => {
   const air = m.tapeSpeeds.map((Speed) => print({ Speed }, 10000).gain)
   assert.ok(air[0] < -12 && air[4] > -0.6 && air.every((x, i) => !i || x > air[i - 1]), JSON.stringify(air))
