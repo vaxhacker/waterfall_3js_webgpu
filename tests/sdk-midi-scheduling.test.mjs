@@ -195,8 +195,8 @@ function musicDesk() {
   }
   ctx.destination = node()
   const tape = {
-    a: { input: node(), output: node(), insert: {} },
-    b: { input: node(), output: node(), insert: {} },
+    a: { input: node(), output: node(), insert: { whenRetimed() {} } },
+    b: { input: node(), output: node(), insert: { whenRetimed() {} } },
     solo: s => s.audioTapeASolo || s.audioTapeBSolo,
     update() {},
   }
