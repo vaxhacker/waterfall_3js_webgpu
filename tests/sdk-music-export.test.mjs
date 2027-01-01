@@ -927,6 +927,8 @@ test('a file fails when an EQ of the song cannot move, also one that a lane open
     broken = false
     await moving.renderSong(song, length / 48000)
     broken = true
-    await assert.rejects(moving.renderSong(song, length / 48000), /The EQ could not load/, later ? 'from a lane' : 'from the start')
+    // A processor already in this offline graph reports through the render barrier.
+    const failure = /An EQ stopped during export/
+    await assert.rejects(moving.renderSong(song, length / 48000), failure, later ? 'from a lane' : 'from the start')
   }
 })
