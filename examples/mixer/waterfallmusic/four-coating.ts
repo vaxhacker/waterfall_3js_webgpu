@@ -65,6 +65,8 @@ const cassetteParts = {
     reference: through,
     tune() {},
     clear() {},
+    enter() {},
+    moving: false,
   }),
 }
 
