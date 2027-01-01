@@ -5,10 +5,79 @@ import { bundle, desk, rate, Sound } from './transport/sound-desk.mjs'
 const api = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { MusicTransport, renderParts } from '@waterfallmusic/sdk/transport'
-  export { StepSequence } from '@waterfallmusic/sdk/sequence'
+  export { StepSequence, expression } from '@waterfallmusic/sdk/sequence'
+  export { MidiSampler } from '@waterfallmusic/sdk/sampler'
   export { renderDevices } from '@waterfallmusic/sdk/devices/audio'
 `)
 const { StepSequence, renderDevices } = api
+
+test('repeated controller holds keep the same performance until the override changes', () => {
+  const s = new StepSequence()
+  const volume = { channel: 1, field: 'volume', value: 100 }
+  const pan = { channel: 2, field: 'pan', value: 0 }
+  const version = s.performanceVersion
+  let changes = 0
+  s.addEventListener('change', () => changes++)
+  s.hold([volume, pan])
+  for (let i = 0; i < 600; i++) s.hold([pan, { ...volume, value: 0 }, volume])
+  assert.equal(s.performanceVersion, version + 1)
+  assert.equal(changes, 1)
+  assert.throws(() => s.hold([pan, { ...volume, value: -1 }, volume]), RangeError)
+  s.setChannel(1, { volume: 80 })
+  assert.equal(s.channel(1).volume, 100, 'a hold matching the initial value is still an override')
+  s.hold([volume])
+  assert.equal(s.channel(2).pan, 64)
+  s.hold([])
+  s.hold([])
+  assert.equal(s.channel(1).volume, 80)
+  assert.equal(changes, 4)
+})
+
+test('expression resumes earlier held notes, respects ties and keeps caller order', () => {
+  const output = notes => {
+    const events = []
+    api.expression({ notes }, 2, 1, events)
+    return events.map(e => [e.seconds, ...e.bytes])
+  }
+  const a = { at: 0, length: 8, pressure: 10 }
+  const b = { at: 1, length: 3, pressure: 20 }
+  const c = { at: 1, length: 2, pressure: 30 }
+  const d = { at: 3, length: 2, pressure: 40 }
+  assert.deepEqual(output([a, b, c]), [[0, 210, 10], [1, 210, 30], [3, 210, 20], [4, 210, 10], [8, 210, 0]])
+  assert.deepEqual(output([a, b, c, d]), [[0, 210, 10], [1, 210, 30], [3, 210, 40], [5, 210, 10], [8, 210, 0]])
+  assert.deepEqual(output([b, a]), [[0, 210, 10], [8, 210, 0]])
+})
+
+test('linked pads share unchanged PCM across level, gate, trim, clear and history edits', () => {
+  const sampler = new api.MidiSampler()
+  const audio = new Sound({ length: 480 })
+  audio.getChannelData(0)[0] = .5
+  audio.getChannelData(1)[479] = .25
+  sampler.loadBuffer(2, audio)
+  sampler.loadBuffer(16, audio)
+  const [a, b] = sampler.instrumentSources()
+  const original = sampler.instrumentSources()
+  const checkpoint = sampler.rememberPads()
+  sampler.edit(2, { level: 50, gate: true })
+  assert.equal(sampler.instrumentSources(), original)
+  sampler.edit(2, { reverse: true })
+  const reversed = sampler.instrumentSources()
+  assert.notEqual(reversed[0], a)
+  assert.equal(reversed[0].right[0], .25)
+  assert.equal(reversed[1], b)
+  sampler.edit(2, { start: 24 })
+  assert.equal(sampler.instrumentSources()[0].left.length, 456)
+  assert.equal(sampler.instrumentSources()[1], b)
+  sampler.clear(2)
+  assert.equal(sampler.instrumentSources()[0], b)
+  checkpoint.restore()
+  assert.deepEqual(sampler.instrumentSources(), original)
+  assert.equal(sampler.instrumentSources()[1], b)
+  sampler.loadBuffer(2, new Sound({ length: 480, numberOfChannels: 1 }))
+  const [mono] = sampler.instrumentSources()
+  assert.equal(mono.left, mono.right)
+  assert.equal(mono.left[0], 0)
+})
 
 function add(s, n, id, patch) {
   s.editChain(n, { add: id })

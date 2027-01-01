@@ -161,11 +161,23 @@ export class MidiSampler extends EventTarget {
   }
   instrumentSources() {
     const { pads } = this.bank
-    if (this.pool?.pads === pads) return this.pool.sources
+    const prior = this.pool
+    if (prior?.pads === pads) return prior.sources
     const sources = padNumbers.flatMap(n => {
       const slot = this.slot(n)
       if (!slot) return []
       const { source, settings } = slot
+      const old = prior?.pads[n - 1]
+      const id = 'pad-' + n
+      if (
+        old?.source === source &&
+        old.settings.start === settings.start &&
+        old.settings.end === settings.end &&
+        old.settings.reverse === settings.reverse
+      ) {
+        const saved = prior?.sources.find(item => item.id === id)
+        if (saved) return [saved]
+      }
       // Devices provide their own pitch, level and envelope. Only the choice
       // of material (trim and direction) belongs to the linked pad.
       const copy = (samples: Float32Array) => {
@@ -174,8 +186,13 @@ export class MidiSampler extends EventTarget {
       }
       const left = copy(source.channels[0]!)
       const right = source.channels[1] ? copy(source.channels[1]) : left
-      return [{ id: 'pad-' + n, rate: source.sampleRate, left, right }]
+      return [{ id, rate: source.sampleRate, left, right }]
     })
+    // The renderer keys its linked-pad cache by the identity of the bank.
+    if (prior && sources.length === prior.sources.length && sources.every((s, i) => s === prior.sources[i])) {
+      prior.pads = pads
+      return prior.sources
+    }
     this.pool = { pads, sources }
     return sources
   }

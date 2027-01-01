@@ -165,9 +165,24 @@ export function expression(
       // just before release, still inside the final interval.
       times.add(h.at + h.length - Math.min(1 / 120, h.length / (2 * steps)))
     }
+    // In attack order the last held note wins. Advance once per note and
+    // uncover the previous voice on release, including simultaneous attacks.
+    // SDK callers can also supply a list in a different priority order.
+    const ordered = touched.every((h, i) => !i || touched[i - 1]!.at <= h.at)
+    const active: typeof touched = []
+    let cursor = 0
+    const sounding = (at: number) => {
+      if (!ordered) return touched.findLast(h => h.at <= at && at < h.at + h.length)
+      while (cursor < touched.length && touched[cursor]!.at <= at) active.push(touched[cursor++]!)
+      while (active.length) {
+        const h = active.at(-1)!
+        if (at < h.at + h.length) return h
+        active.pop()
+      }
+    }
     let previous: number | undefined
     for (const at of [...times].sort((a, b) => a - b)) {
-      const hit = touched.findLast(h => h.at <= at && at < h.at + h.length)
+      const hit = sounding(at)
       const curve = hit?.curves?.[axis]
       let v = hit?.[axis] ?? (axis === 'timbre' ? 64 : 0)
       if (hit && curve?.length) {
@@ -1528,6 +1543,16 @@ export class StepSequence extends EventTarget {
       if (!midiFields.includes(field)) throw RangeError('Unknown MIDI field')
       next.set(channel, { ...next.get(channel), [field]: integer(value, 0, 127) })
     }
+    // A controller can repeat its current value every frame. Compare the
+    // validated overrides, since a held dial can also equal its saved value.
+    if (
+      next.size === this.held.size &&
+      [...next].every(([channel, values]) => {
+        const old = this.held.get(channel)
+        return old && midiFields.every(key => old[key] === values[key])
+      })
+    )
+      return
     this.held = next
     this.holds++
     this.dispatchEvent(new Event('change'))
