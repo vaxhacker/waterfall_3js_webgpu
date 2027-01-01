@@ -723,10 +723,10 @@ test('undo opens the window of a strip effect again on its own strip', async t =
   const [first, second] = [project.addAudioTrack(), project.addAudioTrack()]
   project.routeAudio(1, first)
   const uid = api.addDevice(project, 1, 'strip:EQ')
-  await desktop.open('midi')
-  void windows.open(1, uid)
+  await desktop.open('mixer')
+  void windows.open(first, uid)
   await settle()
-  const [mixer] = deep('midi-channel-mixer')
+  const [mixer] = deep('sound-mixer')
   await click(mixer, 'Remove Equalizer')
   assert.deepEqual(uids(), [])
   project.routeAudio(1, second)
@@ -761,10 +761,10 @@ test('all four returns have a chain, and its windows close with the return', asy
 test('the window of a device has one ×, and its chain still takes it off', async t => {
   const { project, windows, api, desktop, deep, guests, settle, errors } = await desk(t)
   const uid = api.addDevice(project, 1, 'strip:EQ')
-  await desktop.open('midi')
-  void windows.open(1, uid)
+  await desktop.open('mixer')
+  void windows.open(project.destination(1), uid)
   await settle()
-  const [mixer] = deep('midi-channel-mixer')
+  const [mixer] = deep('sound-mixer')
   const keys = (root, start) => deep('button', root).filter(b => b.getAttribute('aria-label')?.startsWith(start + ' Equalizer')).length
   assert.deepEqual([keys(guests()[0], 'Close'), keys(guests()[0], 'Remove'), keys(mixer, 'Remove')], [1, 0, 1])
   assert.deepEqual(errors, [])
@@ -799,10 +799,10 @@ test('undo opens nothing when the strip of the effect is gone', async t => {
   const strip = project.addAudioTrack()
   project.routeAudio(1, strip)
   const uid = api.addDevice(project, 1, 'strip:EQ')
-  await desktop.open('midi')
-  void windows.open(1, uid)
+  await desktop.open('mixer')
+  void windows.open(strip, uid)
   await settle()
-  const [mixer] = deep('midi-channel-mixer')
+  const [mixer] = deep('sound-mixer')
   await click(mixer, 'Remove Equalizer')
   project.removeAudioTrack(strip)
   await settle()
@@ -1662,38 +1662,34 @@ test('Show devices reveals the selected chain, including in its own window', asy
   assert.ok(shown.at(-1).getRootNode().host.windowed)
 })
 
-test('Audio FX shows the strip in the chain and opens no other app', async t => {
-  const { project, api, desktop, windows, settle, deep, click } = await desk(t)
+test('Audio FX opens the routed strip unless the host handles it', async t => {
+  const { project, api, desktop, settle, deep } = await desk(t)
+  project.addAudioTrack()
   const strip = project.addAudioTrack()
   project.routeAudio(1, strip)
   api.addDevice(project, 1, 'wf33')
-  api.addDevice(project, 1, 'strip:EQ')
   await desktop.open('midi')
   await settle()
   const [mixer] = deep('midi-channel-mixer')
-  const shown = []
-  mixer.ownerDocument.defaultView.Element.prototype.scrollIntoView = function () { shown.push(this) }
   const press = () => {
     deep('.receivers music-key', mixer)[0].click()
     return settle()
   }
+  const handled = []
+  mixer.addEventListener('open-audio-strip', event => {
+    handled.push(event.detail)
+    event.preventDefault()
+  }, { once: true })
   await press()
+  assert.deepEqual(handled, [strip])
   assert.equal(desktop.active, 'midi')
   assert.ok(!desktop.isOpen('mixer'))
-  assert.ok(shown.at(-1).matches('.divider'))
-  // The chain is in its own window, so that one comes to the front.
-  await click(mixer, 'Open the device chain in its own window')
   await press()
-  assert.equal(desktop.active, windows.idOf(1))
-  assert.equal(shown.at(-1).getRootNode().host.windowed, true)
-  // A host with a mixer of its own takes the event and shows the strip itself.
-  mixer.addEventListener('open-audio-strip', event => event.preventDefault())
-  shown.length = 0
-  await press()
-  assert.deepEqual(shown, [])
+  assert.equal(desktop.active, 'mixer')
+  assert.equal(deep('music-track-chain', deep('sound-mixer')[0])[0].bus, strip)
 })
 
-test('one stack keeps the audio divider, device title bars and independent windows in signal order', async t => {
+test('the MIDI stack keeps its title bars and folds while an effect opens from Audio Mixer', async t => {
   const { project, api, desktop, settle, deep, click } = await desk(t)
   const strip = project.addAudioTrack()
   project.routeAudio(1, strip)
@@ -1703,23 +1699,29 @@ test('one stack keeps the audio divider, device title bars and independent windo
   const [chain] = deep('music-track-chain', deep('midi-channel-mixer')[0])
   const [stack] = deep('column-stack', chain)
   const rows = () => [...stack.children].filter(el => el.matches('rack-device'))
-  const order = () => [...stack.children].map(el => el.dataset.device ?? 'audio')
-  const devices = ['px', 'wf33', 'audio', 'EQ']
+  const order = () => rows().map(el => el.dataset.device)
+  const devices = ['px', 'wf33']
   assert.deepEqual(order(), devices)
+  assert.equal(deep('rack-device[data-device="EQ"]', chain).length, 0)
   assert.equal(stack.shadowRoot.querySelectorAll('slot').length, 1)
   assert.ok([...stack.children].every(el => !el.slot))
   for (const row of rows()) {
     assert.equal(row.shadowRoot.querySelectorAll('header.bar button.out').length, 1, 'One breakout per device')
     assert.ok(!row.folded, row.heading)
   }
-  const [first, instrument, eq] = rows()
+  const [first, instrument] = rows()
   await click(first, 'Fold ' + first.heading)
+  await click(chain, 'Open in Audio Mixer')
+  const [audio] = deep('sound-mixer')
+  const [eq] = deep('rack-device[data-device="EQ"]', audio)
+  assert.equal(eq.shadowRoot.querySelectorAll('header.bar button.out').length, 1)
   assert.ok(first.folded && !instrument.folded && !eq.folded)
   await click(eq, 'Open ' + eq.heading + ' in its own window')
   assert.ok(eq.brokenOut && eq.folded)
   assert.ok(first.folded && !instrument.folded)
   assert.deepEqual(order(), devices)
-  assert.ok(rows().every((row, i) => row === [first, instrument, eq][i]), 'Title bars remain mounted')
+  assert.ok(rows().every((row, i) => row === [first, instrument][i]), 'Title bars remain mounted')
+  assert.equal(deep('rack-device[data-device="EQ"]', audio)[0], eq)
   await click(first, 'Expand ' + first.heading)
   assert.ok(!first.folded && eq.brokenOut)
 })
@@ -1759,14 +1761,14 @@ test('faces start with the connected modulation keys only', async t => {
   const strip = project.addAudioTrack()
   project.routeAudio(1, strip)
   api.addDevice(project, 1, 'strip:EQ')
-  await desktop.open('midi')
+  await desktop.open('mixer')
   await settle()
-  const face = deep('rack-device', deep('midi-channel-mixer')[0]).find(el => el.getAttribute('aria-label').includes('Equalizer'))
+  const face = deep('rack-device', deep('sound-mixer')[0]).find(el => el.getAttribute('aria-label').includes('Equalizer'))
   // jsdom draws no sockets, so the test says for the dials that they have some.
   face.dispatchEvent(new face.ownerDocument.defaultView.CustomEvent('routes-available', { bubbles: true, composed: true }))
   await settle()
   // One key in the titlebar of the window counts for every device in it.
-  const view = deep('#desktop-midi')[0]
+  const view = deep('#desktop-mixer')[0]
   const key = () => deep('.used-routes', view)[0]
   assert.equal(key().textContent.trim(), 'Modulation')
   assert.equal(key().getAttribute('aria-pressed'), 'false')
@@ -1831,27 +1833,52 @@ test('a mixer setting shows in the chain, and offers its effect when that is mis
   assert.deepEqual(errors, [])
 })
 
-test('an effect is open once, also with both mixers on the desk', async t => {
-  const { project, api, desktop, settle, deep, button, click } = await desk(t)
-  const strip = project.addAudioTrack()
+test('Open in Audio Mixer selects the routed strip from the MIDI rack and its window', async t => {
+  const all = await desk(t)
+  const { project, api, desktop, settle, deep, click, errors } = all
+  const [other, strip] = [project.addAudioTrack(), project.addAudioTrack()]
   project.routeAudio(1, strip)
+  api.addDevice(project, 1, 'wf33')
   api.addDevice(project, 1, 'strip:EQ')
   await desktop.open('midi')
   await settle()
   const [midi] = deep('midi-channel-mixer')
-  assert.equal(deep('eq-studio', midi).length, 1)
-  await desktop.open('mixer')
-  await settle()
-  assert.equal(deep('eq-studio', midi).length, 0)
-  assert.equal(deep('eq-studio', deep('sound-mixer')[0]).length, 1)
-  assert.ok(deep('.state .out', midi).some(el => el.textContent === 'Open in Audio Mixer'))
+  const before = song(all)
+  const open = async (chain, expected) => {
+    const keys = deep('button[data-open-audio]', chain)
+    assert.equal(keys.length, 1)
+    assert.equal(keys[0].textContent.trim(), 'Open in Audio Mixer')
+    assert.deepEqual(deep('rack-device', chain).map(row => row.dataset.device), ['wf33'])
+    keys[0].click()
+    await settle()
+    assert.equal(desktop.active, 'mixer')
+    const mixers = deep('sound-mixer')
+    assert.equal(mixers.length, 1)
+    assert.equal(deep('music-track-chain', mixers[0])[0].bus, expected)
+    assert.equal(deep('button[data-open-audio]', mixers[0]).length, 0)
+    assert.equal(deep('eq-studio', chain).length, 0)
+    return mixers[0]
+  }
+  const [chain] = deep('music-track-chain', midi)
+  assert.equal(deep('eq-studio').length, 0)
+  const audio = await open(chain, strip)
+  assert.equal(deep('eq-studio', audio).length, 1)
+  await audio.selectSource(other)
   await desktop.open('midi')
-  await click(midi, 'Show the Equalizer window')
-  assert.equal(desktop.active, 'mixer')
+  await settle()
+  assert.equal(await open(chain, strip), audio)
+  assert.equal(deep('eq-studio').length, 1)
+  assert.equal(song(all), before)
   desktop.close('mixer')
   await settle()
-  assert.equal(deep('eq-studio', midi).length, 1)
-  assert.ok(button(midi, 'Open Equalizer in its own window'))
+  assert.equal(deep('eq-studio').length, 0)
+  await click(midi, 'Open the device chain in its own window')
+  const [windowed] = deep('desktop-window[data-guest] music-track-chain')
+  project.routeAudio(1, other)
+  await settle()
+  await open(windowed, other)
+  assert.equal(deep('eq-studio').length, 0)
+  assert.deepEqual(errors, [])
 })
 
 test('the fixed devices of the returns and Master have the same bar and stay', async t => {
