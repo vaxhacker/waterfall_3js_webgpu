@@ -22,7 +22,8 @@ export function cassetteKernel(
   // Host frame delay is the sum of the halfband lengths at their own rates.
   const magneticDelay = mastering ? 36 : 20
   let blend = 0,
-    fade = 0
+    fade = 0,
+    entry = 0
   const pi = Math.PI,
     tau = 2 * pi
   const pole = (hz: number) => 1 - Math.exp((-tau * hz) / rate)
@@ -464,7 +465,7 @@ export function cassetteKernel(
         dr0 = dryR[index]!
       dryL[index] = L
       dryR[index] = R
-      fade += smooth * (+(mix > 0) - fade)
+      if (write >= entry) fade += smooth * (+(mix > 0) - fade)
       if (mix <= 0 && fade < 1e-6) fade = 0
       if (mix > 0) blend += smooth * (mix - blend)
       const mono = Math.max(p.mono, p.check) * 0.5
@@ -492,8 +493,15 @@ export function cassetteKernel(
     receive(dryL, dryR, write % latency, fade)
     return true
   }
+  // A kernel that takes over in the middle of a sound has nothing to play for
+  // the first `latency` frames. Fade in from there. Otherwise the gain is half
+  // open when the sound arrives, and it starts with a click.
+  function enter() {
+    entry = latency
+  }
   return {
     process,
+    enter,
     receiveSource,
     passSource,
     mastering,

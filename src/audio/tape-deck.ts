@@ -723,7 +723,10 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
         // Monitoring Source bypasses the magnet. Keep the existing delay and
         // any format fade in progress when only the magnetic rate changes.
         const continuous = Math.round(s.ShellMonitor) === 2 && shell?.passSource(next.receiveSource)
-        if (!continuous && (shell || !first)) cross = 1
+        if (!continuous && (shell || !first)) {
+          cross = 1
+          next.enter()
+        }
         shell = next
         standby = undefined
       }
