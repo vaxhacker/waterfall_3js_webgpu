@@ -108,6 +108,7 @@ export function analogStage(nodes: ReturnType<typeof audioNodes>, id: TrackId, s
     output, update,
     get ready() { return vintage?.ready },
     get processing() { return active || !!vintage?.processing },
+    get unavailable() { return !!vintage?.unavailable },
     close() {
       if (closed) return
       closed = true

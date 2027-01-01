@@ -2265,6 +2265,10 @@ type OfflineMixer = SoundMixer<OfflineAudioContext>
 // Some older inserts latch their failure on the channel instead of rejecting
 // ready. Check them before a scene update can remove the affected insert.
 function failedInsert(unit: OfflineMixer | NonNullable<ReturnType<OfflineMixer['insert']>>) {
+  // The owning path also checks hosted copies and boards without a public
+  // meter. Preserve the individual checks for SDK mixers with separate meters.
+  const lost = unit.lost
+  if (lost) return lost
   if (unit.converter?.state === 'unavailable') return 'Converter'
   if (unit.gate?.unavailable) return 'Gate'
   if (unit.warmth?.unavailable) return 'AUDIOWARMER'

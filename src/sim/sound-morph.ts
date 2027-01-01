@@ -324,6 +324,11 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   get avenue() { return this.quiet ? undefined : this.fade.master.avenue }
   get gate() { return this.quiet ? undefined : this.fade.master.gate }
   insert(id:ChannelId){return this.quiet ? undefined : this.lead?.insert(id)}
+  /** An effect of the Master that has no processor, by name. Its strips tell of their own. */
+  get lost() {
+    if (this.quiet) return undefined
+    return this.fade.master.lost ?? (this.limiter?.state === 'unavailable' ? 'Limiter' : undefined)
+  }
   get timing(){
     const timing = this.lead?.timing ?? immediate
     const deck = this.route.deck.includes('EQ') || (this.patchSources && this.route.deck.includes('Tape')) ? this.lead?.masterSeconds ?? 0 : 0

@@ -271,6 +271,7 @@ export function blkholeInsert(destination: AudioNode, strip?: string, name = str
       input, feed: send.gain, attach, update, silence, read, hold,
       get ready() { return ready },
       get processing() { return !!node && mix > 0 },
+      get unavailable() { return meters.state === 'unavailable' },
       route(open: boolean) {
         audible = open
         route()

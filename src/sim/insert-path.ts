@@ -779,6 +779,27 @@ export function insertPath(
       return b || c || d || e || f || g ? Promise.all([a, b, c, d, e, f, g]) : a
     },
     get stageWait() { return stageWait },
+    /** Some inserts report failure on their own stage while others notify
+     * the offline render barrier. Check the former before a scene can replace
+     * them. Additional copies have private paths. Inspect those recursively,
+     * without building an array on every block. */
+    get lost(): string | undefined {
+      if (sampler?.meter?.state === 'unavailable') return 'Converter'
+      if (tone?.unavailable) return 'EQ'
+      if (hole?.unavailable) return 'BLKH0LE'
+      if (resonator?.unavailable) return 'Comb'
+      if (dub?.unavailable) return 'SPACEDUB'
+      if (vent?.unavailable) return 'FUMAR0LE'
+      if (warmth?.unavailable) return 'AUDIOWARMER'
+      if (door?.unavailable) return 'Gate'
+      for (const stage of colors) if (stage.unit.unavailable) return stage.name
+      for (const stage of boards) if (stage.unit.unavailable) return stage.name
+      for (const { unit } of extensions) {
+        const lost = unit.lost
+        if (lost) return lost
+      }
+      return undefined
+    },
     holdAlignment() {
       const previous = (compressor ?? alignment)?.previousSeconds
       if (previous !== undefined) align(previous + intrinsic(), true)

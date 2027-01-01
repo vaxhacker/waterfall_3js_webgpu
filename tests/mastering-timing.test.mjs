@@ -878,6 +878,30 @@ test('a strip takes the wait of AUDIOWARMER, RIPTIDE and FUMAR0LE off its own de
   }
 })
 
+test('the host sees a later failure inside a second insert with its own private rack', async () => {
+  const { ctx, node } = graph(48000)
+  let lost
+  const copy = {
+    key: 'extra-drive', model: 'Drive', index: 1, frames: () => 0,
+    create: () => ({
+      input: node(), processing: true, update() {}, silence() {}, close() {},
+      get lost() { return lost },
+    }),
+  }
+  const rack = createInsert('Drone', node(), ctx.destination)
+  try {
+    rack.update({ effectChains: { Drone: [] }, hostedChains: { Drone: [copy] } }, 0)
+    await rack.ready
+    assert.equal(rack.lost, undefined)
+    lost = 'Drive'
+    assert.equal(rack.lost, 'Drive')
+    lost = undefined
+    assert.equal(rack.lost, undefined)
+  } finally {
+    rack.close()
+  }
+})
+
 test('AUDIOWARMER, RIPTIDE and FUMAR0LE go on and off without cutting the echo or the ring beside them', async () => {
   const previous = globalThis.AudioWorkletNode
   try {

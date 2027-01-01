@@ -97,6 +97,9 @@ export class StripProcessors extends RackProcessors {
           get ready() {
             return ready
           },
+          get lost() {
+            return path.lost
+          },
           update: (open, frame, area, loudness) => {
             const now = this.copies()[key]
             const changed = !ready || now !== last || open !== wasOpen
