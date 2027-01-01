@@ -297,6 +297,7 @@
     "./graphics/mud-monitor": "./gpu/mud-monitor.ts",
     "./graphics/needles": "./gpu/needles.ts",
     "./graphics/opening": "./gpu/opening.ts",
+    "./graphics/opening-player": "./gpu/opening-player.ts",
     "./graphics/ore-forge": "./gpu/ore-forge.ts",
     "./graphics/outcrops": "./gpu/outcrops.ts",
     "./graphics/outfall-monitor": "./gpu/outfall-monitor.ts",

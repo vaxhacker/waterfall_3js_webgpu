@@ -183,3 +183,36 @@ test('a failed early mesh download can be retried', async t => {
   m.startScanDownload('field.bin')
   assert.deepEqual(new Uint8Array(await m.takeScanDownload('field.bin')), Uint8Array.of(6))
 })
+
+test('the opening borrows the editor device and releases both shader queues', async t => {
+  const { device, jobs } = page(t, async () => new Response(bundle.text), '?lite=1')
+  const borrowed = m.openingGraphics()
+  const release = m.prioritizeOpening()
+  let started = false
+  m.startPipelines(current => {
+    assert.equal(current, device)
+    started = true
+  })
+  const graphics = m.takeGraphics()
+  assert.equal(graphics, borrowed)
+  assert.equal((await graphics).device, device)
+  await nextTurn()
+  assert.equal(jobs.length, 0)
+  assert.equal(started, false)
+  release()
+  release()
+  await nextTurn()
+  assert.equal(started, true)
+  assert.equal(jobs.length, 3)
+})
+
+test('a stalled opening cannot hold editor shaders indefinitely', async t => {
+  const { jobs } = page(t, async () => new Response(bundle.text), '?lite=ultra')
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  m.prioritizeOpening()
+  await nextTurn()
+  assert.equal(jobs.length, 0)
+  t.mock.timers.tick(800)
+  await nextTurn()
+  assert.equal(jobs.length, 3)
+})

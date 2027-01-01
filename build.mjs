@@ -70,6 +70,18 @@ if (verified) {
   console.log(`${brand.name} → http://127.0.0.1:${port}`)
 } else {
   // Keep a single-file edition for file:// where reading local images into WebGPU is restricted.
+  const player = await (await import('./build/player.mjs')).openingAssets(
+    destination, process.argv.includes('--with-player'),
+  )
+  const openingModule = {
+    name: 'opening-module',
+    setup(builder) {
+      // The inline bootstrap only imports the tiny renderer on eligible pages.
+      builder.onResolve({ filter: /^@waterfallsim\/studio\/graphics\/opening-player$/ }, () => ({
+        path: './' + player.script, external: true,
+      }))
+    },
+  }
   const [site, offline, bootstrap] = await Promise.all([
     build({
       ...options,
@@ -89,13 +101,10 @@ if (verified) {
       write: false,
       logLevel: 'silent',
     }),
-    build({ entryPoints: ['src/opening.ts'], plugins: [publicImports], bundle: true, minify: true, write: false, target: 'es2022' }),
+    build({ entryPoints: ['src/opening.ts'], plugins: [publicImports, openingModule], bundle: true, minify: true, write: false, target: 'es2022' }),
   ])
   const opening = bootstrap.outputFiles[0].text
   const seed = await (await import('./build/opening-land.mjs')).openingLand()
-  const player = process.argv.includes('--with-player')
-    ? await (await import('./build/player.mjs')).buildPlayer(destination)
-    : undefined
   const worker = await build({
     define: { __openingLand: JSON.stringify(seed) },
     entryPoints: ['src/gpu/prepare-worker.ts'],
@@ -134,7 +143,7 @@ if (verified) {
   await writeFile(`${destination}/${quick.name}`, quick.text)
   const startup = [
     `<script>if(location.protocol==='file:')location.replace('offline.html')</script>`,
-    `<script data-quick="${quick.name}" data-field="${geometry}">${opening}</script>`,
+    `<script data-quick="${quick.name}" data-field="${geometry}" data-ravine="${player.file}">${opening}</script>`,
     preloads,
     `<script type="module" async fetchpriority="high" src="${pipelines}"></script>`,
     // Let the material loader fetch the atlas itself. Chrome can lose the
@@ -169,7 +178,7 @@ if (verified) {
     .update(Buffer.concat(identity))
     .update(hostedHTML)
     .update(workerName)
-    .update(player?.fingerprint ?? '')
+    .update(player.fingerprint ?? '')
     .update(startup)
     .update(audioJSON)
     .update(archiveHTML)
@@ -220,7 +229,7 @@ if (verified) {
     JSON.stringify([
       'index.html',
       quick.name,
-      ...(player?.files ?? []),
+      ...player.files,
       ...branding,
       'preview.webp',
       'intro.webm',

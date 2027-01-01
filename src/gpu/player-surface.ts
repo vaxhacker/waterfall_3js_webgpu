@@ -7,6 +7,10 @@ export function portableSurface(canvas: HTMLCanvasElement, device: GPUDevice) {
   let pixels: GPUBuffer
   let row = 0
   return {
+    destroy() {
+      color?.destroy()
+      pixels?.destroy()
+    },
     getCurrentTexture() {
       const { width, height } = canvas
       if (color?.width === width && color.height === height) return color
