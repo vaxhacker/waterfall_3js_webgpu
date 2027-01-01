@@ -1132,7 +1132,7 @@ export class StepSequence extends EventTarget {
     const bar = Math.floor(at / this.length) * this.length
     return bar + this.generatorOnset(at - bar)
   }
-  private unswung(at: number) {
+  unswung(at: number) {
     const bar = Math.floor(at / this.length + 1e-9) * this.length
     return bar + this.straight(Math.max(0, at - bar))
   }

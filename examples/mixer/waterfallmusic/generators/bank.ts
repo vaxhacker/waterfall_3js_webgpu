@@ -348,6 +348,8 @@ type Grid = Pick<StepSequence, 'notePattern' | 'length' | 'tempo' | 'trackDelay'
   pattern?: (track: number) => { division: number }
   generatorRoute?: StepSequence['generatorRoute']
   generatorSpan?: StepSequence['generatorSpan']
+  stepTime?: StepSequence['stepTime']
+  unswung?: StepSequence['unswung']
   hasPx?: (track: number) => boolean
   pxEnabled?: (track: number) => boolean
 }
@@ -366,17 +368,27 @@ export function generatorInput(
   const { length, tempo } = sequence
   const spacing = 4 / (sequence.pattern?.(track).division ?? 4)
   const delayMs = sequence.trackDelay(track)
+  // Milliseconds in a sixteenth.
   const ms = 15000 / tempo
+  // Where a moment of a late step is on the straight grid. A delay is real time, so the
+  // step swings first. The swing that comes after generation then takes it back there.
+  const delayed = (at: number, by: number) =>
+    by && sequence.stepTime && sequence.unswung
+      ? sequence.unswung((sequence.stepTime(at) * 1000 + by) / ms)
+      : at + by / ms
   const hits: Hit[] = []
   for (let i = 0; i < length * 2 && i * spacing < length; i++) {
     const cell = steps[i % length]!
     if (!cell.velocity) continue
-    const due = i * spacing + (delayMs + (cell.delayMs ?? 0)) / ms
-    const late = Math.floor(due / length)
+    const delay = delayMs + (cell.delayMs ?? 0)
+    const due = delayed(i * spacing, delay)
+    // The swing can leave a step a hair before the bar line that it is on.
+    const late = Math.floor((due + 1e-9) / length)
     const period = cell.bar ?? 1
     const phase = bar - late - (cell.shift ?? 0)
-    const at = due - late * length
-    const gate = (durationMs ? durationMs / ms : (spacing * cell.gate) / 100) * (cell.time ?? 1)
+    const at = Math.max(0, due - late * length)
+    const held = (durationMs ? durationMs / ms : (spacing * cell.gate) / 100) * (cell.time ?? 1)
+    const gate = delay ? delayed(i * spacing + held, delay) - due : held
     if (includeHeld && bar > 0) {
       // Only the latest earlier strike of this cell can outlast the current
       // one. A negative start distinguishes sustain from a new attack.
