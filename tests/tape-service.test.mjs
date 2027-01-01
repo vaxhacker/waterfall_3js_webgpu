@@ -165,6 +165,40 @@ test('all five companders allow separate encode, decode and matched playback', (
   }
 })
 
+test('service electronics fade in and out of a steady tone without a click', () => {
+  const rate = 48000, block = 128, count = Math.ceil(.25 * rate / block)
+  const tone = i => .25 * Math.sin(2 * Math.PI * 220 * i / rate)
+  // Play a quarter second of a 220 Hz tone in each setting. The third difference of a slow
+  // sine is next to nothing, and a step between two samples shows in it at full height.
+  function play(settings, mode) {
+    const deck = m.createTapeDeck(rate, { mode, seed: 9 })
+    const x = new Float32Array(settings.length * count * block)
+    for (let at = 0; at < x.length; at += block) {
+      const input = Float32Array.from({ length: block }, (_, i) => tone(at + i)), out = new Float32Array(block)
+      deck.process({ ...flat, Mix: 100, ...settings[Math.floor(at / block / count)] }, input, input, out, new Float32Array(block))
+      for (let i = 0; i < block; i++) x[at + i] = mode === 'insert' ? out[i] + input[i] : out[i]
+    }
+    return x
+  }
+  const sharpest = x => x.reduce((most, v, i) => i < .1 * rate ? most
+    : Math.max(most, Math.abs(v - 3 * x[i - 1] + 3 * x[i - 2] - x[i - 3])), 0)
+  const cases = [
+    { Encode: 1 }, { Encode: 5 }, { Decode: 1 }, { RecEQ: 4 }, { ReproEQ: 4 }, { Emphasis: 12 },
+    { Record: 12 }, { Headroom: .5 }, { Encode: 5, Decode: 6, RecEQ: 4, Record: 6 },
+  ]
+  for (const mode of ['wet', 'insert']) for (const patch of cases) {
+    const label = mode + ' ' + JSON.stringify(patch)
+    const worst = sharpest(play([{}, patch, {}], mode))
+    assert.ok(worst < .0005, `${label} jumps by ${worst.toFixed(4)}`)
+    // On a physical head the circuit is in all the time. Only its parts change there.
+    const head = sharpest(play([{ Profile: 1 }, { Profile: 1, ...patch }, { Profile: 1 }], mode))
+    assert.ok(head < .0005, `${label} on a physical head jumps by ${head.toFixed(4)}`)
+  }
+  // The circuit comes back with the level of the dial, and not with its last one.
+  const back = play([{ Record: 24 }, {}, { Record: .1 }], 'wet').subarray(2 * count * block)
+  assert.ok(peak(back) < .26, `0.1 dB more record level peaks at ${peak(back).toFixed(3)}`)
+})
+
 test('inverse flange nulls at zero and each throw crosses in the opposite direction', () => {
   const settings = { Flange: 1, Invert: 1 }
   assert.equal(peak(run(settings).l), 0)

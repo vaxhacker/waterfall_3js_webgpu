@@ -93,8 +93,10 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
   const recorderStep = 1 / (.008 * rate)
   let profile = profiles[0]!, machine = 0
   let factor = 2, transition = 1, changing = false, bleedL = 0, bleedR = 0
-  let physical = false, reference = false, lift = false, electronics = false
-  const change = 1 / (.006 * rate)
+  let physical = false, reference = false, lift = false
+  // Which service electronics the block asks for, see advance. 0 leaves them out.
+  let circuit = 0
+  const change = 1 / (.006 * rate), insertStep = 1 / (.01 * rate)
   const bleedPole = -Math.expm1(-2 * Math.PI * 2400 / rate)
   const differential = options.differentialCrosstalk && !!parts
   const corner = Math.PI * 5300 / rate
@@ -137,7 +139,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
   const lanes = 17
   let shared = new Float64Array(128 * lanes)
   // Filter settings that hold for a whole block.
-  const tone = { shelf: 0, record: 0, replay: 0, undo: 1, bass: 0, bassNorm: 0, air: 0, airNorm: 0, noiseLow: 0 }
+  const tone = { shelf: 0, record: 0, bass: 0, bassNorm: 0, air: 0, airNorm: 0, noiseLow: 0 }
   const motor = {
     ips: 15, bias: 0, wow: 0, flutter: 0, warble: 0, wowPhase: 0, flutterPhase: 0, drift: 0,
     slip: 0, slipStart: 0, slipEnd: 0, slipRate: 2, delay: 0, lag: 0,
@@ -159,7 +161,9 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
     const inputValve = valve(hz), outputValve = valve(hz), originalStock = coating(hz)
     const extra = multiple === 2 ? extension?.channel() : undefined
     const fastStock = extra && coating(2 * hz)
-    const stage = parts?.electronics(hz, parts.compander), head = geometry?.channel(), converter = bank?.channel()
+    const makeStage = () => parts?.electronics(hz, parts.compander)
+    const stages = [makeStage(), makeStage()] as const
+    const head = geometry?.channel(), converter = bank?.channel()
     const dat = digital?.()
     const encode = parts?.compander(hz), decode = parts?.compander(hz)
     let digitalMix = -1, cassette = -1, refined = false
@@ -169,6 +173,13 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
     const independent = noise(stripSeed ^ salt), grain = noise(stripSeed ^ salt ^ 0x634851b9)
     const texture = poleAt(4700)
     let roughness = 0, skew = 0
+    // The service electronics sit at four places around the coating. Putting them in or
+    // out between two samples, or changing an encoder or an EQ standard, would click. So
+    // the new choice starts clean in the second stage, and for 10 ms all four places
+    // blend from the old one. `arrived` runs from 0 to 1 and is 1 for the rest of the time.
+    // No stage means a plain wire. `running` is the choice that plays, -1 before the first block.
+    let now: typeof stages[number], before: typeof now
+    let running = -1, arrived = 1, shelved = true, shelvedBefore = true, highBefore = 0
     const up = new Float64Array(8), even = new Float64Array(8), odd = new Float64Array(8)
     // Only inserts and the offline transfer plot need an aligned dry copy.
     const tape = new Float32Array(period)
@@ -188,8 +199,22 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       if (cassette < 0) cassette = cassetteTarget
       const wasCassette = cassette
       if (digitalTarget || digitalMix) dat?.set(Math.round(s.Digital ?? 0))
-      const circuit = electronics ? stage : undefined
-      if (circuit) circuit.tune(s, motor.ips, motor.bias)
+      // A further edit waits for the end of the blend. Both stages keep their settings until then.
+      if (arrived === 1) {
+        if (running !== circuit) {
+          before = now
+          shelvedBefore = shelved
+          highBefore = held.high
+          now = circuit ? stages[now === stages[0] ? 1 : 0] : undefined
+          now?.clear()
+          // A record EQ takes the place of the original treble shelf of the tape.
+          shelved = !recordEQ(circuit)
+          if (running >= 0) arrived = 0
+          running = circuit
+        }
+        now?.tune(s, motor.ips, motor.bias)
+      }
+      const live = now, old = before
       const headDelay = physical ? geometry!.delay : 0
       const azimuth = physical ? Math.max(0, (rightEar ? 1 : -1) * geometry!.skew) : 0
       if (starting) skew = azimuth
@@ -225,7 +250,10 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
         mag, low, high, head1, head2, gap1, gap2, valveDC, outputDC,
         lowNoise, smoothNoise, oxide, activity, random: x,
       } = held
-      const { shelf, record, replay, undo, bass, bassNorm, air, airNorm, noiseLow } = tone
+      const { record, bass, bassNorm, air, airNorm, noiseLow } = tone
+      const shelf = shelved ? tone.shelf : 0, shelfOld = shelvedBefore ? tone.shelf : 0
+      const replay = replayPole(shelf), undo = replayGain(shelf)
+      const replayOld = replayPole(shelfOld), undoOld = replayGain(shelfOld)
       const frames = shared
       for (let j = 0, at = 0, p = pos; j < input.length; j++, at += lanes, p = (p + 1) & mask) {
         const pre = frames[at]!, post = frames[at + 1]!, flux = frames[at + 2]!
@@ -239,6 +267,9 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
         const digitalOut = dat && (digitalTarget || digitalMix) ? dat.tick(dry) : 0
         if (!digitalTarget || dat?.ready) digitalMix += Math.max(-recorderStep, Math.min(recorderStep, digitalTarget - digitalMix))
         cassette += Math.max(-recorderStep, Math.min(recorderStep, cassetteTarget - cassette))
+        // An S-curve, which starts and ends without a corner.
+        if (arrived < 1) arrived = Math.min(1, arrived + insertStep)
+        const blending = arrived < 1, share = arrived * arrived * (3 - 2 * arrived)
         const gate = Math.min(1, 12000 * Math.abs(dry))
         activity += (gate - activity) * (gate > activity ? rise : fall)
         const i = p & 7
@@ -253,7 +284,11 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
             + 0.30609409691 * (up[(i - 3) & 7]! + up[(i + 4) & 7]!))
           // Unequal positive and negative compression gives each valve a second
           // harmonic. Small-signal gain stays at unity and a zero setting is linear.
-          const sample = circuit ? circuit.input(raw) : raw
+          let sample = live ? live.input(raw) : raw
+          if (blending) {
+            const was = old ? old.input(raw) : raw
+            sample = was + share * (sample - was)
+          }
           const hot = pre * sample, bent = sample / Math.sqrt(1 + hot * hot)
           const originalPre = bent * (1 + 0.24 * pre * bent)
           const tube = recordTube ? inputValve.tick(sample, originalPre) : originalPre
@@ -266,7 +301,11 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
           // than comes off it. Hot transients lose brilliance before the bass.
           low += record * (signal - low)
           const emphasized = signal + shelf * (signal - low)
-          const field = circuit ? circuit.record(emphasized, physical) : emphasized
+          let field = live ? live.record(emphasized, physical) : emphasized
+          if (blending) {
+            const plain = signal + shelfOld * (signal - low), was = old ? old.record(plain, physical) : plain
+            field = was + share * (field - was)
+          }
           inner?.push(field)
           let saturated = 0
           for (let pass = 0; pass < (inner ? 2 : 1); pass++) {
@@ -279,8 +318,12 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
             const stored = applied + memory * (mag - applied)
             const dense = flux * stored
             const softTape = stored / Math.sqrt(1 + dense * dense)
-            saturated = lift ? applied : reference ? circuit!.reference(applied)
+            saturated = lift ? applied : reference ? live!.reference(applied)
               : magnetic ? stock.tick(applied, softTape) : softTape
+            if (blending && reference) {
+              const was = old!.reference(applied)
+              saturated = was + share * (saturated - was)
+            }
             inner?.store(pass, saturated)
           }
           if (inner) saturated = inner.read()
@@ -292,7 +335,12 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
           }
           high += replay * (saturated - high)
           const replayed = high + undo * (saturated - high)
-          const equalized = circuit ? circuit.playback(replayed) : replayed
+          let equalized = live ? live.playback(replayed) : replayed
+          if (blending) {
+            highBefore += replayOld * (saturated - highBefore)
+            const plain = highBefore + undoOld * (saturated - highBefore), was = old ? old.playback(plain) : plain
+            equalized = was + share * (equalized - was)
+          }
 
           // State-variable filters at the internal rate. The playback
           // head adds a broad bass peak and loses short wavelengths at the gap.
@@ -333,7 +381,11 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
           const warm = post * played, soft = played / Math.sqrt(1 + warm * warm)
           const originalPost = soft * (1 + 0.24 * post * soft)
           const amp = playTube ? outputValve.tick(played, originalPost) : originalPost
-          const out = circuit ? circuit.output(amp) : amp
+          let out = live ? live.output(amp) : amp
+          if (blending) {
+            const was = old ? old.output(amp) : amp
+            out = was + share * (out - was)
+          }
           outputDC += dc * (out - outputDC)
           if (converter) converter.store(half, out - outputDC)
           else if (half) odd[i] = out - outputDC
@@ -405,7 +457,10 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       converter?.clear()
       extra?.clear()
       head?.clear()
-      stage?.clear()
+      for (const stage of stages) stage?.clear()
+      now = before = undefined
+      running = -1
+      arrived = 1
       roughness = skew = 0
       up.fill(0)
       even.fill(0)
@@ -426,6 +481,24 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
     return b + 0.5 * f * (c - a + f * (2*a - 5*b + 4*c - d + f * (3*(b - c) + d - a)))
   }
 
+  // The treble shelf of the original tape and its way back for a playback pole. Both
+  // follow from the one shelf, so that a blend can work them out for two at once.
+  const replayPole = (shelf: number) => tone.record / (1 + shelf * (1 - tone.record))
+  const replayGain = (shelf: number) => (1 - shelf * motor.bias * 0.29) / (1 + shelf)
+
+  // A number for each choice of service electronics that is a switch: the two EQ standards,
+  // the two codecs, and whether Circuit room and Pre-emphasis are above 0. Each of them has
+  // three bits. Levels are not in it, because they glide or move in small steps. 1 alone
+  // is the circuit with all of that off, for a physical head or the record level.
+  function choose(s: TapeFrame) {
+    if (!(physical || s.Record || s.Headroom || s.RecEQ || s.ReproEQ || s.Emphasis || s.Encode || s.Decode)) return 0
+    const write = Math.round(s.RecEQ || 0), read = Math.round(s.ReproEQ || 0) || write
+    const encode = Math.round(s.Encode || 0), decode = Math.round(s.Decode || 0)
+    return 1 + 8 * (write + 8 * (read + 8 * (encode + 8 * ((decode === 6 ? encode : decode) +
+      8 * (+(s.Headroom > 0) + 8 * +!!s.Emphasis)))))
+  }
+  const recordEQ = (choice: number) => choice >> 3 & 7
+
   // Turn the dials into filter settings, then move every smoothed value and
   // the motor through the block, one frame at a time.
   function advance(s: TapeFrame, length: number) {
@@ -441,7 +514,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       physical = !lift && s.Profile >= .5 && !!geometry
       reference = physical && s.Profile >= 1.5
     }
-    electronics = physical || !!(s.Record || s.Headroom || s.RecEQ || s.ReproEQ || s.Emphasis || s.Encode || s.Decode)
+    circuit = choose(s)
     if (physical) geometry!.tune(ips, s.ReadGap, s.Spacing, s.Thickness, s.Width, s.Azimuth, reference)
     flange?.set(s.Flange, s.Pressure, s.Range, s.Sweep, s.Invert, s.Throw)
     // Four doublings take 1.875 to 30 inches per second, evenly spaced on this scale.
@@ -453,11 +526,8 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
     tone.air = Math.tan(pi * cutoff / (factor * rate))
     tone.airNorm = 1 / (1 + tone.air * (1.48 + tone.air))
     tone.noiseLow = pole(cutoff * 0.86)
-    tone.shelf = s.RecEQ >= .5 || reference || lift ? 0 : (1.25 - 0.62 * speed) * profile.emphasis
+    tone.shelf = reference || lift ? 0 : (1.25 - 0.62 * speed) * profile.emphasis
     tone.record = pole(2900 + speed * 2400)
-    // Inverse of the discrete recording shelf at normal bias.
-    tone.replay = tone.record / (1 + tone.shelf * (1 - tone.record))
-    tone.undo = (1 - tone.shelf * bias * 0.29) / (1 + tone.shelf)
     const drive = s.Saturation / 100
     const gainIn = (gain(s.TubePre) - 1) * 0.76, gainOut = (gain(s.TubePost) - 1) * 0.76
     const compress = drive * (0.75 + 11 * drive) * (1 - 0.16 * bias) * profile.flux
