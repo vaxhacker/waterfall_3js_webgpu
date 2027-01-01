@@ -5,6 +5,7 @@
 ## 1.30.0 · Set the length, meter and loop in WaterfallMusic
 
 - Choose the bar counter on the bottom toolbar to set the song length and time signature. Leave Bars on Auto to follow the parts, or set 1 to 16 bars. Set loop boundaries and choose Forward or Ping-Pong.
+- In MIDI Mixer, choose Open in Audio Mixer to see the linked strip and edit its effects. Adding a strip effect from the MIDI picker opens it in Audio Mixer.
 - In MIDI Mixer, choose Add device, then MIDI and Piano Roll. Edit notes on the track or open the editor in its own window. The first edit takes over from the pattern. Remove Piano Roll to hear the pattern again.
 - Drag note generators, PX-24XXL and MIDI effects into any order. A track with MIDI From now plays its own generators alongside incoming notes. Saved songs that use both can sound different.
 - WaterfallMusic keeps the song in this browser between visits. Save a file in Song Files for a separate copy. Firefox can now export WAV files. Loop exports wait for longer room pre-delays.
