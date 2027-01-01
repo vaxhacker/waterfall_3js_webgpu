@@ -328,6 +328,20 @@ export async function checkLfoStudio(page) {
     await view.evaluate(el => { el.seconds = 5.5 })
     await page.waitForTimeout(120)
     assert.equal(await screen(), still)
+    // The authored edit precedes its single new playback snapshot. A stable
+    // desk will reuse that snapshot, so there is no later frame to unblock it.
+    const reading = await rack.evaluate(async el => {
+      const read = () => el.shadowRoot.querySelector('.scope .readout b').textContent
+      el.settings = { ...el.settings, rateA: 0.45 }
+      await el.updateComplete
+      const before = read()
+      el.live = el.settings
+      await el.updateComplete
+      return [before, read()]
+    })
+    assert.notEqual(reading[0], '0.45 Hz')
+    assert.equal(reading[1], reading[0])
+    await voice('A').locator('.scope').getByText('0.45 Hz', { exact: true }).waitFor()
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await rack.locator('.scope circle').first().waitFor({ state: 'attached' })
     await profileDestinations(rack, false)

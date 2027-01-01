@@ -21,9 +21,10 @@ import { explorerRows } from './explorer-rows.mjs'
 
 const shard = uiShard(import.meta.url)
 const preflight = process.argv.includes('--release-preflight')
-if (preflight) {
+const audioPanels = process.argv.includes('--audio-panels')
+if (preflight || audioPanels) {
   assert.equal(process.argv[1], fileURLToPath(import.meta.url), 'Diagnostics require a standalone invocation')
-  assert.deepEqual(process.argv.slice(2), ['--release-preflight'])
+  assert.deepEqual(process.argv.slice(2), [preflight ? '--release-preflight' : '--audio-panels'])
 }
 
 const { outputFiles } = await build({
@@ -2200,6 +2201,20 @@ if (preflight) {
   // Keep this path separate from the complete source and package checks.
   await runParts({ alone: { 'Explorer folders': others['Explorer folders'], macros, forest } })
   result = { preflight: true }
+} else if (audioPanels) {
+  // The packaged browser smoke test skips interface checks. Exercise the
+  // live displays independently of the full graphics and tours suite.
+  const { checkLfoStudio } = await import('./lfo-device.mjs')
+  const { checkRack } = await import('./rack-ui.mjs')
+  await runParts({ alone: {
+    'LFO Studio': bench(checkLfoStudio),
+    'Mixer inserts': bench(checkRack),
+    Equalizer: bench(async page => {
+      await checkEqPanel(page)
+      await checkEqMovement(page)
+    }),
+  } })
+  result = { audioPanels: true }
 } else if (process.argv.includes('--sidechain')) {
   await runParts({alone:{sensor:bench(async (page,browser) =>
     (await import('./sensor-device.mjs')).checkSensor(page,browser,outputFiles[0].text))}})
