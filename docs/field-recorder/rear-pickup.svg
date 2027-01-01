@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 447" role="img" aria-labelledby="name desc">
+  <title id="name">Pickup at 3 kHz by angle from the source</title>
+  <desc id="desc">Silver pencil tracks the AKG C480 closely to the side but is 13 dB louder at the rear. The measured C414 cardioid has a pronounced minimum near 144 degrees that Studio condenser lacks.</desc>
+  <rect width="920" height="447" rx="12" fill="#10202b"/>
+  <g font-family="system-ui, sans-serif" fill="#eff8ff">
+    <text x="30" y="39" font-size="22" font-weight="bold">Pickup at 3 kHz</text>
+    <text x="30" y="66" font-size="15">Level relative to the front in dB</text>
+    <path d="M515 43h38" stroke="#5fe1c2" stroke-width="4"/>
+    <text x="565" y="48" font-size="16">Waterfall</text>
+    <path d="M692 43h38" stroke="#ffc36b" stroke-width="2" stroke-dasharray="5 4"/>
+    <circle cx="711" cy="43" r="4" fill="#ffc36b"/>
+    <text x="742" y="48" font-size="16">Graz measurements</text>
+    <text x="64" y="112" font-weight="bold" font-size="18">Silver pencil and C480 / CK61</text>
+    <path d="M64 139h360" stroke="#385060"/><text x="54" y="144" font-size="14" text-anchor="end">0</text>
+    <path d="M64 181h360" stroke="#385060"/><text x="54" y="186" font-size="14" text-anchor="end">-6</text>
+    <path d="M64 223h360" stroke="#385060"/><text x="54" y="228" font-size="14" text-anchor="end">-12</text>
+    <path d="M64 265h360" stroke="#385060"/><text x="54" y="270" font-size="14" text-anchor="end">-18</text>
+    <path d="M64 307h360" stroke="#385060"/><text x="54" y="312" font-size="14" text-anchor="end">-24</text>
+    <path d="M64 349h360" stroke="#385060"/><text x="54" y="354" font-size="14" text-anchor="end">-30</text>
+    <path d="M64 139v210" stroke="#385060"/><text x="64" y="374" text-anchor="middle" font-size="14">0°</text>
+    <path d="M184 139v210" stroke="#385060"/><text x="184" y="374" text-anchor="middle" font-size="14">60°</text>
+    <path d="M304 139v210" stroke="#385060"/><text x="304" y="374" text-anchor="middle" font-size="14">120°</text>
+    <path d="M424 139v210" stroke="#385060"/><text x="424" y="374" text-anchor="middle" font-size="14">180°</text>
+    <polyline fill="none" points="64,139.00 74,139.10 84,139.42 94,139.96 104,140.72 114,141.72 124,142.97 134,144.50 144,146.31 154,148.43 164,150.86 174,153.61 184,156.68 194,160.06 204,163.73 214,167.67 224,171.84 234,176.18 244,180.64 254,183.84 264,187.08 274,190.33 284,193.55 294,196.70 304,199.72 314,202.59 324,205.25 334,207.66 344,209.80 354,211.62 364,213.13 374,214.30 384,215.17 394,215.75 404,216.08 414,216.23 424,216.25" stroke="#5fe1c2" stroke-width="3.5"/>
+    <polyline fill="none" points="64,139.00 88,139.72 112,141.80 136,145.37 160,150.33 184,156.83 208,165.23 232,175.82 256,189.00 280,204.99 304,224.33 328,248.14 352,274.89 376,298.42 400,308.10 424,308.49" stroke="#ffc36b" stroke-width="2" stroke-dasharray="5 4"/>
+    <circle cx="64" cy="139.00" r="3.5" fill="#ffc36b"/>
+    <circle cx="88" cy="139.72" r="3.5" fill="#ffc36b"/>
+    <circle cx="112" cy="141.80" r="3.5" fill="#ffc36b"/>
+    <circle cx="136" cy="145.37" r="3.5" fill="#ffc36b"/>
+    <circle cx="160" cy="150.33" r="3.5" fill="#ffc36b"/>
+    <circle cx="184" cy="156.83" r="3.5" fill="#ffc36b"/>
+    <circle cx="208" cy="165.23" r="3.5" fill="#ffc36b"/>
+    <circle cx="232" cy="175.82" r="3.5" fill="#ffc36b"/>
+    <circle cx="256" cy="189.00" r="3.5" fill="#ffc36b"/>
+    <circle cx="280" cy="204.99" r="3.5" fill="#ffc36b"/>
+    <circle cx="304" cy="224.33" r="3.5" fill="#ffc36b"/>
+    <circle cx="328" cy="248.14" r="3.5" fill="#ffc36b"/>
+    <circle cx="352" cy="274.89" r="3.5" fill="#ffc36b"/>
+    <circle cx="376" cy="298.42" r="3.5" fill="#ffc36b"/>
+    <circle cx="400" cy="308.10" r="3.5" fill="#ffc36b"/>
+    <circle cx="424" cy="308.49" r="3.5" fill="#ffc36b"/>
+    <text x="514" y="112" font-weight="bold" font-size="18">Studio condenser and C414 N</text>
+    <path d="M514 139h360" stroke="#385060"/><text x="504" y="144" font-size="14" text-anchor="end">0</text>
+    <path d="M514 181h360" stroke="#385060"/><text x="504" y="186" font-size="14" text-anchor="end">-6</text>
+    <path d="M514 223h360" stroke="#385060"/><text x="504" y="228" font-size="14" text-anchor="end">-12</text>
+    <path d="M514 265h360" stroke="#385060"/><text x="504" y="270" font-size="14" text-anchor="end">-18</text>
+    <path d="M514 307h360" stroke="#385060"/><text x="504" y="312" font-size="14" text-anchor="end">-24</text>
+    <path d="M514 349h360" stroke="#385060"/><text x="504" y="354" font-size="14" text-anchor="end">-30</text>
+    <path d="M514 139v210" stroke="#385060"/><text x="514" y="374" text-anchor="middle" font-size="14">0°</text>
+    <path d="M634 139v210" stroke="#385060"/><text x="634" y="374" text-anchor="middle" font-size="14">60°</text>
+    <path d="M754 139v210" stroke="#385060"/><text x="754" y="374" text-anchor="middle" font-size="14">120°</text>
+    <path d="M874 139v210" stroke="#385060"/><text x="874" y="374" text-anchor="middle" font-size="14">180°</text>
+    <polyline fill="none" points="514,139.00 524,139.09 534,139.38 544,139.86 554,140.57 564,141.50 574,142.69 584,144.17 594,145.95 604,148.07 614,150.52 624,153.33 634,156.48 644,159.94 654,163.69 664,167.65 674,171.76 684,175.93 694,180.10 704,182.76 714,185.44 724,188.09 734,190.69 744,193.21 754,195.60 764,197.85 774,199.91 784,201.77 794,203.40 804,204.78 814,205.91 824,206.79 834,207.43 844,207.86 854,208.11 864,208.21 874,208.23" stroke="#5fe1c2" stroke-width="3.5"/>
+    <polyline fill="none" points="514,139.00 538,139.42 562,140.60 586,142.77 610,146.61 634,153.04 658,162.11 682,172.35 706,182.62 730,194.65 754,213.70 778,248.43 802,310.67 826,272.28 850,242.81 874,234.85" stroke="#ffc36b" stroke-width="2" stroke-dasharray="5 4"/>
+    <circle cx="514" cy="139.00" r="3.5" fill="#ffc36b"/>
+    <circle cx="538" cy="139.42" r="3.5" fill="#ffc36b"/>
+    <circle cx="562" cy="140.60" r="3.5" fill="#ffc36b"/>
+    <circle cx="586" cy="142.77" r="3.5" fill="#ffc36b"/>
+    <circle cx="610" cy="146.61" r="3.5" fill="#ffc36b"/>
+    <circle cx="634" cy="153.04" r="3.5" fill="#ffc36b"/>
+    <circle cx="658" cy="162.11" r="3.5" fill="#ffc36b"/>
+    <circle cx="682" cy="172.35" r="3.5" fill="#ffc36b"/>
+    <circle cx="706" cy="182.62" r="3.5" fill="#ffc36b"/>
+    <circle cx="730" cy="194.65" r="3.5" fill="#ffc36b"/>
+    <circle cx="754" cy="213.70" r="3.5" fill="#ffc36b"/>
+    <circle cx="778" cy="248.43" r="3.5" fill="#ffc36b"/>
+    <circle cx="802" cy="310.67" r="3.5" fill="#ffc36b"/>
+    <circle cx="826" cy="272.28" r="3.5" fill="#ffc36b"/>
+    <circle cx="850" cy="242.81" r="3.5" fill="#ffc36b"/>
+    <circle cx="874" cy="234.85" r="3.5" fill="#ffc36b"/>
+    <text x="460" y="419" text-anchor="middle" font-size="15">Azimuth from the front · Waterfall every 5° · DirPat every 12° at elevations of ±5.625°</text>
+  </g>
+</svg>
