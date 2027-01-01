@@ -242,10 +242,10 @@ Choose a key, mode and octave. Close folds triads into a common register, Root u
 | -------------- | -------------------------------------------------------------------------------------------------------- |
 | **MIDI**       | Writes or changes notes. PX-24XXL, 32 generators such as **Millrace**, and tools such as **Transpose**.  |
 | **Instrument** | Plays the track’s notes or its own pattern. Try **One Wave**, **WF-33** or **Falls Forever**.            |
-| **Effect**     | Changes the sound on the audio strip that the track plays into. EQs, reverbs, delays, compressors, tape. |
+| **Effect**     | Processes one track’s sound or all the sound routed to an audio strip.                                   |
 | **Modulator**  | Moves the controls of other devices.                                                                     |
 
-Every device opens in a window of its own with the button in its titlebar, and so does the whole chain. MIDI Mixer shows the note devices and instruments. Audio Mixer shows each strip’s effects. A device is open in one place at a time. **Apps** holds the mixers, song-wide modulation apps and tools.
+Every device opens in a window of its own with the button in its titlebar, and so does the whole chain. MIDI Mixer shows the note devices, instruments and track effects. Audio Mixer shows each strip’s effects. A device is open in one place at a time. **Apps** holds the mixers, song-wide modulation apps and tools.
 
 An instrument with its own pattern starts with Play, even on a track with no notes. Its sound follows the track’s volume, pan, mute, solo and **Audio To**. The track can still send its notes elsewhere. Pick the same instrument on another track to move it there.
 
@@ -255,7 +255,7 @@ Try **Rill Tide** on a channel with a pattern. It replaces the steps. Press **La
 
 ### Constellation audio effects
 
-Choose **Add device → Audio effects** on an audio strip, a return, Main or a MIDI track with an instrument. When you add an effect from a MIDI track, Audio Mixer opens and shows the new effect on the strip named under **Audio To**.
+Choose **Add device → Audio effects** on an audio strip, a return, Main or a MIDI track with an instrument. When you add a strip effect from a MIDI track, Audio Mixer opens and shows it on the strip named under **Audio To**. Track effects such as **Slice Print** and **Still Room** stay in the MIDI chain.
 
 Each effect processes the sound just above it. Drag it to change the order. **Mix** blends the processed sound with the time-aligned original. Returns start fully wet. The picker shows where each effect lives. Choosing it elsewhere moves it with its patch.
 
@@ -277,7 +277,7 @@ Choose **Audio effects → Grains and slices → Riffle** on a strip with sound.
 
 **Hold** keeps the entire recording. **Freeze** repeats one step while the other lanes continue. Use the ten numbered buttons to switch patterns. Saving the song keeps the settings. The recording stays in memory and fills again on playback.
 
-Choose **Slice Print** for the track processor. Each column reads from the track's sound. To hear a repeat of the previous tail, switch the stutter source from the attack to the tail. Both effects feed the mixer and use the shared song export.
+In MIDI Mixer, choose **Slice Print** to process a single track. Each column reads from the track's sound. To hear a repeat of the previous tail, switch the stutter source from the attack to the tail. Both effects feed the mixer and use the shared song export.
 
 ### Waterfall Avenue
 

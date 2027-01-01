@@ -49,8 +49,8 @@ in the MIDI chain.
 
 To show the strip in your own mixer, pass an async `openAudio(track, uid?)`
 callback as the last argument to `DeviceWindows`. The `track` identifies
-the destination strip. When the user adds an effect from a MIDI track,
-`uid` identifies the new effect.
+the destination strip. When the user adds a strip effect from a MIDI
+track, `uid` identifies the new effect. Track effects stay in the MIDI chain.
 
 ## Song windows
 
