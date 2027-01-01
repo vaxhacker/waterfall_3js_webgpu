@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import { resolveObjectURL } from 'node:buffer'
 import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
 import { random, rounds, seed } from './music-chaos.mjs'
 import { still } from './music-devices/abyssal-still.mjs'
 import { hit, modules, rate, tone } from './music-dsp.mjs'
@@ -143,7 +145,53 @@ function context() {
   return ctx
 }
 
-// Match the clock to four or eight callbacks per step. A discontinuity in
+// These effects require their Fourier worklet. Run its actual module in
+// 128-frame blocks and pass copied messages across the processor boundary.
+// Keep the existing ScriptProcessor coverage for the other rack devices.
+const spectral = new Set(['opalfall', 'icesieve', 'prismist', 'frosthold', 'fogparlor'])
+function spectralContext(t, ctx) {
+  const processors = new Map()
+  let port
+  ctx.audioWorklet = {
+    async addModule(url) {
+      const source = url.startsWith('data:')
+        ? decodeURIComponent(url.slice(url.indexOf(',') + 1))
+        : await resolveObjectURL(url).text()
+      runInNewContext(source, {
+        sampleRate: rate,
+        get currentTime() { return ctx.currentTime },
+        get currentFrame() { return Math.round(ctx.currentTime * rate) },
+        AudioWorkletProcessor: class { port = port },
+        registerProcessor(name, processor) { processors.set(name, processor) },
+      })
+    },
+  }
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'AudioWorkletNode')
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'AudioWorkletNode', previous)
+    else delete globalThis.AudioWorkletNode
+  })
+  globalThis.AudioWorkletNode = class {
+    constructor(context, name, options) {
+      assert.equal(context, ctx)
+      assert.ok(options.processorOptions.fourierModule instanceof WebAssembly.Module)
+      const inside = { postMessage: data => outside.onmessage?.({ data: structuredClone(data) }) }
+      const outside = { close() {}, postMessage: data => inside.onmessage?.({ data: structuredClone(data) }) }
+      port = inside
+      const processor = new (processors.get(name))(structuredClone(options))
+      const block = ctx.createScriptProcessor(128, 2, 2)
+      block.onaudioprocess = ({ inputBuffer, outputBuffer }) => {
+        assert.equal(processor.process([inputBuffer.sides], [outputBuffer.sides], {}), true, name)
+      }
+      Object.assign(this, ctx.createGain(), {
+        port: outside,
+        disconnect() { block.onaudioprocess = null },
+      })
+    }
+  }
+}
+
+// Match the clock to whole callbacks per step. A discontinuity in
 // either the host clock or the probe would hide lost history between edits.
 const span = 4096
 const probes = [tone(375, span), tone(937.5, span)]
@@ -165,8 +213,9 @@ function callbacks(ctx, time) {
 }
 
 for (const [id, device] of Object.entries(api.constellationDevices)) {
-  test(`Audio chaos • rack ${id} takes edits during playback and closes • seed ${seed}`, () => {
+  test(`Audio chaos • rack ${id} takes edits during playback and closes • seed ${seed}`, async t => {
     const ctx = context()
+    if (spectral.has(id)) spectralContext(t, ctx)
     const unit = device.create?.(ctx, ctx.createGain())
     const base = api.constellationDefaults(device)
     const seconds = span / rate
@@ -203,6 +252,8 @@ for (const [id, device] of Object.entries(api.constellationDevices)) {
     }
     try {
       assert.ok(unit || device.modulate)
+      await unit?.ready
+      if (spectral.has(id)) assert.equal(ctx.scripts.length, 1, 'missing Fourier worklet')
       reference('reference')
       for (const patch of changes(device, base, `rack/${id}`)) play(patch)
       reference('recovery')
