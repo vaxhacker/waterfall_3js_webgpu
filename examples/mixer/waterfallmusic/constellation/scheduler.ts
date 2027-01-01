@@ -11,7 +11,13 @@ import type { Attack, Controller, NoteGrid } from '@waterfallmusic/sdk/constella
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
-import { type LoopClock, type PerformanceClock, songTime, soundingLap } from '@waterfallmusic/sdk/loop-clock'
+import {
+  type LoopClock,
+  type PerformanceClock,
+  recallAfter,
+  songTime,
+  soundingLap,
+} from '@waterfallmusic/sdk/loop-clock'
 
 type Source = NonNullable<Slot['source']>
 type Reader = { node: GainNode; close(): void }
@@ -106,7 +112,7 @@ function gridFor(score: Score): NoteGrid {
 
 /** The keys already down at a seek or a jump. Both edges are in seconds
  * of their own score lap. An attack on the edge plays normally. */
-function heldKeys(score: Score, after: NoteGrid, from: number, before?: NoteGrid, to = 0) {
+function heldKeys(score: Score, after: NoteGrid, from: number, before?: NoteGrid, to = 0, returning = false) {
   const held = new Map<Attack, number>()
   const ties = new Map<Attack, { hit: Attack; remaining: number }>()
   for (const [channel, row] of after.channels) {
@@ -116,6 +122,14 @@ function heldKeys(score: Score, after: NoteGrid, from: number, before?: NoteGrid
       if (age <= epsilon) break
       if (!hit.duration || hit.duration <= age + epsilon) continue
       const remaining = hit.duration - age
+      if (returning) {
+        // A pad already sounding through the turn stays down. Other
+        // notes wait for their own step, even if their tails reach this
+        // one. Never carry this tie into the next forward opening.
+        if (before === after && hit.duration >= to - score.stepTime(hit.at) - epsilon)
+          ties.set(hit, { hit, remaining })
+        continue
+      }
       // MIDI keeps a key down if both sides name the same strike, within
       // one microsecond. Pair unisons one by one, even across equal bars.
       const key = previous?.find(other => {
@@ -127,7 +141,7 @@ function heldKeys(score: Score, after: NoteGrid, from: number, before?: NoteGrid
       else held.set(hit, remaining)
     }
   }
-  return { before, to, after, from, held, ties }
+  return { before, to, after, from, returning, held, ties }
 }
 
 /** `heard` names the run of the score that sounds now. A queued recall starts
@@ -156,14 +170,16 @@ export function readScore(score: Score, seconds: number, heard: number) {
       const after = at(right.lap, right.id)
       const to = ((left.step % length) + 1) * tick
       const from = (right.step % length) * tick
+      const returning = !!loop.bounce && !!loop.stretch(loop.passAt(count)).returning
       if (
         !lastJump ||
         lastJump.before !== before ||
         lastJump.after !== after ||
         lastJump.to !== to ||
-        lastJump.from !== from
+        lastJump.from !== from ||
+        lastJump.returning !== returning
       )
-        lastJump = heldKeys(score, after, from, before, to)
+        lastJump = heldKeys(score, after, from, before, to, returning)
       return lastJump
     },
     lap(index: number, id = index): NoteGrid {
@@ -317,7 +333,8 @@ export function prepareRack(
   if (!Object.entries(rack).some(([id, slot]) => slot?.channel && devices[id]!.prepare)) return take
   const timing = { origin: 0, loop }
   const { at, pulse } = clockOf(song, timing)
-  const notes = readScore(score, songTime(timing, score, offset), soundingLap(timing, score, offset).id)
+  const heard = soundingLap(timing, score, offset).id
+  const notes = readScore(score, songTime(timing, score, offset), recallAfter(timing, score, offset, heard))
   let next = at(offset).beat
   const end = next + horizon
   /** Whether everything is ready. */
@@ -581,7 +598,11 @@ export function startRack(
     const sounding = soundingLap(timing, score, clock)
     if (!needsNotes && !triggered) notes = undefined
     else if (moved || notes?.version !== score.scheduleVersion)
-      notes = readScore(score, Math.max(0, songTime(timing, score, clock)), sounding.id)
+      notes = readScore(
+        score,
+        Math.max(0, songTime(timing, score, clock)),
+        recallAfter(timing, score, clock, sounding.id),
+      )
     const { root, due, at, pulse: pulseAt } = clockOf(song, timing, triggered)
     edited ||= root !== lastRoot
     lastRoot = root

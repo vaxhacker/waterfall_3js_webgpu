@@ -1447,6 +1447,37 @@ test('Ping-Pong turns once at each end of the range, including the whole song', 
   }
 })
 
+test('A Ping-Pong page waits through the return, including after a resize', () => {
+  const range = { start: 12, length: 12 }
+  const loop = new api.LoopClock(range, 36, 12, true)
+  const score = { tempo: 120, length: 12, bars: 3, seconds: 4.5 }
+  const page = at => api.recallAfter({ origin: 1, loop }, score, 1 + at / 8, loop.passAt(at))
+  for (const at of [12, 23.5, 24, 29.5, 33.5]) {
+    assert.equal(loop.forwardPassAt(at), 0)
+    assert.equal(page(at), 10)
+    assert.equal(loop.nextForwardRun(at).shift + range.start, 34)
+  }
+  assert.equal(loop.forwardPassAt(34), 11)
+  assert.equal(page(34), 21)
+  loop.change(range, 29.5, 24)
+  score.bars = 2
+  assert.equal(loop.forwardPassAt(33.5), loop.passAt(29.5))
+  assert.equal(page(33.5), 10)
+  assert.equal(loop.nextForwardRun(33.5).shift + range.start, 34)
+  assert.equal(loop.forwardPassAt(34), 11)
+})
+
+test('A cue within rounding distance of the loop end plays the song out before Ping-Pong', () => {
+  const at = 4 - 1e-9
+  const loop = new api.LoopClock({ start: 0, length: 4 }, 8, at, true)
+  const buffer = new Sound({ numberOfChannels: 1, length: 8 * 8000, sampleRate: 8000 })
+  const [lead, trip] = api.loopTakes({ buffer }, { origin: 0, loop }, 1, at)
+  assert.equal(lead.until, 8)
+  assert.equal(trip.at, 8)
+  assert.equal(trip.offset, 0)
+  assert.equal(loop.at(trip.at), 0)
+})
+
 test('A 6/8 resize on the return edge keeps the rendered player on the same step as the rack', () => {
   const tick = 15 / 130
   const range = { start: 12, length: 12 }
@@ -1519,6 +1550,35 @@ test('Ping-Pong keeps the rack, MIDI, strip gate, cursor and rendered player in 
     ctx.players.length = 0
     ctx.currentTime += 1
   }
+})
+
+test('Ping-Pong holds a pad through the turn and waits for the shorter note on the way back', t => {
+  const { s, song, ctx } = desk(t)
+  const notes = []
+  song.setConstellation({ eightings: listen(t, 'eightings', notes) })
+  song.receive('Drums', 1)
+  const gain = ctx.createGain().gain
+  t.mock.method(song.instruments, 'connect', () => gain)
+  s.clock(120, 16)
+  s.setStep(1, 1, { note: 60, velocity: 40, gate: 100, time: 16 })
+  s.setStep(1, 2, { note: 64, velocity: 90, gate: 100, time: 2 })
+  const tick = 15 / s.tempo
+  const loop = new api.LoopClock(undefined, 16, 0, true)
+  const end = 31 * tick
+  const gates = new api.MidiGates(song, ctx, ctx, 0, 0, end, loop)
+  const rack = api.startRack(song, ctx, ctx, 0, 0, end, end, loop)
+  for (; ctx.currentTime < end; ctx.currentTime += .05) {
+    rack.pump(ctx.currentTime)
+    gates.schedule()
+  }
+  assert.deepEqual(
+    notes.map(([time, velocity, duration]) => [time / tick, velocity, duration / tick]),
+    [[0, 40, 30], [1, 90, 2], [29, 90, 1], [30, 40, 30]],
+  )
+  const level = step => gain.steps.filter(e => e.time <= (step + .5) * tick).at(-1).value * 127
+  assert.deepEqual([1, 2, 16, 28, 29, 30].map(level).map(Math.round), [90, 90, 40, 40, 90, 40])
+  rack.close()
+  gates.close()
 })
 
 test('Ping-Pong continues the return trip after Pause and changes direction live', async t => {
