@@ -157,13 +157,17 @@ export class Strip {
   private readonly equalizer = new Socket<Equalizer>()
   private readonly compressor = new Socket<Compressor>()
   private readonly tape = new Socket<Recorder>()
-  readonly hist = new Float32Array(Math.round(RATE * 0.3))
+  readonly hist: Float32Array
   readonly gains = [new Glide(), new Glide()] as const
   /** The two sends. */
   readonly a = new Glide()
   readonly b = new Glide()
   /** What a mono track's meter shows, the fader before the pan law. */
   private readonly fader = new Glide()
+  private readonly pan = new Glide()
+  private lastPan = NaN
+  private leftScale = 1
+  private rightScale = 1
   max = 0
   energy = 0
   hp = 0
@@ -173,6 +177,7 @@ export class Strip {
 
   constructor(i: number) {
     this.i = i
+    this.hist = new Float32Array(i < 4 ? Math.round(RATE * 0.3) : 0)
   }
 
   get deck() {
@@ -188,10 +193,8 @@ export class Strip {
   mix(c: FourStrip, initial = false) {
     const go = initial || !this.c ? 'jump' : 'move'
     this.c = c
-    const angle = ((c.pan + 1) * Math.PI) / 4
-    const gain = c.mute ? 0 : c.level
-    this.gains[0][go](gain * (this.i < 4 ? Math.cos(angle) : Math.min(1, 1 - c.pan)))
-    this.gains[1][go](gain * (this.i < 4 ? Math.sin(angle) : Math.min(1, 1 + c.pan)))
+    this.fader[go](c.mute ? 0 : c.level)
+    this.pan[go](c.pan)
     this.a[go](c.a)
     this.b[go](c.b)
   }
@@ -214,32 +217,41 @@ export class Strip {
 
   run() {
     const [left, right] = this.x
-    const c = this.c!
     if (this.i !== 6) this.heat()
     this.equalizer.run(left, right)
     this.compressor.run(left, right)
     this.tape.run(left, right)
-    // Meter mono tracks after the fader, before the pan law splits their energy.
-    if (this.i < 4) {
-      this.fader.move(c.mute ? 0 : c.level)
-      for (let n = 0; n < BLOCK; n++) {
-        const x = left[n]! * this.fader.next()
+    // The stereo bus puts its valve after the tape stage.
+    if (this.i === 6) this.heat()
+    const mono = this.i < 4
+    let l = 0
+    let r = 0
+    for (let n = 0; n < BLOCK; n++) {
+      // Glide the knob itself. Interpolating the two channel gains
+      // independently loses power halfway across a quick pan.
+      const pan = this.pan.next()
+      if (pan !== this.lastPan) {
+        this.lastPan = pan
+        const angle = ((pan + 1) * Math.PI) / 4
+        this.leftScale = mono ? Math.cos(angle) : Math.min(1, 1 - pan)
+        this.rightScale = mono ? Math.sin(angle) : Math.min(1, 1 + pan)
+      }
+      const gain = this.fader.next()
+      if (mono) {
+        const x = left[n]! * gain
         this.energy -= this.hist[this.hp]!
         this.hist[this.hp] = x * x
         this.energy += this.hist[this.hp]!
         this.hp = (this.hp + 1) % this.hist.length
       }
+      l = gain * this.leftScale
+      r = gain * this.rightScale
+      left[n] = left[n]! * l
+      right[n] = right[n]! * r
+      this.max = Math.max(this.max, Math.abs(left[n]!), Math.abs(right[n]!))
     }
-    // The stereo bus puts its valve after the tape stage.
-    if (this.i === 6) this.heat()
-    for (let side = 0; side < 2; side++) {
-      const samples = this.x[side]!
-      const gain = this.gains[side]!
-      for (let n = 0; n < BLOCK; n++) {
-        samples[n] = samples[n]! * gain.next()
-        this.max = Math.max(this.max, Math.abs(samples[n]!))
-      }
-    }
+    this.gains[0].jump(l)
+    this.gains[1].jump(r)
   }
 
   private heat() {
@@ -281,6 +293,8 @@ export class Mods {
   cur = 0
   count = 0
   looped = 0
+  /** Frames of the slice that Stutter repeats. */
+  slice = 0
   grow = 0
   once = false
   filled = 0
@@ -307,6 +321,7 @@ export class Mods {
     if (rewind && !this.once) {
       this.looped = this.cur
       this.count = 0
+      this.slice = length
     }
     this.once = rewind
     for (const ladder of this.fi) ladder.prepare(3, 2, resonance, 0)
@@ -316,15 +331,19 @@ export class Mods {
       this.gain += 0.003 * (boost - this.gain)
       this.gate = clamp(this.gate + (filter && c.freq === 0 ? -1 : 1) / 240, 0, 1)
       this.freq += 0.003 * (cutoff - this.freq)
-      if (n % 4 === 0) g = Math.tan((Math.PI * this.freq) / (RATE * 2))
       this.blend += 0.005 * (Number(filter) - this.blend)
       this.grow += 0.008 * (Number(rewind) - this.grow)
       const mix = clamp(this.blend, 0, 1)
+      if (mix > 1e-6 && n % 4 === 0) g = Math.tan((Math.PI * this.freq) / (RATE * 2))
       const hot = Math.min(1, (this.gain - 1) * 3)
       const trim = 1 / Math.sqrt(this.gain)
-      this.count %= length
-      const at = (this.looped - length + this.count + memory) % memory
-      const edge = Math.min(1, this.count / 48, (length - this.count) / 48)
+      // A new length waits for the end of this slice. Only there the sound is at zero.
+      if (this.count >= this.slice) {
+        this.count = 0
+        this.slice = length
+      }
+      const at = (this.looped - this.slice + this.count + memory) % memory
+      const edge = Math.min(1, this.count / 48, (this.slice - this.count) / 48)
       for (let side = 0; side < 2; side++) {
         const samples = x[side]!
         const ring = this.mem[side]!
@@ -338,7 +357,9 @@ export class Mods {
         z[1] = b * y - a2 * high
         y += (high - y) * this.cut
         const pressed = y * this.gain
-        let raw = y + (Math.tanh(pressed) * trim - y) * hot
+        // Keep the gain and ladder histories moving through a bypass, but
+        // skip the saturator when it contributes nothing to the output.
+        let raw = hot === 0 ? y : y + (Math.tanh(pressed) * trim - y) * hot
         if (mix > 1e-6) {
           // Run the four nonlinear stages twice per sample with linked controls.
           const ladder = this.fi[side]!

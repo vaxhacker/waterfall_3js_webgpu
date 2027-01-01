@@ -25,8 +25,15 @@ after(() => {
 globalThis.origin = 'null'
 globalThis.AudioWorkletNode = class {
   constructor(ctx, name, options = {}) {
-    const inside = { postMessage: data => outside.onmessage?.({ data: structuredClone(data) }) }
-    const outside = { close() {}, postMessage: data => inside.onmessage?.({ data: structuredClone(data) }) }
+    const copy = (data, transfer) => structuredClone(data, { transfer: name === 'wf-prismist' ? transfer : [] })
+    const inside = { postMessage: (data, transfer) => outside.onmessage?.({ data: copy(data, transfer) }) }
+    const outside = {
+      close() {},
+      postMessage(data, transfer) {
+        inside.onmessage?.({ data: copy(data, transfer) })
+        ctx.received?.()
+      },
+    }
     ctx.nextPort = inside
     ctx.enter()
     ctx.unit = new (ctx.processors.get(name))(structuredClone(options))
@@ -116,7 +123,7 @@ async function hole(ctx, held, strip) {
   const unit = m.hole.blkholeInsert(ctx.createGain(), strip)
   unit.update(frame(held), true)
   await unit.ready
-  return { play: ctx.play, hold: on => unit.update(frame(on), true), close: () => unit.close() }
+  return { play: ctx.play, hold: (on, changes) => unit.update({ ...frame(on), ...changes }, true), close: () => unit.close() }
 }
 /** The Reverb among the effects of a strip, with Evolving IR on Live capture. Spectral freeze is heard by itself.
  * Hold capture is a room, and needs a sound that goes through it. */
@@ -154,6 +161,12 @@ const devices = {
   'Spectral freeze': reverb('audioIRFreeze'),
 }
 const level = x => db(rms(x))
+/** The largest move from one sample to the next. */
+function step(x) {
+  let most = 0
+  for (let i = 1; i < x.length; i++) most = Math.max(most, Math.abs(x[i] - x[i - 1]))
+  return most
+}
 
 /** The loudest whole frequency near 440 Hz. */
 function pitch(x, rate) {
@@ -211,6 +224,39 @@ for (const [name, open] of Object.entries(devices)) {
     released.close()
     const again = await open(openOutput(song, 48000), true, 'Wf33')
     assert.ok(level(again.play(3)) < -90)
+  })
+
+  // Undo puts the recording back on the shelf while the same processor plays on. It has to
+  // take that one, not hold what it hears at this moment.
+  test(name + ' plays its held sound again when Undo brings it back', async () => {
+    const song = {}, ctx = openOutput(song, 48000), unit = await open(ctx, false, 'Wf33')
+    unit.play(4.5, 440)
+    unit.hold(true)
+    unit.play(1.5)
+    const heard = unit.play(2), before = level(heard)
+    const original = m.shelf.heldSounds(song)
+    assert.ok(original?.size)
+    unit.hold(false)
+    const live = unit.play(4.5, 470)
+    m.shelf.restoreHeldSounds(song, original)
+    // The audio thread does not wait for the host. A block runs after each message.
+    const between = []
+    ctx.received = () => between.push(...ctx.play(128 / 48000, 470))
+    // The transport updates a device on every tick. A captured room can wait for the next one.
+    unit.hold(true)
+    ctx.received = undefined
+    const seam = [...between, ...unit.play(.5, 470)]
+    unit.hold(true)
+    unit.play(1)
+    const again = unit.play(2)
+    // No click where the old sound comes in. Hold capture crossfades convolvers, which are
+    // only stand-ins here.
+    if (name !== 'Hold capture')
+      assert.ok(step([live.at(-1), ...seam]) < 4 * Math.max(step(live), step(again)), 'step ' + step([live.at(-1), ...seam]))
+    assert.ok(Math.abs(level(again) - before) < 1.5, `${level(again)} dB, was ${before}`)
+    assert.ok(Math.abs(pitch(again, 48000) - pitch(heard, 48000)) <= 3, `${pitch(again, 48000)} Hz, was ${pitch(heard, 48000)}`)
+    assert.equal(m.shelf.heldSounds(song), original)
+    unit.close()
   })
 
   test(name + ' begins an export with what it holds, in one file only', async () => {
@@ -275,6 +321,31 @@ test('Spectral freeze is kept again after a release that was still fading', asyn
   unit.close()
   const next = await open(openOutput(song, 48000), true, 'Wf33')
   assert.ok(Math.abs(level((next.play(.5), next.play(2))) - before) < 1.5)
+})
+
+test('a live room that arrives after Undo does not replace the restored one', async () => {
+  const song = {}, ctx = openOutput(song, 48000), unit = await devices['Hold capture'](ctx, false, 'Wf33')
+  const { postMessage } = ctx.nextPort
+  let late
+  ctx.nextPort.postMessage = data => { late = structuredClone(data); postMessage(data) }
+  unit.play(4.5, 440)
+  unit.hold(true)
+  const before = pitch((unit.play(1.5), unit.play(2)), 48000)
+  const original = m.shelf.heldSounds(song)
+  unit.hold(false)
+  unit.play(4.5, 470)
+  m.shelf.restoreHeldSounds(song, original)
+  unit.hold(true)
+  postMessage(late)
+  // The transport updates a device on every tick, and the room waits for the next one.
+  unit.play(.5, 470)
+  unit.hold(true)
+  assert.ok(Math.abs(pitch((unit.play(1.5), unit.play(2)), 48000) - before) <= 3)
+  assert.equal(m.shelf.heldSounds(song), original)
+  // The next release captures live rooms again.
+  unit.hold(false)
+  assert.ok(Math.abs(pitch((unit.play(4.5, 470), unit.play(2, 470)), 48000) - 470) <= 3)
+  unit.close()
 })
 
 test('the Reverb keeps and sends nothing without a song, as in the simulator', async () => {
@@ -377,7 +448,7 @@ test('BLKH0LE keeps a quick Freeze through shutdown and replaces the early copy 
     unit.hold(true)
     unit.play(stop)
     unit.close()
-    const captures = queued.filter(Array.isArray)
+    const captures = queued.filter(message => message?.parts).map(message => message.parts)
     assert.equal(captures.length, stop < .25 ? 1 : 2, [rate, stop].join(' '))
     // A callback already sent by the processor can arrive after the output closes.
     for (const message of queued) postMessage(message)
@@ -393,7 +464,10 @@ test('BLKH0LE keeps a quick Freeze through shutdown and replaces the early copy 
 // Keep the transfer and its message order, but choose when the host sees it.
 function delayPrism(ctx) {
   const port = ctx.nextPort, send = port.postMessage, queued = []
-  port.postMessage = (data, transfer = []) => queued.push(structuredClone(data, { transfer }))
+  port.postMessage = (data, transfer = []) => {
+    if (data?.reserve) return send(data)
+    queued.push(structuredClone(data, { transfer }))
+  }
   return () => {
     assert.ok(queued.length > 0)
     send(queued.shift())
@@ -408,6 +482,71 @@ function copyFreeze(song, signal) {
 
 const prismSound = song => m.shelf.heldSounds(song)?.get('prismist')
 const largePrism = device('prismist', [{ size: 3 }, { freeze: 1 }, { freeze: 0 }])
+
+test('Prismist keeps playing while a single allocation request is delayed across retirement', async () => {
+  const rate = 96000, song = {}, ctx = openOutput(song, rate)
+  const unit = await devices.prismist(ctx, false, 'Wf33')
+  unit.play(5.5, 440)
+  const port = ctx.nextPort, send = port.postMessage, queue = []
+  port.postMessage = (data, transfer = []) => queue.push(structuredClone(data, { transfer }))
+  unit.hold(true)
+  assert.ok(rms(unit.play(.25)) > .01)
+  assert.equal(queue.length, 1)
+  assert.ok(queue[0].reserve > 1_900_000)
+  const copy = copyFreeze(song)
+  unit.close()
+  assert.equal(queue.length, 2)
+  send(queue[0])
+  assert.equal(prismSound(song), undefined)
+  send(queue[1])
+  await copy.ready
+  const recording = prismSound(song)
+  assert.equal(recording, prismSound(copy.copy))
+  assert.equal(recording.parts[0].length, queue[0].reserve)
+  assert.ok(rms(recording.parts[0]) > .01)
+})
+
+test('Prismist rejects a pending export if the host cannot transfer its destination', async () => {
+  const song = {}, ctx = openOutput(song, 48000)
+  const unit = await devices.prismist(ctx, false, 'Wf33')
+  const port = ctx.nextPort, receive = port.onmessage
+  port.onmessage = event => {
+    if (event.data?.storage) throw Error('transfer refused')
+    receive(event)
+  }
+  unit.play(1.6, 440)
+  unit.hold(true)
+  const copy = copyFreeze(song)
+  const rejected = assert.rejects(copy.ready, /Freeze changed/)
+  assert.throws(() => unit.play(.2), /transfer refused/)
+  await rejected
+  assert.equal(prismSound(copy.copy), undefined)
+  unit.close()
+})
+
+test('a late Prismist storage reply cannot supply a different Freeze', async () => {
+  const rate = 48000, song = {}, ctx = openOutput(song, rate)
+  const unit = await devices.prismist(ctx, false, 'Wf33')
+  const port = ctx.nextPort, receive = port.onmessage, replies = []
+  port.onmessage = event => event.data?.storage ? replies.push(event) : receive(event)
+  unit.play(1.6, 440)
+  unit.hold(true)
+  unit.play(.2)
+  unit.hold(false)
+  unit.play(1.6, 660)
+  unit.hold(true)
+  unit.play(.2)
+  assert.equal(replies.length, 2)
+  receive(replies[0])
+  unit.play(.2)
+  assert.equal(prismSound(song), undefined)
+  assert.equal(replies.length, 2)
+  receive(replies[1])
+  unit.play(.2)
+  assert.equal(replies[1].data.storage.byteLength, 0)
+  assert.ok(prismSound(song).parts[0].length > 0)
+  unit.close()
+})
 
 test('Prismist hands an early Freeze to both orders of replacement and to exports during the move', async () => {
   for (const first of ['open', 'close', 'two replacements']) {
@@ -572,5 +711,66 @@ test('Prismist settles a failed install, a close before launch and a dead retiri
     if (failure === 'close') await unit.ready
     await rejected
     assert.equal(copyFreeze(song).ready, undefined)
+  }
+})
+
+test('an export started while the BLKH0LE Freeze is in flight keeps the captured tail', async () => {
+  const song = {}, ctx = openOutput(song, 48000), unit = await hole(ctx, false, 'Wf33')
+  unit.play(.5, 440)
+  const deliver = delayPrism(ctx)
+  unit.hold(true)
+  const snapshot = copyFreeze(song)
+  deliver()
+  await snapshot.ready
+  const held = m.shelf.heldSounds(song)?.get('BLKH0LE Wf33')
+  assert.ok(held)
+  assert.equal(m.shelf.heldSounds(snapshot.copy)?.get('BLKH0LE Wf33'), held)
+  unit.close()
+})
+
+test('an old BLKH0LE reply cannot publish into a second Freeze', async () => {
+  const song = {}, ctx = openOutput(song, 48000), unit = await hole(ctx, false, 'Wf33')
+  unit.play(.5, 440)
+  const deliver = delayPrism(ctx)
+  unit.hold(true)
+  unit.hold(false)
+  unit.play(.25, 220)
+  unit.hold(true)
+  deliver()
+  assert.equal(m.shelf.heldSounds(song)?.has('BLKH0LE Wf33') ?? false, false)
+  deliver()
+  assert.ok(m.shelf.heldSounds(song)?.has('BLKH0LE Wf33'))
+  unit.close()
+})
+
+test('editing an already frozen BLKH0LE does not make an export wait for a fresh closing', async () => {
+  const song = {}, ctx = openOutput(song, 48000), unit = await hole(ctx, true, 'Wf33')
+  unit.hold(true, { audioHoleMix: 75 })
+  assert.equal(copyFreeze(song).ready, undefined)
+  unit.close()
+})
+
+test('BLKH0LE ignores both delayed copies of a replaced Freeze after Undo', async () => {
+  for (const retiring of [false, true]) {
+    const song = {}, ctx = openOutput(song, 48000), unit = await hole(ctx, false, 'Wf33')
+    unit.play(.5, 440)
+    unit.hold(true)
+    const original = m.shelf.heldSounds(song)
+    assert.ok(original?.has('BLKH0LE Wf33'))
+    unit.hold(false)
+    unit.play(.25, 220)
+    const deliver = delayPrism(ctx)
+    unit.hold(true)
+    unit.play(.32)
+    const waiting = assert.rejects(copyFreeze(song).ready, /Freeze changed/)
+    if (retiring) unit.close()
+    m.shelf.restoreHeldSounds(song, original)
+    if (!retiring) unit.hold(true)
+    deliver()
+    deliver()
+    if (retiring) deliver() // close acknowledgement
+    await waiting
+    assert.equal(m.shelf.heldSounds(song), original)
+    if (!retiring) unit.close()
   }
 })

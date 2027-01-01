@@ -36,7 +36,7 @@ const epsilon = 1e-9
 /** The wire has already applied PX timing, channel routing, solo and MIDI FX.
  * Invert the swung clock once, including the straight last step of an odd bar.
  * The host restores absolute seconds using the actual span of each pulse. */
-function gridFor(score: Score): NoteGrid {
+function gridFor(score: Score, stepTime: (step: number) => number): NoteGrid {
   const channels = new Map<number, Attack[]>()
   const steps = new Map<number, Map<number, Attack[]>>()
   const pan = new Map<number, number>()
@@ -121,7 +121,7 @@ function gridFor(score: Score): NoteGrid {
   return {
     length: score.length * score.bars,
     barSteps: score.length,
-    stepTime: tick => score.stepTime(tick),
+    stepTime,
     channels,
     atStep(channel, step) {
       // An SDK host can spread this grid and supply different rows.
@@ -142,7 +142,8 @@ function heldKeys(score: Score, after: NoteGrid, from: number, before?: NoteGrid
   for (const [channel, row] of after.channels) {
     const previous = before?.channels.get(channel)
     for (const hit of row) {
-      const age = from - score.stepTime(hit.at)
+      const onset = after.stepTime?.(hit.at) ?? score.stepTime(hit.at)
+      const age = from - onset
       if (age <= epsilon) break
       if (!hit.duration || hit.duration <= age + epsilon) continue
       const remaining = hit.duration - age
@@ -150,15 +151,14 @@ function heldKeys(score: Score, after: NoteGrid, from: number, before?: NoteGrid
         // A pad already sounding through the turn stays down. Other
         // notes wait for their own step, even if their tails reach this
         // one. Never carry this tie into the next forward opening.
-        if (before === after && hit.duration >= to - score.stepTime(hit.at) - epsilon)
-          ties.set(hit, { hit, remaining })
+        if (before === after && hit.duration >= to - onset - epsilon) ties.set(hit, { hit, remaining })
         continue
       }
       // MIDI keeps a key down if both sides name the same strike, within
       // one microsecond. Pair unisons one by one, even across equal bars.
       const key = previous?.find(other => {
         if (other.note !== hit.note || ties.has(other) || !other.duration) return false
-        const elapsed = to - score.stepTime(other.at)
+        const elapsed = to - (before?.stepTime?.(other.at) ?? score.stepTime(other.at))
         return elapsed > epsilon && other.duration >= elapsed - epsilon && Math.abs(elapsed - age) <= 1e-6
       })
       if (key) ties.set(key, { hit, remaining })
@@ -170,8 +170,13 @@ function heldKeys(score: Score, after: NoteGrid, from: number, before?: NoteGrid
 
 /** `heard` names the run of the score that sounds now. A queued recall starts
  * with the next one. */
-export function readScore(score: Score, seconds: number, heard: number) {
-  const read = () => score.laps(() => gridFor(score))
+export function readScore(
+  score: Score,
+  seconds: number,
+  heard: number,
+  stepTime = (at: number) => score.stepTime(at),
+) {
+  const read = () => score.laps(() => gridFor(score, stepTime))
   const current = score.currentLap(seconds, read)
   const upcoming = score.nextLap(read)
   const at = (index: number, id: number) => {
@@ -181,13 +186,13 @@ export function readScore(score: Score, seconds: number, heard: number) {
   // The few laps that follow one with other notes. All others share their grid.
   const mixed = new Map<string, NoteGrid>()
   let lastJump: ReturnType<typeof heldKeys> | undefined
+  const length = score.length * score.bars
+  const tick = 15 / score.tempo
   return {
     version: score.scheduleVersion,
     /** The same pair of bars usually comes up at every jump. A queued recall
      * can change either side, so compare the grids as well as the places. */
     jump(loop: LoopClock, count: number) {
-      const length = score.length * score.bars
-      const tick = 15 / score.tempo
       const left = loop.read(count - 1, length)
       const right = loop.read(count, length)
       const before = at(left.lap, left.id)
@@ -226,30 +231,47 @@ function clockOf(
   timing: PerformanceClock,
   triggered = true,
   audioRoot = song.readLive('audioRoot'),
+  percent = song.settings.audioSwing,
 ) {
   const { origin, loop } = timing
   const score = song.sequence
-  const tick = 15 / score.tempo
-  const swing = song.settings.audioSwing / 100
+  const tempo = score.tempo
+  const tick = 15 / tempo
+  const swing = percent / 100
   const root = audioRoot * (song.receiver.tuning / standardA)
-  const length = score.length * score.bars
+  const barSteps = score.length
+  const length = barSteps * score.bars
+  // The outgoing grid outlives an edit of the song's clock. Match
+  // Px24XXL.generatorOnset, including an odd bar's straight last step.
+  const stepTime = (step: number) => {
+    const bar = Math.floor(step / barSteps) * barSteps
+    const local = step - bar
+    const phase = local % 2
+    const delay = barSteps % 2 && local >= barSteps - 1 ? 0 : (Math.min(phase, 2 - phase) * percent) / 100
+    return ((bar + (local + delay)) * 15) / tempo
+  }
   // The range is straight. The notes a modulator sees are on the swung grid.
   // Auto may change the lap count while this clock still serves the old grid.
   // Count whole steps up to the current bar, then its swung fraction.
-  const positionAt = (seconds: number) =>
-    Math.round((seconds - score.barTime(seconds)) / tick) + score.generatorPosition(seconds)
+  // An edit can already have given the score another tempo. The same place in
+  // the song then only takes another time.
+  const positionAt = (seconds: number) => {
+    const now = seconds * (tempo / score.tempo)
+    return Math.round(((now - score.barTime(now)) * score.tempo) / 15) + score.generatorPosition(now, percent)
+  }
   const read = (count: number) => {
     if (loop) return loop.read(count, length)
     const lap = Math.floor(count / length)
     return { step: count, lap, id: lap }
   }
-  const swung = (count: number) => origin + (count + ((read(count).step % score.length) % 2) * swing) * tick
+  const swung = (count: number) => origin + (count + ((read(count).step % barSteps) % 2) * swing) * tick
   const jump = (count: number) => swing && loop?.jumps && read(count - 1).step + 1 !== read(count).step
   // A delayed note can land between the straight jump and the first swung pulse.
   const due = (count: number) => (jump(count) ? origin + count * tick : swung(count))
   return {
     root,
     due,
+    stepTime,
     pulse(count: number, notes: ReturnType<typeof readScore> | undefined, sustains = false): Pulse {
       const { step, lap, id } = read(count)
       const time = swung(count)
@@ -258,7 +280,7 @@ function clockOf(
         count,
         time,
         seconds: swung(count + 1) - time,
-        barSteps: score.length,
+        barSteps,
         loopSteps: length,
         swing,
         root,
@@ -297,7 +319,7 @@ function clockOf(
         pulse.from = from
         pulse.attack = at => {
           if (at < phase - 1 || at >= phase + 1) return
-          const hit = base + score.stepTime(at)
+          const hit = base + stepTime(at)
           if (hit >= from - epsilon && hit < to - epsilon) return hit
         }
       }
@@ -417,6 +439,7 @@ export function startRack(
   // The rack can already be playing the new score from a future audio
   // time. A second edit must never rebook the old side of that boundary.
   let committed = 0
+  let committedSwing = song.settings.audioSwing
   let reserve: ((until?: number) => void) | undefined
   let notes: ReturnType<typeof readScore> | undefined
   let loopVersion = 0
@@ -591,7 +614,9 @@ export function startRack(
     // the same bounded work budget even during a continuous gesture.
     if (!('startRendering' in ctx)) host.limit(edited && !handover ? later : allow(12))
     const moved = loopVersion !== (loop?.version ?? 0)
-    if (handover) {
+    // A loop move also books a future player. A route change before it
+    // starts must leave the same outgoing attacks as the strip gates.
+    if (handover || moved) {
       committed = now
       if (!moved && sent < now && ctx.currentTime < now) reserve?.(now)
     }
@@ -652,6 +677,14 @@ export function startRack(
     // A recall or a routing change can come more than once before the
     // render is ready. Only a committed update can replace the old plan.
     const outgoing = notes
+    if (!pending) committedSwing = song.settings.audioSwing
+    const {
+      root,
+      due,
+      at,
+      pulse: pulseAt,
+      stepTime,
+    } = clockOf(song, timing, triggered, mix.offlineRoot, committedSwing)
     let booked = notes
     if (!needsNotes && !triggered) booked = undefined
     else if (pending?.recallAt !== Infinity && (moved || notes?.version !== score.scheduleVersion)) {
@@ -661,11 +694,11 @@ export function startRack(
         score,
         Math.max(0, songTime(timing, score, at)),
         recallAfter(timing, score, at, soundingLap(timing, score, at).id),
+        stepTime,
       )
     }
     if (!pending) notes = booked
     const planAt = (time: number) => (pending && time < pending.recallAt - epsilon ? outgoing : booked)
-    const { root, due, at, pulse: pulseAt } = clockOf(song, timing, triggered, mix.offlineRoot)
     edited ||= root !== lastRoot
     lastRoot = root
     const { position, beat, triggerFrom } = at(clock)
@@ -678,7 +711,7 @@ export function startRack(
     const ahead = buffering.plan(ctx.currentTime, playbackBatch(ctx), fixed, end)
     const until = Math.min(end, now + ahead)
     // Withdraw unused speculative steps once the new players are ready.
-    if (handover) sent = Math.min(sent, until)
+    if (handover || moved) sent = Math.min(sent, until)
     const pulse = (count: number): Pulse => {
       const played = pulseAt(count, planAt(due(count)), sustains)
       // Only the opening pulse can restore keys at Play. Later refills and
@@ -713,8 +746,9 @@ export function startRack(
       // Only pulse() knows which notes were down at a seek. Let it
       // handle the opening step even when Play starts far in the future.
       if (!next && from <= start) return
-      // Never skip over an expired queue here. Recovery belongs to pump.
-      if (next < at(from).beat) return
+      // A tempo or bar edit can already have changed the live score. Test
+      // expiry on the outgoing pulse clock. Recovery belongs to pump.
+      if (due(next + 1) <= from + epsilon) return
       let count = speculative ? Math.max(next, early) : next
       for (; due(count) < to - epsilon; count++) {
         const { step, time, seconds, ...rest } = pulseAt(count, planAt(due(count)), sustains)
@@ -745,7 +779,7 @@ export function startRack(
       const end = Math.min(stop, mute)
       const to =
         until === undefined
-          ? buffering.reserve(from, due(at(from).beat + horizon), end)
+          ? buffering.reserve(from, due(beat + horizon), end)
           : Math.min(end, until)
       extend(from, to, until === undefined && !host.allReversible())
     }
@@ -772,13 +806,9 @@ export function startRack(
       next = beat
       for (; due(next) < sent - epsilon; next++) pulses.push(pulse(next))
       const regular = pulses.length
-      // Compare @ through BOTH doors on a mixer move or pending edit.
-      // Dropping the outer half here would recall the very notes that
-      // protect the old score while a renderer is busy.
-      //
-      //   @---------sent--------reserved     same outgoing score
-      //   @---------sent|                    handover, jump or mute
-      //   all voices    | reversible only
+      // Recheck both the regular queue and its reversible extension.
+      // A mixer move while rendering must preserve the outgoing notes.
+      // Only a handover, jump or mute can withdraw that extra coverage.
       if (handover || moved || !host.canReserve()) reserved = 0
       else reserved = Math.min(reserved, end)
       early = next

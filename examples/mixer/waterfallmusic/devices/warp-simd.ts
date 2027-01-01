@@ -49,6 +49,8 @@ function kernel(
   let base = 0,
     through = 0,
     limit = 0
+  let spliceStart = 0,
+    spliceEnd = -1
   function pitchAt(lag: number) {
     score(lag, 0, base, 48, 1)
     return scores[0]!
@@ -77,6 +79,7 @@ function kernel(
     width: number,
     probes: Float64Array,
   ) {
+    spliceEnd = -1
     if (
       width < 64 ||
       width > l.length ||
@@ -109,6 +112,7 @@ function kernel(
     b: number,
     step: number,
   ) {
+    spliceEnd = -1
     for (let i = 0; i < 16; i++) {
       const x = origin + Math.floor(a + i * step) * direction
       const y = origin + Math.floor(b + i * step) * direction
@@ -118,6 +122,32 @@ function kernel(
     }
     score(0, 0, 0, 16, 1)
     return scores[0]!
+  }
+  // Keep the staged planes and probes intact through both scans. For an
+  // odd count, score the last position twice in one pair and save it past
+  // the paired results before those overwrite the first two scores.
+  function spliceScores(start: number, stride: number, count: number) {
+    if (count % 2) {
+      score(start + (count - 1) * stride, 0, spliceStart, 16, 1)
+      scores[count - 1] = scores[0]!
+    }
+    const pairs = Math.floor(count / 2)
+    if (pairs) score(start, stride, spliceStart, 16, pairs)
+    return scores
+  }
+  function spliceNeighbors(start: number, end: number) {
+    // A fractional period match must retain its original stepping order.
+    const last = Math.floor(end)
+    if (
+      !Number.isInteger(start) ||
+      !Number.isFinite(last) ||
+      start < spliceStart ||
+      last > spliceEnd ||
+      last < start ||
+      last - start >= scores.length
+    )
+      return
+    return spliceScores(start, 1, last - start + 1)
   }
   function splice(
     left: Float32Array,
@@ -129,22 +159,31 @@ function kernel(
     lo: number,
     stride: number,
     pairs: number,
+    hi?: number,
   ) {
+    spliceEnd = -1
     // Only decline windows that need individual gathers. Execution
     // failures always propagate. Each dense call needs at least one pair.
-    if (pairs < 1 || pairs > 512 || !Number.isInteger(lo)) return
+    if (!Number.isInteger(pairs) || pairs < 1 || pairs > 512 || !Number.isInteger(lo) || lo < 0) return
     const last = lo + (2 * pairs - 1) * stride
-    const end = Math.floor(last + 15 * step) + 1
+    // The fine scan may extend past the last coarse pair. Callers that
+    // ask for pairs alone still get exactly those pairs.
+    const lastFrame = hi === undefined ? last : Math.floor(hi)
+    if (lastFrame < last || !Number.isFinite(lastFrame)) return
+    const count = 2 * pairs + (hi !== undefined && last + stride <= lastFrame ? 1 : 0)
+    if (count > scores.length) return
+    const end = Math.floor(lastFrame + 15 * step) + 1
     if (end - lo > l.length || end > 0xffffffff) return
     copy(left, right, origin + lo * direction, direction, end - lo)
     for (let i = 0; i < 16; i++) {
       const x = origin + Math.floor(a + i * step) * direction
       point(i, i * step, left[x]!, right[x]!)
     }
-    score(lo, stride, lo, 16, pairs)
-    return scores
+    spliceStart = lo
+    spliceEnd = lastFrame
+    return spliceScores(lo, stride, count)
   }
-  return { pitch, pitchAt, refine, difference, splice }
+  return { pitch, pitchAt, refine, difference, splice, spliceNeighbors }
 }
 
 let compiled: WebAssembly.Module | undefined

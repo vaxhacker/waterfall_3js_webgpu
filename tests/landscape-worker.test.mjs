@@ -8,7 +8,9 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export { LandscapeWorker } from './src/gpu/landscape-worker'
-      export { fieldKey } from './src/gpu/field'
+      export { fieldKey, loadScans } from './src/gpu/field'
+      export { startScanDownload } from './src/gpu/first-device'
+      export { default as fieldUrl } from './src/materials/field.bin'
       export { validateSettings } from './src/sim/config'
       export { modulate } from './src/sim/modulation'
       export { preset } from './src/sim/settings'
@@ -228,4 +230,22 @@ test('streamed terrain matches a normal build and never supplies a changed selec
     const changed = await run(mode, { ...settings, terrainSeed: settings.terrainSeed + 1 })
     assert.equal(changed.reusedOpening, false, mode)
   }
+})
+
+test('a failed speculative scan does not fail startup when the app can fetch it', async t => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'waterfallOpening')
+  Object.defineProperty(globalThis, 'waterfallOpening', { value: {}, configurable: true })
+  t.after(() => {
+    if (before) Object.defineProperty(globalThis, 'waterfallOpening', before)
+    else delete globalThis.waterfallOpening
+  })
+  const calls = []
+  browser(t, async url => {
+    calls.push(url)
+    return calls.length === 1 ? new Response(null, { status: 503 }) : landed()
+  })
+  const { fieldUrl, loadScans, startScanDownload } = await page()
+  startScanDownload(fieldUrl)
+  await Promise.all([loadScans(), loadScans()])
+  assert.deepEqual(calls, [fieldUrl, fieldUrl])
 })

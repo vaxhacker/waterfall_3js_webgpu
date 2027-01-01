@@ -209,9 +209,12 @@ export function fieldScans() {
 export const hasScans = () => !!scans
 async function download() {
   if (typeof geometry !== 'string') throw Error('Missing landscape scans.')
-  const early = takeScanDownload(geometry)
+  // The speculative request may have failed before the app even loaded.
+  // Give the live request the same chance it has without the early script.
+  const pending = takeScanDownload(geometry)
+  const early = pending && (await pending.catch(() => undefined))
   if (early) {
-    scans = decode(new Uint8Array(await early))
+    scans = decode(new Uint8Array(early))
     return
   }
   const response = await fetch(geometry)

@@ -181,3 +181,28 @@ test('Cancelled audio startup cannot resume or interrupt a newer transport reque
   await local
   assert.equal(transport.playing, false)
 })
+
+for (const edit of ['tempo', 'loop', 'output']) {
+  test('a cancelled Play cannot restart after a ' + edit + ' change during startup', async t => {
+    const { project, transport, call } = desk(t)
+    const requests = []
+    t.mock.method(project.audio, 'resume', () => new Promise(resolve => requests.push(resolve)))
+    const controller = new AbortController()
+    const pending = call('transport', { action: 'play' }, controller.signal)
+    if (edit === 'tempo') project.sequence.clock(project.sequence.tempo === 120 ? 130 : 120)
+    else if (edit === 'loop') transport.loop = !transport.loop
+    else transport.reopen()
+    assert.equal(requests.length, 2)
+    controller.abort()
+    assert.equal(transport.starting, false)
+    const local = transport.play()
+    requests[1]()
+    requests[0]()
+    assert.match((await pending).error, /cancelled/)
+    assert.equal(transport.starting, true)
+    transport.stop()
+    requests[2]()
+    await local
+    assert.equal(transport.playing, false)
+  })
+}

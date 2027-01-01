@@ -1,20 +1,21 @@
 import type { FrameRange } from '@waterfallmusic/sdk/frame-range'
 import type { TapeEdits, TapeAction } from '@waterfallmusic/sdk/tape-edits'
+import { stripTitles } from '@waterfallmusic/sdk/channel-title'
 import { fourFace } from '@waterfallmusic/sdk/four-face'
 import { fourControls } from '@waterfallmusic/sdk/four-controls'
 import { FourAudio } from '@waterfallmusic/sdk/four-audio'
-import { render } from 'lit'
+import { html, render } from 'lit'
 import type { MusicLcdRange } from '@waterfallmusic/sdk/lcd-range'
 import { listenKeys, mixerSync, tapeMonitor } from '@waterfallmusic/sdk/four-output'
-import { captureFour, fourRoutes, onFourRoutes } from '@waterfallmusic/sdk/four-routing'
+import { startFour, fourRoutes, onFourRoutes, type FourInput } from '@waterfallmusic/sdk/four-routing'
 import { tapeTransport } from '@waterfallmusic/sdk/tape-panel'
 import { tapeMotion } from '@waterfallmusic/sdk/four-motion'
 import {
   RATE,
   makeBank,
   makeConfig,
-  overdub,
-  punch,
+  liveTapeEdit,
+  paste,
   previousTape,
   writeTape,
   type TapeMark,
@@ -25,7 +26,7 @@ import {
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { TapeSource } from '@waterfallmusic/sdk/export-window'
-import { renderFour } from '@waterfallmusic/sdk/four-engine'
+import { renderFour, resetFourPeakFailure } from '@waterfallmusic/sdk/four-engine'
 
 const quiet = (): FourMeter => ({
   t: 0,
@@ -46,7 +47,8 @@ function cassette(i: number) {
     banks: [makeBank(false), makeBank(true)],
     vintage: true,
     data: [] as Float32Array[],
-    routedPan: null as [number, number][] | null,
+    panBefore: undefined as { left: number; right: number }[] | undefined,
+    shorter: undefined as Float32Array[] | undefined,
     undo: [] as TapeEdit[],
     config: makeConfig(),
     head: 0,
@@ -86,14 +88,19 @@ export class MusicFour extends HTMLElement {
   private playing = false
   private starting = false
   private songPlaying = false
+  private fault = ''
+  get playbackError() {
+    return this.fault
+  }
   // One-way start/stop coupling, never a second controller for the song.
   // Ignore unrelated clock edits so a scrub or a local stop stays put.
   private readonly follow = () => {
     if (!this.monitor.synced || this.transport.starting || this.transport.playing === this.songPlaying) return
     this.songPlaying = this.transport.playing
+    if (!this.songPlaying) this.recorder?.stop()
     if (!this.tape.data.length) return
     if (!this.songPlaying) this.stop()
-    else if (!this.playing && !this.pending) void this.play()
+    else if (!this.fault && !this.playing) void this.play()
   }
   private meter = quiet()
   private animation = 0
@@ -102,12 +109,19 @@ export class MusicFour extends HTMLElement {
   private releaseRoutes?: () => void
   private turn = 0
   private disposed = false
-  private replacing = false
+  private readonly armed = new Map<FourInput, number>()
+  private titles: ReturnType<typeof stripTitles> = new Map()
+  private inputs: (FourInput | undefined)[] = []
+  private startRecording = startFour
+  private recordingInputs: ReadonlyMap<FourInput, number> | undefined
+  private recorder: Awaited<ReturnType<typeof startFour>> | undefined
   private readonly el = (id: string) => this.root.getElementById(id) as HTMLElement
   private readonly input = (id: string) => this.el(id) as HTMLInputElement
   private readonly button = (id: string) => this.el(id) as HTMLButtonElement
   tell(text: string) {
-    this.el('msg').textContent = text
+    // A strip command can fail synchronously inside its own input event.
+    // Keep the error visible even when that handler publishes a reading.
+    this.el('msg').textContent = this.fault || text
   }
   sync() {
     this.requestPaint()
@@ -124,16 +138,13 @@ export class MusicFour extends HTMLElement {
     const settings = mixOnly ? { level, pan, mute, a, b } : channel
     this.audio.send({ strip: { index, settings } })
   }
-  private customBars = false
-  private readonly songBars = () => {
-    if (!this.customBars) this.input('bars').value = String(Math.min(64, this.project.sequence.bars))
-  }
   connectedCallback() {
     if (!this.controls) this.setup()
-    this.songBars()
-    this.project.sequence.addEventListener('change', this.songBars)
-    this.releaseRoutes = onFourRoutes(this.project, this.sources)
+    this.releaseRoutes ??= onFourRoutes(this.project, this.sources)
     this.monitor.addEventListener('change', this.monitorUI)
+    this.project.addEventListener('audio-name', this.sources)
+    this.project.addEventListener('audio-route', this.sources)
+    this.project.sequence.addEventListener('channel-name', this.sources)
     this.sources()
     this.monitorUI()
     this.el('channel').addEventListener('toggle', this.invalidate)
@@ -145,24 +156,20 @@ export class MusicFour extends HTMLElement {
     this.invalidate()
   }
   disconnectedCallback() {
-    this.project.sequence.removeEventListener('change', this.songBars)
-    if (this.replacing) {
-      this.replacing = false
-      this.el('captureState').textContent = 'Tape unchanged.'
-      this.buttons()
-    }
-    this.releaseRoutes?.()
+    this.project.removeEventListener('audio-name', this.sources)
+    this.project.removeEventListener('audio-route', this.sources)
+    this.project.sequence.removeEventListener('channel-name', this.sources)
     this.monitor.removeEventListener('change', this.monitorUI)
     this.stopPaint()
     this.motion?.release()
   }
   dispose() {
     this.disposed = true
-    this.project.sequence.removeEventListener('change', this.songBars)
+    this.releaseRoutes?.()
     this.monitor.removeEventListener('transport-sync', this.applySync)
     this.transport.removeEventListener('change', this.follow)
     this.pending?.abort()
-    this.monitor.set({ only: false })
+    this.monitor.listen('both')
     this.audio?.dispose()
     this.audio = undefined
     this.stopPaint()
@@ -195,21 +202,57 @@ export class MusicFour extends HTMLElement {
   }
   private readonly sources = () => {
     const routes = fourRoutes(this.project)
-    const groups = Array.from({ length: 4 }, () => [] as string[])
-    for (const [bus, lane] of routes) groups[lane - 1]!.push(this.project.audioLabel(bus))
-    const names = groups
-      .map((list, i) => (list.length ? i + 1 + ' ← ' + list.join(' + ') : ''))
-      .filter(Boolean)
+    for (const [bus, lane] of this.armed) {
+      if (routes.get(bus) === lane) continue
+      this.armed.delete(bus)
+      if (this.recordingInputs?.has(bus) && !this.recorder?.finishing) this.pending?.abort()
+    }
+    this.inputs = Array(4).fill(undefined)
+    for (const [bus, lane] of routes) {
+      this.inputs[lane - 1] = bus
+      if (bus === 'Master') this.inputs[1] = bus
+    }
+    this.titles = routes.size ? stripTitles(this.project) : new Map()
     const field = this.el('source')
-    field.textContent = routes.size
-      ? 'Tape To · ' +
-        groups
-          .map((list, i) => (list.length ? i + 1 + ' × ' + list.length : ''))
-          .filter(Boolean)
-          .join('   /   ')
-      : 'Main stereo · L → 1   R → 2'
-    this.editButtons()
-    field.title = names.join(' · ') || 'Choose Tape To on an Audio Mixer strip to record individual parts.'
+    render(
+      routes.size
+        ? html`<span class="patch">${this.inputs.map((bus, i) => {
+            const name = bus === 'Master' ? (i ? 'Main R' : 'Main L') : bus && this.titles.get(bus)
+            return html`<span title=${name ?? 'Off'}><b>${i + 1}</b> ${name ?? '—'}</span>`
+          })}</span>`
+        : 'Choose Tape To in Audio Mixer',
+      field,
+    )
+    this.buttons()
+  }
+  private arm(i: number) {
+    const bus = this.inputs[i]
+    if (!bus || this.pending) return
+    if (!this.armed.delete(bus)) this.armed.set(bus, bus === 'Master' ? 1 : i + 1)
+    this.el('captureState').textContent = ''
+    this.buttons()
+  }
+  private recordKeys() {
+    const busy = !!this.pending
+    for (let i = 0; i < 4; i++) {
+      const bus = this.inputs[i]
+      const key = this.button('arm' + i)
+      key.disabled = busy || !bus
+      key.setAttribute('aria-pressed', String(!!bus && this.armed.has(bus)))
+      key.title = !bus
+        ? 'Choose Track ' + (i + 1) + ' in Audio Mixer → Tape To'
+        : bus === 'Master'
+          ? 'Arm tracks 1 and 2 together for stereo Main'
+          : 'Arm track ' + (i + 1) + ' for ' + this.titles.get(bus)!
+    }
+    const record = this.button('capture')
+    record.disabled = !busy && !this.armed.size
+    record.setAttribute('aria-pressed', String(busy))
+    record.textContent = busy ? 'Stop' : 'Record'
+    record.title = busy ? 'End the take' : 'Record the armed inputs from the tape head'
+    this.button('cancelCapture').hidden = !busy
+    if (!busy && !this.armed.size && !this.tape.data.length)
+      this.el('captureState').textContent = this.inputs.some(Boolean) ? 'Arm a track below' : ''
   }
   // Keep following the mixer while the cassette window is closed. Only
   // dispose ends the deck's subscription to the project-wide latch.
@@ -231,7 +274,7 @@ export class MusicFour extends HTMLElement {
     render(listenKeys(m), this.el('listenKeys'))
     const out = this.el('outLevel')
     const blank = !this.tape.data.length
-    const tape = blank ? 'Blank tape' : 'Tape ' + Math.round(m.level * 100) + '%'
+    const tape = blank ? 'Blank tape' : 'Tape'
     out.textContent = m.muted ? 'Song only' : m.only ? tape : 'Song + ' + tape
     out.classList.toggle('silent', m.only && (blank || !m.gain))
   }
@@ -240,13 +283,13 @@ export class MusicFour extends HTMLElement {
     this.button(id).setAttribute('aria-pressed', String(value))
   }
   selectRange(mark: TapeMark) {
-    if (this.pending || this.replacing) return
+    if (this.pending) return
     this.mark = mark
     this.editButtons()
   }
   private editButtons() {
     const { mark, clipboard } = this
-    const busy = !!this.pending || this.replacing
+    const busy = !!this.pending
     const toolbar = this.el('edits') as TapeEdits
     toolbar.frames = this.tape.data[0]?.length ?? 0
     toolbar.source = mark ? this.punchSource(mark.lane) : ''
@@ -254,20 +297,18 @@ export class MusicFour extends HTMLElement {
     toolbar.empty = !this.tape.data.length
     toolbar.mark = mark
     toolbar.selecting = this.selecting
-    toolbar.canUndo = !!this.tape.undo.length
+    toolbar.canUndo = !!this.tape.undo.length || !!this.tape.shorter
+    toolbar.canLayer = mark ? !!toolbar.source : !!this.armed.size
     toolbar.clipFrames = clipboard?.length ?? 0
     toolbar.notice = ''
   }
   private punchSource(lane: number) {
-    const routes = fourRoutes(this.project)
-    if (!routes.size) return ['Main L', 'Main R'][lane] ?? ''
-    return [...routes]
-      .filter(([, track]) => track === lane + 1)
-      .map(([bus]) => this.project.audioLabel(bus))
-      .join(' + ')
+    const bus = this.inputs[lane]
+    if (!bus || !this.armed.has(bus)) return ''
+    return bus === 'Master' ? (lane === 0 ? 'Main L' : 'Main R') : this.titles.get(bus)!
   }
   private tapeEdit(action: TapeAction) {
-    if (this.pending || this.replacing || !this.tape.data.length) return
+    if (this.pending || !this.tape.data.length) return
     if (action === 'punch') {
       if (
         !this.selecting ||
@@ -302,12 +343,33 @@ export class MusicFour extends HTMLElement {
       }
       this.mark = { lane, start, end: start + this.clipboard.length }
       this.motion.mode()
-      this.edit([{ lane, start, samples: this.clipboard }])
+      this.edit(paste(this.tape.data, this.clipboard, lane, start))
       this.el('captureState').textContent = 'Pasted on T' + (lane + 1)
     }
     if (action === 'undo') {
-      if (!this.tape.undo.length) return
-      this.edit(this.tape.undo, true)
+      if (this.tape.panBefore) {
+        this.tape.panBefore.forEach(({ left, right }, i) => {
+          const bank = this.tape.banks[i]!
+          // A pan moved by hand after recording takes precedence.
+          if (bank[0]!.pan === -1) bank[0]!.pan = left
+          if (bank[1]!.pan === 1) bank[1]!.pan = right
+        })
+        this.tape.panBefore = undefined
+        if (!this.tape.shorter) {
+          this.controls.render()
+          this.push(0, true)
+          this.push(1, true)
+        }
+      }
+      if (this.tape.shorter) {
+        this.stop()
+        this.tape.data = this.tape.shorter
+        this.tape.shorter = undefined
+        if (this.mark && this.mark.end > this.tape.data[0]!.length) this.mark = undefined
+        this.tape.head = Math.min(this.tape.head, Math.max(0, this.duration - 1 / RATE))
+        this.reloadAudio()
+      } else if (this.tape.undo.length) this.edit(this.tape.undo, true)
+      else return
       this.el('captureState').textContent = 'Tape edit undone'
     }
   }
@@ -315,6 +377,8 @@ export class MusicFour extends HTMLElement {
     const tape = this.tape
     const previous = undo ? [] : previousTape(tape.data, edits)
     writeTape(tape.data, edits)
+    tape.panBefore = undefined
+    tape.shorter = undefined
     tape.undo = previous
     this.motion.redraw(tape.data, edits)
     this.audio?.send({ edits })
@@ -328,10 +392,7 @@ export class MusicFour extends HTMLElement {
     this.transportKeys()
     this.pressed('bank', this.tape.vintage)
     this.button('bank').textContent = this.tape.vintage ? '424 sound' : 'Modern'
-    this.button('capture').disabled = busy
-    this.input('bars').disabled = !!this.pending
-    this.button('capture').textContent = this.replacing ? 'Replace take' : 'Record song'
-    this.button('cancelCapture').hidden = !this.pending && !this.replacing
+    this.recordKeys()
     this.el('state').textContent = this.cfg.hand !== null ? 'HAND' : this.playing ? 'PLAY' : 'STOP'
     this.el('shelf')
       .querySelectorAll('button')
@@ -353,8 +414,8 @@ export class MusicFour extends HTMLElement {
     )
   }
   private readonly tapeActions = {
-    play: () => void this.play(),
-    stop: () => this.setRunning(false, this.parked),
+    play: () => void this.play(true),
+    stop: () => this.stopKey(),
     save: () => {
       const tape = this.tape
       this.openExport({
@@ -396,22 +457,22 @@ export class MusicFour extends HTMLElement {
     const atZeroChanged = (this.tape.head === 0) !== (m.t === 0)
     this.tape.head = m.t
     if (atZeroChanged && this.parked) this.transportKeys()
-    this.monitor.peaks = m.peak
   }
   private failed(reason: string) {
+    this.turn++
+    this.fault = reason + ' · Press Four Play to retry.'
     this.playing = this.starting = false
     this.opening = undefined
     this.audio?.dispose()
     this.audio = undefined
     this.meter = quiet()
-    this.monitor.peaks = [0, 0]
     if (this.cfg.hand !== null || this.cfg.tension !== 1) this.motion.release()
-    this.tell(reason)
+    this.tell('')
     this.buttons()
   }
   private async start() {
     const turn = this.turn
-    if (!this.tape.data.length || this.pending || this.disposed) return false
+    if (!this.tape.data.length || this.disposed) return false
     let opening = this.audio
     try {
       if (!opening) {
@@ -429,17 +490,21 @@ export class MusicFour extends HTMLElement {
       await this.opening
       if (opening !== this.audio) return false
       await opening.ctx.resume()
-      return turn === this.turn && opening === this.audio && !this.disposed && !this.pending
+      return turn === this.turn && opening === this.audio && !this.disposed
     } catch (error) {
       if (opening === this.audio && !this.disposed) this.failed('Cannot start cassette · ' + String(error))
       return false
     }
   }
   wake() {
-    void this.start()
+    if (!this.fault) void this.start()
   }
-  private async play() {
+  private async play(local = false) {
     if (this.starting || this.playing) return
+    if (this.fault) {
+      if (!local || !this.tape.data.length || this.pending || this.disposed) return
+      resetFourPeakFailure()
+    }
     this.starting = true
     this.transportKeys()
     const turn = this.turn
@@ -454,6 +519,12 @@ export class MusicFour extends HTMLElement {
     const last = this.tape.data[0]!.length - 1
     const restart = Math.round(this.tape.head * RATE) === last
     this.setRunning(true, restart)
+    // Sending Run itself may have failed. Only a successful local retry
+    // returns control to Mixer Sync and the ordinary display.
+    if (this.fault && local && this.playing) {
+      this.fault = ''
+      this.tell('')
+    }
   }
   // A falling mixer edge, page hide or cassette change may stop an already
   // parked tape. Only the local key is allowed to ask for a rewind.
@@ -477,7 +548,7 @@ export class MusicFour extends HTMLElement {
     label.textContent = this.tape.name
     label.setAttribute('font-size', String(Math.min(24, Math.floor(320 / this.tape.name.length))))
     this.el('cassetteNumber').textContent = '0' + (this.tapeIndex + 1)
-    this.monitor.set({ name: this.tape.name })
+    this.monitorUI()
     this.buttons()
   }
   private load() {
@@ -495,7 +566,6 @@ export class MusicFour extends HTMLElement {
     this.controls.paintMods()
     this.label()
     this.sendTape()
-    this.monitor.peaks = [0, 0]
   }
   private sendTape() {
     this.audio?.send({
@@ -506,115 +576,170 @@ export class MusicFour extends HTMLElement {
       turn: this.turn,
     })
   }
-  private preparePans(stereo: boolean) {
-    const tape = this.tape
-    if (stereo === !!tape.routedPan) return
-    const saved = tape.routedPan
-    tape.routedPan = stereo ? tape.banks.map(bank => [bank[0]!.pan, bank[1]!.pan]) : null
-    tape.banks.forEach((bank, i) => {
-      bank[0]!.pan = saved?.[i]?.[0] ?? -1
-      bank[1]!.pan = saved?.[i]?.[1] ?? 1
+  private stopKey() {
+    if (this.pending) {
+      if (this.recorder) this.recorder.stop()
+      else this.pending.abort()
+    }
+    this.setRunning(false, this.parked)
+  }
+
+  // Record never starts the song. On a cold desk the user can roll the
+  // transport after pressing Record, without losing the armed inputs.
+  private waitForPlay(signal: AbortSignal) {
+    const transport = this.transport
+    return new Promise<void>((resolve, reject) => {
+      const change = () => {
+        if (!transport.playing && !signal.aborted && !transport.error) return
+        transport.removeEventListener('change', change)
+        signal.removeEventListener('abort', change)
+        if (signal.aborted) reject(signal.reason)
+        else if (!transport.playing) reject(Error(transport.error))
+        else resolve()
+      }
+      transport.addEventListener('change', change)
+      signal.addEventListener('abort', change)
+      change()
     })
   }
+  private reloadAudio() {
+    this.turn++
+    this.playing = this.starting = false
+    this.meter = quiet()
+    this.meter.lag = this.cfg.delay.slice()
+    this.motion.load(this.tape.data)
+    this.controls.render()
+    this.sendTape()
+    this.monitorUI()
+    this.buttons()
+  }
+
   private async record(mode: 'take' | 'overdub' | 'punch' = 'take') {
-    const layer = mode !== 'take'
-    if (this.pending) return
-    const field = this.input('bars'),
-      status = this.el('captureState')
-    const { seconds, bars } = this.project.sequence
-    const mark = this.mark
-    if (mode === 'punch' && !mark) return
-    const length = layer ? this.duration : (field.valueAsNumber * seconds) / bars
-    if ((!layer && !field.checkValidity()) || length > 120) {
-      status.textContent =
-        'Choose 1–' + Math.min(64, Math.floor((120 * bars) / seconds)) + ' bars · 120 s maximum.'
+    if (this.pending || !this.armed.size || this.disposed) return
+    const tape = this.tape
+    const mark = mode === 'take' ? undefined : this.mark
+    if (mode === 'punch' && (!mark || mark.end <= mark.start)) return
+    const routes = new Map(this.armed)
+    if (mark) {
+      const bus = this.inputs[mark.lane]
+      if (!bus || !routes.has(bus)) return
+      for (const key of routes.keys()) if (bus !== key) routes.delete(key)
+    }
+    const status = this.el('captureState')
+    const length = tape.data[0]?.length ?? 0
+    const head = Math.round(tape.head * RATE)
+    const start = mark?.start ?? (head >= length - 1 ? length : Math.max(0, head))
+    const end = mark && mark.end > start ? mark.end : mode === 'take' ? 120 * RATE : length
+    if (end <= start) {
+      status.textContent = 'End of tape · rewind to record'
       return
     }
-    if (!layer && this.tape.data.length && !this.replacing) {
-      this.replacing = true
-      status.textContent = 'Replace all four tracks on this tape?'
-      this.buttons()
-      return
-    }
-    this.replacing = false
-    if (!layer) this.stop()
     const controller = new AbortController()
+    const { signal } = controller
+    this.recordingInputs = routes
     this.pending = controller
     this.buttons()
-    status.textContent = 'Recording…'
-    const stereo = !fourRoutes(this.project).size
     try {
-      const data = await captureFour(this.project, length, controller.signal, p => {
-        status.textContent = 'Recording · ' + Math.round(100 * p) + '%'
+      if (!this.transport.playing) {
+        status.textContent = 'Waiting for mixer Play'
+        await this.waitForPlay(signal)
+      }
+      signal.throwIfAborted()
+      status.textContent = 'Recording · 0.0 s'
+      let last = 0
+      const input = await this.startRecording(this.project, routes, (end - start) / RATE, signal, elapsed => {
+        const tenth = Math.floor(elapsed * 10)
+        if (tenth === last || signal.aborted) return
+        last = tenth
+        status.textContent = 'Recording · ' + (tenth / 10).toFixed(1) + ' s'
       })
-      controller.signal.throwIfAborted()
-      if (layer) {
-        const edits =
-          mode === 'punch' ? punch(this.tape.data, data, mark!) : overdub(this.tape.data, data, mark)
-        if (!edits.length) {
-          status.textContent = 'No input at this position · check Tape To. Tape unchanged.'
-          return
+      this.recorder = input
+      const data = await input.done
+      signal.throwIfAborted()
+      const frames = Math.min(end - start, data[0]?.length ?? 0)
+      const lanes = mark
+        ? [mark.lane]
+        : [...routes].flatMap(([bus, lane]) => (bus === 'Master' ? [0, 1] : [lane - 1]))
+      if (!frames || !lanes.some(lane => data[lane]!.some(x => Math.abs(x) > 1e-7))) {
+        status.textContent = 'No signal · tape unchanged'
+        return
+      }
+      const size = Math.max(length, start + frames)
+      const expanded = size > length
+      const target = !length
+        ? data
+        : !expanded
+          ? tape.data
+          : tape.data.map(old => {
+              const padded = new Float32Array(size)
+              padded.set(old)
+              return padded
+            })
+      const stereo = routes.has('Master') && !mark && mode === 'take'
+      const panBefore =
+        stereo && length ? tape.banks.map(bank => ({ left: bank[0]!.pan, right: bank[1]!.pan })) : undefined
+      if (stereo) {
+        for (const bank of tape.banks) {
+          bank[0]!.pan = -1
+          bank[1]!.pan = 1
         }
-        this.edit(edits)
-        status.textContent =
-          (mode === 'punch' ? 'Punched · ' : 'Overdubbed · ') +
-          edits.map(edit => 'T' + (edit.lane + 1)).join(' + ')
-        return
+        if (!expanded) {
+          this.controls.render()
+          this.push(0, true)
+          this.push(1, true)
+        }
       }
-      if (!data.some(lane => lane.some(x => Math.abs(x) > 1e-7))) {
-        status.textContent = 'Silent input · check the pattern, faders and Tape To. Tape unchanged.'
-        return
+      if (!length) {
+        tape.data = target
+        tape.head = 0
+        this.reloadAudio()
+      } else {
+        const edits = lanes.map(lane =>
+          liveTapeEdit(lane, start, data[lane]!.subarray(0, frames), target[lane]!, mode === 'overdub', true),
+        )
+        if (expanded) {
+          writeTape(target, edits)
+          tape.shorter = tape.data
+          tape.data = target
+          tape.undo = []
+          this.reloadAudio()
+        } else this.edit(edits)
       }
-      this.preparePans(stereo)
-      this.tape.data = data
-      this.tape.undo = []
-      this.tape.head = 0
-      this.tape.config = {
-        ...this.cfg,
-        delay: [0, 0, 0, 0, 0],
-        hand: null,
-        rep: false,
-        solo: 0,
-      }
-      this.load()
-      status.textContent = 'Recorded · ' + this.duration.toFixed(2) + ' s · session only'
-      this.tell('Drag a waveform to scrub a track. Master moves all four. Positive ms delays playback.')
+      tape.panBefore = panBefore
+      const action = mode === 'take' ? 'Recorded' : mode === 'punch' ? 'Punched' : 'Overdubbed'
+      status.textContent =
+        action + ' · ' + lanes.map(i => 'T' + (i + 1)).join(' + ') + ' · ' + (frames / RATE).toFixed(2) + ' s'
     } catch (e) {
-      status.textContent = controller.signal.aborted
-        ? 'Cancelled · tape unchanged.'
-        : 'Recording failed · ' + String(e)
+      status.textContent = signal.aborted ? 'Cancelled · tape unchanged' : 'Recording failed · ' + String(e)
     } finally {
+      this.recordingInputs = undefined
+      this.recorder = undefined
       this.pending = undefined
       this.buttons()
     }
   }
+
   private setup() {
     this.root.innerHTML = fourFace
     this.controls = fourControls(this)
     this.motion = tapeMotion(this)
-    // A sustained Enter press must never confirm its own replacement prompt.
-    this.button('capture').onkeydown = event => {
-      if (event.key === 'Enter' && event.repeat) event.preventDefault()
+    for (let i = 0; i < 4; i++) this.button('arm' + i).onclick = () => this.arm(i)
+    this.button('capture').onkeydown = e => {
+      if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault()
     }
     this.button('capture').onclick = event => {
-      if (event.detail < 2) void this.record()
+      if (event.detail >= 2) return
+      if (this.pending) this.stopKey()
+      else void this.record()
     }
     this.el('edits').addEventListener('range-change', e => {
-      if (!this.mark || !this.selecting || this.pending || this.replacing) return
+      if (!this.mark || !this.selecting || this.pending) return
       const { start, end } = (e as CustomEvent<FrameRange>).detail
       this.selectRange({ lane: this.mark.lane, start, end })
       this.motion.mode()
     })
     this.el('edits').addEventListener('tape-edit', e => this.tapeEdit((e as CustomEvent<TapeAction>).detail))
-    this.button('cancelCapture').onclick = () => {
-      this.pending?.abort()
-      this.replacing = false
-      this.el('captureState').textContent = 'Tape unchanged.'
-      this.buttons()
-    }
-    this.input('bars').oninput = () => {
-      this.customBars = true
-    }
+    this.button('cancelCapture').onclick = () => this.pending?.abort()
     this.input('tapeName').oninput = () => {
       this.tape.name = this.input('tapeName').value.trim() || 'Tape ' + (this.tapeIndex + 1)
       this.label()
@@ -663,14 +788,13 @@ export class MusicFour extends HTMLElement {
         this.stop()
         this.tape.config = structuredClone(this.cfg)
         this.tapeIndex = i
-        this.replacing = false
+        this.armed.clear()
         this.el('captureState').textContent = 'Session only'
         this.load()
         this.tell('')
       }
     })
     this.load()
-    this.el('captureState').textContent = 'Session only · 120 s per tape'
   }
 }
 customElements.define('music-four', MusicFour)

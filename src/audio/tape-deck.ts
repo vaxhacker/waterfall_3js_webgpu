@@ -101,6 +101,8 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
   const { mode = 'wet', seed = 10493, stripSeed = seed, trace, extraOversampling, cassetteModules } = options
   const { valve, coating } = core
   const insert = mode === 'insert', inLoop = mode === 'loop'
+  // Direct renderers can feed the deck without the worklet input guard.
+  const sample = (x: number) => Number.isFinite(x) ? x : 0
   const parts = inLoop ? null : service
   const geometry = parts?.head(rate), flange = parts?.flange(rate)
   // Recorder voicings change the existing head and motor, never the service
@@ -112,6 +114,13 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
   let profile = profiles[0]!, machine = 0
   let factor = 2, transition = 1, changing = false, bleedL = 0, bleedR = 0
   let physical = false, reference = false, lift = false, electronics = false
+  // The noise reducers and equalizers in use. They start from silence, so a
+  // new choice waits for the same short fade as a change of quality.
+  const choice = { Encode: 0, Decode: 0, RecEQ: 0, ReproEQ: 0 }
+  const choices = Object.keys(choice) as (keyof typeof choice)[]
+  // A bank that starts from silence during the music fades in once its delay
+  // has filled, in this many frames. Before that it would end the fade early.
+  let entering = false, filling = 0
   const change = 1 / (.006 * rate)
   const bleedPole = -Math.expm1(-2 * Math.PI * 2400 / rate)
   const differential = options.differentialCrosstalk && !!parts
@@ -187,6 +196,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
     const independent = noise(stripSeed ^ salt), grain = noise(stripSeed ^ salt ^ 0x634851b9)
     const texture = poleAt(4700)
     let roughness = 0, skew = 0
+    let connected = false, fresh = true
     const up = new Float64Array(8), even = new Float64Array(8), odd = new Float64Array(8)
     // Only inserts and the offline transfer plot need an aligned dry copy.
     const tape = new Float32Array(period)
@@ -201,13 +211,19 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       // a service codec. A manual encoder or decoder replaces the pair as a
       // unit to prevent unintentionally cascading two noise reducers.
       const digitalTarget = +(machine === 6)
-      const cassetteTarget = +!!(profile.compander && !lift && !reference && !s.Encode && !s.Decode)
+      const cassetteTarget = +!!(profile.compander && !lift && !reference && !choice.Encode && !choice.Decode)
       if (digitalMix < 0) digitalMix = digitalTarget
       if (cassette < 0) cassette = cassetteTarget
       const wasCassette = cassette
       if (digitalTarget || digitalMix) dat?.set(Math.round(s.Digital ?? 0))
       const circuit = electronics ? stage : undefined
-      if (circuit) circuit.tune(s, motor.ips, motor.bias)
+      if (circuit) {
+        // A gain that is turned up during a note rises from the level of the note.
+        if (!connected && !starting && !fresh) circuit.enter()
+        circuit.tune(s, motor.ips, motor.bias, choice)
+      }
+      connected = !!circuit
+      fresh = false
       const headDelay = physical ? geometry!.delay : 0
       const azimuth = physical ? Math.max(0, (rightEar ? 1 : -1) * geometry!.skew) : 0
       if (starting) skew = azimuth
@@ -251,7 +267,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
         const patch = frames[at + 6]!, trim = frames[at + 7]!, blend = frames[at + 8]!
         const fade = frames[at + 9]!, delay = frames[at + 10]!, center = frames[at + 11]!
         const coercion = memory * 0.048
-        const dry = input[j]!
+        const dry = sample(input[j]!)
         // Feed the new head before turning down the old one. Fading
         // through the empty DAT delay line makes a notch on live swaps.
         const digitalOut = dat && (digitalTarget || digitalMix) ? dat.tick(dry) : 0
@@ -420,6 +436,8 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       encode?.clear()
       decode?.clear()
       digitalMix = cassette = -1
+      connected = false
+      fresh = true
       converter?.clear()
       extra?.clear()
       head?.clear()
@@ -433,7 +451,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       held.mag = held.low = held.high = held.head1 = held.head2 = held.gap1 = held.gap2 = 0
       held.valveDC = held.outputDC = held.lowNoise = held.smoothNoise = held.oxide = held.activity = 0
     }
-    return { process, clear, inputValve, outputValve, faults: () => inputValve.meter.faults + outputValve.meter.faults }
+    return { process, clear, stage, inputValve, outputValve, faults: () => inputValve.meter.faults + outputValve.meter.faults }
   }
 
   function read(tape: Float32Array, p: number, distance: number) {
@@ -459,7 +477,9 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       physical = !lift && s.Profile >= .5 && !!geometry
       reference = physical && s.Profile >= 1.5
     }
-    electronics = physical || !!(s.Record || s.Headroom || s.RecEQ || s.ReproEQ || s.Emphasis || s.Encode || s.Decode)
+    // A record gain or emphasis that went back to zero leaves after its glide.
+    electronics = physical || !!(s.Record || s.Headroom || s.Emphasis) || choices.some(key => choice[key]) ||
+      electronics && !!left.stage?.moving
     if (physical) geometry!.tune(ips, s.ReadGap, s.Spacing, s.Thickness, s.Width, s.Azimuth, reference)
     flange?.set(s.Flange, s.Pressure, s.Range, s.Sweep, s.Invert, s.Throw)
     // Four doublings take 1.875 to 30 inches per second, evenly spaced on this scale.
@@ -508,10 +528,18 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       delay = rate * (wow + flutter + warble)
       first = false
     }
+    if (entering) {
+      entering = false
+      // The longest filter bank has 65 frames, the head 16, the finer coating 4 and the interpolation 2.
+      // The motor moves around a mean delay, by at most as much again. A flange can add 20 ms.
+      filling = Math.ceil(87 + rate * (2 * (wow + flutter + warble) + (flange?.active ? .02 : 0)))
+    }
     if (shared.length < length * lanes) shared = new Float64Array(length * lanes)
     const frames = shared
     for (let i = 0, at = 0; i < length; i++, at += lanes) {
-      fade += smooth * (on - fade)
+      const waiting = filling > 0
+      if (waiting) filling--
+      else fade += smooth * (on - fade)
       if (!on && fade < 1e-6) fade = 0
       if (on) blend += smooth * (fraction - blend)
       trim += smooth * (gainTape - trim)
@@ -558,7 +586,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       frames[at + 6] = patch
       frames[at + 7] = trim
       frames[at + 8] = blend
-      transition = Math.max(0, Math.min(1, transition + (changing ? -change : change)))
+      if (!waiting) transition = Math.max(0, Math.min(1, transition + (changing ? -change : change)))
       frames[at + 9] = fade * transition
       if (flange?.active) flange.advance(frames, at + 12)
       else frames[at + 12] = frames[at + 14] = 0
@@ -619,7 +647,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       return left.outputValve.probe(right.outputValve.meter, panel, 4)
     },
   }
-  function reel(s: TapeFrame,l:Float32Array,r:Float32Array,outL:Float32Array,outR:Float32Array) {
+  function reel(s: TapeFrame,l:Float32Array,r:Float32Array,outL:Float32Array,outR:Float32Array,resuming:boolean) {
     profile = profiles[machine] ?? profiles[0]!
     const wanted = locked || multiple(s.Quality)
     // Never run two high-rate DSP paths during a quality change.
@@ -628,8 +656,11 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
     const head = !lifted && s.Profile >= .5 && !!geometry
     // Quality, geometry and alignment belong to the analog path. Keep DAT
     // uninterrupted even when those controls are automated in the background.
-    changing = machine !== 6 && (wanted !== factor || lift !== lifted || head !== physical || reference !== (head && s.Profile >= 1.5))
-    const starting = inLoop && first || changing && (first || !transition)
+    changing = machine !== 6 && (wanted !== factor || lift !== lifted || head !== physical || reference !== (head && s.Profile >= 1.5) ||
+      !!parts && choices.some(key => choice[key] !== Math.round(s[key] || 0)))
+    // A cassette parks the valves and coating too, even if the reel
+    // comes back at the same quality and head geometry.
+    const starting = resuming || inLoop && first || changing && (first || !transition)
     if (starting && changing) {
       factor = wanted
       const next = factor === 8 ? mastering : factor === 4 ? studio : initial
@@ -637,8 +668,13 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       right = next.right
       left.clear()
       right.clear()
+      electronics = false
+      for (const key of choices) choice[key] = Math.round(s[key] || 0)
+      // After a cassette the reel starts anew, and its fade has to wait for the delay as well.
+      entering ||= !first
       changing = false
     }
+    const opening = first || starting
     advance(s, l.length)
     left.process(s, l, outL, starting)
     right.process(s, r, outR, starting)
@@ -671,16 +707,19 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
         sideState = state
         sideDepth = depth
       }
-    } else if (machine !== 6 && !lift && s.Leak > 0) {
-      const amount = .001 * s.Leak
+    } else if (machine !== 6 && !lift && (s.Leak > 0 || sideDepth > 0)) {
+      const goal = .001 * s.Leak
+      if (opening) sideDepth = goal
       for (let i = 0, at = 0; i < l.length; i++, at += lanes) {
+        const rest = goal - sideDepth
+        sideDepth = Math.abs(rest) <= leakStep ? goal : sideDepth + Math.sign(rest) * leakStep
         bleedL += bleedPole * (shared[at + 15]! - bleedL)
         bleedR += bleedPole * (shared[at + 16]! - bleedR)
-        const mix = amount * shared[at + 9]! * (insert ? shared[at + 8]! : 1)
+        const mix = sideDepth * shared[at + 9]! * (insert ? shared[at + 8]! : 1)
         outL[i]! += mix * bleedR
         outR[i]! += mix * bleedL
       }
-    } else bleedL = bleedR = 0
+    } else bleedL = bleedR = sideDepth = 0
     pos = (pos + l.length) & mask
   }
 
@@ -709,8 +748,9 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
     machine=parts?Math.round(s.Machine??0):0
     let { inputL, inputR, outputL, outputR, peakL, peakR } = meter
     for (let i = 0; i < l.length; i++) {
-      inputL += vu * (l[i]! * l[i]! - inputL)
-      inputR += vu * (r[i]! * r[i]! - inputR)
+      const a = sample(l[i]!), b = sample(r[i]!)
+      inputL += vu * (a * a - inputL)
+      inputR += vu * (b * b - inputR)
     }
     // The echo recorder never creates a cassette. Switching formats clears
     // the old history so a previous recording cannot bleed into the next.
@@ -723,12 +763,16 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
         // Monitoring Source bypasses the magnet. Keep the existing delay and
         // any format fade in progress when only the magnetic rate changes.
         const continuous = Math.round(s.ShellMonitor) === 2 && shell?.passSource(next.receiveSource)
-        if (!continuous && (shell || !first)) cross = 1
+        if (!continuous && (shell || !first)) {
+          cross = 1
+          next.enter()
+        }
         shell = next
         standby = undefined
       }
       shell.process(s,l,r,outL,outR)
     }else{
+      const resuming = !!shell
       if(shell) {
         shell=undefined
         left.clear()
@@ -736,8 +780,9 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
         first=true
         level.fade=sideDepth=sideState=bleedL=bleedR=0
         cross=1
+        entering=true
       }
-      reel(s,l,r,outL,outR)
+      reel(s,l,r,outL,outR,resuming)
     }
     if(cross===1){fromL=lastL;fromR=lastR}
     for(let i=0;cross>0 && i<l.length;i++){
@@ -747,7 +792,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
     }
     if(l.length){lastL=outL[l.length-1]!;lastR=outR[l.length-1]!}
     for (let i = 0; i < l.length; i++) {
-      const u = insert ? l[i]! + outL[i]! : outL[i]!, v = insert ? r[i]! + outR[i]! : outR[i]!
+      const u = insert ? sample(l[i]!) + outL[i]! : outL[i]!, v = insert ? sample(r[i]!) + outR[i]! : outR[i]!
       outputL += vu * (u * u - outputL)
       outputR += vu * (v * v - outputR)
       peakL = Math.max(hold * peakL, Math.abs(u))

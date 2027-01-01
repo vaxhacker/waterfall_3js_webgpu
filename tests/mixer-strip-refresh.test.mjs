@@ -229,6 +229,66 @@ test('the toolbar handle, meter and accessible text follow the range before the 
   fader.remove()
 })
 
+test('Music Main retains an edit until the live desk catches up, while a scene follows the mix', async t => {
+  const { desk: { project }, window } = musicDesk(t)
+  const old = { ...project.settings, audioLevel: 40 }
+  const mixer = Object.assign(window.document.createElement('sound-mixer'), {
+    preview: true, externalTransport: true, haptics: false, base: old, settings: old, audioStrips: new Map(),
+  })
+  window.document.body.append(mixer)
+  await mixer.updateComplete
+  const strip = mixer.shadowRoot.querySelector('mix-strip[track="Master"]')
+  const check = async level => {
+    await mixer.updateComplete
+    await strip.updateComplete
+    const fader = strip.shadowRoot.querySelector('audio-fader')
+    await fader.updateComplete
+    const input = fader.shadowRoot.querySelector('input')
+    assert.equal(input.valueAsNumber, level)
+    assert.equal(input.getAttribute('aria-valuetext'), level + '%')
+  }
+  await check(40)
+  mixer.base = { ...old, audioLevel: 65 }
+  await check(65)
+  mixer.settings = mixer.base
+  await check(65)
+  mixer.base = old
+  await check(40)
+  mixer.externalTransport = false
+  await check(65)
+  mixer.remove()
+})
+
+test('MIDI knobs sample the release coordinate exactly once and ignore cancellation', async t => {
+  const { desk: { project, sequence, transport }, window } = musicDesk(t)
+  const channel = project.addMidiTrack()
+  sequence.setChannel(channel, { pan: 64 })
+  const mixer = Object.assign(window.document.createElement('midi-channel-mixer'), { sequence, transport })
+  window.document.body.append(mixer)
+  await mixer.updateComplete
+  const input = mixer.shadowRoot.querySelector(`[aria-label="MIDI channel ${channel}"] [data-control="pan"] input`)
+  input.setPointerCapture = () => {}
+  input.checkVisibility = () => true
+  const point = (type, clientX) => input.dispatchEvent(Object.assign(
+    new window.MouseEvent(type, { bubbles: true, clientX }), { pointerId: 7 },
+  ))
+  const changes = []
+  input.addEventListener('input', () => changes.push(input.valueAsNumber))
+  point('pointerdown', 0)
+  point('pointerup', 32)
+  assert.ok(sequence.channel(channel).pan > 64)
+  await mixer.updateComplete
+  point('pointerdown', 32)
+  point('pointermove', 0)
+  point('pointerup', 32)
+  assert.deepEqual(changes, [changes[0], 64, changes[0]])
+  point('pointerdown', 32)
+  point('pointercancel', 0)
+  point('pointerup', 0)
+  assert.equal(changes.length, 3)
+  mixer.remove()
+})
+
 test('a MIDI meter resolves its output only on demand and forgets the last route after an edit', async t => {
   const { desk: { project, sequence, transport }, window } = musicDesk(t)
   const channel = project.addMidiTrack()

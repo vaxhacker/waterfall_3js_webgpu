@@ -5,6 +5,7 @@ import {
   softwareAdapter,
 } from '@waterfallsim/studio/scene/texture-budget'
 export { handheldScreen, softwareAdapter } from '@waterfallsim/studio/scene/texture-budget'
+import { firstAdapter } from '@waterfallsim/studio/graphics/first-adapter'
 import type { startPlan } from '@waterfallsim/studio/graphics/pipelines'
 
 // The hosted build can acquire its single GPU device while the script is in
@@ -42,10 +43,8 @@ export async function requestGraphics(mobile = appleMobile()): Promise<Graphics>
       throw unavailable('WebGPU did not provide a graphics device. Close other graphics tabs and try again.')
     return { adapter, device: await adapter.requestDevice() }
   }
-  // Chrome that has only just started can answer the first request with nothing
-  // and the next one with the graphics card. A link often opens such a Chrome.
-  const ask = () => gpu?.requestAdapter({ powerPreference: 'high-performance' })
-  const adapter = (await ask()) ?? (await ask())
+  const options = { powerPreference: 'high-performance' } as const
+  const adapter = await firstAdapter(options)
   if (!adapter)
     throw unavailable(
       'WebGPU is unavailable. Enable hardware acceleration in a WebGPU browser and open this page over HTTPS or localhost.',
@@ -57,7 +56,7 @@ export async function requestGraphics(mobile = appleMobile()): Promise<Graphics>
     // Retry only a stale instance, once, with the new adapter's own limits.
     if (!(error instanceof Error) || !/external instance reference no longer exists/i.test(error.message))
       throw error
-    const fresh = await ask()
+    const fresh = await gpu?.requestAdapter(options)
     if (!fresh || fresh === adapter) throw error
     return openAdapter(fresh)
   }
@@ -134,6 +133,7 @@ export function startOpening() {
   // worker creation. The normal Lab path acquires the same single device.
   if (!navigator.gpu?.requestAdapter || location.protocol === 'file:' || appleMobile()) return
   const page = globalThis as Page
+  if (page.waterfallOpening) return
   const graphics = requestGraphics()
   const pending: Pending = { graphics }
   page.waterfallOpening = pending
@@ -141,7 +141,10 @@ export function startOpening() {
   if (pack && quickOpening(location) && !handheldScreen())
     void startPack(pending, graphics, pack).catch(() => {})
   // The app reports the actual error when it claims this same promise.
-  void pending.graphics?.catch(() => pending.terrain?.terminate())
+  void graphics.catch(() => {
+    pending.terrain?.terminate()
+    delete pending.terrain
+  })
   const url = document.querySelector<HTMLMetaElement>('meta[name=terrain-worker]')?.content
   if (url && typeof Worker !== 'undefined') {
     try {
@@ -212,7 +215,11 @@ export function prioritizeOpening() {
 
 export function takeGraphics() {
   const early = (globalThis as Page).waterfallOpening
-  if (!early?.graphics) return requestGraphics()
+  if (!early?.graphics) {
+    // The first canvas can close before it takes its device's pipelines.
+    if (early) delete early.pipelines
+    return requestGraphics()
+  }
   const result = early.graphics
   delete early.graphics
   return result
@@ -263,7 +270,7 @@ export function takeTerrainWorker() {
  * Phones and tablets compile later and one at a time, within their memory. */
 export function startPipelines(start: (device: GPUDevice) => Plan) {
   const early = (globalThis as Page).waterfallOpening
-  if (!early?.graphics || handheldScreen()) return
+  if (!early?.graphics || early.pipelines || handheldScreen()) return
   early.pipelines = early.graphics.then(
     async ({ adapter, device }) => {
       if (early.priority) await early.priority

@@ -86,7 +86,7 @@ import { DeviceLauncher, deviceNames } from '@waterfallmusic/sdk/device-launcher
 import { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import { type MusicTrackChain, stripTools } from '@waterfallmusic/sdk/track-chain'
 import type { DeviceContext } from '@waterfallmusic/sdk/track-device-view'
-import { audioStripRouting, audioStripActions } from '@waterfallmusic/sdk/audio-routing'
+import { audioStripRouting, audioStripActions, masterTapeTo } from '@waterfallmusic/sdk/audio-routing'
 import { withoutAvenue } from '@waterfallmusic/sdk/avenue'
 import {
   resetSends,
@@ -173,8 +173,8 @@ export function createWorkstation(
   prepare?.(documents)
   const history = new MusicHistory(documents, clips)
   const scope = new AbortController()
-  const comparison = new SongComparison(documents, scope.signal)
-  const bookmarks = ownerBookmarks(shell, project, scope.signal)
+  const comparison = new SongComparison(documents, scope.signal, history)
+  const bookmarks = ownerBookmarks(shell, project, history, scope.signal)
   const commands: AppCommand[] = []
   const script = new MusicScript(project, transport, commands)
   const encode = () => exportSong(project, transport.duration)
@@ -223,6 +223,7 @@ export function createWorkstation(
     'history',
     'explorer',
     'interface',
+    'knobs',
     'midi',
     'mixer',
     'four',
@@ -537,7 +538,7 @@ export function createWorkstation(
           })}`
         }} .channelNames=${project.audioNames} @add-track=${addAudioTrack}
         @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${project.scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
-        .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}><four-output slot="monitor" .project=${project}></four-output></sound-mixer>`
+        .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}><div slot="main-routing">${masterTapeTo(project)}</div></sound-mixer>`
       },
     },
   )

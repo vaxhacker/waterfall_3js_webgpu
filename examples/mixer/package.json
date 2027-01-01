@@ -618,6 +618,7 @@
 		"waterfallmusic/effect-copies.ts",
 		"waterfallmusic/strip-effects.ts",
 		"waterfallmusic/avenue.ts",
+		"waterfallmusic/buffering.ts",
 		"waterfallmusic/avenue-panel.ts",
 		"waterfallmusic/programs.ts",
 		"waterfallmusic/editors.ts",

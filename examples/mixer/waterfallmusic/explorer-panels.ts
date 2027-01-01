@@ -4,8 +4,8 @@ import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { DesktopWindow } from '@waterfallsim/studio/ui/desktop-window'
 import type { Desktop, DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import type { ExplorerKeys } from '@waterfallsim/studio/controls/explorer-keys'
-import { songNodes, songRow, type SongNode } from '@waterfallmusic/sdk/explorer-nodes'
-import { ExplorerCollections, original } from '@waterfallmusic/sdk/explorer-collections'
+import { editorKey, songNodes, songRow, type SongNode } from '@waterfallmusic/sdk/explorer-nodes'
+import { ExplorerCollections, original, placed } from '@waterfallmusic/sdk/explorer-collections'
 import { html, css, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
@@ -213,8 +213,8 @@ class MusicFolderPanel extends LitElement {
     const fields = custom
       ? (current?.children?.filter(row => row.field) ?? [])
       : panel.links.flatMap(link => {
-          const row = songRow(rows, link.key)
-          return row?.field ? [{ ...row, label: link.alias ?? row.label }] : []
+          const row = placed(rows, link.key)
+          return row ? [{ ...row, label: link.alias ?? row.label }] : []
         })
     return html`<nav>
       <button @click=${() => emit(this, 'back-to-explorer', current?.id ?? panel.path)}>Back to Explorer</button>
@@ -225,23 +225,27 @@ class MusicFolderPanel extends LitElement {
       }}>${this.across ? 'Vertical' : 'Horizontal'}</button>
     </nav>
     <div class=${this.across ? 'stack across' : 'stack'}>
-      ${repeat(fields, original, row => {
-        const scene = project.scene
-        const before = project.settings
-        const changed = () => {
-          const id = original(row)
-          if (!this.edits.has(id)) this.edits.set(id, { row, before, scene })
-          this.requestUpdate()
-        }
-        const capture = { capture: true, handleEvent: changed }
-        return html`<div class="field" @click=${changed} @input=${changed} @change=${changed}
+      ${repeat(
+        fields,
+        row => editorKey(project, row),
+        row => {
+          const scene = project.scene
+          const before = project.settings
+          const changed = () => {
+            const id = original(row)
+            if (!this.edits.has(id)) this.edits.set(id, { row, before, scene })
+            this.requestUpdate()
+          }
+          const capture = { capture: true, handleEvent: changed }
+          return html`<div class="field" @click=${changed} @input=${changed} @change=${changed}
           @tune=${capture} @drop-choose=${capture} @channel-name-change=${(event: Event) => {
             event.stopPropagation()
             changed()
           }}
           @route-amount=${changed} @map-lfo=${changed}>
           <small>${row.label}</small>${row.field!.view(true)}</div>`
-      })}
+        },
+      )}
       ${fields.length ? nothing : html`<small>No controls available in this song.</small>`}
     </div>`
   }

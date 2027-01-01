@@ -34,7 +34,7 @@ export function editBuffer({ left, right }: EditedSound) {
   return buffer
 }
 
-type WorkerReply = { id: number; error?: boolean; checkpoint?: number }
+type WorkerReply = { id: number; error?: boolean; input?: boolean; reason?: string; checkpoint?: number }
 type Pending<Input, Output> = {
   id: number
   input: Input
@@ -43,6 +43,17 @@ type Pending<Input, Output> = {
   checkpoints: number
   finish: (result: Output) => void
   cancelled: (() => void) | undefined
+}
+
+// Inflate asynchronously before constructing the worker. Its source is a
+// single local script, even under a policy that disallows nested Blob imports.
+async function unpackProgram(source: string) {
+  if (typeof DecompressionStream === 'undefined') throw Error('gzip decompression is unavailable')
+  const text = atob(source)
+  const bytes = new Uint8Array(text.length)
+  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i)
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+  return new Response(stream, { headers: { 'Content-Type': 'text/javascript' } }).blob()
 }
 
 /** Each embedded renderer owns one worker and at most one in-flight job.
@@ -73,11 +84,8 @@ export abstract class RenderWorker<Input extends object, Reply, Output> {
     if (typeof document === 'undefined') return false
     return !!document.getElementById?.(this.script) || !!document.getElementById?.('waterfallmusic')
   }
-  private open() {
-    const source = document.getElementById(this.script)?.textContent
-    if (!source) throw Error('Missing ' + this.script)
-    if (typeof Worker === 'undefined') throw Error('Web Workers are unavailable')
-    const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
+  private open(script: Blob) {
+    const url = URL.createObjectURL(script)
     try {
       const worker = new Worker(url, { name: this.name })
       this.worker = worker
@@ -90,12 +98,11 @@ export abstract class RenderWorker<Input extends object, Reply, Output> {
       worker.onmessage = ({ data }: MessageEvent<Reply & WorkerReply>) => {
         const request = this.pending
         if (this.worker !== worker || !request) return
-        // The packed channel worker can report an import failure before
-        // reading its first request. A retired request cannot fault a new one.
-        if (data?.error && data.id === undefined) return this.fail('could not load its program')
+        if (data?.error && data.id === undefined)
+          return this.fail(data.input ? 'could not decode a request' : 'could not load its program')
         if (!Number.isSafeInteger(data?.id)) return this.fail('sent an invalid request number')
         if (data.id !== request.id) return
-        if (data.error) return this.fail('could not render the part')
+        if (data.error) return this.fail(data.reason || 'could not render the part')
         if (data.checkpoint !== undefined) {
           if (data.checkpoint !== request.checkpoint + 1 || data.checkpoint > request.checkpoints)
             return this.fail('sent invalid progress')
@@ -130,14 +137,34 @@ export abstract class RenderWorker<Input extends object, Reply, Output> {
     const id = ++this.serial
     const timer = this.watch(id, 0)
     this.pending = { id, input, timer, finish, cancelled, checkpoint: 0, checkpoints }
+    void this.post(id, input, checkpoints)
+    return true
+  }
+  private async post(id: number, input: Input, checkpoints: number) {
+    let stage = 'send the request'
     try {
-      const worker = this.worker ?? this.open()
+      let worker = this.worker
+      if (!worker) {
+        stage = 'load the program'
+        const element = document.getElementById(this.script)
+        if (!element?.textContent) throw Error('Missing ' + this.script)
+        if (typeof Worker === 'undefined') throw Error('Web Workers are unavailable')
+        const script =
+          element.dataset?.compression === 'gzip'
+            ? await unpackProgram(element.textContent)
+            : new Blob([element.textContent], { type: 'text/javascript' })
+        // A timeout, Stop or a replacement Play can retire an inflating job.
+        if (this.pending?.id !== id) return
+        stage = 'start the worker'
+        worker = this.open(script)
+      }
+      stage = 'send the request'
       worker.postMessage(checkpoints ? { ...input, id, checkpoints } : { ...input, id })
     } catch (cause) {
-      const reason = cause instanceof Error ? cause.message : 'unable to start the render'
-      this.fail(reason, cause)
+      if (this.pending?.id !== id) return
+      const detail = cause instanceof Error ? ': ' + cause.message : ''
+      this.fail('could not ' + stage + detail, cause)
     }
-    return true
   }
   private dispose() {
     if (this.pending) clearTimeout(this.pending.timer)

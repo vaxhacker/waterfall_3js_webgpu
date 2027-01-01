@@ -109,6 +109,19 @@ function reading(control: SongControl, settings: Settings) {
   ])
 }
 
+/** A control outside its own folder, named with its place: "MIDI 1 · Pan". */
+export function placed(rows: readonly SongNode[], key: string): SongNode | undefined {
+  const trail = songTrail(rows, key)
+  const node = trail.at(-1)
+  if (!node?.field || node.id !== key) return
+  const path = trail.filter(row => row.id !== row.place + '/controls').map(row => row.label)
+  return { ...node, label: path.join(' · ') }
+}
+
+// A folder panel can outlive Explorer. Keep unsaved folders and the disk
+// version they started from together for this page, without sharing editors.
+let pendingFolders: { mine: Folders; saved: Folders } | undefined
+
 export class ExplorerCollections {
   depth = readDepth()
   private held: readonly string[] | undefined
@@ -120,7 +133,7 @@ export class ExplorerCollections {
     } catch {
       // Keep using the selected depth in memory.
     }
-    this.replace(recent, this.ids(recent).slice(0, depth))
+    this.update(recent, ids => ids.slice(0, depth))
   }
   holdRecent(hold: boolean) {
     if (!hold) this.held = undefined
@@ -160,7 +173,11 @@ export class ExplorerCollections {
   reload() {
     this.depth = readDepth()
     this.sync()
-    if (this.temporary) return
+    if (pendingFolders) {
+      this.mine = pendingFolders.mine
+      this.saved = pendingFolders.saved
+      return
+    }
     try {
       this.saved = this.mine = personal(this.lists)
     } catch {
@@ -188,14 +205,27 @@ export class ExplorerCollections {
       }
     }
     this.mine = next
+    pendingFolders = this.temporary ? { mine: this.mine, saved: this.saved } : undefined
     window.dispatchEvent(new CustomEvent('music-folders-change', { detail: this }))
   }
   ids(name: string): readonly string[] {
     return this.lists.get(name) ?? []
   }
   replace(name: string, ids: readonly string[]) {
+    this.update(name, () => [...new Set(ids)])
+  }
+  update(name: string, change: (ids: readonly string[]) => readonly string[]) {
     this.sync()
-    this.put(name, [...new Set(ids)])
+    this.put(name, [...change(this.ids(name))])
+  }
+  // Merge both current lists in one write, including changes from another desk.
+  merge(from: string, to: string) {
+    this.sync()
+    const old = this.ids(from)
+    if (!old.length || from === to) return false
+    this.lists.delete(from)
+    this.put(to, [...new Set([...this.ids(to), ...old])])
+    return true
   }
   names(kind: 'tag' | 'folder') {
     const prefix = kind + '/'
@@ -244,13 +274,27 @@ export class ExplorerCollections {
     const folder = (id: string, label: string, keys = this.lists.get(id)): SongNode => {
       const children: SongNode[] = []
       for (const key of keys ?? []) {
-        const trail = songTrail(rows, key)
-        const node = trail.at(-1)
-        if (!node?.field || node.id !== key) continue
-        const path = trail.filter(row => row.id !== row.place + '/controls').map(row => row.label)
-        children.push({ ...node, id: id + '/' + encodeURIComponent(key), label: path.join(' · ') })
+        const node = placed(rows, key)
+        if (node) children.push({ ...node, id: id + '/' + encodeURIComponent(key) })
       }
       return { id, label, folder: true, count: children.length, children, controls: [] }
+    }
+    // Every address here comes from these rows, so the count needs no lookup.
+    // A finished song lists thousands. Build them only for an open list.
+    const overview = (id: string, label: string, keys: readonly string[]): SongNode => {
+      let children: readonly SongNode[] | undefined
+      return {
+        id,
+        label,
+        folder: true,
+        count: keys.length,
+        hasChildren: keys.length > 0,
+        get children(): readonly SongNode[] {
+          children ??= folder(id, label, [...keys]).children ?? []
+          return children
+        },
+        controls: [],
+      }
     }
     const group = (id: string, label: string, kind: 'tag' | 'folder'): SongNode => {
       const children = this.names(kind)
@@ -280,8 +324,8 @@ export class ExplorerCollections {
       return branch('~' + scope)
     }
     return [
-      folder('~song', 'This song', comparison?.recipe ?? []),
-      folder(
+      overview('~song', 'This song', [...(comparison?.recipe ?? [])]),
+      overview(
         '~changed',
         'Changed',
         [...(comparison?.changed ?? [])].filter(id => !id.includes('/destinations#')),

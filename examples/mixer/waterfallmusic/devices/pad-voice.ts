@@ -59,9 +59,34 @@ const base: Patch = {
   gate: 0,
 }
 export const fieldFor = (name: string) => controls.get(name)!
+// Build these names once for the dials, worker signatures and live strikes.
+// Even a single note needs every mapping, but only the pads it plays need settings.
+const fields = [...controls.keys()]
+const columns = Array.from({ length: 16 }, (_, pad) => ({
+  note: 'note' + pad,
+  keys: fields.map(key => 'p' + pad + '.' + key),
+}))
+export function audibleSettings(patch: Patch, pads: ReadonlySet<number>, overridesOnly = false) {
+  const heard: Patch = {}
+  if (patch.preset !== undefined) heard.preset = patch.preset
+  for (let pad = 0; pad < columns.length; pad++) {
+    const { note, keys } = columns[pad]!
+    const mapping = patch[note]
+    if (mapping !== undefined && (!overridesOnly || mapping !== 36 + pad)) heard[note] = mapping
+    if (!pads.has(pad)) continue
+    // Worklet strikes are reconstructed by padSettings. Compare against
+    // its base, not the kit dials (the two hats override the choke group).
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i]!
+      const value = patch[key]
+      if (value !== undefined && (!overridesOnly || !Object.is(value, base[fields[i]!]))) heard[key] = value
+    }
+  }
+  return heard
+}
 // Incoming notes belong to the sixteen physical pads across all presets.
 export function padNote(patch: Patch, pad: number) {
-  return patch['note' + pad] ?? 36 + pad
+  return patch[columns[pad]?.note ?? 'note' + pad] ?? 36 + pad
 }
 /** The pads that a note strikes. One without a pad of its own strikes the pad 16, 32 or
  * more notes away, like the banks of a pad controller. A pattern starts at note 60,
@@ -76,22 +101,26 @@ export function padsFor(patch: Patch, note: number) {
   }
   return own.length ? own : banked
 }
-export const padDials: Dial[] = Array.from({ length: 16 }, (_, pad) => {
+export const padDials: Dial[] = columns.flatMap(({ note, keys }, pad) => {
   const label = 'Pad ' + (pad + 1) + ' '
   return [
-    { key: 'note' + pad, min: 0, max: 127, step: 1, value: 36 + pad, label: label + 'note' },
-    ...Array.from(controls, ([key, d]) => ({
+    { key: note, min: 0, max: 127, step: 1, value: 36 + pad, label: label + 'note' },
+    ...Array.from(controls, ([key, d], i) => ({
       ...d,
-      key: 'p' + pad + '.' + key,
+      key: keys[i]!,
       label: label + d.label,
       value: key === 'group' && (pad === 4 || pad === 5) ? 1 : base[key]!,
     })),
   ]
-}).flat()
+})
 export function padSettings(patch: Patch, pad: number): Patch {
   const p: Patch = { ...base }
-  const prefix = 'p' + pad + '.'
-  for (const key of controls.keys()) p[key] = patch[prefix + key] ?? p[key]!
+  const keys = columns[pad]?.keys
+  if (keys)
+    for (let i = 0; i < keys.length; i++) {
+      const value = patch[keys[i]!]
+      if (value != null) p[fields[i]!] = value
+    }
   p.end = Math.max(p.start! + 1, p.end!)
   p.loopEnd = Math.max(p.loopStart! + 2, p.loopEnd!)
   p.slice = Math.min(p.slice!, p.chop!)
@@ -104,7 +133,8 @@ export function cuts(p: Patch) {
     const v = cutPosition(p, j)
     a.push(Math.min(100 - (p.chop! - j), Math.max(a[j - 1]! + 1, v)))
   }
-  return [...a, 100]
+  a.push(100)
+  return a
 }
 export function moveCut(p: Patch, index: number, value: number): Patch | undefined {
   if (index < 1 || index >= p.chop! || !Number.isFinite(value)) return
@@ -167,7 +197,14 @@ function noise(seed: number) {
   x = Math.imul(x ^ (x >>> 16), 0x45d9f3b)
   return ((x ^ (x >>> 16)) >>> 0) / 4294967296
 }
+const whole = Object.freeze([0, 100])
 export function strike(p: Patch, velocity: number, turn: number) {
+  return shapeStrike(p, velocity, turn, { ...p })
+}
+
+// Public strikes expose the full pad. Playback needs only the sampler fields.
+// Write the same slice and pitch decisions into each caller's own patch.
+function shapeStrike(p: Patch, velocity: number, turn: number, voice: Patch) {
   const n = p.chop!
   const seed = p.seed! + turn * 17
   const slice =
@@ -178,28 +215,22 @@ export function strike(p: Patch, velocity: number, turn: number) {
         : p.pick === 3
           ? Math.floor(noise(seed) * n)
           : p.slice! - 1
-  const edges = cuts(p)
-  const at = (i: number) => p.start! + ((p.end! - p.start!) * edges[i]!) / 100
-  const lo = at(slice),
-    hi = at(slice + 1)
+  const edges = n === 1 ? whole : cuts(p)
+  const span = p.end! - p.start!
+  const lo = p.start! + (span * edges[slice]!) / 100
+  const hi = p.start! + (span * edges[slice + 1]!) / 100
   const from = lo + ((hi - lo) * noise(seed + 1) * p.jitter!) / 100
   const strength = response(p, velocity)
   const variation = (2 * noise(seed + 2) - 1) * p.drift! + (strength / 127) * p.accent!
   const pitch = Math.min(25, Math.max(-25, p.transpose! + (p.fine! + variation) / 100))
   const semis = Math.min(24, Math.max(-24, Math.round(pitch)))
-  return {
-    slice,
-    velocity: strength,
-    voice: {
-      ...p,
-      mode: p.play === 2 ? 1 : 0,
-      gate: p.play === 1 ? 1 : 0,
-      start: from,
-      end: hi,
-      transpose: semis,
-      fine: Math.round(100 * (pitch - semis)),
-    } as Patch,
-  }
+  voice.mode = p.play === 2 ? 1 : 0
+  voice.gate = p.play === 1 ? 1 : 0
+  voice.start = from
+  voice.end = hi
+  voice.transpose = semis
+  voice.fine = Math.round(100 * (pitch - semis))
+  return { slice, velocity: strength, voice }
 }
 export type PadStart = {
   sound: Source
@@ -213,23 +244,42 @@ export type PadStart = {
   frames?: number
   clockFrame?: number
 }
-// The full sampler enforces a 1% minimum trim. A chop can be much
-// shorter, so pass exact boundaries after normalizing the other controls.
-function padPlayback(voice: Patch, tempo: number) {
+// The shared normalizer supplies and validates every default. Give it only
+// the overrides on a strike or a live edit, each in a separate patch.
+function waveOverrides(patch: Patch) {
   const wave: Patch = {}
-  for (const { key } of waveDials) if (voice[key] !== undefined) wave[key] = voice[key]
-  return {
-    ...settingsFor(wave, tempo),
-    start: voice.start!,
-    end: voice.end!,
-    loopStart: voice.loopStart!,
-    loopEnd: voice.loopEnd!,
+  for (const { key, value } of waveDials) {
+    const v = patch[key]
+    if (v !== undefined && v !== value) wave[key] = v
   }
+  return wave
+}
+function padPlayback({ patch, velocity, turn, tempo }: PadStart) {
+  const { slice, velocity: strength, voice } = shapeStrike(patch, velocity, turn, waveOverrides(patch))
+  const settings = settingsFor(voice, tempo)
+  // A chop may be shorter than the sampler's minimum trim. Keep the
+  // exact boundaries and the finer loop markers on this voice only.
+  settings.start = voice.start!
+  settings.end = voice.end!
+  settings.loopStart = patch.loopStart!
+  settings.loopEnd = patch.loopEnd!
+  return { slice, velocity: strength, settings }
 }
 const warpDials = waveDials.filter(d => d.key === 'grainMs' || d.key.startsWith('warp'))
-export function sameWarp(a: Patch, b: Patch) {
-  return warpDials.every(d => a[d.key] === b[d.key])
+// Snapshot only the controls PadVoice.warp consumes. Panel settings can
+// change again before the speaker is ready or the next block is due.
+export function warpSettings(settings: Patch) {
+  const timing: Patch = {}
+  for (const { key } of warpDials) if (settings[key] !== undefined) timing[key] = settings[key]!
+  return timing
 }
+export function sameWarp(a: Patch, b: Patch) {
+  for (const { key } of warpDials) if (a[key] !== b[key]) return false
+  return true
+}
+
+// A sample voice never uses a wavetable. Share the empty bank across hits.
+const sampleBank = { table: new Float32Array(), usable: false }
 
 export class PadVoice {
   private readonly reader: Reader
@@ -242,21 +292,24 @@ export class PadVoice {
   private readonly gain: number
   private readonly wet: number
   private readonly scale: number
-  constructor(
-    rate: number,
-    private args: PadStart,
-  ) {
-    const a = strike(args.patch, args.velocity, args.turn)
+  private readonly chopped: boolean
+  private readonly holdFrames: number
+  constructor(rate: number, args: PadStart) {
+    const a = padPlayback(args)
     this.slice = a.slice
     // Hold should freeze the recording, never the attack or release.
-    if ((args.patch.chop ?? 1) > 1 || args.patch.crush) this.amp = new Float32Array(512)
+    // Two scalars let the original pad and strike arguments go after note-on.
+    this.chopped = (args.patch.chop ?? 1) > 1
+    this.holdFrames = args.patch.holdFrames!
+    if (this.chopped || args.patch.crush) this.amp = new Float32Array(512)
     const r = new Reader(rate, args.root, args.sound.rate)
     this.reader = r
     r.receive({
       type: 'load',
       audio: [args.sound.left],
-      s: padPlayback(a.voice, args.tempo),
-      bank: { table: new Float32Array(), usable: false },
+      s: a.settings,
+      bank: sampleBank,
+      seedFrame: (args.turn * 31 + args.patch.seed!) % 257,
     })
     // Levels, pan and crushing are fixed for this strike. Live Warp
     // changes only the time reader, so keep these out of the block loop.
@@ -265,9 +318,6 @@ export class PadVoice {
     this.wet = args.patch.crush! / 100
     const offset = (a.velocity * args.patch.bitVelocity!) / 127
     this.scale = 2 ** (Math.max(2, Math.min(16, args.patch.bits! + Math.round(offset))) - 1)
-    // With a fixed seed the random source follows the strike count.
-    const warm = new Float32Array((args.turn * 31 + args.patch.seed!) % 257)
-    r.render(warm, warm)
     // Free LFOs follow the host phase, independently of the per-strike noise seed.
     r.clockFrame = args.clockFrame ?? 0
     r.receive({
@@ -298,17 +348,16 @@ export class PadVoice {
   warp(settings: Patch, tempo: number) {
     const s = this.reader.s
     if (s.tempo === tempo && sameWarp(s.patch, settings)) return
-    const patch = { ...s.patch }
+    const patch = waveOverrides(s.patch)
     for (const { key, value } of warpDials) patch[key] = settings[key] ?? value
     this.reader.receive({ type: 'set', s: { ...s, patch: normalizeWave(patch), tempo } })
   }
-  render(l: Float32Array, r: Float32Array) {
-    if (this.amp && this.amp.length < l.length) this.amp = new Float32Array(l.length)
+  render(l: Float32Array, r: Float32Array, count = l.length) {
+    if (this.amp && this.amp.length < count) this.amp = new Float32Array(count)
     const amp = this.amp
-    this.reader.renderBlock(l, r, false, amp, (this.args.patch.chop ?? 1) > 1)
-    const { pan, gain, wet, scale } = this
-    const holdFrames = this.args.patch.holdFrames!
-    for (let j = 0; j < l.length; j++) {
+    const frames = this.reader.renderBlock(l, r, false, amp, this.chopped, count)
+    const { pan, gain, wet, scale, holdFrames } = this
+    for (let j = 0; j < frames; j++) {
       let a = l[j]!,
         b = r[j]!
       // Keep both channels on the same hold clock across render blocks.

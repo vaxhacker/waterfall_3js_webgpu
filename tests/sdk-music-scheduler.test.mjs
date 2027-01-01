@@ -1415,9 +1415,9 @@ function withSound(t) {
 }
 
 for (const edit of ['tempo', 'loop', 'shorter roll inside a loop']) {
-  test('the outgoing strip keeps its attack during a slow change of ' + edit, async t => {
+  test('the outgoing strip and rack keep their attack during a slow change of ' + edit, async t => {
     withSound(t)
-    const { song, s, ctx, start, until, transport } = live(t)
+    const { song, s, ctx, start, until, transport, heard } = live(t)
     s.clock(120, 16)
     const block = slowSynth(song, ctx)
     const gate = ctx.createGain().gain
@@ -1429,6 +1429,7 @@ for (const edit of ['tempo', 'loop', 'shorter roll inside a loop']) {
       s.installRoll(1, { length: 32, notes })
       transport.setLoopRange(range)
     } else s.setStep(1, 9, { note: 67, velocity: 100 })
+    song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
     s.setStep(2, 1, { note: 72, velocity: 80 })
     await start()
     until(80)
@@ -1444,8 +1445,59 @@ for (const edit of ['tempo', 'loop', 'shorter roll inside a loop']) {
     assert.ok(ctx.currentTime > 1.055)
     const level = gate.events.findLast(([at]) => at <= 1.055 + 1e-9)[1]
     assert.equal(Math.round(level * 127), 79)
+    assert.deepEqual(heard().filter(n => Math.abs(n.time - 1.055) < 1e-9).map(n => n.note), [67])
   })
 }
+
+for (const edit of ['tempo', 'tempo inside a swung loop', 'loop', 'shorter roll inside a loop']) {
+  test('the outgoing rack keeps its attacks during a slow change of ' + edit, async t => {
+    withSound(t)
+    const { song, s, ctx, start, until, transport, heard } = live(t)
+    s.clock(120, 16)
+    if (edit.includes('swung')) song.tune({ audioSwing: 30 })
+    const block = slowSynth(song, ctx)
+    const range = { start: 0, length: 8 }
+    const notes = [{ at: 0, length: 1, note: 67, velocity: 100 }]
+    if (edit === 'shorter roll inside a loop') s.installRoll(1, { length: 32, notes })
+    else {
+      s.setStep(1, 1, { note: 67, velocity: 100 })
+      if (!edit.includes('swung')) s.setStep(1, 9, { note: 67, velocity: 100 })
+    }
+    s.setStep(2, 1, { note: 72, velocity: 80 })
+    song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+    if (edit.endsWith('loop')) transport.setLoopRange(edit === 'loop' ? undefined : range)
+    await start()
+    until(80)
+    block(1150)
+    if (edit.startsWith('tempo')) s.clock(90, 16)
+    else if (edit === 'loop') {
+      s.setChannel(2, { volume: 50 })
+      transport.setLoopRange(range)
+    } else {
+      s.setNotes(1, { length: 16, notes })
+      until(96)
+    }
+    assert.ok(ctx.currentTime > 1.055)
+    const times = heard().map(n => Math.round(n.time * 1000)).filter(ms => ms < 1200)
+    assert.deepEqual(times, [55, 1055])
+  })
+}
+
+test('a late tempo change books rack notes on the outgoing beat', async t => {
+  const { song, s, ctx, start, until, heard } = live(t)
+  s.clock(120, 16)
+  const block = slowSynth(song, ctx)
+  s.setStep(1, 9, { note: 67, velocity: 100 })
+  s.setStep(2, 1, { note: 72, velocity: 80 })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+  await start()
+  until(550)
+  block(1150)
+  s.clock(240, 16)
+  assert.ok(ctx.currentTime > 1.69)
+  const old = heard().filter(n => n.time < 1.69)
+  assert.deepEqual(old.map(n => [n.note, Math.round(n.time * 1000)]), [[67, 1055]])
+})
 
 async function shrinkRollDuringRender(t) {
   const { song, s, ctx, start, until, heard } = live(t)
@@ -1520,6 +1572,54 @@ test('a second render extends the booked page even when the handover crosses its
   assert.equal(level(3.056), 89, 'the extension after 2.858 must still use page B')
 })
 
+test('a pending WF-33 swing edit leaves the rack on the committed pulse times', async t => {
+  const { song, s, ctx, start, until, heard, transport } = live(t)
+  s.clock(120, 16)
+  song.tune({ audioSwing: 0 })
+  slowSynth(song, ctx)
+  for (const n of [1, 2]) s.setStep(n, 2, { note: 60 + n, velocity: 100 })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+  await start()
+  const worker = transport.edits
+  Object.defineProperty(worker, 'available', { value: true })
+  worker.worker = { postMessage() {}, terminate() {} }
+  until(80)
+  s.setChannel(2, { volume: 50 })
+  until(100)
+  assert.equal(worker.busy, true)
+  song.tune({ audioSwing: 40 })
+  until(270)
+  assert.equal(worker.busy, true)
+  assert.deepEqual(heard().map(n => [n.note, Math.round(n.time * 1000)]), [[61, 180]])
+})
+
+test('a placed One Drop Shop can turn its page while WF-33 is busy', async t => {
+  const { song, s, ctx, start, until, heard, transport } = live(t)
+  s.clock(120, 16)
+  slowSynth(song, ctx)
+  const patch = generatorDefaults(generators.onedrop)
+  patch.velocity0 = 34
+  for (let i = 0; i < 16; i++) patch['Bvelocity' + i] = 113
+  const choose = change => s.setGenerator(1, {
+    active: null, stages: [{ id: 'onedrop', after: 0 }], patches: { onedrop: { ...patch, ...change } },
+  })
+  choose({})
+  s.setStep(2, 1, { note: 72, velocity: 80 })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+  await start()
+  const worker = transport.edits
+  Object.defineProperty(worker, 'available', { value: true })
+  worker.worker = { postMessage() {}, terminate() {} }
+  until(1800)
+  s.setChannel(2, { volume: 50 })
+  until(1900)
+  assert.equal(worker.busy, true)
+  choose({ cue: 2, armed: 14.76, boundary: 16 })
+  assert.equal(s.recallQueued, true)
+  until(2070)
+  assert.deepEqual(heard().filter(n => Math.abs(n.time - 2.055) < 1e-8).map(n => n.note), [47])
+})
+
 test('unmuting the only MIDI slot resumes the committed grid while WF-33 is busy', async t => {
   const { song, s, ctx, start, until, heard, transport } = live(t)
   s.clock(120, 16)
@@ -1531,7 +1631,7 @@ test('unmuting the only MIDI slot resumes the committed grid while WF-33 is busy
   // Hold the reply past the next attack, leaving the real request pending.
   const worker = transport.edits
   Object.defineProperty(worker, 'available', { value: true })
-  t.mock.method(worker, 'open', () => ({ postMessage() {} }))
+  worker.worker = { postMessage() {}, terminate() {} }
   until(80)
   s.setChannel(2, { volume: 50 })
   until(112)
@@ -1662,6 +1762,56 @@ test('an unrelated edit does not commit an unwithdrawable pattern early', async 
   song.setConstellation({ facets: { ...facets, on: false } })
   until(200)
   assert.deepEqual(calls.map(c => c.step), [0])
+})
+
+for (const edit of ['tempo', 'range']) {
+  test('a change of ' + edit + ' cannot double the outgoing WF-33 during a booked edit', async t => {
+    withSound(t)
+    const { song, s, start, until, players, transport } = live(t)
+    s.clock(120, 16)
+    s.setStep(2, 1, { note: 60, velocity: 100 })
+    s.setStep(2, 2, { note: 64, velocity: 100 })
+    song.receive('Wf33', 2)
+    song.routeAudio(2, 'Bells')
+    song.receiver.render = () => {
+      const samples = new Float32Array(96000).fill(s.channel(2).volume / 127)
+      return { numberOfChannels: 2, length: samples.length, sampleRate: 48000, getChannelData: () => samples }
+    }
+    await start()
+    const old = players.find(p => p.buffer)
+    const [gate] = old.links
+    const [edge] = gate.links
+    until(145)
+    s.setChannel(2, { volume: 50 })
+    until(162)
+    near(transport.stopVoice.change, .185)
+    near(old.ends, .191)
+    if (edit === 'range') {
+      transport.setLoopRange({ start: 0, length: 8 })
+      assert.ok(transport.upcoming.at >= old.ends - 1e-9)
+    } else {
+      s.clock(130, 16)
+      // The new clock reaches full level at 168 ms, before the old
+      // edit would even begin fading. Its previous output must be gone.
+      assert.ok(edge.gain.ramps.some(([at, value]) => value === 0 && at <= .168 + 1e-9))
+    }
+  })
+}
+
+test('a route change respects an attack before a booked loop move', async t => {
+  const { song, s, start, until, heard, transport } = live(t)
+  s.clock(120, 16)
+  s.setStep(1, 2, { note: 61, velocity: 100 })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+  await start()
+  until(170)
+  s.setStep(1, 2, { note: 62 })
+  transport.setLoopRange({ start: 0, length: 8 })
+  near(transport.upcoming.at, .186)
+  until(171)
+  song.routeAudio(3, song.audioTo(3) === 'Bells' ? 'Falls' : 'Bells')
+  until(230)
+  assert.deepEqual(heard().map(n => [n.note, Math.round(n.time * 1000)]), [[61, 180]])
 })
 
 for (const next of ['route', 'recall', 'recall and route']) {

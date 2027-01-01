@@ -16,8 +16,8 @@ self.onmessage = ({ data: { id, jobs, checkpoints = 0 } }: MessageEvent<Request>
       right.buffer as ArrayBuffer,
     ])
     self.postMessage({ id, parts }, { transfer })
-  } catch {
-    // The host retains the current performance and can use its local renderer.
-    self.postMessage({ id, error: true })
+  } catch (cause) {
+    const reason = cause instanceof Error ? cause.message : 'could not render the part'
+    self.postMessage({ id, error: true, reason })
   }
 }

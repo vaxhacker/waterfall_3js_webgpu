@@ -137,6 +137,13 @@ test('turns clamp at the ends, reverse immediately, snap at center and cross the
   assert.equal(turn(point(4, 1)), 0)
   assert.equal(turn(point(320, 900)), 100)
   assert.equal(turn(point(304, 900)), 90)
+  const pickup = knobTurn(input, point(0, 0), 1, pan)
+  assert.ok(pickup(point(2, 0)) > 1)
+  const fine = knobTurn(input, point(0, 0), 0, pan)
+  assert.ok(fine(point(12, 0, true)) > 0)
+  assert.ok(fine(point(13, 0)) > 1)
+  fine(point(50, 0))
+  assert.equal(fine(point(13, 0)), 0)
   settings.choose('Rotary')
   input.getBoundingClientRect = () => ({
     left: -10,
@@ -144,6 +151,9 @@ test('turns clamp at the ends, reverse immediately, snap at center and cross the
     width: 20,
     height: 20,
   })
+  const cross = knobTurn(input, point(-10, 1), 0, pan)
+  assert.equal(cross(point(10, 1)), undefined)
+  assert.ok(cross(point(10, 3)) > 0)
   const around = knobTurn(input, point(-10, 1), 0, pan)
   assert.ok(Math.abs(around(point(-10, -1)) - 8.46) < 0.1)
   settings.edit({ slider: 0 })
@@ -200,4 +210,108 @@ test('only the focused dial takes the wheel and a notch is a fraction of its oct
   input.focus()
   assert.equal(roll(), false)
   assert.equal(input.valueAsNumber, Math.round(1200 * 1000 ** 0.01))
+})
+
+test('a held slider owns its gesture, ignores passive refreshes and releases with the desk', t => {
+  const { input, window, settings, life } = desk(t)
+  settings.choose('Lab Custom')
+  Object.assign(input, { min: '0', max: '100', value: '50' })
+  input.dataset.response = 'slider'
+  input.setPointerCapture = () => {}
+  const changes = []
+  input.addEventListener('change', () => changes.push(input.valueAsNumber))
+  const send = (type, clientX, pointerId = 1, target = input) => {
+    const e = new window.MouseEvent(type, { clientX, bubbles: true, cancelable: true, composed: true })
+    Object.defineProperty(e, 'pointerId', { value: pointerId })
+    target.dispatchEvent(e)
+  }
+  send('pointerdown', 0)
+  input.value = '40'
+  send('pointerup', 0)
+  assert.deepEqual(changes, [])
+  assert.equal(input.value, '40')
+  send('pointerdown', 0)
+  send('pointerdown', 0, 2)
+  send('pointermove', 160, 2)
+  send('pointerup', 160, 2)
+  assert.equal(input.value, '40')
+  send('pointermove', 32)
+  input.value = '90'
+  send('pointerup', 32)
+  assert.deepEqual(changes, [50])
+  assert.equal(input.value, '50')
+  send('pointerdown', 0)
+  const parent = input.parentNode
+  input.remove()
+  send('lostpointercapture', 0, 1, window.document)
+  parent.append(input)
+  send('pointermove', 32)
+  assert.equal(input.value, '50')
+  send('pointerdown', 0)
+  send('pointermove', 32)
+  window.dispatchEvent(new window.Event('blur'))
+  send('pointermove', 64)
+  assert.deepEqual(changes, [50, 60])
+  send('pointerdown', 0)
+  life.abort()
+  send('pointermove', 32)
+  assert.equal(input.value, '60')
+})
+
+test('reused controls discard wheel fractions on a new scale and arrow repeats never skip switches', t => {
+  const { input, settings, window } = desk(t)
+  settings.choose('Lab Custom')
+  Object.assign(input, { min: '0', max: '10', value: '5' })
+  input.dataset.knobUnit = ''
+  input.focus()
+  const roll = deltaY =>
+    input.dispatchEvent(new window.WheelEvent('wheel', { deltaY, composed: true, bubbles: true, cancelable: true }))
+  roll(-42)
+  assert.equal(input.value, '5')
+  input.max = '100'
+  roll(-100)
+  assert.equal(input.value, '6')
+  input.max = '12'
+  input.value = '0'
+  for (let i = 0; i < 8; i++) {
+    input.dispatchEvent(new window.KeyboardEvent('keydown', {
+      key: 'ArrowUp', repeat: i > 0, composed: true, bubbles: true, cancelable: true,
+    }))
+    assert.equal(input.valueAsNumber, i + 1)
+  }
+})
+
+test('a second tab can change response without erasing another tab’s saved preset', t => {
+  const { settings, KnobPreferences } = desk(t)
+  const other = new KnobPreferences(true)
+  settings.choose('Long')
+  settings.save('Encore')
+  other.choose('Quick')
+  assert.equal(new KnobPreferences(true).presets.get('Encore').travel, 440)
+  settings.save('Stage')
+  assert.equal(other.save('Stage'), false)
+  assert.equal(other.presets.get('Stage').travel, 440)
+  settings.remove('Encore')
+  other.edit({ travel: 290 })
+  other.save('Spare')
+  const fresh = new KnobPreferences(true)
+  assert.equal(fresh.presets.has('Encore'), false)
+  assert.equal(fresh.presets.get('Stage').travel, 440)
+  assert.equal(fresh.presets.get('Spare').travel, 290)
+  assert.equal(fresh.selected, 'Spare')
+})
+
+test('sliders follow the track scale and exact editors keep their offset between coarse steps', t => {
+  const { input, settings, knobTurn, knobKey, window } = desk(t)
+  settings.choose('Lab Custom')
+  const q = { min: 0.1, max: 10, step: 0.01, unit: 'Q' }
+  const slide = knobTurn(input, point(0, 0), q.min, q, true)
+  const dial = knobTurn(input, point(0, 0), q.min, q)
+  assert.equal(slide(point(160, 0)), 5.05)
+  assert.equal(dial(point(0, -130)), 1)
+  const domain = { min: 0, max: 1, step: 0.04, preserveOffset: true }
+  const up = new window.KeyboardEvent('keydown', { key: 'ArrowUp', cancelable: true })
+  let edited
+  assert.ok(knobKey(input, up, 0.01, domain, n => { edited = n }))
+  assert.equal(edited, 0.05)
 })

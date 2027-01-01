@@ -1,3 +1,5 @@
+import { resolveObjectURL } from 'node:buffer'
+import { runInNewContext } from 'node:vm'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
@@ -545,6 +547,29 @@ test('aborting from the final progress callback still cancels the render', async
   }), { name: 'AbortError' })
 })
 
+test('a bounce keeps Pitch Pool Mute as heard when the export began', async t => {
+  const { song } = desk(t)
+  audioBuffer(t)
+  const s = song.sequence
+  s.clock(120, 16)
+  s.setGenerator(1, { active: 'pitchpool', patches: { pitchpool: generatorDefaults(generators.pitchpool) } })
+  song.receive('Wf33', 1)
+  const saved = s.score(1).notes
+  assert.ok(saved.length)
+  const heard = []
+  t.mock.method(Object.getPrototypeOf(song.receiver), 'render', function () {
+    heard.push(this.sequence.score(1).notes)
+    return new Sound({ length: this.sequence.seconds * 48000 })
+  })
+  const release = s.holdGenerator(1, 'pitchpool', { hush: 1 })
+  assert.deepEqual(s.score(1).notes, [])
+  const file = renderSong(song, s.seconds)
+  release()
+  await file
+  assert.deepEqual(heard, [[]])
+  assert.deepEqual(s.score(1).notes, saved)
+})
+
 test('export opens on the next Play downbeat after Stop, then turns only later pages', async t => {
   const { song, transport, ctx } = desk(t)
   const s = song.sequence
@@ -705,49 +730,235 @@ test('a print keeps both edges of the bar and trims only stages before its tap',
   }
 })
 
-test('Waterfall Four snapshots the taps, sums strips on one track and preserves a stereo master', async t => {
+test('Waterfall Four leaves every input unpatched until the mixer assigns it', async t => {
   const { song } = desk(t)
-  const buses = [song.addAudioTrack(), song.addAudioTrack(), song.addAudioTrack()]
-  const [a, b, c] = buses
-  const rate = 48000, frames = 480
-  audioBuffer(t)
-  const taps = []
-  globalThis.OfflineAudioContext = class extends Clock {
-    constructor(channels, length, hz) {
-      super(channels, length, hz)
-      this.destination = { channelCount: channels }
-    }
-    output = this.createGain()
-    createChannelSplitter() { return this.createGain() }
-    createChannelMerger() { return this.createGain() }
-    tap(bus, stage) {
-      taps.push([bus, stage])
-      return { node: this.createGain(), close() {} }
-    }
-    tapSeconds() { return 0 }
-    async startRendering() {
-      const raw = new AudioBuffer({ length: this.length, sampleRate: rate, numberOfChannels: this.destination.channelCount })
-      raw.data.forEach((side, index) => { side[7] = (index + 1) / 8 })
-      return raw
+  const a = song.addAudioTrack(), b = song.addAudioTrack()
+  const routes = () => four.fourRoutes(song)
+  const patch = (bus, lane) => four.routeFour(song, bus, lane)
+  assert.equal(routes().size, 0)
+  assert.throws(() => patch(a, 5), RangeError)
+  assert.throws(() => patch(a, 1.5), RangeError)
+  assert.throws(() => patch('Master', 2), RangeError)
+  let changes = 0
+  const unsubscribe = four.onFourRoutes(song, () => changes++)
+  assert.equal(patch(a, 2), true)
+  assert.equal(patch(b, 4), true)
+  const before = routes()
+  assert.equal(patch(b, 2), false, 'a busy lane cannot steal the previous patch')
+  assert.equal(patch(a, 2), true)
+  assert.equal(patch('Master', 1), false, 'stereo cannot claim just the free left input')
+  assert.deepEqual(routes(), new Map([[a, 2], [b, 4]]))
+  assert.equal(changes, 2, 'refused and redundant patches do not notify')
+  assert.equal(patch(a, 3), true)
+  assert.equal(patch('Master', 1), true)
+  assert.equal(patch(a, 1), false)
+  assert.equal(patch(b, 2), false)
+  assert.deepEqual(routes(), new Map([[a, 3], [b, 4], ['Master', 1]]))
+  assert.deepEqual(before, new Map([[a, 2], [b, 4]]), 'the snapshot for a take is stable')
+  await assert.rejects(four.startFour(song, routes(), 1, AbortSignal.abort(), () => {}), { name: 'AbortError' })
+  unsubscribe()
+  patch('Master', 0)
+  assert.equal(patch(a, 1), true)
+  assert.equal(patch('Master', 1), false, 'the left input is in use')
+  assert.equal(patch(b, 2), true)
+  assert.equal(changes, 4)
+  song.removeAudioTrack(a)
+  assert.equal(song.addAudioTrack(), a)
+  assert.deepEqual(routes(), new Map([[b, 2]]), 'a replacement strip does not inherit its Tape To')
+  patch(b, 0)
+  assert.equal(routes().size, 0)
+})
+
+// Exercise the shipped worklet source, including quanta with no connected channels.
+// Steady oscillators do not detect a recorder that collapses gaps in the clock.
+test('Four counts silent quanta across page boundaries and commits only once after Stop', async t => {
+  const { song, ctx } = desk(t)
+  const a = song.addAudioTrack(), b = song.addAudioTrack()
+  four.routeFour(song, a, 3)
+  four.routeFour(song, b, 1)
+  const previous = globalThis.AudioWorkletNode
+  t.after(() => { if (previous) globalThis.AudioWorkletNode = previous; else delete globalThis.AudioWorkletNode })
+  let Processor, worklet, stop, stops = 0, attached = 0
+  Object.assign(ctx, {
+    state: 'running', sampleRate: 48000,
+    addEventListener() {}, removeEventListener() {},
+    tap() { attached++; return { node: ctx.createGain(), close: () => { attached-- } } },
+    createChannelMerger: () => ctx.createGain(),
+    audioWorklet: {
+      async addModule(url) {
+        runInNewContext(await resolveObjectURL(url).text(), {
+          AudioWorkletProcessor: class { port = {} },
+          registerProcessor(name, implementation) { Processor = implementation },
+        })
+      },
+    },
+  })
+  globalThis.AudioWorkletNode = class {
+    constructor(context, name, options) {
+      worklet = new Processor(options)
+      worklet.port.postMessage = data => this.port.onmessage({ data })
+      this.port = { close() {}, postMessage(data) {
+        if (data !== 'stop') return
+        stops++
+        stop = () => worklet.port.onmessage({ data })
+      } }
     }
   }
-  const signal = new AbortController().signal
-  const capture = async () => {
-    const tracks = await four.captureFour(song, frames / rate, signal, () => {})
-    assert.deepEqual(tracks.map(track => track.length), [frames, frames, frames, frames])
-    return tracks.map(track => track[7])
+  const record = frames => four.startFour(song, four.fourRoutes(song), frames / 48000, new AbortController().signal, () => {})
+  for (const size of [128, 256]) {
+    ctx.renderQuantumSize = size
+    const take = await record(10 * size + 41)
+    const tone = value => new Float32Array(size).fill(value)
+    for (let i = 0; i < 10; i++) {
+      const input = i === 1 ? [tone(.5), tone(-.25)] : i === 9 ? [tone(.75)] : []
+      assert.equal(worklet.process([input]), true)
+    }
+    assert.equal(worklet.process([[]]), false, 'even a trailing rest reaches the take limit')
+    const tracks = await take.done
+    const expected = Array.from({ length: 4 }, () => new Float32Array(10 * size + 41))
+    expected[2].set(tone(.5), size)
+    expected[0].set(tone(-.25), size)
+    expected[2].set(tone(.75), 9 * size)
+    assert.deepEqual(tracks, expected)
+    assert.equal(attached, 0)
+    const silent = await record(size)
+    assert.equal(worklet.process([[]]), false)
+    assert.ok((await silent.done).every(lane => lane.length === size && lane.every(x => !x)))
   }
-  assert.deepEqual(await capture(), [1 / 8, 2 / 8, 0, 0])
-  assert.deepEqual(taps, [])
-  four.routeFour(song, c, 4)
-  four.routeFour(song, a, 2)
-  four.routeFour(song, b, 2)
-  const take = capture()
+  const partial = await record(48000)
+  worklet.process([[new Float32Array(256).fill(.125)]])
+  partial.stop()
+  partial.stop()
+  four.routeFour(song, a, 0)
+  four.routeFour(song, b, 3)
   four.routeFour(song, a, 1)
-  assert.deepEqual(await take, [0, 10 / 16, 0, 11 / 16])
-  assert.deepEqual(taps, buses.map(bus => [bus, 'mixer']))
-  assert.deepEqual(await capture(), [3 / 16, 7 / 16, 0, 11 / 16])
-  await assert.rejects(four.captureFour(song, 1, AbortSignal.abort(), () => {}), { name: 'AbortError' })
+  stop()
+  const audio = await partial.done
+  assert.equal(stops, 1)
+  assert.equal(attached, 0)
+  assert.deepEqual(audio[2], new Float32Array(256).fill(.125))
+  assert.deepEqual(audio[0], new Float32Array(256))
+})
+
+
+test('Four refuses a failed or late worklet before attaching a single mixer tap', async t => {
+  const { song, ctx } = desk(t)
+  const bus = song.addAudioTrack()
+  four.routeFour(song, bus, 2)
+  const previous = globalThis.AudioWorkletNode
+  t.after(() => { if (previous) globalThis.AudioWorkletNode = previous; else delete globalThis.AudioWorkletNode })
+  globalThis.AudioWorkletNode = class {}
+  let attached = 0
+  const start = (addModule, signal = new AbortController().signal) => {
+    ctx.context = {
+      state: 'running', sampleRate: 48000, audioWorklet: { addModule },
+      createChannelMerger() { attached++; throw Error('late activation') },
+    }
+    return four.startFour(song, four.fourRoutes(song), 1, signal, () => {})
+  }
+  await assert.rejects(start(async () => { throw Error('module refused') }), /Four input failed to load.*module refused/)
+  const delayed = deferred()
+  const late = start(() => delayed.promise)
+  t.mock.timers.tick(10001)
+  await assert.rejects(late, /too long/)
+  const abort = new AbortController()
+  const cancelled = start(() => delayed.promise, abort.signal)
+  abort.abort()
+  await assert.rejects(cancelled, { name: 'AbortError' })
+  delayed.resolve()
+  await setImmediate()
+  assert.equal(attached, 0)
+})
+
+test('Waterfall Four takes only armed live inputs, preserves Main stereo and releases taps', async t => {
+  const { song, ctx } = desk(t)
+  const [a, b] = [song.addAudioTrack(), song.addAudioTrack()]
+  const connected = [], closed = []
+  let recorder
+  function tap(bus) {
+    connected.push(bus)
+    return { node: ctx.createGain(), close: () => closed.push(bus) }
+  }
+  Object.assign(ctx, {
+    state: 'running', sampleRate: 48000,
+    addEventListener() {}, removeEventListener() {},
+    tap(bus, stage) { assert.equal(stage, 'mixer'); return tap(bus) },
+    masterTap() { return tap('Master') },
+    createChannelMerger() { return ctx.createGain() },
+    createChannelSplitter(count) {
+      assert.equal(count, 2)
+      return { ...ctx.createGain(), connect(_, side, index) { assert.equal(index, side + 1) } }
+    },
+  })
+  const previous = globalThis.AudioWorkletNode
+  t.after(() => { if (previous) globalThis.AudioWorkletNode = previous; else delete globalThis.AudioWorkletNode })
+  globalThis.AudioWorkletNode = class {
+    constructor(context, name, options) {
+      assert.equal(context, ctx)
+      assert.equal(name, 'waterfall-four-input')
+      assert.equal(options.numberOfOutputs, 0)
+      this.inputs = options.processorOptions.channels
+      this.port = {
+        close() {},
+        postMessage(message) {
+          if (message === 'stop') this.onmessage({ data: { page: [], used: 0, done: true } })
+        },
+      }
+      recorder = this
+    }
+  }
+  const abort = new AbortController()
+  const capture = routes => four.startFour(song, routes, 1, abort.signal, () => {})
+  await assert.rejects(capture(four.fourRoutes(song)), /Tape To/)
+  assert.deepEqual(connected, [])
+  four.routeFour(song, a, 3)
+  four.routeFour(song, b, 4)
+  four.routeFour(song, 'Master', 1)
+  const armed = new Map([[b, 4], ['Master', 1]])
+  await assert.rejects(capture(armed), /requires AudioWorklet/)
+  assert.deepEqual(connected, [])
+  ctx.audioWorklet = { async addModule() {} }
+  const take = await capture(armed)
+  assert.deepEqual(connected, [b, 'Master'])
+  assert.equal(recorder.inputs, 3)
+  const length = 1024
+  const packet = samples => recorder.port.onmessage({
+    data: { page: samples.map(x => new Float32Array(length).fill(x)), used: length, done: false },
+  })
+  packet([.25, .5, -.5])
+  packet([.125, -.25, .75])
+  take.stop()
+  const lanes = await take.done
+  assert.deepEqual(lanes.map(x => x.length), Array(4).fill(2 * length))
+  assert.deepEqual(lanes.map(x => x[0]), [.5, -.5, 0, .25])
+  assert.deepEqual(lanes.map(x => x.at(-1)), [-.25, .75, 0, .125])
+  assert.deepEqual(closed, connected)
+  assert.equal(recorder.port.onmessage, null)
+
+  for (const error of ['processor', 'port']) {
+    const failed = await capture(armed)
+    packet([.25, .5, -.5])
+    if (error === 'processor') recorder.onprocessorerror()
+    else recorder.port.onmessageerror()
+    await assert.rejects(failed.done, /Try Record again/)
+    assert.deepEqual(closed, connected)
+    assert.equal(recorder.port.onmessage, null)
+  }
+
+  const cancelled = await capture(armed)
+  packet([.25, .5, -.5])
+  abort.abort()
+  await assert.rejects(cancelled.done, { name: 'AbortError' })
+  assert.deepEqual(closed, connected)
+  assert.equal(recorder.port.onmessage, null)
+  const unplugged = await four.startFour(song, armed, 1, new AbortController().signal, () => {})
+  four.routeFour(song, a, 0)
+  assert.ok(recorder.port.onmessage, 'unplugging an unrecorded input leaves the recorder alone')
+  four.routeFour(song, b, 0)
+  await assert.rejects(unplugged.done, /input disconnected/)
+  assert.deepEqual(closed, connected)
+  await assert.rejects(four.startFour(song, armed, 1, new AbortController().signal, () => {}), /Tape To/)
+  assert.deepEqual(connected, Array(5).fill([b, 'Master']).flat())
 })
 
 test('solo prints and paired stems fold the tail after their own compensated bar', async t => {

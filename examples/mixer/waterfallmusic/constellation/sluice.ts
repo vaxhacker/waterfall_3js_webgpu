@@ -109,7 +109,9 @@ export function column(p: Patch, f: Frame, tempo: number) {
 }
 
 type Column = ReturnType<typeof column>
-type Cue = Column | { cancel: number }
+/** Audio of an earlier lock, for the first column at or after `from`, in seconds. */
+type Held = { held: readonly Float32Array[]; from: number }
+type Cue = Column | { cancel: number } | Held
 
 /** One stereo circular recording. Playheads only jump on timestamped transport events or sub-cuts.
  * The same kernel runs in an AudioWorklet and in the synchronous offline fallback. */
@@ -127,6 +129,7 @@ export function sluiceKernel(rate: number, makeQueue: typeof pulseQueue = pulseQ
   let warming = false
   // A lock that the host has not had a copy of.
   let fresh = false
+  let waiting: Held | undefined
   let source = 0,
     read = 0,
     previous = 0,
@@ -160,6 +163,11 @@ export function sluiceKernel(rate: number, makeQueue: typeof pulseQueue = pulseQ
     const wanted = Math.max(1, Math.min(capacity - 1, Math.round(c.window * rate)))
     duration = Math.max(1, Math.round(c.seconds * rate))
     count = c.repeats
+    // Columns without a lock can still be ahead of the one that brings it back.
+    if (waiting && c.time >= waiting.from) {
+      if (c.lock) load(waiting.held)
+      waiting = undefined
+    }
     // A lock requested at startup first collects a complete window. A performance lock captures
     // the available history as soon as there is at least one whole step.
     if (!c.lock) {
@@ -285,21 +293,24 @@ export function sluiceKernel(rate: number, makeQueue: typeof pulseQueue = pulseQ
     }
     return [left, right]
   }
-  /** Go on with the audio of an earlier lock. */
+  /** Go on with the audio of an earlier lock. It goes after the write head, so the splice
+   * can still fade out what played until now. */
   function load([left, right]: readonly Float32Array[]) {
     const length = Math.min(left!.length, capacity - 1)
     for (let i = 0; i < length; i++) {
-      ring[2 * i] = left![i]!
-      ring[2 * i + 1] = right![i]!
+      ring[2 * head] = left![i]!
+      ring[2 * head + 1] = right![i]!
+      if (++head === capacity) head = 0
     }
-    head = recorded = locked = length
+    recorded = locked = length
     fresh = false
   }
   function cue(c: Cue) {
     if ('cancel' in c) pulses.cancel(c.cancel)
+    else if ('held' in c) waiting = c
     else pulses.push(c)
   }
-  return { process, held, load, cue }
+  return { process, held, cue }
 }
 
 export const sluiceSource = () => `
@@ -310,8 +321,7 @@ registerProcessor('wf-sluice', class extends AudioWorkletProcessor {
     this.engine = makeKernel(sampleRate, ${pulseQueue.toString()})
     this.open = true
     this.port.onmessage = ({data}) => {
-      if (data?.held) this.engine.load(data.held)
-      else if (data) this.engine.cue(data)
+      if (data) this.engine.cue(data)
       else this.open = false
     }
   }
@@ -334,16 +344,15 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, addres
   let tempo = 0
   let first = true
   const shelf = soundShelf(ctx, address, strip)
-  type Message = Cue | { held: readonly Float32Array[] }
-  const waiting: Message[] = []
-  let cue = (c: Message) => {
+  const waiting: Cue[] = []
+  let cue = (c: Cue) => {
     waiting.push(c)
   }
 
   function fallback() {
     if (closed) return
     const kernel = sluiceKernel(ctx.sampleRate)
-    cue = c => ('held' in c ? kernel.load(c.held) : kernel.cue(c))
+    cue = kernel.cue
     for (const c of waiting.splice(0)) cue(c)
     offline = ctx.createScriptProcessor(512, 2, 2)
     offline.onaudioprocess = e => {
@@ -384,9 +393,9 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, addres
     pulse(p, frame) {
       if (closed) return
       // Pausing, powering off and another output close the processor. The lock goes on
-      // with the audio of the last one.
-      const sound = first && (p.lock || p.pin) ? shelf.read() : undefined
-      if (sound) cue({ held: atRate(sound, ctx.sampleRate) })
+      // with the audio of the last one. Undo can also bring back an earlier lock.
+      const sound = (p.lock || p.pin) && (first || shelf.restored()) ? shelf.read() : undefined
+      if (sound) cue({ held: atRate(sound, ctx.sampleRate), from: frame.time })
       if (!p.lock && !p.pin) shelf.drop()
       first = false
       cue(column(p, frame, tempo || 15 / frame.seconds))

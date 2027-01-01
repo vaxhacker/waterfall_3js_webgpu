@@ -3,6 +3,7 @@
 import { type SongControl, type SongValue, controlText } from '@waterfallmusic/sdk/explorer-controls'
 import { songNodes, songRow, type SongNode } from '@waterfallmusic/sdk/explorer-nodes'
 import type { MusicDocuments } from '@waterfallmusic/sdk/documents'
+import type { MusicHistory } from '@waterfallmusic/sdk/history'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { rewired } from '@waterfallsim/studio/scene/scene-changes'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
@@ -53,10 +54,13 @@ export class SongComparison {
   readonly counts = new Map<string, number>()
   readonly recipe: string[] = []
   private readonly project: MusicProject
+  private kept: ReturnType<MusicDocuments['historySong']> | undefined
 
   constructor(
     private readonly documents: MusicDocuments,
     signal: AbortSignal,
+    /** Tells when a drag or a held key has ended. Without it, every edit is compared at once. */
+    readonly history?: MusicHistory,
   ) {
     this.project = documents.project
     this.start()
@@ -66,6 +70,14 @@ export class SongComparison {
   private readonly start = () => {
     const { scene } = this.project
     if (!this.origins.has(scene)) this.origins.set(scene, capture(this.project, this.documents))
+  }
+
+  /** What Save would write now. It stays the same object until the song itself
+   * changes, so a held pitch wheel can be told from an edit. */
+  get song() {
+    const now = this.documents.historySong()
+    if (!sameFields(this.kept, now)) this.kept = now
+    return this.kept!
   }
 
   compare(rows: readonly SongNode[]) {

@@ -761,6 +761,7 @@ export function createMixer(
   }
   let only: Bus | undefined
   let latest: MixerFrame | undefined
+  let hand: MixerFrame | undefined
   let listener: AreaResponse | undefined
   function refresh() {
     if (latest) update(latest, requested, listener)
@@ -790,6 +791,11 @@ export function createMixer(
     // frame's value must still move the node. audioNodes owns the lead
     // and replaces pending glides on browsers that need one.
     nodes.manual(dry ? strip.dry : strip.pan, dry ? busGain(value) : value / 100)
+    // Monitor, alignment and routing can refresh synchronously before
+    // the next tick. Reuse one overlay until a new frame takes over.
+    // Define an own dial even when the caller froze the source frame.
+    if (latest !== hand) hand = latest = Object.create(latest) as MixerFrame
+    Object.defineProperty(latest, key, { value, writable: true, enumerable: true, configurable: true })
     return true
   }
   // Between pictures the audio clock can move a dry fader. Reuse the last
@@ -807,6 +813,7 @@ export function createMixer(
       if (lane) for (const [to, send] of lane.sends) if (modeOf(to) === 'post') send(s, lane.open, lane.selected)
     }
     if (loops.size) balanceLoops(s)
+    hand = undefined
     latest = s
   }
   let paths: Submix = {}
@@ -1249,6 +1256,7 @@ export function createMixer(
   }
   function update(s: MixerFrame, plan = mixTiming(s, immediate, ctx.sampleRate, !!ctx.audioWorklet, returns), area?: AreaResponse) {
     manualReady = false
+    if (s !== hand) hand = undefined
     // The first host frame can arrive after submix(). Give each incoming
     // wire its own delay before opening the first source.
     const host = stripOutputs && !!s.hostedChains
@@ -1419,12 +1427,15 @@ export function createMixer(
     },
     silence() {
       manualReady = false
+      if (hand) latest = Object.getPrototypeOf(hand) as MixerFrame
+      hand = undefined
       meters.clear()
       for (const strip of strips) strip.insert.silence()
       for (const point of junctions.values()) point.extra?.silence()
     },
     close(){
       manualReady = false
+      latest = hand = undefined
       for (const release of readers.values()) release()
       readers.clear()
       meters.clear()

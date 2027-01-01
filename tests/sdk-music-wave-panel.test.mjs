@@ -220,6 +220,27 @@ test('One Wave previews two Warp drags, then saves once unless a recall wins', a
   view.dispose()
 })
 
+test('a Warp style recall just before lift wins before the panel redraws', async t => {
+  const { api, mount, window } = fixture(t)
+  const view = await mount('main', { ...api.oneWave.presets[1].patch, mode: 0, warp: 2, warpStyle: 0, warpAnchor: 50, warpTarget: 50 }, 120)
+  const { panel, find, set } = view
+  let latest = panel.patch
+  panel.readPatch = () => latest
+  panel.change = (values, expected) => {
+    if (expected && Object.entries(expected).some(([key, value]) => latest[key] !== value)) return
+    latest = { ...latest, ...values }
+  }
+  const source = touchControl(window, find('[aria-label="Source marker"]'), 3)
+  source('pointerdown', 50)
+  await set('Source marker', 10)
+  latest = { ...latest, warpStyle: 4 }
+  source('pointerup', 10)
+  await panel.updateComplete
+  assert.equal(latest.warpAnchor, 50)
+  assert.equal(latest.warpStyle, 4)
+  view.dispose()
+})
+
 test('a second Warp gesture sees the accepted edit and reset beats a held marker', async t => {
   const { api, mount, window } = fixture(t)
   const view = await mount('main', { ...api.oneWave.presets[1].patch, mode: 0, warp: 2, warpAnchor: 50, warpTarget: 50 }, 120)

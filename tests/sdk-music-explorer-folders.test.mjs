@@ -381,3 +381,168 @@ test('A custom panel keeps one instance per folder, follows a new title, restore
   assert.equal(view.querySelector('tree-view').isConnected,true)
   assert.equal(desk.documents.save(),saved)
 })
+
+test('a late blur cannot rename the same folder in a different song', async t => {
+  const { desk, window, tree, group, key, edit, settle } = await page(t)
+  await key('~shared', 'n', create)
+  await edit('First')
+  await key(group('shared').children[0].id, 'F2')
+  const field = tree.shadowRoot.querySelector('[data-folder-edit]')
+  field.value = 'Unfinished'
+  field.dispatchEvent(new window.Event('input', { bubbles: true, composed: true }))
+  const other = JSON.parse(desk.documents.save())
+  other.settings.explorerFolders[0].name = 'Second'
+  desk.documents.load(JSON.stringify(other))
+  field.dispatchEvent(new window.Event('blur'))
+  await settle()
+  assert.equal(group('shared').children[0].label, 'Second')
+})
+
+test('a range drag cannot follow a shortcut onto a replacement track', async t => {
+  const { desk, view, window, key, act, choose, expand, settle } = await page(t, win => {
+    win.localStorage.setItem(flat, JSON.stringify([['~favorites', ['1#pan']]]))
+  })
+  await expand('1/controls')
+  await choose('1#pan')
+  await key('~favorites', 'F10', { shiftKey: true })
+  await act('Open in new window')
+  await choose('1#pan')
+  const panel = desk.shell.shadowRoot.querySelector('music-folder-panel').shadowRoot
+  const inputs = [view, panel].map(root => root.querySelector('[data-control=pan] input[type=range]'))
+  for (const input of inputs) {
+    assert.ok(input)
+    input.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, composed: true }))
+  }
+  desk.project.removeMidiTrack(1)
+  assert.equal(desk.project.addMidiTrack(), 1)
+  await settle()
+  const pan = () => desk.project.sequence.channel(1, false).pan
+  const before = pan()
+  for (const input of inputs) {
+    input.value = '17'
+    input.dispatchEvent(new window.Event('input', { bubbles: true, composed: true }))
+    input.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, composed: true }))
+    assert.equal(pan(), before)
+  }
+})
+
+test('merging tags includes edits in both lists made before the storage event', async t => {
+  const { view, window, choose, settle } = await page(t, win => {
+    win.localStorage.setItem(flat, JSON.stringify([['tag/Red', ['1#pan']], ['tag/Blue', ['1#mute']]]))
+  })
+  await choose('~tags')
+  window.localStorage.setItem(flat, JSON.stringify([
+    ['tag/Red', ['1#pan', '1#volume']], ['tag/Blue', ['1#solo']],
+  ]))
+  view.querySelector('tag-shelf').dispatchEvent(new window.CustomEvent('rename-tag', {
+    detail: { from: 'Red', to: 'Blue' },
+  }))
+  await settle()
+  assert.deepEqual(JSON.parse(window.localStorage.getItem(flat)), [['tag/Blue', ['1#solo', '1#pan', '1#volume']]])
+})
+
+test('removing a recent control leaves the other tab’s newer edits alone', async t => {
+  const { window, group, key, expand } = await page(t, win => {
+    win.localStorage.setItem(flat, JSON.stringify([['~recent', ['1#pan']]]))
+  })
+  await expand('~recent')
+  const pan = group('recent').children[0]
+  window.localStorage.setItem(flat, JSON.stringify([['~recent', ['1#mute', '1#pan']]]))
+  await key(pan.id, 'Delete')
+  assert.deepEqual(JSON.parse(window.localStorage.getItem(flat)), [['~recent', ['1#mute']]])
+})
+
+test('a session-only folder survives opening its panel and returning to Explorer', async t => {
+  const { desk, view, group, window, key, edit, choose, settle } = await page(t, win => {
+    win.localStorage.setItem(storage, '{')
+  })
+  await key('~mine', 'n', create)
+  await edit('Local')
+  await choose(group().children[0].id)
+  view.querySelector('[aria-label="Open as compact panel"]').click()
+  await settle()
+  const panel = desk.shell.shadowRoot.querySelector('music-folder-panel')
+  assert.ok(panel)
+  panel.shadowRoot.querySelector('nav button').click()
+  await settle()
+  const explorer = desk.shell.shadowRoot.querySelector('music-explorer')
+  const tree = explorer.shadowRoot.querySelector('tree-view')
+  assert.equal(tree.nodes.find(row => row.id === '~mine').children[0].label, 'Local')
+  assert.equal(window.localStorage.getItem(storage), '{')
+})
+
+test('blur cannot retry a rename rejected because the other tab saved first', async t => {
+  const { group, key, edit, tree, window, settle } = await page(t)
+  await key('~mine', 'n', create)
+  await edit('Mix')
+  await key(group().children[0].id, 'F2')
+  const field = tree.shadowRoot.querySelector('[data-folder-edit]')
+  field.value = 'First tab'
+  field.dispatchEvent(new window.Event('input', { bubbles: true, composed: true }))
+  const folders = JSON.parse(window.localStorage.getItem(storage))
+  folders[0].name = 'Second tab'
+  window.localStorage.setItem(storage, JSON.stringify(folders))
+  await key(field, 'Enter')
+  field.dispatchEvent(new window.Event('blur'))
+  await settle()
+  assert.equal(JSON.parse(window.localStorage.getItem(storage))[0].name, 'Second tab')
+})
+
+test('Undo on the dial in a folder list undoes the song edit, not the folder', async t => {
+  const { desk, view, window, group, key, settle } = await page(t, win => {
+    win.localStorage.setItem(flat, JSON.stringify([['folder/Live', ['1#pan']]]))
+  })
+  const link = group().children[0].children[0].id
+  view.host.width = 1000
+  await view.host.go(link)
+  await settle()
+  const tree = view.querySelector('tree-view[fields]')
+  assert.equal(tree.selected, link)
+  const input = tree.querySelector('[data-control=pan] input[type=range]')
+  const pan = () => desk.project.sequence.channel(1, false).pan
+  const before = pan()
+  input.value = '19'
+  input.dispatchEvent(new window.Event('input', { bubbles: true, composed: true }))
+  await settle()
+  assert.equal(pan(), 19)
+  await key(input, 'z', controls)
+  assert.equal(pan(), before)
+  assert.equal(group().children[0].count, 1)
+})
+
+test('Back to Explorer returns to its own folder in a song that opens another one first', async t => {
+  const { desk, settle } = await page(t)
+  const row = (id, name, extra = {}) => ({ id, parent: '', name, note: '', links: [], ...extra })
+  desk.project.tune({ explorerFolders: [row('first', 'First', { start: true }), row('second', 'Second')] })
+  await settle()
+  const { shell } = desk
+  const explorer = () => shell.shadowRoot.querySelector('music-explorer')
+  await explorer().go('~shared/second')
+  await settle()
+  explorer().shadowRoot.querySelector('[aria-label="Open as compact panel"]').click()
+  await settle()
+  assert.equal(explorer(), null)
+  shell.shadowRoot.querySelector('music-folder-panel').shadowRoot.querySelector('nav button').click()
+  await settle()
+  await settle()
+  assert.equal(explorer().shadowRoot.querySelector('tree-view').selected, '~shared/second')
+})
+
+test('Undo on the folder buttons above a dial in a narrow window still undoes the folder', async t => {
+  const { desk, view, group, key, edit, expand, settle } = await page(t, win => {
+    win.localStorage.setItem(flat, JSON.stringify([['folder/Live', ['1#pan']]]))
+  })
+  await expand('~mine')
+  await key(group().children[0].id, 'F2')
+  await edit('Renamed')
+  desk.project.sequence.setChannel(1, { pan: 19 })
+  desk.history.look()
+  view.host.width = 400
+  await view.host.go(group().children[0].children[0].id)
+  await settle()
+  const button = view.querySelector('.inline-editor .folder-bar [aria-label="Folder actions"]')
+  assert.ok(button)
+  await key(button, 'z', controls)
+  assert.equal(group().children[0].label, 'Live')
+  assert.equal(desk.project.sequence.channel(1, false).pan, 19)
+})

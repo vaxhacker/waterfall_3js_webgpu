@@ -21,8 +21,13 @@ export function cassetteKernel(
   const smooth = -Math.expm1(-1 / (0.012 * rate))
   // Host frame delay is the sum of the halfband lengths at their own rates.
   const magneticDelay = mastering ? 36 : 20
+  // The linked replay gain travels with the tape. Changed at once, it would meet
+  // 512 frames that still have the old record gain, and play them too loud or too soft.
+  const links = new Float64Array(latency)
+  let linked = 1
   let blend = 0,
-    fade = 0
+    fade = 0,
+    filling = 0 // Frames before the fade may begin, see enter().
   const pi = Math.PI,
     tau = 2 * pi
   const pole = (hz: number) => 1 - Math.exp((-tau * hz) / rate)
@@ -75,6 +80,8 @@ export function cassetteKernel(
   function set(next: Alignment) {
     if (!target) {
       p = { ...next.values }
+      linked = p.drive ** -p.link
+      links.fill(linked)
       fields = Object.keys(p) as (keyof Values)[]
       contact.set(next.contact)
       curve.set(curves[next.stock]!)
@@ -296,7 +303,7 @@ export function cassetteKernel(
       return read(tape, latency - magneticDelay - 16 + delay + side * p.skew)
     }
 
-    function play(sample: number, lift: number, loss: number, hum: number) {
+    function play(sample: number, lift: number, loss: number, hum: number, link: number) {
       muffle += tone * (sample - muffle)
       const damped = (sample + lift * (muffle - sample)) * loss
       dc += p.cut * (damped - dc)
@@ -310,7 +317,7 @@ export function cassetteKernel(
       const filtered = y * p.eq0 + replay
       replay = y * p.eq1 + filtered * p.eq2
       const volts = filtered + hum * (gate + (1 - gate) * p.continuous)
-      const out = (decode(volts * p.tracking, p.play1, p.play2, p.play3) * p.reference * p.trim) / p.tracking
+      const out = (decode(volts * p.tracking, p.play1, p.play2, p.play3) * p.reference * p.trim * link) / p.tracking
       return Math.abs(out) <= 1.5 ? out : Math.sign(out) * (1.5 + 0.5 * Math.tanh(2 * (Math.abs(out) - 1.5)))
     }
     return { prepare, record, play }
@@ -404,7 +411,10 @@ export function cassetteKernel(
         block = packet
         if (block) renderPacket(block, l, r, i, Math.min(128, x.length - i))
       }
-      glide()
+      if (ramp) {
+        glide()
+        linked = p.drive ** -p.link
+      }
       const L = sanitize(l[i]!),
         R = sanitize(r[i]!)
       // One stereo timebase. A sinusoidal fractional speed error of amplitude
@@ -449,14 +459,17 @@ export function cassetteKernel(
       const l0 = left.record(L + (R - L) * p.mono * 0.5, delay, i, turn, block)
       const r0 = right.record(R + (L - R) * p.mono * 0.5, delay, i, turn, block)
       const mains = p.hum * (Math.sin(hum) + p.buzz * (Math.sin(2 * hum) + 0.39 * Math.sin(3 * hum)))
-      const xl = left.play(l0 + p.bleed * (r0 - l0), Math.min(1, dl * 1.5 + wrinkle), 1 - dl, mains)
-      const xr = right.play(r0 + p.bleed * (l0 - r0), Math.min(1, dr * 1.5 + wrinkle * 0.6), 1 - dr, mains)
       const index = write % latency,
-        dl0 = dryL[index]!,
+        link = links[index]!
+      links[index] = linked
+      const xl = left.play(l0 + p.bleed * (r0 - l0), Math.min(1, dl * 1.5 + wrinkle), 1 - dl, mains, link)
+      const xr = right.play(r0 + p.bleed * (l0 - r0), Math.min(1, dr * 1.5 + wrinkle * 0.6), 1 - dr, mains, link)
+      const dl0 = dryL[index]!,
         dr0 = dryR[index]!
       dryL[index] = L
       dryR[index] = R
-      fade += smooth * (+(mix > 0) - fade)
+      if (filling) filling--
+      else fade += smooth * (+(mix > 0) - fade)
       if (mix <= 0 && fade < 1e-6) fade = 0
       if (mix > 0) blend += smooth * (mix - blend)
       const mono = Math.max(p.mono, p.check) * 0.5
@@ -468,24 +481,31 @@ export function cassetteKernel(
       write++
     }
   }
+  /** Starts from silence in the middle of the music. The first sound is out after the whole
+   * delay, 512 frames. A fade that ran before that would be half open when the sound jumps in. */
+  function enter() {
+    filling = latency
+  }
   // Source has the same latency at both magnetic rates. Rotate its small
   // delay into the fresh kernel only at activation, never at preparation.
   // The recorded signal, print layer, and filter histories stay private.
-  function receiveSource(l: Float32Array, r: Float32Array, start: number, level: number) {
+  function receiveSource(l: Float32Array, r: Float32Array, start: number, level: number, wait: number) {
     for (let i = 0; i < latency; i++) {
       const at = (start + i) % latency
       dryL[i] = l[at]!
       dryR[i] = r[at]!
     }
     fade = level
+    filling = wait
   }
   function passSource(receive: typeof receiveSource) {
     if (p?.source !== 1) return false
-    receive(dryL, dryR, write % latency, fade)
+    receive(dryL, dryR, write % latency, fade, filling)
     return true
   }
   return {
     process,
+    enter,
     receiveSource,
     passSource,
     mastering,

@@ -21,6 +21,7 @@ export class WarpGesture {
   constructor(
     private readonly redraw: () => void,
     private readonly save: (values: Patch, expected: Patch) => void,
+    private readonly context: readonly string[] = ['tone', 'mode', 'warp', 'warpStyle'],
   ) {}
 
   get active() {
@@ -53,7 +54,7 @@ export class WarpGesture {
   preview(patch: Patch) {
     const drag = this.drag
     if (!drag || drag.cancelled) return
-    const keys = ['tone', 'mode', 'warp', 'warpStyle', ...drag.pointers.values(), ...Object.keys(drag.edit)]
+    const keys = [...this.context, ...drag.pointers.values(), ...Object.keys(drag.edit)]
     if (keys.some(key => patch[key] !== drag.start[key])) {
       drag.cancelled = true
       return
@@ -93,7 +94,15 @@ export class WarpGesture {
       expected[key] = original
       values[key] = value
     }
-    if (!drag.cancelled && Object.keys(values).length) this.save(values, expected)
+    if (!drag.cancelled && Object.keys(values).length) {
+      // A recall can reach the rack between the last paint and pointerup.
+      // Check the same fields at the instant the host accepts the edit.
+      for (const key of this.context) {
+        const value = drag.start[key]
+        if (value !== undefined) expected[key] = value
+      }
+      this.save(values, expected)
+    }
     this.redraw()
   }
 }

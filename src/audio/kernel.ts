@@ -56,8 +56,9 @@ export function compiledAudioKernel(inlineBase64: string) {
 }
 
 /** Only a new user request may clear a failed compile. Outstanding requests stay put. */
-export function resetFailedAudioKernels() {
-  for (const [key, entry] of programs) if (entry.failure) programs.delete(key)
+export function resetFailedAudioKernels(only?: string) {
+  for (const [key, entry] of programs)
+    if (entry.failure && (only === undefined || only === key)) programs.delete(key)
 }
 
 /** Small embedded kernels used by synchronous host operations. Never call this in

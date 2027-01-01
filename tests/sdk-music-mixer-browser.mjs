@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict'
 import { launchChrome } from './launch-chrome.mjs'
 
-/** The last edit restores the previous tick's value. A deferred update
- * alone would see no change, even if the gain were still moving down. */
+/** Reverse to the previous tick's value, then land on a different
+ * setting so a frozen mirror cannot satisfy the endpoint checks. */
 async function liveDry(page, mixer) {
-  const levels = [-12.3, -23.7, -6]
+  const levels = [-12.3, -23.7, -6, -17.2]
   const probe = await mixer.evaluateHandle(async (el, levels) => {
     const { project, transport, desktop } = window.waterfallMusic
     desktop.close('midi')
     const bus = project.tracks.audio[0]
     const key = 'audioMix' + bus + 'Dry'
-    project.tune({ [key]: levels.at(-1) })
+    project.tune({ [key]: -6 })
     await transport.play()
     if (!transport.playing) throw Error(transport.error || 'Playback failed')
     await el.selectSource(bus)
@@ -20,17 +20,21 @@ async function liveDry(page, mixer) {
       .shadowRoot.querySelector('audio-fader[mode=Dry]').shadowRoot.querySelector('input')
     const fader = range('.generators'), mirror = range('.editor')
     const calls = [], set = AudioParam.prototype.setTargetAtTime
+    let index = -1, before
     // Record only this synchronous burst. No timer, paint or transport
     // tick can deliver any of these targets on behalf of the gesture.
     AudioParam.prototype.setTargetAtTime = function (value, at, tau) {
-      calls.push({ param: this, value, at })
+      calls.push({ param: this, value, at, tau, index, before, now: ctx.currentTime })
       return set.call(this, value, at, tau)
     }
     const live = []
     try {
-      for (const db of levels) {
+      for (const [i, db] of levels.entries()) {
         fader.valueAsNumber = db
+        index = i
+        before = ctx.currentTime
         fader.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
+        index = -1
         live.push(project.live[key])
       }
     } finally {
@@ -39,6 +43,10 @@ async function liveDry(page, mixer) {
     const gain = calls.find(call => Math.abs(call.value - 10 ** (levels[0] / 20)) < 1e-6)?.param
     if (!gain) throw Error(key + ' did not reach the running graph during input')
     const changes = calls.filter(call => call.param === gain)
+    for (const [i, move] of changes.entries()) {
+      if (move.index !== i || move.tau !== .004 || !(move.before <= move.at && move.at <= move.now))
+        throw Error('Dry did not start on the input clock in Chrome: ' + JSON.stringify(move))
+    }
     const targets = changes.map(({ value }) => Math.round(200 * Math.log10(value)) / 10)
     const read = () => ({
       saved: project.settings[key], values: [fader.valueAsNumber, mirror.valueAsNumber],

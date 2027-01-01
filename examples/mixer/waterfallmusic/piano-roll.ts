@@ -120,6 +120,7 @@ export class PianoRoll extends SequencePanel {
   private grid(channel: number, track: number, title: string) {
     const { sequence: s, chord } = this
     const { length, notes } = s.written(track)
+    const bar = s.length
     const { project } = this.transport
     const owner = () => project.rollId(channel, track)
     const source = owner()
@@ -130,7 +131,7 @@ export class PianoRoll extends SequencePanel {
         // A release may race removal, rerouting, undo or another editor's write.
         if (!this.isConnected || currentTarget !== this.renderRoot.querySelector('roll-grid')) return
         if (this.track !== track || this.channel !== channel || this.sequence !== s) return
-        if (owner() !== source || !this.installed(channel, track)) return
+        if (s.length !== bar || owner() !== source || !this.installed(channel, track)) return
         const current = s.written(track)
         if (current.length !== length || !alike(current.notes, notes)) return
         s.setNotes(track, detail)

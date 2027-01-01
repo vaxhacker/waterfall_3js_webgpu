@@ -36,9 +36,13 @@ const taps = Float32Array.from({ length: radius * resolution + 2 }, (_, i) => {
   return i ? (Math.sin(x) / x) * (0.5 + 0.5 * Math.cos((Math.PI * t) / radius)) : 1
 })
 
+function interpolate(data: Float32Array, i: number, j: number, fraction: number) {
+  return data[i]! + (data[j]! - data[i]!) * fraction
+}
+
 function linear(data: Float32Array, x: number, last: number) {
   const i = Math.floor(x)
-  return data[i]! + (data[Math.min(i + 1, last)]! - data[i]!) * (x - i)
+  return interpolate(data, i, Math.min(i + 1, last), x - i)
 }
 
 // Share filtered levels of a loaded recording across voices. Every
@@ -269,6 +273,17 @@ export class WarpReader {
         this.windows.count === old.count
       ) {
         this.windows.resume(old)
+        // Moving the timing markers keeps the running windows. Preserve
+        // any earlier grain change's fade too. Restarting it on each
+        // movement would eventually drop a still-audible older head.
+        if (
+          (this.style !== 3 || this.windows.gate === old.gate) &&
+          (this.style !== 5 || this.windows.mix === old.mix)
+        ) {
+          this.previous = previous.previous
+          this.fade = previous.fade
+          return
+        }
       }
       // Crossfade engine changes and fresh window schedules at the same
       // source position. Never retain an unbounded chain on a slider drag.
@@ -472,9 +487,10 @@ export class WarpReader {
       lo,
       stride,
       pairs,
+      hi,
     )
     for (let pos = lo, index = 0; pos <= hi; pos += stride, index++) {
-      const difference = scores && index < pairs * 2 ? scores[index]! : this.difference(a, pos, step)
+      const difference = scores ? scores[index]! : this.difference(a, pos, step)
       const value = difference + 0.003 * ((pos - exact) / radius) ** 2
       if (value < score) {
         score = value
@@ -483,9 +499,12 @@ export class WarpReader {
     }
     // At unit stride every integral candidate has already been compared.
     if (stride === 1 && Number.isInteger(lo) && Number.isInteger(best)) return best
-    const near = best
-    for (let pos = Math.max(lo, near - stride); pos <= Math.min(hi, near + stride); pos++) {
-      const value = this.difference(a, pos, step) + 0.003 * ((pos - exact) / radius) ** 2
+    const from = Math.max(lo, best - stride)
+    const to = Math.min(hi, best + stride)
+    const fine = scores && this.search!.spliceNeighbors(from, to)
+    for (let pos = from, index = 0; pos <= to; pos++, index++) {
+      const difference = fine ? fine[index]! : this.difference(a, pos, step)
+      const value = difference + 0.003 * ((pos - exact) / radius) ** 2
       if (value < score) {
         score = value
         best = pos
@@ -571,6 +590,17 @@ export class WarpReader {
     const last = this.len - 1
     if (!this.looping && last > 0 && (x < 0 || x > last))
       x = last - Math.abs(last - (Math.abs(x) % (2 * last)))
+    if (!this.looping && this.stride <= 2 && last > 0) {
+      // windowRead has already reflected this position into the trim. The
+      // two channels share a frame pair and exactly the same fraction.
+      const pos = this.origin + x * this.direction
+      const i = Math.floor(pos)
+      const j = Math.min(i + 1, this.direction < 0 ? this.origin : this.origin + last)
+      const fraction = pos - i
+      this.left = interpolate(this.l, i, j, fraction)
+      this.right = this.l === this.r ? this.left : interpolate(this.r, i, j, fraction)
+      return
+    }
     this.read(x)
   }
 
@@ -675,6 +705,12 @@ export class WarpReader {
     if (!this.looping && this.time > this.frames - this.ramp)
       this.edge = Math.max(0, (this.frames - this.time) / this.ramp)
     this.time++
+  }
+
+  // The loop clock may have gone around many times. Play tail starts
+  // at the folded position on this pass, measured in output frames.
+  tailFrames(position: number) {
+    return this.frames - this.at(position)
   }
 
   // Measured on the output clock. A marker can change the rate of travel

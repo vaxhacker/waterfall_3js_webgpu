@@ -4,10 +4,10 @@ import { turnstileDry } from '@waterfallmusic/sdk/devices/turnstile'
 import { recording } from '@waterfallmusic/sdk/devices/tape'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
-import { channelNumbers } from '@waterfallmusic/sdk/sequence'
-import { defaultsFor, chainDevice } from '@waterfallmusic/sdk/devices/bank'
+import { defaultsFor, chainDevice, copyOf } from '@waterfallmusic/sdk/devices/bank'
 import { chainCycles, type MidiChain } from '@waterfallmusic/sdk/midi-effects'
 import {
+  channelNumbers,
   inputNotes,
   type AudioFrame,
   type Control,
@@ -674,9 +674,17 @@ export type ChannelJob = ChannelPlan & { signature: string }
 export type ChannelResult = Pick<RenderedPart, 'channel' | 'opening' | 'prefix'> &
   Stereo & { signature: string }
 
-// These instruments also publish gesture traces to their open panels via
-// the project's EventTarget. A separate renderer cannot deliver those.
-const panelHistory = new Set(['abyssal', 'driftbank', 'onewave', 'phasewell'])
+// These devices also leave gesture traces or the clock of their own pass for
+// their open panels, see playerNotes. A separate renderer cannot deliver those.
+const panelHistory = new Set([
+  'abyssal',
+  'cirrusbay',
+  'driftbank',
+  'frostmill',
+  'onewave',
+  'phasewell',
+  'stillroom',
+])
 
 /** Independent live changes only. Chosen bars, multiple scores and
  * receiver effects keep their existing render with its complete history. */
@@ -731,6 +739,21 @@ export function channelRenderer() {
       ...(prefix && { prefix }),
     }
   }
+}
+
+// The repeat pass is rounded up. Each earlier pass starts on its nearest
+// whole frame, including tiled channels. Preserve tile's multiplication order.
+export function matchesChannel(job: ChannelJob, part: ChannelResult | undefined) {
+  if (!part || part.channel !== job.channel || part.signature !== job.signature) return false
+  const { opening, prefix, left, right } = part
+  if (prefix !== undefined && (!Number.isSafeInteger(prefix) || prefix < 1 || opening === undefined))
+    return false
+  const cycles = opening === undefined ? 0 : 1 + (prefix ?? 0)
+  const frame = (n: number) => Math.round(n * job.rounds * job.seconds * rate)
+  const lead = frame(cycles)
+  if (cycles && (!job.loop || opening !== (lead - frame(cycles - 1)) / rate)) return false
+  const length = lead + Math.ceil(job.rounds * job.seconds * rate)
+  return left?.length === length && right?.length === length
 }
 
 /** Submit the result to the same signature check as a previous live voice.
@@ -913,13 +936,13 @@ function mixChannel<B extends Channels>(
     for (const { passes } of signals.values())
       for (const { left, right } of passes) for (const side of [left, right]) settleReceiver(side)
   /** Render one device on, through its passes and into the one that repeats. */
-  const runOn = (d: Device, params: Patch, passes: readonly Stereo[], seam: number, since = 0) => {
+  const runOn = (id: string, passes: readonly Stereo[], seam: number, since = 0) => {
     const own = scores.length - 1
     const first = passes.length - 2
     const earlier = pressed.slice(0, own).map((lap, i) => ({ ...lap, ...passes[i]! }))
     const again = passes.slice(own, first)
-    const repeats = { ...frame, ...passes[first + 1]! }
-    renderOn(d, params, repeats, passes[first]!, seam, earlier, again, since)
+    const repeats = { ...frame, ...passes[first + 1]!, copy: copyOf(id) }
+    renderOn(chainDevice(id)!, patches[id]!, repeats, passes[first]!, seam, earlier, again, since)
   }
   // The buses whose sound now runs on from the first pass into the next.
   const ringing = new Set<Bus>()
@@ -933,26 +956,28 @@ function mixChannel<B extends Channels>(
     const ends = cyclic && (rings || index >= last)
     const params = patches[id]!
     const seam = seamOf(id)
+    const copy = copyOf(id)
     if (d.kind === 'effect') {
       for (const [source, { passes }] of signals) {
         if (seam) {
           ringing.add(source)
           const since = settled.get(source) ?? 0
-          runOn(d, params, passes, seam, since)
+          runOn(id, passes, seam, since)
           settled.set(source, since + (d.settles?.(params, cycleFrame) ?? 0))
           continue
         }
         if (frame.part)
-          renderBars(d, params, { ...frame, ...passes.at(-1)! }, frame.part, passes.slice(0, -1))
+          renderBars(d, params, { ...frame, ...passes.at(-1)!, copy }, frame.part, passes.slice(0, -1))
         else if (!several && passes.length === 2 && samePass(passes[0]!, passes[1]!)) {
           // Same score, same input and no carried effect state.
           const opening = passes[0]!
           const repeat = passes[1]!
-          d.render!(params, { ...frame, ...opening })
+          d.render!(params, { ...frame, ...opening, copy })
           repeat.left.set(opening.left)
           repeat.right.set(opening.right)
         } else
-          for (const [n, pass] of passes.entries()) d.render!(params, { ...(pressed[n] ?? frame), ...pass })
+          for (const [n, pass] of passes.entries())
+            d.render!(params, { ...(pressed[n] ?? frame), ...pass, copy })
         if (!cyclic) continue
         if (ringing.has(source) && passes[1]) join(passes)
         else if (source === 'Synth' ? ends : flows || index === last)
@@ -980,7 +1005,7 @@ function mixChannel<B extends Channels>(
         // Only its own delays count here, or an edit to an effect would render it again.
         const own = starts.slice(0, scores.length - 1 + heardIn(due(id), seam))
         passes = [...own.map((start, i) => blank(starts[i + 1]! - start)), blank(length)]
-        runOn(d, params, passes, seam)
+        runOn(id, passes, seam)
       } else {
         const follow = both && !frame.part && d.followsLaps
         const played = frames.map((lap, i) => {
@@ -991,6 +1016,7 @@ function mixChannel<B extends Channels>(
           renderPass(d, params, prior, {
             ...lap,
             ...pass,
+            copy,
             ...(next && next !== scores[i] && { following: next }),
             ...(opening && { opening }),
           })

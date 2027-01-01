@@ -395,8 +395,10 @@ export function frostSource() {
         this.engine = kernel(sampleRate, plan, split, field, ${pulseQueue.toString()})
         const receive = data => {
           if (!data) this.running = false
-          else if (data.patch) this.engine.configure(data.patch)
-          else if (data.held) this.engine.load(data.held)
+          else if (data.patch) {
+            this.engine.configure(data.patch)
+            if (data.held) this.engine.load(data.held)
+          }
           else if ('cancel' in data) this.engine.cancel(data.cancel)
           else this.engine.pulse(data.time, data.step)
         }
@@ -417,8 +419,12 @@ const install = audioModule(frostSource)
 
 function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, address = 'frosthold'): Processor {
   const input = ctx.createGain()
+  // Restored exposures go along with the settings. A block between two messages could report
+  // the exposures that are heard now, and the shelf would lose the old ones.
   type Event =
-    { time: number; step: number } | { patch: Patch } | { cancel: number } | { held: readonly Float32Array[] }
+    | { time: number; step: number }
+    | { patch: Patch; held?: readonly Float32Array[] | undefined }
+    | { cancel: number }
   const shelf = soundShelf<Exposures>(ctx, address, strip)
   let pending: Event[] = []
   let node: AudioWorkletNode | undefined
@@ -449,18 +455,21 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, addres
     input,
     ready,
     update(p) {
-      if (closed || (last && device.dials.every(d => d.key === 'spectrum' || p[d.key] === last?.[d.key])))
+      if (closed) return
+      // Undo can bring back other exposures without moving a dial.
+      const restored = keeps(p) && shelf.restored()
+      if (last && !restored && device.dials.every(d => d.key === 'spectrum' || p[d.key] === last?.[d.key]))
         return
       const first = !last
       last = { ...p }
-      send({ patch: last })
+      let held: readonly Float32Array[] | undefined
       if (!keeps(p)) shelf.drop()
-      else if (first) {
+      else if (first || restored) {
         const sound = shelf.read()
         // Another number asks for a new Capture.
-        if (sound?.take === p.take)
-          send({ held: sound!.parts.map(part => retune(part, sound!.rate, ctx.sampleRate)) })
+        if (sound?.take === p.take) held = sound!.parts.map(part => retune(part, sound!.rate, ctx.sampleRate))
       }
+      send({ patch: last, held })
     },
     pulse(_p, frame) {
       if (!closed) send({ time: frame.time, step: frame.step })

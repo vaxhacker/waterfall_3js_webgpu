@@ -6,7 +6,7 @@ import { deviceForAudit, m } from './gpu-commands.mjs'
 const nextTurn = () => new Promise(resolve => setImmediate(resolve))
 const bundle = await quickPasses()
 
-function page(t, fetch, path = '?lite=quick') {
+function page(t, fetch, path = '?lite=quick', requestAdapter) {
   const device = deviceForAudit()
   const jobs = [], modules = []
   const make = device.createShaderModule.bind(device)
@@ -25,7 +25,7 @@ function page(t, fetch, path = '?lite=quick') {
   for (const [key, value] of Object.entries({
     fetch,
     GPUShaderStage: { VERTEX: 1, FRAGMENT: 2, COMPUTE: 4 },
-    navigator: { gpu: { requestAdapter: async () => adapter } },
+    navigator: { gpu: { requestAdapter: requestAdapter ?? (async () => adapter) } },
     screen: { width: 3440, height: 1280 },
     matchMedia: () => ({ matches: false }),
     location: new URL(path, 'https://test.invalid/'),
@@ -123,6 +123,21 @@ test('a rejected early pipeline retries just that pass from the live descriptor'
   assert.deepEqual(retried, [live.pool.label])
 })
 
+test('a release reload uses the same Quick shaders before and after the update marker is cleared', async t => {
+  const path = '?lite=quick&cascade-update=0123456789abcdef'
+  const { device, jobs } = page(t, async () => new Response(bundle.text), path)
+  assert.equal(m.quickOpening(location), true)
+  assert.equal(m.quickOpening(new URL('?lite=quick&cascade-update=', location)), true)
+  for (const suffix of ['#p=a', '&other=1', '&lite=detail'])
+    assert.equal(m.quickOpening(new URL(path + suffix, location)), false, suffix)
+  location.searchParams.delete('cascade-update')
+  assert.equal(m.quickOpening(location), true)
+  await nextTurn()
+  assert.equal(jobs.length, 3)
+  const live = await m.pipelinePlan(device, 'bgra8unorm', true, 'Real', true).prepare()
+  assert.equal(jobs.filter(job => job.label === live.pool.label).length, 1)
+})
+
 test('a scene hash skips the early file and terrain bytes have one consumer', async t => {
   const requests = []
   page(t, async url => {
@@ -215,4 +230,38 @@ test('a stalled opening cannot hold editor shaders indefinitely', async t => {
   t.mock.timers.tick(800)
   await nextTurn()
   assert.equal(jobs.length, 3)
+})
+
+test('a repeated opening shares the device and the early shader work', async t => {
+  const { device } = page(t, async () => new Response(bundle.text))
+  let starts = 0
+  const start = () => ++starts
+  m.startPipelines(start)
+  m.startOpening()
+  m.startPipelines(start)
+  assert.equal((await m.takeGraphics()).device, device)
+  await m.takePipelines()
+  assert.equal(starts, 1)
+})
+
+test('a second canvas cannot take pipelines from a retired device', async t => {
+  const { device } = page(t, async () => new Response(bundle.text))
+  m.startPipelines(first => ({ device: first }))
+  assert.equal((await m.takeGraphics()).device, device)
+  // The first canvas could not create a context.
+  const fresh = deviceForAudit()
+  navigator.gpu.requestAdapter = async () => ({
+    features: new Set(), limits: { maxTextureDimension2D: 8192 }, requestDevice: async () => fresh,
+  })
+  assert.equal((await m.takeGraphics()).device, fresh)
+  assert.equal(await m.takePipelines(), undefined)
+})
+
+test('a graphics failure retires the waiting worker before a retry can claim it', async t => {
+  page(t, async () => new Response(bundle.text), '?lite=1#scene', async () => null)
+  let stopped = false
+  globalThis.waterfallOpening.terrain = { terminate() { stopped = true } }
+  await assert.rejects(m.takeGraphics(), { name: 'WebGPUUnavailable' })
+  assert.ok(stopped)
+  assert.equal(m.takeTerrainWorker(), undefined)
 })

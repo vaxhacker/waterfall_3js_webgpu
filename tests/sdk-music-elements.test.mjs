@@ -1268,6 +1268,80 @@ test('playback only advances the chain clock and pad lights until an edit replac
   for (const view of views) view.remove()
 })
 
+/** A new song in a page of its own, and the chains of its tracks. */
+async function copies(t) {
+  const { outputFiles: [code] } = await bundle(`import '@waterfallmusic/sdk/track-chain'
+    export { addTo } from '@waterfallmusic/sdk/chain-place'
+    export { MusicProject } from '@waterfallmusic/sdk/project'
+    export { renderDevices } from '@waterfallmusic/sdk/devices/audio'`)
+  const { api, window } = fixture(t, code.text)
+  window.ResizeObserver = window.IntersectionObserver
+  window.AudioBuffer = class {
+    constructor({ length }) { this.data = [new window.Float32Array(length), new window.Float32Array(length)] }
+    getChannelData(side) { return this.data[side] }
+  }
+  const project = new api.MusicProject()
+  t.after(() => project.close())
+  const channel = project.addMidiTrack()
+  const show = async (playing, position) => {
+    const transport = Object.assign(new window.EventTarget(), { project, playing, position })
+    const view = Object.assign(window.document.createElement('music-track-chain'), { project, transport, channel })
+    window.document.body.append(view)
+    t.after(() => view.remove())
+    await view.updateComplete
+    return view
+  }
+  return { api, project, channel, show }
+}
+
+test('choosing a page in one copy of a device leaves the other copy on its own page', async t => {
+  const { api, project, channel, show } = await copies(t)
+  const view = await show(false, 0)
+  for (const [model, group] of [['driftbank', '.dbPages'], ['etchbox', '.ebTabs'], ['frostmill', '.panelMode']]) {
+    for (let i = 0; i < 2; i++) api.addTo(project, channel, 'chain:' + model)
+    await view.updateComplete
+    const pages = () => [...view.shadowRoot.querySelectorAll(`[data-model=${model}] ${group}`)]
+      .map(tabs => [...tabs.querySelectorAll('input')].findIndex(input => input.checked))
+    assert.deepEqual(pages(), [0, 0], model)
+    view.shadowRoot.querySelectorAll(`[data-model=${model}] ${group}`)[1].querySelectorAll('input')[1].click()
+    assert.deepEqual(pages(), [0, 1], model)
+  }
+})
+
+test('two One Waves on a track each draw a cursor in their own recording', async t => {
+  const { api, project, channel, show } = await copies(t)
+  const { sequence } = project
+  sequence.clock(120, 16)
+  sequence.setStep(channel, 1, { note: 60, velocity: 100, gate: 100 })
+  for (const tone of [0, 3]) {
+    const uid = api.addTo(project, channel, 'chain:onewave')
+    sequence.editChain(channel, { configure: uid.slice(uid.indexOf(':', 2) + 1), patch: { tone } })
+  }
+  api.renderDevices(project, project, [], true)
+  const view = await show(true, .02)
+  const heads = [...view.shadowRoot.querySelectorAll('music-one-wave')].map(panel => panel.playhead?.index)
+  assert.deepEqual(heads, [0, 0])
+})
+
+test('an effect panel shows the notes it plays by after Transpose joins the chain', async t => {
+  const { api, project, channel, show } = await copies(t)
+  const { sequence } = project
+  sequence.clock(120, 16)
+  sequence.setStep(channel, 1, { note: 60, velocity: 100, gate: 100 })
+  for (const id of ['glassfin', 'turnstile']) api.addTo(project, channel, 'chain:' + id)
+  // With keys, an even note holds Splice and an odd one holds Glide.
+  sequence.editChain(channel, { configure: 'turnstile', patch: { trigger: 1 } })
+  const view = await show(true, .02)
+  const held = () => [...view.shadowRoot.querySelectorAll('.turnstile-head[data-lit=true]')]
+    .map(head => head.getAttribute('aria-label'))
+  assert.deepEqual(held(), ['Splice Held'])
+  api.addTo(project, channel, 'chain:pitch')
+  sequence.editChain(channel, { set: { semitones: 1 } })
+  await view.updateComplete
+  assert.deepEqual(sequence.score(channel).notes.map(hit => hit.note), [61])
+  assert.deepEqual(held(), ['Glide Held'])
+})
+
 test('Constellation faces share one score per lap and read live tuning on their own clock', async t => {
   const { outputFiles: [code] } = await bundle(`import '@waterfallmusic/sdk/track-chain'
     export { panelSettings } from '@waterfallmusic/sdk/constellation/faces/host'
@@ -1464,4 +1538,37 @@ test('a rack window edits only the device still on its original track', async t 
   murmur.choose('Dawn chorus')
   murmur.root.querySelector('[title="Next formation"]').click()
   assert.deepEqual(murmur.slot(), added)
+})
+
+function quickStroke(window, surface) {
+  surface.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 })
+  surface.setPointerCapture = () => {}
+  for (const [type, clientX] of [['pointerdown', 0], ['pointerup', 99]]) {
+    surface.dispatchEvent(Object.assign(new window.MouseEvent(type, {
+      clientX, clientY: 1, bubbles: true, cancelable: true,
+    }), { pointerId: 4, isPrimary: true }))
+  }
+}
+
+test('Trail Glass includes the release point without a move event', t => {
+  const { api, roots: [a], window } = fixture(t)
+  const trail = api.fresh('trailglass')
+  trail.patch.tool = 0
+  const paths = []
+  api.render(api.devicePanel({ trailglass: trail }, 'trailglass', rack => paths.push(rack.trailglass.patch)), a)
+  quickStroke(window, a.querySelector('svg[data-drawing]'))
+  assert.equal(paths.length, 1)
+  assert.equal(paths[0]['count' + trail.patch.edit], 2)
+})
+
+test('Cellarium paints through the release without a move event', t => {
+  const { api, roots: [b], window } = fixture(t)
+
+  const effect = api.deviceBank.get('cellarium')
+  const seed = { ...api.defaultsFor(effect), seed0: 0 }
+  const score = { length: 16, bars: 1, tempo: 120, channel: 1, notes: [], controls: [] }
+  const rows = []
+  api.render(api.rackPanel(effect, score, seed, patch => rows.push(patch.seed0)), b)
+  quickStroke(window, b.querySelector('.cm-pen'))
+  assert.deepEqual(rows, [2 ** seed.seedSize - 1])
 })

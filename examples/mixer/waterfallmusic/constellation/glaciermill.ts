@@ -1,4 +1,5 @@
 import { recordingChanged } from '@waterfallsim/studio/scene/held-sound'
+import { playbackBatch } from '@waterfallsim/studio/scene/playback-batch'
 import { gestureAt } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Frame, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
 import {
@@ -442,9 +443,6 @@ const release = 0.6
 const polyphony = 8
 /** The snow sings 220 Hz at its own speed, and this is the key of that pitch. */
 const ownKey = 57
-/** Two offline blocks of 1024 frames at 48 kHz, with a few ms to spare. */
-const ahead = 0.05
-
 function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
   const input = ctx.createChannelSplitter(2)
   const taps = [ctx.createAnalyser(), ctx.createAnalyser()] as const
@@ -570,7 +568,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
   }
 
   function feed(p: Patch) {
-    const to = ctx.currentTime + ahead
+    // Keep two offline blocks ready. Live, a single output callback can
+    // consume more than that before the page sees the clock move again.
+    const to = ctx.currentTime + Math.max(0.05, playbackBatch(ctx) + 0.032)
     for (const voice of notes.voices) voice.feed(p, to)
   }
 
@@ -812,7 +812,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
       notes.room(voice.at)
       // Always book the opening pair. Cover one tick here and leave
       // the next tick's work until the rest of the chord has started.
-      notes.add(voice).feed(p, Math.max(voice.at + 0.001, ctx.currentTime + ahead / 2))
+      const first = Math.max(0.025, playbackBatch(ctx) + 0.016)
+      notes.add(voice).feed(p, Math.max(voice.at + 0.001, ctx.currentTime + first))
     },
     recall: notes.recall,
     pulse(p, f) {

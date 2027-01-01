@@ -6,12 +6,13 @@ import { deferred } from './deferred.mjs'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['equalizer', 'audio-timing', 'converter-kernel', 'insert-design', 'insert']
-      .map(name => `export * from './src/sim/${name}'`).join('\n'),
+    contents: ['equalizer', 'audio-timing', 'converter-kernel', 'insert-design', 'insert', 'insert-path']
+      .map(name => `export * from './src/sim/${name}'`).join('\n') +
+      "\nexport { onAudioKernelFailure } from '@waterfallsim/sdk/audio/kernel'",
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', minify: true,
 })
-const { createEqualizer, eqPlan, inputEQDefaults, outputEQDefaults, mixTiming, rackSeconds, deviceKeys, immediate, delayBank, localPatch, channelIds, converterDelay, createInsert } =
+const { createEqualizer, eqPlan, inputEQDefaults, outputEQDefaults, mixTiming, rackSeconds, deviceKeys, immediate, delayBank, localPatch, channelIds, converterDelay, createInsert, insertPath, onAudioKernelFailure } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('all strips reserve the active EQ kernel exactly once and release it on bypass or removal', () => {
@@ -308,10 +309,62 @@ test('a flat linear EQ reserves delay without admitting dry sound on a parallel 
 function workletStub(node, param) {
   return class {
     constructor() {
-      Object.assign(this, node(), { parameters: { get: param }, port: { postMessage() {}, close() {} } })
+      Object.assign(this, node(), { parameters: { get: param }, port: {
+        postMessage(data) { if (data === 'prepare') this.onmessage({ data: 'prepared' }) }, close() {},
+      } })
     }
   }
 }
+
+test('a Tape insert never substitutes dry audio on failed startup or a live processor fault', async t => {
+  const previous = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+  })
+  const errors = []
+  t.after(onAudioKernelFailure(error => errors.push(error.message)))
+  for (const startup of [true, false]) {
+    const { ctx, node, param } = graph(48000)
+    ctx.audioWorklet = { async addModule() {} }
+    const units = []
+    globalThis.AudioWorkletNode = class extends workletStub(node, param) {
+      constructor(_ctx, name, { processorOptions }) {
+        super()
+        assert.equal(name, 'cascade-tape')
+        assert.equal(processorOptions.sumInput, true)
+        units.push(this)
+        if (startup) this.port.postMessage = () => this.onprocessorerror()
+      }
+    }
+    const source = node(), cue = node()
+    const wires = new Set([cue])
+    source.connect = target => { wires.add(target); return target }
+    source.disconnect = target => assert.ok(wires.delete(target))
+    const path = insertPath('Master', ['Tape'], source, ctx.destination)
+    const settings = { audioTapeBypass: 0, audioTapeMix: 100, audioTapeMachine: 8 }
+    const update = () => path.update(settings, 0, true, false)
+    update()
+    assert.deepEqual([...wires], [cue], 'no dry copy while loading')
+    await path.deck.ready
+    assert.equal(units.length, 1)
+    if (!startup) {
+      assert.equal(path.deck.state, 'active')
+      assert.deepEqual([...wires], [cue, units[0]])
+      units[0].onprocessorerror()
+    }
+    assert.deepEqual([...wires], [cue])
+    assert.equal(path.deck.state, 'unavailable')
+    assert.match(errors.at(-1), startup ? /Tape.*Master.*startup failed/ : /Tape.*Master.*processing failed/)
+    update()
+    assert.equal(path.deck.ready, undefined, 'a later tick cannot restart a failed processor')
+    assert.deepEqual([...wires], [cue])
+    path.update({ ...settings, audioTapeBypass: 1 }, 0, true, false)
+    assert.equal(wires.size, 2, 'explicit bypass opens the direct wire')
+    path.close()
+    assert.deepEqual([...wires], [cue])
+  }
+})
 
 test('converter clock and residual tap enter the mix together after loading in either order', async () => {
   const previous = globalThis.AudioWorkletNode
@@ -786,7 +839,10 @@ test('a strip hands the choices of its host to every worklet that reads them, an
           super()
           const history = [processorOptions[options[name]]]
           seen.set(name, history)
-          this.port.postMessage = frame => history.push(frame[options[name]])
+          this.port.postMessage = frame => {
+            if (frame === 'prepare') return this.port.onmessage({ data: 'prepared' })
+            history.push(frame[options[name]])
+          }
         }
       }
       const rack = createInsert('Drone', node(), ctx.destination)

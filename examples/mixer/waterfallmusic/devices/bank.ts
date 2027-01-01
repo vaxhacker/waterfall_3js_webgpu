@@ -163,6 +163,10 @@ if (deviceBank.size !== installed.length) throw Error('Duplicate device identifi
 export function chainModel(id: string) {
   return id.replace(/~[1-9][0-9]{0,14}$/, '')
 }
+/** Only the other slots need a name to tell them from the first, see Slot. */
+export function copyOf(id: string) {
+  return chainModel(id) === id ? undefined : id
+}
 export function chainDevice(id: string) {
   return deviceBank.get(chainModel(id))
 }

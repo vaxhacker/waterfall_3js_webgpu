@@ -36,6 +36,34 @@ export class Glide {
   }
 }
 
+/** Frames in which a step sinks to nothing, 6 ms as for a head that jumps. */
+const landing = Math.round(RATE * 0.006)
+
+/** Joins two sounds where one ends and the other begins in the middle of a wave. The step
+ * between them becomes an offset that sinks away. Without a cut every sample stays as it is. */
+export class Join {
+  private last = 0
+  private offset = 0
+  /** Frames until the offset is gone. */
+  private left = 0
+  private due = false
+
+  /** The next sample does not go on from the last one. */
+  cut() {
+    this.due = true
+  }
+  next(x: number) {
+    if (this.due) {
+      this.due = false
+      this.offset = this.last - x
+      this.left = landing
+    }
+    if (this.left) x += this.offset * (0.5 - 0.5 * Math.cos((Math.PI * this.left--) / landing))
+    this.last = x
+    return x
+  }
+}
+
 export interface Circuit {
   set(c: FourStrip): void
   /** Processes one block of BLOCK frames in place. */

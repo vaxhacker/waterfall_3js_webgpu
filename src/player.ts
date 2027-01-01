@@ -1,4 +1,5 @@
 import { Matrix4, PerspectiveCamera, Vector3, WebGPUCoordinateSystem } from 'three'
+import { firstAdapter } from '@waterfallsim/studio/graphics/first-adapter'
 import { loadingPipeline } from '@waterfallsim/studio/graphics/loading-pipeline'
 import { playerControls } from '@waterfallsim/studio/graphics/player-controls'
 
@@ -8,9 +9,10 @@ declare const PLAYER_LAND: string
 const query = new URLSearchParams(location.search)
 const copy = query.get('present') === 'copy'
 const native = query.get('pixels') === 'native'
+const download = new AbortController()
 
 async function ravine() {
-  const response = await fetch(PLAYER_LAND)
+  const response = await fetch(PLAYER_LAND, { signal: download.signal })
   if (!response.ok || !response.body) throw Error('The landscape could not be loaded.')
   const bytes = await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
   const [bank, indices, water, version] = new Uint32Array(bytes, 0, 4)
@@ -31,6 +33,7 @@ let stopped = false
 function failure(error: unknown) {
   if (stopped) return
   stopped = true
+  download.abort()
   controls.hidden = true
   status.hidden = false
   status.textContent = error instanceof Error ? error.message : 'Could not start the waterfall.'
@@ -38,7 +41,7 @@ function failure(error: unknown) {
 }
 
 async function graphics() {
-  const adapter = await navigator.gpu?.requestAdapter()
+  const adapter = await firstAdapter()
   if (!adapter) throw Error('WebGPU is unavailable. Enable hardware acceleration and reload.')
   const device = await adapter.requestDevice()
   device.addEventListener('uncapturederror', event => failure(Error(event.error.message)))
@@ -57,6 +60,8 @@ async function play() {
     graphics(),
     ravine(),
   ])
+  // Device loss can win the race with the last chunk of the landscape.
+  if (stopped) return
   const fallback = copy ? portableSurface(canvas, device) : undefined
   const direct = fallback ? undefined : canvas.getContext('webgpu')
   direct?.configure({ device, format, alphaMode: 'opaque' })

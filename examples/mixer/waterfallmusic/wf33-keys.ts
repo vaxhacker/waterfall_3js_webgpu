@@ -149,7 +149,7 @@ export class Wf33Keys extends EventTarget {
 
   private open(port?: number): Run {
     const speaker = port === undefined ? undefined : this.speakers.get(port)?.notes
-    const ctx = speaker?.ctx ?? openPreview({ latencyHint: 'interactive' })
+    const ctx = speaker?.ctx ?? openPreview({ latencyHint: 'interactive' }, 'instrument')
     try {
       const run: Run = {
         ...instrument(ctx.sampleRate, this.project),

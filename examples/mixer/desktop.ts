@@ -54,8 +54,14 @@ export class DuetDesktop extends LitElement {
     @media (max-width: 1679px) {
       :host([data-music]) nav button:is([data-id=octopus],[data-id=notes],[data-id=lfo],[data-id=bindings],[data-id=four]) span {display:none}
     }
+    @media (max-width: 1479px) {
+      nav:has(button[data-id=knobs]) button[data-id=wallpaper] span {display:none}
+    }
     @media (max-width: 1319px) {
-      :host([data-music]) nav button[data-id]:not([data-id=history],[data-id=interface],[data-id=explorer]) span { display: none; }
+      :host([data-music]) nav button[data-id]:not([data-id=history],[data-id=interface],[data-id=knobs],[data-id=explorer]) span { display: none; }
+    }
+    @media (max-width: 1179px) {
+      nav button[data-id=knobs] {display:none}
     }
     @media (max-width: 1039px) {
       :host([data-music]) nav button:not(.trigger,[data-id=explorer]) span {display:none}
@@ -108,8 +114,14 @@ export class DuetDesktop extends LitElement {
     @container desk (width < 1680px) {
       nav button:is([data-id=octopus],[data-id=notes],[data-id=lfo],[data-id=bindings],[data-id=four]) span {display:none}
     }
+    @container desk (width < 1480px) {
+      nav:has(button[data-id=knobs]) button[data-id=wallpaper] span {display:none}
+    }
     @container desk (width < 1320px) {
-      nav button[data-id]:not([data-id=history],[data-id=interface],[data-id=explorer]) span {display:none}
+      nav button[data-id]:not([data-id=history],[data-id=interface],[data-id=knobs],[data-id=explorer]) span {display:none}
+    }
+    @container desk (width < 1180px) {
+      nav button[data-id=knobs] {display:none}
     }
     @container desk (width < 1040px) {
       nav button:not(.trigger,[data-id=explorer]) span {display:none}

@@ -161,6 +161,34 @@ test('cassette preparation waits for the frame and never rewinds the playing dec
   assert.deepEqual(built, [false, true])
 })
 
+// The fresh kernel is silent for 512 frames. At 44.1 and 48 kHz that is longer
+// than the 8 ms handover, so its first sound must fade in on its own.
+test('a rate or format change in the middle of a tone never clicks', () => {
+  const still = { ...flat, Machine: 8, Mix: 100, ShellBed: 0, ShellModNoise: 0 }
+  for (const host of [44100, 48000, 96000]) for (const mode of ['insert', 'wet'])
+    for (const [before, after] of [[{}, { ShellRate: 1 }], [{ ShellRate: 1 }, {}], [{ Machine: 0 }, {}]]) {
+      const length = 128 * Math.round(host * .4 / 128), change = 128 * Math.round(host * .3 / 128)
+      const tone = Float32Array.from({ length }, (_, i) => .3 * Math.sin(2 * Math.PI * 110 * i / host))
+      const out = new Float32Array(length), other = out.slice()
+      const deck = m.createTapeDeck(host, { mode })
+      for (let i = 0; i < length; i += 128) {
+        const x = tone.subarray(i, i + 128)
+        deck.process({ ...still, ...(i < change ? before : after) }, x, x, out.subarray(i, i + 128), other.subarray(i, i + 128))
+      }
+      // The largest move from one frame to the next. An insert adds the direct tone.
+      const step = (from, to) => {
+        let most = 0
+        for (let i = from; i < to; i++) {
+          const direct = mode === 'insert' ? tone[i] - tone[i - 1] : 0
+          most = Math.max(most, Math.abs(out[i] - out[i - 1] + direct))
+        }
+        return most
+      }
+      const usual = step(change - 1024, change), most = step(change, length)
+      assert.ok(most < 3 * usual, [host, mode, JSON.stringify(after), most / usual].join(' '))
+    }
+})
+
 test('Source stays sample exact through cold and primed rate switches, including mid-fade', () => {
   const serialized = runInNewContext(m.tapeDeckSource())
   for (const options of [{}, { mode: 'insert' }]) {
@@ -184,5 +212,55 @@ test('Source stays sample exact through cold and primed rate switches, including
       assert.deepEqual(play(deck, ShellRate), expected)
       start += length
     }
+  }
+})
+
+test('a change of recorder or magnetic rate during a note goes through silence without a jump', () => {
+  const size = 128, blocks = 120, change = 60
+  // A 100 Hz tone at 0.4 moves by 0.0052 from one frame to the next. The machines keep their own gain and
+  // time, and no more than that may be added when one takes over from the other.
+  for (const mode of ['insert', 'wet']) for (const [from, to] of [
+    [{ Machine: 0 }, { Machine: 8 }], [{ Machine: 6 }, { Machine: 8 }], [{ Machine: 8 }, { Machine: 0 }],
+    [{ ShellRate: 0 }, { ShellRate: 1 }], [{ ShellRate: 1 }, { ShellRate: 0 }],
+  ]) {
+    // A change that hits a zero of the wave hides the jump.
+    for (let phase = 0; phase < 4; phase++) {
+      const deck = m.createTapeDeck(rate, { mode })
+      const l = new Float32Array(size), x = l.slice(), y = l.slice()
+      let last = 0, jump = 0
+      for (let block = 0; block < blocks; block++) {
+        for (let i = 0; i < size; i++)
+          l[i] = .4 * Math.sin(2 * Math.PI * (100 * (block * size + i) / rate + phase / 4))
+        deck.process({ ...frame, ShellBed: 0, ...from, ...block >= change && to }, l, l, x, y)
+        for (let i = 0; i < size; i++) {
+          const out = x[i] + (mode === 'insert' ? l[i] : 0)
+          if (block >= change - 10) jump = Math.max(jump, Math.abs(out - last))
+          last = out
+        }
+      }
+      assert.ok(jump < .0105, mode + ' ' + JSON.stringify(to) + ' jumps by ' + jump)
+    }
+  }
+})
+
+test('a linked record gain changes on the tape and at replay for the same moment of the music', () => {
+  const size = 128, change = 120
+  // Well below the knee, so that the tape itself hardly changes the level.
+  const settings = { ...frame, ShellBed: 0, ShellModNoise: 0, ShellMemory: 0 }
+  for (const [from, to] of [[13, 0], [0, 13], [6, -6]]) {
+    const deck = m.createTapeDeck(rate)
+    const l = new Float32Array(size), x = l.slice(), y = l.slice()
+    let steady = 0, loud = 0, low = Infinity
+    for (let block = 0; block < 180; block++) {
+      for (let i = 0; i < size; i++) l[i] = .01 * Math.sin(2 * Math.PI * 1000 * (block * size + i) / rate)
+      deck.process({ ...settings, Record: block < change ? from : to }, l, l, x, y)
+      const level = Math.max(...x.map(Math.abs))
+      if (block === change - 1) steady = level
+      if (block >= change) {
+        loud = Math.max(loud, level)
+        low = Math.min(low, level)
+      }
+    }
+    assert.ok(loud < steady * 1.12 && low > steady / 1.12, from + ' to ' + to + ' dB: ' + [low / steady, loud / steady])
   }
 })

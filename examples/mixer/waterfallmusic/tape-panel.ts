@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from 'lit'
 import { live } from 'lit/directives/live.js'
 import '@waterfallmusic/sdk/key'
 import { guard } from 'lit/directives/guard.js'
+import { rangeKey } from '@waterfallsim/studio/ui/knob-response'
 import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
 import { makeConfig, type FourConfig } from '@waterfallmusic/sdk/four-model'
 
@@ -129,7 +130,7 @@ function dial([key, title, min, max, step]: Param) {
       return html`<div class="pot">
       <div class="turn">
         <i class="dial" style="--turn:${degrees}deg"></i>
-        <input type="range" data-dial=${key} min=${min} max=${max} step=${step}
+        <input type="range" @keydown=${rangeKey} data-dial=${key} min=${min} max=${max} step=${step}
           .value=${live(String(value))} aria-label=${title} aria-valuetext=${text}
           title="${title} · Drag to turn · Shift for fine control · Double-click to reset"
           @pointerdown=${(e: PointerEvent) => drag.start(e, value)}

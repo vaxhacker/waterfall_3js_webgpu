@@ -74,28 +74,40 @@ export class KnobPreferences extends EventTarget {
   constructor(private readonly page: boolean) {
     super()
     if (!page) return
+    const selected = this.readBank()
+    if (typeof selected === 'string' && this.presets.has(selected)) this.selected = selected
+  }
+  // Refresh the shared bank before a write. A background tab must not erase
+  // new names or resurrect deleted ones when the performer switches presets.
+  private readBank(): unknown {
     try {
       const state = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
-      if (state && Array.isArray(state.saved)) {
+      for (const id of this.presets.keys()) if (!factory.has(id)) this.presets.delete(id)
+      if (Array.isArray(state?.saved)) {
         for (const entry of state.saved) {
           if (!Array.isArray(entry)) continue
           const [name, p] = entry
           if (validName(name) && !factory.has(name) && valid(p)) this.presets.set(name, p)
         }
-        if (this.presets.has(state.selected)) this.selected = state.selected
       }
       this.persistent = true
+      return state?.selected
     } catch {
-      /* Storage can be disabled for embedded and local pages. */
+      this.persistent = false
+      return undefined
     }
   }
   choose(name: string) {
-    if (!this.presets.has(name)) return
-    this.selected = name
+    if (this.persistent) this.readBank()
+    this.select(name)
+  }
+  private select(name: string) {
+    if (this.presets.has(name)) this.selected = name
+    else if (!this.presets.has(this.selected)) this.selected = 'Original'
     if (this.page) {
       try {
         const saved = [...this.presets].filter(([id]) => !factory.has(id))
-        localStorage.setItem(storageKey, JSON.stringify({ selected: name, saved }))
+        localStorage.setItem(storageKey, JSON.stringify({ selected: this.selected, saved }))
         this.persistent = true
       } catch {
         this.persistent = false
@@ -106,8 +118,9 @@ export class KnobPreferences extends EventTarget {
   edit(change: Partial<KnobResponse>) {
     const p = { ...(this.response ?? lab), ...change }
     if (!valid(p)) return
+    if (this.persistent) this.readBank()
     this.presets.set(draft, p)
-    this.choose(draft)
+    this.select(draft)
   }
   canSave(name: string) {
     return (
@@ -115,13 +128,22 @@ export class KnobPreferences extends EventTarget {
     )
   }
   save(name: string) {
-    if (!this.canSave(name)) return
-    this.presets.set(name.trim(), this.response)
-    this.choose(name.trim())
+    const p = this.response
+    if (!p || !this.canSave(name)) return false
+    if (this.persistent) this.readBank()
+    if (this.presets.has(name.trim())) {
+      this.dispatchEvent(new Event('change'))
+      return false
+    }
+    this.presets.set(name.trim(), p)
+    this.select(name.trim())
+    return true
   }
   remove(name: string) {
-    if (!factory.has(name) && this.presets.delete(name))
-      this.choose(this.selected === name ? 'Lab Custom' : this.selected)
+    if (factory.has(name)) return
+    if (this.persistent) this.readBank()
+    this.presets.delete(name)
+    this.select(this.selected === name ? 'Lab Custom' : this.selected)
   }
 }
 
@@ -225,7 +247,7 @@ class KnobSettings extends LitElement {
   }
   private toggle(label: string, key: 'octaves' | 'accelerate' | 'slider', on: string, off: string) {
     const pressed = !!this.settings.response![key]
-    return html`<button class="toggle" aria-pressed=${pressed} @click=${() =>
+    return html`<button class="toggle" @click=${() =>
       this.settings.edit(key === 'slider' ? { slider: pressed ? 0 : 320 } : { [key]: !pressed })}>
       ${label} <b>${pressed ? on : off}</b></button>`
   }
@@ -262,9 +284,7 @@ class KnobSettings extends LitElement {
     const saved = list.filter(id => !factory.has(id))
     const user = !factory.has(s.selected)
     const save = () => {
-      if (!s.canSave(this.name)) return
-      s.save(this.name)
-      this.name = ''
+      if (s.save(this.name)) this.name = ''
     }
     return html`<section>
       <header>Global response <small>${s.persistent ? 'This browser' : 'This session'}</small></header>
@@ -279,6 +299,7 @@ class KnobSettings extends LitElement {
         }
       </div>
       ${saved.length ? html`<div class="saved">${saved.map(pick)}</div>` : nothing}
+      ${s.presets.has(draft) ? html`<small>Edited holds one draft. Save a named copy before you make other edits.</small>` : nothing}
       ${
         s.response
           ? html`<div class="save">
@@ -318,7 +339,7 @@ export function knobSettingsApp(shell: HTMLElement, page: boolean, signal: Abort
     id: 'knobs',
     title: 'Knob Settings',
     description: 'Global knob, slider, wheel and arrow response.',
-    icon: 'sliders',
+    icon: 'meter',
     width: 760,
     view: () => html`<music-knob-settings data-no-tips .settings=${settings}></music-knob-settings>`,
   }

@@ -1,10 +1,12 @@
+import { audioProcessorFailure } from '@waterfallsim/sdk/audio/kernel'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
-import { PadPlayer, padSoundsFor, padStrikePatch } from '@waterfallmusic/sdk/devices/legowelt-pads'
+import { PadPlayer, padStrikeMessage } from '@waterfallmusic/sdk/devices/legowelt-pads'
+import { padsFor, padSettings, response, sameWarp, warpSettings } from '@waterfallmusic/sdk/devices/pad-voice'
 import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
 import { musicOutput, openPreview, refillPreview } from '@waterfallmusic/sdk/output'
 import { openOutput, speakerReady } from '@waterfallsim/studio/scene/audio-output'
 
-// The fallback starts the first block immediately. Allow its next refill
+// Block-only SDK hosts start the first block in this turn. Allow the next refill
 // to wait up to 45 ms, including time spent painting the pad.
 const blockLength = 0.008
 const refillDelay = 0.045
@@ -17,57 +19,69 @@ const previewGain = 0.5
 
 type Light = (pad: number, slice: number) => void
 type Reply =
+  | { type: 'error'; message: string }
   | { type: 'light'; rev: number; pad: number; slice: number; turn: number }
   | { type: 'ack' | 'idle'; rev: number }
 
 function disconnect(node: AudioWorkletNode) {
   node.onprocessorerror = null
   node.port.onmessage = null
-  node.port.postMessage({ type: 'stop' })
+  node.port.onmessageerror = null
+  try {
+    node.port.postMessage({ type: 'stop' })
+  } catch {
+    // A broken port must not prevent disconnecting the speaker.
+  }
   node.port.close()
   node.disconnect()
 }
 
 // A module can load successfully but fail in the processor constructor.
-// Until it answers, the original gestures remain available to the block player.
+// Release the queued gestures only after a positive reply.
 async function padNode(
   ctx: AudioContext,
   root: number,
   turns: Uint32Array,
-  loaded: Promise<boolean>,
+  loaded: Promise<{ error: unknown } | undefined>,
   active: () => boolean,
 ) {
   let node: AudioWorkletNode | undefined
   let waiting = true
   let timer: number | undefined
   const start = async () => {
-    if (!(await loaded) || !waiting || !active()) return false
+    const failure = await loaded
+    if (!waiting || !active()) return
+    if (failure) throw Error('pad module load failed', { cause: failure.error })
     const live = new AudioWorkletNode(ctx, 'music-pad', {
       numberOfInputs: 0,
       outputChannelCount: [2],
       processorOptions: { root, turns, gain: previewGain },
     })
     node = live
-    return new Promise<boolean>(resolve => {
-      live.onprocessorerror = () => resolve(false)
+    return new Promise<AudioWorkletNode>((resolve, reject) => {
+      live.onprocessorerror = () => reject(Error('pad processor startup failed'))
+      live.port.onmessageerror = () => reject(Error('unreadable pad startup reply'))
       live.port.onmessage = ({ data }) => {
-        if (data.type === 'ready') resolve(true)
+        if (data.type === 'ready') resolve(live)
+        else if (data.type === 'error') reject(Error(data.message))
       }
       live.connect(ctx.destination)
     })
   }
   try {
-    const timeout = new Promise<boolean>(done => {
-      timer = window.setTimeout(() => done(false), 150)
+    const timeout = new Promise<never>((_, reject) => {
+      timer = window.setTimeout(() => reject(Error('pad processor startup timed out')), 150)
     })
-    if ((await Promise.race([start(), timeout])) && active()) return node
-  } catch {
-    // Hosts may reject construction or connection after accepting the module.
+    const ready = await Promise.race([start(), timeout])
+    if (ready && active()) {
+      node = undefined
+      return ready
+    }
   } finally {
     waiting = false
     window.clearTimeout(timer)
+    if (node) disconnect(node)
   }
-  if (node) disconnect(node)
 }
 
 // For dry audition the worklet keeps playing while the
@@ -81,10 +95,10 @@ export class PadInput {
   private readonly lights = new Map<number, Light>()
   private revision = 0
   private idle?: number
-  private unavailable = false
   // Convert timestamps recorded before the speaker opened to its audio clock.
   private offset = 0
   private readonly timing = new Map<number, { settings: Patch; tempo: number }>()
+  private readonly struck = new Set<number>()
   // A slow series of presses still cycles through the slices, even when
   // each sound finishes and gives back its audio context between strikes.
   private readonly turns = new Uint32Array(16)
@@ -93,9 +107,10 @@ export class PadInput {
   // While the speaker or processor starts, keep the rhythm and hold
   // duration of each gesture. A new live strike supersedes waiting hits.
   private opening = false
+  private firstBlock = false
   private deadline?: number
   private readonly stateChanged = () => {
-    if (this.context?.state === 'closed') this.stop()
+    if (this.context?.state === 'closed') this.close()
   }
   private readonly waiting = new Set<{
     id: string
@@ -112,17 +127,32 @@ export class PadInput {
   private held = new Map<string, { id: string; late: boolean }>()
   private strikes = 0
 
+  private fail(stage: string, cause?: unknown) {
+    // Never replay a possibly audible strike after a processor fault.
+    // Only a fresh press may open another processor.
+    this.close()
+    audioProcessorFailure('Drumwelt', stage, cause)
+  }
+
+  private send(message: unknown) {
+    try {
+      this.node!.port.postMessage(message)
+    } catch (cause) {
+      this.fail('pad command failed', cause)
+    }
+  }
+
   private listen(node: AudioWorkletNode) {
     this.node = node
     node.onprocessorerror = () => {
-      if (this.node !== node) return
-      // Never replay a possibly audible strike after a processor fault.
-      // The next strike uses the block player.
-      this.unavailable = true
-      this.close()
+      if (this.node === node) this.fail('pad processor stopped')
+    }
+    node.port.onmessageerror = () => {
+      if (this.node === node) this.fail('unreadable pad processor reply')
     }
     node.port.onmessage = ({ data }: MessageEvent<Reply>) => {
       if (this.node !== node) return
+      if (data.type === 'error') return this.fail(data.message)
       if (data.type === 'light') {
         this.turns[data.pad] = data.turn
         this.lights.get(data.rev)?.(data.pad, data.slice)
@@ -138,31 +168,39 @@ export class PadInput {
   }
 
   private async open(ctx: AudioContext, root: number, active: () => boolean) {
-    const source =
-      !this.unavailable &&
-      ctx.audioWorklet &&
-      typeof AudioWorkletNode !== 'undefined' &&
-      typeof document !== 'undefined' &&
-      document.getElementById?.('music-pad-processor')?.textContent
+    const page = typeof document === 'undefined' ? undefined : document
+    const script = page?.getElementById?.('music-pad-processor')
+    const source = script?.textContent
+    if (!source && (script || page?.getElementById?.('waterfallmusic')))
+      return this.fail('pad processor script missing')
+    if (source && (!ctx.audioWorklet || typeof AudioWorkletNode === 'undefined'))
+      return this.fail('pad processor needs AudioWorklet')
     this.opening = !!musicOutput.value.speaker || !!source
     // Resume inside the original gesture. Load in parallel with speaker selection.
     const output = openOutput(ctx, active)
     const loaded =
       source &&
       audioModule(() => source)(ctx).then(
-        () => true,
-        () => false,
+        () => undefined,
+        (error: unknown) => ({ error }),
       )
     await output
     if (!active()) return
     if (loaded) {
-      const node = await padNode(ctx, root, this.turns, loaded, active)
-      if (!active()) {
-        if (node) disconnect(node)
+      let node: AudioWorkletNode | undefined
+      try {
+        node = await padNode(ctx, root, this.turns, loaded, active)
+      } catch (cause) {
+        if (active())
+          this.fail('pad setup failed · ' + (cause instanceof Error ? cause.message : String(cause)), cause)
         return
       }
-      if (node) this.listen(node)
-      else this.unavailable = true
+      if (!node) return
+      if (!active()) {
+        disconnect(node)
+        return
+      }
+      this.listen(node)
       // The listener might have switched outputs again during installation.
       await speakerReady(ctx)
       if (!active()) return
@@ -187,10 +225,14 @@ export class PadInput {
 
   down(face: Face, note: number, velocity: number, key: string, light: Light) {
     if (!face.audition || typeof AudioContext === 'undefined') return
+    // A rejected hit must not open the speaker, occupy the replay queue
+    // or start the free LFO clock in either preview path.
+    const layers = padsFor(face.patch, note)
+    if (!layers.some(pad => response(padSettings(face.patch, pad), velocity))) return
     if (!this.context) {
       let ctx: AudioContext
       try {
-        ctx = openPreview({ latencyHint: 'interactive' })
+        ctx = openPreview({ latencyHint: 'interactive' }, 'instrument')
       } catch {
         return
       }
@@ -214,7 +256,7 @@ export class PadInput {
     const late = this.opening
     const id = this.held.get(key)?.id ?? String(++this.strikes)
     this.held.set(key, { id, late })
-    // A strike below the threshold of its pad is none.
+    for (const pad of layers) this.struck.add(pad)
     let heard = false
     const play = (stamp?: number) => {
       if (this.node) {
@@ -223,7 +265,7 @@ export class PadInput {
         if (!late) this.timing.clear()
         const rev = ++this.revision
         this.lights.set(rev, light)
-        this.node.port.postMessage({
+        this.send({
           type: 'down',
           key: id,
           rev,
@@ -232,8 +274,7 @@ export class PadInput {
           note,
           velocity,
           tempo: face.tempo,
-          patch: padStrikePatch(face.patch, note),
-          sounds: padSoundsFor(face.patch, note, this.sent),
+          ...padStrikeMessage(face.patch, note, this.sent),
         })
         return
       }
@@ -247,10 +288,24 @@ export class PadInput {
       this.waiting.add({ id, at: performance.now(), strike: true, play })
       return
     }
-    play()
-    if (this.node) return
+    try {
+      play()
+    } catch (cause) {
+      return this.fail('pad strike failed', cause)
+    }
+    if (this.node || !this.context) return
     if (heard) for (const old of this.waiting) if (old.strike) this.waiting.delete(old)
-    this.fill()
+    if (this.queued.size) return this.fill()
+    if (this.firstBlock) return
+    // Collect the entire chord before committing the first output buffer.
+    // A stop or speaker change can retire this context during the same turn.
+    this.firstBlock = true
+    const ctx = this.context
+    queueMicrotask(() => {
+      if (this.context !== ctx) return
+      this.firstBlock = false
+      this.fill()
+    })
   }
 
   up(key: string) {
@@ -260,8 +315,7 @@ export class PadInput {
     if (!player || !strike) return
     const { id, late } = strike
     const play = (stamp?: number) => {
-      if (this.node)
-        this.node.port.postMessage({ type: 'up', key: id, rev: ++this.revision, at: this.when(stamp) })
+      if (this.node) this.send({ type: 'up', key: id, rev: ++this.revision, at: this.when(stamp) })
       else player.up(id)
     }
     if (this.node && !this.opening) return play(late ? performance.now() : undefined)
@@ -279,27 +333,52 @@ export class PadInput {
     }
   }
 
+  // A layered note or an earlier held key can still be running behind the
+  // selected pad. Its tempo and any restored markers belong to its own reader.
+  retimeOthers(selected: number, before: Face, next: Face) {
+    if (before.tempo === next.tempo && before.patch === next.patch) return
+    for (const pad of this.struck) {
+      if (pad === selected) continue
+      const settings = padSettings(next.patch, pad)
+      if (before.tempo !== next.tempo || !sameWarp(padSettings(before.patch, pad), settings))
+        this.warp(pad, settings, next.tempo)
+    }
+  }
   warp(pad: number, settings: Patch, tempo: number) {
     if (!this.player || this.idle !== undefined) return
     // The panel also paints on a new slice or beat. Send only changes.
     const old = this.timing.get(pad)
-    if (old?.tempo === tempo && Object.keys(settings).every(key => settings[key] === old.settings[key]))
-      return
-    this.timing.set(pad, { settings, tempo })
-    if (this.node && !this.opening) this.warpNow(pad, settings, tempo)
+    if (old?.tempo === tempo && sameWarp(settings, old.settings)) return
+    const timing = warpSettings(settings)
+    this.timing.set(pad, { settings: timing, tempo })
+    if (this.node && !this.opening) this.warpNow(pad, timing, tempo)
   }
 
   private warpNow(pad: number, settings: Patch, tempo: number) {
-    this.node!.port.postMessage({ type: 'warp', pad, settings, tempo, rev: ++this.revision, at: this.when() })
+    this.send({ type: 'warp', pad, settings, tempo, rev: ++this.revision, at: this.when() })
   }
 
   private fill() {
+    try {
+      this.renderBlocks()
+    } catch (cause) {
+      this.fail('pad preview render failed', cause)
+    }
+  }
+
+  private renderBlocks() {
     const ctx = this.context!
     const frames = Math.round(ctx.sampleRate * blockLength)
     const seconds = frames / ctx.sampleRate
     const next = refillPreview(ctx, seconds, refillDelay, this.queued, this.next, () => {
       // Between two strikes that wait there can be silence.
-      const more = [...this.waiting].some(({ strike }) => strike)
+      let more = false
+      for (const event of this.waiting) {
+        if (event.strike) {
+          more = true
+          break
+        }
+      }
       this.replay()
       this.replayed += seconds * 1000
       const player = this.player
@@ -328,7 +407,6 @@ export class PadInput {
   }
 
   readonly stop = () => {
-    this.unavailable = false
     this.turns.fill(0)
     this.close()
   }
@@ -349,9 +427,11 @@ export class PadInput {
       if (ctx.state !== 'closed') void ctx.close().catch(() => {})
     }
     this.queued.clear()
+    this.firstBlock = false
     this.opening = false
     this.waiting.clear()
     this.timing.clear()
+    this.struck.clear()
     this.fresh.clear()
     this.held.clear()
     delete this.events

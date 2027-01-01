@@ -3,6 +3,7 @@
 // audio clock, its message port and per-quantum output arrays.
 import assert from 'node:assert/strict'
 import { sameSamples } from './transport/pcm.mjs'
+import { gunzipSync } from 'node:zlib'
 import { resolveObjectURL } from 'node:buffer'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
@@ -14,7 +15,7 @@ const page = await mixerPage('waterfallmusic')
 const api = await bundle(`
   export { StepSequence } from '@waterfallmusic/sdk/sequence'
   export { BackgroundChannels } from '@waterfallmusic/sdk/devices/background'
-  export { channelJobs, renderDevices } from '@waterfallmusic/sdk/devices/audio'
+  export { channelJobs, channelRenderer, renderDevices } from '@waterfallmusic/sdk/devices/audio'
   export { PadInput } from '@waterfallmusic/sdk/devices/pad-input'
   export { pads, PadPlayer } from '@waterfallmusic/sdk/devices/legowelt-pads'
   export { padSettings } from '@waterfallmusic/sdk/devices/pad-voice'
@@ -28,11 +29,12 @@ function embedded(id) {
   assert.match(page.slice(page.lastIndexOf('<', start), body), /<script .*type="text\/plain"/)
   const end = page.indexOf('</script>', body)
   assert.ok(end > body)
-  return page.slice(body, end)
+  const header = page.slice(page.lastIndexOf('<', start), body)
+  return { textContent: page.slice(body, end), dataset: { compression: header.match(/data-compression="(.*?)"/)?.[1] } }
 }
 
 function globals(t, values) {
-  values.document = { getElementById: id => ({ textContent: embedded(id) }) }
+  values.document = { getElementById: embedded }
   const saved = Object.keys(values).map(key => [key, globalThis[key]])
   t.after(() => {
     for (const [key, value] of saved) {
@@ -43,25 +45,23 @@ function globals(t, values) {
   Object.assign(globalThis, values)
 }
 
-test('a missing gzip decoder or blocked script reports failure before the first job', async () => {
-  for (const decoder of [undefined, DecompressionStream]) {
+test('both embedded workers reject unreadable input before a request number is available', () => {
+  for (const id of ['wf33-edit-worker', 'music-channel-worker']) {
+    const { textContent, dataset } = embedded(id)
+    const source = dataset.compression ? gunzipSync(Buffer.from(textContent, 'base64')).toString() : textContent
     const replies = []
-    const self = { postMessage: data => replies.push(data) }
-    let imported = false
-    await runInNewContext(embedded('music-channel-worker'), {
-      self, Blob, Response, URL, atob, DecompressionStream: decoder,
-      importScripts() { imported = true; throw Error('blocked') },
-    })
-    assert.equal(imported, !!decoder)
+    const self = { postMessage: message => replies.push(message) }
+    runInNewContext(source, { self })
+    self.onmessageerror()
     assert.equal(replies.length, 1)
     assert.equal(replies[0].error, true)
-    assert.equal(replies[0].id, undefined)
+    assert.equal(replies[0].input, true)
     assert.equal(self.onmessage, null)
   }
 })
 
-test('only ordered channel progress extends a busy render, at most three times', t => {
-  let worker, error, cancelled = 0
+test('only ordered channel progress extends a busy render, at most three times', async t => {
+  let worker, error, sent, cancelled = 0
   const timers = []
   globals(t, {
     clearTimeout() {}, // Dispatch even cancelled callbacks explicitly below.
@@ -72,19 +72,26 @@ test('only ordered channel progress extends a busy render, at most three times',
     } },
     Worker: class {
       constructor() { worker = this }
-      postMessage(request) { this.request = request }
+      postMessage(request) {
+        this.request = request
+        if (request.id !== undefined) sent()
+      }
       terminate() { this.closed = true }
       report(checkpoint, id = this.request.id) { this.onmessage({ data: { id, checkpoint } }) }
     },
   })
   const renderer = new api.BackgroundChannels()
   renderer.onFailure = e => { error = e }
-  const start = count => {
+  const start = async count => {
+    // The shipped script is compressed. Begin the progress simulation only
+    // once the worker has received this job, after its sample bank.
+    const posted = new Promise(resolve => { sent = resolve })
     error = undefined
     const jobs = Array.from({ length: count }, () => ({}))
     assert.ok(renderer.render(jobs, () => assert.fail('partial render'), () => cancelled++))
+    await posted
   }
-  start(16)
+  await start(16)
   assert.equal(worker.request.checkpoints, 3)
   worker.report(1, worker.request.id - 1)
   assert.equal(timers.length, 1)
@@ -100,19 +107,84 @@ test('only ordered channel progress extends a busy render, at most three times',
   assert.equal(worker.closed, true)
   assert.equal(cancelled, 1)
   for (const [count, reports] of [[1, [1]], [2, [1, 2]], [16, [1, 1]], [16, [2]], [16, [1, 2, 3, 4]]]) {
-    start(count)
+    await start(count)
     for (const value of reports) worker.report(value)
     assert.match(error.message, /invalid progress/)
     assert.equal(renderer.busy, false)
   }
   assert.equal(cancelled, 6)
-  start(4)
+  await start(4)
   worker.report(1)
   renderer.close()
   worker.report(2)
   timers.at(-1)()
   assert.equal(cancelled, 7)
   assert.ifError(error)
+})
+
+test('an unavailable decoder fails the job before launching a worker', async t => {
+  let opened = 0
+  globals(t, { window: globalThis, Worker: class { constructor() { opened++ } }, DecompressionStream: undefined })
+  const renderer = new api.BackgroundChannels()
+  const error = new Promise(resolve => { renderer.onFailure = resolve })
+  assert.ok(renderer.render([{}], () => assert.fail('rendered a failed request')))
+  assert.match((await error).message, /gzip decompression is unavailable/)
+  assert.equal(renderer.busy, false)
+  assert.equal(opened, 0)
+})
+
+test('an inflating request cannot create a worker or fault a newer request after Stop', async t => {
+  const streams = []
+  let opened = 0
+  globals(t, {
+    window: globalThis,
+    Worker: class { constructor() { opened++ } },
+    Response: class {
+      blob() {
+        const deferred = Promise.withResolvers()
+        streams.push(deferred)
+        return deferred.promise
+      }
+    },
+  })
+  const renderer = new api.BackgroundChannels()
+  const faults = []
+  renderer.onFailure = e => faults.push(e.message)
+  const submit = () => assert.ok(renderer.render([{}], () => assert.fail('cancelled')))
+  submit()
+  renderer.close()
+  submit()
+  renderer.close()
+  submit()
+  streams[0].resolve(new Blob(['']))
+  streams[1].reject(Error('old'))
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(renderer.busy, true)
+  assert.deepEqual(faults, [])
+  assert.equal(opened, 0)
+  streams[2].reject(Error('current'))
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(renderer.busy, false)
+  assert.equal(faults.length, 1)
+  assert.match(faults[0], /current/)
+})
+
+test('a matching channel signature cannot hide lost samples or a bad loop boundary', t => {
+  globals(t, { AudioBuffer: Sound })
+  const sequence = new api.StepSequence()
+  sequence.clock(137, 8)
+  sequence.editChain(2, { add: 'legowelt' })
+  sequence.setStep(2, 1, { note: 36, velocity: 110 })
+  const jobs = api.channelJobs({ sequence, receiver: { tuning: 442, channel: 0 } }, true, [])
+  assert.equal(jobs.length, 1)
+  const part = api.channelRenderer()(jobs[0])
+  const renderer = new api.BackgroundChannels()
+  const accept = change => renderer.accept({ jobs }, { parts: [{ ...part, ...change }] })
+  assert.equal(accept({})[0].buffer.length, part.left.length)
+  assert.throws(() => accept({ left: part.left.slice(1), right: part.right.slice(1) }), /Invalid channel/)
+  for (const change of [{ prefix: -1 }, { prefix: 0.5 }, { prefix: 1, opening: undefined },
+    { opening: Infinity }, { opening: 1 / 48000 }])
+    assert.throws(() => accept(change), /Invalid channel/)
 })
 
 test('the shipped channel worker transfers both drum passes and never reuses a stale effect edit', async t => {
@@ -128,14 +200,6 @@ test('the shipped channel worker transfers both drum passes and never reuses a s
           const buffers = options?.transfer ?? options ?? []
           parentPort.postMessage({ data, transfers: buffers.length }, buffers)
         }
-        // Node lacks synchronous importScripts. Keep the real decompression
-        // stream, then hand the decoded script directly to the same context.
-        globalThis.Response = class extends Response {
-          blob() { return this.text() }
-        }
-        URL.createObjectURL = source => source
-        URL.revokeObjectURL = () => {}
-        globalThis.importScripts = source => require('node:vm').runInThisContext(source)
         workerData.text().then(source => {
           require('node:vm').runInThisContext(source)
           parentPort.on('message', data => self.onmessage({ data }))

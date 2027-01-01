@@ -26,6 +26,7 @@ const { outputFiles } = await build({
     export { MusicTransport } from '@waterfallmusic/sdk/transport'
     export { MusicProject } from '@waterfallmusic/sdk/project'
     export { musicOutput } from '@waterfallmusic/sdk/output'
+    export { onAudioKernelFailure } from '@waterfallsim/sdk/audio/kernel'
     export { playbackContext } from '@waterfallsim/studio/scene/audio-playback'
     export { bufferSizes, sampleRates } from '@waterfallsim/studio/scene/audio-preferences'
     export { choosePlayback } from '@waterfallsim/studio/scene/audio-output'
@@ -1047,6 +1048,8 @@ test('a modulated rack can refill between paints without asking for a whole pane
 
 function padWorklet(t) {
   const w = world(t), nodes = [], lights = []
+  const faults = []
+  t.after(w.onAudioKernelFailure(error => faults.push(error.message)))
   const dials = Object.fromEntries(w.pads.dials.map(({ key, value }) => [key, value]))
   const patch = { ...dials, ...w.pads.presets[0].patch }
   const events = new EventTarget()
@@ -1077,7 +1080,7 @@ function padWorklet(t) {
   }
   const down = (key = 'pad') => input.down(face, w.padNote(patch, 0), 100, key,
     (pad, slice) => lights.push([key, pad, slice]))
-  return { ...w, nodes, input, face, events, lights, down }
+  return { ...w, nodes, input, face, events, lights, down, faults }
 }
 
 test('pad worklet plays through the selected speaker and preserves gestures made during startup', async t => {
@@ -1134,7 +1137,7 @@ test('pad worklet plays through the selected speaker and preserves gestures made
   assert.equal(node.messages.length, 4, 'repainting the same control sends nothing')
   w.input.warp(0, { warp: 3 }, 124)
   assert.equal(node.messages.at(-1).tempo, 124)
-  assert.equal(first.patch['p0.level'], w.face.patch['p0.level'])
+  assert.equal(w.padSettings(first.patch, 0).level, w.face.patch['p0.level'])
   assert.equal(first.patch['p1.level'], undefined)
   assert.equal(first.sounds.length, 1)
   assert.ok(first.sounds[0][1].left.length > 0)
@@ -1157,6 +1160,43 @@ test('pad worklet plays through the selected speaker and preserves gestures made
   assert.equal(node.closed, true)
   assert.equal(node.output, undefined)
   assert.equal(ctx.state, 'closed')
+})
+
+test('compact pad messages reconstruct remapped layers, hats and edits without stale defaults', async t => {
+  const w = padWorklet(t)
+  const patch = w.face.patch
+  Object.assign(patch, { note0: 62, note4: 62, 'p0.level': 53, 'p4.pan': -17, 'p4.warpAnchor': 61.7 })
+  w.down()
+  await settle()
+  const [node] = w.nodes
+  const first = node.messages[0]
+  assert.deepEqual(first.sounds.map(([pad]) => pad), [0, 4])
+  assert.ok(Object.keys(first.patch).length < 16)
+  assert.equal(first.patch['p4.group'], 1, 'hat choke is a real override')
+  for (const pad of [0, 4]) assert.deepEqual(w.padSettings(first.patch, pad), w.padSettings(patch, pad))
+  patch['p0.level'] = 100
+  patch['p4.group'] = 0
+  w.down('next')
+  const next = node.messages.at(-1)
+  assert.equal(next.patch['p0.level'], undefined)
+  assert.equal(next.patch['p4.group'], undefined)
+  assert.equal(next.sounds.length, 0)
+  for (const pad of [0, 4]) assert.deepEqual(w.padSettings(next.patch, pad), w.padSettings(patch, pad))
+  const settings = w.padSettings(patch, 4)
+  w.input.warp(4, settings, 123)
+  const warp = node.messages.at(-1)
+  assert.equal(warp.settings.warpAnchor, 61.7)
+  assert.equal(warp.settings.grainMs, settings.grainMs)
+  assert.ok(Object.keys(warp.settings).every(key => key === 'grainMs' || key.startsWith('warp')))
+  settings.level = 9
+  w.input.warp(4, settings, 123)
+  assert.equal(node.messages.at(-1), warp, 'a non-Warp redraw sends nothing')
+  settings.warpAnchor = 52
+  w.input.warp(4, settings, 123)
+  assert.equal(node.messages.at(-1).settings.warpAnchor, 52, 'the earlier snapshot is independent')
+  w.input.warp(4, { warp: settings.warp }, 123)
+  assert.equal(node.messages.at(-1).settings.warpAnchor, undefined, 'omitted controls reset')
+  w.input.stop()
 })
 
 test('pad worklet ignores stale idle and light messages and carries the slice across outputs', async t => {
@@ -1190,12 +1230,16 @@ test('pad worklet ignores stale idle and light messages and carries the slice ac
   assert.deepEqual(w.lights, [['pad', 0, 0], ['next', 0, 1]])
   second.onprocessorerror()
   assert.equal(second.ctx.state, 'closed')
+  assert.match(w.faults[0], /Drumwelt.*processor stopped/)
   w.down('retry')
-  assert.ok(w.made.at(-1).sources.length, 'next press uses the fallback')
+  await settle()
+  assert.equal(w.nodes[2].options.processorOptions.turns[0], 2)
+  assert.deepEqual(w.nodes[2].messages.map(m => m.type), ['down'])
+  assert.equal(w.made.at(-1).sources.length, 0)
   w.input.stop()
 })
 
-test('pad worklet startup failure falls back once and a cancelled load cannot play later', async t => {
+test('pad worklet startup failure reports once and a cancelled load cannot play later', async t => {
   const w = padWorklet(t)
   let load
   w.page.worklet.addModule = () => new Promise(resolve => { load = resolve })
@@ -1207,12 +1251,15 @@ test('pad worklet startup failure falls back once and a cancelled load cannot pl
   load()
   await settle()
   assert.equal(w.nodes.length, 0)
-  assert.deepEqual(w.lights, [['retry', 0, 0]])
-  assert.ok(w.made.at(-1).sources.length)
+  assert.deepEqual(w.lights, [])
+  assert.equal(w.made.at(-1).sources.length, 0)
+  assert.equal(w.made.at(-1).state, 'closed')
+  assert.equal(w.faults.length, 1)
+  assert.match(w.faults[0], /Drumwelt.*module load failed/)
   w.input.stop()
 })
 
-test('pad worklet timeout keeps the strike and ignores a late module', async t => {
+test('pad worklet timeout discards the strike and ignores a late module', async t => {
   const w = padWorklet(t)
   let load, expire
   const timer = w.context.window.setTimeout
@@ -1226,15 +1273,17 @@ test('pad worklet timeout keeps the strike and ignores a late module', async t =
   await settle()
   expire()
   await settle()
-  assert.ok(w.made.at(-1).sources.length)
+  assert.equal(w.made.at(-1).state, 'closed')
+  assert.equal(w.made.at(-1).sources.length, 0)
+  assert.match(w.faults[0], /Drumwelt.*timed out/)
   load()
   await settle()
-  assert.deepEqual(w.lights, [['pad', 0, 0]])
+  assert.deepEqual(w.lights, [])
   assert.equal(w.nodes.length, 0)
   w.input.stop()
 })
 
-test('pad worklet constructor error gives the queued press to the block player', async t => {
+test('pad worklet constructor error retires the press and disconnects the node', async t => {
   const w = padWorklet(t)
   w.page.fault = true
   w.down()
@@ -1242,9 +1291,77 @@ test('pad worklet constructor error gives the queued press to the block player',
   const [node] = w.nodes
   assert.equal(node.closed, true)
   assert.equal(node.output, undefined)
-  assert.deepEqual(w.lights, [['pad', 0, 0]])
-  assert.ok(node.ctx.sources.length)
+  assert.deepEqual(w.lights, [])
+  assert.match(w.faults[0], /Drumwelt.*startup failed/)
+  assert.equal(node.ctx.sources.length, 0)
   w.input.stop()
+})
+
+test('pad worklet reports a failed Warp search, discards stale messages and retries only on demand', async t => {
+  const w = padWorklet(t)
+  w.down()
+  await settle()
+  const [first] = w.nodes
+  const stale = first.port.onmessage
+  first.emit({ type: 'error', message: 'Warp · WebAssembly SIMD search failed' })
+  await settle()
+  assert.equal(w.nodes.length, 1)
+  assert.equal(first.ctx.state, 'closed')
+  assert.equal(first.ctx.sources.length, 0)
+  assert.match(w.faults[0], /Drumwelt.*Warp.*SIMD search failed/)
+  w.down('next')
+  await settle()
+  stale({ data: { type: 'error', message: 'old fault' } })
+  assert.equal(w.faults.length, 1)
+  const next = w.nodes[1]
+  assert.equal(next.ctx.state, 'running')
+  assert.deepEqual(next.messages.map(m => m.type), ['down'])
+  next.port.postMessage = () => { throw new DOMException('rejected', 'DataCloneError') }
+  w.input.up('next')
+  assert.equal(next.ctx.state, 'closed')
+  assert.equal(next.closed, true)
+  assert.match(w.faults[1], /Drumwelt.*command failed/)
+  w.input.stop()
+})
+
+test('packaged Drumwelt refuses a missing pad worklet or unavailable AudioWorklet', async t => {
+  const w = padWorklet(t)
+  w.context.AudioWorkletNode = undefined
+  w.down()
+  assert.match(w.faults[0], /Drumwelt.*AudioWorklet/)
+  w.context.document.getElementById = id => id === 'waterfallmusic' ? {} : null
+  w.down()
+  await settle()
+  assert.match(w.faults[1], /Drumwelt.*script missing/)
+  assert.equal(w.nodes.length, 0)
+  assert.deepEqual(w.lights, [])
+  assert.ok(w.made.every(ctx => ctx.state === 'closed' && !ctx.sources.length))
+  w.input.stop()
+})
+
+test('a failed pad refill retires that preview and cannot affect the next press', async t => {
+  const w = world(t), faults = []
+  t.after(w.onAudioKernelFailure(error => faults.push(error.message)))
+  const patch = { preset: 0, 'p0.play': 2, 'p0.warp': 2, 'p0.warpBeats': 1 }
+  const face = { patch, tempo: 120, audition: { events: new EventTarget(), root: 440 } }
+  const input = new w.PadInput()
+  const down = key => input.down(face, w.padNote(patch, 0), 127, key, () => {})
+  down('first')
+  await settle()
+  const ctx = w.made.at(-1)
+  const [first, late] = ctx.sources
+  ctx.createBuffer = () => { throw Error('injected buffer failure') }
+  ctx.currentTime = ctx.sources.at(-1).when
+  first.onended()
+  assert.equal(ctx.state, 'closed')
+  assert.match(faults[0], /Drumwelt.*preview render failed/)
+  down('retry')
+  await settle()
+  late.onended()
+  assert.equal(faults.length, 1)
+  assert.equal(w.made.at(-1).state, 'running')
+  assert.ok(w.made.at(-1).sources.length > 0)
+  input.stop()
 })
 
 test('a slow second render cannot split the first pad hit, and hard pans have headroom', async t => {
@@ -1461,8 +1578,9 @@ test('the pads of a device play through the chosen speaker', async t => {
   assert.deepEqual([...new Set(w.from(ctx))], ['headphones'])
   input.stop()
   assert.equal(ctx.state, 'closed')
-  // What was played while it opened keeps its rhythm: one strike below the pad's
-  // threshold, then three taps, 100 ms apart, that hold their pad for a moment only.
+  // What was played while it opened keeps its rhythm: three taps, 100 ms apart, that hold
+  // their pad for a moment only. The strike before them is below the pad's threshold, so it
+  // neither sounds nor opens the speaker.
   w.page.gate = new Promise(done => { open = done })
   let now = 1000
   const clock = t.mock.method(performance, 'now', () => now)
@@ -1491,7 +1609,7 @@ test('the pads of a device play through the chosen speaker', async t => {
   const blockMs = replay.sources[0].buffer.duration * 1000
   // Dry previews leave 6 dB for overlapping hits.
   const begins = peaks.flatMap((peak, i) => (peak > 0.3 && !(peaks[i - 1] > 0.3) ? [i] : []))
-  assert.deepEqual(begins, [100, 200, 300].map(ms => Math.ceil(ms / blockMs)))
+  assert.deepEqual(begins, [0, 100, 200].map(ms => Math.ceil(ms / blockMs)))
   assert.equal(replay.state, 'closed')
 
   // A pad that is held through it sounds as long as it was held, whenever it is let go.
@@ -1589,10 +1707,11 @@ test('the pads of a device play through the chosen speaker', async t => {
   assert.ok(taps.some(loud), 'the quick tap sounds')
   input.stop()
   t.mock.restoreAll()
-  // On the system default a strike sounds at once.
+  // The default output starts the whole chord in this event loop turn.
   w.page.gate = undefined
   w.musicOutput.set({ speaker: undefined })
   input.down(face, note, 100, 'c', () => {})
+  await Promise.resolve()
   assert.deepEqual([...new Set(w.from(w.made.at(-1)))], ['default'])
   input.stop()
   w.musicOutput.set({ speaker: headphones })
@@ -1800,4 +1919,57 @@ test('a speaker picked for a controller is the same choice', async t => {
   w.musicOutput.set({ buffer: 1024 })
   await settle()
   assert.equal(w.ctx.sinkId, 'pad')
+})
+
+test('a same-tick two-pad chord starts together on the default preview output', async t => {
+  const w = world(t)
+  w.musicOutput.set({ rate: 48000, buffer: 4096 })
+  const dials = Object.fromEntries(w.pads.dials.map(({ key, value }) => [key, value]))
+  const patch = { ...dials, ...w.pads.presets[0].patch, 'p1.play': 2, 'p1.sensitivity': 1, 'p1.level': 0,
+    'p0.sensitivity': 1, 'p0.level': 100 }
+  const face = { patch, tempo: 120, channel: 1, audition: { events: new EventTarget(), root: 440 } }
+  const input = new w.PadInput()
+  try {
+    input.down(face, w.padNote(patch, 1), 100, 'quiet', () => {})
+    input.down(face, w.padNote(patch, 0), 127, 'kick', () => {})
+    await settle()
+    const ctx = w.made.at(-1)
+    const first = ctx.sources[0]
+    ctx.currentTime = first.when + first.buffer.duration
+    first.onended()
+    const attack = ctx.sources.find(s => s.buffer.getChannelData(0).some(x => Math.abs(x) > .01))
+    assert.ok(attack)
+    assert.equal(attack.when, first.when, 'the kick should be audible in the first block')
+  } finally { input.stop() }
+})
+
+for (const device of ['pads', 'keys']) test('an explicit speaker retry lets the next strike sound on ' + device, async t => {
+  const w = world(t)
+  const dials = Object.fromEntries(w.pads.dials.map(({ key, value }) => [key, value]))
+  const patch = { ...dials, ...w.pads.presets[0].patch, 'p1.play': 2, 'p1.sensitivity': 1 }
+  const face = { patch, tempo: 120, channel: 1, audition: { events: new EventTarget(), root: 440 } }
+  const input = device === 'pads' ? new w.PadInput() : new w.Wf33Keys(w.project)
+  const down = key => device === 'pads'
+    ? input.down(face, w.padNote(patch, 1), 100, key, () => {})
+    : input.press('note:60', 100)
+  try {
+    down('first')
+    await settle()
+    const before = w.made.at(-1)
+    assert.equal(before.state, 'running')
+    assert.ok(before.sources.length)
+    w.page.missing.add('headphones')
+    w.musicOutput.set({ speaker: headphones })
+    await settle()
+    assert.notEqual(before.state, 'running')
+    w.page.missing.clear()
+    w.musicOutput.set({ speaker: headphones })
+    await settle()
+    down('again')
+    await settle()
+    const after = w.made.at(-1)
+    assert.equal(after.sinkId, 'headphones')
+    assert.equal(after.state, 'running', 'a successful sink change alone does not resume a frozen preview')
+    assert.ok(after.sources.length)
+  } finally { input.stop() }
 })

@@ -22,10 +22,8 @@ export class PadEngine {
   private clockFrame = 0
   private wheel = 0
   private slide = 64
-  private a = new Float32Array(512)
-  private b = new Float32Array(512)
-  private quantumA = this.a.subarray(0, 128)
-  private quantumB = this.b.subarray(0, 128)
+  private readonly a = new Float32Array(512)
+  private readonly b = new Float32Array(512)
   constructor(
     private rate: number,
     private root: number,
@@ -182,33 +180,21 @@ export class PadEngine {
     this.clockFrame += to - from
     for (let i = from; i < to && this.sounding; i += this.a.length) {
       const size = Math.min(this.a.length, to - i)
-      // Reuse both channel views on the ordinary 128-frame worklet path.
-      const a = size === 128 ? this.quantumA : size === this.a.length ? this.a : this.a.subarray(0, size)
-      const b = size === 128 ? this.quantumB : size === this.b.length ? this.b : this.b.subarray(0, size)
-      this.mix(this.active, a, b, left, right, i)
-      if (this.fading.length) this.mix(this.fading, a, b, left, right, i)
+      this.mix(this.active, left, right, i, size)
+      if (this.fading.length) this.mix(this.fading, left, right, i, size)
     }
-    if (!from && to === left.length) protectStereo(left, right)
-    else protectStereo(left.subarray(from, to), right.subarray(from, to))
+    protectStereo(left, right, from, to)
   }
 
   // Compact in place, preserving summation order and the oldest voice
   // for the next strike. There is no per-block active or tail array.
-  private mix(
-    playing: Playing[],
-    a: Float32Array,
-    b: Float32Array,
-    left: Float32Array,
-    right: Float32Array,
-    i: number,
-  ) {
+  private mix(playing: Playing[], left: Float32Array, right: Float32Array, i: number, size: number) {
     let keep = 0
-    const size = a.length
+    const { a, b } = this
     for (let index = 0; index < playing.length; index++) {
       const v = playing[index]!
       const count = Math.min(size, v.fade)
-      if (count < size) v.voice.render(a.subarray(0, count), b.subarray(0, count))
-      else v.voice.render(a, b)
+      v.voice.render(a, b, count)
       v.started = true
       // Cut after the filter and lo-fi stage so the last held sample fades too.
       for (let j = 0; j < count; j++) {

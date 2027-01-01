@@ -182,6 +182,15 @@ export function overdub(data: Float32Array[], input: Float32Array[], mark?: Tape
   }
   return edits
 }
+
+/** Lay a copied clip over one lane. A cut can lie anywhere in a wave, so the clip blends
+ * into the old take inside its own edges, as a punch does. */
+export function paste(data: Float32Array[], clip: Float32Array, lane: number, start: number): TapeEdit[] {
+  const samples = clip.slice()
+  spliceEdges(samples, start, data[lane]!.length, data[lane])
+  return [{ lane, start, samples }]
+}
+
 /** Replace only the selected source-time span. Crossfades live inside the
  * mark, so Undo and all samples outside it stay bit-exact. */
 export function punch(data: Float32Array[], input: Float32Array[], mark: TapeMark): TapeEdit[] {
@@ -203,6 +212,27 @@ export function punch(data: Float32Array[], input: Float32Array[], mark: TapeMar
   if (!samples.some(x => Math.abs(x) > 1e-7) || !samples.every(Number.isFinite)) return []
   spliceEdges(samples, start, target.length, target)
   return [{ lane, start, samples }]
+}
+
+// A live input starts at zero, even when the destination is halfway
+// down the tape. Only blend inside the requested cut.
+export function liveTapeEdit(
+  lane: number,
+  start: number,
+  source: Float32Array,
+  target: Float32Array,
+  layer: boolean,
+  consume = false,
+): TapeEdit {
+  // Once the worklet hands off the capture we can blend in that storage.
+  // A borrowed clip or a view into the destination must stay intact.
+  const range = source.subarray(0, target.length - start)
+  const samples = consume && source.buffer !== target.buffer ? range : range.slice()
+  spliceEdges(samples, start, target.length, layer ? undefined : target)
+  if (layer) {
+    for (let i = 0; i < samples.length; i++) samples[i] = samples[i]! + target[start + i]!
+  }
+  return { lane, start, samples }
 }
 
 export type FourMessage = (FourMeter | { end: true }) & { turn: number }

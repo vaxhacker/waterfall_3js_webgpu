@@ -1,5 +1,5 @@
 import { MusicBuffering } from '@waterfallmusic/sdk/buffering'
-import { chooseSpeaker } from '@waterfallsim/studio/scene/audio-output'
+import { chooseSpeaker, speakerFailure, speakerReady } from '@waterfallsim/studio/scene/audio-output'
 import { playbackBatch, previewContext } from '@waterfallsim/studio/scene/audio-playback'
 import { AudioPreferences } from '@waterfallsim/studio/scene/audio-preferences'
 
@@ -7,7 +7,8 @@ import { AudioPreferences } from '@waterfallsim/studio/scene/audio-preferences'
  * on the page shares them, because they share the same sound hardware. */
 export const musicOutput = new AudioPreferences('waterfallmusic.audio-output.v1')
 
-const previews = new Set<AudioContext>()
+type Preview = 'instrument' | 'take'
+const previews = new Map<AudioContext, Preview>()
 // Keep the keyboard and pads on their own short deadlines even when a
 // slow song edit needs a long reserve. Never retain a closed preview.
 const previewPlans = new WeakMap<AudioContext, MusicBuffering>()
@@ -72,17 +73,27 @@ export function refillPreview(
 
 // A pad or a take that is still sounding moves along with the song.
 musicOutput.addEventListener('speaker', () => {
-  for (const ctx of previews) chooseSpeaker(ctx, musicOutput.value.speaker?.id)
+  for (const [ctx, kind] of previews) {
+    chooseSpeaker(ctx, musicOutput.value.speaker?.id)
+    // A refused switch can suspend the preview without a state event.
+    // Do not replay stale attacks when the next strike retries the route.
+    if (kind === 'instrument') void speakerReady(ctx).catch(() => retire(ctx))
+  }
 })
+
+function retire(ctx: AudioContext) {
+  if (ctx.state !== 'closed' && speakerFailure(ctx)) void ctx.close().catch(() => {})
+}
 
 /** Pads and takes play outside the mixer. Open their output the same way,
  * or an audition would come from a different speaker than the song. `own` is
  * what the preview opens with while everything is on Auto. */
-export function openPreview(own?: AudioContextOptions) {
+export function openPreview(own?: AudioContextOptions, kind: Preview = 'take') {
   const ctx = previewContext(musicOutput.value, own)
-  previews.add(ctx)
+  previews.set(ctx, kind)
   ctx.addEventListener('statechange', () => {
     if (ctx.state === 'closed') previews.delete(ctx)
+    else if (kind === 'instrument' && ctx.state === 'suspended') retire(ctx)
   })
   return ctx
 }

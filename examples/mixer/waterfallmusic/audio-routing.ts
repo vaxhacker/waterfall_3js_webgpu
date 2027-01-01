@@ -5,7 +5,13 @@ import { ref } from 'lit/directives/ref.js'
 import { mixerBuses, type Bus, type StripTapStage } from '@waterfallsim/studio/scene/mixer'
 import { players, stripHeading, stripTitles } from '@waterfallmusic/sdk/channel-title'
 import { audioLevel, audioPaths, audioRows } from '@waterfallmusic/sdk/midi-routing'
-import { fourRoutes, onFourRoutes, routeFour } from '@waterfallmusic/sdk/four-routing'
+import {
+  fourOccupant,
+  fourRoutes,
+  onFourRoutes,
+  routeFour,
+  type FourInput,
+} from '@waterfallmusic/sdk/four-routing'
 import type { MusicRouteMenu, RouteChoice } from '@waterfallmusic/sdk/route-menu'
 import '@waterfallmusic/sdk/route-menu'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -15,30 +21,54 @@ const taps = ['Pre FX', 'Post FX', 'Post Mixer']
 // Where each tap is measured. The last one is the strip's own meter.
 const probes = { pre: 'Source', post: 'Channel', mixer: undefined } as const
 
-const tapeRows = () => [
-  { id: '0', label: 'Off' },
-  ...[1, 2, 3, 4].map(n => ({ id: String(n), label: `Track ${n}`, detail: 'Four · mono' })),
-]
-
 // A tap can change with the song stopped, between mixer renders.
-function tapeTo(project: MusicProject, bus: Bus, here: string) {
+function tapeTo(project: MusicProject, bus: FourInput, here: string) {
+  const stereo = bus === 'Master'
+  const track = project.trackId(bus)
+  const label = (lane: number) => (stereo ? 'Tracks 1/2' : `Track ${lane}`)
+  const rows = (routes: ReadonlyMap<FourInput, number>): DropRow[] => {
+    let names: ReadonlyMap<Bus, string> | undefined
+    const items: DropRow[] = [{ id: '0', label: 'Off' }]
+    for (const lane of stereo ? [1] : [1, 2, 3, 4]) {
+      const owner = fourOccupant(routes, bus, lane)
+      if (owner && owner !== 'Master') names ??= stripTitles(project)
+      items.push({
+        id: String(lane),
+        label: label(lane),
+        detail: stereo ? 'Four · stereo' : 'Four · mono',
+        blocked: owner && 'In use by ' + (owner === 'Master' ? 'Main' : names?.get(owner)),
+      })
+    }
+    return items
+  }
   let release: (() => void) | undefined
   const attach = (el?: Element) => {
     release?.()
     if (!el) return
     const menu = el as MusicRouteMenu
     const refresh = () => {
-      const lane = fourRoutes(project).get(bus)
+      const routes = fourRoutes(project)
+      const lane = routes.get(bus)
       menu.value = String(lane ?? 0)
-      menu.text = lane ? `Track ${lane}` : 'Off'
+      menu.text = lane ? label(lane) : 'Off'
+      // Recheck occupancy in an already open dropdown on any other strip.
+      menu.rows = () => rows(routes)
       menu.style.setProperty('--drop-ink', lane ? '#ff9cc6' : '')
     }
     refresh()
     release = onFourRoutes(project, refresh)
   }
-  return html`<music-route-menu ${ref(attach)} caption="Tape To" .label=${`${here} Tape To`} .rows=${tapeRows}
+  const choose = ({ detail }: CustomEvent<RouteChoice>) => {
+    if (project.trackId(bus) !== track || (bus !== 'Master' && !project.tracks.audio.includes(bus))) return
+    routeFour(project, bus, Number(detail.id))
+  }
+  return html`<music-route-menu ${ref(attach)} caption="Tape To" .label=${`${here} Tape To`}
     hint="Waterfall Four · post-mixer copy" style="--drop-lit:#ff9cc6"
-    @route-choose=${({ detail }: CustomEvent<RouteChoice>) => routeFour(project, bus, Number(detail.id))}></music-route-menu>`
+    @route-choose=${choose}></music-route-menu>`
+}
+
+export function masterTapeTo(project: MusicProject) {
+  return html`${guard([project, project.trackId('Master')], () => tapeTo(project, 'Master', 'Main'))}`
 }
 
 // Input is a tap. Redirecting a source is always done at its own output.
@@ -107,7 +137,7 @@ export function audioStripRouting(project: MusicProject, titles = stripTitles(pr
     </div>`
   }
   return (bus: Bus, source: boolean | string = false) =>
-    html`${guard([...dependencies, bus, source], () => controls(bus, source))}`
+    html`${guard([...dependencies, bus, source, project.trackId(bus)], () => controls(bus, source))}`
 }
 
 /** Takes one connection of a strip out. The key names what it is connected to. */

@@ -529,8 +529,8 @@ export function fourControls(host: FourHost) {
       max = full ? 18000 : high
     const disabled =
       key !== 'sq' && key !== 'pan' && (!s.eq || (s.eq === 2 && (key === 'mf' || key === 'mid')))
-    const scale = () =>
-      key === 'mf' ? Math.log(s[key] / min) / Math.log(max / min) : (s[key] - min) / (max - min)
+    const scale = (value = s[key]) =>
+      key === 'mf' ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min)
     const style = '--ink:' + color + ';--turn:' + (clamp(scale(), 0, 1) * 280 - 140) + 'deg'
     function turn(knob: HTMLElement, n: number) {
       if (s !== host.bank[i]) return
@@ -565,27 +565,32 @@ export function fourControls(host: FourHost) {
       let y = 0,
         base = 0
       let sweep: ReturnType<typeof knobTurn>
-      // The mid frequency scale already measures octaves.
-      const domain = { min: 0, max: 1, step: 0.001, middle: key === 'pan' ? 0.5 : undefined }
+      const domain = { min, max, step: key === 'mf' ? 1 : 0.01, unit: key === 'mf' ? 'Hz' : '' }
       gesture(
         knob,
         e => {
           if (active !== i) select(i)
           y = e.clientY
           base = scale()
-          sweep = knobTurn(knob, e, base, domain)
+          // The printed frequency dial already measures octaves. Turn on its
+          // own scale and keep real Hz for the arrow keys.
+          sweep =
+            key === 'mf'
+              ? knobTurn(knob, e, base, { min: 0, max: 1, step: 0.001 })
+              : knobTurn(knob, e, s[key], domain)
         },
         e => {
-          const n = sweep ? sweep(e) : base + (y - e.clientY) / 140
-          if (n !== undefined) turn(knob, n)
+          if (!sweep) return turn(knob, base + (y - e.clientY) / 140)
+          const n = sweep(e)
+          if (n !== undefined) turn(knob, key === 'mf' ? n : scale(n))
         },
       )
       knob.ondblclick = () => {
         const reset = defaults[i]![key]
-        turn(knob, key === 'mf' ? Math.log(reset / min) / Math.log(max / min) : (reset - min) / (max - min))
+        turn(knob, scale(reset))
       }
       knob.onkeydown = e => {
-        if (knobKey(knob, e, scale(), domain, n => turn(knob, n))) e.stopPropagation()
+        if (knobKey(knob, e, s[key], domain, n => turn(knob, scale(n)))) e.stopPropagation()
         else arrow(e, direction => turn(knob, scale() + direction * 0.02))
       }
     }

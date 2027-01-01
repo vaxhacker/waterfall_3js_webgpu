@@ -115,6 +115,7 @@ export class FlowSlider extends ParameterRoutes {
     this.octaves = this.responseHost?.response?.octaves
     this.motion = this.responseHost?.response?.motion
     this.responseHost?.addEventListener('change', this.refreshResponse)
+    if (this.hasUpdated) this.requestUpdate()
   }
   override disconnectedCallback() {
     this.responseHost?.removeEventListener('change', this.refreshResponse)
@@ -191,7 +192,7 @@ export class FlowSlider extends ParameterRoutes {
     const { dress } = this
     const drawn = !!dress && isKnob(dress.control)
     const turning = this.rotary || drawn
-    const domain = { min, max, step, unit: /Eq(?:Side)?[A-H]Q$|MidQ$/.test(this.param) ? 'Q' : unit }
+    const domain = { min, max, step, preserveOffset: !!bounds, unit: /Eq(?:Side)?[A-H]Q$|MidQ$/.test(this.param) ? 'Q' : unit }
     const pct = turning && !logSteps && this.responseHost?.response ? knobPosition(value, domain, this.responseHost.response) : fraction(value)
     const digits = String(fine).split('.')[1]?.length ?? 0
     const words = (amount: number) => division ? clockRatio(amount) : this.stepLabels?.[Math.round(amount - low)] ?? (amount < 0 && (this.param === 'diveShafts' || this.param === 'diveParticles')

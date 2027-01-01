@@ -441,7 +441,7 @@ test('Frosthold drains the old stereo window when a frozen band is muted, cleare
   // has half the amplitude and inverted polarity. Neither phase advances.
   held[0].set([128, 0, -64, 0, 1, 0], 256 * 6)
   held[7].set([32, 0, -16, 0, 1, 0], 256 * 6)
-  const { node, calls } = processor(audio.frostSource(), { initial: [{ patch }, { held }] }, 'fast')
+  const { node, calls } = processor(audio.frostSource(), { initial: [{ patch, held }] }, 'fast')
   const send = data => node.port.onmessage({ data })
   const hop = 256, frames = 20 * hop
   const actual = [new Float32Array(frames), new Float32Array(frames)]
@@ -450,10 +450,7 @@ test('Frosthold drains the old stereo window when a frozen band is muted, cleare
     if (block === 4) send({ patch: { ...patch, mute: 128 } })
     if (block === 9) send({ patch: { ...patch, slot: 7 } })
     if (block === 11) send({ patch: { ...patch, empty: 1 } })
-    if (block === 16) {
-      send({ patch })
-      send({ held })
-    }
+    if (block === 16) send({ patch, held })
     const at = block * hop
     for (const start of [at, at + 128]) {
       assert.ok(node.process([[]], [actual.map(ear => ear.subarray(start, start + 128))]))
@@ -886,6 +883,8 @@ test('a timeout stays failed until explicit retry, even if the old compile finis
   await assert.rejects(first, /timed out/)
   assert.equal(host.prepareAudioKernel(key), first)
   assert.throws(() => host.requiredAudioKernel(key), /timed out/)
+  host.resetFailedAudioKernels('another program')
+  assert.equal(host.prepareAudioKernel(key), first, 'another processor cannot retry this program')
   host.resetFailedAudioKernels()
   const retry = host.prepareAudioKernel(key)
   pending[0](compiled)

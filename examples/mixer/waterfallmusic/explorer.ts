@@ -30,7 +30,7 @@ import { rowMenu } from '@waterfallmusic/sdk/choice'
 import '@waterfallmusic/sdk/dropdown'
 import { ExplorerCollections, original, recentDepths } from '@waterfallmusic/sdk/explorer-collections'
 import { explorerDetails, detailsStyles } from '@waterfallmusic/sdk/explorer-details'
-import { type SongNode, songNodes, songRow, songTrail } from '@waterfallmusic/sdk/explorer-nodes'
+import { editorKey, type SongNode, songNodes, songRow, songTrail } from '@waterfallmusic/sdk/explorer-nodes'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 
@@ -194,12 +194,20 @@ export class MusicExplorer extends LitElement {
   private readonly place = readPlace()
   private readonly expanded = new Set<string>(this.place?.open)
   private readonly searchFolds = new Map<string, boolean>()
+  /** How far the tree is scrolled, in CSS pixels. */
+  private top = this.place?.top ?? 0
   private columns = { tree: this.place?.tree ?? 0, about: this.place?.about ?? 0 }
   private lastSearch: { at: string; top: number } | undefined
   private listening?: AbortController
+  private ring: { control: HTMLElement; timer: number } | undefined
   private rows: SongNode[] = []
   private all: SongNode[] = []
   private dirty = true
+  /** The marks wait for the end of a drag. See willUpdate. */
+  private behind = false
+  private compared: object | undefined
+  private song: object | undefined
+  private detector = ''
   private readonly edits = new Map<string, () => void>()
   private readonly library = new ExplorerCollections()
   private filing = ''
@@ -292,6 +300,7 @@ export class MusicExplorer extends LitElement {
     if (this.project) this.listen()
   }
   override disconnectedCallback() {
+    this.clearRing()
     this.remember()
     this.listening?.abort()
     super.disconnectedCallback()
@@ -306,13 +315,22 @@ export class MusicExplorer extends LitElement {
       })
   }
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (changed.has('project')) this.listen()
+    if (this.isConnected && changed.has('project')) this.listen()
     if (this.dirty) {
       const known = new Set(this.rows.map(node => node.id))
       this.rows = songNodes(this.project)
       if (known.size || !this.place)
         for (const row of this.rows) if (!known.has(row.id)) this.expanded.add(row.id)
-      this.comparison.compare(this.rows)
+      // Comparing reads every dial in the song, far too much for each step of
+      // a drag. The dials follow the hand, and the marks are right on release.
+      // The click that opens Explorer or a song is a press as well, so the
+      // first comparison of a song never waits.
+      const { scene } = this.project
+      this.behind = this.compared === scene && !!this.comparison.history?.holding
+      if (!this.behind) {
+        this.comparison.compare(this.rows)
+        this.compared = scene
+      }
       this.dirty = false
     }
     for (const record of this.edits.values()) record()
@@ -323,7 +341,16 @@ export class MusicExplorer extends LitElement {
     this.listening = new AbortController()
     const { signal } = this.listening
     let scene = this.project.scene
-    const refresh = () => {
+    const refresh = (event?: Event) => {
+      // A held pitch wheel or controller reports a change on every message and
+      // edits nothing. Live readings poll for themselves. The detector mode is
+      // not part of the song, but it names the sidechain lanes.
+      const { song } = this.comparison
+      const { mode } = this.project.chain
+      const same = song === this.song && mode === this.detector && scene === this.project.scene
+      this.song = song
+      this.detector = mode
+      if (same && event?.type === 'change') return
       if (scene !== this.project.scene) {
         scene = this.project.scene
         this.confirming = false
@@ -336,15 +363,28 @@ export class MusicExplorer extends LitElement {
       this.project.addEventListener(event, refresh, { signal })
     for (const event of ['channel-name', 'generator-patch', 'pattern-edit', 'pattern-select'])
       this.project.sequence.addEventListener(event, refresh, { signal })
+    this.comparison.history?.addEventListener(
+      'release',
+      () => {
+        if (!this.behind) return
+        this.dirty = true
+        this.requestUpdate()
+      },
+      { signal },
+    )
     refresh()
   }
 
+  // A closed window has no layout, and its tree reads 0. Note it while it moves.
+  private readonly scrolled = (e: Event) => {
+    if (this.isConnected && !this.searching) this.top = (e.currentTarget as HTMLElement).scrollTop
+  }
   private remember() {
     if (this.searching) return
     writePlace({
       at: this.selected,
       open: [...this.expanded],
-      top: this.tree?.scrollTop ?? 0,
+      top: this.top,
       ...this.columns,
     })
   }
@@ -376,11 +416,13 @@ export class MusicExplorer extends LitElement {
     const tree = this.tree
     if ((text.trim() || this.marks.picked.size) && !this.lastSearch)
       this.lastSearch = { at: this.selected, top: tree?.scrollTop ?? 0 }
-    this.opened = false
     this.query = text
+    const back = !this.searching && this.lastSearch
+    // A lone space neither starts a search nor ends one. Stay in place.
+    if (!this.searching && !back) return
+    this.opened = false
     this.searchFolds.clear()
     this.result = ''
-    const back = !this.searching && this.lastSearch
     this.select(back ? back.at : '')
     this.showAll = this.searching
     if (back) {
@@ -392,6 +434,12 @@ export class MusicExplorer extends LitElement {
       })
     }
   }
+  private readonly clearRing = () => {
+    if (!this.ring) return
+    window.clearTimeout(this.ring.timer)
+    this.ring.control.removeAttribute('data-ring')
+    this.ring = undefined
+  }
   private async reveal(nodes: readonly SongNode[], id: string, focus = false) {
     for (const row of songTrail(nodes, id)) if (!row.field) this.unfold(row.id, true)
     this.select(id)
@@ -399,6 +447,7 @@ export class MusicExplorer extends LitElement {
     const tree = this.tree
     await tree?.updateComplete
     await tree?.showNode(id)
+    if (!this.isConnected || this.selected !== id) return
     if (!focus) {
       await tree?.focusNode(id)
       return
@@ -412,8 +461,9 @@ export class MusicExplorer extends LitElement {
         control
       target.focus({ preventScroll: true })
       control.scrollIntoView({ block: this.one ? 'center' : 'nearest' })
+      this.clearRing()
       control.setAttribute('data-ring', '')
-      window.setTimeout(() => control.removeAttribute('data-ring'), 2000)
+      this.ring = { control, timer: window.setTimeout(this.clearRing, 2000) }
     }
     this.remember()
   }
@@ -427,6 +477,7 @@ export class MusicExplorer extends LitElement {
     this.searchFolds.clear()
     this.select(id)
     await this.updateComplete
+    if (!this.isConnected || this.selected !== id) return
     const row = songRow(this.all, id)
     if (row) await this.reveal(this.all, row.id, true)
   }
@@ -567,7 +618,10 @@ export class MusicExplorer extends LitElement {
               ? nothing
               : html`<span class="address grip" draggable="true" title=${'Drag ' + row.label + ' to a folder'}></span>`
       }
-      ${row.field?.view(compact || (this.one && !this.searching && !row.id.startsWith('~')))}</div>`
+      ${keyed(
+        editorKey(this.project, row),
+        row.field?.view(compact || (this.one && !this.searching && !row.id.startsWith('~'))),
+      )}</div>`
   }
 
   private toggleDetails(open: boolean) {
@@ -925,7 +979,8 @@ export class MusicExplorer extends LitElement {
         ${inline && !body ? html`<div class="inline-head">${this.message ? html`<p role="status" class="warning">${this.message}</p>` : nothing}${this.marks.header(chosen, this.all)}${chosen ? html`${this.organizing.header(chosen)}${this.actions(chosen)}` : nothing}</div>` : nothing}
         <tree-view style="flex:1" label="Song" ?picks=${!inline} activates .nodes=${navigation} .selected=${this.listing && chosen?.field ? songTrail(nodes, chosen.id).at(-2)?.id : (chosen?.id ?? '')}
           .expanded=${expanded} .symbol=${symbol} .action=${this.one ? undefined : this.jump} .detail=${this.brief} .decorate=${this.organizing.decorate}
-          @toggle-node=${this.toggle} @choose-node=${select} @focus-node=${select} @activate-node=${open}>
+          @toggle-node=${this.toggle} @choose-node=${select} @focus-node=${select} @activate-node=${open}
+          @scroll=${this.scrolled}>
           ${body ? html`<div slot=${chosen.id} class="inline-editor">${center}</div>` : nothing}
           ${inline && !this.searching ? this.inlineShortcuts(nodes, expanded, chosen?.id) : nothing}
         </tree-view>

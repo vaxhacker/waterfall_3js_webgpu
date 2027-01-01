@@ -121,29 +121,12 @@ const workerRecordings = {
   },
 }
 
-// Keep the instrument bank inside the single file without paying for a
-// second uncompressed copy in the hosted page. Inflate on the worker thread.
-// The first message supplies recordings, then the renderer takes over.
-function channelProgram(source) {
-  const program = 'self.onmessage=({data:samples})=>{self.onmessage=null;' + source + '}'
-  const packed = gzipSync(program, { level: 9 }).toString('base64')
-  return `(async () => {
-    const pending = []
-    self.onmessage = event => pending.push(event)
-    const bytes = Uint8Array.from(atob('${packed}'), c => c.charCodeAt(0))
-    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
-    const script = await new Response(stream, { headers: { 'Content-Type': 'text/javascript' } }).blob()
-    const url = URL.createObjectURL(script)
-    try {
-      importScripts(url)
-    } finally {
-      URL.revokeObjectURL(url)
-    }
-    for (const event of pending) self.onmessage(event)
-  })().catch(() => {
-    self.onmessage = null
-    self.postMessage({ error: true })
-  })`
+// Keep one script per worker. The host inflates the instrument renderer
+// into the initial worker Blob so it never needs permission to import a
+// second script. The first message supplies the shared recording bank.
+function channelProgram(source, receive) {
+  const program = receive + 'self.onmessage=({data:samples})=>{self.onmessage=null;' + source + '}'
+  return gzipSync(program, { level: 9 }).toString('base64')
 }
 
 // A standalone file and the hosted route mount the very same desktop.
@@ -182,7 +165,10 @@ export async function mixerPage(name, poster = 'preview.webp') {
         loader: { '.css': 'text', '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
       })
       const source = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
-      return recordings ? channelProgram(source) : source
+      if (!recordings && entry !== 'edit-worker') return source
+      // Deserialization faults fire on the receiver, before it has a request ID.
+      const receive = 'self.onmessageerror=()=>{self.onmessage=null;self.postMessage({error:true,input:true})};'
+      return recordings ? channelProgram(source, receive) : receive + source
     }
     const processor = await embeddedProgram('four-worklet')
     const editWorker = await embeddedProgram('edit-worker')
@@ -202,7 +188,7 @@ export async function mixerPage(name, poster = 'preview.webp') {
         '<script id="four-processor" type="text/plain">' + processor + '</script>' +
         '<script id="wf33-edit-worker" type="text/plain">' + editWorker + '</script>' +
         '<script id="music-pad-processor" type="text/plain">' + pads + '</script>' +
-        '<script id="music-channel-worker" type="text/plain">' + channels + '</script>')
+        '<script id="music-channel-worker" type="text/plain" data-compression="gzip">' + channels + '</script>')
   }
   return html.replace('<main></main>', '<duet-desktop><main slot="mixer"></main><aside slot="eq"></aside><aside slot="history"></aside></duet-desktop>')
 }

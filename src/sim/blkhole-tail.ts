@@ -195,6 +195,8 @@ export function createTail(rate: number, initial: HoleFrame, limit: (x: number) 
       at[j] = 0
       if (delay[j] !== requested[j]) resize = true
     }
+    // A tank that was still moving to another size has nothing left to fade from.
+    morph = 1
   }
   return { update, begin, sample, save, load }
 }

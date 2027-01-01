@@ -174,12 +174,12 @@ function turn() {
 
 /** A cancelled export must not have to wait for another render or a module
  * installation. Only startup has a time limit. */
-export async function waitForRender(pending: Promise<unknown>, signal?: AbortSignal, limit?: number) {
+export async function waitForRender<T>(pending: Promise<T>, signal?: AbortSignal, limit?: number) {
   if (!signal && !limit) return pending
   let timer: ReturnType<typeof setTimeout> | undefined
   let cancel: (() => void) | undefined
   try {
-    await new Promise<unknown>((resolve, reject) => {
+    return await new Promise<T>((resolve, reject) => {
       pending.then(resolve, reject)
       if (signal) {
         signal.throwIfAborted()

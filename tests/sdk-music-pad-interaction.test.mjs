@@ -45,6 +45,41 @@ async function pads(t, preview = false) {
   return { ...desk, root, flush, pad, field, read, set, nav, pointer, key, events }
 }
 
+test('tempo and restored Warp settings follow every layer of a held pad', async t => {
+  const { window, row, root, pointer, pad, flush } = await pads(t, true)
+  const blocks = []
+  window.AudioContext = class extends window.EventTarget {
+    currentTime = 0
+    sampleRate = 48000
+    resume = async () => {}
+    close = async () => {}
+    createBuffer(n, size, rate) {
+      const data = Array.from({ length: n }, () => new Float32Array(size))
+      return { duration: size / rate, getChannelData: i => data[i] }
+    }
+    createBufferSource() { return { connect() {}, disconnect() {}, start() { blocks.push(this) } } }
+  }
+  row().settings.write({
+    note1: 36, 'p0.play': 2, 'p1.play': 2, 'p0.warp': 2, 'p1.warp': 2,
+    'p0.warpBeats': 1, 'p1.warpBeats': 1,
+  })
+  await flush()
+  await pointer(pad(0), 1)
+  const face = root.host
+  const voices = face.input.player.active.map(v => v.voice.reader)
+  assert.equal(voices.length, 2)
+  const tempo = face.face.tempo === 90 ? 120 : 90
+  face.face = { ...face.face, tempo }
+  await face.updateComplete
+  blocks.shift().onended()
+  assert.deepEqual(Array.from(voices, v => v.s.tempo), [tempo, tempo])
+  face.face = { ...face.face, patch: { ...face.face.patch, 'p1.warpAnchor': 23 } }
+  await face.updateComplete
+  blocks.shift().onended()
+  assert.equal(voices[1].s.patch.warpAnchor, 23)
+  window.dispatchEvent(new window.Event('blur'))
+})
+
 test('two Warp markers retime a held pad locally and make one song edit on release', async t => {
   const { window, row, root, field, set, read, pointer, pad, nav, flush, project } = await pads(t, true)
   const blocks = []
@@ -123,7 +158,68 @@ test('tapping the same pad during Warp uses the draft and keeps the original fin
   assert.equal(read('p0.warpAnchor'), 10)
 })
 
-test('a new strike keeps the committed Warp even before the host redraws', async t => {
+test('a Warp drag reuses the pad bank and repeated hits update only the readout', async t => {
+  const { row, root, field, set, pointer, pad, nav, flush } = await pads(t)
+  row().settings.write({ 'p0.warp': 2, note1: 36, 'p1.level': 37, 'p2.level': 42 })
+  await flush()
+  await nav('Warp')
+  const drum = root.host, marker = field('Source marker'), button = pad(0)
+  const render = drum.render.bind(drum), bank = drum.pads.bind(drum)
+  let panels = 0, banks = 0
+  drum.render = () => { panels++; return render() }
+  drum.pads = () => { banks++; return bank() }
+  marker.focus()
+  await pointer(marker, 1)
+  await set(marker, 30)
+  const before = panels
+  const strikes = []
+  drum.input.down = ({ patch }, note, velocity, key, light) => {
+    strikes.push([note, patch['p0.warpAnchor'], patch['p1.level'], patch['p2.level']])
+    light(0, 0)
+  }
+  for (let id = 2; id < 10; id++) {
+    await pointer(button, id)
+    await pointer(button, id, 20, 'pointerup')
+  }
+  assert.deepEqual(strikes, Array.from({ length: 8 }, () => [36, 30, 37, undefined]))
+  assert.equal(panels, before)
+  assert.match(root.querySelector('header output[data-live]').textContent, /NOTE 36.*VEL 121/)
+  assert.equal(root.activeElement, marker)
+  await set(marker, 15)
+  await pointer(marker, 1, 20, 'pointerup')
+  assert.equal(banks, 0)
+  assert.equal(field('Source marker'), marker)
+  row().settings.write({ note1: 47 })
+  await flush()
+  assert.equal(pad(1).dataset.note, '47')
+  assert.equal(pad(0), button)
+  await pointer(pad(1), 10)
+  assert.equal(pad(1).getAttribute('aria-pressed'), 'true')
+  assert.equal(field('Incoming note').value, '47')
+})
+
+test('a late light redraws a changed playing slice and leaves a repeated one alone', async t => {
+  const { row, root, pad, nav, pointer, flush } = await pads(t)
+  row().settings.write({ 'p0.chop': 3, 'p0.pick': 1 })
+  await flush()
+  await nav('Chop')
+  const drum = root.host, render = drum.render.bind(drum)
+  let panels = 0, light
+  drum.render = () => { panels++; return render() }
+  drum.input.down = (_, note, velocity, key, ready) => { light = ready }
+  for (const id of [1, 2]) {
+    await pointer(pad(0), id)
+    assert.doesNotMatch(root.querySelector('header output').textContent, /SLICE/)
+    light(0, 1)
+    await flush()
+    assert.match(root.querySelector('header output').textContent, /SLICE 2$/)
+    assert.equal(root.querySelector('.slices [aria-pressed="true"]').textContent, '02')
+    await pointer(pad(0), id, 20, 'pointerup')
+  }
+  assert.equal(panels, 1)
+})
+
+test('a new strike keeps the committed Warp across meter ticks before the host redraws', async t => {
   const { row, root, pad, pointer, field, set, nav, flush } = await pads(t)
   row().settings.write({ 'p0.warp': 2 })
   await flush()
@@ -139,8 +235,10 @@ test('a new strike keeps the committed Warp even before the host redraws', async
   await pointer(marker, 2)
   await set(marker, 13)
   await pointer(marker, 2, 20, 'pointerup')
+  drum.face = { ...drum.face, tick: 1 }
   await pointer(pad(0), 3)
   await pointer(pad(0), 3, 20, 'pointerup')
+  drum.face = { ...drum.face, tick: 2 }
   await pointer(pad(0), 4)
   assert.deepEqual(heard, [13, 13])
   assert.deepEqual(timings, [13])

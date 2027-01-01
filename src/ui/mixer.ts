@@ -547,13 +547,15 @@ export class SoundMixer extends AudioPanel {
       data-channel=${info?.letter ?? (id==='Master'?'L · R':isReturn(id)?id.slice(-1):String(index+1).padStart(2,'0'))}
       data-return=${info?.letter ?? nothing}
       .track=${id} .selected=${!this.haptic && id===this.track}
+      .mainLevel=${id === 'Master' && this.externalTransport ? this.base?.audioLevel : undefined}
       .otherScene=${this.side && id !== 'Master' ? this.bankName(opposite(this.side)) : undefined}
       .otherReader=${this.side && this.reader ? this.otherReader : undefined}
       @flip-channel=${(e: CustomEvent<TrackId>) => { if (this.side) this.flip(opposite(this.side), e.detail) }}
       .reader=${this.channelReader} .sampleRate=${this.sampleRate} .settings=${this.settings} .base=${this.base} .scene=${this.scene}
       .paused=${this.paused} .playback=${this.audioState==='running'}>
         ${info?.io?.()}
-        ${id==='Master'&&!this.externalTransport?this.transport():nothing}
+        ${id!=='Master' ? nothing : !this.externalTransport ? this.transport() :
+          html`<div class="audio-routing" slot="transport"><slot name="main-routing"></slot></div>`}
     </mix-strip>`
   }
   private editor(device:Exclude<Editor,RackEffect>){

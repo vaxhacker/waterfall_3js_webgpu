@@ -1,6 +1,9 @@
 import type { TapeFrame } from '@waterfallsim/studio/audio/tape-frame'
 import type { tapeCompander } from '@waterfallsim/studio/audio/tape-compander'
 
+/** The switches of the service page that change the circuit at once. */
+export type TapeChoice = Pick<TapeFrame, 'Encode' | 'Decode' | 'RecEQ' | 'ReproEQ'>
+
 /** One track of the service electronics, always at the nonlinear sample
  * rate. No simulation imports, timers or message passing in this factory.
  * Filters are tuned at block boundaries. The only per-sample history is
@@ -49,21 +52,25 @@ export function tapeElectronics(rate: number, codec: typeof tapeCompander) {
   const write = equalizer(false), read = equalizer(true), biasShelf = shelf()
   let enc = 0, dec = 0, ref = .126, level = 1, gain = 1, ceiling = 0
   let aperture = 1, gap = 0, depth = 0, attenuation = 1, first = true
-  let prevRec = -1, prevPlay = -1, prevBoost = -1
+  let prevRec = -1, prevPlay = -1, prevBoost = -1, boost = 0
   // Use just the electronics slice. A smaller host can use this stage
   // without constructing a complete transport, frame or stereo deck.
   type Controls = Pick<TapeFrame, 'Encode' | 'Decode' | 'Record' | 'Reference' | 'Headroom' |
     'RecEQ' | 'ReproEQ' | 'Emphasis' | 'WriteGap' | 'Flux' | 'Saturation'>
-  function tune(s: Controls, ips: number, bias: number) {
-    enc = Math.round(s.Encode || 0)
-    dec = Math.round(s.Decode || 0)
+  /** `choice` has the switches in use. A deck that is fading to another one keeps the last. */
+  function tune(s: Controls, ips: number, bias: number, choice: TapeChoice = s) {
+    enc = Math.round(choice.Encode || 0)
+    dec = Math.round(choice.Decode || 0)
     if (dec === 6) dec = enc
     level = db(s.Record || 0)
+    // The equalizer takes a new emphasis over in steps of a tenth for each block of 128 frames,
+    // 27 ms at 48 kHz, down to the last hundredth of a dB.
+    const wanted = (s.Emphasis || 0) - boost
+    boost += first || Math.abs(wanted) < .01 ? wanted : .1 * wanted
     if (first) { first = false; gain = level }
     ref = db(s.Reference ?? -18)
     ceiling = s.Headroom > 0 ? Math.SQRT2 * ref * db(s.Headroom) : 0
-    const rec = Math.round(s.RecEQ || 0), play = Math.round(s.ReproEQ || 0) || rec
-    const boost = s.Emphasis || 0
+    const rec = Math.round(choice.RecEQ || 0), play = Math.round(choice.ReproEQ || 0) || rec
     if (rec !== prevRec || play !== prevPlay || boost !== prevBoost) {
       write.tune(rec, boost)
       read.tune(play, boost)
@@ -112,5 +119,16 @@ export function tapeElectronics(rate: number, codec: typeof tapeCompander) {
     gap = 0
     first = true
   }
-  return { tune, input, record, reference, playback, output, clear }
+  /** Joins a signal that went past this stage so far, at the gain of a wire. */
+  function enter() {
+    clear()
+    first = false
+    gain = 1
+    boost = 0
+  }
+  return {
+    tune, input, record, reference, playback, output, clear, enter,
+    /** The record gain or the emphasis is still on its way back to that of a wire, by more than −120 dB. */
+    get moving() { return Math.abs(gain - 1) > 1e-6 || boost > 0 },
+  }
 }

@@ -133,8 +133,14 @@ export async function openingPlayer(
       last = 0
     const tick = (now: number) => {
       if (signal.aborted) return
-      void draw(now).catch(() => {
-        if (!signal.aborted) close()
+      void draw(now).catch(error => {
+        if (signal.aborted) return
+        // The first frame has resolved the caller's promise. A later failure
+        // must retire the visible preview and unblock the editor here.
+        canvas.remove()
+        if (frames < 4) release()
+        close()
+        console.warn('The opening preview stopped drawing.', error)
       })
     }
     const draw = async (now: number) => {

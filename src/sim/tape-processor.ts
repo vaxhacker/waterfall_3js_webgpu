@@ -14,7 +14,7 @@ type Options = {
   processorOptions: {
     insert: boolean; seed: number; stripSeed: number; live: boolean; renderEnd?: number
     extraOversampling?: boolean; differentialCrosstalk?: boolean
-    cassetteQuality?: 0 | 4 | 8
+    cassetteQuality?: 0 | 4 | 8; sumInput?: boolean
     packet4?: WebAssembly.Module; packet8?: WebAssembly.Module
   }
 }
@@ -36,6 +36,7 @@ function register(make: typeof createTapeDeck, feed: typeof meterFeed, channel: 
     }
 
     private readonly frame = {} as TapeFrame
+    private readonly sumInput: boolean
     private readonly dsp: ReturnType<typeof make>
     private readonly meter: ReturnType<typeof feed>
     private readonly left = channel()
@@ -46,12 +47,17 @@ function register(make: typeof createTapeDeck, feed: typeof meterFeed, channel: 
       super()
       const { insert, seed, stripSeed, extraOversampling = false, differentialCrosstalk = false } = processorOptions
       const { packet4, packet8, cassetteQuality } = processorOptions
+      this.sumInput = insert && !!processorOptions.sumInput
       this.dsp = make(sampleRate, {
         mode: insert ? 'insert' : 'wet', seed, stripSeed, extraOversampling, differentialCrosstalk,
         ...(packet4 && packet8 ? { cassetteModules: { packet4, packet8 } } : {}),
       })
       if (cassetteQuality) this.dsp.primeCassette(cassetteQuality === 8)
       this.meter = feed(this.port, sampleRate, 24, processorOptions.live, processorOptions.renderEnd, message => {
+        if (message === 'prepare') {
+          this.port.postMessage('prepared')
+          return true
+        }
         if (message !== 'prime4' && message !== 'prime8') return false
         this.dsp.primeCassette(message === 'prime8')
         return true
@@ -73,11 +79,19 @@ function register(make: typeof createTapeDeck, feed: typeof meterFeed, channel: 
           const key = descriptors[i]!.name
           this.frame[key] = params[key]![0]!
         }
-        this.dsp.process(this.frame, l, r, output[0]![0]!, output[0]![1]!)
+        const left = output[0]![0]!, right = output[0]![1]!
+        this.dsp.process(this.frame, l, r, left, right)
+        // Rack inserts own the complete output. A processor fault silences
+        // this path immediately, before the page receives processorerror.
+        if (this.sumInput) for (let i = 0; i < frames; i++) {
+          left[i] = l[i]! + left[i]!
+          right[i] = r[i]! + right[i]!
+        }
         this.meter.update(frames, this.dsp.meter)
         return true
       } catch (error) {
         // Order the fault before a possible close on the same port.
+        for (const channel of output[0]!) channel.fill(0)
         this.meter.failed()
         throw error
       }

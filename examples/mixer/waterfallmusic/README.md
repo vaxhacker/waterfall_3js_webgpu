@@ -116,9 +116,9 @@ Choose **Next** under **Tuning profile** to try a different detector, compressor
 4. Each tab keeps its own song in browser storage when space allows. Reopening a saved song starts with playback stopped. **Song Files** shows when only the tab or score was saved, or when the latest changes are unsaved. Choose **New** to start over, **Save score** to download notes and settings, and **Open** to load a file. **Swap back** exchanges the current and previous songs.
 5. To keep the sound, choose **Export WAV** at the right end of the bar (behind the key with the two sliders in a narrow window) and type the number of bars. Press Enter to save one stereo WAV. See [Export](#export-bars) for bit depth, normalization and looping.
 
-Open **Knob Settings** in **Apps** to set the feel of the controls across the desk. **Original** keeps each device's own response. **Lab Custom** uses a 260 px vertical turn and 320 px relative slider travel. **Quick**, **Balanced** and **Long** lock to the first direction you drag. **Rotary** follows a circular turn. Try the three dials and the level slider without changing the song.
+Click the round **Apps** button at the top left, type `knob` in Search and choose **Knob Settings**. On wide desks you can also click **Knob Settings** beside **UI Settings**. Pick a preset, close the window and play any track. The response stays active. **Original** keeps each device's own response. **Lab Custom** uses a 260 px vertical turn and 320 px relative slider travel. **Quick**, **Balanced** and **Long** lock to the first direction you drag. **Rotary** follows a circular turn. Try the three dials and the level slider without changing the song.
 
-Longer throws give you finer control. Hold Shift to slow down a turn or move by one device step with an arrow. With **Octaves**, equal distances on positive Hz controls cover equal musical intervals. Arrow step is in semitones for frequency and a percentage of the range for other continuous values. **Absolute** lets a slider jump to the point you touch. **Relative** starts from its current value.
+Longer throws give you finer control. Hold Shift to slow down a turn or move by one device step with an arrow. With **Octaves**, equal turns on positive Hz dials cover equal musical intervals. Sliders follow the scale of their track. Arrow step is in semitones for frequency and a percentage of the range for other continuous values. **Absolute** lets a slider jump to the point you touch. **Relative** starts from its current value.
 
 Adjusting a preset creates **Edited**. Switch between presets to compare, then enter a new name and choose **Save as** to keep a copy. The page remembers the selection and named presets in this browser. Embedded desks keep independent settings for their session. Songs, modulation, timelines and audio smoothing keep their own timing and values.
 
@@ -191,11 +191,15 @@ Song swing, track transpose and velocity apply to the notes you draw. MIDI proce
 
 ## Waterfall Four
 
-Choose the pink cassette and press **Record song**. With no **Tape To** sends, Main records in stereo on tracks 1 and 2. To separate parts, choose **Tape To** on Audio Mixer strips. Several strips can feed one tape track. A strip with no send still plays in the song. Use **Listen** beside Main or on Four to compare **Song** and **Tape**, or choose **Both** to hear them together. **Tape level** adjusts the cassette at the speakers. Listening choices leave the recording and the exported file unchanged.
+[Follow a first take, try the routing diagram and see the controls at full size](../../../docs/audio/WATERFALL-FOUR.md).
+
+In **Audio Mixer**, use **Tape To** on a strip to choose one free input on Four. Each input accepts one strip. To record the stereo master, choose **Tracks 1/2** on **Main**. That reserves both inputs and leaves 3 and 4 available. Choose **Off** to release a route. Nothing records by default.
+
+Open the pink cassette. Arm the tracks beside their waveforms and press **Record**. For Main, either arm key links 1 and 2. If the mixer is stopped, start playback when ready. Press **Stop** on Four to keep the take, or **Cancel** to discard it. Changing a source that Four is recording cancels the take. Stop on Four first to keep the audio before repatching. **Listen** on Four switches between **Song**, **Both** and **Tape** without changing the recording or export.
 
 Drag a waveform to move one track while the other three keep playing. **Master Scrub** shifts all four. **Mixer Sync** follows the song’s play and stop commands. Press the deck’s **Stop** once to park the tape. Press **Stop → 0** to rewind.
 
-To replace a mistake, correct it in the song and route the part to the same track. Choose **Select**, drag across one waveform and adjust **IN** and **OUT** in seconds. **Punch** replaces just that range from the same point in the song. **Overdub** adds the new sound to the old one. **Undo** restores the last edit. With no selection, Overdub layers the full take on every track with input.
+To replace a mistake, arm the input, choose **Select**, drag across a waveform and adjust **IN** and **OUT**. **Punch** records the incoming sound into that range. **Overdub** adds the new sound to the old one. **Undo** restores the last edit. With no selection, Overdub layers the armed inputs from the tape head. At the end, Record appends while there is space. Rewind to overdub. Use **Copy** and **Paste** to move a selection between recorded cassettes.
 
 Each of the four tapes holds up to two minutes. Tapes last for this session. Choose **Export WAV** in Four before closing the page to save a stereo mix with the current effects and head offsets.
 
@@ -621,7 +625,7 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/dropdown`                                     | `<music-dropdown>`, the shared list for mixers and panels. `drop-choose` brings the id of the row                          |
 | `@waterfallmusic/sdk/choice`                                       | `rowMenu`, `choiceMenu` and `keptMenu`, which put that list in a panel                                                     |
 | `@waterfallmusic/sdk/audio-settings`                               | `AudioSettings` and `audioSettingsApp(preferences, audio)`                                                                 |
-| `@waterfallmusic/sdk/knob-settings`                                | `KnobPreferences` and `knobSettingsApp(shell, page, signal)`                                                                |
+| `@waterfallmusic/sdk/knob-settings`                                | `KnobPreferences` and `knobSettingsApp(shell, page, signal)`                                                               |
 | `@waterfallmusic/sdk/receiver`                                     | `receive`, `tuneA`, `tune`, `connect`, `route`, `describe`, `render(sidechain?)`                                           |
 | `@waterfallmusic/sdk/studio`                                       | `createWorkstation`, component exports, MIDI and project APIs                                                              |
 | `@waterfallmusic/sdk/project`                                      | `MusicProject`, `Px24XXL`, `setConstellation`, `tune`, `receive`, `frame`, `describe`                                      |

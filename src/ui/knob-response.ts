@@ -18,6 +18,7 @@ export interface KnobDomain {
   step: number
   unit?: string | undefined
   middle?: number | undefined
+  preserveOffset?: boolean
 }
 export interface KnobHost extends EventTarget {
   readonly response: KnobResponse | undefined
@@ -38,7 +39,7 @@ export function bindKnobs(root: HTMLElement, host: KnobHost, signal: AbortSignal
     event => {
       const el = event.composedPath()[0]
       const kind = rangeKind(el)
-      if (kind && el instanceof HTMLInputElement) grabRange(event, el, kind === 'slider')
+      if (kind && el instanceof HTMLInputElement) grabRange(event, el, kind === 'slider', signal)
     },
     { capture: true, signal },
   )
@@ -116,12 +117,18 @@ export function knobTurn(
   const circle = !slider && !sideways && (p.motion === 'circle' || p.motion === 'twice')
   const rect = circle ? el.getBoundingClientRect() : undefined
   const vertical = slider && getComputedStyle(el).writingMode?.startsWith('vertical')
+  // A slider already exposes its track coordinates (including log tracks).
+  // Only dials need a second mapping from pitch to displayed rotation.
+  const scale = slider ? undefined : p
   let axis = sideways ? 'horizontal' : slider ? (vertical ? 'vertical' : 'horizontal') : p.motion
   let x = start.clientX,
     y = start.clientY,
-    t = knobPosition(value, d, p)
+    t = knobPosition(value, d, scale)
   const middle = d.middle ?? (d.min < 0 && d.min === -d.max ? 0 : undefined)
-  const catchAt = middle === undefined ? -1 : knobPosition(middle, d, p)
+  const catchAt = middle === undefined ? -1 : knobPosition(middle, d, scale)
+  const inCenter = () => Math.abs(t - catchAt) <= p.center / 100
+  // Preserve an off-center pickup, including a precise Shift adjustment.
+  let canSnap = t === catchAt || !inCenter()
   return (e: Point) => {
     const dx = e.clientX - x,
       dy = y - e.clientY
@@ -133,7 +140,11 @@ export function knobTurn(
     if (rect) {
       const cx = rect.left + rect.width / 2,
         cy = rect.top + rect.height / 2
-      const near = Math.min(Math.hypot(x - cx, y - cy), Math.hypot(e.clientX - cx, e.clientY - cy))
+      // Reject the entire crossing, even if no sample landed on the hub.
+      const length2 = dx * dx + dy * dy
+      if (!length2) return
+      const along = clamp(((cx - x) * dx - (cy - y) * dy) / length2)
+      const near = Math.hypot(x + along * dx - cx, y - along * dy - cy)
       const a = Math.atan2(e.clientY - cy, e.clientX - cx) - Math.atan2(y - cy, x - cx)
       delta =
         near < Math.min(rect.width, rect.height) * 0.085
@@ -147,16 +158,25 @@ export function knobTurn(
     y = e.clientY
     if (!delta) return
     t = clamp(t + delta / (e.shiftKey ? p.fine : 1))
-    if (!e.shiftKey && middle !== undefined && Math.abs(t - catchAt) <= p.center / 100) return middle
-    return knobValue(t, d, p)
+    if (!inCenter() || t === catchAt) canSnap = true
+    else if (e.shiftKey) canSnap = false
+    if (!e.shiftKey && canSnap && middle !== undefined && inCenter()) return middle
+    return knobValue(t, d, scale)
   }
 }
 
-function knobValue(t: number, d: KnobDomain, p: KnobResponse) {
-  return logarithmic(d, p) ? d.min * (d.max / d.min) ** t : d.min + (d.max - d.min) * t
+function knobValue(t: number, d: KnobDomain, p?: KnobResponse) {
+  return p && logarithmic(d, p) ? d.min * (d.max / d.min) ** t : d.min + (d.max - d.min) * t
 }
 
-const residual = new WeakMap<HTMLInputElement, { value: number; pending: number; profile: KnobResponse }>()
+interface WheelState {
+  value: number
+  pending: number
+  profile: KnobResponse
+  domain: KnobDomain
+  shift: boolean
+}
+const residual = new WeakMap<HTMLInputElement, WheelState>()
 /** Wheel notches travel on the same scale as a drag. Retain fractions
  * between trackpad events on one control only, even for integer ranges. */
 export function knobWheel(el: HTMLInputElement, e: WheelEvent) {
@@ -175,13 +195,16 @@ export function knobWheel(el: HTMLInputElement, e: WheelEvent) {
   e.preventDefault()
   const prior = residual.get(el)
   const v = el.valueAsNumber
-  const base = prior?.profile === p && prior.value === v ? prior.pending : knobPosition(v, d, p)
+  // Lit can reuse a focused range for a differently scaled parameter.
+  const same = prior?.profile === p && prior.value === v && prior.shift === e.shiftKey &&
+    prior.domain.min === d.min && prior.domain.max === d.max && prior.domain.step === d.step && prior.domain.unit === d.unit
+  const base = same ? prior.pending : knobPosition(v, d, p)
   const step = Math.abs(knobPosition(v + (delta < 0 ? d.step : -d.step), d, p) - knobPosition(v, d, p))
   const pending = clamp(
     base - (delta / (e.deltaMode ? 3 : 100)) * Math.max(step, p.wheel / 100 / (e.shiftKey ? p.fine : 1)),
   )
   turnRange(el, snap(knobValue(pending, d, p), d), true)
-  residual.set(el, { value: el.valueAsNumber, pending, profile: p })
+  residual.set(el, { value: el.valueAsNumber, pending, profile: p, domain: d, shift: e.shiftKey })
   return true
 }
 
@@ -197,19 +220,21 @@ export function knobKey(el: HTMLElement, e: KeyboardEvent, v: number, d: KnobDom
   if (!p || !p.semitones || !(d.step > 0)) return false
   const count = e.repeat ? (presses.get(el) ?? 0) + 1 : 0
   presses.set(el, count)
-  const speed = !e.shiftKey && p.accelerate ? 1 + Math.min(4, Math.floor(count / 5)) : 1
-  const by = dir * speed
   const span = d.max - d.min
+  const precise = e.shiftKey || span / d.step <= 64
+  const speed = !precise && p.accelerate ? 1 + Math.min(4, Math.floor(count / 5)) : 1
+  const by = dir * speed
   const frequency = d.unit === 'Hz' && d.min > 0
   const delta =
-    e.shiftKey || span / d.step <= 64
+    precise
       ? d.step
       : frequency
         ? Math.abs(v * (2 ** ((by * p.semitones) / 12) - 1)) / speed
         : (span * p.semitones) / 100
   const n = v + by * Math.max(d.step, delta)
   e.preventDefault()
-  set(snap(n, d))
+  // Precise editors can begin between the visible dial's coarser steps.
+  set(d.preserveOffset ? Math.max(d.min, Math.min(d.max, n)) : snap(n, d))
   return true
 }
 
@@ -232,32 +257,61 @@ export function rangeKey(e: KeyboardEvent) {
   return knobKey(el, e, el.valueAsNumber, rangeDomain(el), n => turnRange(el, n, true))
 }
 
-/** For device faces built from ordinary ranges. The control keeps its own
- * input and commit handlers. Return false for a host using native tracking. */
-export function grabRange(e: PointerEvent, el: HTMLInputElement, slider = false) {
-  if (e.button !== 0 || e.ctrlKey || el.disabled || e.defaultPrevented) return false
+// The desk owns the listeners, but each finger can play its own control.
+const grabbed = new WeakSet<HTMLInputElement>()
+function grabRange(e: PointerEvent, el: HTMLInputElement, slider: boolean, life: AbortSignal) {
+  if (e.button !== 0 || e.ctrlKey || el.disabled || e.defaultPrevented) return
+  if (grabbed.has(el)) return e.preventDefault()
   const d = rangeDomain(el)
   const turn = knobTurn(el, e, el.valueAsNumber, d, slider)
-  if (!turn) return false
+  if (!turn) return
   e.preventDefault()
   el.setPointerCapture(e.pointerId)
-  if (e.isPrimary) el.focus({ preventScroll: true })
+  grabbed.add(el)
   const controller = new AbortController()
   const options = { signal: controller.signal }
   const before = el.value
+  let written: string | undefined
+  function release() {
+    controller.abort()
+    grabbed.delete(el)
+    if (el.hasPointerCapture?.(e.pointerId)) el.releasePointerCapture(e.pointerId)
+  }
+  function finish() {
+    release()
+    // A stationary press never commits a value supplied by automation.
+    if (written === undefined || !el.isConnected || el.disabled) return
+    el.value = written
+    if (before !== written) el.dispatchEvent(new Event('change', { bubbles: true }))
+  }
   const move = (ev: PointerEvent) => {
-    if (ev.pointerId !== e.pointerId || !el.isConnected) return
+    if (ev.pointerId !== e.pointerId) return
+    if (!el.isConnected || el.disabled) return release()
+    if (ev.type === 'pointermove' && ev.pointerType === 'mouse' && !ev.buttons) return finish()
     const next = turn(ev)
-    if (next !== undefined) turnRange(el, snap(next, d))
+    if (next === undefined) return
+    const value = snap(next, d)
+    written = String(value)
+    turnRange(el, value)
   }
   function stop(ev: PointerEvent) {
     if (ev.pointerId !== e.pointerId) return
     if (ev.type === 'pointerup') move(ev)
-    controller.abort()
-    if (before !== el.value && el.isConnected) el.dispatchEvent(new Event('change', { bubbles: true }))
+    if (!controller.signal.aborted) finish()
   }
+  // A touch on a native range can still jump to its absolute track position
+  // even when pointerdown is cancelled. Keep only our relative edits.
+  el.addEventListener('input', event => {
+    if (!event.isTrusted) return
+    event.stopImmediatePropagation()
+    el.value = written ?? before
+  }, { ...options, capture: true })
   el.addEventListener('pointermove', move, options)
-  for (const event of ['lostpointercapture', 'pointercancel', 'pointerup'] as const)
-    el.addEventListener(event, stop, options)
-  return true
+  el.addEventListener('pointercancel', stop, options)
+  el.addEventListener('pointerup', stop, options)
+  // Capture loss targets the document if the control was removed.
+  el.ownerDocument.addEventListener('lostpointercapture', stop, { ...options, capture: true })
+  el.ownerDocument.defaultView?.addEventListener('blur', finish, options)
+  life.addEventListener('abort', release, options)
+  if (e.isPrimary) el.focus({ preventScroll: true })
 }

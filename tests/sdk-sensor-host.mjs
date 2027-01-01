@@ -59,7 +59,10 @@ export async function sensorHostChecks(page) {
   await matrix.waitFor({state:'attached'})
   assert.equal(await sensor.getByRole('status').filter({hasText:/connected audio/}).count(),0)
   assert.equal(await sensor.locator('sensor-screen,picture-sampler,pickup-meter,.connect').count(),0)
-  assert.equal(await sensor.getByRole('tab').count(),0)
+  // Music exposes the mix processor, while scene and pickup tabs belong to the simulator.
+  const sections = sensor.getByRole('tablist', { name: 'Input sections', exact: true })
+  assert.deepEqual(await sections.getByRole('tab').allTextContents(), ['Matrix', 'Detector', 'Input EQ', 'Compressor'])
+  assert.deepEqual(await sections.getByRole('tab', { selected: true }).allTextContents(), ['Matrix'])
   assert.equal(await matrix.getByRole('button',{name:/^(Scene|Synesthesia|Water pickup|Contacts)$/}).count(),0)
   // It opens on the mix, which is what the sidechain hears here.
   await button(matrix,'Drums & grains').click()

@@ -241,6 +241,10 @@ export class MusicHistory extends EventTarget {
   get memory() {
     return this.bytes
   }
+  /** A drag or a held key is still adding to the current step. */
+  get holding() {
+    return this.held
+  }
   step(id: number): SongStep | undefined {
     return this.steps.get(id)
   }
@@ -270,6 +274,7 @@ export class MusicHistory extends EventTarget {
   end() {
     this.held = false
     if (this.queued) this.look()
+    this.dispatchEvent(new Event('release'))
   }
   private readonly queue = () => {
     if (this.applying || this.advancing || this.queued) return

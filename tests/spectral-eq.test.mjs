@@ -69,6 +69,21 @@ function difference(output, input, late, from = late) {
   return worst
 }
 
+test('a right-channel tail that passed during mono cannot replay when stereo returns', () => {
+  for (const fs of [44100, 48000, 96000]) {
+    const eq = spectralEQ(fs, [])
+    const n = spectralDelay(fs)
+    const zero = new Float32Array(n), hit = zero.slice()
+    hit[0] = .5
+    eq.process([zero, hit], [zero.slice(), zero.slice()])
+    eq.process(undefined, [new Float32Array(n - 1)])
+    eq.process(undefined, [new Float32Array(1)])
+    const right = zero.slice()
+    eq.process(undefined, [zero.slice(), right])
+    assert.deepEqual(right, zero)
+  }
+})
+
 test('with nothing to move the output is the input after one constant delay', () => {
   assert.deepEqual([22050, 44100, 48000, 88200, 96000, 192000].map(spectralDelay), [1024, 2048, 2048, 4096, 4096, 8192])
   for (const fs of [44100, 48000, 96000]) for (const block of [1, 77, 128, 1021, 5000]) {

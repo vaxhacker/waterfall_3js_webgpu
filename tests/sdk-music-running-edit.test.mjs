@@ -611,6 +611,7 @@ test('a failed background render pauses until a new Play opens a fresh worker', 
 
 for (const [failure, message] of [
   ['startup', /load its program/],
+  ['input', /decode a request/],
   ['error', /stopped unexpectedly/],
   ['timeout', /timed out/],
 ]) {
@@ -620,7 +621,7 @@ for (const [failure, message] of [
     const started = transport.play()
     await settle()
     const [worker] = workers
-    if (failure === 'startup') worker.onmessage({ data: { error: true } })
+    if (failure === 'startup' || failure === 'input') worker.onmessage({ data: { error: true, input: failure === 'input' } })
     else if (failure === 'error') worker.onerror(new Event('error'))
     else t.mock.timers.tick(5001)
     await started
@@ -1113,6 +1114,106 @@ test('a recall in the middle of a longer cycle keeps the bars that were played',
   for (const at of [8.1, 10.1, 12.1]) assert.deepEqual(heard(at), [fresh, fresh], 'at ' + at)
 })
 
+/** A song whose page turns on the bar line at 4 s, with a steady tone at the lowest
+ * note of each bar. page(from, to) lists the tones of that time, in order. */
+async function turning(t) {
+  const view = desk(t)
+  const { s, song, transport, run, ctx } = view
+  s.clock(120, 16)
+  const use = pages(s)
+  let cost = 0
+  t.mock.method(song.receiver, 'render', () => {
+    const sound = new Sound({ length: Math.ceil(s.seconds * rate) })
+    for (let bar = 0; bar < s.bars; bar++) {
+      const notes = s.messages().filter(e => e.bytes[0] === 0x90 && Math.floor(e.seconds / 2 + 1e-9) === bar)
+      const low = Math.min(...notes.map(e => e.bytes[1]))
+      for (const side of sound.sides) side.fill(low, bar * 2 * rate, (bar + 1) * 2 * rate)
+    }
+    ctx.currentTime += cost
+    return sound
+  })
+  await transport.play()
+  const { start } = transport
+  run(start + 3)
+  use({ cue: 2, armed: 8, boundary: 16 })
+  return {
+    ...view,
+    /** Seconds that every further render blocks the page. */
+    block: seconds => { cost = seconds },
+    page(from, to) {
+      const [tone] = ctx.listen(song.destination(1, 'Wf33'), start + from, start + to)
+      return [...new Set(tone.map(Math.round))]
+    },
+  }
+}
+
+test('a fader that moves across the bar line leaves the recalled page alone', async t => {
+  const { song, transport, run, ctx, page } = await turning(t)
+  const { start } = transport
+  run(start + 3.97)
+  for (let i = 1; i < 10; i++) {
+    // Move the fader between two ticks of the transport.
+    ctx.currentTime += 0.008
+    song.tune({ audioMixFallsDry: -i })
+    ctx.currentTime += 0.008
+    t.mock.timers.tick(16)
+  }
+  run(start + 5)
+  const old = page(3.9, 3.999)
+  const fresh = page(4.001, 4.9)
+  assert.equal(old.length, 1)
+  assert.equal(fresh.length, 1)
+  assert.notEqual(fresh[0], old[0])
+})
+
+for (const [when, seconds] of [[-0.1, 0], [-0.02, 0], [-0.01, 0], [0.004, 0], [-0.1, 0.3]]) {
+  test(`an edit ${when * 1000} ms from the bar line keeps the recalled page, with a render of ${seconds * 1000} ms`, async t => {
+    const { s, transport, run, block, page } = await turning(t)
+    const { start } = transport
+    run(start + 4 + when)
+    block(seconds)
+    s.setChannel(1, { volume: 90 })
+    run(start + 4.9)
+    const [old] = page(3.7, 3.8)
+    const fresh = page(4.001, 4.9)
+    assert.equal(fresh.length, 1)
+    assert.notEqual(fresh[0], old)
+    assert.equal(transport.playingVersion, s.performanceVersion, 'the edit has arrived')
+  })
+}
+
+test('a loop over bars from before a page turn repeats the page that plays now', async t => {
+  const { transport, run, page } = await turning(t)
+  const { start } = transport
+  run(start + 4.5)
+  const [old] = page(3.7, 3.8)
+  const [fresh] = page(4.3, 4.4)
+  assert.notEqual(fresh, old)
+  // The song plays on to its end at 8 s and then repeats the first bar.
+  transport.setLoopRange({ start: 0, length: 16 })
+  run(start + 11)
+  assert.deepEqual(page(8.1, 9.9), [fresh])
+  assert.deepEqual(page(10.1, 10.9), [fresh])
+})
+
+test('a page that is rendered too late crosses over once, without a click', async t => {
+  const { song, transport, run, ctx, block, page } = await turning(t)
+  const { start } = transport
+  run(start + 3.58)
+  block(0.5)
+  run(start + 6)
+  const [old] = page(3.7, 3.8)
+  const [fresh] = page(5.8, 5.9)
+  assert.notEqual(fresh, old)
+  const [tone] = ctx.listen(song.destination(1, 'Wf33'), start + 3.9, start + 5.9)
+  let changes = 0
+  for (let i = 1; i < tone.length; i++) {
+    assert.ok(Math.abs(tone[i] - tone[i - 1]) < 0.1, `${tone[i - 1]} to ${tone[i]} at ${3.9 + i / rate} s`)
+    if (Math.round(tone[i]) === fresh && Math.round(tone[i - 1]) !== fresh) changes++
+  }
+  assert.equal(changes, 1)
+})
+
 test('a recall inside a loop range turns on the jump, and old bars do not come back', async t => {
   const { s, song, transport, run, midi } = desk(t)
   s.clock(120, 16)
@@ -1417,4 +1518,41 @@ test('a tiled instrument renders the extra frame after changing the number of ba
   cold.receive('Wf33', 0)
   cold.sequence.replaceFrom(s)
   checkStereo(synth(api.renderParts(song, true), 2), synth(api.renderParts(cold, true), 2))
+})
+
+test('a failed local Warp edit pauses instead of leaving the old score running', async t => {
+  const { song, s, transport, ctx, run } = desk(t)
+  song.receive('Wf33', 0)
+  s.clock(120, 16)
+  s.editChain(2, { add: 'onewave' })
+  s.setStep(2, 1, { note: 60, velocity: 90 })
+  await transport.play()
+  assert.ok(transport.playing, transport.error)
+  run(transport.start + .1)
+  t.mock.method(api.deviceBank.get('onewave'), 'render', () => {
+    throw Error('Warp · WebAssembly SIMD setup failed')
+  })
+  s.editChain(2, { configure: 'onewave', patch: { mode: 0, warp: 4, warpTarget: 85 } })
+  assert.doesNotThrow(() => run(ctx.currentTime + .15))
+  assert.equal(transport.playing, false)
+  assert.match(transport.error, /Warp .* SIMD setup failed/)
+  assert.equal(transport.rendered, undefined)
+})
+
+test('a Warp failure during a drum worker handover pauses both channels', async t => {
+  const { s, transport, play, advance, change } = backgroundDesk(t)
+  s.editChain(3, { add: 'onewave' })
+  s.setStep(3, 1, { note: 61, velocity: 92 })
+  const worker = await play()
+  change(63)
+  advance()
+  assert.equal(worker.jobs.length, 1)
+  t.mock.method(api.deviceBank.get('onewave'), 'render', () => {
+    throw Error('Warp · WebAssembly SIMD search failed')
+  })
+  s.editChain(3, { configure: 'onewave', patch: { mode: 0, warp: 4, warpTarget: 80 } })
+  assert.doesNotThrow(() => worker.complete())
+  assert.equal(transport.playing, false)
+  assert.match(transport.error, /Warp .* SIMD search failed/)
+  assert.equal(transport.rendered, undefined)
 })
