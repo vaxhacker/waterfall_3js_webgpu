@@ -127,7 +127,7 @@ main{display:flex;align-items:stretch}
    perforations and paint live on the case, never across a dial scale. */
 :host{--pink:#ff398f;--gold:#ebff7b;--aqua:#ffbadd;--edge:#150f18;color:#fff9ed}
 article{background:#100f13;border-color:#08080a;box-shadow:inset 0 1px #fff3,0 2px 6px #0008}
-.bend-rail{display:flex;position:relative;isolation:isolate;overflow:hidden;align-items:center;justify-content:space-between;gap:9px;min-height:74px;padding:5px 10px;color:#fff6db;background:
+.bend-rail{display:grid;grid-template-columns:minmax(0,365fr) minmax(153px,246fr) auto;row-gap:0;column-gap:9px;position:relative;isolation:isolate;overflow:hidden;align-items:center;min-height:74px;padding:5px 10px;color:#fff6db;background:
  radial-gradient(circle at 1px 1px,#161318a8 1px,transparent 1.5px) 0 0/4px 4px,
  linear-gradient(107deg,#18151b 0 28%,#3d1e2b 43%,#17151b 70%);border:1px solid #494046}
 .stencil{position:relative;transform:rotate(-2deg);width:73%;min-width:0;max-width:260px;filter:drop-shadow(2px 2px #000)}
@@ -160,10 +160,21 @@ article .knob select,article .knob input{background:#120f13;color:#ffbcda}
 .Output .brand strong{font:900 italic clamp(18px,2.5cqi,33px)/1 system-ui;text-transform:uppercase;transform:rotate(-5deg)}
 .Output:after{display:none}
 /* Two screws per side hold the salvaged bridge above the original rail. */
-.painted-name{display:flex;align-items:center;min-width:0;flex:1 1 320px;max-width:365px}
+.painted-name{display:flex;align-items:center;min-width:0;width:100%;max-width:218px;justify-self:center}
+.maker{
+ grid-area:2/1;display:flex;align-items:center;justify-content:center;gap:7px;padding:3px 6px;
+ justify-self:center;max-width:100%;background:linear-gradient(105deg,#1a181b,#31292a 58%,#191518);
+ color:#ffe1a8;border:1px solid #aa835a;border-radius:3px;box-shadow:inset 0 0 0 1px #100c0c,0 1px 2px #000;
+ text-shadow:0 1px #000;text-align:left;font:800 10px/1.15 system-ui;letter-spacing:.035em
+}
+.maker svg{width:30px;flex:none}
+.maker small{display:block;margin-top:1px;font:500 10px/1.1 system-ui;letter-spacing:.025em;color:#f1dec7}
+.bolt-box,.bend-zone{grid-row:1/3}
+.bend-zone{grid-column:3}
+.bolt-box{grid-column:2}
 .sun-tag{width:31%;margin-left:-4%;transform:rotate(-6deg);filter:drop-shadow(2px 3px #13091e)}
 .bolt-box{
- display:flex;gap:5px;flex:0 1 246px;min-width:153px;align-items:center;position:relative;
+ display:flex;gap:5px;justify-self:center;width:100%;max-width:246px;min-width:153px;align-items:center;position:relative;
  border:1px solid #131014;border-radius:5px;padding:5px 13px;
  background:linear-gradient(167deg,#706868,#2d292c 58%,#464046);
  box-shadow:0 3px 5px #000b,inset 1px 1px #fff5,inset -1px -2px #09070c
@@ -196,7 +207,9 @@ article .knob select,article .knob input{background:#120f13;color:#ffbcda}
  .paint-stripe{background-size:53% 110%;background-position:0 50%;opacity:.7}
 }
 @container(max-width:735px){
- .bend-rail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 6px;padding:4px 6px}
+ .bend-rail{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 6px;padding:4px 6px}
+ .maker{grid-column:1/-1}
+ .bolt-box,.bend-zone{grid-row:auto}
  .paint-stripe{background-size:62% 65%;background-position:0 3%}
  .bolt-box{min-width:0;width:100%;max-width:230px;justify-self:end}
  .bend-zone{grid-column:1/-1;justify-content:space-evenly;border-top:1px solid #ffffff20;padding-top:3px}

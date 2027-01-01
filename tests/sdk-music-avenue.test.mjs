@@ -298,6 +298,10 @@ test('the picker and the fixed device show the Avenue console inside one titleba
     assert.equal(root.querySelector('input[type=file],program-bar,[aria-label="Avenue strip"],[aria-label="Avenue program"]'), null)
     for (const name of ['Input', 'Tone', 'Filter', 'Limiter', 'Output'])
       assert.ok(root.querySelector('[aria-label="' + name + ' module"]'), name)
+    const plate = root.querySelector('.bend-rail .maker')
+    assert.ok(plate.querySelector('svg[aria-hidden=true]'))
+    assert.equal(plate.querySelector('strong').textContent, 'WATERFALL HEAVY AUDIO INDUSTRIES')
+    assert.equal(plate.querySelector('small').textContent, 'A subsidiary of Waterfall Co.')
     if (host === preview) continue
     const input = root.querySelector('[aria-label="L Input value"]')
     input.value = '5'

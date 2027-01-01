@@ -163,21 +163,36 @@ try {
   const cancel = panel.getByRole('button', { name: 'Cancel', exact: true })
   let downloads = 0
 
+  await check('exact lengths', async () => {
+    // The file has exactly the chosen length, at tempos whose bars are no whole number of frames.
+    const lengths = await page.evaluate(async () => {
+      const { song, rate } = test
+      const result = []
+      for (const [tempo, length, start, bars, wrap] of [[123, 7, 0, 3, false], [123, 7, 2, 1, false], [207, 5, 1, 2, true]]) {
+        const p = song(tempo, length), bar = p.sequence.seconds
+        const buffer = await kit.renderSong(p, bars * bar, undefined, { start: start * bar, wrap })
+        result.push([buffer.length, Math.ceil((bars * length * 15 * rate) / tempo - 1e-6), buffer.numberOfChannels])
+      }
+      return result
+    })
+    for (const [frames, expected, channels] of lengths) assert.deepEqual([frames, channels], [expected, 2])
+  })
+
   await check('Avenue in the exported mix follows the strip and the Main controls exactly once', async () => {
     // A wire can pass the neutral check even if the plug-in never loaded.
     // Invert just one ear, cut the other and bypass with both edits still
     // set. A parallel dry copy or a lost edit then fails a different check.
     for (const bus of ['Grains', 'Master']) {
       const result = await page.evaluate(async bus => {
-        const { tone, seeded, peak, apart } = test
+        const { seeded, peak, apart } = test
         const p = new kit.MusicProject()
         try {
           p.sequence.clock(120, 16)
           p.tune({ audioLevel: 55, audioLimiterBypass: 1 })
           // Stay well below the deck's soft peak guard. It follows a track
           // insert but precedes Main, so hot tones give different ratios.
-          p.sampler.loadBuffer(1, tone(.3, 330, .03))
-          p.sampler.route({ channel: 2, keyPad: 1 })
+          p.sequence.editChain(2, { add: 'onewave' })
+          p.sequence.setChannel(2, { volume: 30, expression: 100, pan: 64 })
           p.routeAudio(2, 'Grains')
           p.sequence.setStep(2, 1, { note: 60, velocity: 96, gate: 100, time: 8 })
           const read = async () => {
@@ -206,21 +221,6 @@ try {
       assert.ok(result.inversion < 1e-6, bus + ' missed or doubled the polarity edit')
       assert.ok(Math.abs(result.gain + 12) < .05, bus + ' measured ' + result.gain + ' dB')
     }
-  })
-
-  await check('exact lengths', async () => {
-    // The file has exactly the chosen length, at tempos whose bars are no whole number of frames.
-    const lengths = await page.evaluate(async () => {
-      const { song, rate } = test
-      const result = []
-      for (const [tempo, length, start, bars, wrap] of [[123, 7, 0, 3, false], [123, 7, 2, 1, false], [207, 5, 1, 2, true]]) {
-        const p = song(tempo, length), bar = p.sequence.seconds
-        const buffer = await kit.renderSong(p, bars * bar, undefined, { start: start * bar, wrap })
-        result.push([buffer.length, Math.ceil((bars * length * 15 * rate) / tempo - 1e-6), buffer.numberOfChannels])
-      }
-      return result
-    })
-    for (const [frames, expected, channels] of lengths) assert.deepEqual([frames, channels], [expected, 2])
   })
 
   await check('waits for recordings that load along the way', async () => {

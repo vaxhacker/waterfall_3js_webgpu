@@ -117,6 +117,19 @@ function needle(label: string, values: Float32Array | undefined, tap: number) {
   </svg>`
 }
 
+// Rivet the maker’s plate to the case once, matey. The meter needles
+// swing on each frame, but the foundry mark stays put on both consoles.
+const maker = html`<div class="maker">
+  <svg viewBox="0 0 40 32" aria-hidden="true" fill="currentColor">
+    <path d="M1 1h20q11 0 11 12v4q0 5 7 6h-8q-4-1-4-7v-4q0-7-7-7H1z"/>
+    <path d="M1 7h18q6 0 6 6v5q0 4 3 5h-6q-2-1-2-5v-5q0-2-3-2H1z"/>
+    <path d="M1 13h13q4 0 4 4v2q0 3 1 4H9q4-2 4-4v-2H1z"/>
+    <path d="M2 26h36v2H2zm6 4h24v2H8z"/>
+  </svg>
+  <div><strong>WATERFALL HEAVY AUDIO INDUSTRIES</strong>
+    <small>A subsidiary of Waterfall Co.</small></div>
+</div>`
+
 /** One painted plate for Studio and Music. Keep the paint behind the input
  * so a touch anywhere on the knob still starts the normal rotary gesture. */
 export function avenueBend(
@@ -148,6 +161,7 @@ export function avenueBend(
       <path fill="#fff4d4" d="m114 18 3 10 10 2-10 3-2 11-3-11-10-2 10-3z"/>
       <g fill="#ff398f"><circle cx="20" cy="86" r="2.6"/><circle cx="9" cy="80" r="1.8"/><circle cx="119" cy="69" r="2"/></g>
     </svg></div>
+    ${maker}
     <div class="paint-stripe" aria-hidden="true"></div>
     <div class="bolt-box">${needle('IN', levels, 0)}${needle('OUT', levels, 10)}</div>
     <div class="bend-zone">
