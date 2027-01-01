@@ -1,6 +1,7 @@
 // The development server and the standalone SDK consumer use the same host.
 import { readFile } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
+import { gzipSync } from 'node:zlib'
 import { build, transform } from 'esbuild'
 import { brandPage } from './identity.mjs'
 
@@ -117,6 +118,31 @@ const workerRecordings = {
   },
 }
 
+// Keep the instrument bank inside the single file without paying for a
+// second uncompressed copy in the hosted page. Inflate on the worker thread.
+// The first message supplies recordings, then the renderer takes over.
+function channelProgram(source) {
+  const program = 'self.onmessage=({data:samples})=>{self.onmessage=null;' + source + '}'
+  const packed = gzipSync(program, { level: 9 }).toString('base64')
+  return `(async () => {
+    const pending = []
+    self.onmessage = event => pending.push(event)
+    const bytes = Uint8Array.from(atob('${packed}'), c => c.charCodeAt(0))
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+    const script = await new Response(stream, { headers: { 'Content-Type': 'text/javascript' } }).blob()
+    const url = URL.createObjectURL(script)
+    try {
+      importScripts(url)
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+    for (const event of pending) self.onmessage(event)
+  })().catch(() => {
+    self.onmessage = null
+    self.postMessage({ error: true })
+  })`
+}
+
 // A standalone file and the hosted route mount the very same desktop.
 // Standalone hosts supply a data URL where Pages uses the shared poster.
 export async function mixerPage(name, poster = 'preview.webp') {
@@ -153,8 +179,7 @@ export async function mixerPage(name, poster = 'preview.webp') {
         loader: { '.css': 'text', '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
       })
       const source = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
-      // Install the renderer once its immutable recordings have arrived.
-      return recordings ? 'self.onmessage=({data:samples})=>{self.onmessage=null;' + source + '}' : source
+      return recordings ? channelProgram(source) : source
     }
     const processor = await embeddedProgram('four-worklet')
     const editWorker = await embeddedProgram('edit-worker')

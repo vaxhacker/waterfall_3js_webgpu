@@ -43,6 +43,23 @@ function globals(t, values) {
   Object.assign(globalThis, values)
 }
 
+test('a missing gzip decoder or blocked script asks the desk for a local render', async () => {
+  for (const decoder of [undefined, DecompressionStream]) {
+    const replies = []
+    const self = { postMessage: data => replies.push(data) }
+    let imported = false
+    await runInNewContext(embedded('music-channel-worker'), {
+      self, Blob, Response, URL, atob, DecompressionStream: decoder,
+      importScripts() { imported = true; throw Error('blocked') },
+    })
+    assert.equal(imported, !!decoder)
+    assert.equal(replies.length, 1)
+    assert.equal(replies[0].error, true)
+    assert.equal(replies[0].id, undefined)
+    assert.equal(self.onmessage, null)
+  }
+})
+
 test('the shipped channel worker transfers both drum passes and never reuses a stale effect edit', async t => {
   let transfers, failure
   class ChannelWorker {
@@ -54,6 +71,14 @@ test('the shipped channel worker transfers both drum passes and never reuses a s
           const buffers = options?.transfer ?? options ?? []
           parentPort.postMessage({ data, transfers: buffers.length }, buffers)
         }
+        // Node lacks synchronous importScripts. Keep the real decompression
+        // stream, then hand the decoded script directly to the same context.
+        globalThis.Response = class extends Response {
+          blob() { return this.text() }
+        }
+        URL.createObjectURL = source => source
+        URL.revokeObjectURL = () => {}
+        globalThis.importScripts = source => require('node:vm').runInThisContext(source)
         workerData.text().then(source => {
           require('node:vm').runInThisContext(source)
           parentPort.on('message', data => self.onmessage({ data }))
