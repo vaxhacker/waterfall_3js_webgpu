@@ -37,6 +37,36 @@ test('two programs with the same settings stay apart, and looking at a page is n
   assert.deepEqual(now(deep), ['Default', false])
 })
 
+test('a Tape preset keeps its name and its mix on a return, whose tape has no mix', () => {
+  const project = new MusicProject()
+  const strip = project.addAudioTrack()
+  addStripDevice(project, strip, 'strip:Tape')
+  const tape = bus => stripDevices(project, bus).find(d => d.entry.key === 'strip:Tape')
+  const source = bus => programSource(tape(bus))
+  const named = bus => {
+    const { id, edited } = source(bus).current()
+    return [id, edited]
+  }
+  tape(strip).settings.write({ audioTapeMix: 60 })
+  source(strip).save('Mine')
+  source('TapeA').load('user:Mine')
+  assert.deepEqual(named('TapeA'), ['user:Mine', false])
+  // Only Wow belongs to the return. Replacing the preset there leaves the mix of the track in it.
+  tape('TapeA').settings.write({ audioTapeWow: 41 })
+  assert.deepEqual(named('TapeA'), ['user:Mine', true])
+  source('TapeA').save('Mine')
+  assert.deepEqual(named('TapeA'), ['user:Mine', false])
+  source(strip).load('user:Mine')
+  const { audioTapeMix, audioTapeWow } = tape(strip).settings.read()
+  assert.deepEqual([audioTapeMix, audioTapeWow], [60, 41])
+  // A new one made on the return plays on a track as it does there, fully wet.
+  source('TapeA').save('Wet')
+  source(strip).load('user:Wet')
+  assert.equal(tape(strip).settings.read().audioTapeMix, 100)
+  assert.deepEqual(named(strip), ['user:Wet', false])
+  project.close()
+})
+
 test('User programs save, replace, rename and delete. Factory programs are locked', () => {
   const d = device('chain:orbitloom')
   const factory = d.source().list()

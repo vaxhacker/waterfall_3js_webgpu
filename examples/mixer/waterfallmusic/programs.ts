@@ -65,6 +65,9 @@ interface Shape {
   readonly defaults?: Values
   /** The page on screen, or the power switch. Neither belongs to a program. */
   readonly skip?: string | readonly string[] | undefined
+  /** What the device cannot change in this place, such as the mix of the tape on
+   * a return. A program keeps its own value of it, and it is never an edit. */
+  readonly fixed?: readonly string[]
   /** Returns what a program keeps, or throws. */
   check(values: Values): Values
   readonly user: UserBank
@@ -163,6 +166,8 @@ function stripShape(name: RackEffect, fields: readonly string[], bus: TrackId): 
   const dials = fields.filter(key => key !== skip && isDial(key))
   return {
     skip,
+    // EQ+ has no dials in the settings at all. Its board holds them.
+    fixed: dials.length ? fields.filter(key => !isDial(key)) : [],
     ...(dials.length
       ? { defaults: Object.fromEntries(dials.map(key => [key, bindingDefault(strip[key]!)])) }
       : {}),
@@ -311,8 +316,9 @@ export function programSource(device: ProgramOwner): ProgramSource | undefined {
   const uid = programKey(device)
   if (!settings) return
   const shape = shapeOf(device)
-  const { skip, check, user } = shape
-  const omitted = (field: string) => (typeof skip === 'string' ? field === skip : skip?.includes(field))
+  const { skip, fixed = [], check, user } = shape
+  const omitted = (field: string) =>
+    fixed.includes(field) || (typeof skip === 'string' ? field === skip : skip?.includes(field))
   const bank = bankOf(device.entry.key, settings.factory, shape)
   const at = () => uid + '#' + (settings.part ?? '')
   const rows = (): readonly Row[] => {
@@ -409,8 +415,9 @@ export function programSource(device: ProgramOwner): ProgramSource | undefined {
     },
     /** A name in the User bank is replaced. */
     save(name) {
-      const values = check(settings.read())
-      const row = named(name, () => user.save(name, values, twin(name)?.name))
+      const old = twin(name)
+      const values = check({ ...settings.read(), ...pick(old?.patch ?? {}, key => fixed.includes(key)) })
+      const row = named(name, () => user.save(name, values, old?.name))
       lastOf(device).set(at(), row.id)
       return card(row)
     },
