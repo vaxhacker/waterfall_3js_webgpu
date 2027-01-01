@@ -15,12 +15,13 @@ const { outputFiles } = await build({
 const commonEffects = ['shadow']
 const openingEffects = ['realCurtain', 'shadow']
 
-function plan(path) {
-  let result
+function plan(path, choice = 'Auto') {
+  let result, previews = 0
   const api = {
     commonEffects,
     openingEffects,
-    loadingChoice: () => 'Off',
+    loadingChoice: () => choice,
+    loadingPipeline() { previews++ },
     quickOpening: m.quickOpening,
     startLandscapeDownload() {},
     startPipelines: start => start({}),
@@ -33,17 +34,25 @@ function plan(path) {
     location: new URL(path, 'https://test.invalid/'),
     navigator: { gpu: { getPreferredCanvasFormat: () => 'bgra8unorm' } },
   })
-  return result
+  return { effects: result, previews }
 }
 
 test('the hosted launcher keeps Detail 30 full and selects Quick for Laptop and Ultra light', () => {
-  for (const url of ['/', '?lite=detail']) assert.equal(plan(url), openingEffects, url)
-  for (const url of ['?lite=1', '?lite=ultra', '?lite=quick']) assert.equal(plan(url), 'quick', url)
+  for (const url of ['/', '?lite=detail']) assert.equal(plan(url).effects, openingEffects, url)
+  for (const url of ['?lite=1', '?lite=ultra', '?lite=quick']) assert.equal(plan(url).effects, 'quick', url)
 })
 
 test('a scene, additional option or unknown profile leaves effects to the app', () => {
   for (const url of ['#p=a', '?lite=1#p=a', '?lite=1&other=1', '?other=1', '?lite=ultra#s=a', '?lite=other'])
-    assert.equal(plan(url), commonEffects, url)
+    assert.equal(plan(url).effects, commonEffects, url)
+})
+
+test('the launch cover skips speculative preview work without overriding Light or scene links', () => {
+  for (const url of ['/', '?lite=1', '?lite=ultra', '?lite=quick', '?lite=detail', '#p=a', '?lite=1#p=a']) {
+    assert.equal(plan(url, 'Light').previews, 1, url)
+    assert.equal(plan(url, 'Full only').previews, 0, url)
+    assert.equal(plan(url).previews, Number(url === '?lite=detail' || url.includes('#')), url)
+  }
 })
 
 test('Opera and Chrome require their own executables', async () => {

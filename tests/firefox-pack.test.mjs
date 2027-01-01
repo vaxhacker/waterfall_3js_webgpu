@@ -6,7 +6,7 @@ import { deviceForAudit, m } from './gpu-commands.mjs'
 const nextTurn = () => new Promise(resolve => setImmediate(resolve))
 const bundle = await quickPasses()
 
-function page(t, fetch, path = '?lite=quick', requestAdapter) {
+function page(t, fetch, path = '?lite=quick', requestAdapter, overrides = {}) {
   const device = deviceForAudit()
   const jobs = [], modules = []
   const make = device.createShaderModule.bind(device)
@@ -31,6 +31,7 @@ function page(t, fetch, path = '?lite=quick', requestAdapter) {
     location: new URL(path, 'https://test.invalid/'),
     document: { currentScript: { dataset: { quick: bundle.name } }, querySelector: () => null, addEventListener() {} },
     waterfallOpening: undefined,
+    ...overrides,
   })) {
     const before = Object.getOwnPropertyDescriptor(globalThis, key)
     Object.defineProperty(globalThis, key, { value, writable: true, configurable: true })
@@ -152,6 +153,76 @@ test('a scene hash skips the early file and terrain bytes have one consumer', as
   assert.deepEqual([...new Uint8Array(data)], [4, 2])
   assert.equal(m.takeScanDownload('field.bin'), undefined)
   assert.deepEqual(requests, ['field.bin'])
+})
+
+test('Firefox paces full opening passes without changing their descriptors or the Quick queue', async t => {
+  const { device, jobs } = page(t, () => assert.fail('unexpected pack'), '/')
+  const prepare = (quick = false) => m.pipelinePlan(device, 'rgba8unorm', true, null, quick).prepare()
+  const normal = prepare()
+  assert.ok(jobs.length > 1)
+  await normal
+  const original = jobs.splice(0)
+  navigator.userAgent = 'Firefox/162.0'
+  const paced = prepare()
+  assert.equal(jobs.length, 1)
+  await paced
+  assert.deepEqual(jobs.splice(0), original)
+  const quick = prepare(true)
+  assert.ok(jobs.length > 1)
+  await quick
+})
+
+function hostedPage(t, { path = '/', choice = 'Auto', saved, phone = false } = {}) {
+  const requests = [], messages = []
+  class Worker {
+    postMessage(message, transfer) { messages.push(structuredClone(message, { transfer })) }
+  }
+  const { jobs } = page(t, async url => {
+    requests.push(url)
+    return new Response(Uint8Array.of(4, 2))
+  }, path, undefined, {
+    Worker,
+    document: {
+      currentScript: { dataset: { quick: bundle.name, field: 'field.bin' } },
+      querySelector: () => ({ content: 'worker.js' }),
+      addEventListener() {},
+    },
+    screen: phone ? { width: 390, height: 844 } : { width: 3440, height: 1280 },
+    matchMedia: query => ({ matches: phone && query === '(pointer: coarse)' }),
+    localStorage: { getItem: key => key === 'cascade.loading.v1' ? choice : null },
+    sessionStorage: { getItem: key => key === saved ? '{}' : null },
+  })
+  return { requests, messages, jobs }
+}
+
+test('plain desktop Auto starts the bank and shares scans without a Quick pack', async t => {
+  const { requests, messages, jobs } = hostedPage(t)
+  assert.deepEqual(messages, [{ beginOpening: true }])
+  m.startScanDownload('./field.bin')
+  const upload = await m.takeScanDownload('./field.bin')
+  assert.deepEqual(new Uint8Array(upload), Uint8Array.of(4, 2))
+  assert.equal(messages.length, 2)
+  assert.deepEqual(await new Response(messages[1].landscape).arrayBuffer(), upload)
+  assert.deepEqual(requests, ['field.bin'])
+  assert.equal(m.takeScanDownload('field.bin'), undefined)
+  assert.equal(m.openingGraphics(), undefined)
+  assert.deepEqual(jobs, [])
+})
+
+test('ordinary terrain prediction skips other visits and leaves the editor worker available', async t => {
+  for (const options of [
+    { path: '#p=a' }, { path: '?lite=detail' }, { path: '?extra=1' }, { phone: true },
+    { choice: 'Light' }, { choice: 'Full only' },
+    { saved: 'cascade:retry' }, { saved: 'cascade:resume' }, { saved: 'waterfallsim.recovery' },
+  ]) {
+    await t.test(JSON.stringify(options), async t => {
+      const { requests, messages } = hostedPage(t, options)
+      await nextTurn()
+      assert.deepEqual(requests, [])
+      assert.deepEqual(messages, [])
+      assert.ok(m.takeTerrainWorker())
+    })
+  }
 })
 
 test('the worker can consume terrain before the app, from one URL and one request', async t => {

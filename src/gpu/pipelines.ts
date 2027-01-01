@@ -449,8 +449,8 @@ export function pipelinePlan(
       if (firstCurtain) effect(firstCurtain)
       return Object.assign(exposed, built)
     },
-    /** Ask for the sheet and pool before scenery, without serializing a desktop
-     * launch. Optional hints stay outside the shared readiness promise. */
+    /** Ask for the sheet and pool before scenery. Optional hints stay
+     * outside the shared readiness promise. */
     async prepare(serial = false, hints: readonly Effect[] = []) {
       if (!device.createRenderPipelineAsync) return this.now()
       const packed = plain && quick && !serial ? takeQuickPack(device) : undefined
@@ -488,10 +488,14 @@ export function pipelinePlan(
         }
       }
       const started = quick ? performance.now() : 0
+      // Firefox can hold terrain messages and texture callbacks behind the
+      // entire native compilation queue. Let each required pass complete
+      // before feeding it more work. Optional hints still run independently.
+      const pace = plain && !quick && /Firefox\//.test(globalThis.navigator?.userAgent)
       const shared: Promise<void>[] = []
       for (const key of orderedPasses([...starts.keys()])) {
         const job = starts.get(key)!()
-        if (serial) await job
+        if (serial || (pace && job)) await job
         else if (job) shared.push(job)
       }
       // A fast cache hit alone says nothing about an uncached upgrade. Ask
