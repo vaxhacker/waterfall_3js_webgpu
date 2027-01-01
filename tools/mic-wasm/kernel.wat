@@ -6,6 +6,9 @@
 ;; 7296 holds the 12 ms smoothing coefficient. Eight slots of 512 bytes
 ;; start at 8192. Their targets start at 12288 with the same stride.
 ;; Both hosts see the same state, so switching needs no crossfade.
+;; Eight stands in the rain.
+;; A drop leaves the room twice,
+;; once as sound, once as a wall's reply.
 (module
   (memory (export "memory") 1 1)
 
@@ -19,6 +22,9 @@
     (f64.store (local.get $ptr) (f64.sub (f64.mul (f64.const 2) (local.get $y)) (local.get $s)))
     (local.get $y))
 
+  ;; Exponential smoothing uses a different update from $low. Save the
+  ;; output itself so the next sample closes the same fraction k of the
+  ;; remaining gap. The host derives k from the rate and the time constant.
   (func $follow (param $x f64) (param $k f64) (param $ptr i32) (result f64)
     (local $s f64)
     (local.set $s (f64.load (local.get $ptr)))
@@ -27,6 +33,10 @@
     (f64.store (local.get $ptr) (local.get $s))
     (local.get $s))
 
+  ;; Split off the high band once per input, before visiting the stands.
+  ;; Each stand applies its own directional correction to that band. Moving
+  ;; this recurrence into the stand loop would advance it several times per
+  ;; sample and change the cutoff whenever another microphone was enabled.
   (func $split (param $x f64) (param $ptr i32) (result f64)
     (local $h f64)
     (local.set $h (f64.mul (f64.sub (local.get $x) (f64.load (local.get $ptr)))
@@ -52,6 +62,9 @@
     (local.set $x (call $follow (local.get $x) (f64.load offset=120 (local.get $p))
       (i32.add (local.get $c) (i32.const 24))))
 
+    ;; The bell reads both old integrators before updating either one.
+    ;; Its band output colours the signal while the low output feeds only
+    ;; the next sample. Preserve the order of the two state updates in JS.
     (local.set $s (f64.load (local.get $v)))
     (local.set $z (f64.load offset=8 (local.get $v)))
     (local.set $band (f64.add (f64.mul (f64.load offset=176 (local.get $p)) (local.get $s))
@@ -86,6 +99,9 @@
     (local.get $mean)
     (f64.sub (local.get $gain) (local.get $mean)))
 
+  ;; Both ears share the detector. Apply mean gain across the spectrum,
+  ;; then add only the fast correction to the twice-filtered low band.
+  ;; At DC the two gains sum to the instantaneous detector gain.
   (func $drive (param $x f64) (param $mean f64) (param $fast f64) (param $s i32) (result f64)
     (f64.add (f64.mul (local.get $x) (local.get $mean))
       (f64.mul (local.get $fast) (call $low
@@ -103,6 +119,11 @@
       (drop (call $follow (f64.load offset=4096 (local.get $at)) (f64.load (i32.const 7296)) (local.get $at)))
       (br_if $coefficient (local.tee $n (i32.sub (local.get $n) (i32.const 1))))))
 
+  ;; block.ts calls only for a full block with at least one active stand.
+  ;; $end is the byte just past the last active slot, at most 12288. Holes
+  ;; below it keep their slot numbers and are skipped via the flag at +400.
+  ;; The host handles removal fades, head shadow and short blocks in JS.
+  ;; State survives those changes because both paths use the same slots.
   (func (export "run") (param $end i32)
     (local $p i32) (local $i i32) (local $o i32) (local $n i32)
     (local $al f64) (local $ar f64) (local $fl f64) (local $fr f64) (local $rl f64) (local $rr f64)
@@ -184,6 +205,9 @@
         ))
         (local.set $p (i32.add (local.get $p) (i32.const 512)))
         (br_if $stand (i32.lt_u (local.get $p) (local.get $end))))
+      ;; $i steps by four bytes per input frame. Doubling it indexes each
+      ;; f64 output plane. Write the dry pair and the room sends separately
+      ;; so a single room return can process all stands after this pass.
       (local.set $o (i32.shl (local.get $i) (i32.const 1)))
       (f64.store offset=3072 (local.get $o) (local.get $left))
       (f64.store offset=4096 (local.get $o) (local.get $right))

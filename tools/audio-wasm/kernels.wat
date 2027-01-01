@@ -16,6 +16,8 @@
 ;; Opal keeps eight independent phase histories in a third memory.
 ;; All three layouts start at byte zero of their own fixed buffer.
 ;;
+;; A room remembers every hand that clapped.
+;; We count the fading echoes, bin by bin.
 ;; Conventions
 ;;   * All pointers, offsets, strides and exclusive limits count BYTES.
 ;;   * One f32 occupies 4 bytes, one f64 occupies 8, one v128 occupies 16.
