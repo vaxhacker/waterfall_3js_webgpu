@@ -4,6 +4,8 @@ import { test } from 'node:test'
 import { bundle, desk as open } from './transport/sound-desk.mjs'
 
 const api = await bundle(`
+  export { musicOutput } from '@waterfallmusic/sdk/output'
+  export { MusicHistory } from '@waterfallmusic/sdk/history'
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { MusicTransport } from '@waterfallmusic/sdk/transport'
   export { MusicDocuments } from '@waterfallmusic/sdk/documents'
@@ -188,4 +190,104 @@ test('a loop keeps its direction and bars when a different song is opened', t =>
   assert.equal(transport.pingPong, true)
   assert.equal(transport.loop, false)
   assert.equal(docs.save(), changed)
+})
+
+test('Ping-Pong waits for the next forward start to recall a queued page', async t => {
+  const { s, transport, run } = desk(t)
+  s.setGenerator(1, { active: 'onedrop', patches: {} })
+  transport.pingPong = true
+  await transport.play()
+  assert.ok(transport.playing, transport.error)
+  const tick = 15 / s.tempo
+  const at = count => transport.start + count * tick
+  const patch = () => s.generator(1).patches.onedrop
+  const queue = slot => {
+    const state = s.generator(1)
+    Object.assign(state.patches.onedrop, { cue: slot, armed: transport.position / tick, boundary: 16 })
+    s.setGenerator(1, state)
+  }
+  for (const [count, slot, downbeat] of [[10.5, 2, 30], [50.5, 3, 60]]) {
+    run(at(count))
+    queue(slot)
+    assert.ok(Math.abs(transport.nextDownbeat(at(count)).at - at(downbeat)) < 1e-8)
+    run(at(downbeat - .25))
+    assert.equal(patch().cue, slot)
+    run(at(downbeat + .25))
+    assert.equal(patch().loaded, slot)
+  }
+})
+
+for (const action of ['output change', 'pause', 'stop']) {
+  test('Ping-Pong remembers the same instant for position and direction on ' + action, async t => {
+    const { s, ctx, transport, run } = desk(t)
+    s.clock(120, 8)
+    transport.pingPong = true
+    await transport.play()
+    assert.ok(transport.playing, transport.error)
+    const tick = 15 / s.tempo
+    // The last returning step is almost done. The next clock read is on the way up.
+    run(transport.start + 13.999 * tick)
+    const before = ctx.currentTime
+    if (action === 'output change') t.after(() => api.musicOutput.set({ buffer: undefined }))
+    let now = before
+    Object.defineProperty(ctx, 'currentTime', {
+      configurable: true,
+      get() {
+        const value = now
+        now = before + .002 * tick
+        return value
+      },
+    })
+    if (action === 'output change') api.musicOutput.set({ buffer: 512 })
+    else transport[action]()
+    Object.defineProperty(ctx, 'currentTime', { configurable: true, value: now, writable: true })
+    if (action === 'pause') await transport.play()
+    if (action === 'stop') transport.playOn()
+    for (let i = 0; i < 20 && transport.starting; i++) await Promise.resolve()
+    assert.ok(transport.playing, transport.error)
+    run(transport.start + tick)
+    assert.ok(Math.abs(transport.position / tick - .999) < 1e-8, transport.position / tick)
+    transport.stop()
+  })
+}
+
+test('Ping-Pong starts forward when Undo crosses an opened song on the return trip', async t => {
+  const { s, docs, transport, run } = desk(t)
+  s.clock(120, 8)
+  transport.pingPong = true
+  const original = docs.save()
+  s.clock(144, 8)
+  const next = docs.save()
+  docs.load(original)
+  const history = new api.MusicHistory(docs)
+  t.after(() => history.close())
+  docs.load(next)
+  await transport.play()
+  run(transport.start + 9.25 * 15 / 144)
+  assert.equal(transport.place, 5)
+  assert.ok(history.undo())
+  for (let i = 0; i < 20 && transport.starting; i++) await Promise.resolve()
+  assert.ok(transport.playing, transport.error)
+  assert.equal(transport.pingPong, true)
+  run(transport.start + 15 / 120)
+  assert.equal(transport.place, 6)
+})
+
+test('Ping-Pong keeps a queued page while resizing on a return step', async t => {
+  const { s, transport, run } = desk(t)
+  s.setGenerator(1, { active: 'onedrop', patches: {} })
+  transport.pingPong = true
+  transport.setLoopRange({ start: 4, length: 8 })
+  await transport.play()
+  const tick = 15 / s.tempo
+  const at = count => transport.start + count * tick
+  run(at(14.5))
+  const state = s.generator(1)
+  Object.assign(state.patches.onedrop, { cue: 2, armed: 8.5, boundary: 16 })
+  s.setGenerator(1, state)
+  s.setBars(2)
+  run(at(17.75))
+  assert.equal(s.generator(1).patches.onedrop.cue, 2)
+  run(at(18.25))
+  assert.equal(s.generator(1).patches.onedrop.loaded, 2)
 })

@@ -612,12 +612,16 @@ export class MusicTransport extends EventTarget {
       return { at: first + sequence.nextBar(now - first), jumps: false }
     }
     const tick = sixteenth(sequence)
-    const place = songTime(clock, sequence, now)
-    const { shift, to } = loop.stretch(loop.passAt((now - origin) / tick))
-    const jump = origin + (shift + to) * tick
-    const bar = now + sequence.nextBar(place) - place
-    // Both sums can name the same moment, less than a sample apart.
-    return bar < jump - 1e-6 ? { at: bar, jumps: false } : { at: jump, jumps: true }
+    const elapsed = (now - origin) / tick
+    const run = loop.stretch(loop.passAt(elapsed))
+    if (!run.returning) {
+      const place = songTime(clock, sequence, now)
+      const bar = now + sequence.nextBar(place) - place
+      // A bar line at the turn belongs to neither a new bar nor a new page.
+      if (bar < origin + (run.shift + run.to) * tick - 1e-6) return { at: bar, jumps: false }
+    }
+    const next = loop.nextForwardRun(elapsed)
+    return { at: origin + (next.shift + next.from) * tick, jumps: true }
   }
   /** Rebuild the same opening after an edit. The score stops reading as
    * soon as it repeats, however long the performance has been running. */
@@ -655,11 +659,12 @@ export class MusicTransport extends EventTarget {
     const now = Math.max(this.project.audio.context?.currentTime ?? 0, this.start)
     const run = playing ? this.runAt(now) : undefined
     const { place, rounds } = this.cursorAt(run)
+    const returning = this.onReturn(run)
     if (playing && !this.repeat && place >= this.activeDuration) return this.stop()
     // The song can have jumped, or reached a queued page, since the last tick.
     if (playing) this.turnPages(now)
     // A start that is interrupted has played nothing yet, so it starts anew.
-    this.halt(place, true, rounds, playing || this.reopening)
+    this.halt(place, true, rounds, playing || this.reopening, returning)
     this.resuming = resuming
     void this.play()
   }
@@ -716,7 +721,7 @@ export class MusicTransport extends EventTarget {
   set pingPong(value: boolean) {
     this.chooseRange(this.wish, value)
   }
-  private onReturn(run = this.run, tempo = this.tempo) {
+  private onReturn(run: number | undefined, tempo = this.tempo) {
     const loop = this.clock?.loop
     if (!loop || run === undefined) return this.returning
     return !!loop.stretch(loop.passAt((run * tempo) / 15)).returning
@@ -794,7 +799,11 @@ export class MusicTransport extends EventTarget {
     // interval needs the place reached by the outgoing player at handover.
     const jump =
       loop.passAt(now) !== loop.passAt(handover) || (place < end ? end : song) - place <= handover - now
+    // A resize on the way back renumbers this trip from the current step.
+    // Preserve its identity unless a forward jump already came due.
+    const sameTrip = loop.bounce && this.pass === loop.forwardPassAt(now)
     loop.change(range, jump ? handover : now, song, this.bounce)
+    if (sameTrip) this.pass = loop.forwardPassAt(now)
     this.activeDuration = this.duration
   }
   private moveLoop() {
@@ -831,7 +840,7 @@ export class MusicTransport extends EventTarget {
   private passAt(now: number) {
     const { clock } = this
     if (!clock?.loop?.jumps) return
-    return clock.loop.passAt((now - clock.origin) / sixteenth(this.project.sequence))
+    return clock.loop.forwardPassAt((now - clock.origin) / sixteenth(this.project.sequence))
   }
   /** Edits can remove the current lap. Keep the beat when cycling, and
    * finish a single take that now ends before its running cursor. */
@@ -1190,7 +1199,9 @@ export class MusicTransport extends EventTarget {
   /** Apply the recalls that are due on this bar. */
   private turnPages(now: number) {
     const { sequence } = this.project
-    const loop = this.clock?.loop
+    const clock = this.clock!
+    const { loop } = clock
+    const returning = loop?.bounce && this.onReturn(now - clock.origin)
     const pass = this.passAt(now)
     const jumped = pass !== undefined && this.pass !== undefined && pass !== this.pass
     this.pass = pass
@@ -1198,7 +1209,9 @@ export class MusicTransport extends EventTarget {
       sequence.forgetPlayedBars(true)
       sequence.advanceGenerators(0)
     }
-    const place = songTime({ origin: this.start - this.offset - this.earlier, loop }, sequence, now)
+    // A backward step can look like a wrap to a generator waiting for zero.
+    if (returning) return
+    const place = songTime(clock, sequence, now)
     sequence.advanceGenerators(place, true)
     if (!loop?.jumps && !sequence.hasPlayedBars(sequence.lapNumber(place))) sequence.forgetPlayedBars()
   }
@@ -1237,7 +1250,8 @@ export class MusicTransport extends EventTarget {
         bounce = this.bounce
         loop = this.loopFrom(run)
         place = songTime({ origin: 0, loop }, sequence, run)
-        sequence.advanceGenerators(place, reopening)
+        if (!loop?.bounce || !loop.stretch(loop.passAt(run / sixteenth(sequence))).returning)
+          sequence.advanceGenerators(place, reopening)
         if (ticket !== this.ticket) return
         const ready = prepareRack(this.project, ctx, run, () => ticket === this.ticket, loop)
         if (ready) {
@@ -1330,14 +1344,21 @@ export class MusicTransport extends EventTarget {
     void this.play()
   }
   private markStop() {
-    if (!this.playing && !this.resuming) return
-    this.stopPoint = this.position / sixteenth(this.project.sequence)
-    this.stopRounds = this.played
-    this.stopLap = this.openingLap
-    this.stopReturning = this.onReturn()
+    // A turn can happen between two reads of currentTime. Capture the cue and
+    // its direction together for both Pause and the Shift+Space bookmark.
+    const run = this.run
+    const { place, rounds } = this.cursorAt(run)
+    const returning = this.onReturn(run)
+    if (this.playing || this.resuming) {
+      this.stopPoint = place / sixteenth(this.project.sequence)
+      this.stopRounds = rounds
+      this.stopLap = this.openingLap
+      this.stopReturning = returning
+    }
+    return { place, rounds, returning }
   }
   /** `reopening` says that only the output is replaced and the song goes on. */
-  private halt(offset: number, paused: boolean, rounds = 0, reopening = false, returning = this.onReturn()) {
+  private halt(offset: number, paused: boolean, rounds = 0, reopening = false, returning = false) {
     this.returning = paused && this.repeat && this.bounce && returning
     this.ticket++
     clearInterval(this.timer)
@@ -1367,9 +1388,8 @@ export class MusicTransport extends EventTarget {
     this.notify()
   }
   pause = () => {
-    this.markStop()
-    const { place, rounds } = this.cursor
-    this.halt(place, true, rounds)
+    const { place, rounds, returning } = this.markStop()
+    this.halt(place, true, rounds, false, returning)
   }
   stop = () => {
     this.markStop()
