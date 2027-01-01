@@ -29,7 +29,45 @@ async function play() {
   }
 }
 
-async function measure(config, rack, start, edit) {
+// Test-only transport diagnostics. keepRender publishes playingVersion at
+// booking time. Audio starts later, then crossfades for at most 6 ms.
+// The case deadline also bounds this phase. A worker stall must fail the row.
+export async function finishEdit(liveRack, editAtEnd) {
+  const { transport, sequence, project: { audio } } = window.waterfallMusic
+  const { context } = audio
+  const start = performance.now()
+  const { target } = editAtEnd
+  const commit = { target }
+  try {
+    for (;;) {
+      if (transport.error || !transport.playing || !context || audio.context !== context ||
+          audio.state !== 'running' || audio.lost || window.__stressErrors.length)
+        throw Error(transport.error || window.__stressErrors[0] || 'Playback interrupted during final edit')
+      const change = transport.stopVoice?.change
+      const now = context.currentTime
+      const playing = transport.playingVersion
+      if (!Number.isSafeInteger(target) || !Number.isSafeInteger(playing) || !Number.isFinite(change) ||
+          !Number.isFinite(now) || typeof transport.renderingEdit !== 'boolean' || !('pending' in transport))
+        throw Error('Missing transport edit diagnostics')
+      if (sequence.performanceVersion !== target) throw Error('Score changed during final edit check')
+      const scheduledUntil = liveRack ? transport.buffering?.scheduledUntil : null
+      if (transport.pending === undefined && !transport.renderingEdit && playing === target &&
+          now > change + .006 && (!liveRack || (Number.isFinite(scheduledUntil) && scheduledUntil > change + .006))) {
+        Object.assign(commit, { playing, change, now, scheduledUntil })
+        break
+      }
+      await new Promise(resolve => setTimeout(resolve, 16))
+    }
+  } catch (e) {
+    commit.error = String(e)
+  }
+  commit.waitMs = performance.now() - start
+  transport.stop()
+  await new Promise(resolve => setTimeout(resolve, 0))
+  return { commit, pageErrors: window.__stressErrors }
+}
+
+async function measure(config, rack, start, edit, finish) {
   performance.mark('music-stress-start')
   start(config)
   let gestures, error
@@ -43,17 +81,27 @@ async function measure(config, rack, start, edit) {
   if (config.debug) console.debug('music-stress finishing')
   const metrics = window.__stressFinish()
   performance.mark('music-stress-end')
-  const { transport } = window.waterfallMusic
+  const { transport, sequence } = window.waterfallMusic
   // Capture after timing ends. Stop clears the live schedule.
   if (config.liveRack) metrics.buffering = transport.buffering
   const position = transport.position
-  transport.stop()
-  await new Promise(resolve => setTimeout(resolve, 0))
+  let editAtEnd
+  if (!error && config.mode !== 'windows' && config.mode !== 'baseline') {
+    // Return the original observations even if a late worker hangs. Keep the
+    // wait on the page so profiling and protocol delays don't inflate waitMs.
+    editAtEnd = { target: sequence.performanceVersion, playing: transport.playingVersion,
+      pending: transport.pending !== undefined, rendering: transport.renderingEdit,
+      now: window.waterfallMusic.project.audio.context?.currentTime, change: transport.stopVoice?.change }
+    window.__stressCommit = finish(config.liveRack, editAtEnd).catch(e => ({ error: String(e) }))
+  } else {
+    transport.stop()
+    await new Promise(resolve => setTimeout(resolve, 0))
+  }
   metrics.resizeDeferrals = window.__stressDeferred
-  return { gestures, metrics, position, error, pageErrors: window.__stressErrors }
+  return { gestures, metrics, position, editAtEnd, error, pageErrors: window.__stressErrors }
 }
 
-export function validate({ config, metrics, gestures, position, error, pageErrors, rack }) {
+export function validate({ config, metrics, gestures, position, error, pageErrors, rack, editAtEnd, commit }) {
   if (error) throw Error(error)
   if (pageErrors.length) throw Error(pageErrors.join('\n'))
   if (gestures.actions !== (config.mode === 'baseline' ? 0 : config.rounds * config.burst))
@@ -61,11 +109,20 @@ export function validate({ config, metrics, gestures, position, error, pageError
   const { audio, frames } = metrics
   if (!audio.playing || audio.error || audio.state !== 'running' || !(audio.clockMs > 0) || !Number.isFinite(position))
     throw Error('Playback interrupted · ' + JSON.stringify(audio))
+  if (config.mode !== 'baseline' && config.mode !== 'windows') {
+    if (commit?.error) throw Error(commit.error)
+    if (!Number.isSafeInteger(commit?.target) || commit.target !== editAtEnd?.target || commit.playing !== commit.target ||
+        !Number.isFinite(commit.now) || !Number.isFinite(commit.change) || !(commit.now > commit.change + .006) ||
+        (config.liveRack && (!Number.isFinite(commit.scheduledUntil) || !(commit.scheduledUntil > commit.change + .006))))
+      throw Error('Final edit did not reach playback')
+  }
   if (config.liveRack) {
     const plan = metrics.buffering
     if (!rack?.inventory?.['constellation:trailglass'] || !rack.inventory['constellation:facets'])
       throw Error('Missing live rack voices')
-    if (plan?.backend !== 'wasm' || !(plan.workspaceBytes >= 65536) ||
+    if (plan?.backend !== 'wasm' ||
+        ![plan.workspaceBytes, plan.rackSeconds, plan.reversibleSeconds, plan.scheduledUntil].every(Number.isFinite) ||
+        !(plan.workspaceBytes >= 65536) ||
         !(plan.rackSeconds > 0) || !(plan.reversibleSeconds >= plan.rackSeconds) || !(plan.scheduledUntil > 0))
       throw Error('No active Wasm rack schedule · ' + JSON.stringify(plan))
   }
@@ -124,8 +181,17 @@ export async function runCase(item, url, dir, launch, signal) {
       await time('startProfile', () => tab.startProfile())
       profiling = true
     }
-    const expression = `(${measure})(${params},${JSON.stringify(result.rack)},${startTelemetry},${churn})`
+    const expression = `(${measure})(${params},${JSON.stringify(result.rack)},${startTelemetry},${churn},${finishEdit})`
     Object.assign(result, await time('measure', () => tab.evaluate(expression)))
+    if (!result.error && config.mode !== 'windows' && config.mode !== 'baseline') {
+      // Chromium records unfiltered CPU samples. Gecko filters by marks and
+      // closes the browser on stopProfile, so it must be flushed in finally.
+      if (profiling && browser !== 'firefox') {
+        profiling = false
+        result.profile = await time('stopProfile', () => tab.stopProfile())
+      }
+      Object.assign(result, await time('commit', () => tab.evaluate('window.__stressCommit')))
+    }
     validate(result)
     result.ok = true
   } catch (error) {

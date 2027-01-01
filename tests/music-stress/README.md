@@ -53,8 +53,17 @@ node tests/music-stress/run.mjs --browsers chrome,firefox,opera --seed 314159 --
 ## Read the measurements
 
 The worker waits for a nonzero master signal and moving transport before
-measuring. Each burst yields a frame to the desk. The report separates
-completion from audio loss. Page errors, missing devices, rejected edits,
+measuring. Each burst yields a frame to the desk. For music edits the page then
+waits outside the measured interval for the final revision to reach the
+transport, render jobs to clear and the audio clock to pass the booked
+crossfade. Live racks must cover that handover. The original case deadline
+still applies. The result stores the initial pending state in `editAtEnd`
+and this extra time in `commit.waitMs`. A
+gesture counts an accepted operation, including window toggles and repeated
+values. The final check cannot prove that every intermediate edit or each
+individual voice produced an audible sample.
+
+The report separates completion from audio loss. Page errors, missing devices, rejected edits,
 missing frames, interrupted playback and timeouts fail a case. Use
 `--max-p95 50` to enforce a frame gap budget in milliseconds or
 `--max-underruns 0` to require a measured zero. The latter fails when
