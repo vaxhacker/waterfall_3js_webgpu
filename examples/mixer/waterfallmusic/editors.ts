@@ -366,7 +366,7 @@ export class MidiSteps extends SequencePanel {
  ${generator.active && !generator.layer ? html`<b>Generator active</b>` : null}
  ${compact ? [notes, patterns] : [patterns, notes]}
  <div class="row">
- ${field('Length', song.length, 1, 24, 'Steps per bar', n => song.clock(song.tempo, n))}
+ <span class="measure">${song.length} steps · ${song.signature.beats}/${song.signature.unit}</span>
  ${keyed(
    patternKey,
    field('Base note', pattern.baseNote, 0, 127, 'MIDI note at pitch zero', baseNote =>

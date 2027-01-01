@@ -55,6 +55,7 @@ import {
   type StudioModes,
 } from '@waterfallmusic/sdk/returns'
 import { checkedRange, type StepRange } from '@waterfallmusic/sdk/loop-clock'
+import { impliedSignature, type BeatUnit } from '@waterfallmusic/sdk/time-signature'
 import type { SongKey } from '@waterfallmusic/sdk/scales'
 import { highestA, lowestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
@@ -72,7 +73,11 @@ export interface MusicSong {
   version: typeof songVersion
   tempo: number
   length: number
+  /** Omitted for a naturally repeating score and the default meter. */
+  bars?: number
+  beatUnit?: BeatUnit
   loop: boolean
+  pingPong?: true
   concertA: number
   channels: MidiChannel[]
   chains: MidiChain[]
@@ -142,6 +147,9 @@ const optional = [
   'returns',
   'key',
   'loopRange',
+  'bars',
+  'beatUnit',
+  'pingPong',
 ] as const satisfies readonly (keyof MusicSong)[]
 
 // The sequencer owns both clocks, including the tempos outside Studio's dial range.
@@ -205,6 +213,10 @@ function score(sequence: Px24XXL, cache?: WeakMap<object, ScoreRow>) {
   return {
     tempo: sequence.tempo,
     length: sequence.length,
+    ...(sequence.chosenBars !== undefined ? { bars: sequence.chosenBars } : {}),
+    ...(sequence.signature.unit !== impliedSignature(sequence.length).unit
+      ? { beatUnit: sequence.signature.unit }
+      : {}),
     channels: rows.map(row => row.channel),
     chains: rows.map(row => row.chain),
     tracks: rows.map(row => row.track),
@@ -374,6 +386,7 @@ function readSong(text: string) {
     throw TypeError('Unexpected or missing song fields.')
   if (
     typeof song.loop !== 'boolean' ||
+    (song.pingPong !== undefined && song.pingPong !== true) ||
     !Number.isFinite(song.concertA) ||
     song.concertA < lowestA ||
     song.concertA > highestA
@@ -420,7 +433,9 @@ function readSong(text: string) {
     song.devices = readDevices(song.devices, song.trackLayout.midi, song.constellation ?? {})
   if (!Array.isArray(song.bypassedApps) || !same(known(song.bypassedApps), song.bypassedApps))
     throw TypeError('Invalid list of switched-off apps.')
-  sequence.clock(song.tempo, song.length)
+  sequence.clock(song.tempo, song.length, song.beatUnit)
+  if (song.beatUnit === impliedSignature(song.length).unit) throw RangeError('Unexpected default beat unit.')
+  sequence.setBars(song.bars)
   if (song.key !== undefined) {
     sequence.setKey(song.key)
     if (!same(sequence.key, song.key)) throw TypeError('Unexpected fields in the key.')
@@ -621,6 +636,7 @@ export class MusicDocuments extends EventTarget {
       ...(Object.keys(returns).length ? { returns } : {}),
       ...(sequence.key ? { key: sequence.key } : {}),
       ...(this.transport.chosenRange ? { loopRange: this.transport.chosenRange } : {}),
+      ...(this.transport.pingPong ? { pingPong: true as const } : {}),
       ...this.written.score,
       samplerChannel: this.project.sampler.routing.channel,
       audioTo: channelNumbers.map(n => this.project.audioTo(n)),
@@ -662,43 +678,50 @@ export class MusicDocuments extends EventTarget {
       !same(current.routing, song.routing) ||
       current.tempo !== song.tempo ||
       current.length !== song.length ||
+      current.beatUnit !== song.beatUnit ||
+      current.bars !== song.bars ||
       !same(current.mixer?.midiNames, song.mixer?.midiNames)
     const settings = !same(current.settings, song.settings)
     const swing = current.settings.audioSwing !== song.settings.audioSwing
     return () =>
-      transport.revise(song.loop, song.loopRange, crossedOpen, () =>
-        project.revisit(
-          tracks,
-          song.mixer?.names,
-          song.audioTo,
-          song.submix ?? {},
-          song.sendModes,
-          song.stripFeeds ?? {},
-          song.returns ?? {},
-          state,
-          () => {
-            if (!same(current.constellation, song.constellation) || !same(current.devices, song.devices)) {
-              project.placements.restore(undefined, true)
-              project.setConstellation(song.constellation ?? {})
-              project.placements.restore(song.devices, true)
-            }
-            if (!same(current.bypassedApps, song.bypassedApps)) project.bypassedApps = song.bypassedApps
-            if (settings) receiver.restorePatch(current.settings, song.settings, song.tempo)
-            if (song.concertA !== receiver.tuning) receiver.tuneA(song.concertA)
-            for (const bus of buses) {
-              const channel = song.inputs[bus]
-              if (project.channel(bus) !== channel) project.receive(bus, channel)
-            }
-            if (scoreChanged) project.sequence.replaceFrom(sequence)
-            else project.sequence.hold([])
-            // Swing is a setting of the studio, but it moves every note.
-            if (swing && !scoreChanged) project.sequence.timingChanged()
-            // The key only helps to draw, so it alone never plans the notes again.
-            if (!same(project.sequence.key, song.key)) project.sequence.setKey(song.key)
-            local()
-            if (swap !== undefined) this.previous = swap
-          },
-        ),
+      transport.revise(
+        song.loop,
+        song.loopRange,
+        crossedOpen,
+        () =>
+          project.revisit(
+            tracks,
+            song.mixer?.names,
+            song.audioTo,
+            song.submix ?? {},
+            song.sendModes,
+            song.stripFeeds ?? {},
+            song.returns ?? {},
+            state,
+            () => {
+              if (!same(current.constellation, song.constellation) || !same(current.devices, song.devices)) {
+                project.placements.restore(undefined, true)
+                project.setConstellation(song.constellation ?? {})
+                project.placements.restore(song.devices, true)
+              }
+              if (!same(current.bypassedApps, song.bypassedApps)) project.bypassedApps = song.bypassedApps
+              if (settings) receiver.restorePatch(current.settings, song.settings, song.tempo)
+              if (song.concertA !== receiver.tuning) receiver.tuneA(song.concertA)
+              for (const bus of buses) {
+                const channel = song.inputs[bus]
+                if (project.channel(bus) !== channel) project.receive(bus, channel)
+              }
+              if (scoreChanged) project.sequence.replaceFrom(sequence)
+              else project.sequence.hold([])
+              // Swing is a setting of the studio, but it moves every note.
+              if (swing && !scoreChanged) project.sequence.timingChanged()
+              // The key only helps to draw, so it alone never plans the notes again.
+              if (!same(project.sequence.key, song.key)) project.sequence.setKey(song.key)
+              local()
+              if (swap !== undefined) this.previous = swap
+            },
+          ),
+        song.pingPong,
       )
   }
 
@@ -749,7 +772,7 @@ export class MusicDocuments extends EventTarget {
       project.restoreTracks(song.trackLayout, scene)
     })
     // The transport has heard of the new bars by now, so they do not stretch it.
-    transport.restorePosition(song.loopRange)
+    transport.restorePosition(song.loopRange, song.pingPong)
     this.previous = previous
     this.dispatchEvent(new Event('change'))
   }

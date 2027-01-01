@@ -217,6 +217,30 @@ async function songChecks(page,toolbar,drawer) {
   assert.equal(await read(m => m.transport.chosenRange),undefined)
   assert.equal(await read(m => m.transport.place),11,'No mark moves the cursor')
 
+  // The clock opens the same panel as More. Count the beats as eighths
+  // without changing the length of a twelve-step bar.
+  await toolbar.getByRole('button', {name:'Bars, time signature and loop',exact:true}).click()
+  const select = name => toolbar.getByRole('combobox', {name,exact:true})
+  await select('Bars').selectOption('8')
+  await select('Time signature').selectOption('6/8')
+  await select('Start bar').selectOption('2')
+  await select('End bar').selectOption('5')
+  await select('Loop mode').selectOption('Ping-Pong')
+  assert.deepEqual(await read(m => [m.sequence.bars,m.sequence.signature,m.transport.loopRange,m.transport.pingPong]),
+    [8,{beats:6,unit:8},{start:12,length:48},true])
+  await read(m => m.transport.cue(16))
+  await toolbar.locator('.total').filter({hasText:'2/8'}).waitFor()
+  assert.equal(await shown.evaluate(el=>el.value),'2.3.1')
+  await select('Loop mode').selectOption('Off')
+  assert.equal(await mark('start').count(),0)
+  await select('Loop mode').selectOption('Forward')
+  await select('Start bar').selectOption('1')
+  await select('End bar').selectOption('8')
+  await select('Time signature').selectOption('3/4')
+  await select('Bars').selectOption('Auto')
+  assert.deepEqual(await read(m => [m.sequence.bars,!!m.transport.chosenRange,m.transport.pingPong]),[1,false,false])
+  await drawer(false)
+
   // Escape closes what is behind the key, and no window.
   const windows = () => read(m => m.desktop.apps.filter(app => m.desktop.isOpen(app.id)).map(app => app.id))
   const open = await windows()
@@ -394,7 +418,7 @@ export async function toolbarChecks(page) {
           const deep = root => [...root.querySelectorAll('*')].flatMap(item => [item,...(item.shadowRoot ? deep(item.shadowRoot) : [])])
           const shown = deep(element.shadowRoot).filter(item => item.getClientRects().length)
           // What the eye sees and the hand takes. A number is its caption, its digits and its unit.
-          const parts = shown.filter(item => item.matches('button,input[type=range],.caption,.value,slide-digits')).map(item => [item,item.getBoundingClientRect()])
+          const parts = shown.filter(item => item.matches('button,input[type=range],select,.caption,.value,slide-digits')).map(item => [item,item.getBoundingClientRect()])
           const name = item => item.getAttribute('aria-label') || item.label || item.textContent.trim()
           const covered = parts.flatMap(([a,p],i) => parts.slice(i+1)
             .filter(([,q]) => Math.min(p.right,q.right)-Math.max(p.left,q.left) > 1 && Math.min(p.bottom,q.bottom)-Math.max(p.top,q.top) > 1)
@@ -418,7 +442,7 @@ export async function toolbarChecks(page) {
           const clear = (x,y) => !element.getRootNode().elementFromPoint(x,y)?.closest('music-dock')
           return {
             covered, near,
-            small: parts.filter(([item,r]) => item.matches('button,[type=range]') && Math.min(r.width,r.height) < 44)
+            small: parts.filter(([item,r]) => item.matches('button,select,[type=range]') && Math.min(r.width,r.height) < 44)
               .map(([item,r]) => name(item) + ' ' + r.width + 'x' + r.height),
             cut: shown.filter(item => item.matches('button,.caption,.value,slide-digits') && item.scrollWidth > item.clientWidth + 1).map(name),
             outside: parts.filter(([,r]) => r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight).map(([item]) => name(item)),

@@ -89,17 +89,23 @@ The shared Swing control ranges from 0 to 50 percent. Sixteenths alternate long 
 
 ## Move around the song
 
+The bottom transport shows the current bar, total bars and time signature. Click the bar count or **More** to edit them.
+
+- **Bars** sets the length of playback from 1 to 16 bars. **Auto** follows the patterns and drawn notes. A shorter count leaves later notes in the song. A longer count repeats the parts.
+- **Time signature** chooses quarter, eighth or sixteenth beats up to 24 steps per bar. With the same BPM, 3/4 and 6/8 last the same time, with three or six beats on the ruler.
+- **Loop mode** chooses **Off** to stop at the end, **Forward** to repeat, or **Ping-Pong** to run back and forth through the steps. The first and last steps play once at each turn. **Start bar** and **End bar** include both bars. The slider handles finer selections.
+
 The position counts bars, beats and sixteenths. Drag the song slider to move the song. Space plays from the cursor and Shift+Space goes on from where playback last stopped. Home goes to the start, and L switches the loop.
 
 While **Loop** is on, two marks hang under the song slider. Drag one of them, or the line between them, to repeat a part of the song. The arrow keys move a mark or the line by a sixteenth, with Shift by a beat, and Page Up and Page Down by a bar. On the line, up and down move it by the length of the loop. With Ctrl or Cmd, left and right move the end, and up and down make the loop twice or half as long. Double-click a mark to repeat everything again. Changing the loop never interrupts a running song. Start behind the loop to hear the song out before it returns to the loop. The loop is for listening only. [Export](#export-bars) starts from the first bar and runs for the number of bars you enter.
 
-In the SDK these are `transport.cue(step)`, `transport.playOn()`, and `transport.setLoopRange({ start, length })`. Places and lengths are whole sixteenths, counted from 0. `sequence.clock(tempo, length)` also takes the length of a bar, up to 24 sixteenths. 16 counts as 4/4, 12 as 3/4 and 14 as 7/8.
+In the SDK use `sequence.setBars(n)` for a fixed length and `sequence.setBars()` for automatic length. Set `transport.pingPong` to choose the direction and `transport.loop` to enable looping. For the cursor and the range use `transport.cue(step)`, `transport.playOn()`, and `transport.setLoopRange({ start, length })`. Places and lengths are whole sixteenths, counted from 0. `sequence.clock(tempo, length)` also takes the length of a bar, up to 24 sixteenths. By default 16 counts as 4/4, 12 as 3/4 and 14 as 7/8. Pass a third argument to specify the beat unit, for example `sequence.clock(120, 12, 8)` for 6/8.
 
 ## PX-24XXL
 
 In the chain, select a step to edit its eight values. Lift sets key-up velocity. Use −1 for the device default or 0 for a soft release. Reset changes only the selected step. Scroll down the same page to copy, rotate or launch patterns, set length, base note, duration, delay, transpose and velocity scale, or edit both automation lanes. The arrow in the title bar opens the full table at the selected step. Here reset acts on a whole row. Scroll the grid horizontally on a narrow screen. The row labels stay visible.
 
-Each MIDI channel has 17 note patterns, numbered 00–16. Songs start on 01. Leave 00 blank for a quick rest or write notes into it. The song length sets the number of steps per bar, from 1 to 24. Shortening the bar preserves the hidden steps.
+Each MIDI channel has 17 note patterns, numbered 00–16. Songs start on 01. Leave 00 blank for a quick rest or write notes into it. The song’s time signature sets the number of steps per bar, from 1 to 24. Shortening the bar preserves the hidden steps.
 
 - **Follow** keeps the editor on the active pattern. Select a slot to switch patterns. The mint key marks the active slot. Underlines mark stored edits. Changing slots leaves the transport alone.
 - **Prepare a variation**. Select a destination and press Copy. The editor moves to the copy and turns Follow off. You can now edit the amber pattern while the mint pattern keeps playing. Press Launch to switch this channel at the current transport position. Turn Follow back on to see the running pattern again. Overwrite replaces the destination.
