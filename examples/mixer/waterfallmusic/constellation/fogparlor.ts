@@ -2,6 +2,7 @@ import { fourier, fourierNode, prepareFourier, workletFourier } from '@waterfall
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { held, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { processorLoad, processorPort } from '@waterfallmusic/sdk/constellation/voices'
 
 export const colors = ['White', 'Pink', 'Brown']
 const dials: Dial[] = [
@@ -401,7 +402,8 @@ registerProcessor('wf-fog-parlor', class extends AudioWorkletProcessor {
     this.engine = kernel(sampleRate, plan)
     this.active = true
     this.port.onmessage = ({ data }) => {
-      if (data) this.engine.update(data)
+      if (data === 'received') this.port.postMessage(data)
+      else if (data) this.engine.update(data)
       else this.active = false
     }
   }
@@ -415,40 +417,47 @@ registerProcessor('wf-fog-parlor', class extends AudioWorkletProcessor {
 const install = audioModule(fogSource)
 
 export function createFog(ctx: BaseAudioContext, output: AudioNode): Processor {
-  let node: AudioWorkletNode | ScriptProcessorNode | undefined
-  let offline: ReturnType<typeof fogKernel> | undefined
+  let script: ScriptProcessorNode | undefined
+  let processor: ReturnType<typeof processorPort> | undefined
+  let kernel: ReturnType<typeof fogKernel> | undefined
   let closed = false,
     last: Settings | undefined
   let card = -1
   function send() {
-    if (closed || !node || !last) return
+    if (closed || !(processor ?? kernel) || !last) return
     const index = last.patch.sourceCard!
     const data = index === card ? last : { ...last, card: preparedSample(index) }
     card = index
-    if ('port' in node) node.port.postMessage(data)
-    else offline?.update(data)
+    if (processor) processor.send(data)
+    else kernel?.update(data)
   }
-  function fallback() {
+  function buffered() {
     if (closed) return
     const engine = fogKernel(ctx.sampleRate, fourier)
-    offline = engine
-    const script = ctx.createScriptProcessor(512, 0, 2)
-    node = script
+    kernel = engine
+    script = ctx.createScriptProcessor(512, 0, 2)
     script.onaudioprocess = ({ outputBuffer: b }) => engine.process(b.getChannelData(0), b.getChannelData(1))
     send()
     script.connect(output)
   }
-  if ('startRendering' in ctx || !ctx.audioWorklet) fallback()
-  else
-    void Promise.all([install(ctx), prepareFourier()])
-      .then(() => {
-        if (closed) return
-        node = fourierNode(ctx, 'wf-fog-parlor', { numberOfInputs: 0, outputChannelCount: [2] })
-        send()
-        node.connect(output)
-      })
-      .catch(fallback)
+  // A script processor sounds up to two of its buffers late, which is 21 ms. An export
+  // would differ from playback by that, so there only the worklet will do.
+  let loading: ReturnType<typeof processorLoad> | undefined
+  if (!ctx.audioWorklet) buffered()
+  else {
+    const installed = Promise.all([install(ctx), prepareFourier()]).then(() => {
+      if (closed || ctx.state === 'closed') return
+      const node = fourierNode(ctx, 'wf-fog-parlor', { numberOfInputs: 0, outputChannelCount: [2] })
+      processor = processorPort(ctx, node, 'Fog Parlor')
+      send()
+      node.connect(output)
+    })
+    loading = processorLoad(ctx, 'Fog Parlor', installed, buffered)
+  }
   return {
+    get ready() {
+      return processor ? processor.ready : loading?.ready
+    },
     update(patch, root, tempo) {
       if (
         closed ||
@@ -464,13 +473,12 @@ export function createFog(ctx: BaseAudioContext, output: AudioNode): Processor {
     pulse() {},
     close() {
       closed = true
-      if (node && 'port' in node) {
-        node.port.postMessage(null)
-        node.port.close()
-      } else if (node) node.onaudioprocess = null
-      node?.disconnect()
-      node = undefined
-      offline = undefined
+      loading?.close()
+      processor?.close()
+      if (script) script.onaudioprocess = null
+      script?.disconnect()
+      processor = undefined
+      kernel = undefined
       last = undefined
     },
   }

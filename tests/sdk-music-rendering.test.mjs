@@ -25,8 +25,9 @@ const music = await bundle(`
   export { copyReels, tapePanel } from '@waterfallmusic/sdk/constellation/threeweirs'
   export { startRack, prepareRack } from '@waterfallmusic/sdk/constellation/scheduler'
   export { MusicProject } from '@waterfallmusic/sdk/project'
+  export { addDevice, addStripDevice, stripDevices } from '@waterfallmusic/sdk/track-devices'
   export { LoopClock } from '@waterfallmusic/sdk/loop-clock'
-  export { MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
+  export { followTail, longestGap, MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
   export { panGains } from '@waterfallmusic/sdk/devices/stereo-pan'
 `)
 const { devices, ids, sources, fresh, destinations, routed, createRack, StripProcessors, strikeStore, preparedSample } = music
@@ -1927,10 +1928,13 @@ function workletPage(t) {
 /** Runs the worklet of the next strip effect in `ctx` here, in the blocks and with
  * the copied messages of a browser. The result plays samples through both sides from
  * a frame on and gives the left one. `before` comes ahead of each block. The messages
- * to the processor are kept in `sent`. */
-function runWorklets(t, ctx) {
+ * to the processor are kept in `sent`, and with the frame where they got there in
+ * `arrived`. With `late` each message takes a turn of the event loop, as between two
+ * threads. */
+function runWorklets(t, ctx, late = false) {
+  const post = late ? setImmediate : run => run()
   workletPage(t)
-  const processors = new Map(), sent = []
+  const processors = new Map(), sent = [], arrived = []
   let unit, port
   const environment = {
     sampleRate: rate, currentTime: 0, currentFrame: 0,
@@ -1942,10 +1946,13 @@ function runWorklets(t, ctx) {
   }
   globalThis.AudioWorkletNode = class {
     constructor(context, name, options) {
-      const inside = { postMessage(data) { outside.onmessage?.({ data: structuredClone(data) }) } }
+      const inside = { postMessage(data) { post(() => outside.onmessage?.({ data: structuredClone(data) })) } }
       const outside = { close() {}, postMessage(data) {
         sent.push(data)
-        inside.onmessage?.({ data: structuredClone(data) })
+        post(() => {
+          arrived.push({ data, frame: environment.currentFrame })
+          inside.onmessage?.({ data: structuredClone(data) })
+        })
       } }
       port = inside
       unit = new (processors.get(name))(structuredClone(options))
@@ -1963,7 +1970,7 @@ function runWorklets(t, ctx) {
     }
     return heard
   }
-  return Object.assign(run, { sent })
+  return Object.assign(run, { sent, arrived })
 }
 
 /** The effects that get their steps ahead of time, each with settings where the
@@ -2520,6 +2527,128 @@ test('all buffered inserts boot as worklets on an offline clock and pass sound',
     stage.close()
     assert.equal(clock.listeners.size, 0)
   }
+})
+
+// A script processor sounds up to two of its buffers late. An export that used one for
+// these four played their loops behind the drums.
+test('an instrument with its own processor sounds on the same frame in an export as in playback', async t => {
+  for (const [id, moving, target] of [
+    ['looptavern'], ['sluicebox'], ['foreverfalls'], ['fogparlor'], ['looptavern', 'CC 16'],
+    ['looptavern', 'an LFO', 'speed'], ['foreverfalls', 'an LFO', 'pitch'], ['fogparlor', 'an LFO', 'filter'],
+  ]) {
+    const play = async offline => {
+      const { ctx, nodes } = graph(true)
+      ctx.input = () => ctx.createGain()
+      if (offline) ctx.startRendering = ctx.suspend = () => {}
+      const run = runWorklets(t, ctx, true)
+      const song = new music.MusicProject()
+      if (moving === 'CC 16') {
+        // Tide Glass turns the speed of the tape by CC 16, some hundred times a second.
+        const { sequence } = song
+        sequence.setStep(1, 1, { note: 60, velocity: 100 })
+        sequence.editChain(1, { add: 'tideglass' })
+        sequence.editChain(1, { configure: 'tideglass', patch: { route1: 17, base: 64, attack: 0, decay: 8, sustain: 0 } })
+        music.addDevice(song, 1, 'constellation:' + id)
+      } else song.setConstellation({
+        [id]: { ...fresh(id), on: true },
+        ...(target && { eddyfield: { ...fresh('eddyfield'), on: true, level: 100, destinations: [id + '/' + target, '', '', ''] } }),
+      })
+      const rack = music.startRack(song, ctx, ctx, 0, 0, 1)
+      // An export starts as soon as the rack is ready. Playback just goes on.
+      const turn = () => new Promise(setImmediate)
+      if (offline) await rack.ready
+      else for (let i = 0; i < 20; i++) await turn()
+      assert.ok(!nodes.some(n => n.kind === 'ScriptProcessor'), id)
+      // Almost three steps of 125 ms, with a stop every 1024 frames. What the page sends
+      // at a stop of the export arrives at the next one, unless the page waits for it.
+      const stop = 1024, heard = new Float32Array(16 * stop)
+      for (let frame = 0; frame < heard.length; frame += stop) {
+        ctx.currentTime = frame / rate
+        if (frame) rack.pump(ctx.currentTime)
+        if (offline) await rack.ready
+        else await turn()
+        heard.set(run(frame, new Float32Array(stop)), frame)
+        await turn()
+      }
+      rack.close()
+      song.close()
+      // What the processor does at a frame of its own. All of it comes ahead of that frame.
+      const timed = run.arrived.filter(({ data }) => data?.controls && 'frame' in data)
+      for (const { data, frame } of timed) assert.ok(data.frame >= frame, `${data.frame} arrived at ${frame}`)
+      return { heard, frames: timed.map(({ data }) => data.frame) }
+    }
+    const live = await play(false), file = await play(true)
+    assert.ok(live.heard.some(x => Math.abs(x) > .001), id + ' is silent')
+    const off = live.heard.reduce((most, x, i) => Math.max(most, Math.abs(x - file.heard[i])), 0)
+    assert.equal(off, 0, `${id} with ${moving} is off by ${off}`)
+    // Nothing is lost at a stop, and nothing comes twice.
+    assert.deepEqual(file.frames, live.frames)
+    assert.equal(new Set(file.frames).size, file.frames.length)
+    if (moving === 'CC 16') assert.ok(file.frames.filter(frame => frame > 1024).length > 10)
+  }
+})
+
+test('an export never waits for ever for an instrument', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const turns = async () => { for (let i = 0; i < 10; i++) await new Promise(setImmediate) }
+  for (const id of ['looptavern', 'sluicebox', 'foreverfalls', 'fogparlor'])
+    for (const how of ['no module', 'no module, the rack closes', 'the context closes', 'no answer', 'the rack closes', 'the processor fails']) {
+      const { ctx } = graph(true)
+      ctx.input = () => ctx.createGain()
+      ctx.startRendering = ctx.suspend = () => {}
+      runWorklets(t, ctx, true)
+      const nodes = []
+      globalThis.AudioWorkletNode = class extends globalThis.AudioWorkletNode {
+        constructor(...args) {
+          super(...args)
+          nodes.push(this)
+          const { postMessage } = this.port
+          this.port.postMessage = data => { if (data !== 'received') postMessage(data) }
+        }
+      }
+      if (how.startsWith('no module')) ctx.audioWorklet.addModule = () => new Promise(() => {})
+      const song = new music.MusicProject()
+      song.setConstellation({ [id]: { ...fresh(id), on: true } })
+      const rack = music.startRack(song, ctx, ctx, 0, 0, 1)
+      if (how === 'the context closes') ctx.state = 'closed'
+      let end
+      rack.ready.then(() => { end = 'ready' }, error => { end = error.message })
+      await turns()
+      const text = id + ', ' + how
+      if (how === 'the context closes') {
+        assert.equal(nodes.length, 0, text)
+        assert.equal(end, 'ready', text)
+      } else {
+        assert.equal(nodes.length, how.startsWith('no module') ? 0 : 1, text)
+        assert.equal(end, undefined, text)
+        if (how === 'no answer' || how === 'no module') {
+          t.mock.timers.tick(29_999)
+          await turns()
+          assert.equal(end, undefined, text)
+          t.mock.timers.tick(1)
+        } else if (how.endsWith('the rack closes')) rack.close()
+        else nodes[0].onprocessorerror()
+        await turns()
+        const { title } = devices[id]
+        assert.equal(end, { 'no module': title + ' does not load', 'no answer': title + ' does not answer', 'the processor fails': title + ' stopped during export' }[how] ?? 'ready', text)
+      }
+      rack.close()
+      song.close()
+    }
+})
+
+test('an export fails when the processor of an instrument can not load', async t => {
+  const { ctx } = graph(true)
+  runWorklets(t, ctx)
+  ctx.input = () => ctx.createGain()
+  ctx.startRendering = () => {}
+  ctx.audioWorklet.addModule = async () => { throw Error('refused') }
+  const song = new music.MusicProject()
+  song.setConstellation({ looptavern: { ...fresh('looptavern'), on: true } })
+  const rack = music.startRack(song, ctx, ctx, 0, 0, 1)
+  await assert.rejects(rack.ready, /refused/)
+  rack.close()
+  song.close()
 })
 
 // Exercise the live host as well as the component functions. Both the note

@@ -1,3 +1,5 @@
+import { confirms } from '@waterfallsim/sdk/audio/nodes'
+import { failRender } from '@waterfallsim/sdk/audio/render'
 import type { Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 /** Some instruments keep making sound for a key on each tick of the host.
@@ -26,6 +28,83 @@ export function panGuard(ctx: BaseAudioContext) {
     return x - (Math.sign(x) * over * over) / (2 * 0.06)
   })
   return guard
+}
+
+/** How long an export waits for an answer, in ms. The start of a render has the same limit. */
+const patience = 30_000
+/** One such wait. Without an `end` it fails with this text. */
+function openWait(late: string) {
+  let end: (error?: Error) => void = () => {}
+  const done = new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => reject(Error(late)), patience)
+    end = error => {
+      clearTimeout(timer)
+      if (error) reject(error)
+      else resolve()
+    }
+  })
+  return { done, end }
+}
+
+/** What an export waits for while the processor of an instrument loads. A browser can
+ * leave that without an answer. `close` ends the wait. In playback nobody waits, and
+ * `fallback` takes the place of a processor that does not load. */
+export function processorLoad(
+  ctx: BaseAudioContext,
+  device: string,
+  loading: Promise<void>,
+  fallback: () => void,
+) {
+  if (!('startRendering' in ctx)) return { ready: loading.catch(fallback), close() {} }
+  const { done, end } = openWait(device + ' does not load')
+  loading.then(() => end(), end)
+  return { ready: done, close: () => end() }
+}
+
+/** The way to the audio processor of an instrument. An export renders ahead of the page.
+ * A message still on its way when the render goes on is heard late, and with it the first
+ * beat or a setting that an LFO moves. `ready` asks the processor to send 'received' back
+ * and resolves when it has done so. Then it has all that was sent before. There is nothing
+ * to wait for when all has arrived, in playback, or while Firefox renders. */
+export function processorPort(ctx: BaseAudioContext, node: AudioWorkletNode, device: string) {
+  let sent = 0,
+    arrived = 0
+  let failure: Error | undefined
+  /** Ends each wait, in the order of the questions. */
+  const waits: ((error?: Error) => void)[] = []
+  node.port.onmessage = () => waits.shift()?.()
+  node.onprocessorerror = () => {
+    // Firefox gives no answer on the way, so the end of the export asks for this as well.
+    failRender(ctx, device)
+    failure = Error(device + ' stopped during export')
+    for (const end of waits.splice(0)) end(failure)
+  }
+  return {
+    send(data: unknown) {
+      sent++
+      node.port.postMessage(data)
+    },
+    get ready(): Promise<void> | undefined {
+      if (failure) return Promise.reject(failure)
+      if (!confirms(ctx) || ctx.state === 'closed') return undefined
+      if (arrived === sent) return undefined
+      const last = sent
+      const { done, end } = openWait(device + ' does not answer')
+      waits.push(error => {
+        if (!error) arrived = last
+        end(error)
+      })
+      node.port.postMessage('received')
+      return done
+    },
+    close() {
+      node.port.postMessage(null)
+      node.port.close()
+      node.disconnect()
+      // No answer comes any more.
+      for (const end of waits.splice(0)) end()
+    },
+  }
 }
 
 /** One note of a channel while it sounds or waits to sound. */

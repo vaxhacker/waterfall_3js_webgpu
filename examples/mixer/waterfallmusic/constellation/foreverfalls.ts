@@ -2,6 +2,7 @@ import { streamOutput } from '@waterfallmusic/sdk/constellation/fourotters'
 import { toneNames, legoweltCycle } from '@waterfallmusic/sdk/constellation/legowelt'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import type { Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { processorLoad, processorPort } from '@waterfallmusic/sdk/constellation/voices'
 
 // The pair and the bank of ten each have an interval and a dropoff of their own.
 // The pair moves in whole steps, the bank in tenths.
@@ -231,6 +232,7 @@ registerProcessor('wf-forever-falls', class extends AudioWorkletProcessor {
     this.live = true
     this.port.onmessage = ({data}) => {
       if (!data) this.live = false
+      else if (data === 'received') this.port.postMessage(data)
       else this.engine.update(data)
     }
   }
@@ -246,15 +248,15 @@ const voices = toneNames.map((_, i) => [48, 24, 12, 6, 3, 1].map(n => legoweltCy
 
 export function createLift(ctx: BaseAudioContext, output: AudioNode): Processor {
   let closed = false
-  let processor: AudioWorkletNode | undefined, fallback: ScriptProcessorNode | undefined
+  let processor: ReturnType<typeof processorPort> | undefined, fallback: ScriptProcessorNode | undefined
   let kernel: ReturnType<typeof liftKernel> | undefined
   let motion: Motion | undefined
   function tune() {
     if (!motion) return
-    if (processor) processor.port.postMessage(motion)
+    if (processor) processor.send(motion)
     else kernel?.update(motion)
   }
-  function offline() {
+  function buffered() {
     if (closed) return
     kernel = liftKernel(ctx.sampleRate)
     fallback = ctx.createScriptProcessor(512, 0, 1)
@@ -262,21 +264,28 @@ export function createLift(ctx: BaseAudioContext, output: AudioNode): Processor 
     tune()
     fallback.connect(output)
   }
-  if ('startRendering' in ctx || !ctx.audioWorklet) offline()
-  else
-    void install(ctx)
-      .then(() => {
-        if (closed) return
-        processor = new AudioWorkletNode(ctx, 'wf-forever-falls', {
-          numberOfInputs: 0,
-          outputChannelCount: [1],
-        })
-        tune()
-        processor.connect(output)
+  // A script processor sounds up to two of its buffers late, which is 21 ms. An export
+  // would differ from playback by that, so there only the worklet will do.
+  let loading: ReturnType<typeof processorLoad> | undefined
+  if (!ctx.audioWorklet) buffered()
+  else {
+    const installed = install(ctx).then(() => {
+      if (closed || ctx.state === 'closed') return
+      const node = new AudioWorkletNode(ctx, 'wf-forever-falls', {
+        numberOfInputs: 0,
+        outputChannelCount: [1],
       })
-      .catch(offline)
+      processor = processorPort(ctx, node, 'Falls Forever')
+      tune()
+      node.connect(output)
+    })
+    loading = processorLoad(ctx, 'Falls Forever', installed, buffered)
+  }
 
   return {
+    get ready() {
+      return processor ? processor.ready : loading?.ready
+    },
     pulse() {},
     update(p: Patch, root) {
       if (closed) return
@@ -309,9 +318,8 @@ export function createLift(ctx: BaseAudioContext, output: AudioNode): Processor 
     },
     close() {
       closed = true
-      processor?.port.postMessage(null)
-      processor?.port.close()
-      processor?.disconnect()
+      loading?.close()
+      processor?.close()
       if (fallback) fallback.onaudioprocess = null
       fallback?.disconnect()
     },

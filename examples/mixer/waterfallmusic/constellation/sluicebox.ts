@@ -1,6 +1,7 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { held, loopCard, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { processorLoad, processorPort } from '@waterfallmusic/sdk/constellation/voices'
 
 export const lanes = ['Start', 'Size', 'Pitch', 'Drive', 'Cutoff', 'Resonance', 'Delay', 'Pan']
 export const operations = ['Pass', 'Add', 'Subtract', 'Multiply', 'Divide', 'Average', 'Sine sum', 'Copy']
@@ -461,6 +462,7 @@ const load = audioModule(
       this.machine = create(sampleRate)
       this.port.onmessage = ({ data }) => {
         if (!data) this.machine = null
+        else if (data === 'received') this.port.postMessage(data)
         else this.machine.push(data)
       }
     }
@@ -489,25 +491,25 @@ export function createSluicebox(ctx: BaseAudioContext, output: AudioNode): Proce
   let send = (batch: Command[]) => {
     pending.push(batch)
   }
-  let node: AudioWorkletNode | ScriptProcessorNode | undefined
+  let script: ScriptProcessorNode | undefined
+  let worklet: ReturnType<typeof processorPort> | undefined
   let closed = false,
     lastCard = -1,
     origin = 0,
     previous = -1,
     base = 0,
     previousClock = -1
-  function attach(processor: AudioWorkletNode | ScriptProcessorNode, push: (batch: Command[]) => void) {
-    node = processor
+  function attach(node: AudioNode, push: (batch: Command[]) => void) {
     input.connect(node)
     node.connect(output)
     send = push
     for (const batch of pending) send(batch)
     pending.length = 0
   }
-  function offline() {
+  function buffered() {
     if (closed) return
     const kernel = sluiceKernel(ctx.sampleRate)
-    const script = ctx.createScriptProcessor(512, 1, 2)
+    script = ctx.createScriptProcessor(512, 1, 2)
     let frame = Math.round(ctx.currentTime * ctx.sampleRate)
     script.onaudioprocess = ({ inputBuffer: x, outputBuffer: y }) => {
       kernel.process(x.getChannelData(0), y.getChannelData(0), y.getChannelData(1), frame / ctx.sampleRate)
@@ -515,17 +517,24 @@ export function createSluicebox(ctx: BaseAudioContext, output: AudioNode): Proce
     }
     attach(script, kernel.push)
   }
-  if ('startRendering' in ctx || !ctx.audioWorklet) offline()
-  else
-    void load(ctx)
-      .then(() => {
-        if (closed) return
-        const worklet = new AudioWorkletNode(ctx, 'wf-sluicebox', { outputChannelCount: [2] })
-        attach(worklet, batch => worklet.port.postMessage(batch))
-      })
-      .catch(offline)
+  // A script processor sounds up to two of its buffers late, which is 21 ms. An export
+  // would play these slices behind the drums, so there only the worklet will do.
+  let loading: ReturnType<typeof processorLoad> | undefined
+  if (!ctx.audioWorklet) buffered()
+  else {
+    const installed = load(ctx).then(() => {
+      if (closed || ctx.state === 'closed') return
+      const node = new AudioWorkletNode(ctx, 'wf-sluicebox', { outputChannelCount: [2] })
+      worklet = processorPort(ctx, node, 'Sluicebox Arithmetic')
+      attach(node, worklet.send)
+    })
+    loading = processorLoad(ctx, 'Sluicebox Arithmetic', installed, buffered)
+  }
   return {
     input,
+    get ready() {
+      return worklet ? worklet.ready : loading?.ready
+    },
     update(p, _root, _tempo, original = p) {
       if (!closed) owner = original
     },
@@ -578,12 +587,10 @@ export function createSluicebox(ctx: BaseAudioContext, output: AudioNode): Proce
       history.length = 0
       owner = undefined
       input.disconnect()
-      if (node && 'port' in node) {
-        node.port.postMessage(null)
-        node.port.close()
-      } else if (node) node.onaudioprocess = null
-      node?.disconnect()
-      node = undefined
+      loading?.close()
+      worklet?.close()
+      if (script) script.onaudioprocess = null
+      script?.disconnect()
       send = () => {}
     },
   }

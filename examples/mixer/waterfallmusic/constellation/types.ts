@@ -63,7 +63,8 @@ export type Frame = {
   late?: number
 }
 export interface Processor {
-  /** Local recordings needed before the first offline pulse. */
+  /** What an export has to wait for now: local recordings, or an audio processor that
+   * does not have all its messages yet. */
   readonly ready?: Promise<void> | undefined
   /** A processor that started successfully can still fail during rendering. */
   readonly unavailable?: boolean

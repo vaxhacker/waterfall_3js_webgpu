@@ -2477,8 +2477,9 @@ async function render(
             const now = update()
             // The new settings came first, so that nothing old is made here.
             stops.run()
-            // SCRIPTURE and APOLLO request their next recording as the song runs.
-            await ready()
+            // SCRIPTURE and APOLLO request their next recording as the song runs. An LFO
+            // moves settings that the processors of the rack must have before it goes on.
+            await ready(rack?.ready)
             checkAvenue()
             // A lane can open its first moving band here.
             await readyToMove(ctx, () => movingEQCandidates(now))
