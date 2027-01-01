@@ -68,7 +68,16 @@ export async function landOn(item: Element | null | undefined, current: Current,
       : (root.querySelector('input[type=range], [aria-pressed=true], [aria-checked=true]') ??
         root.querySelector(editable))
   await (handle as Ready | null)?.updateComplete
-  if (handle?.matches('face-picker')) handle = handle.shadowRoot?.querySelector('[role=combobox]') ?? null
+  // A menu keeps its button to itself: a face-picker, or a dropdown or rotary
+  // switch that is the only control here.
+  if (!handle || handle.matches('face-picker')) {
+    const menus = handle ? [handle] : [...root.querySelectorAll<Ready>('*')].filter(el => el.shadowRoot)
+    handle = null
+    for (const menu of menus) {
+      await (menu as Ready).updateComplete
+      handle ??= menu.shadowRoot?.querySelector('[role=combobox]') ?? null
+    }
+  }
   if (!handle?.isConnected || !item.isConnected || !current()) return false
   const box = item.closest('label') ?? item
   box.scrollIntoView({

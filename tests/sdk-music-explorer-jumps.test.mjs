@@ -160,3 +160,24 @@ test('Octopus goes to the second input’s envelope and the assigned arm’s amo
   assert.equal((await visit('arm1', 'curve')).valueAsNumber, 1.5)
   assert.equal((await visit('arm1', 'high')).valueAsNumber, 50)
 })
+
+test('A rotary switch, a menu and a filter dial beside its own switch can each be reached', async t => {
+  let eq, avenue, mangrove
+  const { jump, ring } = await workspace(t, (project, api) => {
+    project.addMidiTrack()
+    eq = api.addTo(project, 'Master', 'strip:EQ+')
+    avenue = api.addTo(project, 'Master', 'strip:Avenue')
+    mangrove = api.addDevice(project, 1, 'constellation:mangrove')
+  })
+  const tap = await jump('Master', eq, undefined, undefined, 'bass')
+  assert.equal(tap.getAttribute('role'), 'combobox')
+  assert.equal(ring().dataset.key, 'bass')
+  const hz = await jump('Master', avenue, undefined, undefined, 'Lhp')
+  assert.equal(hz.getAttribute('role'), 'slider')
+  assert.equal(hz.getAttribute('aria-label'), 'L SC high pass')
+  const on = await jump('Master', avenue, undefined, undefined, 'LhpOn')
+  assert.equal(on.localName, 'button')
+  const target = await jump(1, mangrove, undefined, undefined, 'to1')
+  assert.equal(target.getAttribute('role'), 'combobox')
+  assert.equal(ring().dataset.control, 'to1')
+})
