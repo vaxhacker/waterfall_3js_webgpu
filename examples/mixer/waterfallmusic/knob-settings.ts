@@ -339,7 +339,7 @@ export function knobSettingsApp(shell: HTMLElement, page: boolean, signal: Abort
     id: 'knobs',
     title: 'Knob Settings',
     description: 'Global knob, slider, wheel and arrow response.',
-    icon: 'sliders',
+    icon: 'meter',
     width: 760,
     view: () => html`<music-knob-settings data-no-tips .settings=${settings}></music-knob-settings>`,
   }

@@ -572,12 +572,17 @@ export function fourControls(host: FourHost) {
           if (active !== i) select(i)
           y = e.clientY
           base = scale()
-          sweep = knobTurn(knob, e, s[key], domain)
+          // The printed frequency dial already measures octaves. Turn on its
+          // own scale and keep real Hz for the arrow keys.
+          sweep =
+            key === 'mf'
+              ? knobTurn(knob, e, base, { min: 0, max: 1, step: 0.001 })
+              : knobTurn(knob, e, s[key], domain)
         },
         e => {
           if (!sweep) return turn(knob, base + (y - e.clientY) / 140)
           const n = sweep(e)
-          if (n !== undefined) turn(knob, scale(n))
+          if (n !== undefined) turn(knob, key === 'mf' ? n : scale(n))
         },
       )
       knob.ondblclick = () => {

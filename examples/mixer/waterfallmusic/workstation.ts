@@ -223,6 +223,7 @@ export function createWorkstation(
     'history',
     'explorer',
     'interface',
+    'knobs',
     'midi',
     'mixer',
     'four',
