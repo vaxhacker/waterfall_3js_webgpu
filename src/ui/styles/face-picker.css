@@ -70,6 +70,36 @@ button:hover, button[aria-expanded="true"] {
   /* The list scrolls inside the capped popover, even without a preview pane. */
   grid-template-rows:minmax(0,1fr);
 }
+#picker:popover-open:has(.jumps) {
+  grid-template-rows:auto minmax(0,1fr);
+  gap:5px;
+  inline-size:min(344px,100dvw - 12px);
+}
+.jumps {
+  display:flex;
+  flex-wrap:wrap;
+  gap:3px;
+}
+.jumps button {
+  flex:1 1 22%;
+  justify-content:center;
+  padding:3px 0;
+  font-size:11px;
+  overflow-wrap:anywhere;
+}
+.jumps button[data-active] {
+  background:color-mix(in srgb,currentColor 16%,transparent);
+  border-color:currentColor;
+}
+[role=option] .levels {
+  margin-inline-start:auto;
+  color:color-mix(in srgb,var(--aqua,#8cedce) 65%,currentColor);
+}
+@media (pointer:coarse) { .jumps button { min-block-size:40px } }
+@media (max-height:380px) {
+  #picker:popover-open:has(.jumps) { grid-template-rows:minmax(0,1fr); gap:0 }
+  .jumps { display:none }
+}
 #picker.with-preview {
   inline-size:min(800px,100dvw - 12px);
   block-size:min(318px,calc(100dvh - 12px));

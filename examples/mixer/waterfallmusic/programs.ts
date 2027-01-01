@@ -233,8 +233,15 @@ function shapeOf(device: ProgramOwner) {
 }
 
 /** What everybody may see of a program. The patch stays here. */
-const card = ({ id, name, bank, tags }: Program): Program =>
-  Object.freeze({ id, name, bank, ...(tags && { tags }) })
+const card = ({ id, name, bank, tags, family, velocities }: Program): Program =>
+  Object.freeze({
+    id,
+    name,
+    bank,
+    ...(tags && { tags }),
+    ...(family && { family }),
+    ...(velocities && { velocities }),
+  })
 
 interface Bank {
   readonly factory: readonly Row[]
@@ -252,15 +259,17 @@ function bankOf(key: string, authored: DeviceSettings['factory'], { defaults, ch
   if (known) return known
   const named = authored.some(({ name }) => clean(name) === 'default')
   const tags = presetTags(key)
-  const factory = [...(defaults && !named ? [{ name: 'Default', patch: defaults }] : []), ...authored].map(
-    ({ name, patch }) => ({
-      id: 'factory:' + name,
-      name,
-      bank: 'Factory' as const,
-      tags: Object.freeze([...(tags.get(name) ?? [])]),
-      patch: structuredClone(check(patch)),
-    }),
-  )
+  const programs: DeviceSettings['factory'] =
+    defaults && !named ? [{ name: 'Default', patch: defaults }, ...authored] : authored
+  const factory = programs.map(({ name, patch, family, velocities }) => ({
+    id: 'factory:' + name,
+    name,
+    ...(family && { family }),
+    ...(velocities && { velocities }),
+    bank: 'Factory' as const,
+    tags: Object.freeze([...(tags.get(name) ?? [])]),
+    patch: structuredClone(check(patch)),
+  }))
   const bank: Bank = { factory, rows: factory, list: Object.freeze(factory.map(card)) }
   banks.set(authored, bank)
   return bank
@@ -382,7 +391,8 @@ export function programSource(device: ProgramOwner): ProgramSource | undefined {
       // A program that sets only some dials cannot tell where the others came from.
       const exact = (row: Row) =>
         fits(row) && Object.keys(now).every(field => omitted(field) || same(row.patch[field], now[field]))
-      const chosen = list.find(({ id }) => id === last.get(at()))
+      const selected = last.get(at())
+      const chosen = list.find(({ id }) => id === selected)
       // Two programs can hold the same settings. Prefer the one that was chosen, then a name of the user's own.
       const match =
         chosen && fits(chosen)

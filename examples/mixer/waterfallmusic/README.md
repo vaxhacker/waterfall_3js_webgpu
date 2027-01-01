@@ -126,6 +126,10 @@ In the chain, select a step to edit its eight values. Lift sets key-up velocity.
 
 Each MIDI channel has 17 note patterns, numbered 00–16. Songs start on 01. Leave 00 blank for a quick rest or write notes into it. Click the bar count on the bottom toolbar and choose **Time signature** to set the number of steps per bar, from 1 to 24. Shortening the bar preserves the hidden steps.
 
+The preset menu in the title bar has 240 editable patterns, 40 each in **Beats**, **Bass**, **Arps**, **Lead**, **Percussion** and **Ambient**. Tap a family or type its name to jump to it. Each miniature shows the velocities of all 24 steps. **Add device** also finds patterns by name or tag. Try **Beats · House keys** on DRUMWELT’s Ruby Dub kit, **Bass · Keel weight** on a second track and **Ambient · Kite string** on a sustained polyphonic sound.
+
+Loading a preset replaces all 24 steps, the base note and the duration of the slot marked **EDIT**. Short phrases repeat across the available steps. The song’s meter decides how many play. **Default** clears the slot. To try patterns while your part keeps playing, turn off **Follow** and select a spare slot. Automation, instrument settings, routing and the song clock stay as they were.
+
 - **Follow** keeps the editor on the active pattern. Select a slot to switch patterns. The mint key marks the active slot. Underlines mark stored edits. Changing slots leaves the transport alone.
 - **Prepare a variation**. Select a destination and press Copy. The editor moves to the copy and turns Follow off. You can now edit the amber pattern while the mint pattern keeps playing. Press Launch to switch this channel at the current transport position. Turn Follow back on to see the running pattern again. Overwrite replaces the destination.
 - **Shape the steps**. Draw velocities or type exact MIDI values into Vel. **Lift** sets key-up velocity for release-sensitive devices such as Reed Gate and Hammer Felt. Leave Lift at −1 to use the device fallback. Zero is a measured, silent release. Bar 3 with Shift 1 plays on bars 2, 5, 8 and so on. Shift 0 starts on the first bar. The combined cycle of all sounding step periods can span 16 bars. Periods of 2 and 3 make a six-bar loop. Incompatible edits are rejected before launch.
@@ -613,6 +617,7 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/track-device-view`, `/device-windows`         | `deviceView` and `previewDevice` draw any device, `DeviceWindows` opens them in windows of their own                       |
 | `@waterfallmusic/sdk/device-launcher`                              | `DeviceLauncher` opens an app or a device by name                                                                          |
 | `@waterfallmusic/sdk/pattern-slot`                                 | The pattern that an open PX-24XXL edits, which can be another than the one that plays                                      |
+| `@waterfallmusic/sdk/pattern-presets`                              | PX-24XXL factory note patterns, search tags and expansion to editable steps                                                |
 | `@waterfallmusic/sdk/chain-place`, `/chain-signal`, `/chain-size`  | Where devices are and can go, what plays a track and why it is silent, and the lines that resize a chain                   |
 | `@waterfallmusic/sdk/midi-effects`, `/midi-effects-panel`          | Per-track note transforms and their editor                                                                                 |
 | `@waterfallmusic/sdk/programs`                                     | `programSource`, `stepProgram` and `DevicePrograms` manage presets. `takeOff` removes a device and clears its selections   |

@@ -1,3 +1,5 @@
+import { patternPresets } from '@waterfallmusic/sdk/pattern-presets'
+
 /** The tags of every factory preset, and the words they are made of.
  *
  * A preset says how it differs from its device: what it sounds like, how it
@@ -36,7 +38,7 @@ export const presetWords: readonly string[] = [
  * counts as a space. The test names any preset that is missing here. */
 export const presetSheet: Readonly<Record<string, string>> = {
   // Notes: melodies and patterns
-  px: 'Default: clean straight',
+  px: ['Default: clean straight', ...patternPresets.map(({ name, tags }) => name + ': ' + tags)].join('; '),
   'generator:catchwater': `
     Default, Glow minnows: calm random sparse; Deep trawl: bass hard straight;
     Skitter shrimp: busy fast high short; Two tides: bass random`,
