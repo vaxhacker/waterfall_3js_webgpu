@@ -1,4 +1,5 @@
 import './core-sdk.mjs'
+import { binding, drawnKeys } from '../music-key.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 const { device } = await import('../../examples/mixer/waterfallmusic/devices/orbitloom.ts')
@@ -30,12 +31,15 @@ function panel(changes={},tick=0) {
     if(node?.strings){items.push(node);node.values.forEach(walk)}
   }
   walk(result)
+  const keys=drawnKeys(result)
+  const field=name=>items.find(node=>binding(node,'aria-label')===name)
   return {
-    result,items,
+    result,items,field,
     edit(name,event) {
-      const elem=items.find(e=>e.values.includes(name)&&e.values.some(v=>typeof v==='function'))
+      const elem=keys.find(k=>k.name===name)??field(name)
       assert(elem,name)
-      elem.values.find(v=>typeof v==='function')(event)
+      if(elem.press)elem.press()
+      else (binding(elem,'@change')??binding(elem,'@input'))({...event,currentTarget:event.target})
       return changed
     },
     changed:()=>changed,
@@ -196,10 +200,10 @@ test('The brass dial and accessible controls edit only their corresponding patch
   assert.deepEqual(panel1.edit('Path 1 ratio',{target:{value:'7'}}),{gear0:7})
   assert.deepEqual(panel1.edit('Scale key D'),{scale:13,mask:4091})
   assert.deepEqual(panel1.edit('Rate step',{target:{valueAsNumber:7}}),{tilt:7})
-  const wheel=panel1.items.find(node=>node.strings.some(s=>s.includes('@pointerdown=')))
-  const down=wheel.values[wheel.strings.findIndex(s=>s.includes('@pointerdown='))]
+  const wheel=panel1.items.find(node=>node.strings.some(s=>s.includes('aria-label="Orbital clock.')))
+  const down=binding(wheel,'@pointerdown')
   const target={dataset:{},getBoundingClientRect:()=>({left:20,top:18,width:400,height:400}),setPointerCapture(){}}
-  down({type:'pointerdown',isPrimary:true,pointerId:1,currentTarget:target,clientX:330,clientY:218})
+  down({type:'pointerdown',button:0,isPrimary:true,pointerId:1,currentTarget:target,clientX:330,clientY:218})
   assert.deepEqual(panel1.changed(),{phase0:90})
 })
 
@@ -230,7 +234,13 @@ test('Off paths leave the Stride and Distance rings without renumbering the rema
   assert.deepEqual(run(solo).notes.map(h=>h.note),[60,60,60,60])
   assert.deepEqual(run(solo).controls,run({...solo,target0:0}).controls)
   assert.equal(run(solo).controls.length,64)
-  assert(panel(solo).items.some(t=>t.values.includes('Distance needs two active paths')))
+  // The source menu marks Distance unavailable when only one path sounds.
+  function distance(patch) {
+    const options=panel(patch).field('A · source').values.find(Array.isArray)
+    return options.find(o=>o.values.includes('Distance'))
+  }
+  assert.equal(binding(distance(solo),'?disabled'),true,'Distance needs two active paths')
+  assert.equal(binding(distance(p),'?disabled'),false)
   const upstream={at:0,cc:1,value:22}
   assert.deepEqual(run({...solo,spin0:2},{controls:[upstream]}),{notes:[],controls:[upstream]})
 })
@@ -272,10 +282,11 @@ test('Controller path and limits keep their own row when the source changes or a
       assert(high.values.includes(id+' · high'))
       if(source<5)assert.equal(path,null)
       else {
-        assert(path.values.includes(id+' · path'))
-        const options=path.values.find(Array.isArray)
+        const menu=view.field(id+' · path')
+        assert(menu && path.values.includes(menu),id+' · path')
+        const options=menu.values.find(Array.isArray)
         assert(options[track-1].strings.some(s=>s.includes('.selected=')))
-        assert.deepEqual(options.filter(o=>o.values[1]).map(o=>o.values[0]),[track])
+        assert.deepEqual(options.filter(o=>binding(o,'.selected')).map(o=>Number(binding(o,'value'))),[track])
       }
     }
   }
