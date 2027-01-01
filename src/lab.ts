@@ -402,6 +402,7 @@ export class Lab {
     if (this.programFade.black) this.stopLoadingView()
     this.invalidate()
   }
+  preferCover = () => false
   private showLoadingView(settings: Settings, opening: boolean) {
     const { device, canvas, camera } = this
     if (!canvas || !device || this.capture || this.scrub || this.crossfader || this.compact ||
@@ -962,7 +963,8 @@ export class Lab {
     const initial = this.budget.render(openingSelection)
     // Firefox queues the preview behind the actual picture's pipelines.
     // Quick spends that compile time on the simulation unless Light was requested.
-    if (!quick || loadingChoice() === 'Light') this.showLoadingView(initial, true)
+    const loading = loadingChoice()
+    if (loading === 'Light' || (!quick && loading === 'Auto' && !this.preferCover())) this.showLoadingView(initial, true)
     const overlap = this.pacer.software || this.handheld ? undefined : Renderer.overlap(device, format, early, initial, quick)
     const preparing = Promise.all([
       loadRock(device, () => { if (current()) this.invalidate() }, textureSize, quick).then((atlas) => {

@@ -183,6 +183,11 @@ function observeOpening() {
         (last && (frame <= last.frame || time <= last.time))) return
     if (!canvas.width || !canvas.height ||
         !canvas.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return
+    // Require at least half of the entry fade. A nearly transparent
+    // canvas and frames behind the outgoing cover do not count.
+    const cover = canvas.closest('launch-status')
+    if (!cover || cover.hasAttribute('revealing') ||
+        Number(getComputedStyle(canvas).opacity) * Number(getComputedStyle(cover).opacity) < .5) return
     const box = canvas.getBoundingClientRect()
     if (!box.width || !box.height || box.right <= 0 || box.bottom <= 0 ||
         box.left >= innerWidth || box.top >= innerHeight) return

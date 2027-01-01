@@ -13,9 +13,16 @@ async function showOpening() {
     !/^\?lite=(1|ultra)$/.test(location.search) || location.hash ||
     loadingChoice() !== 'Auto' || typeof DecompressionStream === 'undefined'
   ) return
+  // A retry or restored scene need not be the default waterfall. The editor
+  // consumes these records, so only check for their presence here.
+  try {
+    if (['cascade:retry', 'cascade:resume', 'waterfallsim.recovery'].some(key => sessionStorage.getItem(key) !== null)) return
+  } catch {
+    // Storage is optional.
+  }
   const cover = document.querySelector<HTMLElement>('launch-status')
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
-  if (!cover || cover.hidden || cover.hasAttribute('failure') || motion.matches) return
+  if (!cover || cover.hidden || cover.matches('[failure],[live],[revealing],[retargeted]') || motion.matches) return
 
   const release = prioritizeOpening()
   const controller = new AbortController()
@@ -26,7 +33,8 @@ async function showOpening() {
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:-2;pointer-events:none'
   canvas.hidden = true
   const observer = new MutationObserver(() => {
-    if (!cover.isConnected || cover.hidden || cover.hasAttribute('failure') || cover.hasAttribute('live')) stop()
+    if (!cover.isConnected || cover.hidden || cover.matches('[failure],[live],[retargeted]') ||
+        (cover.hasAttribute('revealing') && canvas.hidden)) stop()
   })
   function stop() {
     release()
@@ -34,7 +42,7 @@ async function showOpening() {
     controller.abort()
     canvas.remove()
   }
-  observer.observe(cover, { attributes: true, attributeFilter: ['hidden', 'failure', 'live'] })
+  observer.observe(cover, { attributes: true, attributeFilter: ['hidden', 'failure', 'live', 'revealing', 'retargeted'] })
   if (cover.parentNode) observer.observe(cover.parentNode, { childList: true })
   window.addEventListener('pagehide', stop, { signal })
   window.addEventListener('hashchange', stop, { signal })
@@ -55,8 +63,7 @@ async function showOpening() {
     if (signal.aborted || !cover.isConnected) return stop()
     void device.lost.then(stop)
     cover.append(canvas)
-    await renderer.openingPlayer(canvas, device, bytes, signal, release)
-    if (!signal.aborted) canvas.hidden = false
+    await renderer.openingPlayer(canvas, device, bytes, signal, release, stop)
   } catch {
     // A late or missing optional asset leaves the original poster in place.
     stop()
