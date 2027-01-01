@@ -49,7 +49,7 @@ import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { busAudible } from '@waterfallsim/studio/scene/mixer'
 import { arrangeRack, rackOrder } from '@waterfallsim/studio/scene/rack-edit'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
-import { mixerBuses, type Bus, type Strip } from '@waterfallsim/studio/scene/strip-catalog'
+import { fallsStrip, mixerBuses, type Bus, type Strip } from '@waterfallsim/studio/scene/strip-catalog'
 import { vintageUnits } from '@waterfallsim/studio/scene/vintage-design'
 import { switchedVoice } from '@waterfallsim/studio/scene/voice-power'
 import { banksFor } from '@waterfallsim/studio/ui/app-banks'
@@ -110,13 +110,22 @@ export interface ProgramSource {
 /** Most devices store numbers only. A few also store a word, a switch or a list. */
 export type DevicePatch = Readonly<Record<string, unknown>>
 
-/** What a preset stores. Writing merges into the current settings. */
+/** What a preset stores. `alone` is the same preset for a song that lacks the
+ * other sound `patch` is made from. */
+export interface FactoryProgram<P extends DevicePatch = DevicePatch> {
+  readonly name: string
+  readonly patch: P
+  readonly alone?: P
+}
+/** Writing a preset merges into the current settings. */
 export interface DeviceSettings<P extends DevicePatch = DevicePatch> {
   read(): P
   write(patch: P): void
   /** Which of its patterns this is, for a device that holds more than one. */
   readonly part?: number
-  readonly factory: readonly { readonly name: string; readonly patch: P }[]
+  readonly factory: readonly FactoryProgram<P>[]
+  /** Does the song have that other sound now? */
+  fed?(): boolean
   /** What loading this patch brings back besides it. Default holds no level, as
    * that depends on the song. Loaded after a preset that did set one, it gives
    * the device the level it came in with. */
@@ -573,14 +582,16 @@ const stripOf = (id: InstrumentId): Strip | undefined => {
   const { bus }: InstrumentSpec = instruments[id]
   return mixerBuses.find(strip => strip.id === bus)
 }
-/** The Grains presets of WaterfallSim cut up its live waterfall, which a song
- * does not have. Here they cut up the recorded water that Default plays. That
- * is louder. Half the level puts all four within 4.5 dB of Default, both by
- * loudness (BS.1770) and by peak, over 24 s at 120 BPM. */
-const recordedWater = (patch: DevicePatch): DevicePatch =>
+/** The Grains presets of WaterfallSim cut up its live waterfall. A song has one
+ * only while Falls plays in it. Without it they cut up the recorded water that
+ * Default plays. That is louder. Half the level puts all four within 4.5 dB of
+ * Default, both by loudness (BS.1770) and by peak, over 24 s at 120 BPM. */
+const recordedWater = (patch: DevicePatch): Pick<FactoryProgram, 'alone'> =>
   patch.audioGrainLive === undefined
-    ? patch
-    : { ...patch, audioGrainLive: 0, audioGrains: Math.round(Number(patch.audioGrains) / 2) }
+    ? {}
+    : { alone: { ...patch, audioGrainLive: 0, audioGrains: Math.round(Number(patch.audioGrains) / 2) } }
+const liveWater = (project: MusicProject) =>
+  project.channel(fallsStrip.id) > 0 && sourceOn(project.settings, fallsStrip)
 // The programs of the sensor also shape how fast it follows a sound.
 const follower = ['chainAttack', 'chainHold', 'chainRelease', 'chainDepth', 'chainAdsr']
 function studioSettings(project: MusicProject, id: InstrumentId): DeviceSettings {
@@ -602,13 +613,14 @@ function studioSettings(project: MusicProject, id: InstrumentId): DeviceSettings
     () => [
       ...modulationPrograms(id),
       ...banksFor(id).flatMap(bank =>
-        asList(bank.recipes).map(recipe => ({
-          name: recipe.name,
-          patch: recordedWater(kept(prepareRecipe(recipe, bank.base, preservedKeys(bank)).patch, keys)),
-        })),
+        asList(bank.recipes).map(recipe => {
+          const patch = kept(prepareRecipe(recipe, bank.base, preservedKeys(bank)).patch, keys)
+          return { name: recipe.name, patch, ...recordedWater(patch) }
+        }),
       ),
     ],
   )
+  settings.fed = () => liveWater(project)
   // Most devices keep their level through every preset, and so it stays yours.
   settings.levels = patch =>
     strip && !sets(patch) && settings.factory.some(row => sets(row.patch)) ? cameIn(project, strip) : {}
