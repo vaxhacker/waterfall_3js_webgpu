@@ -7,7 +7,7 @@ import { bundle, desk as open, Device, rate, Sound } from './transport/sound-des
 
 const api = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
-  export { MusicTransport, renderSong, renderStrips } from '@waterfallmusic/sdk/transport'
+  export { MusicTransport, renderParts, renderSong, renderStrips } from '@waterfallmusic/sdk/transport'
   export { deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'
   export { StepSequence } from '@waterfallmusic/sdk/sequence'
   export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
@@ -839,6 +839,52 @@ function sameSound(a, b) {
   assert.ok(peak(a) > 0.01, 'a sound to compare')
   assert.equal(a.findIndex((x, i) => x !== b[i]), -1, 'first differing sample')
 }
+
+// The SDK can repeat just the second bar. Listen to the looping Synth buffer
+// that goes to the offline mixer, after the opening that plays only once.
+function secondBar(t, notes, patch) {
+  const { s, song } = desk(t)
+  s.clock(240, 16)
+  s.editChain(2, { add: 'legowelt' })
+  s.editChain(2, { configure: 'legowelt', patch })
+  s.setNotes(2, { length: 32, notes })
+  const render = () => {
+    const { voices } = api.renderParts(song, true)
+    const { buffer } = voices.find(p => p.channel === 2 && p.source === 'Synth')
+    return buffer.getChannelData(0).slice(-rate)
+  }
+  const live = render()
+  assert.equal(s.loopBars(1, 1), 0)
+  return [live, render()]
+}
+
+for (const group of [0, 1])
+  test(`a cut repeats the DRUMWELT hat with choke group ${group} at the selected downbeat`, t => {
+    const [live, file] = secondBar(t, [
+      { at: 15.75, length: 0.25, note: 41, velocity: 127 },
+      { at: 16, length: 1, note: 40, velocity: 127 },
+      { at: 31.75, length: 0.25, note: 41, velocity: 127 },
+    ], { 'p4.level': 0, 'p4.group': group })
+    assert.ok(peak(file.slice(-600)) > 0.01, 'the open hat plays')
+    sameSound(live.slice(0, rate / 5), file.slice(0, rate / 5))
+    assert.equal(peak(file.slice(rate / 500, rate / 5)) === 0, !!group)
+  })
+
+test('a DRUMWELT cut counts earlier strikes once and keeps the age of a held pad', t => {
+  const [live, file] = secondBar(t, [
+    { at: 0, length: 1, note: 36, velocity: 127 },
+    { at: 4, length: 1, note: 36, velocity: 20 },
+    { at: 15.75, length: 1.25, note: 36, velocity: 127 },
+    { at: 24, length: 1, note: 36, velocity: 127 },
+  ], {
+    'p0.chop': 3, 'p0.pick': 1, 'p0.sensitivity': 80, 'p0.play': 2, 'p0.release': 1,
+    // A free LFO pans over the two bars and must keep the original song clock.
+    'p0.lfo1Sync': 1, 'p0.lfo1Division': 6, 'p0.lfo1Retrig': 0,
+    'p0.route1Source': 1, 'p0.route1Target': 5, 'p0.route1Depth': 40,
+  })
+  sameSound(live.slice(0, rate / 10), file.slice(0, rate / 10))
+  sameSound(live.slice(rate / 2), file.slice(rate / 2))
+})
 
 test('Render as loop keeps the attack delayed beyond the last bar', async t => {
   const { s, song, ctx, transport } = desk(t)
