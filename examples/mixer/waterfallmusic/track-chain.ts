@@ -478,8 +478,9 @@ export class MusicTrackChain extends SequencePanel {
       const lane = laneOf(device)
       const { pianoRoll, feed } = sequence.routeSummary(lane)
       if (bank === 'roll') return pianoRoll ? { lane } : undefined
-      if (pianoRoll && (bank === 'px' || sequence.sourceSummary(lane).drawn.includes(id))) return
-      if (sequence.generator(lane).stages) {
+      const { drawn, placed } = sequence.sourceSummary(lane)
+      if (pianoRoll && (bank === 'px' || drawn.includes(id))) return
+      if (placed) {
         const order = sequence.noteOrder(this.channel)
         return { before: order[order.indexOf(sourceKey(lane, id || 'px')) + 1] }
       }
