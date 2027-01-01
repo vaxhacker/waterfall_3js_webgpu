@@ -1,21 +1,23 @@
 import { PadPlayer } from '@waterfallmusic/sdk/devices/legowelt-pads'
-import type { Face } from '@waterfallmusic/sdk/devices/types'
+import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
 import { musicOutput, openPreview } from '@waterfallmusic/sdk/output'
 import { openOutput } from '@waterfallsim/studio/scene/audio-output'
 
-// The length of a rendered block, in seconds. A strike or release waits for the
-// next one to begin.
-const blockLength = 0.016
+// Refill earlier in the same 32 ms window. When a block ends, the next
+// 24 ms are already scheduled, enough to cover a missed 60 Hz frame.
+const blockLength = 0.008
+const bufferCount = 4
 // A missing speaker can leave resume() pending indefinitely.
 const startupTimeout = 5000
 const queueLimit = 128
 
-// A dry audition, like Sampler preview. Keep two short blocks queued so a
+// A dry audition, like Sampler preview. Keep short blocks queued so a
 // release or a new hat can cut a sounding note without starting the desk.
 export class PadInput {
   private context?: AudioContext
   private events?: EventTarget
   private player?: PadPlayer
+  private readonly timing = new Map<number, { settings: Patch; tempo: number }>()
   // A slow series of presses still cycles through the slices, even when
   // each sound finishes and gives back its audio context between strikes.
   private readonly turns = new Uint32Array(16)
@@ -120,17 +122,26 @@ export class PadInput {
     }
   }
 
+  warp(pad: number, settings: Patch, tempo: number) {
+    if (this.player) this.timing.set(pad, { settings, tempo })
+  }
+
   private fill() {
     const ctx = this.context!
-    while (this.queued < 2) {
+    while (this.queued < bufferCount) {
       // Between two strikes that wait there can be silence.
       const more = [...this.waiting].some(({ strike }) => strike)
       this.replay()
       this.replayed += blockLength * 1000
-      if (this.context !== ctx) return
-      if (!this.player!.sounding && !more) break
+      const player = this.player
+      if (this.context !== ctx || !player) return
+      if (!player.sounding && !more) break
+      // Coalesce pointer events at the audio boundary. A delayed strike
+      // waiting for its speaker should also hear the most recent edit.
+      for (const [pad, { settings, tempo }] of this.timing) player.warp(pad, settings, tempo)
+      if (!more) this.timing.clear()
       const block = ctx.createBuffer(2, Math.round(ctx.sampleRate * blockLength), ctx.sampleRate)
-      this.player!.render(block.getChannelData(0), block.getChannelData(1))
+      player.render(block.getChannelData(0), block.getChannelData(1))
       this.fresh.clear()
       const source = ctx.createBufferSource()
       source.buffer = block
@@ -166,6 +177,7 @@ export class PadInput {
     this.queued = 0
     this.opening = false
     this.waiting.clear()
+    this.timing.clear()
     this.fresh.clear()
     this.held.clear()
     delete this.events
