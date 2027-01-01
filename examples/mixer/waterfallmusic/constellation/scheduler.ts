@@ -385,6 +385,7 @@ export function startRack(
   const outputs = new Map<number, Output>()
   const ownerOf = (id: string) => song.placements.channel(id)
   let previous: Rack | undefined
+  let copies = song.copies
   let lastRoot: number | undefined
   let placements = song.placements.placed
   let next = 0
@@ -551,7 +552,10 @@ export function startRack(
     if (now >= ring) return close()
     const rack: Rack = song.constellation ?? {}
     const slots = Object.entries(rack)
-    if (!slots.length && !outputs.size && !previous) return
+    // The further copies of an effect are not in the rack. They take the same pulses,
+    // also when the first one is off or gone.
+    const copied = Object.values(song.copies).some(copy => 'module' in copy && copy.on)
+    if (!slots.length && !copied && !outputs.size && !previous) return
     // An export has no clock to keep and renders every note where it falls.
     if (!('startRendering' in ctx)) host.limit(edited ? later : allow(12))
     const moved = loopVersion !== (loop?.version ?? 0)
@@ -559,9 +563,11 @@ export function startRack(
     edited ||=
       moved ||
       rack !== previous ||
+      copies !== song.copies ||
       placements !== song.placements.placed ||
       (notes !== undefined && notes.version !== score.scheduleVersion)
     previous = rack
+    copies = song.copies
     placements = song.placements.placed
     const active: Rack = {}
     const needed = new Set<string>()
@@ -578,7 +584,7 @@ export function startRack(
     let needsNotes = false
     let triggered = false
     let sustains = false
-    let playing = false
+    let playing = copied
     for (const [id, slot] of slots) {
       if (!slot?.on || blocked.has(id)) continue
       const device = devices[id]!

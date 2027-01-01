@@ -2653,6 +2653,48 @@ test('an instrument with its own processor sounds on the same frame in an export
   }
 })
 
+test('a copy of Spillway echoes without the first one and without any other device', async t => {
+  for (const offline of [true, false]) for (const first of ['both on', 'bypassed', 'removed', 'copy switched on during Play']) {
+    const text = (offline ? 'export, ' : 'Play, ') + first
+    const { ctx } = graph(true)
+    ctx.input = () => ctx.createGain()
+    if (offline) ctx.startRendering = () => {}
+    const run = runWorklets(t, ctx)
+    const song = new music.MusicProject(), bus = song.addAudioTrack()
+    const [one, two] = [1, 2].map(() => music.addStripDevice(song, bus, 'constellation:spillway'))
+    const row = uid => music.stripDevices(song, bus).find(device => device.uid === uid)
+    // One full echo after 250 ms and nothing else.
+    row(two).settings.write({
+      SendCount: 1, EchoCount: 1, Send0: 100, Echo0: 100, SendIn0: 0, SendOut0: 0, EchoIn0: 0, EchoOut0: 0,
+      delayMode: 1, delayMs: 250, feedback: 0, repeat: 0, duck: 0,
+    })
+    song.editCopy(two, copy => ({ ...copy, level: 100 }))
+    const late = first === 'copy switched on during Play'
+    if (first === 'bypassed') row(one).setBypassed(true)
+    else if (first !== 'both on') row(one).remove()
+    if (late) row(two).setBypassed(true)
+    const stage = song.inserts.order[bus].find(insert => insert.key === two).create(ctx.createGain())
+    stage.update(true)
+    const rack = music.startRack(song, ctx, ctx, 0, 0, 1, Infinity)
+    await Promise.all([stage.ready, rack.ready])
+    // A hit at 300 ms, 100 ms after the late copy comes in.
+    const input = new Float32Array(38400)
+    input[14400] = .8
+    const sound = run(0, input, now => {
+      const frame = Math.round(now * rate)
+      if (late && frame === 9600) {
+        row(two).setBypassed(false)
+        stage.update(true)
+      }
+      if (frame % 768 === 0) rack.pump(now)
+    })
+    assert.equal(sound.findIndex(x => Math.abs(x) > .05), 26400, text)
+    rack.close()
+    stage.close()
+    song.close()
+  }
+})
+
 test('an export never waits for ever for an instrument', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const turns = async () => { for (let i = 0; i < 10; i++) await new Promise(setImmediate) }
