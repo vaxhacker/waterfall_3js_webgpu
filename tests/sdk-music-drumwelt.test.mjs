@@ -1023,3 +1023,30 @@ test('Break Deck plays each recorded break in time with the song', () => {
     assert.ok(xy / Math.sqrt(xx * yy) > 0.9, name + ' matches its recording: ' + (xy / Math.sqrt(xx * yy)).toFixed(3))
   }
 })
+
+test('short pad renders reuse large planes without touching the next quantum', () => {
+  const { PadVoice, padSettings } = padVoice
+  const sound = padSound(0, 1)
+  for (const rate of [44100, 48000, 96000]) for (const crush of [0, 82]) {
+    const make = () => new PadVoice(rate, {
+      sound, note: 37, velocity: 115, turn: 7, tempo: 127, root: 440, clockFrame: 831,
+      patch: { ...padSettings({}, 1), play: 2, crush, holdFrames: 11, chop: crush ? 2 : 1,
+        route1Source: 10, route1Target: 5, route1Depth: 73 },
+    })
+    const direct = make(), split = make()
+    const left = new Float32Array(512), right = new Float32Array(512)
+    for (const n of [1, 63, 128, 512, 13, 255, 0, 96, 127, 15]) {
+      if (n === 255) { direct.up(); split.up() }
+      left.fill(7)
+      right.fill(8)
+      const a = new Float32Array(n), b = new Float32Array(n)
+      direct.render(a, b)
+      split.render(left, right, n)
+      sameSamples(left.subarray(0, n), a)
+      sameSamples(right.subarray(0, n), b)
+      assert.ok(left.subarray(n).every(x => x === 7))
+      assert.ok(right.subarray(n).every(x => x === 8))
+      assert.equal(direct.active, split.active)
+    }
+  }
+})

@@ -1064,3 +1064,20 @@ test('held notes follow pitch and volume routes sample by sample across live edi
     assert.deepEqual(run(1, curves), run(480, curves))
   }
 })
+
+test('starting the noise index directly sounds like advancing through silent frames', () => {
+  const s = settingsFor({ ...sample, route1Source: 10, route1Target: 5, route1Depth: 100 })
+  const sound = (seed, warm) => {
+    const reader = new Reader(48000)
+    reader.receive({ type: 'load', s, audio: toneAudio(0), bank: { usable: false, table: new Float32Array() },
+      seedFrame: warm ? 0 : seed })
+    if (warm) reader.render(new Float32Array(seed), new Float32Array(seed))
+    reader.clockFrame = 881
+    reader.receive({ type: 'down', key: 'pad', midi: 48, velocity: 121 })
+    const out = [new Float32Array(256), new Float32Array(256)]
+    reader.render(...out)
+    return out
+  }
+  for (const seed of [0, 1, 17, 128, 256]) assert.deepEqual(sound(seed, false), sound(seed, true))
+  assert.notDeepEqual(sound(0, false), sound(17, false))
+})

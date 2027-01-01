@@ -231,6 +231,9 @@ export function sameWarp(a: Patch, b: Patch) {
   return warpDials.every(d => a[d.key] === b[d.key])
 }
 
+// A sample voice never uses a wavetable. Share the empty bank across hits.
+const sampleBank = { table: new Float32Array(), usable: false }
+
 export class PadVoice {
   private readonly reader: Reader
   readonly slice: number
@@ -256,7 +259,8 @@ export class PadVoice {
       type: 'load',
       audio: [args.sound.left],
       s: padPlayback(a.voice, args.tempo),
-      bank: { table: new Float32Array(), usable: false },
+      bank: sampleBank,
+      seedFrame: (args.turn * 31 + args.patch.seed!) % 257,
     })
     // Levels, pan and crushing are fixed for this strike. Live Warp
     // changes only the time reader, so keep these out of the block loop.
@@ -265,9 +269,6 @@ export class PadVoice {
     this.wet = args.patch.crush! / 100
     const offset = (a.velocity * args.patch.bitVelocity!) / 127
     this.scale = 2 ** (Math.max(2, Math.min(16, args.patch.bits! + Math.round(offset))) - 1)
-    // With a fixed seed the random source follows the strike count.
-    const warm = new Float32Array((args.turn * 31 + args.patch.seed!) % 257)
-    r.render(warm, warm)
     // Free LFOs follow the host phase, independently of the per-strike noise seed.
     r.clockFrame = args.clockFrame ?? 0
     r.receive({
@@ -302,13 +303,13 @@ export class PadVoice {
     for (const { key, value } of warpDials) patch[key] = settings[key] ?? value
     this.reader.receive({ type: 'set', s: { ...s, patch: normalizeWave(patch), tempo } })
   }
-  render(l: Float32Array, r: Float32Array) {
-    if (this.amp && this.amp.length < l.length) this.amp = new Float32Array(l.length)
+  render(l: Float32Array, r: Float32Array, count = l.length) {
+    if (this.amp && this.amp.length < count) this.amp = new Float32Array(count)
     const amp = this.amp
-    this.reader.renderBlock(l, r, false, amp, (this.args.patch.chop ?? 1) > 1)
+    const frames = this.reader.renderBlock(l, r, false, amp, (this.args.patch.chop ?? 1) > 1, count)
     const { pan, gain, wet, scale } = this
     const holdFrames = this.args.patch.holdFrames!
-    for (let j = 0; j < l.length; j++) {
+    for (let j = 0; j < frames; j++) {
       let a = l[j]!,
         b = r[j]!
       // Keep both channels on the same hold clock across render blocks.
