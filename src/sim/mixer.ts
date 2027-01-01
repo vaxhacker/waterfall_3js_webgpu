@@ -908,12 +908,13 @@ export function createMixer(
     }
     bank?.move(rest, wait)
   }
-  // An effect that fails takes its own delay with it. The rest then grows by as much.
-  for (const strip of strips) strip.insert.whenLost(() => waitBehind(strip.id, strip))
+  // An effect that could not load takes its own delay with it. The rest then grows by as much.
+  // An offline render gets no further update after the effects have loaded.
+  for (const strip of strips) strip.insert.whenRetimed(() => waitBehind(strip.id, strip))
   if (tape) {
     const { a, b } = tape
-    a.insert.whenLost(() => waitBehind('TapeA', a))
-    b.insert.whenLost(() => waitBehind('TapeB', b))
+    a.insert.whenRetimed(() => waitBehind('TapeA', a))
+    b.insert.whenRetimed(() => waitBehind('TapeB', b))
   }
   /** Connect the sends that returns have now and drop the ones that went. */
   function linkReturns() {

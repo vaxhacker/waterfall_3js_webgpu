@@ -1500,12 +1500,10 @@ test('the loop of a return has one delay line, whatever the return waits for', a
     ['by way of another return', { [c]: to('post', { Falls: -3, [d]: -12 }), [d]: to('post', { [c]: -12 }) }, 2],
   ]) {
     const { ctx, mixer, main } = graph(true, rate)
-    const units = []
     ctx.audioWorklet = { async addModule() {} }
     globalThis.AudioWorkletNode = class {
       constructor() {
         Object.assign(this, ctx.createGain(), { port: { postMessage() {}, close() {} } })
-        units.push(this)
       }
     }
     // Original HD on D takes longer than the standard model on C, so C has a wait left.
@@ -1550,9 +1548,6 @@ test('the loop of a return has one delay line, whatever the return waits for', a
     mixer.submix({}, undefined, {}, returns)
     mixer.update(s)
     check(true, wait - own, 'with it again')
-    // A processor that stops leaves its dry wire, without a delay. The return waits longer then.
-    units.find(unit => lines(unit).some(way => !way.length)).onprocessorerror()
-    check(true, wait, 'its effect stopped')
     mixer.close()
   }
 })

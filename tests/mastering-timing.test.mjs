@@ -800,6 +800,45 @@ test('a strip takes the wait of AUDIOWARMER, RIPTIDE and FUMAR0LE off its own de
   }
 })
 
+// A return in a feedback loop waits outside its rack. The mixer asks the rack for its own delay.
+test('a rack without a wait keeps the lookahead of Glue and tells its host when an effect has loaded or could not', async () => {
+  const previous = globalThis.AudioWorkletNode
+  try {
+    const rate = 48000, glue = { audioGlueBypass: 0, audioGlueMix: 1, audioGlueLookahead: 2 }, lookahead = 480 // the longer of its two, 10 ms
+    for (const [name, patch, loads] of [
+      ['Converter', { audioConverterBypass: 0, audioConverterMix: 100, audioConverterRate: 12000, audioConverterClock: 0 }, true],
+      ['Converter', { audioConverterBypass: 0, audioConverterMix: 100, audioConverterRate: 12000, audioConverterClock: 0 }, false],
+      ['Tape', { audioTapeBypass: 0, audioTapeMix: 100 }, false],
+      ['AUDIOWARMER', { audioWarmBypass: 0, audioWarmMix: 50 }, false],
+    ]) {
+      const { ctx, node, param } = graph(rate)
+      ctx.audioWorklet = { async addModule() {} }
+      globalThis.AudioWorkletNode = class extends workletStub(node, param) {
+        constructor(_ctx, processor) {
+          super()
+          if (!loads && !/glue/i.test(processor)) throw Error('No processor')
+        }
+      }
+      const rack = createInsert('Drone', node(), ctx.destination)
+      const frame = { ...localPatch('Drone', { ...patch, ...glue }), alignTapeAndUndertow: true, extraOversampling: true, effectChains: { Drone: [name, 'Glue'] } }
+      const own = Math.round(rate * mixTiming(frame, immediate, rate).sources)
+      assert.ok(own > lookahead, `${name} adds to the lookahead: ${own}`)
+      let told = 0
+      rack.whenRetimed(() => told++)
+      rack.update(frame)
+      await rack.ready
+      await new Promise(setImmediate)
+      const text = name + (loads ? ' loads' : ' does not load')
+      assert.equal(Math.round(rack.seconds * rate), loads ? own : lookahead, text)
+      assert.equal(told, 1, text + ' and tells its host')
+      rack.close()
+    }
+  } finally {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+  }
+})
+
 test('UNDERTOW aligns the resampling filters only where the host asks, on active strips', async () => {
   const previous = globalThis.AudioWorkletNode
   try {

@@ -122,7 +122,7 @@ export function mixerGraph(stripOutputs = true, sampleRate = 48000) {
   const aux = () => {
     const post = node({}), balance = node({}), output = node({ gain: param() })
     post.connect(balance).connect(output).connect(main)
-    return { input: node(), post, balance, output, insert: { align() {}, whenLost() {} } }
+    return { input: node(), post, balance, output, insert: { align() {}, whenRetimed() {} } }
   }
   const main = node()
   const tape = { a: aux(), b: aux(), solo: s => s.audioTapeASolo || s.audioTapeBSolo, update: (_, ...sent) => seen.push(sent) }
