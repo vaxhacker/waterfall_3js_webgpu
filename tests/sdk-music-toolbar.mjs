@@ -310,7 +310,34 @@ export async function cassetteChecks(page,toolbar = page.locator('music-dock > m
   }
 }
 
+// A direct desktop.open() would miss a missing or filtered Apps entry.
+async function knobSettingsChecks(page) {
+  const menu = page.locator('instrument-menu')
+  const panel = page.locator('music-knob-settings')
+  const close = page.getByRole('button',{name:'Close Knob Settings',exact:true})
+  const shortcut = page.locator('nav button[data-id=knobs]')
+  const viewport = page.viewportSize()
+  const saved = () => page.evaluate(() => window.waterfallMusic.documents.save())
+  const before = await saved()
+  await panel.waitFor({state:'hidden'})
+  await menu.getByRole('button',{name:'Apps',exact:true}).click()
+  const apps = menu.getByRole('dialog',{name:'Apps'})
+  await apps.getByRole('combobox',{name:'Find an app'}).fill('knob')
+  await apps.getByRole('button',{name:'Knob Settings',exact:true}).click()
+  await panel.getByRole('button',{name:'Lab Custom',exact:true}).waitFor()
+  await close.click()
+  await panel.waitFor({state:'hidden'})
+  if (viewport && viewport.width >= 1180) {
+    await shortcut.click()
+    await panel.waitFor()
+    await close.click()
+    await panel.waitFor({state:'hidden'})
+  }
+  assert.equal(await saved(),before)
+}
+
 export async function toolbarChecks(page) {
+  await knobSettingsChecks(page)
   const toolbar = page.locator('music-dock > music-toolbar')
   const openMixer = () => page.evaluate(() => window.waterfallMusic.desktop.open('midi'))
   const closeMixer = () => page.evaluate(() => window.waterfallMusic.desktop.close('midi'))
