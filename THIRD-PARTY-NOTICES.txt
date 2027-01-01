@@ -366,6 +366,14 @@ Sixteen short mono takes and six sets of spectral frames, made from 21
 instrument and drum samples by Legowelt. The source WAVs are not included.
 https://www.legowelt.org/samples/
 
+DRUMWELT, Constellation and Break Deck • drum kits, held notes, breaks and sequences
+248 more short mono takes, edited from the Drumnibus, Drum Wizardry, Electribe
+ER-1, Yamaha DX200, PSS-795, SY35 and DX, Quasimidi Sirius, Kawai K4, Korg
+Mono/Poly, E-mu Vintage Pro, Alpha Juno, Juno-106, Jupiter-8, JD-800, Matrix 1000
+and Prophet 600 packs by Legowelt, and Legowelt and Elektrovolt’s Roland JV-2080
+pack. The source WAVs are not included.
+https://www.legowelt.org/samples/
+
 audio/rivet-kits.wav • Punch and Mutant drum kits
 Drum samples by Legowelt with Tom Kaszuba’s Shore wash and Cinetony’s Canopy rain.
 audio/field/bog.mp3 • Electric marsh

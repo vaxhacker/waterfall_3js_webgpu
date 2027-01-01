@@ -36,7 +36,7 @@
     .value=${String(s)}
     @input=${c=>l(c.currentTarget.valueAsNumber)}
   />`}var Ut={ATTRIBUTE:1,CHILD:2,PROPERTY:3,BOOLEAN_ATTRIBUTE:4,EVENT:5,ELEMENT:6},qr=r=>(...e)=>({_$litDirective$:r,values:e}),ns=class{constructor(e){}get _$AU(){return this._$AM._$AU}_$AT(e,t,s){this._$Ct=e,this._$AM=t,this._$Ci=s}_$AS(e,t){return this.update(e,t)}update(e,t){return this.render(...t)}};var{I:hh}=Ur;var zr=r=>r.strings===void 0;var ho={},Hr=(r,e=ho)=>r._$AH=e;var lo=qr(class extends ns{constructor(r){if(super(r),r.type!==Ut.PROPERTY&&r.type!==Ut.ATTRIBUTE&&r.type!==Ut.BOOLEAN_ATTRIBUTE)throw Error("The `live` directive is not allowed on child or event bindings");if(!zr(r))throw Error("`live` bindings can only contain a single expression")}render(r){return r}update(r,[e]){if(e===J||e===E)return e;let t=r.element,s=r.name;if(r.type===Ut.PROPERTY){if(e===t[s])return J}else if(r.type===Ut.BOOLEAN_ATTRIBUTE){if(!!e===t.hasAttribute(s))return J}else if(r.type===Ut.ATTRIBUTE&&t.getAttribute(s)===e+"")return J;return Hr(r),e}});function jt(r,e,t){return w`<select id=${r.id??E} data-setting=${r.setting??E}
-    aria-label=${r.label} aria-description=${r.hint??E}
+    aria-label=${r.label} aria-description=${r.hint??E} ?disabled=${r.disabled}
     ?data-swatches=${r.swatches} ?data-themes=${r.themes}
     @change=${s=>{let i=s.currentTarget;i.selectedIndex>=0&&t(i.value,i.selectedIndex)}}
     >${e}</select>`}function ee(r,e){return w`<button type="button" ?disabled=${r.disabled}

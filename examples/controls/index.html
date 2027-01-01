@@ -117,7 +117,7 @@
     .value=${String(s)}
     @input=${c=>l(c.currentTarget.valueAsNumber)}
   />`}function ms(r){let{label:e,value:t,unit:s,tip:i}=r;return D`<label title=${i}>${e}${ce(r)}<output>${t} ${s}</output></label>`}var ft={ATTRIBUTE:1,CHILD:2,PROPERTY:3,BOOLEAN_ATTRIBUTE:4,EVENT:5,ELEMENT:6},rr=r=>(...e)=>({_$litDirective$:r,values:e}),ue=class{constructor(e){}get _$AU(){return this._$AM._$AU}_$AT(e,t,s){this._$Ct=e,this._$AM=t,this._$Ci=s}_$AS(e,t){return this.update(e,t)}update(e,t){return this.render(...t)}};var{I:oo}=ir;var ar=r=>r.strings===void 0;var on={},nr=(r,e=on)=>r._$AH=e;var or=rr(class extends ue{constructor(r){if(super(r),r.type!==ft.PROPERTY&&r.type!==ft.ATTRIBUTE&&r.type!==ft.BOOLEAN_ATTRIBUTE)throw Error("The `live` directive is not allowed on child or event bindings");if(!ar(r))throw Error("`live` bindings can only contain a single expression")}render(r){return r}update(r,[e]){if(e===$||e===v)return e;let t=r.element,s=r.name;if(r.type===ft.PROPERTY){if(e===t[s])return $}else if(r.type===ft.BOOLEAN_ATTRIBUTE){if(!!e===t.hasAttribute(s))return $}else if(r.type===ft.ATTRIBUTE&&t.getAttribute(s)===e+"")return $;return nr(r),e}});function pe(r,e,t){return D`<select id=${r.id??v} data-setting=${r.setting??v}
-    aria-label=${r.label} aria-description=${r.hint??v}
+    aria-label=${r.label} aria-description=${r.hint??v} ?disabled=${r.disabled}
     ?data-swatches=${r.swatches} ?data-themes=${r.themes}
     @change=${s=>{let i=s.currentTarget;i.selectedIndex>=0&&t(i.value,i.selectedIndex)}}
     >${e}</select>`}function ys(r,e,t,s,i=0){let a=e.map((n,o)=>D`<option value=${i+o} .selected=${or(i+o===t)}>${n}</option>`);return pe(r,a,n=>s(Number(n)))}function xs(r,e){return D`<button type="button" ?disabled=${r.disabled}
