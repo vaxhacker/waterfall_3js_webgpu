@@ -7,7 +7,7 @@ import { choosePlayback, chooseSpeaker, outputFailed, startOutput } from '@water
 import { playbackContext, playbackStats, watchBlends } from '@waterfallsim/studio/scene/audio-playback'
 import type { AudioChoice } from '@waterfallsim/studio/scene/audio-preferences'
 import { prepareRooms } from '@waterfallsim/studio/scene/reverb-tail'
-import { watchPlayback } from '@waterfallsim/studio/scene/audio-lifecycle'
+import { drainCaptures, watchPlayback } from '@waterfallsim/studio/scene/audio-lifecycle'
 import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
 import type { KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import type { EdgeReader } from '@waterfallsim/studio/scene/scene-sensors'
@@ -458,9 +458,17 @@ export class FallsAudio {
     this.stopPlaybackWatch()
     this.cancelRetire?.()
     this.cancelRetire = undefined
+    const ctx = this.studio?.ctx
+    const pending = ctx && drainCaptures(ctx)
+    // Stop sound and detach synchronously. Only the old context's final
+    // close waits for pending recording messages, never the next Play.
     this.studio?.close()
-    if (this.studio && this.studio.ctx.state !== 'closed') void this.studio.ctx.close()
     this.studio = undefined
     this.enabled = false
+    if (ctx) {
+      const close = () => { if (ctx.state !== 'closed') void ctx.close() }
+      if (pending) void pending.then(close)
+      else close()
+    }
   }
 }

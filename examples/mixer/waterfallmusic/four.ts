@@ -586,11 +586,20 @@ export class MusicFour extends HTMLElement {
 
   // Record never starts the song. On a cold desk the user can roll the
   // transport after pressing Record, without losing the armed inputs.
-  private waitForPlay(signal: AbortSignal) {
+  private waitForPlay(controller: AbortController) {
+    const { signal } = controller
     const transport = this.transport
+    let starting = false
     return new Promise<void>((resolve, reject) => {
       const change = () => {
-        if (!transport.playing && !signal.aborted && !transport.error) return
+        if (!transport.playing && !signal.aborted) {
+          // Starting can be cancelled before the first playing event. Never
+          // carry a pending punch over to an unrelated Play, or treat an
+          // old playback error as a failure of this new attempt.
+          if (transport.starting) starting = true
+          if (!starting || transport.starting) return
+          if (!transport.error) return controller.abort()
+        }
         transport.removeEventListener('change', change)
         signal.removeEventListener('abort', change)
         if (signal.aborted) reject(signal.reason)
@@ -642,7 +651,7 @@ export class MusicFour extends HTMLElement {
     try {
       if (!this.transport.playing) {
         status.textContent = 'Waiting for mixer Play'
-        await this.waitForPlay(signal)
+        await this.waitForPlay(controller)
       }
       signal.throwIfAborted()
       status.textContent = 'Recording · 0.0 s'
@@ -708,7 +717,8 @@ export class MusicFour extends HTMLElement {
       tape.panBefore = panBefore
       const action = mode === 'take' ? 'Recorded' : mode === 'punch' ? 'Punched' : 'Overdubbed'
       status.textContent =
-        action + ' · ' + lanes.map(i => 'T' + (i + 1)).join(' + ') + ' · ' + (frames / RATE).toFixed(2) + ' s'
+        action + ' · ' + lanes.map(i => 'T' + (i + 1)).join(' + ') + ' · ' + (frames / RATE).toFixed(2) + ' s' +
+        (input.incomplete ? ' · Input interrupted, ending may be missing' : '')
     } catch (e) {
       status.textContent = signal.aborted ? 'Cancelled · tape unchanged' : 'Recording failed · ' + String(e)
     } finally {

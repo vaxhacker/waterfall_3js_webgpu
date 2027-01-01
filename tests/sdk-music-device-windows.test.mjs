@@ -3936,6 +3936,18 @@ test('Four follows Mixer Sync stop during an overdub without losing the recordin
   await settle()
   assert.match(el('captureState').textContent, /Waiting for mixer Play/)
   assert.deepEqual(taps, [])
+  // A cancelled Play must not leave a take armed for an unrelated restart.
+  clock.starting = true
+  clock.dispatchEvent(new window.Event('change'))
+  clock.starting = false
+  clock.dispatchEvent(new window.Event('change'))
+  await settle()
+  assert.equal(deck.pending, undefined)
+  assert.equal(deck.tape.data[0][2400], .25)
+  assert.match(el('captureState').textContent, /Cancelled/)
+  assert.deepEqual(taps, [])
+  overdub.click()
+  await settle()
   clock.playing = true
   clock.dispatchEvent(new window.Event('change'))
   await settle()
