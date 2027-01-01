@@ -1,4 +1,4 @@
-import { registerMusicOpening } from '@waterfallmusic/sdk/opening'
+import { drawn, registerMusicOpening } from '@waterfallmusic/sdk/opening'
 import type { MusicHost } from '@waterfallmusic/sdk/host'
 
 registerMusicOpening()
@@ -15,13 +15,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const desk = page.waterfallMusic
   if (desk) {
     try {
-      // firstUpdated opens MIDI Mixer. Lit returns false when another render is queued.
-      let update = desk.shell.updateComplete
-      while (!(await update)) {
-        const next = desk.shell.updateComplete
-        if (next === update) break
-        update = next
-      }
+      // The first drawing opens MIDI Mixer, which asks for another one.
+      await drawn(desk.shell)
       opening.remove()
       return
     } catch {

@@ -30,6 +30,17 @@ export class MusicWaveform extends LitElement {
   }
 }
 
+/** Wait for the first drawing of an element, and for those that it asks for on its way.
+ * Rejects when one fails. Lit returns false while another one is queued. */
+export async function drawn(element: { readonly updateComplete: Promise<boolean> }) {
+  let update = element.updateComplete
+  while (!(await update)) {
+    const next = element.updateComplete
+    if (next === update) break
+    update = next
+  }
+}
+
 /** Fill a sized host. The default slot is a live status message.
  * @slot artwork - Icon between the two waveforms.
  * @slot title - Product name.
