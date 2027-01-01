@@ -15,6 +15,7 @@ import {
   makeBank,
   makeConfig,
   liveTapeEdit,
+  longerTape,
   paste,
   previousTape,
   writeTape,
@@ -655,11 +656,7 @@ export class MusicFour extends HTMLElement {
         ? data
         : !expanded
           ? tape.data
-          : tape.data.map(old => {
-              const padded = new Float32Array(size)
-              padded.set(old)
-              return padded
-            })
+          : longerTape(tape.data, size)
       const stereo = routes.has('Master') && !mark && mode === 'take'
       const panBefore =
         stereo && length ? tape.banks.map(bank => ({ left: bank[0]!.pan, right: bank[1]!.pan })) : undefined
