@@ -126,6 +126,7 @@ slot[name=io] { grid-area: io; display: block; min-width: 0; }
 }
 .head { grid-area: power; display: grid; align-items: center; min-width: 0; }
 :host(:not([horizontal])) .head { grid-area: status; }
+:host([track="Master"]:not([horizontal])) .head { align-self: start; }
 :host(:not([horizontal])) .status {
   display: grid;
   place-items: center;

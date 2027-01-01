@@ -214,6 +214,23 @@ export function punch(data: Float32Array[], input: Float32Array[], mark: TapeMar
   return [{ lane, start, samples }]
 }
 
+// A live input starts at zero, even when the destination is halfway
+// down the tape. Only blend inside the requested cut.
+export function liveTapeEdit(
+  lane: number,
+  start: number,
+  source: Float32Array,
+  target: Float32Array,
+  layer: boolean,
+): TapeEdit {
+  const samples = source.slice(0, target.length - start)
+  spliceEdges(samples, start, target.length, layer ? undefined : target)
+  if (layer) {
+    for (let i = 0; i < samples.length; i++) samples[i] = samples[i]! + target[start + i]!
+  }
+  return { lane, start, samples }
+}
+
 export type FourMessage = (FourMeter | { end: true }) & { turn: number }
 
 // Low and high shelves with an optional swept bell, for the plot and the processing strip.

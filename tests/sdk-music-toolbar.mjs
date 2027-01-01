@@ -272,6 +272,9 @@ export async function cassetteChecks(page,toolbar = page.locator('music-dock > m
   try {
     assert.equal(await page.locator('music-toolbar').count(),1)
     assert.equal(await page.locator('midi-channel-mixer').count(),0)
+    assert.equal(await deck.locator('#bars').count(),0)
+    assert.equal(await deck.locator('button[id^=arm]').count(),4)
+    assert.equal(await deck.locator('[data-listen]').count(),3)
     assert.equal(await deck.locator('#link').getAttribute('aria-pressed'),'false')
     await deck.locator('#link').click()
     assert.equal(await deck.locator('[data-listen=both]').getAttribute('aria-pressed'),'true')
