@@ -41,6 +41,15 @@ function instrument(frames, outcome) {
       this.addEventListener('message', event => {
         worker.reply = now()
         worker.reusedOpening = event.data?.reusedOpening
+        if (event.data?.terrainTiming) {
+          // Translate worker marks onto the navigation clock. Delivery
+          // includes transfer, deserialization and the main-thread queue.
+          const { origin, ...marks } = event.data.terrainTiming
+          const offset = origin - performance.timeOrigin
+          worker.terrain = Object.fromEntries(Object.entries(marks).map(([key, at]) => [key, Math.round(offset + at)]))
+          worker.terrain.requestMs = Math.round(marks.post - marks.request)
+          worker.terrain.deliveryMs = worker.reply - worker.terrain.post
+        }
       }, { once: true })
     }
   }

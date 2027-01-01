@@ -35,7 +35,14 @@ export function observeReveal(mode) {
     }
     return animation
   }
+  // A terrain reply can sit behind native compilation even when the worker
+  // finished long ago. Track the page's ability to paint during that wait.
+  let previous
   const sample = () => {
+    const now = performance.now()
+    if (previous !== undefined && !document.hidden)
+      state.longestGap = Math.max(state.longestGap ?? 0, Math.round(now - previous))
+    previous = document.hidden ? undefined : now
     const cover = document.querySelector('launch-status')
     if (cover?.hidden || window.boot.error || performance.now() > 120000) return
     requestAnimationFrame(sample)

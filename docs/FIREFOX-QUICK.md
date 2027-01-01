@@ -58,6 +58,18 @@ The checks require the expected pipeline bindings and four advances of the simul
 
 Each visit reports the launch screen reveal, four completed main frames, simulation progress, GPU work, canvas dimensions and atlas side. The motion window begins after the fourth frame and reveal. It measures changes to the simulation clock sampled by animation callbacks. Display scanout and the gap between reveal and the fourth frame are outside that measure. The optional interaction check clicks Pause, confirms time holds, clicks Resume and measures the return of advancing water. Check `motion.refinements` for any attempted upgrades.
 
+### Trace the first scene
+
+To separate terrain preparation from time spent waiting for the browser to deliver it, run the hosted suite with worker timing enabled. Use a plain URL for Auto. Add `--laptop` to measure the moving opening and its handoff.
+
+```sh
+WF_TERRAIN_TIMING=1 npm run test:firefox -- --headed --viewport 3440x1280 --mbps 24 --reveal auto --interact
+```
+
+The test server instruments only its copy of the terrain worker. The worker's `terrain.requestMs` runs from the live settings request to the mesh reply, so a predicted bank can have already done most of its work. `terrain.deliveryMs` includes message transfer, deserialization and time queued on the page. Both overlap GPU work. Compare `handoff.longestGap` between animation callbacks during loading, `progressive.motion` for the moving opening when present, and `motionMs` for the moving editor. A responsive opening can still precede a long wait for the editor.
+
+Repeat without the timing flag and without `--reveal` for ordinary startup measurements. Alternate build order between hosts. A fresh browser profile can still use driver caches warmed by the previous run.
+
 ## Matched starts with early compilation
 
 On the RTX 3080 Ti, the first completed frame took 4.16 s, down from 6.23 s in the previous Quick build. The launch screen cleared at 4.165 and 4.180 s. The fourth frame also arrived earlier. Skipping the fade accounts for only part of the difference. On this host the first pipeline request moved from 1.10 to 0.48 s.
