@@ -13,7 +13,7 @@ import {
 import { isField, settingLabel } from '@waterfallsim/studio/ui/catalog'
 import type { MusicSong } from '@waterfallmusic/sdk/documents'
 import { devices } from '@waterfallmusic/sdk/constellation/bank'
-import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
+import { chainDevice } from '@waterfallmusic/sdk/devices/bank'
 import { generators, type GeneratorStage } from '@waterfallmusic/sdk/generators/bank'
 import { midiControls, midiDevices, type MidiControl } from '@waterfallmusic/sdk/midi-effects'
 import { openReturns } from '@waterfallmusic/sdk/returns'
@@ -208,7 +208,7 @@ export function songTitle(
   }
   if (group === 'chains') {
     const basic = Object.values(midiDevices).find(d => d.fields.some(k => k === end))
-    const spec = deviceBank.get(model)
+    const spec = chainDevice(model)
     const label = spec?.dials.find(d => d.key === end)?.label ?? midiControls[end as MidiControl]?.label
     return named((basic?.name ?? spec?.title ?? 'Device') + ' · ' + (label ?? words(end)), part(n))
   }

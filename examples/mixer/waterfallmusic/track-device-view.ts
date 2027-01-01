@@ -1,4 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit'
+import type { RackAudio } from '@waterfallsim/studio/scene/sound'
+import { copyFrame, tuneCopy } from '@waterfallmusic/sdk/effect-copies'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import { availableEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import { isReturn } from '@waterfallsim/studio/scene/insert-design'
@@ -98,7 +100,7 @@ function editor(project: MusicProject, { uid, channel }: TrackDevice): Face['cha
   return change
 }
 
-function basicView(id: BasicDevice, { channel, settings }: TrackDevice, project: MusicProject) {
+function basicView(id: BasicDevice, { channel, settings, chainId }: TrackDevice, project: MusicProject) {
   const owner = project.trackId(channel)
   // The devices of this kind keep numbers only.
   const values = (settings?.read() ?? {}) as Partial<Record<MidiControl, number>>
@@ -115,13 +117,64 @@ function basicView(id: BasicDevice, { channel, settings }: TrackDevice, project:
       change: v => {
         if (owner !== project.trackId(channel)) return
         const current = project.sequence.chain(channel)
-        if (!current.order.includes(id) || crossesNoteRange(key, v, current.values)) return
+        if (!current.order.includes(chainId ?? id)) return
+        const values =
+          chainId && id !== chainId ? { ...current.values, ...current.patches?.[chainId] } : current.values
+        if (crossesNoteRange(key, v, values)) return
         settings?.write({ [key]: v })
       },
     })}
       <output>${value} ${field.unit}</output></label>`
   }
   return html`${midiDevices[id].fields.map(control)}`
+}
+
+// A detached face and its inline twin both follow the current graph. The
+// original strip's scope and solo must never be used for another instance.
+function copyAudio(project: MusicProject, uid: string): RackAudio {
+  const { audio, inserts } = project
+  const path = () => (audio.enabled ? inserts.path(audio.context, uid) : undefined)
+  return {
+    get sampleRate() {
+      return audio.sampleRate
+    },
+    get limiter() {
+      return audio.limiter
+    },
+    get converter() {
+      return path()?.converter
+    },
+    get glue() {
+      return path()?.glue
+    },
+    get eqScope() {
+      return path()?.scope
+    },
+    insert: () => path(),
+    dub: () => path()?.dub,
+    resonator: () => path()?.resonator,
+    hole: () => path()?.hole,
+    vent: () => path()?.vent,
+    studioEffect: (_, name) => path()?.studioEffect(name),
+    rotor: () => path()?.rotor,
+    flight: () => path()?.flight,
+    warmth: () => path()?.warmth,
+    gate: () => path()?.gate,
+    tapeMeter: () => path()?.tape,
+    roomValves: () => path()?.roomValves,
+    readImage: audio.readImage,
+    tapMeter: audio.tapMeter,
+    readTick: audio.readTick,
+    readStep: audio.readStep,
+    readVoice: audio.readVoice,
+    playVoice: audio.playVoice,
+    beginVoice: audio.beginVoice,
+    holdGrain: audio.holdGrain,
+    grainMeter: audio.grainMeter,
+    readField: audio.readField,
+    meterLevels: audio.meterLevels,
+    clearTail: audio.clearTail,
+  }
 }
 
 const readers = new WeakMap<MusicProject, EffectFace['readAuthored']>()
@@ -154,6 +207,7 @@ const views: Record<string, View> = {
   chain(id, { project, transport, device }) {
     if (isBasic(id)) return basicView(id, device, project)
     const model = deviceBank.get(id)
+    const instance = device.chainId ?? id
     const settings = device.settings
     if (!model || !settings) return nothing
     const { sequence } = project
@@ -163,7 +217,7 @@ const views: Record<string, View> = {
       model,
       // An instrument without a MIDI stage plays the final notes, even when
       // Transpose was appended after it in the saved device order.
-      sequence.score(device.channel, model.kind === 'instrument' && !model.process ? undefined : id),
+      sequence.score(device.channel, model.kind === 'instrument' && !model.process ? undefined : instance),
       settings.read() as Patch,
       editor(project, device),
       {
@@ -181,19 +235,19 @@ const views: Record<string, View> = {
     )
     const { channel } = device
     if (phraseSources.includes(id)) {
-      const pressed = !!sequence.chain(channel).layered?.includes(id)
-      const toggle = () => sequence.editChain(channel, { layer: id, on: !pressed })
+      const pressed = !!sequence.chain(channel).layered?.includes(instance)
+      const toggle = () => sequence.editChain(channel, { layer: instance, on: !pressed })
       return html`<div><div class="pads">
         ${keyButton(html, { label: 'Layer input', pressed }, 'Layer input', toggle)}
       </div>${panel}</div>`
     }
     if (!padReaders.includes(id)) return panel
-    const linked = !!sequence.chain(channel).samplerPads?.includes(id)
+    const linked = !!sequence.chain(channel).samplerPads?.includes(instance)
     const pads = linked ? project.sampler.describe().pads.flatMap((pad, i) => (pad ? [i + 1] : [])) : []
     const owner = project.trackId(channel)
     const toggle = () => {
-      if (project.trackId(channel) !== owner || !sequence.chain(channel).order.includes(id)) return
-      sequence.editChain(channel, { sampler: id, linked: !linked })
+      if (project.trackId(channel) !== owner || !sequence.chain(channel).order.includes(instance)) return
+      sequence.editChain(channel, { sampler: instance, linked: !linked })
     }
     return html`<div>
       <div class="pads">
@@ -215,13 +269,31 @@ const views: Record<string, View> = {
     html`<midi-effects-panel titled .sequence=${project.sequence} .track=${laneOf(device)}></midi-effects-panel>`,
   constellation(id, { project, transport, device }) {
     const current = deviceReader(project, device)
+    const settings = panelSettings(project)
+    const uid = device.uid
+    const extra = project.copies[uid]
+    if (extra && 'module' in extra) {
+      settings.readRack = () => {
+        const slot = project.copies[uid]
+        if (!slot || !('module' in slot)) return {}
+        const { module, ...values } = slot
+        return { [module]: values }
+      }
+      settings.constellation = settings.readRack()
+    }
     return html`<div @tune=${(event: CustomEvent<{ constellation: Rack }>) => {
       // Rack edits belong to the song, outside the Studio settings listener.
       event.stopPropagation()
       // Removing a device keeps its patch. Only the row that still owns it can edit it.
-      if (current()) project.setConstellation(event.detail.constellation)
+      if (!current()) return
+      const patch = event.detail.constellation[id]
+      if (!extra) project.setConstellation(event.detail.constellation)
+      else if (patch)
+        project.editCopy(uid, slot =>
+          'module' in slot ? { ...slot, ...patch, strip: slot.strip, index: slot.index } : slot,
+        )
     }}>${constellationPanel(id as Id, {
-      settings: panelSettings(project),
+      settings,
       ...deviceStrips(project, id as Id),
       editor: true,
       readContext: () => project.audio.context,
@@ -238,7 +310,12 @@ const views: Record<string, View> = {
   strip(id, { project, transport, device }) {
     const track = stripOf(device)
     if (track && device.entry.key === avenue.key) {
-      const meter = transport.playing && !device.bypassed ? project.audio.avenueMeter(track) : undefined
+      const meter =
+        transport.playing && !device.bypassed
+          ? project.copies[device.uid]
+            ? project.inserts.path(project.audio.context, device.uid)?.avenue?.read()
+            : project.audio.avenueMeter(track)
+          : undefined
       return html`<music-avenue .device=${device}
         .levels=${meter?.state === 'active' ? meter.values : undefined}></music-avenue>`
     }
@@ -246,6 +323,31 @@ const views: Record<string, View> = {
     if (!track || !availableEffects(track).includes(effect)) return nothing
     const view = effectView(project, project.audio.enabled, !transport.playing)
     if (track !== 'Master' && !isReturn(track)) view.stripName = project.audioLabel(track)
+    const { uid } = device
+    const copy = project.copies[uid]
+    if (copy && 'effect' in copy) {
+      const current = deviceReader(project, device)
+      const authored = () => {
+        const slot = project.copies[uid]
+        if (!slot || !('effect' in slot)) return
+        return copyFrame(project.settings, slot)
+      }
+      view.settings = view.base = authored()!
+      view.readAuthored = visit => (visit === project.scene ? authored() : undefined)
+      const audio = copyAudio(project, uid)
+      // Static Studio mappings belong to the original slot only.
+      const local = (event: Event) => event.stopPropagation()
+      return html`<div data-titled @get-rack-audio=${(
+        event: CustomEvent<(read: () => RackAudio) => void>,
+      ) => {
+        event.stopPropagation()
+        event.detail(() => audio)
+      }} @map-lfo=${local} @route-amount=${local}
+      @tune=${(event: CustomEvent<Partial<Settings>>) => {
+        event.stopPropagation()
+        if (current()) project.editCopy(uid, slot => ('effect' in slot ? tuneCopy(slot, event.detail) : slot))
+      }}>${effectFace(track, effect, view)}${vintageFace(track, effect, view)}</div>`
+    }
     if (effect === 'EQ') view.peers = stripPlaces(project)
     return html`<div data-titled @tune=${(event: CustomEvent<Partial<Settings>>) => {
       event.stopPropagation()

@@ -55,7 +55,7 @@ import { foldPresets } from '@waterfallsim/studio/scene/wavefolder'
 
 /** The effects of an audio strip, as WaterfallSim plays them. Everything here
  * reads or returns Studio settings. Studio's own rack code makes each edit, so
- * the Mixer and a track show the same rack. A strip holds each effect once. */
+ * the Mixer and a track show the same rack. Additional instances keep private patches in Music. */
 
 type Values = Readonly<Record<string, unknown>>
 export interface EffectProgram {
@@ -159,6 +159,12 @@ function powerKey(track: TrackId, effect: Dialled) {
   return deviceKeys(track)[power!]
 }
 
+/** Every control used by one private processor, including its bypass. */
+export function copyFields(track: TrackId, effect: RackEffect): Parameter[] {
+  if (effect === 'EQ+') return []
+  return [powerKey(track, effect), ...dials(track, effect).map(([, key]) => key)]
+}
+
 // ── EQ+ ─────────────────────────────────────────────────────────────────
 
 const unitOf = (id: unknown) => vintageUnits.find(unit => unit.id === id)
@@ -259,6 +265,7 @@ export function positions(rack: Rack, order: readonly Stage[]) {
   const next = { ...rack }
   order.forEach((item, index) => {
     if (typeof item === 'string') return
+    if (!item.key.startsWith('constellation:')) return
     const id = insertId(item)
     next[id] = { ...rack[id]!, index }
   })
@@ -267,6 +274,22 @@ export function positions(rack: Rack, order: readonly Stage[]) {
 
 // A saved device handle may outlive a move or an earlier removal.
 const stageKey = (stage: Stage) => (typeof stage === 'string' ? stage : stage.key)
+
+function placeHosted(project: MusicProject, order: readonly Stage[], removed?: HostedInsert) {
+  const rack = positions(project.constellation, order)
+  const copies = { ...project.copies }
+  if (removed) {
+    if (copies[removed.key]) delete copies[removed.key]
+    else delete rack[insertId(removed)]
+  }
+  order.forEach((item, index) => {
+    if (typeof item === 'string') return
+    const slot = copies[item.key]
+    if (slot && slot.index !== index) copies[item.key] = { ...slot, index }
+  })
+  if (Object.keys(project.copies).length) project.copies = copies
+  if (Object.keys(project.constellation).length) project.setConstellation(rack)
+}
 
 export function moveEffect(project: MusicProject, bus: TrackId, stage: Stage, to: number) {
   const order = [...stripOrder(project, bus)]
@@ -277,7 +300,7 @@ export function moveEffect(project: MusicProject, bus: TrackId, stage: Stage, to
   const native = order.filter((effect): effect is RackEffect => typeof effect === 'string')
   project.batch(() => {
     project.tune(arrangeRack(project.settings, bus, native), { keepClock: true })
-    if (order.length !== native.length) project.setConstellation(positions(project.constellation, order))
+    if (order.length !== native.length) placeHosted(project, order)
   })
 }
 
@@ -294,11 +317,7 @@ export function takeEffect(project: MusicProject, bus: TrackId, stage: Stage) {
       const patch = editRack(project.settings, bus, { remove: item })
       if (patch) project.tune(patch, { keepClock: true })
     }
-    if (hosted) {
-      const rack = positions(project.constellation, left)
-      if (typeof item !== 'string') delete rack[insertId(item)]
-      project.setConstellation(rack)
-    }
+    if (hosted) placeHosted(project, left, typeof item === 'string' ? undefined : item)
   })
 }
 

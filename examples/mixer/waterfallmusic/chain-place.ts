@@ -62,7 +62,7 @@ export function effectPlace(project: MusicProject, key: string): ChainPlace | un
   if (strip) return stripPlace(project, strip)
 }
 
-/** The picker can move a singleton here from any strip, including Main. */
+/** Original Constellation locations for callers inspecting the song. */
 export function effectLocations(project: MusicProject, others?: ReadonlyMap<string, string>) {
   const places = new Map(others)
   for (const [id, slot] of Object.entries(project.constellation)) {
@@ -86,17 +86,10 @@ export function addable(place: ChainPlace, project?: MusicProject): readonly Cat
         )
   if (!project) return entries
   if (!placeExists(project, place)) return []
-  const present =
-    typeof place === 'number'
-      ? presentOnTrack(project, place)
-      : new Set(stripDevices(project, place).map(device => device.entry.key))
-  const allowed = typeof place === 'number' ? trackChoices(project, place) : undefined
-  return entries.filter(entry => {
-    const { key } = entry
-    // The EQ+ models are alternative circuits inside one effect.
-    const device = key.startsWith('strip:') ? key.split(':', 2).join(':') : key
-    return !present.has(device) && (!allowed || allowed(entry))
-  })
+  if (typeof place !== 'number') return entries
+  const present = presentOnTrack(project, place)
+  const allowed = trackChoices(project, place)
+  return entries.filter(entry => !present.has(entry.key) && allowed(entry))
 }
 
 /** The devices in one place, in the order the signal passes them. What only

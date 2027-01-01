@@ -11,13 +11,13 @@ import {
 export type { MidiFeed, MidiTake, TrackRouting, TapStage, TapNote } from '@waterfallmusic/sdk/routing'
 import { songEnd, stripControllers, type Control } from '@waterfallmusic/sdk/devices/types'
 import type { Score, Hit } from '@waterfallmusic/sdk/devices/types'
-import { deviceBank, needsStrikes, readStrikes, type LapScore } from '@waterfallmusic/sdk/devices/bank'
+import { chainDevice, needsStrikes, readStrikes, type LapScore } from '@waterfallmusic/sdk/devices/bank'
 import {
   aroundBars,
   chainCycles,
   chainInputs,
   chainWraps,
-  isBasic,
+  basicModel,
   onBarLine,
   onSong,
   processChain,
@@ -452,7 +452,7 @@ function gcd(a: number, b: number): number {
 }
 
 export const sourceKey = (lane: number, id: string) => '@' + lane + ':' + id
-export const processesMidi = (id: string) => isBasic(id) || !!deviceBank.get(id)?.process
+export const processesMidi = (id: string) => !!basicModel(id) || !!chainDevice(id)?.process
 
 // New sources at the same processor position follow all explicitly ranked ones.
 const sourceOrder = (a: GeneratorStage, b: GeneratorStage) =>
@@ -2871,7 +2871,7 @@ export class StepSequence extends EventTarget {
       // Timing can bring in the only expressive note from an adjacent bar.
       // Keep the whole song's processing path even if the selection is empty.
       this.sustained?.[index]?.song ||
-      chain.order.some(id => !isBasic(id) && !chain.bypassed.includes(id))
+      chain.order.some(id => !basicModel(id) && !chain.bypassed.includes(id))
     ) {
       score = processChain(chain, this.scoreInput(n, input, plan), undefined, stages)
       if (this.sustained) score = { ...score, held: this.sustained[index]!.output }

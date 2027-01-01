@@ -5,7 +5,12 @@ import { devices, rhythmLevel, type Rack, type Slot } from '@waterfallmusic/sdk/
 import type { Frame, Patch } from '@waterfallmusic/sdk/constellation/types'
 import type { StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 import type { HostedChains, HostedInsert, HostedProcessor } from '@waterfallsim/studio/scene/effect-chains'
-import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { deviceKeys, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { createInsert } from '@waterfallsim/studio/scene/insert'
+import type { InsertFrame } from '@waterfallsim/studio/scene/insert-path'
+import { rackSeconds, roomWait } from '@waterfallsim/studio/scene/audio-timing'
+import { avenueSeconds } from '@waterfallsim/studio/scene/avenue'
+import { emptyCopies, musicProcessing, type Copies, type NativeCopy } from '@waterfallmusic/sdk/effect-copies'
 
 type Monitor = () => { root: number; tempo: number }
 type Patches = Partial<Record<string, Patch>>
@@ -88,6 +93,8 @@ export class InsertClock {
 /** Separate clocks for the live graph and an offline render of the same song. */
 export class StripProcessors {
   private readonly clocks = new WeakMap<BaseAudioContext, InsertClock>()
+  private readonly paths = new WeakMap<BaseAudioContext, Map<string, ReturnType<typeof createInsert>>>()
+  private previousCopies: Copies = emptyCopies
   private previous: Rack | undefined
   private chains: HostedChains = {}
 
@@ -96,6 +103,7 @@ export class StripProcessors {
     private readonly monitor?: Monitor,
     /** The object that stands for the open song. A recording is kept under it. */
     private readonly song: () => object = () => this,
+    private readonly copies: () => Copies = () => emptyCopies,
   ) {}
 
   clock(ctx: BaseAudioContext) {
@@ -107,24 +115,105 @@ export class StripProcessors {
     return clock
   }
 
+  path(ctx: BaseAudioContext | undefined, key: string) {
+    return ctx && this.paths.get(ctx)?.get(key)
+  }
+
+  /** Reuse the Studio processor without applying the channel's analog tone or
+   * its alignment delay twice. Only the outer chain owns compensation. */
+  private native(key: string, copy: NativeCopy): HostedInsert {
+    const { strip, effect, index } = copy
+    const order = effect === 'Avenue' ? [] : [effect]
+    const keys = deviceKeys(strip)
+    const frameFor = (slot: NativeCopy): InsertFrame => {
+      const frame: InsertFrame = { ...musicProcessing, effectChains: { [strip]: order } }
+      Object.assign(frame, slot.patch)
+      return frame
+    }
+    const initial = frameFor(copy)
+    const frames = (rate: number, worklets: boolean) =>
+      Math.round(
+        rate *
+          (effect === 'Avenue' && worklets
+            ? avenueSeconds(initial.avenue?.[strip]?.patch, rate)
+            : rackSeconds(initial, keys, order, rate, worklets)),
+      )
+    return {
+      key,
+      model: effect,
+      index,
+      frames,
+      ...(effect === 'EQ' ? { equalizer: initial } : {}),
+      ...(effect === 'MISTBANK' || effect === 'BLKH0LE'
+        ? {
+            roomWait: (audioTempo: number) =>
+              roomWait(Object.assign(frameFor(copy), { audioTempo }), strip, keys),
+          }
+        : {}),
+      create: (output, readKey, library) => {
+        const ctx = output.context
+        const input = ctx.createGain()
+        const path = createInsert(strip, input, output, readKey, undefined, library, true, undefined, true)
+        const paths = this.paths.get(ctx) ?? new Map()
+        this.paths.set(ctx, paths)
+        paths.set(key, path)
+        const wait = frames(ctx.sampleRate, !!ctx.audioWorklet) / ctx.sampleRate
+        let ready: Promise<void> | undefined
+        let state = frameFor(copy)
+        let wasOpen = false
+        let last = copy
+        return {
+          input,
+          get processing() {
+            return path.processing
+          },
+          get ready() {
+            return ready
+          },
+          update: (open, frame, area, loudness) => {
+            const now = this.copies()[key]
+            const changed = !ready || now !== last || open !== wasOpen
+            wasOpen = open
+            if (now && 'effect' in now && now !== last && now.effect === effect) {
+              last = now
+              state = frameFor(now)
+            }
+            state.audioTempo = frame?.audioTempo ?? this.monitor?.().tempo ?? 96
+            state.audioLevel = frame?.audioLevel ?? 55
+            if (strip === 'Master' && open) path.updateMaster(state, order, false, area, loudness)
+            else path.update(state, wait, open, false, area)
+            if (changed) ready = path.ready.then(() => {})
+          },
+          silence: () => path.pause(),
+          close() {
+            if (paths.get(key) === path) paths.delete(key)
+            path.close()
+            input.disconnect()
+          },
+        }
+      },
+    }
+  }
+
   get order(): HostedChains {
     const rack = this.read()
-    if (this.previous === rack) return this.chains
+    const copies = this.copies()
+    if (this.previous === rack && this.previousCopies === copies) return this.chains
     const chains: Partial<Record<TrackId, HostedInsert[]>> = {}
-    for (const [id, slot] of Object.entries(rack)) {
-      if (!slot?.strip) continue
+    const add = (key: string, id: string, slot: Slot, current: () => Slot | undefined) => {
+      if (!slot.strip) return
       const spec = devices[id]!
       const latency = spec.latency?.(slot.patch) ?? 0
       const frames = (_rate: number, worklets: boolean) => latency + (worklets ? 0 : (spec.bufferFrames ?? 0))
       const row: HostedInsert[] = chains[slot.strip] ?? []
       chains[slot.strip] = row
       row.push({
-        key: 'constellation:' + id,
+        key,
+        model: id,
         index: slot.index!,
         frames,
         create: output => {
           const ctx = output.context
-          const current = () => this.read()[id]
           return mount(
             id,
             current,
@@ -142,10 +231,25 @@ export class StripProcessors {
               return taken / ctx.sampleRate + this.clock(ctx).wait(strip!, index)
             },
             this.monitor,
+            key === 'constellation:' + id ? id : key,
           )
         },
       })
     }
+    for (const [id, slot] of Object.entries(rack))
+      if (slot?.strip) add('constellation:' + id, id, slot, () => this.read()[id])
+    for (const [key, copy] of Object.entries(copies)) {
+      if ('effect' in copy) {
+        const row = chains[copy.strip] ?? []
+        row.push(this.native(key, copy))
+        chains[copy.strip] = row
+      } else
+        add(key, copy.module, copy, () => {
+          const now = this.copies()[key]
+          return now && 'module' in now ? now : undefined
+        })
+    }
+    this.previousCopies = copies
     for (const row of Object.values(chains)) row.sort((a, b) => a.index - b.index)
     this.previous = rack
     this.chains = chains
@@ -162,7 +266,8 @@ function mount(
   song: () => object,
   /** Seconds that the sound of the song takes to get here. */
   delayed: () => number,
-  monitor?: Monitor,
+  monitor: Monitor | undefined,
+  address: string,
 ): HostedProcessor {
   const ctx = output.context
   const input = ctx.createGain()
@@ -246,7 +351,7 @@ function mount(
   const describe = ({ frame, patches }: Beat, slot: Slot): Sent => ({
     time: frame.time,
     level: rhythmLevel(slot, frame.step),
-    facts: unit.cancelPulses ? JSON.stringify([frame, patches[id] ?? slot.patch]) : '',
+    facts: unit.cancelPulses ? JSON.stringify([frame, patches[address] ?? slot.patch]) : '',
   })
   function shape({ frame }: Beat, level: number) {
     const time = Math.max(ctx.currentTime, frame.time)
@@ -255,7 +360,7 @@ function mount(
   function play({ frame, patches }: Beat, slot: Slot) {
     const time = Math.max(ctx.currentTime, frame.time)
     const late = (frame.late ?? 0) + time - frame.time
-    unit.pulse(patches[id] ?? slot.patch, { ...frame, time, ...(late > epsilon && { late }) })
+    unit.pulse(patches[address] ?? slot.patch, { ...frame, time, ...(late > epsilon && { late }) })
   }
   /** Where two rows of pulses first differ, in seconds, or Infinity. */
   function firstChange(a: readonly Sent[], b: readonly Sent[], same: (a: Sent, b: Sent) => boolean) {
@@ -271,7 +376,7 @@ function mount(
     update() {
       const slot = read()
       if (!slot?.on || closed) return
-      tune(slot, clock.patches[id] ?? slot.patch, clock.root, clock.tempo)
+      tune(slot, clock.patches[address] ?? slot.patch, clock.root, clock.tempo)
       waitForUnit()
     },
     begin: listen,

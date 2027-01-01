@@ -32,7 +32,6 @@ import {
   onStrip,
   parseKey,
   placeExists,
-  effectLocations,
   placeLabel,
   sharedWith,
   stripOf,
@@ -110,7 +109,7 @@ function adder(
   const entries = addable(place, project)
   if (!entries.length) return nothing
   return html`<music-add-device .entries=${entries} .kinds=${bus ? effects : undefined} .target=${placeLabel(project, place)}
-    .elsewhere=${effectLocations(project, away)}
+    .elsewhere=${away}
     .preview=${(key: string, program?: string) => catalogPreview(transport, place, key, context, program)}
     .programs=${(key: string) => programsFor(place, key)} .names=${(key: string) => programNames(place, key)} .fit=${typeof place === 'number' ? trackFit(project, place) : undefined}
     @add-device=${(event: CustomEvent<DeviceChoice>) => {
@@ -467,7 +466,7 @@ export class MusicTrackChain extends SequencePanel {
   async revealSetting(key: string, field: Field) {
     await this.updateComplete
     if (this.elsewhere(chain => chain.revealSetting(key, field))) return true
-    const device = this.devices.find(({ entry }) => entry.key === key)
+    const device = this.devices.find(({ entry, uid }) => entry.key === key && !this.project.copies[uid])
     if (!device) {
       await this.pick(key)
       return false
@@ -511,7 +510,7 @@ export class MusicTrackChain extends SequencePanel {
     if (bank !== 'chain' || (device.entry.kind !== 'midi' && !deviceBank.get(id)?.process)) return
     // The chain can draw a note tool ahead of its stored place. Ask by that.
     const order = sequence.noteOrder(this.channel)
-    return { before: order[order.indexOf(id) + 1] }
+    return { before: order[order.indexOf(device.chainId ?? id) + 1] }
   }
 
   /** The bar and face of one device. `group` is the part of the chain it can move in. */
@@ -616,7 +615,11 @@ export class MusicTrackChain extends SequencePanel {
     if (!track) return nothing
     if (device.index === undefined) return nothing
     const { title, key } = device.entry
-    const stage = key.startsWith('strip:') ? (key.slice(6) as RackEffect) : (`host:${key}` as const)
+    const stage = this.project.copies[device.uid]
+      ? (`host:${device.uid}` as const)
+      : key.startsWith('strip:')
+        ? (key.slice(6) as RackEffect)
+        : (`host:${key}` as const)
     return html`<stereo-meter compact .bus=${track} .stage=${stage} .label=${title + ' output'}
       title=${title + ' output · L/R peak in dBFS'} .reader=${this.reader}></stereo-meter>`
   }

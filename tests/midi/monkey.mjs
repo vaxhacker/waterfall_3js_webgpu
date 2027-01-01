@@ -93,7 +93,7 @@ function opening(seed, roll) {
         ['midi'], ['audio'], ['audio'], ['audio'], ['audioTo', 1, a], ['rename', b, pick(names)],
         ['listen', b, a, pick(['pre', 'post', 'mixer'])], ['strip', b, c],
         ['mix', c, 'Dry', -roll(61)], ['add', a, key], ['add', 1, 'strip:EQ'],
-        ['move', a, uid, 1], ['bypass', a, uid], ['remove', a, uid], ['undo'],
+        ['add', a, key], ['move', a, uid, 1], ['bypass', a, uid], ['remove', a, uid], ['undo'],
         ['removeTrack', b], ['undo'], ['load'], ['swap'],
       ]
     }
@@ -515,7 +515,15 @@ function inventory(p, rows, song) {
     for (const id of order) wanted.add('strip:' + bus + ':' + id)
   // Avenue has a bank of its own, behind the other effects of a strip.
   for (const bus of Object.keys(song.settings.avenue ?? {})) wanted.add('strip:' + bus + ':Avenue')
+  for (const [uid, copy] of Object.entries(song.copies ?? {})) {
+    const row = rows.find(d => d.uid === uid)
+    const key = copy.module ? 'constellation:' + copy.module : 'strip:' + copy.effect
+    if (row?.bus !== copy.strip || row.index !== copy.index || row.entry.key !== key)
+      throw Error('Wrong effect copy or position for ' + uid)
+    wanted.add(uid)
+  }
   for (const uid of wanted) {
+    if (uid.startsWith('copy:')) continue
     if (uid.startsWith('constellation:')) continue
     const [place, bus] = uid.split(':')
     if (owners.get(uid) !== (place === 'strip' ? bus : Number(place))) throw Error('Missing owner of ' + uid)

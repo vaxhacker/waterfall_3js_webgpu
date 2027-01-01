@@ -1,5 +1,6 @@
 // Bind Explorer to the same editors, ranges, choices and writes as the
 // mixer and device faces. A field is identified inside its own device.
+import { copyFrame } from '@waterfallmusic/sdk/effect-copies'
 import { html } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { toggleButton } from '@waterfallsim/sdk/controls/toggle'
@@ -262,6 +263,8 @@ function effectControls(project: MusicProject, device: TrackDevice, patch: Devic
   }
   // Effect programs use the names on Main. Resolve them onto this strip,
   // where the available dials and their ranges can be different.
+  const copy = project.copies[device.uid]
+  const settings = copy && 'effect' in copy ? copyFrame(project.settings, copy) : project.settings
   const keys: Partial<Record<string, Parameter>> = deviceKeys(device.bus!)
   return Object.keys(patch).flatMap(name => {
     const key = keys[name]
@@ -274,7 +277,7 @@ function effectControls(project: MusicProject, device: TrackDevice, patch: Devic
         key,
         studioKey: key,
         label,
-        view: () => html`<setting-row located .field=${key} .alias=${label} .settings=${project.settings}
+        view: () => html`<setting-row located .field=${key} .alias=${label} .settings=${settings}
         .editVisit=${project.scene} @tune=${(e: CustomEvent<Partial<Settings>>) => {
           e.stopPropagation()
           const value = e.detail[key]
@@ -431,11 +434,13 @@ export function deviceControls(project: MusicProject, device: TrackDevice): Song
   if (bank === 'chain' && spec && (id === 'onewave' || id === 'legowelt'))
     return [...controls, ...sampleControls(resolve, spec.dials, patch as Patch, id === 'legowelt')]
   if (bank === 'constellation') {
-    const slot = project.constellation[id]
+    const copy = project.copies[device.uid]
+    const slot = copy && 'module' in copy ? copy : project.constellation[id]
     if (slot)
       controls.push(
         dial({ ...levelDial(devices[id]!), key: 'slot-level' }, slot.level, level => {
           if (!resolve()) return
+          if (copy) return project.editCopy(device.uid, slot => ({ ...slot, level }))
           const rack = project.constellation
           project.setConstellation({ ...rack, [id]: { ...rack[id]!, level } })
         }),

@@ -4,6 +4,7 @@
 
 ## 1.31.0 · Faster Firefox startup and smoother Drumwelt pads
 
+- In WaterfallMusic, add the same audio effect, MIDI processor or track instrument more than once. Try an Equalizer before and after Glue, or two Transpose devices on one track. Each copy keeps its own settings, bypass switch and position when you save the song.
 - Firefox starts drawing the current waterfall before preparing effects for the next scene.
 - For a lighter picture on desktop, open the simulator with ?lite=quick at the end of the home address. Quick uses less detail and runs at up to 30 frames per second. Remove ?lite=quick to return to your usual settings.
 - In WaterfallMusic, try eleven new Waterfall Avenue presets. Turn up Bend to fold the peaks, sweep a resonant filter with Acid or switch on Turbo for a rougher attack. Two meters show the input and output levels.

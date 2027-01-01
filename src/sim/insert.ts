@@ -151,6 +151,8 @@ const transfer = 0.016
 export function createInsert(
   id: TrackId, source: AudioNode, sink: AudioNode, key?: KeyReader, parallelInput?: AudioNode,
   library?: SpaceLibrary, sharedMaster = false, mountAvenue = avenueInsert,
+  // A nested effect already passed through the strip tone and has no parallel peers.
+  single = false,
 ) {
   let avenue: ReturnType<typeof avenueInsert> | undefined
   let destination = sink
@@ -164,7 +166,7 @@ export function createInsert(
     const next = hosts(s)
     return next === path.hosted || (next.length === path.hosted.length && next.every((entry, i) => {
       const was = path.hosted[i]!
-      return was.index === entry.index && was.key === entry.key && frames(was) === frames(entry)
+      return was.index === entry.index && was.key === entry.key && was.model === entry.model && frames(was) === frames(entry)
     }))
   }
   // Preserve tails across edits unless two retained processors would form
@@ -176,7 +178,7 @@ export function createInsert(
     return path.extensions.filter(({ entry }) => {
       const { key } = entry
       const match = next.find(item => item.key === key)
-      if (!match || frames(entry) !== frames(match)) return false
+      if (!match || entry.model !== match.model || frames(entry) !== frames(match)) return false
       if (shared.some(other => (before.indexOf(key) < before.indexOf(other)) !==
         (after.indexOf(key) < after.indexOf(other)))) return false
       shared.push(key)
@@ -297,7 +299,7 @@ export function createInsert(
     const retained = active && hosted.length && keep ? retainHosts(active, order, hosted,
       ['BLKH0LE', ...(restartRoom ? [] : ['Reverb'] as const), ...keep.map(stage => stage.name)]) : undefined
     const next = insertPath(id, order, source, destination, key, parallelInput, library,
-      restartRoom ? undefined : active?.reverb, active?.hole, keep, s.vintageFX?.[id], hosted, retained)
+      restartRoom ? undefined : active?.reverb, active?.hole, keep, s.vintageFX?.[id], hosted, retained, single)
     next.eq?.scope.monitor(solo)
     const now = ctx.currentTime
     if (!active || now === 0) {

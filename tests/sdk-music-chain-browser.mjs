@@ -14,7 +14,12 @@ import { litStyles } from '../build/styles.mjs'
 const folder = process.argv[2]
 if (folder) mkdirSync(folder, { recursive: true })
 const { outputFiles } = await build({
-  entryPoints: ['examples/mixer/waterfallmusic/main.ts'],
+  stdin: {
+    contents: `import './main'
+      import { createInsert } from '@waterfallsim/studio/scene/insert'
+      window.testInsert = createInsert`,
+    resolveDir: resolve('examples/mixer/waterfallmusic'), loader: 'ts',
+  },
   alias: deskAlias,
   plugins: [litStyles], bundle: true, write: false, format: 'iife', target: 'es2022', logLevel: 'error', outdir: 'out',
   loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.svg': 'text' },
@@ -519,6 +524,96 @@ async function oneWaveCursor() {
     await play()
   }
   await tab.context().close()
+}
+
+async function stackedEffects() {
+  for (const [width, height, touch] of [[1440, 960, false], [360, 800, true]]) {
+    const { tab, add, openAudio, shot } = await open(width, height, touch)
+    await add('wf33')
+    const strip = await openAudio(1, touch)
+    await strip.evaluate(async el => {
+      await el.add({ key: 'strip:EQ' })
+      await el.add({ key: 'strip:Glue' })
+    })
+    await settle(tab)
+    const pictureOfChain = async name => {
+      const rows = strip.locator('rack-device')
+      await rows.evaluateAll(list => {
+        for (const row of list.slice(0, -1)) if (!row.folded)
+          row.dispatchEvent(new CustomEvent('fold-device', { detail: true }))
+      })
+      await settle(tab)
+      await rows.first().evaluate(row => row.scrollIntoView({ block: 'start', behavior: 'instant' }))
+      await settle(tab)
+      await shot(name + width)
+    }
+    await pictureOfChain('before-stacked-eq-')
+    await strip.evaluate(el => el.add({ key: 'strip:EQ' }))
+    await settle(tab)
+    const eqs = strip.locator('rack-device[data-device="EQ"]')
+    assert.equal(await eqs.count(), 2)
+    const ids = await eqs.evaluateAll(rows => rows.map(el => el.dataset.uid))
+    assert.notEqual(ids[0], ids[1])
+    const second = eqs.last()
+    await second.locator('eq-studio').waitFor({ state: 'attached' })
+    await second.evaluate(el => el.reveal())
+    await settle(tab)
+    const result = await strip.evaluate(el => {
+      const eq = el.devices.filter(row => row.entry.key === 'strip:EQ')
+      const host = window.find('rack-device[data-device="EQ"]').find(row => row.dataset.uid === eq[1].uid)
+      const panel = host.querySelector('eq-studio')
+      const key = Object.keys(el.project.copies[eq[1].uid].patch).find(k => k.endsWith('EqTrim'))
+      if (!key || !panel) throw Error('Missing second EQ')
+      panel.dispatchEvent(new CustomEvent('tune', { bubbles: true, composed: true, detail: { [key]: 6 } }))
+      return eq.map(row => row.settings.read().audioEqTrim)
+    })
+    assert.deepEqual(result, [0, 6])
+    await settle(tab)
+    await pictureOfChain('stacked-eq-')
+    // Measure the whole strip. Both EQs must contribute in series and each
+    // bypass must leave just the other EQ, without a parallel dry wire.
+    if (!touch) {
+      const gains = await strip.evaluate(async el => {
+        const project = el.project
+        const [first, second] = el.devices.filter(row => row.entry.key === 'strip:EQ')
+        el.devices.find(row => row.entry.key === 'strip:Glue').setBypassed(true)
+        first.settings.write({ audioEqTrim: -3 })
+        const render = async () => {
+          const ctx = new OfflineAudioContext(2, 12000, 48000)
+          const frame = project.frame(0, true, true)
+          const input = ctx.createGain()
+          const unit = window.testInsert(el.bus, input, ctx.destination)
+          const sine = ctx.createOscillator()
+          sine.frequency.value = 1000
+          sine.connect(input)
+          unit.update(frame)
+          await unit.ready
+          sine.start()
+          const out = await ctx.startRendering()
+          unit.close()
+          return Math.max(...out.getChannelData(0).subarray(6000))
+        }
+        const both = await render()
+        second.setBypassed(true)
+        const original = await render()
+        first.setBypassed(true)
+        const dry = await render()
+        second.setBypassed(false)
+        return [both, original, dry, await render()]
+      })
+      for (const [i, db] of [3, -3, 0, 6].entries())
+        assert.ok(Math.abs(gains[i] - 10 ** (db / 20)) < 0.02, JSON.stringify(gains))
+    }
+    await button(second, 'Open Equalizer in its own window').evaluate(key => key.click())
+    await settle(tab)
+    const guest = tab.locator('desktop-window[data-guest] music-track-chain')
+    assert.equal(await guest.evaluate(el => el.only), ids[1])
+    await eqs.first().evaluate(el => el.dispatchEvent(new CustomEvent('remove-device')))
+    await settle(tab)
+    assert.equal(await eqs.count(), 1)
+    assert.equal(await guest.evaluate(el => el.devices.find(d => d.uid === el.only).settings.read().audioEqTrim), 6)
+    await tab.context().close()
+  }
 }
 
 async function musicEQWidth() {
@@ -1230,7 +1325,7 @@ async function reenableControls() {
 const only = process.env.CHECKS?.split(',')
 let failed = 0
 try {
-  for (const check of [reenableControls, emptyChain, addByHand, pictures, foldOnAdd, everyFace, pxControls, pxStroke, pxTouch, pxCycleWarning, pxLaneWindow, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, addedInView, roomForDevice, resizing, sourceDrag, liveDrag, dragAcross, floatingRoom, smallScreens]) {
+  for (const check of [stackedEffects, reenableControls, emptyChain, addByHand, pictures, foldOnAdd, everyFace, pxControls, pxStroke, pxTouch, pxCycleWarning, pxLaneWindow, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, addedInView, roomForDevice, resizing, sourceDrag, liveDrag, dragAcross, floatingRoom, smallScreens]) {
     if (only && !only.includes(check.name)) continue
     try {
       await check()

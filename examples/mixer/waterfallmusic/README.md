@@ -257,7 +257,9 @@ Try **Rill Tide** on a channel with a pattern. It replaces the steps. Press **La
 
 Choose **Add device → Audio effects** on an audio strip, a return, Main or a MIDI track with an instrument. When you add a strip effect from a MIDI track, Audio Mixer opens and shows it on the strip named under **Audio To**. Track effects such as **Slice Print** and **Still Room** stay in the MIDI chain.
 
-Each effect processes the sound just above it. Drag it to change the order. **Mix** blends the processed sound with the time-aligned original. Returns start fully wet. The picker shows where each effect lives. Choosing it elsewhere moves it with its patch.
+Each effect processes the sound just above it. Drag it to change the order. **Mix** blends the processed sound with the time-aligned original. Returns start fully wet. Choose the same effect again to add another copy here or on a different strip. Each copy has its own controls, preset selection and bypass switch. For example, put an **Equalizer** on each side of **Glue compressor** to shape what triggers compression and then adjust the result.
+
+Tracks feeding the same audio strip hear the same effects. Choose separate strips under **Audio To** for independent chains. Existing Studio modulation and controller assignments stay with the original insert. Use the device controls or a preset to edit an extra copy.
 
 | Folder            | Devices                                                                                                            |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -335,7 +337,7 @@ Open **LFO Studio**, **Octopus** or **Sens0R** from **Apps**, even in a song wit
 
 ## MIDI channel chains
 
-Select a strip in MIDI Mixer. **Add device** shows what you can add to that track. Search and folders both hide devices already on the track and choices that cannot go there. A device that can appear only once in a song names its current track. Selecting it moves it here.
+Select a strip in MIDI Mixer. **Add device** shows what you can add to that track. To layer two **Glassfin** instruments, choose Glassfin twice. Open each copy in its own window to compare settings. You can also add the same MIDI processor twice, for example **Transpose**, **Note range**, then **Transpose**. Each copy keeps its position and settings when you reopen the song. A device that can appear only once in a song names its current track. Selecting it moves it here.
 
 Try **PX-24XXL** and **Jet Steps** on a track with **Glassfin**. Drag Jet Steps by its handle above PX, then drag it back below PX. Notes flow from top to bottom. With PX first, its notes reach Jet Steps. With Jet Steps first, it starts the chain. The instrument stays in place and plays the result. The song saves the order.
 
@@ -347,7 +349,7 @@ The chain names what plays its notes. **↗** opens a device or the whole chain 
 
 Try a blank channel with **Pulse Forge**. Press Play and move a divider to change the spacing of its hits. Choose **Audio To** to hear the pattern through another audio strip.
 
-Transpose, Note range, Velocity, Note length and Timing run from top to bottom after the source tracks meet. Transposing a note before a range check can change whether it passes. Bypass keeps a device in place. If you remove it, the channel remembers its settings for the next insertion.
+Transpose, Note range, Velocity, Note length and Timing run from top to bottom after the source tracks meet. Transposing a note before a range check can change whether it passes. Bypass keeps a device in place. The channel remembers the original device’s settings for the next insertion. Use **Undo** to restore a removed copy with its settings.
 
 Mint shows incoming note velocity and amber shows velocity sent by the score after channel processing. Both use 0–127 and hold short peaks for about 155 ms. The input indicator also responds to enabled controller activity. Controller messages still follow their bindings. Opening the mixer never connects a port or enables MIDI through.
 

@@ -158,6 +158,15 @@ const installed: Device[] = [
 export const deviceBank: ReadonlyMap<string, Device> = new Map(installed.map(d => [d.id, d]))
 if (deviceBank.size !== installed.length) throw Error('Duplicate device identifier')
 
+// A model keeps the original address for the first slot. Other slots in
+// that chain carry a song-local suffix independent of their position.
+export function chainModel(id: string) {
+  return id.replace(/~[1-9][0-9]{0,14}$/, '')
+}
+export function chainDevice(id: string) {
+  return deviceBank.get(chainModel(id))
+}
+
 export function defaultsFor(d: Device): Patch {
   return Object.fromEntries(d.dials.map(field => [field.key, field.value]))
 }
@@ -269,21 +278,21 @@ export interface LapScore extends Score {
 // later passes. These can hold a strike back for several.
 const delayed = new Set([rockecho, tideglass, orbitloom])
 export function needsStrikes(id: string, patch?: Patch) {
-  const d = deviceBank.get(id)
+  const d = chainDevice(id)
   return d && delayed.has(d) && d.wraps?.(patch ?? defaultsFor(d))
 }
 
-export function processDevice(d: Device, patch: Patch, score: Score): Score {
+export function processDevice(d: Device, patch: Patch, score: Score, address = d.id): Score {
   const { part, bars = 1 } = score
-  if (!part || !d.process) return processSpan(d, patch, score, score.length)
+  if (!part || !d.process) return processSpan(d, patch, score, score.length, address)
   // What wraps goes round in the chosen bars, so for that they are the whole song.
   const alone = d.kind === 'transform' && d.wraps?.(patch)
   const run = alone ? 1 : barsAtOnce(d, patch, part.cycle)
-  if (run > 1) return processPart(d, patch, score, part, run)
-  if (d.kind === 'generator' && !passesKeys.has(d)) return processSpan(d, patch, score, score.length)
+  if (run > 1) return processPart(d, patch, score, part, run, address)
+  if (d.kind === 'generator' && !passesKeys.has(d)) return processSpan(d, patch, score, score.length, address)
   // A key that goes on after the file keeps its whole length for the devices to come.
   const until = songEnd(score, score.length - score.length / bars)
-  const { notes, controls } = processSpan(d, patch, { ...score, until, cut: score.length }, until)
+  const { notes, controls } = processSpan(d, patch, { ...score, until, cut: score.length }, until, address)
   return { ...score, notes, controls }
 }
 
@@ -298,6 +307,7 @@ function processPart(
   score: LapScore,
   part: NonNullable<Score['part']>,
   run: number,
+  address: string,
 ): Score {
   const { first, held = [], [readStrikes]: read, ...rest } = score
   const bars = score.bars ?? 1
@@ -350,8 +360,8 @@ function processPart(
         length: count * bar,
         bars: count,
         until,
-        notes: inRun(score.notes, part.song?.[d.id]),
-        controls: inRun(score.controls, part.controls?.[d.id]),
+        notes: inRun(score.notes, part.song?.[address]),
+        controls: inRun(score.controls, part.controls?.[address]),
         held:
           d.kind === 'transform'
             ? []
@@ -360,6 +370,7 @@ function processPart(
               ),
       },
       until,
+      address,
     )
     const back = <T extends { at: number }>(events: readonly T[]) =>
       events
@@ -401,6 +412,7 @@ function processSpan(
   patch: Patch,
   score: LapScore,
   end: number,
+  address: string,
   taken = new Set<number>(),
 ): Score {
   if (!d.process) return score
@@ -424,7 +436,7 @@ function processSpan(
             notes,
             includes: age => includes(Math.max(0, Math.ceil((age - run) / runs))),
           }))
-      const bar = processSpan(d, patch, own, until, taken)
+      const bar = processSpan(d, patch, own, until, address, taken)
       for (const hit of bar.notes) notes.push({ ...hit, at: start + hit.at })
       for (const c of bar.controls) controls.push({ ...c, at: start + c.at })
     }
@@ -433,7 +445,7 @@ function processSpan(
   // What a generator plays does not come from the notes, so only the age counts.
   const timed: TimedScore =
     read && needsStrikes(d.id, patch)
-      ? { ...score, strikes: read(d.id, d.kind === 'generator' ? [] : inputNotes(score)) }
+      ? { ...score, strikes: read(address, d.kind === 'generator' ? [] : inputNotes(score)) }
       : score
   const events = d.process(patch, taken.size ? { ...timed, taken } : timed)
   for (const cc of events.taken ?? []) taken.add(cc)

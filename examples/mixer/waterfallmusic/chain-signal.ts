@@ -1,5 +1,5 @@
 import { generators } from '@waterfallmusic/sdk/generators/bank'
-import { defaultsFor, deviceBank, processDevice } from '@waterfallmusic/sdk/devices/bank'
+import { defaultsFor, chainDevice, processDevice } from '@waterfallmusic/sdk/devices/bank'
 import { listeners } from '@waterfallmusic/sdk/midi-routing'
 import { indexNotes } from '@waterfallmusic/sdk/midi-meter'
 import { channelHeading, patterns } from '@waterfallmusic/sdk/channel-title'
@@ -87,12 +87,18 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
   }
   const chain = sequence.chain(n)
   for (const id of chain.order) {
-    const device = deviceBank.get(id)
+    const device = chainDevice(id)
     if (device?.kind !== 'generator' || chain.bypassed.includes(id)) continue
     // Ask with nothing coming in. What is left is its own.
     const alone = { ...sequence.score(n, id), notes: [] }
-    if (processDevice(device, chain.patches?.[id] ?? defaultsFor(device), alone).notes.length)
-      add({ kind: 'device', title: device.title, channel: n, key: 'chain:' + id, uid: n + ':chain:' + id })
+    if (processDevice(device, chain.patches?.[id] ?? defaultsFor(device), alone, id).notes.length)
+      add({
+        kind: 'device',
+        title: device.title,
+        channel: n,
+        key: 'chain:' + device.id,
+        uid: n + ':chain:' + id,
+      })
   }
   if (!found.size) return idle
   const sources = [...found.values()]
@@ -109,7 +115,7 @@ function playsItself(project: MusicProject, n: number) {
   return (
     patterns(project, n).some(p => !p.bypassed) ||
     order.some(id => {
-      const device = bypassed.includes(id) ? undefined : deviceBank.get(id)
+      const device = bypassed.includes(id) ? undefined : chainDevice(id)
       return device?.continuous?.(project.sequence.chain(n).patches?.[id] ?? defaultsFor(device))
     })
   )

@@ -1,3 +1,4 @@
+import { readCopies, type Copies } from '@waterfallmusic/sdk/effect-copies'
 import { heldSounds, restoreHeldSounds, type HeldSounds } from '@waterfallsim/studio/scene/held-sound'
 import {
   mixerBuses,
@@ -103,6 +104,7 @@ export interface MusicSong {
   sendModes: StudioModes
   stripFeeds?: StripFeeds
   constellation?: Rack
+  copies?: Copies
   /** Devices that have a track of their own. */
   devices?: DeviceList
   /** The song-wide modulation apps that are switched off. */
@@ -145,6 +147,7 @@ const optional = [
   'submix',
   'stripFeeds',
   'constellation',
+  'copies',
   'devices',
   'returns',
   'key',
@@ -375,6 +378,12 @@ function checkOwners(song: MusicSong) {
     if ((channel && !midi.includes(channel)) || (slot.on && !assigned))
       throw TypeError('Missing track for ' + spec.title)
   }
+  for (const { strip, index } of Object.values(song.copies ?? {})) {
+    const used = positions.get(strip) ?? new Set<number>()
+    if (!strips.has(strip) || used.has(index)) throw TypeError('Invalid effect copy position.')
+    used.add(index)
+    positions.set(strip, used)
+  }
   for (const [strip, used] of positions)
     if (Math.max(...used) >= rackOrder(settings, strip).length + used.size)
       throw TypeError('Invalid effect position.')
@@ -434,6 +443,10 @@ function readSong(text: string) {
     )
       throw TypeError('Invalid mixer layout.')
     for (const [i, name] of layout.midiNames.entries()) sequence.renameChannel(i + 1, name)
+  }
+  if (song.copies !== undefined) {
+    song.copies = readCopies(song.copies)
+    if (!Object.keys(song.copies).length) throw TypeError('Empty effect copies.')
   }
   if (song.constellation !== undefined) {
     const rack = readRack(song.constellation)
@@ -628,7 +641,8 @@ export class MusicDocuments extends EventTarget {
   private readonly rows = new WeakMap<object, ScoreRow>()
   private written: { version: number; score: ReturnType<typeof score> } | undefined
   private snapshot(history = false): MusicSong {
-    const { sequence, receiver, constellation, placements, bypassedApps, submix, stripFeeds } = this.project
+    const { sequence, receiver, constellation, copies, placements, bypassedApps, submix, stripFeeds } =
+      this.project
     const devices = placements.saved
     const midiNames = channelNumbers.map(n => sequence.channelName(n))
     const names = this.project.audioNames
@@ -651,6 +665,7 @@ export class MusicDocuments extends EventTarget {
       ...(Object.keys(submix).length ? { submix } : {}),
       ...(devices ? { devices } : {}),
       bypassedApps,
+      ...(Object.keys(copies).length ? { copies } : {}),
       ...(Object.keys(constellation).length ? { constellation } : {}),
       ...(Object.keys(stripFeeds).length ? { stripFeeds } : {}),
       ...(Object.keys(returns).length ? { returns } : {}),
@@ -719,6 +734,7 @@ export class MusicDocuments extends EventTarget {
             song.returns ?? {},
             state,
             () => {
+              if (!same(current.copies, song.copies)) project.copies = song.copies ?? {}
               if (!same(current.constellation, song.constellation) || !same(current.devices, song.devices)) {
                 project.placements.restore(undefined, true)
                 project.setConstellation(song.constellation ?? {})
@@ -774,6 +790,7 @@ export class MusicDocuments extends EventTarget {
       // The next song may use the strips that C and D borrow now.
       project.restoreReturns()
       for (const i of project.audioNames.keys()) project.renameAudio(i + 1, song.mixer?.names[i] ?? '')
+      project.copies = song.copies ?? {}
       project.setConstellation(song.constellation ?? {})
       project.placements.restore(song.devices)
       project.bypassedApps = song.bypassedApps

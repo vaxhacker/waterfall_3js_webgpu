@@ -9,7 +9,7 @@ import { rememberPrograms, restorePrograms } from '@waterfallmusic/sdk/programs'
 import { sameFields } from '@waterfallmusic/sdk/receiver'
 import { changed, difference, together, type Change, type Direction } from '@waterfallmusic/sdk/song-changes'
 import { stripPlace } from '@waterfallmusic/sdk/chain-place'
-import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
+import { chainDevice } from '@waterfallmusic/sdk/devices/bank'
 import { devices } from '@waterfallmusic/sdk/constellation/bank'
 import { rememberGrab, restoreGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
 import { rememberReels, restoreReels } from '@waterfallmusic/sdk/constellation/threeweirs'
@@ -83,7 +83,7 @@ function viewChange(delta: Change) {
           chain,
           (key, patches) =>
             key === 'patches' &&
-            only(patches, (id, patch) => only(patch, field => deviceBank.get(id)?.viewKey === field)),
+            only(patches, (id, patch) => only(patch, field => chainDevice(id)?.viewKey === field)),
         ),
       )
     return false

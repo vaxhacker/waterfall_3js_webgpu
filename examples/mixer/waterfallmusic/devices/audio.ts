@@ -4,7 +4,7 @@ import { recording } from '@waterfallmusic/sdk/devices/tape'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import { channelNumbers } from '@waterfallmusic/sdk/sequence'
-import { defaultsFor, deviceBank } from '@waterfallmusic/sdk/devices/bank'
+import { defaultsFor, chainDevice } from '@waterfallmusic/sdk/devices/bank'
 import { chainCycles, type MidiChain } from '@waterfallmusic/sdk/midi-effects'
 import {
   inputNotes,
@@ -494,12 +494,13 @@ function processorsOf(chain: MidiChain) {
   // A completely dry insert must not force a new loop join or sum the dry buses.
   return chain.order.filter(id => {
     const patch = chain.patches?.[id]
-    if (chain.bypassed.includes(id) || !deviceBank.get(id)?.render) return false
-    if (id === 'bufferbend' && patch?.mode === 0 && patch.amount === 0) return false
-    return !guitarBypassed(id, patch)
+    if (chain.bypassed.includes(id) || !chainDevice(id)?.render) return false
+    const model = chainDevice(id)!.id
+    if (model === 'bufferbend' && patch?.mode === 0 && patch.amount === 0) return false
+    return !guitarBypassed(model, patch)
   })
 }
-const patchOf = (chain: MidiChain, id: string) => chain.patches?.[id] ?? defaultsFor(deviceBank.get(id)!)
+const patchOf = (chain: MidiChain, id: string) => chain.patches?.[id] ?? defaultsFor(chainDevice(id)!)
 const cacheOf = (song: MusicProject) => {
   const cache = renders.get(song) ?? new Map<string, Render>()
   renders.set(song, cache)
@@ -530,7 +531,7 @@ export function renderDevices(
     if (!sequence.channelAudible(channel)) continue
     const chain = sequence.chain(channel)
     const processors = processorsOf(chain)
-    const effects = processors.some(id => deviceBank.get(id)!.kind === 'effect')
+    const effects = processors.some(id => chainDevice(id)!.kind === 'effect')
     // Without an effect the sampler's own buffer is what repeats. WF-33 already
     // brings its release along in a part of its own.
     if (loop && !effects)
@@ -549,7 +550,7 @@ export function renderDevices(
     if (
       lap &&
       processors.some(id => {
-        const d = deviceBank.get(id)!
+        const d = chainDevice(id)!
         return (!score.part && d.followsLaps) || d.carries?.(patchOf(chain, id))
       })
     )
@@ -620,12 +621,12 @@ function renderChannel(
   const several = takes.length > 1
   const whole = takes.at(-1)!.score
   // Identical bars can advance to different drum slices.
-  const complete = fed || several || processors.some(id => deviceBank.get(id)!.followsLaps)
+  const complete = fed || several || processors.some(id => chainDevice(id)!.followsLaps)
   const own = complete ? whole : ownScore(whole, sequence.stepBars, chain)
   // Play repeats a channel at its own length, so the chosen bars have their place in that.
   const { part: cut } = whole
   // One that runs on plays laps with notes of their own in one go with the whole song.
-  const late = cut?.laps && processors.some(id => deviceBank.get(id)!.carries?.(patchOf(chain, id)))
+  const late = cut?.laps && processors.some(id => chainDevice(id)!.carries?.(patchOf(chain, id)))
   const all = cut && sequence.songScore(channel)
   const cycle = (all && !complete && !late && ownScore(all, sequence.stepBars, chain).bars) || cut?.cycle
   // Two of them can have the same notes and still sound unlike each other in Play.
@@ -666,18 +667,18 @@ function renderChannel(
   )
   const frame = pressed.at(-1)!
   const seamOf = (id: string) =>
-    cyclic ? (deviceBank.get(id)!.carries?.(patchOf(chain, id), several ? undefined : frame) ?? 0) : 0
+    cyclic ? (chainDevice(id)!.carries?.(patchOf(chain, id), several ? undefined : frame) ?? 0) : 0
   // Only Synth has instruments that can carry tails into the next lap.
   // Other buses need a first pass of their own when an effect runs on.
-  const flows = processors.some(id => deviceBank.get(id)!.kind === 'effect' && seamOf(id))
-  const ringsOn = (id: string) => cyclic && !!deviceBank.get(id)!.rings
+  const flows = processors.some(id => chainDevice(id)!.kind === 'effect' && seamOf(id))
+  const ringsOn = (id: string) => cyclic && !!chainDevice(id)!.rings
   const rings = flows || processors.some(id => ringsOn(id) || seamOf(id))
   // Chosen bars have as many passes as the song has in Play, however short they are.
   const cycleFrame = songOf(frame)
   const cycleSeconds = (seconds * cycleFrame.length) / frame.length
   /** Seconds until all delays of one device have returned once. */
   const due = (id: string) => {
-    const d = deviceBank.get(id)!
+    const d = chainDevice(id)!
     return seamOf(id) ? ((d.due ?? d.settles)?.(patchOf(chain, id), cycleFrame) ?? 0) : 0
   }
   /** The passes with the last notes that are heard before one can repeat. */
@@ -685,7 +686,7 @@ function renderChannel(
   // Every effect waits for what the devices before it still hold back.
   // Instruments do not hear each other.
   const wait = processors.reduce(
-    (sum, id) => (deviceBank.get(id)!.kind === 'effect' ? sum + due(id) : Math.max(sum, due(id))),
+    (sum, id) => (chainDevice(id)!.kind === 'effect' ? sum + due(id) : Math.max(sum, due(id))),
     0,
   )
   // The laps with notes of their own, and then the first passes of the last one.
@@ -730,10 +731,17 @@ function renderChannel(
     for (const { passes } of signals.values())
       for (const { left, right } of passes) for (const side of [left, right]) settleReceiver(side)
   /** Render one device on, through its passes and into the one that repeats. */
-  const runOn = (d: Device, params: Patch, passes: readonly Stereo[], seam: number, since = 0) => {
+  const runOn = (
+    id: string,
+    d: Device,
+    params: Patch,
+    passes: readonly Stereo[],
+    seam: number,
+    since = 0,
+  ) => {
     const own = takes.length - 1
     const first = passes.length - 2
-    const sources = bankOf(d.id)?.sources ?? frame.sources
+    const sources = bankOf(id)?.sources ?? frame.sources
     const earlier = pressed.slice(0, own).map((lap, i) => ({ ...lap, sources, ...passes[i]! }))
     const again = passes.slice(own, first)
     const repeats = { ...frame, sources, ...passes[first + 1]! }
@@ -745,9 +753,9 @@ function renderChannel(
   const settled = new Map<Bus, number>()
   // A sound fades once, after its last effect, so every effect hears all of it.
   // Where instruments ring, each needs to end cleanly before they are summed.
-  const last = processors.findLastIndex(id => deviceBank.get(id)!.kind === 'effect')
+  const last = processors.findLastIndex(id => chainDevice(id)!.kind === 'effect')
   for (const [index, id] of processors.entries()) {
-    const d = deviceBank.get(id)!
+    const d = chainDevice(id)!
     const ends = cyclic && (rings || index >= last)
     const params = patchOf(chain, id)
     const seam = seamOf(id)
@@ -756,7 +764,7 @@ function renderChannel(
         if (seam) {
           ringing.add(source)
           const since = settled.get(source) ?? 0
-          runOn(d, params, passes, seam, since)
+          runOn(id, d, params, passes, seam, since)
           settled.set(source, since + (d.settles?.(params, cycleFrame) ?? 0))
           continue
         }
@@ -812,7 +820,7 @@ function renderChannel(
         // Only its own delays count here, or an edit to an effect would render it again.
         const own = starts.slice(0, takes.length - 1 + heardIn(due(id), seam))
         passes = [...own.map((start, i) => blank(starts[i + 1]! - start)), blank(length)]
-        runOn(d, params, passes, seam)
+        runOn(id, d, params, passes, seam)
       } else {
         const follow = both && !frame.part && d.followsLaps
         const played = frames.map((lap, i) => {

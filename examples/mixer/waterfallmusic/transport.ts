@@ -1533,6 +1533,7 @@ function snapshot(project: MusicProject) {
   song.prepareTracks()
   const { sequence, receiver } = song
   const data = project.describe()
+  song.copies = data.copies
   song.constellation = structuredClone(data.constellation)
   if (song.constellation.glaciermill?.patch.take) copyGrab(project.scene, song.scene)
   if (song.constellation.threeweirs) copyReels(project.scene, song.scene)

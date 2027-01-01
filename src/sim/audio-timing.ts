@@ -120,7 +120,7 @@ export function roomWait(s: TimingState & { audioTempo?: number }, id: TrackId, 
       ...mistbank.defaults, audioTempo: s.audioTempo ?? 120, audioMistPre: read('audioMistPre'),
       audioMistClock: read('audioMistClock'), audioMistFeel: read('audioMistFeel'),
     }).pre : 0
-  return hole + mist
+  return hostedOrder(s, id).reduce((sum, unit) => sum + (unit.roomWait?.(s.audioTempo ?? 120) ?? 0), hole + mist)
 }
 
 /** Seconds spent in this channel's devices, before compensating for its peers. */

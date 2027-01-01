@@ -223,12 +223,14 @@ function snapshot(
   // Snapshot hosted slots separately. Their audio factories close over the
   // rack, so never share the live clock or copy the callbacks themselves.
   const settings = structuredClone(project.settings)
+  const copies = structuredClone(project.copies)
   const slots = structuredClone(project.constellation)
   const scene = project.scene
   const processors = new StripProcessors(
     () => slots,
     undefined,
     () => scene,
+    () => copies,
   )
   const frame = { ...settings, ...musicProcessing, hostedChains: processors.order }
   const root = settings.audioRoot * (project.receiver.tuning / standardA)
@@ -238,7 +240,9 @@ function snapshot(
   // Only the isolated processors hear them. No instrument notes or song events.
   const at = (step: number) => (step + ((step % barSteps) % 2) * swing) * (15 / tempo)
   const plans = rackEQs(frame, [id])
-  const hasRoom = effectOrder(settings, id).includes('Reverb')
+  const hasRoom =
+    effectOrder(settings, id).includes('Reverb') ||
+    Object.values(copies).some(copy => copy.strip === id && 'effect' in copy && copy.effect === 'Reverb')
   return (cancel, warn, tuning) => {
     const mount = tuning && tuning !== avenueTuning.defaults ? tunedAvenueInsert(tuning) : undefined
     const spaces = hasRoom ? measurementRooms(cancel) : undefined

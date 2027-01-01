@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { StepSequence, Wf33Receiver, MidiSampler } from './workstation.mjs'
+import { StepSequence, Wf33Receiver, MidiSampler, MusicProject, MusicTransport, MusicDocuments, addDevice, trackDevices, renderDevices } from './workstation.mjs'
 
 // Only planar storage is simulated. The instruments do all synthesis, mixing
 // and timing, without opening a device or decoding an external recording.
@@ -177,4 +177,35 @@ test('overlapping pads clip only after cancellation, independent of track order'
     for (const side of [0, 1])
       assert.deepEqual([...output.getChannelData(side).slice(0, 5)], [0.625, -0.625, 1, -1, 0])
   }
+})
+
+test('two channel instruments remain audible independently, even after removing the original', t => {
+  installAudioBuffer(t)
+  function music() {
+    const project = new MusicProject()
+    const transport = new MusicTransport(project)
+    t.after(() => { transport.close(); project.close() })
+    return { project, docs: new MusicDocuments(project, transport) }
+  }
+  const { project, docs } = music()
+  const n = project.addMidiTrack()
+  addDevice(project, n, 'px')
+  project.sequence.clock(120, 4)
+  project.sequence.setStep(n, 1, { note: 60, velocity: 96 })
+  const first = addDevice(project, n, 'chain:glassfin')
+  const second = addDevice(project, n, 'chain:glassfin')
+  const row = (id, p = project) => trackDevices(p, n).find(d => d.uid === id)
+  const samples = p => renderDevices(p, p, [], false).find(part => part.channel === n).buffer.getChannelData(0)
+  const sound = samples(project)
+  assert.ok(sound.some(v => Math.abs(v) > 1e-5))
+  row(second).setBypassed(true)
+  const one = samples(project)
+  assert.ok(one.some((v, i) => Math.abs(v - sound[i]) > 1e-5))
+  row(second).setBypassed(false)
+  row(first).remove()
+  const next = music()
+  next.docs.load(docs.save())
+  assert.equal(row(second, next.project).bypassed, false)
+  assert.ok(samples(next.project).every((v, i) => Math.abs(v - one[i]) < 1e-6))
+  assert.ok(next.project.audioInputs().get(next.project.audioTo(n)).length)
 })

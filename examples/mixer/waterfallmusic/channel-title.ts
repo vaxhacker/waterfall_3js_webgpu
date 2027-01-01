@@ -1,7 +1,7 @@
 import { generators } from '@waterfallmusic/sdk/generators/bank'
 import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
 import { devices, outputChannel, type Id } from '@waterfallmusic/sdk/constellation/bank'
-import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
+import { chainDevice } from '@waterfallmusic/sdk/devices/bank'
 import type { AudioDestination, MusicProject } from '@waterfallmusic/sdk/project'
 import { channelNumbers, patternSlots } from '@waterfallmusic/sdk/sequence'
 
@@ -28,7 +28,7 @@ export function players(
   const rack = project.constellation
   return [
     ...chain.order.flatMap(id => {
-      const d = deviceBank.get(id)
+      const d = chainDevice(id)
       return d?.render && d.kind !== 'effect'
         ? [{ title: d.title, bypassed: chain.bypassed.includes(id) }]
         : []
@@ -50,7 +50,7 @@ function plays(project: MusicProject, n: number) {
   const chain = sequence.chainLayout(n)
   const [instrument] = players(project, n, chain)
   if (instrument) return instrument.title
-  const maker = chain.order.map(id => deviceBank.get(id)).find(d => d?.kind === 'generator')
+  const maker = chain.order.map(id => chainDevice(id)).find(d => d?.kind === 'generator')
   if (maker) return maker.title
   for (const lane of channelNumbers) {
     if (sequence.track(lane).channel !== n) continue

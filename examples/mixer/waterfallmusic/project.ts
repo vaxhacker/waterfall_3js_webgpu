@@ -11,11 +11,18 @@ import {
   type Rack,
 } from '@waterfallmusic/sdk/constellation/bank'
 import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
+import {
+  emptyCopies,
+  musicProcessing,
+  readCopies,
+  type Copies,
+  type EffectCopy,
+} from '@waterfallmusic/sdk/effect-copies'
 import { StripProcessors } from '@waterfallmusic/sdk/constellation/inserts'
 import { performancePatch, studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import { DeviceOwners } from '@waterfallmusic/sdk/owners'
 import { constellationOn, detachConstellation, detachStudio, detachPlaced } from '@waterfallmusic/sdk/detach'
-import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
+import { chainDevice } from '@waterfallmusic/sdk/devices/bank'
 import { MidiSampler } from '@waterfallmusic/sdk/sampler'
 import { musicOutput, openPreview } from '@waterfallmusic/sdk/output'
 import { openOutput } from '@waterfallsim/studio/scene/audio-output'
@@ -91,22 +98,7 @@ import {
   type StudioReturnId,
 } from '@waterfallmusic/sdk/returns'
 
-// Offline insert tests and playback must run the same processor variants.
-export const musicProcessing = {
-  gateFromFirstSample: true,
-  limiterCountsMainCut: true,
-  limiterRecoversInGaps: true,
-  extraOversampling: true,
-  differentialCrosstalk: true,
-  bandlimitClock: true,
-  denseRoomDiffusion: true,
-  releaseTankDrive: true,
-  audioClockRooms: true,
-  cubicRoomModulation: true,
-  alignTapeAndUndertow: true,
-  warmthFollowsSteps: true,
-  ladderBendsEveryStage: true,
-} as const
+export { musicProcessing } from '@waterfallmusic/sdk/effect-copies'
 
 const allowed = new Set(Object.keys(defaults))
 /** Studio owns validation for every saved setting. Only the desk's single
@@ -282,7 +274,7 @@ export function instrumentChannels(
   for (const [index, chain] of [...chains].entries())
     if (
       chain.order.some(id => {
-        const d = deviceBank.get(id)
+        const d = chainDevice(id)
         return d?.render && d.kind !== 'effect' && !chain.bypassed.includes(id)
       })
     )
@@ -663,6 +655,8 @@ export class MusicProject extends EventTarget {
   }
   takeInserts(strip: TrackId) {
     this.releaseStrip(strip)
+    const copies = Object.entries(this.copies).filter(([, copy]) => copy.strip !== strip)
+    if (copies.length !== Object.keys(this.copies).length) this.copies = Object.fromEntries(copies)
     const rest = { ...this.rack }
     for (const [id, slot] of Object.entries(rest)) if (slot?.strip === strip) delete rest[id]
     if (Object.keys(rest).length < Object.keys(this.rack).length) this.setConstellation(rest)
@@ -680,6 +674,34 @@ export class MusicProject extends EventTarget {
     this.feedbackTicks.length = 0
     this.changed()
   }
+  private copiesById: Copies = emptyCopies
+  private lastCopy = 0
+  get copies() {
+    return this.copiesById
+  }
+  set copies(value: Copies) {
+    const next = readCopies(value, this.copiesById)
+    // Undo never recycles an ID into an unrelated window on a new branch.
+    for (const key of Object.keys(next)) this.lastCopy = Math.max(this.lastCopy, Number(key.slice(5)))
+    this.copiesById = next
+    this.changed()
+  }
+  nextChainId(channel: number, model: string) {
+    const { order } = this.sequence.chainLayout(channel)
+    let id: string
+    do id = model + '~' + ++this.lastCopy
+    while (order.includes(id))
+    return id
+  }
+  addCopy(copy: EffectCopy) {
+    const uid = 'copy:' + ++this.lastCopy
+    this.copies = { ...this.copies, [uid]: copy }
+    return uid
+  }
+  editCopy(uid: string, change: (copy: EffectCopy) => EffectCopy) {
+    const copy = this.copies[uid]
+    if (copy) this.copies = { ...this.copies, [uid]: change(copy) }
+  }
   private rack: Rack = Object.freeze({})
   readonly inserts = new StripProcessors(
     () => this.rack,
@@ -688,6 +710,7 @@ export class MusicProject extends EventTarget {
       tempo: this.sequence.tempo,
     }),
     () => this.visit,
+    () => this.copies,
   )
   get constellation() {
     return this.rack
@@ -1243,7 +1266,7 @@ export class MusicProject extends EventTarget {
     for (const ch of channelNumbers) {
       const chain = this.sequence.chainLayout(ch)
       for (const id of chain.order) {
-        const device = deviceBank.get(id)
+        const device = chainDevice(id)
         if (device?.render && device.kind !== 'effect' && !chain.bypassed.includes(id)) add(ch, device.title)
       }
     }
@@ -1674,6 +1697,7 @@ export class MusicProject extends EventTarget {
       receiver: this.receiver.describe(),
       sampler: this.sampler.describe(),
       constellation: structuredClone(this.rack),
+      copies: structuredClone(this.copies),
       ...(this.placements.saved && { devices: structuredClone(this.placements.saved) }),
       bypassedApps: this.resting,
       settings: structuredClone(this.settings),
