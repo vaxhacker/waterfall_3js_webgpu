@@ -1,4 +1,5 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { streamOutput } from '@waterfallmusic/sdk/constellation/fourotters'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
@@ -141,6 +142,7 @@ export function circuit(p: Patch, rate: number) {
     feedback: p.feedback! * 0.012,
     cone: p.cone!,
     mic: p.capsule!,
+    surface: p.surface!,
     board: sockets.map(key => p[key]!),
     fresh: !!p.fresh,
     knock: p.strength! / 100,
@@ -154,7 +156,11 @@ type Event = { plan: Plan; clear: boolean; tap: boolean } | { time: number } | {
 
 /** A single sound field per instance. Keep this kernel self contained so the
  * same sample loop can run in an AudioWorklet, offline, or in a numeric test. */
-export function cavernKernel(sampleRate: number, makeQueue: typeof pulseQueue = pulseQueue) {
+export function cavernKernel(
+  sampleRate: number,
+  makeQueue: typeof pulseQueue = pulseQueue,
+  output = streamOutput,
+) {
   // Keep the acoustic path on the export clock. Even one sample of rounding
   // in the contact response can turn a decaying resonance into a steady howl.
   if (!Number.isFinite(sampleRate) || sampleRate <= 0) throw RangeError('Invalid sample rate')
@@ -167,6 +173,10 @@ export function cavernKernel(sampleRate: number, makeQueue: typeof pulseQueue = 
   const filter = new Float64Array(6)
   const delays = new Float64Array(3)
   const knocks = makeQueue<{ time: number }>()
+  // The middle and the sides of what the microphone hears. Another microphone or surface
+  // would crack there, and the feedback would bring the crack back.
+  const middle = output(rate),
+    sides = output(rate)
   const smooth = cutoff(8),
     boardTone = cutoff(850),
     split = cutoff(1300),
@@ -221,6 +231,10 @@ export function cavernKernel(sampleRate: number, makeQueue: typeof pulseQueue = 
       field.rays.forEach((r, i) => {
         delays[i] = r.delay
       })
+    else if (plan.mic !== field.mic || plan.surface !== field.surface) {
+      middle.switchMode()
+      sides.switchMode()
+    }
     plan = field
     if (event.clear) clear()
     if (event.tap) knock(true)
@@ -326,10 +340,10 @@ export function cavernKernel(sampleRate: number, makeQueue: typeof pulseQueue = 
       body += split * (pressure - body)
       const tilted = body * low + (pressure - body) * high
       capsule += (mic === 1 ? ribbon : carbon) * (tilted - capsule)
-      const sound = mic === 0 ? tilted : mic === 1 ? capsule : tilted - 0.91 * capsule
+      const sound = middle.sample(mic === 0 ? tilted : mic === 1 ? capsule : tilted - 0.91 * capsule)
       mean += dc * (sound - mean)
       pickup = Math.tanh(sound - mean)
-      const side = (a - b) * 0.21
+      const side = sides.sample((a - b) * 0.21)
       left[i] = 0.7 * Math.tanh(pickup + side)
       right[i] = 0.7 * Math.tanh(pickup - side)
     }
@@ -419,7 +433,7 @@ const makeField = ${cavernKernel.toString()}
 registerProcessor('wf-cavern', class extends AudioWorkletProcessor {
   constructor() {
     super()
-    this.field = makeField(sampleRate, ${pulseQueue.toString()})
+    this.field = makeField(sampleRate, ${pulseQueue.toString()}, ${streamOutput.toString()})
     this.open = true
     this.port.onmessage = ({data}) => {
       if (data) this.field.receive(data)

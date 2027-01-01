@@ -146,6 +146,7 @@ export function riceKernel(sampleRate: number, output = streamOutput) {
   let seed = firstSeed
   // Frames of the song that have come in since the device was last on, up to 18 ms.
   let heard = 0
+  let last: Plan | undefined
   // Up to 64 starts/s × 500 ms. One spare slot covers the boundary sample.
   const voices = Array.from({ length: 33 }, () => ({
     age: 0,
@@ -237,6 +238,15 @@ export function riceKernel(sampleRate: number, output = streamOutput) {
     return Math.abs(p.waveDepth) * (a + (b - a) * (x - k))
   }
 
+  /** Whether the grains that sound go on at another place in the recording. */
+  function moves(a: Plan, b: Plan) {
+    if (!b.delay) return a.windowMs !== b.windowMs
+    // A grain keeps the sign that the depth had at its start.
+    if (a.offset !== b.offset || Math.abs(a.waveDepth) !== Math.abs(b.waveDepth)) return true
+    for (let i = 0; i < b.curve.length; i++) if (a.curve[i] !== b.curve[i]) return true
+    return false
+  }
+
   /** Start the grains again and fade out what sounds. */
   function restart() {
     if (filled) {
@@ -267,7 +277,11 @@ export function riceKernel(sampleRate: number, output = streamOutput) {
     if (delay !== p.delay) {
       restart()
       delay = p.delay
+    } else if (last && last !== p && moves(last, p)) {
+      leftOut.switchMode()
+      rightOut.switchMode()
     }
+    last = p
     const window = Math.round(ms * p.windowMs)
     for (let i = 0; i < left.length; i++) {
       const open = i >= wait
