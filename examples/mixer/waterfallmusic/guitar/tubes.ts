@@ -23,6 +23,16 @@ const label = 'Guitar tubes'
 let kernels: Tubes | undefined
 let setupFailure: Error | undefined
 
+// Diagnostics run synchronously. A listener can immediately request the
+// same stage, so close it before notifying the shared loader. Once it
+// returns, retain the exact error the host observed for all later calls.
+function stop(stage: string, cause: unknown, latch: (error: Error) => void) {
+  latch(new Error(label + ' · WebAssembly ' + stage, { cause }))
+  const error = audioKernelFailure(label, stage, cause)
+  latch(error)
+  return error
+}
+
 // Compile the small embedded program at stage construction, before any block
 // can run. No background race decides which solver a pair will use. The page
 // and each render worker own separate scratch and share no electrical state.
@@ -50,8 +60,9 @@ function requireTubes(): Tubes {
     }
     return kernels
   } catch (cause) {
-    setupFailure = audioKernelFailure(label, 'setup failed', cause)
-    throw setupFailure
+    throw stop('setup failed', cause, error => {
+      setupFailure = error
+    })
   }
 }
 
@@ -65,6 +76,9 @@ export async function prepareTubes() {
 function checkBlock(length: number, left: Float64Array, right?: Float64Array) {
   if (!Number.isInteger(length) || length < 0 || length > left.length || (right && length > right.length))
     throw new RangeError('Invalid tube block length')
+  // Both ears write in place. Only the active prefixes must be disjoint.
+  if (right && left.buffer === right.buffer && Math.abs(left.byteOffset - right.byteOffset) < length * BYTES)
+    throw new RangeError('Overlapping stereo tube channels')
 }
 
 // These doubles carry oversampled audio. Match the Amp input guard without
@@ -122,8 +136,9 @@ function pair({ memory, ...run }: Tubes, left: TubeCircuit, right: TubeCircuit) 
       } catch (cause) {
         // Partial history belongs only to this pair. Another pair restores
         // its own circuit before using the same page.
-        stopped = audioKernelFailure(label, 'processing failed', cause)
-        throw stopped
+        throw stop('processing failed', cause, error => {
+          stopped = error
+        })
       }
       for (let i = start, at = SOUND; i < end; i++) {
         outA[i] = memory[at++]!

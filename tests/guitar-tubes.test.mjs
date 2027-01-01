@@ -35,7 +35,7 @@ async function bundle(plugins = []) {
       contents: `
         export { ampStage } from '@waterfallmusic/sdk/guitar/amp'
         export { rigFilter } from '@waterfallmusic/sdk/guitar/filter'
-        export { createProcessor, readPatch } from '@waterfallmusic/sdk/guitar/kernel'
+        export { createProcessor, readPatch, renderEffect } from '@waterfallmusic/sdk/guitar/kernel'
         export { cascade } from '@waterfallmusic/sdk/guitar/preamp'
         export { rigPrograms } from '@waterfallmusic/sdk/guitar/design'
         export { triode } from '@waterfallmusic/sdk/guitar/triode'
@@ -230,6 +230,47 @@ test('an explicit audio kernel reset lets a new stereo request retry a refused c
   assert.equal(failures.length, 1)
 })
 
+test('setup refusal is terminal even while a diagnostic listener runs', async () => {
+  const backend = Object.create(WebAssembly)
+  let attempts = 0, nested
+  backend.Instance = class {
+    constructor() {
+      attempts++
+      throw new Error('cannot create instance')
+    }
+  }
+  const engine = load(backend), failures = []
+  engine.onAudioKernelFailure(error => {
+    failures.push(error)
+    if (failures.length === 1) nested = engine.prepareTubes()
+  })
+  await assert.rejects(engine.prepareTubes(), error => error === failures[0])
+  await assert.rejects(nested, error => error.cause === failures[0].cause)
+  await assert.rejects(engine.prepareTubes(), error => error === failures[0])
+  assert.equal(failures.length, 1)
+  assert.equal(attempts, 1)
+})
+
+test('a damaged mono phrase stays mono while real stereo still requires SIMD', () => {
+  const engine = load(undefined), patch = { audioPedalValve: 1 }
+  const run = (left, right) => {
+    engine.renderEffect('Pedal', patch, { left, right, rate: 48000 })
+    return [left, right]
+  }
+  const mono = phrase(48000, 0)
+  mono.fill(0, 711, 714)
+  const clean = run(mono.slice(), mono.slice())
+  const broken = mono.slice()
+  broken.set([NaN, -Infinity, Infinity], 711)
+  for (const right of [broken.slice(), mono.slice()]) assert.deepEqual(run(broken.slice(), right), clean)
+  const shared = mono.slice()
+  shared[712] = NaN
+  assert.deepEqual(run(shared, shared), clean)
+  const other = mono.slice()
+  other[714] += 0.2
+  assert.throws(() => run(mono, other), /WebAssembly compilation failed/)
+})
+
 test('a SIMD trap stops that stage without publishing the first part of a long call', async () => {
   const backend = Object.create(WebAssembly)
   let attempts = 0, compiled = 0
@@ -252,7 +293,12 @@ test('a SIMD trap stops that stage without publishing the first part of a long c
   assert.equal(compiled, 1)
   const signal = () => [new Float64Array(4000).fill(0.3), new Float64Array(4000).fill(-0.2)]
   const buffer = signal()
+  let nested
+  engine.onAudioKernelFailure(() => {
+    try { broken(...buffer, 4000) } catch (error) { nested = error }
+  })
   assert.throws(() => broken(...buffer, 4000), /Guitar tubes.*WebAssembly processing failed/)
+  assert.equal(nested?.cause, failures[0].cause)
   assert.deepEqual(buffer, signal())
   engine.resetFailedAudioKernels() // A compile reset cannot revive a trapped stage.
   assert.throws(() => broken(...buffer, 4000), error => error === failures[0])
@@ -378,5 +424,29 @@ test('raw tube blocks replace damaged frames with silence without losing the tai
       assert.ok(clean.every(channel => channel.every(Number.isFinite)))
       assert.deepEqual(run(true), clean)
     }
+  }
+})
+
+test('overlapping active tube inputs reject before either ear advances', () => {
+  for (const stereo of [true, false]) {
+    const build = () => {
+      const make = () => simd.cascade(192000, 0, 0, 18, 1, 0.6, 0.6)
+      const left = make(), right = make()
+      if (!stereo) right.tick(0.1) // A live socket selects the independent tick path.
+      return simd.tubeStage(left, right)
+    }
+    const play = build(), control = build()
+    const buffer = new Float64Array(3971).fill(0.2)
+    play(buffer, buffer, 0)
+    for (const n of [3968, 3969]) for (const offset of [-1, 0, 1]) {
+      const saved = buffer.slice()
+      assert.throws(() => play(buffer.subarray(1), buffer.subarray(1 + offset), n), /Overlapping/)
+      assert.deepEqual(buffer, saved)
+    }
+    const left = buffer.subarray(0, 200), right = buffer.subarray(128, 256)
+    const a = left.slice(0, 128), b = right.slice()
+    play(left, right, 128)
+    control(a, b, 128)
+    assert.deepEqual([left.subarray(0, 128), right], [a, b])
   }
 })
