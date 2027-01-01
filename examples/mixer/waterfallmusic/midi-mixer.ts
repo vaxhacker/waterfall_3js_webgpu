@@ -336,6 +336,7 @@ export class MidiChannelMixer extends SequencePanel {
     const title = bank?.titles.get(n)
     const heading = project && bank ? channelHeading(project, n, title) : ''
     const output = project && bank ? audioLabel(project, n, bank.strips) : ''
+    const destination = project && bank ? project.destination(n) : undefined
     const strip = output === title || output === attached ? '' : output + ' · '
     // WaterfallMusic keeps its transport on the desktop. The transport slot
     // is for SDK hosts that place their own in the mixer.
@@ -372,7 +373,8 @@ export class MidiChannelMixer extends SequencePanel {
             {
               label: output + ' · Audio FX',
               class: attached ? undefined : 'idle',
-              disabled: !attached || project.audioTo(n) === 'off',
+              disabled:
+                !attached || !destination || (!!this.windows?.openAudio && !project.hasStrip(destination)),
             },
             html`${strip}Audio FX`,
             () => this.showEffects(project.audioTo(n)),

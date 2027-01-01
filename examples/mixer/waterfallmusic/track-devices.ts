@@ -1045,9 +1045,14 @@ export function stripDevices(project: MusicProject, bus: TrackId): readonly Trac
  * 5. Modulators that watch the notes and add no sound.
  * An instrument stays an instrument here while it is bypassed.
  * A saved lane rack follows the steps it processes. */
-export function trackDevices(project: MusicProject, channel: number): readonly TrackDevice[] {
+export function trackDevices(
+  project: MusicProject,
+  channel: number,
+  includeOutput = true,
+): readonly TrackDevice[] {
   if (!project.tracks.midi.includes(channel)) return []
-  const strip = project.destination(channel)
+  // MIDI-only views need neither the output editors nor the sharing graph.
+  const strip = includeOutput && project.destination(channel)
   const chain = chainRows(project, channel)
   const inputs: TrackDevice[] = []
   for (const lane of lanes(project, channel)) {

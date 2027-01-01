@@ -54,7 +54,7 @@ import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import { DevicePrograms, programNames, programsFor, takeOff } from '@waterfallmusic/sdk/programs'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { type DeviceContext, deviceView, scenes } from '@waterfallmusic/sdk/track-device-view'
-import type { DeviceKind, TrackDevice } from '@waterfallmusic/sdk/track-devices'
+import { trackDevices, type DeviceKind, type TrackDevice } from '@waterfallmusic/sdk/track-devices'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import mixerStyles from './midi-mixer.css'
 import { audioPlate, midiPlate } from '@waterfallmusic/sdk/mixer-plate'
@@ -276,7 +276,7 @@ export class MusicTrackChain extends SequencePanel {
     this.fallback = titles.get(channel)!
     const others = project.tracks.midi
       .filter(n => n !== channel)
-      .map(n => [n, devicesOn(project, n)] as const)
+      .map(n => [n, trackDevices(project, n, false)] as const)
     this.away = new Map(
       others.flatMap(([n, devices]) =>
         devices
@@ -325,10 +325,9 @@ export class MusicTrackChain extends SequencePanel {
     return this.bus ?? this.channel
   }
   private get devices() {
-    const devices = devicesOn(this.project, this.place)
-    return !this.bus && this.only === undefined && this.windows?.openAudio
-      ? devices.filter(device => !onStrip(device))
-      : devices
+    if (!this.bus && this.only === undefined && this.windows?.openAudio)
+      return trackDevices(this.project, this.channel, false)
+    return devicesOn(this.project, this.place)
   }
   private fold(device: TrackDevice, folded: boolean) {
     const uid = viewKey(device)
@@ -357,20 +356,21 @@ export class MusicTrackChain extends SequencePanel {
     // Steps that a generator had replaced were here all along.
     if (added) viewsOf(this.project).folded.delete(viewKey(added))
     this.renew()
-    if (!this.bus && added?.bus && this.windows?.openAudio) return this.windows.openAudio(added.bus, uid)
+    if (!this.bus && added?.bus && this.windows?.openAudio) return this.windows.openAudio(this.channel, uid)
     await this.show(uid)
   }
-  private async show(uid: string, whole = true) {
+  private async show(uid: string, whole = true, current = () => true) {
     await this.updateComplete
     const row = this.row(uid)
     await row?.updateComplete
-    if (!row?.isConnected) return
+    if (!row?.isConnected || !current()) return
     row.reveal()
     if (!whole) return
     // The face fills in after its title bar. Without a second look, a tall
     // instrument would show nothing but that bar at the bottom of the mixer.
     this.ownerDocument.defaultView?.requestAnimationFrame?.(() => {
-      if (row.isConnected) row.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+      if (row.isConnected && current())
+        row.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
     })
   }
   private row(uid: string) {
@@ -380,17 +380,17 @@ export class MusicTrackChain extends SequencePanel {
   }
   /** Unfold a device and bring it into view, in the window that has it. Without
    * `whole` the caller goes on to one of its settings. */
-  private async find(device: TrackDevice, whole = true) {
+  private async find(device: TrackDevice, whole = true, current = () => true) {
     const { uid } = device
     const drawn = this.only === undefined ? this.out.get(uid) : undefined
     if (drawn) {
-      await this.windows?.focus(drawn.id, chain => chain.find(device, whole))
+      await this.windows?.focus(drawn.id, (chain, active) => chain.find(device, whole, active))
       return
     }
     if (this.only !== undefined) this.shut = false
     else viewsOf(this.project).folded.delete(viewKey(device))
     this.requestUpdate()
-    await this.show(uid, whole)
+    await this.show(uid, whole, current)
   }
   /** Bring the device that plays the notes into view. */
   openSource(source: NoteSource) {
@@ -436,18 +436,15 @@ export class MusicTrackChain extends SequencePanel {
     await this.updateComplete
     if (!this.bus || !this.isConnected || !current()) return
     const devices = this.devices
-    const first = devices.find(device => !this.out.has(device.uid)) ?? devices[0]
-    const target = uid === undefined ? first : devices.find(device => device.uid === uid)
-    if (target) await this.find(target)
+    const target = devices.find(device =>
+      uid === undefined ? !this.out.has(device.uid) : device.uid === uid,
+    )
+    if (target) await this.find(target, true, current)
     else this.renderRoot.querySelector('.rack')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
   /** Jump to the output. An embedded SDK chain without a mixer still shows its own effects. */
   async showOutput() {
-    if (this.windows?.openAudio) {
-      const strip = this.project.destination(this.channel)
-      if (strip && this.project.hasStrip(strip)) await this.windows.openAudio(strip)
-      return
-    }
+    if (this.windows?.openAudio) return this.windows.openAudio(this.channel)
     await this.updateComplete
     if (this.elsewhere(chain => chain.showOutput())) return
     const line = this.renderRoot.querySelector<HTMLElement>('.divider')
@@ -682,9 +679,9 @@ export class MusicTrackChain extends SequencePanel {
     // A strip name can depend on all of its inputs. Resolve it once for the stack.
     const name = bus ? placeLabel(project, bus) : 'MIDI channel ' + channel
     const label = name + ' device chain'
-    const { devices } = this
     const art = bus ? audioRack : midiRack
     if (only !== undefined) {
+      const { devices } = this
       const shown = devices.filter(({ uid }) => uid === only)
       return html`<section class="rack" style=${art}>${repeat(shown, viewKey, device => this.device(device, devices, shown, name))}</section>`
     }
@@ -693,6 +690,7 @@ export class MusicTrackChain extends SequencePanel {
       return html`<section class="rack" aria-label=${label} style=${art}><div class="rackbar">
         <h2>Device chain</h2>
         <div class="keys"><button type="button" @click=${() => this.breakOut()}>Show window</button></div></div></section>`
+    const { devices } = this
     const output = !bus && this.windows?.openAudio ? project.destination(channel) : undefined
     return html`<section class="rack" aria-label=${label} style=${art}>
       ${

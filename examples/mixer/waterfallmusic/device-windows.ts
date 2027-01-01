@@ -1,6 +1,5 @@
 import { html } from 'lit'
 import { createRef, ref, type Ref } from 'lit/directives/ref.js'
-import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import type { Desktop, DesktopReady } from '@waterfallsim/studio/ui/desktop'
 import type { NoteSource } from '@waterfallmusic/sdk/chain-signal'
@@ -63,7 +62,7 @@ export class DeviceWindows extends EventTarget {
     private readonly context: DeviceContext = {},
     private readonly input?: MidiInputs,
     /** With a dedicated Audio Mixer, MIDI chains link to its strip instead of hosting its effects. */
-    readonly openAudio?: (track: TrackId, uid?: string) => Promise<void>,
+    readonly openAudio?: (channel: number, uid?: string) => Promise<void>,
   ) {
     super()
     const { signal } = this.stop

@@ -423,16 +423,27 @@ export function createWorkstation(
     ...desktop.apps,
     ...deviceNames.values(),
   ])
-  async function openAudio(track: TrackId, uid?: string) {
-    if (!project.hasStrip(track)) return
+  async function openAudio(channel: number, uid?: string) {
+    const track = project.destination(channel)
+    if (!track || !project.hasStrip(track)) return
+    const source = project.trackId(channel)
     const owner = project.trackId(track)
+    // Opening a window can take several frames. Do not reveal an old route
+    // if the track moved or another song took its place in the meantime.
+    const routed = () =>
+      project.trackId(channel) === source &&
+      project.trackId(track) === owner &&
+      project.hasStrip(track) &&
+      project.destination(channel) === track
     await shell.launch('mixer', async current => {
-      const valid = () => current() && project.hasStrip(track) && project.trackId(track) === owner
+      const valid = () => current() && routed()
       if (!valid()) return
       await sound.value?.selectSource(track)
       if (!valid() || stripChain.value?.bus !== track) return
       if (windows.isOut(track)) {
-        await windows.open(track, undefined, (chain, active) => chain.revealAudio(uid, active))
+        await windows.open(track, undefined, (chain, active) =>
+          chain.revealAudio(uid, () => active() && routed()),
+        )
       } else await stripChain.value.revealAudio(uid, valid)
     })
   }
