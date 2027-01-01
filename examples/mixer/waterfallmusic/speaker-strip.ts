@@ -2,8 +2,10 @@ import { css, html, LitElement } from 'lit'
 import { decibelMarks, faderStyle } from '@waterfallsim/studio/ui/audio-fader'
 import { gamepad } from '@waterfallsim/studio/ui/haptic-stickers'
 import { peakDb, VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import { rowMenu } from '@waterfallmusic/sdk/choice'
 import type { ControllerSpeaker } from '@waterfallmusic/sdk/controller-speaker'
 
+const sources = ['Pad notes', 'Main mix'].map(label => ({ id: label, label }))
 const scale = html`<div class="marks" aria-hidden="true">
   ${decibelMarks.map(
     db => html`<span class=${db === 0 ? 'unity' : ''} style=${`top:${(-db * 100) / 60}%`}>
@@ -28,10 +30,10 @@ export class SpeakerStrip extends LitElement {
       background:#b8cfff; color:#132138; box-shadow:0 2px 3px #0005 }
     small { font-size:11px; font-weight:600; color:#ccdaf0; overflow-wrap:anywhere }
     svg { display:block; height:39px; width:100%; margin:3px auto }
-    button,select { border-radius:4px; font:600 12px system-ui; padding:3px;
+    button,:is(select,music-dropdown) { border-radius:4px; font:600 12px system-ui; padding:3px;
       min-height:var(--strip-touch,26px); min-width:0; color:inherit; cursor:pointer;
       border:1px solid #64738d; background:#202737 }
-    button:hover,select:hover { border-color:white }
+    button:hover,:is(select,music-dropdown):hover { border-color:white }
     :focus-visible { outline:2px solid white; outline-offset:1px }
     .link { color:#bde8ff }
     button[aria-pressed=true] { background:#ffc372; color:#352104 }
@@ -80,11 +82,9 @@ export class SpeakerStrip extends LitElement {
     return html`<strong>DualSense</strong>
       <small>${title} · USB</small>
       ${gamepad}
-      <select aria-label=${title + ' speaker source'} @change=${(e: Event) =>
-        s.select((e.currentTarget as HTMLSelectElement).selectedIndex ? 'Main mix' : 'Pad notes')}>
-        <option .selected=${s.source === 'Pad notes'}>Pad notes</option>
-        <option .selected=${s.source === 'Main mix'}>Main mix</option>
-      </select>
+      ${rowMenu(html, { label: title + ' speaker source' }, sources, s.source, value => {
+        if (value === 'Pad notes' || value === 'Main mix') s.select(value)
+      })}
       <button class="link" title="Choose this controller's USB audio output. Main stays on its current speaker."
         @click=${() => (s.busy || s.active ? s.close() : void s.connect())}>
         ${s.busy ? 'Cancel' : s.active ? 'Disconnect' : 'Link speaker'}</button>
